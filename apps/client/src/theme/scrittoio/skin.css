@@ -26607,6 +26607,10 @@ button.draw-banda-b:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* I 5 px e l'interlinea di `.context-menu` del simulatore (`overlays.css` 3,
+     1.45 dal corpo): il menu dell'app non ha margine e scrive a 1.4. */
+  padding: 5px;
+  line-height: 1.45;
 }
 .draw-tutto-per-in {
   display: flex;
@@ -26648,18 +26652,19 @@ button.draw-banda-b:hover {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
-/* Il titolo di sezione (`.sec` di `tree.css`, alto 26 come nei menu). */
+/* Il titolo di sezione (`.svz-float .sec`, `svg-v27.css` 97): alto 26, il
+   testo al centro della riga. */
 .draw-tutto-per-sec {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 6px;
   box-sizing: border-box;
   height: 26px;
   margin: 0;
-  padding: 0 2px 7px 9px;
+  padding: 0 9px;
   color: var(--muted);
-  font: 600 11px/1 var(--font-ui);
-  letter-spacing: 0.06em;
+  font: 600 11px/26px var(--font-ui);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -26748,16 +26753,26 @@ button.draw-banda-b:hover {
   line-height: 1.4;
   white-space: normal;
 }
+/* `.context-menu` viene dopo nella pelle e toglierebbe il margine: la coppia di
+ * classi tiene i 10 px di `.svz-dlg`, come il foglio del «+». */
+.context-menu.draw-foglio.draw-ruota {
+  padding: 10px;
+}
 .draw-ruota-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 36px;
   padding: 2px 4px;
   color: var(--text);
 }
-.draw-ruota .setting-step {
+/* Il campo a passi è lo `.setting-step` delle impostazioni: qui le misure di
+ * `.set-step.svx-step` (8 px d'angolo, a griglia), come nel foglio del «+». */
+.draw-ruota .draw-ruota-step {
+  display: inline-grid;
   width: 112px;
+  border-radius: 8px;
 }
 .draw-ruota-b {
   display: flex;

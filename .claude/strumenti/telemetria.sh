@@ -5,9 +5,12 @@
 # perdere qualità. Non fermano e non svegliano nessuno: scrivono in
 # $FUB_STATO/telemetria/ e il rapporto in $FUB_LOG.
 #   telemetria.sh registra <tipo> chiave=valore...  una riga (cl.sh, sveglia.sh)
-#   telemetria.sh raccogli      GitHub (corse della CI coi loro job, PR chiuse),
-#                               registri di Claude Code (chiamate e token per
-#                               giorno), tempi di main nell'app vera (cluster)
+#   telemetria.sh raccogli      GitHub (corse della CI coi loro job e i passi
+#                               dei job lunghi, le prove rosse lette dai
+#                               registri dei job caduti, PR chiuse coi loro
+#                               file), registri di Claude Code (chiamate e
+#                               token per giorno), tempi di main nell'app vera
+#                               (cluster)
 #   telemetria.sh rapporto [g]  il quadro degli ultimi [g] giorni (1) e «dove
 #                               intervenire»
 #   telemetria.sh breve         tre righe delle ultime 24 ore (stato.sh --breve)

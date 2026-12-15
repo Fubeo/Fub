@@ -2269,6 +2269,7 @@
     "draw-ruota-t",
     "draw-ruota-row",
     "draw-ruota-b",
+    "draw-ruota-step",
     "draw-menu-foglio",
     "draw-menu-gruppo",
     "draw-menu-elenco",
@@ -6062,6 +6063,7 @@
     "draw-ruota-t": "cornice",
     "draw-ruota-row": "cornice",
     "draw-ruota-b": "cornice",
+    "draw-ruota-step": "cornice",
     "draw-menu-foglio": "cornice",
     "draw-menu-gruppo": "cornice",
     "draw-menu-elenco": "cornice",
@@ -13270,7 +13272,7 @@
         "draw-ruota-t",
         "draw-ruota-row",
         "draw-ruota-b",
-        "setting-step"
+        "draw-ruota-step"
       ],
       "states": [
         "rest",
@@ -18830,7 +18832,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3791,
+    "hooks": 3792,
     "state_names": 7,
     "assigned_states": 1525,
     "components": 456,
