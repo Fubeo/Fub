@@ -7747,51 +7747,75 @@ body[data-context-menu] > .toast-stack {
 
 /* ── structure/draw-menu.css ────────────────────────────────────────────── */
 
-/* Struttura del menu del disegno a due piani (Piano 8 T12). */
+/* Struttura del menu ≡ del disegno a due piani (Piano 8 T12): le misure del simulatore
+   (`.svz-menu` 252 px, `.svz-subm` 300 px e al più il 70 % della finestra, `svg-v27.css` 105–106)
+   e la spunta delle scelte (`overlays.css` 19–20), che sta qui perché la pelle non prende
+   immagini `data:`. L'elenco scorre dentro il foglio del kit, che non scorre. */
 
+.draw-menu-foglio,
+.draw-menu-gruppo {
+  max-width: none;
+}
 .draw-menu-foglio {
   width: 252px;
-  display: flex;
-  flex-direction: column;
 }
 .draw-menu-gruppo {
   width: 300px;
   max-height: 70vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
 }
-.draw-menu-foglio button,
-.draw-menu-gruppo button {
+.draw-menu-elenco {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.draw-menu-elenco > button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  text-align: left;
+  box-sizing: border-box;
 }
-.draw-menu-foglio button > span,
-.draw-menu-gruppo button > span {
+.draw-menu-elenco > button > span {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.draw-menu-foglio .svz-sub {
-  margin-left: auto;
+.draw-menu-elenco > button .svz-where {
   flex: none;
+  max-width: 46%;
 }
-.draw-menu-gruppo .sec {
-  margin: 0;
+/* Il simulatore non limita il motivo, perché i suoi sono corti («scegli qualcosa»);
+   quelli del Completo sono frasi intere, e senza limite schiaccerebbero il nome. */
+.draw-menu-elenco > button .svz-why {
+  flex: none;
+  max-width: 46%;
+}
+.draw-menu-elenco .svz-sub {
+  margin-left: auto;
+}
+.draw-menu-elenco .sec {
   display: flex;
   align-items: center;
   gap: 6px;
+  height: 26px;
+  padding: 0 9px;
 }
-.draw-menu-gruppo .sec > span {
+.draw-menu-elenco .sec > span {
   margin-left: auto;
 }
-.draw-menu-foglio .menu-note {
+.draw-menu-elenco .menu-note {
   white-space: normal;
+}
+.draw-menu-elenco > button[aria-checked]::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-left: 6px;
+}
+.draw-menu-elenco > button[aria-checked="true"]::after {
+  background: var(--accent);
+  -webkit-mask: no-repeat center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  mask: no-repeat center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* ── structure/draw-griglia.css ─────────────────────────────────────────── */
