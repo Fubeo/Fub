@@ -99,8 +99,18 @@ interface Parts {
   readonly remove: HTMLElement;
 }
 
+/// L'altezza di una riga: quella delle righe della finestra (`--row-h`, 28 px,
+/// come `.tree-row` del prototipo) con un puntatore fine; il bersaglio da 44 px
+/// (`ROW_PX`) col dito, o dove non si sa che puntatore c'è.
+const FINE_ROW_PX = 28;
+export function historyRowPx(): number {
+  if (typeof globalThis.matchMedia !== "function") return ROW_PX;
+  return globalThis.matchMedia("(pointer: fine)").matches && !globalThis.matchMedia("(pointer: coarse)").matches ? FINE_ROW_PX : ROW_PX;
+}
+
 export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions): HistoryPanel {
   ensureDrawIcons();
+  const rowPx = historyRowPx();
   const element = document.createElement("section");
   element.className = "draw-history";
   element.id = identifier("draw-history");
@@ -208,17 +218,20 @@ export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions)
   const partsOf = (item: HTMLElement): Parts => {
     let found = parts.get(item);
     if (found !== undefined) return found;
-    item.className = "draw-history-row";
+    // Le righe della finestra (`.tree-row`), come i passi del prototipo (`.svh`).
+    item.className = "draw-history-row tree-row";
     item.setAttribute("role", "option");
     const glyph = document.createElement("span");
     glyph.className = "draw-history-glyph";
     const label = document.createElement("span");
-    label.className = "draw-history-label";
+    label.className = "draw-history-label row-name";
     // Il nome dice a parole ciò che il corsivo e la bandierina mostrano.
     const state = document.createElement("span");
     state.className = "sr-only";
     const now = document.createElement("span");
-    now.className = "draw-history-now";
+    // «adesso» sta a destra dove il prototipo scrive quando è arrivato il passo
+    // (`time.row-count`): l'app non tiene l'ora dei passi.
+    now.className = "draw-history-now row-count";
     const remove = document.createElement("span");
     remove.className = "draw-history-remove";
     const cross = iconEl("draw-unmark");
@@ -249,12 +262,17 @@ export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions)
     item.setAttribute("aria-selected", String(row.key === active));
     item.toggleAttribute("data-ahead", row.ahead);
     item.toggleAttribute("data-active", row.key === active);
-    item.style.top = `${index * ROW_PX}px`;
-    item.style.height = `${ROW_PX}px`;
+    // Il primo e l'ultimo passo chiudono la linea dei pallini a metà riga.
+    item.toggleAttribute("data-first", index === 0);
+    item.toggleAttribute("data-last", index === rows.length - 1);
+    item.style.top = `${index * rowPx}px`;
+    item.style.height = `${rowPx}px`;
     const shape = here ? "draw-here" : row.kind === "mark" ? "draw-mark" : "";
     if (glyph.dataset.shape !== shape) {
       glyph.dataset.shape = shape;
-      const drawn = shape === "" ? null : iconEl(shape);
+      // Un passo è un pallino sulla linea (lo disegna il CSS, pieno su quello di
+      // adesso); un segno tiene la sua bandierina.
+      const drawn = shape === "draw-mark" ? iconEl(shape) : null;
       glyph.replaceChildren(...(drawn === null ? [] : [drawn]));
     }
     const text = labelOf(row);
@@ -273,8 +291,8 @@ export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions)
   /// Le righe da disegnare: quelle che si vedono, più qualcuna, la riga
   /// attiva e quella che si rinomina.
   const windowOf = (): number[] => {
-    const first = Math.max(0, Math.floor(scroller.scrollTop / ROW_PX) - OVERSCAN);
-    const visible = Math.ceil((scroller.clientHeight || ROW_PX * 12) / ROW_PX);
+    const first = Math.max(0, Math.floor(scroller.scrollTop / rowPx) - OVERSCAN);
+    const visible = Math.ceil((scroller.clientHeight || rowPx * 12) / rowPx);
     const last = Math.min(rows.length - 1, first + visible + 2 * OVERSCAN);
     const indices: number[] = [];
     for (let index = first; index <= last; index++) indices.push(index);
@@ -294,7 +312,7 @@ export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions)
     markButton.disabled = !editable();
     if (editable()) list.removeAttribute("aria-disabled");
     else list.setAttribute("aria-disabled", "true");
-    list.style.height = `${rows.length * ROW_PX}px`;
+    list.style.height = `${rows.length * rowPx}px`;
     const next = new Map<string, HTMLElement>();
     const nodes = windowOf().map((index) => {
       const row = rows[index]!;
@@ -331,11 +349,11 @@ export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions)
   const reveal = (): void => {
     const index = indexOf(active);
     if (index < 0) return;
-    const top = index * ROW_PX;
+    const top = index * rowPx;
     const height = scroller.clientHeight;
     const before = scroller.scrollTop;
     if (top < before) scroller.scrollTop = top;
-    else if (height > 0 && top + ROW_PX > before + height) scroller.scrollTop = top + ROW_PX - height;
+    else if (height > 0 && top + rowPx > before + height) scroller.scrollTop = top + rowPx - height;
     if (scroller.scrollTop !== before) render();
   };
 
@@ -358,7 +376,7 @@ export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions)
     render();
   };
 
-  const page = (): number => Math.max(1, Math.floor((scroller.clientHeight || ROW_PX * 10) / ROW_PX) - 1);
+  const page = (): number => Math.max(1, Math.floor((scroller.clientHeight || rowPx * 10) / rowPx) - 1);
 
   // --- Il nome dei segni ------------------------------------------------------
 
@@ -468,7 +486,7 @@ export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions)
   };
 
   /// La riga sotto il punto `y` dello schermo.
-  const rowAtY = (y: number): number => Math.max(0, Math.min(rows.length - 1, Math.floor((y - list.getBoundingClientRect().top) / ROW_PX)));
+  const rowAtY = (y: number): number => Math.max(0, Math.min(rows.length - 1, Math.floor((y - list.getBoundingClientRect().top) / rowPx)));
 
   // La riga si legge prima di prendere il fuoco: lasciare il foglio può
   // concludere un testo, e con lui cambiare la cronologia.

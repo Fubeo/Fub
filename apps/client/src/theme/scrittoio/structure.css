@@ -8732,12 +8732,34 @@ body[data-context-menu] > .toast-stack {
   -webkit-touch-callout: none;
   user-select: none;
 }
+/* I passi come quelli del prototipo (`.svh`): una linea verticale che passa per
+   i pallini, chiusa a metà della prima e dell'ultima riga. */
+.draw-history-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 15px;
+  width: 1px;
+}
+.draw-history-row[data-first]::before {
+  top: 50%;
+}
+.draw-history-row[data-last]::before {
+  bottom: 50%;
+}
 .draw-history-glyph {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 1.75em;
+  width: 15px;
+}
+.draw-history-row:not([data-kind="mark"]) > .draw-history-glyph {
+  width: 9px;
+  height: 9px;
+  margin: 0 3px;
 }
 .draw-history-label {
   flex: 1;
