@@ -2,7 +2,8 @@
 // Porting fedele di `ofZoomBox` (`PLAN-ui/src/office.js:65-89`), usando solo
 // `style.setProperty(...)` per le variabili `--p` e `--d` (zero `style=""`).
 import { iconEl } from "../../ui/icons";
-import type { Lifetime } from "../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import { officePop } from "./popover";
 import { officeText } from "./strings";
 
 export interface OfficeZoomFitChoice {
@@ -21,6 +22,9 @@ export interface OfficeZoomBoxOptions {
   readonly onMode: (mode: string) => void;
   readonly buildExtra?: (host: HTMLElement) => void;
   readonly syncExtra?: (host: HTMLElement) => void;
+  /// Dove costruirlo: il riquadro del vassoio (`officeZoom`); di serie un
+  /// elemento nuovo.
+  readonly host?: HTMLElement;
   readonly lifetime: Lifetime;
 }
 
@@ -40,8 +44,8 @@ export function createOfficeZoomBox(opts: OfficeZoomBoxOptions): OfficeZoomBoxHa
   const toNorm = (z: number): number => Math.log(z / opts.min) / logRatio;
   const fromNorm = (t: number): number => opts.min * Math.exp(t * logRatio);
 
-  const el = doc.createElement("div");
-  el.className = "pdv-zp of-zoom";
+  const el = opts.host ?? doc.createElement("div");
+  el.classList.add("pdv-zp", "of-zoom");
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", officeText("zoom"));
 
@@ -146,4 +150,35 @@ export function createOfficeZoomBox(opts: OfficeZoomBoxOptions): OfficeZoomBoxHa
 
   sync();
   return { element: el, sync };
+}
+
+/// Lo zoom come riquadro del vassoio, centrato sul suo pulsante: `ofZoomBox`
+/// di `PLAN-ui/src/office.js` (righe 69-88). Lo stesso pulsante lo richiude
+/// (`null`).
+export function officeZoom(
+  anchor: HTMLElement,
+  opts: Omit<OfficeZoomBoxOptions, "host">,
+  host?: HTMLElement,
+): OfficeZoomBoxHandle | null {
+  let handle: OfficeZoomBoxHandle | null = null;
+  // Il riquadro vive meno del pannello: i suoi ascoltatori stanno in una vita
+  // sua, chiusa quando il riquadro si chiude; se si chiude prima il pannello,
+  // si chiude anche il riquadro.
+  if (opts.lifetime.closed) return null;
+  const own = openLifetime();
+  const el = officePop(anchor, (pop) => (handle = createOfficeZoomBox({ ...opts, lifetime: own, host: pop })), {
+    label: officeText("zoom"),
+    center: true,
+    focus: '[aria-pressed="true"], input',
+    host,
+    // Il legame col pannello vive quanto il riquadro: chiuso il riquadro, il
+    // pannello non tiene niente (aprire e chiudere non accumula).
+    lifetime: opts.lifetime,
+    done: () => own.close(),
+  });
+  if (!el) {
+    own.close();
+    return null;
+  }
+  return handle;
 }
