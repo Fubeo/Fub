@@ -393,3 +393,33 @@
   padding-top: 10px;
   border-top: 1px solid var(--border);
 }
+
+/* La pastiglia che scorre fra Riempimento e Contorno e nelle file a scelta
+   (`svg-v28.css` 144–147, come `.segm > .thumb`): lo sfondo della scelta lo
+   porta lei mentre scorre, sotto i pulsanti. */
+.kit-color-tabs,
+.kit-color-seg {
+  position: relative;
+}
+.kit-color-tabs > button,
+.kit-color-seg > button {
+  position: relative;
+  z-index: 1;
+  transition-property: color;
+}
+.kit-color-glide {
+  position: absolute;
+  z-index: 0;
+  border-radius: 8px;
+  background: var(--chip, var(--bg-elev));
+  box-shadow: var(--shadow-raise, var(--shadow-1));
+  pointer-events: none;
+  transform-origin: 0 50%;
+}
+.kit-color-gliding > [aria-pressed="true"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.kit-color-warn[data-kind="gamut"] {
+  color: var(--muted);
+}

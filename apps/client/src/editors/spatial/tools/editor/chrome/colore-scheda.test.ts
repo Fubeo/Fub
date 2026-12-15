@@ -71,4 +71,45 @@ describe("scheda del colore della cornice (Piano 8 T16)", () => {
     expect(sheet.querySelectorAll(".kit-color-seg button")).toHaveLength(3);
     expect(sheet.querySelector(".kit-color-foot")).not.toBeNull();
   });
+
+  it("nel Completo X alterna Riempimento e Contorno e Maiusc X li scambia", () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "full" });
+    editor.setTool("rect");
+    host.querySelector<HTMLButtonElement>(".draw-opzioni-more")!.click();
+    const pressed = () => document.querySelector<HTMLElement>('.draw-colore-foglio .kit-color-tab[aria-pressed="true"]')!.dataset.target;
+    const body = () => document.querySelector<HTMLElement>(".draw-colore-corpo")!;
+    expect(pressed()).toBe("fill");
+    body().dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+    expect(pressed()).toBe("stroke");
+    body().dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+    expect(pressed()).toBe("fill");
+    const fillDot = () => document.querySelector<HTMLElement>('.kit-color-tab[data-target="fill"] .kit-color-tab-dot')!;
+    const strokeDot = () => document.querySelector<HTMLElement>('.kit-color-tab[data-target="stroke"] .kit-color-tab-dot')!;
+    const before = [fillDot().style.backgroundColor, strokeDot().style.borderColor];
+    body().dispatchEvent(new KeyboardEvent("keydown", { key: "X", shiftKey: true, bubbles: true }));
+    expect([strokeDot().style.borderColor, fillDot().style.backgroundColor]).toEqual(before);
+  });
+
+  it("I apre «Colore a piacere» e il contagocce, che prende il colore da una forma; Esc lo annulla", async () => {
+    const editor = createDrawEditor(host, SceneEngine.open(SOURCE), owner, { workspace: "simple" });
+    editor.setTool("pen");
+    host.querySelector<HTMLButtonElement>(".draw-opzioni-more")!.click();
+    const body = document.querySelector<HTMLElement>(".draw-colore-corpo")!;
+    body.dispatchEvent(new KeyboardEvent("keydown", { key: "i", bubbles: true }));
+    expect(document.querySelector(".kit-color-free-toggle")!.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector(".draw-colore-pick")).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await Promise.resolve();
+    expect(document.querySelector(".draw-colore-pick")).toBeNull();
+    // La scheda resta aperta: Esc era del contagocce.
+    expect(document.querySelector(".draw-colore-foglio")).not.toBeNull();
+    // Di nuovo, e un clic sul rettangolo: nel Semplice vale il contorno.
+    document.querySelector<HTMLElement>(".draw-colore-corpo")!.dispatchEvent(new KeyboardEvent("keydown", { key: "i", bubbles: true }));
+    const veil = document.querySelector<HTMLElement>(".draw-colore-pick")!;
+    veil.dispatchEvent(new MouseEvent("click", { clientX: 20, clientY: 20, bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.querySelector(".draw-colore-pick")).toBeNull();
+    expect(document.querySelector<HTMLInputElement>(".draw-colore-foglio .kit-color-input")!.value).toBe("#d2332b");
+  });
 });
+

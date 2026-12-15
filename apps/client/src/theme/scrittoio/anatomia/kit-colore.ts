@@ -48,6 +48,8 @@ export const KIT_COLORE: PartAnatomy = {
         "kit-color-opacity-box",
         "kit-color-opacity-prev",
         "kit-color-foot",
+        "kit-color-glide",
+        "kit-color-gliding",
       ],
     },
     {

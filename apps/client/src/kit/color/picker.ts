@@ -22,7 +22,8 @@
 import { identifier } from "../../ui/a11y";
 import { icon, iconEl, registerIcon } from "../../ui/icons";
 import type { Lifetime } from "../../ui/lifetime";
-import { COLOR_FORMATS, formatColor, hsvToRgb, parseColor, parseHex, rgbToHsv, toHexText, type ColorFormat, type Hsva } from "./model";
+import { attachTooltip } from "../../ui/tooltip";
+import { COLOR_FORMATS, formatColor, hsvToRgb, oklchOutsideScreen, parseColor, parseHex, rgbToHsv, toHexText, type ColorFormat, type Hsva } from "./model";
 import { composingKey } from "../ime";
 
 /// Un colore da scegliere con un clic, col suo nome.
@@ -60,6 +61,10 @@ export interface ColorPickerTargets {
   readonly fillDisabled?: boolean;
   readonly fillDisabledReason?: string;
   readonly swapLabel: string;
+  /// I tasti nel fumetto delle due schede e di «Scambia» (`data-tip="Riempimento|X alterna"`
+  /// e `"Scambia|Maiusc X"` del prototipo): chi chiama li fa funzionare.
+  readonly tastoAlterna?: string;
+  readonly tastoScambia?: string;
   readonly onTarget: (target: "fill" | "stroke") => void;
   readonly onSwap: () => void;
 }
@@ -88,6 +93,15 @@ export interface ColorPickerOptions {
   free?: boolean;
   /// Il contagocce di chi chiama, quando il browser non ne ha uno.
   eyedropper?: () => Promise<string | null>;
+  /// Un contagocce di chi chiama che vale **prima** di quello del browser (il
+  /// disegno prende il colore da una sua forma, non dallo schermo), col tasto
+  /// che lo apre nel fumetto (Piano 8 T16).
+  contagocce?: { readonly pick: () => Promise<string | null>; readonly tasti?: string };
+  /// Il modo del codice da cui partire e chi lo ricorda quando cambia (Piano 8 T16).
+  formato?: { readonly value: ColorFormat; readonly onChange: (format: ColorFormat) => void };
+  /// Che cosa dire quando un OKLCH scritto sta fuori dallo spazio dello schermo
+  /// e il colore si porta dentro (Piano 8 T16).
+  avvisoFuoriSchermo?: string;
   /// Testata del Semplice (Piano 8 T16: «Colore / di ciò che disegni»).
   titolo?: { readonly heading: string; readonly subtitle?: string };
   /// Schede Riempimento / Contorno + Scambia del Completo (Piano 8 T16).
@@ -148,6 +162,12 @@ function ensureDropperIcon(): void {
   if (icon(DROPPER_ICON) !== "") return;
   registerIcon(DROPPER_ICON, ["M14.5 5.5 18.5 9.5", "M16 4a2.1 2.1 0 0 1 3 3l-2 2-3-3z", "M14 8 6 16l-1 4 4-1 8-8"]);
 }
+/// Le due frecce di «Scambia» (`svc-swap` di `svg-v28.js` 9).
+const SWAP_ICON = "kit-color-swap";
+function ensureSwapIcon(): void {
+  if (icon(SWAP_ICON) !== "") return;
+  registerIcon(SWAP_ICON, ["M7 4h7a3 3 0 0 1 3 3v7", "M14 11l3 3 3-3", "M17 20h-7a3 3 0 0 1-3-3v-7", "M10 13l-3-3-3 3"]);
+}
 const sameColor = (one: string | null, two: string | null): boolean =>
   one !== null && two !== null && one.toLowerCase() === two.toLowerCase();
 
@@ -172,7 +192,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   const { text, lifetime } = options;
   let current = options.value;
   let hsv: Hsva = { h: 0, s: 0, v: 0, a: 1 };
-  let format: ColorFormat = "hex";
+  let format: ColorFormat = options.formato?.value ?? "hex";
   const swatches: HTMLButtonElement[] = [];
 
   const element = document.createElement("div");
@@ -197,7 +217,9 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
       btn.setAttribute("aria-pressed", String(tOpts.active === kind));
       if (disabled) {
         btn.setAttribute("aria-disabled", "true");
-        if (reason) btn.title = reason;
+        if (reason) lifetime.add(attachTooltip(btn, reason));
+      } else if (tOpts.tastoAlterna) {
+        lifetime.add(attachTooltip(btn, lbl, { tasti: tOpts.tastoAlterna }));
       }
       const dot = document.createElement("i");
       dot.className = kind === "stroke" ? "kit-color-tab-dot kit-color-tab-ring" : "kit-color-tab-dot";
@@ -222,8 +244,11 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     swapBtn.type = "button";
     swapBtn.className = "kit-color-swap";
     swapBtn.setAttribute("aria-label", tOpts.swapLabel);
-    swapBtn.title = tOpts.swapLabel;
-    swapBtn.textContent = "⇄";
+    ensureSwapIcon();
+    const swapFigure = iconEl(SWAP_ICON);
+    if (swapFigure) swapBtn.append(swapFigure);
+    else swapBtn.textContent = "⇄";
+    lifetime.add(attachTooltip(swapBtn, tOpts.swapLabel, tOpts.tastoScambia ? { tasti: tOpts.tastoScambia } : undefined));
     lifetime.listen(swapBtn, "click", () => tOpts.onSwap());
 
     tabs.append(
@@ -416,6 +441,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     option.textContent = text.formats[each];
     select.append(option);
   }
+  select.value = format;
   const selectLabel = document.createElement("label");
   selectLabel.className = "sr-only";
   selectLabel.htmlFor = select.id;
@@ -431,13 +457,14 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
   inputLabel.htmlFor = input.id;
   inputLabel.textContent = text.code;
   row.append(selectLabel, select, inputLabel, input);
-  const dropper = browserEyeDropper() ?? options.eyedropper ?? null;
+  const dropper = options.contagocce?.pick ?? browserEyeDropper() ?? options.eyedropper ?? null;
   if (dropper) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "kit-color-dropper";
-    button.title = text.eyedropper;
     button.setAttribute("aria-label", text.eyedropper);
+    if (options.contagocce?.tasti) lifetime.add(attachTooltip(button, text.eyedropper, { tasti: options.contagocce.tasti }));
+    else button.title = text.eyedropper;
     ensureDropperIcon();
     const figure = iconEl(DROPPER_ICON);
     if (figure) button.append(figure);
@@ -457,6 +484,15 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     warnEl.className = "kit-color-warn";
     warnEl.hidden = true;
     freeHost.append(warnEl);
+  }
+  let gamutEl: HTMLElement | null = null;
+  if (free && options.avvisoFuoriSchermo) {
+    gamutEl = document.createElement("div");
+    gamutEl.className = "kit-color-warn";
+    gamutEl.dataset.kind = "gamut";
+    gamutEl.textContent = options.avvisoFuoriSchermo;
+    gamutEl.hidden = true;
+    freeHost.append(gamutEl);
   }
   if (free && options.notaCarta) {
     const note = document.createElement("p");
@@ -609,6 +645,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     current = color === null ? null : color.toLowerCase();
     const parsed = current && current !== NONE ? parseHex(current) : null;
     if (parsed) hsv = rgbToHsv(parsed, hsv.h);
+    if (gamutEl) gamutEl.hidden = true;
     paint();
   };
 
@@ -685,6 +722,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
 
   lifetime.listen(select, "change", () => {
     format = select.value as ColorFormat;
+    options.formato?.onChange(format);
     paint();
   });
   const commitInput = (): void => {
@@ -696,12 +734,13 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     }
     input.removeAttribute("aria-invalid");
     input.removeAttribute("title");
+    // Un OKLCH fuori dallo schermo si porta dentro (`channelsOf` abbassa il
+    // croma) e si dice: il colore scelto non è proprio quello scritto.
+    const outside = oklchOutsideScreen(input.value);
     const color = toHexText(options.alpha ? parsed : { ...parsed, a: 1 });
-    if (sameColor(color, current)) {
-      paint();
-      return;
-    }
-    choose(color);
+    if (sameColor(color, current)) paint();
+    else choose(color);
+    if (gamutEl) gamutEl.hidden = !outside;
   };
   lifetime.listen(input, "keydown", (event) => {
     if (event.key !== "Enter" || composingKey(event)) return;

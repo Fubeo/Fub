@@ -324,6 +324,8 @@
     "kit-color-opacity-box",
     "kit-color-opacity-prev",
     "kit-color-foot",
+    "kit-color-glide",
+    "kit-color-gliding",
     "kit-color-well",
     "kit-color-well-button",
     "large",
@@ -2283,6 +2285,8 @@
     "draw-colore-foglio",
     "draw-colore-corpo",
     "draw-colore-fill-row",
+    "draw-colore-pick",
+    "draw-colore-lente",
     "draw-radial",
     "draw-radial-at",
     "draw-radial-rs",
@@ -4093,6 +4097,8 @@
     "kit-color-opacity-box": "cornice",
     "kit-color-opacity-prev": "cornice",
     "kit-color-foot": "cornice",
+    "kit-color-glide": "cornice",
+    "kit-color-gliding": "cornice",
     "kit-color-well": "cornice",
     "kit-color-well-button": "cornice",
     "large": "cornice",
@@ -6052,6 +6058,8 @@
     "draw-colore-foglio": "cornice",
     "draw-colore-corpo": "cornice",
     "draw-colore-fill-row": "cornice",
+    "draw-colore-pick": "cornice",
+    "draw-colore-lente": "cornice",
     "draw-radial": "cornice",
     "draw-radial-at": "cornice",
     "draw-radial-rs": "cornice",
@@ -8281,7 +8289,9 @@
         "kit-color-opacity",
         "kit-color-opacity-box",
         "kit-color-opacity-prev",
-        "kit-color-foot"
+        "kit-color-foot",
+        "kit-color-glide",
+        "kit-color-gliding"
       ],
       "states": [
         "rest",
@@ -13290,7 +13300,9 @@
         "kit-button",
         "draw-colore-foglio",
         "draw-colore-corpo",
-        "draw-colore-fill-row"
+        "draw-colore-fill-row",
+        "draw-colore-pick",
+        "draw-colore-lente"
       ],
       "states": [
         "rest",
@@ -18703,7 +18715,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3767,
+    "hooks": 3771,
     "state_names": 7,
     "assigned_states": 1513,
     "components": 454,

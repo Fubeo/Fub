@@ -21,6 +21,8 @@ export const DRAW_COLORE: PartAnatomy = {
         "draw-colore-foglio",
         "draw-colore-corpo",
         "draw-colore-fill-row",
+        "draw-colore-pick",
+        "draw-colore-lente",
       ],
     },
   ],
