@@ -87,7 +87,8 @@ const SEP = ["width", "height", "margin", "background-color"];
 const comuni = (v) => [
   { id: `${v}.fila`, vista: v, prototipo: S, app: F, proprieta: FILA },
   { id: `${v}.nome`, vista: v, prototipo: `${S} .svz-ot:not(.svz-ots)`, app: `${F} .draw-opzioni-nome`, proprieta: NOME, stati: LARGHI },
-  { id: `${v}.separatore`, vista: v, prototipo: `${S} .pdk-sep`, app: `${F} .draw-opzioni-sep`, proprieta: SEP },
+  // Il contagocce ha un solo separatore, quello dopo il nome, che piegando sparisce.
+  { id: `${v}.separatore`, vista: v, prototipo: `${S} .pdk-sep`, app: `${F} .draw-opzioni-sep`, proprieta: SEP, ...(v === "fila-contagocce" ? { stati: LARGHI } : {}) },
 ];
 
 /// I colori, «Altri colori» e lo spessore, che hanno la penna e le forme.
