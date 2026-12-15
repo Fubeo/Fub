@@ -16,12 +16,14 @@ export const PROTOTIPO = prototipo("vassoio");
 
 const apriPrototipo = (page) => apriNelPrototipo(page, { spazio: "simple", modo: "modifica" });
 const zoomNelPrototipo = async (page) => {
-  await page.click(`${P} .svv-bar [data-svv="zoom"]`);
+  // Un clic col puntatore (`detail: 1`) dato all'elemento: nel banco delle animazioni
+  // la fascia del foglio, nascosta, prende il clic alle coordinate.
+  await page.locator(`${P} .svv-bar [data-svv="zoom"]`).evaluate((b) => b.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
   await page.waitForSelector(`${P} .pdv-zp.svz`, { timeout: 5000 });
 };
 const zoomNellApp = async (page) => {
   await page.waitForSelector(`${A} .svv-cam [data-svv="zoom"]`, { timeout: 10000 });
-  await page.click(`${A} .svv-cam [data-svv="zoom"]`);
+  await page.locator(`${A} .svv-cam [data-svv="zoom"]`).evaluate((b) => b.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
   await page.waitForSelector(`${A} .draw-zoom-pop`, { timeout: 5000 });
 };
 
@@ -54,13 +56,16 @@ const ZP = `${P} .pdv-zp.svz`;
 const ZA = `${A} .draw-zoom-pop`;
 const RIQUADRO = ["width", "display", "flex-direction", "gap", "padding", "border-radius", "background-color", "box-shadow"];
 const RIGA = ["height", "display", "gap", "padding", "border-radius", "color", "font-size", "background-color"];
+/// A 700 px la barra è stretta (`data-svb-slim`, `svg-barra.css` 87–96): Rimpicciolisci,
+/// Ingrandisci e il loro separatore si nascondono, nel prototipo come nell'app.
+const LARGHI = ["chiaro-1280", "scuro-1280"];
 const BOTTONE = ["width", "height", "border-radius", "color", "background-color"];
 
 export const PEZZI = [
   { id: "camera", vista: "camera", prototipo: `${P} .svv-bar .svv-cam`, app: `${A} .svv-cam`, proprieta: ["display", "align-items", "gap"] },
-  { id: "camera.rimpicciolisci", vista: "camera", prototipo: `${P} .svv-cam [data-svv="out"]`, app: `${A} .svv-cam [data-svv="out"]`, proprieta: BOTTONE },
+  { id: "camera.rimpicciolisci", vista: "camera", prototipo: `${P} .svv-cam [data-svv="out"]`, app: `${A} .svv-cam [data-svv="out"]`, proprieta: BOTTONE, stati: LARGHI },
   { id: "camera.livello", vista: "camera", prototipo: `${P} .svv-cam .pdv-zoom`, app: `${A} .svv-cam .pdv-zoom`, proprieta: ["height", "padding", "border-radius", "color", "font-size", "font-weight", "font-variant-numeric"] },
-  { id: "camera.separatore", vista: "camera", prototipo: `${P} .svv-cam .gsep`, app: `${A} .svv-cam .gsep`, proprieta: ["width", "height", "margin", "background-color"] },
+  { id: "camera.separatore", vista: "camera", prototipo: `${P} .svv-cam .gsep`, app: `${A} .svv-cam .gsep`, proprieta: ["width", "height", "margin", "background-color"], stati: LARGHI },
   { id: "riquadro", vista: "riquadro", prototipo: ZP, app: ZA, proprieta: RIQUADRO },
   { id: "riquadro.adatta", vista: "riquadro", prototipo: `${ZP} [data-zm="fit"]`, app: `${ZA} [data-zm="fit"]`, proprieta: RIGA },
   { id: "riquadro.adatta-icona", vista: "riquadro", prototipo: `${ZP} [data-zm="fit"] > .ico`, app: `${ZA} [data-zm="fit"] > .ico`, proprieta: ["width", "height", "color"] },
