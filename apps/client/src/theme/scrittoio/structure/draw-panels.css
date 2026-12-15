@@ -519,13 +519,16 @@
 .draw-access-tree {
   position: relative;
 }
-.draw-access-row {
+/* Due classi: la riga è anche una `.tree-row` della finestra, che la vorrebbe
+   flessibile e alta `--row-h`; qui resta un blocco, perché il nome si tronchi
+   coi puntini, alto quanto dice l'albero. */
+.draw-access-tree > .draw-access-row {
   position: absolute;
   right: 0;
   left: 0;
+  display: block;
   box-sizing: border-box;
   overflow: hidden;
-  line-height: 44px;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: default;

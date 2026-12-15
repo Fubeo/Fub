@@ -839,16 +839,21 @@ button.draw-isolation-crumb:hover {
 .draw-access-tree:focus-visible {
   outline: none;
 }
-.draw-access-row {
-  padding-inline-end: var(--space-3);
-  color: var(--text);
-  font-size: var(--text-sm);
+/* Le righe dell'ordine di lettura come quelle della barra destra del
+   prototipo (`.insp-stack .tree-row`): grigie, 13 px, la scelta sul fondo
+   della scelta. */
+.draw-access-tree > .draw-access-row {
+  padding-inline-end: 8px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 13px;
 }
 .draw-access-row:hover {
   background: var(--overlay-hover);
 }
-.draw-access-row[aria-selected="true"] {
-  background: var(--bg-active);
+.draw-access-tree > .draw-access-row[aria-selected="true"] {
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  color: var(--text);
 }
 .draw-access-tree:focus-visible > .draw-access-row[data-active] {
   outline: var(--focus-ring-width) solid var(--focus-ring);

@@ -34,8 +34,10 @@ import { ensureDrawIcons } from "../icons";
 import type { Lifetime } from "../../../ui/lifetime";
 import { stepName, type Mark, type Step } from "./history";
 import { cleanName, NAME_MAX } from "./naming";
-import { ROW_PX } from "./objects";
+import { panelRowPx as historyRowPx } from "./panel-rows";
 import { composingKey } from "../../../kit/ime";
+
+export { historyRowPx };
 
 /// Le righe disegnate oltre quelle che si vedono, sopra e sotto.
 const OVERSCAN = 8;
@@ -99,14 +101,6 @@ interface Parts {
   readonly remove: HTMLElement;
 }
 
-/// L'altezza di una riga: quella delle righe della barra destra del prototipo
-/// (`.insp-stack .tree-row`, 26 px) con un puntatore fine; il bersaglio da 44 px
-/// (`ROW_PX`) col dito, o dove non si sa che puntatore c'è.
-const FINE_ROW_PX = 26;
-export function historyRowPx(): number {
-  if (typeof globalThis.matchMedia !== "function") return ROW_PX;
-  return globalThis.matchMedia("(pointer: fine)").matches && !globalThis.matchMedia("(pointer: coarse)").matches ? FINE_ROW_PX : ROW_PX;
-}
 
 export function createHistoryPanel(life: Lifetime, options: HistoryPanelOptions): HistoryPanel {
   ensureDrawIcons();
