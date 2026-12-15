@@ -142,7 +142,9 @@ del banco visivo, dopo le scene.
 
 Il banco del moto (`npm run bench:motion`) misura le coreografie dello
 Scrittoio nel browser: lo stato d'arrivo coincide con quello a moto ridotto,
-non resta nessuna animazione viva, i fotogrammi chiave toccano soltanto
+non resta nessuna animazione viva né uno stile di moto in linea che il moto
+ridotto non lascia (non conta ciò che la pagina aveva già, uguale, prima del
+gesto), i fotogrammi chiave toccano soltanto
 `transform` e `opacity` (e così lo stile in linea riscritto a ogni
 fotogramma, anche durante un trascinamento, dove il puntatore avanza di un
 passo per fotogramma e una proprietà estranea cambiata in due fotogrammi di
@@ -196,7 +198,10 @@ prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
   (`[n/N] vista «…» [stato]: k pezzi in X s`). Ogni passo (apertura, luce e
   larghezza, `prepara`, attesa delle animazioni, ogni pezzo) ha due minuti:
   uno che non finisce ferma l'estrazione con un errore che dice vista, stato
-  e passo, invece di lasciarla appesa.
+  e passo, invece di lasciarla appesa. Un prototipo che carica file con
+  `fetch` (`PROTOTIPO.servi`, il PDF) si apre da `http://fub.test/`, servito
+  dalla cartella estratta (`servi.mjs`), invece che da `file:`; lo stesso
+  vale per le animazioni.
 - **La verifica**, in CI nel job del banco visivo dopo la guardia del lampo:
   apre la scena del banco che la mappa nomina, alla finestra dello stato,
   legge gli stessi stili sugli elementi corrispondenti e confronta. Una vista
@@ -413,5 +418,5 @@ l'app non lo mostri.
 
 ### Le mappe dei prototipi
 
-Le mappe una per una (documenti, foglio, cornice, grafo, cronologia) e le prove della
+Le mappe una per una (documenti, foglio, PDF, cornice, grafo, cronologia) e le prove della
 tela del grafo: [`mappe-di-conformita.md`](mappe-di-conformita.md).

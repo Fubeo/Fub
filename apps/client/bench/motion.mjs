@@ -43,7 +43,9 @@
 //    fatto partire, e nessun elemento tiene in linea `transform`, `opacity`,
 //    `translate`, `scale` o `rotate` che il moto ridotto non lascia. Non conta
 //    la `transform: scale(1, 1)` che CodeMirror scrive da sé sui suoi strati
-//    (`.cm-layer`) dopo aver misurato l'editor dentro un riquadro scalato.
+//    (`.cm-layer`) dopo aver misurato l'editor dentro un riquadro scalato, né
+//    ciò che la pagina col movimento aveva già in linea, uguale, prima del
+//    gesto: è stato della pagina, non residuo del gesto.
 // 3. **Solo proprietà ammesse.** Ogni corsa di `moto`, ogni animazione o
 //    transizione CSS partita col gesto, ogni proprietà in linea riscritta a
 //    ogni fotogramma tocca soltanto quelle cinque. «A ogni fotogramma» vale
@@ -701,6 +703,8 @@ async function gesture(page, choreography, strict = true) {
 async function arrival(stage, choreography, scene, reducedMotion) {
   const { context, page, level } = await ready(stage, choreography, scene, reducedMotion);
   try {
+    // Ciò che è già in linea prima del gesto non è un suo residuo (regola 2).
+    const before = await inPage(page, "inline");
     await gesture(page, choreography, reducedMotion !== "reduce");
     await settle(page, choreography.arrived, false);
     await park(page, choreography);
@@ -711,6 +715,7 @@ async function arrival(stage, choreography, scene, reducedMotion) {
       rest,
       final,
       seen: await inPage(page, "seen"),
+      before,
       inline: await inPage(page, "inline"),
     };
   } finally {
@@ -877,7 +882,7 @@ async function measure(stage, choreography, scene) {
   for (const live of moving.rest.live) {
     why2.push(`${live.kind} ${live.name || live.keys.join(",")} ancora viva su ${live.target}${live.pseudo}`);
   }
-  const left = residue(moving.inline, still.inline);
+  const left = residue(moving.inline, still.inline, moving.before);
   for (const entry of left) {
     const instead = entry.still === null ? "il moto ridotto non la lascia" : `col moto ridotto vale «${entry.still}»`;
     why2.push(`${entry.property}: ${entry.value} in linea su ${entry.path} (${instead})`);

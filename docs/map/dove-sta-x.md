@@ -103,6 +103,7 @@
 | `MemoryHost` (provare un provider) | `crates/fub-sdk/src/testing/mod.rs` |
 | i template dei disegni | `crates/fub-features/templates/` |
 | le scene del banco visivo | `apps/client/bench/scene.mjs` (l'elenco), i pezzi per area in `apps/client/bench/scene/` |
+| la mappa di conformità del PDF e il PDF lungo di prova | la mappa `apps/client/bench/conformita/mappa-pdf.mjs` coi pezzi per area in `bench/conformita/pdf/`, il servitore del prototipo `bench/conformita/servi.mjs`; il PDF di 240 pagine `apps/client/bench/pdf-fixture.ts` e la sua scena `bench/scene/shell-pdf.mjs` |
 | i cataloghi del banco e la pagina «Tutti i componenti» | `apps/client/src/dev/catalogo/` |
 | i comportamenti della shell (avvisi, menu delle modalità, tasto destro, albero, linguette, avvisi nel foglio) | `apps/client/src/panels/`, `apps/client/src/state/`, `apps/client/src/ui/` e `docs/architecture/shell-behaviours.md` |
 | dove va il fuoco dopo un gesto della shell, i tasti fuori dal foglio e dietro una modale | `apps/client/src/ui/keyboard.ts`, `apps/client/src/ui/menu.ts` e `docs/architecture/shell-focus.md` |
