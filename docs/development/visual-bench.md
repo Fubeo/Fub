@@ -406,6 +406,11 @@ attesa» per lavoro, `--attese` la misura lo stesso. Il banco campiona le corse
 di `document.getAnimations()` (CSS e Web Animations): un moto mosso da una
 molla in JavaScript nel prototipo non ha campioni e non diventa una voce.
 
+Un elemento di una voce può dire `moti: ["pieno"]` quando il prototipo lo
+disegna solo con quel moto (la bolla del radiale, che col moto ridotto non
+c'è): con gli altri moti non si estrae, e la verifica controlla soltanto che
+l'app non lo mostri.
+
 ### Le mappe dei prototipi
 
 Le mappe una per una (documenti, foglio, cornice, grafo, cronologia) e le prove della

@@ -26992,6 +26992,16 @@ button.draw-banda-b:hover {
 .draw-radial-keep[data-burst="custom"] .draw-radial-bub {
   fill: color-mix(in srgb, var(--file-burst) 34%, var(--bg-elev));
 }
+/* Lo sfondo dello spicchio scelto, nella copia che resta (`.svr-keep .svr-hw`). */
+.draw-radial-keep .draw-radial-hw-keep {
+  opacity: 1;
+  fill: var(--pick, var(--accent-wash));
+  transition: none;
+}
+.draw-radial-pulse {
+  background: var(--accent);
+  filter: blur(3px);
+}
 .draw-radial-bloom {
   fill: var(--burst-fill, var(--accent));
   filter: blur(3px);

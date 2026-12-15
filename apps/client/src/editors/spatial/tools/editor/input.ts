@@ -386,6 +386,7 @@ export function installInput(ctx: EditorContext): void {
     const { leftArc, rightArc } = radialOuterArcs();
     ctx.radial = openRadial(x, y, radialItems(), {
       label: t("draw.radial"),
+      lifetime: ctx.life,
       ...(radialNote ? { note: radialNote } : {}),
       center: { icon: toolIcon(ctx.tool), color: style().color },
       held,
