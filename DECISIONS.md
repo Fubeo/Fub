@@ -3288,3 +3288,16 @@ La più recente in cima: data · piano · decisione · perché.
   46% della riga, col testo intero nel `title`, perché i motivi del Completo sono frasi; il ≡
   della testata apre il menu sotto (`placement: "bottom"`). Lo `<span class="svz-where">` vuoto
   sulle voci del secondo piano resta: lo mette anche `svzRowHtml` (`where: ''`).
+- 2026-12-15, T16: il «+» Salva come campione del Semplice scrive un campione nuovo con
+  `addSwatchOps` in un passo di annulla: cambio parziale della decisione 0231 («il Semplice usa i
+  campioni ma non li crea»), scritto anche in `drawing-colors.md`. L'opzione `sezioni` non è nata:
+  Tavolozza, «In questo disegno» e Recenti sono le liste che il selettore aveva già
+  (`recommended`, `documentColors`, `recent`), con i titoli della cornice; una seconda forma per
+  la stessa cosa sarebbe stata un doppione. Il collegamento da `rail.ts` non serve: T9 è stato
+  superato dalla barra fluttuante, il cui campione «Riempimento e contorno» (`.svz-fs-f`,
+  `.svz-fs-s`) apre già la scheda; la pulsazione (`svcFsPulse`) va su quello. Un OKLCH fuori dallo
+  schermo si porta dentro col colore che `fromHex` rilegge e la scheda lo dice con una riga sotto
+  il codice (`.kit-color-warn[data-kind="gamut"]`), non con un toast: resta finché il colore
+  cambia, come l'avviso del contrasto. Il contagocce è di Fub (velo e lente sopra la tavola,
+  `svcPickStart`) e vale prima di quello del browser, che prende colori fuori dal disegno; nel
+  Semplice prende prima il contorno, il colore con cui si disegna.
