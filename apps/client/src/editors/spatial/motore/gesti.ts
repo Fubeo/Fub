@@ -75,7 +75,8 @@ import type { ArgomentiRifiutati, GestoMotore, MotoreAssente, SessioneMotore } f
 import { cursoreDelloStrumento, motoreDelloStrumento, StatiStrumenti } from "./strumento";
 import { Scrittura, STRUMENTI_CHE_SCRIVONO } from "./scrittura";
 import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI, tieneLaMisura } from "./tracciati";
-import { formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
+import { allineaFormaDaStatoMotore, formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
+import { currentShapes, saveShapes } from "../preferences";
 import { stilePerMotore } from "./stile-forme";
 export { STRUMENTI_DEL_MOTORE };
 import { aPezzi, elemDi, frameAlMotore, frameDalMotore, matriceDi, opsDellEsito, riquadroDi } from "./gesti-conversioni";
@@ -480,6 +481,15 @@ export function installGestiMotore(ctx: EditorContext): void {
   // punti scelti, li ridisegna.
   cambi.add(() => ctx.showHandles());
   stati.ascolta(() => ctx.showHandles());
+  // Un'opzione delle forme del Semplice (raggio, lati, punte) che il motore ha rifiutato o
+  // adattato: si tiene la sua e la si scrive nelle preferenze (Piano 8 T4, casi limite).
+  stati.ascolta((id) => {
+    if (ctx.disposed || formaSempliceSpec(ctx.tool)?.engineId !== id) return;
+    const tenuta = allineaFormaDaStatoMotore(ctx.tool, stati.stato(id), currentShapes());
+    if (tenuta === null) return;
+    saveShapes(tenuta);
+    ctx.syncControls();
+  });
   ctx.motoreTool = null;
   /// Il tracciato aperto di uno strumento a più clic: il gesto del primo
   /// clic (il nome del passo e la selezione di partenza) e quello dell'ultimo
