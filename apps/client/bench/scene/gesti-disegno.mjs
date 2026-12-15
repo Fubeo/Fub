@@ -926,6 +926,12 @@ export async function openDesignoScelto(page) {
 /// «Tutto per questa scelta» (`aria-busy` sul pulsante): il conto della foto è
 /// quello che resta, non quello di prima della risposta.
 export async function designFermo(page) {
+  // Col Completo del motore le righe arrivano quando il motore c'è: la colonna
+  // ha allora le sue caselle (`motore:`). Una scena senza motore non le avrà
+  // mai, e dopo l'attesa la foto mostra il conto del client.
+  await page
+    .waitForSelector('.draw-rail .kit-rail-slot[data-slot^="motore:"]', { timeout: 10000 })
+    .catch(() => undefined);
   await page.waitForFunction(() => document.querySelector('.draw-design-testa [aria-busy="true"]') === null, null, { timeout: 15000 });
 }
 

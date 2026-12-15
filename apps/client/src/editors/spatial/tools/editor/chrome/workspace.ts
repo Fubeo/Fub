@@ -292,6 +292,9 @@ export function installWorkspace(ctx: EditorContext): void {
             // L'indice o il motore che arrivano (o si spengono) cambiano le
             // lettere e la ricerca dell'invito del foglio vuoto.
             ridisegnaInvito(ctx);
+            // …e le azioni rapide del Design: col motore «Tutto per questa
+            // scelta» chiede le sue righe, senza resta il conto del client.
+            ctx.designTesta.sync();
           };
           ctx.life.add(aperto.ascoltaColonna(risincronizza));
           ctx.life.add(ctx.ascoltaStrumentoMotore(risincronizza));
