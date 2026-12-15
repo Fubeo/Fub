@@ -92,6 +92,15 @@ describe("il cassetto Tutti gli strumenti", () => {
     input.dispatchEvent(new Event("input"));
     expect(righe(foglio.element)).toHaveLength(0);
     expect(foglio.element.querySelector(".svz-cols .menu-note")!.textContent).toBe("Nessuno strumento con «zzz».");
+    // Senza voci le colonne non sono un menu vuoto (axe: aria-required-children); la nota si annuncia.
+    const cols = foglio.element.querySelector(".svz-cols")!;
+    expect(cols.getAttribute("role")).toBeNull();
+    expect(cols.getAttribute("aria-label")).toBeNull();
+    expect(foglio.element.querySelector(".svz-cols .menu-note")!.getAttribute("role")).toBe("status");
+    input.value = "pen";
+    input.dispatchEvent(new Event("input"));
+    expect(cols.getAttribute("role")).toBe("menu");
+    expect(cols.getAttribute("aria-label")).toBe("Tutti gli strumenti");
     life.close();
   });
 

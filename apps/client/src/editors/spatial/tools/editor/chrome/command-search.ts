@@ -161,10 +161,13 @@ export function installCommandSearch(ctx: EditorContext): void {
         recent.length = Math.min(recent.length, RECENT_LIMIT);
         voce.run();
       },
-      chiusa: () => {
+      chiusa: (motivo) => {
         aperta = false;
         ctx.asking = false;
         if (open === ricerca) open = null;
+        // Il fuoco torna al disegno solo se la chiusura è nostra (Esc, una voce):
+        // se è andato altrove (un clic, Tab fuori) non lo si riprende.
+        if (motivo === "outside") return;
         if (!ctx.disposed && ctx.surface.isConnected && document.activeElement === document.body) ctx.surface.focus({ preventScroll: true });
       },
       lifetime: ctx.life,

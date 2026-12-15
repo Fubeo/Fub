@@ -213,12 +213,18 @@ export function apriCassetto(options: CassettoOptions): FloatingSheetHandle {
     cols.style.setProperty("--n", String(n));
     cols.replaceChildren();
     if (gruppi.length === 0) {
+      // Un menu senza voci non è un menu: la nota si annuncia da sola.
+      cols.removeAttribute("role");
+      cols.removeAttribute("aria-label");
       const nota = document.createElement("p");
       nota.className = "menu-note";
+      nota.setAttribute("role", "status");
       nota.textContent = t("draw.chrome.drawer.none", { query: input.value });
       cols.append(nota);
       return;
     }
+    cols.setAttribute("role", "menu");
+    cols.setAttribute("aria-label", t("draw.chrome.drawer.title"));
     for (const colonna of distribuisci(gruppi, n)) {
       const col = document.createElement("div");
       col.className = "svz-col";

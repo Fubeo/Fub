@@ -159,6 +159,18 @@ describe("la ricerca Ctrl+/ con il Completo (K6 T9a, Piano 8 T10)", () => {
     expect(ctx.asking).toBe(false);
   });
 
+  it("chiusa da un gesto fuori non riprende il fuoco per la tavola", async () => {
+    const ctx = editor({ menu: () => Promise.resolve([]), ricerca: () => Promise.resolve([riga("a", "Voce a")]) });
+    installCommandSearch(ctx);
+    ctx.searchCommands();
+    await attesa();
+    expect(document.activeElement).toBe(campo());
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(foglio()).toBeNull();
+    expect(ctx.asking).toBe(false);
+    expect(document.activeElement).not.toBe(ctx.surface);
+  });
+
   it("la ricerca trova le voci in italiano e in inglese", () => {
     const voci = [riga("a", "Sposta tracciato", { altreLingue: ["Move path"] }), riga("b", "Inverti", { altreLingue: ["Reverse"] })];
     expect(rankCommands(voci, "move path", []).map((one) => one.key)).toEqual(["a"]);
