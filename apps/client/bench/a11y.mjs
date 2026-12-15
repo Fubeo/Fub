@@ -1065,16 +1065,18 @@ async function inspectKeyboard(page) {
       const candidate = expected;
       const keys = candidate.link ? ["Enter"] : candidate.command ? ["Enter", "Space"] : [];
       for (const key of keys) {
-        await page.evaluate((probe) => {
+        // Una visita sola per mettere il fuoco e rileggerlo: chi lo riceve può
+        // spostarlo in un compito dopo, e lo si legge dopo quel compito, come
+        // quando le visite erano due (una per ogni tasto di ogni comando, il
+        // grosso del giro della tastiera).
+        const focused = await page.evaluate(async (probe) => {
           const target = document.querySelector(`[data-a11y-probe="${probe}"]`);
-          if (!(target instanceof HTMLElement || target instanceof SVGElement)) return;
+          if (!(target instanceof HTMLElement || target instanceof SVGElement)) return false;
           target.focus({ preventScroll: true });
           window.__a11yKeyboardProbe = { active: true, target, clicks: 0 };
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          return document.activeElement?.dataset.a11yProbe === probe;
         }, candidate.probe);
-        const focused = await page.evaluate(
-          (probe) => document.activeElement?.dataset.a11yProbe === probe,
-          candidate.probe,
-        );
         if (!focused) {
           failures.push({
             source: "browser",
