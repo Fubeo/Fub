@@ -12,6 +12,7 @@ import { toolKeyText, type ToolId, type ToolProfile, type ToolSpec } from "../..
 import type { EditorContext } from "../context";
 import type { CassettoOptions } from "./drawer";
 import { apriPiuDelDisegno } from "./piu-disegno";
+import { strumentoSempliceDisponibile } from "../../../motore/strumenti-semplice";
 import type { StrumentoMotoreColonna } from "../../../completo";
 
 /// Il bersaglio di una casella della colonna, in px: il lato di 44 px del kit
@@ -321,7 +322,10 @@ export function installRail(ctx: EditorContext): void {
         tools: tools.map((id): RailTool => {
           const spec = ctx.tools.find((each) => each.id === id)!;
           const { keys, aria } = keysOf(spec);
-          return { id, label: t(toolLabel(id)), icon: ctx.toolIcon(id), keys, ariaKeys: aria, description: t(toolHint(id)) };
+          // Una forma che fa solo il motore, senza motore: il perché al posto del suggerimento
+          // (sceglierla lo ridice, `setTool`).
+          const perche = strumentoSempliceDisponibile(id, ctx.options.motore) ? t(toolHint(id)) : t("draw.tool.off", { tool: t(toolLabel(id)), reason: t("draw.reason.needs_engine") });
+          return { id, label: t(toolLabel(id)), icon: ctx.toolIcon(id), keys, ariaKeys: aria, description: perche };
         }),
       })),
     }));
@@ -340,7 +344,7 @@ export function installRail(ctx: EditorContext): void {
   };
   const signature = (): string => {
     const completo = ctx.completo?.() ?? null;
-    return `${ctx.column.join("+")}|${completo ? "completo" : "base"}|${ctx.tools.map((spec) => `${spec.id}:${ctx.toolIcon(spec.id)}:${toolLabel(spec.id)}`).join(",")}|${firmaMotore(completo)}`;
+    return `${ctx.column.join("+")}|${completo ? "completo" : "base"}|${ctx.tools.map((spec) => `${spec.id}:${ctx.toolIcon(spec.id)}:${toolLabel(spec.id)}:${strumentoSempliceDisponibile(spec.id, ctx.options.motore) ? 1 : 0}`).join(",")}|${firmaMotore(completo)}`;
   };
   /// Lo strumento acceso nella colonna: quello del motore, se ce n'è uno
   /// scelto, sopra a quello di Fub.

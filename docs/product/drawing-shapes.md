@@ -12,15 +12,20 @@ rettangolo senza scorciatoia propria; con `Maiusc` la forma nasce regolare
 (quadrato o poligono dritto), con `Alt` parte dal centro, e il raggio degli
 angoli del rettangolo arrotondato non supera metà del lato corto. I valori di
 partenza (`draw.shapes`: raggio `12`, lati `6`, punte `5`; limiti raggio
-`0–400`, lati e punte `3–24`) restano fra una sessione e l'altra. Senza il
-motore del disegno le tre forme restano spente con il motivo del motore, mentre
-le forme già presenti nel file restano visibili e modificabili come sempre. Il
+`0–400`, lati e punte `3–24`) restano fra una sessione e l'altra; se il motore
+rifiuta o adatta un valore, vale il suo e lo si scrive nelle preferenze. Senza il
+motore del disegno (spento, in errore o non installato) le tre forme restano
+spente: nella barra fluttuante la voce è spenta e il nome dice «Poligono è
+spento: vuole il motore del disegno, che ora non c’è», nella colonna lo dice il
+suggerimento, e sceglierle da tastiera lo annuncia; mentre il motore si apre si
+scelgono, e il primo gesto lo aspetta. Le forme già presenti nel file restano visibili e modificabili come sempre. Il
 profilo delle annotazioni PDF non riceve le forme nuove né il contagocce.
 
 Il **Contagocce** (`I`) legge riempimento, contorno e spessore dalla forma
 visibile più in alto sotto il clic (anche dentro un gruppo; ignora oggetti
 bloccati, nascosti o immagini). Se c'è una selezione e il clic cade fuori da
-essa, applica lo stile alla selezione in un solo passo della cronologia;
+essa, dà alla selezione il riempimento e il contorno della forma toccata, anche
+quando sono «nessuno», in un solo passo della cronologia (lo spessore no);
 altrimenti aggiorna lo stile con cui si disegna: porta il riempimento su
 **Vuoto** se la forma toccata non è riempita, oppure su **Pieno** se lo è, e
 aggiorna subito la scelta nella fila delle opzioni. Dopo il clic resta attivo
