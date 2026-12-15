@@ -202,6 +202,36 @@
         "fub": {}
       }
     },
+    "sorgente-accanto": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .svv-bar > button.svv-split",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "height": "28px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .svv-bar > button.svv-split",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "height": "28px",
+          "border-top-left-radius": "7px",
+          "border-top-right-radius": "7px",
+          "border-bottom-right-radius": "7px",
+          "border-bottom-left-radius": "7px",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
     "camera.separatore": {
       "chiaro-1280": {
         "prototipo": ".pane[data-focus] .svv-cam .gsep",
