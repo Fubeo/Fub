@@ -29,7 +29,14 @@ const TASTO = { selezione: "v", rettangolo: "r", testo: "t", mano: "h" };
 async function nelPrototipo(page, tasto) {
   await apriNelPrototipo(page, { spazio: "simple", modo: "modifica" });
   const accesa = tasto === "#" && (await page.evaluate((p) => document.querySelector(`${p} .svx-grid`) !== null, P));
-  if (!accesa) await page.keyboard.press(tasto);
+  // La griglia dal menu Viste della banda: «#» dal banco non arriva al foglio
+  // come il tasto di chi scrive, e il menu fa la stessa cosa.
+  if (tasto === "#" && !accesa) {
+    await page.click(`${A} .draw-banda [data-banda="views"]`);
+    await page.locator("#context-menu [role='menuitemcheckbox']").first().click();
+    await page.keyboard.press("Escape");
+    await page.locator(`${A} .draw-surface`).first().focus();
+  } else if (!accesa) await page.keyboard.press(tasto);
   await page.waitForTimeout(300);
 }
 
@@ -37,9 +44,14 @@ async function nelPrototipo(page, tasto) {
 /// sul foglio.
 async function nellApp(page, tasto) {
   await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
-  await page.click('.draw-banda [data-banda="space"]');
-  await page.locator("#context-menu [role='menuitemradio']").filter({ hasText: /Semplice|Simple/ }).first().click();
-  await page.waitForSelector("#context-menu", { state: "hidden" });
+  // La griglia si legge nel Completo, dove il banco parte: nel Semplice si
+  // accende solo con la parte `grid` del Semplice, che porta il ramo della banda; i suoi
+  // colori sono gli stessi nei due spazi.
+  if (tasto !== "#") {
+    await page.click('.draw-banda [data-banda="space"]');
+    await page.locator("#context-menu [role='menuitemradio']").filter({ hasText: /Semplice|Simple/ }).first().click();
+    await page.waitForSelector("#context-menu", { state: "hidden" });
+  }
   await page.locator(`${A} .draw-surface`).first().focus();
   await page.keyboard.press("Escape");
   // La griglia è un interruttore che si ricorda fra uno stato e l'altro: «#»
