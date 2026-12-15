@@ -1,69 +1,79 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
-import { openRotateDialog, parseRotateAngle, stepRotateAngle } from "./ruota";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { openLifetime } from "../../../ui/lifetime";
+import { formatRotateAngle, openRotateDialog, parseRotateAngle, rotateDialogSpot, stepRotateAngle } from "./ruota";
+
+const press = (target: Element, key: string): void => {
+  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+};
 
 describe("spatial/chrome/ruota (Piano 8 T15)", () => {
-  it("gestisce passi di 15°, virgola decimale, 0° senza passo, Invio, Esc col fuoco e delega nel Completo", () => {
-    expect(parseRotateAngle("45,5°", 90)).toBe(45.5);
-    expect(parseRotateAngle("abc", 90)).toBe(90);
-    expect(stepRotateAngle(90, -15)).toBe(75);
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
 
+  it("legge l'angolo con la virgola o il punto, e un testo che non è un numero lascia quello di prima", () => {
+    expect(parseRotateAngle("45,5°", 90)).toBe(45.5);
+    expect(parseRotateAngle(" -30 ", 90)).toBe(-30);
+    expect(parseRotateAngle("abc", 90)).toBe(90);
+    expect(parseRotateAngle("", 90)).toBe(90);
+    expect(formatRotateAngle(22.5)).toBe("22,5°");
+    expect(stepRotateAngle(90, -15)).toBe(75);
+  });
+
+  it("sta in mezzo alla tavola, a poco più di un quarto dell'altezza (svzPlace)", () => {
+    expect(rotateDialogSpot({ width: 800, height: 600 }, { width: 288, height: 160 })).toEqual({ x: 256, y: 123 });
+    expect(rotateDialogSpot({ width: 200, height: 100 }, { width: 288, height: 160 })).toEqual({ x: 8, y: 8 });
+  });
+
+  it("i passi di 15°, poi Invio gira dell'angolo scritto e rende il fuoco", () => {
     const host = document.createElement("div");
     const trigger = document.createElement("button");
     document.body.append(host, trigger);
-
-    // Nel Completo delega subito al motore
-    const fullCb = vi.fn();
-    const simpleCb = vi.fn();
-    expect(
-      openRotateDialog({
-        host,
-        returnFocus: trigger,
-        workspace: "full",
-        onRotateSimple: simpleCb,
-        onRotateFull: fullCb,
-      }),
-    ).toBeNull();
-    expect(fullCb).toHaveBeenCalledTimes(1);
-
-    // Nel Semplice: passo +15° -> 105°, poi virgola 22,5° + Invio
-    const dlg = openRotateDialog({
-      host,
-      returnFocus: trigger,
-      workspace: "simple",
-      onRotateSimple: simpleCb,
-    })!;
-    expect(dlg).not.toBeNull();
-    dlg.el.querySelector<HTMLButtonElement>('[data-d="15"]')!.click();
-    const inp = dlg.el.querySelector<HTMLInputElement>("input")!;
-    expect(inp.value).toBe("105°");
-    inp.value = "22,5";
-    inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    expect(simpleCb).toHaveBeenCalledWith(22.5);
+    const onRotate = vi.fn();
+    const dlg = openRotateDialog({ host, returnFocus: trigger, onRotate });
+    expect(dlg.el.getAttribute("role")).toBe("dialog");
+    expect(dlg.el.textContent).toContain("Attorno al centro di ciò che hai scelto");
+    expect([...dlg.el.querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(["[", "]", "{", "}"]);
+    const input = dlg.el.querySelector<HTMLInputElement>("input")!;
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("90°");
+    dlg.el.querySelectorAll<HTMLButtonElement>(".setting-step-btn")[1]!.click();
+    expect(input.value).toBe("105°");
+    input.value = "22,5";
+    press(input, "Enter");
+    expect(onRotate).toHaveBeenCalledExactlyOnceWith(22.5);
     expect(host.querySelector(".draw-ruota")).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
 
-    // 0° non applica alcun passo; Esc chiude e rende il fuoco
-    simpleCb.mockClear();
-    const dlg2 = openRotateDialog({
-      host,
-      returnFocus: trigger,
-      initialDeg: 0,
-      onRotateSimple: simpleCb,
-    })!;
-    dlg2.el.querySelector<HTMLButtonElement>('[data-svzk="ok"]')!.click();
-    expect(simpleCb).not.toHaveBeenCalled();
-
-    const dlg3 = openRotateDialog({
-      host,
-      returnFocus: trigger,
-      onRotateSimple: simpleCb,
-    })!;
-    dlg3.el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  it("Ruota di 0° non fa un passo; Esc e Annulla chiudono senza girare", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onRotate = vi.fn();
+    let dlg = openRotateDialog({ host, onRotate });
+    dlg.el.querySelector<HTMLInputElement>("input")!.value = "0";
+    dlg.el.querySelector<HTMLButtonElement>('[data-ruota="ok"]')!.click();
+    dlg = openRotateDialog({ host, onRotate });
+    press(dlg.el.querySelector("input")!, "Escape");
     expect(host.querySelector(".draw-ruota")).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    dlg = openRotateDialog({ host, onRotate });
+    dlg.el.querySelector<HTMLButtonElement>('[data-ruota="no"]')!.click();
+    expect(onRotate).not.toHaveBeenCalled();
+    expect(host.querySelector(".draw-ruota")).toBeNull();
+  });
 
-    host.remove();
-    trigger.remove();
+  it("un clic fuori la chiude, uno dentro no; la vita di chi l'ha aperta la porta via", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const life = openLifetime();
+    const dlg = openRotateDialog({ host, onRotate: vi.fn(), lifetime: life });
+    dlg.el.querySelector("input")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(host.querySelector(".draw-ruota")).not.toBeNull();
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    expect(host.querySelector(".draw-ruota")).toBeNull();
+    openRotateDialog({ host, onRotate: vi.fn(), lifetime: life });
+    life.close();
+    expect(host.querySelector(".draw-ruota")).toBeNull();
   });
 });

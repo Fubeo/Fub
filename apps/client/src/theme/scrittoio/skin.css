@@ -26317,6 +26317,179 @@ button.draw-banda-b:hover {
   transition: opacity 140ms cubic-bezier(0.25, 0.1, 0.25, 1), transform 140ms cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
+/* «Tutto per questa scelta» (Piano 8 T15, `svg-v27.css` 89–143 e le voci di
+   `.context-menu button` in `overlays.css`): tre colonne di sezioni. */
+.context-menu.draw-tutto-per {
+  width: min(744px, calc(100% - 24px));
+  max-width: none;
+  max-height: min(560px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.draw-tutto-per-in {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.draw-tutto-per-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 6px 8px;
+}
+.draw-tutto-per-h b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.draw-tutto-per-h > span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.draw-tutto-per-cols {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  align-items: start;
+  gap: 0 12px;
+  scrollbar-width: thin;
+}
+.draw-tutto-per-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.draw-tutto-per-fam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+/* Il titolo di sezione (`.sec` di `tree.css`, alto 26 come nei menu). */
+.draw-tutto-per-sec {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 26px;
+  margin: 0;
+  padding: 0 2px 7px 9px;
+  color: var(--muted);
+  font: 600 11px/1 var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.draw-tutto-per-sec span {
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.draw-tutto-per button[role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 27px;
+  padding: 0 7px;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+  outline: 0;
+  transition: background var(--duration-state) var(--ease);
+}
+.draw-tutto-per button[role="menuitem"]:hover,
+.draw-tutto-per button[role="menuitem"]:focus-visible {
+  background: var(--overlay-hover);
+}
+.draw-tutto-per button[role="menuitem"]:active {
+  background: var(--overlay-active);
+}
+.draw-tutto-per button[role="menuitem"][aria-disabled="true"]:hover {
+  background: none;
+}
+.draw-tutto-per button > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draw-tutto-per button kbd {
+  padding-left: 6px;
+  color: var(--muted);
+  font: 11px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.draw-tutto-per-x {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 4px;
+  padding: 8px 8px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+}
+.draw-tutto-per-x > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+}
+
+/* «Ruota…» (Piano 8 T15, `svg-v27.css` 144–151, `svzPlace` al centro). */
+.draw-ruota {
+  position: absolute;
+  z-index: 8;
+  box-sizing: border-box;
+  width: 288px;
+  padding: 10px;
+  font-size: 13px;
+}
+.draw-ruota-t {
+  display: grid;
+  gap: 2px;
+  padding: 2px 4px 8px;
+}
+.draw-ruota-t b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.draw-ruota-t span {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.draw-ruota-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+  color: var(--text);
+}
+.draw-ruota .setting-step {
+  width: 112px;
+}
+.draw-ruota-b {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+.draw-ruota-b .settings-btn {
+  width: auto;
+  height: 30px;
+  padding: 0 14px;
+}
+
 /* ── skin/draw-menu.css ─────────────────────────────────────────────────── */
 
 /* Il menu ≡ del disegno a due piani (Piano 8 T12). Le regole del simulatore, tali e quali:

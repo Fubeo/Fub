@@ -34,6 +34,8 @@ export interface CompletoMotore {
   ascoltaColonna?(ascolto: () => void): () => void;
   /// Fa partire il comando del motore `id` coi suoi valori, senza la sua finestra (le frecce: `object.nudge`).
   eseguiComando?(id: string, valori?: Readonly<Record<string, unknown>>): void;
+  /// Fa partire il comando del motore con la sua finestra («Ruota…» del Design).
+  apriComando?(id: string): void;
   fila(
     strumento: string,
     opzioni: unknown,
