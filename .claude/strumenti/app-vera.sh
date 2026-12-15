@@ -58,11 +58,14 @@ costruisci() {
     { echo "COSTRUZIONE ${1:0:9}: cargo fallito"; grep -m 5 '^error' /tmp/app-vera-cargo.log; return 1; }
   mkdir -p "$CACHE/$1" && install -m 755 "${CARGO_TARGET_DIR:-target}/release/fub" "$CACHE/$1/fub"
 }
-# Il giro e gli scenari, col codice del banco del ramo (già estratto).
+# Il giro e gli scenari, col codice del banco del ramo (già estratto). Il
+# lucchetto «misura» ferma la corsia leggera di cl.sh mentre si misurano i
+# tempi: un Vitest accanto li sporcherebbe.
+M=(flock -x /tmp/fub-strumenti-misura.lock)
 misura() {
   local c=$CACHE/$1
-  [ -f "$c/giro/giro.json" ] || timeout 1200 "${XVFB[@]}" node bench/webview/giro.mjs --app="$c/fub" --out="$c/giro" --commit="$1" "$NATIVO" > "$c/giro.log" 2>&1
-  [ -f "$c/scenari/referto.json" ] || timeout 2400 "${XVFB[@]}" node bench/webview/run.mjs --app="$c/fub" --only=S1,S2,S6 --out="$c/scenari" "$NATIVO" > "$c/scenari.log" 2>&1
+  [ -f "$c/giro/giro.json" ] || "${M[@]}" timeout 1200 "${XVFB[@]}" node bench/webview/giro.mjs --app="$c/fub" --out="$c/giro" --commit="$1" "$NATIVO" > "$c/giro.log" 2>&1
+  [ -f "$c/scenari/referto.json" ] || "${M[@]}" timeout 2400 "${XVFB[@]}" node bench/webview/run.mjs --app="$c/fub" --only=S1,S2,S6 --out="$c/scenari" "$NATIVO" > "$c/scenari.log" 2>&1
   tail -n 1 "$c/giro.log"
 }
 costruisci "$PRIMA" || exit 1
