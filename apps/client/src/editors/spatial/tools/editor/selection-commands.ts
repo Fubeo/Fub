@@ -46,6 +46,9 @@ export interface SelectionCommandsContext {
   /// (`flagged`), in un passo, poi la selezione. Il Disegno completo lo usa
   /// per le sue voci di ≡ › Oggetto.
   unflagAll: (flag: Flag) => void;
+  /// Quanti oggetti «Sblocca tutto» e «Mostra tutto» troverebbero adesso; zero
+  /// se il disegno non si cambia (il «+» mostra le sue azioni solo se ce ne sono).
+  flaggedCounts: () => { readonly locked: number; readonly hidden: number };
   toggleRow: (key: string, flag: Flag) => void;
   selectionItems: () => MenuItem[];
   /// Le stesse voci divise per il posto dove abitano, coi nomi delle sezioni:
@@ -165,6 +168,10 @@ export function installSelectionCommands(ctx: EditorContext): void {
     }
   };
   ctx.unflagAll = unflagAll;
+  ctx.flaggedCounts = () => {
+    const model = ctx.engine.model;
+    return has("selection") && editable() && model !== null ? countFlagged(model) : { locked: 0, hidden: 0 };
+  };
 
   /// Un segno dell'albero, o Ctrl+Maiusc+L e H sulla sua riga attiva: blocca
   /// o sblocca, nasconde o mostra il livello o l'oggetto di chiave `key`. La

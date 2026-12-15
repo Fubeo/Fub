@@ -7,3 +7,200 @@
 .draw-foglio-esce {
   pointer-events: none;
 }
+
+/* La ricerca Ctrl+/ (Piano 8 T10): 440 px, i risultati scorrono dentro (al più 360 px). */
+.draw-ricerca {
+  width: 440px;
+  max-width: calc(100% - 16px);
+}
+.draw-ricerca .svz-sr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.draw-ricerca .svz-sr input {
+  flex: 1;
+  min-width: 0;
+}
+.draw-ricerca .svz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 6px 8px;
+}
+.draw-ricerca .svz-chips:empty {
+  display: none;
+}
+.draw-ricerca .svz-chips > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: auto;
+}
+.draw-ricerca .svz-chips > button b {
+  margin-left: 5px;
+}
+.draw-ricerca .svz-res {
+  max-height: 360px;
+  overflow: auto;
+}
+.draw-ricerca .svz-res > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.draw-ricerca .svz-res > button > span {
+  flex: 1;
+  min-width: 0;
+}
+.draw-ricerca .svz-where {
+  flex: none;
+  max-width: 46%;
+}
+.draw-ricerca .svz-why {
+  flex: none;
+}
+.draw-ricerca .sec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+}
+.draw-ricerca .sec > span {
+  margin-left: auto;
+}
+.draw-ricerca .menu-note {
+  white-space: normal;
+}
+.draw-ricerca .svz-allx {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  white-space: normal;
+}
+.draw-ricerca .svz-allx > .ico {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Il cassetto «Tutti gli strumenti» (Piano 8 T10, `svg-v27.css` 111–125): la
+   testata e le famiglie stanno ferme, scorrono le colonne. Le misure del simulatore
+   sono sulla tavola (`100%`); il foglio dell'app è sul viewport (`100vw`, `100vh`). */
+.draw-cassetto {
+  width: min(900px, calc(100vw - 24px));
+  max-height: min(520px, calc(100vh - 120px));
+  overflow: hidden;
+}
+.draw-cassetto-corpo {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  min-height: 0;
+}
+.draw-cassetto .svz-dh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.draw-cassetto .svz-dh b {
+  white-space: nowrap;
+}
+.draw-cassetto .svz-sr {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+}
+.draw-cassetto .svz-sr input {
+  flex: 1;
+  min-width: 0;
+}
+.draw-cassetto .svz-dh .settings-btn {
+  flex: none;
+  width: auto;
+}
+.draw-cassetto .svz-famnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 0 4px;
+}
+/* Nel simulatore è `display: flex` da `.context-menu button` (`overlays.css` 4). */
+.draw-cassetto .svz-famnav button {
+  display: flex;
+  align-items: center;
+  width: auto;
+  height: 24px;
+  white-space: nowrap;
+}
+.draw-cassetto .svz-famnav button span {
+  margin-left: 4px;
+}
+.draw-cassetto .svz-cols {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  align-items: start;
+  gap: 0 10px;
+  min-height: 0;
+  overflow: auto;
+}
+.draw-cassetto .svz-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.draw-cassetto .svz-fam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.draw-cassetto .svz-cols button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+.draw-cassetto .svz-cols button > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draw-cassetto .svz-cols button kbd {
+  padding-left: 6px;
+}
+.draw-cassetto .svz-cols button > .ico {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.draw-cassetto .sec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+}
+.draw-cassetto .sec > span {
+  margin-left: auto;
+}
+.draw-cassetto .menu-note {
+  grid-column: 1 / -1;
+  white-space: normal;
+}
+.draw-cassetto-errore {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 280px;
+}
