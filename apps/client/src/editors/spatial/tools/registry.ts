@@ -155,9 +155,7 @@ const COMMANDS: readonly FeatureSpec[] = [
   { id: "selection", label: "draw.feature.selection" },
   { id: "arrange", label: "draw.feature.arrange" },
   { id: "layers", label: "draw.feature.layers" },
-  // Nel Semplice la griglia si accende da Viste della banda e con «#», come nel
-  // prototipo (T8 di `piano/cornice-disegno`).
-  { id: "grid", label: "draw.feature.grid", simple: true },
+  { id: "grid", label: "draw.feature.grid" },
   { id: "recognize", label: "draw.feature.recognize" },
   { id: "gestures", label: "draw.feature.gestures", simple: true },
   { id: "links", label: "draw.feature.links" },
