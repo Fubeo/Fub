@@ -660,9 +660,14 @@ async function inspectKeyboard(page) {
         // `:has(> input:focus-visible)`, attorno a tutto il campo.
         // Lo stesso per un campo dentro la sua etichetta (`.gfilter` del
         // grafo, la lente e il campo): l'anello è dell'etichetta, `:focus-within`.
+        // E per il numero del campo a passi (`.setting-step`, meno e più ai
+        // lati): l'anello è del passo intero, `:focus-within`.
         const wrapper = el.parentElement;
         const box =
-          wrapper && (wrapper.classList.contains("kit-number-box") || (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
+          wrapper &&
+          (wrapper.classList.contains("kit-number-box") ||
+            (wrapper.classList.contains("setting-step") && el.tagName === "INPUT") ||
+            (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
             ? wrapper
             : null;
         const boxIndicator =
@@ -1038,11 +1043,23 @@ async function inspectKeyboard(page) {
         break;
       }
       if (!actual.indicator) {
+        // Chi è la fermata senza anello, e dentro che cosa: col solo numero
+        // un rosso della CI non si ritrova senza rifare il giro.
+        const who = await page.evaluate((probe) => {
+          const describe = (el) => {
+            if (!el) return "sparito dal DOM";
+            const name = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+            const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+            return `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${name ? ` «${name}»` : ""}`;
+          };
+          const el = document.querySelector(`[data-a11y-probe="${probe}"]`);
+          return `${describe(el)} dentro ${describe(el?.parentElement ?? null)}`;
+        }, expected.probe);
         failures.push({
           source: "browser",
           rule: "focus-visible",
           where: `[${expected.probe}]`,
-          reason: "il fuoco da tastiera non ha un indicatore visibile",
+          reason: `il fuoco da tastiera non ha un indicatore visibile (${who})`,
         });
       }
       const candidate = expected;

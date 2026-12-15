@@ -19,5 +19,10 @@ export const DRAW_DESIGN: PartAnatomy = {
         "draw-design-testa-shb",
       ],
     },
+    {
+      name: "draw-properties-step",
+      states: SELECTABLE,
+      hooks: ["draw-properties-step", "setting-step", "setting-step-input", "setting-step-btn", "draw-properties-input"],
+    },
   ],
 };

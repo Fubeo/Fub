@@ -30,6 +30,7 @@ import { DRAW_COLORE } from "./anatomia/draw-colore";
 import { DRAW_DIALOGS } from "./anatomia/draw-dialogs";
 import { DRAW_FOGLI } from "./anatomia/draw-fogli";
 import { DRAW_GRIGLIA } from "./anatomia/draw-griglia";
+import { DRAW_CRONOLOGIA_ACCESSO } from "./anatomia/draw-cronologia-accesso";
 import { DRAW_INVITI } from "./anatomia/draw-inviti";
 import { DRAW_MENU } from "./anatomia/draw-menu";
 import { DRAW_OPZIONI } from "./anatomia/draw-opzioni";
@@ -133,6 +134,7 @@ const DECLARED: readonly PartAnatomy[] = [
   TRANSCLUSION,
   LIVE_CARDS,
   DRAW,
+  DRAW_CRONOLOGIA_ACCESSO,
   DRAW_VASSOIO,
   EXV,
   DRAW_BANDA,
