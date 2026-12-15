@@ -1,0 +1,330 @@
+//! I documenti aperti, per handle: il livello sicuro del ponte.
+//!
+//! [`Docs`] tiene una sessione del motore per documento aperto, con la sua
+//! cronologia di annulla (ADR 0255, punto 5): ogni riquadro manda la propria
+//! selezione con il comando, il motore la prende e risponde con quella nuova.
+//! Ogni funzione prende JSON UTF-8 (o i byte di un pacchetto) e risponde con
+//! JSON UTF-8 (o con i byte del pacchetto, per [`Docs::serialize`]); un errore
+//! è un [`Failure`], che si scrive `{"error": {"code", "message"}}`.
+//!
+//! Gli handle partono da 1, crescono e non si riusano: un handle chiuso
+//! risponde `handle` per sempre. `0` non è mai un handle.
+//!
+//! **Pagine sporche.** La finestra chiede la lista di disegno delle pagine
+//! che mostra; il ponte tiene le ultime [`MAX_KNOWN_PAGES`] che ha dato.
+//! Dopo un comando che cambia l'impaginazione rifà soltanto quelle e dice
+//! quali sono cambiate: le altre la finestra le chiede quando le mostra. Così
+//! un tasto costa la lista di poche pagine, non di tutto il documento.
+
+#![forbid(unsafe_code)]
+
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
+
+use serde::Deserialize;
+use serde_json::{json, Value};
+use wordcraft_doc::StoryRef;
+use wordcraft_engine::layout::DocLayout;
+use wordcraft_engine::{CmdError, Selection, Session};
+use wordcraft_layout::display::{page_display, DisplayOptions};
+
+use crate::commands;
+use crate::display::page_json;
+
+/// Un handle: il numero di un documento aperto.
+pub type Handle = u32;
+
+/// Il limite d'ingresso di una chiamata: un pacchetto di al più 256 MiB, come
+/// i documenti che l'host apre.
+pub const MAX_INPUT_BYTES: usize = 256 * 1024 * 1024;
+
+/// Quanti documenti stanno aperti insieme in un worker.
+pub const MAX_DOCUMENTS: usize = 32;
+
+/// Quante liste di pagina il ponte ricorda per documento (vedi sopra).
+pub const MAX_KNOWN_PAGES: usize = 4;
+
+/// Perché una chiamata non riesce. `code` è una parola stabile:
+/// `request` (l'ingresso non si legge), `limit`, `handle`, `locked` (un
+/// pacchetto cifrato: lo apre l'host), `unreadable` (il pacchetto non si
+/// legge), `command` (un id fuori dall'elenco), `params`, `disabled`,
+/// `failed` (il motore rifiuta il comando), `page` (una pagina che non c'è).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Failure {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl Failure {
+    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self { code, message: message.into() }
+    }
+
+    fn handle(handle: Handle) -> Self {
+        Self::new("handle", format!("no open document has handle {handle}"))
+    }
+
+    fn page(page: usize) -> Self {
+        Self::new("page", format!("the document has no page {page}"))
+    }
+
+    /// `{"error": {"code", "message"}}`.
+    pub fn to_json(&self) -> String {
+        json!({ "error": { "code": self.code, "message": self.message } }).to_string()
+    }
+}
+
+impl From<CmdError> for Failure {
+    fn from(error: CmdError) -> Self {
+        let code = match &error {
+            CmdError::Unknown(_) => "command",
+            CmdError::Params(_) => "params",
+            CmdError::Disabled(_) => "disabled",
+            CmdError::ClipboardEmpty | CmdError::Failed(_) => "failed",
+        };
+        Self::new(code, error.to_string())
+    }
+}
+
+/// Le opzioni di [`Docs::open`]: l'ora e il fuso dell'host (il motore nel
+/// browser non ha un orologio suo), la lingua di scrittura e il nome di chi
+/// scrive, per le revisioni e i commenti.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct OpenOptions {
+    now_ms: Option<f64>,
+    offset_secs: Option<i64>,
+    lang: Option<String>,
+    author: Option<String>,
+    initials: Option<String>,
+}
+
+/// La richiesta di [`Docs::command`]: l'id, i parametri del motore e la
+/// selezione del riquadro che lo manda.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandRequest {
+    id: String,
+    #[serde(default)]
+    params: Value,
+    #[serde(default)]
+    sel: Option<Selection>,
+}
+
+/// Un documento aperto.
+struct Doc {
+    session: Session,
+    /// Quante volte un comando ha cambiato il documento: la revisione locale
+    /// che il worker confronta con la sua.
+    revision: u64,
+    /// Le ultime liste di pagina date, la più recente in fondo.
+    known: VecDeque<(usize, String)>,
+}
+
+impl Doc {
+    fn page_list(&mut self, layout: &DocLayout, page: usize) -> Result<String, Failure> {
+        let pg = layout.pages.get(page).ok_or_else(|| Failure::page(page))?;
+        let draws = page_display(&self.session.doc, pg, &DisplayOptions::default());
+        Ok(page_json(pg.w, pg.h, &draws))
+    }
+
+    fn remember(&mut self, page: usize, list: String) {
+        self.known.retain(|(p, _)| *p != page);
+        if self.known.len() == MAX_KNOWN_PAGES {
+            self.known.pop_front();
+        }
+        self.known.push_back((page, list));
+    }
+
+    /// Rifà le pagine ricordate e dà quelle cambiate; dimentica quelle che non
+    /// ci sono più.
+    fn refresh(&mut self, layout: &DocLayout) -> Vec<usize> {
+        let mut dirty = Vec::new();
+        let known: Vec<(usize, String)> = self.known.drain(..).collect();
+        for (page, old) in known {
+            if let Ok(new) = self.page_list(layout, page) {
+                if new != old {
+                    dirty.push(page);
+                }
+                self.known.push_back((page, new));
+            }
+        }
+        dirty.sort_unstable();
+        dirty
+    }
+
+    fn caret(&mut self, layout: &DocLayout) -> Value {
+        match layout.caret(&self.session.sel.focus) {
+            Some(c) => json!({"page": c.page, "x": c.x, "top": c.top, "height": c.height, "width": c.width}),
+            None => Value::Null,
+        }
+    }
+}
+
+/// I documenti aperti in un modulo.
+#[derive(Default)]
+pub struct Docs {
+    docs: BTreeMap<Handle, Doc>,
+    next: Handle,
+}
+
+fn request<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, Failure> {
+    serde_json::from_slice(bytes).map_err(|e| Failure::new("request", e.to_string()))
+}
+
+impl Docs {
+    pub fn new() -> Self {
+        Self { docs: BTreeMap::new(), next: 1 }
+    }
+
+    fn doc(&mut self, handle: Handle) -> Result<&mut Doc, Failure> {
+        self.docs.get_mut(&handle).ok_or_else(|| Failure::handle(handle))
+    }
+
+    /// Aggiunge un carattere (i byte di un TTF, OTF o di una collezione):
+    /// `{"faces"}`, quante facce ha aggiunto. Vale per tutti i documenti.
+    pub fn add_font(&mut self, bytes: &[u8]) -> Result<String, Failure> {
+        if bytes.is_empty() {
+            return Err(Failure::new("request", "empty font"));
+        }
+        let faces = wordcraft_fonts::FontDb::global().add_font(bytes.to_vec());
+        Ok(json!({ "faces": faces }).to_string())
+    }
+
+    /// Apre un pacchetto `.docx` e lo impagina: `(handle, {"pages"})`.
+    /// `options` è JSON ([`OpenOptions`]) o vuoto.
+    pub fn open(&mut self, package: &[u8], options: &[u8]) -> Result<(Handle, String), Failure> {
+        let options: OpenOptions = if options.is_empty() { OpenOptions::default() } else { request(options)? };
+        if self.docs.len() >= MAX_DOCUMENTS {
+            return Err(Failure::new("limit", format!("at most {MAX_DOCUMENTS} documents are open together")));
+        }
+        if package.is_empty() {
+            return Err(Failure::new("unreadable", "empty package"));
+        }
+        if wordcraft_docx::is_encrypted(package) {
+            return Err(Failure::new("locked", "the package is encrypted"));
+        }
+        if let Some(now) = options.now_ms {
+            wordcraft_engine::set_host_clock(now, options.offset_secs.unwrap_or(0));
+        }
+        let doc = wordcraft_engine::io::open_bytes("documento.docx", package).map_err(|e| Failure::new("unreadable", e))?;
+        let mut session = Session::new(doc);
+        if let Some(author) = options.author {
+            session.author = author;
+        }
+        if let Some(initials) = options.initials {
+            session.initials = initials;
+        }
+        if let Some(lang) = options.lang.as_deref() {
+            session.set_editing_language(Some(lang));
+        }
+        let pages = session.layout().pages.len();
+        let handle = self.next;
+        self.next = self.next.checked_add(1).ok_or_else(|| Failure::new("limit", "no handles left"))?;
+        self.docs.insert(handle, Doc { session, revision: 0, known: VecDeque::new() });
+        Ok((handle, json!({ "handle": handle, "pages": pages }).to_string()))
+    }
+
+    /// Esegue un comando: `{"result", "pages", "dirty", "sel", "caret",
+    /// "revision"}`. Un comando che non riesce lascia il documento com'era.
+    pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: CommandRequest = request(request_bytes)?;
+        if !commands::allowed(&req.id) {
+            return Err(Failure::new("command", format!("`{}` is not a command of the bridge", req.id)));
+        }
+        let doc = self.doc(handle)?;
+        if let Some(sel) = req.sel {
+            let d = &doc.session.doc;
+            doc.session.sel = Selection { anchor: d.clamp(&sel.anchor), focus: d.clamp(&sel.focus) };
+        }
+        let params = if req.params.is_null() { json!({}) } else { req.params };
+        let before = doc.session.layout();
+        let depth = doc.session.undo_depth();
+        let result = doc.session.run(&req.id, &params)?;
+        // Annulla e Ripeti sono comandi «puri» per il motore (non aprono un
+        // passo di annullamento) ma cambiano il documento: si riconoscono
+        // dalla profondità dell'annullamento, che spostano. Annulla senza
+        // niente da annullare non la sposta, e la revisione resta.
+        let mutates = doc.session.registry.get(&req.id).is_some_and(|spec| spec.mutates);
+        if mutates || doc.session.undo_depth() != depth {
+            doc.revision += 1;
+        }
+        let after = doc.session.layout();
+        let dirty = if Arc::ptr_eq(&before, &after) { Vec::new() } else { doc.refresh(&after) };
+        let caret = doc.caret(&after);
+        Ok(json!({
+            "result": result,
+            "pages": after.pages.len(),
+            "dirty": dirty,
+            "sel": doc.session.sel,
+            "caret": caret,
+            "revision": doc.revision.to_string(),
+        })
+        .to_string())
+    }
+
+    /// La lista di disegno di una pagina (vedi [`crate::display`]).
+    pub fn display(&mut self, handle: Handle, page: usize) -> Result<String, Failure> {
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        let list = doc.page_list(&layout, page)?;
+        doc.remember(page, list.clone());
+        Ok(list)
+    }
+
+    /// Il punto `(x, y)` della pagina, in punti: `{"pos"}`, nullo fuori dal
+    /// testo del corpo.
+    pub fn hit(&mut self, handle: Handle, page: usize, x: f32, y: f32) -> Result<String, Failure> {
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        if page >= layout.pages.len() || !x.is_finite() || !y.is_finite() {
+            return Err(Failure::page(page));
+        }
+        Ok(json!({ "pos": layout.hit(page, x, y, StoryRef::Body) }).to_string())
+    }
+
+    /// Il cursore della selezione del documento: `{"caret", "sel"}`.
+    pub fn caret(&mut self, handle: Handle) -> Result<String, Failure> {
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        let caret = doc.caret(&layout);
+        Ok(json!({ "caret": caret, "sel": doc.session.sel }).to_string())
+    }
+
+    /// Quante pagine ha il documento.
+    pub fn page_count(&mut self, handle: Handle) -> Result<usize, Failure> {
+        Ok(self.doc(handle)?.session.layout().pages.len())
+    }
+
+    /// La misura di una pagina, in punti: `{"w", "h"}`.
+    pub fn page_size(&mut self, handle: Handle, page: usize) -> Result<String, Failure> {
+        let layout = self.doc(handle)?.session.layout();
+        let pg = layout.pages.get(page).ok_or_else(|| Failure::page(page))?;
+        Ok(json!({ "w": pg.w, "h": pg.h }).to_string())
+    }
+
+    /// I byte del pacchetto `.docx`. L'host li rilegge e li innesta
+    /// nell'originale (ADR 0255, punto 2): qui non si scrive niente.
+    pub fn serialize(&mut self, handle: Handle) -> Result<Vec<u8>, Failure> {
+        let doc = self.doc(handle)?;
+        wordcraft_engine::io::save_bytes("documento.docx", &doc.session.doc).map_err(|e| Failure::new("failed", e))
+    }
+
+    /// I caratteri che il documento chiede e che mancano: `{"fonts": [{"font",
+    /// "shown_as", "metric_compatible"}]}`. La finestra ne cerca i gemelli e li
+    /// aggiunge con [`Docs::add_font`].
+    pub fn fonts_needed(&mut self, handle: Handle) -> Result<String, Failure> {
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        let fonts: Vec<Value> = wordcraft_engine::cmd::font::missing_fonts(&doc.session.doc, &layout)
+            .into_iter()
+            .map(|m| json!({ "font": m.font, "shown_as": m.shown_as, "metric_compatible": m.metric_compatible }))
+            .collect();
+        Ok(json!({ "fonts": fonts }).to_string())
+    }
+
+    /// Chiude il documento. Un handle già chiuso risponde `handle`.
+    pub fn close(&mut self, handle: Handle) -> Result<(), Failure> {
+        self.docs.remove(&handle).map(|_| ()).ok_or_else(|| Failure::handle(handle))
+    }
+}

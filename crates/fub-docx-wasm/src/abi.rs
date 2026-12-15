@@ -1,0 +1,274 @@
+//! L'interfaccia C del modulo: l'unico `unsafe` del ponte.
+//!
+//! Ogni funzione passa da [`crate::api::Docs`]; qui si traducono soltanto
+//! puntatori e numeri. Le regole sono quelle di `fub-canvas-wasm`:
+//!
+//! - **Dentro.** Il chiamante chiede `len` byte a [`fub_alloc`], ci scrive
+//!   l'ingresso, chiama una funzione con `(ptr, len)` e poi libera lui con
+//!   [`fub_free`]`(ptr, len)`, anche se la chiamata è fallita. `len` zero è
+//!   un ingresso vuoto; un puntatore nullo con `len` non zero è `request`.
+//! - **Fuori.** Ogni chiamata (salvo `fub_alloc`, `fub_free` e le due qui
+//!   sotto) mette la risposta, o l'errore, nell'uscita: [`fub_out_ptr`] e
+//!   [`fub_out_len`] la descrivono, ed è del modulo. Vale fino alla chiamata
+//!   dopo: si copia subito.
+//! - **Esito.** `fub_open` dà l'handle, 0 se fallisce; `fub_page_count` le
+//!   pagine, -1 se fallisce; le altre 0 se riescono e -1 se falliscono
+//!   (l'uscita è allora `{"error": …}`).
+//!
+//! Lo stato è per filo: `wasm32-unknown-unknown` ne ha uno solo, e nei test
+//! nativi ogni filo ha il suo modulo.
+
+use std::alloc::{alloc, dealloc, Layout};
+use std::cell::RefCell;
+use std::ptr::{self, NonNull};
+
+use crate::api::{Docs, Failure, Handle, MAX_INPUT_BYTES};
+
+struct Bridge {
+    docs: Docs,
+    out: Vec<u8>,
+}
+
+thread_local! {
+    static BRIDGE: RefCell<Bridge> = RefCell::new(Bridge { docs: Docs::new(), out: Vec::new() });
+}
+
+const FAILED: i32 = -1;
+
+fn with_bridge<R>(work: impl FnOnce(&mut Bridge) -> R) -> Option<R> {
+    BRIDGE.try_with(|cell| cell.try_borrow_mut().ok().map(|mut bridge| work(&mut bridge))).ok().flatten()
+}
+
+impl Bridge {
+    fn answer(&mut self, outcome: Result<Vec<u8>, Failure>) -> i32 {
+        match outcome {
+            Ok(bytes) => {
+                self.out = bytes;
+                0
+            }
+            Err(failure) => {
+                self.out = failure.to_json().into_bytes();
+                FAILED
+            }
+        }
+    }
+}
+
+/// L'ingresso `(ptr, len)` come fetta.
+///
+/// # Safety
+///
+/// Con `len` non zero e `ptr` non nullo, `ptr` deve indicare `len` byte
+/// leggibili e inizializzati che nessuno cambia durante la chiamata (quelli
+/// dati da [`fub_alloc`]`(len)` e scritti dal chiamante).
+unsafe fn input<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], Failure> {
+    if len == 0 {
+        return Ok(&[]);
+    }
+    if len > MAX_INPUT_BYTES {
+        return Err(Failure::new("limit", format!("the input exceeds the {MAX_INPUT_BYTES}-byte limit")));
+    }
+    if ptr.is_null() {
+        return Err(Failure::new("request", "null input pointer with a non-zero length"));
+    }
+    // SAFETY: `ptr` non è nullo, `len` è fra 1 e `MAX_INPUT_BYTES` (sotto
+    // `isize::MAX`) e il chiamante garantisce che i byte siano leggibili,
+    // inizializzati e fermi per tutta la chiamata (il contratto di questa
+    // funzione). La fetta non esce dalla chiamata.
+    Ok(unsafe { std::slice::from_raw_parts(ptr, len) })
+}
+
+fn layout(len: usize) -> Option<Layout> {
+    if len == 0 || len > MAX_INPUT_BYTES {
+        return None;
+    }
+    Layout::array::<u8>(len).ok()
+}
+
+/// Riserva `len` byte per un ingresso: nullo oltre il limite o senza
+/// memoria, mai un panico. Per `len` zero un puntatore che non si usa.
+#[no_mangle]
+pub extern "C" fn fub_alloc(len: usize) -> *mut u8 {
+    if len == 0 {
+        return NonNull::<u8>::dangling().as_ptr();
+    }
+    let Some(layout) = layout(len) else {
+        return ptr::null_mut();
+    };
+    // SAFETY: il layout ha dimensione non zero; `alloc` dà nullo se la
+    // memoria non basta, e il nullo passa al chiamante.
+    unsafe { alloc(layout) }
+}
+
+/// Libera un ingresso dato da [`fub_alloc`]. Nullo o `len` zero: niente.
+///
+/// # Safety
+///
+/// `ptr` deve venire da [`fub_alloc`]`(len)` con lo stesso `len`, non ancora
+/// liberato.
+#[no_mangle]
+pub unsafe extern "C" fn fub_free(ptr: *mut u8, len: usize) {
+    if ptr.is_null() {
+        return;
+    }
+    let Some(layout) = layout(len) else {
+        return;
+    };
+    // SAFETY: `ptr` viene da `fub_alloc(len)` con questo layout e non è
+    // ancora stato liberato (il contratto di questa funzione).
+    unsafe { dealloc(ptr, layout) }
+}
+
+/// Aggiunge un carattere: `{"faces"}`.
+///
+/// # Safety
+///
+/// `(ptr, len)` dato da [`fub_alloc`] e scritto, o `len` zero.
+#[no_mangle]
+pub unsafe extern "C" fn fub_add_font(ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione.
+    let bytes = unsafe { input(ptr, len) };
+    with_bridge(|b| {
+        let outcome = bytes.and_then(|bytes| b.docs.add_font(bytes)).map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// Apre un pacchetto con le opzioni JSON: l'handle, o 0 con l'errore
+/// nell'uscita; l'uscita è `{"handle", "pages"}`.
+///
+/// # Safety
+///
+/// Le due coppie come in [`fub_add_font`].
+#[no_mangle]
+pub unsafe extern "C" fn fub_open(ptr: *const u8, len: usize, opts_ptr: *const u8, opts_len: usize) -> u32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione, per tutte e
+    // due le coppie.
+    let (package, options) = unsafe { (input(ptr, len), input(opts_ptr, opts_len)) };
+    with_bridge(|b| match package.and_then(|p| options.and_then(|o| b.docs.open(p, o))) {
+        Ok((handle, answer)) => {
+            b.out = answer.into_bytes();
+            handle
+        }
+        Err(failure) => {
+            b.out = failure.to_json().into_bytes();
+            0
+        }
+    })
+    .unwrap_or(0)
+}
+
+/// Un comando JSON: vedi [`Docs::command`].
+///
+/// # Safety
+///
+/// Come [`fub_add_font`].
+#[no_mangle]
+pub unsafe extern "C" fn fub_cmd(handle: Handle, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione.
+    let req = unsafe { input(ptr, len) };
+    with_bridge(|b| {
+        let outcome = req.and_then(|req| b.docs.command(handle, req)).map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// La lista di disegno della pagina `page`.
+#[no_mangle]
+pub extern "C" fn fub_display(handle: Handle, page: u32) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.display(handle, page as usize).map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// Il punto `(x, y)` della pagina: `{"pos"}`.
+#[no_mangle]
+pub extern "C" fn fub_hit(handle: Handle, page: u32, x: f32, y: f32) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.hit(handle, page as usize, x, y).map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// Il cursore: `{"caret", "sel"}`.
+#[no_mangle]
+pub extern "C" fn fub_caret(handle: Handle) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.caret(handle).map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// Quante pagine, o -1 con l'errore nell'uscita.
+#[no_mangle]
+pub extern "C" fn fub_page_count(handle: Handle) -> i32 {
+    with_bridge(|b| match b.docs.page_count(handle) {
+        Ok(n) => {
+            b.out.clear();
+            i32::try_from(n).unwrap_or(i32::MAX)
+        }
+        Err(failure) => {
+            b.out = failure.to_json().into_bytes();
+            FAILED
+        }
+    })
+    .unwrap_or(FAILED)
+}
+
+/// La misura della pagina: `{"w", "h"}`.
+#[no_mangle]
+pub extern "C" fn fub_page_size(handle: Handle, page: u32) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.page_size(handle, page as usize).map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// I byte del pacchetto nell'uscita.
+#[no_mangle]
+pub extern "C" fn fub_serialize(handle: Handle) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.serialize(handle);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// I caratteri che mancano: `{"fonts"}`.
+#[no_mangle]
+pub extern "C" fn fub_fonts_needed(handle: Handle) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.fonts_needed(handle).map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// Chiude il documento; l'uscita è vuota.
+#[no_mangle]
+pub extern "C" fn fub_close(handle: Handle) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.close(handle).map(|()| Vec::new());
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// Dove comincia l'uscita dell'ultima chiamata.
+#[no_mangle]
+pub extern "C" fn fub_out_ptr() -> *const u8 {
+    with_bridge(|b| b.out.as_ptr()).unwrap_or(NonNull::<u8>::dangling().as_ptr())
+}
+
+/// Quanti byte è lunga l'uscita dell'ultima chiamata.
+#[no_mangle]
+pub extern "C" fn fub_out_len() -> usize {
+    with_bridge(|b| b.out.len()).unwrap_or(0)
+}

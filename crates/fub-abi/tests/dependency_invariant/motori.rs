@@ -6,7 +6,7 @@ use super::*;
 
 /// Chi può dichiarare un crate di WordCraft, quale e di che genere: `None` è
 /// la dipendenza normale, `Some("dev")` quella di prova. Il motore entra in Fub
-/// da due adattatori soltanto, e un terzo è una decisione da prendere qui (vedi
+/// da due adattatori e dal ponte del client (ADR 0255), e un altro è una decisione da prendere qui (vedi
 /// ../../../../docs/decisions/0213-provenienza-dei-motori-esterni.md).
 const WORDCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
     ("fub-format-rich", "wordcraft-doc", None),
@@ -15,6 +15,14 @@ const WORDCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
     ("fub-format-rich", "wordcraft-docbin", None),
     ("fub-format-rich", "wordcraft-geom", Some("dev")),
     ("fub-host", "wordcraft-formats", Some("dev")),
+    // Il ponte dei documenti nel worker del client (ADR 0255): il motore con
+    // le sue sessioni, l'impaginazione e i caratteri.
+    ("fub-docx-wasm", "wordcraft-engine", None),
+    ("fub-docx-wasm", "wordcraft-layout", None),
+    ("fub-docx-wasm", "wordcraft-fonts", None),
+    ("fub-docx-wasm", "wordcraft-doc", None),
+    ("fub-docx-wasm", "wordcraft-docx", None),
+    ("fub-docx-wasm", "wordcraft-fonts", Some("dev")),
 ];
 
 /// I crate che non devono vedere WordCraft nemmeno attraverso qualcun altro: il
