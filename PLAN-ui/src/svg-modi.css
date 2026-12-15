@@ -1,0 +1,105 @@
+/* ——— l'editor del disegno: Semplice e Completo (la logica è in svg-modi.js e svg-punti.js) ———
+   Colori: solo token. Quelli nuovi sono tre (guide, griglia, griglia grande), coi loro valori scuri qui sotto.
+   Nomi: .svx-* sulla sovrapposizione, la barretta (.svx-bar), la misura (.svx-meas), il «+» (.svx-more), la barra
+   destra (.svx-kinds, .svx-al). Gli stati arrivano dai punti data-* elencati in cima a svg-modi.js. */
+:root { --svx-guide: #e2366f; --svx-grid: rgb(29 29 27 / 0.07); --svx-grid-big: rgb(29 29 27 / 0.14); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --svx-guide: #ff6f9c; --svx-grid: rgb(255 255 255 / 0.07); --svx-grid-big: rgb(255 255 255 / 0.15); } }
+:root[data-theme="dark"] { --svx-guide: #ff6f9c; --svx-grid: rgb(255 255 255 / 0.07); --svx-grid-big: rgb(255 255 255 / 0.15); }
+
+/* l'astuccio: il Semplice non ha Selezione diretta, Zoom e Penna a curve */
+.svk[data-ws="simple"] :is([data-svk="nodes"], [data-svk="zoom"], [data-svk="bezier"]) { display: none; }
+
+/* la sovrapposizione: griglia, guide e punto d'aggancio */
+.svv-ov .svx-grid { fill: none; stroke: var(--svx-grid); stroke-width: 1px; shape-rendering: crispEdges; }
+.svv-ov .svx-grid-big { stroke: var(--svx-grid-big); }
+.svv-ov .svx-guide { stroke: var(--svx-guide); stroke-width: 1px; shape-rendering: crispEdges; }
+.svv-ov .svx-gx { fill: none; stroke: var(--svx-guide); stroke-width: 1.25px; stroke-linecap: round; }
+.svv-ov .svx-snapdot { fill: none; stroke: var(--svx-guide); stroke-width: 1.5px; }
+
+/* la cornice: la manopola tonda sopra e, nel Completo, le zone che ruotano appena fuori dagli angoli */
+.svv-ov .svx-rl { stroke: var(--accent); stroke-width: 1px; }
+.svv-ov .svx-rot { fill: var(--sheet); stroke: var(--accent); stroke-width: 1.5px; pointer-events: all; cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 12a6 6 0 1 1-1.8-4.3M18.5 4v4.2h-4.2' stroke='white' stroke-width='4'/%3E%3Cpath d='M18 12a6 6 0 1 1-1.8-4.3M18.5 4v4.2h-4.2' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") 12 12, grab; transition: fill var(--state) var(--ease); }
+.svv-ov .svx-rot:hover { fill: var(--accent); }
+.svv-ov .svx-rz { fill: transparent; stroke: none; pointer-events: all; cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 12a6 6 0 1 1-1.8-4.3M18.5 4v4.2h-4.2' stroke='white' stroke-width='4'/%3E%3Cpath d='M18 12a6 6 0 1 1-1.8-4.3M18.5 4v4.2h-4.2' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") 12 12, grab; }
+/* mentre si ruota restano la manopola e il disegno: le maniglie, ferme sul riquadro dritto, confonderebbero */
+.svv[data-drag="rotate"] .svv-ov :is(.svv-h, .svx-rz) { display: none; }
+.svv[data-drag="rotate"] .svv-stage { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 12a6 6 0 1 1-1.8-4.3M18.5 4v4.2h-4.2' stroke='white' stroke-width='4'/%3E%3Cpath d='M18 12a6 6 0 1 1-1.8-4.3M18.5 4v4.2h-4.2' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") 12 12, grabbing; }
+
+/* i punti (svg-punti.js): contorno, ancore (piene se scelte), maniglie solo sui punti scelti, i più a metà */
+.svv-ov .svx-po { fill: none; stroke: var(--accent); stroke-width: 1px; }
+.svv-ov .svx-node { fill: var(--sheet); stroke: var(--accent); stroke-width: 1.5px; pointer-events: all; cursor: move; transition: fill var(--state) var(--ease); }
+.svv-ov .svx-node:hover { fill: var(--accent-wash); }
+.svv-ov .svx-node[data-on] { fill: var(--accent); }
+.svv-ov .svx-hl { stroke: var(--accent); stroke-width: 1px; opacity: 0.8; }
+.svv-ov .svx-hd { fill: var(--accent); stroke: var(--sheet); stroke-width: 1px; pointer-events: all; cursor: move; }
+.svv-ov .svx-mid { fill: var(--sheet); stroke: var(--accent); stroke-width: 1px; opacity: 0.7; pointer-events: all; cursor: copy; transition: opacity var(--state) var(--ease); }
+.svv-ov .svx-mid:hover { opacity: 1; fill: var(--accent-wash); }
+
+/* la Penna a curve: il tracciato fatto, l'elastico verso il puntatore, le maniglie dell'ultimo punto */
+.svv-ov .svx-pen-path { fill: none; stroke: var(--accent); stroke-width: 1.5px; }
+.svv-ov .svx-pen-rub { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 4 3; opacity: 0.8; }
+.svv-ov .svx-pen-hl { stroke: var(--accent); stroke-width: 1px; }
+.svv-ov .svx-pen-hd { fill: var(--accent); }
+.svv-ov .svx-pen-pt { fill: var(--sheet); stroke: var(--accent); stroke-width: 1.5px; }
+.svv-ov .svx-pen-pt[data-close] { stroke-width: 2px; }
+.svv-ov .svx-pen-pt[data-on] { fill: var(--accent); }
+
+/* il puntatore degli strumenti nuovi (non vince sullo spazio tenuto premuto, sull'errore, né su un gesto in corso) */
+.svv[data-mode="modifica"][data-tool="nodes"]:not([data-space], [data-err], [data-drag]) .svv-stage { cursor: default; }
+.svv[data-mode="modifica"][data-tool="zoom"]:not([data-space], [data-err], [data-drag]) .svv-stage { cursor: zoom-in; }
+.svv[data-mode="modifica"][data-tool="eraser"]:not([data-space], [data-err]) .svv-stage { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Ccircle cx='10' cy='10' r='7' stroke='white' stroke-width='3.5'/%3E%3Ccircle cx='10' cy='10' r='7' stroke='black' stroke-width='1.4'/%3E%3C/svg%3E") 10 10, crosshair; }
+.svv[data-bezclose] .svv-stage { cursor: pointer; }
+.svv[data-drag="node"] .svv-stage { cursor: move; }
+
+/* Solo i contorni (Completo, Ctrl Y): ogni forma a filo sottile, senza riempimenti */
+.svv[data-outline] .svv-svg :is(path, rect, ellipse, circle, line, polyline, polygon, text, tspan, use) { fill: none !important; stroke: var(--svv-ink) !important; stroke-width: 1px !important; vector-effect: non-scaling-stroke; opacity: 1 !important; stroke-dasharray: none !important; }
+.svv[data-outline] .svv-svg image { opacity: 0.3 !important; }
+
+/* la barretta sopra la scelta (solo Semplice) */
+.svx-bar { position: absolute; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow-pop); }
+.svx-bb { width: 34px; height: 34px; flex: none; border-radius: 9px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease), transform var(--state) var(--ease); }
+.svx-bb:hover { background: var(--overlay-hover); color: var(--text); }
+.svx-bb:active { transform: scale(0.95); }
+.svx-bb:disabled { opacity: 0.4; pointer-events: none; }
+.svx-bb[data-svxb="del"]:hover { color: var(--danger); }
+.svx-bb-t { width: auto; display: inline-flex; gap: 6px; padding: 0 11px 0 8px; color: var(--accent); font: 500 13px/1 var(--font-ui); }
+.svx-bb-t:hover { color: var(--accent); background: var(--accent-wash); }
+.svx-bsep { width: 1px; height: 20px; margin: 0 3px; background: var(--border); }
+
+/* la misura accanto al gesto */
+.svx-meas { position: absolute; z-index: 4; padding: 3px 7px; border-radius: 6px; background: var(--text); color: var(--sheet); font: 500 11.5px/1.35 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); }
+.svx-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* il «+» dell'astuccio: spazio di lavoro, griglia e guide */
+.svx-more { width: 256px; padding: 10px; gap: 4px; }
+.svx-mh { margin: 4px 4px 2px; color: var(--muted); font: 600 11px/1.2 var(--font-ui); letter-spacing: 0.04em; text-transform: uppercase; }
+.svx-mh + .svx-mseg { margin-top: 2px; }
+.svx-mseg { display: flex; }
+.svx-mseg > button { flex: 1; }
+.svx-mnote { margin: 2px 4px 6px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.svx-mt { padding: 0 4px; }
+.svx-ml { display: inline-flex; align-items: center; gap: 6px; }
+.svx-ml kbd { color: var(--muted); }
+.svx-mrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 4px; color: var(--text); font-size: 13px; white-space: nowrap; }
+.svx-more .svx-step { width: 112px; }
+.svx-step .st-v { display: grid; place-items: center; text-align: center; font: 500 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text); }
+.svx-step .st-b[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.svx-mdo { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 6px; border-radius: 8px; color: var(--text); font-size: 13px; text-align: left; transition: background var(--state) var(--ease); }
+.svx-mdo:hover { background: var(--overlay-hover); }
+.svx-mdo > .ico { color: var(--muted); }
+.svx-mdo > span { flex: 1; }
+.svx-mdo > b { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* la barra destra, riquadro Design: tipi di punto, «Diventa un tracciato», Allinea e distribuisci (Completo) */
+.svx-kinds { display: flex; gap: 4px; padding: 2px 8px 8px; }
+.svx-kb { flex: 1; min-width: 0; display: inline-flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 5px; border-radius: 8px; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); font-size: 11.5px; transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.svx-kb:hover { color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.svx-kb[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.svx-side-do { padding: 2px 8px 8px; }
+.svx-sdo { width: 100%; height: 30px; border-radius: 8px; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font-size: 13px; }
+.svx-sdo:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.svx-al { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px 6px 8px; }
+.svx-ab { width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.svx-ab:hover { background: var(--overlay-hover); color: var(--text); }
+.svx-ab:disabled { opacity: 0.35; pointer-events: none; }
+.svx-asep { width: 1px; height: 18px; margin: 0 4px; background: var(--border); }

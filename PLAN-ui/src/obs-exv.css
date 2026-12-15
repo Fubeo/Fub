@@ -1,0 +1,67 @@
+/* ——— v24: la superficie dei disegni di Excalidraw (obs-exv*.js) ———
+   È la vista dei disegni SVG (.svv: il vassoio, l'astuccio .pdk, lo zoom, il sorgente accanto) con una tela senza bordi
+   al posto del foglio: la carta è il colore di sfondo della scena, o la carta scura dei PDF. Ogni selettore parte da .exv
+   (o da .ob-emb-ex per la scheda nella nota): nessuna regola entra nell'editor, nessuna tocca i disegni SVG. */
+.exv { --ob-hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive; --ob-sans: "Hanken Grotesk", system-ui, sans-serif; --ob-mono: "IBM Plex Mono", ui-monospace, monospace; }
+.exv .exv-stage { background: var(--exv-paper, #fff); }
+.exv .exv-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: hidden; }
+.exv[data-paper="notte"] .exv-svg { filter: invert(1) hue-rotate(180deg); }
+.exv[data-dead] .exv-svg { display: none; }
+.exv .exv-gone { opacity: 0.3; }
+
+/* la sovrapposizione: punti delle linee, aggancio, i bottoni dei collegamenti */
+.exv .exv-ov .exv-pt { fill: var(--sheet); stroke: var(--accent); stroke-width: 1.5px; pointer-events: all; cursor: move; }
+.exv .exv-ov .exv-pt:hover { fill: var(--accent); }
+.exv .exv-ov .exv-bind { fill: none; stroke: var(--accent); stroke-width: 3px; opacity: 0.35; }
+.exv .exv-lk { pointer-events: auto; cursor: pointer; outline: none; }
+.exv .exv-lk circle { fill: var(--sheet); stroke: var(--border-strong); stroke-width: 1px; transition: fill var(--state) var(--ease); }
+.exv .exv-lk path { stroke: var(--accent); stroke-width: 1.6px; stroke-linecap: round; stroke-linejoin: round; }
+.exv .exv-lk:hover circle { fill: var(--accent-wash); }
+.exv .exv-lk:focus-visible circle { stroke: var(--accent); stroke-width: 2px; }
+.exv .exv-lk.ob-miss path { stroke: var(--muted); }
+.exv .exv-lk.ob-miss circle { stroke-dasharray: 3 2; }
+
+/* il testo che si scrive sulla tela: invisibile come campo, si vede solo la scrittura, al posto del testo vero */
+.exv .exv-type { position: absolute; z-index: 6; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; font-size: var(--fs); line-height: 1.25; resize: none; overflow: hidden; white-space: pre; caret-color: var(--accent); }
+.exv .exv-type::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+
+/* «Torna al disegno», quando la vista l'ha perso */
+.exv .exv-back { position: absolute; z-index: 4; left: 50%; top: 12px; translate: -50% 0; box-shadow: var(--shadow-pop); }
+
+/* il riquadro dello stile nell'astuccio: un'etichetta e una fila di bottoni per riga */
+.exv .exk-pop { width: max-content; max-width: min(340px, calc(100% - 24px)); padding: 8px 10px 10px; }
+.exv .exk-head { padding: 2px 2px 6px; color: var(--text); font: 600 12.5px/1.3 var(--font-ui); }
+.exv .exk-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 6px; }
+.exv .exk-l { color: var(--muted); font: 12px/1.2 var(--font-ui); white-space: nowrap; }
+.exv .exk-r { display: flex; flex-wrap: wrap; gap: 3px; }
+.exv .exk-o { width: 30px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.exv .exk-o:hover { background: var(--overlay-hover); color: var(--text); }
+.exv .exk-o[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); }
+.exv .exk-c { width: 22px; height: 22px; }
+.exv .exk-w { display: block; width: 18px; height: var(--w); border-radius: 99px; background: currentColor; }
+.exv .exk-ff { font-size: 15px; font-weight: 500; }
+.exv .exk-ff[data-f="hand"] { font-family: "Kalam", "Segoe Print", "Comic Sans MS", cursive; }
+.exv .exk-ff[data-f="sans"] { font-family: "Hanken Grotesk", system-ui, sans-serif; }
+.exv .exk-ff[data-f="mono"] { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; }
+.exv .exk-t { font: 600 11.5px/1 var(--font-ui); letter-spacing: 0.02em; }
+/* il bottone dello stile: il tratto come anello, lo sfondo dentro */
+.exv .exk-dot { background: var(--b); box-shadow: inset 0 0 0 2.5px var(--c); }
+
+/* nella finestra dello zoom: «A mano · Pulito», che cambia solo lo sguardo */
+.exv .exv-zst { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 6px 2px; color: var(--muted); font-size: 12.5px; }
+.exv .exv-zsay { max-width: 220px; margin: 2px 6px 4px; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+
+/* il sorgente: il file com'è, in chiaro i testi e in fondo la scena */
+.exv .exv-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.exv .exv-pre { min-height: 100%; margin: 0; padding: 10px 14px; outline: 0; color: var(--text); font: 12.5px/20px var(--font-mono); white-space: pre; tab-size: 4; }
+
+/* ——— la scheda: il disegno incorporato, aperto dentro la nota ——— */
+.exv.exv-card { position: relative; inset: auto; height: clamp(320px, 56vh, 460px); margin: 4px 0 2px; border-radius: 12px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.04); overflow: hidden; font-family: var(--font-ui); }
+.exv.exv-card .gbar { margin: 6px 6px 0; }
+.exv.exv-card .svv-body { margin: 6px; }
+.exv.exv-card .exv-stage { border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.exv .exv-name { flex: 0 1 auto; min-width: 0; margin: 0 4px 0 6px; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; }
+.exv .exv-done { flex: none; margin-left: 4px; }
+/* il bottone che apre la scheda, sotto l'immagine; con la scheda aperta immagine e bottone si fanno da parte */
+.ob-emb-ex .exv-here { margin: 6px 0 0 8px; }
+.ob-emb-ex[data-exv-open] > :is(.ob-emb-c, .ob-emb-cap, .exv-here) { display: none; }

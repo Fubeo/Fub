@@ -1,0 +1,110 @@
+/* ——— v47: anteprima dei link (anteprima.js) ———
+   Destinazione: theme/scrittoio/skin/document.css (.link-preview, .doc-preview alle righe 3147-3200; .craft-figure
+   e .craft-figure-page alle righe 2803-2827). I gettoni che il simulatore non ha (--shadow-1, --shadow-3,
+   --focus-ring, --doc-fg) sono copie esatte di sheet-light.css e sheet-dark.css, con file e riga. */
+:root {
+  --lp-shadow-1: 0 1px 1px rgb(24 28 44 / 5%), 0 6px 20px rgb(24 28 44 / 7%); /* da sheet-light.css:113 */
+  --lp-shadow-3: 0 2px 4px rgb(24 28 44 / 8%), 0 14px 36px rgb(24 28 44 / 14%); /* da sheet-light.css:115 */
+  --lp-focus: #006e46; /* da sheet-light.css:98 (--focus-ring) */
+  --lp-doc-fg: #1f2923; /* da sheet-light.css:156 (--doc-fg) */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --lp-shadow-1: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%); /* da sheet-dark.css:113 */
+    --lp-shadow-3: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%); /* da sheet-dark.css:115 */
+    --lp-focus: #53c48e; /* da sheet-dark.css:98 (--focus-ring) */
+    --lp-doc-fg: #dae0dc; /* da sheet-dark.css:156 (--doc-fg) */
+  }
+}
+:root[data-theme="dark"] {
+  --lp-shadow-1: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%); /* da sheet-dark.css:113 */
+  --lp-shadow-3: 0 2px 4px rgb(0 0 0 / 30%), 0 14px 36px rgb(0 0 0 / 38%); /* da sheet-dark.css:115 */
+  --lp-focus: #53c48e; /* da sheet-dark.css:98 (--focus-ring) */
+  --lp-doc-fg: #dae0dc; /* da sheet-dark.css:156 (--doc-fg) */
+}
+
+/* la scheda fluttuante: larga 340 px (compatta accanto al testo), sopra o sotto il link */
+.link-preview {
+  position: absolute;
+  z-index: 60; /* --z-picker, come document.css:3149 */
+  width: min(340px, calc(100% - 16px));
+  max-height: 320px;
+  overflow: auto;
+  padding: 14px 16px;
+  border-radius: 10px; /* --radius-menu, sheet-light.css:28 */
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 1px var(--border), var(--lp-shadow-3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.link-preview:focus-within {
+  box-shadow: 0 0 0 2px var(--lp-focus), var(--lp-shadow-3);
+}
+.link-preview .doc-preview {
+  color: var(--lp-doc-fg);
+  font-family: var(--font-reading);
+  font-size: 14.5px;
+  line-height: 1.48;
+  outline: none;
+}
+.link-preview .doc-preview > * { margin: 0 0 10px; }
+.link-preview .doc-preview > :last-child { margin-bottom: 0; }
+.link-preview .doc-preview h1,
+.link-preview .doc-preview h2,
+.link-preview .doc-preview h3 {
+  font-family: var(--font-reading);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+  padding-top: 4px;
+}
+.link-preview .doc-preview > :first-child { padding-top: 0; }
+.link-preview .doc-preview h1 { font-size: 1.28em; }
+.link-preview .doc-preview h2 { font-size: 1.12em; }
+.link-preview .doc-preview h3 { font-size: 1.02em; }
+.link-preview .doc-preview .lp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-ui);
+}
+.link-preview .doc-preview .lp-emo { font-size: 17px; line-height: 1; flex: none; }
+.link-preview .doc-preview .lp-meta { display: flex; flex-direction: column; min-width: 0; }
+.link-preview .doc-preview .lp-title { color: var(--text); font: 600 13.5px/1.25 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-preview .doc-preview .lp-path { color: var(--muted); font: 400 11.5px/1.25 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-preview .doc-preview .lp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-family: var(--font-ui); }
+.link-preview .doc-preview .lp-tag { padding: 1px 6px; border-radius: 999px; background: var(--sheet-2); color: var(--muted); font-size: 11px; font-weight: 500; }
+
+/* figura PDF/documento con anteprima piccola (T31, document.css:2819-2827) */
+.link-preview .embed-media { display: flex; justify-content: center; }
+.link-preview .craft-figure {
+  margin: 0;
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.link-preview .craft-figure-image {
+  display: block;
+  max-width: 100%;
+  max-height: 244px;
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+}
+.link-preview .craft-figure-page {
+  box-shadow: 0 0 0 1px var(--border), var(--lp-shadow-1);
+}
+.link-preview .craft-figure figcaption {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

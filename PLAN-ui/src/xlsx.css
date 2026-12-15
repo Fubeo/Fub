@@ -1,0 +1,146 @@
+/* ——— il foglio di calcolo (xlsx*.js) ———
+   La griglia è una tela: qui c'è solo ciò che le sta attorno. In alto il vassoio comune (office.css), sotto la
+   barra della formula, in fondo le linguette dei fogli e le somme della selezione. I colori sono quelli di Fub:
+   la tela li legge da qui (xlTone), così giorno e notte cambiano insieme a tutto il resto. */
+.xl { position: absolute; inset: 0; display: flex; flex-direction: column; container: xlw / inline-size; background: var(--sheet); color: var(--text); font: 13px/1.3 var(--font-ui); }
+.xl [hidden], .xl-filter [hidden] { display: none !important; }
+
+/* la barra della formula: dove si è, e che cosa c'è scritto davvero */
+.xl-fx { flex: none; display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 8px; box-shadow: 0 1px 0 var(--border); position: relative; z-index: 2; }
+.xl-name { flex: none; width: 62px; height: 24px; padding: 0 6px; border: 0; border-radius: 7px; outline: 0; background: none; color: var(--text); font: 500 12.5px var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; letter-spacing: 0.01em; transition: box-shadow var(--state) var(--ease), background var(--state) var(--ease); }
+.xl-name:hover { background: var(--overlay-hover); }
+.xl-name:focus { background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.xl-fx .gb { height: 24px; min-width: 26px; padding: 0 4px; border-radius: 7px; }
+.xl-fxb { color: var(--muted); }
+.xl-fxe { display: inline-flex; gap: 2px; }
+.xl-fxe [data-fx="no"]:hover { color: var(--danger); }
+.xl-fxe [data-fx="ok"] { color: var(--accent); }
+.xl-fxw { position: relative; flex: 1; min-width: 0; height: 24px; margin-left: 4px; border-radius: 7px; transition: box-shadow var(--state) var(--ease); }
+.xl-fxw:focus-within { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.xl-fin, .xl-fxw > .xl-mir { font: 12.5px/24px var(--font-mono); letter-spacing: 0; padding: 0 8px; }
+.xl-fin { display: block; width: 100%; height: 24px; border: 0; outline: 0; background: none; color: var(--text); }
+.xl-mir { position: absolute; left: 0; right: 0; white-space: pre; overflow: hidden; pointer-events: none; visibility: hidden; color: var(--text); }
+.xl-fxw > .xl-mir { top: 0; height: 24px; }
+/* una formula si legge a colori: il campo tiene il cursore, lo specchio sotto mostra il testo */
+[data-f] > .xl-mir { visibility: visible; }
+[data-f] > input { color: transparent; caret-color: var(--text); }
+[data-f] > input::selection { color: transparent; background: var(--sel); }
+.xl-r0 { color: var(--g2); } .xl-r1 { color: var(--g3); } .xl-r2 { color: var(--g4); } .xl-r3 { color: var(--g5); } .xl-r4 { color: var(--g8); } .xl-r5 { color: var(--g6); }
+
+/* la griglia: due tele (le celle, e sopra i segni che si muovono), e uno strato che scorre e riceve il puntatore */
+.xl-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.xl-view { position: absolute; inset: 0; overflow: hidden; }
+.xl-cv, .xl-mk { position: absolute; left: 0; top: 0; display: block; }
+.xl-mk { pointer-events: none; }
+.xl-scroll { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; cursor: cell; touch-action: pan-x pan-y; }
+.xl-scroll::-webkit-scrollbar { display: none; }
+.xl-space { pointer-events: none; }
+.xl-hbar { position: absolute; left: 0; bottom: 3px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 30%, transparent); opacity: 0; transition: opacity 240ms var(--ease); pointer-events: none; }
+/* il campo della cella c'è sempre e tiene il fuoco: si vede solo quando si scrive, e allora cresce col testo */
+.xl-ed { position: absolute; left: 0; top: 0; z-index: 3; min-width: 2px; opacity: 0; pointer-events: none; border-radius: 2px; will-change: transform; }
+.xl-ed[data-on] { opacity: 1; pointer-events: auto; background: var(--sheet); box-shadow: 0 0 0 2px var(--accent), 0 6px 18px -6px rgb(0 0 0 / 34%); }
+.xl-in { display: block; width: 100%; height: 100%; padding: 0 var(--pad, 5px); border: 0; outline: 0; background: none; color: var(--text); font: inherit; letter-spacing: 0; }
+.xl-ed > .xl-mir { top: 50%; transform: translateY(-50%); padding: 0 var(--pad, 5px); font: inherit; line-height: normal; }
+/* il cartellino di un commento, al passaggio */
+.xl-note { position: absolute; z-index: 4; width: 236px; padding: 9px 11px 10px; border-radius: 10px; background: var(--sheet); box-shadow: var(--shadow-pop); font-size: 12.5px; line-height: 1.4; pointer-events: none; white-space: normal; }
+.xl-note::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 1px; background: var(--amber); }
+.xl-note b { font-weight: 600; } .xl-note time { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.xl-note p { margin: 2px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.xl-nre { margin-top: 7px; padding-top: 7px; box-shadow: 0 -1px 0 var(--border); }
+/* la misura mentre si allarga una colonna o una riga */
+.xl-tip { position: absolute; left: 0; top: 0; z-index: 5; padding: 3px 7px; border-radius: 6px; background: var(--text); color: var(--sheet); font: 500 11.5px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+
+/* ciò che compare mentre si scrive una formula: i nomi che cominciano così, poi gli argomenti, o che cosa non va */
+.xl-hint { position: absolute; z-index: 8; min-width: 190px; max-width: min(430px, calc(100% - 12px)); padding: 4px; border-radius: 10px; background: var(--sheet); box-shadow: var(--shadow-pop); font-size: 12.5px; user-select: none; }
+.xl-hint code, .xl-fnl code, .xl-sf code { font: 500 12px/1.4 var(--font-mono); letter-spacing: 0; }
+.xl-ac { display: flex; flex-direction: column; }
+.xl-aco { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 26px; padding: 4px 8px; border-radius: 6px; text-align: left; white-space: nowrap; }
+.xl-aco code { flex: none; color: var(--muted); } .xl-aco code b { font-weight: 600; color: var(--text); }
+.xl-aco small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+.xl-aco:hover { background: var(--overlay-hover); }
+.xl-aco[aria-selected="true"] { background: var(--sel); } .xl-aco[aria-selected="true"] code { color: var(--text); }
+.xl-sig { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 5px; }
+.xl-sig code { color: var(--muted); white-space: normal; } .xl-sig code b { font-weight: 600; color: var(--accent); }
+.xl-sig small { color: var(--muted); font-size: 12px; white-space: normal; }
+.xl-err { padding: 5px 9px; max-width: 300px; color: var(--danger); line-height: 1.4; white-space: normal; }
+
+/* in fondo: i fogli del file, e che cosa fa la selezione */
+.xl-foot { flex: none; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; box-shadow: 0 -1px 0 var(--border); position: relative; z-index: 2; }
+.xl-sheets { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; height: 26px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.xl-sthumb { position: absolute; left: 0; top: 1px; width: 0; height: 24px; border-radius: 7px; background: var(--chip); box-shadow: var(--shadow-raise); pointer-events: none; }
+.xl-st { position: relative; z-index: 1; flex: none; height: 24px; padding: 0 11px 0 9px; border-radius: 7px; display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font: 500 12.5px/1 var(--font-ui); white-space: nowrap; outline-offset: -2px; transition: color var(--state) var(--ease), transform var(--state) var(--ease); }
+.xl-st:hover { color: var(--text); }
+.xl-st:active { transform: scale(0.97); }
+.xl-st[aria-selected="true"] { color: var(--text); }
+.xl-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.2px var(--border-strong); transition: background var(--state) var(--ease); }
+.xl-dot[style] { background: var(--c); box-shadow: none; }
+.xl-st.editing { padding: 0 3px 0 9px; }
+.xl-st input { height: 20px; min-width: 48px; padding: 0 5px; border: 0; outline: 0; border-radius: 5px; background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--text); font: inherit; }
+.xl-foot .xl-add { flex: none; height: 24px; min-width: 24px; width: 24px; padding: 0; border-radius: 7px; }
+.xl-stats { flex: 1 0 auto; display: flex; justify-content: flex-end; gap: 16px; padding-left: 12px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xl-stats b { margin-left: 3px; font-weight: 500; color: var(--text); }
+@container xlw (max-width: 520px) { .xl-stats span:not(:last-child) { display: none; } }
+
+/* chi guarda soltanto: restano la casella del nome e la formula, da leggere */
+.xl[data-mode="visualizzazione"] .xl-fxb, .xl[data-mode="visualizzazione"] .xl-add { display: none; }
+.xl[data-mode="visualizzazione"] .xl-scroll { cursor: default; }
+.xl[data-mode="visualizzazione"] .xl-fin { color: var(--muted); }
+.xl[data-paint] .xl-scroll { cursor: copy !important; }
+
+/* ——— i riquadri del foglio ——— */
+/* le gallerie: barre dei dati, scale di colori, stili di tabella */
+.xl-gal { width: 268px; padding: 8px; }
+.xl-gh { padding: 1px 3px 7px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.xl-gg { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; }
+.xl-gg:last-child { margin-bottom: 0; }
+.xl-gi { aspect-ratio: 1; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 5px; border-radius: 8px; background: var(--sheet-2); box-shadow: inset 0 0 0 1px var(--border); outline-offset: 2px; transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow var(--state) var(--ease); }
+.xl-gi:hover { transform: scale(1.08); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.xl-gi:active { transform: scale(0.95); }
+.xl-gi[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.xl-gb i { height: 4px; border-radius: 1.5px; background: var(--c); }
+.xl-gb i:nth-child(1) { width: 100%; } .xl-gb i:nth-child(2) { width: 62%; } .xl-gb i:nth-child(3) { width: 34%; }
+.xl-gs { background: var(--g); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%); }
+.xl-gt { gap: 2px; }
+.xl-gt i { height: 4px; border-radius: 1px; background: color-mix(in srgb, var(--c) 26%, transparent); }
+.xl-gt i:nth-child(1) { background: var(--c); }
+.xl-gt i:nth-child(3) { background: color-mix(in srgb, var(--c) 9%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--c) 30%, transparent); }
+.xl-gal .of-opt { min-height: 30px; }
+/* il filtro di una colonna */
+.xl-filter { width: 256px; gap: 4px; padding: 6px; }
+.xl-filter > hr { margin: 1px 4px; }
+.xl-filter > .of-in { margin-top: 2px; }
+.xl-fos { display: flex; flex-direction: column; max-height: 196px; overflow-y: auto; scrollbar-width: thin; padding: 3px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--border); }
+.xl-fo { flex: none; display: flex; align-items: center; gap: 9px; min-height: 26px; padding: 0 7px; border-radius: 6px; text-align: left; outline: 0; transition: background var(--state) var(--ease); }
+.xl-fo:hover, .xl-fo:focus-visible { background: var(--overlay-hover); }
+.xl-fo > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xl-fo em { font-style: normal; color: var(--muted); }
+.xl-fo > small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.xl-fo[data-all] { font-weight: 500; }
+.xl-box { position: relative; flex: none; width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--border-strong); transition: background 120ms var(--ease), box-shadow 120ms var(--ease); }
+.xl-box::after { content: ""; position: absolute; left: 4.6px; top: 1.8px; width: 3.6px; height: 7px; border: solid var(--accent-contrast); border-width: 0 1.6px 1.6px 0; transform: rotate(42deg) scale(0); transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1.2); }
+[aria-checked="true"] > .xl-box, [aria-checked="mixed"] > .xl-box { background: var(--accent); box-shadow: none; }
+[aria-checked="true"] > .xl-box::after { transform: rotate(42deg) scale(1); }
+[aria-checked="mixed"] > .xl-box::after { left: 3.5px; top: 6.2px; width: 7px; height: 0; border-width: 0 0 1.6px 0; transform: none; }
+/* i simboli, l'elenco delle funzioni, lo zoom */
+.xl-sym { display: grid; grid-template-columns: repeat(9, 24px); gap: 2px; }
+.xl-sy { height: 24px; border-radius: 6px; color: var(--text); font: 14px/1 var(--font-ui); outline-offset: -1px; transition: background var(--state) var(--ease); }
+.xl-sy:hover, .xl-sy:focus-visible { background: var(--overlay-hover); }
+.xl-fnl .of-ot { flex: none; }
+.xl-fnl .of-opt small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.xl-zx { margin-top: 5px; padding-top: 6px; box-shadow: 0 -1px 0 var(--border); }
+.xl-zx .of-btn { height: 26px; font-size: 12.5px; }
+
+/* ——— nella barra destra ——— */
+.xl-sf { margin: 4px 2px 6px; padding: 7px 10px 8px; border-radius: 9px; background: var(--chip); box-shadow: var(--shadow-raise); }
+.xl-sf code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); user-select: text; }
+.xl-sf small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.4; white-space: normal; }
+.tree-row.xl-go { cursor: pointer; }
+.xl-kv > .row-name { flex: none; }
+.xl-kv > .row-count { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row.xl-go > .ico { color: var(--muted); }
+
+/* ——— la miniatura nel selettore dei file ——— */
+.xl-th { height: 216px; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: var(--shadow-raise); position: relative; }
+.xl-th table { border-collapse: collapse; table-layout: fixed; margin: 0; font: 6.4px/1.2 var(--font-ui); color: #1d1d1b; font-variant-numeric: tabular-nums; }
+.xl-th td { height: 12px; padding: 0 2.5px; border: 0.5px solid rgb(29 29 27 / 12%); white-space: nowrap; overflow: hidden; }
+.xl-th::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, transparent 82%, #fff), linear-gradient(transparent 78%, #fff); }

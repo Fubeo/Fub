@@ -1,0 +1,298 @@
+/* ——— v51: palco pulito a schede e schermo intero ———
+   Organizza la pagina esterna del simulatore in due schede («Simulatore» e «Note e scelte») con una
+   barra superiore compatta, i controlli del laboratorio raccolti in una fascia apribile chiusa di serie
+   e una modalità schermo intero (Fullscreen API + ripiego a tutta finestra del browser) che mostra
+   esclusivamente la finestra di Fub.
+   Gettoni: usa i gettoni di tokens.css + shadow-2/focus-ring da sheet-light.css e sheet-dark.css. */
+:root {
+  --pl-bar-bg: rgb(243 247 244 / 88%); /* da tokens.css:4 (--page) con velatura */
+  --pl-shadow: 0 2px 6px rgb(24 28 44 / 8%), 0 12px 32px rgb(24 28 44 / 16%); /* da sheet-light.css:111 (--shadow-2) */
+  --pl-focus: #006e46; /* da sheet-light.css:98 (--focus-ring) */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --pl-bar-bg: rgb(15 21 17 / 88%); /* da dark.css (--page) con velatura */
+    --pl-shadow: 0 2px 6px rgb(0 0 0 / 34%), 0 12px 32px rgb(0 0 0 / 48%); /* da sheet-dark.css:111 (--shadow-2) */
+    --pl-focus: #53c48e; /* da sheet-dark.css:98 (--focus-ring) */
+  }
+}
+:root[data-theme="dark"] {
+  --pl-bar-bg: rgb(15 21 17 / 88%); /* da dark.css (--page) con velatura */
+  --pl-shadow: 0 2px 6px rgb(0 0 0 / 34%), 0 12px 32px rgb(0 0 0 / 48%); /* da sheet-dark.css:111 (--shadow-2) */
+  --pl-focus: #53c48e; /* da sheet-dark.css:98 (--focus-ring) */
+}
+
+/* reset dei bottoni nella nuova barra superiore e nella linguetta schermo intero */
+:where(.palco-top, .palco-intro, .palco-fs-bar) button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* pagina principale: in scheda Simulatore riempie comodamente la finestra senza scorrimenti inutili */
+.wrap {
+  max-width: none;
+  width: 100%;
+  min-height: 100dvh;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-block: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+:root[data-stage-tab="note"] .wrap {
+  padding-bottom: 64px;
+}
+
+/* barra in cima: schede a sinistra, Controlli e Schermo intero a destra */
+.testa.palco-head {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin: -8px calc(-1 * max(12px, env(safe-area-inset-left, 0px))) 0;
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+  background: var(--pl-bar-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.palco-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 30px;
+}
+.palco-tabs {
+  flex: none;
+}
+.palco-tabs > button {
+  height: 26px;
+  padding: 0 11px;
+  gap: 6px;
+  font-weight: 500;
+}
+.palco-tabs > button[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+.palco-tabs > .thumb {
+  height: 26px;
+}
+.palco-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.palco-ctl {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.palco-ctl[hidden] {
+  display: none;
+}
+
+/* pannelli delle due schede */
+.palco-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.palco-panel[hidden] {
+  display: none;
+}
+
+/* scheda Simulatore: solo il simulatore, alto quanto basta per riempire lo schermo senza barra di scorrimento */
+.palco-sim .scorri {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2px 4px 6px;
+  margin: 0 -4px;
+}
+.palco-sim .app:not([data-mobile="phone"]) {
+  height: var(--win-h, max(620px, calc(100dvh - 68px)));
+}
+.palco-sim .app[data-mobile="phone"] {
+  margin: 4px auto;
+}
+
+/* scheda Note e scelte: testata originale + tutti gli appunti in colonna editoriale comoda */
+.palco-note {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 12px 4px 24px;
+  gap: 18px;
+}
+.palco-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 32px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.palco-intro h1 {
+  font: 600 28px/1.12 var(--font-reading);
+  letter-spacing: -0.012em;
+  margin: 0 0 6px;
+  text-wrap: balance;
+}
+.palco-intro p {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 14px;
+}
+.palco-intro-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.palco-note .appunti {
+  margin-top: 0;
+}
+
+/* ——— modalità schermo intero (Fullscreen API + ripiego 100vw × 100dvh) ——— */
+:root[data-stage-fs="on"],
+:root[data-stage-fs="on"] body {
+  overflow: hidden;
+  height: 100dvh;
+}
+:root[data-stage-fs="on"] .wrap {
+  padding: 0;
+  gap: 0;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+:root[data-stage-fs="on"] .testa.palco-head {
+  display: none;
+}
+:root[data-stage-fs="on"] .palco-sim {
+  gap: 0;
+  height: 100dvh;
+}
+:root[data-stage-fs="on"] .palco-sim .scorri {
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+}
+:root[data-stage-fs="on"] .palco-sim .app:not([data-mobile="phone"]) {
+  width: 100vw !important;
+  height: 100dvh !important;
+  min-width: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-stage-fs="on"] .palco-sim .mb-dock {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  box-shadow: var(--pl-shadow);
+}
+:root[data-stage-fs="on"] .palco-sim .giro {
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+}
+
+/* zona sensibile in alto e pillola discreta per uscire dallo schermo intero */
+.palco-fs-zone {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 86vw);
+  height: 14px;
+  z-index: 175;
+}
+:root[data-stage-fs="on"] .palco-fs-zone {
+  display: block;
+}
+.palco-fs-bar {
+  display: none;
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translate(-50%, -150%);
+  z-index: 180;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  background: var(--ink-bg);
+  color: var(--ink-fg);
+  box-shadow: var(--pl-shadow);
+  font: 500 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 180ms var(--ease), opacity 160ms var(--ease);
+}
+:root[data-stage-fs="on"] .palco-fs-bar {
+  display: inline-flex;
+}
+:root[data-stage-fs="on"] .palco-fs-bar.is-shown,
+:root[data-stage-fs="on"] .palco-fs-bar:hover,
+:root[data-stage-fs="on"] .palco-fs-bar:focus-within {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.palco-fs-bar kbd {
+  font: 500 11px/1 var(--font-mono);
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 12%);
+  color: var(--ink-muted);
+}
+.palco-fs-bar .palco-fs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 14%);
+  color: var(--ink-fg);
+  font: 600 12px/1 var(--font-ui);
+  transition: background var(--state) var(--ease);
+}
+.palco-fs-bar .palco-fs-btn:hover {
+  background: rgb(255 255 255 / 24%);
+}
+.palco-fs-bar .palco-fs-btn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palco-fs-bar {
+    transition: none;
+  }
+}
+@media (max-width: 640px) {
+  .palco-fs-bar kbd { display: none; }
+}

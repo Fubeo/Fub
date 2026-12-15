@@ -1,0 +1,40 @@
+/* ——— la versione che si sta guardando: una banda al posto della barra di formato ——— */
+.sheet-banner { position: absolute; top: 8px; left: 12px; right: 12px; height: 34px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 0 3px 0 12px; border-radius: 10px; background: var(--accent-wash); color: var(--text); font-size: 13px; white-space: nowrap; }
+.sheet-banner > .ico { color: var(--accent); }
+.sheet-banner b { font-weight: 600; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; }
+.sheet-banner small { color: var(--muted); font-size: 12px; margin-left: 4px; overflow: hidden; text-overflow: ellipsis; }
+.bb { height: 28px; padding: 0 10px; border-radius: 7px; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text); flex: none; transition: background var(--state) var(--ease), transform var(--state) var(--ease), color var(--state) var(--ease); }
+.bb:hover { background: var(--overlay-hover); }
+.bb:active { transform: scale(0.97); }
+.bb[aria-pressed="true"] { background: var(--overlay-active); }
+.bb.primary { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.bb.primary:hover { background: var(--accent-soft); }
+.bb.icon { width: 28px; padding: 0; justify-content: center; color: var(--muted); }
+
+/* ——— la cronologia ad albero ——— */
+.hrow { position: relative; z-index: 1; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 2px; margin-left: 16px; border-radius: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; cursor: pointer; outline-offset: -2px; transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.hrow:hover, .hrow[data-view] { background: var(--overlay-hover); color: var(--text); }
+.hrow[data-head] { background: var(--sel); color: var(--text); }
+.hrow svg.rails { flex: none; height: 28px; overflow: visible; }
+.rails path { fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-linecap: round; }
+.rails path.live { stroke: var(--muted); }
+.rails circle { fill: var(--bg); stroke: var(--border-strong); stroke-width: 1.5; }
+.rails circle.live { fill: var(--muted); stroke: var(--muted); }
+.rails circle.head { fill: var(--accent); stroke: var(--accent); }
+.rails circle.halo { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0.35; }
+.rails circle.kept { stroke: var(--amber); fill: var(--amber); }
+.hrow time { font-variant-numeric: tabular-nums; color: var(--text); flex: none; }
+.hrow .day { font-size: 12px; flex: none; }
+.hrow .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.hrow .lbl b { font-weight: 500; color: var(--text); }
+.hrow .delta { flex: none; font: 500 11px/1 var(--font-mono); display: inline-flex; gap: 5px; }
+.hrow .delta .p { color: var(--ins); } .hrow .delta .m { color: var(--del); }
+.hrow .hact { display: none; gap: 0; margin-right: -2px; }
+.hrow:hover .hact, .hrow:focus-within .hact { display: inline-flex; }
+.hrow:hover .delta, .hrow:focus-within .delta { display: none; }
+.hrow .hact .titlebar-btn { --b: 24px; }
+.hrow.more { cursor: pointer; font-size: 12px; }
+.hnote { position: relative; z-index: 1; margin: 6px 2px 2px 20px; padding: 8px 10px; border-radius: 8px; background: var(--bg-hover); color: var(--muted); font-size: 12px; line-height: 1.45; white-space: normal; }
+.hnote b { color: var(--text); font-weight: 600; }
+@container pane (max-width: 560px) { .sheet-banner small, .sheet-banner .bb:not(.icon) span { display: none; } .sheet-banner .bb:not(.icon) { padding: 0 7px; } }
+

@@ -1,0 +1,212 @@
+/* ——— v45: presenta come slide (presenta.js). La slide copia .slide dell'app (theme/scrittoio/skin/media.css:1055):
+   testo di lettura a 23 px, titoli 2,3/1,7/1,3 em di peso 500, margini 0,8 em, elenchi rientrati di 1,2 em, la citazione
+   col filo di 2 px. La barra è la pillola di .slide-controls (media.css:1208), con i bottoni di 32 px. I blocchi sono
+   quelli della nota resa dall'editor, dentro una sua finestra finta (.pr-win.win): qui si tolgono i margini e le misure
+   dell'editor e si mettono quelli della slide ——— */
+.pr-deck {
+  --space-1: 2px; /* da sheet-light.css */
+  --space-2: 4px; /* da sheet-light.css */
+  --space-3: 6px; /* da sheet-light.css */
+  --space-4: 8px; /* da sheet-light.css */
+  --space-5: 12px; /* da sheet-light.css */
+  --space-6: 16px; /* da sheet-light.css */
+  --space-7: 20px; /* da sheet-light.css */
+  --space-8: 24px; /* da sheet-light.css */
+  --radius-control: 8px; /* da sheet-light.css */
+  --radius-pill: 999px; /* da sheet-light.css */
+  --radius-dialog: 14px; /* da sheet-light.css */
+  --text-xs: 11px; /* da sheet-light.css */
+  --text-sm: 12px; /* da sheet-light.css */
+  --text-base: 13px; /* da sheet-light.css */
+  --text-xl: 16px; /* da sheet-light.css */
+  --text-3xl: 23px; /* da sheet-light.css */
+  --weight-medium: 500; /* da sheet-light.css */
+  --weight-bold: 600; /* da sheet-light.css */
+  --leading-tight: 1.3; /* da sheet-light.css */
+  --leading-normal: 1.45; /* da sheet-light.css */
+  --pr-rule: rgb(23 34 27 / 30%); /* da sheet-light.css:153, --doc-rule */
+  --pr-rule-soft: rgb(23 34 27 / 16%); /* da sheet-light.css:154, --doc-rule-soft */
+  position: absolute; inset: 0; z-index: 80; overflow: hidden; border-radius: inherit; isolation: isolate; outline: 0;
+  background: var(--sheet); color: var(--text); font: var(--text-base)/var(--leading-normal) var(--font-ui);
+  container: prdeck / inline-size;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pr-deck {
+    --pr-rule: rgb(228 233 230 / 34%); /* da sheet-dark.css:153 */
+    --pr-rule-soft: rgb(228 233 230 / 20%); /* da sheet-dark.css:154 */
+  }
+}
+:root[data-theme="dark"] .pr-deck {
+  --pr-rule: rgb(228 233 230 / 34%); /* da sheet-dark.css:153 */
+  --pr-rule-soft: rgb(228 233 230 / 20%); /* da sheet-dark.css:154 */
+}
+.pr-deck [hidden] { display: none !important; }
+.pr-deck[data-view="relatore"] { background: var(--bg); }
+/* sopra la presentazione: il menu del tasto destro, i messaggi e i suggerimenti */
+#app[data-pr] > .context-menu { z-index: 90; }
+#app[data-pr] > .toasts { z-index: 92; }
+#app[data-pr] > .tip { z-index: 95; }
+
+/* ——— le finestre finte dell'editor: se ne tiene solo la carta e le variabili ——— */
+.pr-deck .pr-win.win {
+  position: absolute; inset: 0; display: block; width: auto; height: auto; min-height: 0; max-width: none; margin: 0;
+  border-radius: 0; background: var(--sheet); box-shadow: none; transition: none; overflow: hidden;
+}
+.pr-deck .pr-card .pr-win.win { background: transparent; }
+/* la tela dove si misurano le slide: fuori vista, alla grandezza vera */
+.pr-deck .pr-measure.win { inset: auto; left: 0; top: 0; width: 960px; height: 540px; visibility: hidden; pointer-events: none; z-index: -1; }
+
+/* ——— la tela: 960×540, ingrandita per stare tutta nel suo palco ——— */
+.pr-frame { position: absolute; inset: 0; }
+.pr-slide {
+  --read: 23px; --read-lh: 1.45; /* .slide: --text-3xl, --leading-normal */
+  position: absolute; left: 0; top: 0; width: 960px; height: 540px; overflow: hidden;
+  transform-origin: 0 0; transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--k, 1));
+  container: win / inline-size; background: var(--sheet); color: var(--ink);
+}
+.pr-in { position: absolute; inset: 48px 64px; display: flex; flex-direction: column; overflow: hidden; }
+/* le slide di contenuto partono dall'alto, così il titolo resta fermo da una slide all'altra; i titoli e la fine al centro */
+.pr-slide[data-kind="title"] .pr-in, .pr-slide[data-kind="end"] .pr-in { justify-content: center; }
+.pr-slide[data-long] .pr-in { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.pr-box { flex: none; height: var(--fh, auto); }
+/* stretta del testo che non ci sta: più larga quanto si stringe, così le righe restano lunghe uguali */
+.pr-fit { width: calc(100% / var(--fit, 1)); transform: scale(var(--fit, 1)); transform-origin: 0 0; }
+
+/* ——— i blocchi della nota, con la tipografia di .slide ——— */
+.pr-slide .blocks { padding: 0; font: var(--read)/var(--read-lh) var(--f-read); color: var(--ink); overflow-wrap: break-word; }
+.pr-slide .blocks > .blk { margin: 0 0 0.8em; padding: 0; border-radius: 0; background: transparent; transition: none; }
+.pr-slide .blocks > .blk:last-child { margin-bottom: 0; }
+.pr-slide .blocks > .blk[data-t="h2"], .pr-slide .blocks > .blk[data-t="h3"] { margin: 0 0 0.5em; }
+.pr-slide .blocks > .blk[data-t="h2"] .bc { font: 500 1.7em/1.15 var(--f-read); letter-spacing: 0; text-wrap: balance; }
+.pr-slide .blocks > .blk[data-t="h3"] .bc { font: 500 1.3em/1.2 var(--f-read); letter-spacing: 0; text-wrap: balance; }
+/* il titolo di primo livello, e il primo titolo di una slide di titolo: come h1 di .slide */
+.pr-slide .blocks > .blk[data-pr-h1] .bc, .pr-slide[data-kind="title"] .blocks > .blk:first-child .bc { font-size: 2.3em; line-height: 1.1; }
+.pr-slide[data-kind="title"] .blocks > .blk[data-t="p"] { color: var(--ink-2); }
+/* gli elenchi: un blocco per voce; 0,3 em fra le voci, 0,8 em dopo l'ultima */
+.pr-slide .blocks > .blk[data-t="li"] { padding-left: 1.2em; margin-bottom: 0.3em; }
+.pr-slide .blocks > .blk[data-t="li"]:has(+ .blk:not([data-t="li"])) { margin-bottom: 0.8em; }
+.pr-slide .blocks > .blk[data-t="li"]:last-child { margin-bottom: 0; }
+/* il punto e il numero come i segni di <ul> e <ol> nella slide dell'app: nel colore e nel carattere del testo */
+.pr-slide .blocks > .blk[data-t="li"]::before { left: 0.45em; top: calc(var(--read-lh) * 0.5em - 0.11em); width: 0.22em; height: 0.22em; background: currentColor; }
+.pr-slide .blocks > .blk.ob-ol[data-n]::before { left: 0; top: 0; width: 1.2em; height: auto; box-sizing: border-box; padding-right: 0.3em; background: none; color: inherit; font: inherit; text-align: right; }
+.pr-slide .blocks > .blk[data-t="quote"] .bc { border-left: 2px solid var(--pr-rule); padding-left: 20px; color: inherit; }
+.pr-slide .callout { gap: 0.5em; padding: 0.55em 0.8em; }
+.pr-slide .callout-i { font-size: 1em; }
+.pr-slide .callout-t { font-size: 0.68em; margin-bottom: 0.1em; }
+/* le tabelle: nel carattere dell'interfaccia a 0,8 em, la testata grande quanto le righe, i fili di --doc-rule-soft */
+.pr-slide .ob-tbl { margin: 0; overflow: visible; }
+/* larga quanto le sue colonne, come <table> nella slide dell'app; tutti i fili uguali */
+.pr-slide .ob-grid { width: max-content; max-width: 100%; font-size: 0.8em; }
+.pr-slide .ob-gh > span { padding: 6px 16px; border-bottom-color: var(--pr-rule-soft); font-size: 1em; }
+.pr-slide .ob-gr > span { padding: 6px 16px; border-bottom-color: var(--pr-rule-soft); }
+/* anche l'ultima riga ha il suo filo, come td nella slide dell'app; e la riga sotto il mouse non si accende: si guarda */
+.pr-slide .ob-gr:last-child > span { border-bottom: 1px solid var(--pr-rule-soft); }
+.pr-slide .ob-gr:hover > span { background: none; }
+.pr-slide .ob-grid .pr-r { text-align: end; }
+.pr-slide .blocks > .blk[data-t="table"] { margin: 0 0 0.8em; }
+.pr-slide .blocks > .blk[data-t="table"]:last-child { margin-bottom: 0; }
+.pr-slide .blk img { max-height: 360px; width: auto; max-width: 100%; }
+/* la slide si guarda: caselle, link e bottoni copiati dalla nota non rispondono, e un clic manda avanti */
+.pr-slide .blocks { pointer-events: none; }
+/* la fine */
+.pr-end { margin: auto; text-align: center; font-family: var(--f-ui); }
+.pr-end-t { margin: 0 0 14px; font: 500 34px/1.15 var(--f-read); color: var(--ink); }
+.pr-end-d { margin: 0; color: var(--muted); font-size: 16px; }
+.pr-end-d kbd { display: inline-block; min-width: 1.6em; margin: 0 2px; padding: 3px 6px 2px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 0 var(--line-2); color: var(--ink-2); font: 500 13px/1 var(--f-mono); text-align: center; }
+
+/* ——— la sala ——— */
+.pr-sala { position: absolute; inset: 0; cursor: default; user-select: none; }
+.pr-deck[data-idle] .pr-sala { cursor: none; }
+/* la barra di avanzamento: un filo in fondo */
+.pr-prog { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 3px; pointer-events: none; }
+.pr-prog > i { display: block; height: 100%; background: var(--accent); transform-origin: 0 0; transform: scaleX(var(--p, 0)); transition: transform 0.3s var(--ease); }
+.pr-deck[data-view="relatore"] .pr-prog { display: none; }
+
+/* ——— la barra: la pillola di .slide-controls; sparisce con il puntatore fermo ——— */
+.pr-bar {
+  position: absolute; left: 50%; bottom: 20px; z-index: 5; display: flex; align-items: center; gap: var(--space-1);
+  padding: var(--space-2); border-radius: var(--radius-pill); background: var(--bg-elev); box-shadow: var(--imv-shadow-3);
+  font: var(--weight-medium) var(--text-base)/var(--leading-normal) var(--font-ui); translate: -50% 0;
+  transition: opacity 0.2s var(--ease), translate 0.2s var(--ease);
+}
+.pr-deck[data-idle]:not([data-view="relatore"]) .pr-bar { opacity: 0; translate: -50% 8px; pointer-events: none; }
+.pr-grid:not([hidden]) ~ .pr-bar { display: none; }
+/* nella vista del relatore il tempo è già in alto, grande: nella barra non si ripete */
+.pr-deck[data-view="relatore"] .pr-bar :is([data-pr="timer"], [data-pr="timer"] + .gsep) { display: none; }
+.pr-bar .gb { height: 32px; min-width: 32px; padding: 0 8px; border-radius: var(--radius-pill); }
+.pr-bar .gb:hover, .pr-bar .gb:focus-visible { background: var(--overlay-hover); color: var(--text); }
+.pr-bar .gb:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pr-bar .gsep { margin: 0 3px; }
+.pr-n { min-width: 58px; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.pr-t { color: var(--text); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pr-deck[data-paused] .pr-t, .pr-deck[data-paused] .pr-rt { color: var(--warning); }
+
+/* il numero che si scrive per saltare, in alto al centro */
+.pr-chip { position: absolute; top: 20px; left: 50%; z-index: 6; translate: -50% 0; padding: 6px 14px; border-radius: var(--radius-pill); background: var(--bg-elev); box-shadow: var(--imv-shadow-3); color: var(--muted); font-size: var(--text-base); white-space: nowrap; }
+.pr-chip b { color: var(--text); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.pr-deck kbd { font: 500 11px/1 var(--font-mono); padding: 2px 4px 1px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--muted); white-space: nowrap; } /* come .palette-box kbd, tokens.css:86 */
+
+/* ——— la vista del relatore: la slide di ora grande, a destra quella dopo e le note ——— */
+.pr-rel { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--space-5); padding: 12px 20px 68px; }
+.pr-rhead { display: flex; align-items: center; gap: var(--space-5); min-width: 0; min-height: 34px; color: var(--muted); }
+.pr-rpos { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pr-rpos b { color: var(--text); font-weight: var(--weight-bold); }
+.pr-clock { color: var(--muted); font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
+.pr-rtime { display: flex; align-items: center; gap: var(--space-1); padding: 2px 2px 2px 12px; border-radius: var(--radius-pill); background: var(--chip); }
+.pr-rt { min-width: 46px; color: var(--text); font: var(--weight-bold) var(--text-xl)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.pr-rtime .gb { height: 28px; min-width: 28px; padding: 0 6px; border-radius: var(--radius-pill); }
+.pr-rbody { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; min-height: 0; }
+.pr-now, .pr-next, .pr-notes { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; }
+.pr-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--space-6); min-height: 0; }
+.pr-cardh { display: flex; align-items: center; gap: var(--space-2); flex: none; min-height: 24px; color: var(--muted); font: var(--weight-bold) var(--text-sm)/1 var(--font-ui); }
+.pr-cardh .gb { height: 24px; min-width: 24px; padding: 0 4px; }
+.pr-card { position: relative; flex: 1 1 auto; min-height: 0; }
+.pr-next .pr-card { flex: none; aspect-ratio: 16 / 9; }
+/* nelle schede la slide ha il suo bordo e la sua ombra: lo spessore non cresce con la scala */
+.pr-card .pr-slide, .pr-thbox .pr-slide { box-shadow: 0 0 0 calc(1px / var(--k, 1)) var(--line-2), 0 calc(8px / var(--k, 1)) calc(24px / var(--k, 1)) calc(-12px / var(--k, 1)) rgb(0 0 0 / 25%); border-radius: calc(8px / var(--k, 1)); }
+.pr-last { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); }
+.pr-longw { display: flex; align-items: center; gap: var(--space-3); flex: none; margin: 0; color: var(--warning); font-size: var(--text-sm); }
+.pr-ntext { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 18px; border-radius: var(--radius-control); background: var(--sheet); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: var(--pr-note, 17px)/1.5 var(--font-reading); overscroll-behavior: contain; }
+.pr-ntext:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pr-ntext p { margin: 0 0 0.6em; }
+.pr-ntext p:last-child { margin-bottom: 0; }
+.pr-nnone { color: var(--muted); font-style: italic; }
+@container prdeck (max-width: 820px) {
+  .pr-rel { padding-inline: 12px; }
+  .pr-rbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+  .pr-side { grid-template-rows: minmax(0, 1fr); }
+  .pr-next { display: none; }
+  .pr-clock { display: none; }
+}
+
+/* ——— tutte le slide ——— */
+.pr-grid { position: absolute; inset: 0; z-index: 6; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
+.pr-gh { display: flex; align-items: center; gap: var(--space-5); min-width: 0; height: 52px; padding: 0 12px 0 20px; box-shadow: inset 0 -1px 0 var(--border); }
+.pr-gt { flex: none; font: var(--weight-bold) 15px/1.2 var(--font-ui); }
+.pr-ghint { min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--text-sm); white-space: nowrap; text-overflow: ellipsis; }
+.pr-gl { --x: 0px; --y: 0px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px 12px; align-content: start; padding: 20px; overflow: auto; overscroll-behavior: contain; }
+.pr-gl > div { min-width: 0; }
+.pr-th { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; padding: 6px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font: var(--text-sm)/1.3 var(--font-ui); text-align: left; transition: background var(--state) var(--ease); }
+.pr-th:hover { background: var(--overlay-hover); }
+.pr-th:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pr-deck .pr-thbox.pr-win.win { position: relative; inset: auto; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: 8px; background: transparent; overflow: visible; }
+.pr-th[aria-current] .pr-thbox .pr-slide { box-shadow: 0 0 0 calc(2px / var(--k, 1)) var(--acc), 0 calc(8px / var(--k, 1)) calc(24px / var(--k, 1)) calc(-12px / var(--k, 1)) rgb(0 0 0 / 25%); }
+.pr-thc { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pr-thc b { color: var(--text); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.pr-th[aria-current] .pr-thc b { color: var(--accent); }
+
+/* ——— i tasti ——— */
+.pr-keys { position: absolute; left: 50%; top: 50%; z-index: 7; width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 4px 16px 12px; border-radius: var(--radius-dialog); background: var(--bg-elev); box-shadow: var(--shadow-pop); transform: translate(-50%, -50%); }
+.pr-deck .pr-keys:focus { outline: 0; }
+.pr-kh { display: flex; align-items: center; gap: var(--space-4); height: 44px; font-size: 14px; }
+.pr-kh b { font-weight: var(--weight-bold); }
+.pr-kl { margin: 0; }
+.pr-kl > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: 7px 0; box-shadow: inset 0 1px 0 var(--border); }
+.pr-kl dt { color: var(--text); }
+.pr-kl dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+
+/* ——— lo schermo nero o bianco: nero e bianco in tutte e due le luci, come un proiettore spento ——— */
+.pr-blank { position: absolute; inset: 0; z-index: 8; background: #000; cursor: none; }
+.pr-blank[data-c="white"] { background: #fff; }
+
+.pr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,0 +1,388 @@
+/* ——— v46: il visore web (web.js) ———
+   Destinazione: theme/scrittoio/skin/media.css (il segnaposto .web-embed c'è già dalla riga 1304) e una nuova sezione
+   per il pannello del visore (.wv-*). I gettoni che il simulatore non ha (--shadow-1, --focus-ring, --space-4) sono
+   copie esatte dei fogli Scrittoio, con file e riga. */
+:root {
+  --wv-shadow-1: 0 1px 1px rgb(24 28 44 / 5%), 0 6px 20px rgb(24 28 44 / 7%); /* da sheet-light.css:113 */
+  --wv-focus: #006e46; /* da sheet-light.css:98 (--focus-ring) */
+  --wv-space-4: 8px; /* da sheet-light.css:15 */
+  --wv-warn-wash: rgb(144 89 0 / 14%); /* da sheet-light.css (--warning-wash) */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --wv-shadow-1: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%); /* da sheet-dark.css:113 */
+    --wv-focus: #53c48e; /* da sheet-dark.css:98 (--focus-ring) */
+    --wv-warn-wash: rgb(238 177 84 / 20%); /* da sheet-dark.css (--warning-wash) */
+  }
+}
+:root[data-theme="dark"] {
+  --wv-shadow-1: 0 1px 1px rgb(0 0 0 / 25%), 0 6px 20px rgb(0 0 0 / 22%); /* da sheet-dark.css:113 */
+  --wv-focus: #53c48e; /* da sheet-dark.css:98 (--focus-ring) */
+  --wv-warn-wash: rgb(238 177 84 / 20%); /* da sheet-dark.css (--warning-wash) */
+}
+
+/* ——— i link web nelle note (stesso segno di .ob-ext, obs.css:14-15) ——— */
+.web-ext::after { content: "↗"; margin-left: 2px; font-size: 0.8em; color: var(--muted); }
+
+/* ——— il segnaposto «Carica» nelle note (copia di skin/media.css:1304-1380) ——— */
+.web-embed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wv-space-4);
+  box-sizing: border-box;
+  width: 28rem;
+  max-width: 100%;
+  padding: 6px 8px 6px 6px;
+  border-radius: 8px;
+  background: var(--sheet-2);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  vertical-align: middle;
+}
+.web-embed-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--bg-elev);
+  box-shadow: var(--wv-shadow-1);
+  color: var(--text);
+}
+.web-embed-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.web-embed-name {
+  color: var(--text);
+  font-weight: 600;
+}
+.web-embed-detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.web-embed[data-state="refused"] .web-embed-detail,
+.web-embed[data-state="unavailable"] .web-embed-detail {
+  white-space: normal;
+}
+.web-embed-load {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-elev);
+  box-shadow: var(--wv-shadow-1);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  transition: color var(--state) var(--ease), opacity var(--state) var(--ease);
+}
+.web-embed-load:hover,
+.web-embed-load:focus-visible {
+  color: var(--accent);
+}
+.web-embed-load:focus-visible {
+  outline: 2px solid var(--wv-focus);
+  outline-offset: 1px;
+}
+.web-embed-load:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* ——— il pannello del visore web ——— */
+.wv { position: relative; display: flex; flex-direction: column; flex: 1; height: 100%; min-width: 0; min-height: 0; container: wv / inline-size; }
+.wv-bar { gap: 2px; }
+
+/* il campo dell'indirizzo: come .gfilter (graph.css:17-21), ma largo quanto resta della barra */
+.wv-addr {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 120px;
+  min-width: 0;
+  height: 28px;
+  margin: 0 4px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--muted);
+  cursor: text;
+  transition: background var(--state) var(--ease), box-shadow var(--state) var(--ease);
+}
+.wv-addr:hover { background: var(--overlay-hover); }
+.wv-addr:focus-within { background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.wv-addr > .ico { flex: none; opacity: 0.75; }
+.wv-addr:focus-within > .ico { color: var(--accent); opacity: 1; }
+.wv-in {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: none;
+  color: transparent;
+  caret-color: transparent;
+  font: 13px/28px var(--font-ui);
+}
+.wv-addr:focus-within .wv-in { color: var(--text); caret-color: var(--text); }
+.wv-in::selection { background: var(--accent-wash); color: var(--text); }
+.wv-show {
+  position: absolute;
+  inset: 0 9px 0 29px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  font: 13px/28px var(--font-ui);
+}
+.wv-addr:focus-within .wv-show { opacity: 0; }
+.wv-host { color: var(--text); font-weight: 500; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wv-path { color: var(--muted); flex: 0 99 auto; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.wv-save { padding: 0 9px; }
+.wv-save > span { font-size: 12.5px; font-weight: 500; }
+@container wv (max-width: 560px) {
+  .wv-save { padding: 0 6px; }
+  .wv-save > span { display: none; }
+}
+
+/* ——— la barra di cambio sito ——— */
+.wv-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 8px 12px 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--wv-warn-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 28%, transparent);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.wv-ask[hidden] { display: none; }
+.wv-ask:focus-visible { outline: 2px solid var(--wv-focus); outline-offset: 1px; }
+.wv-ask-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.wv-ask-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.wv-ask-h b { font-weight: 600; color: var(--text); }
+.wv-ask-url { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.wv-ask-d { color: var(--muted); font-size: 12px; }
+.wv-ask-a { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+
+/* ——— la cornice del sito: il confine netto fra Fub e la pagina esterna ——— */
+.wv-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 8px 12px 12px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--sheet);
+}
+.wv-load {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 8;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms var(--ease);
+}
+.wv[data-state="loading"] .wv-load { opacity: 1; }
+.wv-load::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: wv-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes wv-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(360%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wv-load::after { animation: none; width: 100%; transform: none; opacity: 0.7; }
+}
+.moto-ridotto .wv-load::after { animation: none; width: 100%; transform: none; opacity: 0.7; }
+
+.wv-stage {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  outline-offset: -2px;
+}
+.wv-stage::-webkit-scrollbar { display: none; }
+.wv-page { min-height: 100%; display: flex; flex-direction: column; }
+.wv-page > * { flex: 1 0 auto; }
+.wv-state[hidden] { display: none; }
+
+/* il dialogo del visore: indirizzo monospaziato dentro .dlg-who e casella a sinistra del testo */
+.modale .wv-dlg-url { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.modale .palette-form label.vault-export-option.wv-opt:has(> input[type="checkbox"]) { flex-direction: row; justify-content: flex-start; }
+
+/* ——— i siti finti: ogni stile vive sotto la sua classe e non tocca Fub ——— */
+
+/* 1. www.lucedimuseo.it: rivista curata, segue la luce di Fub, Georgia */
+.ws-luce {
+  --lm-bg: #faf9f5;
+  --lm-card: #f2efe7;
+  --lm-ink: #1e1d1a;
+  --lm-muted: #5d5950;
+  --lm-line: #dfd9cc;
+  --lm-acc: #8c4a1c;
+  background: var(--lm-bg);
+  color: var(--lm-ink);
+  font: 16px/1.68 Georgia, "Times New Roman", serif;
+  min-height: 100%;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ws-luce {
+    --lm-bg: #171614;
+    --lm-card: #211f1b;
+    --lm-ink: #e9e4d9;
+    --lm-muted: #a69f92;
+    --lm-line: #332f28;
+    --lm-acc: #df9a62;
+  }
+}
+:root[data-theme="dark"] .ws-luce {
+  --lm-bg: #171614;
+  --lm-card: #211f1b;
+  --lm-ink: #e9e4d9;
+  --lm-muted: #a69f92;
+  --lm-line: #332f28;
+  --lm-acc: #df9a62;
+}
+.ws-luce-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 14px 28px;
+  border-bottom: 1px solid var(--lm-line);
+  font: 13px/1.2 var(--font-ui);
+}
+.ws-luce-brand { font: 700 15px/1 Georgia, serif; letter-spacing: 0.01em; color: var(--lm-ink); text-decoration: none; }
+.ws-luce-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.ws-luce-links a { color: var(--lm-muted); text-decoration: none; font-weight: 500; }
+.ws-luce-links a:hover { color: var(--lm-acc); text-decoration: underline; }
+.ws-luce-art { max-width: 660px; margin: 0 auto; padding: 32px 28px 40px; }
+.ws-luce-kicker {
+  margin: 0 0 8px;
+  font: 600 11.5px/1 var(--font-ui);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--lm-acc);
+}
+.ws-luce-art h1 { margin: 0 0 10px; font: 700 30px/1.18 Georgia, serif; letter-spacing: -0.01em; color: var(--lm-ink); }
+.ws-luce-by { margin: 0 0 22px; font: 13px/1.4 var(--font-ui); color: var(--lm-muted); }
+.ws-luce-lead { margin: 0 0 22px; font-size: 18px; line-height: 1.6; color: var(--lm-ink); }
+.ws-luce-art h2 { margin: 28px 0 10px; font: 700 20px/1.3 Georgia, serif; color: var(--lm-ink); }
+.ws-luce-art p { margin: 0 0 14px; }
+.ws-luce-art a { color: var(--lm-acc); text-decoration: underline; text-underline-offset: 2px; }
+.ws-luce-tbl { width: 100%; border-collapse: collapse; margin: 16px 0 6px; font: 13.5px/1.45 var(--font-ui); }
+.ws-luce-tbl th { text-align: left; padding: 8px 10px; border-bottom: 1.5px solid var(--lm-line); color: var(--lm-muted); font-weight: 600; font-size: 12px; }
+.ws-luce-tbl td { padding: 8px 10px; border-bottom: 1px solid var(--lm-line); }
+.ws-luce-cap { margin: 0 0 18px; font: italic 12.5px/1.4 var(--font-ui); color: var(--lm-muted); }
+.ws-luce-q {
+  margin: 20px 0;
+  padding: 12px 18px;
+  border-left: 3px solid var(--lm-acc);
+  background: var(--lm-card);
+  font-style: italic;
+}
+.ws-luce-also {
+  margin: 26px 0 0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--lm-card);
+  font: 13.5px/1.5 var(--font-ui);
+}
+.ws-luce-also b { display: block; margin-bottom: 6px; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lm-muted); }
+.ws-luce-also ul { margin: 0; padding-left: 18px; }
+.ws-luce-foot {
+  padding: 18px 28px;
+  border-top: 1px solid var(--lm-line);
+  font: 12px/1.4 var(--font-ui);
+  color: var(--lm-muted);
+  text-align: center;
+}
+
+/* 2. www.conservazionecarta.org: istituzionale, vecchio stile, solo chiaro, Verdana */
+.ws-carta {
+  background: #ffffff;
+  color: #1f2429;
+  font: 14px/1.6 Verdana, Geneva, sans-serif;
+  min-height: 100%;
+}
+.ws-carta-head {
+  background: #223b54;
+  color: #f4f7fa;
+  padding: 16px 26px;
+  border-bottom: 3px solid #9ab0c4;
+}
+.ws-carta-org { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+.ws-carta-sub { margin-top: 3px; font-size: 15px; font-weight: 700; }
+.ws-carta-body { max-width: 680px; margin: 0 auto; padding: 24px 26px 36px; }
+.ws-carta-num { display: inline-block; margin-bottom: 8px; padding: 2px 8px; background: #e8eef4; border: 1px solid #c3d0dc; color: #223b54; font-size: 11.5px; font-weight: 700; }
+.ws-carta-body h1 { margin: 0 0 14px; font-size: 21px; line-height: 1.3; color: #162a3d; }
+.ws-carta-body p { margin: 0 0 12px; }
+.ws-carta-box {
+  margin: 18px 0;
+  padding: 14px 16px;
+  background: #f4f7fa;
+  border: 1px solid #c3d0dc;
+  border-left: 4px solid #223b54;
+}
+.ws-carta-box b { display: block; margin-bottom: 4px; font-size: 12px; color: #223b54; text-transform: uppercase; letter-spacing: 0.04em; }
+.ws-carta-formula { font: 700 15px/1.4 var(--font-mono); color: #162a3d; }
+.ws-carta-body h2 { margin: 22px 0 8px; font-size: 15px; color: #162a3d; border-bottom: 1px solid #d5dfe8; padding-bottom: 4px; }
+.ws-carta-body ul { margin: 0; padding-left: 20px; }
+.ws-carta-body li { margin: 6px 0; }
+.ws-carta-body a { color: #1a4f82; }
+
+/* 3. www.openstreetmap.org: mappa schematica SVG del centro di Torino, solo chiara */
+.ws-map {
+  position: relative;
+  min-height: 100%;
+  height: 100%;
+  background: #ece9e0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ws-map svg { width: 100%; height: 100%; min-height: 440px; display: block; }
+.ws-map-note {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 86%);
+  border: 1px solid rgb(24 32 28 / 14%);
+  color: #3a403c;
+  font: 11px/1.3 var(--font-ui);
+}

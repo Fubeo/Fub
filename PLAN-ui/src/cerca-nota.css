@@ -1,0 +1,58 @@
+/* ——— v44: cerca nella nota (cerca-nota.js). Il cartellino è quello dei documenti (.of-find, office.css); qui solo ciò che
+   cambia. I colori dei risultati sono quelli di Trova nei documenti dell'app (.rich-find, .rich-find-current, skin.css:16813),
+   non il giallo di ==evidenziato== (--doc-highlight) ——— */
+:root {
+  --doc-find: #f6e697; /* da sheet-light.css:176 */
+  --doc-find-now: #fac053; /* da sheet-light.css:177 */
+  --doc-fg: #1f2923; /* da sheet-light.css:156 */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --doc-find: #473d13; /* da sheet-dark.css:176 */
+    --doc-find-now: #755010; /* da sheet-dark.css:177 */
+    --doc-fg: #dae0dc; /* da sheet-dark.css:156 */
+  }
+}
+:root[data-theme="dark"] {
+  --doc-find: #473d13; /* da sheet-dark.css:176 */
+  --doc-find-now: #755010; /* da sheet-dark.css:177 */
+  --doc-fg: #dae0dc; /* da sheet-dark.css:156 */
+}
+/* i risultati: il fondo sotto il testo, come .rich-find; il corrente più carico, come .rich-find-current */
+::highlight(fub-trova) { background-color: var(--doc-find); }
+::highlight(fub-trova-ora) { background-color: var(--doc-find-now); }
+
+/* il cartellino: sotto la barra di formato, sopra l'angolo destro della pagina; più largo dei documenti per i tre bottoni */
+.ct-find { top: calc(var(--ct-top, 0px) + 6px); right: calc(var(--ct-right, 0px) + 12px); width: min(452px, calc(var(--ct-w, 100%) - 24px)); }
+.ct-find .of-fi { min-width: 0; }
+.ct-find .of-fn { flex: none; white-space: nowrap; }
+.ct-q[aria-invalid="true"] { color: var(--danger); }
+/* le opzioni nel campo: Maiuscole e minuscole, Parola intera, Espressione regolare */
+.ct-opts { display: flex; flex: none; gap: 1px; margin-right: 2px; }
+.ct-opt { display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font: 600 11.5px/1 var(--font-ui); letter-spacing: 0; cursor: pointer; transition: background-color var(--state) var(--ease), color var(--state) var(--ease); }
+.ct-opt:hover { background: var(--overlay-hover); color: var(--text); }
+.ct-opt[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ct-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* «ab» con la staffa sotto: la parola intera */
+.ct-w { padding: 0 2px 1px; border: 1.25px solid currentColor; border-top: 0; border-radius: 0 0 2px 2px; line-height: 0.95; }
+.ct-re { font: 600 12px/1 var(--font-mono); letter-spacing: -0.04em; }
+.ct-find .of-fr2 .of-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* i contorni: nello strato del foglio che scorre, così scorrono col testo */
+/* lo strato si fonde col foglio: il più scuro dei due in chiaro, il più chiaro in scuro. Così il fondo dei disegni ha il
+   colore esatto dei risultati sul bianco e la scritta resta sopra; il contorno non cambia. La fusione sta sullo strato e non
+   sui pezzi: lo z-index lo isola, e dentro non ci sarebbe niente con cui fondersi */
+.ct-rings { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 3; pointer-events: none; mix-blend-mode: darken; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ct-rings { mix-blend-mode: lighten; } }
+:root[data-theme="dark"] .ct-rings { mix-blend-mode: lighten; }
+.ct-rings > i { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); border-radius: 2px; }
+/* il corrente: il contorno di 1 px di .rich-find-current */
+.ct-rings > .ct-cur { box-shadow: 0 0 0 1px var(--doc-fg); }
+/* le scritte dei disegni (SVG), dove ::highlight() non arriva: il fondo sopra il testo, che resta leggibile */
+.ct-rings > .ct-fill { background: var(--doc-find); }
+.ct-rings > .ct-ora { background: var(--doc-find-now); }
+
+/* le tacche sul bordo destro del foglio: dove sono i risultati nella nota intera; il corrente col colore del contorno */
+.ct-ticks { position: absolute; top: var(--ct-top); right: var(--ct-right); width: 7px; height: var(--ct-h); z-index: 4; pointer-events: none; }
+.ct-ticks > i { position: absolute; top: var(--y); right: 1px; width: 6px; height: 2px; border-radius: 1px; background: var(--doc-find-now); }
+.ct-ticks > i[data-cur] { height: 3px; background: var(--doc-fg); }

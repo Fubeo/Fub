@@ -1,0 +1,104 @@
+/* ——— la pagina della cartella: gli strumenti dentro la nota (cartella.js) ———
+   Stanno sulla carta dell'editor e ne usano i colori (--ink, --muted, --faint, --line, --tray, --acc); tutti i nomi
+   cominciano per «cart-», così nessuna regola entra nell'editor vivo. */
+.cart-blk { margin-top: 22px; margin-bottom: 10px; }
+.cart-blk + .cart-blk { margin-top: 26px; }
+.cart { container: cart / inline-size; font: 13.5px/1.4 var(--f-ui); color: var(--ink); }
+.cart-h { display: flex; align-items: center; gap: 8px; height: 28px; margin-bottom: 6px; color: var(--muted); user-select: none; }
+.cart-t { display: inline-flex; align-items: center; gap: 7px; font: 600 11.5px/1 var(--f-ui); letter-spacing: 0.055em; text-transform: uppercase; }
+.cart-c { font: 500 11.5px/1 var(--f-ui); color: var(--faint); font-variant-numeric: tabular-nums; }
+.cart-tools { margin-left: auto; display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity 0.14s; }
+.cart:hover .cart-tools, .cart:focus-within .cart-tools, .cart-tools:has([aria-expanded="true"]) { opacity: 1; }
+.cart-tools button { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); transition: background 0.12s, color 0.12s; }
+.cart-tools button:hover, .cart-tools button[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.cart-tools button[aria-pressed="true"] { color: var(--acc-ink); background: color-mix(in srgb, var(--acc) 11%, transparent); }
+.cart-sep { width: 1px; height: 14px; margin: 0 4px; background: var(--line-2); }
+.cart-empty { padding: 10px 0; color: var(--faint); }
+.cart-a { color: inherit; cursor: pointer; border-radius: 3px; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2.5px; transition: color 0.12s, text-decoration-color 0.12s; }
+.cart-a:hover { color: var(--ink); text-decoration-color: var(--line-2); }
+
+/* l'elenco: righe come quelle dell'albero, col fatto del file e quando è stato toccato */
+.cart-rows { display: grid; margin: 0 -8px; }
+.cart-row { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 0 8px 0 calc(8px + var(--d, 0) * 22px); border-radius: 7px; color: var(--ink); text-decoration: none; cursor: pointer; transition: background 0.1s; }
+.cart-row:hover { background: var(--hover); }
+.cart-row > .ico { flex: none; color: var(--muted); }
+.cart-row > .emo { flex: none; width: 16px; text-align: center; font-size: 13px; line-height: 16px; }
+.cart-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cart-row.is-dir > .cart-n { flex: 0 1 auto; font-weight: 600; }
+.cart-row.is-dir > .cart-w { margin-left: auto; }
+.cart-pg { display: grid; place-items: center; width: 22px; height: 22px; margin-left: -4px; border-radius: 5px; color: var(--faint); transition: background 0.12s, color 0.12s; }
+.cart-pg:hover { background: var(--line); color: var(--ink); }
+.cart-f, .cart-w { flex: none; color: var(--faint); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cart-f { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.cart-w { width: 78px; text-align: right; }
+.cart-w.late { color: var(--c-orange, var(--faint)); }
+.cart-todo[data-done] > .cart-n { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--line-2); }
+@container cart (max-width: 430px) { .cart-row:not(.cart-todo) > .cart-f { display: none; } }
+
+/* le schede */
+.cart-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 10px; }
+.cart-card { display: grid; grid-template-rows: auto 1fr auto; gap: 6px; min-height: 104px; padding: 12px 14px 11px; border-radius: 11px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); text-decoration: none; cursor: pointer; transition: box-shadow 0.16s, translate 0.16s; }
+.cart-card:hover { box-shadow: inset 0 0 0 1px var(--line-2), 0 8px 20px -12px rgb(0 0 0 / 30%); translate: 0 -1px; }
+.cart-card.is-dir { background: var(--tray); box-shadow: none; }
+.cart-card.is-dir:hover { box-shadow: 0 8px 20px -12px rgb(0 0 0 / 30%); }
+.cart-card-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cart-card-h > .ico { flex: none; color: var(--muted); } .cart-card-h > .emo { flex: none; font-size: 14px; }
+.cart-card-h b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cart-card-p { color: var(--muted); font-size: 12.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cart-card-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--faint); font-size: 12px; }
+.cart-card-f .opt { height: 20px; font-size: 11.5px; }
+
+/* la tabella */
+.cart-table { display: grid; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-2); overflow: hidden; }
+.cart-tr { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 0.9fr) minmax(0, 0.95fr) minmax(0, 0.7fr); gap: 12px; align-items: center; min-height: 36px; padding: 0 12px; color: var(--ink); text-decoration: none; cursor: pointer; transition: background 0.1s; }
+.cart-tr + .cart-tr { box-shadow: inset 0 1px 0 var(--line); }
+a.cart-tr:hover { background: var(--hover); }
+.cart-tr > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cart-tr > span:nth-child(2), .cart-tr > span:nth-child(4) { color: var(--muted); font-size: 12.5px; }
+.cart-th { min-height: 32px; background: var(--tray); color: var(--muted); font-size: 12px; font-weight: 600; cursor: default; }
+.cart-th button { display: inline-flex; align-items: center; gap: 3px; justify-self: start; height: 22px; margin: 0 -6px; padding: 0 6px; border-radius: 5px; color: inherit; font: inherit; }
+.cart-th button:hover { background: var(--hover); color: var(--ink); }
+.cart-th button[aria-pressed="true"] { color: var(--ink); }
+.cart-td-n { display: flex; align-items: center; gap: 9px; }
+.cart-td-n > .ico { flex: none; color: var(--muted); } .cart-td-n > .emo { flex: none; width: 16px; text-align: center; font-size: 13px; }
+.cart-td-n > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cart-td-n > em { flex: none; color: var(--faint); font-size: 12px; font-style: normal; }
+.cart-none { color: var(--faint); }
+@container cart (max-width: 520px) { .cart-tr { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.8fr); } .cart-tr > :nth-child(2) { display: none; } }
+
+/* il colpo d'occhio: i numeri nella grazia delle intestazioni, sotto la striscia dei tipi */
+.cart-glance { display: grid; gap: 16px; padding: 18px 20px; border-radius: 12px; background: var(--tray); }
+.cart-nums { display: flex; flex-wrap: wrap; gap: 14px 36px; }
+.cart-num { display: grid; gap: 4px; align-content: start; }
+.cart-num b { font: 600 26px/1 var(--f-read); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.cart-num span { color: var(--muted); font-size: 12.5px; }
+.cart-bar { display: flex; gap: 3px; height: 8px; }
+.cart-seg { --tint: calc(74% - var(--i, 0) * 17%); flex: var(--n, 1) 1 0; min-width: 8px; border-radius: 3px; background: color-mix(in srgb, var(--acc) max(var(--tint), 10%), var(--sheet)); }
+.cart-leg { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: -6px; color: var(--muted); font-size: 12.5px; }
+.cart-leg > span { display: inline-flex; align-items: center; gap: 6px; }
+.cart-leg .cart-seg { flex: none; width: 8px; min-width: 0; height: 8px; }
+
+/* gli stati: una striscia, poi chi sta in quale stato */
+.cart-st { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); gap: 8px 12px; align-items: baseline; }
+.cart-st > .cart-bar { grid-column: 1 / -1; margin-bottom: 6px; }
+.cart-st .cart-seg { background: currentColor; opacity: 0.72; }
+.cart-st-row { display: contents; }
+.cart-st-row > .opt { justify-self: start; align-self: center; }
+.cart-st-row > b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.cart-st-n { min-width: 0; color: var(--muted); }
+
+/* il consiglio in fondo alla pagina, e il segno nella riga dei fatti */
+.cart-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 26px 0 8px; padding: 8px 8px 8px 14px; border-radius: 11px; background: var(--tray); color: var(--muted); font: 13px/1.4 var(--f-ui); }
+.cart-hint > .ico { flex: none; }
+.cart-hint > span { flex: 1 1 220px; min-width: 0; }
+.cart-hint b { color: var(--ink); font-weight: 600; }
+.cart-hint button { height: 28px; border-radius: 7px; display: inline-flex; align-items: center; gap: 5px; font: 500 13px/1 var(--f-ui); transition: background 0.12s, color 0.12s, box-shadow 0.12s; }
+.cart-go { padding: 0 11px 0 7px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 2px rgb(0 0 0 / 6%); color: var(--ink); }
+.cart-go:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 45%, var(--line-2)), 0 1px 2px rgb(0 0 0 / 6%); color: var(--acc-ink); }
+.cart-alt { padding: 0 6px 0 9px; color: var(--muted); }
+.cart-alt:hover, .cart-alt[aria-expanded="true"], .cart-x:hover { background: var(--hover); color: var(--ink); }
+.cart-x { width: 28px; justify-content: center; color: var(--faint); }
+.cart-ph { color: var(--faint); }
+.cart-fact > .ico { flex: none; }
+/* in Lettura si guarda: niente comandi, niente consigli */
+.win-b[data-mode="lettura"] .cart-tools, .win-b[data-mode="lettura"] .cart-hint { display: none; }

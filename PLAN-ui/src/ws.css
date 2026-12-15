@@ -1,0 +1,46 @@
+/* ——— i workspace salvati, nel lanciatore (workspaces.js) ———
+   Il lanciatore vive nella finestra dell'editor (.win-k), quindi qui si usano i suoi gettoni: --sheet, --tray, --line,
+   --ink, --muted, --faint, --acc, --acc-wash, --acc-ink, --warn, --danger. Le classi hanno il prefisso wsv-. */
+
+/* nella riga: la mappa dei pannelli al posto dell'icona, e «corrente» accanto al nome */
+.win-k .k-i .ic .ph-map rect { fill: var(--muted); opacity: 0.42; }
+.win-k .k-i .ic .ph-map rect.on { fill: var(--acc); opacity: 1; }
+.win-k .k-i.act .ic .ph-map rect:not(.on) { opacity: 0.6; }
+.win-k .k-i .wsv-cur { flex: none; padding: 3px 7px; border-radius: 99px; background: var(--acc-wash); color: var(--acc-ink); font: 600 10.5px/1 var(--f-ui); letter-spacing: 0.01em; }
+.win-k .k-i[data-danger] .nm, .win-k .k-i[data-danger] .ic, .win-k .k-i[data-danger].act .ic { color: var(--danger); }
+.win-k .k-i[aria-disabled="true"] { color: var(--faint); cursor: default; }
+.win-k .k-i[aria-disabled="true"].act { background: none; }
+
+/* la carta del workspace: i pannelli come stanno, in piccolo */
+.win-k .wsv-card { margin: 2px 0 14px; }
+.win-k .wsv-map { position: relative; aspect-ratio: 16 / 10; border-radius: 11px; background: var(--tray); box-shadow: inset 0 0 0 1px var(--line); }
+.win-k .wsv-p { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 6px 7px; border: 3px solid transparent; border-radius: 10px; background: var(--sheet) padding-box; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.win-k .wsv-p[data-on] { box-shadow: inset 0 0 0 1.5px var(--acc); }
+.win-k .wsv-h { display: flex; align-items: center; gap: 4px; min-width: 0; margin-bottom: 2px; color: var(--ink-2); font: 500 10.5px/1.2 var(--f-ui); }
+.win-k .wsv-p[data-on] .wsv-h { color: var(--ink); }
+.win-k .wsv-f { display: contents; }
+.win-k .wsv-f .ph-chip { height: 13px; padding: 0 3px; font-size: 8.5px; border-radius: 3px; }
+.win-k .wsv-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-k .wsv-0 { color: var(--faint); }
+.win-k .wsv-more { flex: none; color: var(--muted); font: 500 9.5px/1 var(--f-mono); }
+.win-k .wsv-x { flex: none; display: grid; color: var(--warn); }
+.win-k .wsv-m { flex: none; display: grid; color: var(--muted); }
+/* le righe del foglio: un accenno di testo; il PDF ha i margini di una pagina, il foglio di calcolo le celle, il disegno una forma */
+.win-k .wsv-l { display: block; flex: none; height: 3px; border-radius: 2px; background: var(--line-2); }
+.win-k .wsv-l.s { width: 62%; }
+.win-k .wsv-p[data-v="pdf"] .wsv-l { margin-inline: 12%; }
+.win-k .wsv-p[data-v="xlsx"] .wsv-l { width: auto; background: repeating-linear-gradient(90deg, var(--line-2) 0 13px, transparent 13px 15px); }
+.win-k .wsv-p[data-v="svg"] .wsv-l { display: none; }
+.win-k .wsv-p[data-v="svg"]::after { content: ""; flex: 1; min-height: 6px; margin: 2px 22% 4px; border-radius: 5px; border: 1.5px solid var(--line-2); }
+
+.win-k .kp-meta .wsv-wrap { align-items: flex-start; }
+.win-k .kp-meta .wsv-wrap span { white-space: normal; }
+.win-k .kp-meta .wsv-miss span { color: var(--ink-2); }
+.win-k .kp-meta .wsv-miss .i { color: var(--warn); }
+.win-k .kp-cmd .ti.wsv-danger { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+
+@media (forced-colors: active) {
+  .win-k .wsv-p { border-color: Canvas; forced-color-adjust: none; background: Canvas padding-box; box-shadow: inset 0 0 0 1px CanvasText; }
+  .win-k .wsv-p[data-on] { box-shadow: inset 0 0 0 2px Highlight; }
+  .win-k .wsv-l { background: GrayText; }
+}
