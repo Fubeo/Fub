@@ -181,53 +181,49 @@
     padding-bottom: var(--space-10);
   }
 }
-@container sheet (max-width: 560px) {
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 60px));
-    padding-right: 20px;
-    padding-left: 40px;
-  }
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(20px, calc((100% - var(--content-width) - 60px) / 2 + 20px));
-    padding-left: max(40px, calc((100% - var(--content-width) - 60px) / 2 + 40px));
-  }
-  .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 20px;
-    padding-left: 40px;
-  }
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content,
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-top: var(--space-8);
-    padding-bottom: var(--space-10);
-  }
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="560px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 60px));
+  padding-right: 20px;
+  padding-left: 40px;
 }
-@container sheet (max-width: 480px) {
-  .pane-editor[data-markdown-mode="source"] .cm-content,
-  .pane-editor[data-markdown-mode="live_preview"] .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-content {
-    max-width: min(100%, calc(var(--content-width) + 36px));
-    padding-right: 18px;
-    padding-left: 18px;
-  }
-  .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
-    padding-left: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
-  }
-  .fub-note--wide .pane-editor[data-markdown-mode] > .pane-preview.markdown-preview {
-    padding-right: 18px;
-    padding-left: 18px;
-  }
-  /* Al tocco, coi Blocchi, il «+» e la maniglia stanno a sinistra del
-     blocco del cursore: il margine resta quello del gradino prima (40 px),
-     sempre, così il testo non si sposta quando compaiono. */
-  .pane-editor[data-markdown-mode="live_preview"] .cm-editor.cm-fub-blocks-touch .cm-content,
-  .pane-editor[data-markdown-mode="blocks"] .cm-editor.cm-fub-blocks-touch .cm-content {
-    padding-left: 40px;
-  }
+.pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-right: max(20px, calc((100% - var(--content-width) - 60px) / 2 + 20px));
+  padding-left: max(40px, calc((100% - var(--content-width) - 60px) / 2 + 40px));
+}
+.fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-right: 20px;
+  padding-left: 40px;
+}
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="560px"]) .cm-content,
+.pane-editor[data-markdown-mode]:where([data-sotto~="560px"]) > .pane-preview.markdown-preview {
+  padding-top: var(--space-8);
+  padding-bottom: var(--space-10);
+}
+.pane-editor[data-markdown-mode="source"]:where([data-sotto~="480px"]) .cm-content,
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="480px"]) .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="480px"]) .cm-content {
+  max-width: min(100%, calc(var(--content-width) + 36px));
+  padding-right: 18px;
+  padding-left: 18px;
+}
+.pane-editor[data-markdown-mode]:where([data-sotto~="480px"]) > .pane-preview.markdown-preview {
+  padding-right: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
+  padding-left: max(18px, calc((100% - var(--content-width) - 36px) / 2 + 18px));
+}
+.fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="480px"]) > .pane-preview.markdown-preview {
+  padding-right: 18px;
+  padding-left: 18px;
+}
+/* Al tocco, coi Blocchi, il «+» e la maniglia stanno a sinistra del
+   blocco del cursore: il margine resta quello del gradino prima (40 px),
+   sempre, così il testo non si sposta quando compaiono. */
+.pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-content,
+.pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-content {
+  padding-left: 40px;
 }
 
 /* ── Il corpo ────────────────────────────────────────────────────────────── */

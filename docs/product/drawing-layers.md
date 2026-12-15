@@ -8,7 +8,11 @@
 
 Nello spazio Completo l'albero degli oggetti del [disegno](drawing.md) diventa
 il pannello dei livelli. Ogni riga ha la sua miniatura, il nome, l'occhio e il
-lucchetto; i nomi si cambiano da qui, un filtro cerca fra le righe e le righe
+lucchetto. Le righe sono quelle della barra destra: col mouse alte 26 pixel
+(44 col dito), i livelli nel colore del testo e quello di lavoro più marcato,
+gli oggetti in grigio, quello scelto sul fondo della scelta, ciò che è
+nascosto sbiadito; l'occhio e il lucchetto si vedono quando sono accesi, o al
+passaggio e sulla riga attiva. I nomi si cambiano da qui, un filtro cerca fra le righe e le righe
 si trascinano per mettere in ordine il disegno. L'ordine è quello che si
 vede: in cima ciò che sta davanti, e il livello più alto. L'albero è in
 `apps/client/src/editors/spatial/tools/objects.ts`, i nomi in
@@ -209,6 +213,9 @@ ognuno è un passo di annulla.
   rifiutato come prima.
 - **Se il motore non può**, perché non c'è o perché la sua famiglia non si è
   caricata, l'editor scrive da sé le stesse modifiche: il file è lo stesso.
+- **Il Completo che arriva dopo la scelta** aggiunge la scheda Risorse e
+  rimette in ordine i pannelli della barra: la scheda Livelli cambia posto e
+  tiene il suo scorrimento, così la riga scelta resta in vista.
 
 Le scene del banco `disegno-fam-livelli`, `disegno-fam-livelli-stati`,
 `disegno-fam-livelli-stati-800` e `disegno-fam-livelli-filtro` mostrano la

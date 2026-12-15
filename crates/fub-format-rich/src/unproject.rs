@@ -28,16 +28,21 @@ use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::para::{Anchor, Float, NoteKind, Run, Wrap, OBJ};
 use wordcraft_doc::props::{Highlight, NumRef, Underline, VertAlign};
 use wordcraft_doc::{
-    Align as WcAlign, Block as WcBlock, CharProps, Comment, Document, InlineObject, ParaProps,
-    Paragraph, Part, PartKind, Revision, RevisionKind, SectionProps, StyleKind, StyleSheet,
+    Align as WcAlign, Block as WcBlock, CharProps, Document, InlineObject, ParaProps, Paragraph,
+    Part, PartKind, Revision, RevisionKind, SectionProps, StyleKind, StyleSheet,
 };
 
 use crate::projection::{
-    self, Align, AtomKeep, AtomKind, Block, CommentKeep, Inline, Layout, Line, Look, Mark, Para,
-    ParaKeep, Projection, Rev, Role, SectKeep,
+    self, Align, AtomKeep, AtomKind, Block, Inline, Layout, Line, Look, Mark, Para, ParaKeep,
+    Projection, Rev, Role, SectKeep,
 };
 use crate::RichError;
 use crate::{blob, fidelity, fresh, running, stories};
+
+mod commenti;
+mod stili;
+use commenti::{comments, drop_lost_anchors};
+pub(crate) use stili::{builtin_style, heading_style};
 
 /// Il documento che la proiezione descrive, a partire da `base`.
 pub(crate) fn unproject(projection: &Projection, base: &Document) -> Result<Document, RichError> {
@@ -597,6 +602,7 @@ fn paragraph(
                     alt: label.clone(),
                     float: Default::default(),
                     crop: [0.0; 4],
+                    fx: Default::default(),
                     ole: None,
                 };
                 place(&mut object, float.as_ref())?;
@@ -745,7 +751,7 @@ fn paragraph(
         None if para.page.is_some() || para.header.is_some() || para.footer.is_some() => {
             return Err(RichError::Malformed(
                 "a page on a paragraph that ends no section".into(),
-            ))
+            ));
         }
         None => None,
     };
@@ -821,7 +827,7 @@ fn note_styles(kind: NoteKind) -> (&'static str, &'static str) {
 /// Quelle che nessuno mostrava restano com'erano.
 /// Gli stili di Word del sommario, se la proiezione ne mette uno nuovo: il
 /// suo titolo e le sue voci li nominano prima che il sommario si incontri.
-fn toc_styles(blocks: &[Block], styles: &mut StyleSheet) {
+fn toc_styles(blocks: &[Block], styles: &mut Arc<StyleSheet>) {
     for block in blocks {
         match block {
             Block::Para(para) => {
@@ -864,123 +870,6 @@ fn prune(base: &Document, document: &mut Document) {
     for id in fidelity::referenced(base) {
         if !kept.contains(&id) {
             document.parts.remove(&id);
-        }
-    }
-}
-
-/// I commenti che la proiezione elenca, al posto di quelli del documento:
-/// uno tenuto riprende la sua storia (con l'id che ha nel documento, se lì è
-/// identica) e prende soltanto lo stato di risolto; uno nuovo ha una storia
-/// nuova, un paragrafo per riga.
-fn comments(
-    projection: &Projection,
-    document: &mut Document,
-    state: &mut State,
-) -> Result<(), RichError> {
-    let mut out = BTreeMap::new();
-    for view in &projection.comments {
-        let comment = match &view.k {
-            Some(k) => {
-                let CommentKeep { mut comment, parts } = blob::decode(k)?;
-                for id in parts.keys() {
-                    if !state.stories.insert(*id) {
-                        return Err(RichError::DuplicateStory(*id));
-                    }
-                }
-                let claimed = &state.claimed;
-                let carried = stories::restore(document, parts, &|id| !claimed.contains(&id))?;
-                state.claimed.extend(carried.values().copied());
-                if let Some(new) = carried.get(&comment.part) {
-                    comment.part = *new;
-                }
-                if !document.parts.contains_key(&comment.part) {
-                    return Err(RichError::Missing(format!("comment {}", view.id)));
-                }
-                comment.resolved = view.done;
-                comment
-            }
-            None => {
-                let blocks = fresh::comment(&view.text)?
-                    .map(|line| {
-                        Arc::new(WcBlock::Para(Paragraph::with_text(
-                            line,
-                            CharProps::default(),
-                        )))
-                    })
-                    .collect();
-                let part = document
-                    .try_add_part(PartKind::Comment, blocks)
-                    .map_err(|error| RichError::Codec(error.to_string()))?;
-                state.stories.insert(part);
-                state.claimed.insert(part);
-                Comment {
-                    author: view.by.clone(),
-                    initials: initials(&view.by),
-                    date: view.at.clone(),
-                    parent: view.parent,
-                    resolved: view.done,
-                    part,
-                    ..Default::default()
-                }
-            }
-        };
-        if out.insert(view.id, comment).is_some() {
-            return Err(RichError::Malformed(format!("comment {} twice", view.id)));
-        }
-    }
-    // Una risposta senza il suo commento non ha più un filo.
-    if let Some((id, _)) = out
-        .iter()
-        .find(|(_, c)| c.parent.is_some_and(|parent| !out.contains_key(&parent)))
-    {
-        return Err(RichError::Malformed(format!(
-            "comment {id} replies to a missing comment"
-        )));
-    }
-    document.comments = out;
-    Ok(())
-}
-
-/// Le iniziali di un autore, come le scrive Word: la prima lettera di ogni
-/// parola.
-fn initials(author: &str) -> String {
-    author
-        .split_whitespace()
-        .filter_map(|word| word.chars().next())
-        .flat_map(char::to_uppercase)
-        .collect()
-}
-
-/// I segni dei commenti tolti, nelle storie che il corpo non mostra con i
-/// suoi oggetti: note, intestazioni, caselle di testo, altri commenti.
-fn drop_lost_anchors(document: &mut Document) {
-    let comments: BTreeSet<u32> = document.comments.keys().copied().collect();
-    let lost = |object: &InlineObject| {
-        matches!(object, InlineObject::CommentStart { id } | InlineObject::CommentEnd { id }
-            if !comments.contains(id))
-    };
-    for story in document.parts.values_mut() {
-        for block in &mut story.blocks {
-            let mut found = false;
-            fidelity::each_paragraph(block, &mut |paragraph| {
-                found |= paragraph.objects.iter().any(lost);
-            });
-            if !found {
-                continue;
-            }
-            stories::each_paragraph_mut(Arc::make_mut(block), &mut |paragraph| {
-                let offsets: Vec<usize> = paragraph
-                    .object_offsets()
-                    .into_iter()
-                    .zip(paragraph.objects.iter())
-                    .filter(|(_, object)| lost(object))
-                    .map(|(at, _)| at)
-                    .collect();
-                for at in offsets.into_iter().rev() {
-                    // Un oggetto è un carattere del testo: si toglie sempre.
-                    let _ = paragraph.delete(at, at + OBJ.len_utf8());
-                }
-            });
         }
     }
 }
@@ -1102,6 +991,7 @@ fn revision(document: &mut Document, kind: RevisionKind, rev: &Rev) -> u32 {
         author: rev.by.clone(),
         date: rev.at.clone(),
         move_name: rev.mv.clone(),
+        date_utc: rev.utc.clone(),
     };
     let found = document.revisions.iter().position(|r| *r == wanted);
     if found.is_none() && wanted.author.is_empty() {
@@ -1304,7 +1194,7 @@ fn with_role(
                 .map(|n| n.num)
                 .or(state.last_list[usize::from(ordered)])
                 .or_else(|| document.numbering.find_kind(kind(ordered)))
-                .unwrap_or_else(|| document.numbering.add_list(kind(ordered)));
+                .unwrap_or_else(|| Arc::make_mut(&mut document.numbering).add_list(kind(ordered)));
             props.numbering = Some(NumRef {
                 num,
                 level: level.min(8),
@@ -1437,23 +1327,6 @@ fn kind(ordered: bool) -> ListKind {
     }
 }
 
-/// Lo stile di titolo del livello: quello del documento se c'è, altrimenti
-/// quello predefinito di WordCraft, aggiunto al documento.
-pub(crate) fn heading_style(styles: &mut StyleSheet, level: u8) -> Option<String> {
-    let id = format!("Heading{level}");
-    if styles.get(&id).is_some() {
-        return Some(id);
-    }
-    if let Some(found) = styles
-        .styles
-        .iter()
-        .find(|s| s.kind == StyleKind::Paragraph && s.para.outline_level == Some(level - 1))
-    {
-        return Some(found.id.clone());
-    }
-    builtin_style(styles, &id)
-}
-
 /// Una tabella a cui la shell ha aggiunto o tolto colonne: la griglia si
 /// rifà dalle larghezze della prima riga senza celle unite, riportate alla
 /// larghezza di prima (o del testo); senza una riga così, a colonne uguali.
@@ -1517,31 +1390,6 @@ fn fit(table: &mut wordcraft_doc::Table) {
     }
 }
 
-/// `id` nel documento, copiato dagli stili predefiniti di WordCraft (con la
-/// catena da cui deriva) se il documento non lo ha; `None` se non c'è nemmeno
-/// fra quelli.
-pub(crate) fn builtin_style(styles: &mut StyleSheet, id: &str) -> Option<String> {
-    if styles.get(id).is_some() {
-        return Some(id.to_string());
-    }
-    let builtin = StyleSheet::builtin();
-    builtin.get(id)?;
-    let mut missing: Vec<&str> = vec![id];
-    while let Some(next) = missing.pop() {
-        if styles.get(next).is_some() {
-            continue;
-        }
-        let Some(style) = builtin.get(next) else {
-            continue;
-        };
-        missing.extend(style.based_on.as_deref());
-        missing.extend(style.linked.as_deref());
-        missing.extend(style.next.as_deref());
-        styles.upsert(style.clone());
-    }
-    Some(id.to_string())
-}
-
 /// Le proprietà di un tratto con l'enfasi voluta. `shown_style` è lo stile di
 /// paragrafo con cui la shell ha visto il tratto: un'enfasi uguale a quella
 /// vista lascia le proprietà come sono, una diversa diventa formattazione
@@ -1551,7 +1399,7 @@ fn with_marks(
     marks: &[Mark],
     href: Option<&str>,
     shown_style: Option<&str>,
-    styles: &mut StyleSheet,
+    styles: &mut Arc<StyleSheet>,
 ) -> CharProps {
     // Un link tolto si toglie prima di confrontare l'enfasi: con lui se ne va
     // lo stile «Hyperlink», e la sottolineatura che chi legge vedeva da quello

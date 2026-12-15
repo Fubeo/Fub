@@ -1,6 +1,7 @@
 // Il margine a riquadri sul computer (`piano/cornice-margine`, T7).
 // Costruisce la pila di riquadri (`.box`) divisi in schede del file (a
 // sinistra) e schede del Vault (a destra), leggendo e salvando `margin.layout`.
+import { keepingScroll } from "../keep-scroll";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
 import { api } from "../../host/ipc";
@@ -402,8 +403,11 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
         panel.parentNode === stack &&
         (prev === null || (prev.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
       if (!inPlace) {
-        if (prev) prev.after(panel);
-        else stack.prepend(panel);
+        const at = prev;
+        keepingScroll(panel, () => {
+          if (at) at.after(panel);
+          else stack.prepend(panel);
+        });
       }
       prev = panel;
       shown.push([panel, b.h]);

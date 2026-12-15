@@ -5,6 +5,7 @@ import {
   placeInRadialSlot,
   radialStateOf,
   toggleRadialPin,
+  syncRadialSlots,
 } from "./radiale-voci";
 
 describe("tools/editor/radiale-voci (Piano 8 T18)", () => {
@@ -43,5 +44,39 @@ describe("tools/editor/radiale-voci (Piano 8 T18)", () => {
     const r2 = placeInRadialSlot(st, "simple", "t", "star");
     expect(r2.placed).toBe(true);
     expect(r2.state.slots.simple.tools).toEqual(["rect", "star", "ellipse"]);
+  });
+});
+
+describe("syncRadialSlots (svrSync all'apertura)", () => {
+  it("lo strumento e il colore che ci sono già non cambiano niente, e aprire non conta un uso", () => {
+    const def = createDefaultRadialState();
+    const out = syncRadialSlots(def, "simple", "pen", "#000000");
+    expect(out.changed).toBe(false);
+    expect(out.state).toBe(def);
+    expect(out.toolLeftOut || out.colorLeftOut).toBe(false);
+  });
+
+  it("uno nuovo entra nella casella usata meno di recente, senza contare un uso", () => {
+    const def = createDefaultRadialState();
+    // Il rettangolo scelto dal menu: la penna è la meno usata di recente.
+    const used = placeInRadialSlot(def, "simple", "t", "rect").state;
+    const out = syncRadialSlots(used, "simple", "eraser", "#cc79a7");
+    expect(out.changed).toBe(true);
+    expect(out.state.slots.simple.tools).toEqual(["rect", "eraser", "highlighter"]);
+    expect(out.state.slots.simple.colors).toEqual(["#cc79a7", "#d55e00", "#0072b2"]);
+    expect(out.state.used).toEqual(used.used);
+    expect(out.state.tick).toBe(used.tick);
+    // L'altro spazio non si tocca.
+    expect(out.state.slots.full).toEqual(def.slots.full);
+  });
+
+  it("con le tre caselle fissate resta fuori, e lo dice; null non entra", () => {
+    const def = createDefaultRadialState();
+    const pinned = { ...def, pins: { ...def.pins, simple: { t0: true, t1: true, t2: true } } };
+    const out = syncRadialSlots(pinned, "simple", "eraser", null);
+    expect(out.toolLeftOut).toBe(true);
+    expect(out.colorLeftOut).toBe(false);
+    expect(out.changed).toBe(false);
+    expect(out.state.slots.simple.tools).toEqual(["rect", "pen", "highlighter"]);
   });
 });

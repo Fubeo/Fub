@@ -269,6 +269,7 @@ describe("da tastiera", () => {
       "Disegnare da tastiera",
       "Oggetti",
       "Evidenziatore",
+      "Griglia",
       "Proprietà",
       "Vista",
       "Modifica",
@@ -403,6 +404,18 @@ describe("la cornice di trasformazione", () => {
     banco.editor.undo();
     drag([[204, 125], [220, 125], [237, 125]], { ctrlKey: true });
     expect(transformOf(A)).toBe("matrix(1.33 0 0 1 -33 0)");
+  });
+
+  it("mentre si sposta la scelta il cursore è quello che sposta, e al rilascio torna", () => {
+    selecting(ONE, [A]);
+    const target = surface();
+    target.dispatchEvent(pointer("pointerdown", { ...MOUSE, button: 0, buttons: 1, pressure: 0.5, clientX: 150, clientY: 125, timeStamp: (banco.clock += 8) }));
+    expect(target.dataset.grip).toBeUndefined();
+    target.dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 1, pressure: 0.5, clientX: 170, clientY: 125, timeStamp: (banco.clock += 8) }));
+    expect(target.dataset.grip).toBe("move");
+    target.dispatchEvent(pointer("pointerup", { ...MOUSE, button: 0, buttons: 0, pressure: 0, clientX: 170, clientY: 125, timeStamp: (banco.clock += 8) }));
+    expect(target.dataset.grip).toBeUndefined();
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 20 0)");
   });
 
   it("una linea dritta ha solo le maniglie lungo di sé, e si allunga col suo contorno", () => {
@@ -617,7 +630,10 @@ describe("l'albero degli oggetti", () => {
       expect(row().getAttribute("aria-selected")).toBe("false");
       vi.advanceTimersToNextFrame();
       vi.advanceTimersToNextTimer();
-      // I pannelli hanno avuto il loro compito; l'albero aspetta il suo.
+      // I pannelli hanno avuto il loro compito; l'albero aspetta il suo, in
+      // due: prima le voci, poi la pagina.
+      expect(row().getAttribute("aria-selected")).toBe("false");
+      vi.advanceTimersToNextTimer();
       expect(row().getAttribute("aria-selected")).toBe("false");
       vi.advanceTimersToNextTimer();
       expect(row().getAttribute("aria-selected")).toBe("true");
@@ -645,6 +661,54 @@ describe("l'albero degli oggetti", () => {
     banco.editor.select(["o1a2b3c4d"]);
     banco.editor.deleteSelection();
     expect(labels()).toEqual(["Livello 1", "Ellisse, Nero"]);
+  });
+
+  it("dopo un tratto si rifà dopo il fotogramma, non fra il rilascio e il disegno", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      mount();
+      button().click();
+      const before = ["Livello 1", "Rettangolo, Nero"];
+      banco.editor.setTool("pen");
+      drag([[10, 10], [60, 40]]);
+      expect(banco.editor.engine.text).toContain('fub:tool="pen"');
+      expect(labels()).toEqual(before);
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersByTime(50);
+      expect(labels()).toHaveLength(3);
+      // Un tratto nuovo fra le due metà dell'albero (le voci pronte, la pagina
+      // no) le fa ripartire dopo il suo fotogramma, non tutte in un compito.
+      drag([[20, 20], [70, 50]]);
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersToNextTimer();
+      vi.advanceTimersToNextTimer();
+      expect(labels()).toHaveLength(3);
+      drag([[30, 30], [80, 60]]);
+      vi.advanceTimersToNextTimer();
+      expect(labels()).toHaveLength(3);
+      vi.advanceTimersToNextFrame();
+      vi.advanceTimersByTime(50);
+      expect(labels()).toHaveLength(5);
+      // Anche fra il fotogramma e il compito dei pannelli: quello aspetta il
+      // fotogramma del tratto nuovo, e l'albero dopo di lui.
+      drag([[40, 40], [90, 70]]);
+      vi.advanceTimersToNextFrame();
+      drag([[45, 45], [95, 75]]);
+      vi.advanceTimersToNextTimer();
+      vi.advanceTimersToNextTimer();
+      vi.advanceTimersToNextTimer();
+      expect(labels()).toHaveLength(5);
+      vi.advanceTimersByTime(50);
+      expect(labels()).toHaveLength(7);
+      // Annulla resta nello stesso compito: chi lo preme legge subito il pannello giusto.
+      banco.editor.undo();
+      expect(labels()).toHaveLength(6);
+      for (let i = 0; i < 4; i++) banco.editor.undo();
+      banco.editor.undo();
+      expect(labels()).toEqual(before);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Invio su un oggetto apre le sue proprietà, Canc lo elimina", () => {

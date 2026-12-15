@@ -17,7 +17,8 @@ import { TextEngine } from "../../../editors/text/engine";
 import { textProfileExtensions } from "../../../editors/text/profiles/by-id";
 import { errorText } from "../../../host/errors";
 import { t } from "../../../i18n/strings";
-import { pageName } from "../../../rules/mirrored";
+import { isFolderPage, pageName } from "../../../rules/mirrored";
+import { formatChipOf } from "../../../ui/format-chip";
 import {
   attachChildBridge,
   type ChildBridge,
@@ -25,6 +26,7 @@ import {
 } from "../../../state/document-bridge";
 import { mount, mountMirroredTheme, type MirroredTheme } from "../../../theme/loader";
 import { openLifetime } from "../../../ui/lifetime";
+import { followWidthSteps, unfollowWidthSteps } from "../../../ui/width-steps";
 
 /// Gli strati della serie, per quando il tema della finestra principale non è
 /// ancora arrivato.
@@ -111,15 +113,29 @@ export function bootDocumentWindow(series: SeriesFallback): void {
   document.title = name;
   if (heading) heading.textContent = name;
 
-  // La linguetta e la testata: il nome sulla linguetta, il percorso nella
-  // testata, come sul foglio della finestra principale.
+  // La testata a riga unica, come sui riquadri della finestra principale
+  // (`panels/document-head.ts`): il chip del formato, la cartella e il nome;
+  // il percorso intero nel suggerimento. La linguetta, per chi ascolta, prende
+  // il nome dalla testata.
   const tabs = document.getElementById("document-window-tabs");
+  const docBox = document.getElementById("document-window-doc");
+  const format = document.getElementById("document-window-format");
+  const folder = document.getElementById("document-window-folder");
   const tabName = document.getElementById("document-window-name");
-  const path = document.getElementById("document-window-path");
   const link = document.getElementById("document-window-link");
   tabs?.setAttribute("aria-label", t("region.document"));
   if (tabName) tabName.textContent = name;
-  if (path) path.textContent = request.document;
+  const chip = formatChipOf(request.document);
+  if (format && chip) {
+    const mark = document.createElement("i");
+    mark.className = "ph-chip";
+    mark.dataset.f = chip.key;
+    mark.textContent = chip.label;
+    format.replaceChildren(mark);
+  }
+  const parts = (isFolderPage(request.document) ? request.document.slice(0, request.document.lastIndexOf("/")) : request.document).split("/");
+  if (folder) folder.textContent = parts.length > 1 ? parts[parts.length - 2]! : "";
+  if (docBox) docBox.title = request.document;
   const say = (next: Link, detail: string): void => {
     if (!link) return;
     link.dataset.state = LINK_STATE[next];
@@ -166,6 +182,12 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     void consegna();
     return;
   }
+  // Le soglie di larghezza si seguono solo per una finestra valida: il ramo
+  // sopra stacca `host` e `sheet` prima che l'osservatore li veda mai.
+  followWidthSteps(host);
+  // Il foglio della finestra è il suo riquadro (`.pane` in `document.html`):
+  // la testata e la barra di formato leggono la sua larghezza.
+  followWidthSteps(sheet);
   const editor = new TextEngine(host, {
     onChange: (change) => {
       try {
@@ -269,6 +291,10 @@ export function bootDocumentWindow(series: SeriesFallback): void {
   // La finestra documento vive quanto la pagina: il suo proprietario è questo
   // `Lifetime`, chiuso dallo stesso `pagehide` che smonta tutto il resto.
   const page = openLifetime();
+  page.add(() => {
+    unfollowWidthSteps(host);
+    unfollowWidthSteps(sheet);
+  });
   page.listen(keep, "click", () => {
     if (busy) return;
     calm();

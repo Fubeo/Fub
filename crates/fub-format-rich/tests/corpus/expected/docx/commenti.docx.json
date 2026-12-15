@@ -3,7 +3,7 @@
   "sha256": "2498f0cf20f155faf38c7bd07016074baa61092896cfaa1e79486f87fb1cf072",
   "open": {
     "readonly": null,
-    "projection": "dc26e4d6b64abf027e447773feced1b27b3ee625ff01e983988edd59f6c6ba92",
+    "projection": "3f27f7be570a574d6b6880edb89273394e2abdd52b99bab87758f008468cbc01",
     "blocks": 2,
     "comments": 3
   },
@@ -32,12 +32,8 @@
     "latex": [
       "la copia LaTeX non porta: 3 commenti"
     ],
-    "rtf": [
-      "la copia RTF non porta: 3 commenti"
-    ],
-    "odt": [
-      "la copia OpenDocument non porta: 3 commenti"
-    ],
+    "rtf": [],
+    "odt": [],
     "wordxml": []
   },
   "edits": {

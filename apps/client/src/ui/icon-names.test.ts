@@ -41,6 +41,7 @@ import { ensureFloatingBarIcons } from "../kit/floating-bar/icons";
 import { mountMarginIcons } from "./margin/icons";
 import { registerHistoryIcons } from "./history-icons";
 import { useSettingsIcons } from "../panels/settings-icons";
+import { ensureOfficeIcons } from "../kit/office-bar/icons";
 
 /// I moduli che chiamano `registerIcon`, e la prova li monta tutti qui sopra.
 /// Un modulo nuovo che registra icone va aggiunto alla prova e all'elenco.
@@ -76,6 +77,7 @@ const REGISTRARS = [
   "./history-icons.ts",
   "../panels/settings-icons.ts",
   "../kit/floating-bar/icons.ts",
+  "../kit/office-bar/icons.ts",
 ];
 
 const sources = import.meta.glob("../**/*.ts", { query: "?raw", import: "default", eager: true }) as Record<
@@ -131,6 +133,7 @@ describe("i nomi che un tema può ridisegnare", () => {
     ensureDeskIcons();
     ensureMarginIcons();
     ensureFloatingBarIcons();
+    ensureOfficeIcons();
     mountMarginIcons(life);
     createColorPicker({
       value: "#000000",

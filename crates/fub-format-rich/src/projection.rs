@@ -448,6 +448,11 @@ pub struct Rev {
     /// il testo parte, l'inserimento dove arriva.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mv: Option<String>,
+    /// Lo stesso istante in UTC, quando il file lo dà (`w16du:dateUtc`, dove
+    /// `at` è l'ora locale). Si porta perché il salvataggio riscriva
+    /// l'attributo e ritrovi la revisione del file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub utc: Option<String>,
 }
 
 /// L'aspetto di un carattere che non è un'enfasi, **risolto**. In un tratto
@@ -1395,125 +1400,6 @@ fn drawing_svg(document: &Document, object: &InlineObject) -> Option<String> {
     text.contains(SCENE_NS).then(|| text.to_string())
 }
 
-/// I tratti di un inchiostro tenuto, quando il suo InkML si legge: in punti
-/// dall'angolo dell'oggetto, i tratti portati nella sua misura.
-fn ink_shape(document: &Document, object: &InlineObject, left: &Budget) -> Option<InkShape> {
-    let InlineObject::Graphic { w, h, graphic, .. } = object else {
-        return None;
-    };
-    let bytes = wordcraft_docx::ink::ink_markup(document, graphic)?;
-    if bytes.len() > left.get() {
-        return None;
-    }
-    let ink = fub_ink::inkml::from_inkml(std::str::from_utf8(bytes).ok()?).ok()?;
-    left.set(left.get() - bytes.len());
-    Some(InkShape::fitted(&ink, *w, *h))
-}
-
-impl InkShape {
-    /// I tratti di `ink` portati in un riquadro `w` × `h` dall'angolo in alto
-    /// a sinistra, senza deformarli.
-    pub fn fitted(ink: &fub_ink::inkml::InkDocument, w: f32, h: f32) -> InkShape {
-        let points = ink.strokes.iter().flat_map(|stroke| stroke.samples.iter());
-        let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-        for sample in points {
-            x0 = x0.min(sample.x);
-            y0 = y0.min(sample.y);
-            x1 = x1.max(sample.x);
-            y1 = y1.max(sample.y);
-        }
-        let (bw, bh) = ((x1 - x0).max(1e-6), (y1 - y0).max(1e-6));
-        // Un riquadro vuoto o fuori misura lascia i tratti nella loro scala.
-        let scale = if x0 <= x1 && w > 0.0 && h > 0.0 {
-            (f64::from(w) / bw).min(f64::from(h) / bh).min(1.0)
-        } else {
-            1.0
-        };
-        let (x0, y0) = if x0 <= x1 { (x0, y0) } else { (0.0, 0.0) };
-        InkShape {
-            strokes: ink
-                .strokes
-                .iter()
-                .map(|stroke| InkLine {
-                    color: stroke.brush.color.clone(),
-                    width: (stroke.brush.width * scale) as f32,
-                    hl: stroke.brush.highlighter,
-                    pen: if stroke.brush.highlighter {
-                        None
-                    } else {
-                        stroke.brush.pen.clone()
-                    },
-                    xy: stroke
-                        .samples
-                        .iter()
-                        .flat_map(|s| [((s.x - x0) * scale) as f32, ((s.y - y0) * scale) as f32])
-                        .collect(),
-                    p: if stroke.samples.iter().all(|s| s.p.is_some()) {
-                        stroke
-                            .samples
-                            .iter()
-                            .map(|s| s.p.unwrap_or(0.5) as f32)
-                            .collect()
-                    } else {
-                        Vec::new()
-                    },
-                })
-                .collect(),
-        }
-    }
-
-    /// Lo stesso inchiostro per InkML.
-    pub fn to_ink(&self) -> fub_ink::inkml::InkDocument {
-        fub_ink::inkml::InkDocument {
-            strokes: self
-                .strokes
-                .iter()
-                .map(|line| fub_ink::inkml::InkStroke {
-                    brush: line.brush(),
-                    samples: line
-                        .xy
-                        .chunks_exact(2)
-                        .enumerate()
-                        .map(|(i, xy)| fub_ink::sample::Sample {
-                            x: f64::from(xy[0]),
-                            y: f64::from(xy[1]),
-                            p: line.p.get(i).map(|p| f64::from(*p)),
-                            t: i as f64 * 8.0,
-                            tilt: None,
-                        })
-                        .collect(),
-                })
-                .collect(),
-        }
-    }
-}
-
-impl InkLine {
-    /// Il pennello InkML del tratto. La penna di Fub diventa ciò che Word sa
-    /// fare: la Calligrafia una punta rettangolare dritta, alta quanto il suo
-    /// taglio (angolo e fissità si perdono); il Pennarello uno spessore che
-    /// non segue la pressione. Il nome della penna viaggia in `fubPen`.
-    pub fn brush(&self) -> fub_ink::inkml::InkBrush {
-        let width = f64::from(self.width);
-        let pen = if self.hl { None } else { self.pen.as_deref() };
-        let calligraphy = pen == Some("calligraphy");
-        fub_ink::inkml::InkBrush {
-            color: self.color.clone(),
-            width,
-            height: if calligraphy { width.min(1.0) } else { width },
-            tip: if self.hl || calligraphy {
-                fub_ink::inkml::InkTip::Rectangle
-            } else {
-                fub_ink::inkml::InkTip::Ellipse
-            },
-            highlighter: self.hl,
-            transparency: if self.hl { 128 } else { 0 },
-            ignore_pressure: pen == Some("marker"),
-            pen: pen.map(str::to_owned),
-        }
-    }
-}
-
 /// Dove sta un oggetto fuori dal testo, come la proiezione lo mostra.
 pub(crate) fn place_of(object: &InlineObject) -> Option<Place> {
     let float = match object {
@@ -1543,6 +1429,7 @@ fn rev(document: &Document, index: Option<u32>) -> Option<Rev> {
         by: revision.author.clone(),
         at: revision.date.clone(),
         mv: revision.move_name.clone(),
+        utc: revision.date_utc.clone(),
     })
 }
 
@@ -1791,13 +1678,13 @@ pub(crate) fn role(document: &Document, props: &ParaProps) -> Role {
                     return Role::List {
                         ordered: false,
                         level: numbering.level.min(8),
-                    }
+                    };
                 }
                 _ => {
                     return Role::List {
                         ordered: true,
                         level: numbering.level.min(8),
-                    }
+                    };
                 }
             }
         }
@@ -1820,148 +1707,8 @@ pub(crate) fn is_quote(styles: &StyleSheet, style: Option<&str>) -> bool {
     })
 }
 
+mod inchiostro;
+use inchiostro::ink_shape;
+
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::Arc;
-
-    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
-
-    fn image(media: &str, crop: [f32; 4]) -> InlineObject {
-        InlineObject::Image {
-            media: media.into(),
-            w: 12.0,
-            h: 12.0,
-            alt: String::new(),
-            float: Default::default(),
-            crop,
-            ole: None,
-        }
-    }
-
-    #[test]
-    fn ogni_ruolo_ha_l_aspetto_dello_stile_che_il_salvataggio_gli_scrive() {
-        let mut document = Document::default();
-        let plain = base(&document.styles, None);
-        // Il titolo 1 del documento è suo; gli altri sono quelli che
-        // WordCraft aggiungerebbe.
-        let mut styles = document.styles.clone();
-        let id = crate::unproject::heading_style(&mut styles, 1).unwrap();
-        let mut own = styles.get(&id).unwrap().clone();
-        own.chr.size = Some(31.0);
-        document.styles = styles;
-        document.styles.styles.retain(|s| s.id != id);
-        document.styles.styles.push(own);
-        let roles = role_looks(&document);
-        assert_eq!(roles.h[0].size, Some(31.0), "lo stile del documento");
-        let mut builtin = StyleSheet::default();
-        let h2 = crate::unproject::heading_style(&mut builtin, 2).unwrap();
-        assert_eq!(
-            roles.h[1],
-            base(&builtin, Some(&h2)),
-            "quello che si aggiungerebbe"
-        );
-        assert_ne!(roles.h[1], plain, "un titolo non ha la misura del testo");
-        // Si rilegge uguale: i livelli vuoti in fondo non ci sono.
-        let json = serde_json::to_string(&roles).unwrap();
-        assert_eq!(serde_json::from_str::<RoleLooks>(&json).unwrap(), roles);
-        assert!(RoleLooks::new(vec![Look::default()], Look::default(), Look::default()).is_plain());
-        // La citazione di WordCraft è centrata, il corpo e i titoli no.
-        assert_eq!(
-            roles.align,
-            RoleAligns {
-                quote: Some(Align::Center),
-                ..RoleAligns::default()
-            }
-        );
-        assert!(RoleAligns::new(None, vec![None, None], None, None).is_plain());
-    }
-
-    fn document(media: &[(&str, Vec<u8>)]) -> Document {
-        let mut document = Document::default();
-        for (key, bytes) in media {
-            document
-                .media
-                .insert((*key).into(), Arc::new(bytes.clone()));
-        }
-        document
-    }
-
-    #[test]
-    fn un_immagine_intera_png_si_vede_e_consuma_il_suo_peso() {
-        let document = document(&[("a.png", PNG.to_vec())]);
-        let left = Budget::new(100);
-        assert_eq!(
-            shown(&document, &image("a.png", [0.0; 4]), &left),
-            Some(STANDARD.encode(PNG))
-        );
-        assert_eq!(left.get(), 100 - PNG.len());
-    }
-
-    #[test]
-    fn ritagliata_sconosciuta_mancante_o_troppo_pesante_resta_un_segnaposto() {
-        let mut big = PNG.to_vec();
-        big.resize(MAX_SHOWN_IMAGE_BYTES + 1, 0);
-        let document = document(&[
-            ("a.png", PNG.to_vec()),
-            ("b.emf", b"\x01\0\0\0EMF".to_vec()),
-            ("c.png", big),
-        ]);
-        let left = Budget::new(MAX_SHOWN_BYTES);
-        assert_eq!(
-            shown(&document, &image("a.png", [0.1, 0.0, 0.0, 0.0]), &left),
-            None
-        );
-        assert_eq!(shown(&document, &image("b.emf", [0.0; 4]), &left), None);
-        assert_eq!(shown(&document, &image("manca.png", [0.0; 4]), &left), None);
-        assert_eq!(shown(&document, &image("c.png", [0.0; 4]), &left), None);
-        assert_eq!(left.get(), MAX_SHOWN_BYTES);
-    }
-
-    #[test]
-    fn finito_il_peso_le_altre_immagini_restano_segnaposti() {
-        let document = document(&[("a.png", PNG.to_vec())]);
-        let left = Budget::new(PNG.len() + 1);
-        assert!(shown(&document, &image("a.png", [0.0; 4]), &left).is_some());
-        assert_eq!(shown(&document, &image("a.png", [0.0; 4]), &left), None);
-    }
-
-    /// Lo stile che conta in una cella: quello della tabella, lungo la sua
-    /// catena; senza, quello predefinito delle tabelle del documento; niente
-    /// se non dà niente ai paragrafi.
-    #[test]
-    fn lo_stile_della_tabella_dei_paragrafi_delle_celle() {
-        use wordcraft_doc::styles::Style;
-        let mut styles = StyleSheet::builtin();
-        let mut table = WcTable::new(1, 1, 400.0);
-        let grid = table_para(&styles, &table).expect("Table Grid dà la spaziatura");
-        assert_eq!(grid.space_after, Some(0.0));
-        assert_eq!(grid.line_spacing, Some(LineSpacing::Multiple(1.0)));
-        // Senza stile, il predefinito: TableNormal non dà niente.
-        table.props.style = None;
-        assert_eq!(table_para(&styles, &table), None);
-        // Un predefinito che dà qualcosa vale per la tabella senza stile.
-        for style in &mut styles.styles {
-            style.default &= style.kind != StyleKind::Table;
-        }
-        styles.styles.push(Style {
-            id: "Mia".into(),
-            kind: StyleKind::Table,
-            based_on: Some("TableGrid".into()),
-            default: true,
-            para: ParaProps {
-                space_before: Some(2.0),
-                ..ParaProps::default()
-            },
-            ..Style::default()
-        });
-        let mine = table_para(&styles, &table).expect("lo stile predefinito");
-        assert_eq!(
-            (mine.space_before, mine.space_after),
-            (Some(2.0), Some(0.0))
-        );
-        // Uno stile che non è di tabella non conta.
-        table.props.style = Some("Normal".into());
-        assert_eq!(table_para(&styles, &table), None);
-    }
-}
+mod tests;

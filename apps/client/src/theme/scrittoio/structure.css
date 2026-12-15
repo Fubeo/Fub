@@ -1080,9 +1080,11 @@ body {
 /* Il foglio sta sopra i vicini, perché la sua ombra cada su di loro e non
    sotto: l'ispettore viene dopo nel DOM e la coprirebbe. Divisori, cassetti
    e menu restano sopra. */
-/* Il riquadro misura sé stesso (`container: pane`, come il foglio della
-   cornice nuova): nel foglio stretto la pelle stringe la barra di formato e
-   allarga la sbirciata (`skin/fogli-stretti.css`). La sua larghezza la dà la
+/* Il riquadro misura sé stesso: `ui/width-steps.ts` scrive in `data-sotto`
+   le soglie di larghezza passate, e nel foglio stretto la pelle stringe la
+   barra di formato e allarga la sbirciata (`skin/fogli-stretti.css`). Non è
+   un contenitore di query: in WebKitGTK ogni suo cambio di larghezza
+   ricalcolerebbe lo stile di tutto il foglio. La sua larghezza la dà la
    divisione dei riquadri, mai il contenuto. */
 .pane {
   display: flex;
@@ -1092,8 +1094,10 @@ body {
   position: relative;
   z-index: var(--z-sheet);
   isolation: isolate;
-  container-type: inline-size;
-  container-name: pane;
+  /* Il contenimento che dava `container-type: inline-size` (dimensione in
+     linea e stile, senza layout), senza essere un contenitore di query: la
+     larghezza non dipende dal contenuto, come prima. */
+  contain: inline-size style;
 }
 
 /* La carta comincia `--tab-lap` sopra il fondo della striscia: lì la linguetta
@@ -1404,7 +1408,7 @@ body {
 }
 
 /* La testata a riga unica sul computer (`skin/pane-head.css`, T9): qui solo la
-   presa del tocco e i tagli `@container` del riquadro (`frame.css` 200–204). */
+   presa del tocco e i tagli per la larghezza del riquadro (`frame.css` 200–204). */
 .pane-head {
   touch-action: none;
 }
@@ -1419,19 +1423,15 @@ body {
   display: none;
 }
 
-@container pane (max-width: 430px) {
-  .ph-dir {
-    display: none;
-  }
-  .ph-dir:not(:empty) + .ph-name::before {
-    content: none;
-  }
+:where(.pane[data-sotto~="430px"]) .ph-dir {
+  display: none;
+}
+:where(.pane[data-sotto~="430px"]) .ph-dir:not(:empty) + .ph-name::before {
+  content: none;
 }
 
-@container pane (max-width: 350px) {
-  .pane-head [data-act="split"] {
-    display: none;
-  }
+:where(.pane[data-sotto~="350px"]) .pane-head [data-act="split"] {
+  display: none;
 }
 
 /* Sfumature di scorrimento e taglio del nome con le pillole aperte (`tabs.css` 36–40). */
@@ -1448,14 +1448,12 @@ body {
   mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
 }
 
-@container pane (max-width: 540px) {
-  .pane-head[data-pills] .ph-dir,
-  .pane-head[data-pills] .ph-name {
-    display: none;
-  }
-  .pane-head[data-pills] .ph-doc {
-    padding-right: 5px;
-  }
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-dir,
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-name {
+  display: none;
+}
+:where(.pane[data-sotto~="540px"]) .pane-head[data-pills] .ph-doc {
+  padding-right: 5px;
 }
 
 .pane-status-slot {
@@ -1548,8 +1546,8 @@ body {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  container-type: inline-size;
-  container-name: sheet;
+  /* Come sul riquadro: il contenimento di prima, senza la domanda. */
+  contain: inline-size style;
 }
 
 .pane-editor[data-markdown-mode] {
@@ -7238,25 +7236,6 @@ body[data-context-menu] > .toast-stack {
 
 /* Struttura dell'astuccio e dei pulsanti degli strumenti (Piano 8). */
 
-/* Il cassetto «Tutti gli strumenti» (K6 T8): una griglia di tre colonne uguali,
-   ogni voce una riga con icona, nome e tasto. Le colonne non dipendono dal numero
-   di voci: un gruppo con tre strumenti ha comunque tre colonne. */
-.draw-drawer-groups,
-.draw-drawer-group {
-  display: flex;
-  flex-direction: column;
-}
-.draw-drawer-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.draw-drawer-tool {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: 32px;
-  text-align: start;
-}
 .draw-top:last-child {
   margin-inline-start: auto;
 }
@@ -7539,9 +7518,12 @@ body[data-context-menu] > .toast-stack {
 }
 
 /* Struttura della fila delle opzioni e della scheda spessore (Piano 8 T11 + T23). */
+/* Dove sta (`svzOptsPlace`, svg-v27.js 607): in basso, sopra la barra del foglio; il
+   margine dal fondo lo scrive `fila-opzioni.ts` (16 + altezza della barra + 8 px, o 14 px
+   con la barra di lato). Senza barra (la colonna degli strumenti) in alto. */
 .draw-opzioni {
   position: absolute;
-  top: 10px;
+  bottom: 14px;
   left: 50%;
   z-index: 5;
   transform: translateX(-50%);
@@ -7551,6 +7533,22 @@ body[data-context-menu] > .toast-stack {
   max-width: calc(100% - 20px);
 }
 .draw-opzioni[hidden] {
+  display: none;
+}
+.draw-opzioni[data-at="top"] {
+  top: 10px;
+  bottom: auto;
+}
+/* La penna e la gomma di oggi, portate nella fila (`ctx.penOptionGroups`): lo spessore
+   preciso della penna lo dà già il pulsante dello spessore, e nella fila non si ripete. */
+.draw-opzioni > .draw-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.draw-opzioni > .draw-group[hidden],
+.draw-opzioni .draw-pen-size {
   display: none;
 }
 .draw-opzioni-sep {
@@ -7747,53 +7745,274 @@ body[data-context-menu] > .toast-stack {
   pointer-events: none;
 }
 
-/* ── structure/draw-menu.css ────────────────────────────────────────────── */
+/* La ricerca Ctrl+/ (Piano 8 T10): 440 px, i risultati scorrono dentro (al più 360 px). */
+.draw-ricerca {
+  width: 440px;
+  max-width: calc(100% - 16px);
+}
+.draw-ricerca .svz-sr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.draw-ricerca .svz-sr input {
+  flex: 1;
+  min-width: 0;
+}
+.draw-ricerca .svz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 6px 8px;
+}
+.draw-ricerca .svz-chips:empty {
+  display: none;
+}
+.draw-ricerca .svz-chips > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: auto;
+}
+.draw-ricerca .svz-chips > button b {
+  margin-left: 5px;
+}
+.draw-ricerca .svz-res {
+  max-height: 360px;
+  overflow: auto;
+}
+.draw-ricerca .svz-res > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.draw-ricerca .svz-res > button > span {
+  flex: 1;
+  min-width: 0;
+}
+.draw-ricerca .svz-where {
+  flex: none;
+  max-width: 46%;
+}
+.draw-ricerca .svz-why {
+  flex: none;
+}
+.draw-ricerca .sec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+}
+.draw-ricerca .sec > span {
+  margin-left: auto;
+}
+.draw-ricerca .menu-note {
+  white-space: normal;
+}
+.draw-ricerca .svz-allx {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  white-space: normal;
+}
+.draw-ricerca .svz-allx > .ico {
+  flex: none;
+  margin-top: 1px;
+}
 
-/* Struttura del menu del disegno a due piani (Piano 8 T12). */
-
-.draw-menu-foglio {
-  width: 252px;
+/* Il cassetto «Tutti gli strumenti» (Piano 8 T10, `svg-v27.css` 111–125): la
+   testata e le famiglie stanno ferme, scorrono le colonne. Le misure del simulatore
+   sono sulla tavola (`100%`); il foglio dell'app è sul viewport (`100vw`, `100vh`). */
+.draw-cassetto {
+  width: min(900px, calc(100vw - 24px));
+  max-height: min(520px, calc(100vh - 120px));
+  overflow: hidden;
+}
+.draw-cassetto-corpo {
   display: flex;
   flex-direction: column;
+  max-height: inherit;
+  min-height: 0;
 }
-.draw-menu-gruppo {
-  width: 300px;
-  max-height: 70vh;
-  overflow-y: auto;
+.draw-cassetto .svz-dh {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
-.draw-menu-foglio button,
-.draw-menu-gruppo button {
+.draw-cassetto .svz-dh b {
+  white-space: nowrap;
+}
+.draw-cassetto .svz-sr {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+}
+.draw-cassetto .svz-sr input {
+  flex: 1;
+  min-width: 0;
+}
+.draw-cassetto .svz-dh .settings-btn {
+  flex: none;
+  width: auto;
+}
+.draw-cassetto .svz-famnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 0 4px;
+}
+/* Nel simulatore è `display: flex` da `.context-menu button` (`overlays.css` 4). */
+.draw-cassetto .svz-famnav button {
+  display: flex;
+  align-items: center;
+  width: auto;
+  height: 24px;
+  white-space: nowrap;
+}
+.draw-cassetto .svz-famnav button span {
+  margin-left: 4px;
+}
+.draw-cassetto .svz-cols {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  align-items: start;
+  gap: 0 10px;
+  min-height: 0;
+  overflow: auto;
+}
+.draw-cassetto .svz-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.draw-cassetto .svz-fam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.draw-cassetto .svz-cols button {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  text-align: left;
+  height: 28px;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
-.draw-menu-foglio button > span,
-.draw-menu-gruppo button > span {
+.draw-cassetto .svz-cols button > span {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.draw-menu-foglio .svz-sub {
-  margin-left: auto;
+.draw-cassetto .svz-cols button kbd {
+  padding-left: 6px;
+}
+.draw-cassetto .svz-cols button > .ico {
   flex: none;
+  width: 16px;
+  height: 16px;
 }
-.draw-menu-gruppo .sec {
-  margin: 0;
+.draw-cassetto .sec {
   display: flex;
   align-items: center;
   gap: 6px;
+  padding: 0 9px;
 }
-.draw-menu-gruppo .sec > span {
+.draw-cassetto .sec > span {
   margin-left: auto;
 }
-.draw-menu-foglio .menu-note {
+.draw-cassetto .menu-note {
+  grid-column: 1 / -1;
   white-space: normal;
+}
+.draw-cassetto-errore {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 280px;
+}
+
+/* ── structure/draw-menu.css ────────────────────────────────────────────── */
+
+/* Struttura del menu ≡ del disegno a due piani (Piano 8 T12): le misure del simulatore
+   (`.svz-menu` 252 px, `.svz-subm` 300 px e al più il 70 % della finestra, `svg-v27.css` 105–106)
+   e la spunta delle scelte (`overlays.css` 19–20), che sta qui perché la pelle non prende
+   immagini `data:`. L'elenco scorre dentro il foglio del kit, che non scorre. */
+
+.draw-menu-foglio,
+.draw-menu-gruppo {
+  max-width: none;
+}
+.draw-menu-foglio {
+  width: 252px;
+}
+.draw-menu-gruppo {
+  width: 300px;
+  max-height: 70vh;
+}
+.draw-menu-elenco {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.draw-menu-elenco > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.draw-menu-elenco > button > span {
+  flex: 1;
+  min-width: 0;
+}
+.draw-menu-elenco > button .svz-where {
+  flex: none;
+  max-width: 46%;
+}
+/* Il simulatore non limita il motivo, perché i suoi sono corti («scegli qualcosa»);
+   quelli del Completo sono frasi intere, e senza limite schiaccerebbero il nome. */
+.draw-menu-elenco > button .svz-why {
+  flex: none;
+  max-width: 46%;
+}
+.draw-menu-elenco .svz-sub {
+  margin-left: auto;
+}
+.draw-menu-elenco .sec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+}
+.draw-menu-elenco .sec > span {
+  margin-left: auto;
+}
+.draw-menu-elenco .menu-note {
+  white-space: normal;
+}
+.draw-menu-elenco > button[aria-checked]::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-left: 6px;
+}
+.draw-menu-elenco > button[aria-checked="true"]::after {
+  background: var(--accent);
+  -webkit-mask: no-repeat center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  mask: no-repeat center/14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* ── structure/draw-griglia.css ─────────────────────────────────────────── */
@@ -7829,19 +8048,24 @@ body[data-context-menu] > .toast-stack {
   align-items: center;
 }
 .draw-piu-step {
-  display: grid;
-  grid-template-columns: 28px 1fr 28px;
+  display: inline-grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
   align-items: center;
   width: 112px;
-  height: 28px;
-}
-.draw-piu-step-b {
-  height: 24px;
-  display: grid;
-  place-items: center;
+  gap: 0;
   padding: 0;
 }
-.draw-piu-step-v {
+.draw-piu-step .setting-step-btn {
+  justify-self: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.draw-piu-step .setting-step-btn > svg {
+  width: 14px;
+  height: 14px;
+}
+.draw-piu-step .setting-step-v {
   display: grid;
   place-items: center;
   text-align: center;
@@ -8014,6 +8238,9 @@ body[data-context-menu] > .toast-stack {
   white-space: nowrap;
   pointer-events: none;
 }
+.draw-foglio-vuoto[hidden] {
+  display: none;
+}
 .draw-move-pill {
   position: absolute;
   z-index: 5;
@@ -8077,7 +8304,9 @@ body[data-context-menu] > .toast-stack {
   touch-action: none;
   outline: 0;
 }
-.draw-radial-ring {
+.draw-radial-at,
+.draw-radial-ring,
+.draw-radial-body {
   position: absolute;
   width: 0;
   height: 0;
@@ -8157,7 +8386,7 @@ body[data-context-menu] > .toast-stack {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transform: translate(-50%, -100%);
+  translate: -50% -100%;
   pointer-events: none;
 }
 .draw-radial-caption:empty {
@@ -8188,7 +8417,19 @@ body[data-context-menu] > .toast-stack {
   display: flex;
   align-items: center;
   white-space: nowrap;
-  transform: translate(-50%, -50%);
+  /* `translate` come `.svr-flash`: la molla d'entrata usa `transform` da sola. */
+  translate: -50% -50%;
+  pointer-events: none;
+}
+/* Il bagliore del battito (`svrPulse` + `svrBloom`), dietro la voce che resta aperta. */
+.draw-radial-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: calc(var(--r, 14px) * 2);
+  height: calc(var(--r, 14px) * 2);
+  border-radius: 50%;
   pointer-events: none;
 }
 
@@ -8204,6 +8445,18 @@ body[data-context-menu] > .toast-stack {
   background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), color-mix(in srgb, var(--accent) 16%, transparent) 0);
   -webkit-mask: radial-gradient(circle, transparent 17px, #000000 18px);
   mask: radial-gradient(circle, transparent 17px, #000000 18px);
+}
+
+@media (forced-colors: active) {
+  .draw-radial-item[data-hot],
+  .draw-radial-arc-item[data-hot] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .draw-radial-notch {
+    fill: Highlight !important;
+    stroke: Highlight !important;
+  }
 }
 
 /* ── structure/draw-design.css ──────────────────────────────────────────── */
@@ -8486,15 +8739,31 @@ body[data-context-menu] > .toast-stack {
 .draw-objects-tree {
   position: relative;
 }
-.draw-object {
+/* Due classi: la riga è anche una `.tree-row` della finestra, che la vorrebbe
+   alta `--row-h`. Col dito resta il bersaglio da 44 px; col puntatore fine è
+   alta come le righe della barra destra del prototipo (`.insp-stack
+   .tree-row`, 26 px). */
+.draw-objects-tree > .draw-object {
   position: relative;
   display: flex;
   align-items: center;
   box-sizing: border-box;
+  height: auto;
   min-height: 44px;
+  overflow: visible;
   cursor: default;
   -webkit-touch-callout: none;
   user-select: none;
+}
+@media (pointer: fine) {
+  .draw-objects-tree:not([data-virtual]) > .draw-object {
+    min-height: 26px;
+    height: 26px;
+  }
+  .draw-objects-tree > .draw-object > .draw-object-thumb {
+    width: 20px;
+    height: 20px;
+  }
 }
 .draw-objects-tree[data-virtual] > .draw-object {
   position: absolute;
@@ -8566,27 +8835,25 @@ body[data-context-menu] > .toast-stack {
   min-width: 0;
   min-height: 32px;
 }
+/* Come le azioni dei livelli del prototipo (`.svl-b`): si vedono accese, o su
+   una riga che li cambia al passaggio, al fuoco e sulla riga attiva. */
 .draw-object-sign {
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  opacity: 0;
+  width: 22px;
+  height: 22px;
   pointer-events: none;
 }
-.draw-object-sign[data-on] {
-  opacity: 1;
+.draw-object-sign[data-on],
+.draw-object[data-toggles]:is(:hover, :focus-within, [data-active]) .draw-object-sign {
+  display: flex;
 }
 .draw-object[data-toggles] .draw-object-sign[data-on],
 .draw-object[data-toggles]:hover .draw-object-sign,
 .draw-object[data-toggles][data-active] .draw-object-sign {
   pointer-events: auto;
   cursor: pointer;
-}
-.draw-object[data-toggles]:hover .draw-object-sign:not([data-on]),
-.draw-object[data-toggles][data-active] .draw-object-sign:not([data-on]) {
-  opacity: 0.45;
 }
 /* Trascinando, dove andrebbe ciò che si sposta: una linea fra due righe,
    rientrata quanto il contenitore che lo riceve (`--draw-drop-depth`,
@@ -8651,23 +8918,47 @@ body[data-context-menu] > .toast-stack {
 .draw-history-list {
   position: relative;
 }
-.draw-history-row {
+/* Due classi: la riga è anche una `.tree-row` della finestra, che la vorrebbe
+   relativa e alta `--row-h`. */
+.draw-history-list > .draw-history-row {
   position: absolute;
   right: 0;
   left: 0;
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  cursor: default;
+  cursor: pointer;
   -webkit-touch-callout: none;
   user-select: none;
 }
+/* I passi come quelli del prototipo (`.svh`): una linea verticale che passa per
+   i pallini, chiusa a metà della prima e dell'ultima riga. */
+.draw-history-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 15px;
+  width: 1px;
+}
+.draw-history-row[data-first]::before {
+  top: 50%;
+}
+.draw-history-row[data-last]::before {
+  bottom: 50%;
+}
 .draw-history-glyph {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 1.75em;
+  width: 15px;
+}
+.draw-history-row:not([data-kind="mark"]) > .draw-history-glyph {
+  width: 9px;
+  height: 9px;
+  margin: 0 3px;
 }
 .draw-history-label {
   flex: 1;
@@ -8817,13 +9108,16 @@ body[data-context-menu] > .toast-stack {
 .draw-access-tree {
   position: relative;
 }
-.draw-access-row {
+/* Due classi: la riga è anche una `.tree-row` della finestra, che la vorrebbe
+   flessibile e alta `--row-h`; qui resta un blocco, perché il nome si tronchi
+   coi puntini, alto quanto dice l'albero. */
+.draw-access-tree > .draw-access-row {
   position: absolute;
   right: 0;
   left: 0;
+  display: block;
   box-sizing: border-box;
   overflow: hidden;
-  line-height: 44px;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: default;
@@ -8922,10 +9216,32 @@ body[data-context-menu] > .toast-stack {
   grid-column: 1 / -1;
   justify-self: start;
 }
-.draw-properties-number,
 .draw-properties-paint {
   display: flex;
   align-items: center;
+  min-width: 0;
+}
+/* Il campo numerico è il passo della finestra (`.setting-step`) largo quanto
+   la colonna, col numero che prende lo spazio fra meno e più. */
+.setting-step.draw-properties-step {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
+  gap: normal;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+/* Meno e più come nel prototipo (`.st-b`): 24 px al centro della loro
+   colonna da 30, non i 26 del passo delle Impostazioni. */
+.draw-properties-step > .setting-step-btn {
+  justify-self: center;
+  width: 24px;
+  height: 24px;
+}
+.setting-step > .draw-properties-input.setting-step-input {
+  flex: 1;
+  width: auto;
   min-width: 0;
 }
 .draw-properties-input {
@@ -8935,6 +9251,13 @@ body[data-context-menu] > .toast-stack {
   min-width: 0;
   min-height: 44px;
   font-variant-numeric: tabular-nums;
+}
+/* Col puntatore fine il campo è alto come quelli del prototipo (`.svd-in`,
+   30 px); col dito resta il bersaglio da 44. */
+@media (pointer: fine) {
+  .draw-properties-input {
+    min-height: 30px;
+  }
 }
 textarea.draw-properties-input {
   resize: vertical;
@@ -9364,13 +9687,11 @@ textarea.draw-properties-input {
    anche in una finestra larga) accanto non c'è posto per tutti e due, e la
    pagina larga meno di 26rem non si legge più: l'elenco va sotto, alto al
    più due quinti, e la pagina tiene tutta la larghezza. */
-@container sheet (max-width: 40rem) {
-  .pdf-body {
-    flex-direction: column;
-  }
-  .pdf-list {
-    flex: 0 1 40%;
-  }
+:where(.pane-editor[data-sotto~="40rem"]) .pdf-body {
+  flex-direction: column;
+}
+:where(.pane-editor[data-sotto~="40rem"]) .pdf-list {
+  flex: 0 1 40%;
 }
 @media (forced-colors: active) {
   .draw-width-bar,
@@ -9453,15 +9774,6 @@ textarea.draw-properties-input {
   }
   .draw-touch-strokes line {
     stroke: CanvasText !important;
-  }
-  /* Il menu radiale: la voce indicata col colore della scelta, anche senza
-     fondo. */
-  .draw-radial-item[data-hot] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-  .draw-radial-center[data-pointing]::after {
-    border-bottom-color: Highlight !important;
   }
   /* La galleria di «Nuovo disegno»: la scheda scelta ha l'anello
      dell'evidenza, oltre al pulsante di scelta; la carta bianca del modello

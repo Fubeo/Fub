@@ -185,7 +185,7 @@ presta all'app ([Il prestito](craft-files.md#il-prestito)).
 
 ## Le pillole dei file aperti
 
-Sul computer i file aperti di un riquadro vivono come pillole nella testata (`.ph-tabs`), senza una barra separata delle linguette. Con un solo file aperto non compaiono né il numero né le pillole. Con `chrome.tabs = "head"` (predefinito) la fila è chiusa e si apre o richiude cliccando sul numero `.ph-count` (o premendo Esc dentro le pillole); con `chrome.tabs = "tabs"` è sempre aperta. La scelta del clic vale solo per quel riquadro finché non cambia l'impostazione. Sul telefono e nella finestra documento resta la striscia `.pane-tabs`.
+Sul computer i file aperti di un riquadro vivono come pillole nella testata (`.ph-tabs`), senza una barra separata delle linguette. Con un solo file aperto non compaiono né il numero né le pillole. Con `chrome.tabs = "head"` (predefinito) la fila è chiusa e si apre o richiude cliccando sul numero `.ph-count` (o premendo Esc dentro le pillole); con `chrome.tabs = "tabs"` è sempre aperta. La scelta del clic vale solo per quel riquadro finché non cambia l'impostazione. Sul telefono resta la striscia `.pane-tabs`; la finestra documento separata ha un file solo e la stessa testata, con la linguetta solo per chi ascolta.
 
 ## Pagina nel menu del riquadro
 

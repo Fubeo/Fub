@@ -5,6 +5,8 @@ export const DOCUMENT_BLOCKS: PartAnatomy = {
   part: "document-blocks",
   layer: "contenuto",
   components: [
+    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
+    { name: "sheet-width", layer: "cornice", states: REST, hooks: ["pane-editor"] },
     // La colonna di lettura e le due facce dello stesso testo: l'albero di
     // CodeMirror in Live e Sorgente, l'HTML reso in Lettura.
     { name: "document-column", layers: { "base-surface": "cornice" }, states: [S("rest"), S("focused")], hooks: ["markdown-rendered", "cm-editor", "cm-content", "cm-line", "markdown-table-scroll", "base-surface"] },

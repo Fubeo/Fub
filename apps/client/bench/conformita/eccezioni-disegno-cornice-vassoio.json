@@ -1,0 +1,56 @@
+[
+  {
+    "pezzo": "camera.livello",
+    "proprieta": "padding-left",
+    "stati": [
+      "chiaro-1280",
+      "scuro-1280",
+      "chiaro-700",
+      "scuro-700"
+    ],
+    "motivo": "Nell'app la camera sta nella barra fluttuante, che segue il simulatore più nuovo (`svg-barra.css` 38–45 e 83–85 di `~/fub-simulatore.html`: pulsanti larghi almeno 26 px con 5 px di margine, separatori con 3 px); l'istantanea del piano (74c959ae8) ha ancora il vassoio piatto, con i pulsanti di serie. Il piano lo prevede: con la barra fluttuante in `main`, T6 porta la camera «nel contenitore esistente».",
+    "riferimento": "skin/floating-bar.css (.draw-editor[data-fb=\"on\"] .draw-header .gb.pdv-zoom, .gsep)"
+  },
+  {
+    "pezzo": "camera.livello",
+    "proprieta": "padding-right",
+    "stati": [
+      "chiaro-1280",
+      "scuro-1280",
+      "chiaro-700",
+      "scuro-700"
+    ],
+    "motivo": "Nell'app la camera sta nella barra fluttuante, che segue il simulatore più nuovo (`svg-barra.css` 38–45 e 83–85 di `~/fub-simulatore.html`: pulsanti larghi almeno 26 px con 5 px di margine, separatori con 3 px); l'istantanea del piano (74c959ae8) ha ancora il vassoio piatto, con i pulsanti di serie. Il piano lo prevede: con la barra fluttuante in `main`, T6 porta la camera «nel contenitore esistente».",
+    "riferimento": "skin/floating-bar.css (.draw-editor[data-fb=\"on\"] .draw-header .gb.pdv-zoom, .gsep)"
+  },
+  {
+    "pezzo": "camera.rimpicciolisci",
+    "proprieta": "width",
+    "stati": [
+      "chiaro-1280",
+      "scuro-1280"
+    ],
+    "motivo": "Nell'app la camera sta nella barra fluttuante, che segue il simulatore più nuovo (`svg-barra.css` 38–45 e 83–85 di `~/fub-simulatore.html`: pulsanti larghi almeno 26 px con 5 px di margine, separatori con 3 px); l'istantanea del piano (74c959ae8) ha ancora il vassoio piatto, con i pulsanti di serie. Il piano lo prevede: con la barra fluttuante in `main`, T6 porta la camera «nel contenitore esistente».",
+    "riferimento": "skin/floating-bar.css (.draw-editor[data-fb=\"on\"] .draw-header .gb.pdv-zoom, .gsep)"
+  },
+  {
+    "pezzo": "camera.separatore",
+    "proprieta": "margin-left",
+    "stati": [
+      "chiaro-1280",
+      "scuro-1280"
+    ],
+    "motivo": "Nell'app la camera sta nella barra fluttuante, che segue il simulatore più nuovo (`svg-barra.css` 38–45 e 83–85 di `~/fub-simulatore.html`: pulsanti larghi almeno 26 px con 5 px di margine, separatori con 3 px); l'istantanea del piano (74c959ae8) ha ancora il vassoio piatto, con i pulsanti di serie. Il piano lo prevede: con la barra fluttuante in `main`, T6 porta la camera «nel contenitore esistente».",
+    "riferimento": "skin/floating-bar.css (.draw-editor[data-fb=\"on\"] .draw-header .gb.pdv-zoom, .gsep)"
+  },
+  {
+    "pezzo": "camera.separatore",
+    "proprieta": "margin-right",
+    "stati": [
+      "chiaro-1280",
+      "scuro-1280"
+    ],
+    "motivo": "Nell'app la camera sta nella barra fluttuante, che segue il simulatore più nuovo (`svg-barra.css` 38–45 e 83–85 di `~/fub-simulatore.html`: pulsanti larghi almeno 26 px con 5 px di margine, separatori con 3 px); l'istantanea del piano (74c959ae8) ha ancora il vassoio piatto, con i pulsanti di serie. Il piano lo prevede: con la barra fluttuante in `main`, T6 porta la camera «nel contenitore esistente».",
+    "riferimento": "skin/floating-bar.css (.draw-editor[data-fb=\"on\"] .draw-header .gb.pdv-zoom, .gsep)"
+  }
+]

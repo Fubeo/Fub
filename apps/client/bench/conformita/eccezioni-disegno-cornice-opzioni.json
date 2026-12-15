@@ -1,0 +1,98 @@
+[
+ {
+  "pezzo": "fila-penna.fila",
+  "proprieta": "bottom",
+  "stati": [
+   "chiaro-1280",
+   "scuro-1280",
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "La fila si mette sopra la barra del foglio con la stessa regola del simulatore (16 + altezza della barra + 8 px, `svzOptsPlace`): cambia l'altezza della barra. Nello stato del simulatore la barra è il ripiano con i pulsanti da 44 px (52 px); quella dell'app di serie è la fila dei preferiti (38 px). La barra ha la sua mappa.",
+  "riferimento": "svg-v27.js 607 (svzOptsPlace), chrome/fila-opzioni.ts place()"
+ },
+ {
+  "pezzo": "fila-penna.fila",
+  "proprieta": "padding-left",
+  "stati": [
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "A 700 px la tavola del simulatore è più stretta di quella dell'app (644 px: l'app chiude le barre laterali), e lì la fila si piega (`data-fold`, padding 4 px). La piega con la stessa regola la prova `fila-opzioni.test.ts`.",
+  "riferimento": "svg-v27.css 222, chrome/fila-opzioni.ts place()"
+ },
+ {
+  "pezzo": "fila-penna.fila",
+  "proprieta": "padding-right",
+  "stati": [
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "A 700 px la tavola del simulatore è più stretta di quella dell'app (644 px: l'app chiude le barre laterali), e lì la fila si piega (`data-fold`, padding 4 px). La piega con la stessa regola la prova `fila-opzioni.test.ts`.",
+  "riferimento": "svg-v27.css 222, chrome/fila-opzioni.ts place()"
+ },
+ {
+  "pezzo": "fila-rettangolo.fila",
+  "proprieta": "bottom",
+  "stati": [
+   "chiaro-1280",
+   "scuro-1280",
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "La fila si mette sopra la barra del foglio con la stessa regola del simulatore (16 + altezza della barra + 8 px, `svzOptsPlace`): cambia l'altezza della barra. Nello stato del simulatore la barra è il ripiano con i pulsanti da 44 px (52 px); quella dell'app di serie è la fila dei preferiti (38 px). La barra ha la sua mappa.",
+  "riferimento": "svg-v27.js 607 (svzOptsPlace), chrome/fila-opzioni.ts place()"
+ },
+ {
+  "pezzo": "fila-rettangolo.fila",
+  "proprieta": "padding-left",
+  "stati": [
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "A 700 px la tavola del simulatore è più stretta di quella dell'app (644 px: l'app chiude le barre laterali), e lì la fila si piega (`data-fold`, padding 4 px). La piega con la stessa regola la prova `fila-opzioni.test.ts`.",
+  "riferimento": "svg-v27.css 222, chrome/fila-opzioni.ts place()"
+ },
+ {
+  "pezzo": "fila-rettangolo.fila",
+  "proprieta": "padding-right",
+  "stati": [
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "A 700 px la tavola del simulatore è più stretta di quella dell'app (644 px: l'app chiude le barre laterali), e lì la fila si piega (`data-fold`, padding 4 px). La piega con la stessa regola la prova `fila-opzioni.test.ts`.",
+  "riferimento": "svg-v27.css 222, chrome/fila-opzioni.ts place()"
+ },
+ {
+  "pezzo": "fila-contagocce.fila",
+  "proprieta": "bottom",
+  "stati": [
+   "chiaro-1280",
+   "scuro-1280",
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "La fila si mette sopra la barra del foglio con la stessa regola del simulatore (16 + altezza della barra + 8 px, `svzOptsPlace`): cambia l'altezza della barra. Nello stato del simulatore la barra è il ripiano con i pulsanti da 44 px (52 px); quella dell'app di serie è la fila dei preferiti (38 px). La barra ha la sua mappa.",
+  "riferimento": "svg-v27.js 607 (svzOptsPlace), chrome/fila-opzioni.ts place()"
+ },
+ {
+  "pezzo": "fila-contagocce.fila",
+  "proprieta": "padding-left",
+  "stati": [
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "A 700 px la tavola del simulatore è più stretta di quella dell'app (644 px: l'app chiude le barre laterali), e lì la fila si piega (`data-fold`, padding 4 px). La piega con la stessa regola la prova `fila-opzioni.test.ts`.",
+  "riferimento": "svg-v27.css 222, chrome/fila-opzioni.ts place()"
+ },
+ {
+  "pezzo": "fila-contagocce.fila",
+  "proprieta": "padding-right",
+  "stati": [
+   "chiaro-700",
+   "scuro-700"
+  ],
+  "motivo": "A 700 px la tavola del simulatore è più stretta di quella dell'app (644 px: l'app chiude le barre laterali), e lì la fila si piega (`data-fold`, padding 4 px). La piega con la stessa regola la prova `fila-opzioni.test.ts`.",
+  "riferimento": "svg-v27.css 222, chrome/fila-opzioni.ts place()"
+ }
+]

@@ -116,6 +116,13 @@ function managedFiles(dir) {
   return out.sort();
 }
 
+/// Se `rel` sta sotto un percorso gestito di oggi. Un percorso tolto da
+/// `gestiti` (l'upstream l'ha spostato e Fub lo prende altrove) esce dal
+/// controllo della copia, e `update` ne toglie i file.
+function underManaged(rel, managed = MANAGED) {
+  return managed.some((m) => rel === m || rel.startsWith(`${m}/`));
+}
+
 function hashes(dir) {
   return new Map(managedFiles(dir).map((rel) => [rel, sha256(fs.readFileSync(path.join(dir, rel)))]));
 }
@@ -373,27 +380,42 @@ function missingLine(missing, rev) {
 // --- manifest --------------------------------------------------------------------
 
 /// Le dipendenze dirette di un manifest, per sezione: `[dependencies]`,
-/// `[dev-dependencies]`, `[build-dependencies]` e quelle per bersaglio.
-function dependencies(text) {
-  const out = new Set();
+/// `[dev-dependencies]`, `[build-dependencies]` e quelle per bersaglio. Una
+/// dipendenza è una riga `nome = …` della sezione o una sottotabella
+/// `[<sezione>.<nome>]` (la forma che usa `crates/odf` di craft-libs); per
+/// ciascuna dice se eredita dal workspace (`workspace = true`).
+function dependencyTable(text) {
+  const out = new Map();
   let section = null;
+  let table = null;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     const header = /^\[(.+)\]$/.exec(line);
     if (header) {
       const name = header[1];
+      const sub = /^(.*(?:^|\.)(?:dev-|build-)?dependencies)\.([A-Za-z0-9_-]+)$/.exec(name);
       section = /(^|\.)(dev-|build-)?dependencies$/.test(name) ? name : null;
+      table = sub ? `${sub[1]}: ${sub[2]}` : null;
+      if (table && !out.has(table)) out.set(table, false);
       continue;
     }
-    const dep = section && /^([A-Za-z0-9_-]+)\s*=/.exec(line);
-    if (dep) out.add(`${section}: ${dep[1]}`);
+    if (table) {
+      if (/^workspace\s*=\s*true\b/.test(line)) out.set(table, true);
+      continue;
+    }
+    const dep = section && /^([A-Za-z0-9_-]+)\s*=(.*)$/.exec(line);
+    if (dep) out.set(`${section}: ${dep[1]}`, /\bworkspace\s*=\s*true\b/.test(dep[2]));
   }
   return out;
 }
 
+function dependencies(text) {
+  return new Set(dependencyTable(text).keys());
+}
+
 /// Le dipendenze che un manifest eredita con `workspace = true`.
 function inherited(text) {
-  return [...text.matchAll(/^([A-Za-z0-9_-]+)\s*=\s*\{[^}\n]*\bworkspace\s*=\s*true/gm)].map((m) => m[1]);
+  return [...dependencyTable(text)].filter(([, fromWorkspace]) => fromWorkspace).map(([key]) => key.split(": ")[1]);
 }
 
 /// Le dipendenze dichiarate in `[workspace.dependencies]` di un manifest.
@@ -442,19 +464,21 @@ function checkManifests(dir) {
 /// la versione di `[workspace.package]`. Una dipendenza a percorso senza
 /// versione è un carattere jolly per `cargo deny`.
 ///
-/// Il crate si chiama `<motore>-<crate>` (`vectorcraft-three-d`) o come la
-/// voce (`craft-docpath`, una libreria con un crate solo). Soltanto
+/// Una riga è del motore per il percorso, non per il nome: i crate di
+/// craft-libs si chiamano `craft-<crate>`, e Fub può dare a una dipendenza un
+/// nome suo (`wordcraft-proof = { package = "craft-proof", … }`). Soltanto
 /// `[workspace.package]` deve esserci: le righe del `Cargo.toml` di Fub
 /// arrivano quando Fub usa il motore, e fino ad allora sono zero.
 /// `[file, espressione, obbligatoria]`.
 function versionRules(id = ID) {
-  const name = `${id}(?:-[a-z0-9-]+)?`;
+  const name = `[a-z0-9_-]+ = \\{(?: package = "[a-z0-9_-]+",)?`;
   // Fra il percorso e la versione, le chiavi booleane (`default-features = false`).
   const flags = "(?: [a-z-]+ = (?:true|false),)*";
   return [
-    ["Cargo.toml", new RegExp(`^(${name} = \\{ path = "vendor\\/${id}\\/crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
-    [`vendor/${id}/Cargo.toml`, new RegExp(`^(${name} = \\{ path = "crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
-    [`vendor/${id}/Cargo.toml`, /^(\[workspace\.package\][^[]*?\nversion = ")([^"]+)(")$/gm, true],
+    ["Cargo.toml", new RegExp(`^(${name} path = "vendor\\/${id}\\/crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
+    [`vendor/${id}/Cargo.toml`, new RegExp(`^(${name} path = "crates\\/[a-z0-9-]+",${flags} version = ")([^"]+)(" \\})$`, "gm"), false],
+    // Una copia di soli dati (craft-i18n) non ha crate né Cargo.toml.
+    [`vendor/${id}/Cargo.toml`, /^(\[workspace\.package\][^[]*?\nversion = ")([^"]+)(")$/gm, !MOTORI[id] || MOTORI[id].gestiti.some((g) => g.startsWith("crates/"))],
   ];
 }
 
@@ -554,6 +578,7 @@ function untouched(lock) {
   const now = hashes(VENDOR);
   const problems = [];
   for (const entry of lock.file) {
+    if (!underManaged(entry.path)) continue;
     const wanted = entry.result ?? entry.upstream;
     if (wanted === ABSENT ? now.has(entry.path) : now.get(entry.path) !== wanted) problems.push(entry.path);
   }
@@ -633,6 +658,16 @@ function update(rev, source, tag) {
 
   // Tutti i passi sono riusciti: si sostituisce.
   for (const managed of MANAGED) fs.rmSync(path.join(VENDOR, managed), { recursive: true, force: true });
+  // I file dei percorsi tolti da `gestiti`, e le cartelle che restano vuote.
+  for (const { path: rel } of previous.lock.file) {
+    if (underManaged(rel)) continue;
+    fs.rmSync(path.join(VENDOR, rel), { force: true });
+    for (let d = path.dirname(rel); d !== "."; d = path.dirname(d)) {
+      const full = path.join(VENDOR, d);
+      if (!fs.existsSync(full) || fs.readdirSync(full).length > 0) break;
+      fs.rmdirSync(full);
+    }
+  }
   copyManaged(result, VENDOR);
   for (const { patch, text } of rewritten) fs.writeFileSync(path.resolve(VENDOR, patch), text);
   writeLock(lock);
@@ -852,7 +887,7 @@ function verifyUpstream(source) {
 
 /// Le tre vie su un upstream finto di due revisioni: una patch per stato.
 function selfTest() {
-  const problems = [...provenance(), ...versionCases()];
+  const problems = [...provenance(), ...versionCases(), ...dependencyCases()];
   MANAGED = ["src"];
   const lines = (n, edits = {}) => Array.from({ length: n }, (_, i) => edits[i + 1] ?? `riga ${i + 1}`).join("\n") + "\n";
   const tree = (files) => {
@@ -907,8 +942,11 @@ function selfTest() {
   if (!applies(fresh, path.join(patches, "riscritta")).ok) problems.push("2-tre-vie: la patch riscritta non si applica sui file nuovi");
   for (const d of [v1, v2, patches, dir, fresh]) fs.rmSync(d, { recursive: true, force: true });
   problems.push(...removedPathCase());
+  for (const [rel, wanted] of [["crates/doc/a.rs", true], ["crates/doc", true], ["crates/docx/a.rs", false], ["crates/proof/a.rs", false]]) {
+    if (underManaged(rel, ["crates/doc"]) !== wanted) problems.push(`percorso tolto da gestiti: ${rel} ${wanted ? "è" : "non è"} gestito`);
+  }
   if (problems.length > 0) fail(`autoprova di vendor.mjs fallita:\n- ${problems.join("\n- ")}`);
-  console.log("autoprova di vendor.mjs riuscita: mirror, versioni, applica, tre vie, conflitto, assorbita, file tolto, percorso gestito tolto.");
+  console.log("autoprova di vendor.mjs riuscita: mirror, versioni, dipendenze, applica, tre vie, conflitto, assorbita, file tolto, percorso gestito tolto.");
 }
 
 /// Un percorso gestito che l'upstream ha tolto (WordCraft ha spostato
@@ -942,7 +980,27 @@ function removedPathCase() {
 
 /// Le regole delle versioni su manifest finti: zero righe nel Cargo.toml di
 /// Fub vanno bene ma senza `[workspace.package]` no; il crate che si chiama
-/// come la voce; il percorso con il trattino. Ogni caso ha il suo rosso.
+/// come la voce; il percorso con il trattino; il crate con un altro nome e la
+/// dipendenza rinominata. Ogni caso ha il suo rosso.
+/// Le dipendenze di un manifest, in riga e in sottotabella.
+function dependencyCases() {
+  const problems = [];
+  const text = [
+    "[package]", 'name = "x"', "",
+    "[dependencies]", 'a = "1"', "b = { workspace = true }", "",
+    "[dependencies.c]", "workspace = true", "features = [\"f\"]", "",
+    "[dependencies.d]", 'version = "2"', "",
+    "[target.'cfg(unix)'.dev-dependencies.e]", "workspace = true", "",
+    "[features]", 'g = ["a"]', "",
+  ].join("\n");
+  const deps = [...dependencies(text)].sort().join(", ");
+  const wanted = "dependencies: a, dependencies: b, dependencies: c, dependencies: d, target.'cfg(unix)'.dev-dependencies: e";
+  if (deps !== wanted) problems.push(`dipendenze: ${deps}, attese ${wanted}`);
+  const inh = inherited(text).sort().join(", ");
+  if (inh !== "b, c, e") problems.push(`ereditate: ${inh}, attese b, c, e`);
+  return problems;
+}
+
 function versionCases() {
   const problems = [];
   const files = (root, own) => (rel) => (rel === "Cargo.toml" ? root : rel.endsWith("/Cargo.toml") ? own : "");
@@ -953,6 +1011,8 @@ function versionCases() {
   // 1. Fub non nomina ancora il motore: va bene; senza [workspace.package] no.
   expect("zero righe in Fub", versionProblems("motore", files("[workspace]\n", pkg("1.0.0")), "1.0.0"), 0);
   expect("senza [workspace.package]", versionProblems("motore", files("[workspace]\n", "[workspace]\n"), "1.0.0"), 1);
+  // Una copia di soli dati, senza crate, non ha un Cargo.toml da cui leggere la versione.
+  expect("copia di soli dati", versionProblems("craft-i18n", files("[workspace]\n", ""), "0.1.0"), 0);
   // 2. Il crate con il nome della voce, nella cartella e in Fub.
   const lib = (v) => `craft-docpath = { path = "crates/docpath", version = "${v}" }\n`;
   const libFub = (v) => `craft-docpath = { path = "vendor/craft-docpath/crates/docpath", version = "${v}" }\n`;
@@ -962,6 +1022,12 @@ function versionCases() {
   const dash = (v) => `motore-three-d = { path = "crates/three-d", default-features = false, version = "${v}" }\n`;
   expect("percorso con il trattino", versionProblems("motore", files("", pkg("2.0.0") + dash("2.0.0")), "2.0.0"), 0);
   expect("percorso con il trattino, versione vecchia", versionProblems("motore", files("", pkg("2.0.0") + dash("1.0.0")), "2.0.0"), 1);
+  // 4. Crate con un altro nome (`craft-*` di craft-libs) e una dipendenza di Fub
+  // rinominata: conta il percorso, non il nome.
+  const other = (v) => `craft-proof = { path = "crates/proof", version = "${v}" }\n`;
+  const renamed = (v) => `wordcraft-proof = { package = "craft-proof", path = "vendor/craft-libs/crates/proof", version = "${v}" }\n`;
+  expect("crate con un altro nome", versionProblems("craft-libs", files(renamed("0.1.0"), pkg("0.1.0") + other("0.1.0")), "0.1.0"), 0);
+  expect("crate con un altro nome, versione vecchia", versionProblems("craft-libs", files(renamed("0.0.9"), pkg("0.1.0") + other("0.0.9")), "0.1.0"), 2);
   return problems;
 }
 

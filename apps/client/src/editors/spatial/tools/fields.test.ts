@@ -112,7 +112,7 @@ describe("senza selezione, il disegno", () => {
     expect(view.fields.pageWidth).toBeUndefined();
     expect(view.fields.pagePreset).toBeUndefined();
     expect(view.fields.unit).toBeDefined();
-    expect(["grid", "snap", "bar"].filter((id) => id in view.fields)).toEqual([]);
+    expect(["grid", "snap", "bar"].filter((id) => id in view.fields)).toEqual(["grid", "snap"]);
   });
 
   it("con le tavole la pagina è la tela: ha i lati, non la misura pronta né il verso", () => {

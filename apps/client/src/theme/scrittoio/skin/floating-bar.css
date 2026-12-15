@@ -15,8 +15,9 @@
  *   `--fb7-guide`, `--fb7-sheet-ring`, ricavati dai ruoli dell'app;
  * - `backdrop-filter` tolto (la pelle non lo ammette);
  * - `touch-action` e `field-sizing` stanno in `structure/floating-bar.css`;
- * - `.svv-cam` (lo zoom, `svg.css` 19–21) lo costruisce la barra del disegno; la
- *   `.svv-split` no: un disegno dell'app non ha la sorgente accanto;
+ * - `.svv-cam` (lo zoom, `svg.css` 19–21) e il pulsante `.svv-split` («Sorgente
+ *   accanto») li costruisce la barra del disegno; il separatore `.gsep.svv-split`
+ *   no, perché il simulatore lo nasconde con la barra fluttuante;
  * - tolte le regole degli altri editor (`.pdv`, `.lv`, `.of-bar`, `.xl`, `.dx`,
  *   `.exv`) e quelle di nodi che l'app non costruisce (`.svv-msg`, `[data-fav-i]`).
  */
@@ -94,6 +95,9 @@
 .exv[data-fb="on"] .exv-bar > .svv-cam {
   order: 5;
 }
+.draw-editor[data-fb="on"] .draw-header > button.svv-split {
+  order: 4;
+}
 .draw-editor[data-fb="on"] .draw-header > .svb-sep-b,
 .exv[data-fb="on"] .exv-bar > .svb-sep-b {
   order: 6;
@@ -108,6 +112,7 @@
 }
 @container pdvw (max-width: 540px) {
   .draw-editor[data-fb="on"] .draw-header .svb-sep-a,
+  .draw-editor[data-fb="on"] .draw-header button.svv-split,
   .exv[data-fb="on"] .exv-bar .svb-sep-a {
     display: none;
   }

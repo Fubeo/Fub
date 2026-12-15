@@ -1,10 +1,12 @@
 /** L'anatomia del pezzo `skin/fogli-stretti.css`. Il foglio stretto della cornice: i margini della pagina e la copertina, «Inserisci» ridotto al suo «+», la sbirciata larga quasi quanto il foglio. */
-import { INTERACTIVE, S, type PartAnatomy } from "./types";
+import { REST, INTERACTIVE, S, type PartAnatomy } from "./types";
 
 export const FOGLI_STRETTI: PartAnatomy = {
   part: "fogli-stretti",
   layer: "cornice",
   components: [
+    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
+    { name: "pane-width", states: REST, hooks: ["pane"] },
     // La colonna dell'editor nel foglio stretto: i margini della pagina in
     // Scrittura e in Lettura, la copertina che li segue.
     { name: "document-column", layer: "contenuto", layers: { "pane-editor": "cornice", "pane-preview": "cornice" }, states: [S("rest"), S("focused")], hooks: ["pane-editor", "pane-preview", "markdown-preview", "cm-content", "fub-note--wide", "cm-fub-page-cover"] },

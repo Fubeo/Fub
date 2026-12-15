@@ -18,6 +18,7 @@ import { inLayer, rootLayers } from "../layers";
 import { ARRANGE_SHOWN, BAR_FEATURES } from "./constants";
 import type { EditorContext } from "./context";
 import { layerState, layerTitle, union } from "./helpers";
+import { statoFoglioVuoto } from "./foglio-vuoto";
 import { composingKey } from "../../../../kit/ime";
 
 /// I caratteri di un nome XML dopo il primo: dove uno di loro segue `#id`,
@@ -481,7 +482,21 @@ export function installControls(ctx: EditorContext): void {
   ctx.flushPanels = flushPanels;
   const panelsAfterFrame = (): void => {
     panelsDue = true;
-    if (panelsFrame !== null || panelsTimer !== null) return;
+    // Un albero a metà (le voci pronte, la pagina no) ricomincia dopo il
+    // fotogramma nuovo: il suo secondo compito rifarebbe tutto in uno, prima
+    // che il gesto nuovo si veda.
+    if (treeTimer !== null) {
+      clearTimeout(treeTimer);
+      treeTimer = null;
+      treeDue = false;
+    }
+    // Così anche i pannelli: il loro compito già in coda, dopo il fotogramma
+    // del gesto di prima, aspetta quello del gesto nuovo.
+    if (panelsTimer !== null) {
+      clearTimeout(panelsTimer);
+      panelsTimer = null;
+    }
+    if (panelsFrame !== null) return;
     // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è
     // dipinto. Pannelli e albero vanno in due compiti: nel disegno grande
     // insieme superavano i 50 ms, e un tasto o un clic arrivato nel mezzo
@@ -494,11 +509,17 @@ export function installControls(ctx: EditorContext): void {
         treeDue = true;
         readFirst(syncSidePanels);
         if (treeTimer !== null) return;
+        // L'albero a sua volta in due: le voci, poi la pagina.
         treeTimer = setTimeout(() => {
           treeTimer = null;
           if (!treeDue || life.closed) return;
-          treeDue = false;
-          readFirst(() => syncTree());
+          readFirst(() => ctx.prepareTree());
+          treeTimer = setTimeout(() => {
+            treeTimer = null;
+            if (!treeDue || life.closed) return;
+            treeDue = false;
+            readFirst(() => syncTree());
+          }, 0);
         }, 0);
       }, 0);
     });
@@ -600,6 +621,8 @@ export function installControls(ctx: EditorContext): void {
     ctx.toolbarFocus.sync(null);
     syncArrange();
     ctx.drawBanda?.sync();
+    // La sola lettura cambia qui, senza una scena nuova: l'invito la segue.
+    ctx.emptyInvite?.sync(statoFoglioVuoto(ctx, editable()));
     ctx.toolOptionsRow?.sync();
   };
 
@@ -641,16 +664,9 @@ export function installControls(ctx: EditorContext): void {
     showHandles();
     // Le guide del righello stanno nella radice: si ridisegnano con la scena.
     ctx.showGuides();
-    syncTree();
-    syncProperties();
-    ctx.emptyInvite?.sync({
-      model: ctx.engine.model,
-      editable: editable(),
-      healthy: ctx.engine.model !== null,
-      workspace: ctx.workspace,
-      engineActive: ctx.options.motore !== undefined,
-      compact: ctx.compact,
-    });
+    // Dentro `panelsAfterPaint` (un tratto) dopo il fotogramma.
+    ctx.syncSelectionPanels();
+    ctx.emptyInvite?.sync(statoFoglioVuoto(ctx, editable()));
     ctx.drawBanda?.sync();
     ctx.toolOptionsRow?.sync();
   };

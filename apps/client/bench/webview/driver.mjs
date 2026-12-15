@@ -4,6 +4,26 @@
 // (Windows); su macOS un driver per WKWebView non c'è.
 const ELEMENT = "element-6066-11e4-a23f-4a5d6b6e9a4b";
 
+/// Che cosa sta sopra il punto in cui il driver clicca l'elemento: tag, id, classi e un po' di
+/// testo, per il referto.
+const COVER_SCRIPT = `
+  const target = document.querySelector(arguments[0]);
+  if (!target) return "l'elemento non c'è più";
+  // Il punto che clicca il driver: il centro della parte visibile
+  // (l'elemento tagliato dalla finestra), come vuole il W3C WebDriver.
+  const box = target.getBoundingClientRect();
+  const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
+  const top_ = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
+  if (left >= right || top_ >= bottom) return "niente, l'elemento è fuori dalla finestra";
+  const top = document.elementFromPoint((left + right) / 2, (top_ + bottom) / 2);
+  if (!top) return "niente sotto il punto del clic";
+  if (target.contains(top)) return "l'elemento stesso, ora";
+  const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + [...el.classList].map((c) => "." + c).join("");
+  const path = [];
+  for (let el = top; el && path.length < 3; el = el.parentElement) path.push(name(el));
+  return path.join(" < ") + " «" + (top.textContent ?? "").replace(/\\s+/g, " ").trim().slice(0, 60) + "»";
+`;
+
 export class WebDriverError extends Error {
   constructor(status, value) {
     super(`WebDriver ${status}: ${value?.error ?? ""} ${value?.message ?? ""}`.trim());
@@ -103,9 +123,17 @@ export async function openSession(base, application, { timeoutMs = 120_000, sign
     async find(css) {
       return element(await call(base, "POST", `${session}/element`, { using: "css selector", value: css }), css);
     },
+    /// Un clic coperto dice chi lo copre: la WebKitGTK risponde solo
+    /// «element click intercepted», senza l'elemento che l'ha preso.
     async click(css) {
       const id = await this.find(css);
-      await call(base, "POST", `${session}/element/${id}/click`, {});
+      try {
+        await call(base, "POST", `${session}/element/${id}/click`, {});
+      } catch (error) {
+        if (!/intercepted/i.test(String(error?.message ?? error))) throw error;
+        const over = await call(base, "POST", `${session}/execute/sync`, { script: COVER_SCRIPT, args: [css] }).catch(() => null);
+        throw new Error(`${error?.message ?? error} (sopra ${css}: ${over ?? "?"})`);
+      }
     },
     /// Tasti veri dalla tastiera virtuale del driver; un modificatore nel
     /// testo resta premuto fino alla fine (`keyActions`).

@@ -116,6 +116,13 @@ if (!window.__fubFine) {
 }
 return true;`;
 
+/// Il thread principale bloccato di un gesto, il numero che va in soglia: col
+/// registratore fine se lo scenario l'ha montato (in WebKitGTK l'anello a
+/// timer non scende sotto 8 ms, #525), altrimenti col timer.
+export const blockedOf = (g) => (g.fineBlocked ?? g.mainBlocked).median;
+/// Le ripetizioni dei due registratori, per le note del referto.
+export const blockedText = (g) => `${(g.fineBlocked ?? g.mainBlocked).perRep.join("/")} ms${g.fineBlocked ? ` (registratore fine; col timer ${g.mainBlocked.perRep.join("/")} ms)` : ""}`;
+
 /// Il renderer della WebView visto da WebGL, il più vicino a ciò che disegna
 /// la pagina.
 export const RENDERER_SCRIPT = `

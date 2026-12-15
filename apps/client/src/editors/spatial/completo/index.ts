@@ -14,7 +14,7 @@ import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
-import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, statoComandi, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, type StatoComandi, type VoceRicerca } from "./comandi";
+import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, percorsoPosto, statoComandi, tastoMostrato, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, vociTuttoPer, type StatoComandi, type VoceRicerca, type VoceTuttoPer } from "./comandi";
 import type { CampoFinestra, ModuloFinestra, ValoreCampo } from "../motore/finestre";
 import type { DrawingAnchor, DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
@@ -57,8 +57,8 @@ import { languageCurrent } from "../../../i18n/strings";
 import { confirm } from "../../../platform/confirm";
 import type { ToolSpec } from "../tools/registry";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import type { CassettoOptions } from "../tools/editor/chrome/drawer";
-import { openPopover } from "../../../kit/popover";
+import type { CassettoOptions, FamigliaCassetto, StrumentoCassetto } from "../tools/editor/chrome/drawer";
+import { openFloatingSheet } from "../tools/editor/chrome/fogli";
 import { keyboardPlatform, type KeyChord } from "../../../ui/commands";
 import { t, type DrawKey } from "../strings";
 import { COLONNA_IT } from "../strings/completo";
@@ -114,7 +114,10 @@ export interface Completo {
   /// è arrivato, o una famiglia ha cambiato stato. Il ritorno smette.
   ascoltaColonna(ascolto: () => void): Teardown;
   /// Apre il cassetto «Tutti gli strumenti» dalla sua casella (T8). Il suo
-  /// pezzo arriva con un `import()`, la prima volta.
+  /// pezzo arriva con un `import()`, la prima volta. Col motore pronto il
+  /// cassetto elenca gli strumenti del motore, per famiglia della colonna
+  /// (`svzDrawer` sul catalogo del motore, Piano 8 T10), con id `motore:<id>`;
+  /// senza, quelli che `opzioni` gli dà.
   cassetto(anchor: HTMLElement, opzioni: Omit<CassettoOptions, "anchor" | "lifetime">, lifetime: Lifetime): void;
   /// Il menu ≡ con le voci dell'indice (T9a): i sottomenu `menu/<sottomenu>`,
   /// le voci spente col loro perché. Se l'indice non arriva, lo dice, con
@@ -123,6 +126,11 @@ export interface Completo {
   /// Le voci della ricerca Ctrl+/ (T9a), con il tasto, il posto e il perché.
   /// `null` se l'indice non arriva: chi cerca lo dice, con «Riprova».
   ricerca(selezione: () => readonly string[], azioni: AzioniVoci): Promise<VoceRicerca[] | null>;
+  /// Le righe di «Tutto per questa scelta» del Design (T15 del piano del
+  /// disegno): i comandi che vogliono una scelta, col loro stato su
+  /// `selezione`. `null` se l'indice o il motore non rispondono: il Design usa
+  /// allora le azioni del client.
+  tuttoPer(selezione: readonly string[], azioni: AzioniVoci): Promise<VoceTuttoPer[] | null>;
   /// La famiglia dello strumento del motore `strumento` (dall'indice) si prepara:
   /// risolve `true` se è pronta. Uno strumento senza famiglia nell'indice, o una
   /// famiglia che non arriva, risolve `false`: il gesto non parte (K6 T8).
@@ -149,6 +157,9 @@ export interface Completo {
   conMotore(): boolean;
   /// Fa partire il comando `id` del motore coi suoi valori, senza la sua finestra.
   eseguiComando(id: string, valori?: Readonly<Record<string, unknown>>): void;
+  /// Fa partire il comando `id` del motore con la sua finestra, se ne ha una
+  /// («Ruota…» del Design, T15 del piano del disegno).
+  apriComando(id: string): void;
   /// Le parole `testo` per il testo in area `elemento`, dal campo «Testo»
   /// dell'ispettore: passano da `text.editRange`, che rifà gli a capo nel
   /// riquadro, con un passo d'annulla solo e i rifiuti detti come per ogni
@@ -265,27 +276,26 @@ const piattaformaDi = (): Piattaforma =>
 /// pezzo è quello che non è arrivato.
 export function apriErroreCassetto(anchor: HTMLElement, lifetime: Lifetime, riprova: () => void): void {
   const testo = document.createElement("div");
-  testo.className = "draw-drawer-failed";
+  testo.className = "draw-cassetto-errore";
   const messaggio = document.createElement("p");
-  messaggio.className = "draw-drawer-note";
+  messaggio.className = "menu-note";
   messaggio.setAttribute("role", "alert");
   messaggio.textContent = t("draw.chrome.drawer.failed");
   const retry = document.createElement("button");
   retry.type = "button";
-  retry.className = "draw-drawer-edit";
+  retry.className = "settings-btn";
   retry.textContent = t("draw.window.retry");
   testo.append(messaggio, retry);
-  const popover = openPopover({
+  const foglio = openFloatingSheet({
     anchor,
     content: testo,
     placement: "right",
-    align: "start",
     label: t("draw.chrome.drawer.failed"),
-    className: "kit-rail-popover draw-drawer-popover",
+    className: "draw-cassetto-errore-foglio",
     lifetime,
   });
   retry.addEventListener("click", () => {
-    popover.close("manual");
+    foglio.close();
     riprova();
   });
 }
@@ -1077,6 +1087,26 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   /// Il motore si ascolta dal primo che ascolta la colonna (`ascoltaColonna`):
   /// prima nessuno la rifà.
   let ascoltoMotore = false;
+  /// Gli strumenti del motore per il cassetto: quelli della colonna dell'indice
+  /// che la colonna sa mostrare (`strumentoMotore`), nell'ordine dell'indice, con
+  /// la famiglia (il gruppo della colonna), il tasto della regola e i nomi
+  /// dell'indice nelle due lingue per il filtro. Niente, se il motore non c'è.
+  const strumentiDelCassetto = (): { famiglie?: readonly FamigliaCassetto[]; strumenti?: readonly StrumentoCassetto[] } => {
+    if (!motoreAttivo() || indiceArrivato === null) return {};
+    const regola = montaggio.regola();
+    const famiglie: FamigliaCassetto[] = [];
+    const strumenti: StrumentoCassetto[] = [];
+    for (const voce of indiceArrivato.voci) {
+      if (!("strumento" in voce.chiamata) || !voce.posto.startsWith("colonna/")) continue;
+      const id = voce.chiamata.strumento;
+      const mostrato = completo.strumentoMotore(id);
+      if (mostrato === null) continue;
+      const famiglia = voce.posto.slice("colonna/".length);
+      if (!famiglie.some((each) => each.id === famiglia)) famiglie.push({ id: famiglia, nome: percorsoPosto(famiglia) || famiglia });
+      strumenti.push({ id: `motore:${id}`, nome: mostrato.nome, icon: mostrato.icona, keys: tastoMostrato(regola, voce.id) ?? "", famiglia, altri: [voce.etichetta.it, voce.etichetta.en] });
+    }
+    return strumenti.length === 0 ? {} : { famiglie, strumenti };
+  };
   const completo: Completo = {
     indice,
     carica,
@@ -1186,6 +1216,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     eseguiComando(id, valori = {}) {
       void eseguiPerId(id, valori, { senzaFinestra: true });
     },
+    apriComando(id) {
+      void eseguiPerId(id);
+    },
     strumentoDelTasto(evento) {
       if (ctx.motore === null || indiceArrivato === null) return null;
       const strumenti = indiceArrivato.voci.flatMap((voce) => ("strumento" in voce.chiamata ? [{ strumento: voce.chiamata.strumento, tasto: voce.tasto }] : []));
@@ -1213,7 +1246,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         void import("../tools/editor/chrome/drawer").then(
           ({ apriCassetto }) => {
             if (chiuso) return;
-            apriCassetto({ ...opzioni, anchor, lifetime });
+            apriCassetto({ ...opzioni, ...strumentiDelCassetto(), anchor, lifetime });
           },
           () => {
             if (chiuso) return;
@@ -1241,6 +1274,19 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         return null;
       }
       return vociRicerca(pronto, conVociClient(await statoComandi(ctx.motore, selezione())), (voce) => avvia(voce, azioni), montaggio.regola());
+    },
+    async tuttoPer(selezione, azioni) {
+      let pronto: Indice;
+      try {
+        pronto = await indice();
+      } catch {
+        return null;
+      }
+      // Due domande al motore: lo stato sulla scelta di adesso, e quello senza
+      // scelta, che dice quali comandi ne vogliono una.
+      const [stato, vuoto] = await Promise.all([statoComandi(ctx.motore, selezione), statoComandi(ctx.motore, [])]);
+      if (stato.per === null || vuoto.per === null) return null;
+      return vociTuttoPer(pronto, conVociClient(stato), vuoto, (voce) => avvia(voce, azioni), montaggio.regola());
     },
   };
   ctx.life.add(() => completo.chiudi());

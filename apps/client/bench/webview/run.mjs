@@ -38,8 +38,9 @@ import { fileURLToPath } from "node:url";
 import { editDrawing, openSession, waitForDriver } from "./driver.mjs";
 import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
 import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, roundValues, settled } from "./memory.mjs";
+import { drag } from "./gesture.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
-import { IDLE_RAF_SCRIPT, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
+import { FINE_RECORDER_SCRIPT, IDLE_RAF_SCRIPT, blockedOf, blockedText, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
 import { CANVAS_SCRIPT, COMMITS, L1_ROUNDS, OPENS, SIZES, builtModule, l1Values } from "./canvas.mjs";
 import { INDEXING_SCRIPT } from "./indexing.mjs";
 import { TILES_SCRIPT } from "./tiles.mjs";
@@ -192,7 +193,7 @@ const PICKER_FIRST = ".palette-list [role=option], .launcher-list [role=option]"
 /// L'inizio dell'id della voce «Crea questa nota» del selettore comune:
 /// `stableIdentifier("quick-switcher-option", "create:<nome>")`, cioè i punti
 /// di codice di `create:` in esadecimale, uniti da trattini.
-const SWITCHER_CREATE_ID = `quick-switcher-option-${Array.from("create:", (c) => c.codePointAt(0).toString(16)).join("-")}-`;
+const SWITCHER_CREATE_ID = `quick-switcher-option-${Array.from("crea:", (c) => c.codePointAt(0).toString(16)).join("-")}-`;
 
 /// Apre un documento col selettore rapido (Ctrl+O), come chi lo cerca per
 /// nome, e aspetta che il riquadro a fuoco dica `text`.
@@ -221,10 +222,14 @@ async function openByName(session, name, text, mark = null, timeoutMs = 60_000) 
   // che poi il selettore metterebbe davanti alla vera negli scenari dopo
   // (il riscaldamento e S1 scaduti sulla «Lunga» vuota). La voce da creare si
   // riconosce dall'id, `quick-switcher-option-` più il codice di `create:`
-  // (`entryKey` e `stableIdentifier`, `panels/quick-switcher.ts`).
+  // (`entryKey` e `stableIdentifier`, `panels/quick-switcher.ts`). Nel
+  // lanciatore dello Scrittoio la riga dice che cos'è (`data-kind`): finché il
+  // vault non è letto la prima con il nome è «Crea», e Invio creava una nota
+  // vuota accanto al documento aperto (S11, che aspettava la tela del PDF).
   await session.waitFor(`
     const first = document.querySelector(${JSON.stringify(PICKER_FIRST)});
     if (!first || !(first.textContent ?? '').includes(arguments[0])) return false;
+    if (first.dataset.kind !== undefined && first.dataset.kind !== "note") return false;
     return !first.id.startsWith(${JSON.stringify(SWITCHER_CREATE_ID)});
   `, [name], timeoutMs);
   if (mark) {
@@ -245,21 +250,6 @@ async function chord2(session, first, second, key) {
     { type: "keyDown", value: first }, { type: "keyDown", value: second }, { type: "keyDown", value: key },
     { type: "keyUp", value: key }, { type: "keyUp", value: second }, { type: "keyUp", value: first },
   ] }]);
-}
-
-/// Un trascinamento lungo `ms`, a passi di un fotogramma, col pulsante e la
-/// specie di puntatore dati.
-function drag({ x, y, dx, dy, ms, button = 0, pointerType = "mouse", origin = "viewport" }) {
-  const steps = Math.max(1, Math.round(ms / 16));
-  const actions = [{ type: "pointerMove", x, y, duration: 0, origin }, { type: "pointerDown", button }];
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    // Avanti e indietro: la scena torna dov'era e il gesto si può ripetere.
-    const wave = Math.sin(t * Math.PI * 2);
-    actions.push({ type: "pointerMove", x: Math.round(x + dx * wave), y: Math.round(y + dy * t), duration: 16, origin });
-  }
-  actions.push({ type: "pointerUp", button });
-  return [{ type: "pointer", id: pointerType === "pen" ? "penna" : "mouse", parameters: { pointerType }, actions }];
 }
 
 async function centerOf(session, css) {
@@ -797,7 +787,9 @@ async function gesture(session, reps, act) {
     mainBlocked: blockedPerRepetition(recorded),
     ...(fine ? { fineBlocked: blockedPerRepetition(fine) } : {}),
     frames: frameStats(recorded.frames, cap?.effectiveMs ?? display.periodMs),
-    cpu,
+    // L'anello fine tiene occupato quasi un core per tutto il gesto: con lui
+    // la CPU dei processi non dice il gesto, e resta fuori dal referto.
+    cpu: fine ? null : cpu,
     longtasks: recorded.longtasks ? recorded.tasks.map(([, duration]) => Math.round(duration)) : "non supportati",
   };
 }
@@ -883,6 +875,7 @@ const SCENARIOS = {
       await session.waitFor("return !!document.querySelector(arguments[0]);", [treeRow(GESTURE_FOLDER)], 15_000);
     }
     await session.execute(RECORDER_SCRIPT);
+    await session.execute(FINE_RECORDER_SCRIPT);
     const acts = {
       barra: () => chord2(session, CTRL, ALT, "b"),
       scheda: () => chord(session, CTRL, PAGE_DOWN),
@@ -898,9 +891,10 @@ const SCENARIOS = {
       await act();
       await pause(GESTURE_WAIT_MS);
       gestures[name] = await gesture(session, GESTURE_REPS[name], act);
-      values[`F3.${name}.mainBlocked`] = gestures[name].mainBlocked.median;
+      values[`F3.${name}.mainBlocked`] = blockedOf(gestures[name]);
+      values[`F3.${name}.mainBlockedTimer`] = gestures[name].mainBlocked.median;
     }
-    const rows = Object.entries(gestures).map(([name, g]) => `${name}: bloccato ${g.mainBlocked.perRep.join("/")} ms, fotogrammi ${g.frames?.median ?? "—"}/${g.frames?.p90 ?? "—"} ms, persi ${g.frames?.lost ?? "—"}, CPU web ${g.cpu?.webview ?? "—"} %, long task ${Array.isArray(g.longtasks) ? g.longtasks.length : g.longtasks}`);
+    const rows = Object.entries(gestures).map(([name, g]) => `${name}: bloccato ${blockedText(g)}, fotogrammi ${g.frames?.median ?? "—"}/${g.frames?.p90 ?? "—"} ms, persi ${g.frames?.lost ?? "—"}, CPU web ${g.cpu?.webview ?? "—"} %, long task ${Array.isArray(g.longtasks) ? g.longtasks.length : g.longtasks}`);
     return { report: { gestures, timerGapMs: TIMER_GAP_MS }, values, samples: Object.values(GESTURE_REPS).reduce((a, b) => a + b, 0), notes: rows };
   },
   /// Il cambio scheda fra una nota e un foglio Excel di 1.000 × 12 celle,
@@ -1133,6 +1127,7 @@ const SCENARIOS = {
     await session.waitFor("return !!document.querySelector(arguments[0] + ' .grid-cell')", [S10_VIEW], 60_000);
     await pause(2_000);
     await session.execute(RECORDER_SCRIPT);
+    await session.execute(FINE_RECORDER_SCRIPT);
     // Una volta giù e su fuori dalla misura: la prima volta il foglio chiede
     // le finestre di righe all'host, e la misura è dello scorrimento.
     const scroll = await measuredScroll(session, S10_SCROLL_STEPS, S10_SCROLL_PX, S10_VIEW);
@@ -1158,20 +1153,22 @@ const SCENARIOS = {
         "S10.scroll.frameGap.p95": scroll.frames?.p95 ?? null,
         "S10.scroll.frameGap.max": scroll.frames?.max ?? null,
         "S10.scroll.busy.p95": scroll.busy.p95,
-        "S10.frecce.mainBlocked": keys.mainBlocked.median,
-        "S10.barra.mainBlocked": bar.mainBlocked.median,
+        "S10.frecce.mainBlocked": blockedOf(keys),
+        "S10.barra.mainBlocked": blockedOf(bar),
+        "S10.frecce.mainBlockedTimer": keys.mainBlocked.median,
+        "S10.barra.mainBlockedTimer": bar.mainBlocked.median,
       },
       samples: (scroll.frames?.count ?? 0) + S10_KEY_REPS + S10_SIDEBAR_REPS,
       notes: [
         `scorrimento: fotogrammi ${scroll.frames?.median ?? "—"}/${scroll.frames?.p95 ?? "—"}/${scroll.frames?.max ?? "—"} ms (mediana/p95/max), persi ${scroll.frames?.lost ?? "—"}; thread occupato p95 ${scroll.busy.p95} ms, max ${scroll.busy.max} ms, in tutto ${scroll.busy.totalMs} ms; CPU web ${scroll.cpu?.webview ?? "—"} %`,
-        `frecce: bloccato ${keys.mainBlocked.perRep.join("/")} ms, fotogrammi ${keys.frames?.median ?? "—"}/${keys.frames?.p90 ?? "—"} ms`,
-        `barra laterale: bloccato ${bar.mainBlocked.perRep.join("/")} ms, fotogrammi ${bar.frames?.median ?? "—"}/${bar.frames?.p90 ?? "—"} ms`,
+        `frecce: bloccato ${blockedText(keys)}, fotogrammi ${keys.frames?.median ?? "—"}/${keys.frames?.p90 ?? "—"} ms`,
+        `barra laterale: bloccato ${blockedText(bar)}, fotogrammi ${bar.frames?.median ?? "—"}/${bar.frames?.p90 ?? "—"} ms`,
       ],
     };
   },
   /// Il PDF di quaranta pagine adattato alla larghezza (`pdf.mjs`).
   async S11(session) {
-    return s11(session, { openByName, pause, waitMs: GESTURE_WAIT_MS, gesture, measuredScroll });
+    return s11(session, { toggleSidebar: () => chord2(session, CTRL, ALT, "b"), pause, waitMs: GESTURE_WAIT_MS, gesture, measuredScroll });
   },
   async S4(session) {
     await session.click('#views-ribbon .rail-btn-main[data-panel="graph"]');

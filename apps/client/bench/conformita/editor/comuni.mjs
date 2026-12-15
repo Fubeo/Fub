@@ -80,6 +80,10 @@ async function stringiIlFoglio(page, larghezza) {
     (l) => Math.round(document.querySelector(".pane.focus").getBoundingClientRect().width) === l,
     larghezza,
   );
+  // Le soglie di larghezza le scrive un `ResizeObserver` (`ui/width-steps.ts`)
+  // dopo la disposizione del fotogramma: si aspetta che sia passato, come
+  // succede prima che lo schermo si ridisegni.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 /// L'anteprima del lanciatore c'è solo dove c'è posto: il prototipo la
 /// nasconde a 700 px (riga 651), l'app sotto i 960 px (`PREVIEW_MIN_WIDTH`).

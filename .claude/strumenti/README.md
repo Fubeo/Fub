@@ -17,9 +17,12 @@ It copies the scripts to `${FUB_STRUMENTI_DIR:-~/.cache/fub-strumenti}` and,
 only if missing, writes `~/.config/fub-strumenti.conf`. Machine facts live
 there, never in the repo: `FUB_REPO` (required), `FUB_LOG`, `FUB_PATH`,
 `FUB_MAX_PR` (8), `FUB_ISSUE_AREE`, and for a build cluster `FUB_CLUSTER`
-(ssh name), `FUB_CLUSTER_CLONE`, `FUB_CLUSTER_ENV`, `FUB_DEB_DIR`,
-`FUB_DEB_NOME`, and the switches `FUB_PROVA_AUTO` (1: `invia.sh` starts an
-early cluster test) and `FUB_SEGUI_MAIN` (0: see the guard). Rerun the install
+(ssh name), `FUB_CLUSTER_CLONE`, `FUB_CLUSTER_CLONE_LEGGERO` (the light lane,
+below), `FUB_CLUSTER_ENV`, `FUB_DEB_DIR`, `FUB_DEB_NOME`, and the switches
+`FUB_PROVA_AUTO` (1: `invia.sh` starts an early cluster test), `FUB_SEGUI_MAIN`
+(0: see the guard), `FUB_MAX_AREE` (3: branches in flight before `nuovo.sh`
+refuses), `FUB_TELEMETRIA` (1) and the per-PR checks `FUB_RILETTURA`,
+`FUB_APP_VERA`, `FUB_SIMULATORE` (all 0, see `approva.sh`). Rerun the install
 after changing a script here; the guard reinstalls from `main` by itself after
 merging a PR that changes them. Each file is replaced with a rename, so a
 running script (the guard) keeps reading its own version.
@@ -54,24 +57,24 @@ The project `.claude/settings.json` turns the harness attribution off
 | Script | What it does |
 |---|---|
 | `stato.sh [--breve]` | Whole picture: pause, guard on or off and its last facts, PRs and queue, worktrees (unsaved, unpushed, merged), cluster busy or free, disk. Start of a session or after a compaction. `--breve`: restarts the guard if it is off; no cluster, only worktrees with something to say, and other sessions' clean `agent-*` worktrees as one count (the SessionStart hook). |
-| `nuovo.sh <branch> [dir]` | New worktree from fresh `origin/main`, no upstream, `node_modules` linked. Refuses an existing branch and, during a pause, any new branch. |
+| `nuovo.sh <branch> [dir]` | New worktree from fresh `origin/main`, no upstream, `node_modules` linked. Refuses an existing branch; during a pause, any new branch; and any new branch while `FUB_MAX_AREE` (3) are in flight (my open non-draft PRs plus the queue): few areas at a time finish sooner than many half-done ones fighting for CI and the cluster. `FORZA=1` for a fix that unblocks the others. |
 | `statici.sh [worktree]` | CI's light Node checks (list read from `ci.yml`), in parallel, plus `rustfmt` on changed `.rs` and the theme check when the theme changed. Only reds. |
-| `invia.sh <wt> "<msg>" [body.md "<title>"]` | Commit and push with the repo's rules (message form, no trailers or signatures, no stray files, statics green); opens the PR below `FUB_MAX_PR`. When the push brings a new commit that touches the client, starts `prova.sh --relativi` on the cluster in background; the guard reports its outcome. With a PR body it also starts `rilettura.sh`. |
+| `invia.sh <wt> "<msg>" [body.md "<title>"]` | Commit and push with the repo's rules (message form, no trailers or signatures, no stray files, statics green); opens the PR below `FUB_MAX_PR`. When the push brings a new commit that touches the client, starts `prova.sh --relativi` on the cluster's light lane in background; the guard reports its outcome. With a PR body it also starts the per-PR checks the machine turns on (off by default, see `approva.sh`). |
 | `pr.sh` | One line per open PR: ok / pending / red counts, red names, draft, conflict, `PRONTA` when mine and all green, `LETTA` when approved, `aspetta #n` when it depends on another PR. |
 | `custode.sh [--prova]` | The guard, run in background (one per machine). Every 3 minutes, one GitHub call for all PRs; handles alone what has a sure rule (below); what needs judgement goes to the inbox (`casella.sh`) without waking the agent; it ends, waking the agent, only for the urgent (`main` red, disk, npm lock, main checkout stuck), and the urgent warnings of 10 minutes (`FUB_CUSTODE_RACCOLTA`) come out together. `--prova`: one round, prints what it would do. |
 | `casella.sh [--conta]` | The guard's inbox: the warnings that need judgement but can wait for the end of the agent's step (a real red with its error lines, a cluster test red, a real conflict, a green PR to read, the bot's photos). Prints them and moves them to `casella.letta`; `--conta` only counts. |
-| `approva.sh <pr \| branch> [--foto] [issue line]` | Marks the head commit as read (after `leggi.sh`, and `foto.sh` with `--foto`): the guard merges it once all green, also after clean merges of `main`. On a queued branch the mark passes to the PR the guard opens. Both a PR and a queued branch are refused until Gemini's second reading of the current diff is done (`rilettura.sh`; starts it if missing); `SENZA_RILETTURA=1` skips it, said in the report. |
-| `rilettura.sh [--stato] <branch>` | Gemini's second reading of the branch diff (no photos or theme derivatives), as a reviewer only: closed questions, findings with `file:line`, in background in a throwaway worktree; the outcome goes to the inbox. Each finding is checked in the code before fixing or discarding it. Keyed by the diff's patch-id, so clean merges of `main` keep it. `FUB_RILETTURA=0` turns it off. |
-| `app-vera.sh [--stato] <branch>` | For a branch that touches `apps/client/src` or `crates/fub-app`: on the cluster, in background, the release app of the branch and of its base on `main` (cached per commit), each with the real-app tour and the S1, S2, S6 scenarios; then the photos that change (before \| after \| difference, copied to `$FUB_LOG/app-vera-<branch>/`), lost tour steps, new page errors and numbers more than 1.25× worse. Outcome to the inbox. `approva.sh` waits for it (`SENZA_APP_VERA=1` with the cluster off, said in the report); `invia.sh` with a PR body starts it. `FUB_APP_VERA=0` turns it off. |
-| `simulatore.sh [--stato] <branch>` | For a branch that touches the client: on the cluster, in background, the Vite bench of the branch and of its base on `main` go through the same simulator comparison (the maintainer's script and simulator, outside the repo: `FUB_SIM`, `FUB_SIM_CMP`, optional `FUB_SIM_AREE` in the machine config), area by area in both lights; only the lines that differ between the two are reported (`+` a difference from the simulator the branch adds, `-` one it removes). Outcome to the inbox. `approva.sh` waits for it (`SENZA_SIMULATORE=1` to skip, said in the report); `invia.sh` starts it. Not configured → «non serve». |
+| `approva.sh <pr \| branch> [--foto] [--app-vera] [issue line]` | Marks the head commit as read (after `leggi.sh`, and `foto.sh` with `--foto`): the guard merges it once all green, also after clean merges of `main`. On a queued branch the mark passes to the PR the guard opens. With `--app-vera` (the PR that closes a UI area) it is refused until the real-app check of the current diff is done (`app-vera.sh`; starts it if missing). The second reading (`rilettura.sh`) and the full simulator comparison (`simulatore.sh`) are asked only when the machine turns them on (`FUB_RILETTURA=1`, `FUB_SIMULATORE=1`; `FUB_APP_VERA=1` asks the real-app check on every PR): off by default since 2026-12-15, because in three days of more than 200 runs the simulator found nothing and the real app flagged only tour photos that change by themselves, while they kept the cluster busy. `SENZA_*=1` skips one, said in the report. The narrow comparison of the area that changed (`cmp-area.mjs --diff`) stays part of every UI area. |
+| `rilettura.sh [--stato] <branch>` | Gemini's second reading of the branch diff (no photos or theme derivatives), as a reviewer only: closed questions, findings with `file:line`, in background in a throwaway worktree; the outcome goes to the inbox. Each finding is checked in the code before fixing or discarding it. Keyed by the diff's patch-id, so clean merges of `main` keep it. On only with `FUB_RILETTURA=1`. |
+| `app-vera.sh [--stato] <branch>` | For a branch that touches `apps/client/src` or `crates/fub-app`: on the cluster, in background, the release app of the branch and of its base on `main` (cached per commit), each with the real-app tour and the S1, S2, S6 scenarios; then the photos that change (before \| after \| difference, copied to `$FUB_LOG/app-vera-<branch>/`), lost tour steps, new page errors and numbers more than 1.25× worse. Outcome to the inbox. `approva.sh --app-vera` waits for it, once per UI area (`SENZA_APP_VERA=1` with the cluster off, said in the report); `FUB_APP_VERA=1` asks it on every PR. The tour and the scenarios take the «misura» lock, so the light lane does not disturb the timings. |
+| `simulatore.sh [--stato] <branch>` | For a branch that touches the client: on the cluster, in background, the Vite bench of the branch and of its base on `main` go through the same simulator comparison (the maintainer's script and simulator, outside the repo: `FUB_SIM`, `FUB_SIM_CMP`, optional `FUB_SIM_AREE` in the machine config), area by area in both lights; only the lines that differ between the two are reported (`+` a difference from the simulator the branch adds, `-` one it removes). Outcome to the inbox. On only with `FUB_SIMULATORE=1`: then `approva.sh` waits for it and `invia.sh` starts it. Not configured → «non serve». |
 | `dipende.sh <pr> <from-pr>...` | The PR waits for others (a red another PR fixes): the guard keeps quiet about it, then aligns it with `main` once they are merged. |
 | `coda.sh <branch> "<title>" <body.md> [--anche-in-pausa]` | Queues the PR of a pushed branch; the guard opens queued PRs in order when there is room (not during a pause unless flagged). `invia.sh` queues by itself at the limit. `coda.sh <branch> --primo` moves it to the front (a fix that unblocks other PRs). |
 | `aspetta.sh <pr>...` | Run in background: ends when the CI of one of the PRs finishes, then prints `pr.sh`. |
-| `sveglia.sh` | Run in background before ending a turn: ends, waking the agent, when the guard's inbox has notices (after collecting for `FUB_CUSTODE_RACCOLTA`, 10 min), when the guard stops, or after 8 hours. Local files only, one check a minute. The Stop hook blocks the end of a turn while the guard runs without a waiter. |
+| `sveglia.sh` | Run in background before ending a turn: ends, waking the agent, when the guard's inbox has notices (after collecting for `FUB_CUSTODE_RACCOLTA`, 10 min), when the guard stops, or after 8 hours. Local files only, one check a minute. Each wake-up leaves a telemetry line with its reason. The Stop hook blocks the end of a turn while the guard runs without a waiter. |
 | `rossi.sh <pr> [lines]` | For each red job: GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
 | `rilancia.sh <pr>` | Reruns the failed jobs of a finished run, once: a run already rerun must be understood instead. |
-| `prova.sh <branch> [--relativi \| vitest files]` | On the cluster: `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
-| `cl.sh <name> <script> [lines]` | Runs a script on the cluster under one lock, so heavy jobs queue instead of overlapping. |
+| `prova.sh <branch> [--relativi \| vitest files]` | On the cluster's light lane: `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
+| `cl.sh [--leggero] <name> <script> [lines]` | Runs a script on the cluster in one of two lanes, one job at a time each (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
 | `aggiorna-pc.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app on the cluster (the maintainer's Debian PC) on `main`: a user systemd timer builds and installs it into `~/.local` when `main` changes, under the same lock as `cl.sh`; no sudo. After each install the reactivity guard runs the real-app tour (`bench/webview/giro.mjs`) and the S1, S2, S6 WebView scenarios, compares them with the median of the last five `main` versions, measures again once when worse, and writes what stays worse (or a tour step lost, a new page error) to `~/.local/opt/fub/allarmi`, which the guard of this machine reads every 20 minutes; `FUB_GUARDIA=0` turns it off. |
 | `allinea.sh <branch>...` | Merges `origin/main` into each branch's worktree, regenerates theme derivatives (skin, sample sheets, `theme/author/README.md` and `contract.json`), pushes; a conflict only on bench baseline photos takes `main`'s (the robot reshoots them, the agent looks); stops on a real conflict. |
@@ -82,6 +85,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `termina.sh <pr> [issue line]` | `unisci.sh`, then open PRs and free disk for the report. |
 | `pulisci.sh [--via]` | Worktrees already merged and with their remote branch gone; lists them, removes them only with `--via`. |
 | `pausa.sh [on "reason" \| off]` | The maintainer paused new work: `nuovo.sh` refuses, `stato.sh` shows it. |
+| `telemetria.sh registra \| raccogli \| rapporto [days] \| breve \| giornaliero` | Passive watchers of the workflow (see «Telemetry»): records cluster jobs and wake-ups, collects CI runs, PRs, agent calls and `main`'s real-app timings, writes the report with «where to act». Never blocks or wakes anyone. |
 
 A typical task: `nuovo.sh` → work → `invia.sh` (with the PR body; queued at
 the limit) → `leggi.sh` on the final diff → `approva.sh` → next task. The guard,
@@ -125,7 +129,9 @@ output already holds the red job's error lines or the photos to look at:
   changed;
 - deletes old photos and logs from `$FUB_LOG` when its disk runs low, and
   removes merged worktrees (`pulisci.sh --via`, at most hourly) when the
-  repo's disk does.
+  repo's disk does;
+- once an hour starts `telemetria.sh giornaliero`, detached and niced: it
+  collects the telemetry and, after 7:00, writes the day's report once.
 
 It ends, waking the agent, on: a real red (with its error lines), a red early
 cluster test, a real conflict, a green PR still to read, bot photos to look at, `main` red for a
@@ -133,3 +139,60 @@ test that is not a known flaky one, a full disk, or after 8 hours. Every fact
 goes to `$FUB_STATO/eventi.log` (`~/.local/state/fub-strumenti`); the same
 warning never comes twice for the same commit. Variables:
 `FUB_CUSTODE_PASSO` (180 s), `FUB_CUSTODE_MAX` (8 h), `FUB_LOG_MIN_MB` (3000).
+
+## The cluster lanes
+
+`cl.sh` runs each job in one of two lanes, each one job at a time:
+
+- **heavy** (default): app builds, cargo, wide Playwright, the real-app check,
+  the simulator comparison, the `.deb`. It works in `FUB_CLUSTER_CLONE` and
+  shares its lock with `aggiorna-pc.sh`.
+- **light** (`--leggero`): `tsc`, a few Vitest files, one conformity map
+  (`prova.sh` uses it). It works in `FUB_CLUSTER_CLONE_LEGGERO`, a second
+  clone with its own `node_modules` (a hard-link copy of the shared ones,
+  remade when their lockfile changes, so Vite's cache is not shared), its
+  own `TMPDIR` and bench port 1451. It never runs cargo (the target belongs to
+  the heavy lane): a script that calls it, or names the heavy clone, is
+  refused. It waits while the real-app timings run (`flock` «misura» taken by
+  `app-vera.sh` and `aggiorna-pc.sh`), so a Vitest next to them does not
+  disturb them.
+
+Before, one lock served both: a 30-second `tsc` waited behind a 40-minute app
+build. Setting up the light clone once, on the cluster:
+
+```bash
+git clone -q ~/fub-cluster/Fub-release ~/fub-cluster/Fub-leggero
+git -C ~/fub-cluster/Fub-leggero remote set-url origin https://github.com/Fubeo/Fub.git
+```
+
+then `FUB_CLUSTER_CLONE_LEGGERO='~/fub-cluster/Fub-leggero'` in the machine
+config. Without it the light jobs go to the heavy lane.
+
+## Telemetry
+
+Passive watchers that measure how long each operation takes and what the
+automatic checks yield, to see where the workflow can go faster without losing
+quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
+(JSON lines), reports in `$FUB_LOG/telemetria-<date>.md`.
+
+- **Recorded as it happens:** each cluster job (`cl.sh`: name, lane, time
+  queued, time working, outcome) and each wake-up of the agent (`sveglia.sh`:
+  reason).
+- **Collected hourly by the guard** (`telemetria.sh giornaliero`): the
+  GitHub Actions runs (queue, duration, outcome, attempt, each job's time),
+  the closed PRs (hours open, CI runs, the bot's photo commits), the Claude
+  Code transcripts of the repo (calls and tokens a day, i.e. how much context
+  each call rereads), and `main`'s real-app timings (S1 typing, S2 note
+  switch, S6 start) that `aggiorna-pc.sh` measures on the cluster.
+- **Read from the guard's files:** how many runs of each automatic check found
+  something (simulator, real app, early cluster test), reruns of known flaky
+  tests, the notices to look at by kind, `main` reds.
+- **The report** (`telemetria.sh rapporto [days]`): cluster load per lane and
+  per job kind, CI time and cancellations, the slowest jobs, PR cycle, check
+  yield, quality (`main` reds, real reds, `main`'s timings) and the agent's
+  cost, then «Dove intervenire»: the lines over a threshold (CI cancelled by
+  new pushes, many runs per PR, long queues on a lane, a check that never
+  finds anything, a flaky test rerun three times, jobs over 25 minutes,
+  `main` red often, a large context per call, many wake-ups, `main` slower at
+  its last measure). `stato.sh --breve` shows three lines of the last 24
+  hours.

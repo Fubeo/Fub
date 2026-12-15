@@ -7,8 +7,10 @@
 
 import { createColorPicker, type ColorChoice } from "../../../../../kit/color/picker";
 import { createSegm } from "../../../../../kit/segm";
+import { animate } from "../../../../../moto";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import { formaConRiempimento } from "../../../motore/stile-forme";
+import { formaConRiempimento, strumentoConRiempimento } from "../../../motore/stile-forme";
+import { currentColorSheet, saveColorSheet } from "../../../preferences";
 import { t } from "../../../strings";
 import { drawPickerText } from "../../color-text";
 import { gesture } from "../../edit";
@@ -17,9 +19,73 @@ import { addSwatchOps, documentSwatches } from "../../swatches";
 import { coloriUsatiNelDisegno } from "../colori-usati";
 import type { EditorContext } from "../context";
 import type { Riempimento } from "../types";
+import { apriContagocce } from "./colore-contagocce";
 import { openFloatingSheet, type FloatingSheetHandle } from "./fogli";
 
-let freeExpanded = false;
+/// Le schede e le file a scelta: il rettangolo della scelta di ogni gruppo
+/// prima di rifare la scheda, per far scorrere la pastiglia da lì
+/// (`svcGlideFrom` di `svg-v28.js` 217–233, la molla `soft`).
+function glideFrom(host: HTMLElement): () => void {
+  const groups = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(".kit-color-tabs, .kit-color-seg")];
+  const was = new Map<string, DOMRect>();
+  for (const group of groups()) {
+    const pressed = group.querySelector<HTMLElement>(':scope > [aria-pressed="true"]');
+    if (pressed) was.set(group.getAttribute("aria-label") ?? "", pressed.getBoundingClientRect());
+  }
+  return () => {
+    for (const group of groups()) {
+      const before = was.get(group.getAttribute("aria-label") ?? "");
+      const pressed = group.querySelector<HTMLElement>(':scope > [aria-pressed="true"]');
+      if (!before || !pressed) continue;
+      const after = pressed.getBoundingClientRect();
+      const box = group.getBoundingClientRect();
+      if (Math.abs(after.left - before.left) < 1 || after.width === 0) continue;
+      const pill = group.ownerDocument.createElement("i");
+      pill.className = "kit-color-glide";
+      pill.setAttribute("aria-hidden", "true");
+      pill.style.left = `${after.left - box.left - group.clientLeft}px`;
+      pill.style.top = `${after.top - box.top - group.clientTop}px`;
+      pill.style.width = `${after.width}px`;
+      pill.style.height = `${after.height}px`;
+      group.prepend(pill);
+      group.classList.add("kit-color-gliding");
+      const motion = animate(pill, {
+        from: { x: before.left - after.left, scaleX: before.width / after.width },
+        spring: "soft",
+        whenReduced: "none",
+      });
+      void motion.finished.then(() => {
+        pill.remove();
+        if (!group.querySelector(":scope > .kit-color-glide")) group.classList.remove("kit-color-gliding");
+      });
+    }
+  };
+}
+
+/// Il campione «Riempimento e contorno» della barra che pulsa quando cambia
+/// (`svcFsPulse` di `svg-v28.js` 131–140, la molla `snap`): lo scambio fa
+/// passare i due quadrati uno al posto dell'altro, l'alternanza fa venire
+/// avanti quello che si colora. Si guarda al fotogramma dopo, quando la barra
+/// è ridisegnata.
+export function pulsaRiempimentoContorno(root: HTMLElement, how: "swap" | "fill" | "stroke", vita: Lifetime): void {
+  const view = root.ownerDocument.defaultView;
+  const run = (): void => {
+    for (const fill of root.querySelectorAll<HTMLElement>(".svz-fs-f")) {
+      const stroke = fill.nextElementSibling;
+      if (!(stroke instanceof HTMLElement)) continue;
+      if (how === "swap") {
+        animate(fill, { from: { x: 7, y: 7 }, spring: "snap", whenReduced: "none" });
+        animate(stroke, { from: { x: -7, y: -7 }, spring: "snap", whenReduced: "none" });
+      } else {
+        animate(how === "fill" ? fill : stroke, { from: { scale: 0.72 }, spring: "snap", whenReduced: "none" });
+      }
+    }
+  };
+  if (!view) return run();
+  // Il fotogramma dopo: la barra ha già i colori nuovi. Chi chiude la scheda prima lo toglie.
+  const fotogramma = view.requestAnimationFrame(run);
+  vita.add(() => view.cancelAnimationFrame(fotogramma));
+}
 
 function formatUses(fills: number, strokes: number): string {
   const parts: string[] = [];
@@ -42,6 +108,43 @@ function formatUses(fills: number, strokes: number): string {
 
 /// Apre la scheda del colore della cornice ancorata a `anchor` (o al centro della tavola).
 /// Esportata anche per «Altri colori…» del radiale (T18) e per la fila opzioni (T11).
+/// «+» Salva come campione: nel Completo col motore lo scrive `swatch.new`, come
+/// Risorse › Campioni (`completo/campioni-sezione.ts`), e il nome libero lo sceglie il
+/// motore; la scheda si rifà (`rifai`) quando il campione arriva nel modello. Senza
+/// motore, e nel Semplice, un campione di Fub (`addSwatchOps`) in un passo di annulla:
+/// il cambio parziale della decisione 0231.
+export function salvaCampione(
+  ctx: Pick<EditorContext, "engine" | "completoMotore" | "status" | "newIds" | "commit">,
+  colore: string,
+  completo: boolean,
+  vita: Lifetime,
+  rifai: () => void,
+): void {
+  const model = ctx.engine.model;
+  if (!model) return;
+  const nome = t("draw.cornice.color.swatch_default");
+  const motore = completo ? (ctx.completoMotore?.() ?? null) : null;
+  if (motore?.conMotore?.() && motore.eseguiComando) {
+    const prima = documentSwatches(model).length;
+    // Si ascolta finché il campione arriva, o finché la scheda si chiude.
+    const lifeAttesa = openLifetime();
+    vita.add(() => lifeAttesa.close());
+    const arrivato = (): void => {
+      const ora = ctx.engine.model;
+      if (!ora || documentSwatches(ora).length <= prima) return;
+      lifeAttesa.close();
+      rifai();
+    };
+    lifeAttesa.add(ctx.status.subscribe(arrivato));
+    motore.eseguiComando("swatch.new", { name: nome, color: colore });
+    return;
+  }
+  const ids = ctx.newIds();
+  const { ops } = addSwatchOps(model, colore, nome, () => ids.next("resource"));
+  ctx.commit({ name: t("draw.cornice.color.save_swatch") }, gesture(ops));
+  rifai();
+}
+
 export function apriColoreDelDisegno(
   ctx: EditorContext,
   anchor?: HTMLElement | null,
@@ -50,7 +153,9 @@ export function apriColoreDelDisegno(
   ctx.life.add(() => life.close());
   const doc = ctx.root.ownerDocument;
   const full = ctx.workspace === "full";
-  let target: "fill" | "stroke" = full && formaConRiempimento(ctx.tool) ? "fill" : "stroke";
+  // Lo strumento del motore, se in mano, conta più di quello di Fub.
+  const conRiempimento = (): boolean => strumentoConRiempimento(ctx.tool, ctx.motoreTool);
+  let target: "fill" | "stroke" = full && conRiempimento() ? "fill" : "stroke";
   let paintKind: "solid" | "linear" | "radial" = "solid";
 
   const hostWrap = doc.createElement("div");
@@ -89,6 +194,8 @@ export function apriColoreDelDisegno(
 
   let innerLife: Lifetime | null = null;
   const rebuild = () => {
+    const glide = hostWrap.isConnected ? glideFrom(hostWrap) : null;
+    const keep = hostWrap.parentElement?.scrollTop ?? 0;
     innerLife?.close();
     innerLife = openLifetime();
     life.add(() => innerLife?.close());
@@ -163,9 +270,13 @@ export function apriColoreDelDisegno(
             strokeColor: ctx.strokeNone ? "none" : ctx.style().color,
             fillLabel: t("draw.cornice.color.fill"),
             strokeLabel: t("draw.cornice.color.stroke"),
-            fillDisabled: !formaConRiempimento(ctx.tool),
+            fillDisabled: !conRiempimento(),
+            fillDisabledReason: t("draw.cornice.color.no_fill"),
             swapLabel: t("draw.cornice.color.swap"),
+            tastoAlterna: conRiempimento() ? t("draw.cornice.color.key_toggle") : undefined,
+            tastoScambia: t("draw.cornice.color.key_swap"),
             onTarget: (next) => {
+              if (next !== target) pulsaRiempimentoContorno(ctx.host, next, life);
               target = next;
               rebuild();
             },
@@ -189,6 +300,7 @@ export function apriColoreDelDisegno(
               ctx.strokeOpacity = oldFillOp;
               ctx.syncShapeFill?.();
               ctx.syncPenOptions();
+              pulsaRiempimentoContorno(ctx.host, "swap", life);
               rebuild();
             },
           }
@@ -202,6 +314,7 @@ export function apriColoreDelDisegno(
               linear: t("draw.cornice.color.type.linear"),
               radial: t("draw.cornice.color.type.radial"),
             },
+            nota: t("draw.cornice.color.type.note"),
             onChange: (next) => {
               paintKind = next;
               rebuild();
@@ -215,17 +328,7 @@ export function apriColoreDelDisegno(
               onAdd: () => {
                 const currentHex = effectiveColor();
                 if (!currentHex || currentHex === "none" || currentHex === "currentColor") return;
-                const liveModel = ctx.engine.model;
-                if (!liveModel) return;
-                const ids = ctx.newIds();
-                const { ops } = addSwatchOps(
-                  liveModel,
-                  currentHex,
-                  t("draw.cornice.color.swatch_default"),
-                  () => ids.next("resource"),
-                );
-                ctx.commit({ name: t("draw.cornice.color.save_swatch") }, gesture(ops));
-                rebuild();
+                salvaCampione(ctx, currentHex, full, life, rebuild);
               },
             }
           : undefined,
@@ -240,11 +343,28 @@ export function apriColoreDelDisegno(
         : undefined,
       piacere: {
         label: t("draw.cornice.color.free"),
-        expanded: freeExpanded,
+        expanded: currentColorSheet().open,
         onToggle: (on) => {
-          freeExpanded = on;
+          saveColorSheet({ open: on });
         },
       },
+      formato: {
+        value: currentColorSheet().format,
+        onChange: (format) => {
+          saveColorSheet({ format });
+        },
+      },
+      contagocce: {
+        tasti: t("draw.cornice.color.key_dropper"),
+        pick: () =>
+          apriContagocce(ctx, {
+            origin: hostWrap.querySelector<HTMLElement>(".kit-color-dropper") ?? hostWrap,
+            target: () => (full ? target : "stroke"),
+            hint: t("draw.cornice.color.pick_hint"),
+            nothing: t("draw.cornice.color.pick_nothing"),
+          }),
+      },
+      avvisoFuoriSchermo: t("draw.cornice.color.gamut_warn"),
       avvisoContrasto: {
         paperHex: isNight ? "#1b221e" : "#ffffff",
         active: target === "stroke",
@@ -322,9 +442,36 @@ export function apriColoreDelDisegno(
     }
 
     hostWrap.append(picker.element);
+    if (hostWrap.parentElement) hostWrap.parentElement.scrollTop = keep;
+    glide?.();
   };
 
   rebuild();
+
+  // I tasti della scheda (`svzColorPop` di `svg-v28.js` 361–369): X alterna
+  // Riempimento e Contorno, Maiusc X li scambia, I apre il contagocce (e il
+  // «Colore a piacere» che lo contiene). Nei campi si scrive.
+  life.listen(hostWrap, "keydown", (event) => {
+    const el = event.target;
+    if (el instanceof HTMLElement && el.closest("input, select, textarea")) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "x" && full && conRiempimento()) {
+      event.preventDefault();
+      event.stopPropagation();
+      const sel = event.shiftKey ? ".kit-color-swap" : `.kit-color-tab[data-target="${target === "fill" ? "stroke" : "fill"}"]`;
+      hostWrap.querySelector<HTMLButtonElement>(sel)?.click();
+      hostWrap.querySelector<HTMLElement>('.kit-color-tab[aria-pressed="true"]')?.focus({ preventScroll: true });
+      return;
+    }
+    if (key === "i" && !event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      const toggle = hostWrap.querySelector<HTMLButtonElement>(".kit-color-free-toggle");
+      if (toggle?.getAttribute("aria-expanded") === "false") toggle.click();
+      hostWrap.querySelector<HTMLButtonElement>(".kit-color-dropper")?.click();
+    }
+  });
 
   const sheet = openFloatingSheet({
     anchor: anchor ?? ctx.stage,

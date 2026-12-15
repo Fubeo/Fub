@@ -1,10 +1,12 @@
 /** L'anatomia del pezzo `skin/kit.css`. Le primitive di `src/kit/`. */
-import { S, SELECTABLE, type PartAnatomy } from "./types";
+import { REST, S, SELECTABLE, type PartAnatomy } from "./types";
 
 export const KIT: PartAnatomy = {
   part: "kit",
   layer: "cornice",
   components: [
+    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
+    { name: "sheet-width", layer: "cornice", states: REST, hooks: ["pane-editor"] },
     { name: "kit-popover", states: [S("rest"), S("focused")], hooks: ["kit-popover", "kit-hover-card"] },
     {
       name: "kit-dialog",

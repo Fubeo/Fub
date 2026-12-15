@@ -2,39 +2,7 @@
   "file": "docx/ostile-xml-malformato.docx",
   "sha256": "dc8efe579587e1b6f7ae1db6f564aa0c132908ade2436977284562b192b3f89b",
   "open": {
-    "readonly": "codec",
-    "projection": "4049e0908512b3b34660f128e2bef9f9cc42b9d3ae84bd2d4cd78b561857ca7c",
-    "blocks": 2,
-    "comments": 0
-  },
-  "preservation": [
-    "rich codec: inventory: xml of word/document.xml: ill-formed document: expected `</w:t>`, but `</w:body>` was found"
-  ],
-  "model": {
-    "outline": [],
-    "links": [],
-    "text": "5482b4b54621e38af2fa3e3c4b1d17560f4eda43ef1b173f18bb04a15ae9dded",
-    "words": 4
-  },
-  "export": {
-    "html": [],
-    "txt": [],
-    "latex": [],
-    "rtf": [],
-    "odt": [],
-    "wordxml": []
-  },
-  "edits": {
-    "E0": "readonly",
-    "E1": "readonly",
-    "E2": "readonly",
-    "E3": "readonly",
-    "E4": "readonly",
-    "E5": "readonly",
-    "E6": "readonly",
-    "E7": "readonly",
-    "E8": "readonly",
-    "E9": "readonly",
-    "E10": "readonly"
+    "error": "codec",
+    "message": "rich codec: malformed XML: malformed XML at byte 873: the end tag `w:body` does not match its start tag"
   }
 }

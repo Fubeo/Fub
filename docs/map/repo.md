@@ -49,7 +49,7 @@ prova sono nella tabella qui sotto.
 | il client | `apps/client/src/` | shell Scrittoio, editor, stato, tema, inchiostro caldo | `npm run typecheck && npm test` |
 | il seam del client | `apps/client/src/host/` | i tipi del confine, l'unica cucitura Tauri, l'host finto | `npx vitest run src/host` |
 | l'estensione | `apps/clipper/` | il clipper del browser (MV3, Firefox, Safari) | `node apps/clipper/smoke-headless.mjs` |
-| i motori e i dati di terzi | `vendor/` | WordCraft e GridCraft copiati, patch numerate, `UPSTREAM.md`; i dati a file singolo | `node tools/vendor-craft/vendor.mjs check`, `node tools/vendor-craft/provenienza.mjs check` |
+| i motori e i dati di terzi | `vendor/` | WordCraft, GridCraft, VectorCraft e craft-libs copiati, patch numerate, `UPSTREAM.md`; i dati a file singolo | `node tools/vendor-craft/vendor.mjs check`, `node tools/vendor-craft/provenienza.mjs check` |
 | le prove dei motori | `tools/motori-prova/` | le misure di K0: peso, RAM, tempi, librerie doppie | `node tools/motori-prova/misura.mjs --out DIR` |
 | la prova con Obsidian | `tools/prova-obsidian/`, `tests/fixtures/prova-obsidian-schede/` | una lavagna con l'inchiostro e lo script che confronta prima e dopo; il vault con ogni specie di scheda viva; i passi nei due `README.md` | `node --test tools/prova-obsidian/confronta.test.mjs`, `npx vitest run bench/prova-obsidian.test.ts` |
 | i componenti WASM | `esempi/` | un esempio per cosa da dimostrare, fuori dal workspace | li compila il test di `fub-wasm-host` |
@@ -111,9 +111,11 @@ parse (`crates/fub-kernel/tests/write_atomicity.rs`).
 
 | Motore | Dove | Chi lo usa |
 |---|---|---|
-| WordCraft v0.10.0 | `vendor/wordcraft/` (6 crate) | `fub-format-rich` e il correttore di `fub-features` |
+| WordCraft v0.21.0 | `vendor/wordcraft/` (5 crate, sopra craft-libs) | `fub-format-rich` |
 | GridCraft v0.11.1 | `vendor/gridcraft/` (10 crate) | `fub-format-xlsx` |
 | VectorCraft v0.20.0 | `vendor/vectorcraft/` (20 crate); le prove in `tools/motori-prova/vettori/` | `fub-disegno` |
+| craft-libs (revisione di WordCraft v0.21.0) | `vendor/craft-libs/` (31 crate: la chiusura di WordCraft v0.21.0, senza PDF né disegno delle pagine) | WordCraft (per `fub-format-rich`) e il correttore di `fub-features` (`craft-proof`) |
+| craft-i18n, dati delle lingue (revisione di WordCraft v0.21.0) | `vendor/craft-i18n/` (i file di dati, niente codice; `CRAFT_I18N_DIR` in `.cargo/config.toml`) | il correttore `craft-proof`, che li incorpora quando si compila |
 | PhotoCraft, LightCraft | `tools/motori-prova/foto/`, `luce/` | le prove di K7 e K8 |
 | PdfCraft | `tools/motori-prova/pdf/` | le prove; il client usa pdf.js (`editors/media/pdf-engine.ts`, vista in `editors/pdf/`) |
 

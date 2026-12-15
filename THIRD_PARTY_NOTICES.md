@@ -118,6 +118,18 @@ references», © WHATWG (Apple, Google, Mozilla, Microsoft),
 intatta, con URL, data e sha256, è in `vendor/whatwg-entities/`; la tabella
 derivata tiene soltanto i nomi con il `;` finale e i loro caratteri.
 
+## Caratteri gemelli dei documenti
+
+Carlito, Caladea, Liberation Sans, Liberation Serif e Liberation Mono, in
+`apps/client/public/fonts/documenti/`, sono distribuiti sotto la SIL Open Font
+License 1.1 e non sono modificati. Ogni famiglia ha accanto il suo testo di
+licenza (`OFL-Carlito.txt`, `OFL-Caladea.txt`, `OFL-Liberation.txt`);
+provenienza, versioni e impronte in `PROVENIENZA.md` della stessa cartella.
+
+- Copyright 2013 The Carlito Project Authors (https://github.com/googlefonts/carlito), with Reserved Font Name "Carlito".
+- Copyright 2012 The Caladea Project Authors (https://github.com/huertatipografica/Caladea).
+- Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine; Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
+
 ## Avvisi richiesti dalle dipendenze
 
 Le dipendenze dichiarate nei manifest non stanno in questo file, salvo quelle
@@ -126,8 +138,9 @@ l'eseguibile. Ognuna ha la sua eccezione in `deny.toml`, con il perché.
 
 ### jpeg-encoder
 
-`jpeg-encoder` 0.6 (`(MIT OR Apache-2.0) AND IJG`) scrive i JPEG del motore
-del disegno; lo porta `vectorcraft-render`. La trasformata discreta del coseno
+`jpeg-encoder` 0.7 (`(MIT OR Apache-2.0) AND IJG`) scrive i JPEG del motore
+del disegno e delle immagini dei documenti; lo portano `vectorcraft-render` e
+`craft-image-codecs`. La trasformata discreta del coseno
 deriva dal codice dell'Independent JPEG Group, passato da mozjpeg e
 libjpeg-turbo: i file `src/fdct.rs` e `src/avx2/fdct.rs` del crate. La
 licenza IJG chiede, a chi la usa in un programma, di riconoscerlo nella

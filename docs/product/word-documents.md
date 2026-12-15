@@ -393,8 +393,8 @@ nuova prende lo stile `Footnote` o `Endnote` del documento, se c'è.
 Un `.rtf`, un `.doc` o un `.dot` si aprono nella stessa superficie, sempre **in
 sola lettura**: si leggono, si cercano, compaiono nell'outline e passano dal
 correttore. Li legge un importatore di WordCraft, che porta testo, titoli,
-enfasi, elenchi, tabelle e link e lascia indietro il resto (note, commenti,
-caselle di testo, forme, gran parte degli stili). Riscrivere il file da lì
+enfasi, elenchi, tabelle e link (dal `.rtf` anche note e commenti) e lascia
+indietro il resto (caselle di testo, forme, gran parte degli stili). Riscrivere il file da lì
 perderebbe ciò che l'importatore non ha letto, quindi la superficie lo dice in
 testa e non scrive; un file nuovo di questi formati non si crea.
 

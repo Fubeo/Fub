@@ -177,6 +177,19 @@ function puntiDellaForma(tag: string, a: ReadonlyMap<string, string>): PuntoForm
 export const TAG_CON_I_PUNTI: ReadonlySet<string> = new Set(["path", "polyline", "polygon", "line", "rect", "circle", "ellipse"]);
 
 /// I punti di un tracciato scelto, nelle coordinate dell'oggetto.
+/// Un punto è morbido quando ha due maniglie in fila da parti opposte (il
+/// cerchio del prototipo, `q.k !== "corner"`): le due direzioni, normalizzate,
+/// quasi opposte.
+function morbido(punto: Punto): boolean {
+  if (punto.maniglie.length !== 2) return false;
+  const [a, b] = punto.maniglie as [Point, Point];
+  const ax = a[0] - punto.at[0], ay = a[1] - punto.at[1];
+  const bx = b[0] - punto.at[0], by = b[1] - punto.at[1];
+  const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+  if (la < 1e-9 || lb < 1e-9) return false;
+  return (ax * bx + ay * by) / (la * lb) < -0.999;
+}
+
 function puntiDi(tracciato: TracciatoScelto): Punto[] {
   const a = tracciato.attributi;
   switch (tracciato.tag) {
@@ -307,12 +320,12 @@ export function segniDeiPunti(
       contati += 1;
       const at = apply(tracciato.matrice, punto.at);
       const pieno = intero || suoi.some((s) => Math.hypot(s.at[0] - at[0], s.at[1] - at[1]) <= tolleranza);
-      quadratini.push({ kind: "anchor", x: at[0], y: at[1], filled: pieno });
+      quadratini.push({ kind: "anchor", x: at[0], y: at[1], filled: pieno, ...(morbido(punto) ? { smooth: true } : {}) });
       if (!pieno || (intero && !come.diretto)) continue;
       for (const m of punto.maniglie) {
         const dove = apply(tracciato.matrice, m);
         if (uguali(dove, at)) continue;
-        maniglie.push({ kind: "guide", from: at, to: dove, dashed: false });
+        maniglie.push({ kind: "stem", from: at, to: dove });
         maniglie.push({ kind: "control", x: dove[0], y: dove[1] });
       }
     }

@@ -73,6 +73,21 @@ una di una versione più nuova si mostra spenta, con il perché, e non si
 riscrive. Un salvataggio non cancella mai ciò che non legge
 (`apps/client/src/editors/spatial/tools/saved-workspaces.ts`).
 
+## La barra fluttuante
+
+Sulla scrivania gli strumenti stanno di serie nella **barra fluttuante**: in
+testata le schede (nel Completo «Disegna», «Forme e taglio», «Trasforma»,
+«Testo e vista»; nel Semplice «Disegna» e «Testo e aiuti»), la ricerca
+(`Ctrl+/`) e il menu ≡; sotto, il ripiano coi riquadri della scheda (per
+esempio «Selezione», «Disegno», «Forme base»), a caselle o a righe; di lato la
+barra dei preferiti, che la sua maniglia mette a sinistra, a destra o in
+basso, e che ricorda il posto per ciascuno spazio. Con ≡ › «Barra
+fluttuante» spento torna la colonna degli strumenti: la scelta vale per i
+disegni che si aprono dopo e anche per quello aperto. La colonna resta sempre
+nel foglio di annotazioni di un PDF, nella scheda di una nota e nel disegno
+dentro un documento, che stanno in un riquadro piccolo; quello che segue sulla
+colonna vale lì e con la barra spenta.
+
 ## Personalizza la barra
 
 Dal menu ≡, **Personalizza la barra…** apre l'elenco degli strumenti offerti,
@@ -101,7 +116,7 @@ parte da Completo, qualunque livello ci fosse prima.
 
 Una parte porta i suoi pulsanti e i suoi tasti. Completo le ha tutte; il
 Semplice ha gli stessi strumenti, i colori personalizzati, la vista ruotata
-coi gesti, le immagini dal vault, il pannello delle proprietà e la finestra
+coi gesti, la griglia, le immagini dal vault, il pannello delle proprietà e la finestra
 «Esporta». Ciascuna fa ciò che dice la sua sezione in [Disegni](drawing.md).
 Le parti dell'Esperto e quelle dello Standard che non sono rimaste se ne sono
 andate (decisione 0231): Lazo, Tavola, Contagocce, Sfumatura, Poligono,
@@ -114,15 +129,15 @@ ritaglio e le raccolte di forme.
 | Penna, Evidenziatore, Gomma, Rettangolo, Ellisse, Linea, Freccia | Semplice | lo strumento, col suo tasto (l'Evidenziatore con `Maiusc+P`) |
 | Testo | Semplice | lo strumento Testo (`T`), dopo le forme: un clic scrive «Testo» lì, lo sceglie e mette il fuoco nel campo «Testo» del pannello delle proprietà, dove si scrive; c'è anche senza il motore del disegno |
 | Colori personalizzati | Semplice | «Altro colore…» e l'anello del colore scelto |
-| Vista ruotata, gesti e menu radiale | Semplice | girare la vista (`4`, `6`, `5`, `Ctrl+Maiusc` con la rotella, due dita) e il pulsante dell'angolo; i tocchi di due e tre dita; il menu radiale (clic destro, tasto della penna, `Maiusc+F10`); «Penna e dita…» in «Pagina e griglia» |
+| Vista ruotata, gesti e menu radiale | Semplice | girare la vista (`4`, `6`, `5`, `Ctrl+Maiusc` con la rotella, due dita) e il pulsante dell'angolo; i tocchi di due e tre dita; il [menu radiale](drawing-radial.md) (clic destro, tasto della penna, `Maiusc+F10`); «Penna e dita…» in «Pagina e griglia» |
 | Immagini dal vault | Semplice | «Immagine dal vault…» (`Ctrl+I`) |
 | Pannello delle proprietà | Semplice | «Proprietà», il pannello accanto al foglio |
 | Finestra «Esporta» | Semplice | «Esporta…» apre la finestra con il disegno, la selezione o le tavole, i sei formati, la misura e l'anteprima ([Disegni, esportare](drawing-export.md)) |
 | Punte delle linee | Completo | nel pannello delle proprietà «Punta d’inizio» e «Punta di fine», in «Aspetto» ([Disegni, punte delle linee](drawing-tips.md)) |
 | Seleziona simili, isola i gruppi, blocca e nascondi | Completo | il menu «Selezione avanzata», anche col tasto destro e `Maiusc+F10`; il clic con `Ctrl` dentro i gruppi e i gruppi nell'albero; isolare un gruppo; bloccare e nascondere gli oggetti, coi segni dell'albero |
-| Duplica, raggruppa, ordina, allinea e distribuisci | Completo | questi comandi della barra «Disponi», coi loro tasti, e il suo campo «Opacità» |
+| Raggruppa, ordina, allinea e distribuisci | Completo | questi comandi della barra «Disponi», coi loro tasti, e il suo campo «Opacità»; Duplica (`Ctrl+D`) c'è nei due spazi, nel Semplice anche nella barretta ([Disegni, trasformare](drawing-transform.md)) |
 | Livelli | Completo | il pulsante «Livelli» e «Sposta in un livello»; scegliere oggetti rende corrente il loro livello; nell'albero i nomi, il filtro, le miniature e le righe da trascinare |
-| Pagina e griglia | Completo | la griglia, `#` e `%`, nel pulsante «Pagina e griglia» |
+| Pagina e griglia | Semplice | la griglia e il suo aggancio, `#` e `%`, nel pulsante «Pagina e griglia» |
 | Forme dal tratto | Completo | il tratto a penna tenuto fermo che diventa una forma, la sua casella in «Pagina e griglia», e «Rendi forma» nella barra «Disponi» |
 | Cronologia | Completo | il pulsante «Cronologia» e il suo pannello: i passi, i salti e i segni |
 | Verifica dell'accessibilità | Completo | il pulsante «Accessibilità» e il suo pannello: i problemi con le correzioni e l'ordine di lettura; la descrizione chiesta a ogni immagine che entra |

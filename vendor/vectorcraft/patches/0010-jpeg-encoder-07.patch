@@ -1,0 +1,29 @@
+Fub patch 0010-jpeg-encoder-07 (FUB-ONLY, until upstream moves to jpeg-encoder 0.7).
+
+Fub's workspace has a single jpeg-encoder, 0.7.1, the version craft-libs
+asks for since WordCraft 0.21. In 0.7 the JFIF density is a PixelDensity
+struct with a unit instead of the 0.6 Density enum: same bytes written,
+pixels per inch on both axes.
+
+diff --git a/crates/render/src/encode/jpeg.rs b/crates/render/src/encode/jpeg.rs
+index 596399c3e..12a7b71bb 100644
+--- a/crates/render/src/encode/jpeg.rs
++++ b/crates/render/src/encode/jpeg.rs
+@@ -5,7 +5,7 @@
+ 
+ use std::collections::HashMap;
+ 
+-use jpeg_encoder::{ColorType, Density, Encoder};
++use jpeg_encoder::{ColorType, Encoder, PixelDensity, PixelDensityUnit};
+ use vectorcraft_color::cms::{self, lab};
+ 
+ use crate::Rendered;
+@@ -135,7 +135,7 @@ pub fn encode(px: &[u8], width: u32, height: u32, quality: u8, ppi: Option<f64>,
+     let mut enc = Encoder::new(&mut buf, quality.clamp(1, 100));
+     if let Some(ppi) = ppi {
+         let d = ppi.round().clamp(1.0, u16::MAX as f64) as u16;
+-        enc.set_density(Density::Inch { x: d, y: d });
++        enc.set_density(PixelDensity { density: (d, d), unit: PixelDensityUnit::Inches });
+     }
+     match o.method {
+         Method::Baseline => {}

@@ -1243,29 +1243,25 @@ button.cm-fub-page-icon:focus-visible {
     margin: calc(-1 * var(--space-8)) -20px 0 -40px;
   }
 }
-@container sheet (max-width: 560px) {
-  .cm-fub-page-cover {
-    margin: calc(-1 * var(--space-8)) -20px 0 -40px;
-  }
+:where(.pane-editor[data-sotto~="560px"]) .cm-fub-page-cover {
+  margin: calc(-1 * var(--space-8)) -20px 0 -40px;
 }
-@container sheet (max-width: 480px) {
-  .cm-fub-page-cover {
-    height: 110px;
-    margin-right: -18px;
-    margin-left: -18px;
-  }
-  .cm-fub-page-title {
-    font-size: 31px;
-    line-height: 37px;
-  }
-  .cm-fub-page-prop {
-    grid-template-columns: minmax(0, 108px) minmax(0, 1fr);
-  }
-  /* Il margine del tocco coi Blocchi (sopra): la copertina resta da bordo a
-     bordo. */
-  .cm-editor.cm-fub-blocks-touch .cm-fub-page-cover {
-    margin-left: -40px;
-  }
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-cover {
+  height: 110px;
+  margin-right: -18px;
+  margin-left: -18px;
+}
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-title {
+  font-size: 31px;
+  line-height: 37px;
+}
+:where(.pane-editor[data-sotto~="480px"]) .cm-fub-page-prop {
+  grid-template-columns: minmax(0, 108px) minmax(0, 1fr);
+}
+/* Il margine del tocco coi Blocchi (sopra): la copertina resta da bordo a
+   bordo. */
+:where(.pane-editor[data-sotto~="480px"]) .cm-editor.cm-fub-blocks-touch .cm-fub-page-cover {
+  margin-left: -40px;
 }
 /* Il segno della scelta in vigore nel menu «…» della pagina. */
 .cm-fub-block-menu .cm-fub-page-check {

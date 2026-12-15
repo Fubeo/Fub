@@ -532,6 +532,9 @@ export function mountLauncher(lifetime: Lifetime): Launcher {
     };
 
     const drawRow = (row: Row, cell: HTMLElement): void => {
+      // Che riga è: chi prova il lanciatore (il banco WebView) distingue una
+      // nota trovata dalla riga che la crea, che ne contiene lo stesso nome.
+      cell.dataset.kind = row.kind;
       if (row.kind === "group") {
         // L'intestazione di un gruppo: non si sceglie, le frecce la saltano, e
         // non è un'opzione. Il ruolo `presentation` la lascia fuori dall'elenco

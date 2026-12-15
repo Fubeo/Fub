@@ -1,0 +1,163 @@
+Fub: le dipendenze che Fub ha già, alle versioni di Fub, perché il grafo di fub-app
+non porti una seconda copia della stessa libreria (`librerie_doppie` in
+docs/reference/budgets.json): `base64` 0.22 invece di 0.23, `miniz_oxide` 0.8
+invece di 0.9, `sha1` 0.11 anche in craft-xls, `brotli-decompressor` 5 invece
+di 6, e `flate2` 1.1.9 con il backend Rust (`rust_backend`) invece di zlib-rs
+in craft-image-codecs. Le API usate sono le stesse; i test della copia lo
+controllano. Il backend Rust legge un flusso zlib tagliato dentro la somma
+Adler-32 finale senza errore, dove zlib-rs lo rifiuta: i dati profondi EXR
+(ZIPS) controllano la somma da sé, con l'`adler32` del PNG.
+diff --git a/crates/doc-binary/Cargo.toml b/crates/doc-binary/Cargo.toml
+index 83f592082d..102ed722d7 100644
+--- a/crates/doc-binary/Cargo.toml
++++ b/crates/doc-binary/Cargo.toml
+@@ -19,7 +19,7 @@ chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+ image = { version = "0.25", default-features = false, features = ["png", "bmp"] }
+ log = "0.4"
+ md4 = "0.11"
+-miniz_oxide = "0.9"
++miniz_oxide = "0.8"
+ thiserror = { workspace = true }
+ 
+ [dev-dependencies]
+diff --git a/crates/docx/Cargo.toml b/crates/docx/Cargo.toml
+index 4da7f60729..a4af307214 100644
+--- a/crates/docx/Cargo.toml
++++ b/crates/docx/Cargo.toml
+@@ -17,7 +17,7 @@ craft-offcrypto = { workspace = true }
+ craft-opc = { workspace = true }
+ craft-wordmodel = { workspace = true }
+ craft-xml = { workspace = true }
+-base64 = "0.23"
++base64 = "0.22"
+ chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+ log = "0.4"
+ # The streaming readers of the Flat OPC file and of kept parts (not yet on craft-xml's pull reader).
+diff --git a/crates/image-codecs/Cargo.toml b/crates/image-codecs/Cargo.toml
+index e88d22e631..89a2024d56 100644
+--- a/crates/image-codecs/Cargo.toml
++++ b/crates/image-codecs/Cargo.toml
+@@ -50,7 +50,7 @@ tiff = { version = "0.11", default-features = false, features = ["deflate", "fax
+ exr = { version = "1.73", default-features = false, optional = true }
+ half = "2"
+ serde_json = { workspace = true }
+-flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs", "runtime_detection"] }
++flate2 = { version = "1.1.9", default-features = false, features = ["rust_backend"] }
+ image-webp = { version = "0.2", optional = true }
+ zune-jpeg = "0.5"
+ zune-core = "0.5"
+diff --git a/crates/image-codecs/src/codecs/deep_exr.rs b/crates/image-codecs/src/codecs/deep_exr.rs
+index 6347378160..a64574ff95 100644
+--- a/crates/image-codecs/src/codecs/deep_exr.rs
++++ b/crates/image-codecs/src/codecs/deep_exr.rs
+@@ -215,6 +215,13 @@ fn decompress(compression: Compression, packed: &[u8], expected: usize, what: &s
+             if out.len() != expected {
+                 return Err(err(format!("{what}: zlib data expands to {} bytes, expected {expected}", out.len())));
+             }
++            // The Adler-32 trailer, checked here: not every flate2 backend refuses a stream cut
++            // inside it (the pure Rust one reads the data and stops at the end of the input).
++            let end = usize::try_from(zlib.total_in()).map_err(|_| malformed())?;
++            let trailer = end.checked_sub(4).and_then(|start| packed.get(start..end)).ok_or_else(malformed)?;
++            if u32::from_be_bytes(trailer.try_into().map_err(|_| malformed())?) != super::png::adler32(1, &out) {
++                return Err(malformed());
++            }
+             differences_to_samples(&mut out);
+             interleave_byte_blocks(&mut out)?;
+             Ok(out)
+diff --git a/crates/image-codecs/src/codecs/png.rs b/crates/image-codecs/src/codecs/png.rs
+index c0ee757af1..c03ac111c9 100644
+--- a/crates/image-codecs/src/codecs/png.rs
++++ b/crates/image-codecs/src/codecs/png.rs
+@@ -1833,7 +1833,7 @@ fn filter_row(row: &[u8], prev: Option<&[u8]>, bpp: usize, scratch: &mut [u8], o
+ 
+ const ADLER_MOD: u32 = 65_521;
+ 
+-fn adler32(start: u32, data: &[u8]) -> u32 {
++pub(crate) fn adler32(start: u32, data: &[u8]) -> u32 {
+     let (mut a, mut b) = (start & 0xffff, start >> 16);
+     for chunk in data.chunks(5552) {
+         for &x in chunk {
+diff --git a/crates/metadata/Cargo.toml b/crates/metadata/Cargo.toml
+index 28764c0411..6cba9769b1 100644
+--- a/crates/metadata/Cargo.toml
++++ b/crates/metadata/Cargo.toml
+@@ -16,7 +16,7 @@ serde = { workspace = true }
+ quick-xml = "0.41"
+ chrono = { workspace = true }
+ # JPEG XL `brob` metadata boxes
+-brotli-decompressor = { version = "6", default-features = false, features = ["std"] }
++brotli-decompressor = { version = "5", default-features = false, features = ["std"] }
+ 
+ [dev-dependencies]
+ proptest = { workspace = true }
+diff --git a/crates/odf/Cargo.toml b/crates/odf/Cargo.toml
+index 9d1b02c85a..f53b693209 100644
+--- a/crates/odf/Cargo.toml
++++ b/crates/odf/Cargo.toml
+@@ -16,7 +16,7 @@ thiserror = { workspace = true }
+ # `test-support`: `zip_guard::zip64_entry_count_sample` is public here.
+ craft-zip = { workspace = true, features = ["test-support"] }
+ flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+-base64 = "0.23"
++base64 = "0.22"
+ # Password-protected packages (ODF 1.3 Part 2 section 3.4): AES-256-CBC, SHA-1/SHA-256, PBKDF2
+ # (HMAC-SHA-1).
+ aes = "0.9"
+diff --git a/crates/offcrypto/Cargo.toml b/crates/offcrypto/Cargo.toml
+index 8da7f07d35..5f51d39a7d 100644
+--- a/crates/offcrypto/Cargo.toml
++++ b/crates/offcrypto/Cargo.toml
+@@ -14,7 +14,7 @@ workspace = true
+ craft-cfb = { workspace = true }
+ craft-xml = { workspace = true }
+ thiserror = { workspace = true }
+-base64 = "0.23"
++base64 = "0.22"
+ aes = "0.9"
+ sha1 = "0.11"
+ sha2 = "0.11"
+diff --git a/crates/proof/Cargo.toml b/crates/proof/Cargo.toml
+index 632016f4ff..9490f64d21 100644
+--- a/crates/proof/Cargo.toml
++++ b/crates/proof/Cargo.toml
+@@ -13,7 +13,7 @@ workspace = true
+ 
+ [dependencies]
+ log = "0.4"
+-miniz_oxide = "0.9"
++miniz_oxide = "0.8"
+ toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+ unicode-normalization = "0.1"
+ 
+diff --git a/crates/wordmodel/Cargo.toml b/crates/wordmodel/Cargo.toml
+index 200cd1653f..5f3f68c59d 100644
+--- a/crates/wordmodel/Cargo.toml
++++ b/crates/wordmodel/Cargo.toml
+@@ -18,7 +18,7 @@ test-support = []
+ # The equation tree and its forms (math, math_latex, math_linear, math_symbols, math_tree), with
+ # symbol_fonts and Rgb, re-exported here under the paths they had.
+ craft-math = { workspace = true }
+-base64 = "0.23"
++base64 = "0.22"
+ log = "0.4"
+ serde = { version = "1", features = ["derive", "rc"] }
+ serde_json = { version = "1", features = ["float_roundtrip"] }
+diff --git a/crates/xls/Cargo.toml b/crates/xls/Cargo.toml
+index b3df21cfce..ad3c5ade9c 100644
+--- a/crates/xls/Cargo.toml
++++ b/crates/xls/Cargo.toml
+@@ -19,11 +19,11 @@ craft-cfb = { workspace = true }
+ craft-sheet = { workspace = true }
+ # RC4 and RC4 CryptoAPI encryption ([MS-OFFCRYPTO] 2.3.5, 2.3.6).
+ md5 = { workspace = true }
+-sha1 = { version = "0.10", default-features = false }
++sha1 = { version = "0.11", default-features = false }
+ # zlib-wrapped metafiles in the drawing group.
+-miniz_oxide = "0.9"
++miniz_oxide = "0.8"
+ thiserror = { workspace = true }
+ 
+ [dev-dependencies]
+ craft-xls = { path = ".", features = ["test-support"] }
+-miniz_oxide = "0.9"
++miniz_oxide = "0.8"

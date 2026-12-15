@@ -339,12 +339,10 @@
 .markdown-rendered .fub-column > :last-child {
   margin-bottom: 0;
 }
-@container sheet (max-width: 700px) {
-  .markdown-rendered .fub-columns,
-  .markdown-rendered .fub-columns[data-columns="3"],
-  .markdown-rendered .fub-columns[data-columns="4"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns,
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns[data-columns="3"],
+:where(.pane-editor[data-sotto~="700px"]) .markdown-rendered .fub-columns[data-columns="4"] {
+  grid-template-columns: minmax(0, 1fr);
 }
 .cm-editor .cm-content .cm-fub-column-label {
   color: var(--doc-gutter-fg);

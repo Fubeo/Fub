@@ -5,6 +5,8 @@ export const BASE_BAR: PartAnatomy = {
   part: "base-bar",
   layer: "cornice",
   components: [
+    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
+    { name: "sheet-width", layer: "cornice", states: REST, hooks: ["pane-editor"] },
     // L'editor di testo che sta sotto a tutte le superfici: sono classi di
     // CodeMirror, e la pelle le veste tutte — il tema dell'editor
     // (`editors/text/theme.ts`) non porta colori (issue #242).

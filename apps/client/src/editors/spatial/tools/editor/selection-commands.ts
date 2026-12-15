@@ -46,8 +46,14 @@ export interface SelectionCommandsContext {
   /// (`flagged`), in un passo, poi la selezione. Il Disegno completo lo usa
   /// per le sue voci di ≡ › Oggetto.
   unflagAll: (flag: Flag) => void;
+  /// Quanti oggetti «Sblocca tutto» e «Mostra tutto» troverebbero adesso; zero
+  /// se il disegno non si cambia (il «+» mostra le sue azioni solo se ce ne sono).
+  flaggedCounts: () => { readonly locked: number; readonly hidden: number };
   toggleRow: (key: string, flag: Flag) => void;
   selectionItems: () => MenuItem[];
+  /// Le stesse voci divise per il posto dove abitano, coi nomi delle sezioni:
+  /// il foglio «Tutto per questa scelta» del Design (T15).
+  selectionGroups: () => { readonly title: string; readonly items: readonly MenuItem[] }[];
   /// Sceglie gli oggetti simili a quelli scelti, per uno o più criteri
   /// insieme (`SAME`: «Scegli quelli uguali» del Design).
   selectSimilar: (by: Likeness | readonly Likeness[]) => void;
@@ -162,6 +168,10 @@ export function installSelectionCommands(ctx: EditorContext): void {
     }
   };
   ctx.unflagAll = unflagAll;
+  ctx.flaggedCounts = () => {
+    const model = ctx.engine.model;
+    return has("selection") && editable() && model !== null ? countFlagged(model) : { locked: 0, hidden: 0 };
+  };
 
   /// Un segno dell'albero, o Ctrl+Maiusc+L e H sulla sua riga attiva: blocca
   /// o sblocca, nasconde o mostra il livello o l'oggetto di chiave `key`. La
@@ -298,6 +308,18 @@ export function installSelectionCommands(ctx: EditorContext): void {
     ];
   };
   ctx.selectionItems = selectionItems;
+
+  ctx.selectionGroups = () => {
+    const parts = selectionParts();
+    return [
+      { title: t("draw.design.allfor.clipboard"), items: parts.clipboard },
+      { title: t("draw.design.allfor.styles"), items: parts.styles },
+      { title: t("draw.design.allfor.select"), items: [parts.selectAllItem, parts.invert, ...parts.similar] },
+      { title: t("draw.design.allfor.name"), items: parts.rename },
+      { title: t("draw.design.allfor.flags"), items: [...parts.flags, ...parts.unflags] },
+      { title: t("draw.design.allfor.isolate"), items: parts.isolate },
+    ].filter((group) => group.items.length > 0);
+  };
 
   /// Le voci per disporre ciò che è scelto, come nel simulatore: duplicare ed
   /// eliminare, l'ordine e l'allineamento in un sottomenu, raggruppare, o

@@ -35,6 +35,26 @@ describe("segniComeForma", () => {
     expect(JSON.stringify(forma)).not.toMatch(/#[0-9a-f]{3,6}/i);
   });
 
+  it("una guida sensibile del motore: la riga 8 px più lunga, le crocette ai capi e il punto d'aggancio", () => {
+    const segni: DrawingOverlay[] = [
+      { kind: "line", a: [10, 0], b: [10, 100], role: "guide", dashed: false },
+      { kind: "anchor", at: [10, 50], role: "guide", filled: false, size: 6 },
+      { kind: "line", a: [0, 0], b: [5, 5], role: "selection", dashed: false },
+    ];
+    const forma = segniComeForma(segni, 2)!;
+    const figli = forma.children as { tag: string; attrs: Record<string, string> }[];
+    const classi = figli.map((f) => f.attrs.class);
+    expect(classi.filter((c) => c === "draw-engine-guide").length).toBe(1);
+    expect(classi.filter((c) => c === "draw-engine-gx").length).toBe(2);
+    expect(classi).toContain("draw-engine-snapdot");
+    // A zoom 2, 8 px di schermo sono 4 unità di scena oltre ogni capo.
+    expect(figli.find((f) => f.attrs.class === "draw-engine-guide")!.attrs.d).toBe("M10 -4 L10 104");
+    // Il punto d'aggancio è un cerchio vuoto di 4,5 px, non il quadratino.
+    expect(figli.find((f) => f.attrs.class === "draw-engine-snapdot")!.attrs).toEqual(expect.objectContaining({ r: "2.25", cx: "10", cy: "50" }));
+    // Una riga che non è una guida resta la riga del motore.
+    expect(classi).toContain("draw-engine-line");
+  });
+
   it("le scritte del motore si vedono: misura, etichetta, distanza con la sua linea, evidenziazione e campione", () => {
     const segni: DrawingOverlay[] = [
       { kind: "measure", at: [5, 6], text: "L: 10 px" },

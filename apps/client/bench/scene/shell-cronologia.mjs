@@ -70,7 +70,7 @@ export const S_CRONOLOGIA = [
     viewport: NOTE_NARROW,
     prepare: async (page) => {
       // Due fogli affiancati portano il riquadro a fuoco sotto i 560 px
-      // (`@container pane (max-width: 560px)`), accorciando la banda.
+      // (`.pane[data-sotto~="560px"]`), accorciando la banda.
       await page.keyboard.press("Control+Backslash");
       await page.waitForSelector('#panes[data-n="2"] .pane-divider');
       await openVersionPreview(page);
