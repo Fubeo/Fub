@@ -86,5 +86,39 @@ export const PEZZI = [...pezzi("radiale-semplice"), ...pezzi("radiale-completo")
 
 // Lo stato a 390 px del piano manca: vedi `TELEFONO` in `disegno-cornice/comuni.mjs`.
 export const DA_COPRIRE = [];
-export const ANIMAZIONI = [];
+/// La scelta di una voce dell'anello di dentro (T21): la bolla che corre e scoppia,
+/// l'immagine ferma che esce e la pillola col nome (`svrPicked`, `svrClose` con
+/// scelta, `svrFlash`; svg-v28.js 626–705). La voce è la casella a destra (`e`), uno
+/// strumento: Annulla in alto è spento finché non c'è niente da annullare.
+export const ANIMAZIONI = [
+  {
+    id: "scelta.dentro",
+    stati: ["chiaro-1280", "scuro-1280"],
+    prototipo: {
+      prepara: (page) => apriRadialeNelPrototipo(page, "simple"),
+      // Con la tastiera: le voci del prototipo stanno sotto la tavola per il puntatore
+      // (lo sceglie l'angolo, `svrHot`), e un clic sopra colpisce la tavola.
+      gesto: async (page) => {
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.press("Enter");
+      },
+      attende: ".svr-flash",
+    },
+    app: {
+      scena: "draw-open",
+      prepara: (page) => apriRadialeNellApp(page, "simple"),
+      gesto: async (page) => {
+        await page.focus('.draw-radial [data-direction="e"]');
+        await page.keyboard.press("Enter");
+      },
+      attende: ".draw-radial-flash",
+    },
+    elementi: [
+      { id: "bolla", moti: ["pieno"], prototipo: ".svr-keep .svr-bub", app: ".draw-radial-keep .draw-radial-bub", proprieta: ["geometria", "opacity"] },
+      { id: "bagliore", moti: ["pieno"], prototipo: ".svr-keep .svr-bloom", app: ".draw-radial-keep .draw-radial-bloom", proprieta: ["geometria", "opacity"] },
+      { id: "immagine", moti: ["pieno"], prototipo: ".svr-at.svr-ghost:not(.svr-keep)", app: ".draw-radial-ghost", proprieta: ["opacity"] },
+      { id: "pillola", prototipo: ".svr-flash", app: ".draw-radial-flash", proprieta: ["geometria", "opacity"] },
+    ],
+  },
+];
 export const DA_COPRIRE_ANIMAZIONI = [];
