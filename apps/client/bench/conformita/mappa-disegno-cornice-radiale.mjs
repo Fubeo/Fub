@@ -114,9 +114,9 @@ export const ANIMAZIONI = [
       attende: ".draw-radial-flash",
     },
     elementi: [
-      { id: "bolla", prototipo: ".svr-keep .svr-bub", app: ".draw-radial-keep .draw-radial-bub", proprieta: ["geometria", "opacity"] },
-      { id: "bagliore", prototipo: ".svr-keep .svr-bloom", app: ".draw-radial-keep .draw-radial-bloom", proprieta: ["geometria", "opacity"] },
-      { id: "immagine", prototipo: ".svr-at.svr-ghost:not(.svr-keep)", app: ".draw-radial-ghost", proprieta: ["opacity"] },
+      { id: "bolla", moti: ["pieno"], prototipo: ".svr-keep .svr-bub", app: ".draw-radial-keep .draw-radial-bub", proprieta: ["geometria", "opacity"] },
+      { id: "bagliore", moti: ["pieno"], prototipo: ".svr-keep .svr-bloom", app: ".draw-radial-keep .draw-radial-bloom", proprieta: ["geometria", "opacity"] },
+      { id: "immagine", moti: ["pieno"], prototipo: ".svr-at.svr-ghost:not(.svr-keep)", app: ".draw-radial-ghost", proprieta: ["opacity"] },
       { id: "pillola", prototipo: ".svr-flash", app: ".draw-radial-flash", proprieta: ["geometria", "opacity"] },
     ],
   },
