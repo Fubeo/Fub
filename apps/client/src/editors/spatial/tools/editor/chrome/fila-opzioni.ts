@@ -484,8 +484,11 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     });
   };
   let osservata: HTMLElement | null = null;
-  const misure = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(presto);
-  const attributi = typeof MutationObserver === "undefined" ? null : new MutationObserver(presto);
+  // Senza osservatori (un DOM di prova) la fila si rimette solo con `sync`; `chiudi` li stacca.
+  let misure: ResizeObserver | null = null;
+  if (typeof ResizeObserver !== "undefined") misure = new ResizeObserver(presto);
+  let attributi: MutationObserver | null = null;
+  if (typeof MutationObserver !== "undefined") attributi = new MutationObserver(presto);
   const segui = (): void => {
     const dock = barra();
     if (dock === osservata) return;
@@ -499,7 +502,8 @@ export function createToolOptionsRow(deps: ToolOptionsRowDeps): ToolOptionsRowHa
     }
     presto();
   };
-  const figli = typeof MutationObserver === "undefined" ? null : new MutationObserver(segui);
+  let figli: MutationObserver | null = null;
+  if (typeof MutationObserver !== "undefined") figli = new MutationObserver(segui);
   figli?.observe(host, { childList: true });
   misure?.observe(host);
   misure?.observe(el);

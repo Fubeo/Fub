@@ -20,6 +20,9 @@
   border-radius: 14px;
   background: var(--sheet);
   box-shadow: var(--shadow-pop, var(--shadow-3));
+  /* Il testo dei pulsanti che la fila ospita (il punto, T12) a 12 px come nel
+     prototipo: fuori dalla barra a schede non eredita più il suo `--text-sm`. */
+  font-size: var(--text-sm);
 }
 .draw-opzioni[data-fold] {
   padding: 4px;
