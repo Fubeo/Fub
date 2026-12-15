@@ -368,6 +368,9 @@ export interface DrawEditorOptions {
   readonly onExport?: (ask?: ExportAsk) => void;
   /// Mostra o nasconde l'ispettore di chi ospita l'editor (Tab del Completo).
   readonly onToggleInspector?: () => void;
+  /// «Sorgente accanto» nella barra in alto: il testo del file in un riquadro a
+  /// destra. Senza, il pulsante non c'è.
+  readonly onSourceBeside?: () => void;
   /// Il motore del disegno (K5): con lui Selezione, Rettangolo, Ellisse,
   /// Linea e Freccia chiedono a lui che cosa fare (`motore/gesti.ts`).
   /// Senza, o finché non c'è, gli strumenti fanno da sé, come sempre. Il
