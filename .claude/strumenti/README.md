@@ -85,7 +85,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `termina.sh <pr> [issue line]` | `unisci.sh`, then open PRs and free disk for the report. |
 | `pulisci.sh [--via]` | Worktrees already merged and with their remote branch gone; lists them, removes them only with `--via`. |
 | `pausa.sh [on "reason" \| off]` | The maintainer paused new work: `nuovo.sh` refuses, `stato.sh` shows it. |
-| `telemetria.sh registra \| raccogli \| rapporto [days] \| breve \| giornaliero` | Passive watchers of the workflow (see «Telemetry»): records cluster jobs and wake-ups, collects CI runs, PRs, agent calls and `main`'s real-app timings, writes the report with «where to act». Never blocks or wakes anyone. |
+| `telemetria.sh registra \| raccogli \| rapporto [days] \| breve \| giornaliero` | Passive watchers of the workflow (see «Telemetry»): records cluster jobs and wake-ups, collects CI runs, red jobs, PRs, agent calls and `main`'s real-app timings, writes the report with «where to act». Never blocks or wakes anyone. |
 
 A typical task: `nuovo.sh` → work → `invia.sh` (with the PR body; queued at
 the limit) → `leggi.sh` on the final diff → `approva.sh` → next task. The guard,
@@ -176,11 +176,18 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
 (JSON lines), reports in `$FUB_LOG/telemetria-<date>.md`.
 
 - **Recorded as it happens:** each cluster job (`cl.sh`: name, lane, time
-  queued, time working, outcome) and each wake-up of the agent (`sveglia.sh`:
-  reason).
+  queued, time working, outcome), each wake-up of the agent (`sveglia.sh`:
+  reason), and in `eventi.log` a branch put in the queue (`coda.sh`: «in coda
+  <branch>») and a PR read and approved (`approva.sh`: «letta #N»).
 - **Collected hourly by the guard** (`telemetria.sh giornaliero`): the
-  GitHub Actions runs (queue, duration, outcome, attempt, each job's time),
-  the closed PRs (hours open, CI runs, the bot's photo commits), the Claude
+  GitHub Actions runs (queue, duration, outcome, attempt, each job's time, and
+  the steps of jobs of 10 minutes or more), the red ledger (`rossi.jsonl`:
+  for each failed CI job, the red tests read from its log: nextest and cargo
+  test, Vitest, Playwright, the motion, visual and a11y benches, the large
+  benches, conformity pieces, `tsc`, rustfmt, doc size; else the first error
+  line with numbers masked, else the failed step; at most 40 logs per
+  collection), the closed PRs (hours open, CI runs, the bot's photo commits,
+  merge commit, changed files), the Claude
   Code transcripts of the repo (calls and tokens a day, i.e. how much context
   each call rereads), `main`'s real-app timings (S1 typing, S2 note
   switch, S6 start) that `aggiorna-pc.sh` measures on the cluster, and the
@@ -192,9 +199,21 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   something (simulator, real app, early cluster test), reruns of known flaky
   tests, the notices to look at by kind, `main` reds.
 - **The report** (`telemetria.sh rapporto [days]`): cluster load per lane and
-  per job kind, CI time and cancellations, the slowest jobs, PR cycle, check
-  yield, quality (`main` reds, real reds, `main`'s timings) and the agent's
-  cost, then «Dove intervenire»: the lines over a threshold (CI cancelled by
+  per job kind, CI time and cancellations, the slowest jobs and the slowest
+  steps inside them, the reds (how many were at random: the same job passed
+  on the same commit, the minutes of jobs to redo, which are in
+  `instabili.txt`, which tests are red on several branches), PR cycle and
+  where a merged PR's time goes (queued before opening, then minute by minute:
+  CI running, waiting for the agent from a DA VEDERE notice to its answer,
+  the rest), check yield, quality (`main` reds, real reds, `main`'s timings,
+  escaped defects: `main` red not at random at a PR's merge commit, and a
+  fix or revert merged within 7 days touching the same non-generated files,
+  against the window before) and the agent's cost, then «Dove intervenire»:
+  the lines over a threshold (a test red at random twice and not in
+  `instabili.txt`, a test red on three branches, random reds costing more than
+  90 minutes of jobs a day, steps over 10 minutes, PRs waiting on the agent
+  over 25% of their open time or on nothing over 40%, `main` red right after a
+  merge, more than 30% of merged PRs fixed within 7 days, CI cancelled by
   new pushes, many runs per PR, long queues on a lane, a check that never
   finds anything, a flaky test rerun three times, jobs over 25 minutes,
   `main` red often, a large context per call, many wake-ups, `main` slower at

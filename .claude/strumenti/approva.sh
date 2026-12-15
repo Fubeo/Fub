@@ -69,6 +69,7 @@ if [[ $x =~ ^[0-9]+$ ]]; then
   fi
   controlli "$ramo" "#$x" || exit 1
   printf '%s %s\n%s\n' "$sha" "$foto" "$riga" > "$A/$x"
+  evento "letta #$x a ${sha:0:9}"
   echo "#$x letta a ${sha:0:9}: il custode la unisce quando la CI è tutta verde"
 else
   c=$FUB_STATO/coda/${x//\//_}.conf

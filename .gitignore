@@ -65,3 +65,6 @@ apps/client/dist-bench/
 # coder (`.claude/agents/coder.md`), che vivono e muoiono durante un piano.
 /.claude/settings.local.json
 /.claude/worktrees/
+
+# Gli strumenti dell'agente in Python: la cache che Python scrive accanto.
+__pycache__/
