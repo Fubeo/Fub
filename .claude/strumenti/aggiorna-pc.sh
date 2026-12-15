@@ -203,7 +203,12 @@ avvisa "Fub aggiornato" "C'è la versione $corto: si usa dalla prossima apertura
 [ "${FUB_GUARDIA:-1}" = 0 ] && exit 0
 CACHE=$HOME/fub-cluster/app-vera; G=$CACHE/$nuovo
 mkdir -p "$G" && install -m 755 "$OPT/fub-$corto" "$G/fub" || exit 0
-X=(xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
+# Il timer eredita l'ambiente della sessione grafica del PC: con qualcuno
+# collegato (niri, Wayland) c'è WAYLAND_DISPLAY, e GTK aprirebbe l'app sullo
+# schermo vero invece che in Xvfb (il banco degli scenari si rifiuta di
+# partire, il giro no). Senza quella variabile e con GTK in X11 tutto resta
+# nello schermo finto, come quando lo lancia ssh.
+X=(env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
 cd "$FUB_CLONE/apps/client" || exit 0
 scenari() { timeout 2400 "${X[@]}" node bench/webview/run.mjs --app="$G/fub" --only=S1,S2,S6 --out="$1" --native-driver=/usr/bin/WebKitWebDriver > "$1.log" 2>&1; }
 [ -f "$G/giro/giro.json" ] || timeout 1200 "${X[@]}" node bench/webview/giro.mjs --app="$G/fub" --out="$G/giro" --commit="$nuovo" --native-driver=/usr/bin/WebKitWebDriver > "$G/giro.log" 2>&1

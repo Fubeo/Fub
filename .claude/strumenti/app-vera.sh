@@ -45,7 +45,8 @@ s=$d/remoto.sh
   printf 'cd %s || exit 1\nDOPO=%q\nPRIMA=%q\n' "$FUB_CLUSTER_CLONE" "$SHA" "$BASE"
   command cat <<'REMOTO'
 CACHE=$HOME/fub-cluster/app-vera; mkdir -p "$CACHE"
-XVFB=(xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
+# Come in aggiorna-pc.sh: mai sullo schermo vero di una sessione Wayland.
+XVFB=(env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
 NATIVO=--native-driver=/usr/bin/WebKitWebDriver
 # L'app di release di un commit, una volta sola (`cargo tauri build` di
 # aggiorna-pc.sh e questo danno lo stesso eseguibile).
