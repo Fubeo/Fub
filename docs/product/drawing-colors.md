@@ -28,11 +28,15 @@ colore solo, e chi lo usa scrive anche il colore, come ripiego.
 <rect id="o3c5e7g9j" x="40" y="40" width="200" height="120" fill="url(#r7k2m9q4x) #0072b2"/>
 ```
 
-- **Nell'editor di sempre si usano, non si fanno.** Non fa campioni, non li
-  rinomina, non ne cambia il colore e non li elimina: la sezione «Colori del
-  documento» se ne è andata col livello Standard (decisione 0231). Il campo
-  di un colore li offre ancora, col loro nome, e chi ne sceglie uno lo usa.
-  Col Disegno completo si fanno e si cambiano da Risorse › Campioni (sotto).
+- **Nell'editor di sempre si usano e se ne aggiunge uno, non si cambiano.**
+  Il «+» della scheda del colore (sotto) salva il colore con cui si disegna
+  come campione nuovo, «Campione», in un passo di annulla (nel Completo col
+  motore lo scrive `swatch.new`, come Risorse › Campioni); non li rinomina,
+  non ne cambia il colore e non li elimina. È un cambio parziale della
+  decisione 0231, che li voleva solo usati (registro del piano
+  `piano/cornice-disegno`). Il campo di un colore li offre col loro nome, e
+  chi ne sceglie uno lo usa. Col Disegno completo si fanno e si cambiano da
+  Risorse › Campioni (sotto).
 - **Ogni campione del file è globale**: cambiarlo cambia ogni oggetto che lo
   usa. Il formato non ha tinte, colori spot né gruppi di colori.
 - **I testi** usano un campione intero. Le righe e le parole non ne usano,
@@ -63,6 +67,47 @@ carta è la prima del disegno, o il bianco; la riga non c'è per nessun
 colore, un valore misto, una sfumatura o un motivo, e con una carta di
 colore ignoto.
 
+## La scheda del colore
+
+Il colore con cui si disegna si sceglie in una scheda sola, che galleggia
+sopra il pulsante che l'ha aperta: «+» («Altri colori») della fila delle
+opzioni, il campione «Riempimento e contorno» della barra, «Altri colori…»
+del menu radiale. Esc la chiude e rende il fuoco a quel pulsante. Il codice è
+in `apps/client/src/editors/spatial/tools/editor/chrome/colore-scheda.ts`,
+sopra il selettore del kit (`apps/client/src/kit/color/picker.ts`).
+
+- **Nel Semplice** la testata dice «Colore di ciò che disegni»; con una forma
+  e aperta da altrove c'è anche il riempimento Vuoto, Tinta, Pieno.
+- **Nel Completo** due schede, Riempimento e Contorno, dicono che cosa si
+  colora, con «Scambia» in mezzo; la pastiglia della scelta scorre dall'una
+  all'altra. Riempimento è spento, col perché nel fumetto, quando lo
+  strumento non riempie. Sotto, Pieno, Lineare, Radiale: con Lineare o
+  Radiale la scheda mostra la sfumatura dal colore schiarito al colore e dice
+  che si disegna col colore pieno e che la sfumatura (punti, angolo) si fa con
+  lo strumento Sfumatura (G). In fondo Predefiniti (bianco e nero).
+- **Tavolozza**: Nessuno (solo nel Completo), «Colore del testo» e i colori di
+  sempre. **In questo disegno**: fino a 12 colori usati, col conto dei
+  riempimenti e dei contorni nel nome, i campioni e «+» Salva come campione.
+  **Recenti**: gli ultimi 8.
+- **Colore a piacere** si apre e si chiude e la macchina lo ricorda, col modo
+  del codice (HEX, RGB, HSL, OKLCH), nello stato di vista `draw.colorSheet`.
+  Dentro: il quadrato e la tinta, che si muovono anche con le frecce; il
+  contagocce; il codice; un avviso quando il contorno si legge poco sulla
+  carta (sotto il 3:1); la nota della carta di notte; l'opacità in
+  percentuale, scritta o trascinata, con l'anteprima. Un codice che non si
+  legge resta rosso e il colore non cambia. Un OKLCH che lo schermo non sa
+  mostrare si porta al più vicino che mostra, e la scheda lo dice.
+- **Il contagocce** prende il colore da una forma del disegno: un velo copre
+  la tavola, una lente col colore che c'è sotto segue il puntatore, un clic lo
+  prende (il riempimento o il contorno, secondo che cosa si colora; nel
+  Semplice prima il contorno). Esc lo annulla e la scheda resta aperta;
+  sotto una forma senza colore lo dice e aspetta.
+- **I tasti**, fuori dai campi: X alterna Riempimento e Contorno, Maiusc X li
+  scambia (nel Completo, con uno strumento che riempie), I apre il
+  contagocce. Il campione «Riempimento e contorno» della barra pulsa quando
+  cambia: i due quadrati si scambiano di posto, o viene avanti quello che si
+  colora. Col moto ridotto niente molle.
+
 ## I colori recenti
 
 I recenti e i due colori del riempimento e del tratto si leggono dal motore
@@ -71,7 +116,7 @@ sfumatura a forma libera (punti e linee, `paint.freeform.*`) non si scrive
 ancora: il formato della scena ha solo sfumature lineari e radiali, e il
 Disegno non la accetta come argomento di una sfumatura.
 
-Un colore scritto e scelto entra fra i recenti: dal campo del
+Un colore scritto e scelto entra fra i recenti, al massimo 8: dal campo del
 riempimento o del contorno e come colore con cui si disegna; anche il colore con cui si disegnava prima resta fra loro. Un
 campione no, perché ha la sua griglia. I recenti valgono per tutti i disegni
 e li ricorda la macchina, nello stato di vista `draw.colors`; i primi tre
