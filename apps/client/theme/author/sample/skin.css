@@ -26748,16 +26748,26 @@ button.draw-banda-b:hover {
   line-height: 1.4;
   white-space: normal;
 }
+/* `.context-menu` viene dopo nella pelle e toglierebbe il margine: la coppia di
+ * classi tiene i 10 px di `.svz-dlg`, come il foglio del «+». */
+.context-menu.draw-foglio.draw-ruota {
+  padding: 10px;
+}
 .draw-ruota-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 36px;
   padding: 2px 4px;
   color: var(--text);
 }
-.draw-ruota .setting-step {
+/* Il campo a passi è lo `.setting-step` delle impostazioni: qui le misure di
+ * `.set-step.svx-step` (8 px d'angolo, a griglia), come nel foglio del «+». */
+.draw-ruota .draw-ruota-step {
+  display: inline-grid;
   width: 112px;
+  border-radius: 8px;
 }
 .draw-ruota-b {
   display: flex;
