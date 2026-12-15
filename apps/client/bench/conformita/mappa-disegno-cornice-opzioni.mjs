@@ -33,7 +33,8 @@ async function filaNelPrototipo(page, quale) {
 async function filaNellApp(page, quale) {
   await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
   await page.click('.draw-banda [data-banda="space"]');
-  await page.click("#context-menu [role='menuitemradio']:has-text('Simple')");
+  // Il banco del confronto parla italiano, quello delle animazioni a volte inglese.
+  await page.locator("#context-menu [role='menuitemradio']").filter({ hasText: /Semplice|Simple/ }).first().click();
   await page.waitForSelector("#context-menu", { state: "hidden" });
   await page.locator(`${A} .draw-surface`).first().focus();
   await page.keyboard.press("Escape");
@@ -76,13 +77,16 @@ export const VISTE = {
 const S = `${P} .svz-opts`;
 const F = `${A} .draw-opzioni`;
 const FILA = ["display", "align-items", "gap", "padding", "border-radius", "background-color", "box-shadow", "z-index", "bottom"];
+/// A 700 px la fila non ci sta e si piega (`data-fold`, svg-v27.css 222): nomi e frasi
+/// spariscono nel prototipo come nell'app, quindi si confrontano solo a 1280.
+const LARGHI = ["chiaro-1280", "scuro-1280"];
 const NOME = ["color", "font-size", "font-weight", "line-height", "white-space"];
 const SEP = ["width", "height", "margin", "background-color"];
 
 /// I pezzi che ogni fila ha: la fila, il nome dello strumento, il separatore.
 const comuni = (v) => [
   { id: `${v}.fila`, vista: v, prototipo: S, app: F, proprieta: FILA },
-  { id: `${v}.nome`, vista: v, prototipo: `${S} .svz-ot:not(.svz-ots)`, app: `${F} .draw-opzioni-nome`, proprieta: NOME },
+  { id: `${v}.nome`, vista: v, prototipo: `${S} .svz-ot:not(.svz-ots)`, app: `${F} .draw-opzioni-nome`, proprieta: NOME, stati: LARGHI },
   { id: `${v}.separatore`, vista: v, prototipo: `${S} .pdk-sep`, app: `${F} .draw-opzioni-sep`, proprieta: SEP },
 ];
 
@@ -102,11 +106,11 @@ const WA = ".draw-spessore-foglio";
 export const PEZZI = [
   ...comuni("fila-penna"),
   ...disegna("fila-penna"),
-  { id: "fila-penna.etichetta", vista: "fila-penna", prototipo: `${S} .svz-ots`, app: `${F} .draw-opzioni-lbl`, proprieta: ["color", "font-size", "font-weight"] },
+  { id: "fila-penna.etichetta", vista: "fila-penna", prototipo: `${S} .svz-ots`, app: `${F} .draw-opzioni-lbl`, proprieta: ["color", "font-size", "font-weight"], stati: LARGHI },
   ...comuni("fila-rettangolo"),
   ...disegna("fila-rettangolo"),
   ...comuni("fila-contagocce"),
-  { id: "fila-contagocce.frase", vista: "fila-contagocce", prototipo: `${S} .svz-on`, app: `${F} .draw-opzioni-lbl`, proprieta: ["color", "font-size", "white-space"] },
+  { id: "fila-contagocce.frase", vista: "fila-contagocce", prototipo: `${S} .svz-on`, app: `${F} .draw-opzioni-lbl`, proprieta: ["color", "font-size", "white-space"], stati: LARGHI },
   { id: "scheda.foglio", vista: "scheda", prototipo: W, app: WA, proprieta: ["width", "border-radius", "background-color", "box-shadow"] },
   { id: "scheda.carta", vista: "scheda", prototipo: `${W} .svz-wpaper`, app: `${WA} .draw-spessore-carta`, proprieta: ["height", "border-radius", "overflow"] },
   { id: "scheda.numero", vista: "scheda", prototipo: `${W} .svz-van input`, app: `${WA} .draw-spessore-num input`, proprieta: ["font-size", "font-weight", "line-height"] },
