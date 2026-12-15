@@ -99,6 +99,7 @@ fatto stanno dietro `attende("T<n>", …)`.
 - `disegno-cornice-menu` — il menu ≡ a due piani (`.svz-menu`, `.svz-subm` contro `.draw-menu-foglio`, `.draw-menu-gruppo`), nel Completo
 - `disegno-cornice-opzioni` — la fila delle opzioni e la scheda dello spessore (`.pdk.svz-opts`, `.svz-wpop` contro `.draw-opzioni`, `.draw-spessore-foglio`), con la sua entrata
 - `disegno-cornice-radiale` — il menu radiale (`.svr` contro `.draw-radial`) dalla tastiera, nei due spazi
+- `disegno-cornice-sovrapposizione` — il puntatore della tavola con Selezione, Rettangolo, Testo e Mano (`.svv-stage` contro `.draw-surface`) e la griglia accesa (`.svx-grid` contro `.draw-grid path`); i segni sul canvas li coprono le prove Vitest
 
 Le mappe leggono il prototipo dal ramo `piano/cornice-disegno`: il ramo resta
 finché c'è una mappa `disegno-cornice-*`.

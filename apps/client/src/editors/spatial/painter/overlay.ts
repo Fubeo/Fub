@@ -63,8 +63,12 @@ export type OverlayHandle =
   /// bordi e l'angolo scritto in mezzo; `active` mentre lo si tira.
   | { readonly kind: "ruler"; readonly center: Point; readonly angle: number; readonly width: number; readonly text: string; readonly active?: boolean }
   /// Un punto di ancoraggio di un tracciato (la Selezione diretta del motore):
-  /// un quadratino di misura fissa, pieno del colore della linea se è scelto.
-  | { readonly kind: "anchor"; readonly x: number; readonly y: number; readonly filled: boolean }
+  /// un quadratino di misura fissa, pieno del colore della linea se è scelto;
+  /// un punto morbido (`smooth`, le due maniglie in fila) è un cerchietto.
+  | { readonly kind: "anchor"; readonly x: number; readonly y: number; readonly filled: boolean; readonly smooth?: boolean }
+  /// Il gambo di una maniglia, dal punto alla sua fine: una riga sottile del
+  /// colore della linea, un po' trasparente (`.svx-hl` del prototipo).
+  | { readonly kind: "stem"; readonly from: Point; readonly to: Point }
   /// La fine di una maniglia di un punto scelto: un cerchietto pieno.
   | { readonly kind: "control"; readonly x: number; readonly y: number }
   /// Il contorno di un tracciato scelto, largo un pixel, coi pezzi già nella
@@ -112,10 +116,14 @@ export const OVERLAY_STYLE = {
   anchorSize: 7,
   anchorRadius: 1.5,
   anchorWidth: 1.5,
-  controlRadius: 3,
+  controlRadius: 4,
   controlWidth: 1,
   guideWidth: 1,
   guideDash: [4, 3] as readonly [number, number],
+  /// La linea che il tratto seguirà (l'elastico della penna, `.svx-pen-rub`) e
+  /// il gambo di una maniglia (`.svx-hl`): al 0,8.
+  rubberAlpha: 0.8,
+  stemWidth: 1,
   outlineWidth: 1.5,
   labelFontSize: 11.5,
   labelPadX: 7,
@@ -407,10 +415,22 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
         ctx.strokeStyle = handle.dashed ? line : guideColor;
         ctx.lineWidth = OVERLAY_STYLE.guideWidth;
         ctx.setLineDash(handle.dashed ? [...OVERLAY_STYLE.guideDash] : []);
+        if (handle.dashed) ctx.globalAlpha = OVERLAY_STYLE.rubberAlpha;
         ctx.beginPath();
         ctx.moveTo(...crisp(handle.from));
         ctx.lineTo(...crisp(handle.to));
         ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (handle.kind === "stem") {
+        ctx.strokeStyle = line;
+        ctx.lineWidth = OVERLAY_STYLE.stemWidth;
+        ctx.setLineDash([]);
+        ctx.globalAlpha = OVERLAY_STYLE.rubberAlpha;
+        ctx.beginPath();
+        ctx.moveTo(...screen(handle.from[0], handle.from[1]));
+        ctx.lineTo(...screen(handle.to[0], handle.to[1]));
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
     }
     ctx.setLineDash([]);
@@ -456,7 +476,10 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
         ctx.strokeStyle = line;
         ctx.lineWidth = OVERLAY_STYLE.anchorWidth;
         ctx.beginPath();
-        if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, ANCHOR, ANCHOR, OVERLAY_STYLE.anchorRadius);
+        // Un punto morbido è un cerchio mezzo pixel più largo del quadrato,
+        // come nel prototipo (`r + 0.5`).
+        if (handle.smooth === true) ctx.arc(px, py, ANCHOR / 2 + 0.5, 0, 2 * Math.PI);
+        else if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, ANCHOR, ANCHOR, OVERLAY_STYLE.anchorRadius);
         else ctx.rect(x, y, ANCHOR, ANCHOR);
         ctx.fill();
         ctx.stroke();
