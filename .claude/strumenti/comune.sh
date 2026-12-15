@@ -12,6 +12,10 @@ FUB_MAX_PR=${FUB_MAX_PR:-8}
 mkdir -p "$FUB_LOG" "$FUB_STATO"
 [ -n "${FUB_PATH:-}" ] && export PATH="$FUB_PATH:$PATH"
 
+# Un fatto in $FUB_STATO/eventi.log, con l'ora come quelli del custode: la
+# telemetria ne ricava i tempi delle PR (in coda, letta).
+evento() { echo "$(date '+%m-%d %H:%M') $*" >> "$FUB_STATO/eventi.log"; }
+
 # Il worktree che tiene un ramo, se c'è.
 worktree_di() {
   git -C "$FUB_REPO" worktree list --porcelain |
