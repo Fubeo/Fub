@@ -507,7 +507,10 @@ export default defineConfig({
           // Le cromature dell'editor e i suoi installatori più grossi: si
           // chiamano soltanto al montaggio, nessuno lavora mentre il modulo si
           // valuta, e da soli tengono `surface` sotto la soglia.
-          if (/\/src\/editors\/spatial\/tools\/editor\/(chrome\/[a-z-]+|curvature-tool|image-commands|selection-commands|tree)\.ts$/.test(id)) {
+          // Con loro «Tutto per questa scelta», che apre un foglio della cornice
+          // (`chrome/fogli.ts`): da solo finiva nel chunk della barra fluttuante,
+          // in ciclo con questo.
+          if (/\/src\/editors\/spatial\/(tools\/editor\/(chrome\/[a-z-]+|curvature-tool|image-commands|selection-commands|tree)|chrome\/tutto-per)\.ts$/.test(id)) {
             return "drawing-editor-parts";
           }
           // I controlli del kit che le superfici condividono: il selettore e il

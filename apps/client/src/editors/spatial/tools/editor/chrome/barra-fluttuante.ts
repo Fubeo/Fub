@@ -26,6 +26,7 @@ import { ZOOM_STEP } from "../constants";
 import { casellaMotore } from "./rail";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
 import { toolKeyText, type Feature, type ToolId } from "../../registry";
+import { strumentoSempliceDisponibile } from "../../../motore/strumenti-semplice";
 import { t } from "../../../strings";
 import { COLONNA_IT } from "../../../strings/completo";
 import { t as tBarra, type Key } from "../../../../../i18n/strings";
@@ -207,6 +208,9 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
     ctx.barraFluttuante = null;
   });
   life.add(ctx.ascoltaStrumentoMotore(avvisa));
+  // Il motore che si spegne o torna accende e spegne le forme che fa solo lui.
+  const motore = ctx.options.motore;
+  if (motore !== undefined) life.add(motore.quandoCambia(avvisa));
 
   const offerto = (id: ToolId): boolean => ctx.tools.some((spec) => spec.id === id);
   // Il tasto dello strumento di Fub nel suggerimento (`T.k` del simulatore), come nella colonna.
@@ -245,10 +249,13 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
     // quella scelta per ultima, o la prima della tabella.
     const scelta = ultimaVoce.get(fub) ?? Object.keys(FUB_DA_BARRA).find((k) => FUB_DA_BARRA[k] === fub && voci.has(k)) ?? raw;
     voci.add(raw);
+    // Le forme del Semplice che fa solo il motore: senza motore la voce è spenta, col perché.
+    const spenta = !strumentoSempliceDisponibile(fub, ctx.options.motore);
+    const nome = nomeVoce(camel(raw), t(ctx.toolLabel(fub)));
     return {
       on: ctx.motoreTool === null && ctx.tool === fub && scelta === raw,
-      disabled: false,
-      label: nomeVoce(camel(raw), t(ctx.toolLabel(fub))),
+      disabled: spenta,
+      label: spenta ? t("draw.tool.off", { tool: nome, reason: t("draw.reason.needs_engine") }) : nome,
       key: tastoDi(fub),
       icon: ctx.toolIcon(fub),
       run: () => {
