@@ -1,0 +1,76 @@
+// La mappa di conformità della veste dei pannelli del disegno (T22 del piano
+// `piano/cornice-disegno`): le righe dei Livelli (`.tree-row.svl`, `.svo` →
+// `.draw-object`) e della Storia (`.svh`, `.svh-dot` → `.draw-history-row`,
+// `.draw-history-glyph`). Nel simulatore i pannelli stanno nella barra destra
+// (`__fub.drawer("inspector")`, scheda «Disegno»); nell'app si aprono dai loro
+// bottoni (`aria-controls`). La storia ha due passi, uno disfatto: la riga di
+// adesso, una dopo (`.svh-fut` → `[data-ahead]`) e quella d'origine.
+// Le righe si leggono col puntatore fine, cioè a 26 px come nella barra destra.
+//
+// Comandi:
+//   node bench/conformita/estrai.mjs disegno-cornice-pannelli   → disegno-cornice-pannelli.json
+//   npm run bench:conformita -- --prototipo=disegno-cornice-pannelli
+import { A, P, apriNelPrototipo, prototipo } from "./disegno-cornice/comuni.mjs";
+
+export { STATI, TRADUZIONE, TRADUZIONI } from "./disegno-cornice/comuni.mjs";
+export const PROTOTIPO = prototipo("pannelli");
+
+/// Due spostamenti con le frecce, poi Annulla: un passo fatto, uno disfatto.
+async function dueSpostamenti(page) {
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Control+z");
+}
+
+const B = '.insp-stack';
+
+export const VISTE = {
+  pannelli: {
+    stati: ["chiaro-1280", "scuro-1280"],
+    prototipo: {
+      prepara: async (page) => {
+        await apriNelPrototipo(page, { spazio: "full", modo: "modifica" });
+        await dueSpostamenti(page);
+        await page.evaluate(() => window.__fub?.drawer?.("inspector", true));
+        await page.waitForSelector(`${B} .box[data-box="svg-storia"] .svh[aria-current="step"]`, { timeout: 5000 });
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: {
+      scena: "draw-open",
+      prepara: async (page) => {
+        const tavola = await page.locator(`${A} .draw-surface`).first().boundingBox();
+        if (tavola) await page.mouse.click(tavola.x + 8, tavola.y + 8);
+        await dueSpostamenti(page);
+        await page.evaluate((a) => {
+          for (const cls of ["draw-objects", "draw-history"]) {
+            const panel = document.querySelector(`${a} .${cls}`);
+            if (panel?.hidden && panel.id) document.querySelector(`[aria-controls="${panel.id}"]`)?.click();
+          }
+        }, A);
+        await page.waitForSelector(`${A} .draw-history-row[aria-current="step"]`, { timeout: 5000 });
+        await page.mouse.move(0, 0);
+      },
+    },
+  },
+};
+
+const RIGA = ["display", "align-items", "gap", "height", "padding-left", "padding-right", "border-radius", "color", "font-size", "font-weight", "background-color"];
+const NOME = ["color", "font-size", "text-overflow", "white-space", "overflow"];
+const PALLINO = ["width", "height", "border-radius", "background-color", "box-shadow", "margin-left", "margin-right"];
+
+export const PEZZI = [
+  { id: "livelli.livello", vista: "pannelli", prototipo: `${B} .tree-row.svl[data-layer]`, app: `${A} .draw-objects-tree > .draw-object:not([aria-selected])`, proprieta: RIGA },
+  { id: "livelli.oggetto", vista: "pannelli", prototipo: `${B} .tree-row.svo`, app: `${A} .draw-objects-tree > .draw-object[aria-selected]`, proprieta: RIGA.filter((p) => p !== "background-color") },
+  { id: "livelli.nome", vista: "pannelli", prototipo: `${B} .tree-row.svo > .row-name`, app: `${A} .draw-objects-tree > .draw-object[aria-selected] > .row-name`, proprieta: NOME },
+  { id: "storia.adesso", vista: "pannelli", prototipo: `${B} .svh[aria-current="step"]`, app: `${A} .draw-history-row[aria-current="step"]`, proprieta: RIGA },
+  { id: "storia.adesso.pallino", vista: "pannelli", prototipo: `${B} .svh[aria-current="step"] .svh-dot`, app: `${A} .draw-history-row[aria-current="step"] .draw-history-glyph`, proprieta: PALLINO },
+  { id: "storia.dopo", vista: "pannelli", prototipo: `${B} .svh.svh-fut`, app: `${A} .draw-history-row[data-ahead]`, proprieta: RIGA },
+  { id: "storia.dopo.nome", vista: "pannelli", prototipo: `${B} .svh.svh-fut > .row-name`, app: `${A} .draw-history-row[data-ahead] > .row-name`, proprieta: ["color", "opacity", "font-size"] },
+  { id: "storia.dopo.pallino", vista: "pannelli", prototipo: `${B} .svh.svh-fut .svh-dot`, app: `${A} .draw-history-row[data-ahead] .draw-history-glyph`, proprieta: PALLINO },
+];
+
+export const DA_COPRIRE = [];
+export const ANIMAZIONI = [];
+export const DA_COPRIRE_ANIMAZIONI = [];
