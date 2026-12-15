@@ -192,11 +192,13 @@ export interface Place {
 }
 
 /// Una revisione tracciata: chi l'ha fatta e quando. Due con gli stessi campi
-/// sono la stessa revisione. `mv` è il nome dello spostamento di cui è un capo.
+/// sono la stessa revisione. `mv` è il nome dello spostamento di cui è un capo;
+/// `utc` lo stesso istante di `at` in UTC, quando il file lo dà.
 export interface Rev {
   readonly by?: string;
   readonly at?: string;
   readonly mv?: string;
+  readonly utc?: string;
 }
 
 /// Inserito (`ins`) o eliminato (`del`) con le revisioni tracciate.
@@ -533,12 +535,18 @@ export function plainLayout(layout: Layout): Layout | undefined {
 function readRev(value: unknown, where: string): Rev | undefined {
   if (value === undefined) return undefined;
   const rev = record(value, where);
-  closed(rev, ["by", "at", "mv"], where);
+  closed(rev, ["by", "at", "mv", "utc"], where);
   const by = optionalText(rev.by, `${where}.by`);
   const at = optionalText(rev.at, `${where}.at`);
   const mv = optionalText(rev.mv, `${where}.mv`);
+  const utc = optionalText(rev.utc, `${where}.utc`);
   // Un campo vuoto è un campo assente, come lo scrive serde.
-  return { ...(by ? { by } : {}), ...(at ? { at } : {}), ...(mv !== undefined ? { mv } : {}) };
+  return {
+    ...(by ? { by } : {}),
+    ...(at ? { at } : {}),
+    ...(mv !== undefined ? { mv } : {}),
+    ...(utc !== undefined ? { utc } : {}),
+  };
 }
 
 function readTracked(value: Json, where: string): Tracked {
@@ -1032,6 +1040,7 @@ function writeRev(name: "ins" | "del", rev: Rev | undefined): string {
   if (rev.by) fields.push(`"by":${jsonString(rev.by)}`);
   if (rev.at) fields.push(`"at":${jsonString(rev.at)}`);
   if (rev.mv !== undefined) fields.push(`"mv":${jsonString(rev.mv)}`);
+  if (rev.utc !== undefined) fields.push(`"utc":${jsonString(rev.utc)}`);
   return `,"${name}":{${fields.join(",")}}`;
 }
 

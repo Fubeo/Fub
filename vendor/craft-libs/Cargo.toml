@@ -77,10 +77,11 @@ proptest = "1"
 encoding_rs = "0.8"
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 craft-testkit = { path = "crates/testkit", version = "0.1.0" }
+log = "0.4"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(craft_pdf_unicode_fixtures)", 'cfg(feature, values("heif", "avif-decode"))'] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(craft_pdf_unicode_fixtures)", 'cfg(feature, values("heif", "avif-decode", "jxl", "cms", "geom", "font-coverage"))'] }
 
 [workspace.lints.cargo]
 unused_workspace_dependencies = "allow"

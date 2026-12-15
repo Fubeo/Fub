@@ -222,12 +222,12 @@ fub-importers = { path = "crates/fub-importers", version = "0.1.0" }
 wordcraft-proof = { package = "craft-proof", path = "vendor/craft-libs/crates/proof", version = "0.1.0" }
 # Il modello e il codec DOCX di WordCraft, vendorizzati (vendor/wordcraft/UPSTREAM.md).
 # La `version` la scrive `tools/vendor-craft/vendor.mjs update`.
-wordcraft-geom = { path = "vendor/wordcraft/crates/geom", version = "0.19.1" }
-wordcraft-doc = { path = "vendor/wordcraft/crates/doc", version = "0.19.1" }
-wordcraft-docx = { path = "vendor/wordcraft/crates/docx", version = "0.19.1" }
+wordcraft-geom = { path = "vendor/wordcraft/crates/geom", version = "0.21.0" }
+wordcraft-doc = { path = "vendor/wordcraft/crates/doc", version = "0.21.0" }
+wordcraft-docx = { path = "vendor/wordcraft/crates/docx", version = "0.21.0" }
 # I lettori di WordCraft per OpenDocument, RTF e Word 97-2003.
-wordcraft-formats = { path = "vendor/wordcraft/crates/formats", version = "0.19.1" }
-wordcraft-docbin = { path = "vendor/wordcraft/crates/docbin", version = "0.19.1" }
+wordcraft-formats = { path = "vendor/wordcraft/crates/formats", version = "0.21.0" }
+wordcraft-docbin = { path = "vendor/wordcraft/crates/docbin", version = "0.21.0" }
 # Il modello del foglio di calcolo, le formule, il calcolo, i formati numerici
 # e il codec XLSX di GridCraft, vendorizzati (vendor/gridcraft/UPSTREAM.md).
 gridcraft-core = { path = "vendor/gridcraft/crates/core", version = "0.11.1" }
