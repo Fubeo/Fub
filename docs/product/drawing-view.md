@@ -171,6 +171,19 @@ girano ai capi; `Inizio` e `Fine` vanno al primo e all'ultimo. Le annotazioni
 di un PDF hanno la stessa testa, con le pagine in un foglietto. `Ctrl+.` la
 nasconde insieme al resto.
 
+## Il cassetto degli strumenti
+
+**Tutti gli strumenti**, in fondo alla colonna del Disegno completo, apre il
+cassetto: un foglio largo accanto alla colonna. In testa il conto, il filtro
+(trova anche il nome inglese dello strumento, senza maiuscole né accenti),
+«Griglia e guide», «Passa al Semplice» e «Modifica la colonna…»; sotto, le
+famiglie, che portano alla loro sezione; poi gli strumenti in colonne
+(quattro, tre o due secondo la larghezza), ogni famiglia con il suo conto e
+ogni strumento con il suo tasto, quello in uso segnato. Col motore il
+cassetto elenca gli strumenti del motore, nelle famiglie della colonna;
+senza, quelli di Fub. Freccia giù dal filtro entra nell'elenco, Esc chiude e
+torna alla casella.
+
 ## Cercare un comando
 
 `?` elenca i tasti dello spazio di adesso, e «Mostra tutto» quelli che il

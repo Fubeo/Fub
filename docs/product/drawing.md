@@ -69,15 +69,7 @@ La colonna ha gli strumenti a gruppi; i più rari nelle
 tendine, che si aprono tenendo premuta la casella, col tasto destro o con la
 freccia a destra. Nel Disegno completo la colonna ha sei gruppi (selezione,
 disegno, forme, modifica, colore, vista) e in fondo **Tutti gli strumenti**
-apre il cassetto, un foglio largo accanto alla colonna: in testa il conto, il
-filtro (trova anche il nome inglese dello strumento, senza maiuscole né
-accenti), «Griglia e guide», «Passa al Semplice» e «Modifica la colonna…»;
-sotto, le famiglie, che portano alla loro sezione; poi gli strumenti in
-colonne (quattro, tre o due secondo la larghezza), ogni famiglia con il suo
-conto e ogni strumento con il suo tasto, quello in uso segnato. Col motore il
-cassetto elenca gli strumenti del motore, nelle famiglie della colonna; senza,
-quelli di Fub. Freccia giù dal filtro entra nell'elenco, Esc chiude e torna
-alla casella. Col motore presente la colonna del Completo ha solo gli strumenti del motore con la riga della mappa «fatto», nessuno di Fub, e nemmeno il pulsante delle immagini del vault (come in VectorCraft l'immagine si mette dal menu; finché il motore non arriva restano quelli di Fub), e la riga delle opzioni in alto ha solo le opzioni dello strumento scelto, senza il colore, gli spessori, la modifica, i livelli e la vista di Fub (uno strumento senza opzioni la lascia vuota; il menu ≡, Annulla, Ripeti ed «Esporta» restano): le selezioni, la vista e i ventuno dei tracciati ([penne](drawing-pen.md#la-penna-di-bézier-disegno-completo)). Le caselle che non stanno nello spazio della colonna passano nel cassetto. Ogni strumento ha un tasto: selezione (`V`), inchiostro (`P`),
+apre il [cassetto](drawing-view.md#il-cassetto-degli-strumenti). Col motore presente la colonna del Completo ha solo gli strumenti del motore con la riga della mappa «fatto», nessuno di Fub, e nemmeno il pulsante delle immagini del vault (come in VectorCraft l'immagine si mette dal menu; finché il motore non arriva restano quelli di Fub), e la riga delle opzioni in alto ha solo le opzioni dello strumento scelto, senza il colore, gli spessori, la modifica, i livelli e la vista di Fub (uno strumento senza opzioni la lascia vuota; il menu ≡, Annulla, Ripeti ed «Esporta» restano): le selezioni, la vista e i ventuno dei tracciati ([penne](drawing-pen.md#la-penna-di-bézier-disegno-completo)). Le caselle che non stanno nello spazio della colonna passano nel cassetto. Ogni strumento ha un tasto: selezione (`V`), inchiostro (`P`),
 evidenziatore (`Maiusc+P`), gomma per oggetto (`E`), rettangolo (`R`),
 ellisse (`O`), linea (`L`) e freccia (`Maiusc+L`); la
 **Mano** (`H`) e lo **Zoom** (`Z`) muovono la vista in tutti e due gli spazi
