@@ -23732,6 +23732,23 @@ input.canvas-toolbar-item {
 .draw-engine-handle {
   fill: var(--accent);
 }
+/* Le guide sensibili del motore (ruolo `guide`) come nel prototipo
+   (`.svx-guide`, `.svx-gx`, `.svx-snapdot`): la riga, le crocette ai capi e il
+   punto a cui il gesto si aggancia, nel colore delle guide della ricetta. */
+.draw-engine-guide {
+  fill: none;
+  stroke: var(--draw-smart-guide, var(--accent));
+  shape-rendering: crispEdges;
+}
+.draw-engine-gx {
+  fill: none;
+  stroke: var(--draw-smart-guide, var(--accent));
+  stroke-linecap: round;
+}
+.draw-engine-snapdot {
+  fill: none;
+  stroke: var(--draw-smart-guide, var(--accent));
+}
 /* Le scritte del motore (misure accanto al puntatore, etichette delle guide,
    distanze): il testo del tema. Le etichette delle guide nel colore d'accento. */
 .draw-engine-text {
