@@ -1,8 +1,8 @@
 {
- "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 6f44ebab4e77c1067073196ec58c7c98c7bcfb51.",
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit daeef2d73a751bda160ea6f07800c753b5dde1bd.",
  "prototipo": "documenti",
  "ramo": "piano/cornice-office",
- "commit": "6f44ebab4e77c1067073196ec58c7c98c7bcfb51",
+ "commit": "daeef2d73a751bda160ea6f07800c753b5dde1bd",
  "file": "PLAN-ui/fub-simulatore.html",
  "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
  "fotogramma": 16.666666666666668,

@@ -122,7 +122,6 @@ const DECLARED: readonly PartAnatomy[] = [
   TABELLA,
   MATH,
   EDITORS,
-  UFFICIO,
   DOCX,
   XLSX,
   GRID,
@@ -189,6 +188,7 @@ const DECLARED: readonly PartAnatomy[] = [
   FLOATING_BAR_V71,
   FLOATING_BAR_DECK,
   FLOATING_BAR_LIBRARY,
+  UFFICIO,
 ];
 
 /** I pezzi, nell'ordine in cui la pelle si monta. */
