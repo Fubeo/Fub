@@ -23738,7 +23738,6 @@ input.canvas-toolbar-item {
 .draw-engine-guide {
   fill: none;
   stroke: var(--draw-smart-guide, var(--accent));
-  shape-rendering: crispEdges;
 }
 .draw-engine-gx {
   fill: none;

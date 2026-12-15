@@ -152,7 +152,7 @@ export function segniComeForma(segni: readonly DrawingOverlay[], scala: number):
     const oltre = 8 * k;
     const da: DrawingPoint = [a[0] - ux * oltre, a[1] - uy * oltre];
     const fino: DrawingPoint = [b[0] + ux * oltre, b[1] + uy * oltre];
-    linee.push({ tag: "path", attrs: { d: `M${punto(da)} L${punto(fino)}`, class: "draw-engine-guide", "stroke-width": "1", "vector-effect": "non-scaling-stroke" } });
+    linee.push({ tag: "path", attrs: { d: `M${punto(da)} L${punto(fino)}`, class: "draw-engine-guide", "shape-rendering": "crispEdges", "stroke-width": "1", "vector-effect": "non-scaling-stroke" } });
     const c = 3 * k;
     for (const q of [a, b]) {
       linee.push({

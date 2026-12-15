@@ -37,9 +37,9 @@ describe("segniComeForma", () => {
 
   it("una guida sensibile del motore: la riga 8 px più lunga, le crocette ai capi e il punto d'aggancio", () => {
     const segni: DrawingOverlay[] = [
-      { kind: "line", a: [10, 0], b: [10, 100], role: "guide", width: 1, dashed: false },
+      { kind: "line", a: [10, 0], b: [10, 100], role: "guide", dashed: false },
       { kind: "anchor", at: [10, 50], role: "guide", filled: false, size: 6 },
-      { kind: "line", a: [0, 0], b: [5, 5], role: "selection", width: 1, dashed: false },
+      { kind: "line", a: [0, 0], b: [5, 5], role: "selection", dashed: false },
     ];
     const forma = segniComeForma(segni, 2)!;
     const figli = forma.children as { tag: string; attrs: Record<string, string> }[];
