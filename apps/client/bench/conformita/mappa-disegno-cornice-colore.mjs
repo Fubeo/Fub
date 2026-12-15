@@ -3,7 +3,7 @@
 // `.draw-colore-foglio` dell'app, aperta da «Altri colori» della fila delle
 // opzioni nel Semplice e dal campione «Riempimento e contorno» nel Completo. Nel Semplice con la Penna, chiusa e col «Colore a piacere» aperto;
 // nel Completo col Rettangolo, con le schede Riempimento e Contorno, il tipo e
-// il piede. L'animazione: la pastiglia che scorre da Riempimento a Contorno.
+// il piede. L'animazione: il campione «Riempimento e contorno» che pulsa allo scambio.
 //
 // Comandi:
 //   node bench/conformita/estrai.mjs disegno-cornice-colore   → disegno-cornice-colore.json
@@ -113,24 +113,31 @@ export const PEZZI = [
 // Lo stato a 390 px del piano manca: vedi `TELEFONO` in `disegno-cornice/comuni.mjs`.
 export const DA_COPRIRE = [];
 
-/// La pastiglia che scorre da Riempimento a Contorno, con la molla `soft`
-/// (`svcGlideFrom`, svg-v28.js 217–233).
+/// Il campione «Riempimento e contorno» della barra che pulsa quando si
+/// scambiano (`svcFsPulse`, svg-v28.js 133–141): i due quadrati tornano al loro
+/// posto da 7 px con la molla `snap`. La pastiglia che scorre fra le schede
+/// (`svcGlideFrom`) non si misura qui: il banco vuole l'elemento visibile alla fine
+/// del moto e la pastiglia, finito, si toglie (nel prototipo come nell'app); la
+/// provano i test della scheda.
 export const ANIMAZIONI = [
   {
-    id: "completo.pastiglia",
+    id: "completo.scambia",
     stati: ["chiaro-1280", "scuro-1280"],
     prototipo: {
       prepara: (page) => schedaNelPrototipo(page, "completo"),
-      gesto: (page) => page.click(`${S} .svc-tab[data-svc-tab="stroke"]`),
-      attende: `${S} .svc-glide`,
+      gesto: (page) => page.click(`${S} [data-svc="swap"]`),
+      attende: `${P} .svz-fs .svz-fs-f`,
     },
     app: {
       scena: "draw-barra",
       prepara: (page) => schedaNellApp(page, "completo"),
-      gesto: (page) => page.click(`${K} .kit-color-tab[data-target="stroke"]`),
-      attende: `${K} .kit-color-glide`,
+      gesto: (page) => page.click(`${K} .kit-color-swap`),
+      attende: `${A} .svz-fs-f`,
     },
-    elementi: [{ id: "pastiglia", prototipo: `${S} .svc-glide`, app: `${K} .kit-color-glide`, proprieta: ["geometria"] }],
+    elementi: [
+      { id: "riempimento", prototipo: `${P} .svz-fs .svz-fs-f`, app: `${A} .svz-fs-f`, proprieta: ["geometria"] },
+      { id: "contorno", prototipo: `${P} .svz-fs .svz-fs-s`, app: `${A} .svz-fs-s`, proprieta: ["geometria"] },
+    ],
   },
 ];
 export const DA_COPRIRE_ANIMAZIONI = [];

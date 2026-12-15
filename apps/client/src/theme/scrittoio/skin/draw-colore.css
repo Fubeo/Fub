@@ -54,7 +54,8 @@
    54–69). Le regole stanno sotto `.draw-colore-foglio` e non nel selettore del
    kit, che le impostazioni del motore, Ricolora e le proprietà usano com'è;
    la scheda porta anche `.context-menu.draw-foglio`, che a pari peso vengono
-   dopo e darebbero il margine e gli angoli dei menu. */
+   dopo e darebbero il margine e gli angoli dei menu. `overscroll-behavior` del
+   prototipo resta fuori: il cancello del tema non lo ammette. */
 .context-menu.draw-foglio.draw-colore-foglio {
   display: flex;
   flex-direction: column;
@@ -65,7 +66,6 @@
   padding: 12px;
   border-radius: 14px;
   background: var(--bg-elev);
-  overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 .draw-colore-foglio .kit-color-group-title {
