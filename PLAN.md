@@ -420,7 +420,7 @@ Dal prototipo: `svg.css` 30–53; `svg-modi.css` 1–84; `svg-modi.js` 400–530
 Casi limite: tema scuro (i ruoli cambiano: il canvas li rilegge quando cambia il tema, come oggi `accent()`); `forced-colors`; schermo con `devicePixelRatio` 1,5 (le righe da 1 px restano nitide); vista girata; maniglie di un oggetto piccolo (maniglie di mezzo nascoste sotto i 32 px nel Semplice, D6 approvata); il motore in errore (nessuna maniglia).
 Fatto quando: la scelta, le maniglie, la manopola, le guide sensibili e la misura si vedono coi valori della tabella nelle due luci (prove Vitest verdi); i tre ruoli sono nei fogli del tema di serie, rigenerati, e un tema `theme-2` senza di loro si carica ancora; il banco `disegno-cornice-sovrapposizione` è verde nei sei stati; nessun gesto cambia (i test d'editor di oggi restano verdi).
 Prova: scripts/check.sh --rapido
-Stato: [~] quasi in `main` (inventario del 2026-12-14); manca: Crocetta/punto d'aggancio, punti morbidi cerchio, opacità 0,8 elastico, frecce rotazione Completo, `showGrip("move")`, `drawing-rulers.md`, casi limite test, mappa.
+Stato: [~] il resto nel ramo `feat/disegno-sovrapposizione-resto` (2026-12-15): crocette e punto d'aggancio delle guide del motore, punti morbidi tondi, gambi delle maniglie, elastico al 0,8, maniglie di controllo r 4, frecce di rotazione dai cursori del motore, cursore che sposta durante lo spostamento, `drawing-rulers.md`, mappa `disegno-cornice-sovrapposizione`; aspetta il confronto e la PR.
 
 ## T8 · La banda in fondo alla tavola
 

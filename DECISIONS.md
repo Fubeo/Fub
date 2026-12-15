@@ -3315,3 +3315,12 @@ La più recente in cima: data · piano · decisione · perché.
 - 2026-12-15, T8: il fumetto dell'angolo dice «5 la raddrizza», non «Maiusc H»: in Fub
   Maiusc+H rovescia la scelta. La riga «Inquadra la scelta» dello zoom usa il nome che il
   comando ha nel resto del disegno, «Mostra la selezione».
+- 2026-12-15, T7: la freccia che gira del prototipo è una figura `url(data:…)` che il
+  tema non accetta: la scrive `motore/strumento.ts` sull'elemento (`style.cursor`), dove
+  l'app mette già il cursore degli strumenti del motore, quando il motore dice `rotate`
+  o `rotate_toward_N`. Nella cornice della Selezione dell'app ruotare resta la mano
+  (`data-grip="rotate"`), come oggi.
+- 2026-12-15, T7: le righe dal punto alla maniglia erano guide sensibili (rosa): sono un
+  segno nuovo, `stem`, nel colore della scelta al 0,8 come `.svx-hl`. Le guide del
+  motore (ruolo `guide`) si disegnano come quelle del prototipo in `motore/tracciati.ts`
+  (classi `draw-engine-guide`, `-gx`, `-snapdot` nella pelle).
