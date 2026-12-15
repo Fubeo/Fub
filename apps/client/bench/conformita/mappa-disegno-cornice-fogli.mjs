@@ -10,6 +10,7 @@
 // Comandi:
 //   node bench/conformita/estrai.mjs disegno-cornice-fogli   → disegno-cornice-fogli.json
 //   npm run bench:conformita -- --prototipo=disegno-cornice-fogli
+import { apriRicercaComandi, openDrawing, scegliPrimo } from "../scene/gesti-disegno.mjs";
 import { P, TUTTI, apriNelPrototipo, prototipo } from "./disegno-cornice/comuni.mjs";
 
 export { STATI, TRADUZIONE, TRADUZIONI } from "./disegno-cornice/comuni.mjs";
@@ -34,11 +35,17 @@ async function cercaNelPrototipo(page) {
 }
 
 /// L'app: la scena apre la ricerca con «sposta»; a ricerca vuota si svuota il campo.
+/// A ricerca vuota l'app mostra i comandi dell'indice vero («Per questa scelta»), che
+/// l'indice di prova della scena `disegno-tavolozza` non ha: la vista riapre la stessa
+/// pagina senza `indice=prova`, sceglie un oggetto e apre la ricerca dal menu ≡.
 async function vuotaNellApp(page) {
-  await page.fill(`${AF} .svz-sr input`, "");
-  await page.waitForFunction((af) => document.querySelector(`${af} .svz-chips`)?.childElementCount === 0, AF);
-  // Le sezioni «Per questa scelta» e «Di recente» si ridisegnano dopo i filtri.
-  await page.waitForSelector(`${AF} .svz-res button[role=option]`, { timeout: 5000 });
+  const url = new URL(page.url());
+  url.searchParams.delete("indice");
+  await page.goto(url.href, { waitUntil: "load" });
+  await openDrawing(page);
+  await scegliPrimo(page);
+  await apriRicercaComandi(page);
+  await page.waitForSelector(`${AF} .svz-res button[role=option]`, { timeout: 15000 });
 }
 
 /// Il «+» (`svxMorePop`): in tutti e due dalla banda, Viste › «Passo della griglia e altro…».
@@ -47,6 +54,8 @@ async function piuNelPrototipo(page) {
   await page.click(`${P} [data-svzb="views"]`);
   await page.locator(".context-menu button[role=menuitem]").last().click();
   await page.waitForSelector(".svx-more", { timeout: 5000 });
+  // Il puntatore resta dove ha cliccato: lontano, perché il campo a passi non sia in hover.
+  await page.mouse.move(0, 0);
 }
 
 async function piuNellApp(page) {
@@ -56,6 +65,7 @@ async function piuNellApp(page) {
   await page.waitForSelector(".context-menu [role^=menuitem]", { timeout: 5000 });
   await page.locator(".context-menu [role^=menuitem]").last().click();
   await page.waitForSelector(".draw-piu-foglio", { timeout: 5000 });
+  await page.mouse.move(0, 0);
 }
 
 /// Il cassetto «Tutti gli strumenti» (`svzDrawer`): nel simulatore dal «+»
