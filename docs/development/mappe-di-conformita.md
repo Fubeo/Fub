@@ -14,15 +14,43 @@ schede, immissione, stati, oggetti, barra, viste, pannelli, inchiostro,
 correttore), con `comuni.mjs` per stati, comandi e traduzione (quella della
 cornice, importata). Gli stati sono chiaro e scuro a 1280 e a 700: il
 simulatore non scende sotto i 720 px e non ha il telefono. Ogni pezzo e ogni
-voce attende il lavoro del piano che lo porta (`attende: "T9"`…, o
-`piano/cornice-pdf` per la pelle dello zoom e dell'astuccio); le aree del
-vassoio e dei moduli si leggono nell'app sulla pagina del kit
-(`[data-kit-of=<stato>]`, scena `kit-documenti`). Il simulatore dei documenti
+voce che non c'è ancora attende il lavoro del piano che lo porta
+(`attende: "T11"`…, o `piano/cornice-pdf` per la pelle dello zoom e
+dell'astuccio). Le aree del vassoio e dei moduli si leggono nell'app sulla
+pagina del kit (`bench/kit.html?documenti`, scena `kit-documenti`): ogni stato
+sta nel suo `[data-kit-of=<stato>]`, i vassoi con le voci dello spec del
+documento del simulatore, e i riquadri (elenco, colori, zoom) li apre il
+`prepara` della vista col clic vero sul loro comando. La griglia della tabella
+è della barra del documento e attende la sua (`T27`). Il simulatore dei documenti
 non ha il correttore: la voce da coprire `correttore.sottolineatura` lo
 ricorda finché il suo lavoro non sceglie il pezzo. Accanto, le regole del moto
 (`bench/motion-rules-documenti.mjs`, `motion-rules-xlsx.mjs`, un file per area
 in `bench/moto-documenti/` e `bench/moto-xlsx/`) partono vuote e le riempiono
 gli stessi lavori.
+
+## Mappa del foglio (`mappa-xlsx`)
+
+La mappa del foglio di calcolo confronta l'app con lo stesso simulatore
+(`window.__fub.show("xlsx-conti")`, `window.__fub.XL`): un file per area in
+`bench/conformita/xlsx/` (vassoio, riquadri-pop, menu, formula, piede,
+griglia, modi, stretto, miniatura, riquadri), con le viste in `viste.mjs` e
+stati, simulatore e traduzione importati dalla mappa dei documenti
+(`xlsx/comuni.mjs`). Ogni pezzo attende il lavoro che lo porta (`T36`…`T48`; la
+pelle dello zoom `.pdv-z*` è mappata in `mappa-documenti`). La barra della formula si legge
+sugli hook della griglia attuale (`.grid-formula-bar`, `.grid-cell-name`,
+`.grid-formula-editor`), gli altri pezzi sulle classi `.xl-*` del tema del
+foglio. Il simulatore dipinge celle, intestazioni, selezione e maniglia su una
+tela: quei pezzi stanno in `DA_COPRIRE` col motivo e si confrontano sulle
+regole; lo specchio colorato della formula e la tela stessa sono voci escluse
+(«deciso in T15»), perché l'app colora i riferimenti con CodeMirror e ha una
+griglia di DOM. Il telefono manca al simulatore: i pezzi a 390 px sono voci da
+coprire, e la scena `foglio-telefono` li mostra. Le scene dell'app stanno in
+`bench/scene/foglio/` (una per area, montate da `scene/shell-foglio.mjs` dopo
+quelle della griglia) e usano la bandiera `foglio=vassoio`, che il lavoro del
+vassoio accende; quelle che il primo giro non crea (`foglio-simboli`,
+`foglio-funzioni`, `foglio-pennello`, `foglio-formula-completa`,
+`foglio-nota`, `foglio-commutatore`, `foglio-riquadri`) nascono col lavoro dei
+loro pezzi.
 
 ## Mappe della cornice (`mappa-cornice-<x>`)
 
@@ -64,6 +92,7 @@ quando il Completo la apre già in modifica. I pezzi di un passo non ancora
 fatto stanno dietro `attende("T<n>", …)`.
 
 - `disegno-cornice-carta` — la carta del disegno (`.svv-page` contro `.draw-page`)
+- `disegno-cornice-barretta` — la barretta del Semplice sopra la scelta (`.svx-bar` contro `.draw-barretta`), con la sua entrata
 
 ## Prove della tela del grafo (`bench:grafo-tela`)
 

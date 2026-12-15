@@ -1,11 +1,10 @@
 Fub: il NOTICE dice che questa copia non porta materiale di terzi: i caratteri, le icone, i dati
 di lingua (craft-i18n) e le dipendenze dell'applicazione WordCraft non ci sono.
-
 diff --git a/NOTICE b/NOTICE
-index a4d01fd..dc2d8d4 100644
+index b246537..dc2d8d4 100644
 --- a/NOTICE
 +++ b/NOTICE
-@@ -3,188 +3,5 @@ Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.
+@@ -3,219 +3,5 @@ Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.
  Licensed under the MIT License or the Apache License, Version 2.0, at your option
  (LICENSE-MIT, LICENSE-APACHE).
  
@@ -194,5 +193,36 @@ index a4d01fd..dc2d8d4 100644
 -The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 -
 -THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-
+-Linux Wayland window decorations
+--------------------------------
+-sctk-adwaita 0.10.1 (https://github.com/PolyMeilex/sctk-adwaita,
+-commit d5f343c45c04d4a026db57f76760819b7325db00) is used by winit on Linux
+-for vector window controls. Its title-font features are disabled: no Cantarell
+-font is embedded by this dependency and no font file is added to this repo.
+-
+-sctk-adwaita's MIT licence:
+-
+-MIT License
+-
+-Copyright (c) 2022 Bartłomiej Maryńczak
+-
+-Permission is hereby granted, free of charge, to any person obtaining a copy
+-of this software and associated documentation files (the "Software"), to deal
+-in the Software without restriction, including without limitation the rights
+-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+-copies of the Software, and to permit persons to whom the Software is
+-furnished to do so, subject to the following conditions:
+-
+-The above copyright notice and this permission notice shall be included in all
+-copies or substantial portions of the Software.
+-
+-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+-SOFTWARE.
 +This copy bundles no third-party material. WordCraft's own NOTICE lists its fonts, icons, language
 +data (craft-i18n) and application dependencies, none of which are in these five crates.

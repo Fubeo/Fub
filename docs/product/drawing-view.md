@@ -113,7 +113,9 @@ la usa solo con i testi.
 La carta del disegno è quella dei PDF: segue il tema, oppure resta chiara,
 scura o scura di notte (20–7), come scelto nella finestrella dello zoom di un
 PDF. Sulla carta scura il disegno si vede ritinto al contrario, con le tinte
-che restano le loro; il file salvato e l'esportazione non cambiano.
+che restano le loro; il file salvato e l'esportazione non cambiano. Si ritinge
+anche un'immagine messa nel disegno, come nel prototipo; le tavole sono fogli
+della stessa carta, e un disegno senza pagina la prende su tutta la superficie.
 
 La griglia di trasparenza mette la carta a scacchi, dove il foglio non ha un
 fondo suo: un PDF di sfondo, con la sua pagina, la copre. «Nascondi bordi»

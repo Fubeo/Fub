@@ -1,78 +1,160 @@
 Fub: settings_kept_unowned dice se un settings.xml scritto conserva, byte per byte,
 ogni figlio di w:settings che il modello non tiene; lo usa fub-format-rich per
 rifiutare una scrittura che perderebbe impostazioni in silenzio. Un
-<w:compat/> che merge espande per scriverci la modalità conta come conservato.
-Esporta anche SETTINGS_ORIG, la chiave del settings.xml originale. Era la patch
+<w:compat/> che merge espande per scriverci la modalità conta come conservato; dentro
+w:compat contano solo i figli che il modello non scrive (non i suoi interruttori,
+OWNED_COMPAT_SWITCHES dalla 0.21, né la modalità).
+I figli si riconoscono come li riconosce merge: una stampa unione nel namespace
+OOXML è del modello con qualunque prefisso, una in un namespace estraneo no; e
+un w:compat con soli interruttori del modello non si conserva.
+Esporta anche SETTINGS_ORIG, la chiave del settings.xml originale, e
+MAIL_MERGE_RELS, quella delle relazioni della stampa unione. Era la patch
 0003 di vendor/wordcraft fino alla 0.10; dalla 0.19 il codec DOCX sta qui.
-
 diff --git a/crates/docx/src/lib.rs b/crates/docx/src/lib.rs
-index c3c3e8df3..b5eafd387 100644
+index c23f8d2e2c..09f090166e 100644
 --- a/crates/docx/src/lib.rs
 +++ b/crates/docx/src/lib.rs
-@@ -52,9 +52,10 @@ pub use crypt::{
- pub use flat::{XmlKind, sniff_xml, write as write_flat};
+@@ -51,10 +51,11 @@ pub use crypt::{
+ };
+ pub use flat::{XmlKind, sniff_xml, write as write_flat, write_with_options as write_flat_with_options};
  pub use fonts::{EmbeddedFont, embedded_fonts};
-+pub use package::SETTINGS_ORIG;
- pub use read::{AltChunk, ChunkImporter, ReadOptions, read};
++pub use package::{MAIL_MERGE_RELS, SETTINGS_ORIG};
+ pub use read::{AltChunk, ChunkImporter, ReadOptions, lang_script, read};
  pub use smart_art::smart_art_items;
  pub use wordml2003_write::write as write_wordml2003;
--pub use write::{write, write_as};
-+pub use write::{settings_kept_unowned, write, write_as};
+-pub use write::{WriteOptions, write, write_as, write_as_with_options};
++pub use write::{WriteOptions, settings_kept_unowned, write, write_as, write_as_with_options};
  
  /// Largest `.xml` file read as a Word XML document.
  pub const MAX_XML_FILE: usize = 1 << 30;
 diff --git a/crates/docx/src/write.rs b/crates/docx/src/write.rs
-index f0b57d830..7decf5f00 100644
+index b0afa81ea8..f1abe1691b 100644
 --- a/crates/docx/src/write.rs
 +++ b/crates/docx/src/write.rs
-@@ -6,6 +6,7 @@ mod font_table;
- mod glossary;
+@@ -8,6 +8,7 @@ mod mail_merge;
+ pub(crate) use mail_merge::keep_rels as mail_merge_rels;
  mod settings_merge;
  pub(crate) use settings_merge::has_unowned as settings_has_unowned;
 +pub use settings_merge::kept_unowned as settings_kept_unowned;
  mod math;
  mod props;
- mod sdt;
+ #[cfg(test)]
 diff --git a/crates/docx/src/write/settings_merge.rs b/crates/docx/src/write/settings_merge.rs
-index a72046e83..f49ec40f2 100644
+index 323e9b7..aa34587 100644
 --- a/crates/docx/src/write/settings_merge.rs
 +++ b/crates/docx/src/write/settings_merge.rs
-@@ -331,6 +331,57 @@ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
+@@ -354,25 +354,34 @@ fn merge_compat(orig: &str, generated: &str) -> Option<String> {
+     Some(if kids.is_empty() { String::new() } else { out })
+ }
+ 
++/// The children of `w:settings`, each mail-merge child named by its namespace as [`merge`] sees
++/// it: an OOXML alias (`x:mailMerge`, a default namespace) is `w:mailMerge`, the model's; a
++/// `w:mailMerge` in a foreign namespace is not. `None` when the part can't be scanned.
++fn resolved_children(xml: &str) -> Option<(usize, usize, Vec<Child>)> {
++    let (open, close, mut kids) = children(xml, "w:settings")?;
++    if kids.iter().any(|child| child.name.rsplit(':').next() == Some("mailMerge")) {
++        let parsed = crate::xml::parse(xml.as_bytes()).ok()?;
++        if parsed.els().count() != kids.len() {
++            return None;
++        }
++        for (child, element) in kids.iter_mut().zip(parsed.els()) {
++            if element.name == "w:mailMerge" || child.name == "w:mailMerge" {
++                child.name.clone_from(&element.name);
++            }
++        }
++    }
++    Some((open, close, kids))
++}
++
+ /// Does `original` (a settings part) hold anything the model doesn't write? Then the reader keeps
+ /// it for [`merge`]. False for parts WordCraft wrote itself, and for anything it can't scan.
+ pub fn has_unowned(original: &[u8]) -> bool {
+     let Some(xml) = std::str::from_utf8(original).ok() else { return false };
+-    let Some((_, _, kids)) = children(xml, "w:settings") else { return false };
+-    if kids.iter().any(|child| child.name == "w:mailMerge") {
+-        let Some(parsed) = crate::xml::parse(original).ok() else { return false };
+-        if kids.len() == parsed.els().count()
+-            && kids.iter().zip(parsed.els()).any(|(child, element)| child.name == "w:mailMerge" && element.name != "w:mailMerge")
+-        {
+-            return true;
+-        }
+-    }
++    let Some((_, _, kids)) = resolved_children(xml) else { return false };
+     kids.iter().any(|k| match k.name.as_str() {
+-        // Anything in `w:compat` beyond its own tag and the compatibility mode.
+-        "w:compat" => xml.get(k.start..k.end).is_some_and(|c| {
+-            let mode = usize::from(c.contains("w:name=\"compatibilityMode\""));
+-            c.matches("<w:").count().saturating_sub(1 + mode) > 0
+-        }),
++        // Anything in `w:compat` beyond the switches the model owns and the compatibility mode:
++        // the same rule [`kept_unowned`] checks, so a block the model can rewrite alone isn't kept.
++        "w:compat" => xml.get(k.start..k.end).is_some_and(|c| !compat_unowned(c).is_empty()),
+         n => !OWNED.contains(&n),
+     })
+ }
+@@ -381,22 +390,11 @@ pub fn has_unowned(original: &[u8]) -> bool {
+ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
+     let orig = std::str::from_utf8(original).ok()?;
+     let gen_s = std::str::from_utf8(generated).ok()?;
+-    let (o_open, o_close, mut o_kids) = children(orig, "w:settings")?;
+-    let (_, _, g_kids) = children(gen_s, "w:settings")?;
+     // Mail merge is regenerated from the namespace-aware tree. Recognise the same children
+     // here, including local/default aliases, so a recovered save can remove the original too.
+     // Keep every other child's existing byte-preserving merge policy.
+-    if o_kids.iter().any(|child| child.name.rsplit(':').next() == Some("mailMerge")) {
+-        let parsed = crate::xml::parse(original).ok()?;
+-        if parsed.els().count() != o_kids.len() {
+-            return None;
+-        }
+-        for (child, element) in o_kids.iter_mut().zip(parsed.els()) {
+-            if element.name == "w:mailMerge" || child.name == "w:mailMerge" {
+-                child.name.clone_from(&element.name);
+-            }
+-        }
+-    }
++    let (o_open, o_close, o_kids) = resolved_children(orig)?;
++    let (_, _, g_kids) = children(gen_s, "w:settings")?;
+     // Prefixes the generated children use must be declared by the original root.
+     let root_tag = orig.get(..o_open)?;
+     for p in ["w", "m", "r"] {
+@@ -482,6 +480,76 @@ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
      Some(s.into_bytes())
  }
  
 +/// Did `written` (a settings part) keep everything of `original` the model doesn't hold? Every
-+/// child [`merge`] keeps byte for byte must be there byte for byte, and `w:compat` must be the
-+/// original's but for its compatibility mode (a self-closing `<w:compat/>` the merge expanded to
-+/// hold the mode counts as kept). False when a child went (one referring to a relationship, or
++/// child [`merge`] keeps byte for byte must be there byte for byte, and `w:compat` must keep the
++/// original's children, in order, but for what the model owns in it: its switches
++/// ([`OWNED_COMPAT_SWITCHES`]) and the compatibility mode (a self-closing `<w:compat/>` the merge
++/// expanded counts as kept). False when a child went (one referring to a relationship, or
 +/// all of them when the merge fell back) or `written` can't be scanned; true for an `original`
 +/// [`has_unowned`] wouldn't keep. A check for callers that refuse to lose settings silently;
 +/// added in Fub's vendored copy (`vendor/craft-libs/UPSTREAM.md`).
++/// The children of a `w:compat` block the model doesn't own, as written: all but
++/// [`OWNED_COMPAT_SWITCHES`] and the `compatibilityMode` setting. Empty for a self-closing block.
++fn compat_unowned(block: &str) -> Vec<String> {
++    children(block, "w:compat")
++        .map(|(_, _, kids)| {
++            kids.iter()
++                .filter(|k| !OWNED_COMPAT_SWITCHES.contains(&k.name.as_str()))
++                .filter_map(|k| block.get(k.start..k.end))
++                .filter(|t| !is_compat_mode(t))
++                .map(str::to_string)
++                .collect()
++        })
++        .unwrap_or_default()
++}
++
 +pub fn kept_unowned(original: &[u8], written: &[u8]) -> bool {
 +    if !has_unowned(original) {
 +        return true;
 +    }
 +    let (Ok(orig), Ok(out)) = (std::str::from_utf8(original), std::str::from_utf8(written)) else { return false };
-+    let (Some((_, _, o_kids)), Some((_, _, w_kids))) = (children(orig, "w:settings"), children(out, "w:settings")) else {
++    // Named as `merge` names them: a mail merge in the OOXML namespace is the model's whatever its
++    // prefix, one in a foreign namespace is a child like any other, kept byte for byte.
++    let (Some((_, _, o_kids)), Some((_, _, w_kids))) = (resolved_children(orig), resolved_children(out)) else {
 +        return false;
 +    };
 +    let text = |xml: &str, k: &Child| xml.get(k.start..k.end).map(str::to_string);
-+    let without_mode = |c: &str| -> String {
-+        let c = match c.find("w:name=\"compatibilityMode\"") {
-+            Some(at) => match (c.get(..at).and_then(|h| h.rfind('<')), c.get(at..).and_then(|t| t.find('>'))) {
-+                (Some(start), Some(len)) => format!("{}{}", c.get(..start).unwrap_or(""), c.get(at + len + 1..).unwrap_or("")),
-+                _ => c.to_string(),
-+            },
-+            None => c.to_string(),
-+        };
-+        // An empty block reads the same self-closing or not.
-+        let open = match c.find('>') {
-+            Some(gt) if c.get(gt + 1..) == Some("</w:compat>") => c.get(..gt),
-+            Some(_) if c.ends_with("/>") => c.get(..c.len() - 2),
-+            _ => None,
-+        };
-+        open.map_or(c.clone(), |o| format!("{}/>", o.trim_end()))
-+    };
 +    let mut used = vec![false; w_kids.len()];
 +    for k in &o_kids {
 +        let name = k.name.as_str();
@@ -80,10 +162,27 @@ index a72046e83..f49ec40f2 100644
 +            continue;
 +        }
 +        let Some(want) = text(orig, k) else { return false };
-+        let want = if name == "w:compat" { without_mode(&want) } else { want };
-+        let found = w_kids.iter().enumerate().position(|(i, w)| {
-+            !used[i] && w.name == k.name && text(out, w).is_some_and(|t| if name == "w:compat" { without_mode(&t) == want } else { t == want })
-+        });
++        if name == "w:compat" {
++            // The block's own switches and its mode are the model's; the rest must stay, in order.
++            let want = compat_unowned(&want);
++            if want.is_empty() {
++                // Nothing of the original's to keep, but an option the model doesn't own
++                // appearing in the written block is a change all the same.
++                let grew = w_kids.iter().any(|w| w.name == k.name && text(out, w).is_some_and(|t| !compat_unowned(&t).is_empty()));
++                if grew {
++                    return false;
++                }
++                continue;
++            }
++            let found =
++                w_kids.iter().enumerate().position(|(i, w)| !used[i] && w.name == k.name && text(out, w).is_some_and(|t| compat_unowned(&t) == want));
++            match found {
++                Some(i) => used[i] = true,
++                None => return false,
++            }
++            continue;
++        }
++        let found = w_kids.iter().enumerate().position(|(i, w)| !used[i] && w.name == k.name && text(out, w).is_some_and(|t| t == want));
 +        match found {
 +            Some(i) => used[i] = true,
 +            None => return false,
@@ -95,7 +194,7 @@ index a72046e83..f49ec40f2 100644
  #[cfg(test)]
  mod tests {
      use super::*;
-@@ -378,6 +429,7 @@ mod tests {
+@@ -529,6 +597,7 @@ mod tests {
          assert!(out.contains("<w:useFELayout/>") && out.contains("compatibilityMode"), "{out}");
          assert!(has_unowned(orig.as_bytes()));
          assert!(!has_unowned(GEN.as_bytes()));
@@ -103,9 +202,9 @@ index a72046e83..f49ec40f2 100644
      }
  
      #[test]
-@@ -405,4 +457,31 @@ mod tests {
-         // A file whose only extra setting is this one has nothing foreign to keep.
-         assert!(!has_unowned(br#"<w:settings xmlns:w="w"><w:zoom w:percent="100"/><w:gutterAtTop/></w:settings>"#));
+@@ -663,4 +732,96 @@ mod tests {
+         assert!(self_closing.contains(r#"<w:rsidRoot w:val="00112233"/>"#), "{self_closing}");
+         assert_eq!(self_closing, merged_with("<w:compat></w:compat>"));
      }
 +
 +    #[test]
@@ -118,11 +217,76 @@ index a72046e83..f49ec40f2 100644
 +        // A changed compat option is a loss; a changed mode isn't.
 +        let compat = String::from_utf8(merged.clone()).unwrap().replace("<w:useFELayout/>", "");
 +        assert!(!kept_unowned(orig.as_bytes(), compat.as_bytes()));
-+        // A child referring to a relationship goes with the merge: that is a loss too.
-+        let mail = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:mailMerge><w:dataSource r:id="rId1"/></w:mailMerge></w:settings>"#;
-+        assert!(!kept_unowned(mail.as_bytes(), &merge(mail.as_bytes(), GEN.as_bytes()).unwrap()));
++        // Since WordCraft 0.21 the mail merge is the model's (`OWNED`, regenerated with its
++        // sources): its block comes from the generated part, and isn't checked here.
++        let mail = format!(
++            r#"<w:settings xmlns:w="{OOXML}" xmlns:m="m" xmlns:r="r"><w:rsids><w:rsidRoot w:val="1"/></w:rsids><w:mailMerge><w:dataSource r:id="rId1"/></w:mailMerge></w:settings>"#
++        );
++        assert!(kept_unowned(mail.as_bytes(), &merge(mail.as_bytes(), GEN_OOXML.as_bytes()).unwrap()));
 +        assert!(!kept_unowned(orig.as_bytes(), &[0xff]));
 +        assert!(kept_unowned(GEN.as_bytes(), b""));
++    }
++
++    const OOXML: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
++    const GEN_OOXML: &str = r#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="m" xmlns:r="r"><w:zoom w:percent="100"/></w:settings>"#;
++
++    #[test]
++    fn kept_unowned_names_the_mail_merge_by_its_namespace() {
++        // An OOXML mail merge under another prefix, or the default namespace, is the model's:
++        // the merge rewrites it as `w:mailMerge`, and that isn't a loss.
++        for mail in [
++            format!(
++                r#"<w:settings xmlns:w="{OOXML}" xmlns:x="{OOXML}" xmlns:r="r"><w:rsids><w:rsidRoot w:val="1"/></w:rsids><x:mailMerge><x:mainDocumentType x:val="formLetters"/></x:mailMerge></w:settings>"#
++            ),
++            format!(
++                r#"<w:settings xmlns:w="{OOXML}" xmlns:r="r"><w:rsids><w:rsidRoot w:val="1"/></w:rsids><mailMerge xmlns="{OOXML}"><mainDocumentType val="formLetters"/></mailMerge></w:settings>"#
++            ),
++        ] {
++            let written = format!(
++                r#"<w:settings xmlns:w="{OOXML}" xmlns:r="r"><w:rsids><w:rsidRoot w:val="1"/></w:rsids><w:mailMerge><w:mainDocumentType w:val="formLetters"/></w:mailMerge></w:settings>"#
++            );
++            assert!(kept_unowned(mail.as_bytes(), written.as_bytes()), "{mail}");
++        }
++        // A `w:mailMerge` in a foreign namespace is nobody's: one that keeps a relationship the
++        // merge drops, and its loss refuses the save; one the merge keeps passes.
++        let foreign = format!(
++            r#"<w:settings xmlns:w="{OOXML}" xmlns:r="r"><w:rsids><w:rsidRoot w:val="1"/></w:rsids><w:mailMerge xmlns:w="urn:foreign"><x r:id="rId1"/></w:mailMerge></w:settings>"#
++        );
++        assert!(has_unowned(foreign.as_bytes()));
++        let merged = merge(foreign.as_bytes(), GEN_OOXML.as_bytes()).unwrap();
++        assert!(!String::from_utf8_lossy(&merged).contains("urn:foreign"));
++        assert!(!kept_unowned(foreign.as_bytes(), &merged), "{}", String::from_utf8_lossy(&merged));
++        let plain = foreign.replace(r#"<x r:id="rId1"/>"#, "<x/>");
++        let merged = merge(plain.as_bytes(), GEN_OOXML.as_bytes()).unwrap();
++        assert!(kept_unowned(plain.as_bytes(), &merged), "{}", String::from_utf8_lossy(&merged));
++    }
++
++    #[test]
++    fn a_compat_block_of_owned_switches_is_not_kept() {
++        // Only a switch the model owns, turned off: nothing for the reader to keep, so a save
++        // that writes no original settings isn't a loss.
++        let off = r#"<w:settings xmlns:w="w"><w:compat><w:doNotExpandShiftReturn w:val="0"/><w:compatSetting w:name="compatibilityMode" w:uri="u" w:val="15"/></w:compat></w:settings>"#;
++        assert!(!has_unowned(off.as_bytes()));
++        assert!(kept_unowned(off.as_bytes(), b""));
++        let foreign = off.replace("<w:doNotExpandShiftReturn w:val=\"0\"/>", "<w:useFELayout/>");
++        assert!(has_unowned(foreign.as_bytes()));
++        assert!(!kept_unowned(foreign.as_bytes(), b""));
++    }
++
++    #[test]
++    fn kept_unowned_lets_the_model_change_the_compat_switches_it_owns() {
++        let orig = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:rsids><w:rsidRoot w:val="1"/></w:rsids><w:compat><w:doNotExpandShiftReturn/><w:useFELayout/></w:compat></w:settings>"#;
++        // The model turned the switch off: the merge drops it, the rest of the block stays.
++        let merged = merge(orig.as_bytes(), GEN.as_bytes()).unwrap();
++        assert!(!String::from_utf8_lossy(&merged).contains("doNotExpandShiftReturn"));
++        assert!(kept_unowned(orig.as_bytes(), &merged), "{}", String::from_utf8_lossy(&merged));
++        // A block left with only what the model owns may go entirely.
++        let only_owned = r#"<w:settings xmlns:w="w" xmlns:m="m" xmlns:r="r"><w:rsids><w:rsidRoot w:val="1"/></w:rsids><w:compat><w:doNotExpandShiftReturn/></w:compat></w:settings>"#;
++        let merged = merge(only_owned.as_bytes(), GEN.as_bytes()).unwrap();
++        assert!(kept_unowned(only_owned.as_bytes(), &merged), "{}", String::from_utf8_lossy(&merged));
++        // Losing a switch the model doesn't own is still a loss.
++        let lost = String::from_utf8(merge(orig.as_bytes(), GEN.as_bytes()).unwrap()).unwrap().replace("<w:useFELayout/>", "");
++        assert!(!kept_unowned(orig.as_bytes(), lost.as_bytes()));
 +    }
 +
 +    #[test]

@@ -43,6 +43,10 @@ sha256 = "sha256:10ef670d3704263fa570669ec5b3829972f7ae2b9a2dd8382e4863ffc95ef94
 path = "patches/0009-ricetta-per-elemento.patch"
 sha256 = "sha256:7e47e1b19b2234d998e9769dc4c67393032c1d15be596cbeeef09af174ee5300"
 
+[[patch]]
+path = "patches/0010-jpeg-encoder-07.patch"
+sha256 = "sha256:970c21a734ba4138fa84a350d47b93180904b1bf03294200fbfb43ef0ceee851"
+
 [[file]]
 path = "ASSETS.md"
 upstream = "sha256:2417b03b20596fb6d2b266c5acb2d31c1dd33a4922f1db49b4979f6d23975eaa"
@@ -3602,6 +3606,7 @@ upstream = "sha256:0b5e26ae867d61cfc7be28731f5f045bb9d471b035ea2b97ea5e65d485b30
 [[file]]
 path = "crates/render/src/encode/jpeg.rs"
 upstream = "sha256:ecaa01bb8d938a3503c15c910eddfc52fa6020021a977f04a747c96d6ee7e104"
+result = "sha256:b3a1baefdd6f25fa9387f299f1955aa28d9046fae0e86f2dfe374c69e3ed356c"
 
 [[file]]
 path = "crates/render/src/encode/png.rs"

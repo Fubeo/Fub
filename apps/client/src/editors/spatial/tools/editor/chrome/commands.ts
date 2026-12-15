@@ -269,6 +269,19 @@ export function installCommands(ctx: EditorContext): void {
         });
       }
     }
+    // La barretta del Semplice sopra la scelta: i pulsanti che si vedono.
+    for (const command of ctx.barretta?.commands() ?? []) {
+      found.push({
+        id: command.id,
+        label: command.label,
+        path: t("draw.cornice.barretta.label"),
+        icon: command.icon,
+        ...(command.hint === null ? {} : { hint: displayBinding(command.hint) }),
+        context: "selection",
+        disabled: command.disabled,
+        run: command.run,
+      });
+    }
     // I pulsanti della barra e della colonna che si vedono adesso, anche
     // quelli finiti nel «…» della riga delle opzioni o con l'interfaccia
     // nascosta; il menu, Annulla e Ripeti ci sono già.

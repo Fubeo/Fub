@@ -236,7 +236,7 @@ fn comments_are_lost_or_printed_at_the_end() {
 
 #[test]
 fn an_imported_document_says_it_starts_from_less() {
-    let rtf = wordcraft_formats::rtf::export(&sample());
+    let rtf = wordcraft_formats::rtf::export(&sample()).expect("RTF scritto");
     let host = bench().with_binary_document("Vecchio.rtf", rtf.as_bytes());
     let report = export(&host, Target::Html, &["Vecchio.rtf"]).unwrap();
     assert!(warnings(&report)
@@ -246,7 +246,7 @@ fn an_imported_document_says_it_starts_from_less() {
 
 #[test]
 fn a_copy_in_the_same_format_is_not_made() {
-    let rtf = wordcraft_formats::rtf::export(&sample());
+    let rtf = wordcraft_formats::rtf::export(&sample()).expect("RTF scritto");
     let host = bench()
         .with_binary_document("Vecchio.rtf", rtf.as_bytes())
         .with_binary_document("Lettera.docx", &docx(&sample()));

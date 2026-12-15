@@ -253,6 +253,17 @@ bloccata, nessun punto scelto), e premuta lo dice a chi usa un lettore di
 schermo. Le parole sono quelle del catalogo, in italiano e in inglese
 (`apps/client/src/editors/spatial/tools/editor/barretta.ts`).
 
+La barretta sta al centro della scelta, sopra la manopola che ruota (14 pixel
+sopra i punti); se lì non entra o coprirebbe gli strumenti che galleggiano
+sulla tavola (la barra fluttuante o la colonna) va sotto la scelta, e resta
+sempre a 6 pixel dai bordi. Compare salendo di 4 pixel in 140 ms; col moto
+ridotto solo con la dissolvenza. Durante un trascinamento si nasconde.
+
+Nel Semplice prende il posto della barra della selezione del Completo, che
+lì non ha azioni: la barra «Disponi», i collegamenti e l'opacità sono parti
+del Completo. I suoi pulsanti, «Altro» escluso, si trovano anche nella
+ricerca dei comandi finché si vedono.
+
 ## Spazi e tasti
 
 Il pannello c'è nei due spazi. Per chi monta l'editor con le sue parti è la
