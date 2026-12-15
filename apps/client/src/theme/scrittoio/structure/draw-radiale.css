@@ -7,7 +7,9 @@
   touch-action: none;
   outline: 0;
 }
-.draw-radial-ring {
+.draw-radial-at,
+.draw-radial-ring,
+.draw-radial-body {
   position: absolute;
   width: 0;
   height: 0;
@@ -87,7 +89,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transform: translate(-50%, -100%);
+  translate: -50% -100%;
   pointer-events: none;
 }
 .draw-radial-caption:empty {
@@ -118,7 +120,19 @@
   display: flex;
   align-items: center;
   white-space: nowrap;
-  transform: translate(-50%, -50%);
+  /* `translate` come `.svr-flash`: la molla d'entrata usa `transform` da sola. */
+  translate: -50% -50%;
+  pointer-events: none;
+}
+/* Il bagliore del battito (`svrPulse` + `svrBloom`), dietro la voce che resta aperta. */
+.draw-radial-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: calc(var(--r, 14px) * 2);
+  height: calc(var(--r, 14px) * 2);
+  border-radius: 50%;
   pointer-events: none;
 }
 
@@ -134,4 +148,16 @@
   background: conic-gradient(var(--accent) calc(var(--p, 0) * 1turn), color-mix(in srgb, var(--accent) 16%, transparent) 0);
   -webkit-mask: radial-gradient(circle, transparent 17px, #000000 18px);
   mask: radial-gradient(circle, transparent 17px, #000000 18px);
+}
+
+@media (forced-colors: active) {
+  .draw-radial-item[data-hot],
+  .draw-radial-arc-item[data-hot] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .draw-radial-notch {
+    fill: Highlight !important;
+    stroke: Highlight !important;
+  }
 }

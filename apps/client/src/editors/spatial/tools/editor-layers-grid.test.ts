@@ -358,7 +358,7 @@ describe("la griglia e la pagina, nel Completo", () => {
     for (const open of document.querySelectorAll(".context-menu")) open.remove();
   });
 
-  it("«Pagina e griglia» c'è nei due spazi; la griglia, nel Completo, si vede sopra la carta, e chi monta l'editor lo sa", () => {
+  it("«Pagina e griglia» c'è nei due spazi; la griglia si vede sopra la carta nei due, e chi monta l'editor lo sa", () => {
     const grids: unknown[] = [];
     mount(SOURCE, { workspace: "simple", onGridChange: (grid) => grids.push(grid) });
     size(200, 100);
@@ -413,9 +413,9 @@ describe("la griglia e la pagina, nel Completo", () => {
       { shown: true, snap: true, step: 50, steps: {}, panel: null, bar: true, shapes: true, closed: [], twist: true, taps: true, pen: DEFAULT_CURVE },
     ]);
 
-    // Nel Semplice non si vede e non aggancia, ma resta com'era.
+    // Nel Semplice si vede come nel Completo (la banda la accende da «Viste»).
     banco.editor.setSpace("simple");
-    expect(lines().style.display).toBe("none");
+    expect(lines().style.display).toBe("");
     expect(banco.editor.grid.shown).toBe(true);
     banco.editor.setSpace("full");
     expect(lines().style.display).toBe("");
@@ -444,7 +444,7 @@ describe("la griglia e la pagina, nel Completo", () => {
     expect(entry("Passo di 25").getAttribute("aria-checked")).toBe("true");
   });
 
-  it("«#» la mostra e «%» aggancia, anche con AltGr; con Ctrl e nel Semplice no", () => {
+  it("«#» la mostra e «%» aggancia, anche con AltGr e nel Semplice; con Ctrl no", () => {
     mount(SOURCE);
     expect(key("#", { shiftKey: true }).defaultPrevented).toBe(true);
     expect(spoken()).toBe("Griglia visibile.");
@@ -455,8 +455,8 @@ describe("la griglia e la pagina, nel Completo", () => {
     expect(banco.editor.grid).toEqual({ shown: false, snap: true, step: 20, steps: {}, panel: null, bar: true, shapes: true, closed: [], twist: true, taps: true, pen: DEFAULT_CURVE });
     expect(key("#", { ctrlKey: true }).defaultPrevented).toBe(false);
     banco.editor.setSpace("simple");
-    expect(key("%", { shiftKey: true }).defaultPrevented).toBe(false);
-    expect(banco.editor.grid).toEqual({ shown: false, snap: true, step: 20, steps: {}, panel: null, bar: true, shapes: true, closed: [], twist: true, taps: true, pen: DEFAULT_CURVE });
+    expect(key("%", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(banco.editor.grid).toEqual({ shown: false, snap: false, step: 20, steps: {}, panel: null, bar: true, shapes: true, closed: [], twist: true, taps: true, pen: DEFAULT_CURVE });
     // Nel titolo si scrivono.
     banco.editor.setSpace("full");
     const title = banco.host.querySelector<HTMLInputElement>(".draw-title-input")!;
@@ -471,10 +471,10 @@ describe("la griglia e la pagina, nel Completo", () => {
     expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="20" y="20" width="40" height="40" fill="#000000" fill-opacity="0\.14"/);
     drag([[13, 17], [30, 40], [59, 61]], { ctrlKey: true });
     expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="13" y="17" width="46" height="44" fill="#000000" fill-opacity="0\.14"/);
-    // Nel Semplice non si aggancia.
+    // Nel Semplice si aggancia allo stesso modo.
     banco.editor.setSpace("simple");
     drag([[113, 117], [159, 161]]);
-    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="113" y="117" width="46" height="44" fill="#000000" fill-opacity="0\.14"/);
+    expect(banco.editor.engine.text).toMatch(/<rect id="o[a-z0-9]{8}" x="120" y="120" width="40" height="40" fill="#000000" fill-opacity="0\.14"/);
   });
 
   it("trascinare porta sull'incrocio più vicino l'angolo della geometria vicino al punto preso, contorno escluso", () => {

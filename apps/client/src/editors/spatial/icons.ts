@@ -164,6 +164,10 @@ const CHROME: Readonly<Record<string, readonly string[]>> = {
   "draw-rotate": ["M20 11a8 8 0 1 0-2.3 5.7", "M20 4v7h-7"],
   "draw-simple": ["M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 3L8 18.5z"],
   "draw-more": ["M6 12h.01", "M12 12h.01", "M18 12h.01"],
+  // «Tutto per questa scelta» e «Ruota…» (T15): `help`, `plus` e `minus` del simulatore.
+  "draw-help": ["M19.25 8.6A8 8 0 1 1 15.4 4.75", "M9.75 9.6a2.35 2.35 0 1 1 3.55 2c-.8.5-1.3 1-1.3 2", "M12 16.75h.01"],
+  "draw-step-plus": ["M12 5.25v13.5M5.25 12h13.5"],
+  "draw-step-minus": ["M5.25 12h13.5"],
 };
 
 /// Tutte le figure, per nome.

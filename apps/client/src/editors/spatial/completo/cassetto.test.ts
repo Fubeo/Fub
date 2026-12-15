@@ -14,7 +14,7 @@ describe("il cassetto che non si apre", () => {
     const life = openLifetime();
     const riprova = vi.fn();
     apriErroreCassetto(anchor, life, riprova);
-    const messaggio = document.querySelector<HTMLElement>(".draw-drawer-failed")!;
+    const messaggio = document.querySelector<HTMLElement>(".draw-cassetto-errore")!;
     expect(messaggio.textContent).toContain("Il cassetto non si è aperto");
     expect(messaggio.querySelector("[role=alert]")).not.toBeNull();
     messaggio.querySelector<HTMLButtonElement>("button")!.click();

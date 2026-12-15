@@ -1,57 +1,102 @@
-Fub: la copia non porta i decodificatori HEIF (craft-heif) e AV1 (craft-video), che
-servono soltanto alle feature non di default `heif` e `avif-decode`: le feature e le
-loro dipendenze escono dal manifest, il codice dietro i loro cfg resta com'è. Esce
+Fub: la copia non porta i decodificatori HEIF (craft-heif), AV1 (craft-video) e JPEG XL
+(craft-jxl) né la gestione del colore (craft-cms), che servono soltanto alle feature non
+di default `heif`, `avif-decode`, `jxl` e `cms`: le feature e le loro dipendenze escono
+dal manifest, il codice dietro i loro cfg resta com'è. Esce
 anche il test di `avif` che rilegge con il decodificatore AV1 la codifica HLG: è
 l'unico che usa craft-video fuori da quei cfg.
-
 diff --git a/crates/image-codecs/Cargo.toml b/crates/image-codecs/Cargo.toml
-index 9b11af4..ea45cda 100644
+index 5b9317cfaf..e88d22e631 100644
 --- a/crates/image-codecs/Cargo.toml
 +++ b/crates/image-codecs/Cargo.toml
-@@ -18,10 +18,6 @@ threads = ["ravif?/threading", "rav1e?/threading"]
+@@ -37,16 +37,6 @@ threads = ["ravif?/threading", "rav1e?/threading"]
  sgi = []
  sunraster = []
  avif = ["image/avif", "dep:ravif", "dep:rav1e", "dep:avif-serialize"]
 -heif = ["dep:craft-heif"]
+-# JPEG XL decode via craft-jxl (jxl-oxide, pure Rust). Without it JPEG XL files are still detected
+-# and opening one is a clear unsupported error; export needs no feature.
+-jxl = ["dep:craft-jxl"]
 -# AVIF decode: craft-video's clean-room pure-Rust AV1 decoder. Native targets only (on wasm32 a
 -# decoder panic aborts instead of becoming an error), so wasm32 builds leave AVIF unreadable.
 -avif-decode = ["dep:craft-video", "craft-video/av1-decode"]
+-# `Image::source_profile` and `Image::to_display_rgba8`: convert an image's colors from its ICC
+-# profile or CICP description into a display profile with craft-cms.
+-cms = ["dep:craft-cms"]
+ # JPEG 2000 decode via hayro-jpeg2000; default-on to preserve existing app support.
+ jp2 = ["dep:hayro-jpeg2000"]
  
- [dependencies]
- craft-dds = { workspace = true }
-@@ -42,7 +38,6 @@ craft-jpeg = { workspace = true }
+@@ -69,9 +59,6 @@ craft-jpeg = { workspace = true }
  craft-metadata = { workspace = true }
- craft-tiff = { workspace = true }
- zune-jpegxl = { version = "=0.5.2", default-features = false, features = ["std"] }
+ craft-tiff = { workspace = true, features = ["plain-rgba16"] }
+ zune-jpegxl = { version = "=0.5.2", default-features = false, features = ["std"], optional = true }
+-craft-cms = { workspace = true, optional = true }
 -craft-heif = { workspace = true, optional = true }
+-craft-jxl = { workspace = true, optional = true, features = ["decode"] }
  ravif = { version = "0.13", default-features = false, optional = true }
  rav1e = { version = "0.8", default-features = false, optional = true }
  avif-serialize = { version = "0.8", optional = true }
-@@ -52,7 +47,6 @@ hayro-jpeg2000 = { version = "=0.3.5", default-features = false, features = ["st
+@@ -81,7 +68,6 @@ hayro-jpeg2000 = { version = "=0.3.5", default-features = false, features = ["st
  # DDS encodes rows of blocks on several threads, as the other parallel codecs here do on native targets.
  craft-dds = { workspace = true, features = ["parallel"] }
  rayon = { workspace = true }
 -craft-video = { workspace = true, optional = true }
- exr = { version = "1.73", default-features = false, features = ["rayon"] }
+ exr = { version = "1.73", default-features = false, features = ["rayon"], optional = true }
  
  [dev-dependencies]
-@@ -62,5 +56,4 @@ sha2 = { version = "0.10", default-features = false, features = ["std"] }
+@@ -91,5 +77,4 @@ sha2 = { version = "0.10", default-features = false, features = ["std"] }
  craft-media-testkit = { workspace = true }
  
  [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 -craft-video = { workspace = true, features = ["av1-decode"] }
  jxl-oxide = { version = "=0.12.6", default-features = false, features = ["rayon"] }
 diff --git a/crates/image-codecs/src/codecs/avif.rs b/crates/image-codecs/src/codecs/avif.rs
-index 042b5684b..a2063c9ba 100644
+index 062b3f0539..cf37a11a1b 100644
 --- a/crates/image-codecs/src/codecs/avif.rs
 +++ b/crates/image-codecs/src/codecs/avif.rs
-@@ -282,32 +282,3 @@ mod tests {
+@@ -225,7 +225,7 @@ pub fn encode_avif_hdr(
+ mod tests {
+     #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
+     #[test]
+-    fn feature_config_sdr_avif_uses_requested_alpha_quality() {
++    fn sdr_avif_uses_requested_alpha_quality() {
+         use crate::{ChannelLayout, Image};
+ 
+         let pixels: Vec<ravif::RGBA8> = (0..1024).map(|i| ravif::RGBA8::new(100, 120, 140, ((i * 37) % 256) as u8)).collect();
+@@ -246,7 +246,7 @@ mod tests {
+ 
+     #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
+     #[test]
+-    fn feature_config_sdr_avif_keeps_exif_metadata() {
++    fn sdr_avif_keeps_exif_metadata() {
+         use crate::{ChannelLayout, Image};
+ 
+         let exif = b"II*\0shared-avif-exif".to_vec();
+@@ -259,7 +259,7 @@ mod tests {
+ 
+     #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
+     #[test]
+-    fn feature_config_hlg_mapping_matches_reference_white_and_peak() {
++    fn hlg_mapping_matches_reference_white_and_peak() {
+         let white = super::hlg_signal([1.0; 3]);
+         assert!(white.iter().all(|&value| (value - 0.75).abs() < 0.005), "{white:?}");
+ 
+@@ -272,7 +272,7 @@ mod tests {
+ 
+     #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
+     #[test]
+-    fn feature_config_hlg_encoded_output_signals_bt2020_hlg() {
++    fn hlg_encoded_output_signals_bt2020_hlg() {
+         let avif = super::encode_avif_hdr(1, 1, &[1.0; 3], 100, 10, None, super::HdrTransfer::Hlg).unwrap();
+         let nclx = avif.windows(4).position(|window| window == b"nclx").expect("the AVIF has nclx color metadata");
+         let color = avif.get(nclx + 4..nclx + 11).expect("complete nclx color metadata");
+@@ -281,33 +281,4 @@ mod tests {
+         assert_eq!(&color[4..6], &[0, 9], "BT.2020 non-constant luminance matrix");
          assert!(!avif.windows(4).any(|window| window == b"clli"), "HLG does not signal PQ content-light metadata");
      }
 -
 -    #[cfg(all(feature = "avif", not(target_arch = "wasm32")))]
 -    #[test]
--    fn hlg_encoded_pixels_preserve_reference_white_and_peak() {
+-    fn feature_config_hlg_encoded_pixels_preserve_reference_white_and_peak() {
 -        let mut rgb = Vec::new();
 -        for _ in 0..32 {
 -            for x in 0..64 {

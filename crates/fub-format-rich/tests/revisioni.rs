@@ -73,3 +73,29 @@ fn un_inserimento_con_l_autore_lo_conserva() {
     };
     assert_eq!(ins.by, "Ada");
 }
+
+#[test]
+fn l_istante_utc_di_una_revisione_si_scrive_e_si_rilegge() {
+    let original = std::fs::read(REVISIONI).unwrap();
+    let mut wanted = projection(&original);
+    first(&mut wanted).push(typed(serde_json::json!({
+        "by": "Ada", "at": "2026-11-17T11:00:00", "utc": "2026-11-17T10:00:00Z",
+    })));
+    let out = match save(Codec::Docx, &original, &wanted.to_json().unwrap()).unwrap() {
+        Saved::Bytes(out) => out,
+        Saved::Unchanged => panic!("il salvataggio non ha scritto niente"),
+    };
+    let mut back = projection(&out);
+    let last = first(&mut back).last().cloned().unwrap();
+    let Inline::Text { ins, .. } = last else {
+        panic!("l'ultimo tratto non è testo: {last:?}");
+    };
+    let ins = ins.expect("la Q resta un inserimento");
+    assert_eq!(ins.at, "2026-11-17T11:00:00");
+    assert_eq!(ins.utc.as_deref(), Some("2026-11-17T10:00:00Z"));
+    // Risalvare la proiezione riletta non cambia niente: la revisione è la stessa.
+    assert!(matches!(
+        save(Codec::Docx, &out, &back.to_json().unwrap()).unwrap(),
+        Saved::Unchanged
+    ));
+}

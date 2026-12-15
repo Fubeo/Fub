@@ -48,7 +48,7 @@ use crate::RichError;
 ///   sfumato, è un oggetto con `type` invece del colore `[r, g, b]`;
 /// - 4: i tipi di WordCraft 0.19.1, sulle librerie di craft-libs: ogni campo
 ///   del 3 resta, e quelli nuovi sono tutti facoltativi.
-pub const OPAQUE_SCHEMA: u32 = 4;
+pub const OPAQUE_SCHEMA: u32 = 5;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -66,6 +66,10 @@ pub(crate) fn readable(schema: u32) -> bool {
         // librerie di craft-libs, che dei tipi del 3 tiene ogni campo e ne
         // aggiunge di facoltativi: la bozza del 3 si rilegge uguale.
         3 => true,
+        // Il 4 è la forma di WordCraft 0.19.1; il 5 quella della 0.21, che ne
+        // tiene ogni campo e ne aggiunge di facoltativi (la bozza del 4 si
+        // rilegge uguale, `tests/opaque_schema.rs`).
+        4 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }

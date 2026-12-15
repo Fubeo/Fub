@@ -148,6 +148,9 @@ export interface VectorSurfaceOptions {
   /// «Mostra» nell'avviso di un sorgente rotto: passa alla modalità Sorgente.
   /// Assente in una scheda, che non la offre.
   onShowSource?(): void;
+  /// «Sorgente accanto» del vassoio: apre il testo del file in un riquadro a
+  /// destra (`shell.doc.source.side`). Assente in una scheda.
+  onSourceBeside?(): void;
 }
 
 /// Le immagini del vault di un disegno: `path` è l'`href` com'è scritto nel
@@ -692,6 +695,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
             },
           }),
       ...(options.onToggleInspector === undefined || compact ? {} : { onToggleInspector: options.onToggleInspector }),
+      ...(options.onSourceBeside === undefined || compact ? {} : { onSourceBeside: options.onSourceBeside }),
       onFontNotes: sayFonts,
       place,
       ...(drawing === null ? {} : { motore: drawing }),
@@ -1255,8 +1259,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       },
     },
     standing,
-    // Lo spazio di lavoro, nella banda accanto alla modalità (T7).
-    workspace: workspaceBand,
+    // Lo spazio di lavoro non va alla riga della finestra: nel disegno lo
+    // cambiano la banda in fondo alla tavola e la barra (Piano 8 T8, D5).
     reveal: ({ span }) => !drawHost.hidden && editor !== null && editor.reveal(span.start),
     selections: (): EditorSelections | undefined => {
       const [first, ...rest] = selectedRanges();

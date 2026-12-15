@@ -1,8 +1,8 @@
 {
-  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit d4e344b35ecf47eb4504d62cd492428f40d79622.",
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 2501ceb6a18146465fdb805418712a7739fc3018.",
   "prototipo": "documenti",
   "ramo": "piano/cornice-office",
-  "commit": "d4e344b35ecf47eb4504d62cd492428f40d79622",
+  "commit": "2501ceb6a18146465fdb805418712a7739fc3018",
   "file": "PLAN-ui/fub-simulatore.html",
   "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
   "traduzioni": {
@@ -1604,7 +1604,7 @@
     },
     "ufficio.zoom-tacca": {
       "chiaro-1280": {
-        "prototipo": ".of-zoom .pdv-zl[data-zto=\"100\"]",
+        "prototipo": ".of-zoom .pdv-zl:not([data-on])",
         "contesto": "interfaccia",
         "proprieta": {
           "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
@@ -1617,7 +1617,7 @@
         "fub": {}
       },
       "scuro-1280": {
-        "prototipo": ".of-zoom .pdv-zl[data-zto=\"100\"]",
+        "prototipo": ".of-zoom .pdv-zl:not([data-on])",
         "contesto": "interfaccia",
         "proprieta": {
           "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",

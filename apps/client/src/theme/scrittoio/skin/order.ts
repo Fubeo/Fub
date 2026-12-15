@@ -51,6 +51,7 @@ export const ORDER = [
   "transclusion",
   "live-cards",
   "draw",
+  "draw-cronologia-accesso",
   "draw-vassoio",
   "exv",
   "draw-banda",

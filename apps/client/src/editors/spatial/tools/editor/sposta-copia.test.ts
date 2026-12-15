@@ -1,46 +1,32 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
-import { createMoveFeedback, createSimpleMoveTracker, formatMovePill } from "./sposta-copia";
+import { describe, expect, it } from "vitest";
+import { createSimpleMoveTracker, formatMovePill, numeroDellaMossa, traslazioneDi } from "./sposta-copia";
 
 describe("editors/spatial/tools/editor/sposta-copia (Piano 8 T5)", () => {
-  afterEach(() => {
-    document.body.innerHTML = "";
-  });
-
-  it("registra, ignora spostamenti nulli e azzera l'ultima mossa", () => {
+  it("registra, ignora spostamenti nulli o non finiti e azzera l'ultima mossa", () => {
     const tracker = createSimpleMoveTracker();
     expect(tracker.get()).toBeNull();
     tracker.record(0, 0, false);
+    tracker.record(Number.NaN, 3, false);
     expect(tracker.get()).toBeNull();
-
     tracker.record(12, -4, true);
     expect(tracker.get()).toEqual({ dx: 12, dy: -4, copia: true });
-
     tracker.clear();
     expect(tracker.get()).toBeNull();
   });
 
-  it("formatta le frecce del verso e costruisce il suggerimento con nodi <kbd> senza innerHTML", () => {
+  it("la pastiglia dice il verso con le frecce e i valori assoluti come la banda: un decimale, la virgola", () => {
     expect(formatMovePill(12, 4)).toBe("→ 12  ↓ 4");
     expect(formatMovePill(-8, -3)).toBe("← 8  ↑ 3");
+    expect(numeroDellaMossa(-12.345)).toBe("12,3");
+    expect(numeroDellaMossa(1234.56)).toBe("1234,6");
+    expect(formatMovePill(-0.25, 7.04)).toBe("← 0,3  ↓ 7");
+  });
 
-    const host = document.createElement("div");
-    document.body.append(host);
-    const fb = createMoveFeedback(host);
-
-    fb.update({ clientX: 100, clientY: 80, dx: 12, dy: 4, alt: false });
-    expect(fb.pillEl.hidden).toBe(false);
-    expect(fb.pillEl.textContent).toBe("→ 12  ↓ 4");
-    expect(fb.hintEl.querySelectorAll("kbd")).toHaveLength(2);
-    expect(fb.hintEl.textContent).toContain("Maiusc");
-
-    fb.update({ clientX: 110, clientY: 90, dx: 12, dy: 4, alt: true });
-    expect(fb.hintEl.textContent).toContain("Lasci una copia");
-    expect(fb.hintEl.textContent).toContain("Ctrl D");
-
-    fb.hide();
-    expect(fb.pillEl.hidden).toBe(true);
-    expect(fb.hintEl.hidden).toBe(true);
-    fb.destroy();
+  it("dalla matrice dell'anteprima prende solo una traslazione pura", () => {
+    expect(traslazioneDi([1, 0, 0, 1, 12, -4])).toEqual([12, -4]);
+    expect(traslazioneDi([2, 0, 0, 2, 12, -4])).toBeNull();
+    expect(traslazioneDi([0.866, 0.5, -0.5, 0.866, 0, 0])).toBeNull();
+    expect(traslazioneDi(null)).toBeNull();
   });
 });

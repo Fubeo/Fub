@@ -183,39 +183,41 @@ describe("la Mano e la Lente", () => {
     surface().focus();
     // Sulla tastiera italiana la barra è Maiusc+7.
     expect(key("/", { ctrlKey: true, shiftKey: true, code: "Digit7" }).defaultPrevented).toBe(true);
-    const dialog = (): HTMLElement => document.querySelector<HTMLElement>(".draw-commands-dialog")!;
-    const input = dialog().querySelector<HTMLInputElement>(".draw-commands-field input")!;
+    const dialog = (): HTMLElement => document.querySelector<HTMLElement>(".draw-ricerca")!;
+    const input = dialog().querySelector<HTMLInputElement>(".svz-sr input")!;
     expect(document.activeElement).toBe(input);
-    const rows = (): HTMLElement[] => [...dialog().querySelectorAll<HTMLElement>(".draw-commands-row")];
-    const labels = (): string[] => rows().map((row) => row.querySelector(".draw-commands-label")!.textContent!);
+    const rows = (): HTMLElement[] => [...dialog().querySelectorAll<HTMLElement>(".svz-res button[role=option]")];
+    const labels = (): string[] => rows().map((row) => row.querySelector("span:not(.svz-where)")!.textContent!);
     const type = (text: string): void => {
       input.value = text;
       input.dispatchEvent(new Event("input"));
     };
+    type("mano");
     expect(labels()).toContain("Mano");
     type("contorni");
     expect(labels()[0]).toBe("Contorni");
-    expect(rows()[0]!.querySelector(".draw-commands-path")!.textContent).toBe("Disegno › Vista");
-    expect(rows()[0]!.querySelector(".draw-commands-key")!.textContent).toBe("Ctrl+Y");
+    expect(rows()[0]!.querySelector(".svz-where")!.textContent).toBe("Disegno › Vista");
+    expect(rows()[0]!.querySelector("kbd")!.textContent).toBe("Ctrl+Y");
     type("mostra la sel");
     expect(labels()[0]).toBe("Mostra la selezione");
     expect(rows()[0]!.getAttribute("aria-disabled")).toBe("true");
-    expect(rows()[0]!.querySelector(".draw-commands-why")!.textContent).toBe("Scegli prima degli oggetti.");
+    expect(rows()[0]!.querySelector(".svz-why")!.textContent).toBe("Scegli prima degli oggetti.");
     type("zzzz");
-    expect(dialog().querySelector(".draw-commands-empty")!.textContent).toBe("Nessun comando per questa ricerca.");
+    expect(dialog().querySelector(".svz-res .menu-note")!.textContent).toBe("Niente con «zzzz».");
     type("contorni");
     expect(formatIssues(checkAccessibility(dialog()))).toBe("");
     key("Enter", {}, input);
     await Promise.resolve();
     await Promise.resolve();
-    expect(document.querySelector(".draw-commands-dialog")).toBeNull();
+    expect(document.querySelector(".draw-ricerca")).toBeNull();
     expect(banco.host.querySelector(".spatial-painter")!.hasAttribute("data-outline")).toBe(true);
-    // Alla prossima apertura il comando usato sta in cima.
+    // Alla prossima apertura il comando usato sta in cima a «Di recente».
     key("/", { ctrlKey: true, shiftKey: true, code: "Digit7" });
-    expect(labels()[0]).toBe("Contorni");
+    const recenti = [...dialog().querySelectorAll(".svz-res .sec")].find((sec) => sec.firstChild?.textContent === "Di recente")!;
+    expect(recenti.nextElementSibling!.querySelector("span:not(.svz-where)")!.textContent).toBe("Contorni");
     key("Escape", {}, document.activeElement as HTMLElement);
     await Promise.resolve();
-    expect(document.querySelector(".draw-commands-dialog")).toBeNull();
+    expect(document.querySelector(".draw-ricerca")).toBeNull();
   });
   it("il navigatore, acceso da «Disegno › Vista», mostra il disegno e la vista; premere e trascinare spostano la vista", async () => {
     mount();
@@ -225,7 +227,7 @@ describe("la Mano e la Lente", () => {
     expect(nav.getAttribute("aria-hidden")).toBe("true");
     surface().focus();
     key("/", { ctrlKey: true, shiftKey: true, code: "Digit7" });
-    const input = document.querySelector<HTMLInputElement>(".draw-commands-field input")!;
+    const input = document.querySelector<HTMLInputElement>(".draw-ricerca .svz-sr input")!;
     input.value = "navigatore";
     input.dispatchEvent(new Event("input"));
     key("Enter", {}, input);
@@ -362,9 +364,24 @@ describe("il catalogo dei comandi", () => {
     // `registry.test.ts`).
     const simpleOnly = new Set(TOOLS.filter((tool) => tool.simpleOnly).map((tool) => `comando draw.tool.${tool.id}`));
     expect(simpleOnly.size).toBeGreaterThan(0);
-    expect([...simple].filter((what) => !full.has(what) && !simpleOnly.has(what))).toEqual([]);
+    // La barretta è del Semplice (T13 del piano del disegno): i suoi pulsanti
+    // entrano nel catalogo finché si vedono, e nel Completo la stessa azione
+    // ha un'altra strada, che qui deve esserci. «Elimina» e «Punti» non hanno
+    // una voce del catalogo in nessuno dei due spazi: Canc e il menu della
+    // scelta per il primo, lo strumento del motore per il secondo.
+    const barretta: Readonly<Record<string, string | null>> = {
+      "comando draw.barretta.dup": "comando draw.duplicate",
+      "comando draw.barretta.rot": "campo rotation",
+      "comando draw.barretta.lock": "comando draw.menu:selezione-avanzata/blocca",
+      "comando draw.barretta.unlock": "comando draw.menu:selezione-avanzata/sblocca-tutto",
+      "comando draw.barretta.text": "comando draw.tool.text",
+      "comando draw.barretta.del": null,
+      "comando draw.barretta.nodes": null,
+    };
+    for (const [what, other] of Object.entries(barretta)) if (other !== null && simple.has(what)) expect(full, `${what} → ${other}`).toContain(other);
+    expect([...simple].filter((what) => !full.has(what) && !simpleOnly.has(what) && !(what in barretta))).toEqual([]);
     const more = [...full].filter((what) => !simple.has(what));
-    for (const what of ["comando draw.menu:selezione-avanzata/isola-il-gruppo", "comando draw.button:draw-layers", "comando draw.button:draw-history", "comando draw.button:draw-access", "comando draw.group", "campo grid", "comando draw.unlink"]) {
+    for (const what of ["comando draw.menu:selezione-avanzata/isola-il-gruppo", "comando draw.button:draw-layers", "comando draw.button:draw-history", "comando draw.button:draw-access", "comando draw.group", "comando draw.unlink"]) {
       expect(more, what).toContain(what);
     }
   });

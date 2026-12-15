@@ -15,6 +15,10 @@ insieme vogliono due porte: il secondo sulla stessa cade.
 
 Le baseline coprono le scene in
 [`bench/scene.mjs`](../../apps/client/bench/scene.mjs) (i pezzi in `bench/scene/`), in luce scura e chiara.
+Le scene del foglio nella cornice (`foglio-*`, in `bench/scene/foglio/`, una
+per area della sua mappa) seguono quelle della griglia: `foglio-stretto` a
+800×800 (la finestra minima di una scena da scrivania; gli stati `*-700`
+della mappa li stringe solo `verifica.mjs`), `foglio-telefono` a 390×844.
 L'ambiente di riferimento usa Ubuntu, Node 22, Chromium della revisione
 Playwright fissata dal lockfile e i font del runner, inclusi DejaVu Sans Mono.
 Prima di usare un ambiente Ubuntu ricostruito, eseguire il banco sul commit
@@ -402,7 +406,12 @@ attesa» per lavoro, `--attese` la misura lo stesso. Il banco campiona le corse
 di `document.getAnimations()` (CSS e Web Animations): un moto mosso da una
 molla in JavaScript nel prototipo non ha campioni e non diventa una voce.
 
+Un elemento di una voce può dire `moti: ["pieno"]` quando il prototipo lo
+disegna solo con quel moto (la bolla del radiale, che col moto ridotto non
+c'è): con gli altri moti non si estrae, e la verifica controlla soltanto che
+l'app non lo mostri.
+
 ### Le mappe dei prototipi
 
-Le mappe una per una (documenti, cornice, grafo, cronologia) e le prove della
+Le mappe una per una (documenti, foglio, cornice, grafo, cronologia) e le prove della
 tela del grafo: [`mappe-di-conformita.md`](mappe-di-conformita.md).

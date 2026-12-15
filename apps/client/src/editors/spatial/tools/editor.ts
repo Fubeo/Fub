@@ -368,6 +368,9 @@ export interface DrawEditorOptions {
   readonly onExport?: (ask?: ExportAsk) => void;
   /// Mostra o nasconde l'ispettore di chi ospita l'editor (Tab del Completo).
   readonly onToggleInspector?: () => void;
+  /// «Sorgente accanto» nella barra in alto: il testo del file in un riquadro a
+  /// destra. Senza, il pulsante non c'è.
+  readonly onSourceBeside?: () => void;
   /// Il motore del disegno (K5): con lui Selezione, Rettangolo, Ellisse,
   /// Linea e Freccia chiedono a lui che cosa fare (`motore/gesti.ts`).
   /// Senza, o finché non c'è, gli strumenti fanno da sé, come sempre. Il
@@ -530,7 +533,7 @@ export interface DrawEditor {
 export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner: Lifetime, options: DrawEditorOptions = {}): DrawEditor {
   // I pezzi si montano nell'ordine del codice di prima: ognuno trova nel
   // contesto ciò che i precedenti hanno dato.
-  const ctx = { host, initial, owner, options } as EditorContext;
+  const ctx = { host, initial, owner, options, compact: options.compact === true } as EditorContext;
   installState(ctx);
   installStatus(ctx);
   installBare(ctx);

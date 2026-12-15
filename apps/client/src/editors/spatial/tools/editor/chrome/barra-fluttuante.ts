@@ -19,13 +19,14 @@
 
 import { floatingBarIcon } from "../../../../../kit/floating-bar/icons";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
-import { showContextMenu } from "../../../../../ui/menu";
+import { creaZoomVassoio } from "./zoom-vassoio";
 import { readBinding } from "../../../../../ui/commands";
 import { apriMenuDisegno } from "./commands";
-import { ZOOM_STEP } from "../constants";
+import { DRAW_SCALE_LIMITS, ZOOM_STEP } from "../constants";
 import { casellaMotore } from "./rail";
 import { mountSvgFloatingBar, type SvgToolResolution } from "../../../floating-bar-svg";
 import { toolKeyText, type Feature, type ToolId } from "../../registry";
+import { strumentoSempliceDisponibile } from "../../../motore/strumenti-semplice";
 import { t } from "../../../strings";
 import { COLONNA_IT } from "../../../strings/completo";
 import { t as tBarra, type Key } from "../../../../../i18n/strings";
@@ -85,7 +86,8 @@ const NOME_IN_BARRA: Readonly<Record<string, Key>> = {
   type: "barra.svg.name.type",
 };
 
-function nomeVoce(motore: string, altrimenti: string): string {
+/// Il nome di uno strumento del motore: quello della barra, poi quello della colonna, poi `altrimenti`.
+export function nomeVoce(motore: string, altrimenti: string): string {
   const barra = NOME_IN_BARRA[motore];
   if (barra !== undefined) return tBarra(barra);
   const colonna = `draw.engine.name.${motore}`;
@@ -206,6 +208,9 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
     ctx.barraFluttuante = null;
   });
   life.add(ctx.ascoltaStrumentoMotore(avvisa));
+  // Il motore che si spegne o torna accende e spegne le forme che fa solo lui.
+  const motore = ctx.options.motore;
+  if (motore !== undefined) life.add(motore.quandoCambia(avvisa));
 
   const offerto = (id: ToolId): boolean => ctx.tools.some((spec) => spec.id === id);
   // Il tasto dello strumento di Fub nel suggerimento (`T.k` del simulatore), come nella colonna.
@@ -244,10 +249,13 @@ function montaBarra(ctx: EditorContext, life: Lifetime): void {
     // quella scelta per ultima, o la prima della tabella.
     const scelta = ultimaVoce.get(fub) ?? Object.keys(FUB_DA_BARRA).find((k) => FUB_DA_BARRA[k] === fub && voci.has(k)) ?? raw;
     voci.add(raw);
+    // Le forme del Semplice che fa solo il motore: senza motore la voce è spenta, col perché.
+    const spenta = !strumentoSempliceDisponibile(fub, ctx.options.motore);
+    const nome = nomeVoce(camel(raw), t(ctx.toolLabel(fub)));
     return {
       on: ctx.motoreTool === null && ctx.tool === fub && scelta === raw,
-      disabled: false,
-      label: nomeVoce(camel(raw), t(ctx.toolLabel(fub))),
+      disabled: spenta,
+      label: spenta ? t("draw.tool.off", { tool: nome, reason: t("draw.reason.needs_engine") }) : nome,
       key: tastoDi(fub),
       icon: ctx.toolIcon(fub),
       run: () => {
@@ -336,7 +344,7 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
   const doc = ctx.root.ownerDocument;
   const cam = doc.createElement("span");
   cam.className = "svv-cam";
-  const bottone = (chiave: string, nome: Key, figura: string | null, tasto: string, run: () => void): HTMLButtonElement => {
+  const bottone = (chiave: string, nome: Key, figura: string | null, tasto: string, run: (event: MouseEvent) => void): HTMLButtonElement => {
     // `tasto` è la scorciatoia (`Mod-1`): si legge di nuovo a ogni cambio di lingua.
     const b = doc.createElement("button");
     b.type = "button";
@@ -354,22 +362,17 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
       const i = ctx.relabels.indexOf(nomina);
       if (i >= 0) ctx.relabels.splice(i, 1);
     });
-    life.listen(b, "click", () => run());
+    life.listen(b, "click", (event: MouseEvent) => run(event));
     return b;
   };
   // I tasti, nella forma che si legge, sono quelli dell'editor (`vault-images.ts`): Ctrl −, Ctrl +, Ctrl 1.
   const fuori = bottone("out", "barra.svg.cam.out", "min", "Mod--", () => ctx.zoomBy(1 / ZOOM_STEP));
-  const misura = bottone("zoom", "barra.svg.cam.zoom", null, "", () => {
-    const r = misura.getBoundingClientRect();
-    showContextMenu({ x: r.left, y: r.bottom }, [
-      { label: "50 %", run: () => ctx.zoomBy(0.5 / ctx.camera.scale) },
-      { label: "100 %", hint: readBinding("Mod-1"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
-      { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
-      { label: tBarra("barra.svg.cam.fit"), hint: readBinding("Shift-1"), run: () => ctx.fit() },
-    ]);
-  });
+  // La percentuale apre il riquadro dello zoom (`svvZoomPop`): da tastiera il fuoco ci entra.
+  const riquadro = creaZoomVassoio(ctx, ctx.root, life);
+  const misura = bottone("zoom", "barra.svg.cam.zoom", null, "", (event) => riquadro.apri(misura, event.detail === 0));
   misura.classList.add("pdv-zoom");
-  misura.setAttribute("aria-haspopup", "menu");
+  misura.setAttribute("aria-haspopup", "dialog");
+  misura.setAttribute("aria-expanded", "false");
   const dentro = bottone("in", "barra.svg.cam.in", "plus", "Mod-+", () => ctx.zoomBy(ZOOM_STEP));
   const sep = doc.createElement("i");
   sep.className = "gsep";
@@ -377,8 +380,11 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
   adatta.setAttribute("aria-keyshortcuts", "Shift+1");
   cam.append(fuori, misura, dentro, sep, adatta);
   // La percentuale è quella della fila delle opzioni (`view.ts`, `showZoom`): si segue lei.
+  // Ai limiti della vista (`DRAW_SCALE_LIMITS`) il pulsante che andrebbe oltre si spegne.
   const percento = (): void => {
     misura.textContent = ctx.zoomText();
+    fuori.disabled = ctx.camera.scale <= DRAW_SCALE_LIMITS.min + 1e-9;
+    dentro.disabled = ctx.camera.scale >= DRAW_SCALE_LIMITS.max - 1e-9;
   };
   percento();
   const segui = new MutationObserver(percento);
@@ -386,9 +392,17 @@ function montaCamera(ctx: EditorContext, life: Lifetime): void {
   // Nel DOM dove sta alla vista (fra i due separatori), così le frecce lo percorrono in ordine.
   const dopo = ctx.header.querySelector(":scope > .svb-sep-b");
   ctx.header.insertBefore(cam, dopo);
+  // «Sorgente accanto» (`svg-view.js` 177): il testo del file in un riquadro a destra.
+  // Il simulatore lo segna premuto finché il riquadro c'è; qui è un comando della shell
+  // che apre il riquadro, e chi lo chiude è la shell: niente `aria-pressed`.
+  const accanto = ctx.options.onSourceBeside;
+  const split = accanto === undefined ? null : bottone("split", "barra.svg.split", "code", "", () => accanto());
+  split?.classList.add("svv-split");
+  if (split !== null) ctx.header.insertBefore(split, cam);
   life.add(() => {
     segui.disconnect();
     cam.remove();
+    split?.remove();
   });
 }
 

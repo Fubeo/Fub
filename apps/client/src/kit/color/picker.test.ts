@@ -258,3 +258,92 @@ describe("il selettore del colore del kit", () => {
     expect(opacities).toEqual([50]);
   });
 });
+
+describe("le opzioni della scheda della cornice (Piano 8 T16)", () => {
+  it("parte dal modo del codice ricordato e dice a chi chiama quando cambia", () => {
+    const formats: string[] = [];
+    const { element } = picker({ formato: { value: "oklch", onChange: (format) => formats.push(format) } });
+    const select = element.querySelector<HTMLSelectElement>(".kit-color-format")!;
+    const input = element.querySelector<HTMLInputElement>(".kit-color-input")!;
+    expect(select.value).toBe("oklch");
+    expect(input.value).toMatch(/^oklch\(/);
+    select.value = "rgb";
+    select.dispatchEvent(new Event("change"));
+    expect(formats).toEqual(["rgb"]);
+    expect(input.value).toMatch(/^rgb\(/);
+  });
+
+  it("un OKLCH fuori dallo schermo si porta dentro e si dice; un campione toglie l'avviso", () => {
+    const { element } = picker({ avvisoFuoriSchermo: "Fuori dallo schermo" });
+    const input = element.querySelector<HTMLInputElement>(".kit-color-input")!;
+    const gamut = element.querySelector<HTMLElement>('.kit-color-warn[data-kind="gamut"]')!;
+    expect(gamut.hidden).toBe(true);
+    input.value = "oklch(70% 0.4 30)";
+    press(input, "Enter");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatch(/^#[0-9a-f]{6}$/);
+    expect(gamut.hidden).toBe(false);
+    expect(gamut.textContent).toBe("Fuori dallo schermo");
+    element.querySelector<HTMLButtonElement>('[data-color="#000000"]')!.click();
+    expect(gamut.hidden).toBe(true);
+    // Un OKLCH che lo schermo mostra non avvisa.
+    input.value = "oklch(50% 0.05 200)";
+    press(input, "Enter");
+    expect(gamut.hidden).toBe(true);
+  });
+
+  it("il contagocce di chi chiama vale prima di quello del browser", async () => {
+    const browser = { EyeDropper: class { open() { return Promise.resolve({ sRGBHex: "#111111" }); } } };
+    Object.assign(globalThis, browser);
+    try {
+      const { element } = picker({ contagocce: { pick: () => Promise.resolve("#abcdef"), tasti: "I" } });
+      element.querySelector<HTMLButtonElement>(".kit-color-dropper")!.click();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(changes).toEqual(["#abcdef"]);
+    } finally {
+      delete (globalThis as { EyeDropper?: unknown }).EyeDropper;
+    }
+  });
+
+  it("«Scambia» ha la sua figura e il suo nome", () => {
+    const { element } = picker({
+      bersagli: {
+        label: "Che cosa colori",
+        active: "fill",
+        fillColor: "#ffffff",
+        strokeColor: "#000000",
+        fillLabel: "Riempimento",
+        strokeLabel: "Contorno",
+        swapLabel: "Scambia",
+        tastoAlterna: "X alterna",
+        tastoScambia: "Maiusc X",
+        onTarget: () => undefined,
+        onSwap: () => undefined,
+      },
+    });
+    const swap = element.querySelector<HTMLButtonElement>(".kit-color-swap")!;
+    expect(swap.querySelector("svg")).not.toBeNull();
+    expect(accessibleName(swap)).toBe("Scambia");
+  });
+});
+
+describe("la barra della sfumatura (Piano 8 T16)", () => {
+  it("con Lineare o Radiale mostra la barra dal colore schiarito al colore, e la nota; con Pieno niente", () => {
+    const tipo = (active: "solid" | "linear" | "radial") => ({
+      label: "Tipo",
+      active,
+      labels: { solid: "Pieno", linear: "Lineare", radial: "Radiale" },
+      onChange: () => undefined,
+      nota: "La sfumatura si fa con lo strumento Sfumatura.",
+    });
+    expect(picker({ tipo: tipo("solid") }).element.querySelector(".kit-color-grad")).toBeNull();
+    const linear = picker({ tipo: tipo("linear") }).element;
+    expect(linear.querySelector(".kit-color-note")!.textContent).toBe("La sfumatura si fa con lo strumento Sfumatura.");
+    const fill = linear.querySelector<HTMLElement>(".kit-color-gbar i")!;
+    expect(fill.style.background).toContain("linear-gradient");
+    expect(fill.style.background.toLowerCase()).toMatch(/#0072b2|rgb\(0, 114, 178\)/);
+    const radial = picker({ tipo: tipo("radial") }).element;
+    expect(radial.querySelector<HTMLElement>(".kit-color-gbar i")!.style.background).toContain("radial-gradient");
+  });
+});

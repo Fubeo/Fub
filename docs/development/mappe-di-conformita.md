@@ -14,15 +14,43 @@ schede, immissione, stati, oggetti, barra, viste, pannelli, inchiostro,
 correttore), con `comuni.mjs` per stati, comandi e traduzione (quella della
 cornice, importata). Gli stati sono chiaro e scuro a 1280 e a 700: il
 simulatore non scende sotto i 720 px e non ha il telefono. Ogni pezzo e ogni
-voce attende il lavoro del piano che lo porta (`attende: "T9"`…, o
-`piano/cornice-pdf` per la pelle dello zoom e dell'astuccio); le aree del
-vassoio e dei moduli si leggono nell'app sulla pagina del kit
-(`[data-kit-of=<stato>]`, scena `kit-documenti`). Il simulatore dei documenti
+voce che non c'è ancora attende il lavoro del piano che lo porta
+(`attende: "T11"`…, o `piano/cornice-pdf` per la pelle dello zoom e
+dell'astuccio). Le aree del vassoio e dei moduli si leggono nell'app sulla
+pagina del kit (`bench/kit.html?documenti`, scena `kit-documenti`): ogni stato
+sta nel suo `[data-kit-of=<stato>]`, i vassoi con le voci dello spec del
+documento del simulatore, e i riquadri (elenco, colori, zoom) li apre il
+`prepara` della vista col clic vero sul loro comando. La griglia della tabella
+è della barra del documento e attende la sua (`T27`). Il simulatore dei documenti
 non ha il correttore: la voce da coprire `correttore.sottolineatura` lo
 ricorda finché il suo lavoro non sceglie il pezzo. Accanto, le regole del moto
 (`bench/motion-rules-documenti.mjs`, `motion-rules-xlsx.mjs`, un file per area
 in `bench/moto-documenti/` e `bench/moto-xlsx/`) partono vuote e le riempiono
 gli stessi lavori.
+
+## Mappa del foglio (`mappa-xlsx`)
+
+La mappa del foglio di calcolo confronta l'app con lo stesso simulatore
+(`window.__fub.show("xlsx-conti")`, `window.__fub.XL`): un file per area in
+`bench/conformita/xlsx/` (vassoio, riquadri-pop, menu, formula, piede,
+griglia, modi, stretto, miniatura, riquadri), con le viste in `viste.mjs` e
+stati, simulatore e traduzione importati dalla mappa dei documenti
+(`xlsx/comuni.mjs`). Ogni pezzo attende il lavoro che lo porta (`T36`…`T48`; la
+pelle dello zoom `.pdv-z*` è mappata in `mappa-documenti`). La barra della formula si legge
+sugli hook della griglia attuale (`.grid-formula-bar`, `.grid-cell-name`,
+`.grid-formula-editor`), gli altri pezzi sulle classi `.xl-*` del tema del
+foglio. Il simulatore dipinge celle, intestazioni, selezione e maniglia su una
+tela: quei pezzi stanno in `DA_COPRIRE` col motivo e si confrontano sulle
+regole; lo specchio colorato della formula e la tela stessa sono voci escluse
+(«deciso in T15»), perché l'app colora i riferimenti con CodeMirror e ha una
+griglia di DOM. Il telefono manca al simulatore: i pezzi a 390 px sono voci da
+coprire, e la scena `foglio-telefono` li mostra. Le scene dell'app stanno in
+`bench/scene/foglio/` (una per area, montate da `scene/shell-foglio.mjs` dopo
+quelle della griglia) e usano la bandiera `foglio=vassoio`, che il lavoro del
+vassoio accende; quelle che il primo giro non crea (`foglio-simboli`,
+`foglio-funzioni`, `foglio-pennello`, `foglio-formula-completa`,
+`foglio-nota`, `foglio-commutatore`, `foglio-riquadri`) nascono col lavoro dei
+loro pezzi.
 
 ## Mappe della cornice (`mappa-cornice-<x>`)
 
@@ -49,6 +77,32 @@ Le tredici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
 - `grafo` (`mappa-grafo.mjs`, `bench/scene/shell-grafo.mjs`, `?grafo=cornice` / `?grafo=locale&grafoVault=cornice`) — barra del grafo, `.segm`, filtro, legenda, palco, riga di stato del grafo, plancia Modifica, grafo locale ad anelli e strada più corta (pillola + linea di metro), con estrazione da `PLAN-ui/grafo.html` e animazioni di apertura plancia, sezioni e cursore `.segm`
+
+## Mappe del disegno nella cornice (`mappa-disegno-cornice-<parte>`)
+
+Le mappe della veste nuova del disegno (piano `piano/cornice-disegno`) stanno
+in `bench/conformita/mappa-disegno-cornice-<parte>.mjs`, una per passo del
+piano, e condividono simulatore, stati e gesti in
+`bench/conformita/disegno-cornice/comuni.mjs`. Il simulatore è
+`PLAN-ui/fub-simulatore.html` del ramo di piano; luce e larghezza si scelgono
+coi controlli della cornice, e lo stato da telefono resta fuori (il simulatore
+non ne ha uno). `apriNelPrototipo` apre la pianta (`svg-pianta`) nello spazio
+chiesto, Semplice o Completo, e la porta in modifica senza tornare alla vista
+quando il Completo la apre già in modifica. I pezzi di un passo non ancora
+fatto stanno dietro `attende("T<n>", …)`.
+
+- `disegno-cornice-carta` — la carta del disegno (`.svv-page` contro `.draw-page`)
+- `disegno-cornice-barretta` — la barretta del Semplice sopra la scelta (`.svx-bar` contro `.draw-barretta`), con la sua entrata
+- `disegno-cornice-sposta` — la pastiglia e il suggerimento mentre si sposta nel Semplice (`.svz-pill`, `.svz-hint` contro `.draw-move-pill`, `.draw-move-hint`), senza e con Alt
+- `disegno-cornice-barra` — la testa del Design: con una scelta le azioni rapide (`.svz-qa` contro `.draw-design-testa-qa`), senza il foglio coi colori usati (`.svz-sheet` contro `.draw-design-testa-sheet`)
+- `disegno-cornice-inviti` — l'invito sul foglio vuoto (`.svz-empty` contro `.draw-foglio-vuoto`), nei due spazi
+- `disegno-cornice-menu` — il menu ≡ a due piani (`.svz-menu`, `.svz-subm` contro `.draw-menu-foglio`, `.draw-menu-gruppo`), nel Completo
+- `disegno-cornice-opzioni` — la fila delle opzioni e la scheda dello spessore (`.pdk.svz-opts`, `.svz-wpop` contro `.draw-opzioni`, `.draw-spessore-foglio`), con la sua entrata
+- `disegno-cornice-radiale` — il menu radiale (`.svr` contro `.draw-radial`) dalla tastiera, nei due spazi
+- `disegno-cornice-sovrapposizione` — il puntatore della tavola con Selezione, Rettangolo, Testo e Mano (`.svv-stage` contro `.draw-surface`) e la griglia accesa (`.svx-grid` contro `.draw-grid path`); i segni sul canvas li coprono le prove Vitest
+
+Le mappe leggono il prototipo dal ramo `piano/cornice-disegno`: il ramo resta
+finché c'è una mappa `disegno-cornice-*`.
 
 ## Prove della tela del grafo (`bench:grafo-tela`)
 

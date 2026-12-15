@@ -251,6 +251,9 @@ async function estraiPrototipo({ nome, mappa }) {
                 tempiDa: ({ corse, fine }) => tempiDelPrototipo(corse, fine),
               });
               for (const [id, c] of Object.entries(misurato.campioni.at(-1).letture)) {
+                // Un elemento che la voce dà solo per certi moti (`moti`) qui può mancare.
+                const soloIn = voce.elementi.find((e) => e.id === id)?.moti;
+                if (soloIn && !soloIn.includes(moto)) continue;
                 if (!c) throw new Error(`${voce.id}.${id} [${idStato}/${moto}]: nessun elemento visibile nel prototipo alla fine del moto`);
               }
               const dopo = await riposoPrototipo(page, radice, voce, TRADUZIONI);
@@ -342,6 +345,14 @@ function confrontaMisura(voce, idStato, moto, atteso, trovato, riposo) {
     const idPezzo = `${voce.id}.${elemento.id}`;
     const base = { pezzo: idPezzo, stato, selettorePrototipo: scriviSelettore(elemento.prototipo), selettoreApp: scriviSelettore(elemento.app) };
     const aggiungi = (lista) => differenze.push(...lista.map((d) => ({ ...base, ...d })));
+    // `moti`: l'elemento esiste solo con quei moti (la bolla del radiale, che col moto
+    // ridotto il prototipo non disegna): con gli altri l'app non deve mostrarlo.
+    if (elemento.moti && !elemento.moti.includes(moto)) {
+      if (trovato.campioni.some((c) => c.letture[elemento.id])) {
+        aggiungi([{ proprieta: "presenza", atteso: "non c'è", trovato: "c'è", motivo: `col moto ${moto} il prototipo non lo mostra` }]);
+      }
+      continue;
+    }
     if (!trovato.campioni.at(-1).letture[elemento.id]) {
       mancanti.push({ ...base, lato: "app" });
       continue;

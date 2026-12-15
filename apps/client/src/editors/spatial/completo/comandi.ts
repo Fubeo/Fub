@@ -64,7 +64,17 @@ export interface VoceRicerca {
   readonly disabled: boolean;
   /// Il perché, se è spenta.
   readonly description?: string;
+  /// Strumento, comando o proprietà del Design: le pastiglie della ricerca lo filtrano.
+  readonly tipo: "strumento" | "comando" | "design";
+  /// Lo strumento del motore che la voce sceglie: la ricerca ne mostra la figura.
+  readonly strumento?: string;
   readonly run: () => void;
+}
+
+/// Una riga di «Tutto per questa scelta» del Completo (T15 del piano del
+/// disegno): una voce della ricerca, con in più se apre una finestra.
+export interface VoceTuttoPer extends VoceRicerca {
+  readonly finestra: boolean;
 }
 
 /// Dove va una voce che non è un comando del motore: lo strumento lo sceglie
@@ -480,8 +490,31 @@ export function vociRicerca(indice: Indice, stato: StatoComandi, esegui: EseguiV
       ...(hint === undefined ? {} : { hint }),
       disabled,
       ...(perche === undefined ? {} : { description: perche }),
+      tipo: "strumento" in voce.chiamata ? "strumento" : voce.posto.startsWith("ispettore/design") ? "design" : "comando",
+      ...("strumento" in voce.chiamata ? { strumento: voce.chiamata.strumento } : {}),
       run: () => esegui(voce),
     };
   });
 }
 
+/// Le righe di «Tutto per questa scelta» (T15 del piano del disegno): i comandi
+/// del motore che vogliono una scelta, cioè quelli che senza scelta (`vuoto`) il
+/// motore dice spenti per `no_selection`, quelli che la ricerca segna «Scegli un
+/// oggetto». Ognuno col suo stato sulla scelta di adesso (`stato`): acceso, o
+/// spento col perché. Senza risposta del motore sulla scelta vuota non ce n'è
+/// nessuno: chi chiama torna alle righe del client.
+export function vociTuttoPer(indice: Indice, stato: StatoComandi, vuoto: StatoComandi, esegui: EseguiVoce, regola: RegolaTasti | null = null): VoceTuttoPer[] {
+  if (vuoto.per === null) return [];
+  const vuole = (voce: VoceIndice): boolean => {
+    if (voce.posto === "interno" || !("comando" in voce.chiamata)) return false;
+    const info = vuoto.per?.get(voce.chiamata.comando);
+    return info !== undefined && !info.enabled && info.disabled_reason === "no_selection";
+  };
+  const scelte = indice.voci.filter(vuole);
+  const finestre = new Map(scelte.map((voce) => [voce.id, voce.finestra]));
+  const ammesse = new Set(scelte.map((voce) => voce.id));
+  const filtrato: Indice = { ...indice, voci: scelte };
+  return vociRicerca(filtrato, stato, esegui, regola)
+    .filter((riga) => ammesse.has(riga.key))
+    .map((riga) => ({ ...riga, finestra: finestre.get(riga.key) === true }));
+}

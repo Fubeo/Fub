@@ -18,7 +18,7 @@ import { touchDialog } from "../touch-dialog";
 import { HIT_PX, INK_KEY, inkCopyKey } from "./constants";
 import { toScene } from "../../view";
 import { applyEyedropperSample, readEyedropperSample, unitInsideSelection } from "../../motore/contagocce-semplice";
-import { lookOps } from "../look";
+import { paintBothOps } from "../look";
 import { customColor } from "../palette";
 import type { EditorContext } from "./context";
 import type { Gesture, GestureBase, InkGesture } from "./types";
@@ -166,16 +166,17 @@ export function installGestureBegin(ctx: EditorContext): void {
             const units = ctx.selectedUnits();
             if (units.length === 0) return;
             const ids = newIds();
-            const ops = [
-              ...(picked.fill !== "none" ? lookOps(model, units, { fill: picked.fill }, ctx.measureText, ids).ops : []),
-              ...(picked.stroke !== "none" ? lookOps(model, units, { stroke: picked.stroke }, ctx.measureText, ids).ops : []),
-              ...(picked.strokeWidth !== null ? lookOps(model, units, { width: picked.strokeWidth }, ctx.measureText, ids).ops : []),
-            ];
+            // Come `svzDrop`: alla scelta vanno riempimento e contorno, anche «nessuno»; lo
+            // spessore no (il contagocce con una scelta ne copia i colori).
+            // Un piano solo per i due colori: due `lookOps` darebbero due id allo stesso
+            // elemento senza id, e il passo verrebbe rifiutato.
+            const { ops } = paintBothOps(model, units, picked.fill, picked.stroke, ctx.measureText, ids);
             if (ops.length > 0) ctx.commit("draw.tool.eyedropper", asGesture(ops));
           },
           applyToDrawingStyle: ({ color, fillMode, strokeWidth }) => {
             if (color !== null && customColor(color) !== null) ctx.setColor(color);
             ctx.shapeFill = fillMode === "empty" ? "vuoto" : "pieno";
+            ctx.syncShapeFill?.();
             if (strokeWidth !== null) ctx.setWidth(strokeWidth);
           },
           announce: (msg) => ctx.announce(msg),
