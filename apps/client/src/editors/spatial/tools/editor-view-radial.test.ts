@@ -297,6 +297,33 @@ describe("il menu radiale", () => {
     setReducedMotionPreference(false);
   });
 
+  /// «Altri colori…», la voce dell'arco di sinistra.
+  const altriColori = (): HTMLButtonElement =>
+    document.querySelector<HTMLButtonElement>('.draw-radial .draw-radial-arc-item[aria-label="Altri colori…"]')!;
+  const foglioColori = (): Element | null => document.querySelector(".draw-colore-foglio");
+
+  it("«Altri colori…» apre il foglio dei colori dell'editor intero", () => {
+    mount(SOURCE);
+    size(200, 100);
+    surface().focus();
+    rightClick(100, 50);
+    altriColori().click();
+    expect(foglioColori()).not.toBeNull();
+  });
+
+  it("in una scheda di nota «Altri colori…» non apre il foglio dei colori: usa il pozzetto", () => {
+    mount(SOURCE, { compact: true });
+    size(200, 100);
+    surface().focus();
+    rightClick(100, 50);
+    expect(altriColori()).not.toBeNull();
+    let premuto = 0;
+    well().addEventListener("click", () => void (premuto += 1));
+    altriColori().click();
+    expect(foglioColori()).toBeNull();
+    expect(premuto).toBe(1);
+  });
+
   it("il clic destro con la penna lo apre: annulla in alto, gli strumenti di prima a destra, i colori a sinistra", () => {
     mount(SOURCE);
     size(200, 100);
