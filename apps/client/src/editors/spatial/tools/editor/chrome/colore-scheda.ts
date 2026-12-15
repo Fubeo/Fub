@@ -106,6 +106,40 @@ function formatUses(fills: number, strokes: number): string {
 
 /// Apre la scheda del colore della cornice ancorata a `anchor` (o al centro della tavola).
 /// Esportata anche per «Altri colori…» del radiale (T18) e per la fila opzioni (T11).
+/// «+» Salva come campione: nel Completo col motore lo scrive `swatch.new`, come
+/// Risorse › Campioni (`completo/campioni-sezione.ts`), e il nome libero lo sceglie il
+/// motore; la scheda si rifà (`rifai`) quando il campione arriva nel modello. Senza
+/// motore, e nel Semplice, un campione di Fub (`addSwatchOps`) in un passo di annulla:
+/// il cambio parziale della decisione 0231.
+export function salvaCampione(
+  ctx: Pick<EditorContext, "engine" | "completoMotore" | "status" | "newIds" | "commit">,
+  colore: string,
+  completo: boolean,
+  vita: Lifetime,
+  rifai: () => void,
+): void {
+  const model = ctx.engine.model;
+  if (!model) return;
+  const nome = t("draw.cornice.color.swatch_default");
+  const motore = completo ? (ctx.completoMotore?.() ?? null) : null;
+  if (motore?.conMotore?.() && motore.eseguiComando) {
+    const prima = documentSwatches(model).length;
+    const smetti = ctx.status.subscribe(() => {
+      const ora = ctx.engine.model;
+      if (!ora || documentSwatches(ora).length <= prima) return;
+      smetti();
+      rifai();
+    });
+    vita.add(smetti);
+    motore.eseguiComando("swatch.new", { name: nome, color: colore });
+    return;
+  }
+  const ids = ctx.newIds();
+  const { ops } = addSwatchOps(model, colore, nome, () => ids.next("resource"));
+  ctx.commit({ name: t("draw.cornice.color.save_swatch") }, gesture(ops));
+  rifai();
+}
+
 export function apriColoreDelDisegno(
   ctx: EditorContext,
   anchor?: HTMLElement | null,
@@ -289,17 +323,7 @@ export function apriColoreDelDisegno(
               onAdd: () => {
                 const currentHex = effectiveColor();
                 if (!currentHex || currentHex === "none" || currentHex === "currentColor") return;
-                const liveModel = ctx.engine.model;
-                if (!liveModel) return;
-                const ids = ctx.newIds();
-                const { ops } = addSwatchOps(
-                  liveModel,
-                  currentHex,
-                  t("draw.cornice.color.swatch_default"),
-                  () => ids.next("resource"),
-                );
-                ctx.commit({ name: t("draw.cornice.color.save_swatch") }, gesture(ops));
-                rebuild();
+                salvaCampione(ctx, currentHex, full, life, rebuild);
               },
             }
           : undefined,

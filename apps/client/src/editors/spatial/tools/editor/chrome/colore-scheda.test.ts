@@ -4,6 +4,7 @@ import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { SceneEngine } from "../../../scene/engine";
 import { createDrawEditor } from "../../editor";
 import { documentSwatches } from "../../swatches";
+import { salvaCampione } from "./colore-scheda";
 
 const SOURCE = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 200 200"><g id="l1" fub:layer="Livello 1"><rect id="r1" x="10" y="10" width="40" height="30" fill="#1f6fd0" stroke="#d2332b"/></g></svg>`;
 
@@ -110,6 +111,28 @@ describe("scheda del colore della cornice (Piano 8 T16)", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.querySelector(".draw-colore-pick")).toBeNull();
     expect(document.querySelector<HTMLInputElement>(".draw-colore-foglio .kit-color-input")!.value).toBe("#d2332b");
+  });
+
+  it("nel Completo col motore «+» passa da swatch.new e la scheda si rifà quando il campione arriva", () => {
+    const engine = SceneEngine.open(SOURCE);
+    const ascolti = new Set<() => void>();
+    const chiamate: [string, unknown][] = [];
+    let rifatte = 0;
+    const vita = openLifetime();
+    const ctx = {
+      engine,
+      status: { items: () => [], subscribe: (a: () => void) => (ascolti.add(a), () => void ascolti.delete(a)) },
+      completoMotore: () => ({ conMotore: () => true, eseguiComando: (id: string, valori?: unknown) => void chiamate.push([id, valori]) }),
+      newIds: () => { throw new Error("col motore il campione non è di Fub"); },
+      commit: () => { throw new Error("col motore il campione non è di Fub"); },
+    } as unknown as Parameters<typeof salvaCampione>[0];
+    salvaCampione(ctx, "#0072b2", true, vita, () => rifatte++);
+    expect(chiamate).toEqual([["swatch.new", { name: "Campione", color: "#0072b2" }]]);
+    for (const a of [...ascolti]) a();
+    expect(rifatte).toBe(0);
+    expect(ascolti.size).toBe(1);
+    vita.close();
+    expect(ascolti.size).toBe(0);
   });
 });
 

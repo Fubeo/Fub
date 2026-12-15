@@ -27,7 +27,8 @@ colore solo, e chi lo usa scrive anche il colore, come ripiego.
 
 - **Nell'editor di sempre si usano e se ne aggiunge uno, non si cambiano.**
   Il «+» della scheda del colore (sotto) salva il colore con cui si disegna
-  come campione nuovo, «Campione», in un passo di annulla; non li rinomina,
+  come campione nuovo, «Campione», in un passo di annulla (nel Completo col
+  motore lo scrive `swatch.new`, come Risorse › Campioni); non li rinomina,
   non ne cambia il colore e non li elimina. È un cambio parziale della
   decisione 0231, che li voleva solo usati (registro del piano
   `piano/cornice-disegno`). Il campo di un colore li offre col loro nome, e
