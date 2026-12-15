@@ -125,6 +125,16 @@ La più recente in cima: data · piano · decisione · perché.
   restano nella sezione del documento del Design (B6) invece che nell'Accessibilità: il
   Design senza scelta è il documento, e lì il prototipo stesso mette il foglio; spostarli
   toglierebbe il titolo a chi tiene chiusa l'Accessibilità, che nel Semplice non c'è.
+- 2026-12-15 · T22, dopo le prove · Il campo a passi del Design prende la forma del
+  prototipo (`.set-step`: griglia 30/numero/30, fondo `--sheet-2`, meno e più da 24) con
+  regole limitate a `.draw-properties-step`: il passo delle Impostazioni non cambia. Il
+  confronto dei numeri si fa nel Semplice con una forma scelta, perché nel Completo col
+  motore il Design mostra le sezioni del motore e i numeri di Fub vi stanno nascosti.
+  **Resta aperto:** i numeri delle sezioni del motore (Trasforma, Contorno, Aspetto…,
+  `completo/*-sezione.ts`) sono ancora campi semplici senza meno e più; si portano sul
+  passo comune (`tools/number-step.ts`) dopo l'unione di T22, in un ramo loro. La cronologia
+  e l'accessibilità lasciano `skin/draw.css` per `skin/draw-cronologia-accesso.css`
+  (montato subito dopo `draw`), perché `draw.css` restasse sotto il suo tetto di righe.
 - 2026-12-14 · Disegno SVG nella cornice (`piano/cornice-disegno`) · `T9` (l'astuccio) non si fa: la barra fluttuante (`apps/client/src/editors/spatial/tools/editor/barra-fluttuante.ts`), di serie, ha preso il suo posto, e il simulatore attuale monta la stessa barra sul `.pdk` (`fbAttachSvg`). `T3` è fatto in `main`. In `T13` la barretta tiene tutte le sue azioni anche in «Altro» invece di toglierle: il menu della scelta resta completo per chi lo apre da tastiera · Perché: il codice e il prototipo vincono sul piano, e un'interfaccia doppia (astuccio e barra) avrebbe due posti per gli stessi strumenti.
 
 - 2026-12-05 · Disegno SVG nella cornice (`piano/cornice-disegno`) · Rimossi tutti i 12 rami condizionali `DOMANDE 1..6` da `PLAN.md` (`T6`, `T7`, `T8`, `T22`, regole comuni) sostituendoli con le scelte approvate D1–D6, ed esplicitato in `T6` il raccordo con `piano/cornice-barra-fluttuante` `T14` · Perché: nessun task deve lasciare bivi condizionali dopo l'approvazione delle scelte.
