@@ -11,6 +11,7 @@ interface Call {
   readonly lineWidth?: number;
   readonly dash?: readonly number[];
   readonly args?: readonly unknown[];
+  readonly alpha?: number;
 }
 
 function fakeContext() {
@@ -49,7 +50,7 @@ function fakeContext() {
     arc(...args: unknown[]) { calls.push({ op: "arc", args }); },
     ellipse() {},
     setLineDash(d: number[]) { dash = [...d]; },
-    stroke() { calls.push({ op: "stroke", strokeStyle, lineWidth, dash: [...dash] }); },
+    stroke() { calls.push({ op: "stroke", strokeStyle, lineWidth, dash: [...dash], alpha: (this as { globalAlpha: number }).globalAlpha }); },
     fill() { calls.push({ op: "fill", fillStyle }); },
     fillRect(...args: unknown[]) { calls.push({ op: "fillRect", fillStyle, args }); },
     strokeRect(...args: unknown[]) { calls.push({ op: "strokeRect", strokeStyle, lineWidth, args }); },
@@ -114,6 +115,39 @@ describe("la sovrapposizione nella cornice (Piano 8 T7)", () => {
     expect(calls.some((c) => c.op === "fill" && c.fillStyle === "#1d1d1b")).toBe(true);
     expect(calls.some((c) => c.op === "fillText" && c.fillStyle === "#ffffff" && c.args?.[0] === "50 × 40")).toBe(true);
 
+    life.close();
+  });
+
+  it("un punto morbido è un cerchio; il gambo della maniglia e l'elastico tratteggiato stanno al 0,8", () => {
+    const { ctx, calls } = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+    const host = document.createElement("div");
+    Object.defineProperty(host, "clientWidth", { value: 400 });
+    Object.defineProperty(host, "clientHeight", { value: 300 });
+    document.body.append(host);
+    const life = openLifetime();
+    const overlay = createOverlay(host, life);
+    const canvas = host.querySelector<HTMLCanvasElement>("canvas")!;
+    canvas.style.setProperty("--accent", "#1d4f91");
+    canvas.style.setProperty("--draw-smart-guide", "#e2366f");
+    overlay.setHandles([
+      { kind: "anchor", x: 20, y: 20, filled: false, smooth: true },
+      { kind: "anchor", x: 60, y: 20, filled: false },
+      { kind: "stem", from: [20, 20], to: [40, 20] },
+      { kind: "guide", from: [0, 50], to: [100, 50], dashed: true },
+    ]);
+    overlay.flush();
+    // Il morbido: un cerchio mezzo pixel più largo del quadrato di 7 px.
+    expect(calls.some((c) => c.op === "arc" && c.args?.[2] === 4)).toBe(true);
+    // Quello d'angolo resta il quadrato arrotondato.
+    expect(calls.filter((c) => c.op === "roundRect" && c.args?.[2] === 7).length).toBe(1);
+    const strokes = calls.filter((c) => c.op === "stroke");
+    // Gambo: accento 1 px pieno al 0,8, mai il rosa delle guide.
+    expect(strokes.some((c) => c.strokeStyle === "#1d4f91" && c.dash?.length === 0 && c.alpha === 0.8)).toBe(true);
+    expect(strokes.some((c) => c.strokeStyle === "#e2366f")).toBe(false);
+    // Elastico: tratteggio [4, 3] al 0,8; poi l'opacità torna piena.
+    expect(strokes.some((c) => c.dash?.join() === "4,3" && c.alpha === 0.8)).toBe(true);
+    expect(ctx.globalAlpha).toBe(1);
     life.close();
   });
 

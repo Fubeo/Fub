@@ -65,6 +65,45 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 /// dell'albero e i riquadri sono al loro posto.
 const STILL_SCRIPT = "return document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming?.().iterations === Infinity);";
 
+/// Vero quando l'elemento è fermo e il suo centro lo colpisce: lo stesso
+/// riquadro della lettura precedente (le letture di `waitFor` distano 100 ms)
+/// e `elementFromPoint` che cade dentro di lui. Le animazioni ferme
+/// (`STILL_SCRIPT`) non bastano: l'albero che scorre per mostrare il file
+/// aperto, o una cartella che si chiude sopra, spostano la riga senza
+/// un'animazione, e il clic finiva sulla riga che passava («element click
+/// intercepted», sopra c'era «Documenti»).
+export const READY_TO_CLICK_SCRIPT = `
+  const el = document.querySelector(arguments[0]);
+  if (!el) return false;
+  el.scrollIntoView({ block: "nearest" });
+  const r = el.getBoundingClientRect();
+  const box = [r.x, r.y, r.width, r.height].map(Math.round).join(",");
+  const seen = (window.__fubGiroRiquadri ??= {});
+  const steady = seen[arguments[0]] === box;
+  seen[arguments[0]] = box;
+  if (!steady || r.width === 0 || r.height === 0) return false;
+  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  if (!hit || !el.contains(hit)) return false;
+  // Pronto: la lettura si dimentica, così la prossima attesa sullo stesso
+  // elemento (un altro tentativo, un'altra tappa) rivuole due letture.
+  delete seen[arguments[0]];
+  return true;
+`;
+
+/// Un clic su un elemento che può muoversi: aspetta che sia fermo e
+/// scoperto, e se il clic trova comunque qualcosa sopra (la riga si è mossa
+/// fra la lettura e il clic) riprova una volta, dopo un'altra attesa.
+export async function clickSteady(session, css) {
+  for (let attempt = 0; ; attempt++) {
+    await session.waitFor(READY_TO_CLICK_SCRIPT, [css], OPEN_MS).catch(() => { throw new Error(`${css} non resta fermo e scoperto`); });
+    try {
+      return await session.click(css);
+    } catch (error) {
+      if (attempt > 0 || !/intercepted/i.test(String(error?.message ?? error))) throw error;
+    }
+  }
+}
+
 /// La riga di un file o di una cartella nell'albero (come `treeRow` di `run.mjs`).
 const treeRow = (path) => `li[role="treeitem"][data-path="${path}"] > .tree-row`;
 
@@ -199,13 +238,13 @@ async function step(session, s) {
     const folder = s.open.split("/")[0];
     const present = (path) => session.execute("return !!document.querySelector(arguments[0]);", [treeRow(path)]);
     if (!(await present(s.open))) {
-      await session.click(treeRow(folder));
+      await clickSteady(session, treeRow(folder));
       await until(session, treeRow(s.open));
     }
     // La cartella che si apre fa scorrere le sue righe: un clic a metà
     // finisce sulla riga che passa sopra («element click intercepted»).
     await session.waitFor(STILL_SCRIPT, [], OPEN_MS).catch(() => { throw new Error("l'albero non smette di muoversi"); });
-    await session.click(treeRow(s.open));
+    await clickSteady(session, treeRow(s.open));
     // Il documento è aperto quando la testata del riquadro ne mostra il nome
     // (`.ph-name`, `panels/document-head.ts`).
     await until(session, `.ph-name[data-path="${s.open}"]`);

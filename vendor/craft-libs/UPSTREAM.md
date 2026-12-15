@@ -42,6 +42,7 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 | `crates/html`, `markdown`, `latex`, `math`, `mime` | copia e incolla, equazioni, riconoscimento del tipo |
 | `crates/image-codecs`, `jpeg`, `tiff`, `dds`, `metadata`, `metafile` | le immagini dentro i documenti |
 | `crates/proof` | il correttore (`craft-proof`) |
+| `crates/ssip` | la trama dei messaggi di Speech Dispatcher, che `wordcraft-engine` nomina sempre (`speech/ssip.rs`): solo codice, senza rete né audio |
 | `crates/testkit`, `media-testkit` | soltanto i test della copia (dipendenze di sviluppo) |
 | `licenses/jpeg-encoder-0.6.1/` | gli avvisi di `jpeg-encoder`, che `crates/image-codecs/NOTICE` cita |
 | `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `ATTRIBUTION.md` | le licenze e gli avvisi |
@@ -53,7 +54,6 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 |---|---|
 | `craft-pdf` (e con lui `krilla`, `hayro`, `craft-svg`, `craft-stream-codecs`) | lo tira dentro soltanto `wordcraft-pdf`, la stampa in PDF di WordCraft, che Fub non copia; `wordcraft-engine` lo nomina senza feature, e il compito che copierà il motore ce lo metterà dietro con una patch |
 | `craft-font-store`, `craft-font-catalog`, `craft-atomic` | lo scaricamento dei pacchetti di caratteri, solo nativo; Fub ha i suoi caratteri gemelli |
-| `craft-ssip` | la lettura ad alta voce su Linux (Speech Dispatcher), solo nativa |
 | `craft-heif`, `craft-video`, `craft-jxl`, `craft-cms` | i decodificatori HEIF, AV1 e JPEG XL e la gestione del colore, dietro le feature non di default `heif`, `avif-decode`, `jxl` e `cms` di `craft-image-codecs` (patch `0002`) |
 | `craft-geom` (e `kurbo`, `skrifa`) | dietro le feature `geom` e `font-coverage` di `craft-testkit`, che nessun crate copiato usa (patch `0008`) |
 | ogni altro crate di craft-libs (interfaccia, finestre, stampa, audio, video, CAD, RAW…) | nessun crate della chiusura lo usa |
@@ -67,14 +67,14 @@ che ne escono, meno quelli esclusi qui sotto, sono copiati; in più i due
 | `0003-settings-kept-unowned.patch` | `kept_unowned` in `docx/src/write/settings_merge.rs`, esportata come `settings_kept_unowned` con la chiave `SETTINGS_ORIG`: dice se un `settings.xml` scritto conserva, byte per byte, ogni figlio di `w:settings` che il modello non tiene; dentro `w:compat` contano i figli che il modello non scrive, non i suoi interruttori (`OWNED_COMPAT_SWITCHES`, dalla 0.21) né la modalità. `fub-format-rich` rifiuta una scrittura che perderebbe impostazioni in silenzio. Era la patch `0003` della copia di WordCraft 0.10 |
 | `0004-inchiostro-e-svg.patch` | il modulo pubblico `docx/src/ink.rs` (l'inchiostro disegnato a mano come parte InkML con un'immagine di ripiego, l'immagine PNG con un SVG compagno) e il suo uso in `read/story/drawing.rs` e `write/story/drawing.rs`, che rileggono e riscrivono `asvg:svgBlip`. Era la patch `0004` della copia di WordCraft 0.10, portata sul modello di craft |
 | `0005-dizionari-liberabili.patch` | i dizionari letti dal disco, la lista di parole inglese e i dati di sillabazione decodificati si possono liberare: `loaded_dictionaries_bytes`, `release_dictionaries`, `loaded_hyphenation_bytes` e `release_hyphenation` in `proof/src/lib.rs`, con la stima dei byte (`HeapBytes`) e il posto liberabile `Held` in `slot.rs`. Anche i dizionari SCOWL incorporati si liberano (`scowl::release`), e si rileggono al prossimo uso. Un dizionario installato in memoria resta. Fub li iscrive nel budget di memoria. Era la patch `0005` della copia di WordCraft 0.10, portata sui posti che il correttore della 0.19 ha già (`DictSlot`) |
-
 | `0006-versioni-di-fub.patch` | le dipendenze che Fub ha già, alle versioni di Fub: `base64` 0.22, `miniz_oxide` 0.8, `sha1` 0.11 anche in `craft-xls`, `brotli-decompressor` 5, e `flate2` 1.1.9 con il backend Rust invece di zlib-rs in `craft-image-codecs`. Senza, `fub-app` porterebbe sei librerie in due versioni in più (`librerie_doppie`); le API usate sono le stesse. Il backend Rust non rifiuta un flusso zlib tagliato dentro la somma Adler-32 finale: i dati profondi EXR la controllano da sé |
-| `0008-testkit-senza-geom-e-font.patch` | `craft-testkit` senza le feature `geom` e `font-coverage` (dalla 0.21), che porterebbero `craft-geom`, `kurbo` e `skrifa`: nessun crate della copia le usa |
-| `0009-niente-js-sys-ne-getrandom-nel-client.patch` | `odf` e `offcrypto` senza `getrandom` e `js-sys` in wasm32-unknown-unknown, dove gira il motore dei documenti del client: lì un salvataggio con password risponde che non si può, e l'ora delle revisioni ODF la dà Fub (`set_host_now`) invece di JavaScript. `zip` tiene `getrandom` 0.4 in wasm32 (la richiesta è fissa, non una feature): il suo codice non si chiama e non entra nel modulo finito |
 | `0007-inglese-solo-incorporato.patch` | con SCOWL incorporato l'inglese legge soltanto quello: non cerca più un dizionario nella cartella dei dizionari, in `WORDCRAFT_DICTIONARIES` o nella cartella di WordCraft. Il correttore di Fub non legge niente fuori dal processo (`ProofIndex::bundled_only`) |
+| `0008-testkit-senza-geom-e-font.patch` | `craft-testkit` senza le feature `geom` e `font-coverage` (dalla 0.21), che porterebbero `craft-geom`, `kurbo` e `skrifa`: nessun crate della copia le usa |
+| `0009-link-e-compatibilita.patch` | due correzioni del codec DOCX: un ruby dentro un `w:hyperlink` tiene il suggerimento (`link_tooltip`) come tiene il link, così la scrittura non spezza più il `w:hyperlink` attorno al ruby; e la modalità di compatibilità che il modello possiede è soltanto quella di Word (`w:uri` assente o quello di Word, come la legge `read/meta.rs`), così quella di un'altra applicazione si conserva. Le prove usano il `w:uri` vero che scrive `settings.rs` |
+| `0010-niente-js-sys-ne-getrandom-nel-client.patch` | `odf` e `offcrypto` senza `getrandom` e `js-sys` in wasm32-unknown-unknown, dove gira il motore dei documenti del client: lì un salvataggio con password risponde che non si può, e l'ora delle revisioni ODF la dà Fub (`set_host_now`) invece di JavaScript. `zip` tiene `getrandom` 0.4 in wasm32 (la richiesta è fissa, non una feature): il suo codice non si chiama e non entra nel modulo finito |
 
-Le patch `0003`, `0004` e `0005` vanno proposte all'upstream, come prima a
-WordCraft; la `0006`, la `0007`, la `0008` e la `0009` sono soltanto di Fub. Il `md-5` di `craft-xls` passa a 0.11
+Le patch `0003`, `0004`, `0005` e `0009` vanno proposte all'upstream, come prima a
+WordCraft; la `0006`, la `0007`, la `0008` e la `0010` sono soltanto di Fub. Il `md-5` di `craft-xls` passa a 0.11
 nel `Cargo.toml` di questa cartella, che è di Fub.
 
 `cargo deny check licenses advisories` sul workspace della copia, con il

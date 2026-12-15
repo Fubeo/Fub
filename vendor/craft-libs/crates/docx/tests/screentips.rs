@@ -78,3 +78,23 @@ fn oversized_screentips_share_one_utf8_bounded_value_and_save_at_the_same_size()
     assert!(xml.contains(&format!("w:tooltip=\"{kept}\"")));
     assert!(!xml.contains("trailing text"));
 }
+
+#[test]
+fn a_ruby_inside_a_hyperlink_keeps_its_screentip() {
+    let xml = r##"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:hyperlink w:anchor="target" w:tooltip="Nota"><w:r><w:t>Prima </w:t></w:r><w:r><w:ruby><w:rubyPr/><w:rt><w:r><w:t>かん</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>漢</w:t></w:r></w:rubyBase></w:ruby></w:r></w:hyperlink></w:p></w:body></w:document>"##;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.start_file("word/document.xml", zip::write::SimpleFileOptions::default()).unwrap();
+    zip.write_all(xml.as_bytes()).unwrap();
+    let doc = craft_docx::read(&zip.finish().unwrap().into_inner()).unwrap();
+    let p = doc.body[0].as_para().unwrap();
+    let ruby = p.text.find(craft_wordmodel::para::OBJ).unwrap();
+    assert_eq!(p.props_of_char(ruby).link_tooltip.as_deref(), Some("Nota"));
+    let mut out = String::new();
+    zip::ZipArchive::new(std::io::Cursor::new(craft_docx::write(&doc).unwrap()))
+        .unwrap()
+        .by_name("word/document.xml")
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
+    assert_eq!(out.matches("<w:hyperlink").count(), 1, "{out}");
+}

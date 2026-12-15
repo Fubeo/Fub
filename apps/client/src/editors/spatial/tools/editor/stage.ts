@@ -29,8 +29,9 @@ import { createBarretta } from "./barretta";
 import { createDrawBanda } from "./chrome/banda";
 import { apriColoreDelDisegno } from "./chrome/colore-scheda";
 import { createToolOptionsRow } from "./chrome/fila-opzioni";
-import { createEmptySheetInvite } from "./foglio-vuoto";
-import { createMoveFeedback } from "./sposta-copia";
+import { readShapes, readWidths } from "../../preferences";
+import { createEmptySheetInvite, statoFoglioVuoto } from "./foglio-vuoto";
+import { createMoveFeedback } from "./sposta-avviso";
 import type { EditorContext } from "./context";
 import { nodeAtPath } from "./helpers";
 import type { Entered, Sheet } from "./types";
@@ -290,10 +291,23 @@ export function installStage(ctx: EditorContext): void {
       source: options.paperSource ?? null,
       lifetime: life,
     });
-    if (!ctx.compact) {
+    if (ctx.options.compact !== true) {
+      // L'invito sta nella tavola, come nel prototipo (`v.stage.append`):
+      // il piano lo voleva nella `tail` del guscio, che sta fuori dalla tavola
+      // e lo centrerebbe sull'editor intero. La scena lo ridisegna
+      // (`controls.ts`); qui spazio, motore e lingua, che non fanno una scena.
       const invite = createEmptySheetInvite(stage);
       ctx.emptyInvite = invite;
+      const ridisegna = (): void => {
+        if (!ctx.disposed) invite.sync(statoFoglioVuoto(ctx, ctx.editable()));
+      };
+      ctx.relabels.push(ridisegna);
+      life.add(ctx.status.subscribe(ridisegna));
+      if (options.spaceMenu) life.add(options.spaceMenu.subscribe(ridisegna));
       life.add(() => invite.destroy());
+    }
+    // La scheda di una nota tiene la riga di oggi (`options.compact`: `ctx.compact` non è impostato).
+    if (ctx.options.compact !== true) {
       ctx.openDrawColorSheet = (anchor) => {
         apriColoreDelDisegno(ctx, anchor);
       };
@@ -305,6 +319,12 @@ export function installStage(ctx: EditorContext): void {
           else ctx.colorWell.element.querySelector<HTMLButtonElement>("button")?.click();
         },
         lifetime: life,
+      });
+      // Le unità e «I tuoi spessori» (`draw.widths`) e raggio, lati e punte
+      // (`draw.shapes`) si leggono all'apertura: fino ad allora la fila mostra i
+      // valori di serie, poi si rifà con quelli salvati.
+      void Promise.all([readWidths(), readShapes()]).then(() => {
+        if (!ctx.disposed) ctx.toolOptionsRow?.sync();
       });
       ctx.barretta = createBarretta(stage, ctx, life);
     }

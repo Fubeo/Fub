@@ -8,7 +8,7 @@ export const DRAW_MENU: PartAnatomy = {
     {
       name: "draw-menu",
       states: SELECTABLE,
-      hooks: ["draw-menu-foglio", "draw-menu-gruppo", "svz-sub", "sec", "menu-note"],
+      hooks: ["draw-menu-foglio", "draw-menu-gruppo", "draw-menu-elenco", "ico", "danger", "svz-where", "svz-why", "svz-sub", "sec", "menu-note"],
     },
   ],
 };

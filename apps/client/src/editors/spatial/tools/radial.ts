@@ -12,7 +12,7 @@ import { trapFocus } from "../../../ui/a11y";
 import { iconEl } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { closeContextMenu } from "../../../ui/menu";
-import { enterSurface, exitSurface } from "../../../ui/motion";
+import { animate } from "../../../moto";
 import {
   SVR_G,
   svrAngIn,
@@ -134,6 +134,12 @@ export interface RadialOptions {
   readonly onRelease?: (at: number) => void;
   /// Il menu si è chiuso, con una voce o senza.
   readonly onClose?: () => void;
+  /// La vita della vista che apre il radiale: chiusa a metà, toglie la bolla, l'immagine
+  /// ferma e la pillola ancora in volo.
+  readonly lifetime?: Lifetime;
+  /// Un avviso nella didascalia finché non si indica una voce: per esempio che le
+  /// caselle sono tutte fissate e lo strumento di adesso non ha trovato posto.
+  readonly note?: string;
 }
 
 export interface Radial {
@@ -152,7 +158,20 @@ interface PlacedOuter {
 }
 
 /// Il menu aperto, se c'è: uno alla volta.
-let opened: { readonly lifetime: Lifetime; readonly close: () => void } | null = null;
+let opened: { readonly lifetime: Lifetime; readonly close: () => void; readonly closeSilent: () => void } | null = null;
+/// La pulizia del fantasma di chiusura in corso, per rimuoverlo subito a una riapertura.
+let activeGhostCleanup: (() => void) | null = null;
+
+function clearActiveGhost(): void {
+  const fn = activeGhostCleanup;
+  activeGhostCleanup = null;
+  fn?.();
+}
+
+function trackGhost(cleanup: () => void): void {
+  clearActiveGhost();
+  activeGhostCleanup = cleanup;
+}
 
 /// La direzione di uno spostamento sullo schermo, `dx` a destra e `dy` in
 /// basso: l'indice in [`DIRECTIONS`].
@@ -191,21 +210,25 @@ function makeRainbowSvg(r: number): SVGSVGElement {
 /// Apre il menu in `x`, `y` sullo schermo, con le otto voci dall'alto in
 /// senso orario; `null` lascia vuoto un posto.
 export function openRadial(x: number, y: number, items: readonly (RadialItem | null)[], options: RadialOptions): Radial {
-  closeRadial();
+  opened?.closeSilent();
+  clearActiveGhost();
   closeContextMenu();
   const lifetime = openLifetime();
   const [cx, cy] = radialCenter(x, y, window.innerWidth, window.innerHeight);
 
   const layer = document.createElement("div");
   layer.className = "draw-radial";
-  const ring = document.createElement("div");
-  ring.className = "draw-radial-ring";
-  ring.setAttribute("role", "menu");
-  ring.setAttribute("aria-label", options.label);
-  ring.tabIndex = -1;
-  ring.style.left = `${cx}px`;
-  ring.style.top = `${cy}px`;
-  layer.append(ring);
+  const at = document.createElement("div");
+  at.className = "draw-radial-at draw-radial-ring";
+  at.setAttribute("role", "menu");
+  at.setAttribute("aria-label", options.label);
+  at.tabIndex = -1;
+  at.style.left = `${cx}px`;
+  at.style.top = `${cy}px`;
+  const body = document.createElement("div");
+  body.className = "draw-radial-body";
+  at.append(body);
+  layer.append(at);
 
   // --- La forma SVG v30c (320×320, anello + spicchi + archi + tacca) ----------
 
@@ -295,7 +318,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
   notch.setAttribute("d", "M0 -26.2L-3.2 -23L3.2 -23Z");
   svg.append(notch);
 
-  ring.append(svg);
+  body.append(svg);
 
   // --- Pillola e centro ------------------------------------------------------
 
@@ -314,15 +337,18 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     if (glyph !== null) center.append(glyph);
   };
   paintCenter(options.center?.icon, options.center?.color);
-  ring.append(caption, center);
+  body.append(center);
+  at.append(caption);
 
   // --- Le otto voci dell'anello interno --------------------------------------
 
+  const disabledInner: boolean[] = [];
   const buttons: (HTMLButtonElement | null)[] = [];
   DIRECTIONS.forEach((direction, index) => {
     const item = items[index] ?? null;
     if (item === null) {
       buttons.push(null);
+      disabledInner.push(true);
       return;
     }
     const control = document.createElement("button");
@@ -357,7 +383,10 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       pinBadge.setAttribute("aria-hidden", "true");
       control.append(pinBadge);
     }
-    if (item.disabled === true) control.setAttribute("aria-disabled", "true");
+    const empty = !item.icon && item.swatch === undefined;
+    const disabled = item.disabled === true || empty;
+    disabledInner.push(disabled);
+    if (disabled) control.setAttribute("aria-disabled", "true");
     control.addEventListener("click", () => activateInner(index, false));
     control.addEventListener("contextmenu", (event) => {
       if (item.slot && options.onPin) {
@@ -377,7 +406,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       focusedOuter = null;
       show();
     });
-    ring.append(control);
+    body.append(control);
     buttons.push(control);
   });
 
@@ -391,6 +420,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       btn.type = "button";
       btn.className = "draw-radial-arc-item";
       btn.dataset.arc = side;
+      btn.dataset.outer = String(outerPlaced.length);
       if (o.active) btn.dataset.on = "";
       btn.setAttribute("role", "menuitemradio");
       btn.setAttribute("aria-checked", String(Boolean(o.active)));
@@ -434,14 +464,14 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
         focusedInner = null;
         show();
       });
-      ring.append(btn);
+      body.append(btn);
       outerPlaced.push({ item: o, side, a: ang.a, s0: ang.s0, s1: ang.s1, button: btn });
     });
   };
   mountOuter(leftItems, leftAngles, "left");
   mountOuter(rightItems, rightAngles, "right");
 
-  const usable = (index: number): boolean => buttons[index] !== null && items[index]?.disabled !== true;
+  const usable = (index: number): boolean => buttons[index] !== null && !disabledInner[index];
 
   // --- Stato visibile --------------------------------------------------------
 
@@ -506,11 +536,14 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
     const item = namedInner === null ? null : items[namedInner];
     if (item === null || item === undefined) {
-      caption.textContent = "";
-    } else if (item.disabled && item.why) {
+      if (options.note) renderCaption(options.note);
+      else caption.textContent = "";
+    } else if (disabledInner[namedInner!] && item.why) {
       renderCaption(item.label, undefined, item.why);
     } else {
-      renderCaption(item.label, item.hint ?? item.detail);
+      // Il dettaglio prima della scorciatoia: «Tratto» dopo Annulla, «in uso» sullo
+      // strumento di adesso, come la didascalia del prototipo (`svg-v28.js:579`).
+      renderCaption(item.label, item.detail ?? item.hint);
     }
 
     if (hotInner === null) {
@@ -522,7 +555,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       notch.classList.add("draw-radial-notch-on");
       notch.setAttribute("transform", `rotate(${hotInner * 45})`);
       const hovered = items[hotInner];
-      if (hovered && !hovered.disabled) {
+      if (hovered && !disabledInner[hotInner]) {
         paintCenter(hovered.icon ?? options.center?.icon, hovered.swatch?.color ?? options.center?.color);
       } else {
         paintCenter(options.center?.icon, options.center?.color);
@@ -580,12 +613,17 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
   let done = false;
   let closedWithChoice = false;
+  let silentClose = false;
   const close = (): void => {
     if (done) return;
     done = true;
     if (opened?.lifetime === lifetime) opened = null;
     lifetime.close();
     options.onClose?.();
+  };
+  const closeSilent = (): void => {
+    silentClose = true;
+    close();
   };
 
   function activateInner(index: number, fromHeldRelease: boolean): void {
@@ -600,8 +638,10 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     closedWithChoice = true;
     const btn = buttons[index];
     const glyph = btn?.querySelector("svg") ?? null;
-    animateRadialCloseGhost(ring, document.body, `[data-direction="${DIRECTIONS[index]}"]`);
+    trackGhost(animateRadialCloseGhost(at, document.body, `[data-direction="${DIRECTIONS[index]}"]`, options.lifetime));
     animateRadialPicked({
+      tile: tileHighlights[index] ?? null,
+      ...(options.lifetime ? { lifetime: options.lifetime } : {}),
       host: document.body,
       cx,
       cy,
@@ -613,7 +653,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       glyph,
     });
     if (item.flash) {
-      showRadialFlash(document.body, item.flash[0], item.flash[1], cx, cy);
+      showRadialFlash(document.body, item.flash[0], item.flash[1], cx, cy, options.lifetime);
     }
     close();
     item.run();
@@ -624,12 +664,13 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
     if (done || !placed) return;
     if (placed.item.stay) {
       placed.item.run();
-      animateRadialPulse(placed.button);
+      animateRadialPulse(placed.button, true);
       return;
     }
     closedWithChoice = true;
-    animateRadialCloseGhost(ring, document.body, null);
+    trackGhost(animateRadialCloseGhost(at, document.body, `[data-outer="${index}"]`, options.lifetime));
     animateRadialPicked({
+      ...(options.lifetime ? { lifetime: options.lifetime } : {}),
       host: document.body,
       cx,
       cy,
@@ -640,7 +681,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
       isColorItem: placed.item.kind === "color",
     });
     if (!placed.item.noFlash && placed.item.flash) {
-      showRadialFlash(document.body, placed.item.flash[0], placed.item.flash[1], cx, cy);
+      showRadialFlash(document.body, placed.item.flash[0], placed.item.flash[1], cx, cy, options.lifetime);
     }
     close();
     placed.item.run();
@@ -722,7 +763,7 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
   // --- Tastiera (cifre 1–9, frecce, Tab sugli archi, [ ], X, F10/Menu) -------
 
-  lifetime.listen(ring, "keydown", (event) => {
+  lifetime.listen(at, "keydown", (event) => {
     const from = focusedInner ?? -1;
     const digit = event.code.startsWith("Numpad") ? DIGITS[event.code.slice(6)] : DIGITS[event.key];
     if (digit !== undefined && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -791,15 +832,34 @@ export function openRadial(x: number, y: number, items: readonly (RadialItem | n
 
   document.body.append(layer);
   lifetime.add(() => {
-    if (closedWithChoice) layer.remove();
-    else exitSurface(layer, () => layer.remove());
+    if (!closedWithChoice && !silentClose && layer.isConnected) {
+      trackGhost(animateRadialCloseGhost(at, document.body, null));
+    }
+    layer.remove();
   });
-  enterSurface(layer);
-  lifetime.add(trapFocus(ring, close));
+  // Entrata v30c (`svg-v28.js` 603–607): strato `opacity 0→1` con `soft`,
+  // anello `scale 0.8→1` con `soft`, pillola `translateY(-4px)→0` con `snap`,
+  // gli otto spicchi `scale 0.6→1` e `opacity 0→1` sfalsati di 12 ms con `soft`
+  // (`fill: "backwards"` garantito dal driver di `moto`). Col moto ridotto
+  // niente molle né scala: comparsa immediata.
+  animate(at, { from: { opacity: 0 }, spring: "soft", whenReduced: "none", lifetime });
+  animate(body, { from: { scale: 0.8 }, spring: "soft", whenReduced: "none", lifetime });
+  animate(caption, { from: { y: -4 }, spring: "snap", whenReduced: "none", lifetime });
+  buttons.forEach((control, index) => {
+    if (control === null) return;
+    animate(control, {
+      from: { scale: 0.6, opacity: 0 },
+      spring: "soft",
+      delay: index * 12,
+      whenReduced: "none",
+      lifetime,
+    });
+  });
+  lifetime.add(trapFocus(at, close));
   const first = nextInner(7, 1);
-  if (first === null) ring.focus();
+  if (first === null) at.focus();
   else focusAtInner(first);
-  opened = { lifetime, close };
+  opened = { lifetime, close, closeSilent };
   return { element: layer, close };
 }
 

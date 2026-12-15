@@ -50,31 +50,37 @@
 // L'inchiostro, l'evidenziatore, la gomma e la nota non passano mai di qua:
 // sono di Fub, e non chiamano il motore.
 
-import { DRAWING_COMMAND_TOOL_OPTION, DRAWING_COMMAND_TOOL_STATE, MAX_GESTURE_EVENTS, type DrawingAnchor, type DrawingFrame, type DrawingInput, type DrawingLoss, type DrawingOutcome, type DrawingOverlay, type DrawingPointer, type DrawingRefusal, type DrawingTool, type DrawingToolState } from "../../../host/contract";
+import { DRAWING_COMMAND_TOOL_OPTION, DRAWING_COMMAND_TOOL_STATE, MAX_GESTURE_EVENTS, type DrawingAnchor, type DrawingFrame, type DrawingInput, type DrawingOutcome, type DrawingOverlay, type DrawingPointer, type DrawingTool, type DrawingToolState } from "../../../host/contract";
 import type { InkSample } from "../../../ink/sample";
 import type { Teardown } from "../../../ui/lifetime";
 import type { PaintNode } from "../painter/paint";
 import { angleOf, frameSize, gripAt, type Frame } from "../tools/frame";
 import { IDENTITY, type Matrix, type Point } from "../scene/matrix";
-import { parseWireOp, type Op, type Reason } from "../scene/ops";
+import type { Reason } from "../scene/ops";
 import type { Elem } from "../scene/serialize";
 import { plural, t, type DrawKey } from "../strings";
 import { gesture as asGesture, transformedMatrix, transformValue } from "../tools/edit";
 import { agganciDelMotore } from "../tools/grid";
 import { ADDED, DOUBLE_TAP_MS, DOUBLE_TAP_PX, DRAG_PX, HIT_PX } from "../tools/editor/constants";
 import type { EditorContext } from "../tools/editor/context";
-import { layerRefusal, layerTitle, matrixText } from "../tools/editor/helpers";
+import { matrixText } from "../tools/editor/helpers";
 import type { GestureBase, MotoreGesture } from "../tools/editor/types";
-import { motivoDelRifiuto, motivoDelRifiutoDelloStrumento } from "./rifiuto";
+import { motivoDelRifiuto } from "./rifiuto";
+import { rifiutaGesto } from "./rifiuto-gesto";
+import { pastigliaDelMotore } from "../tools/editor/sposta-avviso";
+import { dritto, mossaDelMotoreScritta, rilascioDelMotore } from "../tools/editor/sposta-copia";
 import { CodaGommaPunti, STRUMENTO_GOMMA_PUNTI } from "./gomma-punti";
 import { CodaPennello, STRUMENTO_PENNELLO } from "./pennello-tondo";
 import type { ArgomentiRifiutati, GestoMotore, MotoreAssente, SessioneMotore } from "./sessione";
 import { cursoreDelloStrumento, motoreDelloStrumento, StatiStrumenti } from "./strumento";
 import { Scrittura, STRUMENTI_CHE_SCRIVONO } from "./scrittura";
 import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI, tieneLaMisura } from "./tracciati";
-import { formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
+import { allineaFormaDaStatoMotore, formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
+import { currentShapes, saveShapes } from "../preferences";
 import { stilePerMotore } from "./stile-forme";
 export { STRUMENTI_DEL_MOTORE };
+import { aPezzi, elemDi, frameAlMotore, frameDalMotore, matriceDi, opsDellEsito, riquadroDi } from "./gesti-conversioni";
+export { aPezzi, elemDi, frameAlMotore, frameDalMotore, opsDellEsito };
 
 /// Gli strumenti che scelgono un oggetto a clic e restano aperti fra un clic e
 /// l'altro finché il motore dice `busy`: la Fusione (il primo oggetto, poi il
@@ -82,364 +88,13 @@ export { STRUMENTI_DEL_MOTORE };
 const SCELGONO_A_CLIC: ReadonlySet<string> = new Set(["blend"]);
 import { toScreen } from "../view";
 
-/// Quanto un gesto aspetta il motore che si sta ancora aprendo.
-export const ATTESA_APERTURA_MS = 2_000;
-
-/// Il motore del disegno come lo vede l'editor: la sessione, che può essere
-/// ancora in apertura, mancare, o tornare.
-export interface MotoreDelDisegno {
-  /// La sessione aperta; `"apertura"` finché si apre; `null` se il motore
-  /// non c'è (spento, in errore, chiuso).
-  adesso(): SessioneMotore | "apertura" | null;
-  /// La sessione appena è aperta, aspettando al più `ms`; `null` se il
-  /// motore non c'è o non si è aperto in tempo.
-  pronta(ms: number): Promise<SessioneMotore | null>;
-  /// Perché il motore manca (spento o fermo); `null` se c'è, si sta
-  /// aprendo, o il disegno è finito.
-  assente(): MotoreAssente | null;
-  /// Apre una sessione nuova se il motore manca: «Riprova», o il motore
-  /// riacceso. Niente se è aperto, se si sta aprendo, o dopo `chiudi()`.
-  riapri(): void;
-  /// Le parti che il motore non sa modificare nella sessione aperta: quelle
-  /// dell'apertura e quelle che gli esiti hanno trovato dopo, una per
-  /// elemento, nell'ordine in cui sono arrivate. `null` se non c'è una
-  /// sessione aperta (si apre, spento, fermo, finito): allora non si sanno.
-  /// Lo stesso array finché non cambia.
-  perdite(): readonly DrawingLoss[] | null;
-  /// Le parti che un esito ha trovato: si aggiungono a `perdite()` della
-  /// sessione aperta, e chi ascolta `quandoCambia` lo sa se ce n'è una
-  /// nuova. Senza sessione aperta non fa niente.
-  trovate(losses: readonly DrawingLoss[]): void;
-  /// Avvisa a ogni cambio di `adesso()`, di `assente()` o di `perdite()`. Il
-  /// ritorno smette.
-  quandoCambia(listener: () => void): Teardown;
-}
-
-/// Il motore di un disegno aperto, per chi l'ha aperto: sa che il motore si è
-/// spento, e lo chiude.
-export interface MotoreAperto extends MotoreDelDisegno {
-  /// Il motore si è spento nel vault: chiude la sessione (o scarta quella che
-  /// si sta aprendo) e dà «spento» subito, senza aspettare la richiesta dopo.
-  spento(): void;
-  chiudi(): Promise<void>;
-}
-
-/// Ciò che `motoreDa` tiene: la sessione, l'apertura in corso, il perché
-/// manca, o il disegno finito (chiuso da chi l'ha aperto, o dalla
-/// `DocumentSession` che non c'è più).
 /// I tasti che vanno a uno strumento del motore fuori da un gesto: Invio ed Esc
 /// chiudono il tracciato aperto, e tutti vanno allo strumento che li prende
 /// (`DrawingToolState.claims_keys`).
 export type TastoDelloStrumento = "Enter" | "Escape" | "Delete" | "Backspace";
 
-type StatoMotore = SessioneMotore | "apertura" | MotoreAssente | "finito";
-
-/// Il motore che `apri` apre (`apriSessione` di `sessione.ts`), riaperto con
-/// `riapri()`. Ogni apertura è una sessione nuova: un'istanza nuova del
-/// motore, col testo che `apri` legge in quel momento. Un'apertura alla
-/// volta; l'esito di un'apertura che un `spento()` o un `chiudi()` ha reso
-/// vecchia si scarta, e la sua sessione si chiude.
-export function motoreDa(apri: () => Promise<SessioneMotore | MotoreAssente>): MotoreAperto {
-  let stato: StatoMotore = "apertura";
-  /// Il numero dell'apertura che vale: una più vecchia arriva e si scarta.
-  let giro = 0;
-  /// Un'apertura è in volo, anche scartata: la nuova aspetta che torni.
-  let inVolo = false;
-  /// Un `riapri()` arrivato mentre un'apertura scartata era in volo.
-  let ancora = false;
-  /// Smette di ascoltare la sessione aperta.
-  let lasciaSessione: Teardown = () => {};
-  const attese = new Set<() => void>();
-  const ascolti = new Set<() => void>();
-  /// Le parti che gli esiti hanno trovato, con la sessione che le ha date:
-  /// una sessione nuova riparte dalle sue.
-  let trovate: Trovate = { sessione: null, voci: [] };
-  /// L'ultimo elenco dato da `perdite()`, finché sessione e trovate restano.
-  let elenco: { readonly sessione: SessioneMotore; readonly trovate: Trovate; readonly voci: readonly DrawingLoss[] } | null = null;
-
-  const avvisaAscolti = (): void => {
-    for (const listener of [...ascolti]) {
-      try {
-        listener();
-      } catch (error) {
-        console.error(error);
-      }
-    }
-  };
-
-  const cambia = (next: StatoMotore): void => {
-    stato = next;
-    const pronti = [...attese];
-    attese.clear();
-    for (const each of pronti) each();
-    avvisaAscolti();
-  };
-
-  /// Segue la sessione aperta: quando si ferma o si chiude da sé.
-  const segui = (sessione: SessioneMotore): void => {
-    const smettiAssente = sessione.quandoAssente((assente) => {
-      if (stato !== sessione) return;
-      lascia();
-      cambia(assente);
-    });
-    const smettiChiusa = sessione.quandoChiusa(() => {
-      if (stato !== sessione) return;
-      lascia();
-      cambia("finito");
-    });
-    lasciaSessione = () => {
-      smettiAssente();
-      smettiChiusa();
-    };
-  };
-  const lascia = (): void => {
-    lasciaSessione();
-    lasciaSessione = () => {};
-  };
-
-  const arrivata = (mio: number, aperta: SessioneMotore | MotoreAssente): void => {
-    inVolo = false;
-    if (mio !== giro || stato === "finito") {
-      if (aperta.kind === "sessione") void aperta.chiudi();
-      if (ancora && stato !== "finito") {
-        ancora = false;
-        apriOra();
-      }
-      return;
-    }
-    if (aperta.kind === "assente") {
-      cambia(aperta);
-      return;
-    }
-    const sua = aperta.stato();
-    if (sua === "aperta") {
-      segui(aperta);
-      cambia(aperta);
-    } else {
-      // Chiusa appena aperta: la `DocumentSession` era già finita.
-      cambia(sua === "chiusa" ? "finito" : sua);
-    }
-  };
-
-  const apriOra = (): void => {
-    const mio = ++giro;
-    inVolo = true;
-    cambia("apertura");
-    let apertura: Promise<SessioneMotore | MotoreAssente>;
-    try {
-      apertura = apri();
-    } catch (error) {
-      apertura = Promise.reject(error);
-    }
-    void apertura.then(
-      (aperta) => arrivata(mio, aperta),
-      (error: unknown) => {
-        console.error(error);
-        arrivata(mio, { kind: "assente", perche: "errore" });
-      },
-    );
-  };
-
-  const adesso = (): SessioneMotore | "apertura" | null => {
-    if (stato === "apertura") return stato;
-    if (stato === "finito" || stato.kind === "assente") return null;
-    return stato.stato() === "aperta" ? stato : null;
-  };
-
-  const perdite = (): readonly DrawingLoss[] | null => {
-    const sessione = intera(adesso());
-    if (sessione === null) return null;
-    // Le trovate di un'altra sessione si lasciano qui, una volta.
-    if (trovate.sessione !== sessione) trovate = { sessione, voci: [] };
-    if (elenco === null || elenco.sessione !== sessione || elenco.trovate !== trovate) {
-      elenco = { sessione, trovate, voci: unaPerElemento([...sessione.losses, ...trovate.voci]) };
-    }
-    return elenco.voci;
-  };
-
-  apriOra();
-  return {
-    adesso,
-    perdite,
-    trovate(losses) {
-      const prima = perdite();
-      if (prima === null || losses.length === 0) return;
-      const note = new Set(prima.map((loss) => loss.element));
-      const nuove = unaPerElemento(losses.filter((loss) => !note.has(loss.element)));
-      if (nuove.length === 0) return;
-      trovate = { sessione: trovate.sessione, voci: [...trovate.voci, ...nuove] };
-      avvisaAscolti();
-    },
-    assente() {
-      if (stato === "apertura" || stato === "finito") return null;
-      if (stato.kind === "assente") return stato;
-      const sua = stato.stato();
-      return sua === "aperta" || sua === "chiusa" ? null : sua;
-    },
-    riapri() {
-      if (stato === "finito" || adesso() !== null) return;
-      if (inVolo) {
-        ancora = true;
-        return;
-      }
-      lascia();
-      apriOra();
-    },
-    quandoCambia(listener) {
-      if (stato === "finito") return () => {};
-      ascolti.add(listener);
-      return () => {
-        ascolti.delete(listener);
-      };
-    },
-    spento() {
-      if (stato === "finito") return;
-      ancora = false;
-      const prima = stato;
-      if (prima !== "apertura" && prima.kind === "assente" && prima.perche === "spento") return;
-      // L'apertura in volo, se c'è, è vecchia: il suo esito si chiude.
-      giro++;
-      lascia();
-      cambia({ kind: "assente", perche: "spento" });
-      if (prima !== "apertura" && prima.kind === "sessione") void prima.chiudi();
-    },
-    pronta(ms) {
-      if (adesso() !== "apertura") return Promise.resolve(intera(adesso()));
-      return new Promise((resolve) => {
-        const fatto = (): void => {
-          clearTimeout(timer);
-          attese.delete(fatto);
-          resolve(intera(adesso()));
-        };
-        const timer = setTimeout(() => {
-          attese.delete(fatto);
-          resolve(null);
-        }, ms);
-        attese.add(fatto);
-      });
-    },
-    async chiudi() {
-      if (stato === "finito") return;
-      const prima = stato;
-      giro++;
-      ancora = false;
-      lascia();
-      cambia("finito");
-      ascolti.clear();
-      if (prima !== "apertura" && prima.kind === "sessione") await prima.chiudi();
-    },
-  };
-}
-
-/// Le parti trovate dagli esiti di `sessione`.
-interface Trovate {
-  readonly sessione: SessioneMotore | null;
-  readonly voci: readonly DrawingLoss[];
-}
-
-/// `losses` con una parte sola per elemento: la prima.
-function unaPerElemento(losses: readonly DrawingLoss[]): DrawingLoss[] {
-  const visti = new Set<string>();
-  return losses.filter((loss) => {
-    if (visti.has(loss.element)) return false;
-    visti.add(loss.element);
-    return true;
-  });
-}
-
-/// La sessione, se è aperta.
-const intera = (stato: SessioneMotore | "apertura" | null): SessioneMotore | null => (stato === null || stato === "apertura" ? null : stato);
-
-/// `events` a pezzi di al più `max`, nell'ordine: un pezzo per richiesta.
-export function aPezzi<T>(events: readonly T[], max: number = MAX_GESTURE_EVENTS): T[][] {
-  const pezzi: T[][] = [];
-  for (let from = 0; from < events.length; from += max) pezzi.push(events.slice(from, from + max));
-  return pezzi;
-}
-
-/// Le operazioni di un esito, ognuna passata da `parseWireOp`: l'array, o
-/// perché non vale.
-export function opsDellEsito(ops: string | null): { readonly ops: readonly Op[] } | { readonly reason: Reason; readonly detail: string } {
-  if (ops === null) return { ops: [] };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(ops);
-  } catch {
-    return { reason: "invalid-elem", detail: "le operazioni non sono JSON" };
-  }
-  if (!Array.isArray(parsed)) return { reason: "invalid-elem", detail: "le operazioni non sono un array" };
-  const out: Op[] = [];
-  for (const each of parsed) {
-    const read = parseWireOp(each);
-    if ("reason" in read) return read;
-    out.push(read.op);
-  }
-  return { ops: out };
-}
-
-/// `value` come elemento della scena, se ne ha la forma; `null` altrimenti.
-export function elemDi(value: unknown): Elem | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
-  if (typeof record.tag !== "string" || record.tag === "") return null;
-  const attrs = record.attrs;
-  if (attrs === null || typeof attrs !== "object" || Array.isArray(attrs)) return null;
-  if (!Object.values(attrs).every((each) => typeof each === "string")) return null;
-  const children: Elem[] = [];
-  if (record.children !== undefined) {
-    if (!Array.isArray(record.children)) return null;
-    for (const child of record.children) {
-      const elem = elemDi(child);
-      if (elem === null) return null;
-      children.push(elem);
-    }
-  }
-  if (record.text !== undefined && record.text !== null && typeof record.text !== "string") return null;
-  return {
-    tag: record.tag,
-    attrs: attrs as Record<string, string>,
-    ...(children.length > 0 ? { children } : {}),
-    ...(typeof record.text === "string" ? { text: record.text } : {}),
-  };
-}
-
-/// Sei numeri finiti, o `null`.
-function matriceDi(value: unknown): Matrix | null {
-  if (!Array.isArray(value) || value.length !== 6 || !value.every((each) => typeof each === "number" && Number.isFinite(each))) return null;
-  return value as unknown as Matrix;
-}
-
-/// La cornice `frame` del client nella forma del contratto.
-export function frameAlMotore(frame: Frame): DrawingFrame {
-  const { box, geometry } = frame;
-  return {
-    matrix: [...frame.matrix],
-    bounds: [box.min[0], box.min[1], box.max[0], box.max[1]],
-    geometry: [geometry.min[0], geometry.min[1], geometry.max[0], geometry.max[1]],
-  };
-}
-
-/// La cornice di un esito come la tiene il client, se ha la forma che il
-/// contratto promette; `null` altrimenti.
-export function frameDalMotore(value: unknown): Frame | null {
-  if (value === null || typeof value !== "object") return null;
-  const record = value as Record<string, unknown>;
-  const matrix = matriceDi(record.matrix);
-  const box = riquadroDi(record.bounds);
-  const geometry = riquadroDi(record.geometry);
-  if (matrix === null || box === null || geometry === null) return null;
-  return {
-    matrix,
-    box: { min: [box[0], box[1]], max: [box[2], box[3]] },
-    geometry: { min: [geometry[0], geometry[1]], max: [geometry[2], geometry[3]] },
-  };
-}
-
-/// Quattro numeri finiti, o `null`.
-function riquadroDi(value: unknown): readonly [number, number, number, number] | null {
-  if (!Array.isArray(value) || value.length !== 4 || !value.every((each) => typeof each === "number" && Number.isFinite(each))) return null;
-  return value as unknown as readonly [number, number, number, number];
-}
+export { ATTESA_APERTURA_MS, motoreDa, type MotoreAperto, type MotoreDelDisegno } from "./apertura";
+import { ATTESA_APERTURA_MS } from "./apertura";
 
 /// Il motivo a parole di un'operazione che non vale.
 const MOTIVI: Partial<Record<Reason, DrawKey>> = { limit: "draw.reason.limit" };
@@ -566,6 +221,15 @@ export function installGestiMotore(ctx: EditorContext): void {
   // punti scelti, li ridisegna.
   cambi.add(() => ctx.showHandles());
   stati.ascolta(() => ctx.showHandles());
+  // Un'opzione delle forme del Semplice (raggio, lati, punte) che il motore ha rifiutato o
+  // adattato: si tiene la sua e la si scrive nelle preferenze (Piano 8 T4, casi limite).
+  stati.ascolta((id) => {
+    if (ctx.disposed || formaSempliceSpec(ctx.tool)?.engineId !== id) return;
+    const tenuta = allineaFormaDaStatoMotore(ctx.tool, stati.stato(id), currentShapes());
+    if (tenuta === null) return;
+    saveShapes(tenuta);
+    ctx.syncControls();
+  });
   ctx.motoreTool = null;
   /// Il tracciato aperto di uno strumento a più clic: il gesto del primo
   /// clic (il nome del passo e la selezione di partenza) e quello dell'ultimo
@@ -1085,12 +749,22 @@ export function installGestiMotore(ctx: EditorContext): void {
     g.label = "draw.action.move";
   };
 
+  /// Nel Semplice uno spostamento con Maiusc va dritto (T5): il punto mandato
+  /// al motore resta sull'asse più lungo dal punto preso. Il motore non usa
+  /// Maiusc per spostare: il punto è la sola via.
+  const drittoSeMaiusc = (g: MotoreGesture, event: DrawingPointer): DrawingPointer => {
+    const from = interni.get(g)!.from;
+    if (event.kind !== "drag" || !event.shift || g.tool !== "select" || g.intent !== "move" || ctx.workspace !== "simple" || ctx.folio !== undefined || from === null) return event;
+    const [dx, dy] = dritto(event.x - from[0], event.y - from[1]);
+    return { ...event, x: from[0] + dx, y: from[1] + dy };
+  };
+
   const motoreSamples = (g: MotoreGesture, samples: readonly InkSample[]): void => {
     if (g.ended || interni.get(g)!.perso) return;
     for (const sample of samples) {
       const kind = g.last === null ? "down" : "drag";
       if (g.last === null) firstPoint(g, [sample.x, sample.y]);
-      const event = evento(kind, sample);
+      const event = drittoSeMaiusc(g, evento(kind, sample));
       // Il puntatore che torna sul punto di prima, coi tasti di prima (il
       // rilascio arriva anche come campione), non dice niente di nuovo.
       const last = g.last;
@@ -1142,6 +816,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         const paths = ctx.followingDraft(g, g.matrix, transforms);
         ctx.painter.setDraft({ transforms, carried, paths });
       }
+      pastigliaDelMotore(ctx, g);
       ctx.showHandles();
     });
   };
@@ -1198,6 +873,7 @@ export function installGestiMotore(ctx: EditorContext): void {
 
   /// Via l'anteprima del gesto.
   const clearPreview = (g: MotoreGesture): void => {
+    ctx.moveFeedback?.hide();
     g.matrix = null;
     g.marquee = null;
     ctx.showShape(null, IDENTITY);
@@ -1231,6 +907,8 @@ export function installGestiMotore(ctx: EditorContext): void {
 
   const motoreEnd = (g: MotoreGesture): void => {
     if (g.ended) return;
+    // Spostare nel Semplice con Alt lascia una copia, senza la mossa (T5).
+    if (rilascioDelMotore(ctx, g, interni.get(g)?.from ?? null)) return;
     g.ended = true;
     if (g.frame !== null) cancelAnimationFrame(g.frame);
     g.frame = null;
@@ -1276,6 +954,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         return;
       }
       applyOutcome(g, esito, tap);
+      mossaDelMotoreScritta(ctx, g, esito);
       if (clic !== null) ctx.clicStrumento(clic.strumento, clic.punto);
       else if (typeof g.tool === "object" && esito.refused === null && esito.ops !== null) ctx.gestoFinito(g.tool.engine.id);
       seguiCambio(esito);
@@ -1580,7 +1259,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     clearPreview(g);
     if (outcome.refused !== null) {
       ctx.select(outcome.selection);
-      refuse(g, outcome.refused);
+      rifiutaGesto(ctx, g, outcome.refused);
       return;
     }
     const read = opsDellEsito(outcome.ops);
@@ -1657,51 +1336,10 @@ export function installGestiMotore(ctx: EditorContext): void {
     return t(turn > 0 ? "draw.rotated.clockwise" : "draw.rotated.counter", { angle: ctx.degreesText(Math.abs(turn)) });
   };
 
-  /// Un gesto che il motore non ha fatto: una parte che resta com'è e il
-  /// disegno che si sta aprendo coi testi del motore, il resto come lo
-  /// dicono gli strumenti di oggi.
-  const refuse = (g: MotoreGesture, refused: DrawingRefusal): void => {
-    ctx.showHandles();
-    // Il Contagocce dice perché non legge un'immagine, con la sua frase (K6 T14, giro 7).
-    const strumento = typeof g.tool === "object" ? g.tool.engine.id : null;
-    if (motivoDelRifiutoDelloStrumento(refused, strumento) === "draw.contagocce.immagine") {
-      ctx.announce(t("draw.contagocce.immagine"));
-      return;
-    }
-    switch (refused) {
-      case "empty":
-        if (g.tool === "select") ctx.announceSelection();
-        return;
-      case "locked":
-      case "hidden": {
-        const layer = g.layer === null ? ctx.currentLayer() : (ctx.currentIndex().layers.find((each) => each.id === g.layer) ?? null);
-        const key = layer === null ? null : layerRefusal(layer);
-        if (layer === null || key === null) ctx.announce(t("draw.no_layer"));
-        else ctx.announce(t(key, { name: layerTitle(layer) }));
-        return;
-      }
-      case "unmapped":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.unmapped") }));
-        return;
-      case "unsupported":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.foreign") }));
-        return;
-      case "too_large":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.limit") }));
-        return;
-      case "not_ready":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.not_ready") }));
-        return;
-      case "stale":
-      case "closed":
-        ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
-        return;
-    }
-  };
-
   const motoreCancel = (g: MotoreGesture): void => {
     if (g.ended) return;
     g.ended = true;
+    ctx.moveFeedback?.hide();
     interni.get(g)!.annullato = true;
     if (g.frame !== null) cancelAnimationFrame(g.frame);
     g.frame = null;

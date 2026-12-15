@@ -81,6 +81,8 @@ export function mountDrawingSurface(
       // «Mostra» nell'avviso di un testo rotto porta alla Sorgente, che una
       // scheda non ha.
       onShowSource: shellCommand === undefined || context.compact === true || context.hosted === true ? undefined : () => shellCommand("shell.mode.source"),
+      // «Sorgente accanto» del vassoio: il testo del file in un riquadro a destra.
+      onSourceBeside: shellCommand === undefined || context.compact === true || context.hosted === true ? undefined : () => shellCommand("shell.doc.source.side"),
     });
   }
   if (profile === PDF_PROFILE) {

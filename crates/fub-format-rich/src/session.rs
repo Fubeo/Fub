@@ -28,7 +28,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use wordcraft_doc::{Document, RevisionKind};
 
-use crate::fidelity::{reads_back, revisions_outside_body, same};
+use crate::fidelity::{reads_back, reads_back_grafted, revisions_outside_body, same};
 use crate::parallel;
 use crate::preservation;
 use crate::projection::{self, Projection};
@@ -285,7 +285,7 @@ impl Graft<'_> {
             || {
                 codec
                     .read(&out)
-                    .is_ok_and(|read| reads_back(self.wanted, &normalized(read)))
+                    .is_ok_and(|read| reads_back_grafted(self.wanted, &normalized(read)))
             },
             || {
                 preservation::check_graft(self.baseline, &out, self.base, self.wanted, self.pairs)

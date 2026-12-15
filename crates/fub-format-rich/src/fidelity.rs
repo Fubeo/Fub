@@ -21,7 +21,7 @@ use wordcraft_doc::{
 };
 
 use crate::stories::each_paragraph_mut;
-use wordcraft_docx::{settings_kept_unowned, SETTINGS_ORIG};
+use wordcraft_docx::{settings_kept_unowned, MAIL_MERGE_RELS, SETTINGS_ORIG};
 
 /// Lo stesso documento, salvo il numero che ha ogni parte.
 pub(crate) fn same(a: &Document, b: &Document) -> bool {
@@ -30,6 +30,69 @@ pub(crate) fn same(a: &Document, b: &Document) -> bool {
 
 /// `reread` è `wanted` dopo una scrittura e una lettura del codec.
 pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
+    reads_back_with(wanted, reread, !has_default_table_style(wanted))
+}
+
+/// `reread` è `wanted` dopo un innesto e una lettura del codec. L'innesto
+/// tiene `word/styles.xml` del file com'era, e dal modello non si sa se quel
+/// file ha uno stile di tabella predefinito: il lettore toglie il segno a
+/// `TableNormal`, che abbia o no `w:default`. Il codec però non scrive mai
+/// margini a una tabella che non ne ha, quindi uno zero riletto su una
+/// tabella senza margini viene dal lettore.
+pub(crate) fn reads_back_grafted(wanted: &Document, reread: &Document) -> bool {
+    reads_back_with(wanted, reread, true)
+}
+
+/// Le fonti esterne della stampa unione in una mappa di relazioni conservata:
+/// tipo e destinazione di ciascuna, in ordine, senza il numero che il codec
+/// riassegna, e una volta sola: due relazioni con lo stesso tipo e la stessa
+/// destinazione (Word le scrive per `w:dataSource` e `w:odso/w:src`) il codec
+/// le accorpa in una (`PartRels::add`). `None` se la mappa non si legge.
+fn mail_merge_sources(rels: &[u8]) -> Option<Vec<(String, String)>> {
+    let mut reader = quick_xml::Reader::from_reader(rels);
+    let mut found = Vec::new();
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf).ok()? {
+            quick_xml::events::Event::Empty(e) | quick_xml::events::Event::Start(e)
+                if e.local_name().as_ref() == b"Relationship" =>
+            {
+                let (mut kind, mut target, mut external) = (None, None, false);
+                for attribute in e.attributes() {
+                    let attribute = attribute.ok()?;
+                    let value = attribute
+                        .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                        .ok()?
+                        .into_owned();
+                    match attribute.key.as_ref() {
+                        b"Type" => kind = Some(value),
+                        b"Target" => target = Some(value),
+                        b"TargetMode" => external = value.eq_ignore_ascii_case("External"),
+                        _ => {}
+                    }
+                }
+                let kind = kind?;
+                if external
+                    && (kind.ends_with("/mailMergeSource")
+                        || kind.ends_with("/mailMergeHeaderSource"))
+                {
+                    found.push((kind, target?));
+                }
+            }
+            quick_xml::events::Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    found.sort();
+    found.dedup();
+    Some(found)
+}
+
+/// Il confronto, con `zeros_from_the_reader` che dice se i margini zero
+/// riletti su una tabella che non ne aveva vengono dal lettore (il file
+/// scritto non ha uno stile di tabella predefinito).
+fn reads_back_with(wanted: &Document, reread: &Document, zeros_from_the_reader: bool) -> bool {
     // Le immagini: il codec scrive soltanto quelle che il testo mostra, e
     // un'immagine tolta dal testo se ne va con il file. Un riferimento rimasto
     // senza la sua immagine resterebbe invece nel testo riletto, e lo farebbe
@@ -51,11 +114,30 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
         (Some(original), None) if settings_kept_unowned(original, b"") => {}
         _ => return false,
     }
+    // Le fonti della stampa unione: il codec le riscrive con relazioni nuove,
+    // numerate da capo, e lascia le altre relazioni delle impostazioni a chi le
+    // possiede (il modello). Devono restare le stesse fonti, non gli stessi
+    // numeri.
+    match (
+        wanted.passthrough.get(MAIL_MERGE_RELS),
+        reread.passthrough.get(MAIL_MERGE_RELS),
+    ) {
+        (None, None) => {}
+        (Some(original), Some(written)) => {
+            match (mail_merge_sources(original), mail_merge_sources(written)) {
+                (Some(original), Some(written)) if original == written => {}
+                _ => return false,
+            }
+        }
+        _ => return false,
+    }
     let mut kept = wanted.clone();
     kept.media.retain(|key, _| reread.media.contains_key(key));
     kept.passthrough.remove(SETTINGS_ORIG);
+    kept.passthrough.remove(MAIL_MERGE_RELS);
     let mut reread = reread.clone();
     reread.passthrough.remove(SETTINGS_ORIG);
+    reread.passthrough.remove(MAIL_MERGE_RELS);
     // I separatori delle note: senza quelli del documento il codec scrive i
     // propri, che riletti sembrano del documento. Soltanto quelli.
     if let Some((foot, end)) = written_separators() {
@@ -103,12 +185,16 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
     // Le tabelle senza margini delle celle, in un file senza stile di tabella
     // predefinito: Word le disegna con margini zero, e il lettore lo scrive
     // nella tabella, in ogni storia. Soltanto quelle che il documento lasciava
-    // senza. Dopo `canonical`, perché le parti (teste, piedi, note, commenti,
-    // caselle di testo) si ritrovino col loro numero.
-    unset_reread_zero_margins(&kept.body, &mut reread.body);
-    for (id, part) in &kept.parts {
-        if let Some(got) = reread.parts.get_mut(id) {
-            unset_reread_zero_margins(&part.blocks, &mut got.blocks);
+    // senza, e il cui stile non ne dà. Dopo `canonical`, perché le parti
+    // (teste, piedi, note, commenti, caselle di testo) si ritrovino col loro
+    // numero.
+    if zeros_from_the_reader {
+        let styles = &kept.styles;
+        unset_reread_zero_margins(styles, &kept.body, &mut reread.body);
+        for (id, part) in &kept.parts {
+            if let Some(got) = reread.parts.get_mut(id) {
+                unset_reread_zero_margins(styles, &part.blocks, &mut got.blocks);
+            }
         }
     }
     if kept == reread {
@@ -135,9 +221,13 @@ pub(crate) fn reads_back(wanted: &Document, reread: &Document) -> bool {
 /// tabella che in `wanted`, allo stesso posto, non ne ha: il codec non li
 /// scrive, e rileggendo il file senza stile di tabella predefinito diventano
 /// gli zeri con cui Word la disegna. Scende nelle celle.
-fn unset_reread_zero_margins(wanted: &[Arc<Block>], reread: &mut [Arc<Block>]) {
+fn unset_reread_zero_margins(
+    styles: &wordcraft_doc::StyleSheet,
+    wanted: &[Arc<Block>],
+    reread: &mut [Arc<Block>],
+) {
     for (wanted, reread) in wanted.iter().zip(reread.iter_mut()) {
-        if let Some(fixed) = unset_in(wanted, reread) {
+        if let Some(fixed) = unset_in(styles, wanted, reread) {
             *reread = fixed;
         }
     }
@@ -146,7 +236,11 @@ fn unset_reread_zero_margins(wanted: &[Arc<Block>], reread: &mut [Arc<Block>]) {
 /// La tabella `got` senza i margini zero che `want` non ha, sua e delle
 /// tabelle nelle sue celle; `None` se non cambia niente. Una passata sola:
 /// copia soltanto le tabelle che cambiano, e ogni cella la guarda una volta.
-fn unset_in(want: &Arc<Block>, got: &Arc<Block>) -> Option<Arc<Block>> {
+fn unset_in(
+    styles: &wordcraft_doc::StyleSheet,
+    want: &Arc<Block>,
+    got: &Arc<Block>,
+) -> Option<Arc<Block>> {
     let (Block::Table(want), Block::Table(table)) = (&**want, &**got) else {
         return None;
     };
@@ -154,14 +248,14 @@ fn unset_in(want: &Arc<Block>, got: &Arc<Block>) -> Option<Arc<Block>> {
     for (r, (w, g)) in want.rows.iter().zip(&table.rows).enumerate() {
         for (c, (w, g)) in w.cells.iter().zip(&g.cells).enumerate() {
             for (b, (w, g)) in w.blocks.iter().zip(&g.blocks).enumerate() {
-                if let Some(block) = unset_in(w, g) {
+                if let Some(block) = unset_in(styles, w, g) {
                     let copy = fixed.get_or_insert_with(|| table.clone());
                     copy.rows[r].cells[c].blocks[b] = block;
                 }
             }
         }
     }
-    if margins_unset(want, table) {
+    if margins_unset(want, table) && !style_gives_margins(styles, want) {
         fixed
             .get_or_insert_with(|| table.clone())
             .props
@@ -173,6 +267,27 @@ fn unset_in(want: &Arc<Block>, got: &Arc<Block>) -> Option<Arc<Block>> {
 /// La tabella riletta ha i margini zero che `want` non ha.
 fn margins_unset(want: &Table, got: &Table) -> bool {
     want.props.cell_margins.is_none() && got.props.cell_margins == Some([0.0; 4])
+}
+
+/// Lo stile della tabella dà i margini delle celle: allora il lettore non li
+/// azzera, come `no_default_margins` di `craft-docx`.
+fn style_gives_margins(styles: &wordcraft_doc::StyleSheet, table: &Table) -> bool {
+    table
+        .props
+        .style
+        .as_deref()
+        .and_then(|id| styles.table_style(id))
+        .is_some_and(|style| style.parts.cell_margins.is_some())
+}
+
+/// Il documento ha uno stile di tabella predefinito, o `TableNormal`, che il
+/// codec scrive predefinito quando nessun altro lo è.
+fn has_default_table_style(document: &Document) -> bool {
+    document
+        .styles
+        .styles
+        .iter()
+        .any(|style| style.kind == StyleKind::Table && (style.default || style.id == "TableNormal"))
 }
 
 /// Dove il codec scrive la tabella dei caratteri che costruisce.
@@ -724,7 +839,7 @@ mod tests {
         let wanted = nest(24, None);
         let mut reread = nest(24, Some([0.0; 4]));
         let started = std::time::Instant::now();
-        unset_reread_zero_margins(&wanted, &mut reread);
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &wanted, &mut reread);
         assert_eq!(reread, wanted);
         assert!(
             started.elapsed() < std::time::Duration::from_secs(2),
@@ -749,11 +864,11 @@ mod tests {
         let wanted = inner(None);
         let mut reread = inner(Some([0.0; 4]));
         let untouched = inner(Some([0.0; 4]));
-        unset_reread_zero_margins(&wanted, &mut reread);
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &wanted, &mut reread);
         assert_eq!(reread, wanted);
         // Una tabella che non cambia non si copia.
         let mut same = untouched.clone();
-        unset_reread_zero_margins(&untouched, &mut same);
+        unset_reread_zero_margins(&wordcraft_doc::StyleSheet::default(), &untouched, &mut same);
         assert!(Arc::ptr_eq(&same[0], &untouched[0]));
     }
 
@@ -778,9 +893,71 @@ mod tests {
         assert!(!reads_back(&wanted, &with("")));
     }
 
+    /// Un documento senza stile di tabella predefinito, come i file in cui il
+    /// lettore dà margini zero alle tabelle.
+    fn without_table_styles(text: &str) -> Document {
+        let mut document = Document::from_text(text);
+        Arc::make_mut(&mut document.styles)
+            .styles
+            .retain(|style| style.kind != StyleKind::Table);
+        document
+    }
+
+    /// Con uno stile di tabella predefinito, o con uno stile della tabella che
+    /// dà i margini, il lettore non li azzera: uno zero riletto è un cambio.
+    #[test]
+    fn reread_zero_margins_count_where_the_reader_would_not_give_them() {
+        let table_doc = |mut wanted: Document| {
+            let mut table = Table::new(1, 1, 100.0);
+            table.rows[0].cells[0].blocks = para("cella");
+            wanted.body.push(Arc::new(Block::Table(table)));
+            let mut reread = wanted.clone();
+            let Block::Table(got) = Arc::make_mut(reread.body.last_mut().unwrap()) else {
+                unreachable!()
+            };
+            got.props.cell_margins = Some([0.0; 4]);
+            (wanted, reread)
+        };
+        let (wanted, reread) = table_doc(without_table_styles("corpo"));
+        assert!(reads_back(&wanted, &reread), "gli zeri del lettore");
+        let (wanted, reread) = table_doc(Document::from_text("corpo"));
+        assert!(
+            !reads_back(&wanted, &reread),
+            "con `TableNormal` lo zero è scritto"
+        );
+        // Un innesto tiene `word/styles.xml` del file com'era, che può non
+        // avere uno stile di tabella predefinito anche se il modello ha
+        // `TableNormal`: lo zero su una tabella nuova senza margini è del
+        // lettore, e il salvataggio non si rifiuta.
+        assert!(
+            reads_back_grafted(&wanted, &reread),
+            "l'innesto rilegge con gli stili del file"
+        );
+        let mut styled = without_table_styles("corpo");
+        let style = wordcraft_doc::Style {
+            id: "Griglia".into(),
+            name: "Griglia".into(),
+            kind: StyleKind::Table,
+            table: Some(wordcraft_doc::styles::TableStyleParts {
+                cell_margins: Some([5.4, 0.0, 5.4, 0.0]),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        Arc::make_mut(&mut styled.styles).styles.push(style);
+        let (mut wanted, mut reread) = table_doc(styled);
+        for document in [&mut wanted, &mut reread] {
+            let Block::Table(table) = Arc::make_mut(document.body.last_mut().unwrap()) else {
+                unreachable!()
+            };
+            table.props.style = Some("Griglia".into());
+        }
+        assert!(!reads_back(&wanted, &reread), "lo stile dà i margini");
+    }
+
     #[test]
     fn a_table_in_a_header_loses_the_reread_zero_margins_too() {
-        let mut wanted = Document::from_text("corpo");
+        let mut wanted = without_table_styles("corpo");
         let mut table = Table::new(1, 1, 100.0);
         table.rows[0].cells[0].blocks = para("cella");
         let h = wanted.add_part(PartKind::Header, vec![Arc::new(Block::Table(table))]);
@@ -856,5 +1033,50 @@ mod tests {
         let mut gone = a.clone();
         gone.passthrough.remove(SETTINGS_ORIG);
         assert!(!reads_back(&a, &gone));
+    }
+
+    /// Rilievo della seconda lettura: il codec rinumera le relazioni della
+    /// stampa unione salvando, e un documento con una fonte in `rId5` si
+    /// apriva in sola lettura. Contano tipo e destinazione delle fonti.
+    #[test]
+    fn mail_merge_sources_count_not_their_numbers() {
+        const SOURCE: &str =
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/mailMergeSource";
+        let rels = |id: &str, target: &str, extra: &str| {
+            Arc::new(format!(
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="{id}" Type="{SOURCE}" Target="{target}" TargetMode="External"/>{extra}</Relationships>"#
+            ).into_bytes())
+        };
+        let template = r#"<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" Target="Normal.dotm" TargetMode="External"/>"#;
+        let mut a = Document::from_text("corpo");
+        a.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId5", "file:///indirizzi.xlsx", template),
+        );
+        let mut b = a.clone();
+        b.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId1", "file:///indirizzi.xlsx", ""),
+        );
+        assert!(reads_back(&a, &b));
+        let mut moved = a.clone();
+        moved.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId1", "file:///altro.xlsx", ""),
+        );
+        assert!(!reads_back(&a, &moved));
+        let mut gone = a.clone();
+        gone.passthrough.remove(MAIL_MERGE_RELS);
+        assert!(!reads_back(&a, &gone));
+        // Due relazioni verso la stessa fonte, che il codec scrive come una.
+        let twice = format!(
+            r#"<Relationship Id="rId2" Type="{SOURCE}" Target="file:///indirizzi.xlsx" TargetMode="External"/>"#
+        );
+        let mut doubled = a.clone();
+        doubled.passthrough.insert(
+            MAIL_MERGE_RELS.into(),
+            rels("rId1", "file:///indirizzi.xlsx", &twice),
+        );
+        assert!(reads_back(&doubled, &b));
     }
 }

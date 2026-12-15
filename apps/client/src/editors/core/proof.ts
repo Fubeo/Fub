@@ -151,6 +151,24 @@ export function primaryLanguage(tag: string | null | undefined): string | null {
   return match ? match[1].toLowerCase() : null;
 }
 
+/// La lingua da chiedere al motore: il tag intero, con la regione, perché il
+/// motore ne tiene conto (la grafia britannica per `en-GB`, australiana per
+/// `en-AU`, il dizionario `es_MX` per `es-MX`); `_` diventa `-`. Restano la
+/// lingua, la scrittura e la regione: le estensioni (`-u-ca-gregory`) e le
+/// varianti il correttore non le usa, e il motore rifiuta un tag oltre i 35
+/// caratteri, che spegnerebbe il correttore su tutto il documento. `null` se
+/// non ha la forma di un tag.
+export function proofLanguage(tag: string | null | undefined): string | null {
+  const text = (tag ?? "").trim();
+  if (primaryLanguage(text) === null) return null;
+  const [primary, ...rest] = text.split(/[-_]/);
+  const out = [primary.toLowerCase()];
+  let i = 0;
+  if (/^[A-Za-z]{4}$/.test(rest[i] ?? "")) out.push(rest[i++]);
+  if (/^(?:[A-Za-z]{2}|\d{3})$/.test(rest[i] ?? "")) out.push(rest[i]);
+  return out.join("-");
+}
+
 /// Un tratto del segmento e da dove viene nel documento. Le posizioni nel
 /// documento sono quelle della superficie (code unit del buffer per
 /// CodeMirror, posizioni ProseMirror per la superficie ricca).
@@ -387,7 +405,7 @@ export class ProofClient {
     const epoch = this.cache.epoch;
     const config = await this.loadConfig();
     if (!config || generation !== this.generation || epoch !== this.cache.epoch || this.disposed) return null;
-    const language = primaryLanguage(documentLanguage) ?? config.language;
+    const language = proofLanguage(documentLanguage) ?? config.language;
     const options = { ...config.options, ignore_internet: true };
     // L'impronta è la richiesta senza i segmenti: ciò da cui la risposta dipende.
     const scope = this.cache.scope(JSON.stringify([language, options, config.words]));
@@ -531,8 +549,8 @@ export class ProofClient {
         const flag = (key: string) => value(key) !== false;
         const chosen = value("proof.language");
         const language =
-          (typeof chosen === "string" && chosen !== LANGUAGE_AUTO ? primaryLanguage(chosen) : null) ??
-          primaryLanguage(this.ports.interfaceLanguage()) ??
+          (typeof chosen === "string" && chosen !== LANGUAGE_AUTO ? proofLanguage(chosen) : null) ??
+          proofLanguage(this.ports.interfaceLanguage()) ??
           "en";
         const words = value("proof.words");
         return {

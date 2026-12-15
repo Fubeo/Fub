@@ -67,6 +67,12 @@ export interface VoceRicerca {
   readonly run: () => void;
 }
 
+/// Una riga di «Tutto per questa scelta» del Completo (T15 del piano del
+/// disegno): una voce della ricerca, con in più se apre una finestra.
+export interface VoceTuttoPer extends VoceRicerca {
+  readonly finestra: boolean;
+}
+
 /// Dove va una voce che non è un comando del motore: lo strumento lo sceglie
 /// l'editor.
 export type EseguiVoce = (voce: VoceIndice) => void;
@@ -485,3 +491,24 @@ export function vociRicerca(indice: Indice, stato: StatoComandi, esegui: EseguiV
   });
 }
 
+/// Le righe di «Tutto per questa scelta» (T15 del piano del disegno): i comandi
+/// del motore che vogliono una scelta, cioè quelli che senza scelta (`vuoto`) il
+/// motore dice spenti per `no_selection`, quelli che la ricerca segna «Scegli un
+/// oggetto». Ognuno col suo stato sulla scelta di adesso (`stato`): acceso, o
+/// spento col perché. Senza risposta del motore sulla scelta vuota non ce n'è
+/// nessuno: chi chiama torna alle righe del client.
+export function vociTuttoPer(indice: Indice, stato: StatoComandi, vuoto: StatoComandi, esegui: EseguiVoce, regola: RegolaTasti | null = null): VoceTuttoPer[] {
+  if (vuoto.per === null) return [];
+  const vuole = (voce: VoceIndice): boolean => {
+    if (voce.posto === "interno" || !("comando" in voce.chiamata)) return false;
+    const info = vuoto.per?.get(voce.chiamata.comando);
+    return info !== undefined && !info.enabled && info.disabled_reason === "no_selection";
+  };
+  const scelte = indice.voci.filter(vuole);
+  const finestre = new Map(scelte.map((voce) => [voce.id, voce.finestra]));
+  const ammesse = new Set(scelte.map((voce) => voce.id));
+  const filtrato: Indice = { ...indice, voci: scelte };
+  return vociRicerca(filtrato, stato, esegui, regola)
+    .filter((riga) => ammesse.has(riga.key))
+    .map((riga) => ({ ...riga, finestra: finestre.get(riga.key) === true }));
+}

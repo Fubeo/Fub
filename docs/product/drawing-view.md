@@ -75,6 +75,16 @@ chiude e riporta il fuoco alla voce dello zoom. Negli altri spazi di lavoro e ne
 Semplice, lo zoom della banda apre un menu corto: 50%, 100%, 200% e Adatta. Gli stessi
 comandi stanno in Ctrl+/ e nella ricerca dei comandi.
 
+Con la barra fluttuante lo zoom sta anche nella barra in alto: Rimpicciolisci
+(Ctrl −), la percentuale, Ingrandisci (Ctrl +) e Adatta (Maiusc 1); ai limiti
+della vista il pulsante che andrebbe oltre si spegne, e nella barra stretta
+restano solo la percentuale e Adatta. La percentuale apre un riquadro, come nel
+prototipo: «Adatta» (Maiusc 1), «Inquadra la scelta» (Maiusc 2, spenta senza
+niente di scelto) e le misure 25, 50, 100, 200 e 400%. «Adatta» resta segnato
+finché la vista non cambia d'altro; se no è segnata la misura di adesso, quando
+è una delle cinque. Un clic su una riga la fa e chiude il riquadro; Esc lo chiude
+e rende il fuoco alla percentuale; aperto da tastiera, il fuoco ci entra.
+
 Nel Disegno completo, ≡ › Visualizza ha la griglia («Mostra griglia» e
 «Aggancia alla griglia», le stesse impostazioni del Semplice), «Aggancia ai
 pixel», «Guide sensibili», «Aggancia al punto», «Aggancia ai glifi», «Mostra
@@ -113,7 +123,9 @@ la usa solo con i testi.
 La carta del disegno è quella dei PDF: segue il tema, oppure resta chiara,
 scura o scura di notte (20–7), come scelto nella finestrella dello zoom di un
 PDF. Sulla carta scura il disegno si vede ritinto al contrario, con le tinte
-che restano le loro; il file salvato e l'esportazione non cambiano.
+che restano le loro; il file salvato e l'esportazione non cambiano. Si ritinge
+anche un'immagine messa nel disegno, come nel prototipo; le tavole sono fogli
+della stessa carta, e un disegno senza pagina la prende su tutta la superficie.
 
 La griglia di trasparenza mette la carta a scacchi, dove il foglio non ha un
 fondo suo: un PDF di sfondo, con la sua pagina, la copre. «Nascondi bordi»
@@ -168,12 +180,15 @@ cima. Con uno strumento che disegna c'è anche «Menu radiale», che apre il
 radiale in mezzo alla vista da tastiera. La palette dello Scrittoio resta
 `Ctrl+Maiusc+P`.
 
-Con il Disegno completo aperto, `Ctrl+/` e il menu ≡ «Disegno» cercano fra i
-comandi del motore, dal loro indice: ogni voce col suo posto e il tasto che la
-fa partire ([i tasti](drawing-keys.md)), in italiano e in inglese. Un comando che non vale per la selezione resta visibile,
-spento, col suo perché; Invio su di lui non fa niente e ripete il perché. Se
-l'indice non arriva, lo dicono, con «Riprova». Finché nessuna funzione del
-Completo è pronta, l'indice è vuoto e lo dicono anche loro.
+Con il Disegno completo aperto, `Ctrl+/` cerca fra i comandi del motore, dal
+loro indice: ogni voce col suo posto e il tasto che la fa partire ([i
+tasti](drawing-keys.md)), in italiano e in inglese. Un comando che non vale per
+la selezione resta visibile, spento, col suo perché; Invio su di lui non fa
+niente e ripete il perché. Il menu ≡ «Disegno» mostra gli stessi comandi a due
+piani, per gruppi, senza ricerca: una voce spenta dice il perché a destra del nome,
+e le frecce la saltano. Se l'indice non arriva, lo dicono tutti e due, con
+«Riprova». Finché nessuna funzione del Completo è pronta, l'indice è vuoto e lo
+dicono anche loro.
 
 ## Girare il foglio
 
@@ -229,64 +244,8 @@ lettura i tocchi non fanno niente.
 
 ## Il menu radiale
 
-Con uno strumento che disegna, la penna e il dito aprono attorno al
-puntatore il **menu radiale**: otto voci in cerchio, sempre allo stesso
-posto, così la mano impara la direzione e non deve leggere.
-
-- In alto **Annulla**, in basso **Ripeti**, spenti se non c'è niente da fare.
-- A destra gli ultimi tre strumenti usati prima di quello in mano: il più
-  recente in orizzontale, il secondo sopra, il terzo sotto.
-- A sinistra, allo stesso modo, gli ultimi tre colori.
-
-Al centro c'è l'icona dello strumento in mano, in un anello del colore di
-adesso. Lo strumento e il colore in mano non sono fra le voci, perché ci sono
-già. Finché se ne sono usati meno di tre, completano le voci gli strumenti che
-si alternano di più alla penna, a partire da gomma, selezione ed
-evidenziatore, e i colori della tavolozza nel loro ordine. Gli strumenti usati
-si ricordano finché il disegno è aperto; i colori sono i recenti, che la
-macchina ricorda per tutti i disegni
-([Disegni, colori](drawing-colors.md#i-colori-recenti)).
-
-Il menu si apre:
-
-- col **tasto laterale della penna**: tenendolo premuto si appoggia la penna,
-  e il menu si apre lì. Si va verso la voce e si alza la penna. Il tasto
-  può fare altro, si sceglie in «Penna e dita»;
-- col **tocco lungo di un dito**, sui sistemi che lo fanno valere come clic
-  destro. Il tocco non lascia un punto sul foglio, e il menu resta aperto per
-  il tocco che sceglie;
-- col mouse e da tastiera, dalla voce **«Menu radiale»** in fondo al menu
-  del clic destro, che si apre anche con `Maiusc+F10` o col tasto del menu.
-
-Mentre il puntatore è giù conta la direzione: oltre 28 pixel dal centro, la
-voce è quella verso cui punta, anche lontano dalle voci, così il gesto può
-essere rapido e largo. Rilasciato al centro, o su una voce spenta, il menu
-resta aperto. Sopra il cerchio una scritta dice la voce sotto il puntatore,
-col suo tasto: «Gomma · E».
-
-`Esc`, un clic fuori, che non arriva al foglio, o un altro clic destro
-chiudono il menu senza scegliere; si chiude anche se la finestra cambia
-misura o perde il fuoco. Scelta una voce, il menu si chiude e il fuoco torna
-dov'era.
-
-Da tastiera il fuoco va alla prima voce che si può scegliere. Le frecce
-girano attorno al cerchio, `→` e `↓` in senso orario, `←` e `↑` al
-contrario, `Home` e `Fine` vanno alla prima e all'ultima voce, e `Invio` o
-`Spazio` sceglie. Le cifre scelgono la voce nella direzione che hanno sul
-tastierino numerico: `8` in alto, `9` in alto a destra, `6` a destra, fino a
-`7` in alto a sinistra; `5` chiude. Il lettore di schermo legge un menu con le
-sue voci e le loro scorciatoie.
-
-Il clic destro del mouse apre con ogni strumento il menu del foglio
-([Disegni, selezione](drawing-selection.md#il-menu-della-selezione)), che
-finisce con «Menu radiale»: con la Selezione sceglie prima l'oggetto sotto il
-puntatore, con gli altri strumenti resta sulla selezione che c'è. Dove il
-menu della selezione non c'è, `Maiusc+F10` apre il menu radiale. In sola
-lettura il menu radiale non c'è.
-
-Il menu resta diritto anche sul foglio girato. Compare crescendo appena dal
-centro; col movimento ridotto del sistema compare e sparisce senza
-animazione.
+Attorno al puntatore si apre un anello a otto spicchi con Annulla, Ripeti,
+strumenti e colori: vedi [Disegni, menu radiale](drawing-radial.md).
 
 ## Penna e dita
 

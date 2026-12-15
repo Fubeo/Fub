@@ -91,7 +91,7 @@
 // disegno (`style.ts`). Questo file ne ri-esporta i nomi pubblici.
 
 export { ANCHORS, FILLED, OUTLINED, INKED, initialText, paintText, textNodesOf, opacityOf, lookOf, type Anchor, type Shared, type Look } from "./look/read";
-export { weightText, boxFit, lookOps, paintParts, paintEachOps, textRich, type LookChange, type Restyled, type PaintPart } from "./look/write";
+export { weightText, boxFit, lookOps, paintBothOps, paintParts, paintEachOps, textRich, type LookChange, type Restyled, type PaintPart } from "./look/write";
 export {
   styleOf,
   styleOps,

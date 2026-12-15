@@ -142,6 +142,7 @@ export const EN_BARRA: Record<keyof typeof IT_BARRA, string> = {
   "barra.svg.cam.zoom": "Zoom",
   "barra.svg.cam.in": "Zoom in",
   "barra.svg.cam.fit": "Fit",
+  "barra.svg.split": "Source beside",
   "barra.svg.mod.s_select": "Selection",
   "barra.svg.mod.s_select.short": "Select",
   "barra.svg.mod.s_shapes": "Shapes",

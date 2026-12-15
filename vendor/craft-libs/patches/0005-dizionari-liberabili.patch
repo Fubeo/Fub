@@ -285,8 +285,8 @@ index e64e2cd77c..20b7c9e35a 100644
  use super::{
 -    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, id, it, pack_lang, pl, pt, ru,
 -    slot, tr,
-+    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, hyphen, id, it, pack_lang, pl, pt,
-+    ru, scowl, slot, tr,
++    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, hyphen, id, it, pack_lang, pl,
++    pt, ru, scowl, slot, tr,
  };
  
  /// A language proofed against an installed Hunspell dictionary: all the functions below need to
@@ -442,7 +442,7 @@ index cb101cd89d..2cff0edcca 100644
      own.or_else(|| if lang == ProofLang::EnAu { load_error(ProofLang::EnGb).map(|e| format!("{e} (en-GB, also read for en-AU)")) } else { None })
  }
 diff --git a/crates/proof/src/slot.rs b/crates/proof/src/slot.rs
-index 585b4a2e33..c2a39ccc86 100644
+index 585b4a2..f1d90bc 100644
 --- a/crates/proof/src/slot.rs
 +++ b/crates/proof/src/slot.rs
 @@ -1,8 +1,12 @@
@@ -655,7 +655,7 @@ index 585b4a2e33..c2a39ccc86 100644
          slot.in_memory = true;
          Ok(())
      }
-@@ -164,10 +291,30 @@ impl<D: Dictionary> DictSlot<D> {
+@@ -164,10 +291,31 @@ impl<D: Dictionary> DictSlot<D> {
      pub(crate) fn reload(&self) {
          let mut slot = self.write();
          slot.dict = None;
@@ -669,12 +669,13 @@ index 585b4a2e33..c2a39ccc86 100644
 +    /// Returns its estimated bytes ([`DictSlot::loaded_bytes`]). Added in Fub's vendored copy.
 +    pub(crate) fn release(&self) -> usize {
 +        let mut slot = self.write();
-+        if slot.in_memory || slot.dict.is_none() {
++        if slot.in_memory {
 +            return 0;
 +        }
-+        slot.dict = None;
-+        // A read that started before the release is not kept: the memory goes now.
++        // A read that started before the release is not kept, also one still reading while
++        // nothing is held yet: the memory goes now.
 +        slot.reloads = slot.reloads.wrapping_add(1);
++        slot.dict = None;
 +        std::mem::take(&mut slot.bytes)
 +    }
 +
@@ -686,7 +687,7 @@ index 585b4a2e33..c2a39ccc86 100644
      /// The `.dic` file of the installed dictionary, searching the dictionaries folder and the
      /// system locations now (File › Options › Proofing shows it); `None` when there is none, or
      /// when the dictionary in use was given with [`Self::install`] and so has no file.
-@@ -183,3 +330,71 @@ impl<D: Dictionary> DictSlot<D> {
+@@ -183,3 +331,82 @@ impl<D: Dictionary> DictSlot<D> {
          !self.get().is_empty()
      }
  }
@@ -712,6 +713,17 @@ index 585b4a2e33..c2a39ccc86 100644
 +        slot.install("", "1\nkot\n").unwrap();
 +        assert_eq!((slot.loaded_bytes(), slot.release()), (0, 0));
 +        assert!(slot.read().dict.is_some(), "a dictionary given in memory can't be read again");
++    }
++
++    /// A read that started while nothing was held yet is not kept after a release either (the
++    /// last vault closing while a check was reading its dictionary).
++    #[test]
++    fn a_read_started_with_nothing_held_is_not_kept_after_a_release() {
++        let slot: DictSlot<AffixDict> = DictSlot::new(&["zz_SLOT_RELEASE_EMPTY_TEST"], "Test");
++        let started = slot.read().reloads;
++        assert_eq!(slot.release(), 0, "nothing held, nothing released");
++        let _ = slot.keep(started, Arc::new(AffixDict::default()), 9);
++        assert!(slot.read().dict.is_none() && slot.loaded_bytes() == 0, "the read is served, not kept");
 +    }
 +
 +    #[test]

@@ -38,6 +38,8 @@ apps/client/src/__fixtures__/ink-shapes/sintetico-*.svg linguist-generated
 # da confrontare. `text=auto` li riconoscerebbe già come binari; scriverlo
 # toglie il dubbio a un PDF che per caso non avesse un byte nullo.
 crates/fub-features/fonts/*.ttf -text
+# I caratteri gemelli dei documenti: byte con la loro impronta in PROVENIENZA.md.
+apps/client/public/fonts/documenti/*.ttf -text
 crates/fub-features/tests/baselines/draw/* -text
 
 # I file del corpus dei documenti di videoscrittura (`fub-format-rich`, test

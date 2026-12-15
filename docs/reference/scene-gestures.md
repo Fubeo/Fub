@@ -42,8 +42,24 @@ client li usa come risposte.
   `snap.free` è Ctrl/⌘ tenuto per tutto il gesto, che scioglie l'aggancio, e
   si ripete nel `cmd` di ogni evento.
 - `style` è lo stile con cui lo strumento disegna, letto dall'editor
-  (`null` per `select`); `fill` è sempre `null`, perché gli strumenti di
-  forma non riempiono.
+  (`null` per `select`): `stroke` e `fill` sono colori (`fill: null` o
+  `"none"`, e `stroke: "none"`, non dipingono; con `stroke: "none"` si
+  disegna soltanto una forma chiusa (rettangolo, ellisse, e del motore
+  `rectangle`, `roundedRectangle`, `ellipse`, `polygon`, `star`,
+  `parametricShape` e il pennello a macchia `blobBrush`) che ha un
+  riempimento: ai tratti, cioè linea, freccia, arco, spirale, griglie,
+  matita, penna, pennello e Shaper, il motore darebbe un contorno nero non chiesto, e
+  una forma senza contorno né riempimento non si vedrebbe, quindi il gesto è
+  rifiutato come `unsupported`; gli strumenti che non disegnano una forma
+  nuova, come la scelta, la rotazione o la gomma, lo accettano),
+  `width` lo spessore. Nei
+  vettori `fill` è sempre `null`. `fill_opacity` e `stroke_opacity` (da 0 a
+  1, assenti = 1) sono l'opacità del riempimento e del contorno: la «Tinta»
+  di una forma è il riempimento a `0.14` (`motore/stile-forme.ts`). Il
+  motore le scrive nel file come `fill-opacity` e `stroke-opacity`, con tre
+  decimali e soltanto se arrotondata resta sotto 1, su uno strato che
+  dipinge, come le scrive la
+  sua esportazione.
 - `events` sono in coordinate di scena: il test le converte in coordinate
   del client con la vista. `double_click` è nella forma ma nessun vettore lo
   usa: nessuno strumento del client ne fa qualcosa.
