@@ -264,7 +264,7 @@ Dal prototipo: nessun pezzo; prepara i posti dove andranno.
 Casi limite: una regola che usa una classe di due blocchi diversi (resta dove sta la prima, scrivilo nel registro); un `@container` o `@media` che racchiude righe di due blocchi (si divide in due blocchi uguali, uno per pezzo); una classe che il controllo del tema vuole dichiarata in due anatomie (si dichiara solo dove la usa la pelle); un pezzo vuoto rifiutato dal generatore (mettici il commento, o scrivi nel registro come il generatore vuole un pezzo vuoto).
 Fatto quando: `npm run theme:verify` è verde; la sonda dà zero differenze; `skin/draw.css` è circa 320 righe più corto e `skin/kit.css` circa 157; `npm run typecheck` e i test di `apps/client/src/theme/` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (verificato il 2026-12-15): i pezzi `draw-radiale`, `draw-barretta`, `draw-vassoio`, `draw-fogli`, `draw-banda`, `draw-opzioni`, `draw-colore` e `kit-colore` ci sono.
 
 ## T2 · Il banco di conformità del disegno nella cornice
 
@@ -289,7 +289,7 @@ Dal prototipo: i comandi del simulatore (`__fub.show`, `__fub.setPut`, `[data-se
 Casi limite: il prototipo che non risponde a `__fub.show` (errore chiaro, non un'attesa infinita); lo stato telefono che nell'app non c'è ancora (in `DA_COPRIRE`, motivo che cita `piano/cornice-finestra`); una scena con un'animazione d'entrata (aspetta la fine prima di leggere gli stili).
 Fatto quando: l'estrazione scrive `conf/disegno-cornice-carta.json` coi valori per tutti e sei gli stati; `npm run bench:conformita -- --prototipo=disegno-cornice-carta --attese` elenca le differenze vere in tutti e sei gli stati; `npm run bench:conformita -- --prototipo=disegno-cornice-carta` è verde (i pezzi aspettano); `conf/disegno-completo.json` non cambia; `npm run bench:conformita` intero resta verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (verificato il 2026-12-15): `bench/conformita/disegno-cornice/comuni.mjs` e le mappe `mappa-disegno-cornice-*.mjs`.
 
 ## T3 · L'opacità nel contratto del disegno
 
