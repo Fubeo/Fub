@@ -293,8 +293,8 @@ fino a numeri interi. Riscrive `viewBox`, `width` e `height` della radice e la
 carta, gli oggetti restano dove sono, ed è un passo di annulla. La voce si
 spegne, e dice perché, quando il disegno è vuoto o la pagina è già adattata.
 
-Nel Semplice il pulsante non c'è, la griglia non si vede e non aggancia; le
-scelte restano, e tornano con lo spazio Completo.
+Nel Semplice la griglia si vede e aggancia come nel Completo: si accende con
+`#` e l'aggancio con `%`.
 
 ## Testo
 
