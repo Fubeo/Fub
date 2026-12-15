@@ -275,6 +275,7 @@ export function apriColoreDelDisegno(
               linear: t("draw.cornice.color.type.linear"),
               radial: t("draw.cornice.color.type.radial"),
             },
+            nota: t("draw.cornice.color.type.note"),
             onChange: (next) => {
               paintKind = next;
               rebuild();

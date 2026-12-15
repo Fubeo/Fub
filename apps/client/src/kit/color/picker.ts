@@ -74,6 +74,9 @@ export interface ColorPickerPaintType {
   readonly active: "solid" | "linear" | "radial";
   readonly labels: { readonly solid: string; readonly linear: string; readonly radial: string };
   readonly onChange: (kind: "solid" | "linear" | "radial") => void;
+  /// Con Lineare o Radiale, la barra della sfumatura e questa nota sotto le scelte
+  /// (`.svc-grad`, svg-v28.js 189): chi scrive la sfumatura e dove si cambia.
+  readonly nota?: string;
 }
 
 export interface ColorPickerOptions {
@@ -272,6 +275,7 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
     element.append(title);
   }
 
+  let gradFill: HTMLElement | null = null;
   if (options.tipo) {
     const kOpts = options.tipo;
     const seg = document.createElement("div");
@@ -287,6 +291,19 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
       seg.append(btn);
     });
     element.append(seg);
+    if (kOpts.active !== "solid" && kOpts.nota) {
+      const grad = document.createElement("div");
+      grad.className = "kit-color-grad";
+      const bar = document.createElement("div");
+      bar.className = "kit-color-gbar";
+      gradFill = document.createElement("i");
+      bar.append(gradFill);
+      const note = document.createElement("p");
+      note.className = "kit-color-note";
+      note.textContent = kOpts.nota;
+      grad.append(bar, note);
+      element.append(grad);
+    }
   }
 
   // --- I campioni -----------------------------------------------------------
@@ -634,6 +651,14 @@ export function createColorPicker(options: ColorPickerOptions): ColorPicker {
       if (low && ratio !== null) {
         warnEl.textContent = check.message(String(Math.round(ratio * 10) / 10).replace(".", ","));
       }
+    }
+    if (gradFill) {
+      // Dal colore schiarito al 75% verso il bianco al colore (`svcRefresh`, svg-v28.js 273).
+      const end = filled && current ? toHexText({ ...hsvToRgb(hsv), a: 1 }) : "#1d8a4e";
+      const rgb = parseHex(end) ?? { r: 29, g: 138, b: 78, a: 1 };
+      const light = toHexText({ r: rgb.r + (255 - rgb.r) * 0.75, g: rgb.g + (255 - rgb.g) * 0.75, b: rgb.b + (255 - rgb.b) * 0.75, a: 1 });
+      gradFill.style.background =
+        options.tipo?.active === "radial" ? `radial-gradient(circle, ${light}, ${end})` : `linear-gradient(90deg, ${light}, ${end})`;
     }
     if (opacityFill && opacityInput) {
       opacityFill.style.backgroundColor = filled && current ? current : "transparent";

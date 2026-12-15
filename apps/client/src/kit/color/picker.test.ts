@@ -327,3 +327,23 @@ describe("le opzioni della scheda della cornice (Piano 8 T16)", () => {
     expect(accessibleName(swap)).toBe("Scambia");
   });
 });
+
+describe("la barra della sfumatura (Piano 8 T16)", () => {
+  it("con Lineare o Radiale mostra la barra dal colore schiarito al colore, e la nota; con Pieno niente", () => {
+    const tipo = (active: "solid" | "linear" | "radial") => ({
+      label: "Tipo",
+      active,
+      labels: { solid: "Pieno", linear: "Lineare", radial: "Radiale" },
+      onChange: () => undefined,
+      nota: "La sfumatura si fa con lo strumento Sfumatura.",
+    });
+    expect(picker({ tipo: tipo("solid") }).element.querySelector(".kit-color-grad")).toBeNull();
+    const linear = picker({ tipo: tipo("linear") }).element;
+    expect(linear.querySelector(".kit-color-note")!.textContent).toBe("La sfumatura si fa con lo strumento Sfumatura.");
+    const fill = linear.querySelector<HTMLElement>(".kit-color-gbar i")!;
+    expect(fill.style.background).toContain("linear-gradient");
+    expect(fill.style.background.toLowerCase()).toMatch(/#0072b2|rgb\(0, 114, 178\)/);
+    const radial = picker({ tipo: tipo("radial") }).element;
+    expect(radial.querySelector<HTMLElement>(".kit-color-gbar i")!.style.background).toContain("radial-gradient");
+  });
+});

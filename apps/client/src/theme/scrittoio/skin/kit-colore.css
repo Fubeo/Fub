@@ -327,6 +327,32 @@
   color: var(--amber, var(--warning));
   font-size: 12px;
 }
+/* La barra della sfumatura (`.svc-grad`, svg-v28.css 32–34): la scacchiera
+   come l'anteprima dell'opacità, scritta con quattro gradienti come lei. */
+.kit-color-grad {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kit-color-gbar {
+  position: relative;
+  height: 22px;
+  border-radius: 8px;
+  background-color: var(--check-a, var(--bg-panel));
+  background-image:
+    linear-gradient(45deg, var(--check-b, var(--bg)) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--check-b, var(--bg)) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--check-b, var(--bg)) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--check-b, var(--bg)) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.kit-color-gbar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
 .kit-color-note {
   margin: 0;
   color: var(--muted);

@@ -44,6 +44,8 @@ export const KIT_COLORE: PartAnatomy = {
         "kit-color-free-body",
         "kit-color-warn",
         "kit-color-note",
+        "kit-color-grad",
+        "kit-color-gbar",
         "kit-color-opacity",
         "kit-color-opacity-box",
         "kit-color-opacity-prev",
