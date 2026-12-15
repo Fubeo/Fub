@@ -330,7 +330,7 @@ Dal prototipo: `svg-v27.js` 16–19 (valori di partenza), 31–64 (famiglie e st
 Casi limite: motore spento o in errore (strumenti spenti col perché, nessuna eccezione); famiglia che non si carica (stesso perché del motore); un'opzione rifiutata dal motore (si tiene quella del motore e la si scrive nelle preferenze); contagocce su un gruppo (l'oggetto più in alto sotto il clic), su un oggetto bloccato o nascosto (non si legge), su un colore `currentColor` (si legge il colore del testo); contagocce con la selezione e clic dentro la selezione (diventa lo stile, non cambia la selezione); il profilo PDF (nessuno strumento nuovo).
 Fatto quando: nel Semplice, con il motore, rettangolo arrotondato, poligono e stella si scelgono e si disegnano col raggio, i lati e le punte delle preferenze, e il file scritto ha la forma del motore; il contagocce prende il colore di una forma e la forma dopo nasce con quel colore; con una selezione, un clic del contagocce fuori ne cambia i colori in un passo che Ctrl Z toglie; senza il motore i tre strumenti sono spenti col perché. Prove Vitest per il registro, la mappa degli strumenti, i limiti delle preferenze e le regole del contagocce.
 Prova: scripts/check.sh --rapido
-Stato: [~] quasi in `main` (inventario del 2026-12-14); manca: Disabilitazione UI senza motore (`strumentoSempliceDisponibile`), `readShapes()` all'avvio, `allineaFormaDaStatoMotore` da `opzioneMotore`, fix `none`/spessore contagocce.
+Stato: [~] il resto in `feat/disegno-forme-semplice` (2026-12-15): forme spente senza motore col perché, valore del motore nelle preferenze, contagocce coi due colori; `readShapes()` era già in `stage.ts`.
 
 ## T5 · Spostare comodo: la pastiglia, Alt lascia una copia, Ctrl D la ripete
 
@@ -449,7 +449,7 @@ Dal prototipo: `svg-v27.css` 153–163; `svg-v27.js` 799–833.
 Casi limite: il motore spento o in errore nel Completo (Navigatore e angolo spenti col perché); la lingua che cambia; la banda in un riquadro stretto (`@container`); il puntatore che esce dalla tavola (torna la misura); 50 000 oggetti scelti (la misura si calcola una volta per fotogramma, come oggi); il disegno in una scheda di una nota (`cardChrome`: niente banda); lo spazio cambiato da un altro riquadro (la banda si aggiorna).
 Fatto quando: in Modifica la banda mostra le voci del prototipo nei due spazi e ognuna funziona (lo spazio cambia, lo zoom cambia, Aggancia si accende, Navigatore si apre nel Completo, Viste accende la griglia); in Visualizzazione la banda non c'è; la riga della finestra non mostra più zoom e misure del disegno; il banco `disegno-cornice-banda` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] quasi in `main` (inventario del 2026-12-14); manca: `relabels` lingua, Navigatore/angolo spenti su motore errore, angolo Semplice a vista girata + `Maiusc H`, unità banda in `paintXy()`, «Inquadra la scelta», rimozione `workspace` da `surface.ts`, mappa.
+Stato: [~] il resto in `feat/disegno-banda-resto` (2026-12-15): lingua, angolo girato nel Semplice, unità, «Mostra la selezione», `workspace` tolto da `surface.ts`, mappa `disegno-cornice-banda`.
 
 ## T9 · L'astuccio del disegno
 

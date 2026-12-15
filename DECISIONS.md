@@ -3301,3 +3301,17 @@ La più recente in cima: data · piano · decisione · perché.
   cambia, come l'avviso del contrasto. Il contagocce è di Fub (velo e lente sopra la tavola,
   `svcPickStart`) e vale prima di quello del browser, che prende colori fuori dal disegno; nel
   Semplice prende prima il contorno, il colore con cui si disegna.
+- 2026-12-15, T4: senza motore la colonna (`kit/tool-rail.ts`) non spegne la casella di
+  rettangolo arrotondato, poligono e stella: ne dice il perché nel suggerimento e la scelta
+  viene rifiutata con un annuncio; la barra fluttuante spegne la voce. Il kit della colonna
+  non ha caselle spente, e aggiungerle è un cambio del kit fuori dal task. Col motore «in
+  apertura» le forme si scelgono (spegnerle a ogni apertura le farebbe lampeggiare).
+- 2026-12-15, T4: il contagocce con una scelta dà riempimento e contorno in un piano solo
+  (`paintBothOps`): due `lookOps` davano due id a una forma senza id e il passo era
+  rifiutato. Lo spessore non si copia, come `svzDrop`.
+- 2026-12-15, T8 (piano contro codice): il Navigatore e l'angolo non si spengono col motore
+  in errore. Sono del client (`navigator.ts`, `vista-ruota.ts`) e funzionano senza motore:
+  spegnerli toglierebbe una funzione che c'è.
+- 2026-12-15, T8: il fumetto dell'angolo dice «5 la raddrizza», non «Maiusc H»: in Fub
+  Maiusc+H rovescia la scelta. La riga «Inquadra la scelta» dello zoom usa il nome che il
+  comando ha nel resto del disegno, «Mostra la selezione».
