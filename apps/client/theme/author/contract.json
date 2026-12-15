@@ -2247,7 +2247,6 @@
     "draw-drawer-empty",
     "draw-drawer-edit",
     "draw-foglio-esce",
-    "context-menu",
     "draw-tutto-per",
     "draw-tutto-per-in",
     "draw-tutto-per-h",
@@ -6031,7 +6030,6 @@
     "draw-drawer-empty": "cornice",
     "draw-drawer-edit": "cornice",
     "draw-foglio-esce": "cornice",
-    "context-menu": "cornice",
     "draw-tutto-per": "cornice",
     "draw-tutto-per-in": "cornice",
     "draw-tutto-per-h": "cornice",
@@ -16670,6 +16668,7 @@
         "svb-util",
         "svb-util-custom",
         "svv-cam",
+        "svv-split",
         "svz-fs-f",
         "svz-fs-s"
       ],
@@ -18750,7 +18749,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3769,
+    "hooks": 3781,
     "state_names": 7,
     "assigned_states": 1513,
     "components": 454,
