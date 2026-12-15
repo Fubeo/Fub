@@ -142,15 +142,54 @@ export function segniComeForma(segni: readonly DrawingOverlay[], scala: number):
       text: riga,
     })),
   });
+  // Una guida sensibile del motore come nel prototipo (`svxOverlay`): la riga
+  // del colore delle guide, 8 px più lunga ai due capi, con una crocetta di
+  // 6 px su ogni capo. In pixel dello schermo, quindi per `k`.
+  const guida = (a: DrawingPoint, b: DrawingPoint): void => {
+    const lungo = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ux = lungo > 0 ? (b[0] - a[0]) / lungo : 0;
+    const uy = lungo > 0 ? (b[1] - a[1]) / lungo : 0;
+    const oltre = 8 * k;
+    const da: DrawingPoint = [a[0] - ux * oltre, a[1] - uy * oltre];
+    const fino: DrawingPoint = [b[0] + ux * oltre, b[1] + uy * oltre];
+    linee.push({ tag: "path", attrs: { d: `M${punto(da)} L${punto(fino)}`, class: "draw-engine-guide", "shape-rendering": "crispEdges", "stroke-width": "1", "vector-effect": "non-scaling-stroke" } });
+    const c = 3 * k;
+    for (const q of [a, b]) {
+      linee.push({
+        tag: "path",
+        attrs: {
+          d: `M${q[0] - c} ${q[1] - c} L${q[0] + c} ${q[1] + c} M${q[0] + c} ${q[1] - c} L${q[0] - c} ${q[1] + c}`,
+          class: "draw-engine-gx",
+          "stroke-width": "1.25",
+          "vector-effect": "non-scaling-stroke",
+        },
+      });
+    }
+  };
+  // Il punto a cui il gesto si aggancia: un cerchio vuoto di 4,5 px.
+  const puntoDAggancio = (at: DrawingPoint): void => {
+    punti.push({
+      tag: "circle",
+      attrs: { cx: String(at[0]), cy: String(at[1]), r: String(4.5 * k), class: "draw-engine-snapdot", "stroke-width": "1.5", "vector-effect": "non-scaling-stroke" },
+    });
+  };
   for (const segno of segni) {
     switch (segno.kind) {
       case "path":
         linee.push({ tag: "path", attrs: { d: segno.d, ...tratto(segno.width, segno.dashed) } });
         break;
       case "line":
+        if (segno.role === "guide" && !segno.dashed) {
+          guida(segno.a, segno.b);
+          break;
+        }
         linee.push({ tag: "path", attrs: { d: `M${punto(segno.a)} L${punto(segno.b)}`, ...tratto(1, segno.dashed) } });
         break;
       case "anchor": {
+        if (segno.role === "guide") {
+          puntoDAggancio(segno.at);
+          break;
+        }
         const lato = segno.size * k;
         punti.push({
           tag: "rect",
@@ -167,6 +206,10 @@ export function segniComeForma(segni: readonly DrawingOverlay[], scala: number):
         break;
       }
       case "curve_point":
+        if (segno.role === "guide") {
+          puntoDAggancio(segno.at);
+          break;
+        }
         punti.push({
           tag: "circle",
           attrs: {

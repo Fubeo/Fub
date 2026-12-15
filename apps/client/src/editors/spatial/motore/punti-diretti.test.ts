@@ -31,7 +31,27 @@ describe("i punti della Selezione diretta", () => {
     // ma senza maniglie.
     const altri = segniDeiPunti([tracciato("path", { d })], [], 0.5, { diretto: false, contorni: false });
     expect(ancore(altri).every((a) => a.pieno)).toBe(true);
-    expect(altri.some((s) => s.kind === "control" || s.kind === "guide")).toBe(false);
+    expect(altri.some((s) => s.kind === "control" || s.kind === "stem")).toBe(false);
+  });
+
+  it("un punto morbido (due maniglie in fila) è un cerchio, uno d'angolo un quadrato; i gambi sono gambi", () => {
+    // Il punto in (10, 0): entra da (5, 0) ed esce verso (15, 0), in fila.
+    const d = "M0 0 C 0 0 5 0 10 0 C 15 0 20 5 20 10";
+    const segni = segniDeiPunti([tracciato("path", { d })], [], 0.5, { diretto: true, contorni: false });
+    const morbidi = segni.flatMap((s) => (s.kind === "anchor" ? [[s.x, s.y, s.smooth === true]] : []));
+    expect(morbidi).toEqual([
+      [0, 0, false],
+      [10, 0, true],
+      [20, 10, false],
+    ]);
+    // Le righe dal punto alla sua maniglia: gambi, non guide sensibili.
+    expect(segni.some((s) => s.kind === "guide")).toBe(false);
+    expect(segni.filter((s) => s.kind === "stem").length).toBeGreaterThan(0);
+    // I quattro punti di un cerchio sono morbidi.
+    const cerchio = segniDeiPunti([tracciato("circle", { cx: "0", cy: "0", r: "10" })], [], 0.5);
+    const suoi = cerchio.filter((s) => s.kind === "anchor");
+    expect(suoi.length).toBe(4);
+    expect(suoi.every((s) => s.kind === "anchor" && s.smooth === true)).toBe(true);
   });
 
   it("scelto in parte, sono pieni solo i punti scelti", () => {
