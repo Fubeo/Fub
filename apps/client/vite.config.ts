@@ -493,13 +493,15 @@ export default defineConfig({
           // finestra di «Rendi modificabile», le finestre «Penna e dita»,
           // «Personalizza la barra…» e «Guide», il menu radiale, la nota di
           // un'annotazione, i suggerimenti sotto il foglio e il campo dove si
-          // scrive un testo;
+          // scrive un testo; le righe comuni dei pannelli, i segni degli
+          // oggetti e il campo a passi (senza regola Rollup li metteva in
+          // un chunk con `hand-controls`, in ciclo con questo);
           // con loro le finestre a moduli e l'elenco dei tasti, che soltanto
           // i disegni aprono.
           // Sono DOM attorno al foglio, che l'editor e la superficie montano e
           // che leggono i comandi; non dipendono dall'editor, e cambiano con
           // la loro interfaccia.
-          if (/\/src\/editors\/spatial\/tools\/(properties|swatches-panel|gradient-panel|hatch-panel|effects-panel|connector-panel|objects|boards-panel|history-panel|accessibility-panel|inspector|export-dialog|library-panel|symbols-panel|symbol-update-dialog|editable-dialog|fields|touch-dialog|toolbar-dialog|guide-dialog|radial|note|suggestions|text-field)\.ts$/.test(id) || /\/src\/ui\/form-dialog\.ts$/.test(id)) {
+          if (/\/src\/editors\/spatial\/tools\/(properties|swatches-panel|gradient-panel|hatch-panel|effects-panel|connector-panel|objects|boards-panel|history-panel|accessibility-panel|inspector|export-dialog|library-panel|symbols-panel|symbol-update-dialog|editable-dialog|fields|touch-dialog|toolbar-dialog|guide-dialog|radial|note|suggestions|text-field|panel-rows|object-signs|number-step)\.ts$/.test(id) || /\/src\/ui\/form-dialog\.ts$/.test(id)) {
             return "drawing-panels";
           }
           // Le cromature dell'editor e i suoi installatori più grossi: si
