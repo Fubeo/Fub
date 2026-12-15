@@ -15,7 +15,16 @@
 //   il nome del file, che il simulatore usa al suo posto;
 // - «Spazio» apre il menu intero dello spazio di lavoro della superficie
 //   (`workspaceMenuItems`: anche gli spazi salvati, Ripristina, Salva), non
-//   solo Semplice e Completo, perché la riga della finestra non lo ripete.
+//   solo Semplice e Completo, perché la riga della finestra non lo ripete;
+// - l'angolo c'è anche nel Semplice quando la vista è girata (un gesto con due
+//   dita la gira): la riga della finestra, che prima lo diceva, con la banda
+//   tace, e senza l'angolo non si saprebbe come raddrizzarla. Il fumetto dice
+//   «5 la raddrizza», non «Maiusc H»: in Fub Maiusc H rovescia la scelta;
+// - lo zoom del Semplice ha anche «Mostra la selezione» (Maiusc 2, la riga
+//   «Inquadra la scelta» del piano col nome che ha nel resto del disegno);
+// - la posizione e le misure sono nell'unità del disegno (cm, mm, pt…), come i
+//   campi X e Y, e la misura della scelta è quella del suo riquadro girato,
+//   letta dalla banda di stato una volta per fotogramma.
 
 import { workspaceMenuItems } from "../../../../core/workspace-menu";
 import { rovingToolbar } from "../../../../../kit/toolbar-keys";
@@ -31,12 +40,21 @@ import { turnTo } from "../../../view";
 import type { EditorContext } from "../context";
 import { openPiuSheet } from "./piu";
 
+/// La misura della scelta, nelle unità della scena: larghezza e altezza del suo
+/// riquadro, anche girato.
+export interface BandaMisura {
+  readonly larghezza: number;
+  readonly altezza: number;
+}
+
 export interface DrawBandaHandle {
   readonly element: HTMLElement;
   sync(): void;
   /// Solo lo zoom e l'angolo: lo chiama ogni movimento della camera.
   syncZoom(): void;
-  setPointerCoords(x: number | null, y: number | null): void;
+  /// Dove sta il puntatore (nella scena) e la misura della scelta, letti una
+  /// volta per fotogramma (`status.ts`): `null` se non c'è.
+  setMisure(pointer: readonly [number, number] | null, scelta: BandaMisura | null): void;
   destroy(): void;
 }
 
@@ -60,7 +78,6 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   const band = doc.createElement("div");
   band.className = "draw-banda";
   band.setAttribute("role", "toolbar");
-  band.setAttribute("aria-label", t("draw.cornice.band.label"));
 
   // 1. Spazio di lavoro
   const spaceBtn = doc.createElement("button");
@@ -81,7 +98,6 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   angleBtn.type = "button";
   angleBtn.className = "draw-banda-b";
   angleBtn.dataset.banda = "angle";
-  setTooltip(angleBtn, t("draw.cornice.band.rotate_reset"));
 
   // 4. Coordinate / misure
   const xySpan = doc.createElement("span");
@@ -108,8 +124,6 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   navBtn.type = "button";
   navBtn.className = "draw-banda-b";
   navBtn.dataset.banda = "nav";
-  navBtn.append(sized("draw-navigator", 14), doc.createTextNode(t("draw.cornice.band.navigator")));
-  setTooltip(navBtn, t("draw.cornice.band.navigator_tip"));
 
   // 7. Viste
   const viewsBtn = doc.createElement("button");
@@ -117,10 +131,18 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   viewsBtn.className = "draw-banda-b";
   viewsBtn.setAttribute("aria-haspopup", "menu");
   viewsBtn.dataset.banda = "views";
-  viewsBtn.append(doc.createTextNode(t("draw.cornice.band.views")), sized("draw-caret", 12));
 
-  snapBtn.append(sized("draw-snap", 14), doc.createTextNode(t("draw.cornice.band.snap")));
-  setTooltip(snapBtn, `${t("draw.cornice.band.snap_grid")} · %`);
+  /// I testi che non cambiano col disegno, ma con la lingua.
+  const nomina = () => {
+    band.setAttribute("aria-label", t("draw.cornice.band.label"));
+    setTooltip(angleBtn, t("draw.cornice.band.rotate_reset"));
+    navBtn.replaceChildren(sized("draw-navigator", 14), doc.createTextNode(t("draw.cornice.band.navigator")));
+    setTooltip(navBtn, t("draw.cornice.band.navigator_tip"));
+    viewsBtn.replaceChildren(doc.createTextNode(t("draw.cornice.band.views")), sized("draw-caret", 12));
+    snapBtn.replaceChildren(sized("draw-snap", 14), doc.createTextNode(t("draw.cornice.band.snap")));
+    setTooltip(snapBtn, `${t("draw.cornice.band.snap_grid")} · %`);
+  };
+  nomina();
 
   band.append(spaceBtn, zoomBtn, angleBtn, xySpan, what, grow, snapBtn, navBtn, viewsBtn);
   // Le frecce saltano i bottoni che il CSS nasconde (il Navigatore sotto i
@@ -142,8 +164,15 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   };
 
   /// L'angolo della vista: segue la camera come lo zoom (4, 6, 5 la girano).
+  /// Nel Semplice si vede solo con la vista girata.
   const paintAngle = () => {
-    const text = `${Math.round(((ctx.camera.angle % 360) + 360) % 360)}°`;
+    const degrees = Math.round(((ctx.camera.angle % 360) + 360) % 360);
+    const hidden = ctx.workspace !== "full" && degrees % 360 === 0;
+    if (angleBtn.hidden !== hidden) {
+      angleBtn.hidden = hidden;
+      keys.refresh();
+    }
+    const text = `${degrees % 360}°`;
     if (angleBtn.textContent !== text) angleBtn.textContent = text;
   };
 
@@ -187,7 +216,8 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     return ctx.currentTitle();
   };
 
-  let pointerCoords: { readonly x: number; readonly y: number } | null = null;
+  let pointer: readonly [number, number] | null = null;
+  let scelta: BandaMisura | null = null;
 
   const paintButton = (btn: HTMLElement, prefix: string, boldText: string) => {
     // `sync` gira a ogni controllo: si riscrive solo quando il testo cambia,
@@ -198,30 +228,30 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     btn.replaceChildren(doc.createTextNode(`${prefix} `), b, sized("draw-caret", 12));
   };
 
+  /// «x 12  y 4» col puntatore sulla tavola, se no la misura della scelta, se
+  /// no quella del foglio: nell'unità del disegno, come i campi X e Y. Non
+  /// misura niente da sé: la scelta la legge la banda di stato.
+  let shownXy = "";
   const paintXy = () => {
-    xySpan.replaceChildren();
-    if (pointerCoords !== null) {
-      const bx = doc.createElement("b");
-      bx.textContent = String(Math.round(pointerCoords.x));
-      const by = doc.createElement("b");
-      by.textContent = String(Math.round(pointerCoords.y));
-      xySpan.append(doc.createTextNode("x "), bx, doc.createTextNode("  y "), by);
+    const page = pointer === null && scelta === null ? ctx.currentPage() : null;
+    const key = pointer !== null
+      ? `p${ctx.coordText(pointer[0])}|${ctx.coordText(pointer[1])}`
+      : scelta !== null
+        ? `s${ctx.coordText(scelta.larghezza)} × ${ctx.lengthText(scelta.altezza)}`
+        : page !== null
+          ? `s${ctx.coordText(page.width)} × ${ctx.lengthText(page.height)}`
+          : "";
+    if (key === shownXy) return;
+    shownXy = key;
+    if (pointer === null) {
+      xySpan.textContent = key.slice(1);
       return;
     }
-    const units = ctx.selectedUnits();
-    if (units.length > 0) {
-      const bounds = ctx.boundsOf(units);
-      if (bounds !== null) {
-        const w = Math.round(bounds.max[0] - bounds.min[0]);
-        const h = Math.round(bounds.max[1] - bounds.min[1]);
-        xySpan.textContent = `${w} × ${h}`;
-        return;
-      }
-    }
-    const page = ctx.currentPage();
-    if (page !== null) {
-      xySpan.textContent = `${Math.round(page.width)} × ${Math.round(page.height)}`;
-    }
+    const bx = doc.createElement("b");
+    bx.textContent = ctx.coordText(pointer[0]);
+    const by = doc.createElement("b");
+    by.textContent = ctx.coordText(pointer[1]);
+    xySpan.replaceChildren(doc.createTextNode("x "), bx, doc.createTextNode("  y "), by);
   };
 
   const richZoom = (): boolean => ctx.space === "full" && ctx.completoVoci?.() != null;
@@ -250,7 +280,6 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
         t(full ? "draw.cornice.band.space.full" : "draw.cornice.band.space.simple"),
     );
 
-    angleBtn.hidden = !full;
     paintCamera();
 
     const said = whatText();
@@ -272,7 +301,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     // ogni cambio di strumento il conto leggerebbe lo stile calcolato dei
     // bottoni, e in un disegno di 50.000 oggetti ogni lettura così costa più
     // di 10 ms. Le frecce rileggono comunque quali si vedono quando si premono.
-    const shown = `${angleBtn.hidden}${navBtn.hidden}`;
+    const shown = `${navBtn.hidden}`;
     if (shown !== lastShown) {
       lastShown = shown;
       keys.refresh();
@@ -324,6 +353,7 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
       { label: "100 %", hint: displayBinding("Mod-0"), run: () => ctx.zoomBy(1 / ctx.camera.scale) },
       { label: "200 %", run: () => ctx.zoomBy(2 / ctx.camera.scale) },
       { label: t("draw.cornice.band.fit"), hint: displayBinding("Shift-1"), separator: true, run: () => ctx.fit() },
+      { label: t("draw.fit.selection"), hint: displayBinding("Shift-2"), disabled: ctx.selection.length === 0, run: () => ctx.fitSelection() },
     ];
     openMenu(zoomBtn, event, items, t("draw.cornice.band.zoom"), false);
   });
@@ -424,6 +454,19 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
   });
 
   life.add(() => band.remove());
+  // La lingua che cambia rinomina le voci; quelle che dipendono dal disegno le
+  // riscrive `sync`, che con la cache vuota non salta niente.
+  const relabel = () => {
+    nomina();
+    shownXy = "";
+    spaceBtn.replaceChildren();
+    sync();
+  };
+  ctx.relabels.push(relabel);
+  life.add(() => {
+    const at = ctx.relabels.indexOf(relabel);
+    if (at >= 0) ctx.relabels.splice(at, 1);
+  });
   // Il nome dello spazio cambia anche senza la banda: il Completo che arriva o
   // non si carica, uno spazio salvato scelto da un'altra parte.
   const stopSpace = ctx.options.spaceMenu?.subscribe(() => sync());
@@ -433,9 +476,10 @@ export function createDrawBanda(ctx: EditorContext, lifetime: Lifetime): DrawBan
     element: band,
     sync,
     syncZoom: paintCamera,
-    setPointerCoords(x, y) {
-      pointerCoords = x !== null && y !== null ? { x, y } : null;
-      paintXy();
+    setMisure(at, misura) {
+      pointer = at;
+      scelta = misura;
+      if (!band.hidden) paintXy();
     },
     destroy() {
       life.close();

@@ -53,13 +53,17 @@ misure seguono, e mentre si gira l'angolo.
 In fondo al foglio, dentro il riquadro come nel simulatore, una banda
 (`chrome/banda.ts`, `role="toolbar"` «Vista e agganci») tiene in fila, da
 sinistra: **Spazio** (lo spazio di lavoro e il suo menu), lo **zoom**, l'angolo
-della vista girata (un clic, o 5, la raddrizza), le misure (dove sta il
-puntatore, o la misura della scelta: un'unica voce, aggiornata al più una volta
+della vista (sempre nel Completo; nel Semplice solo con la vista girata, per
+esempio da un gesto con due dita; un clic, o 5, la raddrizza), le misure («x 12
+y 4» col puntatore sulla tavola, se no la misura della scelta, se no quella del
+foglio: nell'unità del disegno, come i campi X e Y, aggiornate al più una volta
 per fotogramma), che cosa è scelto («3 oggetti scelti», «Dentro Gruppo · Esc
 per uscire»), poi a destra **Aggancia**, **Navigatore** e **Viste** (griglia,
 aggancio alla griglia, guide sensibili, solo i contorni, passo della griglia e
 altro). La banda non c'è in sola lettura, in Lettura e nel riquadro compatto;
-sotto i 640 px tiene solo le voci che ci stanno.
+sotto i 640 px tiene solo le voci che ci stanno. Lo spazio di lavoro del disegno
+sta qui e nella barra: la riga in fondo alla finestra non lo ripete. La lingua
+che cambia rinomina le voci senza riaprire il disegno.
 
 Nella nota grigia in cima al menu ⋯ del riquadro il disegno dice lo zoom,
 l'angolo della vista girata, la vista dei contorni e quanti oggetti ci sono o
@@ -72,7 +76,8 @@ tutto alla finestra, e sotto un campo dove si scrive la percentuale. Un
 valore fuori dai limiti della vista (dal 10% al 3200%) lo dice e lo zoom non
 cambia. Il menu si apre con Invio o Spazio, le frecce vanno fra le voci, Esc lo
 chiude e riporta il fuoco alla voce dello zoom. Negli altri spazi di lavoro e nel
-Semplice, lo zoom della banda apre un menu corto: 50%, 100%, 200% e Adatta. Gli stessi
+Semplice, lo zoom della banda apre un menu corto: 50%, 100%, 200%, Adatta e
+«Mostra la selezione» (Maiusc+2, spenta senza scelta). Gli stessi
 comandi stanno in Ctrl+/ e nella ricerca dei comandi.
 
 Nel Disegno completo, ≡ › Visualizza ha la griglia («Mostra griglia» e
