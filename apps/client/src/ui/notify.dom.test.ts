@@ -163,6 +163,32 @@ describe("la pila dei toast", () => {
     }
   });
 
+  it("col fuoco o il puntatore nella pila nessun toast se ne va da sé; usciti, ripartono da capo", () => {
+    vi.useFakeTimers();
+    try {
+      notify("Prima", "info");
+      notify("Seconda", "info");
+      // Il fuoco sul primo tiene ferma anche la seconda: chi percorre la pila
+      // col Tab non se la vede cambiare sotto.
+      toasts()[0]!.querySelector<HTMLButtonElement>(".toast-close")!.focus();
+      vi.advanceTimersByTime(20_000);
+      expect(toasts()).toHaveLength(2);
+      (document.activeElement as HTMLElement).blur();
+      vi.advanceTimersByTime(4_000);
+      expect(toasts()).toHaveLength(2);
+      // Il puntatore sopra la seconda tiene ferma anche la prima.
+      toasts()[1]!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+      vi.advanceTimersByTime(20_000);
+      expect(toasts()).toHaveLength(2);
+      toasts()[1]!.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
+      // Usciti, ripartono tutti col loro tempo intero.
+      vi.advanceTimersByTime(5_100);
+      expect(toasts()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("chiuso l'ultimo toast la pila sparisce", () => {
     notify("Solo", "guasto");
     document.querySelector<HTMLButtonElement>(".toast-close")!.click();

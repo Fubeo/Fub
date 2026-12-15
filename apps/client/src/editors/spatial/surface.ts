@@ -1259,8 +1259,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       },
     },
     standing,
-    // Lo spazio di lavoro, nella banda accanto alla modalità (T7).
-    workspace: workspaceBand,
+    // Lo spazio di lavoro non va alla riga della finestra: nel disegno lo
+    // cambiano la banda in fondo alla tavola e la barra (Piano 8 T8, D5).
     reveal: ({ span }) => !drawHost.hidden && editor !== null && editor.reveal(span.start),
     selections: (): EditorSelections | undefined => {
       const [first, ...rest] = selectedRanges();

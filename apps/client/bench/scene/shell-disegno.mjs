@@ -69,16 +69,10 @@ export const S_DISEGNO = [
   // menu e di «Semplice» arrivano con i loro cantieri.
   {
     id: "draw-open",
+    // Com'è nell'app di serie: con la barra fluttuante. Le altre scene del
+    // disegno chiedono la colonna (`barra=colonna`): sono state scritte per lei.
     title: "Il disegno appena aperto",
     query: "connectors=6",
-    prepare: openDrawing,
-  },
-  // La barra fluttuante del simulatore (`fub-barre.js`, `chrome/barra-fluttuante.ts`), come
-  // l'app la dà di serie: il banco parte con la colonna (`fake-ipc.ts`), `?barra=fluttuante` la accende.
-  {
-    id: "draw-barra",
-    title: "Il disegno con la barra fluttuante",
-    query: "connectors=6&barra=fluttuante",
     prepare: async (page) => {
       await openDrawing(page);
       await page.waitForSelector(".draw-editor .svb-rib");
@@ -96,13 +90,13 @@ export const S_DISEGNO = [
   ].map(([id, drawing, title]) => ({
     id,
     title,
-    query: `connectors=6&drawing=${drawing}`,
+    query: `barra=colonna&connectors=6&drawing=${drawing}`,
     prepare: (page) => openDrawingStanding(page, drawing === "acceso"),
   })),
   {
     id: "draw-selection",
     title: "Il disegno con un oggetto scelto da tastiera",
-    query: "connectors=6",
+    query: "barra=colonna&connectors=6",
     prepare: async (page) => {
       await openDrawing(page);
       await page.keyboard.press("v");
@@ -123,7 +117,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title]) => ({
     id,
     title,
-    query: "connectors=6",
+    query: "barra=colonna&connectors=6",
     viewport: { width, height: 800 },
     prepare: openDrawing,
   })),
@@ -138,7 +132,7 @@ export const S_DISEGNO = [
   ].map(([id, campioni, title]) => ({
     id,
     title,
-    query: `connectors=6&drawing=acceso&campioni=${campioni}`,
+    query: `barra=colonna&connectors=6&drawing=acceso&campioni=${campioni}`,
     prepare: openRisorse,
   })),
   // **Design** (K6 T10): con un punto scelto (Posizione e misure), e senza
@@ -148,13 +142,13 @@ export const S_DISEGNO = [
   {
     id: "disegno-design",
     title: "Design con un punto scelto: Posizione e misure, a 1280 px",
-    query: "connectors=6&drawing=acceso",
+    query: "barra=colonna&connectors=6&drawing=acceso",
     prepare: openDesignoScelto,
   },
   {
     id: "disegno-design-vuoto",
     title: "Design senza nulla scelto: il documento, a 1280 px",
-    query: "connectors=6&drawing=acceso",
+    query: "barra=colonna&connectors=6&drawing=acceso",
     prepare: openDesignoVuoto,
   },
   // **La finestra del comando** (K6 T6, «Sposta tracciato» del prototipo
@@ -171,13 +165,13 @@ export const S_DISEGNO = [
     {
       id,
       title,
-      query: "connectors=6&drawing=acceso",
+      query: "barra=colonna&connectors=6&drawing=acceso",
       prepare: (page) => openDrawingWindow(page, stato),
     },
     {
       id: `${id}-800`,
       title: `${title}, nella finestra minima del desktop (800 px)`,
-      query: "connectors=6&drawing=acceso",
+      query: "barra=colonna&connectors=6&drawing=acceso",
       viewport: { width: 800, height: 800 },
       prepare: (page) => openDrawingWindow(page, stato),
     },
@@ -197,7 +191,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title, extra, prepare]) => ({
     id,
     title,
-    query: extra === null ? "connectors=6" : `connectors=6&${extra}`,
+    query: extra === null ? "barra=colonna&connectors=6" : `barra=colonna&connectors=6&${extra}`,
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -216,7 +210,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title, extra, prepare]) => ({
     id,
     title,
-    query: extra === null ? "connectors=6" : `connectors=6&${extra}`,
+    query: extra === null ? "barra=colonna&connectors=6" : `barra=colonna&connectors=6&${extra}`,
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -244,7 +238,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title, prepare]) => ({
     id,
     title,
-    query: "connectors=6&drawing=acceso",
+    query: "barra=colonna&connectors=6&drawing=acceso",
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -265,7 +259,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title, extra, prepare]) => ({
     id,
     title,
-    query: `connectors=6&drawing=acceso${extra}`,
+    query: `barra=colonna&connectors=6&drawing=acceso${extra}`,
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -284,7 +278,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title, prepare]) => ({
     id,
     title,
-    query: "connectors=6&drawing=acceso&elabora=1",
+    query: "barra=colonna&connectors=6&drawing=acceso&elabora=1",
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -350,7 +344,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title, extra, prepare]) => ({
     id,
     title,
-    query: `connectors=6&drawing=acceso${extra}`,
+    query: `barra=colonna&connectors=6&drawing=acceso${extra}`,
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -365,7 +359,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title, prepare]) => ({
     id,
     title,
-    query: "connectors=6&drawing=acceso&indice=prova",
+    query: "barra=colonna&connectors=6&drawing=acceso&indice=prova",
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -381,7 +375,7 @@ export const S_DISEGNO = [
   ].map(([id, width, title, prepare]) => ({
     id,
     title,
-    query: "indice=prova&tasti=conflitto",
+    query: "barra=colonna&indice=prova&tasti=conflitto",
     viewport: { width, height: 800 },
     prepare,
   })),
@@ -398,7 +392,7 @@ export const S_DISEGNO = [
   ].map(([id, width, motore, title]) => ({
     id,
     title,
-    query: `drawing=acceso&motore=${motore}`,
+    query: `barra=colonna&drawing=acceso&motore=${motore}`,
     viewport: { width, height: 800 },
     prepare: openEnginePrefs,
   })),

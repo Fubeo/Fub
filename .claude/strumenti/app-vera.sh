@@ -45,7 +45,8 @@ s=$d/remoto.sh
   printf 'cd %s || exit 1\nDOPO=%q\nPRIMA=%q\n' "$FUB_CLUSTER_CLONE" "$SHA" "$BASE"
   command cat <<'REMOTO'
 CACHE=$HOME/fub-cluster/app-vera; mkdir -p "$CACHE"
-XVFB=(xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
+# Come in aggiorna-pc.sh: mai sullo schermo vero di una sessione Wayland.
+XVFB=(env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
 NATIVO=--native-driver=/usr/bin/WebKitWebDriver
 # L'app di release di un commit, una volta sola (`cargo tauri build` di
 # aggiorna-pc.sh e questo danno lo stesso eseguibile).
@@ -57,11 +58,14 @@ costruisci() {
     { echo "COSTRUZIONE ${1:0:9}: cargo fallito"; grep -m 5 '^error' /tmp/app-vera-cargo.log; return 1; }
   mkdir -p "$CACHE/$1" && install -m 755 "${CARGO_TARGET_DIR:-target}/release/fub" "$CACHE/$1/fub"
 }
-# Il giro e gli scenari, col codice del banco del ramo (già estratto).
+# Il giro e gli scenari, col codice del banco del ramo (già estratto). Il
+# lucchetto «misura» ferma la corsia leggera di cl.sh mentre si misurano i
+# tempi: un Vitest accanto li sporcherebbe.
+M=(flock -x /tmp/fub-strumenti-misura.lock)
 misura() {
   local c=$CACHE/$1
-  [ -f "$c/giro/giro.json" ] || timeout 1200 "${XVFB[@]}" node bench/webview/giro.mjs --app="$c/fub" --out="$c/giro" --commit="$1" "$NATIVO" > "$c/giro.log" 2>&1
-  [ -f "$c/scenari/referto.json" ] || timeout 2400 "${XVFB[@]}" node bench/webview/run.mjs --app="$c/fub" --only=S1,S2,S6 --out="$c/scenari" "$NATIVO" > "$c/scenari.log" 2>&1
+  [ -f "$c/giro/giro.json" ] || "${M[@]}" timeout 1200 "${XVFB[@]}" node bench/webview/giro.mjs --app="$c/fub" --out="$c/giro" --commit="$1" "$NATIVO" > "$c/giro.log" 2>&1
+  [ -f "$c/scenari/referto.json" ] || "${M[@]}" timeout 2400 "${XVFB[@]}" node bench/webview/run.mjs --app="$c/fub" --only=S1,S2,S6 --out="$c/scenari" "$NATIVO" > "$c/scenari.log" 2>&1
   tail -n 1 "$c/giro.log"
 }
 costruisci "$PRIMA" || exit 1
