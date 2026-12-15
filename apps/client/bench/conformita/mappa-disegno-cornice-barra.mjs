@@ -8,7 +8,10 @@
 // Le scelte non sono le stesse dai due lati: nel simulatore Ctrl A sceglie
 // tutto (più oggetti), nell'app la scena sceglie la prima forma. Si
 // confrontano il blocco, la testata, il primo pulsante, le due pastiglie e
-// «Tutto per questa scelta», che ci sono in tutti e due i casi.
+// «Tutto per questa scelta», che ci sono in tutti e due i casi. Si confrontano
+// anche i tre fogli che la testa apre: «Tutto per questa scelta», la
+// finestrella «Ruota» (solo nel Semplice, come nel simulatore) e il fumetto
+// dei colori usati.
 //
 // Comandi:
 //   node bench/conformita/estrai.mjs disegno-cornice-barra   → disegno-cornice-barra.json
@@ -47,6 +50,51 @@ async function foglioNellApp(page) {
   await page.waitForSelector(`${AS} .draw-design-testa-sheet`, { timeout: 5000 });
 }
 
+/// I tre fogli che la testa apre sopra la tavola: «Tutto per questa scelta»
+/// (`svzAllFor`), la finestrella «Ruota» del Semplice (`svzRotateDlg`) e il
+/// fumetto «Cambia … in» dei colori usati.
+async function tuttoNelPrototipo(page) {
+  await sceltaNelPrototipo(page);
+  await page.click(`${PS} .svz-qmore`);
+  await page.waitForSelector(".svz-all", { timeout: 5000 });
+}
+
+async function tuttoNellApp(page) {
+  await page.waitForSelector(`${AS} .draw-design-testa-more`, { timeout: 5000 });
+  await page.click(`${AS} .draw-design-testa-more`);
+  await page.waitForSelector(".draw-tutto-per", { timeout: 5000 });
+}
+
+/// «Ruota…» apre la finestrella dell'angolo solo nel Semplice: nel Completo
+/// l'app porta alla finestra del motore o al campo della rotazione.
+async function ruotaNelPrototipo(page) {
+  await apriNelPrototipo(page, { spazio: "simple", modo: "modifica" });
+  await page.keyboard.press("Control+a");
+  await page.waitForSelector(`${PS} [data-svzq="object.rotate"]`, { timeout: 5000 });
+  await page.click(`${PS} [data-svzq="object.rotate"]`);
+  await page.waitForSelector(".svz-dlg", { timeout: 5000 });
+  await page.mouse.move(0, 0);
+}
+
+async function ruotaNellApp(page) {
+  await page.waitForSelector(`${AS} [data-design-testa="rotate"]`, { timeout: 5000 });
+  await page.click(`${AS} [data-design-testa="rotate"]`);
+  await page.waitForSelector(".draw-ruota", { timeout: 5000 });
+  await page.mouse.move(0, 0);
+}
+
+async function ricoloraNelPrototipo(page) {
+  await foglioNelPrototipo(page);
+  await page.click(`${PS} .svz-crow`);
+  await page.waitForSelector(".svz-cpop", { timeout: 5000 });
+}
+
+async function ricoloraNellApp(page) {
+  await foglioNellApp(page);
+  await page.click(`${AS} .draw-design-testa-crow`);
+  await page.waitForSelector(".draw-design-ricolora", { timeout: 5000 });
+}
+
 export const VISTE = {
   scelta: {
     stati: LARGHI,
@@ -58,6 +106,21 @@ export const VISTE = {
     prototipo: { prepara: foglioNelPrototipo },
     app: { scena: "disegno-fam-colore", prepara: foglioNellApp },
   },
+  tutto: {
+    stati: LARGHI,
+    prototipo: { prepara: tuttoNelPrototipo },
+    app: { scena: "disegno-fam-colore", prepara: tuttoNellApp },
+  },
+  ruota: {
+    stati: LARGHI,
+    prototipo: { prepara: ruotaNelPrototipo },
+    app: { scena: "disegno-clic-ellisse-semplice", prepara: ruotaNellApp },
+  },
+  ricolora: {
+    stati: LARGHI,
+    prototipo: { prepara: ricoloraNelPrototipo },
+    app: { scena: "disegno-fam-colore", prepara: ricoloraNellApp },
+  },
 };
 
 const BLOCCO = ["display", "gap", "padding"];
@@ -67,6 +130,12 @@ const PASTIGLIA = ["height", "padding", "border-radius", "color", "font-size", "
 const ALTRO = ["display", "gap", "height", "padding", "border-radius", "color", "font-size", "font-weight", "box-shadow"];
 const RIGA = ["display", "align-items", "gap", "min-height", "padding", "font-size"];
 const COLORE = ["display", "align-items", "gap", "height", "padding", "border-radius", "font-size"];
+const FOGLIO = ["width", "padding", "border-radius", "background-color", "box-shadow", "font-size"];
+const RIGA_FOGLIO = ["display", "align-items", "gap", "height", "padding", "border-radius", "color", "font-size"];
+const NOTA = ["display", "gap", "margin-top", "padding", "border-top-width", "border-top-color", "color", "font-size", "line-height"];
+const TITOLO = ["font-size", "font-weight", "color"];
+const SPIEGA = ["color", "font-size", "line-height", "white-space"];
+const PASSO = ["display", "width", "height", "border-radius", "background-color", "box-shadow"];
 const COMODITA = ["display", "align-items", "gap", "height", "margin-top", "padding", "border-top-width", "border-top-color", "color", "font-size", "font-weight"];
 
 export const PEZZI = [
@@ -78,16 +147,22 @@ export const PEZZI = [
   { id: "foglio.blocco", vista: "foglio", prototipo: `${PS} .svz-sheet`, app: `${AS} .draw-design-testa-sheet`, proprieta: BLOCCO },
   { id: "foglio.misura", vista: "foglio", prototipo: `${PS} .svz-kv`, app: `${AS} .draw-design-testa-kv`, proprieta: RIGA },
   { id: "foglio.colore", vista: "foglio", prototipo: `${PS} .svz-crow`, app: `${AS} .draw-design-testa-crow`, proprieta: COLORE },
+  { id: "tutto.foglio", vista: "tutto", prototipo: ".svz-all", app: ".draw-tutto-per", proprieta: FOGLIO },
+  { id: "tutto.testata", vista: "tutto", prototipo: ".svz-all .svz-flyh", app: ".draw-tutto-per .draw-tutto-per-h", proprieta: TESTATA },
+  { id: "tutto.sezione", vista: "tutto", prototipo: ".svz-all .svz-fam .sec", app: ".draw-tutto-per .draw-tutto-per-sec", proprieta: TESTATA },
+  { id: "tutto.riga", vista: "tutto", prototipo: ".svz-all [role=menuitem]", app: ".draw-tutto-per [role=menuitem]", proprieta: RIGA_FOGLIO },
+  { id: "tutto.nota", vista: "tutto", prototipo: ".svz-all .svz-allx", app: ".draw-tutto-per .draw-tutto-per-x", proprieta: NOTA },
+  { id: "ruota.finestra", vista: "ruota", prototipo: ".svz-dlg", app: ".draw-ruota", proprieta: FOGLIO },
+  { id: "ruota.titolo", vista: "ruota", prototipo: ".svz-dlg .svz-dt b", app: ".draw-ruota .draw-ruota-t b", proprieta: TITOLO },
+  { id: "ruota.spiega", vista: "ruota", prototipo: ".svz-dlg .svz-dt span", app: ".draw-ruota .draw-ruota-t span", proprieta: SPIEGA },
+  { id: "ruota.riga", vista: "ruota", prototipo: ".svz-dlg .svx-mrow", app: ".draw-ruota .draw-ruota-row", proprieta: RIGA },
+  { id: "ruota.passo", vista: "ruota", prototipo: ".svz-dlg .svx-step", app: ".draw-ruota .draw-ruota-step", proprieta: PASSO },
+  { id: "ruota.pulsanti", vista: "ruota", prototipo: ".svz-dlg .svz-dbtn", app: ".draw-ruota .draw-ruota-b", proprieta: BLOCCO },
+  { id: "colori.fumetto", vista: "ricolora", prototipo: ".svz-cpop", app: ".draw-design-ricolora", proprieta: FOGLIO },
   { id: "foglio.comodita", vista: "foglio", prototipo: `${PS} .svz-sh`, app: `${AS} .draw-design-testa-sh`, proprieta: COMODITA },
 ];
 
 // Lo stato a 390 px del piano manca: vedi `TELEFONO` in `disegno-cornice/comuni.mjs`.
-// «Tutto per», Ruota e il fumetto dei colori si aprono sopra il foglio:
-// restano da coprire nella mappa dei fogli che galleggiano.
-export const DA_COPRIRE = [
-  { id: "tutto-per.foglio", prototipo: ".svz-all", app: ".draw-tutto-per", perche: "il foglio «Tutto per questa scelta» galleggia sopra la tavola: lo copre la mappa dei fogli (T9)" },
-  { id: "ruota.finestra", prototipo: ".svz-dt", app: ".draw-ruota", perche: "la finestrella «Ruota» del Semplice: lo copre la mappa dei fogli (T9)" },
-  { id: "colori.fumetto", prototipo: ".svz-cpop", app: ".draw-design-ricolora", perche: "il fumetto «Cambia … in» dei colori usati: lo copre la mappa dei fogli (T9)" },
-];
+export const DA_COPRIRE = [];
 export const ANIMAZIONI = [];
 export const DA_COPRIRE_ANIMAZIONI = [];
