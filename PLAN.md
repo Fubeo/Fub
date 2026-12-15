@@ -330,7 +330,7 @@ Dal prototipo: `svg-v27.js` 16–19 (valori di partenza), 31–64 (famiglie e st
 Casi limite: motore spento o in errore (strumenti spenti col perché, nessuna eccezione); famiglia che non si carica (stesso perché del motore); un'opzione rifiutata dal motore (si tiene quella del motore e la si scrive nelle preferenze); contagocce su un gruppo (l'oggetto più in alto sotto il clic), su un oggetto bloccato o nascosto (non si legge), su un colore `currentColor` (si legge il colore del testo); contagocce con la selezione e clic dentro la selezione (diventa lo stile, non cambia la selezione); il profilo PDF (nessuno strumento nuovo).
 Fatto quando: nel Semplice, con il motore, rettangolo arrotondato, poligono e stella si scelgono e si disegnano col raggio, i lati e le punte delle preferenze, e il file scritto ha la forma del motore; il contagocce prende il colore di una forma e la forma dopo nasce con quel colore; con una selezione, un clic del contagocce fuori ne cambia i colori in un passo che Ctrl Z toglie; senza il motore i tre strumenti sono spenti col perché. Prove Vitest per il registro, la mappa degli strumenti, i limiti delle preferenze e le regole del contagocce.
 Prova: scripts/check.sh --rapido
-Stato: [~] il resto in `feat/disegno-forme-semplice` (2026-12-15): forme spente senza motore col perché, valore del motore nelle preferenze, contagocce coi due colori; `readShapes()` era già in `stage.ts`.
+Stato: [x] fatto in `main` (2026-12-15, «le forme del Semplice spente senza motore col perché, e il contagocce coi due colori»); prima:: forme spente senza motore col perché, valore del motore nelle preferenze, contagocce coi due colori; `readShapes()` era già in `stage.ts`.
 
 ## T5 · Spostare comodo: la pastiglia, Alt lascia una copia, Ctrl D la ripete
 
@@ -385,7 +385,7 @@ Dal prototipo: `svg.css` 1–29, 16–21, 54–65, 70–79; `svg-view.js` 171–
 Casi limite: il comando «Sorgente accanto» non disponibile (un disegno da solo, senza file: il pulsante è spento col perché del comando); il disegno dentro una scheda di una nota (`cardChrome`: niente vassoio, resta la fila di oggi); il motore in errore (vassoio vivo, tavola spenta); la lingua che cambia (tutti i testi si rifanno); un riquadro stretto con finestra larga (le regole `@container` valgono); lo zoom ai limiti (Ingrandisci e Rimpicciolisci spenti col perché).
 Fatto quando: nel disegno il vassoio ha i pezzi del prototipo nell'ordine giusto, il livello apre il fumetto dello zoom con le sue righe e la sua molla, Sorgente accanto apre il sorgente in un riquadro a destra, nessun comando della barra di oggi è sparito; il banco `disegno-cornice-vassoio` e `bench:animazioni` sono verdi; la barra delle annotazioni di un PDF non cambia (le sue scene del banco visivo restano uguali).
 Prova: scripts/check.sh --rapido
-Stato: [~] in coda (ramo `feat/disegno-vassoio-zoom`, 2026-12-15): la percentuale apre il riquadro dello zoom del prototipo («Adatta» segnato, misure 25–400%), Rimpicciolisci/Ingrandisci spenti ai limiti, «Sorgente accanto» nella barra fluttuante; mappa `disegno-cornice-vassoio` verde con 14 eccezioni (la camera segue la barra fluttuante più nuova). `draw-vassoio-what` resta nascosto con la barra fluttuante, come nel simulatore.
+Stato: [x] fatto in `main` (2026-12-15, «la percentuale del vassoio apre il riquadro dello zoom del prototipo»); prima:: la percentuale apre il riquadro dello zoom del prototipo («Adatta» segnato, misure 25–400%), Rimpicciolisci/Ingrandisci spenti ai limiti, «Sorgente accanto» nella barra fluttuante; mappa `disegno-cornice-vassoio` verde con 14 eccezioni (la camera segue la barra fluttuante più nuova). `draw-vassoio-what` resta nascosto con la barra fluttuante, come nel simulatore.
 
 ## T7 · La sovrapposizione: scelta, maniglie, griglia, guide, misure e puntatori
 
@@ -420,7 +420,7 @@ Dal prototipo: `svg.css` 30–53; `svg-modi.css` 1–84; `svg-modi.js` 400–530
 Casi limite: tema scuro (i ruoli cambiano: il canvas li rilegge quando cambia il tema, come oggi `accent()`); `forced-colors`; schermo con `devicePixelRatio` 1,5 (le righe da 1 px restano nitide); vista girata; maniglie di un oggetto piccolo (maniglie di mezzo nascoste sotto i 32 px nel Semplice, D6 approvata); il motore in errore (nessuna maniglia).
 Fatto quando: la scelta, le maniglie, la manopola, le guide sensibili e la misura si vedono coi valori della tabella nelle due luci (prove Vitest verdi); i tre ruoli sono nei fogli del tema di serie, rigenerati, e un tema `theme-2` senza di loro si carica ancora; il banco `disegno-cornice-sovrapposizione` è verde nei sei stati; nessun gesto cambia (i test d'editor di oggi restano verdi).
 Prova: scripts/check.sh --rapido
-Stato: [~] il resto nel ramo `feat/disegno-sovrapposizione-resto` (2026-12-15): crocette e punto d'aggancio delle guide del motore, punti morbidi tondi, gambi delle maniglie, elastico al 0,8, maniglie di controllo r 4, frecce di rotazione dai cursori del motore, cursore che sposta durante lo spostamento, `drawing-rulers.md`, mappa `disegno-cornice-sovrapposizione`; aspetta il confronto e la PR.
+Stato: [x] fatto in `main` (2026-12-15, «la scelta, le maniglie, la griglia e le guide come nella cornice»); prima:: crocette e punto d'aggancio delle guide del motore, punti morbidi tondi, gambi delle maniglie, elastico al 0,8, maniglie di controllo r 4, frecce di rotazione dai cursori del motore, cursore che sposta durante lo spostamento, `drawing-rulers.md`, mappa `disegno-cornice-sovrapposizione`; aspetta il confronto e la PR.
 
 ## T8 · La banda in fondo alla tavola
 
@@ -449,7 +449,7 @@ Dal prototipo: `svg-v27.css` 153–163; `svg-v27.js` 799–833.
 Casi limite: il motore spento o in errore nel Completo (Navigatore e angolo spenti col perché); la lingua che cambia; la banda in un riquadro stretto (`@container`); il puntatore che esce dalla tavola (torna la misura); 50 000 oggetti scelti (la misura si calcola una volta per fotogramma, come oggi); il disegno in una scheda di una nota (`cardChrome`: niente banda); lo spazio cambiato da un altro riquadro (la banda si aggiorna).
 Fatto quando: in Modifica la banda mostra le voci del prototipo nei due spazi e ognuna funziona (lo spazio cambia, lo zoom cambia, Aggancia si accende, Navigatore si apre nel Completo, Viste accende la griglia); in Visualizzazione la banda non c'è; la riga della finestra non mostra più zoom e misure del disegno; il banco `disegno-cornice-banda` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] il resto in `feat/disegno-banda-resto` (2026-12-15): lingua, angolo girato nel Semplice, unità, «Mostra la selezione», `workspace` tolto da `surface.ts`, mappa `disegno-cornice-banda`.
+Stato: [x] fatto in `main` (2026-12-15, «la banda in basso del disegno come nel prototipo»); prima:: lingua, angolo girato nel Semplice, unità, «Mostra la selezione», `workspace` tolto da `surface.ts`, mappa `disegno-cornice-banda`.
 
 ## T9 · L'astuccio del disegno
 
@@ -504,7 +504,7 @@ Dal prototipo: `svg-v27.js` 320–425 (`svzCmdRows`, `svzRun`, `svzRowHtml`, `sv
 Casi limite: la ricerca aperta mentre si scrive un testo nel disegno (Ctrl / non la apre: il tasto va al testo, come oggi); una ricerca di 200 caratteri; nessun risultato; un comando che vuole la scelta e la scelta che sparisce mentre il foglio è aperto (la riga si spegne); il cassetto in un riquadro di 390 px (2 colonne, scorre); lo spazio cambiato dal «+» (l'astuccio si rifà, il foglio resta aperto e aggiorna la nota); la lingua inglese (i nomi originali del motore si trovano anche in italiano, come oggi).
 Fatto quando: Ctrl / apre la ricerca con le tre sezioni a vuoto e le pastiglie con una ricerca; Invio prende lo strumento e la sua casella si accende; il «+» apre il cassetto nei due spazi, «Griglia e guide» apre il foglio dello spazio e della griglia, e ogni interruttore cambia davvero la vista; dal cassetto del Semplice si arriva al menu del disegno; il banco `disegno-cornice-fogli` è verde nei sei stati.
 Prova: scripts/check.sh --rapido
-Stato: [~] in coda (2026-12-15): ricerca e «+» in `main`; il cassetto della colonna nella PR di `feat/disegno-cassetto-colonna`; il pulsante «Menu del disegno» nel cassetto del Semplice non serve (il Semplice non ha la colonna e il ≡ sta nella barra fluttuante, Registro del 2026-12-14); manca l'unione.
+Stato: [x] fatto in `main` (2026-12-15, «la ricerca, il «+» e il cassetto «Tutti gli strumenti» come nel prototipo»; il foglio del «+» a 700–800 px nel ramo `feat/disegno-cassetto`); prima: ricerca e «+» in `main`; il cassetto della colonna nella PR di `feat/disegno-cassetto-colonna`; il pulsante «Menu del disegno» nel cassetto del Semplice non serve (il Semplice non ha la colonna e il ≡ sta nella barra fluttuante, Registro del 2026-12-14); manca l'unione.
 
 ## T11 · La fila delle opzioni e lo spessore
 
@@ -660,7 +660,7 @@ Dal prototipo: `svg-v28.js` 18–407 (`SVC`, `svcDocColors`, `svcSw`, `svcTab`, 
 Casi limite: un codice scritto male (il campo torna rosso e il colore non cambia); OKLCH fuori dallo spazio dello schermo (si porta dentro e si dice); opacità 0 (accettata, l'anteprima lo mostra); il contagocce fuori dalla tavola (si annulla); un nome di campione già usato («Campione N+1»); 200 colori nel disegno (solo i primi 12 in «In questo disegno», come il prototipo); la carta scura (i campioni si vedono adattati, il file tiene il codice scritto); la lingua che cambia; il selettore aperto dalle impostazioni del motore (uguale a oggi).
 Fatto quando: dalla fila delle opzioni si apre la scheda della cornice e un colore della tavolozza, uno del disegno, un recente e uno a piacere cambiano il colore con cui si disegna; l'opacità scritta al 50 % fa nascere una forma con `fill-opacity` 0,5; nel Completo Riempimento, Contorno e Scambia funzionano; «+» nel Semplice crea un campione che un Ctrl Z toglie; i test di oggi del selettore sono verdi senza cambiarli; il banco `disegno-cornice-colore` e `bench:animazioni` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] ramo `feat/disegno-colore` (2026-12-15): X, Maiusc X, I e i fumetti; il contagocce sul disegno; la pastiglia che scorre e la pulsazione del campione; l'avviso OKLCH; il modo del codice e «Colore a piacere» ricordati (`draw.colorSheet`); la mappa `disegno-cornice-colore`; `drawing-colors.md`. Nel Completo col motore «+» passa da `swatch.new`; Lineare e Radiale mostrano la sfumatura con la nota del prototipo (la sfumatura la fa lo strumento Sfumatura, G). Manca: la prova nell'app Debian vera.
+Stato: [x] fatto in `main` (2026-12-15, «la scheda del colore come il prototipo»); prima:: X, Maiusc X, I e i fumetti; il contagocce sul disegno; la pastiglia che scorre e la pulsazione del campione; l'avviso OKLCH; il modo del codice e «Colore a piacere» ricordati (`draw.colorSheet`); la mappa `disegno-cornice-colore`; `drawing-colors.md`. Nel Completo col motore «+» passa da `swatch.new`; Lineare e Radiale mostrano la sfumatura con la nota del prototipo (la sfumatura la fa lo strumento Sfumatura, G). Manca: la prova nell'app Debian vera.
 
 ## T17 · La forma del menu radiale
 
@@ -756,7 +756,7 @@ Dal prototipo: nessun pezzo.
 Casi limite: un `attende` su un piano chiuso senza unire (si chiede all'orchestratore, non si toglie); una pagina di `docs/` che col rimando supera il tetto (si sposta una sezione); un tetto che il comando vuole alzare (vuol dire che un file è cresciuto: è un difetto del task che l'ha fatto crescere).
 Fatto quando: nessun `attende` né `DA_COPRIRE` resta su un piano che è in `main`; i tetti sono rifatti col comando; `docs/` descrive il disegno nella cornice; la misura è scritta; `scripts/check.sh` intero, `npm run bench:conformita` e `npm run bench:animazioni` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare in `main` (inventario del 2026-12-14); manca: Tutte le attività di chiusura: mappe `disegno-cornice-*`, `escluso` in `mappa-disegno-completo.mjs`, `visual-bench.md`, pulizia docs, misura fluidità, riallineamento 2 tetti CSS.
+Stato: [~] PR «chiusura dei disegni» (ramo `chore/disegno-chiusura`, 2026-12-15), aspetta la PR dei rossi a caso; inventario del 2026-12-14: Tutte le attività di chiusura: mappe `disegno-cornice-*`, `escluso` in `mappa-disegno-completo.mjs`, `visual-bench.md`, pulizia docs, misura fluidità, riallineamento 2 tetti CSS.
 
 ## T21 · L'animazione della scelta nel radiale
 
@@ -803,7 +803,7 @@ Dal prototipo: `svg.css` 122–145 (`.svl`, `.svo`), 146–183 (`.svd-*`), 184�
 Casi limite: un nome di livello lunghissimo (si tronca coi puntini, il fumetto lo dice intero); un livello rinominato sul posto (il campo di oggi prende la veste del prototipo `.svl > .row-edit`); la storia con centinaia di passi (lo scorrimento di oggi resta); la riga col menu aperto (`data-menu-open`: le azioni restano visibili); il tema ad alto contrasto; lo schermo stretto (i pannelli vanno dove li mette il margine).
 Fatto quando: i quattro pannelli hanno le righe, i pallini, le azioni e i vuoti del prototipo con gli stessi stili calcolati nelle due luci e nelle tre larghezze; ogni comando dei pannelli fa ciò che faceva prima (le prove di oggi dei pannelli passano senza cambi, salvo i nomi delle classi); `sp/tools/properties.ts` resta a 1960 righe o meno; il banco `disegno-cornice-pannelli` e le sue animazioni sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] in coda (ramo `feat/disegno-pannelli-veste`, 2026-12-15): righe di Livelli, Storia e ordine di lettura; i numeri del Design come passi `.setting-step`; nota di Visualizzazione, pannelli vuoti e Titolo/Descrizione nell'Accessibilità non portati, col perché nel Registro; manca l'unione.
+Stato: [x] fatto in `main` (2026-12-15, «le righe dei pannelli del disegno come nella barra destra»); prima:: righe di Livelli, Storia e ordine di lettura; i numeri del Design come passi `.setting-step`; nota di Visualizzazione, pannelli vuoti e Titolo/Descrizione nell'Accessibilità non portati, col perché nel Registro; manca l'unione.
 
 ## T23 · Il riempimento Vuoto, Tinta, Pieno
 
