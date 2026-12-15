@@ -52,7 +52,7 @@ export interface OperationsContext {
   deleteSelection: () => void;
   hookedIn: (units: readonly Unit[]) => ReadonlySet<string>;
   detachedNote: (hooked: ReadonlySet<string>) => string;
-  moveSelection: (units: readonly Unit[], dx: number, dy: number) => void;
+  moveSelection: (units: readonly Unit[], dx: number, dy: number, label?: DrawKey) => void;
   select: (keys: readonly string[]) => void;
   keyOfNode: (node: ElementPart) => string;
   nameOfNode: (node: ElementPart) => string;
@@ -308,7 +308,7 @@ export function installOperations(ctx: EditorContext): void {
   /// Sposta gli oggetti scelti e ne tiene la selezione: un oggetto senza id
   /// lo riceve, e la sua chiave diventa quella. `note` dice, dopo, a che cosa
   /// lo spostamento si è agganciato.
-  const moveSelection = (units: readonly Unit[], dx: number, dy: number): void => {
+  const moveSelection = (units: readonly Unit[], dx: number, dy: number, label: DrawKey = "draw.action.move"): void => {
     if (units.length === 0 || (dx === 0 && dy === 0)) return;
     // La cornice che più oggetti tengono si sposta con loro.
     const frame = units.length > 1 ? frameOf(units) : null;
@@ -319,7 +319,7 @@ export function installOperations(ctx: EditorContext): void {
     const ops: Op[] = [...moved.ops];
     if (page !== null) ops.push({ op: "page", viewBox: page });
     const hooked = hookedIn(units);
-    if (commit("draw.action.move", asGesture(ops)) === null) return;
+    if (commit(label, asGesture(ops)) === null) return;
     const keys = inOrder(moved.keys);
     // Con le stesse chiavi di prima e senza una cornice da ricordare, la
     // scena nuova ha già rimesso a posto controlli e cornici: rifarlo
