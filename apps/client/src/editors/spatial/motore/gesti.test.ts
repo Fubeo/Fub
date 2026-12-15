@@ -1516,14 +1516,14 @@ describe("la penna del motore: il tracciato aperto (K6 T12)", () => {
     const fake = createFakeHost({ drawing: { comando: statoDiSerie } as DrawingFake });
     const editor = await montaConPreparazione(EMPTY, fake);
     editor.setTool("pen");
-    const opzioniInchiostro = (): HTMLElement => host.querySelector<HTMLElement>('.kit-options-row [role="group"][aria-label="Penna"]')!;
-    expect(opzioniInchiostro().hidden).toBe(false);
+    const opzioniInchiostro = (): HTMLElement | null => host.querySelector<HTMLElement>('.draw-opzioni [role="group"][aria-label="Penna"]');
+    expect(opzioniInchiostro()?.hidden).toBe(false);
     editor.setEngineTool("directSelection");
     await settle(16, 8);
-    expect(opzioniInchiostro().hidden).toBe(true);
+    expect(opzioniInchiostro()).toBeNull();
     editor.setEngineTool(null);
     await settle(16, 8);
-    expect(opzioniInchiostro().hidden).toBe(false);
+    expect(opzioniInchiostro()?.hidden).toBe(false);
   });
 });
 

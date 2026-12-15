@@ -25907,9 +25907,13 @@ button.draw-banda-b:hover {
 .draw-opzioni {
   gap: 6px;
   padding: 4px 8px 4px 12px;
-  border-radius: var(--radius-lg, 14px);
+  /* 14 px di `.svz-opts` (svg-v27.css 40): il `--radius-lg` del tema è 12. */
+  border-radius: 14px;
   background: var(--sheet);
   box-shadow: var(--shadow-pop, var(--shadow-3));
+  /* Il testo dei pulsanti che la fila ospita (il punto, T12) a 12 px come nel
+     prototipo: fuori dalla barra a schede non eredita più il suo `--text-sm`. */
+  font-size: var(--text-sm);
 }
 .draw-opzioni[data-fold] {
   padding: 4px;
@@ -26021,6 +26025,11 @@ button.draw-banda-b:hover {
 /* La scheda dello spessore versione A (`svg-v27.css` 58–86). */
 .draw-spessore-foglio {
   padding: 8px;
+}
+/* 13 px come `.svz-wpop` del simulatore: `.context-menu:not(.menu-editor)` viene dopo e,
+   a pari peso, darebbe gli angoli dei menu (12 px). */
+.context-menu.draw-foglio.draw-spessore-foglio {
+  border-radius: 13px;
 }
 .draw-spessore {
   gap: 6px;
@@ -26845,6 +26854,16 @@ button.draw-banda-b:hover {
 }
 .draw-radial-keep[data-burst="custom"] .draw-radial-bub {
   fill: color-mix(in srgb, var(--file-burst) 34%, var(--bg-elev));
+}
+/* Lo sfondo dello spicchio scelto, nella copia che resta (`.svr-keep .svr-hw`). */
+.draw-radial-keep .draw-radial-hw-keep {
+  opacity: 1;
+  fill: var(--pick, var(--accent-wash));
+  transition: none;
+}
+.draw-radial-pulse {
+  background: var(--accent);
+  filter: blur(3px);
 }
 .draw-radial-bloom {
   fill: var(--burst-fill, var(--accent));
@@ -48333,12 +48352,6 @@ footer.pane-status .status-focus-exit:hover {
 .draw-editor[data-fb="on"] > .draw-body,
 .exv[data-fb="on"] > .exv-body {
   grid-template-columns: minmax(0, 1fr) auto;
-}
-/* Come `svzOptsPaint` del simulatore (`svg-v27.js:607`): con la barra fluttuante in alto, la fila
-   delle opzioni dello strumento scende in basso, sopra l'astuccio (16 + 38 + 8 px). */
-.draw-editor[data-fb="on"] .draw-opzioni {
-  top: auto;
-  bottom: 62px;
 }
 .draw-editor[data-fb-lib="open"][data-fb-lib-narrow="false"] > .draw-body,
 .exv[data-fb-lib="open"][data-fb-lib-narrow="false"] > .exv-body {
