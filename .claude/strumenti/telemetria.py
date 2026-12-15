@@ -380,12 +380,17 @@ def consigli(q, giorni):
 def corse_per_pr(q):
     """(PR unita, corse di CI del suo ramo mentre era aperta)."""
     tutte = leggi("ci", q["da"] - 14 * 86400)
+    # Una PR aperta prima della prima corsa raccolta ha corse che il file non
+    # ha: contarla darebbe 0 o una parte, e la mediana scenderebbe a 0. Una
+    # PR unita ha sempre almeno una corsa: 0 vuol dire che mancano i dati.
+    inizio = min((x["t"] for x in tutte if x["flusso"] == "CI"), default=None)
     out = []
     for p in q["pr"]:
-        if not p.get("unita"):
+        if not p.get("unita") or inizio is None or p["aperta"] - 3600 < inizio:
             continue
         n = sum(1 for x in tutte if x["flusso"] == "CI" and x["ramo"] == p["ramo"] and p["aperta"] - 3600 <= x["t"] <= p["t"] + 600)
-        out.append((p, n))
+        if n > 0:
+            out.append((p, n))
     return out
 
 
