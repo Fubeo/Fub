@@ -42,7 +42,8 @@ const build = spawnSync(
       CARGO_PROFILE_RELEASE_PANIC: "abort",
       CARGO_PROFILE_RELEASE_STRIP: "true",
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1",
-      // `zip` vuole `getrandom` con `wasm_js` su ogni wasm32, che importa
+      // `zip` vuole `getrandom` (almeno 0.4.4: la 0.4.3 non si compila con un
+      // altro backend) con `wasm_js` su ogni wasm32, che importa
       // `crypto.getRandomValues` da JavaScript. Il ponte non ne ha bisogno: il
       // motore usa numeri casuali solo per i salvataggi cifrati e per le
       // cartelle d'estrazione su disco, e nel client non ci sono. Con questo
