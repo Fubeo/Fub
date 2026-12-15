@@ -219,7 +219,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 15–181 (`FB_STORES`, `FB_LIVE`
 Casi limite: JSON corrotto o campi di tipo sbagliato in `viewState` (ripristina i preset senza eccezioni né dati persi); tentativo di rimuovere l'ultima scheda (rifiutato, resta almeno 1 scheda); aggiunta del 33° preferito (bloccato con risultato tipato `{ ok: false, reason: "limit" }`); idratazione asincrona che arriva dopo una modifica locale dell'utente (la revisione più alta vince, nessuna regressione); `pop()` su stack vuoto (restituisce `null`); due `svg-full`/`svg-simple` montati insieme (cambiare un preferito aggiorna entrambi, cambiare una scheda aggiorna solo il profilo proprio).
 Fatto quando: `npx vitest run src/kit/floating-bar/store.test.ts src/i18n/strings.test.ts src/i18n/gergo.test.ts` verde con test su sincronia `favKey: "svg"`, migrazione/corruzione JSON, race di idratazione, cap 32 preferiti, undo 30 passi, cambio lato dock globale e parità IT/EN; `npm run typecheck` verde; ogni file <= 500 righe.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -265,7 +265,7 @@ Dal prototipo: `PLAN-ui/src/svg-barra.js` righe 12–34 (`SVB_SPRINGS`, `svbSamp
 Casi limite: riapertura a 40 ms dall'avvio di `exitInterruptible` (`isStillClosing()` diventa `false` o si chiama il cancellatore: `onDone` non scatta e non nasconde il pannello appena riaperto); doppio `triggerLocateHalo` ravvicinato sullo stesso elemento (il primo timer viene cancellato, nessuno spegnimento prematuro); `motionLevel() === "reduced"` (zero animazioni WAAPI, chiusura sincrona); `lifetime.close()` a metà volo di `.fb7-fly-chip` o `.svb-flow-ghost` (tutti i nodi fantasma rimossi dal DOM, zero leak).
 Fatto quando: `npx vitest run src/kit/floating-bar/springs.test.ts` verifica i campioni `bloom`/`tile` a 480 Hz, l'interrompibilità `open -> close -> open` con driver manuale (`createManualDriver`), il ramo `reduced`, il doppio halo e la pulizia di `flyChipToSlot`/`animateFlowGhost` al `lifetime.close()`; `node .github/scripts/check-inline-styles.mjs` verde; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -350,7 +350,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 701–732 (`updateLibTop`, `getF
 Casi limite: split stretto `418 px` con Libreria aperta (`narrowLib === true`: la Libreria non sottrae 336 px e va in overlay); soglia esatta `779 px` vs `780 px`; `xlsx` pinned e unpinned con barra della formula di altezza variabile (`28 px` vs `96 px` multiriga); popover aperto dalla pastiglia `.fb7-fav-style` quando `dockSide === "basso"` (deve aprirsi sopra il dock, mai tagliato in fondo) e quando `dockSide === "destra"` con Libreria aperta (si apre verso sinistra nell'area libera); `editorRect.width === 0` (riquadro nascosto: nessun `NaN` né `Infinity`).
 Fatto quando: `npx vitest run src/kit/floating-bar/collision.test.ts` dimostra `rectsOverlapArea === 0` e pieno contenimento per tutte le combinazioni (6 profili × larghezze `1280`, `800`, `780`, `779`, `418` × 3 lati dock × Libreria aperta/chiusa × `pinned`/`unpinned`); `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -390,7 +390,7 @@ Dal prototipo: `PLAN-ui/src/svg-barra.css` righe 1–4734; `PLAN-ui/src/tokens.c
 Casi limite: proprietà strutturale sfuggita in `skin/` o `backdrop-filter` residuo (`gate.test.ts` deve passare in tutte e 4 le varianti `light`/`dark` × `normal`/`high`); attributo `data-*` non scritto in `FB_DATA_ATTRS` (`anatomia.test.ts` 0 orfani); classe già dichiarata in `skin/vassoio.css` o `skin/astuccio.css` (zero conflitti di strato in `LAYER_CONFLICTS`: se `.gbar`/`.pdk` sono già dichiarati da un piano fratello, riusare lo stesso strato `"cornice"` senza ridefinirli in doppio); alto contrasto (confini netti su `.svb-rib.svb-v64`, `.fb7-library`, `.fb7-fav-style`).
 Fatto quando: `npm run theme:generate && npm run theme:verify` verdi; `npx vitest run src/theme/scrittoio/anatomia.test.ts src/theme/scrittoio/gate.test.ts src/theme/scrittoio/recipe-cost.test.ts` verdi; `node .github/scripts/check-source-size.mjs` verde (tutti i file nuovi <= 1500 righe, `skin/kit.css` e `skin/draw.css` invariati).
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): `skin/floating-bar*.css` e `structure/floating-bar.css`.
 
 ---
 
@@ -425,7 +425,7 @@ Dal prototipo: `PLAN-ui/fub-simulatore.html`, `PLAN-ui/src/svg-barra.css`, `PLAN
 Casi limite: un selettore della mappa che il prototipo non trova (errore immediato di `estrai.mjs`, corretto qui); `mappa-editor.mjs` e `editor.json` restano byte per byte identici; nessun percorso locale assoluto in nessun file generato.
 Fatto quando: `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra` e `npm run bench:animazioni -- --prototipo=cornice-barra` escono con codice 0 riportando solo i pezzi in `attende` (`T13`..`T19`) e zero rossi; `git diff --exit-code bench/conformita/editor.json` verde; `node .github/scripts/check-source-size.mjs` verde (`host/fake.ts` invariato).
 Prova: `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra && npm run bench:animazioni -- --prototipo=cornice-barra` (in coda) e `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): non c'è `mappa-cornice-barra.mjs`; la barra del disegno la confrontano le mappe `disegno-cornice-*` del piano del disegno.
 
 ---
 
@@ -498,7 +498,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 404–460 (`resolveBoxData`), 75
 Casi limite: modulo con 0 voci (non renderizzato o stato vuoto pulito senza crash); mazzo `6+1` con 2, 3, 4 e 15 voci (con <= 3 nessun bottone `.v64-deck-more`, mai `+0`; con 4 mostra 3 in testa e `+1`); voce disabilitata con `disabledReason` (`aria-disabled="true"` + tooltip col motivo, nessun `run` al clic); `pointercancel` o smontaggio durante `startBoxResize` (rimuove `.fbx-guide` e rilascia pointer capture).
 Fatto quando: `npx vitest run src/kit/floating-bar/boxes.test.ts` prova tutte e 4 le viste, `deckTopItems` (2/3/4/15 voci + promozione senza duplicati), protezione controlli con `customizing=false`, `startBoxResize` + `Escape`/`pointercancel`, roving `ArrowLeft`/`ArrowRight` e zero `style=""` HTML; `node .github/scripts/check-inline-styles.mjs` verde; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -563,7 +563,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 138–149 (`fbSideSync`), 326–
 Casi limite: dock nascosto (`favOn: false`: `.svb-util-swatch` visibile in barra alta e funzionante, nessun controllo irraggiungibile); 32 preferiti su schermo basso con `side="sinistra"` o `"destra"` (scorrimento interno su `.fav-rail` senza sconfinare sopra il ripiano pinned né sotto `footer.pane-status`); cambio lato da `"basso"` a `"destra"` con popover aperto su finestra stretta `760 px` (popover riposizionato o chiuso pulito senza tagli); adattatore senza `dockStyle` (es. `canvas` senza stile attivo: nasconde `.fb7-fav-sep` e `.fb7-fav-style` lasciando il cambio lato nel menu contestuale del dock).
 Fatto quando: `npx vitest run src/kit/floating-bar/favorites.test.ts` prova aggiunta/rimozione fino a 32 preferiti, sincronizzazione `favKey`, fallback `.svb-util-swatch`, cambio lato `sinistra`/`destra`/`basso`, posizionamento popover dentro `FreeStageBounds` e zero `style=""` HTML; `node .github/scripts/check-inline-styles.mjs` verde; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -636,7 +636,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 1392–1558 (`closeMore`, `openM
 Casi limite: ciclo completo `1400 px -> 900 px -> 680 px -> 418 px -> 320 px -> 1400 px` (ritorna esattamente a `density = 0`, 0 `autoFold`, 0 `overflowBoxIds`); `ResizeObserver` a raffica ogni 8 ms (coalescing su un solo `rAF`, zero ghost appesi); popup `.svb-more-pop` aperto mentre la finestra si riallarga svuotando lo stack (il popup si chiude subito con `exitInterruptible` e restituisce il fuoco pulito); zero `style=""` HTML nei popup generati.
 Fatto quando: `npx vitest run src/kit/floating-bar/layout.test.ts` dimostra ciascuno dei 6 stadi, la soglia `items.length >= 4 && width > 96`, il recupero simmetrico, il cap `< 340 px`, il posizionamento `xlsx` pinned/unpinned e la chiusura pulita di `.svb-more-pop`; `node .github/scripts/check-inline-styles.mjs` verde; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -698,7 +698,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 293–324, 692–699, 3354–360
 Casi limite: ricerca con 0 corrispondenze (mostra stato vuoto con pulsante «Azzera filtri» che azzera query e filtri); restringimento finestra da `1024 px` a `740 px` mentre la Libreria è aperta con testo nella ricerca (passa live a overlay preservando query, scroll e categorie aperte, e torna docked a `1024 px`); voce solo in Libreria su cui si clicca «Mostra sulla barra» (avviso discreto via `ui/notify`, nessuna eccezione); `close()` durante animazione di apertura o riapertura durante chiusura 140 ms.
 Fatto quando: `npx vitest run src/kit/floating-bar/library.test.ts` prova ricerca, tastiera (`ArrowDown`/`ArrowUp`/`Enter`/`Escape` a 2 colpi), segmenti `Categorie`/`Tutte`/`Altre` con badge, 4 filtri, recenti (cap 5), `onLocateItem`, transizione `780 px` docked <-> overlay e `lifetime.close()`; `node .github/scripts/check-inline-styles.mjs` verde; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -741,7 +741,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 161–181, 669–691, 734–757,
 Casi limite: tentativo di drag di un riquadro, una voce o una scheda con `customizing === false` (bloccato al 100%, nessuna mutazione né fantasma); `Escape` a metà drag (stato intatto, `.spring-hold` e vassoi `.svb-fav-tray`/`.svb-more-tray` rimossi); `Ripristina` seguito da `Annulla` (recupera la barra personalizzata precedente); rimozione di una scheda che era `openTab` (sposta `openTab` alla prima scheda rimasta); smontaggio del riquadro durante un drag attivo (nessun listener globale rimasto su `window`).
 Fatto quando: `npx vitest run src/kit/floating-bar/customize.test.ts` prova protezione principianti (`customizing=false`), banner + contatore undo 30 passi, `Ripristina -> Annulla`, tutti e 4 i percorsi drag, `spring-hold` 380 ms con fake timers, annullamento su `Escape`, modale `.svb-cust` e menu presa; `node .github/scripts/check-inline-styles.mjs` verde; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -766,7 +766,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 4342–4926; `PLAN-ui/src/svg-ba
 Casi limite: parametri `{n}` / `{tool}` presenti in IT devono esistere identici in EN (`strings.test.ts`); termini inglesi o gergo vietato nel catalogo italiano (`gergo.test.ts` e `fubdraw.test.ts`); controllo che la dimensione del bundle `shell-strings` resti sotto soglia.
 Fatto quando: `npx vitest run src/i18n/strings.test.ts src/i18n/gergo.test.ts src/i18n/fubdraw.test.ts src/i18n/lexicon-settings.test.ts` tutti verdi; `catalog-it-barra.ts` e `catalog-en-barra.ts` ciascuno <= 1200 righe; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): vocabolario IT/EN dei 6 adattatori (1584dacd4, #567).
 
 ---
 
@@ -842,7 +842,7 @@ Dal prototipo: `PLAN-ui/src/obs-exv.js` righe 8–30 (`EXV`, `EXV_TOOLS`, `EXV_K
 Casi limite: tasti scorciatoia quando `isEditingText() === true` (non devono cambiare strumento); `isCard === true` (`toggleSplit()` no-op, nessuna riserva `.exv-src`); zoom richiesto sotto `0.1` o sopra `30` o `NaN` (clamp pulito); `stroke`/`bg` personalizzato fuori tavolozza preservato tal quale; zero stringhe `var(--ruolo)` nel modulo (`check-inline-theme.mjs`).
 Fatto quando: `npx vitest run src/editors/spatial/exv-host.test.ts` verifica `EXV_KEY_SHORTCUTS`, clamp zoom `[0.1, 30]`, undo/redo, mutazioni stile e `computeExvRoomBounds` su split aperto/chiuso, scheda compatta e tutti e 3 i lati dock; `node .github/scripts/check-inline-theme.mjs` verde; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): motore `kit/floating-bar/` (68faef8f0, #567).
 
 ---
 
@@ -878,7 +878,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 188–375, 2221–2521, 4928–4
 Casi limite: smontaggio (`destroy()`) mentre `rAF` o `exitInterruptible` sono in volo (nessun errore su nodo disconnesso, zero listener residui); due istanze montate contemporaneamente in split (`svg-full` + `docx`: nessuna contaminazione tra preferiti o popover); cambio `active()` da `true` a `false` (es. ingresso in modalità Lettura/Sorgente: nasconde ripiano, banner e Libreria puliti senza perdere lo stato salvato).
 Fatto quando: `npx vitest run src/kit/floating-bar/mount.test.ts` prova montaggio, `pinned`/`unpinned`, `.svb-thumb`, split multipli, cambio lingua live, `window.__fub.barre` e teardown completo; `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra` e `npm run bench:animazioni -- --prototipo=cornice-barra` sono verdi su tutti e 5 i file sbloccati (restano in `attende` solo `pezzi-editor-*.mjs` di `T14`–`T19`); `node .github/scripts/check-inline-styles.mjs` verde; `npm run typecheck` verde.
 Prova: `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra && npm run bench:animazioni -- --prototipo=cornice-barra` (in coda) e `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): `mount.ts`, `index.ts` e `__fub.barre` in `main` (4f7614393); mancano la pagina `bench/kit-barra.ts` e la conformità del motore e della Libreria.
 
 ---
 
@@ -920,7 +920,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 4342–4476 (`fbAttachSvg`); `PL
 Casi limite: cambio dal vivo `Completo <-> Semplice` (i preferiti su `favKey: "svg"`, lo stato della Libreria e il lato dock restano intatti e gli strumenti si traducono tramite `SVB_FULL_TO_SIMPLE`/`SVB_SIMPLE_TO_FULL`); SVG in sola lettura o motore in errore (`data-err`: comandi di modifica disabilitati con motivo, zoom e lettura usabili); split sorgente `.svs` aperto con Libreria aperta a 900 px; scheda SVG dentro nota Markdown (`context.compact`: nessuna barra fluttuante invasiva).
 Fatto quando: `npx vitest run src/editors/spatial/floating-bar-svg.test.ts src/drawing.e2e.test.ts` prova Completo/Semplice, `favKey: "svg"`, mappatura `SVB_FULL_TO_SIMPLE`, `.draw-arrange`/opzioni dentro gli inset e `context.compact`; `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra` verde su `pezzi-editor-svg`; `check-inline-theme.mjs` e `check-inline-styles.mjs` verdi; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): montato da `editors/spatial/tools/editor/chrome/barra-fluttuante.ts`, confrontato dalle mappe `disegno-cornice-*`.
 
 ---
 
@@ -970,7 +970,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 4316–4340, 4478–4714 (`fbMak
 Casi limite: documento danneggiato (`data-broken`) o modalità `lettura` (`data-quiet`: barra, ripiano e Libreria nascosti puliti, zero fantasmi); `.rtf` in sola lettura (voci di modifica spente col motivo, Trova/Zoom/Commenti attivi); cursore che entra ed esce da una tabella o oggetto (`ctx-table`/`ctx-obj` compaiono e spariscono senza saltare la pagina né riordinare i preferiti); `Trova e sostituisci` (`.of-find` / `.dx-bands`) aperto con Libreria docked (`--fb7-lib-top` scende esattamente sotto la barra Trova); `keepFocus: true` (nessuna perdita di selezione durante il clic sul grassetto o colore).
 Fatto quando: `npx vitest run src/editors/documenti/floating-bar-docx.test.ts` prova i 11 moduli, `ctx-table`/`ctx-obj`, `dxk:*` con i nomi penna reali, `keepFocus`, `.dx-bands`/`.dx-scroll` e sola lettura/Lettura; `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra` verde su `pezzi-editor-docx`; `check-inline-theme.mjs` e `check-inline-styles.mjs` verdi; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): `editors/documenti/floating-bar-docx.ts` con i test, ma nessun codice di produzione lo monta (l'editor Word nuovo non è ancora acceso; il suo vassoio è `kit/office-bar/`, piano `cornice-office`).
 
 ---
 
@@ -1017,7 +1017,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 2169–2205, 4645–4714; `PLAN-
 Casi limite: modifica di una formula lunga multiriga in `.xl-fx` mentre il ripiano unpinned si apre/chiude (il focus e la selezione nella formula non si perdono, `floatTop` segue l'altezza viva di `.xl-fx` via `ResizeObserver`); `engine.servesCommands?.() === false` o foglio in sola lettura (comandi bloccati col motivo del motore); selezione di un grafico/oggetto (voci cella spente come nel vassoio); split stretto `<= 780 px` con `dock="basso"` e `.xl-tabs` visibili.
 Fatto quando: `npx vitest run src/editors/grid/floating-bar-xlsx.test.ts src/editors/grid/vassoio/vassoio.test.ts` prova i due regimi pinned/unpinned rispetto a `.xl-fx`, i 10 moduli + `ctx-table`, la riserva `38 px` di `.xl-tabs`, `dock="basso"` sopra `.xl-tabs` e `keepFocus`; `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra` verde su `pezzi-editor-xlsx`; `check-inline-theme.mjs` e `check-inline-styles.mjs` verdi; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): `editors/grid/floating-bar-xlsx.ts` con i test, ma nessun codice di produzione lo monta.
 
 ---
 
@@ -1066,7 +1066,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 4717–4797 (`fbAttachPdf`); `PL
 Casi limite: PDF in sola lettura vs PDF annotabile `.fubann` vs PDF certificato DocMDP livello 1/2; `#page=42` aperto con barra pinned e Libreria aperta (resta a pagina 42); `dock="sinistra"` + colonna miniature aperta + finestra `800 px`; finestra `<= 780 px` con Libreria overlay e popup `.pdv-zp` aperto contemporaneamente (un clic chiude l'altro o li separa senza sovrapposizione).
 Fatto quando: `npx vitest run src/editors/pdf/floating-bar-pdf.test.ts src/editors/pdf/view.dom.test.ts src/editors/pdf/astuccio.dom.test.ts` verifica i 6 moduli, i nomi penna reali, la pastiglia stile (incluso `note` `.pdk-leaf`), `pdvSized` con inset 3 lati + miniature + Libreria, `.pdv-zp` clampato e sola lettura/certificato; `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra` verde su `pezzi-editor-pdf`; `check-inline-theme.mjs` e `check-inline-styles.mjs` verdi; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): `editors/pdf/floating-bar-pdf.ts` con i test, ma nessun codice di produzione lo monta (il lettore usa la sua barra e l'astuccio).
 
 ---
 
@@ -1105,7 +1105,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 4800–4873 (`fbAttachExv`); `PL
 Casi limite: scheda compatta `.exv-card` dentro nota (`split` nascosto, nessun taglio di `Fatto`); split `.exv-src` aperto con Libreria docked a `900 px` (`getFreeBounds` stringe il ripiano prima che tocchi `.exv-src`); scrittura in `textarea.exv-type` (i tasti `1..8/v/r/t/q` scrivono testo e non cambiano strumento); tema chiaro vs tema scuro (contrasto di `exk-dot` e Libreria bianca in chiaro).
 Fatto quando: `npx vitest run src/editors/spatial/floating-bar-exv.test.ts src/editors/core/registry.test.ts` prova i 5 moduli, lucchetto `Q`, pastiglia `exk-dot`, `exvRoom` su split + 3 lati dock + `exv-card` e soppressione tasti in `textarea.exv-type`; `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra` verde su `pezzi-editor-exv`; `check-inline-theme.mjs` e `check-inline-styles.mjs` verdi; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [x] fatto in `main` (inventario del 2026-12-15, sul codice di `main`): montato da `editors/spatial/exv-surface.ts` (48a3a363d).
 
 ---
 
@@ -1150,7 +1150,7 @@ Dal prototipo: `PLAN-ui/src/fub-barre.js` righe 4876–4925 (`fbAttachCanvas`); 
 Casi limite: lavagna vuota (CTA centrale centrata sull'area realmente libera rispetto a barra/dock/Libreria); scrittura in scheda live (nessun tasto rubato, barra selezione mai sopra la scheda attiva); `dock="destra"` + ispettore aperto (`inspector.ts` intatto); spazio Semplice vs Completo con `canvas.toolbar` personalizzata; scheda compatta (`context.compact`).
 Fatto quando: `npx vitest run src/editors/canvas/floating-bar-canvas.test.ts src/editors/canvas/chrome/selection-bar.test.ts src/editors/canvas/chrome/options.test.ts` prova i moduli della lavagna, `selectionBarPlace` dentro `FreeStageBounds`, compatibilità ispettore/navigatore/3 lati dock, `isWritingCard` e `context.compact`; `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra` verde su `pezzi-editor-canvas`; `check-inline-theme.mjs` e `check-inline-styles.mjs` verdi; `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): `editors/canvas/floating-bar-canvas.ts` con i test, ma nessun codice di produzione lo monta.
 
 ---
 
@@ -1176,7 +1176,7 @@ Dal prototipo: `PLAN-ui/src/frame.css`; `PLAN-ui/src/fub-barre.js` righe 701–7
 Casi limite: 4 riquadri split contemporanei (`svg` + `docx` + `xlsx` + `pdf`) trascinando un divisore fino a `360 px` (tutti ricalcolano nel proprio riquadro senza incrociare i bordi del divisore); chiusura di una scheda con Libreria e modale `.svb-cust` aperte (nessun nodo orfano su `document.body`); cambio luce chiaro/scuro durante la personalizzazione (la barra aggiorna i token senza uscire dalla modifica).
 Fatto quando: `npx vitest run src/panels/document.test.ts src/shells/scrittoio/sheets/desk.test.ts` verde; `node .github/scripts/check-source-size.mjs` verde (`panels/document.ts` <= 1934 righe se non ancora spezzato da `cornice-finestra` T2); `npm run typecheck` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): `relayoutChrome` non c'è nel registro degli editor.
 
 ---
 
@@ -1200,7 +1200,7 @@ Dal prototipo: `PLAN-ui/src/svg-barra.css` righe 2465–4734; `PLAN-ui/src/pdf.c
 Casi limite: tutte e 4 le varianti del tema (`light`/`dark` × `normal`/`high`); `forced-colors`; split stretto `418 px` con Libreria overlay e popup stile aperto; moto ridotto.
 Fatto quando: `npm run theme:generate && npm run theme:verify` verdi; `npx vitest run src/theme/scrittoio/anatomia.test.ts src/theme/scrittoio/gate.test.ts src/theme/scrittoio/recipe-cost.test.ts` verdi; `node .github/scripts/check-source-size.mjs` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): dipende dagli adattatori montati (T15–T17, T19).
 
 ---
 
@@ -1231,7 +1231,7 @@ Dal prototipo: matrice completa dei 6 editor in `PLAN-ui/fub-simulatore.html` e 
 Casi limite: porta dedicata (`--port=` >= 1451, mai 1431/1447/1448); nessun `backdrop-filter` e zero violazioni CSP su tutta la corsa; referto JSON dettagliato salvato in `bench/.output/barra-zero-overlap.json` in caso di fallimento (con le due classi sovrapposte e i rettangoli esatti).
 Fatto quando: `cd apps/client && npm run bench:barra-overlap -- --port=1455` (in coda) termina con 0 sovrapposizioni, 0 tagli, luminanza bianca verificata sulla Libreria in tema chiaro e 0 violazioni CSP; `npx vitest run src/barra-zero-overlap.e2e.test.ts` verde.
 Prova: `cd apps/client && npm run bench:barra-overlap -- --port=1455` (in coda) e `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): non ci sono `bench/barra-zero-overlap.mjs` né il suo e2e.
 
 ---
 
@@ -1254,7 +1254,7 @@ Dal prototipo: `PLAN-ui/fub-simulatore.html` (tutti i 6 editor, chiaro e scuro, 
 Casi limite: differenza spuria solo in tema scuro o a `760 px` (si corregge la causa, non si nasconde in eccezione); trappola di tastiera dentro `.fb7-library` o `.svb-cust` (deve uscire pulita con `Escape` restituendo il fuoco).
 Fatto quando: `bench:conformita -- --prototipo=cornice-barra`, `bench:animazioni -- --prototipo=cornice-barra`, `bench:a11y` e `bench:motion` tutti verdi con 0 voci `attende`; `git diff --exit-code bench/conformita/editor.json` verde.
 Prova: `scripts/check.sh` (in coda) + `cd apps/client && npm run bench:conformita -- --prototipo=cornice-barra && npm run bench:animazioni -- --prototipo=cornice-barra && npm run bench:a11y && npm run bench:motion`
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): dipende da T5 e T22.
 
 ---
 
@@ -1274,4 +1274,4 @@ Dal prototipo: nessuno (documentazione dello stato reale dell'app).
 Casi limite: una pagina prodotto che supera le 450 righe dopo l'aggiunta (si sposta la descrizione dettagliata in `docs/architecture/floating-bar.md` e si lascia un rimando breve di 2 righe); link relativi rotti (`check-doc-links.mjs`); pagina orfana (`check-doc-orphans.mjs`).
 Fatto quando: `node .github/scripts/check-doc-size.mjs && node .github/scripts/check-doc-links.mjs && node .github/scripts/check-doc-orphans.mjs && node .github/scripts/check-markdown-style.mjs && node .github/scripts/check-prose.mjs` tutti verdi con 0 avvisi; `scripts/check.sh --rapido` verde.
 Prova: `scripts/check.sh --rapido`
-Stato: [ ] da fare
+Stato: [ ] da fare (inventario del 2026-12-15, sul codice di `main`): non c'è `docs/architecture/floating-bar.md`.
