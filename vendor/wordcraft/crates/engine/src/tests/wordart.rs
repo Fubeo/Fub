@@ -198,7 +198,6 @@ fn dragging_a_line_end_moves_it_freely() {
     assert_eq!((a, b), ((400.0, 400.0), (400.0, 650.0)));
 }
 
-
 #[test]
 fn wordart_reflection_and_outline_none_options() {
     let mut s = Session::new(Document::new());

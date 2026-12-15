@@ -398,7 +398,6 @@ mod tests {
         assert!(!page_text(&mut s).contains("{ AUTHOR }"));
     }
 
-
     /// Editing a code changes the instruction and the result; lock keeps a result through updates;
     /// unlink turns the field into its text in one undo step; Alt+F1/Shift+F11 walk the fields.
     #[test]

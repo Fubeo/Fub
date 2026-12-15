@@ -4925,7 +4925,6 @@ fn header_and_footer_commands_change_the_section_of_the_header_the_caret_is_in()
     assert_eq!(s.doc.last_section.header, 40.0);
 }
 
-
 #[test]
 fn track_changes_and_accept() {
     let mut s = s();
@@ -6740,7 +6739,6 @@ fn toc_page_numbers_are_pageref_fields() {
     run(&mut s, "references.updateFields", json!({}));
     assert_eq!(text(&s), expected);
 }
-
 
 /// Headings numbered through a list carry their numbers, and the level's separator, into the
 /// TOC entries.
@@ -10332,7 +10330,6 @@ fn export_layout_follows_the_numeral_setting() {
     assert_ne!(glyph_ids(&s), western, "Hindi digits reach the printed layout");
 }
 
-
 /// Issue #67: View › Zoom steps. Zoom In/Out leave a fit mode and step 10% from the current zoom
 /// (the UI keeps `view.zoom` equal to the shown zoom while a fit mode is on), and never get stuck
 /// short of the 10%–500% limits.
@@ -10797,7 +10794,6 @@ fn a_save_that_cannot_keep_the_password_writes_nothing() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-
 #[test]
 fn changing_a_shape_drops_the_geometry_kept_from_a_file() {
     // An ODT custom shape keeps its geometry as read, to save back; made another shape, it isn't
@@ -11211,11 +11207,6 @@ fn document_grid_sets_lines_and_characters_in_one_undo_step() {
     assert_eq!(crate::cmd::page::sect(&s).doc_grid, None);
 }
 
-
-
-
-
-
 /// Kerning for fonts (`w:kern`) at the selection, for the Font dialog: the size it starts at, 0
 /// when off, null when the selected text differs.
 #[test]
@@ -11576,7 +11567,6 @@ fn word_xml_and_web_pages_saved_as_doc_open_by_content() {
         assert!(crate::io::open_bytes("other.doc", xml).is_err(), "{:?}", String::from_utf8_lossy(xml));
     }
 }
-
 
 /// #1384: File Explorer's New › Microsoft Word Document makes an empty, zero-byte .docx. It opens
 /// as a new blank document on the Normal template, and Save writes it back to that file instead
@@ -15106,7 +15096,6 @@ fn html_converted_to_docx_keeps_bold_headers_and_right_aligned_cells() {
     assert!(!left.contains(r#"<w:jc w:val="right"/>"#) && !left.contains("<w:b/>"), "{left}");
 }
 
-
 /// Shape Format › Shape Fill with transparency and gradients (#1500): each form sets the fill of
 /// every selected shape in one undo step; a colour alone keeps the transparency; hostile values
 /// are clamped; the old `{"color"}` form still works.
@@ -15712,7 +15701,6 @@ fn headless_ui_requests_stay_bounded() {
     assert!(size < 4 << 20, "queued {size} bytes");
 }
 
-
 /// The body's IME replacement epoch advances when the whole body is swapped (setText, Undo/Redo)
 /// and stays put for ordinary edits; an equation editing session cannot ride across a replacement.
 #[test]
@@ -16100,7 +16088,6 @@ fn caret_set_rejects_a_page_number_that_does_not_fit() {
     let r = s.run("caret.set", &json!({"page": 1u64 << 32, "x": 100.0, "y": 100.0}));
     assert!(matches!(r, Err(crate::CmdError::Params(_))), "page 2^32: {r:?}");
 }
-
 
 #[test]
 fn screen_text_smoothing_is_a_persistent_preference_not_document_formatting() {

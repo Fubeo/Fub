@@ -61,7 +61,6 @@ fn text_end_x(s: &mut Session, font: &str, text: &str) -> f32 {
     s.layout().caret_on(&Pos::body(0, text.len()), 0).unwrap().x
 }
 
-
 #[test]
 fn adding_a_font_never_changes_text_that_does_not_use_it() {
     const FAMILY: &str = "Metric Serif 4";

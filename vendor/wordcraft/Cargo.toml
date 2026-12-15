@@ -108,3 +108,16 @@ regex-automata = { version = "0.4", default-features = false, features = ["std",
 zeroize = "1.9.0"
 getrandom = "0.3"
 libc = "0.2"
+
+# I profili dei test dell'upstream: le dipendenze ottimizzate e il codice dei
+# crate a `opt-level = 1`. Alcuni test misurano il tempo (una parola lunga un
+# megabyte si impagina in meno di 15 s, `layout/src/tests.rs`) e senza questi
+# profili, su un runner a quattro core con mille test insieme, ci mettono il
+# doppio. Valgono solo qui: Fub compila questi crate con i profili suoi.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
