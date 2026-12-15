@@ -11,6 +11,12 @@
   padding: 5px;
   font-size: 13px;
 }
+/* Il `max-width` di 380 dei menu stringerebbe il cassetto (largo fino a 900) e
+   la testata e le colonne ne uscirebbero: il simulatore lo toglie ai suoi
+   fogli (`.context-menu.svz-float`, svg-v27.css 89). */
+.context-menu.draw-foglio.draw-cassetto {
+  max-width: none;
+}
 .draw-cassetto .svz-dh {
   padding: 2px 4px 8px 8px;
 }
