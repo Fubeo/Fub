@@ -28,7 +28,8 @@ const TASTO = { selezione: "v", rettangolo: "r", testo: "t", mano: "h" };
 /// accende la griglia.
 async function nelPrototipo(page, tasto) {
   await apriNelPrototipo(page, { spazio: "simple", modo: "modifica" });
-  await page.keyboard.press(tasto);
+  const accesa = tasto === "#" && (await page.evaluate((p) => document.querySelector(`${p} .svx-grid`) !== null, P));
+  if (!accesa) await page.keyboard.press(tasto);
   await page.waitForTimeout(300);
 }
 
@@ -41,7 +42,13 @@ async function nellApp(page, tasto) {
   await page.waitForSelector("#context-menu", { state: "hidden" });
   await page.locator(`${A} .draw-surface`).first().focus();
   await page.keyboard.press("Escape");
-  await page.keyboard.press(tasto);
+  // La griglia è un interruttore che si ricorda fra uno stato e l'altro: «#»
+  // solo se è spenta.
+  const accesa = tasto === "#" && (await page.evaluate((a) => {
+    const g = document.querySelector(`${a} .draw-grid`);
+    return g !== null && getComputedStyle(g).display !== "none";
+  }, A));
+  if (!accesa) await page.keyboard.press(tasto);
   await page.waitForTimeout(300);
 }
 
