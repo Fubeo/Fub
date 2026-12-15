@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DrawingToolState } from "../../../host/contract";
 import {
   CURSORE_DI_SERIE,
+  CURSORE_RUOTA,
   cursoreCss,
   cursoreDelloStrumento,
   motoreDelloStrumento,
@@ -22,6 +23,15 @@ describe("lo strumento del motore", () => {
     expect(cursoreCss("move")).toBe("move");
     expect(cursoreCss("inventato")).toBe(CURSORE_DI_SERIE);
     expect(cursoreCss("constructor")).toBe(CURSORE_DI_SERIE);
+  });
+
+  it("sulle zone che ruotano la freccia che gira del prototipo, coi ridimensionamenti del motore", () => {
+    expect(cursoreCss("rotate")).toBe(CURSORE_RUOTA);
+    expect(cursoreCss("rotate_toward_3")).toBe(CURSORE_RUOTA);
+    expect(CURSORE_RUOTA).toMatch(/^url\("data:image\/svg\+xml,.*"\) 12 12, grab$/);
+    expect(cursoreCss("resize_ne_sw")).toBe("nesw-resize");
+    expect(cursoreCss("resize_h")).toBe("ew-resize");
+    expect(cursoreCss("selection_copy")).toBe("copy");
   });
 
   it("lo stato dell'ultimo esito resta per lo strumento, e il gesto dopo lo legge", () => {

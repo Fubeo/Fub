@@ -405,6 +405,18 @@ describe("la cornice di trasformazione", () => {
     expect(transformOf(A)).toBe("matrix(1.33 0 0 1 -33 0)");
   });
 
+  it("mentre si sposta la scelta il cursore è quello che sposta, e al rilascio torna", () => {
+    selecting(ONE, [A]);
+    const target = surface();
+    target.dispatchEvent(pointer("pointerdown", { ...MOUSE, button: 0, buttons: 1, pressure: 0.5, clientX: 150, clientY: 125, timeStamp: (banco.clock += 8) }));
+    expect(target.dataset.grip).toBeUndefined();
+    target.dispatchEvent(pointer("pointermove", { ...MOUSE, button: -1, buttons: 1, pressure: 0.5, clientX: 170, clientY: 125, timeStamp: (banco.clock += 8) }));
+    expect(target.dataset.grip).toBe("move");
+    target.dispatchEvent(pointer("pointerup", { ...MOUSE, button: 0, buttons: 0, pressure: 0, clientX: 170, clientY: 125, timeStamp: (banco.clock += 8) }));
+    expect(target.dataset.grip).toBeUndefined();
+    expect(transformOf(A)).toBe("matrix(1 0 0 1 20 0)");
+  });
+
   it("una linea dritta ha solo le maniglie lungo di sé, e si allunga col suo contorno", () => {
     const LINE = doc(`${LAYER}<line id="${A}" x1="100" y1="100" x2="200" y2="100" stroke="#000000" stroke-width="2"/></g>`);
     selecting(LINE, [A]);
