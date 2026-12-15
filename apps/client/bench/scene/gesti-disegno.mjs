@@ -91,15 +91,27 @@ export async function rigaSceltaInVista(page) {
   // da dove l'app l'aveva lasciata, la riga finiva in cima o in fondo a
   // seconda di quando l'app l'aveva portata in vista (`disegno-tavolozza`,
   // rossa su `main` il 15/12): partendo dalla cima la posa è sempre la stessa.
+  //
+  // «In cima» vale per ogni scorrimento fra la riga e il corpo del pannello
+  // Livelli, compreso: l'elenco (`.draw-objects-scroll`) spesso non scorre,
+  // perché è il corpo basso del pannello (`.surface-panel-body`, 46 pixel nel
+  // Completo a 1280) a scorrerlo tutto. Riportando in cima solo il primo, il
+  // corpo restava dove l'app l'aveva lasciato e la riga si posava a due altezze
+  // (in fondo al corpo, o 10 pixel più su col corpo a fine corsa:
+  // `disegno-menu`, `disegno-tavolozza`, su 9 rami il 15/12).
   await page.evaluate(() => {
     const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
     const row = tree?.querySelector('[aria-selected="true"]');
     if (!row) return;
-    // Solo l'elenco: il pannello attorno resta dove la scena l'ha portato.
+    // Solo l'elenco e il corpo del suo pannello: la colonna attorno resta dove
+    // la scena l'ha portata.
+    const corpo = row.closest(".surface-panel-body");
     for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
-      if (!/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
-      el.scrollTop = 0;
-      break;
+      if (/auto|scroll/.test(getComputedStyle(el).overflowY)) {
+        el.scrollTop = 0;
+        if (corpo === null) break;
+      }
+      if (el === corpo) break;
     }
     row.scrollIntoView({ block: "nearest", behavior: "instant" });
     for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
