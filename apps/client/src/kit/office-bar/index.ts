@@ -1,5 +1,6 @@
 // Punto d'ingresso pubblico del vassoio comune d'ufficio (`kit/office-bar/`, Piano 7 T9).
 export { OF_FILL, OF_INK, OF_MARK, ofNight, type OfficeSwatch } from "./palettes";
+export { OFFICE_ICONS, ensureOfficeIcons } from "./icons";
 export { officeText } from "./strings";
 export {
   createOfficeFindRow,
@@ -9,6 +10,7 @@ export {
 } from "./find-row";
 export {
   createOfficeZoomBox,
+  officeZoom,
   type OfficeZoomBoxHandle,
   type OfficeZoomBoxOptions,
   type OfficeZoomFitChoice,
@@ -23,3 +25,6 @@ export {
   type OfficeItemSpec,
   type OfficeSectionSpec,
 } from "./bar";
+export { officePop, officePopNow, officePopOff, type OfficePopOptions } from "./popover";
+export { officeIcon, officeList, type OfficeListEntry, type OfficeListItem, type OfficeListOptions } from "./list";
+export { officeColors, type OfficeColorsOptions } from "./colors";
