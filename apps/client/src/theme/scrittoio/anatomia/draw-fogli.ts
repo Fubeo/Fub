@@ -17,6 +17,7 @@ export const DRAW_FOGLI: PartAnatomy = {
         "svz-cols",
         "svz-cur",
         "settings-btn",
+        "context-menu",
         "draw-foglio",
         "draw-foglio-esce",
         "draw-ricerca",

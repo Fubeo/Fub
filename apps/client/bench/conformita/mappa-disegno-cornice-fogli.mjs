@@ -37,6 +37,8 @@ async function cercaNelPrototipo(page) {
 async function vuotaNellApp(page) {
   await page.fill(`${AF} .svz-sr input`, "");
   await page.waitForFunction((af) => document.querySelector(`${af} .svz-chips`)?.childElementCount === 0, AF);
+  // Le sezioni «Per questa scelta» e «Di recente» si ridisegnano dopo i filtri.
+  await page.waitForSelector(`${AF} .svz-res button[role=option]`, { timeout: 5000 });
 }
 
 /// Il «+» (`svxMorePop`): in tutti e due dalla banda, Viste › «Passo della griglia e altro…».

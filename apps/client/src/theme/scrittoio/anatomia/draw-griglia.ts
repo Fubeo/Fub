@@ -9,6 +9,7 @@ export const DRAW_GRIGLIA: PartAnatomy = {
       name: "draw-griglia",
       states: SELECTABLE,
       hooks: [
+        "context-menu",
         "draw-foglio",
         "draw-piu-foglio",
         "draw-piu",

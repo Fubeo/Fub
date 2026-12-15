@@ -26230,6 +26230,11 @@ button.draw-banda-b:hover {
 
 /* La ricerca Ctrl+/ (Piano 8 T10, `svzSearch`): le regole del simulatore, tali e quali
    (`overlays.css` 3–22 per le righe del foglio, `svg-v27.css` 89–97, 99–104, 107–109, 141–142). */
+/* Il `max-width` di 380 dei menu taglierebbe i 440 di `.svz-search`: il simulatore lo
+   toglie ai suoi fogli (`.context-menu.svz-float`, svg-v27.css 89); qui resta il bordo. */
+.context-menu.draw-foglio.draw-ricerca {
+  max-width: calc(100% - 16px);
+}
 .draw-foglio.draw-ricerca {
   padding: 5px;
   font-size: 13px;
@@ -26447,10 +26452,10 @@ button.draw-banda-b:hover {
 
 /* Il foglio Spazio di lavoro, griglia e guide (Piano 8 T10, `svg-modi.css` 73–92). */
 
-/* `.context-menu` e `.setting-step` vengono dopo nella pelle e, con un selettore solo,
+/* `.context-menu:not(.menu-editor)` e `.setting-step` vengono dopo nella pelle e
  * vincerebbero (12 px d'angolo e niente margine, il passo delle impostazioni): la coppia
  * di classi tiene le misure di `.pdk-pop.svx-more` e di `.set-step` del simulatore. */
-.draw-foglio.draw-piu-foglio {
+.context-menu.draw-foglio.draw-piu-foglio {
   padding: 10px;
   border-radius: 13px;
 }
@@ -26460,6 +26465,7 @@ button.draw-banda-b:hover {
   padding: 0;
   border-radius: 8px;
   background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 .draw-piu {
   gap: 4px;

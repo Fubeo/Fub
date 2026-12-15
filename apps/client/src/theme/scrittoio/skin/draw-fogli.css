@@ -144,6 +144,11 @@
 
 /* La ricerca Ctrl+/ (Piano 8 T10, `svzSearch`): le regole del simulatore, tali e quali
    (`overlays.css` 3–22 per le righe del foglio, `svg-v27.css` 89–97, 99–104, 107–109, 141–142). */
+/* Il `max-width` di 380 dei menu taglierebbe i 440 di `.svz-search`: il simulatore lo
+   toglie ai suoi fogli (`.context-menu.svz-float`, svg-v27.css 89); qui resta il bordo. */
+.context-menu.draw-foglio.draw-ricerca {
+  max-width: calc(100% - 16px);
+}
 .draw-foglio.draw-ricerca {
   padding: 5px;
   font-size: 13px;
