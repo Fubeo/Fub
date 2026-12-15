@@ -728,7 +728,20 @@ export async function openSaturaFinestra(page) {
 export async function sceltaEllisse(page) {
   const forma = await page.locator(".draw-editor .draw-surface ellipse[data-scene-id]").first().boundingBox();
   if (!forma) throw new Error("l'ellisse del disegno non c'è");
-  await page.mouse.click(forma.x + forma.width / 2, forma.y + forma.height / 2);
+  // Il centro, o il primo punto dentro l'ellisse che niente copre: a 800 px
+  // una barra che galleggia può stare sopra il centro, e il clic andava a lei.
+  const punto = await page.evaluate(({ x, y, width, height }) => {
+    const ellisse = document.querySelector(".draw-editor .draw-surface ellipse[data-scene-id]");
+    const prove = [[0, 0], [0, -0.25], [0, 0.25], [-0.25, 0], [0.25, 0]];
+    for (const [dx, dy] of prove) {
+      const px = x + width / 2 + dx * width;
+      const py = y + height / 2 + dy * height;
+      const sotto = document.elementFromPoint(px, py);
+      if (sotto !== null && (sotto === ellisse || sotto.closest(".draw-surface") !== null)) return [px, py];
+    }
+    return [x + width / 2, y + height / 2];
+  }, forma);
+  await page.mouse.click(punto[0], punto[1]);
   await mouseFuori(page);
 }
 
