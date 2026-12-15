@@ -1,7 +1,7 @@
 // La mappa di conformità della scheda del colore (T16 del piano
 // `piano/cornice-disegno`): `.svz-float.svc` del simulatore contro
 // `.draw-colore-foglio` dell'app, aperta da «Altri colori» della fila delle
-// opzioni. Nel Semplice con la Penna, chiusa e col «Colore a piacere» aperto;
+// opzioni nel Semplice e dal campione «Riempimento e contorno» nel Completo. Nel Semplice con la Penna, chiusa e col «Colore a piacere» aperto;
 // nel Completo col Rettangolo, con le schede Riempimento e Contorno, il tipo e
 // il piede. L'animazione: la pastiglia che scorre da Riempimento a Contorno.
 //
@@ -23,7 +23,11 @@ async function schedaNelPrototipo(page, spazio, piacere = false) {
   await apriNelPrototipo(page, { spazio: SPAZIO[spazio], modo: "modifica" });
   await page.keyboard.press(TASTO[spazio]);
   await page.waitForSelector(`${P} .svz-opts:not([hidden])`, { timeout: 10000 });
-  await page.click(`${P} .svz-opts [data-svzo="pal"]`);
+  // Nel Semplice da «Altri colori» della fila (`svg-v27.js` 614); nel Completo la
+  // fila non lo ha e la scheda si apre dal campione «Riempimento e contorno» della
+  // barra (`svg-v27.js` 195).
+  if (spazio === "semplice") await page.click(`${P} .svz-opts [data-svzo="pal"]`);
+  else await page.locator(`${P} [data-svz="fs"]`).first().click();
   await page.waitForSelector(".svz-float.svc", { timeout: 10000 });
   if (piacere) {
     await page.click('.svc [data-svc="free"]');
@@ -44,7 +48,8 @@ async function schedaNellApp(page, spazio, piacere = false) {
   await page.keyboard.press("Escape");
   await page.keyboard.press(TASTO[spazio]);
   await page.waitForSelector(`${A} .draw-opzioni:not([hidden])`, { timeout: 10000 });
-  await page.click(`${A} .draw-opzioni .draw-opzioni-more`);
+  if (spazio === "semplice") await page.click(`${A} .draw-opzioni .draw-opzioni-more`);
+  else await page.locator(`${A} button:has(> .svz-fs-f), ${A} button:has(.svz-fs-f)`).first().click();
   await page.waitForSelector(".draw-colore-foglio", { timeout: 10000 });
   if (piacere) {
     await page.click(".draw-colore-foglio .kit-color-free-toggle");
