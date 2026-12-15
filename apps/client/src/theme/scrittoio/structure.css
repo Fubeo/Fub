@@ -9047,6 +9047,13 @@ body[data-context-menu] > .toast-stack {
   min-height: 44px;
   font-variant-numeric: tabular-nums;
 }
+/* Col puntatore fine il campo è alto come quelli del prototipo (`.svd-in`,
+   30 px); col dito resta il bersaglio da 44. */
+@media (pointer: fine) {
+  .draw-properties-input {
+    min-height: 30px;
+  }
+}
 textarea.draw-properties-input {
   resize: vertical;
 }

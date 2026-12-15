@@ -24398,11 +24398,16 @@ button.draw-isolation-crumb:hover {
 .draw-properties-lead {
   padding: var(--space-2) var(--space-4) 0;
 }
+/* Chi è scelto come la testata del Design del prototipo (`.svd-head`): il
+   nome a 13,5 px e peso 600, il tipo piccolo in grigio. */
 .draw-properties-title {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
+  font-size: 13.5px;
+  font-weight: 600;
 }
-.draw-properties-subject,
+.draw-properties-subject {
+  color: var(--muted);
+  font-size: 12px;
+}
 .draw-properties-unit,
 .draw-properties-note {
   color: var(--muted);
@@ -24422,29 +24427,51 @@ button.draw-isolation-crumb:hover {
   color: var(--muted);
   transition: transform var(--duration-fast) var(--ease);
 }
+/* I campi come quelli del Design del prototipo (`.svd-grid`, `.svd-f`,
+   `.svd-in`): la griglia fitta, il nome sopra in grigio e piccolo, il campo
+   su un fondo appena più scuro con un filo dentro, che al fuoco diventa
+   d'accento. */
 .draw-properties-body {
-  gap: var(--space-3) var(--space-2);
-  padding: var(--space-1) var(--space-4) var(--space-4);
+  gap: 8px;
+  padding: 2px 8px 8px;
 }
 .draw-properties-field {
-  gap: var(--space-1);
+  gap: 4px;
 }
 .draw-properties-label {
-  color: var(--text);
-  font-size: var(--text-sm);
+  padding-inline-start: 2px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .draw-properties-number,
 .draw-properties-paint {
   gap: var(--space-2);
 }
 .draw-properties-input {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  outline: 0;
+  background: var(--sheet-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: 13px/20px var(--font-ui);
+  transition: background var(--duration-state) var(--ease), box-shadow var(--duration-state) var(--ease);
+}
+.draw-properties-input:hover {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.draw-properties-input:focus {
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.draw-properties-input::placeholder {
+  color: var(--muted);
 }
 .draw-properties-input[readonly] {
-  border-style: dashed;
-  background: transparent;
+  padding-inline: 2px;
+  background: none;
+  box-shadow: none;
   color: var(--muted);
 }
 /* Il campo a menu ha la faccia di un campo: il filo, il fondo e il testo
