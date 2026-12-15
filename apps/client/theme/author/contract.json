@@ -2308,6 +2308,8 @@
     "draw-radial-keep",
     "draw-radial-bub",
     "draw-radial-bloom",
+    "draw-radial-hw-keep",
+    "draw-radial-pulse",
     "draw-radial-flash",
     "draw-design-testa-h",
     "draw-design-testa-b",
@@ -6077,6 +6079,8 @@
     "draw-radial-keep": "cornice",
     "draw-radial-bub": "cornice",
     "draw-radial-bloom": "cornice",
+    "draw-radial-hw-keep": "cornice",
+    "draw-radial-pulse": "cornice",
     "draw-radial-flash": "cornice",
     "draw-design-testa-h": "cornice",
     "draw-design-testa-b": "cornice",
@@ -13327,6 +13331,8 @@
         "draw-radial-keep",
         "draw-radial-bub",
         "draw-radial-bloom",
+        "draw-radial-hw-keep",
+        "draw-radial-pulse",
         "draw-radial-flash"
       ],
       "states": [
@@ -18703,7 +18709,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3767,
+    "hooks": 3769,
     "state_names": 7,
     "assigned_states": 1513,
     "components": 454,

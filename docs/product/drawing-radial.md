@@ -97,5 +97,16 @@ restringe appena e svanisce senza intercettare i clic sul foglio; aprendo di
 nuovo il menu subito, quello precedente sparisce all'istante senza lasciare
 copie sullo schermo.
 
+Scegliendo una voce, lo spicchio diventa una bolla col colore della voce (o
+dell'accento, se non è un colore): corre fuori di qualche pixel nel suo verso, si
+allunga mentre corre e si schiaccia tornando, e dopo 200 ms scoppia. Lo sfondo
+dello spicchio sparisce in 90 ms, il resto del menu svanisce in 80 ms
+allargandosi appena, e al posto del menu una pillola dice che cosa è successo
+(per esempio «Penna» o «Rosso · contorno»), poi se ne va dopo 600 ms. Una voce
+che lascia il menu aperto, come lo spessore sull'arco di destra, invece batte:
+si gonfia e un piccolo bagliore si allarga dietro di lei. Se il disegno si
+chiude mentre la bolla o la pillola sono ancora in volo, spariscono con lui.
+
 Con il movimento ridotto del sistema o delle impostazioni non ci sono molle,
-scala né immagini in uscita: il menu compare e sparisce subito.
+scala né immagini in uscita: il menu compare e sparisce subito, la scelta non ha
+bolla né battito, e la pillola compare ferma e se ne va.

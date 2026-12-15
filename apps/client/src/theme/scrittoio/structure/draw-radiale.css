@@ -120,7 +120,19 @@
   display: flex;
   align-items: center;
   white-space: nowrap;
-  transform: translate(-50%, -50%);
+  /* `translate` come `.svr-flash`: la molla d'entrata usa `transform` da sola. */
+  translate: -50% -50%;
+  pointer-events: none;
+}
+/* Il bagliore del battito (`svrPulse` + `svrBloom`), dietro la voce che resta aperta. */
+.draw-radial-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: calc(var(--r, 14px) * 2);
+  height: calc(var(--r, 14px) * 2);
+  border-radius: 50%;
   pointer-events: none;
 }
 
