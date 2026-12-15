@@ -25844,7 +25844,8 @@ button.draw-banda-b:hover {
 .draw-opzioni {
   gap: 6px;
   padding: 4px 8px 4px 12px;
-  border-radius: var(--radius-lg, 14px);
+  /* 14 px di `.svz-opts` (svg-v27.css 40): il `--radius-lg` del tema è 12. */
+  border-radius: 14px;
   background: var(--sheet);
   box-shadow: var(--shadow-pop, var(--shadow-3));
 }
@@ -25958,6 +25959,11 @@ button.draw-banda-b:hover {
 /* La scheda dello spessore versione A (`svg-v27.css` 58–86). */
 .draw-spessore-foglio {
   padding: 8px;
+}
+/* 13 px come `.svz-wpop` del simulatore: `.context-menu:not(.menu-editor)` viene dopo e,
+   a pari peso, darebbe gli angoli dei menu (12 px). */
+.context-menu.draw-foglio.draw-spessore-foglio {
+  border-radius: 13px;
 }
 .draw-spessore {
   gap: 6px;

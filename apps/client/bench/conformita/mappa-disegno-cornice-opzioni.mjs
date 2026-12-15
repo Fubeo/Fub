@@ -29,7 +29,8 @@ async function filaNelPrototipo(page, quale) {
 }
 
 /// L'app nel Semplice (dalla banda, come la mappa del radiale), lo strumento
-/// dal suo tasto col fuoco sul foglio.
+/// dal suo tasto col fuoco sul foglio. Con la barra fluttuante (`draw-barra`), che
+/// l'app dà di serie e il simulatore mostra: con la colonna la fila sta in alto.
 async function filaNellApp(page, quale) {
   await page.waitForSelector('.draw-banda:not([hidden]) [data-banda="space"]');
   await page.click('.draw-banda [data-banda="space"]');
@@ -60,7 +61,7 @@ async function schedaNellApp(page) {
 const vista = (quale) => ({
   stati: TUTTI,
   prototipo: { prepara: (page) => filaNelPrototipo(page, quale) },
-  app: { scena: "draw-open", prepara: (page) => filaNellApp(page, quale) },
+  app: { scena: "draw-barra", prepara: (page) => filaNellApp(page, quale) },
 });
 
 export const VISTE = {
@@ -70,7 +71,7 @@ export const VISTE = {
   scheda: {
     stati: TUTTI,
     prototipo: { prepara: schedaNelPrototipo },
-    app: { scena: "draw-open", prepara: schedaNellApp },
+    app: { scena: "draw-barra", prepara: schedaNellApp },
   },
 };
 
@@ -153,7 +154,7 @@ export const ANIMAZIONI = [
       attende: ".svz-wpop",
     },
     app: {
-      scena: "draw-open",
+      scena: "draw-barra",
       prepara: (page) => filaNellApp(page, "penna"),
       gesto: (page) => page.click(`${A} .draw-opzioni .draw-opzioni-wbtn`),
       attende: ".draw-spessore-foglio",
