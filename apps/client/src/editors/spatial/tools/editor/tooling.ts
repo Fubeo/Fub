@@ -16,7 +16,7 @@ import { SceneIndex, type Unit } from "../hit";
 import { COVER_COLOR, customColor, DEFAULT_COLOR, HIGHLIGHTER_COLOR, RECENT_COLORS, swatchOf } from "../palette";
 import { toolAfter, toolsOf, type Feature, type ToolId } from "../registry";
 import { currentShapes } from "../../preferences";
-import { inviaOpzioneFormaSemplice, preparaStrumentoSemplice, strumentoRichiedeMotore } from "../../motore/strumenti-semplice";
+import { inviaOpzioneFormaSemplice, preparaStrumentoSemplice, strumentoRichiedeMotore, strumentoSempliceDisponibile } from "../../motore/strumenti-semplice";
 import type { EditorContext } from "./context";
 import { layerRefusal, layerTitle } from "./helpers";
 import type { DrawStyle } from "./types";
@@ -89,6 +89,11 @@ export function installTooling(ctx: EditorContext): void {
 
   function setTool(id: ToolId): void {
     if (!ctx.tools.some((spec) => spec.id === id)) return;
+    // Le forme del Semplice che fa solo il motore: senza motore restano spente, e lo si dice.
+    if (!strumentoSempliceDisponibile(id, ctx.options.motore)) {
+      announce(t("draw.tool.off", { tool: t(toolLabel(id)), reason: t("draw.reason.needs_engine") }));
+      return;
+    }
     if (id !== ctx.tool) {
       cancelGesture();
       ctx.lastSimpleMove.clear();

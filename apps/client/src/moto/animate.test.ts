@@ -71,6 +71,32 @@ describe("i fotogrammi chiave", () => {
     expect(driver.plays[1].keyframes[0]).toEqual({ transform: "translate(0px, 12px)" });
   });
 
+  it("con `fadeRate` l'opacità arriva prima e poi resta piena", () => {
+    animate(el, { from: { opacity: 0, x: 14 }, spring: "snap", fadeRate: 1.4 });
+    const frames = driver.plays[0].keyframes;
+    const other = document.createElement("div");
+    animate(other, { from: { opacity: 0, x: 14 }, spring: "snap" });
+    const plain = driver.plays[1].keyframes;
+    expect(frames.length).toBe(plain.length);
+    // Il primo fotogramma è uguale; a un quarto della corsa l'opacità è più avanti.
+    expect(frames[0].opacity).toBe(0);
+    const quarter = Math.floor(frames.length / 4);
+    expect(Number(frames[quarter].opacity)).toBeGreaterThan(Number(plain[quarter].opacity));
+    expect(frames[quarter].transform).toBe(plain[quarter].transform);
+    // Dove la molla supera 1/1.4 l'opacità è già piena, e non torna giù.
+    const full = frames.findIndex((frame) => frame.opacity === 1);
+    expect(full).toBeGreaterThan(0);
+    expect(full).toBeLessThan(quarter * 2);
+    for (const frame of frames.slice(full)) expect(frame.opacity).toBe(1);
+  });
+
+  it("una corsa a tempo ignora `fadeRate`: l'opacità segue la sua curva", () => {
+    animate(el, { from: { opacity: 0, y: 8 }, duration: 200, fadeRate: 1.6 });
+    const other = document.createElement("div");
+    animate(other, { from: { opacity: 0, y: 8 }, duration: 200 });
+    expect(driver.plays[0].keyframes).toEqual(driver.plays[1].keyframes);
+  });
+
   it("una molla è campionata, mai una `linear()`", () => {
     animate(el, { from: { x: 40 }, spring: "jelly" });
     const { timing, keyframes } = driver.plays[0];

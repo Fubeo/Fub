@@ -59,6 +59,7 @@ export const FLOATING_BAR: PartAnatomy = {
         "svb-util",
         "svb-util-custom",
         "svv-cam",
+        "svv-split",
         "svz-fs-f",
         "svz-fs-s",
       ],

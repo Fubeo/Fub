@@ -414,7 +414,7 @@ pub(super) fn scrivi_colore(r: &Riferimenti, p: Option<&Paint>) -> Result<String
 /// L'`Elem` comune di un oggetto nuovo, nello spazio del genitore (`locale`
 /// porta dal documento del motore lì): `rect`, `ellipse` e `line` quando la
 /// forma lo è ancora dopo il passaggio, altrimenti `path`.
-pub(super) fn elem(
+pub(crate) fn elem(
     n: &Node,
     locale: Affine,
     r: &Riferimenti,
@@ -536,12 +536,27 @@ pub(super) fn scrivi_aspetto(
     if tag != "line" || !matches!(fill, None | Some(Paint::None)) {
         attrs.insert("fill".into(), json!(scrivi_colore(r, fill)?));
     }
+    // L'opacità di uno strato, come la scrive l'esportazione del motore:
+    // soltanto sotto 1, e soltanto se lo strato dipinge (la «Tinta» di una
+    // forma nuova è un riempimento a 0,14).
+    let opacita = crate::gesti::forme::opacita_scritta;
+    if let Some(o) = n
+        .appearance
+        .fill()
+        .filter(|f| !matches!(f.paint, Paint::None))
+        .and_then(|f| opacita(f.opacity))
+    {
+        attrs.insert("fill-opacity".into(), o);
+    }
     if let Some(s) = n
         .appearance
         .stroke()
         .filter(|s| !matches!(s.paint, Paint::None))
     {
         attrs.insert("stroke".into(), json!(scrivi_colore(r, Some(&s.paint))?));
+        if let Some(o) = opacita(s.opacity) {
+            attrs.insert("stroke-opacity".into(), o);
+        }
         let scala = locale.determinant().abs().sqrt();
         attrs.insert("stroke-width".into(), json!(g2(s.width * scala)));
         match s.cap {

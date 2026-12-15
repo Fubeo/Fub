@@ -6,6 +6,7 @@
 // - `showRadialFlash`: pillola al centro dopo 60 ms che sbiadisce a 600 ms;
 // - `animateRadialPulse`: piccolo rimbalzo a gelatina sulle voci che tengono aperto il menu.
 
+import { animate } from "../../../moto/animate";
 import { reducedMotion } from "../../../theme/reduced-motion";
 import type { Lifetime } from "../../../ui/lifetime";
 import { SVR_EASE_IN, SVR_EXPO, SVR_FAST, svrF, svrPos, svrRad } from "./radial-forma";
@@ -83,6 +84,8 @@ export interface PickedAnimationOptions {
   readonly isColorItem?: boolean;
   readonly glyph?: Element | null;
   readonly lifetime?: Lifetime;
+  /// Lo sfondo dello spicchio scelto (`.draw-radial-hw`), che svanisce in 90 ms.
+  readonly tile?: SVGElement | null;
 }
 
 /// La bolla che schizza lungo l'angolo, rimbalza a gelatina e scoppia a 200 ms (`svrPicked`).
@@ -117,6 +120,15 @@ export function animateRadialPicked(opts: PickedAnimationOptions): () => void {
   const bub = doc.createElementNS(SVG_NS, "circle");
   bub.setAttribute("class", "draw-radial-bub");
   bub.setAttribute("r", String(opts.outer ? 12.5 : 17));
+
+  // Lo sfondo dello spicchio scelto (`.svr-keep .svr-hw`): resta col colore della scelta e
+  // sparisce in 90 ms, mentre la bolla parte (`svrPicked`).
+  const tile = opts.tile ? (opts.tile.cloneNode(true) as SVGElement) : null;
+  if (tile) {
+    tile.removeAttribute("id");
+    tile.setAttribute("class", "draw-radial-hw draw-radial-hw-keep");
+    svg.append(tile);
+  }
 
   const rp = doc.createElementNS(SVG_NS, "g");
   if (opts.glyph) {
@@ -164,6 +176,7 @@ export function animateRadialPicked(opts: PickedAnimationOptions): () => void {
       ],
       { duration: 220, easing: SVR_EXPO, fill: "both" },
     ),
+    tile ? safeAnimate(tile, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: SVR_FAST, fill: "both" }) : null,
   ];
 
   let cleaned = false;
@@ -185,11 +198,13 @@ export function animateRadialCloseGhost(
   ringEl: HTMLElement,
   host: HTMLElement,
   chosenSelector: string | null,
+  lifetime?: Lifetime,
 ): () => void {
   if (reducedMotion()) return () => {};
   const ghost = ringEl.cloneNode(true) as HTMLElement;
   ghost.classList.add("draw-radial-ghost");
   (ghost as HTMLElement & { inert: boolean }).inert = true;
+  ghost.setAttribute("inert", "");
   ghost.setAttribute("aria-hidden", "true");
   ghost.removeAttribute("role");
   ghost.removeAttribute("id");
@@ -204,15 +219,16 @@ export function animateRadialCloseGhost(
   host.append(ghost);
 
   const duration = chosenSelector ? 80 : 120;
+  // Con una scelta l'immagine svanisce con `SVR_FAST` e si allarga con `SVR_EXPO`
+  // (`svrClose`: opacità e scala sono due animazioni con due curve). Nel simulatore si
+  // allarga `.svr-ring`, che non contiene la pillola; nell'app gli archi di fuori e la
+  // pillola stanno nello stesso strato dell'anello (`draw-radial-at draw-radial-ring`),
+  // quindi si allarga tutto lo strato: la pillola è già trasparente a metà dei suoi 80 ms.
+  const ringAnim = chosenSelector
+    ? safeAnimate(ghost, [{ transform: "scale(1)" }, { transform: "scale(1.1)" }], { duration: 80, easing: SVR_EXPO, fill: "both" })
+    : null;
   const anim = chosenSelector
-    ? safeAnimate(
-        ghost,
-        [
-          { opacity: 1, transform: "scale(1)" },
-          { opacity: 0, transform: "scale(1.1)" },
-        ],
-        { duration: 80, easing: SVR_EXPO, fill: "both" },
-      )
+    ? safeAnimate(ghost, [{ opacity: 1 }, { opacity: 0 }], { duration: 80, easing: SVR_FAST, fill: "both" })
     : safeAnimate(
         ghost,
         [
@@ -228,10 +244,12 @@ export function animateRadialCloseGhost(
     removed = true;
     clearTimeout(timer);
     anim?.cancel();
+    ringAnim?.cancel();
     ghost.remove();
   };
   const timer = setTimeout(cleanup, duration + 30);
   anim?.finished?.then(cleanup, cleanup);
+  lifetime?.add(cleanup);
   return cleanup;
 }
 
@@ -242,6 +260,7 @@ export function showRadialFlash(
   detail: string,
   cx: number,
   cy: number,
+  lifetime?: Lifetime,
 ): () => void {
   const doc = host.ownerDocument;
   const el = doc.createElement("div");
@@ -258,21 +277,10 @@ export function showRadialFlash(
   host.append(el);
 
   const reduced = reducedMotion();
-  let enterAnim: Animation | null = null;
   let exitAnim: Animation | null = null;
-
-  if (reduced) {
-    el.style.opacity = "1";
-  } else {
-    enterAnim = safeAnimate(
-      el,
-      [
-        { opacity: 0, transform: "translate(-50%, calc(-50% + 4px))" },
-        { opacity: 1, transform: "translate(-50%, -50%)" },
-      ],
-      { duration: 160, delay: 60, easing: SVR_EXPO, fill: "both" },
-    );
-  }
+  // Sale di 4 px con la molla «snap» dopo 60 ms (`svrFlash`); col moto ridotto compare e basta.
+  // Il centro sta in `translate` (struttura), così la molla usa `transform` da sola.
+  const enter = reduced ? null : animate(el, { from: { opacity: 0, y: 4 }, spring: "snap", delay: 60 });
 
   let done = false;
   const cleanup = () => {
@@ -280,10 +288,11 @@ export function showRadialFlash(
     done = true;
     clearTimeout(fadeTimer);
     clearTimeout(removeTimer);
-    enterAnim?.cancel();
+    enter?.cancel();
     exitAnim?.cancel();
     el.remove();
   };
+  lifetime?.add(cleanup);
 
   let removeTimer: ReturnType<typeof setTimeout> | undefined;
   const fadeTimer = setTimeout(() => {
@@ -304,15 +313,44 @@ export function showRadialFlash(
 }
 
 /// Piccolo rimbalzo a gelatina per le voci che tengono aperto il radiale (`svrPulse`, 420 ms).
-export function animateRadialPulse(target: Element): () => void {
+/// Col battito, il bagliore piccolo dietro la voce (`svrPulse` + `svrBloom`): da 0,45 a 1,35 in
+/// 300 ms, raggio 14 (11 sull'arco di fuori).
+export function animateRadialPulse(target: Element, outer = false): () => void {
   if (reducedMotion()) return () => {};
   const frames = gelatina(420).map((s) => ({
     offset: s.t,
     transform: `scale(${(0.8 + 0.2 * s.x).toFixed(3)})`,
   }));
   const anim = safeAnimate(target, frames, { duration: 420, easing: "linear" });
+  const doc = target.ownerDocument;
+  const halo = doc.createElement("span");
+  halo.className = "draw-radial-pulse";
+  halo.setAttribute("aria-hidden", "true");
+  halo.style.setProperty("--r", `${outer ? 11 : 14}px`);
+  target.prepend(halo);
+  const glow = safeAnimate(
+    halo,
+    [
+      { transform: "translate(-50%, -50%) scale(0.45)", opacity: 0.28 },
+      { transform: "translate(-50%, -50%) scale(1.35)", opacity: 0 },
+    ],
+    { duration: 300, easing: SVR_EXPO, fill: "both" },
+  );
+  let gone = false;
+  const drop = (): void => {
+    if (gone) return;
+    gone = true;
+    halo.remove();
+  };
+  // Senza Web Animations il bagliore se ne va col suo timer, che la chiusura spegne.
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  if (glow?.finished) glow.finished.then(drop, drop);
+  else timer = setTimeout(drop, 300);
   return () => {
+    if (timer !== null) clearTimeout(timer);
     anim?.cancel();
+    glow?.cancel();
+    drop();
   };
 }
 

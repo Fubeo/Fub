@@ -15,7 +15,6 @@ export const FLOATING_BAR_V71: PartAnatomy = {
         "exv",
         "exv-bar",
         "exv-body",
-        "draw-opzioni",
         "fav-add",
         "fb7-ebtn",
         "fb7-edit-acts",

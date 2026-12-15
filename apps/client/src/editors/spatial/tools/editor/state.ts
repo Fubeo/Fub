@@ -44,7 +44,8 @@ import type { DrawSheet } from "../editor";
 import { cellaLivello, type CellaLivello, type LivelloScelto } from "../../livello-corrente";
 import type { EditorContext } from "./context";
 import { checkedGrid } from "./helpers";
-import { createSimpleMoveTracker, type MoveHintHandle, type SimpleMoveTracker } from "./sposta-copia";
+import type { MoveHintHandle } from "./sposta-avviso";
+import { createSimpleMoveTracker, type SimpleMoveTracker } from "./sposta-copia";
 import type { DrawPaperController } from "./carta";
 import type { EmptySheetInviteHandle } from "./foglio-vuoto";
 import type { BarrettaHandle } from "./barretta";
@@ -102,6 +103,8 @@ export interface StateContext {
   degrees: Intl.NumberFormat | null;
   turnText: (angle: number) => string;
   placed: boolean;
+  /// La camera è quella di «Adatta» (`fit`): ogni altro cambio di camera lo spegne.
+  adattato: boolean;
   current: Gesture | null;
   shift: boolean;
   disposed: boolean;
@@ -182,6 +185,10 @@ export interface StateContext {
   /// Cornice disegno: banda in fondo (T8), fila opzioni + riempimento (T11/T23), barretta (T13).
   drawBanda: DrawBandaHandle | null;
   toolOptionsRow: ToolOptionsRowHandle | null;
+  /// I gruppi della penna e della gomma (`chrome/pen-options.ts`) quando stanno nella
+  /// fila delle opzioni sul foglio e non nella riga in alto (T11); `null` nel foglio di
+  /// un PDF e in una scheda, dove restano nella riga.
+  penOptionGroups: { readonly pen: HTMLElement; readonly eraser: HTMLElement } | null;
   barretta: BarrettaHandle | null;
   /// La barra fluttuante del disegno (`chrome/barra-fluttuante.ts`), se montata: si ridipinge
   /// a ogni `syncControls` e toglie dalla testata il gruppo di destra.
@@ -329,6 +336,7 @@ export function installState(ctx: EditorContext): void {
     (ctx.degrees ??= new Intl.NumberFormat(resolvedLanguage(), { style: "unit", unit: "degree", maximumFractionDigits: 0 })).format(Math.round(angle) || 0);
   ctx.turnText = turnText;
   ctx.placed = false;
+  ctx.adattato = false;
   ctx.current = null;
   ctx.shift = false;
   ctx.disposed = false;
@@ -374,6 +382,7 @@ export function installState(ctx: EditorContext): void {
   ctx.drawPaper = null;
   ctx.drawBanda = null;
   ctx.toolOptionsRow = null;
+  ctx.penOptionGroups = null;
   ctx.barretta = null;
   ctx.barraFluttuante = null;
   ctx.barra = "colonna";

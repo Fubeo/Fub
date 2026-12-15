@@ -1,5 +1,5 @@
 Fub: il modello di WordCraft ha lo stesso `ShapeExtra::extensions` di
-craft-wordmodel (patch `0010` di craft-libs), perché `model_bridge` lo porti da
+craft-wordmodel (patch `0011` di craft-libs), perché `model_bridge` lo porti da
 un modello all'altro: le estensioni delle proprietà di una forma che nessuno
 dei due legge si tengono e si riscrivono.
 diff --git a/crates/doc/src/connector.rs b/crates/doc/src/connector.rs

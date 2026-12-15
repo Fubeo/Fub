@@ -15,187 +15,9 @@ wasm32-unknown-unknown senza nessun import (T7 di `cornice-office`).
   dietro la feature `bundled`, accesa di default; il client compila senza e tiene solo il
   carattere di riserva.
 
-diff --git a/crates/fonts/Cargo.toml b/crates/fonts/Cargo.toml
-index ad9f456..2dfb5bf 100644
---- a/crates/fonts/Cargo.toml
-+++ b/crates/fonts/Cargo.toml
-@@ -9,6 +9,11 @@ description = "WordCraft fonts: font database (bundled OFL + system), metrics, g
- workspace = true
- 
- [features]
-+default = ["bundled"]
-+# Fub: the bundled UI and document fonts (Source Sans 3, Source Serif 4, Inter, JetBrains Mono).
-+# Without it only Source Sans 3 Regular stays, as the last resort face; the web client goes
-+# without and takes its fonts from the host.
-+bundled = []
- # Opt-in test harness support; enabling this alone never changes the application database.
- test-support = []
- 
-diff --git a/crates/fonts/src/fontdb/face.rs b/crates/fonts/src/fontdb/face.rs
-index 1011f25..6b2b2fd 100644
---- a/crates/fonts/src/fontdb/face.rs
-+++ b/crates/fonts/src/fontdb/face.rs
-@@ -13,6 +13,9 @@ pub fn bundled() -> &'static [&'static [u8]] {
-     BUNDLED
- }
- 
-+/// Fub: only with the `bundled` feature (the web client builds without it and takes its fonts
-+/// from the host).
-+#[cfg(feature = "bundled")]
- /// The bundled Inter Regular and SemiBold, each with its style name: the same bytes as in [`bundled`], so a caller
- /// adds no second copy to the binary. The interface draws with them behind the suite's Inter, which is cut to Latin,
- /// Greek and Cyrillic.
-@@ -20,9 +23,17 @@ pub fn bundled_inter() -> [(&'static str, &'static [u8]); 2] {
-     [("Regular", INTER_REGULAR), ("SemiBold", INTER_SEMIBOLD)]
- }
- 
-+#[cfg(feature = "bundled")]
- static INTER_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
-+#[cfg(feature = "bundled")]
- static INTER_SEMIBOLD: &[u8] = include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf");
- 
-+/// Fub: without the `bundled` feature only Source Sans 3 Regular stays compiled in, the face
-+/// [`super::names::last_resort_face`] needs when a database has none.
-+#[cfg(not(feature = "bundled"))]
-+pub(super) static BUNDLED: &[&[u8]] = &[include_bytes!("../../../../assets/fonts/SourceSans3-Regular.ttf")];
-+
-+#[cfg(feature = "bundled")]
- pub(super) static BUNDLED: &[&[u8]] = &[
-     include_bytes!("../../../../assets/fonts/SourceSans3-Regular.ttf"),
-     include_bytes!("../../../../assets/fonts/SourceSans3-Semibold.ttf"),
-diff --git a/crates/fonts/src/fontdb.rs b/crates/fonts/src/fontdb.rs
-index 490ae58..85ab8e3 100644
---- a/crates/fonts/src/fontdb.rs
-+++ b/crates/fonts/src/fontdb.rs
-@@ -25,7 +25,9 @@ mod lookup;
- mod names;
- 
- use face::{BUNDLED, FontBytes};
--pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled, bundled_inter};
-+#[cfg(feature = "bundled")]
-+pub use face::bundled_inter;
-+pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled};
- #[cfg(test)]
- use fallback_data::{Coverage, RUN_FALLBACK_CACHE_CHARS, SYS_FALLBACK_MAX_FILE, file_coverage, ranges_hold};
- #[cfg(not(target_arch = "wasm32"))]
-diff --git a/crates/fonts/src/lib.rs b/crates/fonts/src/lib.rs
-index d79f91f..c1b785c 100644
---- a/crates/fonts/src/lib.rs
-+++ b/crates/fonts/src/lib.rs
-@@ -15,9 +15,11 @@ mod script;
- mod ui_fallback;
- pub mod word;
- 
-+#[cfg(feature = "bundled")]
-+pub use fontdb::bundled_inter;
- pub use fontdb::{
-     FALLBACK_FAMILY, FONT_FILE_EXTS, FaceRef, FontDb, FontFace, FontFormat, Installed, LocalName, MAX_FONT_FILE_BYTES, UnscaledMetrics, UserFont,
--    UserFontError, base_style, bundled, bundled_inter, decode_font_file, is_font_file_name, name_language_matches, sniff, system_font_dirs,
-+    UserFontError, base_style, bundled, decode_font_file, is_font_file_name, name_language_matches, sniff, system_font_dirs,
- };
- pub use harfrust::Feature;
- use harfrust::{Buffer, Direction, ShapeOptions, ShapePlan, ShapePlanKey, ShaperFont, Tag};
-diff --git a/crates/layout/Cargo.toml b/crates/layout/Cargo.toml
-index 7cf71a1..abf7d2b 100644
---- a/crates/layout/Cargo.toml
-+++ b/crates/layout/Cargo.toml
-@@ -8,6 +8,11 @@ description = "WordCraft layout: shaping, line breaking, tabs, lists, tables, pa
- [lints]
- workspace = true
- 
-+[features]
-+default = ["bundled"]
-+# Fub: the fonts compiled in (see wordcraft-fonts); the web client builds without.
-+bundled = ["wordcraft-fonts/bundled"]
-+
- [dependencies]
- wordcraft-geom = { workspace = true, features = ["image"] }
- wordcraft-doc = { workspace = true }
-@@ -26,7 +31,3 @@ log = { workspace = true }
- [dev-dependencies]
- wordcraft-doc = { workspace = true, features = ["test-support"] }
- wordcraft-fonts = { workspace = true, features = ["test-support"] }
--
--[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
--# The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32-unknown-unknown).
--js-sys = "0.3"
-diff --git b/crates/layout/src/clock.rs b/crates/layout/src/clock.rs
-new file mode 100644
-index 0000000..541b84b
---- /dev/null
-+++ b/crates/layout/src/clock.rs
-@@ -0,0 +1,42 @@
-+//! Fub: the clock the host gives on the web. wasm32-unknown-unknown has neither `Instant` nor
-+//! `SystemTime` (both panic), and Fub's module imports nothing from JavaScript, so the worker
-+//! sets the time before it runs a command or a layout pass. Natively this is unused: the system
-+//! clock answers.
-+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
-+
-+static NOW_MS: AtomicU64 = AtomicU64::new(0);
-+static OFFSET_SECS: AtomicI64 = AtomicI64::new(0);
-+
-+/// The time now as milliseconds since the Unix epoch, and the local zone's offset from UTC in
-+/// seconds (east positive). A non-finite or negative time counts as the epoch; the offset is
-+/// clamped to ±26 h.
-+pub fn set_host_clock(now_ms: f64, offset_east_secs: i64) {
-+    let ms = if now_ms.is_finite() && now_ms > 0.0 { now_ms } else { 0.0 };
-+    NOW_MS.store(ms.to_bits(), Ordering::Relaxed);
-+    OFFSET_SECS.store(offset_east_secs.clamp(-26 * 3600, 26 * 3600), Ordering::Relaxed);
-+}
-+
-+/// The last time [`set_host_clock`] gave, in milliseconds since the epoch (0 before the first).
-+pub fn host_now_ms() -> f64 {
-+    f64::from_bits(NOW_MS.load(Ordering::Relaxed))
-+}
-+
-+/// The last zone offset [`set_host_clock`] gave, in seconds east of UTC (0 before the first).
-+pub fn host_offset_secs() -> i64 {
-+    OFFSET_SECS.load(Ordering::Relaxed)
-+}
-+
-+#[cfg(test)]
-+mod tests {
-+    use super::*;
-+
-+    #[test]
-+    fn the_host_clock_keeps_what_it_is_given_and_refuses_nonsense() {
-+        set_host_clock(1_700_000_000_000.0, 3600);
-+        assert_eq!(host_now_ms(), 1_700_000_000_000.0);
-+        assert_eq!(host_offset_secs(), 3600);
-+        set_host_clock(f64::NAN, 1_000_000);
-+        assert_eq!(host_now_ms(), 0.0);
-+        assert_eq!(host_offset_secs(), 26 * 3600);
-+    }
-+}
-diff --git a/crates/layout/src/lib.rs b/crates/layout/src/lib.rs
-index 30e5e22..3e28646 100644
---- a/crates/layout/src/lib.rs
-+++ b/crates/layout/src/lib.rs
-@@ -21,6 +21,7 @@ fn test_fonts() {
- }
- 
- pub mod balloons;
-+pub mod clock;
- mod contour;
- pub mod display;
- pub mod fields;
-diff --git a/crates/layout/src/pass.rs b/crates/layout/src/pass.rs
-index 09b3442..c0946e3 100644
---- a/crates/layout/src/pass.rs
-+++ b/crates/layout/src/pass.rs
-@@ -906,10 +906,9 @@ pub fn now_ms() -> f64 {
-         static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-         T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
-     }
--    // `Instant::now()` panics on wasm32-unknown-unknown, so ask the browser's clock.
-+    // `Instant::now()` panics on wasm32-unknown-unknown: Fub's worker gives the time.
-     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-     {
--        let ms = js_sys::Date::now();
--        if ms.is_finite() { ms } else { 0.0 }
-+        crate::clock::host_now_ms()
-     }
- }
+- Il documento nuovo è in Aptos (i titoli in Aptos Display) dopo la patch `0003`: il test dei caratteri di un documento
+  nuovo lo chiede, e di Inter controlla soltanto che grassetto e corsivo abbiano facce vere.
+
 diff --git a/crates/engine/Cargo.toml b/crates/engine/Cargo.toml
 index 1d44c44..22679b2 100644
 --- a/crates/engine/Cargo.toml
@@ -247,6 +69,46 @@ index 1d44c44..22679b2 100644
  # The local time zone's offset for Insert ▸ Date & Time and date fields (#1707); the web asks the browser's Date.
  chrono = { workspace = true, features = ["clock"] }
  
+diff --git a/crates/engine/src/cmd.rs b/crates/engine/src/cmd.rs
+index 9410ad0..051f244 100644
+--- a/crates/engine/src/cmd.rs
++++ b/crates/engine/src/cmd.rs
+@@ -577,12 +577,10 @@ pub fn now_unix() -> u64 {
+     {
+         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+     }
+-    // `SystemTime::now()` panics on wasm32-unknown-unknown, so ask the browser's clock.
++    // `SystemTime::now()` panics on wasm32-unknown-unknown: Fub's worker gives the time.
+     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+     {
+-        let ms = js_sys::Date::now();
+-        // Clamp a NaN or pre-epoch clock to 0 rather than fail.
+-        if ms.is_finite() && ms > 0.0 { (ms / 1000.0) as u64 } else { 0 }
++        (wordcraft_layout::clock::host_now_ms() / 1000.0) as u64
+     }
+ }
+ 
+@@ -677,16 +675,11 @@ fn system_offset_secs(unix: u64) -> i64 {
+     std::panic::catch_unwind(|| i64::from(utc.with_timezone(&chrono::Local).offset().fix().local_minus_utc())).unwrap_or(0)
+ }
+ 
+-/// On the web the browser's `Date` gives the offset directly (chrono isn't used there).
++/// On the web Fub's worker gives the zone's offset now; a date in the other half of the
++/// daylight-saving year takes it too (an hour off at most, only for that date).
+ #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+-fn system_offset_secs(unix: u64) -> i64 {
+-    let ms = (unix as f64) * 1000.0;
+-    if !ms.is_finite() {
+-        return 0;
+-    }
+-    // `getTimezoneOffset` is minutes *west* of UTC (UTC+13 gives -780); NaN for an invalid date.
+-    let west_min = js_sys::Date::new(&js_sys::wasm_bindgen::JsValue::from_f64(ms)).get_timezone_offset();
+-    if west_min.is_finite() && west_min.abs() <= 26.0 * 60.0 { -(west_min as i64) * 60 } else { 0 }
++fn system_offset_secs(_unix: u64) -> i64 {
++    wordcraft_layout::clock::host_offset_secs()
+ }
+ 
+ /// Other wasm targets (WASI) have neither chrono's clock nor a browser: UTC.
 diff --git a/crates/engine/src/cmd/edit.rs b/crates/engine/src/cmd/edit.rs
 index 38f05f6..619ae47 100644
 --- a/crates/engine/src/cmd/edit.rs
@@ -791,46 +653,6 @@ index 96f32ca..af839d7 100644
  }
  
  /// `tools.search`: the commands whose label, location or id hold every word of `query`, or,
-diff --git a/crates/engine/src/cmd.rs b/crates/engine/src/cmd.rs
-index 9410ad0..051f244 100644
---- a/crates/engine/src/cmd.rs
-+++ b/crates/engine/src/cmd.rs
-@@ -577,12 +577,10 @@ pub fn now_unix() -> u64 {
-     {
-         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-     }
--    // `SystemTime::now()` panics on wasm32-unknown-unknown, so ask the browser's clock.
-+    // `SystemTime::now()` panics on wasm32-unknown-unknown: Fub's worker gives the time.
-     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-     {
--        let ms = js_sys::Date::now();
--        // Clamp a NaN or pre-epoch clock to 0 rather than fail.
--        if ms.is_finite() && ms > 0.0 { (ms / 1000.0) as u64 } else { 0 }
-+        (wordcraft_layout::clock::host_now_ms() / 1000.0) as u64
-     }
- }
- 
-@@ -677,16 +675,11 @@ fn system_offset_secs(unix: u64) -> i64 {
-     std::panic::catch_unwind(|| i64::from(utc.with_timezone(&chrono::Local).offset().fix().local_minus_utc())).unwrap_or(0)
- }
- 
--/// On the web the browser's `Date` gives the offset directly (chrono isn't used there).
-+/// On the web Fub's worker gives the zone's offset now; a date in the other half of the
-+/// daylight-saving year takes it too (an hour off at most, only for that date).
- #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
--fn system_offset_secs(unix: u64) -> i64 {
--    let ms = (unix as f64) * 1000.0;
--    if !ms.is_finite() {
--        return 0;
--    }
--    // `getTimezoneOffset` is minutes *west* of UTC (UTC+13 gives -780); NaN for an invalid date.
--    let west_min = js_sys::Date::new(&js_sys::wasm_bindgen::JsValue::from_f64(ms)).get_timezone_offset();
--    if west_min.is_finite() && west_min.abs() <= 26.0 * 60.0 { -(west_min as i64) * 60 } else { 0 }
-+fn system_offset_secs(_unix: u64) -> i64 {
-+    wordcraft_layout::clock::host_offset_secs()
- }
- 
- /// Other wasm targets (WASI) have neither chrono's clock nor a browser: UTC.
 diff --git a/crates/engine/src/file_access.rs b/crates/engine/src/file_access.rs
 index d1cd898..0358c60 100644
 --- a/crates/engine/src/file_access.rs
@@ -1038,7 +860,7 @@ index c60b85c..482a7f1 100644
 -        assert_ne!(rendered, dimmed, "render_png does not dim headers");
 -    }
  }
-diff --git a/crates/engine/src/keymap.rs a/crates/engine/src/keymap.rs
+diff --git a/crates/engine/src/keymap.rs b/crates/engine/src/keymap.rs
 deleted file mode 100644
 index 38a2f91..0000000
 --- a/crates/engine/src/keymap.rs
@@ -1303,7 +1125,7 @@ index 288aa66..1840976 100644
  
  #[derive(Debug, thiserror::Error, Clone, PartialEq)]
  pub enum CmdError {
-diff --git b/crates/engine/src/media_size.rs b/crates/engine/src/media_size.rs
+diff --git a/crates/engine/src/media_size.rs b/crates/engine/src/media_size.rs
 new file mode 100644
 index 0000000..955e90e
 --- /dev/null
@@ -1334,7 +1156,82 @@ index 0000000..955e90e
 +    let ext = if bytes.get(..4) == Some(&[1, 0, 0, 0]) { "emf" } else { "wmf" };
 +    Some((w * k, h * k, ext))
 +}
-diff --git a/crates/engine/src/packs/store.rs a/crates/engine/src/packs/store.rs
+diff --git a/crates/engine/src/packs.rs b/crates/engine/src/packs.rs
+index b28eb2c..55e0ac5 100644
+--- a/crates/engine/src/packs.rs
++++ b/crates/engine/src/packs.rs
+@@ -21,8 +21,8 @@ use serde::Serialize;
+ 
+ use crate::{CmdError, Session};
+ 
+-#[cfg(not(target_arch = "wasm32"))]
+-mod store;
++// Fub: no font store (craft-font-store and craft-font-catalog aren't in Fub's copy), so no
++// pack downloads on any target: a backend comes only from `set_backend` (tests).
+ 
+ /// Longest locale tag taken, in bytes (BCP 47 tags in practice stay under 20).
+ pub const MAX_LOCALE_LEN: usize = 35;
+@@ -68,28 +68,17 @@ pub struct Installed {
+     pub path: PathBuf,
+ }
+ 
+-/// Stops a download. On the desktop it is the font store's own flag, which a download watches
+-/// even while the server sends nothing.
++/// Stops a download.
+ #[derive(Clone, Debug, Default)]
+-pub struct Cancel(#[cfg(not(target_arch = "wasm32"))] pub(crate) craft_font_store::Cancel, #[cfg(target_arch = "wasm32")] Arc<AtomicBool>);
++pub struct Cancel(Arc<AtomicBool>);
+ 
+ impl Cancel {
+     pub fn new() -> Self {
+         Self::default()
+     }
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub fn cancel(&self) {
+-        self.0.cancel();
+-    }
+-    #[cfg(not(target_arch = "wasm32"))]
+-    pub fn is_cancelled(&self) -> bool {
+-        self.0.is_cancelled()
+-    }
+-    #[cfg(target_arch = "wasm32")]
+     pub fn cancel(&self) {
+         self.0.store(true, Ordering::Relaxed);
+     }
+-    #[cfg(target_arch = "wasm32")]
+     pub fn is_cancelled(&self) -> bool {
+         self.0.load(Ordering::Relaxed)
+     }
+@@ -150,28 +139,6 @@ pub fn set_backend(backend: Option<Arc<dyn Backend>>) {
+     wordcraft_proof::packs::set_packs_dir(dir);
+ }
+ 
+-/// Use the suite's font store for packs (`<font store>/language-packs`), as the person in the app
+-/// (`user`: an Install click may turn downloading on) or as an agent (the CLI, headless MCP: it
+-/// never can). The pack index is the pinned one, or `CRAFT_LANGUAGE_PACK_INDEX` (a URL or a path,
+-/// for testing packs before they are published), which the font store reads itself. Returns
+-/// whether there is a store folder.
+-#[cfg(not(target_arch = "wasm32"))]
+-pub fn use_font_store(user: bool) -> bool {
+-    match store::FontStoreBackend::new(user) {
+-        Some(b) => {
+-            set_backend(Some(Arc::new(b)));
+-            true
+-        }
+-        None => false,
+-    }
+-}
+-
+-/// [`use_font_store`] with the store in `dir` instead of the person's (`ui_shot`, tests).
+-#[cfg(not(target_arch = "wasm32"))]
+-pub fn use_font_store_in(dir: PathBuf, user: bool) {
+-    set_backend(Some(Arc::new(store::FontStoreBackend::in_dir(dir, user))));
+-}
+-
+ /// The backend in use.
+ pub fn backend() -> Option<Arc<dyn Backend>> {
+     BACKEND.read().unwrap_or_else(PoisonError::into_inner).clone()
+diff --git a/crates/engine/src/packs/store.rs b/crates/engine/src/packs/store.rs
 deleted file mode 100644
 index fbc89d1..0000000
 --- a/crates/engine/src/packs/store.rs
@@ -1444,82 +1341,7 @@ index fbc89d1..0000000
 -        Some(self.store.language_packs_dir())
 -    }
 -}
-diff --git a/crates/engine/src/packs.rs b/crates/engine/src/packs.rs
-index b28eb2c..55e0ac5 100644
---- a/crates/engine/src/packs.rs
-+++ b/crates/engine/src/packs.rs
-@@ -21,8 +21,8 @@ use serde::Serialize;
- 
- use crate::{CmdError, Session};
- 
--#[cfg(not(target_arch = "wasm32"))]
--mod store;
-+// Fub: no font store (craft-font-store and craft-font-catalog aren't in Fub's copy), so no
-+// pack downloads on any target: a backend comes only from `set_backend` (tests).
- 
- /// Longest locale tag taken, in bytes (BCP 47 tags in practice stay under 20).
- pub const MAX_LOCALE_LEN: usize = 35;
-@@ -68,28 +68,17 @@ pub struct Installed {
-     pub path: PathBuf,
- }
- 
--/// Stops a download. On the desktop it is the font store's own flag, which a download watches
--/// even while the server sends nothing.
-+/// Stops a download.
- #[derive(Clone, Debug, Default)]
--pub struct Cancel(#[cfg(not(target_arch = "wasm32"))] pub(crate) craft_font_store::Cancel, #[cfg(target_arch = "wasm32")] Arc<AtomicBool>);
-+pub struct Cancel(Arc<AtomicBool>);
- 
- impl Cancel {
-     pub fn new() -> Self {
-         Self::default()
-     }
--    #[cfg(not(target_arch = "wasm32"))]
--    pub fn cancel(&self) {
--        self.0.cancel();
--    }
--    #[cfg(not(target_arch = "wasm32"))]
--    pub fn is_cancelled(&self) -> bool {
--        self.0.is_cancelled()
--    }
--    #[cfg(target_arch = "wasm32")]
-     pub fn cancel(&self) {
-         self.0.store(true, Ordering::Relaxed);
-     }
--    #[cfg(target_arch = "wasm32")]
-     pub fn is_cancelled(&self) -> bool {
-         self.0.load(Ordering::Relaxed)
-     }
-@@ -150,28 +139,6 @@ pub fn set_backend(backend: Option<Arc<dyn Backend>>) {
-     wordcraft_proof::packs::set_packs_dir(dir);
- }
- 
--/// Use the suite's font store for packs (`<font store>/language-packs`), as the person in the app
--/// (`user`: an Install click may turn downloading on) or as an agent (the CLI, headless MCP: it
--/// never can). The pack index is the pinned one, or `CRAFT_LANGUAGE_PACK_INDEX` (a URL or a path,
--/// for testing packs before they are published), which the font store reads itself. Returns
--/// whether there is a store folder.
--#[cfg(not(target_arch = "wasm32"))]
--pub fn use_font_store(user: bool) -> bool {
--    match store::FontStoreBackend::new(user) {
--        Some(b) => {
--            set_backend(Some(Arc::new(b)));
--            true
--        }
--        None => false,
--    }
--}
--
--/// [`use_font_store`] with the store in `dir` instead of the person's (`ui_shot`, tests).
--#[cfg(not(target_arch = "wasm32"))]
--pub fn use_font_store_in(dir: PathBuf, user: bool) {
--    set_backend(Some(Arc::new(store::FontStoreBackend::in_dir(dir, user))));
--}
--
- /// The backend in use.
- pub fn backend() -> Option<Arc<dyn Backend>> {
-     BACKEND.read().unwrap_or_else(PoisonError::into_inner).clone()
-diff --git a/crates/engine/src/print.rs a/crates/engine/src/print.rs
+diff --git a/crates/engine/src/print.rs b/crates/engine/src/print.rs
 deleted file mode 100644
 index d4cd79a..0000000
 --- a/crates/engine/src/print.rs
@@ -1953,6 +1775,37 @@ index d4cd79a..0000000
 -        assert_eq!((s.rev(), s.dirty, s.sel.clone(), serde_json::to_value(&s.doc).unwrap()), before);
 -    }
 -}
+diff --git a/crates/engine/src/session.rs b/crates/engine/src/session.rs
+index 9158e2c..975f137 100644
+--- a/crates/engine/src/session.rs
++++ b/crates/engine/src/session.rs
+@@ -238,9 +238,6 @@ pub struct Session {
+     /// browser's locale on the web); headless sessions keep `en-US`. A region the user chose
+     /// ([`Prefs::region`]) wins: read it with [`Session::region`].
+     pub system_region: wordcraft_geom::Region,
+-    /// Custom keyboard shortcuts (`tools.customizeKeyboard`) over the registry's keys; the front
+-    /// end saves them too. Read with [`Session::keymap`].
+-    keymap: craft_keymap::Overrides,
+     /// The Accessibility checker's findings and the `(document_id, rev)` they were made for, so
+     /// the pane reading them every frame runs the checker only after a change.
+     findings: Option<((u64, u64), Vec<Value>)>,
+@@ -300,16 +297,6 @@ impl Session {
+     /// File name of the persisted custom dictionary inside the settings folder.
+     pub const USER_DICT_FILE: &str = "custom-dictionary.txt";
+ 
+-    /// The user's keyboard shortcut changes.
+-    pub fn keymap(&self) -> &craft_keymap::Overrides {
+-        &self.keymap
+-    }
+-
+-    /// The user's keyboard shortcut changes, to replace or edit (the saved preferences).
+-    pub fn keymap_mut(&mut self) -> &mut craft_keymap::Overrides {
+-        &mut self.keymap
+-    }
+-
+     /// The Accessibility checker's findings for the open document as it is now
+     /// ([`crate::cmd::accessibility::check`]). The checker runs again only when the document
+     /// changed: an edit bumps [`Session::rev`], a replacement changes [`Session::document_id`].
 diff --git a/crates/engine/src/session/documents.rs b/crates/engine/src/session/documents.rs
 index 0c45f67..b6a83f0 100644
 --- a/crates/engine/src/session/documents.rs
@@ -1989,38 +1842,7 @@ index 41a3cc9..9651981 100644
              // Derived from `document_id` and `rev`: rebuilt on the next read, not an edit.
              findings: _,
              ribbon: _,
-diff --git a/crates/engine/src/session.rs b/crates/engine/src/session.rs
-index 9158e2c..975f137 100644
---- a/crates/engine/src/session.rs
-+++ b/crates/engine/src/session.rs
-@@ -238,9 +238,6 @@ pub struct Session {
-     /// browser's locale on the web); headless sessions keep `en-US`. A region the user chose
-     /// ([`Prefs::region`]) wins: read it with [`Session::region`].
-     pub system_region: wordcraft_geom::Region,
--    /// Custom keyboard shortcuts (`tools.customizeKeyboard`) over the registry's keys; the front
--    /// end saves them too. Read with [`Session::keymap`].
--    keymap: craft_keymap::Overrides,
-     /// The Accessibility checker's findings and the `(document_id, rev)` they were made for, so
-     /// the pane reading them every frame runs the checker only after a change.
-     findings: Option<((u64, u64), Vec<Value>)>,
-@@ -300,16 +297,6 @@ impl Session {
-     /// File name of the persisted custom dictionary inside the settings folder.
-     pub const USER_DICT_FILE: &str = "custom-dictionary.txt";
- 
--    /// The user's keyboard shortcut changes.
--    pub fn keymap(&self) -> &craft_keymap::Overrides {
--        &self.keymap
--    }
--
--    /// The user's keyboard shortcut changes, to replace or edit (the saved preferences).
--    pub fn keymap_mut(&mut self) -> &mut craft_keymap::Overrides {
--        &mut self.keymap
--    }
--
-     /// The Accessibility checker's findings for the open document as it is now
-     /// ([`crate::cmd::accessibility::check`]). The checker runs again only when the document
-     /// changed: an edit bumps [`Session::rev`], a replacement changes [`Session::document_id`].
-diff --git a/crates/engine/src/strict.rs a/crates/engine/src/strict.rs
+diff --git a/crates/engine/src/strict.rs b/crates/engine/src/strict.rs
 deleted file mode 100644
 index 75bc95f..0000000
 --- a/crates/engine/src/strict.rs
@@ -2275,101 +2097,6 @@ index 75bc95f..0000000
 -    let lower = path.to_ascii_lowercase();
 -    lower.ends_with(".pdf") || lower.ends_with(".png")
 -}
-diff --git a/crates/engine/src/tests/fonts.rs b/crates/engine/src/tests/fonts.rs
-index 1c261c8..55cb069 100644
---- a/crates/engine/src/tests/fonts.rs
-+++ b/crates/engine/src/tests/fonts.rs
-@@ -61,44 +61,6 @@ fn text_end_x(s: &mut Session, font: &str, text: &str) -> f32 {
-     s.layout().caret_on(&Pos::body(0, text.len()), 0).unwrap().x
- }
- 
--#[test]
--fn an_added_font_is_listed_and_lays_out_text_already_set_in_it() {
--    // A monospaced face, so it measures unlike whatever proportional font the system falls back
--    // to (Source Serif 4 itself where no system fonts are installed, as on the FreeBSD runner).
--    // The name has no Serif/Sans/Mono in it, which would pick a fallback of that kind.
--    const FAMILY: &str = "Cmdfont Face 4";
--    // Narrow letters: set monospaced they take far more room than in any proportional font.
--    const TEXT: &str = "illicit little lilies fill tiny jill";
--    let mut s = Session::new(wordcraft_doc::Document::new());
--    let mono = text_end_x(&mut s, "JetBrains Mono", TEXT);
--    // Not installed yet: the text falls back to another font.
--    let missing = text_end_x(&mut s, FAMILY, TEXT);
--    assert!((missing - mono).abs() > 1.0, "the fallback measures differently: {missing} vs {mono}");
--
--    let data = base64_encode(&renamed("JetBrainsMono-Regular.ttf", "JetBrains Mono", FAMILY));
--    let r = s.run("font.add", &json!({"data": data, "name": "CmdfontFace4-Regular.ttf"})).unwrap();
--    assert_eq!(r["families"], json!([FAMILY]));
--    assert_eq!(r["faces"][0]["style"], "Regular");
--    // The text already set in it re-lays out with it, without touching the document.
--    let x = s.layout().caret_on(&Pos::body(0, TEXT.len()), 0).unwrap().x;
--    assert!((x - mono).abs() < 0.01, "measured with the added font: {x} vs {mono} (missing {missing})");
--
--    let list = s.run("font.list", &json!({"all": true})).unwrap();
--    assert!(list["fonts"].as_array().unwrap().iter().any(|f| f["families"] == json!([FAMILY])));
--    assert!(list["families"].as_array().unwrap().iter().any(|f| f == FAMILY));
--    // It exports to PDF like any other font.
--    assert!(crate::io::save_bytes("out.pdf", &s.doc).unwrap().starts_with(b"%PDF"));
--
--    // Adding it again changes nothing.
--    let again = s.run("font.add", &json!({"data": data, "name": "again.ttf"}));
--    assert!(again.unwrap_err().to_string().contains("already available"));
--
--    let removed = s.run("font.remove", &json!({"family": FAMILY})).unwrap();
--    assert_eq!(removed["removed"].as_array().unwrap().len(), 1);
--    let x = s.layout().caret_on(&Pos::body(0, TEXT.len()), 0).unwrap().x;
--    assert!((x - missing).abs() < 0.01, "falls back again once removed");
--    assert!(s.run("font.remove", &json!({"family": FAMILY})).is_err());
--}
- 
- #[test]
- fn adding_a_font_never_changes_text_that_does_not_use_it() {
-diff --git a/crates/engine/src/tests/wordart.rs b/crates/engine/src/tests/wordart.rs
-index d2359eb..e687261 100644
---- a/crates/engine/src/tests/wordart.rs
-+++ b/crates/engine/src/tests/wordart.rs
-@@ -198,41 +198,6 @@ fn dragging_a_line_end_moves_it_freely() {
-     assert_eq!((a, b), ((400.0, 400.0), (400.0, 650.0)));
- }
- 
--#[test]
--fn wordart_is_inserted_styled_and_bent() {
--    let mut s = Session::new(Document::new());
--    let r = run(&mut s, "insert.wordArt", json!({"text": "Hello", "style": "gradient", "transform": "textArchUp"}));
--    let id = r["story"].as_u64().unwrap() as u32;
--    assert_eq!(s.doc.plain_text(StoryRef::Part(id)), "Hello");
--    let props = s.doc.para_at(&s.doc.start_of(StoryRef::Part(id))).unwrap().props_at(0).clone();
--    assert!(matches!(props.text_effects.as_deref().and_then(|f| f.fill.as_ref()), Some(wordcraft_doc::wordart::TextFill::Gradient { .. })));
--    // Its text is drawn from outlines, bent.
--    let layout = s.layout();
--    let draws = wordcraft_layout::display::page_display(&s.doc, &layout.pages[0], &Default::default());
--    assert!(draws.iter().any(|d| matches!(d, wordcraft_layout::display::Draw::Art { .. })));
--    // The PDF draws the gradient and keeps the text.
--    let pdf = wordcraft_pdf::export(&s.doc, &Default::default()).unwrap();
--    assert!(pdf.starts_with(b"%PDF"));
--    // Effects and transforms on the selected text box's text; hostile values are refused or capped.
--    run(&mut s, "format.textEffects", json!({"outline": {"color": "C00000", "width": 1e9}, "glow": 5}));
--    let props = s.doc.para_at(&s.doc.start_of(StoryRef::Part(id))).unwrap().props_at(0).clone();
--    let fx = props.text_effects.unwrap();
--    assert_eq!(fx.outline.map(|o| o.width), Some(wordcraft_doc::wordart::MAX_OUTLINE));
--    assert!(fx.glow.is_some() && fx.fill.is_some());
--    run(&mut s, "wordArt.transform", json!({"preset": "textWave1", "adj": 1e300}));
--    assert!(s.run("wordArt.transform", &json!({"preset": "textBogus"})).is_err());
--    assert!(s.run("format.textEffects", &json!({"style": "word"})).is_err());
--    assert!(s.run("format.textEffects", &json!({"glow": "much"})).is_err());
--    let warp = s.doc.para_at(&Pos::body(0, 0)).and_then(|p| p.object_at(0)).and_then(|o| match o {
--        InlineObject::Shape { extra, .. } => extra.warp.clone(),
--        _ => None,
--    });
--    assert_eq!(
--        warp.map(|w| (w.adj_value("adj"), w.preset)).map(|(a, p)| (p, a)),
--        Some(("textWave1".into(), Some(wordcraft_doc::wordart::MAX_ADJ_VALUE)))
--    );
--    run(&mut s, "wordArt.transform", json!({"preset": "none"}));
--}
- 
- #[test]
- fn wordart_reflection_and_outline_none_options() {
 diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
 index 6b8dc6c..da68756 100644
 --- a/crates/engine/src/tests.rs
@@ -2991,7 +2718,123 @@ index 6b8dc6c..da68756 100644
  
  #[test]
  fn screen_text_smoothing_is_a_persistent_preference_not_document_formatting() {
-diff --git a/crates/engine/tests/strict_export.rs a/crates/engine/tests/strict_export.rs
+diff --git a/crates/engine/src/tests/fonts.rs b/crates/engine/src/tests/fonts.rs
+index 1c261c8..3e4bc36 100644
+--- a/crates/engine/src/tests/fonts.rs
++++ b/crates/engine/src/tests/fonts.rs
+@@ -61,44 +61,6 @@ fn text_end_x(s: &mut Session, font: &str, text: &str) -> f32 {
+     s.layout().caret_on(&Pos::body(0, text.len()), 0).unwrap().x
+ }
+ 
+-#[test]
+-fn an_added_font_is_listed_and_lays_out_text_already_set_in_it() {
+-    // A monospaced face, so it measures unlike whatever proportional font the system falls back
+-    // to (Source Serif 4 itself where no system fonts are installed, as on the FreeBSD runner).
+-    // The name has no Serif/Sans/Mono in it, which would pick a fallback of that kind.
+-    const FAMILY: &str = "Cmdfont Face 4";
+-    // Narrow letters: set monospaced they take far more room than in any proportional font.
+-    const TEXT: &str = "illicit little lilies fill tiny jill";
+-    let mut s = Session::new(wordcraft_doc::Document::new());
+-    let mono = text_end_x(&mut s, "JetBrains Mono", TEXT);
+-    // Not installed yet: the text falls back to another font.
+-    let missing = text_end_x(&mut s, FAMILY, TEXT);
+-    assert!((missing - mono).abs() > 1.0, "the fallback measures differently: {missing} vs {mono}");
+-
+-    let data = base64_encode(&renamed("JetBrainsMono-Regular.ttf", "JetBrains Mono", FAMILY));
+-    let r = s.run("font.add", &json!({"data": data, "name": "CmdfontFace4-Regular.ttf"})).unwrap();
+-    assert_eq!(r["families"], json!([FAMILY]));
+-    assert_eq!(r["faces"][0]["style"], "Regular");
+-    // The text already set in it re-lays out with it, without touching the document.
+-    let x = s.layout().caret_on(&Pos::body(0, TEXT.len()), 0).unwrap().x;
+-    assert!((x - mono).abs() < 0.01, "measured with the added font: {x} vs {mono} (missing {missing})");
+-
+-    let list = s.run("font.list", &json!({"all": true})).unwrap();
+-    assert!(list["fonts"].as_array().unwrap().iter().any(|f| f["families"] == json!([FAMILY])));
+-    assert!(list["families"].as_array().unwrap().iter().any(|f| f == FAMILY));
+-    // It exports to PDF like any other font.
+-    assert!(crate::io::save_bytes("out.pdf", &s.doc).unwrap().starts_with(b"%PDF"));
+-
+-    // Adding it again changes nothing.
+-    let again = s.run("font.add", &json!({"data": data, "name": "again.ttf"}));
+-    assert!(again.unwrap_err().to_string().contains("already available"));
+-
+-    let removed = s.run("font.remove", &json!({"family": FAMILY})).unwrap();
+-    assert_eq!(removed["removed"].as_array().unwrap().len(), 1);
+-    let x = s.layout().caret_on(&Pos::body(0, TEXT.len()), 0).unwrap().x;
+-    assert!((x - missing).abs() < 0.01, "falls back again once removed");
+-    assert!(s.run("font.remove", &json!({"family": FAMILY})).is_err());
+-}
+ 
+ #[test]
+ fn adding_a_font_never_changes_text_that_does_not_use_it() {
+@@ -402,15 +364,13 @@ fn missing_fonts_from_command_search_say_so_in_the_status_line() {
+     assert!(s.status.ends_with(" and 35 more") && s.status.len() < 300, "{}", s.status);
+ }
+ 
+-/// A new document names the bundled Inter, so it reports no missing font, and bold and italic text use real faces.
++/// A new document names Aptos, and its headings Aptos Display, as Word does (Fub's patch `0003`: Fub gives its twin), and bold and italic text of the bundled Inter use real faces.
+ #[test]
+-fn a_new_document_is_set_in_the_bundled_inter() {
+-    let mut s = Session::new(doc_of(vec![wordcraft_doc::Paragraph::with_text("Text", wordcraft_doc::CharProps::default())]));
+-    for style in [None, Some("Heading1")] {
+-        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, "Inter");
++fn a_new_document_is_set_in_aptos_and_inter_has_real_faces() {
++    let s = Session::new(doc_of(vec![wordcraft_doc::Paragraph::with_text("Text", wordcraft_doc::CharProps::default())]));
++    for (style, font) in [(None, "Aptos"), (Some("Heading1"), "Aptos Display")] {
++        assert_eq!(s.doc.styles.resolve_char(style, &wordcraft_doc::CharProps::default()).font, font);
+     }
+-    let layout = s.layout();
+-    assert!(crate::cmd::font::missing_fonts(&s.doc, &layout).is_empty());
+     for (bold, italic) in [(true, false), (false, true), (true, true)] {
+         let r = wordcraft_fonts::word::resolve("Inter", bold, italic);
+         assert!(!r.substituted && !r.synth_bold && !r.synth_italic, "bold {bold} italic {italic}");
+diff --git a/crates/engine/src/tests/wordart.rs b/crates/engine/src/tests/wordart.rs
+index d2359eb..e687261 100644
+--- a/crates/engine/src/tests/wordart.rs
++++ b/crates/engine/src/tests/wordart.rs
+@@ -198,41 +198,6 @@ fn dragging_a_line_end_moves_it_freely() {
+     assert_eq!((a, b), ((400.0, 400.0), (400.0, 650.0)));
+ }
+ 
+-#[test]
+-fn wordart_is_inserted_styled_and_bent() {
+-    let mut s = Session::new(Document::new());
+-    let r = run(&mut s, "insert.wordArt", json!({"text": "Hello", "style": "gradient", "transform": "textArchUp"}));
+-    let id = r["story"].as_u64().unwrap() as u32;
+-    assert_eq!(s.doc.plain_text(StoryRef::Part(id)), "Hello");
+-    let props = s.doc.para_at(&s.doc.start_of(StoryRef::Part(id))).unwrap().props_at(0).clone();
+-    assert!(matches!(props.text_effects.as_deref().and_then(|f| f.fill.as_ref()), Some(wordcraft_doc::wordart::TextFill::Gradient { .. })));
+-    // Its text is drawn from outlines, bent.
+-    let layout = s.layout();
+-    let draws = wordcraft_layout::display::page_display(&s.doc, &layout.pages[0], &Default::default());
+-    assert!(draws.iter().any(|d| matches!(d, wordcraft_layout::display::Draw::Art { .. })));
+-    // The PDF draws the gradient and keeps the text.
+-    let pdf = wordcraft_pdf::export(&s.doc, &Default::default()).unwrap();
+-    assert!(pdf.starts_with(b"%PDF"));
+-    // Effects and transforms on the selected text box's text; hostile values are refused or capped.
+-    run(&mut s, "format.textEffects", json!({"outline": {"color": "C00000", "width": 1e9}, "glow": 5}));
+-    let props = s.doc.para_at(&s.doc.start_of(StoryRef::Part(id))).unwrap().props_at(0).clone();
+-    let fx = props.text_effects.unwrap();
+-    assert_eq!(fx.outline.map(|o| o.width), Some(wordcraft_doc::wordart::MAX_OUTLINE));
+-    assert!(fx.glow.is_some() && fx.fill.is_some());
+-    run(&mut s, "wordArt.transform", json!({"preset": "textWave1", "adj": 1e300}));
+-    assert!(s.run("wordArt.transform", &json!({"preset": "textBogus"})).is_err());
+-    assert!(s.run("format.textEffects", &json!({"style": "word"})).is_err());
+-    assert!(s.run("format.textEffects", &json!({"glow": "much"})).is_err());
+-    let warp = s.doc.para_at(&Pos::body(0, 0)).and_then(|p| p.object_at(0)).and_then(|o| match o {
+-        InlineObject::Shape { extra, .. } => extra.warp.clone(),
+-        _ => None,
+-    });
+-    assert_eq!(
+-        warp.map(|w| (w.adj_value("adj"), w.preset)).map(|(a, p)| (p, a)),
+-        Some(("textWave1".into(), Some(wordcraft_doc::wordart::MAX_ADJ_VALUE)))
+-    );
+-    run(&mut s, "wordArt.transform", json!({"preset": "none"}));
+-}
+ 
+ #[test]
+ fn wordart_reflection_and_outline_none_options() {
+diff --git a/crates/engine/tests/strict_export.rs b/crates/engine/tests/strict_export.rs
 deleted file mode 100644
 index 748ba2b..0000000
 --- a/crates/engine/tests/strict_export.rs
@@ -3321,3 +3164,184 @@ index 748ba2b..0000000
 -    assert_eq!(png[0], png[1]);
 -    std::fs::remove_dir_all(d).unwrap();
 -}
+diff --git a/crates/fonts/Cargo.toml b/crates/fonts/Cargo.toml
+index ad9f456..2dfb5bf 100644
+--- a/crates/fonts/Cargo.toml
++++ b/crates/fonts/Cargo.toml
+@@ -9,6 +9,11 @@ description = "WordCraft fonts: font database (bundled OFL + system), metrics, g
+ workspace = true
+ 
+ [features]
++default = ["bundled"]
++# Fub: the bundled UI and document fonts (Source Sans 3, Source Serif 4, Inter, JetBrains Mono).
++# Without it only Source Sans 3 Regular stays, as the last resort face; the web client goes
++# without and takes its fonts from the host.
++bundled = []
+ # Opt-in test harness support; enabling this alone never changes the application database.
+ test-support = []
+ 
+diff --git a/crates/fonts/src/fontdb.rs b/crates/fonts/src/fontdb.rs
+index 490ae58..85ab8e3 100644
+--- a/crates/fonts/src/fontdb.rs
++++ b/crates/fonts/src/fontdb.rs
+@@ -25,7 +25,9 @@ mod lookup;
+ mod names;
+ 
+ use face::{BUNDLED, FontBytes};
+-pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled, bundled_inter};
++#[cfg(feature = "bundled")]
++pub use face::bundled_inter;
++pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled};
+ #[cfg(test)]
+ use fallback_data::{Coverage, RUN_FALLBACK_CACHE_CHARS, SYS_FALLBACK_MAX_FILE, file_coverage, ranges_hold};
+ #[cfg(not(target_arch = "wasm32"))]
+diff --git a/crates/fonts/src/fontdb/face.rs b/crates/fonts/src/fontdb/face.rs
+index 1011f25..6b2b2fd 100644
+--- a/crates/fonts/src/fontdb/face.rs
++++ b/crates/fonts/src/fontdb/face.rs
+@@ -13,6 +13,9 @@ pub fn bundled() -> &'static [&'static [u8]] {
+     BUNDLED
+ }
+ 
++/// Fub: only with the `bundled` feature (the web client builds without it and takes its fonts
++/// from the host).
++#[cfg(feature = "bundled")]
+ /// The bundled Inter Regular and SemiBold, each with its style name: the same bytes as in [`bundled`], so a caller
+ /// adds no second copy to the binary. The interface draws with them behind the suite's Inter, which is cut to Latin,
+ /// Greek and Cyrillic.
+@@ -20,9 +23,17 @@ pub fn bundled_inter() -> [(&'static str, &'static [u8]); 2] {
+     [("Regular", INTER_REGULAR), ("SemiBold", INTER_SEMIBOLD)]
+ }
+ 
++#[cfg(feature = "bundled")]
+ static INTER_REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
++#[cfg(feature = "bundled")]
+ static INTER_SEMIBOLD: &[u8] = include_bytes!("../../../../assets/fonts/Inter-SemiBold.ttf");
+ 
++/// Fub: without the `bundled` feature only Source Sans 3 Regular stays compiled in, the face
++/// [`super::names::last_resort_face`] needs when a database has none.
++#[cfg(not(feature = "bundled"))]
++pub(super) static BUNDLED: &[&[u8]] = &[include_bytes!("../../../../assets/fonts/SourceSans3-Regular.ttf")];
++
++#[cfg(feature = "bundled")]
+ pub(super) static BUNDLED: &[&[u8]] = &[
+     include_bytes!("../../../../assets/fonts/SourceSans3-Regular.ttf"),
+     include_bytes!("../../../../assets/fonts/SourceSans3-Semibold.ttf"),
+diff --git a/crates/fonts/src/lib.rs b/crates/fonts/src/lib.rs
+index d79f91f..c1b785c 100644
+--- a/crates/fonts/src/lib.rs
++++ b/crates/fonts/src/lib.rs
+@@ -15,9 +15,11 @@ mod script;
+ mod ui_fallback;
+ pub mod word;
+ 
++#[cfg(feature = "bundled")]
++pub use fontdb::bundled_inter;
+ pub use fontdb::{
+     FALLBACK_FAMILY, FONT_FILE_EXTS, FaceRef, FontDb, FontFace, FontFormat, Installed, LocalName, MAX_FONT_FILE_BYTES, UnscaledMetrics, UserFont,
+-    UserFontError, base_style, bundled, bundled_inter, decode_font_file, is_font_file_name, name_language_matches, sniff, system_font_dirs,
++    UserFontError, base_style, bundled, decode_font_file, is_font_file_name, name_language_matches, sniff, system_font_dirs,
+ };
+ pub use harfrust::Feature;
+ use harfrust::{Buffer, Direction, ShapeOptions, ShapePlan, ShapePlanKey, ShaperFont, Tag};
+diff --git a/crates/layout/Cargo.toml b/crates/layout/Cargo.toml
+index 7cf71a1..abf7d2b 100644
+--- a/crates/layout/Cargo.toml
++++ b/crates/layout/Cargo.toml
+@@ -8,6 +8,11 @@ description = "WordCraft layout: shaping, line breaking, tabs, lists, tables, pa
+ [lints]
+ workspace = true
+ 
++[features]
++default = ["bundled"]
++# Fub: the fonts compiled in (see wordcraft-fonts); the web client builds without.
++bundled = ["wordcraft-fonts/bundled"]
++
+ [dependencies]
+ wordcraft-geom = { workspace = true, features = ["image"] }
+ wordcraft-doc = { workspace = true }
+@@ -26,7 +31,3 @@ log = { workspace = true }
+ [dev-dependencies]
+ wordcraft-doc = { workspace = true, features = ["test-support"] }
+ wordcraft-fonts = { workspace = true, features = ["test-support"] }
+-
+-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+-# The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32-unknown-unknown).
+-js-sys = "0.3"
+diff --git a/crates/layout/src/clock.rs b/crates/layout/src/clock.rs
+new file mode 100644
+index 0000000..541b84b
+--- /dev/null
++++ b/crates/layout/src/clock.rs
+@@ -0,0 +1,42 @@
++//! Fub: the clock the host gives on the web. wasm32-unknown-unknown has neither `Instant` nor
++//! `SystemTime` (both panic), and Fub's module imports nothing from JavaScript, so the worker
++//! sets the time before it runs a command or a layout pass. Natively this is unused: the system
++//! clock answers.
++use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
++
++static NOW_MS: AtomicU64 = AtomicU64::new(0);
++static OFFSET_SECS: AtomicI64 = AtomicI64::new(0);
++
++/// The time now as milliseconds since the Unix epoch, and the local zone's offset from UTC in
++/// seconds (east positive). A non-finite or negative time counts as the epoch; the offset is
++/// clamped to ±26 h.
++pub fn set_host_clock(now_ms: f64, offset_east_secs: i64) {
++    let ms = if now_ms.is_finite() && now_ms > 0.0 { now_ms } else { 0.0 };
++    NOW_MS.store(ms.to_bits(), Ordering::Relaxed);
++    OFFSET_SECS.store(offset_east_secs.clamp(-26 * 3600, 26 * 3600), Ordering::Relaxed);
++}
++
++/// The last time [`set_host_clock`] gave, in milliseconds since the epoch (0 before the first).
++pub fn host_now_ms() -> f64 {
++    f64::from_bits(NOW_MS.load(Ordering::Relaxed))
++}
++
++/// The last zone offset [`set_host_clock`] gave, in seconds east of UTC (0 before the first).
++pub fn host_offset_secs() -> i64 {
++    OFFSET_SECS.load(Ordering::Relaxed)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn the_host_clock_keeps_what_it_is_given_and_refuses_nonsense() {
++        set_host_clock(1_700_000_000_000.0, 3600);
++        assert_eq!(host_now_ms(), 1_700_000_000_000.0);
++        assert_eq!(host_offset_secs(), 3600);
++        set_host_clock(f64::NAN, 1_000_000);
++        assert_eq!(host_now_ms(), 0.0);
++        assert_eq!(host_offset_secs(), 26 * 3600);
++    }
++}
+diff --git a/crates/layout/src/lib.rs b/crates/layout/src/lib.rs
+index 30e5e22..3e28646 100644
+--- a/crates/layout/src/lib.rs
++++ b/crates/layout/src/lib.rs
+@@ -21,6 +21,7 @@ fn test_fonts() {
+ }
+ 
+ pub mod balloons;
++pub mod clock;
+ mod contour;
+ pub mod display;
+ pub mod fields;
+diff --git a/crates/layout/src/pass.rs b/crates/layout/src/pass.rs
+index 09b3442..c0946e3 100644
+--- a/crates/layout/src/pass.rs
++++ b/crates/layout/src/pass.rs
+@@ -906,10 +906,9 @@ pub fn now_ms() -> f64 {
+         static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+         T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
+     }
+-    // `Instant::now()` panics on wasm32-unknown-unknown, so ask the browser's clock.
++    // `Instant::now()` panics on wasm32-unknown-unknown: Fub's worker gives the time.
+     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+     {
+-        let ms = js_sys::Date::now();
+-        if ms.is_finite() { ms } else { 0.0 }
++        crate::clock::host_now_ms()
+     }
+ }

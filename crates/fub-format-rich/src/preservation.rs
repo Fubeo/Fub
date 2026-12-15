@@ -278,11 +278,12 @@ pub(crate) fn check_graft(
 }
 
 /// Se un salvataggio con queste coppie cambia soltanto il corpo del documento
-/// principale e le sue relazioni: allora si può innestare.
+/// principale e le sue relazioni: allora si può innestare. La tabella dei
+/// caratteri non conta: l'innesto tiene quella del file, o nessuna, come prima.
 pub(crate) fn body_only(base: &Document, wanted: &Document, pairs: &[(usize, usize)]) -> bool {
     touched_regions(base, wanted, pairs)
         .into_iter()
-        .all(|region| region == "document→")
+        .all(|region| region == "document→" || region == "fonttable")
 }
 
 /// Quante prove a vuoto si ricordano.
@@ -649,7 +650,11 @@ fn touched_regions(
     wanted: &Document,
     pairs: &[(usize, usize)],
 ) -> BTreeSet<&'static str> {
-    let mut out = BTreeSet::new();
+    // La tabella dei caratteri: il codec copia quella del file, e se il file
+    // non ne ha una la scrive dai caratteri che il documento usa. Copiata, è
+    // uguale comunque; scritta, segue il modello come stili e corpo, e un
+    // carattere nuovo (un Titolo, un elenco, un tratto) la cambia.
+    let mut out = BTreeSet::from(["fonttable"]);
     let changed = |kind: PartKind| stories(base, kind) != stories(wanted, kind);
     let kept: BTreeSet<usize> = pairs.iter().map(|(_, w)| *w).collect();
     let body = pairs.len() != base.body.len() || kept.len() != wanted.body.len();

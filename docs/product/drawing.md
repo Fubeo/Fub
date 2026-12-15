@@ -60,7 +60,12 @@ si apre, e costruito soltanto allora.
 
 ## Disegnare
 
-Gli strumenti stanno nella colonna a sinistra, a gruppi; i più rari nelle
+Sulla scrivania gli strumenti stanno di serie nella **barra fluttuante**, a
+schede e riquadri ([Disegni, spazio di lavoro e barra](drawing-custom.md#la-barra-fluttuante));
+con ≡ › «Barra fluttuante» spento, e sempre in un PDF, in una nota o in un
+documento, stanno nella colonna, descritta qui.
+
+La colonna ha gli strumenti a gruppi; i più rari nelle
 tendine, che si aprono tenendo premuta la casella, col tasto destro o con la
 freccia a destra. Nel Disegno completo la colonna ha sei gruppi (selezione,
 disegno, forme, modifica, colore, vista) e in fondo **Tutti gli strumenti**
@@ -71,7 +76,10 @@ ellisse (`O`), linea (`L`) e freccia (`Maiusc+L`); la
 **Mano** (`H`) e lo **Zoom** (`Z`) muovono la vista in tutti e due gli spazi
 ([Disegni, vista](drawing-view.md#muovere-e-ingrandire-la-vista)). Il colore
 si sceglie col selettore, gli otto colori consigliati in cima, tondi e col
-nome ([Disegni, colori](drawing-colors.md)); gli spessori sono tre.
+nome ([Disegni, colori](drawing-colors.md)); gli spessori sono tre. Le forme
+chiuse nascono con un riempimento leggero del loro colore («Tinta») e si possono
+passare a Vuoto o Pieno dalla
+[fila delle opzioni dello strumento](drawing-options.md).
 
 Tasto centrale, due dita, rotella e `Spazio` tenuto col mouse sul foglio
 muovono la vista. Ogni gesto si annuncia a chi usa un lettore di schermo.
@@ -124,8 +132,9 @@ Oltre agli strumenti per disegnare, il Completo ha:
   numeri com'è fatta la selezione: [Disegni, proprietà](drawing-properties.md);
 - l'albero degli oggetti come **pannello dei livelli**: i nomi, il filtro, le
   miniature e le righe da trascinare ([Disegni, pannello dei livelli](drawing-layers.md));
-- la **vista ruotata**, i **gesti** delle dita, il **menu radiale** e la curva
-  della penna ([Disegni, vista, gesti e menu radiale](drawing-view.md));
+- la **vista ruotata**, i **gesti** delle dita, la curva della penna
+  ([Disegni, vista e gesti](drawing-view.md)) e il **menu radiale**
+  ([Disegni, menu radiale](drawing-radial.md));
 - la **«Cronologia»**, accanto al foglio: i passi, per tornare a uno qualsiasi
   in un colpo, e i segni ([Disegni, cronologia](drawing-history.md));
 - la verifica dell'**«Accessibilità»**, accanto al foglio: i problemi, ognuno
@@ -147,6 +156,28 @@ ancora gli oggetti a cui sono agganciati, [sfumature](drawing-gradients.md),
 [etichette](drawing-labels.md). Non si creano e non si cambiano più; un
 oggetto che li porta si sceglie, si sposta, si trasforma e si elimina come
 gli altri.
+
+## Il menu ≡
+
+Il menu ≡ (nella barra fluttuante, o nella testata con la colonna) ha due
+piani, come nel simulatore. Il primo elenca i gruppi, ognuno col numero dei
+suoi comandi («Oggetto 34 ›»), e le voci dirette come «Esporta…»; in fondo una
+nota dice come trovare un comando al volo (nel Semplice con `Ctrl /`). Un
+gruppo senza comandi non compare; uno che prepara le voci quando si apre
+mostra solo «›».
+
+Scegliere un gruppo (clic, Invio o `→`) sostituisce il foglio col secondo
+piano: «‹ Menu» per tornare (anche `←` o Backspace, col fuoco sul gruppo di
+prima), il nome del gruppo col suo numero, poi le voci. Le voci dirette stanno
+in cima; ogni sottomenu diventa una sezione col suo nome, e i livelli più
+profondi si leggono per esteso («Allinea › A sinistra»). Una voce spenta dice
+il perché a destra; una spunta che resta aperta cambia subito, e torna com'era
+se il comando non riesce. Il secondo piano è largo 300 px e al più alto quanto
+il 70 % della finestra e la tavola meno 24 px; scorre dentro.
+
+Esc o un clic fuori chiudono e rendono il fuoco al ≡; un secondo clic sul ≡
+aperto lo chiude. Nel Completo le voci vengono dal motore, con quelle di Fub
+che non hanno un doppione; spegnere il motore chiude il menu aperto.
 
 ## Finestre dei comandi
 
@@ -262,8 +293,8 @@ fino a numeri interi. Riscrive `viewBox`, `width` e `height` della radice e la
 carta, gli oggetti restano dove sono, ed è un passo di annulla. La voce si
 spegne, e dice perché, quando il disegno è vuoto o la pagina è già adattata.
 
-Nel Semplice il pulsante non c'è, la griglia non si vede e non aggancia; le
-scelte restano, e tornano con lo spazio Completo.
+Nel Semplice la griglia si vede e aggancia come nel Completo: si accende con
+`#` e l'aggancio con `%`.
 
 ## Testo
 

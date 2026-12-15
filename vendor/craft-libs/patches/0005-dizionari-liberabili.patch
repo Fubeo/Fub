@@ -285,8 +285,8 @@ index e64e2cd77c..20b7c9e35a 100644
  use super::{
 -    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, id, it, pack_lang, pl, pt, ru,
 -    slot, tr,
-+    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, hyphen, id, it, pack_lang, pl, pt,
-+    ru, scowl, slot, tr,
++    DICTIONARY_GENERATION, EnglishSource, Issue, Options, Ordering, ProofLang, cs, english, es, gu, hi, hr, hunspell, hyphen, id, it, pack_lang, pl,
++    pt, ru, scowl, slot, tr,
  };
  
  /// A language proofed against an installed Hunspell dictionary: all the functions below need to

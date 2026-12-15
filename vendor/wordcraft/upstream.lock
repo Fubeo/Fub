@@ -13,15 +13,19 @@ sha256 = "sha256:3361621c774b16d31e621a0b2d88697e7ae10f30c8cc67ab71050242e7f1f0d
 
 [[patch]]
 path = "patches/0002-inchiostro-sul-modello-di-wordcraft.patch"
-sha256 = "sha256:cec9d29cf06ab34b37ff3fde12a731c870fefb7c0b18561be9392ec97621af2b"
+sha256 = "sha256:c92676d72361a5ef19e5711b3a86f38926762c909787c6fa94863d8297215f54"
 
 [[patch]]
-path = "patches/0003-motore-del-client.patch"
-sha256 = "sha256:0a892f7d8801e12e18dceb676d82987ab89225374ffa1f8c316b5631f955659e"
+path = "patches/0003-caratteri-di-serie-aptos.patch"
+sha256 = "sha256:f1f197ab30d60aecf3da9fda1d630a063b2999d3d91e9fce4738fe0bf76bef75"
 
 [[patch]]
-path = "patches/0004-estensioni-delle-forme.patch"
-sha256 = "sha256:11ba2930c1da5669e4ea42f98f9b136b707441988aac8469311309ab06fb6a64"
+path = "patches/0004-motore-del-client.patch"
+sha256 = "sha256:e3f1b8f388808198ab8124839e4d057b6c4a9a7db2e2aa16dcb6f3d1ee82a27d"
+
+[[patch]]
+path = "patches/0005-estensioni-delle-forme.patch"
+sha256 = "sha256:99e20d1b45710362a6dab1898f95e7a096fb16cbfca6f6fac8528182d4d8bbe7"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -348,6 +352,7 @@ upstream = "sha256:0a553a5757b31a841ee0a4d64b9f073c3465c56dbadd9cac103dea25816ae
 [[file]]
 path = "crates/doc/src/styles.rs"
 upstream = "sha256:4dbb5eaf74a2482242ca029516b90936c00b193d64dc360d77a52b2f3265b044"
+result = "sha256:9164a123e8d05138dc3d21eb55690f4da7fd9fc48effefba3205897cd120268c"
 
 [[file]]
 path = "crates/doc/src/symbol_fonts.rs"
@@ -429,7 +434,7 @@ result = "sha256:50d6f54a0af9b9d4dad017c87c6ff105c050d8129102026763bae4c4ab0bfee
 [[file]]
 path = "crates/docx/src/lib.rs"
 upstream = "sha256:b611a07ef318072d4ec1a6a372257d786a111676a3b16537e93ab41cd21fb301"
-result = "sha256:0fa20842be12cecf03abe1831bf82735757b374be2cfd291060c6bc3768c639e"
+result = "sha256:99550aa3e7f78f3473c48cf3b85ea20eea703d9e5a2234b5c2d776faac95842d"
 
 [[file]]
 path = "crates/docx/src/model_bridge.rs"
@@ -1357,7 +1362,7 @@ upstream = "sha256:b63c8bdb1efcaaea9413b6711a4807c675043fe88133f3ec09017c063509b
 [[file]]
 path = "crates/engine/src/tests/fonts.rs"
 upstream = "sha256:fd5ac08b86fbad8ca423bcdc2d9e35b6921826f6ce133b9c2becf6d712f47e34"
-result = "sha256:59fbbc38f6253659767661978725b9d11f294bdfa404eb1001276de9cb85d25c"
+result = "sha256:2c52196374148fa659a85e8e2516853922882a07b110289d4bdcdc5c0a6eb2f6"
 
 [[file]]
 path = "crates/engine/src/tests/format_painter.rs"

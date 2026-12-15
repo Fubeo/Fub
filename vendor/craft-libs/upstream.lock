@@ -17,7 +17,7 @@ sha256 = "sha256:ed3b02526c31175a5da5fb2b38117399f777389482594c4b49db37e68dac92b
 
 [[patch]]
 path = "patches/0003-settings-kept-unowned.patch"
-sha256 = "sha256:af83e0d736b669c052825ea9f7991d8c19088bf508a7005eab9b5b0e36b56ee5"
+sha256 = "sha256:b1d7822d4471b13607069a4a70ae482a93605bd4860e0fce9a838c8c7eb38910"
 
 [[patch]]
 path = "patches/0004-inchiostro-e-svg.patch"
@@ -25,7 +25,7 @@ sha256 = "sha256:09cdccbfd1e67a24184b4b1222974c73999153034e1d2bd5ca2273b90667bd1
 
 [[patch]]
 path = "patches/0005-dizionari-liberabili.patch"
-sha256 = "sha256:10ec13dd06f390354e2a87d4225e703c2ab9cd4bf3033ecddd20411b9a8227ba"
+sha256 = "sha256:1208f93b5a0a00cc49f0639959c9ec5795bf113290bc7120027ba20016562977"
 
 [[patch]]
 path = "patches/0006-versioni-di-fub.patch"
@@ -40,11 +40,15 @@ path = "patches/0008-testkit-senza-geom-e-font.patch"
 sha256 = "sha256:bd149d1e2bc0449161e7b35a9e611bb5699d2d41afd8952dba3294443f7ad302"
 
 [[patch]]
-path = "patches/0009-niente-js-sys-ne-getrandom-nel-client.patch"
+path = "patches/0009-link-e-compatibilita.patch"
+sha256 = "sha256:36901f9c59a57afeb004923f8ca56fa0d14716c0c098ebda63e9a18f51c2a37b"
+
+[[patch]]
+path = "patches/0010-niente-js-sys-ne-getrandom-nel-client.patch"
 sha256 = "sha256:2523971c8e1dcd499768fead6a707083dd62b4fdef147d082dbc6c4122a05af7"
 
 [[patch]]
-path = "patches/0010-estensioni-delle-forme.patch"
+path = "patches/0011-estensioni-delle-forme.patch"
 sha256 = "sha256:edac454e4fc444af33d3fafa59e9978a240fda45737dc21442a669146adc68e4"
 
 [[file]]
@@ -358,7 +362,7 @@ result = "sha256:23131f60a6963740294c4ecf24c31fd4f26d6799408e79095b827a9c30c0241
 [[file]]
 path = "crates/docx/src/lib.rs"
 upstream = "sha256:e592c1291753760a7f11329732e067d8d8027640b15ba02dccefebf9f2bb601a"
-result = "sha256:cb27638d9a7c9566ce3a31053e42527c0fd69a2456d58c1f027cdfb30d4bae73"
+result = "sha256:5dee97a149efcce675dde417d59ad06ad1b861de705a405f6f45717dbb876e0e"
 
 [[file]]
 path = "crates/docx/src/package.rs"
@@ -472,6 +476,7 @@ upstream = "sha256:4cad7a5e1ad58e1eb5ef4ee017ab601a16267c8ca5120e97ba46c0d393a3a
 [[file]]
 path = "crates/docx/src/read/story/runs.rs"
 upstream = "sha256:d36b774da3bac674eec3edef7afc0c130d4ad859ff61e3e43c5987f5271ae519"
+result = "sha256:731047a9289f16df75cb5802c6baee6478d5cb428f49bd0972c31a576146a6f1"
 
 [[file]]
 path = "crates/docx/src/read/story/vml.rs"
@@ -565,7 +570,7 @@ upstream = "sha256:73f886109dd41869a483da6621aa3671330e7a0a01d8cc4436e837c114557
 [[file]]
 path = "crates/docx/src/write/settings_merge.rs"
 upstream = "sha256:44321fa5248bf5804cffc3582d978fc7979168a91be2239adb8efc041dd8142a"
-result = "sha256:b3a9d50db1c590096541a6a42792006768e950542c3af272fcdc9c0996080664"
+result = "sha256:a3c4b741cfa90b95b95fe113eb226e04539b84213294d6266e9f2880e270ae85"
 
 [[file]]
 path = "crates/docx/src/write/story.rs"
@@ -877,6 +882,7 @@ upstream = "sha256:965dd173fadedffba1031a434b8b8ed68ec18d7c5b777c0bc7b8bc7761e0c
 [[file]]
 path = "crates/docx/tests/screentips.rs"
 upstream = "sha256:0c2013c5eb48ebe8b6a9fbfe89c3d83c535cfa746c873feed0511e1617ad9168"
+result = "sha256:a912adff5fa7006901c66650e7399d12f951d128b4df4d9cd3e81a3e40d9cbaa"
 
 [[file]]
 path = "crates/drawingml/Cargo.toml"
@@ -3286,7 +3292,7 @@ upstream = "sha256:cfe069127f3dbe1423733dbcc3e9bb080fa40c0423f4cbc4b7cf0e6c9418e
 [[file]]
 path = "crates/proof/src/languages.rs"
 upstream = "sha256:0f4470175c8ff0c6bf73488356a19b272d272eb35a8499c02140989598ec299d"
-result = "sha256:62b4585b861cd76a686ad83fde2b495c40318ec397e5d53cd175de60de5fd2ea"
+result = "sha256:8f3e9cd9bd4f5383b737005fa534de8fd84338a8e54462defdc5aa1dbe2b9941"
 
 [[file]]
 path = "crates/proof/src/lib.rs"
