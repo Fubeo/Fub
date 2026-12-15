@@ -152,6 +152,28 @@ ancora gli oggetti a cui sono agganciati, [sfumature](drawing-gradients.md),
 oggetto che li porta si sceglie, si sposta, si trasforma e si elimina come
 gli altri.
 
+## Il menu ≡
+
+Il menu ≡ (nella barra fluttuante, o nella testata con la colonna) ha due
+piani, come nel simulatore. Il primo elenca i gruppi, ognuno col numero dei
+suoi comandi («Oggetto 34 ›»), e le voci dirette come «Esporta…»; in fondo una
+nota dice come trovare un comando al volo (nel Semplice con `Ctrl /`). Un
+gruppo senza comandi non compare; uno che prepara le voci quando si apre
+mostra solo «›».
+
+Scegliere un gruppo (clic, Invio o `→`) sostituisce il foglio col secondo
+piano: «‹ Menu» per tornare (anche `←` o Backspace, col fuoco sul gruppo di
+prima), il nome del gruppo col suo numero, poi le voci. Le voci dirette stanno
+in cima; ogni sottomenu diventa una sezione col suo nome, e i livelli più
+profondi si leggono per esteso («Allinea › A sinistra»). Una voce spenta dice
+il perché a destra; una spunta che resta aperta cambia subito, e torna com'era
+se il comando non riesce. Il secondo piano è largo 300 px e al più alto quanto
+il 70 % della finestra e la tavola meno 24 px; scorre dentro.
+
+Esc o un clic fuori chiudono e rendono il fuoco al ≡; un secondo clic sul ≡
+aperto lo chiude. Nel Completo le voci vengono dal motore, con quelle di Fub
+che non hanno un doppione; spegnere il motore chiude il menu aperto.
+
 ## Finestre dei comandi
 
 Un comando del Completo che chiede dei parametri, come «Sposta tracciato»,

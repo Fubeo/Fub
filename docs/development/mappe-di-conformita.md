@@ -93,6 +93,7 @@ fatto stanno dietro `attende("T<n>", …)`.
 
 - `disegno-cornice-carta` — la carta del disegno (`.svv-page` contro `.draw-page`)
 - `disegno-cornice-barretta` — la barretta del Semplice sopra la scelta (`.svx-bar` contro `.draw-barretta`), con la sua entrata
+- `disegno-cornice-sposta` — la pastiglia e il suggerimento mentre si sposta nel Semplice (`.svz-pill`, `.svz-hint` contro `.draw-move-pill`, `.draw-move-hint`), senza e con Alt
 
 ## Prove della tela del grafo (`bench:grafo-tela`)
 

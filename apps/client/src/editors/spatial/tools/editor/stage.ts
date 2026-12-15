@@ -31,7 +31,7 @@ import { apriColoreDelDisegno } from "./chrome/colore-scheda";
 import { createToolOptionsRow } from "./chrome/fila-opzioni";
 import { readShapes, readWidths } from "../../preferences";
 import { createEmptySheetInvite, statoFoglioVuoto } from "./foglio-vuoto";
-import { createMoveFeedback } from "./sposta-copia";
+import { createMoveFeedback } from "./sposta-avviso";
 import type { EditorContext } from "./context";
 import { nodeAtPath } from "./helpers";
 import type { Entered, Sheet } from "./types";
