@@ -9042,8 +9042,19 @@ body[data-context-menu] > .toast-stack {
    la colonna, col numero che prende lo spazio fra meno e più. */
 .setting-step.draw-properties-step {
   box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
+  gap: normal;
   width: 100%;
   min-width: 0;
+  padding: 0;
+}
+/* Meno e più come nel prototipo (`.st-b`): 24 px al centro della loro
+   colonna da 30, non i 26 del passo delle Impostazioni. */
+.draw-properties-step > .setting-step-btn {
+  justify-self: center;
+  width: 24px;
+  height: 24px;
 }
 .setting-step > .draw-properties-input.setting-step-input {
   flex: 1;

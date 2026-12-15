@@ -956,6 +956,29 @@ button.draw-isolation-crumb:hover {
 .setting-step.draw-properties-step[data-off] {
   opacity: 0.45;
 }
+/* Il campo a passi del Design è quello del prototipo (`.set-step`, `.st-b`,
+   `.st-v`): il fondo del foglio secondo, gli angoli da 8, meno e più smorzati
+   finché il puntatore non ci passa, il numero a peso 500. */
+.setting-step.draw-properties-step {
+  border-radius: 8px;
+  background: var(--sheet-2);
+  transition:
+    box-shadow var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+.setting-step.draw-properties-step:focus-within {
+  background: var(--sheet);
+}
+.draw-properties-step > .setting-step-btn {
+  border-radius: 6px;
+  color: var(--muted);
+}
+.draw-properties-step > .setting-step-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+.setting-step > .draw-properties-input.setting-step-input {
+  font-weight: 500;
+}
 .draw-properties-input {
   padding: 5px 10px;
   border: 0;
