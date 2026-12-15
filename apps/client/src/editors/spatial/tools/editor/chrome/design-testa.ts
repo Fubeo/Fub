@@ -172,6 +172,9 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   // Finché non arrivano, o se il motore non risponde, valgono quelle del client.
   let righeMotore: { readonly chiave: string; readonly righe: readonly RigaTuttoPer[] } | null = null;
   let chiesta = "";
+  // Vero finché la risposta del motore non è arrivata: il conto di «Tutto
+  // per» può ancora cambiare, e il pulsante lo dice con `aria-busy`.
+  let inAttesa = false;
   const chiaveMotore = (): string => {
     const model = ctx.engine.model;
     return `${model === null ? 0 : ctx.engine.revision(model.root)}|${ctx.selection.join(" ")}`;
@@ -182,19 +185,19 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     const chiave = chiaveMotore();
     if (chiave === chiesta || righeMotore?.chiave === chiave) return;
     chiesta = chiave;
+    inAttesa = true;
     const riprova = (): void => {
       chiesta = "";
       chiediRighe();
     };
-    void voci.tuttoPer([...ctx.selection], azioniVoci(ctx, riprova)).then(
-      (righe) => {
-        if (life.closed || chiaveMotore() !== chiave || righe === null) return;
-        righeMotore = { chiave, righe };
-        shown = "";
-        sync();
-      },
-      () => undefined,
-    );
+    const fine = (righe: readonly RigaTuttoPer[] | null): void => {
+      if (life.closed || chiesta !== chiave) return;
+      inAttesa = false;
+      if (righe !== null && chiaveMotore() === chiave) righeMotore = { chiave, righe };
+      shown = "";
+      sync();
+    };
+    void voci.tuttoPer([...ctx.selection], azioniVoci(ctx, riprova)).then(fine, () => fine(null));
   };
   const righeDelMotore = (): readonly RigaTuttoPer[] | null => {
     if (ctx.workspace === "simple" || righeMotore === null || righeMotore.chiave !== chiaveMotore()) return null;
@@ -294,6 +297,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
       const all = button("all", "draw-design-testa-more", () => openAllFor(all), false);
       all.setAttribute("aria-haspopup", "menu");
       all.setAttribute("aria-label", t("draw.design.all.label", { count }));
+      if (inAttesa) all.setAttribute("aria-busy", "true");
       const glyph = iconEl("draw-more");
       if (glyph !== null) all.append(glyph);
       const total = doc.createElement("b");
@@ -433,7 +437,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
   const signature = (): string => {
     const units = ctx.selectedUnits();
     if (units.length > 0) {
-      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? allForEntries().length : 0, ctx.editable()].join("|");
+      return ["quick", units.length, units.length === 1 ? units[0]!.role : "", ctx.has("arrange"), ctx.has("selection"), ctx.has("selection") ? allForEntries().length : 0, inAttesa, ctx.editable()].join("|");
     }
     const model = ctx.engine.model;
     const page = ctx.scene.root.page;
