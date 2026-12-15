@@ -711,6 +711,38 @@ describe("l'albero degli oggetti", () => {
     }
   });
 
+  it("dopo un tratto in un disegno grande scalda l'indice a fette, un compito per fetta, e le voci sono le stesse", () => {
+    const rects = Array.from({ length: 300 }, (_, i) => `<rect id="o${(0x10000000 + i).toString(16)}" x="${(i % 30) * 10}" y="${Math.floor(i / 30) * 10}" width="5" height="5" fill="#000000"/>`);
+    const MANY = doc(`<title>Prova</title>${LAYER}${rects.join("")}</g>`);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    // Ogni lettura dell'orologio passa 10 ms, più di una fetta: ogni fetta
+    // finisce al primo controllo, dopo 64 voci.
+    let clock = 0;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => (clock += 10));
+    try {
+      mount(MANY);
+      button().click();
+      const count = (): string => banco.host.querySelector(".draw-objects-count")!.textContent ?? "";
+      expect(count()).toBe("300 oggetti");
+      banco.editor.setTool("pen");
+      drag([[10, 10], [60, 40]]);
+      vi.advanceTimersToNextFrame();
+      // Il compito dei pannelli, poi una fetta per ogni 64 voci: il livello e
+      // i suoi 301 oggetti in cinque, l'ultima con le voci, poi la pagina.
+      vi.advanceTimersToNextTimer();
+      let tasks = 0;
+      while (count() !== "301 oggetti" && tasks < 20) {
+        vi.advanceTimersToNextTimer();
+        tasks++;
+      }
+      expect(tasks).toBe(6);
+      expect(labels()[1]).toMatch(/^Tratto/);
+    } finally {
+      now.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("Invio su un oggetto apre le sue proprietà, Canc lo elimina", () => {
     mount();
     button().click();

@@ -182,8 +182,12 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   GitHub Actions runs (queue, duration, outcome, attempt, each job's time),
   the closed PRs (hours open, CI runs, the bot's photo commits), the Claude
   Code transcripts of the repo (calls and tokens a day, i.e. how much context
-  each call rereads), and `main`'s real-app timings (S1 typing, S2 note
-  switch, S6 start) that `aggiorna-pc.sh` measures on the cluster.
+  each call rereads), `main`'s real-app timings (S1 typing, S2 note
+  switch, S6 start) that `aggiorna-pc.sh` measures on the cluster, and the
+  quality of `main`'s checks read from the job logs of each run (a few KB
+  each): the visual bench's red photos, those under the threshold (different
+  from the baseline but not enough to fail) and those that needed a second
+  shot, and the a11y jobs' clean scenes and reds.
 - **Read from the guard's files:** how many runs of each automatic check found
   something (simulator, real app, early cluster test), reruns of known flaky
   tests, the notices to look at by kind, `main` reds.
@@ -194,5 +198,7 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   new pushes, many runs per PR, long queues on a lane, a check that never
   finds anything, a flaky test rerun three times, jobs over 25 minutes,
   `main` red often, a large context per call, many wake-ups, `main` slower at
-  its last measure). `stato.sh --breve` shows three lines of the last 24
+  its last measure, the same photos under the threshold in consecutive `main`
+  runs (stale baselines that show up in every PR), photos needing a second
+  shot in several runs, reds that come back on `main`). `stato.sh --breve` shows three lines of the last 24
   hours.

@@ -137,8 +137,8 @@ def raccogli_ci(cur, limite_job=150):
             try:
                 job = gh(["api", "--paginate",
                           f'repos/{{owner}}/{{repo}}/actions/runs/{c["id"]}/attempts/{c["run_attempt"]}/jobs?per_page=100',
-                          "--jq", ".jobs[] | {n: .name, e: .conclusion, a: .started_at, f: .completed_at}"])
-                rec["job"] = [{"n": j["n"], "e": j["e"],
+                          "--jq", ".jobs[] | {i: .id, n: .name, e: .conclusion, a: .started_at, f: .completed_at}"])
+                rec["job"] = [{"i": j["i"], "n": j["n"], "e": j["e"],
                                "s": round(iso(j["f"]) - iso(j["a"])) if iso(j["f"]) and iso(j["a"]) else None}
                               for j in job]
             except Exception:
@@ -265,10 +265,73 @@ def raccogli_prestazioni(cur):
     return f"main: {nuovi} misure nuove"
 
 
+def leggi_banco(testo):
+    """Il riassunto del banco visivo dal registro del job: le foto rosse, quelle
+    sotto la soglia (diverse dalla baseline ma non abbastanza per cadere) e
+    quelle che hanno chiesto un secondo scatto."""
+    rosse = sorted(set(re.findall(r"✗ ([\w.-]+\.png): \d+ pixel diversi", testo)))
+    sotto = sorted({(f, int(n)) for f, n in re.findall(r"\[notice\]([\w.-]+\.png): (\d+) pixel diversi", testo)})
+    secondi = sorted(set(re.findall(r"↻ ([\w.-]+\.png): secondo scatto", testo)))
+    tot = re.search(r"(\d+)/(\d+) foto uguali alle baseline", testo)
+    return {"rosse": rosse, "sotto": [list(x) for x in sotto], "secondi": secondi,
+            "uguali": int(tot.group(1)) if tot else None, "totale": int(tot.group(2)) if tot else None}
+
+
+def leggi_a11y(testo):
+    """Il riassunto di un job di contrasto e tastiera: le scene pulite e le rosse."""
+    tot = re.search(r"(\d+)/(\d+) scene pulite", testo)
+    rossi = sorted(set(re.findall(r"✗ ([\w.-]+ \((?:light|dark)\))", testo)))
+    rossi += sorted(set(f"tab {m}" for m in re.findall(r"\[tab-order\] \[\d+\] — (Tab atteso[^(]*)", testo)))
+    return {"pulite": int(tot.group(1)) if tot else None, "scene": int(tot.group(2)) if tot else None, "rossi": rossi[:8]}
+
+
+def raccogli_qualita(cur, limite=12):
+    """La qualità delle prove di main, corsa per corsa: dai registri del banco
+    visivo e dei job di contrasto e tastiera (pochi KB ciascuno), le foto sotto
+    la soglia che restano uguali di corsa in corsa (baseline indietro), quelle
+    instabili e le scene rosse."""
+    visti = {x["id"] for x in leggi("qualita")}
+    nuovi = 0
+    for c in sorted(leggi("ci", ORA - 3 * 86400), key=lambda c: -c["t"]):
+        if limite <= 0:
+            break
+        if c["flusso"] != "CI" or c["ramo"] != "main" or c["id"] in visti or c["esito"] not in ("success", "failure"):
+            continue
+        job = c.get("job") or []
+        if not any(j.get("i") for j in job):
+            # Una corsa raccolta prima che si tenesse l'id dei job.
+            limite -= 1
+            try:
+                job = gh(["api", f'repos/{{owner}}/{{repo}}/actions/runs/{c["id"]}/jobs?per_page=100',
+                          "--jq", ".jobs[] | {i: .id, n: .name, e: .conclusion}"])
+            except Exception:
+                continue
+        job = [j for j in job if j.get("i") and j.get("e") in ("success", "failure")]
+        banco = [j for j in job if j["n"].startswith("banco visivo")]
+        a11y = [j for j in job if j["n"].startswith("contrasto e tastiera")]
+        if not banco and not a11y:
+            continue
+        rec = {"t": c["t"], "id": c["id"], "sha": c["sha"], "banco": None, "a11y": []}
+        for j in banco[:1] + a11y:
+            limite -= 1
+            r = subprocess.run(["gh", "api", f'repos/{{owner}}/{{repo}}/actions/jobs/{j["i"]}/logs'],
+                               cwd=REPO, capture_output=True, text=True, timeout=120)
+            if r.returncode != 0:
+                continue
+            if j in banco:
+                rec["banco"] = leggi_banco(r.stdout)
+            else:
+                rec["a11y"].append({"job": j["n"], **leggi_a11y(r.stdout)})
+        aggiungi("qualita", rec)
+        visti.add(c["id"])
+        nuovi += 1
+    return f"qualità: {nuovi} corse di main lette"
+
+
 def raccogli():
     cur = carica("cursore.json", {})
     esiti = []
-    for f in (raccogli_ci, raccogli_pr, raccogli_agente, raccogli_prestazioni):
+    for f in (raccogli_ci, raccogli_pr, raccogli_agente, raccogli_prestazioni, raccogli_qualita):
         try:
             esiti.append(f(cur))
         except Exception as e:  # una fonte giù non ferma le altre
@@ -322,6 +385,7 @@ def calcola(giorni):
     q["ci"] = leggi("ci", da)
     q["pr"] = leggi("pr", da)
     q["main"] = leggi("main", da - 6 * 86400)
+    q["qualita"] = sorted(leggi("qualita", da), key=lambda x: x["t"])
     q["sveglie"] = leggi("sveglia", da)
     q["eventi"] = righe_datate(os.path.join(STATO, "eventi.log"), da)
     q["casella"] = righe_datate(os.path.join(STATO, "casella.letta"), da) + righe_datate(os.path.join(STATO, "casella"), da)
@@ -369,6 +433,22 @@ def consigli(q, giorni):
     sv = len(q["sveglie"]) / max(giorni, 1)
     if sv > 30:
         c.append(f"Agente: {sv:.0f} risvegli al giorno: raccogli più avvisi per risveglio.")
+    banchi = [x["banco"] for x in q["qualita"] if x.get("banco")]
+    if len(banchi) >= 2:
+        fisse = sorted({f for f, _ in banchi[-1]["sotto"]} & {f for f, _ in banchi[-2]["sotto"]})
+        if fisse:
+            ultima = [x for x in q["qualita"] if x.get("banco")][-1]
+            c.append(f"Banco visivo: {len(fisse)} foto di main diverse dalla baseline sotto la soglia in più corse di fila "
+                     f"(tornano in ogni PR, es. {', '.join(fisse[:3])}): baseline da rinfrescare dalla corsa {ultima['id']}.")
+    seconde = Counter(f for b in banchi for f in b["secondi"])
+    instabili = [f for f, n in seconde.most_common() if n >= 2]
+    if instabili:
+        c.append(f"Banco visivo: foto instabili su main (secondo scatto in più corse): {', '.join(instabili[:4])}: va tolta la causa nella scena.")
+    rosse = Counter(r for x in q["qualita"] for a in x["a11y"] for r in a["rossi"])
+    rosse.update(f for b in banchi for f in b["rosse"])
+    ricorrenti = [r for r, n in rosse.most_common() if n >= 2]
+    if ricorrenti:
+        c.append(f"Rossi che tornano su main: {'; '.join(ricorrenti[:4])}.")
     m = sorted(q["main"], key=lambda x: x["t"])
     for k in ("S1", "S2", "S6"):
         xs = [x[k] for x in m if isinstance(x.get(k), (int, float))]
@@ -380,12 +460,17 @@ def consigli(q, giorni):
 def corse_per_pr(q):
     """(PR unita, corse di CI del suo ramo mentre era aperta)."""
     tutte = leggi("ci", q["da"] - 14 * 86400)
+    # Una PR aperta prima della prima corsa raccolta ha corse che il file non
+    # ha: contarla darebbe 0 o una parte, e la mediana scenderebbe a 0. Una
+    # PR unita ha sempre almeno una corsa: 0 vuol dire che mancano i dati.
+    inizio = min((x["t"] for x in tutte if x["flusso"] == "CI"), default=None)
     out = []
     for p in q["pr"]:
-        if not p.get("unita"):
+        if not p.get("unita") or inizio is None or p["aperta"] - 3600 < inizio:
             continue
         n = sum(1 for x in tutte if x["flusso"] == "CI" and x["ramo"] == p["ramo"] and p["aperta"] - 3600 <= x["t"] <= p["t"] + 600)
-        out.append((p, n))
+        if n > 0:
+            out.append((p, n))
     return out
 
 
@@ -510,6 +595,17 @@ def rapporto(giorni):
             if xs:
                 parti.append(f"{nome} {xs[0]:.0f} → {xs[-1]:.0f} ms (mediana {mediana(xs):.0f})")
         r.append(f"- Tempi di main nell'app vera, ultime {len(m)} versioni: " + "; ".join(parti) + ".")
+    qb = [x for x in q["qualita"] if x.get("banco")]
+    if qb:
+        b = qb[-1]["banco"]
+        r.append(f"- Banco visivo di main, {len(qb)} corse lette; l'ultima ({qb[-1]['sha']}): "
+                 f"{b['uguali']}/{b['totale']} foto uguali, {len(b['rosse'])} rosse, {len(b['sotto'])} sotto la soglia, "
+                 f"{len(b['secondi'])} al secondo scatto.")
+    qa = [a for x in q["qualita"] for a in x["a11y"] if a.get("scene")]
+    if qa:
+        r.append(f"- Contrasto e tastiera su main: {len(qa)} giri; scene pulite in mediana "
+                 f"{mediana([a['pulite'] for a in qa]):.0f} su {qa[-1]['scene']}; "
+                 f"giri con rossi {sum(1 for a in qa if a['rossi'])}.")
 
     r += ["", "## Agente", ""]
     for g, v in q["agente"].items():

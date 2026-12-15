@@ -417,7 +417,14 @@ export const S_TELEFONO = [
       title: "Il telefono: il calendario della Base in una colonna di giorni",
       query: "base=calendario",
       viewport: PHONE,
-      prepare: openCalendar,
+      // Come la linea del tempo qui sotto: la scheda aperta prende il fuoco e
+      // la sua didascalia «Opere.base» spunta mezzo secondo dopo. Si aspetta
+      // che ci sia: senza, la foto la prendeva o no a seconda del carico del
+      // runner (rossa su `main` sette volte in tre giorni).
+      prepare: async (page) => {
+        await openCalendar(page);
+        await page.waitForSelector(".shell-tooltip:not([hidden])", { timeout: 1500 }).catch(() => undefined);
+      },
     },
     // La linea del tempo della Base in piedi (T34): il nome sopra la barra.
     {
