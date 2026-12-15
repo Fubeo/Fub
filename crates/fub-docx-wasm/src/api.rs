@@ -48,8 +48,7 @@ pub const MAX_KNOWN_PAGES: usize = 4;
 /// `request` (l'ingresso non si legge), `limit`, `handle`, `locked` (un
 /// pacchetto cifrato: lo apre l'host), `unreadable` (il pacchetto non si
 /// legge), `command` (un id fuori dall'elenco), `params`, `disabled`,
-/// `failed` (il motore rifiuta il comando), `page` (una pagina che non c'è),
-/// `internal`.
+/// `failed` (il motore rifiuta il comando), `page` (una pagina che non c'è).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failure {
     pub code: &'static str,

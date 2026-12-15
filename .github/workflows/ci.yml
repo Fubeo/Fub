@@ -194,8 +194,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      # Il bersaglio della WebView serve al nucleo della lavagna e al varco
-      # del contratto, più sotto.
+      # Il bersaglio della WebView serve al nucleo della lavagna, al ponte dei
+      # documenti e al varco del contratto, più sotto.
       - uses: dtolnay/rust-toolchain@035fceb3c12fb0c6a9461b52775e16473133e591 # 1.95
         with:
           targets: wasm32-unknown-unknown
@@ -212,6 +212,8 @@ jobs:
         run: cargo test -p fub-abi --test dependency_invariant
       - name: il nucleo della lavagna compila per la WebView (wasm32-unknown-unknown)
         run: cargo check -p fub-canvas-core --target wasm32-unknown-unknown --locked
+      - name: il ponte dei documenti è un modulo WebAssembly che non importa niente
+        run: node .github/scripts/check-docx-wasm.mjs
       - name: la shell raggiunge il workspace solo dalle porte strette dell'host
         run: node .github/scripts/check-host-workspace-boundary.mjs
       - name: soltanto gli adattatori nominano WordCraft, GridCraft e VectorCraft, nei sorgenti e nei Cargo.toml
