@@ -24156,10 +24156,12 @@ button.draw-isolation-crumb:hover {
 /* Le righe della finestra (`.tree-row`) coi passi del prototipo (`.svh`):
    il rientro di 8 px, il passo di adesso a peso 500 senza fondo, quelli dopo
    più chiari. */
-.draw-history-row {
+.draw-history-list > .draw-history-row {
+  min-height: 0;
   padding: 0 8px;
   border-radius: var(--radius-control);
-  color: var(--text);
+  color: var(--muted);
+  font-size: 13px;
 }
 .draw-history-row:hover {
   background: var(--overlay-hover);

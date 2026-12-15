@@ -95,9 +95,9 @@ describe("l'altezza delle righe della cronologia", () => {
   afterEach(() => vi.unstubAllGlobals());
   const media = (fine: boolean) => (query: string) => ({ matches: query.includes("fine") ? fine : !fine }) as MediaQueryList;
 
-  it("col puntatore fine è quella della finestra (28 px), col dito il bersaglio da 44", () => {
+  it("col puntatore fine è quella della barra destra (26 px), col dito il bersaglio da 44", () => {
     vi.stubGlobal("matchMedia", media(true));
-    expect(historyRowPx()).toBe(28);
+    expect(historyRowPx()).toBe(26);
     vi.stubGlobal("matchMedia", media(false));
     expect(historyRowPx()).toBe(TOUCH_ROW_PX);
   });

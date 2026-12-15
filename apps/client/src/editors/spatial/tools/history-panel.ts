@@ -99,10 +99,10 @@ interface Parts {
   readonly remove: HTMLElement;
 }
 
-/// L'altezza di una riga: quella delle righe della finestra (`--row-h`, 28 px,
-/// come `.tree-row` del prototipo) con un puntatore fine; il bersaglio da 44 px
+/// L'altezza di una riga: quella delle righe della barra destra del prototipo
+/// (`.insp-stack .tree-row`, 26 px) con un puntatore fine; il bersaglio da 44 px
 /// (`ROW_PX`) col dito, o dove non si sa che puntatore c'è.
-const FINE_ROW_PX = 28;
+const FINE_ROW_PX = 26;
 export function historyRowPx(): number {
   if (typeof globalThis.matchMedia !== "function") return ROW_PX;
   return globalThis.matchMedia("(pointer: fine)").matches && !globalThis.matchMedia("(pointer: coarse)").matches ? FINE_ROW_PX : ROW_PX;
