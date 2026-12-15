@@ -660,9 +660,14 @@ async function inspectKeyboard(page) {
         // `:has(> input:focus-visible)`, attorno a tutto il campo.
         // Lo stesso per un campo dentro la sua etichetta (`.gfilter` del
         // grafo, la lente e il campo): l'anello è dell'etichetta, `:focus-within`.
+        // E per il numero del campo a passi (`.setting-step`, meno e più ai
+        // lati): l'anello è del passo intero, `:focus-within`.
         const wrapper = el.parentElement;
         const box =
-          wrapper && (wrapper.classList.contains("kit-number-box") || (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
+          wrapper &&
+          (wrapper.classList.contains("kit-number-box") ||
+            (wrapper.classList.contains("setting-step") && el.tagName === "INPUT") ||
+            (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
             ? wrapper
             : null;
         const boxIndicator =
