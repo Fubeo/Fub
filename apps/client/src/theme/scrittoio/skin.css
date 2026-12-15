@@ -24137,251 +24137,6 @@ button.draw-isolation-crumb:hover {
   font-size: var(--text-sm);
 }
 
-/* La cronologia, come l'albero degli oggetti. La riga di adesso ha il fondo
-   attivo, il grassetto, il triangolo e la parola «adesso»; i passi da
-   ripetere sono in grigio e in corsivo; un segno ha la bandierina. La riga
-   attiva, dove sono le frecce, ha l'anello del fuoco quando l'elenco ce
-   l'ha. */
-.draw-history-header,
-.draw-history-note,
-.draw-history-empty {
-  padding: 0 var(--space-4);
-}
-.draw-history-header {
-  gap: var(--space-1) var(--space-3);
-}
-.draw-history-title {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-}
-.draw-history-count,
-.draw-history-note,
-.draw-history-empty {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.draw-history-action {
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-history-list:focus-visible {
-  outline: none;
-}
-/* Le righe della finestra (`.tree-row`) coi passi del prototipo (`.svh`):
-   il rientro di 8 px, il passo di adesso a peso 500 senza fondo, quelli dopo
-   più chiari. */
-.draw-history-list > .draw-history-row {
-  min-height: 0;
-  padding: 0 8px;
-  border-radius: var(--radius-control);
-  color: var(--muted);
-  font-size: 13px;
-}
-.draw-history-row:hover {
-  background: var(--overlay-hover);
-}
-.draw-history-row[aria-current="step"] {
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-.draw-history-row[data-ahead] > .draw-history-label,
-.draw-history-row[data-ahead] > .draw-history-now {
-  opacity: 0.55;
-}
-.draw-history-row::before {
-  background: var(--border);
-}
-.draw-history-list:focus-visible > .draw-history-row[data-active] {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-.draw-history-glyph {
-  color: var(--muted);
-}
-/* Il pallino (`.svh-dot`): vuoto sul passo, pieno con l'alone su quello di
-   adesso, più chiaro sui passi dopo. */
-.draw-history-row:not([data-kind="mark"]) > .draw-history-glyph {
-  border-radius: 50%;
-  background: var(--slip);
-  box-shadow: inset 0 0 0 1.5px var(--border-strong);
-}
-.draw-history-row[aria-current="step"]:not([data-kind="mark"]) > .draw-history-glyph {
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-wash);
-}
-.draw-history-row[data-ahead]:not([data-kind="mark"]) > .draw-history-glyph {
-  box-shadow: inset 0 0 0 1.5px var(--border);
-}
-.draw-history-row[data-kind="mark"] > .draw-history-glyph {
-  background: var(--slip);
-}
-.draw-history-row[aria-current="step"] > .draw-history-glyph {
-  color: var(--accent);
-}
-/* «adesso» come l'ora del prototipo (`time.row-count`). */
-.draw-history-now {
-  margin-inline-start: var(--space-2);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-.draw-history-remove {
-  margin-inline-start: var(--space-1);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-.draw-history-remove:hover {
-  background: var(--overlay-hover);
-  color: var(--text);
-}
-.draw-history-rename {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-}
-
-/* La verifica dell'accessibilità: la gravità è un segno e una parola, mai
-   il solo colore; il triangolo dell'avviso ha il colore degli avvisi, il
-   cerchio della nota quello dell'informazione. Il nome dell'oggetto è
-   sottolineato come un collegamento, e porta all'oggetto; il pulsante che
-   corregge un colore ne mostra il campione. L'avviso di uno spostamento ha il
-   fondo e il filo degli avvisi. */
-.draw-access-header,
-.draw-access-summary,
-.draw-access-note,
-.draw-access-empty,
-.draw-access-moves {
-  padding: 0 var(--space-4);
-}
-.draw-access-header {
-  gap: var(--space-1) var(--space-3);
-  padding-block: var(--space-1);
-  background: var(--bg-elev);
-}
-.draw-access-title {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-}
-.draw-access-count,
-.draw-access-note,
-.draw-access-empty {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.draw-access-summary {
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-.draw-access-summary:hover {
-  background: var(--overlay-hover);
-}
-.draw-access-summary:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-.draw-access-problem {
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-glyph {
-  color: var(--warning);
-}
-.draw-access-problem[data-severity="info"] > .draw-access-glyph {
-  color: var(--info);
-}
-.draw-access-what {
-  font-weight: var(--weight-medium);
-}
-.draw-access-severity {
-  font-weight: var(--weight-bold);
-}
-.draw-access-detail {
-  color: var(--muted);
-}
-.draw-access-actions {
-  gap: var(--space-1) var(--space-2);
-  padding-block-start: var(--space-1);
-}
-.draw-access-action {
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-object {
-  border-color: transparent;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.draw-access-swatch {
-  border: 1px solid var(--text);
-  border-radius: var(--radius-xs);
-}
-.draw-access-detail > .draw-access-swatch {
-  margin-inline-end: var(--space-1);
-}
-.draw-access-describe {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-}
-.draw-access-more {
-  margin: 0 var(--space-4);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-tree:focus-visible {
-  outline: none;
-}
-/* Le righe dell'ordine di lettura come quelle della barra destra del
-   prototipo (`.insp-stack .tree-row`): grigie, 13 px, la scelta sul fondo
-   della scelta. */
-.draw-access-tree > .draw-access-row {
-  padding-inline-end: 8px;
-  border-radius: var(--radius-control);
-  color: var(--muted);
-  font-size: 13px;
-}
-.draw-access-row:hover {
-  background: var(--overlay-hover);
-}
-.draw-access-tree > .draw-access-row[aria-selected="true"] {
-  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
-  color: var(--text);
-}
-.draw-access-tree:focus-visible > .draw-access-row[data-active] {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-.draw-access-warning {
-  margin: 0 var(--space-4);
-  padding: var(--space-2) var(--space-3);
-  background: var(--warning-wash);
-  border-left: 3px solid var(--warning);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-.draw-access-moves {
-  gap: var(--space-2);
-}
-.draw-access-moves > .draw-button {
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: var(--text-sm);
-}
-
 /* Le proprietà: le sezioni divise da un filo, l'intestazione in grassetto
    come il titolo di un pannello, la freccia che gira quando la sezione si
    apre. I campi hanno il nome sopra, piccolo, e il valore nel carattere del
@@ -25303,6 +25058,257 @@ button.draw-isolation-crumb:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* ── skin/draw-cronologia-accesso.css ───────────────────────────────────── */
+
+/* I pannelli della cronologia e dell'accessibilità del disegno, staccati da
+   `draw.css` perché quel pezzo stava sopra il suo tetto di righe. Vengono
+   subito dopo `draw` nell'ordine: la cascata resta quella di prima. */
+
+/* La cronologia, come l'albero degli oggetti. La riga di adesso ha il fondo
+   attivo, il grassetto, il triangolo e la parola «adesso»; i passi da
+   ripetere sono in grigio e in corsivo; un segno ha la bandierina. La riga
+   attiva, dove sono le frecce, ha l'anello del fuoco quando l'elenco ce
+   l'ha. */
+.draw-history-header,
+.draw-history-note,
+.draw-history-empty {
+  padding: 0 var(--space-4);
+}
+.draw-history-header {
+  gap: var(--space-1) var(--space-3);
+}
+.draw-history-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+.draw-history-count,
+.draw-history-note,
+.draw-history-empty {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.draw-history-action {
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-history-list:focus-visible {
+  outline: none;
+}
+/* Le righe della finestra (`.tree-row`) coi passi del prototipo (`.svh`):
+   il rientro di 8 px, il passo di adesso a peso 500 senza fondo, quelli dopo
+   più chiari. */
+.draw-history-list > .draw-history-row {
+  min-height: 0;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 13px;
+}
+.draw-history-row:hover {
+  background: var(--overlay-hover);
+}
+.draw-history-row[aria-current="step"] {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+.draw-history-row[data-ahead] > .draw-history-label,
+.draw-history-row[data-ahead] > .draw-history-now {
+  opacity: 0.55;
+}
+.draw-history-row::before {
+  background: var(--border);
+}
+.draw-history-list:focus-visible > .draw-history-row[data-active] {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.draw-history-glyph {
+  color: var(--muted);
+}
+/* Il pallino (`.svh-dot`): vuoto sul passo, pieno con l'alone su quello di
+   adesso, più chiaro sui passi dopo. */
+.draw-history-row:not([data-kind="mark"]) > .draw-history-glyph {
+  border-radius: 50%;
+  background: var(--slip);
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+}
+.draw-history-row[aria-current="step"]:not([data-kind="mark"]) > .draw-history-glyph {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+.draw-history-row[data-ahead]:not([data-kind="mark"]) > .draw-history-glyph {
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+.draw-history-row[data-kind="mark"] > .draw-history-glyph {
+  background: var(--slip);
+}
+.draw-history-row[aria-current="step"] > .draw-history-glyph {
+  color: var(--accent);
+}
+/* «adesso» come l'ora del prototipo (`time.row-count`). */
+.draw-history-now {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.draw-history-remove {
+  margin-inline-start: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.draw-history-remove:hover {
+  background: var(--overlay-hover);
+  color: var(--text);
+}
+.draw-history-rename {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+/* La verifica dell'accessibilità: la gravità è un segno e una parola, mai
+   il solo colore; il triangolo dell'avviso ha il colore degli avvisi, il
+   cerchio della nota quello dell'informazione. Il nome dell'oggetto è
+   sottolineato come un collegamento, e porta all'oggetto; il pulsante che
+   corregge un colore ne mostra il campione. L'avviso di uno spostamento ha il
+   fondo e il filo degli avvisi. */
+.draw-access-header,
+.draw-access-summary,
+.draw-access-note,
+.draw-access-empty,
+.draw-access-moves {
+  padding: 0 var(--space-4);
+}
+.draw-access-header {
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
+  background: var(--bg-elev);
+}
+.draw-access-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+.draw-access-count,
+.draw-access-note,
+.draw-access-empty {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.draw-access-summary {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.draw-access-summary:hover {
+  background: var(--overlay-hover);
+}
+.draw-access-summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.draw-access-problem {
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-access-glyph {
+  color: var(--warning);
+}
+.draw-access-problem[data-severity="info"] > .draw-access-glyph {
+  color: var(--info);
+}
+.draw-access-what {
+  font-weight: var(--weight-medium);
+}
+.draw-access-severity {
+  font-weight: var(--weight-bold);
+}
+.draw-access-detail {
+  color: var(--muted);
+}
+.draw-access-actions {
+  gap: var(--space-1) var(--space-2);
+  padding-block-start: var(--space-1);
+}
+.draw-access-action {
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-access-object {
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.draw-access-swatch {
+  border: 1px solid var(--text);
+  border-radius: var(--radius-xs);
+}
+.draw-access-detail > .draw-access-swatch {
+  margin-inline-end: var(--space-1);
+}
+.draw-access-describe {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.draw-access-more {
+  margin: 0 var(--space-4);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-access-tree:focus-visible {
+  outline: none;
+}
+/* Le righe dell'ordine di lettura come quelle della barra destra del
+   prototipo (`.insp-stack .tree-row`): grigie, 13 px, la scelta sul fondo
+   della scelta. */
+.draw-access-tree > .draw-access-row {
+  padding-inline-end: 8px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 13px;
+}
+.draw-access-row:hover {
+  background: var(--overlay-hover);
+}
+.draw-access-tree > .draw-access-row[aria-selected="true"] {
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  color: var(--text);
+}
+.draw-access-tree:focus-visible > .draw-access-row[data-active] {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+.draw-access-warning {
+  margin: 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  background: var(--warning-wash);
+  border-left: 3px solid var(--warning);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.draw-access-moves {
+  gap: var(--space-2);
+}
+.draw-access-moves > .draw-button {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-sm);
 }
 
 /* ── skin/draw-vassoio.css ──────────────────────────────────────────────── */
