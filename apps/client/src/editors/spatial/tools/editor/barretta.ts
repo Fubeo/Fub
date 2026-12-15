@@ -41,13 +41,6 @@ const BARRETTA_ICON_FALLBACK: Readonly<Record<BarrettaButtonId, string>> = {
   done: "check",
 };
 
-/// Monta la barretta contestuale del Semplice sopra la scelta (Piano 8 T13,
-/// `barrettaEntries` + `barSpotAbove`). Nel Completo resta nascosta (`draw-arrange`).
-///
-/// Un pulsante che adesso non vale resta raggiungibile (`aria-disabled`): il
-/// suggerimento dice perché, e premuto lo dice a chi ascolta, come la fila dei
-/// punti (`opzioni-punto.ts`). Il simulatore lo spegne con `disabled`, che
-/// toglie anche il suggerimento: il perché non si vedrebbe mai.
 /// Il tasto dei pulsanti che ne hanno uno, come nel menu della selezione.
 const BARRETTA_HINT: Partial<Record<BarrettaButtonId, string>> = {
   dup: "Mod-d",
@@ -70,6 +63,13 @@ function obstaclesOf(host: HTMLElement): ScreenBox[] {
   return out;
 }
 
+/// Monta la barretta contestuale del Semplice sopra la scelta (Piano 8 T13,
+/// `barrettaEntries` + `barSpotAbove`). Nel Completo resta nascosta (`draw-arrange`).
+///
+/// Un pulsante che adesso non vale resta raggiungibile (`aria-disabled`): il
+/// suggerimento dice perché, e premuto lo dice a chi ascolta, come la fila dei
+/// punti (`opzioni-punto.ts`). Il simulatore lo spegne con `disabled`, che
+/// toglie anche il suggerimento: il perché non si vedrebbe mai.
 export function createBarretta(host: HTMLElement, ctx: EditorContext, lifetime: Lifetime): BarrettaHandle {
   const life = openLifetime();
   lifetime.add(() => life.close());
