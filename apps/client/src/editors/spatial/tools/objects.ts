@@ -59,11 +59,11 @@
 
 import { plural, t, type DrawKey } from "../strings";
 import { identifier, stableIdentifier } from "../../../ui/a11y";
-import { iconEl } from "../../../ui/icons";
 import { ensureDrawIcons } from "../icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { trackScroll } from "../../../ui/scroll-metrics";
 import { MAX_LAYER_NAME } from "./layers";
+import { signOf, signTitle } from "./object-signs";
 import { cleanName, NAME_MAX } from "./naming";
 import { composingKey } from "../../../kit/ime";
 
@@ -503,23 +503,6 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   /// uno screen reader non la sente cambiare.
   let rendered = new Map<string, HTMLElement>();
 
-  /// Un segno della riga: il lucchetto o l'occhio sbarrato.
-  const signOf = (what: TreeToggle): HTMLElement => {
-    const sign = document.createElement("span");
-    sign.className = "draw-object-sign";
-    sign.dataset.sign = what;
-    const svg = iconEl(what === "lock" ? "draw-lock" : "draw-hidden");
-    if (svg !== null) sign.append(svg);
-    return sign;
-  };
-
-  /// Il suggerimento di un segno che si tocca: che cosa farebbe.
-  const signTitle = (sign: HTMLElement, on: boolean, toggles: boolean, what: TreeToggle): void => {
-    const title = !toggles ? "" : t(what === "lock" ? (on ? "draw.unlock" : "draw.lock") : on ? "draw.show" : "draw.hide");
-    if (sign.title !== title) sign.title = title;
-    sign.toggleAttribute("data-on", on);
-  };
-
   /// Il testo che la riga di `entry` mostra: `shown()`, o a parole.
   const shownOf = (entry: TreeEntry): string => entry.shown?.() ?? entry.label();
 
@@ -527,7 +510,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   const paintRow = (item: HTMLElement, row: Row, index: number, virtual: boolean): void => {
     const { entry } = row;
     if (item.childElementCount === 0) {
-      item.className = "draw-object";
+      item.className = "draw-object tree-row";
       item.setAttribute("role", "treeitem");
       const twisty = document.createElement("span");
       twisty.className = "draw-object-twisty";
@@ -536,7 +519,7 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       const thumb = document.createElement("span");
       thumb.className = "draw-object-thumb";
       const label = document.createElement("span");
-      label.className = "draw-object-label";
+      label.className = "draw-object-label row-name";
       // I segni sono per gli occhi: il nome li dice a parole, e la tastiera
       // ha i suoi tasti.
       const signs = document.createElement("span");
@@ -592,6 +575,8 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     const toggles = entry.toggles && options.onToggle !== undefined;
     signTitle(lock, entry.locked, toggles, "lock");
     signTitle(hide, entry.hidden, toggles, "hide");
+    // Un livello o un oggetto nascosto ha figura e nome sbiaditi (`.svl[data-hid]`).
+    item.toggleAttribute("data-hidden", entry.hidden);
     item.style.position = virtual ? "absolute" : "";
     item.style.top = virtual ? `${index * ROW_PX}px` : "";
     item.style.height = virtual ? `${ROW_PX}px` : "";

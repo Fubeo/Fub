@@ -24032,16 +24032,32 @@ button.draw-isolation-crumb:hover {
 .draw-objects-tree:focus-visible {
   outline: none;
 }
-.draw-object {
-  padding: 0 var(--space-3);
+/* Le righe della barra destra del prototipo (`.insp-stack .tree-row`, `.svl`,
+   `.svo`): gli oggetti in grigio, i livelli nel colore del testo, quello di
+   lavoro a peso 500, l'oggetto scelto sul fondo della scelta, il nascosto
+   sbiadito. */
+.draw-objects-tree > .draw-object {
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: 13px;
+}
+.draw-objects-tree > .draw-object:not([aria-selected]) {
   color: var(--text);
-  font-size: var(--text-sm);
+}
+.draw-object[data-current] {
+  font-weight: var(--weight-medium);
 }
 .draw-object:hover {
   background: var(--overlay-hover);
 }
-.draw-object[aria-selected="true"] {
-  background: var(--bg-active);
+.draw-objects-tree > .draw-object[aria-selected="true"] {
+  background: var(--sel, color-mix(in srgb, var(--accent) 10%, transparent));
+  color: var(--text);
+}
+.draw-object[data-hidden] > .draw-object-thumb,
+.draw-object[data-hidden] > .draw-object-label {
+  opacity: 0.45;
 }
 .draw-object[aria-selected="false"] > .draw-object-mark {
   visibility: hidden;
@@ -24077,13 +24093,15 @@ button.draw-isolation-crumb:hover {
   color: var(--muted);
 }
 .draw-object-sign {
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
+  transition: background var(--duration-state) var(--ease), color var(--duration-state) var(--ease);
 }
 .draw-object-sign[data-on] {
   color: var(--text);
 }
 .draw-object[data-toggles] .draw-object-sign:hover {
-  background: var(--overlay-hover);
+  background: var(--overlay-active);
+  color: var(--text);
 }
 /* La miniatura su carta bianca, come il foglio, con il filo dei pannelli, e
    col nero che sulla carta ha ogni lettore di SVG, non il testo del tema; una

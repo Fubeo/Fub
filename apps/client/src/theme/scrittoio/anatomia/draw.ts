@@ -26,7 +26,7 @@ export const DRAW: PartAnatomy = {
         "draw-objects-header", "draw-objects-title", "draw-objects-count", "draw-objects-empty",
         "draw-objects-filter", "draw-objects-search", "draw-objects-kind", "draw-objects-status", "draw-objects-tree",
         "draw-object", "draw-object-mark", "draw-object-twisty", "draw-object-sign", "draw-object-rename",
-        "draw-object-thumb", "draw-objects-ghost", "draw-history", "draw-history-header", "draw-history-title",
+        "draw-object-thumb", "draw-object-label", "draw-objects-ghost", "draw-history", "draw-history-header", "draw-history-title",
         "draw-history-count", "draw-history-action", "draw-history-note", "draw-history-empty", "draw-history-list",
         "draw-history-row", "draw-history-glyph", "draw-history-label", "draw-history-now", "draw-history-remove", "draw-history-rename",
         "draw-access", "draw-access-header", "draw-access-title",

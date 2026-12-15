@@ -150,15 +150,31 @@
 .draw-objects-tree {
   position: relative;
 }
-.draw-object {
+/* Due classi: la riga è anche una `.tree-row` della finestra, che la vorrebbe
+   alta `--row-h`. Col dito resta il bersaglio da 44 px; col puntatore fine è
+   alta come le righe della barra destra del prototipo (`.insp-stack
+   .tree-row`, 26 px). */
+.draw-objects-tree > .draw-object {
   position: relative;
   display: flex;
   align-items: center;
   box-sizing: border-box;
+  height: auto;
   min-height: 44px;
+  overflow: visible;
   cursor: default;
   -webkit-touch-callout: none;
   user-select: none;
+}
+@media (pointer: fine) {
+  .draw-objects-tree:not([data-virtual]) > .draw-object {
+    min-height: 26px;
+    height: 26px;
+  }
+  .draw-objects-tree > .draw-object > .draw-object-thumb {
+    width: 20px;
+    height: 20px;
+  }
 }
 .draw-objects-tree[data-virtual] > .draw-object {
   position: absolute;
@@ -230,27 +246,25 @@
   min-width: 0;
   min-height: 32px;
 }
+/* Come le azioni dei livelli del prototipo (`.svl-b`): si vedono accese, o su
+   una riga che li cambia al passaggio, al fuoco e sulla riga attiva. */
 .draw-object-sign {
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  opacity: 0;
+  width: 22px;
+  height: 22px;
   pointer-events: none;
 }
-.draw-object-sign[data-on] {
-  opacity: 1;
+.draw-object-sign[data-on],
+.draw-object[data-toggles]:is(:hover, :focus-within, [data-active]) .draw-object-sign {
+  display: flex;
 }
 .draw-object[data-toggles] .draw-object-sign[data-on],
 .draw-object[data-toggles]:hover .draw-object-sign,
 .draw-object[data-toggles][data-active] .draw-object-sign {
   pointer-events: auto;
   cursor: pointer;
-}
-.draw-object[data-toggles]:hover .draw-object-sign:not([data-on]),
-.draw-object[data-toggles][data-active] .draw-object-sign:not([data-on]) {
-  opacity: 0.45;
 }
 /* Trascinando, dove andrebbe ciò che si sposta: una linea fra due righe,
    rientrata quanto il contenitore che lo riceve (`--draw-drop-depth`,

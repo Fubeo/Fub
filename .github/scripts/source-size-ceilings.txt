@@ -17,7 +17,7 @@
 1616 apps/client/src/editors/spatial/motore/gesti.ts
 1740 apps/client/src/editors/spatial/painter/paint.ts
 2018 apps/client/src/editors/spatial/strings/completo.ts
-1600 apps/client/src/editors/spatial/tools/objects.ts
+1585 apps/client/src/editors/spatial/tools/objects.ts
 1960 apps/client/src/editors/spatial/tools/properties.ts
 1840 apps/client/src/editors/text/profiles/markdown/blocks/blocks.dom.test.ts
 2252 apps/client/src/editors/text/profiles/markdown/blocks/handles.ts
