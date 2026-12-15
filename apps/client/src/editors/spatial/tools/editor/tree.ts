@@ -89,6 +89,9 @@ export interface TreeContext {
   syncTree: (now?: boolean) => void;
   /// Le voci dell'albero pronte, senza toccare la pagina (`syncTree` le mostra).
   prepareTree: () => void;
+  /// Chiede all'indice, per al più `sliceMs` millisecondi, gli oggetti che
+  /// le voci dell'albero vorranno; vero quando ha finito (o non serve).
+  warmTree: (sliceMs: number) => boolean;
   canRename: (key: string) => boolean;
   renameRow: (key: string, name: string) => string | null;
   placing: (keys: readonly string[], drop: TreeDrop) => Placing | DrawKey | null;
@@ -359,6 +362,52 @@ export function installTree(ctx: EditorContext): void {
   /// pagina. Vero se l'albero va poi rifatto. Dopo un tratto in un disegno
   /// grande le due metà vanno in due compiti, perché insieme passavano i 50 ms
   /// sul runner della CI.
+  /// I nodi che l'albero mostra: il disegno, o mentre si modifica un simbolo
+  /// il suo contenuto, che non sta sul foglio.
+  const treeNodes = (): { readonly nodes: readonly OutlineNode[]; readonly symbol: string | null } => {
+    const isolated = isolatedNode();
+    const symbol = isolated?.details?.role === "symbol" ? isolated.facts.id : null;
+    return { nodes: symbol === null ? outlineNow().nodes : (outlineNow().symbols.get(symbol) ?? []), symbol };
+  };
+
+  /// Le voci chiedono all'indice ogni oggetto che mostrano, e dopo un tratto
+  /// l'indice è nuovo: in un disegno grande trovare quelli che non tiene già
+  /// (dentro i gruppi, negli altri livelli) costava da solo più di 20 ms sul
+  /// runner della CI, nello stesso compito delle voci, e un gesto arrivato
+  /// nel mezzo aspettava. Qui si chiedono prima, a fette di pochi
+  /// millisecondi, nello stesso ordine e negli stessi rami delle voci;
+  /// l'indice tiene le risposte, e le voci le ritrovano. Si riprende da dove
+  /// si era rimasti finché indice e nodi sono quelli.
+  let warming: {
+    readonly index: SceneIndex;
+    readonly nodes: readonly OutlineNode[];
+    readonly stack: { readonly list: readonly OutlineNode[]; at: number }[];
+  } | null = null;
+  ctx.warmTree = (sliceMs: number): boolean => {
+    if (tree.element.hidden || !treeInView) return true;
+    const index = currentIndex();
+    if (ctx.treeShown?.index === index) return true;
+    const { nodes } = treeNodes();
+    if (warming?.index !== index || warming.nodes !== nodes) warming = { index, nodes, stack: [{ list: nodes, at: 0 }] };
+    const opens = has("selection");
+    const until = performance.now() + sliceMs;
+    const { stack } = warming;
+    for (let asked = 1; stack.length > 0; asked++) {
+      const top = stack[stack.length - 1]!;
+      if (top.at >= top.list.length) {
+        stack.pop();
+        continue;
+      }
+      const node = top.list[top.at++]!;
+      index.get(node.key);
+      const role = node.item.role;
+      if (node.children.length > 0 && (role === "layer" || (opens && (role === "group" || role === "link")))) stack.push({ list: node.children, at: 0 });
+      if (asked % 64 === 0 && performance.now() >= until) return false;
+    }
+    warming = null;
+    return true;
+  };
+
   function prepareTree(now = false): boolean {
     if (tree.element.hidden || (!now && !treeInView)) return false;
     const index = currentIndex();
@@ -371,11 +420,9 @@ export function installTree(ctx: EditorContext): void {
     const moved = ctx.treeShown !== null && ctx.treeShown.layer !== current;
     currentKey = current;
     if (ctx.treeShown?.index !== index || ctx.treeShown.mode !== mode) {
-      // Mentre si modifica un simbolo l'albero è il suo contenuto, che non
-      // sta sul foglio; le voci si spostano con «Disponi», non trascinandole.
-      const isolated = isolatedNode();
-      const symbol = isolated?.details?.role === "symbol" ? isolated.facts.id : null;
-      const nodes = symbol === null ? outlineNow().nodes : (outlineNow().symbols.get(symbol) ?? []);
+      // Mentre si modifica un simbolo le voci si spostano con «Disponi», non
+      // trascinandole.
+      const { nodes, symbol } = treeNodes();
       const refusals = new Map<string, Refusal>();
       const entries = entriesOf(nodes, index, null, refusals, editable() && has("layers") && symbol === null, mode);
       ctx.treeShown = { index, layer: current, mode, entries, refusals, count: countObjects(nodes), keys: "" };

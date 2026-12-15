@@ -70,25 +70,34 @@ describe("i pezzi della pelle e la loro anatomia", () => {
 
   it("veste soltanto attributi data-* che qualcuno scrive", () => {
     const css = ORDER.map(partText).join("\n");
-    const source = Object.values(shellSources).join("\n");
     const camel = (name: string) => name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
-    // Ciò che i sorgenti scrivono, letto una volta sola: cercare ogni nome
-    // nell'unione di tutti i sorgenti costava oltre 5 s sul runner della CI.
-    // Come `includes`, `data-foo` e `dataset.foo` valgono anche come inizio di
-    // un nome più lungo; il nome fra virgolette vale solo intero.
-    const prefixes = (found: Iterable<RegExpMatchArray>) => {
-      const all = new Set<string>();
-      for (const m of found) for (let i = 1; i <= m[1]!.length; i++) all.add(m[1]!.slice(0, i));
-      return all;
+    // Ciò che i sorgenti scrivono, letto una volta sola e file per file:
+    // cercare ogni nome nell'unione di tutti i sorgenti costava oltre 5 s sul
+    // runner della CI, e anche l'unione stessa (decine di MB in una stringa,
+    // più ogni prefisso di ogni occorrenza in un insieme) andava oltre i 5 s
+    // quando la suite intera riempiva la memoria. Qui si tengono solo i nomi
+    // distinti. Come `includes`, `data-foo` e `dataset.foo` valgono anche
+    // come inizio di un nome più lungo; il nome fra virgolette vale solo intero.
+    const written = new Set<string>();
+    const datasets = new Set<string>();
+    const quoted = new Set<string>();
+    for (const text of Object.values(shellSources)) {
+      for (const m of text.matchAll(/data-([a-z0-9-]+)/g)) written.add(m[1]!);
+      for (const m of text.matchAll(/dataset\.([A-Za-z0-9_$]+)/g)) datasets.add(m[1]!);
+      for (const m of text.matchAll(/"([A-Za-z0-9]+)"/g)) quoted.add(m[1]!);
+    }
+    const begins = (names: Set<string>, start: string) => {
+      for (const name of names) if (name.startsWith(start)) return true;
+      return false;
     };
-    const written = prefixes(source.matchAll(/data-([a-z0-9-]+)/g));
-    const datasets = prefixes(source.matchAll(/dataset\.([A-Za-z0-9_$]+)/g));
-    const quoted = new Set([...source.matchAll(/"([A-Za-z0-9]+)"/g)].map((m) => m[1]!));
     const orphans = [...new Set([...css.matchAll(/\[data-([a-z0-9-]+)/g)].map((m) => m[1]!))]
       .filter((name) => !RENDERED_ATTRIBUTES.has(name))
-      .filter((name) => !written.has(name) && !datasets.has(camel(name)) && !quoted.has(camel(name)));
+      .filter((name) => !begins(written, name) && !begins(datasets, camel(name)) && !quoted.has(camel(name)));
     expect(orphans).toEqual([]);
-  });
+    // Legge tutti i sorgenti della shell: da solo sta sotto i 100 ms, ma nella
+    // suite intera della CI il worker si ferma per secondi (tre volte su
+    // `main` fra il 13 e il 15/12, sempre questa prova): il suo tempo è largo.
+  }, 30_000);
 
   it("ha stati ammessi, e ogni stato ha almeno un componente", () => {
     const names = new Set(COMPONENTS.flatMap((component) => component.states.map((state) => state.name)));
