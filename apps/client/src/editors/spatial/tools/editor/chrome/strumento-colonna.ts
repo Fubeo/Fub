@@ -13,7 +13,7 @@
 // strumento di Fub scelto apposta (la Mano e lo Zoom dal menu, il radiale)
 // resta. Un gesto in corso finisce prima: cambiare strumento lo annullerebbe.
 
-import type { Teardown } from "../../../../../ui/lifetime";
+import { openLifetime, type Teardown } from "../../../../../ui/lifetime";
 import type { ToolId, ToolSpec } from "../../registry";
 import type { EditorContext } from "../context";
 import { PREFISSO_MOTORE } from "./rail";
@@ -86,10 +86,11 @@ export function seguiLaColonna(ctx: Contesto, colonna: () => ColonnaDelCompleto 
         applica();
       }, 0);
     };
-    const eventi = ["pointerup", "pointercancel", "keyup"] as const;
-    for (const evento of eventi) finestra.addEventListener(evento, finito);
+    // Gli ascoltatori vivono quanto l'attesa: la chiude il gesto finito, o lo smontaggio (`smetti`).
+    const vita = openLifetime();
+    for (const evento of ["pointerup", "pointercancel", "keyup"] as const) vita.listen(finestra, evento, finito);
     attesa = () => {
-      for (const evento of eventi) finestra.removeEventListener(evento, finito);
+      vita.close();
       if (timer !== null) clearTimeout(timer);
       timer = null;
     };
