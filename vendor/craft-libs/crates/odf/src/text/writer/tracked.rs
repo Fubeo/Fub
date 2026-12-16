@@ -117,18 +117,25 @@ fn civil_is_exact_beyond_chronos_range() {
     let _ = (civil(i64::MAX), civil(i64::MIN));
 }
 
-/// Seconds since the Unix epoch: the system clock, or the browser's on the web.
+/// Fub: the host's clock for the browser module, seconds since the Unix epoch (0: not given).
+static HOST_NOW: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// Fub: the browser module has no clock of its own; the host gives the time before each save.
+pub fn set_host_now(unix_secs: i64) {
+    HOST_NOW.store(unix_secs.max(0), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Seconds since the Unix epoch: the system clock, or the host's in the browser module.
 pub(in crate::text) fn now_unix() -> i64 {
     #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     {
         use std::time::{SystemTime, UNIX_EPOCH};
         SystemTime::now().duration_since(UNIX_EPOCH).ok().and_then(|d| i64::try_from(d.as_secs()).ok()).unwrap_or(0)
     }
-    // `SystemTime::now()` panics on wasm32-unknown-unknown, so ask the browser's clock.
+    // `SystemTime::now()` panics on wasm32-unknown-unknown: the host's clock (Fub).
     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
     {
-        let ms = js_sys::Date::now();
-        if ms.is_finite() && ms > 0.0 { (ms / 1000.0) as i64 } else { 0 }
+        HOST_NOW.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
 

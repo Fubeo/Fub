@@ -9,6 +9,8 @@ mod notes;
 mod props;
 mod tables;
 mod tracked;
+// Fub: the host clock for the browser module.
+pub use tracked::set_host_now;
 
 use drawing::Place;
 pub(super) use drawing::WATERMARK_NAME;
