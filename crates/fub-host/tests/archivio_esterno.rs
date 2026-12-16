@@ -140,7 +140,10 @@ fn aprire_e_salvare_senza_cambiare_niente_non_tocca_i_file() {
         match host.read_document(vault, &id) {
             Ok(_) => conto.letti += 1,
             Err(error) => {
-                *conto.rifiuti.entry(format!("lettura: {}", motivo(error))).or_default() += 1;
+                *conto
+                    .rifiuti
+                    .entry(format!("lettura: {}", motivo(error)))
+                    .or_default() += 1;
                 continue;
             }
         }
@@ -149,7 +152,10 @@ fn aprire_e_salvare_senza_cambiare_niente_non_tocca_i_file() {
         let (text, revision, _format) = match host.open_document_with_format(vault, &id, &key) {
             Ok(opened) => opened,
             Err(error) => {
-                *conto.rifiuti.entry(format!("apertura: {}", motivo(error))).or_default() += 1;
+                *conto
+                    .rifiuti
+                    .entry(format!("apertura: {}", motivo(error)))
+                    .or_default() += 1;
                 continue;
             }
         };
@@ -157,10 +163,14 @@ fn aprire_e_salvare_senza_cambiare_niente_non_tocca_i_file() {
         match host.write_open_document(vault, &id, &text, WriteBase::DescendsFrom(revision), &key) {
             Ok(_) => conto.riscritti += 1,
             Err(error) => {
-                *conto.rifiuti.entry(format!("scrittura: {}", motivo(error))).or_default() += 1;
+                *conto
+                    .rifiuti
+                    .entry(format!("scrittura: {}", motivo(error)))
+                    .or_default() += 1;
             }
         }
-        host.document_closed(vault, &key).expect("la chiave si chiude");
+        host.document_closed(vault, &key)
+            .expect("la chiave si chiude");
     }
     let errori = host.close();
     let dopo = fotografia(root.as_std_path());
