@@ -146,7 +146,10 @@ warning never comes twice for the same commit. Variables:
 
 - **heavy** (default): app builds, cargo, wide Playwright, the real-app check,
   the simulator comparison, the `.deb`. It works in `FUB_CLUSTER_CLONE` and
-  shares its lock with `aggiorna-pc.sh`.
+  shares its lock with `aggiorna-pc.sh`. Before the job, with less than
+  `FUB_CLUSTER_DISCO_MIN_GB` (80) GB free, it empties the debug part of the
+  shared cargo target (`FUB_CLUSTER_TARGET`, `~/fub-cluster/target`): every
+  branch tried there adds to it, and a full disk once failed three jobs.
 - **light** (`--leggero`): `tsc`, a few Vitest files, one conformity map
   (`prova.sh` uses it). It works in `FUB_CLUSTER_CLONE_LEGGERO`, a second
   clone with its own `node_modules` (a hard-link copy of the shared ones,
