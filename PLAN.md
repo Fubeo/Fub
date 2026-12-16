@@ -611,7 +611,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 458–521 (`pdkLiveSize`, `pdkFr
 Casi limite: lo scorrimento a metà tratto (il riferimento cambia, il tratto resta sulla pagina: `redraw` di `pdkDrag`); il tratto che esce dalla pagina (i punti si tengono, il tratto resta della sua pagina); la penna che si alza fuori dalla finestra; il palmo sullo schermo col tablet; il mouse col tasto destro (niente tratto); lo zoom a 6; la carta di notte (il colore del tratto passa per la tinta di notte, come le pagine); la gomma che passa su un segno dell'immagine di sfondo (non lo tocca: non è un segno vivo); lo store in sola lettura (niente tratto).
 Fatto quando: con l'astuccio acceso un tratto a penna compare sotto la punta e resta sulla pagina dopo l'alzata, il `.fubann` lo contiene e la lavagna lo apre uguale; Maiusc fa una linea dritta; la penna ferma fa la forma; l'evidenziatore fermo fa una linea; la gomma toglie un segno intero con un passo d'annulla; `tools/ink.dom.test.ts`, `tools/eraser.test.ts`, `grain.test.ts` e `ink-shapes.test.ts` verdi; la conformità di `pezzi-penne` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: tratto, gomma e grana nel codice di `main` (#564); le penne salvate dell'astuccio e `pezzi-penne` senza attesa, verdi col prototipo (ramo `feat/penne-salvate-pdf`, 2026-12-16; scelte nel registro). Resta da confrontare «Fatto quando» coi test di oggi (`tools/ink.dom.test.ts`, `tools/eraser.test.ts`, `grain.test.ts`).
 
 ## T21 · Le forme e la copertura
 
