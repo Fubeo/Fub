@@ -3,9 +3,9 @@
 import type { PenId } from "../../ink/pens";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
+import { enter, prepareExit } from "../../moto/presence";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
-import { POP_ENTER } from "../pop-enter";
 import { FLYOUT_HOLD_MS } from "../tool-rail";
 import { usePenCaseIcons } from "./icons";
 
@@ -272,14 +272,22 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
         : a.top + a.height / 2 - s.top - h / 2;
     el.style.setProperty("left", `${clamp(x, 8, Math.max(8, (s.width || 600) - w - 8))}px`);
     el.style.setProperty("top", `${clamp(y, 8, Math.max(8, (s.height || 400) - h - 8))}px`);
+    // Entra con la molla Scatto, dalla parte dell'astuccio (`pdkPlace` del simulatore, pdf-tools.js 157-159).
     if (motionLevel() !== "reduced") {
-      animate(el, {
-        from: { opacity: 0, scale: 0.96 },
-        to: { opacity: 1, scale: 1 },
-        duration: POP_ENTER.ms,
-        easing: POP_ENTER.easing,
-      });
+      const dx = side === "sinistra" ? -6 : side === "destra" ? 6 : 0;
+      const dy = side === "basso" ? 6 : 0;
+      animate(el, { from: { opacity: 0, x: dx, y: dy, scale: 0.96 }, spring: "snap" });
     }
+  };
+
+  // L'astuccio che compare (Modifica, o un lato nuovo) arriva dal suo bordo con la molla Morbida
+  // (`pdkEnter` del simulatore, pdf-tools.js 196-199); col moto ridotto c'è e basta.
+  const enterDock = (): void => {
+    if (motionLevel() === "reduced" || dock.hidden) return;
+    const side = read().side;
+    const dx = side === "sinistra" ? -14 : side === "destra" ? 14 : 0;
+    const dy = side === "basso" ? 14 : 0;
+    enter(dock, { from: { opacity: 0, x: dx, y: dy, scale: 0.96 }, spring: "soft" });
   };
 
   const openPop = (
@@ -316,9 +324,11 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
         const svg = iconEl(iconName);
         if (svg) b.append(svg);
         b.addEventListener("click", () => {
+          const moved = read().side !== side;
           options.onSide(side);
           closePop();
           paint();
+          if (moved) enterDock();
         });
         row.append(b);
       }
@@ -654,9 +664,19 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
     element: dock,
     paint,
     show(visible: boolean) {
-      dock.hidden = !visible;
-      if (!visible) closePop();
-      else paint();
+      const was = !dock.hidden;
+      if (!visible) {
+        closePop();
+        // In Lettura l'astuccio sfuma in 110 ms (`pdkMode` del simulatore, pdf-tools.js 640): sfuma la
+        // sua immagine, mentre il vero è già nascosto e non si preme più.
+        const ghost = was ? prepareExit(dock) : null;
+        dock.hidden = true;
+        ghost?.play({ to: { opacity: 0 }, duration: 110, easing: "cubic-bezier(0.25, 0.1, 0.25, 1)" });
+        return;
+      }
+      dock.hidden = false;
+      paint();
+      if (!was) enterDock();
     },
     closePop,
   };

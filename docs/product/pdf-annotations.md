@@ -81,8 +81,11 @@ a sinistra, a destra o in basso. Gli strumenti disponibili sono Selezione (`V`),
 Mano (`H`), Zoom (`Z`), Penna (`P` con le sei punte del motore d'inchiostro),
 Evidenziatore (`M`, con linea dritta a punta ferma), Gomma (`E`), Lazo (`L`),
 Forme (`R`, `O`, `A`), Foglietto nota (`N`) e Copertura (`C`), con annulla/ripeti
-per singolo foglio. Su un vault di sola lettura la modalità **Modifica** resta
-accessibile ma gli strumenti di scrittura sono spenti con spiegazione accessibile.
+per singolo foglio. Sotto la punta della Penna e dell'Evidenziatore un piccolo
+segno mostra il colore che hanno in quel momento, come starà sulla carta (di
+notte il nero di serie schiarisce). Su un vault di sola lettura la modalità
+**Modifica** resta accessibile ma gli strumenti di scrittura sono spenti con
+spiegazione accessibile.
 
 ### Le annotazioni nel visore
 
