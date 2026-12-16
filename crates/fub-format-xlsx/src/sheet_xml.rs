@@ -173,7 +173,15 @@ pub(crate) fn scan(bytes: &[u8], wanted: &BTreeSet<u32>) -> Result<SheetLayout, 
                 match (depth, name) {
                     // Soltanto la forma che i produttori scrivono, `<dimension ref/>`:
                     // un'altra resta com'è.
-                    (1, b"dimension") if empty => {
+                    // Con un attributo che non si legge la dimensione resta com'è:
+                    // l'innesto non saprebbe riscriverne il tag.
+                    (1, b"dimension")
+                        if empty
+                            && element
+                                .attributes()
+                                .with_checks(false)
+                                .all(|attribute| attribute.is_ok()) =>
+                    {
                         if let Some(reference) = attr(element, b"ref") {
                             layout.dimension = Some((
                                 Span {
@@ -472,6 +480,12 @@ mod tests {
         // Fuori dalle celle un attributo guasto non conta: l'innesto non lo tocca.
         let outside = br#"<worksheet><sheetPr x<"1"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>"#;
         assert!(scan(outside, &BTreeSet::new()).is_ok());
+        // Una dimensione guasta resta com'è, e il foglio si modifica.
+        let dimension = br#"<worksheet><dimension reion ref="A1:B2"/><sheetData/></worksheet>"#;
+        assert!(scan(dimension, &BTreeSet::new())
+            .unwrap()
+            .dimension
+            .is_none());
     }
 
     #[test]
