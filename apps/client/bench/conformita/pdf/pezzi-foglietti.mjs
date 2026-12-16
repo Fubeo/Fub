@@ -1,11 +1,11 @@
 // La mappa del PDF, i foglietti (T23): il foglietto aperto (la carta, il
 // lembo, la testata, il testo, i sei colori) e il suo segno sulla pagina.
-import { attende, clic, entrata, modifica, pagina, pezzo } from "./comuni.mjs";
+import { clic, entrata, modifica, pagina, pezzo } from "./comuni.mjs";
 
 const V = "pdf-foglietto";
 const FERMO = '.pdk-nc:not([aria-pressed="true"])';
 
-export const PEZZI = attende("T23", [
+export const PEZZI = [
   pezzo("foglietti.foglio", V, ".pdk-note", ["width", "min-height", "color", "font"]),
   pezzo("foglietti.fondo", V, ".pdk-note::before", ["border-radius", "background", "filter"]),
   pezzo("foglietti.lembo", V, ".pdk-note::after", ["width", "height", "border-top-left-radius", "background", "filter"]),
@@ -18,11 +18,11 @@ export const PEZZI = attende("T23", [
   pezzo("foglietti.colore-dentro", V, `${FERMO}::before`, ["width", "height", "border-radius", "background", "box-shadow"]),
   pezzo("foglietti.colore-scelto", V, '.pdk-nc[aria-pressed="true"]::before', ["box-shadow"]),
   pezzo("foglietti.segno", V, ".pdk-n .pdk-n1", ["fill", "stroke", "stroke-width"]),
-]);
+];
 
 /// Il foglietto nasce dal suo segno: si apre dal suo angolo, raddrizzandosi
 /// (molla `snap` di `pdkNoteOpen`).
-export const ANIMAZIONI = attende("T23", [
+export const ANIMAZIONI = [
   entrata({
     id: "foglietti.apre",
     prepara: async (page, r) => {
@@ -36,4 +36,4 @@ export const ANIMAZIONI = attende("T23", [
     compare: ".pdk-note",
     elementi: [["foglio", ".pdk-note"]],
   }),
-]);
+];

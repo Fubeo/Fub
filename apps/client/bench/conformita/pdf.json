@@ -1414,7 +1414,7 @@
           "border-bottom-right-radius": "2px",
           "border-bottom-left-radius": "2px",
           "background-color": "rgba(0, 0, 0, 0)",
-          "background-image": "linear-gradient(to right, rgb(0, 110, 70) calc(34.35% + 2.191px), rgb(209, 218, 212) 0px)"
+          "background-image": "linear-gradient(to right, rgb(0, 110, 70) calc(43.62% + 0.8932px), rgb(209, 218, 212) 0px)"
         },
         "fub": {}
       },
@@ -1429,7 +1429,7 @@
           "border-bottom-right-radius": "2px",
           "border-bottom-left-radius": "2px",
           "background-color": "rgba(0, 0, 0, 0)",
-          "background-image": "linear-gradient(to right, rgb(83, 196, 142) calc(34.35% + 2.191px), rgb(41, 51, 45) 0px)"
+          "background-image": "linear-gradient(to right, rgb(83, 196, 142) calc(43.62% + 0.8932px), rgb(41, 51, 45) 0px)"
         },
         "fub": {}
       },
@@ -1444,7 +1444,7 @@
           "border-bottom-right-radius": "2px",
           "border-bottom-left-radius": "2px",
           "background-color": "rgba(0, 0, 0, 0)",
-          "background-image": "linear-gradient(to right, rgb(0, 110, 70) calc(12.98% + 5.1828px), rgb(209, 218, 212) 0px)"
+          "background-image": "linear-gradient(to right, rgb(0, 110, 70) calc(43.62% + 0.8932px), rgb(209, 218, 212) 0px)"
         },
         "fub": {}
       },
@@ -1459,7 +1459,7 @@
           "border-bottom-right-radius": "2px",
           "border-bottom-left-radius": "2px",
           "background-color": "rgba(0, 0, 0, 0)",
-          "background-image": "linear-gradient(to right, rgb(83, 196, 142) calc(12.98% + 5.1828px), rgb(41, 51, 45) 0px)"
+          "background-image": "linear-gradient(to right, rgb(83, 196, 142) calc(43.62% + 0.8932px), rgb(41, 51, 45) 0px)"
         },
         "fub": {}
       }
