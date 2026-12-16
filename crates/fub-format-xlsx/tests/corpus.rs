@@ -234,15 +234,44 @@ fn check_graft(name: &str, bytes: &[u8]) -> Result<(), String> {
         return Err(format!("{name}: two grafts wrote different bytes"));
     }
     let (before, after) = (entries(bytes), entries(&written));
-    if before.keys().ne(after.keys()) {
+    // Quando Fub ricalcola una formula, l'innesto ne salva il valore nuovo e
+    // chiede a chi apre di rifare i conti (`fullCalcOnLoad` nella cartella);
+    // se una formula esce, esce anche la catena di calcolo, con la sua
+    // relazione e il suo tipo. Nient'altro cambia oltre al foglio scritto.
+    let recalc = after
+        .get("xl/workbook.xml")
+        .is_some_and(|xml| String::from_utf8_lossy(xml).contains(r#"fullCalcOnLoad="1""#));
+    let dropped: Vec<_> = before
+        .keys()
+        .filter(|key| !after.contains_key(*key))
+        .collect();
+    if after.keys().any(|key| !before.contains_key(key))
+        || dropped
+            .iter()
+            .any(|key| !(recalc && key.as_str() == "xl/calcChain.xml"))
+    {
         return Err(format!("{name}: the graft changed the list of parts"));
     }
+    let chain_out = !dropped.is_empty();
     let changed: Vec<_> = before
         .iter()
-        .filter(|(key, content)| after.get(*key) != Some(content))
+        .filter(|(key, content)| after.get(*key).is_some_and(|new| new != *content))
         .map(|(key, _)| key.as_str())
         .collect();
-    if changed.len() != 1 || !changed[0].starts_with("xl/worksheets/") {
+    let allowed = |key: &str| match key {
+        "xl/workbook.xml" => recalc,
+        "xl/_rels/workbook.xml.rels" | "[Content_Types].xml" => chain_out,
+        _ => false,
+    };
+    let sheets = changed
+        .iter()
+        .filter(|key| key.starts_with("xl/worksheets/"))
+        .count();
+    if sheets != 1
+        || changed
+            .iter()
+            .any(|key| !key.starts_with("xl/worksheets/") && !allowed(key))
+    {
         return Err(format!("{name}: the graft touched {changed:?}"));
     }
     // Un giornale che chiede una riscrittura non si salva.
