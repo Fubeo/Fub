@@ -7,7 +7,8 @@
 //! 2. lo apre come la shell (sotto una chiave), lo riscrive **con lo stesso
 //!    testo** che ha letto, e lo chiude.
 //!
-//! Chiuso l'host, ogni file fuori dalla cartella `.fub` deve avere gli stessi
+//! Chiuso l'host, ogni file fuori dalla cartella `.fub` (e salvo i compagni di
+//! lock `.nome.lock`, che sono di Fub) deve avere gli stessi
 //! byte di prima: aprire e salvare senza cambiare niente non tocca il file di
 //! chi usa Fub. Un file cambiato, sparito o comparso fa fallire il test, con
 //! l'elenco; la tabella per estensione dice quanti file si sono letti, aperti
@@ -34,8 +35,19 @@ const VARIABILE: &str = "FUB_ARCHIVIO";
 /// byte cambiano per costruzione, e non sono file di chi usa Fub.
 const DI_FUB: &str = ".fub";
 
+/// Il compagno di lock che il kernel tiene accanto a un file mentre lo scrive
+/// (`.nome.lock`, la forma di `is_write_lock` in
+/// `crates/fub-kernel/src/storage/fs_storage.rs`): è di Fub, non di chi lo usa,
+/// e un host che si apre toglie quelli rimasti da un altro.
+fn di_servizio(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    name.strip_prefix('.')
+        .and_then(|rest| rest.strip_suffix(".lock"))
+        .is_some_and(|base| !base.is_empty())
+}
+
 /// I byte di ogni file dell'archivio, per percorso relativo con `/`, salvo
-/// quelli della cartella di Fub.
+/// quelli della cartella di Fub e i compagni di lock.
 fn fotografia(root: &Path) -> BTreeMap<String, Vec<u8>> {
     let mut out = BTreeMap::new();
     let mut pending = vec![root.to_path_buf()];
@@ -54,7 +66,7 @@ fn fotografia(root: &Path) -> BTreeMap<String, Vec<u8>> {
             let kind = entry.file_type().expect("il tipo si legge");
             if kind.is_dir() {
                 pending.push(path);
-            } else if kind.is_file() {
+            } else if kind.is_file() && !di_servizio(&rel) {
                 out.insert(rel, fs::read(&path).expect("il file si legge"));
             }
         }
