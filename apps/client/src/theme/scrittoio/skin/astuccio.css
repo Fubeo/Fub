@@ -29,10 +29,14 @@
   gap: 2px;
 }
 
+/* `padding: 0`, che il prototipo non dice: lì il bottone nudo non ha margini
+   interni, qui `:where(button)` di `foundation.css` sì, e la maniglia larga
+   10 px ne uscirebbe larga 24. */
 .pdk-grip {
   flex: none;
   width: 10px;
   height: 36px;
+  padding: 0;
   border-radius: 5px;
   display: grid;
   place-items: center;
@@ -551,9 +555,15 @@
   padding: 0 34px 4px 8px;
 }
 
+/* `padding: 0` e `color: inherit`, che il prototipo non dice: lì il bottone
+   nudo non ha margini interni e prende il colore del foglietto (l'inchiostro
+   `--pni`, che disegna l'anello), qui `:where(button)` di `foundation.css`
+   gli dà margini e il colore del testo. */
 .pdk-nc {
   width: 22px;
   height: 22px;
+  padding: 0;
+  color: inherit;
   border-radius: 50%;
   display: grid;
   place-items: center;

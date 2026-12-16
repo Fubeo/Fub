@@ -29234,7 +29234,10 @@ button.draw-banda-b:hover {
 .pdv-hits[data-none] {
   color: var(--danger);
 }
-.pdv-fb {
+/* `.gb.pdv-fb` e non `.pdv-fb` come nel prototipo: qui `.gb` della barra
+   fluttuante arriva dopo la pelle del PDF nell'ordine del tema, e a pari peso
+   vincerebbe (lo stesso di `.gb.pdv-zoom`). */
+.gb.pdv-fb {
   min-width: 24px;
   padding: 0 4px;
 }
@@ -29595,7 +29598,16 @@ button.draw-banda-b:hover {
   fill: none;
   stroke: var(--pni);
   stroke-width: 1.1;
+  stroke-linecap: round;
   opacity: 0.5;
+}
+.pdk-sel {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 .pdk-out {
   opacity: 0.18;
@@ -29606,6 +29618,7 @@ button.draw-banda-b:hover {
 .pdv[data-mode="modifica"] .pdk-cv {
   stroke: var(--border-strong);
   stroke-width: 1;
+  stroke-dasharray: 3 3;
   vector-effect: non-scaling-stroke;
 }
 
@@ -29745,7 +29758,9 @@ button.draw-banda-b:hover {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding-top: 4px;
+  /* Il prototipo dice solo `padding-top`: lì il bottone nudo non ha margini
+     interni, qui `:where(button)` di `foundation.css` sì. */
+  padding: 4px 0 0;
   color: var(--muted);
   font-size: 11px;
   line-height: 13px;
@@ -29903,10 +29918,14 @@ button.draw-banda-b:hover {
   gap: 2px;
 }
 
+/* `padding: 0`, che il prototipo non dice: lì il bottone nudo non ha margini
+   interni, qui `:where(button)` di `foundation.css` sì, e la maniglia larga
+   10 px ne uscirebbe larga 24. */
 .pdk-grip {
   flex: none;
   width: 10px;
   height: 36px;
+  padding: 0;
   border-radius: 5px;
   display: grid;
   place-items: center;
@@ -30425,9 +30444,15 @@ button.draw-banda-b:hover {
   padding: 0 34px 4px 8px;
 }
 
+/* `padding: 0` e `color: inherit`, che il prototipo non dice: lì il bottone
+   nudo non ha margini interni e prende il colore del foglietto (l'inchiostro
+   `--pni`, che disegna l'anello), qui `:where(button)` di `foundation.css`
+   gli dà margini e il colore del testo. */
 .pdk-nc {
   width: 22px;
   height: 22px;
+  padding: 0;
+  color: inherit;
   border-radius: 50%;
   display: grid;
   place-items: center;

@@ -14,6 +14,7 @@ import {
   type PdfToolId,
 } from "./hand";
 import type { PdfModeId, PdfViewState } from "./state";
+import { tintColor } from "./marks";
 import { createToolContext, type PdfToolContext } from "./tools/context";
 import { down as coverDown } from "./tools/cover";
 import { down as eraserDown } from "./tools/eraser";
@@ -87,6 +88,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
         canUndo: store ? store.canUndo() : false,
         canRedo: store ? store.canRedo() : false,
         writable: store ? store.writable() : true,
+        trace: { pen: tintColor(state, PDF_HAND.style.pen.c), hi: PDF_HAND.style.hi.c },
       };
     },
     onTool: (tool) => setHandTool(tool),
@@ -136,6 +138,8 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     }),
   );
   life.add(state.onEvent("ann", () => penCase.paint()));
+  // Di notte il segno sotto la punta schiarisce con l'inchiostro sulla carta.
+  life.add(state.onEvent("tone", () => penCase.paint()));
 
   // Gesti sulle pagine in modalità Modifica
   const onPointerDown = (e: PointerEvent): void => {

@@ -60,6 +60,10 @@ export interface PenCaseSnapshot {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly writable: boolean;
+  /// Il colore della penna e dell'evidenziatore come stanno sulla carta (di
+  /// notte l'inchiostro scuro schiarisce): il segno sotto la punta dei loro
+  /// bottoni. Senza, i bottoni non lo mostrano.
+  readonly trace?: { readonly pen: string; readonly hi: string };
 }
 
 export interface PenCaseOptions {
@@ -136,6 +140,32 @@ const DRAW_TOOLS: ReadonlySet<string> = new Set([
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+/// Il segno sotto la punta: un'onda per la penna, una riga dritta per
+/// l'evidenziatore (`pdkTrace` del prototipo).
+const TRACE_PATH = {
+  pen: "M7.6 20.4c1.9 1.35 3.5-1.35 5.6-.1 1.9 1.15 3.5 1.2 5.6-.3",
+  hi: "M10.25 20.6h9.25",
+} as const;
+
+/// Il segno del colore che la penna o l'evidenziatore hanno in questo momento,
+/// sotto la loro punta nella barra (`pdkTrace` del prototipo).
+function makeTrace(kind: "pen" | "hi", pen: PenId, color: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "pdk-tr");
+  svg.dataset.k = kind;
+  svg.dataset.pen = kind === "hi" ? "highlighter" : pen;
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "20");
+  svg.setAttribute("height", "20");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.setProperty("--c", color);
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", TRACE_PATH[kind]);
+  svg.append(path);
+  return svg;
 }
 
 function makeSep(extra = ""): HTMLElement {
@@ -474,6 +504,9 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
                 : snap.shape
               : (key as PenCaseTool);
         const iconName = tool === "pen" ? PEN_ICON[snap.penKind] : TOOL_ICON[tool];
+        if (snap.trace && (key === "pen" || key === "hi")) {
+          btn.append(makeTrace(key, snap.penKind, snap.trace[key]));
+        }
         const svg = iconEl(iconName);
         if (svg) btn.append(svg);
         if (fam) {
