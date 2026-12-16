@@ -2,7 +2,7 @@
 //! riempimento e lo spessore, con l'esito come differenza; e il registro dei
 //! comandi del motore, che deve avere ancora gli id che si usano.
 
-mod common;
+use crate::common;
 
 use common::{apri, confronta_ops, ops_di, Confronto};
 use fub_abi::{

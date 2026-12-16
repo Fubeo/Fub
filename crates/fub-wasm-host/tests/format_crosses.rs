@@ -1,6 +1,6 @@
 //! Prova end-to-end del provider di formato WASM attraverso il composition root.
 
-mod common;
+use crate::common;
 
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;

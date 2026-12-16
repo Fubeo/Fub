@@ -6,7 +6,7 @@
 
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

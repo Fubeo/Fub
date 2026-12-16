@@ -2,7 +2,7 @@
 //! famiglia `grafici`): il trascinamento disegna un grafico scelto, i dati scritti in CSV cambiano
 //! le serie, e le cinque finestre del grafico leggono i loro valori senza valori mandati.
 #![cfg(feature = "completo")]
-mod common;
+use crate::common;
 use fub_abi::{DrawingCommandRequest, DrawingOutcome};
 use fub_disegno::motore::Disegno;
 use serde_json::{json, Value};

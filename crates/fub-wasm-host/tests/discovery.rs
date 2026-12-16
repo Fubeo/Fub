@@ -3,7 +3,7 @@
 //! Questo banco non sostituisce il lifecycle desktop: verifica che la scansione
 //! mantenga candidati ed errori distinti e non scelga implicitamente un duplicato.
 
-mod common;
+use crate::common;
 
 use camino::Utf8PathBuf;
 use fub_host::Bundle;

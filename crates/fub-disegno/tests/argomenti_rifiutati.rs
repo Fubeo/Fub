@@ -5,7 +5,7 @@
 //! (`docs/architecture/disegno-completo.md`, «La sessione del motore»): questa è la prova che può.
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 

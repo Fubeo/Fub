@@ -4,8 +4,8 @@
 //! ricetta dopo la carta, non prima. Un secondo comando sul testo applicato da Rust deve trovare lo stesso
 //! percorso che userebbe il client (il `metadata` al percorso 1, dopo `fub-paper` al percorso 0).
 
-mod casi;
-mod common;
+use crate::casi;
+use crate::common;
 
 use casi::cartella_famiglie;
 use fub_abi::DrawingCommandRequest;

@@ -1,7 +1,7 @@
 //! Il provider di formato: il modello comune di una cartella per la ricerca,
 //! l'outline e l'anteprima.
 
-mod common;
+use crate::common;
 
 use common::{sheet, Package, SheetPart};
 use fub_abi::model::{Block, Inline};

@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-canvas-core"
 version.workspace = true
 edition.workspace = true
@@ -17,3 +18,31 @@ serde = { workspace = true }
 # nucleo (docs/reference/canvas-format.md).
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 thiserror = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "import_vectors"
+path = "tests/import_vectors.rs"
+
+[[test]]
+name = "ink_patch"
+path = "tests/ink_patch.rs"
+
+[[test]]
+name = "parity"
+path = "tests/parity.rs"
+
+[[test]]
+name = "preview"
+path = "tests/preview.rs"
+
+[[test]]
+name = "task_corpus"
+path = "tests/task_corpus.rs"
+
+[[test]]
+name = "ts_mirror"
+path = "tests/ts_mirror.rs"

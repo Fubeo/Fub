@@ -1,7 +1,7 @@
 //! Le annotazioni di un PDF: documento annotato, impronta, numero di pagine,
 //! gruppi di pagina e note, con gli span che puntano i byte giusti.
 
-mod common;
+use crate::common;
 
 use common::{check_lossless, text, utf16_prefix};
 use fub_scene::{read, read_annotations, Annotations, ReadError, Status, MAX_EDIT_BYTES};
