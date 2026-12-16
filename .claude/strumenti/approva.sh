@@ -7,11 +7,10 @@
 # quando il custode la apre. approva.sh <pr> --via toglie il segno; senza
 # argomenti elenca i segni. Con --app-vera (la PR che chiude un'area
 # dell'interfaccia) chiede anche la prova nell'app Debian vera (app-vera.sh)
-# sul diff di adesso: se manca la fa partire e non approva. La seconda lettura
-# di Gemini (rilettura.sh) e il confronto col simulatore di tutte le aree
-# comuni (simulatore.sh) si chiedono solo se la macchina li accende
-# (FUB_RILETTURA=1, FUB_SIMULATORE=1); FUB_APP_VERA=1 chiede l'app vera a ogni
-# PR. Spenti di serie dal 2026-12-15: su più di 200 giri in tre giorni il
+# sul diff di adesso: se manca la fa partire e non approva. Il confronto col
+# simulatore di tutte le aree comuni (simulatore.sh) si chiede solo se la
+# macchina lo accende (FUB_SIMULATORE=1); FUB_APP_VERA=1 chiede l'app vera a
+# ogni PR. Spenti di serie dal 2026-12-15: su più di 200 giri in tre giorni il
 # simulatore non ha trovato niente e l'app vera ha segnalato solo foto del giro
 # che cambiano da sole, mentre occupavano il cluster; la telemetria
 # (telemetria.sh) ne tiene il conto.
@@ -31,11 +30,9 @@ riga=${1:-}
 # Prima di dirsi letto, una PR o un ramo in coda (che il custode unisce senza
 # ripassare da qui) chiede i controlli accesi, fatti sul diff di adesso: la
 # prova nell'app Debian vera (app-vera.sh) con --app-vera o FUB_APP_VERA=1, se
-# il ramo tocca il client o l'app; la seconda lettura (rilettura.sh) e il
-# confronto col simulatore (simulatore.sh) se la macchina li accende. Quello
-# che manca parte da qui. SENZA_RILETTURA=1, SENZA_APP_VERA=1 o
-# SENZA_SIMULATORE=1 ne saltano uno (agy fuori uso, cluster spento: si dice
-# nel rapporto).
+# il ramo tocca il client o l'app; il confronto col simulatore (simulatore.sh)
+# se la macchina lo accende. Quello che manca parte da qui. SENZA_APP_VERA=1 o
+# SENZA_SIMULATORE=1 ne saltano uno (cluster spento: si dice nel rapporto).
 controllo() { # <strumento> <ramo> <come chiamarlo> <in corso> <da fare>
   case $("$FUB_DIR/$1" --stato "$2") in
     fatta*|"non serve") return 0 ;;
@@ -46,9 +43,6 @@ controllo() { # <strumento> <ramo> <come chiamarlo> <in corso> <da fare>
 }
 controlli() { # <ramo> <come chiamarlo>
   local ok=0
-  if [ "${FUB_RILETTURA:-0}" != 0 ] && [ "${SENZA_RILETTURA:-}" != 1 ]; then
-    controllo rilettura.sh "$1" "$2" "la seconda lettura" "aver verificato i rilievi della seconda lettura" || ok=1
-  fi
   if [ -n "${FUB_CLUSTER:-}" ] && { [ $area = 1 ] || [ "${FUB_APP_VERA:-0}" != 0 ]; } && [ "${SENZA_APP_VERA:-}" != 1 ]; then
     controllo app-vera.sh "$1" "$2" "la prova nell'app vera" "aver guardato la prova nell'app vera" || ok=1
   fi

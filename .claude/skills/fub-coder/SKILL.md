@@ -23,13 +23,18 @@ A machine without them does the same steps by hand.
 
 ## Start (also after a compaction)
 
+0. The tools: `fub` alone lists every action (a branch's worktree, `main`
+   into a branch, reruns, merges, the areas issue); the short `stato.sh` ends
+   with their names. Use them instead of typing git or gh by hand: the
+   PreToolUse guard refuses the hand-typed ones and names the action. A case
+   no action covers makes the tool wider, not bypassed.
 1. Nobody else on the same work: `ListAgents`, the worktrees, the open PRs.
    Never touch another session's worktree or branch.
 2. `stato.sh` (the SessionStart hook already prints its short form): pause,
    guard, PRs, queue, worktrees, cluster, disk. Guard off → start `custode.sh`
    with `run_in_background`, and `sveglia.sh` beside it (it wakes you for the inbox).
-3. With 3 branches in flight (open non-draft PRs plus the queue,
-   `FUB_MAX_AREE`), no new area: drain first (`nuovo.sh` refuses). Never a
+3. With 3 branches in flight not yet approved (open non-draft PRs plus the
+   queue, minus those marked by `approva.sh`; `FUB_MAX_AREE`), no new area: drain first (`nuovo.sh` refuses). Never a
    chain of branches stacked on unmerged ones.
 
 ## One area

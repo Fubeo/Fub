@@ -31,7 +31,7 @@ serve_cluster() {
 # Il diff di un ramo rispetto a main, senza foto, derivati del tema e file
 # generati: imposta SHA, BASE e SEGNO (il patch-id del diff, che un'unione
 # pulita di main non cambia; vuoto se resta niente). Lo usano le prove che si
-# rifanno solo quando cambia il lavoro del ramo (rilettura.sh, app-vera.sh).
+# rifanno solo quando cambia il lavoro del ramo (app-vera.sh).
 ESCLUSI_DIFF=(':!apps/client/bench/baseline' ':!apps/client/theme/author' ':!**/*.generated.*'
   ':!**/skin.css' ':!**/sheet-dark.css' ':!**/sheet-light.css' ':!**/package-lock.json')
 segno_diff() {
