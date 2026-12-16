@@ -128,10 +128,17 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
   // Come il simulatore (`fub-barre.js:1885-1890`): la fascia dei riquadri ha `overflow: hidden`,
   // quindi lo `scrollWidth` della barra non vede ciò che sborda: si sommano le larghezze.
   const sc = ribEl.querySelector<HTMLElement>(".svb-rib-scroll");
-  const scCs = sc ? getComputedStyle(sc) : null;
-  const scPad = scCs ? (parseFloat(scCs.paddingLeft) || 0) + (parseFloat(scCs.paddingRight) || 0) : 0;
+  // Il margine interno della fascia si legge una volta, e solo quando c'è una larghezza da
+  // confrontare: dipende da `data-boxes` e `data-pinned`, già fissati prima di questa funzione,
+  // non dagli stadi qui sotto. Senza layout (`clientWidth` 0) lo stile calcolato non serve, e in
+  // happy-dom costa quanto confrontare tutta la pelle (circa 10 s su 118 in `drawing.e2e`).
+  let scPad: number | null = null;
   const fits = (): boolean => {
     if (!sc || !sc.clientWidth) return ribEl.scrollWidth <= maxW + 1;
+    if (scPad === null) {
+      const scCs = getComputedStyle(sc);
+      scPad = (parseFloat(scCs.paddingLeft) || 0) + (parseFloat(scCs.paddingRight) || 0);
+    }
     let sum = 0;
     for (const b of boxElements) if (!b.hidden) sum += b.offsetWidth;
     return sum <= sc.clientWidth - scPad + 1;
