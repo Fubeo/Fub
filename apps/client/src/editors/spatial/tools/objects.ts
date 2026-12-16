@@ -1509,23 +1509,22 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     element,
     header,
     update(next, selection, total) {
-      if (next !== entries) [specs, folded] = [new WeakMap(), new WeakMap()];
-      entries = next;
+      // Le stesse voci, se nessun gruppo si apre, non si rinumerano né rifanno le righe.
+      const renewed = next !== entries;
+      if (renewed) [specs, folded, entries, docOrder] = [new WeakMap(), new WeakMap(), next, new Map()];
+      const number = (list: readonly TreeEntry[]): void => list.forEach((entry) => {
+        docOrder.set(entry.key, docOrder.size);
+        number(entry.children);
+      });
+      if (renewed) number(entries);
       count = total;
       selected = new Set(selection);
-      docOrder = new Map();
-      const number = (list: readonly TreeEntry[]): void => {
-        for (const entry of list) {
-          docOrder.set(entry.key, docOrder.size);
-          number(entry.children);
-        }
-      };
-      number(entries);
       const following = !tree.contains(document.activeElement);
       const keys = selection.join("\n");
+      const shape = `${collapsed.size} ${opened.size} ${shut.size}`;
       if (following && keys !== followed && selection.length > 0) unfold(selection[0]!);
       followed = keys;
-      flatten();
+      if (renewed || shape !== `${collapsed.size} ${opened.size} ${shut.size}`) flatten();
       // Una voce che se ne va si porta via il suo campo del nome, la sua
       // miniatura e il trascinamento che la porta.
       if (renaming !== null && indexOf(renaming) < 0) finishRename(false, true);
