@@ -102,15 +102,17 @@ fn holds(codec: Codec, bytes: &[u8]) -> Result<(), String> {
     }
 }
 
-/// Le parti XML di un pacchetto zip, con il loro nome.
-fn parts(package: &[u8]) -> Vec<(String, Vec<u8>)> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(package)).expect("un pacchetto del corpus");
+/// Le parti di un pacchetto zip, con il loro nome; `None` per un pacchetto
+/// che non si legge tutto (i file ostili del corpus, che hanno le loro prove):
+/// non è un seme da rimescolare.
+fn parts(package: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(package)).ok()?;
     (0..archive.len())
         .map(|i| {
-            let mut file = archive.by_index(i).unwrap();
+            let mut file = archive.by_index(i).ok()?;
             let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes).unwrap();
-            (file.name().expect("un nome leggibile").into_owned(), bytes)
+            file.read_to_end(&mut bytes).ok()?;
+            Some((file.name().ok()?.into_owned(), bytes))
         })
         .collect()
 }
@@ -135,8 +137,7 @@ fn repacked(package: &[(String, Vec<u8>)], name: &str, part: &[u8]) -> Vec<u8> {
 fn fuzz_packages(name: &str, dir: &str, codec: Codec, cases: usize) {
     let packages: Vec<Vec<(String, Vec<u8>)>> = corpus(dir)
         .iter()
-        .filter(|bytes| zip::ZipArchive::new(Cursor::new(bytes.as_slice())).is_ok())
-        .map(|bytes| parts(bytes))
+        .filter_map(|bytes| parts(bytes))
         .collect();
     let mut index: Vec<(usize, String)> = Vec::new();
     let mut seeds: Vec<Vec<u8>> = Vec::new();
