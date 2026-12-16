@@ -4,7 +4,7 @@
 //! non ci fosse: Sposta di 20 sposta di 20 nella scena, uno spessore di 4 è 4 nella scena.
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use common::{apri, ops_di};
 use fub_abi::{DrawingCommandRequest, DrawingOutcome};

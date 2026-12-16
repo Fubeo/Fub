@@ -6,7 +6,7 @@
 //! formati dei numeri letti): le prove che le guardano si danno il turno con
 //! [`TURNO`], e ognuna ha servizi, budget e motore suoi.
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};

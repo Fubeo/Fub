@@ -2,7 +2,7 @@
 //! grafico in un disegno di DrawingML come lo scrive Excel, e un grafico
 //! sparkline nell'estensione del foglio.
 
-mod common;
+use crate::common;
 
 use base64::Engine as _;
 use common::{sheet, Package};

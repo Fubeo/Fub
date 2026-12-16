@@ -7,7 +7,7 @@
 //! pressione zero, i modificatori che il motore leggerebbe a modo suo, un
 //! livello trasformato.
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 

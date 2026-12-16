@@ -28,7 +28,7 @@
 //! proprietà su cui questo test poggia, e se un giorno smettesse di valere è
 //! qui che il verde diventa un timeout.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 use std::time::Duration;

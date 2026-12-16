@@ -8,6 +8,7 @@
 # Presidiata da `.github/scripts/check-cargo-versions.mjs` (le versioni) e dal
 # `deny.toml` (l'albero).
 [package]
+autotests = false
 name = "fub-wasm-host"
 version.workspace = true
 edition.workspace = true
@@ -49,3 +50,7 @@ wasmtime = { workspace = true }
 fub-sdk.workspace = true
 fub-testkit.workspace = true
 tempfile.workspace = true
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"

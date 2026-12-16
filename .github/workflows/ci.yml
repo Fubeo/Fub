@@ -260,6 +260,8 @@ jobs:
         run: node .github/scripts/check-crate-type.mjs
       - name: il profilo dev è quello deciso, chiave per chiave
         run: node .github/scripts/check-dev-profile.mjs
+      - name: ogni file di prova lo compila qualcuno
+        run: node .github/scripts/check-test-binari.mjs --self-test && node .github/scripts/check-test-binari.mjs
       - name: le union del mirror TS sono derivate dai tipi Rust
         run: cargo test -p fub-abi --test ts_enums
       - name: le feature ufficiali si spengono

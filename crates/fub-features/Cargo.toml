@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-features"
 version.workspace = true
 edition.workspace = true
@@ -314,3 +315,75 @@ required-features = ["search"]
 [[example]]
 name = "pdf_prova"
 required-features = ["draw"]
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "a_plan_names_touched_keys"
+path = "tests/a_plan_names_touched_keys.rs"
+
+[[test]]
+name = "cargo_features"
+path = "tests/cargo_features.rs"
+
+[[test]]
+name = "command_keys"
+path = "tests/command_keys.rs"
+
+[[test]]
+name = "componenti"
+path = "tests/componenti.rs"
+
+[[test]]
+name = "contextless_leaf_costs_more"
+path = "tests/contextless_leaf_costs_more.rs"
+
+[[test]]
+name = "dashboard_e2e"
+path = "tests/dashboard_e2e.rs"
+
+[[test]]
+name = "history_tree_e2e"
+path = "tests/history_tree_e2e.rs"
+
+[[test]]
+name = "independent_modules"
+path = "tests/independent_modules.rs"
+
+[[test]]
+name = "proof_bundled"
+path = "tests/proof_bundled.rs"
+
+[[test]]
+name = "proof_dictionaries_budget"
+path = "tests/proof_dictionaries_budget.rs"
+
+[[test]]
+name = "proof_machine_dictionary"
+path = "tests/proof_machine_dictionary.rs"
+
+[[test]]
+name = "search_e2e"
+path = "tests/search_e2e.rs"
+
+[[test]]
+name = "the_filter_does_not_allocate"
+path = "tests/the_filter_does_not_allocate.rs"
+
+[[test]]
+name = "ts_mirror"
+path = "tests/ts_mirror.rs"
+
+[[test]]
+name = "ts_property_kinds"
+path = "tests/ts_property_kinds.rs"
+
+[[test]]
+name = "undo"
+path = "tests/undo.rs"
+
+[[test]]
+name = "unpaged_search"
+path = "tests/unpaged_search.rs"

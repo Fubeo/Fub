@@ -93,6 +93,7 @@ Mentre iteri usa il controllo più stretto che dà un segnale:
 ```bash
 cargo test -p <crate>                 # un crate
 cargo test -p <crate> --test <file>   # un file di test d'integrazione
+cargo nextest run -p <crate> -E 'binary(tutti) & test(/^<file>::/)'  # lo stesso, nei crate con le prove riunite (ADR 0256)
 cargo test -p <crate> --lib <modulo>::  # i test unitari di un modulo
 ```
 

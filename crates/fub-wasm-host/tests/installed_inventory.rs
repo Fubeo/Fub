@@ -1,5 +1,5 @@
 //! Lo store macchina attraversa filesystem e componenti compilati dai sorgenti.
-mod common;
+use crate::common;
 
 use std::sync::{Arc, Barrier};
 

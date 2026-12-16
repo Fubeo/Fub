@@ -6,7 +6,7 @@
 //! Le operazioni si applicano al testo con l'applicatore piccolo delle prove
 //! (`common::applica`): il motore delle operazioni vero è quello del client.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

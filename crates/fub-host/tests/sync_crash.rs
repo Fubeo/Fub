@@ -11,7 +11,7 @@
 //! (`crash_next_pull_after`): niente dopo di lui scrive, come in un processo
 //! ucciso.
 
-mod sync_support;
+use crate::sync_support;
 
 use std::panic::AssertUnwindSafe;
 

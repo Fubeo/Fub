@@ -2,7 +2,7 @@
 //! che valgono anche per la superficie:
 //! `apps/client/src/__fixtures__/scene-connectors/`.
 
-mod common;
+use crate::common;
 
 use common::{at, doc, load, role};
 use fub_scene::connectors::{

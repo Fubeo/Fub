@@ -2,7 +2,7 @@
 //! (`fub.cellSide` e `fub.bookFacts`): rispondono sulla cartella mostrata,
 //! modifiche della modalità a celle comprese, senza toccare giornale o byte.
 
-mod common;
+use crate::common;
 
 use common::{give, open, sheet, Package};
 use fub_abi::{
