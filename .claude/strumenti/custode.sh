@@ -348,6 +348,8 @@ giro() {
   if [ $prova = 0 ] && [ "${FUB_TELEMETRIA:-1}" != 0 ] && [ -z "$(find "$S/telemetria/raccolta" -mmin -60 2>/dev/null)" ]; then
     mkdir -p "$S/telemetria"; touch "$S/telemetria/raccolta"
     setsid nohup nice -n 10 "$FUB_DIR/telemetria.sh" giornaliero > "$FUB_LOG/telemetria.out" 2>&1 < /dev/null &
+    # Il simulatore della notte su main (notte.sh), se il manutentore l'ha cambiato.
+    [ "${FUB_NOTTE:-1}" != 0 ] && setsid nohup "$FUB_DIR/notte.sh" --sincronizza > "$FUB_LOG/notte-sincronizza.out" 2>&1 < /dev/null &
   fi
   # La pulizia dei worktree e dei rami che non servono più, una volta al
   # giorno, staccata: toglie solo ciò che è già in main (pulisci.sh) e mette
