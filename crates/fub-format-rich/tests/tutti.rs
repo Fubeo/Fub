@@ -6,6 +6,7 @@
 #[allow(unused_imports)]
 mod common;
 mod export;
+mod fuzz;
 mod importers;
 mod link_e_tema;
 mod motore;

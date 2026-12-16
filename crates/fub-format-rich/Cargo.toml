@@ -33,6 +33,8 @@ cfb = { workspace = true }
 quote = { workspace = true }
 syn = { workspace = true, features = ["full", "parsing", "printing", "clone-impls"] }
 fub-sdk = { workspace = true }
+# Le prove con file casuali (`fub_testkit::fuzz`).
+fub-testkit = { workspace = true }
 wordcraft-geom = { workspace = true }
 
 [[test]]

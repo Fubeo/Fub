@@ -354,7 +354,7 @@ appena qualcuno inserisce un item nel mezzo.
   rosso si corregge con una PR normale.
 - I test del workspace girano con `cargo nextest run --workspace --profile ci`
   più `cargo test --workspace --doc`; i fuzzer del Markdown girano a 2000 casi
-  (20000 nella corsa settimanale e con `fuzz_completo`). Su Windows si
+  (20000 la settimana e con `fuzz_completo`; gli altri formati in [`fub_testkit::fuzz`](../../crates/fub-testkit/src/fuzz.rs)). Su Windows si
   dividono in tre job, `build + test (windows-latest, 1/3)` e seguenti: ognuno
   compila tutto e fa girare un terzo dei test (`--partition hash:<parte>/3`),
   e i doctest girano nella prima parte. Il numero delle parti è `PARTI_WINDOWS`
