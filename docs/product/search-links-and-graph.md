@@ -296,7 +296,11 @@ delle note. L'elenco si apre con mouse o tastiera, mostra 50 note per pagina e
 scorre nel proprio spazio, senza intercettare i gesti del grafo. L'inquadratura
 iniziale attende che la superficie abbia dimensioni valide, poi segue il grafo
 mentre si distende; smette al primo gesto dell'utente sulla vista o quando la
-simulazione si spegne, e un riscaldo successivo non la riprende.
+simulazione si spegne, e un riscaldo successivo non la riprende. Finché
+nessun gesto l'ha spostata, l'inquadratura si rifà anche quando la superficie
+cambia misura (la legenda che compare, un pannello che si apre o si chiude),
+così la vista dipende solo dalla misura finale; dopo un gesto, un cambio di
+larghezza la scala in proporzione e uno di altezza la lascia com'è.
 
 Tornando alla linguetta del grafo, o rifacendo la vista dalla barra, la shell
 riprende posizioni, pin, temperatura e inquadratura del montaggio precedente se

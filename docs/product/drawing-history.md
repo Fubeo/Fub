@@ -20,9 +20,11 @@ ripetono.
   a meno di mezzo secondo l'uno dall'altro, o tre colori provati uno dopo
   l'altro, sono un passo solo.
 - In cima c'è **«Disegno aperto»**, il disegno com'era quando si è aperto;
-  sotto, i passi dal più vecchio. La riga di adesso ha il triangolo, il
-  grassetto e la parola «adesso». I passi annullati restano sotto, in grigio
-  e in corsivo, da ripetere, finché un gesto nuovo non li toglie.
+  sotto, i passi dal più vecchio. I passi stanno su una linea verticale,
+  ognuno col suo pallino; la riga di adesso ha il pallino pieno nel colore
+  d'accento, il nome più marcato e la parola «adesso». I passi annullati
+  restano sotto, più chiari e col pallino vuoto, da ripetere, finché un
+  gesto nuovo non li toglie.
 - La cronologia ricorda gli ultimi 1000 passi. Oltre, i più vecchi si
   dimenticano: la prima riga diventa «Inizio della cronologia», e una nota
   in cima al pannello lo dice.
@@ -79,10 +81,11 @@ adesso.
 
 Per un lettore di schermo la cronologia è un elenco: ogni riga dice il suo
 nome, se è un segno e se è da ripetere, e quella di adesso è il passo
-corrente. Il triangolo, la bandierina e la parola «adesso» sono per gli
+corrente. Il pallino, la bandierina e la parola «adesso» sono per gli
 occhi, e nessuno stato si legge dal solo colore. Le righe hanno tutte la
-stessa altezza, 44 pixel, e se ne disegnano quelle che si vedono: mille passi
-scorrono come dieci.
+stessa altezza: 26 pixel col mouse, come le righe della barra destra, e 44
+col dito, per un bersaglio comodo. Se ne disegnano quelle che si vedono: mille
+passi scorrono come dieci.
 
 In sola lettura la cronologia si guarda soltanto: le frecce scelgono la riga,
 e nient'altro.

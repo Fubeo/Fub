@@ -1,7 +1,7 @@
 //! La diagnostica di §12: per ogni codice un caso che la produce e uno che
 //! non la produce, con la gravità della tabella.
 
-mod common;
+use crate::common;
 
 use common::{doc, elements, load, text};
 use fub_scene::{read, Code, Diagnostic, Role, Scene, Severity, MAX_IMAGE_BYTES};

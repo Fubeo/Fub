@@ -12,7 +12,7 @@
 //! le novità arrivano con interfacce nuove. Se questo test diventa verde nel
 //! senso opposto, cioè il guest si carica, l'ADR va riletta prima del test.
 
-mod common;
+use crate::common;
 
 use fub_kernel::Trust;
 use fub_wasm_host::WasmBundle;

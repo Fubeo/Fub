@@ -53,6 +53,7 @@ import {
   SVG,
 } from "./base";
 import { copiesOf, defElement, inside, opacityOf, paintDefOf, place, push, resourceElement, setCommon, setPainted, setSymbol, shapeCount, shapeElement } from "./elements";
+import { placeInBlocks } from "./blocks";
 
 /// Quante superfici si sono disegnate: ognuna ha il suo prefisso per gli id
 /// delle risorse.
@@ -92,6 +93,8 @@ export function createSvgPainter(host: HTMLElement, owner: Lifetime, options: Pa
   /// il loro id vivo.
   let originals: ReadonlySet<string> = new Set();
   const anchors = new Set<SVGElement>();
+  /// I `g` che dividono in blocchi i figli dei gruppi grandi (`blocks.ts`).
+  const blocks = new WeakSet<Element>();
   const anchor = (el: SVGElement, id: string | null): void => {
     if (id === null || !originals.has(id)) return;
     el.setAttribute("id", liveId(dom.prefix, id));
@@ -200,7 +203,7 @@ export function createSvgPainter(host: HTMLElement, owner: Lifetime, options: Pa
       disposeNode(record);
     }
     const records = out as NodeRecord[];
-    place(parent, records.map((record) => record.el));
+    placeInBlocks(parent, records.map((record) => record.el), blocks);
     return records;
   }
 

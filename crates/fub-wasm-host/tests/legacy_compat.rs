@@ -8,7 +8,7 @@
 //! nel caricatore. Il manifest futuro (`99.0.0`, via feature
 //! `abi-incompatibile` esistente) resta rifiutato `Abi`.
 
-mod common;
+use crate::common;
 
 use camino::Utf8PathBuf;
 

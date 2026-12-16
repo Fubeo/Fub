@@ -3,7 +3,7 @@
 //! leggono e le cambiano senza le cartelle, e l'istanza dice all'host che
 //! cosa è cambiato, così l'host lo salva o lo rimette.
 
-mod common;
+use crate::common;
 
 use common::disegni;
 use fub_abi::{DrawingCommandRequest, PluginError, DRAWING_COMMAND_STROKE_COLOR};

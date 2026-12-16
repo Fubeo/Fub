@@ -84,14 +84,35 @@ export async function rigaSceltaInVista(page) {
     if (diFila >= 2) break;
     await page.waitForTimeout(100);
   }
-  // Sempre, anche con la riga già in vista: la riga si posa col blocco più
-  // vicino, senza animazione, e ogni scorrimento su un pixel intero. Lo
-  // scorrimento lasciato dall'app cambiava di una frazione di pixel da una
-  // corsa all'altra, e la foto con lui.
+  // Sempre, anche con la riga già in vista: si parte dall'elenco in cima, poi
+  // la riga si posa col blocco più vicino, senza animazione, e ogni
+  // scorrimento su un pixel intero. Lo scorrimento lasciato dall'app cambiava
+  // di una frazione di pixel da una corsa all'altra; e col blocco più vicino
+  // da dove l'app l'aveva lasciata, la riga finiva in cima o in fondo a
+  // seconda di quando l'app l'aveva portata in vista (`disegno-tavolozza`,
+  // rossa su `main` il 15/12): partendo dalla cima la posa è sempre la stessa.
+  //
+  // «In cima» vale per ogni scorrimento fra la riga e il corpo del pannello
+  // Livelli, compreso: l'elenco (`.draw-objects-scroll`) spesso non scorre,
+  // perché è il corpo basso del pannello (`.surface-panel-body`, 46 pixel nel
+  // Completo a 1280) a scorrerlo tutto. Riportando in cima solo il primo, il
+  // corpo restava dove l'app l'aveva lasciato e la riga si posava a due altezze
+  // (in fondo al corpo, o 10 pixel più su col corpo a fine corsa:
+  // `disegno-menu`, `disegno-tavolozza`, su 9 rami il 15/12).
   await page.evaluate(() => {
     const tree = [...document.querySelectorAll(".draw-objects-tree")].find((t) => t.getClientRects().length > 0);
     const row = tree?.querySelector('[aria-selected="true"]');
     if (!row) return;
+    // Solo l'elenco e il corpo del suo pannello: la colonna attorno resta dove
+    // la scena l'ha portata.
+    const corpo = row.closest(".surface-panel-body");
+    for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(el).overflowY)) {
+        el.scrollTop = 0;
+        if (corpo === null) break;
+      }
+      if (el === corpo) break;
+    }
     row.scrollIntoView({ block: "nearest", behavior: "instant" });
     for (let el = row.parentElement; el !== null && el !== document.body; el = el.parentElement) {
       if (el.scrollTop !== Math.round(el.scrollTop)) el.scrollTop = Math.round(el.scrollTop);
@@ -221,7 +242,12 @@ export async function apriRicercaComandi(page) {
   await page.click('.draw-header button[aria-label="Disegno"]');
   // Il menu ≡ a due piani (Piano 8 T12): la voce sta nel primo piano.
   await page.locator(".draw-menu-foglio [role^='menuitem']", { hasText: "Cerca un comando" }).first().click();
-  await page.waitForSelector(".draw-commands-dialog .draw-commands-row");
+  // La ricerca della cornice (Piano 8 T10): il campo c'è e l'indice non ha
+  // fallito. A ricerca vuota le sezioni possono non avere voci (nessun recente, una
+  // scelta senza comandi propri): che l'indice sia arrivato lo dice chi cerca, con
+  // le sue voci.
+  await page.waitForSelector(".draw-ricerca .svz-sr input");
+  await page.waitForFunction(() => !document.querySelector(".draw-ricerca .draw-ricerca-riprova"));
 }
 
 /// La tavolozza del menu ≡ con la ricerca «sposta» (K6 T9a): le voci che
@@ -231,8 +257,8 @@ export async function openTavolozza(page) {
   // Un oggetto scelto, come nello stato «un punto scelto» del prototipo.
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "sposta");
-  await page.waitForFunction(() => document.querySelectorAll(".draw-commands-dialog .draw-commands-row").length >= 5);
+  await page.fill(".draw-ricerca .svz-sr input", "sposta");
+  await page.waitForFunction(() => document.querySelectorAll(".draw-ricerca .svz-res button[role=option]").length >= 5);
   await page.evaluate(() => document.fonts.ready);
   await rigaSceltaInVista(page);
 }
@@ -700,8 +726,8 @@ export async function openSaturaFinestra(page) {
   await openDrawing(page);
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "satura");
-  await page.locator(".draw-commands-dialog .draw-commands-row", { hasText: "Satura…" }).first().click();
+  await page.fill(".draw-ricerca .svz-sr input", "satura");
+  await page.locator(".draw-ricerca .svz-res button[role=option]", { hasText: "Satura…" }).first().click();
   await page.waitForSelector(".kit-dialog.draw-effect-dialog .kit-number-input");
   await page.fill(".kit-dialog.draw-effect-dialog .kit-number-input", "40");
   await page.keyboard.press("Tab");
@@ -714,7 +740,20 @@ export async function openSaturaFinestra(page) {
 export async function sceltaEllisse(page) {
   const forma = await page.locator(".draw-editor .draw-surface ellipse[data-scene-id]").first().boundingBox();
   if (!forma) throw new Error("l'ellisse del disegno non c'è");
-  await page.mouse.click(forma.x + forma.width / 2, forma.y + forma.height / 2);
+  // Il centro, o il primo punto dentro l'ellisse che niente copre: a 800 px
+  // una barra che galleggia può stare sopra il centro, e il clic andava a lei.
+  const punto = await page.evaluate(({ x, y, width, height }) => {
+    const ellisse = document.querySelector(".draw-editor .draw-surface ellipse[data-scene-id]");
+    const prove = [[0, 0], [0, -0.25], [0, 0.25], [-0.25, 0], [0.25, 0]];
+    for (const [dx, dy] of prove) {
+      const px = x + width / 2 + dx * width;
+      const py = y + height / 2 + dy * height;
+      const sotto = document.elementFromPoint(px, py);
+      if (sotto !== null && (sotto === ellisse || sotto.closest(".draw-surface") !== null)) return [px, py];
+    }
+    return [x + width / 2, y + height / 2];
+  }, forma);
+  await page.mouse.click(punto[0], punto[1]);
   await mouseFuori(page);
 }
 
@@ -813,8 +852,8 @@ export async function openSpostaTracciato(page) {
   await page.waitForSelector('.draw-rail .kit-rail-slot[data-slot="motore:directSelection"]');
   await scegliPrimo(page);
   await apriRicercaComandi(page);
-  await page.fill(".draw-commands-dialog .draw-commands-field input", "sposta tracciato");
-  await page.locator(".draw-commands-dialog .draw-commands-row", { hasText: "Sposta tracciato" }).first().click();
+  await page.fill(".draw-ricerca .svz-sr input", "sposta tracciato");
+  await page.locator(".draw-ricerca .svz-res button[role=option]", { hasText: "Sposta tracciato" }).first().click();
   await page.waitForSelector('.kit-dialog.draw-effect-dialog [data-action="ok"]:not([disabled])');
   await page.waitForTimeout(400);
   await page.evaluate(() => document.fonts.ready);
@@ -857,8 +896,8 @@ export async function openNavigatore(page) {
 export async function openDrawerScene(page, cerca = "") {
   await openDrawing(page);
   await page.click('.draw-rail .kit-rail-slot[data-slot="all"]');
-  await page.waitForSelector(".draw-drawer-popover .draw-drawer-tool");
-  if (cerca !== "") await page.fill(".draw-drawer-field input", cerca);
+  await page.waitForSelector(".draw-cassetto .svz-cols [role=menuitem]");
+  if (cerca !== "") await page.fill(".draw-cassetto .svz-sr input", cerca);
 }
 
 /// Il fuoco da tastiera sul bottone dello spazio (K6 T7): l'anello si vede.

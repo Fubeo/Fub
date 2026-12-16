@@ -234,15 +234,44 @@ fn check_graft(name: &str, bytes: &[u8]) -> Result<(), String> {
         return Err(format!("{name}: two grafts wrote different bytes"));
     }
     let (before, after) = (entries(bytes), entries(&written));
-    if before.keys().ne(after.keys()) {
+    // Quando Fub ricalcola una formula, l'innesto ne salva il valore nuovo e
+    // chiede a chi apre di rifare i conti (`fullCalcOnLoad` nella cartella);
+    // se una formula esce, esce anche la catena di calcolo, con la sua
+    // relazione e il suo tipo. Nient'altro cambia oltre al foglio scritto.
+    let recalc = after
+        .get("xl/workbook.xml")
+        .is_some_and(|xml| String::from_utf8_lossy(xml).contains(r#"fullCalcOnLoad="1""#));
+    let dropped: Vec<_> = before
+        .keys()
+        .filter(|key| !after.contains_key(*key))
+        .collect();
+    if after.keys().any(|key| !before.contains_key(key))
+        || dropped
+            .iter()
+            .any(|key| !(recalc && key.as_str() == "xl/calcChain.xml"))
+    {
         return Err(format!("{name}: the graft changed the list of parts"));
     }
+    let chain_out = !dropped.is_empty();
     let changed: Vec<_> = before
         .iter()
-        .filter(|(key, content)| after.get(*key) != Some(content))
+        .filter(|(key, content)| after.get(*key).is_some_and(|new| new != *content))
         .map(|(key, _)| key.as_str())
         .collect();
-    if changed.len() != 1 || !changed[0].starts_with("xl/worksheets/") {
+    let allowed = |key: &str| match key {
+        "xl/workbook.xml" => recalc,
+        "xl/_rels/workbook.xml.rels" | "[Content_Types].xml" => chain_out,
+        _ => false,
+    };
+    let sheets = changed
+        .iter()
+        .filter(|key| key.starts_with("xl/worksheets/"))
+        .count();
+    if sheets != 1
+        || changed
+            .iter()
+            .any(|key| !key.starts_with("xl/worksheets/") && !allowed(key))
+    {
         return Err(format!("{name}: the graft touched {changed:?}"));
     }
     // Un giornale che chiede una riscrittura non si salva.
@@ -459,4 +488,56 @@ fn corpus_esterno() {
     }
     println!("{counts:?}");
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// Fogli guasti (`fub_testkit::fuzz`): l'XML del foglio rimescolato, nel
+/// pacchetto minimo. Nessuno fa cadere il programma, e ogni cartella che si
+/// apre tiene le promesse della sua classe: salvataggio deterministico e
+/// punto fisso se si modifica, innesto che non tocca il resto se si conserva.
+#[test]
+fn nessun_foglio_guasto_rompe_una_promessa() {
+    const SEEDS: &[&str] = &[
+        PLAIN,
+        r#"<sheetData><row r="1"><c r="A1" cm="1"><f t="array" ref="A1:A3">_xlfn.SEQUENCE(3)</f><v>1</v></c><c r="B1" s="0"><v>2</v></c></row></sheetData>"#,
+        r#"<dimension ref="A1:C3"/><sheetData><row r="1" spans="1:3"><c r="A1"><v>1</v></c><c r="B1"><f t="shared" ref="B1:B3" si="0">A1*2</f><v>2</v></c></row><row r="2"><c r="A2"><v>2</v></c><c r="B2"><f t="shared" si="0"/><v>4</v></c></row><row r="3"><c r="A3" t="b"><v>1</v></c><c r="C3" t="e"><v>#DIV/0!</v></c></row></sheetData><mergeCells count="1"><mergeCell ref="A1:A2"/></mergeCells>"#,
+        r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t xml:space="preserve"> città è «qui» </t></is></c><c r="B1" t="str"><f>CONCAT(A1,"!")</f><v> città è «qui» !</v></c></row><row r="1048576"><c r="XFD1048576"><v>-1.5E-300</v></c></row></sheetData>"#,
+    ];
+    const HOSTILE: &[&[u8]] = &[
+        b"<",
+        b">",
+        b"/>",
+        b"</c>",
+        b"<c r=\"A1\">",
+        b"<v>",
+        b"</v>",
+        b"<f>",
+        b"</f>",
+        b"r=\"\"",
+        b"r=\"ZZZZ0\"",
+        b"r=\"A0\"",
+        b"ref=\"A1:XFD1048576\"",
+        b"t=\"s\"",
+        b"t=\"x\"",
+        b"s=\"999\"",
+        b"si=\"-1\"",
+        b"1E+999",
+        b"NaN",
+        b"&amp;",
+        b"&#0;",
+        b"<![CDATA[",
+        b"SUM(",
+        b"INDIRECT(\"A\"&",
+        b"<row r=\"0\">",
+        b"<row r=\"2000000\">",
+        b"spans=\"5:1\"",
+    ];
+    let seeds: Vec<&[u8]> = SEEDS.iter().map(|s| s.as_bytes()).collect();
+    fub_testkit::fuzz::run(
+        "fogli guasti",
+        "cargo test -p fub-format-xlsx --test corpus -- nessun_foglio_guasto",
+        300,
+        &seeds,
+        HOSTILE,
+        |body| check("guasto", &one_sheet(&String::from_utf8_lossy(body))).map(|_| ()),
+    );
 }

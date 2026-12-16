@@ -3,7 +3,7 @@
 //! cambiata si ricalcolano (quelle che il motore non sa calcolare sono
 //! segnate), e salvare è l'innesto, con i valori nuovi delle formule.
 
-mod common;
+use crate::common;
 
 use common::{one_sheet, sheet, Package};
 use fub_abi::{

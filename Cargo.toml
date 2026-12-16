@@ -384,3 +384,13 @@ wasmparser = { opt-level = 3 }
 wasmtime = { opt-level = 3 }
 wasmtime-environ = { opt-level = 3 }
 wasmtime-internal-cranelift = { opt-level = 3 }
+# Tutte le altre dipendenze esterne girano a `opt-level = 1`: `"*"` non tocca
+# i crate del workspace, che restano a 0 per il debugger, e le righe sopra
+# valgono più di questa. Le prove passano gran parte del tempo dentro le
+# dipendenze (immagini, compressione, JSON): sul PC Debian i 1638 casi dei
+# disegni scendono da 85 a 31 secondi, e la somma di tutte le prove del
+# workspace da 38,5 a 27,1 minuti (con 8 fili, da 300 a 224 secondi). Il prezzo
+# è la prima compilazione delle dipendenze, da 286 a 521 secondi: si paga dopo
+# un cambio del `Cargo.lock` (6 volte in 14 giorni contro 658 unioni), e la
+# cache della CI la conserva.
+"*" = { opt-level = 1 }

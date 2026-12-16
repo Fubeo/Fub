@@ -64,17 +64,6 @@ export const VISTE = {
     },
     app: { scena: "disegno-risorse-molti" },
   },
-  /// La tavolozza di Ctrl+/ con la ricerca «sposta» (K6 T9a).
-  tavolozza: {
-    stati: TUTTI,
-    prototipo: {
-      prepara: async (page) => {
-        await page.selectOption("#proto-stato", "tavolozza");
-        await page.waitForSelector('#proto-box[data-pronto^="tavolozza-"]');
-      },
-    },
-    app: { scena: "disegno-tavolozza" },
-  },
   /// La tendina della casella delle forme aperta (K6 T13, giro 2): lo stesso componente
   /// della tendina della Penna, con le voci dei suoi strumenti di forma.
   forme: {
@@ -220,61 +209,8 @@ export const PEZZI = [
   },
   // Il menu ≡ è a due piani (piano `cornice-disegno`, T12): lo confronta
   // `mappa-disegno-cornice-menu.mjs` col simulatore del piano.
-  // ── la tavolozza di Ctrl+/ (K6 T9a) ───────────────────────────────────────
-  // L'altezza non si confronta: la lista del kit tiene la riga accesa come
-  // figlia del flusso, e lo spazio fra le righe (8 px) in più; il prototipo la
-  // tiene nascosta (`hidden`). La larghezza sì.
-  {
-    id: "tavolozza.dialogo",
-    vista: "tavolozza",
-    prototipo: ".kit-dialog.draw-commands-dialog",
-    app: ".kit-dialog.draw-commands-dialog",
-    proprieta: [...BASE, "width"],
-  },
-  // L'altezza della riga: con il gap del kit in mezzo, il passo fra le righe
-  // sarebbe questa più 2 px; la tavolozza lo toglie, come il prototipo (28 px).
-  {
-    id: "tavolozza.riga",
-    vista: "tavolozza",
-    prototipo: ".draw-commands-row",
-    app: ".draw-commands-row",
-    proprieta: ["height"],
-  },
-  {
-    id: "tavolozza.campo",
-    vista: "tavolozza",
-    prototipo: ".draw-commands-field input",
-    app: ".draw-commands-field input",
-    proprieta: [...BASE, ...DIMENSIONI],
-  },
-  {
-    id: "tavolozza.etichetta",
-    vista: "tavolozza",
-    prototipo: ".draw-commands-label",
-    app: ".draw-commands-label",
-    proprieta: [...BASE],
-  },
-  {
-    id: "tavolozza.percorso",
-    vista: "tavolozza",
-    prototipo: ".draw-commands-path",
-    app: ".draw-commands-path",
-    proprieta: [...BASE],
-  },
-  {
-    id: "tavolozza.tasto",
-    vista: "tavolozza",
-    prototipo: ".draw-commands-key",
-    app: ".draw-commands-key",
-    proprieta: [...BASE, ...DIMENSIONI],
-  },
-  {
-    id: "tavolozza.perche",
-    vista: "tavolozza",
-    prototipo: ".draw-commands-why",
-    app: ".draw-commands-why",
-    proprieta: [...BASE],
-  },
+  // La ricerca Ctrl+/ è il foglio della cornice (piano `cornice-disegno`, T10):
+  // la confronta `mappa-disegno-cornice-fogli.mjs` col simulatore del piano.
   // ── la tendina della Penna (K6 T12) ───────────────────────────────────────
   {
     id: "penna.tendina",

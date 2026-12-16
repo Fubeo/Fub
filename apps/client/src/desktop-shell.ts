@@ -36,6 +36,7 @@ import {
 import { MINIBAR_SETTING, miniBarModeOf } from "./panels/mini-bar";
 import { listenForFailures, mountNotifications, notify, setWatcherOff } from "./ui/notify";
 import { listenForRenderingNotices } from "./ui/rendering-notice";
+import { listenForPageFaults } from "./ui/page-faults";
 import { closeCommandPalette, openCommandPalette, startCommand } from "./ui/palette";
 import {
   allCommands,
@@ -1242,10 +1243,12 @@ async function init(): Promise<Teardown> {
 
   listenForFailures(pageWindowLifetime);
   listenForRenderingNotices(pageWindowLifetime);
-  // Un rifiuto che nessuno ha raccolto è un guasto che nessuno vedrebbe: la
-  // console della webview in un'app impacchettata non si apre.
-  pageWindowLifetime.listen(window, "unhandledrejection", (event: PromiseRejectionEvent) => {
-    notify(t("app.unexpected", { reason: errorText(event.reason) }), "guasto");
+  // Un guasto che nessuno ha raccolto nessuno lo vedrebbe: la console della
+  // webview in un'app impacchettata non si apre. Va nel log della macchina, e
+  // un rifiuto si dice anche con un avviso.
+  listenForPageFaults(pageWindowLifetime, {
+    send: (fault) => api.logClientFault(fault),
+    tell: (reason) => notify(t("app.unexpected", { reason }), "guasto"),
   });
 
   const stopRouter = await startKernelRouter();

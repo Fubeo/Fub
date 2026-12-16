@@ -1,0 +1,23 @@
+//! I test d'integrazione del crate in un solo eseguibile: ogni file di
+//! `tests/` è un modulo qui, e il collegamento si paga una volta invece
+//! che per file. I file che toccano lo stato del processo restano
+//! eseguibili a sé (vedi `[[test]]` nel Cargo.toml).
+
+mod commands;
+mod commenti_letti;
+#[allow(unused_imports)]
+mod common;
+mod cronologia;
+mod display;
+mod effetto;
+mod filtro;
+mod grid;
+mod linguette;
+mod objects;
+mod parts;
+mod print;
+mod provider;
+mod rifiuti;
+mod righe_con_buchi;
+mod riquadri_letti;
+mod vassoio;

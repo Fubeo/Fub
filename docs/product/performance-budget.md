@@ -317,12 +317,12 @@ Resta proporzionale alla nota il lavoro che la Sorgente fa uguale:
 
 - **il parser di CodeMirror**: dopo una modifica, se l'albero di prima era
   completo, `LanguageState.apply` rilegge fino in fondo (fino a 20 ms), e il
-  parser Markdown riusa i nodi di prima uno a uno; i linguaggi dei recinti
-  (`codeLanguages`) aggiungono il parser misto, che scorre l'albero esterno. È
-  CodeMirror da solo: nessun nostro chiamante chiede l'albero oltre, e
-  `ensureSyntaxTree` fino in fondo nella resa trova l'albero già completo.
-  Togliere i linguaggi dei recinti, in una prova a parte, non cambia la
-  battuta più del rumore fra i giri;
+  parser Markdown riusa i nodi di prima uno a uno; l'analisi mista (HTML e
+  `codeLanguages`) scorre l'albero esterno, una volta sola (`markdownSupport`:
+  erano due, 1,4 ms invece di 1,0 sulla nota grande). È CodeMirror da solo:
+  nessun nostro chiamante chiede l'albero oltre, e `ensureSyntaxTree` fino in
+  fondo nella resa trova l'albero già completo. Togliere i linguaggi dei
+  recinti, in una prova a parte, non cambia la battuta più del rumore;
 - **la sessione del documento** tiene il testo intero come stringa e a ogni
   battuta lo ripassa (`lineFeeds`, l'operazione applicata);
 - **la selezione del DOM** che CodeMirror riscrive.

@@ -2,7 +2,7 @@
 //! scritti a mano che valgono anche per la superficie:
 //! `apps/client/src/__fixtures__/scene-labels/cases.json`.
 
-mod common;
+use crate::common;
 
 use common::{at, doc, load};
 use fub_scene::labels::read_inside;

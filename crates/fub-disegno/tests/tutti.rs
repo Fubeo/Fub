@@ -1,0 +1,67 @@
+//! I test d'integrazione del crate in un solo eseguibile: ogni file di
+//! `tests/` è un modulo qui, e il collegamento si paga una volta invece
+//! che per file. I file che toccano lo stato del processo restano
+//! eseguibili a sé (vedi `[[test]]` nel Cargo.toml).
+
+mod aggiungi_punti;
+mod applica_radice;
+mod argomenti_rifiutati;
+mod campioni;
+mod campioni_gruppi;
+mod campioni_ordine;
+#[cfg(feature = "completo")]
+#[allow(unused_imports)]
+mod casi;
+mod colore;
+mod colore_campioni_legati;
+mod comandi;
+#[allow(unused_imports)]
+mod common;
+mod contagocce;
+mod differenza;
+mod effetti;
+mod famiglie_inter;
+mod forma_parametrica;
+mod forme_composte;
+mod fusione;
+mod generatore_forme;
+mod gesti_forme;
+mod gesti_motore;
+mod gesti_selezione;
+mod gesti_testo;
+mod letture_colore;
+mod librerie_colore;
+mod livelli_carta;
+mod livello_corrente;
+mod lunghezze_della_scena;
+mod maglia;
+mod marionetta_riapre;
+mod modo_di_disegno;
+mod oggetti_sul_tracciato;
+mod pittura_dinamica;
+mod pixel_testo;
+mod preferenze;
+mod profilo_dello_spessore;
+mod quote;
+mod regola_di_riempimento;
+mod riapertura_aspetto;
+mod ricetta;
+mod ricette_riapertura;
+mod riquadro_trasforma;
+mod ritagli;
+mod sagomatore;
+mod semplifica_testo_forme;
+mod sfumature_preimpostate;
+mod spessore;
+mod sposta_leggermente;
+mod strumenti_grafici;
+mod strumenti_simboli;
+mod strumenti_testo;
+mod temi_colore;
+mod testo_in_area;
+mod testo_in_gruppo;
+mod testo_trasformato;
+mod testo_verticale;
+mod tracciati_matrice;
+mod tracciati_punti;
+mod tratto_avanzato;

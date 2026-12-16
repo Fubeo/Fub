@@ -4,7 +4,7 @@
 //! il codice. I comandi sono quelli veri della facciata, così un vendor che
 //! cambia strada si vede qui.
 
-mod common;
+use crate::common;
 
 use common::{sheet, Package};
 use fub_abi::{

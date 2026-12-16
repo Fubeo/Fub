@@ -1,4 +1,3 @@
-import { markdown } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { foldService, syntaxTree } from "@codemirror/language";
 import { Prec, RangeSetBuilder, type Extension } from "@codemirror/state";
@@ -20,7 +19,7 @@ import { cursorElements } from "./cursor-elements";
 import { markdownPaste } from "./paste";
 import { formulaPaste } from "./math/paste";
 import { openLinkKeymap } from "./open-link";
-import { markdownGrammar } from "./grammar";
+import { markdownSupport } from "./grammar";
 import { bareBrackets } from "./bare-brackets";
 import { frontmatterRange } from "./render";
 import { blockIdMarks } from "./block-id";
@@ -197,7 +196,7 @@ export function createMarkdownProfile(options: MarkdownProfileOptions): Markdown
         markdownPaste,
         quotes,
         openLinkKeymap(options.callbacks),
-        markdown({ base: markdownGrammar, codeLanguages: languages }),
+        markdownSupport(languages),
         // `[parole]` senza collegamento resta testo anche nei colori (UX-612).
         bareBrackets,
         cursorElements,

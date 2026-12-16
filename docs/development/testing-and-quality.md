@@ -263,9 +263,9 @@ Tutti i comandi girano da `apps/client/`; gli script sorgente sono in
 
 | Comando | Che cosa misura |
 |---|---|
-| `npm run bench:verify` | le scene del banco visivo contro le baseline Linux |
+| `npm run bench:verify` | le scene del banco visivo contro le baseline Linux (`-- --light=dark\|light`: una luce) |
 | `npm run bench:update` | rigenera le baseline (solo dal runner Linux) |
-| `npm run bench:a11y` | accessibilità della pagina resa (`-- --scene=a,b` per alcune scene, `-- --light=dark` per una luce) |
+| `npm run bench:a11y` | accessibilità della pagina resa (`-- --scene=a,b` per alcune scene, `-- --light=dark` per una luce, `-- --parte=1/2` per una scena ogni due, come la CI) |
 | `npm run bench:motion` | le coreografie del moto dello Scrittoio |
 | `npm run bench:lampo` | lo strato d'avvio prima di ogni modulo |
 | `npm run bench:conformita` | gli stili calcolati dell'app contro quelli del prototipo del piano (`-- --light=dark` per una luce, vedi [la conformità al prototipo](visual-bench.md)); `npm run bench:animazioni` fa lo stesso per il moto, lo stesso gesto a tempo fermo ([le animazioni](visual-bench.md#le-animazioni)) |
@@ -299,7 +299,7 @@ Scene, baseline, soglie, palco e banco dell'accessibilità stanno in
 
 ## Runtime WASM
 
-Un test reale costruisce i componenti in `esempi/`. Le classi minime sono:
+Un test reale costruisce i componenti in `esempi/`, una volta per variante in ogni corsa di nextest. Le classi minime sono:
 
 | Classe | Proprietà |
 |---|---|
@@ -354,7 +354,7 @@ appena qualcuno inserisce un item nel mezzo.
   rosso si corregge con una PR normale.
 - I test del workspace girano con `cargo nextest run --workspace --profile ci`
   più `cargo test --workspace --doc`; i fuzzer del Markdown girano a 2000 casi
-  (20000 nella corsa settimanale e con `fuzz_completo`). Su Windows si
+  (20000 la settimana e con `fuzz_completo`; gli altri formati in [`fub_testkit::fuzz`](../../crates/fub-testkit/src/fuzz.rs)). Su Windows si
   dividono in tre job, `build + test (windows-latest, 1/3)` e seguenti: ognuno
   compila tutto e fa girare un terzo dei test (`--partition hash:<parte>/3`),
   e i doctest girano nella prima parte. Il numero delle parti è `PARTI_WINDOWS`
@@ -374,11 +374,11 @@ appena qualcuno inserisce un item nel mezzo.
   `cargo metadata`, e fallisce se non corrisponde a `Cargo.lock`.
 - `motori-provenienza.yml` riscarica ogni copia di `vendor/` ogni settimana e
   sulle PR che toccano `vendor/` o `tools/vendor-craft/`, con strumento e
-  upstream della base: i motori di `motori.mjs` (`vendor.mjs verify-upstream`)
-  e i dati di `dati.mjs` (`provenienza.mjs verify-upstream`, sha256 dell'URL
-  contro il checkout); una cartella non dichiarata è rossa. Su una PR anche
-  l'elenco delle copie da verificare viene dallo strumento della base, prima
-  di eseguire codice della PR, e un job senza checkout lo unisce al suo.
+  upstream della base (motori: `vendor.mjs verify-upstream`; dati: sha256
+  dell'URL); una cartella non dichiarata è rossa, e l'elenco delle copie viene
+  dallo strumento della base. Percorsi gestiti aggiunti a un motore si
+  verificano con lo strumento della PR, con un avviso, solo se è quello della
+  base salvo l'aggiunta; upstream e mirror restano quelli della base.
 - Il gate di release (`.github/scripts/check-release-gate.mjs`) vuole verde ogni
   job di un push su `main`: aggiungere o rinominare un job richiede di aggiornarlo.
 - Un push fa girare la CI solo su `main`; una PR la fa girare a ogni push, e un
@@ -398,8 +398,8 @@ Quando la CI di una PR pronta cade **soltanto** sul banco visivo,
 poi rilancia `npm-supply-chain.yml` e `ci.yml` con `riuso_di=<corsa>` (senza,
 se il ramo è partito prima di questo input). Non agisce su un fork, sul ramo
 predefinito, se il ramo è andato avanti o se la PR ha l'etichetta
-`baseline-a-mano`; non esegue codice della PR e convalida l'artefatto (in una
-corsa rifatta, il `banco-visivo-*` più recente) prima di scrivere un file. Le
+`baseline-a-mano`; non esegue codice della PR e convalida gli artefatti (uno per
+luce caduta, del suo ultimo tentativo) prima di scrivere un file. Le
 regole e le prove: [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs).
 Una scena nuova senza foto fa cadere solo il banco visivo (che non lascia
 unire la PR e fa partire il bot): `bench/scene.test.ts` vuole che ogni scena

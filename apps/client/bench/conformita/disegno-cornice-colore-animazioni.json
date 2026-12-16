@@ -1,0 +1,1001 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai disegno-cornice-colore` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-disegno al commit 74c959ae8baf6c36efa2813b9f9b325f44438e4c.",
+ "prototipo": "disegno-cornice-colore",
+ "ramo": "piano/cornice-disegno",
+ "commit": "74c959ae8baf6c36efa2813b9f9b325f44438e4c",
+ "file": "PLAN-ui/fub-simulatore.html",
+ "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  },
+  "documento": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "completo.scambia": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "riempimento": {
+       "prototipo": ".pane[data-focus] .svz-fs .svz-fs-f",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "contorno": {
+       "prototipo": ".pane[data-focus] .svz-fs .svz-fs-s",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riempimento": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "contorno": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 383.3333333333333,
+     "finestre": {
+      "riempimento": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ],
+      "contorno": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      79.166,
+      95.833,
+      112.5,
+      175,
+      191.667,
+      208.334,
+      270.833,
+      287.5,
+      304.167,
+      366.666,
+      383.333,
+      383.3333333333333
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1167,
+          496.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1158,
+          487.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1166.5,
+          496.3593444824219,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1158.5,
+          488.3594055175781,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 79.166,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1162.487548828125,
+          492.346923828125,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1162.512451171875,
+          492.371826171875,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1161.6875,
+          491.546875,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1163.3125,
+          493.171875,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1161.072509765625,
+          490.931884765625,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1163.927490234375,
+          493.786865234375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 175,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160.0400390625,
+          489.8993835449219,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1164.9599609375,
+          494.8193664550781,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 191.667,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9649658203125,
+          489.8243713378906,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0350341796875,
+          494.8943786621094,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 208.334,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9300537109375,
+          489.78936767578125,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0699462890625,
+          494.92938232421875,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 270.833,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9449462890625,
+          489.80438232421875,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0550537109375,
+          494.91436767578125,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 287.5,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9625244140625,
+          489.8218688964844,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0374755859375,
+          494.8968811035156,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 304.167,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9725341796875,
+          489.8318786621094,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0274658203125,
+          494.8868713378906,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 366.666,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160,
+          489.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165,
+          494.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 383.333,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160,
+          489.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165,
+          494.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 383.3333333333333,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160,
+          489.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165,
+          494.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    },
+    "ridotto": {
+     "elementi": {
+      "riempimento": {
+       "prototipo": ".pane[data-focus] .svz-fs .svz-fs-f",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "contorno": {
+       "prototipo": ".pane[data-focus] .svz-fs .svz-fs-s",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riempimento": [],
+      "contorno": []
+     },
+     "fine": 0,
+     "finestre": {
+      "riempimento": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "contorno": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160,
+          489.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165,
+          494.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "riempimento": {
+       "prototipo": ".pane[data-focus] .svz-fs .svz-fs-f",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "contorno": {
+       "prototipo": ".pane[data-focus] .svz-fs .svz-fs-s",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riempimento": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "contorno": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 383.3333333333333,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 383.3333333333333,
+     "finestre": {
+      "riempimento": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ],
+      "contorno": [
+       0,
+       95.833,
+       191.667,
+       287.5,
+       383.333
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      79.166,
+      95.833,
+      112.5,
+      175,
+      191.667,
+      208.334,
+      270.833,
+      287.5,
+      304.167,
+      366.666,
+      383.333,
+      383.3333333333333
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1167,
+          496.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1158,
+          487.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1166.5,
+          496.3593444824219,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1158.5,
+          488.3594055175781,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 79.166,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1162.487548828125,
+          492.346923828125,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1162.512451171875,
+          492.371826171875,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 95.833,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1161.6875,
+          491.546875,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1163.3125,
+          493.171875,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 112.5,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1161.072509765625,
+          490.931884765625,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1163.927490234375,
+          493.786865234375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 175,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160.0400390625,
+          489.8993835449219,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1164.9599609375,
+          494.8193664550781,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 191.667,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9649658203125,
+          489.8243713378906,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0350341796875,
+          494.8943786621094,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 208.334,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9300537109375,
+          489.78936767578125,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0699462890625,
+          494.92938232421875,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 270.833,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9449462890625,
+          489.80438232421875,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0550537109375,
+          494.91436767578125,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 287.5,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9625244140625,
+          489.8218688964844,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0374755859375,
+          494.8968811035156,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 304.167,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1159.9725341796875,
+          489.8318786621094,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165.0274658203125,
+          494.8868713378906,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 366.666,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160,
+          489.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165,
+          494.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 383.333,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160,
+          489.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165,
+          494.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 383.3333333333333,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160,
+          489.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165,
+          494.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    },
+    "ridotto": {
+     "elementi": {
+      "riempimento": {
+       "prototipo": ".pane[data-focus] .svz-fs .svz-fs-f",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "contorno": {
+       "prototipo": ".pane[data-focus] .svz-fs .svz-fs-s",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "riempimento": [],
+      "contorno": []
+     },
+     "fine": 0,
+     "finestre": {
+      "riempimento": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "contorno": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "riempimento": {
+         "rect": [
+          1160,
+          489.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        },
+        "contorno": {
+         "rect": [
+          1165,
+          494.859375,
+          15,
+          15
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    }
+   }
+  }
+ }
+}

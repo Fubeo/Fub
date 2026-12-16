@@ -2,7 +2,7 @@
 //! volta, nei due versi: che cosa resta modificabile e che cosa diventa
 //! estraneo.
 
-mod common;
+use crate::common;
 
 use common::{at, doc, elements, findings, first, foreign, load, role, text};
 use fub_scene::repeat::Repeat;

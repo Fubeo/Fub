@@ -6,13 +6,36 @@
 #   agente (Co-Authored-By, Claude-Session, «Generated with Claude Code»),
 #   anche dentro il file del corpo (-F, --body-file, body=@).
 # - `npm install`, che riscrive il lockfile: si usa `npm ci`.
+# - Un comando git o gh scritto a mano che ha la sua azione negli strumenti
+#   (`fub`, README in .claude/strumenti): una cartella di lavoro, main in un
+#   ramo, un rilancio, un'unione, una PR, l'issue delle aree. A mano si
+#   saltano i passi che lo strumento fa sempre (node_modules, derivati del
+#   tema, un rilancio solo, la spunta dell'area), e l'abitudine passa da una
+#   compattazione all'altra. Il motivo dice quale azione usare; un caso che lo
+#   strumento non copre si scrive con FUB_A_MANO=1 davanti e il perché nella
+#   descrizione, e lo strumento si allarga.
 # Esce 2 col motivo su stderr: Claude Code non lancia il comando e mostra il
-# motivo all'agente. Gli altri comandi passano senza costo (un jq e due grep).
+# motivo all'agente. Gli altri comandi passano senza costo (un jq e pochi grep).
 in=$(cat)
 c=$(jq -r '.tool_input.command // ""' <<<"$in" 2>/dev/null)
 cd "$(jq -r '.cwd // "."' <<<"$in")" 2>/dev/null || true
 if grep -qE '(^|[;&|(]|[[:space:]])npm +(install|i|add)([[:space:]]|$)' <<<"$c"; then
   echo "npm install riscrive il lockfile: usa npm ci (CLAUDE.md)." >&2; exit 2
+fi
+if ! grep -q 'FUB_A_MANO=1' <<<"$c"; then
+  issue=$(sed -n 's/^FUB_ISSUE_AREE=//p' "${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}" 2>/dev/null | tr -d "\"' ")
+  a=""
+  if grep -qE 'git( +-C +[^ ]+)? +worktree +add' <<<"$c"; then a="fub nuovo <ramo> (ramo nuovo da main) o fub apri <ramo> (un ramo che c'è già)"
+  elif grep -qE 'git( +-C +[^ ]+)? +merge( +[^;&|]*)? +origin/main' <<<"$c"; then a="fub allinea <ramo>"
+  elif grep -qE 'gh +run +rerun' <<<"$c"; then a="fub rilancia <pr | main> [--dopo]"
+  elif grep -qE 'gh +pr +merge' <<<"$c"; then a="fub unisci <pr>"
+  elif grep -qE 'gh +pr +create' <<<"$c"; then a="fub invia, o fub coda"
+  elif [ -n "$issue" ] && grep -qE "gh +issue +edit +$issue([^0-9]|\$)|-X +PATCH +[^ ]*issues/$issue([^0-9/]|\$)" <<<"$c"; then a="fub area"
+  fi
+  if [ -n "$a" ]; then
+    echo "Questo ha la sua azione: $a (fub da solo le elenca). Se lo strumento non copre il caso, allargalo; solo se serve davvero a mano, FUB_A_MANO=1 davanti al comando e il perché nella descrizione." >&2
+    exit 2
+  fi
 fi
 grep -qE 'git( +-C +[^ ]+)? +commit|gh +(pr|issue) +(create|edit|comment|review)|gh +api' <<<"$c" || exit 0
 testo=$c

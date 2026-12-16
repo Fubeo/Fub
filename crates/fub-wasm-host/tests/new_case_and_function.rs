@@ -49,7 +49,7 @@
 //! Se uno di questi test diventa verde nel senso opposto, cioè il guest si
 //! carica, la regola di «Compatibilità» va riletta prima del test.
 
-mod common;
+use crate::common;
 
 use fub_kernel::Trust;
 use fub_wasm_host::WasmBundle;

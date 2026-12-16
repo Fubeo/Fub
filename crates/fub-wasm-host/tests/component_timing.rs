@@ -26,7 +26,7 @@
 //! Come là, e per la stessa ragione: un test che si salta da solo quando il
 //! file non c'è è un test che un giorno non gira più e nessuno se ne accorge.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

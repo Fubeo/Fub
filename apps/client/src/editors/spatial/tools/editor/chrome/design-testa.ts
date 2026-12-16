@@ -376,7 +376,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     };
     if (page !== null) row(t("draw.design.sheet.size"), ctx.measuresText([page.width, page.height]));
     row(t("draw.design.sheet.objects"), String(ctx.currentIndex().units.length));
-    const used = model === null ? [] : coloriUsatiNelDisegno(model, COLORI_USATI_DESIGN_MAX);
+    const used = model === null ? [] : coloriUsatiNelDisegno(model, (node) => ctx.engine.revision(node), COLORI_USATI_DESIGN_MAX);
     if (used.length > 0) {
       // Nella sola lettura i colori si leggono, ma non si cambiano: le righe
       // restano, spente col perché.
@@ -441,7 +441,7 @@ export function createDesignTesta(ctx: EditorContext, lifetime: Lifetime): Desig
     }
     const model = ctx.engine.model;
     const page = ctx.scene.root.page;
-    const used = model === null ? [] : coloriUsatiNelDisegno(model, COLORI_USATI_DESIGN_MAX);
+    const used = model === null ? [] : coloriUsatiNelDisegno(model, (node) => ctx.engine.revision(node), COLORI_USATI_DESIGN_MAX);
     return [
       "sheet",
       page === null ? "" : ctx.measuresText([page.width, page.height]),

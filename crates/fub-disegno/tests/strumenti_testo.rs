@@ -4,7 +4,7 @@
 //! bordo di un rettangolo, che diventa la cornice. Un binario a sé: `disegni_con_inter()` cambia i
 //! caratteri del processo (vedi `famiglie_inter.rs`).
 
-mod common;
+use crate::common;
 
 use common::disegni_con_inter;
 use fub_abi::{DrawingGesture, DrawingOutcome};

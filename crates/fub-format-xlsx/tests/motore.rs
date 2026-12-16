@@ -4,7 +4,10 @@
 //!
 //! Le cache di GridCraft sono del processo (il dizionario dell'ortografia e i
 //! formati dei numeri letti): le prove che le guardano si danno il turno con
-//! [`TURNO`], e ognuna ha servizi, budget e motore suoi.
+//! [`TURNO`], e ognuna ha servizi, budget e motore suoi. Per questo il file
+//! è un eseguibile a sé e non un modulo di `tutti`: con `cargo test` le
+//! prove degli altri moduli girano in fili dello stesso processo, non si
+//! danno il turno e riempiono le stesse cache.
 
 mod common;
 

@@ -3,7 +3,7 @@
 //! native provider. A family it does not know is an optional binding, and a
 //! malformed answer or a trap stays an error.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

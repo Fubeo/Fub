@@ -8,7 +8,7 @@
 //! `xml:space="preserve"` spostato, la griglia, il trascinamento, il livello
 //! bloccato.
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 

@@ -64,6 +64,7 @@ import {
   craftSceneCraft,
   craftSceneRender,
   craftSceneResources,
+  pdfSceneDraws,
   pdfSceneFiles,
   pdfScenePreview,
   pdfSceneResources,
@@ -128,6 +129,7 @@ import {
   CRAFT_SCENE,
   RAW_SCENE,
   PDF_SCENE,
+  PDF_LUNGO_PENS,
   PDF_PROFILES,
   TREE_SCENE,
   TRASH_FULL,
@@ -624,7 +626,7 @@ const BENCH_DECLARED: CommandSpec[] = [
   ...(ON_MOBILE ? FORMAT_COMMANDS.map((format) => SLASH_COMMANDS.find((slash) => slash.id === format.id) ?? format) : []),
   ...(ON_MOBILE ? SLASH_COMMANDS.filter((slash) => !FORMAT_COMMANDS.some((format) => format.id === slash.id)) : SLASH_COMMANDS),
   // Il PDF annotato ha «Annota», il comando della feature `draw`.
-  ...(PDF_SCENE === "annotato" ? [command("pdf.annotate", "Annota il PDF", "Crea o apre le annotazioni del PDF", null, true)] : []),
+  ...(pdfSceneDraws(PDF_SCENE) ? [command("pdf.annotate", "Annota il PDF", "Crea o apre le annotazioni del PDF", null, true)] : []),
   // Con le Basi accese c'è `base.view.add`, e il «/» offre «Base».
   ...(BASE_IN_NOTE ? [command("base.view.add", "Aggiungi una vista", "Aggiunge una vista alla Base", null, true)] : []),
   // Con `export.run` il riquadro di una nota ha «Esporta ▸»: HTML e PDF.
@@ -657,14 +659,14 @@ const options: Options = {
     ...(PHOTO === null ? {} : photoResources(PHOTO)),
     ...(CRAFT_SCENE === null ? {} : craftSceneResources()),
     ...(RAW_SCENE === null ? {} : rawSceneResources(RAW_SCENE)),
-    ...(PDF_SCENE === null ? {} : pdfSceneResources()),
+    ...(PDF_SCENE === null ? {} : pdfSceneResources(PDF_SCENE)),
     ...(TREE_SCENE === null ? {} : treeSceneResources()),
     ...(GIRO_EDITOR ? giroResources() : {}),
   },
   root: ROOT,
   view: VIEWS,
   commands: BENCH_DECLARED,
-  settings: withSubgroups([...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...DAILY_SETTINGS, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...HINTS_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING, ...PROOF_SETTINGS]),
+  settings: withSubgroups([...keybindingSettings(BENCH_DECLARED), ...SETTINGS, ...DAY_FOLDER, ...DAILY_SETTINGS, ...TEMPLATE_FOLDER, ...VERSIONING_SWITCH, ...(DRAWING === null && !pdfSceneDraws(PDF_SCENE) && !LIVE_DRAWS ? [] : [...DRAW_WORKSPACE, ...DRAW_SAVED_WORKSPACES]), ...DRAW_KEYS, ...DRAW_ENGINE_PREFS, ...CRAFT_SETTINGS, ...WORKBOOK_CHROME, ...PROPERTIES_DISPLAY, ...PROPERTY_TYPES_SETTING, ...TOOLBAR_SETTING_ROW, ...HINTS_SETTING_ROW, ...MATH_SETTINGS, ...GRID_PREFERENCES, ...MAP_TILE_SETTING, ...PROOF_SETTINGS]),
   // Le tessere della mappa (`?base=mappa`): il finto le chiede solo dopo il
   // controllo della riga `map.tile-hosts`, come l'host.
   ...(TILES_PARAM === null ? {} : { mapTile: benchTile }),
@@ -684,7 +686,7 @@ const options: Options = {
       ...(BENCH_OUTCOMES === undefined ? {} : { outcomes: BENCH_OUTCOMES }),
     } as GridBytesFake,
   }),
-  ...(DRAWING === null && PDF_SCENE !== "annotato" && !LIVE_DRAWS ? {} : { draw: true }),
+  ...(DRAWING === null && !pdfSceneDraws(PDF_SCENE) && !LIVE_DRAWS ? {} : { draw: true }),
   // Il motore del disegno (`drawing`) c'è solo con `?drawing=`: senza, le
   // porte del disegno rispondono `unserved` come l'host senza il componente,
   // e gli strumenti del disegno restano quelli del client.
@@ -715,8 +717,19 @@ const options: Options = {
   ...(COMPONENTS_START === null ? {} : { componentsStart: COMPONENTS_START }),
   ...(NEW_VAULT ? { initialVault: null, componentsStart: "nuovo" } : {}),
   // Il disegno da scrivania parte con la colonna: le scene e la conformità al prototipo K6 la usano.
-  // `?barra=fluttuante` dà la barra del simulatore, come nell'app di serie.
-  ...(params.get("barra") === "fluttuante" ? {} : { viewStates: { "draw.barra": "colonna" } }),
+  // Il disegno ha la barra fluttuante, come nell'app di serie; `?barra=colonna`
+  // dà la colonna degli strumenti (la barra spenta dal menu ≡), che le scene
+  // scritte per la colonna chiedono da sé.
+  ...(params.get("barra") === "colonna" || PDF_SCENE === "lungo"
+    ? {
+        viewStates: {
+          ...(params.get("barra") === "colonna" ? { "draw.barra": "colonna" } : {}),
+          // Il PDF lungo ha le tre penne salvate del prototipo (`INK_HAND.saved`, `ink-core.js` 33):
+          // la conformità della finestrella della penna le confronta.
+          ...(PDF_SCENE === "lungo" ? { "draw.pens": { pens: PDF_LUNGO_PENS } } : {}),
+        },
+      }
+    : {}),
 };
 
 const host = createFakeHost(options);

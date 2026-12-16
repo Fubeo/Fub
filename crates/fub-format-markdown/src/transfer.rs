@@ -315,11 +315,16 @@ impl ExportProvider for MarkdownExport {
         let docs = request.selection.resolve(host)?;
         let mut report = ExportReport::default();
         let mut single = String::new();
-        let kinds = entry_kinds(host)?;
+        // L'anagrafe si chiede solo se serve: per una cartella, o alla prima
+        // nota con un riferimento risolto. Chiesta sempre, l'export di una nota
+        // costava quanto le voci del vault (il fuzzer del trasferimento, che ne
+        // esporta ventimila una alla volta da un vault di ventimila, passava da
+        // pochi secondi a quasi quattro minuti).
+        let mut kinds = Kinds::default();
         // Gli allegati che l'esito porta (o perde), coi documenti che li citano.
         let mut wanted: BTreeMap<DocId, Vec<DocId>> = BTreeMap::new();
         if let fub_abi::transfer::ExportSelection::Folder(folder) = &request.selection {
-            for (id, kind) in &kinds {
+            for (id, kind) in kinds.get(host)? {
                 if *kind != EntryKind::Document
                     && fub_abi::rules::folders::contains(folder, id.as_str())
                 {
@@ -366,7 +371,7 @@ impl ExportProvider for MarkdownExport {
                     continue;
                 }
             };
-            for attachment in linked_attachments(host, &doc, &kinds) {
+            for attachment in linked_attachments(host, &doc, &mut kinds)? {
                 wanted.entry(attachment).or_default().push(doc.clone());
             }
             // Il documento diviso nelle due parti che le due destinazioni usano
@@ -479,6 +484,20 @@ impl ExportProvider for MarkdownExport {
     }
 }
 
+/// L'anagrafe di un export ([`entry_kinds`]), chiesta all'host la prima volta
+/// che serve e poi tenuta.
+#[derive(Default)]
+struct Kinds(Option<BTreeMap<DocId, EntryKind>>);
+
+impl Kinds {
+    fn get(&mut self, host: &dyn ReadApi) -> Result<&BTreeMap<DocId, EntryKind>, PluginError> {
+        if self.0.is_none() {
+            self.0 = Some(entry_kinds(host)?);
+        }
+        Ok(self.0.get_or_insert_with(BTreeMap::new))
+    }
+}
+
 /// Che specie è ogni voce del vault: l'anagrafe, che vede anche ciò che non è
 /// un documento. Un host che non la serve lascia l'export com'era, senza
 /// allegati da cercare.
@@ -502,10 +521,10 @@ fn entry_kinds(host: &dyn ReadApi) -> Result<BTreeMap<DocId, EntryKind>, PluginE
 fn linked_attachments(
     host: &dyn ReadApi,
     doc: &DocId,
-    kinds: &BTreeMap<DocId, EntryKind>,
-) -> Vec<DocId> {
+    kinds: &mut Kinds,
+) -> Result<Vec<DocId>, PluginError> {
     let Ok(model) = host.read_model(doc) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let mut found = Vec::new();
     for link in model.links {
@@ -519,6 +538,7 @@ fn linked_attachments(
             continue;
         };
         if kinds
+            .get(host)?
             .get(&resolved.doc)
             .is_some_and(|kind| *kind != EntryKind::Document)
             && !found.contains(&resolved.doc)
@@ -526,7 +546,7 @@ fn linked_attachments(
             found.push(resolved.doc);
         }
     }
-    found
+    Ok(found)
 }
 
 /// Markdown è ciò che l'import riconosce come markdown: una regola sola per

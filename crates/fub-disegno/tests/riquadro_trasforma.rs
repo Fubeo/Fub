@@ -5,7 +5,7 @@
 //! scalata.
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use common::{apri, ops_di};
 use fub_abi::{DrawingCommandRequest, DrawingOutcome};

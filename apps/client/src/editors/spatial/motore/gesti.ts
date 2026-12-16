@@ -348,8 +348,11 @@ export function installGestiMotore(ctx: EditorContext): void {
     });
   };
   ctx.sceltaMotore = sceltaMotore;
+  // La Selezione della colonna di adesso: quella del motore solo se la colonna
+  // è sua; finché il motore non arriva, o spento, quella di Fub.
   ctx.tornaAllaSelezione = (): void => {
-    if ((ctx.completoMotore?.() ?? null) !== null) sceltaMotore("selection");
+    const completo = ctx.completoMotore?.() ?? null;
+    if (completo !== null && completo.conMotore?.() !== false) sceltaMotore("selection");
     else ctx.pickTool("select");
   };
 

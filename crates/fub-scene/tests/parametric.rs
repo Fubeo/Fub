@@ -2,7 +2,7 @@
 //! mano che valgono anche per la superficie:
 //! `apps/client/src/__fixtures__/scene-shapes/`.
 
-mod common;
+use crate::common;
 
 use fub_scene::parametric::{read_polygonal, PolygonalShape, MAX_COUNT, MIN_COUNT};
 

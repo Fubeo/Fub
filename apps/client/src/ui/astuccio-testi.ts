@@ -24,6 +24,10 @@ export function penCaseText(): PenCaseText {
     familyNav: t("pen_case.family.nav"),
     familyShape: t("pen_case.family.shape"),
     familyMore: (name) => t("pen_case.family.more", { name }),
+    groupSaved: t("pen_case.group.saved"),
+    savePen: t("pen_case.saved.save"),
+    unsavePen: t("pen_case.saved.remove"),
+    savedPen: t("pen_case.saved.menu"),
     tools: {
       select: t("pen_case.tool.select"),
       hand: t("pen_case.tool.hand"),

@@ -3,7 +3,7 @@
 //! niente, l'aspetto che la griglia disegna, le misure delle righe e delle
 //! colonne, e gli avvisi per ciò che non si vede o non si esegue.
 
-mod common;
+use crate::common;
 
 use common::{one_sheet, sheet, Package};
 use fub_abi::{

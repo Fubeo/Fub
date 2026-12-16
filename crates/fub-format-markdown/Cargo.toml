@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-format-markdown"
 version.workspace = true
 edition.workspace = true
@@ -22,3 +23,19 @@ serde_yaml_ng = { workspace = true }
 fub-kernel = { workspace = true }
 camino = { workspace = true }
 tempfile = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "the_corpus"
+path = "tests/the_corpus.rs"
+
+[[test]]
+name = "transfer_e2e"
+path = "tests/transfer_e2e.rs"
+
+[[test]]
+name = "ts_bench_print"
+path = "tests/ts_bench_print.rs"

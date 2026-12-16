@@ -355,6 +355,12 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
       });
     },
   });
+  // La formula nella frase si ridisegna dopo il TeX nuovo, quando KaTeX la
+  // disegna: cambia misura dopo il `reposition()` di `write`, senza che
+  // niente scorra né che il riquadro cambi misura, e il riquadro centrato su
+  // di lei resterebbe spostato di mezza differenza. Il suo disegno lo dice
+  // con `markdown-resize` (`math.ts`).
+  life.listen(view.contentDOM, "markdown-resize", () => popover.reposition());
   let marked: HTMLElement | null = null;
   const mark = () => {
     if (life.closed) return;

@@ -14,6 +14,7 @@ import {
   type PdfToolId,
 } from "./hand";
 import type { PdfModeId, PdfViewState } from "./state";
+import { tintColor } from "./marks";
 import { createToolContext, type PdfToolContext } from "./tools/context";
 import { down as coverDown } from "./tools/cover";
 import { down as eraserDown } from "./tools/eraser";
@@ -22,6 +23,8 @@ import { down as lassoDown } from "./tools/lasso";
 import { down as shapesDown } from "./tools/shapes";
 import { closeNote, installNoteClicks, noteIsOpen, down as noteDown } from "./notes";
 import { zoomTo } from "./zoom";
+import { readSavedPens } from "../../state/saved-pens";
+import { saveHandPen, savedForHand, unsavePen, useSavedPen } from "./saved-pens";
 
 const HANDLES = new WeakMap<PdfViewState, { penCase: PenCaseHandle; cancelGesture: () => void }>();
 
@@ -87,6 +90,8 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
         canUndo: store ? store.canUndo() : false,
         canRedo: store ? store.canRedo() : false,
         writable: store ? store.writable() : true,
+        trace: { pen: tintColor(state, PDF_HAND.style.pen.c), hi: PDF_HAND.style.hi.c },
+        saved: savedForHand((color) => tintColor(state, color)),
       };
     },
     onTool: (tool) => setHandTool(tool),
@@ -117,7 +122,14 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     onRedo: () => {
       void state.annotations?.redo();
     },
+    onUseSaved: useSavedPen,
+    onSave: saveHandPen,
+    onUnsave: unsavePen,
     life,
+  });
+  // Le penne salvate (anche quelle della lavagna) arrivano dallo stato della vista.
+  void readSavedPens().then(() => {
+    if (!life.closed) penCase.paint();
   });
 
   HANDLES.set(state, {
@@ -136,6 +148,8 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     }),
   );
   life.add(state.onEvent("ann", () => penCase.paint()));
+  // Di notte il segno sotto la punta schiarisce con l'inchiostro sulla carta.
+  life.add(state.onEvent("tone", () => penCase.paint()));
 
   // Gesti sulle pagine in modalità Modifica
   const onPointerDown = (e: PointerEvent): void => {

@@ -52,6 +52,32 @@ vassoio accende; quelle che il primo giro non crea (`foglio-simboli`,
 `foglio-nota`, `foglio-commutatore`, `foglio-riquadri`) nascono col lavoro dei
 loro pezzi.
 
+## Mappa del PDF (`mappa-pdf`)
+
+La mappa del lettore PDF confronta l'app col prototipo del piano
+`piano/cornice-pdf` (`PLAN-ui/pdf.html`): la cornice nuova col PDF lungo
+aperto da `window.__fub.show("pdf-lungo")`, pronto quando
+`window.__fub.focus().pdf.d.state` è `ready`. Il prototipo carica il suo motore
+e i PDF con `fetch`, che da `file:` non arriva: la mappa dice `servi` e il banco
+lo serve da `http://fub.test/` (`bench/conformita/servi.mjs`: la pagina e i file
+della sua cartella, nient'altro). Un file per area in `bench/conformita/pdf/`
+(`pezzi-vista`, `-vassoio`, `-zoom`, `-carta`, `-miniature`, `-ricerca`,
+`-testo`, `-astuccio`, `-penne`, `-forme`, `-lazo`, `-foglietti`), con le dieci
+viste in `viste.mjs` e prototipo, stati, gesti e aiuti in `comuni.mjs`. I
+selettori sono gli stessi dai due lati (`.pdv-*`, `.pdk-*`, `.ink-*`), dentro
+il riquadro col fuoco. Gli stati sono quelli dei documenti, chiaro e scuro a
+1280 e a 700: la cornice non ha la larghezza del telefono, e la radice è
+`#app` coi comandi di luce e larghezza della cornice, non `#win` (il piano
+diceva così; il codice del prototipo vince, scritto nel registro del piano).
+I pezzi e il moto di vista, vassoio, zoom, carta, miniature, ricerca, testo,
+astuccio, penne salvate, lazo e foglietti si confrontano senza attesa e sono
+verdi; la scena parte con le tre penne salvate del prototipo. Il canvas delle pagine,
+l'attesa, l'indicatore orizzontale, la gomma e le forme stanno in
+`DA_COPRIRE` col motivo. Nell'app la scena è `pdf-lungo`
+(`bench/scene/shell-pdf.mjs`, `?pdf-scena=lungo`): `Libri/prova-lunga.pdf`, le
+240 pagine scritte da `bench/pdf-fixture.ts` con le regole di
+`PLAN-ui/genera-pdf.mjs`, con la feature `draw` accesa per annotare.
+
 ## Mappe della cornice (`mappa-cornice-<x>`)
 
 Le mappe della cornice nuova stanno in `bench/conformita/mappa-cornice-<x>.mjs`

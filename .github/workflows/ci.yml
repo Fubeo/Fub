@@ -41,6 +41,9 @@ env:
   # settimanale e per chi li chiede a mano, quando serve una prova a fondo.
   FUB_FUZZ_CASI: ${{ (github.event_name == 'schedule' || inputs.fuzz_completo) && '20000' || '2000' }}
   FUB_FUZZ_TRASFERIMENTO: ${{ (github.event_name == 'schedule' || inputs.fuzz_completo) && '20000' || '2000' }}
+  # Le prove con file casuali dei formati (`fub_testkit::fuzz`): ognuna ha il
+  # suo numero di casi, che la corsa settimanale moltiplica per dieci.
+  FUB_FUZZ_FATTORE: ${{ (github.event_name == 'schedule' || inputs.fuzz_completo) && '10' || '1' }}
 
 jobs:
   # Una PR in bozza è lavoro in corso: riceve la CI corta (Linux, niente
@@ -260,6 +263,8 @@ jobs:
         run: node .github/scripts/check-crate-type.mjs
       - name: il profilo dev è quello deciso, chiave per chiave
         run: node .github/scripts/check-dev-profile.mjs
+      - name: ogni file di prova lo compila qualcuno
+        run: node .github/scripts/check-test-binari.mjs --self-test && node .github/scripts/check-test-binari.mjs
       - name: le union del mirror TS sono derivate dai tipi Rust
         run: cargo test -p fub-abi --test ts_enums
       - name: le feature ufficiali si spengono
@@ -657,9 +662,15 @@ jobs:
   # Il banco visivo non guarda `riuso`: dopo un commit di baseline è proprio
   # lui la prova che resta da fare.
   visual:
-    name: banco visivo (scene uguali alle baseline)
+    # Una luce per job, in parallelo: ognuno fa metà delle foto e carica il
+    # suo artefatto, che il robot delle baseline legge luce per luce.
+    name: banco visivo (scene uguali alle baseline, ${{ matrix.light }})
     needs: changes
     if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        light: [dark, light]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -685,7 +696,7 @@ jobs:
         working-directory: apps/client
       - name: le scene restano uguali alle baseline del runner
         id: bench_verify
-        run: npm run bench:verify -- --workers=4
+        run: npm run bench:verify -- --workers=4 --light=${{ matrix.light }}
         working-directory: apps/client
       # Anche con il job verde, se una foto è stata ripresa al secondo scatto
       # (`instabili.json`): così si vede quale scena va resa stabile. E se una
@@ -695,12 +706,14 @@ jobs:
         if: ${{ always() && (steps.bench_verify.outcome == 'failure' || hashFiles('apps/client/bench/.output/instabili.json') != '' || hashFiles('apps/client/bench/.output/sottosoglia.json') != '') }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: banco-visivo-${{ github.sha }}
+          name: banco-visivo-${{ github.sha }}-${{ matrix.light }}
           path: apps/client/bench/.output/
           include-hidden-files: true
       # Lo strato d'avvio copre la finestra prima di ogni modulo, nelle due
-      # luci e sul telefono: senza questa guardia il lampo bianco torna.
+      # luci e sul telefono: senza questa guardia il lampo bianco torna. Prova
+      # le due luci da sé, quindi gira in un job solo.
       - name: niente lampo all'avvio
+        if: matrix.light == 'dark'
         run: npm run bench:lampo
         working-directory: apps/client
 
@@ -754,21 +767,22 @@ jobs:
           include-hidden-files: true
 
   a11y:
-    # Le due luci sono due corse separate dello stesso banco: in fila
-    # costavano quasi quattordici minuti.
-    name: contrasto e tastiera (${{ matrix.light }})
+    # Ogni luce in due parti, una scena ogni due (`--parte=k/2`): un giro
+    # intero di più di 550 scene per luce durava 27–39 minuti (dicembre 2026)
+    # ed era il job più lungo della CI. Le parti di una luce le riunisce
+    # `a11y-esito`, che porta il nome di prima e controlla anche il debito.
+    name: contrasto e tastiera (${{ matrix.light }}, ${{ matrix.parte }}/2)
     needs: changes
     if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
     strategy:
       fail-fast: false
       matrix:
         light: [dark, light]
+        parte: [1, 2]
     runs-on: ubuntu-24.04
-    # Con più di 550 scene per luce un giro intero dura 27–39 minuti (dicembre
-    # 2026): a 40 il runner più lento veniva fermato a metà, senza un errore
-    # vero. Il limite resta, perché un percorso del Tab che non finisce non
-    # tenga un runner per sei ore; dividere le scene in più job cambierebbe i
-    # nomi dei controlli richiesti, che sono una scelta del manutentore.
+    # A 40 minuti il runner più lento veniva fermato a metà del giro intero,
+    # senza un errore vero. Il limite resta, perché un percorso del Tab che
+    # non finisce non tenga un runner per sei ore.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -793,8 +807,50 @@ jobs:
           npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: il contrasto della pagina vera e i gesti della tastiera
-        run: npm run bench:a11y -- --light=${{ matrix.light }} --workers=4
+        run: npm run bench:a11y -- --light=${{ matrix.light }} --parte=${{ matrix.parte }}/2 --workers=4
         working-directory: apps/client
+      # L'esito della parte e il debito che ha visto, per `a11y-esito`: anche
+      # da una parte rossa, che lì conta come rossa. Una parte caduta prima
+      # della fine non lo scrive, e lì manca.
+      - name: l'esito della parte
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: a11y-parte-${{ matrix.light }}-${{ matrix.parte }}-${{ github.sha }}
+          path: apps/client/bench/.output/accessibilita/parte.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 3
+
+  a11y-esito:
+    # Le due parti di una luce riunite, col nome del job di prima (lo cerca
+    # `check-release-gate.mjs`): verde solo se ci sono tutte e due, verdi, e
+    # se ogni voce del debito dichiarato (`bench/a11y-debito.mjs`) si vede
+    # ancora in una delle due. Niente installazioni: Node e un file di dati.
+    name: contrasto e tastiera (${{ matrix.light }})
+    needs: [changes, a11y]
+    if: ${{ !cancelled() && needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        light: [dark, light]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/client/bench
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22.12.0
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: a11y-parte-${{ matrix.light }}-*-${{ github.sha }}
+          path: parti
+      - name: le parti riunite
+        run: node apps/client/bench/a11y-riunisci.mjs --light=${{ matrix.light }} --parti=2 parti
 
   graph:
     name: banchi del grafo (scala e heap)
