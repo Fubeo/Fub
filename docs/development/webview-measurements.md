@@ -18,8 +18,8 @@ La sonda vive in `apps/client/src/perf/`. È spenta di serie e si accende con
 l'impostazione di macchina **Sonda delle prestazioni** (`perf.probe`, gruppo
 Diagnostica). Accesa, misura:
 
-- per tasto, puntatore e penna, il tempo dall'evento al fotogramma che lo
-  mostra: il secondo fotogramma dopo l'evento, un campione in volo alla volta;
+- per tasto, puntatore e penna, il tempo dall'evento al secondo fotogramma
+  dopo, un campione in volo alla volta, e dei tasti le fasi (`keyPhases`);
 - la distanza fra due fotogrammi, con i fotogrammi oltre 33 e oltre 50 ms;
 - l'avvio a freddo, dall'inizio della pagina alla prima nota visibile;
 - i segni attesi nel DOM, per esempio la nota successiva dopo un passaggio.

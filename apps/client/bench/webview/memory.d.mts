@@ -22,3 +22,7 @@ export function roundValues(
   residue: (mem: unknown, group: string | null, field?: "pss" | "anon" | "shmem") => number | null,
   values: Record<string, number | null>,
 ): Record<string, (number | null)[]>;
+
+/// I giri di R1: quindici di serie, o quelli di `--rounds=N` (da 2 a 500);
+/// un valore che non si può misurare ferma il banco.
+export function r1Rounds(arg: string | undefined): number;

@@ -12,9 +12,11 @@ export interface KeyStats {
   readonly max: number;
 }
 
-/// Il referto della sonda di un giro, nella parte che `s1Values` legge.
+/// Il referto della sonda di un giro, nella parte che `s1Values` e `s1Note`
+/// leggono. Le fasi mancano nei referti fatti prima che la sonda le desse.
 export interface TypingReport {
   readonly input: { readonly key: KeyStats };
+  readonly keyPhases?: { readonly queued: KeyStats; readonly toFrame: KeyStats; readonly shown: KeyStats };
 }
 
 /// I caratteri di un giro.
@@ -30,5 +32,5 @@ export const S1_ROUND_GAP_MS: number;
 /// non ha tasti misurati.
 export function s1Values(reports: readonly TypingReport[]): Record<string, number | null>;
 
-/// Una riga del referto coi p95 e i campioni dei giri.
+/// Una riga del referto coi p95 e i campioni dei giri, e le fasi dei tasti.
 export function s1Note(reports: readonly TypingReport[]): string;

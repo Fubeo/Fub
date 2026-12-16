@@ -4,7 +4,8 @@
 # e in coda, worktree (modifiche non salvate, commit non spinti, già in main),
 # cluster libero o occupato, disco qui e là. --breve (il gancio d'inizio
 # sessione e dopo ogni compattazione): niente cluster, solo i worktree con
-# qualcosa da dire; in fondo la telemetria delle ultime 24 ore.
+# qualcosa da dire; in fondo la telemetria delle ultime 24 ore e la riga delle
+# azioni di fub.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 breve=0; [ "${1:-}" = --breve ] && breve=1
 p=$(in_pausa) && echo "PAUSA del lavoro nuovo: $p"
@@ -51,3 +52,6 @@ if [ -n "${FUB_CLUSTER:-}" ] && [ $breve = 0 ]; then
 fi
 echo "--- disco qui: $(df -h / | awk 'NR == 2 {print $4}') liberi, log: $(df -h "$FUB_LOG" | awk 'NR == 2 {print $4}') liberi"
 [ $breve = 1 ] && timeout 20 "$FUB_DIR/telemetria.sh" breve 2>/dev/null
+# Le azioni degli strumenti, una riga: dopo una compattazione è qui che
+# l'agente le ritrova (fub da solo le spiega).
+[ $breve = 1 ] && echo "--- azioni (fub <azione>; fub da solo le spiega): nuovo apri statici invia allinea · pr rossi rilancia leggi foto approva unisci coda dipende · area, area aggiungi · prova cl deb app-vera simulatore · stato casella sveglia custode pausa pulisci telemetria"

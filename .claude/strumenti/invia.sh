@@ -35,7 +35,6 @@ fi
 # macchina accende (spenti di serie: approva.sh dice perché), così sono finiti
 # quando si approva. La prova nell'app vera di una PR che chiude un'area
 # dell'interfaccia la chiede approva.sh --app-vera.
-[ -n "$corpo" ] && [ "${FUB_RILETTURA:-0}" != 0 ] && "$FUB_DIR/rilettura.sh" "$b" 2>&1 | tail -n 1
 [ -n "$corpo" ] && [ "${FUB_APP_VERA:-0}" != 0 ] && [ -n "${FUB_CLUSTER:-}" ] && "$FUB_DIR/app-vera.sh" "$b" 2>&1 | tail -n 1
 [ -n "$corpo" ] && [ "${FUB_SIMULATORE:-0}" != 0 ] && [ -n "${FUB_CLUSTER:-}" ] && "$FUB_DIR/simulatore.sh" "$b" 2>&1 | tail -n 1
 [ -z "$corpo" ] && exit 0

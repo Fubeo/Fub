@@ -203,7 +203,7 @@ export function apriColoreDelDisegno(
 
     const model = ctx.engine.model;
     const savedSwatches = model ? documentSwatches(model) : [];
-    const usedList = model ? coloriUsatiNelDisegno(model, 12) : [];
+    const usedList = model ? coloriUsatiNelDisegno(model, (node) => ctx.engine.revision(node), 12) : [];
 
     // 1. Tavolozza: «Colore del testo» (`currentColor`) + 8 colori di sempre
     const recommended: ColorChoice[] = [

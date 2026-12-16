@@ -12,7 +12,8 @@
 # cache del cluster (~/fub-cluster/app-vera/<commit>): la guardia della
 # reattività di aggiorna-pc.sh ci mette quelle di main.
 # Solo per i rami che toccano il client o l'app (apps/client, crates/fub-app);
-# il segno è il patch-id del diff (segno_diff), come per rilettura.sh.
+# il segno è il patch-id del diff (segno_diff), che un'unione pulita di main
+# non cambia.
 # app-vera.sh --stato <ramo>: «fatta <esito>», «in corso», «da fare» o «non serve».
 # FUB_APP_VERA=0 la spegne.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"; serve_cluster
