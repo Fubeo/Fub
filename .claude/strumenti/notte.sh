@@ -1,0 +1,341 @@
+#!/bin/bash
+# notte.sh: la notte su main, sul cluster (il PC Debian del manutentore). Una
+# volta per notte, se main è cambiato: i banchi dei tempi del frontend sulla
+# testa di main e il confronto col simulatore di tutte le aree, in tutte e
+# due le luci. I numeri si confrontano con la mediana delle cinque notti
+# prima: un numero più lento due notti di fila, una differenza nuova dal
+# simulatore o un banco che non arriva in fondo vanno negli allarmi del PC
+# ($HOME/.local/opt/fub/allarmi), che il custode porta nella casella. La
+# tendenza la legge la telemetria (telemetria.sh raccogli), dai numeri di
+# ogni notte. Le PR non aspettano niente di tutto questo: è un controllo in
+# più su main, mentre nessuno lavora.
+#
+#   notte.sh --installa      (da qui) copia lo script, il simulatore e il suo
+#                            confronto sul cluster e accende il timer utente
+#   notte.sh --sincronizza   (da qui, il custode ogni ora) ricopia il
+#                            simulatore e il confronto se sono cambiati
+#   notte.sh --ora           (da qui) una notte adesso, anche su un main già
+#                            visto (in background sul cluster)
+#   notte.sh --stato         (da qui) le ultime notti e il timer
+#   notte.sh --spegni        (da qui) ferma il timer
+#   notte.sh                 (sul cluster, dal timer) una notte
+#
+# Sul cluster: lo script in ~/.local/bin/fub-notte, la configurazione e il
+# simulatore in ~/.config/fub-notte/, le notti in ~/fub-cluster/notte/<commit>/
+# (i registri dei banchi, i loro referti, simulatore.txt, numeri.json; le
+# ultime trenta). La notte prende il lucchetto della corsia pesante di cl.sh
+# e, per i tempi, quello delle misure: non si sovrappone a una prova degli
+# agenti né all'aggiornamento dell'app. FUB_NOTTE=0 (nella configurazione di
+# qui) la spegne all'installazione; FUB_NOTTE_ORA l'orario (02:30).
+set -u
+
+if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--sincronizza" ] || [ "${1:-}" = "--ora" ] ||
+   [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--spegni" ]; then
+  . "$(dirname "$(readlink -f "$0")")/comune.sh"; serve_cluster
+  # Il simulatore e il confronto sono del manutentore, fuori dal repository
+  # (simulatore.sh): senza, la notte fa solo i banchi.
+  sim_file() {
+    [ -n "${FUB_SIM:-}" ] && [ -f "$FUB_SIM" ] && echo "$FUB_SIM sim.html"
+    [ -n "${FUB_SIM_CMP:-}" ] && [ -f "$FUB_SIM_CMP" ] && echo "$FUB_SIM_CMP cmp.mjs"
+    [ -n "${FUB_SIM_AREE:-}" ] && [ -f "$FUB_SIM_AREE" ] && echo "$FUB_SIM_AREE aree.json"
+  }
+  sincronizza() { # [forza]: ricopia i file del simulatore se cambiati
+    local firma; firma=$(sim_file | while read -r f _; do md5sum "$f"; done | md5sum | cut -c1-32)
+    [ -z "${1:-}" ] && [ "$firma" = "$(command cat "$FUB_STATO/notte-sim" 2>/dev/null)" ] && return 0
+    ssh "$FUB_CLUSTER" 'mkdir -p ~/.config/fub-notte && rm -f ~/.config/fub-notte/sim.html ~/.config/fub-notte/cmp.mjs ~/.config/fub-notte/aree.json' || return 1
+    while read -r f nome; do
+      scp -q "$f" "$FUB_CLUSTER:.config/fub-notte/.$nome.nuovo" &&
+        ssh -n "$FUB_CLUSTER" "mv -f ~/.config/fub-notte/.$nome.nuovo ~/.config/fub-notte/$nome" || return 1
+    done < <(sim_file)
+    echo "$firma" > "$FUB_STATO/notte-sim"
+    echo "simulatore copiato sul cluster ($(sim_file | wc -l) file)"
+  }
+  case "$1" in
+    --installa)
+      [ "${FUB_NOTTE:-1}" = 0 ] && { echo "notte spenta (FUB_NOTTE=0)"; exit 0; }
+      conf=$(mktemp); trap 'rm -f "$conf"' EXIT
+      {
+        printf 'FUB_CLONE=%q\n' "${FUB_CLUSTER_CLONE:-~/fub-cluster/Fub-release}"
+        printf 'FUB_NOTTE_ORA=%q\n' "${FUB_NOTTE_ORA:-02:30}"
+      } > "$conf"
+      ssh "$FUB_CLUSTER" 'mkdir -p ~/.local/bin ~/.config/fub-notte' || exit 1
+      scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/.fub-notte.nuovo" || exit 1
+      scp -q "$conf" "$FUB_CLUSTER:.config/fub-notte/.conf.nuovo" || exit 1
+      sincronizza forza || exit 1
+      ssh "$FUB_CLUSTER" 'chmod +x ~/.local/bin/.fub-notte.nuovo && mv -f ~/.local/bin/.fub-notte.nuovo ~/.local/bin/fub-notte && mv -f ~/.config/fub-notte/.conf.nuovo ~/.config/fub-notte/conf && ~/.local/bin/fub-notte --accendi'
+      exit $? ;;
+    --sincronizza) sincronizza; exit $? ;;
+    --ora) exec ssh "$FUB_CLUSTER" 'rm -f ~/fub-cluster/notte/ultima; systemctl --user start --no-block fub-notte.service && echo "notte partita sul cluster: gli allarmi arrivano nella casella, il riassunto in fub notte --stato"' ;;
+    --stato) exec ssh "$FUB_CLUSTER" '~/.local/bin/fub-notte --mostra' ;;
+    --spegni) exec ssh "$FUB_CLUSTER" 'systemctl --user disable --now fub-notte.timer && echo "timer spento"' ;;
+  esac
+fi
+
+# Da qui in giù gira sul cluster.
+CONF=$HOME/.config/fub-notte/conf
+[ -f "$CONF" ] && . "$CONF"
+casa() { # `~` o `$HOME` in testa diventano la casa, senza eval (aggiorna-pc.sh)
+  case $1 in
+    "~" | '$HOME') printf '%s' "$HOME" ;;
+    "~/"*) printf '%s' "$HOME/${1#\~/}" ;;
+    '$HOME/'*) printf '%s' "$HOME/${1#\$HOME/}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+FUB_CLONE=$(casa "${FUB_CLONE:-~/fub-cluster/Fub-release}")
+SIMD=$HOME/.config/fub-notte
+N=$HOME/fub-cluster/notte
+OPT=$HOME/.local/opt/fub
+REG=$N/notte.log
+UNITA=$HOME/.config/systemd/user
+mkdir -p "$N" "$OPT"
+
+case "${1:-}" in
+  --accendi)
+    mkdir -p "$UNITA"
+    command cat > "$UNITA/fub-notte.service" <<EOF
+[Unit]
+Description=Fub: i banchi dei tempi e il confronto col simulatore su main, una volta per notte
+
+[Service]
+Type=oneshot
+Nice=10
+# Il lucchetto della corsia pesante fino a 4 h, poi i banchi e il confronto.
+TimeoutStartSec=8h
+ExecStart=/bin/bash -lc '%h/.local/bin/fub-notte'
+EOF
+    command cat > "$UNITA/fub-notte.timer" <<EOF
+[Unit]
+Description=Fub: la notte su main alle ${FUB_NOTTE_ORA:-02:30}
+
+[Timer]
+OnCalendar=*-*-* ${FUB_NOTTE_ORA:-02:30}:00
+# Un PC spento o sospeso a quell'ora la fa alla prima accensione.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl --user daemon-reload && systemctl --user enable --now fub-notte.timer >/dev/null 2>&1 \
+      && echo "timer acceso: ogni notte alle ${FUB_NOTTE_ORA:-02:30}" || { echo "timer non acceso"; exit 1; }
+    exit 0 ;;
+  --mostra)
+    systemctl --user list-timers fub-notte.timer --no-pager 2>/dev/null | sed -n 2p
+    echo "simulatore: $( [ -f "$SIMD/sim.html" ] && [ -f "$SIMD/cmp.mjs" ] && echo copiato || echo assente)"
+    [ -f "$REG" ] && tail -n 8 "$REG"
+    exit 0 ;;
+  "") ;;
+  *) echo "uso: notte.sh [--installa|--sincronizza|--ora|--stato|--spegni|--accendi|--mostra]" >&2; exit 2 ;;
+esac
+
+log() { echo "$(date '+%m-%d %H:%M') $*" >> "$REG"; }
+origine=$(git -C "$FUB_CLONE" remote get-url origin) || { log "clone $FUB_CLONE non trovato"; exit 1; }
+testa=$(timeout 120 git ls-remote "$origine" refs/heads/main | cut -f1)
+[ -n "$testa" ] || { log "main non raggiungibile"; exit 1; }
+[ "$testa" = "$(command cat "$N/ultima" 2>/dev/null)" ] && { log "main ${testa:0:9} già visto"; exit 0; }
+
+# La corsia pesante, come cl.sh e aggiorna-pc.sh: un lavoro alla volta.
+exec 9> /tmp/fub-strumenti-cluster.lock
+flock -w 14400 9 || { log "corsia pesante occupata da quattro ore: riprovo la notte dopo"; exit 0; }
+cd "$FUB_CLONE" && git fetch -q --depth 1 origin "$testa" && git checkout -qf --detach FETCH_HEAD ||
+  { log "main ${testa:0:9}: checkout non riuscito"; exit 1; }
+titolo=$(git log -1 --format=%s | cut -c1-60)
+D=$N/${testa:0:12}; rm -rf "$D"; mkdir -p "$D/banchi"
+cd apps/client || exit 1
+log "main ${testa:0:9} ($titolo): comincio"
+
+# I tempi, col lucchetto delle misure: la corsia leggera aspetta.
+exec 8> /tmp/fub-strumenti-misura.lock
+flock -x 8
+touch "$D/inizio"
+: > "$D/esiti"
+banco() { # <nome> <secondi> <comando...>: un banco, il suo registro e l'esito
+  local nome=$1 limite=$2 t0 rc; shift 2
+  t0=$(date +%s)
+  timeout "$limite" "$@" > "$D/banchi/$nome.log" 2>&1; rc=$?
+  printf '%s %s %s\n' "$nome" "$rc" "$(( $(date +%s) - t0 ))" >> "$D/esiti"
+}
+banco large 3600 node bench/large.mjs
+banco albero 1800 node bench/tree.mjs
+banco griglia 2400 node bench/grid-gestures.mjs
+banco interazione 2400 node bench/interaction.mjs
+banco grafo 2400 node bench/graph-scale.mjs --nodes 2000 --seed 6 --cycles 3
+# I referti scritti da questi banchi (bench/.output, sottocartelle comprese).
+find bench/.output -name '*.json' -newer "$D/inizio" 2>/dev/null | while read -r f; do
+  r=${f#bench/.output/}; mkdir -p "$D/banchi/$(dirname "$r")"; cp "$f" "$D/banchi/$r"
+done
+
+flock -u 8
+
+# Il confronto col simulatore, come simulatore.sh ma su un commit solo: le
+# righe di differenza di ogni area, ordinate, da confrontare con la notte prima.
+# Non misura tempi: la corsia leggera può riprendere.
+if [ -f "$SIMD/sim.html" ] && [ -f "$SIMD/cmp.mjs" ]; then
+  PORTA=1449
+  export SIM=$SIMD/sim.html APP=http://127.0.0.1:$PORTA PWDIR=$PWD
+  [ -f "$SIMD/aree.json" ] && export AREE=$SIMD/aree.json
+  setsid npx vite --config vite.bench.config.ts --host 127.0.0.1 --port $PORTA --strictPort --clearScreen false > "$D/vite.log" 2>&1 &
+  v=$!
+  for _ in $(seq 1 120); do curl -sf -o /dev/null "$APP/" && break; sleep 2; done
+  if curl -sf -o /dev/null "$APP/"; then
+    : > "$D/simulatore.grezzo"
+    for area in $(node "$SIMD/cmp.mjs" --list); do
+      for luce in light dark; do
+        timeout 300 node "$SIMD/cmp.mjs" --diff "$area" --light "$luce" 2>&1 | grep -v '^== ' | sed "s|^|$area/$luce: |" >> "$D/simulatore.grezzo"
+      done
+    done
+    sort -u "$D/simulatore.grezzo" > "$D/simulatore.txt" && rm -f "$D/simulatore.grezzo"
+    echo "simulatore 0 0" >> "$D/esiti"
+  else
+    echo "simulatore 1 0" >> "$D/esiti"
+  fi
+  kill -- -$v 2>/dev/null; wait $v 2>/dev/null
+fi
+
+# I numeri della notte, il confronto con le notti prima e gli allarmi.
+python3 -I - "$N" "$D" "$testa" "$titolo" <<'PY' >> "$OPT/allarmi"
+import glob, json, os, re, statistics, sys, time
+
+N, D, testa, titolo = sys.argv[1:5]
+corto = testa[:9]
+# Più lento: oltre una volta e tre decimi della mediana delle notti prima e
+# oltre 5 ms; serve la stessa cosa anche la notte prima (il rumore di una
+# notte sola resta nel registro). Servono almeno tre notti di storia.
+VOLTE, MARGINE, STORIA, MINIMO = 1.3, 5.0, 5, 3
+
+
+def numero(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def piatto(nome, r):
+    """I numeri di un referto, con un nome stabile per notte: per i disegni
+    grandi quelli che il banco giudica (il passo peggiore di ogni corsa, i
+    compiti lunghi fuori dai passi, l'apertura); per gli altri banchi le foglie
+    numeriche che sono tempi o quantili, senza i campioni, i limiti e
+    l'ambiente."""
+    out = {}
+    if os.path.basename(nome).startswith("large"):
+        for misura, d in (r.get("drawings") or {}).items():
+            p = f"{nome}/{misura}"
+            for k in ("openMs", "quietMs"):
+                if numero((d.get("open") or {}).get(k)):
+                    out[f"{p}/apertura.{k}"] = d["open"][k]
+            for corsa, g in (d.get("runs") or {}).items():
+                if not isinstance(g, dict):
+                    continue
+                if "runs" in g:
+                    m = [s["medianMs"] for s in g.get("steps", []) if numero(s.get("medianMs"))]
+                    if m:
+                        out[f"{p}/{corsa}.passo_peggiore"] = max(m)
+                    w = [x for x in g.get("worstLongTaskMs") or [] if numero(x)]
+                    if w:
+                        out[f"{p}/{corsa}.fuori_dai_passi"] = statistics.median(w)
+                    continue
+                for k, q in (("moveMs", "p50"), ("responseMs", "max"), ("redrawMs", "max"), ("writeMs", "max"), ("settleMs", "max")):
+                    v = g.get(k) or {}
+                    if v.get("count") and numero(v.get(q)):
+                        out[f"{p}/{corsa}.{k}.{q}"] = v[q]
+        return out
+
+    via = re.compile(r"config|environment|sample|limit|budget|threshold|soglia", re.I)
+    tempo = re.compile(r"(Ms|_ms|p50|p75|p90|p95|p99|median|mediana)$")
+
+    def giu(x, path):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if not via.search(k):
+                    giu(v, f"{path}/{k}" if path else k)
+        elif numero(x) and tempo.search(path.rsplit("/", 1)[-1]):
+            out[f"{nome}/{path}"] = x
+    giu(r, "")
+    return out
+
+
+numeri = {}
+errori = []
+for f in sorted(glob.glob(os.path.join(D, "banchi", "**", "*.json"), recursive=True)):
+    nome = os.path.relpath(f, os.path.join(D, "banchi"))[:-5]
+    try:
+        with open(f) as fh:
+            numeri.update(piatto(nome, json.load(fh)))
+    except (OSError, ValueError) as e:
+        errori.append(f"{nome}: {e}")
+
+esiti = {}
+with open(os.path.join(D, "esiti")) as fh:
+    for riga in fh:
+        nome, rc, s = riga.split()
+        esiti[nome] = {"rc": int(rc), "s": int(s)}
+
+prima = []
+for p in glob.glob(os.path.join(N, "*", "numeri.json")):
+    if os.path.dirname(p) == D:
+        continue
+    try:
+        with open(p) as fh:
+            prima.append(json.load(fh))
+    except (OSError, ValueError):
+        pass
+prima.sort(key=lambda x: x.get("t", 0))
+storia = prima[-STORIA:]
+ultima = prima[-1] if prima else {}
+
+peggiori, migliori = {}, {}
+for k, v in numeri.items():
+    xs = [h["numeri"][k] for h in storia if k in h.get("numeri", {})]
+    if len(xs) < MINIMO:
+        continue
+    base = statistics.median(xs)
+    if v > base * VOLTE and v - base > MARGINE:
+        peggiori[k] = [round(base, 1), round(v, 1)]
+    elif v * VOLTE < base and base - v > MARGINE:
+        migliori[k] = [round(base, 1), round(v, 1)]
+conferme = sorted(k for k in peggiori if k in ultima.get("peggiori", {}))
+
+sim = None
+st = os.path.join(D, "simulatore.txt")
+if os.path.exists(st):
+    with open(st) as fh:
+        ora = set(fh.read().splitlines())
+    sim = {"righe": len(ora)}
+    prec = next((os.path.join(N, h["commit"][:12], "simulatore.txt") for h in reversed(prima)
+                 if os.path.exists(os.path.join(N, h["commit"][:12], "simulatore.txt"))), None)
+    if prec:
+        with open(prec) as fh:
+            vecchie = set(fh.read().splitlines())
+        nuove = sorted(ora - vecchie)
+        sim.update(nuove=len(nuove), tolte=len(vecchie - ora), esempi=nuove[:5])
+
+rec = {"commit": testa, "titolo": titolo, "t": int(time.time()), "numeri": numeri, "esiti": esiti,
+       "peggiori": peggiori, "migliori": migliori, "conferme": conferme, "sim": sim, "errori": errori,
+       "storia": len(storia)}
+with open(os.path.join(D, "numeri.json.nuovo"), "w") as fh:
+    json.dump(rec, fh, ensure_ascii=False)
+os.replace(os.path.join(D, "numeri.json.nuovo"), os.path.join(D, "numeri.json"))
+
+testa_riga = f"notte su main {corto} ({titolo})"
+for nome, e in esiti.items():
+    if e["rc"] != 0:
+        perche = "fermato dal tempo limite" if e["rc"] == 124 else f"uscito con {e['rc']}"
+        print(f"{testa_riga}: il banco {nome} non è arrivato in fondo ({perche}; registro in {D}/banchi/{nome}.log)")
+if conferme:
+    print(f"{testa_riga}: più lento due notti di fila ({len(conferme)} misure): "
+          + "; ".join(f"{k} {peggiori[k][1]:g} ms (mediana delle notti prima {peggiori[k][0]:g})" for k in conferme[:4])
+          + (f" (tutte in {D}/numeri.json)" if len(conferme) > 4 else ""))
+if sim and sim.get("nuove"):
+    print(f"{testa_riga}: differenze nuove dal simulatore rispetto alla notte prima: {sim['nuove']} "
+          f"({sim['tolte']} tolte; elenco in {D}/simulatore.txt): " + " | ".join(x[:90] for x in sim["esempi"][:3]))
+if errori:
+    print(f"{testa_riga}: referti non letti: " + "; ".join(errori[:3]))
+
+with open(os.path.join(N, "notte.log"), "a") as fh:
+    fh.write(time.strftime("%m-%d %H:%M ") + f"main {corto}: {len(numeri)} numeri, storia {len(storia)} notti; "
+             f"più lenti {len(peggiori)} (confermati {len(conferme)}), più veloci {len(migliori)}; "
+             + (f"simulatore {sim['righe']} righe, {sim.get('nuove', '—')} nuove, {sim.get('tolte', '—')} tolte; " if sim else "simulatore assente; ")
+             + "banchi " + ", ".join(f"{n} {e['rc']} in {e['s']} s" for n, e in esiti.items()) + "\n")
+PY
+
+echo "$testa" > "$N/ultima"
+# Le ultime trenta notti bastano per la tendenza.
+ls -dt "$N"/[0-9a-f]*/ 2>/dev/null | tail -n +31 | xargs -r rm -rf

@@ -104,6 +104,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `cl.sh [--leggero] <name> <script> [lines]` | Runs a script on the cluster in one of two lanes, one job at a time each (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
 | `aggiorna-pc.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app on the cluster (the maintainer's Debian PC) on `main`: a user systemd timer builds and installs it into `~/.local` when `main` changes, under the same lock as `cl.sh`; no sudo. After each install the reactivity guard runs the real-app tour (`bench/webview/giro.mjs`) and the S1, S2, S6 WebView scenarios, compares them with the median of the last five `main` versions, measures again once when worse, and writes what stays worse (or a tour step lost, a new page error) to `~/.local/opt/fub/allarmi`, which the guard of this machine reads every 20 minutes; `FUB_GUARDIA=0` turns it off. |
+| `notte.sh --installa` / `--ora` / `--stato` / `--spegni` | The night on `main`, on the cluster: a user systemd timer (02:30, `FUB_NOTTE_ORA`; a PC asleep at that hour does it at the next start), when `main` changed since the last night, takes the heavy lane's lock and runs the frontend timing benches on `main`'s head (large drawings, tree, grid gestures, interaction, graph at 2,000 nodes; under the measuring lock) and the simulator comparison of every area in both lights (`FUB_SIM`, `FUB_SIM_CMP`, `FUB_SIM_AREE`, copied by `--installa` and again by the guard every hour when they change, `--sincronizza`). The numbers go flat into `~/fub-cluster/notte/<commit>/numeri.json` (the large bench: what it judges, the slowest step of each run, the long tasks outside the steps, the opening; the others: their time and quantile leaves, without samples, limits or environment) and are compared with the median of the five nights before: a number slower by more than 1.3× and 5 ms on two nights in a row, a new difference from the simulator since the night before, or a bench that does not finish goes to `~/.local/opt/fub/allarmi`, which the guard brings into the inbox; one night alone stays in `notte.log`. Last thirty nights kept. `FUB_NOTTE=0` keeps it off at install. |
 | `allinea.sh <branch>...` | Merges `origin/main` into each branch's worktree, regenerates theme derivatives (skin, sample sheets, `theme/author/README.md` and `contract.json`), pushes; a conflict only on bench baseline photos takes `main`'s (the robot reshoots them, the agent looks); stops on a real conflict. |
 | `foto.sh <pr> [ultima \| <run>]` | Downloads the visual-bench artifact behind the bot's baseline commit (or, with `ultima` or no bot commit, of the PR's last run) and photographs only the scenes that differ from the baseline, to look at before merging. |
 | `leggi.sh <pr> [lines]` | The diff to read before merging, photos and generated files counted, not shown. |
@@ -225,7 +226,11 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   merge commit, changed files), the Claude
   Code transcripts of the repo (calls and tokens a day, i.e. how much context
   each call rereads), `main`'s real-app timings (S1 typing, S2 note
-  switch, S6 start) that `aggiorna-pc.sh` measures on the cluster, and the
+  switch, S6 start) that `aggiorna-pc.sh` measures on the cluster, the
+  nights on `main` (`notte.sh`: the timing benches' numbers, which ones got
+  slower or faster, the simulator differences; the report shows the last
+  night and the trend of the large drawing's opening, selection, stroke and
+  undo over the last two weeks), and the
   quality of `main`'s checks read from the job logs of each run (a few KB
   each): the visual bench's red photos, those under the threshold (different
   from the baseline but not enough to fail) and those that needed a second

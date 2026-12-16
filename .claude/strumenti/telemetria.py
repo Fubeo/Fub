@@ -292,6 +292,40 @@ def raccogli_prestazioni(cur):
     return f"main: {nuovi} misure nuove"
 
 
+def raccogli_notte(cur):
+    """Le notti su main del cluster (notte.sh): i numeri dei banchi dei tempi,
+    quelli più lenti o più veloci delle notti prima, il confronto col
+    simulatore. Una riga per notte, tenuta una volta sola."""
+    if not CLUSTER:
+        return "notte: nessun cluster"
+    r = subprocess.run(["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", CLUSTER,
+                        'for f in ~/fub-cluster/notte/*/numeri.json; do [ -f "$f" ] && cat "$f" && echo; done'],
+                       capture_output=True, text=True, timeout=90)
+    visti = {(x["commit"], x["t"]) for x in leggi("notte")}
+    nuove = 0
+    for riga in r.stdout.splitlines():
+        try:
+            x = json.loads(riga)
+        except ValueError:
+            continue
+        if (x.get("commit"), x.get("t")) in visti:
+            continue
+        x.pop("errori", None)
+        aggiungi("notte", x)
+        nuove += 1
+    return f"notte: {nuove} nuove"
+
+
+# Le misure della notte che il rapporto segue sempre, per nome: le più vicine a
+# ciò che la persona sente nel disegno grande.
+NOTTE_TENDENZA = (
+    ("large/49900/apertura.openMs", "apertura del disegno da 49.900"),
+    ("large/49900/select.passo_peggiore", "scelta"),
+    ("large/49900/stroke.passo_peggiore", "tratto"),
+    ("large/49900/undo.passo_peggiore", "Annulla"),
+)
+
+
 def leggi_banco(testo):
     """Il riassunto del banco visivo dal registro del job: le foto rosse, quelle
     sotto la soglia (diverse dalla baseline ma non abbastanza per cadere) e
@@ -462,7 +496,7 @@ def raccogli_rossi(cur, limite=40):
 def raccogli():
     cur = carica("cursore.json", {})
     esiti = []
-    for f in (raccogli_ci, raccogli_rossi, raccogli_pr, raccogli_agente, raccogli_prestazioni, raccogli_qualita):
+    for f in (raccogli_ci, raccogli_rossi, raccogli_pr, raccogli_agente, raccogli_prestazioni, raccogli_qualita, raccogli_notte):
         try:
             esiti.append(f(cur))
         except Exception as e:  # una fonte giù non ferma le altre
@@ -519,6 +553,8 @@ def calcola(giorni):
     q["main"] = leggi("main", da - 6 * 86400)
     q["qualita"] = sorted(leggi("qualita", da), key=lambda x: x["t"])
     q["sveglie"] = leggi("sveglia", da)
+    # La tendenza della notte guarda anche le notti prima del periodo.
+    q["notte"] = sorted(leggi("notte", da - 13 * 86400), key=lambda x: x["t"])
     q["eventi"] = righe_datate(os.path.join(STATO, "eventi.log"), da)
     q["casella"] = righe_datate(os.path.join(STATO, "casella.letta"), da) + righe_datate(os.path.join(STATO, "casella"), da)
     giorni_a = carica("agente.json", {})
@@ -610,6 +646,11 @@ def consigli(q, giorni):
         if rs > 0.4:
             c.append(f"PR: il {rs:.0%} del tempo da aperte non gira la CI e non aspetta l'agente "
                      "(il posto, il custode, una scelta del manutentore): guarda le PR ferme.")
+    u = (q.get("notte") or [{}])[-1]
+    if u.get("conferme"):
+        c.append(f"Notte su main: {len(u['conferme'])} misure più lente due notti di fila sul PC Debian, "
+                 f"la prima {u['conferme'][0]} ({u['peggiori'][u['conferme'][0]][0]:g} → {u['peggiori'][u['conferme'][0]][1]:g} ms): "
+                 "cerca la PR che l'ha portata fra le ultime unite.")
     sf = sfuggiti(q["da"], ORA, rossi)
     mr = [x for x in sf if x["main"]]
     if mr:
@@ -947,6 +988,8 @@ def rapporto(giorni):
                  f"{mediana([a['pulite'] for a in qa]):.0f} su {qa[-1]['scene']}; "
                  f"giri con rossi {sum(1 for a in qa if a['rossi'])}.")
 
+    r += notte(q)
+
     sf = sfuggiti(q["da"], ORA, rossi)
     if sf:
         mr = [x for x in sf if x["main"]]
@@ -978,6 +1021,35 @@ def rapporto(giorni):
     c = consigli(q, giorni)
     r += [f"- {x}" for x in c] or ["- Niente sopra le soglie."]
     return "\n".join(r) + "\n"
+
+
+def notte(q):
+    """Le righe della notte su main: l'ultima notte, i peggioramenti confermati
+    e la tendenza delle misure principali sulle ultime notti."""
+    n = q["notte"]
+    if not n:
+        return ["- Notte su main: ancora nessuna notte raccolta (notte.sh)."]
+    u = n[-1]
+    quando = datetime.fromtimestamp(u["t"]).strftime("%d/%m %H:%M")
+    rossi = [k for k, e in (u.get("esiti") or {}).items() if e.get("rc")]
+    sim = u.get("sim") or {}
+    righe = [f"- Notte su main, ultima il {quando} su {u['commit'][:9]}: {len(u.get('numeri') or {})} misure, "
+             f"più lente due notti di fila {len(u.get('conferme') or [])}, più lente solo stanotte "
+             f"{len(u.get('peggiori') or {}) - len(u.get('conferme') or [])}, più veloci {len(u.get('migliori') or {})}"
+             + (f"; banchi non arrivati in fondo: {', '.join(rossi)}" if rossi else "")
+             + (f"; simulatore {sim['righe']} righe di differenza ({sim.get('nuove', '—')} nuove, {sim.get('tolte', '—')} tolte)" if sim else "")
+             + "."]
+    if u.get("conferme"):
+        righe.append("- Più lente due notti di fila: " + "; ".join(
+            f"{k} {u['peggiori'][k][1]:g} ms (prima {u['peggiori'][k][0]:g})" for k in u["conferme"][:6]) + ".")
+    parti = []
+    for k, nome in NOTTE_TENDENZA:
+        xs = [x["numeri"][k] for x in n if k in (x.get("numeri") or {})]
+        if len(xs) >= 2:
+            parti.append(f"{nome} {xs[0]:.0f} → {xs[-1]:.0f} ms")
+    if parti:
+        righe.append(f"- Tendenza sulle ultime {len(n)} notti: " + "; ".join(parti) + ".")
+    return righe
 
 
 def breve():
