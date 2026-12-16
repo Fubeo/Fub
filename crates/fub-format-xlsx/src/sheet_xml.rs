@@ -156,6 +156,17 @@ pub(crate) fn scan(bytes: &[u8], wanted: &BTreeSet<u32>) -> Result<SheetLayout, 
         let end = reader.buffer_position() as usize;
         match event {
             Event::Start(ref element) | Event::Empty(ref element) => {
+                // Un tag delle celle con un attributo che non si legge: l'innesto
+                // dovrebbe riscriverlo e non saprebbe come, quindi il foglio non
+                // ha una forma modificabile.
+                if in_sheet_data
+                    && element
+                        .attributes()
+                        .with_checks(false)
+                        .any(|attribute| attribute.is_err())
+                {
+                    return Err("a tag in sheetData has an attribute that does not parse".into());
+                }
                 let empty = matches!(event, Event::Empty(_));
                 let name = element.name();
                 let name = local(name.as_ref());
@@ -447,6 +458,20 @@ mod tests {
             &BTreeSet::new()
         )
         .is_err());
+    }
+
+    #[test]
+    fn un_attributo_guasto_nelle_celle_non_ha_una_forma() {
+        // I due casi del fuzz: un `<` al posto dell'`=`, e un tag rotto.
+        for xml in [
+            &br#"<worksheet><sheetData><row r="1"><c r="B1" t<"str"><v>1</v></c></row></sheetData></worksheet>"#[..],
+            br#"<worksheet><sheetData><row r="1"><c </c>r="B1"><v>1</v></c></row></sheetData></worksheet>"#,
+        ] {
+            assert!(scan(xml, &BTreeSet::new()).is_err());
+        }
+        // Fuori dalle celle un attributo guasto non conta: l'innesto non lo tocca.
+        let outside = br#"<worksheet><sheetPr x<"1"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>"#;
+        assert!(scan(outside, &BTreeSet::new()).is_ok());
     }
 
     #[test]
