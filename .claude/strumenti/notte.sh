@@ -6,7 +6,7 @@
 # prima: un numero più lento due notti di fila, una differenza nuova dal
 # simulatore o un banco che non arriva in fondo vanno negli allarmi del PC
 # ($HOME/.local/opt/fub/allarmi), che il custode porta nella casella. Poi i
-# rossi a caso della CI dell'ultima settimana, rifatti dieci volte sotto
+# rossi a caso della CI dell'ultima settimana, rifatti venti volte sotto
 # carico: quelli che cadono di nuovo vanno negli allarmi, con i registri. La
 # tendenza la legge la telemetria (telemetria.sh raccogli), dai numeri di
 # ogni notte. Le PR non aspettano niente di tutto questo: è un controllo in
@@ -232,7 +232,7 @@ if grep -q . "$LISTA" 2>/dev/null && python3 -I "$LETTORE" prove-rosse < /dev/nu
     [ -n "$prova" ] || continue
     n=$((n + 1))
     read -r tipo resto <<< "$prova"
-    giri=10 limite=900 cmd=()
+    giri=20 limite=900 cmd=()
     case $tipo in
       # foto <scena>-<luce>.png: la scena in quella luce sola.
       foto) f=${resto%.png}; cmd=(node bench/photos.mjs "--only=${f%-*}" "--light=${f##*-}") ;;
