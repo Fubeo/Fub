@@ -175,6 +175,71 @@ describe("i riscaldamenti", () => {
     expect(warmups.pending()).toBe(false);
   });
 
+  it("fatta correre, parte subito e non aspetta il silenzio, ma un fotogramma sì", async () => {
+    const done: string[] = [];
+    warmups.register(async (next) => {
+      await next();
+      done.push("primo");
+      press();
+      await next();
+      done.push("secondo");
+    });
+    warmups.start(lifetime, options);
+    press();
+    await pass(100);
+    expect(done, "prima della richiesta si aspetta il ritardo").toEqual([]);
+    warmups.hurry();
+    await pass(0);
+    expect(done, "il fotogramma prima del passo resta").toEqual([]);
+    await pass(40);
+    expect(done, "il tasto non rimanda più il secondo passo").toEqual(["primo", "secondo"]);
+    expect(warmups.pending()).toBe(false);
+  });
+
+  it("fatta correre mentre un passo aspetta il silenzio, il passo parte", async () => {
+    const done: string[] = [];
+    warmups.register(async (next) => {
+      await next();
+      done.push("primo");
+    });
+    warmups.start(lifetime, options);
+    await pass(950);
+    press();
+    // Partita la coda, il passo aspetta il silenzio fino a 1250 ms.
+    await pass(60);
+    expect(done).toEqual([]);
+    warmups.hurry();
+    await pass(20);
+    expect(done).toEqual(["primo"]);
+    expect(vi.getTimerCount(), "il timer del silenzio non resta").toBe(0);
+  });
+
+  it("fatta correre prima di `start`, la coda parte senza ritardo", async () => {
+    const done: string[] = [];
+    warmups.hurry();
+    warmups.register(async (next) => {
+      await next();
+      done.push("uno");
+    });
+    warmups.start(lifetime, options);
+    await pass(20);
+    expect(done).toEqual(["uno"]);
+  });
+
+  it("a vita chiusa far correre non fa partire niente", async () => {
+    const done: string[] = [];
+    warmups.register(async (next) => {
+      await next();
+      done.push("mai");
+    });
+    warmups.start(lifetime, options);
+    lifetime.close();
+    warmups.hurry();
+    await pass(5000);
+    expect(done).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("a vita chiusa non c'è niente in sospeso", async () => {
     warmups.register(async (next) => {
       await next();
