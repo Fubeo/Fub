@@ -68,6 +68,27 @@ describe("la sonda", () => {
     expect(report.input.key).toMatchObject({ count: 1, max: 21 });
   });
 
+  it("divide il tempo di un tasto in coda, fino al fotogramma e fotogramma", () => {
+    lifetime = openLifetime();
+    const clock = fakeClock();
+    const probe = createProbe(lifetime, clock);
+    probe.start();
+    clock.frame(3); // la pagina vede il tasto 3 ms dopo l'evento
+    document.dispatchEvent(keydown(0));
+    clock.frame(5);
+    clock.frame(16);
+    const report = probe.stop();
+    expect(report.input.key).toMatchObject({ count: 1, max: 24 });
+    expect(report.keyPhases).toEqual({
+      queued: { count: 1, p50: 3, p95: 3, max: 3 },
+      toFrame: { count: 1, p50: 5, p95: 5, max: 5 },
+      shown: { count: 1, p50: 16, p95: 16, max: 16 },
+    });
+    // Il puntatore e la penna non hanno fasi: le fasi sono dei tasti.
+    probe.start();
+    expect(probe.stop().keyPhases.queued.count).toBe(0);
+  });
+
   it("separa la penna dal puntatore e misura anche il tratto, un campione in volo alla volta", () => {
     lifetime = openLifetime();
     const clock = fakeClock();
