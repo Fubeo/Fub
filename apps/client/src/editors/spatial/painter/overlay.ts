@@ -275,10 +275,37 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
     if (recheck !== null) clearTimeout(recheck);
   });
 
+  /// Il carattere delle scritte, quando la pagina non l'ha ancora: il canvas
+  /// scrive con quello di riserva e non si ridisegna da solo quando arriva (il
+  /// taglio 500 di IBM Plex Mono lo chiede solo la cornice, e si carica la
+  /// prima volta che lo si usa). Lo si chiede al primo disegno, prima che ci
+  /// sia una scritta, una volta per carattere; arrivato, si ridisegna: le
+  /// misure non restano col carattere sbagliato.
+  const fontsAsked = new Set<string>();
+  const awaitFont = (font: string): void => {
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    if (fonts === undefined || fontsAsked.has(font)) return;
+    fontsAsked.add(font);
+    let ready = true;
+    try {
+      ready = fonts.check(font);
+    } catch {
+      // Un carattere che il browser non sa leggere: si scrive con quello che c'è.
+    }
+    if (ready) return;
+    void fonts.load(font).then(
+      () => schedule(),
+      () => {},
+    );
+  };
+
   /// Quanto è larga e alta la scritta `text`, col suo margine; prepara il
   /// carattere monospazio della cornice (`--font-mono`, `svg-modi.css` 70).
+  const labelFont = (): string => `500 ${LABEL_SIZE}px ${colors().font}`;
   const labelSize = (ctx: CanvasRenderingContext2D, text: string): [number, number] => {
-    ctx.font = `500 ${LABEL_SIZE}px ${colors().font}`;
+    const font = labelFont();
+    awaitFont(font);
+    ctx.font = font;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     return [Math.ceil(ctx.measureText(text).width) + 2 * LABEL_PAD_X, Math.ceil(LABEL_SIZE * 1.35) + 2 * LABEL_PAD_Y];
@@ -592,6 +619,7 @@ export function createOverlay(host: HTMLElement, owner: Lifetime): SceneOverlay 
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.globalAlpha = 1;
     context.clearRect(0, 0, canvas.width, canvas.height);
+    awaitFont(labelFont());
     for (const ink of inks.values()) drawInk(context, ink);
     drawHandles(context);
     if (observed && palette !== null && recheck === null) recheck = setTimeout(checkPalette, 0);

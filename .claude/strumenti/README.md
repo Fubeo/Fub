@@ -158,7 +158,10 @@ warning never comes twice for the same commit. Variables:
   the heavy lane): a script that calls it, or names the heavy clone, is
   refused. It waits while the real-app timings run (`flock` «misura» taken by
   `app-vera.sh` and `aggiorna-pc.sh`), so a Vitest next to them does not
-  disturb them.
+  disturb them. Since the lane holds that lock shared for the whole job, a
+  script that takes it itself (a real-app probe, a timing) would wait on
+  itself forever and stop both lanes: it is refused, and goes to the heavy
+  lane.
 
 Before, one lock served both: a 30-second `tsc` waited behind a 40-minute app
 build. Setting up the light clone once, on the cluster:

@@ -263,7 +263,7 @@ Tutti i comandi girano da `apps/client/`; gli script sorgente sono in
 
 | Comando | Che cosa misura |
 |---|---|
-| `npm run bench:verify` | le scene del banco visivo contro le baseline Linux |
+| `npm run bench:verify` | le scene del banco visivo contro le baseline Linux (`-- --light=dark\|light`: una luce) |
 | `npm run bench:update` | rigenera le baseline (solo dal runner Linux) |
 | `npm run bench:a11y` | accessibilità della pagina resa (`-- --scene=a,b` per alcune scene, `-- --light=dark` per una luce) |
 | `npm run bench:motion` | le coreografie del moto dello Scrittoio |
@@ -398,8 +398,8 @@ Quando la CI di una PR pronta cade **soltanto** sul banco visivo,
 poi rilancia `npm-supply-chain.yml` e `ci.yml` con `riuso_di=<corsa>` (senza,
 se il ramo è partito prima di questo input). Non agisce su un fork, sul ramo
 predefinito, se il ramo è andato avanti o se la PR ha l'etichetta
-`baseline-a-mano`; non esegue codice della PR e convalida l'artefatto (in una
-corsa rifatta, il `banco-visivo-*` più recente) prima di scrivere un file. Le
+`baseline-a-mano`; non esegue codice della PR e convalida gli artefatti (uno per
+luce caduta, del suo ultimo tentativo) prima di scrivere un file. Le
 regole e le prove: [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs).
 Una scena nuova senza foto fa cadere solo il banco visivo (che non lascia
 unire la PR e fa partire il bot): `bench/scene.test.ts` vuole che ogni scena

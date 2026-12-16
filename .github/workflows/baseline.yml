@@ -81,7 +81,7 @@ jobs:
           d="$RUNNER_TEMP/decidi"
           mkdir -p "$d"
           gh api --paginate "repos/$REPO/actions/runs/$CORSA/jobs?filter=latest&per_page=100" \
-            --jq '.jobs[] | {name, status, conclusion}' > "$d/job.ndjson"
+            --jq '.jobs[] | {name, status, conclusion, started_at}' > "$d/job.ndjson"
           set +e
           motivo=$(node .github/scripts/baseline-dal-runner.mjs solo-banco "$d/job.ndjson")
           rc=$?
@@ -110,22 +110,28 @@ jobs:
           d="$RUNNER_TEMP/foto"
           mkdir -p "$d/artefatto" "$d/ramo"
           gh api --paginate "repos/$REPO/actions/runs/$CORSA/artifacts?per_page=100" \
-            --jq '.artifacts[] | select((.name | startswith("banco-visivo-")) and (.expired | not)) | {id, size_in_bytes, created_at}' \
-            > "$d/artefatti.ndjson"
-          if [ ! -s "$d/artefatti.ndjson" ]; then
-            echo "Nessun commit di baseline: la corsa non ha un artefatto banco-visivo-*." | tee -a "$GITHUB_STEP_SUMMARY"
+            --jq '.artifacts[] | {id, name, size_in_bytes, created_at, expired}' > "$d/artefatti.ndjson"
+          # Un artefatto per luce caduta, quello del suo ultimo tentativo (una
+          # corsa rifatta ne ha uno per tentativo); una luce verde non ha foto
+          # da committare. Lo script controlla anche la misura, prima di
+          # scaricare.
+          set +e
+          scelti=$(node .github/scripts/baseline-dal-runner.mjs artefatti "$RUNNER_TEMP/decidi/job.ndjson" "$d/artefatti.ndjson")
+          rc=$?
+          set -e
+          if [ "$rc" -eq 3 ]; then
+            echo "Nessun commit di baseline: $(echo "$scelti" | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "agisci=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Una corsa rifatta («Re-run failed jobs») ne ha uno per tentativo
-          # del banco visivo: vale il più recente, quello del tentativo che
-          # `solo-banco` ha appena giudicato.
-          jq -s 'sort_by(.created_at, .id) | last' "$d/artefatti.ndjson" > "$d/artefatto.json"
-          echo "Artefatti banco-visivo-* nella corsa: $(wc -l < "$d/artefatti.ndjson"); uso il più recente."
-          id=$(jq -r .id "$d/artefatto.json")
-          # Lo stesso limite dello script, prima di scaricare.
-          [ "$(jq -r .size_in_bytes "$d/artefatto.json")" -le 268435456 ] || { echo "artefatto troppo grande" >&2; exit 1; }
-          gh api "repos/$REPO/actions/artifacts/$id/zip" > "$d/artefatto/a.zip"
+          [ "$rc" -eq 0 ] || exit "$rc"
+          zip=()
+          for id in $scelti; do
+            [[ "$id" =~ ^[0-9]+$ ]] || { echo "id di artefatto non valido: $id" >&2; exit 1; }
+            gh api "repos/$REPO/actions/artifacts/$id/zip" > "$d/artefatto/$id.zip"
+            zip+=("$d/artefatto/$id.zip")
+          done
+          echo "Artefatti banco-visivo-* letti: ${#zip[@]}."
           # Le baseline del ramo, dai soli oggetti git: `git archive` scrive
           # file e cartelle della sola cartella delle baseline.
           git fetch --no-tags --depth=1 origin "$TESTA"
@@ -133,8 +139,8 @@ jobs:
             git archive --format=tar "$TESTA" apps/client/bench/baseline | tar -x --no-same-owner -C "$d/ramo"
           fi
           mkdir -p "$d/ramo/apps/client/bench/baseline"
-          node .github/scripts/baseline-dal-runner.mjs convalida "$d/artefatto/a.zip" \
-            "$d/ramo/apps/client/bench/baseline" apps/client/bench/baseline "$d/uscita" > "$d/elenco"
+          node .github/scripts/baseline-dal-runner.mjs convalida \
+            "$d/ramo/apps/client/bench/baseline" apps/client/bench/baseline "$d/uscita" "${zip[@]}" > "$d/elenco"
           cat "$d/elenco"
           if [ ! -s "$d/elenco" ]; then
             echo "Nessun commit di baseline: nessuna foto nuova o cambiata nell'artefatto (una scena instabile?)." | tee -a "$GITHUB_STEP_SUMMARY"
