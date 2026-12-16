@@ -10,7 +10,8 @@
 #   porta del banco 1451. Mai cargo (il target è della corsia pesante): lo
 #   script che lo chiama, o che nomina il clone pesante, è rifiutato. Aspetta
 #   le misure dei tempi (scenari e giro dell'app vera, lucchetto «misura»),
-#   così un Vitest non le sporca.
+#   così un Vitest non le sporca; uno script che prende da sé quel lucchetto
+#   si bloccherebbe su sé stesso, ed è rifiutato: va nella pesante.
 # Lo script trova la sua cartella in $FUB_CLONE (e la corsia in
 # $FUB_CORSIA). Log completo in $FUB_LOG/cl-<nome>.log; stampa le ultime
 # [righe] (12), l'esito, il tempo in fila e quello di lavoro; ogni lavoro
@@ -24,6 +25,13 @@ fi
 if [ $corsia = leggera ]; then
   if grep -qE '(^|[;&|( ])cargo |Fub-release' "$2"; then
     echo "corsia leggera: lo script chiama cargo o il clone pesante; usa \$FUB_CLONE, o la corsia pesante"; exit 2
+  fi
+  # La corsia tiene il lucchetto «misura» in lettura per tutto il lavoro: uno
+  # script che lo chiede da sé in scrittura (l'app vera, una misura dei tempi)
+  # aspetta sé stesso per sempre, e con lui tutte e due le corsie (2026-12-16:
+  # 2 ore 20 di cluster fermo).
+  if grep -q 'misura\.lock' "$2"; then
+    echo "corsia leggera: lo script prende il lucchetto delle misure, che la corsia tiene già; usa la corsia pesante"; exit 2
   fi
   lucchetto="/tmp/fub-strumenti-leggero.lock flock -s /tmp/fub-strumenti-misura.lock"; clone=$FUB_CLUSTER_CLONE_LEGGERO
 else
