@@ -70,9 +70,8 @@ il riquadro col fuoco. Gli stati sono quelli dei documenti, chiaro e scuro a
 `#app` coi comandi di luce e larghezza della cornice, non `#win` (il piano
 diceva così; il codice del prototipo vince, scritto nel registro del piano).
 I pezzi e il moto di vista, vassoio, zoom, carta, miniature, ricerca, testo,
-astuccio, lazo e foglietti si confrontano senza attesa e sono verdi; attendono
-ancora il loro task le penne salvate e l'entrata della finestrella della penna,
-che nel prototipo le contiene (`attende: "piano/cornice-pdf T20"`). Il canvas delle pagine,
+astuccio, penne salvate, lazo e foglietti si confrontano senza attesa e sono
+verdi; la scena parte con le tre penne salvate del prototipo. Il canvas delle pagine,
 l'attesa, l'indicatore orizzontale, la gomma e le forme stanno in
 `DA_COPRIRE` col motivo. Nell'app la scena è `pdf-lungo`
 (`bench/scene/shell-pdf.mjs`, `?pdf-scena=lungo`): `Libri/prova-lunga.pdf`, le

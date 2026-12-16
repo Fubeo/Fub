@@ -129,6 +129,7 @@ import {
   CRAFT_SCENE,
   RAW_SCENE,
   PDF_SCENE,
+  PDF_LUNGO_PENS,
   PDF_PROFILES,
   TREE_SCENE,
   TRASH_FULL,
@@ -719,7 +720,16 @@ const options: Options = {
   // Il disegno ha la barra fluttuante, come nell'app di serie; `?barra=colonna`
   // dà la colonna degli strumenti (la barra spenta dal menu ≡), che le scene
   // scritte per la colonna chiedono da sé.
-  ...(params.get("barra") === "colonna" ? { viewStates: { "draw.barra": "colonna" } } : {}),
+  ...(params.get("barra") === "colonna" || PDF_SCENE === "lungo"
+    ? {
+        viewStates: {
+          ...(params.get("barra") === "colonna" ? { "draw.barra": "colonna" } : {}),
+          // Il PDF lungo ha le tre penne salvate del prototipo (`INK_HAND.saved`, `ink-core.js` 33):
+          // la conformità della finestrella della penna le confronta.
+          ...(PDF_SCENE === "lungo" ? { "draw.pens": { pens: PDF_LUNGO_PENS } } : {}),
+        },
+      }
+    : {}),
 };
 
 const host = createFakeHost(options);

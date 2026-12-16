@@ -1,7 +1,7 @@
 // La mappa del PDF, l'astuccio e le sue finestrelle (T19): la barra degli
 // strumenti in Modifica, la maniglia, i bottoni, e la finestrella del colore
 // e dello spessore di una penna (`pdkPop` del prototipo).
-import { attende, clic, entrata, fuoco, modifica, pezzo, premi, sopra } from "./comuni.mjs";
+import { clic, entrata, fuoco, modifica, pezzo, premi, sopra } from "./comuni.mjs";
 
 const V = "pdf-modifica";
 const POP = "pdf-astuccio-pop";
@@ -41,9 +41,7 @@ export const ANIMAZIONI = [
     compare: ".pdk",
     elementi: [["barra", ".pdk"]],
   }),
-  // La finestrella della penna del prototipo ha in fondo le penne salvate (T20): finché non ci
-  // sono nell'app è più bassa, e la molla parte da 0,9 px più in alto.
-  ...attende("T20", [entrata({
+  entrata({
     id: "astuccio.finestrella",
     prepara: async (page, r) => {
       await modifica(page, r);
@@ -53,5 +51,5 @@ export const ANIMAZIONI = [
     gesto: (page, r) => premi(page, `${r} .pdk [data-pdk="pen"]`),
     compare: ".pdk-pop",
     elementi: [["finestrella", ".pdk-pop"]],
-  })]),
+  }),
 ];
