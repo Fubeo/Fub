@@ -70,6 +70,22 @@ function type(keys: readonly string[], options: KeyboardEventInit = {}): void {
 }
 
 describe("una formula in riga", () => {
+  it("il riquadro segue la formula nella frase quando il suo disegno cambia misura", async () => {
+    const view = mount("x $a+b$ y", 2);
+    view.focus();
+    expect(press(view, "ArrowRight")).toBe(true);
+    await vi.waitFor(() => expect(document.querySelector(".cm-fub-mx-surface")?.getAttribute("data-state")).toBe("ready"));
+    const surface = document.querySelector<HTMLElement>(".cm-fub-mx-popover")!;
+    const before = surface.style.left;
+    // La formula nella frase ora è più larga e più a destra, come quando
+    // KaTeX la disegna dopo l'apertura: niente scorre, il riquadro non cambia.
+    vi.spyOn(view, "coordsAtPos").mockImplementation((pos) => ({ left: 300 + pos * 20, right: 300 + pos * 20, top: 20, bottom: 40 }));
+    await settle();
+    expect(surface.style.left).toBe(before);
+    document.querySelector(".cm-fub-math")!.dispatchEvent(new Event("markdown-resize", { bubbles: true }));
+    expect(surface.style.left).not.toBe(before);
+  });
+
   it("→ la apre col cursore all'inizio; scrivere cambia la formula nella frase", async () => {
     const view = mount("x $a+b$ y", 2);
     view.focus();
