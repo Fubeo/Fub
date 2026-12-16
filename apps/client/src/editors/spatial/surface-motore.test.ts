@@ -10,6 +10,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeHost } from "../../host/fake";
+import type { DrawingFakeCopy } from "../../host/fake-options";
+import type { DrawingCommandRequest, DrawingOutcome } from "../../host/contract";
 import type { Components } from "../../state/components";
 import type { EditorSurface } from "../core/registry";
 import { doc } from "./scene/test-support";
@@ -96,6 +98,12 @@ function mount(): EditorSurface {
   return surface;
 }
 
+/// Il motore finto che prepara ogni famiglia: gli altri comandi non sono serviti, come nel finto di serie.
+function famigliaPronta(request: DrawingCommandRequest, copia: DrawingFakeCopy): DrawingOutcome {
+  if (request.id !== "disegno.famiglia.prepara") throw { kind: "bad_args", message: `comando non servito: ${request.id}` };
+  return { revision: copia.revision, preview: null, ops: null, selection: [...request.selection], losses: [], refused: null, frame: null, reading: { stato: "pronta" } };
+}
+
 const aperte = (): number => host.atGate("openDrawing").length;
 const chiuse = (): string[] => host.atGate("closeDrawing").map((call) => call.args[0] as string);
 const istanze = (): string[] => host.atGate("openDrawing").map((_call, at) => `disegno-${at + 1}`);
@@ -140,6 +148,32 @@ describe("il motore e la pagina Componenti", () => {
     // Lo stesso editor: niente si è rimontato.
     expect(parent.querySelector(".draw-editor")).toBe(editor);
   });
+
+  it("la colonna del Completo che cambia parte tiene acceso lo strumento della stessa casella", async () => {
+    // Il Completo acceso: la colonna è quella del motore quando il suo indice arriva.
+    // Il motore finto prepara le famiglie, così uno strumento del motore resta scelto.
+    host = createFakeHost({ file: { [DOC]: SOURCE }, draw: true, drawing: { spento: () => spento, comando: famigliaPronta } });
+    box.host = host;
+    await documentSessions.read(DOC);
+    box.mappa = componenti(true);
+    mount();
+    const acceso = (): string | null => parent.querySelector<HTMLElement>('.draw-tool[aria-pressed="true"]')?.dataset.tool ?? null;
+    await waitFor("la Selezione del motore accesa", () => acceso() === "motore:selection");
+    // Il motore si spegne: la colonna torna agli strumenti di Fub, e la sua Selezione è accesa.
+    spento = true;
+    box.mappa = componenti(false);
+    riga(false);
+    await waitFor("la Selezione di Fub accesa", () => acceso() === "select");
+    parent.querySelector<HTMLElement>('.draw-tool[data-tool="rect"]')!.click();
+    expect(acceso()).toBe("rect");
+    // Riacceso: il Rettangolo di Fub passa a quello del motore, non a nessuno.
+    spento = false;
+    box.mappa = componenti(true);
+    riga(true);
+    await waitFor("il Rettangolo del motore acceso", () => acceso() === "motore:rectangle");
+    // Il primo ingresso del Completo carica i suoi pezzi: le attese dicono cosa
+    // manca prima che il test scada.
+  }, 3 * FIRST_IMPORT_MS);
 
   it("tanti cambi di fila: una riapertura alla volta, vince l'ultimo", async () => {
     mount();
@@ -295,26 +329,6 @@ function mappaCon(ids: readonly string[]): Components {
 }
 
 describe("il chip del motore che manca (T23)", () => {
-  it("la colonna del Completo che cambia parte tiene acceso lo strumento della stessa casella", async () => {
-    // Il Completo acceso: la colonna è quella del motore quando il suo indice arriva.
-    box.mappa = componenti(true);
-    mount();
-    const acceso = (): string | null => parent.querySelector<HTMLElement>('.draw-tool[aria-pressed="true"]')?.dataset.tool ?? null;
-    await waitFor("la Selezione del motore accesa", () => acceso() === "motore:selection");
-    // Il motore si spegne: la colonna torna agli strumenti di Fub, e la sua Selezione è accesa.
-    spento = true;
-    box.mappa = componenti(false);
-    riga(false);
-    await waitFor("la Selezione di Fub accesa", () => acceso() === "select");
-    parent.querySelector<HTMLElement>('.draw-tool[data-tool="rect"]')!.click();
-    expect(acceso()).toBe("rect");
-    // Riacceso: il Rettangolo di Fub passa a quello del motore, non a nessuno.
-    spento = false;
-    box.mappa = componenti(true);
-    riga(true);
-    await waitFor("il Rettangolo del motore acceso", () => acceso() === "motore:rectangle");
-  });
-
   it("spento (`unserved`): «Motore spento», e «Accendi…» apre la riga del motore nelle Impostazioni", async () => {
     host = createFakeHost({ file: { [DOC]: SOURCE }, draw: true });
     box.host = host;
