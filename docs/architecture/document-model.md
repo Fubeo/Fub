@@ -198,6 +198,13 @@ può non portare senza contare come perdita, ciascuno con la sua ragione, sono
 le `NORMALIZATIONS` di `inventory.rs` (la catena di calcolo, le dimensioni,
 gli stili che nessuna cella usa, il percorso del salvataggio).
 
+Per tutti i formati insieme, `crates/fub-host/tests/archivio_esterno.rs` con
+`FUB_ARCHIVIO=<cartella>` copia un archivio vero in una cartella temporanea,
+ne legge, apre, riscrive con lo stesso testo e chiude ogni file, e chiede che
+ogni file fuori da `.fub` (compagni di lock `.nome.lock` esclusi) abbia ancora
+gli stessi byte: aprire e salvare senza cambiare niente non tocca un file. La
+cartella data non si scrive mai; senza la variabile il test non fa niente.
+
 Il perché è nell'[ADR
 0216](../decisions/0216-protocollo-grid-2-sorgente-a-byte.md), che sostituisce
 la proiezione dell'[ADR

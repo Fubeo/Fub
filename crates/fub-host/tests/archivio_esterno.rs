@@ -17,8 +17,7 @@
 //!
 //! La cartella data **non si scrive mai**: si lavora solo sulla copia. Senza la
 //! variabile il test non fa niente, perché un archivio vero non sta nel
-//! repository; lo si fa girare a mano sul PC Debian con lo script
-//! `.claude/strumenti/archivio.sh` (vedi la pagina dei test).
+//! repository; lo si fa girare a mano (vedi `docs/architecture/document-model.md`).
 
 use std::collections::BTreeMap;
 use std::fs;
