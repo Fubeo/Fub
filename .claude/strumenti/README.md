@@ -83,7 +83,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `unisci.sh <pr> [issue line]` | Merges only a ready PR on the checked commit; with bot photos, or photos the visual bench flags under the threshold (an annotation), only after `FOTO_VISTE=1`; ticks the area line (given, or the one `area.sh` marked with the PR's branch); removes worktree and local branch. |
 | `area.sh [<issue line> <branch>]` | Marks an open area of the areas issue with its branch (`⏳ \`branch\``); without arguments lists the open areas with no branch. The Stop hook blocks while one is left, outside the pause. |
 | `termina.sh <pr> [issue line]` | `unisci.sh`, then open PRs and free disk for the report. |
-| `pulisci.sh [--via]` | Worktrees already merged and with their remote branch gone; lists them, removes them only with `--via`. |
+| `pulisci.sh [--via]` | Worktrees and branches no longer needed, here and on GitHub; lists them, removes them only with `--via`. Removes only what is already all in `main` (ancestor of `main`, or every extra commit with the same patch or the same title as one of `main`): a clean worktree not locked by a live process, whose branch is not on GitHub (at once after its merge, else after `FUB_PULIZIA_GIORNI` days without activity, default 7); a local branch without worktree or remote; a GitHub branch without an open PR that is an ancestor of `main` (`FUB_PULIZIA_GITHUB=0` turns that off). Local branches go into a bundle in `FUB_ARCHIVIO` (default `~/.cache/fub-archivio-rami`, kept 90 days) first. What still carries commits `main` lacks, finished plans included, is only listed in `$FUB_STATO/pulizia-da-decidere`, which `stato.sh` counts. Never touched: `main`, `FUB_PULIZIA_TIENI` (default `anteprima/*`), branches with an open PR, plan branches on GitHub, worktrees with changes. |
 | `pausa.sh [on "reason" \| off]` | The maintainer paused new work: `nuovo.sh` refuses, `stato.sh` shows it. |
 | `telemetria.sh registra \| raccogli \| rapporto [days] \| breve \| giornaliero` | Passive watchers of the workflow (see «Telemetry»): records cluster jobs and wake-ups, collects CI runs, red jobs, PRs, agent calls and `main`'s real-app timings, writes the report with «where to act». Never blocks or wakes anyone. |
 
@@ -130,6 +130,8 @@ output already holds the red job's error lines or the photos to look at:
 - deletes old photos and logs from `$FUB_LOG` when its disk runs low, and
   removes merged worktrees (`pulisci.sh --via`, at most hourly) when the
   repo's disk does;
+- once a day starts `pulisci.sh --via`, detached and niced, so worktrees and
+  branches already in `main` don't pile up (`FUB_PULIZIA=0` turns it off);
 - once an hour starts `telemetria.sh giornaliero`, detached and niced: it
   collects the telemetry and, after 7:00, writes the day's report once.
 
