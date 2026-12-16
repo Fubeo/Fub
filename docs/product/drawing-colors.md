@@ -10,6 +10,8 @@ lo usano, e quelli scelti di recente. Il campo di un colore, nel [pannello
 delle proprietà](drawing-properties.md), li offre tutti. Senza scelta, il
 Design elenca i **colori usati** dal più usato, e un clic su uno lo cambia in
 tutto il disegno ([pannello delle proprietà, in cima](drawing-properties.md#in-cima-al-pannello)).
+L'elenco segue il disegno a ogni passo, Annulla compreso; dopo un passo si
+riconta solo il livello che il passo ha toccato.
 Il **contagocce** (`I`) prende lo stile di una forma per ciò che si disegna dopo
 ([fila delle opzioni](drawing-options.md)). I campioni sono in
 `apps/client/src/editors/spatial/tools/swatches.ts`.
