@@ -471,6 +471,9 @@ export function installControls(ctx: EditorContext): void {
   /// dietro) costava più della metà del tempo prima che la scelta si vedesse.
   let panelsHeld = 0;
   let panelsDue = false;
+  /// Il primo dei passi dei pannelli (`sidePanelSteps`) che dopo il gesto
+  /// non ha ancora avuto il suo compito: chi li porta subito fa solo quelli.
+  let panelsFrom = 0;
   /// L'albero aspetta il suo compito, dopo quello dei pannelli.
   let treeDue = false;
   let panelsFrame: number | null = null;
@@ -490,14 +493,17 @@ export function installControls(ctx: EditorContext): void {
     const panels = panelsDue;
     const tree = panels || treeDue;
     treeDue = false;
+    panelsDue = false;
     if (tree && !life.closed) readFirst(() => {
-      if (panels) syncSidePanels();
+      if (panels) for (const step of sidePanelSteps.slice(panelsFrom)) step();
       syncTree();
     });
   };
   ctx.flushPanels = flushPanels;
   const panelsAfterFrame = (): void => {
     panelsDue = true;
+    // Un gesto nuovo ricomincia dal primo passo.
+    panelsFrom = 0;
     // Un albero a metà (le voci pronte, la pagina no) ricomincia dopo il
     // fotogramma nuovo: il suo secondo compito rifarebbe tutto in uno, prima
     // che il gesto nuovo si veda.
@@ -547,6 +553,7 @@ export function installControls(ctx: EditorContext): void {
           if (!panelsDue || life.closed) return;
           treeDue = true;
           readFirst(sidePanelSteps[step]!);
+          panelsFrom = step + 1;
           if (step + 1 < sidePanelSteps.length) {
             panels(step + 1);
             return;
