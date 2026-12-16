@@ -49,6 +49,14 @@ interface Order {
 /// `scope` solo quelli dentro il gruppo isolato.
 export class Lookup implements Nested {
   private ids: Map<string, ElementPart> | null = null;
+  /// La visita che fa la mappa degli id, a metà: in un disegno grande sono
+  /// decine di migliaia di elementi, e farla tutta alla prima chiave cercata
+  /// per id costava da sola più di 50 ms sul banco rallentato come il runner
+  /// della CI. [`warm`] la porta avanti a fette.
+  private idWalk: {
+    readonly ids: Map<string, ElementPart>;
+    readonly stack: { readonly parts: ContainerNode["parts"]; at: number }[];
+  } | null = null;
   private readonly contexts = new Map<ContainerNode, Context | null>();
   private readonly foreign = new Map<ContainerNode, readonly ForeignBlock[]>();
   /// I figli elemento di un contenitore e il posto di ognuno, contati la
@@ -258,17 +266,39 @@ export class Lookup implements Nested {
     return order.at.get(node) ?? -1;
   }
 
-  private byId(id: string): ElementPart | null {
-    if (this.ids === null) {
-      const ids = new Map<string, ElementPart>();
-      const visit = (container: ContainerNode): void => childLoop(container, (child) => {
-        if (child.facts.id !== null && !ids.has(child.facts.id)) ids.set(child.facts.id, child);
-        if (child.kind === "container") visit(child);
-      });
-      visit(this.model.root);
-      this.ids = ids;
+  /// Vero se [`resolve`] risponde a `key` senza cercarla per id in tutto il
+  /// documento; se no, porta avanti la mappa degli id fino a `until`
+  /// (`performance.now()`), e dice se è pronta.
+  warm(key: string, until: number): boolean {
+    return key.startsWith("@") || this.buildIds(until);
+  }
+
+  /// La mappa degli id, in ordine di documento: il primo elemento con un id
+  /// vale. Si ferma a `until`; vero quando è finita.
+  private buildIds(until: number): boolean {
+    if (this.ids !== null) return true;
+    this.idWalk ??= { ids: new Map(), stack: [{ parts: this.model.root.parts, at: 0 }] };
+    const { ids, stack } = this.idWalk;
+    for (let seen = 1; stack.length > 0; seen++) {
+      const top = stack[stack.length - 1]!;
+      if (top.at >= top.parts.length) {
+        stack.pop();
+        continue;
+      }
+      const part = top.parts[top.at++]!;
+      if (typeof part === "string" || part.kind === "other") continue;
+      if (part.facts.id !== null && !ids.has(part.facts.id)) ids.set(part.facts.id, part);
+      if (part.kind === "container") stack.push({ parts: part.parts, at: 0 });
+      if (seen % 256 === 0 && performance.now() >= until) return false;
     }
-    return this.ids.get(id) ?? null;
+    this.ids = ids;
+    this.idWalk = null;
+    return true;
+  }
+
+  private byId(id: string): ElementPart | null {
+    this.buildIds(Infinity);
+    return this.ids!.get(id) ?? null;
   }
 }
 

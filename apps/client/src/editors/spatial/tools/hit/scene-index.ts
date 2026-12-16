@@ -57,6 +57,14 @@ export class SceneIndex {
     return unit;
   }
 
+  /// Vero se [`get`] risponde a `key` senza un lavoro lungo, come cercarla
+  /// per id in tutto il documento; se no, porta avanti quel lavoro fino a
+  /// `until` (`performance.now()`). Chi chiede molte chiavi a fette (l'albero
+  /// degli oggetti) lo chiama prima di ognuna.
+  warm(key: string, until: number): boolean {
+    return this.byKey.has(key) || this.nested === null || this.nested.warm(key, until);
+  }
+
   /// Gli oggetti che si scelgono fra i figli di `unit`, se è un gruppo o un
   /// collegamento, in ordine di documento.
   children(unit: Unit): Unit[] {

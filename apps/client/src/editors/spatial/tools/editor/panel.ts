@@ -83,7 +83,7 @@ export interface PanelContext {
   /// sapere se aprirsi.
   panelPending: boolean;
   showPanelByDefault: () => void;
-  syncProperties: () => void;
+  syncProperties: (testa?: boolean) => void;
   changeFromPanel: (label: DrawKey, ops: readonly Op[], keys: readonly string[] | null, extent?: Bounds | null) => string | null;
   withFaces: <R>(write: (late: () => boolean) => R, then?: (result: R) => void) => R;
   panelLater: (outcome: string | null) => void;
@@ -429,8 +429,10 @@ export function installPanel(ctx: EditorContext): void {
   };
 
 
-  /// Porta il pannello, se è aperto, al disegno e alla selezione di adesso.
-  function syncProperties(): void {
+  /// Porta il pannello, se è aperto, al disegno e alla selezione di adesso;
+  /// con `testa` falso lascia la testa del Design a chi la porta dopo, in un
+  /// compito suo (`controls.ts`, i pannelli dopo un gesto).
+  function syncProperties(testa = true): void {
     if (panel.element.hidden) return;
     const index = currentIndex();
     const keys = ctx.selection.join("\n");
@@ -488,7 +490,7 @@ export function installPanel(ctx: EditorContext): void {
         fonts: { families: [], notes: drawingFonts.fontNotes(), shown: drawingFonts.shown },
       })),
     );
-    ctx.designTesta.sync();
+    if (testa) ctx.designTesta.sync();
   }
   ctx.syncProperties = syncProperties;
 

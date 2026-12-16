@@ -629,10 +629,12 @@ describe("l'albero degli oggetti", () => {
       expect(banco.editor.selection).toEqual(["o1a2b3c4d"]);
       expect(row().getAttribute("aria-selected")).toBe("false");
       vi.advanceTimersToNextFrame();
-      vi.advanceTimersToNextTimer();
-      // I pannelli hanno avuto il loro compito; l'albero aspetta il suo, in
-      // due: prima le voci, poi la pagina.
-      expect(row().getAttribute("aria-selected")).toBe("false");
+      // I pannelli hanno i loro compiti, uno per passo (`sidePanelSteps`);
+      // l'albero aspetta i suoi, in due: prima le voci, poi la pagina.
+      for (let step = 0; step < 3; step++) {
+        vi.advanceTimersToNextTimer();
+        expect(row().getAttribute("aria-selected")).toBe("false");
+      }
       vi.advanceTimersToNextTimer();
       expect(row().getAttribute("aria-selected")).toBe("false");
       vi.advanceTimersToNextTimer();
@@ -711,7 +713,7 @@ describe("l'albero degli oggetti", () => {
     }
   });
 
-  it("dopo un tratto in un disegno grande scalda l'indice a fette, un compito per fetta, e le voci sono le stesse", () => {
+  it("dopo un tratto in un disegno grande fa le voci a fette, un compito per fetta, e le voci sono le stesse", () => {
     const rects = Array.from({ length: 300 }, (_, i) => `<rect id="o${(0x10000000 + i).toString(16)}" x="${(i % 30) * 10}" y="${Math.floor(i / 30) * 10}" width="5" height="5" fill="#000000"/>`);
     const MANY = doc(`<title>Prova</title>${LAYER}${rects.join("")}</g>`);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
@@ -727,16 +729,56 @@ describe("l'albero degli oggetti", () => {
       banco.editor.setTool("pen");
       drag([[10, 10], [60, 40]]);
       vi.advanceTimersToNextFrame();
-      // Il compito dei pannelli, poi una fetta per ogni 64 voci: il livello e
-      // i suoi 301 oggetti in cinque, l'ultima con le voci, poi la pagina.
+      // I tre compiti dei pannelli, poi una fetta per ogni 64 voci: il
+      // livello e i suoi 301 oggetti in cinque, l'ultima con la loro presa,
+      // poi la pagina.
       vi.advanceTimersToNextTimer();
       let tasks = 0;
       while (count() !== "301 oggetti" && tasks < 20) {
         vi.advanceTimersToNextTimer();
         tasks++;
       }
-      expect(tasks).toBe(6);
+      expect(tasks).toBe(8);
       expect(labels()[1]).toMatch(/^Tratto/);
+      // Le voci fatte a fette sono quelle che si fanno in un colpo.
+      const sliced = labels();
+      banco.editor.setTool("select");
+      mount(banco.editor.engine.text);
+      button().click();
+      expect(labels()).toEqual(sliced);
+    } finally {
+      now.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("dopo un tratto le voci dentro un gruppo grande si fanno a fette anche loro, e sono le stesse", () => {
+    const inner = Array.from({ length: 400 }, (_, i) => `<rect id="g${(0x10000000 + i).toString(16)}" x="${(i % 20) * 10}" y="${Math.floor(i / 20) * 10}" width="5" height="5" fill="#0072b2"/>`);
+    const GROUPED = doc(`<title>Prova</title>${LAYER}<g id="gruppo1">${inner.join("")}</g><rect id="fuori1" x="0" y="300" width="5" height="5" fill="#000000"/></g>`);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    let clock = 0;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => (clock += 10));
+    try {
+      mount(GROUPED);
+      button().click();
+      const before = labels().length;
+      banco.editor.setTool("pen");
+      drag([[10, 10], [60, 40]]);
+      vi.advanceTimersToNextFrame();
+      let tasks = 0;
+      while (labels().length === before && tasks < 40) {
+        vi.advanceTimersToNextTimer();
+        tasks++;
+      }
+      // Più compiti dei tre dei pannelli, delle voci e della pagina: gli
+      // oggetti del gruppo si cercano per id, e la loro mappa si fa a fette.
+      expect(tasks).toBeGreaterThan(5);
+      expect(labels()).toHaveLength(before + 1);
+      const sliced = labels();
+      banco.editor.setTool("select");
+      mount(banco.editor.engine.text);
+      button().click();
+      expect(labels()).toEqual(sliced);
     } finally {
       now.mockRestore();
       vi.useRealTimers();

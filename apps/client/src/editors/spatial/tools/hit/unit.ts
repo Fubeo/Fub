@@ -274,6 +274,9 @@ export interface Nested {
   /// Le copie fra i figli di `container`, se è una ripetizione dove si
   /// sceglie, come oggetti: non si scelgono, ma dicono dove si vedono.
   copiesOf(container: ContainerNode): Unit[];
+  /// Vero se [`resolve`] risponde a `key` senza un lavoro lungo; se no, lo
+  /// porta avanti fino a `until` (`performance.now()`).
+  warm(key: string, until: number): boolean;
 }
 
 /// Il passo di percorso di un'unità che non è un figlio nel documento: la
