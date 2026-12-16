@@ -61,9 +61,6 @@ export interface ControlsContext {
   /// L'albero degli oggetti e le proprietà portati alla selezione: subito,
   /// o dopo il fotogramma dentro `panelsAfterPaint`.
   syncSelectionPanels: () => void;
-  /// Al rilascio: i pannelli rimandati dalla pressione, se aspettano ancora,
-  /// si aggiornano subito, così dopo il gesto mostrano già la scelta.
-  flushPanels: () => void;
   /// Mostra il pulsante delle immagini del vault nella colonna: non col motore del
   /// Completo, dove come in VectorCraft l'immagine si mette da File › Inserisci.
   syncInsert: () => void;
@@ -471,9 +468,6 @@ export function installControls(ctx: EditorContext): void {
   /// dietro) costava più della metà del tempo prima che la scelta si vedesse.
   let panelsHeld = 0;
   let panelsDue = false;
-  /// Il primo dei passi dei pannelli (`sidePanelSteps`) che dopo il gesto
-  /// non ha ancora avuto il suo compito: chi li porta subito fa solo quelli.
-  let panelsFrom = 0;
   /// L'albero aspetta il suo compito, dopo quello dei pannelli.
   let treeDue = false;
   let panelsFrame: number | null = null;
@@ -487,23 +481,8 @@ export function installControls(ctx: EditorContext): void {
     panelsTimer = null;
     treeTimer = null;
   };
-  /// Porta subito pannelli e albero alla scelta di adesso, se aspettano.
-  const flushPanels = (): void => {
-    cancelPanels();
-    const panels = panelsDue;
-    const tree = panels || treeDue;
-    treeDue = false;
-    panelsDue = false;
-    if (tree && !life.closed) readFirst(() => {
-      if (panels) for (const step of sidePanelSteps.slice(panelsFrom)) step();
-      syncTree();
-    });
-  };
-  ctx.flushPanels = flushPanels;
   const panelsAfterFrame = (): void => {
     panelsDue = true;
-    // Un gesto nuovo ricomincia dal primo passo.
-    panelsFrom = 0;
     // Un albero a metà (le voci pronte, la pagina no) ricomincia dopo il
     // fotogramma nuovo: il suo secondo compito rifarebbe tutto in uno, prima
     // che il gesto nuovo si veda.
@@ -545,15 +524,14 @@ export function installControls(ctx: EditorContext): void {
           }, 0);
         }, 0);
       };
-      // I passi dei pannelli, uno per compito; `panelsDue` resta vero fino
-      // all'ultimo, così `flushPanels` li rifà tutti se arriva nel mezzo.
+      // I passi dei pannelli, uno per compito. Il rilascio che arriva nel
+      // mezzo non li aspetta: ognuno resta breve, insieme passavano i 50 ms.
       const panels = (step: number): void => {
         panelsTimer = setTimeout(() => {
           panelsTimer = null;
           if (!panelsDue || life.closed) return;
           treeDue = true;
           readFirst(sidePanelSteps[step]!);
-          panelsFrom = step + 1;
           if (step + 1 < sidePanelSteps.length) {
             panels(step + 1);
             return;

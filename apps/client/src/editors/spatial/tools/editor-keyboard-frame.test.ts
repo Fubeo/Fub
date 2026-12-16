@@ -615,7 +615,7 @@ describe("l'albero degli oggetti", () => {
     expect(banco.editor.selection).toEqual(["o1a2b3c4d"]);
   });
 
-  it("premendo su un oggetto segue la scelta dopo il fotogramma, in un compito suo dopo quello dei pannelli; il rilascio lo porta subito (issue #588)", () => {
+  it("premendo su un oggetto segue la scelta dopo il fotogramma, in un compito suo dopo quello dei pannelli; il rilascio non lo aspetta (issue #588)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
     try {
       mount();
@@ -642,10 +642,11 @@ describe("l'albero degli oggetti", () => {
       press("pointerup");
       key("Escape");
       expect(row().getAttribute("aria-selected")).toBe("false");
-      // Rilasciato prima che i compiti partano, l'albero è già pari.
+      // Rilasciato prima che i compiti partano, il rilascio non li fa tutti
+      // insieme: nel disegno grande passavano i 50 ms. Seguono ognuno il suo.
       press("pointerdown");
       press("pointerup");
-      expect(row().getAttribute("aria-selected")).toBe("true");
+      expect(row().getAttribute("aria-selected")).toBe("false");
       vi.advanceTimersToNextFrame();
       vi.advanceTimersByTime(50);
       expect(row().getAttribute("aria-selected")).toBe("true");

@@ -81,7 +81,10 @@ si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima, e in
 compiti brevi, perché un tasto o un clic arrivato nel mezzo non aspetti: i
 pannelli in tre (la cornice e le descrizioni, le proprietà, la testa del
 Design), poi le voci dell'albero a fette di qualche millisecondo, poi la
-pagina dell'albero. Le voci di un livello non chiedono il livello
+pagina dell'albero. Lo stesso dopo un clic che sceglie: il rilascio non li
+fa tutti insieme, i compiti continuano dopo di lui. Con le stesse voci e
+un'altra scelta l'albero non rinumera le voci e non rifà le righe, se nessun
+gruppo si apre. Le voci di un livello non chiedono il livello
 all'indice, che non lo sceglie mai; la mappa degli id con cui l'indice trova
 gli oggetti dentro i gruppi si fa anche lei a fette, fra una voce e l'altra.
 L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
