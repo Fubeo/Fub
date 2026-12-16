@@ -615,7 +615,7 @@ describe("l'albero degli oggetti", () => {
     expect(banco.editor.selection).toEqual(["o1a2b3c4d"]);
   });
 
-  it("premendo su un oggetto segue la scelta dopo il fotogramma, in un compito suo dopo quello dei pannelli; il rilascio non lo aspetta (issue #588)", () => {
+  it("premendo su un oggetto segue la scelta dopo il fotogramma, in un compito suo dopo quello dei pannelli; il rilascio lo porta subito (issue #588)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
     try {
       mount();
@@ -642,11 +642,10 @@ describe("l'albero degli oggetti", () => {
       press("pointerup");
       key("Escape");
       expect(row().getAttribute("aria-selected")).toBe("false");
-      // Rilasciato prima che i compiti partano, il rilascio non li fa tutti
-      // insieme: nel disegno grande passavano i 50 ms. Seguono ognuno il suo.
+      // Rilasciato prima che i compiti partano, l'albero è già pari.
       press("pointerdown");
       press("pointerup");
-      expect(row().getAttribute("aria-selected")).toBe("false");
+      expect(row().getAttribute("aria-selected")).toBe("true");
       vi.advanceTimersToNextFrame();
       vi.advanceTimersByTime(50);
       expect(row().getAttribute("aria-selected")).toBe("true");
@@ -732,18 +731,14 @@ describe("l'albero degli oggetti", () => {
       vi.advanceTimersToNextFrame();
       // I tre compiti dei pannelli, poi una fetta per ogni 64 voci: il
       // livello e i suoi 301 oggetti in cinque, l'ultima con la loro presa,
-      // poi la pagina. Con quest'orologio ogni compito passa il lavoro che
-      // un fotogramma concede (`FRAME_WORK_MS`): il compito dopo aspetta il
-      // suo fotogramma, e un gesto arrivato nel mezzo si vede prima.
+      // poi la pagina.
       vi.advanceTimersToNextTimer();
-      // Ogni passo avanti è un compito, o il fotogramma che il compito dopo
-      // aspetta: otto compiti, otto fotogrammi.
-      let steps = 0;
-      while (count() !== "301 oggetti" && steps < 40) {
+      let tasks = 0;
+      while (count() !== "301 oggetti" && tasks < 20) {
         vi.advanceTimersToNextTimer();
-        steps++;
+        tasks++;
       }
-      expect(steps).toBe(16);
+      expect(tasks).toBe(8);
       expect(labels()[1]).toMatch(/^Tratto/);
       // Le voci fatte a fette sono quelle che si fanno in un colpo.
       const sliced = labels();

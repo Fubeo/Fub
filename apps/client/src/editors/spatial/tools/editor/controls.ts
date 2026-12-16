@@ -27,25 +27,6 @@ import { composingKey } from "../../../../kit/ime";
 /// millisecondi: sul runner della CI, lento il doppio, ne fa 16, e con le voci
 /// nello stesso compito l'ultima resta sotto i 50 di un compito lungo.
 const TREE_SLICE_MS = 8;
-/// Quanto lavoro rimandato (i passi dei pannelli, le fette dell'albero) la
-/// pagina fa di fila dopo un fotogramma prima di aspettare il fotogramma
-/// dopo. Una catena di compiti senza fotogrammi in mezzo tiene fermo il
-/// fotogramma del gesto che arriva nel mezzo: in Chromium fino a 100 ms,
-/// quando il disegno passa comunque davanti, anche se ogni compito è breve.
-const FRAME_WORK_MS = 10;
-
-/// Ciò che un lavoro rimandato aspetta: un fotogramma o un compito.
-interface Later {
-  frame: number | null;
-  timer: ReturnType<typeof setTimeout> | null;
-}
-const waiting = (wait: Later): boolean => wait.frame !== null || wait.timer !== null;
-const stop = (wait: Later): void => {
-  if (wait.frame !== null) cancelAnimationFrame(wait.frame);
-  if (wait.timer !== null) clearTimeout(wait.timer);
-  wait.frame = null;
-  wait.timer = null;
-};
 
 const NAME_CHAR = /[\p{L}\p{M}\p{N}_.:-]/u;
 
@@ -80,6 +61,9 @@ export interface ControlsContext {
   /// L'albero degli oggetti e le proprietà portati alla selezione: subito,
   /// o dopo il fotogramma dentro `panelsAfterPaint`.
   syncSelectionPanels: () => void;
+  /// Al rilascio: i pannelli rimandati dalla pressione, se aspettano ancora,
+  /// si aggiornano subito, così dopo il gesto mostrano già la scelta.
+  flushPanels: () => void;
   /// Mostra il pulsante delle immagini del vault nella colonna: non col motore del
   /// Completo, dove come in VectorCraft l'immagine si mette da File › Inserisci.
   syncInsert: () => void;
@@ -487,85 +471,98 @@ export function installControls(ctx: EditorContext): void {
   /// dietro) costava più della metà del tempo prima che la scelta si vedesse.
   let panelsHeld = 0;
   let panelsDue = false;
+  /// Il primo dei passi dei pannelli (`sidePanelSteps`) che dopo il gesto
+  /// non ha ancora avuto il suo compito: chi li porta subito fa solo quelli.
+  let panelsFrom = 0;
   /// L'albero aspetta il suo compito, dopo quello dei pannelli.
   let treeDue = false;
-  /// Il lavoro rimandato dei pannelli e quello dell'albero: il fotogramma o
-  /// il compito che ognuno aspetta.
-  const panelsLater: Later = { frame: null, timer: null };
-  const treeLater: Later = { frame: null, timer: null };
-  /// Quando è cominciato il lavoro rimandato dopo l'ultimo fotogramma.
-  let workFrom = -Infinity;
-  /// `run` nel suo compito: subito dopo questo finché il lavoro dal
-  /// fotogramma resta sotto `FRAME_WORK_MS`, poi dopo il fotogramma che
-  /// viene. Con `fresh` il compito è il primo dopo un fotogramma.
-  const later = (wait: Later, run: () => void, fresh = false): void => {
-    if (!fresh && performance.now() - workFrom >= FRAME_WORK_MS) {
-      wait.frame = requestAnimationFrame(() => {
-        wait.frame = null;
-        later(wait, run, true);
-      });
-      return;
-    }
-    wait.timer = setTimeout(() => {
-      wait.timer = null;
-      if (fresh) workFrom = performance.now();
-      run();
-    }, 0);
-  };
+  let panelsFrame: number | null = null;
+  let panelsTimer: ReturnType<typeof setTimeout> | null = null;
+  let treeTimer: ReturnType<typeof setTimeout> | null = null;
   const cancelPanels = (): void => {
-    stop(panelsLater);
-    stop(treeLater);
+    if (panelsFrame !== null) cancelAnimationFrame(panelsFrame);
+    if (panelsTimer !== null) clearTimeout(panelsTimer);
+    if (treeTimer !== null) clearTimeout(treeTimer);
+    panelsFrame = null;
+    panelsTimer = null;
+    treeTimer = null;
   };
-  /// L'albero in due: le voci, poi la pagina. Le voci si fanno a fette, un
-  /// compito per fetta (`buildTree`); l'ultima fetta e la loro presa stanno
-  /// nello stesso.
-  const entries = (): void => {
-    later(treeLater, () => {
-      if (!treeDue || life.closed) return;
-      if (!readFirst(() => ctx.buildTree(TREE_SLICE_MS))) {
-        entries();
-        return;
-      }
-      readFirst(() => ctx.prepareTree());
-      later(treeLater, () => {
-        if (!treeDue || life.closed) return;
-        treeDue = false;
-        readFirst(() => syncTree());
-      });
+  /// Porta subito pannelli e albero alla scelta di adesso, se aspettano.
+  const flushPanels = (): void => {
+    cancelPanels();
+    const panels = panelsDue;
+    const tree = panels || treeDue;
+    treeDue = false;
+    panelsDue = false;
+    if (tree && !life.closed) readFirst(() => {
+      if (panels) for (const step of sidePanelSteps.slice(panelsFrom)) step();
+      syncTree();
     });
   };
-  /// I passi dei pannelli, uno per compito: ognuno resta breve, insieme
-  /// passavano i 50 ms. Il rilascio che arriva nel mezzo non li aspetta.
-  const panels = (step: number, fresh = false): void => {
-    later(panelsLater, () => {
-      if (!panelsDue || life.closed) return;
-      treeDue = true;
-      readFirst(sidePanelSteps[step]!);
-      if (step + 1 < sidePanelSteps.length) {
-        panels(step + 1);
-        return;
-      }
-      panelsDue = false;
-      if (!waiting(treeLater)) entries();
-    }, fresh);
-  };
+  ctx.flushPanels = flushPanels;
   const panelsAfterFrame = (): void => {
     panelsDue = true;
+    // Un gesto nuovo ricomincia dal primo passo.
+    panelsFrom = 0;
     // Un albero a metà (le voci pronte, la pagina no) ricomincia dopo il
     // fotogramma nuovo: il suo secondo compito rifarebbe tutto in uno, prima
     // che il gesto nuovo si veda.
-    if (waiting(treeLater)) {
-      stop(treeLater);
+    if (treeTimer !== null) {
+      clearTimeout(treeTimer);
+      treeTimer = null;
       treeDue = false;
     }
-    // Così anche i pannelli: i passi già in coda, dopo il fotogramma del
-    // gesto di prima, ricominciano dopo quello del gesto nuovo. Il primo
-    // aspetta il fotogramma del gesto, dipinto: aggiornarli dentro la
-    // pressione, nel disegno grande, faceva aspettare tutto (issue #588).
-    stop(panelsLater);
-    panelsLater.frame = requestAnimationFrame(() => {
-      panelsLater.frame = null;
-      panels(0, true);
+    // Così anche i pannelli: il loro compito già in coda, dopo il fotogramma
+    // del gesto di prima, aspetta quello del gesto nuovo.
+    if (panelsTimer !== null) {
+      clearTimeout(panelsTimer);
+      panelsTimer = null;
+    }
+    if (panelsFrame !== null) return;
+    // Il `setTimeout` dentro il fotogramma parte dopo che il fotogramma è
+    // dipinto. Pannelli e albero vanno in due compiti: nel disegno grande
+    // insieme superavano i 50 ms, e un tasto o un clic arrivato nel mezzo
+    // aspettava tutto (issue #588).
+    panelsFrame = requestAnimationFrame(() => {
+      panelsFrame = null;
+      // L'albero a sua volta in due: le voci, poi la pagina. Le voci si
+      // fanno a fette, un compito per fetta (`buildTree`); l'ultima fetta e
+      // la loro presa stanno nello stesso.
+      const entries = (): void => {
+        treeTimer = setTimeout(() => {
+          treeTimer = null;
+          if (!treeDue || life.closed) return;
+          if (!readFirst(() => ctx.buildTree(TREE_SLICE_MS))) {
+            entries();
+            return;
+          }
+          readFirst(() => ctx.prepareTree());
+          treeTimer = setTimeout(() => {
+            treeTimer = null;
+            if (!treeDue || life.closed) return;
+            treeDue = false;
+            readFirst(() => syncTree());
+          }, 0);
+        }, 0);
+      };
+      // I passi dei pannelli, uno per compito; `panelsDue` resta vero fino
+      // all'ultimo, così `flushPanels` li rifà tutti se arriva nel mezzo.
+      const panels = (step: number): void => {
+        panelsTimer = setTimeout(() => {
+          panelsTimer = null;
+          if (!panelsDue || life.closed) return;
+          treeDue = true;
+          readFirst(sidePanelSteps[step]!);
+          panelsFrom = step + 1;
+          if (step + 1 < sidePanelSteps.length) {
+            panels(step + 1);
+            return;
+          }
+          panelsDue = false;
+          if (treeTimer === null) entries();
+        }, 0);
+      };
+      panels(0);
     });
   };
   life.add(cancelPanels);

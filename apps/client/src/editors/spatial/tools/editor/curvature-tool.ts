@@ -568,6 +568,7 @@ export function installCurvatureTool(ctx: EditorContext): void {
           return;
         }
         case "select":
+          ctx.flushPanels();
           selectEnd(g, stroke.timeStamp);
           return;
         case "erase":
