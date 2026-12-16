@@ -43,6 +43,10 @@ name = "corpus"
 path = "tests/corpus.rs"
 
 [[test]]
+name = "motore"
+path = "tests/motore.rs"
+
+[[test]]
 name = "graft"
 path = "tests/graft.rs"
 
