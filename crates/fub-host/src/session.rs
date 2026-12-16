@@ -112,7 +112,7 @@ pub struct Host {
     /// Il filo verso fuori che ogni workspace montato riceve: `ureq` di serie
     /// quando il binario ha `http-client`, nessuno altrimenti.
     network: Option<Arc<dyn HostNetwork>>,
-    clock: Arc<dyn fub_kernel::time::Clock>,
+    pub(crate) clock: Arc<dyn fub_kernel::time::Clock>,
     sink: Option<Arc<dyn EventSink>>,
     os_trash: Arc<dyn OsTrashBackend>,
     startup_source: Option<Arc<dyn StartupSource>>,
