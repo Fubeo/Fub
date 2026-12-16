@@ -88,7 +88,7 @@ describe("i guasti della pagina", () => {
     expect(page.sent).toHaveLength(PAGE_FAULTS_PER_MINUTE);
     at = 60_000;
     window.dispatchEvent(exception("dopo un minuto"));
-    expect(page.sent.at(-1)?.message).toBe("dopo un minuto");
+    expect(page.sent[page.sent.length - 1]?.message).toBe("dopo un minuto");
   });
 
   it("una consegna che fallisce non diventa un altro guasto", async () => {
