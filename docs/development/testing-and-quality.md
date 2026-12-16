@@ -299,8 +299,7 @@ Scene, baseline, soglie, palco e banco dell'accessibilità stanno in
 
 ## Runtime WASM
 
-Un test reale costruisce i componenti in `esempi/`; in una corsa di nextest
-ogni variante si compila una volta (`fub-wasm-host/tests/common`). Le classi minime sono:
+Un test reale costruisce i componenti in `esempi/`, una volta per variante in ogni corsa di nextest. Le classi minime sono:
 
 | Classe | Proprietà |
 |---|---|
