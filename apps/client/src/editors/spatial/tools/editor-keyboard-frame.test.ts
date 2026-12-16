@@ -732,14 +732,18 @@ describe("l'albero degli oggetti", () => {
       vi.advanceTimersToNextFrame();
       // I tre compiti dei pannelli, poi una fetta per ogni 64 voci: il
       // livello e i suoi 301 oggetti in cinque, l'ultima con la loro presa,
-      // poi la pagina.
+      // poi la pagina. Con quest'orologio ogni compito passa il lavoro che
+      // un fotogramma concede (`FRAME_WORK_MS`): il compito dopo aspetta il
+      // suo fotogramma, e un gesto arrivato nel mezzo si vede prima.
       vi.advanceTimersToNextTimer();
-      let tasks = 0;
-      while (count() !== "301 oggetti" && tasks < 20) {
+      // Ogni passo avanti è un compito, o il fotogramma che il compito dopo
+      // aspetta: otto compiti, otto fotogrammi.
+      let steps = 0;
+      while (count() !== "301 oggetti" && steps < 40) {
         vi.advanceTimersToNextTimer();
-        tasks++;
+        steps++;
       }
-      expect(tasks).toBe(8);
+      expect(steps).toBe(16);
       expect(labels()[1]).toMatch(/^Tratto/);
       // Le voci fatte a fette sono quelle che si fanno in un colpo.
       const sliced = labels();
