@@ -30,7 +30,7 @@ La cartella viene scelta in ordine:
 | `view-state.json` | autorevole locale | 1 | stato delle view di questa macchina |
 | `themes/<id>/manifest.json` | installato | manifest | identità e compatibilità del tema; `extends`, `fonts` e `icons` facoltativi |
 | `themes/<id>/` | installato | per tema | fogli (`sheet-light.css`, `sheet-dark.css`), `skin.css` e asset; con `extends` i fogli sono facoltativi (vedi [Temi installati](permissions-and-security.md#temi-installati)) |
-| `logs/fub.log` | diagnostica | n/a | log del processo |
+| `logs/fub.log` | diagnostica | n/a | log del processo, con i guasti della pagina non raccolti (target `fub.client`, impostazione `log.client-errors`) |
 | `wasm-plugins/inventory.json` | autorevole | 1 | componenti installati e scelte della macchina |
 | `wasm-plugins/components/<installation>-<sha256>.wasm` | installato | componente | eseguibile verificato |
 | `installed-limited.json` | autorevole | n/a | avvio limitato dei componenti installati |

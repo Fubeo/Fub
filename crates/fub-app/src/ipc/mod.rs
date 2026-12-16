@@ -144,6 +144,7 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         close_demo,
         reset_demo,
         startup_diagnostics,
+        log_client_fault,
         support_preview,
         support_export,
         config_health,

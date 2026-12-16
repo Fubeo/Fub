@@ -210,6 +210,7 @@ pub fn core_settings() -> Vec<SettingSpec> {
     settings.push(log_level_spec());
     settings.push(log_verbose_spec());
     settings.push(perf_probe_spec());
+    settings.push(log_client_errors_spec());
     settings.push(developer_mode_spec());
     settings.push(developer_theme_folder_spec());
     #[cfg(feature = "http-client")]
@@ -1043,6 +1044,18 @@ pub(super) fn perf_probe_spec() -> SettingSpec {
         SettingKind::Toggle { default: false },
     )
     .describing(Text::key(C_PERF_PROBE_DESC))
+    .grouped(Text::key(C_GROUP_DIAGNOSTICS))
+    .for_machine()
+}
+
+/// I guasti della pagina nel log come [`SettingSpec`]: vedi [`LOG_CLIENT_ERRORS`].
+pub(super) fn log_client_errors_spec() -> SettingSpec {
+    SettingSpec::new(
+        LOG_CLIENT_ERRORS,
+        Text::key(C_LOG_CLIENT_ERRORS),
+        SettingKind::Toggle { default: true },
+    )
+    .describing(Text::key(C_LOG_CLIENT_ERRORS_DESC))
     .grouped(Text::key(C_GROUP_DIAGNOSTICS))
     .for_machine()
 }

@@ -49,6 +49,21 @@ pub(crate) fn startup_diagnostics(
     support::startup_diagnostics(host, vault)
 }
 
+// Un guasto della pagina che nessuno ha raccolto va nel log di questa
+// macchina (`fub_host::client_faults`: le regole, il tetto e l'interruttore
+// stanno nell'host). Scrivere una riga tocca il file del log: fuori dal thread
+// principale, senza corsia, perché due righe non hanno un ordine da tenere.
+#[tauri::command]
+pub(crate) async fn log_client_fault(
+    app: AppHandle,
+    fault: fub_host::client_faults::ClientFault,
+) -> Result<fub_host::client_faults::ClientFaultOutcome, PluginError> {
+    host_read(app, "client fault", move |host| {
+        host.log_client_fault(fault)
+    })
+    .await
+}
+
 // La schermata di supporto legge e scrive i dati che la corsia dell'indice
 // scrive: l'anteprima conta le impostazioni e i vault conosciuti, l'export
 // rifiuta una destinazione dentro un vault aperto o conosciuto, la salute e
