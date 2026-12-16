@@ -659,9 +659,15 @@ jobs:
   # Il banco visivo non guarda `riuso`: dopo un commit di baseline è proprio
   # lui la prova che resta da fare.
   visual:
-    name: banco visivo (scene uguali alle baseline)
+    # Una luce per job, in parallelo: ognuno fa metà delle foto e carica il
+    # suo artefatto, che il robot delle baseline legge luce per luce.
+    name: banco visivo (scene uguali alle baseline, ${{ matrix.light }})
     needs: changes
     if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        light: [dark, light]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -687,7 +693,7 @@ jobs:
         working-directory: apps/client
       - name: le scene restano uguali alle baseline del runner
         id: bench_verify
-        run: npm run bench:verify -- --workers=4
+        run: npm run bench:verify -- --workers=4 --light=${{ matrix.light }}
         working-directory: apps/client
       # Anche con il job verde, se una foto è stata ripresa al secondo scatto
       # (`instabili.json`): così si vede quale scena va resa stabile. E se una
@@ -697,12 +703,14 @@ jobs:
         if: ${{ always() && (steps.bench_verify.outcome == 'failure' || hashFiles('apps/client/bench/.output/instabili.json') != '' || hashFiles('apps/client/bench/.output/sottosoglia.json') != '') }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: banco-visivo-${{ github.sha }}
+          name: banco-visivo-${{ github.sha }}-${{ matrix.light }}
           path: apps/client/bench/.output/
           include-hidden-files: true
       # Lo strato d'avvio copre la finestra prima di ogni modulo, nelle due
-      # luci e sul telefono: senza questa guardia il lampo bianco torna.
+      # luci e sul telefono: senza questa guardia il lampo bianco torna. Prova
+      # le due luci da sé, quindi gira in un job solo.
       - name: niente lampo all'avvio
+        if: matrix.light == 'dark'
         run: npm run bench:lampo
         working-directory: apps/client
 

@@ -304,6 +304,17 @@ def leggi_banco(testo):
             "uguali": int(tot.group(1)) if tot else None, "totale": int(tot.group(2)) if tot else None}
 
 
+def somma_banco(a, b):
+    """Il banco di più job (uno per luce) come uno solo."""
+    if a is None:
+        return b
+    tot = lambda k: None if a[k] is None or b[k] is None else a[k] + b[k]
+    return {"rosse": sorted(set(a["rosse"]) | set(b["rosse"])),
+            "sotto": [list(x) for x in sorted({tuple(x) for x in a["sotto"] + b["sotto"]})],
+            "secondi": sorted(set(a["secondi"]) | set(b["secondi"])),
+            "uguali": tot("uguali"), "totale": tot("totale")}
+
+
 def leggi_a11y(testo):
     """Il riassunto di un job di contrasto e tastiera: le scene pulite e le rosse."""
     tot = re.search(r"(\d+)/(\d+) scene pulite", testo)
@@ -339,14 +350,15 @@ def raccogli_qualita(cur, limite=12):
         if not banco and not a11y:
             continue
         rec = {"t": c["t"], "id": c["id"], "sha": c["sha"], "banco": None, "a11y": []}
-        for j in banco[:1] + a11y:
+        for j in banco + a11y:
             limite -= 1
             r = subprocess.run(["gh", "api", f'repos/{{owner}}/{{repo}}/actions/jobs/{j["i"]}/logs'],
                                cwd=REPO, capture_output=True, text=True, timeout=120)
             if r.returncode != 0:
                 continue
             if j in banco:
-                rec["banco"] = leggi_banco(r.stdout)
+                # Un job per luce: le foto si sommano.
+                rec["banco"] = somma_banco(rec["banco"], leggi_banco(r.stdout))
             else:
                 rec["a11y"].append({"job": j["n"], **leggi_a11y(r.stdout)})
         aggiungi("qualita", rec)
