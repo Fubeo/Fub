@@ -1,6 +1,7 @@
 #!/bin/bash
 # installa.sh [ref]: copia gli strumenti in ${FUB_STRUMENTI_DIR:-~/.cache/fub-strumenti}
-# (la cartella che CLAUDE_DEVICE.md nomina). Senza ref prende questa cartella;
+# (la cartella che CLAUDE_DEVICE.md nomina) e collega il comando unico `fub`
+# in ~/.local/bin, se è nel PATH. Senza ref prende questa cartella;
 # con un ref (es. origin/main) li prende da quel commit, senza checkout.
 # Scrive ~/.config/fub-strumenti.conf solo se manca, con i valori da
 # riempire. I ganci di Claude Code (hook-*.sh) non li tocca: dice solo se la
@@ -27,7 +28,15 @@ for f in "$src"/*.sh "$src"/*.cjs "$src"/*.txt "$src"/*.py; do
   cp "$f" "$dest/.$b.nuovo" && mv -f "$dest/.$b.nuovo" "$dest/$b"; n=$((n + 1))
 done
 chmod +x "$dest"/*.sh
+# Gli strumenti tolti dal repo, perché una copia vecchia non resti a portata.
+for b in aspetta.sh rilettura.sh; do [ -e "$src/$b" ] || rm -f "$dest/$b"; done
 echo "installati $n file in $dest"
+# Il comando unico `fub`, nella cartella dei comandi dell'utente se è nel PATH.
+bin=$HOME/.local/bin
+if [ -d "$bin" ] && [[ ":$PATH:" == *":$bin:"* ]]; then
+  if [ ! -e "$bin/fub" ] || [ -L "$bin/fub" ]; then ln -sfn "$dest/fub.sh" "$bin/fub"; echo "fub -> $dest/fub.sh"
+  else echo "$bin/fub c'è già e non è un collegamento: lo lascio, fub si chiama $dest/fub.sh"; fi
+else echo "$bin non è nel PATH: fub si chiama $dest/fub.sh"; fi
 if [ ! -f "$conf" ]; then
   repo=$(dirname "$(git -C "$src" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo /percorso/di/Fub/.git)")
   mkdir -p "$(dirname "$conf")"
