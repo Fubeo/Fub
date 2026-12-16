@@ -152,6 +152,13 @@ enum Reason {
     /// anche dove finisce il testo: se finisse in `write_document`, la ragione
     /// sarebbe falsa.
     ANewDocument,
+    /// **Il banco di prova.** `fub-testkit` sta soltanto nei `[dev-dependencies]`
+    /// (il grafo di `docs/architecture/overview.md` lo disegna con le frecce
+    /// tratteggiate, e `dependency_invariant.rs` lo confronta con Cargo): il suo
+    /// fuzz scrive il modello di un testo casuale due volte e confronta le due
+    /// stringhe in memoria. Nessun file, nessun `HostApi`: il testo non va da
+    /// nessuna parte.
+    TheTestKit,
 }
 
 // ---------------------------------------------------------------------------
@@ -249,6 +256,14 @@ const ALLOWLIST: &[(&str, &str, usize, Reason)] = &[
         ".serialize",
         1,
         Reason::AnotherSerialize,
+    ),
+    (
+        // Il fuzz del Markdown e dei formati: scrive, rilegge e riscrive in
+        // memoria per vedere che due giri danno lo stesso testo.
+        "crates/fub-testkit/src/fuzz.rs",
+        ".serialize",
+        2,
+        Reason::TheTestKit,
     ),
 ];
 
