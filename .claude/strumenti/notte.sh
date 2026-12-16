@@ -354,7 +354,23 @@ def piatto(nome, r):
                         out[f"{p}/{corsa}.{k}.{q}"] = v[q]
         return out
 
-    via = re.compile(r"config|environment|sample|limit|budget|threshold|soglia", re.I)
+    if os.path.basename(nome) == "interazione":
+        # Una voce per prova: la battuta e il cursore (mediana e novantesimo),
+        # i tempi della palette, dell'apertura e dell'impaginazione.
+        for x in r.get("report") or []:
+            p = f"{nome}/{x.get('id')}"
+            for parte, nomi in (("type", "battuta"), ("move", "cursore")):
+                for q in ("median", "p90"):
+                    if numero((x.get(parte) or {}).get(q)):
+                        out[f"{p}/{nomi}.{q}"] = x[parte][q]
+            for k in ("first", "settled", "visible", "longest", "render", "final", "underEyes"):
+                if numero(x.get(k)):
+                    out[f"{p}/{k}"] = x[k]
+        return out
+
+    # Fuori: la configurazione, i campioni, le soglie, la durata del banco e
+    # la sua prova di sé (il compito lungo che pianta per vedere se lo vede).
+    via = re.compile(r"config|environment|sample|limit|budget|threshold|soglia|^total|selfTest", re.I)
     tempo = re.compile(r"(Ms|_ms|p50|p75|p90|p95|p99|median|mediana)$")
 
     def giu(x, path):
