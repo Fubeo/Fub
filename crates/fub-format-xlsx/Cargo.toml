@@ -29,6 +29,8 @@ zip = { workspace = true }
 [dev-dependencies]
 cfb = { workspace = true }
 fub-sdk = { workspace = true }
+# Le prove con file casuali (`fub_testkit::fuzz`).
+fub-testkit = { workspace = true }
 
 [[test]]
 name = "tutti"

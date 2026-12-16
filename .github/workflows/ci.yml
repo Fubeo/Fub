@@ -41,6 +41,9 @@ env:
   # settimanale e per chi li chiede a mano, quando serve una prova a fondo.
   FUB_FUZZ_CASI: ${{ (github.event_name == 'schedule' || inputs.fuzz_completo) && '20000' || '2000' }}
   FUB_FUZZ_TRASFERIMENTO: ${{ (github.event_name == 'schedule' || inputs.fuzz_completo) && '20000' || '2000' }}
+  # Le prove con file casuali dei formati (`fub_testkit::fuzz`): ognuna ha il
+  # suo numero di casi, che la corsa settimanale moltiplica per dieci.
+  FUB_FUZZ_FATTORE: ${{ (github.event_name == 'schedule' || inputs.fuzz_completo) && '10' || '1' }}
 
 jobs:
   # Una PR in bozza è lavoro in corso: riceve la CI corta (Linux, niente
