@@ -79,9 +79,14 @@ describe("la testa del Design senza niente di scelto", () => {
     expect(text).toContain('stroke="#0072b2"');
     // Il bloccato resta com'era.
     expect(text).toMatch(/id="oe"[^>]*fill="#d55e00"/);
-    expect(testa().querySelectorAll(".draw-design-testa-crow")).toHaveLength(2);
+    // I colori usati seguono il disegno: il vermiglio resta solo sul bloccato.
+    const used = (): string[] => [...testa().querySelectorAll<HTMLElement>(".draw-design-testa-crow")].map((row) => `${row.querySelector("code")!.textContent} ${row.querySelector("span")!.textContent}`);
+    expect(used()).toEqual(["#0072b2 4 riempimenti · 1 contorno", "#d55e00 1 riempimento"]);
     editor.undo();
     expect(editor.engine.text).toMatch(/id="oa"[^>]*fill="#d55e00"/);
+    // Annulla sceglie ciò che rimette: senza scelta il foglio torna.
+    editor.select([]);
+    expect(used()).toEqual(["#d55e00 3 riempimenti · 1 contorno", "#0072b2 2 riempimenti"]);
   });
 
   it("le comodità si aprono e si chiudono, e il fuoco resta sul pulsante", () => {
