@@ -1204,7 +1204,7 @@ async function inspectModeMenu(page) {
     };
   });
   const issue = (reason) => ({ source: "browser", rule: "mode-menu", where: ".pane.focus .mode-btn", reason });
-  const settled = (want) => page.waitForFunction(
+  const reached = (want, timeout) => page.waitForFunction(
     (open) => {
       const button = document.querySelector(".pane.focus .mode-btn");
       const menu = document.getElementById("context-menu");
@@ -1212,8 +1212,20 @@ async function inspectModeMenu(page) {
       return (button?.getAttribute("aria-expanded") === "true") === open && shown === open;
     },
     want,
-    { timeout: 2_000 },
+    { timeout },
   ).then(() => true, () => false);
+  // Due secondi bastano sempre in locale; sul server di GitHub, con le scene
+  // da migliaia di celle e due parti in parallelo su quattro core, il menu si
+  // è aperto (e chiuso) a volte più tardi. Un menu che risponde tardi non è
+  // un difetto della tastiera: si segnala con ⚠ e la prova va avanti; resta
+  // rosso solo un menu che in dieci secondi non risponde affatto.
+  const settled = async (want) => {
+    if (await reached(want, 2_000)) return true;
+    const started = Date.now();
+    if (!(await reached(want, 8_000))) return false;
+    console.error(`⚠ mode-menu: il menu delle modalità si è ${want ? "aperto" : "chiuso"} dopo ${2_000 + Date.now() - started} ms`);
+    return true;
+  };
 
   let now = await read();
   if (!now.present) return [];
