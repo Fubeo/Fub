@@ -97,6 +97,14 @@ cargo nextest run -p <crate> -E 'binary(tutti) & test(/^<file>::/)'  # lo stesso
 cargo test -p <crate> --lib <modulo>::  # i test unitari di un modulo
 ```
 
+Nei crate con molti file di prova (`autotests = false` nel manifest) le prove
+d'integrazione sono moduli di un eseguibile solo, `tests/tutti.rs`
+([ADR 0256](../decisions/0256-prove-riunite-per-crate.md)): un file nuovo di
+`tests/` va nominato lì con `mod <file>;`, oppure ha un suo `[[test]]` se tocca
+lo stato del processo (variabili d'ambiente, cartella corrente, hook dei
+panic, allocatore). `check-test-binari.mjs` segnala il file che nessuno
+compila.
+
 ### Frontend
 
 ```bash
