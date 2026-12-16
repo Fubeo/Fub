@@ -286,7 +286,11 @@ Una mappa i cui pezzi attendono tutti è verde e lo dice («attendono …»), no
 «nessun pezzo confrontato».
 
 L'accessibilità verifica la pagina resa, non soltanto una tabella teorica di
-colori. La carta dei fogli è uno pseudo-elemento, che axe non sa leggere dietro
+colori. In CI ogni luce gira in due job, una scena ogni due (`-- --parte=k/2`); il
+job `contrasto e tastiera (dark|light)` riunisce le due parti
+(`bench/a11y-riunisci.mjs`) ed è verde solo se ci sono tutte e due, verdi, e
+se ogni voce del debito di contrasto dichiarato (`bench/a11y-debito.mjs`) si
+vede ancora in una: una voce che non si vede più è riparata e si toglie. La carta dei fogli è uno pseudo-elemento, che axe non sa leggere dietro
 il testo: per la sola misura, a scena ferma, il banco la porta sui fratelli che
 le stanno sopra, col suo colore, e il contrasto del testo sul foglio diventa un
 esito invece di un «da verificare».
