@@ -581,6 +581,12 @@ pub const LOG_VERBOSE: &str = "log.verbose";
 /// niente esce dall'app.
 pub const PERF_PROBE: &str = "perf.probe";
 
+/// I guasti della pagina nel log ([`crate::client_faults`]): le eccezioni e i
+/// rifiuti che nessuno ha raccolto nella WebView. Di **macchina** come il log,
+/// e accesa di serie: le righe restano nel file di log di questo computer, e
+/// senza di loro il giorno che un pannello resta vuoto il log non sa perché.
+pub const LOG_CLIENT_ERRORS: &str = "log.client-errors";
+
 /// La modalità sviluppatore: apre a chi scrive un tema i gesti che un tema
 /// finito non chiede, a cominciare da «Installa da cartella…». Di **macchina**
 /// (è uno strumento di questo PC, non una preferenza su un vault), spenta di

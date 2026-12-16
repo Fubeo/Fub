@@ -6,7 +6,7 @@
 # davvero non si può senza danno si aggiunge (o si alza) la sua riga a mano,
 # col motivo in coda: `<righe> <percorso> # perché`, e lo si dice nella PR.
 2889 apps/client/bench/grid-gestures.mjs
-2153 apps/client/bench/webview/run.mjs
+2150 apps/client/bench/webview/run.mjs
 2603 apps/client/src/editors/base/surface.ts
 2182 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
@@ -35,7 +35,7 @@
 1749 apps/client/src/tabella/frame/frame.ts
 1526 apps/client/src/theme/scrittoio/skin/draw.css
 1854 apps/client/src/theme/scrittoio/skin/export.css
-1708 apps/client/src/theme/scrittoio/skin/kit.css
+1704 apps/client/src/theme/scrittoio/skin/kit.css
 1757 apps/client/src/ui/menu.test.ts
 1551 apps/client/src/ui/menu.ts
 1577 apps/client/src/ui/mermaid.ts
@@ -46,7 +46,7 @@
 1677 crates/fub-abi/tests/wit_additivity.rs
 1598 crates/fub-app/src/resources.rs
 1699 crates/fub-app/tests/lean_ipc.rs
-1651 crates/fub-app/tests/ts_mirror_app.rs
+1579 crates/fub-app/tests/ts_mirror_app.rs
 1551 crates/fub-canvas-core/src/ink.rs
 1554 crates/fub-canvas-core/src/ops.rs
 2031 crates/fub-canvas-core/src/spec.rs
@@ -79,7 +79,6 @@
 1576 crates/fub-host/src/automation.rs
 2142 crates/fub-host/src/legacy_tests/read_model_lock.rs
 1540 crates/fub-host/src/registry.rs
-1577 crates/fub-host/src/settings/catalog.rs
 1549 crates/fub-host/src/support.rs
 1645 crates/fub-kernel/src/entries.rs
 1817 crates/fub-kernel/src/storage/rooted.rs

@@ -181,6 +181,9 @@ pub struct Host {
     /// **I disegni aperti nel motore del disegno**, per vault
     /// ([`crate::drawing`]): la chiusura di un vault chiude i suoi.
     pub(crate) drawings: crate::drawing::Drawings,
+    /// Il conto del minuto dei guasti della pagina scritti nel log
+    /// ([`crate::client_faults`]).
+    pub(crate) client_faults: crate::client_faults::ClientFaults,
     /// **La cartella di tema controllata** ([`Host::check_theme_folder`]): il
     /// path che la finestra di scelta nativa ha dato e l'impronta dei byte
     /// letti. È il permesso, che vale una volta, di installarla
@@ -310,6 +313,7 @@ impl Host {
             levels: Arc::new(fub_kernel::log::Levels::default()),
             writers: Mutex::new(BTreeMap::new()),
             drawings: crate::drawing::Drawings::default(),
+            client_faults: Default::default(),
         }
     }
 
