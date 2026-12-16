@@ -25,7 +25,9 @@ function fmt(n: number): number {
   return +n.toFixed(2);
 }
 
-function tintColor(state: PdfViewState, color: string): string {
+/// Il colore `color` come sta sulla carta di `state`: di notte la carta e
+/// l'inchiostro nero di serie si scambiano.
+export function tintColor(state: PdfViewState, color: string): string {
   if (color === "carta") {
     return state.tone.night ? "#1b1d1c" : "#ffffff";
   }

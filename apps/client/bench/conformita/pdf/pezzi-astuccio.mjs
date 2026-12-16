@@ -7,7 +7,7 @@ const V = "pdf-modifica";
 const POP = "pdf-astuccio-pop";
 const FERMO = '.pdk-b:not([aria-pressed="true"]):not([aria-expanded="true"]):not(:disabled)';
 
-export const PEZZI = attende("T19", [
+export const PEZZI = [
   pezzo("astuccio.barra", V, ".pdk", ["bottom", "gap", "padding", "border-radius", "background", "box-shadow", "color"]),
   pezzo("astuccio.gruppo", V, ".pdk-g", ["gap"]),
   pezzo("astuccio.maniglia", V, ".pdk-grip", ["width", "height", "border-radius", "cursor"]),
@@ -29,11 +29,11 @@ export const PEZZI = attende("T19", [
   pezzo("astuccio.spessore", POP, '.pdk-s:not([aria-pressed="true"])', ["width", "height", "border-radius", "color"]),
   pezzo("astuccio.spessore-linea", POP, ".pdk-s i", ["width", "border-radius"]),
   pezzo("astuccio.spessore-scelto", POP, '.pdk-s[aria-pressed="true"]', ["color", "background"]),
-]);
+];
 
 /// L'astuccio entra in Modifica (`pdkEnter`, molla `soft`) e la finestrella
 /// di una penna si posa sopra il suo bottone (`pdkPlace`, molla `snap`).
-export const ANIMAZIONI = attende("T19", [
+export const ANIMAZIONI = [
   entrata({
     id: "astuccio.entra",
     prepara: fuoco,
@@ -41,7 +41,9 @@ export const ANIMAZIONI = attende("T19", [
     compare: ".pdk",
     elementi: [["barra", ".pdk"]],
   }),
-  entrata({
+  // La finestrella della penna del prototipo ha in fondo le penne salvate (T20): finché non ci
+  // sono nell'app è più bassa, e la molla parte da 0,9 px più in alto.
+  ...attende("T20", [entrata({
     id: "astuccio.finestrella",
     prepara: async (page, r) => {
       await modifica(page, r);
@@ -51,5 +53,5 @@ export const ANIMAZIONI = attende("T19", [
     gesto: (page, r) => premi(page, `${r} .pdk [data-pdk="pen"]`),
     compare: ".pdk-pop",
     elementi: [["finestrella", ".pdk-pop"]],
-  }),
-]);
+  })]),
+];
