@@ -1,5 +1,5 @@
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { foldNodeProp, type Language } from "@codemirror/language";
+import { foldNodeProp, type Language, type LanguageSupport } from "@codemirror/language";
 
 /// La definizione di una nota a piè di pagina, con la regola di comrak:
 /// `[^etichetta]:` in testa al blocco, un'etichetta senza spazi e gli spazi
@@ -82,9 +82,21 @@ const foldWhereUseful: MarkdownConfig = {
   })],
 };
 
-/// La grammatica Markdown della shell: quella di CodeMirror con le
-/// definizioni di nota. Editor, Lettura e widget leggono lo stesso albero.
-export const markdownGrammar: Language = markdown({
-  base: markdownLanguage,
-  extensions: [footnoteDefinitions, foldWhereUseful],
-}).language;
+type CodeLanguages = NonNullable<Parameters<typeof markdown>[0]>["codeLanguages"];
+
+/// Il Markdown della shell per un editor: la grammatica di CodeMirror con le
+/// definizioni di nota e, se dati, i linguaggi dei blocchi di codice.
+///
+/// Si parte sempre da `markdownLanguage`, mai da `markdownGrammar`: ogni
+/// `markdown()` avvolge il parser in un'analisi mista (HTML e codice), e
+/// l'analisi mista ripercorre tutto l'albero a ogni ripresa. Partire da
+/// `markdownGrammar` ne metteva due una sull'altra, cioè due giri dell'albero
+/// a ogni tasto (su una nota di 7.000 righe 1,4 ms invece di 1,0 per tasto).
+export function markdownSupport(codeLanguages?: CodeLanguages): LanguageSupport {
+  return markdown({ base: markdownLanguage, extensions: [footnoteDefinitions, foldWhereUseful], codeLanguages });
+}
+
+/// La grammatica Markdown della shell, per chi analizza un testo fuori
+/// dall'editor (Lettura, widget): lo stesso albero dell'editor, senza i
+/// linguaggi dei blocchi di codice.
+export const markdownGrammar: Language = markdownSupport().language;
