@@ -75,4 +75,57 @@ describe("kit/pen-case", () => {
     life.close();
     expect(stage.querySelector(".pdk")).toBeNull();
   });
+
+  it("sotto la punta della penna e dell'evidenziatore c'è il segno del loro colore, e cambia con lui", () => {
+    const stage = document.createElement("div");
+    document.body.append(stage);
+    const life = openLifetime();
+    let pen = "#1c1f1e";
+    const pc = mountPenCase({
+      stage,
+      text: penCaseText(),
+      read: () => ({
+        tool: "pen",
+        nav: "hand",
+        shape: "rect",
+        side: "basso",
+        penKind: "fountain",
+        color: pen,
+        width: 1.25,
+        group: "pen",
+        canUndo: false,
+        canRedo: false,
+        writable: true,
+        trace: { pen, hi: "#ffe45c" },
+      }),
+      onTool: () => {},
+      onSide: () => {},
+      onPenKind: () => {},
+      onColor: () => {},
+      onWidth: () => {},
+      onUndo: () => {},
+      onRedo: () => {},
+      life,
+    });
+    pc.show(true);
+    pc.paint();
+    const penTrace = stage.querySelector<SVGSVGElement>('[data-pdk="pen"] .pdk-tr');
+    const hiTrace = stage.querySelector<SVGSVGElement>('[data-pdk="hi"] .pdk-tr');
+    expect(penTrace?.dataset.k).toBe("pen");
+    expect(penTrace?.dataset.pen).toBe("fountain");
+    expect(penTrace?.style.getPropertyValue("--c")).toBe("#1c1f1e");
+    expect(penTrace?.getAttribute("aria-hidden")).toBe("true");
+    expect(hiTrace?.dataset.k).toBe("hi");
+    expect(hiTrace?.style.getPropertyValue("--c")).toBe("#ffe45c");
+    // Il segno viene prima della figura, così la regola `.pdk-tr ~ .ico` la alza.
+    expect(penTrace?.nextElementSibling?.tagName.toLowerCase()).toBe("svg");
+    // Le altre punte non ne hanno.
+    expect(stage.querySelector('[data-pdk="eraser"] .pdk-tr')).toBeNull();
+
+    pen = "#d2332b";
+    pc.paint();
+    expect(stage.querySelectorAll('[data-pdk="pen"] .pdk-tr')).toHaveLength(1);
+    expect(stage.querySelector<SVGSVGElement>('[data-pdk="pen"] .pdk-tr')?.style.getPropertyValue("--c")).toBe("#d2332b");
+    life.close();
+  });
 });

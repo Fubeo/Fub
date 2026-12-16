@@ -6,7 +6,9 @@ pagina e il banco dell'accessibilità. I comandi sono nella tabella dei
 sta in [le baseline dal runner](testing-and-quality.md#le-baseline-dal-runner).
 
 Il banco visuale usa scene deterministiche e baseline del runner Linux. In caso
-di differenza, la CI conserva immagini attuali, diff e foglio di contatto.
+di differenza, la CI conserva immagini attuali, diff e foglio di contatto. In
+CI le due luci sono due job paralleli (`bench:verify -- --light=dark|light`),
+ognuno col suo artefatto `banco-visivo-<sha>-<luce>`.
 
 I banchi che aprono il server di Vite partono sulla porta 1431, o su quella di
 `FUB_BENCH_PORT`; `bench:conformita`, `bench:animazioni`, `bench:motion` e
@@ -138,7 +140,7 @@ l'aspetto nativo. Poi rilascia il modulo e, ad avvio finito, verifica che non
 restino `.avvio`, `#avvio-stile`, `data-avvio-*` né `--avvio-*` e che `#app`
 sia vivo. Esce diverso da zero nominando la pagina, il caso e il controllo
 caduto: senza il foglio dello strato in una pagina cade. In CI gira nel job
-del banco visivo, dopo le scene.
+del banco visivo della luce scura, dopo le scene: prova da sé le due luci.
 
 Il banco del moto (`npm run bench:motion`) misura le coreografie dello
 Scrittoio nel browser: lo stato d'arrivo coincide con quello a moto ridotto,
@@ -206,7 +208,7 @@ prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
   `fetch` (`PROTOTIPO.servi`, il PDF) si apre da `http://fub.test/`, servito
   dalla cartella estratta (`servi.mjs`), invece che da `file:`; lo stesso
   vale per le animazioni.
-- **La verifica**, in CI nel job del banco visivo dopo la guardia del lampo:
+- **La verifica**, in CI nel job della conformità, una luce per job:
   apre la scena del banco che la mappa nomina, alla finestra dello stato,
   legge gli stessi stili sugli elementi corrispondenti e confronta. Una vista
   che non si apre (una pagina oltre i 30 s a PC carico) è un `ROSSO` con il

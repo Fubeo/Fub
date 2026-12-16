@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TEST } from "./baseline-dal-runner.mjs";
+import { TEST, VISIVI } from "./baseline-dal-runner.mjs";
 
 const CI_WORKFLOW = "ci.yml";
 
@@ -36,7 +36,8 @@ export const REQUIRED_JOBS = [
   "varianti di feature",
   "motori in vendor",
   "i docx innestati, riletti da LibreOffice",
-  "banco visivo",
+  // Una luce per job: le vuole verdi tutte e due.
+  ...VISIVI,
   "conformità al prototipo (dark)",
   "conformità al prototipo (light)",
   "contrasto e tastiera (dark)",
@@ -180,6 +181,7 @@ function selfTest() {
     ["una corsa rossa non basta", ciProblems(sha, [run({ conclusion: "failure" })], () => green).length === 1],
     ["un job saltato non è verde", ciProblems(sha, [run({})], () => green.map((job, i) => (i === 0 ? { ...job, conclusion: "skipped" } : job))).length === 1],
     ["un job mancante non è verde", ciProblems(sha, [run({})], () => green.slice(1)).length === 1],
+    ["una luce del banco visivo che manca non è verde", ciProblems(sha, [run({})], () => green.filter((job) => !job.name.startsWith(VISIVI.at(-1)))).length === 1],
     ["una parte di Windows che manca non è verde", ciProblems(sha, [run({})], () => green.filter((job) => !job.name.startsWith(TEST.at(-1)))).length === 1],
     ["ogni job richiesto ha il suo nome in ci.yml", requiredInCi().length === 0],
     ["la WebView, LibreOffice e le librerie a runtime sono richiesti", ["la WebView vera (WebKitGTK, S1–S3)", "la WebView vera (WebKitGTK, R1)", "i docx innestati", "le librerie a runtime (ubuntu-latest)", "le librerie a runtime (windows-latest)"].every((name) => REQUIRED_JOBS.some((required) => required.startsWith(name)))],

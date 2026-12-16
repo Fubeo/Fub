@@ -21,6 +21,17 @@ const zoom = async (page, r) => {
   await page.waitForSelector(".pdv-zp");
 };
 
+/// Lo zoom a 100 %, scelto dalla sua tacca nel riquadro aperto: lo zoom
+/// automatico dipende dalla larghezza del foglio, che fra il prototipo e il
+/// banco non è la stessa (la cornice del prototipo a «piena» e a 760 non ha le
+/// misure dell'app a 1280 e a 700), e il binario si confronta solo a pari
+/// zoom. Il riquadro resta aperto, come nel prototipo.
+const zoomCento = async (page, r) => {
+  await zoom(page, r);
+  await colpo(page, '.pdv-zp [data-zto="100"]');
+  await page.waitForFunction((s) => /^100\s?%$/.test(document.querySelector(`${s} .pdv-zoom`)?.textContent?.trim() ?? ""), r);
+};
+
 const cartaNotte = async (page, r) => {
   await zoom(page, r);
   await colpo(page, ".pdv-zp [data-zsys]");
@@ -107,7 +118,7 @@ const vista = (gesti, stati = TUTTI) => ({
 
 export const VISTE = {
   "pdf-lettura": vista(null),
-  "pdf-zoom": vista(zoom),
+  "pdf-zoom": vista(zoomCento),
   "pdf-carta-notte": vista(cartaNotte, CHIARI),
   // Sotto i 470 px di vista la colonna delle miniature se ne va: a 700 non c'è.
   "pdf-miniature": vista(miniature, LARGHI),

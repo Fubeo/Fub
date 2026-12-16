@@ -76,6 +76,7 @@ export const PDF: PartAnatomy = {
         "pdk-n1",
         "pdk-n2",
         "pdk-n3",
+        "pdk-sel",
         "pdk-out",
         "pdk-draft",
         "pdk-cv",
