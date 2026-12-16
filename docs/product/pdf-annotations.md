@@ -83,7 +83,17 @@ Evidenziatore (`M`, con linea dritta a punta ferma), Gomma (`E`), Lazo (`L`),
 Forme (`R`, `O`, `A`), Foglietto nota (`N`) e Copertura (`C`), con annulla/ripeti
 per singolo foglio. Sotto la punta della Penna e dell'Evidenziatore un piccolo
 segno mostra il colore che hanno in quel momento, come starà sulla carta (di
-notte il nero di serie schiarisce). Su un vault di sola lettura la modalità
+notte il nero di serie schiarisce).
+
+In fondo alla finestrella della Penna e dell'Evidenziatore stanno le **penne
+salvate**: un campione per ognuna (la sua figura, il colore e lo spessore) e
+**«Salva questa penna»**, che salva ciò che si ha in mano col nome «Stilografica
+blu, 1,75 pt». Prendere una penna salvata dà la penna, o l'evidenziatore, col suo
+colore e spessore; `Canc` o il menu del tasto destro la tolgono. Sono le stesse
+penne salvate dei disegni (`draw.pens`, di questa macchina, al più 24): lo
+spessore è in punti della pagina, e una penna salvata con un'opacità nella
+lavagna nel PDF copre tutto. Una penna uguale già salvata (stessa penna, colore
+e spessore) o l'elenco pieno lo dice un avviso. Su un vault di sola lettura la modalità
 **Modifica** resta accessibile ma gli strumenti di scrittura sono spenti con
 spiegazione accessibile.
 
