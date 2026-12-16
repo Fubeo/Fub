@@ -2,7 +2,6 @@
 // Portato da `PLAN-ui/src/pdf-view.js` (righe 139-145, 180-200, 453-513, 538-540).
 import { api } from "../../host/ipc";
 import { t } from "../../i18n/strings";
-import { POP_ENTER } from "../../kit/pop-enter";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
 import { iconEl } from "../../ui/icons";
@@ -223,14 +222,8 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
     el.style.setProperty("top", `${top}px`);
     zoomBtn.setAttribute("aria-expanded", "true");
 
-    if (motionLevel() !== "reduced") {
-      animate(el, {
-        from: { opacity: 0, y: -5, scale: 0.96 },
-        to: { opacity: 1, y: 0, scale: 1 },
-        duration: POP_ENTER.ms,
-        easing: POP_ENTER.easing,
-      });
-    }
+    // Scende di 5 px con la molla Scatto (`pdvZoomPop` del simulatore, pdf-view.js 484).
+    if (motionLevel() !== "reduced") animate(el, { from: { opacity: 0, y: -5, scale: 0.96 }, spring: "snap" });
 
     el.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>("button");

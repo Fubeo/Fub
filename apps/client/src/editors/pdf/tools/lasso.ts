@@ -180,13 +180,13 @@ function paintSelection(state: PdfViewState): void {
     return;
   }
 
-  // Riquadro tratteggiato `.pdk-lsel`
+  // Riquadro tratteggiato `.pdk-sel.pdk-lsel`, come `pdkSel` del prototipo
   const rec = state.pages.get(sel.page1Based - 1);
   const b = selectionBounds(items);
   if (rec && b) {
     const svg = markLayer(state, rec, false);
     const rect = document.createElementNS(SVG_NS, "rect");
-    rect.setAttribute("class", "pdk-lsel");
+    rect.setAttribute("class", "pdk-sel pdk-lsel");
     rect.setAttribute("x", String(+b[0].toFixed(2)));
     rect.setAttribute("y", String(+b[1].toFixed(2)));
     rect.setAttribute("width", String(+(b[2] - b[0]).toFixed(2)));
