@@ -1082,6 +1082,11 @@ def notte(q):
             parti.append(f"{nome} {xs[0]:.0f} → {xs[-1]:.0f} ms")
     if parti:
         righe.append(f"- Tendenza sulle ultime {len(n)} notti: " + "; ".join(parti) + ".")
+    giri = [(x["commit"][:9], x["giro_lungo"]) for x in n if x.get("giro_lungo")]
+    if giri:
+        righe.append("- Giro lungo nell'app vera (memoria ed elementi della pagina per giro, schede chiuse): " + "; ".join(
+            f"{c} {g.get('giri', '?')} giri, memoria {g.get('giri.pendenza.MiB', 0):+.1f} MiB, "
+            f"elementi {g.get('giri.elementi.pendenza', 0):+.1f}" for c, g in giri[-4:]) + ".")
     rifatte = [i for x in n for i in x.get("instabili") or []]
     if rifatte:
         righe.append("- Rossi a caso rifatti di notte sotto carico: " + "; ".join(

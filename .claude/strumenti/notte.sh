@@ -5,7 +5,9 @@
 # due le luci. I numeri si confrontano con la mediana delle cinque notti
 # prima: un numero più lento due notti di fila, una differenza nuova dal
 # simulatore o un banco che non arriva in fondo vanno negli allarmi del PC
-# ($HOME/.local/opt/fub/allarmi), che il custode porta nella casella. Poi i
+# ($HOME/.local/opt/fub/allarmi), che il custode porta nella casella. Poi il
+# giro lungo nell'app vera, circa un'ora di aperture e chiusure: la memoria o
+# gli elementi della pagina che crescono giro dopo giro vanno negli allarmi. Poi i
 # rossi a caso della CI dell'ultima settimana, rifatti venti volte sotto
 # carico: quelli che cadono di nuovo vanno negli allarmi, con i registri. La
 # tendenza la legge la telemetria (telemetria.sh raccogli), dai numeri di
@@ -69,6 +71,9 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--sincronizza" ] || [ "${1:-}" =
       {
         printf 'FUB_CLONE=%q\n' "${FUB_CLUSTER_CLONE:-~/fub-cluster/Fub-release}"
         printf 'FUB_NOTTE_ORA=%q\n' "${FUB_NOTTE_ORA:-02:30}"
+        printf 'FUB_NOTTE_GIRI=%q\n' "${FUB_NOTTE_GIRI:-120}"
+        # L'ambiente di cargo del cluster, come per aggiorna-pc.sh.
+        printf 'FUB_ENV=%q\n' "${FUB_CLUSTER_ENV:-}"
       } > "$conf"
       ssh "$FUB_CLUSTER" 'mkdir -p ~/.local/bin ~/.config/fub-notte' || exit 1
       scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/.fub-notte.nuovo" || exit 1
@@ -96,6 +101,8 @@ casa() { # `~` o `$HOME` in testa diventano la casa, senza eval (aggiorna-pc.sh)
   esac
 }
 FUB_CLONE=$(casa "${FUB_CLONE:-~/fub-cluster/Fub-release}")
+# Come in aggiorna-pc.sh, l'ambiente si legge senza `set -u`.
+eval "${FUB_ENV:-}"
 SIMD=$HOME/.config/fub-notte
 N=$HOME/fub-cluster/notte
 OPT=$HOME/.local/opt/fub
@@ -113,8 +120,9 @@ Description=Fub: i banchi dei tempi e il confronto col simulatore su main, una v
 [Service]
 Type=oneshot
 Nice=10
-# Il lucchetto della corsia pesante fino a 4 h, poi i banchi e il confronto.
-TimeoutStartSec=8h
+# Il lucchetto della corsia pesante fino a 4 h, poi i banchi, il giro lungo,
+# il confronto e i rossi a caso.
+TimeoutStartSec=11h
 ExecStart=/bin/bash -lc '%h/.local/bin/fub-notte'
 EOF
     command cat > "$UNITA/fub-notte.timer" <<EOF
@@ -181,6 +189,33 @@ banco grafo 2400 node bench/graph-scale.mjs --nodes 2000 --seed 6 --cycles 3
 find bench/.output -name '*.json' -newer "$D/inizio" 2>/dev/null | while read -r f; do
   r=${f#bench/.output/}; mkdir -p "$D/banchi/$(dirname "$r")"; cp "$f" "$D/banchi/$r"
 done
+
+# Il giro lungo nell'app vera: la memoria del banco WebView (R1) con
+# FUB_NOTTE_GIRI giri di «apri un file per modalità, chiudi tutto», circa
+# un'ora a centoventi, invece dei quindici delle PR. Dopo ogni giro la memoria
+# dei processi, con la raccolta forzata della WebView davanti (serve l'app con
+# `bench-gc`, costruita qui accanto a quella di aggiorna-pc.sh: cambia solo
+# fub-app), e gli elementi della pagina; la pendenza su tanti giri vede le
+# perdite piccole che quindici giri confondono col rumore.
+GIRI=${FUB_NOTTE_GIRI:-120}
+if [ "$GIRI" -gt 0 ] 2>/dev/null; then
+  X=(env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s "-screen 0 1280x800x24 -maxclients 2048 -noreset")
+  bin=${CARGO_TARGET_DIR:-$FUB_CLONE/target}/release/fub
+  t0=$(date +%s)
+  if timeout 1800 npm run build > "$D/banchi/giro-lungo-build.log" 2>&1 &&
+     (cd "$FUB_CLONE" && timeout 5400 cargo build --release --locked -p fub-app --features tauri/custom-protocol,bench-gc) \
+       >> "$D/banchi/giro-lungo-build.log" 2>&1 &&
+     install -m 755 "$bin" "$D/fub-gc"; then
+    printf 'giro-lungo-build 0 %s 1\n' "$(( $(date +%s) - t0 ))" >> "$D/esiti"
+    t0=$(date +%s)
+    timeout 9000 "${X[@]}" node bench/webview/run.mjs --app="$D/fub-gc" --only=R1 --rounds="$GIRI" \
+      --out="$D/giro-lungo" --native-driver=/usr/bin/WebKitWebDriver > "$D/banchi/giro-lungo.log" 2>&1; rc=$?
+    printf 'giro-lungo %s %s %s\n' "$rc" "$(( $(date +%s) - t0 ))" "$([ -f "$D/giro-lungo/R1.json" ] && echo 1 || echo 0)" >> "$D/esiti"
+    rm -f "$D/fub-gc"
+  else
+    printf 'giro-lungo-build 1 %s 0\n' "$(( $(date +%s) - t0 ))" >> "$D/esiti"
+  fi
+fi
 
 flock -u 8
 
@@ -279,6 +314,10 @@ corto = testa[:9]
 # oltre 5 ms; serve la stessa cosa anche la notte prima (il rumore di una
 # notte sola resta nel registro). Servono almeno tre notti di storia.
 VOLTE, MARGINE, STORIA, MINIMO = 1.3, 5.0, 5, 3
+# Il giro lungo: una perdita è memoria che cresce di più di 2 MiB per giro
+# (240 MiB in un'ora), o la pagina che tiene almeno un elemento in più a ogni
+# giro con le schede chiuse.
+PERDITA_MIB, PERDITA_ELEMENTI = 2.0, 1.0
 
 
 def numero(x):
@@ -395,9 +434,22 @@ if os.path.exists(it):
                 instabili.append({"prova": c[0], "giri": int(c[1]), "rossi": int(c[2]), "altri": int(c[3]),
                                   "s": int(c[4]), "esito": c[5]})
 
+# Il giro lungo nell'app vera: i numeri che dicono se qualcosa resta.
+giro = None
+gl = os.path.join(D, "giro-lungo", "R1.json")
+if os.path.exists(gl):
+    try:
+        with open(gl) as fh:
+            r1 = json.load(fh)
+        giro = {k[3:]: x for k, x in (r1.get("values") or {}).items() if numero(x) and (
+            k.startswith("R1.giri.") or k.startswith("R1.residuo") or k in ("R1.vuota.MiB", "R1.aperte.MiB"))}
+        giro["giri"] = len(r1.get("rounds") or [])
+    except (OSError, ValueError) as e:
+        errori.append(f"giro lungo: {e}")
+
 rec = {"commit": testa, "titolo": titolo, "t": int(time.time()), "numeri": numeri, "esiti": esiti,
        "peggiori": peggiori, "migliori": migliori, "conferme": conferme, "sim": sim, "errori": errori,
-       "storia": len(storia), "instabili": instabili}
+       "storia": len(storia), "instabili": instabili, "giro_lungo": giro}
 with open(os.path.join(D, "numeri.json.nuovo"), "w") as fh:
     json.dump(rec, fh, ensure_ascii=False)
 os.replace(os.path.join(D, "numeri.json.nuovo"), os.path.join(D, "numeri.json"))
@@ -421,6 +473,22 @@ if conferme:
 if sim and sim.get("nuove"):
     print(f"{testa_riga}: differenze nuove dal simulatore rispetto alla notte prima: {sim['nuove']} "
           f"({sim['tolte']} tolte; elenco in {D}/simulatore.txt): " + " | ".join(x[:90] for x in sim["esempi"][:3]))
+if giro:
+    prima_giro = ultima.get("giro_lungo") or {}
+    cresce = lambda g: (g.get("giri.pendenza.MiB") or 0) > PERDITA_MIB
+    lascia = lambda g: (g.get("giri.elementi.pendenza") or 0) >= PERDITA_ELEMENTI
+    gruppi = sorted(((k.split(".")[1], x) for k, x in giro.items()
+                     if k.startswith("giri.") and k.endswith(".pendenza.MiB") and k.count(".") == 3),
+                    key=lambda t: -t[1])
+    if cresce(giro) and not cresce(prima_giro):
+        print(f"{testa_riga}: nel giro lungo dell'app vera ({giro['giri']} giri) la memoria cresce di "
+              f"{giro['giri.pendenza.MiB']:.1f} MiB per giro ({giro.get('giri.primo.MiB', 0):.0f} → "
+              f"{giro.get('giri.ultimo.MiB', 0):.0f} MiB dopo la chiusura; per processo: "
+              + ", ".join(f"{g} {x:+.1f}" for g, x in gruppi[:3]) + f"; referto in {D}/giro-lungo/R1.json)")
+    if lascia(giro) and not lascia(prima_giro):
+        print(f"{testa_riga}: nel giro lungo dell'app vera le schede chiuse lasciano "
+              f"{giro['giri.elementi.pendenza']:.1f} elementi della pagina per giro "
+              f"({giro.get('giri.elementi.primo', 0):.0f} → {giro.get('giri.elementi.ultimo', 0):.0f}; referto in {D}/giro-lungo/R1.json)")
 for i in instabili:
     if i["esito"] == "riprodotto":
         print(f"{testa_riga}: rosso a caso riprodotto sotto carico: {i['prova']}, rosso {i['rossi']} volte su "
@@ -436,7 +504,9 @@ with open(os.path.join(N, "notte.log"), "a") as fh:
              f"più lenti {len(peggiori)} (confermati {len(conferme)}), più veloci {len(migliori)}; "
              + (f"simulatore {sim['righe']} righe, {sim.get('nuove', '—')} nuove, {sim.get('tolte', '—')} tolte; " if sim else "simulatore assente; ")
              + "banchi " + ", ".join(f"{n} {e['rc']} in {e['s']} s" for n, e in esiti.items())
-             + "".join(f"; {i['prova']} {i['rossi']}/{i['giri']} {i['esito']}" for i in instabili) + "\n")
+             + "".join(f"; {i['prova']} {i['rossi']}/{i['giri']} {i['esito']}" for i in instabili)
+             + (f"; giro lungo {giro['giri']} giri, memoria {giro.get('giri.pendenza.MiB', 0):+.1f} MiB e "
+                f"elementi {giro.get('giri.elementi.pendenza', 0):+.1f} per giro" if giro else "") + "\n")
 PY
 
 echo "$testa" > "$N/ultima"
