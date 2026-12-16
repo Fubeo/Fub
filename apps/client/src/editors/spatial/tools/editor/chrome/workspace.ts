@@ -311,8 +311,10 @@ export function installWorkspace(ctx: EditorContext): void {
           riallineaStrumento = strumento.riallinea;
           completo = "aperto";
           // Come in VectorCraft si parte dalla Selezione: quella della colonna di
-          // adesso, di Fub finché il motore non arriva.
-          if (ctx.motoreTool === null && ctx.current === null && vuoleCompleto()) ctx.tornaAllaSelezione();
+          // adesso, di Fub finché il motore non arriva. Solo dove un motore c'è:
+          // le annotazioni di un PDF (profilo `pdf`, senza motore) tengono lo
+          // strumento con cui si aprono, l'Evidenziatore.
+          if (ctx.motoreTool === null && ctx.current === null && vuoleCompleto() && (options.motore ?? null) !== null) ctx.tornaAllaSelezione();
           riallineaStrumento();
           applicaSpazio();
           mostraRisorse();
