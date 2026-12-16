@@ -79,7 +79,6 @@
 1576 crates/fub-host/src/automation.rs
 2142 crates/fub-host/src/legacy_tests/read_model_lock.rs
 1540 crates/fub-host/src/registry.rs
-1577 crates/fub-host/src/settings/catalog.rs
 1549 crates/fub-host/src/support.rs
 1645 crates/fub-kernel/src/entries.rs
 1817 crates/fub-kernel/src/storage/rooted.rs

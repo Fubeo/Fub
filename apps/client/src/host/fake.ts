@@ -10,8 +10,7 @@
 // [decisione 0015](../../../docs/decisions/0190-sessioni-documento-e-undo.md)
 // dichiara di non poter verificare: *«è anche il giro che ha spostato ogni
 // ascoltatore di eventi, e questa è la classe di difetti che i test di questa
-// shell non vedono»*. Quel verbale rimanda al §17.2, e questo file è la metà
-// che rimandava.
+// shell non vedono»*. Quel verbale rimanda al §17.2, e questo file è la metà che rimandava.
 //
 // # Le tre regole che lo tengono onesto
 //
@@ -1572,6 +1571,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
       closeDemo: (returnTo) => gate("closeDemo", [returnTo], Promise.reject(new Error("host fake: nessuna demo aperta"))),
       resetDemo: () => gate("resetDemo", [], Promise.reject(new Error("host fake: demo senza configurazione di macchina"))),
       startupDiagnostics: (vault) => gate("startupDiagnostics", [vault], Promise.reject(new Error("host fake: diagnostica di avvio non disponibile"))),
+      logClientFault: (fault) => gate("logClientFault", [fault], Promise.resolve("written" as const)),
       supportPreview: (vault, logLines) => gate("supportPreview", [vault, logLines], Promise.reject(new Error("host fake: anteprima di macchina non disponibile"))),
       supportExport: (preview, consent) => gate("supportExport", [preview, consent], Promise.reject(new Error("host fake: export senza disco"))),
       configHealth: () => gate("configHealth", [], Promise.reject(new Error("host fake: configurazione di macchina non disponibile"))),
