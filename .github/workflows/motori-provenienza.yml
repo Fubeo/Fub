@@ -24,7 +24,9 @@ name: Motori provenienza
 # repository o mirror di un motore, o l'URL di un dato, fallisce qui, perché
 # cambiare da dove viene una copia è una decisione da guardare a parte. Una
 # copia nuova, che nella base non c'è, si verifica con lo strumento della PR,
-# e lo dice con un avviso.
+# e lo dice con un avviso; così anche i percorsi gestiti che una PR aggiunge a
+# un motore che c'è già, se lo strumento della PR è quello della base a meno
+# di quell'aggiunta (vedi il passo `verify-upstream`).
 #
 # Solo lettura, nessun segreto e nessuna credenziale nel checkout.
 
@@ -189,16 +191,49 @@ jobs:
             verifica
             exit 0
           fi
-          # Lo strumento e i percorsi gestiti della base, sulla copia e sul lock
-          # della PR.
-          rm -rf tools/vendor-craft
-          git checkout "$BASE" -- tools/vendor-craft
           repo=$(printf '%s\n' "$base" | campo repository)
           mirror=$(printf '%s\n' "$base" | campo mirror)
           if [ "$(campo repository < "$lock")" != "$repo" ] || [ "$(campo mirror < "$lock")" != "$mirror" ]; then
             echo "::error file=$lock::la PR cambia repository o mirror di $MOTORE: la provenienza si verifica contro la base ($repo, $mirror)"
             exit 1
           fi
+          # Percorsi nuovi di un motore che c'è già: lo strumento della base non
+          # li conosce, e le patch che li toccano non si applicano sulla sua
+          # estrazione. Si verifica allora con lo strumento della PR, ma solo se
+          # è quello della base a meno dell'elenco: gli altri file di
+          # `tools/vendor-craft/` uguali byte per byte, e in `motori.mjs` ogni
+          # motore uguale salvo percorsi gestiti **aggiunti** (nessuno tolto,
+          # nessun altro campo cambiato). Repository e mirror restano quelli
+          # della base, controllati qui sopra, e i percorsi nuovi si elencano in
+          # un avviso: sono la parte da guardare a mano. Altrimenti la verifica
+          # è quella di sempre, con lo strumento della base.
+          if git diff --quiet "$BASE" -- tools/vendor-craft ':(exclude)tools/vendor-craft/motori.mjs'; then
+            git show "$BASE:tools/vendor-craft/motori.mjs" > "$RUNNER_TEMP/motori-base.mjs"
+            nuovi=$(node --input-type=module -e '
+              import { pathToFileURL } from "node:url";
+              const [basePath, prPath, id] = process.argv.slice(1);
+              const base = (await import(pathToFileURL(basePath).href)).MOTORI;
+              const pr = (await import(pathToFileURL(prPath).href)).MOTORI;
+              const senza = (m) => JSON.stringify({ ...m, gestiti: undefined });
+              for (const [nome, m] of Object.entries(base)) {
+                const altro = pr[nome];
+                if (!altro || senza(altro) !== senza(m)) process.exit(0);
+                if (!m.gestiti.every((g) => altro.gestiti.includes(g))) process.exit(0);
+              }
+              const prima = new Set(base[id]?.gestiti ?? []);
+              console.log((pr[id]?.gestiti ?? []).filter((g) => !prima.has(g)).join(" "));
+            ' "$RUNNER_TEMP/motori-base.mjs" "$PWD/tools/vendor-craft/motori.mjs" "$MOTORE")
+            if [ -n "$nuovi" ]; then
+              echo "::warning file=tools/vendor-craft/motori.mjs::$MOTORE prende percorsi nuovi ($nuovi): verificati con lo strumento della PR, uguale a quello della base salvo l'elenco"
+              verifica --source "$repo"
+              if [ -n "$mirror" ]; then verifica --source "$mirror"; fi
+              exit 0
+            fi
+          fi
+          # Lo strumento e i percorsi gestiti della base, sulla copia e sul lock
+          # della PR.
+          rm -rf tools/vendor-craft
+          git checkout "$BASE" -- tools/vendor-craft
           verifica --source "$repo"
           if [ -n "$mirror" ]; then verifica --source "$mirror"; fi
 
