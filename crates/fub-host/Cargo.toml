@@ -347,3 +347,9 @@ path = "tests/ts_preferenze_motore.rs"
 [[test]]
 name = "vault_cinquemila"
 path = "tests/vault_cinquemila.rs"
+
+# Un archivio vero, in copia, con `FUB_ARCHIVIO=<cartella>`: senza la variabile
+# non fa niente. Un eseguibile a sé perché le cache dei motori sono del processo.
+[[test]]
+name = "archivio_esterno"
+path = "tests/archivio_esterno.rs"
