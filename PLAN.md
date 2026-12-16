@@ -276,7 +276,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 54–137, 201–275, 525–551; `
 Casi limite: il foglio chiuso mentre il PDF si apre (niente viene montato dopo la chiusura, nessuna tessera resta in coda); lo stesso PDF in due fogli affiancati (un documento, due viste, ognuna col suo scorrimento); il foglio stretto (390 px: la colonna si adatta, `SIDE`); la finestra che cambia misura durante uno zoom; un PDF di una pagina; un PDF con pagine di misure diverse (240 del PDF lungo); il frammento `#page=500` su un PDF di 240 pagine (si va all'ultima); il PDF che cambia sul disco mentre è aperto (si riapre, si torna alla stessa pagina); il moto ridotto.
 Fatto quando: con `?pdf-cornice=1` il PDF lungo si apre nella vista nuova e scorre fino alla pagina 240 senza buchi; senza interruttore si apre il lettore di oggi, identico (le scene e le foto del banco di oggi non cambiano); `view.dom.test.ts` prova montaggio, gli stati (in caricamento, non si apre con «Riprova» e «Apri con un'altra app», protetto senza campo, pronto), «Apri con un'altra app» assente quando l'host non sa aprire fuori, smontaggio senza ascolte rimaste; le annotazioni di un `.fubann` di prova compaiono sulla pagina giusta; la conformità di `pezzi-vista` è verde in tutti gli stati (anche `*-390`); `bootstrap.ts` è più corto di prima.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-vista` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (view.dom 5 test).
 
 ## T6 · Il vassoio: pagina, scorrimento orizzontale, la banda
 
@@ -304,7 +304,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 276–310, 514–524 (`data-pdv-g
 Casi limite: numero fuori intervallo (`0`, `-3`, `999`, `"abc"`: `0`/`-3` → pagina `1`, `999` → ultima pagina, `"abc"` → ripristina pagina corrente senza errori); campo `.pdv-pg input` col fuoco mentre l'utente scorre con rotella (il testo digitato non viene sovrascritto); barretta trascinata oltre i bordi sinistro/destro (clamp `[0, maxScrollLeft]`); `pointercancel` durante drag barretta (rilascio pulito); foglio che si allarga oltre la pagina (barretta nascosta subito); moto ridotto (nessun `behavior: "smooth"`).
 Fatto quando: `npx vitest run src/editors/pdf/bar.dom.test.ts` prova `parsePageInput`, `Enter`/`Escape`/`blur` sul campo pagina, guardia focus durante scroll, soglia 3 schermate + moto ridotto, comparsa/scomparsa e drag clampato della barretta `.pdv-hbar` + teardown `life.close()`; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-vassoio` in tutti gli stati; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-vassoio` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (bar.dom 3 test).
 
 ## T7 · Lo zoom e la sua finestrella
 
@@ -321,7 +321,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 139–145, 180–200, 453–513, 
 Casi limite: lo zoom al minimo e al massimo (i pulsanti si spengono); il pizzico velocissimo (`deltaY` limitato a ±240); lo zoom durante il caricamento (non fa niente); la finestrella aperta e il foglio che si chiude (si chiude anche lei, nessuna ascolta resta sulla finestra); la finestrella al bordo destro di un foglio stretto (resta dentro, 8 px dal bordo); la tastiera nel cursore (frecce e Pagina su/giù vanno per i passi di Ctrl + e −).
 Fatto quando: Ctrl e rotella sopra una parola la tengono sotto il puntatore mentre si ingrandisce; la finestrella si apre, i tre adattamenti e il cursore cambiano lo zoom, le tacche fermano il cursore; la conformità di `pezzi-zoom` (stili e animazione d'entrata) è verde; `zoom.dom.test.ts` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-zoom` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (zoom.dom 3 test).
 
 ## T8 · La carta: chiara, scura, di notte
 
@@ -339,7 +339,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 16–52, 466–476, 485–486; `n
 Casi limite: il tema che cambia mentre la carta è `sistema` (le pagine si ritingono una volta, non due); la stessa tessera chiesta con due toni (la chiave del tono la separa); una pagina con foto (le foto restano a colori); l'ora che passa dalle 19:59 alle 20:00 in `orario`; il worker non disponibile (la ritintura nel filo principale, più lenta ma uguale); due fogli dello stesso PDF (la stessa carta).
 Fatto quando: `night.test.ts` prova la ritintura su pixel grigi e colorati con i numeri del prototipo; scegliere «Sempre scura» con l'app chiara dà la carta `PDV_NIGHT` e il testo chiaro, e la scelta resta dopo il riavvio; con `__fub.pdfHour = 21` e `orario` la carta è scura; la conformità di `pezzi-carta` è verde nelle due luci.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-carta` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (night 2 test).
 
 ## T9 · Le miniature
 
@@ -373,7 +373,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 412–452; `PLAN-ui/src/pdf.css` 
 Casi limite: 240 pagine (al più ~20–30 `.pdv-th` vivi nel DOM scorrendo dalla 1 alla 240); pagina molto alta/stretta (altezza clampata a `THUMB * 1.6`); clic sulla miniatura 200 dalla pagina 1 (salto diretto, non animazione lunga); cambio carta `state.tone` con miniature aperte (tutte le miniature visibili rifatte col nuovo tono); foglio stretto `<= 470 px` (miniature nascoste da `@container`); chiusura colonna o smontaggio foglio con rese in coda (tutte le richieste annullate tramite `AbortController`/token, zero scritture post-chiusura).
 Fatto quando: `npx vitest run src/editors/pdf/thumbs.dom.test.ts` prova `computeThumbSlots` con tetto 1,6, finestra virtuale `<= 30` `.pdv-th` su 240 pagine, priorità 2 e ritiro alla chiusura, rinnovo su evento `tone`, `aria-current`/`aria-pressed`, persistenza `pdf.miniature` e salto alla pagina 200; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-miniature`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-miniature` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (thumbs.dom 2 test).
 
 ## T10 · La ricerca nel documento
 
@@ -403,7 +403,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 353–410, 532–535; `PLAN-ui/sr
 Casi limite: parola assente («nessuno» con `data-none="true"`, pulsanti prev/next disabilitati); oltre 2000 occorrenze (arresto pulito a 2000 con «2000+»); ricerca avviata mentre il PDF è ancora in `loading` (attende `ready` senza eccezioni); nuova lettera digitata a metà scansione di 240 pagine (token `run` annulla la scansione vecchia); foglio chiuso a metà scansione (`life.closed` impedisce ogni scrittura DOM); maiuscole/accenti (confronto case-insensitive come il prototipo); PDF scansionato senza strato testo («nessuno», zero errori).
 Fatto quando: `npx vitest run src/editors/pdf/find.dom.test.ts` prova ricerca progressiva su 240 pagine, primo salto immediato, spostamento `.on` con `Enter`/`Shift+Enter`, cap `2000+`, annullamento per nuova query/chiusura foglio, 2-step `Escape` e `findFocus`; `npm run bench:conformita -- --prototipo=pdf` verde su `pezzi-ricerca`; `npm run typecheck` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-ricerca` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (find.dom 3 test).
 
 ## T11 · Il testo che si seleziona
 
@@ -420,7 +420,7 @@ Dal prototipo: `PLAN-ui/src/pdf-view.js` righe 311–352; `PLAN-ui/src/pdf.css` 
 Casi limite: una pagina con 3000 pezzi di testo (si crea in un solo passo, senza bloccare più di un fotogramma lungo: misura nel test); testo ruotato di 90°; lo zoom durante la creazione (la creazione si butta se la pagina muore, `r.dead`); la selezione che passa da una pagina all'altra; due viste aperte (un solo gruppo di ascolte); il PDF senza testo.
 Fatto quando: trascinare sopra una riga del PDF lungo seleziona quelle parole e Ctrl C le copia (test con la selezione del DOM); la selezione non salta a fine pagina passando fra due righe; dopo aver chiuso tutti i PDF nessuna ascolta di `pdvSelWatch` resta (test con `check-listeners` o un contatore); la conformità di `pezzi-testo` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-testo` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (text.dom).
 
 ## T12 · La vista nuova per tutti, col suo menu
 
@@ -591,7 +591,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 1–233, 410–455, 609–658 (`
 Casi limite: il foglio stretto (sotto `PDK_FOLD` = 532 px l'astuccio si piega come nel prototipo); due fogli dello stesso PDF (una mano, due astucci; cambiare strumento nell'uno lo cambia nell'altro); il cambio di modalità a metà gesto (il gesto si annulla); l'astuccio spostato a destra e poi il foglio stretto; il moto ridotto; lo stato di vista `pdf.hand` illeggibile; i tasti con il focus nella ricerca (non sono dell'astuccio).
 Fatto quando: con `?pdf-cornice=1&pdf-astuccio=1` la Modifica mostra l'astuccio; la famiglia delle forme si apre tenendo premuto e col tasto destro; la finestrella di una penna si apre al secondo clic; l'astuccio va a sinistra, in basso e a destra con la maniglia e lo ricorda; la mano sposta la pagina; `pen-case.dom.test.ts` e `astuccio.dom.test.ts` provano montaggio, tasti, famiglie, lati e smontaggio senza ascolte rimaste; `saved-pens.test.ts` prova che la chiave è ancora `draw.pens`; la conformità di `pezzi-astuccio` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-astuccio` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). L'entrata della finestrella della penna attende T20 (nel prototipo contiene le penne salvate). Resta da confrontare «Fatto quando» coi test, oggi più stretti (pen-case.dom 2, astuccio.dom 1, saved-pens 2 test).
 
 ## T20 · La penna, l'evidenziatore e la gomma
 
@@ -647,7 +647,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 291–409, 539–557; `PLAN-ui/s
 Casi limite: un lazo che prende segni di due pagine (prende quelli della pagina dove comincia, come il prototipo); un lazo vuoto; spostare i presi fuori dalla pagina (si fermano al bordo, `pdfPlace`); un segno preso che un altro foglio toglie (`sync`: la scelta perde quel segno); Riproduci su una forma (non ha tempi: non si riproduce); i presi con la carta di notte; la barretta sopra il bordo alto della finestra (si nasconde, come nel prototipo).
 Fatto quando: un clic prende un segno e lo si sposta; il lazo prende due tratti e la barretta li ricolora con un passo d'annulla, li trasforma in forme, li riproduce e li toglie; `tools/lasso.dom.test.ts` prova presa, spostamento, Esc a strati e Canc; la conformità di `pezzi-lazo` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-lazo` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (tools/lasso.dom 1 test).
 
 ## T23 · I foglietti
 
@@ -664,7 +664,7 @@ Dal prototipo: `PLAN-ui/src/pdf-tools.js` righe 252–260 (`PDK_LEAF`, `pdkNoteA
 Casi limite: un foglietto vuoto chiuso con Esc (si ritira); il riquadro aperto mentre la pagina esce dalla vista; il riquadro aperto e un `sync` che toglie il foglietto (il riquadro si chiude senza scrivere); un testo di 5000 caratteri con a capo; un foglietto di un file vecchio senza `fub:note-color` (giallo); il riquadro col foglio stretto (390 px); la tastiera: Esc chiude, il focus torna alla pagina; un lettore di schermo (il foglietto è un pulsante con la sua etichetta).
 Fatto quando: un clic posa un foglietto rosa, si scrive, si chiude, e il `.fubann` ha la nota col testo e `fub:note-color="pink"`; in Visualizzazione un clic lo apre in lettura; un foglietto vuoto non lascia niente; l'export annotato lo fa diventare una nota rosa (T16); `notes.dom.test.ts` verde; la conformità di `pezzi-foglietti` è verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] avviato (inventario del 2026-12-15, sul codice di `main`): nel codice di `main` con #564 (`editors/pdf/`, `kit/pen-case/`), ma senza il confronto col prototipo: manca il banco di T1.
+Stato: [~] avviato: codice in `main` (#564); conformità di `pezzi-foglietti` verde, stili e moto, senza attesa (ramo `fix/pdf-simulatore`, 2026-12-16). Resta da confrontare «Fatto quando» coi test, oggi più stretti (notes.dom 3 test).
 
 ## T24 · «Annota» porta in Modifica
 
