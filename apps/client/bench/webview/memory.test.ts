@@ -3,7 +3,7 @@
 // non la sposti come spostava la retta dei minimi quadrati (#284).
 import { describe, expect, it } from "vitest";
 
-import { pendenza, roundValues } from "./memory.mjs";
+import { pendenza, r1Rounds, roundValues } from "./memory.mjs";
 
 /// La retta dei minimi quadrati, quella che R1 usava prima: per confronto.
 function minimiQuadrati(ys: number[]): number {
@@ -95,5 +95,19 @@ describe("i giri di R1, la pagina", () => {
     const trend = roundValues(giri([2000, null, 2200, 2300]), [], residue, values);
     expect(values["R1.giri.elementi.pendenza"]).toBe(100);
     expect(trend["R1.giri.elementi"]).toEqual([2000, null, 2200, 2300]);
+  });
+});
+
+describe("i giri di R1", () => {
+  it("sono quindici di serie e quelli di --rounds quando si chiedono", () => {
+    expect(r1Rounds(undefined)).toBe(15);
+    expect(r1Rounds("120")).toBe(120);
+  });
+
+  it("un numero di giri che non si può misurare ferma il banco invece di cambiare la misura", () => {
+    // Un giro solo non ha pendenza; `--rounds` senza valore arriva come "true".
+    for (const sbagliato of ["1", "0", "-3", "2.5", "true", "", "501"]) {
+      expect(() => r1Rounds(sbagliato)).toThrow(/--rounds/);
+    }
   });
 });

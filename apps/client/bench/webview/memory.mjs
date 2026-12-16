@@ -268,6 +268,17 @@ export async function pageCount(session) {
   }
 }
 
+/// I giri di R1: quindici di serie, oppure quelli di `--rounds=N`. Il giro
+/// lungo della notte su `main` (`notte.sh`) ne chiede centoventi, circa un'ora
+/// d'uso, per le perdite troppo piccole perché quindici giri le distinguano
+/// dal rumore.
+export function r1Rounds(arg) {
+  if (arg === undefined) return 15;
+  const n = Number(arg);
+  if (!Number.isInteger(n) || n < 2 || n > 500) throw new Error(`--rounds=${arg}: vuole un intero da 2 a 500`);
+  return n;
+}
+
 /// I valori dei giri di R1, scritti in `values`: per l'insieme e per ogni
 /// gruppo di processi il residuo dopo il primo e l'ultimo giro e la sua
 /// pendenza in MiB per giro, e per ogni gruppo la pendenza della sola memoria
