@@ -23,6 +23,8 @@ import { down as lassoDown } from "./tools/lasso";
 import { down as shapesDown } from "./tools/shapes";
 import { closeNote, installNoteClicks, noteIsOpen, down as noteDown } from "./notes";
 import { zoomTo } from "./zoom";
+import { readSavedPens } from "../../state/saved-pens";
+import { saveHandPen, savedForHand, unsavePen, useSavedPen } from "./saved-pens";
 
 const HANDLES = new WeakMap<PdfViewState, { penCase: PenCaseHandle; cancelGesture: () => void }>();
 
@@ -89,6 +91,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
         canRedo: store ? store.canRedo() : false,
         writable: store ? store.writable() : true,
         trace: { pen: tintColor(state, PDF_HAND.style.pen.c), hi: PDF_HAND.style.hi.c },
+        saved: savedForHand((color) => tintColor(state, color)),
       };
     },
     onTool: (tool) => setHandTool(tool),
@@ -119,7 +122,14 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     onRedo: () => {
       void state.annotations?.redo();
     },
+    onUseSaved: useSavedPen,
+    onSave: saveHandPen,
+    onUnsave: unsavePen,
     life,
+  });
+  // Le penne salvate (anche quelle della lavagna) arrivano dallo stato della vista.
+  void readSavedPens().then(() => {
+    if (!life.closed) penCase.paint();
   });
 
   HANDLES.set(state, {

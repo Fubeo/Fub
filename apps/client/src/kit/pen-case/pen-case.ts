@@ -6,8 +6,10 @@ import { motionLevel } from "../../moto/level";
 import { enter, prepareExit } from "../../moto/presence";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
+import { showContextMenu } from "../../ui/menu";
 import { FLYOUT_HOLD_MS } from "../tool-rail";
 import { usePenCaseIcons } from "./icons";
+import { penSwatch } from "./swatch";
 
 export type PenCaseSide = "sinistra" | "basso" | "destra";
 export type PenCaseTool =
@@ -43,9 +45,35 @@ export interface PenCaseText {
   readonly familyNav: string;
   readonly familyShape: string;
   readonly familyMore: (name: string) => string;
+  /// La riga delle penne salvate, il bottone che salva la penna in mano, la voce del menu che
+  /// ne toglie una e il nome di quel menu.
+  readonly groupSaved: string;
+  readonly savePen: string;
+  readonly unsavePen: string;
+  readonly savedPen: string;
   readonly tools: Readonly<Record<PenCaseTool, string>>;
   readonly pens: Readonly<Record<PenId, string>>;
   readonly colors: Readonly<Record<string, string>>;
+}
+
+/// Una penna salvata come la mostra l'astuccio.
+export interface PenCaseSavedPen {
+  /// Una delle sei penne, o `highlighter` per l'evidenziatore.
+  readonly pen: PenId;
+  /// Il colore del campione come sta sulla carta (di notte l'inchiostro scuro schiarisce).
+  readonly color: string;
+  /// Lo spessore, in punti.
+  readonly width: number;
+  readonly name: string;
+  /// Ha la penna, il colore e lo spessore di ciò che si ha in mano.
+  readonly pressed: boolean;
+}
+
+/// Le penne salvate in fondo alla finestrella della penna e dell'evidenziatore (`pdkSaved`).
+export interface PenCaseSaved {
+  readonly pens: readonly PenCaseSavedPen[];
+  /// Sono già il massimo: «Salva questa penna» è spento.
+  readonly full: boolean;
 }
 
 export interface PenCaseSnapshot {
@@ -64,6 +92,8 @@ export interface PenCaseSnapshot {
   /// notte l'inchiostro scuro schiarisce): il segno sotto la punta dei loro
   /// bottoni. Senza, i bottoni non lo mostrano.
   readonly trace?: { readonly pen: string; readonly hi: string };
+  /// Le penne salvate, per la penna e l'evidenziatore. Senza, la finestrella non ha la loro riga.
+  readonly saved?: PenCaseSaved;
 }
 
 export interface PenCaseOptions {
@@ -77,6 +107,12 @@ export interface PenCaseOptions {
   readonly onWidth: (width: number) => void;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
+  /// Prende la penna salvata `index`: la penna (o l'evidenziatore), il colore e lo spessore.
+  readonly onUseSaved?: (index: number) => void;
+  /// Salva la penna in mano; chi la salva dice perché non si può, se non si può.
+  readonly onSave?: () => void;
+  /// Toglie la penna salvata `index`.
+  readonly onUnsave?: (index: number) => void;
   readonly life: Lifetime;
 }
 
@@ -290,6 +326,170 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
     enter(dock, { from: { opacity: 0, x: dx, y: dy, scale: 0.96 }, spring: "soft" });
   };
 
+  /// La finestrella della penna, dell'evidenziatore o di ciò che ha un colore: i sei tipi di
+  /// penna, i colori, gli spessori e, per la penna e l'evidenziatore, le penne salvate
+  /// (`pdkPopFill` del prototipo).
+  const fillStyle = (el: HTMLElement, snap: PenCaseSnapshot): void => {
+    const g = snap.group!;
+    el.setAttribute("aria-label", text.groupColor);
+    if (g === "pen") {
+      const kindsRow = document.createElement("div");
+      kindsRow.className = "pdk-row pdk-kinds";
+      kindsRow.setAttribute("role", "group");
+      kindsRow.setAttribute("aria-label", text.groupPen);
+      for (const pk of PEN_KINDS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pdk-k";
+        b.dataset.pen = pk;
+        b.setAttribute("aria-pressed", String(snap.penKind === pk));
+        b.setAttribute("aria-label", text.pens[pk]);
+        const svg = iconEl(PEN_ICON[pk]);
+        if (svg) b.append(svg);
+        const dot = document.createElement("i");
+        dot.className = "pdk-kd";
+        b.append(dot);
+        b.addEventListener("click", () => {
+          options.onPenKind(pk);
+          paint();
+          refillStyle(`button[data-pen="${pk}"]`);
+        });
+        kindsRow.append(b);
+      }
+      el.append(kindsRow);
+    }
+
+    const cols = g === "hi" ? HI_COLORS : g === "cover" ? COVER_COLORS : g === "note" ? NOTE_COLORS : INK_COLORS;
+    const colRow = document.createElement("div");
+    colRow.className = "pdk-row";
+    colRow.setAttribute("role", "group");
+    colRow.setAttribute("aria-label", text.groupColor);
+    for (const c of cols) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pdk-c";
+      b.dataset.c = c;
+      if (g === "note") b.dataset.pn = c;
+      else b.style.setProperty("--c", c === "carta" ? "#ffffff" : c);
+      b.setAttribute("aria-pressed", String(snap.color === c));
+      b.setAttribute("aria-label", text.colors[c] ?? c);
+      b.addEventListener("click", () => {
+        options.onColor(c);
+        paint();
+        refillStyle(`[data-c="${c}"]`);
+      });
+      colRow.append(b);
+    }
+    el.append(colRow);
+
+    const widths = WIDTHS[g];
+    if (widths) {
+      const wRow = document.createElement("div");
+      wRow.className = "pdk-row";
+      wRow.setAttribute("role", "group");
+      wRow.setAttribute("aria-label", text.groupWidth);
+      for (const s of widths) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pdk-s";
+        b.dataset.s = String(s);
+        b.setAttribute("aria-pressed", String(snap.width === s));
+        b.setAttribute("aria-label", `${s} pt`);
+        const bar = document.createElement("i");
+        bar.style.setProperty("height", `${Math.min(14, g === "hi" ? s * 0.8 : Math.max(1, s * 1.5))}px`);
+        b.append(bar);
+        b.addEventListener("click", () => {
+          options.onWidth(s);
+          paint();
+          refillStyle(`[data-s="${s}"]`);
+        });
+        wRow.append(b);
+      }
+      el.append(wRow);
+    }
+    if ((g === "pen" || g === "hi") && snap.saved) el.append(savedRow(snap.saved));
+  };
+
+  /// Ogni scelta riempie di nuovo la finestrella sul posto e rimette il fuoco sul bottone
+  /// premuto (`pdkAll` e `back` del prototipo): il tipo di penna scelto, i colori e le penne
+  /// salvate premute seguono la mano.
+  const refillStyle = (focus: string | null): void => {
+    if (!pop || popKind !== "style") return;
+    const snap = read();
+    if (!snap.group) {
+      closePop();
+      return;
+    }
+    pop.replaceChildren();
+    fillStyle(pop, snap);
+    if (focus) pop.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+  };
+
+  /// Le penne salvate, fino al massimo, e in fondo «Salva questa penna» (`pdkSaved`).
+  const savedRow = (saved: PenCaseSaved): HTMLElement => {
+    const row = document.createElement("div");
+    row.className = "pdk-row pdk-saved";
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", text.groupSaved);
+    saved.pens.forEach((p, k) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pdk-k";
+      b.dataset.saved = String(k);
+      b.setAttribute("aria-pressed", String(p.pressed));
+      b.setAttribute("aria-label", p.name);
+      b.setAttribute("aria-keyshortcuts", "Delete");
+      b.append(penSwatch(p.pen, p.width, p.color));
+      b.addEventListener("click", (e) => useSaved(k, e.detail === 0));
+      row.append(b);
+    });
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "pdk-k pdk-add";
+    add.dataset.save = "1";
+    add.setAttribute("aria-label", text.savePen);
+    add.disabled = saved.full;
+    const plus = iconEl("plus");
+    if (plus) {
+      plus.setAttribute("width", "16");
+      plus.setAttribute("height", "16");
+      add.append(plus);
+    }
+    add.addEventListener("click", () => {
+      options.onSave?.();
+      paint();
+      refillStyle("[data-save]");
+    });
+    row.append(add);
+    return row;
+  };
+
+  /// Prende una penna salvata. Se cambia l'attrezzo (dalla penna all'evidenziatore o il
+  /// contrario) la finestrella si riapre per lui dal bottone dello stile (`pdkTake`); il fuoco
+  /// resta sulla penna presa.
+  const useSaved = (k: number, kb: boolean): void => {
+    const before = read().tool;
+    options.onUseSaved?.(k);
+    paint();
+    const focus = `[data-saved="${k}"]`;
+    if (read().tool === before) {
+      refillStyle(focus);
+      return;
+    }
+    closePop();
+    const anchor = dock.querySelector<HTMLElement>('[data-pdk="style"]');
+    if (anchor) openPop("style", anchor, kb);
+    pop?.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+  };
+
+  /// Toglie una penna salvata e porta il fuoco sulla successiva, o su «Salva questa penna».
+  const unsave = (k: number): void => {
+    options.onUnsave?.(k);
+    paint();
+    const left = read().saved?.pens.length ?? 0;
+    refillStyle(left > 0 ? `[data-saved="${Math.min(k, left - 1)}"]` : "[data-save]");
+  };
+
   const openPop = (
     kind: "style" | "side" | "family-nav" | "family-shape",
     anchor: HTMLElement,
@@ -360,88 +560,7 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
       }
       el.append(row);
     } else {
-      // kind === "style"
-      const g = snap.group!;
-      el.setAttribute("aria-label", text.groupColor);
-      if (g === "pen") {
-        const kindsRow = document.createElement("div");
-        kindsRow.className = "pdk-row pdk-kinds";
-        kindsRow.setAttribute("role", "group");
-        kindsRow.setAttribute("aria-label", text.groupPen);
-        for (const pk of PEN_KINDS) {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "pdk-k";
-          b.dataset.pen = pk;
-          b.setAttribute("aria-pressed", String(snap.penKind === pk));
-          b.setAttribute("aria-label", text.pens[pk]);
-          const svg = iconEl(PEN_ICON[pk]);
-          if (svg) b.append(svg);
-          const dot = document.createElement("i");
-          dot.className = "pdk-kd";
-          b.append(dot);
-          b.addEventListener("click", () => {
-            options.onPenKind(pk);
-            paint();
-            openPop("style", anchor, false);
-          });
-          kindsRow.append(b);
-        }
-        el.append(kindsRow);
-      }
-
-      const cols = g === "hi" ? HI_COLORS : g === "cover" ? COVER_COLORS : g === "note" ? NOTE_COLORS : INK_COLORS;
-      const colRow = document.createElement("div");
-      colRow.className = "pdk-row";
-      colRow.setAttribute("role", "group");
-      colRow.setAttribute("aria-label", text.groupColor);
-      for (const c of cols) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "pdk-c";
-        b.dataset.c = c;
-        if (g === "note") b.dataset.pn = c;
-        else b.style.setProperty("--c", c === "carta" ? "#ffffff" : c);
-        b.setAttribute("aria-pressed", String(snap.color === c));
-        b.setAttribute("aria-label", text.colors[c] ?? c);
-        b.addEventListener("click", () => {
-          options.onColor(c);
-          paint();
-          for (const sibling of colRow.querySelectorAll<HTMLButtonElement>("[data-c]")) {
-            sibling.setAttribute("aria-pressed", String(sibling.dataset.c === c));
-          }
-        });
-        colRow.append(b);
-      }
-      el.append(colRow);
-
-      const widths = WIDTHS[g];
-      if (widths) {
-        const wRow = document.createElement("div");
-        wRow.className = "pdk-row";
-        wRow.setAttribute("role", "group");
-        wRow.setAttribute("aria-label", text.groupWidth);
-        for (const s of widths) {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "pdk-s";
-          b.dataset.s = String(s);
-          b.setAttribute("aria-pressed", String(snap.width === s));
-          b.setAttribute("aria-label", `${s} pt`);
-          const bar = document.createElement("i");
-          bar.style.setProperty("height", `${Math.min(14, g === "hi" ? s * 0.8 : Math.max(1, s * 1.5))}px`);
-          b.append(bar);
-          b.addEventListener("click", () => {
-            options.onWidth(s);
-            paint();
-            for (const sibling of wRow.querySelectorAll<HTMLButtonElement>("[data-s]")) {
-              sibling.setAttribute("aria-pressed", String(Number(sibling.dataset.s) === s));
-            }
-          });
-          wRow.append(b);
-        }
-        el.append(wRow);
-      }
+      fillStyle(el, snap);
     }
 
     el.addEventListener("keydown", (e) => {
@@ -449,7 +568,23 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
         e.stopPropagation();
         closePop();
         anchor.focus({ preventScroll: true });
+        return;
       }
+      // Canc (o il tasto che torna indietro) toglie la penna salvata col fuoco.
+      const saved = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-saved]");
+      if (saved && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault();
+        e.stopPropagation();
+        unsave(Number(saved.dataset.saved));
+      }
+    });
+    // Il tasto destro su una penna salvata: il menu che la toglie.
+    el.addEventListener("contextmenu", (e) => {
+      const saved = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-saved]");
+      if (!saved) return;
+      e.preventDefault();
+      const k = Number(saved.dataset.saved);
+      showContextMenu(saved, [{ label: text.unsavePen, icon: "trash", danger: true, run: () => unsave(k) }], { label: text.savedPen });
     });
 
     pop = el;
@@ -461,6 +596,8 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
 
     popOutside = (e: PointerEvent) => {
       const node = e.target as Node | null;
+      // Il menu di una penna salvata sta fuori dalla finestrella, ma è suo.
+      if (node instanceof Element && node.closest('[role="menu"]')) return;
       if (node && !el.contains(node) && !anchor.contains(node)) closePop();
     };
     popLife = openLifetime();
