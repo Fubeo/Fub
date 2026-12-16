@@ -131,7 +131,7 @@ export function layoutRibbon(ctx: LayoutRibbonContext): LayoutRibbonResult {
   // Il margine interno della fascia si legge una volta, e solo quando c'è una larghezza da
   // confrontare: dipende da `data-boxes` e `data-pinned`, già fissati prima di questa funzione,
   // non dagli stadi qui sotto. Senza layout (`clientWidth` 0) lo stile calcolato non serve, e in
-  // happy-dom costa quanto tutta la pelle: era un quinto del tempo delle prove che montano la barra.
+  // happy-dom costa quanto confrontare tutta la pelle (circa 10 s su 118 in `drawing.e2e`).
   let scPad: number | null = null;
   const fits = (): boolean => {
     if (!sc || !sc.clientWidth) return ribEl.scrollWidth <= maxW + 1;
