@@ -690,17 +690,48 @@ def instabili_noti():
     return out
 
 
+def verdi_dopo(da):
+    """(commit, job) dei job rossi su main che la corsa di main dopo ha verdi,
+    senza una correzione (fix, revert) entrata in mezzo: un rosso che se ne va
+    da solo, quindi probabilmente a caso. Main non si rilancia sullo stesso
+    commit, e senza questo ogni suo rosso a caso contava come un difetto
+    passato dalla PR. Un indizio: la PR dopo può aver tolto la causa senza
+    dirlo nel titolo."""
+    corse = sorted((x for x in leggi("ci", da) if x["flusso"] == "CI" and x["ramo"] == "main"
+                    and x["evento"] == "push" and x.get("job")), key=lambda x: x["t"])
+    correzioni = {p.get("merge") for p in leggi("pr", da) if p.get("unita") and re.match(r"(fix|revert)", p["titolo"], re.I)}
+    out = set()
+    for i, x in enumerate(corse):
+        for j in x["job"]:
+            if j.get("e") != "failure":
+                continue
+            for y in corse[i + 1:]:
+                if y["sha"] == x["sha"]:
+                    continue
+                if y["sha"] in correzioni:
+                    break
+                e = next((k.get("e") for k in y["job"] if k["n"] == j["n"]), None)
+                if e is None:
+                    continue  # quel job lì non è corso: si guarda la corsa dopo
+                if e == "success":
+                    out.add((x["sha"], j["n"]))
+                break
+    return out
+
+
 def rossi_letti(q):
     """I job rossi del periodo, ognuno con `caso`: lo stesso job è passato sullo
     stesso commit (un rilancio o un'altra corsa), quindi il rosso non veniva dal
-    codice; e con `nota`, l'issue di instabili.txt che lo copre."""
+    codice; con `dopo`, su main, verde alla corsa dopo senza una correzione
+    (`verdi_dopo`); e con `nota`, l'issue di instabili.txt che lo copre."""
     verdi = {(x["sha"], j["n"]) for x in leggi("ci", q["da"] - 86400) for j in x.get("job") or [] if j.get("e") == "success"}
+    dopo = verdi_dopo(q["da"] - 86400)
     noti = instabili_noti()
     out = []
     for r in leggi("rossi", q["da"]):
         testo = "\n".join(r["prove"])
         nota = next((i for i, rx in noti if testo and rx.search(testo)), None)
-        out.append({**r, "caso": (r["sha"], r["job"]) in verdi, "nota": nota})
+        out.append({**r, "caso": (r["sha"], r["job"]) in verdi, "dopo": (r["sha"], r["job"]) in dopo, "nota": nota})
     return out
 
 
@@ -739,23 +770,25 @@ GENERICI = re.compile(r"\.(png|jpe?g|svg|webp)$|(^|/)(Cargo\.lock|package-lock\.
 
 def sfuggiti(da, a, rossi=None):
     """Le PR unite in [da, a) di cui si sanno i file, coi difetti sfuggiti:
-    main rosso non a caso alla corsa del loro commit d'unione, e una PR di
+    main rosso non a caso alla corsa del loro commit d'unione (a parte, in
+    `main_caso`, quello verde alla corsa dopo: probabilmente a caso), e una PR di
     correzione (fix, revert) unita entro 7 giorni che ritocca gli stessi file
     non generici. Un indizio, non una prova: la correzione può riguardare
     altro nello stesso file."""
     prs = [p for p in leggi("pr", da - 86400) if p.get("unita") and p.get("file") is not None]
     unite = [p for p in prs if da <= p["t"] < a]
     rossi = rossi if rossi is not None else rossi_letti({"da": da - 86400})
-    main_rossi = defaultdict(list)
+    main_rossi, main_caso = defaultdict(list), defaultdict(list)
     for r in rossi:
         if r["ramo"] == "main" and r["evento"] == "push" and not r["caso"]:
-            main_rossi[r["sha"]] += r["prove"] or [r["job"]]
+            (main_caso if r.get("dopo") else main_rossi)[r["sha"]] += r["prove"] or [r["job"]]
     out = []
     for p in unite:
         propri = {x for x in p["file"] if not GENERICI.search(x)}
         corr = [c["n"] for c in prs if c["n"] != p["n"] and p["t"] < c["t"] <= p["t"] + 7 * 86400
                 and re.match(r"(fix|revert)", c["titolo"], re.I) and propri & set(c["file"])]
-        out.append({"n": p["n"], "main": main_rossi.get(p.get("merge") or "-", []), "corr": corr})
+        out.append({"n": p["n"], "main": main_rossi.get(p.get("merge") or "-", []),
+                    "main_caso": main_caso.get(p.get("merge") or "-", []), "corr": corr})
     return out
 
 
@@ -844,7 +877,9 @@ def rapporto(giorni):
         caso = [x for x in rossi if x["caso"]]
         r.append(f"- {len(rossi)} job rossi letti ({sum(x['ramo'] == 'main' for x in rossi)} su main): {len(caso)} a caso "
                  f"(lo stesso job verde sullo stesso commit: {minuti(sum(x.get('s') or 0 for x in caso))} di job da rifare, "
-                 f"{sum(1 for x in caso if x['nota'])} già in instabili.txt), {len(rossi) - len(caso)} da un difetto "
+                 f"{sum(1 for x in caso if x['nota'])} già in instabili.txt), "
+                 f"{sum(1 for x in rossi if x.get('dopo') and not x['caso'])} su main verdi alla corsa dopo senza una correzione "
+                 f"(probabilmente a caso), {sum(1 for x in rossi if not x['caso'] and not x.get('dopo'))} da un difetto "
                  "o non ancora rilanciati.")
         cc = Counter(p for x in caso for p in x["prove"] or [x["job"]])
         if cc:
@@ -916,8 +951,11 @@ def rapporto(giorni):
     if sf:
         mr = [x for x in sf if x["main"]]
         k = [x for x in sf if x["corr"]]
+        mc = [x for x in sf if x["main_caso"] and not x["main"]]
         riga = (f"- Difetti sfuggiti, {len(sf)} PR unite coi file noti: {len(mr)} con main rosso non a caso subito dopo"
                 + (" (" + "; ".join(f"#{x['n']}: {x['main'][0]}" for x in mr[:3]) + ")" if mr else "")
+                + (f", altre {len(mc)} con main rosso tornato verde alla corsa dopo (probabilmente a caso: "
+                   + "; ".join(f"#{x['n']}: {x['main_caso'][0]}" for x in mc[:3]) + ")" if mc else "")
                 + f", {len(k)} ritoccate da una correzione entro 7 giorni sugli stessi file"
                 + (" (" + ", ".join(f"#{x['n']}→#{x['corr'][0]}" for x in k[:5]) + ")" if k else ""))
         prima = sfuggiti(q["da"] - giorni * 86400, q["da"])
