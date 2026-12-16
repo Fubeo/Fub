@@ -372,6 +372,20 @@ export interface GruppoLayout {
 /// La colonna del Completo per gli strumenti `offerti` (il registro, già
 /// filtrato per spazio e profilo) e gli strumenti del motore `pronti`.
 ///
+/// Lo strumento che nella colonna `layout` sta al posto di `scelto` (un id di
+/// colonna: `select`, `motore:selection`): `scelto` stesso se si vede,
+/// altrimenti il primo che si vede della sua casella. Serve quando la colonna
+/// passa da Fub al motore, o al contrario: lo strumento acceso resta quello
+/// della stessa casella. `null` se `scelto` non sta in nessuna casella, o se
+/// della sua casella non si vede niente.
+export function gemelloInColonna(scelto: string, layout: readonly GruppoLayout[]): string | null {
+  const visibili = new Set(layout.flatMap((gruppo) => gruppo.caselle.flat()));
+  if (visibili.has(scelto)) return scelto;
+  const casella = CASELLE.find((one) => one.strumenti.includes(scelto));
+  if (casella === undefined) return null;
+  return casella.strumenti.find((strumento) => visibili.has(strumento)) ?? null;
+}
+
 /// Uno strumento di Fub è offerto se sta in `offerti`; uno del motore se la
 /// sua riga è «fatto». Una casella senza strumenti non c'è, e un gruppo senza
 /// caselle non c'è. Uno strumento offerto che il prototipo non nomina va in

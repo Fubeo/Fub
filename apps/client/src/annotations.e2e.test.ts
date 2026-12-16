@@ -221,6 +221,10 @@ describe("«Annota» dal visore del PDF", () => {
     await waitFor("la pagina è disegnata", () => focusedPane().querySelector(".pdf-canvas") !== null);
     // Aprire non scrive.
     expect(written(host, NOTES)).toEqual([]);
+    // Il Completo arriva con un `import()`: aperto, lo strumento resta l'Evidenziatore
+    // (le annotazioni non hanno motore, e il Completo non torna alla Selezione).
+    await waitFor("il Completo è aperto", () => focusedPane().querySelector('.draw-tool[data-tool="all"]') !== null);
+    expect(focusedPane().querySelector<HTMLElement>(".draw-surface")?.dataset.tool).toBe("highlighter");
     highlight();
     await waitFor("il gesto arriva al disco", () => written(host, NOTES).length === 1);
     const [saved] = written(host, NOTES);
