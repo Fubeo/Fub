@@ -357,6 +357,9 @@ pub(crate) fn scan(bytes: &[u8], wanted: &BTreeSet<u32>) -> Result<SheetLayout, 
                     _ => {}
                 }
             }
+            // Un foglio che finisce dentro un elemento è troncato: le sue celle
+            // non hanno una fine, e l'innesto non saprebbe dove scrivere.
+            Event::Eof if depth > 0 => return Err("the worksheet ends inside an element".into()),
             Event::Eof => break,
             _ => {}
         }
@@ -430,6 +433,20 @@ mod tests {
             "<col min=\"1\" max=\"1\"/>".repeat(MAX_COLS as usize + 1)
         );
         assert!(scan(cols.as_bytes(), &BTreeSet::new()).is_err());
+    }
+
+    #[test]
+    fn un_foglio_troncato_non_ha_una_forma() {
+        let whole = br#"<worksheet><sheetData><row r="1"><c r="B1"><f>A1*10</f><v>10</v></c></row></sheetData></worksheet>"#;
+        assert!(scan(whole, &BTreeSet::new()).is_ok());
+        // Il caso del fuzz: la cella con la formula non si chiude mai.
+        let cut = br#"<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1"><f>A1*10<</worksheet>"#;
+        assert!(scan(cut, &BTreeSet::new()).is_err());
+        assert!(scan(
+            &whole[..whole.len() - "</worksheet>".len()],
+            &BTreeSet::new()
+        )
+        .is_err());
     }
 
     #[test]
