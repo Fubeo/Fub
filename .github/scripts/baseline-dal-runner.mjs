@@ -8,11 +8,16 @@
 //   node baseline-dal-runner.mjs solo-banco <job>
 //       esce 0 se nella corsa è caduto soltanto il banco visivo, 3 se no (il
 //       motivo su stdout). <job>: i job della corsa, JSON o una riga per job.
-//   node baseline-dal-runner.mjs convalida <zip> <baseline del ramo> <baseline di main> <uscita>
-//       legge l'artefatto `banco-visivo-*` senza estrarlo alla cieca, copia in
+//   node baseline-dal-runner.mjs artefatti <job> <artefatti>
+//       gli id degli artefatti `banco-visivo-*` da leggere, uno per riga: per
+//       ogni luce caduta, quello del suo ultimo tentativo. Esce 3 se ne manca
+//       uno (il motivo su stdout). <job> con `started_at`; <artefatti>: quelli
+//       della corsa, JSON o una riga per artefatto.
+//   node baseline-dal-runner.mjs convalida <baseline del ramo> <baseline di main> <uscita> <zip>...
+//       legge gli artefatti `banco-visivo-*` senza estrarli alla cieca, copia in
 //       <uscita> (che non deve esistere) le foto da committare e le elenca su
 //       stdout, una per riga: `NUOVA <nome>` o `CAMBIATA <nome>`. Esce 1 e non
-//       scrive niente se l'artefatto non è come lo scrive `bench/photos.mjs`.
+//       scrive niente se un artefatto non è come lo scrive `bench/photos.mjs`.
 //   node baseline-dal-runner.mjs riuso --corsa <json> --job <job> --genitori <file>
 //       --diff <file> --repo <owner/nome> --workflow-id <id> --ramo <ramo>
 //       --predefinito <ramo>
@@ -33,8 +38,14 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
-/** Il job del banco visivo e quello dei test, come li chiama `ci.yml`. */
-export const VISIVO = "banco visivo (scene uguali alle baseline)";
+/**
+ * Le luci del banco visivo: in `ci.yml` un job per luce (`visual`, in
+ * parallelo), ognuno col suo artefatto `banco-visivo-<sha>-<luce>`.
+ */
+export const LUCI_VISIVO = ["dark", "light"];
+/** Il job del banco visivo di una luce, come lo chiama `ci.yml`. */
+export const visivo = (luce) => `banco visivo (scene uguali alle baseline, ${luce})`;
+export const VISIVI = LUCI_VISIVO.map(visivo);
 export const CAMBIA = "cosa cambia";
 // macOS è in pausa (docs/decisions/0245-macos-e-ios-in-pausa.md): non è nella
 // matrice di `ci.yml`, e quindi nemmeno qui. I test di Windows girano in
@@ -75,14 +86,18 @@ const FIRMA_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 // ------------------------------------------------------------------ i job
 
-/** I job di una corsa: un array, `{ jobs: [...] }` o un oggetto JSON per riga. */
-export function leggiJob(testo) {
+/**
+ * I job o gli artefatti di una corsa: un array, `{ jobs: [...] }`,
+ * `{ artifacts: [...] }` o un oggetto JSON per riga.
+ */
+export function leggiElenco(testo) {
   const pulito = testo.trim();
   if (pulito === "") return [];
   try {
     const dato = JSON.parse(pulito);
     if (Array.isArray(dato)) return dato;
     if (Array.isArray(dato?.jobs)) return dato.jobs;
+    if (Array.isArray(dato?.artifacts)) return dato.artifacts;
     return [dato];
   } catch {
     return pulito.split(/\r?\n/).filter(Boolean).map((riga) => JSON.parse(riga));
@@ -91,20 +106,60 @@ export function leggiJob(testo) {
 
 /**
  * Le ragioni per cui la corsa non è caduta *soltanto* sul banco visivo; vuoto
- * se il banco è rosso e ogni altro job è verde o saltato.
+ * se il banco è rosso in almeno una luce, verde nelle altre, e ogni altro job
+ * è verde o saltato.
  */
 export function soloBanco(job) {
   const motivi = [];
-  const visivo = job.filter((j) => j.name === VISIVO);
-  if (visivo.length !== 1) motivi.push(`il job «${VISIVO}» compare ${visivo.length} volte`);
-  else if (visivo[0].conclusion !== "failure") motivi.push(`il banco visivo è ${visivo[0].conclusion}, non failure`);
+  for (const nome of VISIVI) {
+    const volte = job.filter((j) => j.name === nome).length;
+    if (volte !== 1) motivi.push(`il job «${nome}» compare ${volte} volte`);
+  }
+  const visivi = job.filter((j) => VISIVI.includes(j.name));
+  for (const j of visivi) {
+    if (j.conclusion !== "failure" && j.conclusion !== "success") motivi.push(`il job «${j.name}» è ${j.conclusion ?? j.status}`);
+  }
+  if (visivi.length > 0 && !visivi.some((j) => j.conclusion === "failure")) motivi.push("il banco visivo è verde in ogni luce, non failure");
   for (const j of job) {
-    if (j.name === VISIVO) continue;
+    if (VISIVI.includes(j.name)) continue;
     if (j.conclusion !== "success" && j.conclusion !== "skipped") {
       motivi.push(`il job «${j.name}» è ${j.conclusion ?? j.status}`);
     }
   }
   return motivi;
+}
+
+/**
+ * Gli artefatti da leggere: per ogni luce del banco visivo caduta (`job`
+ * dell'ultimo tentativo, con `started_at`), il `banco-visivo-<sha>-<luce>` più
+ * recente scritto da quel tentativo, cioè creato dopo l'inizio del suo job.
+ * Una luce verde non ha foto da committare; l'artefatto di un tentativo
+ * vecchio nemmeno, perché il tentativo dopo ha smentito le sue differenze.
+ * Restituisce `{ id, motivi }`: gli id soltanto se ogni luce caduta ha il suo.
+ */
+export function artefattiDaLeggere(job, artefatti) {
+  const motivi = [];
+  const id = [];
+  for (const luce of LUCI_VISIVO) {
+    const j = job.find((x) => x.name === visivo(luce));
+    if (!j || j.conclusion !== "failure") continue;
+    const inizio = Date.parse(j.started_at ?? "");
+    if (Number.isNaN(inizio)) {
+      motivi.push(`il job «${j.name}» non dice quando è partito`);
+      continue;
+    }
+    const nome = new RegExp(`^banco-visivo-[0-9a-f]{40}-${luce}$`);
+    const suoi = artefatti
+      .filter((a) => nome.test(a.name ?? "") && !a.expired && Date.parse(a.created_at ?? "") >= inizio)
+      .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+    const a = suoi.at(-1);
+    if (!a) motivi.push(`il banco visivo (${luce}) è rosso senza un artefatto del suo ultimo tentativo`);
+    else if (!Number.isSafeInteger(a.id) || a.id <= 0) motivi.push(`l'artefatto ${a.name} ha un id non valido`);
+    else if (!(a.size_in_bytes <= LIMITI.zip)) motivi.push(`l'artefatto ${a.name} supera ${LIMITI.zip} byte`);
+    else id.push(a.id);
+  }
+  if (id.length === 0 && motivi.length === 0) motivi.push("nessuna luce del banco visivo è caduta");
+  return { id: motivi.length ? [] : id, motivi };
 }
 
 // ------------------------------------------------------------------ lo zip
@@ -251,11 +306,29 @@ function fileRegolare(dir, nome) {
  * baseline c'è soltanto su `main` è di una scena arrivata da `main`, non della
  * PR: si lascia stare. Restituisce `{ nuove, cambiate, uguali, ignorate, dati }`.
  */
-export function classifica(zip, baselineRamo, baselineMain) {
-  const voci = vociZip(zip);
+export function classifica(zips, baselineRamo, baselineMain) {
   const attuali = new Map();
   const differenze = new Set();
   const ignorate = [];
+  // Un artefatto per luce: ognuno si legge da sé (una differenza vuole la sua
+  // foto nello stesso artefatto), e una foto in due artefatti si rifiuta.
+  for (const zip of Array.isArray(zips) ? zips : [zips]) {
+    const suoi = leggiArtefatto(zip, ignorate);
+    for (const nome of suoi.attuali.keys()) {
+      if (attuali.has(nome)) throw new Error(`attuale/${nome} in due artefatti`);
+    }
+    for (const [nome, foto] of suoi.attuali) attuali.set(nome, foto);
+    for (const nome of suoi.differenze) differenze.add(nome);
+  }
+  if (attuali.size + differenze.size > LIMITI.foto) throw new Error(`più di ${LIMITI.foto} foto negli artefatti`);
+  return confronta(attuali, differenze, ignorate, baselineRamo, baselineMain);
+}
+
+/** Le foto di un artefatto: `attuale/` e `differenze/`, convalidate. */
+function leggiArtefatto(zip, ignorate) {
+  const voci = vociZip(zip);
+  const attuali = new Map();
+  const differenze = new Set();
   for (const voce of voci) {
     const [cartella, ...resto] = voce.nome.split("/");
     if (cartella !== "attuale" && cartella !== "differenze") {
@@ -281,7 +354,11 @@ export function classifica(zip, baselineRamo, baselineMain) {
   for (const nome of differenze) {
     if (!attuali.has(nome)) throw new Error(`differenze/${nome} senza attuale/${nome}`);
   }
+  return { attuali, differenze };
+}
 
+/** Le foto degli artefatti contro le baseline del ramo e di `main`. */
+function confronta(attuali, differenze, ignorate, baselineRamo, baselineMain) {
   const nuove = [];
   const cambiate = [];
   const soloInMain = [];
@@ -317,8 +394,9 @@ export function classifica(zip, baselineRamo, baselineMain) {
 }
 
 /** `classifica`, poi scrive le foto in `uscita` (creata qui: non deve esistere). */
-export function convalida(zipFile, baselineRamo, baselineMain, uscita) {
-  const esito = classifica(fs.readFileSync(zipFile), baselineRamo, baselineMain);
+export function convalida(zipFiles, baselineRamo, baselineMain, uscita) {
+  const file = Array.isArray(zipFiles) ? zipFiles : [zipFiles];
+  const esito = classifica(file.map((f) => fs.readFileSync(f)), baselineRamo, baselineMain);
   fs.mkdirSync(uscita);
   for (const [nome, dati] of esito.dati) fs.writeFileSync(path.join(uscita, nome), dati, { flag: "wx" });
   return esito;
@@ -377,7 +455,7 @@ export function valutaRiuso({ corsa, job, genitori, diff, repo, workflowId, ramo
     const j = job.find((x) => x.name === nome);
     if (!j || j.conclusion !== "success") motivi.push(`«${nome}» non è verde nella corsa (la PR era in bozza?)`);
   }
-  const riusati = job.map((j) => j.name).filter((n) => n !== VISIVO && n !== CAMBIA);
+  const riusati = job.map((j) => j.name).filter((n) => !VISIVI.includes(n) && n !== CAMBIA);
   return { riuso: motivi.length === 0, motivi, riusati };
 }
 
@@ -396,7 +474,7 @@ function main(args) {
   const [comando, ...resto] = args;
   if (comando === "--self-test") return selfTest();
   if (comando === "solo-banco" && resto.length === 1) {
-    const motivi = soloBanco(leggiJob(fs.readFileSync(resto[0], "utf8")));
+    const motivi = soloBanco(leggiElenco(fs.readFileSync(resto[0], "utf8")));
     if (motivi.length === 0) {
       console.log("la corsa è caduta soltanto sul banco visivo");
       return 0;
@@ -404,8 +482,18 @@ function main(args) {
     for (const m of motivi) console.log(`no: ${m}`);
     return 3;
   }
-  if (comando === "convalida" && resto.length === 4) {
-    const [zip, ramo, principale, uscita] = resto;
+  if (comando === "artefatti" && resto.length === 2) {
+    const [job, artefatti] = resto.map((f) => leggiElenco(fs.readFileSync(f, "utf8")));
+    const esito = artefattiDaLeggere(job, artefatti);
+    if (esito.motivi.length) {
+      for (const m of esito.motivi) console.log(`no: ${m}`);
+      return 3;
+    }
+    for (const id of esito.id) console.log(id);
+    return 0;
+  }
+  if (comando === "convalida" && resto.length >= 4) {
+    const [ramo, principale, uscita, ...zip] = resto;
     let esito;
     try {
       esito = convalida(zip, ramo, principale, uscita);
@@ -426,7 +514,7 @@ function main(args) {
     const o = opzioni(resto);
     const esito = valutaRiuso({
       corsa: JSON.parse(fs.readFileSync(o.corsa, "utf8")),
-      job: leggiJob(fs.readFileSync(o.job, "utf8")),
+      job: leggiElenco(fs.readFileSync(o.job, "utf8")),
       genitori: fs.readFileSync(o.genitori, "utf8"),
       diff: fs.readFileSync(o.diff, "utf8"),
       repo: o.repo,
@@ -601,12 +689,86 @@ function selfTest() {
       }
     });
 
+    prova("due artefatti, uno per luce, si leggono insieme", () => {
+      const e = classifica(
+        [
+          zipDi([["attuale/nuova-dark.png", png()], ["attuale/uguale-dark.png", png(10, 10, 2)]]),
+          zipDi([["attuale/nuova-light.png", png()], ["attuale/cambiata-dark.png", png(10, 10, 3)], ["differenze/cambiata-dark.png", png()]]),
+        ],
+        ramo,
+        principale,
+      );
+      return e.nuove.join() === "nuova-dark.png,nuova-light.png" && e.cambiate.join() === "cambiata-dark.png" && e.uguali === 1;
+    });
+    prova("una foto in due artefatti si rifiuta", () => {
+      try {
+        classifica([zipDi([["attuale/x-dark.png", png()]]), zipDi([["attuale/x-dark.png", png()]])], ramo, null);
+        return false;
+      } catch (e) {
+        return /in due artefatti/.test(e.message);
+      }
+    });
+    prova("una differenza con la foto nell'altro artefatto si rifiuta", () => {
+      try {
+        classifica([zipDi([["differenze/x-dark.png", png()]]), zipDi([["attuale/x-dark.png", png()]])], ramo, null);
+        return false;
+      } catch (e) {
+        return /senza attuale/.test(e.message);
+      }
+    });
+    prova("convalida: più zip nella stessa uscita", () => {
+      const a = path.join(tmp, "c-dark.zip");
+      const b = path.join(tmp, "c-light.zip");
+      fs.writeFileSync(a, zipDi([["attuale/due-dark.png", png()]]));
+      fs.writeFileSync(b, zipDi([["attuale/due-light.png", png()]]));
+      const uscita = path.join(tmp, "uscita-due");
+      const e = convalida([a, b], ramo, principale, uscita);
+      return e.nuove.length === 2 && fs.readdirSync(uscita).sort().join() === "due-dark.png,due-light.png";
+    });
+
+    // Gli artefatti di una corsa: uno per luce caduta, del suo ultimo tentativo.
+    const sha = "f".repeat(40);
+    const alle = (minuti) => new Date(Date.UTC(2026, 11, 16, 10, minuti)).toISOString();
+    const rossoAlle = (luce, minuti, conclusion = "failure") => ({ name: visivo(luce), status: "completed", conclusion, started_at: alle(minuti) });
+    const artefatto = (id, luce, minuti, altro = {}) => ({ id, name: `banco-visivo-${sha}-${luce}`, size_in_bytes: 1000, created_at: alle(minuti), expired: false, ...altro });
+    const scegli = (job, artefatti) => artefattiDaLeggere(job, artefatti);
+    prova("artefatti: due luci rosse, uno ciascuna", () => {
+      const e = scegli([rossoAlle("dark", 0), rossoAlle("light", 0)], [artefatto(2, "light", 30), artefatto(1, "dark", 31)]);
+      return e.motivi.length === 0 && e.id.join() === "1,2";
+    });
+    prova("artefatti: la luce verde non dà foto", () => {
+      const e = scegli([rossoAlle("dark", 0), rossoAlle("light", 0, "success")], [artefatto(1, "dark", 30), artefatto(2, "light", 30)]);
+      return e.id.join() === "1";
+    });
+    prova("artefatti: quello di un tentativo vecchio no", () => {
+      const e = scegli([rossoAlle("dark", 40)], [artefatto(1, "dark", 30), artefatto(3, "dark", 70)]);
+      return e.id.join() === "3";
+    });
+    prova("artefatti: soltanto uno vecchio, niente commit", () => {
+      const e = scegli([rossoAlle("dark", 40), rossoAlle("light", 40, "success")], [artefatto(1, "dark", 30)]);
+      return e.id.length === 0 && /dark/.test(e.motivi.join());
+    });
+    prova("artefatti: due dello stesso tentativo, il più recente", () => {
+      const e = scegli([rossoAlle("light", 0)], [artefatto(5, "light", 31), artefatto(4, "light", 30)]);
+      return e.id.join() === "5";
+    });
+    prova("artefatti: altri nomi, scaduti e troppo grandi no", () =>
+      scegli([rossoAlle("dark", 0)], [artefatto(1, "dark", 30, { name: `banco-moto-${sha}-dark` }), artefatto(2, "dark", 30, { name: `banco-visivo-${sha}` })]).id.length === 0 &&
+      scegli([rossoAlle("dark", 0)], [artefatto(1, "dark", 30, { expired: true })]).id.length === 0 &&
+      /supera/.test(scegli([rossoAlle("dark", 0)], [artefatto(1, "dark", 30, { size_in_bytes: LIMITI.zip + 1 })]).motivi.join()),
+    );
+    prova("artefatti: con una luce rossa senza il suo, nessuno", () => {
+      const e = scegli([rossoAlle("dark", 0), rossoAlle("light", 0)], [artefatto(1, "dark", 30)]);
+      return e.id.length === 0 && /light/.test(e.motivi.join());
+    });
+    prova("artefatti: nessuna luce rossa", () => scegli([rossoAlle("dark", 0, "success")], [artefatto(1, "dark", 30)]).motivi.length === 1);
+
     // Il job del client, dove gira il presidio di `bench/scene.test.ts`.
     const CLIENT = "client (type-check + test + build)";
     const verdi = [CAMBIA, "invarianti (abi↔WIT, additività, dipendenze)", CLIENT, ...TEST, "la WebView vera (WebKitGTK, S1–S3)"].map(
       (name) => ({ name, status: "completed", conclusion: "success" }),
     );
-    const job = [...verdi, { name: VISIVO, status: "completed", conclusion: "failure" }];
+    const job = [...verdi, ...VISIVI.map((name) => ({ name, status: "completed", conclusion: "failure" }))];
     const padre = "a".repeat(40);
     const base = {
       corsa: {
@@ -630,7 +792,7 @@ function selfTest() {
     const riuso = (over) => valutaRiuso({ ...base, ...over });
     prova("riuso: tutto in regola", () => {
       const e = riuso({});
-      return e.riuso && e.riusati.length === verdi.length - 1 && !e.riusati.includes(VISIVO);
+      return e.riuso && e.riusati.length === verdi.length - 1 && !VISIVI.some((n) => e.riusati.includes(n));
     });
     prova("riuso: un altro job rosso", () => !riuso({ job: job.map((j) => (j.name === TEST[1] ? { ...j, conclusion: "failure" } : j)) }).riuso);
     prova("riuso: un job annullato", () => !riuso({ job: job.map((j) => (j.name === CAMBIA ? { ...j, conclusion: "cancelled" } : j)) }).riuso);
@@ -654,7 +816,8 @@ function selfTest() {
       !riuso({ job: [...job.filter((j) => !j.name.includes("windows")), { ...pronta, conclusion: "skipped" }] }).riuso,
     );
     prova("riuso: un job saltato va bene", () => riuso({ job: [...job, { name: "altro", status: "completed", conclusion: "skipped" }] }).riuso);
-    prova("riuso: banco visivo verde (non c'era niente da rifare)", () => !riuso({ job: job.map((j) => (j.name === VISIVO ? { ...j, conclusion: "success" } : j)) }).riuso);
+    prova("riuso: banco visivo verde (non c'era niente da rifare)", () => !riuso({ job: job.map((j) => (VISIVI.includes(j.name) ? { ...j, conclusion: "success" } : j)) }).riuso);
+    prova("riuso: una luce rossa e l'altra verde", () => riuso({ job: job.map((j) => (j.name === VISIVI[1] ? { ...j, conclusion: "success" } : j)) }).riuso);
     prova("riuso: il diff tocca un file che non è una baseline", () => !riuso({ diff: `${base.diff}:100644 100644 ${"1".repeat(40)} ${"2".repeat(40)} M\tapps/client/src/main.ts\n` }).riuso);
     prova("riuso: una baseline cancellata", () => !riuso({ diff: `:100644 000000 ${"1".repeat(40)} ${"0".repeat(40)} D\tapps/client/bench/baseline/kit-dark.png\n` }).riuso);
     prova("riuso: una baseline che è un link", () => !riuso({ diff: `:000000 120000 ${"0".repeat(40)} ${"1".repeat(40)} A\tapps/client/bench/baseline/kit-dark.png\n` }).riuso);
@@ -670,6 +833,12 @@ function selfTest() {
 
     prova("solo-banco: soltanto il banco rosso", () => soloBanco(job).length === 0);
     prova("solo-banco: rosso anche altro", () => soloBanco(job.map((j) => (j.name === TEST[0] ? { ...j, conclusion: "failure" } : j))).length === 1);
+    prova("solo-banco: una luce rossa, l'altra verde", () => soloBanco(job.map((j) => (j.name === VISIVI[0] ? { ...j, conclusion: "success" } : j))).length === 0);
+    prova("solo-banco: una luce annullata", () => soloBanco(job.map((j) => (j.name === VISIVI[1] ? { ...j, conclusion: "cancelled" } : j))).length === 1);
+    prova("solo-banco: una luce che manca", () => soloBanco(job.filter((j) => j.name !== VISIVI[1])).length === 1);
+    prova("solo-banco: il vecchio job unico non basta", () =>
+      soloBanco([...verdi, { name: "banco visivo (scene uguali alle baseline)", status: "completed", conclusion: "failure" }]).length === 3,
+    );
     // I tre casi dell'issue #483, dalla corsa al commit: il bot committa se
     // `solo-banco` dice sì e `convalida` trova almeno una foto da scrivere.
     // Una scena nuova senza foto fa cadere il banco visivo e non il client
@@ -705,8 +874,9 @@ function selfTest() {
         motivi[0].includes(CLIENT)
       );
     });
-    prova("leggiJob: una riga per job", () => leggiJob('{"name":"a"}\n{"name":"b"}\n').length === 2);
-    prova("leggiJob: { jobs }", () => leggiJob('{"jobs":[{"name":"a"}]}').length === 1);
+    prova("leggiElenco: una riga per job", () => leggiElenco('{"name":"a"}\n{"name":"b"}\n').length === 2);
+    prova("leggiElenco: { jobs }", () => leggiElenco('{"jobs":[{"name":"a"}]}').length === 1);
+    prova("leggiElenco: { artifacts }", () => leggiElenco('{"total_count":1,"artifacts":[{"id":1}]}').length === 1);
 
     // I nomi qui sopra devono essere quelli di `ci.yml`: un job rinominato
     // spegnerebbe il riuso, o peggio lo accenderebbe a vuoto.
@@ -715,7 +885,7 @@ function selfTest() {
     const matrice = ci.match(/\|\| '(\[\{"os":"ubuntu-latest"[^']*\])'\) \}\}/)?.[1];
     const nomeDi = ({ os, parte, parti }) => `build + test (${os}${parti > 1 ? `, ${parte}/${parti}` : ""})`;
     prova("ci.yml: i nomi dei job sono questi", () =>
-      ci.includes(`name: ${VISIVO}\n`) &&
+      ci.includes("name: banco visivo (scene uguali alle baseline, ${{ matrix.light }})\n") &&
       ci.includes(`name: ${CAMBIA}\n`) &&
       ci.includes(`name: ${CLIENT}\n`) &&
       ci.includes("name: build + test (${{ matrix.os }}${{ matrix.parti > 1 && format(', {0}/{1}', matrix.parte, matrix.parti) || '' }})\n") &&
@@ -727,7 +897,14 @@ function selfTest() {
     );
     prova("ci.yml: il banco visivo non si salta mai col riuso", () => {
       const blocco = ci.split(/\n  visual:\n/)[1]?.split(/\n  [a-z][a-z0-9-]*:\n/)[0] ?? "";
-      return blocco.includes(VISIVO) && !blocco.includes("riuso");
+      const luci = blocco.match(/\n {8}light: (\[[^\]]*\])\n/)?.[1];
+      return (
+        blocco.includes("name: banco visivo (scene uguali alle baseline, ${{ matrix.light }})") &&
+        luci?.replace(/[\s[\]]/g, "") === LUCI_VISIVO.join(",") &&
+        blocco.includes("--light=${{ matrix.light }}") &&
+        blocco.includes("name: banco-visivo-${{ github.sha }}-${{ matrix.light }}") &&
+        !blocco.includes("riuso")
+      );
     });
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
