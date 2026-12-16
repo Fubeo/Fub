@@ -18,6 +18,8 @@
 # - con FUB_SEGUI_MAIN=1 porta avanti la cartella principale fino a main;
 # - butta foto e log vecchi dalla cartella dei log quando il suo disco cala, e
 #   i worktree già uniti quando cala quello del repo;
+# - una volta al giorno toglie i worktree e i rami che sono già tutti in main
+#   (pulisci.sh --via, staccato), qui e su GitHub;
 # - una volta l'ora raccoglie la telemetria del flusso di lavoro, staccata e a
 #   bassa priorità, e dopo le 7 ne scrive il rapporto del giorno
 #   (telemetria.sh giornaliero): non sveglia nessuno.
@@ -346,6 +348,13 @@ giro() {
   if [ $prova = 0 ] && [ "${FUB_TELEMETRIA:-1}" != 0 ] && [ -z "$(find "$S/telemetria/raccolta" -mmin -60 2>/dev/null)" ]; then
     mkdir -p "$S/telemetria"; touch "$S/telemetria/raccolta"
     setsid nohup nice -n 10 "$FUB_DIR/telemetria.sh" giornaliero > "$FUB_LOG/telemetria.out" 2>&1 < /dev/null &
+  fi
+  # La pulizia dei worktree e dei rami che non servono più, una volta al
+  # giorno, staccata: toglie solo ciò che è già in main (pulisci.sh) e mette
+  # il resto fra le cose da decidere, senza svegliare. FUB_PULIZIA=0 la spegne.
+  if [ $prova = 0 ] && [ "${FUB_PULIZIA:-1}" != 0 ] && [ -z "$(find "$S/pulizia-giorno" -mmin -1440 2>/dev/null)" ]; then
+    touch "$S/pulizia-giorno"
+    setsid nohup nice -n 10 "$FUB_DIR/pulisci.sh" --via > "$FUB_LOG/pulizia.out" 2>&1 < /dev/null &
   fi
   return 0
 }
