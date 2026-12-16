@@ -142,7 +142,9 @@ del banco visivo, dopo le scene.
 
 Il banco del moto (`npm run bench:motion`) misura le coreografie dello
 Scrittoio nel browser: lo stato d'arrivo coincide con quello a moto ridotto,
-non resta nessuna animazione viva, i fotogrammi chiave toccano soltanto
+non resta nessuna animazione viva né uno stile di moto in linea che il moto
+ridotto non lascia (non conta ciò che la pagina aveva già, uguale, prima del
+gesto), i fotogrammi chiave toccano soltanto
 `transform` e `opacity` (e così lo stile in linea riscritto a ogni
 fotogramma, anche durante un trascinamento, dove il puntatore avanza di un
 passo per fotogramma e una proprietà estranea cambiata in due fotogrammi di

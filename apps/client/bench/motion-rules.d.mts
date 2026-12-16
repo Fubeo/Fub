@@ -102,6 +102,7 @@ export declare function editorLayerIdentity(entry: InlineEntry): boolean;
 export declare function residue(
   moving: readonly InlineEntry[],
   still: readonly InlineEntry[],
+  before?: readonly InlineEntry[],
 ): (InlineEntry & { still: string | null })[];
 export declare function jumps(
   before: readonly Box[],
