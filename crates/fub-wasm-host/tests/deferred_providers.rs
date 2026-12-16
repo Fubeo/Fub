@@ -1,7 +1,7 @@
 //! Real inbound components cross the same host registration and lifecycle as
 //! native providers; a trapped declaration must not leave a mounted owner.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

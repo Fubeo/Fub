@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-format-xlsx"
 version.workspace = true
 edition.workspace = true
@@ -28,3 +29,45 @@ zip = { workspace = true }
 [dev-dependencies]
 cfb = { workspace = true }
 fub-sdk = { workspace = true }
+# Le prove con file casuali (`fub_testkit::fuzz`).
+fub-testkit = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "copertura"
+path = "tests/copertura.rs"
+
+[[test]]
+name = "corpus"
+path = "tests/corpus.rs"
+
+[[test]]
+name = "motore"
+path = "tests/motore.rs"
+
+[[test]]
+name = "graft"
+path = "tests/graft.rs"
+
+[[test]]
+name = "tempi"
+path = "tests/tempi.rs"
+
+[[test]]
+name = "ts_catalogo"
+path = "tests/ts_catalogo.rs"
+
+[[test]]
+name = "ts_funzioni"
+path = "tests/ts_funzioni.rs"
+
+[[test]]
+name = "ts_grid"
+path = "tests/ts_grid.rs"
+
+[[test]]
+name = "ts_risultati"
+path = "tests/ts_risultati.rs"

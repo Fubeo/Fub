@@ -2,6 +2,7 @@
 // Prove per `grafo/chart.ts` (T10): mount/unmount idempotenti, cleanup completo, posizioni ricordate,
 // unpinAll, cambio data-theme, setMode("esplora") e cadenza di meter (>= 250 ms).
 import { afterEach, describe, expect, it } from "vitest";
+import { fitOf, graphBounds, scaleCameraForWidth } from "./camera";
 import { createGrafoChart, type ChartMeter, type GrafoChartEvents } from "./chart";
 import { loadConf } from "./config";
 import type { GraphPayload } from "./payload";
@@ -29,16 +30,17 @@ function makePayload(nodes = ["a.md", "b.md", "c.md"]): GraphPayload {
   };
 }
 
-function makeStage(width = 800, height = 600): HTMLDivElement {
-  const stage = document.createElement("div");
+function makeStage(width = 800, height = 600): HTMLDivElement & { size: { width: number; height: number } } {
+  const size = { width, height };
+  const stage = Object.assign(document.createElement("div"), { size });
   stage.getBoundingClientRect = () =>
     ({
-      width,
-      height,
+      width: size.width,
+      height: size.height,
       top: 0,
       left: 0,
-      right: width,
-      bottom: height,
+      right: size.width,
+      bottom: size.height,
       x: 0,
       y: 0,
       toJSON: () => ({}),
@@ -254,6 +256,51 @@ describe("grafo/chart", () => {
     chart.setData(makePayload([]));
     expect(log.count[log.count.length - 1]).toEqual({ notes: 0, links: 0 });
     expect(chart.nodeCount()).toBe(0);
+    chart.unmount();
+  });
+
+  it("finché segue il grafo, la camera si riadatta a ogni misura nuova del palco", () => {
+    // La legenda e la barra si montano dopo i dati e tolgono altezza al palco:
+    // la vista deve dipendere dalla misura finale, non da quella di allora.
+    const { events } = makeEvents();
+    const chart = createGrafoChart({
+      conf: loadConf({ getItem: () => null, setItem: () => {} }),
+      events,
+      schedule: () => 1,
+      cancel: () => {},
+    });
+    const stage = makeStage(800, 600);
+    chart.mount(stage);
+    chart.setData(makePayload());
+    stage.size.height = 520;
+    chart.resize();
+    const st = chart.state();
+    expect(st.cam).toEqual(fitOf(graphBounds(st, st.path), 800, 520));
+    stage.size.width = 640;
+    chart.resize();
+    expect(chart.state().cam).toEqual(fitOf(graphBounds(st, st.path), 640, 520));
+    chart.unmount();
+  });
+
+  it("spostata a mano, la camera tiene il suo ingrandimento in proporzione alla larghezza", () => {
+    const { events } = makeEvents();
+    const chart = createGrafoChart({
+      conf: loadConf({ getItem: () => null, setItem: () => {} }),
+      events,
+      schedule: () => 1,
+      cancel: () => {},
+    });
+    const stage = makeStage(800, 600);
+    chart.mount(stage);
+    chart.setData(makePayload());
+    chart.zoomBy(1.5);
+    const before = { ...chart.state().cam };
+    stage.size.height = 520;
+    chart.resize();
+    expect(chart.state().cam).toEqual(before);
+    stage.size.width = 640;
+    chart.resize();
+    expect(chart.state().cam).toEqual(scaleCameraForWidth(before, 800, 640));
     chart.unmount();
   });
 });

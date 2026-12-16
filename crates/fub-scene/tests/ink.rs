@@ -2,7 +2,7 @@
 //! con l'errore della quantizzazione, ogni input malformato con il suo errore,
 //! e la diagnostica S004 e S010 sui tratti di una scena.
 
-mod common;
+use crate::common;
 
 use common::{at, doc, findings, load};
 use fub_scene::ink::{INK_MAX_BYTES, INK_MAX_SAMPLES, MAX_SAFE_INTEGER};

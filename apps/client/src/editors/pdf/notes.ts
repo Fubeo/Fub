@@ -1,6 +1,8 @@
 // Foglietti nota sulle pagine PDF: posa, apertura in lettura/modifica, colore, ritiro se vuoti (T23).
 // Portato da `PLAN-ui/src/pdf-tools.js` (righe 558-611).
 import { t } from "../../i18n/strings";
+import { animate } from "../../moto/animate";
+import { motionLevel } from "../../moto/level";
 import { iconEl } from "../../ui/icons";
 import { hit as hitMark, PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfMark, type PdfNoteColorIt } from "./annotations";
 import { notifyHandChange, PDF_HAND } from "./hand";
@@ -68,6 +70,11 @@ function placeNote(state: PdfViewState, open: OpenNoteState): void {
   const top = clamp(y - 4, 8, Math.max(8, ch - h - 8));
   open.el.style.setProperty("left", `${Math.round(left)}px`);
   open.el.style.setProperty("top", `${Math.round(top)}px`);
+  // Il foglietto si apre dal suo segno: l'origine delle trasformazioni sta al centro del segno.
+  open.el.style.setProperty(
+    "transform-origin",
+    `${(x + s / 2 - Math.round(left)).toFixed(1)}px ${(y + s / 2 - Math.round(top)).toFixed(1)}px`,
+  );
 }
 
 /// C'è un foglietto aperto su questa vista?
@@ -247,6 +254,8 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
   OPEN_NOTES.set(state, open);
   state.els.stage.append(el);
   placeNote(state, open);
+  // Nasce dal segno raddrizzandosi, con la molla Scatto (`pdkNoteOpen` del simulatore, pdf-tools.js 575).
+  if (motionLevel() !== "reduced") animate(el, { from: { opacity: 0, scale: 0.86, rotate: -3 }, spring: "snap" });
   if (textarea) textarea.focus({ preventScroll: true });
 }
 

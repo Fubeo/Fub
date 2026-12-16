@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-format-rich"
 version.workspace = true
 edition.workspace = true
@@ -32,4 +33,38 @@ cfb = { workspace = true }
 quote = { workspace = true }
 syn = { workspace = true, features = ["full", "parsing", "printing", "clone-impls"] }
 fub-sdk = { workspace = true }
+# Le prove con file casuali (`fub_testkit::fuzz`).
+fub-testkit = { workspace = true }
 wordcraft-geom = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "corpus"
+path = "tests/corpus.rs"
+
+[[test]]
+name = "graft"
+path = "tests/graft.rs"
+
+[[test]]
+name = "opaque_schema"
+path = "tests/opaque_schema.rs"
+
+[[test]]
+name = "roundtrip"
+path = "tests/roundtrip.rs"
+
+[[test]]
+name = "ts_bench"
+path = "tests/ts_bench.rs"
+
+[[test]]
+name = "ts_paper"
+path = "tests/ts_paper.rs"
+
+[[test]]
+name = "ts_projection"
+path = "tests/ts_projection.rs"

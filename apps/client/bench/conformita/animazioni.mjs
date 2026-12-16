@@ -77,6 +77,7 @@ import {
   vociDaMisurare,
 } from "./confronto-animazioni.mjs";
 import { leggi, risolvi } from "./leggi.mjs";
+import { apriPrototipo } from "./servi.mjs";
 
 const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 const REFERTO = join(OUTPUT, "conformita");
@@ -233,7 +234,7 @@ async function estraiPrototipo({ nome, mappa }) {
             });
             try {
               const page = await context.newPage();
-              await page.goto(pathToFileURL(sorgente).href);
+              await apriPrototipo(page, PROTOTIPO, sorgente);
               if (PROTOTIPO.comandi) {
                 await PROTOTIPO.comandi(page, { ...stato.prototipo, moto });
               } else {

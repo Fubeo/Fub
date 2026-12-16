@@ -8,7 +8,11 @@
 
 Nello spazio Completo l'albero degli oggetti del [disegno](drawing.md) diventa
 il pannello dei livelli. Ogni riga ha la sua miniatura, il nome, l'occhio e il
-lucchetto; i nomi si cambiano da qui, un filtro cerca fra le righe e le righe
+lucchetto. Le righe sono quelle della barra destra: col mouse alte 26 pixel
+(44 col dito), i livelli nel colore del testo e quello di lavoro più marcato,
+gli oggetti in grigio, quello scelto sul fondo della scelta, ciò che è
+nascosto sbiadito; l'occhio e il lucchetto si vedono quando sono accesi, o al
+passaggio e sulla riga attiva. I nomi si cambiano da qui, un filtro cerca fra le righe e le righe
 si trascinano per mettere in ordine il disegno. L'ordine è quello che si
 vede: in cima ciò che sta davanti, e il livello più alto. L'albero è in
 `apps/client/src/editors/spatial/tools/objects.ts`, i nomi in

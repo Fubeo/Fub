@@ -44,8 +44,14 @@ export function s1Values(reports) {
   return { "S1.keyToPaint.p95": median(keys.map((k) => k.p95)) };
 }
 
-/// Una riga del referto coi giri: p95 e campioni di ciascuno.
+/// Una riga del referto coi giri: p95 e campioni di ciascuno e, se la sonda
+/// le dà, le fasi dei tasti (`keyPhases`): mediana dei giri di p50 e p95, per
+/// sapere dove va il tempo di un tasto.
 export function s1Note(reports) {
   const keys = reports.map((r) => r.input.key);
-  return `giri: p95 ${keys.map((k) => k.p95).join("/")} ms, campioni ${keys.map((k) => k.count).join("/")}`;
+  const line = `giri: p95 ${keys.map((k) => k.p95).join("/")} ms, campioni ${keys.map((k) => k.count).join("/")}`;
+  if (!reports.every((r) => r.keyPhases)) return line;
+  const phase = (name, label) =>
+    `${label} ${median(reports.map((r) => r.keyPhases[name].p50))}/${median(reports.map((r) => r.keyPhases[name].p95))}`;
+  return `${line}; fasi p50/p95: ${phase("queued", "in coda")}, ${phase("toFrame", "fino al fotogramma")}, ${phase("shown", "fotogramma")} ms`;
 }

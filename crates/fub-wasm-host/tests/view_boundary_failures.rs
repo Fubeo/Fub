@@ -4,7 +4,7 @@
 //! the test covers Bundle/Registrar mounting and the workspace guard around
 //! `render_view`/`view_action`.
 
-mod common;
+use crate::common;
 use std::sync::Arc;
 
 use camino::Utf8PathBuf;

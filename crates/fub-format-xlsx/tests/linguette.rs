@@ -1,7 +1,7 @@
 //! Prove del comando composto di sola lettura `fub.sheetTabs` e del giro
 //! completo di `sheet.tabColor` (Piano 7 T40).
 
-mod common;
+use crate::common;
 
 use common::{command, give, open, part, sheet, Package};
 use fub_abi::{GridBytesProvider, GridJournal, Revision};

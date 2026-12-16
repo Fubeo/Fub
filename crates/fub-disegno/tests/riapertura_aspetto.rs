@@ -6,7 +6,7 @@
 
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use fub_abi::DrawingCommandRequest;
 use serde_json::{json, Value};

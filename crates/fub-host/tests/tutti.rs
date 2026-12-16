@@ -1,0 +1,77 @@
+//! I test d'integrazione del crate in un solo eseguibile: ogni file di
+//! `tests/` è un modulo qui, e il collegamento si paga una volta invece
+//! che per file. I file che toccano lo stato del processo restano
+//! eseguibili a sé (vedi `[[test]]` nel Cargo.toml).
+
+mod annotate_pdf;
+mod base_embed;
+mod base_view_events;
+mod before_write_bundles;
+mod canvas_line_endings;
+mod canvas_provider;
+mod capture_apply;
+mod capture_native;
+mod catalogs;
+mod commands_in_two_languages;
+mod connector_tokens;
+mod craft;
+mod craft_cli;
+mod craft_open_with;
+mod craft_ranged;
+mod craft_settings;
+mod desktop_daily_path;
+mod desktop_profiles_recovery;
+mod draw_feature;
+mod drawing_prefs;
+mod editor_math_settings;
+mod engines_document_closed;
+mod engines_open;
+mod engines_warm;
+mod export_folder;
+mod export_html;
+mod files_from_outside;
+mod folder_commands;
+mod format_edits;
+mod format_guards;
+mod fubann_vault;
+mod graph_attachments;
+mod injected_backends;
+mod lavagna_feature;
+mod legato_settings;
+mod link_card;
+mod link_retarget;
+mod link_to_attachment;
+mod map_tiles;
+mod markdown_imports;
+mod new_drawing;
+mod obsidian_import;
+mod official_views;
+mod parole_delle_impostazioni;
+mod pdf_export_command;
+mod pdf_export_job;
+mod publish_formulas;
+mod publish_links;
+mod publish_note_commands;
+mod publish_notes;
+mod read_only_command_turn;
+mod rich_documents;
+mod same_content;
+mod settings_user_values;
+mod sync_cost;
+mod sync_crash;
+#[allow(unused_imports)]
+mod sync_support;
+mod template_missing;
+mod the_current_vault;
+mod the_vault_of_a_read;
+mod the_vault_of_a_write;
+mod the_vault_that_vanishes;
+mod themes;
+mod transfer_registry;
+mod trash_if_revision;
+mod updates_check;
+mod uri_inbox;
+mod warm_reopening;
+mod web_clip;
+mod writer_lock;
+mod xlsx_workbooks;

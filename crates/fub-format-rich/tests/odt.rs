@@ -1,7 +1,7 @@
 //! Il codec OpenDocument di Fub: un `.odt` si apre modificabile, e un
 //! salvataggio riscrive soltanto ciò che la superficie ha toccato.
 
-mod common;
+use crate::common;
 
 use std::io::{Cursor, Read, Write};
 

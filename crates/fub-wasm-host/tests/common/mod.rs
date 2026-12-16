@@ -42,6 +42,19 @@ use camino::Utf8PathBuf;
 /// processo, composto da pid e istante di avvio del banco: il file che una
 /// prova apre non lo tocca nessun altro. Dentro un processo la prima
 /// compilazione viene memorizzata e le prove successive riusano quel file.
+///
+/// # Una compilazione per variante in ogni corsa di nextest
+///
+/// Il `.wasm` di un `cdylib` non porta l'impronta delle feature nel nome: due
+/// varianti dello stesso esempio scrivono lo stesso file, e passare dall'una
+/// all'altra lo ricompila (3,8 s per `ping-wasm` sul PC Debian, di più sui
+/// runner). Con nextest ogni prova è un processo, e le prove che alternano le
+/// varianti ricompilavano a turno dietro al lucchetto: 15–30 s per prova.
+/// Dentro una corsa (`NEXTEST_RUN_ID`, uguale per tutti i processi) il primo
+/// che compila una variante ne lascia una copia accanto, segnata con la corsa,
+/// e gli altri copiano quella. I sorgenti degli esempi non cambiano durante
+/// una corsa; la corsa dopo ricompila, e cargo decide se serve. Senza nextest
+/// (`cargo test`) non c'è corsa da condividere, e si compila come prima.
 pub fn component(example: &str, artifact: &str, feature: &str) -> Utf8PathBuf {
     static BUILT: OnceLock<Mutex<HashMap<String, Utf8PathBuf>>> = OnceLock::new();
     static NONCE: OnceLock<String> = OnceLock::new();
@@ -82,6 +95,17 @@ pub fn component(example: &str, artifact: &str, feature: &str) -> Utf8PathBuf {
         .expect("the lock file of the examples opens");
     lock.lock().expect("the lock of the examples is taken");
 
+    let run = std::env::var("NEXTEST_RUN_ID").ok();
+    let kept = output.join(format!("{artifact}-{variant}.wasm"));
+    let stamp = output.join(format!("{artifact}-{variant}.corsa"));
+    if let Some(run) = &run {
+        if kept.exists() && std::fs::read_to_string(&stamp).is_ok_and(|s| s == *run) {
+            std::fs::copy(&kept, &copy).expect("copying the variant of this run");
+            built.insert(key, copy.clone());
+            return copy;
+        }
+    }
+
     let mut cargo = std::process::Command::new(env!("CARGO"));
     cargo
         .arg("build")
@@ -106,6 +130,13 @@ pub fn component(example: &str, artifact: &str, feature: &str) -> Utf8PathBuf {
     let wasm = output.join(format!("wasm32-wasip2/release/{artifact}.wasm"));
     assert!(wasm.exists(), "the compiled component is not at {wasm}");
     std::fs::copy(&wasm, &copy).expect("copying the variant");
+    if let Some(run) = &run {
+        // Prima la copia e poi il segno: un processo interrotto fra i due
+        // lascia un segno vecchio, e chi viene dopo ricompila.
+        let _ = std::fs::remove_file(&stamp);
+        std::fs::copy(&wasm, &kept).expect("keeping the variant for this run");
+        std::fs::write(&stamp, run).expect("marking the variant with this run");
+    }
     built.insert(key, copy.clone());
     copy
 }

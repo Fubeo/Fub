@@ -37,6 +37,20 @@ warnings = "allow"
 [workspace.lints.clippy]
 all = "allow"
 
+# Come nel workspace dell'upstream: il crate a `opt-level` 1 e le dipendenze
+# a 2, senza informazioni di debug complete. I test dell'upstream che misurano
+# il tempo (un paragrafo con due milioni di attributi letto in meno di 10 s,
+# `docx/tests/it/malformed.rs`) sono tarati su questi livelli: senza, sul
+# runner della CI vanno oltre il limite a caso. Vale solo per i test di questo
+# workspace: Fub prende i crate come dipendenze e usa i profili suoi.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
 # Le versioni di quelle in comune con Fub sono le stesse del Cargo.toml radice
 # (lo controlla `vendor.mjs check`). Rispetto all'upstream:
 # - `base64` 0.22 al posto di 0.23, la versione di Fub: due versioni della

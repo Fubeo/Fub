@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-scene"
 version.workspace = true
 edition.workspace = true
@@ -15,3 +16,19 @@ serde = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "annotation_mirror"
+path = "tests/annotation_mirror.rs"
+
+[[test]]
+name = "corpus"
+path = "tests/corpus.rs"
+
+[[test]]
+name = "mirror"
+path = "tests/mirror.rs"

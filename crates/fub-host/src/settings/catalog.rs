@@ -2,32 +2,6 @@
 
 use super::*;
 
-/// L'etichetta italiana di un gradino del log. È prosa e non il nome tecnico:
-/// «info» dice poco a chi non sviluppa, «Info, avvisi ed errori» dice cosa
-/// finisce nel file.
-pub(super) fn level_label_it(level: fub_kernel::log::Level) -> &'static str {
-    match level {
-        fub_kernel::log::Level::Off => "Spento",
-        fub_kernel::log::Level::Error => "Solo gli errori",
-        fub_kernel::log::Level::Warn => "Errori e avvisi",
-        fub_kernel::log::Level::Info => "Info, avvisi ed errori",
-        fub_kernel::log::Level::Debug => "Debug",
-        fub_kernel::log::Level::Trace => "Tutto (trace)",
-    }
-}
-
-/// Come [`level_label_it`], in inglese.
-pub(super) fn level_label_en(level: fub_kernel::log::Level) -> &'static str {
-    match level {
-        fub_kernel::log::Level::Off => "Off",
-        fub_kernel::log::Level::Error => "Errors only",
-        fub_kernel::log::Level::Warn => "Errors and warnings",
-        fub_kernel::log::Level::Info => "Info, warnings and errors",
-        fub_kernel::log::Level::Debug => "Debug",
-        fub_kernel::log::Level::Trace => "Everything (trace)",
-    }
-}
-
 /// Le stringhe del bundle di core: le sue, non quelle del locale.
 /// **Il catalogo che il bundle di core monta davvero**: quello di `fub-host`
 /// più quelli delle famiglie del kernel, sommati.
@@ -777,28 +751,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             C_LIVE_PORT_DESC,
             "La porta su cui il PC aspetta il tablet. 0 sceglie una porta libera a ogni sessione; un numero fisso serve alle reti con regole del firewall.",
         )
-        .with(C_GROUP_DIAGNOSTICS, "Diagnostica")
-        .with(C_LOG_LEVEL, "Livello del log")
-        .with(
-            C_LOG_LEVEL_DESC,
-            "Quanto dettaglio va nel file di log. Il predefinito tiene ciò che \
-             serve a capire cosa è successo dopo, senza rumore; alzatelo solo \
-             per cercare un difetto.",
-        )
-        .with(C_LOG_VERBOSE, "Componenti verbosi")
-        .with(
-            C_LOG_VERBOSE_DESC,
-            "Gli id dei componenti di cui vedere tutto, fino al debug, qualunque \
-             sia il livello. È il modo di seguire un solo componente senza \
-             alzare il rumore di tutti gli altri.",
-        )
-        .with(C_PERF_PROBE, "Sonda delle prestazioni")
-        .with(
-            C_PERF_PROBE_DESC,
-            "Misura quanto passa da un tasto, un clic o un tratto di penna al \
-             fotogramma che lo mostra, e conta i fotogrammi lunghi. I numeri \
-             restano su questo computer: servono ai banchi di misura.",
-        )
         .with(C_GROUP_DEVELOPMENT, "Sviluppo")
         .with(C_DEVELOPER_MODE, "Modalità sviluppatore")
         .with(
@@ -817,13 +769,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
     it = super::catalog_chrome::chrome_it(it);
     it = super::catalog_legato::legato_it(super::catalog_math::editor_math_it(it));
     it = super::catalog_tree::tree_it(it);
+    it = super::catalog_diagnostica::diagnostica_it(it);
     it = super::subgroups::subgroups_it(it);
-    for level in fub_kernel::log::Level::ALL {
-        it = it.with(
-            format!("{C_LOG_LEVEL}{}", level.as_str()),
-            level_label_it(level),
-        );
-    }
 
     let mut en = StringCatalog::new("en")
         .with(C_GROUP_COMPONENTS, "Components")
@@ -1523,28 +1470,6 @@ pub fn core_catalog() -> Vec<StringCatalog> {
             C_LIVE_PORT_DESC,
             "The port on which the PC waits for the tablet. 0 picks a free port for each session; a fixed number suits networks with firewall rules.",
         )
-        .with(C_GROUP_DIAGNOSTICS, "Diagnostics")
-        .with(C_LOG_LEVEL, "Log level")
-        .with(
-            C_LOG_LEVEL_DESC,
-            "How much detail goes into the log file. The default keeps what you \
-             need to understand what happened later, without noise; raise it only \
-             to chase a defect.",
-        )
-        .with(C_LOG_VERBOSE, "Verbose components")
-        .with(
-            C_LOG_VERBOSE_DESC,
-            "The ids of the components to see in full, down to debug, whatever the \
-             global level. It is how you follow a single component without raising \
-             the noise of all the others.",
-        )
-        .with(C_PERF_PROBE, "Performance probe")
-        .with(
-            C_PERF_PROBE_DESC,
-            "Measures the time from a key, a click or a pen stroke to the frame \
-             that shows it, and counts the long frames. The numbers stay on this \
-             computer: they feed the measurement benches.",
-        )
         .with(C_GROUP_DEVELOPMENT, "Development")
         .with(C_DEVELOPER_MODE, "Developer mode")
         .with(
@@ -1563,13 +1488,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
     en = super::catalog_chrome::chrome_en(en);
     en = super::catalog_legato::legato_en(super::catalog_math::editor_math_en(en));
     en = super::catalog_tree::tree_en(en);
+    en = super::catalog_diagnostica::diagnostica_en(en);
     en = super::subgroups::subgroups_en(en);
-    for level in fub_kernel::log::Level::ALL {
-        en = en.with(
-            format!("{C_LOG_LEVEL}{}", level.as_str()),
-            level_label_en(level),
-        );
-    }
 
     // `trash.os` legge il campo «Documento» anche scritto per nome.
     let (it, en) = crate::doc_names::speaking(crate::doc_names::CORE_KEYS, it, en);

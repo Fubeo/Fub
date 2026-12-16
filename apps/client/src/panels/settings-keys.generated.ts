@@ -138,6 +138,7 @@ export const SETTINGS_KEYS = {
   "locale.hour-cycle": { kind: "choice", scope: "vault", group: "" },
   "locale.language": { kind: "text", scope: "vault", group: "" },
   "locale.timezone": { kind: "text", scope: "vault", group: "" },
+  "log.client-errors": { kind: "toggle", scope: "machine", group: "" },
   "log.level": { kind: "choice", scope: "machine", group: "" },
   "log.verbose": { kind: "list", scope: "machine", group: "" },
   "map.tile-hosts": { kind: "list", scope: "machine", group: "" },

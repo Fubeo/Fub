@@ -15,7 +15,10 @@
 //   fotogramma è stato consegnato. Un campione in volo alla volta per specie:
 //   cento `pointermove` in un fotogramma sono un fotogramma, non cento;
 // - **i fotogrammi lunghi** dalla distanza fra due `requestAnimationFrame`,
-//   perché WebKit non ha `PerformanceObserver("longtask")`.
+//   perché WebKit non ha `PerformanceObserver("longtask")`;
+// - **le fasi di un tasto**, per sapere dove va il tempo: in coda (dall'evento
+//   a quando la pagina lo vede), fino al fotogramma (il lavoro del tasto e
+//   l'attesa del fotogramma) e il fotogramma stesso (disegno e consegna).
 import type { Lifetime } from "../ui/lifetime";
 
 export type InputKind = "key" | "pointer" | "pen";
@@ -35,10 +38,23 @@ export interface FrameSummary extends Summary {
   readonly over50: number;
 }
 
+/// Le fasi di un tasto: la loro somma è il tempo del tasto in `input.key`.
+export interface KeyPhases {
+  /// Dall'evento a quando la sonda lo vede: il tasto in coda dietro altro
+  /// lavoro della pagina.
+  readonly queued: Summary;
+  /// Da lì al primo fotogramma: il lavoro del tasto e l'attesa del fotogramma.
+  readonly toFrame: Summary;
+  /// Dal primo fotogramma al secondo: il disegno con la modifica e la consegna.
+  readonly shown: Summary;
+}
+
 export interface ProbeReport {
   readonly userAgent: string;
   /// Dall'evento al fotogramma consegnato che lo mostra, per specie.
   readonly input: Record<InputKind, Summary>;
+  /// Dove va il tempo dei tasti di `input.key`.
+  readonly keyPhases: KeyPhases;
   /// La distanza fra due fotogrammi mentre la sonda era accesa.
   readonly frames: FrameSummary;
   /// Le attese con nome (`waitFor`): dall'ultimo gesto al fotogramma che mostra
@@ -91,6 +107,7 @@ export interface Probe {
 export function createProbe(lifetime: Lifetime, clock: ProbeClock = BROWSER_CLOCK): Probe {
   let running = false;
   let input: Record<InputKind, number[]> = { key: [], pointer: [], pen: [] };
+  let phases = { queued: [] as number[], toFrame: [] as number[], shown: [] as number[] };
   let gaps: number[] = [];
   let marks: Record<string, number[]> = {};
   let lastGesture: number | null = null;
@@ -123,10 +140,20 @@ export function createProbe(lifetime: Lifetime, clock: ProbeClock = BROWSER_CLOC
     if (inFlight.has(kind)) return;
     inFlight.add(kind);
     const start = event.timeStamp;
-    nextFrame(() => nextFrame(() => {
-      inFlight.delete(kind);
-      if (running) input[kind].push(clock.now() - start);
-    }));
+    const seen = clock.now();
+    nextFrame(() => {
+      const framed = clock.now();
+      nextFrame(() => {
+        inFlight.delete(kind);
+        if (!running) return;
+        const shown = clock.now();
+        input[kind].push(shown - start);
+        if (kind !== "key") return;
+        phases.queued.push(seen - start);
+        phases.toFrame.push(framed - seen);
+        phases.shown.push(shown - framed);
+      });
+    });
   };
   const kindOf = (event: Event): InputKind =>
     (event as PointerEvent).pointerType === "pen" ? "pen" : "pointer";
@@ -158,6 +185,7 @@ export function createProbe(lifetime: Lifetime, clock: ProbeClock = BROWSER_CLOC
       if (lifetime.closed) return;
       cancelAll();
       input = { key: [], pointer: [], pen: [] };
+      phases = { queued: [], toFrame: [], shown: [] };
       gaps = [];
       marks = {};
       lastGesture = null;
@@ -171,6 +199,7 @@ export function createProbe(lifetime: Lifetime, clock: ProbeClock = BROWSER_CLOC
       return {
         userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent,
         input: { key: summarize(input.key), pointer: summarize(input.pointer), pen: summarize(input.pen) },
+        keyPhases: { queued: summarize(phases.queued), toFrame: summarize(phases.toFrame), shown: summarize(phases.shown) },
         frames: { ...frames, over33: gaps.filter((gap) => gap > 33).length, over50: gaps.filter((gap) => gap > 50).length },
         marks: Object.fromEntries(Object.entries(marks).map(([name, values]) => [name, summarize(values)])),
         coldStart,

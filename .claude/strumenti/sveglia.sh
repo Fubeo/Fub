@@ -25,6 +25,9 @@ if [ -n "$vecchio" ] && [ "$vecchio" != $$ ] && tr '\0' '\n' <"/proc/$vecchio/cm
 fi
 echo $$ > "$pidf"
 trap '[ "$(cat "$pidf" 2>/dev/null)" = $$ ] && rm -f "$pidf"' EXIT
+# Ogni risveglio lascia una riga di telemetria (quanti al giorno, per cosa).
+risveglio() { "$FUB_DIR/telemetria.sh" registra sveglia motivo="$1" attesa=$(( $(date +%s) - inizio )) > /dev/null 2>&1; }
+inizio=$(date +%s)
 custode_vivo() {
   local p; p=$(cat "$S/custode.pid" 2>/dev/null)
   [ -n "$p" ] && tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -q 'custode\.sh$'
@@ -36,13 +39,15 @@ while [ "$(date +%s)" -lt "$fine" ]; do
   else
     [ $primo = 0 ] && primo=$(date +%s)
     if [ $(( $(date +%s) - primo )) -ge "${FUB_CUSTODE_RACCOLTA:-600}" ]; then
+      risveglio casella
       echo "sveglia: $(grep -cx -- '--' "$S/casella") avvisi nella casella (casella.sh)"; exit 0
     fi
   fi
   sleep 60
   # Dopo l'attesa: un custode appena lanciato ha il tempo di scrivere il pid.
-  custode_vivo || { echo "sveglia: il custode non gira più (ultimi fatti: tail $S/eventi.log)"; tail -n 5 "$S/eventi.log" 2>/dev/null; exit 0; }
+  custode_vivo || { risveglio custode-fermo; echo "sveglia: il custode non gira più (ultimi fatti: tail $S/eventi.log)"; tail -n 5 "$S/eventi.log" 2>/dev/null; exit 0; }
 done
+risveglio scaduta
 if [ -s "$S/casella" ]; then
   echo "sveglia: $(grep -cx -- '--' "$S/casella") avvisi nella casella (casella.sh)"
 else

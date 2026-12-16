@@ -1,6 +1,7 @@
 #!/bin/bash
-# prova.sh <ramo> [--relativi | file vitest...]: sul cluster, il ramo già
-# spinto: tsc del client e i Vitest indicati (o tutti). Con --relativi i
+# prova.sh <ramo> [--relativi | file vitest...]: sul cluster, nella corsia
+# leggera (cl.sh --leggero), il ramo già spinto: tsc del client e i Vitest
+# indicati (o tutti). Con --relativi i
 # Vitest sono quelli legati ai file del client che il ramo cambia rispetto a
 # main (`vitest related`); oltre 80 file, solo tsc. Stampa esito, file rossi,
 # i primi errori, e avvisa se un file chiesto non è stato eseguito (un filtro
@@ -24,32 +25,32 @@ fi
 nome=prova-${r//\//_}-$(date +%H%M%S)
 s=$FUB_LOG/$nome.sh
 {
-  printf 'cd %s || exit 1\n' "$FUB_CLUSTER_CLONE"
+  echo 'cd "$FUB_CLONE" || exit 1'
   printf 'SHA=%q\nMODO=%q\nFILE=(' "$sha" "$modo"; printf '%q ' "$@"; printf ')\n'
   command cat <<'REMOTO'
 git fetch -q --depth 1 origin "$SHA" && git checkout -qf --detach FETCH_HEAD || exit 1
 git log --oneline -1 | cut -c1-70
-cd apps/client || exit 1; export TMPDIR=/tmp/prova-t; mkdir -p "$TMPDIR"
-npx tsc -p . --noEmit > /tmp/prova-tsc.log 2>&1; tsc=$?; echo "tsc=$tsc"; grep -m8 'error TS' /tmp/prova-tsc.log
+cd apps/client || exit 1; export TMPDIR=${TMPDIR:-/tmp}/prova-t; mkdir -p "$TMPDIR"; L=$TMPDIR
+npx tsc -p . --noEmit > $L/prova-tsc.log 2>&1; tsc=$?; echo "tsc=$tsc"; grep -m8 'error TS' $L/prova-tsc.log
 vt=0
 if [ "$MODO" = troppi ]; then echo "vitest: più di 80 file cambiati, solo tsc (la CI prova il resto)"
 elif [ "$MODO" = relativi ] && [ ${#FILE[@]} -eq 0 ]; then echo "vitest: nessun file del client cambiato"
 else
-  if [ "$MODO" = relativi ]; then npx vitest related --run --passWithNoTests --maxWorkers=8 "${FILE[@]}" > /tmp/prova-vt.log 2>&1
-  else npx vitest run --maxWorkers=8 "${FILE[@]}" > /tmp/prova-vt.log 2>&1; fi
+  if [ "$MODO" = relativi ]; then npx vitest related --run --passWithNoTests --maxWorkers=8 "${FILE[@]}" > $L/prova-vt.log 2>&1
+  else npx vitest run --maxWorkers=8 "${FILE[@]}" > $L/prova-vt.log 2>&1; fi
   vt=$?; echo "vitest=$vt"
-  sed 's/\x1b\[[0-9;]*m//g' /tmp/prova-vt.log > /tmp/prova-vt.txt
-  grep -E 'Test Files|Tests ' /tmp/prova-vt.txt
-  grep -E '^ *FAIL ' /tmp/prova-vt.txt | sed 's/ >.*//' | sort | uniq -c | head -n 12
-  grep -m6 -E 'Error:' /tmp/prova-vt.txt
+  sed 's/\x1b\[[0-9;]*m//g' $L/prova-vt.log > $L/prova-vt.txt
+  grep -E 'Test Files|Tests ' $L/prova-vt.txt
+  grep -E '^ *FAIL ' $L/prova-vt.txt | sed 's/ >.*//' | sort | uniq -c | head -n 12
+  grep -m6 -E 'Error:' $L/prova-vt.txt
   if [ "$MODO" = file ]; then
-    for f in "${FILE[@]}"; do grep -qF -- "${f#./}" /tmp/prova-vt.txt || echo "ATTENZIONE: $f non è stato eseguito"; done
+    for f in "${FILE[@]}"; do grep -qF -- "${f#./}" $L/prova-vt.txt || echo "ATTENZIONE: $f non è stato eseguito"; done
   fi
 fi
 [ "$tsc" = 0 ] && [ "$vt" = 0 ]
 REMOTO
 } > "$s"
-out=$("$FUB_DIR/cl.sh" "$nome" "$s" 30); rc=$?
+out=$("$FUB_DIR/cl.sh" --leggero "$nome" "$s" 30); rc=$?
 echo "$out"
 if [ "${PROVA_STATO:-}" = 1 ]; then
   mkdir -p "$FUB_STATO/prove"; f=$FUB_STATO/prove/${r//\//_}

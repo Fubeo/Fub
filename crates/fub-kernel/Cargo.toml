@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-kernel"
 version.workspace = true
 edition.workspace = true
@@ -63,3 +64,31 @@ fub-abi = { workspace = true }
 fub-testkit = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "batch_and_origin"
+path = "tests/batch_and_origin.rs"
+
+[[test]]
+name = "property_links_cost"
+path = "tests/property_links_cost.rs"
+
+[[test]]
+name = "same_content"
+path = "tests/same_content.rs"
+
+[[test]]
+name = "the_bench"
+path = "tests/the_bench.rs"
+
+[[test]]
+name = "the_panic"
+path = "tests/the_panic.rs"
+
+[[test]]
+name = "the_root_does_not_move"
+path = "tests/the_root_does_not_move.rs"

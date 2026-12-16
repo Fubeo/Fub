@@ -4,7 +4,8 @@
 # e in coda, worktree (modifiche non salvate, commit non spinti, già in main),
 # cluster libero o occupato, disco qui e là. --breve (il gancio d'inizio
 # sessione e dopo ogni compattazione): niente cluster, solo i worktree con
-# qualcosa da dire.
+# qualcosa da dire; in fondo la telemetria delle ultime 24 ore e la riga delle
+# azioni di fub.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 breve=0; [ "${1:-}" = --breve ] && breve=1
 p=$(in_pausa) && echo "PAUSA del lavoro nuovo: $p"
@@ -39,9 +40,18 @@ git -C "$FUB_REPO" worktree list --porcelain |
     printf '%-22s %-34s%s\n' "$(basename "$w")" "$b" "$s"
   done
   [ "$altri" -gt 0 ] && echo "($altri worktree agent-* di altre sessioni senza modifiche: stato.sh li elenca)"; }
+# Quello che la pulizia del giorno non ha tolto perché porta commit che main
+# non ha: lo decide chi l'ha creato, o il manutentore.
+[ -s "$FUB_STATO/pulizia-da-decidere" ] &&
+  echo "($(wc -l < "$FUB_STATO/pulizia-da-decidere") worktree o rami fermi con commit che main non ha: $FUB_STATO/pulizia-da-decidere)"
 if [ -n "${FUB_CLUSTER:-}" ] && [ $breve = 0 ]; then
   echo "--- cluster"
   timeout 20 ssh -o ConnectTimeout=8 "$FUB_CLUSTER" 'flock -n /tmp/fub-strumenti-cluster.lock true && l=libero || l=occupato
-    echo "$l, processi pesanti: $(pgrep -fc "[v]itest|[c]argo |[r]ustc|[p]laywright|[t]sc -p") disco: $(df -h ~ | awk "NR==2{print \$4}") liberi"' 2>&1 | tail -n 1
+    flock -n /tmp/fub-strumenti-leggero.lock true && g=libera || g=occupata
+    echo "corsia pesante $l, leggera $g, processi pesanti: $(pgrep -fc "[v]itest|[c]argo |[r]ustc|[p]laywright|[t]sc -p") disco: $(df -h ~ | awk "NR==2{print \$4}") liberi"' 2>&1 | tail -n 1
 fi
 echo "--- disco qui: $(df -h / | awk 'NR == 2 {print $4}') liberi, log: $(df -h "$FUB_LOG" | awk 'NR == 2 {print $4}') liberi"
+[ $breve = 1 ] && timeout 20 "$FUB_DIR/telemetria.sh" breve 2>/dev/null
+# Le azioni degli strumenti, una riga: dopo una compattazione è qui che
+# l'agente le ritrova (fub da solo le spiega).
+[ $breve = 1 ] && echo "--- azioni (fub <azione>; fub da solo le spiega): nuovo apri statici invia allinea · pr rossi rilancia leggi foto approva unisci coda dipende · area, area aggiungi · prova cl deb app-vera simulatore · stato casella sveglia custode pausa pulisci telemetria"

@@ -25,7 +25,11 @@ La procedura è fissa:
 4. **giri**: quindici volte tutti i file aperti e poi tutto chiuso; dopo ogni
    chiusura la **quiete**: una lettura a 2 s, poi una ogni secondo finché due
    di fila restano entro 4 MiB, al più fino a 10 s ma sempre con almeno due
-   letture, e il giro vale la più bassa.
+   letture, e il giro vale la più bassa. `--rounds=N` cambia il numero dei
+   giri: il **giro lungo** della notte su `main` sul PC Debian
+   (`.claude/strumenti/notte.sh`) ne fa centoventi, circa un'ora d'uso, e
+   avvisa quando la memoria o gli elementi della pagina crescono giro dopo
+   giro.
 
 Ogni momento si legge in tutto e per gruppo di processi
 (`R1.vuota.app.MiB`, `R1.vuota.webview.MiB` e così via), e il referto tiene

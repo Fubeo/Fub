@@ -6,7 +6,7 @@
 //! ritrova dopo la riapertura e un lettore senza Fub vede lo stesso disegno.
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use common::{apri, ops_di};
 use fub_abi::{DrawingCommandRequest, DrawingOutcome};

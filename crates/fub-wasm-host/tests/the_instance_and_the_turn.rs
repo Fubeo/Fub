@@ -41,7 +41,7 @@
 //! Come per gli altri componenti, `esempi/stallo-wasm` sta fuori dal workspace
 //! e si compila qui per `wasm32-wasip2`, una variante per punto d'ingresso.
 
-mod common;
+use crate::common;
 
 use std::mem::ManuallyDrop;
 use std::sync::{mpsc, Arc};

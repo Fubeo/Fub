@@ -15,7 +15,7 @@
 //! quando il file non c'è è un test che un giorno non gira più e nessuno se ne
 //! accorge. Se il bersaglio manca, il fallimento dice come installarlo.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 use std::time::Duration;

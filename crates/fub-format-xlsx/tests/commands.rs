@@ -4,7 +4,7 @@
 //! celle diventa un comando, e il salvataggio sceglie fra innesto e
 //! riscrittura misurata.
 
-mod common;
+use crate::common;
 
 use common::{command, give, key, one_sheet, open, part, sheet, value, Package};
 use fub_abi::{

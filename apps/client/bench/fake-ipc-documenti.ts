@@ -53,6 +53,14 @@ if (RAW_SCENE !== null && (PHOTO !== null || CRAFT_SCENE !== null)) throw new Ra
 /// `?pdf-scena=annotato` (S2 T29) il PDF ha le sue annotazioni e la feature
 /// `draw` è accesa.
 export const PDF_SCENE = pdfSceneCase(params.get("pdf-scena"));
+
+/// Le tre penne salvate con cui parte il prototipo (`INK_HAND.saved`, `PLAN-ui/src/ink-core.js` 33),
+/// nella forma che il PDF salva: la stilografica blu, il pennarello rosso e l'evidenziatore verde.
+export const PDF_LUNGO_PENS = [
+  { name: "Stilografica blu, 1,75 pt", pen: "fountain", size: 1.75, color: "#1f6fd0", opacity: 1 },
+  { name: "Pennarello rosso, 3,5 pt", pen: "marker", size: 3.5, color: "#d2332b", opacity: 1 },
+  { name: "Evidenziatore verde, 12 pt", pen: "highlighter", size: 12, color: "#a8ee9a", opacity: 1 },
+] as const;
 if (PDF_SCENE !== null && (PHOTO !== null || CRAFT_SCENE !== null || RAW_SCENE !== null)) throw new RangeError("pdf-scena is a vault of its own");
 
 /// I profili d'esportazione delle scene `esporta-pdf-profili*`

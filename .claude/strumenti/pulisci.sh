@@ -1,28 +1,171 @@
 #!/bin/bash
-# pulisci.sh [--via]: i worktree da togliere dopo le unioni. Candidati solo i
-# worktree in .claude/worktrees puliti, col ramo remoto già tolto (la PR unita
-# con --delete-branch) e la punta già in main: un worktree appena creato da
-# main, senza upstream, non è mai candidato. Senza --via li elenca soltanto;
-# con --via li toglie (worktree e ramo locale) e svuota i log vecchi degli
-# strumenti. Un ramo col remoto tolto ma non in main (PR chiusa senza unione)
-# si elenca e resta: decide chi l'ha creato.
+# pulisci.sh [--via]: i worktree e i rami che non servono più, qui e su
+# GitHub. Senza --via li elenca soltanto; con --via li toglie, salvando prima
+# in un bundle i rami locali che toglie, e svuota i log vecchi degli strumenti.
+# Il custode lo lancia una volta al giorno, e una volta l'ora quando il disco
+# del repo cala.
+#
+# Si toglie da sé soltanto ciò che è già tutto in main, in tre casi:
+# - un worktree pulito (il collegamento a node_modules non conta) e non
+#   bloccato da un processo vivo, il cui ramo non è su GitHub e ha il lavoro in
+#   main: subito se il ramo remoto è appena sparito con l'unione e la punta è
+#   in main; altrimenti dopo FUB_PULIZIA_GIORNI giorni (7) senza attività;
+# - un ramo locale senza worktree e senza remoto, col lavoro in main e fermo da
+#   quei giorni (un giorno, se è antenato di main);
+# - un ramo su GitHub senza PR aperta, antenato di main e fermo da quei giorni
+#   (una PR chiusa senza --delete-branch, una prova): niente si perde, i suoi
+#   commit sono in main. FUB_PULIZIA_GITHUB=0 lo spegne.
+# «Il lavoro in main» vuol dire: la punta è antenata di main, oppure ogni
+# commit in più ha la stessa patch (git cherry) o lo stesso titolo di un
+# commit di main degli ultimi sei mesi (un ramo unito in un piano, o rifatto
+# da un'integrazione). Il tempo di attività è il più recente fra l'ultimo
+# commit, l'ultimo movimento del ramo e l'indice del worktree: un worktree
+# appena creato da main non è mai candidato.
+#
+# Il resto non si tocca e, se è fermo da quei giorni, finisce fra le cose da
+# decidere ($FUB_STATO/pulizia-da-decidere, che stato.sh conta): un ramo con
+# commit che main non ha, un piano coi passi tutti fatti, un ramo su GitHub
+# di una PR chiusa che porta altro. Mai toccati: main, i rami di
+# FUB_PULIZIA_TIENI (anteprima/*), un ramo con una PR aperta, i piani su
+# GitHub, un worktree con modifiche o bloccato da un processo vivo.
+# Ogni bundle sta in FUB_ARCHIVIO (~/.cache/fub-archivio-rami) per 90 giorni:
+# `git fetch <bundle> <ramo>:<ramo>` riporta un ramo tolto.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 via=${1:-}
-git -C "$FUB_REPO" fetch -q --prune origin
-prima=$(df -h / | awk 'NR == 2 {print $4}')
-git -C "$FUB_REPO" worktree list --porcelain |
-  awk '/^worktree /{w = substr($0, 10)} /^branch /{print w "\t" substr($0, 19)}' | grep '/\.claude/worktrees/' |
-  while IFS=$'\t' read -r w b; do
-    git -C "$FUB_REPO" for-each-ref --format='%(upstream:track)' "refs/heads/$b" | grep -q gone || continue
-    if [ -n "$(git -C "$w" status --porcelain)" ]; then echo "resta  $b: modifiche nel worktree"; continue; fi
-    if ! git -C "$w" merge-base --is-ancestor HEAD origin/main; then echo "resta  $b: remoto tolto ma non in main"; continue; fi
-    if [ "$via" = --via ]; then
-      rm -f "$w/apps/client/node_modules"
-      git -C "$FUB_REPO" worktree remove "$w" && git -C "$FUB_REPO" branch -D -q "$b" && echo "tolto  $b"
-    else echo "via    $b ($w)"; fi
+giorni=${FUB_PULIZIA_GIORNI:-7}
+archivio=${FUB_ARCHIVIO:-$HOME/.cache/fub-archivio-rami}
+tieni=${FUB_PULIZIA_TIENI:-^(main|anteprima/.*)$}
+R=$FUB_REPO
+g() { git -C "$R" "$@"; }
+g fetch -q --prune origin
+prima=$(df -h "$R" | awk 'NR == 2 {print $4}')
+adesso=$(date +%s)
+fermo=$((adesso - giorni * 86400))
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+g log origin/main --since="6 months ago" --format=%s | sort -u > "$tmp/titoli"
+: > "$tmp/decidi"; : > "$tmp/refs"; : > "$tmp/via-wt"; : > "$tmp/via-rami"; : > "$tmp/via-remoti"
+
+# Vero se il lavoro di <ref> è già in main (vedi sopra).
+dentro() {
+  g merge-base --is-ancestor "$1" origin/main && return 0
+  local c t
+  for c in $(g cherry origin/main "$1" | awk '$1 == "+" {print $2}'); do
+    t=$(g log -1 --format=%s "$c"); t=${t#fixup! }; t=${t#squash! }
+    grep -qxF -- "$t" "$tmp/titoli" || return 1
   done
-if [ "$via" = --via ]; then
-  find "$FUB_LOG" -maxdepth 1 \( -name 'statici.*' -o -name 'foto-*' \) -mtime +2 -exec rm -rf {} + 2>/dev/null
-  git -C "$FUB_REPO" worktree prune
-  echo "disco: $prima → $(df -h / | awk 'NR == 2 {print $4}') liberi"
-else echo "(solo elenco: pulisci.sh --via per togliere)"; fi
+  return 0
+}
+# L'ultima attività di un ramo locale, e del suo worktree se c'è (secondi).
+attivo() {
+  local t
+  t=$( { g log -1 --format=%ct "refs/heads/$1" 2>/dev/null
+         g log -g -1 --format=%ct "refs/heads/$1" 2>/dev/null
+         [ -n "${2:-}" ] && stat -c %Y "$(git -C "$2" rev-parse --git-dir)/index" 2>/dev/null
+       } | sort -n | tail -n 1)
+  echo "${t:-0}"
+}
+remoto() { g rev-parse -q --verify "refs/remotes/origin/$1" > /dev/null; }
+giorni_da() { echo $(( (adesso - $1) / 86400 )); }
+decidi() { echo "decidi $1" | tee -a "$tmp/decidi"; }
+
+# I worktree (tranne la cartella principale).
+g worktree list --porcelain | awk -v r="$R" '
+  /^worktree /{w = substr($0, 10); b = "(staccato)"; l = 0}
+  /^branch /{b = substr($0, 19)}
+  /^locked/{l = 1}
+  /^$/{if (w != r) print w "\t" b "\t" l}
+  END{if (w != "" && w != r) print w "\t" b "\t" l}' | sort -u > "$tmp/wt"
+while IFS=$'\t' read -r w b l; do
+  n=$(basename "$w")
+  [ -d "$w" ] || continue
+  if [ -n "$(git -C "$w" status --porcelain 2>/dev/null | grep -vx '?? apps/client/node_modules')" ]; then
+    echo "resta  $n ($b): modifiche nel worktree"; continue
+  fi
+  if [ "$l" = 1 ]; then
+    p=$(grep -o 'pid [0-9]*' "$(git -C "$w" rev-parse --git-dir)/locked" 2>/dev/null | awk '{print $2}')
+    if [ -z "$p" ] || kill -0 "$p" 2>/dev/null; then echo "resta  $n ($b): bloccato${p:+ dal processo vivo $p}"; continue; fi
+  fi
+  if [ "$b" = "(staccato)" ]; then
+    t=$(stat -c %Y "$(git -C "$w" rev-parse --git-dir)/index" 2>/dev/null || echo "$adesso")
+    [ "$t" -ge "$fermo" ] && continue
+    if git -C "$w" merge-base --is-ancestor HEAD origin/main; then echo "$w	$b" >> "$tmp/via-wt"; echo "via    $n (staccato, in main)"
+    else decidi "$n: worktree staccato con commit che main non ha, fermo da $(giorni_da "$t") giorni"; fi
+    continue
+  fi
+  [[ $b =~ $tieni ]] && continue
+  remoto "$b" && continue
+  t=$(attivo "$b" "$w")
+  if g for-each-ref --format='%(upstream:track)' "refs/heads/$b" | grep -q gone &&
+     git -C "$w" merge-base --is-ancestor HEAD origin/main; then
+    echo "$w	$b" >> "$tmp/via-wt"; echo "via    $n ($b): unito, ramo remoto tolto"
+  elif [ "$t" -lt "$fermo" ]; then
+    if dentro "$b"; then echo "$w	$b" >> "$tmp/via-wt"; echo "refs/heads/$b" >> "$tmp/refs"; echo "via    $n ($b): lavoro in main, fermo da $(giorni_da "$t") giorni"
+    else decidi "$n ($b): commit che main non ha, fermo da $(giorni_da "$t") giorni"; fi
+  fi
+done < "$tmp/wt"
+
+# I rami locali senza worktree.
+cut -f2 "$tmp/wt" | sort -u > "$tmp/occupati"
+g for-each-ref --format='%(refname:short)' refs/heads | grep -vxF -f "$tmp/occupati" |
+  while read -r b; do
+    [[ $b =~ $tieni ]] && continue
+    remoto "$b" && continue
+    t=$(attivo "$b")
+    if g merge-base --is-ancestor "$b" origin/main; then
+      [ "$t" -lt $((adesso - 86400)) ] && { echo "$b" >> "$tmp/via-rami"; echo "via    ramo $b: in main"; }
+    elif [ "$t" -lt "$fermo" ]; then
+      if dentro "$b"; then echo "$b" >> "$tmp/via-rami"; echo "refs/heads/$b" >> "$tmp/refs"; echo "via    ramo $b: lavoro in main, fermo da $(giorni_da "$t") giorni"
+      else decidi "ramo $b: commit che main non ha, fermo da $(giorni_da "$t") giorni"; fi
+    fi
+  done
+
+# I rami su GitHub.
+if (cd "$R" && gh pr list --state open -L 200 --json headRefName -q '.[].headRefName') > "$tmp/aperte" 2> /dev/null; then
+  g for-each-ref --format='%(refname:lstrip=3)	%(committerdate:unix)' refs/remotes/origin | grep -v '^HEAD	' |
+    while IFS=$'\t' read -r b t; do
+      [[ $b =~ $tieni ]] && continue
+      grep -qxF -- "$b" "$tmp/aperte" && continue
+      [ "$t" -ge "$fermo" ] && continue
+      if [[ $b == piano/* ]]; then
+        s=$(g show "origin/$b:PLAN.md" 2> /dev/null | grep -E '^\**Stato:?\**' || true)
+        [ -n "$s" ] && ! grep -qv '\[x\]' <<< "$s" && decidi "GitHub $b: piano coi passi tutti fatti"
+      elif g merge-base --is-ancestor "origin/$b" origin/main; then
+        echo "$b" >> "$tmp/via-remoti"; echo "via    GitHub $b: in main, nessuna PR aperta"
+      else decidi "GitHub $b: commit che main non ha, nessuna PR aperta, fermo da $(giorni_da "$t") giorni"
+      fi
+    done
+else echo "resta  i rami su GitHub: gh non risponde"; fi
+
+if [ "$via" != --via ]; then
+  echo "(solo elenco: pulisci.sh --via per togliere)"
+  exit 0
+fi
+# Prima il bundle di quello che main non ha come commit identici, poi via.
+mkdir -p "$archivio"
+if [ -s "$tmp/refs" ]; then
+  b="$archivio/$(date +%F-%H%M).bundle"
+  # shellcheck disable=SC2046
+  g bundle create -q "$b" $(sort -u "$tmp/refs") ^origin/main 2> /dev/null || rm -f "$b"
+  [ -f "$b" ] && ! g bundle verify -q "$b" > /dev/null 2>&1 && { echo "bundle non valido, non tolgo niente: $b"; exit 1; }
+fi
+tolti=0
+while IFS=$'\t' read -r w b; do
+  f="$(git -C "$w" rev-parse --git-dir 2> /dev/null)/locked"
+  [ -f "$f" ] && g worktree unlock "$w"
+  [ -L "$w/apps/client/node_modules" ] && unlink "$w/apps/client/node_modules"
+  g worktree remove "$w" && tolti=$((tolti + 1)) && echo "tolto  $(basename "$w")"
+  [ "$b" != "(staccato)" ] && g branch -D -q "$b" 2> /dev/null
+done < "$tmp/via-wt"
+while read -r b; do g branch -D -q "$b" && tolti=$((tolti + 1)) && echo "tolto  ramo $b"; done < "$tmp/via-rami"
+if [ "${FUB_PULIZIA_GITHUB:-1}" != 0 ]; then
+  while read -r b; do
+    g merge-base --is-ancestor "origin/$b" origin/main && g push -q origin --delete "$b" 2> /dev/null &&
+      tolti=$((tolti + 1)) && echo "tolto  GitHub $b"
+  done < "$tmp/via-remoti"
+fi
+g worktree prune
+find "$archivio" -maxdepth 1 -name '*.bundle' -mtime +90 -delete 2> /dev/null
+find "$FUB_LOG" -maxdepth 1 \( -name 'statici.*' -o -name 'foto-*' \) -mtime +2 -exec rm -rf {} + 2> /dev/null
+cp "$tmp/decidi" "$FUB_STATO/pulizia-da-decidere"
+[ "$tolti" -gt 0 ] && evento "pulizia: tolti $tolti fra worktree e rami, da decidere $(wc -l < "$tmp/decidi") (pulisci.sh)"
+echo "disco: $prima → $(df -h "$R" | awk 'NR == 2 {print $4}') liberi; da decidere: $(wc -l < "$tmp/decidi")"

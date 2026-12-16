@@ -233,6 +233,20 @@ describe("la regola 2: nessun residuo", () => {
     expect(residue([notch], [{ ...notch, value: "0px 14px" }])).toEqual([{ ...notch, still: "0px 14px" }]);
   });
 
+  // La luce delle schede del margine la mette il margine montandosi, non il
+  // gesto: la pagina ferma, arrivata a «pronta» un attimo prima, può non averla
+  // ancora (`fogli-ritiro`, una corsa su 40).
+  it("non chiama residuo ciò che la pagina col movimento aveva già, uguale, prima del gesto", () => {
+    const thumb = { path: "#mtabs > i.thumb", property: "opacity", value: "1" };
+    expect(residue([thumb], [], [thumb])).toEqual([]);
+    expect(residue([thumb], [{ ...thumb, value: "0" }], [{ ...thumb, value: " 1 " }])).toEqual([]);
+  });
+
+  it("chiama residuo ciò che il gesto ha cambiato anche se prima c'era già", () => {
+    const thumb = { path: "#mtabs > i.thumb", property: "transform", value: "translate(40px, 0px)" };
+    expect(residue([thumb], [], [{ ...thumb, value: "translate(2px, 0px)" }])).toEqual([{ ...thumb, still: null }]);
+  });
+
   // La cascata d'avvio scala il riquadro; CodeMirror compensa sui suoi strati
   // e, a scala finita, ci lascia la scala neutra (CI di #308).
   const layer = "#pane-main-tabpanel > div.pane-editor.look-tema:nth-child(2) > div.cm-editor.ͼ1:nth-child(1) > div.cm-scroller:nth-child(2)";

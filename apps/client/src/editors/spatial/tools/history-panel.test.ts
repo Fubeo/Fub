@@ -10,8 +10,11 @@ import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { Undo } from "../scene/engine";
 import type { DrawKey } from "../strings";
 import type { Mark, Step } from "./history";
-import { createHistoryPanel, type HistoryPanel, type HistoryView } from "./history-panel";
-import { ROW_PX } from "./objects";
+import { createHistoryPanel, historyRowPx, type HistoryPanel, type HistoryView } from "./history-panel";
+import { ROW_PX as TOUCH_ROW_PX } from "./objects";
+
+/// L'altezza delle righe in questo ambiente: quella della finestra col puntatore fine.
+const ROW_PX = historyRowPx();
 import { WEBKIT_COMPOSING } from "../../../kit/testing";
 
 const LABELS: readonly DrawKey[] = ["draw.action.stroke", "draw.action.move", "draw.action.fill", "draw.action.delete"];
@@ -87,6 +90,18 @@ function pointer(type: string, target: Element, y: number, init: PointerEventIni
   target.dispatchEvent(event);
   return event;
 }
+
+describe("l'altezza delle righe della cronologia", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const media = (fine: boolean) => (query: string) => ({ matches: query.includes("fine") ? fine : !fine }) as MediaQueryList;
+
+  it("col puntatore fine è quella della barra destra (26 px), col dito il bersaglio da 44", () => {
+    vi.stubGlobal("matchMedia", media(true));
+    expect(historyRowPx()).toBe(26);
+    vi.stubGlobal("matchMedia", media(false));
+    expect(historyRowPx()).toBe(TOUCH_ROW_PX);
+  });
+});
 
 /// L'elenco comincia in cima allo schermo, e ogni riga è alta `ROW_PX`.
 function placeList(): void {

@@ -8,7 +8,7 @@
 //   node bench/webview/run.mjs --app=../../target/release/fub [--only=S1,S2,S3,C1]
 //        [--driver=tauri-driver] [--native-driver=/usr/bin/WebKitWebDriver]
 //        [--budgets=ci|targets] [--out=bench/.output/webview] [--dist=dist]
-//        [--gc=no]
+//        [--gc=no] [--rounds=N]  (i giri di R1, di serie 15)
 //        [--x11 | --wayland]  (con WAYLAND_DISPLAY: --x11 sotto Xvfb, --wayland sullo schermo)
 //        [--hz=N]  (la frequenza dello schermo, se il banco non la legge: `refresh.mjs`)
 //
@@ -37,7 +37,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { editDrawing, openSession, waitForDriver } from "./driver.mjs";
 import { BIG_SHEET, GESTURE_FOLDER, INK_BOARD, SWITCH_SHEET, INK_STROKES, SHEET_BOARD, SHEET_CARDS, noteMark, noteName, writeFixtures } from "./fixtures.mjs";
-import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, roundValues, settled } from "./memory.mjs";
+import { GC_ENV, buildCollector, collect, cpuPercent, cpuTicks, descendants, pageCount, quiet, r1Rounds, roundValues, settled } from "./memory.mjs";
 import { drag } from "./gesture.mjs";
 import { displayRate, engineCap, hasPeriodLimits, resolveLimit } from "./refresh.mjs";
 import { FINE_RECORDER_SCRIPT, IDLE_RAF_SCRIPT, blockedOf, blockedText, RAF_COUNTER_SCRIPT, RECORDER_SCRIPT, RENDERER_SCRIPT, SWITCH_SCRIPT, TIMER_GAP_MS, blockedPerRepetition, medianMs, switchBlocked, frameStats, glLibraries, renderPath, webkitGpu } from "./frames.mjs";
@@ -125,7 +125,8 @@ const R1_LATE_MS = 60_000;
 /// sul runner è andata da 3,8 a 9,5 MiB per giro in dieci corse di `main`
 /// (dal 18 al 20 novembre 2026), quella di trenta da 3,4 a 11,0: quindici
 /// giri lasciano alla soglia di 20 lo stesso margine, in metà tempo.
-const R1_ROUNDS = 15;
+/// `--rounds=N` ne chiede altri (`r1Rounds` in `memory.mjs`).
+const R1_ROUNDS = r1Rounds(args.rounds);
 /// La quiete di un giro dopo la chiusura (`quiet` in `memory.mjs`): la prima
 /// lettura dopo `R1_QUIET_FIRST_MS`, poi una ogni `R1_QUIET_STEP_MS` finché
 /// due di fila restano entro `R1_STILL_MIB` l'una dall'altra, al più fino a

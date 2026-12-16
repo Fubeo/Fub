@@ -8,7 +8,7 @@
 //! lettura a mano dell'XML, come farebbe un altro programma, che non perdona
 //! celle fuori ordine nella riga o indici delle stringhe condivise sbagliati.
 
-mod common;
+use crate::common;
 
 use common::{sheet, Package};
 use fub_abi::{

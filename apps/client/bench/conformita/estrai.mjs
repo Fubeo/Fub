@@ -28,6 +28,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { CONTESTO_DI_BASE, espandi, espressioniFub, sentinelle, traduzioneDi, validaTraduzioni } from "./confronto.mjs";
 import { gesto, leggi, riposo } from "./leggi.mjs";
+import { apriPrototipo } from "./servi.mjs";
 
 const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 
@@ -172,7 +173,7 @@ try {
       });
       try {
         const page = await context.newPage();
-        await entro(`${qui}, apertura del prototipo`, () => page.goto(pathToFileURL(sorgente).href));
+        await entro(`${qui}, apertura del prototipo`, () => apriPrototipo(page, PROTOTIPO, sorgente));
         // I comandi di luce, larghezza e moto sono quelli dell'editor, salvo
         // che la mappa dica i suoi (`PROTOTIPO.comandi`, per un prototipo con
         // altri controlli).

@@ -5,6 +5,7 @@
 //     node bench/photos.mjs --update   # riscrive le baseline
 //     node bench/photos.mjs --only=kit,mini-barra-colore   # solo quelle scene
 //     node bench/photos.mjs --workers=4                    # più pagine in parallelo nello stesso browser
+//     node bench/photos.mjs --light=dark                   # una luce sola (la CI ne fa una per job)
 //
 // Una foto diversa dalla baseline, o una scena che non arriva allo scatto, si
 // rifà una volta in una pagina nuova: se il secondo scatto è uguale, è
@@ -132,6 +133,15 @@ if (only && chosen.length !== only.length) {
   process.exit(2);
 }
 
+/// Una luce sola con `--light=dark|light`: la CI fotografa le due luci in due
+/// job paralleli (`ci.yml`, job `visual`), ognuno col suo artefatto.
+const lightArg = process.argv.find((arg) => arg.startsWith("--light="))?.slice("--light=".length);
+if (lightArg !== undefined && !LIGHTS.includes(lightArg)) {
+  console.error(`--light=${lightArg}: vuole ${LIGHTS.join(" o ")}`);
+  process.exit(2);
+}
+const lights = lightArg === undefined ? LIGHTS : [lightArg];
+
 /// Che cosa si fotografa, dove sta il termine di paragone, dove va il referto.
 const SET = {
   name: "banco di Fub",
@@ -175,7 +185,7 @@ async function main() {
 
   const stage = await openStage();
   const jobs = [];
-  for (const light of LIGHTS) {
+  for (const light of lights) {
     for (const scene of SET.scenes) {
       jobs.push({ light, scene, index: jobs.length });
     }
@@ -399,14 +409,14 @@ async function sideBySide(report) {
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Foglio di contatto — ${esc(SET.name)}</title>
+<title>Foglio di contatto — ${esc(SET.name)}${lightArg ? ` (${lightArg})` : ""}</title>
 <style>
 ${SHEET_STYLE}</style>
 </head>
 <body>
 <header>
   <h1>Foglio di contatto</h1>
-  <p class="sommario"><b>${SET.scenes.length}</b> scene · <b>${report.length}</b> foto ·
+  <p class="sommario"><b>${SET.scenes.length}</b> scene · <b>${report.length}</b> foto${lightArg ? ` in luce ${lightArg === "dark" ? "scura" : "chiara"}` : ""} ·
      ${changedItems.length === 0 ? "tutte uguali alle baseline" : `<b>${changedItems.length}</b> da guardare`}
      ${recovered.length ? ` · <b>${recovered.length}</b> instabili ma riprese al secondo scatto (instabili.json)` : ""}
      ${nearCount ? ` · <b>${nearCount}</b> uguali ma sotto la soglia, da guardare (sottosoglia.json)` : ""}
@@ -434,7 +444,7 @@ async function summary(report) {
     // il lavoro sa quale delle due è stata. Il presidio (`scene.test.ts`) le
     // rende rosse comunque.
     const expected = new Set(report.map((r) => r.name));
-    const orphans = only ? [] : (await readdir(SET.baseline))
+    const orphans = only || lightArg ? [] : (await readdir(SET.baseline))
       .filter((f) => f.endsWith(".png"))
       .filter((f) => !expected.has(basename(f)));
     console.log(`\n${count(OUTCOMES.written)} baseline scritte in ${SET.baselineLabel}`);

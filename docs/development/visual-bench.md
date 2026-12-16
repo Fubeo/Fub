@@ -6,7 +6,9 @@ pagina e il banco dell'accessibilità. I comandi sono nella tabella dei
 sta in [le baseline dal runner](testing-and-quality.md#le-baseline-dal-runner).
 
 Il banco visuale usa scene deterministiche e baseline del runner Linux. In caso
-di differenza, la CI conserva immagini attuali, diff e foglio di contatto.
+di differenza, la CI conserva immagini attuali, diff e foglio di contatto. In
+CI le due luci sono due job paralleli (`bench:verify -- --light=dark|light`),
+ognuno col suo artefatto `banco-visivo-<sha>-<luce>`.
 
 I banchi che aprono il server di Vite partono sulla porta 1431, o su quella di
 `FUB_BENCH_PORT`; `bench:conformita`, `bench:animazioni`, `bench:motion` e
@@ -138,11 +140,13 @@ l'aspetto nativo. Poi rilascia il modulo e, ad avvio finito, verifica che non
 restino `.avvio`, `#avvio-stile`, `data-avvio-*` né `--avvio-*` e che `#app`
 sia vivo. Esce diverso da zero nominando la pagina, il caso e il controllo
 caduto: senza il foglio dello strato in una pagina cade. In CI gira nel job
-del banco visivo, dopo le scene.
+del banco visivo della luce scura, dopo le scene: prova da sé le due luci.
 
 Il banco del moto (`npm run bench:motion`) misura le coreografie dello
 Scrittoio nel browser: lo stato d'arrivo coincide con quello a moto ridotto,
-non resta nessuna animazione viva, i fotogrammi chiave toccano soltanto
+non resta nessuna animazione viva né uno stile di moto in linea che il moto
+ridotto non lascia (non conta ciò che la pagina aveva già, uguale, prima del
+gesto), i fotogrammi chiave toccano soltanto
 `transform` e `opacity` (e così lo stile in linea riscritto a ogni
 fotogramma, anche durante un trascinamento, dove il puntatore avanza di un
 passo per fotogramma e una proprietà estranea cambiata in due fotogrammi di
@@ -167,7 +171,11 @@ ragione ogni pagina del banco del moto parte senza lavoro a riposo in
 sospeso: dopo la scena aspetta che la coda dei riscaldamenti
 (`ui/warmup.ts`, `warmups.pending()`) sia vuota, perché un carattere caricato
 mentre si scatta lascia sotto il blocco in mano livelli diversi di un'unità
-da quelli della stessa pagina a caricamento finito. E il suo server di Vite
+da quelli della stessa pagina a caricamento finito. Per tutti i banchi che
+passano da `prepareScene` la coda si fa subito e prima dei gesti
+(`warmups.hurry()`): senza, ogni scena aspettava a vuoto i due secondi della
+partenza e le pause di 600 ms fra i passi, il 21% del banco
+dell'accessibilità. E il suo server di Vite
 non guarda il disco né manda aggiornamenti (`openStage({ watch: false })`,
 come la prova del PDF): un file salvato durante la corsa non ricarica la
 pagina sotto la misura. Per tutti e due vale anche `hmr: false`, quindi
@@ -196,8 +204,11 @@ prototipo è obbligatoria, e se ne devia solo con un motivo scritto. Vive in
   (`[n/N] vista «…» [stato]: k pezzi in X s`). Ogni passo (apertura, luce e
   larghezza, `prepara`, attesa delle animazioni, ogni pezzo) ha due minuti:
   uno che non finisce ferma l'estrazione con un errore che dice vista, stato
-  e passo, invece di lasciarla appesa.
-- **La verifica**, in CI nel job del banco visivo dopo la guardia del lampo:
+  e passo, invece di lasciarla appesa. Un prototipo che carica file con
+  `fetch` (`PROTOTIPO.servi`, il PDF) si apre da `http://fub.test/`, servito
+  dalla cartella estratta (`servi.mjs`), invece che da `file:`; lo stesso
+  vale per le animazioni.
+- **La verifica**, in CI nel job della conformità, una luce per job:
   apre la scena del banco che la mappa nomina, alla finestra dello stato,
   legge gli stessi stili sugli elementi corrispondenti e confronta. Una vista
   che non si apre (una pagina oltre i 30 s a PC carico) è un `ROSSO` con il
@@ -275,7 +286,11 @@ Una mappa i cui pezzi attendono tutti è verde e lo dice («attendono …»), no
 «nessun pezzo confrontato».
 
 L'accessibilità verifica la pagina resa, non soltanto una tabella teorica di
-colori. La carta dei fogli è uno pseudo-elemento, che axe non sa leggere dietro
+colori. In CI ogni luce gira in due job, una scena ogni due (`-- --parte=k/2`); il
+job `contrasto e tastiera (dark|light)` riunisce le due parti
+(`bench/a11y-riunisci.mjs`) ed è verde solo se ci sono tutte e due, verdi, e
+se ogni voce del debito di contrasto dichiarato (`bench/a11y-debito.mjs`) si
+vede ancora in una: una voce che non si vede più è riparata e si toglie. La carta dei fogli è uno pseudo-elemento, che axe non sa leggere dietro
 il testo: per la sola misura, a scena ferma, il banco la porta sui fratelli che
 le stanno sopra, col suo colore, e il contrasto del testo sul foglio diventa un
 esito invece di un «da verificare».
@@ -413,5 +428,5 @@ l'app non lo mostri.
 
 ### Le mappe dei prototipi
 
-Le mappe una per una (documenti, foglio, cornice, grafo, cronologia) e le prove della
+Le mappe una per una (documenti, foglio, PDF, cornice, grafo, cronologia) e le prove della
 tela del grafo: [`mappe-di-conformita.md`](mappe-di-conformita.md).

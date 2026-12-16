@@ -156,13 +156,32 @@ pub(crate) fn scan(bytes: &[u8], wanted: &BTreeSet<u32>) -> Result<SheetLayout, 
         let end = reader.buffer_position() as usize;
         match event {
             Event::Start(ref element) | Event::Empty(ref element) => {
+                // Un tag delle celle con un attributo che non si legge: l'innesto
+                // dovrebbe riscriverlo e non saprebbe come, quindi il foglio non
+                // ha una forma modificabile.
+                if in_sheet_data
+                    && element
+                        .attributes()
+                        .with_checks(false)
+                        .any(|attribute| attribute.is_err())
+                {
+                    return Err("a tag in sheetData has an attribute that does not parse".into());
+                }
                 let empty = matches!(event, Event::Empty(_));
                 let name = element.name();
                 let name = local(name.as_ref());
                 match (depth, name) {
                     // Soltanto la forma che i produttori scrivono, `<dimension ref/>`:
                     // un'altra resta com'è.
-                    (1, b"dimension") if empty => {
+                    // Con un attributo che non si legge la dimensione resta com'è:
+                    // l'innesto non saprebbe riscriverne il tag.
+                    (1, b"dimension")
+                        if empty
+                            && element
+                                .attributes()
+                                .with_checks(false)
+                                .all(|attribute| attribute.is_ok()) =>
+                    {
                         if let Some(reference) = attr(element, b"ref") {
                             layout.dimension = Some((
                                 Span {
@@ -357,6 +376,9 @@ pub(crate) fn scan(bytes: &[u8], wanted: &BTreeSet<u32>) -> Result<SheetLayout, 
                     _ => {}
                 }
             }
+            // Un foglio che finisce dentro un elemento è troncato: le sue celle
+            // non hanno una fine, e l'innesto non saprebbe dove scrivere.
+            Event::Eof if depth > 0 => return Err("the worksheet ends inside an element".into()),
             Event::Eof => break,
             _ => {}
         }
@@ -430,6 +452,40 @@ mod tests {
             "<col min=\"1\" max=\"1\"/>".repeat(MAX_COLS as usize + 1)
         );
         assert!(scan(cols.as_bytes(), &BTreeSet::new()).is_err());
+    }
+
+    #[test]
+    fn un_foglio_troncato_non_ha_una_forma() {
+        let whole = br#"<worksheet><sheetData><row r="1"><c r="B1"><f>A1*10</f><v>10</v></c></row></sheetData></worksheet>"#;
+        assert!(scan(whole, &BTreeSet::new()).is_ok());
+        // Il caso del fuzz: la cella con la formula non si chiude mai.
+        let cut = br#"<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1"><f>A1*10<</worksheet>"#;
+        assert!(scan(cut, &BTreeSet::new()).is_err());
+        assert!(scan(
+            &whole[..whole.len() - "</worksheet>".len()],
+            &BTreeSet::new()
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn un_attributo_guasto_nelle_celle_non_ha_una_forma() {
+        // I due casi del fuzz: un `<` al posto dell'`=`, e un tag rotto.
+        for xml in [
+            &br#"<worksheet><sheetData><row r="1"><c r="B1" t<"str"><v>1</v></c></row></sheetData></worksheet>"#[..],
+            br#"<worksheet><sheetData><row r="1"><c </c>r="B1"><v>1</v></c></row></sheetData></worksheet>"#,
+        ] {
+            assert!(scan(xml, &BTreeSet::new()).is_err());
+        }
+        // Fuori dalle celle un attributo guasto non conta: l'innesto non lo tocca.
+        let outside = br#"<worksheet><sheetPr x<"1"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData></worksheet>"#;
+        assert!(scan(outside, &BTreeSet::new()).is_ok());
+        // Una dimensione guasta resta com'è, e il foglio si modifica.
+        let dimension = br#"<worksheet><dimension reion ref="A1:B2"/><sheetData/></worksheet>"#;
+        assert!(scan(dimension, &BTreeSet::new())
+            .unwrap()
+            .dimension
+            .is_none());
     }
 
     #[test]

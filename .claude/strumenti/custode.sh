@@ -17,7 +17,12 @@
 # - dopo un'unione che cambia gli strumenti li reinstalla da main;
 # - con FUB_SEGUI_MAIN=1 porta avanti la cartella principale fino a main;
 # - butta foto e log vecchi dalla cartella dei log quando il suo disco cala, e
-#   i worktree già uniti quando cala quello del repo.
+#   i worktree già uniti quando cala quello del repo;
+# - una volta al giorno toglie i worktree e i rami che sono già tutti in main
+#   (pulisci.sh --via, staccato), qui e su GitHub;
+# - una volta l'ora raccoglie la telemetria del flusso di lavoro, staccata e a
+#   bassa priorità, e dopo le 7 ne scrive il rapporto del giorno
+#   (telemetria.sh giornaliero): non sveglia nessuno.
 # Quello che chiede un giudizio va nella casella degli avvisi
 # ($FUB_STATO/casella, casella.sh la legge): un rosso vero (con le righe
 # d'errore già lette), una prova sul cluster rossa, un conflitto vero, una PR
@@ -338,6 +343,21 @@ giro() {
     [ "$(liberi_mb "$FUB_REPO")" -lt 20000 ] && avviso "disco-repo-$(date +%F)" "disco del repo sotto 20 GB anche dopo pulisci.sh --via: $(liberi_mb "$FUB_REPO") MB liberi"
   fi
   [ "$(liberi_mb /tmp)" -lt 800 ] && avviso "disco-tmp-$(date +%F-%H)" "/tmp quasi pieno: $(liberi_mb /tmp) MB liberi (cache di Vitest?)"
+  # La telemetria, una volta l'ora: staccata, così un GitHub lento non ferma
+  # il giro. FUB_TELEMETRIA=0 la spegne.
+  if [ $prova = 0 ] && [ "${FUB_TELEMETRIA:-1}" != 0 ] && [ -z "$(find "$S/telemetria/raccolta" -mmin -60 2>/dev/null)" ]; then
+    mkdir -p "$S/telemetria"; touch "$S/telemetria/raccolta"
+    setsid nohup nice -n 10 "$FUB_DIR/telemetria.sh" giornaliero > "$FUB_LOG/telemetria.out" 2>&1 < /dev/null &
+    # Il simulatore della notte su main (notte.sh), se il manutentore l'ha cambiato.
+    [ "${FUB_NOTTE:-1}" != 0 ] && setsid nohup "$FUB_DIR/notte.sh" --sincronizza > "$FUB_LOG/notte-sincronizza.out" 2>&1 < /dev/null &
+  fi
+  # La pulizia dei worktree e dei rami che non servono più, una volta al
+  # giorno, staccata: toglie solo ciò che è già in main (pulisci.sh) e mette
+  # il resto fra le cose da decidere, senza svegliare. FUB_PULIZIA=0 la spegne.
+  if [ $prova = 0 ] && [ "${FUB_PULIZIA:-1}" != 0 ] && [ -z "$(find "$S/pulizia-giorno" -mmin -1440 2>/dev/null)" ]; then
+    touch "$S/pulizia-giorno"
+    setsid nohup nice -n 10 "$FUB_DIR/pulisci.sh" --via > "$FUB_LOG/pulizia.out" 2>&1 < /dev/null &
+  fi
   return 0
 }
 

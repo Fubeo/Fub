@@ -48,8 +48,16 @@ describe("il valore di S1 dai giri", () => {
     expect(() => s1Values([])).toThrow();
   });
 
-  it("il referto dice p95 e campioni di ogni giro", () => {
+  it("il referto dice p95 e campioni di ogni giro, e dove va il tempo dei tasti", () => {
     expect(s1Note([round(403, 33), round(182, 39), round(111, 34)])).toBe("giri: p95 403/182/111 ms, campioni 33/39/34");
+    const stats = (p50: number, p95: number) => ({ count: 30, p50, p95, max: p95 });
+    const phased = (q: number, f: number, sh: number): TypingReport => ({
+      ...round(34, 30),
+      keyPhases: { queued: stats(q, q * 2), toFrame: stats(f, f * 2), shown: stats(sh, sh + 4) },
+    });
+    expect(s1Note([phased(1, 8, 16), phased(3, 9, 17), phased(2, 7, 18)])).toBe(
+      "giri: p95 34/34/34 ms, campioni 30/30/30; fasi p50/p95: in coda 2/4, fino al fotogramma 8/16, fotogramma 17/21 ms",
+    );
   });
 
   it("dà ogni chiave di S1 che le soglie della CI conoscono", () => {

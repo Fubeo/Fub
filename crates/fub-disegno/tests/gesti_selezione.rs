@@ -4,7 +4,7 @@
 //! selezione; una differenza è ammessa solo se `tests/gesti/selezione.tsv`
 //! la nomina col perché. Poi i casi che i vettori non coprono.
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 

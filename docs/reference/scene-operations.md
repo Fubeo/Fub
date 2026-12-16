@@ -416,6 +416,17 @@ così com'è.
 - **Cambiamenti remoti:** quelli che arrivano da un'altra superficie o dalla
   sessione live non entrano nella pila locale
   ([ADR 0190](../decisions/0190-sessioni-documento-e-undo.md)).
+- **Testo scritto nel sorgente.** In Sorgente ciò che si scrive è un passo
+  della cronologia del disegno, «Scritto nel sorgente»: tiene il motore di
+  prima e quello di dopo, non un'operazione. Le battute a meno di 1500 ms
+  l'una dall'altra, senza niente in mezzo, sono un passo solo; se il testo
+  torna quello di prima il passo sparisce. Annullarlo rimette il disegno di
+  prima byte per byte, e i passi sotto restano esatti. Se nel frattempo il
+  testo è cambiato da fuori il passo non vale più e si toglie, come un undo
+  impossibile. Un salto nella cronologia lo attraversa come un passo
+  qualsiasi. Un testo che non si legge non è un passo: il disegno resta
+  all'ultima versione buona e, finché il testo è rotto, non si modifica né si
+  annulla.
 - **`realigned`:** l'esito arriva come `syncDoc` con il testo autorevole. La
   scena si ricostruisce dal testo, che resta l'unica verità; le voci restano
   e, se il loro bersaglio non c'è più, falliscono come sopra.

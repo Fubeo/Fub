@@ -1,7 +1,7 @@
 //! La differenza fra la copia e il documento del motore cambiato a mano,
 //! confrontata con le operazioni che il client scrive (i vettori dei gesti).
 
-mod common;
+use crate::common;
 
 use std::collections::HashMap;
 

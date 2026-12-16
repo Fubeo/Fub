@@ -7,7 +7,7 @@
 //! TypeScript e il lettore Rust restano d'accordo sul formato che le
 //! operazioni scrivono.
 
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 

@@ -2,7 +2,7 @@
 //! manda `disegno.eyedropper.setOptions` col valore giusto, il motore lo accetta e
 //! `disegno.prefs.get` lo rilegge; il clic dopo un cambio usa le opzioni nuove.
 
-mod common;
+use crate::common;
 
 use common::{apri, ops_di};
 use fub_abi::{DrawingCommandRequest, DrawingGesture, DrawingOutcome, DrawingRefusal, PluginError};

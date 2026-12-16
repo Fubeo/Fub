@@ -1,7 +1,7 @@
 //! Ciò che l'indice legge di una scena (§9): titolo, descrizione, testi,
 //! collegamenti, immagini del vault e il riepilogo `fub.scene.summary`.
 
-mod common;
+use crate::common;
 
 use common::{doc, load, text, HEAD};
 use fub_scene::{BBox, Counts, InkTotals, Summary};

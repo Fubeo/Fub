@@ -7,7 +7,7 @@
 
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use common::{disegni, ops_di};
 use fub_abi::{

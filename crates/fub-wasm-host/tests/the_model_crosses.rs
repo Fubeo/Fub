@@ -22,7 +22,7 @@
 //! nessuno se ne accorge; se il bersaglio manca, il fallimento dice come
 //! installarlo.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 use std::time::Duration;

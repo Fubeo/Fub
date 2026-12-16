@@ -1,7 +1,7 @@
 //! Lo spessore variabile (formato della scena, §6), coi casi scritti a mano
 //! che valgono anche per la superficie: `apps/client/src/__fixtures__/scene-width/`.
 
-mod common;
+use crate::common;
 
 use fub_scene::varwidth::{read_var_width, MAX_POINTS, MIN_POINTS};
 
