@@ -13,3 +13,7 @@ fub-format-markdown = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+# Le prove con file casuali (`fub_testkit::fuzz`).
+fub-testkit = { workspace = true }

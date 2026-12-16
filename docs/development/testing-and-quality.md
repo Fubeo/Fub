@@ -354,7 +354,7 @@ appena qualcuno inserisce un item nel mezzo.
   rosso si corregge con una PR normale.
 - I test del workspace girano con `cargo nextest run --workspace --profile ci`
   più `cargo test --workspace --doc`; i fuzzer del Markdown girano a 2000 casi
-  (20000 nella corsa settimanale e con `fuzz_completo`). Su Windows si
+  (20000 la settimana e con `fuzz_completo`; gli altri formati in [`fub_testkit::fuzz`](../../crates/fub-testkit/src/fuzz.rs)). Su Windows si
   dividono in tre job, `build + test (windows-latest, 1/3)` e seguenti: ognuno
   compila tutto e fa girare un terzo dei test (`--partition hash:<parte>/3`),
   e i doctest girano nella prima parte. Il numero delle parti è `PARTI_WINDOWS`
@@ -374,11 +374,11 @@ appena qualcuno inserisce un item nel mezzo.
   `cargo metadata`, e fallisce se non corrisponde a `Cargo.lock`.
 - `motori-provenienza.yml` riscarica ogni copia di `vendor/` ogni settimana e
   sulle PR che toccano `vendor/` o `tools/vendor-craft/`, con strumento e
-  upstream della base: i motori di `motori.mjs` (`vendor.mjs verify-upstream`)
-  e i dati di `dati.mjs` (`provenienza.mjs verify-upstream`, sha256 dell'URL
-  contro il checkout); una cartella non dichiarata è rossa. Su una PR anche
-  l'elenco delle copie da verificare viene dallo strumento della base, prima
-  di eseguire codice della PR, e un job senza checkout lo unisce al suo.
+  upstream della base (motori: `vendor.mjs verify-upstream`; dati: sha256
+  dell'URL); una cartella non dichiarata è rossa, e l'elenco delle copie viene
+  dallo strumento della base. Percorsi gestiti aggiunti a un motore si
+  verificano con lo strumento della PR, con un avviso, solo se è quello della
+  base salvo l'aggiunta; upstream e mirror restano quelli della base.
 - Il gate di release (`.github/scripts/check-release-gate.mjs`) vuole verde ogni
   job di un push su `main`: aggiungere o rinominare un job richiede di aggiornarlo.
 - Un push fa girare la CI solo su `main`; una PR la fa girare a ogni push, e un

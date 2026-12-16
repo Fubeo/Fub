@@ -5,6 +5,7 @@
 
 mod annotations;
 mod conformance;
+mod fuzz;
 mod links;
 mod memory_host;
 mod model;

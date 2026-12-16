@@ -14,3 +14,5 @@ fub-ink = { workspace = true }
 [dev-dependencies]
 # Solo per leggere i casi scritti a mano di `ink-cut.json` (`tests/cut_vectors.rs`).
 serde_json = { workspace = true }
+# Le prove con file casuali (`fub_testkit::fuzz`).
+fub-testkit = { workspace = true }
