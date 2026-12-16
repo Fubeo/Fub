@@ -89,9 +89,9 @@ export interface TreeContext {
   syncTree: (now?: boolean) => void;
   /// Le voci dell'albero pronte, senza toccare la pagina (`syncTree` le mostra).
   prepareTree: () => void;
-  /// Chiede all'indice, per al più `sliceMs` millisecondi, gli oggetti che
-  /// le voci dell'albero vorranno; vero quando ha finito (o non serve).
-  warmTree: (sliceMs: number) => boolean;
+  /// Fa le voci dell'albero per al più `sliceMs` millisecondi; vero quando
+  /// sono pronte (o non servono).
+  buildTree: (sliceMs: number) => boolean;
   canRename: (key: string) => boolean;
   renameRow: (key: string, name: string) => string | null;
   placing: (keys: readonly string[], drop: TreeDrop) => Placing | DrawKey | null;
@@ -233,54 +233,112 @@ export function installTree(ctx: EditorContext): void {
   /// sceglie, il percorso, il blocco di chi la contiene, ciò che il livello
   /// offre, il nome e le parole del nodo.
   const kept = new WeakMap<object, KeptEntry>();
-  const entriesOf = (
-    nodes: readonly OutlineNode[],
+  /// La voce di `node`, sotto ciò che blocca `under`. Se ha figli da
+  /// mostrare, le loro voci vanno in `children`, e `inner` dice che cosa le
+  /// blocca; `undefined` se non ne ha. Un livello non si sceglie mai: non si
+  /// chiede all'indice, che per trovarlo cercherebbe il suo id in tutto il
+  /// documento.
+  const entryOf = (
+    node: OutlineNode,
     index: SceneIndex,
     under: Refusal | null,
     refusals: Map<string, Refusal>,
     moves: boolean,
     mode: string,
-  ): TreeEntry[] =>
-    nodes.map((node) => {
-      const unit = index.get(node.key) ?? undefined;
-      const layer = node.item.role === "layer";
-      const holds = node.item.role === "group" || node.item.role === "link";
-      const locked = node.item.locked === true;
-      const refusal = layer ? null : locked ? "locked" : under;
-      if (refusal !== null) refusals.set(node.key, refusal);
-      const leaf = !layer && !holds && node.children.length === 0;
-      // Lo stesso elemento con lo stesso percorso dà la stessa voce della
-      // scena, salvo il posto nel testo, che la riga non usa.
-      const anchor: object = unit?.node.kind === "leaf" ? unit.node : node.item;
-      if (leaf) {
-        const was = kept.get(anchor);
-        if (was !== undefined && was.unit === unit && was.under === under && was.moves === moves && was.mode === mode && sameNode(was.node, node)) return was.entry;
+    children: TreeEntry[],
+  ): { readonly entry: TreeEntry; readonly inner?: Refusal | null } => {
+    const layer = node.item.role === "layer";
+    const unit = layer ? undefined : (index.get(node.key) ?? undefined);
+    const holds = node.item.role === "group" || node.item.role === "link";
+    const locked = node.item.locked === true;
+    const refusal = layer ? null : locked ? "locked" : under;
+    if (refusal !== null) refusals.set(node.key, refusal);
+    const leaf = !layer && !holds && node.children.length === 0;
+    // Lo stesso elemento con lo stesso percorso dà la stessa voce della
+    // scena, salvo il posto nel testo, che la riga non usa.
+    const anchor: object = unit?.node.kind === "leaf" ? unit.node : node.item;
+    if (leaf) {
+      const was = kept.get(anchor);
+      if (was !== undefined && was.unit === unit && was.under === under && was.moves === moves && was.mode === mode && sameNode(was.node, node)) return { entry: was.entry };
+    }
+    const inner = under ?? (!locked ? null : layer ? "layer_locked" : "container_locked");
+    const opens = layer || (holds && has("selection"));
+    const title = layer ? node.name : cleanName(node.item.title ?? "");
+    const name = title === null || title === "" ? null : title;
+    const entry: TreeEntry = {
+      key: node.key,
+      layer,
+      selectable: unit !== undefined,
+      locked,
+      hidden: node.item.hidden === true,
+      toggles: editable() && (layer ? has("layers") : has("selection") && under === null),
+      name,
+      renames: editable() && has("layers"),
+      moves,
+      // Un livello mostra il suo nome, e «Livello «nome»» lo dice a parole
+      // (il nome accessibile): non si ripete la parola in ogni riga.
+      ...(layer ? { shown: () => name ?? t("draw.kind.layer") } : {}),
+      ...(has("layers") ? { thumbnail: () => thumbnailOf(node.item) } : {}),
+      kind: treeKind(node.item.role),
+      children: opens ? children : [],
+      label: () => `${describeNode(node, unit)}${layer && node.key === currentKey ? `, ${t("draw.state.current")}` : ""}`,
+    };
+    if (layer) Object.defineProperty(entry, "current", { get: () => node.key === currentKey, enumerable: true });
+    if (leaf) kept.set(anchor, { node, unit, under, moves, mode, entry });
+    return opens ? { entry, inner } : { entry };
+  };
+
+  /// Le voci dell'albero, fatte a fette: in un disegno grande, dopo un tratto,
+  /// rifarle tutte in un compito passava i 50 ms sul runner della CI, e un
+  /// gesto arrivato nel mezzo aspettava. Si va in profondità come le righe
+  /// si leggono, e ci si ferma fra una voce e l'altra; si riprende da dove si
+  /// era rimasti finché indice, nodi e modo sono quelli. Prima di chiedere
+  /// all'indice un oggetto che non tiene già, la sua ricerca per id si porta
+  /// avanti a fette anche lei (`SceneIndex.warm`).
+  interface Building {
+    readonly index: SceneIndex;
+    readonly nodes: readonly OutlineNode[];
+    readonly mode: string;
+    readonly moves: boolean;
+    readonly entries: TreeEntry[];
+    readonly refusals: Map<string, Refusal>;
+    readonly stack: { readonly nodes: readonly OutlineNode[]; readonly under: Refusal | null; readonly out: TreeEntry[]; at: number }[];
+  }
+  let building: Building | null = null;
+  /// Il lavoro delle voci per `index` e `mode`: quello a metà, se è lo
+  /// stesso, o uno nuovo.
+  const buildingFor = (index: SceneIndex, mode: string): Building => {
+    const { nodes, symbol } = treeNodes();
+    // Mentre si modifica un simbolo le voci si spostano con «Disponi», non
+    // trascinandole.
+    const moves = editable() && has("layers") && symbol === null;
+    if (building?.index !== index || building.nodes !== nodes || building.mode !== mode || building.moves !== moves) {
+      const entries: TreeEntry[] = [];
+      building = { index, nodes, mode, moves, entries, refusals: new Map(), stack: [{ nodes, under: null, out: entries, at: 0 }] };
+    }
+    return building;
+  };
+  /// Porta avanti `work` fino a `until` (`performance.now()`); vero quando
+  /// le voci sono pronte.
+  const advance = (work: Building, until: number): boolean => {
+    const { stack, index } = work;
+    for (let made = 1; stack.length > 0; made++) {
+      const top = stack[stack.length - 1]!;
+      if (top.at >= top.nodes.length) {
+        stack.pop();
+        continue;
       }
-      const inner = under ?? (!locked ? null : layer ? "layer_locked" : "container_locked");
-      const title = layer ? node.name : cleanName(node.item.title ?? "");
-      const name = title === null || title === "" ? null : title;
-      const entry: TreeEntry = {
-        key: node.key,
-        layer,
-        selectable: unit !== undefined,
-        locked,
-        hidden: node.item.hidden === true,
-        toggles: editable() && (layer ? has("layers") : has("selection") && under === null),
-        name,
-        renames: editable() && has("layers"),
-        moves,
-        // Un livello mostra il suo nome, e «Livello «nome»» lo dice a parole
-        // (il nome accessibile): non si ripete la parola in ogni riga.
-        ...(layer ? { shown: () => name ?? t("draw.kind.layer") } : {}),
-        ...(has("layers") ? { thumbnail: () => thumbnailOf(node.item) } : {}),
-        kind: treeKind(node.item.role),
-        children: layer || (holds && has("selection")) ? entriesOf(node.children, index, inner, refusals, moves, mode) : [],
-        label: () => `${describeNode(node, unit)}${layer && node.key === currentKey ? `, ${t("draw.state.current")}` : ""}`,
-      };
-      if (layer) Object.defineProperty(entry, "current", { get: () => node.key === currentKey, enumerable: true });
-      if (leaf) kept.set(anchor, { node, unit, under, moves, mode, entry });
-      return entry;
-    });
+      const node = top.nodes[top.at]!;
+      if (node.item.role !== "layer" && !index.warm(node.key, until)) return false;
+      top.at++;
+      const children: TreeEntry[] = [];
+      const { entry, inner } = entryOf(node, index, top.under, work.refusals, work.moves, work.mode, children);
+      top.out.push(entry);
+      if (inner !== undefined) stack.push({ nodes: node.children, under: inner, out: children, at: 0 });
+      if (made % 64 === 0 && performance.now() >= until) return false;
+    }
+    return true;
+  };
 
   /// Il riquadro delle miniature dei livelli, lo stesso per tutti perché si
   /// veda dove sta ciascuno: la pagina, o senza pagina tutto il disegno.
@@ -370,42 +428,19 @@ export function installTree(ctx: EditorContext): void {
     return { nodes: symbol === null ? outlineNow().nodes : (outlineNow().symbols.get(symbol) ?? []), symbol };
   };
 
-  /// Le voci chiedono all'indice ogni oggetto che mostrano, e dopo un tratto
-  /// l'indice è nuovo: in un disegno grande trovare quelli che non tiene già
-  /// (dentro i gruppi, negli altri livelli) costava da solo più di 20 ms sul
-  /// runner della CI, nello stesso compito delle voci, e un gesto arrivato
-  /// nel mezzo aspettava. Qui si chiedono prima, a fette di pochi
-  /// millisecondi, nello stesso ordine e negli stessi rami delle voci;
-  /// l'indice tiene le risposte, e le voci le ritrovano. Si riprende da dove
-  /// si era rimasti finché indice e nodi sono quelli.
-  let warming: {
-    readonly index: SceneIndex;
-    readonly nodes: readonly OutlineNode[];
-    readonly stack: { readonly list: readonly OutlineNode[]; at: number }[];
-  } | null = null;
-  ctx.warmTree = (sliceMs: number): boolean => {
+  /// Le voci dipendono anche da ciò che il livello offre e dal disegno che
+  /// si scrive.
+  const treeMode = (): string => `${editable()} ${has("layers")} ${has("selection")}`;
+
+  /// Fa le voci dell'albero per al più `sliceMs` millisecondi; vero quando
+  /// sono pronte, o quando non servono (l'albero non si vede, o è già della
+  /// scena di adesso). `prepareTree` poi le prende senza rifarle.
+  ctx.buildTree = (sliceMs: number): boolean => {
     if (tree.element.hidden || !treeInView) return true;
     const index = currentIndex();
-    if (ctx.treeShown?.index === index) return true;
-    const { nodes } = treeNodes();
-    if (warming?.index !== index || warming.nodes !== nodes) warming = { index, nodes, stack: [{ list: nodes, at: 0 }] };
-    const opens = has("selection");
-    const until = performance.now() + sliceMs;
-    const { stack } = warming;
-    for (let asked = 1; stack.length > 0; asked++) {
-      const top = stack[stack.length - 1]!;
-      if (top.at >= top.list.length) {
-        stack.pop();
-        continue;
-      }
-      const node = top.list[top.at++]!;
-      index.get(node.key);
-      const role = node.item.role;
-      if (node.children.length > 0 && (role === "layer" || (opens && (role === "group" || role === "link")))) stack.push({ list: node.children, at: 0 });
-      if (asked % 64 === 0 && performance.now() >= until) return false;
-    }
-    warming = null;
-    return true;
+    const mode = treeMode();
+    if (ctx.treeShown?.index === index && ctx.treeShown.mode === mode) return true;
+    return advance(buildingFor(index, mode), performance.now() + sliceMs);
   };
 
   function prepareTree(now = false): boolean {
@@ -414,18 +449,15 @@ export function installTree(ctx: EditorContext): void {
     const keys = ctx.selection.join("\n");
     const layer = has("layers") ? ctx.currentLayer() : null;
     const current = layer === null ? null : keyOf(layer);
-    // Le voci dipendono anche da ciò che il livello offre e dal disegno che
-    // si scrive.
-    const mode = `${editable()} ${has("layers")} ${has("selection")}`;
+    const mode = treeMode();
     const moved = ctx.treeShown !== null && ctx.treeShown.layer !== current;
     currentKey = current;
     if (ctx.treeShown?.index !== index || ctx.treeShown.mode !== mode) {
-      // Mentre si modifica un simbolo le voci si spostano con «Disponi», non
-      // trascinandole.
-      const { nodes, symbol } = treeNodes();
-      const refusals = new Map<string, Refusal>();
-      const entries = entriesOf(nodes, index, null, refusals, editable() && has("layers") && symbol === null, mode);
-      ctx.treeShown = { index, layer: current, mode, entries, refusals, count: countObjects(nodes), keys: "" };
+      // Le voci a metà si finiscono qui, in un colpo.
+      const work = buildingFor(index, mode);
+      advance(work, Infinity);
+      building = null;
+      ctx.treeShown = { index, layer: current, mode, entries: work.entries, refusals: work.refusals, count: countObjects(work.nodes), keys: "" };
     } else if (moved) {
       ctx.treeShown.layer = current;
     } else if (ctx.treeShown.keys === keys && !treeStale) {

@@ -25,6 +25,7 @@ import { eseguiVoceClient } from "./commands";
 import { statoFoglioVuoto } from "../foglio-vuoto";
 import type { Completo } from "../../../completo";
 import type { EffettiSpazio, SchedaSpazio } from "../../../completo/spazi";
+import { seguiLaColonna } from "./strumento-colonna";
 
 /// Fino a questa larghezza della finestra, in px, la colonna sta sotto il
 /// foglio; e così in un riquadro largo fino a `NARROW_PANE`, anche in una
@@ -156,6 +157,9 @@ export function installWorkspace(ctx: EditorContext): void {
   let completo: "no" | "verifica" | "in-arrivo" | "aperto" | "fallito" = "no";
   /// Il Completo aperto: vi si applica lo spazio in uso.
   let aperto: Completo | null = null;
+  /// Rilegge la parte della colonna per lo strumento scelto (`seguiLaColonna`):
+  /// c'è col Completo aperto.
+  let riallineaStrumento = (): void => {};
   // La scheda che lo spazio apre passa dal pannello dell'ispettore. Le sezioni
   // dell'ispettore (T10) non si aprono ancora per nome: lo spazio le salta.
   const effetti: EffettiSpazio = {
@@ -298,9 +302,20 @@ export function installWorkspace(ctx: EditorContext): void {
           };
           ctx.life.add(aperto.ascoltaColonna(risincronizza));
           ctx.life.add(ctx.ascoltaStrumentoMotore(risincronizza));
+          // Lo strumento scelto segue la parte che la colonna mostra: col motore che
+          // arriva dopo, la Selezione di Fub diventa la sua (`strumento-colonna.ts`).
+          // Dopo `risincronizza`, così la colonna è già quella nuova.
+          const strumento = seguiLaColonna(ctx, () => (aperto !== null && vuoleCompleto() ? aperto : null));
+          ctx.life.add(strumento.smetti);
+          ctx.life.add(aperto.ascoltaColonna(strumento.riallinea));
+          riallineaStrumento = strumento.riallinea;
           completo = "aperto";
-          // Come in VectorCraft si parte dalla sua Selezione: nessuno strumento di Fub resta acceso.
-          if (ctx.motoreTool === null && ctx.current === null && vuoleCompleto()) ctx.tornaAllaSelezione();
+          // Come in VectorCraft si parte dalla Selezione: quella della colonna di
+          // adesso, di Fub finché il motore non arriva. Non nelle annotazioni di
+          // un PDF (profilo `pdf`): lì non c'è motore, e si parte apposta
+          // dall'Evidenziatore (`defaultTool`).
+          if (ctx.motoreTool === null && ctx.current === null && vuoleCompleto() && ctx.profile !== "pdf") ctx.tornaAllaSelezione();
+          riallineaStrumento();
           applicaSpazio();
           mostraRisorse();
           ctx.syncRail(ctx.editable());
@@ -324,6 +339,7 @@ export function installWorkspace(ctx: EditorContext): void {
     portaCompleto();
     mostraRisorse();
     ctx.syncRail(ctx.editable());
+    riallineaStrumento();
     ctx.syncLayers();
     ctx.statusChanged();
   }));
@@ -343,6 +359,7 @@ export function installWorkspace(ctx: EditorContext): void {
     ctx.sincronizzaFila();
     ctx.offer(ctx.featuresOf(ctx.workspace));
     ctx.syncRail(ctx.editable());
+    riallineaStrumento();
     ctx.syncPenOptions();
     portaCompleto();
     applicaSpazio();

@@ -444,14 +444,25 @@ export function installControls(ctx: EditorContext): void {
   ctx.syncInsert = () => {
     insertGroup.hidden = !ctx.insertsImages(ctx.features) || ctx.completoMotore?.()?.conMotore?.() === true;
   };
-  /// I pannelli accanto al foglio. Le schede dell'ispettore seguono gli
-  /// strumenti offerti.
+  /// I pannelli accanto al foglio, in passi. Le schede dell'ispettore
+  /// seguono gli strumenti offerti. Dopo un gesto ogni passo ha il suo
+  /// compito (`panelsAfterFrame`): nel disegno grande, dopo un tratto, tutti
+  /// insieme passavano i 50 ms sul runner della CI. La testa del Design, che
+  /// conta i colori del disegno, va per ultima, da sola.
+  const sidePanelSteps: readonly (() => void)[] = [
+    () => {
+      ctx.chrome.refresh?.();
+      syncAccess();
+      syncDescriptions();
+    },
+    () => syncProperties(false),
+    () => {
+      if (!panel.element.hidden) ctx.designTesta.sync();
+    },
+  ];
   const syncSidePanels = (): void => {
     panelsDue = false;
-    ctx.chrome.refresh?.();
-    syncAccess();
-    syncDescriptions();
-    syncProperties();
+    for (const step of sidePanelSteps) step();
   };
 
   /// Quanti giri di `panelsAfterPaint` sono aperti, e se i pannelli aspettano
@@ -460,6 +471,9 @@ export function installControls(ctx: EditorContext): void {
   /// dietro) costava più della metà del tempo prima che la scelta si vedesse.
   let panelsHeld = 0;
   let panelsDue = false;
+  /// Il primo dei passi dei pannelli (`sidePanelSteps`) che dopo il gesto
+  /// non ha ancora avuto il suo compito: chi li porta subito fa solo quelli.
+  let panelsFrom = 0;
   /// L'albero aspetta il suo compito, dopo quello dei pannelli.
   let treeDue = false;
   let panelsFrame: number | null = null;
@@ -479,14 +493,17 @@ export function installControls(ctx: EditorContext): void {
     const panels = panelsDue;
     const tree = panels || treeDue;
     treeDue = false;
+    panelsDue = false;
     if (tree && !life.closed) readFirst(() => {
-      if (panels) syncSidePanels();
+      if (panels) for (const step of sidePanelSteps.slice(panelsFrom)) step();
       syncTree();
     });
   };
   ctx.flushPanels = flushPanels;
   const panelsAfterFrame = (): void => {
     panelsDue = true;
+    // Un gesto nuovo ricomincia dal primo passo.
+    panelsFrom = 0;
     // Un albero a metà (le voci pronte, la pagina no) ricomincia dopo il
     // fotogramma nuovo: il suo secondo compito rifarebbe tutto in uno, prima
     // che il gesto nuovo si veda.
@@ -508,34 +525,44 @@ export function installControls(ctx: EditorContext): void {
     // aspettava tutto (issue #588).
     panelsFrame = requestAnimationFrame(() => {
       panelsFrame = null;
-      panelsTimer = setTimeout(() => {
-        panelsTimer = null;
-        if (!panelsDue || life.closed) return;
-        treeDue = true;
-        readFirst(syncSidePanels);
-        if (treeTimer !== null) return;
-        // L'albero a sua volta in due: le voci, poi la pagina. Prima delle
-        // voci l'indice si scalda a fette, un compito per fetta
-        // (`warmTree`); l'ultima fetta e le voci stanno nello stesso.
-        const entries = (): void => {
+      // L'albero a sua volta in due: le voci, poi la pagina. Le voci si
+      // fanno a fette, un compito per fetta (`buildTree`); l'ultima fetta e
+      // la loro presa stanno nello stesso.
+      const entries = (): void => {
+        treeTimer = setTimeout(() => {
+          treeTimer = null;
+          if (!treeDue || life.closed) return;
+          if (!readFirst(() => ctx.buildTree(TREE_SLICE_MS))) {
+            entries();
+            return;
+          }
+          readFirst(() => ctx.prepareTree());
           treeTimer = setTimeout(() => {
             treeTimer = null;
             if (!treeDue || life.closed) return;
-            if (!readFirst(() => ctx.warmTree(TREE_SLICE_MS))) {
-              entries();
-              return;
-            }
-            readFirst(() => ctx.prepareTree());
-            treeTimer = setTimeout(() => {
-              treeTimer = null;
-              if (!treeDue || life.closed) return;
-              treeDue = false;
-              readFirst(() => syncTree());
-            }, 0);
+            treeDue = false;
+            readFirst(() => syncTree());
           }, 0);
-        };
-        entries();
-      }, 0);
+        }, 0);
+      };
+      // I passi dei pannelli, uno per compito; `panelsDue` resta vero fino
+      // all'ultimo, così `flushPanels` li rifà tutti se arriva nel mezzo.
+      const panels = (step: number): void => {
+        panelsTimer = setTimeout(() => {
+          panelsTimer = null;
+          if (!panelsDue || life.closed) return;
+          treeDue = true;
+          readFirst(sidePanelSteps[step]!);
+          panelsFrom = step + 1;
+          if (step + 1 < sidePanelSteps.length) {
+            panels(step + 1);
+            return;
+          }
+          panelsDue = false;
+          if (treeTimer === null) entries();
+        }, 0);
+      };
+      panels(0);
     });
   };
   life.add(cancelPanels);

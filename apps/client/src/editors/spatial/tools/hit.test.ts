@@ -26,6 +26,28 @@ describe("gli oggetti della scena", () => {
     expect(index.get("loose")?.layer).toBeNull();
   });
 
+  it("la ricerca per id di un disegno grande si fa a fette, e trova lo stesso", () => {
+    const many = Array.from({ length: 600 }, (_, i) => `<rect id="m${i}" x="${i}" y="0" width="1" height="1"/>`).join("");
+    const source = doc(
+      `${LAYER}${many}<g id="tardi"><rect x="5" y="0" width="1" height="1"/><rect id="dentro" x="0" y="0" width="10" height="10"/></g></g>`,
+    );
+    const { index } = open(source);
+    // Ciò che l'indice tiene già, o che si trova col percorso, è subito pronto.
+    expect(index.warm("tardi", 0)).toBe(true);
+    expect(index.warm("@0.600.0", 0)).toBe(true);
+    // Il resto chiede di finire la mappa degli id: col tempo già scaduto, si
+    // ferma dopo un pezzo, e ogni chiamata la porta avanti.
+    expect(index.warm("dentro", 0)).toBe(false);
+    let calls = 1;
+    while (!index.warm("dentro", 0)) calls++;
+    expect(calls).toBeGreaterThan(1);
+    expect(index.get("dentro")?.path).toEqual([0, 600, 1]);
+    // A metà, chi chiede finisce la mappa da sé.
+    const again = open(source).index;
+    expect(again.warm("dentro", 0)).toBe(false);
+    expect(again.get("dentro")?.path).toEqual([0, 600, 1]);
+  });
+
   it("dentro un livello con molti figli si trovano al loro posto, anche in un gruppo", () => {
     const many = Array.from({ length: 40 }, (_, i) => `<rect x="${i}" y="0" width="1" height="1"/>`).join("");
     const { index } = open(doc(

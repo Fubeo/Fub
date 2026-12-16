@@ -77,13 +77,28 @@ quello dei gruppi e dei livelli che il passo non tocca. Le righe
 dell'albero degli oggetti si riprendono per gli oggetti senza figli che
 hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
 Dopo un tratto l'albero degli oggetti e i pannelli accanto
-si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima.
+si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima, e in
+compiti brevi, perché un tasto o un clic arrivato nel mezzo non aspetti: i
+pannelli in tre (la cornice e le descrizioni, le proprietà, la testa del
+Design), poi le voci dell'albero a fette di qualche millisecondo, poi la
+pagina dell'albero. Le voci di un livello non chiedono il livello
+all'indice, che non lo sceglie mai; la mappa degli id con cui l'indice trova
+gli oggetti dentro i gruppi si fa anche lei a fette, fra una voce e l'altra.
 L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
 che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
 elementi (ritagli, maschere, punte, istanze, copie, testi su un tracciato) e
 non contengono blocchi estranei; negli altri riprende la misura di ogni
 oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
 anche il garbage collector del browser.
+
+Le forme di un gruppo con più di 512 figli stanno in blocchi da 256: gruppi
+`g` senza attributi, che non cambiano la resa
+([`blocks.ts`](../../apps/client/src/editors/spatial/painter/svg-dom/blocks.ts)).
+Quando una forma cambia, il motore della pagina rifà il riquadro del suo
+contenitore passando su tutti i figli: con 47 000 forme sotto un gruppo
+solo erano 11–14 ms per ogni cambio, a blocchi meno di un millisecondo. I
+blocchi restano gli stessi fra un passo e l'altro: una forma nuova entra
+nel blocco della vicina, e solo un blocco troppo pieno si divide.
 
 ## Il banco
 

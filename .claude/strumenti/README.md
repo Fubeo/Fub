@@ -209,12 +209,14 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
 - **The report** (`telemetria.sh rapporto [days]`): cluster load per lane and
   per job kind, CI time and cancellations, the slowest jobs and the slowest
   steps inside them, the reds (how many were at random: the same job passed
-  on the same commit, the minutes of jobs to redo, which are in
+  on the same commit, or on `main` passed at the next run with no fix or
+  revert merged in between; the minutes of jobs to redo, which are in
   `instabili.txt`, which tests are red on several branches), PR cycle and
   where a merged PR's time goes (queued before opening, then minute by minute:
   CI running, waiting for the agent from a DA VEDERE notice to its answer,
   the rest), check yield, quality (`main` reds, real reds, `main`'s timings,
-  escaped defects: `main` red not at random at a PR's merge commit, and a
+  escaped defects: `main` red not at random at a PR's merge commit (one that
+  turns green at the next run is listed apart, as probably random), and a
   fix or revert merged within 7 days touching the same non-generated files,
   against the window before) and the agent's cost, then «Dove intervenire»:
   the lines over a threshold (a test red at random twice and not in
