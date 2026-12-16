@@ -56,6 +56,9 @@ const { documentSessions } = await import("../../state/document-session");
 const { state: shell } = await import("../../state/store");
 const { mountVectorSurface } = await import("./surface");
 const { registerComponentRow } = await import("../../ui/commands");
+const { waiter, FIRST_IMPORT_MS } = await import("../../test-wait");
+
+const waitFor = waiter(FIRST_IMPORT_MS);
 const { Components: RealComponents } = await import("../../state/components");
 
 const DOC = "disegni/casa.svg";
@@ -292,6 +295,26 @@ function mappaCon(ids: readonly string[]): Components {
 }
 
 describe("il chip del motore che manca (T23)", () => {
+  it("la colonna del Completo che cambia parte tiene acceso lo strumento della stessa casella", async () => {
+    // Il Completo acceso: la colonna è quella del motore quando il suo indice arriva.
+    box.mappa = componenti(true);
+    mount();
+    const acceso = (): string | null => parent.querySelector<HTMLElement>('.draw-tool[aria-pressed="true"]')?.dataset.tool ?? null;
+    await waitFor("la Selezione del motore accesa", () => acceso() === "motore:selection");
+    // Il motore si spegne: la colonna torna agli strumenti di Fub, e la sua Selezione è accesa.
+    spento = true;
+    box.mappa = componenti(false);
+    riga(false);
+    await waitFor("la Selezione di Fub accesa", () => acceso() === "select");
+    parent.querySelector<HTMLElement>('.draw-tool[data-tool="rect"]')!.click();
+    expect(acceso()).toBe("rect");
+    // Riacceso: il Rettangolo di Fub passa a quello del motore, non a nessuno.
+    spento = false;
+    box.mappa = componenti(true);
+    riga(true);
+    await waitFor("il Rettangolo del motore acceso", () => acceso() === "motore:rectangle");
+  });
+
   it("spento (`unserved`): «Motore spento», e «Accendi…» apre la riga del motore nelle Impostazioni", async () => {
     host = createFakeHost({ file: { [DOC]: SOURCE }, draw: true });
     box.host = host;

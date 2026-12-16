@@ -22,7 +22,7 @@ import type { MenuItem } from "../../../ui/menu";
 import { applicaSpazio, presetDi, type EffettiSpazio } from "./spazi";
 export type { EffettiSpazio, SchedaSpazio, SpazioPreset } from "./spazi";
 // La colonna (K6 T8): le caselle e il cassetto, con il suo pezzo col `import()`.
-import { COMANDO_DEL_CLIC, iconaMotore, layoutCompleto, MOTORE_PRONTO, TIPO_DEL_GRAFICO, type GruppoLayout } from "./colonna";
+import { COMANDO_DEL_CLIC, gemelloInColonna, iconaMotore, layoutCompleto, MOTORE_PRONTO, TIPO_DEL_GRAFICO, type GruppoLayout } from "./colonna";
 import { registraAllinea } from "./allinea";
 import { registraElaborazione } from "./elaborazione";
 import { pileDaLettura, postoDel3D, registraAspetto } from "./aspetto-sezione";
@@ -113,6 +113,11 @@ export interface Completo {
   /// Avvisa quando ciò che `strumentoMotore` dice può essere cambiato: l'indice
   /// è arrivato, o una famiglia ha cambiato stato. Il ritorno smette.
   ascoltaColonna(ascolto: () => void): Teardown;
+  /// Lo strumento della colonna di adesso (`colonna(offerti)`) nella casella di
+  /// `scelto` (`gemelloInColonna`): col motore arrivato la Selezione di Fub
+  /// diventa la sua, col motore spento il Rettangolo del motore diventa quello
+  /// di Fub. `null` se la casella non ne mostra nessuno.
+  gemello(scelto: string, offerti: readonly ToolSpec[]): string | null;
   /// Apre il cassetto «Tutti gli strumenti» dalla sua casella (T8). Il suo
   /// pezzo arriva con un `import()`, la prima volta. Col motore pronto il
   /// cassetto elenca gli strumenti del motore, per famiglia della colonna
@@ -1076,6 +1081,10 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   /// Spento o fermo, tornano gli strumenti semplici, che senza motore
   /// funzionano: una colonna di strumenti morti non serve a nessuno.
   const motoreAttivo = (): boolean => ctx.motore !== null && ctx.motore.assente() === null && indiceArrivato !== null;
+  // Col motore attivo solo i suoi strumenti; spento o fermo, solo quelli
+  // di Fub, perché i suoi non farebbero niente.
+  const colonnaDi = (offerti: readonly ToolSpec[]): GruppoLayout[] =>
+    motoreAttivo() ? layoutCompleto(offerti, MOTORE_PRONTO, true) : layoutCompleto(offerti);
   let attivo = false;
   /// La colonna si rifà solo quando `motoreAttivo()` cambia davvero.
   const ricontrollaMotore = (): void => {
@@ -1196,9 +1205,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (preset === null) return;
       applicaSpazio(preset, effetti, carica);
     },
-    // Col motore attivo solo i suoi strumenti; spento o fermo, solo quelli
-    // di Fub, perché i suoi non farebbero niente.
-    colonna: (offerti) => (motoreAttivo() ? layoutCompleto(offerti, MOTORE_PRONTO, true) : layoutCompleto(offerti)),
+    colonna: colonnaDi,
     strumentoMotore(strumento) {
       // Senza motore uno strumento del motore non fa niente: non si mostra.
       if (ctx.motore === null || indiceArrivato === null) return null;
@@ -1212,6 +1219,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     },
     conMotore() {
       return motoreAttivo();
+    },
+    gemello(scelto, offerti) {
+      return gemelloInColonna(scelto, colonnaDi(offerti));
     },
     eseguiComando(id, valori = {}) {
       void eseguiPerId(id, valori, { senzaFinestra: true });
