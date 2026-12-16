@@ -12,12 +12,14 @@ import time
 from collections import Counter, defaultdict
 from datetime import datetime
 
-STATO = os.environ["FUB_STATO"]
-LOG = os.environ["FUB_LOG"]
-REPO = os.environ["FUB_REPO"]
+# Vuoti solo per `prove-rosse`, che la notte del cluster chiama senza archivio.
+STATO = os.environ.get("FUB_STATO", "")
+LOG = os.environ.get("FUB_LOG", "")
+REPO = os.environ.get("FUB_REPO", "")
 CLUSTER = os.environ.get("FUB_CLUSTER", "")
 T = os.path.join(STATO, "telemetria")
-os.makedirs(T, exist_ok=True)
+if STATO:
+    os.makedirs(T, exist_ok=True)
 ORA = time.time()
 FOTO_ROBOT = "test(banco): baseline dal runner"
 
@@ -776,6 +778,34 @@ def rossi_letti(q):
     return out
 
 
+# I tipi di prova che la notte sa rifare (notte.sh): le altre (cargo, tsc, un
+# errore senza nome) restano solo nel rapporto.
+RIFACIBILI = ("foto", "a11y", "movimento", "vitest", "banco")
+
+
+def da_riprodurre(giorni=7, al_piu=6):
+    """I rossi a caso degli ultimi `giorni` che la notte rifà sotto carico: le
+    prove rosse dei job passati da soli (`rossi_letti`), di un tipo che sa
+    rifare, non ancora rifatte da una notte dopo l'ultima volta che sono
+    cadute. Prima quelle cadute più volte."""
+    da = ORA - giorni * 86400
+    visti = {}
+    for r in rossi_letti({"da": da}):
+        if not (r["caso"] or r["dopo"]):
+            continue
+        for p in r["prove"]:
+            if p.split()[0] in RIFACIBILI:
+                t, n = visti.get(p, (0, 0))
+                visti[p] = (max(t, r["t"]), n + 1)
+    rifatte = {}
+    for x in leggi("notte", da):
+        for i in x.get("instabili") or []:
+            rifatte[i["prova"]] = max(rifatte.get(i["prova"], 0), x["t"])
+    lista = [p for p, (t, _) in visti.items() if rifatte.get(p, 0) < t]
+    lista.sort(key=lambda p: (-visti[p][1], -visti[p][0]))
+    return lista[:al_piu]
+
+
 def tempi_pr(q):
     """Dove va il tempo di ogni PR unita: in coda prima di aprirla (dall'evento
     «in coda»), poi minuto per minuto da aperta a unita: la CI che gira, ad
@@ -1049,6 +1079,10 @@ def notte(q):
             parti.append(f"{nome} {xs[0]:.0f} → {xs[-1]:.0f} ms")
     if parti:
         righe.append(f"- Tendenza sulle ultime {len(n)} notti: " + "; ".join(parti) + ".")
+    rifatte = [i for x in n for i in x.get("instabili") or []]
+    if rifatte:
+        righe.append("- Rossi a caso rifatti di notte sotto carico: " + "; ".join(
+            f"{i['prova']} rosso {i['rossi']} volte su {i['giri']} ({i['esito']})" for i in rifatte[-8:]) + ".")
     return righe
 
 
@@ -1091,6 +1125,14 @@ def main(a):
     if not a:
         print(__doc__)
         return 2
+    if a[0] == "prove-rosse":
+        # Le prove rosse di un registro letto da stdin, una per riga: la notte
+        # del cluster giudica le sue prove con lo stesso lettore della CI.
+        print("\n".join(prove_rosse(sys.stdin.read(), al_piu=100)))
+        return 0
+    if not (STATO and LOG and REPO):
+        print("telemetria: mancano FUB_STATO, FUB_LOG o FUB_REPO (telemetria.sh li dà)", file=sys.stderr)
+        return 2
     if a[0] == "registra" and len(a) >= 2:
         registra(a[1], a[2:])
     elif a[0] == "raccogli":
@@ -1101,11 +1143,13 @@ def main(a):
         print(breve())
     elif a[0] == "giornaliero":
         giornaliero()
+    elif a[0] == "da-riprodurre":
+        print("\n".join(da_riprodurre()))
     else:
-        print("uso: telemetria.sh registra <tipo> k=v... | raccogli | rapporto [giorni] | breve | giornaliero")
+        print("uso: telemetria.sh registra <tipo> k=v... | raccogli | rapporto [giorni] | breve | giornaliero"
+              " | da-riprodurre | prove-rosse < registro")
         return 2
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

@@ -5,7 +5,9 @@
 # due le luci. I numeri si confrontano con la mediana delle cinque notti
 # prima: un numero più lento due notti di fila, una differenza nuova dal
 # simulatore o un banco che non arriva in fondo vanno negli allarmi del PC
-# ($HOME/.local/opt/fub/allarmi), che il custode porta nella casella. La
+# ($HOME/.local/opt/fub/allarmi), che il custode porta nella casella. Poi i
+# rossi a caso della CI dell'ultima settimana, rifatti dieci volte sotto
+# carico: quelli che cadono di nuovo vanno negli allarmi, con i registri. La
 # tendenza la legge la telemetria (telemetria.sh raccogli), dai numeri di
 # ogni notte. Le PR non aspettano niente di tutto questo: è un controllo in
 # più su main, mentre nessuno lavora.
@@ -13,7 +15,8 @@
 #   notte.sh --installa      (da qui) copia lo script, il simulatore e il suo
 #                            confronto sul cluster e accende il timer utente
 #   notte.sh --sincronizza   (da qui, il custode ogni ora) ricopia il
-#                            simulatore e il confronto se sono cambiati
+#                            simulatore e il confronto se sono cambiati, e
+#                            la lista dei rossi a caso da rifare
 #   notte.sh --ora           (da qui) una notte adesso, anche su un main già
 #                            visto (in background sul cluster)
 #   notte.sh --stato         (da qui) le ultime notti e il timer
@@ -50,6 +53,15 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--sincronizza" ] || [ "${1:-}" =
     echo "$firma" > "$FUB_STATO/notte-sim"
     echo "simulatore copiato sul cluster ($(sim_file | wc -l) file)"
   }
+  rossi_a_caso() { # i rossi a caso da rifare la notte dopo, se la lista è cambiata
+    local lista firma
+    lista=$("$FUB_DIR/telemetria.sh" da-riprodurre) || return 1
+    firma=$(printf '%s' "$lista" | md5sum | cut -c1-32)
+    [ "$firma" = "$(command cat "$FUB_STATO/notte-rossi" 2>/dev/null)" ] && return 0
+    printf '%s\n' "$lista" | ssh "$FUB_CLUSTER" 'mkdir -p ~/.config/fub-notte && cat > ~/.config/fub-notte/.da-riprodurre.nuovo && mv -f ~/.config/fub-notte/.da-riprodurre.nuovo ~/.config/fub-notte/da-riprodurre' || return 1
+    echo "$firma" > "$FUB_STATO/notte-rossi"
+    echo "rossi a caso da rifare: $(printf '%s' "$lista" | grep -c .)"
+  }
   case "$1" in
     --installa)
       [ "${FUB_NOTTE:-1}" = 0 ] && { echo "notte spenta (FUB_NOTTE=0)"; exit 0; }
@@ -62,9 +74,10 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--sincronizza" ] || [ "${1:-}" =
       scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/.fub-notte.nuovo" || exit 1
       scp -q "$conf" "$FUB_CLUSTER:.config/fub-notte/.conf.nuovo" || exit 1
       sincronizza forza || exit 1
+      rm -f "$FUB_STATO/notte-rossi"; rossi_a_caso || exit 1
       ssh "$FUB_CLUSTER" 'chmod +x ~/.local/bin/.fub-notte.nuovo && mv -f ~/.local/bin/.fub-notte.nuovo ~/.local/bin/fub-notte && mv -f ~/.config/fub-notte/.conf.nuovo ~/.config/fub-notte/conf && ~/.local/bin/fub-notte --accendi'
       exit $? ;;
-    --sincronizza) sincronizza; exit $? ;;
+    --sincronizza) sincronizza; s=$?; rossi_a_caso || s=1; exit $s ;;
     --ora) exec ssh "$FUB_CLUSTER" 'rm -f ~/fub-cluster/notte/ultima; systemctl --user start --no-block fub-notte.service && echo "notte partita sul cluster: gli allarmi arrivano nella casella, il riassunto in fub notte --stato"' ;;
     --stato) exec ssh "$FUB_CLUSTER" '~/.local/bin/fub-notte --mostra' ;;
     --spegni) exec ssh "$FUB_CLUSTER" 'systemctl --user disable --now fub-notte.timer && echo "timer spento"' ;;
@@ -192,6 +205,66 @@ if [ -f "$SIMD/sim.html" ] && [ -f "$SIMD/cmp.mjs" ]; then
   kill -- -$v 2>/dev/null; wait $v 2>/dev/null
 fi
 
+# I rossi a caso della CI, rifatti sotto carico sul main della notte: quattro
+# core come il runner di GitHub, e su quegli stessi core quattro cicli a vuoto
+# che li rallentano. La lista la fa la telemetria di qui (telemetria.sh
+# da-riprodurre), il custode la ricopia ogni ora. Un giro è rosso quando il
+# lettore dei registri della CI (telemetria.py prove-rosse) trova nel suo
+# registro la stessa prova: stesso nome, stesso giudizio. Le misure dei tempi
+# sono finite: il lucchetto delle misure tiene ferma la corsia leggera, che il
+# carico falserebbe.
+LISTA=$SIMD/da-riprodurre
+LETTORE=$FUB_CLONE/.claude/strumenti/telemetria.py
+# Un main senza il lettore (prima di prove-rosse) salta il passo.
+if grep -q . "$LISTA" 2>/dev/null && python3 -I "$LETTORE" prove-rosse < /dev/null > /dev/null 2>&1; then
+  flock -x 8
+  mkdir -p "$D/instabili"
+  : > "$D/instabili.tsv"
+  fine=$(( $(date +%s) + 7200 ))
+  carico=()
+  for c in 0 1 2 3; do taskset -c "$c" bash -c 'while :; do :; done' & carico+=($!); done
+  n=0
+  while IFS= read -r prova <&3; do
+    [ -n "$prova" ] || continue
+    n=$((n + 1))
+    read -r tipo resto <<< "$prova"
+    giri=10 limite=900 cmd=()
+    case $tipo in
+      # foto <scena>-<luce>.png: la scena in quella luce sola.
+      foto) f=${resto%.png}; cmd=(node bench/photos.mjs "--only=${f%-*}" "--light=${f##*-}") ;;
+      a11y) cmd=(node bench/a11y.mjs "--scene=$resto") ;;
+      movimento) cmd=(node bench/motion.mjs "--only=$resto") ;;
+      # vitest <file> [<test>]: il file intero, il giudizio guarda il test.
+      vitest) cmd=(npx vitest run "${resto%% *}") ;;
+      # banco large <elementi> <passo>: quel disegno, rallentato come il runner.
+      banco) read -r b el _ <<< "$resto"
+             [ "$b" = large ] && { cmd=(node bench/large.mjs --elements "$el" --cpu 3); giri=5 limite=1500; } ;;
+    esac
+    if [ ${#cmd[@]} -eq 0 ]; then
+      printf '%s\t0\t0\t0\t0\tnon si sa rifare\n' "$prova" >> "$D/instabili.tsv"; continue
+    fi
+    rossi=0 altri=0 fatti=0 t0=$(date +%s)
+    for g in $(seq 1 "$giri"); do
+      [ "$(date +%s)" -lt "$fine" ] || break
+      r=$D/instabili/$n-$g.log
+      taskset -c 0-3 timeout "$limite" "${cmd[@]}" > "$r" 2>&1; rc=$?
+      fatti=$g
+      if python3 -I "$LETTORE" prove-rosse < "$r" | grep -qxF -- "$prova"; then rossi=$((rossi + 1))
+      else
+        [ "$rc" = 0 ] || altri=$((altri + 1))
+        [ "$g" = 1 ] || rm -f "$r"  # dei giri verdi resta il primo
+      fi
+    done
+    if [ "$fatti" = 0 ]; then esito="non rifatto: tempo finito"
+    elif [ "$rossi" = "$fatti" ]; then esito="sempre rosso"
+    elif [ "$rossi" -gt 0 ]; then esito=riprodotto
+    else esito="non riprodotto"; fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$prova" "$fatti" "$rossi" "$altri" "$(( $(date +%s) - t0 ))" "$esito" >> "$D/instabili.tsv"
+  done 3< "$LISTA"
+  kill "${carico[@]}" 2>/dev/null; wait "${carico[@]}" 2>/dev/null
+  flock -u 8
+fi
+
 # I numeri della notte, il confronto con le notti prima e gli allarmi.
 python3 -I - "$N" "$D" "$testa" "$titolo" <<'PY' >> "$OPT/allarmi"
 import glob, json, os, re, statistics, sys, time
@@ -307,9 +380,20 @@ if os.path.exists(st):
         nuove = sorted(ora - vecchie)
         sim.update(nuove=len(nuove), tolte=len(vecchie - ora), esempi=nuove[:5])
 
+# I rossi a caso rifatti: prova, giri, rossi, altri rossi, secondi, esito.
+instabili = []
+it = os.path.join(D, "instabili.tsv")
+if os.path.exists(it):
+    with open(it) as fh:
+        for riga in fh:
+            c = riga.rstrip("\n").split("\t")
+            if len(c) == 6:
+                instabili.append({"prova": c[0], "giri": int(c[1]), "rossi": int(c[2]), "altri": int(c[3]),
+                                  "s": int(c[4]), "esito": c[5]})
+
 rec = {"commit": testa, "titolo": titolo, "t": int(time.time()), "numeri": numeri, "esiti": esiti,
        "peggiori": peggiori, "migliori": migliori, "conferme": conferme, "sim": sim, "errori": errori,
-       "storia": len(storia)}
+       "storia": len(storia), "instabili": instabili}
 with open(os.path.join(D, "numeri.json.nuovo"), "w") as fh:
     json.dump(rec, fh, ensure_ascii=False)
 os.replace(os.path.join(D, "numeri.json.nuovo"), os.path.join(D, "numeri.json"))
@@ -326,6 +410,13 @@ if conferme:
 if sim and sim.get("nuove"):
     print(f"{testa_riga}: differenze nuove dal simulatore rispetto alla notte prima: {sim['nuove']} "
           f"({sim['tolte']} tolte; elenco in {D}/simulatore.txt): " + " | ".join(x[:90] for x in sim["esempi"][:3]))
+for i in instabili:
+    if i["esito"] == "riprodotto":
+        print(f"{testa_riga}: rosso a caso riprodotto sotto carico: {i['prova']}, rosso {i['rossi']} volte su "
+              f"{i['giri']} (registri dei giri rossi in {D}/instabili/)")
+    elif i["esito"] == "sempre rosso":
+        print(f"{testa_riga}: {i['prova']} rosso tutte le {i['giri']} volte sotto carico: un difetto di main o "
+              f"del cluster, non un caso (registri in {D}/instabili/)")
 if errori:
     print(f"{testa_riga}: referti non letti: " + "; ".join(errori[:3]))
 
@@ -333,7 +424,8 @@ with open(os.path.join(N, "notte.log"), "a") as fh:
     fh.write(time.strftime("%m-%d %H:%M ") + f"main {corto}: {len(numeri)} numeri, storia {len(storia)} notti; "
              f"più lenti {len(peggiori)} (confermati {len(conferme)}), più veloci {len(migliori)}; "
              + (f"simulatore {sim['righe']} righe, {sim.get('nuove', '—')} nuove, {sim.get('tolte', '—')} tolte; " if sim else "simulatore assente; ")
-             + "banchi " + ", ".join(f"{n} {e['rc']} in {e['s']} s" for n, e in esiti.items()) + "\n")
+             + "banchi " + ", ".join(f"{n} {e['rc']} in {e['s']} s" for n, e in esiti.items())
+             + "".join(f"; {i['prova']} {i['rossi']}/{i['giri']} {i['esito']}" for i in instabili) + "\n")
 PY
 
 echo "$testa" > "$N/ultima"
