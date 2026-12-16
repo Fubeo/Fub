@@ -163,10 +163,14 @@ flock -x 8
 touch "$D/inizio"
 : > "$D/esiti"
 banco() { # <nome> <secondi> <comando...>: un banco, il suo registro e l'esito
+  # (codice d'uscita, secondi, referti scritti: con un referto il banco è
+  # arrivato in fondo, e un codice diverso da zero è il suo giudizio rosso)
   local nome=$1 limite=$2 t0 rc; shift 2
-  t0=$(date +%s)
+  t0=$(date +%s); touch "$D/.t-$nome"
   timeout "$limite" "$@" > "$D/banchi/$nome.log" 2>&1; rc=$?
-  printf '%s %s %s\n' "$nome" "$rc" "$(( $(date +%s) - t0 ))" >> "$D/esiti"
+  printf '%s %s %s %s\n' "$nome" "$rc" "$(( $(date +%s) - t0 ))" \
+    "$(find bench/.output -name '*.json' -newer "$D/.t-$nome" 2>/dev/null | wc -l)" >> "$D/esiti"
+  rm -f "$D/.t-$nome"
 }
 banco large 3600 node bench/large.mjs
 banco albero 1800 node bench/tree.mjs
@@ -198,9 +202,9 @@ if [ -f "$SIMD/sim.html" ] && [ -f "$SIMD/cmp.mjs" ]; then
       done
     done
     sort -u "$D/simulatore.grezzo" > "$D/simulatore.txt" && rm -f "$D/simulatore.grezzo"
-    echo "simulatore 0 0" >> "$D/esiti"
+    echo "simulatore 0 0 1" >> "$D/esiti"
   else
-    echo "simulatore 1 0" >> "$D/esiti"
+    echo "simulatore 1 0 0" >> "$D/esiti"
   fi
   kill -- -$v 2>/dev/null; wait $v 2>/dev/null
 fi
@@ -338,8 +342,8 @@ for f in sorted(glob.glob(os.path.join(D, "banchi", "**", "*.json"), recursive=T
 esiti = {}
 with open(os.path.join(D, "esiti")) as fh:
     for riga in fh:
-        nome, rc, s = riga.split()
-        esiti[nome] = {"rc": int(rc), "s": int(s)}
+        c = riga.split()
+        esiti[c[0]] = {"rc": int(c[1]), "s": int(c[2]), "referti": int(c[3]) if len(c) > 3 else None}
 
 prima = []
 for p in glob.glob(os.path.join(N, "*", "numeri.json")):
@@ -400,9 +404,16 @@ os.replace(os.path.join(D, "numeri.json.nuovo"), os.path.join(D, "numeri.json"))
 
 testa_riga = f"notte su main {corto} ({titolo})"
 for nome, e in esiti.items():
-    if e["rc"] != 0:
-        perche = "fermato dal tempo limite" if e["rc"] == 124 else f"uscito con {e['rc']}"
+    if e["rc"] == 0:
+        continue
+    if e["rc"] == 124 or e.get("referti") == 0:
+        perche = "fermato dal tempo limite" if e["rc"] == 124 else f"uscito con {e['rc']} senza referto"
         print(f"{testa_riga}: il banco {nome} non è arrivato in fondo ({perche}; registro in {D}/banchi/{nome}.log)")
+    elif (ultima.get("esiti") or {}).get(nome, {}).get("rc") == 0:
+        # Il giudizio del banco, rosso: avvisa solo quando cambia. Un banco
+        # rosso ogni notte (soglie della CI sul cluster) resta nel registro.
+        print(f"{testa_riga}: il banco {nome} è rosso stanotte e la notte prima era verde "
+              f"(righe rosse in fondo a {D}/banchi/{nome}.log)")
 if conferme:
     print(f"{testa_riga}: più lento due notti di fila ({len(conferme)} misure): "
           + "; ".join(f"{k} {peggiori[k][1]:g} ms (mediana delle notti prima {peggiori[k][0]:g})" for k in conferme[:4])

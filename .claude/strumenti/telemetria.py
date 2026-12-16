@@ -1061,12 +1061,15 @@ def notte(q):
         return ["- Notte su main: ancora nessuna notte raccolta (notte.sh)."]
     u = n[-1]
     quando = datetime.fromtimestamp(u["t"]).strftime("%d/%m %H:%M")
-    rossi = [k for k, e in (u.get("esiti") or {}).items() if e.get("rc")]
+    esiti = (u.get("esiti") or {}).items()
+    fermi = [k for k, e in esiti if e.get("rc") and (e["rc"] == 124 or e.get("referti") == 0)]
+    rossi = [k for k, e in esiti if e.get("rc") and k not in fermi]
     sim = u.get("sim") or {}
     righe = [f"- Notte su main, ultima il {quando} su {u['commit'][:9]}: {len(u.get('numeri') or {})} misure, "
              f"più lente due notti di fila {len(u.get('conferme') or [])}, più lente solo stanotte "
              f"{len(u.get('peggiori') or {}) - len(u.get('conferme') or [])}, più veloci {len(u.get('migliori') or {})}"
-             + (f"; banchi non arrivati in fondo: {', '.join(rossi)}" if rossi else "")
+             + (f"; banchi non arrivati in fondo: {', '.join(fermi)}" if fermi else "")
+             + (f"; banchi rossi per le loro soglie: {', '.join(rossi)}" if rossi else "")
              + (f"; simulatore {sim['righe']} righe di differenza ({sim.get('nuove', '—')} nuove, {sim.get('tolte', '—')} tolte)" if sim else "")
              + "."]
     if u.get("conferme"):
