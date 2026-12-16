@@ -91,6 +91,15 @@ non contengono blocchi estranei; negli altri riprende la misura di ogni
 oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
 anche il garbage collector del browser.
 
+Le forme di un gruppo con più di 512 figli stanno in blocchi da 256: gruppi
+`g` senza attributi, che non cambiano la resa
+([`blocks.ts`](../../apps/client/src/editors/spatial/painter/svg-dom/blocks.ts)).
+Quando una forma cambia, il motore della pagina rifà il riquadro del suo
+contenitore passando su tutti i figli: con 47 000 forme sotto un gruppo
+solo erano 11–14 ms per ogni cambio, a blocchi meno di un millisecondo. I
+blocchi restano gli stessi fra un passo e l'altro: una forma nuova entra
+nel blocco della vicina, e solo un blocco troppo pieno si divide.
+
 ## Il banco
 
 Il banco si lancia con `npm run bench:large` (da `apps/client/`; l'elenco
