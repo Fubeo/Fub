@@ -1,7 +1,7 @@
 //! Prove del comando composto di sola lettura `fub.filterState` e del giro
 //! completo di `data.filter` / `data.filterBy` (Piano 7 T48).
 
-mod common;
+use crate::common;
 
 use common::{command, give, open, part, sheet, Package};
 use fub_abi::{GridBytesProvider, GridJournal, Revision};

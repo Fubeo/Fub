@@ -4,7 +4,7 @@
 //! colore), lo stato dello strumento, l'annullamento, lo strumento che non
 //! c'è e l'opzione di uno strumento.
 
-mod common;
+use crate::common;
 
 use common::{apri, ops_di};
 use fub_abi::{

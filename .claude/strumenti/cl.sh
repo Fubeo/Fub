@@ -45,6 +45,19 @@ if [ -L "$nm" ] || ! cmp -s "$NM_CONDIVISI/.package-lock.json" "$nm/.package-loc
     rm -rf "$nm" && mv "$nm.nuovo" "$nm" && echo "corsia leggera: node_modules rifatti dai condivisi"
 fi
 LEGGERA
+  else
+    printf 'FUB_TARGET=%s FUB_DISCO_MIN_GB=%s\n' "${FUB_CLUSTER_TARGET:-\$HOME/fub-cluster/target}" "${FUB_CLUSTER_DISCO_MIN_GB:-80}"
+    command cat <<'PESANTE'
+# Il disco: la cartella delle compilazioni condivisa cresce con ogni ramo
+# provato (384 GB su 883 il 2026-12-16, disco pieno e tre lavori caduti).
+# Sotto la soglia se ne svuota la parte di debug, che la compilazione dopo
+# rifà; il lucchetto della corsia è preso, nessun cargo gira.
+liberi=$(df -BG --output=avail "$HOME" | tail -1 | tr -dc 0-9)
+if [ "${liberi:-0}" -lt "$FUB_DISCO_MIN_GB" ] && [ -d "$FUB_TARGET/debug" ]; then
+  rm -rf "$FUB_TARGET/debug" "$FUB_TARGET/tmp"
+  echo "disco: ${liberi} GB liberi, sotto ${FUB_DISCO_MIN_GB}: svuotata la cartella delle compilazioni di debug, ora $(df -BG --output=avail "$HOME" | tail -1 | tr -dc 0-9) GB"
+fi
+PESANTE
   fi
   command cat "$2"
 } | ssh "$FUB_CLUSTER" "flock $lucchetto bash -l -s" > "$log" 2>&1; rc=$?

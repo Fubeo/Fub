@@ -93,8 +93,17 @@ Mentre iteri usa il controllo più stretto che dà un segnale:
 ```bash
 cargo test -p <crate>                 # un crate
 cargo test -p <crate> --test <file>   # un file di test d'integrazione
+cargo nextest run -p <crate> -E 'binary(tutti) & test(/^<file>::/)'  # lo stesso, nei crate con le prove riunite (ADR 0256)
 cargo test -p <crate> --lib <modulo>::  # i test unitari di un modulo
 ```
+
+Nei crate con molti file di prova (`autotests = false` nel manifest) le prove
+d'integrazione sono moduli di un eseguibile solo, `tests/tutti.rs`
+([ADR 0256](../decisions/0256-prove-riunite-per-crate.md)): un file nuovo di
+`tests/` va nominato lì con `mod <file>;`, oppure ha un suo `[[test]]` se tocca
+lo stato del processo (variabili d'ambiente, cartella corrente, hook dei
+panic, allocatore). `check-test-binari.mjs` segnala il file che nessuno
+compila.
 
 ### Frontend
 

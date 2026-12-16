@@ -5,7 +5,7 @@
 //! `commit.edit` resta vuoto. Un comando che non gira è un errore del test,
 //! non un comando saltato.
 
-mod common;
+use crate::common;
 
 use common::{sheet, Package};
 use fub_abi::{

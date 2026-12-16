@@ -8,7 +8,7 @@
 //! giornale e scrive i byte che dà, e la griglia poi si riapre sui byte nuovi
 //! con il giornale vuoto.
 
-mod common;
+use crate::common;
 
 use common::one_sheet;
 use fub_abi::{

@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-app"
 version.workspace = true
 edition.workspace = true
@@ -128,3 +129,19 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "ti
 [build-dependencies]
 tauri-build = { version = "2.6.3", features = [] }
 # tauri-build aggiunto con `cargo add` (versione corrente)
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "platform_configs"
+path = "tests/platform_configs.rs"
+
+[[test]]
+name = "schemas_on_disk"
+path = "tests/schemas_on_disk.rs"
+
+[[test]]
+name = "ts_mirror_app"
+path = "tests/ts_mirror_app.rs"

@@ -3,7 +3,7 @@
 //! correttore. RTF e Word 97-2003 non si scrivono: l'importatore lascia indietro
 //! ciò che non conosce. L'OpenDocument modificabile è in `odt.rs`.
 
-mod common;
+use crate::common;
 
 use common::{styled, text};
 use fub_abi::{DocumentSource, FormatProvider, ParseContext};

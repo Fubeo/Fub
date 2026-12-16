@@ -86,3 +86,4 @@ Nuove decisioni usano il [template](template.md).
 | [0253 — Una base comune per i motori Craft](0253-una-base-per-i-motori-craft.md) | accolta | motori | — |
 | [0254 — PdfCraft al posto di pdf.js](0254-pdfcraft-al-posto-di-pdfjs.md) | accolta | motori | — |
 | [0255 — I documenti di testo girano su WordCraft nel worker](0255-documenti-con-wordcraft-nel-worker.md) | accettata | frontend, contratto | [0224](0224-scrittura-il-nucleo-del-testo-ricco.md), in parte [0209](0209-videoscrittura-come-proiezione.md) e [0226](0226-inchiostro-e-disegni-nei-documenti.md) |
+| [0256 — Le prove d'integrazione di un crate si collegano in un eseguibile solo](0256-prove-riunite-per-crate.md) | accolta | contratto | — |

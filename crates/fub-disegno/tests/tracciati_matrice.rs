@@ -5,8 +5,8 @@
 //! mostra dopo il comando (l'anteprima, nelle coordinate del documento) deve coincidere, a 0,01 pt, con i
 //! punti del file riaperto dopo le operazioni applicate (e la sua `transform`).
 
-mod casi;
-mod common;
+use crate::casi;
+use crate::common;
 
 use fub_abi::{DrawingCommandRequest, DrawingOverlay};
 use fub_disegno::motore::Disegno;

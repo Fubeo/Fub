@@ -7,7 +7,7 @@
 //! la lettura, i comandi spenti senza scelta, l'anteprima delle opzioni e un
 //! posto che non c'è. I casi con le operazioni sono in `famiglie/effetti.json`.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

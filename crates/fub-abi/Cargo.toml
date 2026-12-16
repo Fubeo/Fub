@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-abi"
 version.workspace = true
 edition.workspace = true
@@ -35,3 +36,31 @@ wit-parser = { version = "0.254", default-features = false, features = ["std"] }
 # enum e deriva l'ordine atteso dalla dichiarazione Rust — un riordino è rosso
 # da entrambi i lati.
 syn = { workspace = true, features = ["full", "parsing"] }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "dependency_invariant"
+path = "tests/dependency_invariant.rs"
+
+[[test]]
+name = "drawing"
+path = "tests/drawing.rs"
+
+[[test]]
+name = "rules_mirror"
+path = "tests/rules_mirror.rs"
+
+[[test]]
+name = "ts_enums"
+path = "tests/ts_enums.rs"
+
+[[test]]
+name = "wit_additivity"
+path = "tests/wit_additivity.rs"
+
+[[test]]
+name = "wit_conformance"
+path = "tests/wit_conformance.rs"

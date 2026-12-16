@@ -58,7 +58,7 @@
 // non si indebolisce: `the_corpus.rs` e `transfer_e2e.rs` continuano a compilarlo
 // senza allow, e la prima voce che smette di essere seminata è rossa di là.
 #[allow(dead_code)]
-mod corpus;
+use crate::corpus;
 
 use fub_abi::format::{FormatProvider, ParseContext};
 use fub_abi::model::{custom_kind, Block, DocId, DocumentModel, Inline, LinkTarget, Span};

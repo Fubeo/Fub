@@ -3,8 +3,7 @@
 //! la misura del testo dipende dai caratteri già caricati nel processo, e lì il caso cambiava con gli
 //! altri (una scala diversa). Da solo il testo ha solo una traslazione, come il motore la scrive.
 
-mod casi;
-mod common;
+use crate::casi;
 
 use casi::cartella_famiglie;
 use fub_abi::DrawingCommandRequest;

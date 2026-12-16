@@ -1,6 +1,6 @@
 //! Prove del comando composto di sola lettura `fub.comments` (Piano 7 T46).
 
-mod common;
+use crate::common;
 
 use common::{command, give, open, sheet, Package};
 use fub_abi::{GridBytesProvider, GridJournal, Revision};

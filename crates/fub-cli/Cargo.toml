@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-cli"
 version.workspace = true
 edition.workspace = true
@@ -34,3 +35,11 @@ base64 = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "componenti"
+path = "tests/componenti.rs"

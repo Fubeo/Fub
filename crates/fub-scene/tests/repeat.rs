@@ -2,7 +2,7 @@
 //! che valgono anche per la superficie:
 //! `apps/client/src/__fixtures__/scene-repeat/cases.json`.
 
-mod common;
+use crate::common;
 
 use fub_scene::repeat::read_repeat;
 

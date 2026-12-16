@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-format-svg"
 version.workspace = true
 edition.workspace = true
@@ -13,3 +14,11 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 fub-sdk = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "model_fixtures"
+path = "tests/model_fixtures.rs"

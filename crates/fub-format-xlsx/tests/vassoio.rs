@@ -7,7 +7,7 @@
 //! parti sconosciute, e che il pennello (`fub.pasteFrom { what: "formats" }`)
 //! copi i soli formati lasciando intatti i valori.
 
-mod common;
+use crate::common;
 
 use std::collections::HashMap;
 
