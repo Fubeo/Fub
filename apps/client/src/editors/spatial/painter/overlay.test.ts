@@ -175,6 +175,68 @@ describe("la sovrapposizione nella cornice (Piano 8 T7)", () => {
     life.close();
   });
 
+  it("le misure scritte prima che arrivi il carattere della cornice si ridisegnano quando arriva, una volta", async () => {
+    const { ctx, calls } = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+    let arrive = (): void => {};
+    const loaded = new Set<string>();
+    const fonts = {
+      check: vi.fn((font: string) => loaded.has(font)),
+      load: vi.fn((font: string) => new Promise<void>((resolve) => (arrive = () => { loaded.add(font); resolve(); }))),
+    };
+    Object.defineProperty(document, "fonts", { value: fonts, configurable: true });
+    const frames = vi.spyOn(window, "requestAnimationFrame");
+    try {
+      const host = document.createElement("div");
+      Object.defineProperty(host, "clientWidth", { value: 300 });
+      Object.defineProperty(host, "clientHeight", { value: 200 });
+      document.body.append(host);
+      const life = openLifetime();
+      const overlay = createOverlay(host, life);
+      // Il taglio della cornice non c'è: lo si chiede al primo disegno, prima di ogni scritta…
+      overlay.flush();
+      expect(fonts.load).toHaveBeenCalledTimes(1);
+      // …e una volta sola, anche se si ridisegna con una scritta.
+      overlay.setHandles([{ kind: "label", x: 40, y: 40, text: "148,6 × 74,1" }]);
+      overlay.flush();
+      overlay.flush();
+      expect(fonts.load).toHaveBeenCalledTimes(1);
+      expect(fonts.load.mock.calls[0]![0]).toMatch(/^500 11\.5px /);
+      const before = frames.mock.calls.length;
+      // Arriva: la cornice chiede un disegno nuovo, che scrive col carattere vero.
+      arrive();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(frames.mock.calls.length).toBe(before + 1);
+      overlay.flush();
+      expect(calls.filter((c) => c.op === "fillText")).toHaveLength(3);
+      expect(fonts.load).toHaveBeenCalledTimes(1);
+      life.close();
+    } finally {
+      delete (document as { fonts?: unknown }).fonts;
+    }
+  });
+
+  it("col carattere della cornice già caricato non lo chiede e non ridisegna", () => {
+    const { ctx } = fakeContext();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
+    const fonts = { check: vi.fn(() => true), load: vi.fn(() => Promise.resolve()) };
+    Object.defineProperty(document, "fonts", { value: fonts, configurable: true });
+    try {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const life = openLifetime();
+      const overlay = createOverlay(host, life);
+      overlay.setHandles([{ kind: "label", x: 40, y: 40, text: "80" }]);
+      overlay.flush();
+      expect(fonts.check).toHaveBeenCalledTimes(1);
+      expect(fonts.load).not.toHaveBeenCalled();
+      life.close();
+    } finally {
+      delete (document as { fonts?: unknown }).fonts;
+    }
+  });
+
   it("in forced-colors usa Highlight, Canvas e HighlightText", () => {
     const { ctx, calls } = fakeContext();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx);
