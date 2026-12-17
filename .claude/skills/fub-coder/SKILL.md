@@ -13,7 +13,7 @@ it, open its PR and get it merged once the full CI is green.
 The work is `$ARGUMENTS`: lines of [`docs/TODO.md`](../../../docs/TODO.md)
 (its «In coda» section by default), an issue, or a `PLAN.md` on a `piano/*`
 branch. `AGENTS.md` (through `CLAUDE.md`) and `CLAUDE_DEVICE.md` apply in full; subagents and other
-models only as [`decisioni.md`](../../../docs/project/decisioni.md) allows.
+models only as [`decisioni.md`](../../../docs/project/decisioni.md) and the temporary choices allow.
 
 Every procedural step below is a `fub <azione>` (the scripts of
 [`.claude/strumenti/`](../../strumenti/README.md)); `fub` alone lists them.
@@ -24,7 +24,9 @@ tools does the same steps by hand.
 ## Start (also after a compaction)
 
 1. Nobody else on the same work: `ListAgents`, the worktrees, the open PRs.
-   Never touch another session's worktree or branch.
+   Never touch another session's worktree or branch. Read
+   [`scelte-temporanee.md`](../../../docs/project/scelte-temporanee.md):
+   while listed, its choices win over this skill's defaults.
 2. `fub stato` (the SessionStart hook prints its short form): pause, guard,
    PRs, queue, worktrees, cluster, disk; «ISTRUZIONI VECCHIE» goes to the
    maintainer first. Guard off while PRs are open or
@@ -132,8 +134,8 @@ weighed most.
   for work that outlives a session, in an issue linked from its line, written
   as they come out; the maintainer's decisions in `docs/project/decisioni.md`,
   their temporary choices and the questions still waiting for them in
-  `docs/project/in-sospeso.md` (a question asked gets its line there in the
-  next PR); a plan's tasks in its `Stato:` lines; queue, approvals and the guard's facts
+  `docs/project/scelte-temporanee.md` (a choice given «for now» or a question
+  asked gets its line there in the next PR); a plan's tasks in its `Stato:` lines; queue, approvals and the guard's facts
   in the tools' state (`fub stato`).
 - Telemetry (passive, collected hourly by the guard): read the day's report
   when it appears in the events (`fub telemetria rapporto`), and act on its

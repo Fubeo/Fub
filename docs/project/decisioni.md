@@ -2,7 +2,8 @@
 
 Le scelte che il manutentore ha preso e che valgono ancora: una riga per
 scelta, con la scelta, il motivo e da quando vale. Le scelte temporanee e le
-domande ancora senza risposta stanno in [in-sospeso.md](in-sospeso.md):
+domande ancora senza risposta stanno in
+[scelte-temporanee.md](scelte-temporanee.md):
 quando il manutentore decide per sempre, la riga passa qui nella PR che
 applica la scelta.
 Una scelta superata si riscrive o si toglie; la storia resta in Git. Le

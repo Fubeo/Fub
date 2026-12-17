@@ -1,13 +1,18 @@
-# In sospeso
+# Scelte temporanee e domande aperte
 
-Ciò che aspetta il manutentore, tenuto come [TODO.md](../TODO.md): una riga
-per voce, aggiunta quando nasce e tolta quando si chiude. Le scelte
-definitive stanno in [decisioni.md](decisioni.md).
+Le scelte del manutentore che valgono «per ora» e le domande che aspettano
+la sua risposta, tenute come [TODO.md](../TODO.md): una riga per voce,
+aggiunta quando nasce e tolta quando si chiude. Le scelte definitive stanno in
+[decisioni.md](decisioni.md).
 
-- **Scelte temporanee:** valgono finché il manutentore non dice altro. Ogni
-  riga dice la scelta, il motivo, da quando vale e come si torna indietro.
-  Quando la scelta diventa definitiva passa in `decisioni.md`; quando finisce,
-  la PR che rimette le cose a posto toglie la riga.
+- **Scelte temporanee:** ogni scelta che vale finché il manutentore non dice
+  altro, di qualunque tipo: una pausa, un modo di lavorare («usa tre
+  subagenti alla volta»), una priorità, un limite. Finché la riga c'è, vince
+  sulle regole di partenza di `AGENTS.md`, delle skill e di `decisioni.md`.
+  Ogni riga dice la scelta, il motivo, da quando vale e, se serve, come si
+  torna indietro. Quando la scelta diventa definitiva passa in
+  `decisioni.md`; quando finisce, la PR che rimette le cose a posto toglie la
+  riga.
 - **Domande aperte:** le domande fatte al manutentore e ancora senza
   risposta. Ogni riga dice la domanda, le strade, quella consigliata e cosa
   resta fermo nell'attesa. Una domanda entra qui nella prima PR dopo che è

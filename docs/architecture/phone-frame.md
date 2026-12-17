@@ -212,7 +212,7 @@ in [Frontend e IPC](frontend-and-ipc.md).
 ## L'APK di prova
 
 `.github/workflows/mobile.yml` costruisce il telefono, che il ciclo principale
-di CI non costruisce. È in pausa ([decisioni](../project/in-sospeso.md)): gira
+di CI non costruisce. È in pausa ([scelte temporanee](../project/scelte-temporanee.md)): gira
 soltanto a mano, senza cache salvate.
 
 - **Android:** aggiunge `staticlib` e `cdylib` a `crate-type` (sul desktop la
