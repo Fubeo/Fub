@@ -3486,3 +3486,19 @@ La più recente in cima: data · piano · decisione · perché.
   (conflitto, sola lettura, tetti), caricando i byte alla prima lettura.
   `?documento=<nome>` mette il file nel vault del banco e instrada le porte;
   la fila delle bozze è quella del finto di sempre.
+- **2026-12-17, T20: `revisioni.docx` si apre in sola lettura, e lo si lascia
+  così.** Il piano chiede revisioni di formato (`w:rPrChange`), e l'host chiude
+  ogni documento che ne ha (`policy` in `fub-format-rich/src/session.rs`:
+  `RevisionKind::Format` → `ReadOnly::Revisions`, nel contratto `lossy`, con
+  `missing` = `format:1`, `format:4`). La regola nasce per l'editor della
+  proiezione, che quelle revisioni non le sa mostrare; il motore di WordCraft
+  le tiene. Il banco serve ciò che l'host dice davvero (`meta.json`), quindi
+  oggi il comunicato si apre bloccato, mentre nel simulatore le revisioni sono
+  soltanto aggiunte e cancellazioni, accettabili. Da decidere in T29 (il
+  riquadro delle revisioni), che ne ha bisogno: se sul percorso del pacchetto
+  la regola cade, perché il motore tiene le revisioni di formato, il documento
+  si apre scrivibile senza toccare il corpus; se resta, la scena del riquadro
+  usa un documento con le sole aggiunte e cancellazioni.
+- **2026-12-17, T20: la lingua dell'elenco vecchio.** L'esportatore RTF di
+  WordCraft scrive sempre `\deflang1033` (inglese): il generatore la cambia in
+  1040, così l'elenco del 2019 è in italiano come gli altri documenti.
