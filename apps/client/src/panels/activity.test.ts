@@ -236,7 +236,7 @@ describe("il nome di un lavoro di import o export", () => {
       clearHistory();
       const shown = vi.fn();
       nameJob("13", () => "PDF «Dune.pdf»", (end) => ({
-        text: end.ok ? `salvato ${String((end.value as { path: string }).path)}` : `no: ${end.reason}`,
+        text: end.ok ? "salvato Dune.pdf" : `no: ${end.reason}`,
         tone: end.ok ? "info" : "guasto",
         actions: [{ label: "Mostra nella cartella", run: shown }],
       }));
@@ -264,6 +264,28 @@ describe("il nome di un lavoro di import o export", () => {
       nameJob("14", () => "PDF «Dune.pdf»", (end) => ({ text: `non scritto: ${end.reason}`, tone: "guasto" }));
       expect(recentNotices()[0]?.text).toBe("non scritto: disco pieno");
       expect(labels()).toEqual(["non scritto: disco pieno"]);
+    } finally {
+      lifetime.close();
+    }
+  });
+
+  it("la fine ricordata per chi dà il nome dopo tiene l'esito, non i byte che il lavoro ha reso", () => {
+    // Il reso di un export sono i byte del file: sedici fini ricordate
+    // potevano tenere centinaia di MiB finché la pagina restava aperta.
+    document.body.innerHTML = PANEL;
+    vi.spyOn(api, "queryIndex").mockResolvedValue({ kind: "jobs", value: [] });
+    const lifetime = openLifetime();
+    try {
+      mountActivity(lifetime);
+      const bytes = new Array(1024).fill(7);
+      forwardNotice(notice({ type: "job_done", id: "15", job: "pdf.write_pages", result: { Ok: { bytes } } }));
+      let seen: unknown = null;
+      nameJob("15", () => "PDF «Dune.pdf»", (end) => {
+        seen = end;
+        return { text: "salvato Dune.pdf", tone: "info" };
+      });
+      expect(seen).toEqual({ ok: true, cancelled: false, reason: "" });
+      expect(recentNotices()[0]?.text).toBe("salvato Dune.pdf");
     } finally {
       lifetime.close();
     }
