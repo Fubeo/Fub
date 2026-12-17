@@ -78,7 +78,9 @@ impl SystemFonts {
         italic: bool,
     ) -> Result<Option<Vec<u8>>, FontError> {
         let family = valid_family(family)?;
-        let key = (family.to_lowercase(), bold, italic);
+        // La stessa piegatura del confronto in `find`: maiuscole e minuscole
+        // contano solo fuori dall'ASCII, come nei browser.
+        let key = (family.to_ascii_lowercase(), bold, italic);
         let known = self
             .answers
             .lock()
