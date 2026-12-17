@@ -241,3 +241,46 @@ fn the_root_is_a_folder_like_the_others_and_a_note_already_there_is_left_alone()
         "Note spostate nella radice del vault: 2"
     );
 }
+
+#[test]
+fn a_note_gone_before_the_move_is_not_counted_and_undo_leaves_the_other_note_alone() {
+    // La scelta è vecchia: «Cliente 05.md» non c'è più, e in «Clienti» c'è
+    // un'altra nota con lo stesso nome. Quello spostamento non è avvenuto: non
+    // si conta, e l'annullamento non porta via la nota dell'altro. L'altra
+    // nota scelta è la 07, che nessuna nota sparita nomina: la 06 la nomina
+    // la 05, e riscriverle il link fallirebbe per un'altra ragione.
+    let vault = clients(Some(5));
+    let mut ws = vault.open();
+    std::fs::remove_file(vault.root.join(name(5))).unwrap();
+
+    let done = run(
+        &mut ws,
+        NOTES_MOVE,
+        serde_json::json!({ "docs": [name(5), name(7)], "folder": "Clienti" }),
+        InvokeMode::Apply,
+    )
+    .expect("l'altra si sposta lo stesso");
+
+    let partial = done.partial.as_ref().expect("a metà, e lo dice");
+    assert_eq!((partial.attempted, partial.done), (2, 1));
+    assert_eq!(partial.failures.len(), 1);
+    assert_eq!(
+        partial.failures[0].subject.as_ref().map(|d| d.as_str()),
+        Some(name(5).as_str())
+    );
+
+    run(
+        &mut ws,
+        VAULT_UNDO,
+        serde_json::Value::Null,
+        InvokeMode::Apply,
+    )
+    .expect("si annulla");
+    assert_eq!(vault.read(&name(7)).as_deref(), Some(body(7).as_str()));
+    assert_eq!(
+        vault.read(&format!("Clienti/{}", name(5))).as_deref(),
+        Some("già qui\n"),
+        "la nota che c'era già resta al suo posto"
+    );
+    assert_eq!(vault.read(&name(5)), None);
+}

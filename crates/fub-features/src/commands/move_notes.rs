@@ -116,13 +116,14 @@ pub(super) fn notes_move(
     let mut failed: Vec<Failure> = Vec::new();
     let mut links: Vec<Failure> = Vec::new();
     for (from, to) in pairs {
+        let free = free_before_rename(host, &to);
         let Err(error) = host.rename_document(&from, &to) else {
             moved.push((from, to));
             continue;
         };
         // La rinomina può riuscire e la riscrittura dei link del corpo no: la
         // nota è al posto nuovo, e si dice quali link guardare.
-        if archive_revision(host, &from)?.is_none() && archive_revision(host, &to)?.is_some() {
+        if renamed_anyway(host, &from, &to, free) {
             links.push(Failure::of(from.clone(), error));
             moved.push((from, to));
             continue;
