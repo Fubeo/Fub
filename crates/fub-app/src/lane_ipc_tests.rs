@@ -625,7 +625,7 @@ fn il_vault_lasciato_poco_dopo_da_un_altro_processo_si_apre() {
     let config = tempfile::tempdir().expect("config");
     let nuovo = Host::without_watcher()
         .with_config_dir(&Utf8PathBuf::from_path_buf(config.path().to_path_buf()).unwrap());
-    let subito = nuovo.open(&banco.root).expect_err("il vault è tenuto");
+    let subito = nuovo.open(&banco.root).err().expect("il vault è tenuto");
     assert!(fub_host::automation::is_writer_busy(&subito), "{subito:?}");
     let vecchio = Arc::clone(&banco.host);
     let chiude = std::thread::spawn(move || {
@@ -660,7 +660,8 @@ fn il_vault_tenuto_oltre_l_attesa_resta_occupato() {
         std::time::Duration::from_millis(200),
         std::time::Duration::from_millis(20),
     )
-    .expect_err("l'altro non lo lascia");
+    .err()
+    .expect("l'altro non lo lascia");
     assert!(fub_host::automation::is_writer_busy(&errore), "{errore:?}");
     assert!(partito.elapsed() >= std::time::Duration::from_millis(200));
     assert!(nuovo.vaults().is_empty());
