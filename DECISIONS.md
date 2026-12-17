@@ -3410,11 +3410,10 @@ La più recente in cima: data · piano · decisione · perché.
 - **2026-12-17, T19: ogni tassello dipinge solo ciò che lo tocca.** Il
   prototipo ha una tela per pagina; con i tasselli ognuno rifarebbe la pagina
   intera (dodici volte a densità 2). Il pittore calcola il rettangolo di ogni
-  voce (ricordato per l'oggetto della lista) e salta quelle fuori. I tratti
-  pieni dello stesso colore uno dopo l'altro si riempiono con un tracciato
-  solo, ricordato: lo stesso disegno, molto meno lavoro su una pagina piena
-  d'inchiostro. L'evidenziatore resta un riempimento per tratto, come nel
-  prototipo (dove si sovrappone si scurisce).
+  voce (ricordato per l'oggetto della lista) e salta quelle fuori. Riempire
+  insieme i tratti dello stesso colore con un tracciato solo è stato provato
+  e misurato più lento in Chromium (2000 tratti: 33 ms contro 18 su una tela,
+  49 contro 21 a tasselli): ogni tratto resta un riempimento suo.
 - **2026-12-17, T19: le immagini senza angoli tondi.** Il prototipo ritaglia
   la sua immagine finta con un angolo di 1,5 punti; un'immagine vera del file
   si dipinge com'è, come in Word.
