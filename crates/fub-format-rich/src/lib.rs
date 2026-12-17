@@ -55,7 +55,8 @@ mod stories;
 mod unproject;
 
 pub use session::{
-    blank, blank_in, open, open_unremembered, save, save_package, Opened, ReadOnly, Saved,
+    blank, blank_in, open, open_package, open_package_unremembered, open_unremembered, save,
+    save_package, Opened, OpenedPackage, ReadOnly, Saved,
 };
 
 /// L'id del formato Word.

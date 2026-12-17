@@ -1002,13 +1002,6 @@ const APP_RECORD_KEYS: Record<string, string[]> = {
   EmbedContent: keysOf<EmbedContent>({ doc_id: true, html: true, parts: true }),
   RenderedDocument: keysOf<RenderedDocument>({ html: true, parts: true }),
   OpenVaults: keysOf<OpenVaults>({ roots: true, current: true }),
-  DocumentSource: keysOf<DocumentSource>({
-    text: true,
-    revision: true,
-    format_id: true,
-    source_kind: true,
-    text_kind: true,
-  }),
   BundleInfo: keysOf<BundleInfo>({
     id: true,
     name: true,
@@ -1104,6 +1097,13 @@ const APP_RECORD_KEYS: Record<string, string[]> = {
   OpenedWith: keysOf<OpenedWith>({ editor: true, how: true }),
 };
 const APP_OPTIONAL_KEYS = {
+  // `package` soltanto per un documento letto come pacchetto (ADR 0255).
+  DocumentSource: {
+    all: keysOf<Required<DocumentSource>>({
+      text: true, revision: true, format_id: true, source_kind: true, text_kind: true, package: true,
+    }),
+    required: ["text", "revision", "format_id", "source_kind", "text_kind"],
+  },
   InstalledPluginInfo: {
     all: keysOf<InstalledPluginInfo>({
       id: true, name: true, mounted: true, kind: true, trust: true,

@@ -38,8 +38,29 @@ export type DocumentPackageError =
   | { readonly kind: "lossy"; readonly parts: readonly string[] }
   | { readonly kind: "exists" };
 
+/// Un errore del contratto del pacchetto, come eccezione: le porte lo
+/// lanciano, e chi le chiama legge `detail`. Gli errori dell'host (un vault
+/// chiuso, un file sparito) restano i `PluginError` di sempre.
+export class DocumentPackageFailure extends Error {
+  readonly detail: DocumentPackageError;
+
+  constructor(detail: DocumentPackageError) {
+    super(`document package error: ${detail.kind}`);
+    this.name = "DocumentPackageFailure";
+    this.detail = detail;
+  }
+}
+
+/// Il pacchetto letto: i metadati, i byte, e la revisione del file da cui
+/// vengono, la `base` della scrittura che seguirà.
+export interface ReadPackage {
+  readonly meta: PackageMeta;
+  readonly bytes: Uint8Array;
+  readonly revision: string;
+}
+
 export interface DocumentPackagePort {
-  readPackage(id: string, open: string, vault?: string): Promise<{ meta: PackageMeta; bytes: Uint8Array }>;
+  readPackage(id: string, open: string, vault?: string): Promise<ReadPackage>;
   writePackage(header: DocumentWriteHeader, bytes: Uint8Array): Promise<{ revision: string }>;
   saveDraft(id: string, base: string, bytes: Uint8Array, vault?: string): Promise<void>;
   readDraftPackage(id: string, vault?: string): Promise<{ base: string; at: string; bytes: Uint8Array } | null>;

@@ -354,9 +354,9 @@ l'id, il titolo e la descrizione del comando.
 
 ## Documenti di videoscrittura
 
-Un documento di un formato di `fub-format-rich` (`docx`, `odt`, `rtf` e
-`doc`, quest'ultimo per `.doc` e `.dot`, con la feature `rich` di `fub-host`)
-passa dalle stesse porte dei documenti, senza una porta in più:
+Un documento di un formato di `fub-format-rich` (`docx`, `odt`, `rtf` e `doc`
+per `.doc` e `.dot`; feature `rich` di `fub-host`) passa dalle porte dei
+documenti come proiezione ([come pacchetto](document-package.md#comandi)):
 
 - `read_document` restituisce in `text` la **proiezione** del file: JSON
   chiuso e versionato (`"format": "fub-rich"`, `"version": 4`,

@@ -119,6 +119,24 @@
       "format_id": "xlsx",
       "source_kind": "bytes",
       "text_kind": "grid_journal"
+    },
+    {
+      "text": "",
+      "revision": "42",
+      "format_id": "docx",
+      "source_kind": "bytes",
+      "text_kind": "package",
+      "package": {
+        "v": 1,
+        "format": "docx",
+        "readonly": null,
+        "missing": [
+          "revisions"
+        ],
+        "lang": "it-IT",
+        "body_only": false,
+        "size": 2048
+      }
     }
   ],
   "ExternalEditor": [

@@ -26,7 +26,7 @@
 1903 apps/client/src/editors/text/profiles/markdown/render.ts
 1695 apps/client/src/editors/text/profiles/markdown/surface.test.ts
 2567 apps/client/src/editors/text/profiles/markdown/surface.ts
-2443 apps/client/src/host/fake.ts
+2439 apps/client/src/host/fake.ts
 2458 apps/client/src/host/mirror.test.ts
 1853 apps/client/src/kit/ribbon/ribbon.ts
 1631 apps/client/src/panels/document.test.ts
@@ -45,7 +45,6 @@
 1928 crates/fub-abi/src/grid_bytes.rs
 1677 crates/fub-abi/tests/wit_additivity.rs
 1598 crates/fub-app/src/resources.rs
-1699 crates/fub-app/tests/lean_ipc.rs
 1651 crates/fub-app/tests/ts_mirror_app.rs
 1551 crates/fub-canvas-core/src/ink.rs
 1554 crates/fub-canvas-core/src/ops.rs

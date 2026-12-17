@@ -225,6 +225,99 @@ pub fn save_package(codec: Codec, current: &[u8], package: &[u8]) -> Result<Save
     )
 }
 
+/// Un documento aperto come pacchetto `.docx` per l'editor dei documenti
+/// (ADR 0255): ciò che l'host dice al worker insieme ai byte.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpenedPackage {
+    /// I byte del pacchetto quando non sono quelli del file: un `.odt`, un
+    /// `.rtf` o un `.doc` letti dall'importatore e scritti dal codec Word. Un
+    /// `.docx` è già il suo pacchetto, e qui non si copia.
+    pub converted: Option<Vec<u8>>,
+    /// Perché il pacchetto non si salva sul file, se non si salva.
+    pub readonly: Option<ReadOnly>,
+    /// Il file si salva soltanto per innesto ([`Projection::body_only`]).
+    pub body_only: bool,
+    /// Dove sta ciò che manca, per le ragioni che hanno un posto.
+    pub missing: Vec<projection::Missing>,
+    /// La lingua del testo che il documento dichiara.
+    pub lang: Option<String>,
+}
+
+/// Apre i byte di un file come pacchetto per l'editor dei documenti, con le
+/// stesse prove di [`open`] che il pacchetto può fare: ciò che il documento
+/// dice di sé e la prova a vuoto del codec Word, che resta ricordata per il
+/// salvataggio ([`save_package`]). Non c'è proiezione: il worker legge il
+/// pacchetto da sé, e la sola lettura che viene dalla proiezione
+/// ([`ReadOnly::Projection`]) qui non c'è.
+///
+/// Un formato che il codec Word non riscrive (`.odt`, `.rtf`, `.doc`) si
+/// apre convertito e in sola lettura ([`ReadOnly::Import`]): il pacchetto di
+/// un `.odt` non torna ancora al suo codec.
+pub fn open_package(codec: Codec, bytes: &[u8]) -> Result<OpenedPackage, RichError> {
+    open_package_as(codec, bytes, Memory::Remember)
+}
+
+/// [`open_package`] senza ricordare la prova a vuoto, come
+/// [`open_unremembered`].
+pub fn open_package_unremembered(codec: Codec, bytes: &[u8]) -> Result<OpenedPackage, RichError> {
+    open_package_as(codec, bytes, Memory::Forget)
+}
+
+fn open_package_as(codec: Codec, bytes: &[u8], memory: Memory) -> Result<OpenedPackage, RichError> {
+    let read = codec.read(bytes)?;
+    let lang = read.styles.default_chr.lang.clone();
+    if codec != Codec::Docx {
+        let converted = Codec::Docx.write(&read)?;
+        return Ok(OpenedPackage {
+            converted: Some(converted),
+            readonly: Some(ReadOnly::Import),
+            body_only: false,
+            missing: Vec::new(),
+            lang,
+        });
+    }
+    let normal = normalized(read);
+    let mut body_only = false;
+    let readonly = match policy(&normal) {
+        Some(reason) => Some(reason),
+        None => match package_baseline(bytes, &normal, memory) {
+            Some(baseline) => {
+                body_only = !baseline.whole;
+                None
+            }
+            None => Some(ReadOnly::Codec),
+        },
+    };
+    let missing = match readonly {
+        Some(ReadOnly::Revisions) => crate::missing::revisions(&normal),
+        _ => Vec::new(),
+    };
+    Ok(OpenedPackage {
+        converted: None,
+        readonly,
+        body_only,
+        missing,
+        lang,
+    })
+}
+
+/// La prova a vuoto di un `.docx` aperto come pacchetto, la stessa di
+/// [`fidelity`] senza la proiezione: il codec riscrive il documento letto e
+/// lo rilegge uguale, e i byte dicono che il modello descrive il file.
+fn package_baseline(
+    original: &[u8],
+    document: &Document,
+    memory: Memory,
+) -> Option<Arc<preservation::Baseline>> {
+    let dry = dry_run(Codec::Docx, document)?;
+    let baseline = preservation::check_open(original, &dry, document.body.len()).ok()?;
+    let baseline = Arc::new(baseline);
+    if memory == Memory::Remember {
+        preservation::remember(preservation::key(original), Arc::clone(&baseline));
+    }
+    Some(baseline)
+}
+
 /// Toglie dal pacchetto ciò che il suo scrittore inventa per il file e il
 /// file non ha: l'id durevole dei commenti (`w16cid:durableId`), che il
 /// writer dà a ogni commento che non ne ha uno. Un commento che nel file non
