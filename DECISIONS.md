@@ -3349,3 +3349,26 @@ La più recente in cima: data · piano · decisione · perché.
   sola lettura, chiave) passano per l'host vero in
   `crates/fub-host/tests/rich_packages.rs`; in `fub-app` restano le prove
   della testata e della revisione, l'elenco ammesso e i permessi.
+- **2026-12-17, T17: il plugin del motore e le prove col modulo vero.** Il
+  plugin che T13 lasciava a T17 è `apps/client/build/docx-wasm.mjs`, sopra un
+  passo comune con la lavagna (`build/rust-wasm.mjs`, che `canvas-wasm.mjs`
+  ora usa). Compila solo quando qualcuno importa `virtual:fub-docx-wasm`
+  (WordCraft a freddo sono minuti): lo importa solo il worker, e nella build
+  sta in `worker.plugins`. `virtual.d.ts` lo scrive T17, perché T13 non l'ha
+  fatto. Le prove col modulo vero stanno in `worker-core.motore.test.ts` e
+  girano solo con `FUB_DOCX_WASM=1`, nella CI nel job degli invarianti dopo
+  `check-docx-wasm.mjs` (che ora compila con la stessa funzione del plugin, e
+  lascia il modulo pronto): nel job del client il motore andrebbe compilato
+  una seconda volta. `worker-core.test.ts` prova le stesse regole con un ponte
+  finto, e gira sempre.
+- **2026-12-17, T17: il protocollo segue il ponte.** Il seme di `open` non
+  c'è: il ponte non lo prende (ora, fuso, lingua, autore, iniziali). Il
+  riquadro di `cmd` non c'è: il ponte non lo conosce, e la selezione che il
+  riquadro manda basta. Il numero di sequenza del piano è la revisione del
+  documento che il ponte dà con ogni comando: `display` la riporta, e una
+  pagina più vecchia dell'ultimo comando non si dipinge. Gli id dei documenti
+  sono del client: un worker nuovo ricomincia a contare i suoi handle, e una
+  chiamata per un documento del worker caduto risponde `trap` invece di finire
+  su un altro documento. Un'eccezione del modulo durante una chiamata è
+  `trap` per sempre per quell'istanza: con `panic=abort` lo stato del motore
+  non è più affidabile.

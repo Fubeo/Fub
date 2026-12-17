@@ -495,7 +495,7 @@ Dal prototipo: `PLAN-ui/sonda/lib.rs`, `PLAN-ui/sonda/Cargo.toml`, `PLAN-ui/sond
 Casi limite: un pacchetto rotto (errore tipato, mai un panico: `panic=abort` ucciderebbe il worker); un pacchetto cifrato (errore `locked`); un documento di 500 pagine (impaginazione a pezzi, la prima pagina subito); una pagina senza testo; un carattere che manca (`fub_fonts_needed`); memoria (dirla nel rapporto per il documento più grande del corpus); due handle chiusi due volte.
 Fatto quando: `cargo test -p fub-docx-wasm` verde (apertura, comandi, lista di disegno uguale alla fixture, serializzazione andata e ritorno: aperto → un comando → serializzato → riaperto, il cambio c'è e le parti non toccate sono uguali byte per byte, nessun import); il budget del modulo verde; `librerie_doppie` ≤ 55; `cargo deny check` verde; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — #767 (ramo `feat/ponte-docx`): il ponte con l'interfaccia C, la lista di disegno coi tipi e la guardia del client, il modulo provato senza import col tetto di peso; il plugin Vite passa a T17 (Registro del 17/12)
+Stato: [x] fatto — #767: il ponte con l'interfaccia C, la lista di disegno coi tipi e la guardia del client, il modulo provato senza import col tetto di peso; il plugin Vite passa a T17 (Registro del 17/12)
 
 ## T14 · L'innesto esteso e l'inchiostro al salvataggio
 
@@ -575,7 +575,7 @@ Dal prototipo: nessuno
 Casi limite: compilazione lenta (la prima volta ~250 ms: il client dice «sto preparando» dopo 150 ms); due documenti aperti insieme; un `cmd` dopo `close`; una risposta che arriva dopo lo smontaggio; il `.wasm` che non si scarica (errore tipato con nuovo tentativo); memoria del worker (un documento chiuso libera il suo handle).
 Fatto quando: i test del protocollo e del client col worker finto verdi (ordine, sequenze vecchie scartate, morte del worker, smontaggio senza ascoltatori); `worker-core.test.ts` verde col modulo vero (compreso il giro: la serializzazione riaperta dal modulo dà lo stesso testo); `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] il nucleo è in `main` con #565; il resto da fare
+Stato: [~] in corso — ramo `feat/worker-docx`: plugin del motore, worker, protocollo col ponte, client, worker finto, prove col modulo vero (Registro del 17/12)
 
 ## T18 · Le bozze del pacchetto
 
