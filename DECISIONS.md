@@ -3466,3 +3466,23 @@ La più recente in cima: data · piano · decisione · perché.
   bozze; il suo salvataggio li rifiuta. Una che ci fosse lo stesso si sposta a
   parte intera con `unreadable_package`. Le bozze vecchie di `.docx` e `.odt`
   (che l'editor di prima scriveva) si convertono.
+- **2026-12-17, T20: `UPDATE_MIRROR=1`, non `UPDATE_CORPUS=1`.** Il resto del
+  repo rigenera specchi e fixture con `UPDATE_MIRROR=1` (`CLAUDE.md`, «File
+  generati»): una variabile sola per tutto. `corpus_banco.rs` è un modulo del
+  binario di test `tutti` di `fub-format-rich`, come gli altri test del crate,
+  e non un binario nuovo (ognuno si collega da capo).
+- **2026-12-17, T20: chi scrive l'`.odt` e l'`.rtf`.** Il codec ODT di Fub
+  legge soltanto: `verbale.odt` lo scrive l'esportatore ODT di WordCraft, come
+  `vecchio.rtf` quello RTF. Il banco serve all'editor ciò che l'host gli dà:
+  per questi due il `.docx` in cui l'importatore li converte
+  (`banco/convertiti/`), e ciò che l'host dice di ogni pacchetto
+  (`banco/meta.json`), scritti dallo stesso test con le funzioni dell'host.
+- **2026-12-17, T20: il nome e la forma del finto.** `bench/fake-ipc-documenti.ts`
+  c'è già (i casi del banco dei documenti di oggi): il finto nuovo è
+  `bench/fake-ipc-banco-documenti.ts`. Non ha `readDocumentMeta` e
+  `readDocumentPackage` del piano: T16 ha fatto la porta `DocumentPackagePort`
+  (il pacchetto si legge coi suoi metadati e la revisione in una volta), e il
+  finto la espone riusando le regole di `host/fake-document-package.ts`
+  (conflitto, sola lettura, tetti), caricando i byte alla prima lettura.
+  `?documento=<nome>` mette il file nel vault del banco e instrada le porte;
+  la fila delle bozze è quella del finto di sempre.
