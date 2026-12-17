@@ -555,7 +555,7 @@ Dal prototipo: nessuno
 Casi limite: il file cambiato sul disco fra lettura e scrittura (`conflict`); il file rinominato o cancellato; la cassaforte chiusa a metà; un'intestazione mancante, troppo lunga o non JSON; un corpo vuoto; due scritture in volo per lo stesso documento (la seconda aspetta la prima o riceve `conflict`, mai un innesto su una base vecchia); un .odt che il codec non sa scrivere senza perdite (`lossy`); permessi della finestra visore (`viewer.json`: niente scrittura).
 Fatto quando: test di `fub-app` per i due comandi (lettura, scrittura, ogni errore tipato, permessi); **i test di giro** in un vault temporaneo: un .docx del corpus letto con `read_document_package` → riscritto con `write_document_package` e la `base` giusta → riletto: `read_document` dà lo stesso testo e le parti non toccate sono uguali byte per byte; lo stesso per un .odt (il codec di Fub conserva i byte); un .rtf letto (convertito in .docx) → scritto con `create: true` come `<nome>.docx` → riletto: stesso testo del .rtf, e il .rtf sul disco intatto; una scrittura con una `base` vecchia → `conflict` e il file sul disco uguale a prima; una scrittura che fallisce a metà (cartella di sola lettura) → il file di prima intatto; `lean_ipc` e `ipc_permissions` verdi; test TS di `host/ipc.ts` e del finto; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — ramo `feat/comandi-pacchetto`, sopra `feat/innesto-esteso`
+Stato: [~] in PR — ramo `feat/comandi-pacchetto`, sopra `feat/innesto-esteso`
 
 ## T17 · Il worker, il protocollo e il worker finto
 

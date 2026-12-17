@@ -3318,3 +3318,34 @@ La più recente in cima: data · piano · decisione · perché.
   venire le relazioni verso una parte toccata; attribuiscono una parte copiata
   persa alla regione che la nomina invece di bloccare tutto. Nel corpus un
   commento nuovo su `oggetti.docx` ora si salva (era rifiutato).
+- **2026-12-17, T16: la lettura dei byte porta la `base`, non la chiave.**
+  `read_document_package { id, vault?, base }` invece di `{ id, vault?, open }`:
+  la chiave la tiene già `read_document` con `prefer: "package"`, e la `base`
+  impedisce di dare al worker i byte di un'altra revisione sotto i metadati di
+  prima (file cambiato fra le due letture → `conflict`, e il client rilegge
+  fino a tre volte). Per questo `DocumentPackagePort.readPackage` dà anche la
+  `revision`, la base della scrittura dopo.
+- **2026-12-17, T16: un `.odt` nel pacchetto è in sola lettura (`import`).**
+  Il piano voleva il codec ODT di Fub per riscriverlo. Il pacchetto è un
+  `.docx` convertito da WordCraft, e i suoi blocchi non corrispondono uno a uno
+  alla proiezione ODT di Fub: innestarlo così perderebbe dati. Finché non c'è
+  quella corrispondenza (compito da aggiungere prima di T33, che toglie la
+  proiezione), un `.odt` si apre nel nuovo editor in sola lettura e si salva
+  con nome come `.docx`; l'editor di oggi continua a scriverlo.
+- **2026-12-17, T16: forme e posti.** Gli errori dei due comandi sono una
+  forma senza involucro (`PackageFailure`: `DocumentPackageError` o
+  `PluginError`, distinti da `current`). `DocumentPackageFailure` passa da
+  `fake-document-package.ts` a `contract-documents.ts`, perché la lancia anche
+  la porta vera; i comandi lato client stanno in
+  `host/document-package-transport.ts`, con la `invoke` iniettata da
+  `host/ipc.ts`, così si provano senza Tauri. L'elenco ammesso di `lean_ipc`
+  va in `tests/lean_ipc/elenco.rs`, il posto del modulo figlio in Rust (il
+  test è un modulo di `tutti`), non in `tests/lean_ipc_elenco/mod.rs`. Nel
+  finto lo spread del pacchetto va in testa all'`api`, così la `saveDraft` di
+  testo del finto resta quella fino alle bozze (T18).
+- **2026-12-17, T16: le prove dei comandi.** `fub-app` non ha un runtime
+  Tauri finto: i corpi dei comandi sono sottili, e le prove di giro
+  (lettura, scrittura, conflitto, `.odt`, `.rtf` salvato con nome, cartella in
+  sola lettura, chiave) passano per l'host vero in
+  `crates/fub-host/tests/rich_packages.rs`; in `fub-app` restano le prove
+  della testata e della revisione, l'elenco ammesso e i permessi.
