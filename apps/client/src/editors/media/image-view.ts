@@ -44,8 +44,10 @@ const UNDECODABLE: Record<string, string> = {
 /// Quanto testo si guarda per trovare l'elemento `svg`: abbastanza per un prologo con
 /// commenti di licenza e un DOCTYPE con entità.
 const SVG_PROLOGUE_BYTES = 64 * 1024;
-/// L'apertura dell'elemento radice, senza badare a maiuscole.
-const SVG_ELEMENT = /^<(?:svg)[\s>/]/i;
+/// L'apertura dell'elemento radice, senza badare a maiuscole, anche con un
+/// prefisso (`<s:svg xmlns:s="…">`): lo spazio dei nomi lo controlla chi legge
+/// l'XML.
+const SVG_ELEMENT = /^<(?:[A-Za-z_][\w.-]*:)?svg[\s>/]/i;
 
 function startsWith(bytes: Uint8Array, magic: number[]): boolean {
   if (bytes.byteLength < magic.length) return false;
@@ -87,7 +89,7 @@ export function svgStart(text: string): number | null {
     }
     break;
   }
-  return SVG_ELEMENT.test(text.slice(i, i + 5)) ? i : null;
+  return SVG_ELEMENT.test(text.slice(i, i + 64)) ? i : null;
 }
 
 /// Le misure che un SVG dichiara: `width`/`height` in px (o senza unità),

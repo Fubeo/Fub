@@ -6,10 +6,12 @@
 # serve FOTO_VISTE=1, dopo averle guardate con foto.sh; anche se il banco
 # visivo segnala foto sotto la soglia. Poi controlla che le righe di
 # docs/TODO.md che la PR chiude (quelle segnate col ramo da area.sh, e quella
-# data) siano uscite da main con lei, e lo dice se no; poi toglie worktree e
-# ramo locale. Il diff si legge prima, con leggi.sh. Chiamata a mano, alla
-# fine stampa le PR aperte e il disco libero, che servono al resoconto (prima
-# lo faceva termina.sh); il custode la chiama con FUB_CUSTODE=1 e ne fa a meno.
+# data) siano uscite da main con lei, e lo dice se no; segna fatto nel
+# PLAN.md del suo piano ogni passo la cui riga `- T<n> · …` la PR ha tolto
+# (piano-stato.py); poi toglie worktree e ramo locale. Il diff si legge prima,
+# con leggi.sh. Chiamata a mano, alla fine stampa le PR aperte e il disco
+# libero, che servono al resoconto (prima lo faceva termina.sh); il custode la
+# chiama con FUB_CUSTODE=1 e ne fa a meno.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 n=$1; [ -n "$n" ] || { echo "uso: unisci.sh <pr> [riga dell'issue]"; exit 2; }
 cd "$FUB_REPO" || exit 1
@@ -48,6 +50,16 @@ fi
 gh pr merge "$n" --merge --delete-branch --match-head-commit "$sha" > "$FUB_LOG/unisci-$n.log" 2>&1
 [ "$(gh pr view "$n" --json state -q .state)" = MERGED ] || { echo "unione fallita:"; tail -n 3 "$FUB_LOG/unisci-$n.log"; exit 1; }
 echo "unita #$n ($ramo, ${sha:0:9})"
+# I passi dei piani che la PR ha chiuso: lo `Stato:` del loro PLAN.md.
+unione=$(gh pr view "$n" --json mergeCommit -q .mergeCommit.oid)
+if [ -n "$unione" ] && git fetch -q origin main && git cat-file -e "$unione" 2>/dev/null; then
+  prima=$(mktemp); dopo=$(mktemp)
+  if git show "$unione^1:docs/TODO.md" > "$prima" 2>/dev/null && git show "$unione:docs/TODO.md" > "$dopo" 2>/dev/null &&
+    ! cmp -s "$prima" "$dopo"; then
+    python3 "$FUB_DIR/piano-stato.py" "$FUB_REPO" "$prima" "$dopo" "$n"
+  fi
+  rm -f "$prima" "$dopo"
+fi
 segno=$FUB_STATO/aree/${ramo//\//__}
 if [ -f "$segno" ] || [ -n "${2:-}" ]; then
   git fetch -q origin main
