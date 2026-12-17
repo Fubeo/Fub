@@ -22,8 +22,10 @@
 // bassa, subito prima della modalità; premuto apre la spiegazione del chip
 // della testata (`panels/standing.ts`). Gli altri stati restano nel chip.
 import type { SurfaceCellSelectionSource, SurfacePaperFit, SurfaceStanding, SurfaceStatus, SurfaceWorkspace } from "../../../editors/core/registry";
-import { settings, vaultStatus } from "../../../host/query";
-import { onLanguage, t } from "../../../i18n/strings";
+import type { JobProgress } from "../../../host/contract";
+import { activeJobs, settings, vaultStatus } from "../../../host/query";
+import { onLanguage, resolvedLanguage, t } from "../../../i18n/strings";
+import { INDEX_JOB } from "../../../ui/shell-ids.generated";
 import { paneOf } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
 import { saveStateKey, type SaveState } from "../../../state/saving";
@@ -69,6 +71,42 @@ function show(el: HTMLElement | null, text: string, tone?: string): void {
   } else if (el.dataset.tone !== undefined) delete el.dataset.tone;
 }
 
+/// La voce dell'indicizzazione: la frase e, quando il job sa quanti file ha
+/// davanti, il conto e una barra (come la barra di stato di Obsidian). `show`
+/// scrive solo testo; qui c'è anche la barra, che resta un figlio stabile così
+/// un avanzamento sposta una larghezza e non rifà la voce.
+function showIndexing(el: HTMLElement | null, progress: JobProgress | null): void {
+  if (!el) return;
+  const total = progress?.total ?? 0;
+  if (!progress || total <= 0) {
+    show(el, t("frame.status.indexing"), "busy");
+    return;
+  }
+  const done = Math.min(progress.done, total);
+  const fmt = new Intl.NumberFormat(resolvedLanguage());
+  const text = t("frame.status.indexing_count", { done: fmt.format(done), total: fmt.format(total) });
+  let label = el.querySelector<HTMLElement>(":scope > .status-index-text");
+  let bar = el.querySelector<HTMLElement>(":scope > .status-progress");
+  if (!label || !bar) {
+    label = document.createElement("span");
+    label.className = "status-index-text";
+    bar = document.createElement("span");
+    bar.className = "status-progress";
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.append(document.createElement("span"));
+    el.replaceChildren(label, bar);
+  }
+  if (el.hidden) el.hidden = false;
+  if (el.dataset.tone !== "busy") el.dataset.tone = "busy";
+  if (label.textContent !== text) label.textContent = text;
+  bar.setAttribute("aria-label", t("frame.status.indexing"));
+  bar.setAttribute("aria-valuemax", String(total));
+  bar.setAttribute("aria-valuenow", String(done));
+  bar.setAttribute("aria-valuetext", text);
+  bar.style.setProperty("--status-progress", String(done / total));
+}
+
 /// Il bottone di «Si scrive», subito prima di `anchor`: il pallino e la parola.
 /// Nasce nascosto; lo accende `drawStanding`.
 function createStandingItem(anchor: HTMLElement): HTMLButtonElement {
@@ -105,27 +143,77 @@ export function mountStatusBand(lifetime: Lifetime): void {
   // Il nome del vault non si ripete qui: lo dice già il chip nella barra del
   // titolo, che c'è sempre.
   // L'indice e la sorveglianza del disco: si dicono solo quando non sono a posto.
+  // *Se* sta indicizzando lo dice lo stato del vault; *quanto* manca lo dice il
+  // job dell'apertura (`vault.index`) con i suoi `job_progress`: lo stato non
+  // porta numeri apposta, perché due sorgenti per la stessa barra
+  // divergerebbero. `job_progress` non porta il nome del job, quindi l'id si
+  // impara da `job_started` o, per una finestra arrivata dopo, dai lavori in
+  // corso.
   const reads = new Race();
+  const jobReads = new Race();
   lifetime.add(() => reads.cancel());
+  lifetime.add(() => jobReads.cancel());
+  let indexing = false;
+  let indexJob: string | null = null;
+  let indexProgress: JobProgress | null = null;
+  const forgetJob = (): void => {
+    jobReads.cancel();
+    indexJob = null;
+    indexProgress = null;
+  };
+  const learnJob = (): void => {
+    void jobReads.last(async (expected) => {
+      const jobs = await expected(activeJobs().catch(() => null));
+      if (lifetime.closed || !jobs || indexJob) return;
+      const job = jobs.find((row) => row.job === INDEX_JOB);
+      if (!job) return;
+      indexJob = job.id;
+      indexProgress = job.progress;
+      if (indexing) showIndexing(index, indexProgress);
+    });
+  };
   const drawIndex = (): void => {
     if (!state.vaultRoot) {
       // Una lettura partita col vault di prima non deve scrivere su questo vuoto.
       reads.cancel();
+      forgetJob();
+      indexing = false;
       show(index, "");
       return;
     }
     void reads.last(async (expected) => {
       const status = await expected(vaultStatus().catch(() => null));
       if (lifetime.closed) return;
+      indexing = status?.indexing === "running";
       if (!status) show(index, "");
-      else if (status.indexing === "running") show(index, t("frame.status.indexing"), "busy");
-      else if (!status.watching) show(index, t("frame.status.unwatched"), "warn");
+      else if (indexing) {
+        showIndexing(index, indexProgress);
+        if (!indexJob) learnJob();
+      } else if (!status.watching) show(index, t("frame.status.unwatched"), "warn");
       else show(index, "");
     });
   };
   drawIndex();
-  lifetime.add(on("vault", drawIndex));
+  lifetime.add(on("vault", () => {
+    forgetJob();
+    drawIndex();
+  }));
   lifetime.add(on("documents", drawIndex));
+  lifetime.add(onEvent("job_started", ({ id, job }) => {
+    if (job !== INDEX_JOB) return;
+    indexJob = id;
+    indexProgress = null;
+  }));
+  lifetime.add(onEvent("job_progress", ({ id, progress }) => {
+    if (id !== indexJob) return;
+    indexProgress = progress;
+    if (indexing) showIndexing(index, progress);
+  }));
+  lifetime.add(onEvent("job_done", ({ id }) => {
+    if (id !== indexJob) return;
+    forgetJob();
+    drawIndex();
+  }));
 
   // Il salvataggio di tutto ciò che è aperto, non solo del foglio a fuoco. Le
   // parole sono quelle della testata (`saveStateKey`), che dice lo stesso
