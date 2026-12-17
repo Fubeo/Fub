@@ -351,6 +351,35 @@ fn default_font_is_deff_or_font_zero() {
 }
 
 #[test]
+fn document_language_is_deflang() {
+    // Word writes the document's language as a Windows language id: Italian is 1040.
+    let d = import(br"{\rtf1\ansi\deff0\deflang1040{\fonttbl{\f0 Calibri;}} Elenco\par}").unwrap();
+    assert_eq!(d.styles.default_chr.lang.as_deref(), Some("it-IT"));
+    let d = import(br"{\rtf1\ansi\deflang2055 Liste\par}").unwrap();
+    assert_eq!(d.styles.default_chr.lang.as_deref(), Some("de-CH"));
+    // No \deflang, the neutral language or one the table doesn't know: our default stays.
+    let builtin = craft_wordmodel::StyleSheet::builtin().default_chr.lang;
+    for rtf in [&br"{\rtf1\ansi x\par}"[..], br"{\rtf1\ansi\deflang1024 x\par}", br"{\rtf1\ansi\deflang9999 x\par}", br"{\rtf1\ansi\deflang-5 x\par}"]
+    {
+        assert_eq!(import(rtf).unwrap().styles.default_chr.lang, builtin);
+    }
+}
+
+#[test]
+fn export_writes_the_document_language() {
+    let mut d = import(br"{\rtf1\ansi\deflang1040 Elenco\par}").unwrap();
+    let out = export(&d);
+    assert!(out.contains(r"\deflang1040\uc1"), "{}", &out[..80]);
+    // Round trip: the language comes back.
+    assert_eq!(import(out.as_bytes()).unwrap().styles.default_chr.lang.as_deref(), Some("it-IT"));
+    // A bare language takes its usual region; an unknown one, or none, is English as before.
+    for (lang, id) in [(Some("pt"), 2070), (Some("es_mx"), 2058), (Some("tlh"), 1033), (None, 1033)] {
+        std::sync::Arc::make_mut(&mut d.styles).default_chr.lang = lang.map(Into::into);
+        assert!(export(&d).contains(&format!(r"\deflang{id}\uc1")), "{lang:?}");
+    }
+}
+
+#[test]
 fn unicode_escapes_in_font_names() {
     // Ordinary fallback, hex fallback and \uc0 all give "Café Sans"; the fallback is not kept.
     for name in [r"Caf\u233? Sans", r"Caf\u233\'e9 Sans", r"\uc0 Caf\u233  Sans", r"\uc2 Caf\u233\'e9\'e9 Sans"] {
