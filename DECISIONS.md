@@ -3304,6 +3304,17 @@ La più recente in cima: data · piano · decisione · perché.
   L'SVG ostile e il tetto di tempo passano con il rasterizzatore a T16.
 - **2026-12-17, T14: i test delle storie in un file nuovo.** Il piano li
   voleva in `tests/graft.rs`, che ha già 1166 righe: stanno in
-  `tests/innesto_storie.rs`, col costruttore del file in
-  `tests/common/storie.rs`; la ricaduta e il blocco in `tests/preservation.rs`
-  come voleva il piano.
+  `tests/innesto_storie.rs`, un modulo del binario `tutti` come
+  `preservation.rs`, col costruttore del file in `tests/common/storie.rs`; la
+  ricaduta e il blocco in `tests/preservation.rs` come voleva il piano.
+- **2026-12-17, T14: cosa l'innesto non conta come modifica.** Il pacchetto
+  riletto non è mai il file: per innestare solo ciò che è cambiato,
+  `preservation.rs` e `save_package` non contano l'id durevole che lo
+  scrittore inventa per i commenti che il file non numerava; riconoscono
+  intestazioni e piè della sezione dal loro posto fra quelli del loro genere,
+  perché una nota tolta sposta i numeri delle parti; lasciano a una nota il
+  solo cambio della sua parte, senza toccare il paragrafo che la nomina (le
+  caselle di testo sì, perché si scrivono dentro il blocco); lasciano andare e
+  venire le relazioni verso una parte toccata; attribuiscono una parte copiata
+  persa alla regione che la nomina invece di bloccare tutto. Nel corpus un
+  commento nuovo su `oggetti.docx` ora si salva (era rifiutato).
