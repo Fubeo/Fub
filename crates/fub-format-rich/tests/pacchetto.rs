@@ -70,6 +70,21 @@ fn un_docx_protetto_o_con_revisioni_di_formato_non_si_salva() {
     );
 }
 
+/// Un `.rtf` dice la sua lingua con `\deflang` (l'id di Windows: 1040 è
+/// l'italiano): il pacchetto la porta, e con lei il controllo ortografico.
+/// Senza, o con una che la tabella non conosce, resta quella del modello.
+#[test]
+fn un_rtf_porta_la_sua_lingua() {
+    let italiano =
+        br"{\rtf1\ansi\deff0\deflang1040{\fonttbl{\f0 Calibri;}} Elenco delle opere\par}";
+    let opened = open_package(Codec::Rtf, italiano).unwrap();
+    assert_eq!(opened.lang.as_deref(), Some("it-IT"));
+    let converted = Codec::Docx.read(&opened.converted.unwrap()).unwrap();
+    assert_eq!(converted.styles.default_chr.lang.as_deref(), Some("it-IT"));
+    let senza = open_package(Codec::Rtf, br"{\rtf1\ansi Elenco\par}").unwrap();
+    assert_eq!(senza.lang.as_deref(), Some("en-US"));
+}
+
 #[test]
 fn un_importato_si_converte_e_resta_in_sola_lettura() {
     for (codec, name) in [

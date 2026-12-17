@@ -1067,6 +1067,26 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-format-rich/src/assets.rs::find",
+            (
+                Family::AsciiCase,
+                "cerca fra i caratteri installati la famiglia che un documento chiede, con la \
+                 regola dei browser di `fonts.rs::same_family`: maiuscole e minuscole contano \
+                 soltanto fuori dall'ASCII. Il client registra la faccia sotto il nome che il \
+                 documento usa, e piegare in full-Unicode ne darebbe una che la pagina non \
+                 troverebbe.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/assets.rs::font",
+            (
+                Family::AsciiCase,
+                "non confronta: è la chiave della memoria delle risposte per famiglia e stile, \
+                 piegata come il confronto di `assets.rs::find`, così due richieste che `find` \
+                 tratta come la stessa famiglia hanno una risposta sola.",
+            ),
+        ),
+        (
             "crates/fub-disegno/src/gesti/strumento.rs::tasto",
             (
                 Family::AsciiCase,
