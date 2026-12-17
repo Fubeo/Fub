@@ -1,7 +1,9 @@
-// Il pacchetto dei documenti sull'IPC dell'host (ADR 0255): i due comandi
-// `read_document_package` e `write_document_package`, e `read_document_font`
-// per i caratteri del sistema, con la `invoke` nativa iniettata da
-// `host/ipc.ts`, l'unico modulo che importa Tauri.
+// Il pacchetto dei documenti sull'IPC dell'host (ADR 0255): i comandi
+// `read_document_package`, `write_document_package`, quelli della bozza
+// (`save_document_draft`, `read_document_draft_package`), `read_document_font`
+// per i caratteri del sistema e `read_document_rendition` per le immagini che
+// la WebView non legge, con la `invoke` nativa iniettata da `host/ipc.ts`,
+// l'unico modulo che importa Tauri.
 
 import type { TauriInvoke } from "../editors/media/transport";
 import type { DocumentSource } from "./contract-commands";
@@ -92,4 +94,59 @@ export async function readDocumentFont(
 export async function readDocumentRendition(invoke: TauriInvoke, image: Uint8Array): Promise<Uint8Array | null> {
   const bytes = await invoke<ArrayBuffer>("read_document_rendition", image);
   return bytes.byteLength > 0 ? new Uint8Array(bytes) : null;
+}
+
+/// Scrive la bozza del pacchetto di `id`, partito dalla revisione `base`: i
+/// byte come corpo, i parametri nella stessa intestazione della scrittura.
+export async function saveDocumentDraft(
+  invoke: TauriInvoke,
+  id: string,
+  base: string,
+  bytes: Uint8Array,
+  vault?: string,
+): Promise<void> {
+  const header: DocumentWriteHeader = { id, base, create: false, ...(vault ? { vault } : {}) };
+  if (!isDocumentWriteHeader(header)) throw new DocumentPackageFailure({ kind: "unreadable_package" });
+  try {
+    await invoke<null>("save_document_draft", bytes, {
+      headers: { [DOCUMENT_WRITE_HEADER]: encodeURIComponent(JSON.stringify(header)) },
+    });
+  } catch (error) {
+    throw packageFailure(error);
+  }
+}
+
+/// L'ultima bozza del pacchetto di `id`, o `null` se non c'è. Il corpo è una
+/// riga JSON `{ base, at }`, un a capo e i byte (`read_document_draft_package`).
+export async function readDocumentDraftPackage(
+  invoke: TauriInvoke,
+  id: string,
+  vault?: string,
+): Promise<{ base: string; at: string; bytes: Uint8Array } | null> {
+  let body: ArrayBuffer;
+  try {
+    body = await invoke<ArrayBuffer>("read_document_draft_package", { id, ...(vault ? { vault } : {}) });
+  } catch (error) {
+    throw packageFailure(error);
+  }
+  return draftFrame(new Uint8Array(body));
+}
+
+/// La bozza nel corpo di `read_document_draft_package`; un corpo di forma
+/// diversa è `unreadable_package`.
+export function draftFrame(frame: Uint8Array): { base: string; at: string; bytes: Uint8Array } | null {
+  if (frame.byteLength === 0) return null;
+  const split = frame.indexOf(0x0a);
+  let head: unknown = null;
+  try {
+    head = split > 0 ? JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(frame.subarray(0, split))) : null;
+  } catch {
+    head = null;
+  }
+  const base = (head as { base?: unknown } | null)?.base;
+  const at = (head as { at?: unknown } | null)?.at;
+  if (typeof base !== "string" || !/^\d+$/.test(base) || typeof at !== "string" || !/^\d+$/.test(at)) {
+    throw new DocumentPackageFailure({ kind: "unreadable_package" });
+  }
+  return { base, at, bytes: frame.slice(split + 1) };
 }

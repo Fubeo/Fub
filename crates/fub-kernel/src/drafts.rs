@@ -253,6 +253,27 @@ impl DraftPort {
     pub fn discard(&self, doc: &DocId) -> std::io::Result<()> {
         self.drafts.discard(doc)
     }
+
+    /// La bozza di un documento, se c'è, con la base che il file dice adesso
+    /// ([`Drafts::base_on_disk`]), come la dà l'elenco delle bozze. Un file
+    /// che non si legge è un errore, non un'assenza.
+    pub fn get(&self, doc: &DocId) -> std::io::Result<Option<Draft>> {
+        Ok(self.drafts.get(doc)?.map(|draft| Draft {
+            base: self.drafts.base_on_disk(&draft),
+            ..draft
+        }))
+    }
+
+    /// Sposta a parte la bozza `seen` di `doc`, sotto un nome di recupero, quando
+    /// il suo testo non si sa leggere (un pacchetto rotto, una versione più
+    /// nuova): resta intatta fra le bozze orfane, per chi la sa leggere, e non
+    /// si offre più a questo documento. Torna il documento del nome nuovo.
+    ///
+    /// Si sposta soltanto se al posto c'è ancora `seen`: una bozza scritta nel
+    /// frattempo è testo nuovo, che si legge, e resta dov'è (`None`).
+    pub fn set_aside(&self, doc: &DocId, seen: &Draft) -> std::io::Result<Option<DocId>> {
+        self.drafts.set_aside(doc, seen)
+    }
 }
 
 impl Drafts {
@@ -468,6 +489,24 @@ impl Drafts {
     pub(crate) fn get(&self, doc: &DocId) -> std::io::Result<Option<Draft>> {
         let bytes = crate::error::optional(self.storage.read(&self.path(doc)))?;
         Ok(bytes.and_then(|bytes| readable(&bytes)))
+    }
+
+    /// Vedi [`DraftPort::set_aside`]. Il confronto e la mossa stanno sotto lo
+    /// stesso turno delle scritture di bozza.
+    pub(crate) fn set_aside(&self, doc: &DocId, seen: &Draft) -> std::io::Result<Option<DocId>> {
+        let path = self.path(doc);
+        let _mutating = self.mutating.acquire();
+        let Some(bytes) = crate::error::optional(self.storage.read(&path))? else {
+            return Ok(None);
+        };
+        // `base` si confronta col record com'è scritto, non con quella che
+        // il file dice adesso.
+        match readable(&bytes) {
+            Some(current) if current.at == seen.at && current.text == seen.text => {}
+            _ => return Ok(None),
+        }
+        let moved = self.recovery_name(doc, &path)?;
+        Ok(moved.file_name().and_then(document_from_name))
     }
 
     /// Segue una rinomina: la bozza di `from` diventa la bozza di `to`.
@@ -1141,5 +1180,53 @@ mod tests {
             serde_json::from_slice(&storage.read(&path).unwrap()).unwrap();
         assert_eq!(written["saving"], "sha256:11");
         assert_eq!(written["v"], 1, "the schema version does not move");
+    }
+
+    /// Una bozza che non si sa leggere si sposta a parte e resta fra le
+    /// orfane, intatta; una scritta nel frattempo non si tocca.
+    #[test]
+    fn a_draft_set_aside_stays_as_an_orphan() {
+        let storage = Arc::new(MemStorage::new()) as Arc<dyn VaultStorage>;
+        let d = Arc::new(Drafts::open(Utf8Path::new("/vault"), storage.clone()));
+        struct Seven;
+        impl crate::time::Clock for Seven {
+            fn now_unix_millis(&self) -> u64 {
+                7
+            }
+        }
+        let port = DraftPort::new(Arc::clone(&d), Arc::new(Seven));
+        let lettera = doc("Lettera.docx");
+        assert!(port.get(&lettera).unwrap().is_none());
+        port.save(&lettera, "rotto", Some(Revision::new("1")), None)
+            .unwrap();
+        let seen = port.get(&lettera).unwrap().unwrap();
+        assert_eq!((seen.at, seen.text.as_str()), (7, "rotto"));
+
+        let newer = Draft {
+            text: "un altro".into(),
+            ..seen.clone()
+        };
+        assert_eq!(
+            port.set_aside(&lettera, &newer).unwrap(),
+            None,
+            "not the one seen"
+        );
+        assert!(port.get(&lettera).unwrap().is_some());
+
+        let moved = port.set_aside(&lettera, &seen).unwrap().unwrap();
+        assert_eq!(moved.as_str(), "Lettera~recovery.docx");
+        assert!(
+            port.get(&lettera).unwrap().is_none(),
+            "no longer offered here"
+        );
+        let read = d.read().unwrap();
+        assert_eq!(read.drafts.len(), 1);
+        assert_eq!(read.drafts[0].doc, moved);
+        assert_eq!(read.drafts[0].text, "rotto", "intact");
+        assert_eq!(
+            port.set_aside(&lettera, &seen).unwrap(),
+            None,
+            "nothing left"
+        );
     }
 }

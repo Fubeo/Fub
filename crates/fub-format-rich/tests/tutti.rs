@@ -11,6 +11,7 @@ mod fuzz;
 mod importers;
 mod innesto_storie;
 mod link_e_tema;
+mod migrazione_bozze;
 mod motore;
 mod odt;
 mod pacchetto;
