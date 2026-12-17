@@ -11,7 +11,8 @@ use std::sync::Arc;
 
 use fub_format_rich::{open, save_package, Codec, RichError, Saved};
 use storie::{blocks, body, changed, entries, file, original, story, text, worker, HEADER};
-use wordcraft_doc::{PartKind, Style, StyleKind};
+use wordcraft_doc::para::Float;
+use wordcraft_doc::{Block, CharProps, Document, InlineObject, PartKind, Style, StyleKind};
 
 fn grafted(file: &[u8], package: &[u8]) -> Vec<u8> {
     match save_package(Codec::Docx, file, package).unwrap() {
@@ -260,4 +261,93 @@ fn un_pacchetto_illeggibile_è_malformato() {
     let file = original();
     let error = save_package(Codec::Docx, &file, b"non sono uno zip").unwrap_err();
     assert!(matches!(error, RichError::Malformed(_)), "{error:?}");
+}
+
+/// Un tratto d'inchiostro di Word e un'immagine qualunque, come li vuole il
+/// motore: i dati non contano, conta che il pacchetto li porti com'erano.
+const INKML: &[u8] = br#"<ink xmlns="http://www.w3.org/2003/InkML"><trace>0 0, 10 10</trace></ink>"#;
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n0000";
+const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#;
+
+/// Mette un oggetto all'inizio del primo paragrafo del corpo.
+fn place(d: &mut Document, object: InlineObject) {
+    let Block::Para(para) = Arc::make_mut(&mut d.body[0]) else {
+        panic!("il primo blocco non è un paragrafo")
+    };
+    para.insert_object(0, object, &CharProps::default()).unwrap();
+}
+
+/// La parte di un pacchetto fra `<mc:AlternateContent` e la sua chiusura.
+fn alternate(xml: &str) -> &str {
+    let start = xml.find("<mc:AlternateContent").expect("nessun mc:AlternateContent");
+    let end = xml[start..].find("</mc:AlternateContent>").unwrap() + start;
+    &xml[start..end]
+}
+
+/// L'inchiostro di Word che l'editor non tocca resta il markup del file, col
+/// suo InkML e la sua immagine di ripiego, anche quando cambia il paragrafo
+/// accanto o una nota.
+#[test]
+fn un_inchiostro_non_toccato_resta_com_era_nel_pacchetto() {
+    let file = worker(&original(), |d| {
+        let ink = wordcraft_docx::ink::new_ink(d, INKML, PNG, 40.0, 20.0, "Firma", Float::default())
+            .unwrap();
+        place(d, ink);
+    });
+    let ink = alternate(&text(&file, "word/document.xml")).to_string();
+    assert!(ink.contains("w14:contentPart"), "{ink}");
+
+    let package = worker(&file, |d| {
+        *story(d, PartKind::Footnote) = blocks("Nota nuova");
+    });
+    let out = grafted(&file, &package);
+    assert_eq!(changed(&file, &out), set(&["word/footnotes.xml"]));
+
+    let package = worker(&file, |d| {
+        d.body.push(blocks("Un paragrafo nuovo").remove(0));
+    });
+    let out = grafted(&file, &package);
+    assert_eq!(changed(&file, &out), set(&["word/document.xml"]));
+    assert_eq!(alternate(&text(&out, "word/document.xml")), ink);
+}
+
+/// Un'immagine SVG nuova entra col suo PNG di ripiego, tutti e due com'erano
+/// nel pacchetto: il PNG lo fa chi la inserisce, il salvataggio lo porta.
+#[test]
+fn un_immagine_svg_nuova_entra_col_suo_png() {
+    let file = original();
+    let package = worker(&file, |d| {
+        let picture = wordcraft_docx::ink::new_svg_picture(
+            d,
+            SVG,
+            PNG,
+            30.0,
+            30.0,
+            "Schema",
+            Float::default(),
+        )
+        .unwrap();
+        place(d, picture);
+    });
+    let out = grafted(&file, &package);
+    let touched = changed(&file, &out);
+    for name in [
+        "word/header1.xml",
+        "word/footer1.xml",
+        "word/footnotes.xml",
+        "word/comments.xml",
+        "word/styles.xml",
+    ] {
+        assert!(!touched.contains(name), "{name} è cambiata: {touched:?}");
+    }
+    assert!(text(&out, "word/document.xml").contains("svgBlip"));
+    let reread = wordcraft_docx::read(&out).unwrap();
+    let list = reread
+        .passthrough
+        .get(wordcraft_docx::ink::SVG_PICTURES)
+        .expect("l'immagine ha il suo SVG");
+    let line = String::from_utf8_lossy(list).into_owned();
+    let (picture, svg) = line.trim().split_once('\t').unwrap();
+    assert_eq!(reread.media[picture].as_slice(), PNG);
+    assert_eq!(reread.media[svg].as_slice(), SVG);
 }
