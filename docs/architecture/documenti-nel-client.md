@@ -55,7 +55,7 @@ suo posto, il pittore non misura e non riordina niente.
   dagli stessi byte del motore (`fonts/faces.ts`). Un carattere che la
   finestra non ha ancora si scrive col nome della famiglia e il ripiego del
   sistema, senza aspettare. Grassetto e corsivo finti come il motore: un
-  ripasso del contorno di 1/24 della misura e un'inclinazione di 0,21.
+  ripasso del contorno di 0,03 della misura e un'inclinazione di 0,21.
 - **Inchiostro** (`ink.ts`): il contorno delle penne di Fub (`src/ink/`),
   Pennarello per un tratto pieno, Evidenziatore (che si fonde con la carta)
   per uno velato; i contorni si ricordano per il contenuto del tratto.

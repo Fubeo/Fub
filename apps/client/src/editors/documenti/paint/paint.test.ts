@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fixture from "../../../__fixtures__/docx-display.json";
 import { isPageDisplay, type DisplayGlyphs, type PageDisplay } from "../engine/display";
 import { createFakeCanvas, fakePath } from "./fake-canvas";
-import { glyphFont, SYNTH_ITALIC_SKEW } from "./glyphs";
+import { glyphFont, SYNTH_BOLD_STROKE, SYNTH_ITALIC_SKEW } from "./glyphs";
 import type { ImageState } from "./images";
 import { createInkPainter } from "./ink";
 import { paintPage, type PaintEnv } from "./paint";
@@ -100,7 +100,7 @@ describe("il pittore delle pagine (T19)", () => {
     const canvas = createFakeCanvas();
     paintPage(canvas.ctx, { w: 100, h: 100, skip: 0, d: [glyphs({ sb: true, si: true, xs: 0.8, cl: [[10, 20, "x"]] })] }, env());
     expect(canvas.only("transform", "fillText", "strokeText", "lineWidth")).toEqual([
-      `lineWidth=${Math.round((11 / 24) * 1000) / 1000}`,
+      `lineWidth=${Math.round(11 * SYNTH_BOLD_STROKE * 1000) / 1000}`,
       `transform(0.8,0,${SYNTH_ITALIC_SKEW},1,10,20)`,
       "fillText(\"x\",0,0)",
       "strokeText(\"x\",0,0)",

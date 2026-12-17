@@ -25,10 +25,10 @@ export const BOLD_WEIGHT = 600;
 export const SYNTH_ITALIC_SKEW = -0.21;
 
 /**
- * Il grassetto finto ripassa il contorno con un tratto di 1/24 della misura,
- * come l'ingrossamento di FreeType: mezzo tratto per lato.
+ * Il grassetto finto ripassa il contorno con un tratto di 0,03 della misura,
+ * quello del motore (`wordart.rs`, `embolden`).
  */
-export const SYNTH_BOLD_STROKE = 1 / 24;
+export const SYNTH_BOLD_STROKE = 0.03;
 
 /** Il nome più lungo di una famiglia che entra nella stringa `font`. */
 const MAX_FAMILY = 128;
