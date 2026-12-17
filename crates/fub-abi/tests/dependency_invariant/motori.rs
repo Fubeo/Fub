@@ -13,6 +13,9 @@ const WORDCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
     ("fub-format-rich", "wordcraft-docx", None),
     ("fub-format-rich", "wordcraft-formats", None),
     ("fub-format-rich", "wordcraft-docbin", None),
+    // I caratteri installati nel sistema per l'editor dei documenti
+    // (`fub_format_rich::assets`): il catalogo e la lettura di WordCraft.
+    ("fub-format-rich", "wordcraft-fonts", None),
     ("fub-format-rich", "wordcraft-geom", Some("dev")),
     ("fub-host", "wordcraft-formats", Some("dev")),
     // Il ponte dei documenti nel worker del client (ADR 0255): il motore con

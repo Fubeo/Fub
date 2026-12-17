@@ -113,12 +113,10 @@ flowchart TD
     svg -.-> testkit
 ```
 
-I crate di WordCraft vendorizzati in `vendor/wordcraft/` sono codice di terzi:
-li usa soltanto `fub-format-rich` (più i test di `fub-host`, che scrivono
-`.odt` con l'esportatore), e nessuno di loro dipende da Fub. Il correttore della
-feature `proof` di `fub-features` è `craft-proof`, una delle librerie di
-`vendor/craft-libs/` su cui WordCraft poggia dalla 0.19 ([grafo](motori-craft.md)).
-Workspace loro, presi a percorso; il blocco è lo stesso grafo, stesso test.
+I crate di WordCraft in `vendor/wordcraft/` sono codice di terzi, in un workspace
+loro preso a percorso: li usa soltanto `fub-format-rich` (più i test di `fub-host`,
+che scrivono `.odt`), e nessuno dipende da Fub. Il correttore di `proof` è
+`craft-proof`, da `vendor/craft-libs/`, su cui WordCraft poggia ([grafo](motori-craft.md)).
 
 ```mermaid
 flowchart LR
@@ -132,6 +130,7 @@ flowchart LR
     wdoc["wordcraft-doc"]
     wdocbin["wordcraft-docbin"]
     wdocx["wordcraft-docx"]
+    wfonts["wordcraft-fonts"]
     wformats["wordcraft-formats"]
     wgeom["wordcraft-geom"]
 
@@ -140,6 +139,7 @@ flowchart LR
     rich --> wdoc
     rich --> wdocbin
     rich --> wdocx
+    rich --> wfonts
     rich --> wformats
     rich -.-> wgeom
     wdoc --> wgeom
