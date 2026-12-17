@@ -131,6 +131,83 @@ describe("editors/pdf/notes", () => {
     session.dispose();
   });
 
+  it("un blocco a foglietto aperto lo rende di sola lettura e il testo scritto resta, fino a salvarlo dopo lo sblocco", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const seed = createAnnotationStore({
+      source: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="notes.pdf"></svg>`,
+      fubannId: "Libri/notes.pdf.fubann",
+      pdfId: "Libri/notes.pdf",
+      writable: true,
+    });
+    seed.add(1, { k: "note", c: "giallo", x: 50, y: 60, text: "Appunto" });
+    const session = createAnnotationSession({
+      pdfId: "Libri/notes.pdf",
+      host: {
+        retain: () => () => {},
+        readForSurface: async () => {
+          throw new Error("not found");
+        },
+        attachSurface: () => () => {},
+        acceptSurfaceChange: () => ({ accepted: true }) as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>,
+        flush: async () => true,
+      },
+      initialSource: seed.text(),
+    });
+    const view = mountPdfView(host, {
+      title: "notes.pdf",
+      documentId: "Libri/notes.pdf",
+      doc: makeDoc(),
+      annotations: session,
+      openExternal: null,
+      retry: () => {},
+    });
+    view.setMode("edit");
+    const id = session.store.items(1)[0]!.id;
+    const textOf = (): string | undefined => session.store.items(1).find((m) => m.id === id)?.text;
+    openNote(view.state, 1, id, false);
+    let dialog = host.querySelector<HTMLElement>(".pdk-note")!;
+    let area = dialog.querySelector("textarea")!;
+    area.value = "Appunto riscritto";
+    const rosa = dialog.querySelector<HTMLButtonElement>('.pdk-nc[data-c="rosa"]')!;
+    rosa.click();
+
+    // Il guscio blocca il PDF: il foglietto resta aperto col testo, ma non si scrive più.
+    session.store.setLocked(true);
+    expect(area.readOnly).toBe(true);
+    expect(area.value).toBe("Appunto riscritto");
+    expect(rosa.disabled).toBe(true);
+    expect(dialog.querySelector<HTMLButtonElement>('[data-pdk-note="del"]')!.disabled).toBe(true);
+
+    // Chiuso col blocco: il file non cambia, e il testo scritto non va perso.
+    closeNote(view.state);
+    expect(textOf()).toBe("Appunto");
+
+    // Riaperto ancora bloccato: si legge il testo scritto, non quello vecchio.
+    openNote(view.state, 1, id, false);
+    expect(host.querySelector(".pdk-note .pdk-nt")!.textContent).toBe("Appunto riscritto");
+    closeNote(view.state);
+
+    // Dopo lo sblocco il foglietto riparte dal testo scritto, e chiudendolo si salva.
+    session.store.setLocked(false);
+    openNote(view.state, 1, id, false);
+    dialog = host.querySelector<HTMLElement>(".pdk-note")!;
+    area = dialog.querySelector("textarea")!;
+    expect(area.value).toBe("Appunto riscritto");
+    expect(dialog.getAttribute("data-pn")).toBe("rosa");
+    closeNote(view.state);
+    expect(textOf()).toBe("Appunto riscritto");
+    expect(session.store.items(1).find((m) => m.id === id)?.c).toBe("rosa");
+
+    // Salvato, il testo non torna come bozza: una riapertura legge il file.
+    openNote(view.state, 1, id, false);
+    expect(host.querySelector<HTMLTextAreaElement>(".pdk-note textarea")!.value).toBe("Appunto riscritto");
+    closeNote(view.state, true);
+    PDF_HAND.style.note.c = "giallo";
+    view.destroy();
+    session.dispose();
+  });
+
   it("trova il foglietto più in alto sotto il punto, e solo i foglietti", () => {
     const pen = { id: "p", k: "pen" as const, c: "#1c1f1e", s: 2, pts: [0, 0, 40, 40] };
     const under = { id: "n1", k: "note" as const, c: "giallo", x: 10, y: 10, text: "" };

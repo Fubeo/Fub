@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import html from "../../index.html?raw";
 import { TOOLS_EN, TOOLS_IT } from "../editors/spatial/strings/tools";
-import { applyStrings, catalog, catalogFor, catalogLanguage, expand, effectiveLanguage, plural, t } from "./strings";
+import { applyStrings, catalog, catalogFor, catalogLanguage, expand, effectiveLanguage, plural, shownLanguage, t } from "./strings";
 
 /// Gli attributi con cui `index.html` nomina una chiave. Lo stesso elenco sta
 /// in `strings.ts`, come `CHIAVE_TEMA` sta in due posti e per la stessa
@@ -352,6 +352,29 @@ describe("quale lingua vale", () => {
     for (const strange of [null, undefined, 3, {}, [], true]) {
       expect(effectiveLanguage(strange, "it-IT")).toBe("it-IT");
     }
+  });
+});
+
+describe("la lingua data a Intl", () => {
+  it("un tag del catalogo resta com'è, e una lingua senza catalogo cade sul suo", () => {
+    expect(shownLanguage("it-IT")).toBe("it-IT");
+    expect(shownLanguage("en")).toBe("en");
+    expect(shownLanguage("fr-FR")).toBe("it");
+  });
+
+  it("la forma POSIX diventa un tag che Intl accetta", () => {
+    // «it_IT» passato com'era faceva lanciare `RangeError` a ogni data e
+    // numero formattato della shell.
+    expect(() => new Intl.NumberFormat("it_IT")).toThrow(RangeError);
+    for (const [posix, tag] of [["it_IT", "it-IT"], ["en_us", "en-US"], ["it_IT.UTF-8", "it-IT"], ["de_DE@euro", "it"], ["en_GB@euro", "en-GB"]]) {
+      expect(shownLanguage(posix!)).toBe(tag);
+      expect(() => new Intl.NumberFormat(shownLanguage(posix!)).format(1.5)).not.toThrow();
+    }
+  });
+
+  it("un tag che non si salva cade sulla lingua del catalogo", () => {
+    expect(shownLanguage("it-!!")).toBe("it");
+    expect(shownLanguage("en__US")).toBe("en");
   });
 });
 
