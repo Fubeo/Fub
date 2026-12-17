@@ -637,7 +637,7 @@ const BENCH_DECLARED: CommandSpec[] = [
 ];
 
 /// Il documento del corpus del banco di `?documento=<nome>` (editor Word, T20).
-const BANCO = bancoRoute(params.get("documento"));
+const BANCO = bancoRoute(params.get("documento"), ROOT);
 
 const options: Options = {
   file: TREE !== null ? TREE.files : NEW_VAULT ? {} : {
