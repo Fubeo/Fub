@@ -23,6 +23,7 @@
 - Foglio in Visualizzazione: controllare a occhio se il testo della barra della formula diventa grigio (la regola tinge il contenitore, e il suo editor potrebbe avere il colore suo) (CodeRabbit sulla #631)
 - Documentazione da allineare al codice: `docs/product/grid-editor.md` (Ctrl+E nel foglio, e la scelta del modo che vale per riquadro), `docs/product/bases.md` (la stessa durata della scelta del modo), `docs/product/drawing-source.md` («Vai alla riga» solo con una riga nota, il disegno tenuto solo se era leggibile prima), `docs/product/script-files.md` (il limite dei colori è in caratteri, non in KB) (CodeRabbit sulla #631)
 - Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
+- Grafo: dopo tanti file creati fuori da Fub (un lotto) il pulsante «aggiorna» non compare, e si chiama «Riprova»
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
