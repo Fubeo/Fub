@@ -112,6 +112,42 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-12-15 · T22 seconda parte · I numeri del Design sono il passo `.setting-step` della
+  finestra (meno, numero, unità, più), come `.svd-step` del prototipo; le tre parti si
+  confrontano nella mappa `disegno-cornice-pannelli`. Tre cose del prototipo **non** si
+  portano, ciascuna per un motivo dell'app: (1) la nota «Per cambiarli passa a Modifica
+  Ctrl E» (`svdNote`): nell'app in Visualizzazione il disegno è un'immagine e l'ispettore
+  non ha le schede del disegno (`surface.ts`, `tabsOffered` solo col foglio in vista), quindi
+  la nota non ha dove stare; l'unico caso con le schede e senza scrittura è un documento in
+  sola lettura (eliminazione in corso, finestra non pronta), dove «passa a Modifica»
+  sarebbe falso. (2) I pannelli vuoti «Il disegno non è aperto.»: le schede del disegno ci
+  sono solo con un disegno aperto, quindi non sono mai vuote. (3) Titolo e Descrizione
+  restano nella sezione del documento del Design (B6) invece che nell'Accessibilità: il
+  Design senza scelta è il documento, e lì il prototipo stesso mette il foglio; spostarli
+  toglierebbe il titolo a chi tiene chiusa l'Accessibilità, che nel Semplice non c'è.
+- 2026-12-15 · T22, dopo le prove · Il campo a passi del Design prende la forma del
+  prototipo (`.set-step`: griglia 30/numero/30, fondo `--sheet-2`, meno e più da 24) con
+  regole limitate a `.draw-properties-step`: il passo delle Impostazioni non cambia. Il
+  confronto dei numeri si fa nel Semplice con una forma scelta, perché nel Completo col
+  motore il Design mostra le sezioni del motore e i numeri di Fub vi stanno nascosti.
+  **Resta aperto:** i numeri delle sezioni del motore (Trasforma, Contorno, Aspetto…,
+  `completo/*-sezione.ts`) sono ancora campi semplici senza meno e più; si portano sul
+  passo comune (`tools/number-step.ts`) dopo l'unione di T22, in un ramo loro. La cronologia
+  e l'accessibilità lasciano `skin/draw.css` per `skin/draw-cronologia-accesso.css`
+  (montato subito dopo `draw`), perché `draw.css` restasse sotto il suo tetto di righe.
+- 2026-12-14 · Disegno SVG nella cornice (`piano/cornice-disegno`) · `T9` (l'astuccio) non si fa: la barra fluttuante (`apps/client/src/editors/spatial/tools/editor/barra-fluttuante.ts`), di serie, ha preso il suo posto, e il simulatore attuale monta la stessa barra sul `.pdk` (`fbAttachSvg`). `T3` è fatto in `main`. In `T13` la barretta tiene tutte le sue azioni anche in «Altro» invece di toglierle: il menu della scelta resta completo per chi lo apre da tastiera · Perché: il codice e il prototipo vincono sul piano, e un'interfaccia doppia (astuccio e barra) avrebbe due posti per gli stessi strumenti.
+
+- 2026-12-05 · Disegno SVG nella cornice (`piano/cornice-disegno`) · Rimossi tutti i 12 rami condizionali `DOMANDE 1..6` da `PLAN.md` (`T6`, `T7`, `T8`, `T22`, regole comuni) sostituendoli con le scelte approvate D1–D6, ed esplicitato in `T6` il raccordo con `piano/cornice-barra-fluttuante` `T14` · Perché: nessun task deve lasciare bivi condizionali dopo l'approvazione delle scelte.
+
+- 2026-12-01 · Disegno SVG nella cornice (`piano/cornice-disegno`) · L'utente approva tutte le 6 scelte consigliate (D1–D6) e il raccordo con la barra fluttuante:
+  - **D1 · Modalità del disegno:** nomi «Disegno» e «Lettura», si apre in «Disegno» pronto per disegnare (`T6`).
+  - **D2 · Sorgente accanto al disegno:** rimane un riquadro a destra con l'editor di testo dell'app (`shell.doc.source.side`), senza terza modalità (`T6`).
+  - **D3 · Telefono:** stesso editor con le regole strette del prototipo a 390 px nei due spazi.
+  - **D4 · Spazio Semplice/Completo condiviso col PDF:** una sola preferenza condivisa tra Disegno e PDF (`draw.workspace`, `T8`).
+  - **D5 · Cambio spazio di lavoro:** resta nella banda in fondo e nel menu ≡ (`T8`, `T12`).
+  - **D6 · Maniglie di mezzo su oggetti piccoli nel Semplice:** nascoste sotto i 32 px come oggi (`T7`).
+  - **Raccordo barra fluttuante e Libreria bianca (`piano/cornice-barra-fluttuante`):** la barra in alto stondata fluttuante e la `Libreria` bianca (`v71`) sostituiscono/avvolgono il vecchio vassoio piatto superiore (`T6`, `T11`) senza duplicarlo.
+
 - 2026-11-22 · K6 T13 · Nel Completo non ci sono «Posizione e misure» né i gruppi Distribuisci: li dà la sezione Trasforma e la sezione Allinea. Decisione del coordinatore (giro 4).
   - Il Semplice non cambia. La sezione Trasforma prende i valori dalla vista del
     pannello, senza chiedere il motore, e li mostra nell'unità del pannello. Il
@@ -3156,3 +3192,165 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+- **2026-12-14, T2 (banco della cornice del disegno).** Luce e larghezza del
+  simulatore si scelgono coi controlli della cornice (`#luce`, `#finestra`),
+  non coi pulsanti `[data-set=…]` che il piano nomina: quelli appartengono
+  all'editor incorporato, nascosto, e non pilotano la cornice. Il simulatore
+  non ha una finestra da telefono: lo stato a 390 px resta fuori
+  (`TELEFONO` in `bench/conformita/disegno-cornice/comuni.mjs`) finché il
+  guscio non lo porta (`piano/cornice-finestra`).
+- **2026-12-14, T14 (foglio vuoto).** L'invito sta nella tavola
+  (`createEmptySheetInvite(stage)`), come nel prototipo (`v.stage.append`),
+  non nella `tail` di `chrome.place` che il piano indicava: la `tail` sta fuori
+  dalla tavola, nella radice dell'editor, e l'invito si centrerebbe sull'editor
+  intero (colonna e pannelli compresi) invece che sul foglio. `haInchiostro`
+  non tiene memoria per modello: il motore modifica lo stesso `DocumentModel`
+  sul posto, e una memoria darebbe il foglio vuoto anche dopo il primo tratto.
+  Il fumetto lungo, nella mappa `disegno-cornice-inviti`, aspetta T9: nessun
+  pulsante dell'app lo usa prima delle caselle dell'astuccio.
+- **2026-12-14, inventario.** Lo stato dei passi viene dall'inventario del
+  codice (sola lettura, verificato a campione). Il codice ha cambiato una
+  premessa del piano: l'app monta di serie la barra fluttuante
+  (`chrome/barra-fluttuante.ts`, `piano/cornice-barra-fluttuante` T14), che
+  nasconde la colonna degli strumenti e la fila sinistra della testata. Quindi
+  l'astuccio nella colonna (T9) si vede solo con la barra spenta («Barra
+  fluttuante» nel menu ≡) e nel foglio di annotazioni di un PDF: passa dopo i
+  passi che si vedono anche con la barra (T8, T11, T12, T13, T15–T19, T21,
+  T22). Il banco dei disegni parte invece con la colonna (`fake-ipc.ts`,
+  `?barra=fluttuante` la accende): per questo le sue foto mostrano la veste
+  vecchia. Allinearlo all'app è un'area a parte.
+- **2026-12-14, T15 (testa del Design).** Le azioni rapide passano dal
+  motore quando il motore c'è (`actionRoute`: Completo aperto e motore
+  pronto), altrimenti dal client: il prototipo, col motore spento, le mostra
+  spente; qui fanno lo stesso lavoro col codice del client, perché un pulsante
+  spento senza motivo visibile confonde. Il segno «·» che il prototipo mette
+  dopo i comandi del motore (`[data-eng]`) non c'è: è un aiuto di sviluppo del
+  simulatore, non una cosa che dice qualcosa a chi usa Fub. In sola lettura il
+  blocco resta visibile con i pulsanti che cambiano il disegno spenti
+  (`aria-disabled` e il perché nel titolo), come le altre sezioni; uguali,
+  inverti, tutto e i consigli restano attivi. Le righe di «Tutto per questa
+  scelta» vengono dall'indice del motore (`tuttoPer`, le voci spente con
+  `no_selection` senza scelta); il foglio, Ruota e il fumetto dei colori si
+  aprono sopra la tavola e li copre la mappa dei fogli (T9).
+- **2026-12-14, T12 (menu ≡ a due piani).** Il modulo è nuovo
+  (`ed/chrome/menu-disegno.ts`): quello che Gemini aveva scritto in
+  `spatial/chrome/` non era montato da nessuno e non seguiva il prototipo, ed è
+  stato tolto. Ogni piano è un foglio del kit (`openFloatingSheet`): Esc, clic
+  fuori e il fuoco che torna al ≡ li fa il popover. La vecchia barra in alto
+  tiene ≡, «Pagina e griglia», «Tasti» ed «Esporta»: la barra fluttuante
+  (di serie) la nasconde, e con la colonna toglierli lascerebbe senza modo di
+  arrivare al menu. La spunta delle scelte sta nella struttura del tema, non
+  nella pelle, perché la pelle non accetta immagini `data:`. La nota in fondo
+  porta il tasto della ricerca solo nel Semplice: nel Completo col motore
+  `Ctrl /` è un altro comando di VectorCraft. Il Semplice non ha il ≡ nel
+  simulatore: il suo foglio è lo stesso, con le voci di Fub, e lo provano i
+  test del modulo. Le misure del vecchio menu (K6) escono dalla mappa
+  `disegno-completo`: le confronta `disegno-cornice-menu`.
+
+- 2026-12-14 · T10, la ricerca: niente «Fissati da te», «Fissa» né casella accesa dopo la scelta,
+  perché servono all'astuccio (T9) che la barra fluttuante sostituisce; il puntino `data-eng` delle
+  righe non si porta (nell'app ogni voce funziona). Le righe spente si saltano con le frecce come nel
+  simulatore. L'ordine resta `rankCommands`, ma se qualche nome contiene la ricerca le lettere sparse
+  escono, come il simulatore che cerca solo i nomi che la contengono. «Per cominciare» nel Semplice
+  mostra i suoi strumenti: gli id del catalogo di Fub dipendono dalla lingua. La ricerca vive in
+  `drawing-view.md`, dove la pagina già la descriveva, non in `drawing-custom.md`.
+
+- 2026-12-14, T10 (il «+» e il cassetto): il foglio «Spazio di lavoro, griglia e guide» usa il campo a
+  passi delle Impostazioni (`.setting-step`, il `.set-step` del prototipo) e conta gli oggetti bloccati e
+  nascosti con `flaggedCounts` della selezione; agli estremi il pulsante è `aria-disabled`, non
+  `disabled`, perché il fuoco resti. Il cassetto «Tutti gli strumenti» va in una PR sua, sopra quella
+  della ricerca: l'astuccio che lo apriva nel simulatore è superato dalla barra fluttuante (T9), quindi
+  nell'app il cassetto si apre solo dalla casella in fondo alla colonna del Completo, accanto alla
+  colonna e non al centro. Col motore elenca gli strumenti dell'indice del motore nelle famiglie della
+  colonna (`motore:<id>`, il nome e l'icona di `strumentoMotore`, il tasto della regola, i nomi
+  dell'indice nelle due lingue per il filtro); senza motore quelli di Fub in quattro famiglie. Le
+  famiglie sono un gruppo di pulsanti con `aria-current` e non un `tablist`: non c'è un pannello per
+  scheda, portano solo alla sezione. Niente «Fissa» (le caselle si scelgono da «Modifica la colonna…»,
+  che il simulatore non ha). Il pulsante «Menu del disegno» del cassetto del Semplice non c'è: il
+  Semplice non ha la colonna, e il menu ≡ sta nella barra fluttuante (T12).
+- 2026-12-15, T11 (la fila delle opzioni): **dove sta** segue il codice del simulatore
+  (`svzOptsPlace`, svg-v27.js 607) e non il testo del piano: con la barra in basso la fila sta a
+  16 + altezza della barra + 8 px dal fondo, con la barra a un lato a 14 px dal fondo (il simulatore
+  non mette mai `data-at="top"`). In alto (`data-at="top"`, 10 px) va solo senza barra, cioè con la
+  colonna degli strumenti, che il simulatore non ha. La piega la ricalcolano un `ResizeObserver`
+  sulla tavola e sulla fila e un `MutationObserver` sul lato della barra, una volta per fotogramma.
+- 2026-12-15, T11: nel Completo la fila porta, dopo il nome, la fila del motore (`fila-motore.ts`)
+  al posto della frase «qui si vede soltanto»; con le forme del motore anche il riempimento (T23).
+  Con la Penna di Fub porta il gruppo della penna di oggi (galleria, «Le mie penne», opacità,
+  «Penna e dita»), con la Gomma il suo «come cancella»: funzioni dell'app che il simulatore non ha.
+  Lo spessore preciso della penna di oggi non si ripete nella fila (c'è il pulsante dello spessore).
+  Nel Semplice la penna di oggi resta assente, come nella riga di prima.
+- 2026-12-15, T11: la scheda di una nota e il foglio di un PDF tengono la riga di oggi coi colori e
+  gli spessori. `ctx.compact` non era mai impostato (la scheda passa `options.compact`), e la fila
+  compariva anche nelle schede: ora si legge `options.compact`. Lo stesso errore resta nella banda
+  (`stage.ts`, `createDrawBanda`), fuori da T11: segnalato.
+- 2026-12-15, T11: la mappa `disegno-cornice-opzioni` confronta la fila con Penna, Rettangolo e
+  Contagocce, la scheda dello spessore e la sua entrata; rettangolo arrotondato, poligono e stella
+  non hanno un tasto nell'app e arrivano col cassetto (T10), lo strumento del motore chiede la
+  famiglia pronta che la scena del banco non carica: tutti e due in `DA_COPRIRE`, coi test della fila.
+- 2026-12-15, T18: le caselle di serie del radiale sono strumenti di Fub (`rect`, `pen`,
+  `highlighter`) anche nel Completo: il prototipo mette la matita del motore, che le caselle
+  (`ToolId`) non portano. I colori di serie sono nero, vermiglio e blu della tavolozza di Fub
+  (`#000000`, `#d55e00`, `#0072b2`) invece di `#1c1f1e`, `#d2332b`, `#1f6fd0`: hanno un nome
+  («Colore: Blu») e reggono le due luci.
+- 2026-12-15, T18: `svrSync` all'apertura mette lo strumento e il colore di adesso nelle caselle
+  senza contare un uso (`syncRadialSlots`); solo la scelta dal menu lo conta, come `svrPlace`.
+  Il colore del testo (`currentColor`) che il prototipo mette nell'arco sinistro non c'è: il formato
+  dei disegni (§4, `scene/values.ts` `paint`) non lo ammette fra i colori, e `setColor` lo
+  rifiuterebbe; il piano lo chiedeva, vince il codice. Il dettaglio di una voce (il passo di
+  Annulla, «in uso») passa davanti al tasto nella pillola, come `svg-v28.js:579`.
+- 2026-12-15, T18: «Nodi in `selectingTool()`» copre il menu del sistema al tocco lungo e il clic
+  destro; il tocco lungo che tiene un gesto del motore a metà resta al motore (nessun menu).
+- 2026-12-15, T12 (seconda lettura): le voci dirette di un gruppo stanno in cima al secondo piano,
+  non al posto della prima come in `svzMenu`, perché `Oggetto` del Completo comincia con un
+  sottomenu e sotto il suo titolo sembrerebbero sue; il motivo di una voce spenta è tagliato al
+  46% della riga, col testo intero nel `title`, perché i motivi del Completo sono frasi; il ≡
+  della testata apre il menu sotto (`placement: "bottom"`). Lo `<span class="svz-where">` vuoto
+  sulle voci del secondo piano resta: lo mette anche `svzRowHtml` (`where: ''`).
+- 2026-12-15, T16: il «+» Salva come campione del Semplice scrive un campione nuovo con
+  `addSwatchOps` in un passo di annulla: cambio parziale della decisione 0231 («il Semplice usa i
+  campioni ma non li crea»), scritto anche in `drawing-colors.md`. L'opzione `sezioni` non è nata:
+  Tavolozza, «In questo disegno» e Recenti sono le liste che il selettore aveva già
+  (`recommended`, `documentColors`, `recent`), con i titoli della cornice; una seconda forma per
+  la stessa cosa sarebbe stata un doppione. Il collegamento da `rail.ts` non serve: T9 è stato
+  superato dalla barra fluttuante, il cui campione «Riempimento e contorno» (`.svz-fs-f`,
+  `.svz-fs-s`) apre già la scheda; la pulsazione (`svcFsPulse`) va su quello. Un OKLCH fuori dallo
+  schermo si porta dentro col colore che `fromHex` rilegge e la scheda lo dice con una riga sotto
+  il codice (`.kit-color-warn[data-kind="gamut"]`), non con un toast: resta finché il colore
+  cambia, come l'avviso del contrasto. Il contagocce è di Fub (velo e lente sopra la tavola,
+  `svcPickStart`) e vale prima di quello del browser, che prende colori fuori dal disegno; nel
+  Semplice prende prima il contorno, il colore con cui si disegna.
+- 2026-12-15, T4: senza motore la colonna (`kit/tool-rail.ts`) non spegne la casella di
+  rettangolo arrotondato, poligono e stella: ne dice il perché nel suggerimento e la scelta
+  viene rifiutata con un annuncio; la barra fluttuante spegne la voce. Il kit della colonna
+  non ha caselle spente, e aggiungerle è un cambio del kit fuori dal task. Col motore «in
+  apertura» le forme si scelgono (spegnerle a ogni apertura le farebbe lampeggiare).
+- 2026-12-15, T4: il contagocce con una scelta dà riempimento e contorno in un piano solo
+  (`paintBothOps`): due `lookOps` davano due id a una forma senza id e il passo era
+  rifiutato. Lo spessore non si copia, come `svzDrop`.
+- 2026-12-15, T8 (piano contro codice): il Navigatore e l'angolo non si spengono col motore
+  in errore. Sono del client (`navigator.ts`, `vista-ruota.ts`) e funzionano senza motore:
+  spegnerli toglierebbe una funzione che c'è.
+- 2026-12-15, T8: il fumetto dell'angolo dice «5 la raddrizza», non «Maiusc H»: in Fub
+  Maiusc+H rovescia la scelta. La riga «Inquadra la scelta» dello zoom usa il nome che il
+  comando ha nel resto del disegno, «Mostra la selezione».
+- 2026-12-15, T7: la freccia che gira del prototipo è una figura `url(data:…)` che il
+  tema non accetta: la scrive `motore/strumento.ts` sull'elemento (`style.cursor`), dove
+  l'app mette già il cursore degli strumenti del motore, quando il motore dice `rotate`
+  o `rotate_toward_N`. Nella cornice della Selezione dell'app ruotare resta la mano
+  (`data-grip="rotate"`), come oggi.
+- 2026-12-15, T7: le righe dal punto alla maniglia erano guide sensibili (rosa): sono un
+  segno nuovo, `stem`, nel colore della scelta al 0,8 come `.svx-hl`. Le guide del
+  motore (ruolo `guide`) si disegnano come quelle del prototipo in `motore/tracciati.ts`
+  (classi `draw-engine-guide`, `-gx`, `-snapdot` nella pelle).
+- 2026-12-15, T22 (prima parte: Livelli, Storia, ordine di lettura): le righe sono alte
+  26 px col puntatore fine, come `.insp-stack .tree-row` del prototipo, e restano 44 px
+  col dito o dove il puntatore non si sa (il bersaglio dell'Essenziale): `panelRowPx()` in
+  `tools/panel-rows.ts`. La riga di adesso della Storia mostra «adesso» o il numero del
+  passo, non l'ora: l'app non tiene l'ora dei passi. L'ordine e i segni della Storia
+  dell'app (in cima «Disegno aperto», i segni con la bandierina) restano. Le regole stanno
+  in `skin/draw.css` accanto a quelle di oggi dei pannelli, non in `skin/draw-barra.css`:
+  i selettori sono gli stessi e due file si sarebbero contesi l'ordine. Il Design, i campi
+  Titolo e Descrizione (nell'app stanno nel Design, non nell'Accessibilità) e i pannelli
+  vuoti vanno nella seconda parte.
