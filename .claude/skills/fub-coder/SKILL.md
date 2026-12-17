@@ -109,7 +109,9 @@ stops, so an idle session does not leave notices waiting all night.
 
 ## State and end
 
-- What is left in `docs/TODO.md` (findings and measurements in the PR body); a
+- What is left in `docs/TODO.md`; findings and measurements in the PR body, or,
+  for work that outlives a session, in an issue linked from its line, written
+  as they come out; the maintainer's decisions in `docs/project/decisioni.md`; a
   plan's tasks in `PLAN.md` `Stato:` lines and `DECISIONS.md`; queue,
   approvals and the guard's facts in the tools' state (`stato.sh`).
 - Telemetry (`telemetria.sh`, passive, collected hourly by the guard): read

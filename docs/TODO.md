@@ -11,6 +11,7 @@
 - Riverificare sul codice di `main` i difetti del collaudo elencati sotto e togliere quelli già corretti
 - Riverificare sui nuovi editor i difetti del collaudo del 10 novembre su documenti, fogli, PDF e disegni (aree 8–11 del rapporto)
 - Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
+- Strumenti: quando la riga di un passo di un piano esce da questo elenco, `unisci.sh` segna da solo il suo `Stato:` nel `PLAN.md` del piano, così i due non si contraddicono
 - Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
@@ -181,7 +182,7 @@
 - Il piano sospeso della cronologia ad albero ([piano](https://github.com/Fubeo/Fub/blob/piano/cronologia-albero/PLAN.md))
 - Il piano sospeso della base per l'AI ([piano](https://github.com/Fubeo/Fub/blob/piano/a1-base-per-ai/PLAN.md))
 - Una versione con meno funzioni: quelle avanzate spente, nel gruppo «In prova» dei Componenti
-- La wiki del vault scritta da un modello, con citazioni verificate: tre scelte del manutentore aperte
+- [#785](https://github.com/Fubeo/Fub/issues/785) La wiki del vault scritta da un modello, con citazioni verificate: tre scelte del manutentore aperte
 - [#692](https://github.com/Fubeo/Fub/issues/692) Portable Markdown: riguardarlo quando la specifica si stabilizza
 - [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile

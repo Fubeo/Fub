@@ -30,7 +30,7 @@ Non svolge più ruoli insieme.
 | architettura | responsabilità, flussi e invarianti | `architecture/` |
 | sviluppo | modo di lavorare | `development/` |
 | riferimento | forma precisa di un contratto | `reference/` |
-| progetto | stato, direzione e TODO attivi | `project/` |
+| progetto | stato, direzione, TODO attivi e decisioni del manutentore | `project/` |
 | ADR | motivazione di una scelta costosa | `decisions/` |
 | misura | numeri presi con macchina, sistema, WebView e commit | `misure/` |
 
@@ -38,7 +38,12 @@ Non svolge più ruoli insieme.
 riga per operazione, senza stato, date o spiegazioni. Una riga entra quando il
 lavoro arriva (una richiesta, un difetto trovato, un passo di un piano, una
 issue) e la toglie la PR che lo porta a termine. I dettagli restano dove
-nascono: la issue, il `PLAN.md` del piano, il corpo della PR. La sezione «In
+nascono: la issue, il `PLAN.md` del piano, il corpo della PR. Le misure e le
+scoperte di un lavoro che dura più di una sessione vanno in una issue
+collegata dalla sua riga, scritte quando escono: un commento non fa ripartire
+la CI e non si perde col contesto dell'agente. Le scelte già prese dal
+manutentore stanno in [`project/decisioni.md`](../project/decisioni.md), una
+riga per scelta, aggiunta dalla PR che la applica. La sezione «In
 coda» è l'ordine di lavoro: gli strumenti dell'agente la leggono
 ([README](../../.claude/strumenti/README.md)). Un piano approvato può avere un
 TODO dettagliato in `project/` quando la sequenza tecnica non sta in una riga.
