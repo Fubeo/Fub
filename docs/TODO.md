@@ -5,10 +5,9 @@
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
 - Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
-- Riverificare sui nuovi editor i difetti del collaudo del 10 novembre su documenti, fogli, PDF e disegni (aree 8–11 del rapporto)
+- Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
 - Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
 - Strumenti: quando la riga di un passo di un piano esce da questo elenco, `unisci.sh` segna da solo il suo `Stato:` nel `PLAN.md` del piano, così i due non si contraddicono
-- Import trascinato: una cartella con un file che non si legge entra senza quel file e senza dirlo (`droppedSource` in `ui/note-import.ts` ignora `unreadable`, che `droppedFiles` invece rifiuta); fermarlo con i nomi, prima di scrivere (CodeRabbit sulla #553)
 - Lavagna: scrivere l'etichetta di un filo e scegliere un altro filo può perdere il testo scritto (`readEdgeLabel` riscrive il campo prima del `change`); provarlo con un test, poi registrare il testo sul filo di prima (CodeRabbit sulla #554)
 - Esplora: togliere la nota aperta dalla scelta con Ctrl e poi scegliere un'altra nota la rimette nella scelta (`seed` in `panels/explorer-selection.ts`); tenere a parte se una scelta esplicita è cominciata (CodeRabbit sulla #553)
 - Disegno, Sorgente: l'avviso di caricamento fallito resta dopo un nuovo tentativo riuscito; un rimando arrivato durante il caricamento si perde in silenzio se si lascia la Sorgente; l'esportazione aperta entro 150 ms dall'ultima modifica può non vederla; una radice `<s:svg>` con prefisso si rifiuta; il disegno tenuto per buono prende le misure del testo rotto (`vector-source.ts`, `surface.ts`, `media/image-view.ts`) (CodeRabbit sulla #631)
@@ -157,6 +156,14 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · Il completamento non mette in cima la nota con l'alias esatto
 - media · «Tollera gli errori di battitura» non fa niente (`fub-features/src/search/engine.rs`, `Typos => {}`)
 - media · La ricerca senza accento non trova la parola accentata (i campi di testo dell'indice non piegano gli accenti)
+- grave · Documento Word: Invio alla fine del paragrafo che chiude una sezione e poi del testo: il salvataggio fallisce e alla ricarica il testo scritto dopo l'Invio non c'è più
+- media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
+- lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
+- media · Foglio: Ctrl+Fine va all'ultima riga e colonna della griglia (Z110), non all'ultima cella con dati (D10)
+- media · Foglio: Ctrl+Giù su 12.000 righe si ferma dove finiscono le celle già lette (A256), non dove finiscono i dati
+- lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
+- media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
+- media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 
 ## Scelte del manutentore
 
