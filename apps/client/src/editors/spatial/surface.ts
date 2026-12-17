@@ -99,7 +99,9 @@ import {
 import { createWorkspaceBand } from "./workspace-band";
 import { SceneEngine } from "./scene/engine";
 import { MAX_EDIT_BYTES, MAX_ELEMENTS, readScene, ReadError, type ReadOnly } from "./scene/read";
+import { SourceText } from "./scene/text";
 import { href as parseHref } from "./scene/values";
+import { parseXml, XmlError } from "./scene/xml";
 import { linkTarget, nodeOf } from "./tools/arrange";
 import { createDrawEditor, type DrawEditor, type DrawExport, type DrawImages, type DrawLinks, type DrawPlace, type SpazioSalvatoLayout } from "./tools/editor";
 import { cardChrome, inspectorChrome, type InspectorChrome } from "./tools/editor/chrome/hosts";
@@ -190,6 +192,22 @@ export function open(text: string): Opened {
     return engine.model === null ? { kind: "inert", engine } : { kind: "scene", engine };
   } catch (error) {
     if (error instanceof ReadError) return { kind: "unreadable", error };
+    throw error;
+  }
+}
+
+/// Perché `text` non si legge tutto, o `null`. Un file oltre
+/// [`MAX_EDIT_BYTES`] si apre leggendone solo la testa (§11): un errore più in
+/// là non si vede, e il testo si aprirebbe come documento da guardare. Dove
+/// c'è un disegno buono da tenere lo si legge tutto, una volta.
+function wholeTextError(text: string): ReadError | null {
+  const source = new SourceText(text);
+  if (source.byteLength <= MAX_EDIT_BYTES) return null;
+  try {
+    parseXml(source, false);
+    return null;
+  } catch (error) {
+    if (error instanceof XmlError) return new ReadError("malformed", error.offset, error.kind);
     throw error;
   }
 }
@@ -748,7 +766,14 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
 
   /// Mostra `next`: in un editor che c'è già la scena si ricostruisce, e con
   /// `fresh` il documento è un altro e la cronologia riparte.
-  const show = (next: Opened, fresh: boolean, written = false): void => {
+  const show = (read: Opened, fresh: boolean, written = false): void => {
+    let next = read;
+    // Un testo enorme con la testa buona e il resto rotto non prende il posto
+    // del disegno: è rotto come gli altri.
+    if (next.kind === "inert" && !fresh && editor !== null && opened?.kind === "scene") {
+      const error = wholeTextError(text);
+      if (error !== null) next = { kind: "unreadable", error };
+    }
     // Un testo rotto dopo una scena buona non smonta l'editor: il disegno
     // resta all'ultima versione buona, con la sua cronologia, finché il testo
     // torna a leggersi (`svg-view.js` 457-466 del simulatore). Il testo rotto
@@ -910,7 +935,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     const shown = shownText;
     if (shown === null || view === null) return;
     const refs = imageRefs(shown);
-    if (fonts.now(shown) !== null) display(shownPicture(shown, refs));
+    if (fonts.now(shown) !== null) display(shown, shownPicture(shown, refs));
     else void readFonts(shown, refs);
   }));
 
@@ -925,17 +950,18 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     if (fonts.now(shown) !== null) return;
     await fonts.load(shown);
     if (life.closed || shownText !== shown || view === null || fonts.now(shown) === null) return;
-    display(shownPicture(shown, refs));
+    display(shown, shownPicture(shown, refs));
   };
 
-  /// Mostra `source`, il testo di adesso con le immagini al loro posto. La
-  /// riga sotto dice il peso del file, non quello delle immagini.
-  const display = (source: string): void => {
+  /// Mostra `source`, il testo `shown` con le immagini al loro posto. La
+  /// riga sotto dice il peso del file, non quello delle immagini; le misure
+  /// sono di ciò che si vede: da rotto, l'ultima versione buona.
+  const display = (shown: string, source: string): void => {
     const label = t("vector.read.label", { name: drawingName() });
     const file = new Blob([text], { type: "image/svg+xml" });
     const blob = source === text ? file : new Blob([source], { type: "image/svg+xml" });
     const url = URL.createObjectURL(blob);
-    const size = svgSize(text);
+    const size = svgSize(shown);
     const info = imageInfo({ format: "SVG", blob: file }, size?.width ?? null, size?.height ?? null);
     const previous = shownUrl;
     shownUrl = url;
@@ -977,7 +1003,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       added = true;
     }
     if (!added || life.closed || round !== imagesRound || shownText !== shown || view === null) return;
-    display(shownPicture(shown, refs));
+    display(shown, shownPicture(shown, refs));
   };
 
   const showImage = (): void => {
@@ -996,7 +1022,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     for (const path of [...readImages.keys()]) if (!kept.has(path)) readImages.delete(path);
     shownText = pictured;
     readingFonts.useFonts(markupFonts(pictured).fonts);
-    display(shownPicture(pictured, refs));
+    display(pictured, shownPicture(pictured, refs));
     showAbout();
     void readFonts(pictured, refs);
     void readVaultImages(pictured, refs);
