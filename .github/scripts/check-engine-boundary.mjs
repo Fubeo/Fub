@@ -10,9 +10,11 @@
 // - tutti e tre dalle prove di `tools/motori-prova`, programmi di misura fuori
 //   dal workspace che collegano un motore a Fub da solo (K0);
 // - i crate di craft-libs (`vendor/craft-libs/`) da nessuno con il loro nome:
-//   li usano i manifest dei motori in `vendor/`, che il guard non legge, e il
+//   li usano i manifest dei motori in `vendor/`, che il guard non legge; il
 //   correttore `craft-proof` entra in `fub-features` con il nome
-//   `wordcraft-proof` che il `Cargo.toml` radice gli dà, come prima della 0.19.
+//   `wordcraft-proof` che il `Cargo.toml` radice gli dà, come prima della 0.19,
+//   e il lettore dei metafile `craft-metafile` in `fub-format-rich` (le rese
+//   delle immagini dei documenti) col nome `wordcraft-metafile`.
 //
 // Il guard guarda due cose. I sorgenti, dove un `use wordcraft_…` passerebbe
 // da una dipendenza già dichiarata per altro. E i `Cargo.toml` di `crates/`,

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { TauriInvoke } from "../editors/media/transport";
 import { DOCUMENT_WRITE_HEADER, DocumentPackageFailure, type PackageMeta } from "./contract-documents";
-import { readDocumentFont, readDocumentPackage, writeDocumentPackage } from "./document-package-transport";
+import {
+  readDocumentFont,
+  readDocumentPackage,
+  readDocumentRendition,
+  writeDocumentPackage,
+} from "./document-package-transport";
 
 const META: PackageMeta = {
   v: 1,
@@ -161,5 +166,24 @@ describe("readDocumentFont", () => {
     const refused = { kind: "bad_args", message: "nome" };
     const { invoke } = scripted({ read_document_font: [{ reject: refused }] });
     await expect(readDocumentFont(invoke, "", false, false)).rejects.toBe(refused);
+  });
+});
+
+describe("readDocumentRendition", () => {
+  it("manda i byte dell'immagine e dà il PNG, null quando l'host risponde vuoto", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const { invoke, calls } = scripted({
+      read_document_rendition: [png.buffer, new ArrayBuffer(0)],
+    });
+    const emf = new Uint8Array([1, 0, 0, 0]);
+    expect(Array.from((await readDocumentRendition(invoke, emf)) ?? [])).toEqual(Array.from(png));
+    expect(await readDocumentRendition(invoke, new Uint8Array([7]))).toBeNull();
+    expect(calls.map((call) => call.args)).toEqual([emf, new Uint8Array([7])]);
+  });
+
+  it("un'immagine rifiutata dall'host resta il suo errore", async () => {
+    const refused = { kind: "bad_args", message: "troppo grande" };
+    const { invoke } = scripted({ read_document_rendition: [{ reject: refused }] });
+    await expect(readDocumentRendition(invoke, new Uint8Array(1))).rejects.toBe(refused);
   });
 });

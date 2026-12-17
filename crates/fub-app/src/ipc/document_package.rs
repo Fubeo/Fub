@@ -6,7 +6,7 @@ use fub_abi::text::{Arg, Text};
 
 use fub_host::document_package::{
     DocumentPackageError, DocumentWriteHeader, PackageFailure, DOCUMENT_WRITE_HEADER,
-    PACKAGE_MAX_BYTES,
+    PACKAGE_MAX_BYTES, RENDITION_INPUT_MAX_BYTES,
 };
 
 /// Quanti byte di intestazione si accettano: un id, un vault, una revisione e
@@ -122,6 +122,32 @@ pub(crate) async fn read_document_font(
         host.read_document_font(&family, bold, italic)
             .map(|bytes| tauri::ipc::Response::new(bytes.unwrap_or_default()))
             .map_err(|error| host.localized_error(None, error))
+    })
+    .await
+}
+
+/// **La resa in PNG** di un'immagine di un documento che la WebView non
+/// decodifica (un TIFF, un EMF o un WMF): il corpo sono i byte dell'immagine
+/// (`InvokeBody::Raw`), che il client ha già letto dal pacchetto; la risposta
+/// è il PNG come corpo binario, vuoto quando non c'è resa. Oltre il tetto
+/// d'ingresso è `BadArgs`, controllato prima della copia del corpo.
+#[tauri::command]
+pub(crate) async fn read_document_rendition(
+    app: AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<tauri::ipc::Response, PluginError> {
+    let bytes = crate::resources::resource_write_body(&request)?;
+    if bytes.len() > RENDITION_INPUT_MAX_BYTES {
+        return Err(PluginError::BadArgs(Text::message(
+            "host.document.rendition_too_large",
+            vec![Arg::int("max", RENDITION_INPUT_MAX_BYTES as i64)],
+        )));
+    }
+    let bytes = bytes.to_vec();
+    off_main(app, move |host| {
+        Ok(tauri::ipc::Response::new(
+            host.read_document_rendition(&bytes).unwrap_or_default(),
+        ))
     })
     .await
 }

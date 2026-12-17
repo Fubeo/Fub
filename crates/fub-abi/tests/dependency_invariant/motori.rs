@@ -16,7 +16,11 @@ const WORDCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
     // I caratteri installati nel sistema per l'editor dei documenti
     // (`fub_format_rich::assets`): il catalogo e la lettura di WordCraft.
     ("fub-format-rich", "wordcraft-fonts", None),
-    ("fub-format-rich", "wordcraft-geom", Some("dev")),
+    // Le rese delle immagini TIFF, EMF e WMF (`fub_format_rich::assets`): le
+    // regole di disegno dei metafile e il testo di WordCraft.
+    ("fub-format-rich", "wordcraft-layout", None),
+    // Il decodificatore delle immagini di WordCraft, per le rese dei TIFF.
+    ("fub-format-rich", "wordcraft-geom", None),
     ("fub-host", "wordcraft-formats", Some("dev")),
     // Il ponte dei documenti nel worker del client (ADR 0255): il motore con
     // le sue sessioni, l'impaginazione e i caratteri.
@@ -33,10 +37,16 @@ const WORDCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
 const WORDCRAFT_FREE: &[&str] = &["fub-abi", "fub-kernel", "fub-sdk"];
 
 /// Chi può dichiarare un crate di craft-libs, le librerie su cui WordCraft
-/// poggia dalla 0.19: soltanto il correttore, che WordCraft stesso prende da lì
-/// e che Fub chiama ancora `wordcraft-proof` (vedi
-/// ../../../../vendor/craft-libs/UPSTREAM.md).
-const CRAFT_LIBS_OWNERS: &[(&str, &str, Option<&str>)] = &[("fub-features", "craft-proof", None)];
+/// poggia dalla 0.19: il correttore, che WordCraft stesso prende da lì e che
+/// Fub chiama ancora `wordcraft-proof` (vedi
+/// ../../../../vendor/craft-libs/UPSTREAM.md), e l'adattatore dei documenti,
+/// già proprietario di WordCraft, per il lettore dei metafile che WordCraft
+/// usa (le rese delle immagini dei documenti; il writer soltanto nelle prove).
+const CRAFT_LIBS_OWNERS: &[(&str, &str, Option<&str>)] = &[
+    ("fub-features", "craft-proof", None),
+    ("fub-format-rich", "craft-metafile", None),
+    ("fub-format-rich", "craft-metafile", Some("dev")),
+];
 
 /// Chi può dichiarare un crate di GridCraft, come [`WORDCRAFT_OWNERS`]: il
 /// foglio di calcolo entra da un adattatore soltanto, che legge le cartelle di
@@ -181,12 +191,13 @@ fn the_core_does_not_reach_wordcraft() {
 /// craft-libs ha lo stesso confine di WordCraft, che la usa: ogni crate che la
 /// nomina è un posto in più da correggere a ogni aggiornamento.
 #[test]
-fn only_the_proofreader_names_craft_libs() {
+fn only_the_owners_name_craft_libs() {
     only_owners_name(
         "craft",
         CRAFT_LIBS_OWNERS,
-        "Le librerie di WordCraft entrano soltanto da `fub-features` (il correttore).\n\
-         Il resto passa dai crate `wordcraft-*` di `fub-format-rich`; se davvero\n\
+        "Le librerie di WordCraft entrano soltanto da `fub-features` (il correttore)\n\
+         e da `fub-format-rich` (il lettore dei metafile). Il resto passa dai crate\n\
+         `wordcraft-*` di `fub-format-rich`; se davvero\n\
          serve un altro proprietario, è una decisione da prendere aggiornando\n\
          `CRAFT_LIBS_OWNERS` qui e l'ADR 0213.",
     );

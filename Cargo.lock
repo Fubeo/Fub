@@ -2600,12 +2600,15 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "cfb 0.15.0",
+ "craft-metafile",
  "fub-abi",
  "fub-format-markdown",
  "fub-ink",
  "fub-motori",
  "fub-sdk",
  "fub-testkit",
+ "image",
+ "kurbo 0.13.1",
  "quick-xml",
  "quote",
  "serde",
@@ -2614,6 +2617,7 @@ dependencies = [
  "syn 2.0.119",
  "tempfile",
  "thiserror 2.0.19",
+ "tiny-skia",
  "tracing",
  "wordcraft-doc",
  "wordcraft-docbin",
@@ -2621,6 +2625,7 @@ dependencies = [
  "wordcraft-fonts",
  "wordcraft-formats",
  "wordcraft-geom",
+ "wordcraft-layout",
  "zip",
 ]
 

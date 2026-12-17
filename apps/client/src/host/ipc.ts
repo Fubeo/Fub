@@ -78,7 +78,12 @@ import type {
 import { openViewer, ReuseSupport, saveViewer, writeResource } from "../editors/media/transport";
 import { readCraftPreview, type CraftPreview, type CraftPreviewSize } from "./craft";
 import type { DocumentAssetPort, DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
-import { readDocumentFont, readDocumentPackage, writeDocumentPackage } from "./document-package-transport";
+import {
+  readDocumentFont,
+  readDocumentPackage,
+  readDocumentRendition,
+  writeDocumentPackage,
+} from "./document-package-transport";
 import { createMobileBridge } from "../shells/mobile/bridge";
 import type { MobileBridge } from "../shells/mobile/bridge";
 
@@ -267,6 +272,9 @@ export const api = {
   // del file della famiglia nello stile chiesto, `null` se il sistema non
   // l'ha. L'host cerca per nome, mai per percorso.
   readFont: (family: string, bold: boolean, italic: boolean) => readDocumentFont(mediaInvoke, family, bold, italic),
+  // Le immagini TIFF, EMF e WMF dei documenti, che la WebView non decodifica:
+  // l'host le rende in PNG (`null` quando non c'è resa).
+  readRendition: (image: Uint8Array) => readDocumentRendition(mediaInvoke, image),
   // La shell ha chiuso la sessione con la chiave di apertura `open`: l'host
   // dimentica le prove a vuoto che nessun'altra chiave tiene, e le cache dei
   // documenti se non resta aperta nessuna chiave. Una chiave sconosciuta o già
@@ -722,8 +730,8 @@ export const api = {
 // aggiunge il loro compito.
 const packagePort: Pick<DocumentPackagePort, "readPackage" | "writePackage"> = api;
 void packagePort;
-const fontPort: Pick<DocumentAssetPort, "readFont"> = api;
-void fontPort;
+const assetPort: DocumentAssetPort = api;
+void assetPort;
 
 /// Il canale eventi del kernel. Il ritorno è la disiscrizione.
 ///

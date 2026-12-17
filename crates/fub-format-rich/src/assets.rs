@@ -1,7 +1,8 @@
 //! Le risorse che l'editor dei documenti chiede all'host perché la finestra non
 //! le raggiunge (piano dell'editor Word, T22): i caratteri installati nel
 //! sistema, per le famiglie che un documento usa e che né il documento né i
-//! gemelli metrici del client hanno.
+//! gemelli metrici del client hanno; e le rese in PNG delle immagini TIFF, EMF
+//! e WMF che la WebView non decodifica ([`rendition`]).
 //!
 //! Si cerca soltanto fra i caratteri delle cartelle del sistema e
 //! dell'utente ([`wordcraft_fonts::system_font_dirs`]), per nome di famiglia:
@@ -16,6 +17,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use wordcraft_fonts::{FontDb, FontFace};
+
+pub mod rendition;
 
 /// Il nome di famiglia più lungo che si cerca, in caratteri: oltre è rifiutato
 /// (è anche il tetto che WordCraft dà ai nomi dei caratteri incorporati).

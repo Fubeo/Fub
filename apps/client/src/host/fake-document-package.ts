@@ -70,8 +70,11 @@ function fontKey(family: string, bold: boolean, italic: boolean): string {
   return `${family.toLowerCase()}|${bold ? "b" : "n"}|${italic ? "i" : "r"}`;
 }
 
-function renditionKey(id: string, part: string, vault?: string): string {
-  return `${fileKey(id, vault)}#${part}`;
+/// La chiave di una resa: i byte dell'immagine in esadecimale. L'host
+/// ricorda le rese per impronta del contenuto, e il finto le cerca per
+/// contenuto come lui.
+export function fakeRenditionKey(image: Uint8Array): string {
+  return Array.from(image, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export function fakeDocumentPackageApi(
@@ -167,8 +170,8 @@ export function fakeDocumentPackageApi(
       return bytes ? new Uint8Array(bytes) : null;
     },
 
-    async readRendition(id: string, _open: string, part: string, vault?: string): Promise<Uint8Array | null> {
-      const bytes = state.renditions.get(renditionKey(id, part, vault));
+    async readRendition(image: Uint8Array): Promise<Uint8Array | null> {
+      const bytes = state.renditions.get(fakeRenditionKey(image));
       return bytes ? new Uint8Array(bytes) : null;
     },
   };

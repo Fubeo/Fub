@@ -159,6 +159,7 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         read_document_package,
         write_document_package,
         read_document_font,
+        read_document_rendition,
         warm_engine,
         document_closed,
         resource_open,

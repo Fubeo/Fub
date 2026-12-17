@@ -141,7 +141,7 @@ flowchart LR
     rich --> wdocx
     rich --> wfonts
     rich --> wformats
-    rich -.-> wgeom
+    rich --> wgeom
     wdoc --> wgeom
     wdocx --> wdoc
     wdocx -.-> wgeom

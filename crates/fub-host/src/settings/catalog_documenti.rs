@@ -35,6 +35,10 @@ pub(super) fn documenti_it(it: StringCatalog) -> StringCatalog {
         "host.document.bad_font_family",
         "«{value}» non è il nome di una famiglia di caratteri: vuoto, con caratteri di controllo o più lungo di {max} caratteri.",
     )
+    .with(
+        "host.document.rendition_too_large",
+        "L'immagine da rendere supera {max} byte.",
+    )
 }
 
 /// Le righe inglesi dei comandi del pacchetto.
@@ -63,5 +67,9 @@ pub(super) fn documenti_en(en: StringCatalog) -> StringCatalog {
     .with(
         "host.document.bad_font_family",
         "“{value}” is not a font family name: empty, with control characters or longer than {max} characters.",
+    )
+    .with(
+        "host.document.rendition_too_large",
+        "The image to render is larger than {max} bytes.",
     )
 }

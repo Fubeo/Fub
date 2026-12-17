@@ -368,6 +368,32 @@ pub(crate) fn system_font(
     }
 }
 
+/// La resa in PNG di un'immagine TIFF, EMF o WMF di un documento, che la
+/// WebView non decodifica (`fub_format_rich::assets::rendition`); `None`
+/// quando non ce n'è una: non è uno di quei formati, non si legge, passa il
+/// tempo o i byte passano il tetto. Le rese sono una per volta e si ricordano
+/// per impronta del contenuto, in un registro per processo. Senza la feature
+/// non c'è nessuna resa.
+pub(crate) fn image_rendition(bytes: &[u8]) -> Option<Vec<u8>> {
+    #[cfg(feature = "rich")]
+    {
+        use fub_format_rich::assets::rendition::Renditions;
+        static RENDITIONS: std::sync::OnceLock<Renditions> = std::sync::OnceLock::new();
+        match RENDITIONS.get_or_init(Renditions::new).render(bytes) {
+            Ok(png) => Some(png.as_ref().clone()),
+            Err(why) => {
+                tracing::debug!(target: "fub_host::rich", %why, "nessuna resa dell'immagine");
+                None
+            }
+        }
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = bytes;
+        None
+    }
+}
+
 /// I byte del pacchetto di `doc`: `None` quando sono quelli del file (un
 /// `.docx`), la conversione per gli altri formati. Nessuna prova si ricorda.
 pub(crate) fn package_bytes(

@@ -84,3 +84,12 @@ export async function readDocumentFont(
   const bytes = await invoke<ArrayBuffer>("read_document_font", { family, bold, italic });
   return bytes.byteLength > 0 ? new Uint8Array(bytes) : null;
 }
+
+/// Il PNG di un'immagine del documento che la WebView non decodifica (un
+/// TIFF, un EMF o un WMF): i byte dell'immagine vanno all'host come corpo
+/// binario, e `null` quando l'host risponde vuoto (non c'è resa). Un'immagine
+/// oltre il tetto resta il `PluginError` dell'host.
+export async function readDocumentRendition(invoke: TauriInvoke, image: Uint8Array): Promise<Uint8Array | null> {
+  const bytes = await invoke<ArrayBuffer>("read_document_rendition", image);
+  return bytes.byteLength > 0 ? new Uint8Array(bytes) : null;
+}

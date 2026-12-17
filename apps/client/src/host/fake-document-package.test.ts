@@ -3,6 +3,7 @@ import {
   createFakeDocumentPackageState,
   DocumentPackageFailure,
   fakeDocumentPackageApi,
+  fakeRenditionKey,
 } from "./fake-document-package";
 
 async function expectErrorKind(promise: Promise<unknown>, kind: string) {
@@ -48,7 +49,7 @@ describe("host/fake-document-package (Piano 7 T3)", () => {
       lossyParts: ["SmartArt"],
     });
     state.fonts.set("inter|b|r", new Uint8Array([9, 8, 7]));
-    state.renditions.set("a.docx#word/media/img1.emf", new Uint8Array([10, 20]));
+    state.renditions.set(fakeRenditionKey(new Uint8Array([1, 0, 0, 0, 0xab])), new Uint8Array([10, 20]));
 
     const api = fakeDocumentPackageApi(state);
 
@@ -105,6 +106,7 @@ describe("host/fake-document-package (Piano 7 T3)", () => {
     // Assets: font & rendition
     expect(Array.from((await api.readFont("Inter", true, false)) ?? [])).toEqual([9, 8, 7]);
     expect(await api.readFont("Missing", false, false)).toBeNull();
-    expect(Array.from((await api.readRendition("a.docx", "open-1", "word/media/img1.emf")) ?? [])).toEqual([10, 20]);
+    expect(Array.from((await api.readRendition(new Uint8Array([1, 0, 0, 0, 0xab]))) ?? [])).toEqual([10, 20]);
+    expect(await api.readRendition(new Uint8Array([1, 0, 0, 0]))).toBeNull();
   });
 });

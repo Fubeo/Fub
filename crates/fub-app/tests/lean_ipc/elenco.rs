@@ -240,6 +240,7 @@ pub(super) const ALLOWLIST: &[(&str, Why)] = &[
     // dell'editor Word, T22): la finestra non legge le cartelle dei
     // caratteri, e l'host cerca per nome, mai per percorso.
     ("read_document_font", Why::AppSurface),
+    ("read_document_rendition", Why::AppSurface),
     // Qui stavano `list_trash` e `propose_free_name`, ed erano due righe
     // legittime: due capacità del contratto affacciate alla shell. Se ne sono
     // andate col pannello cestino, che dal §1.2 è un `ViewProvider` e le chiede

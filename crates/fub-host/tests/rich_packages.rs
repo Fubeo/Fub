@@ -451,3 +451,60 @@ fn i_caratteri_del_sistema_si_chiedono_per_nome() {
         }
     }
 }
+
+/// Un TIFF di un pixel grigio, non compresso, scritto a mano: intestazione,
+/// una IFD di nove voci, il pixel.
+fn tiff_one_gray_pixel(gray: u8) -> Vec<u8> {
+    let entries: [(u16, u16, u32); 9] = [
+        (256, 3, 1),   // larghezza
+        (257, 3, 1),   // altezza
+        (258, 3, 8),   // bit per campione
+        (259, 3, 1),   // nessuna compressione
+        (262, 3, 1),   // nero è zero
+        (273, 4, 122), // dove sta il pixel: 8 + 2 + 9 × 12 + 4
+        (277, 3, 1),   // un campione per pixel
+        (278, 3, 1),   // righe per striscia
+        (279, 4, 1),   // byte della striscia
+    ];
+    let mut out = b"II*\0".to_vec();
+    out.extend_from_slice(&8u32.to_le_bytes());
+    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    for (tag, kind, value) in entries {
+        out.extend_from_slice(&tag.to_le_bytes());
+        out.extend_from_slice(&kind.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        if kind == 3 {
+            out.extend_from_slice(&(value as u16).to_le_bytes());
+            out.extend_from_slice(&[0, 0]);
+        } else {
+            out.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    out.extend_from_slice(&0u32.to_le_bytes());
+    assert_eq!(out.len(), 122);
+    out.push(gray);
+    out
+}
+
+#[test]
+fn un_immagine_tiff_ha_la_sua_resa_in_png() {
+    let vault = Vault::with(&[]);
+    let png = vault
+        .host
+        .read_document_rendition(&tiff_one_gray_pixel(200))
+        .expect("una resa");
+    assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    // La seconda volta la stessa resa, dalla memoria.
+    assert_eq!(
+        vault
+            .host
+            .read_document_rendition(&tiff_one_gray_pixel(200)),
+        Some(png)
+    );
+    // Un PNG, testo, un TIFF troncato: niente resa, e non è un errore.
+    let mut broken = tiff_one_gray_pixel(9);
+    broken.truncate(40);
+    for bytes in [&b"\x89PNG\r\n\x1a\n"[..], b"ciao", &broken] {
+        assert_eq!(vault.host.read_document_rendition(bytes), None);
+    }
+}
