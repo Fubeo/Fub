@@ -555,7 +555,7 @@ Dal prototipo: nessuno
 Casi limite: il file cambiato sul disco fra lettura e scrittura (`conflict`); il file rinominato o cancellato; la cassaforte chiusa a metà; un'intestazione mancante, troppo lunga o non JSON; un corpo vuoto; due scritture in volo per lo stesso documento (la seconda aspetta la prima o riceve `conflict`, mai un innesto su una base vecchia); un .odt che il codec non sa scrivere senza perdite (`lossy`); permessi della finestra visore (`viewer.json`: niente scrittura).
 Fatto quando: test di `fub-app` per i due comandi (lettura, scrittura, ogni errore tipato, permessi); **i test di giro** in un vault temporaneo: un .docx del corpus letto con `read_document_package` → riscritto con `write_document_package` e la `base` giusta → riletto: `read_document` dà lo stesso testo e le parti non toccate sono uguali byte per byte; lo stesso per un .odt (il codec di Fub conserva i byte); un .rtf letto (convertito in .docx) → scritto con `create: true` come `<nome>.docx` → riletto: stesso testo del .rtf, e il .rtf sul disco intatto; una scrittura con una `base` vecchia → `conflict` e il file sul disco uguale a prima; una scrittura che fallisce a metà (cartella di sola lettura) → il file di prima intatto; `lean_ipc` e `ipc_permissions` verdi; test TS di `host/ipc.ts` e del finto; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR — ramo `feat/comandi-pacchetto`, sopra `feat/innesto-esteso`
+Stato: [x] fatto — in `main` con #768 e #769
 
 ## T17 · Il worker, il protocollo e il worker finto
 
@@ -575,7 +575,7 @@ Dal prototipo: nessuno
 Casi limite: compilazione lenta (la prima volta ~250 ms: il client dice «sto preparando» dopo 150 ms); due documenti aperti insieme; un `cmd` dopo `close`; una risposta che arriva dopo lo smontaggio; il `.wasm` che non si scarica (errore tipato con nuovo tentativo); memoria del worker (un documento chiuso libera il suo handle).
 Fatto quando: i test del protocollo e del client col worker finto verdi (ordine, sequenze vecchie scartate, morte del worker, smontaggio senza ascoltatori); `worker-core.test.ts` verde col modulo vero (compreso il giro: la serializzazione riaperta dal modulo dà lo stesso testo); `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — ramo `feat/worker-docx`: plugin del motore, worker, protocollo col ponte, client, worker finto, prove col modulo vero (Registro del 17/12)
+Stato: [x] fatto — in `main` con #770
 
 ## T18 · Le bozze del pacchetto
 
@@ -593,7 +593,7 @@ Dal prototipo: nessuno
 Casi limite: bozza più nuova del file sul disco e bozza più vecchia (decide la sessione, T21: qui si danno `base` e `at`); base64 corrotto (`unreadable_package`, bozza spostata a parte, mai cancellata); disco pieno (errore tipato, la bozza di prima resta); due finestre sullo stesso documento; bozza v4 di un documento che non si apre più.
 Fatto quando: test di `fub-app` per i due comandi; **i test di giro** in un vault temporaneo: `save_document_draft` coi byte di un .docx del corpus → `read_document_draft_package` → stessi byte, stessa `base`, stesso `at`; due bozze di fila → si legge l'ultima; una bozza oltre il tetto → `too_large` e la bozza di prima intatta; una bozza con una `v` sconosciuta → spostata a parte con `~recovery`, mai cancellata; test della migrazione su una bozza v4 vera (presa dalle fixture di oggi); `lean_ipc` e `ipc_permissions` verdi; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR (Editor Word: le bozze del pacchetto, ramo `feat/bozze-pacchetto`) — i due comandi, `DraftPort::set_aside` nel kernel, la conversione delle bozze della proiezione (`.docx` e `.odt`), il trasporto del client; verdi sul PC Debian nextest, clippy, tsc e i test di `src/host`
+Stato: [x] fatto — in `main` con #773
 
 ## T19 · Il pittore delle pagine
 
@@ -613,7 +613,7 @@ Dal prototipo: `PLAN-ui/src/docx-paint.js` (dxPaint, dxLineText, dxItemPaint, dx
 Casi limite: un carattere che non arriva mai (si dipinge col ripiego del motore, nessuna attesa infinita); zoom 10% e 500%; schermo con densità 1, 1,5, 2; una pagina più grande del tetto (più tasselli); immagine rotta (cornice); 2000 tratti d'inchiostro su una pagina (`MAX_INK_PER_PAGE`); il tema scuro (la carta resta carta: la notte la decide T28).
 Fatto quando: test del pittore con una tela finta (ogni elemento della lista va nella chiamata giusta, nell'ordine), del broker (ordine documento → gemello → sistema, una sola nuova impaginazione) e di `faces.ts`; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR — il pittore (lettere, inchiostro, immagini, tasselli) nel ramo `feat/pittore-docx` (#771); i caratteri (mediatore, sistema, byte delle facce, `relayout`) nel ramo `feat/caratteri-docx` (#772), sopra il pittore
+Stato: [x] fatto — in `main` con #771
 
 ## T20 · I documenti di prova e il finto host del banco
 
@@ -640,7 +640,7 @@ Dal prototipo: i documenti d'esempio di `PLAN-ui/src/docx-model.js` (contenuto, 
 Casi limite: `rotto.docx` fallisce l'apertura con errore tipato, mai un crash del finto; `write_document_package` su `vecchio.rtf` (`readonly: true`) rifiutato con errore tipato; `write_document_package` con `expectedRevision` vecchia (conflitto tipato); `lunga.docx` (48 pagine) caricato interamente senza troncamento; byte che cambiano dopo un aggiornamento del codec (si rigenerano con `UPDATE_CORPUS=1` e si annota nel rapporto).
 Fatto quando: `cargo test -p fub-format-rich --test corpus_banco` verde e fallisce se si altera un byte di un file del corpus; `npx vitest run bench/fake-ipc-documenti.test.ts` verifica meta, lettura byte, scrittura/revisione, conflitto e rifiuto su `rotto.docx` e `vecchio.rtf` per tutti e 9 i documenti; `scripts/check.sh --rapido` verde. Nessuna scrittura dell'app su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR (Editor Word: i documenti del banco, ramo `test/corpus-banco-documenti`) — i nove documenti, le conversioni e i metadati dell'host generati dal test; il finto del banco con `?documento=<nome>`; verdi sul PC Debian il confronto byte per byte, clippy, tsc, i test del finto e una sonda nel banco vero
+Stato: [x] fatto — in `main` con #774
 
 ## T21 · La sessione e il montaggio dietro una bandiera
 
