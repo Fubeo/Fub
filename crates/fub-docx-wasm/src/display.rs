@@ -39,14 +39,29 @@ pub fn push_draws(draws: &[Draw], out: &mut Vec<Value>, skipped: &mut usize) {
 
 fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
     match d {
-        Draw::Glyphs { face, size, glyphs, color, alpha, text, ranges, synth_bold, synth_italic, x_scale, .. } => {
+        Draw::Glyphs {
+            face,
+            size,
+            glyphs,
+            color,
+            alpha,
+            text,
+            ranges,
+            synth_bold,
+            synth_italic,
+            x_scale,
+            ..
+        } => {
             // `FaceRef` dà la faccia per `Deref`.
             let (family, weight, italic) = (&face.family, face.weight, face.italic);
             let cl: Vec<Value> = glyphs
                 .iter()
                 .enumerate()
                 .map(|(i, g)| {
-                    let s = ranges.get(i).and_then(|r| text.get(r.clone())).unwrap_or("");
+                    let s = ranges
+                        .get(i)
+                        .and_then(|r| text.get(r.clone()))
+                        .unwrap_or("");
                     json!([g.1, g.2, s])
                 })
                 .collect();
@@ -62,18 +77,45 @@ fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
             }
             out.push(v);
         }
-        Draw::Fill { rect, color, alpha, .. } => out.push(json!({"k": "f", "r": [rect.x, rect.y, rect.w, rect.h], "c": hex(color), "a": alpha})),
-        Draw::Line { x0, y0, x1, y1, width, color, alpha, .. } => {
-            out.push(json!({"k": "l", "p": [x0, y0, x1, y1], "w": width, "c": hex(color), "a": alpha}))
-        }
-        Draw::Ink { pts, color, width, alpha } => {
+        Draw::Fill {
+            rect, color, alpha, ..
+        } => out.push(
+            json!({"k": "f", "r": [rect.x, rect.y, rect.w, rect.h], "c": hex(color), "a": alpha}),
+        ),
+        Draw::Line {
+            x0,
+            y0,
+            x1,
+            y1,
+            width,
+            color,
+            alpha,
+            ..
+        } => out.push(
+            json!({"k": "l", "p": [x0, y0, x1, y1], "w": width, "c": hex(color), "a": alpha}),
+        ),
+        Draw::Ink {
+            pts,
+            color,
+            width,
+            alpha,
+        } => {
             let p: Vec<[f32; 2]> = pts.iter().map(|&(x, y)| [x, y]).collect();
             out.push(json!({"k": "i", "p": p, "w": width, "c": hex(color), "a": alpha}))
         }
-        Draw::Image { rect, media, .. } => out.push(json!({"k": "m", "r": [rect.x, rect.y, rect.w, rect.h], "m": media})),
+        Draw::Image { rect, media, .. } => {
+            out.push(json!({"k": "m", "r": [rect.x, rect.y, rect.w, rect.h], "m": media}))
+        }
         Draw::Figure { draws, .. } => push_draws(draws, out, skipped),
-        Draw::Turned { x, y, turn, items } => group(Draw::turn_matrix(*turn, *x, *y), items, out, skipped),
-        Draw::Rotated { cx, cy, spin, items } => group(spin.matrix(*cx, *cy), items, out, skipped),
+        Draw::Turned { x, y, turn, items } => {
+            group(Draw::turn_matrix(*turn, *x, *y), items, out, skipped)
+        }
+        Draw::Rotated {
+            cx,
+            cy,
+            spin,
+            items,
+        } => group(spin.matrix(*cx, *cy), items, out, skipped),
         Draw::Clip { rect, items } => {
             let mut inner = Vec::new();
             push_draws(items, &mut inner, skipped);

@@ -36,7 +36,14 @@ thread_local! {
 const FAILED: i32 = -1;
 
 fn with_bridge<R>(work: impl FnOnce(&mut Bridge) -> R) -> Option<R> {
-    BRIDGE.try_with(|cell| cell.try_borrow_mut().ok().map(|mut bridge| work(&mut bridge))).ok().flatten()
+    BRIDGE
+        .try_with(|cell| {
+            cell.try_borrow_mut()
+                .ok()
+                .map(|mut bridge| work(&mut bridge))
+        })
+        .ok()
+        .flatten()
 }
 
 impl Bridge {
@@ -66,10 +73,16 @@ unsafe fn input<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], Failure> {
         return Ok(&[]);
     }
     if len > MAX_INPUT_BYTES {
-        return Err(Failure::new("limit", format!("the input exceeds the {MAX_INPUT_BYTES}-byte limit")));
+        return Err(Failure::new(
+            "limit",
+            format!("the input exceeds the {MAX_INPUT_BYTES}-byte limit"),
+        ));
     }
     if ptr.is_null() {
-        return Err(Failure::new("request", "null input pointer with a non-zero length"));
+        return Err(Failure::new(
+            "request",
+            "null input pointer with a non-zero length",
+        ));
     }
     // SAFETY: `ptr` non è nullo, `len` è fra 1 e `MAX_INPUT_BYTES` (sotto
     // `isize::MAX`) e il chiamante garantisce che i byte siano leggibili,
@@ -129,7 +142,9 @@ pub unsafe extern "C" fn fub_add_font(ptr: *const u8, len: usize) -> i32 {
     // SAFETY: il contratto di `input` è quello di questa funzione.
     let bytes = unsafe { input(ptr, len) };
     with_bridge(|b| {
-        let outcome = bytes.and_then(|bytes| b.docs.add_font(bytes)).map(String::into_bytes);
+        let outcome = bytes
+            .and_then(|bytes| b.docs.add_font(bytes))
+            .map(String::into_bytes);
         b.answer(outcome)
     })
     .unwrap_or(FAILED)
@@ -142,20 +157,27 @@ pub unsafe extern "C" fn fub_add_font(ptr: *const u8, len: usize) -> i32 {
 ///
 /// Le due coppie come in [`fub_add_font`].
 #[no_mangle]
-pub unsafe extern "C" fn fub_open(ptr: *const u8, len: usize, opts_ptr: *const u8, opts_len: usize) -> u32 {
+pub unsafe extern "C" fn fub_open(
+    ptr: *const u8,
+    len: usize,
+    opts_ptr: *const u8,
+    opts_len: usize,
+) -> u32 {
     // SAFETY: il contratto di `input` è quello di questa funzione, per tutte e
     // due le coppie.
     let (package, options) = unsafe { (input(ptr, len), input(opts_ptr, opts_len)) };
-    with_bridge(|b| match package.and_then(|p| options.and_then(|o| b.docs.open(p, o))) {
-        Ok((handle, answer)) => {
-            b.out = answer.into_bytes();
-            handle
-        }
-        Err(failure) => {
-            b.out = failure.to_json().into_bytes();
-            0
-        }
-    })
+    with_bridge(
+        |b| match package.and_then(|p| options.and_then(|o| b.docs.open(p, o))) {
+            Ok((handle, answer)) => {
+                b.out = answer.into_bytes();
+                handle
+            }
+            Err(failure) => {
+                b.out = failure.to_json().into_bytes();
+                0
+            }
+        },
+    )
     .unwrap_or(0)
 }
 
@@ -169,7 +191,9 @@ pub unsafe extern "C" fn fub_cmd(handle: Handle, ptr: *const u8, len: usize) -> 
     // SAFETY: il contratto di `input` è quello di questa funzione.
     let req = unsafe { input(ptr, len) };
     with_bridge(|b| {
-        let outcome = req.and_then(|req| b.docs.command(handle, req)).map(String::into_bytes);
+        let outcome = req
+            .and_then(|req| b.docs.command(handle, req))
+            .map(String::into_bytes);
         b.answer(outcome)
     })
     .unwrap_or(FAILED)
@@ -179,7 +203,10 @@ pub unsafe extern "C" fn fub_cmd(handle: Handle, ptr: *const u8, len: usize) -> 
 #[no_mangle]
 pub extern "C" fn fub_display(handle: Handle, page: u32) -> i32 {
     with_bridge(|b| {
-        let outcome = b.docs.display(handle, page as usize).map(String::into_bytes);
+        let outcome = b
+            .docs
+            .display(handle, page as usize)
+            .map(String::into_bytes);
         b.answer(outcome)
     })
     .unwrap_or(FAILED)
@@ -189,7 +216,10 @@ pub extern "C" fn fub_display(handle: Handle, page: u32) -> i32 {
 #[no_mangle]
 pub extern "C" fn fub_hit(handle: Handle, page: u32, x: f32, y: f32) -> i32 {
     with_bridge(|b| {
-        let outcome = b.docs.hit(handle, page as usize, x, y).map(String::into_bytes);
+        let outcome = b
+            .docs
+            .hit(handle, page as usize, x, y)
+            .map(String::into_bytes);
         b.answer(outcome)
     })
     .unwrap_or(FAILED)
@@ -225,7 +255,10 @@ pub extern "C" fn fub_page_count(handle: Handle) -> i32 {
 #[no_mangle]
 pub extern "C" fn fub_page_size(handle: Handle, page: u32) -> i32 {
     with_bridge(|b| {
-        let outcome = b.docs.page_size(handle, page as usize).map(String::into_bytes);
+        let outcome = b
+            .docs
+            .page_size(handle, page as usize)
+            .map(String::into_bytes);
         b.answer(outcome)
     })
     .unwrap_or(FAILED)

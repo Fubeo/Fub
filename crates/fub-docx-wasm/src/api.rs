@@ -57,7 +57,10 @@ pub struct Failure {
 
 impl Failure {
     pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self { code, message: message.into() }
+        Self {
+            code,
+            message: message.into(),
+        }
     }
 
     fn handle(handle: Handle) -> Self {
@@ -155,7 +158,9 @@ impl Doc {
 
     fn caret(&mut self, layout: &DocLayout) -> Value {
         match layout.caret(&self.session.sel.focus) {
-            Some(c) => json!({"page": c.page, "x": c.x, "top": c.top, "height": c.height, "width": c.width}),
+            Some(c) => {
+                json!({"page": c.page, "x": c.x, "top": c.top, "height": c.height, "width": c.width})
+            }
             None => Value::Null,
         }
     }
@@ -174,11 +179,16 @@ fn request<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, Failure> {
 
 impl Docs {
     pub fn new() -> Self {
-        Self { docs: BTreeMap::new(), next: 1 }
+        Self {
+            docs: BTreeMap::new(),
+            next: 1,
+        }
     }
 
     fn doc(&mut self, handle: Handle) -> Result<&mut Doc, Failure> {
-        self.docs.get_mut(&handle).ok_or_else(|| Failure::handle(handle))
+        self.docs
+            .get_mut(&handle)
+            .ok_or_else(|| Failure::handle(handle))
     }
 
     /// Aggiunge un carattere (i byte di un TTF, OTF o di una collezione):
@@ -194,9 +204,16 @@ impl Docs {
     /// Apre un pacchetto `.docx` e lo impagina: `(handle, {"pages"})`.
     /// `options` è JSON ([`OpenOptions`]) o vuoto.
     pub fn open(&mut self, package: &[u8], options: &[u8]) -> Result<(Handle, String), Failure> {
-        let options: OpenOptions = if options.is_empty() { OpenOptions::default() } else { request(options)? };
+        let options: OpenOptions = if options.is_empty() {
+            OpenOptions::default()
+        } else {
+            request(options)?
+        };
         if self.docs.len() >= MAX_DOCUMENTS {
-            return Err(Failure::new("limit", format!("at most {MAX_DOCUMENTS} documents are open together")));
+            return Err(Failure::new(
+                "limit",
+                format!("at most {MAX_DOCUMENTS} documents are open together"),
+            ));
         }
         if package.is_empty() {
             return Err(Failure::new("unreadable", "empty package"));
@@ -207,7 +224,8 @@ impl Docs {
         if let Some(now) = options.now_ms {
             wordcraft_engine::set_host_clock(now, options.offset_secs.unwrap_or(0));
         }
-        let doc = wordcraft_engine::io::open_bytes("documento.docx", package).map_err(|e| Failure::new("unreadable", e))?;
+        let doc = wordcraft_engine::io::open_bytes("documento.docx", package)
+            .map_err(|e| Failure::new("unreadable", e))?;
         let mut session = Session::new(doc);
         if let Some(author) = options.author {
             session.author = author;
@@ -220,9 +238,22 @@ impl Docs {
         }
         let pages = session.layout().pages.len();
         let handle = self.next;
-        self.next = self.next.checked_add(1).ok_or_else(|| Failure::new("limit", "no handles left"))?;
-        self.docs.insert(handle, Doc { session, revision: 0, known: VecDeque::new() });
-        Ok((handle, json!({ "handle": handle, "pages": pages }).to_string()))
+        self.next = self
+            .next
+            .checked_add(1)
+            .ok_or_else(|| Failure::new("limit", "no handles left"))?;
+        self.docs.insert(
+            handle,
+            Doc {
+                session,
+                revision: 0,
+                known: VecDeque::new(),
+            },
+        );
+        Ok((
+            handle,
+            json!({ "handle": handle, "pages": pages }).to_string(),
+        ))
     }
 
     /// Esegue un comando: `{"result", "pages", "dirty", "sel", "caret",
@@ -230,14 +261,24 @@ impl Docs {
     pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CommandRequest = request(request_bytes)?;
         if !commands::allowed(&req.id) {
-            return Err(Failure::new("command", format!("`{}` is not a command of the bridge", req.id)));
+            return Err(Failure::new(
+                "command",
+                format!("`{}` is not a command of the bridge", req.id),
+            ));
         }
         let doc = self.doc(handle)?;
         if let Some(sel) = req.sel {
             let d = &doc.session.doc;
-            doc.session.sel = Selection { anchor: d.clamp(&sel.anchor), focus: d.clamp(&sel.focus) };
+            doc.session.sel = Selection {
+                anchor: d.clamp(&sel.anchor),
+                focus: d.clamp(&sel.focus),
+            };
         }
-        let params = if req.params.is_null() { json!({}) } else { req.params };
+        let params = if req.params.is_null() {
+            json!({})
+        } else {
+            req.params
+        };
         let before = doc.session.layout();
         let depth = doc.session.undo_depth();
         let result = doc.session.run(&req.id, &params)?;
@@ -245,12 +286,20 @@ impl Docs {
         // passo di annullamento) ma cambiano il documento: si riconoscono
         // dalla profondità dell'annullamento, che spostano. Annulla senza
         // niente da annullare non la sposta, e la revisione resta.
-        let mutates = doc.session.registry.get(&req.id).is_some_and(|spec| spec.mutates);
+        let mutates = doc
+            .session
+            .registry
+            .get(&req.id)
+            .is_some_and(|spec| spec.mutates);
         if mutates || doc.session.undo_depth() != depth {
             doc.revision += 1;
         }
         let after = doc.session.layout();
-        let dirty = if Arc::ptr_eq(&before, &after) { Vec::new() } else { doc.refresh(&after) };
+        let dirty = if Arc::ptr_eq(&before, &after) {
+            Vec::new()
+        } else {
+            doc.refresh(&after)
+        };
         let caret = doc.caret(&after);
         Ok(json!({
             "result": result,
@@ -307,7 +356,8 @@ impl Docs {
     /// nell'originale (ADR 0255, punto 2): qui non si scrive niente.
     pub fn serialize(&mut self, handle: Handle) -> Result<Vec<u8>, Failure> {
         let doc = self.doc(handle)?;
-        wordcraft_engine::io::save_bytes("documento.docx", &doc.session.doc).map_err(|e| Failure::new("failed", e))
+        wordcraft_engine::io::save_bytes("documento.docx", &doc.session.doc)
+            .map_err(|e| Failure::new("failed", e))
     }
 
     /// I caratteri che il documento chiede e che mancano: `{"fonts": [{"font",
@@ -325,6 +375,9 @@ impl Docs {
 
     /// Chiude il documento. Un handle già chiuso risponde `handle`.
     pub fn close(&mut self, handle: Handle) -> Result<(), Failure> {
-        self.docs.remove(&handle).map(|_| ()).ok_or_else(|| Failure::handle(handle))
+        self.docs
+            .remove(&handle)
+            .map(|_| ())
+            .ok_or_else(|| Failure::handle(handle))
     }
 }
