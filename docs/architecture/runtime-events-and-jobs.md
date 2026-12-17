@@ -267,11 +267,8 @@ il testo, quindi non aspetta la scrittura del file che deve coprire (#485).
   bozza scritta durante il salvataggio porta la revisione che produrrà
   (`saving`, SHA-256 come `Revision::of`), base se il file ce l'ha
   (`Drafts::base_on_disk`); una bozza con un altro testo si riscrive prima del
-  file, col testo più nuovo che la sessione conosce: quello che una superficie
-  tiene, o, se più superfici tengono testo, il buffer dopo averle registrate,
-  mai il testo del salvataggio, più vecchio (al recupero sarebbe uguale al file
-  e il testo tenuto si perderebbe). Al recupero `withoutSuperseded` scarta la bozza uguale al file byte
-  per byte (non con una lettura fallita o una sessione aperta).
+  file, col testo più nuovo della sessione (con più superfici, il buffer che le contiene). Al
+  recupero `withoutSuperseded` scarta la bozza uguale al file byte per byte (non con una lettura fallita o una sessione aperta).
 - **Bozza di un documento non aperto.** La sessione che nasce da una bozza
   sa che file salva prima del primo salvataggio: `rejoin` la descrive con la
   sorgente che `withoutSuperseded` ha già letto, e se manca la legge il

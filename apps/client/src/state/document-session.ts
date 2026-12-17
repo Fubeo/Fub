@@ -1000,25 +1000,16 @@ export class DocumentSession implements DraftBuffer {
    * invece, al recupero è uguale al file (e si toglie), o discende da lui.
    *
    * Solo se una bozza c'è e ha un altro testo: senza bozza non c'è niente che
-   * possa tornare, e il salvataggio non paga un giro in più. Il testo è quello
-   * della bozza di adesso (una superficie può tenere testo oltre il buffer),
-   * mai uno più corto: più superfici col loro testo si registrano prima, come
-   * in `#writeDraft`, e la bozza è il buffer che le contiene, non il testo del
-   * salvataggio (più vecchio: al recupero sarebbe uguale al file, e il testo
-   * tenuto si perderebbe). Una bozza che non si scrive non ferma il
-   * salvataggio.
+   * possa tornare. Il testo è quello della bozza dopo che le altre superfici
+   * hanno registrato il loro (come in `#writeDraft`), mai quello del
+   * salvataggio, più vecchio. Una bozza che non si scrive non ferma il salvataggio.
    */
   #draftBeforeWrite(id: string, base: WriteBase, saving: InFlightWrite): Promise<void> | null {
-    // Nessuna bozza scritta né in partenza: la scrittura parte subito, senza
-    // passare dalla coda delle bozze (né da un giro di microtask).
+    // Né bozza scritta né in partenza: si scrive subito, senza coda né microtask.
     if (this.#storedDraft === null && this.#draftWork === undefined) return null;
     return this.#draftQueue.enqueue(async () => {
+      if (this.#holders().length > 1) await this.settled();
       if (!this.#isOpen() || this.#id !== id || this.#storedDraft === null) return;
-      if (this.#holders().length > 1) {
-        const held = this.settled();
-        if (held) await held;
-        if (!this.#isOpen() || this.#id !== id || this.#storedDraft === null) return;
-      }
       const draft = this.#draftText() ?? this.#state.text;
       if (draft === this.#storedDraft) return;
       try {
