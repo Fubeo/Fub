@@ -83,6 +83,10 @@ Le patch di `patches/`, una per ragione:
   dietro la feature `bundled`. Il piano voleva le parti escluse dietro una
   feature `native`: non si può, perché anche spenta chiederebbe di copiare
   `render` e `pdf`.
+- `0005-estensioni-delle-forme`: il modello di WordCraft ha lo stesso
+  `ShapeExtra::extensions` di craft-wordmodel (patch `0011` di craft-libs),
+  perché `model_bridge` porti da un modello all'altro le estensioni delle
+  proprietà di una forma che nessuno dei due legge.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

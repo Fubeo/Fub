@@ -214,6 +214,7 @@ impl Writer<'_> {
             }
         }
         effect_list(w, effects);
+        kept_extensions(w, &extra.extensions);
         w.close("wps:spPr");
         // Its text, within the same bounds layout shows boxes inside boxes with. A box linked
         // from another (Create Link) shows the rest of that box's text: it names the chain and
@@ -395,6 +396,19 @@ pub(super) fn shape_name(kind: ShapeKind, freeform: Option<&craft_wordmodel::fre
         (Some(tool), None) => format!("Ink {} {id}", ink_name(tool)),
         (None, _) => format!("Shape {id}"),
     }
+}
+
+/// Fub: the extensions a shape keeps for other programs, as they were read, in an `a:extLst`
+/// (last in `CT_ShapeProperties`). Nothing when there are none. Added in Fub's vendored copy.
+fn kept_extensions(w: &mut W, list: &[craft_wordmodel::connector::KeptExtension]) {
+    if list.is_empty() {
+        return;
+    }
+    w.open("a:extLst", &[]);
+    for e in list {
+        w.raw(&e.xml);
+    }
+    w.close("a:extLst");
 }
 
 /// A freeform's geometry as DrawingML custom geometry (`a:custGeom`): each path in EMUs of its
