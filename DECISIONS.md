@@ -3626,3 +3626,20 @@ La più recente in cima: data · piano · decisione · perché.
   dopo la riapertura, il numero di pagine, nessuna parte persa e l'immagine
   identica; l'innesto del pacchetto scritto da WordCraft resta provato in
   `crates/fub-format-rich/tests/`.
+- **Il catalogo dei caratteri dell'host è quello del processo** (2026-12-17,
+  T22). `SystemFonts::new` cerca in `FontDb::global()`, lo stesso catalogo
+  che le rese delle immagini EMF e WMF usano per il loro testo: le cartelle
+  dei caratteri si scorrono una volta sola. Le prove tengono un catalogo
+  loro, su cartelle temporanee.
+- **Una libreria doppia in più, chiesta al manutentore** (2026-12-17, T22,
+  piano contro codice). Con `wordcraft-fonts` nell'host (T22 lo chiede, e le
+  rese lo portano con `wordcraft-layout`) l'albero di `fub-app` passa da 54 a
+  55 librerie doppie: `harfrust` 0.15 di WordCraft 0.21 accanto alla 0.13 di
+  VectorCraft, che resta alla 0.13 anche nella 0.26 upstream; fra le due
+  l'interfaccia cambia, quindi nessun motore si allinea senza riscriverne il
+  testo. Nessun'altra doppia si toglie con poco (`tauri-plugin-deep-link` 2.6
+  chiede Tauri 2.12; nessun `hayro` usa `vello_cpu` 0.2; `infer` 0.22 chiede
+  `cfb` 0.14). Cercare i caratteri con `fontdb`, che c'è già, perderebbe i
+  nomi di famiglia di prima («Calibri Light»), il nome completo e PostScript
+  e le cartelle di Flatpak. Il tetto si può solo abbassare, quindi alzarlo a
+  55 lo decide il manutentore; la raccomandazione è alzarlo.
