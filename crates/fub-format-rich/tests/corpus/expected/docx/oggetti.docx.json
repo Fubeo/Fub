@@ -71,8 +71,9 @@
       "reopened": "same"
     },
     "E4": {
-      "error": "locked",
-      "message": "rich document has closed parts: block None"
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
     },
     "E5": "n/a",
     "E6": {
