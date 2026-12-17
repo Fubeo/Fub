@@ -14,7 +14,7 @@ fn ttf(woff2: &[u8]) -> Vec<u8> {
 }
 
 /// Una cartella di caratteri con `files` (nome, byte), e i caratteri di lì.
-fn fonts(files: &[(&str, Vec<u8>)]) -> (tempfile::TempDir, SystemFonts) {
+fn installed(files: &[(&str, Vec<u8>)]) -> (tempfile::TempDir, SystemFonts) {
     let dir = tempfile::tempdir().unwrap();
     let nested = dir.path().join("truetype/plex");
     std::fs::create_dir_all(&nested).unwrap();
@@ -27,7 +27,7 @@ fn fonts(files: &[(&str, Vec<u8>)]) -> (tempfile::TempDir, SystemFonts) {
 
 #[test]
 fn un_carattere_installato_si_trova_per_famiglia_e_stile() {
-    let (_dir, fonts) = fonts(&[
+    let (_dir, fonts) = installed(&[
         ("IBMPlexMono-Regular.ttf", ttf(PLEX)),
         ("IBMPlexMono-Italic.ttf", ttf(PLEX_ITALIC)),
     ]);
@@ -56,7 +56,7 @@ fn un_carattere_installato_si_trova_per_famiglia_e_stile() {
 
 #[test]
 fn una_famiglia_che_non_c_e_non_da_niente() {
-    let (_dir, fonts) = fonts(&[("IBMPlexMono-Regular.ttf", ttf(PLEX))]);
+    let (_dir, fonts) = installed(&[("IBMPlexMono-Regular.ttf", ttf(PLEX))]);
     assert_eq!(fonts.font("Calibri", false, false).unwrap(), None);
     // Nemmeno il ripiego di WordCraft, che non è un carattere del sistema.
     assert_eq!(
@@ -65,7 +65,7 @@ fn una_famiglia_che_non_c_e_non_da_niente() {
             .unwrap(),
         None
     );
-    let (_empty, none) = fonts(&[]);
+    let (_empty, none) = installed(&[]);
     assert_eq!(none.font("IBM Plex Mono", false, false).unwrap(), None);
 }
 
@@ -73,7 +73,7 @@ fn una_famiglia_che_non_c_e_non_da_niente() {
 fn un_file_che_non_si_legge_non_si_da() {
     let mut broken = ttf(PLEX);
     broken.truncate(64);
-    let (_dir, fonts) = fonts(&[
+    let (_dir, fonts) = installed(&[
         ("Rotto.ttf", b"non sono un carattere".to_vec()),
         ("IBMPlexMono-Regular.ttf", broken),
     ]);
@@ -87,9 +87,9 @@ fn un_file_oltre_il_tetto_non_si_da() {
     // stanno per posizione, e il carattere si legge lo stesso.
     let mut large = ttf(HANKEN);
     large.resize(FONT_FILE_MAX_BYTES + 1, 0);
-    let (_dir, fonts) = fonts(&[("HankenGrotesk.ttf", large)]);
+    let (_dir, fonts) = installed(&[("HankenGrotesk.ttf", large)]);
     assert_eq!(fonts.font("Hanken Grotesk", false, false).unwrap(), None);
-    let (_dir, fonts) = fonts(&[("HankenGrotesk.ttf", ttf(HANKEN))]);
+    let (_dir, fonts) = installed(&[("HankenGrotesk.ttf", ttf(HANKEN))]);
     assert!(fonts
         .font("Hanken Grotesk", false, false)
         .unwrap()
@@ -98,7 +98,7 @@ fn un_file_oltre_il_tetto_non_si_da() {
 
 #[test]
 fn un_nome_strano_o_lunghissimo_si_rifiuta() {
-    let (_dir, fonts) = fonts(&[("IBMPlexMono-Regular.ttf", ttf(PLEX))]);
+    let (_dir, fonts) = installed(&[("IBMPlexMono-Regular.ttf", ttf(PLEX))]);
     let long = "a".repeat(FAMILY_MAX_CHARS + 1);
     for family in ["", "   ", "IBM\nPlex", "IBM\u{0}Plex", long.as_str()] {
         assert_eq!(
