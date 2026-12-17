@@ -5,6 +5,7 @@
 // l'indice prima di spuntare.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  askPast,
   mountReminders,
   readReminderList,
   readRung,
@@ -315,6 +316,28 @@ describe("i promemoria già suonati (UX-1802)", () => {
     await opened(port);
     await vi.waitFor(() => expect(dialog()).not.toBeNull());
     expect(rows()).toHaveLength(1);
+  });
+});
+
+describe("i promemoria da mostrare, dietro i nascosti", () => {
+  it("molti nascosti con la stessa chiave non lasciano la pagina vuota: si chiede ancora", async () => {
+    // Sessanta righe della stessa nota, ora e testo, già suonate: una chiave sola.
+    const twins = Array.from({ length: 60 }, (_, i) => ({ ...call, at: 100 + i }));
+    const all = [...twins, send];
+    const ask = vi.fn(async (_until: string, limit: number) => ({ reminders: all.slice(0, limit), more: all.length > limit }));
+    const port = fakePort({ reminders: [], more: false }, { ask });
+    const list = await askPast(port, "2026-11-18 10:00", 50, { rung: new Set([rungKey(call)]), showRung: false });
+    expect(list).toEqual({ reminders: [send], more: false });
+    expect(ask.mock.calls.map(([, limit]) => limit)).toEqual([51, 102]);
+  });
+
+  it("non chiede più del tetto, e allora dice che ce ne sono altri", async () => {
+    const twins = Array.from({ length: 2_000 }, (_, i) => ({ ...call, at: 100 + i }));
+    const ask = vi.fn(async (_until: string, limit: number) => ({ reminders: twins.slice(0, limit), more: twins.length > limit }));
+    const port = fakePort({ reminders: [], more: false }, { ask });
+    const list = await askPast(port, "2026-11-18 10:00", 50, { rung: new Set([rungKey(call)]), showRung: false });
+    expect(list).toEqual({ reminders: [], more: true });
+    expect(Math.max(...ask.mock.calls.map(([, limit]) => limit))).toBe(1_000);
   });
 });
 
