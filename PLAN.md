@@ -640,7 +640,7 @@ Dal prototipo: i documenti d'esempio di `PLAN-ui/src/docx-model.js` (contenuto, 
 Casi limite: `rotto.docx` fallisce l'apertura con errore tipato, mai un crash del finto; `write_document_package` su `vecchio.rtf` (`readonly: true`) rifiutato con errore tipato; `write_document_package` con `expectedRevision` vecchia (conflitto tipato); `lunga.docx` (48 pagine) caricato interamente senza troncamento; byte che cambiano dopo un aggiornamento del codec (si rigenerano con `UPDATE_CORPUS=1` e si annota nel rapporto).
 Fatto quando: `cargo test -p fub-format-rich --test corpus_banco` verde e fallisce se si altera un byte di un file del corpus; `npx vitest run bench/fake-ipc-documenti.test.ts` verifica meta, lettura byte, scrittura/revisione, conflitto e rifiuto su `rotto.docx` e `vecchio.rtf` per tutti e 9 i documenti; `scripts/check.sh --rapido` verde. Nessuna scrittura dell'app su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in PR (Editor Word: i documenti del banco, ramo `test/corpus-banco-documenti`) — i nove documenti, le conversioni e i metadati dell'host generati dal test; il finto del banco con `?documento=<nome>`; verdi sul PC Debian il confronto byte per byte, clippy, tsc, i test del finto e una sonda nel banco vero
 
 ## T21 · La sessione e il montaggio dietro una bandiera
 
