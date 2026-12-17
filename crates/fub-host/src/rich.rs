@@ -356,6 +356,45 @@ pub(crate) fn package_bytes(
     }
 }
 
+/// Se `text` è una bozza dell'editor di prima, una proiezione: senza il
+/// formato Word nella build non lo è mai.
+pub(crate) fn is_projection_draft(text: &str) -> bool {
+    #[cfg(feature = "rich")]
+    {
+        fub_format_rich::migrazione_bozze::is_projection_draft(text)
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = text;
+        false
+    }
+}
+
+/// Il pacchetto `.docx` di una bozza dell'editor di prima (la proiezione
+/// `text`) sui byte `current` del file di adesso; `None` se non si converte
+/// (il file non si legge più, il codec rifiuta la bozza), e il perché va nel
+/// log. Chi chiama tiene la bozza.
+pub(crate) fn draft_package(
+    codec: Codec,
+    doc: &DocId,
+    current: &[u8],
+    text: &str,
+) -> Option<Vec<u8>> {
+    #[cfg(feature = "rich")]
+    {
+        fub_format_rich::migrazione_bozze::draft_package(codec, current, text)
+            .inspect_err(|error| {
+                tracing::warn!(target: "fub.host", doc = %doc.as_str(), ?error, "bozza della proiezione non convertita");
+            })
+            .ok()
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = (doc, current, text);
+        match codec {}
+    }
+}
+
 /// Il salvataggio del pacchetto `package` su `current`, i byte del file alla
 /// revisione su cui il worker ha lavorato. Gli errori che il contratto del
 /// pacchetto nomina escono con la sua forma; gli altri sono dell'host, come

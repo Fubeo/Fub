@@ -99,8 +99,13 @@ describe("host/fake-document-package (Piano 7 T3)", () => {
     await api.saveDraft("a.docx", "6", new Uint8Array([11, 12]));
     const draft = await api.readDraftPackage("a.docx");
     expect(draft?.base).toBe("6");
+    expect(draft?.at).toMatch(/^\d+$/);
     expect(Array.from(draft?.bytes ?? [])).toEqual([11, 12]);
     await expectErrorKind(api.saveDraft("a.docx", "6", new Uint8Array(33)), "too_large");
+    // Lo stesso con il nome che ha sull'api, anche sotto la bozza di testo.
+    const merged = { ...api, saveDraft: () => Promise.reject(new Error("la bozza di testo")) };
+    await merged.saveDocumentDraft("a.docx", "7", new Uint8Array([13]));
+    expect((await api.readDraftPackage("a.docx"))?.base).toBe("7");
 
     // Assets: font & rendition
     expect(Array.from((await api.readFont("Inter", true, false)) ?? [])).toEqual([9, 8, 7]);
