@@ -22,6 +22,8 @@ pub(super) struct Reader {
     pub(super) ansicpg: u16,
     /// The default font (`\deff`), whose charset applies before any `\f`.
     pub(super) deff: i32,
+    /// The document's language (`\deflang`), a Windows language id.
+    pub(super) deflang: Option<u16>,
     /// The document's page (`\paperw`, `\margl`…) and the current section's formatting.
     pub(super) page: PageGeom,
     pub(super) sec: SecFmt,

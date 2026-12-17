@@ -131,6 +131,7 @@
 | il catalogo dei comandi serviti dei fogli | `UPDATE_MIRROR=1 cargo test -p fub-format-xlsx --lib catalogo_servito` |
 | `apps/client/src/editors/grid/funzioni.generated.json` (le funzioni del motore dei fogli e i loro nomi italiani, per il suggerimento accanto a `#NAME?`) | `UPDATE_MIRROR=1 cargo test -p fub-format-xlsx --test ts_funzioni` |
 | il corpus dei documenti ricchi | `cargo run -p fub-format-rich --example genera_corpus` |
+| i documenti del banco dell'editor Word (`crates/fub-format-rich/tests/corpus/banco/`, con `convertiti/` e `meta.json`) | `UPDATE_MIRROR=1 cargo test -p fub-format-rich --test tutti corpus_banco` |
 | le baseline visuali | solo dal runner Linux: `npm run bench:update` |
 | `apps/client/bench/conformita/<prototipo>.json` (gli stili attesi del prototipo) | `git fetch`, poi `node bench/conformita/estrai.mjs <prototipo>` da `apps/client/`; la chiave `_intestazione` nomina ramo, commit e file del prototipo |
 | `vendor/<motore>/` | `node tools/vendor-craft/vendor.mjs <motore> update --rev <sha>` |
