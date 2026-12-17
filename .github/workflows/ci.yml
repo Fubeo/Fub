@@ -215,8 +215,23 @@ jobs:
         run: cargo test -p fub-abi --test dependency_invariant
       - name: il nucleo della lavagna compila per la WebView (wasm32-unknown-unknown)
         run: cargo check -p fub-canvas-core --target wasm32-unknown-unknown --locked
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
       - name: il ponte dei documenti è un modulo WebAssembly che non importa niente
         run: node .github/scripts/check-docx-wasm.mjs
+      # Il worker dei documenti col modulo appena compilato (lo stesso
+      # `target/docx-wasm`): le prove che nel job del client non girano, perché
+      # lì il motore andrebbe compilato un'altra volta.
+      - run: npm ci
+        working-directory: apps/client
+      - name: il worker dei documenti col motore vero
+        working-directory: apps/client
+        env:
+          FUB_DOCX_WASM: "1"
+        run: npx vitest run src/editors/documenti/engine/
       - name: la shell raggiunge il workspace solo dalle porte strette dell'host
         run: node .github/scripts/check-host-workspace-boundary.mjs
       - name: soltanto gli adattatori nominano WordCraft, GridCraft e VectorCraft, nei sorgenti e nei Cargo.toml

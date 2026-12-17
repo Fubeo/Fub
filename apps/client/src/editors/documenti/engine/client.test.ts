@@ -1,62 +1,148 @@
-import { describe, expect, it, vi } from "vitest";
-import { createDocWorkerClient, DocWorkerCallError } from "./client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createDocWorkerClient, DocWorkerCallError, type DocWorkerCrash } from "./client";
 import { createFakeDocWorker, type FakeDocWorker } from "./fake-worker";
+import type { DocSelection } from "./protocol";
 
-describe("editors/documenti/engine/client (Piano 7 T17)", () => {
-  it("esegue comandi in ordine per documento, serializza, rifiuta comandi sconosciuti o dopo close e riavvia dopo crash", async () => {
-    const workers: FakeDocWorker[] = [];
-    const onCrash = vi.fn();
-    const client = createDocWorkerClient(
-      () => {
-        const w = createFakeDocWorker();
-        workers.push(w);
-        return w;
-      },
-      { onCrash },
-    );
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const at = (off: number): DocSelection => ({
+  anchor: { story: "body", path: [0], off },
+  focus: { story: "body", path: [0], off },
+});
 
-    const enc = new TextEncoder();
-    const dec = new TextDecoder();
+function harness(options: Parameters<typeof createDocWorkerClient>[1] = {}, delayMs = 0) {
+  const workers: FakeDocWorker[] = [];
+  const client = createDocWorkerClient(() => {
+    const worker = createFakeDocWorker({ delayMs });
+    workers.push(worker);
+    return worker;
+  }, options);
+  return { client, workers };
+}
 
-    // Due documenti aperti insieme
+async function code(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(DocWorkerCallError);
+    return (error as DocWorkerCallError).code;
+  }
+  throw new Error("expected a failure");
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("il client del worker dei documenti", () => {
+  it("tiene in ordine i comandi di un documento e due documenti insieme", async () => {
+    const { client } = harness();
     const d1 = await client.open(enc.encode("Ciao"));
     const d2 = await client.open(enc.encode("Altro"));
     expect(d1.pageCount).toBe(2);
     expect(d2.docId).not.toBe(d1.docId);
 
-    // Comandi in coda ordinata sullo stesso documento
-    const p1 = client.cmd(d1.docId, "p1", { anchor: 4, head: 4 }, "edit.insertText", " ");
-    const p2 = client.cmd(d1.docId, "p1", { anchor: 5, head: 5 }, "edit.insertText", "Fub");
-    await Promise.all([p1, p2]);
+    // Partono insieme, arrivano nell'ordine in cui sono partiti.
+    const first = client.cmd(d1.docId, at(4), "text.insert", { text: " " });
+    const second = client.cmd(d1.docId, at(5), "text.insert", { text: "Fub" });
+    const other = client.cmd(d2.docId, null, "caret.docEnd");
+    expect((await first).revision).toBe(1);
+    expect((await second).revision).toBe(2);
+    expect((await other).revision).toBe(0);
 
-    const saved = await client.serialize(d1.docId);
-    expect(dec.decode(saved.bytes)).toBe("Ciao Fub");
-
-    const list = await client.display(d1.docId, 0);
-    expect(list.ops[0]?.text).toBe("Ciao Fub");
-
-    // Comando sconosciuto -> errore tipato
-    await expect(
-      client.cmd(d1.docId, "p1", { anchor: 0, head: 0 }, "non.esiste"),
-    ).rejects.toMatchObject({ code: "unknown_command" });
-
-    // Chiude d1 -> un cmd dopo close dà errore tipato "closed"
-    expect(await client.close(d1.docId)).toBe(true);
-    await expect(
-      client.cmd(d1.docId, "p1", { anchor: 0, head: 0 }, "format.bold"),
-    ).rejects.toBeInstanceOf(DocWorkerCallError);
-
-    // Crash del worker -> emette onCrash e alla chiamata seguente riparte un worker nuovo
-    expect(client.generation()).toBe(1);
-    workers[0]!.simulateCrash("out of memory");
-    expect(onCrash).toHaveBeenCalledTimes(1);
-
-    const d3 = await client.open(enc.encode("Nuovo"));
-    expect(client.generation()).toBe(2);
-    expect(d3.pageCount).toBe(2);
-
-    // Smontaggio pulito
+    expect(dec.decode((await client.serialize(d1.docId)).bytes)).toBe("Ciao Fub");
+    expect(dec.decode((await client.serialize(d2.docId)).bytes)).toBe("Altro");
+    const page = await client.display(d1.docId, 0);
+    expect(page.revision).toBe(2);
+    expect(page.list.d).toHaveLength(1);
     client.dispose();
-    await expect(client.open(enc.encode("Dopo"))).rejects.toMatchObject({ code: "closed" });
+  });
+
+  it("dà gli errori del ponte con la loro parola", async () => {
+    const { client } = harness();
+    const doc = await client.open(enc.encode("Ciao"));
+    expect(await code(client.cmd(doc.docId, null, "non.esiste"))).toBe("command");
+    expect(await code(client.display(doc.docId, 5))).toBe("page");
+    await client.close(doc.docId);
+    // Dopo la chiusura il documento non c'è più, e la chiamata non parte.
+    expect(await code(client.cmd(doc.docId, null, "format.bold"))).toBe("handle");
+    expect(await code(client.display(999, 0))).toBe("handle");
+    client.dispose();
+  });
+
+  it("una trappola del modulo è una caduta: lo dice e alla chiamata dopo parte un worker nuovo", async () => {
+    const crashes: DocWorkerCrash[] = [];
+    const { client, workers } = harness({ onCrash: (crash) => crashes.push(crash) });
+    const old = await client.open(enc.encode("Vecchio"));
+    workers[0]!.simulateTrap("unreachable");
+    expect(await code(client.cmd(old.docId, null, "format.bold"))).toBe("trap");
+    expect(crashes).toEqual([{ reason: "trap", message: "the engine stopped: unreachable" }]);
+    expect(workers[0]!.listenerCount()).toBe(0);
+
+    const fresh = await client.open(enc.encode("Nuovo"));
+    expect(client.generation()).toBe(2);
+    expect(workers).toHaveLength(2);
+    // Il ponte nuovo ricomincia dallo stesso handle; il documento vecchio
+    // risponde `trap` e non arriva mai al documento nuovo.
+    expect(workers[1]!.openDocIds()).toEqual([1]);
+    expect(await code(client.cmd(old.docId, at(0), "text.insert", { text: "X" }))).toBe("trap");
+    expect(dec.decode((await client.serialize(fresh.docId)).bytes)).toBe("Nuovo");
+    client.dispose();
+  });
+
+  it("un worker che cade fa fallire le chiamate in volo", async () => {
+    const crashes: DocWorkerCrash[] = [];
+    const { client, workers } = harness({ onCrash: (crash) => crashes.push(crash) }, 20);
+    const doc = await client.open(enc.encode("Ciao"));
+    const inFlight = client.display(doc.docId, 0);
+    workers[0]!.simulateCrash("out of memory");
+    expect(await code(inFlight)).toBe("trap");
+    expect(crashes).toEqual([{ reason: "worker", message: "out of memory" }]);
+    expect(await code(client.display(doc.docId, 0))).toBe("trap");
+    client.dispose();
+  });
+
+  it("il modulo che non si scarica dà load_failed, e la chiamata dopo riprova", async () => {
+    const { client, workers } = harness();
+    const first = client.open(enc.encode("Ciao"));
+    workers[0]!.failLoad(1);
+    expect(await code(first)).toBe("load_failed");
+    expect((await client.open(enc.encode("Ciao"))).pageCount).toBe(2);
+    expect(client.generation()).toBe(1);
+    client.dispose();
+  });
+
+  it("dice «sto preparando» solo se il primo avvio tarda", async () => {
+    vi.useFakeTimers();
+    const preparing: boolean[] = [];
+    const { client } = harness({ onPreparing: (on) => preparing.push(on) }, 300);
+    const opening = client.open(enc.encode("Ciao"));
+    await vi.advanceTimersByTimeAsync(149);
+    expect(preparing).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(preparing).toEqual([true]);
+    await vi.advanceTimersByTimeAsync(150);
+    await opening;
+    expect(preparing).toEqual([true, false]);
+    // Col worker già su, niente avviso.
+    const again = client.open(enc.encode("Altro"));
+    await vi.advanceTimersByTimeAsync(300);
+    await again;
+    expect(preparing).toEqual([true, false]);
+    client.dispose();
+  });
+
+  it("smontato, non tiene ascoltatori e ignora le risposte che arrivano dopo", async () => {
+    vi.useFakeTimers();
+    const preparing: boolean[] = [];
+    const { client, workers } = harness({ onPreparing: (on) => preparing.push(on) }, 300);
+    const opening = client.open(enc.encode("Ciao"));
+    client.dispose();
+    expect(await code(opening)).toBe("closed");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(preparing).toEqual([]);
+    expect(workers[0]!.listenerCount()).toBe(0);
+    expect(await code(client.open(enc.encode("Dopo")))).toBe("closed");
+    expect(workers).toHaveLength(1);
   });
 });
