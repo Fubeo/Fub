@@ -201,7 +201,7 @@ describe("editors/pdf/notes", () => {
 
     // Salvato, il testo non torna come bozza: una riapertura legge il file.
     openNote(view.state, 1, id, false);
-    expect(host.querySelector(".pdk-note textarea")!.value).toBe("Appunto riscritto");
+    expect(host.querySelector<HTMLTextAreaElement>(".pdk-note textarea")!.value).toBe("Appunto riscritto");
     closeNote(view.state, true);
     PDF_HAND.style.note.c = "giallo";
     view.destroy();
