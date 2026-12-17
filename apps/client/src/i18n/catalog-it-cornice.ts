@@ -376,6 +376,7 @@ export const IT_CORNICE = {
 "frame.light.to_dark": "Passa alla notte",
 "frame.light.to_light": "Passa al giorno",
 "frame.status.indexing": "Indicizzazione in corso",
+"frame.status.indexing_count": "Indicizzazione: {done} di {total}",
 "frame.status.unwatched": "Il disco non è sorvegliato",
 "frame.status.saved": "Tutto salvato",
 "frame.status.many": "{state} · {count} documenti",

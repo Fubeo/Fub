@@ -366,6 +366,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "frame.light.to_dark": "Switch to night",
 "frame.light.to_light": "Switch to day",
 "frame.status.indexing": "Indexing",
+"frame.status.indexing_count": "Indexing: {done} of {total}",
 "frame.status.unwatched": "The disk is not being watched",
 "frame.status.saved": "All saved",
 "frame.status.many": "{state} · {count} documents",

@@ -15,6 +15,10 @@ const world = vi.hoisted(() => ({
   summary: { state: "salvato", count: 0 } as { state: string; count: number },
   sessionListeners: new Set<() => void>(),
   settingListeners: new Set<(event: { key: string }) => void>(),
+  /// Gli ascoltatori dei job, per tipo di evento.
+  jobListeners: new Map<string, Set<(event: Record<string, unknown>) => void>>(),
+  jobs: (): Promise<unknown> => Promise.resolve([]),
+  jobsAsked: 0,
   languageListeners: new Set<() => void>(),
   language: "it",
   tab: null as { k: string } | null,
@@ -44,10 +48,15 @@ vi.mock("../../../host/query", () => ({
     world.settingsAsked += 1;
     return world.settings();
   },
+  activeJobs: () => {
+    world.jobsAsked += 1;
+    return world.jobs();
+  },
 }));
 vi.mock("../../../i18n/strings", () => ({
   t: (key: string, args?: Record<string, unknown>) =>
     [key, args ? JSON.stringify(args) : "", world.language === "it" ? "" : `(${world.language})`].filter(Boolean).join(" "),
+  resolvedLanguage: () => world.language,
   onLanguage: (listener: () => void) => {
     world.languageListeners.add(listener);
     return () => world.languageListeners.delete(listener);
@@ -94,9 +103,15 @@ vi.mock("../../../state/document-session", () => ({
   },
 }));
 vi.mock("../../../state/kernel", () => ({
-  onEvent: (_type: string, listener: (event: { key: string }) => void) => {
-    world.settingListeners.add(listener);
-    return () => world.settingListeners.delete(listener);
+  onEvent: (type: string, listener: (event: never) => void) => {
+    if (type === "setting_changed") {
+      world.settingListeners.add(listener);
+      return () => world.settingListeners.delete(listener);
+    }
+    const set = world.jobListeners.get(type) ?? new Set();
+    world.jobListeners.set(type, set);
+    set.add(listener);
+    return () => set.delete(listener);
   },
 }));
 vi.mock("../../../state/layout", () => ({
@@ -174,6 +189,9 @@ beforeEach(() => {
   world.summary = { state: "salvato", count: 0 };
   world.sessionListeners.clear();
   world.settingListeners.clear();
+  world.jobListeners.clear();
+  world.jobs = () => Promise.resolve([]);
+  world.jobsAsked = 0;
   world.languageListeners.clear();
   world.language = "it";
   world.tab = null;
@@ -195,6 +213,10 @@ afterEach(() => {
   state.vaultRoot = "";
   document.body.replaceChildren();
 });
+
+function jobEvent(type: string, event: Record<string, unknown>): void {
+  for (const listener of world.jobListeners.get(type) ?? []) listener(event);
+}
 
 describe("il vault", () => {
   it("non ripete il nome che il chip dice già", () => {
@@ -225,6 +247,65 @@ describe("l'indice", () => {
     await settle();
     expect(el("status-index").textContent).toBe("frame.status.indexing");
     expect(el("status-index").dataset.tone).toBe("busy");
+  });
+
+  it("con il job dell'apertura dice quanti file ha fatto, e la barra lo segue", async () => {
+    world.status = () => Promise.resolve({ indexing: "running", watching: true });
+    mountStatusBand(life);
+    await settle();
+    jobEvent("job_started", { id: "7", job: "vault.index" });
+    jobEvent("job_progress", { id: "7", progress: { done: 12345, total: 170001, label: null } });
+    const item = el("status-index");
+    expect(item.dataset.tone).toBe("busy");
+    expect(item.querySelector(".status-index-text")!.textContent).toBe(
+      `frame.status.indexing_count ${JSON.stringify({ done: "12.345", total: "170.001" })}`,
+    );
+    const bar = item.querySelector<HTMLElement>("[role=progressbar]")!;
+    expect(bar.getAttribute("aria-valuenow")).toBe("12345");
+    expect(bar.getAttribute("aria-valuemax")).toBe("170001");
+    expect(Number(bar.style.getPropertyValue("--status-progress"))).toBeCloseTo(12345 / 170001);
+
+    jobEvent("job_progress", { id: "7", progress: { done: 170001, total: 170001, label: null } });
+    expect(item.querySelector("[role=progressbar]")).toBe(bar);
+    expect(bar.getAttribute("aria-valuenow")).toBe("170001");
+  });
+
+  it("non segue il progresso di un altro lavoro", async () => {
+    world.status = () => Promise.resolve({ indexing: "running", watching: true });
+    mountStatusBand(life);
+    await settle();
+    jobEvent("job_started", { id: "7", job: "vault.index" });
+    jobEvent("job_started", { id: "8", job: "export" });
+    jobEvent("job_progress", { id: "8", progress: { done: 1, total: 2, label: null } });
+    expect(el("status-index").textContent).toBe("frame.status.indexing");
+  });
+
+  it("una finestra arrivata a metà chiede il job ai lavori in corso", async () => {
+    world.status = () => Promise.resolve({ indexing: "running", watching: true });
+    world.jobs = () =>
+      Promise.resolve([
+        { id: "3", job: "export", plugin: "x", since: 0, progress: { done: 1, total: 9, label: null } },
+        { id: "4", job: "vault.index", plugin: "fub", since: 0, progress: { done: 50, total: 200, label: null } },
+      ]);
+    mountStatusBand(life);
+    await settle();
+    expect(world.jobsAsked).toBe(1);
+    expect(el("status-index").querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("50");
+    jobEvent("job_progress", { id: "4", progress: { done: 60, total: 200, label: null } });
+    expect(el("status-index").querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("60");
+  });
+
+  it("finita l'apertura toglie barra e conto", async () => {
+    world.status = () => Promise.resolve({ indexing: "running", watching: true });
+    mountStatusBand(life);
+    await settle();
+    jobEvent("job_started", { id: "7", job: "vault.index" });
+    jobEvent("job_progress", { id: "7", progress: { done: 5, total: 10, label: null } });
+    world.status = () => Promise.resolve({ indexing: "ready", watching: true });
+    jobEvent("job_done", { id: "7", job: "vault.index", result: null });
+    await settle();
+    expect(el("status-index").hidden).toBe(true);
+    expect(el("status-index").querySelector("[role=progressbar]")).toBeNull();
   });
 
   it("dice che il disco non è sorvegliato", async () => {
@@ -1026,6 +1107,7 @@ describe("la lingua e lo smontaggio", () => {
     life.close();
     expect(world.sessionListeners.size).toBe(0);
     expect(world.settingListeners.size).toBe(0);
+    for (const [type, set] of world.jobListeners) expect(set.size, type).toBe(0);
     expect(world.languageListeners.size).toBe(0);
     world.summary = { state: "non_salvato", count: 1 };
     emit("layout");
