@@ -8,9 +8,11 @@
 //! (i commenti, le revisioni, le proprietà, l'inchiostro, le 48 pagine delle
 //! misure) e il file rotto.
 //!
-//! In `convertiti/` stanno i pacchetti del verbale e dell'elenco vecchio:
-//! l'host non dà all'editor i byte dell'`.odt` e dell'`.rtf`, ma il `.docx` in
-//! cui l'importatore li converte (`open_package`), e il banco serve quelli.
+//! Accanto, due cose che il banco prende dall'host e che qui si scrivono con
+//! le stesse funzioni: in `convertiti/` i pacchetti del verbale e dell'elenco
+//! vecchio (l'host non dà all'editor i byte dell'`.odt` e dell'`.rtf`, ma il
+//! `.docx` in cui l'importatore li converte), e in `meta.json` ciò che l'host
+//! dice di ogni documento quando ne legge il pacchetto.
 //!
 //! Senza variabili il test confronta i file sul disco con quelli scritti qui,
 //! byte per byte, e fallisce nominando il primo diverso. Dopo un cambio voluto
@@ -44,15 +46,67 @@ const CORPUS_BANCO: &[(&str, Writer)] = &[
     ("lunga.docx", lunga::lunga),
 ];
 
-/// I pacchetti dei file importati, come li dà l'host.
-const CONVERTITI: &[(&str, Writer)] = &[
+/// Ciò che il banco prende dall'host: i pacchetti dei file importati e i
+/// metadati di ogni pacchetto.
+const DERIVATI: &[(&str, Writer)] = &[
     ("convertiti/verbale.docx", || {
         converted(Codec::Odt, "verbale.odt")
     }),
     ("convertiti/vecchio.docx", || {
         converted(Codec::Rtf, "vecchio.rtf")
     }),
+    ("meta.json", meta),
 ];
+
+fn codec_of(name: &str) -> Codec {
+    match name.rsplit('.').next() {
+        Some("odt") => Codec::Odt,
+        Some("rtf") => Codec::Rtf,
+        _ => Codec::Docx,
+    }
+}
+
+/// I metadati del pacchetto di ogni documento come li scrive l'host
+/// (`fub-host`, `rich::open_package`): la sola lettura nei tre motivi del
+/// contratto (`package_reason`), ciò che manca col suo blocco
+/// (`missing_name`), la lingua, l'innesto. `rotto.docx` non c'è: non si apre.
+fn meta() -> Vec<u8> {
+    let mut out = serde_json::Map::new();
+    for (name, make) in CORPUS_BANCO {
+        let Ok(opened) = open_package(codec_of(name), &make()) else {
+            continue;
+        };
+        let readonly = opened.readonly.map(|reason| match reason {
+            ReadOnly::Import => "import",
+            ReadOnly::Protected => "protected",
+            _ => "lossy",
+        });
+        let missing: Vec<String> = opened
+            .missing
+            .iter()
+            .map(|missing| {
+                let what = serde_json::to_value(missing.what)
+                    .ok()
+                    .and_then(|value| value.as_str().map(str::to_owned))
+                    .unwrap_or_default();
+                match missing.block {
+                    Some(block) => format!("{what}:{block}"),
+                    None => what,
+                }
+            })
+            .collect();
+        out.insert(
+            (*name).to_owned(),
+            serde_json::json!({
+                "readonly": readonly,
+                "missing": missing,
+                "lang": opened.lang,
+                "body_only": opened.body_only,
+            }),
+        );
+    }
+    (serde_json::to_string_pretty(&serde_json::Value::Object(out)).unwrap() + "\n").into_bytes()
+}
 
 fn converted(codec: Codec, source: &str) -> Vec<u8> {
     open_package(codec, &written(source))
@@ -77,7 +131,7 @@ fn written(name: &str) -> Vec<u8> {
 fn i_documenti_del_banco_sono_quelli_scritti_qui() {
     let update = std::env::var_os("UPDATE_MIRROR").is_some();
     let mut differ = Vec::new();
-    for (name, make) in CORPUS_BANCO.iter().chain(CONVERTITI) {
+    for (name, make) in CORPUS_BANCO.iter().chain(DERIVATI) {
         let bytes = make();
         let path = dir().join(name);
         if update {
@@ -112,7 +166,7 @@ fn i_documenti_del_banco_sono_quelli_scritti_qui() {
 
 #[test]
 fn chi_scrive_i_documenti_dà_sempre_gli_stessi_byte() {
-    for (name, make) in CORPUS_BANCO.iter().chain(CONVERTITI) {
+    for (name, make) in CORPUS_BANCO.iter().chain(DERIVATI) {
         assert!(make() == make(), "{name}");
     }
 }
