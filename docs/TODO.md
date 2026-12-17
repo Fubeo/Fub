@@ -3,7 +3,6 @@
 ## In coda
 
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
-- CI: una PR che cambia solo `docs/TODO.md` salta le parti del codice, come quelle dei soli strumenti
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
 - Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
 - Riverificare sul codice di `main` i difetti del collaudo elencati sotto e togliere quelli già corretti
