@@ -1,7 +1,8 @@
 // Il codice di Fub nomina i crate dei motori esterni soltanto dai loro
 // adattatori (ADR 0213, 0214 e 0239):
 //
-// - WordCraft da `fub-format-rich` (documenti) e da
+// - WordCraft da `fub-format-rich` (documenti), da `fub-docx-wasm` (il ponte
+//   del motore nel worker del client, ADR 0255) e da
 //   `fub-features/src/proof.rs` (correttore); i test di `fub-host` lo usano per
 //   costruire documenti di prova;
 // - GridCraft da `fub-format-xlsx` (cartelle di Excel);
@@ -48,6 +49,7 @@ const engines = [
     crate: /\bwordcraft_[a-z]+\s*(?:::|;|\s+as\b)/,
     allowed: [
       /^crates\/fub-format-rich\//,
+      /^crates\/fub-docx-wasm\//,
       /^crates\/fub-features\/src\/proof\.rs$/,
       /^crates\/fub-host\/tests\//,
       /^tools\/motori-prova\//,
@@ -55,6 +57,7 @@ const engines = [
     dependency: dependency("wordcraft"),
     manifests: [
       /^crates\/fub-format-rich\/Cargo\.toml$/,
+      /^crates\/fub-docx-wasm\/Cargo\.toml$/,
       /^crates\/fub-features\/Cargo\.toml$/,
       /^crates\/fub-host\/Cargo\.toml$/,
       /^tools\/motori-prova\//,

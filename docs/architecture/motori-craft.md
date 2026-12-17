@@ -237,6 +237,57 @@ flowchart LR
     cl_zip -.-> cl_zip
 ```
 
+Il motore del client: `fub-docx-wasm`, il [ponte](documenti-nel-client.md) che
+il worker dei documenti istanzia, con il motore, l'impaginazione e i caratteri
+di WordCraft.
+
+```mermaid
+flowchart LR
+    %% @grafo-dipendenze
+
+    clx_fub_docx_wasm["fub-docx-wasm"]
+    clx_wordcraft_doc["wordcraft-doc"]
+    clx_wordcraft_docbin["wordcraft-docbin"]
+    clx_wordcraft_docx["wordcraft-docx"]
+    clx_wordcraft_engine["wordcraft-engine"]
+    clx_wordcraft_fonts["wordcraft-fonts"]
+    clx_wordcraft_formats["wordcraft-formats"]
+    clx_wordcraft_geom["wordcraft-geom"]
+    clx_wordcraft_layout["wordcraft-layout"]
+    cl_codepage["craft-codepage"]
+    cl_metafile["craft-metafile"]
+    cl_mime["craft-mime"]
+    cl_odf["craft-odf"]
+    cl_proof["craft-proof"]
+    cl_ssip["craft-ssip"]
+    cl_zip["craft-zip"]
+
+    clx_fub_docx_wasm --> clx_wordcraft_doc
+    clx_fub_docx_wasm --> clx_wordcraft_docx
+    clx_fub_docx_wasm --> clx_wordcraft_engine
+    clx_fub_docx_wasm --> clx_wordcraft_fonts
+    clx_fub_docx_wasm --> clx_wordcraft_layout
+    clx_wordcraft_engine --> cl_codepage
+    clx_wordcraft_engine --> cl_metafile
+    clx_wordcraft_engine --> cl_mime
+    clx_wordcraft_engine --> cl_odf
+    clx_wordcraft_engine --> cl_proof
+    clx_wordcraft_engine --> cl_ssip
+    clx_wordcraft_engine --> clx_wordcraft_doc
+    clx_wordcraft_engine --> clx_wordcraft_docbin
+    clx_wordcraft_engine --> clx_wordcraft_docx
+    clx_wordcraft_engine --> clx_wordcraft_fonts
+    clx_wordcraft_engine --> clx_wordcraft_formats
+    clx_wordcraft_engine --> clx_wordcraft_geom
+    clx_wordcraft_engine --> clx_wordcraft_layout
+    clx_wordcraft_engine -.-> cl_zip
+    clx_wordcraft_layout --> cl_metafile
+    clx_wordcraft_layout --> cl_proof
+    clx_wordcraft_layout --> clx_wordcraft_doc
+    clx_wordcraft_layout --> clx_wordcraft_fonts
+    clx_wordcraft_layout --> clx_wordcraft_geom
+```
+
 ## Buffer condivisi dei documenti nel budget di memoria
 
 Un motore come PdfCraft tiene il documento aperto in un buffer condiviso

@@ -241,7 +241,7 @@ superficie della griglia, come per ogni altra chiamata della griglia.
 `dot`) la prima volta che un `RichProvider` si crea, una volta per processo.
 I codec di WordCraft non hanno stato: il motore acceso tiene soltanto la
 cache delle prove a vuoto accettate (`documenti.prove`), che l'apertura
-ricorda per l'impronta dei byte e il salvataggio degli stessi byte ritrova.
+ricorda per l'impronta dei byte e il salvataggio degli stessi byte ritrova. Nel client il motore gira nel ponte [`fub-docx-wasm`](documenti-nel-client.md).
 
 - Restano le regole di prima: al più otto prove, e quelle prima dell'ultima
   entro quattro milioni di voci di peso. Sopra c'è il tetto del budget, che
