@@ -61,8 +61,8 @@ apps/client/dist-bench/
 # repository (vedi CLAUDE.md).
 /CLAUDE_DEVICE.md
 
-# Claude Code: le impostazioni di una macchina sola e le copie del repo dei
-# coder (`.claude/agents/coder.md`), che vivono e muoiono durante un piano.
+# Claude Code: le impostazioni di una macchina sola e le cartelle dei rami
+# (`fub nuovo`), che vivono finché il ramo non entra in main.
 /.claude/settings.local.json
 /.claude/worktrees/
 

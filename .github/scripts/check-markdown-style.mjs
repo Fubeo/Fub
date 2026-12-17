@@ -7,6 +7,7 @@ import { markdownUnder } from "./doc-files.mjs";
 const root = process.cwd();
 const roots = [
   "README.md",
+  "AGENTS.md",
   "CLAUDE.md",
   "CONTRIBUTING.md",
   "SECURITY.md",

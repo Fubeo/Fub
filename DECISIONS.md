@@ -1,112 +1,11 @@
-# Decisioni del lavoro a piani
+# Registro delle scelte dei piani
 
-Questo file serve al workflow a piani (`/pianifica`, `/fub-orchestrator`, vedi
-`CLAUDE.md`). Dice che cosa l'orchestratore decide da solo e che cosa chiede,
-e tiene il registro delle scelte fatte durante il lavoro, perché il piano dopo
-ne tenga conto. Le scelte di architettura vere vanno in un ADR
-(`docs/decisions/`); qui resta una riga che lo nomina.
-
-## Il criterio
-
-Il risultato migliore, anche quando costa più tempo, più lavoro o più coder:
-fra due strade si sceglie quella più solida, non quella più corta. E poche
-domande: l'utente decide ciò che vede e ciò che non si può disfare; il resto lo
-decide l'orchestratore, lo scrive nel registro e lo dice nel resoconto. Nel
-dubbio su una scelta tecnica si decide, non si chiede.
-
-## L'orchestratore decide da solo
-
-- l'ordine dei task pronti e quanti agenti far lavorare insieme. Dal
-  2026-11-14 lavorano al massimo cinque agenti Opus con ragionamento medio,
-  revisioni comprese (regola dell'utente, che la cambia solo lui; prima erano
-  due coder dal 2026-11-07 e uno dal 2026-11-04). Un task particolarmente
-  semplice, e solo quello, può andare a un coder Haiku con ragionamento
-  xhigh, mai in una sessione lunga. Dal 2026-11-20 gli aiutanti Haiku di un
-  coder Opus fanno il lavoro di difficoltà bassa o media, anche lungo (la
-  lunghezza non è difficoltà) (ricerche
-  larghe nel repo, pezzi di codice grandi ma su terreno noto e con poco
-  margine d'errore), scelto e disegnato dal coder Opus, che lo tiene d'occhio
-  riga per riga e fa da sé le cose rapide e quelle difficili (regola
-  dell'utente). Mai una sessione senza fine
-  per un Haiku. I controlli pesanti passano dalla coda della macchina (vedi
-  `CLAUDE_DEVICE.md`);
-- il come che il piano approvato lascia aperto: nomi, tipi, dove sta una
-  funzione, la forma di un messaggio d'errore, la forma dei test;
-- un piccolo refactor dentro i file del task;
-- i formati interni che solo Fub legge e scrive (chiavi delle impostazioni,
-  file di cache, il canale fra CLI e app), dentro ciò che il piano ha approvato;
-- una dipendenza nuova fra crate del workspace che il piano implica, con il
-  diagramma di `docs/architecture/overview.md` e `dependency_invariant`
-  aggiornati;
-- allargare il perimetro di un task a un file strettamente legato (il suo
-  test, un chiamante, un file generato, la pagina di `docs/` che lo descrive),
-  anche su richiesta del coder;
-- i conflitti banali quando unisce (una riga in una lista, un indice, una
-  tabella di testi);
-- rilanciare un coder con un'indicazione più precisa, o finire da sé una
-  correzione piccola;
-- correggere un rosso di fmt, clippy o test causato dal task;
-- dividere un task troppo grande in due, senza cambiarne il «Fatto quando».
-
-Ogni decisione presa da solo che un altro piano dovrebbe conoscere va nel
-registro.
-
-## Decide da solo, con più cura
-
-Dal 2026-11-08 l'utente lascia all'orchestratore anche le scelte che prima
-chiedeva, merge compresi: «fai sempre la scelta più adatta per ottenere il
-massimo risultato, anche mettendoci un po' di più. E ti lascio libero anche
-di fondere le branch con il main quando vuoi tu, quindi non aspettare le mie
-risposte. Basta che ottieni il massimo risultato e la massima
-personalizzazione e libertà dell'utente. E ovviamente mantenendo un certo
-grado di sicurezza e affidabilità del progetto.»
-
-Queste scelte l'orchestratore le prende da solo, ma con una soglia più alta,
-le scrive nel registro e le dice nel resoconto:
-
-- **il merge in `main`** di una consegna o di un ramo di piano: solo con la
-  PR pronta (non bozza), la CI completa verde sull'ultima testa (Linux e
-  Windows, banchi compresi quando tocca `apps/client/`; macOS è in pausa,
-  ADR 0245), la
-  revisione del diff fatta, le baseline prese dal runner e guardate, e
-  nessun rosso tranne un instabile noto con la sua issue, rilanciato una
-  volta e passato. Mai `--admin`, mai saltare un controllo richiesto, mai
-  forzare. Dopo il merge, `origin/main` entra nei rami di piano puliti;
-- ciò che chi usa Fub vede o fa in modo diverso dal piano approvato: si
-  sceglie la strada che dà più qualità, più personalizzazione e più libertà
-  a chi usa Fub, e si fotografa;
-- il contratto pubblico (ABI, WIT, IPC, formati su disco letti da altri):
-  solo additivo, con le guardie di compatibilità verdi; mai rompere un
-  formato già pubblicato;
-- sicurezza e permessi: si sceglie sempre la strada più stretta; mai
-  allargare un permesso, una CSP o una capacità WASM per comodità;
-- una dipendenza esterna nuova: solo se il piano la implica, con licenza
-  compatibile e `cargo deny check` verde; mai cambiare la politica delle
-  licenze o della catena di fornitura;
-- cambiare «Fatto quando» o «Fuori scope», rinviare o dividere un task:
-  solo per un risultato migliore, mai per chiudere prima;
-- un test: si corregge la causa. Disattivarlo o metterlo in quarantena solo
-  se è instabile per una causa fuori da Fub, con una issue aperta, e mai un
-  test che prova sicurezza o dati.
-
-## Resta all'utente
-
-Solo ciò che l'orchestratore non può fare o che esce dal repository:
-
-- ciò che si fa con le mani o con persone: la prova di K2 con una persona,
-  la prova con cinque persone, il giro su un Mac, avviare il piano del
-  telefono;
-- licenze di opere altrui (il logo e ArtCraft), account e segreti
-  (SignPath, chiavi di firma);
-- la pubblicazione della pre-release (il tag `v0.2.0-prealpha.1` e la
-  release su GitHub): il 2026-11-14 l'utente ha detto «Pubblica pure tag e
-  pre-release», quindi l'orchestratore la pubblica quando le condizioni di
-  T24 ci sono tutte.
-
-Quando chiede: le domande di un momento tutte insieme, solo quelle la cui
-risposta cambia davvero il risultato, con la conseguenza pratica di ogni
-scelta e la raccomandazione per prima. Non si ferma ad aspettare: lavora su
-ciò che non dipende dalla risposta.
+Lo storico delle scelte prese durante il lavoro a piani: le sigle D1, D14…
+che ADR, piani e misure citano. Non prende righe nuove. Le decisioni del
+manutentore in vigore stanno in
+[`docs/project/decisioni.md`](docs/project/decisioni.md), ciò che si chiede
+sempre in `CLAUDE.md`, le scelte prese da soli nel corpo della PR che le
+applica.
 
 ## Registro
 
