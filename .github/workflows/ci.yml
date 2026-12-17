@@ -87,7 +87,8 @@ jobs:
       # Documenti, script e altri workflow no.
       # I test del workspace (`rust`) leggono anche `apps/client/src` e `docs/`:
       # saltano soltanto le PR che toccano solo gli strumenti dell'agente
-      # (`.claude/`, `CLAUDE.md`, `AGENTS.md`), i banchi del client o gli script della CI.
+      # (`.claude/`, `CLAUDE.md`, `AGENTS.md`), l'elenco `docs/TODO.md`, i banchi
+      # del client o gli script della CI.
       # Su Windows (`windows`) i test girano sugli stessi byte che Linux ha già
       # provato (fine riga LF ovunque, `.gitattributes`): servono quando cambia
       # il codice che gira là, non un file del client o un documento. Dicembre
@@ -114,8 +115,9 @@ jobs:
           # tocca niente che il client, fmt + clippy, le invarianti o
           # LibreOffice leggano: quei job (30 minuti il client) si saltano.
           # Dicembre 2026: sei PR di soli strumenti, CI verde in 37 minuti di
-          # mediana per job che non le riguardavano.
-          if grep -qvE '^\.claude/|^CLAUDE\.md$' "$RUNNER_TEMP/cambiati"; then
+          # mediana per job che non le riguardavano. Lo stesso per `docs/TODO.md`,
+          # l'elenco di ciò che resta da fare: lo legge soltanto il job `docs`.
+          if grep -qvE '^\.claude/|^CLAUDE\.md$|^docs/TODO\.md$' "$RUNNER_TEMP/cambiati"; then
             echo "codice=true" >> "$GITHUB_OUTPUT"
           else
             echo "codice=false" >> "$GITHUB_OUTPUT"
@@ -138,7 +140,7 @@ jobs:
           # Un file fuori dall'elenco basta: `grep -v` ne trova almeno uno. Un
           # file dell'elenco che un test Rust legge conta lo stesso (la mappa
           # del disegno, letta da `crates/fub-disegno/tests/copertura.rs`).
-          if grep -qvE '^(\.claude/|apps/client/bench/|\.github/scripts/)|^(CLAUDE|AGENTS)\.md$' "$RUNNER_TEMP/cambiati" ||
+          if grep -qvE '^(\.claude/|apps/client/bench/|\.github/scripts/)|^(CLAUDE|AGENTS)\.md$|^docs/TODO\.md$' "$RUNNER_TEMP/cambiati" ||
              grep -qxF '.github/scripts/check-disegno-mappa.mjs' "$RUNNER_TEMP/cambiati"; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
           else

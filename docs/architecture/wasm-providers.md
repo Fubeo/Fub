@@ -234,4 +234,5 @@ le registrazioni del plugin sono ancora disponibili.
 Mount, rollback e chiamate dirette del registry rispettano lo stesso confine:
 preparazione, attivazione, registrazione e disposer esterni non conservano i
 guard di workspace o registry. Le prove del call graph di produzione e la
-certificazione G3 sono riferite nello [stato del progetto](../project/status.md).
+certificazione G3 si sono chiuse prima del primo passo di #8; il loro
+resoconto non è più nel repository ([sigle](../map/sigle.md#altre-sigle)).

@@ -594,11 +594,22 @@ def consigli(q, giorni):
     per_pr = [n for _, n in corse_per_pr(q)]
     if per_pr and mediana(per_pr) > 4:
         c.append(f"CI: in mediana {mediana(per_pr):.0f} corse per PR unita: troppi giri per PR.")
-    for corsia, soglia in (("leggera", 300), ("pesante", 1800)):
+    for corsia, soglia in (("leggera", 300), ("pesante", 1800), ("lunga", 3600)):
         xs = [x for x in q["cluster"] if x.get("corsia") == corsia]
         if len(xs) >= 3 and mediana([x["attesa"] for x in xs]) > soglia:
             c.append(f"Cluster, corsia {corsia}: attesa mediana in fila {minuti(mediana([x['attesa'] for x in xs]))}. "
-                     "Restringi i lavori o spostali nell'altra corsia.")
+                     "Restringi i lavori o spostali in un'altra corsia.")
+    # Un lavoro di più di mezz'ora fuori dalla corsia lunga tiene ferma la sua
+    # corsia; uno fermato dal tempo massimo era appeso, o lungo per natura.
+    for corsia in ("leggera", "pesante"):
+        lunghi = [x for x in q["cluster"] if x.get("corsia", "pesante") == corsia and x["lavoro"] > 1800 and x["rc"] != 124]
+        if lunghi:
+            c.append(f"Cluster, corsia {corsia}: {len(lunghi)} lavori oltre la mezz'ora "
+                     f"({', '.join(x['nome'] for x in lunghi[:4])}{', …' if len(lunghi) > 4 else ''}): mandali con --lungo.")
+    fermati = [x for x in q["cluster"] if x["rc"] == 124]
+    if fermati:
+        c.append(f"Cluster: {len(fermati)} lavori fermati dal tempo massimo della corsia "
+                 f"({', '.join(x['nome'] for x in fermati[:4])}{', …' if len(fermati) > 4 else ''}): appesi, o da mandare con --lungo.")
     for nome, n, trovati in resa(q):
         if n >= 10 and trovati == 0:
             c.append(f"«{nome}»: {n} giri senza segnalazioni nel periodo: candidato a spegnersi o a restringersi.")
@@ -1048,7 +1059,7 @@ def rapporto(giorni):
     r = [f"# Telemetria del flusso di lavoro: ultimi {giorni} giorni (dal {dal})", ""]
 
     r += ["## Cluster", ""]
-    for corsia in ("pesante", "leggera"):
+    for corsia in ("pesante", "leggera", "lunga"):
         xs = [x for x in q["cluster"] if x.get("corsia", "pesante") == corsia]
         if not xs:
             r.append(f"- Corsia {corsia}: nessun lavoro.")
@@ -1284,7 +1295,7 @@ def notte(q):
 def breve():
     q = calcola(1)
     parti = []
-    for corsia in ("pesante", "leggera"):
+    for corsia in ("pesante", "leggera", "lunga"):
         xs = [x for x in q["cluster"] if x.get("corsia", "pesante") == corsia]
         if xs:
             parti.append(f"{corsia} {len(xs)} lavori, fila mediana {minuti(mediana([x['attesa'] for x in xs]))}")
