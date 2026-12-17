@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { TauriInvoke } from "../editors/media/transport";
 import { DOCUMENT_WRITE_HEADER, DocumentPackageFailure, type PackageMeta } from "./contract-documents";
-import { readDocumentFont, readDocumentPackage, writeDocumentPackage } from "./document-package-transport";
+import {
+  draftFrame,
+  readDocumentDraftPackage,
+  readDocumentFont,
+  readDocumentPackage,
+  saveDocumentDraft,
+  writeDocumentPackage,
+} from "./document-package-transport";
 
 const META: PackageMeta = {
   v: 1,
@@ -161,5 +168,75 @@ describe("readDocumentFont", () => {
     const refused = { kind: "bad_args", message: "nome" };
     const { invoke } = scripted({ read_document_font: [{ reject: refused }] });
     await expect(readDocumentFont(invoke, "", false, false)).rejects.toBe(refused);
+  });
+});
+
+/// Il corpo di `read_document_draft_package`: la riga JSON, l'a capo, i byte.
+function frame(head: string, bytes: number[]): ArrayBuffer {
+  const text = new TextEncoder().encode(`${head}\n`);
+  const out = new Uint8Array(text.byteLength + bytes.length);
+  out.set(text);
+  out.set(bytes, text.byteLength);
+  return out.buffer;
+}
+
+describe("le bozze del pacchetto", () => {
+  it("la scrittura manda i byte come corpo e i parametri nell'intestazione", async () => {
+    const { invoke, calls } = scripted({ save_document_draft: [null] });
+    const bytes = new Uint8Array([80, 75, 3, 4]);
+    await saveDocumentDraft(invoke, "Lettera.docx", "7", bytes, "/vault");
+    const call = calls[0]!;
+    expect(call.cmd).toBe("save_document_draft");
+    expect(call.args).toBe(bytes);
+    expect(JSON.parse(decodeURIComponent(call.headers![DOCUMENT_WRITE_HEADER]!))).toEqual({
+      id: "Lettera.docx",
+      base: "7",
+      create: false,
+      vault: "/vault",
+    });
+  });
+
+  it("una base che non è una revisione non parte, e too_large resta del contratto", async () => {
+    const tooLarge = { kind: "too_large", limit: 67108864 };
+    const { invoke, calls } = scripted({ save_document_draft: [{ reject: tooLarge }] });
+    const error = await failure(saveDocumentDraft(invoke, "a.docx", "sette", new Uint8Array()));
+    expect((error as DocumentPackageFailure).detail).toEqual({ kind: "unreadable_package" });
+    expect(calls).toHaveLength(0);
+    const second = await failure(saveDocumentDraft(invoke, "a.docx", "7", new Uint8Array([1])));
+    expect((second as DocumentPackageFailure).detail).toEqual(tooLarge);
+  });
+
+  it("la lettura divide la riga dei metadati dai byte, anche con un a capo nei byte", async () => {
+    const { invoke, calls } = scripted({
+      read_document_draft_package: [frame('{"base":"42","at":"1765800000123"}', [80, 75, 10, 0]), new ArrayBuffer(0)],
+    });
+    const draft = await readDocumentDraftPackage(invoke, "Lettera.docx");
+    expect(calls[0]).toMatchObject({ cmd: "read_document_draft_package", args: { id: "Lettera.docx" } });
+    expect(draft).toEqual({ base: "42", at: "1765800000123", bytes: new Uint8Array([80, 75, 10, 0]) });
+    expect(await readDocumentDraftPackage(invoke, "Lettera.docx")).toBeNull();
+  });
+
+  it("un corpo di forma diversa è unreadable_package", () => {
+    for (const body of [
+      frame('{"base":42,"at":"1"}', [1]),
+      frame('{"base":"4","at":"ieri"}', [1]),
+      frame("non json", [1]),
+      new Uint8Array([80, 75, 3, 4]).buffer,
+    ]) {
+      let error: unknown = null;
+      try {
+        draftFrame(new Uint8Array(body));
+      } catch (caught) {
+        error = caught;
+      }
+      expect((error as DocumentPackageFailure).detail).toEqual({ kind: "unreadable_package" });
+    }
+  });
+
+  it("un errore della lettura passa dal contratto", async () => {
+    const unreadable = { kind: "unreadable_package" };
+    const { invoke } = scripted({ read_document_draft_package: [{ reject: unreadable }] });
+    const error = await failure(readDocumentDraftPackage(invoke, "Lettera.docx"));
+    expect((error as DocumentPackageFailure).detail).toEqual(unreadable);
   });
 });

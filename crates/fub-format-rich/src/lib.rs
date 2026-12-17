@@ -46,6 +46,7 @@ mod flow;
 mod fresh;
 mod graft;
 mod inventory;
+pub mod migrazione_bozze;
 mod missing;
 mod model;
 pub mod motore;

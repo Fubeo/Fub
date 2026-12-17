@@ -78,7 +78,13 @@ import type {
 import { openViewer, ReuseSupport, saveViewer, writeResource } from "../editors/media/transport";
 import { readCraftPreview, type CraftPreview, type CraftPreviewSize } from "./craft";
 import type { DocumentAssetPort, DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
-import { readDocumentFont, readDocumentPackage, writeDocumentPackage } from "./document-package-transport";
+import {
+  readDocumentDraftPackage,
+  readDocumentFont,
+  readDocumentPackage,
+  saveDocumentDraft,
+  writeDocumentPackage,
+} from "./document-package-transport";
 import { createMobileBridge } from "../shells/mobile/bridge";
 import type { MobileBridge } from "../shells/mobile/bridge";
 
@@ -267,6 +273,12 @@ export const api = {
   // del file della famiglia nello stile chiesto, `null` se il sistema non
   // l'ha. L'host cerca per nome, mai per percorso.
   readFont: (family: string, bold: boolean, italic: boolean) => readDocumentFont(mediaInvoke, family, bold, italic),
+  // La bozza del pacchetto (il buffer di crash dell'editor dei documenti):
+  // i byte interi, partiti dalla revisione `base`; la lettura dà l'ultima,
+  // anche una dell'editor di prima convertita, o `null`.
+  saveDocumentDraft: (id: string, base: string, bytes: Uint8Array, vault?: string) =>
+    saveDocumentDraft(mediaInvoke, id, base, bytes, vault),
+  readDraftPackage: (id: string, vault?: string) => readDocumentDraftPackage(mediaInvoke, id, vault),
   // La shell ha chiuso la sessione con la chiave di apertura `open`: l'host
   // dimentica le prove a vuoto che nessun'altra chiave tiene, e le cache dei
   // documenti se non resta aperta nessuna chiave. Una chiave sconosciuta o già
@@ -718,9 +730,15 @@ export const api = {
     invoke<LiveStopReport>("live_stop", { session, reason }),
 };
 
-// L'api è la porta del pacchetto per le letture e le scritture; le bozze le
-// aggiunge il loro compito.
-const packagePort: Pick<DocumentPackagePort, "readPackage" | "writePackage"> = api;
+// L'api è la porta del pacchetto: le letture, le scritture e le bozze. La
+// scrittura della bozza si chiama `saveDocumentDraft` perché `saveDraft` è
+// già quella del testo, per ogni documento.
+const packagePort: DocumentPackagePort = {
+  readPackage: api.readPackage,
+  writePackage: api.writePackage,
+  saveDraft: api.saveDocumentDraft,
+  readDraftPackage: api.readDraftPackage,
+};
 void packagePort;
 const fontPort: Pick<DocumentAssetPort, "readFont"> = api;
 void fontPort;
