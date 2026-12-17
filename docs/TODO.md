@@ -5,7 +5,6 @@
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
 - CI: una PR che cambia solo `docs/TODO.md` salta le parti del codice, come quelle dei soli strumenti
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
-- Catene di PR: le PR sopra si allineano solo quando quella sotto è verde o unita (25 corse annullate in un giorno nella catena dell'editor dei documenti)
 - Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
 - Riverificare la tabella delle fasi dello [stato del progetto](project/status.md), ferma al 10 novembre, e portare qui le fasi ancora aperte
 - Riverificare sul codice di `main` i difetti del collaudo elencati sotto e togliere quelli già corretti
@@ -15,7 +14,6 @@
 - Import trascinato: una cartella con un file che non si legge entra senza quel file e senza dirlo (`droppedSource` in `ui/note-import.ts` ignora `unreadable`, che `droppedFiles` invece rifiuta); fermarlo con i nomi, prima di scrivere (CodeRabbit sulla #553)
 - PDF: un foglietto di nota aperto quando il PDF si blocca perde il testo scritto alla chiusura (`closeNote` ignora il rifiuto di `annotations.set`); col blocco il foglietto diventa di sola lettura e il testo resta (CodeRabbit sulla #631)
 - Lavagna: scrivere l'etichetta di un filo e scegliere un altro filo può perdere il testo scritto (`readEdgeLabel` riscrive il campo prima del `change`); provarlo con un test, poi registrare il testo sul filo di prima (CodeRabbit sulla #554)
-- Lingua: un'impostazione come «it_IT» fa lanciare `RangeError` a ogni data e numero formattato (`resolvedLanguage` passa il tag com'è a `Intl` in una decina di posti); normalizzarlo, o ripiegare sulla lingua del catalogo (CodeRabbit sulla #553)
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
 - Esplora: togliere la nota aperta dalla scelta con Ctrl e poi scegliere un'altra nota la rimette nella scelta (`seed` in `panels/explorer-selection.ts`); tenere a parte se una scelta esplicita è cominciata (CodeRabbit sulla #553)
 - Disegno, Sorgente: l'avviso di caricamento fallito resta dopo un nuovo tentativo riuscito; un rimando arrivato durante il caricamento si perde in silenzio se si lascia la Sorgente; l'esportazione aperta entro 150 ms dall'ultima modifica può non vederla; una radice `<s:svg>` con prefisso si rifiuta; il disegno tenuto per buono prende le misure del testo rotto (`vector-source.ts`, `surface.ts`, `media/image-view.ts`) (CodeRabbit sulla #631)

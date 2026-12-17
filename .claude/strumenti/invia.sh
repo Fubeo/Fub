@@ -9,6 +9,9 @@
 # mette in coda (coda.sh; ANCHE_IN_PAUSA=1 per aprirla anche in pausa); toglie
 # dal corpo ogni riga di firma. Se il ramo tocca il client, lancia in
 # background prova.sh --relativi sul cluster: il custode ne porta l'esito.
+# Non annulla una CI che gira ancora verde sulla PR del ramo: le modifiche
+# restano in stage e una copia staccata di invia.sh le salva e le spinge a fine
+# corsa (RIMANDATO=<corsa>); SUBITO=1, o un job già rosso, spinge subito.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 w=$1; msg=$2; corpo=${3:-}; titolo=${4:-}
 [ -d "$w" ] && [ -n "$msg" ] || { echo "uso: invia.sh <worktree> \"<messaggio>\" [corpo.md \"titolo\"]"; exit 2; }
@@ -16,13 +19,35 @@ grep -qiE 'co-authored|claude-session|generated with|claude\.ai/code' <<<"$msg" 
 grep -qE '^[a-z]+(\([^)]+\))?!?: .+' <<<"$msg" || { echo "il messaggio va nella forma tipo(ambito): frase"; exit 1; }
 nuovi=$(git -C "$w" ls-files --others --exclude-standard | grep -v 'node_modules')
 [ -n "$nuovi" ] && { echo "file nuovi non aggiunti (git add, oppure ignorali):"; echo "$nuovi"; exit 1; }
-"$FUB_DIR/statici.sh" "$w" || { echo "statici rossi: niente commit"; exit 1; }
-git -C "$w" add -u
-git -C "$w" diff --cached --name-only | grep -q node_modules && { git -C "$w" reset -q -- '*node_modules*'; echo "tolto node_modules dallo stage"; }
+b=$(git -C "$w" branch --show-current); rim=$FUB_STATO/rimandati/${b//\//_}
+if [ -z "${RIMANDATO:-}" ]; then
+  "$FUB_DIR/statici.sh" "$w" || { echo "statici rossi: niente commit"; exit 1; }
+  git -C "$w" add -u
+  git -C "$w" diff --cached --name-only | grep -q node_modules && { git -C "$w" reset -q -- '*node_modules*'; echo "tolto node_modules dallo stage"; }
+  # Il 46% delle corse sulle PR finiva annullato da un invio nuovo (telemetria
+  # del 2026-12-17): una CI in corso e senza rossi finisce prima del push.
+  if [ -z "${SUBITO:-}" ] && ! git -C "$w" diff --cached --quiet &&
+     git -C "$w" rev-parse -q --verify '@{upstream}' > /dev/null 2>&1; then
+    read -r run st < <(cd "$FUB_REPO" && gh run list --workflow ci.yml --branch "$b" --limit 1 \
+      --json databaseId,status -q '.[0] | "\(.databaseId) \(.status)"' 2>/dev/null)
+    if [ -n "${run:-}" ] && [ "${st:-completed}" != completed ] &&
+       [ "$(cd "$FUB_REPO" && gh run view "$run" --json jobs -q '[.jobs[] | select(.conclusion == "failure")] | length' 2>/dev/null)" = 0 ]; then
+      mkdir -p "$FUB_STATO/rimandati"; printf '%s %s\n' "$run" "$msg" > "$rim"
+      setsid nohup env RIMANDATO="$run" "$0" "$@" > "$FUB_LOG/invia-dopo-${b//\//_}.out" 2>&1 < /dev/null &
+      echo "CI in corso e verde finora su $b: le modifiche restano in stage e partono a fine corsa (SUBITO=1 per spingerle ora)"
+      exit 0
+    fi
+  fi
+else
+  # La copia staccata: aspetta la fine della corsa, poi salva quello che è in
+  # stage (anche gli invii rimandati dopo il primo) e va avanti come sempre.
+  (cd "$FUB_REPO" && gh run watch "$RIMANDATO" -i 60 > /dev/null 2>&1)
+  rm -f "$rim"
+fi
 if git -C "$w" diff --cached --quiet; then echo "niente da salvare"; else git -C "$w" commit -q -m "$msg" || exit 1; fi
 prima=$(git -C "$w" rev-parse -q --verify '@{upstream}' 2>/dev/null)
 git -C "$w" push -q -u origin HEAD 2>&1 | grep -v '^remote:'
-b=$(git -C "$w" branch --show-current); echo "spinto $b $(git -C "$w" rev-parse --short HEAD)"
+echo "spinto $b $(git -C "$w" rev-parse --short HEAD)"
 # Una prova presto sul cluster, in background: tsc e i Vitest legati ai file
 # del client toccati. L'esito lo porta il custode, prima della CI.
 # FUB_PROVA_AUTO=0 la spegne.

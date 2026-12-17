@@ -72,3 +72,13 @@ piano nel suo `DECISIONS.md`.
   per area. Dal 2026-12-15.
 - **Ciò che resta da fare sta in [TODO.md](../TODO.md)**, al posto della issue
   delle aree; le decisioni prese stanno qui. Dal 2026-12-17.
+- **Lavoro in squadra sospeso:** niente orchestratore, coder o progettista;
+  una sessione sola porta il lavoro con `/fub-coder`. Dal 2026-12-17.
+- **Istruzioni sempre di `main`:** la cartella principale del repository
+  segue `main` da sola, perché Claude Code legge da lì istruzioni, skill e
+  impostazioni; l'anteprima del manutentore sta in una cartella sua. Dal
+  2026-12-17.
+- **Una sessione nuova dopo un blocco grosso o una volta al giorno**, con la
+  compattazione a 200 mila token: lo stato sta in TODO.md, nelle PR e negli
+  strumenti, e una conversazione lunga si rilegge a ogni chiamata. Dal
+  2026-12-17.
