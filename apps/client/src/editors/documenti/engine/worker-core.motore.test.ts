@@ -97,7 +97,10 @@ describe("il cuore del worker col modulo vero", () => {
 
     const after = await ok({ type: "display", docId: opened.docId, page: 0 });
     expect(after.revision).toBe(1);
-    expect(textOf(after.list)).toMatch(/^Ciao ?Fub/);
+    // Le parole scritte stanno all'inizio del corpo, dopo l'intestazione
+    // della pagina («Pagina 1»), che il ponte dà per prima.
+    expect(textOf(first.list)).not.toContain("Ciao Fub");
+    expect(textOf(after.list)).toContain("Ciao Fub Relazione");
 
     const size = await ok({ type: "pageSize", docId: opened.docId, page: 0 });
     expect(size.widthPt).toBeCloseTo(after.list.w, 1);
