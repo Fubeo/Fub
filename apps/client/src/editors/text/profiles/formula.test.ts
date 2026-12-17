@@ -508,7 +508,9 @@ describe("le formule col puntatore", () => {
           pointed.push(`${move}${extend ? "+" : ""}`);
           return true;
         },
-        commit: () => pointed.push("commit"),
+        commit: () => {
+          pointed.push("commit");
+        },
       },
     }));
     engine.setDoc("=1+B2");
