@@ -60,15 +60,68 @@ pub(crate) async fn open_vault_in_lane(
 ) -> Result<VaultInfo, PluginError> {
     // Il lock di scrittura fra processi lo prende l'host aprendo, e lo lascia
     // chiudendo: qui non c'è niente da tenere. Un altro scrittore è un
-    // conflitto con la sua chiave, che la shell legge come frase.
+    // conflitto con la sua chiave, che la shell legge come frase, ma solo dopo
+    // averlo aspettato un poco: vedi [`open_waiting_for_writer`].
     host_lane(
         source,
         corsie,
         "vault open",
         domande::CORSIA_INDICE,
-        move |host| for_the_shell(host, None, host.open(Utf8Path::new(&path))),
+        move |host| {
+            for_the_shell(
+                host,
+                None,
+                open_waiting_for_writer(host, Utf8Path::new(&path), WRITER_PATIENCE, WRITER_POLL),
+            )
+        },
     )
     .await
+}
+
+/// Quanto l'app aspetta che un altro processo lasci il vault prima di dire
+/// che lo tiene. Un'istanza appena chiusa lo lascia solo alla fine della sua
+/// chiusura (indici, dati dei plugin, il lease per ultimo), e su un vault di
+/// centinaia di migliaia di note ci vogliono decine di secondi: chi riapre
+/// Fub in quel tempo non deve trovare il vault «aperto altrove».
+pub(crate) const WRITER_PATIENCE: std::time::Duration = std::time::Duration::from_secs(90);
+/// Ogni quanto si riprova a prendere il lease mentre si aspetta.
+pub(crate) const WRITER_POLL: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Apre `root`; se un altro processo ne tiene il lease di scrittura, riprova
+/// fino a `patience` e solo dopo restituisce il conflitto.
+///
+/// Sull'app un secondo processo che tiene il vault è quasi sempre un'istanza
+/// che sta finendo di chiudersi: una ancora viva avrebbe preso il nuovo avvio
+/// con l'istanza unica. L'attesa sta qui e non nell'host, che resta senza
+/// attese per la CLI e per chi ha già un altro modo di passare (l'host nativo
+/// va per l'app); e il lease si chiede da capo a ogni giro, senza tenere
+/// niente fra un tentativo e l'altro.
+pub(crate) fn open_waiting_for_writer(
+    host: &Host,
+    root: &Utf8Path,
+    patience: std::time::Duration,
+    poll: std::time::Duration,
+) -> Result<VaultInfo, PluginError> {
+    let deadline = std::time::Instant::now() + patience;
+    let mut said = false;
+    loop {
+        match host.open(root) {
+            Err(error)
+                if fub_host::automation::is_writer_busy(&error)
+                    && std::time::Instant::now() < deadline =>
+            {
+                if !said {
+                    said = true;
+                    tracing::info!(
+                        target: "fub.app",
+                        "vault held by another process, waiting for it to let go"
+                    );
+                }
+                std::thread::sleep(poll);
+            }
+            outcome => return outcome,
+        }
+    }
 }
 
 // --- i vault aperti (§9.6) -------------------------------------------------
