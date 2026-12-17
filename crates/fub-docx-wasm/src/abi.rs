@@ -268,7 +268,7 @@ pub extern "C" fn fub_page_size(handle: Handle, page: u32) -> i32 {
 #[no_mangle]
 pub extern "C" fn fub_serialize(handle: Handle) -> i32 {
     with_bridge(|b| {
-        let outcome = b.docs.serialize(handle);
+        let outcome = b.docs.package(handle);
         b.answer(outcome)
     })
     .unwrap_or(FAILED)

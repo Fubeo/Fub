@@ -102,7 +102,7 @@ fn typing_changes_the_document_and_the_page_it_is_on() {
     assert_eq!(typed["revision"], "1");
     assert_eq!(typed["dirty"], json!([0]), "la pagina mostrata è cambiata");
     assert!(typed["caret"]["height"].as_f64().unwrap() > 0.0);
-    let bytes = docs.serialize(h).unwrap();
+    let bytes = docs.package(h).unwrap();
     assert!(
         body_text(&bytes).starts_with("Ciao Fub "),
         "il cambio c'è dopo la riapertura"
@@ -110,7 +110,7 @@ fn typing_changes_the_document_and_the_page_it_is_on() {
     let undone = cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
     assert_eq!(undone["revision"], "2");
     assert!(
-        !body_text(&docs.serialize(h).unwrap()).contains("Ciao Fub"),
+        !body_text(&docs.package(h).unwrap()).contains("Ciao Fub"),
         "l'annulla lo toglie"
     );
 }
@@ -130,9 +130,10 @@ fn parts(package: &[u8]) -> std::collections::BTreeMap<String, Vec<u8>> {
 }
 
 /// Andata e ritorno dal ponte: aperto, un comando, serializzato e riaperto dal
-/// ponte stesso, il cambio c'è; le parti che il comando non tocca escono come
-/// il motore le scrive, e l'innesto dell'host (ADR 0255, punto 2) tiene quelle
-/// dell'originale: qui si elencano, perché un cambio del motore si veda.
+/// ponte stesso, il cambio c'è e nessuna parte si perde. Il motore riscrive
+/// quasi ogni parte XML (non byte per byte): le parti che il comando non tocca
+/// le tiene uguali l'innesto dell'host (ADR 0255, punto 2), che si prova lì.
+/// Qui si stampano quelle diverse, per leggerle quando cambia il motore.
 #[test]
 fn serialized_and_reopened_the_change_is_there() {
     setup();
@@ -145,13 +146,13 @@ fn serialized_and_reopened_the_change_is_there() {
         json!({"id": "text.insert", "params": {"text": "Ciao Fub "}}),
     )
     .unwrap();
-    let saved = docs.serialize(h).unwrap();
+    let saved = docs.package(h).unwrap();
     let (again, answer) = docs
         .open(&saved, b"{}")
         .expect("il pacchetto serializzato si riapre nel ponte");
     assert!(parse(&answer)["pages"].as_u64().unwrap() >= 1);
     assert!(
-        body_text(&docs.serialize(again).unwrap()).starts_with("Ciao Fub "),
+        body_text(&docs.package(again).unwrap()).starts_with("Ciao Fub "),
         "il cambio c'è dopo la riapertura"
     );
     let (before, after) = (parts(&corpus("senza-perdite.docx")), parts(&saved));
@@ -300,11 +301,11 @@ fn two_documents_keep_their_own_history() {
         json!({"id": "text.insert", "params": {"text": "solo in A "}}),
     )
     .unwrap();
-    assert!(!body_text(&docs.serialize(b).unwrap()).contains("solo in A"));
+    assert!(!body_text(&docs.package(b).unwrap()).contains("solo in A"));
     let undone = cmd(&mut docs, b, json!({"id": "edit.undo"})).unwrap();
     assert_eq!(undone["revision"], "0", "B non ha niente da annullare");
     assert!(
-        body_text(&docs.serialize(a).unwrap()).contains("solo in A"),
+        body_text(&docs.package(a).unwrap()).contains("solo in A"),
         "l'annulla di B non tocca A"
     );
 }

@@ -4,7 +4,7 @@
 //! cronologia di annulla (ADR 0255, punto 5): ogni riquadro manda la propria
 //! selezione con il comando, il motore la prende e risponde con quella nuova.
 //! Ogni funzione prende JSON UTF-8 (o i byte di un pacchetto) e risponde con
-//! JSON UTF-8 (o con i byte del pacchetto, per [`Docs::serialize`]); un errore
+//! JSON UTF-8 (o con i byte del pacchetto, per [`Docs::package`]); un errore
 //! è un [`Failure`], che si scrive `{"error": {"code", "message"}}`.
 //!
 //! Gli handle partono da 1, crescono e non si riusano: un handle chiuso
@@ -354,7 +354,7 @@ impl Docs {
 
     /// I byte del pacchetto `.docx`. L'host li rilegge e li innesta
     /// nell'originale (ADR 0255, punto 2): qui non si scrive niente.
-    pub fn serialize(&mut self, handle: Handle) -> Result<Vec<u8>, Failure> {
+    pub fn package(&mut self, handle: Handle) -> Result<Vec<u8>, Failure> {
         let doc = self.doc(handle)?;
         wordcraft_engine::io::save_bytes("documento.docx", &doc.session.doc)
             .map_err(|e| Failure::new("failed", e))
