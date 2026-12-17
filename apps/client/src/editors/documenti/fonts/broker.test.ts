@@ -56,7 +56,7 @@ describe("il mediatore dei caratteri (T19)", () => {
     expect(system).not.toHaveBeenCalledWith("Calibri");
     expect(system).toHaveBeenCalledWith("Aptos");
     expect(calls.slice(0, -1).sort()).toEqual(["addFont 1", "addFont 2", "addFont 3"]);
-    expect(calls.at(-1)).toBe("relayout 7");
+    expect(calls[calls.length - 1]).toBe("relayout 7");
     expect(client.relayout).toHaveBeenCalledTimes(1);
   });
 
