@@ -3259,3 +3259,30 @@ La più recente in cima: data · piano · decisione · perché.
   gruppi con la matrice di Canvas2D (`t`) o il ritaglio (`x`). Forme,
   tracciati, segni di formattazione e WordArt si contano in `skip` finché il
   disegno a tasselli (T14) non li sa dipingere.
+- **2026-12-17, T13: il plugin Vite, il `globalSetup` di Vitest e
+  `engine/virtual.d.ts` passano a T17.** Senza chi carica il modulo, ogni
+  `vite build` e ogni giro di Vitest compilerebbero il motore intero in
+  WebAssembly (minuti, con LTO) per niente. Che il modulo si faccia e non
+  importi niente lo prova già `check-docx-wasm.mjs`, nella CI e nello scope
+  `docxwasm` di `check.sh --rapido`; T17, il primo che lo carica, aggiunge il
+  plugin sullo stampo di `canvas-wasm.mjs` e i tipi del modulo virtuale.
+- **2026-12-17, T13: gli import si leggono da Node, non da un test nativo.**
+  Un test di cargo che compila il `.wasm` lancerebbe cargo dentro cargo (lo
+  stesso lucchetto della cartella); `check-docx-wasm.mjs` compila il modulo
+  come il client, lo istanzia con un oggetto d'import vuoto e fallisce su ogni
+  import.
+- **2026-12-17, T13: il tempo d'istanziazione si stampa, non è un tetto.** Su
+  un runner condiviso un tempo di pochi millisecondi cambia da una corsa
+  all'altra e darebbe rossi a caso; il tetto vero è il peso brotli. Il tempo
+  di apertura conta nel banco del worker (T17), dove il modulo si carica
+  davvero.
+- **2026-12-17, T13: l'andata e ritorno del ponte non è byte per byte.** Il
+  motore riscrive quasi ogni parte XML anche se il comando tocca solo il
+  corpo; le parti non toccate le tiene uguali l'innesto dell'host (ADR 0255,
+  punto 2), che si prova con T14. La prova del ponte vuole il cambio dopo la
+  riapertura e nessuna parte persa, e stampa le parti diverse.
+- **2026-12-17, T13: `Docs::package`, non `serialize`.** La guardia di
+  `fub-abi` (`serialize_non_riscrive.rs`) conta ogni `.serialize` del codice
+  di produzione: il ponte non è il `serialize` lossy del modello, quindi il
+  metodo ha un nome suo invece di una riga nuova nell'allowlist. La funzione
+  C resta `fub_serialize`, come nel piano.
