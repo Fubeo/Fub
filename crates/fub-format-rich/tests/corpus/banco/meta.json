@@ -1,0 +1,53 @@
+{
+  "lettera.docx": {
+    "readonly": null,
+    "missing": [],
+    "lang": "it-IT",
+    "body_only": true
+  },
+  "verbale.odt": {
+    "readonly": "import",
+    "missing": [],
+    "lang": "it-IT",
+    "body_only": false
+  },
+  "vecchio.rtf": {
+    "readonly": "import",
+    "missing": [],
+    "lang": "en-US",
+    "body_only": false
+  },
+  "commenti.docx": {
+    "readonly": null,
+    "missing": [],
+    "lang": "it-IT",
+    "body_only": true
+  },
+  "revisioni.docx": {
+    "readonly": "lossy",
+    "missing": [
+      "format:1",
+      "format:4"
+    ],
+    "lang": "it-IT",
+    "body_only": false
+  },
+  "info.docx": {
+    "readonly": null,
+    "missing": [],
+    "lang": "it-IT",
+    "body_only": true
+  },
+  "inchiostro.docx": {
+    "readonly": null,
+    "missing": [],
+    "lang": "it-IT",
+    "body_only": true
+  },
+  "lunga.docx": {
+    "readonly": null,
+    "missing": [],
+    "lang": "it-IT",
+    "body_only": true
+  }
+}
