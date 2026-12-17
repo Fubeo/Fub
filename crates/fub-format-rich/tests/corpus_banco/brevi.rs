@@ -124,8 +124,14 @@ pub fn vecchio() -> Vec<u8> {
         },
         ..Parts::default()
     };
-    wordcraft_formats::rtf::export(&model(&parts))
-        .expect("l'rtf dell'elenco")
+    let rtf = wordcraft_formats::rtf::export(&model(&parts)).expect("l'rtf dell'elenco");
+    // L'esportatore di WordCraft scrive sempre l'inglese (`\deflang1033`): un
+    // elenco scritto in italiano lo dice in italiano (1040), come Word.
+    assert!(
+        rtf.contains("\\deflang1033"),
+        "l'rtf dell'elenco non dice la lingua"
+    );
+    rtf.replacen("\\deflang1033", "\\deflang1040", 1)
         .into_bytes()
 }
 
