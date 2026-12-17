@@ -47,8 +47,14 @@ use crate::RichError;
 ///   riempimento di una forma o di un'area di disegno che, se trasparente o
 ///   sfumato, è un oggetto con `type` invece del colore `[r, g, b]`;
 /// - 4: i tipi di WordCraft 0.19.1, sulle librerie di craft-libs: ogni campo
-///   del 3 resta, e quelli nuovi sono tutti facoltativi.
-pub const OPAQUE_SCHEMA: u32 = 5;
+///   del 3 resta, e quelli nuovi sono tutti facoltativi;
+/// - 5: i tipi di WordCraft 0.21, che tengono ogni campo del 4 e ne
+///   aggiungono di facoltativi;
+/// - 6: una forma ha in più, facoltative, le estensioni delle sue proprietà
+///   che il modello non legge (`extensions`: URI e markup com'erano), fra cui
+///   quella in cui Fub tiene la penna e i campioni dei suoi tratti (ADR 0255,
+///   punto 6).
+pub const OPAQUE_SCHEMA: u32 = 6;
 
 /// Se questo Fub legge i dati opachi dello schema `schema`. Ogni schema
 /// precedente ha qui il suo braccio, con il perché: alzare [`OPAQUE_SCHEMA`]
@@ -70,6 +76,9 @@ pub(crate) fn readable(schema: u32) -> bool {
         // tiene ogni campo e ne aggiunge di facoltativi (la bozza del 4 si
         // rilegge uguale, `tests/opaque_schema.rs`).
         4 => true,
+        // Il 5 è la forma del 6 senza le `extensions` di una forma,
+        // facoltative: in un suo dato mancano e valgono nessuna.
+        5 => true,
         OPAQUE_SCHEMA => true,
         _ => false,
     }

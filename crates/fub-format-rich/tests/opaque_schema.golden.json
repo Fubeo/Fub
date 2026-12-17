@@ -1,5 +1,5 @@
 {
-  "opaque_schema": 5,
+  "opaque_schema": 6,
   "surface": {
     "fub-format-rich/odt/keys.rs::AtomKey": [
       "struct AtomKey",
@@ -194,6 +194,11 @@
       "align : crate :: props :: Align",
       "standard : bool"
     ],
+    "wordcraft-doc/connector.rs::KeptExtension": [
+      "# [serde (default , rename_all = \"camelCase\")] struct KeptExtension",
+      "uri : String",
+      "xml : std :: sync :: Arc < String >"
+    ],
     "wordcraft-doc/connector.rs::LineCap": [
       "# [serde (rename_all = \"camelCase\")] enum LineCap",
       "# [default] Flat",
@@ -218,7 +223,8 @@
       "# [serde (skip_serializing_if = \"LineCap::is_flat\")] cap : LineCap",
       "# [serde (skip_serializing_if = \"Option::is_none\")] outline_fill : Option < crate :: fill :: Fill >",
       "# [serde (skip_serializing_if = \"Option::is_none\")] odf_geometry : Option < std :: sync :: Arc < String > >",
-      "# [serde (skip_serializing_if = \"Option::is_none\")] hr : Option < HorizontalRule >"
+      "# [serde (skip_serializing_if = \"Option::is_none\")] hr : Option < HorizontalRule >",
+      "# [serde (skip_serializing_if = \"Vec::is_empty\")] extensions : Vec < KeptExtension >"
     ],
     "wordcraft-doc/connector.rs::ShapeExtra::is_empty": [
       "pub fn is_empty (& self) -> bool { * self == ShapeExtra :: default () }"

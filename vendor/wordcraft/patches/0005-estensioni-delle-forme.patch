@@ -1,0 +1,56 @@
+Fub: il modello di WordCraft ha lo stesso `ShapeExtra::extensions` di
+craft-wordmodel (patch `0011` di craft-libs), perché `model_bridge` lo porti da
+un modello all'altro: le estensioni delle proprietà di una forma che nessuno
+dei due legge si tengono e si riscrivono.
+diff --git a/crates/doc/src/connector.rs b/crates/doc/src/connector.rs
+index 75df8ca..624247f 100644
+--- a/crates/doc/src/connector.rs
++++ b/crates/doc/src/connector.rs
+@@ -225,6 +225,47 @@ pub struct ShapeExtra {
+     /// line, and is drawn across [`HorizontalRule::pct`] of it or at the shape's own width.
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub hr: Option<HorizontalRule>,
++    /// Extensions of the shape's properties this model doesn't read (DOCX: each `a:ext` of
++    /// `wps:spPr/a:extLst` another program wrote), kept as they were and saved back, in order.
++    /// At most [`MAX_KEPT_EXTENSIONS`] of at most [`MAX_KEPT_EXTENSION_BYTES`] together. Added in
++    /// Fub's vendored copy.
++    #[serde(skip_serializing_if = "Vec::is_empty")]
++    pub extensions: Vec<KeptExtension>,
++}
++
++/// The most extensions one shape keeps ([`ShapeExtra::extensions`]).
++pub const MAX_KEPT_EXTENSIONS: usize = 16;
++/// The most bytes of markup one shape's kept extensions take together.
++pub const MAX_KEPT_EXTENSION_BYTES: usize = 1 << 20;
++
++/// One extension a shape keeps for another program: its URI (`a:ext/@uri`) and its markup, a
++/// standalone `a:ext` element with the namespace declarations it needs. Added in Fub's vendored
++/// copy.
++#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
++#[serde(default, rename_all = "camelCase")]
++pub struct KeptExtension {
++    pub uri: String,
++    pub xml: std::sync::Arc<String>,
++}
++
++impl KeptExtension {
++    /// `list` within the caps: the first [`MAX_KEPT_EXTENSIONS`] with a URI and markup, while
++    /// their markup fits [`MAX_KEPT_EXTENSION_BYTES`]; one URI once (the first wins).
++    pub fn capped(list: Vec<KeptExtension>) -> Vec<KeptExtension> {
++        let mut left = MAX_KEPT_EXTENSION_BYTES;
++        let mut out: Vec<KeptExtension> = Vec::new();
++        for e in list {
++            if out.len() == MAX_KEPT_EXTENSIONS || e.xml.len() > left {
++                break;
++            }
++            if e.uri.is_empty() || e.xml.is_empty() || out.iter().any(|o| o.uri == e.uri) {
++                continue;
++            }
++            left -= e.xml.len();
++            out.push(e);
++        }
++        out
++    }
+ }
+ 
+ /// How a horizontal rule sits on its line (VML `o:hrpct`, `o:hralign`), as Word draws one:
