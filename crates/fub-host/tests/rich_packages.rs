@@ -6,7 +6,8 @@
 //! della revisione letta, che una base vecchia sia un conflitto e non tocchi
 //! il file, che le parti non toccate restino byte per byte, che un formato
 //! importato non si riscriva e si salvi con nome come `.docx`, e che un errore
-//! di scrittura lasci il file com'era.
+//! di scrittura lasci il file com'era. Accanto, i caratteri del sistema per
+//! lo stesso editor: si chiedono per nome, e un nome strano si rifiuta.
 
 #![cfg(feature = "rich")]
 
@@ -422,4 +423,31 @@ fn una_cartella_in_sola_lettura_lascia_il_file_com_era() {
     std::fs::set_permissions(root, writable).unwrap();
     assert!(matches!(result, Err(PackageFailure::Host(_))), "{result:?}");
     assert_eq!(vault.on_disk("Lettera.docx"), before);
+}
+
+#[test]
+fn i_caratteri_del_sistema_si_chiedono_per_nome() {
+    let vault = Vault::with(&[]);
+    // Una famiglia che nessun sistema ha: niente, e non è un errore.
+    assert_eq!(
+        vault
+            .host
+            .read_document_font("Fub Nessuna Famiglia 7f3a", false, false)
+            .unwrap(),
+        None
+    );
+    // Un nome vuoto, con un a capo o troppo lungo: `BadArgs`, con la chiave
+    // del testo e il tetto, prima di guardare le cartelle.
+    let long = "a".repeat(129);
+    for family in ["", "Times\nNew Roman", long.as_str()] {
+        match vault.host.read_document_font(family, true, true) {
+            Err(PluginError::BadArgs(text)) => {
+                assert!(
+                    format!("{text:?}").contains("host.document.bad_font_family"),
+                    "{text:?}"
+                );
+            }
+            other => panic!("{family:?}: {other:?}"),
+        }
+    }
 }

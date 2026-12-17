@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TauriInvoke } from "../editors/media/transport";
 import { DOCUMENT_WRITE_HEADER, DocumentPackageFailure, type PackageMeta } from "./contract-documents";
-import { readDocumentPackage, writeDocumentPackage } from "./document-package-transport";
+import { readDocumentFont, readDocumentPackage, writeDocumentPackage } from "./document-package-transport";
 
 const META: PackageMeta = {
   v: 1,
@@ -141,5 +141,25 @@ describe("writeDocumentPackage", () => {
     const error = await failure(writeDocumentPackage(invoke, { id: "a.docx", base: "uno", create: false }, new Uint8Array()));
     expect((error as DocumentPackageFailure).detail).toEqual({ kind: "unreadable_package" });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("readDocumentFont", () => {
+  it("dà i byte del carattere, e null quando l'host risponde vuoto", async () => {
+    const { invoke, calls } = scripted({
+      read_document_font: [new Uint8Array([1, 2, 3]).buffer, new ArrayBuffer(0)],
+    });
+    expect(Array.from((await readDocumentFont(invoke, "Calibri", true, false)) ?? [])).toEqual([1, 2, 3]);
+    expect(await readDocumentFont(invoke, "Cambria", false, true)).toBeNull();
+    expect(calls.map((call) => call.args)).toEqual([
+      { family: "Calibri", bold: true, italic: false },
+      { family: "Cambria", bold: false, italic: true },
+    ]);
+  });
+
+  it("un nome rifiutato dall'host resta il suo errore", async () => {
+    const refused = { kind: "bad_args", message: "nome" };
+    const { invoke } = scripted({ read_document_font: [{ reject: refused }] });
+    await expect(readDocumentFont(invoke, "", false, false)).rejects.toBe(refused);
   });
 });

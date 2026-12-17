@@ -77,8 +77,8 @@ import type {
 } from "./contract";
 import { openViewer, ReuseSupport, saveViewer, writeResource } from "../editors/media/transport";
 import { readCraftPreview, type CraftPreview, type CraftPreviewSize } from "./craft";
-import type { DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
-import { readDocumentPackage, writeDocumentPackage } from "./document-package-transport";
+import type { DocumentAssetPort, DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
+import { readDocumentFont, readDocumentPackage, writeDocumentPackage } from "./document-package-transport";
 import { createMobileBridge } from "../shells/mobile/bridge";
 import type { MobileBridge } from "../shells/mobile/bridge";
 
@@ -263,6 +263,10 @@ export const api = {
   // `DocumentPackageFailure`.
   readPackage: (id: string, open: string, vault?: string) => readDocumentPackage(mediaInvoke, id, open, vault),
   writePackage: (header: DocumentWriteHeader, bytes: Uint8Array) => writeDocumentPackage(mediaInvoke, header, bytes),
+  // I caratteri installati nel sistema per l'editor dei documenti: i byte
+  // del file della famiglia nello stile chiesto, `null` se il sistema non
+  // l'ha. L'host cerca per nome, mai per percorso.
+  readFont: (family: string, bold: boolean, italic: boolean) => readDocumentFont(mediaInvoke, family, bold, italic),
   // La shell ha chiuso la sessione con la chiave di apertura `open`: l'host
   // dimentica le prove a vuoto che nessun'altra chiave tiene, e le cache dei
   // documenti se non resta aperta nessuna chiave. Una chiave sconosciuta o già
@@ -718,6 +722,8 @@ export const api = {
 // aggiunge il loro compito.
 const packagePort: Pick<DocumentPackagePort, "readPackage" | "writePackage"> = api;
 void packagePort;
+const fontPort: Pick<DocumentAssetPort, "readFont"> = api;
+void fontPort;
 
 /// Il canale eventi del kernel. Il ritorno è la disiscrizione.
 ///
