@@ -144,7 +144,7 @@ describe("la superficie del documento nuovo (T21)", () => {
   it("smontata mentre apre non lascia il documento aperto né la carta", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const { parent, surface, worker } = mount({
+    const { parent, surface, worker, closed } = mount({
       packages: {
         readPackage: async () => {
           await gate;
@@ -158,5 +158,8 @@ describe("la superficie del documento nuovo (T21)", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(parent.querySelector(".dx-paper")).toBeNull();
     expect(worker.openDocIds()).toEqual([]);
+    // La chiave si richiude anche dopo la lettura che l'ha riaperta.
+    expect(closed).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenLastCalledWith("dx-pane_1");
   });
 });

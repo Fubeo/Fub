@@ -396,7 +396,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const open = async (): Promise<void> => {
     const key = openKey(context.paneId);
     const read = await deps.packages.readPackage(context.documentId, key);
-    if (closed) return;
+    if (closed) {
+      // La lettura ha aperto la chiave dopo che lo smontaggio l'aveva chiusa.
+      deps.closed?.(key);
+      return;
+    }
     applyMeta(read.meta);
     const now = (deps.now ?? (() => new Date()))();
     const opened = await client.open(read.bytes, {
