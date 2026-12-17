@@ -190,6 +190,8 @@ export default defineConfig({
           }
         })(),
         fileURLToPath(new URL("../../crates/fub-features/templates", import.meta.url)),
+        // I documenti del banco dell'editor Word (`bench/fake-ipc-banco-documenti.ts`).
+        fileURLToPath(new URL("../../crates/fub-format-rich/tests/corpus/banco", import.meta.url)),
       ],
     },
   },

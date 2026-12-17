@@ -121,6 +121,7 @@ import {
   withChart,
 } from "./fake-ipc-griglia";
 import { EXCALIDRAW } from "./fake-ipc-excalidraw";
+import { bancoRoute } from "./fake-ipc-banco-documenti";
 import { withSideReads } from "./fake-ipc-riquadri";
 import {
   RICH_DOC,
@@ -635,6 +636,9 @@ const BENCH_DECLARED: CommandSpec[] = [
   ...(LOCAL_GRAPH_SCENE ? [command("graph.open", "Mostra il grafo", "Apre il grafo dei collegamenti del vault.", null)] : []),
 ];
 
+/// Il documento del corpus del banco di `?documento=<nome>` (editor Word, T20).
+const BANCO = bancoRoute(params.get("documento"));
+
 const options: Options = {
   file: TREE !== null ? TREE.files : NEW_VAULT ? {} : {
     ...CORPUS,
@@ -647,6 +651,7 @@ const options: Options = {
     ...EXCALIDRAW,
     // Il testo di un documento di videoscrittura è la sua proiezione.
     ...(RICH_DOC === null ? {} : { [RICH_DOC.doc]: RICH_DOC.text }),
+    ...BANCO?.files,
     // La nota della Live, per le scene che la chiedono.
     ...(LIVE === null ? {} : { [LIVE_DOC]: LIVE.text, ...LIVE.files }),
     ...(PDF_SCENE === null ? {} : pdfSceneFiles(PDF_SCENE)),
@@ -1188,6 +1193,7 @@ async function statsView(): Promise<UiNode> {
 
 export const api: typeof host.module.api = {
   ...behind,
+  ...BANCO?.port,
   // Il documento davanti è quello che la Struttura legge: quando cambia, la
   // Struttura è vecchia, come la dichiara il kernel (`follows` del provider).
   setActiveContext: async (context) => {
