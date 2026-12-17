@@ -125,6 +125,28 @@ impl Host {
         Ok(package)
     }
 
+    /// I byte del carattere installato nel sistema di `family` nello stile
+    /// chiesto, per le famiglie che un documento usa e che il client non ha;
+    /// `None` quando non c'è. Non dipende da un vault: le cartelle sono
+    /// quelle dei caratteri del sistema e dell'utente, e chi chiede dà un
+    /// nome, mai un percorso. La prima richiesta costruisce il catalogo.
+    pub fn read_document_font(
+        &self,
+        family: &str,
+        bold: bool,
+        italic: bool,
+    ) -> Result<Option<Vec<u8>>, PluginError> {
+        crate::rich::system_font(family, bold, italic)
+    }
+
+    /// La resa in PNG dell'immagine `bytes` di un documento, un TIFF, un EMF o
+    /// un WMF che la WebView non decodifica; `None` quando non ce n'è una. Non
+    /// dipende da un vault: i byte li manda il client, che li ha già letti dal
+    /// pacchetto.
+    pub fn read_document_rendition(&self, bytes: &[u8]) -> Option<Vec<u8>> {
+        crate::rich::image_rendition(bytes)
+    }
+
     /// Scrive il pacchetto `package` su `header.id`, dichiarando con
     /// `header.base` da quale revisione parte.
     ///

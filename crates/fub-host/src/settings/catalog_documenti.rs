@@ -1,6 +1,7 @@
 //! I testi dei comandi dei documenti come pacchetto (la lettura con
-//! `prefer: "package"` e la scrittura del pacchetto), in ogni lingua: fuori
-//! da `catalog.rs`, che è al suo tetto di righe.
+//! `prefer: "package"`, la scrittura del pacchetto e i caratteri del
+//! sistema), in ogni lingua: fuori da `catalog.rs`, che è al suo tetto di
+//! righe.
 
 use super::*;
 
@@ -29,6 +30,14 @@ pub(super) fn documenti_it(it: StringCatalog) -> StringCatalog {
     .with(
         "host.document.bad_revision",
         "«{value}» non è una revisione.",
+    )
+    .with(
+        "host.document.bad_font_family",
+        "«{value}» non è il nome di una famiglia di caratteri: vuoto, con caratteri di controllo o più lungo di {max} caratteri.",
+    )
+    .with(
+        "host.document.rendition_too_large",
+        "L'immagine da rendere supera {max} byte.",
     )
     .with(
         "host.document.draft_full",
@@ -67,6 +76,14 @@ pub(super) fn documenti_en(en: StringCatalog) -> StringCatalog {
         "The `{header}` header is not a valid write header.",
     )
     .with("host.document.bad_revision", "“{value}” is not a revision.")
+    .with(
+        "host.document.bad_font_family",
+        "“{value}” is not a font family name: empty, with control characters or longer than {max} characters.",
+    )
+    .with(
+        "host.document.rendition_too_large",
+        "The image to render is larger than {max} bytes.",
+    )
     .with(
         "host.document.draft_full",
         "The draft of “{doc}” was not written: the disk is full. The previous one is kept.",

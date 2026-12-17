@@ -16,10 +16,10 @@
 #    Tace in due casi (il manutentore, 2026-12-10): durante la pausa del lavoro
 #    nuovo (pausa.sh), perché non c'è altro da prendere; col custode acceso,
 #    perché è lui ad aspettare la CI e a svegliare la sessione.
-# 3. Fuori dalla pausa, un'area aperta dell'issue delle aree senza il suo ramo
-#    (area.sh) → blocca, anche col custode acceso: il manutentore non vuole che
-#    il lavoro si fermi da solo fra un'area e l'altra (2026-12-11). In pausa, o
-#    con ogni area aperta già su un ramo, si chiude.
+# 3. Fuori dalla pausa, una riga di «In coda» in docs/TODO.md di main senza il
+#    suo ramo (area.sh) → blocca, anche col custode acceso: il manutentore non
+#    vuole che il lavoro si fermi da solo fra un'area e l'altra (2026-12-11).
+#    In pausa, o con ogni riga in coda già su un ramo, si chiude.
 # Al più un blocco per turno, con un messaggio corto.
 input=$(cat)
 conf=${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}
@@ -84,12 +84,11 @@ if [ -f "$stato/pausa" ]; then
 fi
 cd "$FUB_REPO" || exit 0
 
-# 3. aree aperte senza ramo
-if [ -n "${FUB_ISSUE_AREE:-}" ]; then
-  libere=$(timeout 15 gh issue view "$FUB_ISSUE_AREE" --json body -q .body 2>/dev/null | grep '^- \[ \]' | grep -vc '⏳')
-  if [ "${libere:-0}" -gt 0 ]; then
-    block "$libere open area(s) without a branch (area.sh lists them). Don't stop: start the next one now and mark it with area.sh <line> <branch>."
-  fi
+# 3. righe di «In coda» in docs/TODO.md di main senza un ramo (area.sh)
+libere=$(git show origin/main:docs/TODO.md 2>/dev/null | awk '/^## /{s = ($0 == "## In coda"); next} s && /^- /' |
+  grep -vxcFf <(cat "$stato"/aree/* 2>/dev/null))
+if [ "${libere:-0}" -gt 0 ]; then
+  block "$libere line(s) of «In coda» in docs/TODO.md without a branch (fub area lists them). Don't stop: start the next one now and mark it with fub area \"<line text>\" <branch>."
 fi
 
 manca_sveglia && { count=1; block "$SVEGLIA"; }

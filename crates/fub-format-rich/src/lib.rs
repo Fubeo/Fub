@@ -19,7 +19,11 @@
 //!   quel JSON ai byte;
 //! - l'**esportazione di una copia**, [`export`]: il documento in HTML, testo
 //!   semplice, LaTeX, RTF, OpenDocument o Word XML con gli esportatori di
-//!   WordCraft, e l'elenco misurato di ciò che la copia non porta.
+//!   WordCraft, e l'elenco misurato di ciò che la copia non porta;
+//! - le **risorse dell'editor dei documenti**, [`assets`]: ciò che il motore
+//!   del client chiede all'host perché la finestra non lo raggiunge, cioè i
+//!   caratteri installati nel sistema e le rese in PNG delle immagini TIFF,
+//!   EMF e WMF che la WebView non decodifica.
 //!
 //! La regola che tiene insieme le tre è **nessuna perdita silenziosa**: un
 //! documento che non torna identico da sé stesso (codec o proiezione) si apre in
@@ -33,6 +37,7 @@ use fub_abi::{
 };
 use wordcraft_doc::Document;
 
+pub mod assets;
 mod blob;
 mod canonical;
 mod diff;

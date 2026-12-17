@@ -16,6 +16,17 @@ wordcraft-doc = { workspace = true }
 wordcraft-docx = { workspace = true }
 wordcraft-formats = { workspace = true }
 wordcraft-docbin = { workspace = true }
+# I caratteri installati nel sistema (`src/assets.rs`): la `FontDb` di
+# WordCraft senza i caratteri compilati in più (la riga del workspace).
+wordcraft-fonts = { workspace = true }
+# Le rese in PNG delle immagini TIFF, EMF e WMF (`src/assets/rendition.rs`):
+# il lettore dei metafile, le regole di disegno, il testo e il decodificatore
+# delle immagini di WordCraft, e il rasterizzatore.
+wordcraft-metafile = { workspace = true }
+wordcraft-layout = { workspace = true }
+wordcraft-geom = { workspace = true, features = ["image"] }
+kurbo = { workspace = true }
+tiny-skia = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -35,7 +46,11 @@ syn = { workspace = true, features = ["full", "parsing", "printing", "clone-impl
 fub-sdk = { workspace = true }
 # Le prove con file casuali (`fub_testkit::fuzz`).
 fub-testkit = { workspace = true }
-wordcraft-geom = { workspace = true }
+tempfile = { workspace = true }
+# I disegni delle prove delle rese, scritti dal writer di craft-metafile.
+wordcraft-metafile = { workspace = true, features = ["write"] }
+# Le prove delle rese scrivono un TIFF e rileggono il PNG.
+image = { workspace = true, features = ["tiff", "png"] }
 
 [[test]]
 name = "tutti"

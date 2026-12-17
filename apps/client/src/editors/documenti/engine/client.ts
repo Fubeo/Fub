@@ -89,6 +89,11 @@ export interface DocWorkerClient {
    * le ha nominate: se è caduto, risponde `trap` senza chiederle al nuovo.
    */
   face(faceId: number, generation: number): Promise<Uint8Array>;
+  /**
+   * I byte dell'immagine `key` che una lista nomina (`DisplayImage.m`), anche
+   * una inserita e non ancora salvata; `null` se il documento non l'ha.
+   */
+  media(docId: number, key: string): Promise<Uint8Array | null>;
   close(docId: number): Promise<void>;
   /** Quanti worker sono partiti: cresce a ogni riavvio dopo una caduta. */
   readonly generation: () => number;
@@ -319,6 +324,16 @@ export function createDocWorkerClient(
         throw new DocWorkerCallError({ code: "trap", message: "the face belongs to a worker that stopped" });
       }
       return (await send({ type: "face", faceId }, "face")).bytes;
+    },
+    media(docId, key) {
+      return enqueue(docId, async (handle) => {
+        try {
+          return (await send({ type: "media", docId: handle, key }, "media")).bytes;
+        } catch (error) {
+          if (error instanceof DocWorkerCallError && error.code === "request") return null;
+          throw error;
+        }
+      });
     },
     close(docId) {
       return enqueue(docId, async (handle) => {

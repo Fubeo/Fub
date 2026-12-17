@@ -234,6 +234,7 @@ pub const ALLOWED: &[&str] = &[
     "review.resolveComment",
     "review.showMarkup",
     "review.trackChanges",
+    "review.wordCount",
     "select.addObject",
     "select.all",
     "select.collapse",

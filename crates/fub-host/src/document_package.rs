@@ -26,6 +26,11 @@ pub const MISSING_MAX: usize = 64;
 /// Nome dell'intestazione HTTP che porta [`DocumentWriteHeader`].
 pub const DOCUMENT_WRITE_HEADER: &str = "x-fub-document-write";
 
+/// I byte più grandi di un'immagine da rendere in PNG (64 MiB): il tetto delle
+/// immagini che la pagina dell'editor legge (`MAX_IMAGE_BYTES` di
+/// `paint/images.ts`), lo stesso di `fub_format_rich::assets::rendition`.
+pub const RENDITION_INPUT_MAX_BYTES: usize = 64 * 1024 * 1024;
+
 /// Formato originario del documento sul disco.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -157,6 +162,15 @@ impl std::fmt::Display for PackageFailure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "rich")]
+    #[test]
+    fn the_rendition_cap_is_the_engine_s() {
+        assert_eq!(
+            RENDITION_INPUT_MAX_BYTES,
+            fub_format_rich::assets::rendition::RENDITION_INPUT_MAX_BYTES
+        );
+    }
 
     #[test]
     fn cap_missing_truncates_with_ellipsis() {

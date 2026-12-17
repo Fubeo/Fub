@@ -341,6 +341,9 @@ export default defineConfig({
               // Le forme del logo (D26): `src/ui/marcuzzo.test.ts` tiene le
               // copie del client uguali ai file.
               fileURLToPath(new URL("../../assets/logo", import.meta.url)),
+              // I documenti del banco dell'editor Word, che il finto host
+              // (`bench/fake-ipc-banco-documenti.ts`) importa.
+              fileURLToPath(new URL("../../crates/fub-format-rich/tests/corpus/banco", import.meta.url)),
             ]
           : []),
       ],

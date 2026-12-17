@@ -236,6 +236,11 @@ pub(super) const ALLOWLIST: &[(&str, Why)] = &[
     // l'host fa le stesse prove della proiezione prima di toccare il file.
     ("read_document_package", Why::AppSurface),
     ("write_document_package", Why::AppSurface),
+    // I caratteri installati nel sistema per lo stesso motore (piano
+    // dell'editor Word, T22): la finestra non legge le cartelle dei
+    // caratteri, e l'host cerca per nome, mai per percorso.
+    ("read_document_font", Why::AppSurface),
+    ("read_document_rendition", Why::AppSurface),
     // La bozza del pacchetto: il buffer di crash dell'editor dei documenti,
     // con la stessa ragione di `save_draft` qui sotto (il testo non salvato
     // non va a nessun plugin), e i byte interi del `.docx` invece del testo.

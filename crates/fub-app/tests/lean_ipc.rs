@@ -976,12 +976,16 @@ fn ports_that_can_work_run_off_the_main_thread_in_their_lane() {
         );
     }
     // The documents' reads and writes run off the main thread with no lane:
-    // the order of a document's writes is kept by its session's queue.
+    // the order of a document's writes is kept by its session's queue. The
+    // system fonts' first lookup builds the font catalog, and an image's
+    // rendition draws it, also off it.
     for command in [
         "read_document",
         "write_document",
         "read_document_package",
         "write_document_package",
+        "read_document_font",
+        "read_document_rendition",
         "save_document_draft",
         "read_document_draft_package",
     ] {

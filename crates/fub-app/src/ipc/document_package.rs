@@ -6,7 +6,7 @@ use fub_abi::text::{Arg, Text};
 
 use fub_host::document_package::{
     DocumentPackageError, DocumentWriteHeader, PackageFailure, DOCUMENT_WRITE_HEADER,
-    DRAFT_PACKAGE_MAX_BYTES, PACKAGE_MAX_BYTES,
+    DRAFT_PACKAGE_MAX_BYTES, PACKAGE_MAX_BYTES, RENDITION_INPUT_MAX_BYTES,
 };
 
 /// Quanti byte di intestazione si accettano: un id, un vault, una revisione e
@@ -171,6 +171,54 @@ fn revision_of(raw: &str) -> Result<Revision, PluginError> {
                 vec![Arg::text("value", raw)],
             ))
         })
+}
+
+/// **Un carattere installato nel sistema**, per una famiglia che un documento
+/// usa e che il motore del client non ha: i byte del file della famiglia
+/// `family` nello stile chiesto come corpo binario, vuoto quando il sistema
+/// non l'ha (o non ha quello stile). Si cerca per nome nelle cartelle dei
+/// caratteri del sistema e dell'utente, mai per percorso, e senza vault: un
+/// nome vuoto, con caratteri di controllo o di più di 128 caratteri è
+/// `BadArgs`. La prima richiesta costruisce il catalogo dei caratteri.
+#[tauri::command]
+pub(crate) async fn read_document_font(
+    app: AppHandle,
+    family: String,
+    bold: bool,
+    italic: bool,
+) -> Result<tauri::ipc::Response, PluginError> {
+    off_main(app, move |host| {
+        host.read_document_font(&family, bold, italic)
+            .map(|bytes| tauri::ipc::Response::new(bytes.unwrap_or_default()))
+            .map_err(|error| host.localized_error(None, error))
+    })
+    .await
+}
+
+/// **La resa in PNG** di un'immagine di un documento che la WebView non
+/// decodifica (un TIFF, un EMF o un WMF): il corpo sono i byte dell'immagine
+/// (`InvokeBody::Raw`), che il client ha già letto dal pacchetto; la risposta
+/// è il PNG come corpo binario, vuoto quando non c'è resa. Oltre il tetto
+/// d'ingresso è `BadArgs`, controllato prima della copia del corpo.
+#[tauri::command]
+pub(crate) async fn read_document_rendition(
+    app: AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<tauri::ipc::Response, PluginError> {
+    let bytes = crate::resources::resource_write_body(&request)?;
+    if bytes.len() > RENDITION_INPUT_MAX_BYTES {
+        return Err(PluginError::BadArgs(Text::message(
+            "host.document.rendition_too_large",
+            vec![Arg::int("max", RENDITION_INPUT_MAX_BYTES as i64)],
+        )));
+    }
+    let bytes = bytes.to_vec();
+    off_main(app, move |host| {
+        Ok(tauri::ipc::Response::new(
+            host.read_document_rendition(&bytes).unwrap_or_default(),
+        ))
+    })
+    .await
 }
 
 /// Un errore dell'host nella lingua del vault, come [`for_the_shell`]; gli

@@ -60,6 +60,15 @@ jobs:
         with:
           targets: aarch64-linux-android, wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          # Anche i plugin e le librerie di Gradle, che senza cache ogni corsa
+          # chiede a Maven Central e al portale dei plugin: quei server
+          # rispondono 429 ai runner (dicembre 2026, due PR rosse in un giorno
+          # nonostante i tre tentativi di apk-android.sh). La chiave è quella
+          # di Cargo.lock, che fissa la versione di Tauri e quindi di Gradle.
+          cache-directories: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
@@ -119,6 +128,15 @@ jobs:
         with:
           targets: x86_64-linux-android, wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          # Anche i plugin e le librerie di Gradle, che senza cache ogni corsa
+          # chiede a Maven Central e al portale dei plugin: quei server
+          # rispondono 429 ai runner (dicembre 2026, due PR rosse in un giorno
+          # nonostante i tre tentativi di apk-android.sh). La chiave è quella
+          # di Cargo.lock, che fissa la versione di Tauri e quindi di Gradle.
+          cache-directories: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22

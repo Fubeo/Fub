@@ -38,11 +38,13 @@ export interface FakeDocWorker extends DocWorkerPort {
 }
 
 /** I comandi che il documento finto capisce, con i nomi del ponte. */
-const KNOWN_COMMANDS = new Set(["text.insert", "caret.docStart", "caret.docEnd", "format.bold"]);
+const KNOWN_COMMANDS = new Set(["text.insert", "caret.docStart", "caret.docEnd", "format.bold", "review.wordCount"]);
 
 const PAGE_COUNT = 2;
 /** La sola faccia del documento finto: i suoi «byte» non sono un carattere vero. */
 export const FAKE_FACE = 1;
+/** La sola immagine del documento finto: i suoi «byte» sono la firma di un PNG. */
+export const FAKE_IMAGE = "image1.png";
 const CHAR_WIDTH = 6;
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });
@@ -130,7 +132,10 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
         if (req.selection) doc.selection = req.selection;
         const off = Math.min(doc.selection.focus.off, doc.text.length);
         let dirty: number[] = [];
-        if (req.command === "text.insert") {
+        let result: unknown = null;
+        if (req.command === "review.wordCount") {
+          result = { pages: PAGE_COUNT, words: doc.text.split(/\s+/).filter(Boolean).length };
+        } else if (req.command === "text.insert") {
           const params = req.params as { readonly text?: unknown } | undefined;
           if (typeof params?.text !== "string") return failure("params", "text.insert wants a text");
           doc.text = `${doc.text.slice(0, off)}${params.text}${doc.text.slice(off)}`;
@@ -141,12 +146,12 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
           doc.bold = !doc.bold;
           doc.revision += 1;
           dirty = [0];
-        } else {
+        } else if (req.command.startsWith("caret.")) {
           doc.selection = caretAt(req.command === "caret.docStart" ? 0 : doc.text.length);
         }
         return {
           type: "cmd",
-          result: null,
+          result,
           pageCount: PAGE_COUNT,
           dirtyPages: dirty,
           selection: doc.selection,
@@ -199,6 +204,12 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
       case "face":
         if (req.faceId !== FAKE_FACE) return failure("request", `no list has named face ${req.faceId}`);
         return { type: "face", bytes: new Uint8Array([0, 1, 0, 0]) };
+      case "media": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        if (req.key !== FAKE_IMAGE) return failure("request", `the document has no image ${req.key}`);
+        return { type: "media", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
+      }
       case "close": {
         if (!docs.delete(req.docId)) return failure("handle", `no document with handle ${req.docId}`);
         return { type: "close", closed: true };

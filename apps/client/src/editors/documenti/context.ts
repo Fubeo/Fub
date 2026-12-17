@@ -1,0 +1,504 @@
+// Il contesto delle parti del documento nuovo (piano dell'editor Word, T21):
+// l'unico modo in cui le parti (`input`, `states`, `objects`, `bar`, `views`,
+// `side`, `ink`, `proof`) si parlano e parlano alla shell. Nessuna parte
+// importa un'altra parte: ognuna riceve questo contesto in `mount(ctx)` e
+// torna il suo disposer.
+//
+// Dentro:
+// - `doc`, la sessione del motore vista dal riquadro: ogni comando porta la
+//   selezione di questo riquadro (ADR 0252);
+// - `pane`, ciò che è di questo riquadro soltanto: selezione, scorrimento,
+//   fuoco;
+// - `state`, lo stato condiviso delle parti (modo, aspetto, sola lettura, la
+//   sezione aperta della barra, l'attrezzo, lo zoom, l'oggetto scelto…);
+// - `pointer` e `keys`, chi prende un gesto: il puntatore per priorità (la
+//   più alta che lo vuole lo tiene, le altre non lo vedono), la tastiera a
+//   strati (Esc chiude il più alto);
+// - `bus`, gli avvisi fra parti, con un elenco chiuso di eventi;
+// - `offer`, ciò che le parti danno alla shell: azioni, menu, banda di stato,
+//   pannelli, adattamento della carta e zone del giro di F6;
+// - `signal`, lo smontaggio: chiude ogni rivendicazione, strato, ascolto e
+//   offerta che una parte non ha chiuso da sé.
+import type { Look } from "../../theme/content-look";
+import type { SurfaceEditorActions } from "../core/editor-actions";
+import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
+import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
+import type { DocCommandOutcome, DocPageList } from "./engine/client";
+import type { DocCaret, DocPos, DocSelection } from "./engine/protocol";
+import type { Painter } from "./paint/tiles";
+
+export type Disposer = () => void;
+
+/** I modi del documento, come li scrive il DOM della cornice (`.dx[data-mode]`). */
+export type DxMode = "pagina" | "scrittura" | "lettura";
+
+/** La sessione del motore vista da un riquadro. */
+export interface DocumentHandle {
+  /** Un comando del motore, con la selezione di questo riquadro. */
+  cmd(command: string, params?: unknown): Promise<DocCommandOutcome>;
+  display(page: number): Promise<DocPageList>;
+  hit(page: number, x: number, y: number): Promise<DocPos | null>;
+  caret(): Promise<{ readonly caret: DocCaret | null; readonly selection: DocSelection }>;
+  /** Annulla (`-1`) o ripete (`1`) nel documento: la cronologia è del documento, non del riquadro. */
+  undo(step: -1 | 1): Promise<DocCommandOutcome>;
+  /** Quante pagine ha adesso. */
+  pageCount(): number;
+}
+
+/** Ciò che è di questo riquadro soltanto. */
+export interface PaneState {
+  selection(): DocSelection | null;
+  setSelection(selection: DocSelection | null): void;
+  /** L'elemento che scorre (`.dx-scroll`). */
+  readonly scroller: HTMLElement;
+  focused(): boolean;
+  subscribe(listener: () => void): Disposer;
+}
+
+/** Lo stato condiviso delle parti di un riquadro. */
+export interface DxStateValue {
+  readonly mode: DxMode;
+  /** L'aspetto che la shell mostra (`look-*`), o `null` prima che lo dica. */
+  readonly look: Look | null;
+  readonly readonly: boolean;
+  /** La sezione aperta della barra. */
+  readonly tab: string | null;
+  /** Intestazione e piè di pagina in modifica. */
+  readonly hf: boolean;
+  /** L'attrezzo dell'inchiostro in mano, o `null` per scrivere. */
+  readonly tool: string | null;
+  /** Dove sta l'astuccio dell'inchiostro. */
+  readonly dock: "basso" | "sinistra" | "destra" | null;
+  /** La scala della carta: 1 è il 100%. */
+  readonly zoom: number;
+  /** L'inchiostro della carta: chiaro sulla carta bianca, scuro sulla carta adattata di notte. */
+  readonly ink: "light" | "dark";
+  readonly selectedObject: string | null;
+}
+
+export interface DxState {
+  get(): DxStateValue;
+  /** Cambia i campi dati; avvisa soltanto se uno è cambiato davvero. */
+  set(patch: Partial<DxStateValue>): void;
+  subscribe(listener: (state: DxStateValue, previous: DxStateValue) => void): Disposer;
+}
+
+/** Un gestore del puntatore: `true` se prende l'evento. */
+export type PointerHandler = (event: PointerEvent) => boolean;
+
+/** Le priorità del puntatore: l'inchiostro prima degli oggetti, poi la testata, poi il testo. */
+export const POINTER_PRIORITY = { ink: 40, objects: 30, header: 20, text: 10 } as const;
+
+export interface PointerRouter {
+  /** Rivendica il puntatore con una priorità; a parità, vince chi ha rivendicato prima. */
+  claim(priority: number, handler: PointerHandler): Disposer;
+  /** Dà l'evento alle parti, dalla priorità più alta: la prima che lo prende lo tiene. */
+  dispatch(event: PointerEvent): boolean;
+}
+
+/** Uno strato della tastiera: una finestrella, un menu, un modo di lavorare. */
+export interface KeyLayer {
+  /** Un tasto, Esc escluso: `true` se lo strato lo prende. */
+  key?(event: KeyboardEvent): boolean;
+  /** Esc: lo strato si chiude. */
+  close(): void;
+}
+
+export interface KeyRouter {
+  /** Mette uno strato in cima; il disposer lo toglie senza chiamare `close`. */
+  push(layer: KeyLayer): Disposer;
+  /** Esc chiude lo strato più alto; gli altri tasti li prova dall'alto. `true` se qualcuno li ha presi. */
+  dispatch(event: KeyboardEvent): boolean;
+  depth(): number;
+}
+
+/** Gli avvisi fra parti: un elenco chiuso. Un evento nuovo si aggiunge qui, con il suo test. */
+export interface DxBusEvents {
+  readonly "drawing:new": undefined;
+  readonly "drawing:open": { readonly id: string };
+  readonly "comment:new": undefined;
+  readonly "save-copy": undefined;
+  readonly "zoom:open": undefined;
+  readonly "ink:replay": undefined;
+  readonly "ink:shapes": undefined;
+  readonly "ink:auto": undefined;
+  readonly "ink:hide": undefined;
+}
+export type DxBusEvent = keyof DxBusEvents;
+
+export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
+  "drawing:new",
+  "drawing:open",
+  "comment:new",
+  "save-copy",
+  "zoom:open",
+  "ink:replay",
+  "ink:shapes",
+  "ink:auto",
+  "ink:hide",
+];
+
+type BusArgs<K extends DxBusEvent> = DxBusEvents[K] extends undefined ? [] : [DxBusEvents[K]];
+
+export interface DxBus {
+  on<K extends DxBusEvent>(type: K, handler: (payload: DxBusEvents[K]) => void): Disposer;
+  emit<K extends DxBusEvent>(type: K, ...payload: BusArgs<K>): void;
+}
+
+/** La parte di menu di una parte: la sua priorità e le sue voci per un punto. */
+export interface DxMenuPart {
+  readonly priority: number;
+  menu(at: SurfacePoint | null): SurfaceMenu | null;
+}
+
+/** Ciò che una parte dà alla shell. Un solo `actions` e un solo `paperFit` per volta; il resto si somma. */
+export interface DxOffer {
+  actions(actions: SurfaceEditorActions): Disposer;
+  menu(part: DxMenuPart): Disposer;
+  status(items: () => readonly SurfaceStatusItem[]): Disposer;
+  panel(panel: SurfacePanel): Disposer;
+  paperFit(fit: SurfacePaperFit): Disposer;
+  /** Una zona del giro di F6, al suo posto nell'ordine. */
+  zone(el: HTMLElement, order: number): Disposer;
+  /** Qualcosa che la shell legge è cambiato: avvisa chi la shell ha iscritto. */
+  changed(): void;
+}
+
+/** Ciò che le parti chiedono alla shell. */
+export interface DxShell {
+  requestMode(id: string): void;
+  requestLook(look: Look): void;
+  showPanel(id: string): void;
+}
+
+export interface DxLayers {
+  /** Sopra la carta, nella scala delle pagine (`.dx-over`). */
+  readonly content: HTMLElement;
+  /** Il margine dei segni a lato (`.dx-marks`). */
+  readonly marks: HTMLElement;
+  /** Il corpo dell'editor, per ciò che sta sopra lo scorrimento (`.dx-body`). */
+  readonly chrome: HTMLElement;
+}
+
+export interface DxPartContext {
+  readonly doc: DocumentHandle;
+  readonly pane: PaneState;
+  readonly painter: Painter;
+  readonly layers: DxLayers;
+  readonly state: DxState;
+  readonly pointer: PointerRouter;
+  readonly keys: KeyRouter;
+  readonly bus: DxBus;
+  readonly offer: DxOffer;
+  readonly shell: DxShell;
+  /** Lo smontaggio. */
+  readonly signal: AbortSignal;
+}
+
+/** Una parte: monta, e torna come smontarsi. */
+export interface DxPart {
+  readonly name: string;
+  mount(ctx: DxPartContext): Disposer;
+}
+
+/** Ciò che la superficie legge delle offerte delle parti, per la shell. */
+export interface DxOffers {
+  actions(): SurfaceEditorActions | null;
+  menu(at: SurfacePoint | null): SurfaceMenu | null;
+  status(): readonly SurfaceStatusItem[];
+  panels(): readonly SurfacePanel[];
+  paperFit(): SurfacePaperFit | null;
+  zones(): readonly HTMLElement[];
+  subscribe(listener: () => void): Disposer;
+}
+
+/** Le voci al più nel menu di un posto, e i gruppi (`editor-menu.ts`). */
+export const MENU_MAX_ITEMS = 9;
+export const MENU_MAX_GROUPS = 4;
+
+export interface PartContextDeps {
+  readonly doc: DocumentHandle;
+  readonly pane: PaneState;
+  readonly painter: Painter;
+  readonly layers: DxLayers;
+  readonly shell: DxShell;
+  readonly initial: DxStateValue;
+  /** Un errore di programma detto in sviluppo; in produzione si avvisa e si va avanti. */
+  readonly dev?: boolean;
+}
+
+export interface PartContextHandle {
+  readonly context: DxPartContext;
+  readonly offers: DxOffers;
+  /** Monta le parti: una che lancia non ferma le altre; dà gli errori. */
+  mountParts(parts: readonly DxPart[]): readonly { readonly part: string; readonly error: unknown }[];
+  /** Smonta le parti (ogni disposer una volta sola) e chiude ciò che hanno lasciato aperto. */
+  close(): void;
+}
+
+/** Un insieme di cose con un disposer che le toglie una volta sola. */
+function registry<T>(signal: AbortSignal, onChange?: () => void): { add(item: T): Disposer; items(): T[] } {
+  const items = new Set<{ readonly item: T }>();
+  // Chiuso il contesto non resta niente, anche di chi non ha smontato.
+  signal.addEventListener("abort", () => items.clear(), { once: true });
+  return {
+    add(item) {
+      if (signal.aborted) return () => {};
+      const entry = { item };
+      items.add(entry);
+      onChange?.();
+      return () => {
+        if (items.delete(entry)) onChange?.();
+      };
+    },
+    items: () => [...items].map((entry) => entry.item),
+  };
+}
+
+function groupsOf(entries: readonly SurfaceMenuEntry[] | undefined): SurfaceMenuEntry[][] {
+  const groups: SurfaceMenuEntry[][] = [];
+  let current: SurfaceMenuEntry[] = [];
+  for (const entry of entries ?? []) {
+    if (entry === MENU_RULE) {
+      if (current.length > 0) groups.push(current);
+      current = [];
+    } else current.push(entry);
+  }
+  if (current.length > 0) groups.push(current);
+  return groups;
+}
+
+/**
+ * Il menu composto dalle parti, dalla priorità più alta: il bersaglio della
+ * prima che risponde, le voci di ognuna una dopo l'altra. Il primo livello
+ * resta nei tetti (nove voci, quattro gruppi): i gruppi che non ci stanno
+ * non si perdono, si trovano scrivendo (`searchable`). La mini-barra resta
+ * spenta: è quella della barra (T27).
+ */
+export function composeMenu(parts: readonly DxMenuPart[], at: SurfacePoint | null): SurfaceMenu | null {
+  const answers = [...parts]
+    .map((part, index) => ({ part, index }))
+    .sort((a, b) => b.part.priority - a.part.priority || a.index - b.index)
+    .map(({ part }) => part.menu(at))
+    .filter((menu): menu is SurfaceMenu => menu !== null);
+  const first = answers[0];
+  if (!first) return null;
+  const groups = answers.flatMap((menu) => groupsOf(menu.context));
+  const overflow: SurfaceMenuEntry[] = [];
+  const count = (): number => groups.reduce((sum, group) => sum + group.length, 0);
+  while (groups.length > MENU_MAX_GROUPS || count() > MENU_MAX_ITEMS) overflow.unshift(...groups.pop()!);
+  const context = groups.flatMap((group, index) => (index === 0 ? group : [MENU_RULE, ...group]));
+  const join = (pick: (menu: SurfaceMenu) => readonly SurfaceMenuEntry[] | undefined): SurfaceMenuEntry[] | undefined => {
+    const all = answers.flatMap((menu) => pick(menu) ?? []);
+    return all.length > 0 ? all : undefined;
+  };
+  const searchable = [...(join((menu) => menu.searchable) ?? []), ...overflow];
+  const menu: SurfaceMenu = {
+    target: first.target,
+    ...(answers.find((each) => each.at)?.at ? { at: answers.find((each) => each.at)!.at } : {}),
+    ...(context.length > 0 ? { context } : {}),
+    ...(answers.find((each) => each.clipboard) ? { clipboard: answers.find((each) => each.clipboard)!.clipboard } : {}),
+    ...(join((each) => each.format) ? { format: join((each) => each.format) } : {}),
+    ...(join((each) => each.transform) ? { transform: join((each) => each.transform) } : {}),
+    ...(join((each) => each.edit) ? { edit: join((each) => each.edit) } : {}),
+    ...(join((each) => each.insert) ? { insert: join((each) => each.insert) } : {}),
+    ...(answers.some((each) => each.commands) ? { commands: true } : {}),
+    ...(answers.find((each) => each.note) ? { note: answers.find((each) => each.note)!.note } : {}),
+    ...(join((each) => each.tail) ? { tail: join((each) => each.tail) } : {}),
+    ...(searchable.length > 0 ? { searchable } : {}),
+    miniBar: false,
+  };
+  return menu;
+}
+
+function createState(initial: DxStateValue, signal: AbortSignal): DxState {
+  let value = initial;
+  const listeners = registry<(state: DxStateValue, previous: DxStateValue) => void>(signal);
+  return {
+    get: () => value,
+    set(patch) {
+      const keys = Object.keys(patch) as (keyof DxStateValue)[];
+      if (!keys.some((key) => patch[key] !== undefined && !Object.is(patch[key], value[key]))) return;
+      const previous = value;
+      value = { ...value, ...Object.fromEntries(keys.filter((key) => patch[key] !== undefined).map((key) => [key, patch[key]])) };
+      for (const listener of listeners.items()) listener(value, previous);
+    },
+    subscribe: (listener) => listeners.add(listener),
+  };
+}
+
+function createPointer(signal: AbortSignal): PointerRouter {
+  let order = 0;
+  const claims = registry<{ readonly priority: number; readonly order: number; readonly handler: PointerHandler }>(signal);
+  return {
+    claim: (priority, handler) => claims.add({ priority, order: order++, handler }),
+    dispatch(event) {
+      const sorted = claims.items().sort((a, b) => b.priority - a.priority || a.order - b.order);
+      return sorted.some((claim) => claim.handler(event));
+    },
+  };
+}
+
+function createKeys(signal: AbortSignal): KeyRouter {
+  const stack: { readonly layer: KeyLayer }[] = [];
+  const remove = (entry: { readonly layer: KeyLayer }): boolean => {
+    const at = stack.indexOf(entry);
+    if (at < 0) return false;
+    stack.splice(at, 1);
+    return true;
+  };
+  signal.addEventListener("abort", () => {
+    stack.length = 0;
+  }, { once: true });
+  return {
+    push(layer) {
+      if (signal.aborted) return () => {};
+      const entry = { layer };
+      stack.push(entry);
+      return () => {
+        remove(entry);
+      };
+    },
+    dispatch(event) {
+      if (event.key === "Escape") {
+        const top = stack[stack.length - 1];
+        if (!top) return false;
+        remove(top);
+        top.layer.close();
+        return true;
+      }
+      for (let i = stack.length - 1; i >= 0; i--) if (stack[i]!.layer.key?.(event) === true) return true;
+      return false;
+    },
+    depth: () => stack.length,
+  };
+}
+
+function createBus(signal: AbortSignal, refuse: (message: string) => void): DxBus {
+  const handlers = new Map<DxBusEvent, ReturnType<typeof registry<(payload: unknown) => void>>>();
+  const known = (type: string): type is DxBusEvent => (DX_BUS_EVENTS as readonly string[]).includes(type);
+  return {
+    on(type, handler) {
+      if (!known(type)) {
+        refuse(`documenti: evento del bus sconosciuto «${type}»`);
+        return () => {};
+      }
+      let list = handlers.get(type);
+      if (!list) handlers.set(type, (list = registry(signal)));
+      return list.add(handler as (payload: unknown) => void);
+    },
+    emit(type, ...payload) {
+      if (!known(type)) {
+        refuse(`documenti: evento del bus sconosciuto «${type}»`);
+        return;
+      }
+      if (signal.aborted) return;
+      for (const handler of handlers.get(type)?.items() ?? []) handler(payload[0]);
+    },
+  };
+}
+
+export function createPartContext(deps: PartContextDeps): PartContextHandle {
+  const life = new AbortController();
+  const signal = life.signal;
+  const dev = deps.dev ?? import.meta.env.DEV;
+  const refuse = (message: string): void => {
+    if (dev) throw new Error(message);
+    console.warn(message);
+  };
+  const shellListeners = registry<() => void>(signal);
+  const changed = (): void => {
+    if (signal.aborted) return;
+    for (const listener of shellListeners.items()) listener();
+  };
+  const menus = registry<DxMenuPart>(signal, changed);
+  const statuses = registry<() => readonly SurfaceStatusItem[]>(signal, changed);
+  const panels = registry<SurfacePanel>(signal, changed);
+  const zones = registry<{ readonly el: HTMLElement; readonly order: number }>(signal, changed);
+  /** Un'offerta che c'è una volta sola: la seconda, finché c'è la prima, è un errore. */
+  const single = <T>(name: string): { set(value: T): Disposer; get(): T | null } => {
+    let current: { readonly value: T } | null = null;
+    signal.addEventListener("abort", () => {
+      current = null;
+    }, { once: true });
+    return {
+      set(value) {
+        if (signal.aborted) return () => {};
+        if (current) {
+          refuse(`documenti: una seconda offerta «${name}» mentre c'è la prima`);
+          return () => {};
+        }
+        const entry = { value };
+        current = entry;
+        changed();
+        return () => {
+          if (current !== entry) return;
+          current = null;
+          changed();
+        };
+      },
+      get: () => current?.value ?? null,
+    };
+  };
+  const actions = single<SurfaceEditorActions>("actions");
+  const paperFit = single<SurfacePaperFit>("paperFit");
+  const context: DxPartContext = {
+    doc: deps.doc,
+    pane: deps.pane,
+    painter: deps.painter,
+    layers: deps.layers,
+    state: createState(deps.initial, signal),
+    pointer: createPointer(signal),
+    keys: createKeys(signal),
+    bus: createBus(signal, refuse),
+    offer: {
+      actions: (value) => actions.set(value),
+      menu: (part) => menus.add(part),
+      status: (items) => statuses.add(items),
+      panel: (panel) => panels.add(panel),
+      paperFit: (fit) => paperFit.set(fit),
+      zone: (el, order) => zones.add({ el, order }),
+      changed,
+    },
+    shell: deps.shell,
+    signal,
+  };
+  const offers: DxOffers = {
+    actions: () => actions.get(),
+    menu: (at) => composeMenu(menus.items(), at),
+    status: () => statuses.items().flatMap((items) => items()),
+    panels: () => panels.items(),
+    paperFit: () => paperFit.get(),
+    zones: () => zones.items().map((zone, index) => ({ ...zone, index })).sort((a, b) => a.order - b.order || a.index - b.index).map((zone) => zone.el),
+    subscribe: (listener) => shellListeners.add(listener),
+  };
+  const mounted: { readonly part: string; dispose: Disposer | null }[] = [];
+  return {
+    context,
+    offers,
+    mountParts(parts) {
+      const errors: { readonly part: string; readonly error: unknown }[] = [];
+      for (const part of parts) {
+        try {
+          mounted.push({ part: part.name, dispose: part.mount(context) });
+        } catch (error) {
+          errors.push({ part: part.name, error });
+        }
+      }
+      return errors;
+    },
+    close() {
+      if (signal.aborted) return;
+      for (const entry of mounted.splice(0).reverse()) {
+        const dispose = entry.dispose;
+        entry.dispose = null;
+        try {
+          dispose?.();
+        } catch (error) {
+          console.error(`documenti: la parte «${entry.part}» non si è smontata`, error);
+        }
+      }
+      life.abort();
+    },
+  };
+}

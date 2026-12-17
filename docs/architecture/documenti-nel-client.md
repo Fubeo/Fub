@@ -31,6 +31,9 @@ worker dei documenti (sotto); nessun editor monta ancora il worker.
   anche quando la faccia sta in una raccolta (`.ttc`, `src/faces.rs`).
   `fub_relayout` rifà l'impaginazione dopo nuovi caratteri e alza la
   revisione.
+- Le voci d'immagine portano la chiave dell'immagine nel modello (`m`, il
+  nome del file, non il percorso della parte); `fub_media` ne dà i byte, anche
+  per un'immagine inserita e non ancora salvata: la finestra non legge lo ZIP.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
@@ -149,3 +152,37 @@ misurate.
   secondi al più; manda i byte al motore (`addFont`) e chiede una sola nuova
   impaginazione. Un carattere che l'impaginazione mostra già col suo gemello
   non la rifà. Una faccia oltre 64 MiB resta al ripiego.
+
+## La superficie
+
+`apps/client/src/editors/documenti/surface.ts` è l'editor nuovo nel
+riquadro: c'è soltanto in sviluppo, con `?documenti=wordcraft`
+nell'indirizzo (`flag.ts`); la build vera non lo contiene
+(`editors/core/documenti-mount.ts`, che `bootstrap.ts` importa solo quando
+`import.meta.env.DEV`). Ha lo stesso proprietario, la stessa famiglia e gli
+stessi modi dell'editor di prima (`editors/rich/`); nelle schede delle
+lavagne resta quello di prima.
+
+- **L'apertura**: legge il pacchetto (`readPackage`, con la chiave
+  `dx-<riquadro>` che `documentClosed` chiude), lo apre nel worker, aggiunge
+  i caratteri che mancano (`fill`), misura le pagine e le mette una sotto
+  l'altra con 14 punti fra l'una e l'altra; lo zoom segue la larghezza del
+  riquadro, al più 1,25. Un documento che non si apre lo dice al posto della
+  pagina d'attesa.
+- **La pittura**: al fotogramma dopo uno scorrimento o un cambio di misura
+  dipinge le pagine da un'altezza sopra lo schermo a due sotto e lascia le
+  tele di quelle oltre quattro sopra o cinque sotto. La lista di una pagina
+  si chiede al worker una volta; un'immagine o un carattere che arriva fa
+  ridipingere.
+- **La banda di stato**: la pagina letta (quella a due quinti dell'altezza) e
+  le parole del documento (`review.wordCount` del motore), più ciò che
+  offrono le parti.
+- **Le parti** (`input`, `states`, `objects`, `bar`, `views`, `side`, `ink`,
+  `proof`) si montano col contesto di `context.ts`: il puntatore per
+  priorità, la tastiera a strati, gli avvisi fra parti con un elenco chiuso,
+  le offerte alla shell (menu, banda, pannelli, zone di F6). Smontata, la
+  superficie chiude parti, documento, worker, caratteri, immagini e tele, e
+  rilascia la chiave di apertura.
+- **Ciò che non fa**: la carta resta chiara in ogni tema e Scrittura impagina
+  come Pagina (la carta adattata e la colonna sono della parte `views`); non
+  si scrive e non si salva (è del buffer del pacchetto nella sessione).

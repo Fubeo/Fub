@@ -60,6 +60,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
     fub_fonts_needed: answer("fub_fonts_needed", { fonts: [{ font: "Calibri", shown_as: ["Carlito"], metric_compatible: true }] }),
     fub_relayout: answer("fub_relayout", { pages: 3, dirty: [1, 2], revision: "4" }),
     fub_face: answer("fub_face", new Uint8Array([0, 1, 0, 0, 9])),
+    fub_media: answer("fub_media", new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
     fub_close: answer("fub_close", new Uint8Array()),
     fub_out_ptr: () => out.ptr,
     fub_out_len: () => out.len,
@@ -110,6 +111,11 @@ describe("il cuore del worker", () => {
     const face = await core(call({ type: "face", faceId: 3 }));
     expect(face.reply).toMatchObject({ ok: true, result: { type: "face", bytes: new Uint8Array([0, 1, 0, 0, 9]) } });
     expect(face.transfer).toHaveLength(1);
+
+    // L'immagine si chiede per chiave, scritta nell'ingresso, che si libera.
+    const image = await core(call({ type: "media", docId: 7, key: "image1.png" }));
+    expect(image.reply).toMatchObject({ ok: true, result: { type: "media", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) } });
+    expect(image.transfer).toHaveLength(1);
 
     const saved = await core(call({ type: "serialize", docId: 7 }));
     expect(saved.reply).toMatchObject({ ok: true, result: { type: "serialize", elapsedMs: 5 } });

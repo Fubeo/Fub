@@ -171,11 +171,13 @@ che non pubblica niente: su Android genera il progetto
 (`cargo tauri android init --ci`), fonde i template nativi con
 `crates/fub-app/mobile/install-mobile.sh` e ne verifica la fusione con
 `--check`, poi costruisce un APK di debug per aarch64, caricato come artefatto
-della corsa. La build passa da `.github/scripts/apk-android.sh`, che la riprova
-(fino a tre volte, dopo 60 e 120 s) solo quando Maven Central o il portale dei
-plugin di Gradle rispondono 429 al runner; sulle PR pronte e su `main` un APK per x86_64 si apre anche in un
-emulatore del runner, che dice se Fub parte e ne fotografa lo schermo. Non è
-un controllo richiesto.
+della corsa. I plugin e le librerie di Gradle stanno nella cache del job,
+accanto a quella di Rust e con la stessa chiave: Maven Central e il portale
+dei plugin di Gradle si chiamano solo per ciò che manca. Quando rispondono 429
+al runner, `.github/scripts/apk-android.sh` riprova la build (fino a tre
+volte, dopo 60 e 120 s). Sulle PR pronte e su `main` un APK per x86_64 si apre
+anche in un emulatore del runner, che dice se Fub parte e ne fotografa lo
+schermo. Non è un controllo richiesto.
 
 macOS e iOS sono in pausa
 ([ADR 0245](../decisions/0245-macos-e-ios-in-pausa.md)): nessun `.dmg`, nessuna

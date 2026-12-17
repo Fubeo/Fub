@@ -25,6 +25,7 @@ export const DOCX: PartAnatomy = {
         "dx-scroll",
         "dx-papers",
         "dx-paper",
+        "dx-tile",
         "dx-over",
         "dx-hf",
         "dx-hfz",

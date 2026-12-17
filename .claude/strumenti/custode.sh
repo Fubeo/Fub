@@ -144,7 +144,7 @@ giro() {
         if [ $prova = 1 ]; then echo "farebbe: unisci.sh $n"; continue; fi
         tocca=$(git diff --name-only "$(git merge-base origin/main "$sha")" "$sha" -- .claude/strumenti 2>/dev/null | head -n 1)
         out=$(FOTO_VISTE=$foto "$FUB_DIR/unisci.sh" "$n" "$riga" 2>&1)
-        if grep -q '^unita' <<<"$out"; then fatto "unita #$n ($breve)$(grep -m1 spuntata <<<"$out" | sed 's/^/, /')"; rm -f "$S/approvate/$n"
+        if grep -q '^unita' <<<"$out"; then fatto "unita #$n ($breve)$(grep -m1 spuntata <<<"$out" | sed 's/^/, /')"; rm -f "$S/approvate/$n" "$S/manutentore/$n"
           # Gli strumenti cambiati in main si reinstallano subito (installa.sh
           # sostituisce i file senza toccare quelli in uso: questo giro finisce
           # col custode vecchio, il prossimo avvio prende il nuovo).
@@ -275,7 +275,7 @@ giro() {
       [ "${t%%$'\n'*}" = "$(git rev-parse 'origin/main^{tree}')" ] || continue
       if [ $prova = 1 ]; then echo "farebbe: chiude #$n ($r), già tutta in main"; continue; fi
       gh pr close "$n" --delete-branch -c "Tutto quello che questa PR porta è già in \`main\`: unirla non cambierebbe niente. Chiusa dal custode degli strumenti." > /dev/null 2>&1 || continue
-      rm -f "$S/approvate/$n" "$S/dipende/$n"; g=""
+      rm -f "$S/approvate/$n" "$S/dipende/$n" "$S/manutentore/$n"; g=""
       w=$(worktree_di "$r")
       if [ -n "$w" ] && [ -z "$(git -C "$w" status --porcelain)" ]; then
         rm -f "$w/apps/client/node_modules"
