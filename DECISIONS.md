@@ -3417,3 +3417,30 @@ La più recente in cima: data · piano · decisione · perché.
 - **2026-12-17, T19: le immagini senza angoli tondi.** Il prototipo ritaglia
   la sua immagine finta con un angolo di 1,5 punti; un'immagine vera del file
   si dipinge com'è, come in Word.
+- **2026-12-17, T19: le facce per numero, i byte dal ponte.** Il piano voleva
+  che il mediatore mandasse alla finestra i byte che manda al motore. Così
+  però la finestra non avrebbe le facce che il motore ha già (quelle dentro
+  il documento, che carica da solo all'apertura, e Source Sans 3 del modulo),
+  e per un nome di famiglia non saprebbe quale file ha scelto il motore. Ogni
+  voce di lettere porta allora il numero della sua faccia (`fi`); la finestra
+  ne chiede i byte una volta (`fub_face`) e ne fa un `FontFace`: sono per
+  costruzione quelli con cui il motore ha misurato. Il passo «prima i
+  caratteri del documento» lo fa il motore stesso. Una faccia dentro una
+  raccolta `.ttc` esce dal ponte come carattere a sé, perché `FontFace` non
+  sa scegliere l'indice; di un carattere variabile la finestra muove solo
+  l'asse del peso (`FontFace` non ne riceve altri). Il nome del `FontFace`
+  viene dall'impronta SHA-256 dei byte, così lo stesso file sotto due numeri
+  resta uno.
+- **2026-12-17, T19: una chiamata `relayout`.** «Una sola nuova
+  impaginazione» dopo `addFont` non esisteva nel ponte: `fub_relayout` rifà
+  l'impaginazione e alza la revisione, così le pagine vecchie non passano per
+  nuove.
+- **2026-12-17, T19: i sostituti sono una lista.** Il motore dice per ogni
+  carattere che manca tutte le famiglie con cui lo mostra (il sostituto e
+  quelle di ripiego); il worker si aspettava un solo nome e col modulo vero
+  avrebbe risposto `invalid_reply`. Ora `shownAs` è una lista, e il
+  mediatore non rifà le pagine per un carattere che l'impaginazione mostra già
+  col suo gemello (Calibri con Carlito).
+- **2026-12-17, T19: `system.ts` dà una lista vuota, non `null`.** Una famiglia
+  di sistema può avere fino a quattro file (gli stili): la stessa forma dei
+  gemelli, vuota finché T22 non la riempie con l'host.
