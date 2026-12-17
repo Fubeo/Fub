@@ -127,6 +127,23 @@ fn written(name: &str) -> Vec<u8> {
     make()
 }
 
+/// Due zip con le stesse voci, nello stesso ordine e con gli stessi byte.
+/// `false` anche quando uno dei due non è uno zip.
+fn same_entries(a: &[u8], b: &[u8]) -> bool {
+    fn entries(bytes: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
+        (0..archive.len())
+            .map(|index| {
+                let mut file = archive.by_index(index).ok()?;
+                let mut content = Vec::new();
+                std::io::Read::read_to_end(&mut file, &mut content).ok()?;
+                Some((file.name().ok()?.into_owned(), content))
+            })
+            .collect()
+    }
+    matches!((entries(a), entries(b)), (Some(a), Some(b)) if a == b)
+}
+
 #[test]
 fn i_documenti_del_banco_sono_quelli_scritti_qui() {
     let update = std::env::var_os("UPDATE_MIRROR").is_some();
@@ -141,6 +158,10 @@ fn i_documenti_del_banco_sono_quelli_scritti_qui() {
         }
         match std::fs::read(&path) {
             Ok(on_disk) if on_disk == bytes => {}
+            // Su Windows gli scrittori di zip (il nostro e quello di WordCraft)
+            // segnano nell'intestazione il sistema che li ha scritti: gli stessi
+            // file danno byte diversi solo lì. Si confrontano le voci, una per una.
+            Ok(on_disk) if cfg!(windows) && same_entries(&on_disk, &bytes) => {}
             Ok(on_disk) => {
                 let at = on_disk
                     .iter()
