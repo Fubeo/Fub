@@ -3500,5 +3500,12 @@ La più recente in cima: data · piano · decisione · perché.
   si apre scrivibile senza toccare il corpus; se resta, la scena del riquadro
   usa un documento con le sole aggiunte e cancellazioni.
 - **2026-12-17, T20: la lingua dell'elenco vecchio.** L'esportatore RTF di
-  WordCraft scrive sempre `\deflang1033` (inglese): il generatore la cambia in
-  1040, così l'elenco del 2019 è in italiano come gli altri documenti.
+  WordCraft scrive sempre `\deflang1033` (inglese): il generatore scrive 1040,
+  come Word per un testo italiano. Il lettore RTF però la lingua non la legge
+  (né `\deflang` né `\lang`): ogni `.rtf` si apre in `en-US`, il valore del
+  modello, e il controllo ortografico lo legge in inglese. È un limite del
+  lettore di craft-libs, fuori da questo piano: annotato nelle aree.
+- **2026-12-17, T20: il banco instrada solo lettura e scrittura.** Sull'api
+  `saveDraft` è la bozza di testo di ogni documento (vedi T18): il finto del
+  banco non la tocca, e le bozze dei suoi documenti restano quelle del finto
+  di sempre.
