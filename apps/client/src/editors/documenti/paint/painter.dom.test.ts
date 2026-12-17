@@ -54,7 +54,7 @@ describe("i tasselli delle pagine (T19)", () => {
     const tiles = [...paper.querySelectorAll("canvas")];
     expect(tiles).toHaveLength(12);
     // 1190 x 1684 pixel del dispositivo: 3 colonne e 4 righe da 512, l'ultima più corta.
-    const last = tiles.at(-1)!;
+    const last = tiles[tiles.length - 1]!;
     expect([last.width, last.height]).toEqual([1190 - 1024, 1684 - 1536]);
     expect(last.style.left).toBe("512px");
     expect(last.style.width).toBe(`${(1190 - 1024) / 2}px`);

@@ -133,7 +133,7 @@ describe("il pittore delle pagine (T19)", () => {
 
   it("la prima pagina vera del ponte si dipinge intera: ogni gruppo che si vede, ogni linea", () => {
     expect(isPageDisplay(fixture)).toBe(true);
-    const page = fixture as PageDisplay;
+    const page = fixture as unknown as PageDisplay;
     const canvas = createFakeCanvas();
     paintPage(canvas.ctx, page, env());
     const clusters = page.d.flatMap((item) => (item.k === "g" ? item.cl.filter(([, , text]) => text.trim() !== "") : []));

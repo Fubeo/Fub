@@ -23,7 +23,9 @@ caricato da nessuna parte del client; lo userà il nuovo editor dei documenti.
   riempimenti, linee, inchiostro, immagini, gruppi trasformati e ritagliati;
   quello che non sa ancora dire si conta in `skip`. Le lettere hanno la y
   sulla linea di base; il testo di un gruppo (una legatura, una lettera con
-  l'accento a parte) sta alla sua prima lettera, vuoto alle altre.
+  l'accento a parte) sta alla sua prima lettera, vuoto alle altre. Le
+  lettere che il motore dà senza testo (il numero di un elenco, il trattino a
+  fine riga, i puntini di una tabulazione) prendono il carattere dalla faccia.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
