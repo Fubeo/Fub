@@ -185,8 +185,12 @@ deb=$(ls -t "${CARGO_TARGET_DIR:-$FUB_CLONE/target}"/release/bundle/deb/*.deb 2>
 { echo "$nuovo" > "$OPT/.versione.nuova" && mv -f "$OPT/.versione.nuova" "$OPT/versione"; } || { log "versione non registrata"; exit 1; }
 [ -n "$blocco" ] && echo "$blocco" > "$OPT/lockfile"
 rm -f "$OPT/fallito"
-# Le ultime tre versioni bastano per tornare indietro a mano.
-ls -t "$OPT"/fub-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] 2>/dev/null | tail -n +4 | xargs -r rm -f
+# Le ultime tre versioni bastano per tornare indietro a mano; resta anche
+# quella che il portatile ha detto di avere (aggiorna-laptop.sh), da cui parte
+# la sua prossima differenza.
+tieni=$(command cat "$OPT/tieni-laptop" 2>/dev/null)
+ls -t "$OPT"/fub-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] 2>/dev/null \
+  | grep -vx "$OPT/fub-${tieni:-nessuna}" | tail -n +4 | xargs -r rm -f
 log "installata $corto"
 avvisa "Fub aggiornato" "C'è la versione $corto: si usa dalla prossima apertura di Fub."
 

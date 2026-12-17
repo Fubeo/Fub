@@ -45,6 +45,7 @@ Il cluster
   prova <ramo> [--relativi | file...]    tsc e Vitest, corsia leggera
   cl [--leggero] <nome> <script> [righe] uno script; i tempi nella pesante
   deb [ramo] · app-vera [--stato] <ramo> · simulatore [--stato] <ramo> · aggiorna-pc --stato
+  aggiorna-laptop --installa|--stato|--spegni   l'app di main sul portatile, scaricata dal cluster
   notte --installa|--ora|--stato|--spegni  i banchi dei tempi e il simulatore su main, ogni notte
 
 La sessione
