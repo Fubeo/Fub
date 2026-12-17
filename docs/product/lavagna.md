@@ -360,8 +360,9 @@ scrivibile nella sua scheda, perché è un altro file con la sua sessione.
 - **Gli estratti di PDF.** Una scheda PDF mostra una pagina intera alla
   volta, con pdf.js. Scegliere pagine, blocchi o zone di un PDF, la scheda con
   più pagine, il lettore dei PDF, il gesto dal visore alla lavagna e
-  l'inchiostro sugli estratti di PDF aspettano il motore dei PDF
-  ([stato del progetto](../project/status.md#lordine-di-lavoro), P1 e P4). Un
+  l'inchiostro sugli estratti di PDF aspettano il motore dei PDF: PdfCraft,
+  che arriva col piano dei PDF, poi la loro riga in
+  [Da fare](../TODO.md#più-avanti). Un
   `fub:parts` di pagine scritto da un'altra versione si conserva, e la scheda
   mostra la pagina del `subpath`; in «Fonti» un pezzo grigio di un PDF sceglie
   la scheda senza aprire un selettore.
