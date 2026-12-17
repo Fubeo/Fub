@@ -3554,3 +3554,37 @@ La più recente in cima: data · piano · decisione · perché.
   prima di allocare). `craft-metafile` entra in `fub-format-rich` col nome
   `wordcraft-metafile`, come il correttore, perché soltanto gli adattatori di
   WordCraft lo nominano.
+
+- **T21 in tre pezzi** (2026-12-17). T21 tocca la superficie, la sessione,
+  il montaggio, le scene e la mappa: una PR sola sarebbe troppo grande da
+  leggere e da provare. T21a (`feat/documenti-montaggio`): la bandiera, il
+  contesto delle parti, le otto parti vuote, la superficie in sola lettura e
+  il montaggio. T21b: il buffer del pacchetto nella sessione (salvataggio,
+  bozze, `conflict`, worker morto, due riquadri) e il test di giro col
+  modulo vero. T21c: le scene `documenti-lettera` e
+  `documenti-lettera-stretta`, la mappa `pagina` senza `attende` e le
+  figure. Le scene stanno in T21c e non in T21a perché nel banco visivo,
+  nell'accessibilità e nella conformità il server di sviluppo compilerebbe il
+  motore intero, con LTO, in ognuno degli otto job: T21c porta anche il
+  modulo compilato una volta per corsa e passato ai job dei banchi.
+- **L'editor nuovo solo nella build di sviluppo** (2026-12-17). `bootstrap.ts`
+  importa `documenti-mount.ts` solo quando `import.meta.env.DEV`: la build
+  vera non contiene la superficie nuova e non compila il motore (il piano
+  dice «nella build vera non esiste»; senza la condizione, l'`import()` del
+  worker farebbe compilare il motore a ogni `vite build`).
+- **`fub_media` nel ponte** (2026-12-17, T21a). Le immagini del documento
+  aperto arrivano dal motore (`media(docId, key)`), con la chiave che il
+  motore mette nella lista (il nome del file, non il percorso nel pacchetto).
+  Tocca `crates/fub-docx-wasm`, che T21 diceva di non toccare: senza, il
+  pittore non ha i byte delle immagini, perché la superficie non deve
+  rileggere il pacchetto.
+- **`review.wordCount` fra i comandi del ponte** (2026-12-17, T21a). La banda
+  di stato dice le parole come l'editor di prima; il comando è `pure` nel
+  motore (non cambia il documento né la revisione).
+- **Le tessere al posto della tela sola** (2026-12-17, T21a). La carta del
+  prototipo ha un `<canvas>` solo; quella dell'app ha le tessere del pittore
+  (T19), che si toccano: `docx.css` dà loro `border-radius: 0` (con
+  l'angolo tondo della carta ereditato si vedrebbero le giunture).
+- **La carta chiara in ogni tema, per ora** (2026-12-17, T21a). `data-ink` e
+  `data-paper` restano `light` e `white`: la carta scura o adattata vuole i
+  colori del file portati sul tema nel pittore, che è T28.
