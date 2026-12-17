@@ -333,6 +333,41 @@ pub(crate) fn open_package(
     }
 }
 
+/// I byte del carattere installato nel sistema di `family` nello stile
+/// chiesto, per l'editor dei documenti (`fub_format_rich::assets`); `None`
+/// quando non c'è. Il catalogo delle cartelle dei caratteri è uno per
+/// processo e si costruisce alla prima richiesta. Un nome che non si cerca è
+/// `BadArgs`. Senza la feature non c'è nessun carattere.
+pub(crate) fn system_font(
+    family: &str,
+    bold: bool,
+    italic: bool,
+) -> Result<Option<Vec<u8>>, PluginError> {
+    #[cfg(feature = "rich")]
+    {
+        use fub_format_rich::assets::{SystemFonts, FAMILY_MAX_CHARS};
+        static FONTS: std::sync::OnceLock<SystemFonts> = std::sync::OnceLock::new();
+        FONTS
+            .get_or_init(SystemFonts::new)
+            .font(family, bold, italic)
+            .map_err(|_| {
+                let shown: String = family.chars().take(FAMILY_MAX_CHARS).collect();
+                PluginError::BadArgs(Text::message(
+                    "host.document.bad_font_family",
+                    vec![
+                        Arg::text("value", shown),
+                        Arg::int("max", FAMILY_MAX_CHARS as i64),
+                    ],
+                ))
+            })
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = (family, bold, italic);
+        Ok(None)
+    }
+}
+
 /// I byte del pacchetto di `doc`: `None` quando sono quelli del file (un
 /// `.docx`), la conversione per gli altri formati. Nessuna prova si ricorda.
 pub(crate) fn package_bytes(

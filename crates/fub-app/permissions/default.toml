@@ -51,6 +51,7 @@ commands.allow = [
   "write_document",
   "read_document_package",
   "write_document_package",
+  "read_document_font",
   "save_draft",
   "list_bundles",
   "resource_open",

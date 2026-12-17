@@ -104,6 +104,28 @@ fn revision_of(raw: &str) -> Result<Revision, PluginError> {
         })
 }
 
+/// **Un carattere installato nel sistema**, per una famiglia che un documento
+/// usa e che il motore del client non ha: i byte del file della famiglia
+/// `family` nello stile chiesto come corpo binario, vuoto quando il sistema
+/// non l'ha (o non ha quello stile). Si cerca per nome nelle cartelle dei
+/// caratteri del sistema e dell'utente, mai per percorso, e senza vault: un
+/// nome vuoto, con caratteri di controllo o di più di 128 caratteri è
+/// `BadArgs`. La prima richiesta costruisce il catalogo dei caratteri.
+#[tauri::command]
+pub(crate) async fn read_document_font(
+    app: AppHandle,
+    family: String,
+    bold: bool,
+    italic: bool,
+) -> Result<tauri::ipc::Response, PluginError> {
+    off_main(app, move |host| {
+        host.read_document_font(&family, bold, italic)
+            .map(|bytes| tauri::ipc::Response::new(bytes.unwrap_or_default()))
+            .map_err(|error| host.localized_error(None, error))
+    })
+    .await
+}
+
 /// Un errore dell'host nella lingua del vault, come [`for_the_shell`]; gli
 /// errori del contratto sono forme, e restano come sono.
 fn localized(host: &Host, vault: Option<&str>, failure: PackageFailure) -> PackageFailure {

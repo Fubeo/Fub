@@ -16,6 +16,9 @@ wordcraft-doc = { workspace = true }
 wordcraft-docx = { workspace = true }
 wordcraft-formats = { workspace = true }
 wordcraft-docbin = { workspace = true }
+# I caratteri installati nel sistema (`src/assets.rs`): la `FontDb` di
+# WordCraft senza i caratteri compilati in più (la riga del workspace).
+wordcraft-fonts = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -36,6 +39,7 @@ fub-sdk = { workspace = true }
 # Le prove con file casuali (`fub_testkit::fuzz`).
 fub-testkit = { workspace = true }
 wordcraft-geom = { workspace = true }
+tempfile = { workspace = true }
 
 [[test]]
 name = "tutti"

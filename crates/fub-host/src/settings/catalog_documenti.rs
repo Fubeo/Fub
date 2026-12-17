@@ -1,6 +1,7 @@
 //! I testi dei comandi dei documenti come pacchetto (la lettura con
-//! `prefer: "package"` e la scrittura del pacchetto), in ogni lingua: fuori
-//! da `catalog.rs`, che è al suo tetto di righe.
+//! `prefer: "package"`, la scrittura del pacchetto e i caratteri del
+//! sistema), in ogni lingua: fuori da `catalog.rs`, che è al suo tetto di
+//! righe.
 
 use super::*;
 
@@ -30,6 +31,10 @@ pub(super) fn documenti_it(it: StringCatalog) -> StringCatalog {
         "host.document.bad_revision",
         "«{value}» non è una revisione.",
     )
+    .with(
+        "host.document.bad_font_family",
+        "«{value}» non è il nome di una famiglia di caratteri: vuoto, con caratteri di controllo o più lungo di {max} caratteri.",
+    )
 }
 
 /// Le righe inglesi dei comandi del pacchetto.
@@ -55,4 +60,8 @@ pub(super) fn documenti_en(en: StringCatalog) -> StringCatalog {
         "The `{header}` header is not a valid write header.",
     )
     .with("host.document.bad_revision", "“{value}” is not a revision.")
+    .with(
+        "host.document.bad_font_family",
+        "“{value}” is not a font family name: empty, with control characters or longer than {max} characters.",
+    )
 }
