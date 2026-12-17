@@ -11,7 +11,11 @@
 /** `[x, y, w, h]`. */
 export type DisplayRect = readonly [number, number, number, number];
 
-/** Lettere di una faccia: `cl` è `[x, y, testo del gruppo]` per lettera. */
+/**
+ * Lettere di una faccia: `cl` è `[x, y, testo del gruppo]` per lettera, con
+ * la `y` sulla linea di base; il testo di un gruppo di più lettere (una
+ * lettera col suo accento staccato) sta alla prima, le altre l'hanno vuoto.
+ */
 export interface DisplayGlyphs {
   readonly k: "g";
   /** Famiglia, peso, corsivo, misura in punti. */

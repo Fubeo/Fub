@@ -1,5 +1,8 @@
 // Pianificazione e cache LRU dei tasselli Canvas2D delle pagine (Piano 7 T19).
 
+import type { PageDisplay } from "../engine/display";
+import { paintPage, type PaintEnv } from "./paint";
+
 export interface TileCoord {
   readonly page: number;
   readonly col: number;
@@ -112,5 +115,220 @@ export function createTileCache<T>(opts: {
     },
     totalBytes: () => usedBytes,
     count: () => map.size,
+  };
+}
+
+// ——— I tasselli di una pagina sullo schermo ———
+
+/**
+ * I pixel di una pagina oltre cui la tela non si fa più fitta (il tetto
+ * `DX_MAXPX` del prototipo): a uno zoom altissimo la pagina resta un poco più
+ * morbida invece di pesare troppo.
+ */
+export const DX_MAXPX = 16e6;
+
+/** La densità più alta che si dipinge, come nel prototipo. */
+export const MAX_DPR = 2;
+
+/** Il lato di un tassello, in pixel del dispositivo. */
+export const TILE_SIZE = 512;
+
+/** I pixel del dispositivo per punto della pagina: lo zoom, la densità e il tetto. */
+export function deviceScale(pageWidthPt: number, pageHeightPt: number, pxPerPt: number, dpr: number): number {
+  const density = Math.min(MAX_DPR, dpr > 0 && Number.isFinite(dpr) ? dpr : 1);
+  const area = Math.max(1, pageWidthPt * pxPerPt * pageHeightPt * pxPerPt);
+  return pxPerPt * Math.min(density, Math.sqrt(DX_MAXPX / area));
+}
+
+/**
+ * La memoria delle tele di serie: 64 MiB, o due schermi pieni se lo schermo
+ * è più grande. I tasselli visibili devono starci tutti, o la cache lascerebbe
+ * tasselli appena dipinti.
+ */
+export function defaultTileBytes(): number {
+  const floor = 64 * 1024 * 1024;
+  if (typeof screen === "undefined") return floor;
+  const density = Math.min(MAX_DPR, typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1);
+  return Math.max(floor, Math.ceil(screen.width * screen.height * density * density * 4 * 2));
+}
+
+/** Come si vede una pagina: lo zoom, la densità e la parte nello schermo. */
+export interface PageView {
+  /** Pixel CSS per punto. */
+  readonly pxPerPt: number;
+  readonly dpr: number;
+  /** La parte visibile, in pixel CSS dall'angolo della carta. */
+  readonly visible: ViewportRect;
+}
+
+export interface Painter {
+  /**
+   * Dipinge dentro `paper` i tasselli visibili e sporchi della lista `page`;
+   * dà quanti ne ha dipinti. Le tele stanno in `paper` in posizione assoluta:
+   * la carta dev'essere posizionata, e il suo sfondo è la carta (la tela è
+   * trasparente dove la pagina non dipinge niente).
+   */
+  paint(paper: HTMLElement, page: PageDisplay, view: PageView): number;
+  /** Tutti i tasselli sono sporchi: è arrivato un carattere o un'immagine. */
+  invalidate(): void;
+  /** Toglie le tele di una pagina, lontana o smontata. */
+  release(paper: HTMLElement): void;
+  /** Quanti tasselli ha, in tutto. */
+  tiles(): number;
+  dispose(): void;
+}
+
+export interface PainterOptions {
+  readonly env: PaintEnv;
+  /** Una tela ha ritrovato il suo contesto dopo averlo perso: si ridipinge. */
+  readonly onRestored?: () => void;
+  /** Il contesto di una tela; le prove ne danno uno finto. */
+  readonly context?: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null;
+  readonly tileSize?: number;
+  /** La memoria delle tele tenute, visibili o no. */
+  readonly maxBytes?: number;
+}
+
+interface Tile {
+  readonly key: string;
+  readonly canvas: HTMLCanvasElement;
+  readonly ctx: CanvasRenderingContext2D | null;
+  /** La lista e la generazione dipinte; `null` se va ridipinta. */
+  list: PageDisplay | null;
+  gen: number;
+  readonly stop: AbortController;
+}
+
+interface PageTiles {
+  readonly id: number;
+  readonly keys: Set<string>;
+  scaleKey: string;
+}
+
+/** Il pittore a tasselli: un `Painter` per tutte le pagine di un riquadro. */
+export function createPainter(options: PainterOptions): Painter {
+  const tileSize = Math.max(64, options.tileSize ?? TILE_SIZE);
+  const context = options.context ?? ((canvas: HTMLCanvasElement) => canvas.getContext("2d"));
+  const pages = new Map<HTMLElement, PageTiles>();
+  let nextId = 1;
+  let gen = 0;
+  let disposed = false;
+
+  const drop = (tile: Tile): void => {
+    tile.stop.abort();
+    tile.canvas.remove();
+    // Una tela a zero libera subito la sua memoria, anche se qualcuno la tiene.
+    tile.canvas.width = 0;
+    tile.canvas.height = 0;
+    for (const page of pages.values()) page.keys.delete(tile.key);
+  };
+  const cache = createTileCache<Tile>({ maxBytes: options.maxBytes ?? defaultTileBytes(), onEvict: drop });
+
+  const place = (paper: HTMLElement, coord: TileCoord, ratio: number, key: string): Tile => {
+    const canvas = paper.ownerDocument.createElement("canvas");
+    canvas.className = "dx-tile";
+    canvas.width = coord.width;
+    canvas.height = coord.height;
+    const style = canvas.style;
+    style.position = "absolute";
+    style.pointerEvents = "none";
+    style.left = `${coord.x / ratio}px`;
+    style.top = `${coord.y / ratio}px`;
+    style.width = `${coord.width / ratio}px`;
+    style.height = `${coord.height / ratio}px`;
+    const stop = new AbortController();
+    const tile: Tile = { key, canvas, ctx: context(canvas), list: null, gen: -1, stop };
+    // La memoria della scheda grafica finita: la tela si svuota, e quando
+    // torna si ridipinge.
+    canvas.addEventListener("contextrestored", () => {
+      tile.list = null;
+      options.onRestored?.();
+    }, { signal: stop.signal });
+    paper.append(canvas);
+    return tile;
+  };
+
+  const paintTile = (tile: Tile, coord: TileCoord, page: PageDisplay, scale: number): void => {
+    const ctx = tile.ctx;
+    tile.list = page;
+    tile.gen = gen;
+    if (ctx === null || ctx.isContextLost?.() === true) {
+      tile.list = null;
+      return;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, coord.width, coord.height);
+    ctx.setTransform(scale, 0, 0, scale, -coord.x, -coord.y);
+    const cull = [coord.x / scale, coord.y / scale, (coord.x + coord.width) / scale, (coord.y + coord.height) / scale] as const;
+    paintPage(ctx, page, options.env, cull);
+  };
+
+  const forget = (paper: HTMLElement, state: PageTiles): void => {
+    cache.invalidatePage(state.id);
+    state.keys.clear();
+    pages.delete(paper);
+  };
+
+  return {
+    paint(paper, page, view) {
+      if (disposed || !(view.pxPerPt > 0)) return 0;
+      let state = pages.get(paper);
+      if (state === undefined) {
+        state = { id: nextId++, keys: new Set(), scaleKey: "" };
+        pages.set(paper, state);
+      }
+      const scale = deviceScale(page.w, page.h, view.pxPerPt, view.dpr);
+      const scaleKey = scale.toFixed(4);
+      if (state.scaleKey !== scaleKey) {
+        // Un altro zoom: le tele vecchie hanno un'altra misura.
+        cache.invalidatePage(state.id);
+        state.keys.clear();
+        state.scaleKey = scaleKey;
+      }
+      const ratio = scale / view.pxPerPt;
+      const coords = planVisibleTiles({
+        page: state.id,
+        pageWidth: Math.ceil(page.w * scale),
+        pageHeight: Math.ceil(page.h * scale),
+        view: {
+          left: view.visible.left * ratio,
+          top: view.visible.top * ratio,
+          right: view.visible.right * ratio,
+          bottom: view.visible.bottom * ratio,
+        },
+        tileSize,
+        overscanPx: tileSize / 4,
+        scaleKey,
+      });
+      let painted = 0;
+      for (const coord of coords) {
+        const key = tileKey(state.id, coord.col, coord.row, scaleKey);
+        let tile = cache.get(key);
+        if (tile === undefined) {
+          tile = place(paper, coord, ratio, key);
+          cache.set(key, state.id, tile, coord.width * coord.height * 4);
+          state.keys.add(key);
+        }
+        if (tile.list !== page || tile.gen !== gen || tile.ctx?.isContextLost?.() === true) {
+          paintTile(tile, coord, page, scale);
+          painted++;
+        }
+      }
+      return painted;
+    },
+    invalidate() {
+      gen++;
+    },
+    release(paper) {
+      const state = pages.get(paper);
+      if (state !== undefined) forget(paper, state);
+    },
+    tiles: () => cache.count(),
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      cache.clear();
+      pages.clear();
+    },
   };
 }
