@@ -1,9 +1,10 @@
 #!/bin/bash
-# invia.sh <worktree> "<messaggio>" [corpo.md "<titolo PR>"]: salva e spinge,
-# con le regole del repo. Rifiuta: un messaggio fuori dalla forma
-# `tipo(ambito): frase`, una firma o un trailer di coautore o di sessione,
-# file nuovi non aggiunti (si aggiungono a mano con git add, così non entra
-# niente per sbaglio), controlli statici rossi. Salva le modifiche tracciate
+# invia.sh [--aggiungi <file>]... <worktree> "<messaggio>" [corpo.md "<titolo PR>"]:
+# salva e spinge, con le regole del repo. Rifiuta: un messaggio fuori dalla
+# forma `tipo(ambito): frase`, una firma o un trailer di coautore o di
+# sessione, file nuovi non nominati (ognuno con --aggiungi, il percorso
+# relativo al worktree: così non entra niente per sbaglio), controlli statici
+# rossi. Salva le modifiche tracciate
 # (add -u) più quelle già in stage, mai node_modules; spinge. Con corpo.md, se
 # il ramo non ha PR, la apre pronta sotto FUB_MAX_PR PR aperte, altrimenti la
 # mette in coda (coda.sh; ANCHE_IN_PAUSA=1 per aprirla anche in pausa); toglie
@@ -13,12 +14,23 @@
 # restano in stage e una copia staccata di invia.sh le salva e le spinge a fine
 # corsa (RIMANDATO=<corsa>); SUBITO=1, o un job già rosso, spinge subito.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
+aggiungi=()
+while [ "${1:-}" = --aggiungi ]; do
+  [ -n "${2:-}" ] || { echo "--aggiungi vuole un file"; exit 2; }
+  aggiungi+=("$2"); shift 2
+done
 w=$1; msg=$2; corpo=${3:-}; titolo=${4:-}
 [ -d "$w" ] && [ -n "$msg" ] || { echo "uso: invia.sh <worktree> \"<messaggio>\" [corpo.md \"titolo\"]"; exit 2; }
 grep -qiE 'co-authored|claude-session|generated with|claude\.ai/code' <<<"$msg" && { echo "messaggio con firma o trailer: no"; exit 1; }
 grep -qE '^[a-z]+(\([^)]+\))?!?: .+' <<<"$msg" || { echo "il messaggio va nella forma tipo(ambito): frase"; exit 1; }
+for f in "${aggiungi[@]}"; do
+  case $f in /*|*..*|*node_modules*) echo "--aggiungi $f: solo un percorso dentro il worktree, mai node_modules"; exit 1 ;; esac
+  [ -e "$w/$f" ] || { echo "--aggiungi $f: non c'è in $w"; exit 1; }
+  git -C "$w" add -- "$f" || exit 1
+  echo "aggiunto $f"
+done
 nuovi=$(git -C "$w" ls-files --others --exclude-standard | grep -v 'node_modules')
-[ -n "$nuovi" ] && { echo "file nuovi non aggiunti (git add, oppure ignorali):"; echo "$nuovi"; exit 1; }
+[ -n "$nuovi" ] && { echo "file nuovi non nominati (--aggiungi <file>, oppure ignorali):"; echo "$nuovi"; exit 1; }
 b=$(git -C "$w" branch --show-current); rim=$FUB_STATO/rimandati/${b//\//_}
 if [ -z "${RIMANDATO:-}" ]; then
   "$FUB_DIR/statici.sh" "$w" || { echo "statici rossi: niente commit"; exit 1; }
