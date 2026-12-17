@@ -2,6 +2,7 @@
 
 ## In coda
 
+- Note, salvataggio con due riquadri: la bozza scritta prima del file non deve tornare al testo più vecchio del salvataggio quando due superfici tengono testo (`#draftBeforeWrite` in `state/document-session.ts`, segnalato da CodeRabbit sulla #554): provarlo con un test, poi correggerlo
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
 - CI: una PR che cambia solo `docs/TODO.md` salta le parti del codice, come quelle dei soli strumenti
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
@@ -12,6 +13,7 @@
 - Riverificare sui nuovi editor i difetti del collaudo del 10 novembre su documenti, fogli, PDF e disegni (aree 8–11 del rapporto)
 - Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
 - Strumenti: quando la riga di un passo di un piano esce da questo elenco, `unisci.sh` segna da solo il suo `Stato:` nel `PLAN.md` del piano, così i due non si contraddicono
+- Verificare sul codice di `main` i 33 commenti di CodeRabbit sulle #553, #554 e #631 e portare qui quelli che reggono
 - Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
@@ -174,6 +176,7 @@
 
 - Usare sccache nella CI, la cache della compilazione Rust condivisa fra le corse (su Windows la compilazione è 26 dei 33 min di ogni parte dei test)
 - Riportare su `main` l'anteprima del banco che usa il manutentore
+- CodeRabbit: sulle PR scrive solo che salta la lettura (il repository ha meno di 10 stelle); toglierlo, o chiedergli la lettura sulle PR che toccano salvataggi, formati su disco, contratti e sicurezza
 - Il ramo `porta/a1-in-main` su GitHub, con lavoro che `main` non ha: tenerlo o chiuderlo
 
 ## Più avanti
