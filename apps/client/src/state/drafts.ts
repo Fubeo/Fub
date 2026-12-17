@@ -14,6 +14,7 @@
 // quei fatti diventano la domanda da fare.
 
 import type { DraftInfo, WriteBase } from "../host/contract";
+import { DRAFT_HEADER } from "../host/contract-documents";
 import type { Key } from "../i18n/strings";
 
 /// Che caso è questa bozza, cioè **quale domanda va fatta**.
@@ -62,10 +63,21 @@ export function caseOf(d: DraftInfo): DraftCase {
 /// Nemmeno una bozza **vuota** passa, e non è un caso di scuola: chi seleziona
 /// tutto, cancella e poi chiude ha lasciato un buffer vuoto e sporco. Offrirgli
 /// «recupera» per rimettergli il nulla non aiuta nessuno.
+///
+/// Le bozze del pacchetto (l'editor nuovo dei documenti, T21b) non sono un
+/// testo da rimettere in un buffer: le riapre la sessione del pacchetto quando
+/// il documento si apre, e qui non passano.
 export function toRecover(drafts: DraftInfo[]): DraftInfo[] {
   return drafts
-    .filter((d) => d.text.trim() !== "" && caseOf(d) !== "superata")
+    .filter((d) => !isPackageDraft(d) && d.text.trim() !== "" && caseOf(d) !== "superata")
     .sort((a, b) => b.at - a.at);
+}
+
+/// Una bozza del pacchetto: un documento, e la riga d'intestazione con la
+/// versione che l'host scrive prima del pacchetto in base64.
+const PACKAGE_DRAFT = new RegExp(`^${DRAFT_HEADER} \\d+\n`);
+function isPackageDraft(d: DraftInfo): boolean {
+  return /\.(docx|odt|rtf|doc|dot)$/i.test(d.doc) && PACKAGE_DRAFT.test(d.text);
 }
 
 /// La chiave della frase da mostrare per un caso. Una chiave per caso e non una

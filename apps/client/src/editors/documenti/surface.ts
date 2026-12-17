@@ -1,8 +1,12 @@
 // La superficie del documento nuovo (piano dell'editor Word, T21), dietro la
-// bandiera di sviluppo (`flag.ts`): monta `.dx` nel riquadro, apre il worker
-// del motore, legge il pacchetto, apre il documento, chiede i caratteri al
-// broker, impagina, dipinge le pagine vicine allo schermo e monta le parti.
-// Smontata, chiude tutto: worker, caratteri, immagini, tele, ascolti.
+// bandiera di sviluppo (`flag.ts`): monta `.dx` nel riquadro, prende in
+// prestito la sessione del pacchetto del documento (`state/document-session-
+// package.ts`: il motore condiviso, il salvataggio, le bozze; T21b),
+// impagina, dipinge le pagine vicine allo schermo e monta le parti. Ogni
+// riquadro ha la sua selezione, il suo scorrimento e il suo pittore; i
+// comandi vanno al motore di tutti, con la selezione di chi li manda (ADR
+// 0252). Smontata, chiude ciò che è suo (tele, ascolti) e rende il prestito:
+// l'ultimo riquadro salva e chiude il motore.
 //
 // Viene da `dxLay`, `dxPaintVis` e `docxMount` del prototipo
 // (`PLAN-ui/src/docx-view.js`). Le differenze, con la ragione:
@@ -19,16 +23,14 @@ import type { EditorSurface, SurfaceMountContext, SurfaceStatusItem } from "../c
 import { requireMode } from "../core/surface-modes";
 import { RICH_FAMILY, RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_MODES, RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
-import type { DocumentPackagePort, PackageMeta } from "../../host/contract-documents";
+import type { PackageMeta } from "../../host/contract-documents";
+import type { PackageLease, PackageSessionEvent } from "../../state/document-session-package";
 import { t } from "../../i18n/strings";
 import { shownLook, type Look } from "../../theme/content-look";
-import { createDocWorkerClient, type DocPageList, type DocWorkerClient } from "./engine/client";
-import type { DocSelection, DocWorkerPort } from "./engine/protocol";
-import { createFontBroker, type FontBroker, type FontBrokerDeps } from "./fonts/broker";
-import type { SystemFonts } from "./fonts/system";
-import { createDocImages, type DocImages } from "./paint/images";
+import type { DocPageList } from "./engine/client";
+import type { DocSelection } from "./engine/protocol";
+import type { DocEngine } from "./engine/shared";
 import { createInkPainter } from "./paint/ink";
-import type { Rendition } from "./paint/rendition";
 import { createPainter, type Painter } from "./paint/tiles";
 import {
   createPartContext,
@@ -111,21 +113,11 @@ const MODE_OF: Readonly<Record<string, DxMode>> = {
   [RICH_READING_MODE]: "lettura",
 };
 
-/** La chiave di apertura per l'host: lettere, cifre, `-` e `_`, al più 64. */
-export function openKey(paneId: string): string {
-  return `dx-${paneId.replace(/[^A-Za-z0-9_-]/g, "_")}`.slice(0, 64);
-}
+const NOTICE_KEY = { recovered: "recovered", crashed: "crashed", "draft-kept": "draftKept" } as const;
 
 export interface DocumentiSurfaceDeps {
-  /** Il worker del motore (`engine/load.ts`). */
-  readonly port: () => DocWorkerPort;
-  readonly packages: Pick<DocumentPackagePort, "readPackage">;
-  /** La shell ha chiuso la chiave di apertura. */
-  readonly closed?: (open: string) => void;
-  readonly system?: SystemFonts;
-  /** Per le prove: i gemelli metrici e il registro delle facce. */
-  readonly fonts?: Pick<FontBrokerDeps, "twins" | "registry">;
-  readonly rendition?: Rendition;
+  /** Le sessioni del pacchetto: il prestito del documento di questo riquadro. */
+  readonly sessions: { acquire(documentId: string): PackageLease<DocEngine> };
   readonly requestMode?: (mode: string) => void;
   readonly requestLook?: (look: Look) => void;
   readonly showPanel?: (id: string) => void;
@@ -137,7 +129,6 @@ export interface DocumentiSurfaceDeps {
   readonly inkPath?: (d: string) => Path2D;
   readonly frame?: (run: () => void) => () => void;
   readonly observeSize?: (el: HTMLElement, changed: () => void) => () => void;
-  readonly now?: () => Date;
 }
 
 const nextFrame = (run: () => void): (() => void) => {
@@ -225,12 +216,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   root.append(bands, body);
   parent.replaceChildren(root);
 
-  // Il motore, i caratteri, le immagini e il pittore, per questo riquadro.
-  // La sessione condivisa fra due riquadri dello stesso documento arriva con
-  // il buffer del pacchetto (T21b).
-  let docId: number | null = null;
-  let revision = 0;
-  let edits = 0;
+  // Il motore del documento, di tutti i riquadri che lo mostrano; il pittore
+  // e la selezione, di questo.
+  const lease = deps.sessions.acquire(context.documentId);
+  const engine = lease.engine;
   let selection: DocSelection | null = null;
   let closed = false;
   let mode: DxMode = "pagina";
@@ -261,35 +250,26 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     if (!ran) stopFrame = stop;
   };
 
-  const client: DocWorkerClient = createDocWorkerClient(deps.port, {
-    onCrash: (crash) => console.warn(`documenti: il motore è caduto (${crash.reason}): ${crash.message}`),
-  });
-  const images: DocImages = createDocImages({
-    bytes: (key) => (docId === null ? Promise.resolve(null) : client.media(docId, key)),
-    onReady: () => {
-      painter.invalidate();
-      schedule();
-    },
-    ...(deps.rendition ? { rendition: deps.rendition } : {}),
-  });
-  const broker: FontBroker = createFontBroker({
-    client,
-    onFaces: () => {
-      painter.invalidate();
-      schedule();
-    },
-    ...(deps.system ? { system: deps.system } : {}),
-    ...deps.fonts,
-  });
   const painter: Painter = createPainter({
     env: {
-      faceName: (item) => broker.faceName(item),
-      image: (part) => images.get(part),
+      faceName: (item) => engine.broker.faceName(item),
+      image: (part) => engine.images.get(part),
       ink: createInkPainter(deps.inkPath ? { path: deps.inkPath } : {}),
       imageNotShown: dxText("imageNotShown"),
     },
     onRestored: schedule,
     ...(deps.paintContext ? { context: deps.paintContext } : {}),
+  });
+  /** Tutto da ridipingere: caratteri o immagini nuovi, un altro riquadro che ha scritto, il documento riaperto. */
+  const repaint = (): void => {
+    painter.invalidate();
+    for (const rec of recs) rec.list = null;
+    schedule();
+  };
+  // Caratteri e immagini arrivano al motore: le tessere già dipinte li aspettavano.
+  const stopEngine = engine.subscribe(() => {
+    painter.invalidate();
+    schedule();
   });
 
   const lay = (): void => {
@@ -322,13 +302,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
 
   const fetchList = (page: number): void => {
-    if (docId === null || pending.has(page)) return;
+    const id = engine.docId;
+    if (id === null || pending.has(page)) return;
     pending.add(page);
-    const id = docId;
-    void client.display(id, page).then(
+    void engine.client.display(id, page).then(
       (list) => {
         pending.delete(page);
-        if (closed || docId !== id) return;
+        if (closed || engine.docId !== id) return;
         const rec = recs[page];
         if (!rec) return;
         rec.list = list;
@@ -342,7 +322,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
 
   function paintNear(): void {
-    if (closed || docId === null || recs.length === 0) return;
+    if (closed || engine.docId === null || recs.length === 0) return;
     const u = zoom * DX_PX;
     const v0 = scroll.scrollTop - stage.offsetTop;
     const vh = scroll.clientHeight || 800;
@@ -379,11 +359,14 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     changed();
   }
 
-  /** Le misure delle pagine dal motore, dopo l'apertura o una nuova impaginazione. */
-  const measure = async (id: number, count: number): Promise<void> => {
-    const measured = await Promise.all(Array.from({ length: count }, (_, page) => client.pageSize(id, page)));
-    if (closed) return;
+  /** Le misure delle pagine dal motore, dopo l'apertura o una nuova impaginazione. `false` se nel frattempo è cambiato. */
+  const measure = async (): Promise<boolean> => {
+    const id = engine.docId;
+    if (id === null) return false;
+    const measured = await Promise.all(Array.from({ length: engine.pageCount }, (_, page) => engine.client.pageSize(id, page)));
+    if (closed || engine.docId !== id) return false;
     sizes = measured.map((size) => ({ w: size.widthPt, h: size.heightPt }));
+    return true;
   };
 
   const fail = (error: unknown): void => {
@@ -393,42 +376,42 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     withName(loadText, (n) => dxText("failed", { name: n }), name);
   };
 
-  const open = async (): Promise<void> => {
-    const key = openKey(context.paneId);
-    const read = await deps.packages.readPackage(context.documentId, key);
-    if (closed) {
-      // La lettura ha aperto la chiave dopo che lo smontaggio l'aveva chiusa.
-      deps.closed?.(key);
-      return;
-    }
-    applyMeta(read.meta);
-    const now = (deps.now ?? (() => new Date()))();
-    const opened = await client.open(read.bytes, {
-      nowMs: now.getTime(),
-      offsetSecs: -now.getTimezoneOffset() * 60,
-      ...(read.meta.lang ? { lang: read.meta.lang } : {}),
-    });
-    if (closed) {
-      void client.close(opened.docId).catch(() => {});
-      return;
-    }
-    docId = opened.docId;
-    // I caratteri che il documento chiede: se ne è arrivato qualcuno, il
-    // motore ha già rifatto l'impaginazione una volta.
-    const relaid = await broker.fill(opened.docId);
-    if (closed) return;
-    if (relaid) revision = relaid.revision;
-    await measure(opened.docId, relaid?.pageCount ?? opened.pageCount);
-    if (closed) return;
+  /** Il documento è (di nuovo) nel motore: misure, carta e parole da capo. */
+  const show = async (): Promise<void> => {
+    const meta = lease.meta();
+    if (meta) applyMeta(meta);
+    if (!await measure()) return;
     root.removeAttribute("data-loading");
     load.setAttribute("aria-busy", "false");
+    repaint();
     lay();
-    void countWords(opened.docId);
+    void countWords();
   };
 
-  const countWords = async (id: number): Promise<void> => {
+  const open = async (): Promise<void> => {
+    await lease.ready;
+    if (!closed) await show();
+  };
+
+  const stopSession = lease.subscribe((event: PackageSessionEvent) => {
+    if (closed) return;
+    if (event.kind === "state") {
+      changed();
+    } else if (event.kind === "reopened") {
+      void show().catch(fail);
+    } else if (event.pane !== context.paneId) {
+      // Un altro riquadro ha scritto: le pagine (e quante sono) vanno rilette.
+      void measure().then((same) => {
+        if (!same) return;
+        repaint();
+        lay();
+      }, (error: unknown) => console.warn("documenti: le pagine non si rimisurano", error));
+    }
+  });
+
+  const countWords = async (): Promise<void> => {
     try {
-      const outcome = await client.cmd(id, null, "review.wordCount");
+      const { outcome } = await engine.cmd(null, "review.wordCount");
       const counted = (outcome.result as { words?: unknown } | null)?.words;
       if (closed || typeof counted !== "number") return;
       words = counted;
@@ -444,25 +427,25 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     readonlyReason = meta.readonly;
   }
 
-  // Il documento visto da questo riquadro: ogni comando porta la sua selezione (ADR 0252).
+  // Il documento visto da questo riquadro: ogni comando porta la sua selezione
+  // (ADR 0252), e un comando che lo cambia lo dice alla sessione, che salva e
+  // fa ridipingere gli altri riquadri.
   const whenOpen = (): number => {
-    if (docId === null) throw new Error("documenti: il documento non è ancora aperto");
-    return docId;
+    if (engine.docId === null) throw new Error("documenti: il documento non è ancora aperto");
+    return engine.docId;
   };
-  const after = <T extends { readonly revision: number; readonly selection?: DocSelection }>(outcome: T): T => {
-    if (outcome.revision > revision) {
-      revision = outcome.revision;
-      edits++;
-    }
+  const send = async (command: string, params?: unknown) => {
+    const { outcome, changed: edited } = await engine.cmd(selection, command, params);
+    if (edited) lease.edited(context.paneId);
     if (outcome.selection) selection = outcome.selection;
     return outcome;
   };
   const doc: DocumentHandle = {
-    cmd: async (command, params) => after(await client.cmd(whenOpen(), selection, command, params)),
-    display: (page) => client.display(whenOpen(), page),
-    hit: (page, x, y) => client.hit(whenOpen(), page, x, y),
-    caret: () => client.caret(whenOpen()),
-    undo: async (step) => after(await client.cmd(whenOpen(), selection, step < 0 ? "edit.undo" : "edit.redo")),
+    cmd: (command, params) => send(command, params),
+    display: (page) => engine.client.display(whenOpen(), page),
+    hit: (page, x, y) => engine.client.hit(whenOpen(), page, x, y),
+    caret: () => engine.client.caret(whenOpen()),
+    undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
     pageCount: () => sizes.length,
   };
   const pane: PaneState = {
@@ -527,9 +510,12 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   void open().catch(fail);
 
   const statusItems = (): readonly SurfaceStatusItem[] => {
-    if (sizes.length === 0) return parts.offers.status();
+    const notice = lease.notice();
+    const said: SurfaceStatusItem[] = notice ? [{ id: "session", text: dxText(NOTICE_KEY[notice]) }] : [];
+    if (sizes.length === 0) return [...said, ...parts.offers.status()];
     const numbers = new Intl.NumberFormat(document.documentElement.lang || undefined);
     const items: SurfaceStatusItem[] = [
+      ...said,
       { id: "page", text: t("rich.status.page", { at: numbers.format(at + 1), total: numbers.format(sizes.length) }) },
     ];
     if (words !== null) {
@@ -557,12 +543,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     history(step) {
       // Nel modo Lettura e in sola lettura non si annulla niente; senza
       // modifiche, niente da annullare.
-      if (docId === null || readonlyReason !== null || mode === "lettura" || (step === "undo" && edits === 0)) return false;
-      void doc.undo(step === "undo" ? -1 : 1).then(() => {
-        painter.invalidate();
-        for (const rec of recs) rec.list = null;
-        schedule();
-      }, (error: unknown) => console.warn("documenti: l'annullamento non è riuscito", error));
+      if (engine.docId === null || readonlyReason !== null || mode === "lettura" || (step === "undo" && !engine.edited)) return false;
+      void doc.undo(step === "undo" ? -1 : 1).then(repaint, (error: unknown) => console.warn("documenti: l'annullamento non è riuscito", error));
       return true;
     },
     status: {
@@ -586,12 +568,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       parts.close();
       statusListeners.clear();
       paneListeners.clear();
-      if (docId !== null) void client.close(docId).catch(() => {});
-      client.dispose();
-      broker.dispose();
-      images.dispose();
+      stopEngine();
+      stopSession();
       painter.dispose();
-      deps.closed?.(openKey(context.paneId));
+      // L'ultimo riquadro del documento salva, mette in bozza ciò che resta e chiude il motore.
+      lease.release();
       root.remove();
     },
   };

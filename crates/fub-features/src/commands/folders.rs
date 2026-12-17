@@ -169,6 +169,7 @@ fn move_folder(
     let mut warnings = Vec::new();
     for doc in &tree.entries {
         let target = DocId::new(rebased(doc.as_str(), from, to));
+        let free = free_before_rename(host, &target);
         let Err(error) = host.rename_document(doc, &target) else {
             moved.push((doc.clone(), target));
             continue;
@@ -176,7 +177,7 @@ fn move_folder(
         // La rinomina può riuscire e la riscrittura dei link no: la voce è
         // al posto nuovo, e tornare indietro adesso vorrebbe dire rifare la
         // stessa riscrittura che è appena fallita. Si va avanti e lo si dice.
-        if archive_revision(host, doc)?.is_none() && archive_revision(host, &target)?.is_some() {
+        if renamed_anyway(host, doc, &target, free) {
             warnings.push(Failure::of(doc.clone(), error));
             moved.push((doc.clone(), target));
             continue;

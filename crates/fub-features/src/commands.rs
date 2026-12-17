@@ -449,6 +449,26 @@ fn archive_store(host: &mut dyn HostApi, batch: &ArchiveBatch) -> Result<(), Plu
     host.data_write(ARCHIVE_RECOVERY, &bytes)
 }
 
+/// Se `to` è libero, prima di una rinomina: una lettura che fallisce non lo
+/// conferma.
+fn free_before_rename(host: &dyn HostApi, to: &DocId) -> bool {
+    matches!(archive_revision(host, to), Ok(None))
+}
+
+/// Se una rinomina che ha risposto con un errore ha spostato lo stesso il
+/// documento: la rinomina è riuscita e la riscrittura dei link no, così la
+/// sorgente non c'è più e la destinazione, libera prima (`free_before`), c'è.
+/// Una destinazione occupata prima è un altro documento (la sorgente poteva
+/// già mancare: una scelta vecchia), e una lettura che fallisce non conferma
+/// niente. Nel dubbio la rinomina non è avvenuta: l'annullamento non sposta mai
+/// un documento che il comando non ha mosso, e un errore di lettura non ferma
+/// il comando a metà, senza esito né annullamento per ciò che ha già fatto.
+fn renamed_anyway(host: &dyn HostApi, from: &DocId, to: &DocId, free_before: bool) -> bool {
+    free_before
+        && matches!(archive_revision(host, from), Ok(None))
+        && matches!(archive_revision(host, to), Ok(Some(_)))
+}
+
 fn archive_revision(host: &dyn HostApi, doc: &DocId) -> Result<Option<Revision>, PluginError> {
     match host.document_revision(doc) {
         Ok(revision) => Ok(Some(revision)),
