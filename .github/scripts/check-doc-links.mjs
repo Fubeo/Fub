@@ -14,6 +14,7 @@ import { markdownUnder, selfTestDocFiles } from "./doc-files.mjs";
 
 const entryFiles = [
   "README.md",
+  "AGENTS.md",
   "CLAUDE.md",
   "CONTRIBUTING.md",
   "SECURITY.md",

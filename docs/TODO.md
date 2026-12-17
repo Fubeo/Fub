@@ -2,10 +2,8 @@
 
 ## In coda
 
-- Note, salvataggio con due riquadri: la bozza scritta prima del file non deve tornare al testo più vecchio del salvataggio quando due superfici tengono testo (`#draftBeforeWrite` in `state/document-session.ts`, segnalato da CodeRabbit sulla #554): provarlo con un test, poi correggerlo
 - CI: una PR che cambia solo `docs/TODO.md` salta le parti del codice, come quelle dei soli strumenti
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
-- Catene di PR: le PR sopra si allineano solo quando quella sotto è verde o unita (25 corse annullate in un giorno nella catena dell'editor dei documenti)
 - Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
 - Riverificare la tabella delle fasi dello [stato del progetto](project/status.md), ferma al 10 novembre, e portare qui le fasi ancora aperte
 - Riverificare sul codice di `main` i difetti del collaudo elencati sotto e togliere quelli già corretti
@@ -13,9 +11,7 @@
 - Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
 - Strumenti: quando la riga di un passo di un piano esce da questo elenco, `unisci.sh` segna da solo il suo `Stato:` nel `PLAN.md` del piano, così i due non si contraddicono
 - Import trascinato: una cartella con un file che non si legge entra senza quel file e senza dirlo (`droppedSource` in `ui/note-import.ts` ignora `unreadable`, che `droppedFiles` invece rifiuta); fermarlo con i nomi, prima di scrivere (CodeRabbit sulla #553)
-- PDF: un foglietto di nota aperto quando il PDF si blocca perde il testo scritto alla chiusura (`closeNote` ignora il rifiuto di `annotations.set`); col blocco il foglietto diventa di sola lettura e il testo resta (CodeRabbit sulla #631)
 - Lavagna: scrivere l'etichetta di un filo e scegliere un altro filo può perdere il testo scritto (`readEdgeLabel` riscrive il campo prima del `change`); provarlo con un test, poi registrare il testo sul filo di prima (CodeRabbit sulla #554)
-- Lingua: un'impostazione come «it_IT» fa lanciare `RangeError` a ogni data e numero formattato (`resolvedLanguage` passa il tag com'è a `Intl` in una decina di posti); normalizzarlo, o ripiegare sulla lingua del catalogo (CodeRabbit sulla #553)
 - Attività: la memoria delle fini dei lavori tiene i byte degli ultimi 16 export (`endings` in `panels/activity.ts`, fino a centinaia di MiB); tenerne solo l'esito (CodeRabbit sulla #554)
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
 - Esplora: togliere la nota aperta dalla scelta con Ctrl e poi scegliere un'altra nota la rimette nella scelta (`seed` in `panels/explorer-selection.ts`); tenere a parte se una scelta esplicita è cominciata (CodeRabbit sulla #553)
