@@ -27,6 +27,8 @@ PR e CI
   rilancia <pr|main> [--dopo]      i job rossi, una volta; --dopo aspetta    invece di gh run rerun
                                    la fine della corsa (in background)
   leggi <pr | ramo>                il diff da leggere prima di unire
+  chi-tocca <percorso>...          le PR e i rami in coda che cambiano già   invece di git diff ramo per ramo
+                                   quei file, con le righe
   foto <pr> [ultima|<corsa>]       le foto del robot o del banco visivo
   approva <pr|ramo> [--foto] [--app-vera] [riga]
                                    commit letto: il custode unisce da verde

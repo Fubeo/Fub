@@ -3,28 +3,15 @@
 ## In coda
 
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
-- CI: una PR che cambia solo `docs/TODO.md` salta le parti del codice, come quelle dei soli strumenti
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
-- Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
-- Riverificare la tabella delle fasi dello [stato del progetto](project/status.md), ferma al 10 novembre, e portare qui le fasi ancora aperte
-- Riverificare sul codice di `main` i difetti del collaudo elencati sotto e togliere quelli già corretti
-- Riverificare sui nuovi editor i difetti del collaudo del 10 novembre su documenti, fogli, PDF e disegni (aree 8–11 del rapporto)
-- Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
-- Strumenti: quando la riga di un passo di un piano esce da questo elenco, `unisci.sh` segna da solo il suo `Stato:` nel `PLAN.md` del piano, così i due non si contraddicono
-- Import trascinato: una cartella con un file che non si legge entra senza quel file e senza dirlo (`droppedSource` in `ui/note-import.ts` ignora `unreadable`, che `droppedFiles` invece rifiuta); fermarlo con i nomi, prima di scrivere (CodeRabbit sulla #553)
-- Lavagna: scrivere l'etichetta di un filo e scegliere un altro filo può perdere il testo scritto (`readEdgeLabel` riscrive il campo prima del `change`); provarlo con un test, poi registrare il testo sul filo di prima (CodeRabbit sulla #554)
-- Attività: la memoria delle fini dei lavori tiene i byte degli ultimi 16 export (`endings` in `panels/activity.ts`, fino a centinaia di MiB); tenerne solo l'esito (CodeRabbit sulla #554)
+- Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
-- Esplora: togliere la nota aperta dalla scelta con Ctrl e poi scegliere un'altra nota la rimette nella scelta (`seed` in `panels/explorer-selection.ts`); tenere a parte se una scelta esplicita è cominciata (CodeRabbit sulla #553)
 - Disegno, Sorgente: l'avviso di caricamento fallito resta dopo un nuovo tentativo riuscito; un rimando arrivato durante il caricamento si perde in silenzio se si lascia la Sorgente; l'esportazione aperta entro 150 ms dall'ultima modifica può non vederla; una radice `<s:svg>` con prefisso si rifiuta; il disegno tenuto per buono prende le misure del testo rotto (`vector-source.ts`, `surface.ts`, `media/image-view.ts`) (CodeRabbit sulla #631)
 - Disegno: un testo rotto oltre i 20 MiB, all'uscita dalla Sorgente, prende il posto dell'ultimo disegno leggibile (il lettore ne legge solo l'inizio e non vede l'errore) (CodeRabbit sulla #631)
-- Anteprima di stampa: dopo una nuova resa fallita mentre la precedente si sistemava, la superficie tenuta non si sistema più e i comandi dell'impaginazione la saltano finché non si riapre (`load` in `export/paginate/slices.ts`) (CodeRabbit sulla #553)
-- Promemoria: i nascosti si contano per chiave, non per riga; molti promemoria con la stessa nota, ora e testo possono lasciare una pagina vuota con altri ancora da mostrare (`askPast` in `panels/reminders.ts`) (CodeRabbit sulla #553)
 - Script: in Lettura Ctrl+F non trova il testo del file (cerca nell'indice, che dei file senza formato non ha il corpo); e la pagina tiene i margini larghi in un riquadro stretto (media query sulla finestra, non sul riquadro) (CodeRabbit sulla #631)
 - Base con la Sorgente aperta: le scritture della Base non le arrivano finché si resta in Sorgente, e «Aggiungi vista» aspetta 4 s (`source-mode.ts`) (CodeRabbit sulla #631)
-- Foglio in Visualizzazione: controllare a occhio se il testo della barra della formula diventa grigio (la regola tinge il contenitore, e il suo editor potrebbe avere il colore suo) (CodeRabbit sulla #631)
-- Documentazione da allineare al codice: `docs/product/grid-editor.md` (Ctrl+E nel foglio, e la scelta del modo che vale per riquadro), `docs/product/bases.md` (la stessa durata della scelta del modo), `docs/product/drawing-source.md` («Vai alla riga» solo con una riga nota, il disegno tenuto solo se era leggibile prima), `docs/product/script-files.md` (il limite dei colori è in caratteri, non in KB) (CodeRabbit sulla #631)
 - Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
+- Avvio più svelto: sotto lo strato d'avvio, a CPU 4×, la cornice impiega circa 400 ms dopo il primo nodo dell'albero; i pezzi misurati: `show` in `state/document-controller-draw.ts` (~100 ms), il disegno del margine in `ui/margin/render.ts` (54 ms, di cui `fitTabs` in `ui/margin/tabs.ts` 31–42 ms) e `mountDeclaredViews` in `ui/views.ts` (48 ms)
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -147,40 +134,29 @@
 
 ## Difetti del collaudo del 10 novembre
 
-- grave · Il bordo dei pannelli trascinato a metà altezza trascina una cartella dell'albero
-- media · Il tema scelto non resta dopo la ricarica
-- media · Pannelli e schede non restano dopo la ricarica, e l'avviso non se ne va
-- lieve · A 420 px il campo di ricerca copre Attività e Avvisi
-- Struttura, Collegamenti e Proprietà dell'ispettore mostrano sempre «Sintassi di Fub»
-- Il popover Attività mostra lavori fermi
-- media · Una «/» nel nome di una nota la sposta in una cartella nuova, senza dirlo
-- media-bassa · Una «/» nel nome di una cartella: `x/y` diventa «x», e l'avviso dice «x/y»
+Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
+- bloccante · Una tabella digitata a mano in Live mette il testo in righe sbagliate (`| - | - |` perde l'ultima barra, la riga dopo sparisce)
+
 - lieve · Nuova cartella con un nome già usato: il campo si chiude e il nome scritto si perde
 - lieve · Il testo dell'errore di rinomina di una cartella dice «spostare»
-- bloccante · Una tabella digitata a mano in Live mette il testo in righe sbagliate
-- grave · Un link digitato a mano in Live si rompe
-- grave · Ctrl+Maiusc+Z (ripeti) cancella invece di riscrivere
-- media · «/Elenco puntato», «/Elenco numerato» e Ctrl+Maiusc+8 su una riga vuota non fanno l'elenco
+- lieve · Il titolo si spezza a metà parola nei riquadri stretti (anche il titolo grande della nota e «Aggiungi una proprietà», con quattro riquadri a 700 px)
+- lieve · Scegliendo nel banner di conflitto parte prima una scrittura che l'host rifiuta (500 in console), poi la conferma compare e funziona: da riprovare nell'app vera
 - media · Ctrl+V di «Torna all'[[index]].» copiato dalla nota stessa toglie il link interno
-- media · Casella digitata a mano: `- [ ] casella` diventa `- [ ]] casella`
 - grave · In Live, Fine dopo un wikilink a fine riga mette il cursore dentro le parentesi
-- grave · Ctrl+clic su un wikilink in Live non apre la nota
-- grave · Un link Markdown scritto a mano in Live si rompe
+- grave · Trascinare una scheda sul testo di un riquadro scrive nella nota `{"pane":"main","index":0}` (`panels/tab-drag.ts` mette il JSON in `text/plain`; `sheets/tab-drop.ts` ascolta dopo CodeMirror)
+- grave (tastiera) · F6 non passa da un riquadro all'altro (`shells/scrittoio/zones.ts` conta solo il riquadro a fuoco)
+- grave · Il testo scritto meno di ~1 s prima di ricaricare o chiudere si perde in silenzio: visto nell'anteprima del browser, da riprovare nell'app vera (la chiusura lì aspetta il salvataggio, `state/close-guard.ts`)
 - media · Il completamento non mette in cima la nota con l'alias esatto
-- lieve · Nel grafo la legenda copre la riga delle statistiche e i nodi passano sotto i chip in alto
-- media · Ctrl+Maiusc+B non porta in Blocchi
-- media · «Tollera gli errori di battitura» non fa niente
-- media · La ricerca senza accento non trova la parola accentata
-- media · Ctrl+Maiusc+D (la nota del giorno) dà errore
-- lieve · Il testo in cima a Impostazioni → Scorciatoie mostra gli apici inversi
-- grave · Trascinare una scheda sul testo di un riquadro scrive nella nota `{"pane":"main","index":0}`
-- grave · Il testo scritto meno di ~1 s prima di ricaricare o chiudere il browser si perde in silenzio
-- grave (tastiera) · F6 non passa da un riquadro all'altro
-- grave (tastiera) · «Fuoco al foglio a destra» dalla palette lascia il fuoco sulla barra di ricerca
-- media · Dopo `Ctrl+\` o «Dividi a destra» il fuoco va sul BODY
-- media · Il file cambiato da fuori, senza modifiche locali, non si aggiorna nell'editor
-- lieve · Il titolo si spezza a metà parola nei riquadri stretti
-- lieve · Scegliendo nel banner di conflitto parte prima una scrittura che l'host rifiuta (500 in console), poi la conferma compare e funziona
+- media · «Tollera gli errori di battitura» non fa niente (`fub-features/src/search/engine.rs`, `Typos => {}`)
+- media · La ricerca senza accento non trova la parola accentata (i campi di testo dell'indice non piegano gli accenti)
+- grave · Documento Word: Invio alla fine del paragrafo che chiude una sezione e poi del testo: il salvataggio fallisce e alla ricarica il testo scritto dopo l'Invio non c'è più
+- media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
+- lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
+- media · Foglio: Ctrl+Fine va all'ultima riga e colonna della griglia (Z110), non all'ultima cella con dati (D10)
+- media · Foglio: Ctrl+Giù su 12.000 righe si ferma dove finiscono le celle già lette (A256), non dove finiscono i dati
+- lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
+- media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
+- media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 
 ## Scelte del manutentore
 
@@ -195,6 +171,10 @@
 - Il piano sospeso della cronologia ad albero ([piano](https://github.com/Fubeo/Fub/blob/piano/cronologia-albero/PLAN.md))
 - Il piano sospeso della base per l'AI ([piano](https://github.com/Fubeo/Fub/blob/piano/a1-base-per-ai/PLAN.md))
 - Una versione con meno funzioni: quelle avanzate spente, nel gruppo «In prova» dei Componenti
+- La consegna dei motori (K4): le edizioni dell'installatore, compilate con feature diverse per profilo, e i dati grandi scaricati al primo uso con impronta sha256 ([ADR 0233](decisions/0233-i-motori-arrivano-in-edizioni.md)); fatto quando il peso dell'installatore sta nei tetti
+- Gli estratti di PDF nella lavagna (P4): pagine, blocchi e zone scelti, la scheda con più pagine, il gesto dal visore alla lavagna e l'inchiostro sugli estratti, dopo il passaggio a PdfCraft del piano dei PDF ([lavagna](product/lavagna.md#che-cosa-non-fa-ancora))
+- Gli strati nativi della penna e la scelta fra egui e la WebView per le tele (N5, N9): una tabella di numeri e la decisione in un ADR, prima delle foto, perché decide come si mostra la loro tela
+- Le foto e la libreria delle foto (K7, K8) su PhotoCraft e LightCraft, misurati in [K0](misure/2026-10-31-motori-linux-ryzen.md): fatto quando ogni comando del motore si raggiunge da Fub
 - [#785](https://github.com/Fubeo/Fub/issues/785) La wiki del vault scritta da un modello, con citazioni verificate: tre scelte del manutentore aperte
 - [#692](https://github.com/Fubeo/Fub/issues/692) Portable Markdown: riguardarlo quando la specifica si stabilizza
 - [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
