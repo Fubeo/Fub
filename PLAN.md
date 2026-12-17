@@ -280,7 +280,7 @@ Dal prototipo: nessuno
 Casi limite: una perdita nuova del codec 0.19.1 su un file del corpus (deve bloccare la riscrittura con un test di preservazione, mai perdere in silenzio); un tag di lingua che craft-proof scrive diverso; un `.doc` cifrato del corpus; un dizionario che non si libera più; il tempo di compilazione (dirlo nel rapporto se cresce di molto).
 Fatto quando: `cargo test -p fub-format-rich`, `-p fub-features` e `-p fub-host` verdi, compresi i test di giro di oggi (`tests/roundtrip.rs`, `tests/graft.rs`, `tests/preservation.rs`, `tests/odt.rs`: ogni documento del corpus aperto → salvato → riaperto con la 0.19.1 dà lo stesso testo, gli stessi stili e le parti non toccate uguali byte per byte; una differenza nuova ferma il task e va nel rapporto, mai un'attesa riscritta per farla passare); `vendor.mjs wordcraft check` e `vendor.mjs craft-libs check` verdi; `cargo deny check` verde; `librerie_doppie` ≤ 55; le fixture della proiezione uguali o con le differenze scritte; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR — #689 (WordCraft 0.19.1, craft-i18n e SCOWL), poi il ramo `feat/wordcraft-0-21` (0.21.0)
+Stato: [x] fatto — #689 (WordCraft 0.19.1, craft-i18n e SCOWL) e #696 (0.21.0)
 
 ## T5 · Il tema del documento e del vassoio comune
 
@@ -333,7 +333,7 @@ Dal prototipo: le scene `PLAN-ui/scene/scena-ufficio.mjs`, `scena-dxk.mjs`, `sce
 Casi limite: un pezzo che nel simulatore esiste solo dopo un gesto (riquadro aperto, lazo attivo) → il gesto nei `comandi` della vista; un pezzo animato (si legge a riposo; il moto lo misura la sua voce di `ANIMAZIONI`); un pezzo dipinto sulla tela (non si confronta: si confronta la sua cornice DOM); il simulatore che cambia dopo questa mappa (rigenerare `documenti.json` e dirlo); `verifica.mjs` che rifiuta una mappa senza pezzi vivi (deve dire «in attesa», non «verde vuoto»).
 Fatto quando: `npm run bench:conformita -- --prototipo=documenti` dice tutti i pezzi «in attesa» e nessun errore; `npm run bench:animazioni -- --prototipo=documenti` dice tutte le voci «in attesa» ed esce con 0; `npm run bench:animazioni -- --prototipo=editor` dà lo stesso referto di prima (le voci senza `attende` non cambiano); con `--attese` legge i valori del simulatore per ogni pezzo; `npx vitest run bench/motion.test.ts bench/conformita/confronto.test.ts bench/conformita/confronto-animazioni.test.ts` verde con i due elenchi vuoti concatenati. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR — #690 (mappa e moto dei documenti)
+Stato: [x] fatto — #690 (mappa e moto dei documenti)
 
 ## T7 · Il motore pronto per il client
 
@@ -354,7 +354,7 @@ Dal prototipo: nessuno
 Casi limite: una dipendenza che chiede `wasm-bindgen` solo per una feature di default di un crate di crates.io; il tempo (`std::time::SystemTime::now` in wasm32 va in panico: va trovato e passato come argomento); un `HashMap` con seme casuale (`RandomState` non usa import in wasm32-unknown-unknown, ma va verificato); i test nativi del motore con la feature `native` che devono restare verdi.
 Fatto quando: `cargo build --manifest-path vendor/wordcraft/Cargo.toml -p wordcraft-engine -p wordcraft-layout -p wordcraft-fonts --no-default-features --target wasm32-unknown-unknown --release` riesce; `cargo tree` con lo stesso target non mostra `js-sys`, `wasm-bindgen` né `getrandom`; `cargo test --manifest-path vendor/wordcraft/Cargo.toml --workspace --locked` verde; i due `vendor.mjs check` verdi; `scripts/check.sh --rapido` verde. Nessuna scrittura nuova su disco: i giri di T4 restano verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] pronto, in coda dopo `feat/wordcraft-0-21` — ramo `feat/motore-client` (patch 0003 di wordcraft e 0009 di craft-libs; prove verdi sul PC Debian)
+Stato: [x] fatto — #720 (il motore per il worker del client)
 
 ## T8 · I caratteri gemelli
 
@@ -385,7 +385,7 @@ Dal prototipo: nessuno
 Casi limite: un nome di famiglia con varianti («Calibri Light», «Arial Narrow»: nessun gemello, `null`); una richiesta che fallisce (nessuna cache dell'errore, nuovo tentativo alla richiesta dopo); due richieste in volo per lo stesso file (1 solo scaricamento); il peso complessivo (~10 MB in tutto: scritto nel rapporto, scaricati solo su domanda).
 Fatto quando: i 20 TTF esistono con licenze, `PROVENIENZA.md` (sha256 verificati) e voce in `THIRD_PARTY_NOTICES.md`; `npx vitest run src/editors/documenti/fonts/twins.test.ts` verde; `npm run typecheck` e `scripts/check.sh --rapido` verdi. Nessuna scrittura su disco dell'app: niente giro.
 Prova: scripts/check.sh --rapido (+ `npx vitest run src/editors/documenti/fonts/twins.test.ts`)
-Stato: [~] in PR — #693 (i 20 TTF, licenze e impronte); il codice di `twins.ts` era già in `main` con #565
+Stato: [x] fatto — #693 (i 20 TTF, licenze e impronte); il codice di `twins.ts` era già in `main` con #565
 
 ## T9 · Il vassoio comune nel kit
 
@@ -412,7 +412,7 @@ Dal prototipo: `PLAN-ui/src/office.js` (tutto), `office.css`; la riga «Trova» 
 Casi limite: barra più larga della finestra (si stringe, poi scorre, mai a capo); un'etichetta lunghissima in inglese; una sezione senza voci accese; doppio Invio veloce; il riquadro aperto quando la barra si smonta (si chiude, nessun ascoltatore resta); fuoco dopo la chiusura; tema scuro; un nome d'icona già registrato da un altro modulo (`registerIcon` lancia e `icon-names.test.ts` fallisce: si cambia nome, mai si toglie l'altro); la riga «Trova» con un testo da cercare vuoto (conteggio vuoto, avanti e indietro spenti); `aria-live` che non deve ripetere lo stesso conteggio a ogni tasto.
 Fatto quando: i test del kit verdi (spec → DOM, voce spenta col suo motivo, sezione contestuale che compare e sparisce, barra a riposo con `say` e ritorno con `say("")`, tastiera, un'esecuzione per Invio/Spazio, riga «Trova» con e senza sostituzione, smontaggio senza ascoltatori); `npm run bench:conformita -- --prototipo=documenti --only=ufficio` verde in chiaro e in scuro (salvo i pezzi in attesa del piano PDF); scena `kit-documenti` guardata nelle due luci e stretta. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR — #691, dopo la #690
+Stato: [x] fatto — #691
 
 ## T10 · L'inchiostro sul disco
 
@@ -433,7 +433,7 @@ Dal prototipo: nessuno
 Casi limite: `samples` più lunga del tetto (si scarta la stringa, la forma resta); una penna sconosciuta in `brush` (si legge come biro); Word che apre e salva il file (può togliere l'estensione: l'inchiostro resta visibile come forma; scritto in `UPSTREAM.md` come comportamento noto); un InkML enorme (oltre `MAX_INK_BYTES` resta opaco).
 Fatto quando: i test nuovi della copia verdi; il test di giro dell'inchiostro verde; i test di `fub-format-rich` verdi; i due `vendor.mjs check` verdi; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — ramo `feat/inchiostro-docx`: una forma tiene ogni estensione delle sue proprietà che il motore non legge (`ShapeExtra::extensions`, generica) e Fub ci mette penna e campioni; schema opaco 6. La parte B non serve nella copia (vedi il Registro del 14/12): l'InkML lo converte Fub in T13, il PNG di ripiego chi inserisce in T16
+Stato: [x] fatto — #766: una forma tiene ogni estensione delle sue proprietà che il motore non legge (`ShapeExtra::extensions`, generica) e Fub ci mette penna e campioni; schema opaco 6. La parte B non serve nella copia (vedi il Registro del 14/12): l'InkML lo converte Fub in T13, il PNG di ripiego chi inserisce in T16
 
 ## T11 · I moduli: stili ed equazioni
 
@@ -514,7 +514,7 @@ Dal prototipo: nessuno
 Casi limite: un'intestazione condivisa fra due sezioni; una nota cancellata (il suo id sparisce dalle relazioni); un commento con risposte; uno stile nuovo con un id già usato; un pacchetto del worker con parti in più o in meno; un zip del worker malformato (`unreadable_package`); un SVG ostile (resvg senza accesso a file né rete; tetto di tempo); un documento di 256 MiB.
 Fatto quando: test di giro nuovi in `tests/graft.rs` per ogni parte nuova (intestazione, piè di pagina, note, commenti, stili: aperto → cambiata quella parte → `bytes_to_write` → riaperto → il cambio c'è, solo le parti toccate cambiano, il resto è uguale al byte; e un salvataggio senza cambi che riscrive il pacchetto uguale) e in `tests/preservation.rs` (ricaduta e blocco); un test sul PNG di ripiego; `cargo test -p fub-format-rich` verde; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — ramo `feat/innesto-esteso`: innesto delle storie e `save_package` fatti, in prova; il PNG di ripiego resta a chi inserisce (Registro del 14/12 e del 17/12)
+Stato: [~] in PR — #768 (ramo `feat/innesto-esteso`): innesto delle storie e `save_package`; il PNG di ripiego resta a chi inserisce (Registro del 14/12 e del 17/12)
 
 ## T15 · Il tema del foglio
 
@@ -555,7 +555,7 @@ Dal prototipo: nessuno
 Casi limite: il file cambiato sul disco fra lettura e scrittura (`conflict`); il file rinominato o cancellato; la cassaforte chiusa a metà; un'intestazione mancante, troppo lunga o non JSON; un corpo vuoto; due scritture in volo per lo stesso documento (la seconda aspetta la prima o riceve `conflict`, mai un innesto su una base vecchia); un .odt che il codec non sa scrivere senza perdite (`lossy`); permessi della finestra visore (`viewer.json`: niente scrittura).
 Fatto quando: test di `fub-app` per i due comandi (lettura, scrittura, ogni errore tipato, permessi); **i test di giro** in un vault temporaneo: un .docx del corpus letto con `read_document_package` → riscritto con `write_document_package` e la `base` giusta → riletto: `read_document` dà lo stesso testo e le parti non toccate sono uguali byte per byte; lo stesso per un .odt (il codec di Fub conserva i byte); un .rtf letto (convertito in .docx) → scritto con `create: true` come `<nome>.docx` → riletto: stesso testo del .rtf, e il .rtf sul disco intatto; una scrittura con una `base` vecchia → `conflict` e il file sul disco uguale a prima; una scrittura che fallisce a metà (cartella di sola lettura) → il file di prima intatto; `lean_ipc` e `ipc_permissions` verdi; test TS di `host/ipc.ts` e del finto; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso — ramo `feat/comandi-pacchetto`, sopra `feat/innesto-esteso`
 
 ## T17 · Il worker, il protocollo e il worker finto
 
