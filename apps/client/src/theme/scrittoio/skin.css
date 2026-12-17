@@ -30496,6 +30496,14 @@ button.draw-banda-b:hover {
   box-shadow: 0 0 0 1px var(--pf), 0 0 0 2.5px currentColor;
 }
 
+/* Il PDF bloccato a foglietto aperto: colori e cestino spenti come gli
+   strumenti della barra (`.pdk-b:disabled`), il testo resta da leggere. */
+.pdk-nb:disabled,
+.pdk-nc:disabled {
+  opacity: 0.32;
+  pointer-events: none;
+}
+
 .pdk-note :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 1px;

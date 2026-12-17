@@ -244,6 +244,8 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "import.error.drop": "What you dropped cannot be read: {reason}",
 "import.error.drop_empty": "The dropped folder has no file to import.",
 "import.error.drop_limit": "The dropped folder is too large for one import: split it, or import it in several goes.",
+"import.error.drop_unreadable": "Fub cannot read {names}, so nothing was imported: check that it opens, or take it out of the folder and drop the folder again.",
+"import.error.drop_unreadable_many": "Fub cannot read {names} and {count} more, so nothing was imported: check that they open, or take them out of the folder and drop the folder again.",
 "import.parts.suffix": "part {index} of {count}",
 "import.parts.plan": "{name}, in {count} parts",
 "import.parts.preparing": "Previewing part {index} of {count}…",
