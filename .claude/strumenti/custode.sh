@@ -11,6 +11,9 @@
 # - allinea con main un ramo in conflitto (riesce da solo se il conflitto è
 #   nei soli derivati del tema) e i rami che aspettavano un'unione
 #   (dipende.sh), così la loro CI riparte;
+# - nelle catene (una PR costruita sul ramo di un'altra ancora aperta) porta
+#   in quella sopra i commit di quella sotto solo quando questa è verde, e
+#   lega da sola le catene che nessuno ha segnato;
 # - apre le PR in coda (coda.sh) quando c'è posto e non c'è pausa;
 # - porta l'esito delle prove presto sul cluster (invia.sh, prova.sh);
 # - chiude una PR che non cambierebbe più niente in main, col suo ramo;
@@ -37,7 +40,7 @@
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 prova=0; [ "${1:-}" = --prova ] && prova=1
 cd "$FUB_REPO" || exit 1
-S=$FUB_STATO; mkdir -p "$S/approvate" "$S/dipende" "$S/coda" "$S/rilanciate"; touch "$S/avvisati"
+S=$FUB_STATO; mkdir -p "$S/approvate" "$S/dipende" "$S/slegate" "$S/coda" "$S/rilanciate"; touch "$S/avvisati"
 pidf=$S/custode.pid
 if [ $prova = 0 ]; then
   if [ -f "$pidf" ] && kill -0 "$(cat "$pidf")" 2>/dev/null; then echo "custode già in giro (pid $(cat "$pidf"))"; exit 0; fi
@@ -94,6 +97,63 @@ approvata() { # <pr> <ramo> <sha>
 
 # Le PR (fra quelle in dipende/<pr>) ancora aperte.
 attese_di() { [ -f "$S/dipende/$1" ] && grep -xF -f <(printf '%s\n' $aperte) "$S/dipende/$1" | tr '\n' ' '; }
+ramo_di() { jq -r --argjson n "$1" '.[] | select(.number == $n) | .headRefName' <<<"$dati"; }
+testa_di() { jq -r --argjson n "$1" '.[] | select(.number == $n) | .headRefOid' <<<"$dati"; }
+# Esito 0: il ramo $1 porta commit del ramo $2 che main non ha (è costruito
+# sopra, o ne ha preso i commit).
+porta_ramo() {
+  local mb
+  mb=$(git merge-base "origin/$1" "origin/$2" 2>/dev/null) || return 1
+  ! git merge-base --is-ancestor "$mb" origin/main
+}
+
+# Catene di PR. Una correzione spinta sulla PR sotto non va a mano in quelle
+# sopra: ognuna ripartirebbe con la CI, annullata alla correzione successiva
+# (25 corse annullate in un giorno nella catena dell'editor dei documenti,
+# 2026-12-16). Il custode porta sopra la testa della PR sotto solo quando è
+# tutta verde, e una volta sola per testa. Le attese che la PR sopra non
+# porta (un rosso che un'altra PR corregge) restano come prima: si aspetta
+# l'unione.
+catena() { # <pr> <attese aperte>
+  local n=$1 r d rd sha porta="" out
+  r=$(ramo_di "$n"); [ -n "$r" ] || return 0
+  for d in $2; do
+    rd=$(ramo_di "$d"); [ -n "$rd" ] || continue
+    porta_ramo "$r" "$rd" || continue
+    sha=$(testa_di "$d")
+    git merge-base --is-ancestor "$sha" "origin/$r" 2>/dev/null && continue
+    # Una PR sotto non ancora verde ferma tutta la catena: la sopra la
+    # prenderà insieme alle altre quando lo sarà.
+    case " $verdi " in *" $d "*) porta="$porta $sha" ;; *) return 0 ;; esac
+  done
+  [ -n "$porta" ] || return 0
+  if [ $prova = 1 ]; then echo "farebbe: allinea.sh --da$porta $r (catena verde)"; return 0; fi
+  for sha in $porta; do
+    out=$("$FUB_DIR/allinea.sh" --da "$sha" "$r" 2>&1 | tail -n 1)
+    grep -qE ': (allineato|già allineato)' <<<"$out" ||
+      { avviso "catena-$n-${sha:0:9}" "#$n: la PR sotto è verde (${sha:0:9}) ma il suo ramo non entra in $r: $out"; return 0; }
+  done
+  fatto "#$n: presi i commit verdi delle PR sotto ($2), ${out#*: }"
+}
+
+# Le catene che nessuno ha segnato: fra due PR mie aperte, quella che porta
+# commit del ramo dell'altra (fuori da main) aspetta l'altra, la più vecchia
+# sotto. Un legame tolto con dipende.sh --via non torna.
+lega_catene() {
+  local -a nr; local i j a b ra rb
+  mapfile -t nr < <(jq -r --arg io "$io" '[.[] | select(.author.login == $io)] | sort_by(.number) | .[] | "\(.number) \(.headRefName)"' <<<"$dati")
+  for ((i = 0; i < ${#nr[@]}; i++)); do
+    for ((j = i + 1; j < ${#nr[@]}; j++)); do
+      read -r a ra <<<"${nr[i]}"; read -r b rb <<<"${nr[j]}"
+      grep -qxF "$a" "$S/dipende/$b" 2>/dev/null && continue
+      grep -qxF "$a" "$S/slegate/$b" 2>/dev/null && continue
+      porta_ramo "$rb" "$ra" || continue
+      if [ $prova = 1 ]; then echo "legherebbe: #$b aspetta #$a (ne porta il ramo)"; continue; fi
+      echo "$a" >> "$S/dipende/$b"; sort -un -o "$S/dipende/$b" "$S/dipende/$b"
+      fatto "catena vista: #$b porta il ramo di #$a e la aspetta (dipende.sh $b --via per slegarla)"
+    done
+  done
+}
 
 # La CI di una PR prova la PR sopra il main di quel momento: se dopo la sua
 # corsa in main sono entrate foto del banco e la PR stessa ne cambia, quelle
@@ -110,13 +170,14 @@ foto_stantie() { # $1 ramo, $2 testa della PR
 }
 
 giro() {
-  local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio
+  local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio verdi=""
   dati=$(gh pr list --limit 50 --json number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup 2>/dev/null) || return 0
   aperte=$(jq -r '.[].number' <<<"$dati")
   mie=$(jq --arg io "$io" '[.[] | select(.author.login == $io)] | length' <<<"$dati")
   while read -r p <&3; do
     # Separatore non bianco: due campi vuoti di fila non si fondono.
     IFS=$'\x1f' read -r n r sha bozza m ok att ko fine etich < <(jq -r '[.n, .r, .sha, .bozza, .m, .ok, .att, (.ko | length), .fine, (.et | join(","))] | map(tostring) | join("\u001f")' <<<"$p")
+    [ "$att" -eq 0 ] && [ "$ko" -eq 0 ] && [ "$ok" -gt 0 ] && verdi="$verdi $n"
     [ "$bozza" = true ] && continue
     breve=${r#*/}; attese=$(attese_di "$n")
     if [ "$m" = CONFLICTING ]; then
@@ -212,14 +273,27 @@ giro() {
      ko: [$c[] | select(.s | IN("failure", "timed_out", "cancelled", "action_required", "startup_failure", "error")) | {n, u}],
      fine: ($c | map(.f) | max // "")}' <<<"$dati")
 
-  # Le PR che aspettavano un'unione: quando le attese sono tutte chiuse.
+  # Le PR che aspettano un'altra: le catene, poi quelle le cui attese sono
+  # tutte chiuse.
+  git fetch -q origin 2>/dev/null
+  lega_catene
   for f in "$S"/dipende/*; do
     [ -f "$f" ] || continue; n=${f##*/}
-    [ -n "$(attese_di "$n")" ] && continue
-    r=$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .headRefName' <<<"$dati")
+    attese=$(attese_di "$n")
+    if [ -n "$attese" ]; then catena "$n" "$attese"; continue; fi
+    r=$(ramo_di "$n")
     [ -n "$r" ] || { [ $prova = 1 ] || rm -f "$f"; continue; }
     c=""; for d in $(cat "$f"); do [ "$(gh pr view "$d" --json state -q .state)" = MERGED ] || c="$c #$d"; done
     if [ -n "$c" ]; then avviso "dipende-$n" "#$n aspettava$c, chiusa senza unione: dipende.sh $n --via"; continue; fi
+    # Una PR sopra che ha già preso l'ultima testa delle PR sotto non si
+    # riallinea quando queste entrano: la sua CI ha già provato quei commit, e
+    # un'altra corsa non proverebbe niente di nuovo (un conflitto con main la
+    # allinea comunque, più sopra).
+    t=""; for d in $(cat "$f"); do
+      sha=$(gh pr view "$d" --json headRefOid -q .headRefOid 2>/dev/null)
+      [ -n "$sha" ] && git merge-base --is-ancestor "$sha" "origin/$r" 2>/dev/null || t=1
+    done
+    if [ -z "$t" ]; then [ $prova = 1 ] || { rm -f "$f"; fatto "#$n: unite le PR che aspettava, ne aveva già i commit"; }; continue; fi
     if [ $prova = 1 ]; then echo "farebbe: allinea.sh $r (attese unite)"; continue; fi
     out=$("$FUB_DIR/allinea.sh" "$r" 2>&1 | tail -n 1)
     if grep -qE ': (allineato|già allineato)' <<<"$out"; then fatto "#$n: unite le PR che aspettava, ${out#*: }"; rm -f "$f"
