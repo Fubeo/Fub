@@ -177,11 +177,12 @@ fn una_bozza_dell_editor_di_prima_si_legge_convertita() {
 }
 
 #[test]
-fn una_bozza_dell_editor_di_prima_su_un_rtf_diventa_un_docx() {
-    let vault = Vault::with(&[("Verbale.rtf", rtf())]);
-    let id = DocId::new("Verbale.rtf");
-    let (revision, _) = vault.meta("Verbale.rtf");
-    let opened = fub_format_rich::open(Codec::Rtf, &vault.on_disk("Verbale.rtf")).unwrap();
+fn una_bozza_dell_editor_di_prima_su_un_odt_diventa_un_docx() {
+    let vault = Vault::with(&[("Verbale.odt", odt())]);
+    let id = DocId::new("Verbale.odt");
+    let (revision, _) = vault.meta("Verbale.odt");
+    let opened = fub_format_rich::open(Codec::Odt, &vault.on_disk("Verbale.odt")).unwrap();
+    assert_eq!(opened.readonly, None, "l'editor di prima scriveva gli .odt");
     let mut projection = Projection::from_json(&opened.projection).unwrap();
     projection.blocks = vec![paragraph("Verbale"), paragraph("Assente Bruno.")];
     vault
@@ -200,6 +201,36 @@ fn una_bozza_dell_editor_di_prima_su_un_rtf_diventa_un_docx() {
         .unwrap()
         .expect("convertita");
     assert_eq!(texts(&draft.bytes), ["Verbale", "Assente Bruno."]);
+    assert_eq!(vault.on_disk("Verbale.odt"), odt(), "il file non si tocca");
+}
+
+/// L'editor di prima apriva gli .rtf in sola lettura e non ne scriveva
+/// bozze: una che c'è lo stesso non si applica, e resta a parte intera.
+#[test]
+fn una_bozza_dell_editor_di_prima_su_un_rtf_si_sposta_a_parte() {
+    let vault = Vault::with(&[("Verbale.rtf", rtf())]);
+    let id = DocId::new("Verbale.rtf");
+    let (revision, _) = vault.meta("Verbale.rtf");
+    let opened = fub_format_rich::open(Codec::Rtf, &vault.on_disk("Verbale.rtf")).unwrap();
+    let mut projection = Projection::from_json(&opened.projection).unwrap();
+    projection.blocks = vec![paragraph("Verbale"), paragraph("Assente Bruno.")];
+    let text = projection.to_json().unwrap();
+    vault
+        .host
+        .save_draft(None, &id, &text, Some(revision), None)
+        .unwrap();
+
+    assert_eq!(
+        package_error(vault.host.read_document_draft_package(None, &id)),
+        DocumentPackageError::UnreadablePackage
+    );
+    let on_disk = vault.drafts_on_disk();
+    assert_eq!(on_disk.len(), 1, "{on_disk:?}");
+    assert!(on_disk[0].0.contains("recovery"), "{on_disk:?}");
+    assert!(
+        on_disk[0].1.contains("Assente Bruno."),
+        "la bozza resta intera"
+    );
 }
 
 #[test]
