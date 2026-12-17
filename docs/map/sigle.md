@@ -53,7 +53,7 @@ Definite nella tabella «L'ordine di lavoro» di
 | M5 | milestone #5: il runtime WASM dei plugin, consegnato in `main` | `architecture/plugin-runtime.md` |
 | G3 | certificazione G3/ARCH del runtime WASM, chiusa prima dello slice 1 di #8 (il suo handoff non è più nel repo) | citata in `architecture/wasm-providers.md`; non tracciata in status.md |
 | S1–S3 | scenari del banco WebView (S1 battuta, S2 cambio nota, S3 pan/zoom lavagna) | `development/webview-measurements.md:35-37`, misure in `misure/` |
-| T1, T17, T96… | task numerati in cui un piano spezza il lavoro (`PLAN.md` sul ramo `piano/<slug>`) | `.claude/skills/pianifica/PLAN.modello.md`; rami `wip/n6-t42`, `wip/n6-t57`, `wip/n6-t93` |
+| T1, T17, T96… | task numerati in cui un piano spezza il lavoro (`PLAN.md` sul ramo `piano/<slug>`) | i rami `piano/*`, le righe aperte in `TODO.md`; rami `wip/n6-t42`, `wip/n6-t57`, `wip/n6-t93` |
 | D14, D-7 | decisioni: quelle del proprietario (D14 in `DECISIONS.md`) e quelle locali a un piano (D-7 nel piano K3) | `DECISIONS.md` in radice e i rami `piano/*`; le D01–D23 della vecchia lista di lavoro, tolta dalla radice, diventano issue GitHub |
 | A1 | piano «base per AI», ramo `piano/a1-base-per-ai` | ramo `piano/a1-base-per-ai` |
 

@@ -22,6 +22,7 @@ Un ramo
 
 PR e CI
   pr                               una riga per PR aperta
+  corpo <pr> <file>                il corpo della PR dal file                invece di gh api -X PATCH …/pulls/<n>
   rossi <pr>                       le righe d'errore dei job rossi
   rilancia <pr|main> [--dopo]      i job rossi, una volta; --dopo aspetta    invece di gh run rerun
                                    la fine della corsa (in background)
@@ -49,6 +50,7 @@ Il cluster
 La sessione
   stato [--breve] · casella · sveglia (in background) · custode (lo accende staccato)
   pausa [on "motivo" | off] · termina <pr> · pulisci [--via] · telemetria rapporto|breve · installa [ref]
+  env [-C <cartella>] <comando>    il comando con gli strumenti della macchina   invece di export PATH=…
 
 Un caso che un'azione non copre: si allarga lo strumento, non lo si aggira.
 EOF

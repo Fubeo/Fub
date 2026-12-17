@@ -53,6 +53,7 @@ FUB_REPO=$repo
 # FUB_CLUSTER_ENV='export CARGO_TARGET_DIR=...'
 # FUB_DEB_DIR='~/Fub-build'
 # FUB_DEB_NOME=<nome fisso del .deb, vuoto = quello della build>
+# FUB_ENV='export RUSTUP_TOOLCHAIN=1.95 FONTCONFIG_FILE=...'
 CONF
   echo "scritto $conf: controlla i valori"
 fi

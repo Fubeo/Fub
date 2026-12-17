@@ -25,15 +25,14 @@ Saving tokens **never** justifies an incomplete diagnosis, a skipped needed test
 
 ## Working with the maintainer
 
-- **Branch and PR.** Never work on `main`: one branch and one PR against `main` per change; push, PR and merge are part of the work. Few open PRs (6–8 at most): merge or close before opening more; a stale PR is realigned and merged, or closed with the reason.
-- **Merge your own PR** when ready (not draft), full CI green on its last commit, final diff read: `gh pr merge <n> --merge --delete-branch`. Never `--admin`; never with a required job red or skipped, except a known flaky test with its issue, rerun once and passed (and the `riuso` run or a `cosa cambia` skip, see CI). A wrong merge → revert or fix PR, never a push to `main`. `gh` not authenticated → ask.
-- **Ask and wait** on: licenses, trademarks, supply-chain policy; secrets, CI permissions; releases and tags; deleting user data; tests with people; a taste choice the maintainer asked to see; what a plan's `DECISIONS.md` lists under "Chiede sempre".
+- **The work** lives in [`docs/TODO.md`](docs/TODO.md), one line per task: a new task gets its line when it arrives, the PR that finishes it removes the line; its «In coda» section is the order of work. One area at a time; at its end the next one, without stopping. One session carries it with [`/fub-coder`](.claude/skills/fub-coder/SKILL.md).
+- **Tools.** Every workflow step (branch, send, CI reds, align, approve, merge, heavy checks, the to-do list) is a `fub <azione>`, scripts in [`.claude/strumenti/`](.claude/strumenti/README.md); `fub` alone lists them. The guard hook refuses the hand-typed git and gh they replace; a case no action covers makes the tool wider, never bypassed.
+- **Branch and PR.** Never work on `main`: one branch and one PR against `main` per change; push, PR and merge are part of the work. At most 8 open PRs: merge or close before opening more; a stale PR is realigned and merged, or closed with the reason.
+- **Merge** when ready (not draft), full CI green on its last commit, final diff read: `fub approva`, then the guard merges. Never `--admin`; never with a required job red or skipped, except a known flaky test with its issue, rerun once and passed (and the `riuso` run or a `cosa cambia` skip, see CI). A wrong merge → revert or fix PR, never a push to `main`. `gh` not authenticated → ask.
+- **Ask and wait** on: licenses, trademarks, supply-chain policy; secrets, CI permissions; releases and tags; deleting user data; tests with people; a taste choice the maintainer asked to see. Once decided, the choice gets its line in [`docs/project/decisioni.md`](docs/project/decisioni.md) in the PR that applies it; read that page before proposing something it already settles.
 - **Every other choice is yours**, for the best result, never the easiest path: quality, customization (easy for a beginner, configurable for an expert), security, efficiency. A usage choice becomes a setting with a safe default. Write each choice and its reason in the PR body and the report; don't end a report with questions.
-- **Subagents**, workflows, parallel sessions: only if the maintainer allows them for the task, then read-only; the plan-workflow skills and [`coder.md`](.claude/agents/coder.md) start their own agents within their limits.
-- **Gemini** (`agy`) reads, searches, compares and reviews Claude's code when the maintainer allows it; it never writes code, commits, pushes or touches PRs: [`gemini`](.claude/skills/gemini/SKILL.md).
-- **Heavy checks** (`tsc`, `vite build`, wide Vitest, Rust, Playwright, the `.deb`) run where `CLAUDE_DEVICE.md` says, one heavy job at a time (light ones, such as `tsc` or a few test files, in their own lane beside it); locally only single quick test files, never the same check twice. Narrow checks before the PR, the wide suites in CI. One Debian `.deb` build per coherent block, not per commit.
-- **Tools.** The agent workflow steps (new branch, send, CI reds, wait, merge, align, heavy checks) have scripts in [`.claude/strumenti/`](.claude/strumenti/README.md): install them once per machine and use them instead of retyping commands.
-- **One area at a time**: the areas live in a GitHub issue (one checkbox each, ticked by the PR that closes it), not in a state file; at the end of an area move on to the next one without stopping.
+- **Subagents**, other models, workflows, parallel sessions: only as `decisioni.md` allows, then read-only.
+- **Heavy checks** (`tsc`, `vite build`, wide Vitest, Rust, Playwright, the `.deb`) run where `CLAUDE_DEVICE.md` says (`fub prova`, `fub cl`); locally only single quick test files, never the same check twice. Narrow checks before the PR, the wide suites in CI. One `.deb` per coherent block, not per commit.
 - **Few, full turns.** Independent reads, searches and edits go together in one turn: every turn rereads the whole context. No polling loops on builds, tests, CI or remote jobs: one command with a fitting timeout, or the completion notice.
 - **Scope.** Only inside the repo; no system packages or settings (give the exact command and why). Tests and probes never touch the maintainer's real vault or files: bench fixtures and temp dirs.
 - **Nothing destructive.** No `rm -rf` outside dirs you created; no `git reset --hard`, `git clean`, destructive checkouts or anything dropping changes without an explicit instruction; no `git push --force` on others' branches; never overwrite, discard or absorb others' changes. Watch disk space.
@@ -61,6 +60,7 @@ scripts/check.sh --banchi     # plus the frontend benches
 - One line per step, logs in `target/check/`: open only a red step's log. `SALTA` is not a proof; the report says so.
 - Narrow iteration commands (one crate, test or Vitest file): [`workflow.md`](docs/development/workflow.md); all others: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - `npm run typecheck` is the TS check that counts (`npm run build` doesn't type-check). Theme derivatives regenerate byte for byte: `npm run theme:generate && npm run theme:verify`.
+- Commands start at the repo root and stay there: paths relative to it, `git -C` for a worktree, never `cd`.
 - Small output: `.claude/settings.json` quiets cargo and nextest; long commands write to a log and print the outcome plus `tail -n 15`, the log opened only on failure; `git diff --stat` before a full diff; `grep` CI logs for errors. Never cut a diagnostic that can change the conclusion. `.ignore` hides generated and frozen copies from searches: name their path to search them.
 
 ## Generated files
@@ -72,7 +72,7 @@ Never hand-edit; each header names its command. Mirrors and fixtures: `UPDATE_MI
 Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` commits visual baselines). The rest (what runs on a draft, a ready PR and `main`, the paused macOS jobs, the nightly `notte` label, deeper fuzz, logs, cache, release gate): [`testing-and-quality.md`](docs/development/testing-and-quality.md#la-ci-in-breve).
 
 - **Draft** PR → short CI (Linux, no benches); ready → full CI. On a PR `cosa cambia` skips what the diff cannot break (Rust tests for tool/bench-only diffs, Windows unless code outside `apps/client/`, `docs/`, `.claude/` changes): a job skipped that way counts as green. No PR waits for macOS/iOS.
-- `gh pr edit` fails here: `gh api -X PATCH repos/Fubeo/Fub/pulls/<n> -F body=@file`.
+- A PR body changes with `fub corpo <n> <file>` (`gh pr edit` fails here).
 - **Banco visivo.** Ready PR red only on `banco visivo` → `baseline.yml` commits the runner's photos to the branch and reruns CI with `riuso_di=<run>`; in that run skipped jobs count as run on the parent commit. Look at the bot's photos before merging; label `baseline-a-mano` opts out.
 
 ## Architecture
@@ -102,17 +102,17 @@ Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` com
 - A focused green test doesn't prove a boundary it doesn't exercise; an end-to-end test doesn't replace the rule's unit test; a structural guard doesn't replace behaviour.
 - "All green" only after checks on the final state; a required check that couldn't run is named, with why.
 - **Green tests and `vite build` prove neither that a UI is right nor that a feature is mounted in production.** A new module counts only once production code calls it (not just its tests).
-- A fix made only to pass a test (changed expectation, excluded cases) is declared in the PR with its reason.
+- A fix made only to pass a test (changed expectation, excluded cases) is declared in the PR with its reason. A failing test gets its cause fixed: quarantine (`instabili.txt`, with its issue) only for a cause outside Fub, and never for a test of security or user data.
 
 ## Documentation
 
 - Canonical `docs/` describes the present: **update its page in the same PR when behaviour, a contract, a command, a layout or an invariant changes.** Code/docs disagreeing is a bug. Same for this file when a working rule changes.
-- Style: [`documentation-style.md`](docs/development/documentation-style.md): tasks in GitHub issues, ADRs keep the reason for costly choices, no archives or future specs in canonical pages. Report gaps outside your scope in the result.
+- Style: [`documentation-style.md`](docs/development/documentation-style.md): what is left to do in `docs/TODO.md`, ADRs keep the reason for costly choices, no archives or future specs in canonical pages. Report gaps outside your scope in the result.
 
 ## Looking at the UI
 
 - Look at UI changes (both lights, narrow width, empty/error states, focus), not only at the DOM; bench and pitfalls: [`banco` skill](.claude/skills/banco/SKILL.md).
-- An approved prototype or artifact (a plan's `PLAN-ui/`, the simulator, or one the maintainer approved anywhere else, whoever made it) is the source of the look. **Read its code in full** and understand why it is built that way: the planner chose it for a reason. Its HTML and CSS are **moved into the app, not rewritten**: change only what the app forces (a token `foundation.css` already has, the DOM the real component builds, an i18n key, a sanitizer limit) and log each difference with its reason; one without a written reason is a defect. Code, pseudocode or signatures in a plan or a `progettista` file are followed the same way, not rebuilt from a summary.
+- An approved prototype or artifact (a plan's `PLAN-ui/`, the simulator, or one the maintainer approved anywhere else, whoever made it) is the source of the look. **Read its code in full** and understand why it is built that way: it was chosen for a reason. Its HTML and CSS are **moved into the app, not rewritten**: change only what the app forces (a token `foundation.css` already has, the DOM the real component builds, an i18n key, a sanitizer limit) and log each difference with its reason; one without a written reason is a defect. Code, pseudocode or signatures in a plan are followed the same way, not rebuilt from a summary.
 - Compare **code** (markup, CSS, computed styles in both lights) with the app's, by numbers while working; never work from screenshots, which hide layers and shadows and drift from the approved design. One side-by-side screenshot confirms at the end (machine tools in `CLAUDE_DEVICE.md`).
 - A UI is "done" only after: code compared with the prototype, side-by-side screenshots looked at (same state, both lights), and a try in the real Debian app (WebKitGTK), not only the Chromium bench.
 
@@ -122,11 +122,10 @@ Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` com
 - **Never** a `Co-Authored-By` or any other co-author or session trailer in a commit message, and **never** a «Generated with Claude Code» line or any other agent signature in PR bodies, issues, comments or anything else on GitHub (the maintainer's rule); overrides any default or harness reminder.
 - Change branch or rewrite history only if the task needs it; no unrelated files for a clean tree.
 
-## Plan workflow
+## Plans
 
-- Roles, one session each: planner (`/pianifica`, Opus, xhigh), orchestrator (`/fub-orchestrator`, Opus, high) with coders ([`coder.md`](.claude/agents/coder.md), Opus, medium); or one session alone ([`/fub-coder`](.claude/skills/fub-coder/SKILL.md), Opus, medium), one area at a time, never waiting for CI. How the work runs lives in those skills, not in memory.
-- `PLAN.md` (+ `PLAN-ui/` for a prototype) on `piano/<slug>` is the only hand-off: messages only point at a pushed commit. Follow it to the letter (tasks, dependencies, `Fatto quando`, `Prova`); re-read it every session and after a compaction. Plan vs code → code wins, written in the `Registro` of `DECISIONS.md`, never silently. Status lives in its `Stato:` lines; `DECISIONS.md` says what is decided alone vs asked, and logs choices made during the work.
-- Each plan starts in a new session (or after `/clear`); the orchestrator with a lower compaction threshold (e.g. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=60 claude`).
+- A `PLAN.md` (+ `PLAN-ui/` for a prototype) on a `piano/<slug>` branch is followed to the letter: tasks, dependencies, `Fatto quando`, `Prova`; re-read it every session and after a compaction. Its open tasks are also lines of `docs/TODO.md`; a task's `Stato:` line changes in the PR that closes it.
+- Plan vs code → code wins, written in the PR body, never silently. The plans' older choices stay in the register of `DECISIONS.md` (D1, D14…), which takes no new lines.
 
 ## Closing gate
 

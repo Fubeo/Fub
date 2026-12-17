@@ -25,11 +25,15 @@ fi
 if ! grep -q 'FUB_A_MANO=1' <<<"$c"; then
   issue=$(sed -n 's/^FUB_ISSUE_AREE=//p' "${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}" 2>/dev/null | tr -d "\"' ")
   a=""
-  if grep -qE 'git( +-C +[^ ]+)? +worktree +add' <<<"$c"; then a="fub nuovo <ramo> (ramo nuovo da main) o fub apri <ramo> (un ramo che c'è già)"
-  elif grep -qE 'git( +-C +[^ ]+)? +merge( +[^;&|]*)? +origin/main' <<<"$c"; then a="fub allinea <ramo>"
-  elif grep -qE 'gh +run +rerun' <<<"$c"; then a="fub rilancia <pr | main> [--dopo]"
-  elif grep -qE 'gh +pr +merge' <<<"$c"; then a="fub unisci <pr>"
-  elif grep -qE 'gh +pr +create' <<<"$c"; then a="fub invia, o fub coda"
+  # Solo dove comincia un comando: lo stesso testo dentro un grep, una stringa o
+  # un file che si scrive non è il comando.
+  p='(^|[;&(]|[^\\|]\||\|\||\$\()[[:space:]]*((then|do|else)[[:space:]]+)?([A-Z_]+=[^ ]+ +)*'
+  if grep -qE "${p}git( +-C +[^ ]+)? +worktree +add" <<<"$c"; then a="fub nuovo <ramo> (ramo nuovo da main) o fub apri <ramo> (un ramo che c'è già)"
+  elif grep -qE "${p}git( +-C +[^ ]+)? +merge( +[^;&|]*)? +origin/main" <<<"$c"; then a="fub allinea <ramo>"
+  elif grep -qE "${p}gh +run +rerun" <<<"$c"; then a="fub rilancia <pr | main> [--dopo]"
+  elif grep -qE "${p}gh +pr +merge" <<<"$c"; then a="fub unisci <pr>"
+  elif grep -qE "${p}gh +pr +create" <<<"$c"; then a="fub invia, o fub coda"
+  elif grep -qE "${p}gh +api +-X +PATCH +[^ ]*pulls/[0-9]+" <<<"$c"; then a="fub corpo <pr> <file>"
   elif [ -n "$issue" ] && grep -qE "gh +issue +edit +$issue([^0-9]|\$)|-X +PATCH +[^ ]*issues/$issue([^0-9/]|\$)" <<<"$c"; then a="fub area"
   fi
   if [ -n "$a" ]; then
