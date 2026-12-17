@@ -6,7 +6,6 @@
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
 - Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
-- Anteprima di stampa: dopo una nuova resa fallita mentre la precedente si sistemava, la superficie tenuta non si sistema più e i comandi dell'impaginazione la saltano finché non si riapre (`load` in `export/paginate/slices.ts`) (CodeRabbit sulla #553)
 - Script: in Lettura Ctrl+F non trova il testo del file (cerca nell'indice, che dei file senza formato non ha il corpo); e la pagina tiene i margini larghi in un riquadro stretto (media query sulla finestra, non sul riquadro) (CodeRabbit sulla #631)
 - Base con la Sorgente aperta: le scritture della Base non le arrivano finché si resta in Sorgente, e «Aggiungi vista» aspetta 4 s (`source-mode.ts`) (CodeRabbit sulla #631)
 - Foglio in Visualizzazione: controllare a occhio se il testo della barra della formula diventa grigio (la regola tinge il contenitore, e il suo editor potrebbe avere il colore suo) (CodeRabbit sulla #631)
