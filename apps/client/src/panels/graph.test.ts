@@ -10,7 +10,7 @@ const hoisted = vi.hoisted(() => ({
   lastChart: null as ReturnType<typeof makeFakeChart> | null,
   openBesideMock: vi.fn(),
   openWikilinkMock: vi.fn().mockResolvedValue(undefined),
-  indexListeners: new Set<() => void>(),
+  indexListeners: new Set<{ name: string; fn: () => void }>(),
   notifyMock: vi.fn(() => ({ withdraw: vi.fn(), rewrite: vi.fn() })),
 }));
 
@@ -119,9 +119,10 @@ vi.mock("../state/document-controller", () => ({
 }));
 
 vi.mock("../state/kernel", () => ({
-  onEvent: (_name: string, fn: () => void) => {
-    hoisted.indexListeners.add(fn);
-    return () => hoisted.indexListeners.delete(fn);
+  onEvent: (name: string, fn: () => void) => {
+    const entry = { name, fn };
+    hoisted.indexListeners.add(entry);
+    return () => hoisted.indexListeners.delete(entry);
   },
 }));
 
@@ -137,6 +138,7 @@ vi.mock("./graph-commands", () => ({
   mountGraphCommands: vi.fn(),
 }));
 
+import { t } from "../i18n/strings";
 import { currentHints, resetHintSources } from "../editors/core/hints";
 import { customRenderer, NO_RENDER_CONTEXT } from "../ui/custom";
 import { Lifetime } from "../ui/lifetime";
@@ -208,9 +210,19 @@ describe("panels/graph (Piano 5 T19)", () => {
     expect(setGraphMode("modifica")).toBe(true);
     expect(host.querySelector<HTMLElement>(".graph")?.dataset.mode).toBe("modifica");
 
-    // index_updated mostra il bottone aggiorna
-    for (const fn of hoisted.indexListeners) fn();
-    expect(host.querySelector<HTMLElement>('[data-g="refresh"]')?.hidden).toBe(false);
+    // Un lotto (tanti file creati fuori da Fub) dà solo `batch_ended`, non
+    // `index_updated`: anche lui mostra il bottone aggiorna.
+    const refresh = host.querySelector<HTMLElement>('[data-g="refresh"]')!;
+    const fire = (name: string) => {
+      for (const entry of hoisted.indexListeners) if (entry.name === name) entry.fn();
+    };
+    expect(refresh.hidden).toBe(true);
+    fire("batch_ended");
+    expect(refresh.hidden).toBe(false);
+    expect(refresh.getAttribute("aria-label")).toBe(t("grafo.bar.refresh"));
+    refresh.hidden = true;
+    fire("index_updated");
+    expect(refresh.hidden).toBe(false);
 
     // Teardown: smonta chart e deregistra pane
     dispose?.();
