@@ -128,6 +128,34 @@ describe("uno script .js", () => {
     expect(parent.dataset.scriptMode).toBe("reading");
   });
 
+  it("Ctrl+F dalla pagina passa al Sorgente e apre la sua barra dopo il fuoco dell'ospite", async () => {
+    const parent = document.createElement("div");
+    parent.className = "pane-editor";
+    document.body.append(parent);
+    // L'ospite fa come il controller: cambia modalità, poi dà il fuoco.
+    const requestMode = vi.fn((mode: string) => {
+      surface!.setMode(mode);
+      surface!.focus?.();
+    });
+    surface = mountScriptSurface({ paneId: "p1", documentId: "script/conta-parole.js", parent }, { onChange: vi.fn(), onSelectionChange: vi.fn(), requestMode });
+    surface.buffer!.setDoc("const conta = 1;\n");
+    expect(surface.find?.()).toBe(true);
+    expect(requestMode).toHaveBeenCalledWith("source");
+    expect(parent.dataset.scriptMode).toBe("source");
+    // La barra si apre dopo il fuoco dell'ospite, che altrimenti riporterebbe
+    // il cursore nel testo (il campo lo prende aprendosi: `select()`).
+    expect(parent.querySelector(".cm-search")).toBeNull();
+    await Promise.resolve();
+    expect(parent.querySelector(".cm-search input[name=search]")).not.toBeNull();
+  });
+
+  it("senza un ospite che cambia modalità, Ctrl+F dalla pagina lascia fare alla shell", () => {
+    const { surface, parent } = mount("const a = 1;\n");
+    expect(surface.find?.()).toBe(false);
+    expect(parent.dataset.scriptMode).toBe("reading");
+    expect(parent.querySelector(".cm-search")).toBeNull();
+  });
+
   it("smontata, il riquadro torna pulito", () => {
     const { parent } = mount("a();");
     surface!.destroy();
