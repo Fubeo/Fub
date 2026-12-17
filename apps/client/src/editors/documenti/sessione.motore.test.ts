@@ -158,10 +158,12 @@ describe("la sessione del pacchetto col motore vero", () => {
     await goneAgain;
     expect(file.writes).toBe(1);
 
-    // Le parti che la scrittura non tocca restano byte per byte quelle di prima.
+    // Nessuna parte si perde, e quelle che la scrittura non tocca restano byte
+    // per byte quelle di prima. Il motore aggiunge le parti che Word scrive
+    // sempre (la tabella dei caratteri, il tema, gli id dei commenti).
     const before = await parts(lettera);
     const after = await parts(file.bytes);
-    expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
+    expect([...before.keys()].filter((name) => !after.has(name))).toEqual([]);
     const changed = [...before].filter(([name, entry]) => after.get(name)?.crc !== entry.crc).map(([name]) => name);
     expect(changed).toContain("word/document.xml");
     for (const kept of ["word/media/barche.png", "word/styles.xml", "word/numbering.xml", "word/footnotes.xml", "word/comments.xml", "word/header1.xml", "word/footer1.xml"]) {

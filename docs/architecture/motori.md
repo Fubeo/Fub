@@ -332,12 +332,12 @@ sola:
   averla segnata di nuovo.
 
 Chi legge e basta (l'anteprima di «più contesto» nella ricerca, un pannello,
-un lavoro) usa `readDocument` e non tiene chiavi. Un presidio
-(`state/open-key.guard.test.ts`) vieta `openDocument`, `documentClosed` e
-`writeDocument` con la chiave fuori da `state/document-session.ts`. Le chiavi
-di una finestra ricaricata restano nell'host finché il vault non si chiude o
-il tetto delle 1024 non le fa cadere: la shell nuova non le conosce e non le
-chiude.
+un lavoro) usa `readDocument`, senza chiavi. Un presidio
+(`state/open-key.guard.test.ts`) vieta `openDocument`, `documentClosed`,
+`readPackage`, `writePackage` e `writeDocument` con la chiave fuori dalle due
+sessioni, di testo e del pacchetto (`state/document-session{,-package}.ts`).
+Le chiavi di una finestra ricaricata restano nell'host finché il vault non si
+chiude o il tetto delle 1024 le fa cadere: la shell nuova non le conosce.
 
 ## Il catalogo dei comandi
 
