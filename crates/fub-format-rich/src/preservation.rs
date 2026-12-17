@@ -277,13 +277,66 @@ pub(crate) fn check_graft(
     check_flow(&baseline.file, &written.scan.blocks, pairs).map_err(Finding::Flow)
 }
 
-/// Se un salvataggio con queste coppie cambia soltanto il corpo del documento
-/// principale e le sue relazioni: allora si può innestare. La tabella dei
-/// caratteri non conta: l'innesto tiene quella del file, o nessuna, come prima.
-pub(crate) fn body_only(base: &Document, wanted: &Document, pairs: &[(usize, usize)]) -> bool {
-    touched_regions(base, wanted, pairs)
-        .into_iter()
-        .all(|region| region == "document→" || region == "fonttable")
+/// Le specie di storie ([`crate::graft::STORIES`]) che un salvataggio con
+/// queste coppie innesta oltre al corpo del documento principale e alle sue
+/// relazioni; `None` se l'innesto non basta. Non basta quando cambia una
+/// regione che non è una storia (le impostazioni, la numerazione, l'ultima
+/// sezione), o una storia in cui la prova a vuoto perde qualcosa: lì i byte
+/// del codec non porterebbero tutto ciò che il file ha. La tabella dei
+/// caratteri non conta: l'innesto tiene quella del file, o nessuna, come
+/// prima.
+pub(crate) fn graftable(
+    baseline: &Baseline,
+    base: &Document,
+    wanted: &Document,
+    pairs: &[(usize, usize)],
+) -> Option<BTreeSet<&'static str>> {
+    let changed = |kind: PartKind| stories(base, kind) != stories(wanted, kind);
+    let mut out = BTreeSet::new();
+    for region in touched_regions(base, wanted, pairs) {
+        let class = region.trim_end_matches('→');
+        match class {
+            _ if region == "document→" || region == "fonttable" => {}
+            // Toccate perché nominano i separatori delle note: l'innesto
+            // tiene quelle del file, e i separatori i loro numeri.
+            "settings" if base.settings == wanted.settings => {}
+            // Toccate da una sezione: l'innesto ritrova le stesse parti per
+            // identità, e ne sostituisce soltanto il contenuto cambiato.
+            "header" if !changed(PartKind::Header) => {}
+            "footer" if !changed(PartKind::Footer) => {}
+            _ => out.insert(*crate::graft::STORIES.iter().find(|s| **s == class)?),
+        };
+    }
+    if out.is_empty() {
+        return Some(out);
+    }
+    let lost = lost_regions(baseline);
+    let whole = |class: &str| !lost.contains(class) && !lost.contains(&format!("{class}→"));
+    (!lost.contains("*") && out.iter().all(|class| whole(class))).then_some(out)
+}
+
+/// Le regioni fuori dal corpo in cui la prova a vuoto della base perde
+/// qualcosa; `*` per una perdita che non ha regione: una parte copiata, un
+/// riferimento rimasto senza relazione.
+fn lost_regions(baseline: &Baseline) -> BTreeSet<String> {
+    let (before, after) = (
+        baseline.original.outside_body(),
+        baseline.dry.outside_body(),
+    );
+    let mut out = BTreeSet::new();
+    let keys: BTreeSet<&Key> = before.keys().chain(after.keys()).collect();
+    for key in keys {
+        let b = before.get(key).copied().unwrap_or(0);
+        let a = after.get(key).copied().unwrap_or(0);
+        let copied = matches!(key, Key::Part { .. });
+        if a < b || (copied && a != b) {
+            out.insert(region(key).unwrap_or_else(|| "*".into()));
+        }
+    }
+    if !baseline.dry.dangling.is_subset(&baseline.original.dangling) {
+        out.insert("*".into());
+    }
+    out
 }
 
 /// Quante prove a vuoto si ricordano.

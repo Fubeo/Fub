@@ -222,16 +222,21 @@ pub(super) fn source_of_rels(name: &str) -> Option<String> {
 /// Ciò che il corpo innestato non nomina più: le relazioni del documento
 /// principale che il file nominava dal contenuto, e le parti che soltanto
 /// loro raggiungevano, con le loro relazioni e ciò che soltanto quelle
-/// raggiungevano. Un'immagine cancellata non resta nel file.
+/// raggiungevano. Un'immagine cancellata non resta nel file. Con le storie
+/// ([`super::stories`]): le relazioni verso una storia che il codec non
+/// scrive più, e le vecchie relazioni di una storia sostituita, al posto
+/// delle quali contano quelle nuove.
 pub(super) fn unreferenced(
     o: &Main,
     o_xml: &[u8],
     body: &[u8],
+    additions: &Additions,
     limits: &Limits,
 ) -> Result<(BTreeSet<String>, BTreeSet<String>), GraftError> {
     let before = rel_refs(o_xml)?;
     let after = rel_refs(body)?;
-    let gone: BTreeSet<String> = before.difference(&after).cloned().collect();
+    let mut gone: BTreeSet<String> = before.difference(&after).cloned().collect();
+    gone.extend(additions.gone.iter().cloned());
     // Quante relazioni raggiungono ogni parte, nel pacchetto com'è.
     let mut incoming: HashMap<String, usize> = HashMap::new();
     let mut outgoing: HashMap<String, Vec<String>> = HashMap::new();
@@ -248,12 +253,18 @@ pub(super) fn unreferenced(
             outgoing.entry(source.clone()).or_default().push(target);
         }
     }
+    for target in &additions.reached {
+        *incoming.entry(target.clone()).or_default() += 1;
+    }
     let mut todo: Vec<String> = o
         .rels
         .iter()
         .filter(|rel| gone.contains(&rel.id) && !rel.external)
         .map(|rel| resolve(&o.part, &rel.target))
         .collect();
+    for story in &additions.rewired {
+        todo.extend(outgoing.remove(story).unwrap_or_default());
+    }
     let mut parts = BTreeSet::new();
     while let Some(path) = todo.pop() {
         let Some(count) = incoming.get_mut(&path) else {

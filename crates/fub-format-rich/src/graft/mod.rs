@@ -43,6 +43,7 @@ mod ids;
 mod package;
 mod remap;
 mod root;
+mod stories;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Cursor, Write};
@@ -56,8 +57,11 @@ use crate::parallel;
 use identity::Identity;
 use ids::{closed_moves, ids_of, para_ids_of};
 use package::{rels_xml, types_xml, unreferenced};
-use remap::{Additions, Remap};
+use remap::{Additions, Mode, Remap};
 use root::{merged_root, root_of, used_prefixes};
+use stories::{para_ids_in, Names};
+
+pub(crate) use stories::STORIES;
 
 /// Perché l'innesto non si fa: il salvataggio passa alla scrittura intera.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -171,7 +175,9 @@ pub(crate) fn plan(o: &Main, n: &Main, pairs: &[(usize, usize)]) -> Result<Vec<P
 
 /// Innesta nel file `original`, già letto in `o` e nella base `base`, le
 /// unità toccate del pacchetto `n` che il codec ha scritto per il documento
-/// voluto `wanted`, secondo `pieces` ([`plan`]).
+/// voluto `wanted`, secondo `pieces` ([`plan`]), e le storie delle specie
+/// `stories` ([`STORIES`]) il cui dato è cambiato.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn graft(
     original: &[u8],
     o: &Main,
@@ -179,6 +185,7 @@ pub(crate) fn graft(
     base: &Document,
     wanted: &Document,
     pieces: &[Piece],
+    stories: &BTreeSet<&'static str>,
     limits: &Limits,
 ) -> Result<Vec<u8>, GraftError> {
     let o_xml = o
@@ -216,50 +223,60 @@ pub(crate) fn graft(
         .collect();
     closed_moves(&replaced, &o_scope)?;
     // Le letture dei due documenti non si parlano: insieme.
-    let ((para_ids, (o_ids, n_ids)), (o_identity, n_identity)) = parallel::join(
-        || {
-            parallel::join(
-                || -> Result<HashSet<_>, GraftError> {
-                    let mut para_ids = HashSet::new();
-                    for piece in pieces {
-                        if let Piece::Kept(at) = piece {
-                            para_ids.extend(para_ids_of(
-                                &o_xml[o.scan.units[*at].bytes.clone()],
-                                &o_scope,
-                            )?);
-                        }
-                    }
-                    Ok(para_ids)
-                },
-                || parallel::join(|| ids_of(o_xml, limits), || ids_of(n_xml, limits)),
-            )
-        },
-        || {
-            parallel::join(
-                || Identity::of(o, o_xml, base),
-                || Identity::of(n, n_xml, wanted),
-            )
-        },
-    );
+    let (((para_ids, (o_ids, n_ids)), (o_identity, n_identity)), (o_names, n_names)) =
+        parallel::join(
+            || {
+                parallel::join(
+                    || {
+                        parallel::join(
+                            || -> Result<HashSet<_>, GraftError> {
+                                let mut para_ids = HashSet::new();
+                                for piece in pieces {
+                                    if let Piece::Kept(at) = piece {
+                                        para_ids.extend(para_ids_of(
+                                            &o_xml[o.scan.units[*at].bytes.clone()],
+                                            &o_scope,
+                                        )?);
+                                    }
+                                }
+                                Ok(para_ids)
+                            },
+                            || parallel::join(|| ids_of(o_xml, limits), || ids_of(n_xml, limits)),
+                        )
+                    },
+                    || {
+                        parallel::join(
+                            || Identity::of(o, o_xml, base),
+                            || Identity::of(n, n_xml, wanted),
+                        )
+                    },
+                )
+            },
+            || parallel::join(|| Names::of(o, o_xml, base), || Names::of(n, n_xml, wanted)),
+        );
     let (para_ids, o_ids, n_ids) = (para_ids?, o_ids?, n_ids?);
     let (o_identity, n_identity) = (o_identity?, n_identity?);
+    let (o_names, n_names) = (o_names?, n_names?);
     // Un numero nuovo non deve ripetere quello di una revisione o di un
     // segnalibro delle altre storie: intestazioni, note, commenti.
-    let mut next_id = o_ids.max_id;
+    // Lo stesso per i disegni.
+    let (mut next_id, mut next_drawing) = (o_ids.max_id, o_ids.max_drawing);
     for (name, bytes) in &o.zip.parts {
         let story = matches!(
             class_of(&o.types.of(name)).as_deref(),
             Some("header" | "footer" | "footnotes" | "endnotes" | "comments")
         );
         if story && *name != o.part {
-            next_id = next_id.max(ids_of(bytes, limits)?.max_id);
+            let ids = ids_of(bytes, limits)?;
+            next_id = next_id.max(ids.max_id);
+            next_drawing = next_drawing.max(ids.max_drawing);
         }
     }
     let mut remap = Remap {
         o,
         n,
         next_id,
-        next_drawing: o_ids.max_drawing,
+        next_drawing,
         o_ids,
         n_ids,
         o_identity,
@@ -270,7 +287,24 @@ pub(crate) fn graft(
         fresh: HashMap::new(),
         additions: Additions::default(),
         o_rel_ids: o.rels.iter().map(|rel| rel.id.clone()).collect(),
+        base,
+        wanted,
+        o_names,
+        n_names,
+        stories: stories.clone(),
+        mode: Mode::Body,
+        note_type: None,
+        separators: HashMap::new(),
+        added_stories: HashMap::new(),
     };
+    // I paragrafi delle storie che restano tengono i loro numeri; le storie
+    // sostituite vengono prima del corpo, perché i commenti tengono i loro.
+    let mut kept_para = Vec::new();
+    for bytes in remap.kept_stories() {
+        kept_para.extend(para_ids_in(bytes)?);
+    }
+    remap.para_ids.extend(kept_para);
+    remap.stories()?;
 
     let mut body = Vec::with_capacity(o_xml.len());
     body.extend_from_slice(&o_xml[..o.scan.root.start]);
@@ -302,11 +336,15 @@ pub(crate) fn graft(
 
     // Le voci da sostituire, per nome in minuscolo, quelle nuove e quelle
     // da togliere.
-    let (gone, removed) = unreferenced(o, o_xml, &body, limits)?;
-    let mut replaced: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut additions = std::mem::take(&mut remap.additions);
+    let (gone, mut removed) = unreferenced(o, o_xml, &body, &additions, limits)?;
+    removed.extend(std::mem::take(&mut additions.dropped));
+    let mut replaced: HashMap<String, Vec<u8>> = std::mem::take(&mut additions.replaced);
+    if replaced.keys().any(|name| removed.contains(name)) {
+        return Err(shape("a replaced part is also removed"));
+    }
     let mut added: Vec<(String, Vec<u8>)> = Vec::new();
     replaced.insert(o.part.clone(), body);
-    let additions = std::mem::take(&mut remap.additions);
     if !additions.rels.is_empty() || !gone.is_empty() {
         let name = crate::inventory::rels_of(&o.part);
         let existing = o.zip.parts.get(&name).map(Vec::as_slice);
@@ -319,7 +357,10 @@ pub(crate) fn graft(
         }
     }
     let rels_type = !o.types.defaults.contains_key("rels")
-        && added.iter().any(|(name, _)| name.ends_with(".rels"));
+        && added
+            .iter()
+            .chain(&additions.parts)
+            .any(|(name, _)| name.ends_with(".rels"));
     if !additions.defaults.is_empty()
         || !additions.overrides.is_empty()
         || rels_type

@@ -5,6 +5,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, Writer};
 
+use wordcraft_doc::Document;
+
 use crate::flow::Main;
 use crate::inventory::{class_of, read_rels, resolve, sha256, NS_RELATIONSHIPS, NS_W, NS_W14};
 
@@ -12,9 +14,11 @@ use super::identity::{declarations_of, lookup, split_name, Identity, Ref};
 use super::ids::{Ids, NS_WP, REVISIONS};
 use super::package::relative;
 use super::root::Declarations;
+use super::stories::{Kind, Names};
 use super::{shape, xml, GraftError};
 
-/// Una relazione nuova del documento principale innestato.
+/// Una relazione nuova: del documento principale innestato, o di una storia
+/// sostituita ([`super::stories`]).
 pub(super) struct NewRel {
     pub(super) id: String,
     pub(super) kind: String,
@@ -32,6 +36,32 @@ pub(super) struct Additions {
     /// parte.
     pub(super) defaults: Vec<(String, String)>,
     pub(super) overrides: Vec<(String, String)>,
+    /// Le parti del file sostituite, per nome in minuscolo: le storie
+    /// cambiate e le loro relazioni ([`super::stories`]).
+    pub(super) replaced: HashMap<String, Vec<u8>>,
+    /// Le relazioni del documento principale verso una storia che il codec
+    /// non scrive più.
+    pub(super) gone: BTreeSet<String>,
+    /// Le relazioni di una storia sostituita che non ne ha più: si tolgono.
+    pub(super) dropped: BTreeSet<String>,
+    /// Le storie del file sostituite: le loro vecchie relazioni non contano
+    /// più, e ciò che soltanto loro raggiungevano se ne va
+    /// ([`super::package::unreferenced`]).
+    pub(super) rewired: Vec<String>,
+    /// Le parti del file che le relazioni nuove delle storie raggiungono.
+    pub(super) reached: Vec<String>,
+}
+
+/// Che cosa si riscrive.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Mode {
+    /// Un'unità del corpo: ogni riferimento diventa quello del file.
+    #[default]
+    Body,
+    /// Una storia intera ([`super::stories`]): le relazioni restano quelle
+    /// del codec, perché la parte porta le sue. Nei commenti i `w14:paraId`
+    /// restano quelli del codec, che le parti accanto nominano.
+    Story { fixed_para: bool },
 }
 
 /// Come i riferimenti del codec diventano quelli del file.
@@ -54,6 +84,21 @@ pub(super) struct Remap<'a> {
     pub(super) next_drawing: u64,
     pub(super) additions: Additions,
     pub(super) o_rel_ids: BTreeSet<String>,
+    /// Il documento della base e quello voluto.
+    pub(super) base: &'a Document,
+    pub(super) wanted: &'a Document,
+    /// Le intestazioni e i piè di pagina nel file e nei byte del codec.
+    pub(super) o_names: Names,
+    pub(super) n_names: Names,
+    /// Le specie di storie che l'innesto sostituisce intere.
+    pub(super) stories: BTreeSet<&'static str>,
+    pub(super) mode: Mode,
+    /// Il tipo della nota che si riscrive, se è un separatore.
+    pub(super) note_type: Option<String>,
+    /// I numeri dei separatori della parte di note del file, per tipo.
+    pub(super) separators: HashMap<String, String>,
+    /// Le storie nuove già aggiunte, per parte del codec: la loro relazione.
+    pub(super) added_stories: HashMap<String, String>,
 }
 
 impl Remap<'_> {
@@ -79,7 +124,7 @@ impl Remap<'_> {
         }
     }
 
-    fn new_rel_id(&mut self) -> String {
+    pub(super) fn new_rel_id(&mut self) -> String {
         let mut k = self.o_rel_ids.len() + 1;
         loop {
             let id = format!("rIdFub{k}");
@@ -137,9 +182,13 @@ impl Remap<'_> {
             .get(&path)
             .ok_or_else(|| shape(format!("missing part {path}")))?;
         let content_type = self.n.types.of(&path);
+        if let Some(kind) = class_of(&content_type).as_deref().and_then(Kind::of_class) {
+            // Un'intestazione o un piè di pagina: per identità.
+            return self.header_rel(kind, &path, &rel.kind);
+        }
         if let Some(class) = class_of(&content_type) {
-            // Una parte che il codec riscrive (intestazioni, note): quella
-            // del file della stessa specie, se è una sola.
+            // Una parte che il codec riscrive (note, commenti): quella del
+            // file della stessa specie, se è una sola.
             let same: Vec<&crate::inventory::Relationship> = self
                 .o
                 .rels
@@ -197,14 +246,31 @@ impl Remap<'_> {
         {
             return Err(shape(format!("new part {path} with relationships")));
         }
+        let name = self.new_name(&path, bytes)?;
+        self.content_type(&name, &content_type);
+        let id = self.new_rel_id();
+        self.additions.rels.push(NewRel {
+            id: id.clone(),
+            kind: rel.kind.clone(),
+            target: relative(&self.o.part, &name),
+            external: false,
+        });
+        self.additions.parts.push((name, bytes.clone()));
+        Ok(id)
+    }
+
+    /// Il nome di una parte nuova, dalla parte `path` del codec: il suo, se
+    /// il file non l'ha già, altrimenti uno dall'impronta dei byte.
+    pub(super) fn new_name(&self, path: &str, bytes: &[u8]) -> Result<String, GraftError> {
+        let digest = sha256(bytes);
         let original = self
             .n
             .zip
             .names
             .iter()
-            .find(|name| name.trim_start_matches('/').eq_ignore_ascii_case(&path))
+            .find(|name| name.trim_start_matches('/').eq_ignore_ascii_case(path))
             .cloned()
-            .unwrap_or_else(|| path.clone());
+            .unwrap_or_else(|| path.to_string());
         let original = original.trim_start_matches('/').to_string();
         let taken = |name: &str, remap: &Remap<'_>| {
             let key = name.to_ascii_lowercase();
@@ -229,6 +295,13 @@ impl Remap<'_> {
         if taken(&name, self) {
             return Err(shape(format!("part name {name} taken")));
         }
+        Ok(name)
+    }
+
+    /// Il tipo di contenuto di una parte nuova: dall'estensione, se il file
+    /// la dà già così, altrimenti una voce nuova.
+    pub(super) fn content_type(&mut self, name: &str, content_type: &str) {
+        let content_type = content_type.to_string();
         let key = name.to_ascii_lowercase();
         let ext = key
             .rsplit_once('.')
@@ -258,15 +331,6 @@ impl Remap<'_> {
                 .overrides
                 .push((format!("/{name}"), content_type.clone())),
         }
-        let id = self.new_rel_id();
-        self.additions.rels.push(NewRel {
-            id: id.clone(),
-            kind: rel.kind.clone(),
-            target: relative(&self.o.part, &name),
-            external: false,
-        });
-        self.additions.parts.push((name, bytes.clone()));
-        Ok(id)
     }
 
     /// Riscrive un'unità del codec con i riferimenti del file.
@@ -312,6 +376,18 @@ impl Remap<'_> {
         let local = declarations_of(&start)?;
         let (prefix, element) = split_name(start.name().as_ref());
         let element_ns = lookup(&prefix, &local, scopes).unwrap_or_default();
+        if element_ns == NS_W && matches!(element.as_str(), "footnote" | "endnote") {
+            self.note_type = None;
+            for attr in start.attributes() {
+                let attr = attr.map_err(xml)?;
+                let (attr_prefix, attr_local) = split_name(attr.key.as_ref());
+                let attr_ns = lookup(&attr_prefix, &local, scopes);
+                if attr_local == "type" && attr_ns.as_deref() == Some(NS_W) {
+                    let ty = String::from_utf8_lossy(&attr.value).into_owned();
+                    self.note_type = (ty != "normal").then_some(ty);
+                }
+            }
+        }
         let mut out = BytesStart::new(String::from_utf8_lossy(start.name().as_ref()).into_owned());
         let mut changed = false;
         let mut attrs = Vec::new();
@@ -379,6 +455,19 @@ impl Remap<'_> {
         }
     }
 
+    /// Se un oggetto che il file non ha può prendere un numero nuovo: un
+    /// permesso sempre, una nota o un commento soltanto se l'innesto
+    /// sostituisce la loro storia, che allora lo definisce.
+    fn fresh_allowed(&self, family: &str) -> bool {
+        match family {
+            "perm" => true,
+            "footnote" => self.replacing("footnotes"),
+            "endnote" => self.replacing("endnotes"),
+            "comment" => self.replacing("comments"),
+            _ => false,
+        }
+    }
+
     /// Un `w14:paraId` unico nel documento innestato: quello del codec, se
     /// nessun altro paragrafo lo ha già.
     fn para_id(&mut self, value: &str) -> Result<Option<String>, GraftError> {
@@ -407,10 +496,21 @@ impl Remap<'_> {
         name: &str,
         value: &str,
     ) -> Result<Option<String>, GraftError> {
+        let story = matches!(self.mode, Mode::Story { .. });
         if ns == NS_RELATIONSHIPS {
-            return self.rel(value).map(Some);
+            // Una storia porta le sue relazioni, quelle del codec.
+            return match story {
+                true => Ok(None),
+                false => self.rel(value).map(Some),
+            };
         }
         if ns == NS_W14 && name == "paraId" {
+            if self.mode == (Mode::Story { fixed_para: true }) {
+                return match self.para_ids.insert(value.to_ascii_uppercase()) {
+                    true => Ok(None),
+                    false => Err(shape(format!("comment paragraph id {value} taken"))),
+                };
+            }
             return self.para_id(value);
         }
         if element_ns == NS_WP && element == "docPr" && ns.is_empty() && name == "id" {
@@ -422,12 +522,36 @@ impl Remap<'_> {
         }
         let new = match element {
             "bookmarkStart" | "bookmarkEnd" => self.bookmark(value),
-            "commentReference" => self.identical(Ref::CommentEnd.family(), value, false)?,
+            "commentReference" => {
+                let family = Ref::CommentEnd.family();
+                self.identical(family, value, self.fresh_allowed(family))?
+            }
+            // La nota o il commento stessi, nella parte della loro storia: un
+            // separatore col numero del file per tipo, perché le impostazioni
+            // lo nominano.
+            "footnote" | "endnote" | "comment" if story => {
+                let family = match element {
+                    "footnote" => "footnote",
+                    "endnote" => "endnote",
+                    _ => "comment",
+                };
+                match self.note_type.as_deref() {
+                    Some(ty) if family != "comment" => self
+                        .separators
+                        .get(ty)
+                        .cloned()
+                        .unwrap_or_else(|| value.to_string()),
+                    _ => self.identical(family, value, self.fresh_allowed(family))?,
+                }
+            }
             "moveFromRangeStart" | "moveFromRangeEnd" => self.fresh_id("moveFrom", value),
             "moveToRangeStart" | "moveToRangeEnd" => self.fresh_id("moveTo", value),
             local if REVISIONS.contains(&local) => self.fresh_id("revision", value),
             local => match Ref::of_element(local) {
-                Some(kind) => self.identical(kind.family(), value, kind.family() == "perm")?,
+                Some(kind) => {
+                    let family = kind.family();
+                    self.identical(family, value, self.fresh_allowed(family))?
+                }
                 // Un altro `w:id` (la disposizione asiatica, per esempio)
                 // raggruppa e non deve essere unico: resta del codec.
                 None => return Ok(None),

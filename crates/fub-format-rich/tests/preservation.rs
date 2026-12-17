@@ -4,10 +4,16 @@
 //! non il modello di WordCraft, perché un oracolo che legge con lo stesso
 //! lettore non vede ciò che quel lettore salta.
 
+#[path = "common/storie.rs"]
+mod storie;
+
 use std::io::{Read, Write};
+use std::sync::Arc;
 
 use fub_format_rich::projection::{Block, Inline, Projection};
-use fub_format_rich::{open, save, Codec, ReadOnly, Saved};
+use fub_format_rich::{open, save, save_package, Codec, ReadOnly, RichError, Saved};
+use wordcraft_doc::numbering::ListKind;
+use wordcraft_doc::PartKind;
 
 const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
 
@@ -171,4 +177,87 @@ fn un_oggetto_resta_finché_l_utente_non_lo_cancella() {
     };
     assert!(!entry(&out, PNG), "l'immagine cancellata è rimasta");
     assert!(!part(&out, "word/document.xml").unwrap().contains("a:blip"));
+}
+
+/// Un'intestazione con un contenuto importato, che il codec perderebbe: il
+/// documento si apre modificabile, perché l'innesto tiene l'intestazione
+/// com'è nel file.
+fn lossy_header() -> Vec<u8> {
+    let file = storie::file(
+        &storie::body(),
+        r#"<w:p><w:r><w:t>Intestazione</w:t></w:r></w:p><w:altChunk r:id="rIdChunk"/>"#,
+    );
+    let mut entries: Vec<(String, Vec<u8>)> = storie::entries(&file).into_iter().collect();
+    entries.push((
+        "word/_rels/header1.xml.rels".into(),
+        br#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdChunk" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk" Target="chunk.html"/></Relationships>"#.to_vec(),
+    ));
+    entries.push((
+        "word/chunk.html".into(),
+        b"<html><body><p>CONTENUTO IMPORTATO</p></body></html>".to_vec(),
+    ));
+    for (name, bytes) in &mut entries {
+        if name == "[Content_Types].xml" {
+            *bytes = String::from_utf8(bytes.clone())
+                .unwrap()
+                .replace("<Default Extension=\"xml\"", "<Default Extension=\"html\" ContentType=\"text/html\"/><Default Extension=\"xml\"")
+                .into_bytes();
+        }
+    }
+    storie::zip(&entries)
+}
+
+/// Un'intestazione che il codec perderebbe non si riscrive: cambiata, il
+/// salvataggio non scrive e lo dice; cambiata una nota, l'innesto scrive la
+/// nota e tiene l'intestazione, contenuto importato compreso.
+#[test]
+fn una_storia_che_il_codec_perderebbe_si_tiene_o_non_si_scrive() {
+    let file = lossy_header();
+    assert_eq!(open(Codec::Docx, &file).unwrap().readonly, None);
+
+    let package = storie::worker(&file, |d| {
+        *storie::story(d, PartKind::Header) = storie::blocks("Intestazione nuova");
+    });
+    assert_eq!(
+        save_package(Codec::Docx, &file, &package),
+        Err(RichError::Locked(None))
+    );
+
+    let package = storie::worker(&file, |d| {
+        *storie::story(d, PartKind::Footnote) = storie::blocks("Nota nuova");
+    });
+    let Saved::Bytes(out) = save_package(Codec::Docx, &file, &package).unwrap() else {
+        panic!("la nota non ha scritto")
+    };
+    let touched = storie::changed(&file, &out);
+    assert!(touched.contains("word/footnotes.xml"), "{touched:?}");
+    for name in [
+        "word/header1.xml",
+        "word/_rels/header1.xml.rels",
+        "word/chunk.html",
+        "word/document.xml",
+    ] {
+        assert!(!touched.contains(name), "{name} è cambiata: {touched:?}");
+    }
+}
+
+/// Quando cambia ciò che l'innesto non sa sostituire (qui la numerazione), il
+/// salvataggio riscrive tutto, se il codec lo sa fare senza perdite.
+#[test]
+fn ciò_che_l_innesto_non_sostituisce_passa_per_la_scrittura_intera() {
+    let file = storie::original();
+    let package = storie::worker(&file, |d| {
+        Arc::make_mut(&mut d.numbering).add_list(ListKind::Bullet);
+    });
+    let Saved::Bytes(out) = save_package(Codec::Docx, &file, &package).unwrap() else {
+        panic!("la numerazione non ha scritto")
+    };
+    let touched = storie::changed(&file, &out);
+    assert!(touched.contains("word/document.xml"), "{touched:?}");
+    assert!(
+        storie::entries(&out)
+            .keys()
+            .any(|name| name.contains("numbering")),
+        "{touched:?}"
+    );
 }

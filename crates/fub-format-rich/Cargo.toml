@@ -50,6 +50,10 @@ name = "graft"
 path = "tests/graft.rs"
 
 [[test]]
+name = "innesto_storie"
+path = "tests/innesto_storie.rs"
+
+[[test]]
 name = "opaque_schema"
 path = "tests/opaque_schema.rs"
 
