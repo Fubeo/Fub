@@ -1,12 +1,15 @@
 import { searchForWorkspaceRoot, type Rollup } from "vite";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 import { readdirSync, realpathSync } from "node:fs";
 import { canvasWasm } from "./build/canvas-wasm.mjs";
+import { docxWasm } from "./build/docx-wasm.mjs";
 import { completoBoundaries, completoChunk, completoPreload } from "./build/completo-chunks.mjs";
 import { SKIN_GROUP_TARGET, skinGroups } from "./build/skin-split.mjs";
 import { chunkCycles, newChunkCycles } from "./build/chunk-cycles.mjs";
 
+/// Le prove col modulo vero del motore dei documenti: vedi `test.exclude`.
+const WITH_DOCX_WASM = Boolean(process.env.FUB_DOCX_WASM);
 const CHUNK_BUDGET = 500_000;
 
 /// Le famiglie del Disegno completo, una cartella ciascuna
@@ -168,6 +171,11 @@ export default defineConfig({
     // (`build/canvas-wasm.mjs`): serve Rust col bersaglio
     // wasm32-unknown-unknown.
     canvasWasm(),
+    // Il motore dei documenti (WordCraft e il suo ponte), solo quando qualcuno
+    // importa il suo modulo virtuale: lo importa il worker dei documenti
+    // (`editors/documenti/engine/worker.ts`). Qui serve al server di sviluppo;
+    // nella build lo compila il plugin dei worker, sotto.
+    docxWasm(),
     {
     // La pelle composta arriva come testo (`?raw`), e Vite non minimizza il
     // testo: commenti e rientri, che documentano i pezzi, nel bundle pesavano
@@ -340,8 +348,10 @@ export default defineConfig({
   },
   // Il worker che disegna le pagine dei PDF (`pdf-render-worker.ts`) nasce
   // `type: "module"` e carica il worker di pdf.js con un `import()`: un modulo
-  // anche nel build, come in sviluppo.
-  worker: { format: "es" },
+  // anche nel build, come in sviluppo. Il worker dei documenti importa il
+  // motore (`virtual:fub-docx-wasm`): i worker hanno una build loro, con i
+  // loro plugin, e l'asset del modulo esce da lì.
+  worker: { format: "es", plugins: () => [docxWasm()] },
   build: {
     target: "es2021",
     outDir: "dist",
@@ -718,7 +728,15 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.ts"],
     // Il nucleo della lavagna si compila prima delle prove, non dentro il
     // tempo massimo della prima che lo importa: il perché sta nel file.
-    globalSetup: ["./build/canvas-wasm.global-setup.mjs"],
+    globalSetup: [
+      "./build/canvas-wasm.global-setup.mjs",
+      ...(WITH_DOCX_WASM ? ["./build/docx-wasm.global-setup.mjs"] : []),
+    ],
+    // Le prove col motore vero dei documenti (`*.motore.test.ts`) chiedono di
+    // compilare WordCraft, minuti la prima volta: girano solo con
+    // `FUB_DOCX_WASM=1`, nella CI nel job degli invarianti dopo il controllo
+    // del ponte, e in `scripts/check.sh` quando il diff tocca il motore.
+    exclude: WITH_DOCX_WASM ? configDefaults.exclude : [...configDefaults.exclude, "**/*.motore.test.ts"],
     // happy-dom non carica i fogli di stile esterni e, per ogni `<link
     // rel="stylesheet">` che una prova monta (le pagine `index.html`,
     // `document.html`, `mobile.html`), scrive su stderr un errore con tutta la
