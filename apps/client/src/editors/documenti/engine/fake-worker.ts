@@ -41,6 +41,8 @@ export interface FakeDocWorker extends DocWorkerPort {
 const KNOWN_COMMANDS = new Set(["text.insert", "caret.docStart", "caret.docEnd", "format.bold"]);
 
 const PAGE_COUNT = 2;
+/** La sola faccia del documento finto: i suoi «byte» non sono un carattere vero. */
+export const FAKE_FACE = 1;
 const CHAR_WIDTH = 6;
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });
@@ -54,6 +56,7 @@ function page(text: string, bold: boolean): PageDisplay {
     d: [
       {
         k: "g",
+        fi: FAKE_FACE,
         f: "Carlito",
         w: bold ? 700 : 400,
         i: false,
@@ -185,8 +188,17 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
       case "fontsNeeded": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
-        return { type: "fontsNeeded", fonts: [{ font: "Calibri", shownAs: "Carlito", metricCompatible: true }] };
+        return { type: "fontsNeeded", fonts: [{ font: "Calibri", shownAs: ["Carlito"], metricCompatible: true }] };
       }
+      case "relayout": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        doc.revision += 1;
+        return { type: "relayout", pageCount: PAGE_COUNT, dirtyPages: [], revision: doc.revision };
+      }
+      case "face":
+        if (req.faceId !== FAKE_FACE) return failure("request", `no list has named face ${req.faceId}`);
+        return { type: "face", bytes: new Uint8Array([0, 1, 0, 0]) };
       case "close": {
         if (!docs.delete(req.docId)) return failure("handle", `no document with handle ${req.docId}`);
         return { type: "close", closed: true };

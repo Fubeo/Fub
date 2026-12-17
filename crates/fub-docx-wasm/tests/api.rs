@@ -327,3 +327,85 @@ fn the_bridge_remembers_only_a_few_pages() {
     let hit = parse(&docs.hit(h, 0, 100.0, 100.0).unwrap());
     assert!(hit.get("pos").is_some());
 }
+
+/// Le voci `g` di una lista, anche dentro i gruppi.
+fn glyph_items(items: &Value, out: &mut Vec<Value>) {
+    for item in items.as_array().unwrap() {
+        match item["k"].as_str() {
+            Some("g") => out.push(item.clone()),
+            Some("t" | "x") => glyph_items(&item["d"], out),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn the_faces_a_list_names_come_with_their_bytes() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let list = parse(&docs.display(h, 0).unwrap());
+    let mut glyphs = Vec::new();
+    glyph_items(&list["d"], &mut glyphs);
+    assert!(!glyphs.is_empty());
+    let mut ids: Vec<u32> = glyphs
+        .iter()
+        .map(|g| u32::try_from(g["fi"].as_u64().expect("ogni voce `g` ha `fi`")).unwrap())
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    for id in ids {
+        let bytes = docs.face(id).unwrap();
+        // Un carattere a sé, mai una collezione: `FontFace` lo carica.
+        assert!(
+            matches!(&bytes[..4], [0, 1, 0, 0] | b"OTTO" | b"true"),
+            "la faccia {id} comincia con {:?}",
+            &bytes[..4]
+        );
+        assert!(sfnt_reads(&bytes), "la faccia {id} si legge");
+    }
+    assert_eq!(docs.face(u32::MAX).unwrap_err().code, "request");
+}
+
+/// Il carattere ha le tabelle `head`, `cmap` e `maxp` e ognuna sta nei byte.
+fn sfnt_reads(bytes: &[u8]) -> bool {
+    let be = |at: usize, n: usize| {
+        bytes
+            .get(at..at + n)
+            .map(|b| b.iter().fold(0usize, |v, &x| v << 8 | usize::from(x)))
+    };
+    let Some(tables) = be(4, 2) else { return false };
+    let mut found = 0;
+    for t in 0..tables {
+        let r = 12 + 16 * t;
+        let (Some(tag), Some(from), Some(len)) = (bytes.get(r..r + 4), be(r + 8, 4), be(r + 12, 4))
+        else {
+            return false;
+        };
+        if from + len > bytes.len() {
+            return false;
+        }
+        if matches!(tag, b"head" | b"cmap" | b"maxp") {
+            found += 1;
+        }
+    }
+    found == 3
+}
+
+#[test]
+fn a_new_layout_raises_the_revision_and_says_the_pages() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let pages = docs.page_count(h).unwrap();
+    docs.display(h, 0).unwrap();
+    let first = parse(&docs.relayout(h).unwrap());
+    assert_eq!(first["pages"].as_u64(), Some(pages as u64));
+    assert_eq!(first["revision"], "1");
+    // Gli stessi caratteri danno le stesse pagine: nessuna è cambiata.
+    assert_eq!(first["dirty"], json!([]));
+    let second = parse(&docs.relayout(h).unwrap());
+    assert_eq!(second["revision"], "2");
+    docs.close(h).unwrap();
+    assert_eq!(docs.relayout(h).unwrap_err().code, "handle");
+}

@@ -3,7 +3,8 @@
 //! La finestra dipinge le pagine a tasselli con Canvas2D (ADR 0255): le serve
 //! sapere che cosa disegnare, non i pixel. Ogni voce ha la chiave `k`:
 //!
-//! - `g`, lettere: `f` famiglia, `w` peso, `i` corsivo, `z` misura in punti,
+//! - `g`, lettere: `fi` il numero della faccia (i suoi byte con
+//!   [`crate::faces::face_bytes`]), `f` famiglia, `w` peso, `i` corsivo, `z` misura in punti,
 //!   `c` colore `#rrggbb`, `a` opacità, `cl` le lettere come
 //!   `[x, y, testo del gruppo]`, con la `y` sulla linea di base e il testo
 //!   alla prima lettera del gruppo (vuoto alle altre); `sb`/`si` grassetto e
@@ -85,7 +86,8 @@ fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
                 .zip(texts)
                 .map(|(g, s)| json!([g.1, g.2, s]))
                 .collect();
-            let mut v = json!({"k": "g", "f": family, "w": weight, "i": italic, "z": size, "c": hex(color), "a": alpha, "cl": cl});
+            crate::faces::seen(*face);
+            let mut v = json!({"k": "g", "fi": face.id(), "f": family, "w": weight, "i": italic, "z": size, "c": hex(color), "a": alpha, "cl": cl});
             if *synth_bold {
                 v["sb"] = Value::Bool(true);
             }
