@@ -30,6 +30,18 @@ pub(super) fn documenti_it(it: StringCatalog) -> StringCatalog {
         "host.document.bad_revision",
         "«{value}» non è una revisione.",
     )
+    .with(
+        "host.document.draft_full",
+        "La bozza di «{doc}» non è stata scritta: il disco è pieno. Resta quella di prima.",
+    )
+    .with(
+        "host.document.draft_unwritten",
+        "La bozza di «{doc}» non è stata scritta, e resta quella di prima: {why}",
+    )
+    .with(
+        "host.document.draft_unread",
+        "La bozza di «{doc}» non si legge, e resta dov'è: {why}",
+    )
 }
 
 /// Le righe inglesi dei comandi del pacchetto.
@@ -55,4 +67,16 @@ pub(super) fn documenti_en(en: StringCatalog) -> StringCatalog {
         "The `{header}` header is not a valid write header.",
     )
     .with("host.document.bad_revision", "“{value}” is not a revision.")
+    .with(
+        "host.document.draft_full",
+        "The draft of “{doc}” was not written: the disk is full. The previous one is kept.",
+    )
+    .with(
+        "host.document.draft_unwritten",
+        "The draft of “{doc}” was not written, and the previous one is kept: {why}",
+    )
+    .with(
+        "host.document.draft_unread",
+        "The draft of “{doc}” cannot be read, and stays where it is: {why}",
+    )
 }

@@ -982,6 +982,8 @@ fn ports_that_can_work_run_off_the_main_thread_in_their_lane() {
         "write_document",
         "read_document_package",
         "write_document_package",
+        "save_document_draft",
+        "read_document_draft_package",
     ] {
         assert!(
             body_of(&format!("async fn {command}(")).contains("off_main("),

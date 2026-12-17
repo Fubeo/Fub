@@ -242,7 +242,7 @@ impl Host {
 }
 
 /// Un nome che non è un documento di videoscrittura non ha pacchetto.
-fn not_a_package(id: &DocId) -> PluginError {
+pub(super) fn not_a_package(id: &DocId) -> PluginError {
     PluginError::BadArgs(Text::message(
         "host.rich.package.format",
         vec![Arg::text("doc", id.as_str())],

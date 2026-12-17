@@ -21,6 +21,8 @@ use fub_host::document_package::{
 };
 use fub_host::{Host, PackageRead};
 
+mod bozze;
+
 struct Vault {
     _config: tempfile::TempDir,
     _dir: tempfile::TempDir,

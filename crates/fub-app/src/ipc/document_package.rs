@@ -6,7 +6,7 @@ use fub_abi::text::{Arg, Text};
 
 use fub_host::document_package::{
     DocumentPackageError, DocumentWriteHeader, PackageFailure, DOCUMENT_WRITE_HEADER,
-    PACKAGE_MAX_BYTES,
+    DRAFT_PACKAGE_MAX_BYTES, PACKAGE_MAX_BYTES,
 };
 
 /// Quanti byte di intestazione si accettano: un id, un vault, una revisione e
@@ -63,6 +63,75 @@ pub(crate) async fn write_document_package(
             .map_err(|failure| localized(host, vault, failure))
     })
     .await
+}
+
+/// **Scrive la bozza del pacchetto** di un documento (il buffer di crash
+/// dell'editor dei documenti): il corpo sono i byte `.docx`, i parametri
+/// (`id`, `base`, `vault`) nella stessa intestazione della scrittura, con
+/// `create: false`; `open` non serve. Senza il turno di scrittura, come
+/// `save_draft`: la bozza copre proprio il tempo di un salvataggio lento.
+/// Oltre il tetto delle bozze è `too_large`, e la bozza di prima resta.
+#[tauri::command]
+pub(crate) async fn save_document_draft(
+    app: AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), PackageFailure> {
+    let header = document_write_header(request.headers())?;
+    if header.create {
+        return Err(PluginError::BadArgs(Text::message(
+            "host.document.write_header_shape",
+            vec![Arg::text("header", DOCUMENT_WRITE_HEADER)],
+        ))
+        .into());
+    }
+    let id = doc_id(&header.id)?;
+    let base = revision_of(&header.base)?;
+    let bytes = crate::resources::resource_write_body(&request)?;
+    if bytes.len() > DRAFT_PACKAGE_MAX_BYTES as usize {
+        return Err(DocumentPackageError::TooLarge {
+            limit: DRAFT_PACKAGE_MAX_BYTES,
+        }
+        .into());
+    }
+    let bytes = bytes.to_vec();
+    off_main(app, move |host| {
+        let vault = header.vault.as_deref();
+        host.save_document_draft(vault, &id, &base, &bytes)
+            .map_err(|failure| localized(host, vault, failure))
+    })
+    .await
+}
+
+/// **L'ultima bozza del pacchetto** di un documento, come corpo binario: una
+/// riga JSON `{"base":"…","at":"…"}` (la revisione da cui il lavoro è
+/// partito e i millisecondi della bozza, `u64` come stringhe), un `\n`, e i
+/// byte `.docx`. Nessuna bozza è un corpo vuoto. Una bozza dell'editor di
+/// prima arriva convertita; una che non si legge si sposta a parte, mai
+/// cancellata (`unreadable_package`).
+#[tauri::command]
+pub(crate) async fn read_document_draft_package(
+    app: AppHandle,
+    id: String,
+    vault: Option<String>,
+) -> Result<tauri::ipc::Response, PackageFailure> {
+    let id = doc_id(&id)?;
+    off_main(app, move |host| {
+        host.read_document_draft_package(vault.as_deref(), &id)
+            .map(|draft| tauri::ipc::Response::new(draft.map(draft_frame).unwrap_or_default()))
+            .map_err(|failure| localized(host, vault.as_deref(), failure))
+    })
+    .await
+}
+
+/// Il corpo di [`read_document_draft_package`]: la riga dei metadati, poi i
+/// byte. Il JSON compatto non ha a capo, quindi il primo `\n` divide.
+fn draft_frame(draft: fub_host::DraftPackage) -> Vec<u8> {
+    let head = serde_json::json!({ "base": draft.base.0, "at": draft.at.to_string() }).to_string();
+    let mut frame = Vec::with_capacity(head.len() + 1 + draft.bytes.len());
+    frame.extend_from_slice(head.as_bytes());
+    frame.push(b'\n');
+    frame.extend_from_slice(&draft.bytes);
+    frame
 }
 
 /// L'intestazione della scrittura: presente, entro il tetto, percent-encoding
@@ -177,6 +246,22 @@ mod tests {
                 "{misshapen}"
             );
         }
+    }
+
+    #[test]
+    fn a_draft_frame_is_one_json_line_then_the_bytes() {
+        let frame = draft_frame(fub_host::DraftPackage {
+            base: Revision::new("42"),
+            at: 1_765_800_000_123,
+            bytes: b"PK\x03\x04\n\x00".to_vec(),
+        });
+        let split = frame.iter().position(|byte| *byte == b'\n').unwrap();
+        let head: serde_json::Value = serde_json::from_slice(&frame[..split]).unwrap();
+        assert_eq!(
+            head,
+            serde_json::json!({"base": "42", "at": "1765800000123"})
+        );
+        assert_eq!(&frame[split + 1..], b"PK\x03\x04\n\x00");
     }
 
     #[test]

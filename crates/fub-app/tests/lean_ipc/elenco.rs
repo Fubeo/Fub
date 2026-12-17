@@ -236,6 +236,11 @@ pub(super) const ALLOWLIST: &[(&str, Why)] = &[
     // l'host fa le stesse prove della proiezione prima di toccare il file.
     ("read_document_package", Why::AppSurface),
     ("write_document_package", Why::AppSurface),
+    // La bozza del pacchetto: il buffer di crash dell'editor dei documenti,
+    // con la stessa ragione di `save_draft` qui sotto (il testo non salvato
+    // non va a nessun plugin), e i byte interi del `.docx` invece del testo.
+    ("save_document_draft", Why::AppSurface),
+    ("read_document_draft_package", Why::AppSurface),
     // Qui stavano `list_trash` e `propose_free_name`, ed erano due righe
     // legittime: due capacità del contratto affacciate alla shell. Se ne sono
     // andate col pannello cestino, che dal §1.2 è un `ViewProvider` e le chiede
