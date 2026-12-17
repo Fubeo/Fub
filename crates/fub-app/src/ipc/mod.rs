@@ -37,7 +37,7 @@ use fub_abi::{
 };
 use fub_host::{
     componenti, doc_id, document_text, Delivery, DocumentText, EventSink, Host, OpenKey,
-    ShellNotice,
+    PackageRead, ShellNotice,
 };
 use fub_wasm_host::catalog::{CatalogEntry, CatalogError, CatalogTrust, SignedFeed};
 use fub_wasm_host::installed::Consent;
@@ -60,6 +60,8 @@ mod craft;
 mod data;
 #[macro_use]
 mod diagnostics;
+#[macro_use]
+mod document_package;
 #[macro_use]
 mod documents;
 #[macro_use]
@@ -101,6 +103,7 @@ pub(crate) use context::*;
 pub(crate) use craft::*;
 pub(crate) use data::*;
 pub(crate) use diagnostics::*;
+pub(crate) use document_package::*;
 pub use documents::*;
 pub(crate) use drawing::*;
 pub(crate) use events::*;
@@ -153,6 +156,8 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + '
         close_document_window,
         finish_main_close,
         read_document,
+        read_document_package,
+        write_document_package,
         warm_engine,
         document_closed,
         resource_open,

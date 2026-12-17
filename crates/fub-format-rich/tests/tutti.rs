@@ -12,5 +12,6 @@ mod innesto_storie;
 mod link_e_tema;
 mod motore;
 mod odt;
+mod pacchetto;
 mod preservation;
 mod revisioni;

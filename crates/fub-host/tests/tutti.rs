@@ -55,6 +55,7 @@ mod publish_note_commands;
 mod publish_notes;
 mod read_only_command_turn;
 mod rich_documents;
+mod rich_packages;
 mod same_content;
 mod settings_user_values;
 mod sync_cost;

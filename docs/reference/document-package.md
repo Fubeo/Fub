@@ -16,11 +16,22 @@ L'host resta padrone del file sul disco e scambia con il worker i byte del pacch
 - Pacchetto massimo in memoria: `256 MiB` (`PACKAGE_MAX_BYTES`).
 - Bozza di recupero massima: `64 MiB` (`DRAFT_PACKAGE_MAX_BYTES`), con testata `fub-docx-pacchetto` e versione `1`.
 
+## Comandi
+
+L'editor dei documenti legge e scrive il documento come pacchetto intero, con le stesse prove della proiezione ([Contratto IPC](ipc-contract.md#documenti-di-videoscrittura)); i comandi girano fuori dal thread principale.
+
+- `read_document { id, vault?, open?, prefer: "package" }`: per un documento di videoscrittura `text` è vuoto, `text_kind` è `"package"` e `package` porta i `PackageMeta`, con le prove d'apertura sotto la chiave `open`; ogni altro documento risponde come sempre. Un altro valore di `prefer` è `BadArgs`.
+- `read_document_package { id, vault?, base }`: i byte del pacchetto come corpo binario (`ArrayBuffer`), un `.docx` com'è e un `.odt`, un `.rtf` o un `.doc` convertiti in memoria. `base` è la revisione letta con i metadati: un file cambiato nel frattempo è `conflict { current }`.
+- `write_document_package`: i byte come corpo binario, i parametri in `DocumentWriteHeader` (testata `x-fub-document-write`, JSON con percent-encoding, al più 16 KiB; mancante, malformata o con campi sconosciuti è `BadArgs`). Dentro il turno di scrittura confronta la `base`, salva un `.docx` per innesto (`fub_format_rich::save_package`: le parti che il pacchetto non cambia restano byte per byte) e scrive con il CAS della stessa revisione; dà la revisione nuova. Un pacchetto uguale al file non scrive; un errore di scrittura lascia il file com'era.
+- `.odt`, `.rtf` e `.doc` si leggono convertiti e in sola lettura (`import`): si salvano con nome con `create: true` su un nome `.docx` che non c'è (`exists` se c'è), e i byte devono essere un `.docx` leggibile.
+
+Gli errori del contratto escono nella forma di `DocumentPackageError`; quelli dell'host (vault chiuso, file sparito, nome che non è un documento di videoscrittura) restano `PluginError`, senza `current`. Sul client `api.readPackage` e `api.writePackage` (`apps/client/src/host/document-package-transport.ts`) soddisfano `DocumentPackagePort`: `readPackage` dà `{ meta, bytes, revision }` e rilegge fino a tre volte se il file cambia fra metadati e byte; gli errori del contratto diventano `DocumentPackageFailure`.
+
 ## Errori tipati (`DocumentPackageError`, tag `kind`)
 
 - `conflict { current }` — revisione di base superata.
 - `locked { reason }` — documento in sola lettura (`import`, `protected`, `lossy`).
 - `too_large { limit }` — pacchetto o bozza oltre il tetto.
 - `unreadable_package` — pacchetto o testata non leggibile (anche ripiego client per `kind` sconosciuti).
-- `lossy { parts }` — salvataggio bloccato da perdita di parti non supportate.
+- `lossy { parts }` — salvataggio bloccato da perdita di parti non supportate: `block:N` per un blocco chiuso del corpo cambiato, `outside` per una parte fuori dal corpo che il codec non riscrive senza perdite.
 - `exists` — creazione richiesta (`create: true`) su un percorso già esistente.
