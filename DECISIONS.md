@@ -3642,4 +3642,6 @@ La più recente in cima: data · piano · decisione · perché.
   `cfb` 0.14). Cercare i caratteri con `fontdb`, che c'è già, perderebbe i
   nomi di famiglia di prima («Calibri Light»), il nome completo e PostScript
   e le cartelle di Flatpak. Il tetto si può solo abbassare, quindi alzarlo a
-  55 lo decide il manutentore; la raccomandazione è alzarlo.
+  55 lo decide il manutentore: il 2026-12-17 ha scelto di alzarlo («Alza a
+  55»), con la ragione in `docs/reference/budgets.json` e la riga di
+  `harfrust` in `docs/misure/disegno-versioni-2026-11.md`.
