@@ -4,11 +4,9 @@
 
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
-- Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
 - Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
 - Lavagna: scrivere l'etichetta di un filo e scegliere un altro filo può perdere il testo scritto (`readEdgeLabel` riscrive il campo prima del `change`); provarlo con un test, poi registrare il testo sul filo di prima (CodeRabbit sulla #554)
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
-- Esplora: togliere la nota aperta dalla scelta con Ctrl e poi scegliere un'altra nota la rimette nella scelta (`seed` in `panels/explorer-selection.ts`); tenere a parte se una scelta esplicita è cominciata (CodeRabbit sulla #553)
 - Disegno, Sorgente: l'avviso di caricamento fallito resta dopo un nuovo tentativo riuscito; un rimando arrivato durante il caricamento si perde in silenzio se si lascia la Sorgente; l'esportazione aperta entro 150 ms dall'ultima modifica può non vederla; una radice `<s:svg>` con prefisso si rifiuta; il disegno tenuto per buono prende le misure del testo rotto (`vector-source.ts`, `surface.ts`, `media/image-view.ts`) (CodeRabbit sulla #631)
 - Disegno: un testo rotto oltre i 20 MiB, all'uscita dalla Sorgente, prende il posto dell'ultimo disegno leggibile (il lettore ne legge solo l'inizio e non vede l'errore) (CodeRabbit sulla #631)
 - Anteprima di stampa: dopo una nuova resa fallita mentre la precedente si sistemava, la superficie tenuta non si sistema più e i comandi dell'impaginazione la saltano finché non si riapre (`load` in `export/paginate/slices.ts`) (CodeRabbit sulla #553)

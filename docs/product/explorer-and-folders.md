@@ -49,7 +49,8 @@ la nota aperta con un clic semplice (o con Invio sulla sua riga) è già la
 scelta di una nota, finché resta la nota aperta: un Ctrl-clic su un'altra ne
 sceglie due (un clic e cinque Ctrl-clic fanno «6 scelte»), un Maiusc-clic parte
 da lei, e un Ctrl-clic su lei stessa la sceglie da sola. Tolta dalla scelta col
-Ctrl-clic, non ci rientra. Una nota aperta da altrove (la nota d'avvio, la
+Ctrl-clic, non ci rientra, neanche se la scelta torna vuota: la riporta
+soltanto un clic semplice, Esc, «deseleziona» o un gesto della barra. Una nota aperta da altrove (la nota d'avvio, la
 ricerca, una scheda) o che l'albero non mostra (in una cartella chiusa) non
 entra da sola nella scelta, perché un gesto sul gruppo non sposti una nota mai
 toccata nell'albero. La barra della scelta sta
