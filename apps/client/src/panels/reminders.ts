@@ -226,7 +226,9 @@ async function pastFilter(port: RemindersPort, vault: string): Promise<PastFilte
 /// filtro non li vuole) e senza quelli che `skip` scarta, al più `limit`.
 /// L'indice ne dà in ordine d'ora, e a chiederne `limit` i nascosti
 /// prenderebbero il posto di quelli da mostrare: se ne chiedono tanti in più
-/// quanti possono essere i nascosti.
+/// quanti sono i nascosti. Una chiave nasconde però ogni riga che le somiglia
+/// (stessa nota, ora e testo): se la risposta non basta a riempire la pagina
+/// e l'indice ne ha altri, si chiede di nuovo il doppio, fino a `ASK_MAX`.
 export async function askPast(
   port: RemindersPort,
   until: string,
@@ -236,11 +238,17 @@ export async function askPast(
   keyOfSkip: (entry: ReminderEntry) => string = rungKey,
 ): Promise<ReminderList> {
   const hidden = (filter.showRung ? 0 : filter.rung.size) + skip.size;
-  const answer = await port.ask(until, Math.min(ASK_MAX, limit + hidden));
-  const kept = answer.reminders.filter(
-    (entry) => !skip.has(keyOfSkip(entry)) && (filter.showRung || !filter.rung.has(rungKey(entry))),
-  );
-  return { reminders: kept.slice(0, limit), more: answer.more || kept.length > limit };
+  let asked = Math.min(ASK_MAX, limit + hidden);
+  for (;;) {
+    const answer = await port.ask(until, asked);
+    const kept = answer.reminders.filter(
+      (entry) => !skip.has(keyOfSkip(entry)) && (filter.showRung || !filter.rung.has(rungKey(entry))),
+    );
+    if (kept.length > limit || !answer.more || asked >= ASK_MAX) {
+      return { reminders: kept.slice(0, limit), more: answer.more || kept.length > limit };
+    }
+    asked = Math.min(ASK_MAX, asked * 2);
+  }
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
