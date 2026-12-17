@@ -79,10 +79,25 @@ export function fakeRenditionKey(image: Uint8Array): string {
 
 export function fakeDocumentPackageApi(
   state: FakeDocumentPackageState,
-): DocumentPackagePort & DocumentAssetPort {
+): DocumentPackagePort & DocumentAssetPort & {
+  saveDocumentDraft: DocumentPackagePort["saveDraft"];
+} {
   const maxBytes = state.maxBytes ?? PACKAGE_MAX_BYTES;
   const maxDraftBytes = state.maxDraftBytes ?? DRAFT_PACKAGE_MAX_BYTES;
-  const clock = () => (state.now ? state.now() : "2026-12-06T20:00:00Z");
+  // `at` come lo dà l'host: i millisecondi Unix della bozza, in cifre.
+  const clock = () => (state.now ? state.now() : String(Date.UTC(2026, 11, 6, 20)));
+
+  const saveDraftPackage = async (id: string, base: string, bytes: Uint8Array, vault?: string): Promise<void> => {
+    if (!/^\d+$/.test(base)) throw new DocumentPackageFailure({ kind: "unreadable_package" });
+    if (bytes.byteLength > maxDraftBytes) {
+      throw new DocumentPackageFailure({ kind: "too_large", limit: maxDraftBytes });
+    }
+    state.drafts.set(fileKey(id, vault), {
+      base,
+      at: clock(),
+      bytes: new Uint8Array(bytes),
+    });
+  };
 
   return {
     async readPackage(id: string, _open: string, vault?: string): Promise<ReadPackage> {
@@ -147,17 +162,11 @@ export function fakeDocumentPackageApi(
       return { revision: String(existing.revision) };
     },
 
-    async saveDraft(id: string, base: string, bytes: Uint8Array, vault?: string): Promise<void> {
-      if (!/^\d+$/.test(base)) throw new DocumentPackageFailure({ kind: "unreadable_package" });
-      if (bytes.byteLength > maxDraftBytes) {
-        throw new DocumentPackageFailure({ kind: "too_large", limit: maxDraftBytes });
-      }
-      state.drafts.set(fileKey(id, vault), {
-        base,
-        at: clock(),
-        bytes: new Uint8Array(bytes),
-      });
-    },
+    saveDraft: saveDraftPackage,
+    // Sull'api la scrittura della bozza del pacchetto ha il suo nome:
+    // `saveDraft` è quella di testo di ogni documento (`host/ipc.ts`), che il
+    // finto dell'host mette sopra questa.
+    saveDocumentDraft: saveDraftPackage,
 
     async readDraftPackage(id: string, vault?: string): Promise<{ base: string; at: string; bytes: Uint8Array } | null> {
       const rec = state.drafts.get(fileKey(id, vault));

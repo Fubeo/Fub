@@ -79,9 +79,11 @@ import { openViewer, ReuseSupport, saveViewer, writeResource } from "../editors/
 import { readCraftPreview, type CraftPreview, type CraftPreviewSize } from "./craft";
 import type { DocumentAssetPort, DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
 import {
+  readDocumentDraftPackage,
   readDocumentFont,
   readDocumentPackage,
   readDocumentRendition,
+  saveDocumentDraft,
   writeDocumentPackage,
 } from "./document-package-transport";
 import { createMobileBridge } from "../shells/mobile/bridge";
@@ -275,6 +277,12 @@ export const api = {
   // Le immagini TIFF, EMF e WMF dei documenti, che la WebView non decodifica:
   // l'host le rende in PNG (`null` quando non c'è resa).
   readRendition: (image: Uint8Array) => readDocumentRendition(mediaInvoke, image),
+  // La bozza del pacchetto (il buffer di crash dell'editor dei documenti):
+  // i byte interi, partiti dalla revisione `base`; la lettura dà l'ultima,
+  // anche una dell'editor di prima convertita, o `null`.
+  saveDocumentDraft: (id: string, base: string, bytes: Uint8Array, vault?: string) =>
+    saveDocumentDraft(mediaInvoke, id, base, bytes, vault),
+  readDraftPackage: (id: string, vault?: string) => readDocumentDraftPackage(mediaInvoke, id, vault),
   // La shell ha chiuso la sessione con la chiave di apertura `open`: l'host
   // dimentica le prove a vuoto che nessun'altra chiave tiene, e le cache dei
   // documenti se non resta aperta nessuna chiave. Una chiave sconosciuta o già
@@ -726,9 +734,15 @@ export const api = {
     invoke<LiveStopReport>("live_stop", { session, reason }),
 };
 
-// L'api è la porta del pacchetto per le letture e le scritture; le bozze le
-// aggiunge il loro compito.
-const packagePort: Pick<DocumentPackagePort, "readPackage" | "writePackage"> = api;
+// L'api è la porta del pacchetto: le letture, le scritture e le bozze. La
+// scrittura della bozza si chiama `saveDocumentDraft` perché `saveDraft` è
+// già quella del testo, per ogni documento.
+const packagePort: DocumentPackagePort = {
+  readPackage: api.readPackage,
+  writePackage: api.writePackage,
+  saveDraft: api.saveDocumentDraft,
+  readDraftPackage: api.readDraftPackage,
+};
 void packagePort;
 const assetPort: DocumentAssetPort = api;
 void assetPort;
