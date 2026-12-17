@@ -3538,3 +3538,19 @@ La più recente in cima: data · piano · decisione · perché.
   all'host quei byte (corpo binario, tetto) e ricordare la resa per hash del
   contenuto. Cambia la firma di `readRendition`, che nessuno implementa
   ancora; si decide e si scrive qui quando la PR delle rese comincia.
+- **2026-12-17, T22: le rese, deciso (scostamento dal piano).**
+  `read_document_rendition` prende i byte dell'immagine come corpo binario
+  (al più 64 MiB, il tetto delle immagini della pagina) e dà il PNG, vuoto
+  quando non c'è resa; niente `id`, `vault`, `open` né `part`. `readRendition`
+  diventa `(image: Uint8Array)`, `Rendition` pure, e `images.ts` passa i byte
+  che ha già letto. Perché: vale per ogni formato e per un'immagine non ancora
+  salvata, e l'host non deve tenere o riconvertire il pacchetto. La cache è per
+  impronta SHA-256 del contenuto (64 MiB, 1024 risposte), una resa alla volta.
+  Il disegno è nostro, con `tiny-skia` (già nel grafo con `resvg`): il
+  rasterizzatore di WordCraft (`wordcraft-render`) porterebbe `vello_cpu`, una
+  dipendenza nuova da chiedere. Le regole di disegno (tratteggi, spigoli,
+  colore medio dei motivi fitti, testo) sono quelle di `wordcraft-layout`, e
+  il TIFF si decodifica con `wordcraft_geom::picture` (CCITT, tetto di memoria
+  prima di allocare). `craft-metafile` entra in `fub-format-rich` col nome
+  `wordcraft-metafile`, come il correttore, perché soltanto gli adattatori di
+  WordCraft lo nominano.

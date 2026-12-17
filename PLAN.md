@@ -711,7 +711,7 @@ Dal prototipo: nessuno
 Casi limite: una famiglia con caratteri strani o lunghissima (rifiutata oltre 128 caratteri); un carattere installato ma illeggibile (`null`); un WMF ostile (tetto di tempo e memoria, errore tipato); una parte che non esiste; Flatpak (i caratteri del sistema ospite si vedono solo se il manifest li espone: dirlo nel rapporto).
 Fatto quando: test di `assets.rs` (un carattere trovato e uno no, una resa TIFF e una WMF, il tetto); test di `fub-app` per i due comandi e i permessi; test TS di `system.ts` e `rendition.ts` col finto; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: le rese delle immagini stanno in memoria, il file non cambia.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — caratteri del sistema sul ramo `feat/risorse-documenti` (host, comando, trasporto del client, documentazione); `system.ts` dopo l'entrata dei caratteri del motore; le rese in una seconda PR
+Stato: [~] in corso — caratteri del sistema nella PR del ramo `feat/risorse-documenti` (host, comando, trasporto, `hostSystemFonts`); le rese sul ramo `feat/rese-documenti` (byte dell'immagine all'host, vedi DECISIONS)
 
 ## T23 · Le schede e il telefono
 
