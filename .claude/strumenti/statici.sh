@@ -7,8 +7,9 @@
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 w=$(git -C "${1:-.}" rev-parse --show-toplevel) || exit 2
 out=$(mktemp -d "$FUB_LOG/statici.XXXXXX")
-# Vogliono argomenti, gli specchi dei motori o un browser: restano alla CI.
-salta='check-motori|check-release-gate|check-mermaid'
+# Vogliono argomenti, gli specchi dei motori, un browser o cargo (il modulo
+# WebAssembly del ponte dei documenti): restano alla CI.
+salta='check-motori|check-release-gate|check-mermaid|check-docx-wasm'
 grep -oE 'node \.github/scripts/check-[a-z0-9-]+\.mjs *($|&&|;|\|)' "$w/.github/workflows/ci.yml" |
   grep -oE 'check-[a-z0-9-]+' | sort -u | grep -vE "^($salta)$" > "$out/elenco"
 (cd "$w" && xargs -P 8 -I{} sh -c 'node .github/scripts/{}.mjs > "$0/{}.log" 2>&1 || echo {} >> "$0/rossi"' "$out" < "$out/elenco")
