@@ -431,7 +431,7 @@ tenui e lo dicono («su tutte le 50 note della vista»).
 Una Base in un riquadro ha due modalità, dal selettore nella testata del foglio
 (non con `Ctrl E`): **Tabella**, dove si ordina, si cerca e si scrivono le celle
 semplici, e **Sorgente**, il YAML del file, salvato come una nota, da cui la Tabella
-si rilegge. La scelta vale per quel file finché l'app resta aperta. Il Sorgente va
+si rilegge. La scelta vale per quel file in quel riquadro, finché il riquadro resta aperto. Il Sorgente va
 a capo come l'editor e riceve i rimandi; una Base incorporata mostra la Tabella.
 
 ## Dove si vede una Base

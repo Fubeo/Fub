@@ -33,6 +33,9 @@ rilascio. Una cartella, o più cose trascinate insieme, diventano un archivio
 ZIP senza compressione col nome della cartella (`ui/folder-zip.ts`), senza i
 file nascosti e senza `__MACOSX`; poi l'import procede come per uno ZIP, in
 parti se serve. Una cartella senza file da importare lo dice nella finestra.
+Un file che la webview non riesce a leggere ferma il rilascio prima
+dell'archivio: la finestra dice il suo nome (i primi tre, gli altri contati) e
+non importa niente, invece di far entrare la cartella con un buco.
 
 Dalla palette, i comandi d'import (`import.commit`, `import.cancel`,
 `import.rollback`, `import.status`, `import.sample`, `import.abandon`) hanno

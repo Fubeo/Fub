@@ -321,6 +321,8 @@ export function withSourceMode(
         throw error;
       }
       module = loaded;
+      // L'avviso di un caricamento fallito prima non resta sopra l'editor.
+      for (const old of sourceHost.querySelectorAll(":scope > .vector-notice")) old.remove();
       sourceHost.append(errorBar);
       source = mounted;
       judge();
@@ -337,6 +339,24 @@ export function withSourceMode(
     }).catch(unavailable);
   };
 
+  /// Le battute in Sorgente che aspettano la pausa arrivano al disegno prima
+  /// di esportarlo: la finestra «Esporta» esporta il disegno, non la sessione.
+  const flush = (): void => {
+    if (inSource() && timer !== null) judge();
+  };
+  const exportWindow = inner.exportWindow === undefined
+    ? undefined
+    : {
+        available: () => {
+          flush();
+          return inner.exportWindow!.available();
+        },
+        open: () => {
+          flush();
+          return inner.exportWindow!.open();
+        },
+      };
+
   return {
     family: inner.family,
     profile: inner.profile,
@@ -344,13 +364,20 @@ export function withSourceMode(
     modes,
     defaultMode: inner.defaultMode,
     exports: inner.exports,
-    exportWindow: inner.exportWindow,
+    ...(exportWindow === undefined ? {} : { exportWindow }),
     setMode(next) {
       if (next !== SOURCE) {
         if (!inner.modes.some((known) => known.id === next)) throw new RangeError(`surface mode ${next} is not supported`);
-        if (mode === SOURCE) leaveSource();
+        const leaving = mode === SOURCE;
+        if (leaving) leaveSource();
         mode = next;
         inner.setMode(next);
+        // Un rimando promesso mentre l'editor SVG caricava: uscendo prima che
+        // arrivi, lo porta il disegno, nella modalità nuova, o si dice che
+        // non ci arriva.
+        const wanted = leaving ? revealWanted : null;
+        revealWanted = null;
+        if (wanted !== null && inner.reveal?.(wanted) !== true) notify(t("document.reveal_unavailable", { doc: docTitle(context.documentId) }), "info");
         return;
       }
       if (mode === SOURCE) return;
