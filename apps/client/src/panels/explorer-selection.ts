@@ -15,7 +15,10 @@
 // vede evidenziata e la conta (UX-1807). Il primo Ctrl-clic su un'altra nota
 // parte quindi da lei e la scelta è di due, come in un gestore di file: un
 // clic e cinque Ctrl-clic fanno «6 scelte», non «5» con sei righe accese
-// (UX-416). Tolta col Ctrl-clic, non ci rientra. Un Ctrl-clic su lei stessa la
+// (UX-416). Tolta col Ctrl-clic, non ci rientra, neanche quando la scelta
+// torna vuota: la scelta fatta col Ctrl è cominciata, e solo un clic semplice
+// (o Invio), Esc, «deseleziona» o un gesto della barra la chiudono e
+// riportano la scelta di uno. Un Ctrl-clic su lei stessa la
 // sceglie da sola, con la barra. La barra non compare per la sola nota
 // aperta: aprire una nota è il gesto di ogni momento, e una barra a ogni
 // apertura coprirebbe il fondo dell'albero per gesti che il menu della riga
@@ -155,6 +158,7 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
   };
 
   function clear(): void {
+    begun = false;
     if (picked.size === 0) return;
     picked.clear();
     anchor = null;
@@ -163,6 +167,11 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
 
   /// La nota aperta dall'ultimo clic semplice (o Invio) sull'albero.
   let clicked: string | null = null;
+  /// Una scelta col Ctrl o col Maiusc è cominciata: la nota aperta ne è
+  /// entrata (o no) al primo gesto, e da lì decide chi sceglie, anche se la
+  /// scelta torna vuota. Finisce con un clic semplice, Esc, «deseleziona» o un
+  /// gesto della barra.
+  let begun = false;
 
   /// La scelta di uno: la nota cliccata, se è ancora la nota aperta e l'albero
   /// la mostra fra le note che si scelgono.
@@ -175,7 +184,7 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
   /// Il primo Ctrl/Maiusc di una scelta parte dalla nota aperta, che era già
   /// la scelta di uno: si mette fra le scelte prima del gesto.
   const seed = (): void => {
-    if (picked.size > 0) return;
+    if (picked.size > 0 || begun) return;
     const open = openNote();
     if (open === null) return;
     picked.add(open);
@@ -194,12 +203,14 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
       if (picked.has(path)) picked.delete(path);
       else picked.add(path);
     }
+    begun = true;
     anchor = path;
     repaint();
   };
 
   const range = (li: HTMLElement): void => {
     seed();
+    begun = true;
     const visible = notes();
     const to = visible.indexOf(li);
     const from = anchor === null ? -1 : visible.findIndex((each) => each.dataset.path === anchor);
@@ -225,6 +236,7 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
     if (paths.length === 0) return;
     const fromBar = bar.contains(document.activeElement);
     picked.clear();
+    begun = false;
     anchor = null;
     repaint();
     let outcome: boolean | void = undefined;
@@ -289,7 +301,10 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
       // La nota cliccata diventa la nota aperta, cioè la scelta di uno, e il
       // punto da cui parte un Maiusc-clic.
       if (picked.size > 0) clear();
-      if (li) clicked = anchor = li.dataset.path!;
+      if (li) {
+        clicked = anchor = li.dataset.path!;
+        begun = false;
+      }
     },
     { capture: true },
   );
@@ -299,7 +314,10 @@ export function mountTreeSelection(host: TreeSelectionHost): TreeSelection {
     (event) => {
       if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
         const li = rowOf(event.target);
-        if (li) clicked = anchor = li.dataset.path!;
+        if (li) {
+          clicked = anchor = li.dataset.path!;
+          begun = false;
+        }
         return;
       }
       if (event.key === " " && event.ctrlKey) {
