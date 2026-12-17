@@ -174,6 +174,12 @@ def raccogli_ci(cur, limite_job=150):
     return f"ci: {nuovi} corse nuove"
 
 
+# Un commit che porta dentro un altro ramo: «Merge branch 'x'», «Merge
+# remote-tracking branch 'origin/x'». Un ramo diverso da main vuol dire che la
+# PR portava il lavoro di un'altra (una catena).
+MERGE_DI = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?([^']+)'")
+
+
 def raccogli_pr(cur):
     visti = set(carica("pr-visti.json", []))
     dal = datetime.fromtimestamp(cur.get("raccolta", ORA - 3 * 86400) - 86400).strftime("%Y-%m-%d")
@@ -194,6 +200,7 @@ def raccogli_pr(cur):
                         "titolo": p["title"][:120], "unita": bool(p.get("mergedAt")), "aperta": round(aperta or 0),
                         "ore": round((chiusa - aperta) / 3600, 2) if chiusa and aperta else None,
                         "commit": len(titoli), "commit_robot": sum(t.startswith(FOTO_ROBOT) for t in titoli),
+                        "da": sorted({m[1] for t in titoli if (m := MERGE_DI.match(t))} - {"main", p["headRefName"]}),
                         # Per i difetti sfuggiti: la corsa di main del commit
                         # d'unione e i file, che una correzione dopo ritocca.
                         "merge": ((p.get("mergeCommit") or {}).get("oid") or "")[:9] or None,
@@ -646,8 +653,30 @@ def consigli(q, giorni):
             c.append(f"PR: il {ag:.0%} del tempo da aperte passa ad aspettare l'agente dopo un avviso: "
                      "gli avvisi vanno letti prima, o tolti quelli che non chiedono niente.")
         if rs > 0.4:
-            c.append(f"PR: il {rs:.0%} del tempo da aperte non gira la CI e non aspetta l'agente "
-                     "(il posto, il custode, una scelta del manutentore): guarda le PR ferme.")
+            c.append(f"PR: il {rs:.0%} del tempo da aperte non gira la CI e non aspetta l'agente né il manutentore "
+                     "(il posto, il custode): guarda le PR ferme.")
+    ir = [x for x in incroci(q, rossi) if x["rosso"] and x["sotto"]]
+    if len(ir) >= 2:
+        c.append(f"main rosso dopo {len(ir)} unioni incrociate (PR verde da sola, altre entrate in main dopo l'inizio della sua "
+                 "ultima corsa: " + ", ".join(f"#{x['n']} dopo #{x['sotto'][0]}" for x in ir[:3]) + "): prima di unire, il "
+                 "custode rifaccia la prova con l'ultimo main quando nel frattempo è entrata una PR della stessa parte.")
+    cat, sole = catene(q)
+    if len(cat) >= 3 and len(sole) >= 3:
+        mc, ms = mediana([x["corse"] for x in cat]), mediana([x["corse"] for x in sole])
+        if mc >= ms + 2:
+            c.append(f"PR in catena: {mc:.0f} corse di CI in mediana ({sum(x['annullate'] for x in cat)} annullate in tutto) "
+                     f"contro {ms:.0f} delle PR sole: tieni il lavoro in meno PR, o fai partire la CI di quelle sopra solo "
+                     "quando entra quella sotto.")
+    am = attese_manutentore(q)
+    fermo = sum(x["f"] - max(x["a"], q["da"]) for x in am)
+    if fermo > 2 * 3600:
+        c.append(f"Ferme su una scelta del manutentore {ore(fermo)} nel periodo ("
+                 + "; ".join(f"#{x['n']}: {x['cosa'][:60]}" for x in am[:3])
+                 + "): se lo stesso tipo di scelta torna, chiedigli una regola fissa.")
+    for tipo, x in ci_per_tipo(q).items():
+        if tipo in ("documentazione", "strumenti") and len(x["durate"]) >= 2 and mediana(x["durate"]) > 15 * 60:
+            c.append(f"CI: le PR di {NOME_TIPO[tipo]} aspettano in mediana {minuti(mediana(x['durate']))} di CI "
+                     f"({mediana(x['eseguiti']) or 0:.0f} job eseguiti): la CI non salta i job che non le riguardano.")
     u = (q.get("notte") or [{}])[-1]
     if u.get("conferme"):
         c.append(f"Notte su main: {len(u['conferme'])} misure più lente due notti di fila sul PC Debian, "
@@ -677,7 +706,15 @@ def larghi(rossi):
 
 
 def corse_per_pr(q):
-    """(PR unita, corse di CI del suo ramo mentre era aperta)."""
+    """(PR unita, quante corse di CI del suo ramo mentre era aperta)."""
+    return [(p, len(c)) for p, c in corse_pr(q)]
+
+
+def corse_pr(q):
+    """(PR unita, le corse di CI del suo ramo mentre era aperta), calcolate una
+    volta per rapporto."""
+    if "_corse_pr" in q:
+        return q["_corse_pr"]
     tutte = leggi("ci", q["da"] - 14 * 86400)
     # Una PR aperta prima della prima corsa raccolta ha corse che il file non
     # ha: contarla darebbe 0 o una parte, e la mediana scenderebbe a 0. Una
@@ -687,9 +724,10 @@ def corse_per_pr(q):
     for p in q["pr"]:
         if not p.get("unita") or inizio is None or p["aperta"] - 3600 < inizio:
             continue
-        n = sum(1 for x in tutte if x["flusso"] == "CI" and x["ramo"] == p["ramo"] and p["aperta"] - 3600 <= x["t"] <= p["t"] + 600)
-        if n > 0:
-            out.append((p, n))
+        corse = [x for x in tutte if x["flusso"] == "CI" and x["ramo"] == p["ramo"] and p["aperta"] - 3600 <= x["t"] <= p["t"] + 600]
+        if corse:
+            out.append((p, corse))
+    q["_corse_pr"] = out
     return out
 
 
@@ -808,12 +846,15 @@ def da_riprodurre(giorni=7, al_piu=6):
 
 def tempi_pr(q):
     """Dove va il tempo di ogni PR unita: in coda prima di aprirla (dall'evento
-    «in coda»), poi minuto per minuto da aperta a unita: la CI che gira, ad
-    aspettare l'agente (da un avviso DA VEDERE alla risposta: «letta», un invio
-    che fa partire la CI, l'unione) o il resto (il posto, il custode, una
-    scelta del manutentore)."""
+    «in coda»), poi minuto per minuto da aperta a unita: ferma su una scelta
+    del manutentore (`attese_manutentore`), la CI che gira, ad aspettare
+    l'agente (da un avviso DA VEDERE alla risposta: «letta», un invio che fa
+    partire la CI, l'unione) o il resto (il posto, il custode)."""
     ev = righe_datate(os.path.join(STATO, "eventi.log"), q["da"] - 3 * 86400, ore=True)
     ci = [x for x in leggi("ci", q["da"] - 3 * 86400) if x["flusso"] == "CI" and x.get("durata") is not None]
+    scelte = defaultdict(list)
+    for x in attese_manutentore(q):
+        scelte[x["n"]].append((x["a"], x["f"]))
     out = []
     for p in q["pr"]:
         if not p.get("unita"):
@@ -827,9 +868,10 @@ def tempi_pr(q):
         messi = [t for t, e in ev if e == f"in coda {p['ramo']}" and t <= a + 60]
         conta = Counter()
         for m in range(int(a) + 30, int(f), 60):
-            conta["ci" if any(x <= m < y for x, y in corse) else "agente" if any(x <= m < y for x, y in attese) else "resto"] += 60
+            conta["manutentore" if any(x <= m < y for x, y in scelte[n]) else "ci" if any(x <= m < y for x, y in corse)
+                  else "agente" if any(x <= m < y for x, y in attese) else "resto"] += 60
         out.append({"n": n, "coda": max(0, a - max(messi)) if messi else None, "aperta": f - a,
-                    "ci": conta["ci"], "agente": conta["agente"], "resto": conta["resto"]})
+                    "ci": conta["ci"], "agente": conta["agente"], "manutentore": conta["manutentore"], "resto": conta["resto"]})
     return out
 
 
@@ -861,6 +903,104 @@ def sfuggiti(da, a, rossi=None):
         out.append({"n": p["n"], "main": main_rossi.get(p.get("merge") or "-", []),
                     "main_caso": main_caso.get(p.get("merge") or "-", []), "corr": corr})
     return out
+
+
+# Le parti del repo, per il tipo di una PR: la prima che prende il file.
+PARTI = (("documentazione", re.compile(r"^docs/|\.md$")), ("strumenti", re.compile(r"^\.claude/")),
+         ("CI", re.compile(r"^\.github/")), ("interfaccia", re.compile(r"^apps/client/")),
+         ("Rust", re.compile(r"^(crates|vendor|esempi|tools|fuzz)/|^Cargo\.(toml|lock)$")))
+
+
+NOME_TIPO = {"documentazione": "sola documentazione", "strumenti": "soli strumenti"}
+
+
+def parti(file):
+    """Le parti del repo che i file toccano, documentazione esclusa: quella
+    accompagna ogni tipo di PR."""
+    return {next((nome for nome, rx in PARTI if rx.search(f)), "altro") for f in file} - {"documentazione"}
+
+
+def tipo_pr(p):
+    s = parti(p.get("file") or [])
+    return "documentazione" if not s else next(iter(s)) if len(s) == 1 else "misto"
+
+
+def ci_per_tipo(q):
+    """Per tipo di PR unita (`tipo_pr`): quante PR, e delle loro corse verdi al
+    primo tentativo la durata e i job eseguiti e saltati: dice se la CI salta
+    davvero ciò che una PR non tocca."""
+    d = defaultdict(lambda: {"pr": 0, "durate": [], "eseguiti": [], "saltati": []})
+    for p, corse in corse_pr(q):
+        if p.get("file") is None:
+            continue
+        x = d[tipo_pr(p)]
+        x["pr"] += 1
+        for c in corse:
+            if c["esito"] == "success" and c["tentativo"] == 1 and c.get("durata") is not None:
+                x["durate"].append(c["durata"])
+                if c.get("job"):
+                    x["eseguiti"].append(sum(j.get("e") in ("success", "failure") for j in c["job"]))
+                    x["saltati"].append(sum(j.get("e") == "skipped" for j in c["job"]))
+    return dict(sorted(d.items(), key=lambda kv: -kv[1]["pr"]))
+
+
+def catene(q):
+    """(in catena, sole) fra le PR unite con le corse raccolte: in catena una
+    PR che ha aspettato un'altra (dipende.sh, o il custode che l'ha allineata
+    quando l'altra è entrata) o che ne portava dentro il ramo. Per ognuna le
+    corse di CI, quelle annullate da un invio nuovo e le ore da aperta."""
+    ev = righe_datate(os.path.join(STATO, "eventi.log"), q["da"] - 7 * 86400)
+    segnate = {int(m[1] or m[2]) for e in ev
+               if (m := re.search(r"^dipende #(\d+) aspetta|#(\d+): unite le PR che aspettava", e))}
+    out = ([], [])
+    for p, corse in corse_pr(q):
+        x = {"n": p["n"], "corse": len(corse), "annullate": sum(c["esito"] == "cancelled" for c in corse), "ore": p.get("ore")}
+        out[0 if p["n"] in segnate or p.get("da") else 1].append(x)
+    return out
+
+
+def incroci(q, rossi):
+    """Per ogni PR unita con le corse raccolte, le PR entrate in main fra
+    l'inizio della sua ultima corsa di CI e la sua unione: main è cambiato
+    sotto di lei e la sua CI non l'ha visto. `stessi`: quelle che toccano una
+    sua stessa parte (`parti`); `rosso`: le prove di main rosse non a caso al
+    suo commit d'unione (`sfuggiti`)."""
+    unite = [p for p in leggi("pr", q["da"] - 86400) if p.get("unita")]
+    sf = {x["n"]: x["main"] for x in sfuggiti(q["da"], ORA, rossi)}
+    out = []
+    for p, corse in corse_pr(q):
+        prima = [c for c in corse if c["evento"] == "pull_request" and c.get("durata") is not None and c["t"] <= p["t"] + 60]
+        if not prima:
+            continue
+        ultima = max(prima, key=lambda c: c["t"])
+        inizio = ultima["t"] - ultima["durata"]
+        sotto = [o for o in unite if o["n"] != p["n"] and inizio < o["t"] < p["t"]]
+        mie = parti(p.get("file") or [])
+        out.append({"n": p["n"], "sotto": [o["n"] for o in sotto],
+                    "stessi": [o["n"] for o in sotto if mie & parti(o.get("file") or [])], "rosso": sf.get(p["n"], [])})
+    return out
+
+
+def attese_manutentore(q):
+    """Le attese su una scelta del manutentore, da eventi.log (dipende.sh
+    --manutentore e --deciso): PR, cosa, inizio e fine; fine è la scelta, la
+    chiusura della PR, o adesso se aspetta ancora (`ancora`)."""
+    ev = righe_datate(os.path.join(STATO, "eventi.log"), q["da"] - 14 * 86400, ore=True)
+    chiuse = {p["n"]: p["t"] for p in leggi("pr", q["da"] - 14 * 86400)}
+    aperte, out = {}, []
+    for t, e in ev:
+        m = re.match(r"chiesto al manutentore #(\d+): (.*)", e)
+        if m:
+            aperte.setdefault(int(m[1]), (t, m[2]))
+            continue
+        m = re.match(r"deciso dal manutentore #(\d+)", e)
+        if m and int(m[1]) in aperte:
+            a, cosa = aperte.pop(int(m[1]))
+            out.append({"n": int(m[1]), "cosa": cosa, "a": a, "f": t, "ancora": False})
+    for n, (a, cosa) in aperte.items():
+        f = chiuse.get(n)
+        out.append({"n": n, "cosa": cosa, "a": a, "f": f if f and f > a else ORA, "ancora": not (f and f > a)})
+    return [x for x in out if x["f"] >= q["da"]]
 
 
 TIPI_AVVISO = (("main rosso", "main rosso"), ("ROSSA", "prova sul cluster rossa"), ("rossa", "PR rossa"),
@@ -979,7 +1119,41 @@ def rapporto(giorni):
                  f"{minuti(mediana(cd)) + ' in mediana' if cd else '— (si misura dai rami messi in coda da adesso)'}; "
                  f"aperta {minuti(mediana([x['aperta'] for x in tp]))} in mediana, di cui la CI che gira "
                  f"{sum(x['ci'] for x in tp) / tot:.0%}, ad aspettare l'agente dopo un avviso {sum(x['agente'] for x in tp) / tot:.0%}, "
-                 f"il resto (posto, custode, manutentore) {sum(x['resto'] for x in tp) / tot:.0%}.")
+                 f"su una scelta del manutentore {sum(x['manutentore'] for x in tp) / tot:.0%}, "
+                 f"il resto (posto, custode) {sum(x['resto'] for x in tp) / tot:.0%}.")
+
+    r += ["", "## Catene, incroci e attese", ""]
+    cat, sole = catene(q)
+
+    def gruppo(g):
+        if not g:
+            return "nessuna"
+        return (f"{len(g)}, corse di CI {mediana([x['corse'] for x in g]):.0f} in mediana "
+                f"({sum(x['annullate'] for x in g)} annullate in tutto), aperte {mediana([x['ore'] for x in g]) or 0:.1f} h in mediana")
+    r.append(f"- PR unite in catena (aspettavano un'altra PR o ne portavano il ramo): {gruppo(cat)}; sole: {gruppo(sole)}.")
+    inc = incroci(q, rossi)
+    if inc:
+        mossi = [x for x in inc if x["sotto"]]
+        ir = [x for x in mossi if x["rosso"]]
+        r.append(f"- main cambiato sotto una PR fra l'inizio della sua ultima corsa e l'unione: {len(mossi)} su {len(inc)} "
+                 f"({sum(1 for x in mossi if x['stessi'])} con una PR della stessa parte); main rosso non a caso dopo un incrocio: {len(ir)}"
+                 + (" (" + "; ".join(f"#{x['n']} dopo " + ", ".join(f"#{o}" for o in x["sotto"][:3]) + f": {x['rosso'][0]}"
+                                     for x in ir[:3]) + ")" if ir else "") + ".")
+    am = attese_manutentore(q)
+    if am:
+        fermo = [x["f"] - max(x["a"], q["da"]) for x in am]
+        ancora = [x for x in am if x["ancora"]]
+        r.append(f"- Ferme su una scelta del manutentore: {len(am)} {'attesa' if len(am) == 1 else 'attese'}, {ore(sum(fermo))} in tutto, {minuti(mediana(fermo))} "
+                 "in mediana (" + "; ".join(f"#{x['n']} {x['cosa'][:50]}" for x in am[:4]) + ")"
+                 + ("; aspettano ancora: " + ", ".join(f"#{x['n']}" for x in ancora) if ancora else "") + ".")
+    else:
+        r.append("- Ferme su una scelta del manutentore: nessuna segnata (dipende.sh <pr> --manutentore \"<cosa>\").")
+    cpt = ci_per_tipo(q)
+    if cpt:
+        r.append("- CI per tipo di PR unita (corsa verde al primo tentativo in mediana; job eseguiti e saltati in mediana): "
+                 + "; ".join(f"{t} {x['pr']} PR, {minuti(mediana(x['durate']))}"
+                             + (f", {mediana(x['eseguiti']):.0f} eseguiti e {mediana(x['saltati']):.0f} saltati" if x["eseguiti"] else "")
+                             for t, x in cpt.items()) + ".")
 
     r += ["", "## Controlli automatici: quanto rendono", ""]
     for nome, n, s in resa(q):
