@@ -2,8 +2,11 @@
 # dipende.sh <pr> <da-pr>...: la PR aspetta l'unione di altre (un rosso che
 # un'altra PR corregge). Finché quelle sono aperte il custode non avvisa dei
 # suoi rossi né dei conflitti; quando sono tutte unite allinea il suo ramo con
-# main (allinea.sh) e la CI riparte da sola. dipende.sh <pr> --via toglie il
-# legame; senza argomenti elenca i legami.
+# main (allinea.sh) e la CI riparte da sola. In una catena (la PR porta il
+# ramo di quella che aspetta) il custode le porta i commit di quella sotto
+# solo quando è tutta verde, e lega da solo le catene non segnate.
+# dipende.sh <pr> --via toglie i legami, e il custode non li rimette; senza
+# argomenti elenca i legami.
 # dipende.sh <pr> --manutentore "<cosa>": la PR è ferma su una scelta che
 # tocca al manutentore (licenze, dipendenze, un tetto da alzare);
 # dipende.sh <pr> --deciso quando ha scelto. È un segno per pr.sh e due righe
@@ -19,7 +22,10 @@ fi
 n=$1; shift
 [[ $n =~ ^[0-9]+$ ]] && [ $# -gt 0 ] || uso
 case $1 in
-  --via) rm -f "$D/$n"; evento "dipende #$n --via"; echo "#$n: legame tolto"; exit 0 ;;
+  --via)
+    mkdir -p "$FUB_STATO/slegate"
+    [ -f "$D/$n" ] && cat "$D/$n" >> "$FUB_STATO/slegate/$n"
+    rm -f "$D/$n"; evento "dipende #$n --via"; echo "#$n: legame tolto"; exit 0 ;;
   --manutentore)
     cosa=$(tr '\n' ' ' <<<"${2:-}" | sed 's/ *$//'); [ -n "$cosa" ] || uso
     [ -f "$M/$n" ] || evento "chiesto al manutentore #$n: $cosa"
