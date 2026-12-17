@@ -144,7 +144,7 @@ describe("il menu composto", () => {
     const object = menuPart(30, {
       target: { kind: "image", label: "Foto" },
       context: ["f", "g", "h", MENU_RULE, "i", "j"],
-      clipboard: { copy: true },
+      clipboard: { offers: { copy: true }, run: () => {} },
     });
     const menu = composeMenu([text, object], { x: 1, y: 2 })!;
     expect(menu.target).toEqual({ kind: "image", label: "Foto" });

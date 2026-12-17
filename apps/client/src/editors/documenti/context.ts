@@ -361,7 +361,7 @@ function createKeys(signal: AbortSignal): KeyRouter {
     },
     dispatch(event) {
       if (event.key === "Escape") {
-        const top = stack.at(-1);
+        const top = stack[stack.length - 1];
         if (!top) return false;
         remove(top);
         top.layer.close();
