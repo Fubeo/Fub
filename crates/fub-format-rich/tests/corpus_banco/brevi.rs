@@ -125,15 +125,14 @@ pub fn vecchio() -> Vec<u8> {
         ..Parts::default()
     };
     let rtf = wordcraft_formats::rtf::export(&model(&parts)).expect("l'rtf dell'elenco");
-    // L'esportatore di WordCraft scrive sempre l'inglese (`\deflang1033`); Word
-    // per un elenco in italiano scrive 1040. Il lettore RTF oggi la lingua non
-    // la legge: il pacchetto dice `en-US` lo stesso (`meta.json`).
+    // L'esportatore scrive la lingua del documento in `\deflang` (1040,
+    // l'italiano degli stili; patch 0012 di craft-libs), come Word per un
+    // elenco in italiano, e il lettore la rilegge.
     assert!(
-        rtf.contains("\\deflang1033"),
-        "l'rtf dell'elenco non dice la lingua"
+        rtf.contains("\\deflang1040"),
+        "l'rtf dell'elenco non dice l'italiano"
     );
-    rtf.replacen("\\deflang1033", "\\deflang1040", 1)
-        .into_bytes()
+    rtf.into_bytes()
 }
 
 /// La lettera troncata a metà: lo zip non ha più l'indice in fondo, e non si
