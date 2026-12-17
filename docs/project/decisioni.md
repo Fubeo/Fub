@@ -1,0 +1,74 @@
+# Decisioni del manutentore
+
+Le scelte che il manutentore ha preso e che valgono ancora: una riga per
+scelta, con la scelta, il motivo e da quando vale. Le scelte che aspettano il
+manutentore stanno in [TODO.md](../TODO.md), sezione «Scelte del
+manutentore»: quando decide, la riga passa qui nella PR che applica la scelta.
+Una scelta superata si riscrive o si toglie; la storia resta in Git. Le
+ragioni lunghe stanno negli [ADR](../decisions/README.md), le scelte di un
+piano nel suo `DECISIONS.md`.
+
+## Prodotto e marchio
+
+- **Nome e logo di Fub sono riservati**, il codice resta MIT/Apache. Il logo
+  l'ha disegnato il manutentore: non si ridisegna, le forme si rifanno dagli
+  originali seguendo [`assets/logo/LEGGIMI.md`](../../assets/logo/LEGGIMI.md),
+  e nelle forme piccole (16, 24, simbolica) l'occhio strizzato non si
+  ingrandisce. Dal 2026-11-09.
+- **Pacchetti firmati:** Windows con SignPath Foundation; per Apple il dmg ha
+  una firma ad hoc, senza notarizzazione. Dai piani di ottobre–novembre 2026.
+- **macOS e iOS in pausa:** nessuna PR li aspetta
+  ([ADR 0245](../decisions/0245-macos-e-ios-in-pausa.md)). Dal 2026-11-16.
+- **Colori nei disegni:** mai i campioni Okabe–Ito («formine»), da nessuna
+  parte, né nell'editor dei disegni né nella scheda «Disegna» dei documenti,
+  perché il manutentore li trova brutti. Ovunque un pozzo che apre il
+  selettore del kit; gli otto colori restano come «Consigliati», tondi, col
+  nome.
+- **Telefono:** il layout del telefono di Scrittoio 2 è approvato solo in modo
+  provvisorio e va rifatto in un piano a sé.
+- **Funzioni avanzate in una versione ridotta:** spente e invisibili di serie,
+  in un gruppo «In prova» di Impostazioni › Componenti per chi le vuole, non
+  tolte dal programma. Un vault senza chiavi `components.*` vale «tutto
+  acceso», quindi lo spento di serie va nel canale della build, non nel
+  profilo del vault. Lavoro futuro, dal 2026-11-09.
+
+## Dipendenze, licenze e CI
+
+- **Il corpus dei PDF di prova** (`Fubeo/fub-corpus-pdf`) resta privato; la CI
+  lo legge con un token di sola lettura. Se pubblicarlo si decide al rilascio.
+  Dal 2026-10-31.
+- **Disegni Excalidraw compressi:** niente pacchetti npm nuovi; l'algoritmo
+  di LZ-String (MIT) è riscritto in `apps/client/src/editors/spatial/lz-string.ts`
+  dal simulatore, con l'avviso in `THIRD_PARTY_NOTICES.md`. Vale solo per
+  questo caso, non come permesso generale sulle licenze. Dal 2026-12-10.
+- **Provenienza dei motori Craft:** i percorsi che una PR aggiunge a un motore
+  si verificano con lo strumento della PR; se è quello della base, salvo
+  l'aggiunta. Dal 2026-12-16.
+- **Librerie in due versioni nel programma:** tetto 55, alzato da 54 per i
+  caratteri di WordCraft nell'host, che riconoscono nomi come «Calibri Light»
+  e il testo delle immagini EMF e WMF. Il tetto poi torna a poter solo
+  scendere. Dal 2026-12-17.
+
+## Piani e lavoro futuro
+
+- **Piani sospesi:** le PR in bozza dell'editor delle note completo e della
+  base per l'AI sono chiuse; i rami restano e si riprendono con una PR nuova.
+  Dal 2026-12-16.
+- **Wiki del vault scritta da un modello:** lavoro futuro, fuori dalla
+  pre-alpha; proposta e scelte aperte nella
+  [segnalazione](https://github.com/Fubeo/Fub/issues/785). Dal 2026-11-10.
+
+## Flusso di lavoro
+
+- **Niente subagenti** finché il manutentore non lo dice di nuovo. Dal
+  2026-12-09.
+- **Niente Gemini** (`agy`), nemmeno per la seconda lettura delle PR. Dal
+  2026-12-15.
+- **Velocità senza perdere qualità:** approvata ogni modifica al flusso che
+  velocizza di molto senza abbassare la qualità, con una telemetria passiva
+  che misura il flusso senza rallentarlo. Negli strumenti: confronto col
+  simulatore e app vera spenti su ogni PR (resa zero in tre giorni), due file
+  sul PC Debian, al massimo tre rami in volo e niente rami impilati, un invio
+  per area. Dal 2026-12-15.
+- **Ciò che resta da fare sta in [TODO.md](../TODO.md)**, al posto della issue
+  delle aree; le decisioni prese stanno qui. Dal 2026-12-17.

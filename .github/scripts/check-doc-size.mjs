@@ -11,6 +11,7 @@ function limitFor(relative) {
   if (relative === "docs/README.md" || relative === "docs/decisions/README.md") return 150;
   if (/^docs\/decisions\/\d{4}-/.test(relative)) return 180;
   if (relative.startsWith("docs/reference/")) return 550;
+  if (relative === "docs/TODO.md") return 650;
   return 450;
 }
 

@@ -1,12 +1,12 @@
 #!/bin/bash
-# unisci.sh <pr> [testo della riga nell'issue delle aree]: unisce la PR solo se
+# unisci.sh <pr> [testo di una riga di docs/TODO.md]: unisce la PR solo se
 # è pronta (non bozza, senza conflitti, nessun controllo rosso o in corso) e
 # solo sul commit controllato: un push arrivato nel frattempo ferma l'unione
 # (--match-head-commit). Se la PR ha foto committate dal robot delle baseline
 # serve FOTO_VISTE=1, dopo averle guardate con foto.sh; anche se il banco
-# visivo segnala foto sotto la soglia. Poi spunta la riga dell'issue delle
-# aree (ISSUE=<n> per un'altra issue): quella data, o senza testo quella
-# segnata col ramo da area.sh («⏳ `<ramo>`»); poi toglie worktree e
+# visivo segnala foto sotto la soglia. Poi controlla che le righe di
+# docs/TODO.md che la PR chiude (quelle segnate col ramo da area.sh, e quella
+# data) siano uscite da main con lei, e lo dice se no; poi toglie worktree e
 # ramo locale. Il diff si legge prima, con leggi.sh.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 n=$1; [ -n "$n" ] || { echo "uso: unisci.sh <pr> [riga dell'issue]"; exit 2; }
@@ -46,24 +46,16 @@ fi
 gh pr merge "$n" --merge --delete-branch --match-head-commit "$sha" > "$FUB_LOG/unisci-$n.log" 2>&1
 [ "$(gh pr view "$n" --json state -q .state)" = MERGED ] || { echo "unione fallita:"; tail -n 3 "$FUB_LOG/unisci-$n.log"; exit 1; }
 echo "unita #$n ($ramo, ${sha:0:9})"
-issue=${ISSUE:-${FUB_ISSUE_AREE:-}}
-riga=${2:-}
-[ -z "$riga" ] && [ -n "$issue" ] && gh issue view "$issue" --json body -q .body | grep -qF -- "⏳ \`$ramo\`" && riga="⏳ \`$ramo\`"
-if [ -n "$riga" ] && [ -n "$issue" ]; then
-  f=$FUB_LOG/issue-$issue.md; gh issue view "$issue" --json body -q .body > "$f"
-  python3 - "$f" "$riga" <<'PY' && gh api -X PATCH "repos/{owner}/{repo}/issues/$issue" -F body=@"$f" -q .number > /dev/null
-import sys
-p, t = sys.argv[1:]
-s = open(p).read().split('\n')
-hit = [i for i, l in enumerate(s) if l.startswith('- [ ]') and t in l]
-# Il segno del ramo (area.sh) può stare su più aree chiuse dalla stessa PR.
-if not hit or (len(hit) > 1 and not t.startswith('⏳')):
-    print(f"riga dell'issue: {len(hit)} corrispondenze, niente spunta"); sys.exit(1)
-for i in hit:
-    s[i] = s[i].replace('- [ ]', '- [x]', 1)
-    print('spuntata:', s[i][:80])
-open(p, 'w').write('\n'.join(s))
-PY
+segno=$FUB_STATO/aree/${ramo//\//__}
+if [ -f "$segno" ] || [ -n "${2:-}" ]; then
+  git fetch -q origin main
+  { cat "$segno" 2>/dev/null; [ -n "${2:-}" ] && echo "$2"; } | while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    if git show origin/main:docs/TODO.md 2>/dev/null | grep -qF -- "$r"; then
+      echo "riga ancora in docs/TODO.md, toglila nella prossima PR: ${r:0:100}"
+    else echo "fuori dall'elenco: ${r:0:100}"; fi
+  done
+  rm -f "$segno"
 fi
 wt=$(worktree_di "$ramo")
 [ -n "$wt" ] && { rm -f "$wt/apps/client/node_modules"; git worktree remove "$wt" 2>&1 | tail -n 1; }
