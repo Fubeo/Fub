@@ -71,7 +71,12 @@ impl Vault {
         }
     }
 
-    fn write(&self, name: &str, base: &Revision, package: &[u8]) -> Result<Revision, PackageFailure> {
+    fn write(
+        &self,
+        name: &str,
+        base: &Revision,
+        package: &[u8],
+    ) -> Result<Revision, PackageFailure> {
         let header = DocumentWriteHeader {
             id: name.into(),
             base: base.0.clone(),
@@ -105,9 +110,12 @@ fn docx(paragraphs: &[&str]) -> Vec<u8> {
 /// Il pacchetto `bytes` con questi paragrafi al posto dei suoi: ciò che il
 /// worker manda dopo una modifica del testo, scritto dal codec.
 fn with_paragraphs(bytes: &[u8], paragraphs: &[&str]) -> Vec<u8> {
-    let mut projection =
-        Projection::from_json(&fub_format_rich::open(Codec::Docx, bytes).unwrap().projection)
-            .unwrap();
+    let mut projection = Projection::from_json(
+        &fub_format_rich::open(Codec::Docx, bytes)
+            .unwrap()
+            .projection,
+    )
+    .unwrap();
     projection.blocks = paragraphs.iter().map(|text| paragraph(text)).collect();
     match fub_format_rich::save(Codec::Docx, bytes, &projection.to_json().unwrap()).unwrap() {
         fub_format_rich::Saved::Bytes(bytes) => bytes,
@@ -144,9 +152,12 @@ fn paragraph(text: &str) -> Block {
 
 /// Il testo dei paragrafi del corpo di un `.docx`.
 fn texts(bytes: &[u8]) -> Vec<String> {
-    let projection =
-        Projection::from_json(&fub_format_rich::open(Codec::Docx, bytes).unwrap().projection)
-            .unwrap();
+    let projection = Projection::from_json(
+        &fub_format_rich::open(Codec::Docx, bytes)
+            .unwrap()
+            .projection,
+    )
+    .unwrap();
     projection
         .blocks
         .iter()
@@ -223,7 +234,11 @@ fn un_documento_che_non_è_di_videoscrittura_si_legge_come_sempre() {
     assert_eq!(text, "# Nota\n");
     let error = vault
         .host
-        .read_document_package(None, &DocId::new("Nota.md"), &Revision::of_bytes(b"# Nota\n"))
+        .read_document_package(
+            None,
+            &DocId::new("Nota.md"),
+            &Revision::of_bytes(b"# Nota\n"),
+        )
         .unwrap_err();
     assert!(
         matches!(error, PackageFailure::Host(PluginError::BadArgs(_))),
@@ -243,7 +258,10 @@ fn scrivere_il_pacchetto_salva_e_lascia_le_altre_parti_come_erano() {
     assert_ne!(written, revision);
     assert_eq!(texts(&after), ["Cara Anna,", "ti scrivo da Roma."]);
     // Gli stili non sono stati toccati: restano i byte del file.
-    assert_eq!(part(&after, "word/styles.xml"), part(&before, "word/styles.xml"));
+    assert_eq!(
+        part(&after, "word/styles.xml"),
+        part(&before, "word/styles.xml")
+    );
     // La rilettura dà la revisione nuova, e la stessa riscrittura non scrive.
     let (again, _) = vault.meta("Lettera.docx");
     assert_eq!(again, written);
@@ -402,9 +420,6 @@ fn una_cartella_in_sola_lettura_lascia_il_file_com_era() {
     std::fs::set_permissions(root, std::fs::Permissions::from_mode(0o555)).unwrap();
     let result = vault.write("Lettera.docx", &revision, &package);
     std::fs::set_permissions(root, writable).unwrap();
-    assert!(
-        matches!(result, Err(PackageFailure::Host(_))),
-        "{result:?}"
-    );
+    assert!(matches!(result, Err(PackageFailure::Host(_))), "{result:?}");
     assert_eq!(vault.on_disk("Lettera.docx"), before);
 }

@@ -1,6 +1,7 @@
 //! Comandi IPC dei documenti: lettura, scrittura, bozze e chiusura.
 
 use super::*;
+use fub_abi::text::{Arg, Text};
 
 // `list_documents` **non è più un comando** (§14.4). Era l'ultimo dato che la
 // shell chiedeva fuori da `IndexQuery`, e la finestra che il contratto ha dal
@@ -84,9 +85,10 @@ pub(crate) async fn read_document(
         None => {}
         Some("package") => return read_preferring_package(app, id, vault, key).await,
         Some(other) => {
-            return Err(PluginError::BadArgs(
-                format!("read_document: `prefer` is `package` or absent, not `{other}`").into(),
-            ))
+            return Err(PluginError::BadArgs(Text::message(
+                "host.document.bad_prefer",
+                vec![Arg::text("value", other)],
+            )))
         }
     }
     off_main(app, move |host| {

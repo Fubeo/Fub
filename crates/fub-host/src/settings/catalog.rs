@@ -770,7 +770,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
     it = super::catalog_chrome::chrome_it(it);
     it = super::catalog_legato::legato_it(super::catalog_math::editor_math_it(it));
     it = super::catalog_tree::tree_it(it);
-    it = super::catalog_diagnostica::diagnostica_it(it);
+    it = super::catalog_documenti::documenti_it(super::catalog_diagnostica::diagnostica_it(it));
     it = super::subgroups::subgroups_it(it);
 
     let mut en = StringCatalog::new("en")
@@ -1490,7 +1490,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
     en = super::catalog_chrome::chrome_en(en);
     en = super::catalog_legato::legato_en(super::catalog_math::editor_math_en(en));
     en = super::catalog_tree::tree_en(en);
-    en = super::catalog_diagnostica::diagnostica_en(en);
+    en = super::catalog_documenti::documenti_en(super::catalog_diagnostica::diagnostica_en(en));
     en = super::subgroups::subgroups_en(en);
 
     // `trash.os` legge il campo «Documento» anche scritto per nome.

@@ -2,6 +2,7 @@
 //! worker del motore dei documenti legge e scrive, con i controlli dell'host.
 
 use super::*;
+use fub_abi::text::{Arg, Text};
 
 use fub_host::document_package::{
     DocumentPackageError, DocumentWriteHeader, PackageFailure, DOCUMENT_WRITE_HEADER,
@@ -70,30 +71,37 @@ pub(crate) async fn write_document_package(
 fn document_write_header(
     headers: &tauri::http::HeaderMap,
 ) -> Result<DocumentWriteHeader, PluginError> {
-    let bad = |why: &str| {
-        PluginError::BadArgs(
-            format!("write_document_package: the `{DOCUMENT_WRITE_HEADER}` header {why}").into(),
-        )
+    let bad = |key: &str, mut args: Vec<Arg>| {
+        args.insert(0, Arg::text("header", DOCUMENT_WRITE_HEADER));
+        PluginError::BadArgs(Text::message(key, args))
     };
     let raw = headers
         .get(DOCUMENT_WRITE_HEADER)
         .and_then(|value| value.to_str().ok())
-        .ok_or_else(|| bad("is missing"))?;
+        .ok_or_else(|| bad("host.document.write_header_missing", vec![]))?;
     if raw.len() > DOCUMENT_WRITE_HEADER_MAX_BYTES {
-        return Err(bad(&format!(
-            "exceeds {DOCUMENT_WRITE_HEADER_MAX_BYTES} bytes"
-        )));
+        let max = i64::try_from(DOCUMENT_WRITE_HEADER_MAX_BYTES).unwrap_or(i64::MAX);
+        return Err(bad(
+            "host.document.write_header_too_long",
+            vec![Arg::int("max", max)],
+        ));
     }
     let json = crate::resources::percent_decode_strict(raw)
-        .map_err(|_| bad("is not percent-encoded UTF-8"))?;
-    DocumentWriteHeader::parse_json(&json).map_err(|_| bad("is not a valid write header"))
+        .map_err(|_| bad("host.document.write_header_encoding", vec![]))?;
+    DocumentWriteHeader::parse_json(&json)
+        .map_err(|_| bad("host.document.write_header_shape", vec![]))
 }
 
 /// Una revisione dal filo: le cifre decimali di un `u64`.
 fn revision_of(raw: &str) -> Result<Revision, PluginError> {
     raw.parse::<u64>()
         .map(|_| Revision::new(raw.to_owned()))
-        .map_err(|_| PluginError::BadArgs(format!("`{raw}` is not a revision").into()))
+        .map_err(|_| {
+            PluginError::BadArgs(Text::message(
+                "host.document.bad_revision",
+                vec![Arg::text("value", raw)],
+            ))
+        })
 }
 
 /// Un errore dell'host nella lingua del vault, come [`for_the_shell`]; gli
@@ -150,14 +158,14 @@ mod tests {
 
     #[test]
     fn a_header_missing_long_broken_or_misshapen_is_bad_args() {
-        assert!(refused(&tauri::http::HeaderMap::new()).contains("is missing"));
+        assert!(refused(&tauri::http::HeaderMap::new()).contains("write_header_missing"));
         let long = format!(
             r#"{{"id":"{}","base":"1","create":false}}"#,
             "a".repeat(20_000)
         );
-        assert!(refused(&headers(&long)).contains("exceeds"));
-        assert!(refused(&verbatim("%7")).contains("percent"));
-        assert!(refused(&verbatim("%FF%FE")).contains("percent"));
+        assert!(refused(&headers(&long)).contains("write_header_too_long"));
+        assert!(refused(&verbatim("%7")).contains("write_header_encoding"));
+        assert!(refused(&verbatim("%FF%FE")).contains("write_header_encoding"));
         for misshapen in [
             "not json",
             r#"{"id":"a.docx","base":"uno","create":false}"#,
@@ -165,7 +173,7 @@ mod tests {
             r#"{"id":"a.docx","base":"1","create":false,"force":true}"#,
         ] {
             assert!(
-                refused(&headers(misshapen)).contains("not a valid write header"),
+                refused(&headers(misshapen)).contains("write_header_shape"),
                 "{misshapen}"
             );
         }
