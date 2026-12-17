@@ -73,8 +73,9 @@ tools does the same steps by hand.
    test expectation changed only to pass; `fub corpo <pr> <file>` updates it.
 8. **Read and approve at once:** `fub leggi` on the final diff, then
    `fub approva <pr | branch>` when sending, not after CI: the guard merges
-   when the full CI is green and checks that the line left the list. A plan's
-   `Stato:` line changes in the PR that closes the task. Next area at once.
+   when the full CI is green and checks that the line left the list; a plan
+   task's `- T<n> · …` line leaving it marks its `Stato:` done on the plan's
+   branch (pieces such as `T21c`: by hand). Next area at once.
 9. **A UI area's closing PR:** `fub approva --app-vera` waits for the real
    Debian app test, once per area: look at every changed photo (before | after
    | difference) and every worse number; an unintended change is a defect. The
