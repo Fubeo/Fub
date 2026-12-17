@@ -4,9 +4,14 @@
 
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
 - CI: una PR che cambia solo `docs/TODO.md` salta le parti del codice, come quelle dei soli strumenti
+- CI su Windows: i test del workspace si compilano una volta in un job e le tre parti li eseguono soltanto (33 min ciascuna in mediana, il passo più lungo della CI)
+- Catene di PR: le PR sopra si allineano solo quando quella sotto è verde o unita (25 corse annullate in un giorno nella catena dell'editor dei documenti)
+- Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
 - Riverificare la tabella delle fasi dello [stato del progetto](project/status.md), ferma al 10 novembre, e portare qui le fasi ancora aperte
 - Riverificare sul codice di `main` i difetti del collaudo elencati sotto e togliere quelli già corretti
 - Riverificare sui nuovi editor i difetti del collaudo del 10 novembre su documenti, fogli, PDF e disegni (aree 8–11 del rapporto)
+- Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
+- Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
