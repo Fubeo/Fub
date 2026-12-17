@@ -118,7 +118,7 @@ async function parts(bytes: Uint8Array): Promise<Map<string, ZipEntry>> {
 }
 
 describe("la sessione del pacchetto col motore vero", () => {
-  it("scrive «ciao» in fondo al primo paragrafo, salva, e riapre la lettera con le parti intatte", async () => {
+  it("scrive «ciao» in fondo al primo paragrafo, salva, e riapre la lettera senza perdere parti", async () => {
     const { sessions, file, closing } = host();
     const id = "Lettere/Lettera.docx";
     const lease = sessions.acquire(id);
@@ -158,16 +158,17 @@ describe("la sessione del pacchetto col motore vero", () => {
     await goneAgain;
     expect(file.writes).toBe(1);
 
-    // Nessuna parte si perde, e quelle che la scrittura non tocca restano byte
-    // per byte quelle di prima. Il motore aggiunge le parti che Word scrive
-    // sempre (la tabella dei caratteri, il tema, gli id dei commenti).
+    // Nessuna parte del file si perde nel pacchetto che la sessione manda a
+    // scrivere. Non è il file byte per byte: il motore riscrive quasi ogni
+    // parte XML e aggiunge quelle che Word scrive sempre (la tabella dei
+    // caratteri, il tema, gli id dei commenti). Le parti che la modifica non
+    // tocca le rimette com'erano l'innesto dell'host alla scrittura
+    // (`save_package`, ADR 0255), che qui l'host finto non fa: lo provano
+    // `crates/fub-format-rich/tests/{graft,innesto_storie,preservation}.rs`
+    // col pacchetto scritto da WordCraft come nel worker.
     const before = await parts(lettera);
     const after = await parts(file.bytes);
     expect([...before.keys()].filter((name) => !after.has(name))).toEqual([]);
-    const changed = [...before].filter(([name, entry]) => after.get(name)?.crc !== entry.crc).map(([name]) => name);
-    expect(changed).toContain("word/document.xml");
-    for (const kept of ["word/media/barche.png", "word/styles.xml", "word/numbering.xml", "word/footnotes.xml", "word/comments.xml", "word/header1.xml", "word/footer1.xml"]) {
-      expect(changed, kept).not.toContain(kept);
-    }
+    expect(after.get("word/media/barche.png")?.crc).toBe(before.get("word/media/barche.png")?.crc);
   });
 });

@@ -232,5 +232,7 @@ shell vede un documento solo.
 
 La prova col motore vero (`sessione.motore.test.ts`, con `FUB_DOCX_WASM=1`)
 scrive nella lettera del banco, salva, la riapre dai byte salvati e controlla
-che le parti non toccate (immagine, stili, note, intestazioni) restino byte
-per byte quelle di prima.
+che nessuna parte si perda. Il pacchetto che la sessione manda non è il file
+byte per byte (il motore riscrive le parti XML): le parti che la modifica non
+tocca le rimette com'erano l'innesto dell'host alla scrittura
+(`save_package`, ADR 0255), provato in `crates/fub-format-rich/tests/`.
