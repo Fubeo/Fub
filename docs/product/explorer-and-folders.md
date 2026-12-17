@@ -84,7 +84,11 @@ seguono il path nuovo. Alla fine un avviso solo dice quante sono arrivate. Una
 nota che non si può spostare (la destinazione ha già una nota con quel nome,
 per esempio) resta dov'era, intera, e non ferma le altre: lo stesso avviso la
 nomina col motivo («59 note su 60 spostate in Clienti. Restano dove sono:
-Cliente 07.md: esiste già qualcosa con lo stesso nome»).
+Cliente 07.md: esiste già qualcosa con lo stesso nome»). Una nota che non
+c'è più quando il comando arriva (una scelta vecchia) è fra quelle che restano:
+non si conta, e l'annullamento non tocca la nota che ha già quel nome nella
+cartella di arrivo. Nel dubbio, se il disco non si lascia leggere, una nota
+non si conta come spostata, e il comando va avanti con le altre.
 Dal menu contestuale un allegato si rinomina, conservando l'estensione, e si
 cestina come una nota: il kernel lo toglie dall'anagrafe con `EntryRemoved` e
 il ripristino lo rimette dov'era, byte per byte.
