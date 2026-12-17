@@ -34,6 +34,22 @@ interface OpenNoteState {
 
 const OPEN_NOTES = new WeakMap<PdfViewState, OpenNoteState>();
 
+/// Il testo e il colore scritti in un foglietto che il file non ha preso (il
+/// PDF bloccato dal guscio, o una scrittura rifiutata): restano qui, per
+/// vista e per segno, finché un salvataggio riesce. Così chiudere un
+/// foglietto durante un blocco non butta quello che si è scritto.
+interface NoteDraft {
+  readonly text: string;
+  readonly color: PdfNoteColorIt;
+}
+const NOTE_DRAFTS = new WeakMap<PdfViewState, Map<string, NoteDraft>>();
+
+function keepDraft(state: PdfViewState, id: string, draft: NoteDraft): void {
+  let drafts = NOTE_DRAFTS.get(state);
+  if (!drafts) NOTE_DRAFTS.set(state, (drafts = new Map()));
+  drafts.set(id, draft);
+}
+
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -95,10 +111,22 @@ export function closeNote(state: PdfViewState, skipSave = false): void {
     void state.annotations.retract(open.page1Based, open.id);
     return;
   }
+  // Un foglietto in sola lettura non ha cambiato niente: la bozza, se c'è, resta.
+  if (!open.textarea) return;
   if (nextText !== open.initialText || open.color !== open.initialColor) {
-    void state.annotations.set(open.page1Based, [
-      { id: open.id, patch: { text: nextText, c: open.color } },
-    ]);
+    const draft: NoteDraft = { text: nextText, color: open.color };
+    // Col PDF bloccato la scrittura sarebbe rifiutata: il testo resta da parte.
+    if (!state.annotations.store.writable()) {
+      keepDraft(state, open.id, draft);
+      return;
+    }
+    NOTE_DRAFTS.get(state)?.delete(open.id);
+    const { page1Based, id } = open;
+    void state.annotations.set(page1Based, [{ id, patch: { text: nextText, c: open.color } }]).then((saved) => {
+      if (!saved) keepDraft(state, id, draft);
+    });
+  } else {
+    NOTE_DRAFTS.get(state)?.delete(open.id);
   }
 }
 
@@ -109,8 +137,12 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
   if (!mark) return;
 
   const edit = state.mode === "edit" && (store?.writable() ?? false);
-  const color = (mark.c as PdfNoteColorIt) || "giallo";
+  const storedColor = (mark.c as PdfNoteColorIt) || "giallo";
   const initialText = mark.text ?? "";
+  // Un testo scritto e non ancora preso dal file riparte da dov'era.
+  const draft = NOTE_DRAFTS.get(state)?.get(id);
+  const color = draft?.color ?? storedColor;
+  const shownText = draft?.text ?? initialText;
 
   const el = document.createElement("div");
   el.className = "pdk-note";
@@ -125,8 +157,9 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
   pageSpan.textContent = t("pen_case.note.page", { n: page1Based });
   header.append(pageSpan);
 
+  let delBtn: HTMLButtonElement | null = null;
   if (edit) {
-    const delBtn = document.createElement("button");
+    delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "pdk-nb";
     delBtn.dataset.pdkNote = "del";
@@ -134,6 +167,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     const trash = iconEl("trash");
     if (trash) delBtn.append(trash);
     delBtn.addEventListener("click", () => {
+      NOTE_DRAFTS.get(state)?.delete(id);
       closeNote(state, true);
       void state.annotations?.del(page1Based, new Set([id]));
       state.els.scroll.focus({ preventScroll: true });
@@ -162,7 +196,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     textarea.placeholder = t("pen_case.note.placeholder");
     textarea.setAttribute("aria-label", t("pen_case.note.text_label"));
     textarea.spellcheck = false;
-    textarea.value = initialText;
+    textarea.value = shownText;
     el.append(textarea);
     // Cresce col testo fino a 260 px, poi scorre (come il simulatore).
     const area = textarea;
@@ -206,8 +240,8 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     el.append(footer);
   } else {
     const body = document.createElement("div");
-    body.className = initialText ? "pdk-nt" : "pdk-nt none";
-    body.textContent = initialText || t("pen_case.note.empty");
+    body.className = shownText ? "pdk-nt" : "pdk-nt none";
+    body.textContent = shownText || t("pen_case.note.empty");
     el.append(body);
   }
 
@@ -230,9 +264,21 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
   };
   state.els.scroll.addEventListener("scroll", onScroll, { passive: true });
 
+  // Un blocco arrivato a foglietto aperto lo rende di sola lettura senza
+  // toglierne il testo; lo sblocco lo rende di nuovo scrivibile.
+  const lockable: HTMLButtonElement[] = [...el.querySelectorAll<HTMLButtonElement>(".pdk-nc")];
+  if (delBtn) lockable.push(delBtn);
+  const applyLock = (): void => {
+    if (!textarea) return;
+    const readOnly = !(state.annotations?.store.writable() ?? false);
+    if (textarea.readOnly === readOnly) return;
+    textarea.readOnly = readOnly;
+    for (const btn of lockable) btn.disabled = readOnly;
+  };
   const stopAnn = state.onEvent("ann", () => {
     const stillThere = state.annotations?.store.items(page1Based).some((m) => m.id === id) ?? false;
     if (!stillThere) closeNote(state, true);
+    else applyLock();
   });
 
   const open: OpenNoteState = {
@@ -241,7 +287,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     id,
     fresh,
     initialText,
-    initialColor: color,
+    initialColor: storedColor,
     color,
     textarea,
     stop: () => {

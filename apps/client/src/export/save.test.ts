@@ -76,8 +76,8 @@ function harness(options: {
   return { deps, asked, calls, notices, reveal, withdrawn, tellers, remembered };
 }
 
-const ok = (value: unknown): JobEnd => ({ ok: true, cancelled: false, reason: "", value });
-const failed = (reason: string): JobEnd => ({ ok: false, cancelled: false, reason, value: null });
+const ok = (): JobEnd => ({ ok: true, cancelled: false, reason: "" });
+const failed = (reason: string): JobEnd => ({ ok: false, cancelled: false, reason });
 
 describe("il nome del file", () => {
   it("toglie gli spazi ai bordi e mette .pdf una volta sola", () => {
@@ -116,7 +116,7 @@ describe("Esporta scrive il PDF nel vault", () => {
     expect(h.remembered.folder).toBe("Libri");
     // La fine del lavoro: il file c'è, e si può mostrare o aprire.
     expect(h.withdrawn).not.toHaveBeenCalled();
-    const told = h.tellers.get("7")!(ok({ path: "Libri/Dune.pdf" })) as JobNotice;
+    const told = h.tellers.get("7")!(ok()) as JobNotice;
     expect(h.withdrawn, "«Fub scrive…» se ne va con la fine").toHaveBeenCalledOnce();
     expect(told.text).toBe("PDF salvato in «Libri/Dune.pdf»");
     expect(told.actions?.map((a) => a.label)).toEqual(["Mostra nella cartella", "Apri"]);
@@ -130,7 +130,7 @@ describe("Esporta scrive il PDF nel vault", () => {
     try {
       const h = harness({ answers: [{ folder: "Libri", name: "Dune.pdf" }], outcomes: [queued("7", "Libri/Dune.pdf")] });
       await savePdf(vi.fn(async () => WRITTEN), h.deps);
-      const told = h.tellers.get("7")!(ok({ path: "Libri/Dune.pdf" })) as JobNotice;
+      const told = h.tellers.get("7")!(ok()) as JobNotice;
       expect(told.actions?.map((a) => a.label)).toEqual(["Apri"]);
       told.actions![0]!.run();
       expect(h.reveal).toHaveBeenCalledWith("Libri/Dune.pdf", true);
@@ -198,7 +198,7 @@ describe("Esporta scrive il PDF nel vault", () => {
     expect(told.text).toBe("Il PDF «Uscite/Dune.pdf» non è stato scritto: Spazio su disco esaurito");
     expect(told.actions).toBeUndefined();
     // Annullato dal centro attività: resta l'avviso generico.
-    expect(h.tellers.get("10")!({ ok: false, cancelled: true, reason: "", value: null })).toBeNull();
+    expect(h.tellers.get("10")!({ ok: false, cancelled: true, reason: "" })).toBeNull();
   });
 
   it("un comando che non parte lo dice col suo motivo", async () => {
