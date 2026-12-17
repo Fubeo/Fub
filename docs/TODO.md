@@ -25,6 +25,7 @@
 - Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
 - Grafo: dopo tanti file creati fuori da Fub (un lotto) il pulsante «aggiorna» non compare, e si chiama «Riprova»
 - Riaprire Fub mentre l'istanza appena chiusa sta ancora chiudendo un vault grande dà «un altro processo sta scrivendo»: aspettare che lo lasci
+- Barra dell'indicizzazione nella striscia di stato, come Obsidian: quante note mancano, sia all'apertura (job vault.index) sia mentre entrano file creati fuori da Fub; oggi c'è solo la scritta «Indicizzazione in corso» senza avanzamento
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
