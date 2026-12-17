@@ -3372,3 +3372,32 @@ La più recente in cima: data · piano · decisione · perché.
   su un altro documento. Un'eccezione del modulo durante una chiamata è
   `trap` per sempre per quell'istanza: con `panic=abort` lo stato del motore
   non è più affidabile.
+- **2026-12-17, T19: due rami.** Il pittore (`paint/`) non dipende dal
+  protocollo del worker, il mediatore dei caratteri sì (`broker.ts` chiede
+  le facce al worker e rifà l'impaginazione): il pittore va da solo, i
+  caratteri in un secondo ramo sopra T17. Il pittore riceve da chi lo monta
+  (T21) il nome di una faccia, lo stato di un'immagine e le scritte: non
+  conosce il worker né l'i18n.
+- **2026-12-17, T19: il testo dei gruppi nel ponte.** WordCraft dà a ogni
+  lettera di un gruppo lo stesso intervallo di testo: il ponte scriveva il
+  testo del gruppo a ogni lettera, e il pittore avrebbe dipinto due volte una
+  legatura («fi») e l'accento a parte di una lettera. Il ponte ora scrive il
+  testo alla prima lettera del gruppo e vuoto alle altre; una lettera senza
+  intervallo si conta in `skip`.
+- **2026-12-17, T19: la penna dell'inchiostro.** La lista dà i punti, la
+  larghezza, il colore e l'opacità del tratto, non la penna: un tratto pieno
+  si ridisegna col Pennarello (larghezza costante), uno velato con
+  l'Evidenziatore, che si fonde con la carta come nelle altre superfici.
+- **2026-12-17, T19: grassetto e corsivo finti come il motore.** Il ripasso
+  del grassetto è 0,03 della misura (`wordart.rs`, `embolden`), il corsivo
+  un'inclinazione di 0,21: la faccia si chiede col peso e lo stile che il
+  motore ha usato davvero (`w`, `i` della voce), così un grassetto finto non
+  diventa anche un grassetto del browser.
+- **2026-12-17, T19: la memoria delle tele.** 64 MiB come nel piano, ma
+  almeno due schermi pieni alla densità della finestra: su uno schermo 6K i
+  tasselli visibili passano i 64 MiB, e la cache lascerebbe tasselli appena
+  dipinti.
+- **2026-12-17, T19: da dove vengono i byte delle immagini.** Il pittore li
+  chiede a una funzione che gli dà chi lo monta (T21): dal pacchetto letto
+  dall'host o dal worker. La resa di TIFF, EMF e WMF arriva con T22; fino ad
+  allora quelle immagini sono la cornice «Immagine non mostrata».

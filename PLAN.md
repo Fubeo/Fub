@@ -514,7 +514,7 @@ Dal prototipo: nessuno
 Casi limite: un'intestazione condivisa fra due sezioni; una nota cancellata (il suo id sparisce dalle relazioni); un commento con risposte; uno stile nuovo con un id già usato; un pacchetto del worker con parti in più o in meno; un zip del worker malformato (`unreadable_package`); un SVG ostile (resvg senza accesso a file né rete; tetto di tempo); un documento di 256 MiB.
 Fatto quando: test di giro nuovi in `tests/graft.rs` per ogni parte nuova (intestazione, piè di pagina, note, commenti, stili: aperto → cambiata quella parte → `bytes_to_write` → riaperto → il cambio c'è, solo le parti toccate cambiano, il resto è uguale al byte; e un salvataggio senza cambi che riscrive il pacchetto uguale) e in `tests/preservation.rs` (ricaduta e blocco); un test sul PNG di ripiego; `cargo test -p fub-format-rich` verde; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] in PR — #768 (ramo `feat/innesto-esteso`): innesto delle storie e `save_package`; il PNG di ripiego resta a chi inserisce (Registro del 14/12 e del 17/12)
+Stato: [x] fatto — #768: innesto delle storie e `save_package`; il PNG di ripiego resta a chi inserisce (Registro del 14/12 e del 17/12)
 
 ## T15 · Il tema del foglio
 
@@ -613,7 +613,7 @@ Dal prototipo: `PLAN-ui/src/docx-paint.js` (dxPaint, dxLineText, dxItemPaint, dx
 Casi limite: un carattere che non arriva mai (si dipinge col ripiego del motore, nessuna attesa infinita); zoom 10% e 500%; schermo con densità 1, 1,5, 2; una pagina più grande del tetto (più tasselli); immagine rotta (cornice); 2000 tratti d'inchiostro su una pagina (`MAX_INK_PER_PAGE`); il tema scuro (la carta resta carta: la notte la decide T28).
 Fatto quando: test del pittore con una tela finta (ogni elemento della lista va nella chiamata giusta, nell'ordine), del broker (ordine documento → gemello → sistema, una sola nuova impaginazione) e di `faces.ts`; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [~] il nucleo è in `main` con #565; il resto da fare
+Stato: [~] in corso — il pittore (lettere, inchiostro, immagini, tasselli) nel ramo `feat/pittore-docx`; i caratteri (mediatore, sistema, byte delle facce) in un secondo ramo sopra T17 (Registro del 17/12)
 
 ## T20 · I documenti di prova e il finto host del banco
 
