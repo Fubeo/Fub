@@ -47,7 +47,7 @@ enum Catalog {
     /// Quello di tutto il processo, sulle cartelle del sistema e dell'utente.
     Process(&'static FontDb),
     /// Uno suo, su cartelle scelte (le prove).
-    Own(FontDb),
+    Own(Box<FontDb>),
 }
 
 /// I caratteri installati nel sistema, cercati per famiglia e stile.
@@ -71,7 +71,7 @@ impl SystemFonts {
 
     /// Soltanto le cartelle `dirs`, in un catalogo suo (le prove).
     pub fn in_dirs(dirs: Vec<PathBuf>) -> Self {
-        Self::with(Catalog::Own(FontDb::with_font_dirs(dirs)))
+        Self::with(Catalog::Own(Box::new(FontDb::with_font_dirs(dirs))))
     }
 
     fn with(catalog: Catalog) -> Self {
