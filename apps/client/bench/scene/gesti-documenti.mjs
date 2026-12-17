@@ -2,6 +2,29 @@
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
 import { chooseMode, openFromTree, openNote } from "./gesti-scrittura.mjs";
 
+/// Apre il documento `path` dall'albero nell'editor nuovo (`?documenti=
+/// wordcraft`, piano dell'editor Word) e aspetta che le pagine sullo schermo
+/// siano dipinte: il motore apre il pacchetto nel suo worker, la superficie
+/// toglie `data-loading` quando ha le misure, e ogni carta visibile riceve le
+/// sue tessere (`canvas.dx-tile`) appena arriva la sua lista di disegno.
+export async function openWordDocument(page, path = "Documenti/Lettera di prestito.docx") {
+  // Il primo avvio del motore compila il modulo (o lo legge già fatto, in CI:
+  // `FUB_PRECOMPILED_WASM`): si aspetta più dei 30 s di una scena.
+  await openFromTree(page, path, ".pane.focus .dx");
+  await page.waitForSelector(".pane.focus .dx:not([data-loading])", { timeout: 120_000 });
+  await page.waitForFunction(() => {
+    const scroll = document.querySelector(".pane.focus .dx-scroll");
+    if (!scroll) return false;
+    const view = scroll.getBoundingClientRect();
+    const shown = [...scroll.querySelectorAll(".dx-paper")].filter((paper) => {
+      const box = paper.getBoundingClientRect();
+      return box.bottom > view.top && box.top < view.bottom;
+    });
+    return shown.length > 0 && shown.every((paper) => paper.querySelector("canvas.dx-tile") !== null);
+  });
+  await page.evaluate(() => document.fonts.ready);
+}
+
 /// Apre le Impostazioni sulla pagina `id` (`panels/settings-layout.ts`): le
 /// righe stanno ciascuna nella sua pagina, e la prima che si apre è «Temi».
 export async function openSettingsPage(page, id) {

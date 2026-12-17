@@ -236,3 +236,13 @@ che nessuna parte si perda. Il pacchetto che la sessione manda non è il file
 byte per byte (il motore riscrive le parti XML): le parti che la modifica non
 tocca le rimette com'erano l'innesto dell'host alla scrittura
 (`save_package`, ADR 0255), provato in `crates/fub-format-rich/tests/`.
+
+Nel banco la lettera apre due scene, `documenti-lettera` (larga) e
+`documenti-lettera-stretta` (800 px), in `bench/scene/documenti/`: il gesto
+`openWordDocument` di `scene/gesti-documenti.mjs` la apre dall'albero con la
+bandiera accesa e aspetta che ogni carta sullo schermo abbia le sue tessere.
+Le foto, il contrasto e la tastiera le provano come le altre scene, e la
+mappa della conformità dei documenti confronta la carta su
+`documenti-lettera`. In CI il server di sviluppo del banco legge il motore
+già compilato (`FUB_PRECOMPILED_WASM`, vedi
+[la CI in breve](../development/testing-and-quality.md#la-ci-in-breve)).

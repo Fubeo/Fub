@@ -8,9 +8,11 @@
 // quando un modulo importa quello virtuale (il worker), e Vitest solo per le
 // prove col motore vero (`*.motore.test.ts`, con `FUB_DOCX_WASM=1`).
 // `.github/scripts/check-docx-wasm.mjs` compila con la stessa funzione, così
-// la CI prova lo stesso modulo che il client carica.
+// la CI prova lo stesso modulo che il client carica; con `--salva` lo lascia
+// anche, con la sua impronta, ai job dei banchi (`FUB_PRECOMPILED_WASM`, vedi
+// `rust-wasm.mjs`), che non lo compilano un'altra volta.
 
-import { buildRustWasm, rustWasmPlugin } from "./rust-wasm.mjs";
+import { buildRustWasm, rustWasmPlugin, savePrecompiled, sourcesDigest } from "./rust-wasm.mjs";
 
 /** @type {import("./rust-wasm.mjs").RustWasmSpec} */
 const SPEC = {
@@ -37,6 +39,22 @@ const SPEC = {
  */
 export function buildDocxWasm(options = {}) {
   return buildRustWasm(SPEC, options);
+}
+
+/**
+ * Scrive in `dir` il modulo compilato e la sua impronta, per chi lo legge con
+ * `FUB_PRECOMPILED_WASM`.
+ *
+ * @param {{ bytes: Buffer, hash: string }} built ciò che `buildDocxWasm` ha dato
+ * @param {string} dir la cartella
+ */
+export function saveDocxWasm(built, dir) {
+  return savePrecompiled(SPEC, built, dir);
+}
+
+/** L'impronta dei sorgenti del motore (`sourcesDigest`), senza compilare. */
+export function docxSourcesDigest() {
+  return sourcesDigest(SPEC);
 }
 
 /**

@@ -3,7 +3,6 @@
 ## In coda
 
 - Note, salvataggio con due riquadri: la bozza scritta prima del file non deve tornare al testo più vecchio del salvataggio quando due superfici tengono testo (`#draftBeforeWrite` in `state/document-session.ts`, segnalato da CodeRabbit sulla #554): provarlo con un test, poi correggerlo
-- Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
 - CI: una PR che cambia solo `docs/TODO.md` salta le parti del codice, come quelle dei soli strumenti
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
 - Catene di PR: le PR sopra si allineano solo quando quella sotto è verde o unita (25 corse annullate in un giorno nella catena dell'editor dei documenti)
