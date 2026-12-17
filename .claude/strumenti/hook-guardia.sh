@@ -20,7 +20,7 @@ in=$(cat)
 c=$(jq -r '.tool_input.command // ""' <<<"$in" 2>/dev/null)
 cd "$(jq -r '.cwd // "."' <<<"$in")" 2>/dev/null || true
 if grep -qE '(^|[;&|(]|[[:space:]])npm +(install|i|add)([[:space:]]|$)' <<<"$c"; then
-  echo "npm install riscrive il lockfile: usa npm ci (CLAUDE.md)." >&2; exit 2
+  echo "npm install riscrive il lockfile: usa npm ci (AGENTS.md)." >&2; exit 2
 fi
 if ! grep -q 'FUB_A_MANO=1' <<<"$c"; then
   a=""
@@ -46,7 +46,7 @@ while read -r f; do
   [ -f "$f" ] && testo+=$'\n'"$(head -c 200000 "$f")"
 done < <(grep -oE '(-F|--body-file|--file)[= ]+[^ ;&|"'\'']+' <<<"$c" | sed -E 's/^(-F|--body-file|--file)[= ]+//')
 if grep -qiE 'co-authored-by|claude-session|generated with \[?claude code|claude\.ai/code/session' <<<"$testo"; then
-  echo "Firma o trailer di agente in un commit, una PR, un'issue o un commento: vietati (CLAUDE.md). Toglili dal messaggio o dal file del corpo." >&2
+  echo "Firma o trailer di agente in un commit, una PR, un'issue o un commento: vietati (AGENTS.md). Toglili dal messaggio o dal file del corpo." >&2
   exit 2
 fi
 exit 0

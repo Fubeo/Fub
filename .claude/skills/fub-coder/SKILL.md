@@ -12,7 +12,7 @@ it, open its PR and get it merged once the full CI is green.
 
 The work is `$ARGUMENTS`: lines of [`docs/TODO.md`](../../../docs/TODO.md)
 (its «In coda» section by default), an issue, or a `PLAN.md` on a `piano/*`
-branch. `CLAUDE.md` and `CLAUDE_DEVICE.md` apply in full; subagents and other
+branch. `AGENTS.md` (through `CLAUDE.md`) and `CLAUDE_DEVICE.md` apply in full; subagents and other
 models only as [`decisioni.md`](../../../docs/project/decisioni.md) allows.
 
 Every procedural step below is a `fub <azione>` (the scripts of
@@ -26,7 +26,8 @@ tools does the same steps by hand.
 1. Nobody else on the same work: `ListAgents`, the worktrees, the open PRs.
    Never touch another session's worktree or branch.
 2. `fub stato` (the SessionStart hook prints its short form): pause, guard,
-   PRs, queue, worktrees, cluster, disk. Guard off while PRs are open or
+   PRs, queue, worktrees, cluster, disk; «ISTRUZIONI VECCHIE» goes to the
+   maintainer first. Guard off while PRs are open or
    queued → `fub custode`; then `fub sveglia` with `run_in_background`.
 3. With 3 branches in flight not yet approved (open non-draft PRs plus the
    queue, minus the approved ones; `FUB_MAX_AREE`), no new area: drain first
@@ -40,12 +41,12 @@ tools does the same steps by hand.
 2. **Verify** every claim of an audit, tester or issue in the code; a false or
    worthless one leaves the list with a sentence in the PR saying why.
 3. **Implement** in `fub nuovo <branch>` (fresh `origin/main`; never the main
-   checkout, which serves the live preview) and mark the line with
+   checkout, which follows `main`: Claude Code reads its instructions there) and mark the line with
    `fub area "<line text>" <branch>`, so the PR that finishes the work takes
    it off the list (the Stop hook blocks while a line of «In coda» has no
    branch): a failing test first, the fix in the owning layer, the
    canonical `docs/` page in the same branch.
-4. **UI:** the simulator's code is the source (`CLAUDE.md`, "Looking at the
+4. **UI:** the simulator's code is the source (`AGENTS.md`, "Looking at the
    UI"): compare by numbers (`cmp-area.mjs --diff`), keep the conformity map
    of `apps/client/bench/conformita/` green, each deliberate difference in its
    `eccezioni-*.json` with the reason
@@ -61,7 +62,9 @@ tools does the same steps by hand.
    the scenes the area touches; the full suites are CI's. Locally only 1–2
    quick test files, through `fub env`.
    **Push once per area**, when the branch is ready: a new push cancels the CI
-   running on the old one. Bring `main` in only on a conflict or before merging.
+   running on the old one (`fub invia` holds a push while that CI is still
+   green and sends it when the run ends; `SUBITO=1` for the fix of a red).
+   Bring `main` in only on a conflict or before merging.
 6. **Self-review** the diff against the closing gate; `fub statici` runs CI's
    light checks.
 7. **Send:** `fub invia <worktree> "<tipo(scope): frase>" [body.md "<title>"]`
@@ -132,5 +135,5 @@ weighed most.
 - Reports to the maintainer stay short: what changed for them, what needs
   their choice, the open PRs.
 - At the end: every line done or still listed, merged worktrees removed
-  (`fub pulisci --via`), the report in Italian per `CLAUDE.md` with the open
+  (`fub pulisci --via`), the report in Italian per `AGENTS.md` with the open
   PRs and what each waits for.

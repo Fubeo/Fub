@@ -79,19 +79,31 @@ whether each pair differs.
   same words inside a `grep` pattern or a string being written pass.
 - `stato.sh --breve` as a SessionStart hook: after a start or a compaction the
   agent sees pause, guard, PRs and worktrees with something to say, and the
-  list of `fub` actions, without asking.
+  list of `fub` actions, without asking, and «ISTRUZIONI VECCHIE» when the
+  main checkout's instructions differ from `main`.
+- `compatta.sh` as a PreCompact hook, wired straight from
+  `~/.cache/fub-strumenti/` (not a `hook-*` copy): its text tells the
+  compaction summary to keep the open work, the maintainer's standing
+  instructions and the refused commands, and to leave out what
+  `docs/TODO.md`, the PRs, git and the tools already hold. A short summary is
+  less context reread on every call.
 
 The project `.claude/settings.json` turns the harness attribution off
 (`attribution` with empty strings): no trailer or signature is ever proposed.
+It also denies the commands that are never allowed (installing npm packages
+outside `npm ci`, `git reset --hard`, `git clean`, a bare `git stash`, a force
+push, `gh pr merge --admin`), so the harness refuses them before any hook, and
+turns off the built-in git instructions and git snapshot
+(`includeGitInstructions`), which the repo's own rules replace.
 
 ## The scripts
 
 | Script | What it does |
 |---|---|
-| `stato.sh [--breve]` | Whole picture: pause, guard on or off and its last facts, PRs and queue, worktrees (unsaved, unpushed, merged), cluster busy or free, disk. Start of a session or after a compaction. `--breve`: restarts the guard if it is off; no cluster, only worktrees with something to say, and other sessions' clean `agent-*` worktrees as one count (the SessionStart hook). |
+| `stato.sh [--breve]` | Whole picture: pause, guard on or off and its last facts, PRs and queue, worktrees (unsaved, unpushed, merged), cluster busy or free, disk. Start of a session or after a compaction. `--breve`: restarts the guard if it is off; no cluster, only worktrees with something to say, and other sessions' clean `agent-*` worktrees as one count (the SessionStart hook). Also says when the main checkout's instructions differ from `main` and which sends wait for the end of a CI run. |
 | `nuovo.sh <branch> [dir]` | New worktree from fresh `origin/main`, no upstream, `node_modules` linked. Refuses an existing branch; during a pause, any new branch; and any new branch while `FUB_MAX_AREE` (3) are in flight and not yet approved (my open non-draft PRs plus the queue, minus those marked by `approva.sh`, which only wait for CI and the guard): few areas at a time finish sooner than many half-done ones fighting for CI and the cluster. `FORZA=1` for a fix that unblocks the others. `--apri <branch> [dir]` (`fub apri`): the worktree of a branch that already exists, here or only on origin (a PR to fix after its worktree was removed), with its upstream and `node_modules`; prints the path if it already has one. |
 | `statici.sh [worktree]` | CI's light Node checks (list read from `ci.yml`), in parallel, plus `rustfmt` on changed `.rs` outside `vendor/` (the copies keep the upstream layout; CI's `cargo fmt --all` skips them) and the theme check when the theme changed. Only reds. |
-| `invia.sh <wt> "<msg>" [body.md "<title>"]` | Commit and push with the repo's rules (message form, no trailers or signatures, no stray files, statics green); opens the PR below `FUB_MAX_PR`. When the push brings a new commit that touches the client, starts `prova.sh --relativi` on the cluster's light lane in background; the guard reports its outcome. With a PR body it also starts the per-PR checks the machine turns on (off by default, see `approva.sh`). |
+| `invia.sh <wt> "<msg>" [body.md "<title>"]` | Commit and push with the repo's rules (message form, no trailers or signatures, no stray files, statics green); opens the PR below `FUB_MAX_PR`. When the push brings a new commit that touches the client, starts `prova.sh --relativi` on the cluster's light lane in background; the guard reports its outcome. With a PR body it also starts the per-PR checks the machine turns on (off by default, see `approva.sh`). A push while the PR's CI is still running with no red job would cancel it: the changes stay staged and a detached copy of `invia.sh` commits and pushes them when the run ends (later sends join them); `SUBITO=1` pushes at once. `stato.sh` lists the deferred ones. |
 | `pr.sh` | One line per open PR: ok / pending / red counts, red names, draft, conflict, `PRONTA` when mine and all green, `LETTA` when approved, `aspetta #n` when it depends on another PR. |
 | `custode.sh [--prova]` | The guard, run in background (one per machine). Every 3 minutes, one GitHub call for all PRs; handles alone what has a sure rule (below); what needs judgement goes to the inbox (`casella.sh`) without waking the agent; it ends, waking the agent, only for the urgent (`main` red, disk, npm lock, main checkout stuck), and the urgent warnings of 10 minutes (`FUB_CUSTODE_RACCOLTA`) come out together. `--prova`: one round, prints what it would do. |
 | `casella.sh [--conta]` | The guard's inbox: the warnings that need judgement but can wait for the end of the agent's step (a real red with its error lines, a cluster test red, a real conflict, a green PR to read, the bot's photos). Prints them and moves them to `casella.letta`; `--conta` only counts. |
@@ -158,8 +170,9 @@ output already holds the red job's error lines or the photos to look at:
 - after merging a PR that changes `.claude/strumenti`, reinstalls the tools
   from `main` (the next start of the guard runs the new one);
 - with `FUB_SEGUI_MAIN=1`, fast-forwards the main checkout to `main` when it
-  is on `main` and has no tracked change (the 1432, CLAUDE.md, skills and
-  project settings are read from there), and warns when the npm lockfile
+  is on `main` and has no tracked change (Claude Code reads CLAUDE.md,
+  AGENTS.md, skills and project settings from there; the live preview has a
+  folder of its own), and warns when the npm lockfile
   changed;
 - deletes old photos and logs from `$FUB_LOG` when its disk runs low, and
   removes merged worktrees (`pulisci.sh --via`, at most hourly) when the
