@@ -48,6 +48,10 @@ piano nel suo `DECISIONS.md`.
   caratteri di WordCraft nell'host, che riconoscono nomi come «Calibri Light»
   e il testo delle immagini EMF e WMF. Il tetto poi torna a poter solo
   scendere. Dal 2026-12-17.
+- **Il telefono in pausa nella CI:** `mobile.yml` (l'APK Android e
+  l'emulatore) gira soltanto a mano e non salva cache, perché l'interfaccia
+  del telefono fatta finora non piace al manutentore, che la rifarà da capo;
+  le sue due cache occupavano 3,6 dei 10 GB del repository. Dal 2026-12-18.
 
 ## Piani e lavoro futuro
 

@@ -212,15 +212,15 @@ in [Frontend e IPC](frontend-and-ipc.md).
 ## L'APK di prova
 
 `.github/workflows/mobile.yml` costruisce il telefono, che il ciclo principale
-di CI non costruisce:
+di CI non costruisce. È in pausa ([decisioni](../project/decisioni.md)): gira
+soltanto a mano, senza cache salvate.
 
 - **Android:** aggiunge `staticlib` e `cdylib` a `crate-type` (sul desktop la
   libreria è soltanto `rlib`, e `Cargo.toml` spiega perché), genera il
   progetto con `cargo tauri android init --ci`, fonde e verifica i template
   nativi di `crates/fub-app/mobile/install-mobile.sh`, costruisce un APK di
   debug per `aarch64` e lo carica come artefatto `fub-android-debug`;
-- **Android nell'emulatore** (job `android-emulatore`, solo sulle PR pronte
-  e su `main`): costruisce lo stesso APK di debug per `x86_64`, accende KVM
+- **Android nell'emulatore** (job `android-emulatore`): costruisce lo stesso APK di debug per `x86_64`, accende KVM
   sul runner, crea con l'SDK del runner un AVD (API 34, `google_apis`,
   x86_64) e lo avvia senza finestra, fino a 5 minuti. Installa l'APK, apre
   `dev.fub.app/.MainActivity`, aspetta che la finestra di Fub sia in primo
