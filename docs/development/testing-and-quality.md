@@ -369,17 +369,7 @@ appena qualcuno inserisce un item nel mezzo.
   gli altri scenari insieme. Non gira su una PR in bozza, né su una pronta che non tocca
   ciò che finisce nell'app (`webview` del job `cosa cambia`).
 - La cache Rust salva solo da `main` (budget di 10 GB); gli altri job leggono
-  la test cache di Linux (`shared-key: test`) senza risalvarla.
-- Il motore dei documenti (`fub-docx-wasm`) si compila con cargo solo in
-  `invarianti`, che lo prova (`check-docx-wasm.mjs`) e lo mette in una cache
-  sua, con la chiave della versione di `rustc` e dell'impronta dei sorgenti
-  (`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`)
-  la leggono e passano il modulo al server di sviluppo con
-  `FUB_PRECOMPILED_WASM` ([`rust-wasm.mjs`](../../apps/client/build/rust-wasm.mjs)):
-  le scene dei documenti non aspettano cargo. Senza la chiave (un motore
-  cambiato) il job lo compila prima delle scene; un modulo che non viene dai
-  sorgenti di adesso è un errore, mai un ripiego. Per lo stesso motivo il
-  filtro `client` di `cosa cambia` comprende il motore.
+  la test cache di Linux (`shared-key: test`) senza risalvarla. Il motore dei documenti si compila una volta, in `invarianti`, e ha una cache sua ([le scene dei documenti](../architecture/documenti-nel-client.md#le-scene-del-banco)).
 - Il job supply chain scrive la SBOM Rust con `.github/scripts/sbom.mjs`, da
   `cargo metadata`, e fallisce se non corrisponde a `Cargo.lock`.
 - `motori-provenienza.yml` riscarica ogni copia di `vendor/` ogni settimana e

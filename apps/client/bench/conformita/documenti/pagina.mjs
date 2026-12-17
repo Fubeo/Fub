@@ -38,5 +38,18 @@ export const PEZZI = [
   { id: "pagina.margini", vista: "pagina-lettera", contesto: "documento", prototipo: `${P} .dx-guide`, app: `${A} .dx-guide`, proprieta: ["border-radius", "box-shadow", "opacity"] },
 ];
 
+/// La carta adattata al tema scuro: nel simulatore è accesa all'apertura
+/// (`adapt: true`, `dxTone`), nell'app la porta T28 (`night.ts`, la riga di
+/// `data-ink` e `data-paper` nella tabella del piano). Fino ad allora la carta
+/// resta bianca anche di notte.
+export const DA_COPRIRE = [
+  {
+    id: "pagina.carta",
+    proprieta: ["background", "box-shadow"],
+    stati: ["scuro-1280", "scuro-700"],
+    perche: "T28: la carta adattata al tema scuro (`night.ts` da `dxTone`), accesa all'apertura nel simulatore",
+  },
+];
+
 /// Lo zoom della carta lo misura l'area «viste».
 export const ANIMAZIONI = [];

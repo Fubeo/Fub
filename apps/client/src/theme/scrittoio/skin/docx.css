@@ -41,6 +41,8 @@
   top: calc(var(--t) * var(--u));
   height: calc(var(--h) * var(--u));
   border-radius: 2px;
+  /* Taglia le tessere del pittore sui suoi angoli: vedi `.dx-tile` qui sotto. */
+  overflow: hidden;
   background: var(--paper, #fff);
   box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 8px 22px -12px rgb(0 0 0 / 16%);
   transition: background 180ms var(--ease);
@@ -60,7 +62,9 @@
 }
 
 /* Le tessere del pittore (`paint/tiles.ts`) al posto della tela sola del
-   prototipo: si toccano, quindi niente angoli tondi fra l'una e l'altra. */
+   prototipo: si toccano, quindi niente angoli tondi fra l'una e l'altra. Gli
+   angoli da 2px della tela li dà la carta, che taglia le tessere
+   (`overflow: hidden`): l'aspetto è quello del prototipo. */
 .dx-paper > .dx-tile {
   border-radius: 0;
 }
