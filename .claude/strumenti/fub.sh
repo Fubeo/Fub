@@ -32,6 +32,8 @@ PR e CI
   unisci <pr> [riga]               unisce una PR pronta, spunta l'area       invece di gh pr merge
   coda [<ramo> "<titolo>" <corpo.md> | <ramo> --primo | <ramo> --via]
   dipende <pr> <da-pr>...          la PR aspetta che si uniscano altre
+  dipende <pr> --manutentore "<cosa>" | --deciso
+                                   la PR è ferma su una scelta del manutentore
 
 Le aree (l'issue delle aree)
   area                             le aree aperte senza ramo
