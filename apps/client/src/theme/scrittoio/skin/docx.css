@@ -59,6 +59,12 @@
   border-radius: inherit;
 }
 
+/* Le tessere del pittore (`paint/tiles.ts`) al posto della tela sola del
+   prototipo: si toccano, quindi niente angoli tondi fra l'una e l'altra. */
+.dx-paper > .dx-tile {
+  border-radius: 0;
+}
+
 .dx-guide {
   position: absolute;
   inset: calc(var(--mt) * var(--u)) calc(var(--mr) * var(--u)) calc(var(--mb) * var(--u)) calc(var(--ml) * var(--u));

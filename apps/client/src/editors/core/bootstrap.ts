@@ -1059,8 +1059,13 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
       formats: RICH_FORMATS,
       factory: {
         load: async () => {
-          const { mountRichSurface } = await import("../rich/surface");
-          return {
+          // L'editor nuovo (piano dell'editor Word, T21) c'è solo in sviluppo, con
+          // `?documenti=wordcraft`: la build vera non lo contiene e non compila il motore.
+          const [{ mountRichSurface }, documenti] = await Promise.all([
+            import("../rich/surface"),
+            import.meta.env.DEV ? import("./documenti-mount") : null,
+          ]);
+          const legacy: SurfaceFactory = {
             mount: (profile, context) => mountRichSurface(profile, context, {
               onChange: options.onChange,
               onSelectionChange: options.onSelectionChange,
@@ -1074,6 +1079,7 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
               },
             }),
           };
+          return documenti ? documenti.documentiFactory(legacy, { requestMode: options.requestMode, requestLook: options.requestLook }) : legacy;
         },
       },
     }),
