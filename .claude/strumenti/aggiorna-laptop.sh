@@ -39,7 +39,7 @@ esadecimale() { [[ $1 =~ ^[0-9a-f]{9}([0-9a-f]{31})?$ ]]; }
 if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--spegni" ]; then
   . "$(dirname "$(readlink -f "$0")")/comune.sh"; serve_cluster
   [ -n "${FUB_LAPTOP:-}" ] || { echo "nessun portatile in $FUB_CONF (FUB_LAPTOP)" >&2; exit 2; }
-  L=(ssh -o ConnectTimeout=15 -o BatchMode=yes "$FUB_LAPTOP")
+  L=(ssh -T -o ConnectTimeout=15 -o BatchMode=yes "$FUB_LAPTOP")
   case "$1" in
     --installa)
       # Il portatile raggiunge il cluster allo stesso indirizzo di questa
@@ -57,7 +57,7 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
       # Sul cluster: lo script che serve, poi la chiave con il comando forzato
       # (una riga sola: quella vecchia della stessa chiave si toglie).
       scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/.fub-servi-laptop.nuovo" || exit 1
-      ssh "$FUB_CLUSTER" "chmod +x ~/.local/bin/.fub-servi-laptop.nuovo && mv -f ~/.local/bin/.fub-servi-laptop.nuovo ~/.local/bin/fub-servi-laptop &&
+      ssh -T "$FUB_CLUSTER" "chmod +x ~/.local/bin/.fub-servi-laptop.nuovo && mv -f ~/.local/bin/.fub-servi-laptop.nuovo ~/.local/bin/fub-servi-laptop &&
         touch ~/.ssh/authorized_keys && grep -vF '$corpo' ~/.ssh/authorized_keys > ~/.ssh/.ak.nuovo;
         echo \"restrict,command=\\\"\$HOME/.local/bin/fub-servi-laptop --servi\\\" $pub\" >> ~/.ssh/.ak.nuovo &&
         chmod 600 ~/.ssh/.ak.nuovo && mv -f ~/.ssh/.ak.nuovo ~/.ssh/authorized_keys" || { echo "chiave non registrata sul cluster" >&2; exit 1; }
@@ -177,8 +177,10 @@ EOF
     exit 0
     ;;
   --mostra)
-    echo "installata sul portatile: $(command cat "$OPT/versione" 2>/dev/null | cut -c1-9 || echo nessuna)"
-    echo "~/.local/bin/fub -> $(readlink -f "$HOME/.local/bin/fub" 2>/dev/null)"
+    v=$(command cat "$OPT/versione" 2>/dev/null)
+    [ -n "$v" ] || v=nessuna
+    echo "installata sul portatile: ${v:0:9}"
+    [ -L "$HOME/.local/bin/fub" ] && echo "~/.local/bin/fub -> $(readlink -f "$HOME/.local/bin/fub")"
     systemctl --user list-timers fub-aggiorna.timer --no-pager 2>/dev/null | sed -n 2p
     [ -f "$REG" ] && tail -n 6 "$REG"
     exit 0
@@ -213,7 +215,11 @@ corto=${nuovo:0:9}
 p=$OPT/.fub-$corto.parziale
 rm -f "$p" "$p.zst"
 modo=differenza
-if ! { [ -f "$OPT/fub-$miacorto" ] && timeout 1800 "${S[@]}" binario "$miacorto" "$corto" > "$p.zst" \
+# Già scaricata a un giro di prima che non è arrivato in fondo (per esempio
+# per le librerie mancanti): non si riscarica.
+if [ -f "$OPT/fub-$corto" ] && [ "$(sha256sum "$OPT/fub-$corto" | cut -d' ' -f1)" = "$sha" ]; then
+  cp "$OPT/fub-$corto" "$p"; : > "$p.zst"; modo="già scaricata"
+elif ! { [ -f "$OPT/fub-$miacorto" ] && timeout 1800 "${S[@]}" binario "$miacorto" "$corto" > "$p.zst" \
        && zstd -q -d --long=31 --patch-from="$OPT/fub-$miacorto" "$p.zst" -o "$p"; }; then
   rm -f "$p" "$p.zst"; modo=intero
   timeout 3600 "${S[@]}" binario - "$corto" > "$p.zst" && zstd -q -d --long=27 "$p.zst" -o "$p" \
@@ -226,7 +232,10 @@ chmod 755 "$p" && mv -f "$p" "$OPT/fub-$corto" || { log "copia fallita"; exit 1;
 # Le librerie di sistema che l'app vuole (quelle del .deb: WebKitGTK e GTK).
 manca=$(ldd "$OPT/fub-$corto" 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ')
 if [ -n "$manca" ]; then
-  log "a $corto mancano librerie di sistema: $manca(sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0)"
+  # Detto una volta per versione, non a ogni giro.
+  riga="a $corto mancano librerie di sistema: $manca(sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0)"
+  tail -n 1 "$REG" 2>/dev/null | grep -qF -- "$riga" && exit 1
+  log "$riga"
   avvisa "Fub non aggiornato" "Mancano librerie di sistema: sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0"
   exit 1
 fi
