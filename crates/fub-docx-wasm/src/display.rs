@@ -258,6 +258,8 @@ mod tests {
     }
 
     #[test]
+    // Un intervallo solo, di proposito: la lettera dopo non ne ha.
+    #[allow(clippy::single_range_in_vec_init)]
     fn without_ranges_or_past_them_there_is_no_text() {
         assert_eq!(cluster_texts("ab", &[], 2), ["", ""]);
         assert_eq!(cluster_texts("ab", &[0..1], 2), ["a", ""]);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import fixture from "../../../__fixtures__/docx-display.json";
 import { isPageDisplay, type DisplayGlyphs, type PageDisplay } from "../engine/display";
 import { createFakeCanvas, fakePath } from "./fake-canvas";
@@ -142,5 +142,30 @@ describe("il pittore delle pagine (T19)", () => {
     expect(canvas.only("stroke")).toHaveLength(lines);
     expect(canvas.only("save")).toHaveLength(1);
     expect(canvas.only("restore")).toHaveLength(1);
+  });
+  it("con un ritaglio dipinge solo le voci che lo toccano; i tratti pieni dello stesso colore insieme", () => {
+    const combine = vi.fn((parts: readonly Path2D[]) => fakePath(`run${parts.length}`));
+    const base = env();
+    const canvas = createFakeCanvas();
+    const page: PageDisplay = {
+      w: 595,
+      h: 842,
+      skip: 0,
+      d: [
+        { k: "f", r: [0, 0, 10, 10], c: "#000001", a: 1 },
+        { k: "f", r: [500, 700, 10, 10], c: "#000002", a: 1 },
+        glyphs({ cl: [[20, 30, "Su"]] }),
+        glyphs({ cl: [[20, 800, "Giù"]] }),
+        { k: "i", p: [[1, 1], [2, 2]], w: 1, c: "#0000ff", a: 1 },
+        { k: "i", p: [[3, 3], [4, 4]], w: 1, c: "#0000ff", a: 1 },
+        { k: "i", p: [[5, 5], [6, 6]], w: 1, c: "#ff0000", a: 1 },
+        { k: "i", p: [[7, 7], [8, 8]], w: 1, c: "#ff0000", a: 0.4 },
+        { k: "i", p: [[500, 800], [510, 810]], w: 1, c: "#00ff00", a: 1 },
+      ],
+    };
+    paintPage(canvas.ctx, page, { ...base, ink: createInkPainter({ path: fakePath, combine }) }, [0, 0, 256, 256]);
+    expect(canvas.only("fillRect", "fillText", "fill")).toEqual(["fillRect(0,0,10,10)", 'fillText("Su",20,30)', "fill(path)", "fill(path)", "fill(path)"]);
+    expect(combine).toHaveBeenCalledTimes(1);
+    expect(canvas.only("fillStyle")).toEqual(['fillStyle="#000001"', 'fillStyle="#112233"', 'fillStyle="#0000ff"', 'fillStyle="#ff0000"', 'fillStyle="#ff0000"']);
   });
 });

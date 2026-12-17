@@ -58,13 +58,15 @@ describe("i tasselli delle pagine (T19)", () => {
     expect([last.width, last.height]).toEqual([1190 - 1024, 1684 - 1536]);
     expect(last.style.left).toBe("512px");
     expect(last.style.width).toBe(`${(1190 - 1024) / 2}px`);
-    const fake = canvases.get(last)!;
-    expect(fake.only("setTransform", "clearRect", "fillRect")).toEqual([
+    // L'ultimo tassello si pulisce e si mette al suo posto; il riempimento,
+    // in alto a sinistra, non lo tocca e lo dipinge solo il primo.
+    expect(canvases.get(last)!.only("setTransform", "clearRect", "fillRect")).toEqual([
       "setTransform(1,0,0,1,0,0)",
       `clearRect(0,0,${1190 - 1024},${1684 - 1536})`,
       "setTransform(2,0,0,2,-1024,-1536)",
-      "fillRect(10,10,100,20)",
     ]);
+    expect(canvases.get(tiles[0]!)!.only("setTransform", "fillRect")).toEqual(["setTransform(1,0,0,1,0,0)", "setTransform(2,0,0,2,0,0)", "fillRect(10,10,100,20)"]);
+    expect(tiles.filter((tile) => canvases.get(tile)!.only("fillRect").length > 0)).toHaveLength(1);
     expect(painter.paint(paper, A4, whole(1, 2))).toBe(0);
   });
 

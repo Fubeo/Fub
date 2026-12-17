@@ -49,7 +49,8 @@ export function sniffImage(bytes: Uint8Array): ImageFormat {
     return "wmf";
   }
   const head = new TextDecoder().decode(bytes.subarray(0, 512)).replace(/^﻿/, "").trimStart();
-  if (head.startsWith("<svg") || (head.startsWith("<?xml") && head.includes("<svg"))) return "svg";
+  // La radice `svg`, dopo il prologo, una dichiarazione o un commento.
+  if (/^<svg[\s/>]/.test(head) || (/^<[?!]/.test(head) && /<svg[\s/>]/.test(head))) return "svg";
   return "unknown";
 }
 

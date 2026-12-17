@@ -259,7 +259,8 @@ export function createPainter(options: PainterOptions): Painter {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, coord.width, coord.height);
     ctx.setTransform(scale, 0, 0, scale, -coord.x, -coord.y);
-    paintPage(ctx, page, options.env);
+    const cull = [coord.x / scale, coord.y / scale, (coord.x + coord.width) / scale, (coord.y + coord.height) / scale] as const;
+    paintPage(ctx, page, options.env, cull);
   };
 
   const forget = (paper: HTMLElement, state: PageTiles): void => {
