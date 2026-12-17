@@ -173,14 +173,18 @@ export function nameJob(id: string, name: () => string, tell?: JobTeller): void 
   redraw();
 }
 
-/// La fine di un lavoro, come la legge chi l'ha chiesto: riuscito o no, il
-/// motivo in una riga (vuoto se è riuscito) e ciò che il lavoro ha reso.
+/// La fine di un lavoro, come la legge chi l'ha chiesto: riuscito o no, e il
+/// motivo in una riga (vuoto se è riuscito).
+///
+/// Senza ciò che il lavoro ha reso: il centro ricorda le ultime fini per chi
+/// dà il nome dopo (`nameJob`), e il reso di un export sono i byte del file,
+/// fino a centinaia di MiB per sedici lavori. Chi ha bisogno del reso lo legge
+/// dal suo `job_done` (`exportArtifacts`, il controllo degli aggiornamenti).
 export interface JobEnd {
   readonly ok: boolean;
   /// Fermato perché lo si è chiesto: né riuscito né fallito.
   readonly cancelled: boolean;
   readonly reason: string;
-  readonly value: unknown;
 }
 
 /// L'avviso con cui chi ha chiesto un lavoro ne dice la fine: una frase sua
@@ -206,9 +210,9 @@ export function jobEndOf(notice: KernelNotice): JobEnd | null {
   if (notice.event.type !== "job_done") return null;
   const result = notice.event.result as { Ok?: unknown; Err?: unknown } | null;
   const error = result?.Err;
-  if (error === undefined) return { ok: true, cancelled: false, reason: "", value: result?.Ok ?? null };
+  if (error === undefined) return { ok: true, cancelled: false, reason: "" };
   const cancelled = asPluginError(error)?.kind === "cancelled";
-  return { ok: false, cancelled, reason: cancelled ? "" : describeOutcome(error), value: null };
+  return { ok: false, cancelled, reason: cancelled ? "" : describeOutcome(error) };
 }
 
 /// L'avviso di chi ha chiesto il lavoro, se c'è e se dice qualcosa: lo
