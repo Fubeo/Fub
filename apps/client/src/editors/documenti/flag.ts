@@ -33,5 +33,5 @@ export function editorDocumentiNuovo(
 export function packageFormatOf(id: string, enabled: boolean = editorDocumentiNuovo()): string | null {
   if (!enabled) return null;
   const name = (id.split("#")[0] ?? id).toLowerCase();
-  return /\.(docx|odt|rtf|doc)$/.exec(name)?.[1] ?? null;
+  return /\.(docx|odt|rtf|doc|dot)$/.exec(name)?.[1] ?? null;
 }

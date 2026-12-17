@@ -22,6 +22,7 @@ describe("la bandiera dell'editor nuovo dei documenti", () => {
     expect(packageFormatOf("Lettere/Lettera.DOCX", true)).toBe("docx");
     expect(packageFormatOf("Verbale.odt#pagina-2", true)).toBe("odt");
     expect(packageFormatOf("Vecchio.doc", true)).toBe("doc");
+    expect(packageFormatOf("Modello.dot", true)).toBe("dot");
     expect(packageFormatOf("Nota.md", true)).toBeNull();
     expect(packageFormatOf("docx", true)).toBeNull();
     expect(packageFormatOf("Lettera.docx", false)).toBeNull();

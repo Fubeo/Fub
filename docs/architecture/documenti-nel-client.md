@@ -194,7 +194,7 @@ lavagne resta quello di prima.
 
 `apps/client/src/state/document-session-package.ts` è il proprietario di un
 documento aperto a pacchetto: con la bandiera accesa un `.docx`, `.odt`,
-`.rtf` o `.doc` non ha la sessione di testo (`packageFormatOf` in `flag.ts`,
+`.rtf`, `.doc` o `.dot` non ha la sessione di testo (`packageFormatOf` in `flag.ts`,
 che la shell guarda prima di leggere una sorgente). Sta accanto a
 `DocumentSession` e non dentro: la collezione delle sessioni la interroga
 (`attachPackages`) per sporco, stato del salvataggio, scrittura prima della

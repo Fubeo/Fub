@@ -77,7 +77,7 @@ export function toRecover(drafts: DraftInfo[]): DraftInfo[] {
 /// versione che l'host scrive prima del pacchetto in base64.
 const PACKAGE_DRAFT = new RegExp(`^${DRAFT_HEADER} \\d+\n`);
 function isPackageDraft(d: DraftInfo): boolean {
-  return /\.(docx|odt|rtf|doc)$/i.test(d.doc) && PACKAGE_DRAFT.test(d.text);
+  return /\.(docx|odt|rtf|doc|dot)$/i.test(d.doc) && PACKAGE_DRAFT.test(d.text);
 }
 
 /// La chiave della frase da mostrare per un caso. Una chiave per caso e non una
