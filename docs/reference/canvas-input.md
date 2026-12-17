@@ -464,7 +464,7 @@ schede scelte:
   nome, «Colori diversi» se non sono uguali, che apre i colori
   `canvas.color.*`), [la misura e l'allineamento del testo](canvas-format.md#nella-riga-delle-opzioni) e Disponi: davanti, dietro, «Allinea e distribuisci» (`canvas.align_menu`, spento con meno di due schede).
 - **Testo:** [la misura e l'allineamento del testo](canvas-format.md#nella-riga-delle-opzioni).
-- **Fili scelti senza schede**, con ogni strumento che non scrive a mano: «Collegamento scelto.» (o quanti) e, con un filo solo, il campo «Etichetta collegamento» (scrive al cambio; in sola lettura si legge) e «Inverti la direzione» (`canvas.edge.reverse`); l'etichetta è l'ultima ad andare in «…».
+- **Fili scelti senza schede**, con ogni strumento che non scrive a mano: «Collegamento scelto.» (o quanti) e, con un filo solo, il campo «Etichetta collegamento» (scrive al cambio, e anche scegliendo un altro filo o nessuno prima del cambio: il testo va al filo di prima; in sola lettura si legge) e «Inverti la direzione» (`canvas.edge.reverse`); l'etichetta è l'ultima ad andare in «…».
 - **Selezione o Lazo senza schede né fili, Collega:** una riga sul gesto; Collega ha le
   punte del filo (`canvas.tips.*`: nessuna, all'inizio, alla fine, quella di
   serie, `toEnd: "arrow"`), che valgono finché la lavagna resta aperta.
