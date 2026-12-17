@@ -68,19 +68,4 @@ describe("l'inchiostro delle pagine (T19)", () => {
     expect(path).toHaveBeenCalledTimes(2000);
     expect(canvas.only("fill")).toHaveLength(4000);
   });
-  it("una fila di tratti pieni dello stesso colore si riempie una volta, col tracciato ricordato", () => {
-    const combine = vi.fn((parts: readonly Path2D[]) => fakePath(`run${parts.length}`));
-    const canvas = createFakeCanvas();
-    const ink = createInkPainter({ path: fakePath, combine });
-    const run = [stroke(), stroke({ p: [[0, 0], [5, 5]] }), stroke({ p: [[9, 9], [1, 3]] })];
-    ink.paintRun(canvas.ctx, run);
-    ink.paintRun(canvas.ctx, run);
-    expect(combine).toHaveBeenCalledTimes(1);
-    expect(canvas.only("fill")).toEqual(["fill(path)", "fill(path)"]);
-    // Un'altra fila che comincia dallo stesso tratto ha il suo tracciato.
-    ink.paintRun(canvas.ctx, run.slice(0, 2));
-    expect(combine).toHaveBeenCalledTimes(2);
-    ink.paintRun(canvas.ctx, []);
-    expect(canvas.only("fill")).toHaveLength(3);
-  });
 });

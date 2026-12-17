@@ -67,7 +67,8 @@ suo posto, il pittore non misura e non riordina niente.
   cornice «Immagine non mostrata».
 - **Tasselli** (`tiles.ts`): tele da 512 pixel del dispositivo dentro la
   carta, solo quelle visibili più un margine, ridipinte quando cambiano la
-  lista, lo zoom o un carattere. La densità arriva al più a 2 e una pagina al
+  lista, lo zoom o un carattere; ognuna dipinge solo le voci che la toccano
+  (`bounds.ts`). La densità arriva al più a 2 e una pagina al
   più a 16 milioni di pixel; le tele tenute stanno in 64 MiB (o due schermi),
   le più vecchie si lasciano. Una tela che perde il contesto si ridipinge
   quando torna.

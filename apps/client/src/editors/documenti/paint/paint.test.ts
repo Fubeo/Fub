@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import fixture from "../../../__fixtures__/docx-display.json";
 import { isPageDisplay, type DisplayGlyphs, type PageDisplay } from "../engine/display";
 import { createFakeCanvas, fakePath } from "./fake-canvas";
@@ -143,8 +143,7 @@ describe("il pittore delle pagine (T19)", () => {
     expect(canvas.only("save")).toHaveLength(1);
     expect(canvas.only("restore")).toHaveLength(1);
   });
-  it("con un ritaglio dipinge solo le voci che lo toccano; i tratti pieni dello stesso colore insieme", () => {
-    const combine = vi.fn((parts: readonly Path2D[]) => fakePath(`run${parts.length}`));
+  it("con un ritaglio dipinge solo le voci che lo toccano", () => {
     const base = env();
     const canvas = createFakeCanvas();
     const page: PageDisplay = {
@@ -163,9 +162,8 @@ describe("il pittore delle pagine (T19)", () => {
         { k: "i", p: [[500, 800], [510, 810]], w: 1, c: "#00ff00", a: 1 },
       ],
     };
-    paintPage(canvas.ctx, page, { ...base, ink: createInkPainter({ path: fakePath, combine }) }, [0, 0, 256, 256]);
-    expect(canvas.only("fillRect", "fillText", "fill")).toEqual(["fillRect(0,0,10,10)", 'fillText("Su",20,30)', "fill(path)", "fill(path)", "fill(path)"]);
-    expect(combine).toHaveBeenCalledTimes(1);
-    expect(canvas.only("fillStyle")).toEqual(['fillStyle="#000001"', 'fillStyle="#112233"', 'fillStyle="#0000ff"', 'fillStyle="#ff0000"', 'fillStyle="#ff0000"']);
+    paintPage(canvas.ctx, page, base, [0, 0, 256, 256]);
+    expect(canvas.only("fillRect", "fillText", "fill")).toEqual(["fillRect(0,0,10,10)", 'fillText("Su",20,30)', "fill(path)", "fill(path)", "fill(path)", "fill(path)"]);
+    expect(canvas.only("fillStyle")).toEqual(['fillStyle="#000001"', 'fillStyle="#112233"', 'fillStyle="#0000ff"', 'fillStyle="#0000ff"', 'fillStyle="#ff0000"', 'fillStyle="#ff0000"']);
   });
 });

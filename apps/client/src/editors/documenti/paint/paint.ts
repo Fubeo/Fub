@@ -10,11 +10,11 @@
 // la densità dello schermo, il tassello: `tiles.ts`). La carta resta carta in
 // ogni luce: i colori sono quelli del file (la notte la decidono i modi).
 
-import type { DisplayImage, DisplayInk, DisplayItem, DisplayRect, PageDisplay } from "../engine/display";
-import { boundsOfAll, itemBounds, touches, type Bounds } from "./bounds";
+import type { DisplayImage, DisplayItem, DisplayRect, PageDisplay } from "../engine/display";
+import { itemBounds, touches, type Bounds } from "./bounds";
 import { paintGlyphs, type FaceName, type GlyphState } from "./glyphs";
 import type { ImageState } from "./images";
-import { inkJoins, type InkPainter } from "./ink";
+import type { InkPainter } from "./ink";
 
 export interface PaintEnv {
   /** Il carattere registrato di una faccia del motore (`fonts/faces.ts`). */
@@ -67,21 +67,6 @@ function paintImage(ctx: CanvasRenderingContext2D, item: DisplayImage, env: Pain
 }
 
 /**
- * Fin dove arriva la fila di tratti pieni dello stesso colore che comincia in
- * `from`: si dipingono insieme (`InkPainter.paintRun`).
- */
-function inkRunEnd(items: readonly DisplayItem[], from: number): number {
-  const first = items[from] as DisplayInk;
-  if (!inkJoins(first)) return from + 1;
-  let to = from + 1;
-  for (; to < items.length; to++) {
-    const next = items[to]!;
-    if (next.k !== "i" || !inkJoins(next) || next.c !== first.c) break;
-  }
-  return to;
-}
-
-/**
  * Dipinge le voci in ordine; i gruppi salvano e rimettono lo stato della tela.
  * Con `cull` (in punti, nelle coordinate di `items`) salta le voci che non lo
  * toccano.
@@ -93,17 +78,7 @@ export function paintItems(
   glyphs: GlyphState,
   cull: Bounds | null = null,
 ): void {
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index]!;
-    if (item.k === "i") {
-      const to = inkRunEnd(items, index);
-      const run = items.slice(index, to) as DisplayInk[];
-      index = to - 1;
-      // La fila si dipinge intera in ogni tassello che tocca: il suo tracciato
-      // è uno, ricordato, e la tela lascia da sé ciò che cade fuori.
-      if (cull === null || touches(boundsOfAll(run), cull)) env.ink.paintRun(ctx, run);
-      continue;
-    }
+  for (const item of items) {
     if (cull !== null && !touches(itemBounds(item), cull)) continue;
     switch (item.k) {
       case "g":
@@ -127,6 +102,9 @@ export function paintItems(
         ctx.stroke();
         break;
       }
+      case "i":
+        env.ink.paint(ctx, item);
+        break;
       case "m":
         paintImage(ctx, item, env);
         break;
