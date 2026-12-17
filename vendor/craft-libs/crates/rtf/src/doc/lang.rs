@@ -73,8 +73,5 @@ pub(super) fn lcid_of(tag: &str) -> Option<u16> {
         return Some(*id);
     }
     let language = tag.split('-').next()?;
-    LANGS
-        .iter()
-        .find(|(_, t)| t.split('-').next().is_some_and(|l| l.eq_ignore_ascii_case(language)))
-        .map(|(id, _)| *id)
+    LANGS.iter().find(|(_, t)| t.split('-').next().is_some_and(|l| l.eq_ignore_ascii_case(language))).map(|(id, _)| *id)
 }

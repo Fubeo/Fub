@@ -262,7 +262,16 @@ fn finalize(mut r: Reader) -> Parsed {
     }
     let default_font = r.fonts.get(&r.deff).filter(|n| !model::is_mono(n)).map(|n| n.to_string());
     let default_lang = r.deflang.and_then(super::lang::tag_of);
-    Parsed { flow: Flow { blocks, meta: r.meta }, page: r.page, last_section, default_font, default_lang, headers_footers, notes: r.notes, comments: r.comments }
+    Parsed {
+        flow: Flow { blocks, meta: r.meta },
+        page: r.page,
+        last_section,
+        default_font,
+        default_lang,
+        headers_footers,
+        notes: r.notes,
+        comments: r.comments,
+    }
 }
 
 /// Most grid columns a table gets (the document model's own cap).

@@ -53,7 +53,7 @@ sha256 = "sha256:edac454e4fc444af33d3fafa59e9978a240fda45737dc21442a669146adc68e
 
 [[patch]]
 path = "patches/0012-lingua-del-documento-rtf.patch"
-sha256 = "sha256:c95f590fc4f76a0b66bbc4fd6ac0de717e3137723629e94c46436e7d9bb5b326"
+sha256 = "sha256:62bdf81c94f10c49bfa4eb98e89260495f60c4e7eebe4f02239aa71e9efa6f5b"
 
 [[file]]
 path = "ATTRIBUTION.md"
@@ -3492,12 +3492,12 @@ upstream = "sha256:0d8307a325fbde7b26ff77b64b944bb1fe97202bd041a2de056f7047b238b
 [[file]]
 path = "crates/rtf/src/doc/lang.rs"
 upstream = "none"
-result = "sha256:1bff6cf52018db812d05ea87be4bf353c9bf899b65e558097794ba92c7e5c010"
+result = "sha256:b6a32f3125fc82ec4df8beff1f8f1f0f1e4c4bc07f53e60709477c74d22e6978"
 
 [[file]]
 path = "crates/rtf/src/doc/parse.rs"
 upstream = "sha256:c0eb21423ec377bb840c4ac270b6259d88b425d7c92542759572056f3196b840"
-result = "sha256:6bc14a2e34b38173b5d3d03b82aeeed03c5af2c099bf04100284cf7a4edbb911"
+result = "sha256:ee6388b4142d276056823540479f460eac492be5f4aae2b1a1fce646927504eb"
 
 [[file]]
 path = "crates/rtf/src/doc/reader.rs"
@@ -3519,7 +3519,7 @@ upstream = "sha256:fa2c8afa049ea96b6892517b4bb12a338fce60392be3a5eb81598e49e93af
 [[file]]
 path = "crates/rtf/src/doc/tests.rs"
 upstream = "sha256:0ceef1f8635e96bb4d2c4bdd2cd1170518c5487552ee750e82c52d65954f1cef"
-result = "sha256:74da460980379365bf4254c8fb2ada66927ba6862c26578beffca71cd9ecc8f3"
+result = "sha256:886d93839c0521f37de0184158e1282955a439bb7a21678604d4514c3fc3bc74"
 
 [[file]]
 path = "crates/rtf/src/doc/tests_fields.rs"

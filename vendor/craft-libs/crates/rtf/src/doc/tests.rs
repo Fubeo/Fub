@@ -359,7 +359,8 @@ fn document_language_is_deflang() {
     assert_eq!(d.styles.default_chr.lang.as_deref(), Some("de-CH"));
     // No \deflang, the neutral language or one the table doesn't know: our default stays.
     let builtin = craft_wordmodel::StyleSheet::builtin().default_chr.lang;
-    for rtf in [&br"{\rtf1\ansi x\par}"[..], br"{\rtf1\ansi\deflang1024 x\par}", br"{\rtf1\ansi\deflang9999 x\par}", br"{\rtf1\ansi\deflang-5 x\par}"] {
+    for rtf in [&br"{\rtf1\ansi x\par}"[..], br"{\rtf1\ansi\deflang1024 x\par}", br"{\rtf1\ansi\deflang9999 x\par}", br"{\rtf1\ansi\deflang-5 x\par}"]
+    {
         assert_eq!(import(rtf).unwrap().styles.default_chr.lang, builtin);
     }
 }

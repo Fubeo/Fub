@@ -9,7 +9,7 @@ sempre \deflang1033, scrive quella del documento (l'inglese se non la
 conosce), così l'andata e ritorno la tiene.
 
 diff --git a/crates/rtf/src/doc.rs b/crates/rtf/src/doc.rs
-index cdde2b716..977053335 100644
+index cdde2b7..9770533 100644
 --- a/crates/rtf/src/doc.rs
 +++ b/crates/rtf/src/doc.rs
 @@ -46,6 +46,7 @@ use craft_flow::{self as model, Cell, FBlock, FTable, Flow, Fmt, Inline, Kind, L
@@ -21,7 +21,7 @@ index cdde2b716..977053335 100644
  mod reader;
  mod shape;
 diff --git a/crates/rtf/src/doc/export.rs b/crates/rtf/src/doc/export.rs
-index 31a53c75e..02a6aacb9 100644
+index 31a53c7..02a6aac 100644
 --- a/crates/rtf/src/doc/export.rs
 +++ b/crates/rtf/src/doc/export.rs
 @@ -913,11 +913,13 @@ pub fn export_with_generator(doc: &Document, generator: &str) -> String {
@@ -43,10 +43,10 @@ index 31a53c75e..02a6aacb9 100644
          out.push_str(&format!("{{\\f{i}{fam}\\fcharset0 {};}}", esc_font(f)));
 diff --git a/crates/rtf/src/doc/lang.rs b/crates/rtf/src/doc/lang.rs
 new file mode 100644
-index 000000000..eb76614a5
+index 0000000..3e9a4cf
 --- /dev/null
 +++ b/crates/rtf/src/doc/lang.rs
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,77 @@
 +//! The document's language as RTF names it: a Windows language id (LCID) in `\deflang`, a BCP 47
 +//! tag in the model. The common languages, the same ones the `.doc` writer knows.
 +
@@ -122,13 +122,10 @@ index 000000000..eb76614a5
 +        return Some(*id);
 +    }
 +    let language = tag.split('-').next()?;
-+    LANGS
-+        .iter()
-+        .find(|(_, t)| t.split('-').next().is_some_and(|l| l.eq_ignore_ascii_case(language)))
-+        .map(|(id, _)| *id)
++    LANGS.iter().find(|(_, t)| t.split('-').next().is_some_and(|l| l.eq_ignore_ascii_case(language))).map(|(id, _)| *id)
 +}
 diff --git a/crates/rtf/src/doc/parse.rs b/crates/rtf/src/doc/parse.rs
-index c0c3a4fea..465d5b324 100644
+index c0c3a4f..072d89f 100644
 --- a/crates/rtf/src/doc/parse.rs
 +++ b/crates/rtf/src/doc/parse.rs
 @@ -23,6 +23,8 @@ struct Parsed {
@@ -140,17 +137,26 @@ index c0c3a4fea..465d5b324 100644
      /// Each section's headers and footers, in order, the last section's last.
      headers_footers: Vec<Vec<(HeaderFooter, Vec<FBlock>)>>,
      notes: Vec<NoteData>,
-@@ -259,7 +261,8 @@ fn finalize(mut r: Reader) -> Parsed {
+@@ -259,7 +261,17 @@ fn finalize(mut r: Reader) -> Parsed {
          blocks.push(FBlock::Para(Para::default()));
      }
      let default_font = r.fonts.get(&r.deff).filter(|n| !model::is_mono(n)).map(|n| n.to_string());
 -    Parsed { flow: Flow { blocks, meta: r.meta }, page: r.page, last_section, default_font, headers_footers, notes: r.notes, comments: r.comments }
 +    let default_lang = r.deflang.and_then(super::lang::tag_of);
-+    Parsed { flow: Flow { blocks, meta: r.meta }, page: r.page, last_section, default_font, default_lang, headers_footers, notes: r.notes, comments: r.comments }
++    Parsed {
++        flow: Flow { blocks, meta: r.meta },
++        page: r.page,
++        last_section,
++        default_font,
++        default_lang,
++        headers_footers,
++        notes: r.notes,
++        comments: r.comments,
++    }
  }
  
  /// Most grid columns a table gets (the document model's own cap).
-@@ -396,7 +399,7 @@ fn nearest_edge(grid: &[i32], x: i32) -> usize {
+@@ -396,7 +408,7 @@ fn nearest_edge(grid: &[i32], x: i32) -> usize {
  /// Parse RTF bytes into a document.
  pub fn import(bytes: &[u8]) -> Result<Document, String> {
      model::begin_import();
@@ -159,7 +165,7 @@ index c0c3a4fea..465d5b324 100644
      let mut doc = model::to_doc_in(&flow, last_section);
      // Each section's own headers and footers; those it leaves out stay linked to the previous.
      let mut sets = Vec::with_capacity(headers_footers.len());
-@@ -438,6 +441,10 @@ pub fn import(bytes: &[u8]) -> Result<Document, String> {
+@@ -438,6 +450,10 @@ pub fn import(bytes: &[u8]) -> Result<Document, String> {
      if default_font.is_some() {
          Arc::make_mut(&mut doc.styles).default_chr.font = default_font;
      }
@@ -171,7 +177,7 @@ index c0c3a4fea..465d5b324 100644
  }
  
 diff --git a/crates/rtf/src/doc/reader.rs b/crates/rtf/src/doc/reader.rs
-index 9df1f3feb..720744419 100644
+index 9df1f3f..7207444 100644
 --- a/crates/rtf/src/doc/reader.rs
 +++ b/crates/rtf/src/doc/reader.rs
 @@ -22,6 +22,8 @@ pub(super) struct Reader {
@@ -184,10 +190,10 @@ index 9df1f3feb..720744419 100644
      pub(super) page: PageGeom,
      pub(super) sec: SecFmt,
 diff --git a/crates/rtf/src/doc/tests.rs b/crates/rtf/src/doc/tests.rs
-index fb60a015a..c784d0e6c 100644
+index fb60a01..f9cf459 100644
 --- a/crates/rtf/src/doc/tests.rs
 +++ b/crates/rtf/src/doc/tests.rs
-@@ -350,6 +350,34 @@ fn default_font_is_deff_or_font_zero() {
+@@ -350,6 +350,35 @@ fn default_font_is_deff_or_font_zero() {
      assert_eq!(d.styles.default_chr.font, craft_wordmodel::StyleSheet::builtin().default_chr.font);
  }
  
@@ -200,7 +206,8 @@ index fb60a015a..c784d0e6c 100644
 +    assert_eq!(d.styles.default_chr.lang.as_deref(), Some("de-CH"));
 +    // No \deflang, the neutral language or one the table doesn't know: our default stays.
 +    let builtin = craft_wordmodel::StyleSheet::builtin().default_chr.lang;
-+    for rtf in [&br"{\rtf1\ansi x\par}"[..], br"{\rtf1\ansi\deflang1024 x\par}", br"{\rtf1\ansi\deflang9999 x\par}", br"{\rtf1\ansi\deflang-5 x\par}"] {
++    for rtf in [&br"{\rtf1\ansi x\par}"[..], br"{\rtf1\ansi\deflang1024 x\par}", br"{\rtf1\ansi\deflang9999 x\par}", br"{\rtf1\ansi\deflang-5 x\par}"]
++    {
 +        assert_eq!(import(rtf).unwrap().styles.default_chr.lang, builtin);
 +    }
 +}
@@ -223,7 +230,7 @@ index fb60a015a..c784d0e6c 100644
  fn unicode_escapes_in_font_names() {
      // Ordinary fallback, hex fallback and \uc0 all give "Café Sans"; the fallback is not kept.
 diff --git a/crates/rtf/src/doc/word.rs b/crates/rtf/src/doc/word.rs
-index a62283419..853e72069 100644
+index a622834..853e720 100644
 --- a/crates/rtf/src/doc/word.rs
 +++ b/crates/rtf/src/doc/word.rs
 @@ -170,6 +170,7 @@ impl Reader {
