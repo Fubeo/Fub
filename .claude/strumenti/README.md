@@ -95,7 +95,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `approva.sh <pr \| branch> [--foto] [--app-vera] [issue line]` | Marks the head commit as read (after `leggi.sh`, and `foto.sh` with `--foto`): the guard merges it once all green, also after clean merges of `main`. On a queued branch the mark passes to the PR the guard opens. With `--app-vera` (the PR that closes a UI area) it is refused until the real-app check of the current diff is done (`app-vera.sh`; starts it if missing). The full simulator comparison (`simulatore.sh`) is asked only when the machine turns it on (`FUB_SIMULATORE=1`; `FUB_APP_VERA=1` asks the real-app check on every PR): off by default since 2026-12-15, because in three days of more than 200 runs the simulator found nothing and the real app flagged only tour photos that change by themselves, while they kept the cluster busy. `SENZA_*=1` skips one, said in the report. The narrow comparison of the area that changed (`cmp-area.mjs --diff`) stays part of every UI area. |
 | `app-vera.sh [--stato] <branch>` | For a branch that touches `apps/client/src` or `crates/fub-app`: on the cluster, in background, the release app of the branch and of its base on `main` (cached per commit), each with the real-app tour and the S1, S2, S6 scenarios; then the photos that change (before \| after \| difference, copied to `$FUB_LOG/app-vera-<branch>/`), lost tour steps, new page errors and numbers more than 1.25× worse. Outcome to the inbox. `approva.sh --app-vera` waits for it, once per UI area (`SENZA_APP_VERA=1` with the cluster off, said in the report); `FUB_APP_VERA=1` asks it on every PR. The tour and the scenarios take the «misura» lock, so the light lane does not disturb the timings. |
 | `simulatore.sh [--stato] <branch>` | For a branch that touches the client: on the cluster, in background, the Vite bench of the branch and of its base on `main` go through the same simulator comparison (the maintainer's script and simulator, outside the repo: `FUB_SIM`, `FUB_SIM_CMP`, optional `FUB_SIM_AREE` in the machine config), area by area in both lights; only the lines that differ between the two are reported (`+` a difference from the simulator the branch adds, `-` one it removes). Outcome to the inbox. On only with `FUB_SIMULATORE=1`: then `approva.sh` waits for it and `invia.sh` starts it. Not configured → «non serve». |
-| `dipende.sh <pr> <from-pr>...` | The PR waits for others (a red another PR fixes): the guard keeps quiet about it, then aligns it with `main` once they are merged. |
+| `dipende.sh <pr> <from-pr>...` | The PR waits for others (a red another PR fixes): the guard keeps quiet about it, then aligns it with `main` once they are merged. `dipende.sh <pr> --manutentore "<what>"` marks a PR stopped on a choice that is the maintainer's (licenses, dependencies, a ceiling to raise), `--deciso` when made: a mark for `pr.sh` («aspetta il manutentore») and two lines in `eventi.log` for the telemetry. |
 | `coda.sh <branch> "<title>" <body.md> [--anche-in-pausa]` | Queues the PR of a pushed branch; the guard opens queued PRs in order when there is room (not during a pause unless flagged). `invia.sh` queues by itself at the limit. `coda.sh <branch> --primo` moves it to the front (a fix that unblocks other PRs). |
 | `sveglia.sh` | Run in background before ending a turn: ends, waking the agent, when the guard's inbox has notices (after collecting for `FUB_CUSTODE_RACCOLTA`, 10 min), when the guard stops, or after 8 hours. Local files only, one check a minute. Each wake-up leaves a telemetry line with its reason. The Stop hook blocks the end of a turn while the guard runs without a waiter. |
 | `rossi.sh <pr \| main> [lines]` | For each red job (of the PR, or with `main` of the last CI run on `main`): GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
@@ -214,7 +214,9 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
 - **Recorded as it happens:** each cluster job (`cl.sh`: name, lane, time
   queued, time working, outcome), each wake-up of the agent (`sveglia.sh`:
   reason), and in `eventi.log` a branch put in the queue (`coda.sh`: «in coda
-  <branch>») and a PR read and approved (`approva.sh`: «letta #N»).
+  <branch>»), a PR read and approved (`approva.sh`: «letta #N»), a PR waiting
+  for others (`dipende.sh`: «dipende #N aspetta #M») and a PR stopped on a
+  maintainer's choice (`dipende.sh --manutentore` / `--deciso`).
 - **Collected hourly by the guard** (`telemetria.sh giornaliero`): the
   GitHub Actions runs (queue, duration, outcome, attempt, each job's time, and
   the steps of jobs of 10 minutes or more), the red ledger (`rossi.jsonl`:
@@ -223,7 +225,7 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   benches, conformity pieces, `tsc`, rustfmt, doc size; else the first error
   line with numbers masked, else the failed step; at most 40 logs per
   collection), the closed PRs (hours open, CI runs, the bot's photo commits,
-  merge commit, changed files), the Claude
+  merge commit, changed files, other branches merged into it), the Claude
   Code transcripts of the repo (calls and tokens a day, i.e. how much context
   each call rereads), `main`'s real-app timings (S1 typing, S2 note
   switch, S6 start) that `aggiorna-pc.sh` measures on the cluster, the
@@ -247,8 +249,15 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   revert merged in between; the minutes of jobs to redo, which are in
   `instabili.txt`, which tests are red on several branches), PR cycle and
   where a merged PR's time goes (queued before opening, then minute by minute:
-  CI running, waiting for the agent from a DA VEDERE notice to its answer,
-  the rest), check yield, quality (`main` reds, real reds, `main`'s timings,
+  stopped on a maintainer's choice, CI running, waiting for the agent from a
+  DA VEDERE notice to its answer, the rest), chains, crossings and waits (PRs
+  that waited for another or carried its branch against PRs alone: CI runs,
+  cancelled runs, hours open; PRs merged into `main` between the start of a
+  PR's last CI run and its merge, how many touch the same part of the repo,
+  and `main` red not at random after such a crossing; the time stopped on a
+  maintainer's choice; per kind of PR, by the parts it touches (interface,
+  Rust, tools, CI, docs only, mixed): the green run's duration and the jobs
+  run and skipped), check yield, quality (`main` reds, real reds, `main`'s timings,
   escaped defects: `main` red not at random at a PR's merge commit (one that
   turns green at the next run is listed apart, as probably random), and a
   fix or revert merged within 7 days touching the same non-generated files,
@@ -257,7 +266,10 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   `instabili.txt`, a test red on three branches, random reds costing more than
   90 minutes of jobs a day, steps over 10 minutes, PRs waiting on the agent
   over 25% of their open time or on nothing over 40%, `main` red right after a
-  merge, more than 30% of merged PRs fixed within 7 days, CI cancelled by
+  merge, two `main` reds after a crossing, chained PRs with two CI runs more
+  than PRs alone, more than 2 hours stopped on maintainer's choices, docs- or
+  tools-only PRs whose green CI takes over 15 minutes,
+  more than 30% of merged PRs fixed within 7 days, CI cancelled by
   new pushes, many runs per PR, long queues on a lane, a check that never
   finds anything, a flaky test rerun three times, jobs over 25 minutes,
   `main` red often, a large context per call, many wake-ups, `main` slower at
