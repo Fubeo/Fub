@@ -29,7 +29,7 @@ for f in "$src"/*.sh "$src"/*.cjs "$src"/*.txt "$src"/*.py; do
 done
 chmod +x "$dest"/*.sh
 # Gli strumenti tolti dal repo, perché una copia vecchia non resti a portata.
-for b in aspetta.sh rilettura.sh; do [ -e "$src/$b" ] || rm -f "$dest/$b"; done
+for b in aspetta.sh rilettura.sh termina.sh; do [ -e "$src/$b" ] || rm -f "$dest/$b"; done
 echo "installati $n file in $dest"
 # Il comando unico `fub`, nella cartella dei comandi dell'utente se è nel PATH.
 bin=$HOME/.local/bin

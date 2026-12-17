@@ -7,7 +7,9 @@
 # visivo segnala foto sotto la soglia. Poi controlla che le righe di
 # docs/TODO.md che la PR chiude (quelle segnate col ramo da area.sh, e quella
 # data) siano uscite da main con lei, e lo dice se no; poi toglie worktree e
-# ramo locale. Il diff si legge prima, con leggi.sh.
+# ramo locale. Il diff si legge prima, con leggi.sh. Chiamata a mano, alla
+# fine stampa le PR aperte e il disco libero, che servono al resoconto (prima
+# lo faceva termina.sh); il custode la chiama con FUB_CUSTODE=1 e ne fa a meno.
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 n=$1; [ -n "$n" ] || { echo "uso: unisci.sh <pr> [riga dell'issue]"; exit 2; }
 cd "$FUB_REPO" || exit 1
@@ -60,4 +62,8 @@ fi
 wt=$(worktree_di "$ramo")
 [ -n "$wt" ] && { rm -f "$wt/apps/client/node_modules"; git worktree remove "$wt" 2>&1 | tail -n 1; }
 git branch -D "$ramo" > /dev/null 2>&1 && echo "tolti worktree e ramo locale"
+if [ "${FUB_CUSTODE:-}" != 1 ]; then
+  echo "--- PR aperte"; "$FUB_DIR/pr.sh"
+  echo "--- disco: $(df -h / | awk 'NR == 2 {print $4 " liberi"}')"
+fi
 exit 0
