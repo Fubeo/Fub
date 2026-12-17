@@ -3509,3 +3509,32 @@ La più recente in cima: data · piano · decisione · perché.
   `saveDraft` è la bozza di testo di ogni documento (vedi T18): il finto del
   banco non la tocca, e le bozze dei suoi documenti restano quelle del finto
   di sempre.
+- **2026-12-17, T22: due PR, prima i caratteri, poi le rese.** Sono due
+  comandi senza niente in comune oltre alla porta `DocumentAssetPort`: i
+  caratteri non dipendono da un vault né da un documento, le rese sì. Una PR
+  per uno tiene corte le letture e lascia entrare i caratteri, che servono a
+  ogni documento, senza aspettare il rasterizzatore dei metafile.
+- **2026-12-17, T22: i caratteri del sistema.** `read_document_font` cerca
+  solo nelle cartelle del sistema e dell'utente (`system_font_dirs` di
+  WordCraft) e mai fra i caratteri compilati in WordCraft: quelli il client li
+  ha già (gemelli e `faces.ts`), e il ripiego Source Sans 3 non deve passare
+  per un carattere installato. Dà solo lo stile chiesto, o niente: lo stile
+  più vicino lo sceglie il client (`broker.ts`), che sa cosa ha già. Un nome
+  che non si cerca (vuoto, con caratteri di controllo, oltre 128 caratteri) è
+  `BadArgs` con il testo `host.document.bad_font_family`, non una nuova
+  variante di `DocumentPackageError`: non è un guasto del pacchetto. «Niente»
+  viaggia come corpo binario vuoto (`tauri::ipc::Response` non porta un
+  `null`), e il trasporto del client lo fa `null`. Il catalogo è uno per
+  processo, si costruisce alla prima richiesta fuori dal thread principale
+  (`off_main`), e le risposte si ricordano fino a 1024 famiglie e stili.
+  Sotto Flatpak si vedono solo i caratteri che il manifest espone.
+- **2026-12-17, T22: le rese, da decidere nella loro PR.** Il piano chiede
+  `read_document_rendition(id, vault?, open, part)` con la cache per
+  documento, revisione e parte. L'host però non tiene i byte del pacchetto
+  per chiave (`open_rich` ricorda solo le prove), un `.odt` o un `.rtf`
+  andrebbero riconvertiti per trovare la parte, e un'immagine inserita e non
+  ancora salvata nel file non c'è. `paint/images.ts` ha già i byte della parte
+  quando chiede la resa: la strada più semplice e più giusta è mandare
+  all'host quei byte (corpo binario, tetto) e ricordare la resa per hash del
+  contenuto. Cambia la firma di `readRendition`, che nessuno implementa
+  ancora; si decide e si scrive qui quando la PR delle rese comincia.
