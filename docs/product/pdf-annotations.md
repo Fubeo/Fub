@@ -97,6 +97,13 @@ e spessore) o l'elenco pieno lo dice un avviso. Su un vault di sola lettura la m
 **Modifica** resta accessibile ma gli strumenti di scrittura sono spenti con
 spiegazione accessibile.
 
+Se il PDF si blocca mentre un foglietto è aperto, il foglietto resta aperto con
+il testo scritto, ma diventa di sola lettura: colori e cestino si spengono.
+Quello che il file non ha preso (il PDF bloccato, o una scrittura rifiutata)
+non si perde chiudendo il foglietto: riaprendolo si legge il testo scritto, e
+dopo lo sblocco il foglietto riparte da lì e si salva alla chiusura. Il testo
+resta finché la vista del PDF è aperta.
+
 ### Le annotazioni nel visore
 
 Con la feature `draw`, il visore cerca accanto al PDF le sue annotazioni,
