@@ -287,8 +287,8 @@ giro() {
   fi
 
   # La cartella principale segue main, se la macchina lo chiede
-  # (FUB_SEGUI_MAIN=1): da lì leggono la 1432, CLAUDE.md, le skill e le
-  # impostazioni del progetto. Solo avanti veloce, solo da main senza modifiche
+  # (FUB_SEGUI_MAIN=1): da lì Claude Code legge CLAUDE.md, AGENTS.md, le
+  # skill e le impostazioni del progetto (l'anteprima sta in una cartella sua). Solo avanti veloce, solo da main senza modifiche
   # tracciate; dipendenze npm cambiate → avviso (npm ci e la 1432 da riavviare).
   if [ "${FUB_SEGUI_MAIN:-0}" = 1 ] && [ "$(git branch --show-current)" = main ] &&
      [ -z "$(git status --porcelain --untracked-files=no)" ] &&
@@ -298,7 +298,7 @@ giro() {
     elif git merge --ff-only -q origin/main > /dev/null 2>&1; then
       fatto "cartella principale avanti: ${vecchio:0:9} → $(git rev-parse --short HEAD)"
       git diff --quiet "$vecchio" HEAD -- apps/client/package-lock.json package-lock.json ||
-        avviso "lock-${c:0:9}" "main ha cambiato le dipendenze npm: npm ci in apps/client della cartella principale, poi riavvia la 1432"
+        avviso "lock-${c:0:9}" "main ha cambiato le dipendenze npm: npm ci in apps/client della cartella principale (le cartelle di lavoro usano i suoi node_modules)"
     else avviso "segui-main-${c:0:9}" "la cartella principale non va avanti da sola fino a main (un file non tracciato sulla strada?)"; fi
   fi
 

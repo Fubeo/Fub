@@ -12,6 +12,8 @@ import time
 from collections import Counter, defaultdict
 from datetime import datetime
 
+import telemetria_contesto as contesto
+
 # Vuoti solo per `prove-rosse`, che la notte del cluster chiama senza archivio.
 STATO = os.environ.get("FUB_STATO", "")
 LOG = os.environ.get("FUB_LOG", "")
@@ -211,10 +213,19 @@ def raccogli_pr(cur):
     return f"pr: {nuovi} chiuse nuove"
 
 
+def registri_agente():
+    return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", REPO))
+
+
+def raccogli_contesto(cur):
+    """Quanto riempiono il contesto i comandi dell'agente (telemetria_contesto)."""
+    return contesto.raccogli(cur, registri_agente(), REPO, T)
+
+
 def raccogli_agente(cur):
     """Chiamate e token per giorno dai registri di Claude Code del repo: quanto
     costa il contesto (la cache riletta a ogni chiamata) e quante chiamate."""
-    cartella = os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", REPO))
+    cartella = registri_agente()
     if not os.path.isdir(cartella):
         return "agente: nessun registro"
     posizioni = cur.setdefault("agente", {})
@@ -505,7 +516,7 @@ def raccogli_rossi(cur, limite=40):
 def raccogli():
     cur = carica("cursore.json", {})
     esiti = []
-    for f in (raccogli_ci, raccogli_rossi, raccogli_pr, raccogli_agente, raccogli_prestazioni, raccogli_qualita, raccogli_notte):
+    for f in (raccogli_ci, raccogli_rossi, raccogli_pr, raccogli_agente, raccogli_contesto, raccogli_prestazioni, raccogli_qualita, raccogli_notte):
         try:
             esiti.append(f(cur))
         except Exception as e:  # una fonte giù non ferma le altre
@@ -607,6 +618,7 @@ def consigli(q, giorni):
         if v["chiamate"] >= 50 and v["cache_lettura"] / v["chiamate"] > 250_000:
             c.append(f"Agente, {g}: in media {v['cache_lettura'] / v['chiamate'] / 1000:.0f} mila token riletti per chiamata. "
                      "Contesto grande: chiudi l'area e riparti da una sessione nuova.")
+    c += contesto.consigli(T, q["da"])
     sv = len(q["sveglie"]) / max(giorni, 1)
     if sv > 30:
         c.append(f"Agente: {sv:.0f} risvegli al giorno: raccogli più avvisi per risveglio.")
@@ -1220,6 +1232,7 @@ def rapporto(giorni):
                  f"{v['cache_scrittura'] / 1e6:.1f} M, uscita {v['uscita'] / 1e6:.2f} M.")
     sv = Counter(x.get("motivo", "?") for x in q["sveglie"])
     r.append(f"- Risvegli: {sum(sv.values())}" + (" (" + ", ".join(f"{k} {n}" for k, n in sv.items()) + ")" if sv else "") + ".")
+    r += contesto.sezione(T, q["da"])
 
     r += ["", "## Dove intervenire", ""]
     c = consigli(q, giorni)
@@ -1283,6 +1296,9 @@ def breve():
         righe.append(f"  CI {len(ci)} corse, annullate {ann:.0%}, verde in mediana "
                      f"{minuti(mediana([x['durata'] for x in ci if x['esito'] == 'success']))}; job rossi a caso {len(caso)}; "
                      f"risvegli {len(q['sveglie'])}")
+    k = contesto.breve(T, q["da"])
+    if k:
+        righe.append(k)
     c = consigli(q, 1)
     if c:
         righe.append(f"  da guardare: {c[0]}" + (f" (+{len(c) - 1} nel rapporto: telemetria.sh rapporto)" if len(c) > 1 else ""))

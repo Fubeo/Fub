@@ -87,7 +87,7 @@ jobs:
       # Documenti, script e altri workflow no.
       # I test del workspace (`rust`) leggono anche `apps/client/src` e `docs/`:
       # saltano soltanto le PR che toccano solo gli strumenti dell'agente
-      # (`.claude/`, `CLAUDE.md`), i banchi del client o gli script della CI.
+      # (`.claude/`, `CLAUDE.md`, `AGENTS.md`), i banchi del client o gli script della CI.
       # Su Windows (`windows`) i test girano sugli stessi byte che Linux ha già
       # provato (fine riga LF ovunque, `.gitattributes`): servono quando cambia
       # il codice che gira là, non un file del client o un documento. Dicembre
@@ -138,7 +138,7 @@ jobs:
           # Un file fuori dall'elenco basta: `grep -v` ne trova almeno uno. Un
           # file dell'elenco che un test Rust legge conta lo stesso (la mappa
           # del disegno, letta da `crates/fub-disegno/tests/copertura.rs`).
-          if grep -qvE '^(\.claude/|apps/client/bench/|\.github/scripts/)|^CLAUDE\.md$' "$RUNNER_TEMP/cambiati" ||
+          if grep -qvE '^(\.claude/|apps/client/bench/|\.github/scripts/)|^(CLAUDE|AGENTS)\.md$' "$RUNNER_TEMP/cambiati" ||
              grep -qxF '.github/scripts/check-disegno-mappa.mjs' "$RUNNER_TEMP/cambiati"; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
           else
