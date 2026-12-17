@@ -1,0 +1,167 @@
+// Il cuore del worker sopra un modulo finto che parla l'interfaccia C del
+// ponte: le regole che col modulo vero non si provocano (una trappola, il
+// modulo che non si scarica, una risposta di forma sbagliata). Il giro col
+// modulo vero è in `worker-core.motore.test.ts`.
+
+import { describe, expect, it, vi } from "vitest";
+import type { DocWorkerReply, DocWorkerRequest } from "./protocol";
+import { asDocxExports, createDocWorkerCore, type DocxWasmExports } from "./worker-core";
+
+/** Un ponte finto: ogni funzione scrive la sua uscita in una memoria vera. */
+function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: number[]) => unknown>> = {}) {
+  const memory = new WebAssembly.Memory({ initial: 1 });
+  let top = 1024;
+  let out = { ptr: 0, len: 0 };
+  const live = new Map<number, number>();
+  const encoder = new TextEncoder();
+  const write = (value: unknown): void => {
+    const bytes = value instanceof Uint8Array ? value : encoder.encode(JSON.stringify(value));
+    new Uint8Array(memory.buffer, 32768, bytes.length).set(bytes);
+    out = { ptr: 32768, len: bytes.length };
+  };
+  /** La risposta di una chiamata: un valore va nell'uscita e dà 0, `{ error }` dà -1. */
+  const answer = (name: keyof DocxWasmExports, fallback: unknown) => (...args: number[]) => {
+    const value = answers[name] ? answers[name](...args) : fallback;
+    if (typeof value === "number") return value;
+    write(value);
+    return typeof value === "object" && value !== null && "error" in value ? -1 : 0;
+  };
+  const bridge: DocxWasmExports = {
+    memory,
+    fub_alloc(len) {
+      const ptr = top;
+      top += len + 8;
+      live.set(ptr, len);
+      return ptr;
+    },
+    fub_free(ptr, len) {
+      if (live.get(ptr) !== len) throw new Error(`free of ${ptr} with ${len}`);
+      live.delete(ptr);
+    },
+    fub_add_font: answer("fub_add_font", { faces: 1 }),
+    fub_open: (...args) => {
+      const value = answers.fub_open ? answers.fub_open(...args) : { handle: 7, pages: 2 };
+      write(value);
+      return typeof value === "object" && value !== null && "error" in value ? 0 : 7;
+    },
+    fub_cmd: answer("fub_cmd", {
+      result: null,
+      pages: 2,
+      dirty: [0],
+      sel: { anchor: { story: "body", path: [0], off: 3 }, focus: { story: { part: 2 }, path: [0, 1, 0, 0], off: 4 } },
+      caret: { page: 0, x: 80, top: 70, height: 13, width: 1 },
+      revision: "1",
+    }),
+    fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
+    fub_hit: answer("fub_hit", { pos: null }),
+    fub_caret: answer("fub_caret", { caret: null, sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
+    fub_page_size: answer("fub_page_size", { w: 595.3, h: 841.9 }),
+    fub_serialize: answer("fub_serialize", new Uint8Array([0x50, 0x4b, 3, 4])),
+    fub_fonts_needed: answer("fub_fonts_needed", { fonts: [{ font: "Calibri", shown_as: "Carlito", metric_compatible: true }] }),
+    fub_close: answer("fub_close", new Uint8Array()),
+    fub_out_ptr: () => out.ptr,
+    fub_out_len: () => out.len,
+  };
+  return { bridge, live };
+}
+
+let nextId = 1;
+const call = (request: DocWorkerRequest) => ({ kind: "call" as const, id: nextId++, request });
+
+function failed(reply: DocWorkerReply): { code: string; message: string } {
+  if (reply.ok) throw new Error(`expected a failure, got ${reply.result.type}`);
+  return reply.error;
+}
+
+describe("il cuore del worker", () => {
+  it("traduce le risposte del ponte nel protocollo e libera ogni ingresso", async () => {
+    const { bridge, live } = fakeBridge();
+    const core = createDocWorkerCore({ instantiate: async () => bridge, now: (() => { let t = 0; return () => (t += 5); })() });
+
+    const opened = await core(call({ type: "open", bytes: new Uint8Array([1, 2, 3]), options: { nowMs: 1, lang: "it-IT" } }));
+    expect(opened.reply).toMatchObject({ ok: true, result: { type: "open", docId: 7, pageCount: 2 } });
+
+    const cmd = await core(call({ type: "cmd", docId: 7, selection: null, command: "text.insert", params: { text: "a" } }));
+    expect(cmd.reply).toMatchObject({
+      ok: true,
+      result: {
+        type: "cmd",
+        revision: 1,
+        dirtyPages: [0],
+        selection: { focus: { story: { part: 2 }, path: [0, 1, 0, 0], off: 4 } },
+        caret: { page: 0, x: 80 },
+      },
+    });
+    // La pagina porta la revisione dell'ultimo comando.
+    const page = await core(call({ type: "display", docId: 7, page: 0 }));
+    expect(page.reply).toMatchObject({ ok: true, result: { type: "display", page: 0, revision: 1 } });
+
+    const fonts = await core(call({ type: "fontsNeeded", docId: 7 }));
+    expect(fonts.reply).toMatchObject({ ok: true, result: { fonts: [{ font: "Calibri", shownAs: "Carlito", metricCompatible: true }] } });
+
+    const saved = await core(call({ type: "serialize", docId: 7 }));
+    expect(saved.reply).toMatchObject({ ok: true, result: { type: "serialize", elapsedMs: 5 } });
+    expect(saved.transfer).toHaveLength(1);
+    expect(live.size).toBe(0);
+  });
+
+  it("un errore del ponte passa con la sua parola, e l'ingresso si libera lo stesso", async () => {
+    const { bridge, live } = fakeBridge({ fub_cmd: () => ({ error: { code: "command", message: "`x` is not a command of the bridge" } }) });
+    const core = createDocWorkerCore({ instantiate: async () => bridge });
+    const { reply } = await core(call({ type: "cmd", docId: 1, selection: null, command: "x" }));
+    expect(failed(reply)).toEqual({ code: "command", message: "`x` is not a command of the bridge" });
+    expect(live.size).toBe(0);
+  });
+
+  it("una risposta di forma inattesa è invalid_reply, mai un valore a metà", async () => {
+    const cases: [DocWorkerRequest, Partial<Record<keyof DocxWasmExports, () => unknown>>][] = [
+      [{ type: "display", docId: 1, page: 0 }, { fub_display: () => ({ w: 1, h: 1, skip: 0, d: [{ k: "nuovo" }] }) }],
+      [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: null, caret: null, revision: "1" }) }],
+      [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, revision: 3 }) }],
+      [{ type: "hit", docId: 1, page: 0, x: 1, y: 1 }, { fub_hit: () => ({ pos: { story: "altro", path: [], off: 0 } }) }],
+      [{ type: "close", docId: 1 }, { fub_close: () => ({ error: { code: "sconosciuto", message: "?" } }) }],
+    ];
+    for (const [request, answers] of cases) {
+      const { bridge } = fakeBridge(answers);
+      const core = createDocWorkerCore({ instantiate: async () => bridge });
+      expect(failed((await core(call(request))).reply).code, request.type).toBe("invalid_reply");
+    }
+  });
+
+  it("dopo una trappola ogni chiamata risponde trap senza toccare il modulo", async () => {
+    const display = vi.fn(() => ({ w: 1, h: 1, skip: 0, d: [] }));
+    const { bridge } = fakeBridge({
+      fub_cmd: () => {
+        throw new WebAssembly.RuntimeError("unreachable");
+      },
+      fub_display: display,
+    });
+    const core = createDocWorkerCore({ instantiate: async () => bridge });
+    const first = failed((await core(call({ type: "cmd", docId: 1, selection: null, command: "a" }))).reply);
+    expect(first).toEqual({ code: "trap", message: "the engine stopped: unreachable" });
+    expect(failed((await core(call({ type: "display", docId: 1, page: 0 }))).reply).code).toBe("trap");
+    expect(display).not.toHaveBeenCalled();
+  });
+
+  it("il modulo che non si carica dà load_failed, e la chiamata dopo riprova", async () => {
+    const { bridge } = fakeBridge();
+    const instantiate = vi
+      .fn<() => Promise<DocxWasmExports>>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(bridge);
+    const core = createDocWorkerCore({ instantiate });
+    const request = { type: "pageSize", docId: 1, page: 0 } as const;
+    // Due chiamate che aspettano lo stesso caricamento falliscono insieme.
+    const [a, b] = await Promise.all([core(call(request)), core(call(request))]);
+    expect(failed(a.reply)).toEqual({ code: "load_failed", message: "Failed to fetch" });
+    expect(failed(b.reply).code).toBe("load_failed");
+    expect((await core(call(request))).reply).toMatchObject({ ok: true, result: { widthPt: 595.3 } });
+    expect(instantiate).toHaveBeenCalledTimes(2);
+  });
+
+  it("un modulo senza le funzioni del ponte non passa", () => {
+    const memory = new WebAssembly.Memory({ initial: 1 });
+    expect(() => asDocxExports({ memory })).toThrow("fub_alloc");
+    expect(() => asDocxExports({})).toThrow("memory");
+  });
+});

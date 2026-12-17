@@ -63,6 +63,10 @@ const ALLOWED_GLOBAL_FILES = new Set([
   // ascoltatore dei messaggi vive quanto il worker, che il cliente chiude con
   // `terminate()` (`pdf-render-client.ts`).
   "apps/client/src/editors/media/pdf-render-worker.ts",
+  // L'ingresso del worker dei documenti, per la stessa ragione: il suo
+  // ascoltatore vive quanto il worker, che `engine/load.ts` chiude con
+  // `terminate()`.
+  "apps/client/src/editors/documenti/engine/worker.ts",
 ]);
 
 /// `const nome = <un globale>`: la finestra, il documento e i loro figli

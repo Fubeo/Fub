@@ -28,6 +28,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { canvasWasm } from "./build/canvas-wasm.mjs";
+import { docxWasm } from "./build/docx-wasm.mjs";
 import { lazyEditorModules } from "./bench/warmup.mjs";
 
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -158,9 +159,10 @@ function appPolicy(): Plugin {
 
 export default defineConfig({
   clearScreen: false,
-  // Il nucleo della lavagna come nella config di sempre: la shell del banco
-  // è la shell vera.
-  plugins: [seamForBench(), appPolicy(), canvasWasm()],
+  // Il nucleo della lavagna e il motore dei documenti come nella config di
+  // sempre: la shell del banco è la shell vera. Il motore si compila solo
+  // quando il worker dei documenti lo chiede.
+  plugins: [seamForBench(), appPolicy(), canvasWasm(), docxWasm()],
   html: { cspNonce: NONCE },
   server: {
     // Non 1420: quella è la porta di Tauri, e un banco che gira mentre l'app è
