@@ -457,7 +457,9 @@ Il file sta fuori dal vault perché l'applicazione di uno snapshot sostituisce l
 radice con una rename e l'azzeramento della demo la cancella: un lock interno
 cambierebbe inode e un secondo processo otterrebbe un lock diverso. Il file non
 si rimuove mai. Un secondo processo riceve `Conflict` con la chiave
-`host.vault.writer_busy`; la CLI la riporta come `busy` (exit code 5). Dentro
+`host.vault.writer_busy`; la CLI la riporta come `busy` (exit code 5). L'app
+desktop riprova prima per 90 s: chi lo tiene è quasi sempre un'istanza che
+finisce di chiudersi (una viva avrebbe preso il nuovo avvio). Dentro
 lo stesso host il lease è condiviso: riaprire un vault già aperto, o aprirlo in
 due chiamate concorrenti, non si esclude da solo. Snapshot e azzeramento della
 demo tengono il lease dalla chiusura alla riapertura.
