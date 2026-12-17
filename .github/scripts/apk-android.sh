@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # apk-android.sh <target>: l'APK di debug di Fub per <target> (aarch64,
-# x86_64), da crates/fub-app. Gradle scarica i suoi plugin da Maven Central e
-# dal portale dei plugin a ogni corsa, e quei server rispondono a volte 429
-# («Too Many Requests») ai runner di GitHub: la build cade senza colpa del
-# codice. Solo in quel caso si riprova, fino a tre volte, aspettando 60 e poi
-# 120 secondi (`APK_ATTESA_S` cambia la base, per provarlo); ogni altro
-# errore esce subito col suo codice.
+# x86_64), da crates/fub-app. Gradle prende i suoi plugin dalla cache del job
+# (mobile.yml) e, quando mancano, da Maven Central e dal portale dei plugin,
+# che rispondono a volte 429 («Too Many Requests») ai runner di GitHub: la
+# build cade senza colpa del codice. Solo in quel caso si riprova, fino a tre
+# volte, aspettando 60 e poi 120 secondi (`APK_ATTESA_S` cambia la base, per
+# provarlo); ogni altro errore esce subito col suo codice.
 set -uo pipefail
 
 target=${1:?uso: apk-android.sh <target>}
