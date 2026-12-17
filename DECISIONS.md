@@ -3578,6 +3578,19 @@ La più recente in cima: data · piano · decisione · perché.
   Tocca `crates/fub-docx-wasm`, che T21 diceva di non toccare: senza, il
   pittore non ha i byte delle immagini, perché la superficie non deve
   rileggere il pacchetto.
+- **`editors/documenti/icons.ts` nasce con T23** (2026-12-17, T21c). Il
+  piano lo fa nascere con T21, ma T21 non disegna ancora nessuna icona del
+  documento (la superficie è in sola lettura, le parti sono vuote): un
+  registratore senza chiamate in produzione sarebbe codice morto. Nasce col
+  primo task che ne usa una, le schede (T23), con le icone che quel task
+  chiama.
+- **Il motore compilato una volta, in cache** (2026-12-17, T21c).
+  `invarianti` lo compila e lo prova già; lo salva in una cache con la
+  chiave di `rustc` e dell'impronta dei sorgenti, e i tre job dei banchi la
+  leggono (`FUB_PRECOMPILED_WASM`). Un artefatto con `needs: invariants`
+  farebbe aspettare i banchi dietro gli invarianti; la cache no, e su un
+  mancato aggancio il job compila da sé. Un modulo che non viene dai
+  sorgenti di adesso è un errore, mai un ripiego.
 - **`review.wordCount` fra i comandi del ponte** (2026-12-17, T21a). La banda
   di stato dice le parole come l'editor di prima; il comando è `pure` nel
   motore (non cambia il documento né la revisione).
