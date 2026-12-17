@@ -48,7 +48,8 @@ if [ -n "${FUB_CLUSTER:-}" ] && [ $breve = 0 ]; then
   echo "--- cluster"
   timeout 20 ssh -o ConnectTimeout=8 "$FUB_CLUSTER" 'flock -n /tmp/fub-strumenti-cluster.lock true && l=libero || l=occupato
     flock -n /tmp/fub-strumenti-leggero.lock true && g=libera || g=occupata
-    echo "corsia pesante $l, leggera $g, processi pesanti: $(pgrep -fc "[v]itest|[c]argo |[r]ustc|[p]laywright|[t]sc -p") disco: $(df -h ~ | awk "NR==2{print \$4}") liberi"' 2>&1 | tail -n 1
+    flock -n /tmp/fub-strumenti-lungo.lock true && u=libera || u=occupata
+    echo "corsia pesante $l, leggera $g, lunga $u, processi pesanti: $(pgrep -fc "[v]itest|[c]argo |[r]ustc|[p]laywright|[t]sc -p") disco: $(df -h ~ | awk "NR==2{print \$4}") liberi"' 2>&1 | tail -n 1
 fi
 echo "--- disco qui: $(df -h / | awk 'NR == 2 {print $4}') liberi, log: $(df -h "$FUB_LOG" | awk 'NR == 2 {print $4}') liberi"
 [ $breve = 1 ] && timeout 20 "$FUB_DIR/telemetria.sh" breve 2>/dev/null

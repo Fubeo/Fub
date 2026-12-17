@@ -49,6 +49,7 @@ FUB_REPO=$repo
 # FUB_CLUSTER=<nome ssh del cluster>
 # FUB_CLUSTER_CLONE=<clone sul cluster, es. ~/fub-cluster/Fub-release>
 # FUB_CLUSTER_CLONE_LEGGERO=<secondo clone per la corsia leggera di cl.sh, es. ~/fub-cluster/Fub-leggero>
+# FUB_CLUSTER_CLONE_LUNGO=<terzo clone per la corsia lunga di cl.sh, es. ~/fub-cluster/Fub-lungo>
 # FUB_CLUSTER_ENV='export CARGO_TARGET_DIR=...'
 # FUB_DEB_DIR='~/Fub-build'
 # FUB_DEB_NOME=<nome fisso del .deb, vuoto = quello della build>

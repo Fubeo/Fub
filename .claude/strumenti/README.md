@@ -43,8 +43,8 @@ copies of scripts dropped from the repo and, only if missing, writes
 `~/.config/fub-strumenti.conf`. Machine facts live
 there, never in the repo: `FUB_REPO` (required), `FUB_LOG`, `FUB_PATH`,
 `FUB_MAX_PR` (8), and for a build cluster `FUB_CLUSTER`
-(ssh name), `FUB_CLUSTER_CLONE`, `FUB_CLUSTER_CLONE_LEGGERO` (the light lane,
-below), `FUB_CLUSTER_ENV`, `FUB_DEB_DIR`, `FUB_DEB_NOME`, and the switches
+(ssh name), `FUB_CLUSTER_CLONE`, `FUB_CLUSTER_CLONE_LEGGERO` and
+`FUB_CLUSTER_CLONE_LUNGO` (the light and long lanes, below), `FUB_CLUSTER_ENV`, `FUB_DEB_DIR`, `FUB_DEB_NOME`, and the switches
 `FUB_PROVA_AUTO` (1: `invia.sh` starts an early cluster test), `FUB_SEGUI_MAIN`
 (0: see the guard), `FUB_MAX_AREE` (3: branches in flight before `nuovo.sh`
 refuses), `FUB_TELEMETRIA` (1) and the per-PR checks `FUB_APP_VERA`,
@@ -100,7 +100,7 @@ The project `.claude/settings.json` turns the harness attribution off
 | `rossi.sh <pr \| main> [lines]` | For each red job (of the PR, or with `main` of the last CI run on `main`): GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
 | `rilancia.sh <pr \| main> [--dopo]` | Reruns the failed jobs of a finished run, once (the PR's, or with `main` the last CI run on `main`): a run already rerun must be understood instead. With `--dopo`, run in background, a run still going is watched (one check a minute) and rerun when it ends, if it has red jobs. |
 | `prova.sh <branch> [--relativi \| vitest files]` | On the cluster's light lane: `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
-| `cl.sh [--leggero] <name> <script> [lines]` | Runs a script on the cluster in one of two lanes, one job at a time each (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
+| `cl.sh [--leggero \| --lungo] [--max <min>] <name> <script> [lines]` | Runs a script on the cluster in one of three lanes, one job at a time each, within a time limit (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`, and its cargo target in `$FUB_TARGET`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
 | `aggiorna-pc.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app on the cluster (the maintainer's Debian PC) on `main`: a user systemd timer builds and installs it into `~/.local` when `main` changes, under the same lock as `cl.sh`; no sudo. After each install the reactivity guard runs the real-app tour (`bench/webview/giro.mjs`) and the S1, S2, S6 WebView scenarios, compares them with the median of the last five `main` versions, measures again once when worse, and writes what stays worse (or a tour step lost, a new page error) to `~/.local/opt/fub/allarmi`, which the guard of this machine reads every 20 minutes; `FUB_GUARDIA=0` turns it off. |
 | `notte.sh --installa` / `--ora` / `--stato` / `--spegni` | The night on `main`, on the cluster: a user systemd timer (02:30, `FUB_NOTTE_ORA`; a PC asleep at that hour does it at the next start), when `main` changed since the last night, takes the heavy lane's lock and runs the frontend timing benches on `main`'s head (large drawings, tree, grid gestures, interaction, graph at 2,000 nodes; under the measuring lock) and the simulator comparison of every area in both lights (`FUB_SIM`, `FUB_SIM_CMP`, `FUB_SIM_AREE`, copied by `--installa` and again by the guard every hour when they change, `--sincronizza`). The numbers go flat into `~/fub-cluster/notte/<commit>/numeri.json` (the large bench: what it judges, the slowest step of each run, the long tasks outside the steps, the opening; the interaction bench: typing and cursor median and 90th percentile, palette, opening and layout times per test; the others: their time and quantile leaves, without samples, limits, environment, the bench's own duration or its self-test) and are compared with the median of the five nights before: a number slower by more than 1.3× and 5 ms on two nights in a row, a new difference from the simulator since the night before, or a bench that does not finish goes to `~/.local/opt/fub/allarmi`, which the guard brings into the inbox; one night alone stays in `notte.log`. Then the long real-app run: the memory scenario R1 of the WebView bench with `FUB_NOTTE_GIRI` rounds (120, about an hour of opening one file per mode and closing all, against the PRs' 15; `0` skips it), on an app built there with `bench-gc` (only `fub-app` changes against `aggiorna-pc.sh`'s build); memory growing more than 2 MiB a round, or the page keeping at least one element more a round with all tabs closed, goes to the alarms the night it starts. Then the CI's random reds of the last week (`telemetria.sh da-riprodurre`: the red tests of jobs that passed alone, of a kind the night can redo: photo, a11y, motion, Vitest, large bench; not yet redone after their last fall; copied by `--sincronizza`) run twenty times on `main`'s head (the large bench five, at `--cpu 3`), pinned to four cores like GitHub's runner with four busy loops on the same cores; a run is red when `telemetria.py prove-rosse`, the reader of the CI logs, finds the same test in its log. Reproduced, or red every time, goes to the alarms with the red runs' logs. Last thirty nights kept. `FUB_NOTTE=0` keeps it off at install. |
@@ -172,7 +172,7 @@ warning never comes twice for the same commit. Variables:
 
 ## The cluster lanes
 
-`cl.sh` runs each job in one of two lanes, each one job at a time:
+`cl.sh` runs each job in one of three lanes, each one job at a time:
 
 - **heavy** (default): app builds, cargo, wide Playwright, the real-app check,
   the simulator comparison, the `.deb`. It works in `FUB_CLUSTER_CLONE` and
@@ -192,17 +192,39 @@ warning never comes twice for the same commit. Variables:
   script that takes it itself (a real-app probe, a timing) would wait on
   itself forever and stop both lanes: it is refused, and goes to the heavy
   lane.
+- **long** (`--lungo`): jobs long by nature, such as a bisection or a probe
+  of hours, beside the other two instead of in front of them. It works in
+  `FUB_CLUSTER_CLONE_LUNGO`, with its own `node_modules` as the light lane,
+  its own cargo target (`FUB_CLUSTER_TARGET_LUNGO`,
+  `~/fub-cluster/target-lungo`: in the heavy one it would rewrite the
+  binaries a `.deb` or the real-app check is using), its own `TMPDIR` and
+  bench port 1461, at low priority (`nice`, `ionice`) so it weighs little on
+  the timings. A script that names the other clones or the heavy target is
+  refused.
 
-Before, one lock served both: a 30-second `tsc` waited behind a 40-minute app
-build. Setting up the light clone once, on the cluster:
+Every job has a time limit, counted from when it takes its lane: 20 minutes
+in the light lane, 60 in the heavy one, 240 in the long one, or `--max`.
+Past it the job stops with all its processes (`timeout`, exit 124): a stuck
+job no longer holds a lane for hours. On 2026-12-16 a 142-minute probe in
+the light lane held the timings lock, and the heavy lane, waiting on it,
+stood still too. The conformity check has its own limit per view (180 s,
+`LIMITE_VISTA_MS` in `bench/conformita/verifica.mjs`): a scene that never
+settles turns that view red, and the others are still read.
+
+Before, one lock served all: a 30-second `tsc` waited behind a 40-minute app
+build. Setting up the light and long clones once, on the cluster:
 
 ```bash
-git clone -q ~/fub-cluster/Fub-release ~/fub-cluster/Fub-leggero
-git -C ~/fub-cluster/Fub-leggero remote set-url origin https://github.com/Fubeo/Fub.git
+for c in Fub-leggero Fub-lungo; do
+  git clone -q ~/fub-cluster/Fub-release ~/fub-cluster/$c
+  git -C ~/fub-cluster/$c remote set-url origin https://github.com/Fubeo/Fub.git
+done
 ```
 
-then `FUB_CLUSTER_CLONE_LEGGERO='~/fub-cluster/Fub-leggero'` in the machine
-config. Without it the light jobs go to the heavy lane.
+then `FUB_CLUSTER_CLONE_LEGGERO='~/fub-cluster/Fub-leggero'` and
+`FUB_CLUSTER_CLONE_LUNGO='~/fub-cluster/Fub-lungo'` in the machine config.
+Without them the light jobs go to the heavy lane, and the long ones too,
+with the long lane's time limit.
 
 ## Telemetry
 
