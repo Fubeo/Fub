@@ -5,7 +5,6 @@
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
 - CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
 - Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
-- Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
 - Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
 - Lavagna: scrivere l'etichetta di un filo e scegliere un altro filo può perdere il testo scritto (`readEdgeLabel` riscrive il campo prima del `change`); provarlo con un test, poi registrare il testo sul filo di prima (CodeRabbit sulla #554)
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)

@@ -46,6 +46,21 @@ log=$FUB_LOG/cl-$1.log; t0=$(date +%s)
     printf 'NM_CONDIVISI=%s\n' "${FUB_CLUSTER_NODE_MODULES:-~/fub-cluster/Fub/apps/client/node_modules}"
     command cat <<'LEGGERA'
 export TMPDIR=/tmp/fub-leggero FUB_BENCH_PORT=1451; mkdir -p "$TMPDIR"
+# Un Vite lasciato vivo da un lavoro di prima tiene la porta del banco e fa
+# cadere tutti i lavori dopo. Il lucchetto della corsia è preso: nessun lavoro
+# di questa corsia la usa adesso, quindi chi la tiene è un avanzo e si chiude
+# (prima con garbo, poi per forza).
+avanzi=$(ss -Hltnp "sport = :$FUB_BENCH_PORT" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u)
+for pid in $avanzi; do
+  echo "corsia leggera: chiuso un avanzo sulla porta $FUB_BENCH_PORT ($(ps -o comm= -p "$pid" 2>/dev/null), pid $pid)"
+  kill "$pid" 2>/dev/null
+done
+if [ -n "$avanzi" ]; then
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    ss -Hltn "sport = :$FUB_BENCH_PORT" 2>/dev/null | grep -q . || break; sleep 0.3
+  done
+  for pid in $avanzi; do kill -9 "$pid" 2>/dev/null; done
+fi
 [ -d "$FUB_CLONE/.git" ] || { echo "manca il clone leggero $FUB_CLONE (README degli strumenti, «La corsia leggera»)"; exit 2; }
 nm=$FUB_CLONE/apps/client/node_modules
 if [ -L "$nm" ] || ! cmp -s "$NM_CONDIVISI/.package-lock.json" "$nm/.package-lock.json"; then

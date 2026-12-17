@@ -213,7 +213,7 @@ warning never comes twice for the same commit. Variables:
   (`prova.sh` uses it). It works in `FUB_CLUSTER_CLONE_LEGGERO`, a second
   clone with its own `node_modules` (a hard-link copy of the shared ones,
   remade when their lockfile changes, so Vite's cache is not shared), its
-  own `TMPDIR` and bench port 1451. It never runs cargo (the target belongs to
+  own `TMPDIR` and bench port 1451 (before each job it closes whatever a previous job left listening there). It never runs cargo (the target belongs to
   the heavy lane): a script that calls it, or names the heavy clone, is
   refused. It waits while the real-app timings run (`flock` «misura» taken by
   `app-vera.sh` and `aggiorna-pc.sh`), so a Vitest next to them does not
