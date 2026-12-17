@@ -1256,7 +1256,7 @@ async function measure(stage, config, elements, first, report, tests) {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(String(error?.message ?? error)));
   try {
-    await page.goto(`${stage.base}/?large=${elements}`, { waitUntil: "load" });
+    await page.goto(`${stage.base}/?barra=colonna&large=${elements}`, { waitUntil: "load" });
     await page.waitForFunction(() => document.documentElement.dataset.bench === "ready", null, { timeout: 120_000 });
     const fixture = await page.evaluate(() => globalThis.__fubLargeBench?.fixture ?? null);
     if (fixture === null) throw new Error("la pagina del banco non ha la lavagna: risponde un altro server?");

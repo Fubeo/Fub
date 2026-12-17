@@ -402,9 +402,8 @@ const ALLOWLIST: &[(&str, Why)] = &[
     // nativa (la webview non passa path): prima la si legge senza scrivere (i
     // cancelli CSS sono della shell), poi si scrive nella configurazione della
     // macchina coi byte controllati (un permesso che vale una volta, e che
-    // `discard_theme_folder` scarta dopo un «no»); solo dalla shell
-    // principale, e le prime due con `developer.mode` acceso (la regola è
-    // dell'host).
+    // `discard_theme_folder` scarta dopo un «no»); solo dalla shell principale,
+    // e le prime due con `developer.mode` acceso (la regola è dell'host).
     ("check_theme_folder", Why::AppSurface),
     ("install_theme_from_folder", Why::AppSurface),
     ("discard_theme_folder", Why::AppSurface),
@@ -454,8 +453,8 @@ const ALLOWLIST: &[(&str, Why)] = &[
     ("discard_keybindings", Why::AppSurface),
     // --- demo, supporto e finestre: la macchina attorno ai vault --------------
     //
-    // La demo vive nella cartella di configurazione, la diagnostica nasce dal
-    // bootstrap prima di ogni vault e il recovery tocca i file di macchina con
+    // La demo vive nella cartella di configurazione, la diagnostica (e il log dei
+    // guasti della pagina) nasce prima di ogni vault e il recovery tocca i file di macchina con
     // backup obbligatorio: niente di tutto questo appartiene a un vault, quindi
     // niente appartiene al registro di un vault. Le finestre documento sono
     // finestre native aperte dalla shell sopra la sessione autorevole.
@@ -464,6 +463,7 @@ const ALLOWLIST: &[(&str, Why)] = &[
     ("close_demo", Why::AppSurface),
     ("reset_demo", Why::AppSurface),
     ("startup_diagnostics", Why::AppSurface),
+    ("log_client_fault", Why::AppSurface),
     ("support_preview", Why::AppSurface),
     ("support_export", Why::AppSurface),
     ("config_health", Why::AppSurface),
@@ -595,8 +595,7 @@ const ALLOWLIST: &[(&str, Why)] = &[
     // andate col pannello cestino, che dal §1.2 è un `ViewProvider` e le chiede
     // dall'altro lato del confine. Non è una migrazione — non hanno cambiato
     // canale, hanno perso il chiamante — ed è il modo in cui questo elenco
-    // accorcia più spesso: non spostando una porta, ma smettendo di averne
-    // bisogno.
+    // accorcia più spesso: non spostando una porta, ma smettendo di averne bisogno.
     // --- ciò che vale perché lo dice questa porta ---------------------------
     ("set_active_context", Why::GateIsCredential),
     ("set_system_locale", Why::GateIsCredential),
@@ -1302,6 +1301,7 @@ fn disk_and_vault_ports_run_off_the_main_thread_through_their_lane() {
         ("resource_close", "resource_port("),
         ("resource_write", "resource_port("),
         ("cancel_job", "host_read("),
+        ("log_client_fault", "host_read("),
         ("list_bundles", "host_read("),
         ("list_themes", "host_read("),
         ("read_theme", "host_read("),

@@ -86,6 +86,9 @@ mod bridge;
 /// La cattura rapida: il comando dell'host `capture.apply`, uno per ogni
 /// trasporto (clipper, condivisione mobile, CLI).
 pub mod capture;
+/// Il registro dei guasti della pagina: le eccezioni e i rifiuti che nessuno
+/// ha raccolto nella WebView, scritti nel log di questa macchina.
+pub mod client_faults;
 /// I componenti di un vault: la mappa (le righe stanno in `fub-features`, il
 /// risolutore in `fub-componenti`), lo stato nelle chiavi del vault, e come
 /// si accendono e si spengono.

@@ -2557,6 +2557,7 @@ dependencies = [
  "fub-abi",
  "fub-canvas-core",
  "fub-format-markdown",
+ "fub-testkit",
  "serde",
  "serde_json",
  "thiserror 2.0.19",
@@ -2603,6 +2604,7 @@ dependencies = [
  "fub-ink",
  "fub-motori",
  "fub-sdk",
+ "fub-testkit",
  "quick-xml",
  "quote",
  "serde",
@@ -2626,6 +2628,7 @@ dependencies = [
  "fub-abi",
  "fub-scene",
  "fub-sdk",
+ "fub-testkit",
  "serde_json",
 ]
 
@@ -2639,6 +2642,7 @@ dependencies = [
  "fub-format-markdown",
  "fub-motori",
  "fub-sdk",
+ "fub-testkit",
  "gridcraft-calc",
  "gridcraft-chart",
  "gridcraft-core",
@@ -2720,6 +2724,7 @@ name = "fub-ink-codec"
 version = "0.1.0"
 dependencies = [
  "fub-ink",
+ "fub-testkit",
  "serde_json",
 ]
 

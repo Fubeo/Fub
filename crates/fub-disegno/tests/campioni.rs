@@ -3,7 +3,7 @@
 //! `tests/famiglie/colore.json`.
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use common::apri;
 use fub_abi::{DrawingCommandRequest, PluginError};

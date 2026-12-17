@@ -24,9 +24,9 @@ mod fallback_data;
 mod lookup;
 mod names;
 
-use face::{BUNDLED, FontBytes};
 #[cfg(feature = "bundled")]
 pub use face::bundled_inter;
+use face::{BUNDLED, FontBytes};
 pub use face::{FALLBACK_FAMILY, FaceRef, FontFace, UnscaledMetrics, bundled};
 #[cfg(test)]
 use fallback_data::{Coverage, RUN_FALLBACK_CACHE_CHARS, SYS_FALLBACK_MAX_FILE, file_coverage, ranges_hold};

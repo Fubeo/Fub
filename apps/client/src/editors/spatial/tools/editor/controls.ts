@@ -23,6 +23,11 @@ import { composingKey } from "../../../../kit/ime";
 
 /// I caratteri di un nome XML dopo il primo: dove uno di loro segue `#id`,
 /// il testo cita un altro id.
+/// Quanto lavora al più ogni fetta che scalda l'indice per l'albero, in
+/// millisecondi: sul runner della CI, lento il doppio, ne fa 16, e con le voci
+/// nello stesso compito l'ultima resta sotto i 50 di un compito lungo.
+const TREE_SLICE_MS = 8;
+
 const NAME_CHAR = /[\p{L}\p{M}\p{N}_.:-]/u;
 
 /// Vero se `text` cita l'id `id`: un `url(#id)`, un `href="#id"`, un
@@ -509,18 +514,27 @@ export function installControls(ctx: EditorContext): void {
         treeDue = true;
         readFirst(syncSidePanels);
         if (treeTimer !== null) return;
-        // L'albero a sua volta in due: le voci, poi la pagina.
-        treeTimer = setTimeout(() => {
-          treeTimer = null;
-          if (!treeDue || life.closed) return;
-          readFirst(() => ctx.prepareTree());
+        // L'albero a sua volta in due: le voci, poi la pagina. Prima delle
+        // voci l'indice si scalda a fette, un compito per fetta
+        // (`warmTree`); l'ultima fetta e le voci stanno nello stesso.
+        const entries = (): void => {
           treeTimer = setTimeout(() => {
             treeTimer = null;
             if (!treeDue || life.closed) return;
-            treeDue = false;
-            readFirst(() => syncTree());
+            if (!readFirst(() => ctx.warmTree(TREE_SLICE_MS))) {
+              entries();
+              return;
+            }
+            readFirst(() => ctx.prepareTree());
+            treeTimer = setTimeout(() => {
+              treeTimer = null;
+              if (!treeDue || life.closed) return;
+              treeDue = false;
+              readFirst(() => syncTree());
+            }, 0);
           }, 0);
-        }, 0);
+        };
+        entries();
       }, 0);
     });
   };

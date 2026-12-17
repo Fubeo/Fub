@@ -1,7 +1,7 @@
 //! La lettura di un documento: stato, versione, ragioni della sola lettura,
 //! limiti, errori, BOM e terminatori di riga.
 
-mod common;
+use crate::common;
 
 use common::{at, doc, findings, foreign, load, text, utf16_prefix, HEAD};
 use fub_scene::{

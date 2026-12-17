@@ -155,8 +155,15 @@ export function installOperations(ctx: EditorContext): void {
       announce(t(origin === "undo" ? "draw.undo.failed" : "draw.redo.failed", { action }));
       return;
     }
-    landed(step.outcome.touched);
-    emit(step.outcome, origin, step.outcome.undo.forward);
+    if (step.outcome.outcome === "swapped") {
+      // Un passo di testo: il disegno di prima, intero; nessuna op lo descrive.
+      ctx.engine = ctx.following(step.outcome.engine);
+      landed([]);
+      emit(step.outcome, origin, null);
+    } else {
+      landed(step.outcome.touched);
+      emit(step.outcome, origin, step.outcome.undo.forward);
+    }
     announce(t(origin === "undo" ? "draw.undone" : "draw.redone", { action }));
   };
 
@@ -182,6 +189,8 @@ export function installOperations(ctx: EditorContext): void {
       syncControls();
       return;
     }
+    // Un salto che passa un passo di testo arriva su un altro motore.
+    if (jump.engine !== ctx.engine) ctx.engine = ctx.following(jump.engine);
     const said: string[] = [];
     const undos = jump.replayed.undos;
     if (undos.length > 0) {

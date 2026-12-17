@@ -2,7 +2,7 @@
 //! WordCraft, il documento resta com'è e il rapporto dice ciò che la copia non
 //! porta, misurato rileggendola.
 
-mod common;
+use crate::common;
 
 use common::{sample, text};
 use fub_abi::traits::CommandProvider;

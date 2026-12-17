@@ -47,6 +47,9 @@ const completoFinto = () => ({
   colonna: () => [],
   strumentoMotore: () => null,
   ascoltaColonna: () => () => undefined,
+  // La colonna di Fub: lo strumento scelto resta quello (`strumento-colonna.ts`).
+  conMotore: () => false,
+  gemello: () => null,
   cassetto: () => undefined,
   preparaStrumento: () => Promise.resolve(true),
   fila: () => null,

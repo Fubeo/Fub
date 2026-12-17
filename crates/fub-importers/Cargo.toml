@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-importers"
 version.workspace = true
 edition.workspace = true
@@ -22,3 +23,15 @@ jiff = { workspace = true }
 fub-format-markdown = { workspace = true }
 fub-sdk = { workspace = true }
 serde_json = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "ts_import_commands"
+path = "tests/ts_import_commands.rs"
+
+[[test]]
+name = "ts_transfer_notes"
+path = "tests/ts_transfer_notes.rs"

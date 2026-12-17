@@ -1,6 +1,6 @@
 //! Il manager attraversa store, sorgente startup e lifecycle reale dell'host.
 
-mod common;
+use crate::common;
 
 use std::sync::{mpsc, Arc, Mutex};
 

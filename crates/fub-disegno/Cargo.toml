@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-disegno"
 version.workspace = true
 edition.workspace = true
@@ -47,3 +48,39 @@ completo = []
 fub-testkit = { workspace = true, features = ["pixel"] }
 # Le parole del gergo di `apps/client/src/i18n/gergo.ts`, lette da `ts_indice`.
 regex = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "apertura"
+path = "tests/apertura.rs"
+
+[[test]]
+name = "cancello"
+path = "tests/cancello.rs"
+
+[[test]]
+name = "copertura"
+path = "tests/copertura.rs"
+
+[[test]]
+name = "corpus"
+path = "tests/corpus.rs"
+
+[[test]]
+name = "disco"
+path = "tests/disco.rs"
+
+[[test]]
+name = "famiglie"
+path = "tests/famiglie.rs"
+
+[[test]]
+name = "famiglie_memoria"
+path = "tests/famiglie_memoria.rs"
+
+[[test]]
+name = "ts_indice"
+path = "tests/ts_indice.rs"

@@ -15,7 +15,7 @@
 //! server ha scritto) converge al passaggio dopo, senza op persi né doppi.
 #![cfg(feature = "http-client")]
 
-mod sync_support;
+use crate::sync_support;
 
 use std::collections::BTreeSet;
 use std::time::Instant;

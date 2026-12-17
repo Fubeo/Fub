@@ -172,3 +172,19 @@ export function contrastRatio(one: Rgba, two: Rgba): number {
   const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a) as [number, number];
   return (light + 0.05) / (dark + 0.05);
 }
+
+/// Se `text` è un OKLCH che lo schermo (sRGB) non sa mostrare: `parseColor`
+/// lo porta dentro abbassando il croma, e chi lo scrive va avvisato. Il
+/// confine tiene un margine di un passo di quantizzazione.
+export function oklchOutsideScreen(text: string): boolean {
+  const call = /^oklch\(\s*(.*?)\s*\)$/.exec(text.trim().toLowerCase());
+  if (!call) return false;
+  const parsed = parseColor(text);
+  if (!parsed) return false;
+  const parts = call[1]!.split("/")[0]!.split(/[\s,]+/).filter(Boolean);
+  const chroma = parts[1] ? amount(parts[1]) : null;
+  if (!chroma) return false;
+  const asked = chroma.percent ? (chroma.value * 0.4) / 100 : chroma.value;
+  const shown = fromHex(toHexText({ ...parsed, a: 1 })).c;
+  return asked - shown > 0.01;
+}

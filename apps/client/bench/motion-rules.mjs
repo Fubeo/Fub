@@ -264,13 +264,20 @@ export function editorLayerIdentity(entry) {
 /// Le due liste sono `{ path, property, value }` degli stessi elementi nelle due
 /// pagine, a riposo. Conta anche un valore diverso: è un altro stato finale.
 /// La scala neutra degli strati di CodeMirror non conta (`editorLayerIdentity`).
-export function residue(moving, still) {
+/// Non conta nemmeno ciò che la pagina col movimento aveva già in linea, uguale,
+/// prima del gesto (`before`): non l'ha scritto il gesto, e la pagina ferma può
+/// non averlo ancora solo perché è arrivata a «pronta» un attimo prima. È il
+/// caso della luce delle schede del margine, che `createGlider` mette come stato
+/// quando il margine si monta, senza che il gesto la tocchi.
+export function residue(moving, still, before = []) {
   const kept = new Map(still.map((entry) => [`${entry.path}\n${entry.property}`, entry.value.trim()]));
+  const had = new Map(before.map((entry) => [`${entry.path}\n${entry.property}`, entry.value.trim()]));
   const left = [];
   for (const entry of moving) {
     const key = `${entry.path}\n${entry.property}`;
     const value = entry.value.trim();
     if (kept.get(key) === value) continue;
+    if (had.get(key) === value) continue;
     if (editorLayerIdentity(entry)) continue;
     left.push({ ...entry, value, still: kept.has(key) ? kept.get(key) : null });
   }

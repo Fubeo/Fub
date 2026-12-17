@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-motori"
 version.workspace = true
 edition.workspace = true
@@ -20,3 +21,11 @@ rayon = { workspace = true }
 # sistema» non fa niente (ADR 0236, A6), e `libc` non serve.
 [target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
 libc = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "copertura"
+path = "tests/copertura.rs"

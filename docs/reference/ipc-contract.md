@@ -49,9 +49,9 @@ La corsia dell'indice, perché la domanda dopo li veda, scrive i dati che legge
 (impostazioni e profili, scorciatoie, organizzazione, vault aperto, corrente o
 conosciuto, demo) e serve la schermata di supporto (`support_preview`,
 `support_export`, `config_health`, gli altri `recover_config`). Le letture senza ordine (`list_views`,
-`list_commands`, `components_map`, `list_bundles`, i temi) e `cancel_job`
-escono senza corsia; un comando sincrono resta solo nell'elenco motivato di
-`lean_ipc.rs`. La shell tiene l'ultima risposta di ogni pannello (`Race`).
+`list_commands`, `components_map`, `list_bundles`, i temi), `cancel_job` e `log_client_fault`
+(un guasto della pagina per il log della macchina) escono senza corsia; un comando sincrono
+resta solo nell'elenco motivato di `lean_ipc.rs`. La shell tiene l'ultima risposta di ogni pannello (`Race`).
 
 ## La griglia
 

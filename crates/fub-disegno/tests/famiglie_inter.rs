@@ -8,8 +8,8 @@
 //! `cargo test`, che nextest, un processo per test, non vedeva). Così ognuno dei due binari ha il suo
 //! stato dei caratteri.
 
-mod casi;
-mod common;
+use crate::casi;
+use crate::common;
 
 use casi::{cartella_famiglie, leggi_cartella};
 use serde_json::json;

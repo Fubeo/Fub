@@ -2,7 +2,7 @@
 //! `fub.part` dice dove sta un foglio, un intervallo, un nome definito o una
 //! tabella, legge soltanto e, se la parte non c'è, elenca quelle che ci sono.
 
-mod common;
+use crate::common;
 
 use common::{sheet, Package};
 use fub_abi::{

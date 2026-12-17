@@ -108,6 +108,9 @@ flowchart TD
     importers -.-> sdk
     svg -.-> sdk
     rich -.-> sdk
+    rich -.-> testkit
+    canvas -.-> testkit
+    svg -.-> testkit
 ```
 
 I crate di WordCraft vendorizzati in `vendor/wordcraft/` sono codice di terzi:
@@ -188,6 +191,7 @@ flowchart LR
     gmodel["gridcraft-model"]
     gpdf["gridcraft-pdf"]
     gxlsx["gridcraft-xlsx"]
+    testkit["fub-testkit"]
 
     host --> xlsx
     features --> xlsx
@@ -195,6 +199,7 @@ flowchart LR
     xlsx --> markdown
     xlsx --> motori
     xlsx -.-> sdk
+    xlsx -.-> testkit
     xlsx --> gcalc
     xlsx --> gchart
     xlsx --> gcore
@@ -270,8 +275,11 @@ flowchart LR
     scene["fub-scene"]
     ink["fub-ink"]
 
+    testkit["fub-testkit"]
+
     scene --> canvasinkcodec
     canvasinkcodec --> ink
+    canvasinkcodec -.-> testkit
 ```
 
 Il frontend TypeScript non è un crate Cargo. Entra nel sistema attraverso
@@ -291,25 +299,17 @@ campione del tratto, e quella di `fub-format-rich`, che ne scrive e legge
 l'InkML dell'inchiostro dei documenti; chi altro può dipenderne è un elenco
 chiuso, deciso nell'[ADR 0204](../decisions/0204-nucleo-inchiostro.md) e
 allargato nell'[ADR 0226](../decisions/0226-inchiostro-e-disegni-nei-documenti.md).
-`fub-ink-codec` è il codec di `fub:ink` e la grammatica di `fub:brush`, con
-le penne e la tavolozza copiate da quelle della GUI (`pens.rs`): sta
-fuori da `fub-scene` perché lo usa anche il nucleo della lavagna, che non deve
-portarsi dietro il lettore XML dei disegni, e dipende soltanto da `fub-ink`.
+`fub-ink-codec` è il codec di `fub:ink` e la grammatica di `fub:brush` (penne e
+tavolozza della GUI in `pens.rs`): sta fuori da `fub-scene` perché lo usa anche
+la lavagna, che non vuole il lettore XML dei disegni, e dipende solo da `fub-ink`.
 
-`fub-canvas-core`, il nucleo della lavagna, ha una sola freccia verso un altro
-crate del workspace: `fub-ink-codec`, con cui legge e controlla l'inchiostro
-`fub:ink` delle schede, e che porta con sé soltanto `fub-ink`. Per il resto
-dipende da `serde`, `serde_json` e `thiserror`, e non vede `fub-abi` né il
-Markdown, perché lo carica anche la WebView come modulo
-`wasm32-unknown-unknown`. Ha il modello di una `.canvas`, la sua lettura e
-quella dei suoi livelli d'inchiostro; le sue frecce in ingresso sono quella di
-`fub-format-canvas`, che lo riespone con la stessa API, quella di
-`fub-features`, facoltativa dietro la feature `lavagna`, per i comandi
-`canvas.apply` e `canvas.create`, e quella di `fub-canvas-wasm`, la facciata
-che la WebView carica come `.wasm`. Chi altro può dipenderne è un elenco
-chiuso (`dependency_invariant.rs`), e il giro completo di `scripts/check.sh`
-lo compila per quel bersaglio. Le regole stanno nel [formato della
-lavagna](../reference/canvas-format.md).
+`fub-canvas-core`, il nucleo della lavagna (modello di una `.canvas`, lettura
+e livelli d'inchiostro), dipende nel workspace solo da `fub-ink-codec`, per
+l'inchiostro `fub:ink` delle schede; non vede `fub-abi` né il Markdown, perché
+la WebView lo carica come modulo `wasm32-unknown-unknown`. Lo usano
+`fub-format-canvas`, che lo riespone, `fub-features` dietro la feature
+`lavagna` e `fub-canvas-wasm`; l'elenco è chiuso (`dependency_invariant.rs`).
+Le regole stanno nel [formato della lavagna](../reference/canvas-format.md).
 
 `fub-canvas-wasm` mette il nucleo dietro un'interfaccia C scritta a mano, senza
 librerie di collegamento: dipende solo dal nucleo, da `serde` e da

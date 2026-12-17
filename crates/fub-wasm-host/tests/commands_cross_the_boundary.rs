@@ -30,7 +30,7 @@
 //! 5. **Il provider se ne va col bundle.** Smontato, il comando è
 //!    `unknown-command` — come nel gemello nativo.
 
-mod common;
+use crate::common;
 
 use camino::Utf8PathBuf;
 use fub_abi::command::{

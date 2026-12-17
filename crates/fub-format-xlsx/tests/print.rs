@@ -2,7 +2,7 @@
 //! PDF non porta contato nel rapporto, e l'anteprima e il PDF della sessione
 //! della griglia, che leggono la cartella com'è adesso e non la cambiano.
 
-mod common;
+use crate::common;
 
 use base64::Engine as _;
 use common::{sheet, Package};

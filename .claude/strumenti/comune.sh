@@ -12,6 +12,10 @@ FUB_MAX_PR=${FUB_MAX_PR:-8}
 mkdir -p "$FUB_LOG" "$FUB_STATO"
 [ -n "${FUB_PATH:-}" ] && export PATH="$FUB_PATH:$PATH"
 
+# Un fatto in $FUB_STATO/eventi.log, con l'ora come quelli del custode: la
+# telemetria ne ricava i tempi delle PR (in coda, letta).
+evento() { echo "$(date '+%m-%d %H:%M') $*" >> "$FUB_STATO/eventi.log"; }
+
 # Il worktree che tiene un ramo, se c'è.
 worktree_di() {
   git -C "$FUB_REPO" worktree list --porcelain |
@@ -27,7 +31,7 @@ serve_cluster() {
 # Il diff di un ramo rispetto a main, senza foto, derivati del tema e file
 # generati: imposta SHA, BASE e SEGNO (il patch-id del diff, che un'unione
 # pulita di main non cambia; vuoto se resta niente). Lo usano le prove che si
-# rifanno solo quando cambia il lavoro del ramo (rilettura.sh, app-vera.sh).
+# rifanno solo quando cambia il lavoro del ramo (app-vera.sh).
 ESCLUSI_DIFF=(':!apps/client/bench/baseline' ':!apps/client/theme/author' ':!**/*.generated.*'
   ':!**/skin.css' ':!**/sheet-dark.css' ':!**/sheet-light.css' ':!**/package-lock.json')
 segno_diff() {

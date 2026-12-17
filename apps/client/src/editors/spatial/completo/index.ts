@@ -14,7 +14,7 @@ import { costruisciFila, type CostruisciFila, type FilaOpzioni } from "./opzioni
 import { creaSezioni, type Sezioni, type VoceDelCompleto } from "./sezioni";
 import type { Indice, VoceIndice } from "./indice";
 // I comandi nel menu ≡ e nella ricerca Ctrl+/ (T9a): le voci, il perché e l'avvio.
-import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, statoComandi, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, vociTuttoPer, type StatoComandi, type VoceRicerca, type VoceTuttoPer } from "./comandi";
+import { menuComando, menuNonCaricato, motivoDelComando, nomeVoce, percorsoPosto, statoComandi, tastoMostrato, METODI_FORMA, OPERAZIONI_ELABORAZIONE, vociRicerca, vociTuttoPer, type StatoComandi, type VoceRicerca, type VoceTuttoPer } from "./comandi";
 import type { CampoFinestra, ModuloFinestra, ValoreCampo } from "../motore/finestre";
 import type { DrawingAnchor, DrawingPreview, DrawingToolState } from "../../../host/contract";
 import type { MenuItem } from "../../../ui/menu";
@@ -22,7 +22,7 @@ import type { MenuItem } from "../../../ui/menu";
 import { applicaSpazio, presetDi, type EffettiSpazio } from "./spazi";
 export type { EffettiSpazio, SchedaSpazio, SpazioPreset } from "./spazi";
 // La colonna (K6 T8): le caselle e il cassetto, con il suo pezzo col `import()`.
-import { COMANDO_DEL_CLIC, iconaMotore, layoutCompleto, MOTORE_PRONTO, TIPO_DEL_GRAFICO, type GruppoLayout } from "./colonna";
+import { COMANDO_DEL_CLIC, gemelloInColonna, iconaMotore, layoutCompleto, MOTORE_PRONTO, TIPO_DEL_GRAFICO, type GruppoLayout } from "./colonna";
 import { registraAllinea } from "./allinea";
 import { registraElaborazione } from "./elaborazione";
 import { pileDaLettura, postoDel3D, registraAspetto } from "./aspetto-sezione";
@@ -57,8 +57,8 @@ import { languageCurrent } from "../../../i18n/strings";
 import { confirm } from "../../../platform/confirm";
 import type { ToolSpec } from "../tools/registry";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import type { CassettoOptions } from "../tools/editor/chrome/drawer";
-import { openPopover } from "../../../kit/popover";
+import type { CassettoOptions, FamigliaCassetto, StrumentoCassetto } from "../tools/editor/chrome/drawer";
+import { openFloatingSheet } from "../tools/editor/chrome/fogli";
 import { keyboardPlatform, type KeyChord } from "../../../ui/commands";
 import { t, type DrawKey } from "../strings";
 import { COLONNA_IT } from "../strings/completo";
@@ -113,8 +113,16 @@ export interface Completo {
   /// Avvisa quando ciò che `strumentoMotore` dice può essere cambiato: l'indice
   /// è arrivato, o una famiglia ha cambiato stato. Il ritorno smette.
   ascoltaColonna(ascolto: () => void): Teardown;
+  /// Lo strumento della colonna di adesso (`colonna(offerti)`) nella casella di
+  /// `scelto` (`gemelloInColonna`): col motore arrivato la Selezione di Fub
+  /// diventa la sua, col motore spento il Rettangolo del motore diventa quello
+  /// di Fub. `null` se la casella non ne mostra nessuno.
+  gemello(scelto: string, offerti: readonly ToolSpec[]): string | null;
   /// Apre il cassetto «Tutti gli strumenti» dalla sua casella (T8). Il suo
-  /// pezzo arriva con un `import()`, la prima volta.
+  /// pezzo arriva con un `import()`, la prima volta. Col motore pronto il
+  /// cassetto elenca gli strumenti del motore, per famiglia della colonna
+  /// (`svzDrawer` sul catalogo del motore, Piano 8 T10), con id `motore:<id>`;
+  /// senza, quelli che `opzioni` gli dà.
   cassetto(anchor: HTMLElement, opzioni: Omit<CassettoOptions, "anchor" | "lifetime">, lifetime: Lifetime): void;
   /// Il menu ≡ con le voci dell'indice (T9a): i sottomenu `menu/<sottomenu>`,
   /// le voci spente col loro perché. Se l'indice non arriva, lo dice, con
@@ -273,27 +281,26 @@ const piattaformaDi = (): Piattaforma =>
 /// pezzo è quello che non è arrivato.
 export function apriErroreCassetto(anchor: HTMLElement, lifetime: Lifetime, riprova: () => void): void {
   const testo = document.createElement("div");
-  testo.className = "draw-drawer-failed";
+  testo.className = "draw-cassetto-errore";
   const messaggio = document.createElement("p");
-  messaggio.className = "draw-drawer-note";
+  messaggio.className = "menu-note";
   messaggio.setAttribute("role", "alert");
   messaggio.textContent = t("draw.chrome.drawer.failed");
   const retry = document.createElement("button");
   retry.type = "button";
-  retry.className = "draw-drawer-edit";
+  retry.className = "settings-btn";
   retry.textContent = t("draw.window.retry");
   testo.append(messaggio, retry);
-  const popover = openPopover({
+  const foglio = openFloatingSheet({
     anchor,
     content: testo,
     placement: "right",
-    align: "start",
     label: t("draw.chrome.drawer.failed"),
-    className: "kit-rail-popover draw-drawer-popover",
+    className: "draw-cassetto-errore-foglio",
     lifetime,
   });
   retry.addEventListener("click", () => {
-    popover.close("manual");
+    foglio.close();
     riprova();
   });
 }
@@ -1074,6 +1081,10 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   /// Spento o fermo, tornano gli strumenti semplici, che senza motore
   /// funzionano: una colonna di strumenti morti non serve a nessuno.
   const motoreAttivo = (): boolean => ctx.motore !== null && ctx.motore.assente() === null && indiceArrivato !== null;
+  // Col motore attivo solo i suoi strumenti; spento o fermo, solo quelli
+  // di Fub, perché i suoi non farebbero niente.
+  const colonnaDi = (offerti: readonly ToolSpec[]): GruppoLayout[] =>
+    motoreAttivo() ? layoutCompleto(offerti, MOTORE_PRONTO, true) : layoutCompleto(offerti);
   let attivo = false;
   /// La colonna si rifà solo quando `motoreAttivo()` cambia davvero.
   const ricontrollaMotore = (): void => {
@@ -1085,6 +1096,26 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
   /// Il motore si ascolta dal primo che ascolta la colonna (`ascoltaColonna`):
   /// prima nessuno la rifà.
   let ascoltoMotore = false;
+  /// Gli strumenti del motore per il cassetto: quelli della colonna dell'indice
+  /// che la colonna sa mostrare (`strumentoMotore`), nell'ordine dell'indice, con
+  /// la famiglia (il gruppo della colonna), il tasto della regola e i nomi
+  /// dell'indice nelle due lingue per il filtro. Niente, se il motore non c'è.
+  const strumentiDelCassetto = (): { famiglie?: readonly FamigliaCassetto[]; strumenti?: readonly StrumentoCassetto[] } => {
+    if (!motoreAttivo() || indiceArrivato === null) return {};
+    const regola = montaggio.regola();
+    const famiglie: FamigliaCassetto[] = [];
+    const strumenti: StrumentoCassetto[] = [];
+    for (const voce of indiceArrivato.voci) {
+      if (!("strumento" in voce.chiamata) || !voce.posto.startsWith("colonna/")) continue;
+      const id = voce.chiamata.strumento;
+      const mostrato = completo.strumentoMotore(id);
+      if (mostrato === null) continue;
+      const famiglia = voce.posto.slice("colonna/".length);
+      if (!famiglie.some((each) => each.id === famiglia)) famiglie.push({ id: famiglia, nome: percorsoPosto(famiglia) || famiglia });
+      strumenti.push({ id: `motore:${id}`, nome: mostrato.nome, icon: mostrato.icona, keys: tastoMostrato(regola, voce.id) ?? "", famiglia, altri: [voce.etichetta.it, voce.etichetta.en] });
+    }
+    return strumenti.length === 0 ? {} : { famiglie, strumenti };
+  };
   const completo: Completo = {
     indice,
     carica,
@@ -1174,9 +1205,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
       if (preset === null) return;
       applicaSpazio(preset, effetti, carica);
     },
-    // Col motore attivo solo i suoi strumenti; spento o fermo, solo quelli
-    // di Fub, perché i suoi non farebbero niente.
-    colonna: (offerti) => (motoreAttivo() ? layoutCompleto(offerti, MOTORE_PRONTO, true) : layoutCompleto(offerti)),
+    colonna: colonnaDi,
     strumentoMotore(strumento) {
       // Senza motore uno strumento del motore non fa niente: non si mostra.
       if (ctx.motore === null || indiceArrivato === null) return null;
@@ -1190,6 +1219,9 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     },
     conMotore() {
       return motoreAttivo();
+    },
+    gemello(scelto, offerti) {
+      return gemelloInColonna(scelto, colonnaDi(offerti));
     },
     eseguiComando(id, valori = {}) {
       void eseguiPerId(id, valori, { senzaFinestra: true });
@@ -1224,7 +1256,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
         void import("../tools/editor/chrome/drawer").then(
           ({ apriCassetto }) => {
             if (chiuso) return;
-            apriCassetto({ ...opzioni, anchor, lifetime });
+            apriCassetto({ ...opzioni, ...strumentiDelCassetto(), anchor, lifetime });
           },
           () => {
             if (chiuso) return;

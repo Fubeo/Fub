@@ -5,7 +5,7 @@
 
 #![cfg(feature = "completo")]
 
-mod common;
+use crate::common;
 
 use fub_disegno::motore::Disegno;
 use vectorcraft_doc::text::TextKind;

@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-format-craft"
 version.workspace = true
 edition.workspace = true
@@ -17,3 +18,15 @@ base64 = { workspace = true }
 
 [dev-dependencies]
 fub-sdk = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "hostile_json"
+path = "tests/hostile_json.rs"
+
+[[test]]
+name = "ts_preview"
+path = "tests/ts_preview.rs"

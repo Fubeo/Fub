@@ -461,7 +461,16 @@ export const S_SCRITTURA = [
       await drawWholeLive(page);
       await page.waitForFunction(() => {
         const cards = [...document.querySelectorAll(".pane.focus .pane-editor .live-card")];
-        return cards.length > 0 && cards.every((card) => card.dataset.cardState !== "loading");
+        // Un PDF in vista ha la sua pagina (o il suo errore) sulla carta: la
+        // scheda smette di caricare prima che il contratto abbia la pagina, e
+        // sul runner la foto a riposo prendeva a volte «Apro…» (2026-12-16).
+        const inVista = (el) => {
+          const r = el.getBoundingClientRect();
+          return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
+        };
+        return cards.length > 0 && cards.every((card) => card.dataset.cardState !== "loading")
+          && [...document.querySelectorAll(".pane.focus .pane-editor .canvas-card-pdf")]
+            .every((pdf) => !inVista(pdf) || ["content", "unreadable", "missing"].includes(pdf.dataset.cardState));
       });
       // I fogli hanno letto la loro parte e preso l'altezza delle righe vere.
       await page.waitForFunction(() => [...document.querySelectorAll('.pane.focus .pane-editor .live-card[data-card-kind="sheet"] .canvas-card-sheet')]

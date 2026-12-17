@@ -20,6 +20,11 @@ function fakeCtx(overrides: Partial<EditorContext> = {}): EditorContext {
     selectedUnits: () => [],
     boundsOf: () => null,
     currentPage: () => ({ width: 800, height: 600 }),
+    // L'unità del disegno: qui i centimetri, a 10 unità della scena l'uno.
+    coordText: (value: number) => String(Math.round(value) / 10).replace(".", ","),
+    lengthText: (value: number) => `${String(Math.round(value) / 10).replace(".", ",")} cm`,
+    fitSelection: vi.fn(),
+    relabels: [] as Array<() => void>,
     setSpace: vi.fn(),
     zoomBy: vi.fn(),
     fit: vi.fn(),
@@ -68,12 +73,18 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
 
     expect(angle.hidden).toBe(true);
     expect(nav.hidden).toBe(true);
-    expect(xy.textContent).toBe("800 × 600");
+    expect(xy.textContent, "la misura del foglio, nell'unità del disegno").toBe("80 × 60 cm");
 
-    // Con coordinate del puntatore mostra x / y
-    banda.setPointerCoords(12.4, 48.6);
-    expect(xy.textContent).toContain("12");
-    expect(xy.textContent).toContain("49");
+    // Col puntatore sulla tavola: x e y nell'unità del disegno.
+    banda.setMisure([124, 486], null);
+    expect(xy.textContent).toBe("x 12,4  y 48,6");
+    expect([...xy.querySelectorAll("b")].map((b) => b.textContent)).toEqual(["12,4", "48,6"]);
+    // Il puntatore esce: la misura della scelta, quella che dà la banda di stato.
+    banda.setMisure(null, { larghezza: 250, altezza: 75 });
+    expect(xy.textContent).toBe("25 × 7,5 cm");
+    // Niente scelta: torna il foglio.
+    banda.setMisure(null, null);
+    expect(xy.textContent).toBe("80 × 60 cm");
 
     // Passando al Completo mostra angolo e Navigatore
     ctx.workspace = "full";
@@ -111,14 +122,21 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     life.close();
   });
 
-  it("è una barra «Vista e agganci», l'angolo solo nel Completo anche se la vista è girata", () => {
+  it("è una barra «Vista e agganci»; nel Semplice l'angolo c'è solo con la vista girata", () => {
     const ctx = fakeCtx({ camera: { scale: 1, angle: 30, tx: 0, ty: 0 } } as Partial<EditorContext>);
     const life = openLifetime();
     const banda = createDrawBanda(ctx, life);
     banda.sync();
     expect(banda.element.getAttribute("role")).toBe("toolbar");
     expect(banda.element.getAttribute("aria-label")).toBe("Vista e agganci");
-    expect(banda.element.querySelector<HTMLElement>('[data-banda="angle"]')!.hidden).toBe(true);
+    const angle = banda.element.querySelector<HTMLButtonElement>('[data-banda="angle"]')!;
+    expect(angle.hidden, "girata a 30°: si vede, e un clic la raddrizza").toBe(false);
+    expect(angle.textContent).toBe("30°");
+    angle.click();
+    expect(ctx.setCamera).toHaveBeenCalled();
+    ctx.camera = { ...ctx.camera, angle: 0 };
+    banda.syncZoom();
+    expect(angle.hidden, "dritta: nel Semplice sparisce").toBe(true);
     // Le frecce: un bottone solo nel giro del Tab.
     expect([...banda.element.querySelectorAll<HTMLButtonElement>("button")].filter((b) => b.tabIndex === 0).length).toBe(1);
     life.close();
@@ -190,6 +208,27 @@ describe("banda in fondo alla tavola (Piano 8 T8)", () => {
     const zoomMenu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(zoomMenu.getAttribute("aria-label")).toBe("Zoom");
     expect(zoomMenu.querySelector('[role="separator"]')).not.toBeNull();
+    const inquadra = [...zoomMenu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.includes("Mostra la selezione"));
+    expect(inquadra, "Mostra la selezione, spenta senza scelta").toBeDefined();
+    expect(inquadra!.getAttribute("aria-disabled")).toBe("true");
+    closeContextMenu();
     life.close();
+  });
+
+  it("la lingua che cambia rinomina le voci, e chiusa la banda smette di ascoltare", () => {
+    const ctx = fakeCtx({ workspace: "full" });
+    const life = openLifetime();
+    const banda = createDrawBanda(ctx, life);
+    banda.sync();
+    expect(ctx.relabels).toHaveLength(1);
+    const nav = banda.element.querySelector<HTMLElement>('[data-banda="nav"]')!;
+    nav.textContent = "vecchio";
+    banda.element.setAttribute("aria-label", "vecchio");
+    ctx.relabels[0]!();
+    expect(nav.textContent).toBe("Navigatore");
+    expect(banda.element.getAttribute("aria-label")).toBe("Vista e agganci");
+    expect(nav.querySelector("svg"), "l'icona resta").not.toBeNull();
+    life.close();
+    expect(ctx.relabels).toHaveLength(0);
   });
 });

@@ -1,9 +1,10 @@
 // Colori usati nel disegno (con conteggio separato riempimenti/contorni) e
 // ricolorazione globale in un passo solo della cronologia (`PLAN.md` Piano 8 T15).
-// Modulo puro, senza DOM: memorizza i conteggi per revisione del `DocumentModel`.
+// Modulo puro, senza DOM: riprende i conteggi finché il disegno, o un suo
+// livello, non cambia (il `revision` del motore).
 
 import type { Role } from "../../scene/analysis";
-import { elementChildren, type ContainerNode, type DocumentModel, type ElementPart } from "../../scene/model";
+import { elementChildren, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../../scene/model";
 import type { Op } from "../../scene/ops";
 import { Plan, plainAttributes } from "../arrange";
 import type { NewIds } from "../edit";
@@ -34,7 +35,26 @@ interface MutableCounts {
   strokes: number;
 }
 
-const cacheByModel = new WeakMap<DocumentModel, readonly ColoriUsatiEntry[]>();
+/// Quando è cambiato l'ultima volta un contenitore, o ciò che contiene: il
+/// `revision` del motore del disegno.
+export type Revision = (node: ContainerNode) => number;
+
+/// Il conto di un disegno, finché la sua radice non cambia.
+const byModel = new WeakMap<DocumentModel, { readonly revision: number; readonly list: readonly ColoriUsatiEntry[] }>();
+/// Il conto di un livello (un contenitore figlio della radice), finché né
+/// lui né ciò che eredita cambiano: un tratto in un livello non riconta gli
+/// altri.
+const byLayer = new WeakMap<ContainerNode, { readonly revision: number; readonly fill: string | null; readonly stroke: string | null; readonly counts: ReadonlyMap<string, MutableCounts> }>();
+/// Che cosa scrive un elemento senza figli: un livello cambiato si riconta
+/// senza rileggere i suoi elementi. Un elemento senza figli non cambia mai:
+/// un passo che lo tocca lo sostituisce (`Tree.splice`).
+interface LeafPaint {
+  /// Il colore scritto, `null` se non è un colore (`none`, `currentColor`),
+  /// `undefined` se non c'è e si eredita.
+  readonly fill: string | null | undefined;
+  readonly stroke: string | null | undefined;
+}
+const byLeaf = new WeakMap<ElementPart, LeafPaint>();
 
 /// Normalizza un valore colore CSS/SVG in `#rrggbb` minuscolo; restituisce `null`
 /// per `none`, `currentColor`, `url(...)` o valori non riconosciuti.
@@ -49,61 +69,97 @@ export function normalizzaColoreHex(raw: string | undefined | null): string | nu
   return normalized.toLowerCase();
 }
 
-function collectAllColors(model: DocumentModel): readonly ColoriUsatiEntry[] {
-  const cached = cacheByModel.get(model);
-  if (cached !== undefined) return cached;
+function ownPaint(attrs: ReadonlyMap<string, string>, channel: "fill" | "stroke"): string | null | undefined {
+  const raw = attrs.get(channel);
+  return raw === undefined ? undefined : normalizzaColoreHex(raw);
+}
 
-  const counts = new Map<string, MutableCounts>();
-  const bump = (hex: string, channel: "fill" | "stroke") => {
-    let entry = counts.get(hex);
-    if (!entry) {
-      entry = { uses: 0, fills: 0, strokes: 0 };
-      counts.set(hex, entry);
-    }
-    if (channel === "fill") entry.fills += 1;
-    else entry.strokes += 1;
-  };
+function leafPaint(leaf: LeafNode): LeafPaint {
+  const known = byLeaf.get(leaf);
+  if (known !== undefined) return known;
+  const attrs = plainAttributes(leaf);
+  const paint: LeafPaint = { fill: ownPaint(attrs, "fill"), stroke: ownPaint(attrs, "stroke") };
+  byLeaf.set(leaf, paint);
+  return paint;
+}
 
-  const walk = (container: ContainerNode, inheritedFill: string | null, inheritedStroke: string | null): void => {
-    for (const child of elementChildren(container)) {
-      const details = child.details;
-      if (!details || NOT_DRAWN.has(details.role)) continue;
-      const attrs = plainAttributes(child);
-      const rawFill = attrs.get("fill");
-      const rawStroke = attrs.get("stroke");
-      const nextFill = rawFill !== undefined ? normalizzaColoreHex(rawFill) : inheritedFill;
-      const nextStroke = rawStroke !== undefined ? normalizzaColoreHex(rawStroke) : inheritedStroke;
+function bump(counts: Map<string, MutableCounts>, hex: string, fills: number, strokes: number, uses: number): void {
+  let entry = counts.get(hex);
+  if (entry === undefined) {
+    entry = { uses: 0, fills: 0, strokes: 0 };
+    counts.set(hex, entry);
+  }
+  entry.fills += fills;
+  entry.strokes += strokes;
+  entry.uses += uses;
+}
 
-      if (child.kind === "container") {
-        walk(child, nextFill, nextStroke);
-        continue;
-      }
+/// Conta in `counts` i colori di `part` e di ciò che contiene, se eredita
+/// `fill` e `stroke`.
+function countPart(part: ElementPart, fill: string | null, stroke: string | null, counts: Map<string, MutableCounts>): void {
+  const details = part.details;
+  if (!details || NOT_DRAWN.has(details.role)) return;
+  const role = details.role;
+  if (part.kind === "container") {
+    const attrs = plainAttributes(part);
+    const ownFill = ownPaint(attrs, "fill");
+    const ownStroke = ownPaint(attrs, "stroke");
+    walk(part, ownFill === undefined ? fill : ownFill, ownStroke === undefined ? stroke : ownStroke, counts);
+    return;
+  }
+  const paint = leafPaint(part);
+  const nextFill = paint.fill === undefined ? fill : paint.fill;
+  const nextStroke = paint.stroke === undefined ? stroke : paint.stroke;
+  const filled = (role === "text" || FILLED.has(role) || INKED.has(role)) && nextFill !== null;
+  const outlined = OUTLINED.has(role) && nextStroke !== null;
+  // Un elemento che usa lo stesso colore per riempire e per il contorno lo
+  // usa una volta.
+  if (filled && outlined && nextFill === nextStroke) {
+    bump(counts, nextFill, 1, 1, 1);
+    return;
+  }
+  if (filled) bump(counts, nextFill, 1, 0, 1);
+  if (outlined) bump(counts, nextStroke, 0, 1, 1);
+}
 
-      const role = details.role;
-      const seenOnEl = new Set<string>();
-      const hasFill = role === "text" || FILLED.has(role) || INKED.has(role);
-      const hasStroke = OUTLINED.has(role);
+/// Conta in `counts` i colori dentro `container`, i cui figli ereditano
+/// `fill` e `stroke`.
+function walk(container: ContainerNode, fill: string | null, stroke: string | null, counts: Map<string, MutableCounts>): void {
+  for (const child of elementChildren(container)) countPart(child, fill, stroke, counts);
+}
 
-      if (hasFill && nextFill !== null) {
-        bump(nextFill, "fill");
-        seenOnEl.add(nextFill);
-      }
-      if (hasStroke && nextStroke !== null) {
-        bump(nextStroke, "stroke");
-        seenOnEl.add(nextStroke);
-      }
-      for (const hex of seenOnEl) {
-        counts.get(hex)!.uses += 1;
-      }
-    }
-  };
+function collectAllColors(model: DocumentModel, revision: Revision): readonly ColoriUsatiEntry[] {
+  const now = revision(model.root);
+  const cached = byModel.get(model);
+  if (cached !== undefined && cached.revision === now) return cached.list;
 
   const rootAttrs = plainAttributes(model.root);
-  walk(
-    model.root,
-    normalizzaColoreHex(rootAttrs.get("fill")),
-    normalizzaColoreHex(rootAttrs.get("stroke")),
-  );
+  const rootFill = normalizzaColoreHex(rootAttrs.get("fill"));
+  const rootStroke = normalizzaColoreHex(rootAttrs.get("stroke"));
+  const counts = new Map<string, MutableCounts>();
+  for (const child of elementChildren(model.root)) {
+    const details = child.details;
+    if (!details || NOT_DRAWN.has(details.role)) continue;
+    if (child.kind !== "container") {
+      // Un elemento sciolto nella radice: si conta da sé.
+      countPart(child, rootFill, rootStroke, counts);
+      continue;
+    }
+    const attrs = plainAttributes(child);
+    const own = ownPaint(attrs, "fill");
+    const ownStroke = ownPaint(attrs, "stroke");
+    const fill = own === undefined ? rootFill : own;
+    const stroke = ownStroke === undefined ? rootStroke : ownStroke;
+    const at = revision(child);
+    let layer = byLayer.get(child);
+    if (layer === undefined || layer.revision !== at || layer.fill !== fill || layer.stroke !== stroke) {
+      const mine = new Map<string, MutableCounts>();
+      walk(child, fill, stroke, mine);
+      layer = { revision: at, fill, stroke, counts: mine };
+      byLayer.set(child, layer);
+    }
+    for (const [hex, c] of layer.counts) bump(counts, hex, c.fills, c.strokes, c.uses);
+  }
 
   const list: ColoriUsatiEntry[] = [...counts.entries()].map(([color, c]) => ({
     color,
@@ -112,17 +168,22 @@ function collectAllColors(model: DocumentModel): readonly ColoriUsatiEntry[] {
     strokes: c.strokes,
   }));
   list.sort((a, b) => b.uses - a.uses);
-  cacheByModel.set(model, list);
+  byModel.set(model, { revision: now, list });
   return list;
 }
 
 /// I colori scritti nel disegno (esclusi `none`, `currentColor` e campioni),
 /// ordinati dal più usato con conteggio separato di riempimenti e contorni.
+///
+/// `revision` è quello del motore che tiene `model`: il conto si riprende
+/// finché il disegno non cambia, e dopo un passo si riconta solo il livello
+/// che il passo ha toccato.
 export function coloriUsatiNelDisegno(
   model: DocumentModel,
+  revision: Revision,
   limit = COLORI_USATI_DESIGN_MAX,
 ): readonly ColoriUsatiEntry[] {
-  const all = collectAllColors(model);
+  const all = collectAllColors(model, revision);
   return limit > 0 ? all.slice(0, limit) : all;
 }
 

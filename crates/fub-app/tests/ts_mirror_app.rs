@@ -21,8 +21,8 @@ use fub_abi::traits::PluginPermissions;
 use fub_abi::ui::UiNode;
 use fub_app_lib::{
     BundleInfo, ComponentGroup, ComponentProfile, ComponentRow, ComponentsApplied, ComponentsMap,
-    DemoClosed, DocumentSource, EmbedContent, InstalledPluginInfo, LiveAddress, LiveStart,
-    LiveStarted, OpenVaults, ThemeInfo, ThemePayload, UnreadDoc, VaultEntry, VaultInfo,
+    DocumentSource, EmbedContent, InstalledPluginInfo, LiveAddress, LiveStart, LiveStarted,
+    OpenVaults, ThemeInfo, ThemePayload, UnreadDoc, VaultEntry, VaultInfo,
 };
 use fub_host::componenti::{
     Azione, Effetto, Esito, Mancante, Orfani, Perche, Rifiuto, RigaNelVault, Scrittura, Stato,
@@ -30,10 +30,6 @@ use fub_host::componenti::{
 use fub_host::open_with::{ExternalEditor, OpenHow, OpenedWith};
 use fub_host::registry::BundleKind;
 use fub_host::resources::ResourceWriteReceipt;
-use fub_host::support::{
-    ConfigFileKind, ConfigReport, ConfigStatus, DemoOpened, DiagnosticSummary, ExportConsent,
-    MachineSummary, RecoverAction, RecoverOutcome, SupportPreview, VaultSummary,
-};
 use fub_host::DocumentText;
 use fub_kernel::{
     PluginInfo, Registration, RegistrationKind, RenderedDocument, RenderedPart, Trust,
@@ -50,6 +46,9 @@ use fub_live::protocol::{
 use fub_live::token::{Fingerprint, SessionId};
 use fub_wasm_host::installed::Consent;
 use serde_json::{json, Value};
+
+#[path = "ts_mirror_app/support.rs"]
+mod support;
 
 fn to_value<T: serde::Serialize>(v: T) -> Value {
     serde_json::to_value(v).expect("serializza")
@@ -536,81 +535,6 @@ fn expected() -> Value {
                 last_opened: 1_699_000_000_000,
                 keys_seen: Default::default(),
             }),
-        ],
-        // Comandi locali dell'app: serializzazione reale dei record di supporto,
-        // compresa la versione futura che supera il limite esatto di JS Number.
-        "DemoOpened": [
-            to_value(DemoOpened { root: "/config/demo-vault".into(), previous: Some("/vault".into()) }),
-            to_value(DemoOpened { root: "/config/demo-vault".into(), previous: None }),
-        ],
-        "DemoClosed": [
-            to_value(DemoClosed { errors: vec![PluginError::Io("flush failed".into())], current: Some("/vault".into()) }),
-            to_value(DemoClosed { errors: vec![], current: None }),
-        ],
-        "DiagnosticSummary": [to_value(DiagnosticSummary {
-            kind: "cancelled".into(), help: "help.cancelled".into(),
-        })],
-        "VaultSummary": [to_value(VaultSummary {
-            root: "/config/demo-vault".into(),
-            watching: true,
-            startup_diagnostics: vec![DiagnosticSummary {
-                kind: "cancelled".into(), help: "help.cancelled".into(),
-            }],
-        })],
-        "MachineSummary": [to_value(MachineSummary {
-            settings_keys: vec!["locale.language".into()],
-            known_vaults: 2,
-            log_path: None,
-        })],
-        "SupportPreview": [to_value(SupportPreview {
-            v: 1,
-            at: 1_700_000_000_000,
-            fub: "1.0".into(),
-            vault: Some(VaultSummary {
-                root: "/config/demo-vault".into(),
-                watching: true,
-                startup_diagnostics: vec![DiagnosticSummary {
-                    kind: "cancelled".into(), help: "help.cancelled".into(),
-                }],
-            }),
-            machine: MachineSummary {
-                settings_keys: vec!["locale.language".into()],
-                known_vaults: 2,
-                log_path: None,
-            },
-            log_tail: vec![],
-            note: "redacted".into(),
-        })],
-        "ExportConsent": [to_value(ExportConsent {
-            acknowledged_preview: true, include_log: false,
-            destination: "/outside/support.json".into(),
-        })],
-        "ConfigFileKind": [
-            to_value(ConfigFileKind::MachineSettings),
-            to_value(ConfigFileKind::VaultRegistry),
-            to_value(ConfigFileKind::ViewState),
-        ],
-        "ConfigStatus": [
-            to_value(ConfigStatus::Healthy),
-            to_value(ConfigStatus::Missing),
-            to_value(ConfigStatus::Unreadable { reason: "invalid JSON".into() }),
-            to_value(ConfigStatus::FutureVersion { found: "9007199254740993".into(), supported: 1 }),
-        ],
-        "ConfigReport": [to_value(ConfigReport {
-            kind: ConfigFileKind::MachineSettings,
-            path: "/config/settings.json".into(),
-            status: ConfigStatus::FutureVersion { found: "9007199254740993".into(), supported: 1 },
-        })],
-        "RecoverAction": [
-            to_value(RecoverAction::BackupOnly),
-            to_value(RecoverAction::ResetEmpty),
-            to_value(RecoverAction::RestoreBackup { backup: "/config/settings.json.bak".into() }),
-        ],
-        "RecoverOutcome": [
-            to_value(RecoverOutcome { backup: Some("/config/settings.json.bak".into()),
-                detail: "restored".into(), restart_required: true }),
-            to_value(RecoverOutcome { backup: None,
-                detail: "nothing to back up".into(), restart_required: false }),
         ],
         // Il notice come l'app lo manda su `fub://event` (#216): un fatto di un
         // vault porta la sua radice, uno della macchina no.
@@ -1534,6 +1458,10 @@ fn the_app_side_ts_mirror_fixture_is_in_sync_with_the_rust_types() {
         .as_object_mut()
         .expect("the samples are an object")
         .extend(component_samples());
+    expected
+        .as_object_mut()
+        .expect("the samples are an object")
+        .extend(support::support_samples());
     let path = fixture_path();
 
     if std::env::var_os("UPDATE_MIRROR").is_some() {

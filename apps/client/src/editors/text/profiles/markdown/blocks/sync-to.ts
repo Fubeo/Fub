@@ -15,13 +15,12 @@
 // che si scrive sul posto (`../transclusion.ts`). La porta (`SyncBlockPort`)
 // la dà chi monta l'editor (`state/sync-block.ts`): l'editor non parla con
 // l'host. Il modulo si carica al primo uso.
-import { markdown } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { errorText } from "../../../../../host/errors";
 import { pickFromList } from "../../../../../ui/dialogs";
-import { markdownGrammar } from "../grammar";
+import { markdownSupport } from "../grammar";
 import { baseInsertion, revealEmbed, trackSlashRange } from "../slash";
 import { liveStrings } from "../strings";
 import { blockAnchor } from "./anchor";
@@ -119,7 +118,7 @@ export interface SyncCandidate {
 export function stateOfSource(text: string): EditorState {
   const state = EditorState.create({
     doc: text,
-    extensions: [markdown({ base: markdownGrammar }), ...(text.includes("\r\n") ? [EditorState.lineSeparator.of("\r\n")] : [])],
+    extensions: [markdownSupport(), ...(text.includes("\r\n") ? [EditorState.lineSeparator.of("\r\n")] : [])],
   });
   ensureSyntaxTree(state, state.doc.length, WHOLE_TREE_MS);
   return state.update({}).state;

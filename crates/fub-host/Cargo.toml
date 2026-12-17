@@ -1,4 +1,5 @@
 [package]
+autotests = false
 name = "fub-host"
 version.workspace = true
 edition.workspace = true
@@ -278,3 +279,77 @@ wordcraft-formats = { workspace = true }
 zip = { workspace = true }
 # La proiezione delle cartelle di Excel, letta nei test dell'host.
 fub-format-xlsx = { workspace = true }
+
+[[test]]
+name = "tutti"
+path = "tests/tutti.rs"
+
+[[test]]
+name = "componenti"
+path = "tests/componenti.rs"
+
+[[test]]
+name = "drawing"
+path = "tests/drawing.rs"
+
+[[test]]
+name = "engines_on_close"
+path = "tests/engines_on_close.rs"
+
+[[test]]
+name = "famiglie_pigre"
+path = "tests/famiglie_pigre.rs"
+
+[[test]]
+name = "global_snapshot"
+path = "tests/global_snapshot.rs"
+
+[[test]]
+name = "prealpha_corpus"
+path = "tests/prealpha_corpus.rs"
+
+[[test]]
+name = "services_bundles"
+path = "tests/services_bundles.rs"
+
+[[test]]
+name = "settings_keys_mirror"
+path = "tests/settings_keys_mirror.rs"
+
+[[test]]
+name = "shell_ids_mirror"
+path = "tests/shell_ids_mirror.rs"
+
+[[test]]
+name = "shell_keys_mirror"
+path = "tests/shell_keys_mirror.rs"
+
+[[test]]
+name = "svg_vault"
+path = "tests/svg_vault.rs"
+
+[[test]]
+name = "sync_first_pass"
+path = "tests/sync_first_pass.rs"
+
+[[test]]
+name = "syntax_declared"
+path = "tests/syntax_declared.rs"
+
+[[test]]
+name = "ts_document_package"
+path = "tests/ts_document_package.rs"
+
+[[test]]
+name = "ts_preferenze_motore"
+path = "tests/ts_preferenze_motore.rs"
+
+[[test]]
+name = "vault_cinquemila"
+path = "tests/vault_cinquemila.rs"
+
+# Un archivio vero, in copia, con `FUB_ARCHIVIO=<cartella>`: senza la variabile
+# non fa niente. Un eseguibile a sé perché le cache dei motori sono del processo.
+[[test]]
+name = "archivio_esterno"
+path = "tests/archivio_esterno.rs"

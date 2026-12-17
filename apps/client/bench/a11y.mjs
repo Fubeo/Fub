@@ -5,6 +5,7 @@
 //     node bench/a11y.mjs --light=dark    # una luce sola, come la CI in due job
 //     node bench/a11y.mjs --scene=a,b     # solo le scene nominate, per provarle
 //     node bench/a11y.mjs --workers=4     # più pagine in parallelo nello stesso browser
+//     node bench/a11y.mjs --parte=1/2     # una scena ogni due, come i job della CI
 //
 // Una scansione strutturale non basta: il nome può esserci ma il fuoco non
 // arrivare mai, un controllo può avere un ruolo valido ma non reagire a Invio,
@@ -16,22 +17,7 @@ import { join } from "node:path";
 import { editorFrameRingGap, modalComboboxGap } from "./a11y-rules.mjs";
 import { SCENE, LIGHTS, sceneUrl } from "./scene.mjs";
 import { openStage, openPage, prepareScene, assertCsp, OUTPUT, WINDOW } from "./stage.mjs";
-/// Debito storico dichiarato. Non è un'esenzione dalle altre regole:
-/// ogni violazione fuori dal debito resta bloccante e viene riportata.
-const DEBT = [
-  // Il rosso puro delle intestazioni della cartella d'esempio è del file, non
-  // della pelle: una cartella di Excel si mostra coi colori che ha, e Fub non
-  // li riscrive. Si vede da quando la carta del foglio è misurabile (G1). Nel
-  // suo aspetto predefinito, `file`, il foglio sta sulla carta bianca del file
-  // in tutte e due le luci (N8); l'aspetto adattato lo porterebbe a 4,5:1.
-  ...["dark", "light"].map((light) => ({
-    light,
-    front: "#ff0000",
-    behind: "#ffffff",
-    voce: "G1",
-    cosa: "Il colore del testo di una cella viene dal file. Si mostra com'è, anche quando non raggiunge 4,5:1 sulla carta.",
-  })),
-];
+import { DEBT, debtKey } from "./a11y-debito.mjs";
 
 /// Le luci da esaminare: tutte e due, o quella che `--light=` nomina.
 const ONLY = process.argv.find((arg) => arg.startsWith("--light="))?.slice("--light=".length);
@@ -53,9 +39,23 @@ if (!Number.isInteger(WORKERS) || WORKERS < 1) {
   throw new Error(`--workers=${workersArg}: vuole un intero >= 1`);
 }
 
+/// Una parte delle scene, `--parte=k/n`: la k-esima di n, a scene alterne
+/// nell'ordine dell'elenco (una scena ogni n), così le famiglie pesanti si
+/// dividono fra le parti. In CI ogni luce gira in più job; il debito non
+/// visto si controlla dopo, sulle parti riunite (`a11y-riunisci.mjs`).
+const partArg = process.argv.find((arg) => arg.startsWith("--parte="))?.slice("--parte=".length);
+const PART = partArg === undefined ? null : (() => {
+  const m = /^(\d+)\/(\d+)$/.exec(partArg);
+  const k = m ? Number(m[1]) : NaN;
+  const n = m ? Number(m[2]) : NaN;
+  if (!(n >= 1 && k >= 1 && k <= n)) throw new Error(`--parte=${partArg}: vuole k/n, con 1 <= k <= n`);
+  return { k, n };
+})();
+const inPart = (index) => PART === null || index % PART.n === PART.k - 1;
+
 /// Che cosa si esamina, e dove va il referto.
 const SET = {
-  scenes: NAMED === undefined ? SCENE : SCENE.filter((s) => NAMED.includes(s.id)),
+  scenes: SCENE.filter((s, index) => inPart(index) && (NAMED === undefined || NAMED.includes(s.id))),
   report: join(OUTPUT, "accessibilita"),
 };
 
@@ -125,7 +125,7 @@ async function main() {
       2,
     )}\n`,
   );
-  return summary(report);
+  return await summary(report);
 }
 
 async function aScene(page, scene, light, base, axeSource) {
@@ -660,9 +660,14 @@ async function inspectKeyboard(page) {
         // `:has(> input:focus-visible)`, attorno a tutto il campo.
         // Lo stesso per un campo dentro la sua etichetta (`.gfilter` del
         // grafo, la lente e il campo): l'anello è dell'etichetta, `:focus-within`.
+        // E per il numero del campo a passi (`.setting-step`, meno e più ai
+        // lati): l'anello è del passo intero, `:focus-within`.
         const wrapper = el.parentElement;
         const box =
-          wrapper && (wrapper.classList.contains("kit-number-box") || (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
+          wrapper &&
+          (wrapper.classList.contains("kit-number-box") ||
+            (wrapper.classList.contains("setting-step") && el.tagName === "INPUT") ||
+            (wrapper.tagName === "LABEL" && el.tagName === "INPUT"))
             ? wrapper
             : null;
         const boxIndicator =
@@ -1038,26 +1043,40 @@ async function inspectKeyboard(page) {
         break;
       }
       if (!actual.indicator) {
+        // Chi è la fermata senza anello, e dentro che cosa: col solo numero
+        // un rosso della CI non si ritrova senza rifare il giro.
+        const who = await page.evaluate((probe) => {
+          const describe = (el) => {
+            if (!el) return "sparito dal DOM";
+            const name = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+            const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+            return `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${name ? ` «${name}»` : ""}`;
+          };
+          const el = document.querySelector(`[data-a11y-probe="${probe}"]`);
+          return `${describe(el)} dentro ${describe(el?.parentElement ?? null)}`;
+        }, expected.probe);
         failures.push({
           source: "browser",
           rule: "focus-visible",
           where: `[${expected.probe}]`,
-          reason: "il fuoco da tastiera non ha un indicatore visibile",
+          reason: `il fuoco da tastiera non ha un indicatore visibile (${who})`,
         });
       }
       const candidate = expected;
       const keys = candidate.link ? ["Enter"] : candidate.command ? ["Enter", "Space"] : [];
       for (const key of keys) {
-        await page.evaluate((probe) => {
+        // Una visita sola per mettere il fuoco e rileggerlo: chi lo riceve può
+        // spostarlo in un compito dopo, e lo si legge dopo quel compito, come
+        // quando le visite erano due (una per ogni tasto di ogni comando, il
+        // grosso del giro della tastiera).
+        const focused = await page.evaluate(async (probe) => {
           const target = document.querySelector(`[data-a11y-probe="${probe}"]`);
-          if (!(target instanceof HTMLElement || target instanceof SVGElement)) return;
+          if (!(target instanceof HTMLElement || target instanceof SVGElement)) return false;
           target.focus({ preventScroll: true });
           window.__a11yKeyboardProbe = { active: true, target, clicks: 0 };
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          return document.activeElement?.dataset.a11yProbe === probe;
         }, candidate.probe);
-        const focused = await page.evaluate(
-          (probe) => document.activeElement?.dataset.a11yProbe === probe,
-          candidate.probe,
-        );
         if (!focused) {
           failures.push({
             source: "browser",
@@ -1185,7 +1204,7 @@ async function inspectModeMenu(page) {
     };
   });
   const issue = (reason) => ({ source: "browser", rule: "mode-menu", where: ".pane.focus .mode-btn", reason });
-  const settled = (want) => page.waitForFunction(
+  const reached = (want, timeout) => page.waitForFunction(
     (open) => {
       const button = document.querySelector(".pane.focus .mode-btn");
       const menu = document.getElementById("context-menu");
@@ -1193,8 +1212,20 @@ async function inspectModeMenu(page) {
       return (button?.getAttribute("aria-expanded") === "true") === open && shown === open;
     },
     want,
-    { timeout: 2_000 },
+    { timeout },
   ).then(() => true, () => false);
+  // Due secondi bastano sempre in locale; sul server di GitHub, con le scene
+  // da migliaia di celle e due parti in parallelo su quattro core, il menu si
+  // è aperto (e chiuso) a volte più tardi. Un menu che risponde tardi non è
+  // un difetto della tastiera: si segnala con ⚠ e la prova va avanti; resta
+  // rosso solo un menu che in dieci secondi non risponde affatto.
+  const settled = async (want) => {
+    if (await reached(want, 2_000)) return true;
+    const started = Date.now();
+    if (!(await reached(want, 8_000))) return false;
+    console.error(`⚠ mode-menu: il menu delle modalità si è ${want ? "aperto" : "chiuso"} dopo ${2_000 + Date.now() - started} ms`);
+    return true;
+  };
 
   let now = await read();
   if (!now.present) return [];
@@ -1247,7 +1278,7 @@ function print(row) {
   console.log(`· ${name}: ${row.examined} elementi${debt}, tastiera verificata`);
 }
 
-function summary(report) {
+async function summary(report) {
   const count = (outcome) => report.filter((r) => r.outcome === outcome).length;
   const incompletes = report.flatMap((r) => r.incompletes.map((i) => ({ ...i, row: r })));
 
@@ -1259,8 +1290,9 @@ function summary(report) {
   }
 
   // Una voce del debito di una luce che non si è esaminata non è riparata, e
-  // nemmeno una che le scene scelte con `--scene=` non mostrano.
-  const fixed = NAMED === undefined ? DEBT.filter((d) => RUN_LIGHTS.includes(d.light) && !d.seen) : [];
+  // nemmeno una che le scene scelte con `--scene=` non mostrano; in una parte
+  // il controllo lo fa chi riunisce le parti, con le voci viste scritte qui.
+  const fixed = NAMED === undefined && PART === null ? DEBT.filter((d) => RUN_LIGHTS.includes(d.light) && !d.seen) : [];
   if (fixed.length > 0) {
     console.error(`\n${fixed.length} voci del debito non si vedono più:`);
     for (const d of fixed) {
@@ -1282,6 +1314,19 @@ function summary(report) {
     count(OUTCOMES.violations) + count(OUTCOMES.opaque) + count(OUTCOMES.unstable);
   console.log(`\n${report.length - redScenes}/${report.length} scene pulite, ${examined} elementi esaminati`);
   console.log(`Il referto: ${join(REPORT, "accessibilita.json")}`);
+  if (PART !== null) {
+    await writeFile(
+      join(REPORT, "parte.json"),
+      `${JSON.stringify({
+        parte: PART,
+        luci: RUN_LIGHTS,
+        scene: report.length,
+        verde: red === 0,
+        debitoVisto: DEBT.filter((d) => d.seen).map(debtKey),
+      }, null, 2)}\n`,
+    );
+    console.log(`Parte ${PART.k}/${PART.n}: il debito non visto lo controlla a11y-riunisci.mjs sulle parti riunite.`);
+  }
 
   if (red === 0) return 0;
   if (fixed.length > 0) return 1;

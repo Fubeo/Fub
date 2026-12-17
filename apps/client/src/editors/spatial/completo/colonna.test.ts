@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TOOLS, type ToolSpec } from "../tools/registry";
-import { CASELLE, COMANDO_DEL_CLIC, GRUPPI_COLONNA, layoutCompleto, TIPO_DEL_GRAFICO, type GruppoColonna } from "./colonna";
+import { CASELLE, COMANDO_DEL_CLIC, gemelloInColonna, GRUPPI_COLONNA, layoutCompleto, MOTORE_PRONTO, TIPO_DEL_GRAFICO, type GruppoColonna } from "./colonna";
 
 // Ogni casella del prototipo ha gli strumenti del motore del loro posto
 // `colonna/<gruppo>` nella mappa: la tabella non si inventa.
@@ -116,5 +116,37 @@ describe("gli strumenti dei grafici", () => {
     for (const [strumento, tipo] of Object.entries(TIPO_DEL_GRAFICO)) {
       expect(COMANDO_DEL_CLIC[strumento]).toEqual({ comando: "graph.create", x: "x", y: "y", fissi: { type: tipo } });
     }
+  });
+});
+
+describe("lo strumento della stessa casella quando la colonna cambia parte", () => {
+  const colMotore = layoutCompleto(VECTOR, MOTORE_PRONTO, true);
+  const diFub = layoutCompleto(VECTOR);
+
+  it("col motore arrivato, quello di Fub diventa il primo del motore della sua casella", () => {
+    expect(gemelloInColonna("select", colMotore)).toBe("motore:selection");
+    expect(gemelloInColonna("rect", colMotore)).toBe("motore:rectangle");
+    expect(gemelloInColonna("ellipse", colMotore)).toBe("motore:rectangle");
+    expect(gemelloInColonna("pen", colMotore)).toBe("motore:pencil");
+    expect(gemelloInColonna("text", colMotore)).toBe("motore:type");
+    expect(gemelloInColonna("hand", colMotore)).toBe("motore:hand");
+  });
+
+  it("col motore spento, quello del motore diventa il primo di Fub della sua casella", () => {
+    expect(gemelloInColonna("motore:selection", diFub)).toBe("select");
+    expect(gemelloInColonna("motore:ellipse", diFub)).toBe("rect");
+    expect(gemelloInColonna("motore:pencil", diFub)).toBe("pen");
+    expect(gemelloInColonna("motore:eraser", diFub)).toBe("eraser");
+  });
+
+  it("uno strumento che si vede resta lui", () => {
+    expect(gemelloInColonna("motore:ellipse", colMotore)).toBe("motore:ellipse");
+    expect(gemelloInColonna("rect", diFub)).toBe("rect");
+  });
+
+  it("una casella senza niente di visibile, o uno strumento fuori dalle caselle, non ha gemello", () => {
+    // Il Lazo non ha uno strumento di Fub nella sua casella.
+    expect(gemelloInColonna("motore:lasso", diFub)).toBeNull();
+    expect(gemelloInColonna("sconosciuto", colMotore)).toBeNull();
   });
 });

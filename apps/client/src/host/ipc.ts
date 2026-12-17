@@ -137,6 +137,18 @@ export type RecoverAction =
   | "backup_only"
   | "reset_empty"
   | { restore_backup: { backup: string } };
+/// Un guasto della pagina che nessuno ha raccolto, per il log della macchina
+/// (`fub_host::client_faults`).
+export type ClientFaultKind = "error" | "rejection";
+export interface ClientFault {
+  kind: ClientFaultKind;
+  message: string;
+  source: string | null;
+  stack: string | null;
+}
+/// Che cosa l'host ne ha fatto: scritto, contato perché ripetuto o oltre il
+/// tetto del minuto, o niente con l'impostazione spenta.
+export type ClientFaultOutcome = "written" | "repeated" | "over_limit" | "off";
 export interface RecoverOutcome {
   backup: string | null;
   detail: string;
@@ -204,6 +216,8 @@ export const api = {
   resetDemo: () => invoke<string>("reset_demo"),
   startupDiagnostics: (vault: string | null = null) =>
     invoke<PluginError[]>("startup_diagnostics", { vault }),
+  logClientFault: (fault: ClientFault) =>
+    invoke<ClientFaultOutcome>("log_client_fault", { fault }),
   supportPreview: (vault: string | null, logLines: number) =>
     invoke<SupportPreview>("support_preview", { vault, logLines }),
   supportExport: (preview: SupportPreview, consent: ExportConsent) =>

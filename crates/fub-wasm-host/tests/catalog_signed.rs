@@ -1,7 +1,7 @@
 //! Il catalogo firmato attraversa verifica, installazione, aggiornamento e
 //! revoca con un feed locale firmato: nessuna rete, nessun endpoint inventato.
 
-mod common;
+use crate::common;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;

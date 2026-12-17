@@ -142,5 +142,4 @@ pub(crate) mod tests {
         }
         assert!(word_date("9999-12-31T23:59:59Z", plus8).is_some());
     }
-
 }

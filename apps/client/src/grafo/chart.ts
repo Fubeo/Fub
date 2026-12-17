@@ -313,7 +313,15 @@ export function createGrafoChart(options: GrafoChartOptions): GrafoChart {
       return;
     }
     const first = !s.W;
-    if (!first && Math.abs(r.width - s.W) > 1) {
+    const wider = !first && Math.abs(r.width - s.W) > 1;
+    const taller = !first && Math.abs(r.height - s.H) > 1;
+    // Finché la camera segue il grafo (nessuno l'ha spostata né ingrandita),
+    // ogni misura nuova del palco lo riadatta: la vista dipende dalla misura
+    // finale, non da quella che il palco aveva quando sono arrivati i dati
+    // (la legenda e la barra che si montano dopo gli tolgono altezza).
+    // Spostata a mano, la camera tiene il suo ingrandimento in proporzione.
+    const refit = s.w.n > 0 && (first || (s.follow && (wider || taller)));
+    if (wider && !refit) {
       s.cam = scaleCameraForWidth(s.cam, s.W, r.width);
       if (s.to) s.to = scaleCameraForWidth(s.to, s.W, r.width);
       s.panned = true;
@@ -328,9 +336,13 @@ export function createGrafoChart(options: GrafoChartOptions): GrafoChart {
     bgCanvas.height = ch;
     mainCanvas.width = cw;
     mainCanvas.height = ch;
-    if (first && s.w.n > 0) {
+    if (refit) {
       s.cam = fitOf(graphBounds(s, s.path), s.W, s.H);
       s.to = null;
+      if (!first) {
+        s.panned = true;
+        s.labels.labDirty = true;
+      }
     }
     doKick(0);
   }

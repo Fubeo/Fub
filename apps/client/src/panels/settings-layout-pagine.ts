@@ -580,6 +580,7 @@ export const SETTINGS_PAGES: readonly LayoutPage[] = [
           { key: "log.level", form: "pick" },
           { key: "log.verbose", form: "list", mono: true },
           { key: "perf.probe", form: "switch" },
+          { key: "log.client-errors", form: "switch" },
         ],
       },
       {
