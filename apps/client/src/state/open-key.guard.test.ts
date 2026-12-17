@@ -1,14 +1,18 @@
-// Il presidio della chiave di apertura: **solo `state/document-session.ts`
-// apre e chiude un documento nell'host**.
+// Il presidio della chiave di apertura: **solo le sessioni dei documenti
+// aprono e chiudono un documento nell'host**: `state/document-session.ts` per
+// le sessioni di testo, `state/document-session-package.ts` per quelle del
+// pacchetto (l'editor nuovo dei documenti).
 //
 // Una chiave di apertura tiene nell'host il modello di un documento di
 // videoscrittura finché qualcuno non la chiude. La shell ne crea una per ogni
-// `DocumentSession`, e la chiude da un'uscita sola quando la sessione esce: è
+// sessione, e la chiude da un'uscita sola quando la sessione esce: è
 // l'unico modo di essere sicuri che ogni documento aperto si chiuda. Un
 // pannello che aprisse da sé (`openDocument`), chiudesse da sé
-// (`documentClosed`) o scrivesse sotto una chiave (`writeDocument` col quinto
-// argomento) terrebbe chiavi che nessuno chiude, o chiuderebbe quelle di una
-// sessione ancora aperta. Chi legge e basta usa `readDocument`.
+// (`documentClosed`), leggesse un pacchetto (`readPackage`, che apre sempre
+// sotto una chiave) o scrivesse sotto una chiave (`writeDocument` col quinto
+// argomento, `writePackage`) terrebbe chiavi che nessuno chiude, o
+// chiuderebbe quelle di una sessione ancora aperta. Chi legge e basta usa
+// `readDocument`.
 //
 // Il presidio cerca le **chiamate**, non la parola: `"documentClosed"` è anche
 // un motivo di fine di una sessione live (`LiveEndReason`), e la definizione
@@ -25,11 +29,13 @@ const SOURCES = import.meta.glob<string>("../**/*.ts", {
   eager: true,
 });
 
-/// L'unico proprietario delle chiavi.
+/// I proprietari delle chiavi: la sessione di testo e quella del pacchetto.
 const OWNER = "./document-session.ts";
+const PACKAGE_OWNER = "./document-session-package.ts";
+const OWNERS = new Set([OWNER, PACKAGE_OWNER]);
 
-/// Le porte che aprono o chiudono.
-const KEYED = new Set(["openDocument", "documentClosed"]);
+/// Le porte che aprono, chiudono o scrivono sotto una chiave.
+const KEYED = new Set(["openDocument", "documentClosed", "readPackage", "writePackage"]);
 
 /// Il nome della porta chiamata: `api.x(…)`, `api?.x(…)`, `api["x"](…)`. Una
 /// funzione libera `openDocument(doc)` è l'apertura di una scheda della shell,
@@ -71,7 +77,7 @@ const APP = Object.entries(SOURCES).filter(
   ([path]) => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"),
 );
 
-describe("la chiave di apertura ha un solo proprietario", () => {
+describe("la chiave di apertura ha i suoi soli proprietari", () => {
   it("legge davvero i sorgenti, e il proprietario apre e chiude", () => {
     expect(APP.length).toBeGreaterThan(100);
     expect(APP.map(([path]) => path)).toContain("../panels/search.ts");
@@ -79,12 +85,16 @@ describe("la chiave di apertura ha un solo proprietario", () => {
     expect(owner.some((call) => call.includes(".openDocument("))).toBe(true);
     expect(owner.some((call) => call.includes(".documentClosed("))).toBe(true);
     expect(owner.some((call) => call.includes(".writeDocument("))).toBe(true);
+    const packaged = keyedCalls(PACKAGE_OWNER, SOURCES[PACKAGE_OWNER]!);
+    expect(packaged.some((call) => call.includes(".readPackage("))).toBe(true);
+    expect(packaged.some((call) => call.includes(".documentClosed("))).toBe(true);
+    expect(packaged.some((call) => call.includes(".writePackage("))).toBe(true);
   });
 
   // Analizzare tutti i sorgenti col compilatore costa qualche secondo, e sotto
   // il giro completo dei banchi supera il tetto di default.
   it("nessun altro modulo apre, chiude o scrive sotto una chiave", { timeout: 30_000 }, () => {
-    const offenders = APP.filter(([path]) => path !== OWNER).flatMap(([path, source]) => keyedCalls(path, source));
+    const offenders = APP.filter(([path]) => !OWNERS.has(path)).flatMap(([path, source]) => keyedCalls(path, source));
     expect(offenders).toEqual([]);
   });
 
@@ -102,7 +112,9 @@ describe("la chiave di apertura ha un solo proprietario", () => {
       `void host["documentClosed"](key);`,
       `void api.writeDocument(id, text, base, vault, key);`,
       `void api.writeDocument(id, text, base, ...rest);`,
+      `void port.readPackage(id, key, vault);`,
+      `void port.writePackage({ id, base, open: key, create: false }, bytes);`,
     ].join("\n");
-    expect(keyedCalls("esempio.ts", keyed)).toHaveLength(4);
+    expect(keyedCalls("esempio.ts", keyed)).toHaveLength(6);
   });
 });

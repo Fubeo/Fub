@@ -70,6 +70,8 @@ const META = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT",
 /// Le sessioni sopra un host finto che tiene il file in memoria.
 function host() {
   const file = { bytes: lettera, revision: 1, writes: 0 };
+  let closed = (): void => {};
+  const closing = (): Promise<void> => new Promise((resolve) => (closed = resolve));
   const port: PackageSessionPort = {
     readPackage: async () => ({ meta: META, bytes: file.bytes, revision: String(file.revision) }),
     writePackage: async (header, bytes) => {
@@ -82,7 +84,7 @@ function host() {
     saveDraft: async () => {},
     readDraftPackage: async () => null,
     discardDraft: async () => {},
-    documentClosed: async () => {},
+    documentClosed: async () => closed(),
   };
   const sessions = new PackageSessions<DocEngine>({
     port,
@@ -94,7 +96,7 @@ function host() {
       system: async () => [],
     }),
   });
-  return { sessions, file };
+  return { sessions, file, closing };
 }
 
 /** Il testo di una pagina: le lettere della lista, nell'ordine in cui le dà il ponte. */
@@ -116,8 +118,8 @@ async function parts(bytes: Uint8Array): Promise<Map<string, ZipEntry>> {
 }
 
 describe("la sessione del pacchetto col motore vero", () => {
-  it("scrive nella lettera, salva, e la riapre con le parole nuove e le parti intatte", async () => {
-    const { sessions, file } = host();
+  it("scrive «ciao» in fondo al primo paragrafo, salva, e riapre la lettera con le parti intatte", async () => {
+    const { sessions, file, closing } = host();
     const id = "Lettere/Lettera.docx";
     const lease = sessions.acquire(id);
     await lease.ready;
@@ -125,8 +127,11 @@ describe("la sessione del pacchetto col motore vero", () => {
     const pages = engine.pageCount;
     expect(pages).toBeGreaterThanOrEqual(2);
 
+    // Il primo paragrafo è la data, su una riga sola: la sua fine è la fine
+    // della riga.
     await engine.cmd(null, "caret.docStart");
-    const typed = await engine.cmd(null, "text.insert", { text: "ciao " });
+    await engine.cmd(null, "caret.end");
+    const typed = await engine.cmd(null, "text.insert", { text: " ciao" });
     expect(typed.changed).toBe(true);
     lease.edited("pane:1");
     expect(sessions.isDirty(id)).toBe(true);
@@ -135,8 +140,11 @@ describe("la sessione del pacchetto col motore vero", () => {
     expect(await sessions.flush(id)).toBe(false);
     expect(file.writes).toBe(1);
     expect(sessions.isDirty(id)).toBe(false);
-    expect(sessions.saveState(id)?.result).not.toBe("fallito");
+    expect(sessions.saveState(id)).toBe("salvato");
+    // Restituito l'ultimo prestito, la sessione chiude motore e chiave.
+    const gone = closing();
     lease.release();
+    await gone;
     expect(sessions.has(id)).toBe(false);
 
     // Riaperto dai byte salvati, con un motore nuovo.
@@ -144,8 +152,10 @@ describe("la sessione del pacchetto col motore vero", () => {
     await again.ready;
     expect(again.engine.pageCount).toBe(pages);
     const first = await again.engine.client.display(again.engine.docId!, 0);
-    expect(textOf(first.list)).toContain("ciao Verona, 20 novembre 2026");
+    expect(textOf(first.list)).toContain("Verona, 20 novembre 2026 ciao");
+    const goneAgain = closing();
     again.release();
+    await goneAgain;
     expect(file.writes).toBe(1);
 
     // Le parti che la scrittura non tocca restano byte per byte quelle di prima.
