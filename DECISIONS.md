@@ -3588,3 +3588,31 @@ La più recente in cima: data · piano · decisione · perché.
 - **La carta chiara in ogni tema, per ora** (2026-12-17, T21a). `data-ink` e
   `data-paper` restano `light` e `white`: la carta scura o adattata vuole i
   colori del file portati sul tema nel pittore, che è T28.
+- **La sessione del pacchetto accanto a `DocumentSession`, non dentro**
+  (2026-12-17, T21b). `document-session.ts` è al suo tetto di righe, e il
+  pacchetto non ha buffer di testo, coda delle modifiche né eco a battute:
+  stare dentro voleva dire un ramo per metodo. La collezione delle sessioni
+  la interroga con un'interfaccia sola (`PackageCompanion`,
+  `attachPackages`): la shell vede sporco, stato, chiusura, conflitto,
+  rinomina e cancellazione come per una nota.
+- **Un motore per documento, condiviso dai riquadri** (2026-12-17, T21b).
+  T21a dava un worker a ogni riquadro: due riquadri sullo stesso documento
+  avrebbero avuto due storie dell'annulla e due salvataggi in gara. Ora il
+  worker, il documento aperto, i caratteri e le immagini stanno in
+  `engine/shared.ts`, presi in prestito dai riquadri; ogni comando porta la
+  selezione del riquadro (ADR 0252).
+- **Gli avvisi della sessione nella banda di stato** (2026-12-17, T21b).
+  «Modifiche ritrovate», «riaperto dopo un guasto» e «bozza da parte» sono
+  una voce della banda della superficie, non una notifica: restano finché il
+  documento è aperto e non coprono la pagina.
+- **Le bozze del pacchetto fuori dal banco del recupero** (2026-12-17, T21b).
+  Il banco rimette un testo in un buffer; una bozza del pacchetto è base64 di
+  un `.docx` e la riprende la sessione all'apertura. `toRecover` la salta
+  (nome di documento e intestazione `fub-docx-pacchetto <n>`); il recupero
+  dal banco per i documenti è un lavoro a parte, quando l'editor esce dalla
+  bandiera.
+- **Il riquadro di un documento a pacchetto non si parcheggia** (2026-12-17,
+  T21b). Cambiando scheda la superficie si smonta e il prestito torna: se era
+  l'ultimo, la sessione salva e chiude il motore. Tornando, il documento si
+  riapre dal file salvato. Parcheggiare voleva tenere vivo un worker per
+  scheda nascosta.
