@@ -5,6 +5,7 @@
 
 #[allow(unused_imports)]
 mod common;
+mod corpus_banco;
 mod export;
 mod fuzz;
 mod importers;
