@@ -27,5 +27,17 @@ caricato da nessuna parte del client; lo userà il nuovo editor dei documenti.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
   `unreadable`, `command`, `params`, `disabled`, `failed`, `page`).
 
-`node .github/scripts/check-docx-wasm.mjs` compila il modulo come lo
-compilerà il client e fallisce se importa qualcosa.
+La finestra legge la lista con i tipi e la guardia di
+`apps/client/src/editors/documenti/engine/display.ts`: una voce di forma
+diversa è un errore, non una pagina dipinta a metà. La fixture
+`apps/client/src/__fixtures__/docx-display.json` è la prima pagina di un
+documento del corpus come la scrive il ponte (`UPDATE_MIRROR=1 cargo test -p
+fub-docx-wasm`), e il test della guardia la legge.
+
+`node .github/scripts/check-docx-wasm.mjs` (nella CI e in `scripts/check.sh
+--rapido` quando cambiano il ponte o il motore) compila il modulo come lo
+compilerà il client e fallisce se importa qualcosa o se, compresso con
+brotli, supera il suo tetto. Poi lo fa lavorare, istanziato senza import: un
+carattere, un documento del corpus, la prima pagina, una parola scritta, il
+pacchetto e i pacchetti ostili del corpus, che devono dare un errore e mai una
+trappola. Stampa i tempi e la memoria.
