@@ -78,9 +78,15 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
   const delayMs = opts?.delayMs ?? 0;
   const life = openLifetime();
 
-  const emitReply = (reply: DocWorkerReply): void => {
+  /** Come il worker vero, risponde dopo: la richiesta si lavora quando arriva la risposta. */
+  const answerLater = (envelope: DocWorkerEnvelope): void => {
     const deliver = (): void => {
       if (dead) return;
+      const out = handle(envelope.request);
+      const reply: DocWorkerReply =
+        "error" in out
+          ? { kind: "reply", id: envelope.id, ok: false, error: out.error }
+          : { kind: "reply", id: envelope.id, ok: true, result: out };
       for (const fn of [...msgHandlers]) fn(reply);
     };
     if (delayMs > 0) {
@@ -190,10 +196,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
 
   return {
     post(envelope: DocWorkerEnvelope) {
-      if (dead) return;
-      const out = handle(envelope.request);
-      if ("error" in out) emitReply({ kind: "reply", id: envelope.id, ok: false, error: out.error });
-      else emitReply({ kind: "reply", id: envelope.id, ok: true, result: out });
+      if (!dead) answerLater(envelope);
     },
     onMessage(handler) {
       msgHandlers.add(handler);

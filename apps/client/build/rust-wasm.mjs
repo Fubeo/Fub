@@ -251,7 +251,8 @@ export function rustWasmPlugin(spec, options = {}) {
   const fetchLoader = () =>
     [
       `export async function load${Name}Wasm() {`,
-      `  const response = await fetch(${spec.name}WasmUrl);`,
+      // Le opzioni delle letture locali del client (`src/editors/core/local-fetch.ts`).
+      `  const response = await fetch(${spec.name}WasmUrl, { redirect: "error", credentials: "omit", referrerPolicy: "no-referrer" });`,
       `  if (!response.ok) throw new Error(\`${label}: \${${spec.name}WasmUrl} risponde \${response.status}\`);`,
       `  return response.arrayBuffer();`,
       `}`,

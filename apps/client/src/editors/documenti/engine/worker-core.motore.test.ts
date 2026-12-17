@@ -65,10 +65,11 @@ const CORPUS = "crates/fub-format-rich/tests/corpus/docx";
 
 describe("il cuore del worker col modulo vero", () => {
   it("apre, scrive, dipinge, serializza e riapre lo stesso testo", async () => {
-    expect(await ok({ type: "addFont", bytes: read("vendor/wordcraft/assets/fonts/SourceSans3-Regular.ttf") })).toEqual({
-      type: "addFont",
-      faces: 1,
-    });
+    // Carlito non è fra i caratteri del motore: entra una faccia, e la
+    // seconda volta nessuna (le facce che ci sono già si saltano).
+    const carlito = read("apps/client/public/fonts/documenti/Carlito-Regular.ttf");
+    expect(await ok({ type: "addFont", bytes: carlito })).toEqual({ type: "addFont", faces: 1 });
+    expect(await ok({ type: "addFont", bytes: carlito })).toEqual({ type: "addFont", faces: 0 });
 
     const opened = await ok({
       type: "open",

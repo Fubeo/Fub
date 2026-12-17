@@ -11,6 +11,7 @@
 import { docxWasmUrl, loadDocxWasm } from "virtual:fub-docx-wasm";
 import type { DocWorkerInbound, DocWorkerOutbound } from "./protocol";
 import { asDocxExports, createDocWorkerCore } from "./worker-core";
+import { fetchLocal } from "../../core/local-fetch";
 
 interface WorkerScope {
   postMessage(message: DocWorkerOutbound, transfer?: Transferable[]): void;
@@ -32,7 +33,7 @@ function compiledByWindow(bytes: ArrayBuffer, reason: string): Promise<WebAssemb
 async function compile(): Promise<WebAssembly.Module> {
   if (docxWasmUrl !== null && typeof WebAssembly.compileStreaming === "function") {
     try {
-      return await WebAssembly.compileStreaming(fetch(docxWasmUrl));
+      return await WebAssembly.compileStreaming(fetchLocal(docxWasmUrl));
     } catch {
       // Un tipo MIME diverso da `application/wasm`, o la CSP: si riprova coi
       // byte, e se non si compila neanche così lo fa la finestra.
