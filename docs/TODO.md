@@ -25,6 +25,7 @@
 - Base con la Sorgente aperta: le scritture della Base non le arrivano finché si resta in Sorgente, e «Aggiungi vista» aspetta 4 s (`source-mode.ts`) (CodeRabbit sulla #631)
 - Foglio in Visualizzazione: controllare a occhio se il testo della barra della formula diventa grigio (la regola tinge il contenitore, e il suo editor potrebbe avere il colore suo) (CodeRabbit sulla #631)
 - Documentazione da allineare al codice: `docs/product/grid-editor.md` (Ctrl+E nel foglio, e la scelta del modo che vale per riquadro), `docs/product/bases.md` (la stessa durata della scelta del modo), `docs/product/drawing-source.md` («Vai alla riga» solo con una riga nota, il disegno tenuto solo se era leggibile prima), `docs/product/script-files.md` (il limite dei colori è in caratteri, non in KB) (CodeRabbit sulla #631)
+- Rossi a caso: leggere la prima corsa di `rossi-a-caso.yml` dopo la sua unione (lanciata dal custode) e togliere la causa di quelli che ricadono sul runner
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
