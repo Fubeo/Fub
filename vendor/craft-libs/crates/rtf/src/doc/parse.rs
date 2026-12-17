@@ -23,6 +23,8 @@ struct Parsed {
     /// The last section's properties (the others are on the paragraphs that end them).
     last_section: craft_wordmodel::SectionProps,
     default_font: Option<String>,
+    /// The document's language (`\deflang`), when it names one the table knows.
+    default_lang: Option<&'static str>,
     /// Each section's headers and footers, in order, the last section's last.
     headers_footers: Vec<Vec<(HeaderFooter, Vec<FBlock>)>>,
     notes: Vec<NoteData>,
@@ -259,7 +261,8 @@ fn finalize(mut r: Reader) -> Parsed {
         blocks.push(FBlock::Para(Para::default()));
     }
     let default_font = r.fonts.get(&r.deff).filter(|n| !model::is_mono(n)).map(|n| n.to_string());
-    Parsed { flow: Flow { blocks, meta: r.meta }, page: r.page, last_section, default_font, headers_footers, notes: r.notes, comments: r.comments }
+    let default_lang = r.deflang.and_then(super::lang::tag_of);
+    Parsed { flow: Flow { blocks, meta: r.meta }, page: r.page, last_section, default_font, default_lang, headers_footers, notes: r.notes, comments: r.comments }
 }
 
 /// Most grid columns a table gets (the document model's own cap).
@@ -396,7 +399,7 @@ fn nearest_edge(grid: &[i32], x: i32) -> usize {
 /// Parse RTF bytes into a document.
 pub fn import(bytes: &[u8]) -> Result<Document, String> {
     model::begin_import();
-    let Parsed { flow, last_section, default_font, headers_footers, notes, comments, .. } = parse_full(bytes, true)?;
+    let Parsed { flow, last_section, default_font, default_lang, headers_footers, notes, comments, .. } = parse_full(bytes, true)?;
     let mut doc = model::to_doc_in(&flow, last_section);
     // Each section's own headers and footers; those it leaves out stay linked to the previous.
     let mut sets = Vec::with_capacity(headers_footers.len());
@@ -437,6 +440,10 @@ pub fn import(bytes: &[u8]) -> Result<Document, String> {
     dp.line_spacing = Some(craft_wordmodel::props::LineSpacing::Multiple(1.0));
     if default_font.is_some() {
         Arc::make_mut(&mut doc.styles).default_chr.font = default_font;
+    }
+    // The document's language is its text's unless a run says otherwise (spelling, hyphenation).
+    if let Some(lang) = default_lang {
+        Arc::make_mut(&mut doc.styles).default_chr.lang = Some(lang.into());
     }
     Ok(doc)
 }
