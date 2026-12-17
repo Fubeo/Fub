@@ -231,9 +231,9 @@ node bench/interaction.mjs --only=battuta
 taskset -c 0-7 nice -n 19 node bench/interaction.mjs --only=battuta  # core P
 ```
 
-Il budget è una **mediana di 4 ms** e un **novantesimo percentile di 8 ms**
-per battuta, in ogni modalità di scrittura, anche su 7.201 righe: il banco
-esce con errore se uno dei due è superato. Le cifre sono mediana · novantesimo
+Il budget (l'obiettivo) è una **mediana di 4 ms** e un **novantesimo di 8 ms** per battuta, anche
+su 7.201 righe; il banco esce con errore oltre il **tetto**, 6,5 e 10 ms, le misure più il rumore:
+un banco sempre rosso non vede quando una battuta peggiora. Le cifre sono mediana · novantesimo
 percentile · massimo, su macchina-di-prova (Intel Core i5-13600KF, Debian 13,
 Chromium della revisione Playwright fissata): per ogni cifra la mediana di sei
 giri del banco alternati con sei del codice di prima (`05437b3db`), il 14

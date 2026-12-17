@@ -377,6 +377,42 @@ describe("scelta multipla dell'albero", () => {
       expect(count()).toBe("2 scelte");
     });
 
+    it("tolta col Ctrl-clic, la nota aperta non rientra neanche a scelta vuota", () => {
+      opens();
+      click("a.md");
+      click("a.md", { ctrlKey: true });
+      click("a.md", { ctrlKey: true });
+      expect(bar().hidden, "tolta l'unica scelta, la barra se ne va").toBe(true);
+      click("c.md", { ctrlKey: true });
+      expect(sel.paths()).toEqual(["c.md"]);
+      expect(count()).toBe("1 scelte");
+
+      click("b.md");
+      click("c.md", { ctrlKey: true });
+      click("b.md", { ctrlKey: true });
+      click("c.md", { ctrlKey: true });
+      click("d.md", { ctrlKey: true });
+      expect(sel.paths(), "tolte tutte e due, si riparte senza la nota aperta").toEqual(["d.md"]);
+    });
+
+    it("dopo Esc, o un clic semplice, la scelta riparte dalla nota aperta", () => {
+      opens();
+      click("a.md");
+      click("a.md", { ctrlKey: true });
+      click("a.md", { ctrlKey: true });
+      click("b.md", { ctrlKey: true });
+      row("b.md").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      click("c.md", { ctrlKey: true });
+      expect(sel.paths(), "Esc riporta la scelta di uno").toEqual(["a.md", "c.md"]);
+
+      click("d.md");
+      click("d.md", { ctrlKey: true });
+      click("d.md", { ctrlKey: true });
+      click("d.md");
+      click("b.md", { ctrlKey: true });
+      expect(sel.paths(), "un clic semplice riporta la scelta di uno").toEqual(["d.md", "b.md"]);
+    });
+
     it("una nota aperta che l'albero non mostra non entra nella scelta (UX-416)", () => {
       current = "altrove/x.md";
       click("b.md", { ctrlKey: true });

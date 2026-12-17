@@ -619,7 +619,12 @@ export class PrintPaginator {
         this.renders++;
         rendered = await this.options.render(this.options.doc, "print");
       } catch (error) {
-        if (generation === this.generation && !this.disposed) this.options.onError?.(error);
+        if (generation === this.generation && !this.disposed) {
+          this.options.onError?.(error);
+          // Resta la resa di prima: se si stava ancora sistemando, la sua
+          // attesa è stata scartata da questa richiesta, e la si riprende qui.
+          void this.settleKept(generation);
+        }
         return;
       }
     }
@@ -651,6 +656,17 @@ export class PrintPaginator {
     if (this.options.keepLineBreaks) surface.page.dataset["lineBreaks"] = "keep";
     await surface.settled;
     if (generation !== this.generation || this.disposed) return;
+    this.settled = true;
+    this.relayout();
+  }
+
+  /// Finisce di sistemare la resa tenuta dopo una resa nuova fallita, se è
+  /// ancora quella e nessuna richiesta più nuova è arrivata nel frattempo.
+  private async settleKept(generation: number): Promise<void> {
+    const surface = this.surface;
+    if (!surface || this.settled) return;
+    await surface.settled;
+    if (generation !== this.generation || this.disposed || this.surface !== surface || this.settled) return;
     this.settled = true;
     this.relayout();
   }
