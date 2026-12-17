@@ -8,7 +8,6 @@
 - Catene di PR: le PR sopra si allineano solo quando quella sotto è verde o unita (25 corse annullate in un giorno nella catena dell'editor dei documenti)
 - Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
 - Riverificare la tabella delle fasi dello [stato del progetto](project/status.md), ferma al 10 novembre, e portare qui le fasi ancora aperte
-- Riverificare sul codice di `main` i difetti del collaudo elencati sotto e togliere quelli già corretti
 - Riverificare sui nuovi editor i difetti del collaudo del 10 novembre su documenti, fogli, PDF e disegni (aree 8–11 del rapporto)
 - Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
 - Strumenti: quando la riga di un passo di un piano esce da questo elenco, `unisci.sh` segna da solo il suo `Stato:` nel `PLAN.md` del piano, così i due non si contraddicono
@@ -150,40 +149,21 @@
 
 ## Difetti del collaudo del 10 novembre
 
-- grave · Il bordo dei pannelli trascinato a metà altezza trascina una cartella dell'albero
-- media · Il tema scelto non resta dopo la ricarica
-- media · Pannelli e schede non restano dopo la ricarica, e l'avviso non se ne va
-- lieve · A 420 px il campo di ricerca copre Attività e Avvisi
-- Struttura, Collegamenti e Proprietà dell'ispettore mostrano sempre «Sintassi di Fub»
-- Il popover Attività mostra lavori fermi
-- media · Una «/» nel nome di una nota la sposta in una cartella nuova, senza dirlo
-- media-bassa · Una «/» nel nome di una cartella: `x/y` diventa «x», e l'avviso dice «x/y»
+Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
+
+- bloccante · Una tabella digitata a mano in Live mette il testo in righe sbagliate (`| - | - |` perde l'ultima barra, la riga dopo sparisce)
+- grave · In Live, Fine dopo un wikilink a fine riga mette il cursore dentro le parentesi
+- grave · Trascinare una scheda sul testo di un riquadro scrive nella nota `{"pane":"main","index":0}` (`panels/tab-drag.ts` mette il JSON in `text/plain`; `sheets/tab-drop.ts` ascolta dopo CodeMirror)
+- grave (tastiera) · F6 non passa da un riquadro all'altro (`shells/scrittoio/zones.ts` conta solo il riquadro a fuoco)
+- grave · Il testo scritto meno di ~1 s prima di ricaricare o chiudere si perde in silenzio: visto nell'anteprima del browser, da riprovare nell'app vera (la chiusura lì aspetta il salvataggio, `state/close-guard.ts`)
+- media · Ctrl+V di «Torna all'[[index]].» copiato dalla nota stessa toglie il link interno
+- media · Il completamento non mette in cima la nota con l'alias esatto
+- media · «Tollera gli errori di battitura» non fa niente (`fub-features/src/search/engine.rs`, `Typos => {}`)
+- media · La ricerca senza accento non trova la parola accentata (i campi di testo dell'indice non piegano gli accenti)
 - lieve · Nuova cartella con un nome già usato: il campo si chiude e il nome scritto si perde
 - lieve · Il testo dell'errore di rinomina di una cartella dice «spostare»
-- bloccante · Una tabella digitata a mano in Live mette il testo in righe sbagliate
-- grave · Un link digitato a mano in Live si rompe
-- grave · Ctrl+Maiusc+Z (ripeti) cancella invece di riscrivere
-- media · «/Elenco puntato», «/Elenco numerato» e Ctrl+Maiusc+8 su una riga vuota non fanno l'elenco
-- media · Ctrl+V di «Torna all'[[index]].» copiato dalla nota stessa toglie il link interno
-- media · Casella digitata a mano: `- [ ] casella` diventa `- [ ]] casella`
-- grave · In Live, Fine dopo un wikilink a fine riga mette il cursore dentro le parentesi
-- grave · Ctrl+clic su un wikilink in Live non apre la nota
-- grave · Un link Markdown scritto a mano in Live si rompe
-- media · Il completamento non mette in cima la nota con l'alias esatto
-- lieve · Nel grafo la legenda copre la riga delle statistiche e i nodi passano sotto i chip in alto
-- media · Ctrl+Maiusc+B non porta in Blocchi
-- media · «Tollera gli errori di battitura» non fa niente
-- media · La ricerca senza accento non trova la parola accentata
-- media · Ctrl+Maiusc+D (la nota del giorno) dà errore
-- lieve · Il testo in cima a Impostazioni → Scorciatoie mostra gli apici inversi
-- grave · Trascinare una scheda sul testo di un riquadro scrive nella nota `{"pane":"main","index":0}`
-- grave · Il testo scritto meno di ~1 s prima di ricaricare o chiudere il browser si perde in silenzio
-- grave (tastiera) · F6 non passa da un riquadro all'altro
-- grave (tastiera) · «Fuoco al foglio a destra» dalla palette lascia il fuoco sulla barra di ricerca
-- media · Dopo `Ctrl+\` o «Dividi a destra» il fuoco va sul BODY
-- media · Il file cambiato da fuori, senza modifiche locali, non si aggiorna nell'editor
-- lieve · Il titolo si spezza a metà parola nei riquadri stretti
-- lieve · Scegliendo nel banner di conflitto parte prima una scrittura che l'host rifiuta (500 in console), poi la conferma compare e funziona
+- lieve · Il titolo si spezza a metà parola nei riquadri stretti (anche il titolo grande della nota e «Aggiungi una proprietà», con quattro riquadri a 700 px)
+- lieve · Scegliendo nel banner di conflitto parte prima una scrittura che l'host rifiuta (500 in console), poi la conferma compare e funziona: da riprovare nell'app vera
 
 ## Scelte del manutentore
 
