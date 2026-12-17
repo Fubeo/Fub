@@ -336,8 +336,8 @@ appena qualcuno inserisce un item nel mezzo.
 ## La CI in breve
 
 - PR **bozza**: CI corta (solo Linux, senza banchi); pronta: completa; `main`: tutto.
-- Su una PR `cosa cambia` salta ciò che il diff non può rompere (`rust`, `windows`,
-  regole e motivi nei commenti di `ci.yml`); un job saltato così è verde.
+- Su una PR `cosa cambia` salta ciò che il diff non può rompere (`codice`, `rust`,
+  `windows`; regole e motivi in `ci.yml`): un job saltato così è verde.
 - Una bozza con l'etichetta `notte` (le integrazioni lunghe) riceve anche,
   ogni notte, la CI completa sulla sua testa:
   [`notte.yml`](../../.github/workflows/notte.yml) lancia `ci.yml` a mano sul

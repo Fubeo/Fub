@@ -62,6 +62,7 @@ jobs:
       actions: read
     outputs:
       client: ${{ steps.diff.outputs.client }}
+      codice: ${{ steps.diff.outputs.codice }}
       motori: ${{ steps.diff.outputs.motori }}
       webview: ${{ steps.diff.outputs.webview }}
       rust: ${{ steps.diff.outputs.rust }}
@@ -102,6 +103,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT" != "pull_request" ]; then
+            echo "codice=true" >> "$GITHUB_OUTPUT"
             echo "client=true" >> "$GITHUB_OUTPUT"
             echo "motori=true" >> "$GITHUB_OUTPUT"
             echo "webview=true" >> "$GITHUB_OUTPUT"
@@ -110,6 +112,16 @@ jobs:
             exit 0
           fi
           git diff --name-only "origin/$BASE_REF...HEAD" > "$RUNNER_TEMP/cambiati"
+          # Una PR dei soli strumenti dell'agente (`.claude/`, `CLAUDE.md`) non
+          # tocca niente che il client, fmt + clippy, le invarianti o
+          # LibreOffice leggano: quei job (30 minuti il client) si saltano.
+          # Dicembre 2026: sei PR di soli strumenti, CI verde in 37 minuti di
+          # mediana per job che non le riguardavano.
+          if grep -qvE '^\.claude/|^CLAUDE\.md$' "$RUNNER_TEMP/cambiati"; then
+            echo "codice=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "codice=false" >> "$GITHUB_OUTPUT"
+          fi
           if grep -qE '^(apps/client/|crates/fub-canvas-(core|wasm)/|crates/fub-docx-wasm/|vendor/(wordcraft|craft-libs)/|\.github/scripts/check-docx-wasm\.mjs$|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
             echo "client=true" >> "$GITHUB_OUTPUT"
           else
@@ -195,7 +207,7 @@ jobs:
   invariants:
     name: invarianti (abi↔WIT, additività, dipendenze)
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && github.event_name != 'schedule'
+    if: needs.changes.outputs.riuso != 'true' && github.event_name != 'schedule' && needs.changes.outputs.codice == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -354,7 +366,7 @@ jobs:
   fmt:
     name: fmt + clippy
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && github.event_name != 'schedule'
+    if: needs.changes.outputs.riuso != 'true' && github.event_name != 'schedule' && needs.changes.outputs.codice == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -550,7 +562,7 @@ jobs:
   libreoffice:
     name: i docx innestati, riletti da LibreOffice
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && github.event_name != 'schedule'
+    if: needs.changes.outputs.riuso != 'true' && github.event_name != 'schedule' && needs.changes.outputs.codice == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -634,7 +646,7 @@ jobs:
   client:
     name: client (type-check + test + build)
     needs: changes
-    if: needs.changes.outputs.riuso != 'true'
+    if: needs.changes.outputs.riuso != 'true' && needs.changes.outputs.codice == 'true'
     # Fissato: le baseline del banco visivo sono di questa immagine, e
     # `ubuntu-latest` cambia sotto i piedi. Si passa alla prossima di
     # proposito, rigenerando le baseline sulla CI.
