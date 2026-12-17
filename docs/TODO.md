@@ -3,8 +3,6 @@
 ## In coda
 
 - Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
-- CI su Windows: accorciare la compilazione dei test, 26 dei 33 min di ogni parte anche con la cache (compilare una volta e passare l'archivio alle parti allungherebbe la corsa: 26 min, più il trasferimento, più 7)
-- Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
 - Script: in Lettura Ctrl+F non trova il testo del file (cerca nell'indice, che dei file senza formato non ha il corpo); e la pagina tiene i margini larghi in un riquadro stretto (media query sulla finestra, non sul riquadro) (CodeRabbit sulla #631)
 - Base con la Sorgente aperta: le scritture della Base non le arrivano finché si resta in Sorgente, e «Aggiungi vista» aspetta 4 s (`source-mode.ts`) (CodeRabbit sulla #631)
@@ -158,7 +156,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
 ## Scelte del manutentore
 
-- Usare sccache nella CI, la cache della compilazione Rust condivisa fra le corse (su Windows la compilazione è 26 dei 33 min di ogni parte dei test)
+- Usare sccache nella CI, la cache della compilazione Rust condivisa fra le corse (su Windows la compilazione è 26 dei 33 min di ogni parte dei test; compilare una volta e passare l'archivio alle parti allungherebbe la corsa, 26 min più il trasferimento più 7: accorciare i test di Windows aspetta questa scelta)
 - Riportare su `main` l'anteprima del banco che usa il manutentore
 - CodeRabbit: sulle PR scrive solo che salta la lettura (il repository ha meno di 10 stelle); toglierlo, o chiedergli la lettura sulle PR che toccano salvataggi, formati su disco, contratti e sicurezza
 - Il ramo `porta/a1-in-main` su GitHub, con lavoro che `main` non ha: tenerlo o chiuderlo
@@ -178,3 +176,5 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile
 - [#93](https://github.com/Fubeo/Fub/issues/93) Pubblicazione e siti condivisi
+
+- Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
