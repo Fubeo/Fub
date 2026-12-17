@@ -56,6 +56,7 @@ export const EN_GRAFO = {
   "grafo.bar.show": "What to show",
   "grafo.bar.zoom_out": "Zoom out",
   "grafo.bar.zoom_in": "Zoom in",
+  "grafo.bar.refresh": "The vault has changed: refresh the graph",
   "grafo.bar.fit": "Fit everything",
   "grafo.stage.label": "Vault graph. Arrow keys move between notes, Enter opens one, plus and minus zoom, F fits everything in view.",
 

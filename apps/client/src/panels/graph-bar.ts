@@ -201,8 +201,8 @@ export function createGraphBar(host: GraphBarHost, lifetime: Lifetime): GraphBar
   refreshBtn.className = "gb";
   refreshBtn.dataset.g = "refresh";
   refreshBtn.hidden = true;
-  refreshBtn.setAttribute("aria-label", t("grafo.state.retry"));
-  ownLife.add(attachTooltip(refreshBtn, t("grafo.state.retry")));
+  refreshBtn.setAttribute("aria-label", t("grafo.bar.refresh"));
+  ownLife.add(attachTooltip(refreshBtn, t("grafo.bar.refresh")));
   const refreshIco = makeIcon("sync");
   if (refreshIco) refreshBtn.append(refreshIco);
 
@@ -312,8 +312,8 @@ export function createGraphBar(host: GraphBarHost, lifetime: Lifetime): GraphBar
     setTooltip(zoomOutBtn, `${t("grafo.bar.zoom_out")} · −`);
     setTooltip(zoomInBtn, `${t("grafo.bar.zoom_in")} · +`);
     setTooltip(fitBtn, `${t("grafo.bar.fit")} · F`);
-    refreshBtn.setAttribute("aria-label", t("grafo.state.retry"));
-    setTooltip(refreshBtn, t("grafo.state.retry"));
+    refreshBtn.setAttribute("aria-label", t("grafo.bar.refresh"));
+    setTooltip(refreshBtn, t("grafo.bar.refresh"));
 
     roving.refresh();
   };
