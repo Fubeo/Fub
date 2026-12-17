@@ -34,16 +34,21 @@ Non svolge più ruoli insieme.
 | ADR | motivazione di una scelta costosa | `decisions/` |
 | misura | numeri presi con macchina, sistema, WebView e commit | `misure/` |
 
-Una GitHub Issue resta il tracker di attività, owner, priorità e PR. Un piano
-approvato può avere un TODO dettagliato in `project/` quando la sequenza tecnica
-non può essere conservata professionalmente nel corpo dell'issue.
+[`TODO.md`](../TODO.md) è l'elenco completo di ciò che resta da fare: una
+riga per operazione, senza stato, date o spiegazioni. Una riga entra quando il
+lavoro arriva (una richiesta, un difetto trovato, un passo di un piano, una
+issue) e la toglie la PR che lo porta a termine. I dettagli restano dove
+nascono: la issue, il `PLAN.md` del piano, il corpo della PR. La sezione «In
+coda» è l'ordine di lavoro: gli strumenti dell'agente la leggono
+([README](../../.claude/strumenti/README.md)). Un piano approvato può avere un
+TODO dettagliato in `project/` quando la sequenza tecnica non sta in una riga.
 
 ## TODO attivi
 
 Un file `project/todo-*.md` è ammesso soltanto quando:
 
 - descrive uno dei prossimi passi approvati;
-- è collegato a una GitHub Issue aperta;
+- è collegato da una riga di `TODO.md`;
 - dichiara stato, data, origine e regola di uscita;
 - contiene fasi, invarianti, criteri di uscita e Definition of Done;
 - distingue API candidate da contratti approvati;
@@ -111,7 +116,7 @@ Spiega significato e invarianti.
 - dopo una rinomina, aggiorna tutti i chiamanti;
 - ogni pagina deve essere raggiungibile da `docs/README.md`;
 - ogni ADR deve essere indicizzato;
-- ogni TODO deve essere collegato dallo stato e dalla sua issue.
+- ogni TODO di dettaglio deve essere collegato da una riga di `TODO.md`.
 
 ## Figure
 
@@ -160,6 +165,7 @@ numero di celle e non deve contenere una lista narrativa.
 | architettura | 150–350 righe | 450 |
 | riferimento | 150–450 righe | 550 |
 | TODO attivo | 250–600 righe | 650 |
+| `TODO.md` | una riga per operazione | 650 |
 | ADR | 50–140 righe | 180 |
 | indice | 30–100 righe | 150 |
 

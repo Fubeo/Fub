@@ -1,5 +1,5 @@
 #!/bin/bash
-# approva.sh <pr | ramo in coda> [--foto] [--app-vera] [riga dell'issue delle aree]: segna
+# approva.sh <pr | ramo in coda> [--foto] [--app-vera] [riga di docs/TODO.md]: segna
 # come letto il commit in testa, dopo leggi.sh (e foto.sh, con --foto, se il
 # robot ha committato foto). Il custode unisce la PR da solo quando la CI è
 # tutta verde, anche dopo unioni pulite di main; un commit di altro tipo toglie

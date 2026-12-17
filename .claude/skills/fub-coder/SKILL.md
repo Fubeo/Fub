@@ -2,7 +2,7 @@
 name: fub-coder
 description: Carry out Fub's implementation work in one session, alone, without an orchestrator, through a queue of areas, defects and audit items (or an approved PLAN.md). It covers picking the next area, implementing and proving it on the cluster, one branch and PR per area, never stopping for CI, draining the queue of ready branches, merging with full CI green and keeping the state on GitHub. Use it when the user types /fub-coder.
 disable-model-invocation: true
-argument-hint: "[issue con l'elenco delle aree, o percorso del piano]"
+argument-hint: "[cosa fare: una sezione di docs/TODO.md, un'issue o il percorso di un piano]"
 ---
 
 # /fub-coder
@@ -11,8 +11,9 @@ You are the only agent on the work: you implement each area, review it, push
 it, open its PR and get it merged once the full CI is green.
 `/fub-orchestrator` does the same with several coders.
 
-The work is `$ARGUMENTS`: a GitHub issue with one checkbox per area (simulator
-conformity, tester defects, an audit), or a `PLAN.md` on a `piano/*` branch.
+The work is `$ARGUMENTS`: lines of [`docs/TODO.md`](../../../docs/TODO.md)
+(its «In coda» section by default; one line per area: simulator conformity,
+tester defects, an audit), an issue, or a `PLAN.md` on a `piano/*` branch.
 `CLAUDE.md` and `CLAUDE_DEVICE.md` apply in full; for one area also "Rules"
 and "Closing" of [`coder.md`](../../agents/coder.md). Subagents only while the
 maintainer allows them (memory; the latest instruction wins).
@@ -24,7 +25,7 @@ A machine without them does the same steps by hand.
 ## Start (also after a compaction)
 
 0. The tools: `fub` alone lists every action (a branch's worktree, `main`
-   into a branch, reruns, merges, the areas issue); the short `stato.sh` ends
+   into a branch, reruns, merges, the to-do list); the short `stato.sh` ends
    with their names. Use them instead of typing git or gh by hand: the
    PreToolUse guard refuses the hand-typed ones and names the action. A case
    no action covers makes the tool wider, not bypassed.
@@ -39,14 +40,17 @@ A machine without them does the same steps by hand.
 
 ## One area
 
-1. **Pick** the next unticked area (or the plan's next ready task); what
-   unblocks others first, such as a red shared by many PRs.
+1. **Pick** the next line of «In coda» in `docs/TODO.md` (or the plan's next
+   ready task); what unblocks others first, such as a red shared by many PRs.
+   New work that arrives gets its line at once: `fub area aggiungi "<text>"`.
 2. **Verify** every claim of an audit, tester or issue in the code; a false or
-   worthless one gets a line in the issue saying why.
+   worthless one leaves `docs/TODO.md` with a sentence in the PR saying why.
 3. **UI:** follow the simulator's code (`CLAUDE.md`, "Looking at the UI").
 4. **Implement** in `nuovo.sh <branch>` (fresh `origin/main`, never the main
-   checkout), and mark the area with `area.sh <issue line> <branch>` (the merge
-   ticks it; the Stop hook blocks while an open area has no branch): a failing test first, the fix in the owning layer, the canonical
+   checkout), and mark the area with `fub area "<line text>" <branch>`: it
+   removes the line from the branch's `docs/TODO.md`, so the PR that finishes
+   the work takes it off the list (the Stop hook blocks while a line of «In
+   coda» has no branch): a failing test first, the fix in the owning layer, the canonical
    `docs/` page in the same branch.
 5. **Prove narrowly on the cluster, widely in CI.** `invia.sh` starts
    `prova.sh <branch> --relativi` on the cluster's light lane after each push
@@ -66,8 +70,8 @@ A machine without them does the same steps by hand.
    outside the repo, holds the choices made alone with their reasons and any
    test expectation changed only to pass.
 8. **Read and approve at once:** `leggi.sh` on the final diff, then
-   `approva.sh <pr | branch> [issue line]` when sending, not after CI: the
-   guard merges when the full CI is green and ticks the line. Next area at
+   `approva.sh <pr | branch>` when sending, not after CI: the guard merges
+   when the full CI is green and checks that the area's line left the list. Next area at
    once. The plan's `Stato:` line changes in the same PR that closes the task.
 9. **The PR that closes a UI area:** `approva.sh --app-vera` waits for the
    real Debian app test (`app-vera.sh`), once per area: look at every changed
@@ -105,7 +109,7 @@ stops, so an idle session does not leave notices waiting all night.
 
 ## State and end
 
-- Areas in the tracking issue (findings and measurements written there); a
+- What is left in `docs/TODO.md` (findings and measurements in the PR body); a
   plan's tasks in `PLAN.md` `Stato:` lines and `DECISIONS.md`; queue,
   approvals and the guard's facts in the tools' state (`stato.sh`).
 - Telemetry (`telemetria.sh`, passive, collected hourly by the guard): read

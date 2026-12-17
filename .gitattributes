@@ -52,3 +52,8 @@ crates/fub-format-rich/tests/corpus/doc/** -text
 # Le fixture delle bozze di uno schema dei dati opachi precedente: byte di
 # partenza su cui la bozza si salva.
 crates/fub-format-rich/tests/fixtures/opaque/**/*.docx -text
+
+# docs/TODO.md è un elenco di righe indipendenti: dove `installa.sh` degli
+# strumenti l'ha configurato (merge.fub-todo) si unisce riga per riga con
+# `.claude/strumenti/todo-unione.py`; altrove (CI, GitHub) con l'unione normale.
+docs/TODO.md merge=fub-todo

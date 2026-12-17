@@ -20,6 +20,7 @@
 
 ## Stato e progetto (`project/`)
 
+- Che cosa resta da fare, in che ordine? → [TODO.md](../TODO.md)
 - Dove siamo, qual è l'ordine di lavoro e come funziona il rilascio? → [project/status.md](../project/status.md)
 
 ## Misure (`misure/`)
