@@ -3,6 +3,8 @@
 
 #![allow(dead_code)]
 
+pub mod storie;
+
 use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::para::NoteKind;
 use wordcraft_doc::props::NumRef;

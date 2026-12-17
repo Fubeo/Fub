@@ -126,9 +126,11 @@ i byte del file. Toglierlo, cambiarlo o togliergli il segno viene rifiutato
 (`host.rich.locked.block`, con il numero del blocco da 1); spostarlo intero
 si può. `"body_only": true`, fra `readonly` e `track`, dice che il codec non
 riscriverebbe senza perdite qualcosa fuori dal corpo, o che un blocco è
-chiuso: si salvano soltanto i blocchi del corpo, per innesto, e un
-salvataggio che tocca altro (pagina, intestazioni, commenti, note) o che
-l'innesto non sa trattare viene rifiutato (`host.rich.locked.outside`).
+chiuso: si salva soltanto per innesto, cioè i blocchi del corpo e le storie
+che l'innesto sostituisce senza perdite ([L'innesto](#linnesto)), e un
+salvataggio che tocca altro (la pagina, la numerazione, una storia che il
+codec perderebbe) o che l'innesto non sa trattare viene rifiutato
+(`host.rich.locked.outside`).
 Entrambi i rifiuti sono `BadArgs`: il file si scrive, quella modifica no.
 Con `body_only` una tabella nuova non aggiunge lo stile `TableGrid`: lo
 prende se il file lo ha, altrimenti ne porta i bordi come formattazione

@@ -202,11 +202,12 @@ pub fn save_package(codec: Codec, current: &[u8], package: &[u8]) -> Result<Save
     if !codec.lossless() {
         return Err(RichError::ReadOnly(ReadOnly::Import));
     }
-    let wanted = match codec.read(package) {
+    let mut wanted = match codec.read(package) {
         Ok(read) => normalized(read),
         Err(RichError::TooLarge(size)) => return Err(RichError::TooLarge(size)),
         Err(error) => return Err(RichError::Malformed(format!("document package: {error}"))),
     };
+    forget_invented(&base, &mut wanted);
     if same(&wanted, &base) {
         return Ok(Saved::Unchanged);
     }
@@ -222,6 +223,24 @@ pub fn save_package(codec: Codec, current: &[u8], package: &[u8]) -> Result<Save
         Cow::Borrowed(package),
         Reread::Done,
     )
+}
+
+/// Toglie dal pacchetto ciò che il suo scrittore inventa per il file e il
+/// file non ha: l'id durevole dei commenti (`w16cid:durableId`), che il
+/// writer dà a ogni commento che non ne ha uno. Un commento che nel file non
+/// lo aveva torna senza, come un commento fatto qui: così un pacchetto
+/// scritto senza modifiche è il documento del file, e i commenti non toccati
+/// restano i byte del file.
+fn forget_invented(base: &Document, wanted: &mut Document) {
+    for (id, comment) in &mut wanted.comments {
+        if base
+            .comments
+            .get(id)
+            .is_some_and(|old| old.durable_id.is_none())
+        {
+            comment.durable_id = None;
+        }
+    }
 }
 
 /// Se i byte nuovi vanno ancora riletti contro il voluto.

@@ -8,6 +8,7 @@ mod common;
 mod export;
 mod fuzz;
 mod importers;
+mod innesto_storie;
 mod link_e_tema;
 mod motore;
 mod odt;

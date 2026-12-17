@@ -44,9 +44,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
-use wordcraft_doc::{Block, Document, Part, PartKind};
+use wordcraft_doc::section::HeaderSet;
+use wordcraft_doc::{Block, Document, Paragraph, Part, PartKind, SectionProps};
 
-use crate::fidelity::{each_paragraph, shown};
+use crate::fidelity::each_paragraph;
 use crate::flow::{self, Token};
 use crate::inventory::{
     self, equal_differences, inventory, open_differences, Counts, Difference, Inventory,
@@ -153,7 +154,7 @@ pub(crate) fn check_open(original: &[u8], dry: &[u8], blocks: usize) -> Result<B
 /// indici del voluto) che gli è uguale. Un blocco copiato porta il segno
 /// anche nella copia: la prima uguale tiene i byte del file, e le altre sono
 /// blocchi nuovi. Uguale vuol dire come per
-/// l'allineamento, con le storie che il blocco mostra ([`same_block`]). Dà il
+/// l'allineamento, con le caselle di testo che il blocco mostra ([`same_block`]). Dà il
 /// primo blocco chiuso che il voluto ha tolto o cambiato.
 pub(crate) fn anchors(
     locked: &BTreeSet<usize>,
@@ -304,8 +305,10 @@ pub(crate) fn graftable(
             // identità, e ne sostituisce soltanto il contenuto cambiato.
             "header" if !changed(PartKind::Header) => {}
             "footer" if !changed(PartKind::Footer) => {}
-            _ => out.insert(*crate::graft::STORIES.iter().find(|s| **s == class)?),
-        };
+            _ => {
+                out.insert(*crate::graft::STORIES.iter().find(|s| **s == class)?);
+            }
+        }
     }
     if out.is_empty() {
         return Some(out);
@@ -330,7 +333,33 @@ fn lost_regions(baseline: &Baseline) -> BTreeSet<String> {
         let a = after.get(key).copied().unwrap_or(0);
         let copied = matches!(key, Key::Part { .. });
         if a < b || (copied && a != b) {
-            out.insert(region(key).unwrap_or_else(|| "*".into()));
+            match (key, region(key)) {
+                (_, Some(region)) => {
+                    out.insert(region);
+                }
+                // Una parte copiata è della regione che la nomina: perderla
+                // è perdere quella regione. Se nessuna la nomina, la
+                // perdita non ha posto.
+                (Key::Part { sha256, .. }, None) => {
+                    let target = format!("sha256:{sha256}");
+                    let named: Vec<String> = before
+                        .keys()
+                        .filter_map(|key| match key {
+                            Key::Relationship {
+                                source, target: to, ..
+                            } if *to == target => Some(format!("{source}→")),
+                            _ => None,
+                        })
+                        .collect();
+                    if named.is_empty() {
+                        out.insert("*".into());
+                    }
+                    out.extend(named);
+                }
+                (_, None) => {
+                    out.insert("*".into());
+                }
+            }
         }
     }
     if !baseline.dry.dangling.is_subset(&baseline.original.dangling) {
@@ -620,13 +649,24 @@ fn save_differences(
         .chain(new_rest.keys())
         .filter_map(region)
         .collect();
+    // Una relazione verso una parte toccata va e viene con lei: il documento
+    // che comincia ad avere la numerazione, o un commento, la nomina.
+    let follows = |counts: Counts| -> Counts {
+        counts
+            .into_iter()
+            .filter(|(key, _)| {
+                !matches!(key, Key::Relationship { target, .. }
+                    if target.strip_prefix("class:").is_some_and(|class| touched.contains(class)))
+            })
+            .collect()
+    };
     for name in regions {
         if touched.contains(name.as_str()) {
             continue;
         }
         out.extend(equal_differences(
-            &of_region(&dry_rest, &name),
-            &of_region(&new_rest, &name),
+            &follows(of_region(&dry_rest, &name)),
+            &follows(of_region(&new_rest, &name)),
             "",
         ));
     }
@@ -721,10 +761,9 @@ fn touched_regions(
                     .is_some_and(|paragraph| paragraph.section.is_some())
         })
     };
-    let section = base.last_section != wanted.last_section
-        || sections(base, &kept_base)
-        || sections(wanted, &kept);
-    if base.last_section != wanted.last_section {
+    let last = !same_section(base, &base.last_section, wanted, &wanted.last_section);
+    let section = last || sections(base, &kept_base) || sections(wanted, &kept);
+    if last {
         out.insert(DOCUMENT);
     }
     if body || section {
@@ -773,13 +812,54 @@ fn touched_regions(
     out
 }
 
-/// Le storie che un blocco mostra, anche attraverso le caselle di testo dentro
-/// le caselle di testo.
-fn shown_stories(document: &Document, block: &Block) -> Vec<u32> {
+/// La stessa sezione nei due modelli: le stesse proprietà, e le stesse
+/// intestazioni e piè di pagina anche dove la rilettura ha numerato le parti
+/// in un altro modo (una nota tolta sposta i numeri delle parti che vengono
+/// dopo). Una storia si riconosce dal suo posto fra quelle del suo genere; il
+/// contenuto lo confronta chi guarda le storie.
+fn same_section(base: &Document, b: &SectionProps, wanted: &Document, w: &SectionProps) -> bool {
+    let rank = |document: &Document, id: u32| {
+        let kind = document.parts.get(&id)?.kind;
+        let before = document
+            .parts
+            .iter()
+            .filter(|(other, part)| part.kind == kind && **other < id)
+            .count();
+        Some((kind, before))
+    };
+    let same_set = |b: &HeaderSet, w: &HeaderSet| {
+        [(b.default, w.default), (b.first, w.first), (b.even, w.even)]
+            .into_iter()
+            .all(|pair| match pair {
+                (None, None) => true,
+                (Some(b), Some(w)) => rank(base, b).is_some_and(|b| rank(wanted, w) == Some(b)),
+                _ => false,
+            })
+    };
+    let without = |section: &SectionProps| SectionProps {
+        headers: HeaderSet::default(),
+        footers: HeaderSet::default(),
+        ..section.clone()
+    };
+    same_set(&b.headers, &w.headers) && same_set(&b.footers, &w.footers) && without(b) == without(w)
+}
+
+/// Le caselle di testo che un blocco mostra, anche dentro altre caselle: si
+/// scrivono dentro il blocco, e cambiate lo toccano. Le note no: stanno nella
+/// loro parte, che l'innesto sostituisce intera, e il blocco ne porta soltanto
+/// il numero.
+fn shown_boxes(document: &Document, block: &Block) -> Vec<u32> {
+    let boxes = |paragraph: &Paragraph| -> Vec<u32> {
+        paragraph
+            .objects
+            .iter()
+            .flat_map(|object| object.text_boxes())
+            .collect()
+    };
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     let mut todo = Vec::new();
-    each_paragraph(block, &mut |paragraph| todo.extend(shown(paragraph)));
+    each_paragraph(block, &mut |paragraph| todo.extend(boxes(paragraph)));
     while let Some(id) = todo.pop() {
         if !seen.insert(id) {
             continue;
@@ -787,26 +867,26 @@ fn shown_stories(document: &Document, block: &Block) -> Vec<u32> {
         out.push(id);
         if let Some(part) = document.parts.get(&id) {
             for block in &part.blocks {
-                each_paragraph(block, &mut |paragraph| todo.extend(shown(paragraph)));
+                each_paragraph(block, &mut |paragraph| todo.extend(boxes(paragraph)));
             }
         }
     }
     out
 }
 
-/// Lo stesso blocco nei due modelli, con le stesse storie che mostra.
+/// Lo stesso blocco nei due modelli, con le stesse caselle di testo.
 fn same_block(base: &Document, b: &Block, wanted: &Document, w: &Block) -> bool {
     // Il voluto riprende di solito il blocco della base, nello stesso `Arc`.
     if !std::ptr::eq(b, w) && b != w {
         return false;
     }
-    shown_stories(base, b)
+    shown_boxes(base, b)
         .into_iter()
         .all(|id| base.parts.get(&id) == wanted.parts.get(&id))
 }
 
 /// Un blocco come elemento da allineare: uguale a un altro se è lo stesso
-/// blocco con le stesse storie ([`same_block`]), con un'impronta del testo.
+/// blocco con le stesse caselle di testo ([`same_block`]), con un'impronta del testo.
 struct Aligned<'a> {
     document: &'a Document,
     block: &'a Arc<Block>,

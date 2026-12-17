@@ -4,8 +4,7 @@
 //! non il modello di WordCraft, perché un oracolo che legge con lo stesso
 //! lettore non vede ciò che quel lettore salta.
 
-#[path = "common/storie.rs"]
-mod storie;
+use crate::common::storie;
 
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -245,7 +244,9 @@ fn una_storia_che_il_codec_perderebbe_si_tiene_o_non_si_scrive() {
 /// salvataggio riscrive tutto, se il codec lo sa fare senza perdite.
 #[test]
 fn ciò_che_l_innesto_non_sostituisce_passa_per_la_scrittura_intera() {
-    let file = storie::original();
+    // Un file che il codec riscrive senza perdite: quello scritto a mano
+    // perderebbe qualcosa, e la scrittura intera sarebbe rifiutata.
+    let file = storie::worker(&storie::original(), |_| {});
     let package = storie::worker(&file, |d| {
         Arc::make_mut(&mut d.numbering).add_list(ListKind::Bullet);
     });
@@ -253,11 +254,5 @@ fn ciò_che_l_innesto_non_sostituisce_passa_per_la_scrittura_intera() {
         panic!("la numerazione non ha scritto")
     };
     let touched = storie::changed(&file, &out);
-    assert!(touched.contains("word/document.xml"), "{touched:?}");
-    assert!(
-        storie::entries(&out)
-            .keys()
-            .any(|name| name.contains("numbering")),
-        "{touched:?}"
-    );
+    assert!(touched.contains("word/numbering.xml"), "{touched:?}");
 }

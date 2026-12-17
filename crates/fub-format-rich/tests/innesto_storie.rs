@@ -3,8 +3,7 @@
 //! l'editor dei documenti ha cambiato entrano nel file come parti intere,
 //! con i numeri del file; tutto il resto resta i byte del file.
 
-#[path = "common/storie.rs"]
-mod storie;
+use crate::common::storie;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -265,7 +264,8 @@ fn un_pacchetto_illeggibile_è_malformato() {
 
 /// Un tratto d'inchiostro di Word e un'immagine qualunque, come li vuole il
 /// motore: i dati non contano, conta che il pacchetto li porti com'erano.
-const INKML: &[u8] = br#"<ink xmlns="http://www.w3.org/2003/InkML"><trace>0 0, 10 10</trace></ink>"#;
+const INKML: &[u8] =
+    br#"<ink xmlns="http://www.w3.org/2003/InkML"><trace>0 0, 10 10</trace></ink>"#;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n0000";
 const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#;
 
@@ -274,12 +274,15 @@ fn place(d: &mut Document, object: InlineObject) {
     let Block::Para(para) = Arc::make_mut(&mut d.body[0]) else {
         panic!("il primo blocco non è un paragrafo")
     };
-    para.insert_object(0, object, &CharProps::default()).unwrap();
+    para.insert_object(0, object, &CharProps::default())
+        .unwrap();
 }
 
 /// La parte di un pacchetto fra `<mc:AlternateContent` e la sua chiusura.
 fn alternate(xml: &str) -> &str {
-    let start = xml.find("<mc:AlternateContent").expect("nessun mc:AlternateContent");
+    let start = xml
+        .find("<mc:AlternateContent")
+        .expect("nessun mc:AlternateContent");
     let end = xml[start..].find("</mc:AlternateContent>").unwrap() + start;
     &xml[start..end]
 }
@@ -290,8 +293,9 @@ fn alternate(xml: &str) -> &str {
 #[test]
 fn un_inchiostro_non_toccato_resta_com_era_nel_pacchetto() {
     let file = worker(&original(), |d| {
-        let ink = wordcraft_docx::ink::new_ink(d, INKML, PNG, 40.0, 20.0, "Firma", Float::default())
-            .unwrap();
+        let ink =
+            wordcraft_docx::ink::new_ink(d, INKML, PNG, 40.0, 20.0, "Firma", Float::default())
+                .unwrap();
         place(d, ink);
     });
     let ink = alternate(&text(&file, "word/document.xml")).to_string();

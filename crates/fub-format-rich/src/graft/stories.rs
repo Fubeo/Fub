@@ -211,7 +211,7 @@ fn model_sections(document: &Document) -> Vec<[[Option<u32>; 3]; 2]> {
 /// nell'ordine del file: genere, tipo (indice di [`model_sections`]) e
 /// relazione. Le proprietà di una revisione (`…Change`) e il ripiego di
 /// `mc:AlternateContent` non contano.
-fn section_refs(xml_bytes: &[u8]) -> Result<Vec<Vec<(Kind, usize, String)>>, GraftError> {
+fn section_refs(xml_bytes: &[u8]) -> Result<Vec<SectionRefs>, GraftError> {
     let mut reader = NsReader::from_reader(xml_bytes);
     let mut sections = Sections::default();
     let mut buf = Vec::new();
@@ -230,10 +230,14 @@ fn section_refs(xml_bytes: &[u8]) -> Result<Vec<Vec<(Kind, usize, String)>>, Gra
     Ok(sections.out)
 }
 
+/// I riferimenti di una sezione: genere, tipo (0 `default`, 1 `first`, 2
+/// `even`) e id della relazione.
+type SectionRefs = Vec<(Kind, usize, String)>;
+
 /// Lo stato della lettura di [`section_refs`].
 #[derive(Default)]
 struct Sections {
-    out: Vec<Vec<(Kind, usize, String)>>,
+    out: Vec<SectionRefs>,
     /// Gli elementi aperti: spazio dei nomi e nome locale.
     stack: Vec<(String, String)>,
 }
