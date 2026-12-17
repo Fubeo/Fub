@@ -155,7 +155,7 @@ describe("il menu composto", () => {
     expect(items).toEqual(["f", "g", "h", "i", "j", "a", "b"]);
     // Il gruppo che non ci sta non si perde: si trova scrivendo.
     expect(menu.searchable).toEqual(["c", "d", "x"]);
-    expect(menu.clipboard).toEqual({ copy: true });
+    expect(menu.clipboard?.offers).toEqual({ copy: true });
     expect(menu.edit).toEqual(["incolla"]);
     expect(menu.miniBar).toBe(false);
   });
