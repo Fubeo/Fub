@@ -43,7 +43,7 @@ async function failure(promise: Promise<unknown>): Promise<unknown> {
     await promise;
   } catch (error) {
     expect(error).toBeInstanceOf(DocumentPackageFailure);
-    return (error as DocumentPackageFailure).error;
+    return (error as DocumentPackageFailure).detail;
   }
   throw new Error("doveva fallire");
 }

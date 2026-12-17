@@ -179,13 +179,18 @@ export function createBancoDocumentStore(
 
 /// Ciò che `fake-ipc.ts` aggiunge per `?documento=<nome>`: il file nel vault
 /// del banco (il testo di un documento non conta: l'editor ne legge il
-/// pacchetto) e le porte del pacchetto. `null` senza la query o con un nome
-/// che il banco non ha.
-export function bancoRoute(
-  name: string | null,
-): { readonly files: Readonly<Record<string, string>>; readonly port: DocumentPackagePort } | null {
+/// pacchetto) e la lettura e la scrittura del pacchetto. `null` senza la
+/// query o con un nome che il banco non ha. Le bozze restano quelle del finto
+/// di sempre: sull'api `saveDraft` è la bozza di testo di ogni documento.
+export function bancoRoute(name: string | null): {
+  readonly files: Readonly<Record<string, string>>;
+  readonly port: Pick<DocumentPackagePort, "readPackage" | "writePackage">;
+} | null {
   const document = bancoDocument(name);
   if (document === null) return null;
-  const { state: _state, ...port } = createBancoDocumentStore();
-  return { files: { [document.doc]: "" }, port };
+  const store = createBancoDocumentStore();
+  return {
+    files: { [document.doc]: "" },
+    port: { readPackage: store.readPackage, writePackage: store.writePackage },
+  };
 }

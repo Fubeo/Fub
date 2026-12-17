@@ -125,8 +125,9 @@ pub fn vecchio() -> Vec<u8> {
         ..Parts::default()
     };
     let rtf = wordcraft_formats::rtf::export(&model(&parts)).expect("l'rtf dell'elenco");
-    // L'esportatore di WordCraft scrive sempre l'inglese (`\deflang1033`): un
-    // elenco scritto in italiano lo dice in italiano (1040), come Word.
+    // L'esportatore di WordCraft scrive sempre l'inglese (`\deflang1033`); Word
+    // per un elenco in italiano scrive 1040. Il lettore RTF oggi la lingua non
+    // la legge: il pacchetto dice `en-US` lo stesso (`meta.json`).
     assert!(
         rtf.contains("\\deflang1033"),
         "l'rtf dell'elenco non dice la lingua"
