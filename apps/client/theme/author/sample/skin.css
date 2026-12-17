@@ -17352,7 +17352,10 @@ textarea.of-in {
    formula è in grigio, come nel simulatore (`xlsx.css`,
    `.xl[data-mode="visualizzazione"] .xl-fin`). La barra dei fogli dell'app
    non ha il «+» e il pulsante fx che il simulatore lì nasconde. */
-.grid-surface[data-read-only="true"] .grid-formula-editor {
+/* Sul suo editor, non solo sul contenitore: `.cm-editor` ha il colore suo
+   (`editors.css`) e non lo eredita. */
+.grid-surface[data-read-only="true"] .grid-formula-editor,
+.grid-surface[data-read-only="true"] .grid-formula-editor .cm-editor {
   color: var(--muted);
 }
 

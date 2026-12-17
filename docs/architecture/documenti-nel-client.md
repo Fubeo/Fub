@@ -11,7 +11,10 @@ byte che il motore serializza nell'originale. Lo strato dei motori dell'host
 `crates/fub-docx-wasm` porta il motore di WordCraft (sessioni, impaginazione,
 caratteri) nel worker del client, come modulo WebAssembly che non importa
 niente (ADR 0255): niente disco, rete, orologio o JavaScript. Lo carica il
-worker dei documenti (sotto); nessun editor monta ancora il worker.
+worker dei documenti (sotto). Lo monta l'editor dei documenti solo con la
+bandiera di sviluppo `?documenti=wordcraft` nell'indirizzo
+(`editors/documenti/flag.ts`); senza, un `.docx` apre l'editor di prima, e la
+build vera non contiene il motore.
 
 - Un handle per documento aperto (al più 32), ognuno con la sua sessione e
   la sua cronologia di annulla; il riquadro manda la propria selezione con
