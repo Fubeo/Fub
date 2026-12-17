@@ -373,6 +373,31 @@ impl Docs {
         Ok(json!({ "fonts": fonts }).to_string())
     }
 
+    /// Rifà l'impaginazione dopo che sono arrivati dei caratteri
+    /// ([`Docs::add_font`]): `{"pages", "dirty", "revision"}`, come un comando.
+    /// La revisione sale sempre, così una lista data prima non si dipinge
+    /// sopra una nuova.
+    pub fn relayout(&mut self, handle: Handle) -> Result<String, Failure> {
+        let doc = self.doc(handle)?;
+        doc.session.relayout();
+        doc.revision += 1;
+        let layout = doc.session.layout();
+        let dirty = doc.refresh(&layout);
+        Ok(json!({
+            "pages": layout.pages.len(),
+            "dirty": dirty,
+            "revision": doc.revision.to_string(),
+        })
+        .to_string())
+    }
+
+    /// I byte di un carattere a sé per la faccia `id` che una lista ha
+    /// nominato (vedi [`crate::faces`]). Un numero mai dato risponde `request`.
+    pub fn face(&mut self, id: u32) -> Result<Vec<u8>, Failure> {
+        crate::faces::face_bytes(id)
+            .ok_or_else(|| Failure::new("request", format!("no list has named face {id}")))
+    }
+
     /// Chiude il documento. Un handle già chiuso risponde `handle`.
     pub fn close(&mut self, handle: Handle) -> Result<(), Failure> {
         self.docs

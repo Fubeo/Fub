@@ -42,7 +42,8 @@ const FONT = path.join(ROOT, "vendor/wordcraft/assets/fonts/SourceSans3-Regular.
 /** Le funzioni dell'interfaccia C (`crates/fub-docx-wasm/src/abi.rs`). */
 export const EXPORTS = [
   "fub_alloc", "fub_free", "fub_add_font", "fub_open", "fub_cmd", "fub_display", "fub_hit", "fub_caret",
-  "fub_page_count", "fub_page_size", "fub_serialize", "fub_fonts_needed", "fub_close", "fub_out_ptr", "fub_out_len",
+  "fub_page_count", "fub_page_size", "fub_serialize", "fub_fonts_needed", "fub_relayout", "fub_face", "fub_close",
+  "fub_out_ptr", "fub_out_len",
 ];
 
 // La stessa compilazione del plugin del client (`apps/client/build/docx-wasm.mjs`):
@@ -133,12 +134,27 @@ function tryOut(module, errors) {
     return handle !== 0 && JSON.parse(text()).pages >= 1 ? null : text();
   });
   if (handle === 0) return times;
+  let faceId = -1;
   step("la prima pagina", () => {
     const started = performance.now();
     if (api.fub_display(handle, 0) !== 0) return text();
     times.display = (performance.now() - started).toFixed(0);
     const page = JSON.parse(text());
-    return Array.isArray(page.d) && page.d.some((item) => item.k === "g") ? null : "nessuna lettera nella lista";
+    const glyphs = Array.isArray(page.d) ? page.d.find((item) => item.k === "g") : undefined;
+    faceId = Number.isInteger(glyphs?.fi) ? glyphs.fi : -1;
+    return glyphs ? null : "nessuna lettera nella lista";
+  });
+  step("i byte di una faccia della pagina", () => {
+    if (faceId < 0) return "la voce di lettere non ha `fi`";
+    if (api.fub_face(faceId) !== 0) return text();
+    const font = out();
+    const tag = String.fromCharCode(...font.subarray(0, 4));
+    return font.length > 1000 && (tag === "\0\x01\0\0" || tag === "OTTO" || tag === "true") ? null : `non è un carattere: ${tag}`;
+  });
+  step("una nuova impaginazione", () => {
+    if (api.fub_relayout(handle) !== 0) return text();
+    const answer = JSON.parse(text());
+    return answer.pages >= 1 && answer.revision === "1" && Array.isArray(answer.dirty) ? null : text();
   });
   step("scrivere", () => {
     for (const request of [{ id: "caret.docStart" }, { id: "text.insert", params: { text: "Ciao Fub " } }]) {

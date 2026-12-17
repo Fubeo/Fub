@@ -18,6 +18,11 @@ export type DisplayRect = readonly [number, number, number, number];
  */
 export interface DisplayGlyphs {
   readonly k: "g";
+  /**
+   * Il numero della faccia nel modulo del worker che ha dato la lista: i suoi
+   * byte si chiedono con `face` (vedi `fonts/broker.ts`).
+   */
+  readonly fi: number;
   /** Famiglia, peso, corsivo, misura in punti. */
   readonly f: string;
   readonly w: number;
@@ -130,6 +135,9 @@ function isGlyph(value: unknown): boolean {
 
 function isGlyphs(item: Fields): boolean {
   return (
+    typeof item.fi === "number" &&
+    Number.isSafeInteger(item.fi) &&
+    item.fi >= 0 &&
     typeof item.f === "string" &&
     isNumber(item.w) &&
     typeof item.i === "boolean" &&

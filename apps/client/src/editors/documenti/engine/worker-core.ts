@@ -44,6 +44,8 @@ export interface DocxWasmExports {
   fub_page_size(handle: number, page: number): number;
   fub_serialize(handle: number): number;
   fub_fonts_needed(handle: number): number;
+  fub_relayout(handle: number): number;
+  fub_face(id: number): number;
   fub_close(handle: number): number;
   fub_out_ptr(): number;
   fub_out_len(): number;
@@ -61,6 +63,8 @@ const FUNCTIONS = [
   "fub_page_size",
   "fub_serialize",
   "fub_fonts_needed",
+  "fub_relayout",
+  "fub_face",
   "fub_close",
   "fub_out_ptr",
   "fub_out_len",
@@ -152,10 +156,16 @@ function revision(value: unknown): number {
 
 function fontNeed(value: unknown): DocFontNeed {
   const f = record(value, "font");
-  if (typeof f.font !== "string" || typeof f.shown_as !== "string" || typeof f.metric_compatible !== "boolean") {
+  const shownAs = f.shown_as;
+  if (
+    typeof f.font !== "string" ||
+    !Array.isArray(shownAs) ||
+    !shownAs.every((family) => typeof family === "string") ||
+    typeof f.metric_compatible !== "boolean"
+  ) {
     throw invalid("font");
   }
-  return { font: f.font, shownAs: f.shown_as, metricCompatible: f.metric_compatible };
+  return { font: f.font, shownAs: shownAs as string[], metricCompatible: f.metric_compatible };
 }
 
 /** Le opzioni d'apertura con i nomi del ponte (`OpenOptions` di `api.rs`). */
@@ -318,6 +328,27 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         const fonts = json("fonts").fonts;
         if (!Array.isArray(fonts)) throw invalid("fonts");
         return { result: { type: "fontsNeeded", fonts: fonts.map(fontNeed) }, transfer: [] };
+      }
+      case "relayout": {
+        ok(m.fub_relayout(request.docId));
+        const out = json("layout");
+        if (!Array.isArray(out.dirty)) throw invalid("layout");
+        const rev = revision(out.revision);
+        revisions.set(request.docId, rev);
+        return {
+          result: {
+            type: "relayout",
+            pageCount: count(out.pages, "page count"),
+            dirtyPages: out.dirty.map((page) => count(page, "page")),
+            revision: rev,
+          },
+          transfer: [],
+        };
+      }
+      case "face": {
+        ok(m.fub_face(request.faceId));
+        const bytes = view().slice();
+        return { result: { type: "face", bytes }, transfer: [bytes.buffer] };
       }
       case "close": {
         ok(m.fub_close(request.docId));

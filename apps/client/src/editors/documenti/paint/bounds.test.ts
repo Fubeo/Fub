@@ -4,7 +4,7 @@ import { boundsOfAll, itemBounds, touches } from "./bounds";
 
 describe("dove cadono le voci della lista (T19)", () => {
   it("lettere: dalla prima all'ultima, con una misura di margine sopra e dopo", () => {
-    const b = itemBounds({ k: "g", f: "Carlito", w: 400, i: false, z: 10, c: "#000000", a: 1, cl: [[100, 50, "a"], [120, 50, "b"]] });
+    const b = itemBounds({ k: "g", fi: 1, f: "Carlito", w: 400, i: false, z: 10, c: "#000000", a: 1, cl: [[100, 50, "a"], [120, 50, "b"]] });
     expect(b).toEqual([95, 37.5, 135, 56]);
   });
 

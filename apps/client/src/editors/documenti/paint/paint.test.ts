@@ -11,7 +11,7 @@ const CARLITO = "fub-doc-carlito";
 
 function env(images: Record<string, ImageState> = {}): PaintEnv {
   return {
-    faceName: (family, bold, italic) => (family === "Carlito" && !bold && !italic ? CARLITO : null),
+    faceName: (item) => (item.fi === 1 ? CARLITO : null),
     image: (part) => images[part] ?? { kind: "pending" },
     ink: createInkPainter({ path: fakePath }),
     imageNotShown: "Immagine non mostrata",
@@ -20,6 +20,7 @@ function env(images: Record<string, ImageState> = {}): PaintEnv {
 
 const glyphs = (over: Partial<DisplayGlyphs> = {}): DisplayGlyphs => ({
   k: "g",
+  fi: 1,
   f: "Carlito",
   w: 400,
   i: false,
@@ -92,8 +93,8 @@ describe("il pittore delle pagine (T19)", () => {
     const item = glyphs({ f: 'Aptos "Display"\\', w: 350, i: true });
     expect(glyphFont(item, () => null)).toBe('italic 350 11px "Aptos Display", sans-serif');
     expect(glyphFont(glyphs({ f: "\u0001" }), () => null)).toBe("normal 400 11px sans-serif");
-    // Il nome registrato chiede i descrittori con cui è registrato.
-    expect(glyphFont(glyphs({ w: 650 }), (_f, bold) => (bold ? "fub-doc-b" : null))).toBe('normal 700 11px "fub-doc-b"');
+    // Il nome registrato chiede il peso e lo stile con cui è registrato, quelli della faccia.
+    expect(glyphFont(glyphs({ fi: 4, w: 650, i: true }), (item) => (item.fi === 4 ? "fub-doc-b" : null))).toBe('italic 650 11px "fub-doc-b"');
   });
 
   it("grassetto e corsivo finti e la scala: dalla penna della lettera, sulla linea di base", () => {
