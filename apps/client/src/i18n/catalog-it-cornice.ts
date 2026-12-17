@@ -252,6 +252,8 @@ export const IT_CORNICE = {
 "import.error.drop": "Ciò che hai trascinato non si legge: {reason}",
 "import.error.drop_empty": "Nella cartella trascinata non c'è nessun file da importare.",
 "import.error.drop_limit": "La cartella trascinata è troppo grande per un import: dividila, o importala in più volte.",
+"import.error.drop_unreadable": "Fub non riesce a leggere {names}, quindi non ha importato niente: controlla che si possa aprire, o toglilo dalla cartella e trascinala di nuovo.",
+"import.error.drop_unreadable_many": "Fub non riesce a leggere {names} e altri {count}, quindi non ha importato niente: controlla che si possano aprire, o toglili dalla cartella e trascinala di nuovo.",
 "import.parts.suffix": "parte {index} di {count}",
 "import.parts.plan": "{name}, in {count} parti",
 "import.parts.preparing": "Anteprima della parte {index} di {count}…",

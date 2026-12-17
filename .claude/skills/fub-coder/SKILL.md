@@ -45,7 +45,9 @@ tools does the same steps by hand.
    `fub area "<line text>" <branch>`, so the PR that finishes the work takes
    it off the list (the Stop hook blocks while a line of «In coda» has no
    branch): a failing test first, the fix in the owning layer, the
-   canonical `docs/` page in the same branch.
+   canonical `docs/` page in the same branch. Before editing a file that
+   other branches in flight may hold (docs pages, `docs/TODO.md` aside),
+   `fub chi-tocca <path>` names them with their lines.
 4. **UI:** the simulator's code is the source (`AGENTS.md`, "Looking at the
    UI"): compare by numbers (`cmp-area.mjs --diff`), keep the conformity map
    of `apps/client/bench/conformita/` green, each deliberate difference in its
@@ -67,14 +69,16 @@ tools does the same steps by hand.
    Bring `main` in only on a conflict or before merging.
 6. **Self-review** the diff against the closing gate; `fub statici` runs CI's
    light checks.
-7. **Send:** `fub invia <worktree> "<tipo(scope): frase>" [body.md "<title>"]`
-   commits, pushes and opens the PR, or queues it at the limit. The body,
+7. **Send:** `fub invia [--aggiungi <file>]... <worktree> "<tipo(scope): frase>" [body.md "<title>"]`
+   commits, pushes and opens the PR, or queues it at the limit; new files
+   enter only when named with `--aggiungi`. The body,
    outside the repo, holds the choices made alone with their reasons and any
    test expectation changed only to pass; `fub corpo <pr> <file>` updates it.
 8. **Read and approve at once:** `fub leggi` on the final diff, then
    `fub approva <pr | branch>` when sending, not after CI: the guard merges
-   when the full CI is green and checks that the line left the list. A plan's
-   `Stato:` line changes in the PR that closes the task. Next area at once.
+   when the full CI is green and checks that the line left the list; a plan
+   task's `- T<n> · …` line leaving it marks its `Stato:` done on the plan's
+   branch (pieces such as `T21c`: by hand). Next area at once.
 9. **A UI area's closing PR:** `fub approva --app-vera` waits for the real
    Debian app test, once per area: look at every changed photo (before | after
    | difference) and every worse number; an unintended change is a defect. The
