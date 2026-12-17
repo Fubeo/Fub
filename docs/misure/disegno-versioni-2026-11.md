@@ -328,3 +328,25 @@ motore, le altre 42 c'erano già in `fub-app`.
 workspace si aggiunge una sola doppia: `wit-parser` 0.236.1 (da `wasmtime` 36)
 e 0.254.0 (dev-dependency di `fub-abi`, che controlla i WIT). Non dipende dal
 motore e non entra in ciò che si installa.
+
+## Dopo T22 dell'editor Word: i caratteri di WordCraft nell'host
+
+Il 2026-12-17 l'host cerca i caratteri installati con `wordcraft-fonts`, per
+trovarli con gli stessi nomi del motore dei documenti, e il conto sale da 54 a
+55, per scelta del manutentore: entra `harfrust` 0.15.0 (con `read-fonts` 0.46.0, che era già
+doppia), accanto alla 0.13.3 di `vectorcraft-text`.
+
+| Libreria | Versioni, portate da | Perché resta |
+|---|---|---|
+| `harfrust` | 0.13.3: `vectorcraft-text`; 0.15.0: `wordcraft-fonts` | VectorCraft resta alla 0.13 anche nella 0.26; fra la 0.13 e la 0.15 l'interfaccia cambia (`FontRef` e `ShaperData` diventano `Font` e `ShaperFont`), quindi nessuno dei due motori si allinea senza riscriverne il testo |
+
+Provato e scartato:
+
+- **cercare i caratteri con `fontdb`**, che c'è già: legge solo il nome
+  tipografico della famiglia, non quello di prima («Calibri Light», «Arial
+  Black»), né il nome completo o PostScript, né le cartelle dell'ospite di
+  Flatpak;
+- **`tauri-plugin-deep-link` 2.6**, che toglierebbe `windows-registry` 0.5:
+  chiede Tauri 2.12;
+- **`hayro`** più nuovo: nessuna versione usa `vello_cpu` 0.2;
+- **`infer`** più nuovo (per `cfb`): la 0.22 chiede `cfb` 0.14, non la 0.15.
