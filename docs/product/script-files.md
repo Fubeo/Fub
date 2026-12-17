@@ -6,7 +6,7 @@
 
 Uno script `.js` (anche `.mjs`, `.cjs`) si apre in **Script**, la pagina da
 leggere: l'icona 📜, il titolo, il percorso del file, le righe e il codice coi
-colori della sintassi (oltre 200 KB senza colori, per non fermare
+colori della sintassi (oltre 200 000 caratteri senza colori, per non fermare
 l'interfaccia). Un rimando porta alla riga anche lì, e ciò che si scrive in un
 altro riquadro arriva alla pagina dopo una breve pausa.
 

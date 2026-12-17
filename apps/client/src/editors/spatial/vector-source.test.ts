@@ -313,6 +313,66 @@ describe("la terza modalità", () => {
     expect(loader.calls).toBe(2);
   });
 
+  it("dopo un caricamento fallito, il nuovo tentativo riuscito toglie l'avviso", async () => {
+    let attempt = 0;
+    const surface = withSourceMode(
+      { paneId: "p1", documentId: "disegni/casa.svg", parent },
+      () => (inner = fakeSurface("inner", log)),
+      { onChange: () => {}, onSelectionChange: () => {} },
+      () => (attempt++ === 0 ? Promise.reject(new Error("rete")) : Promise.resolve(module())),
+    );
+    surface.setMode("svg-source");
+    await settle();
+    expect(parent.querySelector(".vector-source .vector-notice")).not.toBeNull();
+    surface.setMode("draw");
+    surface.setMode("svg-source");
+    await settle();
+    expect(parent.querySelector(".vector-source .cm-editor")).not.toBeNull();
+    expect(parent.querySelector(".vector-source .vector-notice")).toBeNull();
+  });
+
+  it("un rimando promesso durante il caricamento, uscendo prima che arrivi, va al disegno", async () => {
+    const surface = mount();
+    const innerReveal = vi.fn(() => true);
+    inner.reveal = innerReveal;
+    surface.setMode("svg-source");
+    expect(surface.reveal!({ span: { start: 4, end: 4 } })).toBe(true);
+    surface.setMode("draw");
+    expect(innerReveal).toHaveBeenCalledWith({ span: { start: 4, end: 4 } });
+    expect(notify).not.toHaveBeenCalled();
+    await arrive();
+    expect(innerReveal).toHaveBeenCalledTimes(1);
+  });
+
+  it("un rimando che il disegno non raggiunge, uscendo prima del caricamento, lo dice", async () => {
+    const surface = mount();
+    inner.reveal = () => false;
+    surface.setMode("svg-source");
+    surface.reveal!({ span: { start: 4, end: 4 } });
+    surface.setMode("draw");
+    expect(notify).toHaveBeenCalledWith(expect.any(String), "info");
+  });
+
+  it("la finestra «Esporta» vede ciò che si è appena scritto, senza aspettare la pausa", async () => {
+    const seen: string[] = [];
+    const surface = withSourceMode(
+      { paneId: "p1", documentId: "disegni/casa.svg", parent },
+      () => (inner = fakeSurface("inner", log, VECTOR_MODES, {
+        exportWindow: { available: () => true, open: async () => (seen.push(inner.text), null) },
+      })),
+      { onChange: () => {}, onSelectionChange: () => {} },
+      () => Promise.resolve(module()),
+    );
+    surface.buffer!.setDoc("<svg>uno</svg>");
+    surface.setMode("svg-source");
+    await settle();
+    source!.text = "<svg>due</svg>";
+    sourceOptions!.onChange({ text: source!.text, operation: null } as unknown as EditorChange);
+    await surface.exportWindow!.open();
+    expect(seen).toEqual(["<svg>due</svg>"]);
+    surface.destroy();
+  });
+
   it("un errore nel montaggio distrugge l'editor a metà e lo dice", async () => {
     const surface = mount();
     surface.setMode("svg-source");
