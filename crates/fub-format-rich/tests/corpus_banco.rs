@@ -8,6 +8,10 @@
 //! (i commenti, le revisioni, le proprietà, l'inchiostro, le 48 pagine delle
 //! misure) e il file rotto.
 //!
+//! In `convertiti/` stanno i pacchetti del verbale e dell'elenco vecchio:
+//! l'host non dà all'editor i byte dell'`.odt` e dell'`.rtf`, ma il `.docx` in
+//! cui l'importatore li converte (`open_package`), e il banco serve quelli.
+//!
 //! Senza variabili il test confronta i file sul disco con quelli scritti qui,
 //! byte per byte, e fallisce nominando il primo diverso. Dopo un cambio voluto
 //! (un generatore, un codec aggiornato) si riscrivono con
@@ -24,8 +28,11 @@ use std::path::PathBuf;
 
 use fub_format_rich::{open_package, Codec, ReadOnly, RichError};
 
+/// Chi scrive un documento.
+type Writer = fn() -> Vec<u8>;
+
 /// I nove documenti, col nome del file e chi lo scrive.
-const CORPUS_BANCO: &[(&str, fn() -> Vec<u8>)] = &[
+const CORPUS_BANCO: &[(&str, Writer)] = &[
     ("lettera.docx", lettera::lettera),
     ("verbale.odt", brevi::verbale),
     ("vecchio.rtf", brevi::vecchio),
@@ -36,6 +43,23 @@ const CORPUS_BANCO: &[(&str, fn() -> Vec<u8>)] = &[
     ("inchiostro.docx", inchiostro::inchiostro),
     ("lunga.docx", lunga::lunga),
 ];
+
+/// I pacchetti dei file importati, come li dà l'host.
+const CONVERTITI: &[(&str, Writer)] = &[
+    ("convertiti/verbale.docx", || {
+        converted(Codec::Odt, "verbale.odt")
+    }),
+    ("convertiti/vecchio.docx", || {
+        converted(Codec::Rtf, "vecchio.rtf")
+    }),
+];
+
+fn converted(codec: Codec, source: &str) -> Vec<u8> {
+    open_package(codec, &written(source))
+        .expect(source)
+        .converted
+        .expect(source)
+}
 
 fn dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/banco")
@@ -53,11 +77,11 @@ fn written(name: &str) -> Vec<u8> {
 fn i_documenti_del_banco_sono_quelli_scritti_qui() {
     let update = std::env::var_os("UPDATE_MIRROR").is_some();
     let mut differ = Vec::new();
-    for (name, make) in CORPUS_BANCO {
+    for (name, make) in CORPUS_BANCO.iter().chain(CONVERTITI) {
         let bytes = make();
         let path = dir().join(name);
         if update {
-            std::fs::create_dir_all(dir()).unwrap();
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, &bytes).unwrap();
             continue;
         }
@@ -88,7 +112,7 @@ fn i_documenti_del_banco_sono_quelli_scritti_qui() {
 
 #[test]
 fn chi_scrive_i_documenti_dà_sempre_gli_stessi_byte() {
-    for (name, make) in CORPUS_BANCO {
+    for (name, make) in CORPUS_BANCO.iter().chain(CONVERTITI) {
         assert!(make() == make(), "{name}");
     }
 }
@@ -134,9 +158,7 @@ fn l_odt_e_l_rtf_si_aprono_convertiti_in_sola_lettura() {
     ] {
         let opened = open_package(codec, &written(name)).expect(name);
         assert_eq!(opened.readonly, Some(ReadOnly::Import), "{name}");
-        let package = Codec::Docx
-            .read(&opened.converted.expect(name))
-            .expect(name);
+        let package = Codec::Docx.read(&converted(codec, name)).expect(name);
         assert_eq!(
             paragraphs(&package).next().map(|p| p.plain_text()),
             Some(first.to_owned()),
