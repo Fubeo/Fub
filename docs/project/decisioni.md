@@ -1,9 +1,10 @@
 # Decisioni del manutentore
 
 Le scelte che il manutentore ha preso e che valgono ancora: una riga per
-scelta, con la scelta, il motivo e da quando vale. Le scelte che aspettano il
-manutentore stanno in [TODO.md](../TODO.md), sezione «Scelte del
-manutentore»: quando decide, la riga passa qui nella PR che applica la scelta.
+scelta, con la scelta, il motivo e da quando vale. Le scelte temporanee e le
+domande ancora senza risposta stanno in [in-sospeso.md](in-sospeso.md):
+quando il manutentore decide per sempre, la riga passa qui nella PR che
+applica la scelta.
 Una scelta superata si riscrive o si toglie; la storia resta in Git. Le
 ragioni lunghe stanno negli [ADR](../decisions/README.md), le scelte di un
 piano nel suo `DECISIONS.md`.
@@ -17,8 +18,6 @@ piano nel suo `DECISIONS.md`.
   ingrandisce. Dal 2026-11-09.
 - **Pacchetti firmati:** Windows con SignPath Foundation; per Apple il dmg ha
   una firma ad hoc, senza notarizzazione. Dai piani di ottobre–novembre 2026.
-- **macOS e iOS in pausa:** nessuna PR li aspetta
-  ([ADR 0245](../decisions/0245-macos-e-ios-in-pausa.md)). Dal 2026-11-16.
 - **Colori nei disegni:** mai i campioni Okabe–Ito («formine»), da nessuna
   parte, né nell'editor dei disegni né nella scheda «Disegna» dei documenti,
   perché il manutentore li trova brutti. Ovunque un pozzo che apre il
@@ -48,10 +47,6 @@ piano nel suo `DECISIONS.md`.
   caratteri di WordCraft nell'host, che riconoscono nomi come «Calibri Light»
   e il testo delle immagini EMF e WMF. Il tetto poi torna a poter solo
   scendere. Dal 2026-12-17.
-- **Il telefono in pausa nella CI:** `mobile.yml` (l'APK Android e
-  l'emulatore) gira soltanto a mano e non salva cache, perché l'interfaccia
-  del telefono fatta finora non piace al manutentore, che la rifarà da capo;
-  le sue due cache occupavano 3,6 dei 10 GB del repository. Dal 2026-12-18.
 
 ## Piani e lavoro futuro
 
@@ -76,8 +71,6 @@ piano nel suo `DECISIONS.md`.
   per area. Dal 2026-12-15.
 - **Ciò che resta da fare sta in [TODO.md](../TODO.md)**, al posto della issue
   delle aree; le decisioni prese stanno qui. Dal 2026-12-17.
-- **Lavoro in squadra sospeso:** niente orchestratore, coder o progettista;
-  una sessione sola porta il lavoro con `/fub-coder`. Dal 2026-12-17.
 - **Istruzioni sempre di `main`:** la cartella principale del repository
   segue `main` da sola, perché Claude Code legge da lì istruzioni, skill e
   impostazioni; l'anteprima del manutentore sta in una cartella sua. Dal

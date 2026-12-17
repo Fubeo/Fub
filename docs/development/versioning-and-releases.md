@@ -167,7 +167,7 @@ Avviato a mano (`workflow_dispatch`) costruisce gli stessi artefatti senza
 toccare le release.
 
 Il mobile ha un workflow suo, [`mobile.yml`](../../.github/workflows/mobile.yml),
-in pausa e lanciato soltanto a mano ([decisioni](../project/decisioni.md)),
+in pausa e lanciato soltanto a mano ([decisioni](../project/in-sospeso.md)),
 che non pubblica niente: su Android genera il progetto
 (`cargo tauri android init --ci`), fonde i template nativi con
 `crates/fub-app/mobile/install-mobile.sh` e ne verifica la fusione con
