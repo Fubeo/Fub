@@ -11,7 +11,16 @@ export async function openWordDocument(page, path = "Documenti/Lettera di presti
   // Il primo avvio del motore compila il modulo (o lo legge già fatto, in CI:
   // `FUB_PRECOMPILED_WASM`): si aspetta più dei 30 s di una scena.
   await openFromTree(page, path, ".pane.focus .dx");
-  await page.waitForSelector(".pane.focus .dx:not([data-loading])", { timeout: 120_000 });
+  // Un'apertura fallita resta in caricamento con la sua frase (`fail` in
+  // `surface.ts`): la scena si ferma subito con quella, non dopo due minuti.
+  const handle = await page.waitForFunction(() => {
+    const dx = document.querySelector(".pane.focus .dx");
+    if (dx && !dx.hasAttribute("data-loading")) return { ok: true };
+    const load = dx?.querySelector(".dx-load");
+    return load?.getAttribute("aria-busy") === "false" ? { ok: false, text: load.textContent?.trim() ?? "" } : false;
+  }, undefined, { timeout: 120_000 });
+  const opened = await handle.jsonValue();
+  if (!opened.ok) throw new Error(`${path} non si apre nel banco: ${opened.text}`);
   await page.waitForFunction(() => {
     const scroll = document.querySelector(".pane.focus .dx-scroll");
     if (!scroll) return false;
