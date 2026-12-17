@@ -9,7 +9,7 @@
 - Cluster: una corsia a parte per i lavori di più di mezz'ora e un tempo massimo per scena (una bisezione è durata 115 min; nello stesso giorno un lavoro è rimasto in fila 43 min)
 - Riverificare la tabella delle fasi dello [stato del progetto](project/status.md), ferma al 10 novembre, e portare qui le fasi ancora aperte
 - Riverificare sul codice di `main` i difetti del collaudo elencati sotto e togliere quelli già corretti
-- Riverificare sui nuovi editor i difetti del collaudo del 10 novembre su documenti, fogli, PDF e disegni (aree 8–11 del rapporto)
+- Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
 - Banchi di notte rossi per le loro soglie due notti di fila: albero (primo disegno 494 ms contro 300) e battuta nelle note grandi (mediana fino a 5,6 ms contro 4): togliere la causa, o rifare la soglia sulle misure dicendolo nella PR
 - Strumenti: quando la riga di un passo di un piano esce da questo elenco, `unisci.sh` segna da solo il suo `Stato:` nel `PLAN.md` del piano, così i due non si contraddicono
 - Import trascinato: una cartella con un file che non si legge entra senza quel file e senza dirlo (`droppedSource` in `ui/note-import.ts` ignora `unreadable`, che `droppedFiles` invece rifiuta); fermarlo con i nomi, prima di scrivere (CodeRabbit sulla #553)
@@ -184,6 +184,14 @@
 - media · Il file cambiato da fuori, senza modifiche locali, non si aggiorna nell'editor
 - lieve · Il titolo si spezza a metà parola nei riquadri stretti
 - lieve · Scegliendo nel banner di conflitto parte prima una scrittura che l'host rifiuta (500 in console), poi la conferma compare e funziona
+- grave · Documento Word: Invio alla fine del paragrafo che chiude una sezione e poi del testo: il salvataggio fallisce e alla ricarica il testo scritto dopo l'Invio non c'è più
+- media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
+- lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
+- media · Foglio: Ctrl+Fine va all'ultima riga e colonna della griglia (Z110), non all'ultima cella con dati (D10)
+- media · Foglio: Ctrl+Giù su 12.000 righe si ferma dove finiscono le celle già lette (A256), non dove finiscono i dati
+- lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
+- media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
+- media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 
 ## Scelte del manutentore
 
