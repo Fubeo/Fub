@@ -398,6 +398,20 @@ impl Docs {
             .ok_or_else(|| Failure::new("request", format!("no list has named face {id}")))
     }
 
+    /// I byte dell'immagine `key` del documento: la chiave che le liste
+    /// danno nelle voci d'immagine (`{"k": "m", "m": key}`), anche per
+    /// un'immagine inserita e non ancora salvata. Una chiave che il documento
+    /// non ha risponde `request`.
+    pub fn media(&mut self, handle: Handle, key: &str) -> Result<Vec<u8>, Failure> {
+        let doc = self.doc(handle)?;
+        doc.session
+            .doc
+            .media
+            .get(key)
+            .map(|bytes| bytes.as_ref().clone())
+            .ok_or_else(|| Failure::new("request", format!("the document has no image {key:?}")))
+    }
+
     /// Chiude il documento. Un handle già chiuso risponde `handle`.
     pub fn close(&mut self, handle: Handle) -> Result<(), Failure> {
         self.docs

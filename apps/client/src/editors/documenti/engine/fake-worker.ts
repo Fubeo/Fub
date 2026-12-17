@@ -43,6 +43,8 @@ const KNOWN_COMMANDS = new Set(["text.insert", "caret.docStart", "caret.docEnd",
 const PAGE_COUNT = 2;
 /** La sola faccia del documento finto: i suoi «byte» non sono un carattere vero. */
 export const FAKE_FACE = 1;
+/** La sola immagine del documento finto: i suoi «byte» sono la firma di un PNG. */
+export const FAKE_IMAGE = "image1.png";
 const CHAR_WIDTH = 6;
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });
@@ -199,6 +201,12 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
       case "face":
         if (req.faceId !== FAKE_FACE) return failure("request", `no list has named face ${req.faceId}`);
         return { type: "face", bytes: new Uint8Array([0, 1, 0, 0]) };
+      case "media": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        if (req.key !== FAKE_IMAGE) return failure("request", `the document has no image ${req.key}`);
+        return { type: "media", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
+      }
       case "close": {
         if (!docs.delete(req.docId)) return failure("handle", `no document with handle ${req.docId}`);
         return { type: "close", closed: true };

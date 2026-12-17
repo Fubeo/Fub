@@ -31,6 +31,9 @@ worker dei documenti (sotto); nessun editor monta ancora il worker.
   anche quando la faccia sta in una raccolta (`.ttc`, `src/faces.rs`).
   `fub_relayout` rifà l'impaginazione dopo nuovi caratteri e alza la
   revisione.
+- Le voci d'immagine portano la chiave dell'immagine nel modello (`m`, il
+  nome del file, non il percorso della parte); `fub_media` ne dà i byte, anche
+  per un'immagine inserita e non ancora salvata: la finestra non legge lo ZIP.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,

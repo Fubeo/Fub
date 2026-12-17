@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDocWorkerClient, DocWorkerCallError, type DocWorkerCrash } from "./client";
-import { createFakeDocWorker, type FakeDocWorker } from "./fake-worker";
+import { createFakeDocWorker, FAKE_IMAGE, type FakeDocWorker } from "./fake-worker";
 import type { DocSelection } from "./protocol";
 
 const enc = new TextEncoder();
@@ -55,6 +55,17 @@ describe("il client del worker dei documenti", () => {
     const page = await client.display(d1.docId, 0);
     expect(page.revision).toBe(2);
     expect(page.list.d).toHaveLength(1);
+    client.dispose();
+  });
+
+  it("dà i byte di un'immagine per chiave, e null per una che il documento non ha", async () => {
+    const { client } = harness();
+    const doc = await client.open(enc.encode("Ciao"));
+    expect(await client.media(doc.docId, FAKE_IMAGE)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+    expect(await client.media(doc.docId, "nessuna.png")).toBeNull();
+    await client.close(doc.docId);
+    // Un documento chiuso non è un'immagine mancante: è un errore.
+    expect(await code(client.media(doc.docId, FAKE_IMAGE))).toBe("handle");
     client.dispose();
   });
 

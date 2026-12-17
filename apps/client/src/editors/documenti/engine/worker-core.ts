@@ -46,6 +46,7 @@ export interface DocxWasmExports {
   fub_fonts_needed(handle: number): number;
   fub_relayout(handle: number): number;
   fub_face(id: number): number;
+  fub_media(handle: number, ptr: number, len: number): number;
   fub_close(handle: number): number;
   fub_out_ptr(): number;
   fub_out_len(): number;
@@ -65,6 +66,7 @@ const FUNCTIONS = [
   "fub_fonts_needed",
   "fub_relayout",
   "fub_face",
+  "fub_media",
   "fub_close",
   "fub_out_ptr",
   "fub_out_len",
@@ -349,6 +351,11 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         ok(m.fub_face(request.faceId));
         const bytes = view().slice();
         return { result: { type: "face", bytes }, transfer: [bytes.buffer] };
+      }
+      case "media": {
+        ok(withInput(encoder.encode(request.key), (p, n) => m.fub_media(request.docId, p, n)));
+        const bytes = view().slice();
+        return { result: { type: "media", bytes }, transfer: [bytes.buffer] };
       }
       case "close": {
         ok(m.fub_close(request.docId));
