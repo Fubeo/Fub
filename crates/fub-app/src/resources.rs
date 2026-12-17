@@ -279,7 +279,7 @@ pub fn decode_resource_write_meta(
 /// Percent-decoding rigoroso in UTF-8: `%` deve essere seguito da due cifre
 /// esadecimali, il risultato deve essere UTF-8 valido. Qualsiasi scarto =
 /// `BadArgs`, mai sostituzioni silenziose.
-fn percent_decode_strict(raw: &str) -> Result<String, PluginError> {
+pub(crate) fn percent_decode_strict(raw: &str) -> Result<String, PluginError> {
     let bytes = raw.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut index = 0;

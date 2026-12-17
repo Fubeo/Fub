@@ -93,11 +93,13 @@ mod documents;
 mod host_commands;
 pub(crate) use host_commands::*;
 mod opening;
+mod packages;
 mod resources;
 mod settings_access;
 mod themes;
 mod user_commands;
 mod vault_session;
+pub use packages::PackageRead;
 pub use vault_session::*;
 mod vaults;
 

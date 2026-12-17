@@ -103,7 +103,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.rich.duplicate", "Il contenuto da salvare in «{doc}» mostra due volte la stessa nota o casella di testo.")
         .with("host.rich.fidelity", "«{doc}» non è stato salvato: il file nuovo non si rileggeva uguale a ciò che si voleva scrivere.")
         .with("host.rich.locked.block", "il paragrafo o la tabella {block} di «{doc}» è una parte chiusa: Fub non sa riscriverla senza perderne qualcosa, e da qui non si cambia.")
-        .with("host.rich.locked.outside", "la modifica tocca parti di «{doc}» fuori dal testo che Fub non sa riscrivere senza perderle: si salvano soltanto i paragrafi e le tabelle del testo.")
+        .with("host.rich.locked.outside", "la modifica tocca parti di «{doc}» che Fub non sa riscrivere senza perderle: si salvano soltanto il testo, le intestazioni, i piè di pagina, le note, i commenti e gli stili.")
+        .with("host.rich.package.format", "«{doc}» non è un documento di Word, OpenDocument, RTF o DOC: l'editor dei documenti non lo legge e non lo scrive.")
         .with("host.rich.codec", "«{doc}» non si legge o non si scrive nel suo formato: {why}")
         .with("host.resource.reuse_with_expected", "«{doc}» non si deposita: riusare un file con gli stessi byte vale solo per un file nuovo, non per ricoprirne uno.")
         .with("host.xlsx.readonly", "«{doc}» è una cartella .xlsx: Fub ne cambia soltanto i valori delle celle, e non la copre con altri byte.")
@@ -769,7 +770,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
     it = super::catalog_chrome::chrome_it(it);
     it = super::catalog_legato::legato_it(super::catalog_math::editor_math_it(it));
     it = super::catalog_tree::tree_it(it);
-    it = super::catalog_diagnostica::diagnostica_it(it);
+    it = super::catalog_documenti::documenti_it(super::catalog_diagnostica::diagnostica_it(it));
     it = super::subgroups::subgroups_it(it);
 
     let mut en = StringCatalog::new("en")
@@ -831,7 +832,8 @@ pub fn core_catalog() -> Vec<StringCatalog> {
         .with("host.rich.duplicate", "The content to save into “{doc}” shows the same note or text box twice.")
         .with("host.rich.fidelity", "“{doc}” was not saved: the new file did not read back the same as what was to be written.")
         .with("host.rich.locked.block", "paragraph or table {block} of “{doc}” is a closed part: Fub cannot rewrite it without losing something, and it cannot be changed from here.")
-        .with("host.rich.locked.outside", "the change touches parts of “{doc}” outside the text that Fub cannot rewrite without losing them: only the paragraphs and tables of the text are saved.")
+        .with("host.rich.locked.outside", "the change touches parts of “{doc}” that Fub cannot rewrite without losing them: only the text, headers, footers, notes, comments and styles are saved.")
+        .with("host.rich.package.format", "“{doc}” is not a Word, OpenDocument, RTF or DOC document: the document editor neither reads nor writes it.")
         .with("host.rich.codec", "“{doc}” cannot be read or written in its format: {why}")
         .with("host.resource.reuse_with_expected", "“{doc}” was not deposited: reusing a file with the same bytes only applies to a new file, not to overwriting one.")
         .with("host.xlsx.readonly", "“{doc}” is an .xlsx workbook: Fub only changes the values of its cells and does not overwrite it with other bytes.")
@@ -1488,7 +1490,7 @@ pub fn core_catalog() -> Vec<StringCatalog> {
     en = super::catalog_chrome::chrome_en(en);
     en = super::catalog_legato::legato_en(super::catalog_math::editor_math_en(en));
     en = super::catalog_tree::tree_en(en);
-    en = super::catalog_diagnostica::diagnostica_en(en);
+    en = super::catalog_documenti::documenti_en(super::catalog_diagnostica::diagnostica_en(en));
     en = super::subgroups::subgroups_en(en);
 
     // `trash.os` legge il campo «Documento» anche scritto per nome.

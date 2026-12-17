@@ -56,6 +56,7 @@ describe("host/fake-document-package (Piano 7 T3)", () => {
     const read = await api.readPackage("a.docx", "open-1");
     expect(read.meta.format).toBe("docx");
     expect(read.meta.size).toBe(3);
+    expect(read.revision).toBe("5");
     const written = await api.writePackage({ id: "a.docx", base: "5", create: false }, new Uint8Array([1, 2, 3, 4]));
     expect(written.revision).toBe("6");
     const conflict = await expectErrorKind(
@@ -78,6 +79,11 @@ describe("host/fake-document-package (Piano 7 T3)", () => {
       "locked",
     );
     expect(locked).toEqual({ kind: "locked", reason: "import" });
+    // Come l'host: una base vecchia è un conflitto prima della sola lettura.
+    await expectErrorKind(
+      api.writePackage({ id: "old.rtf", base: "0", create: false }, new Uint8Array([1])),
+      "conflict",
+    );
     await expectErrorKind(
       api.writePackage({ id: "lossy.docx", base: "2", create: false }, new Uint8Array([1])),
       "lossy",
