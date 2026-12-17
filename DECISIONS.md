@@ -3286,3 +3286,24 @@ La più recente in cima: data · piano · decisione · perché.
   di produzione: il ponte non è il `serialize` lossy del modello, quindi il
   metodo ha un nome suo invece di una riga nuova nell'allowlist. La funzione
   C resta `fub_serialize`, come nel piano.
+- **2026-12-17, T14: le storie si sostituiscono intere e gli id non si
+  rinumerano.** Una storia cambiata (intestazione, piè di pagina, note,
+  commenti con le parti accanto, stili) entra intera coi byte del codec, con
+  le sue relazioni rifatte; i numeri di note e commenti seguono l'identità e i
+  separatori prendono quelli del file. Non si rinumera il documento voluto
+  contro la base, perché il markup tenuto da WordCraft (`kept`) lega le
+  impronte delle storie all'id della parte: dove la rilettura numera le
+  storie diversamente dal file, i controlli rifiutano l'innesto e si ripiega
+  sulla scrittura intera o sul blocco, come prima di T14.
+- **2026-12-17, T14 senza resvg.** Il piano voleva che l'host disegnasse il
+  PNG di ripiego degli SVG al salvataggio, attraverso l'aggancio di T10; per
+  il Registro del 14/12 quell'aggancio non c'è e il PNG lo fa chi inserisce
+  l'immagine (T16). Qui il test prova che il pacchetto porta l'SVG e il suo
+  PNG com'erano; resvg non entra in `fub-format-rich` (eviterebbe anche di
+  copiare due volte i caratteri incorporati, che stanno in `fub-features`).
+  L'SVG ostile e il tetto di tempo passano con il rasterizzatore a T16.
+- **2026-12-17, T14: i test delle storie in un file nuovo.** Il piano li
+  voleva in `tests/graft.rs`, che ha già 1166 righe: stanno in
+  `tests/innesto_storie.rs`, col costruttore del file in
+  `tests/common/storie.rs`; la ricaduta e il blocco in `tests/preservation.rs`
+  come voleva il piano.

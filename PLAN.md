@@ -514,7 +514,7 @@ Dal prototipo: nessuno
 Casi limite: un'intestazione condivisa fra due sezioni; una nota cancellata (il suo id sparisce dalle relazioni); un commento con risposte; uno stile nuovo con un id già usato; un pacchetto del worker con parti in più o in meno; un zip del worker malformato (`unreadable_package`); un SVG ostile (resvg senza accesso a file né rete; tetto di tempo); un documento di 256 MiB.
 Fatto quando: test di giro nuovi in `tests/graft.rs` per ogni parte nuova (intestazione, piè di pagina, note, commenti, stili: aperto → cambiata quella parte → `bytes_to_write` → riaperto → il cambio c'è, solo le parti toccate cambiano, il resto è uguale al byte; e un salvataggio senza cambi che riscrive il pacchetto uguale) e in `tests/preservation.rs` (ricaduta e blocco); un test sul PNG di ripiego; `cargo test -p fub-format-rich` verde; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in corso — ramo `feat/innesto-esteso`: innesto delle storie e `save_package` fatti, in prova; il PNG di ripiego resta a chi inserisce (Registro del 14/12 e del 17/12)
 
 ## T15 · Il tema del foglio
 
