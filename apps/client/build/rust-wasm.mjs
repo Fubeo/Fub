@@ -31,7 +31,7 @@
 // c'è la sua impronta (`fub-<nome>-wasm.json`, scritta da `savePrecompiled`)
 // e l'impronta è quella dei sorgenti di adesso. Lo usa la CI dei banchi: il
 // motore dei documenti si compila una volta per corsa, nel job che lo prova,
-// e gli otto job dei banchi lo scaricano come artefatto. Un'impronta diversa
+// e gli otto job dei banchi lo leggono dalla sua cache. Un'impronta diversa
 // è un errore (`stale-precompiled`), non un ripiego: un modulo vecchio non
 // può esistere nemmeno così. Una cartella senza il modulo di quel nome lascia
 // compilare cargo, come senza la variabile.
