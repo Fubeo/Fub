@@ -3444,3 +3444,25 @@ La più recente in cima: data · piano · decisione · perché.
 - **2026-12-17, T19: `system.ts` dà una lista vuota, non `null`.** Una famiglia
   di sistema può avere fino a quattro file (gli stili): la stessa forma dei
   gemelli, vuota finché T22 non la riempie con l'host.
+- **2026-12-17, T18: la lettura della bozza è un corpo binario.** Una riga
+  JSON `{"base","at"}`, un a capo e i byte del pacchetto: fino a 64 MiB non
+  passano da JSON né da base64 sull'IPC. La scrittura riusa l'intestazione
+  della scrittura del pacchetto (`create: false`), con gli stessi limiti.
+- **2026-12-17, T18: spostare a parte è del kernel.** `DraftPort::set_aside`
+  rinomina la bozza `~recovery` solo se è ancora quella letta, così una bozza
+  riscritta nel frattempo non si perde. Il piano diceva «come oggi»: oggi lo
+  faceva solo la migrazione delle bozze, non c'era una porta.
+- **2026-12-17, T18: due versioni.** La `v` del record JSON resta del kernel,
+  com'era; la versione nuova è quella della riga `fub-docx-pacchetto N`. Una
+  più nuova si sposta a parte senza errore; una rotta, una senza `base` o una
+  proiezione che il codec non converte si spostano a parte con
+  `unreadable_package`. Una bozza senza `base` non si converte contro il file
+  di adesso: nasconderebbe un conflitto.
+- **2026-12-17, T18: i nomi sull'api.** `saveDraft` sull'api è già la bozza di
+  testo di ogni documento: la scrittura del pacchetto è `saveDocumentDraft`,
+  e la porta `DocumentPackagePort` la vede come il suo `saveDraft`.
+- **2026-12-17, T18: le bozze vecchie di `.rtf` e `.doc` non si convertono.**
+  L'editor di prima li apriva in sola lettura (`import`) e non ne scriveva
+  bozze; il suo salvataggio li rifiuta. Una che ci fosse lo stesso si sposta a
+  parte intera con `unreadable_package`. Le bozze vecchie di `.docx` e `.odt`
+  (che l'editor di prima scriveva) si convertono.

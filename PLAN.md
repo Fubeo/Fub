@@ -593,7 +593,7 @@ Dal prototipo: nessuno
 Casi limite: bozza più nuova del file sul disco e bozza più vecchia (decide la sessione, T21: qui si danno `base` e `at`); base64 corrotto (`unreadable_package`, bozza spostata a parte, mai cancellata); disco pieno (errore tipato, la bozza di prima resta); due finestre sullo stesso documento; bozza v4 di un documento che non si apre più.
 Fatto quando: test di `fub-app` per i due comandi; **i test di giro** in un vault temporaneo: `save_document_draft` coi byte di un .docx del corpus → `read_document_draft_package` → stessi byte, stessa `base`, stesso `at`; due bozze di fila → si legge l'ultima; una bozza oltre il tetto → `too_large` e la bozza di prima intatta; una bozza con una `v` sconosciuta → spostata a parte con `~recovery`, mai cancellata; test della migrazione su una bozza v4 vera (presa dalle fixture di oggi); `lean_ipc` e `ipc_permissions` verdi; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [~] in PR (Editor Word: le bozze del pacchetto, ramo `feat/bozze-pacchetto`) — i due comandi, `DraftPort::set_aside` nel kernel, la conversione delle bozze della proiezione (`.docx` e `.odt`), il trasporto del client; verdi sul PC Debian nextest, clippy, tsc e i test di `src/host`
 
 ## T19 · Il pittore delle pagine
 
