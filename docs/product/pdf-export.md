@@ -384,7 +384,9 @@ L'opzione `with_meta` non ha più effetto: le proprietà le decide il profilo.
 - Mentre si trascina un controllo il profilo cambia «dal vivo»: le pagine si
   rifanno, il pannello no, così il controllo non perde il fuoco.
 - Se la nota cambia in un altro riquadro, lo spazio la risalva e rifà le
-  pagine dopo una pausa breve (400 ms).
+  pagine dopo una pausa breve (400 ms). Se la resa nuova fallisce, l'errore
+  si dice e restano le pagine di prima, che si finiscono di impaginare e
+  seguono ancora le regolazioni.
 - «Stampa…» (o Ctrl P nello spazio) aspetta l'impaginazione finale e manda
   al sistema le stesse pagine che si vedono, con il formato della carta.
 - «Esporta» su una nota scrive il PDF nel vault (`export/save.ts`):
