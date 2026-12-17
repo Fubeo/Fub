@@ -971,7 +971,7 @@ export class DocumentSession implements DraftBuffer {
     const saving = this.#hooks.journal() ? null : inFlightWrite(text);
     this.#inFlight = saving;
     try {
-      const before = saving === null ? null : this.#draftBeforeWrite(id, text, base, saving);
+      const before = saving === null ? null : this.#draftBeforeWrite(id, base, saving);
       if (before) await before;
       await this.#writeText(id, text, base);
     } finally {
@@ -990,17 +990,17 @@ export class DocumentSession implements DraftBuffer {
    * invece, al recupero è uguale al file (e si toglie), o discende da lui.
    *
    * Solo se una bozza c'è e ha un altro testo: senza bozza non c'è niente che
-   * possa tornare, e il salvataggio non paga un giro in più. Il testo è quello
-   * della bozza di adesso (una superficie può tenere testo oltre il buffer),
-   * mai uno più corto. Una bozza che non si scrive non ferma il salvataggio.
+   * possa tornare. Il testo è quello della bozza dopo che le altre superfici
+   * hanno registrato il loro (come in `#writeDraft`), mai quello del
+   * salvataggio, più vecchio. Una bozza che non si scrive non ferma il salvataggio.
    */
-  #draftBeforeWrite(id: string, text: string, base: WriteBase, saving: InFlightWrite): Promise<void> | null {
-    // Nessuna bozza scritta né in partenza: la scrittura parte subito, senza
-    // passare dalla coda delle bozze (né da un giro di microtask).
+  #draftBeforeWrite(id: string, base: WriteBase, saving: InFlightWrite): Promise<void> | null {
+    // Né bozza scritta né in partenza: si scrive subito, senza coda né microtask.
     if (this.#storedDraft === null && this.#draftWork === undefined) return null;
     return this.#draftQueue.enqueue(async () => {
+      if (this.#holders().length > 1) await this.settled();
       if (!this.#isOpen() || this.#id !== id || this.#storedDraft === null) return;
-      const draft = this.#draftText() ?? text;
+      const draft = this.#draftText() ?? this.#state.text;
       if (draft === this.#storedDraft) return;
       try {
         await this.#api.saveDraft(id, draft, base.kind === "descends_from" ? base.value : null, saving.revision());

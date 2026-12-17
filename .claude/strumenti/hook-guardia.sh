@@ -20,15 +20,19 @@ in=$(cat)
 c=$(jq -r '.tool_input.command // ""' <<<"$in" 2>/dev/null)
 cd "$(jq -r '.cwd // "."' <<<"$in")" 2>/dev/null || true
 if grep -qE '(^|[;&|(]|[[:space:]])npm +(install|i|add)([[:space:]]|$)' <<<"$c"; then
-  echo "npm install riscrive il lockfile: usa npm ci (CLAUDE.md)." >&2; exit 2
+  echo "npm install riscrive il lockfile: usa npm ci (AGENTS.md)." >&2; exit 2
 fi
 if ! grep -q 'FUB_A_MANO=1' <<<"$c"; then
   a=""
-  if grep -qE 'git( +-C +[^ ]+)? +worktree +add' <<<"$c"; then a="fub nuovo <ramo> (ramo nuovo da main) o fub apri <ramo> (un ramo che c'è già)"
-  elif grep -qE 'git( +-C +[^ ]+)? +merge( +[^;&|]*)? +origin/main' <<<"$c"; then a="fub allinea <ramo>"
-  elif grep -qE 'gh +run +rerun' <<<"$c"; then a="fub rilancia <pr | main> [--dopo]"
-  elif grep -qE 'gh +pr +merge' <<<"$c"; then a="fub unisci <pr>"
-  elif grep -qE 'gh +pr +create' <<<"$c"; then a="fub invia, o fub coda"
+  # Solo dove comincia un comando: lo stesso testo dentro un grep, una stringa o
+  # un file che si scrive non è il comando.
+  p='(^|[;&(]|[^\\|]\||\|\||\$\()[[:space:]]*((then|do|else)[[:space:]]+)?([A-Z_]+=[^ ]+ +)*'
+  if grep -qE "${p}git( +-C +[^ ]+)? +worktree +add" <<<"$c"; then a="fub nuovo <ramo> (ramo nuovo da main) o fub apri <ramo> (un ramo che c'è già)"
+  elif grep -qE "${p}git( +-C +[^ ]+)? +merge( +[^;&|]*)? +origin/main" <<<"$c"; then a="fub allinea <ramo>"
+  elif grep -qE "${p}gh +run +rerun" <<<"$c"; then a="fub rilancia <pr | main> [--dopo]"
+  elif grep -qE "${p}gh +pr +merge" <<<"$c"; then a="fub unisci <pr>"
+  elif grep -qE "${p}gh +pr +create" <<<"$c"; then a="fub invia, o fub coda"
+  elif grep -qE "${p}gh +api +-X +PATCH +[^ ]*pulls/[0-9]+" <<<"$c"; then a="fub corpo <pr> <file>"
   fi
   if [ -n "$a" ]; then
     echo "Questo ha la sua azione: $a (fub da solo le elenca). Se lo strumento non copre il caso, allargalo; solo se serve davvero a mano, FUB_A_MANO=1 davanti al comando e il perché nella descrizione." >&2
@@ -42,7 +46,7 @@ while read -r f; do
   [ -f "$f" ] && testo+=$'\n'"$(head -c 200000 "$f")"
 done < <(grep -oE '(-F|--body-file|--file)[= ]+[^ ;&|"'\'']+' <<<"$c" | sed -E 's/^(-F|--body-file|--file)[= ]+//')
 if grep -qiE 'co-authored-by|claude-session|generated with \[?claude code|claude\.ai/code/session' <<<"$testo"; then
-  echo "Firma o trailer di agente in un commit, una PR, un'issue o un commento: vietati (CLAUDE.md). Toglili dal messaggio o dal file del corpo." >&2
+  echo "Firma o trailer di agente in un commit, una PR, un'issue o un commento: vietati (AGENTS.md). Toglili dal messaggio o dal file del corpo." >&2
   exit 2
 fi
 exit 0
