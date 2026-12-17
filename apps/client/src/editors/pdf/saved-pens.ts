@@ -3,8 +3,7 @@
 // (`state/saved-pens.ts`, chiave `draw.pens`): una penna salvata nel PDF si ritrova nella lavagna
 // e viceversa. Lo spessore è lo stesso numero, in punti della pagina qui e in unità della scena
 // là; l'opacità di una penna dei disegni il PDF non la usa, e una penna salvata qui copre tutto.
-import { knownLocale } from "../../i18n/shown-number";
-import { languageCurrent, t } from "../../i18n/strings";
+import { resolvedLanguage, t } from "../../i18n/strings";
 import { MAX_SAVED_PENS, type PenId, type SavedPen } from "../../ink/pens";
 import type { PenCaseSaved } from "../../kit/pen-case";
 import { currentSavedPens, saveSavedPens } from "../../state/saved-pens";
@@ -26,7 +25,7 @@ export function savedPenName(pen: PenId, color: string, size: number): string {
   const text = penCaseText();
   const name = pen === "highlighter" ? text.tools.hi : text.pens[pen];
   const colorName = text.colors[color]?.toLocaleLowerCase() ?? color;
-  const shown = new Intl.NumberFormat(knownLocale(languageCurrent()), { maximumFractionDigits: 2 }).format(size);
+  const shown = new Intl.NumberFormat(resolvedLanguage(), { maximumFractionDigits: 2 }).format(size);
   return t("pen_case.saved.name", { pen: name, color: colorName, size: shown });
 }
 

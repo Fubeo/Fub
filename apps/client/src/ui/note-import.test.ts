@@ -393,4 +393,17 @@ describe("trascinare nella finestra «Importa note» (UX-314)", () => {
     expect(document.querySelector(".note-import-alert")!.textContent).toBe("Nella cartella trascinata non c'è nessun file da importare.");
     expect(document.querySelector(".note-import-file-name")!.textContent).toContain("trascinarne");
   });
+
+  it("una voce che non si legge ferma il rilascio coi suoi nomi, invece di entrare nell'archivio senza dirlo", async () => {
+    const files = [{ path: "Export/a.md", file: new File(["a"], "a.md") }];
+    await expect(droppedSource({ files, folders: ["Export"], unreadable: ["Export/b.md"] }))
+      .rejects.toThrow("Fub non riesce a leggere «Export/b.md», quindi non ha importato niente");
+    // Un file solo accanto a una voce illeggibile non passa per la scorciatoia.
+    await expect(droppedSource({ files, folders: [], unreadable: ["c.md"] })).rejects.toThrow("«c.md»");
+    // Oltre tre nomi, gli altri si contano.
+    await expect(droppedSource({ files, folders: ["Export"], unreadable: ["Export/1", "Export/2", "Export/3", "Export/4", "Export/5"] }))
+      .rejects.toThrow("«Export/1», «Export/2», «Export/3» e altri 2,");
+    // Una voce nascosta non entrerebbe comunque: non ferma niente.
+    expect((await droppedSource({ files, folders: ["Export"], unreadable: ["Export/.DS_Store"] })).name).toBe("Export.zip");
+  });
 });

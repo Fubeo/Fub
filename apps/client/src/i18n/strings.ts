@@ -133,12 +133,28 @@ export function catalogLanguage(language: string): string {
 }
 
 /// La lingua in cui la shell sta parlando adesso, per `lang` e per formattare
-/// date e numeri accanto al testo: quella chiesta se il catalogo è il suo
-/// (`it-IT` resta `it-IT`), quella del catalogo se è caduta sul ripiego.
+/// date e numeri accanto al testo.
 export function resolvedLanguage(): string {
-  const requested = languageCurrent();
+  return shownLanguage(languageCurrent());
+}
+
+/// La lingua da dare a `Intl` e a `lang` per una lingua chiesta: quella
+/// chiesta se il catalogo è il suo (`it-IT` resta `it-IT`), quella del
+/// catalogo se è caduta sul ripiego.
+///
+/// Sempre un tag BCP 47 valido: `Intl` lancia `RangeError` su qualunque altra
+/// cosa, e lo farebbe a ogni data e numero formattato. La forma POSIX che un
+/// `settings.json` scritto a mano o la variabile `LANG` portano
+/// (`it_IT.UTF-8`, `de_DE@euro`) si riporta al tag (`it-IT`); un tag che non
+/// si salva cade sulla lingua del catalogo, che è comunque quella del testo.
+export function shownLanguage(requested: string): string {
   const catalog = catalogLanguage(requested);
-  return requested.toLowerCase().split(/[-_]/)[0] === catalog ? requested : catalog;
+  if (requested.toLowerCase().split(/[-_]/)[0] !== catalog) return catalog;
+  try {
+    return Intl.getCanonicalLocales(requested.split(/[.@]/)[0]!.replaceAll("_", "-"))[0] ?? catalog;
+  } catch {
+    return catalog;
+  }
 }
 
 /// La lingua corrente, quella chiesta (scelta dall'utente o del sistema) e non
