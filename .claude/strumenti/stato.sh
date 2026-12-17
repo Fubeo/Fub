@@ -17,6 +17,16 @@ elif [ $breve = 1 ]; then
   setsid nohup "$FUB_DIR/custode.sh" > "$FUB_LOG/custode.out" 2>&1 < /dev/null &
   sleep 1; echo "custode era spento: riacceso ($(cat "$FUB_STATO/custode.pid" 2>/dev/null))"
 else echo "custode SPENTO: lancialo staccato dalla sessione: setsid nohup ~/.cache/fub-strumenti/custode.sh >/dev/null 2>&1 </dev/null & disown (un «( … &)» muore con la shell dello strumento)"; fi
+# Claude Code legge istruzioni, skill e impostazioni dalla cartella principale:
+# se non ha quelle di main (il custode la porta avanti con FUB_SEGUI_MAIN=1),
+# la sessione lavora con regole vecchie.
+if git -C "$FUB_REPO" rev-parse -q --verify origin/main > /dev/null &&
+   ! git -C "$FUB_REPO" diff --quiet HEAD origin/main -- CLAUDE.md AGENTS.md .claude/skills .claude/settings.json 2>/dev/null; then
+  echo "ISTRUZIONI VECCHIE: la cartella principale ($(git -C "$FUB_REPO" log -1 --format='%h del %cs')) non ha CLAUDE.md, AGENTS.md, skill o impostazioni di main: dillo al manutentore"
+fi
+for f in "$FUB_STATO"/rimandati/*; do
+  [ -f "$f" ] && echo "invio rimandato a fine CI: $(basename "$f") ($(cut -d' ' -f2- "$f"))"
+done
 [ -s "$FUB_STATO/casella" ] && echo "CASELLA: $(grep -cx -- '--' "$FUB_STATO/casella") avvisi da vedere (casella.sh)"
 [ -f "$FUB_STATO/eventi.log" ] && tail -n 6 "$FUB_STATO/eventi.log" | sed 's/^/  /'
 echo "--- PR"; "$FUB_DIR/pr.sh"

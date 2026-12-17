@@ -9,7 +9,9 @@
 #                               dei job lunghi, le prove rosse lette dai
 #                               registri dei job caduti, PR chiuse coi loro
 #                               file), registri di Claude Code (chiamate e
-#                               token per giorno), tempi di main nell'app vera
+#                               token per giorno; quanto riempiono il contesto
+#                               i comandi: telemetria_contesto.py), tempi di
+#                               main nell'app vera
 #                               (cluster)
 #   telemetria.sh rapporto [g]  il quadro degli ultimi [g] giorni (1) e «dove
 #                               intervenire»

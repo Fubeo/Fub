@@ -80,7 +80,7 @@ if (process.argv.includes("--autoprova")) {
 }
 
 const files = [
-  ...["README.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "CHANGELOG.md"]
+  ...["README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md", "CHANGELOG.md"]
     .map((file) => path.join(root, file))
     .filter(fs.existsSync),
   ...markdownUnder(path.join(root, "docs")),
