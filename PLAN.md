@@ -176,7 +176,7 @@ Dal prototipo: tutti i selettori di `PLAN-ui/src/pdf.css` e `PLAN-ui/src/ink.css
 Casi limite: un pezzo che nel prototipo si vede solo dopo un gesto (passaggio del mouse, `:focus-visible`): `gesto` come in `mappa-editor.mjs`; il telefono, dove il prototipo nasconde la barra: il pezzo ha `stati` senza `*-390`; la pagina del prototipo che non arriva a `ready` entro 20 s: errore chiaro, non un `pdf.json` vuoto; il ramo `piano/cornice-pdf` non ancora su `origin` mentre si lavora: `--rev=HEAD`.
 Fatto quando: `npm run bench:conformita -- --prototipo=pdf` esce verde dicendo «N pezzi attendono piano/cornice-pdf T5 … T23» e nessun confronto rosso; `editor.json` è uguale a prima (`git diff --exit-code bench/conformita/editor.json`); il test di `pdf-fixture.ts` è verde; `npm run bench -- --scena=S_PDF` (o il comando delle scene di `visual-bench.md`) apre il PDF lungo nell'app con la sua prima pagina.
 Prova: scripts/check.sh --rapido
-Stato: [~] in coda (2026-12-15): ramo `test/conformita-pdf`, 86 pezzi in attesa di T5…T23, 4 moti, 6 parti da coprire; differenze dal piano nel registro di `DECISIONS.md`.
+Stato: [x] fatto — in `main` con #730
 
 ## T2 · Il documento del PDF: una coda sola, le tessere, il testo
 
