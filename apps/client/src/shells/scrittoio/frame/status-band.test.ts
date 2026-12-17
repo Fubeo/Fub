@@ -103,15 +103,15 @@ vi.mock("../../../state/document-session", () => ({
   },
 }));
 vi.mock("../../../state/kernel", () => ({
-  onEvent: (type: string, listener: (event: never) => void) => {
+  onEvent: (type: string, listener: (event: { key: string }) => void) => {
     if (type === "setting_changed") {
       world.settingListeners.add(listener);
       return () => world.settingListeners.delete(listener);
     }
     const set = world.jobListeners.get(type) ?? new Set();
     world.jobListeners.set(type, set);
-    set.add(listener);
-    return () => set.delete(listener);
+    set.add(listener as unknown as (event: Record<string, unknown>) => void);
+    return () => set.delete(listener as unknown as (event: Record<string, unknown>) => void);
   },
 }));
 vi.mock("../../../state/layout", () => ({
