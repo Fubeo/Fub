@@ -1,0 +1,385 @@
+// Il cuore del worker del motore dei documenti (piano dell'editor Word, T17):
+// una funzione pura sopra le esportazioni del modulo del ponte
+// (`crates/fub-docx-wasm/src/abi.rs`), senza `self` né `postMessage`, così le
+// prove la fanno girare in Node col modulo vero. `worker.ts` la collega al
+// worker.
+//
+// Le regole del ponte: l'ingresso si scrive in memoria chiesta a `fub_alloc`
+// e si libera con `fub_free`, anche se la chiamata fallisce; la risposta, o
+// l'errore `{"error": {"code", "message"}}`, sta nell'uscita
+// (`fub_out_ptr`, `fub_out_len`) fino alla chiamata dopo, e si copia subito.
+// Qui il JSON del ponte diventa il protocollo di `protocol.ts`: una forma
+// inattesa è `invalid_reply`, mai un valore passato a metà. Una trappola del
+// WebAssembly (`panic=abort`, la memoria finita, la pila esaurita) lascia il
+// modulo in uno stato che non si conosce: da lì ogni chiamata risponde
+// `trap`, e il client fa partire un worker nuovo.
+
+import { isPageDisplay } from "./display";
+import type {
+  DocCaret,
+  DocEngineErrorCode,
+  DocFontNeed,
+  DocOpenOptions,
+  DocPos,
+  DocSelection,
+  DocStory,
+  DocWorkerEnvelope,
+  DocWorkerError,
+  DocWorkerReply,
+  DocWorkerRequest,
+  DocWorkerResult,
+} from "./protocol";
+
+/** Le esportazioni del modulo del ponte. */
+export interface DocxWasmExports {
+  readonly memory: WebAssembly.Memory;
+  fub_alloc(len: number): number;
+  fub_free(ptr: number, len: number): void;
+  fub_add_font(ptr: number, len: number): number;
+  fub_open(ptr: number, len: number, optionsPtr: number, optionsLen: number): number;
+  fub_cmd(handle: number, ptr: number, len: number): number;
+  fub_display(handle: number, page: number): number;
+  fub_hit(handle: number, page: number, x: number, y: number): number;
+  fub_caret(handle: number): number;
+  fub_page_size(handle: number, page: number): number;
+  fub_serialize(handle: number): number;
+  fub_fonts_needed(handle: number): number;
+  fub_relayout(handle: number): number;
+  fub_face(id: number): number;
+  fub_close(handle: number): number;
+  fub_out_ptr(): number;
+  fub_out_len(): number;
+}
+
+const FUNCTIONS = [
+  "fub_alloc",
+  "fub_free",
+  "fub_add_font",
+  "fub_open",
+  "fub_cmd",
+  "fub_display",
+  "fub_hit",
+  "fub_caret",
+  "fub_page_size",
+  "fub_serialize",
+  "fub_fonts_needed",
+  "fub_relayout",
+  "fub_face",
+  "fub_close",
+  "fub_out_ptr",
+  "fub_out_len",
+] as const;
+
+/** Le esportazioni di un'istanza, se sono quelle del ponte. */
+export function asDocxExports(exports: WebAssembly.Exports): DocxWasmExports {
+  if (!(exports.memory instanceof WebAssembly.Memory)) throw new Error("the module does not export its memory");
+  for (const name of FUNCTIONS) {
+    if (typeof exports[name] !== "function") throw new Error(`the module does not export ${name}`);
+  }
+  return exports as unknown as DocxWasmExports;
+}
+
+const ENGINE_CODES: ReadonlySet<string> = new Set<DocEngineErrorCode>([
+  "request",
+  "limit",
+  "handle",
+  "locked",
+  "unreadable",
+  "command",
+  "params",
+  "disabled",
+  "failed",
+  "page",
+]);
+
+/** Una chiamata che finisce con un errore del protocollo. */
+class CallFailure extends Error {
+  constructor(readonly failure: DocWorkerError) {
+    super(failure.message);
+  }
+}
+
+const invalid = (what: string): CallFailure =>
+  new CallFailure({ code: "invalid_reply", message: `the bridge answered an unexpected ${what}` });
+
+function record(value: unknown, what: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalid(what);
+  return value as Record<string, unknown>;
+}
+
+function count(value: unknown, what: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw invalid(what);
+  return value;
+}
+
+function finite(value: unknown, what: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw invalid(what);
+  return value;
+}
+
+function story(value: unknown): DocStory {
+  if (value === "body") return "body";
+  const part = record(value, "story");
+  return { part: count(part.part, "story") };
+}
+
+function pos(value: unknown): DocPos {
+  const p = record(value, "position");
+  if (!Array.isArray(p.path)) throw invalid("position");
+  return { story: story(p.story), path: p.path.map((n) => count(n, "position")), off: count(p.off, "position") };
+}
+
+function selection(value: unknown): DocSelection {
+  const s = record(value, "selection");
+  return { anchor: pos(s.anchor), focus: pos(s.focus) };
+}
+
+function caret(value: unknown): DocCaret | null {
+  if (value === null) return null;
+  const c = record(value, "caret");
+  return {
+    page: count(c.page, "caret"),
+    x: finite(c.x, "caret"),
+    top: finite(c.top, "caret"),
+    height: finite(c.height, "caret"),
+    width: finite(c.width, "caret"),
+  };
+}
+
+/** La revisione del ponte: un `u64` che attraversa il JSON come stringa. */
+function revision(value: unknown): number {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) throw invalid("revision");
+  const n = Number(value);
+  if (!Number.isSafeInteger(n)) throw invalid("revision");
+  return n;
+}
+
+function fontNeed(value: unknown): DocFontNeed {
+  const f = record(value, "font");
+  const shownAs = f.shown_as;
+  if (
+    typeof f.font !== "string" ||
+    !Array.isArray(shownAs) ||
+    !shownAs.every((family) => typeof family === "string") ||
+    typeof f.metric_compatible !== "boolean"
+  ) {
+    throw invalid("font");
+  }
+  return { font: f.font, shownAs: shownAs as string[], metricCompatible: f.metric_compatible };
+}
+
+/** Le opzioni d'apertura con i nomi del ponte (`OpenOptions` di `api.rs`). */
+function openOptions(options: DocOpenOptions): Record<string, unknown> {
+  return {
+    now_ms: options.nowMs,
+    offset_secs: options.offsetSecs,
+    lang: options.lang,
+    author: options.author,
+    initials: options.initials,
+  };
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export interface DocWorkerCoreDeps {
+  /**
+   * Il modulo istanziato. Se rifiuta, le chiamate che lo aspettavano rispondono
+   * `load_failed` e la prossima riprova da capo.
+   */
+  readonly instantiate: () => Promise<DocxWasmExports>;
+  /** L'orologio dei millisecondi impiegati a serializzare. */
+  readonly now?: () => number;
+}
+
+/** La risposta e i buffer da trasferire con lei. */
+export interface DocWorkerAnswer {
+  readonly reply: DocWorkerReply;
+  readonly transfer: Transferable[];
+}
+
+export type DocWorkerCore = (envelope: DocWorkerEnvelope) => Promise<DocWorkerAnswer>;
+
+export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
+  const now = deps.now ?? (() => performance.now());
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  let loaded: Promise<DocxWasmExports> | null = null;
+  /** Il messaggio della trappola, quando il modulo non si usa più. */
+  let trapped: string | null = null;
+  /** La revisione di ogni documento aperto, dall'ultimo comando. */
+  const revisions = new Map<number, number>();
+
+  const exportsOf = (): Promise<DocxWasmExports> => {
+    if (!loaded) {
+      const attempt = deps.instantiate().catch((error: unknown) => {
+        if (loaded === attempt) loaded = null;
+        throw new CallFailure({ code: "load_failed", message: messageOf(error) });
+      });
+      loaded = attempt;
+    }
+    return loaded;
+  };
+
+  const run = (m: DocxWasmExports, request: DocWorkerRequest): { result: DocWorkerResult; transfer: Transferable[] } => {
+    const view = () => new Uint8Array(m.memory.buffer, m.fub_out_ptr(), m.fub_out_len());
+    const json = (what: string): Record<string, unknown> => {
+      let value: unknown;
+      try {
+        value = JSON.parse(decoder.decode(view()));
+      } catch {
+        throw invalid(what);
+      }
+      return record(value, what);
+    };
+    const fail = (): never => {
+      const error = record(json("error").error, "error");
+      if (typeof error.code !== "string" || !ENGINE_CODES.has(error.code) || typeof error.message !== "string") {
+        throw invalid("error");
+      }
+      throw new CallFailure({ code: error.code as DocEngineErrorCode, message: error.message });
+    };
+    const ok = (status: number): void => {
+      if (status !== 0) fail();
+    };
+    const withInput = <T>(data: Uint8Array, call: (ptr: number, len: number) => T): T => {
+      const ptr = m.fub_alloc(data.length);
+      if (data.length > 0 && ptr === 0) {
+        throw new CallFailure({ code: "limit", message: `no memory for an input of ${data.length} bytes` });
+      }
+      new Uint8Array(m.memory.buffer, ptr, data.length).set(data);
+      try {
+        return call(ptr, data.length);
+      } finally {
+        m.fub_free(ptr, data.length);
+      }
+    };
+    const text = (value: unknown): Uint8Array => encoder.encode(JSON.stringify(value));
+
+    switch (request.type) {
+      case "open": {
+        const options = text(openOptions(request.options));
+        const handle =
+          withInput(request.bytes, (p, n) => withInput(options, (op, on) => m.fub_open(p, n, op, on))) >>> 0;
+        if (handle === 0) fail();
+        const out = json("open");
+        revisions.set(handle, 0);
+        return { result: { type: "open", docId: handle, pageCount: count(out.pages, "page count") }, transfer: [] };
+      }
+      case "addFont": {
+        ok(withInput(request.bytes, (p, n) => m.fub_add_font(p, n)));
+        return { result: { type: "addFont", faces: count(json("font").faces, "face count") }, transfer: [] };
+      }
+      case "cmd": {
+        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection });
+        ok(withInput(body, (p, n) => m.fub_cmd(request.docId, p, n)));
+        const out = json("command");
+        if (!Array.isArray(out.dirty)) throw invalid("command");
+        const rev = revision(out.revision);
+        revisions.set(request.docId, rev);
+        return {
+          result: {
+            type: "cmd",
+            result: out.result ?? null,
+            pageCount: count(out.pages, "page count"),
+            dirtyPages: out.dirty.map((page) => count(page, "page")),
+            selection: selection(out.sel),
+            caret: caret(out.caret),
+            revision: rev,
+          },
+          transfer: [],
+        };
+      }
+      case "display": {
+        ok(m.fub_display(request.docId, request.page));
+        const list = json("page");
+        if (!isPageDisplay(list)) throw invalid("page");
+        const rev = revisions.get(request.docId) ?? 0;
+        return { result: { type: "display", page: request.page, revision: rev, list }, transfer: [] };
+      }
+      case "pageSize": {
+        ok(m.fub_page_size(request.docId, request.page));
+        const out = json("page size");
+        return {
+          result: { type: "pageSize", widthPt: finite(out.w, "page size"), heightPt: finite(out.h, "page size") },
+          transfer: [],
+        };
+      }
+      case "hit": {
+        ok(m.fub_hit(request.docId, request.page, request.x, request.y));
+        const out = json("hit");
+        return { result: { type: "hit", pos: out.pos === null ? null : pos(out.pos) }, transfer: [] };
+      }
+      case "caret": {
+        ok(m.fub_caret(request.docId));
+        const out = json("caret");
+        return { result: { type: "caret", caret: caret(out.caret), selection: selection(out.sel) }, transfer: [] };
+      }
+      case "serialize": {
+        const started = now();
+        ok(m.fub_serialize(request.docId));
+        const bytes = view().slice();
+        const elapsedMs = now() - started;
+        return { result: { type: "serialize", bytes, elapsedMs }, transfer: [bytes.buffer] };
+      }
+      case "fontsNeeded": {
+        ok(m.fub_fonts_needed(request.docId));
+        const fonts = json("fonts").fonts;
+        if (!Array.isArray(fonts)) throw invalid("fonts");
+        return { result: { type: "fontsNeeded", fonts: fonts.map(fontNeed) }, transfer: [] };
+      }
+      case "relayout": {
+        ok(m.fub_relayout(request.docId));
+        const out = json("layout");
+        if (!Array.isArray(out.dirty)) throw invalid("layout");
+        const rev = revision(out.revision);
+        revisions.set(request.docId, rev);
+        return {
+          result: {
+            type: "relayout",
+            pageCount: count(out.pages, "page count"),
+            dirtyPages: out.dirty.map((page) => count(page, "page")),
+            revision: rev,
+          },
+          transfer: [],
+        };
+      }
+      case "face": {
+        ok(m.fub_face(request.faceId));
+        const bytes = view().slice();
+        return { result: { type: "face", bytes }, transfer: [bytes.buffer] };
+      }
+      case "close": {
+        ok(m.fub_close(request.docId));
+        revisions.delete(request.docId);
+        return { result: { type: "close", closed: true }, transfer: [] };
+      }
+    }
+  };
+
+  return async (envelope) => {
+    try {
+      if (trapped !== null) {
+        throw new CallFailure({ code: "trap", message: `the engine stopped: ${trapped}` });
+      }
+      const m = await exportsOf();
+      let answer: { result: DocWorkerResult; transfer: Transferable[] };
+      try {
+        answer = run(m, envelope.request);
+      } catch (error) {
+        if (error instanceof CallFailure) throw error;
+        // Un errore che non viene dal protocollo è venuto da dentro il modulo
+        // (una trappola, la pila finita): il suo stato non si conosce più.
+        trapped = messageOf(error);
+        revisions.clear();
+        throw new CallFailure({ code: "trap", message: `the engine stopped: ${trapped}` });
+      }
+      return { reply: { kind: "reply", id: envelope.id, ok: true, result: answer.result }, transfer: answer.transfer };
+    } catch (error) {
+      const failure =
+        error instanceof CallFailure ? error.failure : ({ code: "load_failed", message: messageOf(error) } as const);
+      return { reply: { kind: "reply", id: envelope.id, ok: false, error: failure }, transfer: [] };
+    }
+  };
+}

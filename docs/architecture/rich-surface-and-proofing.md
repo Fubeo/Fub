@@ -136,13 +136,13 @@ l'IPC.
   all'apertura i byte si misurano soltanto dopo che la proiezione e la
   rilettura hanno lasciato la memoria. Un documento da centomila paragrafi apre in meno di cinque secondi con un
   picco di circa 1,3 GB, quasi tutto del modello del codec. Quando fuori dal corpo
-  niente è cambiato, il salvataggio è un **innesto** (`graft.rs`,
+  cambiano al più intestazioni, piè di pagina, note, commenti e stili, il salvataggio è un **innesto** (`graft/`,
   [0215](../decisions/0215-salvataggio-docx-per-innesto.md)): il file
   com'era, con le sole unità toccate del corpo prese dai byte del codec e i
   loro riferimenti riportati a quelli del file (relazioni; segnalibri per
-  nome; commenti, note e permessi per identità; numeri unici nuovi). Si
-  rilegge e si controlla contro il file come i byte del codec, e ciò che non
-  sa trattare ripiega sulla scrittura intera. Le normalizzazioni
+  nome; commenti, note e permessi per identità; numeri unici nuovi), e quelle
+  parti, se cambiate, sostituite intere ([L'innesto](../reference/rich-projection.md#linnesto)). Si
+  rilegge e si controlla come i byte del codec; ciò che non sa trattare ripiega sulla scrittura intera. Le normalizzazioni
   dichiarate (`NORMALIZATIONS` in `inventory/normalize.rs`, ciascuna con la sua
   ragione) non si contano: gli `w:rsid*`, `w:proofErr`,
   `w:lastRenderedPageBreak`, gli `w14:paraId`/`w14:textId` e i loro rimandi

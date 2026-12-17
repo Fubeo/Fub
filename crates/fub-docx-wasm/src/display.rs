@@ -3,10 +3,16 @@
 //! La finestra dipinge le pagine a tasselli con Canvas2D (ADR 0255): le serve
 //! sapere che cosa disegnare, non i pixel. Ogni voce ha la chiave `k`:
 //!
-//! - `g`, lettere: `f` famiglia, `w` peso, `i` corsivo, `z` misura in punti,
+//! - `g`, lettere: `fi` il numero della faccia (i suoi byte con
+//!   [`crate::faces::face_bytes`]), `f` famiglia, `w` peso, `i` corsivo, `z` misura in punti,
 //!   `c` colore `#rrggbb`, `a` opacità, `cl` le lettere come
-//!   `[x, y, testo del gruppo]`; `sb`/`si` grassetto e corsivo finti e `xs`
-//!   la scala orizzontale solo quando servono;
+//!   `[x, y, testo del gruppo]`, con la `y` sulla linea di base e il testo
+//!   alla prima lettera del gruppo (vuoto alle altre); `sb`/`si` grassetto e
+//!   corsivo finti e `xs` la scala orizzontale solo quando servono. Le
+//!   lettere che il motore dà senza testo (numeri degli elenchi, trattino a
+//!   fine riga, riempitivi delle tabulazioni) prendono il carattere dalla
+//!   faccia; quelle che restano senza, che la finestra non sa scrivere, si
+//!   contano in `skip`;
 //! - `f`, un riempimento: `r` rettangolo `[x, y, w, h]`, `c`, `a`;
 //! - `l`, una linea: `p` `[x0, y0, x1, y1]`, `w` larghezza, `c`, `a`;
 //! - `i`, un tratto d'inchiostro: `p` i punti `[[x, y], …]`, `w`, `c`, `a`;
@@ -20,6 +26,8 @@
 //! conta in `skip`, così un test vede quanto manca e la finestra non finge.
 
 #![forbid(unsafe_code)]
+
+use std::ops::Range;
 
 use serde_json::{json, Value};
 use wordcraft_doc::Rgb;
@@ -39,18 +47,47 @@ pub fn push_draws(draws: &[Draw], out: &mut Vec<Value>, skipped: &mut usize) {
 
 fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
     match d {
-        Draw::Glyphs { face, size, glyphs, color, alpha, text, ranges, synth_bold, synth_italic, x_scale, .. } => {
+        Draw::Glyphs {
+            face,
+            size,
+            glyphs,
+            color,
+            alpha,
+            text,
+            ranges,
+            synth_bold,
+            synth_italic,
+            x_scale,
+            ..
+        } => {
             // `FaceRef` dà la faccia per `Deref`.
             let (family, weight, italic) = (&face.family, face.weight, face.italic);
+            let texts: Vec<String> = if ranges.is_empty() {
+                let gids: Vec<u32> = glyphs.iter().map(|g| g.0).collect();
+                guessed_texts(text, &gids, |c| face.glyph_for(c))
+            } else {
+                cluster_texts(text, ranges, glyphs.len())
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect()
+            };
+            // Una lettera vera senza il suo carattere non si può scrivere: la
+            // pagina non la mostra, e lo dice.
+            if ranges.is_empty()
+                && glyphs
+                    .iter()
+                    .zip(&texts)
+                    .any(|(g, t)| g.0 != 0 && t.is_empty())
+            {
+                *skipped += 1;
+            }
             let cl: Vec<Value> = glyphs
                 .iter()
-                .enumerate()
-                .map(|(i, g)| {
-                    let s = ranges.get(i).and_then(|r| text.get(r.clone())).unwrap_or("");
-                    json!([g.1, g.2, s])
-                })
+                .zip(texts)
+                .map(|(g, s)| json!([g.1, g.2, s]))
                 .collect();
-            let mut v = json!({"k": "g", "f": family, "w": weight, "i": italic, "z": size, "c": hex(color), "a": alpha, "cl": cl});
+            crate::faces::seen(*face);
+            let mut v = json!({"k": "g", "fi": face.id(), "f": family, "w": weight, "i": italic, "z": size, "c": hex(color), "a": alpha, "cl": cl});
             if *synth_bold {
                 v["sb"] = Value::Bool(true);
             }
@@ -62,18 +99,45 @@ fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
             }
             out.push(v);
         }
-        Draw::Fill { rect, color, alpha, .. } => out.push(json!({"k": "f", "r": [rect.x, rect.y, rect.w, rect.h], "c": hex(color), "a": alpha})),
-        Draw::Line { x0, y0, x1, y1, width, color, alpha, .. } => {
-            out.push(json!({"k": "l", "p": [x0, y0, x1, y1], "w": width, "c": hex(color), "a": alpha}))
-        }
-        Draw::Ink { pts, color, width, alpha } => {
+        Draw::Fill {
+            rect, color, alpha, ..
+        } => out.push(
+            json!({"k": "f", "r": [rect.x, rect.y, rect.w, rect.h], "c": hex(color), "a": alpha}),
+        ),
+        Draw::Line {
+            x0,
+            y0,
+            x1,
+            y1,
+            width,
+            color,
+            alpha,
+            ..
+        } => out.push(
+            json!({"k": "l", "p": [x0, y0, x1, y1], "w": width, "c": hex(color), "a": alpha}),
+        ),
+        Draw::Ink {
+            pts,
+            color,
+            width,
+            alpha,
+        } => {
             let p: Vec<[f32; 2]> = pts.iter().map(|&(x, y)| [x, y]).collect();
             out.push(json!({"k": "i", "p": p, "w": width, "c": hex(color), "a": alpha}))
         }
-        Draw::Image { rect, media, .. } => out.push(json!({"k": "m", "r": [rect.x, rect.y, rect.w, rect.h], "m": media})),
+        Draw::Image { rect, media, .. } => {
+            out.push(json!({"k": "m", "r": [rect.x, rect.y, rect.w, rect.h], "m": media}))
+        }
         Draw::Figure { draws, .. } => push_draws(draws, out, skipped),
-        Draw::Turned { x, y, turn, items } => group(Draw::turn_matrix(*turn, *x, *y), items, out, skipped),
-        Draw::Rotated { cx, cy, spin, items } => group(spin.matrix(*cx, *cy), items, out, skipped),
+        Draw::Turned { x, y, turn, items } => {
+            group(Draw::turn_matrix(*turn, *x, *y), items, out, skipped)
+        }
+        Draw::Rotated {
+            cx,
+            cy,
+            spin,
+            items,
+        } => group(spin.matrix(*cx, *cy), items, out, skipped),
         Draw::Clip { rect, items } => {
             let mut inner = Vec::new();
             push_draws(items, &mut inner, skipped);
@@ -81,6 +145,51 @@ fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
         }
         _ => *skipped += 1,
     }
+}
+
+/// Il testo di ogni lettera di un `Draw::Glyphs`: il gruppo alla prima
+/// lettera del gruppo, vuoto alle altre. Il motore dà a tutte le lettere di
+/// un gruppo lo stesso intervallo (una lettera col suo accento staccato, una
+/// sillaba di più segni); la finestra scrive il testo, non le lettere una per
+/// una, e un gruppo scritto a ogni sua lettera si vedrebbe due volte.
+fn cluster_texts<'a>(text: &'a str, ranges: &[Range<usize>], glyphs: usize) -> Vec<&'a str> {
+    (0..glyphs)
+        .map(|i| match ranges.get(i) {
+            Some(r) if i == 0 || ranges.get(i - 1) != Some(r) => text.get(r.clone()).unwrap_or(""),
+            _ => "",
+        })
+        .collect()
+}
+
+/// I caratteri riempitivi delle tabulazioni (`TabLeader::char`) e il `#` che
+/// sostituisce le lettere di un numero cancellato.
+const FILLER_CHARS: [char; 5] = ['.', '-', '_', '\u{b7}', '#'];
+
+/// Il testo delle lettere che il motore dà senza intervalli: il numero o il
+/// punto di un elenco, il trattino a fine riga, i riempitivi delle
+/// tabulazioni. Il carattere di ogni lettera si cerca nella faccia, prima fra
+/// quelli del testo del gruppo nell'ordine, poi fra i riempitivi; una lettera
+/// che non si trova resta senza testo (la faccia non la raggiunge da un
+/// carattere: una forma alternativa, il «.notdef»).
+fn guessed_texts(text: &str, gids: &[u32], glyph_for: impl Fn(char) -> u32) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut next = 0;
+    gids.iter()
+        .map(|&gid| {
+            if gid == 0 {
+                return String::new();
+            }
+            if let Some(k) = (next..chars.len()).find(|&k| glyph_for(chars[k]) == gid) {
+                next = k + 1;
+                return chars[k].to_string();
+            }
+            FILLER_CHARS
+                .iter()
+                .find(|&&c| glyph_for(c) == gid)
+                .map(|c| c.to_string())
+                .unwrap_or_default()
+        })
+        .collect()
 }
 
 fn group(m: [f32; 6], items: &[Draw], out: &mut Vec<Value>, skipped: &mut usize) {
@@ -94,4 +203,68 @@ pub fn page_json(w: f32, h: f32, draws: &[Draw]) -> String {
     let (mut d, mut skipped) = (Vec::new(), 0usize);
     push_draws(draws, &mut d, &mut skipped);
     json!({"w": w, "h": h, "d": d, "skip": skipped}).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{cluster_texts, guessed_texts};
+
+    /// Una faccia finta: «1» 20, «.» 21, spazio 3, «#» 30, «·» 40, «-» 13.
+    fn gid(c: char) -> u32 {
+        match c {
+            '1' => 20,
+            '.' => 21,
+            ' ' => 3,
+            '#' => 30,
+            '\u{b7}' => 40,
+            '-' => 13,
+            _ => 0,
+        }
+    }
+
+    #[test]
+    fn a_list_number_gets_its_characters_from_the_face() {
+        // «1.» e la tabulazione che la faccia non ha.
+        assert_eq!(guessed_texts("1.\t", &[20, 21], gid), ["1", "."]);
+        // Il numero cancellato mostra «#» al posto delle cifre.
+        assert_eq!(guessed_texts("1.", &[30, 30], gid), ["#", "#"]);
+    }
+
+    #[test]
+    fn tab_leaders_and_the_end_of_line_hyphen_are_found_among_the_fillers() {
+        assert_eq!(guessed_texts("", &[40, 40, 40], gid), ["\u{b7}"; 3]);
+        assert_eq!(guessed_texts("-", &[13], gid), ["-"]);
+    }
+
+    #[test]
+    fn a_glyph_the_face_does_not_reach_stays_without_text() {
+        assert_eq!(guessed_texts("1", &[99, 0, 20], gid), ["", "", "1"]);
+    }
+
+    #[test]
+    fn a_cluster_is_written_once_at_its_first_glyph() {
+        // «q̃» sono due lettere (la q e la tilde) di un gruppo solo; «fi»
+        // una legatura, una lettera per due caratteri; «a» e «b» lettere
+        // sole.
+        let text = "q\u{303}fiab";
+        let ranges = [0..3, 0..3, 3..5, 5..6, 6..7];
+        assert_eq!(
+            cluster_texts(text, &ranges, 5),
+            ["q\u{303}", "", "fi", "a", "b"]
+        );
+    }
+
+    #[test]
+    fn two_equal_letters_are_two_clusters() {
+        assert_eq!(cluster_texts("ll", &[0..1, 1..2], 2), ["l", "l"]);
+    }
+
+    #[test]
+    // Un intervallo solo, di proposito: la lettera dopo non ne ha.
+    #[allow(clippy::single_range_in_vec_init)]
+    fn without_ranges_or_past_them_there_is_no_text() {
+        assert_eq!(cluster_texts("ab", &[], 2), ["", ""]);
+        assert_eq!(cluster_texts("ab", &[0..1], 2), ["a", ""]);
+        assert_eq!(cluster_texts("ab", &[0..9], 1), [""]);
+    }
 }

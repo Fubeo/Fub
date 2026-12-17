@@ -77,6 +77,13 @@ import type {
 } from "./contract";
 import { openViewer, ReuseSupport, saveViewer, writeResource } from "../editors/media/transport";
 import { readCraftPreview, type CraftPreview, type CraftPreviewSize } from "./craft";
+import type { DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
+import {
+  readDocumentDraftPackage,
+  readDocumentPackage,
+  saveDocumentDraft,
+  writeDocumentPackage,
+} from "./document-package-transport";
 import { createMobileBridge } from "../shells/mobile/bridge";
 import type { MobileBridge } from "../shells/mobile/bridge";
 
@@ -255,6 +262,18 @@ export const api = {
   // apertura. Scaldare quello di un'estensione lo prepara prima, in
   // sottofondo: un'estensione senza motore non fa niente e non è un errore.
   warmEngine: (extension: string) => invoke<void>("warm_engine", { extension }),
+  // Il pacchetto `.docx` dell'editor dei documenti (ADR 0255): i metadati, i
+  // byte e la revisione sotto la chiave `open`; la scrittura con la `base`
+  // letta e le prove dell'host. Gli errori del contratto sono
+  // `DocumentPackageFailure`.
+  readPackage: (id: string, open: string, vault?: string) => readDocumentPackage(mediaInvoke, id, open, vault),
+  writePackage: (header: DocumentWriteHeader, bytes: Uint8Array) => writeDocumentPackage(mediaInvoke, header, bytes),
+  // La bozza del pacchetto (il buffer di crash dell'editor dei documenti):
+  // i byte interi, partiti dalla revisione `base`; la lettura dà l'ultima,
+  // anche una dell'editor di prima convertita, o `null`.
+  saveDocumentDraft: (id: string, base: string, bytes: Uint8Array, vault?: string) =>
+    saveDocumentDraft(mediaInvoke, id, base, bytes, vault),
+  readDraftPackage: (id: string, vault?: string) => readDocumentDraftPackage(mediaInvoke, id, vault),
   // La shell ha chiuso la sessione con la chiave di apertura `open`: l'host
   // dimentica le prove a vuoto che nessun'altra chiave tiene, e le cache dei
   // documenti se non resta aperta nessuna chiave. Una chiave sconosciuta o già
@@ -705,6 +724,17 @@ export const api = {
   liveStop: (session: string, reason: LiveEndReason) =>
     invoke<LiveStopReport>("live_stop", { session, reason }),
 };
+
+// L'api è la porta del pacchetto: le letture, le scritture e le bozze. La
+// scrittura della bozza si chiama `saveDocumentDraft` perché `saveDraft` è
+// già quella del testo, per ogni documento.
+const packagePort: DocumentPackagePort = {
+  readPackage: api.readPackage,
+  writePackage: api.writePackage,
+  saveDraft: api.saveDocumentDraft,
+  readDraftPackage: api.readDraftPackage,
+};
+void packagePort;
 
 /// Il canale eventi del kernel. Il ritorno è la disiscrizione.
 ///

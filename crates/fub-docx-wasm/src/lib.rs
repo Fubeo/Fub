@@ -23,3 +23,4 @@ pub mod abi;
 pub mod api;
 pub mod commands;
 pub mod display;
+pub mod faces;

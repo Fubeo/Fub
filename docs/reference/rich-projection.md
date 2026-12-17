@@ -126,9 +126,11 @@ i byte del file. Toglierlo, cambiarlo o togliergli il segno viene rifiutato
 (`host.rich.locked.block`, con il numero del blocco da 1); spostarlo intero
 si può. `"body_only": true`, fra `readonly` e `track`, dice che il codec non
 riscriverebbe senza perdite qualcosa fuori dal corpo, o che un blocco è
-chiuso: si salvano soltanto i blocchi del corpo, per innesto, e un
-salvataggio che tocca altro (pagina, intestazioni, commenti, note) o che
-l'innesto non sa trattare viene rifiutato (`host.rich.locked.outside`).
+chiuso: si salva soltanto per innesto, cioè i blocchi del corpo e le storie
+che l'innesto sostituisce senza perdite ([L'innesto](#linnesto)), e un
+salvataggio che tocca altro (la pagina, la numerazione, una storia che il
+codec perderebbe) o che l'innesto non sa trattare viene rifiutato
+(`host.rich.locked.outside`).
 Entrambi i rifiuti sono `BadArgs`: il file si scrive, quella modifica no.
 Con `body_only` una tabella nuova non aggiunge lo stile `TableGrid`: lo
 prende se il file lo ha, altrimenti ne porta i bordi come formattazione
@@ -176,6 +178,49 @@ formato, versione e schema prima del resto, e rifiuta una versione futura
 dato opaco che, decodificato e riscritto, perderebbe un campo è una
 proiezione malformata, anche quando il campo sconosciuto vale `null`, `[]` o
 `{}`.
+
+## L'innesto
+
+Un `.docx` si salva per innesto quando si può (`crates/fub-format-rich/src/graft/`):
+il file com'era, con le unità toccate del corpo prese dai byte del codec e,
+sostituite intere coi byte del codec, le storie cambiate: intestazioni e piè
+di pagina, note a piè di pagina e di chiusura, commenti con le parti che li
+accompagnano (`commentsExtended`, `commentsIds`, `commentsExtensible`,
+`people`), stili. Tutte le altre parti restano i byte del file.
+
+- **Quali storie** (`preservation::graftable`): un'intestazione o un piè di
+  pagina si sostituisce soltanto se il suo contenuto nel documento voluto è
+  diverso da quello del file; le altre specie quando cambiano. Le
+  impostazioni devono restare uguali. Una specie che la prova a vuoto del
+  codec perderebbe non si sostituisce mai: non toccata resta i byte del file,
+  toccata ripiega come ogni altra cosa che l'innesto non sa trattare.
+- **Intestazioni per identità**: sezione per sezione, il riferimento di un
+  tipo (`default`, `first`, `even`) nel file e nel documento voluto
+  nominano la stessa storia; una condivisa da due sezioni resta una parte. Se
+  le sezioni non si contano uguali o due coppie si contraddicono, quella
+  specie non si innesta.
+- **Riferimenti di una storia sostituita**: le sue relazioni si rifanno, e ogni
+  destinazione interna è una parte del file con gli stessi byte o una parte
+  nuova; i numeri di note e commenti seguono l'identità, i separatori delle
+  note prendono quelli del file per `w:type` (le impostazioni li nominano), e
+  un `w14:paraId` dei commenti che si ripete altrove fa ripiegare. Una specie
+  che il documento voluto non ha più si toglie con la sua relazione, le sue
+  relazioni e il suo tipo di contenuto; una nuova entra con un nome libero.
+- **Gli id non si rinumerano**: dove la rilettura del codec numera le storie
+  diversamente dal file, i controlli rifiutano l'innesto.
+- **Il ripiego**: ciò che l'innesto non sa trattare (la numerazione, le
+  impostazioni, una storia che il codec perderebbe) si scrive per intero se
+  il codec lo scrive senza perdite (`check_save`), altrimenti il salvataggio è
+  rifiutato (`Locked`).
+
+`save_package(codec, file, package)` salva il pacchetto `.docx` che l'editor
+dei documenti scrive nella pagina: lo rilegge col codec senza fidarsi del
+suo zip (illeggibile è `Malformed`, oltre i limiti `TooLarge`), risponde
+`Unchanged` se il documento è quello del file, e innesta come sopra con
+tutte le unità del corpo segnate. Un'immagine SVG porta il suo PNG di
+ripiego dal pacchetto, fatto da chi l'ha inserita; l'inchiostro di Word non
+toccato resta il markup del file. Il pacchetto `.odt` non si salva ancora
+(`NoWriter`).
 
 Gli errori del codec arrivano tipizzati con chiave di catalogo `host.rich.*`.
 La forma della proiezione è di `crates/fub-format-rich/src/projection.rs`; la

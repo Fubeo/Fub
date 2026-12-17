@@ -56,6 +56,7 @@ describe("host/fake-document-package (Piano 7 T3)", () => {
     const read = await api.readPackage("a.docx", "open-1");
     expect(read.meta.format).toBe("docx");
     expect(read.meta.size).toBe(3);
+    expect(read.revision).toBe("5");
     const written = await api.writePackage({ id: "a.docx", base: "5", create: false }, new Uint8Array([1, 2, 3, 4]));
     expect(written.revision).toBe("6");
     const conflict = await expectErrorKind(
@@ -78,6 +79,11 @@ describe("host/fake-document-package (Piano 7 T3)", () => {
       "locked",
     );
     expect(locked).toEqual({ kind: "locked", reason: "import" });
+    // Come l'host: una base vecchia è un conflitto prima della sola lettura.
+    await expectErrorKind(
+      api.writePackage({ id: "old.rtf", base: "0", create: false }, new Uint8Array([1])),
+      "conflict",
+    );
     await expectErrorKind(
       api.writePackage({ id: "lossy.docx", base: "2", create: false }, new Uint8Array([1])),
       "lossy",
@@ -93,8 +99,13 @@ describe("host/fake-document-package (Piano 7 T3)", () => {
     await api.saveDraft("a.docx", "6", new Uint8Array([11, 12]));
     const draft = await api.readDraftPackage("a.docx");
     expect(draft?.base).toBe("6");
+    expect(draft?.at).toMatch(/^\d+$/);
     expect(Array.from(draft?.bytes ?? [])).toEqual([11, 12]);
     await expectErrorKind(api.saveDraft("a.docx", "6", new Uint8Array(33)), "too_large");
+    // Lo stesso con il nome che ha sull'api, anche sotto la bozza di testo.
+    const merged = { ...api, saveDraft: () => Promise.reject(new Error("la bozza di testo")) };
+    await merged.saveDocumentDraft("a.docx", "7", new Uint8Array([13]));
+    expect((await api.readDraftPackage("a.docx"))?.base).toBe("7");
 
     // Assets: font & rendition
     expect(Array.from((await api.readFont("Inter", true, false)) ?? [])).toEqual([9, 8, 7]);

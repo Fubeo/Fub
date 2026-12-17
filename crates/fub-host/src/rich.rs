@@ -203,20 +203,7 @@ pub(crate) fn open(
         };
         opened
             .map(|opened| opened.projection)
-            .map_err(|error| match error {
-                // Il codec che rifiuta i byte all'apertura dice il perché in
-                // inglese tecnico («Could not find EOCD»): è una diagnosi per
-                // chi indaga, e va nel log. Chi apre il file legge che cosa
-                // ha il file e che non si apre.
-                fub_format_rich::RichError::Codec(why) => {
-                    tracing::warn!(target: "fub.host", doc = %doc.as_str(), %why, "documento illeggibile");
-                    PluginError::Internal(Text::message(
-                        "host.rich.unreadable",
-                        vec![Arg::text("doc", doc.as_str())],
-                    ))
-                }
-                other => plugin_error(doc, other),
-            })
+            .map_err(|error| unreadable(doc, error))
     }
     #[cfg(not(feature = "rich"))]
     {
@@ -282,6 +269,260 @@ pub(crate) fn create(
     {
         let _ = (doc, projection, left);
         match codec {}
+    }
+}
+
+/// Il formato del pacchetto di un codec.
+pub(crate) fn package_format(codec: Codec) -> crate::document_package::PackageFormat {
+    use crate::document_package::PackageFormat;
+    #[cfg(feature = "rich")]
+    {
+        match codec {
+            Codec::Docx => PackageFormat::Docx,
+            Codec::Odt => PackageFormat::Odt,
+            Codec::Rtf => PackageFormat::Rtf,
+            Codec::Doc => PackageFormat::Doc,
+        }
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = PackageFormat::Docx;
+        match codec {}
+    }
+}
+
+/// Apre i byte di `doc` come pacchetto dei documenti (ADR 0255), con le prove
+/// di [`open`], e ne dà i metadati per il worker: sotto una chiave
+/// ([`Opening::Kept`]) la prova a vuoto resta ricordata per il salvataggio
+/// del pacchetto. I byte li dà [`package_bytes`].
+pub(crate) fn open_package(
+    codec: Codec,
+    doc: &DocId,
+    bytes: &[u8],
+    opening: Opening,
+) -> Result<crate::document_package::PackageMeta, PluginError> {
+    #[cfg(feature = "rich")]
+    {
+        use crate::document_package::{cap_missing, PackageMeta, PACKAGE_MAX_BYTES};
+        let opened = match opening {
+            Opening::Kept => fub_format_rich::open_package(codec, bytes),
+            Opening::Plain => fub_format_rich::open_package_unremembered(codec, bytes),
+        }
+        .map_err(|error| unreadable(doc, error))?;
+        let size = opened.converted.as_ref().map_or(bytes.len(), Vec::len);
+        let size = u32::try_from(size)
+            .ok()
+            .filter(|size| *size <= PACKAGE_MAX_BYTES)
+            .ok_or_else(|| plugin_error(doc, fub_format_rich::RichError::TooLarge(size)))?;
+        let missing = opened.missing.iter().map(missing_name).collect();
+        Ok(PackageMeta {
+            v: 1,
+            format: package_format(codec),
+            readonly: opened.readonly.map(package_reason),
+            missing: cap_missing(missing),
+            lang: opened.lang,
+            body_only: opened.body_only,
+            size,
+        }
+        .normalized())
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = (doc, bytes, opening);
+        match codec {}
+    }
+}
+
+/// I byte del pacchetto di `doc`: `None` quando sono quelli del file (un
+/// `.docx`), la conversione per gli altri formati. Nessuna prova si ricorda.
+pub(crate) fn package_bytes(
+    codec: Codec,
+    doc: &DocId,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, PluginError> {
+    #[cfg(feature = "rich")]
+    {
+        if codec == Codec::Docx {
+            return Ok(None);
+        }
+        fub_format_rich::open_package_unremembered(codec, bytes)
+            .map(|opened| opened.converted)
+            .map_err(|error| unreadable(doc, error))
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = (doc, bytes);
+        match codec {}
+    }
+}
+
+/// Se `text` è una bozza dell'editor di prima, una proiezione: senza il
+/// formato Word nella build non lo è mai.
+pub(crate) fn is_projection_draft(text: &str) -> bool {
+    #[cfg(feature = "rich")]
+    {
+        fub_format_rich::migrazione_bozze::is_projection_draft(text)
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = text;
+        false
+    }
+}
+
+/// Il pacchetto `.docx` di una bozza dell'editor di prima (la proiezione
+/// `text`) sui byte `current` del file di adesso; `None` se non si converte
+/// (il file non si legge più, il codec rifiuta la bozza), e il perché va nel
+/// log. Chi chiama tiene la bozza.
+pub(crate) fn draft_package(
+    codec: Codec,
+    doc: &DocId,
+    current: &[u8],
+    text: &str,
+) -> Option<Vec<u8>> {
+    #[cfg(feature = "rich")]
+    {
+        fub_format_rich::migrazione_bozze::draft_package(codec, current, text)
+            .inspect_err(|error| {
+                tracing::warn!(target: "fub.host", doc = %doc.as_str(), ?error, "bozza della proiezione non convertita");
+            })
+            .ok()
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = (doc, current, text);
+        match codec {}
+    }
+}
+
+/// Il salvataggio del pacchetto `package` su `current`, i byte del file alla
+/// revisione su cui il worker ha lavorato. Gli errori che il contratto del
+/// pacchetto nomina escono con la sua forma; gli altri sono dell'host, come
+/// per [`save`].
+pub(crate) fn save_package(
+    codec: Codec,
+    doc: &DocId,
+    current: &[u8],
+    package: &[u8],
+) -> Result<Save, crate::document_package::PackageFailure> {
+    #[cfg(feature = "rich")]
+    {
+        use crate::document_package::{DocumentPackageError, PACKAGE_MAX_BYTES};
+        use fub_format_rich::RichError;
+        match fub_format_rich::save_package(codec, current, package) {
+            Ok(fub_format_rich::Saved::Unchanged) => Ok(Save::Unchanged),
+            Ok(fub_format_rich::Saved::Bytes(bytes)) => Ok(Save::Bytes(bytes)),
+            Err(RichError::ReadOnly(reason)) => Err(DocumentPackageError::Locked {
+                reason: package_reason(reason),
+            }
+            .into()),
+            // Il codec che non riscrive questo formato: il pacchetto viene
+            // da una conversione, e il file non si scrive da lì.
+            Err(RichError::NoWriter(_)) => Err(DocumentPackageError::Locked {
+                reason: crate::document_package::ReadOnlyReason::Import,
+            }
+            .into()),
+            Err(RichError::Encrypted) => Err(DocumentPackageError::Locked {
+                reason: crate::document_package::ReadOnlyReason::Protected,
+            }
+            .into()),
+            Err(RichError::Malformed(_)) => Err(DocumentPackageError::UnreadablePackage.into()),
+            Err(RichError::TooLarge(_)) => Err(DocumentPackageError::TooLarge {
+                limit: PACKAGE_MAX_BYTES,
+            }
+            .into()),
+            // Ciò che il salvataggio perderebbe: un blocco chiuso del file
+            // cambiato, o una parte fuori dal corpo che si scrive soltanto
+            // riscrivendo tutto, e il codec non sa farlo senza perdite.
+            Err(RichError::Locked(Some(block))) => Err(DocumentPackageError::Lossy {
+                parts: vec![format!("block:{block}")],
+            }
+            .into()),
+            Err(RichError::Locked(None)) => Err(DocumentPackageError::Lossy {
+                parts: vec!["outside".into()],
+            }
+            .into()),
+            Err(other) => Err(plugin_error(doc, other).into()),
+        }
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = (doc, current, package);
+        match codec {}
+    }
+}
+
+/// Se il pacchetto si salva su un file di questo codec: soltanto il codec
+/// Word scrive il modello di WordCraft ([`fub_format_rich::Codec::write`]).
+pub(crate) fn writes_packages(codec: Codec) -> bool {
+    #[cfg(feature = "rich")]
+    {
+        codec == Codec::Docx
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        match codec {}
+    }
+}
+
+/// Se `package` è un `.docx` che il codec Word legge: i byte di un file
+/// nuovo, che non ha niente da conservare, devono almeno riaprirsi.
+pub(crate) fn reads_package(package: &[u8]) -> bool {
+    #[cfg(feature = "rich")]
+    {
+        Codec::Docx.read(package).is_ok()
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = package;
+        false
+    }
+}
+
+/// Il motivo della sola lettura di un pacchetto: quelli che il documento
+/// dice di sé restano, e ogni prova che il file non si riscrive senza
+/// perdite è `lossy`.
+#[cfg(feature = "rich")]
+fn package_reason(reason: fub_format_rich::ReadOnly) -> crate::document_package::ReadOnlyReason {
+    use crate::document_package::ReadOnlyReason;
+    use fub_format_rich::ReadOnly;
+    match reason {
+        ReadOnly::Import => ReadOnlyReason::Import,
+        ReadOnly::Protected => ReadOnlyReason::Protected,
+        ReadOnly::Revisions | ReadOnly::TrackChanges | ReadOnly::Projection | ReadOnly::Codec => {
+            ReadOnlyReason::Lossy
+        }
+    }
+}
+
+/// Una voce di ciò che manca: la specie, e il blocco del corpo (da zero)
+/// quando ha un posto.
+#[cfg(feature = "rich")]
+fn missing_name(missing: &fub_format_rich::projection::Missing) -> String {
+    let what = serde_json::to_value(missing.what)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    match missing.block {
+        Some(block) => format!("{what}:{block}"),
+        None => what,
+    }
+}
+
+/// Il codec che rifiuta i byte all'apertura dice il perché in inglese
+/// tecnico («Could not find EOCD»): è una diagnosi per chi indaga, e va nel
+/// log. Chi apre il file legge che cosa ha il file e che non si apre.
+#[cfg(feature = "rich")]
+fn unreadable(doc: &DocId, error: fub_format_rich::RichError) -> PluginError {
+    match error {
+        fub_format_rich::RichError::Codec(why) => {
+            tracing::warn!(target: "fub.host", doc = %doc.as_str(), %why, "documento illeggibile");
+            PluginError::Internal(Text::message(
+                "host.rich.unreadable",
+                vec![Arg::text("doc", doc.as_str())],
+            ))
+        }
+        other => plugin_error(doc, other),
     }
 }
 

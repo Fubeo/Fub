@@ -42,6 +42,7 @@ mod flow;
 mod fresh;
 mod graft;
 mod inventory;
+pub mod migrazione_bozze;
 mod missing;
 mod model;
 pub mod motore;
@@ -54,7 +55,10 @@ pub mod session;
 mod stories;
 mod unproject;
 
-pub use session::{blank, blank_in, open, open_unremembered, save, Opened, ReadOnly, Saved};
+pub use session::{
+    blank, blank_in, open, open_package, open_package_unremembered, open_unremembered, save,
+    save_package, Opened, OpenedPackage, ReadOnly, Saved,
+};
 
 /// L'id del formato Word.
 pub const DOCX_FORMAT_ID: &str = "docx";

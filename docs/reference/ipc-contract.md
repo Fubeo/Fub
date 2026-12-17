@@ -354,9 +354,9 @@ l'id, il titolo e la descrizione del comando.
 
 ## Documenti di videoscrittura
 
-Un documento di un formato di `fub-format-rich` (`docx`, `odt`, `rtf` e
-`doc`, quest'ultimo per `.doc` e `.dot`, con la feature `rich` di `fub-host`)
-passa dalle stesse porte dei documenti, senza una porta in più:
+Un documento di un formato di `fub-format-rich` (`docx`, `odt`, `rtf` e `doc`
+per `.doc` e `.dot`; feature `rich` di `fub-host`) passa dalle porte dei
+documenti come proiezione ([come pacchetto](document-package.md#comandi)):
 
 - `read_document` restituisce in `text` la **proiezione** del file: JSON
   chiuso e versionato (`"format": "fub-rich"`, `"version": 4`,
@@ -399,9 +399,8 @@ PDF aperti sotto una chiave si leggono e non segnano niente; senza la feature
 `read_document` e `write_document` girano fuori dal thread principale
 dell'app, per ogni formato: aprire e salvare un `.docx` legge, proietta e
 misura il pacchetto, e la finestra non si ferma ad aspettarli. L'ordine delle
-scritture di un documento lo tiene la `DocumentSession` della shell, che le
-accoda, e una lettura superata la scarta. Anche le bozze (`save_draft`,
-`discard_draft`) girano fuori dal thread principale, senza il turno di scrittura,
+scritture di un documento lo tiene la `DocumentSession` della shell, che le accoda, e una lettura superata la scarta. Anche le bozze (`save_draft`,
+`discard_draft`, e le bozze del [pacchetto](document-package.md#comandi)) girano fuori dal thread principale, senza il turno di scrittura,
 in fila nella coda delle bozze della sessione ([Bozze e salvataggio](../architecture/runtime-events-and-jobs.md#bozze-e-salvataggio)).
 
 La forma della proiezione (revisioni, commenti, pagina, oggetti, inchiostri e

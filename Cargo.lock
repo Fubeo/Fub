@@ -2490,6 +2490,7 @@ dependencies = [
  "wordcraft-engine",
  "wordcraft-fonts",
  "wordcraft-layout",
+ "zip",
 ]
 
 [[package]]

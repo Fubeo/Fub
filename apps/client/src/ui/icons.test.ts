@@ -112,6 +112,9 @@ describe("il costrutto delle icone", () => {
       // Il file delle annotazioni di un PDF, vuoto alla prima nota, è un
       // documento SVG del vault, non un'icona.
       .filter(([path]) => !path.endsWith("/editors/pdf/annotation-session.ts"))
+      // Il pittore dei documenti di Word riconosce un'immagine SVG del
+      // documento dai suoi byte: un dato del documento, non un'icona.
+      .filter(([path]) => !path.endsWith("/editors/documenti/paint/images.ts"))
       // Marcuzzo è il logo, non un'icona: la copia byte per byte di
       // `assets/logo/marcuzzo.svg`, tenuta uguale da `marcuzzo.test.ts`.
       .filter(([path]) => path !== "./marcuzzo.ts" && !path.endsWith("/ui/marcuzzo.ts"))

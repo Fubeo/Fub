@@ -660,7 +660,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-rich/src/graft.rs::internal",
+            "crates/fub-format-rich/src/graft/remap.rs::internal",
             (
                 Family::AsciiCase,
                 "nell'innesto, ritrova fra le parti già aggiunte quella a cui punta una \
@@ -670,7 +670,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-rich/src/graft.rs::relative",
+            "crates/fub-format-rich/src/graft/package.rs::relative",
             (
                 Family::AsciiCase,
                 "scrive il riferimento relativo fra due nomi di parte OPC, che si confrontano \
@@ -679,7 +679,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-rich/src/graft.rs::types_xml",
+            "crates/fub-format-rich/src/graft/package.rs::types_xml",
             (
                 Family::AsciiCase,
                 "toglie da `[Content_Types].xml` gli `Override` delle parti tolte, che \
@@ -688,7 +688,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-rich/src/graft.rs::graft",
+            "crates/fub-format-rich/src/graft/mod.rs::graft",
             (
                 Family::AsciiCase,
                 "riscrive lo ZIP voce per voce e ritrova ciascuna fra le parti sostituite o \
@@ -698,7 +698,7 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-rich/src/graft.rs::para_id",
+            "crates/fub-format-rich/src/graft/remap.rs::para_id",
             (
                 Family::AsciiCase,
                 "tiene unici i `w14:paraId` del documento innestato: sono otto cifre \
@@ -707,12 +707,85 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
-            "crates/fub-format-rich/src/graft.rs::para_ids_of",
+            "crates/fub-format-rich/src/graft/ids.rs::para_ids_of",
             (
                 Family::AsciiCase,
                 "raccoglie i `w14:paraId` di un frammento nella forma maiuscola con cui \
                  `para_id` li confronta: numeri esadecimali, ASCII per costruzione. Non è \
                  un nome.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/graft/remap.rs::attribute",
+            (
+                Family::AsciiCase,
+                "nel commento, che tiene i suoi `w14:paraId` perché `commentsExtended.xml` \
+                 li nomina, li registra nella forma maiuscola di `para_id`: otto cifre \
+                 esadecimali, ASCII per costruzione. Non è un nome.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/graft/remap.rs::content_type",
+            (
+                Family::AsciiCase,
+                "cerca fra i `Default` di `[Content_Types].xml` l'estensione di una parte \
+                 nuova: le estensioni si confrontano senza distinguere le maiuscole ASCII \
+                 (ECMA-376 parte 2), e il nome è quello di parte OPC, non un file del vault.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/graft/remap.rs::new_name",
+            (
+                Family::AsciiCase,
+                "ritrova nello ZIP del codec il nome scritto di una parte, confrontando nomi \
+                 di parte OPC in minuscolo ASCII come `inventory.rs::read`; il `/` iniziale \
+                 di una voce non fa parte del nome.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/graft/stories.rs::copy_part",
+            (
+                Family::AsciiCase,
+                "ritrova fra le parti già aggiunte quella che una storia nomina, per nome di \
+                 parte OPC in minuscolo ASCII come `remap.rs::internal`: la regola del \
+                 formato, non un nome di file del vault.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/graft/stories.rs::file_name",
+            (
+                Family::AsciiCase,
+                "riporta un nome di parte OPC alla forma con cui il file lo scrive nello ZIP, \
+                 confrontandoli in minuscolo ASCII come `inventory.rs::read`, così la parte \
+                 sostituita tiene il suo nome; il `/` iniziale di una voce non fa parte del \
+                 nome.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/graft/stories.rs::para_ids_in",
+            (
+                Family::AsciiCase,
+                "raccoglie i `w14:paraId` di una storia del file nella forma maiuscola con \
+                 cui `remap.rs::para_id` li confronta: numeri esadecimali, ASCII per \
+                 costruzione. Non è un nome.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/graft/stories.rs::replace",
+            (
+                Family::AsciiCase,
+                "cerca le relazioni della parte sostituita per nome di parte OPC in \
+                 minuscolo ASCII, la chiave di `inventory.rs::read`, per sostituirle, \
+                 aggiungerle o toglierle insieme alla storia.",
+            ),
+        ),
+        (
+            "crates/fub-format-rich/src/graft/stories.rs::story_rels",
+            (
+                Family::AsciiCase,
+                "dice se la destinazione di una relazione della storia è una parte del file, \
+                 per nome di parte OPC in minuscolo ASCII come `inventory.rs::read`: quella \
+                 parte resta, anche se nessun'altra la nomina più.",
             ),
         ),
         (

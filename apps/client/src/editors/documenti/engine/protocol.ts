@@ -1,58 +1,79 @@
-// Protocollo tipato fra finestra e worker del motore documenti (Piano 7 T17).
+// Il protocollo tipato fra la finestra e il worker del motore dei documenti
+// (piano dell'editor Word, T17). Le forme sono quelle del ponte
+// (`crates/fub-docx-wasm/src/api.rs`), tradotte da `worker-core.ts`: chi sta
+// nella finestra non vede mai il JSON del modulo.
 
+import type { PageDisplay } from "./display";
+
+/** Le opzioni di un'apertura: l'ora e il fuso dell'host, la lingua e chi scrive. */
 export interface DocOpenOptions {
+  /** I millisecondi dall'epoca: il motore nel browser non ha un orologio suo. */
   readonly nowMs?: number;
-  readonly tzOffsetMin?: number;
-  readonly seed?: number;
+  /** Lo scarto del fuso dall'UTC, in secondi. */
+  readonly offsetSecs?: number;
+  /** La lingua di scrittura, BCP 47. */
   readonly lang?: string;
+  /** Chi scrive, per le revisioni e i commenti. */
+  readonly author?: string;
+  readonly initials?: string;
+}
+
+/** La storia di una posizione: il corpo o una parte (intestazione, nota…). */
+export type DocStory = "body" | { readonly part: number };
+
+/** Una posizione del motore: la storia, il cammino nell'albero e lo scarto. */
+export interface DocPos {
+  readonly story: DocStory;
+  readonly path: readonly number[];
+  readonly off: number;
 }
 
 export interface DocSelection {
-  readonly anchor: number;
-  readonly head: number;
+  readonly anchor: DocPos;
+  readonly focus: DocPos;
 }
 
-export interface DocDisplayOp {
-  readonly kind: "text" | "rect" | "line" | "image" | "ink";
-  readonly x: number;
-  readonly y: number;
-  readonly w?: number;
-  readonly h?: number;
-  readonly text?: string;
-}
-
-export interface DocDisplayList {
-  readonly page: number;
-  readonly widthPt: number;
-  readonly heightPt: number;
-  readonly ops: readonly DocDisplayOp[];
-}
-
-export interface DocHitResult {
-  readonly pos: number;
-  readonly line: number;
-}
-
-export interface DocCaretRect {
+/** Il cursore nella pagina, in punti. */
+export interface DocCaret {
   readonly page: number;
   readonly x: number;
-  readonly y: number;
+  readonly top: number;
   readonly height: number;
+  readonly width: number;
 }
 
+/** Un carattere che il documento chiede e che manca. */
 export interface DocFontNeed {
-  readonly family: string;
-  readonly bold: boolean;
-  readonly italic: boolean;
+  readonly font: string;
+  /**
+   * Le famiglie con cui il motore lo mostra intanto: il sostituto, e quelle
+   * di ripiego per le lettere che il sostituto non ha.
+   */
+  readonly shownAs: readonly string[];
+  /** Se quello che lo sostituisce ha le stesse misure. */
+  readonly metricCompatible: boolean;
 }
 
-export type DocWorkerErrorCode =
-  | "unknown_command"
-  | "closed"
-  | "invalid_doc"
-  | "wasm_trap"
-  | "load_failed"
-  | "internal";
+/** Gli errori del ponte, parole stabili (`api.rs`, `Failure`). */
+export type DocEngineErrorCode =
+  | "request"
+  | "limit"
+  | "handle"
+  | "locked"
+  | "unreadable"
+  | "command"
+  | "params"
+  | "disabled"
+  | "failed"
+  | "page";
+
+/**
+ * Gli errori del worker: quelli del ponte, più il modulo che non si carica
+ * (`load_failed`), la trappola del WebAssembly che lo rende inservibile
+ * (`trap`), una risposta del ponte di forma inattesa (`invalid_reply`) e il
+ * client smontato (`closed`).
+ */
+export type DocWorkerErrorCode = DocEngineErrorCode | "load_failed" | "trap" | "invalid_reply" | "closed";
 
 export interface DocWorkerError {
   readonly code: DocWorkerErrorCode;
@@ -61,39 +82,91 @@ export interface DocWorkerError {
 
 export type DocWorkerRequest =
   | { readonly type: "open"; readonly bytes: Uint8Array; readonly options: DocOpenOptions }
-  | { readonly type: "addFont"; readonly family: string; readonly bold: boolean; readonly italic: boolean; readonly bytes: Uint8Array }
-  | { readonly type: "cmd"; readonly docId: number; readonly paneId: string; readonly selection: DocSelection; readonly command: string; readonly args?: unknown }
+  | { readonly type: "addFont"; readonly bytes: Uint8Array }
+  | {
+      readonly type: "cmd";
+      readonly docId: number;
+      /** La selezione del riquadro che manda il comando, o `null` per tenere quella del documento. */
+      readonly selection: DocSelection | null;
+      readonly command: string;
+      readonly params?: unknown;
+    }
   | { readonly type: "display"; readonly docId: number; readonly page: number }
+  | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
   | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number }
-  | { readonly type: "caret"; readonly docId: number; readonly pos: number }
+  | { readonly type: "caret"; readonly docId: number }
   | { readonly type: "serialize"; readonly docId: number }
   | { readonly type: "fontsNeeded"; readonly docId: number }
+  /** Rifà l'impaginazione dopo nuovi caratteri (`addFont`). */
+  | { readonly type: "relayout"; readonly docId: number }
+  /** I byte della faccia `fi` di una lista, per il `FontFace` della finestra. */
+  | { readonly type: "face"; readonly faceId: number }
   | { readonly type: "close"; readonly docId: number };
 
+/**
+ * Le risposte. `revision` conta i comandi che hanno cambiato il documento: una
+ * pagina con una revisione più vecchia di quella già nota è superata, e chi la
+ * riceve non la dipinge sopra una più nuova.
+ */
 export type DocWorkerResult =
-  | { readonly type: "open"; readonly docId: number; readonly pageCount: number; readonly textLength: number }
-  | { readonly type: "addFont"; readonly accepted: boolean }
-  | { readonly type: "cmd"; readonly pageCount: number; readonly selection: DocSelection; readonly dirtyPages: readonly number[] }
-  | { readonly type: "display"; readonly list: DocDisplayList }
-  | { readonly type: "hit"; readonly hit: DocHitResult }
-  | { readonly type: "caret"; readonly rect: DocCaretRect }
+  | { readonly type: "open"; readonly docId: number; readonly pageCount: number }
+  | { readonly type: "addFont"; readonly faces: number }
+  | {
+      readonly type: "cmd";
+      readonly result: unknown;
+      readonly pageCount: number;
+      readonly dirtyPages: readonly number[];
+      readonly selection: DocSelection;
+      readonly caret: DocCaret | null;
+      readonly revision: number;
+    }
+  | { readonly type: "display"; readonly page: number; readonly revision: number; readonly list: PageDisplay }
+  | { readonly type: "pageSize"; readonly widthPt: number; readonly heightPt: number }
+  | { readonly type: "hit"; readonly pos: DocPos | null }
+  | { readonly type: "caret"; readonly caret: DocCaret | null; readonly selection: DocSelection }
   | { readonly type: "serialize"; readonly bytes: Uint8Array; readonly elapsedMs: number }
   | { readonly type: "fontsNeeded"; readonly fonts: readonly DocFontNeed[] }
-  | { readonly type: "close"; readonly closed: boolean };
+  | {
+      readonly type: "relayout";
+      readonly pageCount: number;
+      readonly dirtyPages: readonly number[];
+      readonly revision: number;
+    }
+  | { readonly type: "face"; readonly bytes: Uint8Array }
+  | { readonly type: "close"; readonly closed: true };
 
+/** Una chiamata della finestra: `id` lega la risposta alla domanda. */
 export interface DocWorkerEnvelope {
+  readonly kind: "call";
   readonly id: number;
-  readonly seq: number;
   readonly request: DocWorkerRequest;
 }
 
 export type DocWorkerReply =
-  | { readonly id: number; readonly seq: number; readonly ok: true; readonly result: DocWorkerResult }
-  | { readonly id: number; readonly seq: number; readonly ok: false; readonly error: DocWorkerError };
+  | { readonly kind: "reply"; readonly id: number; readonly ok: true; readonly result: DocWorkerResult }
+  | { readonly kind: "reply"; readonly id: number; readonly ok: false; readonly error: DocWorkerError };
 
+/**
+ * Il modulo compilato dalla finestra, quando il worker non riesce a compilarlo
+ * da sé (la CSP di WebKitGTK): il worker lo chiede con `needModule`.
+ */
+export type DocModuleMessage =
+  | { readonly kind: "module"; readonly module: WebAssembly.Module }
+  | { readonly kind: "moduleFailed"; readonly message: string };
+
+/** Che cosa la finestra manda al worker. */
+export type DocWorkerInbound = DocWorkerEnvelope | DocModuleMessage;
+
+/** Che cosa il worker manda alla finestra. */
+export type DocWorkerOutbound =
+  | DocWorkerReply
+  | { readonly kind: "needModule"; readonly reason: string; readonly bytes: ArrayBuffer };
+
+/** Il worker visto dal client: uno vero (`load.ts`) o quello finto delle prove. */
 export interface DocWorkerPort {
   post(envelope: DocWorkerEnvelope, transfer?: Transferable[]): void;
   onMessage(handler: (reply: DocWorkerReply) => void): () => void;
+  /** Il worker è caduto: non risponderà più. */
   onError(handler: (error: Error) => void): () => void;
   terminate(): void;
 }

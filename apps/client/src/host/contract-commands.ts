@@ -10,6 +10,7 @@ import type {
 } from "./enums.generated";
 import type { Span } from "./contract-drawing";
 import type { PluginError } from "./contract";
+import type { PackageMeta } from "./contract-documents";
 
 // --- comandi (rispecchia fub_abi::command) --------------------------------
 //
@@ -330,6 +331,9 @@ export interface DocumentSource {
   format_id: string | null;
   source_kind: SourceKind;
   text_kind: DocumentText;
+  /// I metadati del pacchetto, soltanto con `text_kind: "package"` (la
+  /// lettura con `prefer: "package"`).
+  package?: PackageMeta;
 }
 
 /** Specie dei byte aperti dal resource host; rispecchia `ResourceKind`. */

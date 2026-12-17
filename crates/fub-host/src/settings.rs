@@ -44,6 +44,7 @@ mod catalog;
 pub use catalog::*;
 mod catalog_chrome;
 mod catalog_diagnostica;
+mod catalog_documenti;
 mod catalog_keys;
 mod catalog_legato;
 mod catalog_math;

@@ -1,14 +1,22 @@
-// Client della finestra verso il worker del motore documenti (Piano 7 T17).
-// Garantisce coda ordinata per documento, scarto delle risposte vecchie per
-// sequenza, segnalazione e riavvio pulito su crash del worker e smontaggio
-// senza ascoltatori residui.
+// Il client della finestra verso il worker del motore dei documenti (piano
+// dell'editor Word, T17). Tiene una coda ordinata per documento, dice
+// «sto preparando» quando il primo avvio del modulo tarda, e quando il worker
+// cade (una trappola del WebAssembly, la memoria finita) lo segnala con un
+// evento tipato e alla chiamata dopo ne fa partire uno nuovo: riaprire i
+// documenti tocca alla sessione. Una risposta che arriva dopo lo smontaggio,
+// o da un worker già sostituito, non tocca niente; dopo `dispose` non resta
+// nessun ascoltatore.
+//
+// Gli id dei documenti sono del client, non del ponte: un worker nuovo
+// ricomincia a contare i suoi handle da 1, e una chiamata rimasta in coda per
+// un documento del worker caduto finirebbe su un altro documento. Qui quella
+// chiamata risponde `trap` senza arrivare al worker.
 
 import type {
-  DocDisplayList,
+  DocCaret,
   DocFontNeed,
-  DocHitResult,
-  DocCaretRect,
   DocOpenOptions,
+  DocPos,
   DocSelection,
   DocWorkerError,
   DocWorkerPort,
@@ -16,46 +24,86 @@ import type {
   DocWorkerRequest,
   DocWorkerResult,
 } from "./protocol";
+import type { PageDisplay } from "./display";
 
 export class DocWorkerCallError extends Error {
+  override readonly name = "DocWorkerCallError";
   readonly code: DocWorkerError["code"];
   constructor(error: DocWorkerError) {
     super(error.message);
-    this.name = "DocWorkerCallError";
     this.code = error.code;
   }
 }
 
+/** Perché il worker è caduto: una trappola del modulo o un errore del worker stesso. */
+export interface DocWorkerCrash {
+  readonly reason: "trap" | "worker";
+  readonly message: string;
+}
+
 export interface DocWorkerClientOptions {
+  /** Dopo quanti millisecondi il primo avvio del modulo si dice (predefinito 150). */
   readonly preparingAfterMs?: number;
   readonly onPreparing?: (preparing: boolean) => void;
-  readonly onCrash?: (error: Error) => void;
+  readonly onCrash?: (crash: DocWorkerCrash) => void;
+}
+
+export interface DocCommandOutcome {
+  readonly result: unknown;
+  readonly pageCount: number;
+  readonly dirtyPages: readonly number[];
+  readonly selection: DocSelection;
+  readonly caret: DocCaret | null;
+  readonly revision: number;
+}
+
+export interface DocRelayout {
+  readonly pageCount: number;
+  readonly dirtyPages: readonly number[];
+  readonly revision: number;
+}
+
+export interface DocPageList {
+  readonly page: number;
+  readonly revision: number;
+  readonly list: PageDisplay;
 }
 
 export interface DocWorkerClient {
-  open(bytes: Uint8Array, options?: DocOpenOptions): Promise<{ readonly docId: number; readonly pageCount: number; readonly textLength: number }>;
-  addFont(family: string, bold: boolean, italic: boolean, bytes: Uint8Array): Promise<boolean>;
-  cmd(
-    docId: number,
-    paneId: string,
-    selection: DocSelection,
-    command: string,
-    args?: unknown,
-  ): Promise<{ readonly pageCount: number; readonly selection: DocSelection; readonly dirtyPages: readonly number[] }>;
-  display(docId: number, page: number): Promise<DocDisplayList>;
-  hit(docId: number, page: number, x: number, y: number): Promise<DocHitResult>;
-  caret(docId: number, pos: number): Promise<DocCaretRect>;
+  open(bytes: Uint8Array, options?: DocOpenOptions): Promise<{ readonly docId: number; readonly pageCount: number }>;
+  /** Un carattere per tutti i documenti: quante facce ha aggiunto. */
+  addFont(bytes: Uint8Array): Promise<number>;
+  /** Un comando del motore, con la selezione del riquadro che lo manda (o `null`). */
+  cmd(docId: number, selection: DocSelection | null, command: string, params?: unknown): Promise<DocCommandOutcome>;
+  display(docId: number, page: number): Promise<DocPageList>;
+  pageSize(docId: number, page: number): Promise<{ readonly widthPt: number; readonly heightPt: number }>;
+  hit(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
+  caret(docId: number): Promise<{ readonly caret: DocCaret | null; readonly selection: DocSelection }>;
   serialize(docId: number): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }>;
   fontsNeeded(docId: number): Promise<readonly DocFontNeed[]>;
-  close(docId: number): Promise<boolean>;
+  /** Rifà l'impaginazione dopo `addFont`: le pagine, quelle cambiate e la revisione nuova. */
+  relayout(docId: number): Promise<DocRelayout>;
+  /**
+   * I byte della faccia `faceId` di una lista data dal worker `generation`
+   * (`generation()` quando la lista è arrivata). Le facce sono del worker che
+   * le ha nominate: se è caduto, risponde `trap` senza chiederle al nuovo.
+   */
+  face(faceId: number, generation: number): Promise<Uint8Array>;
+  close(docId: number): Promise<void>;
+  /** Quanti worker sono partiti: cresce a ogni riavvio dopo una caduta. */
   readonly generation: () => number;
   dispose(): void;
 }
+
+type ResultOf<T extends DocWorkerResult["type"]> = Extract<DocWorkerResult, { readonly type: T }>;
 
 interface PendingCall {
   readonly resolve: (result: DocWorkerResult) => void;
   readonly reject: (error: Error) => void;
 }
+
+const disposedError = (): DocWorkerCallError =>
+  new DocWorkerCallError({ code: "closed", message: "the worker client is disposed" });
 
 export function createDocWorkerClient(
   createPort: () => DocWorkerPort,
@@ -66,13 +114,15 @@ export function createDocWorkerClient(
   let offError: (() => void) | null = null;
   let disposed = false;
   let nextId = 1;
-  let seq = 0;
   let gen = 0;
+  let nextDoc = 1;
+  /** I documenti aperti: il worker che li tiene e il loro handle nel ponte. */
+  const docs = new Map<number, { readonly gen: number; readonly handle: number }>();
   const pending = new Map<number, PendingCall>();
   const docQueues = new Map<number, Promise<unknown>>();
   const preparingAfterMs = options.preparingAfterMs ?? 150;
 
-  const detachPort = () => {
+  const detachPort = (): void => {
     offMessage?.();
     offMessage = null;
     offError?.();
@@ -81,7 +131,7 @@ export function createDocWorkerClient(
     port = null;
   };
 
-  const failAllPending = (error: Error) => {
+  const failAllPending = (error: Error): void => {
     for (const [id, entry] of pending) {
       pending.delete(id);
       entry.reject(error);
@@ -89,157 +139,203 @@ export function createDocWorkerClient(
     docQueues.clear();
   };
 
+  /** Il worker è caduto: le chiamate in volo falliscono e la prossima ne avvia uno nuovo. */
+  const crash = (reason: DocWorkerCrash["reason"], message: string): void => {
+    detachPort();
+    failAllPending(new DocWorkerCallError({ code: "trap", message }));
+    options.onCrash?.({ reason, message });
+  };
+
   const ensurePort = (): DocWorkerPort => {
-    if (disposed) {
-      throw new DocWorkerCallError({ code: "closed", message: "worker client is disposed" });
-    }
     if (port) return port;
     gen += 1;
     const p = createPort();
     port = p;
     offMessage = p.onMessage((reply: DocWorkerReply) => {
-      if (disposed) return;
+      if (disposed || port !== p) return;
       const entry = pending.get(reply.id);
       if (!entry) return;
       pending.delete(reply.id);
-      if (reply.ok) entry.resolve(reply.result);
-      else entry.reject(new DocWorkerCallError(reply.error));
+      if (reply.ok) {
+        entry.resolve(reply.result);
+        return;
+      }
+      if (reply.error.code === "trap") {
+        // Il modulo non si usa più: lo dice la sua risposta, il worker resta su.
+        entry.reject(new DocWorkerCallError(reply.error));
+        crash("trap", reply.error.message);
+        return;
+      }
+      entry.reject(new DocWorkerCallError(reply.error));
     });
-    offError = p.onError((err: Error) => {
-      if (disposed) return;
-      detachPort();
-      failAllPending(new DocWorkerCallError({ code: "wasm_trap", message: err.message }));
-      options.onCrash?.(err);
+    offError = p.onError((error: Error) => {
+      if (disposed || port !== p) return;
+      crash("worker", error.message);
     });
     return p;
   };
 
-  const sendRaw = <T extends DocWorkerResult["type"]>(
+  const send = <T extends DocWorkerResult["type"]>(
     request: DocWorkerRequest,
-    expectedType: T,
+    expected: T,
     transfer?: Transferable[],
-  ): Promise<Extract<DocWorkerResult, { readonly type: T }>> => {
-    if (disposed) {
-      return Promise.reject(new DocWorkerCallError({ code: "closed", message: "worker client is disposed" }));
-    }
-    const isColdStart = port === null;
+  ): Promise<ResultOf<T>> => {
+    if (disposed) return Promise.reject(disposedError());
+    const coldStart = port === null;
     const p = ensurePort();
     const id = nextId++;
-    const callSeq = ++seq;
-    let prepTimer: ReturnType<typeof setTimeout> | null = null;
-    let prepShown = false;
-
-    if (isColdStart && options.onPreparing) {
-      prepTimer = setTimeout(() => {
-        if (!disposed && pending.has(id)) {
-          prepShown = true;
-          options.onPreparing?.(true);
-        }
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let shown = false;
+    if (coldStart && options.onPreparing) {
+      timer = setTimeout(() => {
+        timer = null;
+        if (disposed || !pending.has(id)) return;
+        shown = true;
+        options.onPreparing?.(true);
       }, preparingAfterMs);
     }
-
-    return new Promise((resolve, reject) => {
-      const clearPrep = () => {
-        if (prepTimer !== null) {
-          clearTimeout(prepTimer);
-          prepTimer = null;
-        }
-        if (prepShown) {
-          prepShown = false;
-          options.onPreparing?.(false);
-        }
-      };
-
+    const settle = (): void => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (shown) {
+        shown = false;
+        options.onPreparing?.(false);
+      }
+    };
+    return new Promise<ResultOf<T>>((resolve, reject) => {
       pending.set(id, {
         resolve: (result) => {
-          clearPrep();
-          if (result.type !== expectedType) {
-            reject(new DocWorkerCallError({ code: "internal", message: `unexpected reply ${result.type}` }));
+          settle();
+          if (result.type !== expected) {
+            reject(new DocWorkerCallError({ code: "invalid_reply", message: `expected ${expected}, got ${result.type}` }));
             return;
           }
-          resolve(result as Extract<DocWorkerResult, { readonly type: T }>);
+          resolve(result as ResultOf<T>);
         },
-        reject: (err) => {
-          clearPrep();
-          reject(err);
+        reject: (error) => {
+          settle();
+          reject(error);
         },
       });
-      p.post({ id, seq: callSeq, request }, transfer);
+      p.post({ kind: "call", id, request }, transfer);
     });
   };
 
-  const enqueueForDoc = <T>(docId: number, work: () => Promise<T>): Promise<T> => {
-    const prev = docQueues.get(docId) ?? Promise.resolve();
-    const next = prev.then(work);
+  /** L'handle del documento nel worker di adesso, o l'errore. */
+  const handleOf = (docId: number): number => {
+    const doc = docs.get(docId);
+    if (!doc) throw new DocWorkerCallError({ code: "handle", message: `document ${docId} is not open` });
+    if (doc.gen !== gen || port === null) {
+      throw new DocWorkerCallError({ code: "trap", message: `document ${docId} was in a worker that stopped` });
+    }
+    return doc.handle;
+  };
+
+  /**
+   * Le chiamate di un documento, una dopo l'altra nell'ordine in cui partono;
+   * `work` riceve l'handle del ponte quando tocca a lei.
+   */
+  const enqueue = <T>(docId: number, work: (handle: number) => Promise<T>): Promise<T> => {
+    const previous = docQueues.get(docId) ?? Promise.resolve();
+    const run = (): Promise<T> => {
+      if (disposed) return Promise.reject(disposedError());
+      return work(handleOf(docId));
+    };
+    const next = previous.then(run, run);
     const tail = next.then(
-      () => {
-        if (docQueues.get(docId) === tail) docQueues.delete(docId);
-      },
-      () => {
-        if (docQueues.get(docId) === tail) docQueues.delete(docId);
-      },
+      () => undefined,
+      () => undefined,
     );
     docQueues.set(docId, tail);
+    void tail.then(() => {
+      if (docQueues.get(docId) === tail) docQueues.delete(docId);
+    });
     return next;
   };
 
   return {
-    async open(bytes, openOpts = {}) {
-      const r = await sendRaw({ type: "open", bytes, options: openOpts }, "open");
-      return { docId: r.docId, pageCount: r.pageCount, textLength: r.textLength };
+    async open(bytes, openOptions = {}) {
+      const r = await send({ type: "open", bytes, options: openOptions }, "open");
+      const docId = nextDoc++;
+      docs.set(docId, { gen, handle: r.docId });
+      return { docId, pageCount: r.pageCount };
     },
-    async addFont(family, bold, italic, bytes) {
-      const r = await sendRaw({ type: "addFont", family, bold, italic, bytes }, "addFont");
-      return r.accepted;
+    async addFont(bytes) {
+      return (await send({ type: "addFont", bytes }, "addFont")).faces;
     },
-    cmd(docId, paneId, selection, command, args) {
-      return enqueueForDoc(docId, async () => {
-        const r = await sendRaw({ type: "cmd", docId, paneId, selection, command, args }, "cmd");
-        return { pageCount: r.pageCount, selection: r.selection, dirtyPages: r.dirtyPages };
+    cmd(docId, selection, command, params) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "cmd", docId: handle, selection, command, params }, "cmd");
+        return {
+          result: r.result,
+          pageCount: r.pageCount,
+          dirtyPages: r.dirtyPages,
+          selection: r.selection,
+          caret: r.caret,
+          revision: r.revision,
+        };
       });
     },
     display(docId, page) {
-      return enqueueForDoc(docId, async () => {
-        const r = await sendRaw({ type: "display", docId, page }, "display");
-        return r.list;
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "display", docId: handle, page }, "display");
+        return { page: r.page, revision: r.revision, list: r.list };
+      });
+    },
+    pageSize(docId, page) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "pageSize", docId: handle, page }, "pageSize");
+        return { widthPt: r.widthPt, heightPt: r.heightPt };
       });
     },
     hit(docId, page, x, y) {
-      return enqueueForDoc(docId, async () => {
-        const r = await sendRaw({ type: "hit", docId, page, x, y }, "hit");
-        return r.hit;
-      });
+      return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y }, "hit")).pos);
     },
-    caret(docId, pos) {
-      return enqueueForDoc(docId, async () => {
-        const r = await sendRaw({ type: "caret", docId, pos }, "caret");
-        return r.rect;
+    caret(docId) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "caret", docId: handle }, "caret");
+        return { caret: r.caret, selection: r.selection };
       });
     },
     serialize(docId) {
-      return enqueueForDoc(docId, async () => {
-        const r = await sendRaw({ type: "serialize", docId }, "serialize");
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "serialize", docId: handle }, "serialize");
         return { bytes: r.bytes, elapsedMs: r.elapsedMs };
       });
     },
     fontsNeeded(docId) {
-      return enqueueForDoc(docId, async () => {
-        const r = await sendRaw({ type: "fontsNeeded", docId }, "fontsNeeded");
-        return r.fonts;
+      return enqueue(docId, async (handle) => (await send({ type: "fontsNeeded", docId: handle }, "fontsNeeded")).fonts);
+    },
+    relayout(docId) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "relayout", docId: handle }, "relayout");
+        return { pageCount: r.pageCount, dirtyPages: r.dirtyPages, revision: r.revision };
       });
     },
+    async face(faceId, generation) {
+      if (port === null || generation !== gen) {
+        throw new DocWorkerCallError({ code: "trap", message: "the face belongs to a worker that stopped" });
+      }
+      return (await send({ type: "face", faceId }, "face")).bytes;
+    },
     close(docId) {
-      return enqueueForDoc(docId, async () => {
-        const r = await sendRaw({ type: "close", docId }, "close");
-        return r.closed;
+      return enqueue(docId, async (handle) => {
+        try {
+          await send({ type: "close", docId: handle }, "close");
+        } finally {
+          docs.delete(docId);
+        }
       });
     },
     generation: () => gen,
     dispose() {
       if (disposed) return;
       disposed = true;
+      docs.clear();
       detachPort();
-      failAllPending(new DocWorkerCallError({ code: "closed", message: "worker client is disposed" }));
+      failAllPending(disposedError());
     },
   };
 }

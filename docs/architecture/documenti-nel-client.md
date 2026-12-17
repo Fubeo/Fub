@@ -10,8 +10,8 @@ byte che il motore serializza nell'originale. Lo strato dei motori dell'host
 
 `crates/fub-docx-wasm` porta il motore di WordCraft (sessioni, impaginazione,
 caratteri) nel worker del client, come modulo WebAssembly che non importa
-niente (ADR 0255): niente disco, rete, orologio o JavaScript. Non è ancora
-caricato da nessuna parte del client; lo userà il nuovo editor dei documenti.
+niente (ADR 0255): niente disco, rete, orologio o JavaScript. Lo carica il
+worker dei documenti (sotto); nessun editor monta ancora il worker.
 
 - Un handle per documento aperto (al più 32), ognuno con la sua sessione e
   la sua cronologia di annulla; il riquadro manda la propria selezione con
@@ -21,11 +21,131 @@ caricato da nessuna parte del client; lo userà il nuovo editor dei documenti.
   tocca il disco: li fa l'host, che riceve i byte del pacchetto.
 - La pagina si dà come lista di disegno JSON (`src/display.rs`): lettere,
   riempimenti, linee, inchiostro, immagini, gruppi trasformati e ritagliati;
-  quello che non sa ancora dire si conta in `skip`.
+  quello che non sa ancora dire si conta in `skip`. Le lettere hanno la y
+  sulla linea di base; il testo di un gruppo (una legatura, una lettera con
+  l'accento a parte) sta alla sua prima lettera, vuoto alle altre. Le
+  lettere che il motore dà senza testo (il numero di un elenco, il trattino a
+  fine riga, i puntini di una tabulazione) prendono il carattere dalla faccia.
+- Ogni voce di lettere porta il numero della sua faccia (`fi`), valido finché
+  vive il modulo che l'ha dato; `fub_face` ne dà i byte, come carattere a sé
+  anche quando la faccia sta in una raccolta (`.ttc`, `src/faces.rs`).
+  `fub_relayout` rifà l'impaginazione dopo nuovi caratteri e alza la
+  revisione.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
   `unreadable`, `command`, `params`, `disabled`, `failed`, `page`).
 
-`node .github/scripts/check-docx-wasm.mjs` compila il modulo come lo
-compilerà il client e fallisce se importa qualcosa.
+La finestra legge la lista con i tipi e la guardia di
+`apps/client/src/editors/documenti/engine/display.ts`: una voce di forma
+diversa è un errore, non una pagina dipinta a metà. La fixture
+`apps/client/src/__fixtures__/docx-display.json` è la prima pagina di un
+documento del corpus come la scrive il ponte (`UPDATE_MIRROR=1 cargo test -p
+fub-docx-wasm`), e il test della guardia la legge.
+
+`node .github/scripts/check-docx-wasm.mjs` (nella CI e in `scripts/check.sh
+--rapido` quando cambiano il ponte, il motore o il worker) compila il modulo
+con la funzione del plugin del client e fallisce se importa qualcosa o se, compresso con
+brotli, supera il suo tetto. Poi lo fa lavorare, istanziato senza import: un
+carattere, un documento del corpus, la prima pagina, i byte di una sua faccia,
+una nuova impaginazione, una parola scritta, il pacchetto e i pacchetti ostili
+del corpus, che devono dare un errore e mai una
+trappola. Stampa i tempi e la memoria.
+
+## Il worker
+
+I file sono in `apps/client/src/editors/documenti/engine/`.
+
+- **Il modulo.** Il plugin di Vite `apps/client/build/docx-wasm.mjs` (lo
+  stesso passo della lavagna, in `build/rust-wasm.mjs`, con
+  `CARGO_TARGET_DIR=target/docx-wasm`) dà il modulo virtuale
+  `virtual:fub-docx-wasm` (`docxWasmUrl`, `loadDocxWasm()`, `docxWasmHash`).
+  Compila solo quando qualcuno importa il modulo virtuale: lo importa soltanto
+  `worker.ts`, e nella build i worker hanno i loro plugin
+  (`worker.plugins` in `vite.config.ts`), da cui esce l'asset
+  `fub-docx-<hash>.wasm`.
+- **`worker.ts`** compila il modulo (`compileStreaming`, poi i byte) e lo
+  istanzia con un oggetto d'import vuoto. Se la politica della pagina (la CSP
+  di WebKitGTK) rifiuta la compilazione nel worker, manda i byte alla finestra
+  con `needModule`: la finestra lo compila (`load.ts`) e gli rimanda il
+  `WebAssembly.Module`, oppure `moduleFailed`. La finestra non importa il
+  modulo virtuale, quindi l'asset resta uno.
+- **`worker-core.ts`** traduce il protocollo (`protocol.ts`) nell'interfaccia
+  C del ponte. Ogni risposta del ponte passa una guardia: una forma
+  inattesa è `invalid_reply`. Gli errori del ponte restano con la loro parola.
+  Il modulo che non si carica dà `load_failed`, e la chiamata dopo riprova.
+  Un'eccezione del modulo durante una chiamata (una trappola, `panic=abort`)
+  dà `trap` a quella e a ogni chiamata dopo: l'istanza non si usa più.
+- **Le pagine.** `cmd` e `display` portano la revisione del documento (il
+  numero di comandi che l'hanno cambiato): una pagina con una revisione più
+  vecchia dell'ultimo comando non si dipinge.
+- **`client.ts`** è la finestra: una coda ordinata per documento, l'avviso
+  «sto preparando» se il primo avvio passa i 150 ms, e la caduta (`trap`, o un
+  errore del worker) come evento tipato. Alla chiamata dopo parte un worker
+  nuovo, e i documenti li riapre la sessione. Gli id dei documenti sono del
+  client: una chiamata per un documento del worker caduto risponde `trap` e
+  non arriva mai a un documento del worker nuovo, che ricomincia a contare i
+  suoi handle. Dopo `dispose` non resta nessun ascoltatore.
+- **`fake-worker.ts`** parla lo stesso protocollo in memoria, con un
+  documento finto di due pagine, per le prove e per il banco.
+
+Le prove col modulo vero (`worker-core.motore.test.ts`: apre un documento del
+corpus, scrive, dipinge, serializza, riapre, e prova gli errori tipati e i
+pacchetti ostili) chiedono la compilazione di WordCraft, minuti la prima
+volta. Girano solo con `FUB_DOCX_WASM=1`: nella CI nel job degli invarianti,
+dopo `check-docx-wasm.mjs` che ha già fatto il modulo, e in `scripts/check.sh`
+con lo scope del ponte. Le altre prove del worker usano un ponte finto o il
+worker finto e girano sempre.
+
+## Il pittore
+
+`apps/client/src/editors/documenti/paint/` dipinge la lista di una pagina su
+Canvas2D, una voce dopo l'altra nell'ordine del ponte, come il prototipo
+(`docx-paint.js`): il motore ha già messo in fila gli strati e ogni lettera al
+suo posto, il pittore non misura e non riordina niente.
+
+- **Lettere** (`glyphs.ts`): un `fillText` per gruppo, col `FontFace` fatto
+  dagli stessi byte del motore (sotto, «I caratteri»). Un carattere che la
+  finestra non ha ancora si scrive col nome della famiglia e il ripiego del
+  sistema, senza aspettare. Grassetto e corsivo finti come il motore: un
+  ripasso del contorno di 0,03 della misura e un'inclinazione di 0,21.
+- **Inchiostro** (`ink.ts`): il contorno delle penne di Fub (`src/ink/`),
+  Pennarello per un tratto pieno, Evidenziatore (che si fonde con la carta)
+  per uno velato; i contorni si ricordano per il contenuto del tratto.
+- **Immagini** (`images.ts`): il formato dai byte; PNG, JPEG, GIF, BMP e WebP
+  con `createImageBitmap`, SVG con un `<img>`, TIFF, EMF e WMF dalla resa
+  dell'host (`rendition.ts`, ancora nessuna). Una parte illeggibile lascia la
+  cornice «Immagine non mostrata».
+- **Tasselli** (`tiles.ts`): tele da 512 pixel del dispositivo dentro la
+  carta, solo quelle visibili più un margine, ridipinte quando cambiano la
+  lista, lo zoom o un carattere; ognuna dipinge solo le voci che la toccano
+  (`bounds.ts`). La densità arriva al più a 2 e una pagina al
+  più a 16 milioni di pixel; le tele tenute stanno in 64 MiB (o due schermi),
+  le più vecchie si lasciano. Una tela che perde il contesto si ridipinge
+  quando torna.
+- La carta resta carta in ogni luce: i colori sono quelli del file.
+
+## I caratteri
+
+`apps/client/src/editors/documenti/fonts/` tiene allineati i caratteri del
+motore e quelli della finestra, perché le lettere cadano dove il motore le ha
+misurate.
+
+- **Le facce della pagina** (`broker.ts`, `faceName`): la prima volta che il
+  pittore incontra un numero di faccia lo chiede al worker, una volta sola, e
+  intanto scrive col ripiego; arrivati i byte, `faces.ts` ne fa un
+  `FontFace` e il pittore ridipinge, una volta per gruppo di facce. Vale per
+  ogni faccia: quelle dentro il documento (che il motore carica da solo
+  all'apertura), i gemelli, Source Sans 3 del modulo e quelle del sistema.
+- **Un `FontFace` per byte, peso e stile** (`faces.ts`): il nome viene
+  dall'impronta SHA-256 dei byte, così due numeri con gli stessi byte
+  dividono un `FontFace`; il peso registrato è quello della faccia, che per
+  un carattere variabile muove l'asse `wght` (gli altri assi restano quelli
+  di serie). Un worker nuovo dà numeri nuovi: quelli vecchi si dimenticano, i
+  `FontFace` restano.
+- **Le famiglie che mancano** (`fill`): per quelle che il worker elenca
+  (`fontsNeeded`) cerca il gemello metrico (`twins.ts`, tutti e quattro gli
+  stili), poi il sistema (`system.ts`, per ora nessuno), ognuno con 10
+  secondi al più; manda i byte al motore (`addFont`) e chiede una sola nuova
+  impaginazione. Un carattere che l'impaginazione mostra già col suo gemello
+  non la rifà. Una faccia oltre 64 MiB resta al ripiego.

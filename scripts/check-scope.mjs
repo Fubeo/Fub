@@ -11,6 +11,12 @@
 //   canvaswasm=1  cambia il nucleo della lavagna (`crates/fub-canvas-core/` o
 //            `crates/fub-canvas-wasm/`): il client lo compila in `.wasm`, quindi
 //            vale anche client=1 e si rifanno i test della lavagna;
+//   docxwasm=1  cambia il ponte dei documenti (`crates/fub-docx-wasm/`) o il
+//            motore che porta (`vendor/wordcraft/`, `vendor/craft-libs/`), o
+//            il worker che lo carica (`apps/client/src/editors/documenti/engine/`,
+//            `apps/client/build/{docx,rust}-wasm*`): si rifà il modulo
+//            WebAssembly, si guarda che non importi niente e il worker gira
+//            col modulo vero;
 //   tauri=   i crate che dipendono da Tauri, per saltarli dove mancano le
 //            librerie di sistema.
 
@@ -50,12 +56,16 @@ function owner(file) {
   return best;
 }
 
-const flags = { all: 0, client: 0, canvaswasm: 0, docs: 0, github: 0, vendor: 0 };
+const flags = { all: 0, client: 0, canvaswasm: 0, docxwasm: 0, docs: 0, github: 0, vendor: 0 };
 const touched = new Set();
 for (const f of files) {
   if (f === "Cargo.toml" || f === "Cargo.lock" || f.startsWith(".cargo/") || f === "rust-toolchain.toml" || f === ".config/nextest.toml") flags.all = 1;
   if (f.startsWith("apps/client/")) flags.client = 1;
   if (/^crates\/fub-canvas-(core|wasm)\//.test(f)) flags.client = flags.canvaswasm = 1;
+  if (/^(crates\/fub-docx-wasm|vendor\/wordcraft|vendor\/craft-libs)\//.test(f)) flags.docxwasm = 1;
+  if (/^apps\/client\/(src\/editors\/documenti\/engine\/|build\/(docx|rust)-wasm)/.test(f) || f === ".github/scripts/check-docx-wasm.mjs") {
+    flags.docxwasm = 1;
+  }
   if (f.startsWith("docs/") || /^[^/]+\.md$/.test(f)) flags.docs = 1;
   if (f.startsWith(".github/") || f.startsWith("scripts/")) flags.github = 1;
   // La mappa del disegno si confronta con la copia di VectorCraft: la sua

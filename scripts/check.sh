@@ -248,6 +248,17 @@ if [ "$MODE" = rapido ]; then
       skip "la lavagna attraverso il .wasm" "target mancante: rustup target add wasm32-unknown-unknown"
     fi
   fi
+  # Il ponte dei documenti diventa un modulo che il worker istanzia senza
+  # import (ADR 0255): un cambio al ponte, al motore o al worker si compila
+  # davvero, e il worker gira col modulo vero.
+  if [ "$(val docxwasm)" = 1 ]; then
+    if has_target wasm32-unknown-unknown; then
+      run "il ponte dei documenti come modulo WebAssembly" node .github/scripts/check-docx-wasm.mjs
+      run "il worker dei documenti col motore vero" bash -c 'cd apps/client && FUB_DOCX_WASM=1 npx vitest run src/editors/documenti/engine/'
+    else
+      skip "il ponte dei documenti come modulo WebAssembly" "target mancante: rustup target add wasm32-unknown-unknown"
+    fi
+  fi
   if [ "$(val docs)" = 1 ]; then doc_guards; fi
   # I test di fub-abi leggono i sorgenti di tutti i crate (il censimento delle
   # regole dei nomi, la tabella degli escape, le forme normalizzate) e i
