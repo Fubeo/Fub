@@ -3401,3 +3401,20 @@ La più recente in cima: data · piano · decisione · perché.
   chiede a una funzione che gli dà chi lo monta (T21): dal pacchetto letto
   dall'host o dal worker. La resa di TIFF, EMF e WMF arriva con T22; fino ad
   allora quelle immagini sono la cornice «Immagine non mostrata».
+- **2026-12-17, T19: le lettere senza testo.** Il motore dà senza intervalli
+  il numero o il punto di un elenco, il trattino a fine riga e i riempitivi
+  delle tabulazioni: senza testo la finestra non li scriverebbe. Il ponte
+  cerca il carattere di ogni lettera nella faccia, prima fra quelli del testo
+  del gruppo, poi fra i riempitivi e il `#` delle cancellazioni; nella prima
+  pagina del corpus `skip` scende da 2 a 0 (i due punti dell'elenco).
+- **2026-12-17, T19: ogni tassello dipinge solo ciò che lo tocca.** Il
+  prototipo ha una tela per pagina; con i tasselli ognuno rifarebbe la pagina
+  intera (dodici volte a densità 2). Il pittore calcola il rettangolo di ogni
+  voce (ricordato per l'oggetto della lista) e salta quelle fuori. I tratti
+  pieni dello stesso colore uno dopo l'altro si riempiono con un tracciato
+  solo, ricordato: lo stesso disegno, molto meno lavoro su una pagina piena
+  d'inchiostro. L'evidenziatore resta un riempimento per tratto, come nel
+  prototipo (dove si sovrappone si scurisce).
+- **2026-12-17, T19: le immagini senza angoli tondi.** Il prototipo ritaglia
+  la sua immagine finta con un angolo di 1,5 punti; un'immagine vera del file
+  si dipinge com'è, come in Word.
