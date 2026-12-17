@@ -409,3 +409,43 @@ fn a_new_layout_raises_the_revision_and_says_the_pages() {
     docs.close(h).unwrap();
     assert_eq!(docs.relayout(h).unwrap_err().code, "handle");
 }
+
+fn image_keys(items: &Value, out: &mut Vec<String>) {
+    for item in items.as_array().unwrap() {
+        match item["k"].as_str() {
+            Some("m") => out.push(item["m"].as_str().expect("`m` è la chiave").to_owned()),
+            Some("t" | "x") => image_keys(&item["d"], out),
+            _ => {}
+        }
+    }
+}
+
+/// Le immagini che una lista nomina si leggono dal ponte per chiave: sono i
+/// byte della parte del pacchetto. La chiave è quella del modello (il nome del
+/// file), non il percorso della parte: la finestra non le cerca nello ZIP.
+#[test]
+fn the_images_a_list_names_come_with_their_bytes() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "oggetti.docx");
+    let pages = docs.page_count(h).unwrap();
+    let mut keys = Vec::new();
+    for page in 0..pages {
+        image_keys(&parse(&docs.display(h, page).unwrap())["d"], &mut keys);
+    }
+    assert!(!keys.is_empty(), "il documento mostra un'immagine");
+    let package = parts(&corpus("oggetti.docx"));
+    for key in &keys {
+        let bytes = docs.media(h, key).unwrap();
+        let part = package
+            .iter()
+            .find(|(name, _)| name.rsplit('/').next() == Some(key.as_str()))
+            .map(|(_, bytes)| bytes)
+            .unwrap_or_else(|| panic!("nessuna parte per {key}"));
+        assert_eq!(&bytes, part, "{key}");
+    }
+    let missing = docs.media(h, "nessuna.png").unwrap_err();
+    assert_eq!(missing.code, "request");
+    docs.close(h).unwrap();
+    assert_eq!(docs.media(h, &keys[0]).unwrap_err().code, "handle");
+}

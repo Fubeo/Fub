@@ -304,6 +304,28 @@ pub extern "C" fn fub_face(id: u32) -> i32 {
     .unwrap_or(FAILED)
 }
 
+/// I byte dell'immagine con la chiave in ingresso (UTF-8): vedi
+/// [`Docs::media`].
+///
+/// # Safety
+///
+/// Come [`fub_add_font`].
+#[no_mangle]
+pub unsafe extern "C" fn fub_media(handle: Handle, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione.
+    let key = unsafe { input(ptr, len) };
+    with_bridge(|b| {
+        let outcome = key
+            .and_then(|key| {
+                std::str::from_utf8(key)
+                    .map_err(|_| Failure::new("request", "the image key is not UTF-8"))
+            })
+            .and_then(|key| b.docs.media(handle, key));
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
 /// Chiude il documento; l'uscita è vuota.
 #[no_mangle]
 pub extern "C" fn fub_close(handle: Handle) -> i32 {

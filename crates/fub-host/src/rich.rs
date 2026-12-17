@@ -333,6 +333,67 @@ pub(crate) fn open_package(
     }
 }
 
+/// I byte del carattere installato nel sistema di `family` nello stile
+/// chiesto, per l'editor dei documenti (`fub_format_rich::assets`); `None`
+/// quando non c'è. Il catalogo delle cartelle dei caratteri è uno per
+/// processo e si costruisce alla prima richiesta. Un nome che non si cerca è
+/// `BadArgs`. Senza la feature non c'è nessun carattere.
+pub(crate) fn system_font(
+    family: &str,
+    bold: bool,
+    italic: bool,
+) -> Result<Option<Vec<u8>>, PluginError> {
+    #[cfg(feature = "rich")]
+    {
+        use fub_format_rich::assets::{SystemFonts, FAMILY_MAX_CHARS};
+        static FONTS: std::sync::OnceLock<SystemFonts> = std::sync::OnceLock::new();
+        FONTS
+            .get_or_init(SystemFonts::new)
+            .font(family, bold, italic)
+            .map_err(|_| {
+                let shown: String = family.chars().take(FAMILY_MAX_CHARS).collect();
+                PluginError::BadArgs(Text::message(
+                    "host.document.bad_font_family",
+                    vec![
+                        Arg::text("value", shown),
+                        Arg::int("max", FAMILY_MAX_CHARS as i64),
+                    ],
+                ))
+            })
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = (family, bold, italic);
+        Ok(None)
+    }
+}
+
+/// La resa in PNG di un'immagine TIFF, EMF o WMF di un documento, che la
+/// WebView non decodifica (`fub_format_rich::assets::rendition`); `None`
+/// quando non ce n'è una: non è uno di quei formati, non si legge, passa il
+/// tempo o i byte passano il tetto. Le rese sono una per volta e si ricordano
+/// per impronta del contenuto, in un registro per processo. Senza la feature
+/// non c'è nessuna resa.
+pub(crate) fn image_rendition(bytes: &[u8]) -> Option<Vec<u8>> {
+    #[cfg(feature = "rich")]
+    {
+        use fub_format_rich::assets::rendition::Renditions;
+        static RENDITIONS: std::sync::OnceLock<Renditions> = std::sync::OnceLock::new();
+        match RENDITIONS.get_or_init(Renditions::new).render(bytes) {
+            Ok(png) => Some(png.as_ref().clone()),
+            Err(why) => {
+                tracing::debug!(target: "fub_host::rich", %why, "nessuna resa dell'immagine");
+                None
+            }
+        }
+    }
+    #[cfg(not(feature = "rich"))]
+    {
+        let _ = bytes;
+        None
+    }
+}
+
 /// I byte del pacchetto di `doc`: `None` quando sono quelli del file (un
 /// `.docx`), la conversione per gli altri formati. Nessuna prova si ricorda.
 pub(crate) fn package_bytes(

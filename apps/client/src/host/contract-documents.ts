@@ -68,7 +68,8 @@ export interface DocumentPackagePort {
 
 export interface DocumentAssetPort {
   readFont(family: string, bold: boolean, italic: boolean): Promise<Uint8Array | null>;
-  readRendition(id: string, open: string, part: string, vault?: string): Promise<Uint8Array | null>;
+  /** Il PNG di un'immagine TIFF, EMF o WMF del documento (i suoi byte), o `null`. */
+  readRendition(image: Uint8Array): Promise<Uint8Array | null>;
 }
 
 const FORMATS: ReadonlySet<string> = new Set(["docx", "odt", "rtf", "doc"]);

@@ -13,7 +13,7 @@ const text = (s: string): Uint8Array => new TextEncoder().encode(s);
 /** Aspetta che le promesse in corso si chiudano. */
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-function setup(parts: Record<string, Uint8Array | null | Error>, rendition?: (part: string) => Promise<Uint8Array | null>) {
+function setup(parts: Record<string, Uint8Array | null | Error>, rendition?: (image: Uint8Array) => Promise<Uint8Array | null>) {
   const onReady = vi.fn();
   const closed: string[] = [];
   const bytes = vi.fn(async (part: string) => {
@@ -76,7 +76,8 @@ describe("le immagini delle pagine (T19)", () => {
     const some = setup({ "a.emf": emf() }, rendition);
     some.images.get("a.emf");
     await settled();
-    expect(rendition).toHaveBeenCalledWith("a.emf");
+    // All'host vanno i byte dell'immagine, non il nome della parte.
+    expect(rendition).toHaveBeenCalledWith(emf());
     expect(some.decode).toHaveBeenCalledWith(PNG, "png");
     expect(some.images.get("a.emf")).toMatchObject({ kind: "ready" });
 

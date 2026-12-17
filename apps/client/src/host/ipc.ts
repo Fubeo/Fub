@@ -77,10 +77,12 @@ import type {
 } from "./contract";
 import { openViewer, ReuseSupport, saveViewer, writeResource } from "../editors/media/transport";
 import { readCraftPreview, type CraftPreview, type CraftPreviewSize } from "./craft";
-import type { DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
+import type { DocumentAssetPort, DocumentPackagePort, DocumentWriteHeader } from "./contract-documents";
 import {
   readDocumentDraftPackage,
+  readDocumentFont,
   readDocumentPackage,
+  readDocumentRendition,
   saveDocumentDraft,
   writeDocumentPackage,
 } from "./document-package-transport";
@@ -268,6 +270,13 @@ export const api = {
   // `DocumentPackageFailure`.
   readPackage: (id: string, open: string, vault?: string) => readDocumentPackage(mediaInvoke, id, open, vault),
   writePackage: (header: DocumentWriteHeader, bytes: Uint8Array) => writeDocumentPackage(mediaInvoke, header, bytes),
+  // I caratteri installati nel sistema per l'editor dei documenti: i byte
+  // del file della famiglia nello stile chiesto, `null` se il sistema non
+  // l'ha. L'host cerca per nome, mai per percorso.
+  readFont: (family: string, bold: boolean, italic: boolean) => readDocumentFont(mediaInvoke, family, bold, italic),
+  // Le immagini TIFF, EMF e WMF dei documenti, che la WebView non decodifica:
+  // l'host le rende in PNG (`null` quando non c'è resa).
+  readRendition: (image: Uint8Array) => readDocumentRendition(mediaInvoke, image),
   // La bozza del pacchetto (il buffer di crash dell'editor dei documenti):
   // i byte interi, partiti dalla revisione `base`; la lettura dà l'ultima,
   // anche una dell'editor di prima convertita, o `null`.
@@ -735,6 +744,8 @@ const packagePort: DocumentPackagePort = {
   readDraftPackage: api.readDraftPackage,
 };
 void packagePort;
+const assetPort: DocumentAssetPort = api;
+void assetPort;
 
 /// Il canale eventi del kernel. Il ritorno è la disiscrizione.
 ///

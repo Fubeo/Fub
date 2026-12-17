@@ -113,7 +113,7 @@ export function createDocImages(options: DocImagesOptions): DocImages {
     if (bytes === null || bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return null;
     const format = sniffImage(bytes);
     if (format === "tiff" || format === "emf" || format === "wmf") {
-      const png = await rendition(part);
+      const png = await rendition(bytes);
       return png === null || sniffImage(png) !== "png" ? null : decode(png, "png");
     }
     return format === "unknown" ? null : decode(bytes, format);

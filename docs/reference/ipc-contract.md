@@ -356,7 +356,7 @@ l'id, il titolo e la descrizione del comando.
 
 Un documento di un formato di `fub-format-rich` (`docx`, `odt`, `rtf` e `doc`
 per `.doc` e `.dot`; feature `rich` di `fub-host`) passa dalle porte dei
-documenti come proiezione ([come pacchetto](document-package.md#comandi)):
+documenti come proiezione ([pacchetto, caratteri, rese](document-package.md#comandi)):
 
 - `read_document` restituisce in `text` la **proiezione** del file: JSON
   chiuso e versionato (`"format": "fub-rich"`, `"version": 4`,

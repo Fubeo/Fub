@@ -1,7 +1,9 @@
 // Il pacchetto dei documenti sull'IPC dell'host (ADR 0255): i comandi
-// `read_document_package`, `write_document_package` e quelli della bozza
-// (`save_document_draft`, `read_document_draft_package`), con la `invoke`
-// nativa iniettata da `host/ipc.ts`, l'unico modulo che importa Tauri.
+// `read_document_package`, `write_document_package`, quelli della bozza
+// (`save_document_draft`, `read_document_draft_package`), `read_document_font`
+// per i caratteri del sistema e `read_document_rendition` per le immagini che
+// la WebView non legge, con la `invoke` nativa iniettata da `host/ipc.ts`,
+// l'unico modulo che importa Tauri.
 
 import type { TauriInvoke } from "../editors/media/transport";
 import type { DocumentSource } from "./contract-commands";
@@ -69,6 +71,29 @@ export async function writeDocumentPackage(
   } catch (error) {
     throw packageFailure(error);
   }
+}
+
+/// I byte del carattere installato nel sistema per `family` nello stile
+/// chiesto, o `null` quando il sistema non l'ha: l'host risponde col corpo
+/// vuoto. Un nome che l'host rifiuta (vuoto, con caratteri di controllo,
+/// troppo lungo) resta il suo `PluginError`.
+export async function readDocumentFont(
+  invoke: TauriInvoke,
+  family: string,
+  bold: boolean,
+  italic: boolean,
+): Promise<Uint8Array | null> {
+  const bytes = await invoke<ArrayBuffer>("read_document_font", { family, bold, italic });
+  return bytes.byteLength > 0 ? new Uint8Array(bytes) : null;
+}
+
+/// Il PNG di un'immagine del documento che la WebView non decodifica (un
+/// TIFF, un EMF o un WMF): i byte dell'immagine vanno all'host come corpo
+/// binario, e `null` quando l'host risponde vuoto (non c'è resa). Un'immagine
+/// oltre il tetto resta il `PluginError` dell'host.
+export async function readDocumentRendition(invoke: TauriInvoke, image: Uint8Array): Promise<Uint8Array | null> {
+  const bytes = await invoke<ArrayBuffer>("read_document_rendition", image);
+  return bytes.byteLength > 0 ? new Uint8Array(bytes) : null;
 }
 
 /// Scrive la bozza del pacchetto di `id`, partito dalla revisione `base`: i

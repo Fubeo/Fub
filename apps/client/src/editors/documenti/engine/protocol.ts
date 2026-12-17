@@ -101,6 +101,7 @@ export type DocWorkerRequest =
   | { readonly type: "relayout"; readonly docId: number }
   /** I byte della faccia `fi` di una lista, per il `FontFace` della finestra. */
   | { readonly type: "face"; readonly faceId: number }
+  | { readonly type: "media"; readonly docId: number; readonly key: string }
   | { readonly type: "close"; readonly docId: number };
 
 /**
@@ -133,6 +134,7 @@ export type DocWorkerResult =
       readonly revision: number;
     }
   | { readonly type: "face"; readonly bytes: Uint8Array }
+  | { readonly type: "media"; readonly bytes: Uint8Array }
   | { readonly type: "close"; readonly closed: true };
 
 /** Una chiamata della finestra: `id` lega la risposta alla domanda. */

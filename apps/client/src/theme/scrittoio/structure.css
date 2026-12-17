@@ -3113,6 +3113,13 @@ body[data-context-menu] > .toast-stack {
   min-width: 0;
 }
 
+/* Il riquadro che tiene l'editor dei documenti è il suo blocco di
+   contenimento, come il foglio del prototipo: `.dx` lo riempie e la sua
+   larghezza è quella del riquadro (lo scorrimento stretto, `@container dxw`). */
+.pane-editor:has(> .dx) {
+  position: relative;
+}
+
 .dx {
   position: absolute;
   inset: 0;

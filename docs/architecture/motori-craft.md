@@ -239,13 +239,16 @@ flowchart LR
 
 Il motore del client: `fub-docx-wasm`, il [ponte](documenti-nel-client.md) che
 il worker dei documenti istanzia, con il motore, l'impaginazione e i caratteri
-di WordCraft.
+di WordCraft. Dall'host, `fub-format-rich` prende il lettore dei metafile e le
+regole di disegno dell'impaginazione per le rese in PNG delle immagini TIFF,
+EMF e WMF che la pagina dell'editor non decodifica.
 
 ```mermaid
 flowchart LR
     %% @grafo-dipendenze
 
     clx_fub_docx_wasm["fub-docx-wasm"]
+    clx_fub_format_rich["fub-format-rich"]
     clx_wordcraft_doc["wordcraft-doc"]
     clx_wordcraft_docbin["wordcraft-docbin"]
     clx_wordcraft_docx["wordcraft-docx"]
@@ -267,6 +270,8 @@ flowchart LR
     clx_fub_docx_wasm --> clx_wordcraft_engine
     clx_fub_docx_wasm --> clx_wordcraft_fonts
     clx_fub_docx_wasm --> clx_wordcraft_layout
+    clx_fub_format_rich --> cl_metafile
+    clx_fub_format_rich --> clx_wordcraft_layout
     clx_wordcraft_engine --> cl_codepage
     clx_wordcraft_engine --> cl_metafile
     clx_wordcraft_engine --> cl_mime

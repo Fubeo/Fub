@@ -237,6 +237,11 @@ wordcraft-docbin = { path = "vendor/wordcraft/crates/docbin", version = "0.21.0"
 wordcraft-engine = { path = "vendor/wordcraft/crates/engine", version = "0.21.0", default-features = false }
 wordcraft-layout = { path = "vendor/wordcraft/crates/layout", version = "0.21.0", default-features = false }
 wordcraft-fonts = { path = "vendor/wordcraft/crates/fonts", version = "0.21.0", default-features = false }
+# Il lettore dei metafile EMF e WMF di craft-libs, quello che WordCraft usa già,
+# per le rese delle immagini dei documenti (`fub_format_rich::assets::rendition`):
+# entra col nome di WordCraft, come il correttore, perché soltanto gli adattatori
+# di WordCraft lo nominano (`.github/scripts/check-engine-boundary.mjs`).
+wordcraft-metafile = { package = "craft-metafile", path = "vendor/craft-libs/crates/metafile", version = "0.1.0" }
 # Il modello del foglio di calcolo, le formule, il calcolo, i formati numerici
 # e il codec XLSX di GridCraft, vendorizzati (vendor/gridcraft/UPSTREAM.md).
 gridcraft-core = { path = "vendor/gridcraft/crates/core", version = "0.11.1" }
@@ -271,6 +276,11 @@ cfb = "0.15"
 # Anche dei disegni di `fub-features`: l'impronta dei PDF annotati e dei caratteri.
 sha2 = "0.11"
 image = { version = "0.25.10", default-features = false }
+kurbo = "0.13"
+# Il rasterizzatore che `resvg` porta già, alla stessa versione, per le rese
+# delle immagini dei documenti: senza i default (niente altro che lo std, le
+# istruzioni SIMD e l'encoder del PNG).
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd", "png-format"] }
 # Il rasterizzatore dei disegni. Lo prendono due crate: `fub-features`, per
 # l'export (dietro `draw`), e `fub-testkit`, per l'oracolo a pixel dei test
 # (dietro `pixel`). Senza i default, che sono `system-fonts` e `memmap-fonts`:

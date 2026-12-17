@@ -5,7 +5,9 @@ import { DOCUMENT_WRITE_HEADER, DocumentPackageFailure, type PackageMeta } from 
 import {
   draftFrame,
   readDocumentDraftPackage,
+  readDocumentFont,
   readDocumentPackage,
+  readDocumentRendition,
   saveDocumentDraft,
   writeDocumentPackage,
 } from "./document-package-transport";
@@ -147,6 +149,45 @@ describe("writeDocumentPackage", () => {
     const error = await failure(writeDocumentPackage(invoke, { id: "a.docx", base: "uno", create: false }, new Uint8Array()));
     expect((error as DocumentPackageFailure).detail).toEqual({ kind: "unreadable_package" });
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("readDocumentFont", () => {
+  it("dà i byte del carattere, e null quando l'host risponde vuoto", async () => {
+    const { invoke, calls } = scripted({
+      read_document_font: [new Uint8Array([1, 2, 3]).buffer, new ArrayBuffer(0)],
+    });
+    expect(Array.from((await readDocumentFont(invoke, "Calibri", true, false)) ?? [])).toEqual([1, 2, 3]);
+    expect(await readDocumentFont(invoke, "Cambria", false, true)).toBeNull();
+    expect(calls.map((call) => call.args)).toEqual([
+      { family: "Calibri", bold: true, italic: false },
+      { family: "Cambria", bold: false, italic: true },
+    ]);
+  });
+
+  it("un nome rifiutato dall'host resta il suo errore", async () => {
+    const refused = { kind: "bad_args", message: "nome" };
+    const { invoke } = scripted({ read_document_font: [{ reject: refused }] });
+    await expect(readDocumentFont(invoke, "", false, false)).rejects.toBe(refused);
+  });
+});
+
+describe("readDocumentRendition", () => {
+  it("manda i byte dell'immagine e dà il PNG, null quando l'host risponde vuoto", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const { invoke, calls } = scripted({
+      read_document_rendition: [png.buffer, new ArrayBuffer(0)],
+    });
+    const emf = new Uint8Array([1, 0, 0, 0]);
+    expect(Array.from((await readDocumentRendition(invoke, emf)) ?? [])).toEqual(Array.from(png));
+    expect(await readDocumentRendition(invoke, new Uint8Array([7]))).toBeNull();
+    expect(calls.map((call) => call.args)).toEqual([emf, new Uint8Array([7])]);
+  });
+
+  it("un'immagine rifiutata dall'host resta il suo errore", async () => {
+    const refused = { kind: "bad_args", message: "troppo grande" };
+    const { invoke } = scripted({ read_document_rendition: [{ reject: refused }] });
+    await expect(readDocumentRendition(invoke, new Uint8Array(1))).rejects.toBe(refused);
   });
 });
 
