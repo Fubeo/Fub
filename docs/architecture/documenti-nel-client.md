@@ -26,6 +26,11 @@ worker dei documenti (sotto); nessun editor monta ancora il worker.
   l'accento a parte) sta alla sua prima lettera, vuoto alle altre. Le
   lettere che il motore dà senza testo (il numero di un elenco, il trattino a
   fine riga, i puntini di una tabulazione) prendono il carattere dalla faccia.
+- Ogni voce di lettere porta il numero della sua faccia (`fi`), valido finché
+  vive il modulo che l'ha dato; `fub_face` ne dà i byte, come carattere a sé
+  anche quando la faccia sta in una raccolta (`.ttc`, `src/faces.rs`).
+  `fub_relayout` rifà l'impaginazione dopo nuovi caratteri e alza la
+  revisione.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
@@ -42,8 +47,9 @@ fub-docx-wasm`), e il test della guardia la legge.
 --rapido` quando cambiano il ponte, il motore o il worker) compila il modulo
 con la funzione del plugin del client e fallisce se importa qualcosa o se, compresso con
 brotli, supera il suo tetto. Poi lo fa lavorare, istanziato senza import: un
-carattere, un documento del corpus, la prima pagina, una parola scritta, il
-pacchetto e i pacchetti ostili del corpus, che devono dare un errore e mai una
+carattere, un documento del corpus, la prima pagina, i byte di una sua faccia,
+una nuova impaginazione, una parola scritta, il pacchetto e i pacchetti ostili
+del corpus, che devono dare un errore e mai una
 trappola. Stampa i tempi e la memoria.
 
 ## Il worker
@@ -99,7 +105,7 @@ Canvas2D, una voce dopo l'altra nell'ordine del ponte, come il prototipo
 suo posto, il pittore non misura e non riordina niente.
 
 - **Lettere** (`glyphs.ts`): un `fillText` per gruppo, col `FontFace` fatto
-  dagli stessi byte del motore (`fonts/faces.ts`). Un carattere che la
+  dagli stessi byte del motore (sotto, «I caratteri»). Un carattere che la
   finestra non ha ancora si scrive col nome della famiglia e il ripiego del
   sistema, senza aspettare. Grassetto e corsivo finti come il motore: un
   ripasso del contorno di 0,03 della misura e un'inclinazione di 0,21.
@@ -118,3 +124,28 @@ suo posto, il pittore non misura e non riordina niente.
   le più vecchie si lasciano. Una tela che perde il contesto si ridipinge
   quando torna.
 - La carta resta carta in ogni luce: i colori sono quelli del file.
+
+## I caratteri
+
+`apps/client/src/editors/documenti/fonts/` tiene allineati i caratteri del
+motore e quelli della finestra, perché le lettere cadano dove il motore le ha
+misurate.
+
+- **Le facce della pagina** (`broker.ts`, `faceName`): la prima volta che il
+  pittore incontra un numero di faccia lo chiede al worker, una volta sola, e
+  intanto scrive col ripiego; arrivati i byte, `faces.ts` ne fa un
+  `FontFace` e il pittore ridipinge, una volta per gruppo di facce. Vale per
+  ogni faccia: quelle dentro il documento (che il motore carica da solo
+  all'apertura), i gemelli, Source Sans 3 del modulo e quelle del sistema.
+- **Un `FontFace` per byte, peso e stile** (`faces.ts`): il nome viene
+  dall'impronta SHA-256 dei byte, così due numeri con gli stessi byte
+  dividono un `FontFace`; il peso registrato è quello della faccia, che per
+  un carattere variabile muove l'asse `wght` (gli altri assi restano quelli
+  di serie). Un worker nuovo dà numeri nuovi: quelli vecchi si dimenticano, i
+  `FontFace` restano.
+- **Le famiglie che mancano** (`fill`): per quelle che il worker elenca
+  (`fontsNeeded`) cerca il gemello metrico (`twins.ts`, tutti e quattro gli
+  stili), poi il sistema (`system.ts`, per ora nessuno), ognuno con 10
+  secondi al più; manda i byte al motore (`addFont`) e chiede una sola nuova
+  impaginazione. Un carattere che l'impaginazione mostra già col suo gemello
+  non la rifà. Una faccia oltre 64 MiB resta al ripiego.

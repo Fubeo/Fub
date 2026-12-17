@@ -57,7 +57,9 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
     fub_caret: answer("fub_caret", { caret: null, sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
     fub_page_size: answer("fub_page_size", { w: 595.3, h: 841.9 }),
     fub_serialize: answer("fub_serialize", new Uint8Array([0x50, 0x4b, 3, 4])),
-    fub_fonts_needed: answer("fub_fonts_needed", { fonts: [{ font: "Calibri", shown_as: "Carlito", metric_compatible: true }] }),
+    fub_fonts_needed: answer("fub_fonts_needed", { fonts: [{ font: "Calibri", shown_as: ["Carlito"], metric_compatible: true }] }),
+    fub_relayout: answer("fub_relayout", { pages: 3, dirty: [1, 2], revision: "4" }),
+    fub_face: answer("fub_face", new Uint8Array([0, 1, 0, 0, 9])),
     fub_close: answer("fub_close", new Uint8Array()),
     fub_out_ptr: () => out.ptr,
     fub_out_len: () => out.len,
@@ -97,7 +99,17 @@ describe("il cuore del worker", () => {
     expect(page.reply).toMatchObject({ ok: true, result: { type: "display", page: 0, revision: 1 } });
 
     const fonts = await core(call({ type: "fontsNeeded", docId: 7 }));
-    expect(fonts.reply).toMatchObject({ ok: true, result: { fonts: [{ font: "Calibri", shownAs: "Carlito", metricCompatible: true }] } });
+    expect(fonts.reply).toMatchObject({ ok: true, result: { fonts: [{ font: "Calibri", shownAs: ["Carlito"], metricCompatible: true }] } });
+
+    // Dopo nuovi caratteri: la revisione del ponte vale per le pagine dopo.
+    const relaid = await core(call({ type: "relayout", docId: 7 }));
+    expect(relaid.reply).toMatchObject({ ok: true, result: { type: "relayout", pageCount: 3, dirtyPages: [1, 2], revision: 4 } });
+    const after = await core(call({ type: "display", docId: 7, page: 0 }));
+    expect(after.reply).toMatchObject({ ok: true, result: { revision: 4 } });
+
+    const face = await core(call({ type: "face", faceId: 3 }));
+    expect(face.reply).toMatchObject({ ok: true, result: { type: "face", bytes: new Uint8Array([0, 1, 0, 0, 9]) } });
+    expect(face.transfer).toHaveLength(1);
 
     const saved = await core(call({ type: "serialize", docId: 7 }));
     expect(saved.reply).toMatchObject({ ok: true, result: { type: "serialize", elapsedMs: 5 } });
@@ -120,6 +132,9 @@ describe("il cuore del worker", () => {
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, revision: 3 }) }],
       [{ type: "hit", docId: 1, page: 0, x: 1, y: 1 }, { fub_hit: () => ({ pos: { story: "altro", path: [], off: 0 } }) }],
       [{ type: "close", docId: 1 }, { fub_close: () => ({ error: { code: "sconosciuto", message: "?" } }) }],
+      // Il sostituto è una lista: il motore dà anche le famiglie di ripiego.
+      [{ type: "fontsNeeded", docId: 1 }, { fub_fonts_needed: () => ({ fonts: [{ font: "Calibri", shown_as: "Carlito", metric_compatible: true }] }) }],
+      [{ type: "relayout", docId: 1 }, { fub_relayout: () => ({ pages: 1, dirty: [], revision: 2 }) }],
     ];
     for (const [request, answers] of cases) {
       const { bridge } = fakeBridge(answers);

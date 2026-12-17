@@ -57,6 +57,12 @@ export interface DocCommandOutcome {
   readonly revision: number;
 }
 
+export interface DocRelayout {
+  readonly pageCount: number;
+  readonly dirtyPages: readonly number[];
+  readonly revision: number;
+}
+
 export interface DocPageList {
   readonly page: number;
   readonly revision: number;
@@ -75,6 +81,14 @@ export interface DocWorkerClient {
   caret(docId: number): Promise<{ readonly caret: DocCaret | null; readonly selection: DocSelection }>;
   serialize(docId: number): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }>;
   fontsNeeded(docId: number): Promise<readonly DocFontNeed[]>;
+  /** Rifà l'impaginazione dopo `addFont`: le pagine, quelle cambiate e la revisione nuova. */
+  relayout(docId: number): Promise<DocRelayout>;
+  /**
+   * I byte della faccia `faceId` di una lista data dal worker `generation`
+   * (`generation()` quando la lista è arrivata). Le facce sono del worker che
+   * le ha nominate: se è caduto, risponde `trap` senza chiederle al nuovo.
+   */
+  face(faceId: number, generation: number): Promise<Uint8Array>;
   close(docId: number): Promise<void>;
   /** Quanti worker sono partiti: cresce a ogni riavvio dopo una caduta. */
   readonly generation: () => number;
@@ -293,6 +307,18 @@ export function createDocWorkerClient(
     },
     fontsNeeded(docId) {
       return enqueue(docId, async (handle) => (await send({ type: "fontsNeeded", docId: handle }, "fontsNeeded")).fonts);
+    },
+    relayout(docId) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "relayout", docId: handle }, "relayout");
+        return { pageCount: r.pageCount, dirtyPages: r.dirtyPages, revision: r.revision };
+      });
+    },
+    async face(faceId, generation) {
+      if (port === null || generation !== gen) {
+        throw new DocWorkerCallError({ code: "trap", message: "the face belongs to a worker that stopped" });
+      }
+      return (await send({ type: "face", faceId }, "face")).bytes;
     },
     close(docId) {
       return enqueue(docId, async (handle) => {
