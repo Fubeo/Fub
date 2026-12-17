@@ -3616,3 +3616,13 @@ La più recente in cima: data · piano · decisione · perché.
   l'ultimo, la sessione salva e chiude il motore. Tornando, il documento si
   riapre dal file salvato. Parcheggiare voleva tenere vivo un worker per
   scheda nascosta.
+- **Il giro col motore vero non prova i byte delle parti non toccate**
+  (2026-12-17, T21b, piano contro codice). Il «Fatto quando» di T21 voleva,
+  col finto host che tiene i byte, le parti non toccate uguali byte per byte.
+  Il motore riscrive quasi ogni parte XML e aggiunge tabella dei caratteri,
+  tema e id dei commenti (come già visto in T13): a tenerle uguali è
+  l'innesto dell'host alla scrittura (`save_package`, T14), che il finto host
+  non fa. La prova del client (`sessione.motore.test.ts`) controlla il cambio
+  dopo la riapertura, il numero di pagine, nessuna parte persa e l'immagine
+  identica; l'innesto del pacchetto scritto da WordCraft resta provato in
+  `crates/fub-format-rich/tests/`.
