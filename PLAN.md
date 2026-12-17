@@ -756,7 +756,7 @@ Dal prototipo: nessun pezzo.
 Casi limite: un `attende` su un piano chiuso senza unire (si chiede all'orchestratore, non si toglie); una pagina di `docs/` che col rimando supera il tetto (si sposta una sezione); un tetto che il comando vuole alzare (vuol dire che un file è cresciuto: è un difetto del task che l'ha fatto crescere).
 Fatto quando: nessun `attende` né `DA_COPRIRE` resta su un piano che è in `main`; i tetti sono rifatti col comando; `docs/` descrive il disegno nella cornice; la misura è scritta; `scripts/check.sh` intero, `npm run bench:conformita` e `npm run bench:animazioni` sono verdi.
 Prova: scripts/check.sh --rapido
-Stato: [~] PR «chiusura dei disegni» (ramo `chore/disegno-chiusura`, 2026-12-15), aspetta la PR dei rossi a caso; inventario del 2026-12-14: Tutte le attività di chiusura: mappe `disegno-cornice-*`, `escluso` in `mappa-disegno-completo.mjs`, `visual-bench.md`, pulizia docs, misura fluidità, riallineamento 2 tetti CSS.
+Stato: [x] fatto — in `main` con #721
 
 ## T21 · L'animazione della scelta nel radiale
 
