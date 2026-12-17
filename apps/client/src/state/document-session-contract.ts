@@ -1,7 +1,7 @@
 // Il contratto di `DocumentSession`: le porte verso l'host e verso le
 // superfici, e gli esiti che la sessione e la collezione restituiscono. Solo
 // tipi; `document-session.ts` li riesporta per chi li importa da lì.
-import type { CommandOutcome, DocumentSource, WriteBase } from "../host/contract";
+import type { CommandOutcome, DocumentSource, Origin, WriteBase } from "../host/contract";
 import type { SourceKind } from "../host/enums.generated";
 import type { Outcome, SaveState } from "./saving";
 import type { TextOperation } from "../editors/core/text-operation";
@@ -200,3 +200,29 @@ export type DocumentSessionEvent =
   /// sotto il testo non salvato c'è di nuovo (`id` è la nota di quella bozza).
   | { kind: "draft-restored"; id: string }
   | { kind: "deletion-changed"; id: string; pending: boolean };
+
+/// Le sessioni dei documenti che si salvano a pacchetto, non a testo (l'editor
+/// nuovo dei documenti, `document-session-package.ts`). La collezione le
+/// interroga accanto alle sue (`attachPackages`): la shell legge sporco, stato
+/// del salvataggio, chiusura, eco, conflitto e rimozione da un posto solo, e
+/// gli eventi arrivano agli stessi ascoltatori. `null` dove `id` non è suo.
+export interface PackageCompanion {
+  connect(emit: (event: DocumentSessionEvent) => void): void;
+  has(id: string): boolean;
+  isDirty(id: string): boolean;
+  dirtyIds(): string[];
+  saveState(id: string): SaveState | null;
+  saveStates(): (SaveState | null)[];
+  /** Salva `id`; `true` se resta sporco. */
+  flush(id: string): Promise<boolean>;
+  /** Salva tutto; i documenti ancora sporchi. */
+  flushAll(): Promise<string[]>;
+  /** Salva e mette in bozza; i documenti senza nessuna copia. */
+  flushBeforeClose(): Promise<string[]>;
+  handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null;
+  resolveConflict(id: string, choice: ConflictChoice): Promise<ConflictResolutionResult> | null;
+  rename(from: string, to: string): void;
+  removed(id: string): ExternalRemovalResult | null;
+  /** Chiude tutto; i documenti che erano sporchi. */
+  closeAll(): string[];
+}

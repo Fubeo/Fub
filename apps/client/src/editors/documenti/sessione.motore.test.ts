@@ -1,0 +1,161 @@
+// La sessione del pacchetto col motore vero (piano dell'editor Word, T21b): la
+// lettera del banco si apre, si scrive, si salva sul file e si riapre dai byte
+// salvati. Il worker gira nello stesso processo, col modulo compilato dal
+// plugin (`build/docx-wasm.mjs`): questo file gira solo con `FUB_DOCX_WASM=1`,
+// come `engine/worker-core.motore.test.ts`.
+
+import { loadDocxWasm } from "virtual:fub-docx-wasm";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { ReadPackage } from "../../host/contract-documents";
+import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
+import { readDirectory, type ZipEntry } from "../../ui/zip-parts";
+import type { PageDisplay } from "./engine/display";
+import type { DocWorkerPort, DocWorkerReply } from "./engine/protocol";
+import { DocEngine } from "./engine/shared";
+import { asDocxExports, createDocWorkerCore } from "./engine/worker-core";
+import { createDocFontRegistry, type FontFaceLike } from "./fonts/faces";
+
+/// I moduli di Node, importati col nome calcolato: il client non ha i tipi di
+/// Node (come in `engine/worker-core.motore.test.ts`).
+interface NodeModules {
+  readonly fs: { readFileSync(path: string): Uint8Array };
+  readonly url: { fileURLToPath(url: string): string };
+}
+
+let lettera: Uint8Array;
+let module: WebAssembly.Module;
+
+beforeAll(async () => {
+  const prefix = "node:";
+  const fs = (await import(/* @vite-ignore */ `${prefix}fs`)) as NodeModules["fs"];
+  const url = (await import(/* @vite-ignore */ `${prefix}url`)) as NodeModules["url"];
+  const root = url.fileURLToPath(import.meta.url).replace(/[\\/]apps[\\/]client[\\/]src[\\/].*$/, "");
+  lettera = new Uint8Array(fs.readFileSync(`${root}/crates/fub-format-rich/tests/corpus/banco/lettera.docx`));
+  module = await WebAssembly.compile(await loadDocxWasm());
+});
+
+/// Un worker nello stesso processo: il cuore vero, le risposte in ordine.
+function inProcessWorker(): DocWorkerPort {
+  const core = createDocWorkerCore({
+    instantiate: async () => asDocxExports((await WebAssembly.instantiate(module, {})).exports),
+  });
+  const handlers = new Set<(reply: DocWorkerReply) => void>();
+  let chain = Promise.resolve();
+  return {
+    post(envelope) {
+      chain = chain.then(async () => {
+        const { reply } = await core(envelope);
+        for (const handler of [...handlers]) handler(reply);
+      });
+    },
+    onMessage(handler) {
+      handlers.add(handler);
+      return () => handlers.delete(handler);
+    },
+    onError: () => () => {},
+    terminate() {},
+  };
+}
+
+function registry() {
+  const createFace = (name: string): FontFaceLike => {
+    const face: FontFaceLike = { family: name, load: async () => face };
+    return face;
+  };
+  return createDocFontRegistry({ createFace, fontSet: null, digest: async (b) => [...b].join(".") });
+}
+
+const META = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
+
+/// Le sessioni sopra un host finto che tiene il file in memoria.
+function host() {
+  const file = { bytes: lettera, revision: 1, writes: 0 };
+  const port: PackageSessionPort = {
+    readPackage: async () => ({ meta: META, bytes: file.bytes, revision: String(file.revision) }),
+    writePackage: async (header, bytes) => {
+      expect(header.base).toBe(String(file.revision));
+      file.bytes = new Uint8Array(bytes);
+      file.revision += 1;
+      file.writes += 1;
+      return { revision: String(file.revision) };
+    },
+    saveDraft: async () => {},
+    readDraftPackage: async () => null,
+    discardDraft: async () => {},
+    documentClosed: async () => {},
+  };
+  const sessions = new PackageSessions<DocEngine>({
+    port,
+    vault: () => null,
+    engine: ({ crashed }) => new DocEngine({
+      port: inProcessWorker,
+      crashed,
+      fonts: { twins: async () => [], registry: registry() },
+      system: async () => [],
+    }),
+  });
+  return { sessions, file };
+}
+
+/** Il testo di una pagina: le lettere della lista, nell'ordine in cui le dà il ponte. */
+function textOf(list: PageDisplay): string {
+  let text = "";
+  const walk = (items: PageDisplay["d"]): void => {
+    for (const item of items) {
+      if (item.k === "g") for (const [, , cluster] of item.cl) text += cluster;
+      else if (item.k === "t" || item.k === "x") walk(item.d);
+    }
+  };
+  walk(list.d);
+  return text;
+}
+
+async function parts(bytes: Uint8Array): Promise<Map<string, ZipEntry>> {
+  const entries = await readDirectory(new Blob([new Uint8Array(bytes)]));
+  return new Map(entries.map((entry) => [entry.name, entry]));
+}
+
+describe("la sessione del pacchetto col motore vero", () => {
+  it("scrive nella lettera, salva, e la riapre con le parole nuove e le parti intatte", async () => {
+    const { sessions, file } = host();
+    const id = "Lettere/Lettera.docx";
+    const lease = sessions.acquire(id);
+    await lease.ready;
+    const engine = lease.engine;
+    const pages = engine.pageCount;
+    expect(pages).toBeGreaterThanOrEqual(2);
+
+    await engine.cmd(null, "caret.docStart");
+    const typed = await engine.cmd(null, "text.insert", { text: "ciao " });
+    expect(typed.changed).toBe(true);
+    lease.edited("pane:1");
+    expect(sessions.isDirty(id)).toBe(true);
+
+    // Il salvataggio passa dal motore al file sulla base letta.
+    expect(await sessions.flush(id)).toBe(false);
+    expect(file.writes).toBe(1);
+    expect(sessions.isDirty(id)).toBe(false);
+    expect(sessions.saveState(id)?.result).not.toBe("fallito");
+    lease.release();
+    expect(sessions.has(id)).toBe(false);
+
+    // Riaperto dai byte salvati, con un motore nuovo.
+    const again = sessions.acquire(id);
+    await again.ready;
+    expect(again.engine.pageCount).toBe(pages);
+    const first = await again.engine.client.display(again.engine.docId!, 0);
+    expect(textOf(first.list)).toContain("ciao Verona, 20 novembre 2026");
+    again.release();
+    expect(file.writes).toBe(1);
+
+    // Le parti che la scrittura non tocca restano byte per byte quelle di prima.
+    const before = await parts(lettera);
+    const after = await parts(file.bytes);
+    expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
+    const changed = [...before].filter(([name, entry]) => after.get(name)?.crc !== entry.crc).map(([name]) => name);
+    expect(changed).toContain("word/document.xml");
+    for (const kept of ["word/media/barche.png", "word/styles.xml", "word/numbering.xml", "word/footnotes.xml", "word/comments.xml", "word/header1.xml", "word/footer1.xml"]) {
+      expect(changed, kept).not.toContain(kept);
+    }
+  });
+});

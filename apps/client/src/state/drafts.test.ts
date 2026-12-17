@@ -55,4 +55,11 @@ describe("che domanda fare su una bozza", () => {
     const newItem = draft({ doc: "b.md", at: 99, exists: false });
     expect(toRecover([old, newItem]).map((d) => d.doc)).toEqual(["b.md", "a.md"]);
   });
+
+  it("lascia alla sessione del pacchetto le bozze dei documenti", () => {
+    const pacchetto = draft({ doc: "Lettera.docx", exists: false, text: "fub-docx-pacchetto 1\nUEsDBA==" });
+    const nota = draft({ doc: "Pacchetto.md", exists: false, text: "fub-docx-pacchetto 1\nnon è un documento" });
+    const vecchia = draft({ doc: "Vecchia.docx", exists: false, text: "fub-docx-pacchetto, una parola" });
+    expect(toRecover([pacchetto, nota, vecchia]).map((d) => d.doc)).toEqual(["Pacchetto.md", "Vecchia.docx"]);
+  });
 });
