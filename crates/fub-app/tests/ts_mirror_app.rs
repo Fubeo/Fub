@@ -235,6 +235,7 @@ fn expected() -> Value {
                 format_id: Some("markdown".into()),
                 source_kind: SourceKind::Text,
                 text_kind: DocumentText::Source,
+                package: None,
             }),
             to_value(DocumentSource {
                 text: String::new(),
@@ -242,6 +243,25 @@ fn expected() -> Value {
                 format_id: Some("xlsx".into()),
                 source_kind: SourceKind::Bytes,
                 text_kind: DocumentText::GridJournal,
+                package: None,
+            }),
+            // Un documento di Word letto con `prefer: "package"`: il testo è
+            // vuoto, e i byte si leggono con `read_document_package`.
+            to_value(DocumentSource {
+                text: String::new(),
+                revision: "42".into(),
+                format_id: Some("docx".into()),
+                source_kind: SourceKind::Bytes,
+                text_kind: DocumentText::Package,
+                package: Some(fub_host::document_package::PackageMeta {
+                    v: 1,
+                    format: fub_host::document_package::PackageFormat::Docx,
+                    readonly: None,
+                    missing: vec!["revisions".into()],
+                    lang: Some("it-IT".into()),
+                    body_only: false,
+                    size: 2048,
+                }),
             }),
         ],
         // «Apri con» un'app Craft: una installata, una che Fub non ha

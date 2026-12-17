@@ -27,8 +27,13 @@ pub struct DocumentSource {
     pub format_id: Option<String>,
     pub source_kind: SourceKind,
     /// `grid_journal` per una cartella di Excel: il testo è il giornale delle
-    /// celle cambiate, e i byte si leggono soltanto dalla griglia.
+    /// celle cambiate, e i byte si leggono soltanto dalla griglia. `package`
+    /// per un documento di videoscrittura letto con `prefer: "package"`: il
+    /// testo è vuoto e i byte si leggono con `read_document_package`.
     pub text_kind: DocumentText,
+    /// I metadati del pacchetto, soltanto con `text_kind: "package"`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub package: Option<fub_host::document_package::PackageMeta>,
 }
 
 /// Il lavoro di un comando sui documenti fuori dal thread principale: aprire
@@ -38,10 +43,11 @@ pub struct DocumentSource {
 /// lettura superata la scarta la sessione. Le bozze restano sul thread
 /// principale: sono testo senza codec, e due bozze dello stesso documento
 /// devono arrivare nell'ordine in cui la shell le manda.
-pub(crate) async fn off_main<T, F>(app: AppHandle, work: F) -> Result<T, PluginError>
+pub(crate) async fn off_main<T, E, F>(app: AppHandle, work: F) -> Result<T, E>
 where
     T: Send + 'static,
-    F: FnOnce(&Host) -> Result<T, PluginError> + Send + 'static,
+    E: From<PluginError> + Send + 'static,
+    F: FnOnce(&Host) -> Result<T, E> + Send + 'static,
 {
     tauri::async_runtime::spawn_blocking(move || work(&app.state::<Host>()))
         .await
@@ -59,15 +65,30 @@ pub(crate) fn open_key(open: Option<&str>) -> Result<Option<OpenKey>, PluginErro
 /// proiezione e la stessa revisione, ma il documento non conta come aperto.
 /// Con `open`, la chiave di una sessione della shell, la revisione letta
 /// resta segnata sotto la chiave finché `document_closed` non la chiude.
+///
+/// `prefer: "package"` è la lettura dell'editor dei documenti (ADR 0255): un
+/// documento di videoscrittura risponde con `text_kind: "package"`, testo
+/// vuoto e i metadati del pacchetto, con le stesse prove d'apertura; ogni
+/// altro documento si legge come sempre. Un altro valore è `BadArgs`.
 #[tauri::command]
 pub(crate) async fn read_document(
     app: AppHandle,
     id: String,
     vault: Option<String>,
     open: Option<String>,
+    prefer: Option<String>,
 ) -> Result<DocumentSource, PluginError> {
     let id = doc_id(&id)?;
     let key = open_key(open.as_deref())?;
+    match prefer.as_deref() {
+        None => {}
+        Some("package") => return read_preferring_package(app, id, vault, key).await,
+        Some(other) => {
+            return Err(PluginError::BadArgs(
+                format!("read_document: `prefer` is `package` or absent, not `{other}`").into(),
+            ))
+        }
+    }
     off_main(app, move |host| {
         // Un documento che non si legge (un .docx vuoto o rotto) dice perché
         // con una chiave del core: la frase la risolve `for_the_shell`.
@@ -87,6 +108,52 @@ pub(crate) async fn read_document(
             format_id,
             source_kind,
             text_kind,
+            package: None,
+        })
+    })
+    .await
+}
+
+/// [`read_document`] con `prefer: "package"`.
+async fn read_preferring_package(
+    app: AppHandle,
+    id: fub_abi::model::DocId,
+    vault: Option<String>,
+    key: Option<OpenKey>,
+) -> Result<DocumentSource, PluginError> {
+    off_main(app, move |host| {
+        let read = host.read_document_preferring_package(vault.as_deref(), &id, key.as_ref());
+        let read = match read {
+            Ok(read) => read,
+            Err(error) => return for_the_shell(host, vault.as_deref(), Err(error)),
+        };
+        let (text, revision, format, package) = match read {
+            PackageRead::Package {
+                revision,
+                format,
+                meta,
+            } => (String::new(), revision, format, Some(meta)),
+            PackageRead::Source {
+                text,
+                revision,
+                format,
+            } => (text, revision, format, None),
+        };
+        let format_id = format.as_ref().map(|known| known.descriptor.id.clone());
+        let text_kind = match package {
+            Some(_) => DocumentText::Package,
+            None => document_text(format.as_ref()),
+        };
+        let source_kind = format
+            .map(|known| known.descriptor.source)
+            .unwrap_or(SourceKind::Text);
+        Ok(DocumentSource {
+            text,
+            revision: revision.0,
+            format_id,
+            source_kind,
+            text_kind,
+            package,
         })
     })
     .await

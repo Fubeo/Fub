@@ -130,14 +130,8 @@ import {
   withSerdeDefaults,
 } from "./fake-options";
 import { DEVELOPER_MODE_KEY, TRASH_VIEW, type ThemeFolderFake, folderDigest } from "./fake-themes";
-import {
-  copyOrganization,
-  moveFolder,
-  moveNote,
-  resolveAgainst,
-  resumableLeave,
-  wikiPageDoc,
-} from "./fake-vault";
+import { copyOrganization, moveFolder, moveNote, resolveAgainst, resumableLeave, wikiPageDoc } from "./fake-vault";
+import { createFakeDocumentPackageState, fakeDocumentPackageApi } from "./fake-document-package";
 import { moveInFake, renameInFake, type FakeMoveHost } from "./fake-move";
 import { DRAWING_TEMPLATES, blankDrawing, strumentoFinto, titled } from "./fake-drawing";
 
@@ -1560,6 +1554,8 @@ export function createFakeHost(options: Options = {}): FakeHost {
 
   const module: typeof import("./ipc") = {
     api: {
+      // Prima, così le porte del finto con lo stesso nome restano quelle (le bozze di testo).
+      ...fakeDocumentPackageApi(options.documentPackages ?? createFakeDocumentPackageState()),
       initialVault: () => gate("initialVault", [], Promise.resolve(options.initialVault === undefined ? root : options.initialVault)),
       appVersion: () => gate("appVersion", [], Promise.resolve(options.appVersion ?? "0.1.0")),
       sessionNotice: () =>

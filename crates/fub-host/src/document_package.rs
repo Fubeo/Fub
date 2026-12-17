@@ -119,6 +119,41 @@ pub enum DocumentPackageError {
     Exists,
 }
 
+/// L'esito sbagliato di un comando del pacchetto: un errore del contratto
+/// ([`DocumentPackageError`]) o uno dell'host (un vault chiuso, un file che
+/// non c'è più, un nome che non è un documento). Sul filo sono le due forme
+/// come sono, senza involucro: chi legge prova prima il contratto
+/// (`isDocumentPackageError`), poi l'errore dell'host. Si distinguono anche
+/// quando la specie ha lo stesso nome: il `conflict` del contratto porta
+/// `current`, quello dell'host `message`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum PackageFailure {
+    Package(DocumentPackageError),
+    Host(fub_abi::PluginError),
+}
+
+impl From<DocumentPackageError> for PackageFailure {
+    fn from(error: DocumentPackageError) -> Self {
+        Self::Package(error)
+    }
+}
+
+impl From<fub_abi::PluginError> for PackageFailure {
+    fn from(error: fub_abi::PluginError) -> Self {
+        Self::Host(error)
+    }
+}
+
+impl std::fmt::Display for PackageFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Package(error) => write!(f, "document package: {error:?}"),
+            Self::Host(error) => error.fmt(f),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,6 +174,21 @@ mod tests {
             DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"42","extra":1}"#).is_err()
         );
         assert!(DocumentWriteHeader::parse_json(r#"{"id":"  ","base":"42"}"#).is_err());
+    }
+
+    #[test]
+    fn a_failure_is_the_shape_it_wraps() {
+        let package = PackageFailure::from(DocumentPackageError::Conflict {
+            current: "7".into(),
+        });
+        assert_eq!(
+            serde_json::to_value(&package).unwrap(),
+            serde_json::json!({"kind": "conflict", "current": "7"})
+        );
+        let host = PackageFailure::from(fub_abi::PluginError::Conflict("changed".into()));
+        let value = serde_json::to_value(&host).unwrap();
+        assert_eq!(value["kind"], "conflict");
+        assert!(value.get("current").is_none(), "{value}");
     }
 
     #[test]

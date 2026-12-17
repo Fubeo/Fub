@@ -49,6 +49,8 @@ commands.allow = [
   "live_status",
   "live_stop",
   "write_document",
+  "read_document_package",
+  "write_document_package",
   "save_draft",
   "list_bundles",
   "resource_open",

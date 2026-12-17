@@ -54,6 +54,7 @@ import {
 import COMPONENTS_SCENARIO from "../__fixtures__/components-scenario.json";
 import type { ThemeFolderFake } from "./fake-themes";
 import type { FakeImportJob } from "./fake-import";
+import type { FakeDocumentPackageState } from "./fake-document-package";
 
 /// Le risposte dell'host vero per la pagina «Componenti», registrate da
 /// `crates/fub-app/tests/ts_mirror_app.rs` (`UPDATE_MIRROR=1`) su un vault
@@ -238,6 +239,9 @@ export interface DrawingFakeCopy {
 }
 
 export interface Options {
+  /// I pacchetti dei documenti di videoscrittura (ADR 0255), per l'editor dei
+  /// documenti: il loro stato in memoria. Senza, un vault di pacchetti vuoto.
+  documentPackages?: FakeDocumentPackageState;
   /// I file del vault: path → testo. Le cartelle si deducono dai path, come
   /// sul disco.
   file?: Record<string, string>;
