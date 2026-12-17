@@ -133,9 +133,9 @@ weighed most.
 - What is left: `docs/TODO.md`; findings and measurements in the PR body, or,
   for work that outlives a session, in an issue linked from its line, written
   as they come out; the maintainer's decisions in `docs/project/decisioni.md`,
-  their temporary choices and the questions still waiting for them in
-  `docs/project/scelte-temporanee.md` (a choice given «for now» or a question
-  asked gets its line there in the next PR); a plan's tasks in its `Stato:` lines; queue, approvals and the guard's facts
+  their temporary choices in `docs/project/scelte-temporanee.md` and the
+  questions still waiting for them in `docs/project/domande-aperte.md` (a
+  choice given «for now» or a question asked gets its line in the next PR); a plan's tasks in its `Stato:` lines; queue, approvals and the guard's facts
   in the tools' state (`fub stato`).
 - Telemetry (passive, collected hourly by the guard): read the day's report
   when it appears in the events (`fub telemetria rapporto`), and act on its

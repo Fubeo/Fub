@@ -1,9 +1,9 @@
 # Decisioni del manutentore
 
 Le scelte che il manutentore ha preso e che valgono ancora: una riga per
-scelta, con la scelta, il motivo e da quando vale. Le scelte temporanee e le
-domande ancora senza risposta stanno in
-[scelte-temporanee.md](scelte-temporanee.md):
+scelta, con la scelta, il motivo e da quando vale. Le scelte che valgono per ora
+stanno in [scelte-temporanee.md](scelte-temporanee.md), le domande ancora
+senza risposta in [domande-aperte.md](domande-aperte.md):
 quando il manutentore decide per sempre, la riga passa qui nella PR che
 applica la scelta.
 Una scelta superata si riscrive o si toglie; la storia resta in Git. Le

@@ -128,7 +128,7 @@ dalla penna alle tavole, dall'import all'export, fino ai disegni grandi.
 
 ## Vedere stato e direzione
 
-- [Da fare](TODO.md), tutto ciò che resta; le [decisioni del manutentore](project/decisioni.md); le sue [scelte temporanee e le domande aperte](project/scelte-temporanee.md); lo [stato del progetto](project/status.md): dove siamo, il rilascio, M5
+- [Da fare](TODO.md), tutto ciò che resta; le [decisioni del manutentore](project/decisioni.md); le sue [scelte temporanee](project/scelte-temporanee.md); le [domande aperte](project/domande-aperte.md) che aspettano lui; lo [stato del progetto](project/status.md): dove siamo, il rilascio, M5
 
 ## Capire le decisioni
 
