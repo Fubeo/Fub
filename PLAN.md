@@ -613,7 +613,7 @@ Dal prototipo: `PLAN-ui/src/docx-paint.js` (dxPaint, dxLineText, dxItemPaint, dx
 Casi limite: un carattere che non arriva mai (si dipinge col ripiego del motore, nessuna attesa infinita); zoom 10% e 500%; schermo con densità 1, 1,5, 2; una pagina più grande del tetto (più tasselli); immagine rotta (cornice); 2000 tratti d'inchiostro su una pagina (`MAX_INK_PER_PAGE`); il tema scuro (la carta resta carta: la notte la decide T28).
 Fatto quando: test del pittore con una tela finta (ogni elemento della lista va nella chiamata giusta, nell'ordine), del broker (ordine documento → gemello → sistema, una sola nuova impaginazione) e di `faces.ts`; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [~] in corso — il pittore (lettere, inchiostro, immagini, tasselli) nel ramo `feat/pittore-docx`; i caratteri (mediatore, sistema, byte delle facce) in un secondo ramo sopra T17 (Registro del 17/12)
+Stato: [~] in PR — il pittore (lettere, inchiostro, immagini, tasselli) nel ramo `feat/pittore-docx` (#771); i caratteri (mediatore, sistema, byte delle facce, `relayout`) nel ramo `feat/caratteri-docx` (#772), sopra il pittore
 
 ## T20 · I documenti di prova e il finto host del banco
 
