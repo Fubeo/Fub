@@ -22,14 +22,18 @@ disegno, o un avviso dice che non lo raggiunge. Un caricamento fallito si
 riprova al prossimo ingresso, e quando riesce l'avviso del guasto se ne va.
 La radice può avere un prefisso (`<s:svg xmlns:s="http://www.w3.org/2000/svg">`).
 Sotto il testo una riga
-dice se l'SVG non si legge («Riga N: motivo») con «Vai alla riga», e la
-riga sbagliata si accende nel testo e nel margine dei numeri. Se si torna al
-disegno con il testo rotto, il disegno resta all'ultima versione buona, spento,
+dice se l'SVG non si legge («Riga N: motivo»); quando il motivo dice la riga,
+«Vai alla riga» porta lì e la riga sbagliata si accende nel testo e nel margine
+dei numeri. Se si torna al disegno con il testo rotto e il disegno si leggeva
+prima, resta all'ultima versione buona, spento,
 con l'avviso «Il sorgente ha un errore alla riga N» e «Mostra», che riporta in
 Sorgente; editor e cronologia restano, e in Visualizzazione l'immagine e le sue
 misure sono quelle dell'ultima versione buona. Vale anche per un testo oltre i
 20 MiB, di cui il disegno legge solo la testa: se c'era un disegno buono, il
-testo si legge tutto e un errore più in là lo lascia al suo posto. Sul telefono il riquadro compatto non ha
+testo si legge tutto e un errore più in là lo lascia al suo posto. Un disegno
+che non si è mai letto in questa apertura non ha una versione buona da tenere:
+il riquadro dice che il file non si legge come disegno, e «Apri come sorgente»
+ne mostra il testo. Sul telefono il riquadro compatto non ha
 la Sorgente: c'è «Apri come sorgente».
 
 La cronologia è una sola, quella del disegno, come nel simulatore: in Sorgente
