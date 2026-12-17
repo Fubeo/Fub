@@ -46,7 +46,6 @@ FUB_REPO=$repo
 # FUB_LOG=/tmp/fub-strumenti
 # FUB_PATH=\$HOME/.cargo/bin:\$HOME/.local/opt/node/bin
 # FUB_MAX_PR=8
-# FUB_ISSUE_AREE=<numero dell'issue con le aree>
 # FUB_CLUSTER=<nome ssh del cluster>
 # FUB_CLUSTER_CLONE=<clone sul cluster, es. ~/fub-cluster/Fub-release>
 # FUB_CLUSTER_CLONE_LEGGERO=<secondo clone per la corsia leggera di cl.sh, es. ~/fub-cluster/Fub-leggero>
@@ -56,6 +55,13 @@ FUB_REPO=$repo
 # FUB_ENV='export RUSTUP_TOOLCHAIN=1.95 FONTCONFIG_FILE=...'
 CONF
   echo "scritto $conf: controlla i valori"
+fi
+# docs/TODO.md si unisce riga per riga (.gitattributes: merge=fub-todo): due
+# PR che tolgono righe vicine non vanno in conflitto fra loro.
+repo=$(. "$conf" && echo "$FUB_REPO")
+if [ -d "$repo/.git" ]; then
+  git -C "$repo" config merge.fub-todo.name "docs/TODO.md riga per riga"
+  git -C "$repo" config merge.fub-todo.driver "python3 $dest/todo-unione.py %O %A %B"
 fi
 for g in "$src"/hook-*.sh; do
   b=$(basename "$g"); h=$HOME/.claude/hooks/fub-${b#hook-}

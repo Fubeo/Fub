@@ -42,7 +42,8 @@ tools does the same steps by hand.
 3. **Implement** in `fub nuovo <branch>` (fresh `origin/main`; never the main
    checkout, which serves the live preview) and mark the line with
    `fub area "<line text>" <branch>`, so the PR that finishes the work takes
-   it off the list: a failing test first, the fix in the owning layer, the
+   it off the list (the Stop hook blocks while a line of «In coda» has no
+   branch): a failing test first, the fix in the owning layer, the
    canonical `docs/` page in the same branch.
 4. **UI:** the simulator's code is the source (`CLAUDE.md`, "Looking at the
    UI"): compare by numbers (`cmp-area.mjs --diff`), keep the conformity map

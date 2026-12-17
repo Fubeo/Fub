@@ -30,16 +30,16 @@ PR e CI
   foto <pr> [ultima|<corsa>]       le foto del robot o del banco visivo
   approva <pr|ramo> [--foto] [--app-vera] [riga]
                                    commit letto: il custode unisce da verde
-  unisci <pr> [riga]               unisce una PR pronta, spunta l'area       invece di gh pr merge
+  unisci <pr> [riga]               unisce una PR pronta, controlla la riga   invece di gh pr merge
   coda [<ramo> "<titolo>" <corpo.md> | <ramo> --primo | <ramo> --via]
   dipende <pr> <da-pr>...          la PR aspetta che si uniscano altre
   dipende <pr> --manutentore "<cosa>" | --deciso
                                    la PR è ferma su una scelta del manutentore
 
-Le aree (l'issue delle aree)
-  area                             le aree aperte senza ramo
-  area "<testo>" <ramo>            segna il ramo di un'area                  invece di gh issue edit
-  area aggiungi "<testo>" [ramo]   un'area nuova in fondo all'elenco         invece di gh issue edit
+Le aree (le righe di docs/TODO.md)
+  area                             le righe di «In coda» senza ramo
+  area "<testo>" <ramo>            il ramo fa la riga: la toglie dal suo TODO
+  area aggiungi "<testo>" [sez.]   lavoro arrivato: riga nuova, PR da sola
 
 Il cluster
   prova <ramo> [--relativi | file...]    tsc e Vitest, corsia leggera
