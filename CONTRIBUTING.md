@@ -181,11 +181,12 @@ Segui
 
 Una pagina canonica descrive il presente. Un lavoro aperto diventa una GitHub
 Issue. Una decisione architetturale usa il template ADR. Non creare cartelle
-`archive`, alias Markdown o verbali di implementazione. Chi chiude una fase
-di lavoro aggiorna
-[`docs/project/status.md`](docs/project/status.md): la riga della fase, i
-collegamenti alle PR e, se un cancello è passato, i numeri in
-[`docs/misure/`](docs/misure/).
+`archive`, alias Markdown o verbali di implementazione. Chi consegna una
+capacità grande la aggiunge alle capacità consegnate di
+[`docs/project/status.md`](docs/project/status.md), con la pagina che la
+descrive e, se un cancello misurato è passato, i numeri in
+[`docs/misure/`](docs/misure/); il lavoro che resta ha la sua riga in
+[`docs/TODO.md`](docs/TODO.md).
 
 ## Baseline visuali
 
