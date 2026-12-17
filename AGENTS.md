@@ -122,7 +122,7 @@ Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` com
 
 ## Plans
 
-- A `PLAN.md` (+ `PLAN-ui/` for a prototype) on a `piano/<slug>` branch is followed to the letter: tasks, dependencies, `Fatto quando`, `Prova`; re-read it every session and after a compaction. Its open tasks are also lines of `docs/TODO.md`; a task's `Stato:` line changes in the PR that closes it.
+- A `PLAN.md` (+ `PLAN-ui/` for a prototype) on a `piano/<slug>` branch is followed to the letter: tasks, dependencies, `Fatto quando`, `Prova`; re-read it every session and after a compaction. Its open tasks are also lines of `docs/TODO.md`; the merge of the PR that removes a task's `- T<n> · …` line marks its `Stato:` done on the plan's branch (`fub unisci`); a piece of a task, or a task closed outside the list, gets its `Stato:` by hand.
 - Plan vs code → code wins, written in the PR body, never silently. The plans' older choices stay in the register of `DECISIONS.md` (D1, D14…), which takes no new lines.
 
 ## Closing gate
