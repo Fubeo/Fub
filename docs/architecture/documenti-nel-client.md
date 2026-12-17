@@ -21,7 +21,9 @@ caricato da nessuna parte del client; lo userà il nuovo editor dei documenti.
   tocca il disco: li fa l'host, che riceve i byte del pacchetto.
 - La pagina si dà come lista di disegno JSON (`src/display.rs`): lettere,
   riempimenti, linee, inchiostro, immagini, gruppi trasformati e ritagliati;
-  quello che non sa ancora dire si conta in `skip`.
+  quello che non sa ancora dire si conta in `skip`. Le lettere hanno la y
+  sulla linea di base; il testo di un gruppo (una legatura, una lettera con
+  l'accento a parte) sta alla sua prima lettera, vuoto alle altre.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
@@ -41,3 +43,30 @@ brotli, supera il suo tetto. Poi lo fa lavorare, istanziato senza import: un
 carattere, un documento del corpus, la prima pagina, una parola scritta, il
 pacchetto e i pacchetti ostili del corpus, che devono dare un errore e mai una
 trappola. Stampa i tempi e la memoria.
+
+## Il pittore
+
+`apps/client/src/editors/documenti/paint/` dipinge la lista di una pagina su
+Canvas2D, una voce dopo l'altra nell'ordine del ponte, come il prototipo
+(`docx-paint.js`): il motore ha già messo in fila gli strati e ogni lettera al
+suo posto, il pittore non misura e non riordina niente.
+
+- **Lettere** (`glyphs.ts`): un `fillText` per gruppo, col `FontFace` fatto
+  dagli stessi byte del motore (`fonts/faces.ts`). Un carattere che la
+  finestra non ha ancora si scrive col nome della famiglia e il ripiego del
+  sistema, senza aspettare. Grassetto e corsivo finti come il motore: un
+  ripasso del contorno di 1/24 della misura e un'inclinazione di 0,21.
+- **Inchiostro** (`ink.ts`): il contorno delle penne di Fub (`src/ink/`),
+  Pennarello per un tratto pieno, Evidenziatore (che si fonde con la carta)
+  per uno velato; i contorni si ricordano per il contenuto del tratto.
+- **Immagini** (`images.ts`): il formato dai byte; PNG, JPEG, GIF, BMP e WebP
+  con `createImageBitmap`, SVG con un `<img>`, TIFF, EMF e WMF dalla resa
+  dell'host (`rendition.ts`, ancora nessuna). Una parte illeggibile lascia la
+  cornice «Immagine non mostrata».
+- **Tasselli** (`tiles.ts`): tele da 512 pixel del dispositivo dentro la
+  carta, solo quelle visibili più un margine, ridipinte quando cambiano la
+  lista, lo zoom o un carattere. La densità arriva al più a 2 e una pagina al
+  più a 16 milioni di pixel; le tele tenute stanno in 64 MiB (o due schermi),
+  le più vecchie si lasciano. Una tela che perde il contesto si ridipinge
+  quando torna.
+- La carta resta carta in ogni luce: i colori sono quelli del file.
