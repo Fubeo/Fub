@@ -15,13 +15,15 @@ import {
   type FormulaProfile,
 } from "./formula";
 
-function mounted(profile: FormulaProfile): { engine: TextEngine; view: () => EditorView } {
+/// `field`: un campo di una riga, come la barra della formula, che non indenta con Tab.
+function mounted(profile: FormulaProfile, field = false): { engine: TextEngine; view: () => EditorView } {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
   const engine = createTextEngine(parent, {
     onChange: () => {},
     onSelectionChange: () => {},
     extensions: () => profile.extensions(),
+    field,
   });
   return {
     engine,
@@ -374,6 +376,56 @@ describe("FormulaProfile", () => {
       keydown(editor, "Enter", { altKey: true });
       expect(engine.getDoc()).toBe("riga\n");
       expect(commit).toHaveBeenCalledTimes(3);
+    } finally {
+      engine.destroy();
+    }
+  });
+
+  it("in sola lettura Alt+Invio e F4 non cambiano il testo e lo dicono, Tab e Maiusc+Tab escono", () => {
+    const commit = vi.fn();
+    const refused = vi.fn();
+    const profile = createFormulaProfile({ singleLine: false, callbacks: { commit, refused } });
+    const { engine, view } = mounted(profile, true);
+    const editor = view();
+    try {
+      engine.setDoc("=B3/B4");
+      engine.setReadOnly(true);
+      editor.dispatch({ selection: EditorSelection.cursor(2) });
+      editor.focus();
+      keydown(editor, "Enter", { altKey: true });
+      keydown(editor, "F4");
+      expect(engine.getDoc()).toBe("=B3/B4");
+      expect(refused).toHaveBeenCalledTimes(2);
+      // Tab non si ferma nel campo: il browser sposta il fuoco.
+      const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+      editor.contentDOM.dispatchEvent(tab);
+      const back = new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+      editor.contentDOM.dispatchEvent(back);
+      expect(tab.defaultPrevented).toBe(false);
+      expect(back.defaultPrevented).toBe(false);
+      expect(commit).not.toHaveBeenCalled();
+    } finally {
+      engine.destroy();
+    }
+  });
+
+  it("Tab esce dal campo quando non c'era niente da confermare", () => {
+    const profile = createFormulaProfile({ singleLine: false, callbacks: { commit: () => false } });
+    const { engine, view } = mounted(profile, true);
+    const editor = view();
+    try {
+      engine.setDoc("riga");
+      editor.focus();
+      const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+      editor.contentDOM.dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBe(false);
+      const confirmed = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+      const other = createFormulaProfile({ singleLine: false, callbacks: { commit: () => true } });
+      const second = mounted(other, true);
+      second.view().focus();
+      second.view().contentDOM.dispatchEvent(confirmed);
+      expect(confirmed.defaultPrevented).toBe(true);
+      second.engine.destroy();
     } finally {
       engine.destroy();
     }
