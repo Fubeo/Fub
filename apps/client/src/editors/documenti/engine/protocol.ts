@@ -45,8 +45,11 @@ export interface DocCaret {
 /** Un carattere che il documento chiede e che manca. */
 export interface DocFontNeed {
   readonly font: string;
-  /** Il carattere con cui il motore lo mostra intanto. */
-  readonly shownAs: string;
+  /**
+   * Le famiglie con cui il motore lo mostra intanto: il sostituto, e quelle
+   * di ripiego per le lettere che il sostituto non ha.
+   */
+  readonly shownAs: readonly string[];
   /** Se quello che lo sostituisce ha le stesse misure. */
   readonly metricCompatible: boolean;
 }
@@ -94,6 +97,10 @@ export type DocWorkerRequest =
   | { readonly type: "caret"; readonly docId: number }
   | { readonly type: "serialize"; readonly docId: number }
   | { readonly type: "fontsNeeded"; readonly docId: number }
+  /** Rifà l'impaginazione dopo nuovi caratteri (`addFont`). */
+  | { readonly type: "relayout"; readonly docId: number }
+  /** I byte della faccia `fi` di una lista, per il `FontFace` della finestra. */
+  | { readonly type: "face"; readonly faceId: number }
   | { readonly type: "close"; readonly docId: number };
 
 /**
@@ -119,6 +126,13 @@ export type DocWorkerResult =
   | { readonly type: "caret"; readonly caret: DocCaret | null; readonly selection: DocSelection }
   | { readonly type: "serialize"; readonly bytes: Uint8Array; readonly elapsedMs: number }
   | { readonly type: "fontsNeeded"; readonly fonts: readonly DocFontNeed[] }
+  | {
+      readonly type: "relayout";
+      readonly pageCount: number;
+      readonly dirtyPages: readonly number[];
+      readonly revision: number;
+    }
+  | { readonly type: "face"; readonly bytes: Uint8Array }
   | { readonly type: "close"; readonly closed: true };
 
 /** Una chiamata della finestra: `id` lega la risposta alla domanda. */

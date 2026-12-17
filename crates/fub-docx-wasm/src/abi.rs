@@ -284,6 +284,26 @@ pub extern "C" fn fub_fonts_needed(handle: Handle) -> i32 {
     .unwrap_or(FAILED)
 }
 
+/// Rifà l'impaginazione dopo nuovi caratteri: `{"pages", "dirty", "revision"}`.
+#[no_mangle]
+pub extern "C" fn fub_relayout(handle: Handle) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.relayout(handle).map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// I byte della faccia `id` che una lista ha nominato.
+#[no_mangle]
+pub extern "C" fn fub_face(id: u32) -> i32 {
+    with_bridge(|b| {
+        let outcome = b.docs.face(id);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
 /// Chiude il documento; l'uscita è vuota.
 #[no_mangle]
 pub extern "C" fn fub_close(handle: Handle) -> i32 {

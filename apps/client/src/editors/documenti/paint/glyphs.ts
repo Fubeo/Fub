@@ -2,21 +2,19 @@
 // lista del ponte (`engine/display.ts`) su Canvas2D. Il motore ha già messo
 // ogni lettera al suo posto; qui ogni gruppo si scrive con `fillText` dove il
 // motore l'ha messo, col carattere fatto dagli stessi byte del motore
-// (`fonts/faces.ts`), così le lettere cadono dove le ha misurate lui. Un
-// carattere che la finestra non ha ancora si scrive col nome della famiglia
-// e il ripiego del sistema: i gruppi restano al loro posto, cambia solo il
-// disegno delle lettere.
+// (`fonts/broker.ts`, `fonts/faces.ts`), così le lettere cadono dove le ha
+// misurate lui. Un carattere che la finestra non ha ancora si scrive col nome
+// della famiglia e il ripiego del sistema: i gruppi restano al loro posto,
+// cambia solo il disegno delle lettere.
 
 import type { DisplayGlyphs } from "../engine/display";
+import { faceWeight } from "../fonts/faces";
 
 /**
- * Il nome del `FontFace` registrato per una faccia del motore, o `null` se
- * la finestra non l'ha (`fonts/faces.ts`, `resolve`).
+ * Il nome del `FontFace` registrato per la faccia di una voce (`fi`), o
+ * `null` se la finestra non l'ha ancora (`fonts/broker.ts`, `faceName`).
  */
-export type FaceName = (family: string, bold: boolean, italic: boolean) => string | null;
-
-/** Dal peso 600 in su la faccia è grassetta, come per il motore (`word.rs`). */
-export const BOLD_WEIGHT = 600;
+export type FaceName = (item: DisplayGlyphs) => string | null;
 
 /**
  * L'inclinazione del corsivo finto, quella del motore (`wordart.rs`): la x
@@ -51,13 +49,12 @@ function quotedFamily(family: string): string | null {
 
 /** La stringa `font` di Canvas2D per una voce di lettere. */
 export function glyphFont(item: DisplayGlyphs, faceName: FaceName): string {
-  const bold = item.w >= BOLD_WEIGHT;
   const style = item.i ? "italic" : "normal";
-  const name = faceName(item.f, bold, item.i);
-  // Il `FontFace` è registrato con questi descrittori: chiederne altri
+  const weight = faceWeight(item.w);
+  const name = faceName(item);
+  // Il `FontFace` è registrato con lo stesso peso e stile: chiederne altri
   // farebbe ingrossare o inclinare dal browser una faccia che lo è già.
-  if (name !== null) return `${style} ${bold ? 700 : 400} ${item.z}px "${name}"`;
-  const weight = Math.round(Math.min(1000, Math.max(1, item.w)));
+  if (name !== null) return `${style} ${weight} ${item.z}px "${name}"`;
   const family = quotedFamily(item.f);
   return `${style} ${weight} ${item.z}px ${family === null ? "" : `${family}, `}sans-serif`;
 }
@@ -101,9 +98,4 @@ export function paintGlyphs(ctx: CanvasRenderingContext2D, item: DisplayGlyphs, 
     if (bold) ctx.strokeText(text, 0, 0);
     ctx.restore();
   }
-}
-
-/** Il nome di una faccia dal registro dei caratteri del documento. */
-export function faceNameFrom(registry: { resolve(key: { family: string; bold: boolean; italic: boolean }): string | null }): FaceName {
-  return (family, bold, italic) => registry.resolve({ family, bold, italic });
 }
