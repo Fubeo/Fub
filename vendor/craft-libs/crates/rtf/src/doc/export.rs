@@ -913,11 +913,13 @@ pub fn export_with_generator(doc: &Document, generator: &str) -> String {
         w.sections = secs;
     }
     w.blocks(&flow.blocks, false, "\\par", &mut body, 0);
-    export_with(&flow.meta, &w, &body, &doc.last_section, generator)
+    // The document's language, English when it has none the table knows (as before).
+    let deflang = doc.styles.default_chr.lang.as_deref().and_then(super::lang::lcid_of).unwrap_or(0x0409);
+    export_with(&flow.meta, &w, &body, &doc.last_section, generator, deflang)
 }
 
-fn export_with(m: &Meta, w: &Writer, body: &str, sec: &craft_wordmodel::SectionProps, generator: &str) -> String {
-    let mut out = String::from("{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033\\uc1\n{\\fonttbl");
+fn export_with(m: &Meta, w: &Writer, body: &str, sec: &craft_wordmodel::SectionProps, generator: &str, deflang: u16) -> String {
+    let mut out = format!("{{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang{deflang}\\uc1\n{{\\fonttbl");
     for (i, f) in w.t.fonts.items.iter().enumerate() {
         let fam = if model::is_mono(f) { "\\fmodern" } else { "\\fswiss" };
         out.push_str(&format!("{{\\f{i}{fam}\\fcharset0 {};}}", esc_font(f)));

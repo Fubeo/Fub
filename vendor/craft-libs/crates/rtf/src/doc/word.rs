@@ -170,6 +170,7 @@ impl Reader {
             "pc" if self.ansicpg == 0 => self.ansicpg = 437,
             "pca" if self.ansicpg == 0 => self.ansicpg = 850,
             "deff" => self.deff = pv,
+            "deflang" => self.deflang = u16::try_from(pv).ok(),
             "f" => {
                 self.st.cp = self.font_cps.get(&pv).copied();
                 let name = self.fonts.get(&pv).cloned();

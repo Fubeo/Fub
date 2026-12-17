@@ -1,0 +1,243 @@
+Fub: la lingua del documento in RTF, da proporre a monte. Il lettore
+leggeva \deflang senza tenerla: ogni .rtf si apriva nella lingua del
+modello (en-US), e il controllo ortografico e la sillabazione di un elenco
+italiano lo leggevano in inglese. Ora \deflang (l'id di lingua di Windows,
+1040 per l'italiano) diventa la lingua predefinita del documento, con la
+tabella delle lingue comuni che conosce anche lo scrittore .doc; uno
+sconosciuto o neutro lascia quella del modello. Lo scrittore, che scriveva
+sempre \deflang1033, scrive quella del documento (l'inglese se non la
+conosce), così l'andata e ritorno la tiene.
+
+diff --git a/crates/rtf/src/doc.rs b/crates/rtf/src/doc.rs
+index cdde2b7..9770533 100644
+--- a/crates/rtf/src/doc.rs
++++ b/crates/rtf/src/doc.rs
+@@ -46,6 +46,7 @@ use craft_flow::{self as model, Cell, FBlock, FTable, Flow, Fmt, Inline, Kind, L
+ use crate::date;
+ mod export;
+ mod field;
++mod lang;
+ mod parse;
+ mod reader;
+ mod shape;
+diff --git a/crates/rtf/src/doc/export.rs b/crates/rtf/src/doc/export.rs
+index 31a53c7..02a6aac 100644
+--- a/crates/rtf/src/doc/export.rs
++++ b/crates/rtf/src/doc/export.rs
+@@ -913,11 +913,13 @@ pub fn export_with_generator(doc: &Document, generator: &str) -> String {
+         w.sections = secs;
+     }
+     w.blocks(&flow.blocks, false, "\\par", &mut body, 0);
+-    export_with(&flow.meta, &w, &body, &doc.last_section, generator)
++    // The document's language, English when it has none the table knows (as before).
++    let deflang = doc.styles.default_chr.lang.as_deref().and_then(super::lang::lcid_of).unwrap_or(0x0409);
++    export_with(&flow.meta, &w, &body, &doc.last_section, generator, deflang)
+ }
+ 
+-fn export_with(m: &Meta, w: &Writer, body: &str, sec: &craft_wordmodel::SectionProps, generator: &str) -> String {
+-    let mut out = String::from("{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033\\uc1\n{\\fonttbl");
++fn export_with(m: &Meta, w: &Writer, body: &str, sec: &craft_wordmodel::SectionProps, generator: &str, deflang: u16) -> String {
++    let mut out = format!("{{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang{deflang}\\uc1\n{{\\fonttbl");
+     for (i, f) in w.t.fonts.items.iter().enumerate() {
+         let fam = if model::is_mono(f) { "\\fmodern" } else { "\\fswiss" };
+         out.push_str(&format!("{{\\f{i}{fam}\\fcharset0 {};}}", esc_font(f)));
+diff --git a/crates/rtf/src/doc/lang.rs b/crates/rtf/src/doc/lang.rs
+new file mode 100644
+index 0000000..3e9a4cf
+--- /dev/null
++++ b/crates/rtf/src/doc/lang.rs
+@@ -0,0 +1,77 @@
++//! The document's language as RTF names it: a Windows language id (LCID) in `\deflang`, a BCP 47
++//! tag in the model. The common languages, the same ones the `.doc` writer knows.
++
++/// (LCID, tag). For a bare language ("it") [`lcid_of`] takes the first row of that language, so
++/// each language's usual region comes first.
++const LANGS: &[(u16, &str)] = &[
++    (0x0401, "ar-SA"),
++    (0x0402, "bg-BG"),
++    (0x0403, "ca-ES"),
++    (0x0804, "zh-CN"),
++    (0x0404, "zh-TW"),
++    (0x0405, "cs-CZ"),
++    (0x0406, "da-DK"),
++    (0x0407, "de-DE"),
++    (0x0807, "de-CH"),
++    (0x0408, "el-GR"),
++    (0x0409, "en-US"),
++    (0x0809, "en-GB"),
++    (0x0C09, "en-AU"),
++    (0x1009, "en-CA"),
++    (0x0C0A, "es-ES"),
++    (0x040A, "es-ES"),
++    (0x080A, "es-MX"),
++    (0x380A, "es-UY"),
++    (0x580A, "es-419"),
++    (0x040B, "fi-FI"),
++    (0x040C, "fr-FR"),
++    (0x0C0C, "fr-CA"),
++    (0x040D, "he-IL"),
++    (0x040E, "hu-HU"),
++    (0x040F, "is-IS"),
++    (0x0410, "it-IT"),
++    (0x0810, "it-CH"),
++    (0x0411, "ja-JP"),
++    (0x0412, "ko-KR"),
++    (0x0413, "nl-NL"),
++    (0x0414, "nb-NO"),
++    (0x0415, "pl-PL"),
++    (0x0816, "pt-PT"),
++    (0x0416, "pt-BR"),
++    (0x0418, "ro-RO"),
++    (0x0419, "ru-RU"),
++    (0x041A, "hr-HR"),
++    (0x041B, "sk-SK"),
++    (0x041D, "sv-SE"),
++    (0x041E, "th-TH"),
++    (0x041F, "tr-TR"),
++    (0x0421, "id-ID"),
++    (0x0422, "uk-UA"),
++    (0x0424, "sl-SI"),
++    (0x0425, "et-EE"),
++    (0x0426, "lv-LV"),
++    (0x0427, "lt-LT"),
++    (0x0429, "fa-IR"),
++    (0x042A, "vi-VN"),
++    (0x0439, "hi-IN"),
++    (0x0461, "ne-NP"),
++    (0x281A, "sr-Cyrl-RS"),
++    (0x241A, "sr-Latn-RS"),
++];
++
++/// The tag of a language id, `None` for one not in the table (the neutral 0x0400 and 1024
++/// included): the text keeps the model's default.
++pub(super) fn tag_of(lcid: u16) -> Option<&'static str> {
++    LANGS.iter().find(|(id, _)| *id == lcid).map(|(_, tag)| *tag)
++}
++
++/// The language id of a tag (any case, `_` or `-`), or of its language alone ("it" → it-IT);
++/// `None` for a language not in the table.
++pub(super) fn lcid_of(tag: &str) -> Option<u16> {
++    let tag = tag.trim().replace('_', "-");
++    if let Some((id, _)) = LANGS.iter().find(|(_, t)| t.eq_ignore_ascii_case(&tag)) {
++        return Some(*id);
++    }
++    let language = tag.split('-').next()?;
++    LANGS.iter().find(|(_, t)| t.split('-').next().is_some_and(|l| l.eq_ignore_ascii_case(language))).map(|(id, _)| *id)
++}
+diff --git a/crates/rtf/src/doc/parse.rs b/crates/rtf/src/doc/parse.rs
+index c0c3a4f..072d89f 100644
+--- a/crates/rtf/src/doc/parse.rs
++++ b/crates/rtf/src/doc/parse.rs
+@@ -23,6 +23,8 @@ struct Parsed {
+     /// The last section's properties (the others are on the paragraphs that end them).
+     last_section: craft_wordmodel::SectionProps,
+     default_font: Option<String>,
++    /// The document's language (`\deflang`), when it names one the table knows.
++    default_lang: Option<&'static str>,
+     /// Each section's headers and footers, in order, the last section's last.
+     headers_footers: Vec<Vec<(HeaderFooter, Vec<FBlock>)>>,
+     notes: Vec<NoteData>,
+@@ -259,7 +261,17 @@ fn finalize(mut r: Reader) -> Parsed {
+         blocks.push(FBlock::Para(Para::default()));
+     }
+     let default_font = r.fonts.get(&r.deff).filter(|n| !model::is_mono(n)).map(|n| n.to_string());
+-    Parsed { flow: Flow { blocks, meta: r.meta }, page: r.page, last_section, default_font, headers_footers, notes: r.notes, comments: r.comments }
++    let default_lang = r.deflang.and_then(super::lang::tag_of);
++    Parsed {
++        flow: Flow { blocks, meta: r.meta },
++        page: r.page,
++        last_section,
++        default_font,
++        default_lang,
++        headers_footers,
++        notes: r.notes,
++        comments: r.comments,
++    }
+ }
+ 
+ /// Most grid columns a table gets (the document model's own cap).
+@@ -396,7 +408,7 @@ fn nearest_edge(grid: &[i32], x: i32) -> usize {
+ /// Parse RTF bytes into a document.
+ pub fn import(bytes: &[u8]) -> Result<Document, String> {
+     model::begin_import();
+-    let Parsed { flow, last_section, default_font, headers_footers, notes, comments, .. } = parse_full(bytes, true)?;
++    let Parsed { flow, last_section, default_font, default_lang, headers_footers, notes, comments, .. } = parse_full(bytes, true)?;
+     let mut doc = model::to_doc_in(&flow, last_section);
+     // Each section's own headers and footers; those it leaves out stay linked to the previous.
+     let mut sets = Vec::with_capacity(headers_footers.len());
+@@ -438,6 +450,10 @@ pub fn import(bytes: &[u8]) -> Result<Document, String> {
+     if default_font.is_some() {
+         Arc::make_mut(&mut doc.styles).default_chr.font = default_font;
+     }
++    // The document's language is its text's unless a run says otherwise (spelling, hyphenation).
++    if let Some(lang) = default_lang {
++        Arc::make_mut(&mut doc.styles).default_chr.lang = Some(lang.into());
++    }
+     Ok(doc)
+ }
+ 
+diff --git a/crates/rtf/src/doc/reader.rs b/crates/rtf/src/doc/reader.rs
+index 9df1f3f..7207444 100644
+--- a/crates/rtf/src/doc/reader.rs
++++ b/crates/rtf/src/doc/reader.rs
+@@ -22,6 +22,8 @@ pub(super) struct Reader {
+     pub(super) ansicpg: u16,
+     /// The default font (`\deff`), whose charset applies before any `\f`.
+     pub(super) deff: i32,
++    /// The document's language (`\deflang`), a Windows language id.
++    pub(super) deflang: Option<u16>,
+     /// The document's page (`\paperw`, `\margl`…) and the current section's formatting.
+     pub(super) page: PageGeom,
+     pub(super) sec: SecFmt,
+diff --git a/crates/rtf/src/doc/tests.rs b/crates/rtf/src/doc/tests.rs
+index fb60a01..f9cf459 100644
+--- a/crates/rtf/src/doc/tests.rs
++++ b/crates/rtf/src/doc/tests.rs
+@@ -350,6 +350,35 @@ fn default_font_is_deff_or_font_zero() {
+     assert_eq!(d.styles.default_chr.font, craft_wordmodel::StyleSheet::builtin().default_chr.font);
+ }
+ 
++#[test]
++fn document_language_is_deflang() {
++    // Word writes the document's language as a Windows language id: Italian is 1040.
++    let d = import(br"{\rtf1\ansi\deff0\deflang1040{\fonttbl{\f0 Calibri;}} Elenco\par}").unwrap();
++    assert_eq!(d.styles.default_chr.lang.as_deref(), Some("it-IT"));
++    let d = import(br"{\rtf1\ansi\deflang2055 Liste\par}").unwrap();
++    assert_eq!(d.styles.default_chr.lang.as_deref(), Some("de-CH"));
++    // No \deflang, the neutral language or one the table doesn't know: our default stays.
++    let builtin = craft_wordmodel::StyleSheet::builtin().default_chr.lang;
++    for rtf in [&br"{\rtf1\ansi x\par}"[..], br"{\rtf1\ansi\deflang1024 x\par}", br"{\rtf1\ansi\deflang9999 x\par}", br"{\rtf1\ansi\deflang-5 x\par}"]
++    {
++        assert_eq!(import(rtf).unwrap().styles.default_chr.lang, builtin);
++    }
++}
++
++#[test]
++fn export_writes_the_document_language() {
++    let mut d = import(br"{\rtf1\ansi\deflang1040 Elenco\par}").unwrap();
++    let out = export(&d);
++    assert!(out.contains(r"\deflang1040\uc1"), "{}", &out[..80]);
++    // Round trip: the language comes back.
++    assert_eq!(import(out.as_bytes()).unwrap().styles.default_chr.lang.as_deref(), Some("it-IT"));
++    // A bare language takes its usual region; an unknown one, or none, is English as before.
++    for (lang, id) in [(Some("pt"), 2070), (Some("es_mx"), 2058), (Some("tlh"), 1033), (None, 1033)] {
++        std::sync::Arc::make_mut(&mut d.styles).default_chr.lang = lang.map(Into::into);
++        assert!(export(&d).contains(&format!(r"\deflang{id}\uc1")), "{lang:?}");
++    }
++}
++
+ #[test]
+ fn unicode_escapes_in_font_names() {
+     // Ordinary fallback, hex fallback and \uc0 all give "Café Sans"; the fallback is not kept.
+diff --git a/crates/rtf/src/doc/word.rs b/crates/rtf/src/doc/word.rs
+index a622834..853e720 100644
+--- a/crates/rtf/src/doc/word.rs
++++ b/crates/rtf/src/doc/word.rs
+@@ -170,6 +170,7 @@ impl Reader {
+             "pc" if self.ansicpg == 0 => self.ansicpg = 437,
+             "pca" if self.ansicpg == 0 => self.ansicpg = 850,
+             "deff" => self.deff = pv,
++            "deflang" => self.deflang = u16::try_from(pv).ok(),
+             "f" => {
+                 self.st.cp = self.font_cps.get(&pv).copied();
+                 let name = self.fonts.get(&pv).cloned();

@@ -46,6 +46,7 @@ use craft_flow::{self as model, Cell, FBlock, FTable, Flow, Fmt, Inline, Kind, L
 use crate::date;
 mod export;
 mod field;
+mod lang;
 mod parse;
 mod reader;
 mod shape;
