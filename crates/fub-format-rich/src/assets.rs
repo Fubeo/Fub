@@ -5,11 +5,13 @@
 //!
 //! Si cerca soltanto fra i caratteri delle cartelle del sistema e
 //! dell'utente ([`wordcraft_fonts::system_font_dirs`]), per nome di famiglia:
-//! chi chiede dà un nome, mai un percorso. Il catalogo di quelle cartelle lo
-//! costruisce la `FontDb` di WordCraft la prima volta che serve (può volerci
-//! qualche secondo su un sistema con migliaia di caratteri: chi chiama lo fa
-//! fuori dal filo principale), e la famiglia trovata resta caricata in
-//! memoria; le risposte, anche quelle vuote, si ricordano.
+//! chi chiede dà un nome, mai un percorso. Il catalogo di quelle cartelle è
+//! quello di tutto il processo ([`FontDb::global`]): lo costruisce WordCraft la
+//! prima volta che serve (può volerci qualche secondo su un sistema con
+//! migliaia di caratteri: chi chiama lo fa fuori dal filo principale), e
+//! chiunque altro nell'host cerchi un carattere installato legge lo stesso,
+//! senza scorrere le cartelle una seconda volta. La famiglia trovata resta
+//! caricata in memoria; le risposte, anche quelle vuote, si ricordano.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -40,9 +42,17 @@ pub enum FontError {
 
 type Key = (String, bool, bool);
 
+/// Il catalogo in cui si cerca.
+enum Catalog {
+    /// Quello di tutto il processo, sulle cartelle del sistema e dell'utente.
+    Process(&'static FontDb),
+    /// Uno suo, su cartelle scelte (le prove).
+    Own(FontDb),
+}
+
 /// I caratteri installati nel sistema, cercati per famiglia e stile.
 pub struct SystemFonts {
-    db: FontDb,
+    catalog: Catalog,
     answers: Mutex<HashMap<Key, Option<Arc<FontFace>>>>,
 }
 
@@ -53,16 +63,28 @@ impl Default for SystemFonts {
 }
 
 impl SystemFonts {
-    /// Le cartelle dei caratteri del sistema e dell'utente.
+    /// Le cartelle dei caratteri del sistema e dell'utente
+    /// ([`wordcraft_fonts::system_font_dirs`]), nel catalogo del processo.
     pub fn new() -> Self {
-        Self::in_dirs(wordcraft_fonts::system_font_dirs())
+        Self::with(Catalog::Process(FontDb::global()))
     }
 
-    /// Soltanto le cartelle `dirs` (le prove).
+    /// Soltanto le cartelle `dirs`, in un catalogo suo (le prove).
     pub fn in_dirs(dirs: Vec<PathBuf>) -> Self {
+        Self::with(Catalog::Own(FontDb::with_font_dirs(dirs)))
+    }
+
+    fn with(catalog: Catalog) -> Self {
         Self {
-            db: FontDb::with_font_dirs(dirs),
+            catalog,
             answers: Mutex::default(),
+        }
+    }
+
+    fn db(&self) -> &FontDb {
+        match &self.catalog {
+            Catalog::Process(db) => db,
+            Catalog::Own(db) => db,
         }
     }
 
@@ -103,7 +125,8 @@ impl SystemFonts {
     }
 
     fn find(&self, family: &str, bold: bool, italic: bool) -> Option<Arc<FontFace>> {
-        if !self.db.has_family(family) {
+        let db = self.db();
+        if !db.has_family(family) {
             return None;
         }
         let style = match (bold, italic) {
@@ -112,7 +135,7 @@ impl SystemFonts {
             (false, true) => "Italic",
             (true, true) => "Bold Italic",
         };
-        let face = self.db.face(family, style);
+        let face = db.face(family, style);
         // `face` ripiega su un'altra famiglia (Source Sans 3) e sullo stile
         // più vicino: qui contano solo quella famiglia e quello stile, e
         // soltanto da un file del sistema, mai un carattere compilato in
