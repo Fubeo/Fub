@@ -204,7 +204,10 @@ non mostrare un elenco a metà), un dialogo elenca i compiti aperti il cui
 promemoria è passato **senza che la persona l'abbia visto**: la sua ora è
 arrivata a Fub chiuso, con le notifiche spente, o il sistema non ha mostrato la
 notifica, e il dialogo non l'ha ancora mostrato. Sono in ordine dal più
-vecchio, al più 50 (oltre, una riga dice che ce ne sono altri).
+vecchio, al più 50 (oltre, una riga dice che ce ne sono altri). I già visti
+non tolgono posto agli altri: se l'indice ne dà tanti da riempire la risposta
+(molte righe della stessa nota, ora e testo), il dialogo chiede ancora, fino a
+mille promemoria per volta.
 
 Ciò che il dialogo mostra conta come visto: all'avvio dopo non torna, anche
 se lo chiudi senza toccare niente. Torna solo un promemoria nuovo, la cui ora
