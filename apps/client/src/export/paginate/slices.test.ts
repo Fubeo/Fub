@@ -539,4 +539,42 @@ describe("le regolazioni", () => {
     expect(p.host.style.getPropertyValue("--doc-font-size")).toBe("20px");
     p.dispose();
   });
+
+  it("una resa nuova che fallisce mentre la precedente si sistema: la precedente si sistema e resta viva", async () => {
+    const clock = new ManualScheduler();
+    let releaseMount!: () => void;
+    const ready = new Promise<void>((resolve) => { releaseMount = resolve; });
+    const onError = vi.fn();
+    let k = 0;
+    const p = new PrintPaginator({
+      doc: "nota.md",
+      title: "Nota",
+      render: async () => {
+        if (k++ === 0) return { html: "<p>uno</p>", parts: [] };
+        throw new Error("il core non risponde");
+      },
+      mount: () => ({ ready, dispose: () => {} }),
+      settings: settings(),
+      onUpdate: () => {},
+      onError,
+      scheduler: clock,
+      measure: () => fakeNote(10, clock).source,
+      waitMs: 5_000,
+    });
+    const opening = p.open();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // La nota cambia mentre la prima resa si sistema, e la resa nuova fallisce.
+    await p.reload();
+    expect(onError).toHaveBeenCalledTimes(1);
+    releaseMount();
+    await opening;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(p.layouts).toBe(1);
+    // I comandi dell'impaginazione la raggiungono.
+    p.update(settings({ type: { "--doc-font-size": "20px" } }));
+    expect(p.layouts).toBe(2);
+    p.remeasure();
+    expect(p.layouts).toBe(3);
+    p.dispose();
+  });
 });
