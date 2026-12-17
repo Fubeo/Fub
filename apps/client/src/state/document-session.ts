@@ -23,6 +23,7 @@ import { renameNote, renamedLinks, vaultArg } from "./vault";
 import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
 import { rebaseGridJournalText } from "./grid-journal";
 import { textRevision } from "./text-revision";
+import { newOpenKey } from "./open-key";
 
 const SAVE_MS = 400;
 /// Quanto vale l'annuncio di una scrittura di un comando (`expectWrite`): il
@@ -31,7 +32,6 @@ const SAVE_MS = 400;
 const EXPECTED_WRITE_MS = 10_000;
 /** La cadenza delle bozze: al più una ogni `DRAFT_MS` mentre si scrive. */
 export const DRAFT_MS = 1_000;
-
 
 import type {
   DocumentSurface,
@@ -54,6 +54,7 @@ import type {
   ExternalRemovalResult,
   ConflictChoice,
   DocumentSessionEvent,
+  PackageCompanion,
 } from "./document-session-contract";
 export type {
   DocumentSurface,
@@ -79,17 +80,6 @@ export type {
 /// La chiave di una bozza lasciata da una cancellazione da fuori.
 function removedDraftKey(id: string, vault: string | null): string {
   return `${vault ?? ""}\u0000${id}`;
-}
-
-/// Una chiave di apertura nuova: un UUID, o 32 cifre esadecimali dove
-/// `crypto.randomUUID` manca (una pagina servita in un contesto non sicuro,
-/// come il client di prova su HTTP). Tutte e due stanno nella forma che l'host
-/// accetta: da 1 a 64 fra lettere, cifre, `-` e `_`.
-function newOpenKey(): string {
-  const random = globalThis.crypto;
-  if (typeof random.randomUUID === "function") return random.randomUUID();
-  const bytes = random.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 type SessionListener = (event: DocumentSessionEvent) => void | Promise<void>;
@@ -1298,6 +1288,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   /// scrittura con la chiave che finisce dopo la richiude.
   readonly #released = new WeakSet<DocumentSession>();
   readonly #currentVault: () => string | null;
+  #packages: PackageCompanion | null = null;
 
   /// `currentVault` dice qual è il vault della shell adesso. Il default è la
   /// radice aperta; una prova o una shell che ne ha un'altra idea la passa.
@@ -1322,6 +1313,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
     return this.#vaultFor(id) ?? undefined;
   }
 
+  /// Le sessioni del pacchetto (l'editor nuovo dei documenti) accanto a queste.
+  attachPackages(packages: PackageCompanion): void { this.#packages = packages; packages.connect((event) => void this.#emit(event)); }
   subscribe(listener: SessionListener): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -1340,7 +1333,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
 
   isDirty(id: string): boolean {
-    return this.#sessions.get(id)?.dirty === true;
+    return this.#sessions.get(id)?.dirty === true || this.#packages?.isDirty(id) === true;
   }
 
   /// La scrittura in volo di `id`, come `DocumentSession.writing`.
@@ -1356,7 +1349,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
   /** Conservative fallback if a lifecycle flush rejects before reporting failures. */
   dirtyIds(): string[] {
-    return [...this.#sessions].filter(([, session]) => session.dirty).map(([id]) => id);
+    return [...this.#sessions].filter(([, session]) => session.dirty).map(([id]) => id).concat(this.#packages?.dirtyIds() ?? []);
   }
   isDeletionPending(id: string): boolean {
     const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id);
@@ -1364,10 +1357,10 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
 
   saveState(id: string): SaveState | null {
-    return this.#sessions.get(id)?.saveState() ?? null;
+    return this.#sessions.get(id)?.saveState() ?? this.#packages?.saveState(id) ?? null;
   }
   /// Il salvataggio di tutto ciò che è aperto: la banda lo legge qui, la testata da `saveState`, una fonte sola (UX-022).
-  saveSummary() { return summarizeSaveStates([...this.#sessions.values()].map((each) => each.saveState())); }
+  saveSummary() { return summarizeSaveStates([...this.#sessions.values()].map((each) => each.saveState()).concat(this.#packages?.saveStates() ?? [])); }
   /**
    * Reserve an opening before the panel waits for the shared save queue.
    *
@@ -1418,7 +1411,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     const session = this.#sessions.get(id);
     const echo = source.batch === null && (session?.snapshot().echoes ?? 0) > 0;
     const expected = source.actor.kind === "user" && !echo && this.#consumeExpected(id);
-    if (!session) return { kind: "untracked" };
+    if (!session) return (await this.#packages?.handleExternalChange(id, source)) ?? { kind: "untracked" };
     return session.handleExternalChange(source, expected);
   }
 
@@ -1670,7 +1663,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
 
   /** I documenti ancora sporchi dopo il salvataggio, con l'id che hanno adesso. */
   async flushPendingSave(): Promise<string[]> {
-    return (await this.#flushOwners()).map((session) => session.id);
+    return (await this.#flushOwners()).map((session) => session.id).concat(await this.#packages?.flushAll() ?? []);
   }
 
   /**
@@ -1698,7 +1691,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
 
   async flush(id: string): Promise<boolean> {
     const session = this.#sessions.get(id);
-    if (!session) return false;
+    if (!session) return (await this.#packages?.flush(id)) ?? false;
     const dirty = await session.flush();
     return this.#owns(session) && dirty;
   }
@@ -1722,7 +1715,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     for (const session of pending) {
       if (!await session.flushDraft()) unprotected.push(session.id);
     }
-    return unprotected;
+    return unprotected.concat(await this.#packages?.flushBeforeClose() ?? []);
   }
 
   /// Chiude ogni sessione: un vault nuovo non eredita buffer, bozze pendenti
@@ -1738,7 +1731,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     }
     this.#sessions.clear();
     this.#pendingDeletionOwners.clear();
-    return dirty;
+    return dirty.concat(this.#packages?.closeAll() ?? []);
   }
 
   beginDeletion(id: string): boolean {
@@ -1834,7 +1827,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   handleExternalRemoval(id: string): ExternalRemovalResult {
     this.#invalidate(id);
     const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id);
-    if (!session) return { kind: "removed", dirty: false };
+    if (!session) return this.#packages?.removed(id) ?? { kind: "removed", dirty: false };
     this.#invalidate(session.id);
     session.settlePending();
     const dirty = session.dirty;
@@ -1978,7 +1971,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
 
   async resolveConflict(id: string, choice: ConflictChoice, keep?: KeepDiscarded): Promise<ConflictResolutionResult> {
-    return (await this.#sessions.get(id)?.resolveConflict(choice, keep)) ?? { kind: "none" };
+    return (await this.#sessions.get(id)?.resolveConflict(choice, keep)) ?? (await this.#packages?.resolveConflict(id, choice)) ?? { kind: "none" };
   }
   /// Se «Usa disco» su `id` ha un testo da conservare: no per i documenti a
   /// giornale (la griglia), dove il buffer non è il file.
@@ -2035,6 +2028,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     if (from === to) return { kind: "already-renamed", from, to };
     const session = this.#renameSource(from);
     const target = this.#sessions.get(to);
+    if (!session && !target && this.#packages?.has(from)) { this.#packages.rename(from, to); return { kind: "renamed", from, to }; }
     if (!session) {
       return target ? { kind: "already-renamed", from, to } : { kind: "missing", from, to };
     }

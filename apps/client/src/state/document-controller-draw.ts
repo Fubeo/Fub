@@ -3,6 +3,7 @@
 
 import { readsSyntaxForms } from "../editors/core/bootstrap";
 import { EXV_SUFFIX, UI_SPATIAL, excalidrawByHeader, uisForFile } from "../editors/core/component-surfaces";
+import { packageFormatOf } from "../editors/documenti/flag";
 import { componentsReady } from "./components";
 import { type EditorSurface, type SourceView, type SurfaceOverride, type SurfaceRequest } from "../editors/core/registry";
 import { Queue } from "../ui/race";
@@ -529,6 +530,57 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
     applyComponentEditors(current);
   }
 
+  // Con l'editor nuovo dei documenti (bandiera di sviluppo, T21b) un `.docx`
+  // si apre a pacchetto: niente sessione di testo né sorgente da leggere qui;
+  // la superficie prende in prestito la sessione del pacchetto, che legge,
+  // salva e mette in bozza. I modi sono quelli del documento, come sempre.
+  const packaged = packageFormatOf(tab.doc);
+  if (packaged !== null) {
+    r.bytes = true;
+    tab = forgetOverride(r, tab);
+    const request = { formatId: packaged, sourceKind: "bytes", documentId: tab.doc } as const;
+    if (!surfaceRegistry.isLoaded(request)) {
+      try {
+        await surfaceRegistry.load(request);
+      } catch (error) {
+        if (generation !== r.loadGeneration || r.shown !== tab) return;
+        showSurfaceError(r, tab.doc, error);
+        forgetFailedRead(r);
+        return;
+      }
+      if (generation !== r.loadGeneration || r.shown !== tab) return;
+    }
+    let surface: EditorSurface;
+    try {
+      surface = surfaceRegistry.mount(request, {
+        paneId: r.id,
+        documentId: tab.doc,
+        parent: r.editorEl,
+        formatId: packaged,
+        ...(gesture ? { gesture } : {}),
+        ...(page !== null ? { page } : {}),
+      });
+    } catch (error) {
+      r.editorEl.replaceChildren();
+      showSurfaceError(r, tab.doc, error);
+      return;
+    }
+    r.surface = surface;
+    const mode = selectedMode(r);
+    if (!mode) {
+      destroySurface(r);
+      showSurfaceError(r, tab.doc, new Error(`surface ${surface.surfaceId} declares no modes`));
+      return;
+    }
+    surface.setMode(mode.id);
+    markMode(r, mode.id);
+    if (theme) surface.setTheme?.(theme);
+    expectArrival(r.id, tab.doc, page);
+    refreshNoteClasses(r, tab.doc);
+    restoreRenameCaret(r, tab.doc);
+    return;
+  }
+
   // Un file che nessun formato del vault gestisce e che il registro sa
   // mostrare dai byte (un'immagine, un PDF) non ha una sorgente UTF-8: la
   // superficie dei byte possiede soltanto il suo prestito della risorsa, e la
@@ -713,4 +765,10 @@ function forgetOverride(r: Pane, tab: Extract<Tab, { k: "doc" }>): Extract<Tab, 
 /// comandi (`craft.preview`), che può cambiare con il riquadro già montato.
 export function showsFromBytes(doc: string): boolean {
   return !handledByVault(doc) && surfaceRegistry.showsBytes(doc);
+}
+
+/// Il riquadro monta `doc` senza la sessione di testo: dai byte, o a pacchetto
+/// con l'editor nuovo dei documenti (`packageFormatOf`).
+export function mountsWithoutText(doc: string): boolean {
+  return packageFormatOf(doc) !== null || showsFromBytes(doc);
 }

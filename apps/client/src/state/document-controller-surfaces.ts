@@ -42,7 +42,7 @@ import { openLifetime } from "../ui/lifetime";
 import { Pane, ParkedSurface, MAX_PARKED, PARKED_HOST, panes, deps, view, surfaceRegistry } from "./document-controller-state";
 import { attachmentDeposit } from "./document-controller-ports";
 import { openExport } from "./document-controller-export";
-import { synchronize, focusedVisiblyIn, showsFromBytes } from "./document-controller-draw";
+import { synchronize, focusedVisiblyIn, mountsWithoutText } from "./document-controller-draw";
 import { openDocument, openWikilink, openFigure } from "./document-controller-open";
 import { theme, noteReference, selectedMode, markMode, reveal, followRenameInModes } from "./document-controller-modes";
 import { heldReadOnly } from "./document-controller-save";
@@ -187,7 +187,7 @@ export function commandsChanged(): void {
       stale = true;
       continue;
     }
-    if (r.shown.k !== "doc" || r.bytes === showsFromBytes(r.shown.doc)) continue;
+    if (r.shown.k !== "doc" || r.bytes === mountsWithoutText(r.shown.doc)) continue;
     detachSurface(r);
     destroySurface(r);
     r.shown = null;

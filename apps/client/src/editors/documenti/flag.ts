@@ -23,3 +23,15 @@ export function editorDocumentiNuovo(
   if (!dev) return false;
   return new URLSearchParams(search).get("documenti") === DOCUMENTI_FLAG;
 }
+
+/**
+ * Il formato con cui l'editor nuovo apre `id` a pacchetto (T21b), o `null`:
+ * bandiera spenta, o non è un documento. Un documento aperto a pacchetto non
+ * ha la sessione di testo: lo legge, lo salva e lo mette in bozza la sessione
+ * del pacchetto (`state/document-session-package.ts`).
+ */
+export function packageFormatOf(id: string, enabled: boolean = editorDocumentiNuovo()): string | null {
+  if (!enabled) return null;
+  const name = (id.split("#")[0] ?? id).toLowerCase();
+  return /\.(docx|odt|rtf|doc|dot)$/.exec(name)?.[1] ?? null;
+}

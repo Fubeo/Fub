@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReadPackage } from "../../host/contract-documents";
+import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_READING_MODE } from "../rich/surface";
 import { createFakeDocWorker, type FakeDocWorker } from "./engine/fake-worker";
+import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
 import type { FontFaceLike } from "./fonts/faces";
 import { createFakeCanvas } from "./paint/fake-canvas";
-import { DX_GAP, DX_PX, fitZoom, layPages, mountDocumentiSurface, openKey, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
+import type { DocumentHandle } from "./context";
+import { DX_GAP, DX_PX, fitZoom, layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 
@@ -28,25 +31,53 @@ const frame = (run: () => void): (() => void) => {
   };
 };
 
-function mount(over: Partial<DocumentiSurfaceDeps> = {}, text = "Cara Anna ti scrivo") {
-  const worker: FakeDocWorker = createFakeDocWorker();
+/// Le sessioni del pacchetto sopra un worker finto e un host finto: il file è un testo.
+function host(text = "Cara Anna ti scrivo", read?: () => Promise<ReadPackage>) {
+  const workers: FakeDocWorker[] = [];
+  const file = { text, revision: 1 };
+  const port = {
+    readPackage: vi.fn(read ?? (async (): Promise<ReadPackage> => ({ meta, bytes: new TextEncoder().encode(file.text), revision: String(file.revision) }))),
+    writePackage: vi.fn(async (_header: { readonly base: string }, bytes: Uint8Array) => {
+      file.text = new TextDecoder().decode(bytes);
+      file.revision += 1;
+      return { revision: String(file.revision) };
+    }),
+    saveDraft: vi.fn(async () => {}),
+    readDraftPackage: vi.fn(async () => null),
+    discardDraft: vi.fn(async () => {}),
+    documentClosed: vi.fn(async () => {}),
+  };
+  const checked: PackageSessionPort = port;
+  const sessions = new PackageSessions<DocEngine>({
+    port: checked,
+    vault: () => null,
+    openKey: () => "chiave",
+    engine: ({ crashed }) => new DocEngine({
+      port: () => {
+        const worker = createFakeDocWorker();
+        workers.push(worker);
+        return worker;
+      },
+      crashed,
+      fonts: { twins: async () => [], registry: registry() },
+      system: async () => [],
+    }),
+  });
+  return { sessions, port, workers, file };
+}
+
+function mount(over: Partial<DocumentiSurfaceDeps> = {}, text = "Cara Anna ti scrivo", h = host(text), paneId = "pane:1") {
   const parent = document.createElement("div");
   document.body.append(parent);
-  const closed = vi.fn();
-  const readPackage = vi.fn(async (): Promise<ReadPackage> => ({ meta, bytes: new TextEncoder().encode(text), revision: "1" }));
-  const surface = mountDocumentiSurface(RICH_PROFILE, { paneId: "pane:1", documentId: "Lettere/Lettera.docx", parent }, {
-    port: () => worker,
-    packages: { readPackage },
-    closed,
-    fonts: { twins: async () => [], registry: registry() },
-    system: async () => [],
+  const surface = mountDocumentiSurface(RICH_PROFILE, { paneId, documentId: "Lettere/Lettera.docx", parent }, {
+    sessions: h.sessions,
     paintContext: () => createFakeCanvas().ctx,
     frame,
     observeSize: () => () => {},
     ...over,
   });
   const root = parent.querySelector<HTMLElement>(".dx")!;
-  return { worker, parent, root, surface, closed, readPackage };
+  return { ...h, worker: () => h.workers[0]!, parent, root, surface, readPackage: h.port.readPackage, closed: h.port.documentClosed };
 }
 
 const opened = (root: HTMLElement) => vi.waitFor(() => expect(root.hasAttribute("data-loading")).toBe(false));
@@ -84,10 +115,6 @@ describe("l'impaginazione della superficie (T21)", () => {
     expect(pageAt([], 10)).toBe(0);
   });
 
-  it("la chiave di apertura ha solo i caratteri che l'host accetta", () => {
-    expect(openKey("pane:1/a b")).toBe("dx-pane_1_a_b");
-    expect(openKey("x".repeat(100))).toHaveLength(64);
-  });
 });
 
 describe("la superficie del documento nuovo (T21)", () => {
@@ -97,7 +124,7 @@ describe("la superficie del documento nuovo (T21)", () => {
     expect(root.querySelector(".dx-load")?.getAttribute("aria-busy")).toBe("true");
     expect(root.querySelector(".dx-load b")?.textContent).toBe("Lettera.docx");
     await opened(root);
-    expect(readPackage).toHaveBeenCalledWith("Lettere/Lettera.docx", "dx-pane_1");
+    expect(readPackage).toHaveBeenCalledWith("Lettere/Lettera.docx", "chiave");
     expect(root.dataset.fmt).toBe("docx");
     expect(root.querySelector(".dx-load")?.getAttribute("aria-busy")).toBe("false");
     const papers = root.querySelectorAll<HTMLElement>(".dx-paper");
@@ -106,7 +133,7 @@ describe("la superficie del documento nuovo (T21)", () => {
     await vi.waitFor(() => expect(papers[0]!.querySelector(".dx-tile")).not.toBeNull());
     await vi.waitFor(() => expect(surface.status?.items().map((item) => item.id)).toEqual(["page", "words"]));
     expect(surface.status?.items()[1]?.text).toContain("4");
-    expect(worker.openDocIds()).toHaveLength(1);
+    expect(worker().openDocIds()).toHaveLength(1);
     surface.destroy();
   });
 
@@ -122,7 +149,7 @@ describe("la superficie del documento nuovo (T21)", () => {
 
   it("il documento che non si apre lo dice, senza restare in attesa", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { root, surface } = mount({ packages: { readPackage: async () => Promise.reject(new Error("io")) } });
+    const { root, surface } = mount({}, "", host("", async () => Promise.reject(new Error("io"))));
     await vi.waitFor(() => expect(root.querySelector(".dx-load")?.getAttribute("aria-busy")).toBe("false"));
     expect(root.querySelector(".dx-load span")?.textContent).toContain("Lettera.docx");
     expect(root.hasAttribute("data-loading")).toBe(true);
@@ -136,30 +163,56 @@ describe("la superficie del documento nuovo (T21)", () => {
     surface.destroy();
     surface.destroy();
     expect(dispose).toHaveBeenCalledTimes(1);
-    expect(closed).toHaveBeenCalledExactlyOnceWith("dx-pane_1");
     expect(parent.querySelector(".dx")).toBeNull();
-    await vi.waitFor(() => expect(worker.listenerCount()).toBe(0));
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledExactlyOnceWith("chiave", null));
+    await vi.waitFor(() => expect(worker().listenerCount()).toBe(0));
   });
 
   it("smontata mentre apre non lascia il documento aperto né la carta", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const { parent, surface, worker, closed } = mount({
-      packages: {
-        readPackage: async () => {
-          await gate;
-          return { meta, bytes: new TextEncoder().encode("x"), revision: "1" };
-        },
-      },
-    });
+    const { parent, surface, workers, closed } = mount({}, "x", host("x", async () => {
+      await gate;
+      return { meta, bytes: new TextEncoder().encode("x"), revision: "1" };
+    }));
     surface.destroy();
     release();
     await gate;
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(parent.querySelector(".dx-paper")).toBeNull();
-    expect(worker.openDocIds()).toEqual([]);
-    // La chiave si richiude anche dopo la lettura che l'ha riaperta.
-    expect(closed).toHaveBeenCalledTimes(2);
-    expect(closed).toHaveBeenLastCalledWith("dx-pane_1");
+    expect(workers.flatMap((worker) => worker.openDocIds())).toEqual([]);
+    // La sessione chiude la chiave dopo la lettura che l'ha aperta.
+    expect(closed).toHaveBeenCalledExactlyOnceWith("chiave", null);
+  });
+
+  it("due riquadri dello stesso documento: un motore, un annulla, un salvataggio, e chi scrive fa ridipingere l'altro", async () => {
+    const h = host();
+    let docA: DocumentHandle | null = null;
+    const a = mount({ parts: [{ name: "prova", mount: (ctx) => ((docA = ctx.doc), () => {}) }] }, "", h, "pane:a");
+    const b = mount({}, "", h, "pane:b");
+    await opened(a.root);
+    await opened(b.root);
+    expect(h.workers).toHaveLength(1);
+    expect(h.port.readPackage).toHaveBeenCalledTimes(1);
+    expect(b.surface.history?.("undo")).toBe(false);
+    await vi.waitFor(() => expect(b.root.querySelector(".dx-paper .dx-tile")).not.toBeNull());
+    const posted = vi.spyOn(h.workers[0]!, "post");
+    const asked = (type: string): number => posted.mock.calls.filter(([envelope]) => JSON.stringify(envelope).includes(`"type":"${type}"`)).length;
+
+    await docA!.cmd("text.insert", { text: "ciao " });
+    // B rimisura e rilegge le sue pagine, e può annullare ciò che A ha scritto.
+    await vi.waitFor(() => expect(asked("pageSize")).toBeGreaterThanOrEqual(2));
+    await vi.waitFor(() => expect(asked("display")).toBeGreaterThanOrEqual(1));
+    expect(b.surface.history?.("undo")).toBe(true);
+
+    // A se ne va: la sessione resta di B. B se ne va: salva e chiude.
+    a.surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.port.documentClosed).not.toHaveBeenCalled();
+    b.surface.destroy();
+    await vi.waitFor(() => expect(h.port.documentClosed).toHaveBeenCalledOnce());
+    expect(h.port.writePackage).toHaveBeenCalledOnce();
+    expect(h.file.revision).toBe(2);
+    expect(h.workers[0]!.openDocIds()).toEqual([]);
   });
 });

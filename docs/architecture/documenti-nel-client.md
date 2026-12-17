@@ -163,9 +163,9 @@ nell'indirizzo (`flag.ts`); la build vera non lo contiene
 stessi modi dell'editor di prima (`editors/rich/`); nelle schede delle
 lavagne resta quello di prima.
 
-- **L'apertura**: legge il pacchetto (`readPackage`, con la chiave
-  `dx-<riquadro>` che `documentClosed` chiude), lo apre nel worker, aggiunge
-  i caratteri che mancano (`fill`), misura le pagine e le mette una sotto
+- **L'apertura**: prende in prestito la sessione del pacchetto del documento
+  (sotto), aspetta che il documento sia aperto nel suo motore, misura le
+  pagine e le mette una sotto
   l'altra con 14 punti fra l'una e l'altra; lo zoom segue la larghezza del
   riquadro, al più 1,25. Un documento che non si apre lo dice al posto della
   pagina d'attesa.
@@ -181,8 +181,58 @@ lavagne resta quello di prima.
   `proof`) si montano col contesto di `context.ts`: il puntatore per
   priorità, la tastiera a strati, gli avvisi fra parti con un elenco chiuso,
   le offerte alla shell (menu, banda, pannelli, zone di F6). Smontata, la
-  superficie chiude parti, documento, worker, caratteri, immagini e tele, e
-  rilascia la chiave di apertura.
+  superficie chiude parti e tele e restituisce il prestito: il motore resta
+  finché un altro riquadro mostra lo stesso documento.
+- **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
+  suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
+  selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
+  0252), e una modifica fatta in un riquadro ridipinge l'altro.
 - **Ciò che non fa**: la carta resta chiara in ogni tema e Scrittura impagina
-  come Pagina (la carta adattata e la colonna sono della parte `views`); non
-  si scrive e non si salva (è del buffer del pacchetto nella sessione).
+  come Pagina (la carta adattata e la colonna sono della parte `views`).
+
+## La sessione del pacchetto
+
+`apps/client/src/state/document-session-package.ts` è il proprietario di un
+documento aperto a pacchetto: con la bandiera accesa un `.docx`, `.odt`,
+`.rtf`, `.doc` o `.dot` non ha la sessione di testo (`packageFormatOf` in `flag.ts`,
+che la shell guarda prima di leggere una sorgente). Sta accanto a
+`DocumentSession` e non dentro: la collezione delle sessioni la interroga
+(`attachPackages`) per sporco, stato del salvataggio, scrittura prima della
+chiusura, cambio sul disco, conflitto, rinomina e cancellazione, così la
+shell vede un documento solo.
+
+- **Un motore per documento** (`engine/shared.ts`): il worker, il documento
+  aperto, i caratteri e le immagini, condivisi dai riquadri col prestito
+  (`acquire`). L'ultimo prestito restituito salva (al più 5 secondi), lascia
+  una bozza se non ce l'ha fatta, chiude il motore e la chiave di apertura
+  (`documentClosed`).
+- **Il salvataggio** serializza il motore e scrive sul file con la revisione
+  letta come base (`writePackage`): dopo l'ultima modifica, con un'attesa di
+  quattro volte la serializzazione precedente, fra 400 ms e 5 secondi. Una
+  modifica durante la scrittura lascia il documento sporco e ne chiede
+  un'altra.
+- **La bozza** (`saveDocumentDraft`) parte dopo la prima modifica non ancora
+  in bozza, con un'attesa di quattro volte la serializzazione e almeno un
+  secondo, e si butta dopo un salvataggio riuscito. All'apertura una bozza
+  sulla stessa revisione del file si riprende (avviso «Modifiche non salvate
+  ritrovate»); una bozza di un'altra revisione resta da parte e la banda lo
+  dice. Il banco del recupero delle bozze di testo non le mostra
+  (`toRecover` in `state/drafts.ts`).
+- **Il conflitto**: un file cambiato sotto la base ferma i salvataggi
+  automatici (le bozze continuano) finché non si sceglie «mio» (si scrive
+  sulla revisione nuova) o «loro» (si riapre il file e si butta la bozza). Un
+  cambio sul disco che è l'eco del proprio salvataggio non conta; su un
+  documento pulito il file si riapre, su uno sporco diventa un avviso.
+- **Il guasto del motore**: la sessione aspetta la scrittura in corso e riapre
+  il documento dalla bozza se è sulla revisione del file, se no dal file
+  (avviso «Riaperto dopo un guasto del motore»). Una serializzazione rotta
+  dal guasto non conta come salvataggio fallito.
+- **Il file cancellato** ferma i salvataggi e lascia una bozza se il
+  documento era sporco.
+
+La prova col motore vero (`sessione.motore.test.ts`, con `FUB_DOCX_WASM=1`)
+scrive nella lettera del banco, salva, la riapre dai byte salvati e controlla
+che nessuna parte si perda. Il pacchetto che la sessione manda non è il file
+byte per byte (il motore riscrive le parti XML): le parti che la modifica non
+tocca le rimette com'erano l'innesto dell'host alla scrittura
+(`save_package`, ADR 0255), provato in `crates/fub-format-rich/tests/`.
