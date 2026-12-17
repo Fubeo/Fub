@@ -69,6 +69,14 @@ const soloPrototipo = opzione("prototipo");
 const ancheAttese = process.argv.includes("--attese");
 const workersArg = opzione("workers");
 const WORKERS = workersArg === undefined ? 1 : Number(workersArg);
+
+/// Il tempo massimo di una vista in uno stato (aprire la scena, prepararla,
+/// leggere i suoi pezzi). Una vista sana dura pochi secondi anche a PC
+/// carico; una scena che non si ferma, o un `page.evaluate` che aspetta una
+/// promessa mai risolta, senza limite terrebbe ferma la verifica, e la corsia
+/// del cluster con lei. Oltre, la vista è rossa da sola e le altre si leggono.
+const LIMITE_VISTA_MS = 180_000;
+
 if (!Number.isInteger(WORKERS) || WORKERS < 1) {
   console.error(`--workers=${workersArg}: vuole un intero >= 1`);
   process.exit(2);
@@ -186,50 +194,67 @@ try {
 
     const risultati = new Array(compiti.length);
     let cursor = 0;
+    const leggiVista = async (page, { idVista, vista, scena, idStato, stato, pezzi }) => {
+      const esitoCompito = { errori: [], differenze: [], mancanti: [], confronti: 0, statiFatti: [] };
+      try {
+        await page.setViewportSize(stato.finestra);
+        await prepareScene(page, scena, stato.luce, stage.base, sceneUrl);
+        if (stato.app?.monta) await stato.app.monta(page);
+        if (vista.app.prepara) await vista.app.prepara(page);
+        for (const pezzo of pezzi) {
+          const proprieta = espandi(pezzo.proprieta);
+          if (pezzo.gesto) await gesto(page, null, pezzo.gesto.tipo, pezzo.gesto.app);
+          const [trovati] = await leggi(page, null, [{ selettore: pezzo.app, proprieta }]);
+          const estratto = attesi.valori[pezzo.id]?.[idStato] ?? null;
+          const atteso = estratto && { ...estratto.proprieta };
+          // I colori fatti di token: l'atteso è l'espressione coi token di
+          // Fub, risolta qui sotto l'elemento (`confronto.mjs`, «I token»).
+          const voci = Object.entries(estratto?.fub ?? {}).map(([proprieta, espressioni]) => ({ proprieta, espressioni }));
+          if (trovati && voci.length) {
+            const risolti = await risolvi(page, pezzo.app, voci);
+            voci.forEach((v, i) => {
+              atteso[v.proprieta] = v.espressioni.map((come, j) => ({ come, valore: risolti[i][j] }));
+            });
+          }
+          // A riposo solo dopo aver risolto i token: un elemento che c'è
+          // solo col puntatore sopra (le maniglie accese) sparirebbe prima.
+          if (pezzo.gesto) await riposo(page);
+          const esito = confrontaPezzo(pezzo, idStato, atteso, trovati);
+          esitoCompito.differenze.push(...esito.differenze);
+          esitoCompito.mancanti.push(...esito.mancanti);
+          esitoCompito.confronti += proprieta.length;
+          esitoCompito.statiFatti.push(`${pezzo.id} ${idStato}`);
+        }
+      } catch (errore) {
+        // Una vista che non si apre (una `page.goto` oltre i 30 s a PC
+        // carico, una scena che non si ferma) è rossa da sola: le altre si
+        // leggono lo stesso, e il referto dice quale vista manca invece di
+        // perdere i confronti già fatti (corsa del 2026-11-29, carico 100).
+        esitoCompito.errori.push(`vista «${idVista}» in ${idStato}: ${String(errore?.message ?? errore).split("\n")[0]}`);
+      }
+      return esitoCompito;
+    };
     const worker = async () => {
       while (cursor < compiti.length) {
-        const { idVista, vista, scena, idStato, stato, pezzi, index } = compiti[cursor++];
-        const esitoCompito = { errori: [], differenze: [], mancanti: [], confronti: 0, statiFatti: [] };
-        const page = await openPage(stage.browser, stato.luce);
+        const compito = compiti[cursor++];
+        const page = await openPage(stage.browser, compito.stato.luce);
+        const lettura = leggiVista(page, compito);
+        // Scaduto il tempo, la pagina si chiude sotto la lettura, che finisce
+        // con un errore che nessuno aspetta più.
+        lettura.catch(() => {});
+        let timer;
+        const scaduto = new Promise((_, rifiuta) => {
+          timer = setTimeout(() => rifiuta(new Error(`ferma da ${LIMITE_VISTA_MS / 1000} s, il tempo massimo di una vista`)), LIMITE_VISTA_MS);
+        });
         try {
-          await page.setViewportSize(stato.finestra);
-          await prepareScene(page, scena, stato.luce, stage.base, sceneUrl);
-          if (stato.app?.monta) await stato.app.monta(page);
-          if (vista.app.prepara) await vista.app.prepara(page);
-          for (const pezzo of pezzi) {
-            const proprieta = espandi(pezzo.proprieta);
-            if (pezzo.gesto) await gesto(page, null, pezzo.gesto.tipo, pezzo.gesto.app);
-            const [trovati] = await leggi(page, null, [{ selettore: pezzo.app, proprieta }]);
-            const estratto = attesi.valori[pezzo.id]?.[idStato] ?? null;
-            const atteso = estratto && { ...estratto.proprieta };
-            // I colori fatti di token: l'atteso è l'espressione coi token di
-            // Fub, risolta qui sotto l'elemento (`confronto.mjs`, «I token»).
-            const voci = Object.entries(estratto?.fub ?? {}).map(([proprieta, espressioni]) => ({ proprieta, espressioni }));
-            if (trovati && voci.length) {
-              const risolti = await risolvi(page, pezzo.app, voci);
-              voci.forEach((v, i) => {
-                atteso[v.proprieta] = v.espressioni.map((come, j) => ({ come, valore: risolti[i][j] }));
-              });
-            }
-            // A riposo solo dopo aver risolto i token: un elemento che c'è
-            // solo col puntatore sopra (le maniglie accese) sparirebbe prima.
-            if (pezzo.gesto) await riposo(page);
-            const esito = confrontaPezzo(pezzo, idStato, atteso, trovati);
-            esitoCompito.differenze.push(...esito.differenze);
-            esitoCompito.mancanti.push(...esito.mancanti);
-            esitoCompito.confronti += proprieta.length;
-            esitoCompito.statiFatti.push(`${pezzo.id} ${idStato}`);
-          }
+          risultati[compito.index] = await Promise.race([lettura, scaduto]);
         } catch (errore) {
-          // Una vista che non si apre (una `page.goto` oltre i 30 s a PC
-          // carico, una scena che non si ferma) è rossa da sola: le altre si
-          // leggono lo stesso, e il referto dice quale vista manca invece di
-          // perdere i confronti già fatti (corsa del 2026-11-29, carico 100).
-          esitoCompito.errori.push(`vista «${idVista}» in ${idStato}: ${String(errore?.message ?? errore).split("\n")[0]}`);
+          const { idVista, idStato } = compito;
+          risultati[compito.index] = { errori: [`vista «${idVista}» in ${idStato}: ${errore.message}`], differenze: [], mancanti: [], confronti: 0, statiFatti: [] };
         } finally {
+          clearTimeout(timer);
           await page.context().close();
         }
-        risultati[index] = esitoCompito;
       }
     };
     await Promise.all(Array.from({ length: Math.min(WORKERS, compiti.length) }, worker));
