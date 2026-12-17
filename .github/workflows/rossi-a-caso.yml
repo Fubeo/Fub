@@ -1,0 +1,119 @@
+name: Rossi a caso sul runner
+
+# I rossi a caso della CI (una prova rossa in un job che al secondo giro passa)
+# spesso non ricadono sul PC Debian della notte, nemmeno venti volte sotto
+# carico: nascono sul runner di GitHub, e lì vanno rifatti per trovarne la
+# causa. Questo workflow rifà ogni prova della lista `giri` volte su
+# `ubuntu-24.04`, l'immagine dei banchi della CI, una prova per job in
+# parallelo, con lo stesso ripetitore della notte
+# (`.github/scripts/ripeti-rossi.sh`) e lo stesso lettore dei registri.
+#
+# - Lo lancia il custode quando la lista dei rossi a caso cambia
+#   (`.claude/strumenti/notte.sh --sincronizza`); a mano:
+#   `gh workflow run rossi-a-caso.yml -f prove="foto disegno-menu-dark.png"`.
+# - Il riassunto della corsa ha una tabella per prova: giri, rossi, altri
+#   rossi, esito. Un job è rosso quando la sua prova ricade almeno una volta;
+#   i registri dei giri rossi stanno nel suo artefatto.
+# - Non è un controllo richiesto e non tocca il codice: legge soltanto.
+
+on:
+  workflow_dispatch:
+    inputs:
+      prove:
+        description: "Le prove, una per riga (foto <scena>-<luce>.png, a11y <scena>, movimento <scena>, vitest <file>, banco large <elementi>)"
+        required: true
+        type: string
+      giri:
+        description: "Quante volte rifare ogni prova"
+        required: false
+        default: "20"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rossi-a-caso
+  cancel-in-progress: false
+
+jobs:
+  lista:
+    name: la lista delle prove
+    runs-on: ubuntu-24.04
+    outputs:
+      prove: ${{ steps.lista.outputs.prove }}
+    steps:
+      - name: una prova per job
+        id: lista
+        env:
+          PROVE: ${{ inputs.prove }}
+        run: |
+          set -euo pipefail
+          # Al più 12 prove, una per riga, senza righe vuote.
+          json=$(printf '%s\n' "$PROVE" | sed 's/\r$//; s/^ *//; s/ *$//' | grep -v '^$' | head -n 12 |
+            python3 -c 'import json, sys; print(json.dumps([r.rstrip("\n") for r in sys.stdin]))')
+          [ "$json" != "[]" ] || { echo "Nessuna prova nella lista."; exit 1; }
+          echo "prove=$json" >> "$GITHUB_OUTPUT"
+
+  ripeti:
+    name: ${{ matrix.prova }}
+    needs: lista
+    strategy:
+      fail-fast: false
+      matrix:
+        prova: ${{ fromJSON(needs.lista.outputs.prove) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # Vite compila il nucleo della lavagna in .wasm quando serve la pagina:
+      # senza il bersaglio la shell del banco non parte (come in `ci.yml`).
+      - uses: dtolnay/rust-toolchain@035fceb3c12fb0c6a9461b52775e16473133e591 # 1.95
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22.12.0
+          cache: npm
+          cache-dependency-path: apps/client/package-lock.json
+      - run: npm ci
+        working-directory: apps/client
+      - name: il browser del banco, alla revisione che il lock pinna
+        run: |
+          # Come in `ci.yml`: il repository di Microsoft sul runner a volte
+          # risponde 403, e Fub non ne prende niente.
+          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ | xargs -0 -r sudo rm -f || true
+          npx playwright install --with-deps chromium
+        working-directory: apps/client
+      - name: la prova rifatta
+        id: ripeti
+        env:
+          PROVA: ${{ matrix.prova }}
+          GIRI: ${{ inputs.giri }}
+          LETTORE: ${{ github.workspace }}/.claude/strumenti/telemetria.py
+          OUT: ${{ runner.temp }}/rossi
+        run: |
+          set -euo pipefail
+          case $GIRI in ''|*[!0-9]*) echo "giri non è un numero: $GIRI"; exit 1 ;; esac
+          printf '%s\n' "$PROVA" > "$RUNNER_TEMP/lista"
+          # Il tempo del job meno i preparativi: oltre, nessun giro nuovo.
+          FINE=$(( $(date +%s) + 160 * 60 )) ../../.github/scripts/ripeti-rossi.sh "$RUNNER_TEMP/lista" "$OUT" "$GIRI"
+          IFS=$'\t' read -r prova fatti rossi altri secondi esito < "$OUT/instabili.tsv"
+          {
+            echo "| prova | giri | rossi | altri rossi | minuti | esito |"
+            echo "|---|---|---|---|---|---|"
+            echo "| \`$prova\` | $fatti | $rossi | $altri | $(( secondi / 60 )) | $esito |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$prova: $rossi rossi su $fatti giri ($altri caduti per altro), $esito"
+          [ "$rossi" = 0 ]
+        working-directory: apps/client
+      - name: i registri dei giri
+        if: ${{ always() && steps.ripeti.outcome != 'skipped' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: rossi-a-caso-${{ strategy.job-index }}
+          path: |
+            ${{ runner.temp }}/rossi/
+            apps/client/bench/.output/
+          include-hidden-files: true
+          if-no-files-found: ignore
