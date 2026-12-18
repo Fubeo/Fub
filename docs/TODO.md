@@ -2,9 +2,6 @@
 
 ## In coda
 
-- Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
-- Avvio più svelto, il resto: a CPU 4× sul cluster il profilo dell'avvio del banco (mediana 3,3 s al pronto) ha ancora in testa la convalida della pelle in `ui/sanitize-css.ts` (circa 200 ms in tutto: `identifier`, il controllo `.look-tema` delle regole, le dichiarazioni), `replaceSync` dei fogli in `theme/loader.ts` (68 ms), i calcoli di layout forzati di `fitTabs` in `ui/margin/tabs.ts` (43 ms) e del cursore delle schede in `moto/glider.ts` (`to` e `isHidden`, 53 ms); idee: convalidare la pelle di serie una volta sola, rimandare `fitTabs` e il cursore a un `ResizeObserver` dei gruppi
-
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - T23 · Le schede e il telefono
@@ -18,7 +15,6 @@
 - T31 · Il correttore
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T34 · La mappa della conformità del foglio e le sue scene
 - T35 · I comandi del vassoio del foglio e il loro test di giro
 - T36 · Il vassoio del foglio, dietro una bandiera
 - T37 · I riquadri del vassoio del foglio
@@ -152,12 +148,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
 ## Scelte del manutentore
 
-- Usare sccache nella CI, la cache della compilazione Rust condivisa fra le corse (su Windows la compilazione è 26 dei 33 min di ogni parte dei test; compilare una volta e passare l'archivio alle parti allungherebbe la corsa, 26 min più il trasferimento più 7: accorciare i test di Windows aspetta questa scelta)
-
-- Riportare su `main` l'anteprima del banco che usa il manutentore
-- CodeRabbit: sulle PR scrive solo che salta la lettura (il repository ha meno di 10 stelle); toglierlo, o chiedergli la lettura sulle PR che toccano salvataggi, formati su disco, contratti e sicurezza
-- Il ramo `porta/a1-in-main` su GitHub, con lavoro che `main` non ha: tenerlo o chiuderlo
-
 ## Più avanti
 
 - Il piano sospeso dell'editor delle note completo ([piano](https://github.com/Fubeo/Fub/blob/piano/editor-completo/PLAN.md))
@@ -173,3 +163,5 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile
 - [#93](https://github.com/Fubeo/Fub/issues/93) Pubblicazione e siti condivisi
+
+- Rossi a caso: leggere la prima corsa di `rossi-a-caso.yml` dopo la sua unione (lanciata dal custode) e togliere la causa di quelli che ricadono sul runner

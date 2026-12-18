@@ -12,7 +12,11 @@ import time
 from collections import Counter, defaultdict
 from datetime import datetime
 
-import telemetria_contesto as contesto
+# Il compagno sta accanto a questo file: con `python3 -I` (la notte del cluster
+# e il workflow dei rossi a caso) la cartella dello script non è nel percorso,
+# e senza questa riga `prove-rosse` cadeva sull'import e il passo si saltava.
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import telemetria_contesto as contesto  # noqa: E402
 
 # Vuoti solo per `prove-rosse`, che la notte del cluster chiama senza archivio.
 STATO = os.environ.get("FUB_STATO", "")

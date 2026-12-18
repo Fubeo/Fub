@@ -33,6 +33,14 @@ L'apertura procede a fasi:
 Durante l'indicizzazione la ricerca espone lo stato del lavoro invece di
 restituire silenziosamente un risultato incompleto.
 
+La barra di stato lo dice a voce bassa: «Indicizzazione: 12.345 di 170.001»
+con una barra sottile che avanza, finché il lavoro d'apertura (`vault.index`)
+non finisce; se il lavoro non sa ancora quanti file ha davanti resta la sola
+frase «Indicizzazione in corso». Il conto viene dal `job_progress` del lavoro,
+non dallo stato del vault, che dice solo *se* sta indicizzando. I file creati
+fuori da Fub mentre il vault è aperto entrano dalla sorveglianza del disco, che
+non è un lavoro con un conto: per loro la barra non c'è ancora.
+
 Un file o una cartella il cui nome non si scrive in UTF-8, per esempio un nome
 in Latin-1 estratto da un vecchio archivio, resta fuori dal vault: non compare
 nell'albero, non ferma l'apertura e il log lo annota. Nessun `DocId` lo sa
