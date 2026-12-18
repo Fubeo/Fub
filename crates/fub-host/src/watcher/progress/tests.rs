@@ -182,12 +182,17 @@ fn quiet_closes_the_job_without_closing_the_vault() {
     let b = bench();
     let ws = b.host.debug_workspace(None).expect("workspace");
     let mut sync = ExternalSync::new(ws);
-    sync.batch(&written(&b.root, 0, VISIBLE_FROM));
-    let quiet_from = Instant::now();
+    let paths = written(&b.root, 0, VISIBLE_FROM);
+    // Il silenzio comincia alla fine del lotto, dentro `batch`: da fuori se ne
+    // conosce solo un limite, l'inizio del lotto. Misurare dal ritorno di
+    // `batch` fallisce quando il resto del lotto (il drain degli eventi) è
+    // lento, come sui runner Windows.
+    let batch_from = Instant::now();
+    sync.batch(&paths);
     b.seen
         .wait_for("job_done", |e| matches!(e, Event::JobDone { .. }));
     assert!(
-        quiet_from.elapsed() >= QUIET - Duration::from_millis(50),
+        batch_from.elapsed() >= QUIET,
         "the job waits for the quiet, in case another batch of the queue comes"
     );
     // Un lotto dopo il silenzio è una fila nuova: un job nuovo.
