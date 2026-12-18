@@ -322,7 +322,10 @@ la barra tace (`data-quiet`: al posto delle sezioni la fila col gufo, alta
 quanto la barra che sostituisce, e la barra del kit spenta, senza lettere di
 Alt né F10), la barra della formula si legge senza avvisi, e una scorciatoia o
 un tasto che cambierebbe il foglio dice «In Visualizzazione il foglio non si
-cambia» (`grid.view.refused`). Un accordo che è anche dell'app (Ctrl+Shift+P,
+cambia» (`grid.view.refused`). Nella barra della formula lo dicono anche
+Alt+Invio e F4, che lasciano il testo com'è (`refused` del profilo della
+formula), e Tab e Maiusc+Tab escono dalla barra come da ogni campo: non c'è
+niente da confermare. Un accordo che è anche dell'app (Ctrl+Shift+P,
 Ctrl+1…9, Ctrl+0) passa alla shell (`shellOwns`). Con la sola lettura della
 shell il motore non ha un perché da dire e lascia passare il tasto.
 
