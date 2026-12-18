@@ -222,12 +222,12 @@ describe("gli strumenti", () => {
     expect(banco.changes).toEqual([]);
   });
 
-  it("la penna scrive un tratto col suo inchiostro", () => {
+  it("la penna scrive un tratto col suo inchiostro", async () => {
     mount();
     expect(banco.editor.tool).toBe("pen");
     drag([[10, 10], [14, 12], [20, 15], [28, 16], [36, 16]]);
     expect(banco.editor.engine.text).toMatch(/<path id="o[a-z0-9]{8}" fub:tool="pen" fub:at="[^"]+Z" fub:brush="pf1 size=4 [^"]*" d="M[^"]+" fill="#000000" fub:ink="1 [^"]+"\/>/);
-    expect(spoken()).toBe("Tratto aggiunto. Il disegno ha 2 oggetti.");
+    await vi.waitFor(() => expect(spoken()).toBe("Tratto aggiunto. Il disegno ha 2 oggetti."));
   });
 
   it("con lo stabilizzatore di «Penna e dita» la corda assorbe il tremito del tratto", () => {
@@ -466,7 +466,7 @@ describe("l'evidenziatore e il colore", () => {
     expect(formatIssues(checkAccessibility(banco.host))).toBe("");
   });
 
-  it("l'evidenziatore scrive un tratto giallo, largo e trasparente, che si annulla col suo nome", () => {
+  it("l'evidenziatore scrive un tratto giallo, largo e trasparente, che si annulla col suo nome", async () => {
     mount(SOURCE);
     banco.editor.setTool("highlighter");
     expect(banco.editor.color).toBe("#f0e442");
@@ -475,7 +475,7 @@ describe("l'evidenziatore e il colore", () => {
     expect(banco.editor.engine.text).toMatch(
       /<path id="o[a-z0-9]{8}" fub:tool="highlighter" fub:at="[^"]+Z" fub:brush="pf1 size=16 thinning=0 [^"]*capStart=0 capEnd=0 sim=0 pen=highlighter" d="M[^"]+" fill="#f0e442" fill-opacity="0.5" style="mix-blend-mode: multiply" fub:ink="1 [^"]+"\/>/,
     );
-    expect(spoken()).toBe("Evidenziatura aggiunta. Il disegno ha 2 oggetti.");
+    await vi.waitFor(() => expect(spoken()).toBe("Evidenziatura aggiunta. Il disegno ha 2 oggetti."));
     // Ha un nome suo anche nel giro degli oggetti e nel loro albero.
     key("End");
     expect(spoken()).toBe("Evidenziatura, Giallo, 2 di 2.");
