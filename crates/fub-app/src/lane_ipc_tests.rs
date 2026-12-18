@@ -613,3 +613,56 @@ fn il_recupero_va_nella_corsia_dove_il_file_si_scrive() {
     );
     assert_eq!(corsia(config.join("altro.json")), domande::CORSIA_INDICE);
 }
+
+/// Un vault tenuto da un altro processo che lo lascia poco dopo (l'istanza
+/// appena chiusa che finisce di chiuderlo) si apre: l'app aspetta il lease
+/// invece di dire subito che è aperto altrove.
+#[test]
+fn il_vault_lasciato_poco_dopo_da_un_altro_processo_si_apre() {
+    let banco = banco();
+    // Un secondo host fa la parte dell'altro processo: il lease è un `flock`
+    // su un handle suo, e il primo non lo vede come proprio.
+    let config = tempfile::tempdir().expect("config");
+    let nuovo = Host::without_watcher()
+        .with_config_dir(&Utf8PathBuf::from_path_buf(config.path().to_path_buf()).unwrap());
+    let subito = nuovo.open(&banco.root).err().expect("il vault è tenuto");
+    assert!(fub_host::automation::is_writer_busy(&subito), "{subito:?}");
+    let vecchio = Arc::clone(&banco.host);
+    let chiude = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert!(vecchio.close().is_empty());
+    });
+    let info = open_waiting_for_writer(
+        &nuovo,
+        &banco.root,
+        std::time::Duration::from_secs(20),
+        std::time::Duration::from_millis(20),
+    )
+    .expect("aperto appena l'altro lo lascia");
+    chiude.join().unwrap();
+    assert_eq!(nuovo.current().as_deref(), Some(banco.root.as_path()));
+    drop(info);
+    assert!(nuovo.close().is_empty());
+}
+
+/// Chi tiene il vault oltre l'attesa resta un conflitto, con la sua chiave:
+/// la shell lo dice com'era prima.
+#[test]
+fn il_vault_tenuto_oltre_l_attesa_resta_occupato() {
+    let banco = banco();
+    let config = tempfile::tempdir().expect("config");
+    let nuovo = Host::without_watcher()
+        .with_config_dir(&Utf8PathBuf::from_path_buf(config.path().to_path_buf()).unwrap());
+    let partito = std::time::Instant::now();
+    let errore = open_waiting_for_writer(
+        &nuovo,
+        &banco.root,
+        std::time::Duration::from_millis(200),
+        std::time::Duration::from_millis(20),
+    )
+    .err()
+    .expect("l'altro non lo lascia");
+    assert!(fub_host::automation::is_writer_busy(&errore), "{errore:?}");
+    assert!(partito.elapsed() >= std::time::Duration::from_millis(200));
+    assert!(nuovo.vaults().is_empty());
+}

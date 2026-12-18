@@ -461,7 +461,14 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
     }),
   );
 
-  life.add(onEvent("index_updated", () => bar.setIndexStale(true)));
+  // Il grafo intero non si ridisegna da solo (la nota in testa a
+  // `crates/fub-features/src/graph.rs`): dice che il vault è cambiato e
+  // aspetta il gesto. Dentro un lotto (decisione 0011) `index_updated` non
+  // arriva, arriva `batch_ended` una volta sola: tanti file creati fuori da
+  // Fub sono un lotto, e senza la seconda riga il bottone non compariva.
+  const stale = () => bar.setIndexStale(true);
+  life.add(onEvent("index_updated", stale));
+  life.add(onEvent("batch_ended", stale));
 
   life.add(
     onLanguage(() => {
