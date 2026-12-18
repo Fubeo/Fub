@@ -1,5 +1,5 @@
 // La mappa del foglio, area «riquadri-pop»: i riquadri che il vassoio apre.
-// Le gallerie, i simboli e l'elenco delle funzioni li porta T37; la riga
+// Le gallerie, i simboli e l'elenco delle funzioni sono di T37; la riga
 // Trova, lo zoom e il pennello T47 (la pelle dello zoom, `.pdv-z*`, il piano
 // del PDF); il filtro della colonna T48. Nell'app i riquadri nascono nel
 // contenitore del vassoio (`ofPop`), quindi fuori dalla superficie.
@@ -38,7 +38,7 @@ const T48 = [
   { id: "pop.filtro-casella", vista: "xl-filtro", prototipo: ".xl-filter .xl-box", app: ".xl-filter .xl-box", proprieta: ["width", "height", "border-radius", "background", "box-shadow"] },
 ];
 
-export const PEZZI = [...attende("T37", T37), ...attende("T47", T47), ...attende("T48", T48)];
+export const PEZZI = [...T37, ...attende("T47", T47), ...attende("T48", T48)];
 
 /// I pulsanti del filtro nelle intestazioni sono dipinti sulla tela del
 /// simulatore: non hanno un elemento da leggere, e T48 li confronta sulle
@@ -47,7 +47,7 @@ export const DA_COPRIRE = [
   { id: "pop.filtro-pulsante", prototipo: null, app: `${A} .grid-filter-button`, perche: "nel simulatore il pulsante del filtro è dipinto sulla tela dell'intestazione: T48 lo confronta sulle regole" },
 ];
 
-export const ANIMAZIONI = attende("T37", [
+export const ANIMAZIONI = [
   {
     id: "pop.galleria-apre",
     stati: LARGHI,
@@ -64,4 +64,4 @@ export const ANIMAZIONI = attende("T37", [
     },
     elementi: [{ id: "riquadro", prototipo: ".of-pop.xl-gal", app: ".of-pop.xl-gal", proprieta: ["geometria", "opacity"] }],
   },
-]);
+];
