@@ -183,7 +183,7 @@ function fakeMotore(initial: readonly DrawingLoss[] | null): MotoreDelDisegno & 
 
 /// Il chip su `motore`, con la scena di `text`; `extra` cambia la sorgente.
 function standingOn(motore: MotoreDelDisegno | null, text: string, extra: Partial<DrawStandingSource> = {}) {
-  return drawStanding({ motore: () => motore, scene: () => sceneOf(text), reveal: () => true, inBuild: () => true, ...extra });
+  return drawStanding({ motore: () => motore, editable: () => true, scene: () => sceneOf(text), reveal: () => true, inBuild: () => true, ...extra });
 }
 
 describe("il chip della superficie", () => {
@@ -192,7 +192,7 @@ describe("il chip della superficie", () => {
   it("segue il motore: le parti si sanno solo col motore aperto", () => {
     const motore = fakeMotore(null);
     let scene: readonly Item[] | null = sceneOf(text);
-    const standing = drawStanding({ motore: () => motore, scene: () => scene, reveal: () => true, inBuild: () => true });
+    const standing = drawStanding({ motore: () => motore, editable: () => scene !== null, scene: () => scene, reveal: () => true, inBuild: () => true });
     // Si apre, o è spento, o fermo: non si sanno (il chip è un altro).
     expect(standing.current()).toBeNull();
     motore.set([filter("o00000002")]);
@@ -213,6 +213,7 @@ describe("il chip della superficie", () => {
     let asked = 0;
     const standing = drawStanding({
       motore: () => motore,
+      editable: () => true,
       scene: () => {
         asked++;
         return sceneOf(text);
@@ -225,10 +226,14 @@ describe("il chip della superficie", () => {
     motore.set([filter("o00000002")]);
     expect(standing.current()?.text).toBe("1 parte resta com’è");
     expect(asked).toBe(1);
+    // Col motore spento il chip è quello del motore: la scena non serve.
+    motore.to(SPENTO);
+    expect(standing.current()?.text).toBe(t("draw.standing.off"));
+    expect(asked).toBe(1);
   });
 
   it("senza motore, niente chip", () => {
-    const standing = drawStanding({ motore: () => null, scene: () => sceneOf(text), reveal: () => true, inBuild: () => true });
+    const standing = drawStanding({ motore: () => null, editable: () => true, scene: () => sceneOf(text), reveal: () => true, inBuild: () => true });
     expect(standing.current()).toBeNull();
   });
 
@@ -236,7 +241,7 @@ describe("il chip della superficie", () => {
     const motore = fakeMotore([filter("o00000003")]);
     let scene = sceneOf(text);
     const reveal = vi.fn((_offset: number) => true);
-    const standing = drawStanding({ motore: () => motore, scene: () => scene, reveal, inBuild: () => true });
+    const standing = drawStanding({ motore: () => motore, editable: () => true, scene: () => scene, reveal, inBuild: () => true });
     const place = standing.current()!.places![0]!;
     // La scena cambia dopo che il riquadro si è disegnato: l'elemento ha
     // un altro posto nel file.
@@ -251,7 +256,7 @@ describe("il chip della superficie", () => {
   });
 
   it("`changed()` avvisa chi ascolta; dopo `dispose()` niente", () => {
-    const standing = drawStanding({ motore: () => fakeMotore([filter("o00000002")]), scene: () => sceneOf(text), reveal: () => true, inBuild: () => true });
+    const standing = drawStanding({ motore: () => fakeMotore([filter("o00000002")]), editable: () => true, scene: () => sceneOf(text), reveal: () => true, inBuild: () => true });
     const listener = vi.fn();
     const stop = standing.subscribe(listener);
     standing.changed();
@@ -403,7 +408,7 @@ describe("il chip del motore che manca", () => {
     for (const assente of [SPENTO, FERMO]) {
       const motore = fakeMotore(null);
       motore.to(assente);
-      const standing = drawStanding({ motore: () => motore, scene: () => null, reveal: () => true, inBuild: () => true, showComponent: () => true });
+      const standing = drawStanding({ motore: () => motore, editable: () => false, scene: () => null, reveal: () => true, inBuild: () => true, showComponent: () => true });
       expect(standing.current()).toBeNull();
     }
   });

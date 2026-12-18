@@ -593,6 +593,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// componenti.
   const standing = drawStanding({
     motore: () => motore,
+    editable: () => !drawHost.hidden && !readOnly && editor !== null,
     scene: () => (drawHost.hidden || readOnly || editor === null ? null : editor.engine.scene()),
     reveal: (offset) => {
       if (drawHost.hidden || editor === null || !editor.reveal(offset)) return false;

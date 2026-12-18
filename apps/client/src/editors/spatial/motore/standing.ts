@@ -43,9 +43,14 @@ export const MOTORE_VETTORIALE = "fub.motore-vettoriale";
 export interface DrawStandingSource {
   /// Il motore del disegno, se il disegno ne ha uno.
   motore(): MotoreDelDisegno | null;
+  /// Il disegno qui si modifica: falso in Lettura, in sola lettura, su un SVG
+  /// estraneo, senza editor. Lì parla l'avviso della superficie, e del motore
+  /// non si dice niente. Costa poco: il chip lo chiede a ogni cambio.
+  editable(): boolean;
   /// La scena che si modifica adesso, in ordine di documento; `null` se il
-  /// disegno qui non si modifica (in Lettura, in sola lettura, estraneo,
-  /// senza editor). Lo stesso array finché la scena non cambia.
+  /// disegno qui non si modifica. Lo stesso array finché la scena non cambia.
+  /// Ricavarla in un disegno grande costa: si chiede solo quando ci sono
+  /// parti da nominare (#840).
   scene(): readonly Item[] | null;
   /// Sceglie l'oggetto che contiene il byte `offset` del file e lo porta in
   /// vista (`DrawEditor.reveal`).
@@ -218,21 +223,9 @@ export function drawStanding(source: DrawStandingSource): DrawStanding {
   const current = (): SurfaceStandingState | null => {
     if (disposed) return null;
     const motore = source.motore();
-    if (motore === null) return null;
-    // Un motore che risponde senza parti da dire non chiede la scena: in un
-    // disegno grande ricavarla costa, e il chip si rilegge a ogni cambio,
-    // anche al rilascio di un tratto (#840).
-    if (motore.assente() === null) {
-      const known = motore.perdite();
-      if (known !== null && (known.length === 0 || known.some((loss) => loss.kind === "unsupported"))) {
-        lastAbsent = null;
-        return null;
-      }
-    }
-    // In Lettura e in sola lettura, la superficie non dà la scena: lì parla
-    // il suo avviso, e del motore non si dice niente.
-    const scene = source.scene();
-    if (scene === null) return null;
+    // In Lettura e in sola lettura parla l'avviso della superficie, e del
+    // motore non si dice niente.
+    if (motore === null || !source.editable()) return null;
     const assente = motore.assente();
     if (assente !== null) {
       lastAbsent = assente;
@@ -246,6 +239,11 @@ export function drawStanding(source: DrawStandingSource): DrawStanding {
       return null;
     }
     lastAbsent = null;
+    // Senza parti da nominare la scena non serve: il chip si rilegge a ogni
+    // cambio, anche al rilascio di un tratto (#840).
+    if (losses.length === 0 || losses.some((loss) => loss.kind === "unsupported")) return null;
+    const scene = source.scene();
+    if (scene === null) return null;
     // La lingua cambia le parole, non le parti.
     const said = t("draw.standing.missing");
     if (memo === null || memo.losses !== losses || memo.scene !== scene || memo.said !== said) {
