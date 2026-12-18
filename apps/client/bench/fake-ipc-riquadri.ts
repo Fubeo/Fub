@@ -14,9 +14,9 @@ import { params } from "./fake-ipc-casi";
 export const SIDE_ANSWER = WORKBOOK === "1" && params.get("riquadri") === "si";
 const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments", "fub.bookFacts"]);
 const SHEET_TABS = "fub.sheetTabs";
-/// I colori delle linguette della cartella delle scene: «Note» verde, come il
-/// secondo foglio del simulatore; gli altri senza.
-const TAB_COLORS: Readonly<Record<string, string>> = { s2: "#2f8f46" };
+/// I colori delle linguette della cartella delle scene, quelli dei primi due
+/// fogli del simulatore («Preventivo» verde, «Prestiti» blu); gli altri senza.
+const TAB_COLORS: Readonly<Record<string, string>> = { s1: "#2f8f46", s2: "#2563c9" };
 
 type Cell = (typeof XLSX_GRID.windows)[number]["cells"][number];
 const CELLS = new Map<string, Cell>();
