@@ -685,7 +685,43 @@ const skinChecks: {
   readonly violations: readonly ThemeCssViolation[];
 }[] = [];
 
+/**
+ * La pelle della serie dichiarata, con il profilo e lo spazio degli asset con
+ * cui la serie la monta. Nella versione costruita non si riconvalida a ogni
+ * avvio: è codice dell'app quanto il resto, e `theme/gate.test.ts` la fa
+ * passare dal cancello in tutte e quattro le varianti a ogni CI. Convalidarla
+ * costava circa 350 ms dell'avvio a CPU 4×, e il suo unico esito possibile in
+ * più era una finestra senza pelle. In sviluppo la convalida resta: chi
+ * modifica la pelle vede subito l'errore, senza aspettare i test. Ogni altra
+ * pelle, anche identica ma con un altro profilo o un altro spazio, si
+ * convalida come sempre.
+ */
+let seriesSkin: {
+  readonly css: string;
+  readonly profile: ThemeProfile;
+  readonly assetNamespace: string;
+} | null = null;
+
+/** Dichiara la pelle della serie in vigore; rende il modo di tornare alla precedente. */
+export function declareSeriesSkin(css: string, seriesProfile: ThemeProfile, assetNamespace: string): () => void {
+  const previous = seriesSkin;
+  const next = { css, profile: seriesProfile, assetNamespace };
+  seriesSkin = next;
+  return () => {
+    if (seriesSkin === next) seriesSkin = previous;
+  };
+}
+
+function isSeriesSkin(css: string, policy: ThemeCssPolicy): boolean {
+  return import.meta.env.PROD
+    && seriesSkin !== null
+    && seriesSkin.profile === profile
+    && seriesSkin.assetNamespace === policy.assetNamespace
+    && seriesSkin.css === css;
+}
+
 function skinViolations(css: string, policy: ThemeCssPolicy): readonly ThemeCssViolation[] {
+  if (isSeriesSkin(css, policy)) return [];
   const at = skinChecks.findIndex((entry) =>
     entry.profile === profile && entry.assetNamespace === policy.assetNamespace && entry.css === css);
   if (at >= 0) {

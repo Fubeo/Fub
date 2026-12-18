@@ -529,37 +529,31 @@ jobs:
         run: cargo nextest run -p fub-testkit --features pixel --no-fail-fast --profile ci
 
   motori:
-    # I workspace dei motori, con il loro lock, in un job loro: insieme alle
-    # varianti facevano 32 minuti, e VectorCraft da solo 17 (14 di
-    # compilazione con il profilo ottimizzato del suo manifest). Su una PR
-    # girano solo se `cosa cambia` dice che i loro ingressi sono toccati; su
-    # `main`, sul cron e a mano sempre. Niente cache: il budget di 10 GB è
-    # già pieno, e questo job non è il più lungo della corsa. Ogni workspace
-    # toglie la sua cartella di build appena finisce: i quattro insieme
-    # riempirebbero il disco del runner, e nessuno riusa quella di un altro.
-    name: motori in vendor (WordCraft, GridCraft, VectorCraft)
+    # I workspace dei motori, con il loro lock, in un job per motore: in fila
+    # in un job solo facevano 34 minuti (VectorCraft 16, WordCraft 10,
+    # craft-libs 5, GridCraft 3.5; mediana del 2026-12-17), il più lungo della
+    # corsa con Windows. In parallelo la corsa aspetta il solo VectorCraft.
+    # Su una PR girano solo se `cosa cambia` dice che i loro ingressi sono
+    # toccati; su `main`, sul cron e a mano sempre. Niente cache: il budget di
+    # 10 GB è già pieno, e nessun motore riusa la build di un altro. Ognuno ha
+    # il suo runner, quindi anche il suo disco.
+    name: motori in vendor (${{ matrix.motore.nome }})
     needs: changes
     if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.motori == 'true')
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        motore:
+          - { nome: VectorCraft, cartella: vectorcraft }
+          - { nome: WordCraft, cartella: wordcraft }
+          - { nome: craft-libs, cartella: craft-libs }
+          - { nome: GridCraft, cartella: gridcraft }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: dtolnay/rust-toolchain@035fceb3c12fb0c6a9461b52775e16473133e591 # 1.95
-      - name: i test dei motori di WordCraft, nel workspace loro e con il loro lock
-        env:
-          CARGO_TARGET_DIR: target/wordcraft
-        run: cargo test --manifest-path vendor/wordcraft/Cargo.toml --workspace --locked --no-fail-fast && rm -rf "$CARGO_TARGET_DIR"
-      - name: i test dei motori di GridCraft, nel workspace loro e con il loro lock
-        env:
-          CARGO_TARGET_DIR: target/gridcraft
-        run: cargo test --manifest-path vendor/gridcraft/Cargo.toml --workspace --locked --no-fail-fast && rm -rf "$CARGO_TARGET_DIR"
-      - name: i test dei motori di VectorCraft, nel workspace loro e con il loro lock
-        env:
-          CARGO_TARGET_DIR: target/vectorcraft
-        run: cargo test --manifest-path vendor/vectorcraft/Cargo.toml --workspace --locked --no-fail-fast && rm -rf "$CARGO_TARGET_DIR"
-      - name: i test della copia di craft-libs, nel workspace suo e con il suo lock
-        env:
-          CARGO_TARGET_DIR: target/craft-libs
-        run: cargo test --manifest-path vendor/craft-libs/Cargo.toml --workspace --locked --no-fail-fast && rm -rf "$CARGO_TARGET_DIR"
+      - name: i test di ${{ matrix.motore.nome }}, nel workspace suo e con il suo lock
+        run: cargo test --manifest-path vendor/${{ matrix.motore.cartella }}/Cargo.toml --workspace --locked --no-fail-fast
 
   libreoffice:
     name: i docx innestati, riletti da LibreOffice
