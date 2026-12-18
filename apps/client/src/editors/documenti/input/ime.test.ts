@@ -47,7 +47,7 @@ describe("l'uscita col Tab dal documento (T24)", () => {
   it("di serie Tab rientra nel testo; dopo Esc esce, e il lettore di schermo lo sente", () => {
     const { ran, press, said, stop } = setup();
     expect(press("Tab")).toBe(true);
-    expect(ran.at(-1)).toMatchObject({ kind: "cmd", command: "text.tab" });
+    expect(ran[ran.length - 1]).toMatchObject({ kind: "cmd", command: "text.tab" });
     press("Escape");
     expect(said()).not.toBe("");
     const before = ran.length;
