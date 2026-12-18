@@ -4,8 +4,6 @@
 // (`ribbon/ribbon.test.ts`): le voci contro `vassoio.tsv`, i comandi che
 // danno, lo stato premuto e spento, la sezione Tabella, Ctrl Z col fuoco nel
 // vassoio, lo smontaggio.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCellStyle, GridCommandState, GridSheetView, GridTable } from "../../../host/contract";
@@ -18,6 +16,7 @@ import type { RibbonView } from "../ribbon/tabs/base";
 import { readView } from "../vista";
 import { trayWanted } from "./flag";
 import { traySpec } from "./sezioni";
+import VASSOIO_TSV from "../../../../../../crates/fub-format-xlsx/tests/fixtures/vassoio.tsv?raw";
 import { mountTray, type GridTray } from "./vassoio";
 
 const SHEET: GridSheetView = {
@@ -53,9 +52,8 @@ const TABLE: GridTable = {
 /// Le righe di `vassoio.tsv`: voce → i comandi che può dare. Le righe
 /// `menu-*` sono del menu contestuale (T38) e qui si saltano.
 const TSV = (() => {
-  const path = resolve(__dirname, "../../../../../../crates/fub-format-xlsx/tests/fixtures/vassoio.tsv");
   const rows = new Map<string, Set<string>>();
-  for (const line of readFileSync(path, "utf8").split("\n")) {
+  for (const line of VASSOIO_TSV.split("\n")) {
     if (line.trim() === "" || line.startsWith("#")) continue;
     const [voce, comando] = line.split("\t");
     if (!voce || voce.startsWith("menu-")) continue;
