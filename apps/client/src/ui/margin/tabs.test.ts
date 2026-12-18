@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../lifetime";
 import { icon } from "../icons";
 import { marginIconName } from "./icons";
@@ -19,6 +19,64 @@ describe("ui/margin/tabs (T10)", () => {
 
   afterEach(() => {
     container.remove();
+  });
+
+  it("sync misura le schede una volta sola, al fotogramma dopo, anche dopo tre sync di fila", () => {
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+    let reads = 0;
+    Object.defineProperty(container, "clientWidth", {
+      configurable: true,
+      get: () => {
+        reads += 1;
+        return 400;
+      },
+    });
+    const life = openLifetime();
+    const layout: MarginLayout = defaultLayout();
+    const tabs = mountMarginTabs({
+      container,
+      lifetime: life,
+      getLayout: () => layout,
+      setLayout: () => {},
+      getFileGroup: () => "nota",
+    });
+    try {
+      tabs.sync(null, null, false);
+      tabs.sync("nota", null, false);
+      tabs.sync("nota", currentTab(layout, "nota"), false);
+      expect(reads).toBe(0);
+      expect(frames).toHaveLength(1);
+      frames.shift()!(0);
+      expect(reads).toBe(1);
+      expect(container.querySelectorAll('.mgroup[data-g="ctx"] .mtab[data-mtab]')).toHaveLength(3);
+    } finally {
+      life.close();
+      raf.mockRestore();
+    }
+  });
+
+  it("chiusa prima del fotogramma, non misura più", () => {
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+    const cancel = vi.spyOn(window, "cancelAnimationFrame");
+    const life = openLifetime();
+    const layout: MarginLayout = defaultLayout();
+    const tabs = mountMarginTabs({
+      container,
+      lifetime: life,
+      getLayout: () => layout,
+      setLayout: () => {},
+      getFileGroup: () => "nota",
+    });
+    try {
+      tabs.sync("nota", currentTab(layout, "nota"), false);
+      life.close();
+      expect(cancel).toHaveBeenCalledWith(1);
+    } finally {
+      raf.mockRestore();
+      cancel.mockRestore();
+    }
   });
 
   it("renders ctx and vault tab groups, thumb glider, switches tabs on click, and edits inline on second click", () => {
