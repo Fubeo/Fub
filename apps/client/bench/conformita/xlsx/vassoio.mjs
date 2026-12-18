@@ -25,7 +25,10 @@ export const PEZZI = [
   // pezzo vuole una voce visibile.
   { id: "vassoio.spento", vista: "xl-aperto", prototipo: `${X} .of-left [data-c="undo"][aria-disabled="true"]`, app: `${V} .of-left [data-c="undo"][aria-disabled="true"]`, proprieta: ["color", "opacity", "cursor"] },
   { id: "vassoio.contesto", vista: "xl-tabella", prototipo: `${X} .of-tab[data-ctx]`, app: `${V} .of-tab[data-ctx]`, proprieta: ["height", "padding", "border-radius", "font", "color"] },
-  { id: "vassoio.contesto-comando", vista: "xl-tabella", prototipo: `${X} .of-sec[data-sec="table"] [data-c="t-total"]`, app: `${V} .of-sec[data-sec="table"] [data-c="t-total"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
+  // «Riga di intestazione», accesa in tutte e due: la tabella del banco
+  // (`grid=conti-tabella`) ha la riga dei totali e quella del simulatore no,
+  // e «Riga totale» sarebbe premuta solo nell'app.
+  { id: "vassoio.contesto-comando", vista: "xl-tabella", prototipo: `${X} .of-sec[data-sec="table"] [data-c="t-head"]`, app: `${V} .of-sec[data-sec="table"] [data-c="t-head"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
 ];
 
 export const ANIMAZIONI = [

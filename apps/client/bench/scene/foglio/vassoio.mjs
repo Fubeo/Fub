@@ -10,7 +10,15 @@ export const SCENE = [
     id: "foglio-vassoio",
     title: "Foglio: il vassoio sulla Home, la barra della formula e il piede",
     query: "workbook=1&foglio=vassoio",
-    prepare: openWorkbook,
+    // La cella attiva su «Affitto» (A2), senza stile: su A1, in grassetto e
+    // corsivo nella cartella del banco, Grassetto e Corsivo sarebbero premuti,
+    // e il simulatore apre su una cella senza stile.
+    prepare: async (page) => {
+      await openWorkbook(page);
+      const at = await gridCellCenter(page, 1, 0);
+      await page.mouse.click(at.x, at.y);
+      await page.waitForSelector('.pane.focus .grid-cell.active[data-row="1"][data-column="0"]');
+    },
   },
   {
     id: "foglio-vassoio-tabella",

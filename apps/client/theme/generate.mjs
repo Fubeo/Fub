@@ -286,7 +286,7 @@ try {
 
 if (verify && diffCount > 0) {
   console.error(
-    "\nI derivati si generano: «npm run tema:genera». Un esadecimale ritoccato a mano," +
+    "\nI derivati si generano: «npm run theme:generate». Un esadecimale ritoccato a mano," +
       " o una regola scritta dentro la pelle montata, sparisce alla prima rigenerazione —" +
       " e fino ad allora dice il falso sulla sorgente.",
   );
