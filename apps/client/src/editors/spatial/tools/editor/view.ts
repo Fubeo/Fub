@@ -93,6 +93,12 @@ export interface ViewContext {
 }
 
 /// Monta gli annunci, la camera, l'unità e i righelli.
+/// Quante volte, e ogni quanto, la frase dopo un tratto aspetta che i
+/// pannelli rifacciano l'indice (`announceAfterPaint`): al più un terzo di
+/// secondo, poco per chi ascolta.
+const INDEX_WAITS = 20;
+const INDEX_WAIT_MS = 16;
+
 export function installView(ctx: EditorContext): void {
   const {
     life, folio, has, relabels, zoomText, turnText, root, surface, live, zoomLevel, turnButton, paper, sheetLayer, gridMark, gridMinor, gridMajor,
@@ -125,8 +131,10 @@ export function installView(ctx: EditorContext): void {
 
   /// La frase che aspetta il fotogramma. Dopo un tratto il numero degli
   /// oggetti chiede l'indice, che nel disegno grande costava decine di
-  /// millisecondi prima che il tratto si vedesse (#840); dopo il fotogramma
-  /// lo rifanno comunque i pannelli.
+  /// millisecondi prima che il tratto si vedesse (#840). Dopo il fotogramma
+  /// l'indice lo rifanno comunque i pannelli, nei compiti loro: la frase li
+  /// aspetta, un poco alla volta, e solo se non arrivano lo fa da sé, in un
+  /// compito suo; fatta insieme all'albero passerebbe i 50 ms.
   function cancelLater(): void {
     if (laterFrame !== null) cancelAnimationFrame(laterFrame);
     if (laterTimer !== null) clearTimeout(laterTimer);
@@ -139,10 +147,17 @@ export function installView(ctx: EditorContext): void {
     cancelLater();
     laterFrame = requestAnimationFrame(() => {
       laterFrame = null;
-      laterTimer = setTimeout(() => {
+      let waits = 0;
+      const speak = (): void => {
         laterTimer = null;
-        if (!life.closed) write(say());
-      }, 0);
+        if (life.closed) return;
+        if (ctx.index === null && waits++ < INDEX_WAITS) {
+          laterTimer = setTimeout(speak, INDEX_WAIT_MS);
+          return;
+        }
+        write(say());
+      };
+      laterTimer = setTimeout(speak, 0);
     });
   };
 
