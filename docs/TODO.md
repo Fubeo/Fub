@@ -175,4 +175,3 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile
 - [#93](https://github.com/Fubeo/Fub/issues/93) Pubblicazione e siti condivisi
-- Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
