@@ -125,6 +125,27 @@ describe("il Sorgente accanto alla Base", () => {
     surface.destroy();
   });
 
+  it("col Sorgente davanti un testo da fuori arriva anche alla Tabella, battute del Sorgente comprese", () => {
+    const { surface, parent, inner } = mount();
+    surface.buffer!.setDoc("a: 1\n");
+    surface.setMode("source");
+    // Una scrittura della Base (o del disco) col Sorgente davanti: la Tabella
+    // la riceve subito, perché il suo gesto la aspetta per finire.
+    surface.buffer!.syncDoc("a: 1\nb: 2\n");
+    expect(inner.doc()).toBe("a: 1\nb: 2\n");
+    // Il Sorgente scrive: la Tabella nascosta resta com'era...
+    findTextEditorOrThrow(parent).dispatch({ changes: { from: 0, insert: "# x\n" }, userEvent: "input" });
+    expect(inner.doc()).toBe("a: 1\nb: 2\n");
+    // ...e il testo che arriva dopo, che le contiene, le porta tutte.
+    surface.buffer!.syncDoc({ text: "# x\na: 1\nb: 2\nc: 3\n", operation: null });
+    expect(inner.doc()).toBe("# x\na: 1\nb: 2\nc: 3\n");
+    expect(surface.buffer!.getDoc()).toBe("# x\na: 1\nb: 2\nc: 3\n");
+    inner.calls.length = 0;
+    surface.setMode("base");
+    expect(inner.calls).toEqual(["mode:base"]);
+    surface.destroy();
+  });
+
   it("Ctrl+Z: la storia del Sorgente là, e il tasto passa nella Tabella senza storia", () => {
     const { surface, parent } = mount();
     surface.buffer!.setDoc("a: 1\n");

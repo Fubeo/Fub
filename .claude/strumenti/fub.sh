@@ -26,7 +26,7 @@ PR e CI
   rossi <pr>                       le righe d'errore dei job rossi
   rilancia <pr|main> [--dopo]      i job rossi, una volta; --dopo aspetta    invece di gh run rerun
                                    la fine della corsa (in background)
-  leggi <pr>                       il diff da leggere prima di unire
+  leggi <pr | ramo>                il diff da leggere prima di unire
   chi-tocca <percorso>...          le PR e i rami in coda che cambiano già   invece di git diff ramo per ramo
                                    quei file, con le righe
   foto <pr> [ultima|<corsa>]       le foto del robot o del banco visivo
@@ -47,6 +47,7 @@ Il cluster
   prova <ramo> [--relativi | file...]    tsc e Vitest, corsia leggera
   cl [--leggero] <nome> <script> [righe] uno script; i tempi nella pesante
   deb [ramo] · app-vera [--stato] <ramo> · simulatore [--stato] <ramo> · aggiorna-pc --stato
+  aggiorna-laptop --installa|--stato|--spegni   l'app di main sul portatile, scaricata dal cluster
   notte --installa|--ora|--stato|--spegni  i banchi dei tempi e il simulatore su main, ogni notte
 
 La sessione
