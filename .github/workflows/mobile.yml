@@ -12,32 +12,16 @@ name: Mobile
 # volta alla settimana in `macos-in-pausa.yml`. Quando iOS torna, il job
 # `ios` si riporta qui da quel workflow.
 #
-# Non è un controllo richiesto: gira sui cambi che toccano il mobile, su `main`
-# e a richiesta. L'APK non è firmato per la distribuzione.
+# Non è un controllo richiesto, ed è in pausa: gira soltanto a richiesta. L'APK non è firmato per la distribuzione.
 
+# In pausa dal 2026-12-18 (docs/project/decisioni.md): l'interfaccia del
+# telefono si rifà da capo, e questi job non provano più niente che resterà.
+# Soltanto a mano: niente `push` né `pull_request`, e nessuna cache salvata
+# (le due di Android occupavano 3,6 dei 10 GB del repository). Quando il
+# telefono torna: i trigger `push` su `main` e `pull_request` con i loro
+# `paths` (stato di prima nel commit che ha messo questa nota), e `save-if`
+# tolto dalle due cache.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    # `ready_for_review`: una PR che esce dalla bozza fa partire l'emulatore,
-    # che sulle bozze non gira.
-    types: [opened, synchronize, reopened, ready_for_review]
-    # Ciò che soltanto il telefono costruisce o importa: il binario e i suoi
-    # template nativi, le due cartelle del telefono (la shell e la cornice di
-    # Scrittoio, con il suo foglio mobile.css), l'ingresso e la sua pagina. Il
-    # resto del client è comune: lo costruiscono già i job del desktop, che
-    # fanno il build Vite anche di mobile.html. `Cargo.lock` sì: un
-    # aggiornamento delle dipendenze (Tauri mobile compreso) può rompere solo
-    # il build Android. Le poche righe `cfg` del telefono nei crate
-    # comuni (fub-host, fub-kernel, fub-wasm-host) si provano sul push in main.
-    paths:
-      - "Cargo.lock"
-      - "crates/fub-app/**"
-      - "apps/client/src/shells/mobile/**"
-      - "apps/client/src/shells/scrittoio/mobile/**"
-      - "apps/client/src/entrypoints/mobile*"
-      - "apps/client/mobile.html"
-      - ".github/workflows/mobile.yml"
   workflow_dispatch:
 
 permissions:
@@ -61,6 +45,7 @@ jobs:
           targets: aarch64-linux-android, wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          save-if: false
           # Anche i plugin e le librerie di Gradle, che senza cache ogni corsa
           # chiede a Maven Central e al portale dei plugin: quei server
           # rispondono 429 ai runner (dicembre 2026, due PR rosse in un giorno
@@ -129,6 +114,7 @@ jobs:
           targets: x86_64-linux-android, wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
+          save-if: false
           # Anche i plugin e le librerie di Gradle, che senza cache ogni corsa
           # chiede a Maven Central e al portale dei plugin: quei server
           # rispondono 429 ai runner (dicembre 2026, due PR rosse in un giorno

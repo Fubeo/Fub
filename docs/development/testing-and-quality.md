@@ -340,18 +340,18 @@ appena qualcuno inserisce un item nel mezzo.
   `windows`; regole e motivi in `ci.yml`): un job saltato così è verde.
 - Una bozza con l'etichetta `notte` (le integrazioni lunghe) riceve anche,
   ogni notte, la CI completa sulla sua testa:
-  [`notte.yml`](../../.github/workflows/notte.yml) lancia `ci.yml` a mano sul
-  ramo, una volta per testa, così un difetto di Windows o delle foto si vede
-  entro un giorno e non a pacchetto finito. Non è un controllo richiesto, e
-  `baseline.yml` non la segue: il banco visivo può essere rosso per le scene
-  nuove, che il robot fotografa quando la PR è pronta. Si legge con
-  `gh run list --workflow ci.yml --event workflow_dispatch --branch <ramo>`.
+  [`notte.yml`](../../.github/workflows/notte.yml) lancia `ci.yml` sul ramo,
+  una volta per testa: un difetto di Windows o delle foto si vede entro un
+  giorno. Non è richiesta, e `baseline.yml` non la segue (motivi nel workflow).
 - macOS e iOS sono in pausa
   ([ADR 0245](../decisions/0245-macos-e-ios-in-pausa.md)): nessuna PR li
   aspetta. [`macos-in-pausa.yml`](../../.github/workflows/macos-in-pausa.yml)
   prova ogni domenica (e a mano) i test del workspace su macOS e la
   compilazione di `fub-app` per iOS; non è un controllo richiesto, e un job
   rosso si corregge con una PR normale.
+- [`rossi-a-caso.yml`](../../.github/workflows/rossi-a-caso.yml) rifà i rossi
+  a caso venti volte sul runner, dove nascono (lo lancia il custode; riassunto e
+  registri nella corsa).
 - I test del workspace girano con `cargo nextest run --workspace --profile ci`
   più `cargo test --workspace --doc`; i fuzzer del Markdown girano a 2000 casi
   (20000 la settimana e con `fuzz_completo`; gli altri formati in [`fub_testkit::fuzz`](../../crates/fub-testkit/src/fuzz.rs)). Su Windows si
@@ -360,9 +360,9 @@ appena qualcuno inserisce un item nel mezzo.
   e i doctest girano nella prima parte. Il numero delle parti è `PARTI_WINDOWS`
   di [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs),
   che l'autoprova confronta con la matrice.
-- I test dei workspace in `vendor/` (WordCraft, GridCraft, VectorCraft,
-  craft-libs) sono un job loro, `motori in vendor`: su una PR girano solo se
-  tocca `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`, perché leggono
+- I workspace di `vendor/` hanno un job per motore in parallelo, `motori in
+  vendor (motore)` (in fila erano 34 minuti): su una PR solo se tocca
+  `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`, perché leggono
   soltanto quelli; su `main` sempre. I test del workspace hanno un filtro più
   stretto (`rust`, sopra), perché leggono anche `apps/client/src` e `docs/`.
 - La WebView vera gira in due job: R1 (la memoria, quindici giri) da sola, e

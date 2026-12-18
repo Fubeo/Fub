@@ -3,7 +3,7 @@
 ## In coda
 
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
-- Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
+- Rossi a caso: leggere la prima corsa di `rossi-a-caso.yml` dopo la sua unione (lanciata dal custode) e togliere la causa di quelli che ricadono sul runner
 - Grafo: dopo tanti file creati fuori da Fub (un lotto) il pulsante «aggiorna» non compare, e si chiama «Riprova»
 - Riaprire Fub mentre l'istanza appena chiusa sta ancora chiudendo un vault grande dà «un altro processo sta scrivendo»: aspettare che lo lasci
 - Barra dell'indicizzazione nella striscia di stato, come Obsidian: quante note mancano, sia all'apertura (job vault.index) sia mentre entrano file creati fuori da Fub; oggi c'è solo la scritta «Indicizzazione in corso» senza avanzamento
@@ -23,7 +23,6 @@
 - T31 · Il correttore
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T34 · La mappa della conformità del foglio e le sue scene
 - T35 · I comandi del vassoio del foglio e il loro test di giro
 - T36 · Il vassoio del foglio, dietro una bandiera
 - T37 · I riquadri del vassoio del foglio
@@ -156,12 +155,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 
 ## Scelte del manutentore
-
-- Usare sccache nella CI, la cache della compilazione Rust condivisa fra le corse (su Windows la compilazione è 26 dei 33 min di ogni parte dei test; compilare una volta e passare l'archivio alle parti allungherebbe la corsa, 26 min più il trasferimento più 7: accorciare i test di Windows aspetta questa scelta)
-
-- Riportare su `main` l'anteprima del banco che usa il manutentore
-- CodeRabbit: sulle PR scrive solo che salta la lettura (il repository ha meno di 10 stelle); toglierlo, o chiedergli la lettura sulle PR che toccano salvataggi, formati su disco, contratti e sicurezza
-- Il ramo `porta/a1-in-main` su GitHub, con lavoro che `main` non ha: tenerlo o chiuderlo
 
 ## Più avanti
 
