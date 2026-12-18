@@ -149,14 +149,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 
-## Scelte del manutentore
-
-- Usare sccache nella CI, la cache della compilazione Rust condivisa fra le corse (su Windows la compilazione è 26 dei 33 min di ogni parte dei test; compilare una volta e passare l'archivio alle parti allungherebbe la corsa, 26 min più il trasferimento più 7: accorciare i test di Windows aspetta questa scelta)
-
-- Riportare su `main` l'anteprima del banco che usa il manutentore
-- CodeRabbit: sulle PR scrive solo che salta la lettura (il repository ha meno di 10 stelle); toglierlo, o chiedergli la lettura sulle PR che toccano salvataggi, formati su disco, contratti e sicurezza
-- Il ramo `porta/a1-in-main` su GitHub, con lavoro che `main` non ha: tenerlo o chiuderlo
-
 ## Più avanti
 
 - Il piano sospeso dell'editor delle note completo ([piano](https://github.com/Fubeo/Fub/blob/piano/editor-completo/PLAN.md))
