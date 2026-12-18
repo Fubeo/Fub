@@ -195,4 +195,13 @@ describe("i documenti del banco", () => {
       kind: "unreadable_package",
     });
   });
+
+  it("il vault del banco, che la sessione passa a ogni chiamata, è il banco stesso", async () => {
+    const store = createBancoDocumentStore(disk, undefined, "/Bench vault");
+    const lettera = bancoDocument("lettera")!.doc;
+    await expect(store.readPackage(lettera, "apertura", "/Bench vault")).resolves.toMatchObject({ revision: "1" });
+    await expect(store.writePackage({ id: lettera, base: "1", vault: "/Bench vault", create: false }, new Uint8Array([1])))
+      .resolves.toEqual({ revision: "2" });
+    expect(await failure(store.readPackage(lettera, "apertura", "altra"))).toEqual({ kind: "unreadable_package" });
+  });
 });

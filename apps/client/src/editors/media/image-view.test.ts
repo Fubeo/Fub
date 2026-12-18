@@ -47,6 +47,14 @@ describe("dove comincia un SVG", () => {
     expect(svgStart("<SVG>")).toBe(0);
   });
 
+  it("accetta una radice con prefisso, e ne legge le misure", () => {
+    const text = '<s:svg xmlns:s="http://www.w3.org/2000/svg" width="30" height="20"><s:rect/></s:svg>';
+    expect(svgStart(text)).toBe(0);
+    expect(svgSize(text)).toEqual({ width: 30, height: 20 });
+    expect(svgStart("<s:svgx/>")).toBeNull();
+    expect(svgStart("<s:path/>")).toBeNull();
+  });
+
   it("rifiuta ciò che non è un elemento svg", () => {
     expect(svgStart("<svgx>")).toBeNull();
     expect(svgStart("<html><svg/></html>")).toBeNull();

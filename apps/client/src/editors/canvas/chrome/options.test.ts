@@ -352,6 +352,45 @@ describe("il filo scelto (IMP-715)", () => {
     engine.destroy();
   });
 
+  it("scegliere un altro filo, o nessuno, prima del `change` non perde l'etichetta scritta: va al filo di prima", () => {
+    const { engine, host, changes } = mounted(WIRED);
+    const label = (id: string) => readCanvas(engine.getDoc()).edges.find((edge) => edge.id === id)!.label;
+    pickEdge(host, "e1");
+    field(host).focus();
+    field(host).value = "blocca";
+    // Il dito sceglie e2 sulla lavagna: la scelta arriva prima del `change` del campo.
+    pickEdge(host, "e2");
+    expect(label("e1")).toBe("blocca");
+    expect(label("e2")).toBeUndefined();
+    expect(field(host).value).toBe("");
+    // Il `change` che arriva dopo vede il filo nuovo e il campo che lo dice: non scrive niente.
+    field(host).dispatchEvent(new Event("change", { bubbles: true }));
+    expect(changes).toHaveLength(1);
+    // Lo stesso con un clic nel vuoto.
+    field(host).focus();
+    field(host).value = "e poi";
+    pickEdge(host, "");
+    expect(label("e2")).toBe("e poi");
+    expect(changes).toHaveLength(2);
+    // Senza testo nuovo, cambiare filo non scrive.
+    pickEdge(host, "e1");
+    pickEdge(host, "e2");
+    expect(changes).toHaveLength(2);
+    engine.destroy();
+  });
+
+  it("in sola lettura il testo rimasto nel campo non va al filo cambiando scelta", () => {
+    const { engine, host } = mounted(WIRED);
+    pickEdge(host, "e1");
+    field(host).focus();
+    engine.setReadOnly(true);
+    const before = engine.getDoc();
+    field(host).value = "no";
+    pickEdge(host, "e2");
+    expect(engine.getDoc()).toBe(before);
+    engine.destroy();
+  });
+
   it("con lo strumento Collega il filo scelto ha la sua riga; in sola lettura il campo si legge e non scrive", () => {
     const { engine, host } = mounted(WIRED);
     run(engine, "canvas.tool.connect");

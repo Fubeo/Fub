@@ -11,7 +11,10 @@ byte che il motore serializza nell'originale. Lo strato dei motori dell'host
 `crates/fub-docx-wasm` porta il motore di WordCraft (sessioni, impaginazione,
 caratteri) nel worker del client, come modulo WebAssembly che non importa
 niente (ADR 0255): niente disco, rete, orologio o JavaScript. Lo carica il
-worker dei documenti (sotto); nessun editor monta ancora il worker.
+worker dei documenti (sotto). Lo monta l'editor dei documenti solo con la
+bandiera di sviluppo `?documenti=wordcraft` nell'indirizzo
+(`editors/documenti/flag.ts`); senza, un `.docx` apre l'editor di prima, e la
+build vera non contiene il motore.
 
 - Un handle per documento aperto (al più 32), ognuno con la sua sessione e
   la sua cronologia di annulla; il riquadro manda la propria selezione con
@@ -236,3 +239,24 @@ che nessuna parte si perda. Il pacchetto che la sessione manda non è il file
 byte per byte (il motore riscrive le parti XML): le parti che la modifica non
 tocca le rimette com'erano l'innesto dell'host alla scrittura
 (`save_package`, ADR 0255), provato in `crates/fub-format-rich/tests/`.
+
+## Le scene del banco
+
+La lettera apre due scene, `documenti-lettera` (larga) e
+`documenti-lettera-stretta` (800 px), in `bench/scene/documenti/`: il gesto
+`openWordDocument` di `scene/gesti-documenti.mjs` la apre dall'albero con la
+bandiera accesa e aspetta che ogni carta sullo schermo abbia le sue tessere;
+un'apertura fallita ferma la scena con il messaggio della superficie. Le foto,
+il contrasto e la tastiera le provano come le altre scene, e la mappa della
+conformità dei documenti confronta la carta su `documenti-lettera`.
+
+In CI il motore (`fub-docx-wasm`) si compila con cargo solo in `invarianti`,
+che lo prova (`check-docx-wasm.mjs`) e lo mette in una cache sua, con la
+chiave della versione di `rustc` e dell'impronta dei sorgenti
+(`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`) la
+leggono e passano il modulo al server di sviluppo con `FUB_PRECOMPILED_WASM`
+([`rust-wasm.mjs`](../../apps/client/build/rust-wasm.mjs)): le scene non
+aspettano cargo. Senza la chiave (un motore cambiato) il job lo compila prima
+delle scene; un modulo che non viene dai sorgenti di adesso è un errore, mai
+un ripiego. Per lo stesso motivo il filtro `client` di `cosa cambia`
+comprende il motore.
