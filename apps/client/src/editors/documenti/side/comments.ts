@@ -143,7 +143,10 @@ export function renderDocCommentsPanel(container: HTMLElement, opts: DocComments
 
     const trigger = () => opts.onSelect(c.id);
     card.addEventListener("click", trigger);
+    // Solo la scheda stessa: Invio su accetta, rifiuta o elimina, che stanno
+    // dentro, è il loro clic, e fermarlo qui lo cancellerebbe.
     card.addEventListener("keydown", (ev) => {
+      if (ev.target !== card) return;
       if (ev.key === "Enter" || ev.key === " ") {
         ev.preventDefault();
         trigger();

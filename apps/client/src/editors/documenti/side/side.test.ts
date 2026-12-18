@@ -148,4 +148,43 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     expect(onReply).toHaveBeenCalledWith("c2", "Va bene", "Anna Bianchi");
     expect(ta.value).toBe("");
   });
+  it("Invio su un pulsante dentro una scheda è il clic del pulsante, non la scelta della scheda", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onSelect = vi.fn();
+    renderRevisionsPanel(host, {
+      tracking: true,
+      items: [{ id: "r1", kind: "ins", author: "Elena", when: "oggi", text: "nuovo" }],
+      pageSize: 50,
+      onToggleTrack: vi.fn(),
+      onSelect,
+      onAccept: vi.fn(),
+      onReject: vi.fn(),
+      onAcceptAll: vi.fn(),
+      onRejectAll: vi.fn(),
+    });
+    renderDocCommentsPanel(host.appendChild(document.createElement("div")), {
+      items: [{ id: "c1", quote: "", author: "Marco", when: "ieri", text: "Nota", replies: [], done: false }],
+      activeId: null,
+      onSelect,
+      onToggleDone: vi.fn(),
+      onDelete: vi.fn(),
+    });
+    for (const sel of ['[data-dx-acc="r1"]', '[data-dx-rej="r1"]', '[data-dx-done="c1"]', '[data-dx-drop="c1"]']) {
+      const button = host.querySelector<HTMLButtonElement>(sel)!;
+      for (const key of ["Enter", " "]) {
+        const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        button.dispatchEvent(ev);
+        // Il browser fa il clic del pulsante solo se nessuno ha fermato il tasto.
+        expect(ev.defaultPrevented, `${sel} ${key}`).toBe(false);
+      }
+    }
+    expect(onSelect).not.toHaveBeenCalled();
+    const card = host.querySelector<HTMLDivElement>('[data-dx-rev="r1"]')!;
+    const ev = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    card.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(onSelect).toHaveBeenCalledWith("r1");
+    host.remove();
+  });
 });
