@@ -3,8 +3,7 @@
 ## In coda
 
 - Indicizzazione dei file creati fuori da Fub a vault aperto: la sorveglianza del disco li digerisce senza un lavoro con avanzamento, quindi la barra di stato non mostra quanti ne mancano (170.000 file creati da uno script sul portatile); farne un job con done/total come l'apertura
-- Disegno, banco grande: a 49 900 elementi, dopo il rilascio del tratto, un compito lungo di 53-54 ms fuori dai passi (due giri su tre sulla PR degli script, che non tocca i disegni) fa rosso «banchi dei disegni e della griglia»; capire se è lavoro rimandato del rilascio (salvataggio, indice) o il runner
-- Disegno da 49 900 elementi, ritardo del tratto (profilo in ~/.cache/fub-log/profilo-tratto-49900-20261218.txt): `readFirst` (`editors/spatial/tools/editor/view.ts:124`) 92 ms, `refreshScene` (`controls.ts:528`) 46 ms, l'albero (`tree.ts:70`) 17,5 ms, `paint.ts:505` 14 ms, più un compito di 181 ms fuori dal JS ancora da capire
+- Disegno da 49 900 elementi, il resto del ritardo al rilascio del tratto (~100 ms a piena velocità, ~270 ms rallentato tre volte): l'indice degli oggetti rifatto dentro il rilascio, il painter, il motore della scena; dove va il tempo e la via proposta in [#840](https://github.com/Fubeo/Fub/issues/840)
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 

@@ -318,6 +318,9 @@ def piatto(nome, r):
                     w = [x for x in g.get("worstLongTaskMs") or [] if numero(x)]
                     if w:
                         out[f"{p}/{corsa}.fuori_dai_passi"] = statistics.median(w)
+                    w = [x for x in g.get("worstPauseMs") or [] if numero(x)]
+                    if w:
+                        out[f"{p}/{corsa}.pausa_del_browser"] = statistics.median(w)
                     continue
                 for k, q in (("moveMs", "p50"), ("responseMs", "max"), ("redrawMs", "max"), ("writeMs", "max"), ("settleMs", "max")):
                     v = g.get(k) or {}

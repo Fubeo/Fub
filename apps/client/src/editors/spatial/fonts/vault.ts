@@ -152,18 +152,21 @@ const walked = new WeakMap<object, Walked>();
 
 /// I caratteri dei pezzi di testo di `node`, e le istanze che contiene.
 /// Anche gli spazi fra le righe si scrivono, col carattere del testo.
-function fontsOfNode(node: PaintNode, parent: TextFont): Walked {
-  const context = keyOf(parent);
+function fontsOfNode(node: PaintNode, parent: TextFont, context = keyOf(parent)): Walked {
   const known = walked.get(node);
   if (known !== undefined && known.context === context) return known;
   const font = inherit(parent, node.attrs);
   const out: TextFont[] = [];
   const uses: SymbolUse[] = [];
   if (node.kind === "group") {
+    // La chiave del carattere si fa una volta per il gruppo, non per figlio:
+    // un livello di 50 000 oggetti si ripercorre a ogni tratto, e dei figli
+    // non cambiati conta solo ritrovarli.
+    const inside = keyOf(font);
     for (const child of node.children) {
-      const inner = fontsOfNode(child, font);
-      out.push(...inner.fonts);
-      uses.push(...inner.uses);
+      const inner = fontsOfNode(child, font, inside);
+      if (inner.fonts.length > 0) out.push(...inner.fonts);
+      if (inner.uses.length > 0) uses.push(...inner.uses);
     }
   } else if (node.symbol !== undefined) {
     uses.push({ symbol: node.symbol, font });
