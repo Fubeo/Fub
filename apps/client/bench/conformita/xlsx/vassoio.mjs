@@ -3,7 +3,7 @@
 // Formule, Dati, Revisione, Visualizza e la contestuale Tabella. Nell'app il
 // vassoio del foglio sta dietro la bandiera di sviluppo `foglio=vassoio`
 // (`editors/grid/vassoio/flag.ts`), che le scene accendono.
-import { ALLINEAMENTO, DIMENSIONI, LARGHI, X, A, apri } from "./comuni.mjs";
+import { ALLINEAMENTO, DIMENSIONI, LARGHI, X, A, apri, clicCella } from "./comuni.mjs";
 
 const V = `${A} .grid-surface .of-bar`;
 
@@ -42,17 +42,22 @@ export const ANIMAZIONI = [
       prepara: async (page) => {
         await apri(page);
         await page.addStyleTag({ content: ".of-sec > [hidden] { display: none; }" });
+        // Fuori dalla tabella, come la cella della scena: «Tabella» acceso.
+        await clicCella(page, "B2");
       },
       gesto: (page) => page.evaluate((s) => document.querySelector(s).click(), `${X} .of-tab[data-sec="insert"]`),
     },
     app: { scena: "foglio-vassoio", gesto: (page) => page.click(`${V} .of-tab[data-sec="insert"]`) },
     elementi: [
       { id: "ombra", prototipo: `${X} .of-thumb`, app: `${V} .of-thumb`, proprieta: ["geometria", "opacity"] },
-      // Lo stesso comando dalle due parti, «Casella di controllo», il secondo
-      // che entra (5 ms dopo il primo): il primo, «Tabella», nel simulatore è
-      // spento (la sua cella sta in una tabella) e nella scena no, e «il primo
-      // acceso» sarebbe un comando diverso, con un altro ritardo.
-      { id: "primo-comando", prototipo: `${X} .of-sec[data-sec="insert"] > [data-c="i-chk"]`, app: `${V} .of-sec[data-sec="insert"] > [data-c="i-chk"]`, proprieta: ["geometria", "opacity"] },
+      // Lo stesso comando dalle due parti, «Tabella», il primo che entra
+      // (ritardo 0: `gruppi * 22 + n * 5`, contando i comandi non nascosti,
+      // spenti compresi). È spento quando la cella sta in una tabella: il
+      // prototipo sceglie B2, sopra la tabella (righe 4-14), come la cella
+      // della scena. Non il secondo: a 1280 px la barra dell'app è più
+      // stretta di quella del simulatore e `fit` nasconde «Casella di
+      // controllo», così dal secondo in poi i ritardi non sono più gli stessi.
+      { id: "primo-comando", prototipo: `${X} .of-sec[data-sec="insert"] > [data-c="i-table"]`, app: `${V} .of-sec[data-sec="insert"] > [data-c="i-table"]`, proprieta: ["geometria", "opacity"] },
     ],
   },
 ];
