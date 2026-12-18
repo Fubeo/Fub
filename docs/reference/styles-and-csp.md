@@ -64,6 +64,15 @@ assegnazione, cioè tutti insieme o nessuno. Vengono dopo i file CSS della
 pagina, quindi vincono su di loro a parità di specificità. Il testo montato di
 un canale lo dice `mountedCss()`.
 
+Prima di montare, il caricatore passa il fascio dal cancello del profilo in
+vigore (`validateThemeBundle`): un motivo di rifiuto lascia il tema di prima.
+Fa eccezione, solo nella versione costruita, la pelle della serie dichiarata
+con il suo profilo e il suo spazio degli asset: è codice dell'app, e
+`theme/gate.test.ts` la fa passare dal cancello in tutte le varianti a ogni CI;
+riconvalidarla costava circa 350 ms dell'avvio a CPU 4×. In sviluppo si
+convalida come ogni altra pelle, e la stessa pelle portata da un tema, o un
+testo diverso anche di un carattere, si convalida sempre.
+
 Le `@font-face` dei due canali dei caratteri (`caratteri`, `caratteri-tema`)
 non restano nel loro foglio: il caricatore ne fa altrettante `FontFace` in
 `document.fonts`, nell'ordine dei canali, e il foglio resta montato vuoto. In

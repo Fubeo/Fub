@@ -116,6 +116,35 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     placeThumb(true);
   };
 
+  // `sync` non misura subito: la misura delle schede e della pastiglia legge
+  // il layout, e lì costringe il browser a ricalcolare l'intera pagina mentre
+  // l'avvio la sta ancora costruendo (tre volte a ogni avvio, circa 50 ms a
+  // CPU 4×, e ognuna si butta col nodo dopo). Una richiesta di fotogramma la
+  // fa una volta sola prima del disegno, quando il layout serve comunque: lo
+  // schermo non vede mai le schede non sistemate. Senza fotogrammi (test
+  // senza `requestAnimationFrame`) misura subito come prima.
+  let fitFrame = 0;
+  let fitAnimate = false;
+  const fitNow = (): void => {
+    fitFrame = 0;
+    fitTabs();
+    placeThumb(!fitAnimate);
+    fitAnimate = false;
+  };
+  const scheduleFit = (animateThumb: boolean): void => {
+    fitAnimate ||= animateThumb;
+    const view = container.ownerDocument.defaultView;
+    if (!view || typeof view.requestAnimationFrame !== "function") {
+      fitNow();
+      return;
+    }
+    if (fitFrame === 0) fitFrame = view.requestAnimationFrame(fitNow);
+  };
+  lifetime.add(() => {
+    if (fitFrame !== 0) container.ownerDocument.defaultView?.cancelAnimationFrame(fitFrame);
+    fitFrame = 0;
+  });
+
   // Le figure della scheda in una griglia da sei, sotto il bottone della
   // figura (`iconPick` del simulatore, `.context-menu.icon-pick`): un clic
   // sceglie e il fuoco torna nel campo del nome, che resta aperto.
@@ -620,8 +649,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     vaultGroup.append(makeMoreButton("vault", life));
     container.append(vaultGroup);
 
-    fitTabs();
-    placeThumb(!animateThumb);
+    scheduleFit(animateThumb);
   };
 
   const focus = (): boolean => {
