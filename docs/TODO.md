@@ -2,7 +2,6 @@
 
 ## In coda
 
-- Rossi a caso: leggere la prima corsa di `rossi-a-caso.yml` dopo la sua unione (lanciata dal custode) e togliere la causa di quelli che ricadono sul runner
 - Disegno, banco grande: a 49 900 elementi, dopo il rilascio del tratto, un compito lungo di 53-54 ms fuori dai passi (due giri su tre sulla PR degli script, che non tocca i disegni) fa rosso «banchi dei disegni e della griglia»; capire se è lavoro rimandato del rilascio (salvataggio, indice) o il runner
 - Disegno da 49 900 elementi, ritardo del tratto (profilo in ~/.cache/fub-log/profilo-tratto-49900-20261218.txt): `readFirst` (`editors/spatial/tools/editor/view.ts:124`) 92 ms, `refreshScene` (`controls.ts:528`) 46 ms, l'albero (`tree.ts:70`) 17,5 ms, `paint.ts:505` 14 ms, più un compito di 181 ms fuori dal JS ancora da capire
 
