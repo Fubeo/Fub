@@ -79,7 +79,11 @@ hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
 Dopo un tratto l'albero degli oggetti e i pannelli accanto
 si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima; prima
 di loro, in un compito suo, si ricava la struttura del disegno da cui
-l'albero legge le voci. Il testo nuovo si confronta col vecchio a blocchi
+l'albero legge le voci. Prima del fotogramma il rilascio non rifà né
+l'indice degli oggetti né la scena intera: il livello corrente si ricava
+dai soli livelli, la barra del riquadro non chiede la scena quando il
+motore risponde che non si perde niente, e la frase che dice quanti oggetti
+ha il disegno arriva dopo il fotogramma. Il testo nuovo si confronta col vecchio a blocchi
 che raddoppiano finché sono uguali e poi si dimezzano intorno alla prima
 differenza: pochi confronti anche su megabyte di testo.
 L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima

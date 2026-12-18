@@ -218,10 +218,21 @@ export function drawStanding(source: DrawStandingSource): DrawStanding {
   const current = (): SurfaceStandingState | null => {
     if (disposed) return null;
     const motore = source.motore();
+    if (motore === null) return null;
+    // Un motore che risponde senza parti da dire non chiede la scena: in un
+    // disegno grande ricavarla costa, e il chip si rilegge a ogni cambio,
+    // anche al rilascio di un tratto (#840).
+    if (motore.assente() === null) {
+      const known = motore.perdite();
+      if (known !== null && (known.length === 0 || known.some((loss) => loss.kind === "unsupported"))) {
+        lastAbsent = null;
+        return null;
+      }
+    }
     // In Lettura e in sola lettura, la superficie non dà la scena: lì parla
     // il suo avviso, e del motore non si dice niente.
-    const scene = motore === null ? null : source.scene();
-    if (motore === null || scene === null) return null;
+    const scene = source.scene();
+    if (scene === null) return null;
     const assente = motore.assente();
     if (assente !== null) {
       lastAbsent = assente;

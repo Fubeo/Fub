@@ -81,7 +81,7 @@ describe("da tastiera", () => {
     expect(banco.changes).toHaveLength(1);
   });
 
-  it("la penna scrive un tratto, fitto come col mouse; Invio rilascia", () => {
+  it("la penna scrive un tratto, fitto come col mouse; Invio rilascia", async () => {
     mount();
     size(400, 300);
     key(" ");
@@ -93,7 +93,7 @@ describe("da tastiera", () => {
     // Un campione ogni 4 pixel: 50 px e 10 px fanno 13 e 3 campioni, più il
     // primo; 16 ms l'uno dall'altro.
     expect(ink.values.length / ink.channels.length).toBe(17);
-    expect(spoken()).toBe("Tratto aggiunto. Il disegno ha 2 oggetti.");
+    await vi.waitFor(() => expect(spoken()).toBe("Tratto aggiunto. Il disegno ha 2 oggetti."));
   });
 
   it("la gomma toglie ciò che il cursore attraversa", () => {

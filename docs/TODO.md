@@ -3,7 +3,6 @@
 ## In coda
 
 - Indicizzazione dei file creati fuori da Fub a vault aperto: la sorveglianza del disco li digerisce senza un lavoro con avanzamento, quindi la barra di stato non mostra quanti ne mancano (170.000 file creati da uno script sul portatile); farne un job con done/total come l'apertura
-- Disegno da 49 900 elementi, il resto del ritardo al rilascio del tratto (~100 ms a piena velocità, ~270 ms rallentato tre volte): l'indice degli oggetti rifatto dentro il rilascio, il painter, il motore della scena; dove va il tempo e la via proposta in [#840](https://github.com/Fubeo/Fub/issues/840)
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 

@@ -31,6 +31,12 @@ const INTL_UNITS: Readonly<Record<LengthUnit, string | null>> = { px: null, mm: 
 /// Ciò che gli annunci, la camera, l'unità e i righelli dà agli altri pezzi dell'editor.
 export interface ViewContext {
   announce: (text: string) => void;
+  /// Annuncia `say()` dopo il fotogramma, se nel frattempo non si è detto
+  /// altro: per le frasi che contano gli oggetti, che chiedono l'indice.
+  announceAfterPaint: (say: () => string) => void;
+  /// Quante frasi si sono dette o messe in attesa: chi parla solo se un
+  /// gesto non ha detto niente lo guarda prima e dopo.
+  announcements: () => number;
   objects: () => string;
   selectionSaid: () => string;
   announceSelection: () => void;
@@ -99,13 +105,46 @@ export function installView(ctx: EditorContext): void {
   // --- Annunci ------------------------------------------------------------
 
   let echo = false;
+  let said = 0;
+  ctx.announcements = () => said;
+  /// La frase che aspetta il fotogramma (`announceAfterPaint`).
+  let laterFrame: number | null = null;
+  let laterTimer: ReturnType<typeof setTimeout> | null = null;
   /// Il testo cambia sempre, anche quando la frase è la stessa di prima:
   /// uno spazio fermo in coda, alterno, la fa annunciare di nuovo.
-  const announce = (text: string): void => {
+  const write = (text: string): void => {
     echo = !echo;
     live.textContent = echo ? text : `${text} `;
   };
+  const announce = (text: string): void => {
+    said++;
+    cancelLater();
+    write(text);
+  };
   ctx.announce = announce;
+
+  /// La frase che aspetta il fotogramma. Dopo un tratto il numero degli
+  /// oggetti chiede l'indice, che nel disegno grande costava decine di
+  /// millisecondi prima che il tratto si vedesse (#840); dopo il fotogramma
+  /// lo rifanno comunque i pannelli.
+  function cancelLater(): void {
+    if (laterFrame !== null) cancelAnimationFrame(laterFrame);
+    if (laterTimer !== null) clearTimeout(laterTimer);
+    laterFrame = null;
+    laterTimer = null;
+  }
+  life.add(cancelLater);
+  ctx.announceAfterPaint = (say: () => string): void => {
+    said++;
+    cancelLater();
+    laterFrame = requestAnimationFrame(() => {
+      laterFrame = null;
+      laterTimer = setTimeout(() => {
+        laterTimer = null;
+        if (!life.closed) write(say());
+      }, 0);
+    });
+  };
 
   const objects = (): string =>
     folio === undefined

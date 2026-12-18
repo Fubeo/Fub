@@ -208,6 +208,25 @@ describe("il chip della superficie", () => {
     expect(standing.current()).toBeNull();
   });
 
+  it("senza parti da dire non chiede la scena, che in un disegno grande costa", () => {
+    const motore = fakeMotore([]);
+    let asked = 0;
+    const standing = drawStanding({
+      motore: () => motore,
+      scene: () => {
+        asked++;
+        return sceneOf(text);
+      },
+      reveal: () => true,
+      inBuild: () => true,
+    });
+    expect(standing.current()).toBeNull();
+    expect(asked).toBe(0);
+    motore.set([filter("o00000002")]);
+    expect(standing.current()?.text).toBe("1 parte resta com’è");
+    expect(asked).toBe(1);
+  });
+
   it("senza motore, niente chip", () => {
     const standing = drawStanding({ motore: () => null, scene: () => sceneOf(text), reveal: () => true, inBuild: () => true });
     expect(standing.current()).toBeNull();
