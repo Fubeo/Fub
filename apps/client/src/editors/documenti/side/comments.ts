@@ -32,7 +32,10 @@ export interface DocCommentsPanelOptions {
 export interface DocCommentThreadOptions {
   readonly comment: DocCommentItem;
   readonly readOnly?: boolean;
-  readonly onReply: (id: string, text: string) => void;
+  /** Fub non conosce ancora il nome di chi risponde: il filo lo chiede (`author.ts`). */
+  readonly askName?: boolean;
+  /** `name` è quello scritto nel campo, o `null` senza il campo. */
+  readonly onReply: (id: string, text: string, name: string | null) => void;
   readonly onToggleDone: (id: string) => void;
   readonly onDelete: (id: string) => void;
 }
@@ -47,13 +50,12 @@ export function renderDocCommentsPanel(container: HTMLElement, opts: DocComments
   container.textContent = "";
 
   if (opts.items.length === 0) {
+    // Come i pannelli del foglio (`.xl-side .vuoto`): il titolo in grassetto, poi il suggerimento.
     const empty = doc.createElement("div");
-    empty.className = "empty";
-    const p = doc.createElement("p");
-    p.textContent = docSideText("noComments");
-    const hint = doc.createElement("small");
-    hint.textContent = docSideText("noCommentsHint");
-    empty.append(p, hint);
+    empty.className = "vuoto";
+    const title = doc.createElement("b");
+    title.textContent = docSideText("noComments");
+    empty.append(title, docSideText("noCommentsHint"));
     container.append(empty);
     return;
   }
@@ -66,9 +68,6 @@ export function renderDocCommentsPanel(container: HTMLElement, opts: DocComments
     card.tabIndex = 0;
     if (c.done) card.dataset.done = "";
     if (opts.activeId === c.id) card.setAttribute("aria-current", "true");
-
-    const q = doc.createElement("q");
-    q.textContent = cut80(c.quote);
 
     const head = doc.createElement("div");
     head.className = "dx-card-head";
@@ -112,7 +111,13 @@ export function renderDocCommentsPanel(container: HTMLElement, opts: DocComments
 
     const body = doc.createElement("p");
     body.textContent = c.text;
-    card.append(q, head, body);
+    // Il testo commentato, dove si conosce: senza, niente citazione vuota.
+    if (c.quote) {
+      const q = doc.createElement("q");
+      q.textContent = cut80(c.quote);
+      card.append(q);
+    }
+    card.append(head, body);
 
     for (const r of c.replies) {
       const re = doc.createElement("div");
@@ -150,13 +155,23 @@ export function renderDocCommentsPanel(container: HTMLElement, opts: DocComments
 }
 
 export function renderCommentThread(doc: Document, opts: DocCommentThreadOptions): HTMLDivElement {
+  const root = doc.createElement("div");
+  root.className = "of-pop";
+  fillCommentThread(root, opts);
+  return root;
+}
+
+/**
+ * Riempie il riquadro del filo (`.of-pop` di `officePop`) da capo: la
+ * citazione, i messaggi, la risposta e i pulsanti. Si richiama dopo ogni
+ * cambio, così il filo dice sempre il commento di adesso.
+ */
+export function fillCommentThread(root: HTMLElement, opts: DocCommentThreadOptions): void {
+  const doc = root.ownerDocument;
   const { comment } = opts;
   const readOnly = Boolean(opts.readOnly);
-  const root = doc.createElement("div");
-  root.className = "of-pop of-form dx-thread";
-
-  const q = doc.createElement("q");
-  q.textContent = cut80(comment.quote);
+  root.classList.add("of-form", "dx-thread");
+  root.textContent = "";
 
   const says = doc.createElement("div");
   says.className = "dx-says";
@@ -179,9 +194,28 @@ export function renderCommentThread(doc: Document, opts: DocCommentThreadOptions
   appendSay(comment.author, comment.when, comment.text);
   for (const r of comment.replies) appendSay(r.author, r.when, r.text);
 
-  root.append(q, says);
+  if (comment.quote) {
+    const q = doc.createElement("q");
+    q.textContent = cut80(comment.quote);
+    root.append(q);
+  }
+  root.append(says);
 
   if (!readOnly) {
+    let name: HTMLInputElement | null = null;
+    if (opts.askName) {
+      const label = doc.createElement("label");
+      label.textContent = docSideText("nameLabel");
+      name = doc.createElement("input");
+      name.className = "of-in";
+      name.autocomplete = "name";
+      name.dataset.x = "name";
+      label.append(name);
+      const hint = doc.createElement("small");
+      hint.className = "of-note";
+      hint.textContent = docSideText("nameHint");
+      root.append(label, hint);
+    }
     const ta = doc.createElement("textarea");
     ta.className = "of-in";
     ta.rows = 2;
@@ -221,7 +255,7 @@ export function renderCommentThread(doc: Document, opts: DocCommentThreadOptions
         return;
       }
       ta.value = "";
-      opts.onReply(comment.id, txt);
+      opts.onReply(comment.id, txt, name ? name.value : null);
     };
 
     sendBtn.addEventListener("click", submitReply);
@@ -235,6 +269,4 @@ export function renderCommentThread(doc: Document, opts: DocCommentThreadOptions
     row.append(doneBtn, rmBtn, grow, sendBtn);
     root.append(ta, row);
   }
-
-  return root;
 }

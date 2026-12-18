@@ -14,7 +14,7 @@
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu
 - T28 · I modi, lo zoom e la Carta adattata
-- T29 · I pannelli: Revisioni, Commenti, Proprietà
+- T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
 - T30 · L'inchiostro nel documento
 - T31 · Il correttore
 - T32 · Il passaggio all'editor nuovo

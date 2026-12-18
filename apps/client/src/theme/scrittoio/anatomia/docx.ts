@@ -58,6 +58,11 @@ export const DOCX: PartAnatomy = {
       name: "docx-side",
       states: SELECTABLE,
       hooks: [
+        "dx-side",
+        "note-card",
+        "click",
+        "vuoto",
+        "tog",
         "dx-side-top",
         "dx-side-all",
         "dx-seg",
