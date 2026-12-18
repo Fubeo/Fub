@@ -562,7 +562,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
 
   const insert: readonly Item[] = [
     dialog({ id: "i-table", name: t("i-table"), text: t("i-table"), icon: "table", pri: 9 }, "insert.table"),
-    command({ id: "i-chk", name: t("i-chk"), text: t("i-chk"), icon: "task", pri: 7 }, "insert.checkbox"),
+    command({ id: "i-chk", name: t("i-chk"), text: t("i-chk"), icon: "prop-checkbox", pri: 7 }, "insert.checkbox"),
     "|",
     dialog({ id: "i-fn", name: t("i-fn"), key: keyOf("Maiusc F3"), text: t("i-fn.text"), icon: "fn-add", pri: 8 }, "formulas.insertFunction"),
     {
@@ -703,7 +703,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     sections: [
       { id: "home", name: t("sec.home"), icon: "o-home", items: home },
       { id: "insert", name: t("sec.insert"), icon: "o-insert", items: insert },
-      { id: "formulas", name: t("sec.formulas"), icon: "fx", items: formulas },
+      { id: "formulas", name: t("sec.formulas"), icon: "fn-add", items: formulas },
       { id: "data", name: t("sec.data"), icon: "o-data", items: data },
       { id: "review", name: t("sec.review"), icon: "o-review", items: review },
       { id: "view", name: t("sec.view"), icon: "eye", items: view },
