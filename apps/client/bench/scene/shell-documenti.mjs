@@ -4,5 +4,6 @@
 // i pezzi della sua area. Un pezzo di `bench/scene.mjs`, che le monta in
 // `SCENE` dopo `S_FOGLIO`.
 import { SCENE as lettera } from "./documenti/lettera.mjs";
+import { SCENE as immissione } from "./documenti/immissione.mjs";
 
-export const S_DOCUMENTI = [...lettera];
+export const S_DOCUMENTI = [...lettera, ...immissione];

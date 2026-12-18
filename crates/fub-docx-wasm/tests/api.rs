@@ -186,6 +186,53 @@ fn a_command_that_moves_only_the_caret_dirties_nothing() {
 }
 
 #[test]
+fn a_selection_comes_with_its_rectangles_and_a_caret_with_none() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let start = cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    assert_eq!(start["rects"], json!([]), "un cursore non colora niente");
+    let word = cmd(
+        &mut docs,
+        h,
+        json!({"id": "caret.wordRight", "params": {"extend": true}}),
+    )
+    .unwrap();
+    let rects = word["rects"].as_array().expect("i rettangoli della scelta");
+    assert!(
+        !rects.is_empty(),
+        "una parola scelta ha il suo rettangolo: {word}"
+    );
+    let r = rects[0].as_array().unwrap();
+    assert_eq!(r.len(), 5, "[pagina, x, y, w, h]");
+    assert_eq!(r[0], 0, "sulla prima pagina");
+    assert!(
+        r[3].as_f64().unwrap() > 0.0 && r[4].as_f64().unwrap() > 0.0,
+        "largo e alto: {r:?}"
+    );
+    let again = parse(&docs.caret(h, b"").unwrap());
+    assert_eq!(
+        again["rects"], word["rects"],
+        "il cursore richiesto dice gli stessi rettangoli"
+    );
+    let other_pane =
+        json!({"sel": {"anchor": word["sel"]["anchor"], "focus": word["sel"]["anchor"]}});
+    let collapsed = parse(&docs.caret(h, other_pane.to_string().as_bytes()).unwrap());
+    assert_eq!(
+        collapsed["rects"],
+        json!([]),
+        "il cursore di un altro riquadro, senza scelta"
+    );
+    assert_eq!(collapsed["caret"], start["caret"], "e al suo posto");
+    let all = cmd(&mut docs, h, json!({"id": "select.all"})).unwrap();
+    let n = all["rects"].as_array().unwrap().len();
+    assert!(
+        n > rects.len() && n <= fub_docx_wasm::api::MAX_RECTS,
+        "tutto il documento, entro il limite: {n}"
+    );
+}
+
+#[test]
 fn the_pane_sends_its_selection_and_a_wrong_one_is_clamped() {
     setup();
     let mut docs = Docs::new();

@@ -869,6 +869,9 @@ async function inspectKeyboard(page) {
           // L'applicazione che contiene il fuoco, lui compreso: la lavagna
           // porta il Tab sulle sue schede, figlie della tela.
           app: el.closest('[role="application"]')?.dataset.a11yProbe ?? null,
+          // Il testo di un documento Word tiene il Tab (rientra, come in una
+          // nota) e lo lascia uscire dopo Esc (`editors/core/tab-exit.ts`).
+          textExit: el.matches("textarea.dx-ime"),
         };
       });
     let candidates = await refreshProbes();
@@ -948,13 +951,16 @@ async function inspectKeyboard(page) {
         await refreshProbes();
         actual = await readActual();
       }
-      if (actual?.application && actual.probe !== expected.probe && actual.probe === previousProbe) {
+      if ((actual?.application || actual?.textExit) && actual.probe !== expected.probe && actual.probe === previousProbe) {
         // Il Tab trattenuto può cambiare la scena: sul foglio del disegno
         // nasconde barra e colonna, come in VectorCraft. I numeri si rifanno
         // allora sui controlli rimasti, e l'uscita attesa è il primo
         // controllo che nel documento segue l'applicazione, fuori da lei.
-        await page.evaluate(() => document.activeElement?.closest('[role="application"]')?.setAttribute("data-a11y-uscita", ""));
-        await page.keyboard.press("End");
+        await page.evaluate(() => {
+          const el = document.activeElement;
+          (el?.closest('[role="application"]') ?? (el?.matches("textarea.dx-ime") ? el : null))?.setAttribute("data-a11y-uscita", "");
+        });
+        await page.keyboard.press(actual.textExit ? "Escape" : "End");
         await page.keyboard.press("Tab");
         candidates = await refreshProbes();
         const after = await page.evaluate(() => {

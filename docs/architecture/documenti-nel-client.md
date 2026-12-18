@@ -186,6 +186,22 @@ lavagne resta quello di prima.
   le offerte alla shell (menu, banda, pannelli, zone di F6). Smontata, la
   superficie chiude parti e tele e restituisce il prestito: il motore resta
   finché un altro riquadro mostra lo stesso documento.
+- **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`,
+  l'unica montata finora): il cursore e la scelta sono riquadri in punti
+  sopra la carta; il fuoco sta in un campo nascosto vuoto che traduce tasti
+  e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in
+  comandi del motore, e mostra in `.dx-pre` la parola che l'IME compone. Il
+  puntatore mette il cursore, sceglie a parole o paragrafi col doppio e il
+  triplo clic, trascina un passo alla volta e fa scorrere ai bordi. Gli
+  appunti scrivono testo e HTML del motore; un incolla troppo grande (16 MB di
+  testo, 96 MB d'immagine) lo dice invece di bloccare. In sola lettura e in
+  Lettura si sceglie e si copia ma non si scrive; in Lettura frecce e spazio
+  scorrono. Tab rientra nel testo; si esce come da una nota
+  (`editors/core/tab-exit.ts`): Esc concede per due secondi il Tab che porta
+  il fuoco fuori, e lo dice al lettore di schermo, o l'impostazione
+  `editor.tab-focus` lo fa uscire sempre. La copia per i lettori di schermo (`.dx-flow`) dà le righe delle
+  pagine in vista, rifatta 300 ms dopo l'ultima modifica: la lista di
+  disegno non ha titoli, elenchi o tabelle da dire. Il dito non c'è ancora.
 - **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
@@ -249,6 +265,12 @@ bandiera accesa e aspetta che ogni carta sullo schermo abbia le sue tessere;
 un'apertura fallita ferma la scena con il messaggio della superficie. Le foto,
 il contrasto e la tastiera le provano come le altre scene, e la mappa della
 conformità dei documenti confronta la carta su `documenti-lettera`.
+Le scene di `scene/documenti/immissione.mjs` ci arrivano come una persona (un
+clic sulla carta, poi i tasti): `documenti-cursore`, `documenti-scelta` (le
+prime tre parole), `documenti-scrivi` (una riga scritta in cima) e
+`documenti-ime` (una parola in composizione); la mappa confronta il cursore e
+la scelta. Il banco della tastiera esce dal testo con Esc e Tab, come chi
+scrive.
 
 In CI il motore (`fub-docx-wasm`) si compila con cargo solo in `invarianti`,
 che lo prova (`check-docx-wasm.mjs`) e lo mette in una cache sua, con la

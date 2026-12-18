@@ -11,6 +11,7 @@
 import type { SurfaceFactory } from "./registry";
 import type { Look } from "../../theme/content-look";
 import { editorDocumentiNuovo } from "../documenti/flag";
+import { mount as mountInput } from "../documenti/input";
 
 export interface DocumentiMountOptions {
   readonly requestMode?: (paneId: string, mode: string) => void;
@@ -54,6 +55,7 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
       if (context.compact || context.hosted || context.pageless) return legacy.mount(profile, context);
       return mountDocumentiSurface(profile, context, {
         sessions,
+        parts: [{ name: "input", mount: mountInput }],
         ...(options.requestMode ? { requestMode: (mode: string) => options.requestMode!(context.paneId, mode) } : {}),
         ...(options.requestLook ? { requestLook: (look: Look) => options.requestLook!(context.paneId, look) } : {}),
       });
