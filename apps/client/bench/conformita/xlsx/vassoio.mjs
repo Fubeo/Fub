@@ -48,7 +48,11 @@ export const ANIMAZIONI = [
     app: { scena: "foglio-vassoio", gesto: (page) => page.click(`${V} .of-tab[data-sec="insert"]`) },
     elementi: [
       { id: "ombra", prototipo: `${X} .of-thumb`, app: `${V} .of-thumb`, proprieta: ["geometria", "opacity"] },
-      { id: "primo-comando", prototipo: `${X} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden]):not([aria-disabled="true"])`, app: `${V} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden]):not([aria-disabled="true"])`, proprieta: ["geometria", "opacity"] },
+      // Lo stesso comando dalle due parti, «Casella di controllo», il secondo
+      // che entra (5 ms dopo il primo): il primo, «Tabella», nel simulatore è
+      // spento (la sua cella sta in una tabella) e nella scena no, e «il primo
+      // acceso» sarebbe un comando diverso, con un altro ritardo.
+      { id: "primo-comando", prototipo: `${X} .of-sec[data-sec="insert"] > [data-c="i-chk"]`, app: `${V} .of-sec[data-sec="insert"] > [data-c="i-chk"]`, proprieta: ["geometria", "opacity"] },
     ],
   },
 ];

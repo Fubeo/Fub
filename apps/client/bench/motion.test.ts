@@ -33,6 +33,7 @@ import {
   perFrame,
   residue,
   prototypePaint,
+  prototypeJump,
 } from "./motion-rules.mjs";
 
 /// Le scene da cui una coreografia può partire: quelle con le foto e quelle
@@ -184,7 +185,26 @@ describe("la regola 3: solo le proprietà ammesse", () => {
   });
 });
 
+describe("la regola 4: i salti che vengono dal prototipo", () => {
+  const tray = choreographies.find((choreography) => choreography.id === "vassoio-sezione")!;
+  const bar = "#pane-main-tabpanel > div.pane-editor:nth-child(3) > div.grid-surface:nth-child(1) > div.gbar.of-bar:nth-child(2)";
+  it("il vassoio dichiara la zona che segue le linguette e il nome che sparisce, e nient'altro", () => {
+    expect(prototypeJump(tray, `${bar} > div.of-zone:nth-child(4) > div.of-sec.is-out:nth-child(1)`)).toBe(true);
+    expect(prototypeJump(tray, `${bar} > div.of-zone:nth-child(4) > div.of-sec:nth-child(2) > button.gb.of-b:nth-child(1)`)).toBe(true);
+    expect(prototypeJump(tray, `${bar} > div.of-tabs:nth-child(2) > button.of-tab:nth-child(3) > span:nth-child(2)`)).toBe(true);
+    expect(prototypeJump(tray, `${bar} > div.of-tabs:nth-child(2) > i.of-thumb:nth-child(1)`)).toBe(false);
+  });
+  it("una coreografia che non li dichiara li conta tutti", () => {
+    expect(prototypeJump({}, `${bar} > div.of-zone:nth-child(4) > div.of-sec.is-out:nth-child(1)`)).toBe(false);
+  });
+});
+
 describe("la regola 3: la pittura che viene dal prototipo", () => {
+  it("lascia passare l'inchiostro della linguetta della barra d'ufficio", () => {
+    expect(prototypePaint("transizione CSS", "div.of-tabs:nth-child(2) > button.of-tab:nth-child(3)", "color")).toBe(true);
+    expect(prototypePaint("transizione CSS", "div.of-tabs:nth-child(2) > button.of-tab:nth-child(3)", "background-color")).toBe(false);
+  });
+
   const grip = "div.cm-fub-block-handles:nth-child(3) > button.cm-fub-block-grip:nth-child(2)";
   it("lascia passare il colore della maniglia, solo come transizione CSS", () => {
     expect(prototypePaint("transizione CSS", grip, "background-color")).toBe(true);

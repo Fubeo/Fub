@@ -30,6 +30,21 @@ export const CHOREOGRAPHIES = [
     undo: (page) => press(page, tab("home")),
     returned: chosen("home"),
     track: [`${V} .of-thumb`],
+    // Nel simulatore la linguetta scelta dice il suo nome e le altre no
+    // (office.css, righe 15-20): a ogni cambio le linguette cambiano larghezza
+    // di colpo, e la zona dei comandi, che le segue, scorre della differenza
+    // fra i due nomi; il nome della linguetta lasciata sparisce. Succede a
+    // ogni gesto, non solo all'inversione, e nel prototipo è uguale.
+    prototypeJumps: [
+      {
+        target: /div\.of-zone(?::nth-child\(\d+\))? > div\.of-sec[^ ]*(?: > [^ ]+)?$/,
+        motivo: "la zona dei comandi segue le linguette, che cambiano larghezza col nome della scelta (office.css del simulatore, righe 15-20)",
+      },
+      {
+        target: /button\.of-tab(?::nth-child\(\d+\))? > span(?::nth-child\(\d+\))?$/,
+        motivo: "il nome della linguetta lasciata sparisce di colpo, come `.of-tab > span { display: none }` del simulatore (office.css, riga 15)",
+      },
+    ],
   },
 ];
 /// I file dell'area che muovono qualcosa senza una coreografia, con la ragione.

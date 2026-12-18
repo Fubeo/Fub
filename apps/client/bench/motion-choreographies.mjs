@@ -427,6 +427,9 @@ const stepRight = async (page) => {
 /// - `act` e `arrived`: il gesto, e come si riconosce lo stato d'arrivo;
 /// - `undo` e `returned`: il gesto che lo disfa (`null` se non ce n'è uno, e
 ///   allora la regola 4 non si applica: `irreversible` dice perché);
+/// - `prototypeJumps`: i salti all'inversione che vengono dal prototipo
+///   approvato e ci sono a ogni gesto (`{ target, motivo }`, `target` sul
+///   percorso dell'elemento): la regola 4 non li conta;
 /// - `started` e `reversing`: dove un'attesa separa il gesto dal movimento (un
 ///   puntatore che deve sostare), come si riconosce che è partito;
 /// - `holds`: lo stato d'arrivo dura finché il puntatore resta dov'è;
