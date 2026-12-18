@@ -1,37 +1,40 @@
 // Pannello «Proprietà del file» del documento (Piano 7 T29, portato da `PLAN-ui/src/docx-side.js` 126–131).
 
+import { resolvedLanguage } from "../../../i18n/strings";
 import { docSideText } from "./strings";
 
+// Le righe sono quelle che il motore sa (`file.info`): il prototipo dice anche
+// caratteri, carta, margini, segni a mano e cartella, che il motore non dà.
 export interface DocPropertiesData {
   readonly title: string;
   readonly author: string;
+  readonly lastModifiedBy: string;
+  /** Le date già scritte per chi legge; vuote se il file non le ha. */
+  readonly created: string;
+  readonly modified: string;
   readonly pages: number | null;
   readonly words: number;
-  readonly chars: number;
-  readonly paper: string;
-  readonly margins: string;
+  readonly paragraphs: number;
   readonly revisions: number;
   readonly comments: number;
-  readonly inkStrokes: number;
-  readonly folder: string;
 }
 
 export function renderDocPropertiesPanel(container: HTMLElement, data: DocPropertiesData): void {
   const doc = container.ownerDocument;
   container.textContent = "";
 
+  const numbers = new Intl.NumberFormat(resolvedLanguage());
   const rows: readonly [string, string][] = [
-    [docSideText("title"), data.title],
+    [docSideText("title"), data.title || "—"],
     [docSideText("author"), data.author.trim() || docSideText("anonymous")],
-    [docSideText("pages"), data.pages !== null ? String(data.pages) : "—"],
-    [docSideText("words"), String(data.words)],
-    [docSideText("chars"), String(data.chars)],
-    [docSideText("paper"), data.paper],
-    [docSideText("margins"), data.margins || "—"],
-    [docSideText("revisions"), String(data.revisions)],
-    [docSideText("comments"), String(data.comments)],
-    [docSideText("inkStrokes"), String(data.inkStrokes)],
-    [docSideText("folder"), data.folder],
+    [docSideText("pages"), data.pages !== null ? numbers.format(data.pages) : "—"],
+    [docSideText("words"), numbers.format(data.words)],
+    [docSideText("paragraphs"), numbers.format(data.paragraphs)],
+    [docSideText("created"), data.created || "—"],
+    [docSideText("modified"), data.modified || "—"],
+    [docSideText("modifiedBy"), data.lastModifiedBy.trim() || "—"],
+    [docSideText("revisions"), numbers.format(data.revisions)],
+    [docSideText("comments"), numbers.format(data.comments)],
   ];
 
   for (const [label, value] of rows) {

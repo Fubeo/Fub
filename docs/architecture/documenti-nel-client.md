@@ -186,8 +186,7 @@ lavagne resta quello di prima.
   le offerte alla shell (menu, banda, pannelli, zone di F6). Smontata, la
   superficie chiude parti e tele e restituisce il prestito: il motore resta
   finché un altro riquadro mostra lo stesso documento.
-- **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`,
-  l'unica montata finora): il cursore e la scelta sono riquadri in punti
+- **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`): il cursore e la scelta sono riquadri in punti
   sopra la carta; il fuoco sta in un campo nascosto vuoto che traduce tasti
   e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in
   comandi del motore, e mostra in `.dx-pre` la parola che l'IME compone. Il
@@ -202,6 +201,17 @@ lavagne resta quello di prima.
   `editor.tab-focus` lo fa uscire sempre. La copia per i lettori di schermo (`.dx-flow`) dà le righe delle
   pagine in vista, rifatta 300 ms dopo l'ultima modifica: la lista di
   disegno non ha titoli, elenchi o tabelle da dire. Il dito non c'è ancora.
+- **I pannelli** (parte `side`, `side/index.ts`): Revisioni, Commenti e
+  Proprietà nell'ispettore. Leggono dal motore (`review.changes`,
+  `review.comments`, `file.info`, comandi puri) quando una scheda si apre, e
+  dopo una modifica solo se una scheda è aperta o c'è un filo di commento
+  aperto, al più ogni 120 ms. Accetta, rifiuta, rispondi, risolvi ed elimina
+  passano da `doc.cmd` con la selezione del riquadro. Le risposte e le
+  revisioni portano il nome di `profile.name` (o di `comments.author`, il
+  nome chiesto la prima volta nel filo): il motore lo riceve con
+  `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
+  firma «Anonimo». Un documento in sola lettura mostra i pannelli senza
+  azioni.
 - **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
@@ -262,7 +272,10 @@ La lettera apre due scene, `documenti-lettera` (larga) e
 `documenti-lettera-stretta` (800 px), in `bench/scene/documenti/`: il gesto
 `openWordDocument` di `scene/gesti-documenti.mjs` la apre dall'albero con la
 bandiera accesa e aspetta che ogni carta sullo schermo abbia le sue tessere;
-un'apertura fallita ferma la scena con il messaggio della superficie. Le foto,
+un'apertura fallita ferma la scena con il messaggio della superficie.
+`documenti-revisioni`, `documenti-commenti` (col filo aperto) e
+`documenti-proprieta` aprono le schede dei pannelli sulla stessa lettera, che
+ha revisioni e commenti. Le foto,
 il contrasto e la tastiera le provano come le altre scene, e la mappa della
 conformità dei documenti confronta la carta su `documenti-lettera`.
 Le scene di `scene/documenti/immissione.mjs` ci arrivano come una persona (un

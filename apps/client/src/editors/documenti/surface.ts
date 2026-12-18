@@ -19,7 +19,7 @@
 //   del file portati sul tema, nel pittore) arrivano con la parte `views` (T28);
 // - i margini della guida (`--mt`…) restano a zero: il motore non li dà
 //   ancora nella lista, e la guida si vede solo quando la carta cambia (T28).
-import type { EditorSurface, SurfaceMountContext, SurfaceStatusItem } from "../core/registry";
+import type { EditorSurface, SurfaceMountContext, SurfacePanels, SurfaceStatusItem } from "../core/registry";
 import { requireMode } from "../core/surface-modes";
 import { RICH_FAMILY, RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_MODES, RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
@@ -236,6 +236,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const paneChanged = (): void => {
     for (const listener of [...paneListeners]) listener();
   };
+  // Chi segue il documento (i pannelli): aperto, riaperto o cambiato.
+  const docListeners = new Set<(opened: boolean) => void>();
+  const docChanged = (opened: boolean): void => {
+    for (const listener of [...docListeners]) listener(opened);
+  };
+  // La shell porta in vista una scheda che una parte chiede (`showPanel`).
+  const reveals = new Set<(id: string) => void>();
   const changed = (): void => {
     for (const listener of statusListeners) listener();
   };
@@ -391,6 +398,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     repaint();
     lay();
     void countWords();
+    docChanged(true);
   };
 
   const open = async (): Promise<void> => {
@@ -404,7 +412,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       changed();
     } else if (event.kind === "reopened") {
       void show().catch(fail);
-    } else if (event.pane !== context.paneId) {
+    } else {
+      docChanged(false);
+      if (event.pane === context.paneId) return;
       // Un altro riquadro ha scritto: le pagine (e quante sono) vanno rilette.
       void measure().then((same) => {
         if (!same) return;
@@ -497,6 +507,18 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     },
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
     pageCount: () => sizes.length,
+    async query(command, params) {
+      whenOpen();
+      // Senza selezione: il motore non sposta quella di nessun riquadro. Un
+      // comando che cambiasse il documento lo dice comunque alla sessione.
+      const { outcome, changed: edited } = await engine.cmd(null, command, params);
+      if (edited && !closed) lease.edited(context.paneId);
+      return outcome.result;
+    },
+    subscribe(listener) {
+      docListeners.add(listener);
+      return () => docListeners.delete(listener);
+    },
   };
   const pane: PaneState = {
     selection: () => selection,
@@ -523,7 +545,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     shell: {
       requestMode: (id) => deps.requestMode?.(id),
       requestLook: (look) => deps.requestLook?.(look),
-      showPanel: (id) => deps.showPanel?.(id),
+      showPanel: (id) => {
+        deps.showPanel?.(id);
+        for (const reveal of [...reveals]) reveal(id);
+      },
     },
     initial: {
       mode,
@@ -561,6 +586,19 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   looks.observe(parent, { attributes: true, attributeFilter: ["class"] });
 
   void open().catch(fail);
+
+  // Revisioni, Commenti e Proprietà nell'ispettore, dalle parti (`side/`).
+  const panels: SurfacePanels = {
+    // Come l'editor di prima (`rich/surface.ts`): le proprietà le dice la
+    // scheda del documento, le note a piè di pagina stanno nella pagina.
+    covers: ["footnotes", "properties"],
+    list: () => parts.offers.panels(),
+    subscribe: (listener) => parts.offers.subscribe(listener),
+    onShow(listener) {
+      reveals.add(listener);
+      return () => reveals.delete(listener);
+    },
+  };
 
   const statusItems = (): readonly SurfaceStatusItem[] => {
     const notice = lease.notice();
@@ -610,6 +648,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       },
     },
     contextMenu: (point) => parts.offers.menu(point),
+    panels,
     destroy() {
       if (closed) return;
       closed = true;
@@ -622,6 +661,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       parts.close();
       statusListeners.clear();
       paneListeners.clear();
+      docListeners.clear();
+      reveals.clear();
       stopEngine();
       stopSession();
       painter.dispose();

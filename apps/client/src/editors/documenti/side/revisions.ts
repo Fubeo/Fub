@@ -5,7 +5,12 @@ import { docSideText } from "./strings";
 
 export interface DocRevisionItem {
   readonly id: string;
-  readonly kind: "ins" | "del" | "rep";
+  /**
+   * `ins`, `del` e `rep` come il prototipo; `fmt` (un formato cambiato) e
+   * `other` (celle unite o divise, e ciò che il motore aggiungerà) il
+   * prototipo non li ha, il motore sì.
+   */
+  readonly kind: "ins" | "del" | "rep" | "fmt" | "other";
   readonly author: string;
   readonly when: string;
   readonly text: string;
@@ -60,13 +65,12 @@ export function renderRevisionsPanel(container: HTMLElement, opts: RevisionsPane
     container.append(top);
 
     if (opts.items.length === 0) {
+      // Come i pannelli del foglio (`.xl-side .vuoto`): il titolo in grassetto, poi il suggerimento.
       const empty = doc.createElement("div");
-      empty.className = "empty";
-      const p = doc.createElement("p");
-      p.textContent = docSideText("noRevisions");
-      const hint = doc.createElement("small");
-      hint.textContent = docSideText("noRevisionsHint");
-      empty.append(p, hint);
+      empty.className = "vuoto";
+      const title = doc.createElement("b");
+      title.textContent = docSideText("noRevisions");
+      empty.append(title, docSideText("noRevisionsHint"));
       container.append(empty);
       return;
     }
@@ -80,6 +84,7 @@ export function renderRevisionsPanel(container: HTMLElement, opts: RevisionsPane
       card.tabIndex = 0;
 
       const head = doc.createElement("div");
+      head.className = "dx-card-head";
       const who = doc.createElement("b");
       who.textContent = r.author.trim() || docSideText("anonymous");
       const time = doc.createElement("time");
@@ -126,17 +131,23 @@ export function renderRevisionsPanel(container: HTMLElement, opts: RevisionsPane
         const ins = doc.createElement("ins");
         ins.textContent = cut80(r.text2 ?? "");
         body.append(del, doc.createTextNode(" → "), ins);
-      } else {
+      } else if (r.kind === "ins" || r.kind === "del") {
         body.append(doc.createTextNode(`${docSideText(r.kind === "ins" ? "added" : "deleted")}: `));
-        const mark = doc.createElement(r.kind === "ins" ? "ins" : "del");
+        const mark = doc.createElement(r.kind);
         mark.textContent = cut80(r.text);
         body.append(mark);
+      } else {
+        // Un formato o una tabella cambiati: il testo resta com'è, senza segno.
+        body.append(doc.createTextNode(`${docSideText(r.kind === "fmt" ? "formatted" : "changed")}: ${cut80(r.text)}`));
       }
 
       card.append(head, body);
       const trigger = () => opts.onSelect(r.id);
       card.addEventListener("click", trigger);
+      // Solo la scheda stessa: Invio su accetta, rifiuta o elimina, che stanno
+      // dentro, è il loro clic, e fermarlo qui lo cancellerebbe.
       card.addEventListener("keydown", (ev) => {
+        if (ev.target !== card) return;
         if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
           trigger();

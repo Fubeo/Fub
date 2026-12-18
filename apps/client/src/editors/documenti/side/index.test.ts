@@ -1,0 +1,281 @@
+// @vitest-environment happy-dom
+// La parte «side» col motore finto (Piano 7 T29): le schede offerte alla
+// shell, le letture, le azioni e chi firma.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const host = vi.hoisted(() => ({
+  settings: vi.fn(),
+  setSetting: vi.fn(),
+  notify: vi.fn(),
+}));
+vi.mock("../../../host/query", () => ({ settings: host.settings }));
+vi.mock("../../../host/ipc", () => ({ api: { setSetting: host.setSetting } }));
+vi.mock("../../../ui/notify", () => ({ notify: host.notify }));
+
+import { DEFAULT_TABS } from "../../../ui/margin/model";
+import { officePopNow, officePopOff } from "../../../kit/office-bar/popover";
+import { createPartContext, type DxStateValue, type PartContextDeps } from "../context";
+import type { DocPos, DocSelection } from "../engine/protocol";
+import { forgetDocSigner } from "./author";
+import { DX_SIDE_PANELS, mount } from "./index";
+
+const INITIAL: DxStateValue = {
+  mode: "pagina",
+  look: null,
+  readonly: false,
+  tab: null,
+  hf: false,
+  tool: null,
+  dock: null,
+  zoom: 1,
+  ink: "light",
+  selectedObject: null,
+};
+
+const at = (off: number): DocPos => ({ story: "body", path: [0], off });
+
+interface Fake {
+  changes: unknown[];
+  comments: unknown[];
+  info: Record<string, unknown>;
+  queries: string[];
+  cmds: { command: string; params: unknown; selection: DocSelection | null }[];
+  listeners: Set<(opened: boolean) => void>;
+  failQuery: boolean;
+}
+
+function setup(state: Partial<DxStateValue> = {}) {
+  const fake: Fake = {
+    changes: [
+      { kind: "delete", start: at(4), end: at(9), text: "rosso", author: "Anna", date: null },
+      { kind: "insert", start: at(9), end: at(12), text: "blu", author: "Anna", date: null },
+    ],
+    comments: [
+      { id: 7, author: "Bruno", date: null, resolved: false, parent: null, text: "Rivedere", anchor: at(2) },
+      { id: 8, author: "Anna", date: null, resolved: false, parent: 7, text: "Fatto", anchor: null },
+    ],
+    info: { pages: 2, words: 300, paragraphs: 9, trackChanges: false, properties: { title: "Comunicato", creator: "Anna" } },
+    queries: [],
+    cmds: [],
+    listeners: new Set(),
+    failQuery: false,
+  };
+  let selection: DocSelection | null = null;
+  const timers: (() => void)[] = [];
+  const shell = { requestMode: vi.fn(), requestLook: vi.fn(), showPanel: vi.fn() };
+  const deps: PartContextDeps = {
+    doc: {
+      cmd: vi.fn(async (command: string, params?: unknown) => {
+        fake.cmds.push({ command, params, selection });
+        return { changed: true } as never;
+      }),
+      query: vi.fn(async (command: string, params?: unknown) => {
+        fake.queries.push(command);
+        if (command === "file.setAuthor") {
+          fake.cmds.push({ command, params, selection: null });
+          return null;
+        }
+        if (fake.failQuery) throw new Error("non aperto");
+        if (command === "review.changes") return fake.changes;
+        if (command === "review.comments") return fake.comments;
+        return fake.info;
+      }),
+      subscribe(listener: (opened: boolean) => void) {
+        fake.listeners.add(listener);
+        return () => fake.listeners.delete(listener);
+      },
+    } as unknown as PartContextDeps["doc"],
+    pane: {
+      selection: () => selection,
+      setSelection: (next: DocSelection | null) => {
+        selection = next;
+      },
+    } as unknown as PartContextDeps["pane"],
+    painter: {} as PartContextDeps["painter"],
+    layers: {} as PartContextDeps["layers"],
+    shell,
+    initial: { ...INITIAL, ...state },
+    dev: true,
+  };
+  const handle = createPartContext(deps);
+  const failures = handle.mountParts([{ name: "side", mount: (ctx) => mount(ctx, { later: (run) => (timers.push(run), () => {}) }) }]);
+  expect(failures).toEqual([]);
+  const panel = (id: string) => handle.offers.panels().find((item) => item.id === id)!;
+  const open = (id: string) => {
+    const el = document.createElement("div");
+    document.body.append(el);
+    const off = panel(id).mount(el);
+    return { el, off };
+  };
+  /** Le letture in volo finiscono. */
+  const settle = async () => {
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  const fire = (opened: boolean) => {
+    for (const listener of [...fake.listeners]) listener(opened);
+  };
+  const tick = async () => {
+    while (timers.length) timers.shift()!();
+    await settle();
+  };
+  return { fake, handle, shell, open, settle, fire, tick, timers, context: handle.context };
+}
+
+beforeEach(() => {
+  host.settings.mockResolvedValue([
+    { spec: { key: "profile.name" }, value: "Carla Rossi" },
+    { spec: { key: "comments.author" }, value: "nome" },
+  ]);
+  host.setSetting.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  officePopOff();
+  forgetDocSigner();
+  document.body.textContent = "";
+  vi.clearAllMocks();
+});
+
+describe("editors/documenti/side (Piano 7 T29)", () => {
+  it("offre le tre schede che la colonna dei documenti aspetta", () => {
+    const { handle } = setup();
+    const offered = handle.offers.panels().map((panel) => [panel.id, panel.icon]);
+    expect(offered).toEqual([
+      [DX_SIDE_PANELS.revisions, "compare"],
+      [DX_SIDE_PANELS.comments, "comment"],
+      [DX_SIDE_PANELS.properties, "properties"],
+    ]);
+    const docx = DEFAULT_TABS.filter((tab) => tab.group === "docx").flatMap((tab) => tab.boxes.map((box) => box.view));
+    expect([...docx].sort()).toEqual(Object.values(DX_SIDE_PANELS).sort());
+    handle.close();
+    expect(handle.offers.panels()).toEqual([]);
+  });
+
+  it("legge dal motore quando una scheda si apre, e rilegge dopo un cambio solo se qualcuno guarda", async () => {
+    const { fake, open, settle, fire, tick, timers } = setup();
+    // Nessuno guarda: un cambio non legge niente.
+    fire(false);
+    expect(timers).toHaveLength(0);
+    const { el, off } = open(DX_SIDE_PANELS.revisions);
+    expect(el.querySelector(".dx-side")?.getAttribute("aria-busy")).toBe("true");
+    await settle();
+    expect(el.querySelector(".dx-side")?.hasAttribute("aria-busy")).toBe(false);
+    expect(el.querySelectorAll("[data-dx-rev]")).toHaveLength(1);
+    expect(el.textContent).toContain("rosso");
+    expect(el.textContent).toContain("blu");
+    const reads = fake.queries.filter((q) => q === "review.changes").length;
+    // Una raffica di cambi è una lettura sola.
+    fire(false);
+    fire(false);
+    expect(timers).toHaveLength(1);
+    fake.changes = [];
+    await tick();
+    expect(fake.queries.filter((q) => q === "review.changes").length).toBe(reads + 1);
+    expect(el.textContent).not.toContain("rosso");
+    off();
+    fire(false);
+    expect(timers).toHaveLength(0);
+  });
+
+  it("accettare una revisione la seleziona e la accetta; tutte insieme con un comando", async () => {
+    const { fake, open, settle } = setup();
+    const { el } = open(DX_SIDE_PANELS.revisions);
+    await settle();
+    const accept = el.querySelector<HTMLButtonElement>("[data-dx-acc]");
+    expect(accept).not.toBeNull();
+    accept!.click();
+    await settle();
+    expect(fake.cmds[fake.cmds.length - 1]).toMatchObject({ command: "review.accept", selection: { anchor: at(4), focus: at(12) } });
+  });
+
+  it("in sola lettura le schede non hanno azioni", async () => {
+    const { open, settle, context } = setup({ readonly: true });
+    const { el } = open(DX_SIDE_PANELS.revisions);
+    await settle();
+    expect(el.querySelector("[data-dx-rev]")).not.toBeNull();
+    expect(el.querySelector("[data-dx-acc]")).toBeNull();
+    context.state.set({ readonly: false });
+    expect(el.querySelector("[data-dx-acc]")).not.toBeNull();
+  });
+
+  it("all'apertura il motore riceve il nome del profilo; una risposta lo ridice prima", async () => {
+    const { fake, open, settle, fire } = setup();
+    fire(true);
+    await settle();
+    expect(fake.cmds.find((c) => c.command === "file.setAuthor")?.params).toEqual({ name: "Carla Rossi" });
+    const { el } = open(DX_SIDE_PANELS.comments);
+    await settle();
+    expect(el.querySelectorAll("[data-dx-cm]")).toHaveLength(1);
+    el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+    await settle();
+    const pop = officePopNow()!;
+    expect(pop).not.toBeNull();
+    expect(pop.textContent).toContain("Fatto");
+    // Il nome c'è: il filo non lo chiede.
+    expect(pop.querySelector('input[data-x="name"]')).toBeNull();
+    expect(el.querySelector('[data-dx-cm="7"]')!.getAttribute("aria-current")).toBe("true");
+    host.settings.mockResolvedValue([{ spec: { key: "profile.name" }, value: "Carla Rossi" }, { spec: { key: "comments.author" }, value: "iniziali" }]);
+    pop.querySelector("textarea")!.value = "D'accordo";
+    pop.querySelector<HTMLButtonElement>('[data-x="re"]')!.click();
+    await settle();
+    const tail = fake.cmds.slice(-2).map((c) => [c.command, c.params]);
+    expect(tail).toEqual([
+      ["file.setAuthor", { name: "CR" }],
+      ["review.reply", { id: 7, text: "D'accordo" }],
+    ]);
+  });
+
+  it("senza nome nel profilo il filo lo chiede e lo ricorda nelle Impostazioni", async () => {
+    host.settings.mockResolvedValue([]);
+    const { fake, open, settle } = setup();
+    const { el } = open(DX_SIDE_PANELS.comments);
+    await settle();
+    el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+    await settle();
+    const pop = officePopNow()!;
+    pop.querySelector<HTMLInputElement>('input[data-x="name"]')!.value = " Dario ";
+    pop.querySelector("textarea")!.value = "Ok";
+    pop.querySelector<HTMLButtonElement>('[data-x="re"]')!.click();
+    await settle();
+    expect(host.setSetting).toHaveBeenCalledWith("profile.name", "Dario");
+    expect(fake.cmds.slice(-2).map((c) => [c.command, c.params])).toEqual([
+      ["file.setAuthor", { name: "Dario" }],
+      ["review.reply", { id: 7, text: "Ok" }],
+    ]);
+  });
+
+  it("risolvere ed eliminare un commento passano dal motore; un'azione che fallisce avvisa", async () => {
+    const { fake, open, settle, context } = setup();
+    const { el } = open(DX_SIDE_PANELS.comments);
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-dx-done="7"]')!.click();
+    await settle();
+    expect(fake.cmds[fake.cmds.length - 1]).toMatchObject({ command: "review.resolveComment", params: { id: 7, value: true } });
+    (context.doc.cmd as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("rifiutato"));
+    el.querySelector<HTMLButtonElement>('[data-dx-drop="7"]')!.click();
+    await settle();
+    expect(host.notify).toHaveBeenCalledWith(expect.any(String), "guasto");
+  });
+
+  it("Proprietà mostra i dati del file; un documento non ancora aperto lascia la scheda in attesa", async () => {
+    const { fake, open, settle, fire, tick } = setup();
+    fake.failQuery = true;
+    const { el } = open(DX_SIDE_PANELS.properties);
+    await settle();
+    expect(el.querySelector(".dx-side")?.getAttribute("aria-busy")).toBe("true");
+    fake.failQuery = false;
+    fire(true);
+    await tick();
+    expect(el.textContent).toContain("Comunicato");
+    expect(el.querySelectorAll(".tree-row")).toHaveLength(10);
+  });
+
+  it("«Commento» nella barra apre la scheda dei commenti; smontata, la parte non ascolta più", async () => {
+    const { handle, shell, context, fake } = setup();
+    context.bus.emit("comment:new");
+    expect(shell.showPanel).toHaveBeenCalledWith(DX_SIDE_PANELS.comments);
+    handle.close();
+    expect(fake.listeners.size).toBe(0);
+  });
+});
