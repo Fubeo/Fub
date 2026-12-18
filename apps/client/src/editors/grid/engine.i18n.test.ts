@@ -6,7 +6,9 @@ const i18n = vi.hoisted(() => ({
   listeners: [] as Array<() => void>,
 }));
 
-vi.mock("../../i18n/strings", () => ({
+// Il resto del modulo (i cataloghi dei testi, come quello del piede) resta vero.
+vi.mock("../../i18n/strings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../i18n/strings")>()),
   onLanguage(listener: () => void) {
     i18n.listeners.push(listener);
     return () => {
