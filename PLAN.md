@@ -729,7 +729,7 @@ Dal prototipo: `PLAN-ui/src/docx-view.js` (docxThumb), `docx.css` righe 224-225 
 Casi limite: 200 schede di documenti in una cartella (coda, nessun blocco); un documento rotto (`data-broken`); un documento cambiato mentre la miniatura si fa (la miniatura vecchia si scarta); caratteri che mancano (la miniatura usa ciò che c'è, senza aspettare l'host); smontaggio a metà.
 Fatto quando: test di `thumb.ts` col worker finto (coda, cache per revisione, scarto del vecchio, rotto); la scena del telefono guardata nelle due luci; `npm run bench:conformita -- --prototipo=documenti --only=schede` verde in chiaro e in scuro; `scripts/check.sh --rapido` verde. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #828
 
 ## T24 · Scrivere, selezionare, incollare
 
