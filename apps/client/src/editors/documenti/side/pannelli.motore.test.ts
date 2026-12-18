@@ -304,7 +304,7 @@ describe("i pannelli laterali col motore vero", () => {
     // Risolto nel file com'è scritto da Word: `w15:done` in `commentsExtended.xml`.
     expect(await partText(bytes, "word/commentsExtended.xml")).toMatch(/w15:done="1"/);
     // L'immagine, che la modifica non tocca, resta la stessa.
-    const before = new Map((await readDirectory(new Blob([corpus.get("lettera.docx")!]))).map((entry) => [entry.name, entry.crc]));
+    const before = new Map((await readDirectory(new Blob([new Uint8Array(corpus.get("lettera.docx")!)]))).map((entry) => [entry.name, entry.crc]));
     const after = new Map((await readDirectory(new Blob([new Uint8Array(bytes)]))).map((entry) => [entry.name, entry.crc]));
     expect([...before.keys()].filter((name) => !after.has(name))).toEqual([]);
     expect(after.get("word/media/barche.png")).toBe(before.get("word/media/barche.png"));
