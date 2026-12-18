@@ -37,6 +37,7 @@ import {
   type ThemeMountResult,
 } from "./loader";
 import { SCRITTOIO_SERIES } from "./scrittoio/series";
+import { declareThemeSeries } from "./theme";
 
 const SERIES_MANIFEST: ThemeBundleManifest = SCRITTOIO_SERIES.manifest;
 
@@ -292,5 +293,51 @@ describe("il cancello trasporta davvero gli asset e legge il moto dichiarato", (
     );
 
     expect(reasons.join("\n")).toContain("moto");
+  });
+});
+
+describe("la pelle della serie nella versione costruita", () => {
+  // Una serie da banco la cui pelle il cancello rifiuterebbe: così si vede chi
+  // la convalida e chi no, senza spiare il validatore.
+  const strayHook = "\n.ui-estraneo { color: var(--text); }";
+
+  it("costruita, la pelle della serie dichiarata non si riconvalida; ogni altra sì", () => {
+    vi.stubEnv("PROD", true);
+    const restore = declareThemeSeries({ ...SCRITTOIO_SERIES, skin: `${skin}${strayHook}` });
+    try {
+      const seriesSkin = `${skin}${strayHook}`;
+      expect(validateThemeBundle(bundle(sheetLight, seriesSkin), "light")).toEqual([]);
+      // La stessa pelle portata da un tema con un altro spazio degli asset è sua.
+      const foreign = { ...bundle(sheetLight, seriesSkin), manifest: { ...SERIES_MANIFEST, asset_namespace: "altro" } };
+      expect(validateThemeBundle(foreign, "light").join("\n")).toContain("hook .ui-estraneo non dichiarato");
+      // Un testo diverso, anche di un solo carattere, si convalida da capo.
+      expect(validateThemeBundle(bundle(sheetLight, `${seriesSkin} `), "light").join("\n"))
+        .toContain("hook .ui-estraneo non dichiarato");
+    } finally {
+      restore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("tornata la serie di prima, la sua pelle non è più fidata", () => {
+    vi.stubEnv("PROD", true);
+    const seriesSkin = `${skin}${strayHook}`;
+    declareThemeSeries({ ...SCRITTOIO_SERIES, skin: seriesSkin })();
+    try {
+      expect(validateThemeBundle(bundle(sheetLight, seriesSkin), "light").join("\n"))
+        .toContain("hook .ui-estraneo non dichiarato");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("in sviluppo la pelle della serie si convalida come ogni altra", () => {
+    const restore = declareThemeSeries({ ...SCRITTOIO_SERIES, skin: `${skin}${strayHook}` });
+    try {
+      expect(validateThemeBundle(bundle(sheetLight, `${skin}${strayHook}`), "light").join("\n"))
+        .toContain("hook .ui-estraneo non dichiarato");
+    } finally {
+      restore();
+    }
   });
 });

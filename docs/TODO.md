@@ -173,5 +173,3 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - [#9](https://github.com/Fubeo/Fub/issues/9) Endurance e riconciliazione della sincronizzazione
 - [#90](https://github.com/Fubeo/Fub/issues/90) Portare il prodotto su mobile
 - [#93](https://github.com/Fubeo/Fub/issues/93) Pubblicazione e siti condivisi
-
-- Avvio più svelto, il resto: a CPU 4× sul cluster il profilo dell'avvio del banco (mediana 3,3 s al pronto) ha ancora in testa la convalida della pelle in `ui/sanitize-css.ts` (circa 200 ms in tutto: `identifier`, il controllo `.look-tema` delle regole, le dichiarazioni), `replaceSync` dei fogli in `theme/loader.ts` (68 ms), i calcoli di layout forzati di `fitTabs` in `ui/margin/tabs.ts` (43 ms) e del cursore delle schede in `moto/glider.ts` (`to` e `isHidden`, 53 ms); idee: convalidare la pelle di serie una volta sola, rimandare `fitTabs` e il cursore a un `ResizeObserver` dei gruppi
