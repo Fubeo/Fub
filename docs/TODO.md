@@ -154,8 +154,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 
-## Scelte del manutentore
-
 ## Più avanti
 
 - Il piano sospeso dell'editor delle note completo ([piano](https://github.com/Fubeo/Fub/blob/piano/editor-completo/PLAN.md))
