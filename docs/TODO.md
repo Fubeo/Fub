@@ -6,7 +6,6 @@
 - Indicizzazione dei file creati fuori da Fub a vault aperto: la sorveglianza del disco li digerisce senza un lavoro con avanzamento, quindi la barra di stato non mostra quanti ne mancano (170.000 file creati da uno script sul portatile); farne un job con done/total come l'apertura
 - Disegno, banco grande: a 49 900 elementi, dopo il rilascio del tratto, un compito lungo di 53-54 ms fuori dai passi (due giri su tre sulla PR degli script, che non tocca i disegni) fa rosso «banchi dei disegni e della griglia»; capire se è lavoro rimandato del rilascio (salvataggio, indice) o il runner
 - Disegno da 49 900 elementi, il resto del ritardo al rilascio del tratto (~100 ms a piena velocità, ~270 ms rallentato tre volte): l'indice degli oggetti rifatto dentro il rilascio, il painter, il motore della scena; dove va il tempo e la via proposta in [#840](https://github.com/Fubeo/Fub/issues/840)
-- Avvio, i pezzi ancora lenti: `replaceSync` dei fogli di stile ~68 ms; il glider di `panels/explorer-spaces.ts` ~25 ms al primo `to`; `moto/glider.ts` `to` legge il layout prima del suo ritorno anticipato
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
