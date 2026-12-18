@@ -531,30 +531,36 @@ function decodeEscape(input: string, start: number): { value: string; next: numb
 }
 
 export function decodeCssEscapes(input: string): string {
+  // A tratti: il testo fra due `\` si copia in un colpo (all'avvio il foglio
+  // della pelle passa di qui intero, e carattere per carattere costava).
   let out = "";
-  for (let i = 0; i < input.length; ) {
-    if (input[i] !== "\\") {
-      out += input[i]!;
-      i += 1;
-      continue;
-    }
-    const escaped = decodeEscape(input, i);
+  let i = 0;
+  for (let slash = input.indexOf("\\"); slash >= 0; slash = input.indexOf("\\", i)) {
+    out += input.slice(i, slash);
+    const escaped = decodeEscape(input, slash);
     out += escaped.value;
     i = escaped.next;
   }
-  return out;
+  return i === 0 ? input : out + input.slice(i);
 }
+
+/// Un tratto di caratteri d'identificatore senza escape: ASCII `-_a-zA-Z0-9`
+/// e ogni unità UTF-16 da 0x80 in su (come `codePointAt(0) >= 0x80` su un
+/// carattere solo, surrogati compresi).
+const IDENT_RUN = /[-_a-zA-Z0-9\u0080-\uffff]+/y;
 
 function identifier(input: string, start: number): { value: string; next: number } | null {
   let i = start;
   let value = "";
   while (i < input.length) {
-    const ch = input[i]!;
-    if (/[-_a-zA-Z0-9]/.test(ch) || ch.codePointAt(0)! >= 0x80) {
-      value += ch;
-      i += 1;
+    IDENT_RUN.lastIndex = i;
+    const run = IDENT_RUN.exec(input);
+    if (run) {
+      value += run[0];
+      i = IDENT_RUN.lastIndex;
       continue;
     }
+    const ch = input[i]!;
     if (ch === "\\") {
       const escaped = decodeEscape(input, i);
       value += escaped.value;
