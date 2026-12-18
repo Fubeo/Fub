@@ -143,12 +143,20 @@ export function withTextSource(
         engine.setDoc(text);
         inner.buffer?.setDoc(text);
       },
-      // Un testo arrivato da fuori (il disco, un altro riquadro) va a tutte e
-      // due, fuori dalla history locale del Sorgente.
+      // Un testo arrivato da fuori (il disco, un altro riquadro, una scrittura
+      // della Base stessa) va a tutte e due, fuori dalla history locale del
+      // Sorgente, anche col Sorgente davanti: un gesto della Base aspetta il
+      // file riscritto per finire («Aggiungi vista», `WRITE_SETTLE_MS`). È il
+      // testo intero della sessione, battute del Sorgente comprese: la vista
+      // rimasta indietro lo prende tutto, non solo la modifica.
       syncDoc: (update) => {
         engine.syncDoc(update);
-        if (showing) behind = true;
-        else inner.buffer?.syncDoc(update);
+        if (!behind) {
+          inner.buffer?.syncDoc(update);
+          return;
+        }
+        behind = false;
+        inner.buffer?.syncDoc(engine.getDoc());
       },
       getDoc: () => engine.getDoc(),
     },
