@@ -2,10 +2,9 @@
 // cursore, due prendono la parola, tre il paragrafo, il Maiuscolo estende; trascinando si sceglie, a
 // parole o paragrafi interi se si è cominciato con un doppio o triplo clic, e vicino ai bordi la carta
 // scorre. Il dito resta fuori: il telefono avrà la sua forma (desktop soltanto, per ora).
-import { DX_ATTR } from "../attrs";
+import { DX_ATTR, DX_GAP } from "../attrs";
 import { POINTER_PRIORITY, type Disposer, type DxPartContext, type PaneView } from "../context";
 import type { DocPos } from "../engine/protocol";
-import { DX_GAP } from "../surface";
 import { contains } from "./selection";
 
 /** Un punto sulla carta: la pagina e dove, in punti dalla sua cima. */

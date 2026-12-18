@@ -30,6 +30,7 @@ import { shownLook, type Look } from "../../theme/content-look";
 import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
 import type { DocSelection } from "./engine/protocol";
 import type { DocEngine } from "./engine/shared";
+import { DX_GAP } from "./attrs";
 import { createInkPainter } from "./paint/ink";
 import { createPainter, type Painter } from "./paint/tiles";
 import {
@@ -44,8 +45,6 @@ import { dxText } from "./strings";
 
 /** I pixel CSS di un punto a zoom 1. */
 export const DX_PX = 96 / 72;
-/** Lo spazio fra una pagina e l'altra, in punti. */
-export const DX_GAP = 14;
 /** Lo zoom più piccolo e più grande. */
 export const DX_Z = { min: 0.25, max: 3 } as const;
 /** Lo zoom che la carta non supera quando segue la larghezza del riquadro. */

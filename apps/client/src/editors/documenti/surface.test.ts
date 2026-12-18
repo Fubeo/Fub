@@ -11,7 +11,8 @@ import type { FontFaceLike } from "./fonts/faces";
 import { createFakeCanvas } from "./paint/fake-canvas";
 import type { DocumentHandle } from "./context";
 import { mount as mountInput } from "./input";
-import { DX_GAP, DX_PX, fitZoom, layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
+import { DX_GAP } from "./attrs";
+import { DX_PX, fitZoom, layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 

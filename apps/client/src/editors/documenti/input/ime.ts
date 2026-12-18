@@ -3,6 +3,7 @@
 // resta vuoto: il paragrafo del cursore sta nel motore, e il client non lo ha (il prototipo ce lo copiava
 // per dare il contesto all'IME e alla dettatura).
 import { t } from "../../../i18n/strings";
+import { composingKey } from "../../../kit/ime";
 import { TAB_EXIT_MS, watchTabFocus } from "../../core/tab-exit";
 import type { Disposer, DxPartContext } from "../context";
 import { inputAction, keyAction, type InputAction } from "./keys";
@@ -48,7 +49,7 @@ export function mountIme(ctx: DxPartContext, deps: ImeDeps): Disposer {
   };
 
   const onKey = (e: KeyboardEvent): void => {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (composingKey(e)) return;
     if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey && (tabFocus || Date.now() <= tabLeaves)) return;
     if (!TAB_EXIT_KEEPS.has(e.key)) tabLeaves = 0;
     const stop = (): void => {

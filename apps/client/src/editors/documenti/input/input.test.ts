@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PageDisplay } from "../engine/display";
 import type { DocPos, DocSelection } from "../engine/protocol";
-import { DX_GAP } from "../surface";
+import { DX_GAP } from "../attrs";
 import { pageLines, visiblePages } from "./a11y";
 import { pointAt, countClick } from "./clicks";
 import { copyResult } from "./clipboard";
