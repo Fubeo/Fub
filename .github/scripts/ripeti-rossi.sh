@@ -7,7 +7,7 @@
 #   a11y <scena>                la scena del banco di accessibilità
 #   movimento <scena>           la scena del banco del movimento
 #   vitest <file> [<test>]      il file di test intero
-#   banco large <elementi> ...  il disegno grande, rallentato come il runner
+#   banco large <elementi> ...  il banco dei disegni grandi, come lo fa la CI
 #
 # Gira da `apps/client` con le dipendenze e il browser già installati. Un giro
 # è rosso quando il lettore trova nel suo registro la stessa prova: stesso
@@ -42,10 +42,16 @@ while IFS= read -r prova <&3; do
     movimento) cmd=(node bench/motion.mjs "--only=$resto") ;;
     # vitest <file> [<test>]: il file intero, il giudizio guarda il test.
     vitest) cmd=(npx vitest run "${resto%% *}") ;;
-    # banco large <elementi> <passo>: quel disegno, rallentato come il runner;
-    # un giro dura minuti, ne bastano 5.
-    banco) read -r b el _ <<< "$resto"
-           [ "$b" = large ] && { cmd=(node bench/large.mjs --elements "$el" --cpu 3); giri=$(( giri_chiesti < 5 ? giri_chiesti : 5 )) limite=1500; } ;;
+    # banco large <elementi> <passo>: il banco intero, come lo fa la CI
+    # (`npm run bench:large`). Le soglie valgono solo per la corsa coi tre
+    # disegni: con `--elements` il banco misura e non giudica, e il giro non
+    # poteva mai ricadere. Niente `--cpu`: sul runner la lentezza è già la
+    # sua, e la notte del cluster la fa col PREFISSO e il carico sui core;
+    # rallentata tre volte la pagina passa le soglie in ogni giro. Il lettore
+    # riconosce il rosso dalla riga del disegno e del passo; un giro dura
+    # minuti, ne bastano 5.
+    banco) read -r b _ <<< "$resto"
+           [ "$b" = large ] && { cmd=(node bench/large.mjs); giri=$(( giri_chiesti < 5 ? giri_chiesti : 5 )) limite=1500; } ;;
   esac
   if [ ${#cmd[@]} -eq 0 ]; then
     printf '%s\t0\t0\t0\t0\tnon si sa rifare\n' "$prova" >> "$out/instabili.tsv"; continue
