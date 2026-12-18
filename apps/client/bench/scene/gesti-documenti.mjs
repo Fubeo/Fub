@@ -2,6 +2,38 @@
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
 import { chooseMode, openFromTree, openNote } from "./gesti-scrittura.mjs";
 
+/// Apre il documento `path` dall'albero nell'editor nuovo (`?documenti=
+/// wordcraft`, piano dell'editor Word) e aspetta che le pagine sullo schermo
+/// siano dipinte: il motore apre il pacchetto nel suo worker, la superficie
+/// toglie `data-loading` quando ha le misure, e ogni carta visibile riceve le
+/// sue tessere (`canvas.dx-tile`) appena arriva la sua lista di disegno.
+export async function openWordDocument(page, path = "Documenti/Lettera di prestito.docx") {
+  // Il primo avvio del motore compila il modulo (o lo legge già fatto, in CI:
+  // `FUB_PRECOMPILED_WASM`): si aspetta più dei 30 s di una scena.
+  await openFromTree(page, path, ".pane.focus .dx");
+  // Un'apertura fallita resta in caricamento con la sua frase (`fail` in
+  // `surface.ts`): la scena si ferma subito con quella, non dopo due minuti.
+  const handle = await page.waitForFunction(() => {
+    const dx = document.querySelector(".pane.focus .dx");
+    if (dx && !dx.hasAttribute("data-loading")) return { ok: true };
+    const load = dx?.querySelector(".dx-load");
+    return load?.getAttribute("aria-busy") === "false" ? { ok: false, text: load.textContent?.trim() ?? "" } : false;
+  }, undefined, { timeout: 120_000 });
+  const opened = await handle.jsonValue();
+  if (!opened.ok) throw new Error(`${path} non si apre nel banco: ${opened.text}`);
+  await page.waitForFunction(() => {
+    const scroll = document.querySelector(".pane.focus .dx-scroll");
+    if (!scroll) return false;
+    const view = scroll.getBoundingClientRect();
+    const shown = [...scroll.querySelectorAll(".dx-paper")].filter((paper) => {
+      const box = paper.getBoundingClientRect();
+      return box.bottom > view.top && box.top < view.bottom;
+    });
+    return shown.length > 0 && shown.every((paper) => paper.querySelector("canvas.dx-tile") !== null);
+  });
+  await page.evaluate(() => document.fonts.ready);
+}
+
 /// Apre le Impostazioni sulla pagina `id` (`panels/settings-layout.ts`): le
 /// righe stanno ciascuna nella sua pagina, e la prima che si apre è «Temi».
 export async function openSettingsPage(page, id) {
