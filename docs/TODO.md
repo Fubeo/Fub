@@ -18,7 +18,6 @@
 - T31 · Il correttore
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T34 · La mappa della conformità del foglio e le sue scene
 - T35 · I comandi del vassoio del foglio e il loro test di giro
 - T36 · Il vassoio del foglio, dietro una bandiera
 - T37 · I riquadri del vassoio del foglio
