@@ -213,6 +213,16 @@
   box-shadow: none;
 }
 
+/* Di notte l'inchiostro della linguetta si schiarisce (`ofNight`, come
+   `xlInk` del prototipo): `piede.ts` lo scrive in `--cn`. */
+:root[data-theme="dark"] .xl-dot[style] {
+  background: var(--cn, var(--c));
+}
+
+.xl-st.editing {
+  padding: 0 3px 0 9px;
+}
+
 .xl-st input {
   height: 20px;
   min-width: 48px;

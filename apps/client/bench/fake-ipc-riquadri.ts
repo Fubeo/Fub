@@ -2,7 +2,10 @@
 // riquadri del foglio nella barra destra (`fub.cellSide`, `fub.comments`,
 // `fub.bookFacts`) con le celle della cartella delle scene (`xlsx-grid.json`),
 // come le darebbe il provider: le scene della barra destra dei fogli le
-// fotografano. Il resto passa al finto di sempre.
+// fotografano. I colori delle linguette del piede (`fub.sheetTabs`) li dà
+// sempre, con la cartella delle scene: il piede li legge a ogni apertura e non
+// deve prendere un esito dalla coda della scena. Il resto passa al finto di
+// sempre.
 import XLSX_GRID from "../src/__fixtures__/xlsx-grid.json";
 import type { GridCommandOutcome, GridCommandRequest } from "../src/host/contract";
 import { BENCH_SESSION, WORKBOOK } from "./fake-ipc-griglia";
@@ -10,6 +13,10 @@ import { params } from "./fake-ipc-casi";
 
 export const SIDE_ANSWER = WORKBOOK === "1" && params.get("riquadri") === "si";
 const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments", "fub.bookFacts"]);
+const SHEET_TABS = "fub.sheetTabs";
+/// I colori delle linguette della cartella delle scene: «Note» verde, come il
+/// secondo foglio del simulatore; gli altri senza.
+const TAB_COLORS: Readonly<Record<string, string>> = { s2: "#2f8f46" };
 
 type Cell = (typeof XLSX_GRID.windows)[number]["cells"][number];
 const CELLS = new Map<string, Cell>();
@@ -100,6 +107,8 @@ function cellSide(command: GridCommandRequest["command"]): unknown {
 
 function answer(request: GridCommandRequest): unknown {
   switch (request.command.id) {
+    case SHEET_TABS:
+      return { sheets: BENCH_SESSION.sheets.map((s) => ({ id: s.id, color: TAB_COLORS[s.id] ?? null })) };
     case "fub.cellSide":
       return cellSide(request.command);
     case "fub.comments":
@@ -117,17 +126,19 @@ function answer(request: GridCommandRequest): unknown {
   }
 }
 
-/// La porta `gridBytesCommand` con le tre letture dei riquadri davanti: servite
-/// con `?riquadri=si`, rifiutate altrove senza toccare la coda degli esiti.
+/// La porta `gridBytesCommand` con le letture composte davanti: i colori delle
+/// linguette sempre, le tre dei riquadri con `?riquadri=si` (rifiutate altrove
+/// senza toccare la coda degli esiti).
 export function withSideReads(
   behind: (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome>,
 ): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
   return async (surface, instance, request) => {
-    if (!SIDE_READS.has(request.command.id)) return behind(surface, instance, request);
+    const tabs = WORKBOOK === "1" && request.command.id === SHEET_TABS;
+    if (!tabs && !SIDE_READS.has(request.command.id)) return behind(surface, instance, request);
     // Fuori da `?riquadri=si` le letture dei riquadri non prendono un esito
     // dalla coda della scena: la consumerebbero al posto del comando che la
     // scena prova (le statistiche di `?result=stats`, per esempio).
-    if (!SIDE_ANSWER) {
+    if (!tabs && !SIDE_ANSWER) {
       throw { kind: "bad_args", message: `banco: la lettura \`${request.command.id}\` non è servita fuori da ?riquadri=si` };
     }
     return {
