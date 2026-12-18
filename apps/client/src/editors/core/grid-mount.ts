@@ -19,7 +19,6 @@ import type { GridDialog } from "../../host/contract";
 import { adaptedPaper } from "../../theme/content-look";
 import type { EditorSurface, SurfaceExport, SurfaceMode, SurfaceMountContext } from "./registry";
 import { requireMode } from "./surface-modes";
-import { trayWanted } from "../grid/vassoio/flag";
 import type { SurfaceBootstrapOptions } from "./bootstrap";
 
 /// Il foglio sta sulla carta del file, o con i colori del file adattati alla
@@ -187,11 +186,18 @@ export function mountGrid(
   );
   // Sopra la barra della formula il nastro, o il vassoio della cornice con
   // la sua bandiera di sviluppo (`grid/vassoio/flag.ts`): la stessa forma,
-  // le stesse finestre.
+  // le stesse finestre. La bandiera arriva con un `import()` e solo nella
+  // build di sviluppo: un `import` fermo porterebbe `editors/grid`
+  // all'avvio, e nella build vera il ramo del vassoio sparisce.
   if (!compact) void Promise.all([
-    trayWanted()
-      ? import("../grid/vassoio/vassoio").then(({ mountTray }) => mountTray)
-      : import("../grid/ribbon/ribbon").then(({ mountRibbon }) => mountRibbon),
+    (import.meta.env.DEV
+      ? import("../grid/vassoio/flag").then(({ trayWanted }) => trayWanted())
+      : Promise.resolve(false)
+    ).then((tray) =>
+      tray
+        ? import("../grid/vassoio/vassoio").then(({ mountTray }) => mountTray)
+        : import("../grid/ribbon/ribbon").then(({ mountRibbon }) => mountRibbon),
+    ),
     import("../grid/dialogs/host"),
   ]).then(
     ([mount, { mountGridDialogs }]) => {
