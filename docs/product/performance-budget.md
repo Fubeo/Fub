@@ -158,9 +158,9 @@ dell'evento al fotogramma dipinto. I budget sono gate CI, nel passo
 | L'assestamento della vista, un passo che ridisegna subito | 100 ms | 150 ms | 300 ms | 86 ms | **CI-enforced** |
 | L'apertura, fino all'ultimo oggetto dipinto (per 20 000 e 49 900, o 3 e 6 volte l'apertura di 5 000 della stessa corsa se è più larga, fino a 9 e 16 s: il tempo segue il processore del runner, vedi [disegni grandi](drawing-large.md#il-banco)) | 4 s | 6 s | 10 s | 3,08 s | **CI-enforced** |
 
-Nessun compito lungo, oltre 50 ms, cade fuori dai passi che rispondono,
-scrivono o ridisegnano e dagli assestamenti. Nelle scene grandi, da 5 000
-forme, la vista in movimento porta gli strati già dipinti, con un margine
+Fuori dai passi che rispondono, scrivono o ridisegnano e dagli
+assestamenti, nessun compito lungo oltre 50 ms e nessuna pausa del browser
+(senza codice né disegno della pagina) oltre 100. Nelle scene grandi, da 5 000 forme, la vista in movimento porta gli strati già dipinti, con un margine
 attorno alla vista; un passo che andrebbe oltre il margine, o che salta,
 ridisegna subito, e 150 ms dopo che la vista si è fermata il painter
 ridisegna gli strati nella vista nuova: è l'assestamento, un fotogramma che
