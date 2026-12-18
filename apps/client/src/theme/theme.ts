@@ -15,6 +15,7 @@ import {
   validateThemeBundle,
   mountedCss,
   declareThemeProfile,
+  declareSeriesSkin,
   type ThemeBundle,
   type ThemeBundleManifest,
   type ThemeMountResult,
@@ -134,6 +135,7 @@ export interface ThemeSeries {
 }
 
 let series: ThemeSeries = SCRITTOIO_SERIES;
+declareSeriesSkin(SCRITTOIO_SERIES.skin, SCRITTOIO_SERIES.profile, SCRITTOIO_SERIES.manifest.asset_namespace);
 
 /** La serie in vigore in questa finestra. */
 export function themeSeries(): ThemeSeries {
@@ -148,9 +150,11 @@ export function declareThemeSeries(next: ThemeSeries): () => void {
   const previous = series;
   series = next;
   const restoreProfile = declareThemeProfile(next.profile);
+  const restoreSkin = declareSeriesSkin(next.skin, next.profile, next.manifest.asset_namespace);
   preferences = { ...next.defaults };
   return () => {
     restoreProfile();
+    restoreSkin();
     if (series !== next) return;
     series = previous;
     preferences = { ...previous.defaults };

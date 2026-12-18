@@ -770,6 +770,34 @@
   background: var(--warning);
 }
 
+/* La barra dell'indicizzazione, accanto al conto: sottile come la riga di
+   base della banda, l'accento sul binario del bordo. La parte fatta è una
+   scala sull'asse x (`--status-progress` fra 0 e 1), che non rifà il layout. */
+.status-progress {
+  flex: none;
+  width: 64px;
+  height: 4px;
+  margin-left: var(--space-3);
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.status-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--status-progress, 0));
+  transform-origin: left center;
+  transition: transform 160ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-progress > span {
+    transition: none;
+  }
+}
+
 /* Alto 24 px, il bersaglio minimo (UX-037): la banda è alta 26 (`--status-h`)
    e lo tiene centrato. */
 .status-item--button {

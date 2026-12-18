@@ -57,6 +57,7 @@ export const IT_GRAFO = {
   "grafo.bar.zoom_out": "Rimpicciolisci",
   "grafo.bar.zoom_in": "Ingrandisci",
   "grafo.bar.fit": "Tutto nel foglio",
+  "grafo.bar.refresh": "Il vault è cambiato: aggiorna il grafo",
   "grafo.stage.label": "Grafo del vault. Le frecce passano da una nota all'altra, Invio la apre, più e meno ingrandiscono, F rimette tutto nel foglio.",
 
   // Menu colori e nel grafo
