@@ -778,6 +778,7 @@ export function createDocumentSurfaceRegistry(
           return mountScriptSurface(context, {
             onChange: (change) => options.onChange(context.paneId, change),
             onSelectionChange: () => options.onSelectionChange(context.paneId),
+            ...(options.requestMode ? { requestMode: (mode: string) => options.requestMode!(context.paneId, mode) } : {}),
           });
         }
         if (profile === "markdown") {

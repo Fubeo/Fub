@@ -1321,6 +1321,19 @@
     padding-left: 40px;
   }
 }
+/* Un foglio stretto in una finestra larga (due affiancati) cede margine come
+   la Lettura di una nota (`document.css`): le soglie del foglio, non della
+   finestra, scritte da `ui/width-steps.ts`. */
+.pane-editor:where([data-sotto~="560px"]) > .script-page {
+  padding-top: var(--space-8);
+  padding-right: 20px;
+  padding-bottom: var(--space-10);
+  padding-left: 40px;
+}
+.pane-editor:where([data-sotto~="480px"]) > .script-page {
+  padding-right: 18px;
+  padding-left: 18px;
+}
 .script-file {
   margin: 0;
   overflow: hidden;

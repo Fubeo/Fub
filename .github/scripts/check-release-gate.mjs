@@ -34,7 +34,11 @@ export const REQUIRED_JOBS = [
   "documentazione canonica",
   "client",
   "varianti di feature",
-  "motori in vendor",
+  // Un job per motore: ognuno verde, non uno qualunque dei quattro.
+  "motori in vendor (VectorCraft)",
+  "motori in vendor (WordCraft)",
+  "motori in vendor (craft-libs)",
+  "motori in vendor (GridCraft)",
   "i docx innestati, riletti da LibreOffice",
   // Una luce per job: le vuole verdi tutte e due.
   ...VISIVI,

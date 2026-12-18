@@ -3,9 +3,11 @@
 ## In coda
 
 - Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
-- Script: in Lettura Ctrl+F non trova il testo del file (cerca nell'indice, che dei file senza formato non ha il corpo); e la pagina tiene i margini larghi in un riquadro stretto (media query sulla finestra, non sul riquadro) (CodeRabbit sulla #631)
-- Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
-- Avvio più svelto, il resto: a CPU 4× sul cluster il profilo dell'avvio del banco (mediana 3,3 s al pronto) ha ancora in testa la convalida della pelle in `ui/sanitize-css.ts` (circa 200 ms in tutto: `identifier`, il controllo `.look-tema` delle regole, le dichiarazioni), `replaceSync` dei fogli in `theme/loader.ts` (68 ms), i calcoli di layout forzati di `fitTabs` in `ui/margin/tabs.ts` (43 ms) e del cursore delle schede in `moto/glider.ts` (`to` e `isHidden`, 53 ms); idee: convalidare la pelle di serie una volta sola, rimandare `fitTabs` e il cursore a un `ResizeObserver` dei gruppi
+- Rossi a caso: leggere la prima corsa di `rossi-a-caso.yml` dopo la sua unione (lanciata dal custode) e togliere la causa di quelli che ricadono sul runner
+- Indicizzazione dei file creati fuori da Fub a vault aperto: la sorveglianza del disco li digerisce senza un lavoro con avanzamento, quindi la barra di stato non mostra quanti ne mancano (170.000 file creati da uno script sul portatile); farne un job con done/total come l'apertura
+- Disegno, banco grande: a 49 900 elementi, dopo il rilascio del tratto, un compito lungo di 53-54 ms fuori dai passi (due giri su tre sulla PR degli script, che non tocca i disegni) fa rosso «banchi dei disegni e della griglia»; capire se è lavoro rimandato del rilascio (salvataggio, indice) o il runner
+- Disegno da 49 900 elementi, ritardo del tratto (profilo in ~/.cache/fub-log/profilo-tratto-49900-20261218.txt): `readFirst` (`editors/spatial/tools/editor/view.ts:124`) 92 ms, `refreshScene` (`controls.ts:528`) 46 ms, l'albero (`tree.ts:70`) 17,5 ms, `paint.ts:505` 14 ms, più un compito di 181 ms fuori dal JS ancora da capire
+- Avvio, i pezzi ancora lenti: `replaceSync` dei fogli di stile ~68 ms; il glider di `panels/explorer-spaces.ts` ~25 ms al primo `to`; `moto/glider.ts` `to` legge il layout prima del suo ritorno anticipato
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -19,7 +21,6 @@
 - T31 · Il correttore
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T34 · La mappa della conformità del foglio e le sue scene
 - T35 · I comandi del vassoio del foglio e il loro test di giro
 - T36 · Il vassoio del foglio, dietro una bandiera
 - T37 · I riquadri del vassoio del foglio
@@ -150,14 +151,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
 - media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
-
-## Scelte del manutentore
-
-- Usare sccache nella CI, la cache della compilazione Rust condivisa fra le corse (su Windows la compilazione è 26 dei 33 min di ogni parte dei test; compilare una volta e passare l'archivio alle parti allungherebbe la corsa, 26 min più il trasferimento più 7: accorciare i test di Windows aspetta questa scelta)
-
-- Riportare su `main` l'anteprima del banco che usa il manutentore
-- CodeRabbit: sulle PR scrive solo che salta la lettura (il repository ha meno di 10 stelle); toglierlo, o chiedergli la lettura sulle PR che toccano salvataggi, formati su disco, contratti e sicurezza
-- Il ramo `porta/a1-in-main` su GitHub, con lavoro che `main` non ha: tenerlo o chiuderlo
 
 ## Più avanti
 

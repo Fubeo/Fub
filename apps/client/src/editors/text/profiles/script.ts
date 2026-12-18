@@ -40,7 +40,7 @@ export const SCRIPT_MODES: readonly SurfaceMode[] = [
   { id: "source", label: () => t("mode.source"), description: () => t("script.mode.source.desc"), icon: "pencil", presentation: "surface", contextMode: "source", looks: ["tema"], toggle: false },
 ];
 
-type ScriptMode = "reading" | "source";
+export type ScriptMode = "reading" | "source";
 
 function isScriptMode(mode: string): mode is ScriptMode {
   return SCRIPT_MODES.some((candidate) => candidate.id === mode);
@@ -114,6 +114,9 @@ export function scriptLines(text: string): number {
 export interface ScriptSurfaceOptions {
   onChange(change: EditorChange): void;
   onSelectionChange(): void;
+  /// Chiede all'ospite di passare il riquadro a un'altra modalità: Ctrl+F
+  /// dalla pagina porta al Sorgente, che ha la barra di ricerca.
+  requestMode?(mode: ScriptMode): void;
 }
 
 export function mountScriptSurface(context: SurfaceMountContext, options: ScriptSurfaceOptions): EditorSurface {
@@ -124,6 +127,8 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
   let stale = true;
   let paintRun = 0;
   let redraw: ReturnType<typeof setTimeout> | null = null;
+  /// Ctrl+F dalla pagina ha chiesto il Sorgente: la barra si apre appena c'è.
+  let findAsked = false;
 
   const engine = createTextEngine(parent, {
     onChange: (change) => {
@@ -208,6 +213,15 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
     // riquadro segue la prima `.pane-preview` visibile (`pane-bar.ts`).
     page.hidden = next !== "reading";
     draw();
+    if (next !== "source") findAsked = false;
+    else if (findAsked) {
+      findAsked = false;
+      // Dopo il fuoco che l'ospite dà alla superficie appena cambiata
+      // (`setMode` del controller), che toglierebbe il cursore dal campo.
+      queueMicrotask(() => {
+        if (!life.closed && mode === "source") engine.openFind();
+      });
+    }
   }
 
   function later(): void {
@@ -264,7 +278,16 @@ export function mountScriptSurface(context: SurfaceMountContext, options: Script
       if (mode === "reading") page.focus({ preventScroll: true });
       else engine.focus();
     },
-    find: () => mode === "source" && engine.openFind(),
+    // La pagina non ha una barra sua, e la ricerca nella nota non serve:
+    // cerca nell'indice, che di un file senza formato non ha il testo. Il
+    // Sorgente è lo stesso testo, con la barra intera di CodeMirror.
+    find: () => {
+      if (mode === "source") return engine.openFind();
+      if (!options.requestMode) return false;
+      findAsked = true;
+      options.requestMode("source");
+      return true;
+    },
     reveal: ({ span }) => {
       if (mode === "source") engine.revealByteOffset(span.start);
       else revealLine(span.start);
