@@ -285,11 +285,25 @@ class DropError extends Error {}
 /// le copie delle risorse che macOS mette negli archivi.
 const hiddenPart = (part: string): boolean => part.startsWith(".") || part === "__MACOSX";
 
+/// I nomi che una frase dice per intero; gli altri si contano.
+const NAMED_UNREADABLE = 3;
+
 /// Ciò che è caduto sulla finestra, come sorgente da importare. Un file solo
 /// resta com'è; una cartella, o più cose insieme, diventano un archivio ZIP
 /// senza compressione, che poi prende la strada degli archivi (in parti, se
 /// serve): un export di Notion scompattato entra come lo ZIP da cui viene.
+///
+/// Una voce che la webview non legge ferma il rilascio coi suoi nomi, come
+/// sulla lavagna (`droppedFiles`): l'archivio senza di lei entrerebbe senza
+/// dirlo, e chi importa saprebbe del buco solo cercando la nota che manca.
+/// Le voci nascoste non contano: nell'archivio non entrerebbero comunque.
 export async function droppedSource(dropped: Dropped): Promise<File> {
+  const unreadable = (dropped.unreadable ?? []).filter((path) => !path.split("/").some(hiddenPart));
+  if (unreadable.length) {
+    const names = unreadable.slice(0, NAMED_UNREADABLE).map((path) => `«${path}»`).join(", ");
+    const more = unreadable.length - NAMED_UNREADABLE;
+    throw new DropError(more > 0 ? t("import.error.drop_unreadable_many", { names, count: more }) : t("import.error.drop_unreadable", { names }));
+  }
   if (dropped.folders.length === 0 && dropped.files.length === 1) return dropped.files[0]!.file;
   // In ordine di path: la stessa cartella dà sempre lo stesso archivio.
   const files = dropped.files.filter(({ path }) => !path.split("/").some(hiddenPart)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

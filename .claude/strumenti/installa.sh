@@ -29,7 +29,7 @@ for f in "$src"/*.sh "$src"/*.cjs "$src"/*.txt "$src"/*.py; do
 done
 chmod +x "$dest"/*.sh
 # Gli strumenti tolti dal repo, perché una copia vecchia non resti a portata.
-for b in aspetta.sh rilettura.sh; do [ -e "$src/$b" ] || rm -f "$dest/$b"; done
+for b in aspetta.sh rilettura.sh termina.sh; do [ -e "$src/$b" ] || rm -f "$dest/$b"; done
 echo "installati $n file in $dest"
 # Il comando unico `fub`, nella cartella dei comandi dell'utente se è nel PATH.
 bin=$HOME/.local/bin
@@ -49,6 +49,7 @@ FUB_REPO=$repo
 # FUB_CLUSTER=<nome ssh del cluster>
 # FUB_CLUSTER_CLONE=<clone sul cluster, es. ~/fub-cluster/Fub-release>
 # FUB_CLUSTER_CLONE_LEGGERO=<secondo clone per la corsia leggera di cl.sh, es. ~/fub-cluster/Fub-leggero>
+# FUB_CLUSTER_CLONE_LUNGO=<terzo clone per la corsia lunga di cl.sh, es. ~/fub-cluster/Fub-lungo>
 # FUB_CLUSTER_ENV='export CARGO_TARGET_DIR=...'
 # FUB_DEB_DIR='~/Fub-build'
 # FUB_DEB_NOME=<nome fisso del .deb, vuoto = quello della build>

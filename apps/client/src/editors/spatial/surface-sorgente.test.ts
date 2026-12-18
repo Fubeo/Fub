@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeHost, type FakeHost } from "../../host/fake";
 import type { EditorSurface } from "../core/registry";
 import type { EditorChange } from "../core/text-operation";
+import { MAX_EDIT_BYTES } from "./scene/read";
 import { doc } from "./scene/test-support";
 import { mountVectorSurface, type VectorSurface } from "./surface";
 import { LAYER } from "./tools/test-support";
@@ -124,5 +125,26 @@ describe("il testo scritto nel sorgente", () => {
     drawRect();
     expect(changes).toHaveLength(1);
     expect(surface.drawing.history("undo")).toBe(false);
+  });
+});
+
+describe("l'ultima versione buona sotto un testo rotto", () => {
+  it("in Lettura ha le sue misure, non quelle del testo rotto", () => {
+    const { surface } = mount();
+    surface.buffer!.syncDoc(SOURCE.replace('viewBox="0 0 100 100"', 'viewBox="0 0 300 50"').replace("</g>", "<rect </g>"));
+    surface.setMode!("read");
+    const info = parent.querySelector(".vector-read .zoom-info")!.textContent ?? "";
+    expect(info).toContain("100");
+    expect(info).not.toContain("300");
+  });
+
+  it("un testo oltre il limite, buono in testa e rotto più in là, non prende il posto del disegno", () => {
+    const { surface } = mount();
+    const huge = SOURCE.replace("</svg>", `<desc>${"x".repeat(MAX_EDIT_BYTES)}</desc><rect </svg>`);
+    surface.buffer!.syncDoc(huge);
+    expect(parent.querySelector(".draw-surface")).not.toBeNull();
+    expect(parent.querySelector(".vector-notice")?.textContent).toContain("ultima versione buona");
+    surface.buffer!.syncDoc(SOURCE);
+    expect(parent.querySelector(".vector-notice")?.textContent ?? "").not.toContain("ultima versione buona");
   });
 });
