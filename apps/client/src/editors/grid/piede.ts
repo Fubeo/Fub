@@ -1,7 +1,13 @@
-// Il piede del foglio di calcolo: linguette colorate con ombra scorrevole,
+// Il piede del foglio di calcolo: linguette colorate con l'ombra che scivola,
 // «+» per un foglio nuovo, rinomina sul posto e somme della selezione (`PLAN.md` Piano 7 T40).
-// Porting tipato di `xlTabs`/`xlStats`/`.xl-foot` (`PLAN-ui/src/xlsx-edit.js` 50–55, 328–353).
+// Porting tipato di `xlTabs`/`xlTabPlace`/`xlSheetRename`/`xlStats` e di `.xl-foot`
+// (`PLAN-ui/src/xlsx-edit.js` 50–55, 328–353, 397–401; `xlsx-ops.js` 432–450).
 
+import { ofNight } from "../../kit/office-bar/palettes";
+import { animate } from "../../moto/animate";
+import { createGlider } from "../../moto/glider";
+import { motionLevel } from "../../moto/level";
+import { SPRINGS } from "../../moto/spring";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { piedeText } from "./piede-strings";
@@ -16,24 +22,30 @@ export interface FooterTabColor {
   readonly color: string | null;
 }
 
+/// Le somme della selezione, già scritte: le celle piene, quante hanno un
+/// numero, e somma e media nel formato con cui il foglio le mostra.
 export interface FooterSelectionStats {
   readonly count: number;
-  readonly numericCount?: number;
-  readonly sum: number | null;
-  readonly average: number | null;
+  readonly numbers: number;
+  readonly sum: string;
+  readonly average: string;
 }
 
 export interface FooterDeps {
   readonly lifetime?: Lifetime;
   readonly debounceMs?: number;
   readonly readOnly?: () => boolean;
+  /// Se il foglio attivo si può rinominare adesso (di serie: non in sola lettura).
+  readonly canRename?: () => boolean;
   readonly onSelect: (sheetId: string) => void;
   readonly onInsertSheet?: () => void;
-  readonly onRenameSheet?: (sheetId: string, name: string) => Promise<boolean> | boolean | void;
-  readonly onContextMenu?: (sheetId: string, event: MouseEvent) => void;
-  readonly fetchTabColors?: () => Promise<readonly FooterTabColor[]>;
+  /// Vero se il nome è stato preso; falso se il foglio lo rifiuta: il campo
+  /// resta aperto col nome scritto, come nel prototipo.
+  readonly onRenameSheet?: (sheetId: string, name: string) => Promise<boolean> | boolean;
+  /// Rende il fuoco alla griglia (dopo un clic su una linguetta o una rinomina).
+  readonly onDone?: () => void;
+  readonly fetchTabColors?: () => Promise<readonly FooterTabColor[] | null>;
   readonly fetchSelectionStats?: () => Promise<FooterSelectionStats | null>;
-  readonly formatStatNumber?: (value: number) => string;
 }
 
 export interface FooterController {
@@ -42,13 +54,52 @@ export interface FooterController {
   refreshTabColors(): void;
   notifySelection(multiCell: boolean): void;
   setReadOnly(readOnly: boolean): void;
+  relabel(): void;
   destroy(): void;
 }
 
-function defaultFormatNumber(value: number): string {
-  return Number.isInteger(value)
-    ? value.toLocaleString("it-IT")
-    : value.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+type Json = Record<string, unknown>;
+
+const asJson = (value: unknown): Json | null => (value && typeof value === "object" ? (value as Json) : null);
+const asNumber = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+
+/// Un numero come `xlNum` del prototipo: intero senza decimali, altrimenti due,
+/// con le migliaia separate.
+export function footerNumber(value: number, locale: string): string {
+  const digits = Number.isInteger(value) ? 0 : 2;
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: true }).format(value);
+}
+
+/// Le somme del piede dalla risposta di `fub.cellSide`: soltanto per un
+/// intervallo contato per intero (`partial` non dice il totale vero). La somma
+/// e la media scritte dal provider nel formato della cella attiva (valuta,
+/// percentuale) vincono su quelle scritte qui.
+export function footerStats(json: unknown, locale: string): FooterSelectionStats | null {
+  const side = asJson(json);
+  if (!side || side.kind !== "range" || side.partial === true) return null;
+  const count = asNumber(side.filled);
+  if (count <= 0) return null;
+  const stats = asJson(side.stats);
+  const numbers = asNumber(stats?.numbers);
+  const formatted = asJson(stats?.formatted);
+  const say = (key: "sum" | "average"): string => {
+    const shown = formatted?.[key];
+    return typeof shown === "string" && shown !== "" ? shown : footerNumber(asNumber(stats?.[key]), locale);
+  };
+  return numbers > 0 ? { count, numbers, sum: say("sum"), average: say("average") } : { count, numbers: 0, sum: "", average: "" };
+}
+
+/// I colori delle linguette dalla risposta di `fub.sheetTabs`.
+export function footerTabColors(json: unknown): FooterTabColor[] | null {
+  const sheets = asJson(json)?.sheets;
+  if (!Array.isArray(sheets)) return null;
+  const out: FooterTabColor[] = [];
+  for (const item of sheets) {
+    const sheet = asJson(item);
+    if (!sheet || typeof sheet.id !== "string") continue;
+    out.push({ id: sheet.id, color: typeof sheet.color === "string" && sheet.color !== "" ? sheet.color : null });
+  }
+  return out;
 }
 
 export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterController {
@@ -61,7 +112,6 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
   const tabsEl = doc.createElement("div");
   tabsEl.className = "xl-sheets";
   tabsEl.setAttribute("role", "tablist");
-  tabsEl.setAttribute("aria-label", piedeText("sheets"));
 
   const thumbEl = doc.createElement("i");
   thumbEl.className = "xl-sthumb";
@@ -72,8 +122,6 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
   addBtn.type = "button";
   addBtn.className = "gb xl-add";
   addBtn.dataset.add = "";
-  addBtn.setAttribute("aria-label", piedeText("insertSheet"));
-  addBtn.dataset.tip = piedeText("insertSheet");
   const plusIcon = iconEl("plus");
   if (plusIcon) addBtn.append(plusIcon);
   else addBtn.textContent = "+";
@@ -84,6 +132,10 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
 
   host.replaceChildren(tabsEl, addBtn, statsEl);
 
+  // L'ombra della linguetta attiva scivola con la molla `snap`, come
+  // `x.tabSlide(…, 'snap')` del prototipo.
+  const glider = createGlider(tabsEl, thumbEl, { spring: SPRINGS.snap, lifetime: life });
+
   let sheets: readonly FooterSheet[] = [];
   let activeId = "";
   let readOnly = deps.readOnly ? deps.readOnly() : false;
@@ -91,93 +143,55 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
   let colorGen = 0;
   let statsGen = 0;
   let statsTimer: ReturnType<typeof setTimeout> | null = null;
+  let statsShown = "";
+  let lastStats: FooterSelectionStats | null = null;
   let editingId: string | null = null;
+
+  const relabel = () => {
+    tabsEl.setAttribute("aria-label", piedeText("sheets"));
+    addBtn.setAttribute("aria-label", piedeText("insertSheet"));
+    addBtn.dataset.tip = piedeText("insertSheet");
+    statsShown = "";
+  };
+  relabel();
 
   const syncAddButton = () => {
     addBtn.hidden = readOnly || !deps.onInsertSheet;
   };
   syncAddButton();
 
-  const placeThumb = () => {
-    const btn = tabsEl.querySelector<HTMLButtonElement>(`.xl-st[aria-selected="true"]`);
-    if (!btn) {
-      thumbEl.style.setProperty("opacity", "0");
-      return;
-    }
-    thumbEl.style.setProperty("opacity", "1");
-    thumbEl.style.setProperty("width", `${btn.offsetWidth}px`);
-    thumbEl.style.setProperty("transform", `translateX(${btn.offsetLeft}px)`);
-    if (typeof btn.scrollIntoView === "function") {
-      btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const tabOf = (sheetId: string) =>
+    tabsEl.querySelector<HTMLButtonElement>(`.xl-st[data-sheet-id="${CSS.escape(sheetId)}"]`);
+
+  const placeThumb = (glide: boolean) => {
+    const btn = tabOf(activeId);
+    glider.to(btn, { instant: !glide });
+    if (btn && typeof btn.scrollIntoView === "function") btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
+  const paintDot = (dot: HTMLElement, color: string | null) => {
+    if (color) {
+      dot.style.setProperty("--c", color);
+      dot.style.setProperty("--cn", ofNight(color));
+    } else {
+      // `.xl-dot[style]` si accende con un attributo anche vuoto: va tolto.
+      dot.removeAttribute("style");
     }
   };
 
   const applyColorsToDom = () => {
     for (const btn of tabsEl.querySelectorAll<HTMLButtonElement>(".xl-st")) {
-      const id = btn.dataset.sheetId ?? "";
       const dot = btn.querySelector<HTMLElement>(".xl-dot");
-      if (!dot) continue;
-      const color = tabColors.get(id) ?? null;
-      if (color) {
-        dot.style.setProperty("--c", color);
-        dot.dataset.colored = "1";
-      } else {
-        dot.style.removeProperty("--c");
-        delete dot.dataset.colored;
-      }
+      if (dot) paintDot(dot, tabColors.get(btn.dataset.sheetId ?? "") ?? null);
     }
   };
 
-  const cancelRename = () => {
-    if (!editingId) return;
-    editingId = null;
-    renderTabs();
-  };
-
-  const startRename = (sheetId: string) => {
-    if (readOnly || !deps.onRenameSheet) return;
-    const sheet = sheets.find((s) => s.id === sheetId);
-    const btn = tabsEl.querySelector<HTMLButtonElement>(`.xl-st[data-sheet-id="${CSS.escape(sheetId)}"]`);
-    if (!sheet || !btn) return;
-    editingId = sheetId;
-    btn.classList.add("editing");
-    const span = btn.querySelector("span");
-    if (!span) return;
-    const input = doc.createElement("input");
-    input.type = "text";
-    input.value = sheet.name;
-    input.setAttribute("aria-label", piedeText("renameSheet"));
-    span.replaceWith(input);
-    input.focus();
-    input.select();
-
-    let settled = false;
-    const finish = (commit: boolean) => {
-      if (settled) return;
-      settled = true;
-      const next = input.value.trim();
-      editingId = null;
-      if (commit && next.length > 0 && next !== sheet.name) {
-        void Promise.resolve(deps.onRenameSheet?.(sheetId, next)).finally(() => {
-          if (!life.closed) renderTabs();
-        });
-      } else {
-        renderTabs();
-      }
-    };
-
-    input.addEventListener("keydown", (ev) => {
-      ev.stopPropagation();
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        finish(true);
-      } else if (ev.key === "Escape") {
-        ev.preventDefault();
-        finish(false);
-        btn.focus();
-      }
-    });
-    input.addEventListener("blur", () => finish(true));
+  const markSelected = () => {
+    for (const btn of tabsEl.querySelectorAll<HTMLButtonElement>(".xl-st")) {
+      const on = btn.dataset.sheetId === activeId;
+      btn.setAttribute("aria-selected", String(on));
+      btn.tabIndex = on ? 0 : -1;
+    }
   };
 
   const renderTabs = () => {
@@ -187,50 +201,123 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       btn.type = "button";
       btn.className = "xl-st";
       btn.setAttribute("role", "tab");
-      const selected = s.id === activeId;
-      btn.setAttribute("aria-selected", String(selected));
-      btn.tabIndex = selected ? 0 : -1;
       btn.dataset.sheetId = s.id;
       btn.dataset.tip = s.name;
-      btn.title = s.name;
-
       const dot = doc.createElement("i");
       dot.className = "xl-dot";
-      const color = tabColors.get(s.id) ?? null;
-      if (color) {
-        dot.style.setProperty("--c", color);
-        dot.dataset.colored = "1";
-      }
-
+      paintDot(dot, tabColors.get(s.id) ?? null);
       const label = doc.createElement("span");
       label.textContent = s.name;
       btn.append(dot, label);
       buttons.push(btn);
     }
     tabsEl.replaceChildren(thumbEl, ...buttons);
-    placeThumb();
+    markSelected();
+    placeThumb(false);
+  };
+
+  const canRename = () => !readOnly && Boolean(deps.onRenameSheet) && (deps.canRename ? deps.canRename() : true);
+
+  const startRename = (sheetId: string) => {
+    if (editingId || !canRename()) return;
+    const sheet = sheets.find((s) => s.id === sheetId);
+    const btn = tabOf(sheetId);
+    const span = btn?.querySelector("span");
+    if (!sheet || !btn || !span) return;
+    editingId = sheetId;
+    const input = doc.createElement("input");
+    input.type = "text";
+    input.value = sheet.name;
+    input.spellcheck = false;
+    input.setAttribute("aria-label", piedeText("sheetName"));
+    input.style.width = `${Math.max(48, span.offsetWidth + 14)}px`;
+    btn.classList.add("editing");
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+    placeThumb(false);
+
+    let over = false;
+    let asking = false;
+    const close = () => {
+      over = true;
+      editingId = null;
+      if (life.closed) return;
+      renderTabs();
+      deps.onDone?.();
+    };
+    const end = (save: boolean) => {
+      if (over || asking) return;
+      const name = input.value.trim();
+      if (!save || name === sheet.name) {
+        close();
+        return;
+      }
+      asking = true;
+      void Promise.resolve(name ? deps.onRenameSheet?.(sheetId, name) : false).then(
+        (taken) => {
+          asking = false;
+          if (life.closed || over) return;
+          if (taken) {
+            close();
+            return;
+          }
+          // Il nome non va: la linguetta scuote la testa e il campo resta.
+          if (motionLevel() !== "reduced") {
+            btn.animate?.([{ translate: "0" }, { translate: "-3px" }, { translate: "3px" }, { translate: "0" }], 180);
+          }
+          if (input.isConnected) input.focus();
+        },
+        () => {
+          asking = false;
+          if (!life.closed && !over) close();
+        },
+      );
+    };
+
+    input.addEventListener("keydown", (ev) => {
+      ev.stopPropagation();
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        end(true);
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        end(false);
+      }
+    });
+    input.addEventListener("input", () => {
+      input.style.width = `${Math.max(48, input.value.length * 7.4 + 18)}px`;
+      placeThumb(false);
+    });
+    input.addEventListener("blur", () => end(true));
+    input.addEventListener("click", (ev) => ev.stopPropagation());
+    input.addEventListener("dblclick", (ev) => ev.stopPropagation());
   };
 
   const renderStats = (stats: FooterSelectionStats | null) => {
-    statsEl.replaceChildren();
-    if (!stats || stats.count <= 0) return;
-    const fmt = deps.formatStatNumber ?? defaultFormatNumber;
-    const addStat = (label: string, val: string) => {
-      const span = doc.createElement("span");
-      span.textContent = `${label} `;
-      const bold = doc.createElement("b");
-      bold.textContent = val;
-      span.append(bold);
-      statsEl.append(span);
-    };
-    const numericCount = stats.numericCount ?? (stats.sum !== null && stats.average !== null ? stats.count : 0);
-    if (numericCount > 1 && stats.average !== null && stats.sum !== null) {
-      addStat(piedeText("average"), fmt(stats.average));
-      addStat(piedeText("count"), String(stats.count));
-      addStat(piedeText("sum"), fmt(stats.sum));
-    } else {
-      addStat(piedeText("count"), String(stats.count));
+    lastStats = stats;
+    const parts: [string, string][] = [];
+    if (stats && stats.count > 0) {
+      if (stats.numbers > 1) {
+        parts.push([piedeText("average"), stats.average], [piedeText("count"), String(stats.count)], [piedeText("sum"), stats.sum]);
+      } else {
+        parts.push([piedeText("count"), String(stats.count)]);
+      }
     }
+    // Come `x.stats.dataset.t` del prototipo: lo stesso testo non si riscrive,
+    // e la regione viva non lo ridice.
+    const key = JSON.stringify(parts);
+    if (key === statsShown) return;
+    statsShown = key;
+    statsEl.replaceChildren(
+      ...parts.map(([label, value]) => {
+        const span = doc.createElement("span");
+        const bold = doc.createElement("b");
+        bold.textContent = value;
+        span.append(`${label} `, bold);
+        return span;
+      }),
+    );
   };
 
   const clearStatsTimer = () => {
@@ -240,14 +327,20 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     }
   };
 
+  const choose = (id: string, glide: boolean) => {
+    if (id === activeId) return;
+    activeId = id;
+    markSelected();
+    placeThumb(glide);
+    deps.onSelect(id);
+  };
+
   life.listen(tabsEl, "click", (ev) => {
-    if (editingId) return;
     const btn = ev.target instanceof Element ? ev.target.closest<HTMLButtonElement>(".xl-st") : null;
     const id = btn?.dataset.sheetId;
-    if (!id || id === activeId) return;
-    activeId = id;
-    renderTabs();
-    deps.onSelect(id);
+    if (!id || btn.classList.contains("editing")) return;
+    choose(id, true);
+    deps.onDone?.();
   });
 
   life.listen(tabsEl, "dblclick", (ev) => {
@@ -256,39 +349,26 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     if (id) startRename(id);
   });
 
-  life.listen(tabsEl, "contextmenu", (ev) => {
-    const me = ev as MouseEvent;
-    const btn = me.target instanceof Element ? me.target.closest<HTMLButtonElement>(".xl-st") : null;
-    const id = btn?.dataset.sheetId;
-    if (id && deps.onContextMenu) {
-      me.preventDefault();
-      deps.onContextMenu(id, me);
-    }
-  });
-
   life.listen(tabsEl, "keydown", (ev) => {
-    if (editingId) return;
     const ke = ev as KeyboardEvent;
+    if (editingId || (ke.target instanceof Element && ke.target.closest("input"))) return;
     const idx = sheets.findIndex((s) => s.id === activeId);
     if (idx < 0) return;
     let nextIdx = -1;
-    if (ke.key === "ArrowRight") nextIdx = (idx + 1) % sheets.length;
-    else if (ke.key === "ArrowLeft") nextIdx = (idx - 1 + sheets.length) % sheets.length;
+    if (ke.key === "ArrowRight") nextIdx = Math.min(idx + 1, sheets.length - 1);
+    else if (ke.key === "ArrowLeft") nextIdx = Math.max(idx - 1, 0);
     else if (ke.key === "Home") nextIdx = 0;
     else if (ke.key === "End") nextIdx = sheets.length - 1;
     else if (ke.key === "F2") {
       ke.preventDefault();
       startRename(activeId);
       return;
-    }
-    if (nextIdx >= 0 && nextIdx !== idx) {
-      ke.preventDefault();
-      const target = sheets[nextIdx]!;
-      activeId = target.id;
-      renderTabs();
-      tabsEl.querySelector<HTMLButtonElement>(`.xl-st[data-sheet-id="${CSS.escape(target.id)}"]`)?.focus();
-      deps.onSelect(target.id);
-    }
+    } else return;
+    ke.preventDefault();
+    ke.stopPropagation();
+    const target = sheets[nextIdx]!;
+    choose(target.id, true);
+    tabOf(target.id)?.focus();
   });
 
   life.listen(addBtn, "click", () => {
@@ -299,17 +379,17 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     clearStatsTimer();
     colorGen += 1;
     statsGen += 1;
-    cancelRename();
+    editingId = null;
     host.classList.remove("xl-foot");
     host.replaceChildren();
   });
 
   const refreshTabColors = () => {
-    if (!deps.fetchTabColors) return;
+    if (!deps.fetchTabColors || life.closed) return;
     const gen = ++colorGen;
     void deps.fetchTabColors().then(
       (list) => {
-        if (life.closed || gen !== colorGen) return;
+        if (life.closed || gen !== colorGen || !list) return;
         tabColors.clear();
         for (const item of list) tabColors.set(item.id, item.color);
         applyColorsToDom();
@@ -319,44 +399,54 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
   };
 
   const notifySelection = (multiCell: boolean) => {
+    if (life.closed) return;
     clearStatsTimer();
     const gen = ++statsGen;
     if (!multiCell || !deps.fetchSelectionStats) {
       renderStats(null);
       return;
     }
-    const wait = deps.debounceMs ?? 200;
     statsTimer = setTimeout(() => {
       statsTimer = null;
       void deps.fetchSelectionStats!().then(
         (stats) => {
-          if (life.closed || gen !== statsGen) return;
-          renderStats(stats);
+          if (!life.closed && gen === statsGen) renderStats(stats);
         },
         () => {
-          if (life.closed || gen !== statsGen) return;
-          renderStats(null);
+          if (!life.closed && gen === statsGen) renderStats(null);
         },
       );
-    }, wait);
+    }, deps.debounceMs ?? 200);
   };
 
   return {
     setSheets(nextSheets, nextActiveId) {
+      const before = new Set(sheets.map((s) => s.id));
+      const added = sheets.length > 0 && !before.has(nextActiveId);
       sheets = nextSheets;
       activeId = nextActiveId;
+      if (editingId && !nextSheets.some((s) => s.id === editingId)) editingId = null;
+      if (editingId) return;
       renderTabs();
+      // Il foglio appena inserito entra con la molla `soft`, come in `xlSheetAdd`.
+      const fresh = added ? tabOf(nextActiveId) : null;
+      if (fresh) animate(fresh, { from: { opacity: 0, scale: 0.8 }, spring: "soft" });
     },
     select(nextActiveId) {
       if (activeId === nextActiveId) return;
       activeId = nextActiveId;
-      renderTabs();
+      markSelected();
+      placeThumb(true);
     },
     refreshTabColors,
     notifySelection,
     setReadOnly(ro) {
       readOnly = ro;
       syncAddButton();
+    },
+    relabel() {
+      relabel();
+      renderStats(lastStats);
     },
     destroy() {
       life.close();
