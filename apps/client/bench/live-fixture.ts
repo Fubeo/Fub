@@ -80,13 +80,9 @@ const EMBED_JUMP_NOTE = [
   ...embedJumpProse(49, 24),
 ].join("\n");
 
-/// La scheda di documento (T44): il verbale in ODT del banco, con la
-/// proiezione vera di `fub-format-rich` (`tests/ts_bench.rs`), incorporato da
-/// solo nel paragrafo; e un documento lungo, di cento pagine, che la scheda
-/// tronca con «Apri».
-// Le miniature dei documenti (T23, `?documenti=wordcraft`): tre documenti del
-// corpus del banco (`fake-ipc-banco-documenti.ts`, che li serve con
-// `?documento=`), uno rotto, ciascuno nella sua scheda.
+/// Le miniature dei documenti (T23, `?documenti=wordcraft`): tre documenti del
+/// corpus del banco (`fake-ipc-banco-documenti.ts`, che li serve con
+/// `?documento=`), uno rotto, ciascuno nella sua scheda.
 export const DOCUMENT_THUMBS = ["Lettera di prestito.docx", "Verbale di consegna.odt", "Preventivo allestimento.docx"].map((name) => `Documenti/${name}`);
 // Affiancati in tre colonne, perché si vedano tutti e tre nella finestra.
 const DOCUMENT_THUMBS_NOTE = [
@@ -99,6 +95,11 @@ const DOCUMENT_THUMBS_NOTE = [
   "",
   "Da rimandare al prestatore entro venerdì.",
 ].join("\n");
+
+/// La scheda di documento (T44): il verbale in ODT del banco, con la
+/// proiezione vera di `fub-format-rich` (`tests/ts_bench.rs`), incorporato da
+/// solo nel paragrafo; e un documento lungo, di cento pagine, che la scheda
+/// tronca con «Apri».
 export const DOCUMENT_CARD_FILE = "Riunioni/Verbale.odt";
 export const DOCUMENT_CARD_LONG = "Riunioni/Relazione annuale.docx";
 const DOCUMENT_CARD_NOTE = [

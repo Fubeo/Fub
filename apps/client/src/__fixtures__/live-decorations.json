@@ -830,6 +830,17 @@
   "fine/elemento/1-11": "06eeabea781e567f",
   "fine/mai/1-11": "06eeabea781e567f"
  },
+ "live/schede-documenti": {
+  "zero/riga/1-15": "052dec0a60d209e1",
+  "zero/elemento/1-15": "052dec0a60d209e1",
+  "zero/mai/1-15": "d6a3656f812bf86e",
+  "terzo/riga/1-15": "07b4667692e108b5",
+  "terzo/elemento/1-15": "001c96300b10c0f3",
+  "terzo/mai/1-15": "d6a3656f812bf86e",
+  "fine/riga/1-15": "d6a3656f812bf86e",
+  "fine/elemento/1-15": "d6a3656f812bf86e",
+  "fine/mai/1-15": "d6a3656f812bf86e"
+ },
  "live/schede-misura": {
   "zero/riga/1-20": "e4584810f9489b59",
   "zero/elemento/1-20": "e4584810f9489b59",
