@@ -3,7 +3,7 @@
 // Porting tipato di `xlTabs`/`xlTabPlace`/`xlSheetRename`/`xlStats` e di `.xl-foot`
 // (`PLAN-ui/src/xlsx-edit.js` 50–55, 328–353, 397–401; `xlsx-ops.js` 432–450).
 
-import { ofNight } from "../../kit/office-bar";
+import { ofNight } from "../../kit/office-bar/palettes";
 import { animate } from "../../moto/animate";
 import { createGlider } from "../../moto/glider";
 import { motionLevel } from "../../moto/level";
