@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
+import { resolvedLanguage } from "../../../i18n/strings";
 import { renderCommentThread, renderDocCommentsPanel } from "./comments";
 import { renderDocPropertiesPanel } from "./properties";
 import { renderRevisionsPanel, type DocRevisionItem } from "./revisions";
@@ -107,21 +108,83 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     const ta = thread.querySelector<HTMLTextAreaElement>("textarea")!;
     ta.value = "Grazie";
     ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    expect(onReply).toHaveBeenCalledWith("c1", "Grazie");
+    expect(onReply).toHaveBeenCalledWith("c1", "Grazie", null);
 
     renderDocPropertiesPanel(host, {
       title: "Relazione",
       author: "",
+      lastModifiedBy: "Bruno",
+      created: "",
+      modified: "3 dic 2026, 10:00",
       pages: 3,
-      words: 512,
-      chars: 2890,
-      paper: "A4 verticale",
-      margins: "Normali",
+      words: 1512,
+      paragraphs: 40,
       revisions: 2,
       comments: 1,
-      inkStrokes: 4,
-      folder: "Documenti",
     });
-    expect(host.querySelectorAll(".tree-row")).toHaveLength(11);
+    const rows = [...host.querySelectorAll(".tree-row")].map((row) => row.querySelector(".row-count")!.textContent);
+    // Senza autore il file è anonimo; una data che manca è un trattino.
+    expect(rows).toContain("Anonimo");
+    expect(rows.filter((value) => value === "—")).toHaveLength(1);
+    expect(rows).toContain(new Intl.NumberFormat(resolvedLanguage()).format(1512));
+    expect(host.querySelectorAll(".tree-row")).toHaveLength(10);
+  });
+
+  it("senza il testo commentato il filo non mostra la citazione vuota, e chiede il nome a chi non ne ha uno", () => {
+    const item = { id: "c2", quote: "", author: "Marco", when: "ieri", text: "Rivedere", replies: [], done: false };
+    const host = document.createElement("div");
+    renderDocCommentsPanel(host, { items: [item], activeId: null, onSelect: vi.fn(), onToggleDone: vi.fn(), onDelete: vi.fn() });
+    expect(host.querySelector("q")).toBeNull();
+
+    const onReply = vi.fn();
+    const thread = renderCommentThread(document, { comment: item, askName: true, onReply, onToggleDone: vi.fn(), onDelete: vi.fn() });
+    expect(thread.querySelector("q")).toBeNull();
+    const name = thread.querySelector<HTMLInputElement>('input[data-x="name"]')!;
+    expect(name.closest("label")?.textContent).toBeTruthy();
+    name.value = "Anna Bianchi";
+    const ta = thread.querySelector<HTMLTextAreaElement>("textarea")!;
+    ta.value = "Va bene";
+    thread.querySelector<HTMLButtonElement>('[data-x="re"]')!.click();
+    expect(onReply).toHaveBeenCalledWith("c2", "Va bene", "Anna Bianchi");
+    expect(ta.value).toBe("");
+  });
+  it("Invio su un pulsante dentro una scheda è il clic del pulsante, non la scelta della scheda", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const onSelect = vi.fn();
+    renderRevisionsPanel(host, {
+      tracking: true,
+      items: [{ id: "r1", kind: "ins", author: "Elena", when: "oggi", text: "nuovo" }],
+      pageSize: 50,
+      onToggleTrack: vi.fn(),
+      onSelect,
+      onAccept: vi.fn(),
+      onReject: vi.fn(),
+      onAcceptAll: vi.fn(),
+      onRejectAll: vi.fn(),
+    });
+    renderDocCommentsPanel(host.appendChild(document.createElement("div")), {
+      items: [{ id: "c1", quote: "", author: "Marco", when: "ieri", text: "Nota", replies: [], done: false }],
+      activeId: null,
+      onSelect,
+      onToggleDone: vi.fn(),
+      onDelete: vi.fn(),
+    });
+    for (const sel of ['[data-dx-acc="r1"]', '[data-dx-rej="r1"]', '[data-dx-done="c1"]', '[data-dx-drop="c1"]']) {
+      const button = host.querySelector<HTMLButtonElement>(sel)!;
+      for (const key of ["Enter", " "]) {
+        const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        button.dispatchEvent(ev);
+        // Il browser fa il clic del pulsante solo se nessuno ha fermato il tasto.
+        expect(ev.defaultPrevented, `${sel} ${key}`).toBe(false);
+      }
+    }
+    expect(onSelect).not.toHaveBeenCalled();
+    const card = host.querySelector<HTMLDivElement>('[data-dx-rev="r1"]')!;
+    const ev = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    card.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(onSelect).toHaveBeenCalledWith("r1");
+    host.remove();
   });
 });

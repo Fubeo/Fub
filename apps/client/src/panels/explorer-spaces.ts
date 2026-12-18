@@ -97,6 +97,11 @@ export function chooseIcon(at: MouseEvent, path: string): void {
 interface SpaceWellHandle {
   readonly well: HTMLElement;
   readonly glider: Glider;
+  /// Lo spazio su cui va la pastiglia: l'ultimo dato al cursore, o quello che
+  /// la prima posa (`frame`) metterà.
+  shown: HTMLButtonElement | null;
+  /// La richiesta di fotogramma della prima posa, 0 quando è fatta.
+  frame: number;
   readonly lifetime: Lifetime;
   readonly signature: string;
   readonly buttons: Map<string | null, HTMLButtonElement>;
@@ -120,7 +125,14 @@ export function renderSpaceStrip(): void {
       button.setAttribute("aria-pressed", String(pressed));
       if (pressed) active = button;
     }
-    spaceWell.glider.to(active, { instant: false });
+    // Lo stesso spazio di prima non muove la pastiglia: chiederglielo
+    // costerebbe una lettura del layout a ogni disegno dell'esploratore solo
+    // per scoprire che resta dov'è (se il binario cambia misura, il cursore si
+    // rimette da sé). Prima della prima posa decide lei, al fotogramma.
+    if (active !== spaceWell.shown) {
+      spaceWell.shown = active;
+      if (spaceWell.frame === 0) spaceWell.glider.to(active, { instant: false });
+    }
     return;
   }
 
@@ -197,9 +209,28 @@ export function renderSpaceStrip(): void {
   });
   const glider = createGlider(well, thumb, { lifetime });
   lifetime.add(() => glider.dispose());
-  const active = buttons.get(state.activeSpace) ?? home;
-  glider.to(active, { instant: true });
-  spaceWell = { well, glider, lifetime, signature, buttons };
+  const handle: SpaceWellHandle = { well, glider, lifetime, signature, buttons, shown: buttons.get(state.activeSpace) ?? home, frame: 0 };
+  spaceWell = handle;
+  // La prima posa non misura subito: la striscia nasce mentre l'avvio
+  // costruisce ancora la pagina, e leggerne il layout qui costringerebbe il
+  // browser a ricalcolarla tutta per buttarla col nodo dopo (circa 25 ms a
+  // CPU 4×, come le schede del margine in `ui/margin/tabs.ts`). Al fotogramma
+  // dopo il layout serve comunque, e la pastiglia è già lì quando si disegna.
+  // Senza fotogrammi (test senza `requestAnimationFrame`) si posa subito.
+  const place = (): void => {
+    handle.frame = 0;
+    glider.to(handle.shown, { instant: true });
+  };
+  const view = well.ownerDocument.defaultView;
+  if (view && typeof view.requestAnimationFrame === "function") {
+    handle.frame = view.requestAnimationFrame(place);
+    lifetime.add(() => {
+      if (handle.frame !== 0) view.cancelAnimationFrame(handle.frame);
+      handle.frame = 0;
+    });
+  } else {
+    place();
+  }
 
 }
 

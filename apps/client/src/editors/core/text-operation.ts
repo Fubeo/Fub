@@ -132,31 +132,54 @@ export function invertOperation(operation: TextOperation): TextOperation {
   };
 }
 
-/** Units compared at once while looking for common ends: the engine compares equal blocks natively. */
+/** The smallest block compared at once while looking for common ends: below it, unit by unit. */
 const COMMON_BLOCK = 1024;
 
 /**
  * The lengths of the common prefix and of the common suffix of `a` and `b`, in UTF-16 units. The suffix never
- * overlaps the prefix. Whole blocks first, then unit by unit: two texts of millions of units that differ in one
- * place cost a few thousand native comparisons, not millions of steps.
+ * overlaps the prefix. Blocks that double while they are equal, then halve around the first difference, then unit by
+ * unit: two texts of millions of units that differ in one place cost a few dozen native comparisons. With blocks of
+ * a fixed size a drawing of 50 000 elements (5 MB of text) paid thousands of them at every stroke.
  */
 export function commonEnds(a: string, b: string): [prefix: number, suffix: number] {
   const minimum = Math.min(a.length, b.length);
-  let prefix = 0;
-  while (prefix + COMMON_BLOCK <= minimum && a.slice(prefix, prefix + COMMON_BLOCK) === b.slice(prefix, prefix + COMMON_BLOCK)) {
-    prefix += COMMON_BLOCK;
-  }
-  while (prefix < minimum && a.charCodeAt(prefix) === b.charCodeAt(prefix)) prefix += 1;
-  const room = minimum - prefix;
-  let suffix = 0;
-  while (
-    suffix + COMMON_BLOCK <= room &&
-    a.slice(a.length - suffix - COMMON_BLOCK, a.length - suffix) === b.slice(b.length - suffix - COMMON_BLOCK, b.length - suffix)
-  ) {
-    suffix += COMMON_BLOCK;
-  }
-  while (suffix < room && a.charCodeAt(a.length - 1 - suffix) === b.charCodeAt(b.length - 1 - suffix)) suffix += 1;
+  const prefix = commonRun(
+    minimum,
+    (from, to) => a.slice(from, to) === b.slice(from, to),
+    (at) => a.charCodeAt(at) === b.charCodeAt(at),
+  );
+  const suffix = commonRun(
+    minimum - prefix,
+    (from, to) => a.slice(a.length - to, a.length - from) === b.slice(b.length - to, b.length - from),
+    (at) => a.charCodeAt(a.length - 1 - at) === b.charCodeAt(b.length - 1 - at),
+  );
   return [prefix, suffix];
+}
+
+/**
+ * How many units, up to `limit`, are equal from the start, counting with `same(from, to)` (the units in
+ * `[from, to)` are equal) and `sameAt(at)` (the unit `at` is).
+ */
+function commonRun(limit: number, same: (from: number, to: number) => boolean, sameAt: (at: number) => boolean): number {
+  let done = 0;
+  let size = Math.min(COMMON_BLOCK, limit);
+  // Up: blocks that double while they are equal.
+  while (size > 0 && same(done, done + size)) {
+    done += size;
+    size = Math.min(size * 2, limit - done);
+  }
+  // Down: the first difference lies in `[done, done + size)`; halve around it.
+  while (size > COMMON_BLOCK) {
+    const half = size >> 1;
+    if (same(done, done + half)) {
+      done += half;
+      size -= half;
+    } else {
+      size = half;
+    }
+  }
+  while (done < limit && sameAt(done)) done += 1;
+  return done;
 }
 
 /** A single prefix/suffix patch for a full-text synchronization. */
