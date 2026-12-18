@@ -1,0 +1,8 @@
+// La shell: i documenti nell'editor nuovo (piano `piano/cornice-office`, dal
+// T21). Le scene stanno in `scene/documenti/<area>.mjs`, una per area della
+// mappa `conformita/mappa-documenti.mjs`; ciascuna nasce col lavoro che porta
+// i pezzi della sua area. Un pezzo di `bench/scene.mjs`, che le monta in
+// `SCENE` dopo `S_FOGLIO`.
+import { SCENE as lettera } from "./documenti/lettera.mjs";
+
+export const S_DOCUMENTI = [...lettera];

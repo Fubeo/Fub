@@ -369,7 +369,7 @@ appena qualcuno inserisce un item nel mezzo.
   gli altri scenari insieme. Non gira su una PR in bozza, né su una pronta che non tocca
   ciò che finisce nell'app (`webview` del job `cosa cambia`).
 - La cache Rust salva solo da `main` (budget di 10 GB); gli altri job leggono
-  la test cache di Linux (`shared-key: test`) senza risalvarla.
+  la test cache di Linux (`shared-key: test`) senza risalvarla. Il motore dei documenti si compila una volta, in `invarianti`, e ha una cache sua ([le scene dei documenti](../architecture/documenti-nel-client.md#le-scene-del-banco)).
 - Il job supply chain scrive la SBOM Rust con `.github/scripts/sbom.mjs`, da
   `cargo metadata`, e fallisce se non corrisponde a `Cargo.lock`.
 - `motori-provenienza.yml` riscarica ogni copia di `vendor/` ogni settimana e

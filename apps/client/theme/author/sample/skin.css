@@ -14863,6 +14863,8 @@ textarea.of-in {
   top: calc(var(--t) * var(--u));
   height: calc(var(--h) * var(--u));
   border-radius: 2px;
+  /* Taglia le tessere del pittore sui suoi angoli: vedi `.dx-tile` qui sotto. */
+  overflow: hidden;
   background: var(--paper, #fff);
   box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgb(0 0 0 / 4%), 0 8px 22px -12px rgb(0 0 0 / 16%);
   transition: background 180ms var(--ease);
@@ -14882,7 +14884,9 @@ textarea.of-in {
 }
 
 /* Le tessere del pittore (`paint/tiles.ts`) al posto della tela sola del
-   prototipo: si toccano, quindi niente angoli tondi fra l'una e l'altra. */
+   prototipo: si toccano, quindi niente angoli tondi fra l'una e l'altra. Gli
+   angoli da 2px della tela li dà la carta, che taglia le tessere
+   (`overflow: hidden`): l'aspetto è quello del prototipo. */
 .dx-paper > .dx-tile {
   border-radius: 0;
 }
@@ -28968,6 +28972,19 @@ button.draw-banda-b:hover {
     padding-right: 20px;
     padding-left: 40px;
   }
+}
+/* Un foglio stretto in una finestra larga (due affiancati) cede margine come
+   la Lettura di una nota (`document.css`): le soglie del foglio, non della
+   finestra, scritte da `ui/width-steps.ts`. */
+.pane-editor:where([data-sotto~="560px"]) > .script-page {
+  padding-top: var(--space-8);
+  padding-right: 20px;
+  padding-bottom: var(--space-10);
+  padding-left: 40px;
+}
+.pane-editor:where([data-sotto~="480px"]) > .script-page {
+  padding-right: 18px;
+  padding-left: 18px;
 }
 .script-file {
   margin: 0;

@@ -17,16 +17,25 @@
 //
 // Uso:
 //   node .github/scripts/check-docx-wasm.mjs
+//   node .github/scripts/check-docx-wasm.mjs --salva=<cartella>
+//   node .github/scripts/check-docx-wasm.mjs --chiave
+// Con `--salva` il modulo appena compilato e la sua impronta restano nella
+// cartella (dalla radice del repository), prima delle prove: la CI la mette
+// nella cache da cui i job dei banchi la leggono (`FUB_PRECOMPILED_WASM`),
+// che così non compilano il motore. `--chiave` stampa soltanto la chiave di
+// quella cache, senza compilare: la versione di `rustc` e l'impronta dei
+// sorgenti del motore.
 // Serve `cargo` con il bersaglio `wasm32-unknown-unknown`. La radice è quella
 // del repository, da qualsiasi cartella parta. Exit code 1 se il
 // modulo non si fa, importa qualcosa, non esporta una funzione del ponte,
 // supera il tetto o sbaglia il giro di prova.
 
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants as zlib } from "node:zlib";
-import { buildDocxWasm } from "../../apps/client/build/docx-wasm.mjs";
+import { buildDocxWasm, docxSourcesDigest, saveDocxWasm } from "../../apps/client/build/docx-wasm.mjs";
 
 /**
  * Il tetto del modulo compresso con brotli (qualità 11): la misura del
@@ -46,19 +55,34 @@ export const EXPORTS = [
   "fub_out_ptr", "fub_out_len",
 ];
 
+if (process.argv.includes("--chiave")) {
+  const rustc = execFileSync("rustc", ["--version"], { encoding: "utf8" }).split(" ")[1];
+  console.log(`docx-wasm-${rustc}-${await docxSourcesDigest()}`);
+  process.exit(0);
+}
+
 // La stessa compilazione del plugin del client (`apps/client/build/docx-wasm.mjs`):
 // stesse opzioni, stesso `CARGO_TARGET_DIR`. Il modulo provato qui è quello
 // che il worker carica, e le prove col motore vero (`*.motore.test.ts`) che
-// girano dopo lo trovano già fatto.
+// girano dopo lo trovano già fatto. Sempre con cargo, anche con
+// `FUB_PRECOMPILED_WASM` nell'ambiente: qui si prova la compilazione.
 const started0 = performance.now();
 let built;
 try {
-  built = await buildDocxWasm({ targetDir: process.env.FUB_DOCX_WASM_TARGET_DIR });
+  built = await buildDocxWasm({
+    targetDir: process.env.FUB_DOCX_WASM_TARGET_DIR,
+    env: { ...process.env, FUB_PRECOMPILED_WASM: "" },
+  });
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
 }
 console.log(`fub-docx-wasm: compilato da cargo in ${((performance.now() - started0) / 1000).toFixed(0)} s`);
+const salva = process.argv.find((arg) => arg.startsWith("--salva="))?.slice("--salva=".length);
+if (salva) {
+  await saveDocxWasm(built, path.resolve(ROOT, salva));
+  console.log(`fub-docx-wasm: il modulo e la sua impronta in ${path.resolve(ROOT, salva)}`);
+}
 
 const bytes = built.bytes;
 let started = performance.now();

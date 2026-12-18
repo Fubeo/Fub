@@ -127,12 +127,19 @@ export interface BancoDocumentStore extends DocumentPackagePort {
 /// scrittura di uno di loro ne carica i byte, con revisione 1; poi è il finto
 /// di sempre. Un id che non è del banco, o un'altra cassaforte, va dritto al
 /// finto (che non lo conosce: `unreadable_package`).
+///
+/// `home` è la radice del vault del banco: la sessione del documento passa il
+/// vault aperto a ogni chiamata, come con l'host vero, e quel vault è il
+/// banco stesso, non un'altra cassaforte.
 export function createBancoDocumentStore(
   load: BancoLoader = fetchBancoFile,
   state: FakeDocumentPackageState = createFakeDocumentPackageState(),
+  home: string | null = null,
 ): BancoDocumentStore {
   const api = fakeDocumentPackageApi(state);
   const loading = new Map<string, Promise<void>>();
+  /// Il vault come lo conosce il finto: niente per quello del banco.
+  const other = (vault?: string | null): string | undefined => (vault && vault !== home ? vault : undefined);
 
   const ensure = (id: string, vault?: string | null): Promise<void> => {
     const document = BANCO_DOCUMENTS.find((candidate) => candidate.doc === id);
@@ -165,15 +172,17 @@ export function createBancoDocumentStore(
   return {
     state,
     async readPackage(id: string, open: string, vault?: string): Promise<ReadPackage> {
-      await ensure(id, vault);
-      return api.readPackage(id, open, vault);
+      await ensure(id, other(vault));
+      return api.readPackage(id, open, other(vault));
     },
     async writePackage(header: DocumentWriteHeader, bytes: Uint8Array): Promise<{ revision: string }> {
-      await ensure(header.id, header.vault);
-      return api.writePackage(header, bytes);
+      const { vault, ...rest } = header;
+      const at = other(vault);
+      await ensure(header.id, at);
+      return api.writePackage(at === undefined ? rest : { ...rest, vault: at }, bytes);
     },
-    saveDraft: (id, base, bytes, vault) => api.saveDraft(id, base, bytes, vault),
-    readDraftPackage: (id, vault) => api.readDraftPackage(id, vault),
+    saveDraft: (id, base, bytes, vault) => api.saveDraft(id, base, bytes, other(vault)),
+    readDraftPackage: (id, vault) => api.readDraftPackage(id, other(vault)),
   };
 }
 
@@ -182,13 +191,13 @@ export function createBancoDocumentStore(
 /// pacchetto) e la lettura e la scrittura del pacchetto. `null` senza la
 /// query o con un nome che il banco non ha. Le bozze restano quelle del finto
 /// di sempre: sull'api `saveDraft` è la bozza di testo di ogni documento.
-export function bancoRoute(name: string | null): {
+export function bancoRoute(name: string | null, home: string | null = null): {
   readonly files: Readonly<Record<string, string>>;
   readonly port: Pick<DocumentPackagePort, "readPackage" | "writePackage">;
 } | null {
   const document = bancoDocument(name);
   if (document === null) return null;
-  const store = createBancoDocumentStore();
+  const store = createBancoDocumentStore(fetchBancoFile, createFakeDocumentPackageState(), home);
   return {
     files: { [document.doc]: "" },
     port: { readPackage: store.readPackage, writePackage: store.writePackage },

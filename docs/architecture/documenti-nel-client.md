@@ -239,3 +239,24 @@ che nessuna parte si perda. Il pacchetto che la sessione manda non è il file
 byte per byte (il motore riscrive le parti XML): le parti che la modifica non
 tocca le rimette com'erano l'innesto dell'host alla scrittura
 (`save_package`, ADR 0255), provato in `crates/fub-format-rich/tests/`.
+
+## Le scene del banco
+
+La lettera apre due scene, `documenti-lettera` (larga) e
+`documenti-lettera-stretta` (800 px), in `bench/scene/documenti/`: il gesto
+`openWordDocument` di `scene/gesti-documenti.mjs` la apre dall'albero con la
+bandiera accesa e aspetta che ogni carta sullo schermo abbia le sue tessere;
+un'apertura fallita ferma la scena con il messaggio della superficie. Le foto,
+il contrasto e la tastiera le provano come le altre scene, e la mappa della
+conformità dei documenti confronta la carta su `documenti-lettera`.
+
+In CI il motore (`fub-docx-wasm`) si compila con cargo solo in `invarianti`,
+che lo prova (`check-docx-wasm.mjs`) e lo mette in una cache sua, con la
+chiave della versione di `rustc` e dell'impronta dei sorgenti
+(`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`) la
+leggono e passano il modulo al server di sviluppo con `FUB_PRECOMPILED_WASM`
+([`rust-wasm.mjs`](../../apps/client/build/rust-wasm.mjs)): le scene non
+aspettano cargo. Senza la chiave (un motore cambiato) il job lo compila prima
+delle scene; un modulo che non viene dai sorgenti di adesso è un errore, mai
+un ripiego. Per lo stesso motivo il filtro `client` di `cosa cambia`
+comprende il motore.

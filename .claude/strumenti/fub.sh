@@ -47,11 +47,12 @@ Il cluster
   prova <ramo> [--relativi | file...]    tsc e Vitest, corsia leggera
   cl [--leggero] <nome> <script> [righe] uno script; i tempi nella pesante
   deb [ramo] · app-vera [--stato] <ramo> · simulatore [--stato] <ramo> · aggiorna-pc --stato
+  aggiorna-laptop --installa|--stato|--spegni   l'app di main sul portatile, scaricata dal cluster
   notte --installa|--ora|--stato|--spegni  i banchi dei tempi e il simulatore su main, ogni notte
 
 La sessione
   stato [--breve] · casella · sveglia (in background) · custode (lo accende staccato)
-  pausa [on "motivo" | off] · termina <pr> · pulisci [--via] · telemetria rapporto|breve · installa [ref]
+  pausa [on "motivo" | off] · pulisci [--via] · telemetria rapporto|breve · installa [ref]
   env [-C <cartella>] <comando>    il comando con gli strumenti della macchina   invece di export PATH=…
 
 Un caso che un'azione non copre: si allarga lo strumento, non lo si aggira.

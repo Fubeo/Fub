@@ -284,6 +284,13 @@ dalla palette, dal menu Vista o dalla rail, uno per finestra: se è aperto,
 questi gesti, Indietro, Avanti e `Mod-Shift-t` lo mettono a fuoco nel suo
 riquadro. Spento il componente, spariscono anche loro.
 
+Il grafo dell'intero vault non si ridisegna da solo quando il vault cambia,
+perché ripartire farebbe saltare i nodi sotto lo sguardo di chi li guarda:
+nella barra compare il bottone «Il vault è cambiato: aggiorna il grafo», sia
+dopo una modifica sola (`index_updated`) sia dopo un lotto (`batch_ended`),
+come tanti file creati fuori da Fub. Il grafo locale invece segue il vault da
+solo.
+
 Questo confine deve restare stabile:
 
 - il provider decide **quali dati** mostrare;
