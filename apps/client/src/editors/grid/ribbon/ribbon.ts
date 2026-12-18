@@ -11,7 +11,6 @@
 // della sessione (`GridEngine.command`), e lo stato che mostra (premuto,
 // spento con la sua ragione, il carattere della cella) lo legge dal motore a
 // ogni aggiornamento.
-import { readResult } from "../dialogs/result";
 import type { GridBook, GridCellStyle, GridCommandState, GridObject, GridSheetView, GridTable } from "../../../host/contract";
 import { labelButton, setPressed } from "../../../kit";
 import { mountRibbon as mountKitRibbon, type RibbonItem, type RibbonParts } from "../../../kit/ribbon/ribbon";
@@ -29,7 +28,6 @@ import {
   cellLook,
   resolve,
   tableLook,
-  themeColors,
   tintPercent,
   tintsFor,
   type RibbonColor,
@@ -37,6 +35,7 @@ import {
 import { t, type RibbonKey } from "./strings";
 import { contextEntries, MINI_CONTROLS, type GridMenuTarget } from "./context";
 import { openCommandMenu, STANDARD_NAMES } from "../menu-comandi";
+import { readView } from "../vista";
 import { commandUnavailable, mountGridPalette, type PaletteEngine } from "../palette/commands";
 import { t as fogliT } from "../palette/strings";
 import type { SurfaceMenuItem } from "../../core/editor-menu";
@@ -133,15 +132,6 @@ const CELL_STYLE_KEYS: Readonly<Record<string, true>> = Object.fromEntries(
   ]),
 );
 
-/// La tabella che contiene la cella attiva.
-function tableAt(tables: readonly GridTable[], at: { readonly row: number; readonly column: number }): GridTable | null {
-  return (
-    tables.find(
-      (table) => at.row >= table.row && at.row < table.row + table.rows && at.column >= table.column && at.column < table.column + table.columns,
-    ) ?? null
-  );
-}
-
 /// Se una scheda contestuale ha il suo contesto: la tabella quando la
 /// selezione è di celle, il grafico o l'oggetto quando è selezionato.
 function contextShown(context: string, view: RibbonView): boolean {
@@ -160,24 +150,6 @@ function contextShown(context: string, view: RibbonView): boolean {
 
 export function mountRibbon(engine: RibbonEngine): GridRibbon {
   const releaseIcons = useRibbonIcons();
-
-  // ── La vista che i controlli leggono ──────────────────────────────────
-  function readView(): RibbonView {
-    const book = engine.book();
-    return {
-      style: engine.activeStyle(),
-      sheet: engine.sheetView(),
-      book,
-      table: tableAt(engine.tables(), engine.selection().focus),
-      object: engine.selectedObject(),
-      theme: themeColors(book?.theme_colors),
-      hidden: engine.hiddenSheets(),
-      get viewport() {
-        return engine.viewportSize();
-      },
-      query: async (id, params) => readResult(await engine.query(id, JSON.stringify(params))),
-    };
-  }
 
   // I comandi che la barra non ha, nel menu «Comandi», si danno come li dà la
   // tavolozza: con una sua istanza, che vive quanto la barra.
@@ -258,7 +230,7 @@ export function mountRibbon(engine: RibbonEngine): GridRibbon {
     // davvero, senza lettere di Alt né finestrelle su controlli nascosti.
     commandable: () =>
       !engine.ribbonHost().hasAttribute("data-quiet") && (engine.servesCommands?.() ?? engine.commandable()),
-    view: readView,
+    view: () => readView(engine),
     contextShown,
     command: (id, params) => palette.give(id, params),
     openDialog: (id, params) => engine.openDialog(id, params),

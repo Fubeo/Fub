@@ -1,14 +1,13 @@
 // La mappa del foglio, area «vassoio» (T36): il vassoio comune sul foglio
 // (`xlBarSpec` di `PLAN-ui/src/xlsx-bar.js`) con le sezioni Home, Inserisci,
 // Formule, Dati, Revisione, Visualizza e la contestuale Tabella. Nell'app il
-// vassoio del foglio arriva con T36, dietro la bandiera `foglio=vassoio`
-// delle scene: fino ad allora la scena mostra il nastro di oggi e i pezzi
-// aspettano.
-import { ALLINEAMENTO, DIMENSIONI, LARGHI, X, A, apri, attende } from "./comuni.mjs";
+// vassoio del foglio sta dietro la bandiera di sviluppo `foglio=vassoio`
+// (`editors/grid/vassoio/flag.ts`), che le scene accendono.
+import { ALLINEAMENTO, DIMENSIONI, LARGHI, X, A, apri } from "./comuni.mjs";
 
 const V = `${A} .grid-surface .of-bar`;
 
-export const PEZZI = attende("T36", [
+export const PEZZI = [
   { id: "vassoio.barra", vista: "xl-aperto", prototipo: `${X} .of-bar`, app: V, proprieta: ["height", "padding", "gap", "background", "border", "border-radius", "box-shadow", ...ALLINEAMENTO] },
   { id: "vassoio.sezioni", vista: "xl-aperto", prototipo: `${X} .of-tabs`, app: `${V} .of-tabs`, proprieta: ["gap", ...ALLINEAMENTO] },
   { id: "vassoio.sezione-scelta", vista: "xl-aperto", prototipo: `${X} .of-tab[aria-selected="true"]`, app: `${V} .of-tab[aria-selected="true"]`, proprieta: ["height", "min-width", "padding", "border-radius", "font", "color"] },
@@ -27,9 +26,9 @@ export const PEZZI = attende("T36", [
   { id: "vassoio.spento", vista: "xl-aperto", prototipo: `${X} .of-left [data-c="undo"][aria-disabled="true"]`, app: `${V} .of-left [data-c="undo"][aria-disabled="true"]`, proprieta: ["color", "opacity", "cursor"] },
   { id: "vassoio.contesto", vista: "xl-tabella", prototipo: `${X} .of-tab[data-ctx]`, app: `${V} .of-tab[data-ctx]`, proprieta: ["height", "padding", "border-radius", "font", "color"] },
   { id: "vassoio.contesto-comando", vista: "xl-tabella", prototipo: `${X} .of-sec[data-sec="table"] [data-c="t-total"]`, app: `${V} .of-sec[data-sec="table"] [data-c="t-total"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
-]);
+];
 
-export const ANIMAZIONI = attende("T36", [
+export const ANIMAZIONI = [
   {
     id: "vassoio.cambio-sezione",
     stati: LARGHI,
@@ -49,4 +48,4 @@ export const ANIMAZIONI = attende("T36", [
       { id: "primo-comando", prototipo: `${X} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden]):not([aria-disabled="true"])`, app: `${V} .of-sec[data-sec="insert"] > :not(.gsep):not([hidden]):not([aria-disabled="true"])`, proprieta: ["geometria", "opacity"] },
     ],
   },
-]);
+];

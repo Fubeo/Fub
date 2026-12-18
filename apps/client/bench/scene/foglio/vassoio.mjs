@@ -1,6 +1,6 @@
 // Le scene del foglio, area «vassoio» (T36): il vassoio del foglio sulla
-// Home e con la sezione contestuale Tabella. La bandiera `foglio=vassoio` è
-// quella che T36 accende: fino ad allora la scena mostra il nastro di oggi.
+// Home e con la sezione contestuale Tabella. La bandiera `foglio=vassoio` monta il
+// vassoio al posto del nastro (`editors/grid/vassoio/flag.ts`).
 // Un pezzo di `scene/shell-foglio.mjs`; i pezzi che guardano queste scene
 // stanno in `conformita/xlsx/vassoio.mjs`.
 import { gridCellCenter, openWorkbook } from "../gesti-documenti.mjs";
