@@ -527,6 +527,8 @@ export class GridEngine {
       callbacks: {
         commit: (_value, move, arrow) => this._commitAndMove(move, arrow),
         cancel: () => this._finishEditing(false, "input"),
+        // Alt+Invio e F4 in sola lettura: come una battuta (`beforeinput`).
+        refused: () => this._noticeReadOnly(),
       },
     });
     this._formulaEditor = createTextEngine(this._formulaHost, {

@@ -142,18 +142,20 @@ export const editingMethods = {
   },
 
   /// Invio, Tab o una freccia nella cella aperta: conferma e si sposta.
-  /// Ctrl+Invio scrive la bozza in tutta la selezione e resta.
-  _commitAndMove(this: GridEngine, move: FormulaMove, arrow = false): void {
+  /// Ctrl+Invio scrive la bozza in tutta la selezione e resta. Falso se non
+  /// c'è una cella aperta (la barra rifiutata): Tab allora esce dalla barra.
+  _commitAndMove(this: GridEngine, move: FormulaMove, arrow = false): boolean {
     const editing = this._editing;
-    if (!editing) return;
+    if (!editing) return false;
     if (move === "fill") {
       this._fillDraft(editing);
-      return;
+      return true;
     }
     this._finishEditing(true, "input");
     this._advance(move);
     // Soltanto Tab comincia una serie: una freccia la chiude.
     if (arrow) this._tabStart = null;
+    return true;
   },
 
   /// La bozza in ogni cella visibile della selezione.

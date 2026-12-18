@@ -206,10 +206,15 @@ const referenceColors = ViewPlugin.fromClass(
 );
 
 /// F4 sul riferimento al cursore alterna i `$`, e il cursore va alla sua fine.
-function absoluteReference(view: EditorView): boolean {
+/// In sola lettura il testo resta com'è, e `refused` dice perché.
+function absoluteReference(view: EditorView, refused?: () => void): boolean {
   const text = view.state.doc.toString();
   const reference = referenceAt(text, view.state.selection.main.head);
   if (!reference) return false;
+  if (view.state.readOnly) {
+    refused?.();
+    return true;
+  }
   const next = cycleReference(reference.text);
   view.dispatch({
     changes: { from: reference.from, to: reference.to, insert: next },
@@ -429,8 +434,9 @@ export type FormulaMove = "down" | "up" | "right" | "left" | "fill";
 
 export interface FormulaProfileCallbacks {
   /// `arrow` quando a confermare è stata una freccia: non comincia una serie
-  /// di Tab.
-  readonly commit?: (value: string, move: FormulaMove, arrow?: boolean) => void;
+  /// di Tab. Falso se non c'era niente da confermare: Tab e Maiusc+Tab allora
+  /// lasciano il campo, come da ogni campo, invece di tenerci la tastiera.
+  readonly commit?: (value: string, move: FormulaMove, arrow?: boolean) => boolean | void;
   readonly cancel?: (value: string) => void;
   /// Se le frecce confermano e spostano, come nel modo «Inserisci» dei fogli
   /// di calcolo; altrimenti («Modifica», o senza) muovono il cursore.
@@ -440,6 +446,10 @@ export interface FormulaProfileCallbacks {
   /// Le frecce (con Maiuscolo, `extend`) dove la formula aspetta un
   /// operando: vero se hanno puntato un riferimento.
   readonly point?: (move: "down" | "up" | "right" | "left", extend: boolean) => boolean;
+  /// Un tasto che cambierebbe il testo (Alt+Invio, F4) in un campo in sola
+  /// lettura: il testo resta com'è (CodeMirror ferma la tastiera, non i
+  /// comandi), e chi monta il campo dice perché.
+  readonly refused?: () => void;
 }
 
 export interface FormulaProfileOptions {
@@ -465,6 +475,7 @@ function formulaKeyBindings(options: FormulaProfileOptions): readonly KeyBinding
   const arrowsCommit = options.callbacks?.arrowsCommit;
   const toggleMode = options.callbacks?.toggleMode;
   const point = options.callbacks?.point;
+  const refused = options.callbacks?.refused;
   const singleLine = options.singleLine ?? true;
   const confirm = (move: FormulaMove) => (view: EditorView) => {
     closeCompletion(view);
@@ -502,6 +513,10 @@ function formulaKeyBindings(options: FormulaProfileOptions): readonly KeyBinding
       key: "Alt-Enter",
       run: (view) => {
         if (singleLine) return true;
+        if (view.state.readOnly) {
+          refused?.();
+          return true;
+        }
         view.dispatch(view.state.replaceSelection(view.state.lineBreak), { scrollIntoView: true, userEvent: "input" });
         return true;
       },
@@ -521,21 +536,20 @@ function formulaKeyBindings(options: FormulaProfileOptions): readonly KeyBinding
           acceptCompletion(view);
           return true;
         }
-        if (!commit) return false;
-        commit(view.state.doc.toString(), "right");
-        return true;
+        // In sola lettura non c'è niente da confermare: Tab esce dal campo.
+        if (!commit || view.state.readOnly) return false;
+        return commit(view.state.doc.toString(), "right") !== false;
       },
     },
     {
       key: "Shift-Tab",
       run: (view) => {
-        if (!commit) return false;
+        if (!commit || view.state.readOnly) return false;
         closeCompletion(view);
-        commit(view.state.doc.toString(), "left");
-        return true;
+        return commit(view.state.doc.toString(), "left") !== false;
       },
     },
-    { key: "F4", run: absoluteReference },
+    { key: "F4", run: (view) => absoluteReference(view, refused) },
     {
       key: "F2",
       run: () => {
