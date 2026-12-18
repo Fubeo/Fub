@@ -1035,7 +1035,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-bar.js` (tutto: `xlBarSpec`, la sezione contest
 Casi limite: cartella di sola lettura (spente solo le voci che cambiano, col perché); cartella che non serve i comandi (`engine.servesCommands?.()` falso: il vassoio non si monta, come il nastro); cella attiva in una tabella poi fuori (la sezione Tabella compare e sparisce, e se era aperta si torna a Home); un oggetto scelto (grafico, immagine: le voci delle celle si spengono come oggi nel nastro); riquadro stretto (il kit stringe la barra, `OF_TIGHT`); il vassoio smontato con un menu aperto (si chiude, nessun ascolto resta); la bandiera nella build di rilascio (`import.meta.env.DEV` falso: il vassoio non c'è).
 Fatto quando: test del vassoio col motore finto di `ribbon.test.ts` (ogni voce manda il comando di `vassoio.tsv` coi suoi parametri; lo stato premuto segue lo stile; le voci spente hanno il perché del motore; la sezione Tabella compare con la cella in una tabella; Ctrl Z col fuoco nel vassoio dà `edit.undo`; smontaggio senza ascolti); un test confronta gli id di `sezioni.ts` con quelli di `vassoio.tsv` (nessuna voce senza riga, nessuna riga senza voce; le righe `menu-*` sono del menu di T38 e qui si saltano); `npm run bench:conformita -- --prototipo=xlsx --only=vassoio` verde in chiaro e scuro a 1280 e 700; senza la bandiera i test del nastro (`npx vitest run src/editors/grid`) restano verdi senza cambiarli. Nessuna scrittura nuova: il giro su disco di ogni comando del vassoio lo prova T35 (`vassoio.tsv`).
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #832
 
 ## T37 · I riquadri del vassoio del foglio
 
