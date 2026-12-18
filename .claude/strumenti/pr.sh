@@ -1,7 +1,7 @@
 #!/bin/bash
 # pr.sh: una riga per PR aperta, con una sola chiamata a GitHub: numero, ramo,
 # controlli ok / in corso / rossi, i nomi dei rossi e i segni BOZZA, CONFLITTO,
-# PRONTA (mia, tutta verde, unibile: tocca a leggi.sh e termina.sh) oppure
+# PRONTA (mia, tutta verde, unibile: tocca a leggi.sh e approva.sh) oppure
 # «di <autore>» per le PR degli altri; LETTA (approva.sh; LETTA+ se dopo la
 # lettura sono arrivati commit), «aspetta #n» e «aspetta il manutentore»
 # (dipende.sh).
