@@ -318,26 +318,26 @@ sola:
 - ogni lettura e ogni scrittura della sessione passa la chiave
   (`openDocument`, `writeDocument(…, open)`), per ogni formato: l'host decide
   quali documenti segnano;
-- due riquadri sullo stesso documento condividono la sessione, e la chiave;
-  una rinomina tiene la chiave;
+- due riquadri sullo stesso documento condividono sessione e chiave, che
+  una rinomina tiene;
 - l'uscita è una sola, e chiude la chiave una volta: la chiusura della
-  sessione, la chiusura di tutte (anche al cambio di vault), una
-  cancellazione confermata, il file tolto da fuori, una sessione non più
-  aperta sostituita da una nuova, un errore che toglie la sessione. Un errore
-  dell'host non cambia la chiusura;
-- una lettura che non diventa una sessione (ne è nata un'altra nel
-  frattempo, il vault o l'identità del documento sono cambiati, la lettura è
-  fallita) chiude subito la sua chiave, e una lettura o un salvataggio che
-  finiscono dopo l'uscita della sessione la richiudono, perché l'host può
-  averla segnata di nuovo.
+  sessione o di tutte (anche al cambio di vault), una cancellazione
+  confermata, il file tolto da fuori, una sessione non più aperta sostituita
+  da una nuova, un errore che la toglie. Un errore dell'host non la cambia;
+- una lettura che non diventa una sessione (ne è nata un'altra, il vault o
+  l'identità del documento sono cambiati, la lettura è fallita) chiude subito
+  la sua chiave, e una lettura o un salvataggio finiti dopo l'uscita della
+  sessione la richiudono, perché l'host può averla segnata di nuovo.
 
-Chi legge e basta (l'anteprima di «più contesto» nella ricerca, un pannello,
-un lavoro) usa `readDocument`, senza chiavi. Un presidio
-(`state/open-key.guard.test.ts`) vieta `openDocument`, `documentClosed`,
-`readPackage`, `writePackage` e `writeDocument` con la chiave fuori dalle due
-sessioni, di testo e del pacchetto (`state/document-session{,-package}.ts`).
-Le chiavi di una finestra ricaricata restano nell'host finché il vault non si
-chiude o il tetto delle 1024 le fa cadere: la shell nuova non le conosce.
+Chi legge e basta (l'anteprima nella ricerca, un pannello, un lavoro) usa
+`readDocument`, senza chiavi. Un presidio (`state/open-key.guard.test.ts`)
+vieta `openDocument`, `documentClosed`, `readPackage`, `writePackage` e
+`writeDocument` con la chiave fuori dalle due sessioni
+(`state/document-session{,-package}.ts`) e dalle miniature
+(`editors/documenti/thumb-host.ts`, la cui chiave serve a una lettura sola e
+si chiude nel `finally` della stessa funzione). Le chiavi di una finestra
+ricaricata restano nell'host finché il vault non si chiude o il tetto delle
+1024 le fa cadere: la shell nuova non le conosce.
 
 ## Il catalogo dei comandi
 
