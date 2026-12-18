@@ -63,6 +63,14 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--sincronizza" ] || [ "${1:-}" =
     printf '%s\n' "$lista" | ssh "$FUB_CLUSTER" 'mkdir -p ~/.config/fub-notte && cat > ~/.config/fub-notte/.da-riprodurre.nuovo && mv -f ~/.config/fub-notte/.da-riprodurre.nuovo ~/.config/fub-notte/da-riprodurre' || return 1
     echo "$firma" > "$FUB_STATO/notte-rossi"
     echo "rossi a caso da rifare: $(printf '%s' "$lista" | grep -c .)"
+    # La stessa lista anche sul runner di GitHub, dove i rossi nascono: sul
+    # cluster spesso non ricadono (`rossi-a-caso.yml`, esito nel riassunto
+    # della corsa). Un errore qui non ferma la copia sul cluster.
+    if printf '%s' "$lista" | grep -q .; then
+      (cd "$FUB_REPO" && gh workflow run rossi-a-caso.yml --ref main -f prove="$lista" -f giri=20) > /dev/null 2>&1 &&
+        echo "rossi a caso lanciati anche sul runner di GitHub" ||
+        echo "rossi a caso: il workflow sul runner di GitHub non è partito"
+    fi
   }
   case "$1" in
     --installa)
@@ -254,52 +262,15 @@ fi
 # carico falserebbe.
 LISTA=$SIMD/da-riprodurre
 LETTORE=$FUB_CLONE/.claude/strumenti/telemetria.py
-# Un main senza il lettore (prima di prove-rosse) salta il passo.
-if grep -q . "$LISTA" 2>/dev/null && python3 -I "$LETTORE" prove-rosse < /dev/null > /dev/null 2>&1; then
+RIPETI=$FUB_CLONE/.github/scripts/ripeti-rossi.sh
+# Un main senza il lettore (prima di prove-rosse) o senza il ripetitore salta
+# il passo.
+if grep -q . "$LISTA" 2>/dev/null && [ -x "$RIPETI" ] &&
+   python3 -I "$LETTORE" prove-rosse < /dev/null > /dev/null 2>&1; then
   flock -x 8
-  mkdir -p "$D/instabili"
-  : > "$D/instabili.tsv"
-  fine=$(( $(date +%s) + 7200 ))
   carico=()
   for c in 0 1 2 3; do taskset -c "$c" bash -c 'while :; do :; done' & carico+=($!); done
-  n=0
-  while IFS= read -r prova <&3; do
-    [ -n "$prova" ] || continue
-    n=$((n + 1))
-    read -r tipo resto <<< "$prova"
-    giri=20 limite=900 cmd=()
-    case $tipo in
-      # foto <scena>-<luce>.png: la scena in quella luce sola.
-      foto) f=${resto%.png}; cmd=(node bench/photos.mjs "--only=${f%-*}" "--light=${f##*-}") ;;
-      a11y) cmd=(node bench/a11y.mjs "--scene=$resto") ;;
-      movimento) cmd=(node bench/motion.mjs "--only=$resto") ;;
-      # vitest <file> [<test>]: il file intero, il giudizio guarda il test.
-      vitest) cmd=(npx vitest run "${resto%% *}") ;;
-      # banco large <elementi> <passo>: quel disegno, rallentato come il runner.
-      banco) read -r b el _ <<< "$resto"
-             [ "$b" = large ] && { cmd=(node bench/large.mjs --elements "$el" --cpu 3); giri=5 limite=1500; } ;;
-    esac
-    if [ ${#cmd[@]} -eq 0 ]; then
-      printf '%s\t0\t0\t0\t0\tnon si sa rifare\n' "$prova" >> "$D/instabili.tsv"; continue
-    fi
-    rossi=0 altri=0 fatti=0 t0=$(date +%s)
-    for g in $(seq 1 "$giri"); do
-      [ "$(date +%s)" -lt "$fine" ] || break
-      r=$D/instabili/$n-$g.log
-      taskset -c 0-3 timeout "$limite" "${cmd[@]}" > "$r" 2>&1; rc=$?
-      fatti=$g
-      if python3 -I "$LETTORE" prove-rosse < "$r" | grep -qxF -- "$prova"; then rossi=$((rossi + 1))
-      else
-        [ "$rc" = 0 ] || altri=$((altri + 1))
-        [ "$g" = 1 ] || rm -f "$r"  # dei giri verdi resta il primo
-      fi
-    done
-    if [ "$fatti" = 0 ]; then esito="non rifatto: tempo finito"
-    elif [ "$rossi" = "$fatti" ]; then esito="sempre rosso"
-    elif [ "$rossi" -gt 0 ]; then esito=riprodotto
-    else esito="non riprodotto"; fi
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$prova" "$fatti" "$rossi" "$altri" "$(( $(date +%s) - t0 ))" "$esito" >> "$D/instabili.tsv"
-  done 3< "$LISTA"
+  LETTORE=$LETTORE PREFISSO="taskset -c 0-3" FINE=$(( $(date +%s) + 7200 )) "$RIPETI" "$LISTA" "$D" 20
   kill "${carico[@]}" 2>/dev/null; wait "${carico[@]}" 2>/dev/null
   flock -u 8
 fi
@@ -347,6 +318,9 @@ def piatto(nome, r):
                     w = [x for x in g.get("worstLongTaskMs") or [] if numero(x)]
                     if w:
                         out[f"{p}/{corsa}.fuori_dai_passi"] = statistics.median(w)
+                    w = [x for x in g.get("worstPauseMs") or [] if numero(x)]
+                    if w:
+                        out[f"{p}/{corsa}.pausa_del_browser"] = statistics.median(w)
                     continue
                 for k, q in (("moveMs", "p50"), ("responseMs", "max"), ("redrawMs", "max"), ("writeMs", "max"), ("settleMs", "max")):
                     v = g.get(k) or {}

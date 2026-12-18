@@ -427,6 +427,9 @@ const stepRight = async (page) => {
 /// - `act` e `arrived`: il gesto, e come si riconosce lo stato d'arrivo;
 /// - `undo` e `returned`: il gesto che lo disfa (`null` se non ce n'è uno, e
 ///   allora la regola 4 non si applica: `irreversible` dice perché);
+/// - `prototypeJumps`: i salti all'inversione che vengono dal prototipo
+///   approvato e ci sono a ogni gesto (`{ target, motivo }`, `target` sul
+///   percorso dell'elemento): la regola 4 non li conta;
 /// - `started` e `reversing`: dove un'attesa separa il gesto dal movimento (un
 ///   puntatore che deve sostare), come si riconosce che è partito;
 /// - `holds`: lo stato d'arrivo dura finché il puntatore resta dov'è;
@@ -1448,9 +1451,5 @@ export const UNCOVERED = [
   {
     source: "src/kit/office-bar/popover.ts",
     reason: "l'entrata e l'uscita (immagine che sfuma) dei riquadri della barra d'ufficio, spente col moto ridotto: coperte da popover.test.ts, la barra d'ufficio non è nel banco delle animazioni",
-  },
-  {
-    source: "src/kit/office-bar/bar.ts",
-    reason: "il cursore delle schede e l'entrata del pannello della barra d'ufficio (molla «snap», spente col moto ridotto): nessuna coreografia ancora, la barra d'ufficio non è nel banco delle animazioni",
   },
 ];

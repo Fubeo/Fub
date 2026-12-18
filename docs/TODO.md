@@ -2,8 +2,7 @@
 
 ## In coda
 
-- Foglio in Visualizzazione: Tab e Maiusc+Tab non escono dalla barra della formula (la tastiera resta chiusa lì), e Alt+Invio e F4 ne cambiano il testo senza avviso (`profiles/formula.ts`, `_commitAndMove`) (CodeRabbit sulla #631)
-- Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì
+- Disegno da 49 900 elementi, il resto del ritardo al rilascio del tratto (~100 ms a piena velocità, ~270 ms rallentato tre volte): l'indice degli oggetti rifatto dentro il rilascio, il painter, il motore della scena; dove va il tempo e la via proposta in [#840](https://github.com/Fubeo/Fub/issues/840)
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -13,14 +12,12 @@
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu
 - T28 · I modi, lo zoom e la Carta adattata
-- T29 · I pannelli: Revisioni, Commenti, Proprietà
+- T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
 - T30 · L'inchiostro nel documento
 - T31 · Il correttore
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T34 · La mappa della conformità del foglio e le sue scene
 - T35 · I comandi del vassoio del foglio e il loro test di giro
-- T36 · Il vassoio del foglio, dietro una bandiera
 - T37 · I riquadri del vassoio del foglio
 - T38 · Il menu del tasto destro e la mini-barra del foglio col vassoio
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
@@ -149,14 +146,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
 - media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
-
-## Scelte del manutentore
-
-- Usare sccache nella CI, la cache della compilazione Rust condivisa fra le corse (su Windows la compilazione è 26 dei 33 min di ogni parte dei test; compilare una volta e passare l'archivio alle parti allungherebbe la corsa, 26 min più il trasferimento più 7: accorciare i test di Windows aspetta questa scelta)
-
-- Riportare su `main` l'anteprima del banco che usa il manutentore
-- CodeRabbit: sulle PR scrive solo che salta la lettura (il repository ha meno di 10 stelle); toglierlo, o chiedergli la lettura sulle PR che toccano salvataggi, formati su disco, contratti e sicurezza
-- Il ramo `porta/a1-in-main` su GitHub, con lavoro che `main` non ha: tenerlo o chiuderlo
 
 ## Più avanti
 

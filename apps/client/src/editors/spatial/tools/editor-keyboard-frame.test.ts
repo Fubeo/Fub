@@ -727,9 +727,10 @@ describe("l'albero degli oggetti", () => {
       banco.editor.setTool("pen");
       drag([[10, 10], [60, 40]]);
       vi.advanceTimersToNextFrame();
-      // Il compito dei pannelli, poi una fetta per ogni 64 voci: il livello e
-      // i suoi 301 oggetti in cinque, l'ultima con le voci, poi la pagina.
-      vi.advanceTimersToNextTimer();
+      // L'albero degli oggetti del disegno nuovo e i pannelli, un compito
+      // ciascuno; poi una fetta per ogni 64 voci: il livello e i suoi 301
+      // oggetti in cinque, l'ultima con le voci, poi la pagina.
+      for (let i = 0; i < 2; i++) vi.advanceTimersToNextTimer();
       let tasks = 0;
       while (count() !== "301 oggetti" && tasks < 20) {
         vi.advanceTimersToNextTimer();

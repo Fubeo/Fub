@@ -160,6 +160,38 @@ describe("le modalità del foglio di calcolo", () => {
     expect(said).toEqual([]);
   });
 
+  it("in Visualizzazione Alt+Invio e F4 non cambiano la barra della formula, e dicono perché", async () => {
+    for (const init of [{ key: "Enter", altKey: true }, { key: "F4" }]) {
+      const { surface, host, key } = await mountSheet();
+      surface.setMode("view");
+      // C3 ha `=B3/B4`, e il cursore della barra sta su B3.
+      for (const arrow of ["ArrowDown", "ArrowDown", "ArrowRight", "ArrowRight"]) key({ key: arrow });
+      const bar = host.querySelector<HTMLElement>(".grid-formula-editor")!;
+      const formula = findTextEditorOrThrow(bar);
+      expect(formula.state.doc.toString()).toBe("=B3/B4");
+      bar.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      formula.dispatch({ selection: { anchor: 2 } });
+      formula.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+      expect(formula.state.doc.toString()).toBe("=B3/B4");
+      expect(said).toEqual([t("grid.view.refused")]);
+      said.splice(0);
+    }
+  });
+
+  it("in Visualizzazione Tab e Maiusc+Tab escono dalla barra della formula", async () => {
+    const { surface, host } = await mountSheet();
+    surface.setMode("view");
+    const bar = host.querySelector<HTMLElement>(".grid-formula-editor")!;
+    const formula = findTextEditorOrThrow(bar);
+    bar.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    for (const shiftKey of [false, true]) {
+      const tab = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+      formula.contentDOM.dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBe(false);
+    }
+    expect(said).toEqual([]);
+  });
+
   it("ricorda la modalità per foglio, non per tutti i fogli del riquadro", async () => {
     const { surface } = await mountSheet();
     expect(surface.modePerDocument).toBe(true);

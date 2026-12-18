@@ -40,11 +40,13 @@ describe("commonEnds", () => {
       return (seed >>> 0) % bound;
     };
     // Testi lunghi qualche blocco, ripetitivi perché i bordi si possano
-    // sovrapporre, con una modifica in un punto qualunque.
+    // sovrapporre, con una modifica in un punto qualunque; uno su dieci
+    // lungo decine di blocchi, perché i blocchi raddoppino e si dimezzino
+    // più volte.
     const alphabet = ["a", "b", "\n", "é", "🙂"];
     for (let round = 0; round < 300; round++) {
       let base = "";
-      const length = next(5000);
+      const length = next(round % 10 === 0 ? 60000 : 5000);
       while (base.length < length) base += alphabet[next(round % 3 === 0 ? 1 : alphabet.length)]!;
       const at = next(base.length + 1);
       const cut = Math.min(base.length, at + next(40));

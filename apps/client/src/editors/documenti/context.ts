@@ -43,6 +43,18 @@ export interface DocumentHandle {
   undo(step: -1 | 1): Promise<DocCommandOutcome>;
   /** Quante pagine ha adesso. */
   pageCount(): number;
+  /**
+   * Una lettura del motore che non tocca la selezione del riquadro (gli
+   * elenchi delle revisioni e dei commenti, le informazioni del file): il
+   * risultato del comando. Rifiuta se il documento non è ancora aperto.
+   */
+  query(command: string, params?: unknown): Promise<unknown>;
+  /**
+   * Il documento è cambiato, da questo riquadro o da un altro; `opened` se
+   * il motore l'ha appena aperto (la prima volta, o di nuovo dopo un guasto
+   * o una rilettura da fuori): ciò che si era detto al motore va ridetto.
+   */
+  subscribe(listener: (opened: boolean) => void): Disposer;
 }
 
 /** Ciò che è di questo riquadro soltanto. */

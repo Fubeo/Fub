@@ -60,7 +60,8 @@ fi
 # docs/TODO.md si unisce riga per riga (.gitattributes: merge=fub-todo): due
 # PR che tolgono righe vicine non vanno in conflitto fra loro.
 repo=$(. "$conf" && echo "$FUB_REPO")
-if [ -d "$repo/.git" ]; then
+# Prima la sua prova: un driver rotto riscriverebbe l'elenco a ogni unione.
+if [ -d "$repo/.git" ] && python3 "$dest/todo-unione.py" --prova; then
   git -C "$repo" config merge.fub-todo.name "docs/TODO.md riga per riga"
   git -C "$repo" config merge.fub-todo.driver "python3 $dest/todo-unione.py %O %A %B"
 fi

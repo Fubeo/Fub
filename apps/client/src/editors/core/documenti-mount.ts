@@ -21,7 +21,7 @@ export interface DocumentiMountOptions {
 
 export async function documentiFactory(legacy: SurfaceFactory, options: DocumentiMountOptions = {}): Promise<SurfaceFactory> {
   if (!(options.enabled ?? editorDocumentiNuovo())) return legacy;
-  const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }] = await Promise.all([
+  const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }, side] = await Promise.all([
     import("../documenti/surface"),
     import("../documenti/engine/load"),
     import("../documenti/engine/shared"),
@@ -31,6 +31,7 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
     import("../../state/store"),
     import("../documenti/fonts/system"),
     import("../documenti/paint/rendition"),
+    import("../documenti/side"),
   ]);
   // Una sessione del pacchetto per documento, con un motore suo; la
   // collezione delle sessioni la interroga accanto alle sessioni di testo.
@@ -54,6 +55,8 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
       if (context.compact || context.hosted || context.pageless) return legacy.mount(profile, context);
       return mountDocumentiSurface(profile, context, {
         sessions,
+        // Le parti del documento: i pannelli dell'ispettore (T29).
+        parts: [{ name: "side", mount: (ctx) => side.mount(ctx) }],
         ...(options.requestMode ? { requestMode: (mode: string) => options.requestMode!(context.paneId, mode) } : {}),
         ...(options.requestLook ? { requestLook: (look: Look) => options.requestLook!(context.paneId, look) } : {}),
       });
