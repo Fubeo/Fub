@@ -25,10 +25,20 @@
 //
 // Serve `cargo` nel PATH con il bersaglio `wasm32-unknown-unknown`; senza,
 // l'errore dice che cosa installare.
+//
+// Il modulo già compilato: con `FUB_PRECOMPILED_WASM=<cartella>` il passo
+// legge `<cartella>/fub-<nome>-wasm.wasm` invece di lanciare cargo, se accanto
+// c'è la sua impronta (`fub-<nome>-wasm.json`, scritta da `savePrecompiled`)
+// e l'impronta è quella dei sorgenti di adesso. Lo usa la CI dei banchi: il
+// motore dei documenti si compila una volta per corsa, nel job che lo prova,
+// e gli otto job dei banchi lo leggono dalla sua cache. Un'impronta diversa
+// è un errore (`stale-precompiled`), non un ripiego: un modulo vecchio non
+// può esistere nemmeno così. Una cartella senza il modulo di quel nome lascia
+// compilare cargo, come senza la variabile.
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -49,11 +59,14 @@ const PROFILE_ENV = {
 
 const INSTALL_HINT = `rustup target add ${TARGET}`;
 
+/** La variabile con la cartella dei moduli già compilati. */
+export const PRECOMPILED_ENV = "FUB_PRECOMPILED_WASM";
+
 /** Un errore del passo, con il comando da lanciare quando manca qualcosa. */
 export class RustWasmBuildError extends Error {
   /**
    * @param {string} message
-   * @param {"cargo-missing" | "target-missing" | "cargo-failed" | "output-missing"} kind
+   * @param {"cargo-missing" | "target-missing" | "cargo-failed" | "output-missing" | "stale-precompiled"} kind
    */
   constructor(message, kind) {
     super(message);
@@ -105,6 +118,11 @@ export function describeSize(bytes) {
 export async function buildRustWasm(spec, options = {}) {
   const label = `fub-${spec.name}-wasm`;
   const root = options.root ?? REPO_ROOT;
+  const precompiled = (options.env ?? process.env)[PRECOMPILED_ENV];
+  if (precompiled) {
+    const found = await readPrecompiled(spec, path.resolve(root, precompiled), root);
+    if (found) return found;
+  }
   const targetDir = path.resolve(root, options.targetDir ?? `target/${spec.name}-wasm`);
   const [command, ...prefix] = options.cargo ?? ["cargo"];
   const env = { ...(options.env ?? process.env), ...PROFILE_ENV, ...spec.env, CARGO_TARGET_DIR: targetDir };
@@ -148,7 +166,76 @@ export async function buildRustWasm(spec, options = {}) {
   } catch (error) {
     throw new RustWasmBuildError(`${label}: cargo è riuscito ma ${file} non c'è (${String(error)})`, "output-missing");
   }
-  return { bytes, file, hash: createHash("sha256").update(bytes).digest("hex").slice(0, 16) };
+  return { bytes, file, hash: hashOf(bytes) };
+}
+
+/** L'hash corto dei byte del modulo: il nome con cui il browser lo scarica. */
+function hashOf(bytes) {
+  return createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+}
+
+/**
+ * L'impronta dei sorgenti e della compilazione di un modulo: lo sha256 del
+ * bersaglio, del crate e dell'ambiente della compilazione, poi di ogni
+ * sorgente (`sourceFiles`) in ordine di percorso, percorso e byte. Due
+ * checkout dello stesso commit danno la stessa; un `.rs`, un `Cargo.toml`,
+ * il `Cargo.lock` o un'opzione del profilo cambiati no.
+ *
+ * @param {RustWasmSpec} spec
+ * @param {string} [root] la radice del repository
+ */
+export async function sourcesDigest(spec, root = REPO_ROOT) {
+  const digest = createHash("sha256");
+  digest.update(JSON.stringify({ target: TARGET, crate: spec.crate, env: { ...PROFILE_ENV, ...spec.env } }));
+  const files = (await sourceFiles(spec, root)).map((file) => path.relative(root, file).split(path.sep).join("/")).sort();
+  for (const rel of files) {
+    const bytes = await readFile(path.join(root, rel));
+    digest.update(`\0${rel}\0${bytes.length}\0`);
+    digest.update(bytes);
+  }
+  return digest.digest("hex");
+}
+
+/**
+ * Scrive in `dir` il modulo appena compilato e la sua impronta, per chi lo
+ * legge con `FUB_PRECOMPILED_WASM` (la CI dei banchi).
+ *
+ * @param {RustWasmSpec} spec
+ * @param {{ bytes: Buffer, hash: string }} built ciò che `buildRustWasm` ha dato
+ * @param {string} dir la cartella
+ * @param {string} [root] la radice del repository
+ */
+export async function savePrecompiled(spec, built, dir, root = REPO_ROOT) {
+  const label = `fub-${spec.name}-wasm`;
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, `${label}.wasm`), built.bytes);
+  const meta = { sources: await sourcesDigest(spec, root), hash: built.hash };
+  await writeFile(path.join(dir, `${label}.json`), `${JSON.stringify(meta, null, 2)}\n`);
+}
+
+/** Il modulo già compilato in `dir`, o `null` se lì non c'è: vedi `PRECOMPILED_ENV`. */
+async function readPrecompiled(spec, dir, root) {
+  const label = `fub-${spec.name}-wasm`;
+  const stale = (why) =>
+    new RustWasmBuildError(`${label}: il modulo già compilato in ${dir} ${why}: rifallo, o togli ${PRECOMPILED_ENV}`, "stale-precompiled");
+  let meta;
+  try {
+    meta = JSON.parse(await readFile(path.join(dir, `${label}.json`), "utf8"));
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw stale(`ha un'impronta illeggibile (${String(error)})`);
+  }
+  if (meta?.sources !== (await sourcesDigest(spec, root))) throw stale("viene da altri sorgenti");
+  const file = path.join(dir, `${label}.wasm`);
+  let bytes;
+  try {
+    bytes = await readFile(file);
+  } catch (error) {
+    throw stale(`non c'è accanto alla sua impronta (${String(error)})`);
+  }
+  const hash = hashOf(bytes);
+  if (hash !== meta.hash) throw stale("non ha i byte della sua impronta");
+  return { bytes, file, hash };
 }
 
 /** Vero se `file` (assoluto) è un sorgente da cui viene il modulo. */

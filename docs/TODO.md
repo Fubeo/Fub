@@ -2,7 +2,6 @@
 
 ## In coda
 
-- Documenti, T21c: le scene `documenti-lettera` e `documenti-stretta`, la mappa `pagina` senza `attende`, il motore compilato una volta sola nei banchi della CI
 - Cluster: la corsia leggera non chiude un Vite rimasto da un lavoro di prima, che tiene la porta 1451 e fa fallire i lavori dopo
 - Script: in Lettura Ctrl+F non trova il testo del file (cerca nell'indice, che dei file senza formato non ha il corpo); e la pagina tiene i margini larghi in un riquadro stretto (media query sulla finestra, non sul riquadro) (CodeRabbit sulla #631)
 - Rossi a caso che sul PC Debian non si riproducono (0 su 20 sotto carico): rifare le loro scene 20 volte sul server di GitHub, dove nascono, e togliere la causa lì

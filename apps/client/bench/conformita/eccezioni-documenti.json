@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "pezzo": "pagina.dipinto",
+    "proprieta": "border-radius",
+    "motivo": "Nel prototipo la carta ha una tela sola, che eredita i 2px degli angoli (`border-radius: inherit`). L'app dipinge a tessere (`paint/tiles.ts`), che si toccano e quindi non hanno angoli tondi; gli stessi 2px li dà la carta, che taglia le tessere con `overflow: hidden` (`skin/docx.css`). La differenza è nel valore della tela, non in ciò che si vede.",
+    "riferimento": "piano/cornice-office T21c, src/editors/documenti/paint/tiles.ts"
+  }
+]

@@ -81,6 +81,8 @@ jobs:
       # rifarebbe sugli stessi byte di `main`, dove girano sempre. I test del
       # workspace invece non hanno un filtro: leggono anche `apps/client/` e
       # `docs/` (i mirror TS, le fixture, i contratti).
+      # I banchi del client (`client`) leggono anche il motore dei documenti:
+      # le scene dei documenti lo caricano, e un motore cambiato le cambia.
       # La WebView vera compila l'app intera e la misura: la tocca ogni cosa
       # che ci finisce dentro (le app, i crate, `vendor/`, gli asset, gli
       # esempi, i manifest e la toolchain di Cargo) o che cambia il job.
@@ -122,7 +124,7 @@ jobs:
           else
             echo "codice=false" >> "$GITHUB_OUTPUT"
           fi
-          if grep -qE '^(apps/client/|crates/fub-canvas-(core|wasm)/|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
+          if grep -qE '^(apps/client/|crates/fub-canvas-(core|wasm)/|crates/fub-docx-wasm/|vendor/(wordcraft|craft-libs)/|\.github/scripts/check-docx-wasm\.mjs$|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
             echo "client=true" >> "$GITHUB_OUTPUT"
           else
             echo "client=false" >> "$GITHUB_OUTPUT"
@@ -235,7 +237,27 @@ jobs:
           cache: npm
           cache-dependency-path: apps/client/package-lock.json
       - name: il ponte dei documenti è un modulo WebAssembly che non importa niente
-        run: node .github/scripts/check-docx-wasm.mjs
+        run: node .github/scripts/check-docx-wasm.mjs --salva=target/docx-wasm-pronto
+      # Il modulo appena provato va nella cache da cui lo leggono i banchi
+      # (`visual`, `conformita`, `a11y`), con la chiave della versione di
+      # `rustc` e dell'impronta dei sorgenti del motore: lì non si compila
+      # (cinque minuti per job, e le scene dei documenti non aspettano cargo).
+      # Solo se la chiave non c'è già, così un push che non tocca il motore
+      # non la riscrive.
+      - name: la chiave del motore dei documenti
+        id: docx_chiave
+        run: echo "chiave=$(node .github/scripts/check-docx-wasm.mjs --chiave)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: docx_cache
+        with:
+          path: target/docx-wasm-pronto
+          key: ${{ steps.docx_chiave.outputs.chiave }}
+          lookup-only: true
+      - if: steps.docx_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/docx-wasm-pronto
+          key: ${{ steps.docx_chiave.outputs.chiave }}
       # Il worker dei documenti col modulo appena compilato (lo stesso
       # `target/docx-wasm`): le prove che nel job del client non girano, perché
       # lì il motore andrebbe compilato un'altra volta.
@@ -715,6 +737,23 @@ jobs:
           node-version: 22.12.0
           cache: npm
           cache-dependency-path: apps/client/package-lock.json
+      # Il motore dei documenti già compilato, per le scene dei documenti
+      # (`FUB_PRECOMPILED_WASM`, `apps/client/build/rust-wasm.mjs`): dalla
+      # cache che `invarianti` riempie; senza (un motore cambiato, una cache
+      # scaduta) si compila qui, prima delle scene, che non aspettano cargo.
+      # Un modulo che non viene dai sorgenti di adesso è un errore, non un
+      # ripiego.
+      - name: la chiave del motore dei documenti
+        id: docx_chiave
+        run: echo "chiave=$(node .github/scripts/check-docx-wasm.mjs --chiave)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: docx_cache
+        with:
+          path: target/docx-wasm-pronto
+          key: ${{ steps.docx_chiave.outputs.chiave }}
+      - name: il motore dei documenti, se la cache non l'ha
+        if: steps.docx_cache.outputs.cache-hit != 'true'
+        run: node .github/scripts/check-docx-wasm.mjs --salva=target/docx-wasm-pronto
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
@@ -728,6 +767,8 @@ jobs:
       - name: le scene restano uguali alle baseline del runner
         id: bench_verify
         run: npm run bench:verify -- --workers=4 --light=${{ matrix.light }}
+        env:
+          FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
         working-directory: apps/client
       # Anche con il job verde, se una foto è stata ripresa al secondo scatto
       # (`instabili.json`): così si vede quale scena va resa stabile. E se una
@@ -770,6 +811,23 @@ jobs:
           node-version: 22.12.0
           cache: npm
           cache-dependency-path: apps/client/package-lock.json
+      # Il motore dei documenti già compilato, per le scene dei documenti
+      # (`FUB_PRECOMPILED_WASM`, `apps/client/build/rust-wasm.mjs`): dalla
+      # cache che `invarianti` riempie; senza (un motore cambiato, una cache
+      # scaduta) si compila qui, prima delle scene, che non aspettano cargo.
+      # Un modulo che non viene dai sorgenti di adesso è un errore, non un
+      # ripiego.
+      - name: la chiave del motore dei documenti
+        id: docx_chiave
+        run: echo "chiave=$(node .github/scripts/check-docx-wasm.mjs --chiave)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: docx_cache
+        with:
+          path: target/docx-wasm-pronto
+          key: ${{ steps.docx_chiave.outputs.chiave }}
+      - name: il motore dei documenti, se la cache non l'ha
+        if: steps.docx_cache.outputs.cache-hit != 'true'
+        run: node .github/scripts/check-docx-wasm.mjs --salva=target/docx-wasm-pronto
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
@@ -783,6 +841,8 @@ jobs:
       - name: la grafica segue il prototipo
         id: bench_conformita
         run: npm run bench:conformita -- --light=${{ matrix.light }} --workers=3
+        env:
+          FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
         working-directory: apps/client
       - name: le animazioni seguono il prototipo
         id: bench_animazioni
@@ -827,6 +887,23 @@ jobs:
           node-version: 22.12.0
           cache: npm
           cache-dependency-path: apps/client/package-lock.json
+      # Il motore dei documenti già compilato, per le scene dei documenti
+      # (`FUB_PRECOMPILED_WASM`, `apps/client/build/rust-wasm.mjs`): dalla
+      # cache che `invarianti` riempie; senza (un motore cambiato, una cache
+      # scaduta) si compila qui, prima delle scene, che non aspettano cargo.
+      # Un modulo che non viene dai sorgenti di adesso è un errore, non un
+      # ripiego.
+      - name: la chiave del motore dei documenti
+        id: docx_chiave
+        run: echo "chiave=$(node .github/scripts/check-docx-wasm.mjs --chiave)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: docx_cache
+        with:
+          path: target/docx-wasm-pronto
+          key: ${{ steps.docx_chiave.outputs.chiave }}
+      - name: il motore dei documenti, se la cache non l'ha
+        if: steps.docx_cache.outputs.cache-hit != 'true'
+        run: node .github/scripts/check-docx-wasm.mjs --salva=target/docx-wasm-pronto
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
@@ -839,6 +916,8 @@ jobs:
         working-directory: apps/client
       - name: il contrasto della pagina vera e i gesti della tastiera
         run: npm run bench:a11y -- --light=${{ matrix.light }} --parte=${{ matrix.parte }}/2 --workers=4
+        env:
+          FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
         working-directory: apps/client
       # L'esito della parte e il debito che ha visto, per `a11y-esito`: anche
       # da una parte rossa, che lì conta come rossa. Una parte caduta prima
