@@ -14117,6 +14117,13 @@ button.cm-fub-page-icon:focus-visible {
   overflow: hidden;
 }
 
+/* Il vassoio del foglio prende il passo del testo del foglio del simulatore
+   (`.xl { font: 13px/1.3 }`): la superficie della cartella non lo fissa, e i
+   bottoni con le lettere e il formato del numero erediterebbero 1.45. */
+.gbar.of-bar.grid-tray {
+  line-height: 1.3;
+}
+
 .of-left,
 .of-right {
   display: flex;
@@ -16958,13 +16965,6 @@ textarea.of-in {
   border-top: 1px solid var(--border);
   background: var(--sheet-2);
   padding: 0 var(--space-4);
-}
-/* Il vassoio del foglio (`editors/grid/vassoio/`, dietro la bandiera
-   `foglio=vassoio`) prende il passo del testo del foglio del simulatore
-   (`.xl { font: 13px/1.3 }`): la superficie della cartella non lo fissa, e i
-   bottoni con le lettere e il formato del numero erediterebbero 1.45. */
-.grid-ribbon-host > .grid-tray {
-  line-height: 1.3;
 }
 /* La barra del documento veste la barra a schede del kit (`.kit-ribbon-*`,
    in `skin/kit.css`). Qui restano le parti che il kit non ha: i pulsanti della
