@@ -19,7 +19,6 @@
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
 - T35 · I comandi del vassoio del foglio e il loro test di giro
-- T36 · Il vassoio del foglio, dietro una bandiera
 - T37 · I riquadri del vassoio del foglio
 - T38 · Il menu del tasto destro e la mini-barra del foglio col vassoio
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
