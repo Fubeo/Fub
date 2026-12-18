@@ -20,7 +20,15 @@ async function apre(page, section, id, popped) {
     await page.locator(`${BAR} .of-tab[data-sec="${section}"]`).click();
     await page.waitForSelector(`${BAR}[data-sec="${section}"]`);
   }
-  await page.locator(`${BAR} [data-c="${id}"]:not([data-arrow])`).first().click();
+  // A 1280 molte voci stanno in «Altri comandi»: di lì, come `comandoApp`
+  // della mappa.
+  const button = page.locator(`${BAR} [data-c="${id}"]:not([data-arrow])`).first();
+  if (await button.isVisible()) await button.click();
+  else {
+    const name = await button.getAttribute("aria-label");
+    await page.locator(`${BAR} [data-more]`).first().click();
+    await page.locator(".context-menu").getByText(name, { exact: true }).click();
+  }
   await page.waitForSelector(popped);
 }
 

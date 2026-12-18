@@ -5,7 +5,11 @@
 // immagine che sfuma, spenti col moto ridotto. Lo guarda la scena del vassoio.
 
 const V = ".pane.focus .grid-surface .of-bar";
-const COND = `${V} [data-c="cond"]:not([data-arrow])`;
+// Inserisci → Funzione: a 1280 è in vista, mentre la Formattazione
+// condizionale e gli stili della Home stanno in «Altri comandi», e il
+// riquadro entrerebbe dal menu invece che dalla voce.
+const INSERT = `${V} .of-tab[data-sec="insert"]`;
+const FN = `${V} .of-sec[data-sec="insert"] [data-c="i-fn"]:not([data-arrow])`;
 
 async function press(page, selector) {
   const box = await page.locator(selector).first().boundingBox();
@@ -20,12 +24,18 @@ const lacks = (selector) => async (page) => !(await has(selector)(page));
 export const CHOREOGRAPHIES = [
   {
     id: "vassoio-riquadro",
-    title: "Vassoio del foglio: il riquadro della formattazione condizionale entra dalla voce ed esce come immagine",
+    title: "Vassoio del foglio: il riquadro delle funzioni entra dalla voce ed esce come immagine",
     sources: ["src/kit/office-bar/popover.ts"],
     scene: "foglio-vassoio",
-    act: (page) => press(page, COND),
+    setup: async (page) => {
+      await press(page, INSERT);
+      await page.waitForSelector(`${V}[data-sec="insert"]`);
+      await page.locator(FN).first().waitFor({ state: "visible" });
+      await page.waitForTimeout(400);
+    },
+    act: (page) => press(page, FN),
     started: has(".of-pop"),
-    arrived: has(".of-pop.xl-gal .xl-gi:focus, .of-pop.xl-gal:focus-within"),
+    arrived: has(".of-pop.xl-fnl .of-opt"),
     undo: (page) => page.keyboard.press("Escape"),
     returned: lacks(".of-pop"),
     exit: true,
