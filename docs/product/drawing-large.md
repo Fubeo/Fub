@@ -81,8 +81,10 @@ si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima.
 L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
 che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
 elementi (ritagli, maschere, punte, istanze, copie, testi su un tracciato) e
-non contengono blocchi estranei; negli altri riprende la misura di ogni
-oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
+non contengono blocchi estranei. Nel livello toccato, se la sua testa è
+quella di prima e non ritaglia, ogni figlio rimasto allo stesso posto
+riprende il suo oggetto senza rifare stile, matrice e percorso; negli altri
+casi riprende la misura di ogni oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
 anche il garbage collector del browser.
 
 Le forme di un gruppo con più di 512 figli stanno in blocchi da 256: gruppi
