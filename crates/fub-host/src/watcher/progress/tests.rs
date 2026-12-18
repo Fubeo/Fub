@@ -60,7 +60,11 @@ struct Bench {
 /// Un vault aperto e già indicizzato, con il racconto dell'apertura alle spalle.
 fn bench() -> Bench {
     let dir = tempfile::tempdir().expect("tempdir");
-    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).expect("utf8");
+    // La radice canonica, come quella che il vault aperto tiene: su Windows la
+    // cartella temporanea ha un nome corto (`RUNNER~1`) e i cambiamenti con
+    // l'altro nome cadrebbero fuori dal vault.
+    let root =
+        Utf8PathBuf::from_path_buf(dir.path().canonicalize().expect("canonical")).expect("utf8");
     std::fs::write(root.join("Prima.md"), "# Prima\n").expect("seed");
     let seen = Seen::default();
     let host = Host::new()
