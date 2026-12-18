@@ -983,7 +983,7 @@ Dal prototipo: `PLAN-ui/scene/scena-foglio.mjs` (come portare il simulatore in o
 Casi limite: la tela del simulatore (le celle dipinte non hanno DOM: si confrontano le intestazioni e le cornici DOM attorno, e i colori che la tela legge da CSS con `xlTone` si confrontano sulle regole di T41); un pezzo che nel simulatore c'è solo dopo un gesto (clic su una voce, tasto destro) → il gesto nei `comandi` della vista; il telefono, dove il simulatore stringe il vassoio (pezzi con i soli stati a 390); un pezzo «proposta» (riquadri laterali); `verifica.mjs` che rifiuta una mappa senza pezzi vivi (deve dire «in attesa», non «verde vuoto»).
 Fatto quando: `npm run bench:conformita -- --prototipo=xlsx` dice tutti i pezzi «in attesa» (raggruppati per task) e nessun errore; con `--attese` legge i valori del simulatore per ogni pezzo in ogni stato; `npm run bench:animazioni -- --prototipo=xlsx` dice tutte le voci «in attesa» ed esce con 0; `node bench/photos.mjs --only=<le scene foglio-*>` le apre tutte senza errori di pagina (le differenze di pixel dalle foto del runner sono attese fuori dal runner); `npx vitest run bench/scene.test.ts` verde con le foto del runner. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #831
 
 ## T35 · I comandi del vassoio del foglio e il loro test di giro
 
