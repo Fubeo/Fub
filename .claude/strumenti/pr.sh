@@ -12,7 +12,7 @@ segni() { for f in "$FUB_STATO/$1"/*; do [ -f "$f" ] && printf '%s\t%s\n' "${f##
 lette=$(segni approvate 1 | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | rtrimstr(" "))}] | add // {}')
 attese=$(segni dipende 99 | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | rtrimstr(" "))}] | add // {}')
 scelte=$(segni manutentore 1 | jq -Rn '[inputs | split("\t") | {(.[0]): true}] | add // {}')
-gh pr list --limit 50 --json number,headRefName,headRefOid,isDraft,mergeable,author,statusCheckRollup |
+elenco_pr number,headRefName,headRefOid,isDraft,mergeable,author,statusCheckRollup |
 jq -r --arg io "$io" --argjson lette "$lette" --argjson attese "$attese" --argjson scelte "$scelte" '
   def stato: if .__typename == "StatusContext" then (.state | ascii_downcase)
              elif .status != "COMPLETED" then "pending"

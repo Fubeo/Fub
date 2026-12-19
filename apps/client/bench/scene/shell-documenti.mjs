@@ -5,5 +5,6 @@
 // `SCENE` dopo `S_FOGLIO`.
 import { SCENE as lettera } from "./documenti/lettera.mjs";
 import { SCENE as pannelli } from "./documenti/pannelli.mjs";
+import { SCENE as schede } from "./documenti/schede.mjs";
 
-export const S_DOCUMENTI = [...lettera, ...pannelli];
+export const S_DOCUMENTI = [...lettera, ...pannelli, ...schede];

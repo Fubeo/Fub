@@ -1,8 +1,9 @@
 // La mappa dei documenti, area «schede» (T23): la miniatura della prima
 // pagina (`docxThumb`, `.dx-th`). Un pezzo di `mappa-documenti.mjs`. Nel
 // simulatore la miniatura sta nello scambiatore; nell'app sulla scheda del
-// documento, nella scena `documenti-telefono` di T23.
-import { LARGHI, apri, attende } from "./comuni.mjs";
+// documento a riposo, nella scena `documenti-schede` (il computer: la parte
+// del telefono aspetta l'interfaccia nuova del telefono).
+import { LARGHI, apri } from "./comuni.mjs";
 
 export const VISTE = {
   "schede-miniatura": {
@@ -16,12 +17,12 @@ export const VISTE = {
         await page.waitForSelector(".dx-th");
       },
     },
-    app: { scena: "documenti-telefono" },
+    app: { scena: "documenti-schede" },
   },
 };
 
-export const PEZZI = attende("T23", [
+export const PEZZI = [
   { id: "schede.miniatura", vista: "schede-miniatura", prototipo: ".dx-th:not([data-broken])", app: ".dx-th:not([data-broken])", proprieta: ["height", "border-radius", "background", "box-shadow"] },
-]);
+];
 
 export const ANIMAZIONI = [];

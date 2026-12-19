@@ -1,7 +1,10 @@
 // Il presidio della chiave di apertura: **solo le sessioni dei documenti
 // aprono e chiudono un documento nell'host**: `state/document-session.ts` per
 // le sessioni di testo, `state/document-session-package.ts` per quelle del
-// pacchetto (l'editor nuovo dei documenti).
+// pacchetto (l'editor nuovo dei documenti). L'unica eccezione è la lettura
+// delle miniature (`editors/documenti/thumb-host.ts`): `readPackage` apre
+// sempre sotto una chiave, e lì la chiave nasce, serve a una lettura sola e si
+// chiude nel `finally` della stessa funzione.
 //
 // Una chiave di apertura tiene nell'host il modello di un documento di
 // videoscrittura finché qualcuno non la chiude. La shell ne crea una per ogni
@@ -32,7 +35,9 @@ const SOURCES = import.meta.glob<string>("../**/*.ts", {
 /// I proprietari delle chiavi: la sessione di testo e quella del pacchetto.
 const OWNER = "./document-session.ts";
 const PACKAGE_OWNER = "./document-session-package.ts";
-const OWNERS = new Set([OWNER, PACKAGE_OWNER]);
+/// La lettura delle miniature: apre e chiude la sua chiave nella stessa funzione.
+const THUMB_OWNER = "../editors/documenti/thumb-host.ts";
+const OWNERS = new Set([OWNER, PACKAGE_OWNER, THUMB_OWNER]);
 
 /// Le porte che aprono, chiudono o scrivono sotto una chiave.
 const KEYED = new Set(["openDocument", "documentClosed", "readPackage", "writePackage"]);
@@ -89,6 +94,9 @@ describe("la chiave di apertura ha i suoi soli proprietari", () => {
     expect(packaged.some((call) => call.includes(".readPackage("))).toBe(true);
     expect(packaged.some((call) => call.includes(".documentClosed("))).toBe(true);
     expect(packaged.some((call) => call.includes(".writePackage("))).toBe(true);
+    // Le miniature leggono e chiudono, e non scrivono mai sotto la chiave.
+    const thumbs = keyedCalls(THUMB_OWNER, SOURCES[THUMB_OWNER]!);
+    expect(thumbs.map((call) => call.replace(/^[^:]+:\d+: /, "").replace(/\(.*$/, ""))).toEqual(["api.readPackage", "api.documentClosed"]);
   });
 
   // Analizzare tutti i sorgenti col compilatore costa qualche secondo, e sotto
