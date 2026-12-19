@@ -94,6 +94,7 @@ export async function commentPop(ctx: TrayContext, anchor: HTMLElement): Promise
             rm.textContent = t("cm.delete");
             rm.addEventListener("click", () => {
               officePopOff();
+              back();
               give(ctx, DELETE, { cell: now.cell });
             });
             row.append(rm);
@@ -135,6 +136,7 @@ export async function commentPop(ctx: TrayContext, anchor: HTMLElement): Promise
         }
         if (!now.thread) {
           officePopOff();
+          back();
           give(ctx, NEW, { cell: now.cell, text });
           return;
         }
@@ -157,7 +159,6 @@ export async function commentPop(ctx: TrayContext, anchor: HTMLElement): Promise
       at,
       focus: writes() ? "textarea" : false,
       back,
-      done: back,
       lifetime: ctx.life,
     },
   );

@@ -188,6 +188,22 @@ describe("stili di tabella", () => {
   });
 });
 
+describe("il fuoco che va altrove", () => {
+  it("chiude il riquadro e resta dov'è andato: non torna alla griglia", async () => {
+    f.queries["cell.get"] = { cell: "B2", text: "12", comment: null };
+    const opens = [conditionalPop, tableStylesPop, symbolsPop, commentPop];
+    for (const open of opens) {
+      const elsewhere = document.createElement("input");
+      document.body.append(elsewhere);
+      expect(await open(f.ctx, anchor())).not.toBeNull();
+      elsewhere.focus();
+      expect(officePopNow()).toBeNull();
+      expect(document.activeElement).toBe(elsewhere);
+    }
+    expect(f.focused).toBe(0);
+  });
+});
+
 describe("funzioni", () => {
   const LIST = [
     { name: "SUM", category: "MathTrig", description: "Somma" },

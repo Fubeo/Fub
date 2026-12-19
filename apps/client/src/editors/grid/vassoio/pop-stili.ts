@@ -52,6 +52,7 @@ export function tableStylesPop(ctx: TrayContext, anchor: HTMLElement): HTMLEleme
           b.append(doc.createElement("i"), doc.createElement("i"), doc.createElement("i"), doc.createElement("i"));
           b.addEventListener("click", () => {
             officePopOff();
+            back();
             if (table) give(ctx, RESTYLE, { table: table.name, style });
             else give(ctx, MAKE, { style, header: true });
           });
@@ -61,6 +62,6 @@ export function tableStylesPop(ctx: TrayContext, anchor: HTMLElement): HTMLEleme
         el.append(node(doc, "div", "xl-gh", family === "Medium" ? t(table ? "t-style" : "tstyle") : name), g);
       }
     },
-    { label: t("tstyle.label"), focus: '[aria-pressed="true"], button', back, done: back, lifetime: ctx.life },
+    { label: t("tstyle.label"), focus: '[aria-pressed="true"], button', back, lifetime: ctx.life },
   );
 }

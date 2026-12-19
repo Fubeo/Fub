@@ -3,7 +3,7 @@
 // sue voci di Formule. Una voce comincia la formula nella cella attiva
 // (`writeFormula`), come il menu delle funzioni del nastro: il comando
 // `formulas.insertFunction` del provider non apre l'editor della cella.
-import { officeList, officePop, officePopOff, type OfficeListEntry, type OfficeListItem } from "../../../kit/office-bar";
+import { officeList, officeListbox, officePop, officePopOff, type OfficeListEntry, type OfficeListItem } from "../../../kit/office-bar";
 import { functionInfos } from "../dialogs/function";
 import { readResult } from "../dialogs/result";
 import { t as dialogT, type DialogKey } from "../dialogs/strings";
@@ -75,19 +75,19 @@ function quietList(ctx: TrayContext, anchor: HTMLElement, items: readonly Office
     (el) => {
       const doc = el.ownerDocument;
       el.classList.add("of-list");
-      el.setAttribute("role", "listbox");
       el.style.width = "348px";
+      const list = officeListbox(el, label);
       el.addEventListener("mousedown", (e) => e.preventDefault());
       items.forEach((it) => {
         if (it === "-") {
-          el.append(doc.createElement("hr"));
+          list.append(doc.createElement("hr"));
           return;
         }
         if ("h" in it) {
           const h = doc.createElement("div");
           h.className = "of-lh";
           h.textContent = it.h;
-          el.append(h);
+          list.append(h);
           return;
         }
         const b = doc.createElement("button");
@@ -110,7 +110,7 @@ function quietList(ctx: TrayContext, anchor: HTMLElement, items: readonly Office
           officePopOff();
           it.run?.();
         });
-        el.append(b);
+        list.append(b);
       });
     },
     { cls: "xl-fnl", label, focus: false, back, lifetime: ctx.life },

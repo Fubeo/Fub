@@ -47,6 +47,7 @@ export function conditionalPop(ctx: TrayContext, anchor: HTMLElement): HTMLEleme
         b.dataset.tip = name;
         b.addEventListener("click", () => {
           officePopOff();
+          back();
           run();
         });
         return b;
@@ -77,6 +78,7 @@ export function conditionalPop(ctx: TrayContext, anchor: HTMLElement): HTMLEleme
           b.append(node(doc, "span", "of-ot", t(key)));
           b.addEventListener("click", () => {
             officePopOff();
+            back();
             give(ctx, CLEAR, params);
           });
           return b;
@@ -84,6 +86,6 @@ export function conditionalPop(ctx: TrayContext, anchor: HTMLElement): HTMLEleme
         el.append(option("cond.clear.sel", {}), option("cond.clear.all", { sheet: true }));
       }
     },
-    { label: t("cond"), back, done: back, lifetime: ctx.life },
+    { label: t("cond"), back, lifetime: ctx.life },
   );
 }
