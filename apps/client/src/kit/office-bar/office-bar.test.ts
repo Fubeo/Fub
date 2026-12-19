@@ -246,6 +246,7 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     const onClose = vi.fn();
     const onReplaceOne = vi.fn(() => ({ current: 1, total: 1 }));
     const find = createOfficeFindRow({
+      placeholder: "Trova nel foglio",
       canReplace: true,
       onSearch: (q) => (q === "fub" ? { current: 1, total: 2 } : { current: 0, total: 0 }),
       onNext: () => ({ current: 2, total: 2 }),
@@ -261,6 +262,18 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(find.isOpen()).toBe(true);
     expect(find.element.querySelector(".of-fn")?.textContent).toBe("1 di 2");
     expect(find.element.querySelector<HTMLElement>(".of-fr2")?.hidden).toBe(false);
+
+    // I pulsanti portano le figure del vassoio, non segni di testo, e il campo
+    // non ha la croce del browser accanto a quella della riga.
+    for (const name of ["prev", "next", "rep", "close"]) {
+      const button = find.element.querySelector(`[data-f="${name}"]`);
+      expect(button?.querySelector("svg"), name).not.toBeNull();
+      expect(button?.textContent, name).toBe("");
+    }
+    expect(find.input.type).toBe("text");
+    find.setStatus({ current: 0, total: 0 });
+    expect(find.element.querySelector(".of-fn")?.hasAttribute("data-none")).toBe(true);
+    find.setStatus({ current: 1, total: 2 });
 
     find.replaceInput.value = "FUB";
     find.element.querySelector<HTMLButtonElement>('[data-f="one"]')?.click();

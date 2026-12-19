@@ -676,6 +676,14 @@ textarea.of-in {
   font: 13px var(--font-ui);
 }
 
+/* Il cursore dice dov'è il fuoco: il campo è la riga stessa, come nel filtro
+   dei riquadri. */
+.of-fi:focus-visible {
+  outline: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+
 .of-fi::placeholder {
   color: var(--muted);
   opacity: 0.8;
@@ -691,6 +699,14 @@ textarea.of-in {
 
 .of-fn[data-none] {
   color: var(--danger);
+}
+
+.of-fr .gb:disabled {
+  opacity: 0.36;
+}
+
+.of-fr .gsep {
+  margin: 0 3px;
 }
 
 .of-fr2 {

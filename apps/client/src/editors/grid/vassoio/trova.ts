@@ -76,9 +76,7 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
 
   const status = (): OfficeFindStatus => ({ current: index + 1, total: hits.length });
   const paint = (): void => {
-    if (!row) return;
-    row.setStatus(status());
-    row.element.querySelector(".of-fn")?.toggleAttribute("data-none", row.input.value.trim() !== "" && hits.length === 0);
+    row?.setStatus(status());
   };
   const reveal = (): void => {
     const cell = hits[index];
@@ -185,6 +183,7 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
     const own = openLifetime();
     canReplace = engine.writable();
     const made = createOfficeFindRow({
+      placeholder: t("find.row"),
       canReplace,
       onSearch: status,
       onNext: () => step(1),
@@ -203,9 +202,6 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
       },
       lifetime: own,
     });
-    made.element.setAttribute("aria-label", t("find.row"));
-    made.input.placeholder = t("find.row");
-    made.input.setAttribute("aria-label", t("find.field"));
     // La riga del kit cerca a ogni tasto e direbbe «Nessun risultato» prima
     // della risposta: qui si aspetta la quiete, e il conto cambia con lei.
     own.listen(made.element, "input", (event) => {
