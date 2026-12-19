@@ -22,7 +22,7 @@ Un ramo
 
 PR e CI
   pr                               una riga per PR aperta
-  corpo <pr> <file>                il corpo della PR dal file                invece di gh api -X PATCH …/pulls/<n>
+  corpo <pr> <file> ["<titolo>"]   corpo (e titolo) della PR dal file        invece di gh api -X PATCH …/pulls/<n>
   rossi <pr>                       le righe d'errore dei job rossi
   rilancia <pr|main> [--dopo]      i job rossi, una volta; --dopo aspetta    invece di gh run rerun
                                    la fine della corsa (in background)
