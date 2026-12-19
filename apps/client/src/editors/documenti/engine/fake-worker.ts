@@ -185,6 +185,25 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
         const x = 72 + doc.selection.focus.off * CHAR_WIDTH;
         return { type: "caret", caret: { page: 0, x, top: 75, height: 13, width: 1 }, selection: doc.selection };
       }
+      case "state": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        const sel = req.selection ?? doc.selection;
+        return {
+          type: "state",
+          state: {
+            format: { bold: doc.bold, italic: false, underline: false, strike: false, font: "Calibri", size: 11 },
+            para: { align: "left", list: null, level: 0, indent: 0, lineSpacing: 1.15 },
+            undo: doc.revision > 0,
+            redo: false,
+            track: false,
+            table: false,
+            selection: sel.anchor.off !== sel.focus.off,
+            disabled: req.ids.filter((id) => !KNOWN_COMMANDS.has(id) || (id === "edit.undo" && doc.revision === 0)),
+            revision: doc.revision,
+          },
+        };
+      }
       case "serialize": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;

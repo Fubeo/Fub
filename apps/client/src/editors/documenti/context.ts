@@ -24,7 +24,7 @@ import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCommandOutcome, DocPageList } from "./engine/client";
-import type { DocCaret, DocPos, DocSelection } from "./engine/protocol";
+import type { DocCaret, DocCommandState, DocPos, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -41,6 +41,11 @@ export interface DocumentHandle {
   caret(): Promise<{ readonly caret: DocCaret | null; readonly selection: DocSelection }>;
   /** Annulla (`-1`) o ripete (`1`) nel documento: la cronologia è del documento, non del riquadro. */
   undo(step: -1 | 1): Promise<DocCommandOutcome>;
+  /**
+   * Lo stato dei comandi `ids` alla selezione di questo riquadro: premuti,
+   * spenti, coi loro valori (il vassoio, T27). Non cambia il documento.
+   */
+  state(ids: readonly string[]): Promise<DocCommandState>;
   /** Quante pagine ha adesso. */
   pageCount(): number;
 }
@@ -61,6 +66,8 @@ export interface DxStateValue {
   /** L'aspetto che la shell mostra (`look-*`), o `null` prima che lo dica. */
   readonly look: Look | null;
   readonly readonly: boolean;
+  /** Il file non si apre: non c'è niente da cambiare, cercare o ingrandire. */
+  readonly broken: boolean;
   /** La sezione aperta della barra. */
   readonly tab: string | null;
   /** Intestazione e piè di pagina in modifica. */
@@ -172,6 +179,8 @@ export interface DxShell {
 }
 
 export interface DxLayers {
+  /** Il guscio del riquadro (`.dx`): il vassoio va per primo, sopra il corpo. */
+  readonly root: HTMLElement;
   /** Sopra la carta, nella scala delle pagine (`.dx-over`). */
   readonly content: HTMLElement;
   /** Il margine dei segni a lato (`.dx-marks`). */

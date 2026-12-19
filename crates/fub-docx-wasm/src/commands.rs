@@ -255,6 +255,7 @@ pub const ALLOWED: &[&str] = &[
     "shape.rotation",
     "shape.size",
     "shape.textDirection",
+    "styles.list",
     "table.altText",
     "table.autofit",
     "table.borders",

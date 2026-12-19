@@ -42,6 +42,44 @@ export interface DocCaret {
   readonly width: number;
 }
 
+/** Il paragrafo del cursore, per il vassoio. */
+export interface DocParaState {
+  readonly align: "left" | "center" | "right" | "justify";
+  /** L'elenco del paragrafo, o `null` se non ne ha. */
+  readonly list: "bullet" | "number" | null;
+  readonly level: number;
+  /** Il rientro sinistro, in punti. */
+  readonly indent: number;
+  /** L'interlinea come multiplo della singola, o `null` se è fissata in punti. */
+  readonly lineSpacing: number | null;
+}
+
+/**
+ * Lo stato dei comandi alla selezione di un riquadro (`fub_state`): ciò che il
+ * vassoio mostra premuto, spento o col suo valore.
+ */
+export interface DocCommandState {
+  /**
+   * Il formato dei caratteri come lo dà il motore (`format.state`): `bold`,
+   * `italic`, `underline`, `strike`, `font`, `size`, `color`, `highlight`,
+   * `styleName`… Un valore misto nella selezione è `null`.
+   */
+  readonly format: Readonly<Record<string, unknown>>;
+  /** Il paragrafo del cursore, o `null` dove non ce n'è uno. */
+  readonly para: DocParaState | null;
+  readonly undo: boolean;
+  readonly redo: boolean;
+  /** «Registra le modifiche» è acceso. */
+  readonly track: boolean;
+  /** Il cursore è in una cella. */
+  readonly table: boolean;
+  /** La selezione non è vuota. */
+  readonly selection: boolean;
+  /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */
+  readonly disabled: readonly string[];
+  readonly revision: number;
+}
+
 /** Un carattere che il documento chiede e che manca. */
 export interface DocFontNeed {
   readonly font: string;
@@ -95,6 +133,13 @@ export type DocWorkerRequest =
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
   | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number }
   | { readonly type: "caret"; readonly docId: number }
+  /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento). */
+  | {
+      readonly type: "state";
+      readonly docId: number;
+      readonly selection: DocSelection | null;
+      readonly ids: readonly string[];
+    }
   | { readonly type: "serialize"; readonly docId: number }
   | { readonly type: "fontsNeeded"; readonly docId: number }
   /** Rifà l'impaginazione dopo nuovi caratteri (`addFont`). */
@@ -125,6 +170,7 @@ export type DocWorkerResult =
   | { readonly type: "pageSize"; readonly widthPt: number; readonly heightPt: number }
   | { readonly type: "hit"; readonly pos: DocPos | null }
   | { readonly type: "caret"; readonly caret: DocCaret | null; readonly selection: DocSelection }
+  | { readonly type: "state"; readonly state: DocCommandState }
   | { readonly type: "serialize"; readonly bytes: Uint8Array; readonly elapsedMs: number }
   | { readonly type: "fontsNeeded"; readonly fonts: readonly DocFontNeed[] }
   | {

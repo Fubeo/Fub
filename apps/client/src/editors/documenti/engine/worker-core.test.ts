@@ -55,6 +55,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
     fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
     fub_hit: answer("fub_hit", { pos: null }),
     fub_caret: answer("fub_caret", { caret: null, sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
+    fub_state: answer("fub_state", { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, selection: false, disabled: [], revision: "1" }),
     fub_page_size: answer("fub_page_size", { w: 595.3, h: 841.9 }),
     fub_serialize: answer("fub_serialize", new Uint8Array([0x50, 0x4b, 3, 4])),
     fub_fonts_needed: answer("fub_fonts_needed", { fonts: [{ font: "Calibri", shown_as: ["Carlito"], metric_compatible: true }] }),

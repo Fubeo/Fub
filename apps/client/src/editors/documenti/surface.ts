@@ -374,6 +374,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     console.warn(`documenti: ${name} non si apre`, error);
     load.setAttribute("aria-busy", "false");
     withName(loadText, (n) => dxText("failed", { name: n }), name);
+    parts.context.state.set({ broken: true });
   };
 
   /** Il documento è (di nuovo) nel motore: misure, carta e parole da capo. */
@@ -446,6 +447,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     hit: (page, x, y) => engine.client.hit(whenOpen(), page, x, y),
     caret: () => engine.client.caret(whenOpen()),
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
+    state: (ids) => engine.client.state(whenOpen(), selection, ids),
     pageCount: () => sizes.length,
   };
   const pane: PaneState = {
@@ -466,7 +468,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     doc,
     pane,
     painter,
-    layers: { content: over, marks, chrome: body },
+    layers: { root, content: over, marks, chrome: body },
     shell: {
       requestMode: (id) => deps.requestMode?.(id),
       requestLook: (look) => deps.requestLook?.(look),
@@ -476,6 +478,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       mode,
       look: shownLook(parent),
       readonly: false,
+      broken: false,
       tab: null,
       hf: false,
       tool: null,

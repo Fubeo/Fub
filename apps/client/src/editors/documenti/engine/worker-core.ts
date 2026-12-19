@@ -17,9 +17,11 @@
 import { isPageDisplay } from "./display";
 import type {
   DocCaret,
+  DocCommandState,
   DocEngineErrorCode,
   DocFontNeed,
   DocOpenOptions,
+  DocParaState,
   DocPos,
   DocSelection,
   DocStory,
@@ -41,6 +43,7 @@ export interface DocxWasmExports {
   fub_display(handle: number, page: number): number;
   fub_hit(handle: number, page: number, x: number, y: number): number;
   fub_caret(handle: number): number;
+  fub_state(handle: number, ptr: number, len: number): number;
   fub_page_size(handle: number, page: number): number;
   fub_serialize(handle: number): number;
   fub_fonts_needed(handle: number): number;
@@ -61,6 +64,7 @@ const FUNCTIONS = [
   "fub_display",
   "fub_hit",
   "fub_caret",
+  "fub_state",
   "fub_page_size",
   "fub_serialize",
   "fub_fonts_needed",
@@ -149,6 +153,44 @@ function caret(value: unknown): DocCaret | null {
 }
 
 /** La revisione del ponte: un `u64` che attraversa il JSON come stringa. */
+const ALIGNS = new Set(["left", "center", "right", "justify"]);
+
+function flag(value: unknown, what: string): boolean {
+  if (typeof value !== "boolean") throw invalid(what);
+  return value;
+}
+
+function paraState(value: unknown): DocParaState | null {
+  if (value === null) return null;
+  const p = record(value, "paragraph state");
+  if (typeof p.align !== "string" || !ALIGNS.has(p.align)) throw invalid("paragraph state");
+  if (p.list !== null && p.list !== "bullet" && p.list !== "number") throw invalid("paragraph state");
+  return {
+    align: p.align as DocParaState["align"],
+    list: p.list,
+    level: count(p.level, "paragraph state"),
+    indent: finite(p.indent, "paragraph state"),
+    lineSpacing: p.lineSpacing === null ? null : finite(p.lineSpacing, "paragraph state"),
+  };
+}
+
+function commandState(value: Record<string, unknown>): DocCommandState {
+  if (!Array.isArray(value.disabled) || !value.disabled.every((id) => typeof id === "string")) {
+    throw invalid("state");
+  }
+  return {
+    format: record(value.format, "state"),
+    para: paraState(value.para),
+    undo: flag(value.undo, "state"),
+    redo: flag(value.redo, "state"),
+    track: flag(value.track, "state"),
+    table: flag(value.table, "state"),
+    selection: flag(value.selection, "state"),
+    disabled: value.disabled as string[],
+    revision: revision(value.revision),
+  };
+}
+
 function revision(value: unknown): number {
   if (typeof value !== "string" || !/^\d+$/.test(value)) throw invalid("revision");
   const n = Number(value);
@@ -317,6 +359,11 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         ok(m.fub_caret(request.docId));
         const out = json("caret");
         return { result: { type: "caret", caret: caret(out.caret), selection: selection(out.sel) }, transfer: [] };
+      }
+      case "state": {
+        const body = text({ sel: request.selection, ids: request.ids });
+        ok(withInput(body, (p, n) => m.fub_state(request.docId, p, n)));
+        return { result: { type: "state", state: commandState(json("state")) }, transfer: [] };
       }
       case "serialize": {
         const started = now();

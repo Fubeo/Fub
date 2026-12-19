@@ -14,6 +14,7 @@
 
 import type {
   DocCaret,
+  DocCommandState,
   DocFontNeed,
   DocOpenOptions,
   DocPos,
@@ -79,6 +80,8 @@ export interface DocWorkerClient {
   pageSize(docId: number, page: number): Promise<{ readonly widthPt: number; readonly heightPt: number }>;
   hit(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
   caret(docId: number): Promise<{ readonly caret: DocCaret | null; readonly selection: DocSelection }>;
+  /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento, con `null`). */
+  state(docId: number, selection: DocSelection | null, ids: readonly string[]): Promise<DocCommandState>;
   serialize(docId: number): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }>;
   fontsNeeded(docId: number): Promise<readonly DocFontNeed[]>;
   /** Rifà l'impaginazione dopo `addFont`: le pagine, quelle cambiate e la revisione nuova. */
@@ -303,6 +306,12 @@ export function createDocWorkerClient(
         const r = await send({ type: "caret", docId: handle }, "caret");
         return { caret: r.caret, selection: r.selection };
       });
+    },
+    state(docId, selection, ids) {
+      return enqueue(
+        docId,
+        async (handle) => (await send({ type: "state", docId: handle, selection, ids }, "state")).state,
+      );
     },
     serialize(docId) {
       return enqueue(docId, async (handle) => {
