@@ -8,6 +8,7 @@ import {
   type GridBytesWindow,
 } from "../../host/contract";
 import type { GridHost } from "./engine";
+import { onWhite, tableLook, themeColors } from "./ribbon/palette";
 import { clearGridThumbCache, gridThumb } from "./thumb";
 
 const BOOK = (fixture.session as GridBytesSession).book;
@@ -166,5 +167,52 @@ describe("editors/grid/thumb (Piano 7 T45)", () => {
 
     // File mancante -> null senza errori
     expect(await gridThumb("missing.xlsx", port)).toBeNull();
+  });
+
+  it("l'intestazione di una tabella ha il colore dello stile al 16%, e senza stile resta solo in grassetto", async () => {
+    const look = tableLook("TableStyleMedium2", themeColors(BOOK.theme_colors));
+    const table = (name: string, column: number, style: string): GridBytesWindow["tables"][number] => ({
+      name, row: 1, column, rows: 3, columns: 1, header_row: true, totals_row: false, banded_rows: true,
+      banded_columns: false, first_column: false, last_column: false, filter_button: true, style,
+    });
+    const host = {
+      listGridSurfaces: async () => [
+        { id: "xlsx", family: GRID_FAMILY, protocol_version: GRID_BYTES_PROTOCOL_VERSION, format: "xlsx" },
+      ],
+      openGridBytes: async () => makeSession("rev-t"),
+      gridBytesWindow: async () => ({
+        ...makeWindow("rev-t"),
+        tables: [table("con", 1, "TableStyleMedium2"), table("senza", 2, "")],
+      }),
+      closeGridBytes: async () => {},
+    } as unknown as GridHost;
+    const thumb = await gridThumb("Conti.xlsx", { host, source: async () => ({ format: "xlsx", journal: "", base: "AQ==" }) });
+    const cells = Array.from(thumb!.element.querySelectorAll("tr"), (row) => row.querySelectorAll("td"));
+    const header = cells[1]![1]!;
+    expect(header.style.fontWeight).toBe("600");
+    expect(header.style.background).toBe(onWhite((look.headerFill ?? look.line)!, 0.16));
+    expect(header.style.color).toBe("#1d1d1b");
+    expect(cells[1]![2]!.style.fontWeight).toBe("600");
+    expect(cells[1]![2]!.style.background).toBe("");
+    expect(cells[2]![1]!.style.background).toBe("");
+  });
+
+  it("le righe e le colonne nascoste non si disegnano", async () => {
+    const win = makeWindow("rev-h");
+    win.rows[3]!.hidden = true;
+    win.columns[1]!.hidden = true;
+    const host = {
+      listGridSurfaces: async () => [
+        { id: "xlsx", family: GRID_FAMILY, protocol_version: GRID_BYTES_PROTOCOL_VERSION, format: "xlsx" },
+      ],
+      openGridBytes: async () => makeSession("rev-h"),
+      gridBytesWindow: async () => win,
+      closeGridBytes: async () => {},
+    } as unknown as GridHost;
+    const thumb = await gridThumb("Conti.xlsx", { host, source: async () => ({ format: "xlsx", journal: "", base: "AQ==" }) });
+    expect(thumb!.element.querySelectorAll("tr")).toHaveLength(17);
+    expect(thumb!.element.querySelectorAll("col")).toHaveLength(4);
+    expect(thumb!.element.querySelectorAll("tr:first-child td")).toHaveLength(4);
+    expect(thumb!.element.textContent).not.toContain("42");
   });
 });

@@ -117,4 +117,39 @@ describe("tab-switcher (T16)", () => {
     expect(isTabSwitcherOpen()).toBe(false);
     expect(world.aside).toEqual(["Due.md"]);
   });
+
+  it("la riga scelta la dice chi ha il fuoco: il campo, o l'elenco tenendo giù Ctrl", () => {
+    openTabSwitcher();
+    const field = document.querySelector<HTMLElement>(".sw-q")!;
+    expect(document.activeElement).toBe(field);
+    expect(field.getAttribute("aria-activedescendant")).toBe("sw-o-1");
+    expect(document.querySelector(".sw-card")!.hasAttribute("aria-activedescendant")).toBe(false);
+    closeTabSwitcher(false);
+
+    openTabSwitcher({ hold: true });
+    const list = document.querySelector<HTMLElement>(".sw-list")!;
+    expect(document.activeElement).toBe(list);
+    expect(list.getAttribute("aria-activedescendant")).toBe("sw-o-1");
+  });
+
+  it("le righe non contengono controlli: la crocetta chiude col mouse, Canc dalla tastiera", () => {
+    openTabSwitcher();
+    expect(document.querySelector(".sw-row button, .sw-row [tabindex]")).toBeNull();
+    document.querySelectorAll<HTMLElement>(".sw-x")[2]!.click();
+    expect(document.querySelectorAll(".sw-row")).toHaveLength(2);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
+    expect(document.querySelectorAll(".sw-row")).toHaveLength(1);
+  });
+
+  it("Tab riporta nella tavola il fuoco finito fuori, senza cambiare la scelta", () => {
+    openTabSwitcher();
+    const tab = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    (document.activeElement as HTMLElement).blur();
+    tab();
+    const field = document.querySelector<HTMLElement>(".sw-q")!;
+    expect(document.activeElement).toBe(field);
+    expect(field.getAttribute("aria-activedescendant")).toBe("sw-o-1");
+    tab();
+    expect(field.getAttribute("aria-activedescendant")).toBe("sw-o-2");
+  });
 });

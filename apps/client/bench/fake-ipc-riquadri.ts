@@ -64,6 +64,7 @@ const USERS: Record<string, string[]> = { B2: ["B4"], B3: ["B4", "C3"], B4: ["C3
 const COMMENT = {
   sheet: "s1",
   cell: "B4",
+  display: "680",
   author: "Anna",
   text: "Il totale non conta ancora la bolletta di agosto.",
   replies: [{ author: "Luca", text: "La aggiungo appena arriva.", when: "2026-08-19T08:10:00+02:00" }],
