@@ -2,8 +2,6 @@
 
 ## In coda
 
-- Disegno da 49 900 elementi, il resto del ritardo al rilascio del tratto (~100 ms a piena velocità, ~270 ms rallentato tre volte): l'indice degli oggetti rifatto dentro il rilascio, il painter, il motore della scena; dove va il tempo e la via proposta in [#840](https://github.com/Fubeo/Fub/issues/840)
-
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - T25 · Gli stati del documento

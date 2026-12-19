@@ -155,3 +155,21 @@ describe("l'indice riprende i livelli che il passo non tocca", () => {
     expect(plain).not.toHaveBeenCalled();
   });
 });
+
+describe("i livelli senza l'indice", () => {
+  it("sono quelli dell'indice, anche con un sottolivello, bloccati o spostati, e non fanno nessun oggetto", () => {
+    const s = opened(doc(LAYERS.replace("</g>", '<g id="lc" fub:layer="Dentro"><rect id="c1" x="0" y="60" width="5" height="5"/></g></g>')));
+    const same = () => {
+      s.builder.build(s.engine);
+      s.unit.mockClear();
+      const alone = s.indexer.layers(s.engine.model!);
+      expect(s.unit).not.toHaveBeenCalled();
+      expect(alone).toEqual(s.fresh().layers);
+    };
+    same();
+    s.apply({ op: "set", id: "lb", attrs: { "fub:locked": "true", transform: "translate(5 5)" } });
+    same();
+    s.apply({ op: "remove", target: "la" });
+    same();
+  });
+});

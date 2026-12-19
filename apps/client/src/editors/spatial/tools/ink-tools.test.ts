@@ -16,6 +16,7 @@ import { createDrawEditor, type DrawEditor, type DrawEditorOptions } from "./edi
 import type { SavedPen } from "../../../ink/pens";
 import { strokeElem } from "./edit";
 import { TOOLS, toolSpec } from "./registry";
+import { SceneIndexer } from "./hit";
 
 const RECT = '<rect id="o1a2b3c4d" x="60" y="60" width="20" height="20" fill="none" stroke="#000000" stroke-width="2"/>';
 const PAGE = doc(`<title>Prova</title>${LAYER}${RECT}</g>`);
@@ -155,6 +156,16 @@ describe("la penna dell'editor", () => {
     expect(stroke!.brush).toBe(formatInkBrush(INK_TOOLS.stroke("pen")!.brush(editor.width, { pressure: false, continued: false })));
     expect(stroke!.brush).toContain("sim=1");
     expect(stroke!.opacity).toBeNull();
+  });
+
+  it("senza niente di scelto il rilascio non rifà l'indice degli oggetti, che in un disegno grande costa", () => {
+    mount();
+    editor.setTool("pen");
+    const index = vi.spyOn(SceneIndexer.prototype, "index");
+    drag(LINE);
+    expect(strokesOf(editor.engine.text, "pen")).toHaveLength(1);
+    expect(index).not.toHaveBeenCalled();
+    index.mockRestore();
   });
 
   it("con la penna vera scrive la pressione com'è, e sim=0", () => {
