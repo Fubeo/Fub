@@ -71,7 +71,7 @@ impl Instance {
     }
 
     /// Il testo che la cella mostra, col suo formato e quello condizionale.
-    fn shown_text(&self, sheet: usize, at: CellRef, cache: &mut CfCache) -> String {
+    pub(super) fn shown_text(&self, sheet: usize, at: CellRef, cache: &mut CfCache) -> String {
         let value = self.shown_value(sheet, at);
         let workbook = self.shown();
         let look = display::look(workbook, sheet, &workbook.sheets[sheet], at, cache);

@@ -5,6 +5,7 @@
 // per `(path, revision)`.
 
 import type { GridBytesCell, GridBytesWindow, GridMerge, GridTable } from "../../host/contract";
+import { onWhite, tableLook, themeColors } from "./ribbon/palette";
 import { openReadOnlyGrid, type ReadOnlyGridPort } from "./sola-lettura";
 import { gridThumbText } from "./thumb-strings";
 import { validateBytesWindow } from "./workbook";
@@ -91,13 +92,23 @@ function isHiddenByMerge(merges: readonly GridMerge[], row: number, col: number)
   return false;
 }
 
-function isTableHeaderCell(tables: readonly GridTable[], row: number, col: number): boolean {
+/// La tabella che ha in `row`, `col` una cella dell'intestazione.
+function tableHeaderAt(tables: readonly GridTable[], row: number, col: number): GridTable | null {
   for (const tb of tables) {
     if (tb.header_row && row === tb.row && col >= tb.column && col < tb.column + tb.columns) {
-      return true;
+      return tb;
     }
   }
-  return false;
+  return null;
+}
+
+/// Il fondo dell'intestazione: il colore dello stile della tabella al 16% sul
+/// bianco, come `xlMix` del simulatore. `null` per una tabella senza stile.
+function headerTint(table: GridTable, theme: readonly string[]): string | null {
+  if (table.style === "") return null;
+  const look = tableLook(table.style, theme);
+  const color = look.headerFill ?? look.line;
+  return color === null ? null : onWhite(color, 0.16);
 }
 
 function naturalAlign(cell: GridBytesCell | undefined): "left" | "right" | "center" {
@@ -107,7 +118,7 @@ function naturalAlign(cell: GridBytesCell | undefined): "left" | "right" | "cent
   return "left";
 }
 
-function buildThumbDom(doc: Document, win: GridBytesWindow): HTMLElement {
+function buildThumbDom(doc: Document, win: GridBytesWindow, theme: readonly string[]): HTMLElement {
   const wrap = doc.createElement("div");
   wrap.className = "xl-th";
   const table = doc.createElement("table");
@@ -124,7 +135,12 @@ function buildThumbDom(doc: Document, win: GridBytesWindow): HTMLElement {
     }
   }
 
+  // Le righe e le colonne nascoste non si vedono nel foglio, e nemmeno qui.
+  const hiddenRows = new Set(win.rows.filter((row) => row.hidden).map((row) => row.index));
+  const hiddenCols = new Set(win.columns.filter((column) => column.hidden).map((column) => column.index));
+
   for (let c = 0; c < THUMB_COLS; c++) {
+    if (hiddenCols.has(c)) continue;
     const col = doc.createElement("col");
     const widthPx = Math.round((colWidthByIndex.get(c) ?? DEFAULT_COL_WIDTH) * COL_SCALE);
     col.style.width = `${widthPx}px`;
@@ -143,8 +159,10 @@ function buildThumbDom(doc: Document, win: GridBytesWindow): HTMLElement {
 
   const tbody = doc.createElement("tbody");
   for (let r = 0; r < THUMB_ROWS; r++) {
+    if (hiddenRows.has(r)) continue;
     const tr = doc.createElement("tr");
     for (let c = 0; c < THUMB_COLS; c++) {
+      if (hiddenCols.has(c)) continue;
       const td = doc.createElement("td");
       if (!isHiddenByMerge(win.merges, r, c)) {
         const cell = cellMap.get(`${r}:${c}`);
@@ -158,8 +176,12 @@ function buildThumbDom(doc: Document, win: GridBytesWindow): HTMLElement {
                 ? "left"
                 : naturalAlign(cell);
         td.style.textAlign = align;
-        if (style?.bold || isTableHeaderCell(win.tables, r, c)) {
-          td.style.fontWeight = "600";
+        const header = tableHeaderAt(win.tables, r, c);
+        if (style?.bold || header) td.style.fontWeight = "600";
+        const tint = header ? headerTint(header, theme) : null;
+        if (tint) {
+          td.style.background = tint;
+          td.style.color = "#1d1d1b";
         }
         td.textContent = cell?.display ?? "";
       }
@@ -217,7 +239,7 @@ export async function gridThumb(
           ? gridThumbText("sheetOne")
           : gridThumbText("sheetOther", { n: sheetCount });
 
-      const template = buildThumbDom(doc, win);
+      const template = buildThumbDom(doc, win, themeColors(session.book?.theme_colors));
       cacheSet(path, { revision: session.revision, info, template });
 
       return {

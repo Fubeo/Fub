@@ -114,7 +114,9 @@ function paintSelection(): void {
   activeRow?.scrollIntoView?.({ block: "nearest" });
   const input = host.querySelector<HTMLInputElement>(".sw-q");
   const card = host.querySelector<HTMLElement>(".sw-card");
-  for (const el of [input, card]) {
+  // Il fuoco sta nel campo o, tenendo giù Ctrl, sull'elenco: la riga scelta la
+  // dicono loro, perché un dialogo non può.
+  for (const el of [input, host.querySelector<HTMLElement>(".sw-list")]) {
     if (!el) continue;
     if (activeRow) el.setAttribute("aria-activedescendant", activeRow.id);
     else el.removeAttribute("aria-activedescendant");
@@ -252,11 +254,13 @@ function renderList(): void {
       where.append(document.createElement("i"));
     }
 
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
+    // Una voce di un elenco non può contenere un pulsante: la crocetta è del
+    // mouse, e dalla tastiera si chiude con Canc, che la riga dichiara.
+    row.setAttribute("aria-keyshortcuts", "Delete");
+    const closeBtn = document.createElement("span");
     closeBtn.className = "sw-x";
-    closeBtn.tabIndex = -1;
-    closeBtn.setAttribute("aria-label", t("finestra.head.close_file"));
+    closeBtn.title = t("finestra.head.close_file");
+    closeBtn.setAttribute("aria-hidden", "true");
     const xIco = iconEl("x");
     if (xIco) closeBtn.append(xIco);
 
@@ -296,6 +300,12 @@ function closeEntryAt(idx: number): void {
     return;
   }
   renderList();
+}
+
+/// Dove sta il fuoco a tavola aperta: nel campo del filtro o, tenendo giù
+/// Ctrl, sull'elenco.
+function focusSwitcher(): void {
+  sw.host?.querySelector<HTMLElement>(sw.hold ? ".sw-list" : ".sw-q")?.focus({ preventScroll: true });
 }
 
 /// Chiude la tavola del commutatore.
@@ -372,6 +382,7 @@ export function openTabSwitcher(options: TabSwitcherOptions = {}): void {
   const listEl = document.createElement("div");
   listEl.className = "sw-list";
   listEl.id = "sw-list";
+  listEl.tabIndex = -1;
   listEl.setAttribute("role", "listbox");
   listEl.setAttribute("aria-label", t("finestra.switcher.list_label"));
   const prev = document.createElement("aside");
@@ -430,8 +441,7 @@ export function openTabSwitcher(options: TabSwitcherOptions = {}): void {
     }
   });
 
-  if (sw.hold) card.focus({ preventScroll: true });
-  else input.focus({ preventScroll: true });
+  focusSwitcher();
 }
 
 /// Gestisce `Ctrl+Tab` / `Ctrl+Shift+Tab`: tocco breve (< 170 ms) torna al file
@@ -475,7 +485,9 @@ export function mountTabSwitcher(lifetime: Lifetime): void {
       if (event.key === "Tab" || (event.ctrlKey && event.code === "Tab")) {
         event.preventDefault();
         event.stopPropagation();
-        stepSelection(event.shiftKey ? -1 : 1);
+        // Il fuoco finito fuori dalla tavola torna dentro, e la scelta resta.
+        if (!event.ctrlKey && !sw.host?.contains(document.activeElement)) focusSwitcher();
+        else stepSelection(event.shiftKey ? -1 : 1);
         return;
       }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
