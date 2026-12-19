@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "pezzo": "griglia.cella-in-scrittura",
+    "proprieta": "box-shadow",
+    "motivo": "il bordo della cella aperta prende l'accento della carta del file (`--grid-mark`), come la selezione e gli altri segni: nell'aspetto «File» il foglio resta chiaro anche nel tema scuro, dove l'accento della cornice non si leggerebbe",
+    "riferimento": "docs/architecture/grid-surface.md"
+  },
+  {
+    "pezzo": "griglia.cella-in-scrittura-carta",
+    "proprieta": "background-color",
+    "motivo": "la cella aperta tiene la carta della sua cella (`--file-fill`, altrimenti il foglio bianco del file), non quella dei pannelli: il testo che si scrive ha già l'inchiostro del file e aprendo la cella il suo colore non cambia",
+    "riferimento": "docs/architecture/grid-surface.md"
+  }
+]
