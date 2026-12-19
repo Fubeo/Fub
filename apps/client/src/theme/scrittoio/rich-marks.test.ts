@@ -59,4 +59,15 @@ describe("i segni del documento", () => {
       expect(paper.has(role), role).toBe(true);
     }
   });
+
+  // Il simulatore non ha il correttore dei documenti: la sua ondina è quella delle note, coi ruoli della carta.
+  it("l'ondina del documento nuovo è quella delle note", () => {
+    const wave = (selector: string): string[] => {
+      const body = new RegExp(`\\n${selector} \\{([^}]*)\\}`).exec(editors)?.[1] ?? "";
+      return body.split(";").map((line) => line.trim()).filter((line) => /^text-(?:decoration|underline)/.test(line));
+    };
+    expect(wave("\\.rich-proof-spelling")).toHaveLength(2);
+    expect(wave("\\.dx-proof")).toEqual(wave("\\.rich-proof-spelling"));
+    expect(rolesOf(editors, "dx-proof").filter((role) => role.startsWith("doc-"))).toEqual(["doc-proof-spell", "doc-danger", "doc-proof-gram", "doc-danger"]);
+  });
 });

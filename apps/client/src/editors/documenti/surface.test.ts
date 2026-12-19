@@ -12,7 +12,9 @@ import { createFakeCanvas } from "./paint/fake-canvas";
 import type { DocumentHandle, DxPartContext } from "./context";
 import { mount as mountInput } from "./input";
 import { mount as mountViews } from "./views";
-import { DX_GAP } from "./attrs";
+import { mountProof } from "./proof";
+import type { ProofChecker } from "./proof/proof";
+import { DX_GAP, DX_PX } from "./attrs";
 import { layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
@@ -288,5 +290,32 @@ describe("scrivere nel documento (T24)", () => {
     type(ime, "no");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(commands(posted, "text.insert")).toBe(0);
+  });
+});
+
+describe("il correttore nel riquadro (T31)", () => {
+  it("segna la parola sulla carta, la sua voce di menu la sostituisce, e smontato non chiede più", async () => {
+    const check = vi.fn<ProofChecker["check"]>(async (segments) => ({
+      segments: segments.map((text) => {
+        const start = text.indexOf("Anna");
+        return start < 0 ? [] : [{ start, end: start + 4, kind: "spelling", rule: "spelling", message: "Parola sconosciuta", suggestions: ["Alda"] }];
+      }),
+    }) as unknown as Awaited<ReturnType<ProofChecker["check"]>>);
+    const stop = vi.fn();
+    const checker: ProofChecker = { check, addWord: async () => null, onChange: () => stop };
+    const { root, surface } = mount({ parts: [{ name: "proof", mount: (ctx) => mountProof(ctx, checker) }] });
+    await opened(root);
+    await vi.waitFor(() => expect(root.querySelectorAll(".dx-marks .dx-proof")).toHaveLength(1));
+    const mark = root.querySelector<HTMLElement>(".dx-proof")!;
+    const px = (name: string): number => Number.parseFloat(mark.style.getPropertyValue(name)) * DX_PX;
+    const u = Number.parseFloat(root.style.getPropertyValue("--u")) / DX_PX || 1;
+    const entries = surface.contextMenu?.({ x: (px("--x") + 1) * u, y: (px("--y") + 1) * u });
+    const replace = entries?.context?.find((entry) => typeof entry === "object" && "label" in entry && entry.label === "Alda");
+    expect(replace).toBeDefined();
+    (replace as { run(): void }).run();
+    await vi.waitFor(() => expect(root.querySelectorAll(".dx-proof")).toHaveLength(0));
+    await vi.waitFor(() => expect(check.mock.lastCall?.[0].join("")).toContain("Alda"));
+    surface.destroy();
+    expect(stop).toHaveBeenCalledOnce();
   });
 });

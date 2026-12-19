@@ -34,13 +34,13 @@ export const VISTE = {
     prototipo: { prepara: async (page) => { await apri(page); await clicCella(page, "C8"); await comando(page, "tstyle"); await aspetta(".xl-gal")(page); } },
     app: { scena: "foglio-galleria" },
   },
-  /// I simboli (Inserisci → Simbolo). Scena dell'app: nasce con T37.
+  /// I simboli (Inserisci → Simbolo).
   "xl-simboli": {
     stati: LARGHI,
     prototipo: { prepara: async (page) => { await apri(page); await sezione(page, "insert"); await comando(page, "i-sym"); await aspetta(".xl-sym")(page); } },
     app: { scena: "foglio-simboli" },
   },
-  /// L'elenco delle funzioni (Inserisci → Funzione). Scena: nasce con T37.
+  /// L'elenco delle funzioni (Inserisci → Funzione), con le funzioni del finto.
   "xl-funzioni": {
     stati: LARGHI,
     prototipo: { prepara: async (page) => { await apri(page); await sezione(page, "insert"); await comando(page, "i-fn"); await aspetta(".xl-fnl")(page); } },

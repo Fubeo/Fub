@@ -1256,7 +1256,9 @@ export const MAP_TILE_SETTING: readonly SettingEntry[] = TILES_PARAM === null ? 
 /// `?correttore=senza-dizionario`: il correttore montato (la riga
 /// `proof.language`) e la sua route che risponde come su una macchina senza
 /// il dizionario Hunspell della lingua. La pagina «Componenti» lo dice nelle
-/// righe «Correttore» e «Dizionari». Senza il parametro il correttore tace.
+/// righe «Correttore» e «Dizionari». `?correttore=refusi`: il dizionario c'è, e
+/// la parola `bancho` è un errore con due suggerimenti. Senza il parametro il
+/// correttore tace.
 const PROOF_PARAM = params.get("correttore");
 export const PROOF_SETTINGS: readonly SettingEntry[] = PROOF_PARAM === null ? [] : [{
   spec: {
@@ -1275,7 +1277,12 @@ export const PROOF_QUERIES: Readonly<Record<string, (query: unknown) => unknown>
   "fub.proof": (query) => {
     const language = (query as { language?: string }).language ?? "it";
     const missing = PROOF_PARAM === "senza-dizionario" ? `${language}_${language.toUpperCase()}` : null;
-    return { language: { code: language, spelling: missing === null, grammar: true, missing_dictionary: missing }, segments: [] };
+    const texts = PROOF_PARAM === "refusi" ? (query as { segments?: readonly string[] }).segments ?? [] : [];
+    const segments = texts.map((text) => [...text.matchAll(/\bbancho\b/g)].map((found) => {
+      const start = new TextEncoder().encode(text.slice(0, found.index)).length;
+      return { start, end: start + found[0].length, kind: "spelling", message: "Parola sconosciuta", suggestions: ["banco", "banchi"] };
+    }));
+    return { language: { code: language, spelling: missing === null, grammar: true, missing_dictionary: missing }, segments };
   },
 };
 
