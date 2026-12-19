@@ -2,10 +2,11 @@
 // riquadri del foglio nella barra destra (`fub.cellSide`, `fub.comments`,
 // `fub.bookFacts`) con le celle della cartella delle scene (`xlsx-grid.json`),
 // come le darebbe il provider: le scene della barra destra dei fogli le
-// fotografano. I colori delle linguette del piede (`fub.sheetTabs`) li dà
-// sempre, con la cartella delle scene: il piede li legge a ogni apertura e non
-// deve prendere un esito dalla coda della scena. Il resto passa al finto di
-// sempre.
+// fotografano. Con il vassoio (`?foglio=vassoio`) risponde anche all'elenco
+// delle funzioni del suo riquadro. I colori delle linguette del piede
+// (`fub.sheetTabs`) li dà sempre, con la cartella delle scene: il piede li legge
+// a ogni apertura e non deve prendere un esito dalla coda della scena. Il resto
+// passa al finto di sempre.
 import XLSX_GRID from "../src/__fixtures__/xlsx-grid.json";
 import type { GridCommandOutcome, GridCommandRequest } from "../src/host/contract";
 import { BENCH_SESSION, WORKBOOK } from "./fake-ipc-griglia";
@@ -13,6 +14,22 @@ import { params } from "./fake-ipc-casi";
 
 export const SIDE_ANSWER = WORKBOOK === "1" && params.get("riquadri") === "si";
 const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments", "fub.bookFacts"]);
+/// Con il vassoio (`?foglio=vassoio`) il finto dà anche l'elenco delle
+/// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`).
+const TRAY_ANSWER = WORKBOOK === "1" && params.get("foglio") === "vassoio";
+const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions"]);
+
+/// Poche funzioni scritte a mano, come le dà `formulas.functions`.
+const FUNCTIONS = [
+  { name: "SUM", category: "MathTrig", signature: "SUM(number1, [number2], ...)", description: "Adds its arguments" },
+  { name: "ROUND", category: "MathTrig", signature: "ROUND(number, num_digits)", description: "Rounds a number to a specified number of digits" },
+  { name: "AVERAGE", category: "Statistical", signature: "AVERAGE(number1, [number2], ...)", description: "Returns the average of its arguments" },
+  { name: "COUNT", category: "Statistical", signature: "COUNT(value1, [value2], ...)", description: "Counts how many numbers are in the list of arguments" },
+  { name: "MAX", category: "Statistical", signature: "MAX(number1, [number2], ...)", description: "Returns the maximum value in a list of arguments" },
+  { name: "IF", category: "Logical", signature: "IF(logical_test, value_if_true, [value_if_false])", description: "Specifies a logical test to perform" },
+  { name: "CONCAT", category: "Text", signature: "CONCAT(text1, [text2], ...)", description: "Combines the text from multiple ranges and/or strings" },
+  { name: "TODAY", category: "DateTime", signature: "TODAY()", description: "Returns the serial number of today's date" },
+];
 const SHEET_TABS = "fub.sheetTabs";
 /// I colori delle linguette della cartella delle scene, quelli dei primi due
 /// fogli del simulatore («Preventivo» verde, «Prestiti» blu); gli altri senza.
@@ -47,6 +64,7 @@ const USERS: Record<string, string[]> = { B2: ["B4"], B3: ["B4", "C3"], B4: ["C3
 const COMMENT = {
   sheet: "s1",
   cell: "B4",
+  display: "680",
   author: "Anna",
   text: "Il totale non conta ancora la bolletta di agosto.",
   replies: [{ author: "Luca", text: "La aggiungo appena arriva.", when: "2026-08-19T08:10:00+02:00" }],
@@ -107,6 +125,10 @@ function cellSide(command: GridCommandRequest["command"]): unknown {
 
 function answer(request: GridCommandRequest): unknown {
   switch (request.command.id) {
+    case "formulas.functions": {
+      const category = (JSON.parse(request.command.params || "{}") as { category?: string }).category;
+      return category ? FUNCTIONS.filter((each) => each.category === category) : FUNCTIONS;
+    }
     case SHEET_TABS:
       return { sheets: BENCH_SESSION.sheets.map((s) => ({ id: s.id, color: TAB_COLORS[s.id] ?? null })) };
     case "fub.cellSide":
@@ -133,6 +155,7 @@ export function withSideReads(
   behind: (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome>,
 ): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
   return async (surface, instance, request) => {
+    if (TRAY_ANSWER && TRAY_READS.has(request.command.id)) return reply(request);
     const tabs = WORKBOOK === "1" && request.command.id === SHEET_TABS;
     if (!tabs && !SIDE_READS.has(request.command.id)) return behind(surface, instance, request);
     // Fuori da `?riquadri=si` le letture dei riquadri non prendono un esito
@@ -141,15 +164,20 @@ export function withSideReads(
     if (!tabs && !SIDE_ANSWER) {
       throw { kind: "bad_args", message: `banco: la lettura \`${request.command.id}\` non è servita fuori da ?riquadri=si` };
     }
-    return {
-      commit: { revision: request.revision, edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
-      sheets: BENCH_SESSION.sheets,
-      hidden: BENCH_SESSION.hidden,
-      selection: { sheet: request.command.sheet, selection: request.command.selection, active: request.command.active },
-      result: JSON.stringify(answer(request)),
-      dialog: null,
-      commands: BENCH_SESSION.commands,
-      book: BENCH_SESSION.book,
-    } as unknown as GridCommandOutcome;
+    return reply(request);
   };
+}
+
+/// Una lettura servita: la cartella com'è, il risultato in `result`.
+function reply(request: GridCommandRequest): GridCommandOutcome {
+  return {
+    commit: { revision: request.revision, edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
+    sheets: BENCH_SESSION.sheets,
+    hidden: BENCH_SESSION.hidden,
+    selection: { sheet: request.command.sheet, selection: request.command.selection, active: request.command.active },
+    result: JSON.stringify(answer(request)),
+    dialog: null,
+    commands: BENCH_SESSION.commands,
+    book: BENCH_SESSION.book,
+  } as unknown as GridCommandOutcome;
 }

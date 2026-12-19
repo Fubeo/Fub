@@ -24,4 +24,5 @@ pub mod api;
 pub mod commands;
 pub mod display;
 pub mod faces;
+pub mod proof;
 pub mod state;

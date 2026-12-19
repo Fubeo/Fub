@@ -23,8 +23,8 @@ import type { Look } from "../../theme/content-look";
 import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
-import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
-import type { DocCommandState, DocPos, DocSelection } from "./engine/protocol";
+import type { DocCaretState, DocCommandOutcome, DocPageList, DocProofRects, DocProofText } from "./engine/client";
+import type { DocCommandState, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -40,6 +40,10 @@ export interface DocumentHandle {
   hit(page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli della selezione di questo riquadro. */
   caret(): Promise<DocCaretState>;
+  /** I paragrafi del corpo sulla pagina, per il correttore. */
+  proofText(page: number): Promise<DocProofText>;
+  /** I rettangoli dei pezzi da sottolineare sulla pagina, uno elenco per pezzo. */
+  proofRects(page: number, ranges: readonly DocProofRange[]): Promise<DocProofRects>;
   /** Annulla (`-1`) o ripete (`1`) nel documento: la cronologia è del documento, non del riquadro. */
   undo(step: -1 | 1): Promise<DocCommandOutcome>;
   /**

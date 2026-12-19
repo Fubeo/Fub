@@ -19,11 +19,13 @@ import type {
   DocCaret,
   DocCommandState,
   DocEngineErrorCode,
-  DocRect,
   DocFontNeed,
   DocOpenOptions,
   DocParaState,
   DocPos,
+  DocProofPara,
+  DocProofRect,
+  DocRect,
   DocSelection,
   DocStory,
   DocWorkerEnvelope,
@@ -45,6 +47,8 @@ export interface DocxWasmExports {
   fub_hit(handle: number, page: number, x: number, y: number): number;
   fub_caret(handle: number, ptr: number, len: number): number;
   fub_state(handle: number, ptr: number, len: number): number;
+  fub_proof_text(handle: number, page: number): number;
+  fub_proof_rects(handle: number, ptr: number, len: number): number;
   fub_page_size(handle: number, page: number): number;
   fub_serialize(handle: number): number;
   fub_fonts_needed(handle: number): number;
@@ -66,6 +70,8 @@ const FUNCTIONS = [
   "fub_hit",
   "fub_caret",
   "fub_state",
+  "fub_proof_text",
+  "fub_proof_rects",
   "fub_page_size",
   "fub_serialize",
   "fub_fonts_needed",
@@ -151,6 +157,36 @@ function caret(value: unknown): DocCaret | null {
     height: finite(c.height, "caret"),
     width: finite(c.width, "caret"),
   };
+}
+
+function proofPara(value: unknown): DocProofPara {
+  const p = record(value, "proof paragraph");
+  if (
+    !Array.isArray(p.path) ||
+    typeof p.text !== "string" ||
+    (p.lang !== null && typeof p.lang !== "string") ||
+    typeof p.list !== "boolean" ||
+    !Array.isArray(p.skip)
+  ) {
+    throw invalid("proof paragraph");
+  }
+  const skip = p.skip.map((pair): [number, number] => {
+    if (!Array.isArray(pair) || pair.length !== 2) throw invalid("proof paragraph");
+    return [count(pair[0], "proof paragraph"), count(pair[1], "proof paragraph")];
+  });
+  return {
+    path: p.path.map((n) => count(n, "proof paragraph")),
+    text: p.text,
+    lang: p.lang as string | null,
+    list: p.list,
+    skip,
+  };
+}
+
+function proofRect(value: unknown): DocProofRect {
+  if (!Array.isArray(value) || value.length !== 4) throw invalid("rectangle");
+  const [x, y, w, h] = value.map((n) => finite(n, "rectangle"));
+  return { x, y, w, h };
 }
 
 /** I rettangoli della selezione: `[[pagina, x, y, w, h], …]` del ponte. */
@@ -380,6 +416,26 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         const body = text({ sel: request.selection, ids: request.ids });
         ok(withInput(body, (p, n) => m.fub_state(request.docId, p, n)));
         return { result: { type: "state", state: commandState(json("state")) }, transfer: [] };
+      }
+      case "proofText": {
+        ok(m.fub_proof_text(request.docId, request.page));
+        const out = json("proof text");
+        if (!Array.isArray(out.paras)) throw invalid("proof text");
+        return {
+          result: { type: "proofText", paras: out.paras.map(proofPara), revision: revision(out.revision) },
+          transfer: [],
+        };
+      }
+      case "proofRects": {
+        const body = text({ page: request.page, ranges: request.ranges });
+        ok(withInput(body, (p, n) => m.fub_proof_rects(request.docId, p, n)));
+        const out = json("proof rectangles");
+        if (!Array.isArray(out.rects)) throw invalid("proof rectangles");
+        const lists = out.rects.map((list) => {
+          if (!Array.isArray(list)) throw invalid("proof rectangles");
+          return list.map(proofRect);
+        });
+        return { result: { type: "proofRects", rects: lists, revision: revision(out.revision) }, transfer: [] };
       }
       case "serialize": {
         const started = now();
