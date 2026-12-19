@@ -14964,6 +14964,24 @@ textarea.of-in {
   height: calc(var(--h) * var(--u));
 }
 
+/* L'ondina del correttore: la sottolineatura di una riga di spazi larga quanto
+   la parola, così il browser la disegna come nelle note. Rossa per
+   l'ortografia, ambra per la grammatica. */
+.dx-proof {
+  overflow-x: clip;
+  overflow-y: visible;
+  color: transparent;
+  font-size: calc(var(--h) * var(--u) * 0.8);
+  line-height: calc(var(--h) * var(--u));
+  white-space: nowrap;
+  text-decoration: underline wavy var(--doc-proof-spell, var(--doc-danger)) 1px;
+  text-underline-offset: 3px;
+}
+
+.dx-proof[data-kind="grammar"] {
+  text-decoration-color: var(--doc-proof-gram, var(--doc-danger));
+}
+
 .dx-sels > .dx-r {
   background: color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 1px;

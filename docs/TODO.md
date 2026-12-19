@@ -9,7 +9,6 @@
 - T28 · I modi, lo zoom e la Carta adattata
 - T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
 - T30 · L'inchiostro nel documento
-- T31 · Il correttore
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
 - T35 · I comandi del vassoio del foglio e il loro test di giro
