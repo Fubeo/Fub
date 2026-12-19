@@ -118,7 +118,8 @@ export interface DxBusEvents {
   readonly "drawing:open": { readonly id: string };
   readonly "comment:new": undefined;
   readonly "save-copy": undefined;
-  readonly "zoom:open": undefined;
+  /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
+  readonly "zoom:open": { readonly anchor: HTMLElement };
   readonly "ink:replay": undefined;
   readonly "ink:shapes": undefined;
   readonly "ink:auto": undefined;
