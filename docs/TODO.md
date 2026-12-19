@@ -5,7 +5,6 @@
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - T25 · Gli stati del documento
-- T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu
 - T28 · I modi, lo zoom e la Carta adattata
 - T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto

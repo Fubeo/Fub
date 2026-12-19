@@ -20,6 +20,8 @@ import type {
   DocEngineErrorCode,
   DocRect,
   DocFontNeed,
+  DocObject,
+  DocObjectKind,
   DocOpenOptions,
   DocPos,
   DocSelection,
@@ -29,6 +31,7 @@ import type {
   DocWorkerReply,
   DocWorkerRequest,
   DocWorkerResult,
+  DocWrap,
 } from "./protocol";
 
 /** Le esportazioni del modulo del ponte. */
@@ -42,6 +45,8 @@ export interface DocxWasmExports {
   fub_display(handle: number, page: number): number;
   fub_hit(handle: number, page: number, x: number, y: number): number;
   fub_caret(handle: number, ptr: number, len: number): number;
+  fub_objects(handle: number, ptr: number, len: number): number;
+  fub_set_drawing(handle: number, ptr: number, len: number): number;
   fub_page_size(handle: number, page: number): number;
   fub_serialize(handle: number): number;
   fub_fonts_needed(handle: number): number;
@@ -62,6 +67,8 @@ const FUNCTIONS = [
   "fub_display",
   "fub_hit",
   "fub_caret",
+  "fub_objects",
+  "fub_set_drawing",
   "fub_page_size",
   "fub_serialize",
   "fub_fonts_needed",
@@ -157,6 +164,45 @@ function rects(value: unknown): DocRect[] {
     const what = "selection rectangle";
     return { page: count(r[0], what), x: finite(r[1], what), y: finite(r[2], what), w: finite(r[3], what), h: finite(r[4], what) };
   });
+}
+
+const KINDS: ReadonlySet<unknown> = new Set<DocObjectKind>(["image", "shape", "text", "group", "graphic", "equation"]);
+const WRAPS: ReadonlySet<unknown> = new Set<DocWrap>(["inline", "square", "tight", "through", "topAndBottom", "behindText", "inFrontOfText"]);
+
+function flag(value: unknown, what: string): boolean {
+  if (typeof value !== "boolean") throw invalid(what);
+  return value;
+}
+
+/** Un oggetto di `fub_objects`. */
+function object(value: unknown): DocObject {
+  const what = "object";
+  const o = record(value, what);
+  if (!KINDS.has(o.kind) || !WRAPS.has(o.wrap) || !Array.isArray(o.boxes) || typeof o.alt !== "string") throw invalid(what);
+  if (o.svg !== null && typeof o.svg !== "string") throw invalid(what);
+  return {
+    page: count(o.page, what),
+    x: finite(o.x, what),
+    y: finite(o.y, what),
+    w: finite(o.w, what),
+    h: finite(o.h, what),
+    deg: finite(o.deg, what),
+    flipH: flag(o.flipH, what),
+    flipV: flag(o.flipV, what),
+    pos: pos(o.pos),
+    wrap: o.wrap as DocWrap,
+    kind: o.kind as DocObjectKind,
+    movable: flag(o.movable, what),
+    resizable: flag(o.resizable, what),
+    min: finite(o.min, what),
+    textBox: flag(o.textBox, what),
+    boxes: o.boxes.map((b) => {
+      if (!Array.isArray(b) || b.length !== 4) throw invalid(what);
+      return [finite(b[0], what), finite(b[1], what), finite(b[2], what), finite(b[3], what)] as const;
+    }),
+    svg: o.svg,
+    alt: o.alt,
+  };
 }
 
 /** La revisione del ponte: un `u64` che attraversa il JSON come stringa. */
@@ -268,6 +314,30 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         m.fub_free(ptr, data.length);
       }
     };
+    /** La risposta di un comando riuscito; le pagine dopo portano la sua revisione. */
+    const commandReply = (docId: number): { result: DocWorkerResult; transfer: Transferable[] } => {
+      const out = json("command");
+      if (!Array.isArray(out.dirty)) throw invalid("command");
+      // `also` c'è soltanto quando restano scelti altri oggetti.
+      const also = out.also ?? [];
+      if (!Array.isArray(also)) throw invalid("command");
+      const rev = revision(out.revision);
+      revisions.set(docId, rev);
+      return {
+        result: {
+          type: "cmd",
+          result: out.result ?? null,
+          pageCount: count(out.pages, "page count"),
+          dirtyPages: out.dirty.map((page) => count(page, "page")),
+          selection: selection(out.sel),
+          caret: caret(out.caret),
+          rects: rects(out.rects),
+          also: also.map(pos),
+          revision: rev,
+        },
+        transfer: [],
+      };
+    };
     const text = (value: unknown): Uint8Array => encoder.encode(JSON.stringify(value));
 
     switch (request.type) {
@@ -285,25 +355,23 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return { result: { type: "addFont", faces: count(json("font").faces, "face count") }, transfer: [] };
       }
       case "cmd": {
-        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection });
+        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection, also: request.also, join: request.join });
         ok(withInput(body, (p, n) => m.fub_cmd(request.docId, p, n)));
-        const out = json("command");
-        if (!Array.isArray(out.dirty)) throw invalid("command");
-        const rev = revision(out.revision);
-        revisions.set(request.docId, rev);
+        return commandReply(request.docId);
+      }
+      case "objects": {
+        ok(withInput(text(request.ask), (p, n) => m.fub_objects(request.docId, p, n)));
+        const out = json("objects");
+        if (!Array.isArray(out.objects)) throw invalid("objects");
         return {
-          result: {
-            type: "cmd",
-            result: out.result ?? null,
-            pageCount: count(out.pages, "page count"),
-            dirtyPages: out.dirty.map((page) => count(page, "page")),
-            selection: selection(out.sel),
-            caret: caret(out.caret),
-            rects: rects(out.rects),
-            revision: rev,
-          },
+          result: { type: "objects", objects: out.objects.map((o) => (o === null ? null : object(o))), revision: revision(out.revision) },
           transfer: [],
         };
+      }
+      case "setDrawing": {
+        const body = text({ ...request.drawing, sel: request.selection });
+        ok(withInput(body, (p, n) => m.fub_set_drawing(request.docId, p, n)));
+        return commandReply(request.docId);
       }
       case "display": {
         ok(m.fub_display(request.docId, request.page));

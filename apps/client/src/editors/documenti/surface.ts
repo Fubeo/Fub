@@ -28,14 +28,15 @@ import type { PackageLease, PackageSessionEvent } from "../../state/document-ses
 import { t } from "../../i18n/strings";
 import { shownLook, type Look } from "../../theme/content-look";
 import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
-import type { DocSelection } from "./engine/protocol";
-import type { DocEngine } from "./engine/shared";
+import type { DocPos, DocSelection } from "./engine/protocol";
+import type { DocChange, DocEngine } from "./engine/shared";
 import { DX_GAP } from "./attrs";
 import { createInkPainter } from "./paint/ink";
 import { createPainter, type Painter } from "./paint/tiles";
 import {
   createPartContext,
   type DocumentHandle,
+  type DxCommandExtra,
   type DxMode,
   type DxPart,
   type PaneState,
@@ -220,6 +221,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const lease = deps.sessions.acquire(context.documentId);
   const engine = lease.engine;
   let selection: DocSelection | null = null;
+  /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
+  let also: readonly DocPos[] = [];
   let closed = false;
   let mode: DxMode = "pagina";
   let sizes: { w: number; h: number }[] = [];
@@ -474,25 +477,40 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   // prossimo con la selezione che il precedente ha lasciato, non con quella
   // di quando è partito.
   let queue: Promise<unknown> = Promise.resolve();
-  const send = (command: string, params?: unknown): Promise<DocCommandOutcome> => {
+  let inFlight = 0;
+  const queued = (change: () => Promise<DocChange>): Promise<DocCommandOutcome> => {
     const run = async (): Promise<DocCommandOutcome> => {
-      const { outcome, changed: edited } = await engine.cmd(selection, command, params);
+      const { outcome, changed: edited } = await change();
+      // Anche di un riquadro che si sta chiudendo: la sessione deve salvarlo.
+      if (edited) lease.edited(context.paneId);
       if (closed) return outcome;
-      if (edited) {
-        lease.edited(context.paneId);
-        afterEdit(outcome);
-      }
+      if (edited) afterEdit(outcome);
       selection = outcome.selection;
+      also = outcome.also;
       caretState = { caret: outcome.caret, rects: outcome.rects, selection: outcome.selection };
       paneChanged();
       return outcome;
     };
     const next = queue.then(run);
-    queue = next.catch(() => {});
+    inFlight += 1;
+    queue = next.catch(() => {}).finally(() => {
+      inFlight -= 1;
+    });
     return next;
   };
+  const send = (command: string, params?: unknown, extra: DxCommandExtra = {}): Promise<DocCommandOutcome> =>
+    queued(() => {
+      const others = extra.selection === undefined && selection !== null ? also : [];
+      return engine.cmd(extra.selection ?? selection, command, params, {
+        ...(others.length > 0 ? { also: others } : {}),
+        ...(extra.join ? { join: true } : {}),
+      });
+    });
   const doc: DocumentHandle = {
-    cmd: (command, params) => send(command, params),
+    cmd: send,
+    objects: async (ask) => engine.client.objects(whenOpen(), ask),
+    setDrawing: (drawing) => queued(async () => engine.setDrawing(selection, await drawing)),
+    media: async (key) => engine.client.media(whenOpen(), key),
     display: (page) => engine.client.display(whenOpen(), page),
     hit: (page, x, y) => engine.client.hit(whenOpen(), page, x, y),
     async caret() {
@@ -522,8 +540,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
   const pane: PaneState = {
     selection: () => selection,
-    setSelection(next) {
+    also: () => also,
+    setSelection(next, others = []) {
       selection = next;
+      also = next === null ? [] : others;
       caretState = null;
       paneChanged();
     },
@@ -666,8 +686,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       stopEngine();
       stopSession();
       painter.dispose();
-      // L'ultimo riquadro del documento salva, mette in bozza ciò che resta e chiude il motore.
-      lease.release();
+      // L'ultimo riquadro del documento salva, mette in bozza ciò che resta e chiude il motore; prima
+      // finiscono i comandi già partiti (l'ultima lettera, il disegno lasciato aperto).
+      if (inFlight === 0) lease.release();
+      else void queue.then(() => lease.release());
       root.remove();
     },
   };
