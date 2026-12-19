@@ -711,6 +711,12 @@
 .context-strip .mini-bar {
   animation: none;
 }
+/* La mini-barra del foglio (`editors/grid/vassoio/mini.ts`) è la `.of-mini`
+   del documento, che sul foglio di carta si posa da sé: qui il posto lo dà la
+   striscia. */
+.context-strip > .of-mini {
+  position: static;
+}
 /* `popin` del prototipo (righe 471, 547): scende di 4 px dall'alto e cresce
    da 0,98, in 120 ms. */
 @keyframes mini-bar-in {

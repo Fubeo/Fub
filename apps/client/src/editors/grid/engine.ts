@@ -871,6 +871,11 @@ export class GridEngine {
     return this._workbookCell(this._active())?.style;
   }
 
+  /// La cella attiva ha un commento (il menu del tasto destro del vassoio).
+  activeComment(): boolean {
+    return this._workbookCell(this._active())?.bytes?.comment != null;
+  }
+
   /// Dove la barra multifunzione si monta, sopra la barra della formula.
   ribbonHost(): HTMLElement {
     return this._ribbonHost;

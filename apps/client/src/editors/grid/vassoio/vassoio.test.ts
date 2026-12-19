@@ -315,11 +315,20 @@ describe("il vassoio montato", () => {
     expect(f.calls).toEqual([]);
   });
 
-  it("menu e forma del nastro: il menu contestuale è vuoto, la mini barra non si monta", () => {
+  it("porta il menu del tasto destro e la mini-barra, e tace dove tace il vassoio", () => {
     tray = mountTray(f.engine);
-    expect(tray.contextMenu({ kind: "cells" } as never)).toEqual([]);
+    expect(tray.contextMenu("cell").length).toBeGreaterThan(0);
     const host = document.createElement("div");
-    tray.mountMini(host)();
+    document.body.append(host);
+    const off = tray.mountMini(host);
+    host.querySelector<HTMLElement>('[data-c="home.italic"]')!.click();
+    expect(f.calls.map(([id]) => id)).toEqual(["home.italic"]);
+    off();
+    expect(host.childElementCount).toBe(0);
+    // In Visualizzazione niente menu e niente mini-barra.
+    f.engine.ribbonHost().setAttribute("data-quiet", "");
+    expect(tray.contextMenu("cell")).toEqual([]);
+    tray.mountMini(host);
     expect(host.childElementCount).toBe(0);
   });
 });
