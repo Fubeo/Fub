@@ -914,7 +914,7 @@ Dal prototipo: le sottolineature e il menu del correttore del simulatore (`docx.
 Casi limite: lingua senza dizionario (nessuna sottolineatura, detto una volta); documento di 500 pagine (solo i paragrafi visibili); una risposta che arriva dopo che il paragrafo è cambiato (si scarta); documento di sola lettura (si sottolinea, non si corregge).
 Fatto quando: test con il finto (paragrafi cambiati → una richiesta, lingua scelta bene, risposta vecchia scartata, sostituzione, `addWord` chiamato una volta e il suo errore detto); `npm run bench:conformita -- --prototipo=documenti --only=correttore` verde in chiaro e in scuro; `scripts/check.sh --rapido` verde. Nessuna scrittura nuova su disco: la sostituzione è un comando di testo (il giro di T24) e il dizionario usa la scrittura di oggi, già provata.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #852
 
 ## T32 · Il passaggio all'editor nuovo
 
