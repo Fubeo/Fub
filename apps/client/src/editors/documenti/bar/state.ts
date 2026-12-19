@@ -1,7 +1,7 @@
 // Lo stato del vassoio: ciò che il motore dice dei comandi alla selezione di
 // questo riquadro (`DocumentHandle.state`), riletto quando la selezione
 // cambia, quando cambia lo stato del riquadro (sola lettura, file rotto) e
-// dopo ogni comando del vassoio. Le richieste si raccolgono al prossimo
+// quando cambia il documento, da qui o da un altro riquadro. Le richieste si raccolgono al prossimo
 // fotogramma, e una risposta vecchia non copre una nuova.
 import type { Disposer, DxPartContext } from "../context";
 import type { DocCommandState } from "../engine/protocol";
@@ -46,6 +46,7 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
     });
   };
   const stopPane = ctx.pane.subscribe(refresh);
+  const stopDoc = ctx.doc.subscribe(refresh);
   const stopState = ctx.state.subscribe((now, before) => {
     if (now.readonly !== before.readonly || now.broken !== before.broken || now.mode !== before.mode) {
       emit();
@@ -54,6 +55,7 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
   });
   ctx.signal.addEventListener("abort", () => {
     stopPane();
+    stopDoc();
     stopState();
     if (frame !== 0) cancelAnimationFrame(frame);
     listeners.clear();

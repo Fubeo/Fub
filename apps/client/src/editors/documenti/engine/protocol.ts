@@ -80,6 +80,18 @@ export interface DocCommandState {
   readonly revision: number;
 }
 
+/**
+ * Un rettangolo della selezione nella sua pagina, in punti: quelli che il
+ * riquadro colora. Vuoti quando la selezione è un cursore.
+ */
+export interface DocRect {
+  readonly page: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
 /** Un carattere che il documento chiede e che manca. */
 export interface DocFontNeed {
   readonly font: string;
@@ -132,7 +144,8 @@ export type DocWorkerRequest =
   | { readonly type: "display"; readonly docId: number; readonly page: number }
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
   | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number }
-  | { readonly type: "caret"; readonly docId: number }
+  /** Il cursore della selezione di un riquadro, o di quella del documento con `null`. */
+  | { readonly type: "caret"; readonly docId: number; readonly selection: DocSelection | null }
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento). */
   | {
       readonly type: "state";
@@ -164,12 +177,18 @@ export type DocWorkerResult =
       readonly dirtyPages: readonly number[];
       readonly selection: DocSelection;
       readonly caret: DocCaret | null;
+      readonly rects: readonly DocRect[];
       readonly revision: number;
     }
   | { readonly type: "display"; readonly page: number; readonly revision: number; readonly list: PageDisplay }
   | { readonly type: "pageSize"; readonly widthPt: number; readonly heightPt: number }
   | { readonly type: "hit"; readonly pos: DocPos | null }
-  | { readonly type: "caret"; readonly caret: DocCaret | null; readonly selection: DocSelection }
+  | {
+      readonly type: "caret";
+      readonly caret: DocCaret | null;
+      readonly rects: readonly DocRect[];
+      readonly selection: DocSelection;
+    }
   | { readonly type: "state"; readonly state: DocCommandState }
   | { readonly type: "serialize"; readonly bytes: Uint8Array; readonly elapsedMs: number }
   | { readonly type: "fontsNeeded"; readonly fonts: readonly DocFontNeed[] }

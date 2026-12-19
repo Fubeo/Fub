@@ -57,11 +57,13 @@ function setup(initial: Partial<DxStateValue> = {}) {
     hit: vi.fn(),
     caret: vi.fn(),
     pageCount: () => 1,
+    subscribe: () => () => {},
   } as unknown as DocumentHandle & { cmd: ReturnType<typeof vi.fn>; state: ReturnType<typeof vi.fn>; undo: ReturnType<typeof vi.fn> };
   const root = document.createElement("div");
   const scroller = document.createElement("div");
   scroller.tabIndex = -1;
-  root.append(scroller);
+  const ime = document.createElement("textarea");
+  root.append(scroller, ime);
   document.body.append(root);
   const pane: PaneState = {
     selection: () => SEL,
@@ -70,6 +72,8 @@ function setup(initial: Partial<DxStateValue> = {}) {
     },
     scroller,
     focused: () => false,
+    caret: () => null,
+    view: () => ({ u: 1, tops: [0], heights: [800] }),
     subscribe(listener) {
       paneListeners.add(listener);
       return () => paneListeners.delete(listener);
@@ -79,7 +83,7 @@ function setup(initial: Partial<DxStateValue> = {}) {
     doc,
     pane,
     painter: {} as never,
-    layers: { root, content: scroller, marks: scroller, chrome: root } as never,
+    layers: { root, content: scroller, marks: scroller, chrome: root, ime } as never,
     shell: { requestMode: vi.fn(), requestLook: vi.fn(), showPanel: vi.fn() },
     initial: { ...INITIAL, ...initial },
     dev: true,
@@ -93,6 +97,7 @@ function setup(initial: Partial<DxStateValue> = {}) {
     sent,
     root,
     scroller,
+    ime,
     bar,
     btn,
     handle,
@@ -232,6 +237,9 @@ describe("il vassoio del documento (T27)", () => {
     t.root.append(field);
     expect(press(field, "b", { ctrl: true }).defaultPrevented).toBe(false);
     expect(press(t.btn("i"), "i", { ctrl: true }).defaultPrevented).toBe(false);
+    // Chi scrive ha il fuoco nel campo nascosto: lì valgono come nel documento.
+    expect(press(t.ime, "b", { ctrl: true }).defaultPrevented).toBe(true);
+    expect(t.sent.splice(2)).toEqual([{ command: "format.bold" }]);
     t.ctx.state.set({ readonly: true });
     expect(press(t.scroller, "b", { ctrl: true }).defaultPrevented).toBe(false);
     expect(t.sent).toHaveLength(2);

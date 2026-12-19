@@ -18,7 +18,7 @@ Un ramo
   statici [cartella]               i controlli leggeri della CI, solo i rossi
   invia <cartella> "<msg>" [corpo.md "<titolo>"]
                                    commit e push, PR o coda                  invece di git commit/push, gh pr create
-  allinea <ramo>...                main nel ramo, derivati del tema, push    invece di git merge origin/main
+  allinea [--lascia] <ramo>...     main nel ramo, derivati del tema, push    invece di git merge origin/main
 
 PR e CI
   pr                               una riga per PR aperta

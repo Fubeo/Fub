@@ -169,18 +169,29 @@ export function installTree(ctx: EditorContext): void {
     if (outlined?.items !== items) {
       const model = ctx.engine.model;
       const { nodes, symbols } = outlineAll(items, (item) => (model === null ? null : linkTarget(nodeOf(model, item))));
-      const byKey = new Map<string, OutlineNode>();
-      const walkNodes = (list: readonly OutlineNode[]): void => {
-        for (const node of list) {
-          byKey.set(node.key, node);
-          walkNodes(node.children);
-        }
+      // I nodi per chiave si raccolgono quando qualcuno chiede un nome: in un
+      // disegno grande, dopo un tratto, non stanno nel compito dell'albero.
+      let keyed: Map<string, OutlineNode> | null = null;
+      outlined = {
+        items,
+        nodes,
+        symbols,
+        get byKey() {
+          if (keyed !== null) return keyed;
+          const byKey = new Map<string, OutlineNode>();
+          const walkNodes = (list: readonly OutlineNode[]): void => {
+            for (const node of list) {
+              byKey.set(node.key, node);
+              walkNodes(node.children);
+            }
+          };
+          walkNodes(nodes);
+          // Anche ciò che sta in un simbolo ha il suo nome, per quando lo si
+          // modifica.
+          for (const content of symbols.values()) walkNodes(content);
+          return (keyed = byKey);
+        },
       };
-      walkNodes(nodes);
-      // Anche ciò che sta in un simbolo ha il suo nome, per quando lo si
-      // modifica.
-      for (const content of symbols.values()) walkNodes(content);
-      outlined = { items, nodes, symbols, byKey };
     }
     return outlined;
   };

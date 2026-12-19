@@ -815,6 +815,44 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(host.querySelector(".grid-sheets")).toBeNull();
   });
 
+  it("il piede colora le linguette, somma la selezione dopo la quiete e rinomina col comando del foglio (T40)", async () => {
+    const grid = workbookHost({
+      tabColors: { s2: "#2f8f46" },
+      side: () => ({ kind: "range", filled: 2, stats: { numbers: 2, sum: 30, average: 15 } }),
+    });
+    const { engine, host, viewport, go } = await workbookMounted(grid);
+    await settle();
+    const dot = host.querySelector<HTMLElement>('.grid-sheets .xl-st[data-sheet-id="s2"] .xl-dot');
+    expect(dot?.style.getPropertyValue("--c")).toBe("#2f8f46");
+    expect(host.querySelector('.grid-sheets .xl-st[data-sheet-id="s1"] .xl-dot')?.hasAttribute("style")).toBe(false);
+    // Le letture del piede non toccano la cartella.
+    expect(grid.journal()).toBe("");
+    const stats = () => host.querySelector(".grid-sheets .xl-stats")?.textContent ?? "";
+    const up = () => viewport.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    go(1, 1);
+    up();
+    viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true }));
+    expect(stats()).toBe("");
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    await settle();
+    expect(stats()).toContain("Somma 30");
+    expect(stats()).toContain("Media 15");
+    // Una cella sola toglie le somme, finito il clic.
+    go(2, 2);
+    up();
+    expect(stats()).toBe("");
+    const active = host.querySelector<HTMLElement>('.grid-sheets .xl-st[aria-selected="true"]')!;
+    active.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".grid-sheets .xl-st.editing input")!;
+    input.value = "Entrate";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await settle();
+    const rename = grid.given.find((request) => request.command.id === "sheet.rename");
+    expect(JSON.parse(rename!.command.params)).toEqual({ sheet: "Conti", name: "Entrate" });
+    expect(host.querySelector(".grid-sheets .xl-st.editing")).toBeNull();
+    engine.destroy();
+  });
+
   it("Inserisci foglio rende attivo il foglio nuovo, che la cartella non conosceva ancora (IMP-033)", async () => {
     const grid = workbookHost();
     const added = { id: "s4", name: "Sheet1", row_count: 100, column_count: 26 };

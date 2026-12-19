@@ -5,6 +5,7 @@ import { checkAccessibility, formatIssues } from "../../../ui/a11y-check";
 import { decodeInk } from "../ink/codec";
 import { doc } from "../scene/test-support";
 import { type DrawEditorOptions } from "./editor";
+import { SceneIndexer } from "./hit";
 import { LAYER } from "./test-support";
 import { DEFAULT_CURVE } from "../../../ink/input/pressure";
 import { MOUSE, SOURCE, banco, dialog, drag, field, key, mount, pointer, size, spoken, submit, surface } from "./editor-test-support";
@@ -81,7 +82,7 @@ describe("da tastiera", () => {
     expect(banco.changes).toHaveLength(1);
   });
 
-  it("la penna scrive un tratto, fitto come col mouse; Invio rilascia", () => {
+  it("la penna scrive un tratto, fitto come col mouse; Invio rilascia", async () => {
     mount();
     size(400, 300);
     key(" ");
@@ -93,7 +94,7 @@ describe("da tastiera", () => {
     // Un campione ogni 4 pixel: 50 px e 10 px fanno 13 e 3 campioni, più il
     // primo; 16 ms l'uno dall'altro.
     expect(ink.values.length / ink.channels.length).toBe(17);
-    expect(spoken()).toBe("Tratto aggiunto. Il disegno ha 2 oggetti.");
+    await vi.waitFor(() => expect(spoken()).toBe("Tratto aggiunto. Il disegno ha 2 oggetti."));
   });
 
   it("la gomma toglie ciò che il cursore attraversa", () => {
@@ -727,9 +728,18 @@ describe("l'albero degli oggetti", () => {
       banco.editor.setTool("pen");
       drag([[10, 10], [60, 40]]);
       vi.advanceTimersToNextFrame();
-      // Il compito dei pannelli, poi una fetta per ogni 64 voci: il livello e
-      // i suoi 301 oggetti in cinque, l'ultima con le voci, poi la pagina.
+      // La scena, l'albero degli oggetti del disegno nuovo, l'indice e i
+      // pannelli, un compito ciascuno; poi una fetta per ogni 64 voci: il livello e i suoi 301
+      // oggetti in cinque, l'ultima con le voci, poi la pagina.
+      const index = vi.spyOn(SceneIndexer.prototype, "index");
       vi.advanceTimersToNextTimer();
+      vi.advanceTimersToNextTimer();
+      expect(index).not.toHaveBeenCalled();
+      vi.advanceTimersToNextTimer();
+      expect(index).toHaveBeenCalledTimes(1);
+      vi.advanceTimersToNextTimer();
+      expect(index).toHaveBeenCalledTimes(1);
+      index.mockRestore();
       let tasks = 0;
       while (count() !== "301 oggetti" && tasks < 20) {
         vi.advanceTimersToNextTimer();

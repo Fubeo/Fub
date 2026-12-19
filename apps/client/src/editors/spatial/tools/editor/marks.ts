@@ -75,9 +75,13 @@ export function installMarks(ctx: EditorContext): void {
   /// una volta sola e in ordine di documento; di un gruppo scelto non anche
   /// ciò che contiene, che si muove già con lui.
   const unitsOf = (keys: Iterable<string>): Unit[] => {
+    const wanted = [...keys];
+    // Senza chiavi l'indice non serve: dopo un tratto la scelta è vuota, e
+    // in un disegno grande rifarlo costerebbe al rilascio (#840).
+    if (wanted.length === 0) return [];
     const index = currentIndex();
     const found = new Map<string, Unit>();
-    for (const key of keys) {
+    for (const key of wanted) {
       const unit = index.get(key);
       if (unit !== null) found.set(unit.key, unit);
     }

@@ -379,6 +379,11 @@ async function loadCanvasCards(options: SurfaceBootstrapOptions, ports: CanvasCa
     import("./cards/kinds/drawing"),
     import("./cards/kinds/canvas"),
   ]);
+  // Le miniature dei documenti a pacchetto, con l'editor nuovo (T23): il
+  // modulo è piccolo, il motore arriva alla prima miniatura.
+  const thumbs = (await import("../documenti/flag")).editorDocumentiNuovo()
+    ? (await import("../documenti/thumb-host")).lazyDocThumbs()
+    : undefined;
   windowSnapshots ??= { cache: new CardCache(), vault: openVaultRoot() };
   const snapshots = windowSnapshots.cache;
   // Un file cambiato non mostra più l'immagine ferma di prima, in nessuna
@@ -442,7 +447,7 @@ async function loadCanvasCards(options: SurfaceBootstrapOptions, ports: CanvasCa
     }
     const renderers = [
       ...fixed,
-      documents.documentCardRenderer({ show: ports.note.show, watch, open, writes: host === "note" }),
+      documents.documentCardRenderer({ show: ports.note.show, watch, open, writes: host === "note", ...(thumbs ? { thumbs } : {}) }),
     ];
     // Il disegno che si modifica sul posto è della nota (T46): sulla lavagna
     // un `.svg` resta una scheda d'immagine.

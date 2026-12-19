@@ -2,28 +2,21 @@
 
 ## In coda
 
-- Indicizzazione dei file creati fuori da Fub a vault aperto: la sorveglianza del disco li digerisce senza un lavoro con avanzamento, quindi la barra di stato non mostra quanti ne mancano (170.000 file creati da uno script sul portatile); farne un job con done/total come l'apertura
-- Disegno da 49 900 elementi, ritardo del tratto (profilo in ~/.cache/fub-log/profilo-tratto-49900-20261218.txt): `readFirst` (`editors/spatial/tools/editor/view.ts:124`) 92 ms, `refreshScene` (`controls.ts:528`) 46 ms, l'albero (`tree.ts:70`) 17,5 ms, `paint.ts:505` 14 ms, più un compito di 181 ms fuori dal JS ancora da capire
-
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
-- T23 · Le schede e il telefono
-- T24 · Scrivere, selezionare, incollare
 - T25 · Gli stati del documento
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu: resta ciò che il primo pezzo (Home, Inserisci in parte, Revisione in parte) non ha: le sezioni Disegna, Layout, Tabella e Oggetto; il resto di Inserisci; i passi fra le revisioni (accetta, rifiuta, successiva); Trova; lo zoom; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; le scene del banco e la mappa di conformità del vassoio
 - T28 · I modi, lo zoom e la Carta adattata
-- T29 · I pannelli: Revisioni, Commenti, Proprietà
+- T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
 - T30 · L'inchiostro nel documento
 - T31 · Il correttore
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
 - T35 · I comandi del vassoio del foglio e il loro test di giro
-- T36 · Il vassoio del foglio, dietro una bandiera
 - T37 · I riquadri del vassoio del foglio
 - T38 · Il menu del tasto destro e la mini-barra del foglio col vassoio
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
-- T40 · Il piede del foglio: linguette, nuovo foglio, somme della selezione
 - T41 · L'aspetto e il moto della griglia come nella cornice
 - T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio

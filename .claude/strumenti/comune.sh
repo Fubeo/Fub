@@ -57,6 +57,57 @@ gh_utente() {
 # Il primo rigo dei commit di foto che il robot delle baseline mette sulle PR.
 FOTO_ROBOT='^test(banco): baseline dal runner'
 
+# ci_intera <pr> <commit>: esito 0 solo se la corsa più recente di ci.yml su
+# quel commit è finita verde; 1 = non c'è ancora, gira, o non si legge; 2 =
+# finita non verde. Ne stampa il motivo. I controlli elencati sulla PR non
+# bastano: nei primi minuti dopo una spinta c'è solo quello di npm, verde, e
+# la CI non è ancora comparsa (così #844 è entrata senza che girasse,
+# 2026-12-18). Le corse `action_required` non contano: GitHub le apre sulle
+# spinte del robot delle baseline e non le esegue, la prova è la corsa con
+# `riuso_di`. Una corsa partita prima che la PR fosse segnata pronta è quella
+# corta della bozza.
+ci_intera() {
+  local corse pronta
+  corse=$(cd "$FUB_REPO" && gh run list --workflow ci.yml --commit "$2" --limit 30 --json status,conclusion,createdAt 2>/dev/null) &&
+    pronta=$(cd "$FUB_REPO" && gh api graphql -F owner='{owner}' -F name='{repo}' -F n="$1" -f query='
+      query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $n) {
+        timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } } } } }' \
+      -q '.data.repository.pullRequest.timelineItems.nodes[0].createdAt // ""' 2>/dev/null) ||
+    { echo "non leggo le corse della CI di ${2:0:9}"; return 1; }
+  ci_esito "$pronta" <<<"$corse"
+}
+# La regola di ci_intera sulle corse (JSON di `gh run list` in ingresso).
+ci_esito() { # $1 quando la PR è stata segnata pronta, o vuoto
+  local esito
+  esito=$(jq -r --arg pronta "${1:-}" '
+    [.[] | select(.conclusion != "action_required" and .createdAt >= $pronta)] | sort_by(.createdAt) |
+    if length == 0 then "manca" elif any(.status != "completed") then "gira" else last.conclusion end' 2>/dev/null)
+  case $esito in
+    success) return 0 ;;
+    manca) echo "la CI intera non è ancora partita su questo commit"; return 1 ;;
+    gira) echo "la CI intera gira ancora su questo commit"; return 1 ;;
+    "") echo "non leggo le corse della CI"; return 1 ;;
+    *) echo "l'ultima CI intera su questo commit è finita «$esito»"; return 2 ;;
+  esac
+}
+
+# elenco_pr <campi>: `gh pr list` in JSON. Sulle spinte del robot delle
+# baseline GitHub può lasciare vuoto statusCheckRollup anche se i controlli
+# ci sono: in quel caso si leggono dal commit, se no la PR resta ferma senza
+# che nessuno lo dica (#828, 2026-12-18).
+elenco_pr() {
+  local dati sha c
+  dati=$(gh pr list --limit 50 --json "$1" 2>/dev/null) || return 1
+  for sha in $(jq -r '.[] | select((.statusCheckRollup | length) == 0) | .headRefOid' <<<"$dati"); do
+    c=$(gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" 2>/dev/null) || continue
+    dati=$(jq --arg sha "$sha" --slurpfile c <(printf '%s' "$c") '
+      map(if .headRefOid == $sha then .statusCheckRollup = [$c[0].check_runs[]? | {__typename: "CheckRun", name,
+        status: (.status | ascii_upcase), conclusion: (.conclusion // "" | ascii_upcase),
+        startedAt: .started_at, completedAt: .completed_at, detailsUrl: .details_url}] else . end)' <<<"$dati")
+  done
+  printf '%s\n' "$dati"
+}
+
 # errori_job <job> [righe]: le annotazioni di GitHub (file:riga e messaggio,
 # senza quelle generiche), poi le righe d'errore del log del job, senza
 # doppioni, al più [righe] (12). Va anche a corsa ancora in giro.

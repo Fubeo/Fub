@@ -24,6 +24,7 @@ use std::sync::Arc;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use wordcraft_doc::StoryRef;
+use wordcraft_engine::cmd::table_mouse;
 use wordcraft_engine::layout::DocLayout;
 use wordcraft_engine::{CmdError, Selection, Session};
 use wordcraft_layout::display::{page_display, DisplayOptions};
@@ -125,6 +126,13 @@ struct StateRequest {
     ids: Vec<String>,
 }
 
+/// La domanda del cursore: la selezione del riquadro che la fa, se c'è.
+#[derive(Deserialize, Default)]
+struct CaretRequest {
+    #[serde(default)]
+    sel: Option<Selection>,
+}
+
 /// Un documento aperto.
 struct Doc {
     session: Session,
@@ -175,7 +183,44 @@ impl Doc {
             None => Value::Null,
         }
     }
+
+    /// Prende la selezione di un riquadro, stretta al documento: una che
+    /// esce dal testo (un riquadro rimasto indietro) non fa panico.
+    fn select(&mut self, sel: &Selection) {
+        let d = &self.session.doc;
+        self.session.sel = Selection {
+            anchor: d.clamp(&sel.anchor),
+            focus: d.clamp(&sel.focus),
+        };
+    }
+
+    /// I rettangoli che la selezione del documento colora, in punti:
+    /// `[[pagina, x, y, w, h], …]`, vuoti se la selezione è un cursore. Al più
+    /// [`MAX_RECTS`]: una selezione di tutto un documento lungo non porta
+    /// migliaia di righe a ogni tasto, e chi la disegna mostra solo le pagine
+    /// vicine allo schermo.
+    fn rects(&self, layout: &DocLayout, caret: &Value) -> Value {
+        let sel = &self.session.sel;
+        if sel.anchor == sel.focus {
+            return json!([]);
+        }
+        let hint = caret
+            .get("page")
+            .and_then(Value::as_u64)
+            .and_then(|p| usize::try_from(p).ok())
+            .unwrap_or(0);
+        let rects: Vec<Value> =
+            table_mouse::selection_rects(layout, &self.session.doc, &sel.anchor, &sel.focus, hint)
+                .into_iter()
+                .take(MAX_RECTS)
+                .map(|(page, r)| json!([page, r.x, r.y, r.w, r.h]))
+                .collect();
+        Value::Array(rects)
+    }
 }
+
+/// Quanti rettangoli della selezione arrivano al più alla finestra.
+pub const MAX_RECTS: usize = 4096;
 
 /// I documenti aperti in un modulo.
 #[derive(Default)]
@@ -268,7 +313,8 @@ impl Docs {
     }
 
     /// Esegue un comando: `{"result", "pages", "dirty", "sel", "caret",
-    /// "revision"}`. Un comando che non riesce lascia il documento com'era.
+    /// "rects", "revision"}`; `rects` sono i rettangoli della selezione
+    /// (`[[pagina, x, y, w, h], …]` in punti). Un comando che non riesce lascia il documento com'era.
     pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CommandRequest = request(request_bytes)?;
         if !commands::allowed(&req.id) {
@@ -279,11 +325,7 @@ impl Docs {
         }
         let doc = self.doc(handle)?;
         if let Some(sel) = req.sel {
-            let d = &doc.session.doc;
-            doc.session.sel = Selection {
-                anchor: d.clamp(&sel.anchor),
-                focus: d.clamp(&sel.focus),
-            };
+            doc.select(&sel);
         }
         let params = if req.params.is_null() {
             json!({})
@@ -312,12 +354,14 @@ impl Docs {
             doc.refresh(&after)
         };
         let caret = doc.caret(&after);
+        let rects = doc.rects(&after, &caret);
         Ok(json!({
             "result": result,
             "pages": after.pages.len(),
             "dirty": dirty,
             "sel": doc.session.sel,
             "caret": caret,
+            "rects": rects,
             "revision": doc.revision.to_string(),
         })
         .to_string())
@@ -343,12 +387,25 @@ impl Docs {
         Ok(json!({ "pos": layout.hit(page, x, y, StoryRef::Body) }).to_string())
     }
 
-    /// Il cursore della selezione del documento: `{"caret", "sel"}`.
-    pub fn caret(&mut self, handle: Handle) -> Result<String, Failure> {
+    /// Il cursore di una selezione: `{"caret", "rects", "sel"}` (i
+    /// rettangoli come in [`Docs::command`]). La domanda, `{"sel"}` o vuota,
+    /// porta la selezione del riquadro che chiede, stretta al documento come
+    /// in un comando; vuota, vale quella del documento. Così un riquadro
+    /// rimette il suo cursore dopo che un altro ha cambiato le pagine.
+    pub fn caret(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: CaretRequest = if request_bytes.is_empty() {
+            CaretRequest::default()
+        } else {
+            request(request_bytes)?
+        };
         let doc = self.doc(handle)?;
+        if let Some(sel) = req.sel {
+            doc.select(&sel);
+        }
         let layout = doc.session.layout();
         let caret = doc.caret(&layout);
-        Ok(json!({ "caret": caret, "sel": doc.session.sel }).to_string())
+        let rects = doc.rects(&layout, &caret);
+        Ok(json!({ "caret": caret, "rects": rects, "sel": doc.session.sel }).to_string())
     }
 
     /// Lo stato dei comandi alla selezione del riquadro (vedi

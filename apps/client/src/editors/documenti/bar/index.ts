@@ -37,7 +37,7 @@ export function mount(ctx: DxPartContext): Disposer {
     const { readonly, broken, mode } = ctx.state.get();
     return alive() && !readonly && !broken && mode !== "lettura" && source.read().cmd !== null;
   };
-  const back = (): void => ctx.pane.scroller.focus({ preventScroll: true });
+  const back = (): void => ctx.layers.ime.focus({ preventScroll: true });
 
   const send = (command: string, params?: Params): void => {
     void ctx.doc.cmd(command, params).then(
@@ -123,7 +123,8 @@ export function mount(ctx: DxPartContext): Disposer {
     if (event.defaultPrevented || ctx.keys.depth() > 0) return;
     const target = event.target;
     if (target instanceof Node && bar.el.contains(target)) return;
-    if (ownField(target)) return;
+    // Il campo che prende la scrittura è il documento, non un campo a parte.
+    if (target !== ctx.layers.ime && ownField(target)) return;
     if (runDocKey(event, actions, actionDeps)) {
       event.preventDefault();
       event.stopPropagation();
