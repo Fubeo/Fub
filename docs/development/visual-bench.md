@@ -156,7 +156,9 @@ partenza senza salti (ogni riquadro in corsa prosegue da dov'era, lui o la
 sua immagine che esce, e il referto dice com'era e com'è il riquadro che
 salta; il «dopo» si legge al primo fotogramma che il gesto contrario dipinge,
 dopo le sue richiamate di `requestAnimationFrame` e prima del disegno, non
-appena torna il clic), e un'uscita (un lanciatore, un cassetto, un dialogo che si chiude)
+appena torna il clic; non conta un salto che la coreografia dichiara venire
+dal prototipo, `prototypeJumps` col motivo, come la zona del vassoio che
+segue le linguette), e un'uscita (un lanciatore, un cassetto, un dialogo che si chiude)
 finisce entro 140 ms. Ogni file della shell e del kit che fa partire una corsa
 ha la sua coreografia, e ogni gesto del trascinamento dei
 [Blocchi](../product/editor-blocks.md) la sua (`blocchi-*`: la presa di un

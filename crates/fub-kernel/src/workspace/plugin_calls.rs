@@ -795,6 +795,13 @@ impl Workspace {
         self.indexes.core.watch.watching.clone()
     }
 
+    /// A che punto è l'indicizzazione dell'apertura: la sorveglianza del disco
+    /// apre un job suo per un lotto grande solo a vault pronto, perché durante
+    /// l'apertura il suo job dice già quanto manca.
+    pub fn indexing(&self) -> IndexingState {
+        self.indexes.core.watch.indexing
+    }
+
     /// Riserva all'host gli id dei comandi che esegue in proprio, fuori dal
     /// registro. Lo chiama chi monta, una volta, prima dei provider: da qui in
     /// poi un plugin che li invoca riceve [`PluginError::Unserved`] invece di

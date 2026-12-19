@@ -308,6 +308,35 @@ describe("l'indice", () => {
     expect(el("status-index").querySelector("[role=progressbar]")).toBeNull();
   });
 
+  it("a vault pronto segue il job della sorveglianza del disco, e finito lo toglie", async () => {
+    world.status = () => Promise.resolve({ indexing: "ready", watching: true });
+    mountStatusBand(life);
+    await settle();
+    expect(el("status-index").hidden).toBe(true);
+    jobEvent("job_started", { id: "9", job: "vault.index" });
+    expect(el("status-index").textContent).toBe("frame.status.indexing");
+    jobEvent("job_progress", { id: "9", progress: { done: 300, total: 1200, label: null } });
+    expect(el("status-index").querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("300");
+    emit("documents");
+    await settle();
+    expect(el("status-index").querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("300");
+    jobEvent("job_done", { id: "9", job: "vault.index", result: null });
+    await settle();
+    expect(el("status-index").hidden).toBe(true);
+  });
+
+  it("una finestra aperta a vault pronto trova il job della sorveglianza, chiedendo una volta", async () => {
+    world.status = () => Promise.resolve({ indexing: "ready", watching: true });
+    world.jobs = () =>
+      Promise.resolve([
+        { id: "4", job: "vault.index", plugin: "fub", since: 0, progress: { done: 10, total: 400, label: null } },
+      ]);
+    mountStatusBand(life);
+    await settle();
+    expect(world.jobsAsked).toBe(1);
+    expect(el("status-index").querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("10");
+  });
+
   it("dice che il disco non è sorvegliato", async () => {
     world.status = () => Promise.resolve({ indexing: "idle", watching: false });
     mountStatusBand(life);

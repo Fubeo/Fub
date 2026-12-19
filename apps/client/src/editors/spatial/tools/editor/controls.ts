@@ -462,6 +462,9 @@ export function installControls(ctx: EditorContext): void {
   let panelsDue = false;
   /// L'albero aspetta il suo compito, dopo quello dei pannelli.
   let treeDue = false;
+  /// L'albero degli oggetti del disegno nuovo aspetta il suo compito, prima
+  /// di quello dei pannelli: dentro un tratto non si ricava al rilascio.
+  let outlineDue = false;
   let panelsFrame: number | null = null;
   let panelsTimer: ReturnType<typeof setTimeout> | null = null;
   let treeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -508,9 +511,18 @@ export function installControls(ctx: EditorContext): void {
     // aspettava tutto (issue #588).
     panelsFrame = requestAnimationFrame(() => {
       panelsFrame = null;
-      panelsTimer = setTimeout(() => {
+      panelsTimer = setTimeout(function panelsTask(): void {
         panelsTimer = null;
         if (!panelsDue || life.closed) return;
+        // Dopo un tratto l'albero degli oggetti del disegno nuovo ha un
+        // compito suo: nel disegno grande stava dentro il rilascio, e insieme
+        // ai pannelli passerebbe i 50 ms.
+        if (outlineDue) {
+          outlineDue = false;
+          outlineNow();
+          panelsTimer = setTimeout(panelsTask, 0);
+          return;
+        }
         treeDue = true;
         readFirst(syncSidePanels);
         if (treeTimer !== null) return;
@@ -646,10 +658,12 @@ export function installControls(ctx: EditorContext): void {
 
   const refreshScene = (): void => {
     ctx.scene = builder.build(paintSource());
-    // L'albero degli oggetti si ricava qui, nel passo che cambia il disegno:
-    // chi poi sceglie o descrive un oggetto lo trova pronto, e in un disegno
-    // grande non è un clic a pagarlo.
-    outlineNow();
+    // L'albero degli oggetti si ricava nel passo che cambia il disegno, o,
+    // dentro un tratto, dopo il fotogramma (`panelsAfterFrame`): chi poi
+    // sceglie o descrive un oggetto lo trova pronto, e in un disegno grande
+    // non lo paga un clic, né il rilascio del tratto.
+    if (panelsHeld === 0) outlineNow();
+    else outlineDue = true;
     drawingFonts.use(ctx.scene);
     painter.setDraft(null);
     painter.update(ctx.scene);

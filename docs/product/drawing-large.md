@@ -77,7 +77,11 @@ quello dei gruppi e dei livelli che il passo non tocca. Le righe
 dell'albero degli oggetti si riprendono per gli oggetti senza figli che
 hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
 Dopo un tratto l'albero degli oggetti e i pannelli accanto
-si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima.
+si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima; prima
+di loro, in un compito suo, si ricava la struttura del disegno da cui
+l'albero legge le voci. Il testo nuovo si confronta col vecchio a blocchi
+che raddoppiano finché sono uguali e poi si dimezzano intorno alla prima
+differenza: pochi confronti anche su megabyte di testo.
 L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
 che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
 elementi (ritagli, maschere, punte, istanze, copie, testi su un tracciato) e

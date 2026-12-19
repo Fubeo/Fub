@@ -36,6 +36,8 @@ export interface Choreography {
   returned?: Check;
   /// Perché non c'è un gesto che disfa.
   irreversible?: string;
+  /// I salti all'inversione che vengono dal prototipo approvato, col motivo.
+  prototypeJumps?: readonly { readonly target: RegExp; readonly motivo: string }[];
   /// Lo stato d'arrivo dura finché il puntatore resta dov'è.
   holds?: boolean;
   /// Ciò che un valore a molla sposta scrivendo in linea.
@@ -104,6 +106,10 @@ export declare function residue(
   still: readonly InlineEntry[],
   before?: readonly InlineEntry[],
 ): (InlineEntry & { still: string | null })[];
+export declare function prototypeJump(
+  choreography: Pick<Choreography, "prototypeJumps">,
+  key: string,
+): boolean;
 export declare function jumps(
   before: readonly Box[],
   after: readonly Box[],
