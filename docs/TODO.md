@@ -2,6 +2,8 @@
 
 ## In coda
 
+- I suggerimenti delle barre d'ufficio e delle barre fluttuanti: il nome e i tasti che i pulsanti scrivono in `data-tip` compaiono al passaggio del puntatore e col fuoco
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - T25 · Gli stati del documento
