@@ -2,6 +2,8 @@
 
 ## In coda
 
+- I suggerimenti delle barre d'ufficio e delle barre fluttuanti: il nome e i tasti che i pulsanti scrivono in `data-tip` compaiono al passaggio del puntatore e col fuoco
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
