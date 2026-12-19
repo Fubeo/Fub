@@ -10,6 +10,7 @@ vi.mock("../state/layout", () => ({
 }));
 
 import type { Tab } from "../state/layout";
+import { TAB_DRAG_TYPE } from "../ui/drag-types";
 import { reorderTarget, wireTabDrag } from "./tab-drag";
 
 /// Un evento di trascinamento col punto e i dati, come lo dà la webview.
@@ -96,11 +97,19 @@ describe("trascinare una linguetta su un'altra", () => {
     expect(calls).toEqual(["moveTabToPane other 1 main undefined 2", "moved"]);
   });
 
+  it("porta la linguetta in un tipo suo: il testo semplice finirebbe scritto nella nota", () => {
+    const [first] = strip("main", [doc("a.md"), doc("b.md")]);
+    const data = new Map<string, string>();
+    first!.dispatchEvent(drag("dragstart", 50, data));
+    expect([...data.keys()]).toEqual([TAB_DRAG_TYPE]);
+    first!.dispatchEvent(drag("dragend", 50, data));
+  });
+
   it("una linguetta appuntata non si trascina, e un trascinamento che non è una linguetta non segna niente", () => {
     const [pinned, free] = strip("main", [doc("a.md", true), doc("b.md")]);
     expect(pinned!.draggable).not.toBe(true);
     expect(free!.draggable).toBe(true);
-    const data = new Map([["text/plain", "Benvenuto.md"]]);
+    const data = new Map([["text/plain", JSON.stringify({ pane: "main", index: 1 })]]);
     free!.dispatchEvent(drag("dragover", 150, data));
     expect(marks()).toEqual([]);
     free!.dispatchEvent(drag("drop", 150, data));

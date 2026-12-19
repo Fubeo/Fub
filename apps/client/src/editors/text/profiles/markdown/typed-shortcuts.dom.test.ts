@@ -116,6 +116,7 @@ const CASES: readonly { name: string; typed: string; saved: string }[] = [
   { name: "il blocco mermaid scritto a mano e chiuso a mano (IMP-6107)", typed: "```mermaid\nflowchart TD\nA -->\n```\nDopo.", saved: "```mermaid\nflowchart TD\nA -->\n```\nDopo." },
   { name: "il recinto «tasks» del modello «Giornaliera» scritto riga dopo riga (IMP-2801)", typed: DAILY, saved: DAILY },
   { name: "il collegamento scritto a mano coi suoi segni", typed: "Vedi [la guida](https://a.b/c) qui.", saved: "Vedi [la guida](https://a.b/c) qui." },
+  { name: "la tabella scritta con le pipe", typed: "| a | b |\n| - | - |\n| 1 | 2 |\n\nDopo.", saved: "| a | b |\n| - | - |\n| 1 | 2 |\n\nDopo." },
   { name: "la frazione a blocco scritta in LaTeX (IMP-420)", typed: "$$r = \\frac{\\ln L_t}{t}$$\nFine.", saved: "$$r = \\frac{\\ln L_t}{t}$$\nFine." },
 ];
 
@@ -146,6 +147,26 @@ for (const blocks of [false, true]) {
         expect(view.state.doc.toString()).toBe(START + saved + END);
       });
     }
+
+    it("la tabella che si scrive diventa una griglia quando il cursore ne esce", async () => {
+      const view = await note(START + END, blocks, START.length);
+      const grid = () => view.dom.querySelector(".tb-grid");
+      await type(view, "| a | b |\n| - | - |\n");
+      expect(grid()).toBeNull();
+      await type(view, "| 1 | 2 |\n");
+      expect(grid()).toBeNull();
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+      await settle();
+      expect(grid()).not.toBeNull();
+      expect(view.state.doc.toString()).toContain("| a | b |\n| - | - |\n| 1 | 2 |\n");
+    });
+
+    // Coi Blocchi Invio in una riga di prosa apre un paragrafo nuovo.
+    if (!blocks) it("la tabella senza pipe ai bordi", async () => {
+      const view = await note(START, blocks);
+      await type(view, "a | b\n--- | ---\n1 | 2\n\nDopo.");
+      expect(view.state.doc.toString()).toBe(`${START}a | b\n--- | ---\n1 | 2\n\nDopo.`);
+    });
 
     it("Invio dopo «```mermaid» col menu dei linguaggi aperto va a capo nel recinto (IMP-6107)", async () => {
       const view = await note(START, blocks);

@@ -56,8 +56,8 @@ L'editor testuale supporta folding, selezioni multiple e rettangolari,
 indentazione, liste intelligenti, matching e chiusura delle parentesi. L'incolla
 da HTML passa dal sanitizzatore e diventa Markdown, tabelle, barrato ed elenchi
 di attività GFM compresi; testo semplice e Markdown dichiarato restano input
-autorevole. Copiare o tagliare aggiunge l'HTML della selezione, senza link
-interni. Un allegato incollato o trascinato si incorpora se la lettura lo sa
+autorevole, e ciò che viene da una nota di Fub torna com'era, link interni compresi. Copiare
+o tagliare aggiunge l'HTML della selezione, senza link interni. Un allegato incollato o trascinato si incorpora se la lettura lo sa
 mostrare (immagini, audio, video, PDF), altrimenti diventa un link col suo nome;
 una nota trascinata dall'albero diventa un wikilink nel punto in cui cade.
 Correttore ortografico, modalità Vim, numeri di riga (visibili in Sorgente), a
@@ -166,7 +166,7 @@ segno per segno resta grassetto; la `]` battuta subito dopo una casella è quell
 messa (niente `- [ ]]`); sulla voce che Invio ha appena aperto, `- `, `* ` o `1. `
 cambiano il segno della voce invece di annidarne una a vista; un blocco `$$…$$`
 scritto su una riga resta testo, chiusura compresa, finché il cursore non ne esce, e
-poi si disegna. Invio sul menu dei linguaggi di ` ```mermaid ` va nel corpo e scrive la
+poi si disegna; così una tabella battuta con le pipe, che poi è una griglia. Fine dopo un link in fondo alla riga va dopo il link. Invio sul menu dei linguaggi di ` ```mermaid ` va nel corpo e scrive la
 chiusura che manca, anche a metà nota, e la ` ``` ` scritta sopra la chiusura già messa è quella; `[!tip]` è sorgente finché si scrive.
 
 In un elenco Invio continua la voce (puntata, numerata o compito, rinumerando

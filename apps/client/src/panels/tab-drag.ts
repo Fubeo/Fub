@@ -11,6 +11,7 @@
 // dalle linguette, fuori dalla finestra) sta in
 // `shells/scrittoio/sheets/tab-drop.ts`.
 import { moveTab, moveTabToPane, type Tab } from "../state/layout";
+import { TAB_DRAG_TYPE } from "../ui/drag-types";
 
 /// Da che lato della linguetta cade il rilascio.
 export type TabSide = "before" | "after";
@@ -52,7 +53,7 @@ export function wireTabDrag(pane: string, item: HTMLElement, index: number, targ
   item.draggable = true;
   item.addEventListener("dragstart", (e) => {
     e.dataTransfer!.effectAllowed = "move";
-    e.dataTransfer!.setData("text/plain", JSON.stringify({ pane, index }));
+    e.dataTransfer!.setData(TAB_DRAG_TYPE, JSON.stringify({ pane, index }));
     lifted = { pane, index };
     // Si solleva la linguetta d'origine; il fantasma resta quello del sistema.
     item.dataset.lifted = "";
@@ -82,7 +83,7 @@ export function wireTabDrag(pane: string, item: HTMLElement, index: number, targ
     lifted = null;
     let payload: { pane: string; index: number } | null = null;
     try {
-      payload = JSON.parse(e.dataTransfer?.getData("text/plain") ?? "") as { pane: string; index: number };
+      payload = JSON.parse(e.dataTransfer?.getData(TAB_DRAG_TYPE) ?? "") as { pane: string; index: number };
     } catch {
       payload = null;
     }

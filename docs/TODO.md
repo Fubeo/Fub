@@ -115,16 +115,11 @@
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
-- bloccante · Una tabella digitata a mano in Live mette il testo in righe sbagliate (`| - | - |` perde l'ultima barra, la riga dopo sparisce)
 
 - lieve · Nuova cartella con un nome già usato: il campo si chiude e il nome scritto si perde
 - lieve · Il testo dell'errore di rinomina di una cartella dice «spostare»
 - lieve · Il titolo si spezza a metà parola nei riquadri stretti (anche il titolo grande della nota e «Aggiungi una proprietà», con quattro riquadri a 700 px)
 - lieve · Scegliendo nel banner di conflitto parte prima una scrittura che l'host rifiuta (500 in console), poi la conferma compare e funziona: da riprovare nell'app vera
-- media · Ctrl+V di «Torna all'[[index]].» copiato dalla nota stessa toglie il link interno
-- grave · In Live, Fine dopo un wikilink a fine riga mette il cursore dentro le parentesi
-- grave · Trascinare una scheda sul testo di un riquadro scrive nella nota `{"pane":"main","index":0}` (`panels/tab-drag.ts` mette il JSON in `text/plain`; `sheets/tab-drop.ts` ascolta dopo CodeMirror)
-- grave (tastiera) · F6 non passa da un riquadro all'altro (`shells/scrittoio/zones.ts` conta solo il riquadro a fuoco)
 - grave · Il testo scritto meno di ~1 s prima di ricaricare o chiudere si perde in silenzio: visto nell'anteprima del browser, da riprovare nell'app vera (la chiusura lì aspetta il salvataggio, `state/close-guard.ts`)
 - media · Il completamento non mette in cima la nota con l'alias esatto
 - media · «Tollera gli errori di battitura» non fa niente (`fub-features/src/search/engine.rs`, `Typos => {}`)
