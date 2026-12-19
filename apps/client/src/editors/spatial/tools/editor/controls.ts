@@ -465,6 +465,8 @@ export function installControls(ctx: EditorContext): void {
   /// L'albero degli oggetti del disegno nuovo aspetta il suo compito, prima
   /// di quello dei pannelli: dentro un tratto non si ricava al rilascio.
   let outlineDue = false;
+  /// Se il suo primo compito, la scena materializzata, è già fatto.
+  let sceneReady = false;
   let panelsFrame: number | null = null;
   let panelsTimer: ReturnType<typeof setTimeout> | null = null;
   let treeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -517,14 +519,31 @@ export function installControls(ctx: EditorContext): void {
         // Dopo un tratto l'albero degli oggetti del disegno nuovo ha un
         // compito suo: nel disegno grande stava dentro il rilascio, e insieme
         // ai pannelli passerebbe i 50 ms.
+        // La scena materializzata e l'albero che ne nasce pesano uguale: un
+        // compito ciascuno.
+        if (outlineDue && !sceneReady) {
+          sceneReady = true;
+          ctx.engine.scene();
+          panelsTimer = setTimeout(panelsTask, 0);
+          return;
+        }
         if (outlineDue) {
           outlineDue = false;
           outlineNow();
           panelsTimer = setTimeout(panelsTask, 0);
           return;
         }
+        // Così anche l'indice, che dopo un tratto i pannelli chiedono per
+        // primi: nel disegno grande è quasi tutto il loro compito.
+        if (ctx.index === null) {
+          readFirst(() => ctx.currentIndex());
+          panelsTimer = setTimeout(panelsTask, 0);
+          return;
+        }
         treeDue = true;
         readFirst(syncSidePanels);
+        // I nodi per chiave, pronti per il prossimo clic.
+        void outlineNow().byKey;
         if (treeTimer !== null) return;
         // L'albero a sua volta in due: le voci, poi la pagina. Prima delle
         // voci l'indice si scalda a fette, un compito per fetta
@@ -662,8 +681,11 @@ export function installControls(ctx: EditorContext): void {
     // dentro un tratto, dopo il fotogramma (`panelsAfterFrame`): chi poi
     // sceglie o descrive un oggetto lo trova pronto, e in un disegno grande
     // non lo paga un clic, né il rilascio del tratto.
-    if (panelsHeld === 0) outlineNow();
-    else outlineDue = true;
+    if (panelsHeld === 0) void outlineNow().byKey;
+    else {
+      outlineDue = true;
+      sceneReady = false;
+    }
     drawingFonts.use(ctx.scene);
     painter.setDraft(null);
     painter.update(ctx.scene);

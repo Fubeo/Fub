@@ -78,8 +78,8 @@ dell'albero degli oggetti si riprendono per gli oggetti senza figli che
 hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
 Dopo un tratto l'albero degli oggetti e i pannelli accanto
 si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima; prima
-di loro, in un compito suo, si ricava la struttura del disegno da cui
-l'albero legge le voci. Prima del fotogramma il rilascio non rifà né
+di loro, in un compito ciascuno, si ricavano la scena, la struttura del
+disegno da cui l'albero legge le voci e l'indice degli oggetti. Prima del fotogramma il rilascio non rifà né
 l'indice degli oggetti né la scena intera: il livello corrente si ricava
 dai soli livelli, la barra del riquadro non chiede la scena quando il
 motore risponde che non si perde niente, e la frase che dice quanti oggetti
