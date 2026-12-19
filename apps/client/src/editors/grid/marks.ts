@@ -286,8 +286,8 @@ export interface SelectionLook {
   readonly header: { readonly width: number; readonly height: number };
 }
 
-/// Il quadratino: 8 × 8 px, centrato sull'angolo dei fili.
-export const HANDLE_SIZE = 8;
+/// Il quadratino: 6 × 6 px, centrato sull'angolo dei fili.
+export const HANDLE_SIZE = 6;
 
 /// Una maniglia del tocco: 14 × 14 px, centrata sull'angolo dei fili.
 export const GRIP_SIZE = 14;

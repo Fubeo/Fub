@@ -116,8 +116,8 @@ describe("rectPieces", () => {
 });
 
 describe("i segni d'angolo", () => {
-  // Il quadratino: 8 × 8 px col centro sull'angolo di fine.
-  const handle = (x: number, y: number): Rect => ({ x: x - 4, y: y - 4, w: 8, h: 8 });
+  // Il quadratino: 6 × 6 px col centro sull'angolo di fine.
+  const handle = (x: number, y: number): Rect => ({ x: x - 3, y: y - 3, w: 6, h: 6 });
 
   it("sul filo della colonna bloccata: l'angolo d'inizio di B5 è del corpo, quello di fine di A5 della colonna ferma", () => {
     expect(cornerZone(colX(1), rowY(4), true, COLUMN_ONLY)).toBe("body");
@@ -140,8 +140,8 @@ describe("i segni d'angolo", () => {
     ] as const) {
       const rect = handle(x, y);
       const piece = cornerPiece(rect, { x, y, start: false }, bands);
-      expect(piece.rect.w).toBe(8);
-      expect(piece.rect.h).toBe(8);
+      expect(piece.rect.w).toBe(6);
+      expect(piece.rect.h).toBe(6);
       expect(piece.rect).toEqual(wholeRect(piece.zone, rect, bands));
     }
   });
@@ -149,7 +149,7 @@ describe("i segni d'angolo", () => {
   it("il quadratino di A5 sta nella colonna ferma, sotto la testa", () => {
     const piece = cornerPiece(handle(colX(1), rowY(5)), { x: colX(1), y: rowY(5), start: false }, COLUMN_ONLY);
     expect(piece.zone).toBe("left");
-    expect(piece.rect).toEqual({ x: colX(1) - 4, y: rowY(5) - 4 - COLUMN_ONLY.top, w: 8, h: 8 });
+    expect(piece.rect).toEqual({ x: colX(1) - 3, y: rowY(5) - 3 - COLUMN_ONLY.top, w: 6, h: 6 });
   });
 
   it("dopo uno scorrimento di lato l'inizio di B5 passa sotto la fascia, la fine di A5 resta sul filo", () => {
@@ -191,7 +191,7 @@ describe("i pezzi della selezione", () => {
     // Il velo copre il rettangolo tranne la cella attiva.
     const veil = parts.filter((part) => part.kind === "veil").reduce((sum, part) => sum + part.rect.w * part.rect.h, 0);
     expect(veil).toBe(b.w * b.h - a.w * a.h);
-    expect(by.handle!.rect).toEqual({ x: b.x + b.w - 5, y: b.y + b.h - 5, w: 8, h: 8 });
+    expect(by.handle!.rect).toEqual({ x: b.x + b.w - 4, y: b.y + b.h - 4, w: 6, h: 6 });
     expect(by.handle!.corner).toEqual({ x: b.x + b.w, y: b.y + b.h, start: false });
     expect(by["band-col"]!.rect).toEqual({ x: b.x, y: 0, w: b.w, h: HEAD_H });
     expect(by["band-row"]!.rect).toEqual({ x: 0, y: b.y, w: HEAD_W, h: b.h });

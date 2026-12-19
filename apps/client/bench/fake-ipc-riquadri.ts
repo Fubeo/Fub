@@ -8,7 +8,7 @@
 // a ogni apertura e non deve prendere un esito dalla coda della scena. Il resto
 // passa al finto di sempre.
 import XLSX_GRID from "../src/__fixtures__/xlsx-grid.json";
-import type { GridCommandOutcome, GridCommandRequest } from "../src/host/contract";
+import type { GridBytesWindow, GridCommandOutcome, GridCommandRequest } from "../src/host/contract";
 import { BENCH_SESSION, WORKBOOK } from "./fake-ipc-griglia";
 import { params } from "./fake-ipc-casi";
 
@@ -165,6 +165,25 @@ export function withSideReads(
       throw { kind: "bad_args", message: `banco: la lettura \`${request.command.id}\` non è servita fuori da ?riquadri=si` };
     }
     return reply(request);
+  };
+}
+
+/// `?nota=si`: la cella del commento lo porta anche nella finestra della
+/// griglia, con la risposta, e la griglia ne apre il cartellino.
+export function withNote(window: GridBytesWindow): GridBytesWindow {
+  if (!SIDE_ANSWER || params.get("nota") !== "si") return window;
+  const comment = {
+    author: COMMENT.author,
+    text: COMMENT.text,
+    threaded: true,
+    resolved: COMMENT.resolved,
+    replies: COMMENT.replies.map(({ author, text }) => ({ author, text })),
+  };
+  const [row, column] = parseA1(COMMENT.cell);
+  return {
+    ...window,
+    cells: window.cells.map((cell) =>
+      cell.key.sheet === COMMENT.sheet && cell.key.row === `r${row}` && cell.key.column === `c${column}` ? { ...cell, comment } : cell),
   };
 }
 

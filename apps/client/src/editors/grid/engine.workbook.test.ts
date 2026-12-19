@@ -510,7 +510,7 @@ describe("GridEngine con una cartella di Excel", () => {
     const handles = shownMarks(host, "handle");
     expect(handles).toHaveLength(1);
     expect(handles[0]!.parentElement!.className).toBe("grid-lift-left");
-    expect([handles[0]!.style.width, handles[0]!.style.height]).toEqual(["8px", "8px"]);
+    expect([handles[0]!.style.width, handles[0]!.style.height]).toEqual(["6px", "6px"]);
     // Su B1, sul filo della riga bloccata, la testa.
     key("ArrowUp");
     key("ArrowUp");
