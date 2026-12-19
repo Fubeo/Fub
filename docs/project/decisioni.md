@@ -51,9 +51,16 @@ piano nel suo `DECISIONS.md`.
 - **Meno controlli sulle PR, tutti su `main`:** una PR che non cambia codice
   nativo salta i test Rust che non leggono i suoi file, Windows, le varianti,
   LibreOffice e la WebView vera; un difetto di quelli si vede dopo l'unione. Su
-  `main` gira una corsa alla volta, sull'ultima versione. Le foto e
-  l'accessibilità restano intere su ogni PR dell'interfaccia: prima di
-  dividerle per area si misura. Dal 2026-12-19.
+  `main` gira una corsa alla volta, sull'ultima versione. Dal 2026-12-19.
+- **I banchi dell'interfaccia guardano solo l'area toccata:** foto, conformità
+  al prototipo, contrasto, tastiera e movimento, su una PR; tutto su `main` e
+  quando cambia una parte comune (tema, cornice). Un cambio che si vede in
+  un'altra area si scopre dopo l'unione. Dal 2026-12-19.
+- **Metà delle foto:** 594 al posto di 1188. Le schermate principali nelle due
+  luci, le altre in una; nessuna del telefono. In cinque giorni le foto erano
+  rosse su 33 PR e avevano trovato un difetto; la conformità al prototipo e
+  il contrasto, rossi su 10, errori veri in 6, e restano interi. Dal
+  2026-12-19.
 
 ## Piani e lavoro futuro
 
@@ -82,7 +89,9 @@ piano nel suo `DECISIONS.md`.
   segue `main` da sola, perché Claude Code legge da lì istruzioni, skill e
   impostazioni; l'anteprima del manutentore sta in una cartella sua. Dal
   2026-12-17.
-- **Una sessione nuova dopo un blocco grosso o una volta al giorno**, con la
-  compattazione a 200 mila token: lo stato sta in TODO.md, nelle PR e negli
-  strumenti, e una conversazione lunga si rilegge a ogni chiamata. Dal
-  2026-12-17.
+- **Una sessione nuova per ogni area**, con la compattazione a 200 mila token:
+  lo stato sta in TODO.md, nelle PR e negli strumenti, e una conversazione
+  lunga si rilegge a ogni chiamata. Dal 2026-12-19.
+- **Gli strumenti dell'agente non si ritoccano di continuo:** una PR di
+  manutenzione a settimana, tranne i guasti che fermano il lavoro. In cinque
+  giorni 42 PR su 100 non toccavano il prodotto. Dal 2026-12-19.

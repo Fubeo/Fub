@@ -6,6 +6,7 @@
 //     npm run bench:conformita -- --only=lanciatore     # i pezzi il cui id comincia così
 //     npm run bench:conformita -- --viste=anteprima,tabella  # i pezzi di queste viste
 //     npm run bench:conformita -- --prototipo=editor    # una mappa
+//     npm run bench:conformita -- --aree=foglio,nota    # i pezzi delle scene di quelle aree (`aree.mjs`)
 //     npm run bench:conformita -- --attese              # anche i pezzi che attendono
 //
 // Un pezzo con `attende` (la PR o il ramo che lo porta dal prototipo) ha i
@@ -41,6 +42,7 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { areeDagliArgomenti, nelleAree } from "../aree.mjs";
 import { SCENE, sceneUrl } from "../scene.mjs";
 import { OUTPUT, openPage, openStage, prepareScene, portFromArgs } from "../stage.mjs";
 import {
@@ -66,6 +68,8 @@ const luce = opzione("light");
 const solo = opzione("only");
 const soloViste = opzione("viste")?.split(",").filter(Boolean);
 const soloPrototipo = opzione("prototipo");
+/// Le aree della PR: un pezzo è dell'area della scena in cui lo si legge.
+const aree = areeDagliArgomenti(process.argv);
 const ancheAttese = process.argv.includes("--attese");
 const workersArg = opzione("workers");
 const WORKERS = workersArg === undefined ? 1 : Number(workersArg);
@@ -134,6 +138,7 @@ function controllaAttesi(nome, attesi, pezzi, viste) {
   return errori;
 }
 
+if (aree) console.log(`le aree chieste: ${aree.join(", ") || "nessuna, niente da confrontare"}`);
 const stage = await openStage({ port: portFromArgs() });
 let rosso = false;
 try {
@@ -158,7 +163,8 @@ try {
       (p) =>
         (ancheAttese || !p.attende) &&
         (!solo || p.id.startsWith(solo)) &&
-        (!soloViste || soloViste.includes(p.vista)),
+        (!soloViste || soloViste.includes(p.vista)) &&
+        (aree === null || !VISTE[p.vista] || nelleAree({ id: VISTE[p.vista].app.scena }, aree)),
     );
     // Un nome di vista sbagliato in `--viste` non deve passare per «niente da
     // confrontare».
@@ -327,7 +333,7 @@ try {
     // documenti, prima dei task che li portano) non è un verde vuoto: il
     // riepilogo li ha contati «attendono». Basta però un pezzo scelto e non
     // confrontato (stati filtrati via, per esempio) perché lo sia.
-    if (statiFatti.size === 0 && (scelti.length > 0 || attese.length === 0) && !solo && !soloViste) {
+    if (statiFatti.size === 0 && (scelti.length > 0 || attese.length === 0) && !solo && !soloViste && !aree) {
       console.log(`ROSSO ${nome}: nessun pezzo confrontato`);
       rosso = true;
     }

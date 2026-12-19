@@ -7,6 +7,8 @@ export interface DebtEntry {
   front: string;
   behind: string;
   voce: string;
+  /** L'area delle scene che la mostrano (`aree.mjs`). */
+  area: string;
   cosa: string;
   seen?: boolean;
 }
@@ -15,6 +17,8 @@ export interface DebtEntry {
 export interface PartRecord {
   parte: { k: number; n: number };
   luci: string[];
+  /** Le aree guardate (`--aree=`), o `null` per tutte. */
+  aree: string[] | null;
   scene: number;
   verde: boolean;
   debitoVisto: string[];
@@ -22,4 +26,5 @@ export interface PartRecord {
 
 export const DEBT: DebtEntry[];
 export function debtKey(d: DebtEntry): string;
+export function debtExpected(light: string, areas: readonly string[] | null, debt?: DebtEntry[]): DebtEntry[];
 export function problems(records: PartRecord[], light: string, parts: number, debt?: DebtEntry[]): string[];

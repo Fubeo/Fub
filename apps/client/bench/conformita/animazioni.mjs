@@ -5,6 +5,7 @@
 //     npm run bench:animazioni -- --light=dark          # una luce
 //     npm run bench:animazioni -- --only=menu           # le voci il cui id comincia così
 //     npm run bench:animazioni -- --attese              # anche le voci che attendono
+//     npm run bench:animazioni -- --aree=foglio,nota    # le voci delle scene di quelle aree (`aree.mjs`)
 //     node bench/conformita/animazioni.mjs --estrai editor   # rigenera i valori attesi dal prototipo
 //
 // Le voci stanno nella mappa del prototipo (`ANIMAZIONI` di
@@ -40,6 +41,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import { areeDagliArgomenti, nelleAree } from "../aree.mjs";
 import { SCENE, sceneUrl } from "../scene.mjs";
 import { OUTPUT, openPage, openStage, prepareScene, portFromArgs } from "../stage.mjs";
 import {
@@ -91,6 +93,8 @@ const estrai = process.argv.includes("--estrai");
 const ancheAttese = process.argv.includes("--attese");
 const luce = opzione("light");
 const solo = opzione("only");
+/// Le aree della PR: una voce è dell'area della scena in cui la si misura.
+const aree = areeDagliArgomenti(process.argv);
 const soloPrototipo = opzione("prototipo") ?? process.argv.slice(2).find((a) => !a.startsWith("--"));
 
 const nomi = (await readdir(here(".")))
@@ -407,7 +411,8 @@ async function verificaApp(stage, { nome, mappa }) {
   const note = [];
   const righe = [];
   const guardati = new Set();
-  const { daMisurare, attese, perLavoro } = vociDaMisurare(ANIMAZIONI, { ancheAttese, solo });
+  const voci = aree === null ? ANIMAZIONI : ANIMAZIONI.filter((v) => nelleAree({ id: v.app.scena }, aree));
+  const { daMisurare, attese, perLavoro } = vociDaMisurare(voci, { ancheAttese, solo });
   for (const voce of daMisurare) {
     const scena = SCENE.find((s) => s.id === voce.app.scena);
     if (!scena) {
@@ -474,7 +479,7 @@ async function verificaApp(stage, { nome, mappa }) {
   // Una mappa le cui voci attendono tutte il loro lavoro non è un verde vuoto:
   // il riepilogo le ha contate «in attesa». Una voce da misurare e non
   // misurata (stati filtrati via) lo è.
-  if (guardati.size === 0 && (daMisurare.length > 0 || attese.length === 0) && !solo) {
+  if (guardati.size === 0 && (daMisurare.length > 0 || attese.length === 0) && !solo && !aree) {
     console.log(`ROSSO ${nome}: nessuna animazione confrontata`);
     errori.push("nessuna animazione confrontata");
   }
@@ -489,6 +494,7 @@ async function verificaApp(stage, { nome, mappa }) {
 if (estrai) {
   for (const m of mappe) await estraiPrototipo(m);
 } else {
+  if (aree) console.log(`le aree chieste: ${aree.join(", ") || "nessuna, niente da confrontare"}`);
   const stage = await openStage({ port: portFromArgs() });
   let rosso = false;
   try {

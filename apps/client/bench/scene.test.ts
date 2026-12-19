@@ -32,7 +32,8 @@
 // che tiene. Le baseline si contano come Vite le vede, cioè come file.
 import { describe, expect, it } from "vitest";
 
-import { LIGHTS as lights, SCENE as scene, photoFilename as foto, sceneUrl, scrimClickPoint } from "./scene.mjs";
+import { SCENE as scene, photoFilename as foto, photoLights, sceneUrl, scrimClickPoint } from "./scene.mjs";
+import { DUE_LUCI, STRETTE } from "./scene/foto.mjs";
 import { SAMPLES } from "../src/dev/catalogo/samples";
 import sourceNode from "../src/ui/node.ts?raw";
 
@@ -151,31 +152,72 @@ describe("le baseline", () => {
   // baseline non passa e fa partire `baseline.yml` (#483: un presidio globale
   // «tutte o nessuna» faceva cadere anche il client, e il bot non committava).
   // Ciò che questo presidio non lascia esistere è la via di mezzo dentro una
-  // scena — una luce sì e l'altra no — che è il modo in cui una scena smette
-  // di coprire senza che nessuno lo dica.
+  // scena che ne vuole due — una luce sì e l'altra no — che è il modo in cui
+  // una scena smette di coprire senza che nessuno lo dica.
   const gaps = baselineGaps(scene, baseline);
 
-  it("ogni scena ha le foto di tutte le luci, o non ne ha ancora nessuna", () => {
+  it("ogni scena ha le foto delle sue luci, o non ne ha ancora nessuna", () => {
     expect(gaps.halves, "una scena con una luce sola: l'altra va fotografata dal runner").toEqual([]);
   });
 
   it("non ne avanza nessuna senza la sua scena", () => {
-    expect(gaps.orphans, "una foto senza scena: è il ritratto di qualcosa che non c'è più").toEqual([]);
+    expect(gaps.orphans, "una foto senza scena, o in una luce che la scena non chiede").toEqual([]);
+  });
+
+  // Le schermate da guardare in due luci e le finestre strette sono elenchi per
+  // id: un nome che non c'è più toglierebbe una foto senza dirlo.
+  it("i suoi elenchi nominano scene che esistono, e ognuna una volta", () => {
+    const ids = new Set(scene.map((s) => s.id));
+    expect([...DUE_LUCI, ...STRETTE].filter((id) => !ids.has(id))).toEqual([]);
+    expect([...STRETTE].filter((id) => DUE_LUCI.has(id))).toEqual([]);
+  });
+
+  it("guarda ogni pagina del banco, tranne il telefono", () => {
+    for (const page of ["shell", "kit", "document", "catalog"]) {
+      const lights = scene.filter((s) => s.page === page).flatMap((s) => photoLights(s));
+      expect(lights, page).toContain("dark");
+      expect(lights, page).toContain("light");
+    }
+    expect(scene.filter((s) => s.page === "mobile").flatMap((s) => photoLights(s))).toEqual([]);
+  });
+
+  it("una scena nuova ha una foto sola, sempre nella stessa luce", () => {
+    const nuova = { id: "mai-vista", page: "shell" };
+    expect(photoLights(nuova)).toHaveLength(1);
+    expect(photoLights(nuova)).toEqual(photoLights(nuova));
+    expect(photoLights({ id: "mai-vista-stretta", page: "shell" })).toEqual([]);
   });
 
   // La regola su un elenco finto, perché sulle foto vere i suoi tre casi non
-  // si vedono mai tutti: oggi ogni scena ha le sue foto.
+  // si vedono mai tutti: oggi ogni scena ha le sue foto. `startup` e `explore`
+  // ne vogliono due, `sola` una, `mobile-finta` nessuna.
   describe("la regola, su un elenco finto", () => {
-    const known = [{ id: "vecchia" }, { id: "nuova" }] as unknown as typeof scene;
-    const old = ["vecchia-dark.png", "vecchia-light.png"];
+    const known = [
+      { id: "startup" },
+      { id: "explore" },
+      { id: "sola" },
+      { id: "mobile-finta", page: "mobile" },
+    ] as unknown as typeof scene;
+    const old = ["startup-dark.png", "startup-light.png"];
 
     it("ammette una scena nuova senza nessuna foto: le porta il runner", () => {
       expect(baselineGaps(known, old)).toEqual({ halves: [], orphans: [] });
     });
 
-    it("non ammette una scena con la foto di una luce sola", () => {
-      expect(baselineGaps(known, [...old, "nuova-light.png"]).halves).toEqual(["nuova"]);
-      expect(baselineGaps(known, ["vecchia-dark.png"]).halves).toEqual(["vecchia"]);
+    it("non ammette una foto sola per la scena che ne vuole due", () => {
+      expect(baselineGaps(known, [...old, "explore-light.png"]).halves).toEqual(["explore"]);
+      expect(baselineGaps(known, ["startup-dark.png"]).halves).toEqual(["startup"]);
+    });
+
+    it("ammette una foto sola per la scena che ne vuole una", () => {
+      const [light] = photoLights({ id: "sola" });
+      expect(baselineGaps(known, [...old, `sola-${light}.png`])).toEqual({ halves: [], orphans: [] });
+    });
+
+    it("non ammette una foto in una luce che la scena non chiede", () => {
+      const other = photoLights({ id: "sola" })[0] === "dark" ? "light" : "dark";
+      const extra = [`sola-${other}.png`, "mobile-finta-dark.png"];
+      expect(baselineGaps(known, [...old, ...extra])).toEqual({ halves: [], orphans: extra });
     });
 
     it("non ammette una foto rimasta senza la sua scena", () => {
@@ -188,15 +230,17 @@ describe("le baseline", () => {
 });
 
 /// Il presidio delle baseline come funzione, per provarlo anche su un elenco
-/// finto. `halves`: le scene che hanno le foto di alcune luci e non di altre
-/// (una scena nuova non ne ha nessuna, ed è ammessa: #483). `orphans`: le foto
-/// che non sono di nessuna scena.
+/// finto. `halves`: le scene che hanno le foto di alcune delle loro luci e non
+/// di altre (una scena nuova non ne ha nessuna, ed è ammessa: #483). `orphans`:
+/// le foto che non sono di nessuna scena, o in una luce che la scena non chiede.
 function baselineGaps(scenes: typeof scene, present: readonly string[]) {
   const halves = scenes
-    .map((s) => ({ id: s.id, count: lights.filter((l) => present.includes(foto(s, l))).length }))
-    .filter(({ count }) => count !== 0 && count !== lights.length)
+    .filter((s) => {
+      const here = photoLights(s).map((l) => present.includes(foto(s, l)));
+      return here.includes(true) && here.includes(false);
+    })
     .map(({ id }) => id);
-  const expected = new Set(scenes.flatMap((s) => lights.map((l) => foto(s, l))));
+  const expected = new Set(scenes.flatMap((s) => photoLights(s).map((l) => foto(s, l))));
   const orphans = present.filter((n) => !expected.has(n));
   return { halves, orphans };
 }

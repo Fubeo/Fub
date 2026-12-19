@@ -28,10 +28,6 @@ trap '[ "$(cat "$pidf" 2>/dev/null)" = $$ ] && rm -f "$pidf"' EXIT
 # Ogni risveglio lascia una riga di telemetria (quanti al giorno, per cosa).
 risveglio() { "$FUB_DIR/telemetria.sh" registra sveglia motivo="$1" attesa=$(( $(date +%s) - inizio )) > /dev/null 2>&1; }
 inizio=$(date +%s)
-custode_vivo() {
-  local p; p=$(cat "$S/custode.pid" 2>/dev/null)
-  [ -n "$p" ] && tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -q 'custode\.sh$'
-}
 fine=$(( $(date +%s) + ${FUB_SVEGLIA_MAX:-28800} )); primo=0
 while [ "$(date +%s)" -lt "$fine" ]; do
   if [ ! -s "$S/casella" ]; then
@@ -45,7 +41,8 @@ while [ "$(date +%s)" -lt "$fine" ]; do
   fi
   sleep 60
   # Dopo l'attesa: un custode appena lanciato ha il tempo di scrivere il pid.
-  custode_vivo || { risveglio custode-fermo; echo "sveglia: il custode non gira più (ultimi fatti: tail $S/eventi.log)"; tail -n 5 "$S/eventi.log" 2>/dev/null; exit 0; }
+  processo_vivo custode > /dev/null || { risveglio custode-fermo; m=$(custode_fermato) && { echo "sveglia: custode spento apposta, $m"; exit 0; }
+    echo "sveglia: il custode non gira più (ultimi fatti: tail $S/eventi.log)"; tail -n 5 "$S/eventi.log" 2>/dev/null; exit 0; }
 done
 risveglio scaduta
 if [ -s "$S/casella" ]; then

@@ -57,12 +57,12 @@ env:
 
 jobs:
   # Una PR in bozza è lavoro in corso: riceve la CI corta (Linux, niente
-  # banchi). Segnata pronta riceve tutto, i banchi solo se tocca il client, e
-  # la WebView vera solo se tocca il codice nativo o come si costruisce l'app
-  # (`webview`). Su
-  # `main`, sul cron e a mano gira sempre tutto. Questo job dice ai banchi
-  # se il client o l'app sono toccati, e a tutti i job tranne il banco visivo
-  # se la corsa riusa l'esito di una precedente (`riuso`): allora si saltano.
+  # banchi). Segnata pronta riceve tutto, i banchi solo per le aree
+  # dell'interfaccia che tocca (`aree`), e la WebView vera solo se tocca il
+  # codice nativo o come si costruisce l'app (`webview`). Su `main`, sul cron e
+  # a mano gira sempre tutto. Questo job dice ai banchi quali aree guardare, e a
+  # tutti i job tranne il banco visivo se la corsa riusa l'esito di una
+  # precedente (`riuso`): allora si saltano.
   changes:
     name: cosa cambia
     runs-on: ubuntu-latest
@@ -72,7 +72,10 @@ jobs:
       contents: read
       actions: read
     outputs:
-      client: ${{ steps.diff.outputs.client }}
+      # Le aree dell'interfaccia da guardare: `tutte`, `nessuna`, o un elenco
+      # (`foglio,nota`). Nella corsa che rifà le foto dopo il robot le dice il
+      # passo del riuso.
+      aree: ${{ steps.riuso.outputs.aree || steps.diff.outputs.aree }}
       codice: ${{ steps.diff.outputs.codice }}
       motori: ${{ steps.diff.outputs.motori }}
       webview: ${{ steps.diff.outputs.webview }}
@@ -96,8 +99,14 @@ jobs:
       # rifarebbe sugli stessi byte di `main`, dove girano sempre. I test del
       # workspace invece non hanno un filtro: leggono anche `apps/client/` e
       # `docs/` (i mirror TS, le fixture, i contratti).
-      # I banchi del client (`client`) leggono anche il motore dei documenti:
-      # le scene dei documenti lo caricano, e un motore cambiato le cambia.
+      # I banchi del browser (`aree`) guardano le scene delle aree che la PR
+      # tocca: quali, lo dicono le due tabelle di `apps/client/bench/aree.mjs`.
+      # Un file condiviso, o senza una riga, le fa guardare tutte; una PR che
+      # nessuna scena vede (soli test, soli crate) salta quei job. Il motore dei
+      # documenti e quello della lavagna entrano nella pagina e contano come le
+      # loro aree. Dicembre 2026: delle ultime 220 PR 98 le avrebbero rifatte
+      # tutte, 84 in media 181 su 594, 38 nessuna. Un cambio che si vede in
+      # un'altra area lo trova il giro intero di `main`.
       # La WebView vera (`webview`) misura l'app nel motore di Linux: la tocca
       # il codice nativo (i crate, `vendor/`, gli asset, gli esempi, i manifest
       # e la toolchain di Cargo), come si costruisce il client (dipendenze,
@@ -127,7 +136,7 @@ jobs:
           set -euo pipefail
           if [ "$EVENT" != "pull_request" ]; then
             echo "codice=true" >> "$GITHUB_OUTPUT"
-            echo "client=true" >> "$GITHUB_OUTPUT"
+            echo "aree=tutte" >> "$GITHUB_OUTPUT"
             echo "motori=true" >> "$GITHUB_OUTPUT"
             echo "webview=true" >> "$GITHUB_OUTPUT"
             echo "rust=true" >> "$GITHUB_OUTPUT"
@@ -148,11 +157,9 @@ jobs:
           else
             echo "codice=false" >> "$GITHUB_OUTPUT"
           fi
-          if grep -qE '^(apps/client/|crates/fub-canvas-(core|wasm)/|crates/fub-docx-wasm/|vendor/(wordcraft|craft-libs)/|\.github/scripts/check-docx-wasm\.mjs$|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
-            echo "client=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "client=false" >> "$GITHUB_OUTPUT"
-          fi
+          aree="$(node apps/client/bench/aree.mjs "$RUNNER_TEMP/cambiati")"
+          echo "aree=$aree" >> "$GITHUB_OUTPUT"
+          echo "Aree dell'interfaccia da guardare: $aree" >> "$GITHUB_STEP_SUMMARY"
           if grep -qE '^(vendor/|\.cargo/|rust-toolchain|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/cambiati"; then
             echo "motori=true" >> "$GITHUB_OUTPUT"
           else
@@ -225,6 +232,14 @@ jobs:
               --corsa "$d/corsa.json" --job "$d/job.ndjson" --genitori "$d/genitori" \
               --diff "$d/diff" --repo "$REPO" --workflow-id "$(cat "$d/workflow")" \
               --ramo "$RAMO" --predefinito "$PREDEFINITO"; then
+            # Si rifanno le foto delle aree della PR, come nella corsa
+            # riusata: le foto appena scritte non ne aggiungono.
+            if grep -qx 'riuso=true' "$GITHUB_OUTPUT" &&
+               git diff --name-only --no-renames "origin/$PREDEFINITO...HEAD" > "$d/cambiati" &&
+               aree="$(node apps/client/bench/aree.mjs "$d/cambiati")"; then
+              echo "aree=$aree" >> "$GITHUB_OUTPUT"
+              echo "Aree dell'interfaccia da guardare: $aree" >> "$GITHUB_STEP_SUMMARY"
+            fi
             exit 0
           fi
           echo "riuso=false" >> "$GITHUB_OUTPUT"
@@ -799,11 +814,12 @@ jobs:
   # Il banco visivo non guarda `riuso`: dopo un commit di baseline è proprio
   # lui la prova che resta da fare.
   visual:
-    # Una luce per job, in parallelo: ognuno fa metà delle foto e carica il
-    # suo artefatto, che il robot delle baseline legge luce per luce.
+    # Una luce per job, in parallelo: ognuno fa metà delle foto
+    # (`bench/scene/foto.mjs` dice quali scene e in quale luce) e carica il suo
+    # artefatto, che il robot delle baseline legge luce per luce.
     name: banco visivo (scene uguali alle baseline, ${{ matrix.light }})
     needs: changes
-    if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true')
+    if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna')
     strategy:
       fail-fast: false
       matrix:
@@ -850,7 +866,7 @@ jobs:
         working-directory: apps/client
       - name: le scene restano uguali alle baseline del runner
         id: bench_verify
-        run: npm run bench:verify -- --workers=4 --light=${{ matrix.light }}
+        run: npm run bench:verify -- --workers=4 --light=${{ matrix.light }} --aree=${{ needs.changes.outputs.aree }}
         env:
           FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
         working-directory: apps/client
@@ -876,10 +892,10 @@ jobs:
   conformita:
     # Gli stili calcolati e le animazioni dei pezzi portati dal prototipo
     # girano in parallelo al banco visivo, divisi per luce: così non stanno
-    # in fila dietro le mille foto e col riuso delle baseline non si rifanno.
+    # in fila dietro le foto e col riuso delle baseline non si rifanno.
     name: conformità al prototipo (${{ matrix.light }})
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna'))
     strategy:
       fail-fast: false
       matrix:
@@ -924,14 +940,14 @@ jobs:
         working-directory: apps/client
       - name: la grafica segue il prototipo
         id: bench_conformita
-        run: npm run bench:conformita -- --light=${{ matrix.light }} --workers=3
+        run: npm run bench:conformita -- --light=${{ matrix.light }} --workers=3 --aree=${{ needs.changes.outputs.aree }}
         env:
           FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
         working-directory: apps/client
       - name: le animazioni seguono il prototipo
         id: bench_animazioni
         if: ${{ !cancelled() && steps.bench_conformita.outcome != 'skipped' }}
-        run: npm run bench:animazioni -- --light=${{ matrix.light }}
+        run: npm run bench:animazioni -- --light=${{ matrix.light }} --aree=${{ needs.changes.outputs.aree }}
         working-directory: apps/client
       - name: referto della conformità al prototipo
         if: ${{ failure() && (steps.bench_conformita.outcome == 'failure' || steps.bench_animazioni.outcome == 'failure') }}
@@ -948,7 +964,7 @@ jobs:
     # `a11y-esito`, che porta il nome di prima e controlla anche il debito.
     name: contrasto e tastiera (${{ matrix.light }}, ${{ matrix.parte }}/2)
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna'))
     strategy:
       fail-fast: false
       matrix:
@@ -999,7 +1015,7 @@ jobs:
           npx playwright install --with-deps chromium
         working-directory: apps/client
       - name: il contrasto della pagina vera e i gesti della tastiera
-        run: npm run bench:a11y -- --light=${{ matrix.light }} --parte=${{ matrix.parte }}/2 --workers=4
+        run: npm run bench:a11y -- --light=${{ matrix.light }} --parte=${{ matrix.parte }}/2 --workers=4 --aree=${{ needs.changes.outputs.aree }}
         env:
           FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
         working-directory: apps/client
@@ -1024,7 +1040,7 @@ jobs:
     # ancora in una delle due. Niente installazioni: Node e un file di dati.
     name: contrasto e tastiera (${{ matrix.light }})
     needs: [changes, a11y]
-    if: ${{ !cancelled() && needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true')) }}
+    if: ${{ !cancelled() && needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -1047,9 +1063,10 @@ jobs:
         run: node apps/client/bench/a11y-riunisci.mjs --light=${{ matrix.light }} --parti=2 parti
 
   graph:
+    # Il grafo da solo: su una PR gira se tocca la sua area, o tutte.
     name: banchi del grafo (scala e heap)
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'grafo'))))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1133,7 +1150,7 @@ jobs:
   benches:
     name: banchi del movimento
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.aree != 'nessuna'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1176,7 +1193,7 @@ jobs:
       - name: il movimento rispetta le sue quattro regole
         id: bench_motion
         if: ${{ !cancelled() }}
-        run: npm run bench:motion
+        run: npm run bench:motion -- --aree=${{ needs.changes.outputs.aree }}
         env:
           FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
         working-directory: apps/client
@@ -1189,9 +1206,12 @@ jobs:
           include-hidden-files: true
 
   benches-extra:
+    # Ogni banco guarda la sua area: i disegni nelle note e nell'export, i
+    # gesti della griglia, le scene grandi della lavagna. Su una PR girano
+    # quelli delle aree toccate.
     name: banchi dei disegni e della griglia
     needs: changes
-    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.client == 'true'))
+    if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'disegno') || contains(needs.changes.outputs.aree, 'foglio') || contains(needs.changes.outputs.aree, 'nota') || contains(needs.changes.outputs.aree, 'esporta'))))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1215,7 +1235,7 @@ jobs:
         working-directory: apps/client
       - name: i disegni si vedono uguali sul foglio, in Lettura e nell'export
         id: bench_fidelity
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'disegno') || contains(needs.changes.outputs.aree, 'nota') || contains(needs.changes.outputs.aree, 'esporta')) }}
         run: npm run bench:fidelity
         working-directory: apps/client
       - name: le immagini del banco di fedeltà
@@ -1227,7 +1247,7 @@ jobs:
           include-hidden-files: true
       - name: i gesti della griglia tengono bozza, fuoco e cella attiva
         id: bench_grid
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'foglio')) }}
         run: npm run bench:grid
         working-directory: apps/client
       - name: il referto e le foto del banco dei gesti della griglia
@@ -1241,7 +1261,7 @@ jobs:
           include-hidden-files: true
       - name: cinquantamila elementi si aprono e si muovono senza scatti
         id: bench_large
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'disegno')) }}
         run: npm run bench:large
         working-directory: apps/client
       - name: il referto del banco delle scene grandi
