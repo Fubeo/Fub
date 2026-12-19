@@ -22,6 +22,7 @@ import type {
   DocOpenOptions,
   DocPos,
   DocProofPara,
+  DocProofRect,
   DocRect,
   DocSelection,
   DocStory,
@@ -42,7 +43,7 @@ export interface DocxWasmExports {
   fub_cmd(handle: number, ptr: number, len: number): number;
   fub_display(handle: number, page: number): number;
   fub_hit(handle: number, page: number, x: number, y: number): number;
-  fub_caret(handle: number): number;
+  fub_caret(handle: number, ptr: number, len: number): number;
   fub_proof_text(handle: number, page: number): number;
   fub_proof_rects(handle: number, ptr: number, len: number): number;
   fub_page_size(handle: number, page: number): number;
@@ -178,10 +179,20 @@ function proofPara(value: unknown): DocProofPara {
   };
 }
 
-function rect(value: unknown): DocRect {
+function proofRect(value: unknown): DocProofRect {
   if (!Array.isArray(value) || value.length !== 4) throw invalid("rectangle");
   const [x, y, w, h] = value.map((n) => finite(n, "rectangle"));
   return { x, y, w, h };
+}
+
+/** I rettangoli della selezione: `[[pagina, x, y, w, h], …]` del ponte. */
+function rects(value: unknown): DocRect[] {
+  if (!Array.isArray(value)) throw invalid("selection rectangles");
+  return value.map((r) => {
+    if (!Array.isArray(r) || r.length !== 5) throw invalid("selection rectangle");
+    const what = "selection rectangle";
+    return { page: count(r[0], what), x: finite(r[1], what), y: finite(r[2], what), w: finite(r[3], what), h: finite(r[4], what) };
+  });
 }
 
 /** La revisione del ponte: un `u64` che attraversa il JSON come stringa. */
@@ -324,6 +335,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
             dirtyPages: out.dirty.map((page) => count(page, "page")),
             selection: selection(out.sel),
             caret: caret(out.caret),
+            rects: rects(out.rects),
             revision: rev,
           },
           transfer: [],
@@ -350,9 +362,13 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return { result: { type: "hit", pos: out.pos === null ? null : pos(out.pos) }, transfer: [] };
       }
       case "caret": {
-        ok(m.fub_caret(request.docId));
+        const body = request.selection ? text({ sel: request.selection }) : new Uint8Array(0);
+        ok(withInput(body, (p, n) => m.fub_caret(request.docId, p, n)));
         const out = json("caret");
-        return { result: { type: "caret", caret: caret(out.caret), selection: selection(out.sel) }, transfer: [] };
+        return {
+          result: { type: "caret", caret: caret(out.caret), rects: rects(out.rects), selection: selection(out.sel) },
+          transfer: [],
+        };
       }
       case "proofText": {
         ok(m.fub_proof_text(request.docId, request.page));
@@ -368,11 +384,11 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         ok(withInput(body, (p, n) => m.fub_proof_rects(request.docId, p, n)));
         const out = json("proof rectangles");
         if (!Array.isArray(out.rects)) throw invalid("proof rectangles");
-        const rects = out.rects.map((list) => {
+        const lists = out.rects.map((list) => {
           if (!Array.isArray(list)) throw invalid("proof rectangles");
-          return list.map(rect);
+          return list.map(proofRect);
         });
-        return { result: { type: "proofRects", rects, revision: revision(out.revision) }, transfer: [] };
+        return { result: { type: "proofRects", rects: lists, revision: revision(out.revision) }, transfer: [] };
       }
       case "serialize": {
         const started = now();

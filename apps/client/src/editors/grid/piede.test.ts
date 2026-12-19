@@ -1,112 +1,244 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../../ui/lifetime";
-import { mountFooter, type FooterSelectionStats, type FooterTabColor } from "./piede";
+import { footerNumber, footerStats, footerTabColors, mountFooter, type FooterDeps, type FooterSelectionStats, type FooterTabColor } from "./piede";
+
+const SHEETS = [
+  { id: "s1", name: "Ricavi" },
+  { id: "s2", name: "Spese" },
+  { id: "s3", name: "Note" },
+];
+
+/// Un piede montato su un host nel documento, con le dipendenze date.
+function mounted(deps: Partial<FooterDeps> = {}) {
+  const life = openLifetime();
+  const host = document.createElement("div");
+  host.className = "grid-sheets";
+  document.body.append(host);
+  const onSelect = vi.fn();
+  const ctrl = mountFooter(host, { lifetime: life, debounceMs: 200, onSelect, ...deps });
+  ctrl.setSheets(SHEETS, "s1");
+  const tab = (id: string) => host.querySelector<HTMLButtonElement>(`.xl-st[data-sheet-id="${id}"]`)!;
+  const dot = (id: string) => tab(id).querySelector<HTMLElement>(".xl-dot")!;
+  const stats = () => host.querySelector(".xl-stats")?.textContent ?? "";
+  const close = () => {
+    life.close();
+    host.remove();
+  };
+  return { life, host, ctrl, onSelect, tab, dot, stats, close };
+}
+
+/// Una promessa che la prova scioglie quando vuole.
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("editors/grid/piede (Piano 7 T40)", () => {
-  it("rende linguette colorate, tastiera, rinomina, «+», scarta colori vecchi e mostra somme dopo la quiete", async () => {
+  it("rende una linguetta per foglio, con la scelta segnata e il «+»", () => {
+    const onInsertSheet = vi.fn();
+    const { host, tab, close } = mounted({ onInsertSheet });
+    expect(host.classList.contains("xl-foot")).toBe(true);
+    expect([...host.querySelectorAll(".xl-st")].map((b) => b.textContent)).toEqual(["Ricavi", "Spese", "Note"]);
+    expect(host.querySelector(".xl-sheets")?.getAttribute("role")).toBe("tablist");
+    expect(tab("s1").getAttribute("aria-selected")).toBe("true");
+    expect(tab("s1").tabIndex).toBe(0);
+    expect(tab("s2").tabIndex).toBe(-1);
+    host.querySelector<HTMLButtonElement>(".xl-add")!.click();
+    expect(onInsertSheet).toHaveBeenCalledTimes(1);
+    close();
+  });
+
+  it("scegliere un foglio aggiorna i segni senza rifare le linguette", () => {
+    const onDone = vi.fn();
+    const { ctrl, onSelect, tab, close } = mounted({ onDone });
+    const before = tab("s2");
+    before.click();
+    expect(onSelect).toHaveBeenCalledWith("s2");
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(tab("s2")).toBe(before);
+    expect(before.getAttribute("aria-selected")).toBe("true");
+    // Lo stesso foglio scelto dal motore non richiama `onSelect`.
+    ctrl.select("s3");
+    expect(tab("s3").getAttribute("aria-selected")).toBe("true");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    close();
+  });
+
+  it("le frecce si fermano al primo e all'ultimo foglio; Inizio e Fine ci saltano", () => {
+    const { host, onSelect, close } = mounted();
+    const tablist = host.querySelector<HTMLElement>(".xl-sheets")!;
+    const key = (k: string) => tablist.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+    key("ArrowLeft");
+    expect(onSelect).not.toHaveBeenCalled();
+    key("End");
+    expect(onSelect).toHaveBeenLastCalledWith("s3");
+    key("ArrowRight");
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    key("Home");
+    expect(onSelect).toHaveBeenLastCalledWith("s1");
+    key("ArrowRight");
+    expect(onSelect).toHaveBeenLastCalledWith("s2");
+    close();
+  });
+
+  it("legge i colori una volta per richiesta, scarta la risposta vecchia e toglie il colore che se ne va", async () => {
+    const first = deferred<readonly FooterTabColor[] | null>();
+    const second = deferred<readonly FooterTabColor[] | null>();
+    const third = deferred<readonly FooterTabColor[] | null>();
+    const answers = [first.promise, second.promise, third.promise];
+    const fetchTabColors = vi.fn(() => answers.shift()!);
+    const { ctrl, dot, close } = mounted({ fetchTabColors });
+    expect(fetchTabColors).not.toHaveBeenCalled();
+    ctrl.refreshTabColors();
+    ctrl.refreshTabColors();
+    expect(fetchTabColors).toHaveBeenCalledTimes(2);
+    second.resolve([{ id: "s1", color: "#00B050" }, { id: "s2", color: null }]);
+    await Promise.resolve();
+    first.resolve([{ id: "s1", color: "#FF0000" }]);
+    await Promise.resolve();
+    expect(dot("s1").style.getPropertyValue("--c")).toBe("#00B050");
+    expect(dot("s1").style.getPropertyValue("--cn")).not.toBe("");
+    expect(dot("s2").hasAttribute("style")).toBe(false);
+    // Il colore tolto dal foglio: l'attributo se ne va, non resta vuoto.
+    ctrl.refreshTabColors();
+    third.resolve([{ id: "s1", color: null }]);
+    await Promise.resolve();
+    expect(dot("s1").hasAttribute("style")).toBe(false);
+    close();
+  });
+
+  it("rinomina sul posto: un nome rifiutato lascia il campo aperto, uno preso lo chiude e rende il fuoco", async () => {
+    const answers = [false, true];
+    const onRenameSheet = vi.fn(async () => answers.shift()!);
+    const onDone = vi.fn();
+    const { host, tab, close } = mounted({ onRenameSheet, onDone });
+    tab("s2").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    expect(input).not.toBeNull();
+    expect(input.spellcheck).toBe(false);
+    expect(input.getAttribute("aria-label")).not.toBe("");
+    input.value = "Ricavi";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onRenameSheet).toHaveBeenLastCalledWith("s2", "Ricavi");
+    expect(host.querySelector(".xl-st.editing input")).toBe(input);
+    expect(onDone).not.toHaveBeenCalled();
+    input.value = "Costi";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onRenameSheet).toHaveBeenLastCalledWith("s2", "Costi");
+    expect(host.querySelector(".xl-st.editing")).toBeNull();
+    expect(onDone).toHaveBeenCalledTimes(1);
+    close();
+  });
+
+  it("Esc lascia il nome com'era senza chiedere niente; in sola lettura non si rinomina", () => {
+    const onRenameSheet = vi.fn(() => true);
+    const { host, ctrl, tab, close } = mounted({ onRenameSheet });
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    const input = host.querySelector<HTMLInputElement>(".xl-st.editing input")!;
+    input.value = "Altro";
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(onRenameSheet).not.toHaveBeenCalled();
+    expect(tab("s1").textContent).toBe("Ricavi");
+    ctrl.setReadOnly(true);
+    expect(host.querySelector<HTMLButtonElement>(".xl-add")?.hidden).toBe(true);
+    tab("s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    expect(host.querySelector(".xl-st.editing")).toBeNull();
+    close();
+  });
+
+  it("le somme arrivano dopo la quiete, la risposta vecchia si scarta e una cella sola le toglie", async () => {
     vi.useFakeTimers();
-    try {
-      const life = openLifetime();
-      const host = document.createElement("div");
-      host.className = "grid-sheets";
-      document.body.append(host);
+    const first = deferred<FooterSelectionStats | null>();
+    const second = deferred<FooterSelectionStats | null>();
+    const answers = [first.promise, second.promise];
+    const fetchSelectionStats = vi.fn(() => answers.shift()!);
+    const { ctrl, stats, close } = mounted({ fetchSelectionStats });
+    ctrl.notifySelection(true);
+    await vi.advanceTimersByTimeAsync(199);
+    expect(fetchSelectionStats).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    ctrl.notifySelection(true);
+    await vi.advanceTimersByTimeAsync(200);
+    second.resolve({ count: 3, numbers: 3, sum: "60", average: "20" });
+    await Promise.resolve();
+    first.resolve({ count: 99, numbers: 99, sum: "9.999", average: "101" });
+    await Promise.resolve();
+    expect(stats()).toContain("Media 20");
+    expect(stats()).toContain("Conteggio 3");
+    expect(stats()).toContain("Somma 60");
+    expect(stats()).not.toContain("9.999");
+    ctrl.notifySelection(false);
+    expect(stats()).toBe("");
+    close();
+  });
 
-      const onSelect = vi.fn();
-      const onInsertSheet = vi.fn();
-      const onRenameSheet = vi.fn(() => true);
+  it("smontato non lascia niente: nessun figlio, nessun ascoltatore, nessuna lettura in volo", async () => {
+    vi.useFakeTimers();
+    const colors = deferred<readonly FooterTabColor[] | null>();
+    const fetchSelectionStats = vi.fn(async () => ({ count: 2, numbers: 2, sum: "3", average: "1,5" }));
+    const onSelect = vi.fn();
+    const { host, ctrl, life } = mounted({ fetchTabColors: () => colors.promise, fetchSelectionStats, onSelect });
+    const tablist = host.querySelector<HTMLElement>(".xl-sheets")!;
+    const firstTab = host.querySelector<HTMLButtonElement>(".xl-st")!;
+    ctrl.refreshTabColors();
+    ctrl.notifySelection(true);
+    life.close();
+    expect(host.children).toHaveLength(0);
+    expect(host.classList.contains("xl-foot")).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(fetchSelectionStats).not.toHaveBeenCalled();
+    colors.resolve([{ id: "s1", color: "#FF0000" }]);
+    await Promise.resolve();
+    // Gli elementi staccati non ascoltano più.
+    host.append(tablist);
+    firstTab.click();
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    expect(onSelect).not.toHaveBeenCalled();
+    host.remove();
+  });
+});
 
-      let resolveColors1!: (v: readonly FooterTabColor[]) => void;
-      let resolveColors2!: (v: readonly FooterTabColor[]) => void;
-      const colorCalls = [
-        new Promise<readonly FooterTabColor[]>((r) => { resolveColors1 = r; }),
-        new Promise<readonly FooterTabColor[]>((r) => { resolveColors2 = r; }),
-      ];
-      let colorCallIdx = 0;
+describe("footerStats e footerTabColors", () => {
+  it("scrive somma e media col formato del provider, se c'è", () => {
+    expect(footerStats({ kind: "range", filled: 3, stats: { numbers: 3, sum: 1234.5, average: 411.5 } }, "it-IT")).toEqual({
+      count: 3,
+      numbers: 3,
+      sum: footerNumber(1234.5, "it-IT"),
+      average: footerNumber(411.5, "it-IT"),
+    });
+    expect(footerNumber(1234.5, "it-IT")).toBe("1.234,50");
+    expect(footerNumber(12000, "en-US")).toBe("12,000");
+    const formatted = footerStats(
+      { kind: "range", filled: 2, stats: { numbers: 2, sum: 30, average: 15, formatted: { sum: "30,00 €", average: "15,00 €" } } },
+      "it-IT",
+    );
+    expect(formatted).toMatchObject({ sum: "30,00 €", average: "15,00 €" });
+  });
 
-      let resolveStats1!: (v: FooterSelectionStats | null) => void;
-      let resolveStats2!: (v: FooterSelectionStats | null) => void;
-      const statsCalls = [
-        new Promise<FooterSelectionStats | null>((r) => { resolveStats1 = r; }),
-        new Promise<FooterSelectionStats | null>((r) => { resolveStats2 = r; }),
-      ];
-      let statsCallIdx = 0;
+  it("niente somme per un intervallo contato a metà, una cella o celle vuote", () => {
+    expect(footerStats({ kind: "range", partial: true, filled: 5, stats: { numbers: 5, sum: 1, average: 1 } }, "it-IT")).toBeNull();
+    expect(footerStats({ kind: "cell", filled: 1 }, "it-IT")).toBeNull();
+    expect(footerStats({ kind: "range", filled: 0 }, "it-IT")).toBeNull();
+    expect(footerStats(null, "it-IT")).toBeNull();
+    expect(footerStats({ kind: "range", filled: 4, stats: { numbers: 0 } }, "it-IT")).toEqual({ count: 4, numbers: 0, sum: "", average: "" });
+  });
 
-      const ctrl = mountFooter(host, {
-        lifetime: life,
-        debounceMs: 200,
-        onSelect,
-        onInsertSheet,
-        onRenameSheet,
-        fetchTabColors: () => colorCalls[colorCallIdx++]!,
-        fetchSelectionStats: () => statsCalls[statsCallIdx++]!,
-      });
-
-      ctrl.setSheets(
-        [
-          { id: "s1", name: "Ricavi" },
-          { id: "s2", name: "Spese" },
-          { id: "s3", name: "Note" },
-        ],
-        "s1",
-      );
-
-      expect(host.classList.contains("xl-foot")).toBe(true);
-      expect(host.querySelectorAll(".xl-st")).toHaveLength(3);
-
-      // Risposta vecchia dei colori scartata se arriva dopo una più nuova
-      ctrl.refreshTabColors();
-      ctrl.refreshTabColors();
-      resolveColors2([{ id: "s1", color: "#00B050" }, { id: "s2", color: null }]);
-      await Promise.resolve();
-      resolveColors1([{ id: "s1", color: "#FF0000" }]);
-      await Promise.resolve();
-      const dot1 = host.querySelector<HTMLElement>('.xl-st[data-sheet-id="s1"] .xl-dot');
-      expect(dot1?.style.getPropertyValue("--c")).toBe("#00B050");
-
-      // Tastiera: ArrowRight sposta su s2
-      const tablist = host.querySelector<HTMLElement>(".xl-sheets")!;
-      tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-      expect(onSelect).toHaveBeenCalledWith("s2");
-
-      // Pulsante «+»
-      host.querySelector<HTMLButtonElement>(".xl-add")!.click();
-      expect(onInsertSheet).toHaveBeenCalledTimes(1);
-
-      // Rinomina sul posto con doppio clic + Invio
-      const s2Btn = host.querySelector<HTMLButtonElement>('.xl-st[data-sheet-id="s2"]')!;
-      s2Btn.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-      const inp = host.querySelector<HTMLInputElement>(".xl-st.editing input");
-      expect(inp).not.toBeNull();
-      inp!.value = "Costi";
-      inp!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      expect(onRenameSheet).toHaveBeenCalledWith("s2", "Costi");
-
-      // Somme della selezione dopo 200 ms di quiete; risposta vecchia scartata
-      ctrl.notifySelection(true);
-      await vi.advanceTimersByTimeAsync(200);
-      ctrl.notifySelection(true);
-      await vi.advanceTimersByTimeAsync(200);
-      resolveStats2({ count: 3, numericCount: 3, sum: 60, average: 20 });
-      await Promise.resolve();
-      resolveStats1({ count: 99, numericCount: 99, sum: 9999, average: 101 });
-      await Promise.resolve();
-      const statsText = host.querySelector(".xl-stats")?.textContent ?? "";
-      expect(statsText).toContain("Media");
-      expect(statsText).toContain("Conteggio");
-      expect(statsText).toContain("Somma");
-      expect(statsText).not.toContain("9999");
-
-      // Sola lettura nasconde «+»
-      ctrl.setReadOnly(true);
-      expect(host.querySelector<HTMLButtonElement>(".xl-add")?.hidden).toBe(true);
-
-      // Smontaggio pulito
-      life.close();
-      expect(host.children).toHaveLength(0);
-      host.remove();
-    } finally {
-      vi.useRealTimers();
-    }
+  it("legge i colori delle linguette e scarta le voci rotte", () => {
+    expect(footerTabColors({ sheets: [{ id: "s1", color: "#2f8f46" }, { id: "s2", color: "" }, { id: 3 }, { id: "s4" }] })).toEqual([
+      { id: "s1", color: "#2f8f46" },
+      { id: "s2", color: null },
+      { id: "s4", color: null },
+    ]);
+    expect(footerTabColors({})).toBeNull();
   });
 });

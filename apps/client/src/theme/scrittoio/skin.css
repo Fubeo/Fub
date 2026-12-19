@@ -15017,6 +15017,30 @@ textarea.of-in {
   62%, 92% { opacity: 0; }
 }
 
+/* Lo stesso lampeggio con un altro nome: il cursore che si sposta lo alterna, e l'animazione riparte accesa. */
+@keyframes dx-blink2 {
+  0%, 52% { opacity: 1; }
+  62%, 92% { opacity: 0; }
+}
+
+/* La parola che l'IME sta componendo: sottolineata, sopra il testo, finché non la confermi. */
+.dx-pre {
+  width: auto;
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--paper, #fff);
+  color: var(--ink, #1d1d1b);
+  font: calc(var(--h) * var(--u) * 0.72) / calc(var(--h) * var(--u)) var(--font-reading);
+  white-space: pre;
+  text-decoration: underline 1.5px var(--accent);
+  text-underline-offset: 0.2em;
+  box-shadow: 0 0 0 2px var(--paper, #fff);
+}
+
+.dx-pre[hidden] {
+  display: none;
+}
+
 .dx-veil {
   background: var(--paper, #fff);
   opacity: 0;
@@ -16114,6 +16138,9 @@ textarea.of-in {
   box-shadow: 0 -1px 0 var(--border);
   position: relative;
   z-index: 2;
+  /* L'interlinea di `.xl` del prototipo (`font: 13px/1.3`): qui `.xl` non
+     c'è, e il piede la porta da sé alle linguette e alle somme. */
+  line-height: 1.3;
 }
 
 .xl-sheets {
@@ -16181,6 +16208,16 @@ textarea.of-in {
 .xl-dot[style] {
   background: var(--c);
   box-shadow: none;
+}
+
+/* Di notte l'inchiostro della linguetta si schiarisce (`ofNight`, come
+   `xlInk` del prototipo): `piede.ts` lo scrive in `--cn`. */
+:root[data-theme="dark"] .xl-dot[style] {
+  background: var(--cn, var(--c));
+}
+
+.xl-st.editing {
+  padding: 0 3px 0 9px;
 }
 
 .xl-st input {
@@ -17155,12 +17192,6 @@ textarea.of-in {
   font-size: 13px;
 }
 .grid-view-say > svg { flex: none; }
-/* Le schede dei fogli stanno sotto la griglia, come nei fogli di calcolo. */
-.grid-sheets {
-  border-top: 1px solid var(--border);
-  background: var(--sheet-2);
-  padding: 0 var(--space-4);
-}
 /* La barra del documento veste la barra a schede del kit (`.kit-ribbon-*`,
    in `skin/kit.css`). Qui restano le parti che il kit non ha: i pulsanti della
    galleria dei fogli, i glifi del formato, la mini-barra del menu e le

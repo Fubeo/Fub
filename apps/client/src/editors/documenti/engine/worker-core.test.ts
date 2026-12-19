@@ -50,11 +50,12 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
       dirty: [0],
       sel: { anchor: { story: "body", path: [0], off: 3 }, focus: { story: { part: 2 }, path: [0, 1, 0, 0], off: 4 } },
       caret: { page: 0, x: 80, top: 70, height: 13, width: 1 },
+      rects: [[0, 72, 60, 8, 13]],
       revision: "1",
     }),
     fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
     fub_hit: answer("fub_hit", { pos: null }),
-    fub_caret: answer("fub_caret", { caret: null, sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
+    fub_caret: answer("fub_caret", { caret: null, rects: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
     fub_proof_text: answer("fub_proof_text", {
       paras: [{ path: [0], text: "Perché Fubb", lang: "it-IT", list: false, skip: [[0, 6]] }],
       revision: "1",
@@ -98,6 +99,7 @@ describe("il cuore del worker", () => {
         dirtyPages: [0],
         selection: { focus: { story: { part: 2 }, path: [0, 1, 0, 0], off: 4 } },
         caret: { page: 0, x: 80 },
+        rects: [{ page: 0, x: 72, y: 60, w: 8, h: 13 }],
       },
     });
     // La pagina porta la revisione dell'ultimo comando.
@@ -157,6 +159,8 @@ describe("il cuore del worker", () => {
       [{ type: "display", docId: 1, page: 0 }, { fub_display: () => ({ w: 1, h: 1, skip: 0, d: [{ k: "nuovo" }] }) }],
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: null, caret: null, revision: "1" }) }],
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, revision: 3 }) }],
+      // Un rettangolo della selezione senza l'altezza.
+      [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, rects: [[0, 1, 2, 3]], revision: "3" }) }],
       [{ type: "hit", docId: 1, page: 0, x: 1, y: 1 }, { fub_hit: () => ({ pos: { story: "altro", path: [], off: 0 } }) }],
       [{ type: "close", docId: 1 }, { fub_close: () => ({ error: { code: "sconosciuto", message: "?" } }) }],
       [{ type: "proofText", docId: 1, page: 0 }, { fub_proof_text: () => ({ paras: [{ path: [0], text: "a", lang: 3, list: false, skip: [] }], revision: "1" }) }],

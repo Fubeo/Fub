@@ -145,11 +145,14 @@ export const QUERIES: ReadonlySet<string> = new Set([
   // basta, che il comando dopo rimette; «Crea tabella» la propone.
   "selection.currentRegion",
   // I riquadri della barra destra: la cella o l'intervallo scelto, i
-  // commenti e i conti della cartella. Non muovono niente.
+  // commenti e i conti della cartella. Non muovono niente. Il piede legge
+  // le somme da `fub.cellSide` e i colori delle linguette da `fub.sheetTabs`.
   "fub.cellSide",
   "fub.comments",
   "fub.bookFacts",
+  "fub.sheetTabs",
 ]);
+
 /// I comandi di `QUERIES` che leggono soltanto senza parametri.
 export const READ_WITHOUT_PARAMS: ReadonlySet<string> = new Set([
   "pageLayout.pageSetup",
@@ -157,7 +160,13 @@ export const READ_WITHOUT_PARAMS: ReadonlySet<string> = new Set([
   "fub.cellSide",
   "fub.comments",
   "fub.bookFacts",
+  "fub.sheetTabs",
 ]);
+
+/// Le letture composte che il piede del foglio fa da sé (`piede.ts`).
+export const CELL_SIDE = "fub.cellSide";
+export const SHEET_TABS = "fub.sheetTabs";
+
 export const UNDO = "edit.undo";
 export const REDO = "edit.redo";
 /// Quante volte un annulla o un ripeti torna alla sessione riaperta da un

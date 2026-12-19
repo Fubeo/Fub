@@ -2,11 +2,21 @@
 // `GridEngine`, montati sul suo prototipo da `engine.ts`
 // (`editors/core/mix-methods.ts`).
 
-import { t } from "../../i18n/strings";
-import { createTabs } from "../../kit";
+import { resolvedLanguage, t } from "../../i18n/strings";
 import { openLifetime } from "../../ui/lifetime";
+import { CELL_SIDE, SHEET_TABS } from "./engine-parts";
+import { footerStats, footerTabColors, mountFooter } from "./piede";
 import { workbookView } from "./workbook";
 import type { GridEngine } from "./engine";
+
+function parseJson(text: string | null): unknown {
+  if (text === null) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
 
 export const sheetsMethods = {
   /// Ridisegna la cartella dalla sessione mostrata e dalle finestre lette.
@@ -29,6 +39,7 @@ export const sheetsMethods = {
     this._showNotice();
     this._showSheetTabs();
     this._showSheet(top, loaded);
+    if (!loaded) this._footerSelection();
     this._options.onView?.();
   },
 
@@ -46,41 +57,76 @@ export const sheetsMethods = {
     this._render(true, loaded && !top);
   },
 
-  /// Le schede dei fogli, quando ce n'è più di uno da mostrare. Si rifanno
-  /// soltanto se i fogli cambiano.
+  /// Il piede del foglio (`piede.ts`, Piano 7 T40): le linguette dei fogli
+  /// mostrati, anche di uno solo come nel prototipo, il «+» e le somme della
+  /// selezione. Si monta una volta; le linguette si rifanno soltanto se i
+  /// fogli cambiano, e i colori si rileggono a ogni cartella aperta o
+  /// riaperta e quando i fogli cambiano.
   _showSheetTabs(this: GridEngine): void {
     const sheets = this._workbook?.sheets ?? [];
     const names = JSON.stringify(sheets.map((sheet) => [sheet.id, sheet.name]));
-    if (sheets.length < 2) {
+    const selected = sheets[this._sheetIndex]?.id;
+    if (!sheets.length || selected === undefined) {
       this._sheetTabs?.lifetime.close();
       this._sheetTabs = null;
-      this._sheetBar.replaceChildren();
       this._sheetBar.hidden = true;
       return;
     }
-    const selected = sheets[this._sheetIndex]?.id;
-    if (this._sheetTabs?.names === names) {
-      if (selected !== undefined) this._sheetTabs.handle.select(selected);
-      return;
+    let tabs = this._sheetTabs;
+    if (!tabs) {
+      const lifetime = openLifetime();
+      const footer = mountFooter(this._sheetBar, {
+        lifetime,
+        readOnly: () => this._readOnly,
+        canRename: () => this.offers("sheet.rename"),
+        onSelect: (id) => {
+          const index = this._workbook?.sheets.findIndex((sheet) => sheet.id === id) ?? -1;
+          if (index >= 0) this._showSheetAt(index);
+        },
+        onInsertSheet: () => {
+          this._finishEditing(true, "input", false);
+          this.command("home.insertSheet");
+        },
+        onRenameSheet: async (id, name) => {
+          const sheet = this._workbook?.sheets.find((item) => item.id === id);
+          if (!sheet || id !== this.activeSheetId()) return false;
+          const run = await this.run("sheet.rename", JSON.stringify({ sheet: sheet.name, name }));
+          if (!run.ok && run.error) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
+          return run.ok;
+        },
+        onDone: () => {
+          if (!this._destroyed) this.focus();
+        },
+        fetchTabColors: async () => footerTabColors(parseJson(await this.query(SHEET_TABS))),
+        fetchSelectionStats: async () => footerStats(parseJson(await this.query(CELL_SIDE)), resolvedLanguage()),
+      });
+      lifetime.add(() => {
+        this._sheetBar.hidden = true;
+      });
+      tabs = { footer, names: "", colorsEpoch: -1, lifetime };
+      this._sheetTabs = tabs;
     }
-    this._sheetTabs?.lifetime.close();
-    const lifetime = openLifetime();
-    const tablist = document.createElement("div");
-    this._sheetBar.replaceChildren(tablist);
     this._sheetBar.hidden = false;
-    const handle = createTabs({
-      tablist,
-      tabs: sheets.map((sheet) => ({ id: sheet.id, label: sheet.name })),
-      selected,
-      label: t("grid.workbook.sheets"),
-      lifetime,
-      onSelect: (id) => {
-        const index = this._workbook?.sheets.findIndex((sheet) => sheet.id === id) ?? -1;
-        if (index >= 0) this._showSheetAt(index);
-      },
-    });
-    lifetime.add(() => tablist.remove());
-    this._sheetTabs = { handle, names, lifetime };
+    if (tabs.names !== names) {
+      tabs.names = names;
+      tabs.footer.setSheets(sheets.map((sheet) => ({ id: sheet.id, name: sheet.name })), selected);
+      tabs.colorsEpoch = -1;
+    } else {
+      tabs.footer.select(selected);
+    }
+    if (tabs.colorsEpoch !== this._bytesEpoch) {
+      tabs.colorsEpoch = this._bytesEpoch;
+      tabs.footer.refreshTabColors();
+    }
+  },
+
+  /// Dice al piede che la selezione è cambiata: le somme si rileggono dopo
+  /// un attimo di quiete, mai durante un trascinamento (lo dice la sua fine).
+  _footerSelection(this: GridEngine): void {
+    const footer = this._sheetTabs?.footer;
+    if (!footer || this._drag || !this._workbook) return;
+    const range = this._selectedRange();
+    footer.notifySelection(this._others.length > 0 || range.rowStart !== range.rowEnd || range.columnStart !== range.columnEnd);
   },
 
   /// Mostra il foglio `index`, dalla sua prima cella.
@@ -94,7 +140,7 @@ export const sheetsMethods = {
     this._others = [];
     this._adding = false;
     this._showSheet(true);
-    this._sheetTabs?.handle.select(this._sheet().id);
+    this._sheetTabs?.footer.select(this._sheet().id);
     void this._loadViewport();
     this._selectionChanged();
   },

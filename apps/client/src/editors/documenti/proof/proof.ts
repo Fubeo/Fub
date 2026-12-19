@@ -16,7 +16,7 @@ import { PLACEHOLDER, ignoreKey, proofLanguage, type ProofIssue, type ProofResul
 import { openLifetime } from "../../../ui/lifetime";
 import type { Disposer, DxPartContext } from "../context";
 import type { DocProofText } from "../engine/client";
-import type { DocPos, DocProofPara, DocProofRange, DocRect } from "../engine/protocol";
+import type { DocPos, DocProofPara, DocProofRange, DocProofRect } from "../engine/protocol";
 import { visiblePages } from "../geometry";
 
 /** Quanto si aspetta dopo l'ultima battuta prima di chiedere, come nelle note. */
@@ -40,7 +40,7 @@ export interface ProofMark {
   readonly end: number;
   readonly text: string;
   readonly issue: ProofIssue;
-  readonly rects: readonly DocRect[];
+  readonly rects: readonly DocProofRect[];
 }
 
 export interface DocProof {

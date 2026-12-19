@@ -8,6 +8,7 @@ import { openLifetime } from "../../../ui/lifetime";
 import type { PageDisplay } from "./display";
 import type {
   DocPos,
+  DocRect,
   DocSelection,
   DocWorkerEnvelope,
   DocWorkerError,
@@ -38,7 +39,40 @@ export interface FakeDocWorker extends DocWorkerPort {
 }
 
 /** I comandi che il documento finto capisce, con i nomi del ponte. */
-const KNOWN_COMMANDS = new Set(["text.insert", "caret.docStart", "caret.docEnd", "format.bold", "review.wordCount"]);
+const KNOWN_COMMANDS = new Set([
+  "text.insert",
+  "text.backspace",
+  "text.delete",
+  "text.newParagraph",
+  "text.lineBreak",
+  "text.tab",
+  "caret.docStart",
+  "caret.docEnd",
+  "caret.left",
+  "caret.right",
+  "caret.home",
+  "caret.end",
+  "caret.set",
+  "select.all",
+  "select.word",
+  "select.paragraph",
+  "select.dragUnit",
+  "edit.copy",
+  "edit.cut",
+  "edit.paste",
+  "insert.picture",
+  "format.bold",
+  "review.wordCount",
+]);
+
+/** Dove finisce la parola che tiene `off` (gli spazi la chiudono). */
+const wordAround = (text: string, off: number): [number, number] => {
+  let a = off;
+  let b = off;
+  while (a > 0 && !/\s/.test(text[a - 1]!)) a--;
+  while (b < text.length && !/\s/.test(text[b]!)) b++;
+  return [a, b];
+};
 
 const PAGE_COUNT = 2;
 /** La sola faccia del documento finto: i suoi «byte» non sono un carattere vero. */
@@ -46,9 +80,31 @@ export const FAKE_FACE = 1;
 /** La sola immagine del documento finto: i suoi «byte» sono la firma di un PNG. */
 export const FAKE_IMAGE = "image1.png";
 const CHAR_WIDTH = 6;
+/** I comandi che cambiano il testo dove sta la selezione. */
+const TYPING = new Set([
+  "text.insert",
+  "text.backspace",
+  "text.delete",
+  "text.newParagraph",
+  "text.lineBreak",
+  "text.tab",
+  "edit.cut",
+  "edit.paste",
+  "insert.picture",
+]);
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });
+/** Come il motore: una selezione che esce dal testo si stringe dentro. */
+const clampSel = (sel: DocSelection, length: number): DocSelection => ({
+  anchor: at(Math.max(0, Math.min(sel.anchor.off, length))),
+  focus: at(Math.max(0, Math.min(sel.focus.off, length))),
+});
 const caretAt = (off: number): DocSelection => ({ anchor: at(off), focus: at(off) });
+/** Il rettangolo di una selezione sulla riga sola della prima pagina. */
+const rectsOf = (sel: DocSelection): DocRect[] => {
+  const [a, b] = [sel.anchor.off, sel.focus.off].sort((x, y) => x - y);
+  return a === b ? [] : [{ page: 0, x: 72 + a * CHAR_WIDTH, y: 75, w: (b - a) * CHAR_WIDTH, h: 13 }];
+};
 
 function page(text: string, bold: boolean): PageDisplay {
   return {
@@ -129,25 +185,60 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
         if (!KNOWN_COMMANDS.has(req.command)) {
           return failure("command", `\`${req.command}\` is not a command of the bridge`);
         }
-        if (req.selection) doc.selection = req.selection;
+        if (req.selection) doc.selection = clampSel(req.selection, doc.text.length);
         const off = Math.min(doc.selection.focus.off, doc.text.length);
         let dirty: number[] = [];
         let result: unknown = null;
         if (req.command === "review.wordCount") {
           result = { pages: PAGE_COUNT, words: doc.text.split(/\s+/).filter(Boolean).length };
-        } else if (req.command === "text.insert") {
-          const params = req.params as { readonly text?: unknown } | undefined;
-          if (typeof params?.text !== "string") return failure("params", "text.insert wants a text");
-          doc.text = `${doc.text.slice(0, off)}${params.text}${doc.text.slice(off)}`;
-          doc.selection = caretAt(off + params.text.length);
+        } else if (TYPING.has(req.command)) {
+          const params = (req.params ?? {}) as { readonly text?: unknown };
+          const [a, b] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
+          let text = "";
+          let from = a;
+          let to = b;
+          if (req.command === "text.insert" || req.command === "edit.paste") {
+            if (typeof params.text !== "string") return failure("params", `${req.command} wants a text`);
+            text = params.text;
+          } else if (req.command === "text.newParagraph" || req.command === "text.lineBreak") text = "\n";
+          else if (req.command === "text.tab") text = "\t";
+          else if (req.command === "insert.picture") text = "\ufffc";
+          else if (a === b && req.command === "text.backspace") from = Math.max(0, a - 1);
+          else if (a === b && req.command === "text.delete") to = Math.min(doc.text.length, b + 1);
+          if (req.command === "edit.cut") result = { text: doc.text.slice(a, b) };
+          doc.text = `${doc.text.slice(0, from)}${text}${doc.text.slice(to)}`;
+          doc.selection = caretAt(from + text.length);
           doc.revision += 1;
           dirty = [0];
+        } else if (req.command === "edit.copy") {
+          const [a, b] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
+          result = { text: doc.text.slice(a, b), html: `<p>${doc.text.slice(a, b)}</p>` };
         } else if (req.command === "format.bold") {
           doc.bold = !doc.bold;
           doc.revision += 1;
           dirty = [0];
+        } else if (req.command === "caret.set") {
+          const params = (req.params ?? {}) as { readonly pos?: DocPos; readonly x?: number; readonly extend?: boolean };
+          const to = params.pos ? params.pos.off : Math.round(((params.x ?? 72) - 72) / CHAR_WIDTH);
+          const focus = at(Math.max(0, Math.min(to, doc.text.length)));
+          doc.selection = { anchor: params.extend ? doc.selection.anchor : focus, focus };
         } else if (req.command.startsWith("caret.")) {
-          doc.selection = caretAt(req.command === "caret.docStart" ? 0 : doc.text.length);
+          const extend = (req.params as { readonly extend?: boolean } | undefined)?.extend === true;
+          const step: Readonly<Record<string, number>> = { "caret.left": off - 1, "caret.right": off + 1, "caret.home": 0, "caret.docStart": 0 };
+          const focus = at(Math.max(0, Math.min(step[req.command] ?? doc.text.length, doc.text.length)));
+          doc.selection = { anchor: extend ? doc.selection.anchor : focus, focus };
+        } else if (req.command === "select.all" || req.command === "select.paragraph") {
+          doc.selection = { anchor: at(0), focus: at(doc.text.length) };
+        } else if (req.command === "select.word") {
+          const [a, b] = wordAround(doc.text, off);
+          doc.selection = { anchor: at(a), focus: at(b) };
+        } else if (req.command === "select.dragUnit") {
+          const params = req.params as { readonly start: DocPos; readonly end: DocPos; readonly pos: DocPos };
+          const [, b] = wordAround(doc.text, params.pos.off);
+          doc.selection =
+            params.pos.off >= params.start.off
+              ? { anchor: params.start, focus: at(Math.max(b, params.end.off)) }
+              : { anchor: params.end, focus: at(wordAround(doc.text, params.pos.off)[0]) };
         }
         return {
           type: "cmd",
@@ -156,6 +247,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
           dirtyPages: dirty,
           selection: doc.selection,
           caret: { page: 0, x: 72 + doc.selection.focus.off * CHAR_WIDTH, top: 75, height: 13, width: 1 },
+          rects: rectsOf(doc.selection),
           revision: doc.revision,
         };
       }
@@ -182,8 +274,14 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
       case "caret": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
+        if (req.selection) doc.selection = clampSel(req.selection, doc.text.length);
         const x = 72 + doc.selection.focus.off * CHAR_WIDTH;
-        return { type: "caret", caret: { page: 0, x, top: 75, height: 13, width: 1 }, selection: doc.selection };
+        return {
+          type: "caret",
+          caret: { page: 0, x, top: 75, height: 13, width: 1 },
+          rects: rectsOf(doc.selection),
+          selection: doc.selection,
+        };
       }
       case "proofText": {
         const doc = docOf(req.docId);

@@ -6,7 +6,6 @@
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
-- T24 · Scrivere, selezionare, incollare
 - T25 · Gli stati del documento
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu
@@ -19,7 +18,6 @@
 - T37 · I riquadri del vassoio del foglio
 - T38 · Il menu del tasto destro e la mini-barra del foglio col vassoio
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
-- T40 · Il piede del foglio: linguette, nuovo foglio, somme della selezione
 - T41 · L'aspetto e il moto della griglia come nella cornice
 - T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio

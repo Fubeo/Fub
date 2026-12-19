@@ -15,11 +15,12 @@
 import type {
   DocCaret,
   DocFontNeed,
+  DocRect,
   DocOpenOptions,
   DocPos,
   DocProofPara,
   DocProofRange,
-  DocRect,
+  DocProofRect,
   DocSelection,
   DocWorkerError,
   DocWorkerPort,
@@ -57,7 +58,16 @@ export interface DocCommandOutcome {
   readonly dirtyPages: readonly number[];
   readonly selection: DocSelection;
   readonly caret: DocCaret | null;
+  /** I rettangoli che la selezione colora, in punti; vuoti per un cursore. */
+  readonly rects: readonly DocRect[];
   readonly revision: number;
+}
+
+/** Il cursore e la selezione del documento, coi rettangoli che colora. */
+export interface DocCaretState {
+  readonly caret: DocCaret | null;
+  readonly rects: readonly DocRect[];
+  readonly selection: DocSelection;
 }
 
 export interface DocRelayout {
@@ -72,7 +82,7 @@ export interface DocProofText {
 }
 
 export interface DocProofRects {
-  readonly rects: readonly (readonly DocRect[])[];
+  readonly rects: readonly (readonly DocProofRect[])[];
   readonly revision: number;
 }
 
@@ -91,7 +101,8 @@ export interface DocWorkerClient {
   display(docId: number, page: number): Promise<DocPageList>;
   pageSize(docId: number, page: number): Promise<{ readonly widthPt: number; readonly heightPt: number }>;
   hit(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
-  caret(docId: number): Promise<{ readonly caret: DocCaret | null; readonly selection: DocSelection }>;
+  /** Il cursore e i rettangoli di una selezione (quella del documento con `null`). */
+  caret(docId: number, selection?: DocSelection | null): Promise<DocCaretState>;
   /** I paragrafi del corpo sulla pagina, per il correttore, con la revisione che descrivono. */
   proofText(docId: number, page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo (vuoto se il pezzo non c'è più). */
@@ -296,6 +307,7 @@ export function createDocWorkerClient(
           dirtyPages: r.dirtyPages,
           selection: r.selection,
           caret: r.caret,
+          rects: r.rects,
           revision: r.revision,
         };
       });
@@ -315,10 +327,10 @@ export function createDocWorkerClient(
     hit(docId, page, x, y) {
       return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y }, "hit")).pos);
     },
-    caret(docId) {
+    caret(docId, selection = null) {
       return enqueue(docId, async (handle) => {
-        const r = await send({ type: "caret", docId: handle }, "caret");
-        return { caret: r.caret, selection: r.selection };
+        const r = await send({ type: "caret", docId: handle, selection }, "caret");
+        return { caret: r.caret, rects: r.rects, selection: r.selection };
       });
     },
     proofText(docId, page) {

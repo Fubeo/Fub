@@ -23,8 +23,8 @@ import type { Look } from "../../theme/content-look";
 import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
-import type { DocCommandOutcome, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocCaret, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
+import type { DocCaretState, DocCommandOutcome, DocPageList, DocProofRects, DocProofText } from "./engine/client";
+import type { DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -38,7 +38,8 @@ export interface DocumentHandle {
   cmd(command: string, params?: unknown): Promise<DocCommandOutcome>;
   display(page: number): Promise<DocPageList>;
   hit(page: number, x: number, y: number): Promise<DocPos | null>;
-  caret(): Promise<{ readonly caret: DocCaret | null; readonly selection: DocSelection }>;
+  /** Il cursore e i rettangoli della selezione di questo riquadro. */
+  caret(): Promise<DocCaretState>;
   /** I paragrafi del corpo sulla pagina, per il correttore. */
   proofText(page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi da sottolineare sulla pagina, uno elenco per pezzo. */
@@ -65,10 +66,26 @@ export interface DocumentHandle {
 export interface PaneState {
   selection(): DocSelection | null;
   setSelection(selection: DocSelection | null): void;
+  /**
+   * Il cursore e i rettangoli dell'ultima risposta del motore per questo
+   * riquadro (un comando, `doc.caret()`); `null` dopo `setSelection`, finché
+   * qualcuno non li richiede.
+   */
+  caret(): DocCaretState | null;
+  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è alta ogni pagina, in punti. */
+  view(): PaneView;
   /** L'elemento che scorre (`.dx-scroll`). */
   readonly scroller: HTMLElement;
   focused(): boolean;
+  /** Avvisa quando cambiano la selezione, il cursore o le misure della carta. */
   subscribe(listener: () => void): Disposer;
+}
+
+/** Le misure della carta di un riquadro. */
+export interface PaneView {
+  readonly u: number;
+  readonly tops: readonly number[];
+  readonly heights: readonly number[];
 }
 
 /** Lo stato condiviso delle parti di un riquadro. */
@@ -194,6 +211,12 @@ export interface DxLayers {
   readonly marks: HTMLElement;
   /** Il corpo dell'editor, per ciò che sta sopra lo scorrimento (`.dx-body`). */
   readonly chrome: HTMLElement;
+  /** Il palco delle pagine (`.dx-stage`): i gesti del puntatore e la sua forma (`data-cur`). */
+  readonly stage: HTMLElement;
+  /** L'area di testo nascosta che tiene il fuoco: tastiera, IME, dettatura, appunti (`.dx-ime`). */
+  readonly ime: HTMLTextAreaElement;
+  /** La copia del testo per i lettori di schermo (`.dx-flow`). */
+  readonly flow: HTMLElement;
 }
 
 export interface DxPartContext {
