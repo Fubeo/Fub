@@ -1,8 +1,9 @@
 // La copia del testo per i lettori di schermo (T24, da `dxMirror` del prototipo): le pagine in vista,
 // riga per riga, in `.dx-flow`. Il prototipo aveva l'albero del documento e scriveva titoli, elenchi e
 // tabelle; il client ha soltanto ciò che il motore disegna, quindi qui ci sono le righe di ogni pagina.
-import type { DxPartContext, PaneView } from "../context";
+import type { DxPartContext } from "../context";
 import type { DisplayItem, PageDisplay } from "../engine/display";
+import { visiblePages } from "../geometry";
 import { inputText } from "./strings";
 
 /** Dopo quanto un cambiamento si riflette nella copia: chi scrive non aspetta il lettore di schermo. */
@@ -57,22 +58,6 @@ export function pageLines(list: PageDisplay): string[] {
         .trim(),
     )
     .filter(Boolean);
-}
-
-/** Le pagine che si vedono nello scorrimento, con una di margine sopra e sotto. */
-export function visiblePages(view: PaneView, top: number, height: number, count: number): number[] {
-  const out: number[] = [];
-  const y0 = top / view.u;
-  const y1 = (top + height) / view.u;
-  for (let i = 0; i < Math.min(count, view.tops.length); i++) {
-    const t = view.tops[i] ?? 0;
-    const b = t + (view.heights[i] ?? 0);
-    if (b >= y0 && t <= y1) out.push(i);
-  }
-  if (out.length === 0) return out;
-  const first = Math.max(0, out[0]! - 1);
-  const last = Math.min(count - 1, out[out.length - 1]! + 1);
-  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
 export function mountA11y(ctx: DxPartContext): { schedule(): void; dispose(): void } {

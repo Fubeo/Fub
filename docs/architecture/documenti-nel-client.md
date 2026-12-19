@@ -37,6 +37,16 @@ build vera non contiene il motore.
 - Le voci d'immagine portano la chiave dell'immagine nel modello (`m`, il
   nome del file, non il percorso della parte); `fub_media` ne dà i byte, anche
   per un'immagine inserita e non ancora salvata: la finestra non legge lo ZIP.
+- Il correttore del motore è spento all'apertura: le parole le segna quello
+  di Fub, nella finestra, con le lingue, le impostazioni e il dizionario
+  personale delle note. Il ponte gli dà, per una pagina, i paragrafi del
+  corpo che ci stanno (`fub_proof_text`: il testo con oggetti e testo
+  cancellato come U+0001, la lingua `w:lang` risolta con gli stili, se è una
+  voce d'elenco, i pezzi da non controllare: testo nascosto, collegamenti,
+  «non controllare»), e i rettangoli in punti dei pezzi da sottolineare
+  (`fub_proof_rects`, al più 1024 per volta; un pezzo che non c'è più ha
+  l'elenco vuoto), con la revisione che descrivono (`src/proof.rs`). Gli
+  scarti sono byte UTF-8, come nelle posizioni.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
@@ -212,6 +222,19 @@ lavagne resta quello di prima.
   `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
   firma «Anonimo». Un documento in sola lettura mostra i pannelli senza
   azioni.
+- **Il correttore** (parte `proof`, `documenti/proof/`): lo stesso delle note
+  (`editors/core/proof.ts`, la rotta `fub.proof`), con le stesse impostazioni,
+  la stessa cache e lo stesso dizionario personale. Controlla i paragrafi
+  delle pagine in vista, nella lingua del paragrafo e poi in quella di
+  `proof.language`, 400 ms dopo l'ultima modifica o l'ultimo scorrimento: mai
+  una richiesta per tasto. Fra un controllo e l'altro i segni seguono il testo
+  coi rilievi che ci sono già, e una risposta su una revisione passata si
+  scarta. Le ondine stanno in `.dx-marks`, alte quanto le lettere e non quanto
+  la riga. Il menu dà i suggerimenti, «Aggiungi al dizionario» e «Ignora»
+  (finché il documento è aperto); la sostituzione è un `text.insert` sulla
+  parola, e non scrive se il testo nel frattempo è cambiato. In sola lettura i
+  segni restano e i suggerimenti no; in Lettura non ci sono segni né
+  richieste.
 - **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
@@ -314,6 +337,10 @@ prime tre parole), `documenti-scrivi` (una riga scritta in cima) e
 `documenti-ime` (una parola in composizione); la mappa confronta il cursore e
 la scelta. Il banco della tastiera esce dal testo con Esc e Tab, come chi
 scrive.
+
+`documenti-correttore` scrive in cima una parola sbagliata e apre il menu dei
+suggerimenti sulla sua ondina; la rotta del correttore è finta
+(`?correttore=refusi`).
 
 Le miniature hanno `documenti-schede` e `documenti-schede-stretta`: la nota
 `live=schede-documenti` affianca in tre colonne la lettera, il verbale e il

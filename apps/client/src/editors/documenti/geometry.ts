@@ -1,0 +1,40 @@
+// Dalle misure del riquadro (`PaneView`, in punti) ai punti e ai rettangoli sulla carta, e ritorno. Le
+// parti del documento non si importano fra loro: quello che serve a più d'una sta qui.
+import { DX_GAP } from "./attrs";
+import type { PaneView } from "./context";
+
+/** Un punto sulla carta: la pagina e dove, in punti dalla sua cima. */
+export interface PagePoint {
+  readonly page: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+/** La pagina di un punto della carta continua: a metà dello spazio fra due pagine si passa alla seguente. */
+export function pointAt(view: PaneView, x: number, y: number): PagePoint {
+  let page = 0;
+  while (page < view.tops.length - 1 && y > (view.tops[page] ?? 0) + (view.heights[page] ?? 0) + DX_GAP / 2) page++;
+  return { page, x, y: y - (view.tops[page] ?? 0) };
+}
+
+const n2 = (v: number): string => v.toFixed(2);
+/** Le variabili di un rettangolo: `y` dalla cima della sua pagina, nella carta continua. */
+export function boxStyle(view: PaneView, r: { readonly page: number; readonly x: number; readonly y: number; readonly w: number; readonly h: number }): string {
+  return `--x:${n2(r.x)};--y:${n2((view.tops[r.page] ?? 0) + r.y)};--w:${n2(r.w)};--h:${n2(r.h)}`;
+}
+
+/** Le pagine che si vedono nello scorrimento, con `margin` pagine in più sopra e sotto. */
+export function visiblePages(view: PaneView, top: number, height: number, count: number, margin = 1): number[] {
+  const out: number[] = [];
+  const y0 = top / view.u;
+  const y1 = (top + height) / view.u;
+  for (let i = 0; i < Math.min(count, view.tops.length); i++) {
+    const t = view.tops[i] ?? 0;
+    const b = t + (view.heights[i] ?? 0);
+    if (b >= y0 && t <= y1) out.push(i);
+  }
+  if (out.length === 0) return out;
+  const first = Math.max(0, out[0]! - margin);
+  const last = Math.min(count - 1, out[out.length - 1]! + margin);
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}

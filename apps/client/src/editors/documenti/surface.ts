@@ -505,6 +505,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       }
       return state;
     },
+    proofText: (page) => engine.client.proofText(whenOpen(), page),
+    proofRects: (page, ranges) => engine.client.proofRects(whenOpen(), page, ranges),
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
     pageCount: () => sizes.length,
     async query(command, params) {
