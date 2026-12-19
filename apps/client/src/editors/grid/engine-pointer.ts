@@ -447,6 +447,7 @@ export const pointerMethods = {
     }
     this._drag = null;
     this._dragSeen = null;
+    this._footerSelection();
     if (drag.kind === "move") {
       if (commit && !sameRange(drag.source, drag.target)) this._moveRange(drag.source, drag.target, alternate);
       else this._render();

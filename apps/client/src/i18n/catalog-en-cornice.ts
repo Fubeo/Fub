@@ -689,7 +689,6 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.workbook.lock.protected": "the sheet is protected",
 "grid.workbook.lock.sheet_shape": "the sheet has a shape Fub cannot write back yet",
 "grid.workbook.lock.other": "the file locks it",
-"grid.workbook.sheets": "Sheets",
 "grid.workbook.part.slicers": "slicers",
 "grid.object.kind.chart": "Chart",
 "grid.object.kind.sparkline": "Sparkline",

@@ -1564,7 +1564,7 @@ const CONTROLS = [
         const element = document.querySelector(".pane.focus .grid-notice");
         return element && !element.hidden ? element.textContent : "";
       });
-      const given = await page.evaluate(() => window.bench.calls.filter((call) => call.gate === "gridBytesCommand").map((call) => call.args[1]?.command?.id));
+      const given = await page.evaluate(() => window.bench.calls.filter((call) => call.gate === "gridBytesCommand").map((call) => call.args[1]?.command?.id).filter((id) => !id?.startsWith("fub."))); // `fub.*`: letture del piede (`engine-parts.ts`)
       // La misura si arrotonda ai pixel della cartella (× 1,4): 1 px di
       // tolleranza.
       const near = (width) => Math.abs(width - held.width) <= 1;

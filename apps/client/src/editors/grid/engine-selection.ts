@@ -13,6 +13,7 @@ import type { GridEngine } from "./engine";
 export const selectionMethods = {
   _selectionChanged(this: GridEngine): void {
     this._options.onSelectionChange();
+    this._footerSelection();
     void this._loadCommands();
   },
 

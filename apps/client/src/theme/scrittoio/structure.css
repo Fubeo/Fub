@@ -3061,10 +3061,14 @@ body[data-context-menu] > .toast-stack {
 
 .grid-notice { flex: none; margin: 0; }
 
+/* Il piede del foglio (`.xl-foot`, `piede.ts`): scorrono le linguette
+   (`.xl-sheets`), non il piede. È lui il contenitore `xlw` delle regole del
+   prototipo, che lo misurano su `.xl`: qui `.xl` non c'è, e il piede è largo
+   quanto la superficie. */
 .grid-sheets {
   flex: none;
   min-width: 0;
-  overflow-x: auto;
+  container: xlw / inline-size;
 }
 
 /* ── structure/docx.css ─────────────────────────────────────────────────── */

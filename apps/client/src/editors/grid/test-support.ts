@@ -22,6 +22,7 @@ import {
 } from "../../host/contract";
 import { gridJournalText, parseGridJournal, recordGridJournal, type GridJournal } from "../../state/grid-journal";
 import { GridEngine, type GridChange, type GridEngineOptions, type GridHost } from "./engine";
+import { CELL_SIDE, SHEET_TABS } from "./engine-parts";
 import { cellA1, parseCellA1 } from "./merges";
 import { DEFAULT_SHEET_VIEW } from "./workbook";
 import xlsx from "../../__fixtures__/xlsx-grid.json";
@@ -365,6 +366,10 @@ export function workbookHost(options: {
   readonly drop?: readonly string[];
   /// L'intervallo che `selection.currentRegion` rende.
   readonly region?: string;
+  /// I colori delle linguette che `fub.sheetTabs` rende, per foglio.
+  readonly tabColors?: Readonly<Record<string, string>>;
+  /// La risposta di `fub.cellSide` per il comando dato (di serie: una cella).
+  readonly side?: (command: GridCommand) => unknown;
 } = {}) {
   const calls: string[] = [];
   const opened: string[] = [];
@@ -538,6 +543,25 @@ export function workbookHost(options: {
     },
     gridBytesCommand: async (_surface, instance, request) => {
       calls.push(`command ${request.command.id}`);
+      // Le letture che il piede fa da sé (`piede.ts`): non toccano la cartella,
+      // non aspettano `hold` e non sono comandi dati, quindi `given` non le
+      // conta.
+      if (request.command.id === SHEET_TABS || request.command.id === CELL_SIDE) {
+        if (closed.includes(instance)) throw { kind: "not_found", message: "grid instance closed" } satisfies PluginError;
+        const result = request.command.id === SHEET_TABS
+          ? { sheets: xlsx.session.sheets.map((sheet) => ({ id: sheet.id, color: options.tabColors?.[sheet.id] ?? null })) }
+          : (options.side?.(request.command) ?? { kind: "cell" });
+        return {
+          commit: { revision: revisionOf(journal), edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
+          sheets: structuredClone(xlsx.session.sheets),
+          hidden: structuredClone(xlsx.session.hidden),
+          selection: { sheet: request.command.sheet, selection: request.command.selection, active: request.command.active },
+          result: JSON.stringify(result),
+          dialog: null,
+          commands: catalog(),
+          book: structuredClone(xlsx.session.book) as GridBytesSession["book"],
+        };
+      }
       given.push(structuredClone(request));
       if (hold) await new Promise<void>((resolve) => answers.push(resolve));
       if (failCommand) throw failCommand;
