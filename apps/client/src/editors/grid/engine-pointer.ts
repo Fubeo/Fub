@@ -181,6 +181,8 @@ export const pointerMethods = {
     if (!touch || event.pointerId !== touch.pointerId) return;
     this._cancelTouch();
     if (commit && !touch.long) this._tap(touch.hit);
+    // Il tocco lungo ha scelto la sua cella: il pennello posa anche lì.
+    if (commit) this._applyPaint();
   },
 
   _cancelTouch(this: GridEngine): void {
@@ -450,7 +452,10 @@ export const pointerMethods = {
       else this._render();
       return;
     }
-    if (drag.kind !== "fill") return;
+    if (drag.kind !== "fill") {
+      if (commit) this._applyPaint();
+      return;
+    }
     if (commit && !sameRange(drag.source, drag.target)) this._autoFill(drag.source, drag.target, alternate);
     else this._render();
   },

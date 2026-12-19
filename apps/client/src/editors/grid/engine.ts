@@ -33,7 +33,7 @@ import {
   type GridWorkbook,
 } from "./model";
 import { inverseGridPatches, selectionText, selectionTsv } from "./operation";
-import { cellA1, rangeA1, type GridRange } from "./merges";
+import { cellA1, parseCellA1, rangeA1, type GridRange } from "./merges";
 import { attachCommentCards } from "./comment-card";
 import {
   COPY_MARK_KEY,
@@ -99,6 +99,8 @@ import { marksMethods, type MarksMethods } from "./engine-marks";
 import { editingMethods, type EditingMethods } from "./engine-editing";
 import { clipboardMethods, type ClipboardMethods } from "./engine-clipboard";
 import { pointerMethods, type PointerMethods } from "./engine-pointer";
+import { pennelloMethods, type PaintSource, type PennelloMethods } from "./engine-pennello";
+import { newZoomState, zoomMethods, type ZoomMethods } from "./engine-zoom";
 export {
   GRID_WINDOW_ROWS,
   GRID_WINDOW_COLUMNS,
@@ -390,6 +392,10 @@ export class GridEngine {
   /// La molla del prossimo disegno dei segni, se non è `GLIDE`: `SLIDE`
   /// quando una misura tirata sposta le colonne o le righe (griglia T5).
   _marksSpring: Spring | null = null;
+  /// Il pennello acceso e da dove prende il formato (`engine-pennello.ts`).
+  _paint: PaintSource | null = null;
+  /// Lo zoom mostrato prima che il foglio risponda (`engine-zoom.ts`).
+  readonly _zoom = newZoomState();
   /// Le celle scritte che aspettano il provider (griglia T5), per foglio,
   /// riga e colonna: l'anteprima che `_showWritten` ha messo nella finestra.
   _written = new Map<string, WrittenCell>();
@@ -590,6 +596,8 @@ export class GridEngine {
     this._viewport.addEventListener("contextmenu", (event) => {
       if (this._touch || ("pointerType" in event && (event as PointerEvent).pointerType === "touch")) event.preventDefault();
     }, { signal });
+    this._viewport.addEventListener("wheel", (event) => this._wheelZoom(event), { signal, passive: false });
+    this._life.add(() => this._stopZoomGesture());
     this._life.add(() => this._stopDragScroll());
     this._life.add(() => this._cancelTouch());
     this._viewport.addEventListener("copy", grid((event) => this._copy(event)), { signal });
@@ -819,6 +827,11 @@ export class GridEngine {
     this._root.dataset.readOnly = String(readOnly);
     this._viewport.setAttribute("aria-readonly", String(readOnly));
     if (readOnly) this._finishEditing(false, "input");
+    if (readOnly) {
+      this.stopPaint();
+      // Uno zoom non ancora scritto non si può più scrivere.
+      this.previewZoom(null);
+    }
     // Quali comandi si danno cambia con la sola lettura: la barra si rilegge.
     if (changed && !this._destroyed) this._options.onCommands?.();
   }
@@ -1133,6 +1146,14 @@ export class GridEngine {
     };
   }
 
+  /// Porta la selezione sulla cella `reference` del foglio mostrato e la
+  /// porta in vista, senza comandi: la riga Trova, che le celle le ha già.
+  selectCell(reference: string): void {
+    if (!this._workbook || !parseCellA1(reference)) return;
+    this._adoptSelection({ sheet: this._sheet().id, selection: reference, active: reference });
+    this._ensureVisible(this._active());
+  }
+
   /// I nomi dei fogli della cartella, nell'ordine.
   sheetNames(): readonly string[] {
     return this._shownSession?.sheets.map((sheet) => sheet.name) ?? [];
@@ -1194,6 +1215,7 @@ export class GridEngine {
 
   destroy(): void {
     if (this._destroyed) return;
+    this.stopPaint();
     this._destroyed = true;
     this._stopLanguage();
     this._abort.abort();
@@ -1279,3 +1301,7 @@ export interface GridEngine extends ClipboardMethods {}
 mixMethods(GridEngine.prototype, clipboardMethods);
 export interface GridEngine extends PointerMethods {}
 mixMethods(GridEngine.prototype, pointerMethods);
+export interface GridEngine extends PennelloMethods {}
+mixMethods(GridEngine.prototype, pennelloMethods);
+export interface GridEngine extends ZoomMethods {}
+mixMethods(GridEngine.prototype, zoomMethods);

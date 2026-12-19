@@ -144,6 +144,8 @@ export const keysMethods = {
       case "Delete":
       case "Backspace": this._clearSelection(); break;
       case "Escape":
+        // Il pennello acceso si spegne da solo: ciò che si è copiato resta.
+        if (this.stopPaint()) break;
         this._copied = null;
         if (!this._cutMark && !this._copyMark && !this._adding) return;
         this._cutMark = null;

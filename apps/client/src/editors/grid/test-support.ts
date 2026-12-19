@@ -649,7 +649,7 @@ export async function workbookMounted(
   grid: ReturnType<typeof workbookHost> | null = workbookHost(),
   journal = "",
   base?: () => string,
-  extra: Pick<GridEngineOptions, "onCommands" | "onDialog"> = {},
+  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onPaint"> = {},
 ) {
   const host = document.createElement("div");
   document.body.append(host);

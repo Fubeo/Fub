@@ -87,6 +87,19 @@ export interface RibbonEngine {
   /// cambiano spenti.
   servesCommands?(): boolean;
   setCommandEffects?: PaletteEngine["setCommandEffects"];
+  /// Il pennello di formato, la riga Trova e lo zoom del vassoio: la griglia
+  /// li ha tutti, il nastro non li chiede.
+  startPaint?(): void;
+  painting?(): boolean;
+  selectCell?(reference: string): void;
+  activeSheetId?(): string | null;
+  getDoc?(): string;
+  zoomPercent?(): number;
+  previewZoom?(percent: number | null): void;
+  commitZoom?(): void;
+  zoomTo?(percent: number): void;
+  zoom100?(): void;
+  zoomSelection?(): void;
 }
 
 export interface GridRibbon {
@@ -102,6 +115,9 @@ export interface GridRibbon {
   /// Monta la mini-barra in `host` e torna come toglierla. I suoi controlli
   /// sono della barra e vivono con lei: smontarla li stacca soltanto.
   mountMini(host: HTMLElement): () => void;
+  /// Apre la riga Trova sopra la griglia, con `replace` anche la
+  /// sostituzione. Il nastro non ce l'ha: per lui c'è la finestra.
+  find?(replace: boolean): void;
   destroy(): void;
 }
 

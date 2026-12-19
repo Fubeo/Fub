@@ -3273,6 +3273,15 @@ body[data-context-menu] > .toast-stack {
   cursor: copy !important;
 }
 
+/* La riga Trova sta sospesa sopra le celle, sotto la barra della formula: lo
+   scaffale non prende posto, e la griglia non si sposta quando si apre. */
+.grid-find-shelf {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  height: 0;
+}
+
 .xl-gal .of-opt {
   min-height: 30px;
 }

@@ -215,7 +215,7 @@ describe("le voci dei fogli nella tavolozza", () => {
     entries.find((entry) => entry.id === "fogli.home.formatCells")!.run();
     entries.find((entry) => entry.id === "fogli.edit.replace")!.run();
     entries.find((entry) => entry.id === "fogli.review.protectWorkbook")!.run();
-    expect(engine.calls).toEqual(["dialog formatCells {}", "dialog find {\"replace\":true}", "dialog protectWorkbook {}"]);
+    expect(engine.calls).toEqual(["dialog formatCells {}", "dialog find {\"replace\":true,\"window\":true}", "dialog protectWorkbook {}"]);
   });
 
   it("dà subito sulla selezione un comando senza parametri obbligatori", () => {
