@@ -165,7 +165,7 @@ fn the_mark_stays_under_the_letters_whatever_the_line_spacing() {
         "alto quanto le lettere, non quanto la riga: {before} e poi {after}"
     );
     // Il cursore sulla parola dice dove stanno le lettere.
-    let caret = parse(&docs.caret(h).unwrap());
+    let caret = parse(&docs.caret(h, b"").unwrap());
     let top = caret["caret"]["top"].as_f64().unwrap();
     assert!((y - top).abs() < 0.1, "in alto: {y}, il cursore {top}");
 }
