@@ -39,6 +39,7 @@ import { readView } from "../vista";
 import { commandUnavailable, mountGridPalette, type PaletteEngine } from "../palette/commands";
 import { t as fogliT } from "../palette/strings";
 import type { SurfaceMenuItem } from "../../core/editor-menu";
+import type { GridEditMode } from "../engine-parts";
 import {
   RIBBON_TABS,
   type ColorControl,
@@ -92,7 +93,6 @@ export interface RibbonEngine {
   startPaint?(): void;
   painting?(): boolean;
   selectCell?(reference: string): void;
-  activeSheetId?(): string | null;
   getDoc?(): string;
   zoomPercent?(): number;
   previewZoom?(percent: number | null): void;
@@ -100,6 +100,11 @@ export interface RibbonEngine {
   zoomTo?(percent: number): void;
   zoom100?(): void;
   zoomSelection?(): void;
+  /// Ciò che i riquadri del vassoio chiedono in più (`vassoio/pop-*.ts`): se
+  /// si sta scrivendo una cella, dov'è la cella attiva, quale foglio si vede.
+  editMode?(): GridEditMode;
+  activeCellBox?(): { left: number; top: number; right: number; bottom: number } | null;
+  activeSheetId?(): string | null;
 }
 
 export interface GridRibbon {

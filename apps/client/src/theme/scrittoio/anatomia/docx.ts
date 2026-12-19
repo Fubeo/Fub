@@ -32,6 +32,7 @@ export const DOCX: PartAnatomy = {
         "dx-sels",
         "dx-sel",
         "dx-caret",
+        "dx-pre",
         "dx-inkl",
         "dx-marks",
         "dx-lasso",

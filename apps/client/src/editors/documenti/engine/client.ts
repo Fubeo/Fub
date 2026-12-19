@@ -15,6 +15,7 @@
 import type {
   DocCaret,
   DocFontNeed,
+  DocRect,
   DocOpenOptions,
   DocPos,
   DocSelection,
@@ -54,7 +55,16 @@ export interface DocCommandOutcome {
   readonly dirtyPages: readonly number[];
   readonly selection: DocSelection;
   readonly caret: DocCaret | null;
+  /** I rettangoli che la selezione colora, in punti; vuoti per un cursore. */
+  readonly rects: readonly DocRect[];
   readonly revision: number;
+}
+
+/** Il cursore e la selezione del documento, coi rettangoli che colora. */
+export interface DocCaretState {
+  readonly caret: DocCaret | null;
+  readonly rects: readonly DocRect[];
+  readonly selection: DocSelection;
 }
 
 export interface DocRelayout {
@@ -78,7 +88,8 @@ export interface DocWorkerClient {
   display(docId: number, page: number): Promise<DocPageList>;
   pageSize(docId: number, page: number): Promise<{ readonly widthPt: number; readonly heightPt: number }>;
   hit(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
-  caret(docId: number): Promise<{ readonly caret: DocCaret | null; readonly selection: DocSelection }>;
+  /** Il cursore e i rettangoli di una selezione (quella del documento con `null`). */
+  caret(docId: number, selection?: DocSelection | null): Promise<DocCaretState>;
   serialize(docId: number): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }>;
   fontsNeeded(docId: number): Promise<readonly DocFontNeed[]>;
   /** Rifà l'impaginazione dopo `addFont`: le pagine, quelle cambiate e la revisione nuova. */
@@ -279,6 +290,7 @@ export function createDocWorkerClient(
           dirtyPages: r.dirtyPages,
           selection: r.selection,
           caret: r.caret,
+          rects: r.rects,
           revision: r.revision,
         };
       });
@@ -298,10 +310,10 @@ export function createDocWorkerClient(
     hit(docId, page, x, y) {
       return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y }, "hit")).pos);
     },
-    caret(docId) {
+    caret(docId, selection = null) {
       return enqueue(docId, async (handle) => {
-        const r = await send({ type: "caret", docId: handle }, "caret");
-        return { caret: r.caret, selection: r.selection };
+        const r = await send({ type: "caret", docId: handle, selection }, "caret");
+        return { caret: r.caret, rects: r.rects, selection: r.selection };
       });
     },
     serialize(docId) {

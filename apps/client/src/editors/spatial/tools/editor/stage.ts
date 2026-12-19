@@ -15,7 +15,7 @@ import { NewIds, pageFor } from "../edit";
 import { boardAt, boardsOf, pageRect, type Board } from "../boards";
 import type { LineEnd } from "../connectors";
 import type { ConnectorKind } from "../../scene/connectors";
-import { SceneIndex, SceneIndexer } from "../hit";
+import { SceneIndex, SceneIndexer, type LayerInfo } from "../hit";
 import type { DrawImages } from "../editor";
 import { INK_KEY, inkCopyKey, PAGE_SHEET } from "./constants";
 import { inlineChrome, type DrawChrome, type DrawPanelId, type DrawPanelPiece } from "./chrome/hosts";
@@ -113,6 +113,8 @@ export interface StageContext {
   isolationSteps: () => IsolationStep[] | null;
   isolationChain: () => object[] | null;
   currentIndex: () => SceneIndex;
+  /// I livelli del disegno, quelli dell'indice se c'è già.
+  currentLayers: () => readonly LayerInfo[];
   currentPage: () => Page | null;
   grownPage: (bounds: Bounds | null) => string | null;
   newIds: () => NewIds;
@@ -566,6 +568,21 @@ export function installStage(ctx: EditorContext): void {
     return ctx.index;
   };
   ctx.currentIndex = currentIndex;
+
+  /// I livelli: quelli dell'indice se c'è già, se no ricavati da soli, una
+  /// volta per versione del modello. Il livello corrente si guarda a ogni
+  /// cambio, anche al rilascio di un tratto, e in un disegno grande l'indice
+  /// intero lì costa (#840).
+  let layersMemo: { readonly model: DocumentModel; readonly revision: number; readonly layers: readonly LayerInfo[] } | null = null;
+  const currentLayers = (): readonly LayerInfo[] => {
+    if (ctx.index !== null) return ctx.index.layers;
+    const model = ctx.engine.model;
+    if (model === null) return EMPTY.layers;
+    const revision = ctx.engine.revision(model.root);
+    if (layersMemo === null || layersMemo.model !== model || layersMemo.revision !== revision) layersMemo = { model, revision, layers: indexer.layers(model) };
+    return layersMemo.layers;
+  };
+  ctx.currentLayers = currentLayers;
 
   /// La pagina: quella del foglio, o quella della radice.
   const currentPage = (): Page | null => (folio === undefined ? ctx.scene.root.page : folio.page());

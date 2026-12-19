@@ -934,8 +934,15 @@ async function strokeRun(page, fixture, { lone = 0 } = {}) {
   const [sx, sy, sw, sh] = stroke.box;
   const covered = [start, ...path].every(([x, y]) => x >= sx - TOLERANCE_PX && x <= sx + sw + TOLERANCE_PX && y >= sy - TOLERANCE_PX && y <= sy + sh + TOLERANCE_PX);
   if (stroke.tag !== "path" || !covered) throw new WrongStep(`tratto: il nuovo oggetto è un ${stroke.tag} in ${shown(stroke.box)}, e non copre la strada del puntatore`);
-  const said = /^Tratto aggiunto\. Il disegno ha (\d+) oggetti\.$/.exec(seen.live ?? "");
-  if (said === null || Number(said[1]) !== fixture.objects + 1) throw new WrongStep(`tratto: il disegno dice «${seen.live}» invece di «Tratto aggiunto. Il disegno ha ${fixture.objects + 1} oggetti.»`);
+  // La frase col numero degli oggetti arriva dopo il fotogramma (#840).
+  const live = await page
+    .waitForFunction(() => {
+      const text = document.querySelector('.draw-editor > .sr-only[role="status"][aria-live="polite"]')?.textContent?.trim() ?? "";
+      return text.startsWith("Tratto aggiunto") ? text : null;
+    }, null, { timeout: STEP_TIMEOUT_MS })
+    .then((handle) => handle.jsonValue(), () => seen.live);
+  const said = /^Tratto aggiunto\. Il disegno ha (\d+) oggetti\.$/.exec(live ?? "");
+  if (said === null || Number(said[1]) !== fixture.objects + 1) throw new WrongStep(`tratto: il disegno dice «${live}» invece di «Tratto aggiunto. Il disegno ha ${fixture.objects + 1} oggetti.»`);
   return { summary, before: before.length, added: added[0] };
 }
 

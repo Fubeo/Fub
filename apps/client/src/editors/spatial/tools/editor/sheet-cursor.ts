@@ -34,7 +34,7 @@ export interface SheetCursorContext {
 /// Monta il cursore del foglio.
 export function installSheetCursor(ctx: EditorContext): void {
   const {
-    life, surface, live, cursorMark,
+    life, surface, cursorMark,
     editable, currentIndex, announce, coordText, labelOf, showCursor, setCamera, snapStep, viewArea, viewCenter, cancelGesture, handlers
   } = ctx;
   // --- Il cursore del foglio ----------------------------------------------------
@@ -155,9 +155,9 @@ export function installSheetCursor(ctx: EditorContext): void {
     if (g === null) return;
     ctx.pressed = null;
     showCursor();
-    const before = live.textContent;
+    const before = ctx.announcements();
     handlers.onEnd({ ...g.start, samples: g.samples, tilt: false, split: false });
-    if (live.textContent === before) announce(t("draw.cursor.up"));
+    if (ctx.announcements() === before) announce(t("draw.cursor.up"));
   }
   ctx.release = release;
 
