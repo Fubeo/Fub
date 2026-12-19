@@ -12,7 +12,6 @@
 
 - T23 · Le schede e il telefono
 - T24 · Scrivere, selezionare, incollare
-- T25 · Gli stati del documento
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu
 - T28 · I modi, lo zoom e la Carta adattata
