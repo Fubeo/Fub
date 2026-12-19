@@ -277,11 +277,11 @@ describe("il correttore nel riquadro (T31)", () => {
     const px = (name: string): number => Number.parseFloat(mark.style.getPropertyValue(name)) * DX_PX;
     const u = Number.parseFloat(root.style.getPropertyValue("--u")) / DX_PX || 1;
     const entries = surface.contextMenu?.({ x: (px("--x") + 1) * u, y: (px("--y") + 1) * u });
-    const replace = entries?.context?.find((entry) => "label" in entry && entry.label === "Alda");
+    const replace = entries?.context?.find((entry) => typeof entry === "object" && "label" in entry && entry.label === "Alda");
     expect(replace).toBeDefined();
     (replace as { run(): void }).run();
     await vi.waitFor(() => expect(root.querySelectorAll(".dx-proof")).toHaveLength(0));
-    await vi.waitFor(() => expect(check.mock.calls.at(-1)?.[0].join("")).toContain("Alda"));
+    await vi.waitFor(() => expect(check.mock.lastCall?.[0].join("")).toContain("Alda"));
     surface.destroy();
     expect(stop).toHaveBeenCalledOnce();
   });

@@ -42,8 +42,10 @@ export function mountMarks(ctx: DxPartContext): ProofMarks {
       i.className = "dx-r dx-proof";
       i.dataset.kind = kind;
       i.style.cssText = style;
-      // L'ondina è la sottolineatura di questi spazi: il browser la disegna come nelle note.
-      i.textContent = "\u00a0".repeat(Math.ceil(rect.w / Math.max(1, rect.h * SPACE_PER_HEIGHT)) + 1);
+      // L'ondina è la sottolineatura di questi spazi: il browser la disegna come nelle note. Dopo gli spazi
+      // serve una lettera (trasparente, tagliata oltre la parola): sotto soli spazi Chromium ritaglia
+      // l'ondina al riquadro della riga, e non se ne vede niente.
+      i.textContent = `${"\u00a0".repeat(Math.ceil(rect.w / Math.max(1, rect.h * SPACE_PER_HEIGHT)) + 1)}x`;
       return i;
     }));
   };

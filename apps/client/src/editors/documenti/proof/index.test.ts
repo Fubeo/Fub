@@ -110,6 +110,8 @@ describe("il controllo del documento (T31)", () => {
     expect(b.proofRects).toHaveBeenLastCalledWith(0, [{ path: [0], start: 8, end: 14 }]);
     expect(b.marks()).toEqual(["80.00"]);
     expect(b.layers.marks.querySelector(".dx-proof")?.getAttribute("data-kind")).toBe("spelling");
+    // Sotto soli spazi Chromium non disegna l'ondina: in fondo ci vuole una lettera.
+    expect(b.layers.marks.querySelector(".dx-proof")?.textContent).toMatch(/^\u00a0+x$/);
   });
 
   it("una richiesta per lingua; un oggetto è un segnaposto; i pezzi da saltare non si segnano", async () => {

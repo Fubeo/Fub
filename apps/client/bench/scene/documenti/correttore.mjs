@@ -13,9 +13,10 @@ export const SCENE = [
     query: `${LETTERA}&correttore=refusi`,
     prepare: async (page) => {
       await cursoreAllInizio(page);
-      await page.keyboard.type("Scritto dal bancho di Verona.");
+      await page.keyboard.type("Al bancho e dal bancho di Verona.");
       await page.keyboard.press("Enter");
-      const mark = page.locator(".pane.focus .dx-proof").first();
+      // Il menu si apre sulla seconda: la prima resta scoperta, con la sua ondina.
+      const mark = page.locator(".pane.focus .dx-proof").nth(1);
       await mark.waitFor({ timeout: 10_000 });
       await dueFotogrammi(page);
       // Il segno non prende il puntatore: il clic va nel suo punto, come quello di una persona.
