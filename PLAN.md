@@ -1120,7 +1120,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-edit.js` 50-55 (`xlStats`), 328-340 (`xlTabs`, 
 Casi limite: un foglio solo; molti fogli (le linguette scorrono, quella scelta si porta in vista); un foglio nascosto (nessuna linguetta, come oggi); un nome lunghissimo (la linguetta lo taglia, il nome intero nel suggerimento); sola lettura (niente «+», niente rinomina, il menu coi comandi spenti col motivo); una selezione di righe intere (le somme le dà il motore sull'area usata); celle con errori nella selezione (come le conta il motore); righe filtrate o nascoste (come le conta il motore: se le conta, la differenza col simulatore va scritta); `selection.stats` che fallisce (le somme spariscono, nessun messaggio); la carta compatta della lavagna (il piede resta nascosto come oggi).
 Fatto quando: `cargo nextest run -p fub-format-xlsx --test linguette` verde, e i test di `fub.part` di oggi verdi senza cambiarli; `wc -l crates/fub-format-xlsx/src/grid.rs` sotto 2481 e il tetto aggiornato; test di `piede.ts` (linguette, colore, tastiera, rinomina, «+», una lettura dei colori per comando, somme dopo la quiete, risposta vecchia scartata, smontaggio senza ascolti); `npm run bench:conformita -- --prototipo=xlsx --only=piede` verde in chiaro e scuro a 1280, 700 e 390; `npm run bench:animazioni -- --prototipo=xlsx --only=piede` verde.
 Prova: scripts/check.sh --rapido
-Stato: [~] il nucleo è in `main` con #565; il resto da fare
+Stato: [x] fatto — #843
 
 ## T41 · L'aspetto e il moto della griglia come nella cornice
 
