@@ -364,7 +364,11 @@ describe("il suggerimento della shell", () => {
       vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
     };
     document.body.innerHTML = `<button data-tip="Grassetto|Ctrl B"><i></i></button><button data-tip="Corsivo"></button><button data-tip="Nome"></button>`;
-    const [bold, italic, given] = [...document.querySelectorAll("button")] as [HTMLElement, HTMLElement, HTMLElement];
+    const [bold, italic, given] = [0, 1, 2].map((i) => document.querySelectorAll("button")[i]!) as unknown as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
 
     // Il puntatore entra dalla figura dentro il pulsante.
     enter(bold, bold.querySelector("i")!);
