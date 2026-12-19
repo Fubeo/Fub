@@ -91,7 +91,7 @@ export const SCENE = [
   },
   {
     id: "documenti-oggetti",
-    title: "Documenti: due immagini scelte insieme, ognuna col suo contorno",
+    title: "Documenti: due immagini scelte insieme, con un contorno solo",
     query: LETTERA,
     prepare: async (page) => {
       await openWordDocument(page);

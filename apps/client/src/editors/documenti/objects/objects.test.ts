@@ -114,4 +114,10 @@ describe("la scelta", () => {
     const all = around([object(), object({ x: 300, y: 200 })]);
     expect([all.x, all.y, all.w, all.h].map(Math.round)).toEqual([100, 100, 280, 140]);
   });
+  it("su due pagine la cornice arriva fino all'oggetto dell'altra pagina", () => {
+    const all = around([object(), object({ page: 1 })], [0, 860]);
+    expect([all.x, all.y, all.w, all.h].map(Math.round)).toEqual([100, 100, 80, 900]);
+    const back = around([object({ page: 1 }), object()], [0, 860]);
+    expect(Math.round(back.y)).toBe(100 - 860);
+  });
 });

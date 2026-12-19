@@ -168,7 +168,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     if (free.length === 0 || !first) return clicked();
     const { w, h } = sheet(first.page);
     const boxes = free.map(bounds);
-    const start: Box = objects.length > 1 ? around(objects) : first;
+    const start: Box = objects.length > 1 ? around(objects, ctx.pane.view().tops) : first;
     let by = { x: 0, y: 0 };
     track(ctx, event, {
       move(dx, dy) {
@@ -291,8 +291,10 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
       const p = pagePoint({ clientX: at.x, clientY: at.y });
       if (objects.some((one) => one.page === p.page && grabbed(one, p))) return objects;
       if (objects.length < 2) return [];
-      const box = around(objects);
-      const within = p.page === objects[0]?.page && p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
+      const { tops } = ctx.pane.view();
+      const box = around(objects, tops);
+      const y = p.y + (tops[p.page] ?? 0) - (tops[objects[0]?.page ?? 0] ?? 0);
+      const within = p.x >= box.x && p.x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
       return within ? objects : [];
     },
     frame: frame.el,

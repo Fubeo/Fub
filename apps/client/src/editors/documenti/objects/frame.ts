@@ -24,9 +24,13 @@ export function bounds(object: DocObject): Box {
   return { x: object.x + object.w / 2 - w / 2, y: object.y + object.h / 2 - h / 2, w, h };
 }
 
-/** Il rettangolo intorno a tutti. */
-export function around(objects: readonly DocObject[]): Box {
-  const boxes = objects.map(bounds);
+/** Il rettangolo intorno a tutti, nella pagina del primo; `tops` sono le cime delle pagine, se ne toccano più d'una. */
+export function around(objects: readonly DocObject[], tops: readonly number[] = []): Box {
+  const top = (object: DocObject): number => tops[object.page] ?? 0;
+  const boxes = objects.map((object) => {
+    const b = bounds(object);
+    return { ...b, y: b.y + top(object) - top(objects[0] ?? object) };
+  });
   const x = Math.min(...boxes.map((b) => b.x));
   const y = Math.min(...boxes.map((b) => b.y));
   return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
@@ -78,7 +82,7 @@ export function createFrame(ctx: DxPartContext): Frame {
       }
       ctx.layers.content.append(el);
     }
-    const box = held ?? (several ? around(shown) : first);
+    const box = held ?? (several ? around(shown, ctx.pane.view().tops) : first);
     const turn = several || first.deg === 0 ? "" : `;rotate:${first.deg}deg`;
     el.style.cssText = `${boxStyle(ctx.pane.view(), { page: first.page, x: box.x, y: box.y, w: box.w, h: box.h })}${turn}`;
   };
