@@ -1,0 +1,338 @@
+// @vitest-environment happy-dom
+//
+// Il vassoio del foglio su un motore finto, lo stesso del nastro
+// (`ribbon/ribbon.test.ts`): le voci contro `vassoio.tsv`, i comandi che
+// danno, lo stato premuto e spento, la sezione Tabella, Ctrl Z col fuoco nel
+// vassoio, lo smontaggio.
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import fixture from "../../../__fixtures__/xlsx-grid.json";
+import type { GridCellStyle, GridCommandState, GridSheetView, GridTable } from "../../../host/contract";
+import type { OfficeControlSpec, OfficeItemSpec } from "../../../kit/office-bar";
+import { openLifetime } from "../../../ui/lifetime";
+import { closeContextMenu, type MenuItem } from "../../../ui/menu";
+import { OWN_DIALOGS } from "../palette/commands";
+import type { RibbonEngine } from "../ribbon/ribbon";
+import type { RibbonView } from "../ribbon/tabs/base";
+import { readView } from "../vista";
+import { trayWanted } from "./flag";
+import { traySpec } from "./sezioni";
+import VASSOIO_TSV from "../../../../../../crates/fub-format-xlsx/tests/fixtures/vassoio.tsv?raw";
+import { mountTray, type GridTray } from "./vassoio";
+
+const SHEET: GridSheetView = {
+  frozen_rows: 0,
+  frozen_columns: 0,
+  gridlines: true,
+  headings: true,
+  zoom: 100,
+  right_to_left: false,
+  mode: "normal",
+  formulas: false,
+  protected: false,
+  print_gridlines: false,
+  print_headings: false,
+};
+
+const TABLE: GridTable = {
+  name: "Conti",
+  row: 0,
+  column: 0,
+  rows: 4,
+  columns: 3,
+  header_row: true,
+  totals_row: false,
+  banded_rows: true,
+  banded_columns: false,
+  first_column: false,
+  last_column: false,
+  filter_button: true,
+  style: "TableStyleMedium2",
+};
+
+/// Le righe di `vassoio.tsv`: voce → i comandi che può dare. Le righe
+/// `menu-*` sono del menu contestuale (T38) e qui si saltano.
+const TSV = (() => {
+  const rows = new Map<string, Set<string>>();
+  for (const line of VASSOIO_TSV.split("\n")) {
+    if (line.trim() === "" || line.startsWith("#")) continue;
+    const [voce, comando] = line.split("\t");
+    if (!voce || voce.startsWith("menu-")) continue;
+    const set = rows.get(voce) ?? new Set<string>();
+    if (comando && comando !== "-") set.add(comando);
+    rows.set(voce, set);
+  }
+  return rows;
+})();
+
+/// Il comando di ogni finestra propria, per riconoscere una finestra aperta;
+/// `cfQuick` è la finestra rapida delle regole del nastro (`ribbon/tabs/home.ts`).
+const DIALOG_COMMAND = new Map<string, string>([
+  ...Object.entries(OWN_DIALOGS).flatMap(([id, own]) => (typeof own === "function" ? [] : [[typeof own === "string" ? own : own[0], id] as const])),
+  ["cfQuick", "home.conditionalFormat"],
+]);
+
+interface Fake {
+  engine: RibbonEngine;
+  calls: [string, unknown][];
+  dialogs: [string, unknown][];
+  commands: GridCommandState[];
+  style: Partial<GridCellStyle> | undefined;
+  tables: GridTable[];
+  focus: { row: number; column: number };
+  writable: boolean;
+  serves: boolean;
+  refs: { sheet: string; range: string; active: string };
+}
+
+function fake(): Fake {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const state: Fake = {
+    engine: null as unknown as RibbonEngine,
+    calls: [],
+    dialogs: [],
+    commands: fixture.session.commands.map((command) => ({ ...command })),
+    style: undefined,
+    tables: [],
+    focus: { row: 5, column: 5 },
+    writable: true,
+    serves: true,
+    refs: { sheet: "Foglio1", range: "B2", active: "B2" },
+  };
+  state.engine = {
+    ribbonHost: () => host,
+    commands: () => state.commands,
+    commandable: () => true,
+    servesCommands: () => state.serves,
+    writable: () => state.writable,
+    activeStyle: () => state.style as GridCellStyle | undefined,
+    sheetView: () => SHEET,
+    tables: () => state.tables,
+    book: () => fixture.session.book as never,
+    hiddenSheets: () => [],
+    viewportSize: () => ({ width: 800, height: 600 }),
+    selection: () => ({ focus: state.focus }),
+    selectedObject: () => null,
+    selectionRefs: () => state.refs,
+    command: (id, params = "{}") => {
+      state.calls.push([id, JSON.parse(params)]);
+      return true;
+    },
+    openDialog: (id, params = "{}") => {
+      state.dialogs.push([id, JSON.parse(params)]);
+      return true;
+    },
+    query: async () => null,
+    writeFormula: () => true,
+    focus: () => {},
+  };
+  return state;
+}
+
+/// Le voci dello spec, senza i separatori.
+function controls(items: readonly OfficeItemSpec<RibbonView>[] | undefined): OfficeControlSpec<RibbonView>[] {
+  return (items ?? []).filter((item): item is OfficeControlSpec<RibbonView> => item !== "|");
+}
+
+function specOf(f: Fake) {
+  const life = openLifetime();
+  const spec = traySpec({
+    engine: f.engine,
+    life,
+    view: () => readView(f.engine),
+    refresh: () => {},
+    give: (id, params) => f.engine.command(id, params),
+  });
+  const all = [...controls(spec.left), ...spec.sections.flatMap((section) => controls(section.items)), ...controls(spec.right)];
+  return { spec, all, life };
+}
+
+/// Le voci di un menu, scese nei sottomenu.
+async function leaves(items: readonly MenuItem[]): Promise<MenuItem[]> {
+  const out: MenuItem[] = [];
+  for (const item of items) {
+    if (item.items) out.push(...(await leaves(typeof item.items === "function" ? await item.items() : item.items)));
+    else out.push(item);
+  }
+  return out;
+}
+
+let f: Fake;
+let tray: GridTray | null = null;
+
+beforeEach(() => {
+  f = fake();
+});
+
+afterEach(() => {
+  tray?.destroy();
+  tray = null;
+  closeContextMenu();
+  document.body.replaceChildren();
+});
+
+const button = (id: string): HTMLElement => {
+  const el = tray!.element.querySelector<HTMLElement>(`[data-c="${id}"]`);
+  if (!el) throw new Error(`nessuna voce ${id}`);
+  return el;
+};
+
+describe("le voci del vassoio", () => {
+  it("sono quelle di vassoio.tsv: nessuna voce senza riga, nessuna riga senza voce", () => {
+    const { all } = specOf(f);
+    const ids = all.map((item) => item.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids].sort()).toEqual([...TSV.keys()].sort());
+  });
+
+  it("ogni voce dà soltanto i comandi che vassoio.tsv le assegna", async () => {
+    const { spec, all } = specOf(f);
+    spec.state?.();
+    const view = readView(f.engine);
+    for (const item of all) {
+      const allowed = TSV.get(item.id)!;
+      const given = (): string[] => [
+        ...f.calls.map(([id]) => id),
+        ...f.dialogs.map(([dialog]) => DIALOG_COMMAND.get(dialog) ?? `finestra ${dialog}`),
+      ];
+      f.calls = [];
+      f.dialogs = [];
+      if (item.menu) {
+        for (const leaf of await leaves(item.menu(view))) leaf.run?.();
+      } else if (item.run && !item.open) {
+        item.run(document.createElement("button"));
+      }
+      for (const id of given()) expect(allowed, `${item.id} → ${id}`).toContain(id);
+    }
+  });
+});
+
+describe("il vassoio montato", () => {
+  it("si monta sopra la barra della formula e il clic dà il comando con i suoi parametri", () => {
+    tray = mountTray(f.engine);
+    expect(f.engine.ribbonHost().contains(tray.element)).toBe(true);
+    button("b").click();
+    expect(f.calls).toContainEqual(["home.bold", { on: true }]);
+    button("al-c").click();
+    expect(f.calls).toContainEqual(["home.alignCenter", {}]);
+  });
+
+  it("lo stato premuto segue lo stile della cella", () => {
+    tray = mountTray(f.engine);
+    expect(button("b").getAttribute("aria-pressed")).toBe("false");
+    f.style = { bold: true, horizontal: "center", wrap: true } as Partial<GridCellStyle>;
+    tray.refresh();
+    expect(button("b").getAttribute("aria-pressed")).toBe("true");
+    expect(button("al-c").getAttribute("aria-pressed")).toBe("true");
+    expect(button("al-l").getAttribute("aria-pressed")).toBe("false");
+    expect(button("wrap").getAttribute("aria-pressed")).toBe("true");
+    // Premuto, il clic toglie.
+    button("b").click();
+    expect(f.calls).toContainEqual(["home.bold", { on: false }]);
+  });
+
+  it("una voce spenta dice il perché del motore e non dà niente", () => {
+    f.commands = f.commands.map((state) => (state.id === "home.bold" ? { ...state, enabled: false, reason: "La cella è protetta." } : state));
+    tray = mountTray(f.engine);
+    expect(button("b").getAttribute("aria-disabled")).toBe("true");
+    expect(button("b").dataset.tip).toContain("protetta");
+    expect(button("b").dataset.tip).not.toMatch(/\.\s*$/);
+    button("b").click();
+    expect(f.calls.some(([id]) => id === "home.bold")).toBe(false);
+  });
+
+  it("in sola lettura si spengono soltanto le voci che cambiano la cartella", () => {
+    f.writable = false;
+    tray = mountTray(f.engine);
+    expect(button("b").getAttribute("aria-disabled")).toBe("true");
+    expect(button("find").getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  it("una voce il cui comando la cartella non serve non si vede", () => {
+    f.commands = f.commands.filter((state) => state.id !== "home.strikethrough");
+    tray = mountTray(f.engine);
+    expect(button("s").hasAttribute("data-gone")).toBe(true);
+  });
+
+  it("la sezione Tabella compare con la cella in una tabella e sparisce fuori", () => {
+    f.tables = [TABLE];
+    tray = mountTray(f.engine);
+    const tab = tray.element.querySelector<HTMLElement>('.of-tab[data-sec="table"]')!;
+    expect(tab.hidden).toBe(true);
+    f.focus = { row: 1, column: 1 };
+    tray.refresh();
+    expect(tab.hidden).toBe(false);
+    tab.click();
+    button("t-total").click();
+    expect(f.calls).toContainEqual(["table.totalRow", { table: "Conti", on: true }]);
+    f.focus = { row: 9, column: 9 };
+    tray.refresh();
+    expect(tab.hidden).toBe(true);
+  });
+
+  it("tace in Visualizzazione e quando la cartella non serve i comandi", () => {
+    tray = mountTray(f.engine);
+    expect(tray.element.hidden).toBe(false);
+    f.engine.ribbonHost().setAttribute("data-quiet", "");
+    tray.refresh();
+    expect(tray.element.hidden).toBe(true);
+    f.engine.ribbonHost().removeAttribute("data-quiet");
+    f.serves = false;
+    tray.refresh();
+    expect(tray.element.hidden).toBe(true);
+  });
+
+  it("il pennello prende i formati della selezione d'origine alla prossima selezione", () => {
+    tray = mountTray(f.engine);
+    button("paint").click();
+    expect(button("paint").getAttribute("aria-pressed")).toBe("true");
+    tray.refresh();
+    expect(f.calls.some(([id]) => id === "fub.pasteFrom")).toBe(false);
+    f.refs = { sheet: "Foglio1", range: "D4:E5", active: "D4" };
+    tray.refresh();
+    expect(f.calls).toContainEqual(["fub.pasteFrom", { source: "B2", what: "formats" }]);
+    expect(button("paint").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("Ctrl Z e Ctrl Y col fuoco nel vassoio annullano e ripetono la cartella", () => {
+    tray = mountTray(f.engine);
+    button("b").dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    button("b").dispatchEvent(new KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true }));
+    expect(f.calls.slice(-2)).toEqual([
+      ["edit.undo", {}],
+      ["edit.redo", {}],
+    ]);
+  });
+
+  it("smontato non lascia niente: né l'elemento né gli ascolti", () => {
+    tray = mountTray(f.engine);
+    const el = tray.element;
+    const b = button("b");
+    tray.destroy();
+    tray = null;
+    expect(el.isConnected).toBe(false);
+    b.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    expect(f.calls).toEqual([]);
+  });
+
+  it("menu e forma del nastro: il menu contestuale è vuoto, la mini barra non si monta", () => {
+    tray = mountTray(f.engine);
+    expect(tray.contextMenu({ kind: "cells" } as never)).toEqual([]);
+    const host = document.createElement("div");
+    tray.mountMini(host)();
+    expect(host.childElementCount).toBe(0);
+  });
+});
+
+describe("la bandiera del vassoio", () => {
+  it("si accende con ?foglio=vassoio in una build di sviluppo", () => {
+    expect(trayWanted("?foglio=vassoio", true)).toBe(true);
+    expect(trayWanted("?workbook=1&foglio=vassoio", true)).toBe(true);
+  });
+
+  it("senza la query, con un altro valore o nella build vera resta spenta", () => {
+    expect(trayWanted("", true)).toBe(false);
+    expect(trayWanted("?foglio=nastro", true)).toBe(false);
+    expect(trayWanted("?foglio=vassoio", false)).toBe(false);
+  });
+});

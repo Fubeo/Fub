@@ -104,7 +104,12 @@
 // storto non sposta la mediana, una lentezza vera tocca tutti i giri e la
 // porta sopra. Le soglie sono le stesse; il referto ha ogni campione
 // (`samplesMs`), il peggiore di ogni giro (`worstLongTaskMs`,
-// `worstSettleMs`) e ogni giro intero (`runs`). L'apertura si misura una
+// `worstSettleMs`, `worstPauseMs`) e ogni giro intero (`runs`). Fra i
+// compiti lunghi fuori dai passi, quelli che nessun fotogramma lungo copre
+// non fanno girare codice della pagina e non la disegnano: sono pause del
+// browser, come la chiusura della raccolta della memoria, che nel disegno
+// più grande cade in quasi ogni giro e così passa la mediana; hanno la loro
+// soglia (`PAUSE_MS`), e ogni compito dice la sua causa (`cause`). L'apertura si misura una
 // volta: la sua soglia sta sopra la macchina piena, e i compiti lunghi che
 // si porta dietro non hanno una soglia.
 //
@@ -243,6 +248,15 @@ const MOVE_LIMIT_MS = 50;
 const RESPONSE_LIMIT_MS = 100;
 /// Un compito lungo, per il browser: oltre i 50 ms.
 const LONG_TASK_MS = 50;
+/// La pausa più lunga del browser fuori dai passi: un compito lungo che non
+/// fa girare codice della pagina e non la disegna, cioè che nessun
+/// fotogramma lungo (`long-animation-frame`) copre. Nelle tracce del
+/// rilascio del tratto a 49 900 elementi è la chiusura della raccolta della
+/// memoria di V8 (`MajorGC`): 45-57 ms sul cluster rallentato tre volte, 53
+/// sul runner, e cade in quasi ogni giro, così la mediana non la toglie. La
+/// sua soglia guarda che il mucchio non raddoppi; quella dei 50 ms resta per
+/// ciò che fanno la pagina e il suo disegno.
+const PAUSE_MS = 100;
 /// Quanto si aspetta dopo l'ultimo passo di una corsa: più dei 150 ms con
 /// cui il painter rimette a posto gli strati dopo un movimento della vista.
 const TAIL_MS = 400;
@@ -511,7 +525,7 @@ async function installProbe(page, target) {
         state.active = false;
         const since = state.since;
         const inside = (list) => list.filter((entry) => entry.start + entry.duration >= since);
-        return { since, until: performance.now(), steps: state.steps, settles: state.settles, frames: state.frames, longtasks: inside(state.tasks), longFrames: inside(state.loafs) };
+        return { since, until: performance.now(), steps: state.steps, settles: state.settles, frames: state.frames, longtasks: inside(state.tasks), longFrames: inside(state.loafs), loaf };
       },
     });
   }, [KEYS, target]);
@@ -626,13 +640,20 @@ function group(runs) {
     runs,
     steps: mergeSteps(runs),
     worstLongTaskMs: runs.map(worstOutsideTask),
+    worstPauseMs: runs.map(worstPause),
     worstSettleMs: runs.map((run) => worst(run.settles.map((step) => step.stepMs))),
   };
 }
 
-/// Il compito lungo più lungo di un giro fuori dai passi che rispondono,
-/// scrivono o ridisegnano e dagli assestamenti; 0 se non ce n'è.
-const worstOutsideTask = (run) => worst(run.longTasks.filter((task) => !task.inStep && !task.inSettle).map((task) => task.durationMs));
+/// I compiti lunghi di un giro fuori dai passi che rispondono, scrivono o
+/// ridisegnano e dagli assestamenti.
+const outsideTasks = (run) => run.longTasks.filter((task) => !task.inStep && !task.inSettle);
+/// Il più lungo di quelli che fanno girare codice o disegnano la pagina; 0 se
+/// non ce n'è.
+const worstOutsideTask = (run) => worst(outsideTasks(run).filter((task) => task.cause !== "none").map((task) => task.durationMs));
+/// La pausa del browser più lunga fuori dai passi (`PAUSE_MS`); 0 se non ce
+/// n'è.
+const worstPause = (run) => worst(outsideTasks(run).filter((task) => task.cause === "none").map((task) => task.durationMs));
 
 /// Dopo il giro, la vista dev'essere tornata `home`: lo zoom scritto e il
 /// rettangolo, al pixel.
@@ -913,8 +934,15 @@ async function strokeRun(page, fixture, { lone = 0 } = {}) {
   const [sx, sy, sw, sh] = stroke.box;
   const covered = [start, ...path].every(([x, y]) => x >= sx - TOLERANCE_PX && x <= sx + sw + TOLERANCE_PX && y >= sy - TOLERANCE_PX && y <= sy + sh + TOLERANCE_PX);
   if (stroke.tag !== "path" || !covered) throw new WrongStep(`tratto: il nuovo oggetto è un ${stroke.tag} in ${shown(stroke.box)}, e non copre la strada del puntatore`);
-  const said = /^Tratto aggiunto\. Il disegno ha (\d+) oggetti\.$/.exec(seen.live ?? "");
-  if (said === null || Number(said[1]) !== fixture.objects + 1) throw new WrongStep(`tratto: il disegno dice «${seen.live}» invece di «Tratto aggiunto. Il disegno ha ${fixture.objects + 1} oggetti.»`);
+  // La frase col numero degli oggetti arriva dopo il fotogramma (#840).
+  const live = await page
+    .waitForFunction(() => {
+      const text = document.querySelector('.draw-editor > .sr-only[role="status"][aria-live="polite"]')?.textContent?.trim() ?? "";
+      return text.startsWith("Tratto aggiunto") ? text : null;
+    }, null, { timeout: STEP_TIMEOUT_MS })
+    .then((handle) => handle.jsonValue(), () => seen.live);
+  const said = /^Tratto aggiunto\. Il disegno ha (\d+) oggetti\.$/.exec(live ?? "");
+  if (said === null || Number(said[1]) !== fixture.objects + 1) throw new WrongStep(`tratto: il disegno dice «${live}» invece di «Tratto aggiunto. Il disegno ha ${fixture.objects + 1} oggetti.»`);
   return { summary, before: before.length, added: added[0] };
 }
 
@@ -964,6 +992,18 @@ function longFrames(frames) {
   return { ...stats(frames.map((frame) => frame.duration)), blockingMs: stats(frames.map((frame) => frame.blocking)), scripts: heaviest };
 }
 
+/// Che cosa ha fatto un compito lungo, dai fotogrammi lunghi che lo coprono:
+/// `script` se uno fa girare codice della pagina, `frame` se la disegna
+/// soltanto, `none` se nessuno lo copre (una pausa del browser, come la
+/// raccolta della memoria: vedi `PAUSE_MS`). Senza i fotogrammi lunghi non si
+/// sa, e il compito conta come codice.
+function causeOf(task, probe) {
+  if (!probe.loaf) return "script";
+  const covering = probe.longFrames.filter((frame) => frame.start < task.start + task.duration && frame.start + frame.duration > task.start);
+  if (covering.some((frame) => frame.scripts.length > 0)) return "script";
+  return covering.length > 0 ? "frame" : "none";
+}
+
 /// I passi e i fotogrammi di una corsa, in numeri. Un compito lungo è
 /// «dentro» un passo che risponde, che scrive o che ridisegna la vista, o un
 /// assestamento, se ne tocca il tempo, dall'arrivo dell'evento, o
@@ -994,6 +1034,7 @@ function summarize(probe, run) {
     durationMs: round(task.duration),
     inStep: steps.some((step) => (step.kind !== "move" || step.redrawn) && touches(task, step.window)),
     inSettle: settles.some((step) => touches(task, step.window)),
+    cause: causeOf(task, probe),
   }));
   return {
     steps: steps.map(({ window, ...step }) => step),
@@ -1062,8 +1103,12 @@ function verdict(name, run, budget) {
     for (const step of run.settles) {
       if (!(step.stepMs <= budget.settleMs)) failures.push(`${name}: l'assestamento della vista dipinto dopo ${step.stepMs} ms, oltre i ${budget.settleMs}`);
     }
-    for (const task of run.longTasks) {
-      if (!task.inStep && !task.inSettle && task.durationMs > LONG_TASK_MS) failures.push(`${name}: un compito lungo di ${task.durationMs} ms fuori dai passi che rispondono, scrivono o ridisegnano e dagli assestamenti, a ${task.startMs} ms dall'inizio della corsa`);
+    for (const task of outsideTasks(run)) {
+      if (task.cause === "none") {
+        if (task.durationMs > PAUSE_MS) failures.push(`${name}: una pausa del browser di ${task.durationMs} ms, senza codice né disegno della pagina, fuori dai passi, oltre i ${PAUSE_MS}, a ${task.startMs} ms dall'inizio della corsa`);
+        continue;
+      }
+      if (task.durationMs > LONG_TASK_MS) failures.push(`${name}: un compito lungo di ${task.durationMs} ms fuori dai passi che rispondono, scrivono o ridisegnano e dagli assestamenti, a ${task.startMs} ms dall'inizio della corsa`);
     }
     return failures;
   }
@@ -1071,6 +1116,8 @@ function verdict(name, run, budget) {
   if (!settles.pass) failures.push(`${name}: l'assestamento della vista dipinto dopo ${round(settles.medianMs)} ms in mediana (il peggiore di ogni giro: ${settles.samplesMs.join(", ")} ms), oltre i ${budget.settleMs}`);
   const tasks = judgeSamples(run.worstLongTaskMs, LONG_TASK_MS);
   if (!tasks.pass) failures.push(`${name}: un compito lungo di ${round(tasks.medianMs)} ms in mediana fuori dai passi che rispondono, scrivono o ridisegnano e dagli assestamenti (il peggiore di ogni giro: ${tasks.samplesMs.join(", ")} ms)`);
+  const pauses = judgeSamples(run.worstPauseMs, PAUSE_MS);
+  if (!pauses.pass) failures.push(`${name}: una pausa del browser di ${round(pauses.medianMs)} ms in mediana, senza codice né disegno della pagina, fuori dai passi (la peggiore di ogni giro: ${pauses.samplesMs.join(", ")} ms), oltre i ${PAUSE_MS}`);
   return failures;
 }
 
@@ -1332,7 +1379,7 @@ async function main() {
   const started = Date.now();
   const config = args();
   const report = {
-    config: { ...config, budgets: Object.fromEntries(BUDGETS), moveLimitMs: MOVE_LIMIT_MS, responseLimitMs: RESPONSE_LIMIT_MS, repeats: REPEATS, longTaskMs: LONG_TASK_MS, tailMs: TAIL_MS, quietMs: QUIET_MS },
+    config: { ...config, budgets: Object.fromEntries(BUDGETS), moveLimitMs: MOVE_LIMIT_MS, responseLimitMs: RESPONSE_LIMIT_MS, repeats: REPEATS, longTaskMs: LONG_TASK_MS, pauseMs: PAUSE_MS, tailMs: TAIL_MS, quietMs: QUIET_MS },
     environment: environment(),
     drawings: {},
     pass: false,

@@ -38,8 +38,15 @@ con una barra sottile che avanza, finché il lavoro d'apertura (`vault.index`)
 non finisce; se il lavoro non sa ancora quanti file ha davanti resta la sola
 frase «Indicizzazione in corso». Il conto viene dal `job_progress` del lavoro,
 non dallo stato del vault, che dice solo *se* sta indicizzando. I file creati
-fuori da Fub mentre il vault è aperto entrano dalla sorveglianza del disco, che
-non è un lavoro con un conto: per loro la barra non c'è ancora.
+fuori da Fub mentre il vault è aperto entrano dalla sorveglianza del disco: un
+lotto di almeno 200 cambiamenti apre lo stesso lavoro `vault.index`, e la
+barra di stato lo mostra come quello dell'apertura. I lotti che seguono a
+breve ne allungano il totale, così uno script che crea 170.000 file è un
+lavoro solo; il lavoro finisce dopo un secondo e mezzo senza lotti nuovi. Il
+totale è quello dei cambiamenti già arrivati: quanti ne tiene ancora il
+sistema operativo non lo sa nessuno. Durante l'apertura la sorveglianza non ne
+apre un secondo, e il suo lavoro non si ferma dal centro attività: l'indice
+resterebbe indietro rispetto al disco.
 
 Un file o una cartella il cui nome non si scrive in UTF-8, per esempio un nome
 in Latin-1 estratto da un vecchio archivio, resta fuori dal vault: non compare

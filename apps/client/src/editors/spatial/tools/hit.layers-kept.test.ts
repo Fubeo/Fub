@@ -1,5 +1,6 @@
 // L'indice degli oggetti riprende interi i livelli in cima che un passo non
-// ha toccato: ciò che dà deve restare quello che darebbe ricalcolando tutto.
+// ha toccato, e nel livello toccato gli oggetti dei figli rimasti al loro
+// posto: ciò che dà deve restare quello che darebbe ricalcolando tutto.
 
 import { describe, expect, it, vi } from "vitest";
 import { doc } from "../scene/test-support";
@@ -89,6 +90,41 @@ describe("l'indice riprende i livelli che il passo non tocca", () => {
     expect(after.foreign.length).toBeGreaterThan(0);
   });
 
+  it("nel livello toccato, i figli rimasti al loro posto riprendono l'oggetto di prima", () => {
+    const s = opened(doc(LAYERS));
+    const before = s.kept();
+    s.apply({ op: "add", parent: "la", pos: { last: true }, elem: { tag: "rect", attrs: { id: "onnnnnnnn", x: "40", y: "0", width: "10", height: "10" } } });
+    s.unit.mockClear();
+    const after = s.kept();
+    expect(s.unit.mock.calls.map((call) => (call[0] as { facts: { id: string } }).facts.id)).toEqual(["onnnnnnnn"]);
+    expect(after.get("a1")).toBe(before.get("a1"));
+    expect(shape(after)).toEqual(shape(s.fresh()));
+    // Uno cambiato si rifà, gli altri no.
+    s.apply({ op: "set", id: "a2", attrs: { width: "15" } });
+    s.unit.mockClear();
+    expect(shape(s.kept())).toEqual(shape(s.fresh()));
+    expect(s.unit.mock.calls.map((call) => (call[0] as { facts: { id: string } }).facts.id)).toEqual(["a2"]);
+  });
+
+  it("chi cambia posto, una testa del livello cambiata o un ritaglio rifanno gli oggetti", () => {
+    const s = opened(doc(LAYERS));
+    s.kept();
+    // Tolto il primo, il secondo cambia percorso.
+    s.apply({ op: "remove", target: "a1" });
+    expect(shape(s.kept())).toEqual(shape(s.fresh()));
+    expect(s.kept().get("a2")!.path).toEqual([0, 0]);
+    s.apply({ op: "set", id: "la", attrs: { transform: "translate(7 3)" } });
+    expect(shape(s.kept())).toEqual(shape(s.fresh()));
+    expect(s.kept().get("a2")!.bounds).toEqual(s.fresh().get("a2")!.bounds);
+    // Un oggetto bloccato esce dall'indice, sbloccato ci rientra.
+    s.apply({ op: "set", id: "a2", attrs: { "fub:locked": "true" } });
+    expect(s.kept().get("a2")).toBeNull();
+    s.apply({ op: "set", id: "a2", attrs: { "fub:locked": null } });
+    expect(shape(s.kept())).toEqual(shape(s.fresh()));
+    s.apply({ op: "set", id: "lb", attrs: { opacity: "0.5" } });
+    expect(shape(s.kept())).toEqual(shape(s.fresh()));
+  });
+
   it("un livello che il disegno dipinge in un altro modo si rifà", () => {
     const s = opened(doc(LAYERS));
     s.kept();
@@ -117,5 +153,23 @@ describe("l'indice riprende i livelli che il passo non tocca", () => {
     s.apply({ op: "set", id: "b1", attrs: { width: "50" } });
     s.kept();
     expect(plain).not.toHaveBeenCalled();
+  });
+});
+
+describe("i livelli senza l'indice", () => {
+  it("sono quelli dell'indice, anche con un sottolivello, bloccati o spostati, e non fanno nessun oggetto", () => {
+    const s = opened(doc(LAYERS.replace("</g>", '<g id="lc" fub:layer="Dentro"><rect id="c1" x="0" y="60" width="5" height="5"/></g></g>')));
+    const same = () => {
+      s.builder.build(s.engine);
+      s.unit.mockClear();
+      const alone = s.indexer.layers(s.engine.model!);
+      expect(s.unit).not.toHaveBeenCalled();
+      expect(alone).toEqual(s.fresh().layers);
+    };
+    same();
+    s.apply({ op: "set", id: "lb", attrs: { "fub:locked": "true", transform: "translate(5 5)" } });
+    same();
+    s.apply({ op: "remove", target: "la" });
+    same();
   });
 });

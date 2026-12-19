@@ -11,6 +11,7 @@ export const UFFICIO: PartAnatomy = {
       hooks: [
         "gbar",
         "of-bar",
+        "grid-tray",
         "of-tabs",
         "of-tab",
         "of-gl",

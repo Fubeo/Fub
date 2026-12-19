@@ -204,6 +204,43 @@ describe("«Note» sopra l'albero", () => {
     expect(document.querySelector("#space-strip .space-chip.add")).toBeNull();
   });
 
+  it("il cursore degli spazi legge il layout solo quando si muove, e la prima volta al fotogramma", async () => {
+    await start();
+    const { setSpace } = await import("../state/organization");
+    await setSpace("Progetti", true);
+    await quiet();
+    const { renderSpaceStrip } = await import("./explorer-spaces");
+    const { state } = await import("../state/store");
+    // Il cursore misura col layout: lo stile calcolato della pastiglia e del
+    // bersaglio.
+    const measured: Element[] = [];
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, "getComputedStyle").mockImplementation((el: Element, pseudo?: string | null) => {
+      if (el.closest(".space-well")) measured.push(el);
+      return real(el, pseudo);
+    });
+    try {
+      // Lo stesso spazio, la stessa striscia: niente da misurare.
+      renderSpaceStrip();
+      renderSpaceStrip();
+      expect(measured).toEqual([]);
+      // Un altro spazio acceso: la pastiglia ci va, e lo misura.
+      state.activeSpace = "Progetti";
+      renderSpaceStrip();
+      expect(measured.length).toBeGreaterThan(0);
+      measured.length = 0;
+      // Una striscia nuova (un'icona cambiata) si posa al fotogramma dopo,
+      // non mentre la pagina si sta ancora costruendo.
+      state.meta.icons = { ...state.meta.icons, Progetti: "star" };
+      renderSpaceStrip();
+      expect(measured).toEqual([]);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      expect(measured.length).toBeGreaterThan(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("col filtro aperto il titolo va con l'albero, e torna coi conti veri", async () => {
     await start();
     document.getElementById("explorer-filter-toggle")!.click();

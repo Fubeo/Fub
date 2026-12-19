@@ -143,10 +143,11 @@ export function mountStatusBand(lifetime: Lifetime): void {
   // Il nome del vault non si ripete qui: lo dice già il chip nella barra del
   // titolo, che c'è sempre.
   // L'indice e la sorveglianza del disco: si dicono solo quando non sono a posto.
-  // *Se* sta indicizzando lo dice lo stato del vault; *quanto* manca lo dice il
-  // job dell'apertura (`vault.index`) con i suoi `job_progress`: lo stato non
-  // porta numeri apposta, perché due sorgenti per la stessa barra
-  // divergerebbero. `job_progress` non porta il nome del job, quindi l'id si
+  // *Se* sta indicizzando lo dice lo stato del vault, o un job `vault.index`
+  // vivo: lo apre l'apertura, e la sorveglianza del disco quando digerisce
+  // molti file creati fuori da Fub a vault pronto. *Quanto* manca lo dice
+  // quel job con i suoi `job_progress`: lo stato non porta numeri apposta,
+  // perché due sorgenti per la stessa barra divergerebbero. `job_progress` non porta il nome del job, quindi l'id si
   // impara da `job_started` o, per una finestra arrivata dopo, dai lavori in
   // corso.
   const reads = new Race();
@@ -156,20 +157,35 @@ export function mountStatusBand(lifetime: Lifetime): void {
   let indexing = false;
   let indexJob: string | null = null;
   let indexProgress: JobProgress | null = null;
-  const forgetJob = (): void => {
+  // Una domanda sola in volo: il montaggio e il primo stato «sta
+  // indicizzando» chiederebbero la stessa cosa due volte. Chi annulla la
+  // domanda la dimentica, così la prossima parte.
+  let asking: object | null = null;
+  const stopAsking = (): void => {
     jobReads.cancel();
+    asking = null;
+  };
+  const forgetJob = (): void => {
+    stopAsking();
     indexJob = null;
     indexProgress = null;
   };
   const learnJob = (): void => {
+    if (asking) return;
+    const mine = {};
+    asking = mine;
     void jobReads.last(async (expected) => {
+      // La risposta si legge e la domanda si chiude nello stesso giro: tra le
+      // due nessun «sta indicizzando» deve poterne far partire un'altra. Una
+      // corsa scaduta la chiude chi l'ha annullata (`stopAsking`).
       const jobs = await expected(activeJobs().catch(() => null));
+      if (asking === mine) asking = null;
       if (lifetime.closed || !jobs || indexJob) return;
       const job = jobs.find((row) => row.job === INDEX_JOB);
       if (!job) return;
       indexJob = job.id;
       indexProgress = job.progress;
-      if (indexing) showIndexing(index, indexProgress);
+      showIndexing(index, indexProgress);
     });
   };
   const drawIndex = (): void => {
@@ -186,7 +202,7 @@ export function mountStatusBand(lifetime: Lifetime): void {
       if (lifetime.closed) return;
       indexing = status?.indexing === "running";
       if (!status) show(index, "");
-      else if (indexing) {
+      else if (indexing || indexJob) {
         showIndexing(index, indexProgress);
         if (!indexJob) learnJob();
       } else if (!status.watching) show(index, t("frame.status.unwatched"), "warn");
@@ -194,20 +210,26 @@ export function mountStatusBand(lifetime: Lifetime): void {
     });
   };
   drawIndex();
+  // Il job può essere della sorveglianza del disco, a vault già pronto: si
+  // cerca anche quando lo stato non dice «sta indicizzando».
+  if (state.vaultRoot) learnJob();
   lifetime.add(on("vault", () => {
     forgetJob();
     drawIndex();
+    if (state.vaultRoot) learnJob();
   }));
   lifetime.add(on("documents", drawIndex));
   lifetime.add(onEvent("job_started", ({ id, job }) => {
-    if (job !== INDEX_JOB) return;
+    if (job !== INDEX_JOB || !state.vaultRoot) return;
+    stopAsking();
     indexJob = id;
     indexProgress = null;
+    showIndexing(index, null);
   }));
   lifetime.add(onEvent("job_progress", ({ id, progress }) => {
     if (id !== indexJob) return;
     indexProgress = progress;
-    if (indexing) showIndexing(index, progress);
+    showIndexing(index, progress);
   }));
   lifetime.add(onEvent("job_done", ({ id }) => {
     if (id !== indexJob) return;

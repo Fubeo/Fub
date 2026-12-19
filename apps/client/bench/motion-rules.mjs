@@ -147,6 +147,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "il foglio e la pagina dello spazio «Esporta in PDF» cambiano colore in 200 ms quando cambia un colore della carta o dell'inchiostro, come `.px-pg *, .px-slot` del prototipo (PLAN-ui/editor.html, riga 1066)",
   }),
   Object.freeze({
+    target: /button\.gb\.of-b(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "il bottone della barra di un file cambia fondo e colore in un passo di stato, al passaggio e quando il comando si accende o si spegne, come `.gb` del simulatore (fub-simulatore.html, riga 862)",
+  }),
+  Object.freeze({
     target: /button\.mtab(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color", "color"]),
     motivo:
@@ -171,6 +177,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "il titolo di una sezione che si piega cambia colore in un passo di stato, come `.sec.fold` del simulatore (fub-simulatore.html, riga 429)",
   }),
   Object.freeze({
+    target: /button\.xl-st(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["color"]),
+    motivo:
+      "la linguetta del piede del foglio cambia colore in un passo di stato quando la si sceglie, come `.xl-st` del simulatore (fub-simulatore.html, riga 3330)",
+  }),
+  Object.freeze({
     target: /^#brand-menu$/,
     properties: Object.freeze(["background-color"]),
     motivo:
@@ -181,6 +193,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
     properties: Object.freeze(["color", "background-color"]),
     motivo:
       "in concentrazione la barra del titolo e il binario si attenuano in 360 ms e tornano pieni al passaggio, come `.app[data-focus-mode] #topbar` e `.rail` del simulatore (fub-simulatore.html, righe 372-373); l'app li attenua nei colori invece che col velo a .35, che porterebbe il nome del vault sotto 3:1 (`skin/frame.css`)",
+  }),
+  Object.freeze({
+    target: /button\.of-tab(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["color"]),
+    motivo:
+      "la linguetta di una sezione della barra d'ufficio prende l'inchiostro in 90 ms quando si sceglie o si lascia, come `.of-tab` del simulatore (office.css, riga 14: `transition: color var(--state)`)",
   }),
   Object.freeze({
     target: /label\.[\w.-]*switch[\w.-]*(?::nth-child\(\d+\))? > input(?::nth-child\(\d+\))?$/,
@@ -308,6 +326,14 @@ const shape = (box) => ({
   height: Math.round(box.height * 10) / 10,
   opacity: Math.round(box.opacity * 1000) / 1000,
 });
+
+/// Se il salto all'inversione di `key` è uno di quelli che la coreografia
+/// dichiara venire dal prototipo approvato (`prototypeJumps`: un'espressione
+/// sul percorso dell'elemento e il motivo). Un salto così c'è a ogni gesto, non
+/// solo all'inversione: è il disegno, non una corsa ripartita da zero.
+export function prototypeJump(choreography, key) {
+  return (choreography.prototypeJumps ?? []).some((entry) => entry.target.test(key));
+}
 
 /// I salti all'inversione (regola 4). `before` sono i riquadri di ciò che si
 /// stava muovendo un attimo prima del gesto, `after` quelli di ciò che si vede
