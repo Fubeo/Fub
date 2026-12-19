@@ -115,6 +115,17 @@ struct CommandRequest {
     sel: Option<Selection>,
 }
 
+/// La richiesta di [`Docs::state`]: la selezione del riquadro che chiede
+/// e le voci da provare.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StateRequest {
+    #[serde(default)]
+    sel: Option<Selection>,
+    #[serde(default)]
+    ids: Vec<String>,
+}
+
 /// La domanda del cursore: la selezione del riquadro che la fa, se c'è.
 #[derive(Deserialize, Default)]
 struct CaretRequest {
@@ -400,6 +411,31 @@ impl Docs {
         let caret = doc.caret(&layout);
         let rects = doc.rects(&layout, &caret);
         Ok(json!({ "caret": caret, "rects": rects, "sel": doc.session.sel }).to_string())
+    }
+
+    /// Lo stato dei comandi alla selezione del riquadro (vedi
+    /// [`crate::state`]), con la revisione locale: `{"format", "para",
+    /// "undo", "redo", "track", "table", "selection", "disabled",
+    /// "revision"}`. Non cambia il documento.
+    pub fn state(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: StateRequest = request(request_bytes)?;
+        if req.ids.len() > crate::state::MAX_STATE_IDS {
+            return Err(Failure::new(
+                "limit",
+                format!("at most {} ids at once", crate::state::MAX_STATE_IDS),
+            ));
+        }
+        let doc = self.doc(handle)?;
+        if let Some(sel) = req.sel {
+            let d = &doc.session.doc;
+            doc.session.sel = Selection {
+                anchor: d.clamp(&sel.anchor),
+                focus: d.clamp(&sel.focus),
+            };
+        }
+        let mut state = crate::state::of(&doc.session, &req.ids);
+        state["revision"] = json!(doc.revision.to_string());
+        Ok(state.to_string())
     }
 
     /// I paragrafi del corpo sulla pagina `page`, per il correttore (vedi

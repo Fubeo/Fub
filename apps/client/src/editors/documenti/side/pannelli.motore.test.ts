@@ -89,6 +89,7 @@ const INITIAL: DxStateValue = {
   mode: "pagina",
   look: null,
   readonly: false,
+  broken: false,
   tab: null,
   hf: false,
   tool: null,

@@ -6,7 +6,7 @@
 
 - T25 · Gli stati del documento
 - T26 · Gli oggetti
-- T27 · Il vassoio del documento, i comandi e il menu
+- T27 · Il vassoio del documento, i comandi e il menu: resta ciò che il primo pezzo (Home, Inserisci in parte, Revisione in parte) non ha: le sezioni Disegna, Layout, Tabella e Oggetto; il resto di Inserisci; i passi fra le revisioni (accetta, rifiuta, successiva); Trova; lo zoom; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; le scene del banco e la mappa di conformità del vassoio
 - T28 · I modi, lo zoom e la Carta adattata
 - T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
 - T30 · L'inchiostro nel documento
