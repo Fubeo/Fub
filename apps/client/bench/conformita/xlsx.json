@@ -1,8 +1,8 @@
 {
-  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs xlsx` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 2501ceb6a18146465fdb805418712a7739fc3018.",
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs xlsx` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit c41064a4b9d077f7608b517603201b42e4597921.",
   "prototipo": "xlsx",
   "ramo": "piano/cornice-office",
-  "commit": "2501ceb6a18146465fdb805418712a7739fc3018",
+  "commit": "c41064a4b9d077f7608b517603201b42e4597921",
   "file": "PLAN-ui/fub-simulatore.html",
   "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
   "traduzioni": {
@@ -858,36 +858,6 @@
           "border-bottom-right-radius": "7px",
           "border-bottom-left-radius": "7px",
           "color": "rgb(158, 167, 161)"
-        },
-        "fub": {}
-      }
-    },
-    "piede.scorrimento": {
-      "chiaro-1280": {
-        "prototipo": ".pane[data-focus] .xl .xl-hbar",
-        "contesto": "interfaccia",
-        "proprieta": {
-          "height": "5px",
-          "border-top-left-radius": "3px",
-          "border-top-right-radius": "3px",
-          "border-bottom-right-radius": "3px",
-          "border-bottom-left-radius": "3px",
-          "background-color": "color(srgb 0.0901961 0.133333 0.105882 / 0.3)",
-          "background-image": "none"
-        },
-        "fub": {}
-      },
-      "scuro-1280": {
-        "prototipo": ".pane[data-focus] .xl .xl-hbar",
-        "contesto": "interfaccia",
-        "proprieta": {
-          "height": "5px",
-          "border-top-left-radius": "3px",
-          "border-top-right-radius": "3px",
-          "border-bottom-right-radius": "3px",
-          "border-bottom-left-radius": "3px",
-          "background-color": "color(srgb 0.894118 0.913725 0.901961 / 0.3)",
-          "background-image": "none"
         },
         "fub": {}
       }

@@ -135,6 +135,34 @@ tratteggio» o «Solo il battito»; il taglio resta un tratteggio fitto.
 «Morbida» o «A scatti», coi tasti, coi comandi e col puntatore. Col moto
 ridotto la selezione si ferma subito con ogni scelta.
 
+## Il piede
+
+Sotto la griglia, come nel simulatore, il piede porta una linguetta per ogni
+foglio mostrato (anche quando ce n'è uno solo; i fogli nascosti no), il «+»
+per un foglio nuovo e le somme della selezione.
+
+- **Linguette.** Un clic sceglie il foglio e rende il fuoco alla griglia;
+  l'ombra della linguetta scelta scivola con la molla `snap`, e la linguetta
+  di un foglio appena inserito entra con `soft`. Con il fuoco sulle linguette
+  le frecce passano al foglio accanto (si fermano al primo e all'ultimo),
+  Inizio e Fine vanno agli estremi. Il pallino ha il colore della linguetta
+  scritto nel file, adattato alla notte nel tema scuro; i colori si rileggono
+  con `fub.sheetTabs` a ogni apertura della cartella, quando i fogli cambiano
+  e dopo «Colore linguetta», un Annulla o un Ripeti.
+- **Rinomina.** Doppio clic o F2 sulla linguetta scelta aprono il campo sul
+  posto: Invio o un clic fuori danno il comando `sheet.rename`, Esc lascia il
+  nome com'era. Un nome che il foglio rifiuta fa scuotere la linguetta e il
+  campo resta aperto, con l'avviso del motivo. In sola lettura non si
+  rinomina e il «+» non c'è.
+- **Somme.** Con più celle scelte, dopo 200 ms di quiete (mai durante un
+  trascinamento) il piede legge `fub.cellSide` e mostra Conteggio, e con
+  almeno due numeri anche Media e Somma, nel formato della cella attiva se il
+  provider lo scrive. Un intervallo contato solo in parte non mostra somme.
+
+Il codice è in `apps/client/src/editors/grid/piede.ts` (montato da
+`engine-sheets.ts`); la lettura dei colori in
+`crates/fub-format-xlsx/src/grid/letture.rs`.
+
 ## La barra destra
 
 Con un foglio aperto la barra destra ha due schede, come nel simulatore.
