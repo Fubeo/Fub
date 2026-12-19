@@ -4,7 +4,7 @@ import { catalog } from "../../i18n/strings";
 const IT = {
   sheets: "Fogli",
   insertSheet: "Inserisci foglio",
-  renameSheet: "Rinomina foglio",
+  sheetName: "Nome del foglio",
   average: "Media",
   count: "Conteggio",
   sum: "Somma",
@@ -13,7 +13,7 @@ const IT = {
 const EN: Record<keyof typeof IT, string> = {
   sheets: "Sheets",
   insertSheet: "Insert sheet",
-  renameSheet: "Rename sheet",
+  sheetName: "Sheet name",
   average: "Average",
   count: "Count",
   sum: "Sum",

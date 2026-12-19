@@ -20,6 +20,9 @@ import { applySourceEdit, emptyEdit, insertedObject, type GridRun } from "./engi
 import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
+/// I comandi dopo i quali il piede rilegge i colori delle linguette.
+const TAB_COLORS: ReadonlySet<string> = new Set(["sheet.tabColor", UNDO, REDO]);
+
 export const commandsMethods = {
   /// Se il comando `id` si può dare in questo stato: in sola lettura
   /// soltanto se non cambia la cartella.
@@ -294,6 +297,9 @@ export const commandsMethods = {
     this._commands = outcome.commands;
     this._bytesMessage = null;
     this._options.onCommands?.();
+    // Il colore di una linguetta cambia senza cambiare i fogli: il piede lo
+    // rilegge (rinomine, inserimenti e spostamenti li rilegge da sé).
+    if (TAB_COLORS.has(command.id)) this._sheetTabs?.footer.refreshTabColors();
     const last = ticket === this._bytesTickets;
     if (last) this._publishJournal(this._confirmedJournal, command.id === UNDO ? "undo" : command.id === REDO ? "redo" : "input");
     // Il riempimento mette la selezione su ciò che ha riempito, e i segni ci
@@ -357,7 +363,7 @@ export const commandsMethods = {
       this._sheetIndex = index;
       this._selection = next;
       this._showSheet(true);
-      this._sheetTabs?.handle.select(selection.sheet);
+      this._sheetTabs?.footer.select(selection.sheet);
       void this._loadViewport();
     }
     this._selection = this._clampedSelection(next);
@@ -373,6 +379,7 @@ export const commandsMethods = {
     if (!this._editing) this._syncFormulaBar();
     this._render();
     this._options.onSelectionChange();
+    this._footerSelection();
   },
 
   /// Rilegge il catalogo sulla selezione, una richiesta alla volta: chi

@@ -457,12 +457,6 @@
   font-size: 13px;
 }
 .grid-view-say > svg { flex: none; }
-/* Le schede dei fogli stanno sotto la griglia, come nei fogli di calcolo. */
-.grid-sheets {
-  border-top: 1px solid var(--border);
-  background: var(--sheet-2);
-  padding: 0 var(--space-4);
-}
 /* La barra del documento veste la barra a schede del kit (`.kit-ribbon-*`,
    in `skin/kit.css`). Qui restano le parti che il kit non ha: i pulsanti della
    galleria dei fogli, i glifi del formato, la mini-barra del menu e le
