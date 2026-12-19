@@ -15,7 +15,6 @@
 - T33 · Togliere ProseMirror e l'editor vecchio
 - T35 · I comandi del vassoio del foglio e il loro test di giro
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
-- T41 · L'aspetto e il moto della griglia come nella cornice
 - T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio
 - T44 · Il foglio stretto e al telefono
@@ -111,6 +110,7 @@
 - [#440](https://github.com/Fubeo/Fub/issues/440), [#254](https://github.com/Fubeo/Fub/issues/254), [#253](https://github.com/Fubeo/Fub/issues/253) Valutare gli aggiornamenti di VectorCraft, WordCraft e GridCraft segnalati ogni settimana
 - [#314](https://github.com/Fubeo/Fub/issues/314) Skin facili da creare: una pelle che eredita da quella di serie
 - [#283](https://github.com/Fubeo/Fub/issues/283) S7 nella WebView vera: nessun fotogramma oltre 33 ms, misura su una macchina con la GPU
+- [#865](https://github.com/Fubeo/Fub/issues/865) macOS: 6 test rossi nella corsa settimanale (temi collegati, pennello a macchia)
 
 ## Difetti del collaudo del 10 novembre
 

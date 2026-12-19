@@ -135,7 +135,7 @@ il valore compare in `DURATION.state`; vince la risposta, un no torna com'era.
 
 La cella aperta è la cella: il campo sta nel livello «lift» della sua zona,
 con carta, inchiostro, carattere (`--field-font`), allineamento e margini
-della cella; la cornice (2 px di `--grid-mark`) compare in `DURATION.state` e
+della cella; la cornice (2 px di `--grid-mark` e un'ombra) compare in `DURATION.state` e
 la maniglia se ne va. A ogni bozza cresce a colonne intere fino al bordo
 (`openSpan`), poi va a capo e scende fino a metà riquadro, poi scorre dentro.
 Per chi legge lo schermo il campo sta nella sua cella (`aria-owns`), e il
@@ -156,8 +156,9 @@ scrive il riferimento della cella, un trascinamento lo allarga, un altro clic
 lo sostituisce finché il cursore resta alla sua fine; cella aperta, selezione
 e fuoco non cambiano. In «Inserisci» le frecce muovono il riferimento (con
 Maiuscolo lo allargano), F4 alterna i `$`. Ogni riferimento ha uno di sei
-colori (`--doc-author-1…6`), nel testo e nel contorno sulla griglia, solo sul
-suo foglio; le celle di un altro foglio si scrivono a mano.
+colori (`--grid-ref-1…6`), nel testo e nel contorno col velo sulla griglia,
+solo sul suo foglio (di notte, sulla carta del file, gli inchiostri della
+carta); le celle di un altro foglio si scrivono a mano.
 
 ## La selezione e il riempimento
 
@@ -180,7 +181,12 @@ preferenze all'apertura e le rilegge a ogni `setting_changed` delle loro
 chiavi; un valore sconosciuto vale quello di serie. Colore `--grid-mark`,
 in colori forzati `Highlight`; il quadratino si prende dove si vede (6 px). Il
 fuoco è la cella attiva (`aria-activedescendant`). Le intestazioni scelte
-hanno velo e filo d'accento, e dopo righe o colonne nascoste una tacca doppia.
+hanno una fascia tonda e il filo d'accento; dopo righe o colonne nascoste
+l'intestazione porta una barretta di 3 px.
+
+Un comando che ha scritto accende le celle scelte, e la luce si spegne in
+720 ms (`flashAreas`; i comandi in `FLASHING` di `engine-commands.ts`); con
+«ridotto» no. Ricalcola e Sostituisci no: agiscono fuori dalla selezione.
 
 Col dito (`pointerType` `touch`) trascinare scorre e basta: la griglia dice
 `touch-action: pan-x pan-y` e non sceglie niente oltre 8 px (`TAP_MOVE`). Un

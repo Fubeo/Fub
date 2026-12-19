@@ -182,14 +182,14 @@ export const marksMethods = {
     label.style.position = "absolute";
     if (resize.axis === "column") {
       const x = this._columnLeft(resize.index) + resize.now - this._zoneScroll(resize.index < frame.frozenColumns, true).left;
-      this._place(guide, x - 1, 0, 2, this._viewport.clientHeight);
+      this._place(guide, x - 1, 0, 1.5, this._viewport.clientHeight);
       label.textContent = t("grid.resize.width", { chars: number(pixelsToChars(pixels)), px: String(pixels) });
       label.dataset.edge = String(x);
       label.style.left = `${resizeLabelAt(x, this._resizeLabelSize, this._viewport.clientWidth)}px`;
       label.style.top = `${frame.columnHeader + RESIZE_LABEL_GAP}px`;
     } else {
       const y = frame.columnHeader + this._rows.offsets[resize.index] + resize.now - this._zoneScroll(true, resize.index < frame.frozenRows).top;
-      this._place(guide, 0, y - 1, this._viewport.clientWidth, 2);
+      this._place(guide, 0, y - 1, this._viewport.clientWidth, 1.5);
       label.textContent = t("grid.resize.height", { points: number(pixels * 0.75), px: String(pixels) });
       label.dataset.edge = String(y);
       label.style.left = `${frame.rowHeader + RESIZE_LABEL_GAP}px`;
