@@ -213,7 +213,7 @@ export function bancoRoute(name: string | null, home: string | null = null, stag
   const document = bancoDocument(name);
   if (document === null) return null;
   const store = createBancoDocumentStore(load, createFakeDocumentPackageState(), home);
-  const staged = stage !== null && Object.hasOwn(STAGES, stage) ? STAGES[stage as keyof typeof STAGES] : null;
+  const staged = stage !== null && Object.prototype.hasOwnProperty.call(STAGES, stage) ? STAGES[stage as keyof typeof STAGES] : null;
   return {
     files: { [document.doc]: "" },
     port: {

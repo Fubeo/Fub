@@ -38,7 +38,7 @@ export function missingRows(missing: readonly string[]): readonly MissingRow[] {
   let others = false;
   for (const item of missing) {
     const [what = "", block] = item.split(":");
-    if (!Object.hasOwn(WHAT_KEYS, what)) {
+    if (!Object.prototype.hasOwnProperty.call(WHAT_KEYS, what)) {
       others = true;
       continue;
     }
