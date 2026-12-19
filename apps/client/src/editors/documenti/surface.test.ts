@@ -4,6 +4,7 @@ import type { ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_READING_MODE } from "../rich/surface";
+import type { DocDrawing } from "./engine/protocol";
 import { createFakeDocWorker, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
@@ -218,6 +219,52 @@ describe("la superficie del documento nuovo (T21)", () => {
     expect(h.port.writePackage).toHaveBeenCalledOnce();
     expect(h.file.revision).toBe(2);
     expect(h.workers[0]!.openDocIds()).toEqual([]);
+  });
+});
+
+describe("chiudere con una modifica in volo (T26)", () => {
+  const withDoc = async (h: ReturnType<typeof host>) => {
+    let doc: DocumentHandle | null = null;
+    const m = mount({ parts: [{ name: "prova", mount: (ctx) => ((doc = ctx.doc), () => {}) }] }, "", h);
+    await opened(m.root);
+    return { ...m, doc: doc! as DocumentHandle };
+  };
+  const closedOnce = (h: ReturnType<typeof host>) => vi.waitFor(() => expect(h.port.documentClosed).toHaveBeenCalledOnce());
+
+  it("l'ultimo comando partito si salva anche se il riquadro si chiude prima della risposta", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    const typed = doc.cmd("text.insert", { text: "Cara " });
+    surface.destroy();
+    await typed;
+    await closedOnce(h);
+    expect(h.port.writePackage).toHaveBeenCalledOnce();
+    expect(h.file.text).toContain("Cara ");
+  });
+
+  it("un disegno che sta ancora preparando il suo PNG si aspetta, e si salva", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    let ready!: (drawing: DocDrawing) => void;
+    const drawn = doc.setDrawing(new Promise((resolve) => (ready = resolve)));
+    surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.port.documentClosed).not.toHaveBeenCalled();
+    ready({ svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"></svg>', png: "UE5H" });
+    await drawn;
+    await closedOnce(h);
+    expect(h.port.writePackage).toHaveBeenCalledOnce();
+    expect(h.file.text).toContain("\ufffc");
+  });
+
+  it("un comando che non riesce non lascia il documento aperto", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    const wrong = doc.cmd("arrange.nudge", { dx: 1, dy: 0 }).catch(() => "no");
+    surface.destroy();
+    expect(await wrong).toBe("no");
+    await closedOnce(h);
+    expect(h.port.writePackage).not.toHaveBeenCalled();
   });
 });
 

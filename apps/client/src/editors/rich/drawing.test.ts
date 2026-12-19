@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NodeSelection } from "prosemirror-state";
 import { openLifetime } from "../../ui/lifetime";
-import { blankDrawingSvg, drawingSize, placeObject, RichDrawing, selectedWrap, type RichDrawingEditor } from "./drawing";
+import { placeObject, RichDrawing, selectedWrap, type RichDrawingEditor } from "./drawing";
+import { blankDrawingSvg, drawingSize } from "./drawing-svg";
 import { openDrawingEditor } from "./drawing-editor";
 import { RichEngine } from "./engine";
 import { setTracking } from "./track";

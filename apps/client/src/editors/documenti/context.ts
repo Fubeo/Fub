@@ -23,8 +23,8 @@ import type { Look } from "../../theme/content-look";
 import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
-import type { DocCaretState, DocCommandOutcome, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocPos, DocProofRange, DocSelection } from "./engine/protocol";
+import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
+import type { DocDrawing, DocObjectsAsk, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -32,10 +32,27 @@ export type Disposer = () => void;
 /** I modi del documento, come li scrive il DOM della cornice (`.dx[data-mode]`). */
 export type DxMode = "pagina" | "scrittura" | "lettura";
 
+/** Ciò che un comando può portare oltre ai parametri. */
+export interface DxCommandExtra {
+  /** Una selezione diversa da quella del riquadro; gli altri oggetti scelti allora non vanno col comando. */
+  readonly selection?: DocSelection;
+  /** Nello stesso passo di annullamento del comando prima. */
+  readonly join?: boolean;
+}
+
 /** La sessione del motore vista da un riquadro. */
 export interface DocumentHandle {
-  /** Un comando del motore, con la selezione di questo riquadro. */
-  cmd(command: string, params?: unknown): Promise<DocCommandOutcome>;
+  /** Un comando del motore, con la selezione di questo riquadro e gli altri oggetti scelti (`pane.also()`). */
+  cmd(command: string, params?: unknown, extra?: DxCommandExtra): Promise<DocCommandOutcome>;
+  /** Gli oggetti di una pagina, sotto un punto o a certe posizioni. */
+  objects(ask: DocObjectsAsk): Promise<DocObjects>;
+  /**
+   * Mette un disegno di Fub alla selezione, o ne cambia uno; in fila coi comandi. Un disegno che si sta
+   * ancora preparando tiene il suo posto nella fila: il riquadro che si chiude lo aspetta.
+   */
+  setDrawing(drawing: DocDrawing | Promise<DocDrawing>): Promise<DocCommandOutcome>;
+  /** I byte di un'immagine o di un disegno del documento; `null` se il documento non l'ha. */
+  media(key: string): Promise<Uint8Array | null>;
   display(page: number): Promise<DocPageList>;
   hit(page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli della selezione di questo riquadro. */
@@ -65,7 +82,9 @@ export interface DocumentHandle {
 /** Ciò che è di questo riquadro soltanto. */
 export interface PaneState {
   selection(): DocSelection | null;
-  setSelection(selection: DocSelection | null): void;
+  /** Gli altri oggetti scelti insieme a quello della selezione, che è il principale. */
+  also(): readonly DocPos[];
+  setSelection(selection: DocSelection | null, also?: readonly DocPos[]): void;
   /**
    * Il cursore e i rettangoli dell'ultima risposta del motore per questo
    * riquadro (un comando, `doc.caret()`); `null` dopo `setSelection`, finché

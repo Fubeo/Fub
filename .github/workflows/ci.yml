@@ -267,7 +267,7 @@ jobs:
         working-directory: apps/client
         env:
           FUB_DOCX_WASM: "1"
-        run: npx vitest run src/editors/documenti/engine/
+        run: npx vitest run src/editors/documenti/engine/ .motore.test.ts
       - name: la shell raggiunge il workspace solo dalle porte strette dell'host
         run: node .github/scripts/check-host-workspace-boundary.mjs
       - name: soltanto gli adattatori nominano WordCraft, GridCraft e VectorCraft, nei sorgenti e nei Cargo.toml

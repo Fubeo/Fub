@@ -85,6 +85,74 @@ export interface DocRect {
   readonly h: number;
 }
 
+/** Che cos'è un oggetto della pagina. `text` è una casella di testo, `graphic` un grafico o uno SmartArt. */
+export type DocObjectKind = "image" | "shape" | "text" | "group" | "graphic" | "equation";
+
+/** Come il testo gira intorno a un oggetto; `inline` sta nella riga come una lettera. */
+export type DocWrap = "inline" | "square" | "tight" | "through" | "topAndBottom" | "behindText" | "inFrontOfText";
+
+/**
+ * Un oggetto di una pagina: il rettangolo senza la rotazione, in punti, e che
+ * cosa se ne può fare (`Docs::objects` di `objects.rs`).
+ */
+export interface DocObject {
+  readonly page: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  /** I gradi di rotazione intorno al centro, in senso orario. */
+  readonly deg: number;
+  readonly flipH: boolean;
+  readonly flipV: boolean;
+  /** Dove sta nel testo: la posizione del suo segno. */
+  readonly pos: DocPos;
+  readonly wrap: DocWrap;
+  readonly kind: DocObjectKind;
+  /** Si sposta da sé nella pagina; falso dentro una tabella, e per i grafici e le formule. */
+  readonly movable: boolean;
+  readonly resizable: boolean;
+  /** Il lato più piccolo che il motore accetta, in punti. */
+  readonly min: number;
+  /** Dentro si scrive: si prende dal bordo. */
+  readonly textBox: boolean;
+  /** Le caselle di testo di un gruppo, come `[x, y, w, h]`: anche lì si scrive. */
+  readonly boxes: readonly (readonly [number, number, number, number])[];
+  /** Sta nell'intestazione o nel piè di pagina: si prende mentre si scrivono loro. */
+  readonly hf: boolean;
+  /** La chiave del disegno di Fub (i suoi byte con `media`), o `null`. */
+  readonly svg: string | null;
+  readonly alt: string;
+}
+
+/** Quali oggetti si chiedono: quello sotto un punto, quelli a queste posizioni, o tutti quelli di una pagina. */
+export type DocObjectsAsk =
+  | {
+      readonly at: {
+        readonly page: number;
+        readonly x: number;
+        readonly y: number;
+        /** Quanto vicino al bordo conta ancora come bordo, in punti. */
+        readonly edge: number;
+        readonly story?: DocStory;
+      };
+    }
+  | { readonly pos: readonly DocPos[] }
+  | { readonly page: number };
+
+/** Un disegno da mettere nel documento. */
+export interface DocDrawing {
+  /** Il disegno da cambiare, col posto e la chiave che aveva; senza, ne entra uno nuovo. */
+  readonly of?: { readonly pos: DocPos; readonly svg: string };
+  readonly svg: string;
+  /** Il PNG per chi non legge l'SVG, in base64. */
+  readonly png: string;
+  /** La misura di un disegno nuovo, in punti. */
+  readonly w?: number;
+  readonly h?: number;
+  readonly alt?: string;
+}
+
 /** Un carattere che il documento chiede e che manca. */
 export interface DocFontNeed {
   readonly font: string;
@@ -133,6 +201,18 @@ export type DocWorkerRequest =
       readonly selection: DocSelection | null;
       readonly command: string;
       readonly params?: unknown;
+      /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
+      readonly also?: readonly DocPos[];
+      /** Il comando sta nel passo di annullamento di quello prima. */
+      readonly join?: boolean;
+    }
+  | { readonly type: "objects"; readonly docId: number; readonly ask: DocObjectsAsk }
+  /** Mette o cambia un disegno di Fub; risponde come `cmd`, col suo posto in `result.pos`. */
+  | {
+      readonly type: "setDrawing";
+      readonly docId: number;
+      readonly selection: DocSelection | null;
+      readonly drawing: DocDrawing;
     }
   | { readonly type: "display"; readonly docId: number; readonly page: number }
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
@@ -173,8 +253,12 @@ export type DocWorkerResult =
       readonly selection: DocSelection;
       readonly caret: DocCaret | null;
       readonly rects: readonly DocRect[];
+      /** Gli altri oggetti che restano scelti. */
+      readonly also: readonly DocPos[];
       readonly revision: number;
     }
+  /** Nello stesso ordine della domanda, `null` dove non c'è niente; per una pagina, il più in alto per primo. */
+  | { readonly type: "objects"; readonly objects: readonly (DocObject | null)[]; readonly revision: number }
   | { readonly type: "display"; readonly page: number; readonly revision: number; readonly list: PageDisplay }
   | { readonly type: "pageSize"; readonly widthPt: number; readonly heightPt: number }
   | { readonly type: "hit"; readonly pos: DocPos | null }
