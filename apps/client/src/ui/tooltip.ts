@@ -1,6 +1,8 @@
 // Il suggerimento della shell: un solo elemento, acceso dal fuoco o dal puntatore.
 // Il testo è della shell; la pelle che lo veste sta in theme/scrittoio/skin/controls.css.
 
+import type { Lifetime } from "./lifetime";
+
 // Misure del simulatore (`core.js` 136–158): 450 ms la prima volta, subito se
 // un altro suggerimento si è chiuso da meno di 400 ms; 6 px dal bersaglio sopra
 // o sotto, 8 di fianco; 6 dal bordo della finestra.
@@ -227,6 +229,32 @@ export function setTooltip(target: HTMLElement, text: string, options?: TooltipO
   const existing = registrations.get(target);
   if (existing) existing.update(text, options);
   else attachTooltip(target, text, options);
+}
+
+/// Il testo di `data-tip` già collegato a ogni elemento che lo porta.
+const declared = new WeakMap<HTMLElement, string>();
+
+/// I suggerimenti scritti nel DOM come nel prototipo: `data-tip="Nome"`,
+/// `data-tip="Nome|Ctrl B"` o `data-tip="Nome|Ctrl B|riga lunga"`. Le barre
+/// d'ufficio e quelle fluttuanti rifanno i loro pulsanti di continuo: invece di
+/// un collegamento per pulsante, il testo si legge quando il puntatore o il
+/// fuoco ci arrivano, così è sempre quello di adesso.
+///
+/// Si ascolta in cattura: il suggerimento nasce prima che l'elemento riceva il
+/// suo `mouseenter` o il suo `focus`, e da lì vale la regola di tutti gli altri.
+/// Un suggerimento dato con `setTooltip` vince su `data-tip`.
+export function mountDeclaredTooltips(lifetime: Lifetime): void {
+  const adopt = (event: Event): void => {
+    const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tip]") : null;
+    const raw = target?.dataset.tip;
+    if (!target || raw === undefined || declared.get(target) === raw) return;
+    if (registrations.has(target) && !declared.has(target)) return;
+    const [text = "", tasti, lunga] = raw.split("|");
+    declared.set(target, raw);
+    setTooltip(target, text, { tasti, lunga });
+  };
+  lifetime.listen(document, "pointerover", adopt, { capture: true });
+  lifetime.listen(document, "focus", adopt, { capture: true });
 }
 
 /// Chiude il suggerimento di `target` e ne ferma il ritardo: lo chiama chi

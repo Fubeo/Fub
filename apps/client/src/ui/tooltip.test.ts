@@ -4,10 +4,12 @@ import {
   attachTooltip,
   closeTooltip,
   dismissTooltip,
+  mountDeclaredTooltips,
   resetTooltips,
   setTooltip,
   TOOLTIP_DELAY_MS,
 } from "./tooltip";
+import { openLifetime } from "./lifetime";
 
 describe("il suggerimento della shell", () => {
   beforeEach(() => {
@@ -350,5 +352,48 @@ describe("il suggerimento della shell", () => {
     expect(tip.hidden).toBe(false);
     expect(tip.textContent).toBe("Salvato");
     expect(Number.parseInt(tip.style.top, 10)).toBeLessThan(window.innerHeight - 40);
+  });
+
+  it("legge `data-tip` di un pulsante rifatto, al puntatore e col fuoco, e smette allo smontaggio", () => {
+    const life = openLifetime();
+    mountDeclaredTooltips(life);
+    const tip = () => document.querySelector<HTMLElement>('[role="tooltip"]');
+    const enter = (el: HTMLElement, inner: Element = el) => {
+      inner.dispatchEvent(new MouseEvent("pointerover", { bubbles: true, clientX: 3, clientY: 3 }));
+      el.dispatchEvent(new MouseEvent("mouseenter", { clientX: 3, clientY: 3 }));
+      vi.advanceTimersByTime(TOOLTIP_DELAY_MS);
+    };
+    document.body.innerHTML = `<button data-tip="Grassetto|Ctrl B"><i></i></button><button data-tip="Corsivo"></button><button data-tip="Nome"></button>`;
+    const [bold, italic, given] = [...document.querySelectorAll("button")] as [HTMLElement, HTMLElement, HTMLElement];
+
+    // Il puntatore entra dalla figura dentro il pulsante.
+    enter(bold, bold.querySelector("i")!);
+    expect(tip()?.hidden).toBe(false);
+    expect(tip()?.firstChild?.textContent).toBe("Grassetto");
+    expect(tip()?.querySelector(".shell-tooltip-tasti")?.textContent).toBe("Ctrl B");
+    bold.dispatchEvent(new MouseEvent("mouseleave"));
+
+    // La barra riscrive il testo: vale quello nuovo.
+    bold.dataset.tip = "Grassetto: il foglio è in sola lettura";
+    enter(bold);
+    expect(tip()?.textContent).toBe("Grassetto: il foglio è in sola lettura");
+    bold.dispatchEvent(new MouseEvent("mouseleave"));
+
+    italic.focus();
+    expect(tip()?.textContent).toBe("Corsivo");
+    expect(italic.getAttribute("aria-describedby")).toBe(tip()?.id);
+    italic.blur();
+
+    setTooltip(given, "Detto dal codice");
+    enter(given);
+    expect(tip()?.textContent).toBe("Detto dal codice");
+    given.dispatchEvent(new MouseEvent("mouseleave"));
+
+    life.close();
+    const late = document.createElement("button");
+    late.dataset.tip = "Tardi";
+    document.body.append(late);
+    enter(late);
+    expect(tip()?.hidden).toBe(true);
   });
 });
