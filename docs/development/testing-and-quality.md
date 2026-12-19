@@ -349,9 +349,8 @@ appena qualcuno inserisce un item nel mezzo.
   prova ogni domenica (e a mano) i test del workspace su macOS e la
   compilazione di `fub-app` per iOS; non è un controllo richiesto, e un job
   rosso si corregge con una PR normale.
-- [`rossi-a-caso.yml`](../../.github/workflows/rossi-a-caso.yml) rifà i rossi
-  a caso venti volte sul runner, dove nascono (lo lancia il custode; riassunto e
-  registri nella corsa).
+- [`rossi-a-caso.yml`](../../.github/workflows/rossi-a-caso.yml) rifà i rossi a caso venti volte
+  sul runner, dove nascono (lo lancia il custode; riassunto e registri nella corsa).
 - I test del workspace girano con `cargo nextest run --workspace --profile ci`
   più `cargo test --workspace --doc`; i fuzzer del Markdown girano a 2000 casi
   (20000 la settimana e con `fuzz_completo`; gli altri formati in [`fub_testkit::fuzz`](../../crates/fub-testkit/src/fuzz.rs)). Su Windows si
@@ -365,9 +364,11 @@ appena qualcuno inserisce un item nel mezzo.
   `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`, perché leggono
   soltanto quelli; su `main` sempre. I test del workspace hanno un filtro più
   stretto (`rust`, sopra), perché leggono anche `apps/client/src` e `docs/`.
-- La WebView vera gira in due job: R1 (la memoria, quindici giri) da sola, e
-  gli altri scenari insieme. Non gira su una PR in bozza, né su una pronta che non tocca
-  ciò che finisce nell'app (`webview` del job `cosa cambia`).
+- In tre job girano anche i test del client (`vitest --shard`, accanto a
+  `client`: tipi, tema, build e confini) e le varianti di feature.
+- La WebView vera gira in due job con la stessa app, compilata una volta da `l'app per la WebView vera`:
+  R1 (la memoria, quindici giri) da sola, e gli altri scenari insieme. Non gira su una PR in bozza,
+  né su una pronta che non tocca ciò che finisce nell'app (`webview` del job `cosa cambia`).
 - La cache Rust salva solo da `main` (budget di 10 GB); gli altri job leggono
   la test cache di Linux (`shared-key: test`) senza risalvarla. Il motore dei documenti si compila una volta, in `invarianti`, e ha una cache sua ([le scene dei documenti](../architecture/documenti-nel-client.md#le-scene-del-banco)).
 - Il job supply chain scrive la SBOM Rust con `.github/scripts/sbom.mjs`, da
@@ -385,10 +386,8 @@ appena qualcuno inserisce un item nel mezzo.
   push più recente annulla la corsa precedente.
 - Un test noto come instabile ha un'issue aperta: rilancia una volta i job
   falliti; se un job resta rosso, indaga prima di dirlo instabile.
-- Una corsa: `gh run view <corsa> --json jobs`; il log di un job:
-  `gh api repos/Fubeo/Fub/actions/jobs/<job>/logs`; un artefatto:
-  `gh api repos/Fubeo/Fub/actions/artifacts/<id>/zip` (`gh run download` ne
-  rifiuta alcuni).
+- Una corsa: `gh run view <corsa> --json jobs`; il log di un job: `gh api repos/Fubeo/Fub/actions/jobs/<job>/logs`;
+  un artefatto: `gh api repos/Fubeo/Fub/actions/artifacts/<id>/zip` (`gh run download` ne rifiuta alcuni).
 
 ### Le baseline dal runner
 

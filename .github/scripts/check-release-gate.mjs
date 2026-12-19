@@ -33,7 +33,13 @@ export const REQUIRED_JOBS = [
   ...TEST,
   "documentazione canonica",
   "client",
-  "varianti di feature",
+  // Uno per parte e uno per gruppo: li vuole verdi tutti.
+  "test del client (1/3)",
+  "test del client (2/3)",
+  "test del client (3/3)",
+  "varianti di feature (host senza disegni)",
+  "varianti di feature (feature e pixel)",
+  "varianti di feature (disegni senza motore)",
   // Un job per motore: ognuno verde, non uno qualunque dei quattro.
   "motori in vendor (VectorCraft)",
   "motori in vendor (WordCraft)",
@@ -49,6 +55,7 @@ export const REQUIRED_JOBS = [
   "banchi del grafo",
   "banchi del movimento",
   "banchi dei disegni e della griglia",
+  "l'app per la WebView vera",
   "la WebView vera (WebKitGTK, S1–S3)",
   "la WebView vera (WebKitGTK, R1)",
   "le librerie a runtime (ubuntu-latest)",

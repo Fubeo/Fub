@@ -764,7 +764,7 @@ function selfTest() {
     prova("artefatti: nessuna luce rossa", () => scegli([rossoAlle("dark", 0, "success")], [artefatto(1, "dark", 30)]).motivi.length === 1);
 
     // Il job del client, dove gira il presidio di `bench/scene.test.ts`.
-    const CLIENT = "client (type-check + test + build)";
+    const CLIENT = "client (type-check + build)";
     const verdi = [CAMBIA, "invarianti (abi↔WIT, additività, dipendenze)", CLIENT, ...TEST, "la WebView vera (WebKitGTK, S1–S3)"].map(
       (name) => ({ name, status: "completed", conclusion: "success" }),
     );
