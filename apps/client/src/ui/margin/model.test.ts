@@ -73,6 +73,14 @@ describe("margin/model", () => {
     expect(seeded.last.ex).toBe("e1");
   });
 
+  it("i fogli hanno «Cella» coi commenti sotto, e le proprietà in una scheda loro", () => {
+    expect(marginGroup("Dati/Conti.xlsx")).toBe("xlsx");
+    expect(DEFAULT_TABS.filter((tab) => tab.group === "xlsx").map(({ id, icon, boxes }) => ({ id, icon, boxes }))).toEqual([
+      { id: "c1", icon: "f-xlsx", boxes: [{ view: "grid.side.cell", h: "fit" }, { view: "grid.side.comments", h: "fill" }] },
+      { id: "c2", icon: "properties", boxes: [{ view: "grid.side.properties", h: "fit" }] },
+    ]);
+  });
+
   it("keeps draw.resources in s1 between draw.design and draw.history and skips unavailable views", () => {
     const s1 = DEFAULT_TABS.find((t) => t.id === "s1")!;
     expect(s1.boxes.map((b) => b.view)).toEqual([

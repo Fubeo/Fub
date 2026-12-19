@@ -18,6 +18,9 @@ import type {
   DocRect,
   DocOpenOptions,
   DocPos,
+  DocProofPara,
+  DocProofRange,
+  DocProofRect,
   DocSelection,
   DocWorkerError,
   DocWorkerPort,
@@ -73,6 +76,16 @@ export interface DocRelayout {
   readonly revision: number;
 }
 
+export interface DocProofText {
+  readonly paras: readonly DocProofPara[];
+  readonly revision: number;
+}
+
+export interface DocProofRects {
+  readonly rects: readonly (readonly DocProofRect[])[];
+  readonly revision: number;
+}
+
 export interface DocPageList {
   readonly page: number;
   readonly revision: number;
@@ -90,6 +103,10 @@ export interface DocWorkerClient {
   hit(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli di una selezione (quella del documento con `null`). */
   caret(docId: number, selection?: DocSelection | null): Promise<DocCaretState>;
+  /** I paragrafi del corpo sulla pagina, per il correttore, con la revisione che descrivono. */
+  proofText(docId: number, page: number): Promise<DocProofText>;
+  /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo (vuoto se il pezzo non c'è più). */
+  proofRects(docId: number, page: number, ranges: readonly DocProofRange[]): Promise<DocProofRects>;
   serialize(docId: number): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }>;
   fontsNeeded(docId: number): Promise<readonly DocFontNeed[]>;
   /** Rifà l'impaginazione dopo `addFont`: le pagine, quelle cambiate e la revisione nuova. */
@@ -314,6 +331,18 @@ export function createDocWorkerClient(
       return enqueue(docId, async (handle) => {
         const r = await send({ type: "caret", docId: handle, selection }, "caret");
         return { caret: r.caret, rects: r.rects, selection: r.selection };
+      });
+    },
+    proofText(docId, page) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "proofText", docId: handle, page }, "proofText");
+        return { paras: r.paras, revision: r.revision };
+      });
+    },
+    proofRects(docId, page, ranges) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "proofRects", docId: handle, page, ranges }, "proofRects");
+        return { rects: r.rects, revision: r.revision };
       });
     },
     serialize(docId) {

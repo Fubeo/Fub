@@ -562,6 +562,15 @@
 .xl-side .xl-r4 { color: var(--doc-author-5); }
 .xl-side .xl-r5 { color: var(--doc-author-6); }
 
+/* Le misure di `.insp-stack .tree-row`: più basse e più grigie dell'albero. */
+.xl-side .tree-row {
+  min-height: 26px;
+  height: 26px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .xl-side .tree-row.xl-go > .row-icon {
   color: var(--muted);
 }
