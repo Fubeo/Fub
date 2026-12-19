@@ -24,7 +24,7 @@ export interface DocumentiMountOptions {
 
 export async function documentiFactory(legacy: SurfaceFactory, options: DocumentiMountOptions = {}): Promise<SurfaceFactory> {
   if (!(options.enabled ?? editorDocumentiNuovo())) return legacy;
-  const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }, side, proof, { proofPorts }] = await Promise.all([
+  const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }, side, proof, { proofPorts }, views] = await Promise.all([
     import("../documenti/surface"),
     import("../documenti/engine/load"),
     import("../documenti/engine/shared"),
@@ -37,6 +37,7 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
     import("../documenti/side"),
     import("../documenti/proof"),
     import("./proof-host"),
+    import("../documenti/views"),
   ]);
   // Una sessione del pacchetto per documento, con un motore suo; la
   // collezione delle sessioni la interroga accanto alle sessioni di testo.
@@ -61,11 +62,13 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
       return mountDocumentiSurface(profile, context, {
         sessions,
         // Le parti del documento: scrivere e scegliere (T24), i pannelli
-        // dell'ispettore (T29), il correttore (T31) col dizionario del vault.
+        // dell'ispettore (T29), il correttore (T31) col dizionario del vault,
+        // i modi, lo zoom e la notte della carta (T28).
         parts: [
           { name: "input", mount: mountInput },
           { name: "side", mount: (ctx) => side.mount(ctx) },
           { name: "proof", mount: (ctx) => proof.mount(ctx, { ports: proofPorts(openVaultRoot()), ...(options.notify ? { notify: options.notify } : {}) }) },
+          { name: "views", mount: (ctx) => views.mount(ctx) },
         ],
         ...(options.requestMode ? { requestMode: (mode: string) => options.requestMode!(context.paneId, mode) } : {}),
         ...(options.requestLook ? { requestLook: (look: Look) => options.requestLook!(context.paneId, look) } : {}),

@@ -198,7 +198,7 @@ try {
       const esitoCompito = { errori: [], differenze: [], mancanti: [], confronti: 0, statiFatti: [] };
       try {
         await page.setViewportSize(stato.finestra);
-        await prepareScene(page, scena, stato.luce, stage.base, sceneUrl);
+        await prepareScene(page, vista.app.query ? { ...scena, query: vista.app.query } : scena, stato.luce, stage.base, sceneUrl);
         if (stato.app?.monta) await stato.app.monta(page);
         if (vista.app.prepara) await vista.app.prepara(page);
         for (const pezzo of pezzi) {

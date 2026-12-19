@@ -58,6 +58,7 @@ const IT = {
   noCommentsKey: "Maiusc F2",
   noCommentsAfter: ", oppure «Nuovo commento» nella sezione Revisione.",
   vault: "Vault",
+  hiddenSheet: "Il foglio «{name}» è nascosto: scoprilo per andarci.",
 } as const;
 
 const EN: Record<keyof typeof IT, string> = {
@@ -117,6 +118,7 @@ const EN: Record<keyof typeof IT, string> = {
   noCommentsKey: "Shift F2",
   noCommentsAfter: ", or \"New comment\" in the Review section.",
   vault: "Vault",
+  hiddenSheet: "The sheet \"{name}\" is hidden: unhide it to go there.",
 };
 
 const RIQUADRI_CATALOG = catalog(IT, { en: EN });

@@ -1,3 +1,6 @@
+/** I pixel CSS di un punto a zoom 1: la scala della carta (`surface.ts`) e i suoi adattamenti (`views/fit.ts`). */
+export const DX_PX = 96 / 72;
+
 /** Gli attributi che `skin/docx.css` veste sull'editor dei documenti: chi li scrive usa queste costanti. */
 export const DX_ATTR = {
   mode: "mode",
@@ -23,7 +26,7 @@ export const DX_ATTR = {
 
 export type DxMode = "pagina" | "scrittura" | "lettura";
 export type DxInk = "light" | "dark";
-export type DxPaper = "white" | "adapted";
+export type DxPaper = "white" | "adapt";
 export type DxCursor = "text" | "pointer" | "move" | "default";
 export type DxBandKind = "kept" | "readonly";
 export type DxDockSide = "basso" | "sinistra" | "destra";

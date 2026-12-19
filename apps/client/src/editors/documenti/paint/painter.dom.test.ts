@@ -5,6 +5,7 @@ import { createFakeCanvas, fakePath, type FakeCanvas } from "./fake-canvas";
 import { createInkPainter } from "./ink";
 import type { PaintEnv } from "./paint";
 import { createPainter, deviceScale, DX_MAXPX, MAX_DPR } from "./tiles";
+import { adapter } from "../../../theme/adapt";
 
 const A4: PageDisplay = { w: 595, h: 842, skip: 0, d: [{ k: "f", r: [10, 10, 100, 20], c: "#eeeeee", a: 1 }] };
 
@@ -17,9 +18,11 @@ function setup(maxBytes?: number) {
   };
   const canvases = new Map<HTMLCanvasElement, FakeCanvas>();
   const onRestored = vi.fn();
+  const onStale = vi.fn();
   const painter = createPainter({
     env,
     onRestored,
+    onStale,
     ...(maxBytes === undefined ? {} : { maxBytes }),
     context: (canvas) => {
       const fake = createFakeCanvas();
@@ -29,7 +32,7 @@ function setup(maxBytes?: number) {
   });
   const paper = document.createElement("div");
   document.body.append(paper);
-  return { painter, paper, canvases, onRestored };
+  return { painter, paper, canvases, onRestored, onStale };
 }
 
 /** Tutta la pagina A4 al 100% (1 px per punto) dentro la vista. */
@@ -78,6 +81,23 @@ describe("i tasselli delle pagine (T19)", () => {
     expect(painter.paint(paper, A4, whole())).toBe(4);
     expect(painter.paint(paper, A4, whole(2))).toBe(12);
     expect(paper.querySelectorAll("canvas")).toHaveLength(12);
+  });
+
+  it("la notte cambia i colori: tutto si ridipinge col tono nuovo, e lo stesso tono non sporca niente (T28)", () => {
+    const { painter, paper, canvases, onStale } = setup();
+    const night = adapter({ bg: "#1c211e", ink: "#e6ebe7" });
+    expect(painter.paint(paper, A4, whole())).toBe(4);
+    painter.setTone(night);
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(painter.paint(paper, A4, whole())).toBe(4);
+    const first = canvases.get(paper.querySelector("canvas")!)!;
+    expect(first.calls).toContain(`fillStyle=${JSON.stringify(night.color("#eeeeee", "fill"))}`);
+    painter.setTone(night);
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(painter.paint(paper, A4, whole())).toBe(0);
+    painter.setTone(null);
+    expect(onStale).toHaveBeenCalledTimes(2);
+    expect(painter.paint(paper, A4, whole())).toBe(4);
   });
 
   it("dipinge solo ciò che si vede, più un margine", () => {

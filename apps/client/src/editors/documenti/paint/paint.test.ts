@@ -6,6 +6,7 @@ import { glyphFont, SYNTH_BOLD_STROKE, SYNTH_ITALIC_SKEW } from "./glyphs";
 import type { ImageState } from "./images";
 import { createInkPainter } from "./ink";
 import { paintPage, type PaintEnv } from "./paint";
+import { adapter } from "../../../theme/adapt";
 
 const CARLITO = "fub-doc-carlito";
 
@@ -166,5 +167,45 @@ describe("il pittore delle pagine (T19)", () => {
     paintPage(canvas.ctx, page, base, [0, 0, 256, 256]);
     expect(canvas.only("fillRect", "fillText", "fill")).toEqual(["fillRect(0,0,10,10)", 'fillText("Su",20,30)', "fill(path)", "fill(path)", "fill(path)", "fill(path)"]);
     expect(canvas.only("fillStyle")).toEqual(['fillStyle="#000001"', 'fillStyle="#112233"', 'fillStyle="#0000ff"', 'fillStyle="#0000ff"', 'fillStyle="#ff0000"', 'fillStyle="#ff0000"']);
+  });
+});
+
+describe("la notte sulla carta adattata (T28)", () => {
+  const night = adapter({ bg: "#1c211e", ink: "#e6ebe7" });
+  const page = (d: PageDisplay["d"]): PageDisplay => ({ w: 595, h: 842, skip: 0, d });
+  const styles = (calls: readonly string[], prop: string): string[] =>
+    calls.filter((call) => call.startsWith(`${prop}=`)).map((call) => JSON.parse(call.slice(prop.length + 1)) as string);
+
+  it("il testo scuro del file si schiarisce col suo contrasto; senza tono resta il suo", () => {
+    const day = createFakeCanvas();
+    paintPage(day.ctx, page([glyphs({ c: "#112233" })]), env());
+    expect(styles(day.calls, "fillStyle")).toEqual(["#112233"]);
+    const dark = createFakeCanvas();
+    paintPage(dark.ctx, page([glyphs({ c: "#112233" })]), { ...env(), tone: night });
+    expect(styles(dark.calls, "fillStyle")).toEqual([night.color("#112233", "text")]);
+    expect(night.color("#112233", "text")).not.toBe("#112233");
+  });
+
+  it("il grassetto e il corpo grande si misurano come testo grande; anche il filo del grassetto finto", () => {
+    const dark = createFakeCanvas();
+    paintPage(dark.ctx, page([glyphs({ c: "#3a5f8a", z: 20 }), glyphs({ c: "#3a5f8a", z: 14, w: 700 }), glyphs({ c: "#3a5f8a", z: 11, sb: true })]), { ...env(), tone: night });
+    const large = night.color("#3a5f8a", "large");
+    expect(styles(dark.calls, "fillStyle")).toEqual([large, large, night.color("#3a5f8a", "text")]);
+    expect(styles(dark.calls, "strokeStyle")).toEqual([night.color("#3a5f8a", "text")]);
+  });
+
+  it("i fondi vanno come fondi, le righe come testo grande; la cornice di un'immagine resta carta", () => {
+    const dark = createFakeCanvas();
+    paintPage(
+      dark.ctx,
+      page([
+        { k: "f", r: [1, 2, 3, 4], c: "#ffeeaa", a: 1 },
+        { k: "l", p: [5, 6, 7, 8], w: 1, c: "#000000", a: 1 },
+        { k: "m", r: [50, 60, 70, 80], m: "rotta.png" },
+      ]),
+      { ...env({ "rotta.png": { kind: "broken" } }), tone: night },
+    );
+    expect(styles(dark.calls, "fillStyle")).toEqual([night.color("#ffeeaa", "fill"), "#f3f3f1", "#5f5f5b"]);
+    expect(styles(dark.calls, "strokeStyle")).toEqual([night.color("#000000", "large"), "#9a9a96"]);
   });
 });

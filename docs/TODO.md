@@ -4,10 +4,10 @@
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
+- Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
 - T25 · Gli stati del documento
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu
-- T28 · I modi, lo zoom e la Carta adattata
 - T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
 - T30 · L'inchiostro nel documento
 - T32 · Il passaggio all'editor nuovo
@@ -19,8 +19,6 @@
 - T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio
 - T44 · Il foglio stretto e al telefono
-- T45 · La miniatura del foglio nel commutatore
-- T46 · I riquadri del foglio nel margine
 - T47 · Il pennello, la riga Trova e lo zoom del foglio
 - T48 · Il filtro della colonna
 

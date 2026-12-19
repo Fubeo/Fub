@@ -1115,6 +1115,19 @@ jobs:
           node-version: 22.12.0
           cache: npm
           cache-dependency-path: apps/client/package-lock.json
+      # Il motore dei documenti già compilato, come nel job del contrasto: la
+      # coreografia di un documento vero non aspetta cargo dentro il suo tempo.
+      - name: la chiave del motore dei documenti
+        id: docx_chiave
+        run: echo "chiave=$(node .github/scripts/check-docx-wasm.mjs --chiave)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: docx_cache
+        with:
+          path: target/docx-wasm-pronto
+          key: ${{ steps.docx_chiave.outputs.chiave }}
+      - name: il motore dei documenti, se la cache non l'ha
+        if: steps.docx_cache.outputs.cache-hit != 'true'
+        run: node .github/scripts/check-docx-wasm.mjs --salva=target/docx-wasm-pronto
       - run: npm ci
         working-directory: apps/client
       - name: il browser del banco visivo, alla revisione che il lock pinna
@@ -1132,6 +1145,8 @@ jobs:
         id: bench_motion
         if: ${{ !cancelled() }}
         run: npm run bench:motion
+        env:
+          FUB_PRECOMPILED_WASM: target/docx-wasm-pronto
         working-directory: apps/client
       - name: referto e fotogrammi del banco del movimento
         if: ${{ failure() && steps.bench_motion.outcome == 'failure' }}

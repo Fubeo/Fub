@@ -1,8 +1,16 @@
-// La parte «views» del documento nuovo: i modi, lo zoom e la Carta adattata
-// (T28). Per ora non fa niente: monta e smonta, così la superficie (T21)
-// le monta tutte allo stesso modo, con lo stesso contesto.
+// La parte «views» del documento (piano dell'editor Word, T28): i modi, lo
+// zoom, la notte della carta e i suggerimenti. Ognuno monta col contesto
+// delle parti e si smonta da sé; qui si montano insieme, nell'ordine in cui
+// leggono lo stato: la notte prima dello zoom, che ridisegna la carta.
 import type { Disposer, DxPartContext } from "../context";
+import { mountModes } from "./modes";
+import { mountNight } from "./night";
+import { mountHints } from "./suggerimenti";
+import { mountZoom } from "./zoom";
 
-export function mount(_ctx: DxPartContext): Disposer {
-  return () => {};
+export function mount(ctx: DxPartContext): Disposer {
+  const disposers = [mountNight(ctx), mountModes(ctx), mountZoom(ctx), mountHints(ctx)];
+  return () => {
+    for (const dispose of disposers.reverse()) dispose();
+  };
 }
