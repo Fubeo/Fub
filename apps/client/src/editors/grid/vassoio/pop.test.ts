@@ -317,7 +317,7 @@ describe("commento", () => {
     expect(f.given).toEqual([["review.replyComment", { cell: "B2", text: "Grazie" }]]);
     expect(document.activeElement).toBe(el.querySelector("textarea"));
     el.querySelector<HTMLElement>(".of-btn:not(.go)")!.click();
-    expect(f.given.at(-1)).toEqual(["review.deleteComment", { cell: "B2" }]);
+    expect(f.given[f.given.length - 1]).toEqual(["review.deleteComment", { cell: "B2" }]);
     expect(officePopNow()).toBeNull();
   });
 
