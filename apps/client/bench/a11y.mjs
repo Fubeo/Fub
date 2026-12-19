@@ -538,8 +538,14 @@ async function inspectKeyboard(page) {
     ordered.forEach(({ el }, index) => {
       el.dataset.a11yProbe = String(index);
     });
+    const describe = (el) => {
+      const name = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+      const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+      return `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}${name ? ` «${name}»` : ""}`;
+    };
     return ordered.map(({ el }, index) => ({
       probe: String(index),
+      who: describe(el),
       role: el.getAttribute("role"),
       tag: el.tagName,
       disabled: el.getAttribute("aria-disabled") === "true",
@@ -1013,6 +1019,35 @@ async function inspectKeyboard(page) {
         // L'applicazione era l'ultima fermata: il percorso è finito.
         if (!next) break;
         expected = next;
+      }
+      // La fermata attesa non c'è più: un controllo di passaggio (un avviso
+      // che si chiude da sé dopo qualche secondo) era nell'elenco quando lo
+      // si è fatto, e su un runner lento se n'è andato prima del Tab. Non è
+      // un ordine sbagliato: si rifà l'elenco e si controlla che il fuoco sia
+      // sulla fermata che ora segue la precedente, o sul nulla se non ne
+      // segue nessuna.
+      if ((!actual || actual.probe !== expected.probe) && previousProbe !== null) {
+        const gone = await page.evaluate(([before, wanted]) => {
+          if (document.querySelector(`[data-a11y-probe="${wanted}"]`)) return false;
+          document.querySelector(`[data-a11y-probe="${before}"]`)?.setAttribute("data-a11y-prima", "");
+          return true;
+        }, [previousProbe, expected.probe]);
+        if (gone) {
+          console.log(`  nota: [${expected.probe}] ${expected.who} è sparito durante il giro del Tab; rifaccio l'elenco`);
+          candidates = await refreshProbes();
+          const before = await page.evaluate(() => {
+            const el = document.querySelector("[data-a11y-prima]");
+            el?.removeAttribute("data-a11y-prima");
+            return el?.dataset.a11yProbe ?? null;
+          });
+          actual = await readActual();
+          if (before !== null) {
+            previousProbe = before;
+            const next = candidates.find((one) => one.probe === String(Number(before) + 1));
+            if (!next && actual?.probe == null) break;
+            if (next) expected = next;
+          }
+        }
       }
       if (!actual || actual.probe !== expected.probe) {
         // Chi erano la fermata di prima, quella attesa e il fuoco di adesso:

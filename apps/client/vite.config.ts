@@ -344,6 +344,11 @@ export default defineConfig({
               // I documenti del banco dell'editor Word, che il finto host
               // (`bench/fake-ipc-banco-documenti.ts`) importa.
               fileURLToPath(new URL("../../crates/fub-format-rich/tests/corpus/banco", import.meta.url)),
+              // Le voci del vassoio del foglio e i loro comandi
+              // (`vassoio.tsv`), che `src/editors/grid/vassoio/vassoio.test.ts`
+              // confronta col vassoio: la cartella, perché Vite confronta col
+              // `?raw` attaccato.
+              fileURLToPath(new URL("../../crates/fub-format-xlsx/tests/fixtures", import.meta.url)),
             ]
           : []),
       ],

@@ -1,0 +1,206 @@
+//! **Una fila lunga di file creati fuori da Fub si racconta come un job**: un
+//! `Host` vero su un vault in una cartella temporanea, il lotto consegnato a
+//! mano come farebbe il debouncer, e un sink che registra ciò che esce.
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use camino::Utf8PathBuf;
+use fub_abi::{Event, Notice};
+
+use super::{QUIET, VISIBLE_FROM};
+use crate::watcher::{ExternalChange, ExternalSync};
+use crate::{Delivery, EventSink, Host, NoWatcher};
+
+#[derive(Default, Clone)]
+struct Seen(Arc<Mutex<Vec<Notice>>>);
+
+impl EventSink for Seen {
+    fn emit(&self, notice: &Notice, _vault: Option<&str>) -> Delivery {
+        self.0.lock().unwrap().push(notice.clone());
+        Delivery::Done
+    }
+}
+
+impl Seen {
+    fn events(&self) -> Vec<Event> {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|n| n.event.clone())
+            .collect()
+    }
+
+    fn clear(&self) {
+        self.0.lock().unwrap().clear();
+    }
+
+    /// Aspetta che esca un evento che `matches` accetta: il ponte consegna
+    /// su un altro thread.
+    fn wait_for(&self, what: &str, matches: impl Fn(&Event) -> bool) {
+        let until = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < until {
+            if self.events().iter().any(&matches) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("{what} non è uscito: {:?}", self.events());
+    }
+}
+
+struct Bench {
+    _dir: tempfile::TempDir,
+    root: Utf8PathBuf,
+    host: Host,
+    seen: Seen,
+}
+
+/// Un vault aperto e già indicizzato, con il racconto dell'apertura alle spalle.
+fn bench() -> Bench {
+    let dir = tempfile::tempdir().expect("tempdir");
+    // La radice canonica, come quella che il vault aperto tiene: su Windows la
+    // cartella temporanea ha un nome corto (`RUNNER~1`) e i cambiamenti con
+    // l'altro nome cadrebbero fuori dal vault.
+    let root =
+        Utf8PathBuf::from_path_buf(dir.path().canonicalize().expect("canonical")).expect("utf8");
+    std::fs::write(root.join("Prima.md"), "# Prima\n").expect("seed");
+    let seen = Seen::default();
+    let host = Host::new()
+        .with_watcher(Box::new(NoWatcher))
+        .with_sink(Arc::new(seen.clone()));
+    host.open(&root).expect("the vault opens");
+    host.wait_indexed(None).expect("waits");
+    seen.wait_for("the opening's job_done", |e| {
+        matches!(e, Event::JobDone { .. })
+    });
+    seen.clear();
+    Bench {
+        _dir: dir,
+        root,
+        host,
+        seen,
+    }
+}
+
+/// `count` note scritte da fuori, e i cambiamenti che il debouncer ne darebbe.
+fn written(root: &Utf8PathBuf, from: usize, count: usize) -> Vec<ExternalChange> {
+    (from..from + count)
+        .map(|n| {
+            let path = root.join(format!("Fuori{n:05}.md"));
+            std::fs::write(&path, format!("# Fuori {n}\n")).expect("external write");
+            ExternalChange::Touched(path)
+        })
+        .collect()
+}
+
+fn started(events: &[Event]) -> Vec<String> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            Event::JobStarted { job, .. } => Some(job.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn progress(events: &[Event]) -> Vec<(u64, Option<u64>)> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            Event::JobProgress { progress, .. } => Some((progress.done, progress.total)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_long_queue_is_one_job_whose_total_grows_with_the_batches() {
+    let b = bench();
+    let ws = b.host.debug_workspace(None).expect("workspace");
+    let mut sync = ExternalSync::new(ws);
+    sync.batch(&written(&b.root, 0, 250));
+    sync.batch(&written(&b.root, 250, 50));
+    drop(sync);
+    b.seen
+        .wait_for("job_done", |e| matches!(e, Event::JobDone { .. }));
+
+    let events = b.seen.events();
+    assert_eq!(
+        started(&events),
+        vec![fub_kernel::INDEX_JOB.to_string()],
+        "two batches of the same queue are one indexing job"
+    );
+    let steps = progress(&events);
+    assert!(
+        steps.windows(2).all(|w| w[0].0 <= w[1].0),
+        "done only grows: {steps:?}"
+    );
+    assert_eq!(
+        steps.last(),
+        Some(&(300, Some(300))),
+        "the bar ends full: {steps:?}"
+    );
+    assert!(
+        steps.len() >= 3,
+        "a batch of 250 says where it is every {} files: {steps:?}",
+        super::SLICE
+    );
+    // Le note arrivano mentre la fila scorre: la prima fetta si vede prima
+    // che il job finisca.
+    let first_change = events
+        .iter()
+        .position(|e| matches!(e, Event::DocumentChanged { .. }))
+        .expect("the notes reach the sink");
+    let done = events
+        .iter()
+        .position(|e| matches!(e, Event::JobDone { .. }))
+        .expect("job_done");
+    assert!(first_change < done, "the notes come out slice by slice");
+}
+
+#[test]
+fn a_small_batch_opens_no_job() {
+    let b = bench();
+    let ws = b.host.debug_workspace(None).expect("workspace");
+    let mut sync = ExternalSync::new(ws);
+    sync.batch(&written(&b.root, 0, VISIBLE_FROM - 1));
+    drop(sync);
+    b.seen
+        .wait_for("the notes", |e| matches!(e, Event::DocumentChanged { .. }));
+    let events = b.seen.events();
+    assert!(
+        started(&events).is_empty(),
+        "no job for a short batch: {events:?}"
+    );
+    assert!(progress(&events).is_empty());
+}
+
+#[test]
+fn quiet_closes_the_job_without_closing_the_vault() {
+    let b = bench();
+    let ws = b.host.debug_workspace(None).expect("workspace");
+    let mut sync = ExternalSync::new(ws);
+    let paths = written(&b.root, 0, VISIBLE_FROM);
+    // Il silenzio comincia alla fine del lotto, dentro `batch`: da fuori se ne
+    // conosce solo un limite, l'inizio del lotto. Misurare dal ritorno di
+    // `batch` fallisce quando il resto del lotto (il drain degli eventi) è
+    // lento, come sui runner Windows.
+    let batch_from = Instant::now();
+    sync.batch(&paths);
+    b.seen
+        .wait_for("job_done", |e| matches!(e, Event::JobDone { .. }));
+    assert!(
+        batch_from.elapsed() >= QUIET,
+        "the job waits for the quiet, in case another batch of the queue comes"
+    );
+    // Un lotto dopo il silenzio è una fila nuova: un job nuovo.
+    sync.batch(&written(&b.root, VISIBLE_FROM, VISIBLE_FROM));
+    drop(sync);
+    let until = Instant::now() + Duration::from_secs(10);
+    while started(&b.seen.events()).len() < 2 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(started(&b.seen.events()).len(), 2);
+}

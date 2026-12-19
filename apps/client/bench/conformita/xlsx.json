@@ -910,7 +910,7 @@
     },
     "vassoio.contesto-comando": {
       "chiaro-1280": {
-        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"table\"] [data-c=\"t-total\"]",
+        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"table\"] [data-c=\"t-head\"]",
         "contesto": "interfaccia",
         "proprieta": {
           "height": "28px",
@@ -927,14 +927,14 @@
           "font-weight": "400",
           "line-height": "16.9px",
           "letter-spacing": "normal",
-          "color": "rgb(23, 34, 27)",
-          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(0, 110, 70)",
+          "background-color": "rgb(204, 238, 218)",
           "background-image": "none"
         },
         "fub": {}
       },
       "scuro-1280": {
-        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"table\"] [data-c=\"t-total\"]",
+        "prototipo": ".pane[data-focus] .xl .of-sec[data-sec=\"table\"] [data-c=\"t-head\"]",
         "contesto": "interfaccia",
         "proprieta": {
           "height": "28px",
@@ -951,8 +951,8 @@
           "font-weight": "400",
           "line-height": "16.9px",
           "letter-spacing": "normal",
-          "color": "rgb(228, 233, 230)",
-          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(83, 196, 142)",
+          "background-color": "rgb(3, 61, 38)",
           "background-image": "none"
         },
         "fub": {}

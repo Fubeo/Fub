@@ -1,0 +1,104 @@
+// Il vassoio del foglio di calcolo: la barra comune della cornice
+// (`kit/office-bar/bar.ts`) con le voci di `sezioni.ts`, montata sopra la
+// barra della formula al posto del nastro quando la bandiera di sviluppo è
+// accesa (`flag.ts`, scelta in `core/grid-mount.ts`).
+//
+// Ha la forma del nastro (`GridRibbon`), così chi monta il foglio e il menu
+// della griglia (`GridMenuHost.ribbon()`) lo usano senza cambiare tipo: qui
+// il menu contestuale è vuoto e la mini barra non c'è (li porta T38).
+import { createOfficeBar, type OfficeBarController } from "../../../kit/office-bar";
+import { openLifetime } from "../../../ui/lifetime";
+import { mountGridPalette } from "../palette/commands";
+import type { GridRibbon, RibbonEngine } from "../ribbon/ribbon";
+import type { RibbonView } from "../ribbon/tabs/base";
+import { readView } from "../vista";
+import { traySpec } from "./sezioni";
+
+/** Il vassoio: la stessa forma del nastro, per chi monta il foglio. */
+export type GridTray = GridRibbon;
+
+export function mountTray(engine: RibbonEngine): GridTray {
+  const life = openLifetime();
+  const host = engine.ribbonHost();
+
+  // I comandi si danno come li dà il nastro: dalla tavolozza dei fogli, che
+  // mostra il risultato di un comando che legge. Vive quanto il vassoio.
+  const palette = mountGridPalette({
+    commands: () => engine.commands(),
+    writable: () => engine.writable?.() ?? true,
+    command: (id, params) => engine.command(id, params),
+    run: (id, params) => engine.run?.(id, params) ?? Promise.reject(new Error(`run: ${id}`)),
+    openDialog: (id, params) => engine.openDialog(id, params),
+    selectionRefs: () => engine.selectionRefs?.() ?? { sheet: "", range: "", active: "" },
+    sheetNames: () => engine.sheetNames?.() ?? [],
+    book: () => engine.book(),
+    focus: () => engine.focus(),
+    setCommandEffects: (effectOf, dialogs) => engine.setCommandEffects?.(effectOf, dialogs),
+  });
+  life.add(() => palette.destroy());
+
+  // Il vassoio tace dove tace il nastro: in Visualizzazione (`data-quiet`
+  // sull'ospite, messo da `grid-mount.ts`) e in una cartella che non serve i
+  // comandi. Spento davvero: nascosto, nessun riquadro resta aperto.
+  const quiet = (): boolean => host.hasAttribute("data-quiet") || !(engine.servesCommands?.() ?? engine.commandable());
+
+  let bar: OfficeBarController<RibbonView> | null = null;
+  const refresh = (): void => {
+    if (life.closed || !bar) return;
+    const hide = quiet();
+    if (bar.el.hidden !== hide) bar.el.hidden = hide;
+    if (!hide) bar.sync();
+  };
+
+  bar = createOfficeBar(
+    {
+      ...traySpec({
+        engine,
+        life,
+        view: () => readView(engine),
+        refresh,
+        give: (id, params) => palette.give(id, params),
+      }),
+      lifetime: life,
+    },
+  );
+  bar.el.classList.add("grid-tray");
+  host.append(bar.el);
+  life.add(() => bar?.el.remove());
+  refresh();
+
+  // Un aggiornamento al prossimo fotogramma, come il nastro: molti eventi
+  // del motore nello stesso giro ne fanno uno solo.
+  let frame = 0;
+  const schedule = (): void => {
+    if (life.closed || frame !== 0) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      refresh();
+    });
+  };
+  life.add(() => {
+    if (frame !== 0) cancelAnimationFrame(frame);
+  });
+
+  // Annulla e ripeti valgono anche col fuoco nel vassoio, come nel nastro
+  // (IMP-035): un campo tiene il suo annulla del testo.
+  life.listen(bar.el, "keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== "z" && key !== "y")) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    engine.command(key === "y" || event.shiftKey ? "edit.redo" : "edit.undo");
+  });
+
+  return {
+    element: bar.el,
+    refresh,
+    schedule,
+    contextMenu: () => [],
+    mountMini: () => () => {},
+    destroy: () => life.close(),
+  };
+}

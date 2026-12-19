@@ -95,6 +95,7 @@ import {
   family,
   foreignProperties,
   prototypePaint,
+  prototypeJump,
   EXIT_LIMIT_MS,
   BROWSER_ARGS,
   jumps,
@@ -938,7 +939,7 @@ async function measure(stage, choreography, scene) {
       await save(`${id}-regola4-diff.png`, same.diff);
     }
     if (!inFlight && !choreography.still) why4.push("a metà corsa non c'era niente in viaggio da interrompere");
-    const jumped = jumps(turned.before, turned.after);
+    const jumped = jumps(turned.before, turned.after).filter((jump) => !prototypeJump(choreography, jump.key));
     for (const jump of jumped) {
       why4.push(
         jump.nearest === null

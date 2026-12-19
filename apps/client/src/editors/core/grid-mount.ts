@@ -184,10 +184,25 @@ export function mountGrid(
     },
     () => {},
   );
-  if (!compact) void import("../grid/ribbon/ribbon").then(
-    ({ mountRibbon, mountGridDialogs }) => {
+  // Sopra la barra della formula il nastro, o il vassoio della cornice con
+  // la sua bandiera di sviluppo (`grid/vassoio/flag.ts`): la stessa forma,
+  // le stesse finestre. La bandiera arriva con un `import()` e solo nella
+  // build di sviluppo: un `import` fermo porterebbe `editors/grid`
+  // all'avvio, e nella build vera il ramo del vassoio sparisce.
+  if (!compact) void Promise.all([
+    (import.meta.env.DEV
+      ? import("../grid/vassoio/flag").then(({ trayWanted }) => trayWanted())
+      : Promise.resolve(false)
+    ).then((tray) =>
+      tray
+        ? import("../grid/vassoio/vassoio").then(({ mountTray }) => mountTray)
+        : import("../grid/ribbon/ribbon").then(({ mountRibbon }) => mountRibbon),
+    ),
+    import("../grid/dialogs/host"),
+  ]).then(
+    ([mount, { mountGridDialogs }]) => {
       if (destroyed) return;
-      ribbon = mountRibbon(engine);
+      ribbon = mount(engine);
       dialogs = mountGridDialogs(engine);
       if (waiting) dialogs.open(waiting);
       waiting = null;
