@@ -5,7 +5,7 @@ const M = ".context-menu";
 
 export const PEZZI = [
   { id: "menu.riquadro", vista: "xl-menu", prototipo: M, app: M, proprieta: ["min-width", "padding", "border-radius", "background", "box-shadow"] },
-  { id: "menu.voce", vista: "xl-menu", prototipo: `${M} [role="menuitem"]`, app: `${M} [role="menuitem"]`, proprieta: ["height", "padding", "gap", "border-radius", "font", "color"] },
+  { id: "menu.voce", vista: "xl-menu", prototipo: `${M} [role="menuitem"]`, app: `${M} .menu-items > button.kit-row`, proprieta: ["height", "padding", "gap", "border-radius", "font", "color"] },
 ];
 
 /// La mini-barra del foglio: il simulatore del foglio non la ha (domanda 6),
