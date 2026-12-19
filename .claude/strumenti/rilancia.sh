@@ -11,7 +11,7 @@ n=${1:-}; [ -n "$n" ] || { echo "uso: rilancia.sh <pr | main> [--dopo]"; exit 2;
 dopo=0; [ "${2:-}" = --dopo ] && dopo=1
 cd "$FUB_REPO" || exit 1
 if [ "$n" = main ]; then
-  corse=$(gh run list -b main -w CI -e push -L 1 --json databaseId -q '.[0].databaseId')
+  corse=$(corsa_main); corse=${corse%% *}
 else
   # Le corse con un job rosso o ancora in giro: una in giro può finire rossa.
   corse=$(gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 == "fail" || $2 == "pending" {print $4}' | sed -n 's#.*/runs/\([0-9]*\)/job.*#\1#p' | sort -u)
@@ -27,6 +27,7 @@ for c in $corse; do
   if [ "$stato" != completed ] && [ "${rossi:-0}" = 0 ]; then echo "corsa $c in giro, nessun job rosso finora"
   elif [ "$stato" != completed ]; then echo "corsa $c in giro con $rossi job rossi: rilancia.sh $n --dopo, in background"
   elif [ "${rossi:-0}" = 0 ]; then echo "corsa $c: nessun job rosso"
+  elif [ "$n" = main ] && corsa_main_dopo; then echo "corsa $c: non rilanciata, su main una corsa più nuova gira o aspetta e rifà gli stessi job"
   elif [ "$tentativo" -ge 2 ]; then echo "corsa $c già rilanciata: il rosso va capito (rossi.sh $n), non rilanciato"
   else gh run rerun "$c" --failed > /dev/null 2>&1 && echo "corsa $c: rilanciati $rossi job rossi" || echo "corsa $c: rilancio rifiutato"; fi
 done

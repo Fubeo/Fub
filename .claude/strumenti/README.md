@@ -113,8 +113,8 @@ turns off the built-in git instructions and git snapshot
 | `dipende.sh <pr> <from-pr>...` | The PR waits for others (a red another PR fixes, or a chain: it is built on their branch): the guard keeps quiet about it, then aligns it with `main` once they are merged. In a chain the guard brings the lower PR's head into the upper one only once the lower one is all green, and links by itself the chains nobody marked; never merge a lower branch into an upper one by hand. `dipende.sh <pr> --via` removes the links, and the guard does not put them back. `dipende.sh <pr> --manutentore "<what>"` marks a PR stopped on a choice that is the maintainer's (licenses, dependencies, a ceiling to raise), `--deciso` when made: a mark for `pr.sh` («aspetta il manutentore») and two lines in `eventi.log` for the telemetry. |
 | `coda.sh <branch> "<title>" <body.md> [--anche-in-pausa]` | Queues the PR of a pushed branch; the guard opens queued PRs in order when there is room (not during a pause unless flagged). `invia.sh` queues by itself at the limit. `coda.sh <branch> --primo` moves it to the front (a fix that unblocks other PRs). |
 | `sveglia.sh` | Run in background before ending a turn: ends, waking the agent, when the guard's inbox has notices (after collecting for `FUB_CUSTODE_RACCOLTA`, 10 min), when the guard stops, or after 8 hours. Local files only, one check a minute. Each wake-up leaves a telemetry line with its reason. The Stop hook blocks the end of a turn while the guard runs without a waiter. |
-| `rossi.sh <pr \| main> [lines]` | For each red job (of the PR, or with `main` of the last CI run on `main`): GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
-| `rilancia.sh <pr \| main> [--dopo]` | Reruns the failed jobs of a finished run, once (the PR's, or with `main` the last CI run on `main`): a run already rerun must be understood instead. With `--dopo`, run in background, a run still going is watched (one check a minute) and rerun when it ends, if it has red jobs. |
+| `rossi.sh <pr \| main> [lines]` | For each red job (of the PR, or with `main` of the last finished CI run on `main`, skipping the waiting and the replaced ones): GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
+| `rilancia.sh <pr \| main> [--dopo]` | Reruns the failed jobs of a finished run, once (the PR's, or with `main` the last finished CI run on `main`, unless a newer one runs or waits there: it would take its place in the queue): a run already rerun must be understood instead. With `--dopo`, run in background, a run still going is watched (one check a minute) and rerun when it ends, if it has red jobs. |
 | `prova.sh <branch> [--relativi \| vitest files]` | On the cluster's light lane: `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
 | `cl.sh [--leggero \| --lungo] [--max <min>] <name> <script> [lines]` | Runs a script on the cluster in one of three lanes, one job at a time each, within a time limit (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`, and its cargo target in `$FUB_TARGET`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
@@ -164,7 +164,12 @@ output already holds the red job's error lines or the photos to look at:
   runner shut down, a 5xx, a network reset); a second fall wakes the agent;
   a known flaky test that falls three times in 24 hours (PRs and `main`
   together) wakes it too, to find the cause instead of rerunning; `main` red
-  only for known flaky tests is rerun once;
+  only for known flaky tests is rerun once, unless a newer run already goes or
+  waits there;
+- `main` runs one CI at a time on its newest commit (a waiting run replaced by
+  a newer one ends `cancelled`, with no jobs): the guard judges the last
+  finished run, and its `main` red notice names the PRs merged since the last
+  green one, any of which can be the cause;
 - leaves the baseline robot alone when the visual bench is the only red, and
   prepares with `foto.sh` the photos it commits;
 - aligns with `main` (`allinea.sh`) a branch in conflict, and the branches
@@ -318,7 +323,8 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   maintainer's choice; per kind of PR, by the parts it touches (interface,
   Rust, tools, CI, docs only, mixed): the green run's duration and the jobs
   run and skipped), check yield, quality (`main` reds, real reds, `main`'s timings,
-  escaped defects: `main` red not at random at a PR's merge commit (one that
+  escaped defects: `main` red not at random in the run that proved a PR's
+  merge, its own or the next finished one when it had none (one that
   turns green at the next run is listed apart, as probably random), and a
   fix or revert merged within 7 days touching the same non-generated files,
   against the window before), the agent's cost and the context its commands

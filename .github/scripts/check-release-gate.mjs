@@ -82,7 +82,14 @@ export function ciProblems(sha, runs, jobsOf) {
   const candidates = runs.filter(
     (run) => run.head_sha === sha && run.event !== "schedule" && run.status === "completed",
   );
-  if (candidates.length === 0) return [`nessuna corsa completata di ${CI_WORKFLOW} per ${sha}`];
+  if (candidates.length === 0) {
+    // Su `main` gira una corsa alla volta: un commit superato da uno più nuovo
+    // nell'attesa non ha la sua.
+    return [
+      `nessuna corsa completata di ${CI_WORKFLOW} per ${sha}: va lanciata su quel commit ` +
+        "(docs/development/versioning-and-releases.md), poi si rilancia questo workflow",
+    ];
+  }
   const problems = [];
   for (const run of candidates) {
     const missing = missingJobs(run, jobsOf(run));

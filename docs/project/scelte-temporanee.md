@@ -22,3 +22,6 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   0245](../decisions/0245-macos-e-ios-in-pausa.md). Dal 2026-11-16.
 - **Lavoro in squadra sospeso:** niente orchestratore, coder o progettista;
   una sessione sola porta il lavoro con `/fub-coder`. Dal 2026-12-17.
+- **Lavoro nuovo fermo:** le PR aperte e la coda di [TODO.md](../TODO.md)
+  aspettano che il manutentore dica di riprendere; intanto entra soltanto ciò
+  che chiede. Dal 2026-12-19.

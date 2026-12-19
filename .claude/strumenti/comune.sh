@@ -54,6 +54,25 @@ gh_utente() {
   echo "$io"
 }
 
+# corsa_main [finita]: l'ultima corsa della CI di main che dice qualcosa: id,
+# esito (vuoto: «-»), commit, e il commit dell'ultima verde prima di lei. Su
+# main gira una corsa alla volta: quella in attesa non ha ancora job, e quella
+# che una più nuova ha sostituito è `cancelled`. Con `finita`, solo le finite.
+corsa_main() {
+  gh run list --workflow ci.yml --branch main --limit 30 --json databaseId,headSha,status,conclusion \
+    -q "[.[] | select(.conclusion != \"cancelled\" and (.status == \"completed\" or (\"${1:-}\" == \"\" and .status == \"in_progress\")))]
+      | if length == 0 then empty else \"\(.[0].databaseId) \(.[0].conclusion | if . == \"\" then \"-\" else . end) \(.[0].headSha) \([.[1:][] | select(.conclusion == \"success\") | .headSha][0] // \"\")\" end" 2>/dev/null
+}
+
+# corsa_main_dopo: esito 0 se su main una corsa gira o aspetta. Allora una
+# finita non si rilancia: entrerebbe nella stessa fila e toglierebbe quella in
+# attesa, cioè la prova del main di adesso.
+corsa_main_dopo() {
+  local n
+  n=$(gh run list --workflow ci.yml --branch main --event push --limit 10 --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null)
+  [ "${n:-0}" -gt 0 ]
+}
+
 # Il primo rigo dei commit di foto che il robot delle baseline mette sulle PR.
 FOTO_ROBOT='^test(banco): baseline dal runner'
 
