@@ -850,7 +850,7 @@ Dal prototipo: `PLAN-ui/src/docx-view.js` (dxFit, dxZoom*, dxTone, docxMode), `d
 Casi limite: zoom al minimo e al massimo; riquadro strettissimo (sotto la larghezza minima della pagina: si scorre); cambio di modo durante un salvataggio; due riquadri in modi diversi sullo stesso documento (il modo è del riquadro); moto ridotto; `appearance.content-look` = `file` (la carta si apre bianca, l'interruttore spento); un riquadro salvato in un modo che l'editor di oggi chiamava allo stesso modo (lo ritrova); il commutatore delle modalità ancora nella banda (T11 di piano/cornice-finestra non ancora unito: i modi funzionano lo stesso, senza descrizioni).
 Fatto quando: test di `suggerimenti.ts` (le cinque situazioni nell'ordine giusto, `null` senza fuoco, la fonte chiusa allo smontaggio, nessun avviso a ogni tasto); test dei modi, dello zoom e della carta adattata (`zoom:open` apre il riquadro all'àncora, il clic chiede l'aspetto alla shell, la classe `look-*` ridipinge, `paperFit` offre gli adattamenti solo in Pagina, Lettura spegne la sostituzione); `npx vitest run bench/motion.test.ts` verde; `npm run bench:conformita -- --prototipo=documenti --only=viste` verde in chiaro e in scuro. Nessuna scrittura su disco: modo e zoom stanno nel riquadro, in memoria.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #853
 
 ## T29 · I pannelli: Revisioni, Commenti, Proprietà
 
