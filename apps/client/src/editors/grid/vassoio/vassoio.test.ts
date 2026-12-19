@@ -320,16 +320,54 @@ describe("il vassoio montato", () => {
     expect(tray.element.hidden).toBe(true);
   });
 
-  it("il pennello prende i formati della selezione d'origine alla prossima selezione", () => {
+  it("il pennello accende quello del motore, ne mostra lo stato e ridà il fuoco alla griglia", () => {
+    let on = false;
+    let focused = 0;
+    Object.assign(f.engine, { startPaint: () => (on = !on), painting: () => on, focus: () => focused++ });
     tray = mountTray(f.engine);
     button("paint").click();
+    tray.refresh();
     expect(button("paint").getAttribute("aria-pressed")).toBe("true");
+    expect(focused).toBe(1);
+    // Posato o spento dal motore, la voce lo segue.
+    on = false;
     tray.refresh();
-    expect(f.calls.some(([id]) => id === "fub.pasteFrom")).toBe(false);
-    f.refs = { sheet: "Foglio1", range: "D4:E5", active: "D4" };
-    tray.refresh();
-    expect(f.calls).toContainEqual(["fub.pasteFrom", { source: "B2", what: "formats" }]);
     expect(button("paint").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("lo zoom apre il riquadro, che con la voce segue lo zoom del motore; chiuso il vassoio si chiude", () => {
+    let zoom = 100;
+    const asked: unknown[] = [];
+    Object.assign(f.engine, {
+      zoomPercent: () => zoom,
+      previewZoom: () => {},
+      commitZoom: () => {},
+      zoomTo: (percent: number) => asked.push(percent),
+      zoom100: () => asked.push("100"),
+      zoomSelection: () => asked.push("sel"),
+    });
+    tray = mountTray(f.engine);
+    expect(button("zoom").textContent).toBe("100%");
+    button("zoom").click();
+    const box = officePopNow()!;
+    expect(box.querySelector('[data-zto="100"]')!.hasAttribute("data-on")).toBe(true);
+    zoom = 150;
+    tray.refresh();
+    expect(button("zoom").textContent).toBe("150%");
+    expect(box.querySelector('[data-zto="150"]')!.hasAttribute("data-on")).toBe(true);
+    box.querySelector<HTMLElement>('[data-zx="sel"]')!.click();
+    tray.element.querySelector<HTMLElement>('.of-tab[data-sec="view"]')!.click();
+    button("v-zsel").click();
+    expect(asked).toEqual(["sel", "sel"]);
+    tray.destroy();
+    tray = null;
+    expect(box.isConnected).toBe(false);
+  });
+
+  it("Trova apre la finestra se il motore non sa servire la riga", () => {
+    tray = mountTray(f.engine);
+    button("find").click();
+    expect(f.dialogs).toEqual([["find", {}]]);
   });
 
   it("Ctrl Z e Ctrl Y col fuoco nel vassoio annullano e ripetono la cartella", () => {

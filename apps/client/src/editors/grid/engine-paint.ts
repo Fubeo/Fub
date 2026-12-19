@@ -38,7 +38,7 @@ export const paintMethods = {
   _rebuildLayout(this: GridEngine): void {
     const sheet = this._sheet();
     const view = this._sheetView();
-    const zoom = view.zoom / 100;
+    const zoom = this.zoomPercent() / 100;
     // Una misura tirata vale subito, finché il provider non risponde.
     const previews = this._sizePreviews.filter((preview) => preview.sheet === sheet.id);
     this._rows = axisLayout(previewSizes(sheet.rows, "height", previews.filter((preview) => preview.axis === "row")), this._measures.rowHeight, "height", zoom);

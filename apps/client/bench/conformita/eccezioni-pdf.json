@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "pezzo": "zoom.etichetta",
+    "proprieta": "opacity",
+    "motivo": "Il prototipo schiarisce le tacche dello zoom con opacity: 0.8: sul foglio chiaro il grigio a 10px scende a 3,96:1, sotto il 4,5:1 del banco dell'accessibilità. Le tacche restano `--muted` pieno.",
+    "riferimento": "pdf.css 46 (`.pdv-zl`), skin/pdf.css"
+  }
+]

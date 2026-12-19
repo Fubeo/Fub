@@ -26,6 +26,7 @@ import {
   type OfficeControlSpec,
   type OfficeItemSpec,
   type OfficeListEntry,
+  type OfficeZoomBoxHandle,
 } from "../../../kit/office-bar";
 import type { Lifetime } from "../../../ui/lifetime";
 import type { MenuItem } from "../../../ui/menu";
@@ -41,6 +42,7 @@ import { functionsPop } from "./pop-funzioni";
 import { symbolsPop } from "./pop-simboli";
 import { tableStylesPop } from "./pop-stili";
 import { t, type TrayKey } from "./strings";
+import { openGridZoom, type ZoomEngine } from "./zoom";
 
 /** Ciò che le voci chiedono a chi monta il vassoio. */
 export interface TrayContext {
@@ -57,6 +59,13 @@ export interface TrayContext {
    * comando che legge.
    */
   give(id: string, params?: string): boolean;
+  /** Apre la riga Trova (`trova.ts`), se il motore la sa servire. */
+  readonly find?: (replace: boolean) => void;
+}
+
+/** Il motore ha lo zoom con l'anteprima (`engine-zoom.ts`): la griglia sì, quelli finti non sempre. */
+function zooms(engine: RibbonEngine): engine is RibbonEngine & ZoomEngine {
+  return Boolean(engine.zoomPercent && engine.previewZoom && engine.commitZoom && engine.zoomTo && engine.zoom100 && engine.zoomSelection);
 }
 
 type Params = Readonly<Record<string, unknown>>;
@@ -352,21 +361,9 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     },
   });
 
-  // ── Copia formato ─────────────────────────────────────────────────────
-  // Il pennello si arma sulla selezione di adesso; la prossima selezione
-  // diversa sullo stesso foglio ne prende i formati (`fub.pasteFrom`) e il
-  // pennello si scarica. Su un altro foglio si scarica senza dipingere: il
-  // comando vuole l'id del foglio d'origine, che il vassoio non conosce
-  // ancora (T47 porta il pennello intero).
-  let armed: { readonly sheet: string; readonly range: string; readonly active: string } | null = null;
-  const painting = (): void => {
-    if (!armed || !engine.selectionRefs) return;
-    const now = engine.selectionRefs();
-    if (now.sheet === armed.sheet && now.range === armed.range && now.active === armed.active) return;
-    const source = armed;
-    armed = null;
-    if (now.sheet === source.sheet) give("fub.pasteFrom", { source: source.range, what: "formats" });
-  };
+  // Il riquadro dello zoom aperto: segue lo zoom che cambia per altre strade
+  // (la molla, Ctrl e la rotella) finché si vede.
+  let zoomBox: OfficeZoomBoxHandle | null = null;
 
   const freezeMenu = (view: RibbonView): readonly Entry[] => {
     const frozen = view.sheet.frozen_rows > 0 || view.sheet.frozen_columns > 0;
@@ -564,11 +561,14 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       name: t("paint"),
       icon: "painter",
       pri: 4,
-      when: () => served("fub.pasteFrom") && engine.selectionRefs !== undefined,
+      when: () => served("fub.pasteFrom") && engine.startPaint !== undefined,
       off: off("fub.pasteFrom"),
-      on: () => armed !== null,
+      // Il pennello è del motore (`engine-pennello.ts`): prende il formato
+      // della cella attiva e lo posa sulla prossima selezione.
+      on: () => engine.painting?.() === true,
       run: () => {
-        armed = armed ? null : (engine.selectionRefs?.() ?? null);
+        engine.startPaint?.();
+        engine.focus();
       },
     },
   ];
@@ -649,10 +649,19 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     toggle({ id: "v-grid", name: t("v-grid"), text: t("v-grid"), icon: "gridlines", pri: 7 }, "view.gridlines", (current) => current.sheet.gridlines),
     toggle({ id: "v-heads", name: t("v-heads"), text: t("v-heads"), icon: "heads", pri: 6 }, "view.headings", (current) => current.sheet.headings),
     "|",
-    command({ id: "v-zsel", name: t("v-zsel"), text: t("v-zsel"), icon: "fit", pri: 5 }, "view.zoomToSelection", () => {
-      const { width, height } = ctx.view().viewport;
-      return { viewWidth: width, viewHeight: height };
-    }),
+    {
+      id: "v-zsel",
+      name: t("v-zsel"),
+      text: t("v-zsel"),
+      icon: "fit",
+      pri: 5,
+      when: () => served("view.zoomToSelection") && engine.zoomSelection !== undefined,
+      off: off("view.zoomToSelection"),
+      run: () => {
+        engine.zoomSelection?.();
+        engine.focus();
+      },
+    },
   ];
 
   const table: readonly Item[] = [
@@ -677,10 +686,11 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
   return {
     label: t("label"),
     // Lo stato di ogni voce si legge qui, una volta per aggiornamento: lo
-    // stato dei comandi, la vista, e il pennello che aspetta la selezione.
+    // stato dei comandi e la vista.
     state: () => {
       readStates();
-      painting();
+      if (zoomBox?.element.isConnected) zoomBox.sync();
+      else zoomBox = null;
       unwatch();
       return ctx.view();
     },
@@ -706,24 +716,23 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
         key: "Ctrl F",
         icon: "search",
         when: has("edit.find", "edit.replace"),
-        menu: () =>
-          menuItems([
-            { label: t("find.find"), id: "edit.find", dialog: "find" },
-            { label: t("find.replace"), id: "edit.replace", dialog: "find", params: { replace: true } },
-          ]),
+        // La riga Trova sopra la griglia; dove non c'è, la finestra.
+        run: () => {
+          if (ctx.find) ctx.find(false);
+          else engine.openDialog("find");
+        },
       },
       {
         id: "zoom",
         name: t("zoom"),
         label: true,
         cls: "of-zb",
-        when: has("view.zoom", "view.zoom100"),
-        val: (current) => `${Math.round(current.sheet.zoom)}%`,
-        menu: () =>
-          menuItems([
-            { label: t("zoom.dialog"), id: "view.zoom", dialog: "zoom" },
-            { label: t("zoom.100"), id: "view.zoom100" },
-          ]),
+        when: () => served("view.zoom") && zooms(engine),
+        off: off("view.zoom"),
+        val: (current) => `${Math.round(engine.zoomPercent?.() ?? current.sheet.zoom)}%`,
+        open: (anchor) => {
+          if (zooms(engine)) zoomBox = openGridZoom(anchor, engine, ctx.life);
+        },
       },
     ],
   };

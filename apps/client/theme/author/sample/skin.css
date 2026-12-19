@@ -14814,6 +14814,14 @@ textarea.of-in {
   font: 13px var(--font-ui);
 }
 
+/* Il cursore dice dov'è il fuoco: il campo è la riga stessa, come nel filtro
+   dei riquadri. */
+.of-fi:focus-visible {
+  outline: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+
 .of-fi::placeholder {
   color: var(--muted);
   opacity: 0.8;
@@ -14829,6 +14837,14 @@ textarea.of-in {
 
 .of-fn[data-none] {
   color: var(--danger);
+}
+
+.of-fr .gb:disabled {
+  opacity: 0.36;
+}
+
+.of-fr .gsep {
+  margin: 0 3px;
 }
 
 .of-fr2 {
@@ -16338,6 +16354,7 @@ textarea.of-in {
 
 .xl-gt {
   gap: 2px;
+  background: var(--carta);
 }
 
 .xl-gt i {
@@ -29680,21 +29697,17 @@ button.draw-banda-b:hover {
   text-align: center;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
   transition:
     color var(--duration-state, 90ms) var(--ease),
-    background var(--duration-state, 90ms) var(--ease),
-    opacity var(--duration-state, 90ms) var(--ease);
+    background var(--duration-state, 90ms) var(--ease);
 }
 .pdv-zl:hover {
   background: var(--overlay-hover);
   color: var(--text);
-  opacity: 1;
 }
 .pdv-zl[data-on] {
   color: var(--accent);
   font-weight: 600;
-  opacity: 1;
 }
 @container pdvw (max-width: 600px) {
   .pdv-hits {
