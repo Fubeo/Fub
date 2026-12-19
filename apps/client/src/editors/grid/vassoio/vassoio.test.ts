@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCellStyle, GridCommandState, GridSheetView, GridTable } from "../../../host/contract";
-import type { OfficeControlSpec, OfficeItemSpec } from "../../../kit/office-bar";
+import { officePopNow, officePopOff, type OfficeControlSpec, type OfficeItemSpec } from "../../../kit/office-bar";
 import { openLifetime } from "../../../ui/lifetime";
 import { closeContextMenu, type MenuItem } from "../../../ui/menu";
 import { OWN_DIALOGS } from "../palette/commands";
@@ -122,7 +122,13 @@ function fake(): Fake {
       state.dialogs.push([id, JSON.parse(params)]);
       return true;
     },
-    query: async () => null,
+    // Le letture dei riquadri: un commento con il filo, una funzione.
+    query: async (id) =>
+      id === "cell.get"
+        ? JSON.stringify({ cell: "F6", text: "", comment: { author: "Anna", text: "Base", replies: [], threaded: true } })
+        : id === "formulas.functions"
+          ? JSON.stringify([{ name: "SUM", category: "MathTrig", description: "" }])
+          : null,
     writeFormula: () => true,
     focus: () => {},
   };
@@ -165,6 +171,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  officePopOff();
   tray?.destroy();
   tray = null;
   closeContextMenu();
@@ -191,6 +198,9 @@ describe("le voci del vassoio", () => {
     const view = readView(f.engine);
     for (const item of all) {
       const allowed = TSV.get(item.id)!;
+      // Le voci della sezione Tabella si vedono soltanto dentro una tabella.
+      f.tables = item.id.startsWith("t-") ? [TABLE] : [];
+      f.focus = item.id.startsWith("t-") ? { row: 1, column: 1 } : { row: 5, column: 5 };
       const given = (): string[] => [
         ...f.calls.map(([id]) => id),
         ...f.dialogs.map(([dialog]) => DIALOG_COMMAND.get(dialog) ?? `finestra ${dialog}`),
@@ -199,8 +209,23 @@ describe("le voci del vassoio", () => {
       f.dialogs = [];
       if (item.menu) {
         for (const leaf of await leaves(item.menu(view))) leaf.run?.();
-      } else if (item.run && !item.open) {
-        item.run(document.createElement("button"));
+      } else if (item.open || item.run) {
+        // Un riquadro (`pop-*.ts`): ogni suo pulsante, uno per apertura.
+        for (let at = 0; at < 80; at++) {
+          officePopOff();
+          const anchor = document.createElement("button");
+          document.body.append(anchor);
+          if (item.open) item.open(anchor);
+          else item.run!(anchor);
+          await new Promise((done) => setTimeout(done, 0));
+          const pop = officePopNow();
+          const buttons = pop ? [...pop.querySelectorAll<HTMLElement>("button")] : [];
+          if (at >= buttons.length) break;
+          const area = pop!.querySelector("textarea");
+          if (area) area.value = "Risposta";
+          buttons[at]!.click();
+          await new Promise((done) => setTimeout(done, 0));
+        }
       }
       for (const id of given()) expect(allowed, `${item.id} → ${id}`).toContain(id);
     }
@@ -252,6 +277,19 @@ describe("il vassoio montato", () => {
     f.commands = f.commands.filter((state) => state.id !== "home.strikethrough");
     tray = mountTray(f.engine);
     expect(button("s").hasAttribute("data-gone")).toBe(true);
+  });
+
+  it("un riquadro aperto resta col fuoco sulla stessa cella e si chiude se la cella cambia", async () => {
+    tray = mountTray(f.engine);
+    button("cond").click();
+    await new Promise((done) => setTimeout(done, 0));
+    const pop = officePopNow();
+    expect(pop?.querySelector(".xl-gb")).not.toBeNull();
+    tray.refresh();
+    expect(officePopNow()).toBe(pop);
+    f.focus = { row: 6, column: 5 };
+    tray.refresh();
+    expect(officePopNow()).toBeNull();
   });
 
   it("la sezione Tabella compare con la cella in una tabella e sparisce fuori", () => {

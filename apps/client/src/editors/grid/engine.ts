@@ -21,7 +21,7 @@ import type { Theme } from "../../theme/theme";
 import type { PdfEngineLoader } from "../media/pdf-engine";
 import type { Spring } from "../../moto/spring";
 import { t, onLanguage, resolvedLanguage } from "../../i18n/strings";
-import { textButton, type TabsHandle } from "../../kit";
+import { textButton } from "../../kit";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { createTextEngine, type TextEngine } from "../text/engine";
 import { createFormulaProfile } from "../text/profiles/formula";
@@ -99,6 +99,7 @@ import { marksMethods, type MarksMethods } from "./engine-marks";
 import { editingMethods, type EditingMethods } from "./engine-editing";
 import { clipboardMethods, type ClipboardMethods } from "./engine-clipboard";
 import { pointerMethods, type PointerMethods } from "./engine-pointer";
+import type { FooterController } from "./piede";
 export {
   GRID_WINDOW_ROWS,
   GRID_WINDOW_COLUMNS,
@@ -234,7 +235,9 @@ export class GridEngine {
   /// L'ultima frase di un gesto rifiutato o di un guasto, sotto gli avvisi.
   _bytesMessage: string | null = null;
   _decimal: "." | "," = decimalSeparator(resolvedLanguage());
-  _sheetTabs: { readonly handle: TabsHandle; readonly names: string; readonly lifetime: Lifetime } | null = null;
+  /// Il piede del foglio (`piede.ts`): i fogli che mostra e la cartella
+  /// (`_bytesEpoch`) di cui ha letto i colori delle linguette.
+  _sheetTabs: { readonly footer: FooterController; names: string; colorsEpoch: number; readonly lifetime: Lifetime } | null = null;
   _sheetIndex = 0;
   _viewportLoad: Promise<void> | null = null;
   _viewportLoadQueued = false;
@@ -515,7 +518,7 @@ export class GridEngine {
       this._nameBox.relabel();
       this._decimal = decimalSeparator(resolvedLanguage());
       this._showNotice();
-      this._sheetBar.querySelector(".kit-tabs")?.setAttribute("aria-label", t("grid.workbook.sheets"));
+      this._sheetTabs?.footer.relabel();
       if (!this._editing) this._syncFormulaBar();
       this._render();
     });
@@ -816,6 +819,7 @@ export class GridEngine {
     const locked = !readOnly && this._workbook ? Boolean(this._workbookCell(this._active())?.bytes?.lock) : false;
     this._formulaEditor.setReadOnly(readOnly || locked);
     this._cellEngine?.setReadOnly(readOnly);
+    this._sheetTabs?.footer.setReadOnly(readOnly);
     this._root.dataset.readOnly = String(readOnly);
     this._viewport.setAttribute("aria-readonly", String(readOnly));
     if (readOnly) this._finishEditing(false, "input");
@@ -1031,9 +1035,9 @@ export class GridEngine {
     if (this._destroyed || !this._workbook) return null;
     const element = document.elementFromPoint(x, y);
     if (!element || !this._root.contains(element)) return null;
-    const tab = this._sheetBar.contains(element) ? element.closest<HTMLElement>("[data-tab]") : null;
+    const tab = this._sheetBar.contains(element) ? element.closest<HTMLElement>(".xl-st[data-sheet-id]") : null;
     if (tab) {
-      const index = this._workbook.sheets.findIndex((sheet) => sheet.id === tab.dataset.tab);
+      const index = this._workbook.sheets.findIndex((sheet) => sheet.id === tab.dataset.sheetId);
       if (index < 0) return null;
       this._showSheetAt(index);
       return "sheet";

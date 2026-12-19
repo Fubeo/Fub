@@ -127,13 +127,13 @@ describe("le forme dal tratto, nel Completo", () => {
     expect(banco.editor.engine.text).toMatch(/<line id="o[a-z0-9]{8}" x1="100" y1="100" x2="300" y2="200" stroke="#000000" stroke-width="4"/);
   });
 
-  it("un tratto piccolo, o che non somiglia a una forma, resta inchiostro e si continua a disegnare", () => {
+  it("un tratto piccolo, o che non somiglia a una forma, resta inchiostro e si continua a disegnare", async () => {
     mount(PAGE);
     press(trace([[100, 100], [115, 100], [115, 110], [100, 110], [100, 100]]));
     hold(800);
     lift(100, 100);
     expect(strokes()).toHaveLength(1);
-    expect(spoken()).toBe("Tratto aggiunto. Il disegno ha 2 oggetti.");
+    await vi.waitFor(() => expect(spoken()).toBe("Tratto aggiunto. Il disegno ha 2 oggetti."));
     const zigzag = trace([[100, 300], [140, 360], [180, 300], [220, 360], [260, 300]]);
     press(zigzag);
     hold(600);

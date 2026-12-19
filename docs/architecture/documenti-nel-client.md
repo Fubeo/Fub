@@ -186,6 +186,21 @@ lavagne resta quello di prima.
   le offerte alla shell (menu, banda, pannelli, zone di F6). Smontata, la
   superficie chiude parti e tele e restituisce il prestito: il motore resta
   finché un altro riquadro mostra lo stesso documento.
+- **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`): il cursore e la scelta sono riquadri in punti
+  sopra la carta; il fuoco sta in un campo nascosto vuoto che traduce tasti
+  e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in
+  comandi del motore, e mostra in `.dx-pre` la parola che l'IME compone. Il
+  puntatore mette il cursore, sceglie a parole o paragrafi col doppio e il
+  triplo clic, trascina un passo alla volta e fa scorrere ai bordi. Gli
+  appunti scrivono testo e HTML del motore; un incolla troppo grande (16 MB di
+  testo, 96 MB d'immagine) lo dice invece di bloccare. In sola lettura e in
+  Lettura si sceglie e si copia ma non si scrive; in Lettura frecce e spazio
+  scorrono. Tab rientra nel testo; si esce come da una nota
+  (`editors/core/tab-exit.ts`): Esc concede per due secondi il Tab che porta
+  il fuoco fuori, e lo dice al lettore di schermo, o l'impostazione
+  `editor.tab-focus` lo fa uscire sempre. La copia per i lettori di schermo (`.dx-flow`) dà le righe delle
+  pagine in vista, rifatta 300 ms dopo l'ultima modifica: la lista di
+  disegno non ha titoli, elenchi o tabelle da dire. Il dito non c'è ancora.
 - **I pannelli** (parte `side`, `side/index.ts`): Revisioni, Commenti e
   Proprietà nell'ispettore. Leggono dal motore (`review.changes`,
   `review.comments`, `file.info`, comandi puri) quando una scheda si apre, e
@@ -251,6 +266,36 @@ byte per byte (il motore riscrive le parti XML): le parti che la modifica non
 tocca le rimette com'erano l'innesto dell'host alla scrittura
 (`save_package`, ADR 0255), provato in `crates/fub-format-rich/tests/`.
 
+## La miniatura
+
+Con la bandiera accesa la scheda di un documento a pacchetto (`.docx`,
+`.odt`, `.rtf`, `.doc`, `.dot`), a riposo in una nota o su una lavagna, mostra
+la prima pagina al posto della resa in continuo (`editors/documenti/thumb.ts`,
+cablata in `editors/core/cards/kinds/document.ts`). Attiva, la scheda scrive
+come sempre.
+
+- **Quando.** Solo quando la scheda si vede (un `IntersectionObserver` sul
+  contenitore che scorre, con 200 px di anticipo); una scheda che va via prima
+  non chiede niente. Il motore, il pittore e i caratteri si scaricano alla
+  prima miniatura (`thumb-host.ts`): una lavagna senza documenti non li paga.
+- **Come.** Due miniature alla volta, in un worker del motore suo, che si
+  chiude dopo 30 s senza lavoro. Il pacchetto si legge con una chiave
+  d'apertura sua, chiusa subito dopo; il documento si apre, si impagina, la
+  pagina 1 si dipinge sulla carta bianca (in tutte e due le luci, come nel
+  prototipo) larga 480 px per la densità dello schermo, e si chiude. Le
+  immagini e i caratteri che arrivano dopo ridipingono, al più per 1,5 s.
+- **La memoria.** Le ultime 32 miniature, per documento e revisione: un file
+  cambiato ne fa una nuova. Sono indirizzi `data:`, perché la scheda ferma
+  tiene la sua resa anche dopo aver chiuso la sua vita.
+- **I guasti.** Un documento che il motore o l'host non leggono è la carta
+  grigia con l'avviso (`.dx-th[data-broken]`); un guasto del worker si riprova
+  una volta da solo (un guasto fa cadere tutte le chiamate in corso). Se il
+  motore non si carica la scheda torna alla resa in continuo, e il file che
+  manca resta la scheda del file che manca.
+
+Il telefono non ha ancora la sua parte: aspetta l'interfaccia nuova del
+telefono, che il manutentore rifà.
+
 ## Le scene del banco
 
 La lettera apre due scene, `documenti-lettera` (larga) e
@@ -263,6 +308,17 @@ un'apertura fallita ferma la scena con il messaggio della superficie.
 ha revisioni e commenti. Le foto,
 il contrasto e la tastiera le provano come le altre scene, e la mappa della
 conformità dei documenti confronta la carta su `documenti-lettera`.
+Le scene di `scene/documenti/immissione.mjs` ci arrivano come una persona (un
+clic sulla carta, poi i tasti): `documenti-cursore`, `documenti-scelta` (le
+prime tre parole), `documenti-scrivi` (una riga scritta in cima) e
+`documenti-ime` (una parola in composizione); la mappa confronta il cursore e
+la scelta. Il banco della tastiera esce dal testo con Esc e Tab, come chi
+scrive.
+
+Le miniature hanno `documenti-schede` e `documenti-schede-stretta`: la nota
+`live=schede-documenti` affianca in tre colonne la lettera, il verbale e il
+preventivo rotto del corpus del banco; la scena aspetta le tre miniature (o
+l'avviso), e la mappa confronta la miniatura su `documenti-schede`.
 
 In CI il motore (`fub-docx-wasm`) si compila con cargo solo in `invarianti`,
 che lo prova (`check-docx-wasm.mjs`) e lo mette in una cache sua, con la

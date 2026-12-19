@@ -707,7 +707,6 @@ export const IT_CORNICE = {
 "grid.workbook.lock.protected": "il foglio è protetto",
 "grid.workbook.lock.sheet_shape": "il foglio ha una forma che Fub non sa ancora riscrivere",
 "grid.workbook.lock.other": "il file la blocca",
-"grid.workbook.sheets": "Fogli",
 "grid.workbook.part.slicers": "i filtri dati",
 "grid.object.kind.chart": "Grafico",
 "grid.object.kind.sparkline": "Grafico sparkline",

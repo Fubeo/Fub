@@ -146,6 +146,11 @@ output already holds the red job's error lines or the photos to look at:
 
 `custode.sh` replaces polling and the chores around CI. Each round it:
 
+- counts a PR as green only when the latest full `ci.yml` run on its head
+  finished green (`ci_intera` in `comune.sh`; `unisci.sh` checks it too): in
+  the first minutes after a push only the npm check exists. When GitHub leaves
+  a PR's check list empty (the baseline robot's pushes), it reads the checks
+  from the commit;
 - merges, through `unisci.sh`, an all-green PR whose head was read with
   `approva.sh`, also when the only commits after the read are clean merges of
   `main` (two parents, the second in `main`, the tree that `git merge-tree`

@@ -174,7 +174,8 @@ export function installInkGestures(ctx: EditorContext): void {
     // tratto e il suo disegno (profilo del 13/12, #573).
     const written = ctx.panelsAfterPaint(() => writeInk(g, stroke.split));
     if (written === null) return;
-    announce(`${t(g.tool === "highlighter" ? "draw.added.highlight" : "draw.added.stroke")}${copiesText(written.copies.length)} ${objects()}`);
+    const said = `${t(g.tool === "highlighter" ? "draw.added.highlight" : "draw.added.stroke")}${copiesText(written.copies.length)}`;
+    ctx.announceAfterPaint(() => `${said} ${objects()}`);
     if (!stroke.split) offerAfterInk(g);
   };
   ctx.finishInk = finishInk;

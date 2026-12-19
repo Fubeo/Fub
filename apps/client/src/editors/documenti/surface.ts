@@ -27,9 +27,10 @@ import type { PackageMeta } from "../../host/contract-documents";
 import type { PackageLease, PackageSessionEvent } from "../../state/document-session-package";
 import { t } from "../../i18n/strings";
 import { shownLook, type Look } from "../../theme/content-look";
-import type { DocPageList } from "./engine/client";
+import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
 import type { DocSelection } from "./engine/protocol";
 import type { DocEngine } from "./engine/shared";
+import { DX_GAP } from "./attrs";
 import { createInkPainter } from "./paint/ink";
 import { createPainter, type Painter } from "./paint/tiles";
 import {
@@ -44,8 +45,6 @@ import { dxText } from "./strings";
 
 /** I pixel CSS di un punto a zoom 1. */
 export const DX_PX = 96 / 72;
-/** Lo spazio fra una pagina e l'altra, in punti. */
-export const DX_GAP = 14;
 /** Lo zoom più piccolo e più grande. */
 export const DX_Z = { min: 0.25, max: 3 } as const;
 /** Lo zoom che la carta non supera quando segue la larghezza del riquadro. */
@@ -232,6 +231,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const pending = new Set<number>();
   const statusListeners = new Set<() => void>();
   const paneListeners = new Set<() => void>();
+  /** Il cursore dell'ultima risposta del motore per questo riquadro. */
+  let caretState: DocCaretState | null = null;
+  const paneChanged = (): void => {
+    for (const listener of [...paneListeners]) listener();
+  };
   // Chi segue il documento (i pannelli): aperto, riaperto o cambiato.
   const docListeners = new Set<(opened: boolean) => void>();
   const docChanged = (opened: boolean): void => {
@@ -306,6 +310,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     paintNear();
     readAt();
     changed();
+    paneChanged();
   };
 
   const fetchList = (page: number): void => {
@@ -435,6 +440,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   function applyMeta(meta: PackageMeta): void {
     root.dataset.fmt = meta.format;
     readonlyReason = meta.readonly;
+    parts.context.state.set({ readonly: meta.readonly !== null });
   }
 
   // Il documento visto da questo riquadro: ogni comando porta la sua selezione
@@ -444,17 +450,61 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     if (engine.docId === null) throw new Error("documenti: il documento non è ancora aperto");
     return engine.docId;
   };
-  const send = async (command: string, params?: unknown) => {
-    const { outcome, changed: edited } = await engine.cmd(selection, command, params);
-    if (edited) lease.edited(context.paneId);
-    if (outcome.selection) selection = outcome.selection;
-    return outcome;
+  /**
+   * Le pagine dopo una modifica di questo riquadro: quante sono cambiate, si
+   * rimisura tutto; altrimenti si rileggono solo quelle sporche, e la carta
+   * di prima resta a schermo finché non arrivano.
+   */
+  const afterEdit = (outcome: DocCommandOutcome): void => {
+    if (outcome.pageCount !== sizes.length) {
+      void measure().then((same) => {
+        if (!same) return;
+        repaint();
+        lay();
+      }, (error: unknown) => console.warn("documenti: le pagine non si rimisurano", error));
+      return;
+    }
+    for (const page of outcome.dirtyPages) {
+      const rec = recs[page];
+      if (rec) rec.list = null;
+    }
+    schedule();
+  };
+  // I comandi di un riquadro vanno in fila: un tasto tenuto giù manda il
+  // prossimo con la selezione che il precedente ha lasciato, non con quella
+  // di quando è partito.
+  let queue: Promise<unknown> = Promise.resolve();
+  const send = (command: string, params?: unknown): Promise<DocCommandOutcome> => {
+    const run = async (): Promise<DocCommandOutcome> => {
+      const { outcome, changed: edited } = await engine.cmd(selection, command, params);
+      if (closed) return outcome;
+      if (edited) {
+        lease.edited(context.paneId);
+        afterEdit(outcome);
+      }
+      selection = outcome.selection;
+      caretState = { caret: outcome.caret, rects: outcome.rects, selection: outcome.selection };
+      paneChanged();
+      return outcome;
+    };
+    const next = queue.then(run);
+    queue = next.catch(() => {});
+    return next;
   };
   const doc: DocumentHandle = {
     cmd: (command, params) => send(command, params),
     display: (page) => engine.client.display(whenOpen(), page),
     hit: (page, x, y) => engine.client.hit(whenOpen(), page, x, y),
-    caret: () => engine.client.caret(whenOpen()),
+    async caret() {
+      const asked = selection;
+      const state = await engine.client.caret(whenOpen(), asked);
+      // Una selezione cambiata nel frattempo vuole il suo cursore, non questo.
+      if (!closed && selection === asked) {
+        caretState = state;
+        paneChanged();
+      }
+      return state;
+    },
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
     pageCount: () => sizes.length,
     async query(command, params) {
@@ -474,8 +524,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     selection: () => selection,
     setSelection(next) {
       selection = next;
-      for (const listener of paneListeners) listener();
+      caretState = null;
+      paneChanged();
     },
+    caret: () => caretState,
+    view: () => ({ u: zoom * DX_PX, tops, heights: sizes.map((size) => size.h) }),
     scroller: scroll,
     focused: () => root.contains(document.activeElement),
     subscribe(listener) {
@@ -488,7 +541,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     doc,
     pane,
     painter,
-    layers: { content: over, marks, chrome: body },
+    layers: { content: over, marks, chrome: body, stage, ime, flow },
     shell: {
       requestMode: (id) => deps.requestMode?.(id),
       requestLook: (look) => deps.requestLook?.(look),
@@ -576,7 +629,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     },
     ownBar: true,
     focus() {
-      scroll.focus({ preventScroll: true });
+      // Il fuoco sta nell'area di testo nascosta: tastiera, IME e appunti arrivano lì.
+      ime.focus({ preventScroll: true });
     },
     history(step) {
       // Nel modo Lettura e in sola lettura non si annulla niente; senza

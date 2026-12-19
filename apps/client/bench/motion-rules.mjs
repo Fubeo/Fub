@@ -147,6 +147,18 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "il foglio e la pagina dello spazio «Esporta in PDF» cambiano colore in 200 ms quando cambia un colore della carta o dell'inchiostro, come `.px-pg *, .px-slot` del prototipo (PLAN-ui/editor.html, riga 1066)",
   }),
   Object.freeze({
+    target: /button\.gb\.of-b(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "il bottone della barra di un file cambia fondo e colore in un passo di stato, al passaggio e quando il comando si accende o si spegne, come `.gb` del simulatore (fub-simulatore.html, riga 862)",
+  }),
+  Object.freeze({
+    target: /button\.of-opt(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "la voce di un riquadro del vassoio prende il velo del passaggio in un passo di stato, come `.of-opt` del simulatore (fub-simulatore.html, riga 2939)",
+  }),
+  Object.freeze({
     target: /button\.mtab(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color", "color"]),
     motivo:
@@ -169,6 +181,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
     properties: Object.freeze(["color"]),
     motivo:
       "il titolo di una sezione che si piega cambia colore in un passo di stato, come `.sec.fold` del simulatore (fub-simulatore.html, riga 429)",
+  }),
+  Object.freeze({
+    target: /button\.xl-st(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["color"]),
+    motivo:
+      "la linguetta del piede del foglio cambia colore in un passo di stato quando la si sceglie, come `.xl-st` del simulatore (fub-simulatore.html, riga 3330)",
   }),
   Object.freeze({
     target: /^#brand-menu$/,

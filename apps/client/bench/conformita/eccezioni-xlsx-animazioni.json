@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "pezzo": "piede.cambio-foglio.ombra",
+    "proprieta": "da.geometria.x",
+    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "motivo": "L'ombra parte dalla linguetta lasciata, larga quanto il nome del foglio: nel simulatore «Preventivo» → «Prestiti», nella cartella delle scene del banco «Conti» → «Note». Arrivo, durata e curva sono quelli del prototipo; cambia solo il punto di partenza, che segue i nomi.",
+    "riferimento": "bench/fake-ipc-griglia.ts (i fogli della cartella del banco), editors/grid/piede.ts"
+  },
+  {
+    "pezzo": "piede.cambio-foglio.ombra",
+    "proprieta": "da.geometria.larghezza",
+    "stati": ["chiaro-1280/pieno", "scuro-1280/pieno"],
+    "motivo": "L'ombra parte dalla linguetta lasciata, larga quanto il nome del foglio: nel simulatore «Preventivo» → «Prestiti», nella cartella delle scene del banco «Conti» → «Note». Arrivo, durata e curva sono quelli del prototipo; cambia solo il punto di partenza, che segue i nomi.",
+    "riferimento": "bench/fake-ipc-griglia.ts (i fogli della cartella del banco), editors/grid/piede.ts"
+  }
+]

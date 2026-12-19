@@ -144,6 +144,9 @@
   box-shadow: 0 -1px 0 var(--border);
   position: relative;
   z-index: 2;
+  /* L'interlinea di `.xl` del prototipo (`font: 13px/1.3`): qui `.xl` non
+     c'è, e il piede la porta da sé alle linguette e alle somme. */
+  line-height: 1.3;
 }
 
 .xl-sheets {
@@ -211,6 +214,16 @@
 .xl-dot[style] {
   background: var(--c);
   box-shadow: none;
+}
+
+/* Di notte l'inchiostro della linguetta si schiarisce (`ofNight`, come
+   `xlInk` del prototipo): `piede.ts` lo scrive in `--cn`. */
+:root[data-theme="dark"] .xl-dot[style] {
+  background: var(--cn, var(--c));
+}
+
+.xl-st.editing {
+  padding: 0 3px 0 9px;
 }
 
 .xl-st input {

@@ -80,6 +80,22 @@ const EMBED_JUMP_NOTE = [
   ...embedJumpProse(49, 24),
 ].join("\n");
 
+/// Le miniature dei documenti (T23, `?documenti=wordcraft`): tre documenti del
+/// corpus del banco (`fake-ipc-banco-documenti.ts`, che li serve con
+/// `?documento=`), uno rotto, ciascuno nella sua scheda.
+export const DOCUMENT_THUMBS = ["Lettera di prestito.docx", "Verbale di consegna.odt", "Preventivo allestimento.docx"].map((name) => `Documenti/${name}`);
+// Affiancati in tre colonne, perché si vedano tutti e tre nella finestra.
+const DOCUMENT_THUMBS_NOTE = [
+  "# I documenti della mostra",
+  "",
+  "La lettera, il verbale e il preventivo che non si apre:",
+  "",
+  "> [!columns]",
+  ...DOCUMENT_THUMBS.flatMap((path, i) => [...(i > 0 ? [">"] : []), "> > [!column]", `> > ![[${path}]]`]),
+  "",
+  "Da rimandare al prestatore entro venerdì.",
+].join("\n");
+
 /// La scheda di documento (T44): il verbale in ODT del banco, con la
 /// proiezione vera di `fub-format-rich` (`tests/ts_bench.rs`), incorporato da
 /// solo nel paragrafo; e un documento lungo, di cento pagine, che la scheda
@@ -1076,6 +1092,11 @@ export const LIVE_CASES: Readonly<Record<string, LiveCase>> = {
     text: DOCUMENT_CARD_NOTE,
     cursor: null,
     files: { [DOCUMENT_CARD_FILE]: RICH_BENCH.odt, [DOCUMENT_CARD_LONG]: longDocument(100) },
+  },
+  "schede-documenti": {
+    text: DOCUMENT_THUMBS_NOTE,
+    cursor: null,
+    files: Object.fromEntries(DOCUMENT_THUMBS.map((path) => [path, ""])),
   },
   "schede-misura": { text: LIVE_CARDS_SIZE_NOTE, cursor: null },
   // La scheda di disegno (T46): il banco accende la feature `draw` perché fra

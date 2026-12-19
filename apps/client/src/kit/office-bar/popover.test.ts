@@ -112,7 +112,10 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     const a = anchor();
     const run = vi.fn();
     const p = officeList(a, [{ h: "Titoli" }, { t: "Normale", check: true }, "-", { t: "Titolo 1", d: "16 pt", hint: "Ctrl 1", run }])!;
-    expect(p.getAttribute("role")).toBe("listbox");
+    // Il riquadro resta una finestra: la `listbox` sola, in fondo all'app,
+    // starebbe fuori da ogni regione della pagina.
+    expect(p.getAttribute("role")).toBe("dialog");
+    expect(p.querySelectorAll('[role="listbox"] [role="option"]')).toHaveLength(2);
     expect(p.querySelector(".of-lh")?.textContent).toBe("Titoli");
     expect(p.querySelector("hr")).not.toBeNull();
     const opts = [...p.querySelectorAll<HTMLElement>(".of-opt")];

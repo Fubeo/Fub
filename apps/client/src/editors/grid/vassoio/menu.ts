@@ -12,11 +12,13 @@
 // che leggono.
 import { MENU_RULE, type SurfaceMenuEntry, type SurfaceMenuItem } from "../../core/editor-menu";
 import type { GridCommandState } from "../../../host/contract";
-import { commandUnavailable, OWN_DIALOGS } from "../palette/commands";
+import { commandUnavailable } from "../palette/commands";
 import type { GridMenuTarget } from "../ribbon/context";
 import { contextEntries } from "../ribbon/context";
 import { t as ribbonT, type RibbonKey } from "../ribbon/strings";
 import type { MenuEntry } from "../ribbon/tabs/base";
+import { commentPop } from "./pop-commento";
+import { openTrayPop } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { plural, t } from "./strings-menu";
 
@@ -130,7 +132,10 @@ export function trayContextMenu(ctx: TrayContext, target: GridMenuTarget): Surfa
             label: t(commented ? "comment.open" : "comment.new"),
             icon: "comment",
             chord: "Shift-F2",
-            run: () => openComment(ctx),
+            run: () => {
+              // Il riquadro si apre accanto alla cella: il nastro è l'ancora di riserva.
+              if (!ctx.life.closed) openTrayPop(ctx, commentPop, engine.ribbonHost());
+            },
           },
         ],
         [
@@ -143,14 +148,6 @@ export function trayContextMenu(ctx: TrayContext, target: GridMenuTarget): Surfa
     default:
       return ribbonItems(contextEntries(target, ctx.view()), states, why, ctx);
   }
-}
-
-/** Il commento della cella attiva: la sua finestra, come il vassoio. */
-function openComment(ctx: TrayContext): void {
-  if (ctx.life.closed) return;
-  const own = OWN_DIALOGS["review.newComment"];
-  if (typeof own === "string") ctx.engine.openDialog(own, "{}");
-  else ctx.give("review.newComment", "{}");
 }
 
 /**

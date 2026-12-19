@@ -2,9 +2,10 @@
 //
 // Il menu del tasto destro del foglio col vassoio: voci, ordine e separatori
 // di `xlCtx`, il testo col numero, la voce spenta col perché, la sola lettura.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCellStyle, GridCommandState } from "../../../host/contract";
+import { officePopNow, officePopOff } from "../../../kit/office-bar";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { RibbonEngine } from "../ribbon/ribbon";
 import { readView } from "../vista";
@@ -40,7 +41,12 @@ function fake(): Fake {
     commandable: true,
     commented: false,
   };
+  const host = document.body.appendChild(document.createElement("div"));
+  const comment = { author: "Anna", text: "Nota", replies: [], threaded: false };
   const engine = {
+    ribbonHost: () => host,
+    focus: () => {},
+    query: async () => JSON.stringify({ cell: "B2", text: "12", comment }),
     commands: () => state.commands,
     commandable: () => state.commandable,
     writable: () => state.writable,
@@ -129,7 +135,7 @@ describe("il menu del foglio col vassoio", () => {
     expect(item("row", "home.insertRows").label).toBe(t("row.insert.one"));
   });
 
-  it("una voce dà il suo comando, il commento apre la sua finestra", () => {
+  it("una voce dà il suo comando, il commento apre il suo riquadro accanto alla cella", async () => {
     item("cell", "data.sortAscending").run?.();
     expect(f.calls).toEqual([["data.sortAscending", {}]]);
     expect(item("cell", "review.newComment").label).toBe(t("comment.new"));
@@ -137,7 +143,9 @@ describe("il menu del foglio col vassoio", () => {
     const open = item("cell", "review.newComment");
     expect(open.label).toBe(t("comment.open"));
     open.run?.();
-    expect(f.dialogs).toHaveLength(1);
+    await vi.waitFor(() => expect(officePopNow()?.querySelector("q")?.textContent).toBe("B2 · 12"));
+    expect(f.dialogs).toEqual([]);
+    officePopOff();
   });
 
   it("una voce spenta resta e dice il perché, una non servita non c'è", () => {
