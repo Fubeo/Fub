@@ -47,6 +47,26 @@ mie_pr() { (cd "$FUB_REPO" && gh pr list --author @me --json number -q length); 
 # La pausa del lavoro nuovo (pausa.sh): stampa il motivo, se c'è.
 in_pausa() { [ -f "$FUB_STATO/pausa" ] && cat "$FUB_STATO/pausa"; }
 
+# processo_vivo <nome>: il pid di <nome>.sh, quello del suo file .pid, se gira
+# davvero (un pid riusato da un altro programma non conta).
+processo_vivo() {
+  local p; p=$(cat "$FUB_STATO/$1.pid" 2>/dev/null)
+  [ -n "$p" ] && { tr '\0' '\n' < "/proc/$p/cmdline"; } 2>/dev/null | grep -q "$1\.sh\$" && echo "$p"
+}
+
+# Il custode spento apposta (fub custode ferma): stampa il motivo, se è così.
+# Finché c'è questo segno nessuno lo riaccende da solo, nemmeno l'inizio di
+# una sessione: solo `fub custode`.
+custode_fermato() { [ -f "$FUB_STATO/custode-fermo" ] && cat "$FUB_STATO/custode-fermo"; }
+
+# Accende il custode staccato dalla shell dello strumento, che altrimenti lo
+# porta con sé, e con lui l'avviso del lavoro fermo (stallo.sh).
+accendi_custode() {
+  setsid nohup "$FUB_DIR/custode.sh" > "$FUB_LOG/custode.out" 2>&1 < /dev/null &
+  "$FUB_DIR/stallo.sh" --avvia
+  sleep 1
+}
+
 # Il login GitHub di chi lavora, letto una volta sola.
 gh_utente() {
   local io; io=$(cat "$FUB_STATO/gh-utente" 2>/dev/null)

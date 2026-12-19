@@ -577,6 +577,7 @@ def calcola(giorni):
     q["main"] = leggi("main", da - 6 * 86400)
     q["qualita"] = sorted(leggi("qualita", da), key=lambda x: x["t"])
     q["sveglie"] = leggi("sveglia", da)
+    q["stalli"] = leggi("stallo", da)
     # La tendenza della notte guarda anche le notti prima del periodo.
     q["notte"] = sorted(leggi("notte", da - 13 * 86400), key=lambda x: x["t"])
     q["eventi"] = righe_datate(os.path.join(STATO, "eventi.log"), da)
@@ -1269,6 +1270,8 @@ def rapporto(giorni):
                  f"{v['cache_scrittura'] / 1e6:.1f} M, uscita {v['uscita'] / 1e6:.2f} M.")
     sv = Counter(x.get("motivo", "?") for x in q["sveglie"])
     r.append(f"- Risvegli: {sum(sv.values())}" + (" (" + ", ".join(f"{k} {n}" for k, n in sv.items()) + ")" if sv else "") + ".")
+    if q["stalli"]:
+        r.append(f"- Lavoro fermo senza pausa (avviso di stallo.sh): {len(q['stalli'])} volte.")
     r += contesto.sezione(T, q["da"])
 
     r += ["", "## Dove intervenire", ""]

@@ -263,7 +263,7 @@ Tutti i comandi girano da `apps/client/`; gli script sorgente sono in
 
 | Comando | Che cosa misura |
 |---|---|
-| `npm run bench:verify` | le scene del banco visivo contro le baseline Linux (`-- --light=dark\|light`: una luce) |
+| `npm run bench:verify` | le scene del banco visivo contro le baseline Linux (`-- --light=dark\|light`: una luce; `-- --aree=foglio,nota`: [alcune aree](visual-bench.md), come gli altri banchi del browser) |
 | `npm run bench:update` | rigenera le baseline (solo dal runner Linux) |
 | `npm run bench:a11y` | accessibilità della pagina resa (`-- --scene=a,b` per alcune scene, `-- --light=dark` per una luce, `-- --parte=1/2` per una scena ogni due, come la CI) |
 | `npm run bench:motion` | le coreografie del moto dello Scrittoio |
@@ -339,7 +339,7 @@ appena qualcuno inserisce un item nel mezzo.
 - Su una PR `cosa cambia` salta ciò che il diff non può rompere (regole e motivi in `ci.yml`): un
   job saltato così è verde. Se cambiano solo client, documenti, `.claude/` e script (`nativo` falso)
   girano soltanto i test Rust che leggono quei file, e non girano Windows, varianti di feature e
-  LibreOffice: li prova `main`.
+  LibreOffice; i banchi del browser guardano solo le aree toccate ([quali](visual-bench.md)). Il resto lo prova `main`.
 - Su `main` gira una corsa alla volta, sull'ultima versione: un'unione che arriva intanto aspetta, e
   una più nuova la sostituisce (`cancelled`). Un rosso può venire da più unioni: il custode le elenca.
 - Una bozza con l'etichetta `notte` (le integrazioni lunghe) riceve anche,
@@ -403,14 +403,14 @@ luce caduta, del suo ultimo tentativo) prima di scrivere un file. Le
 regole e le prove: [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs).
 Una scena nuova senza foto fa cadere solo il banco visivo (che non lascia
 unire la PR e fa partire il bot): `bench/scene.test.ts` vuole che ogni scena
-abbia tutte le sue luci o nessuna, e l'autoprova copre anche questo caso.
+abbia le foto delle sue luci o nessuna, e l'autoprova copre anche questo caso.
 
 Nella corsa rilanciata il job `cosa cambia` decide il **riuso**: se il commit
 ha per unico genitore la testa della corsa `riuso_di`, cambia solo
 `apps/client/bench/baseline/*.png` e in quella corsa ogni job tranne il banco
 visivo era verde o saltato, con i test su Linux e Windows (o solo quelli che
 `cosa cambia` non ha saltato, in una PR pronta), gli altri job si saltano e
-contano come in quella corsa; gira soltanto il banco visivo. Il riepilogo
+contano come in quella corsa; gira soltanto il banco visivo, sulle stesse aree. Il riepilogo
 dice quali job riusa, o perché gira tutto; il cancello del rilascio no.
 
 Il banco visivo della corsa rilanciata fotografa la testa del ramo, non il

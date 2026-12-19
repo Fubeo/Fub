@@ -36,5 +36,10 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
 - **Le animazioni rimaste** quando si divide o si chiude un riquadro, si apre
   un cassetto o la linguetta scorre al suo posto: tenerle o toglierle anche
   quelle. Chiesta il 2026-12-11.
+- **Riavvio da solo della sessione dell'agente:** quando il lavoro resta fermo
+  arriva un avviso sul desktop, ma la sessione la riapre il manutentore. Le
+  strade: lasciare così; farla ripartire da sola, con il rischio di due
+  sessioni sugli stessi rami e di lavoro senza nessuno davanti. Consigliata:
+  lasciare così. Chiesta il 2026-12-19.
 - **Segnalare a WordCraft** i difetti trovati nel loro motore: vuol dire
   scrivere nel loro progetto a nome di Fub. Chiesta il 2026-12-14.

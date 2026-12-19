@@ -43,6 +43,7 @@ cd "$FUB_REPO" || exit 1
 S=$FUB_STATO; mkdir -p "$S/approvate" "$S/dipende" "$S/slegate" "$S/coda" "$S/rilanciate"; touch "$S/avvisati"
 pidf=$S/custode.pid
 if [ $prova = 0 ]; then
+  m=$(custode_fermato) && { echo "custode spento apposta: $m; fub custode lo riaccende"; exit 0; }
   if [ -f "$pidf" ] && kill -0 "$(cat "$pidf")" 2>/dev/null; then echo "custode già in giro (pid $(cat "$pidf"))"; exit 0; fi
   echo $$ > "$pidf"; trap 'rm -f "$pidf"' EXIT
 fi
@@ -175,6 +176,7 @@ giro() {
   aperte=$(jq -r '.[].number' <<<"$dati")
   mie=$(jq --arg io "$io" '[.[] | select(.author.login == $io)] | length' <<<"$dati")
   while read -r p <&3; do
+    custode_fermato > /dev/null && return 0   # spento apposta a metà giro: non si comincia un'altra PR
     # Separatore non bianco: due campi vuoti di fila non si fondono.
     IFS=$'\x1f' read -r n r sha bozza m ok att ko fine etich < <(jq -r '[.n, .r, .sha, .bozza, .m, .ok, .att, (.ko | length), .fine, (.et | join(","))] | map(tostring) | join("\u001f")' <<<"$p")
     [ "$att" -eq 0 ] && [ "$ko" -eq 0 ] && [ "$ok" -gt 0 ] && verdi="$verdi $n"
@@ -279,6 +281,7 @@ giro() {
 
   # Le PR che aspettano un'altra: le catene, poi quelle le cui attese sono
   # tutte chiuse.
+  custode_fermato > /dev/null && return 0
   git fetch -q origin 2>/dev/null
   lega_catene
   for f in "$S"/dipende/*; do
@@ -464,6 +467,7 @@ fine=$(( $(date +%s) + ${FUB_CUSTODE_MAX:-28800} ))
 primo=0
 while [ "$(date +%s)" -lt "$fine" ]; do
   giro
+  m=$(custode_fermato) && { echo "custode spento apposta: $m"; rapporto; exit 0; }
   if [ ${#avvisi[@]} -gt 0 ]; then
     [ $primo = 0 ] && primo=$(date +%s)
     [ $(( $(date +%s) - primo )) -ge "${FUB_CUSTODE_RACCOLTA:-600}" ] && { rapporto; exit 0; }
