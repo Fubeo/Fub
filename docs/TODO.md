@@ -2,8 +2,6 @@
 
 ## In coda
 
-- Disegno da 49 900 elementi, il resto del ritardo al rilascio del tratto (~100 ms a piena velocità, ~270 ms rallentato tre volte): l'indice degli oggetti rifatto dentro il rilascio, il painter, il motore della scena; dove va il tempo e la via proposta in [#840](https://github.com/Fubeo/Fub/issues/840)
-
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - T25 · Gli stati del documento
@@ -16,7 +14,6 @@
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio
 - T35 · I comandi del vassoio del foglio e il loro test di giro
-- T37 · I riquadri del vassoio del foglio
 - T38 · Il menu del tasto destro e la mini-barra del foglio col vassoio
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
 - T42 · I due modi del foglio: Modifica e Visualizzazione

@@ -26,5 +26,5 @@ export {
   type OfficeSectionSpec,
 } from "./bar";
 export { officePop, officePopNow, officePopOff, type OfficePopOptions } from "./popover";
-export { officeIcon, officeList, type OfficeListEntry, type OfficeListItem, type OfficeListOptions } from "./list";
+export { officeIcon, officeList, officeListbox, type OfficeListEntry, type OfficeListItem, type OfficeListOptions } from "./list";
 export { officeColors, type OfficeColorsOptions } from "./colors";
