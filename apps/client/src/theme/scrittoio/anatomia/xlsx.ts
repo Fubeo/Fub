@@ -24,6 +24,8 @@ export const XLSX: PartAnatomy = {
         "xl-foot",
         "xl-sheets",
         "xl-st",
+        // La linguetta mentre si rinomina sul posto.
+        "editing",
         "xl-dot",
         "xl-add",
         "xl-stats",

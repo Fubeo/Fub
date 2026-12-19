@@ -45,6 +45,9 @@ export function mountZoom(ctx: DxPartContext): Disposer {
   const scroller = ctx.pane.scroller;
   const memory: ZoomMemory = { z: 1, zs: 1, zm: "auto" };
   let box: OfficeZoomBoxHandle | null = null;
+  // La scala che si scrive qui torna come cambio delle misure della carta: non
+  // è un riquadro nuovo, e riadattarla fermerebbe la molla a metà.
+  let publishing = false;
   const fitListeners = new Set<() => void>();
 
   const paged = (): boolean => pagedMode(ctx.state.get().mode);
@@ -67,7 +70,12 @@ export function mountZoom(ctx: DxPartContext): Disposer {
     const next = scale();
     if (next !== ctx.state.get().zoom) {
       const mid = scroller.scrollHeight ? (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight : 0;
-      ctx.state.set({ zoom: next });
+      publishing = true;
+      try {
+        ctx.state.set({ zoom: next });
+      } finally {
+        publishing = false;
+      }
       scroller.scrollTop = mid * scroller.scrollHeight - scroller.clientHeight / 2;
     }
     say();
@@ -103,6 +111,7 @@ export function mountZoom(ctx: DxPartContext): Disposer {
 
   /** L'adattamento scelto segue il riquadro, le pagine e l'astuccio. */
   const refit = (): void => {
+    if (publishing) return;
     if (paged() && memory.zm !== "free") memory.z = fitZoom(frame(), page(), memory.zm);
     publish();
   };

@@ -77,7 +77,7 @@ export function installControls(ctx: EditorContext): void {
     widthButtons, showWidthLabels, undoButton, redoButton, deleteButton, selectionButton,
     propertiesButton, layerGroup, layersButton, layerText, layerStateText, historyPanel, accessPanel, panel, pageButton, historyButton, accessButton, titleInput, arrangeBar, nameArrange,
     arrangeButtons, arrangeMore, duplicateButton, groupButton, ungroupButton, linkText, openLinkText, linkButton, openLinkButton, unlinkButton, orderButton,
-    intoButton, alignButton, shapeButton, opacityField, opacityInput, linkLayer, painter, builder, paintSource, chosenSheet, editable, isolatedNode, isolationChain, currentIndex, announce, showPage,
+    intoButton, alignButton, shapeButton, opacityField, opacityInput, linkLayer, painter, builder, paintSource, chosenSheet, editable, isolatedNode, isolationChain, currentLayers, announce, showPage,
     readFirst, showGrid, viewArea, selectedUnits, inOrder, frameNow, showHandles, outlineNow,
     syncTree, showHistory, syncHistory, showAccess, syncAccess, syncDescriptions, showPanel, syncProperties, changeField, options
   } = ctx;
@@ -193,7 +193,7 @@ export function installControls(ctx: EditorContext): void {
   /// si vede e non è bloccato, o il più alto. `null` se il disegno non ha
   /// livelli.
   function currentLayer(): LayerInfo | null {
-    const layers = rootLayers(currentIndex().layers);
+    const layers = rootLayers(currentLayers());
     const found = chosenIn(layers);
     if (found !== null) return found;
     for (let i = layers.length - 1; i >= 0; i--) if (!layers[i]!.locked && !layers[i]!.hidden) return layers[i]!;
@@ -204,7 +204,7 @@ export function installControls(ctx: EditorContext): void {
   /// `layer` diventa il livello corrente; per un sottolivello, il livello
   /// della radice che lo contiene.
   const choose = (chosen: LayerInfo): void => {
-    const layer = chosen.path.length === 1 ? chosen : (rootLayers(currentIndex().layers).find((each) => each.path[0] === chosen.path[0]) ?? chosen);
+    const layer = chosen.path.length === 1 ? chosen : (rootLayers(currentLayers()).find((each) => each.path[0] === chosen.path[0]) ?? chosen);
     ctx.chosen = { key: keyOf(layer), at: layer.path[0]! };
     syncLayers();
   };
@@ -217,7 +217,7 @@ export function installControls(ctx: EditorContext): void {
     const units = selectedUnits();
     const at = units[0]?.path[0];
     if (at === undefined || units.some((unit) => unit.path.length < 2 || unit.path[0] !== at)) return;
-    const layer = rootLayers(currentIndex().layers).find((other) => other.path[0] === at);
+    const layer = rootLayers(currentLayers()).find((other) => other.path[0] === at);
     if (layer !== undefined) choose(layer);
   }
   ctx.followSelection = followSelection;
@@ -412,7 +412,7 @@ export function installControls(ctx: EditorContext): void {
     nameArrange(openLinkButton, openLinkText(), "Alt-Enter");
     unlinkButton.hidden = !has("links") || !units.some(isLink);
     // Con un livello solo, che ha già tutto, non c'è dove spostare.
-    const layers = rootLayers(currentIndex().layers);
+    const layers = rootLayers(currentLayers());
     intoButton.hidden = !has("layers") || layers.length === 0 || (layers.length === 1 && units.every((unit) => inLayer(unit, layers[0]!)));
     shapeButton.hidden = !has("recognize") || !units.some(ctx.holdsPenStroke);
     // L'opacità si scrive agli oggetti che la possono avere, e si legge
@@ -462,6 +462,11 @@ export function installControls(ctx: EditorContext): void {
   let panelsDue = false;
   /// L'albero aspetta il suo compito, dopo quello dei pannelli.
   let treeDue = false;
+  /// L'albero degli oggetti del disegno nuovo aspetta il suo compito, prima
+  /// di quello dei pannelli: dentro un tratto non si ricava al rilascio.
+  let outlineDue = false;
+  /// Se il suo primo compito, la scena materializzata, è già fatto.
+  let sceneReady = false;
   let panelsFrame: number | null = null;
   let panelsTimer: ReturnType<typeof setTimeout> | null = null;
   let treeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -508,11 +513,37 @@ export function installControls(ctx: EditorContext): void {
     // aspettava tutto (issue #588).
     panelsFrame = requestAnimationFrame(() => {
       panelsFrame = null;
-      panelsTimer = setTimeout(() => {
+      panelsTimer = setTimeout(function panelsTask(): void {
         panelsTimer = null;
         if (!panelsDue || life.closed) return;
+        // Dopo un tratto l'albero degli oggetti del disegno nuovo ha un
+        // compito suo: nel disegno grande stava dentro il rilascio, e insieme
+        // ai pannelli passerebbe i 50 ms.
+        // La scena materializzata e l'albero che ne nasce pesano uguale: un
+        // compito ciascuno.
+        if (outlineDue && !sceneReady) {
+          sceneReady = true;
+          ctx.engine.scene();
+          panelsTimer = setTimeout(panelsTask, 0);
+          return;
+        }
+        if (outlineDue) {
+          outlineDue = false;
+          outlineNow();
+          panelsTimer = setTimeout(panelsTask, 0);
+          return;
+        }
+        // Così anche l'indice, che dopo un tratto i pannelli chiedono per
+        // primi: nel disegno grande è quasi tutto il loro compito.
+        if (ctx.index === null) {
+          readFirst(() => ctx.currentIndex());
+          panelsTimer = setTimeout(panelsTask, 0);
+          return;
+        }
         treeDue = true;
         readFirst(syncSidePanels);
+        // I nodi per chiave, pronti per il prossimo clic.
+        void outlineNow().byKey;
         if (treeTimer !== null) return;
         // L'albero a sua volta in due: le voci, poi la pagina. Prima delle
         // voci l'indice si scalda a fette, un compito per fetta
@@ -646,10 +677,15 @@ export function installControls(ctx: EditorContext): void {
 
   const refreshScene = (): void => {
     ctx.scene = builder.build(paintSource());
-    // L'albero degli oggetti si ricava qui, nel passo che cambia il disegno:
-    // chi poi sceglie o descrive un oggetto lo trova pronto, e in un disegno
-    // grande non è un clic a pagarlo.
-    outlineNow();
+    // L'albero degli oggetti si ricava nel passo che cambia il disegno, o,
+    // dentro un tratto, dopo il fotogramma (`panelsAfterFrame`): chi poi
+    // sceglie o descrive un oggetto lo trova pronto, e in un disegno grande
+    // non lo paga un clic, né il rilascio del tratto.
+    if (panelsHeld === 0) void outlineNow().byKey;
+    else {
+      outlineDue = true;
+      sceneReady = false;
+    }
     drawingFonts.use(ctx.scene);
     painter.setDraft(null);
     painter.update(ctx.scene);
@@ -670,7 +706,7 @@ export function installControls(ctx: EditorContext): void {
     // Il livello scelto si ritrova anche se ha cambiato posto o chiave; se
     // non c'è più la scelta resta, e torna se il livello torna (annulla).
     if (ctx.chosen !== null) {
-      const layer = chosenIn(rootLayers(currentIndex().layers));
+      const layer = chosenIn(rootLayers(currentLayers()));
       if (layer !== null) ctx.chosen = { key: keyOf(layer), at: layer.path[0]! };
     }
     syncControls();

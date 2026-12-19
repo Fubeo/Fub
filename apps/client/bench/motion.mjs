@@ -95,6 +95,7 @@ import {
   family,
   foreignProperties,
   prototypePaint,
+  prototypeJump,
   EXIT_LIMIT_MS,
   BROWSER_ARGS,
   jumps,
@@ -619,15 +620,32 @@ async function park(page, choreography) {
 /// scatti differivano così di qualche pixel anche a stato identico: dopo un
 /// ridisegno intero coincidono. La regola confronta lo stato, non la storia
 /// delle tessere.
+///
+/// L'opacità della radice non rifà però lo strato di un contenitore che
+/// scorre: Chromium lo dipinge a parte e lo ricompone così com'è. Il piede del
+/// foglio ne è uno (le linguette scorrono in orizzontale, e l'ombra della
+/// linguetta, larga quanto `offsetWidth` arrotondato, sporge di un ottavo di
+/// pixel): dopo la corsa gli angoli dell'ombra e i bordi dei pallini restavano
+/// di 1-3 livelli diversi dal salto, a geometria identica. Per due fotogrammi
+/// anche ogni contenitore che scorre prende un `will-change` che lo fa
+/// ridipingere intero, poi torna com'era.
 async function repaint(page) {
   await page.evaluate(async () => {
     const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const root = document.documentElement;
+    const scrolls = (value) => value === "auto" || value === "scroll";
+    const scrollers = [...document.querySelectorAll("*")].filter((el) => {
+      if (!(el instanceof HTMLElement) || el.style.willChange) return false;
+      const style = getComputedStyle(el);
+      return scrolls(style.overflowX) || scrolls(style.overflowY);
+    });
     const was = root.style.getPropertyValue("opacity");
     root.style.setProperty("opacity", "0.999");
+    for (const el of scrollers) el.style.willChange = "transform";
     await frame();
     if (was) root.style.setProperty("opacity", was);
     else root.style.removeProperty("opacity");
+    for (const el of scrollers) el.style.removeProperty("will-change");
     await frame();
   });
 }
@@ -921,7 +939,7 @@ async function measure(stage, choreography, scene) {
       await save(`${id}-regola4-diff.png`, same.diff);
     }
     if (!inFlight && !choreography.still) why4.push("a metà corsa non c'era niente in viaggio da interrompere");
-    const jumped = jumps(turned.before, turned.after);
+    const jumped = jumps(turned.before, turned.after).filter((jump) => !prototypeJump(choreography, jump.key));
     for (const jump of jumped) {
       why4.push(
         jump.nearest === null

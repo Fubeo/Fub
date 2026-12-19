@@ -88,7 +88,13 @@ interface KeptLayer {
   readonly at: number;
   /// Il tag della radice: dà lo stile e i namespace a tutto il disegno.
   readonly rootHead: string;
+  /// Gli attributi della testa del livello: danno la matrice, lo stile e i
+  /// ritagli ai suoi oggetti.
+  readonly head: readonly PaintAttr[] | null;
   readonly units: readonly Unit[];
+  /// L'oggetto di ogni figlio del livello, per posto fra i figli elemento:
+  /// vuoto dove il figlio non ne dava.
+  readonly slots: readonly (Unit | undefined)[];
   /// Il livello e i suoi sottolivelli, come li ha dati la visita.
   readonly layers: readonly LayerInfo[];
   /// Ciò che il disegno dipingeva per il livello: cambia anche quando il
@@ -102,11 +108,21 @@ interface KeptLayer {
 }
 
 /// Come [`SceneIndexer.walk`] riprende un livello in cima: `reuse` dà vero se
-/// l'ha ripreso, `mark` e `remember` stanno intorno a una visita vera.
+/// l'ha ripreso, `mark` e `remember` stanno intorno a una visita vera, e
+/// `resume` dà, per quella visita, gli oggetti di prima dei figli uguali.
 interface LayerKeep {
   reuse(layer: ContainerNode, at: number): boolean;
+  resume(layer: ContainerNode, at: number): Resume | null;
   mark(): readonly [number, number, number];
   remember(layer: ContainerNode, at: number, mark: readonly [number, number, number]): void;
+}
+
+/// Dentro un livello visitato di nuovo, l'oggetto di prima di un figlio
+/// foglia: `unit` lo dà se il figlio, al suo posto, è ancora quello e
+/// darebbe lo stesso oggetto; `take` lo mette nell'indice.
+interface Resume {
+  unit(leaf: LeafNode, inner: number, layer: string | null): Unit | undefined;
+  take(unit: Unit): void;
 }
 
 /// Costruisce gli indici di un documento, ricordando la geometria delle
@@ -146,6 +162,15 @@ export class SceneIndexer {
     private readonly pages: ((model: DocumentModel) => readonly ContainerNode[]) | null = null,
   ) {
     this.foreign = new ForeignShapes(builder, holder);
+  }
+
+  /// I livelli di `model`, gli stessi di [`SceneIndexer.index`], senza gli
+  /// oggetti: chi chiede soltanto dove si disegna non paga l'indice di un
+  /// livello grande (#840).
+  layers(model: DocumentModel): LayerInfo[] {
+    const layers: LayerInfo[] = [];
+    this.walk(model, () => false, layers, () => {});
+    return layers;
   }
 
   /// L'indice di `model`, che il `PaintBuilder` ha appena disegnato. Con
@@ -193,6 +218,37 @@ export class SceneIndexer {
           for (const info of was.layers) layers.push(info);
           return true;
         },
+        // Il livello in cui si disegna cambia a ogni tratto, e ha quasi tutti
+        // gli oggetti: si ripercorre, ma i figli foglia rimasti allo stesso
+        // posto riprendono l'oggetto di prima, se la misura che l'indice
+        // ricorda (`known`) è quella. Vale ciò che vale per `known`: la
+        // stessa testa del livello e della radice, lo stesso posto e nessun
+        // ritaglio danno la stessa matrice, lo stesso stile e lo stesso
+        // percorso; una foglia cambiata è un oggetto nuovo
+        // (`SceneTree.splice`), con la sua forma dipinta. I sottolivelli si
+        // visitano.
+        resume: (layer, at) => {
+          const was = this.layerKept.get(layer);
+          if (was === undefined || was.at !== at || was.rootHead !== rootHead || was.layers.length !== 1) return null;
+          const head = this.builder.headInfo(layer).attrs;
+          // I gruppi che dipingono il livello cambiano a ogni figlio che
+          // cambia; il loro numero solo se il livello si dipinge in un altro
+          // modo (strati immagine), e allora si rifà tutto.
+          if (head !== was.head || !plainAttrs(head) || was.paints.length !== this.builder.paintsOf(layer).length) return null;
+          const { slots } = was;
+          return {
+            unit: (leaf, inner, id) => {
+              const unit = slots[inner];
+              if (unit === undefined || unit.node !== leaf || unit.layer !== id) return undefined;
+              const known = this.known.get(leaf);
+              const shape = this.builder.shape(leaf);
+              if (known === undefined || known.unit !== unit || shape === null || known.attrs !== shape.attrs) return undefined;
+              // La forma dipinta è quella di `paintsOf`, senza un elenco nuovo.
+              return unit.paints.length === 1 && unit.paints[0] === shape ? unit : undefined;
+            },
+            take: (unit) => units.push(unit),
+          };
+        },
         mark: () => [units.length, layers.length, foreignSeen],
         remember: (layer, at, [fromUnit, fromLayer, fromForeign]) => {
           if (foreignSeen !== fromForeign) {
@@ -203,7 +259,10 @@ export class SceneIndexer {
           const was = this.layerKept.get(layer);
           const now = revision(layer);
           const plain = was !== undefined && was.revision === now ? was.plain : null;
-          this.layerKept.set(layer, { revision: now, at, rootHead, units: units.slice(fromUnit), layers: layers.slice(fromLayer), paints: this.builder.paintsOf(layer), plain });
+          const kept = units.slice(fromUnit);
+          const slots: (Unit | undefined)[] = [];
+          for (const unit of kept) if (unit.path.length === 2) slots[unit.path[1]!] = unit;
+          this.layerKept.set(layer, { revision: now, at, rootHead, head: this.builder.headInfo(layer).attrs, units: kept, slots, layers: layers.slice(fromLayer), paints: this.builder.paintsOf(layer), plain });
         },
       };
       this.walk(
@@ -478,7 +537,7 @@ export class SceneIndexer {
       const layer = child.details!.layer!;
       if (keep !== null && keep.reuse(child, index)) return;
       const mark = keep?.mark();
-      this.walkLayer(child, [index], layer.name, layer.locked, layer.hidden, rootStyle, enters, layers, visit, foreign);
+      this.walkLayer(child, [index], layer.name, layer.locked, layer.hidden, rootStyle, enters, layers, visit, foreign, undefined, keep?.resume(child, index) ?? null);
       if (keep !== null) keep.remember(child, index, mark!);
     });
   }
@@ -529,6 +588,7 @@ export class SceneIndexer {
     visit: Visit,
     foreign: ForeignVisit | null,
     outer: { readonly matrix: Matrix; readonly clips: readonly Clip[] | null } = { matrix: IDENTITY, clips: null },
+    resume: Resume | null = null,
   ): void {
     const head = this.builder.headInfo(child);
     const matrix = compose(outer.matrix, transformOf(head.attrs));
@@ -552,6 +612,11 @@ export class SceneIndexer {
           return;
         }
         if (grandchild.details.role === "title" || grandchild.details.role === "desc") return;
+        const kept = clips === null ? resume?.unit(grandchild, inner, info.id) : undefined;
+        if (kept !== undefined) {
+          resume!.take(kept);
+          return;
+        }
       }
       visit(grandchild, [...path, inner], info.id, matrix, style, clips);
     });

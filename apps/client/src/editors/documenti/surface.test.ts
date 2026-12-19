@@ -3,14 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { RICH_PROFILE } from "../core/component-surfaces";
-import { RICH_READING_MODE } from "../rich/surface";
+import { RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
 import { createFakeDocWorker, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
 import type { FontFaceLike } from "./fonts/faces";
 import { createFakeCanvas } from "./paint/fake-canvas";
-import type { DocumentHandle } from "./context";
-import { DX_GAP, DX_PX, fitZoom, layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
+import type { DocumentHandle, DxPartContext } from "./context";
+import { mount as mountInput } from "./input";
+import { mount as mountViews } from "./views";
+import { DX_GAP } from "./attrs";
+import { layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 
@@ -88,13 +91,6 @@ afterEach(() => {
 });
 
 describe("l'impaginazione della superficie (T21)", () => {
-  it("lo zoom segue la larghezza, al più 1,25 e dentro 0,25–3", () => {
-    expect(fitZoom(40 + 595 * DX_PX, 595)).toBeCloseTo(1);
-    expect(fitZoom(4000, 595)).toBe(1.25);
-    expect(fitZoom(60, 595)).toBe(0.25);
-    expect(fitZoom(800, 0)).toBe(1);
-  });
-
   it("le pagine una sotto l'altra con lo spazio fra le due, la più larga dà la larghezza", () => {
     expect(layPages([{ w: 595, h: 842 }, { w: 842, h: 595 }])).toEqual({ tops: [0, 842 + DX_GAP], pw: 842, sh: 842 + DX_GAP + 595 });
     expect(layPages([])).toEqual({ tops: [], pw: 0, sh: 0 });
@@ -214,5 +210,83 @@ describe("la superficie del documento nuovo (T21)", () => {
     expect(h.port.writePackage).toHaveBeenCalledOnce();
     expect(h.file.revision).toBe(2);
     expect(h.workers[0]!.openDocIds()).toEqual([]);
+  });
+});
+
+describe("le viste sul guscio (T28)", () => {
+  const views = { parts: [{ name: "views", mount: mountViews }] };
+
+  it("di notte la carta del file resta bianca, l'adattata e Scrittura vestono il tema", async () => {
+    document.documentElement.dataset.theme = "dark";
+    try {
+      const { root, parent, surface } = mount(views);
+      parent.classList.add("look-file");
+      await opened(root);
+      const dress = () => [root.dataset.paper, root.dataset.ink];
+      expect(dress()).toEqual(["white", "light"]);
+      parent.classList.replace("look-file", "look-adattato");
+      await vi.waitFor(() => expect(dress()).toEqual(["adapt", "dark"]));
+      parent.classList.replace("look-adattato", "look-file");
+      await vi.waitFor(() => expect(dress()).toEqual(["white", "light"]));
+      surface.setMode?.(RICH_WRITING_MODE);
+      parent.classList.replace("look-file", "look-tema");
+      await vi.waitFor(() => expect(dress()).toEqual(["adapt", "dark"]));
+      surface.destroy();
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  });
+
+  it("la scala dello stato è quella della carta", async () => {
+    const seen: DxPartContext[] = [];
+    const { root, surface } = mount({ parts: [{ name: "prova", mount: (ctx) => (seen.push(ctx), () => {}) }] });
+    await opened(root);
+    const stage = root.querySelector<HTMLElement>(".dx-stage")!;
+    const before = parseFloat(stage.style.getPropertyValue("--u"));
+    const { zoom } = seen[0]!.state.get();
+    seen[0]!.state.set({ zoom: zoom * 2 });
+    expect(parseFloat(stage.style.getPropertyValue("--u"))).toBeCloseTo(before * 2);
+    surface.destroy();
+    seen[0]!.state.set({ zoom });
+    expect(parseFloat(stage.style.getPropertyValue("--u"))).toBeCloseTo(before * 2);
+  });
+});
+
+describe("scrivere nel documento (T24)", () => {
+  const input = { parts: [{ name: "input", mount: mountInput }] };
+  const commands = (posted: { mock: { calls: unknown[][] } }, name: string): number =>
+    posted.mock.calls.filter(([envelope]) => JSON.stringify(envelope).includes(`"${name}"`)).length;
+  const type = (ime: HTMLElement, text: string): void => {
+    ime.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true }));
+  };
+
+  it("le lettere e Invio vanno al motore come comandi; il documento cambia e si può annullare", async () => {
+    const { root, surface, worker } = mount(input);
+    await opened(root);
+    const ime = root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+    const posted = vi.spyOn(worker(), "post");
+    type(ime, "ciao");
+    ime.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(commands(posted, "text.newParagraph")).toBe(1));
+    expect(commands(posted, "text.insert")).toBe(1);
+    await vi.waitFor(() => expect(surface.history?.("undo")).toBe(true));
+    expect(ime.value).toBe("");
+    surface.destroy();
+  });
+
+  it("in Lettura non si scrive; smontata non ascolta più", async () => {
+    const { root, surface, worker } = mount(input);
+    await opened(root);
+    const ime = root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+    const posted = vi.spyOn(worker(), "post");
+    surface.setMode?.(RICH_READING_MODE);
+    await vi.waitFor(() => expect(root.dataset.mode).toBe("lettura"));
+    type(ime, "no");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(commands(posted, "text.insert")).toBe(0);
+    surface.destroy();
+    type(ime, "no");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(commands(posted, "text.insert")).toBe(0);
   });
 });

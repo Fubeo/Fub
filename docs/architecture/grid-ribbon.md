@@ -90,10 +90,28 @@ catalogo non serve non si vede. La mini-barra sopra il menu
 dimensione, grassetto, corsivo, percentuale, separatore delle migliaia e
 decimali. In sola lettura restano le voci che non scrivono.
 
+## Il vassoio, dietro una bandiera
+
+Con `?foglio=vassoio` nell'indirizzo, e soltanto in una build di sviluppo
+(`vassoio/flag.ts`), `editors/core/grid-mount.ts` monta al posto della barra
+il vassoio del simulatore (`vassoio/vassoio.ts`): una riga sola con le
+sezioni Home, Inserisci, Formule, Dati, Revisione, Visualizza e, con la
+cella in una tabella, Tabella, costruita dal kit `kit/office-bar/`. Le voci
+e i comandi che ciascuna dà sono quelli di
+`crates/fub-format-xlsx/tests/fixtures/vassoio.tsv`, che il test del motore
+prova contro il catalogo servito e quello del vassoio contro le voci. Il
+vassoio ha la stessa forma di `GridRibbon` e riusa la tavolozza, le finestre
+e i menu del nastro; tace dove tace il nastro (Visualizzazione, cartella che
+non serve i comandi), non dà ancora il menu del tasto destro né la
+mini-barra, e il pennello copia i formati soltanto dentro lo stesso foglio.
+Senza la bandiera la cartella apre con la barra di sempre.
+
 ## Dove si trova
 
 - `apps/client/src/editors/grid/ribbon/` (`ribbon.ts`, `tabs.ts`, `tabs/`,
   `context.ts`, `palette.ts`, `strings.ts`), `editors/grid/menu-comandi.ts`,
-  `editors/grid/menu.ts`
+  `editors/grid/menu.ts`; il vassoio in `editors/grid/vassoio/`
+  (`vassoio.ts`, `sezioni.ts`, `strings.ts`, `flag.ts`), la lettura dello
+  stato comune in `editors/grid/vista.ts`
 - `apps/client/src/kit/ribbon/` (`ribbon-motion.ts`); la pelle in
   `theme/scrittoio/structure.css` e `skin/kit.css`

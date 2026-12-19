@@ -106,8 +106,13 @@ describe("il cuore del worker col modulo vero", () => {
     expect(size.widthPt).toBeCloseTo(after.list.w, 1);
     const hit = await ok({ type: "hit", docId: opened.docId, page: 0, x: typed.caret?.x ?? 0, y: (typed.caret?.top ?? 0) + 2 });
     expect(hit.pos?.story).toBe("body");
-    const caret = await ok({ type: "caret", docId: opened.docId });
+    const caret = await ok({ type: "caret", docId: opened.docId, selection: null });
     expect(caret.selection).toEqual(typed.selection);
+    // Il cursore di un altro riquadro: la sua selezione, stretta al documento.
+    const start = { story: "body" as const, path: [0], off: 0 };
+    const other = await ok({ type: "caret", docId: opened.docId, selection: { anchor: start, focus: start } });
+    expect(other.rects).toEqual([]);
+    expect(other.caret?.page).toBe(0);
 
     const saved = await ok({ type: "serialize", docId: opened.docId });
     expect([saved.bytes[0], saved.bytes[1]]).toEqual([0x50, 0x4b]);

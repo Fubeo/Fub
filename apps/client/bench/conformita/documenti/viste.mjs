@@ -2,13 +2,13 @@
 // (`docxMode`, `docx.css` «le tre viste») e lo zoom della carta. Un pezzo di
 // `mappa-documenti.mjs`; scene dell'app `documenti-scrittura` e
 // `documenti-lettura` (`scene/documenti/viste.mjs`).
-import { A, P, LARGHI, apri, modo } from "./comuni.mjs";
+import { A, ADATTATA, P, LARGHI, apri, modo } from "./comuni.mjs";
 
 const in_modo = (m) => async (page) => { await apri(page); await modo(page, m); };
 
 export const VISTE = {
   "viste-scrittura": { stati: LARGHI, prototipo: { prepara: in_modo("scrittura") }, app: { scena: "documenti-scrittura" } },
-  "viste-lettura": { stati: LARGHI, prototipo: { prepara: in_modo("lettura") }, app: { scena: "documenti-lettura" } },
+  "viste-lettura": { stati: LARGHI, prototipo: { prepara: in_modo("lettura") }, app: { scena: "documenti-lettura", query: ADATTATA } },
 };
 
 export const PEZZI = [

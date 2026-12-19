@@ -43,8 +43,8 @@ describe("la porta verso il worker vero", () => {
     const port = createDocWorkerPort({ makeWorker: () => fake.worker });
     const replies: DocWorkerReply[] = [];
     port.onMessage((reply) => replies.push(reply));
-    port.post({ kind: "call", id: 1, request: { type: "caret", docId: 1 } });
-    expect(fake.sent).toEqual([{ kind: "call", id: 1, request: { type: "caret", docId: 1 } }]);
+    port.post({ kind: "call", id: 1, request: { type: "caret", docId: 1, selection: null } });
+    expect(fake.sent).toEqual([{ kind: "call", id: 1, request: { type: "caret", docId: 1, selection: null } }]);
     const reply: DocWorkerReply = { kind: "reply", id: 1, ok: false, error: { code: "handle", message: "no" } };
     fake.send(reply);
     expect(replies).toEqual([reply]);
@@ -100,7 +100,7 @@ describe("la porta verso il worker vero", () => {
     // La compilazione che finisce dopo non scrive a un worker fermo.
     finish({} as WebAssembly.Module);
     await settle();
-    port.post({ kind: "call", id: 2, request: { type: "caret", docId: 1 } });
+    port.post({ kind: "call", id: 2, request: { type: "caret", docId: 1, selection: null } });
     expect(fake.sent).toEqual([]);
     expect(replies).not.toHaveBeenCalled();
   });

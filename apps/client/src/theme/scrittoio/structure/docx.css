@@ -69,6 +69,28 @@
   touch-action: pan-x pan-y pinch-zoom;
 }
 
+/* La carta bianca in un'app scura tiene i suoi colori di giorno: chi sta sulla
+   pagina (scelta, cursore, fumetti, revisioni) li legge da qui. Sono i ruoli
+   della carta del file (`--paper-*`), come sulla griglia e nell'editor di
+   prima: il prototipo scriveva i valori del tema chiaro. Col tema chiaro non
+   serve, i colori del tema sono già di giorno. */
+:root[data-theme="dark"] .dx[data-paper="white"] .dx-stage {
+  --text: var(--paper-ink, #17221b);
+  --muted: color-mix(in srgb, var(--paper-ink, #17221b) 70%, var(--paper-bg, #ffffff));
+  --border: var(--paper-rule-soft, #d1dad4);
+  --border-strong: var(--paper-rule, #b0bbb3);
+  --accent: var(--paper-link, #006e46);
+  --accent-wash: var(--paper-selection, #cceeda);
+  --sel: color-mix(in srgb, var(--paper-link, #006e46) 10%, transparent);
+  --amber: var(--paper-comment, #d18500);
+  --ins: var(--paper-ins, #007249);
+  --del: var(--paper-del, #c80c19);
+  --ins-wash: color-mix(in srgb, var(--paper-ins, #007249) 10%, transparent);
+  --del-wash: color-mix(in srgb, var(--paper-del, #c80c19) 8%, transparent);
+  --g3: var(--paper-author-5, #984b00);
+  --sheet: var(--paper-bg, #ffffff);
+  --chip: var(--paper-bg, #ffffff);
+}
 .dx[data-ink="light"] .dx-sels > .dx-r {
   mix-blend-mode: multiply;
 }
@@ -92,6 +114,29 @@
 .dx[data-drag] .dx-stage[data-cur],
 .dx[data-drag] .dx-lsel {
   cursor: grabbing !important;
+}
+
+/* Il campo dell'IME e della dettatura: invisibile, sul cursore, così la finestra delle proposte si apre lì. */
+.dx-ime {
+  position: absolute;
+  left: calc(var(--x, 0) * var(--u, 1px));
+  top: calc(var(--y, 0) * var(--u, 1px));
+  width: 1px;
+  height: calc(var(--h, 14) * var(--u, 1px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  line-height: 1;
+  white-space: pre;
+  pointer-events: none;
 }
 
 .dx-flow.sr-only {

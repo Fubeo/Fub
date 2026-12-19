@@ -1,6 +1,7 @@
 #!/bin/bash
 # unisci.sh <pr> [testo di una riga di docs/TODO.md]: unisce la PR solo se
-# è pronta (non bozza, senza conflitti, nessun controllo rosso o in corso) e
+# è pronta (non bozza, senza conflitti, nessun controllo rosso o in corso, la
+# corsa intera di ci.yml finita verde su quel commit: ci_intera) e
 # solo sul commit controllato: un push arrivato nel frattempo ferma l'unione
 # (--match-head-commit). Se la PR ha foto committate dal robot delle baseline
 # serve FOTO_VISTE=1, dopo averle guardate con foto.sh; anche se il banco
@@ -22,6 +23,7 @@ read -r stato bozza unibile sha ramo < <(gh pr view "$n" --json state,isDraft,me
 [ "$unibile" = CONFLICTING ] && { echo "conflitto con main: prima allinea.sh $ramo"; exit 1; }
 cattivi=$(gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 != "pass" && $2 != "skipping" {print $1 " (" $2 ")"}')
 [ -n "$cattivi" ] && { echo "non verde:"; echo "$cattivi"; exit 1; }
+intera=$(ci_intera "$n" "$sha") || { echo "non unisco: $intera"; exit 1; }
 foto=$(gh api "repos/{owner}/{repo}/pulls/$n/commits?per_page=100" --paginate -q '.[].commit.message | split("\n")[0]' |
   grep -c '^test(banco): baseline dal runner')
 if [ "$foto" -gt 0 ] && [ "${FOTO_VISTE:-}" != 1 ]; then

@@ -18,6 +18,7 @@ import { isPageDisplay } from "./display";
 import type {
   DocCaret,
   DocEngineErrorCode,
+  DocRect,
   DocFontNeed,
   DocOpenOptions,
   DocPos,
@@ -40,7 +41,7 @@ export interface DocxWasmExports {
   fub_cmd(handle: number, ptr: number, len: number): number;
   fub_display(handle: number, page: number): number;
   fub_hit(handle: number, page: number, x: number, y: number): number;
-  fub_caret(handle: number): number;
+  fub_caret(handle: number, ptr: number, len: number): number;
   fub_page_size(handle: number, page: number): number;
   fub_serialize(handle: number): number;
   fub_fonts_needed(handle: number): number;
@@ -146,6 +147,16 @@ function caret(value: unknown): DocCaret | null {
     height: finite(c.height, "caret"),
     width: finite(c.width, "caret"),
   };
+}
+
+/** I rettangoli della selezione: `[[pagina, x, y, w, h], …]` del ponte. */
+function rects(value: unknown): DocRect[] {
+  if (!Array.isArray(value)) throw invalid("selection rectangles");
+  return value.map((r) => {
+    if (!Array.isArray(r) || r.length !== 5) throw invalid("selection rectangle");
+    const what = "selection rectangle";
+    return { page: count(r[0], what), x: finite(r[1], what), y: finite(r[2], what), w: finite(r[3], what), h: finite(r[4], what) };
+  });
 }
 
 /** La revisione del ponte: un `u64` che attraversa il JSON come stringa. */
@@ -288,6 +299,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
             dirtyPages: out.dirty.map((page) => count(page, "page")),
             selection: selection(out.sel),
             caret: caret(out.caret),
+            rects: rects(out.rects),
             revision: rev,
           },
           transfer: [],
@@ -314,9 +326,13 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return { result: { type: "hit", pos: out.pos === null ? null : pos(out.pos) }, transfer: [] };
       }
       case "caret": {
-        ok(m.fub_caret(request.docId));
+        const body = request.selection ? text({ sel: request.selection }) : new Uint8Array(0);
+        ok(withInput(body, (p, n) => m.fub_caret(request.docId, p, n)));
         const out = json("caret");
-        return { result: { type: "caret", caret: caret(out.caret), selection: selection(out.sel) }, transfer: [] };
+        return {
+          result: { type: "caret", caret: caret(out.caret), rects: rects(out.rects), selection: selection(out.sel) },
+          transfer: [],
+        };
       }
       case "serialize": {
         const started = now();

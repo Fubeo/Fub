@@ -344,6 +344,11 @@ export default defineConfig({
               // I documenti del banco dell'editor Word, che il finto host
               // (`bench/fake-ipc-banco-documenti.ts`) importa.
               fileURLToPath(new URL("../../crates/fub-format-rich/tests/corpus/banco", import.meta.url)),
+              // Le voci del vassoio del foglio e i loro comandi
+              // (`vassoio.tsv`), che `src/editors/grid/vassoio/vassoio.test.ts`
+              // confronta col vassoio: la cartella, perché Vite confronta col
+              // `?raw` attaccato.
+              fileURLToPath(new URL("../../crates/fub-format-xlsx/tests/fixtures", import.meta.url)),
             ]
           : []),
       ],
@@ -530,8 +535,11 @@ export default defineConfig({
           // pozzo del colore, il campo numerico con le unità, la scelta del
           // carattere, la colonna degli strumenti e la barra delle opzioni. Li
           // usano il disegno e, domani, i documenti e il foglio: non sono
-          // dell'editor che li monta.
-          if (/\/src\/kit\/(color\/|number-field\.ts$|quantity\.ts$|font-picker\.ts$|tool-rail\.ts$|options-bar\.ts$)/.test(id)) {
+          // dell'editor che li monta. Qui anche le tavolozze d'ufficio col
+          // loro schiarimento notturno (`office-bar/palettes.ts`), che leggono
+          // i documenti e il piede del foglio: in un chunk suo Rollup ci
+          // fondeva moduli del foglio, in ciclo con `grid-editor`.
+          if (/\/src\/kit\/(color\/|number-field\.ts$|quantity\.ts$|font-picker\.ts$|tool-rail\.ts$|options-bar\.ts$|office-bar\/palettes\.ts$)/.test(id)) {
             return "kit-controls";
           }
           // La pelle composta è testo, come il catalogo delle stringhe: cresce

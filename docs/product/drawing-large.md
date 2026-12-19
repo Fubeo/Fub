@@ -77,12 +77,22 @@ quello dei gruppi e dei livelli che il passo non tocca. Le righe
 dell'albero degli oggetti si riprendono per gli oggetti senza figli che
 hanno la stessa voce, lo stesso oggetto da scegliere e gli stessi nomi.
 Dopo un tratto l'albero degli oggetti e i pannelli accanto
-si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima.
+si rifanno dopo il fotogramma che mostra il disegno nuovo, non prima; prima
+di loro, in un compito ciascuno, si ricavano la scena, la struttura del
+disegno da cui l'albero legge le voci e l'indice degli oggetti. Prima del fotogramma il rilascio non rifà né
+l'indice degli oggetti né la scena intera: il livello corrente si ricava
+dai soli livelli, la barra del riquadro non chiede la scena quando il
+motore risponde che non si perde niente, e la frase che dice quanti oggetti
+ha il disegno arriva dopo il fotogramma. Il testo nuovo si confronta col vecchio a blocchi
+che raddoppiano finché sono uguali e poi si dimezzano intorno alla prima
+differenza: pochi confronti anche su megabyte di testo.
 L'indice con cui si scelgono gli oggetti riprende interi i livelli in cima
 che il passo non ha toccato, se nessuno dei loro oggetti rimanda ad altri
 elementi (ritagli, maschere, punte, istanze, copie, testi su un tracciato) e
-non contengono blocchi estranei; negli altri riprende la misura di ogni
-oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
+non contengono blocchi estranei. Nel livello toccato, se la sua testa è
+quella di prima e non ritaglia, ogni figlio rimasto allo stesso posto
+riprende il suo oggetto senza rifare stile, matrice e percorso; negli altri
+casi riprende la misura di ogni oggetto non cambiato. Il primo passo dopo molti ridisegni della vista paga
 anche il garbage collector del browser.
 
 Le forme di un gruppo con più di 512 figli stanno in blocchi da 256: gruppi
@@ -121,7 +131,10 @@ Le soglie, in CI a ogni push:
   della stessa corsa, quando è più larga, con un tetto di 9 e 16 secondi
   (`openLimit` in `bench/large-rules.mjs`);
 - nessun compito lungo, oltre 50 ms, fuori dai passi che rispondono,
-  scrivono o ridisegnano e dagli assestamenti.
+  scrivono o ridisegnano e dagli assestamenti;
+- nessuna pausa del browser, oltre 100 ms, fuori dai passi: un compito
+  lungo che nessun fotogramma lungo (`long-animation-frame`) copre, perché
+  non fa girare codice della pagina e non la disegna.
 
 Un passo è un evento solo: un compito del runner che cade nel suo
 fotogramma, come il garbage collector, lo porta da solo sopra la soglia, e
@@ -132,6 +145,18 @@ passo, l'assestamento peggiore di ogni giro e il compito lungo peggiore
 fuori dai passi (zero per un giro che non ne ha): un campione storto non la
 sposta, una lentezza vera tocca tutti i giri. Il referto ha ogni campione e
 il peggiore di ogni giro. L'apertura si misura una volta.
+
+La pausa del browser ha una soglia sua perché la mediana non la toglie: nelle
+tracce di Chromium del rilascio del tratto a 49 900 elementi è la chiusura
+della raccolta della memoria di V8 (`MajorGC`), un compito senza codice della
+pagina di 45-57 ms sul cluster rallentato tre volte e di 53 sul runner, che
+cade in quasi ogni giro. Ne fanno parte le tabelle deboli della pagina
+(togliendole tutte la pausa scende di circa 6 ms) e i riferimenti deboli
+degli elementi della pagina (circa 13 ms); il resto è marcare e compattare
+il mucchio di un disegno così grande. La soglia di 100 ms guarda che il
+mucchio non raddoppi; i 50 ms restano per ciò che fanno la pagina e il suo
+disegno. Ogni compito lungo del referto dice la sua causa (`cause`:
+`script`, `frame`, `none`).
 
 Il banco prova anche sé stesso: un passo sbagliato e uno lento, piantati
 apposta, devono fargli vedere il rosso. Il referto, con ogni passo, sta in
