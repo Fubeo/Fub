@@ -77,7 +77,7 @@ describe("la selezione vista dal client (T24)", () => {
 });
 
 describe("il puntatore sulla carta (T24)", () => {
-  const view = { u: 1, tops: [0, 100 + DX_GAP], heights: [100, 100] };
+  const view = { u: 1, tops: [0, 100 + DX_GAP], widths: [100, 100], heights: [100, 100] };
 
   it("a metà dello spazio fra due pagine si passa alla seguente", () => {
     expect(pointAt(view, 10, 50)).toEqual({ page: 0, x: 10, y: 50 });
@@ -118,7 +118,7 @@ describe("la copia per i lettori di schermo (T24)", () => {
   });
 
   it("le pagine in vista, con una di margine sopra e sotto", () => {
-    const view = { u: 2, tops: [0, 110, 220, 330], heights: [100, 100, 100, 100] };
+    const view = { u: 2, tops: [0, 110, 220, 330], widths: [100, 100, 100, 100], heights: [100, 100, 100, 100] };
     expect(visiblePages(view, 460, 100, 4)).toEqual([1, 2, 3]);
     expect(visiblePages(view, 0, 50, 4)).toEqual([0, 1]);
     expect(visiblePages(view, 5000, 50, 4)).toEqual([]);

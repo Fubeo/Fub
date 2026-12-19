@@ -89,7 +89,7 @@ describe("la molla dello zoom", () => {
     }
     expect(seen[0]).toBeLessThan(AUTO);
     expect(seen[0]).toBeGreaterThan(1);
-    expect(seen.at(-1)).toBeCloseTo(1, 3);
+    expect(seen[seen.length - 1]).toBeCloseTo(1, 3);
     // La molla `snap` arriva senza scendere sotto il 100%.
     expect(Math.min(...seen)).toBeGreaterThan(1 - 0.02);
   });
