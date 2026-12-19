@@ -335,9 +335,13 @@ appena qualcuno inserisce un item nel mezzo.
 
 ## La CI in breve
 
-- PR **bozza**: CI corta (solo Linux, senza banchi); pronta: completa; `main`: tutto.
-- Su una PR `cosa cambia` salta ciò che il diff non può rompere (`codice`, `rust`,
-  `windows`; regole e motivi in `ci.yml`): un job saltato così è verde.
+- PR **bozza**: CI corta (solo Linux, senza banchi); pronta: completa; `main`: tutto. Un push nuovo su una PR annulla la corsa di prima.
+- Su una PR `cosa cambia` salta ciò che il diff non può rompere (regole e motivi in `ci.yml`): un
+  job saltato così è verde. Se cambiano solo client, documenti, `.claude/` e script (`nativo` falso)
+  girano soltanto i test Rust che leggono quei file, e non girano Windows, varianti di feature e
+  LibreOffice: li prova `main`.
+- Su `main` gira una corsa alla volta, sull'ultima versione: un'unione che arriva intanto aspetta, e
+  una più nuova la sostituisce (`cancelled`). Un rosso può venire da più unioni: il custode le elenca.
 - Una bozza con l'etichetta `notte` (le integrazioni lunghe) riceve anche,
   ogni notte, la CI completa sulla sua testa:
   [`notte.yml`](../../.github/workflows/notte.yml) lancia `ci.yml` sul ramo,
@@ -349,25 +353,25 @@ appena qualcuno inserisce un item nel mezzo.
   prova ogni domenica (e a mano) i test del workspace su macOS e la
   compilazione di `fub-app` per iOS; non è un controllo richiesto, e un job
   rosso si corregge con una PR normale.
-- [`rossi-a-caso.yml`](../../.github/workflows/rossi-a-caso.yml) rifà i rossi
-  a caso venti volte sul runner, dove nascono (lo lancia il custode; riassunto e
-  registri nella corsa).
-- I test del workspace girano con `cargo nextest run --workspace --profile ci`
-  più `cargo test --workspace --doc`; i fuzzer del Markdown girano a 2000 casi
-  (20000 la settimana e con `fuzz_completo`; gli altri formati in [`fub_testkit::fuzz`](../../crates/fub-testkit/src/fuzz.rs)). Su Windows si
-  dividono in tre job, `build + test (windows-latest, 1/3)` e seguenti: ognuno
-  compila tutto e fa girare un terzo dei test (`--partition hash:<parte>/3`),
-  e i doctest girano nella prima parte. Il numero delle parti è `PARTI_WINDOWS`
-  di [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs),
+- [`rossi-a-caso.yml`](../../.github/workflows/rossi-a-caso.yml) rifà i rossi a caso venti volte
+  sul runner, dove nascono (lo lancia il custode; riassunto e registri nella corsa).
+- I test del workspace girano con `cargo nextest run --workspace --profile ci` più `cargo test
+  --workspace --doc`. Su Linux in due tempi, con [`prove-del-client.mjs`](../../.github/scripts/prove-del-client.mjs):
+  quelli che leggono client, documenti o script, ricavati dai sorgenti, poi gli altri senza quei file
+  (un lettore che il filtro non vede è rosso). I fuzzer del Markdown girano a 2000 casi (20000 la settimana
+  e con `fuzz_completo`; gli altri formati in [`fub_testkit::fuzz`](../../crates/fub-testkit/src/fuzz.rs)).
+  Su Windows si dividono in tre job, `build + test (windows-latest, 1/3)` e seguenti: ognuno compila tutto
+  e fa girare un terzo dei test (`--partition hash:<parte>/3`), e i doctest girano nella prima parte. Il
+  numero delle parti è `PARTI_WINDOWS` di [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs),
   che l'autoprova confronta con la matrice.
 - I workspace di `vendor/` hanno un job per motore in parallelo, `motori in
   vendor (motore)` (in fila erano 34 minuti): su una PR solo se tocca
-  `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`, perché leggono
-  soltanto quelli; su `main` sempre. I test del workspace hanno un filtro più
-  stretto (`rust`, sopra), perché leggono anche `apps/client/src` e `docs/`.
-- La WebView vera gira in due job: R1 (la memoria, quindici giri) da sola, e
-  gli altri scenari insieme. Non gira su una PR in bozza, né su una pronta che non tocca
-  ciò che finisce nell'app (`webview` del job `cosa cambia`).
+  `vendor/`, `.cargo/`, una `rust-toolchain` o `ci.yml`; su `main` sempre.
+- In tre job girano anche i test del client (`vitest --shard`, accanto a
+  `client`: tipi, tema, build e confini) e le varianti di feature.
+- La WebView vera gira in due job con la stessa app, compilata una volta da `l'app per la WebView vera`:
+  R1 (la memoria, quindici giri) da sola, e gli altri scenari insieme. Non gira su una PR in bozza, né su
+  una pronta che non tocca il codice nativo, le dipendenze o la build del client (`webview` di `cosa cambia`).
 - La cache Rust salva solo da `main` (budget di 10 GB); gli altri job leggono
   la test cache di Linux (`shared-key: test`) senza risalvarla. Il motore dei documenti si compila una volta, in `invarianti`, e ha una cache sua ([le scene dei documenti](../architecture/documenti-nel-client.md#le-scene-del-banco)).
 - Il job supply chain scrive la SBOM Rust con `.github/scripts/sbom.mjs`, da
@@ -381,14 +385,10 @@ appena qualcuno inserisce un item nel mezzo.
   base salvo l'aggiunta; upstream e mirror restano quelli della base.
 - Il gate di release (`.github/scripts/check-release-gate.mjs`) vuole verde ogni
   job di un push su `main`: aggiungere o rinominare un job richiede di aggiornarlo.
-- Un push fa girare la CI solo su `main`; una PR la fa girare a ogni push, e un
-  push più recente annulla la corsa precedente.
 - Un test noto come instabile ha un'issue aperta: rilancia una volta i job
   falliti; se un job resta rosso, indaga prima di dirlo instabile.
-- Una corsa: `gh run view <corsa> --json jobs`; il log di un job:
-  `gh api repos/Fubeo/Fub/actions/jobs/<job>/logs`; un artefatto:
-  `gh api repos/Fubeo/Fub/actions/artifacts/<id>/zip` (`gh run download` ne
-  rifiuta alcuni).
+- Una corsa: `gh run view <corsa> --json jobs`; il log di un job: `gh api repos/Fubeo/Fub/actions/jobs/<job>/logs`;
+  un artefatto: `gh api repos/Fubeo/Fub/actions/artifacts/<id>/zip` (`gh run download` ne rifiuta alcuni).
 
 ### Le baseline dal runner
 

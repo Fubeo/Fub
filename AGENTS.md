@@ -69,7 +69,7 @@ Never hand-edit; each header names its command. Mirrors and fixtures: `UPDATE_MI
 
 Checks: `.github/workflows/ci.yml` (+ `npm-supply-chain.yml`; `baseline.yml` commits visual baselines). The rest (what runs on a draft, a ready PR and `main`, the paused macOS jobs, the nightly `notte` label, deeper fuzz, logs, cache, release gate): [`testing-and-quality.md`](docs/development/testing-and-quality.md#la-ci-in-breve).
 
-- **Draft** PR → short CI (Linux, no benches); ready → full CI. On a PR `cosa cambia` skips what the diff cannot break (Rust tests for tool/bench-only diffs, Windows unless code outside `apps/client/`, `docs/`, `.claude/` changes): a job skipped that way counts as green. No PR waits for macOS/iOS.
+- **Draft** PR → short CI (Linux, no benches); ready → full CI. On a PR `cosa cambia` skips what the diff cannot break (unless code outside `apps/client/`, `docs/`, `.claude/`, `.github/scripts/` changes: Windows, feature variants, LibreOffice, the real WebView and the Rust tests that read none of those): a job skipped that way counts as green. `main` runs everything, one run at a time on its newest commit, so a red there can come from several merges. No PR waits for macOS/iOS.
 - A PR body changes with `fub corpo <n> <file>` (`gh pr edit` fails here).
 - **Banco visivo.** Ready PR red only on `banco visivo` → `baseline.yml` commits the runner's photos to the branch and reruns CI with `riuso_di=<run>`; in that run skipped jobs count as run on the parent commit. Look at the bot's photos before merging; label `baseline-a-mano` opts out.
 

@@ -48,6 +48,12 @@ piano nel suo `DECISIONS.md`.
   caratteri di WordCraft nell'host, che riconoscono nomi come «Calibri Light»
   e il testo delle immagini EMF e WMF. Il tetto poi torna a poter solo
   scendere. Dal 2026-12-17.
+- **Meno controlli sulle PR, tutti su `main`:** una PR che non cambia codice
+  nativo salta i test Rust che non leggono i suoi file, Windows, le varianti,
+  LibreOffice e la WebView vera; un difetto di quelli si vede dopo l'unione. Su
+  `main` gira una corsa alla volta, sull'ultima versione. Le foto e
+  l'accessibilità restano intere su ogni PR dell'interfaccia: prima di
+  dividerle per area si misura. Dal 2026-12-19.
 
 ## Piani e lavoro futuro
 

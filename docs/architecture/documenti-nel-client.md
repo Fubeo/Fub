@@ -360,10 +360,11 @@ l'avviso), e la mappa confronta la miniatura su `documenti-schede`.
 In CI il motore (`fub-docx-wasm`) si compila con cargo solo in `invarianti`,
 che lo prova (`check-docx-wasm.mjs`) e lo mette in una cache sua, con la
 chiave della versione di `rustc` e dell'impronta dei sorgenti
-(`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`, `benches`)
-la leggono e passano il modulo al server di sviluppo con `FUB_PRECOMPILED_WASM`
-([`rust-wasm.mjs`](../../apps/client/build/rust-wasm.mjs)): le scene non
-aspettano cargo. Senza la chiave (un motore cambiato) il job lo compila prima
-delle scene; un modulo che non viene dai sorgenti di adesso è un errore, mai
+(`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`,
+`benches`) e le build del client (`client`, `webview-app`) la leggono e passano
+il modulo a Vite con `FUB_PRECOMPILED_WASM`
+([`rust-wasm.mjs`](../../apps/client/build/rust-wasm.mjs)): non aspettano
+cargo. Senza la chiave (un motore cambiato) il job lo compila prima; un modulo
+che non viene dai sorgenti di adesso è un errore, mai
 un ripiego. Per lo stesso motivo il filtro `client` di `cosa cambia`
 comprende il motore.
