@@ -19,7 +19,6 @@
 - T35 · I comandi del vassoio del foglio e il loro test di giro
 - T38 · Il menu del tasto destro e la mini-barra del foglio col vassoio
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
-- T40 · Il piede del foglio: linguette, nuovo foglio, somme della selezione
 - T41 · L'aspetto e il moto della griglia come nella cornice
 - T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio

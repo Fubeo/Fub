@@ -183,6 +183,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "il titolo di una sezione che si piega cambia colore in un passo di stato, come `.sec.fold` del simulatore (fub-simulatore.html, riga 429)",
   }),
   Object.freeze({
+    target: /button\.xl-st(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["color"]),
+    motivo:
+      "la linguetta del piede del foglio cambia colore in un passo di stato quando la si sceglie, come `.xl-st` del simulatore (fub-simulatore.html, riga 3330)",
+  }),
+  Object.freeze({
     target: /^#brand-menu$/,
     properties: Object.freeze(["background-color"]),
     motivo:
