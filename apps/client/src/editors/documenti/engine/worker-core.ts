@@ -199,7 +199,7 @@ function rects(value: unknown): DocRect[] {
   });
 }
 
-/** La revisione del ponte: un `u64` che attraversa il JSON come stringa. */
+/** Gli allineamenti che il ponte può dire. */
 const ALIGNS = new Set(["left", "center", "right", "justify"]);
 
 function flag(value: unknown, what: string): boolean {
@@ -238,6 +238,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
   };
 }
 
+/** La revisione del ponte: un `u64` che attraversa il JSON come stringa. */
 function revision(value: unknown): number {
   if (typeof value !== "string" || !/^\d+$/.test(value)) throw invalid("revision");
   const n = Number(value);
