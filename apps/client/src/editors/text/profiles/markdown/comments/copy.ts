@@ -25,6 +25,17 @@ import { threadCuts, type Range } from "./syntax";
 /// intero, da Fub a Fub. Gli altri programmi non lo leggono.
 export const FUB_MARKDOWN_TYPE = "application/x-fub-markdown";
 
+/// Il segno che il testo semplice accanto è già Markdown, copiato da una nota di
+/// Fub: un incolla in Fub lo prende com'è, invece di ricavarlo dall'HTML, che
+/// non porta i link interni né gli altri segni che fuori da Fub non valgono.
+export const FUB_SOURCE_TYPE = "application/x-fub-source";
+
+/// L'HTML di una copia da una nota, col segno che il testo semplice è Markdown.
+export function writeNoteCopy(data: DataTransfer, html: string): void {
+  data.setData("text/html", html);
+  data.setData(FUB_SOURCE_TYPE, "1");
+}
+
 /// Il Markdown di `[from, to)` da copiare: i commenti tagliati dalla
 /// selezione perdono i segni e i messaggi che vi cadono, quelli interi
 /// restano come sono.
