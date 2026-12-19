@@ -6,7 +6,6 @@
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
-- T24 · Scrivere, selezionare, incollare
 - T25 · Gli stati del documento
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu
