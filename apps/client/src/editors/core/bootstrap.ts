@@ -1085,7 +1085,7 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
               },
             }),
           };
-          return documenti ? documenti.documentiFactory(legacy, { requestMode: options.requestMode, requestLook: options.requestLook }) : legacy;
+          return documenti ? documenti.documentiFactory(legacy, { requestMode: options.requestMode, requestLook: options.requestLook, openDocument: options.onOpenDocument }) : legacy;
         },
       },
     }),

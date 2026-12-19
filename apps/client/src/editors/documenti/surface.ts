@@ -36,11 +36,14 @@ import { createPainter, type Painter } from "./paint/tiles";
 import {
   createPartContext,
   type DocumentHandle,
+  type DxFile,
+  type DxFileStatus,
   type DxMode,
   type DxPart,
   type PaneState,
   type PartContextHandle,
 } from "./context";
+import { writeNamed } from "./named";
 import { dxText } from "./strings";
 
 /** I pixel CSS di un punto a zoom 1. */
@@ -154,15 +157,6 @@ function nameOf(documentId: string): string {
   return documentId.split("/").pop() || documentId;
 }
 
-/** Un testo con `{name}` in grassetto, come «Apro <b>Lettera.docx</b>…». */
-function withName(target: HTMLElement, template: (name: string) => string, name: string): void {
-  const marker = "\u0000";
-  const [before = "", after = ""] = template(marker).split(marker);
-  const bold = document.createElement("b");
-  bold.textContent = name;
-  target.replaceChildren(before, bold, after);
-}
-
 interface PaperRec {
   readonly el: HTMLElement;
   list: DocPageList | null;
@@ -209,7 +203,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const loadPage = el("div", "dx-load-pg");
   for (let i = 0; i < 6; i++) loadPage.append(document.createElement("i"));
   const loadText = document.createElement("span");
-  withName(loadText, (n) => dxText("opening", { name: n }), name);
+  writeNamed(loadText, (n) => dxText("opening", { name: n! }), name);
   load.append(loadPage, loadText);
   body.append(scroll, inkLive, flow, load);
   root.append(bands, body);
@@ -240,6 +234,15 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const docListeners = new Set<(opened: boolean) => void>();
   const docChanged = (opened: boolean): void => {
     for (const listener of [...docListeners]) listener(opened);
+  };
+  // Il file: si apre, è aperto, non si apre.
+  let status: DxFileStatus = "opening";
+  let failure: unknown = null;
+  /** Le misure ci sono, la prima pagina si sta dipingendo: poi il documento si scopre. */
+  let revealing = false;
+  const fileListeners = new Set<() => void>();
+  const fileChanged = (): void => {
+    for (const listener of [...fileListeners]) listener();
   };
   // La shell porta in vista una scheda che una parte chiede (`showPanel`).
   const reveals = new Set<(id: string) => void>();
@@ -328,7 +331,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       },
       (error: unknown) => {
         pending.delete(page);
-        if (!closed) console.warn(`documenti: la pagina ${page + 1} non si dipinge`, error);
+        if (closed) return;
+        console.warn(`documenti: la pagina ${page + 1} non si dipinge`, error);
+        // Una pagina che non si dipinge non tiene coperto il resto del documento.
+        if (engine.docId === id) reveal();
       },
     );
   };
@@ -341,6 +347,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     const near = pagesNear(tops, sizes.map((size) => size.h), u, v0, vh);
     const dpr = Math.max(1, globalThis.devicePixelRatio || 1);
     const left = scroll.scrollLeft - stage.offsetLeft;
+    let painted = false;
     for (const i of near.paint) {
       const rec = recs[i]!;
       if (!rec.list) {
@@ -353,6 +360,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
         dpr,
         visible: { left, top: v0 - vh / 2 - top, right: left + (scroll.clientWidth || sizes[i]!.w * u), bottom: v0 + 1.5 * vh - top },
       });
+      painted = true;
     }
     for (const i of near.release) {
       const rec = recs[i]!;
@@ -360,6 +368,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       painter.release(rec.el);
       rec.list = null;
     }
+    if (painted) reveal();
   }
 
   function readAt(): void {
@@ -381,29 +390,77 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     return true;
   };
 
+  /** Di nuovo in caricamento: un file che non si apriva si riprova. */
+  const opening = (): void => {
+    status = "opening";
+    failure = null;
+    revealing = false;
+    root.setAttribute("data-loading", "");
+    load.setAttribute("aria-busy", "true");
+    writeNamed(loadText, (n) => dxText("opening", { name: n! }), nameOf(lease.id()));
+    parts.context.state.set({ broken: false });
+    changed();
+    fileChanged();
+  };
+
+  /** La prima pagina è dipinta: il caricamento se ne va. */
+  function reveal(): void {
+    if (closed || !revealing) return;
+    revealing = false;
+    status = "open";
+    failure = null;
+    root.removeAttribute("data-loading");
+    load.setAttribute("aria-busy", "false");
+    parts.context.state.set({ broken: false });
+    changed();
+    fileChanged();
+  }
+
   const fail = (error: unknown): void => {
     if (closed) return;
     console.warn(`documenti: ${name} non si apre`, error);
+    status = "failed";
+    failure = error;
+    revealing = false;
+    root.setAttribute("data-loading", "");
     load.setAttribute("aria-busy", "false");
-    withName(loadText, (n) => dxText("failed", { name: n }), name);
+    writeNamed(loadText, (n) => dxText("failed", { name: n! }), nameOf(lease.id()));
+    parts.context.state.set({ broken: true });
+    changed();
+    fileChanged();
   };
 
   /** Il documento è (di nuovo) nel motore: misure, carta e parole da capo. */
   const show = async (): Promise<void> => {
+    shown = true;
     const meta = lease.meta();
     if (meta) applyMeta(meta);
     if (!await measure()) return;
-    root.removeAttribute("data-loading");
-    load.setAttribute("aria-busy", "false");
+    // Una rilettura da fuori di un documento a schermo non torna a caricare.
+    revealing = status !== "open";
     repaint();
     lay();
+    // Senza pagine non c'è niente da aspettare.
+    if (sizes.length === 0) reveal();
     void countWords();
     docChanged(true);
   };
 
+  /** La prima apertura. Un file che non si apre lo dice l'evento `failed`, o `error()` a chi arriva dopo. */
+  let shown = false;
   const open = async (): Promise<void> => {
-    await lease.ready;
-    if (!closed) await show();
+    const before = lease.error();
+    if (before !== null) {
+      fail(before);
+      return;
+    }
+    try {
+      await lease.ready;
+    } catch {
+      return;
+    }
+    // Un'apertura riprovata avvisa anche con `reopened`: si mostra una volta sola.
+    if (!closed && !shown) await show();
   };
 
   const stopSession = lease.subscribe((event: PackageSessionEvent) => {
@@ -412,6 +469,12 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       changed();
     } else if (event.kind === "reopened") {
       void show().catch(fail);
+    } else if (event.kind === "opening") {
+      opening();
+    } else if (event.kind === "failed") {
+      fail(event.error);
+    } else if (event.kind === "renamed") {
+      fileChanged();
     } else {
       docChanged(false);
       if (event.pane === context.paneId) return;
@@ -441,6 +504,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     root.dataset.fmt = meta.format;
     readonlyReason = meta.readonly;
     parts.context.state.set({ readonly: meta.readonly !== null });
+    fileChanged();
   }
 
   // Il documento visto da questo riquadro: ogni comando porta la sua selezione
@@ -520,6 +584,32 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       return () => docListeners.delete(listener);
     },
   };
+  const file: DxFile = {
+    id: () => lease.id(),
+    name: () => nameOf(lease.id()),
+    meta: () => lease.meta(),
+    status: () => status,
+    error: () => failure,
+    async retry() {
+      if (status !== "failed") return;
+      // Un file letto che non si è lasciato mostrare si rimisura; uno che non
+      // si apre lo riapre la sessione, per tutti i riquadri.
+      if (lease.error() !== null) {
+        await lease.retry().catch(() => {});
+        return;
+      }
+      opening();
+      await show().catch(fail);
+    },
+    async bytes() {
+      whenOpen();
+      return (await engine.serialize()).bytes;
+    },
+    subscribe(listener) {
+      fileListeners.add(listener);
+      return () => fileListeners.delete(listener);
+    },
+  };
   const pane: PaneState = {
     selection: () => selection,
     setSelection(next) {
@@ -539,9 +629,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
 
   const parts: PartContextHandle = createPartContext({
     doc,
+    file,
     pane,
     painter,
-    layers: { content: over, marks, chrome: body, stage, ime, flow },
+    layers: { root, content: over, marks, chrome: body, stage, ime, flow, bands, loading: loadText },
     shell: {
       requestMode: (id) => deps.requestMode?.(id),
       requestLook: (look) => deps.requestLook?.(look),
@@ -554,6 +645,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       mode,
       look: shownLook(parent),
       readonly: false,
+      broken: false,
       tab: null,
       hf: false,
       tool: null,
@@ -603,7 +695,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const statusItems = (): readonly SurfaceStatusItem[] => {
     const notice = lease.notice();
     const said: SurfaceStatusItem[] = notice ? [{ id: "session", text: dxText(NOTICE_KEY[notice]) }] : [];
-    if (sizes.length === 0) return [...said, ...parts.offers.status()];
+    if (sizes.length === 0 || status === "failed") return [...said, ...parts.offers.status()];
     const numbers = new Intl.NumberFormat(document.documentElement.lang || undefined);
     const items: SurfaceStatusItem[] = [
       ...said,
@@ -662,6 +754,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       statusListeners.clear();
       paneListeners.clear();
       docListeners.clear();
+      fileListeners.clear();
       reveals.clear();
       stopEngine();
       stopSession();

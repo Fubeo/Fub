@@ -89,6 +89,7 @@ const INITIAL: DxStateValue = {
   mode: "pagina",
   look: null,
   readonly: false,
+  broken: false,
   tab: null,
   hf: false,
   tool: null,
@@ -157,6 +158,7 @@ async function open(name: string) {
         return () => listeners.delete(listener);
       },
     } as unknown as PartContextDeps["doc"],
+    file: {} as PartContextDeps["file"],
     pane: {
       selection: () => selection,
       setSelection: (next: DocSelection | null) => {
