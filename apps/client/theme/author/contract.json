@@ -18851,7 +18851,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3796,
+    "hooks": 3797,
     "state_names": 7,
     "assigned_states": 1525,
     "components": 456,
