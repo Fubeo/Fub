@@ -147,6 +147,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "il foglio e la pagina dello spazio «Esporta in PDF» cambiano colore in 200 ms quando cambia un colore della carta o dell'inchiostro, come `.px-pg *, .px-slot` del prototipo (PLAN-ui/editor.html, riga 1066)",
   }),
   Object.freeze({
+    target: /button\.gb\.of-b(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color", "color"]),
+    motivo:
+      "il bottone della barra di un file cambia fondo e colore in un passo di stato, al passaggio e quando il comando si accende o si spegne, come `.gb` del simulatore (fub-simulatore.html, riga 862)",
+  }),
+  Object.freeze({
     target: /button\.mtab(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color", "color"]),
     motivo:
