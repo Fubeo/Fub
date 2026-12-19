@@ -1069,6 +1069,7 @@
     "file-only-problem",
     "gbar",
     "of-bar",
+    "grid-tray",
     "of-tabs",
     "of-tab",
     "of-gl",
@@ -4868,6 +4869,7 @@
     "file-only-problem": "cornice",
     "gbar": "cornice",
     "of-bar": "cornice",
+    "grid-tray": "cornice",
     "of-tabs": "cornice",
     "of-tab": "cornice",
     "of-gl": "cornice",
@@ -10614,6 +10616,7 @@
       "hooks": [
         "gbar",
         "of-bar",
+        "grid-tray",
         "of-tabs",
         "of-tab",
         "of-gl",
@@ -18851,7 +18854,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3796,
+    "hooks": 3798,
     "state_names": 7,
     "assigned_states": 1525,
     "components": 456,

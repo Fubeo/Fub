@@ -516,7 +516,8 @@ export async function openWorkbook(page, path = "Dati/Conti.xlsx") {
 /// fotografa il suo tooltip invece del gesto che dichiara, o un gesto non
 /// trova la griglia dove l'aveva vista.
 export async function gridAtRest(page) {
-  await page.waitForSelector(".pane.focus .grid-ribbon");
+  // Il nastro, o il vassoio con la sua bandiera (`foglio=vassoio`).
+  await page.waitForSelector(".pane.focus :is(.grid-ribbon, .grid-tray)");
   await page.evaluate(() => {
     delete window.__gridViewportBox;
   });

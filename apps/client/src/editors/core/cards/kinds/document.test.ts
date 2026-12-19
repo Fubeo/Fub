@@ -20,6 +20,7 @@ import { createCardEditorPort, type CardEditorHub } from "../editor-port";
 import { DocumentSessionCollection, type DocumentSurfaceUpdate } from "../../../../state/document-session";
 import { noteCardRenderer } from "./note";
 import { DOCUMENT_CARD_MAX_BLOCKS, documentCardRenderer, type DocumentCardPort } from "./document";
+import type { DocThumbs } from "../../../documenti/thumb";
 
 /// La collezione della prova, dietro la `documentSessions` della finestra
 /// (la porta lascia le sessioni da lì, come in `editor-port.test.ts`).
@@ -365,5 +366,108 @@ describe("la scheda di documento sulla sessione del file", () => {
     expect(sessions.get("Lettera.docx")).toBeDefined();
     expect(sessions.text("Lettera.docx")).toBe(fromPane);
     detach();
+  });
+});
+
+/// Un `IntersectionObserver` finto: `see()` dice che le schede osservate si vedono.
+class FakeObserver {
+  static all: FakeObserver[] = [];
+  readonly targets: Element[] = [];
+  disconnected = false;
+  constructor(readonly callback: IntersectionObserverCallback, readonly options?: IntersectionObserverInit) {
+    FakeObserver.all.push(this);
+  }
+  observe(target: Element): void {
+    this.targets.push(target);
+  }
+  disconnect(): void {
+    this.disconnected = true;
+  }
+  see(): void {
+    const entries = this.targets.map((target) => ({ target, isIntersecting: true }) as unknown as IntersectionObserverEntry);
+    this.callback(entries, this as unknown as IntersectionObserver);
+  }
+}
+
+describe("la miniatura dell'editor nuovo dei documenti (T23)", () => {
+  beforeEach(() => {
+    FakeObserver.all = [];
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function thumbPort(show: DocThumbs["show"]): FakePort & { thumbs: DocThumbs } {
+    return Object.assign(new FakePort(true), { thumbs: { show } });
+  }
+
+  it("a riposo, quando la scheda si vede, mostra la miniatura al posto della resa", async () => {
+    const seen: { path: string; visible: Promise<boolean> }[] = [];
+    const port = thumbPort(async (path, target, _life, visible) => {
+      seen.push({ path, visible });
+      if (!(await visible)) return;
+      target.innerHTML = '<div class="dx-th"><img alt=""></div>';
+    });
+    const { host } = mount(port, "live", "Lettere/Lettera.odt");
+    await settle();
+    expect(root(host).dataset.cardState).toBe("loading");
+    expect(FakeObserver.all).toHaveLength(1);
+    expect(FakeObserver.all[0]!.targets).toEqual([host]);
+    expect(FakeObserver.all[0]!.options?.rootMargin).toBe("200px");
+    FakeObserver.all[0]!.see();
+    await settle();
+    expect(FakeObserver.all[0]!.disconnected).toBe(true);
+    expect(seen.map((call) => call.path)).toEqual(["Lettere/Lettera.odt"]);
+    expect(root(host).dataset.cardState).toBe("content");
+    expect(root(host).querySelector(".dx-th img")).not.toBeNull();
+    expect(port.calls).toHaveLength(0);
+  });
+
+  it("una scheda che va via prima di vedersi non chiede la miniatura", async () => {
+    const visible: Promise<boolean>[] = [];
+    const port = thumbPort(async (_path, _target, _life, when) => {
+      visible.push(when);
+    });
+    const { view } = mount(port, "live");
+    await settle();
+    view.destroy();
+    await expect(visible[0]).resolves.toBe(false);
+    expect(FakeObserver.all[0]!.disconnected).toBe(true);
+  });
+
+  it("senza il motore torna la resa in continuo", async () => {
+    const port = thumbPort(async () => {
+      const error = new Error("documenti: il motore delle miniature non c'è (load_failed)");
+      error.name = "ThumbUnavailable";
+      throw error;
+    });
+    const { host } = mount(port, "live");
+    await settle();
+    FakeObserver.all[0]!.see();
+    await settle();
+    expect(port.calls).toHaveLength(1);
+    expect(root(host).dataset.cardState).toBe("content");
+    expect(root(host).querySelector("h1")?.textContent).toBe("Lettera");
+  });
+
+  it("un file che manca resta la scheda del file che manca", async () => {
+    const port = thumbPort(async () => {
+      throw { kind: "not_found", message: "Lettera.docx" };
+    });
+    const { host } = mount(port, "live");
+    await settle();
+    FakeObserver.all[0]!.see();
+    await settle();
+    expect(root(host).dataset.cardState).toBe("missing");
+  });
+
+  it("i file che non sono documenti a pacchetto restano resi in continuo", async () => {
+    const show = vi.fn<DocThumbs["show"]>();
+    const port = thumbPort(show);
+    mount(port, "live", "Lettere/Lettera.pages");
+    await settle();
+    expect(show).not.toHaveBeenCalled();
+    expect(port.calls).toHaveLength(1);
   });
 });
