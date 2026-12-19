@@ -23,7 +23,11 @@ va-b	home.alignBottom	{}	sì
 wrap	home.wrapText	{"on":true}	sì
 cond	home.conditionalFormat	{"rule":{"type":"cellIs","operator":"greaterThan","value":5,"preset":"lightRedFill"}}	sì
 cond	home.clearRules	{"sheet":true}	sì
+cond	home.conditionalFormat	{"rule":{"type":"dataBar","color":"#2f8f46"}}	sì
+cond	home.conditionalFormat	{"rule":{"type":"colorScale","colors":["#57b36a","#f4d35e","#e8695c"]}}	sì
+cond	home.clearRules	{}	sì
 tstyle	home.formatAsTable	{"style":"TableStyleMedium2","header":true}	sì
+tstyle	table.style	{"style":"TableStyleMedium9"}	sì
 ins	home.insertRows	{"rows":"2:2"}	sì
 ins	home.insertColumns	{"cols":"B:B"}	sì
 ins	home.insertCells	{"shift":"down"}	sì
@@ -58,10 +62,12 @@ clear	edit.clearComments	{}	sì
 paint	fub.pasteFrom	{"source":"B2","what":"formats"}	sì
 i-table	insert.table	{"header":true,"style":"TableStyleMedium2"}	sì
 i-chk	insert.checkbox	{}	sì
-i-fn	formulas.insertFunction	{"name":"SUM"}	sì
+i-fn	-		no
 i-sym	insert.symbol	{"char":"€"}	sì
 i-cm	review.newComment	{"text":"Controllare totale"}	sì
-f-fn	formulas.insertFunction	{"name":"SUM"}	sì
+i-cm	review.replyComment	{"text":"Risposta"}	sì
+i-cm	review.deleteComment	{}	sì
+f-fn	-		no
 f-sum	formulas.autoSum	{"function":"SUM"}	sì
 f-c0	-		no
 f-c1	-		no
@@ -77,6 +83,7 @@ d-clear	data.clearFilter	{}	sì
 d-dup	data.removeDuplicates	{"header":true}	sì
 r-new	review.newComment	{"text":"Nota di verifica"}	sì
 r-new	review.replyComment	{"text":"Risposta"}	sì
+r-new	review.deleteComment	{}	sì
 r-del	review.deleteComment	{}	sì
 r-prev	review.previousComment	{}	no
 r-next	review.nextComment	{}	no

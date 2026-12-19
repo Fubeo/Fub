@@ -417,12 +417,23 @@ export default defineConfig({
           // Impostazioni alla ricerca in un ciclo (`build/chunk-cycles.mjs`).
           if (/\/src\/ui\/prose\.ts$/.test(id)) return "prose";
           if (/\/src\/ui\/sanitize-css\.ts$|\/node_modules\/(postcss|nanoid|picocolors|source-map-js)\//.test(id)) return "css-sanitizer";
+          // I comandi del foglio: il catalogo con le sue parole, il modulo che
+          // chiede i parametri, il perché di un comando spento, l'esito e le
+          // schede della barra. Li usano il motore della griglia, il nastro, il
+          // vassoio e le finestre. Chiusi verso il basso: del foglio importano
+          // solo sé stessi (dal motore soltanto tipi). Senza un nome loro
+          // finivano in un chunk estratto, in ciclo col motore.
+          if (
+            /\/src\/editors\/grid\/((motivi|risultato)\.ts|(catalogo|risultati)\.generated\.json)$/.test(id) ||
+            /\/src\/editors\/grid\/(palette\/(commands|form|strings|strings\/[a-z]+)|dialogs\/(result|strings|fields)|ribbon\/(palette|strings|tabs|tabs\/[a-z-]+))\.ts$/.test(id)
+          ) {
+            return "grid-commands";
+          }
           // Il foglio di calcolo: il motore della griglia, la cartella, la
           // pittura delle celle e i suoi oggetti. Cambia col foglio, non con
           // la shell; la barra multifunzione e le finestre restano differite.
           // L'elenco delle funzioni conosciute lo legge solo `funzioni.ts`:
-          // sta con lui, altrimenti dà il nome al chunk della barra e il
-          // ciclo noto «formula ↔ grid-editor» torna con un nome nuovo.
+          // sta con lui.
           if (/\/src\/editors\/grid\/([^/]+\.ts|funzioni\.generated\.json)$/.test(id)) return "grid-editor";
           // La Tabella: tasti, selezione, comandi, appunti, cornice e moto
           // delle tabelle, comuni alle note, ai documenti e ai fogli. Cambia
