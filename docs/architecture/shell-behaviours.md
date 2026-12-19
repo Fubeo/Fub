@@ -117,6 +117,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   usa «↵», la riga dei suggerimenti «Invio»/«Enter»): «Ctrl O», «Ctrl Maiusc ↑»,
   «Canc». La forma col «+» (`displayBinding`) resta a Preferenze, tooltip e
   `aria-keyshortcuts`.
+- **I suggerimenti.** Un elemento solo per tutta la finestra (`ui/tooltip.ts`).
+  Un controllo lo chiede dal codice con `setTooltip`, o lo scrive nel DOM con
+  `data-tip="Nome|Ctrl B"`, come fanno le barre d'ufficio e quelle fluttuanti:
+  `mountDeclaredTooltips` legge il testo quando il puntatore o il fuoco ci
+  arrivano, così un pulsante rifatto dice sempre il nome di quel momento.
 - **Tasto destro negli editor.** Un solo ascoltatore sul riquadro
   (`panels/document.ts`) chiede alla superficie il suo `contextMenu(at)` e lo
   compone in `panels/editor-menu.ts` con le stesse sezioni, nello stesso
