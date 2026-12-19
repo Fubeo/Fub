@@ -17,6 +17,7 @@
 // - Adatta larghezza e Pagina intera vanno anche alla shell
 //   (`ctx.offer.paperFit`), solo in Pagina.
 
+import { composingKey } from "../../../kit/ime";
 import { officeZoom, type OfficeZoomBoxHandle, type OfficeZoomFitChoice } from "../../../kit/office-bar";
 import { animate, springValue } from "../../../moto";
 import { openLifetime } from "../../../ui/lifetime";
@@ -142,7 +143,7 @@ export function mountZoom(ctx: DxPartContext): Disposer {
     { passive: false },
   );
   life.listen(ctx.layers.chrome, "keydown", (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || !isZoomReset(event)) return;
+    if (event.defaultPrevented || composingKey(event) || !isZoomReset(event)) return;
     event.preventDefault();
     zoomTo(1, "free");
   });
