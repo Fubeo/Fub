@@ -652,6 +652,11 @@ impl Workspace {
     /// L'intestatario è [`CORE_ID`](crate::index::CORE_ID) e l'origine è
     /// [`Actor::Kernel`]: l'apertura non l'ha chiesta nessun plugin
     /// (decisione 0012).
+    ///
+    /// **Lo apre anche la sorveglianza del disco**, quando digerisce un lotto
+    /// grande di file cambiati fuori da Fub (`fub-host`, `watcher/progress.rs`):
+    /// è indicizzazione anche quella, e chi guarda non deve distinguere da dove
+    /// vengono i file da leggere per mostrare quanti ne mancano.
     pub fn begin_index_job(&mut self) -> JobId {
         let id = self.dispatch.next_job_id();
         let since = self.now_unix_millis();

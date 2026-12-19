@@ -171,7 +171,7 @@ foto_stantie() { # $1 ramo, $2 testa della PR
 
 giro() {
   local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio verdi=""
-  dati=$(gh pr list --limit 50 --json number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup 2>/dev/null) || return 0
+  dati=$(elenco_pr number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup) || return 0
   aperte=$(jq -r '.[].number' <<<"$dati")
   mie=$(jq --arg io "$io" '[.[] | select(.author.login == $io)] | length' <<<"$dati")
   while read -r p <&3; do
@@ -192,6 +192,10 @@ giro() {
     [ "$att" -gt 0 ] && continue
     [ $((ok + ko)) -eq 0 ] && continue
     if [ "$ko" -eq 0 ]; then
+      # Verde vuol dire la CI intera, non i controlli comparsi finora.
+      out=$(ci_intera "$n" "$sha"); e=$?
+      [ $e = 2 ] && avviso "intera-$n-$sha" "#$n ($breve) senza controlli rossi, ma $out: va capito (pr.sh, rossi.sh $n)"
+      [ $e = 0 ] || continue
       if approvata "$n" "$r" "$sha"; then
         { read -r _ foto; read -r riga; } < "$S/approvate/$n"
         git fetch -q origin main 2>/dev/null

@@ -673,6 +673,8 @@ pub(crate) struct ExternalSync {
     workspace: Custody<Workspace>,
     lifecycle: Arc<SyncLifecycle>,
     watching: Arc<AtomicBool>,
+    /// Il job che dice quanti file mancano quando la fila è lunga.
+    progress: progress::SyncProgress,
 }
 
 impl ExternalSync {
@@ -688,6 +690,7 @@ impl ExternalSync {
             }
         };
         ExternalSync {
+            progress: progress::SyncProgress::new(workspace.clone()),
             workspace,
             lifecycle: Arc::new(SyncLifecycle::new()),
             watching,
@@ -791,6 +794,7 @@ impl ExternalSync {
             return SyncDisposition::Fatal;
         };
         // Fase 1d — stat/read/parse e side-data restano fuori da Custody.
+        let job = self.progress.begin(planned.len() + folders.len());
         let invoked =
             planned
                 .into_iter()
@@ -798,7 +802,8 @@ impl ExternalSync {
                 .chain(folders.into_iter().map(|(path, plan)| {
                     InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))
                 }));
-        let apply = self.apply_batch_prepared(invoked);
+        let apply = self.apply_batch_prepared(invoked, job);
+        self.progress.end();
         // Fase 3 — la durevolezza è un finally soltanto dopo una mutazione:
         // un errore di prepare pulito non ha feed staged da flushare.
         let flushed = if apply.outcome.is_ok() || apply.mutated {
@@ -943,10 +948,12 @@ impl ExternalSync {
             return SyncDisposition::Complete;
         }
         // Fase 1d — stat-read-stat e Format/Syntax fuori da Custody.
+        let job = self.progress.begin(plans.len());
         let prepared = plans
             .into_iter()
             .map(|(path, plan)| InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke)));
-        let apply = self.apply_batch_prepared(prepared);
+        let apply = self.apply_batch_prepared(prepared, job);
+        self.progress.end();
         // Fase 3 — come per un lotto notificato, i feed già riusciti vanno resi
         // durevoli anche se un piano successivo ha fallito.
         let flushed = if apply.outcome.is_ok() || apply.mutated {
@@ -960,13 +967,17 @@ impl ExternalSync {
     // Il lotto conserva un solo drain, ma ogni feed/rimozione lascia il guard
     // prima di notificare gli indici. Il turno conserva la stessa unità di
     // scrittura.
+    /// Con un `job` il lotto si applica a fette di [`progress::SLICE`]: alla
+    /// fine di ognuna il job dice a che punto è e gli eventi escono, sotto lo
+    /// stesso turno. Senza, un drain solo alla fine, come sempre.
     fn apply_batch_prepared(
         &self,
         changes: impl IntoIterator<Item = InvokedWatcherChange>,
+        job: Option<fub_abi::traits::JobId>,
     ) -> BatchApply {
         let _turn = self.workspace.write_turn();
-        let dispatch = match EventDispatchGuard::new(&self.workspace) {
-            Ok(dispatch) => dispatch,
+        let mut dispatch = match EventDispatchGuard::new(&self.workspace) {
+            Ok(dispatch) => Some(dispatch),
             Err(error) => {
                 return BatchApply {
                     outcome: Err(error),
@@ -978,8 +989,22 @@ impl ExternalSync {
         let mut mutated = false;
         // Il primo guasto di un percorso (vedi `apply_sync`).
         let mut path_failure: Option<PluginError> = None;
+        let mut sliced = 0;
         let outcome: Result<(), PluginError> = (|| {
             for change in changes {
+                if let Some(job) = job {
+                    if sliced == progress::SLICE {
+                        self.progress
+                            .advance(&mut *self.workspace.write()?, job, sliced);
+                        sliced = 0;
+                        if let Some(open) = dispatch.take() {
+                            open.restore()?;
+                        }
+                        drain_events(&self.workspace)?;
+                        dispatch = Some(EventDispatchGuard::new(&self.workspace)?);
+                    }
+                    sliced += 1;
+                }
                 match change {
                     InvokedWatcherChange::Sync(path, parsed) => {
                         self.apply_sync(&path, parsed, &mut mutated, &mut path_failure)?;
@@ -1048,9 +1073,13 @@ impl ExternalSync {
                     }
                 }
             }
+            if let Some(job) = job {
+                self.progress
+                    .advance(&mut *self.workspace.write()?, job, sliced);
+            }
             Ok(())
         })();
-        let restored = dispatch.restore();
+        let restored = dispatch.map_or(Ok(()), EventDispatchGuard::restore);
         let drained = drain_events(&self.workspace);
         let outcome = outcome.and(restored).and(drained);
         let outcome_reported = outcome.is_ok() && path_failure.is_some();
@@ -1220,6 +1249,7 @@ pub use notify_watcher::NotifyWatcher;
 
 #[cfg(feature = "notify-watcher")]
 mod folders;
+mod progress;
 
 #[cfg(feature = "notify-watcher")]
 mod notify_watcher;
