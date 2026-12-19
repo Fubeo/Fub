@@ -14,7 +14,6 @@
 /// caricamento. Nomi dei chunk, in ordine alfabetico.
 export const KNOWN_CYCLES = [
   ["drawing-scene", "outline"],
-  ["formula", "grid-editor"],
   ["markdown-render", "ui-views"],
 ];
 

@@ -15,7 +15,10 @@ import { Unit, type Erasable, type ForeignBlock, type Nested } from "./unit";
 /// quelli del gruppo isolato; quelli più dentro si trovano con `get`,
 /// `children` e `deepAt`.
 export class SceneIndex {
-  private readonly byKey = new Map<string, Unit | null>();
+  /// Gli oggetti per chiave, con quelli dei gruppi che si sono già chiesti.
+  /// Nasce alla prima chiave chiesta: dopo un tratto l'indice si rifà, e chi
+  /// cerca solo per posizione non la paga.
+  private keyed: Map<string, Unit | null> | null = null;
   /// Gli oggetti di primo livello, per [`siblings`]: si raccolgono la prima
   /// volta che servono.
   private top: ReadonlySet<Unit> | null = null;
@@ -33,8 +36,14 @@ export class SceneIndex {
     /// si sceglie o nel gruppo isolato: non si scelgono, ma la gomma li
     /// toglie interi.
     readonly foreign: readonly ForeignBlock[] = [],
-  ) {
-    for (const unit of units) this.byKey.set(unit.key, unit);
+  ) {}
+
+  private get byKey(): Map<string, Unit | null> {
+    if (this.keyed === null) {
+      this.keyed = new Map();
+      for (const unit of this.units) this.keyed.set(unit.key, unit);
+    }
+    return this.keyed;
   }
 
   /// Il gruppo, il collegamento o il simbolo isolato come oggetto, che

@@ -1,0 +1,53 @@
+// Ciò che i riquadri del vassoio del foglio (`pop-*.ts`) hanno in comune: il
+// ritorno del fuoco alla griglia (`xlBack` del simulatore), lo stato di un
+// comando letto dal motore, il comando dato come lo dà una voce del vassoio.
+import { commandUnavailable } from "../palette/commands";
+import type { TrayContext } from "./sezioni";
+
+/**
+ * Un riquadro del vassoio: lo apre sotto `anchor` e restituisce il suo
+ * elemento, o `null` se non si apre. Chi legge prima dal motore lo apre
+ * quando la risposta arriva.
+ */
+export type TrayPop = (ctx: TrayContext, anchor: HTMLElement) => HTMLElement | null | Promise<HTMLElement | null>;
+
+/** Il fuoco torna alla griglia; non più dopo la fine del vassoio. */
+export const toGrid =
+  (ctx: TrayContext) =>
+  (): void => {
+    if (!ctx.life.closed) ctx.engine.focus();
+  };
+
+/** La cartella serve il comando `id` e adesso si può dare. */
+export function usable(ctx: TrayContext, id: string): boolean {
+  const state = ctx.engine.commands().find((each) => each.id === id);
+  return state !== undefined && commandUnavailable(id, state, ctx.engine.writable?.() ?? true) === null;
+}
+
+/**
+ * Si sta scrivendo una cella. Allora il riquadro non prende il fuoco: lo
+ * toglierebbe all'editor della cella, che a fuoco perso la conferma.
+ */
+export const editing = (ctx: TrayContext): boolean => (ctx.engine.editMode?.() ?? "ready") !== "ready";
+
+/** Dà il comando `id` come una voce del vassoio (`TrayContext.give`). */
+export function give(ctx: TrayContext, id: string, params: Readonly<Record<string, unknown>> = {}): void {
+  if (!ctx.life.closed) ctx.give(id, JSON.stringify(params));
+}
+
+/** Un pulsante del riquadro, col nome per chi legge lo schermo. */
+export function button(doc: Document, cls: string, label?: string): HTMLButtonElement {
+  const b = doc.createElement("button");
+  b.type = "button";
+  b.className = cls;
+  if (label !== undefined) b.setAttribute("aria-label", label);
+  return b;
+}
+
+/** Un elemento col suo testo, mai come HTML. */
+export function node<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const el = doc.createElement(tag);
+  if (cls) el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}

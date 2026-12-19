@@ -1448,8 +1448,4 @@ export const UNCOVERED = [
     source: "src/kit/floating-bar/springs.ts",
     reason: "le molle della barra flottante sono coperte da springs.test.ts",
   },
-  {
-    source: "src/kit/office-bar/popover.ts",
-    reason: "l'entrata e l'uscita (immagine che sfuma) dei riquadri della barra d'ufficio, spente col moto ridotto: coperte da popover.test.ts, la barra d'ufficio non è nel banco delle animazioni",
-  },
 ];

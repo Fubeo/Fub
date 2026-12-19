@@ -92,13 +92,13 @@ export interface ViewContext {
   applyToolCursor: () => void;
 }
 
-/// Monta gli annunci, la camera, l'unità e i righelli.
 /// Quante volte, e ogni quanto, la frase dopo un tratto aspetta che i
 /// pannelli rifacciano l'indice (`announceAfterPaint`): al più un terzo di
 /// secondo, poco per chi ascolta.
 const INDEX_WAITS = 20;
 const INDEX_WAIT_MS = 16;
 
+/// Monta gli annunci, la camera, l'unità e i righelli.
 export function installView(ctx: EditorContext): void {
   const {
     life, folio, has, relabels, zoomText, turnText, root, surface, live, zoomLevel, turnButton, paper, sheetLayer, gridMark, gridMinor, gridMajor,

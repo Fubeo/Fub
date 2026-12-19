@@ -164,6 +164,15 @@ export class SceneIndexer {
     this.foreign = new ForeignShapes(builder, holder);
   }
 
+  /// I livelli di `model`, gli stessi di [`SceneIndexer.index`], senza gli
+  /// oggetti: chi chiede soltanto dove si disegna non paga l'indice di un
+  /// livello grande (#840).
+  layers(model: DocumentModel): LayerInfo[] {
+    const layers: LayerInfo[] = [];
+    this.walk(model, () => false, layers, () => {});
+    return layers;
+  }
+
   /// L'indice di `model`, che il `PaintBuilder` ha appena disegnato. Con
   /// `scope`, un gruppo o un collegamento isolato, gli oggetti sono i suoi
   /// figli, e fuori non si sceglie niente.
@@ -178,15 +187,6 @@ export class SceneIndexer {
   /// è cambiato dall'indice precedente, con la stessa radice e allo stesso
   /// posto, riprende i suoi oggetti: sono gli stessi. Vale solo se ognuno di
   /// loro dipende soltanto da ciò che il livello contiene.
-  /// I livelli di `model`, gli stessi di [`SceneIndexer.index`], senza gli
-  /// oggetti: chi chiede soltanto dove si disegna non paga l'indice di un
-  /// livello grande (#840).
-  layers(model: DocumentModel): LayerInfo[] {
-    const layers: LayerInfo[] = [];
-    this.walk(model, () => false, layers, () => {});
-    return layers;
-  }
-
   index(model: DocumentModel, scope: ContainerNode | null = null, through: readonly LeafNode[] = [], revision: ((node: ContainerNode) => number) | null = null): SceneIndex {
     const units: Unit[] = [];
     const layers: LayerInfo[] = [];

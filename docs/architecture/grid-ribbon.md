@@ -106,12 +106,23 @@ non serve i comandi), non dà ancora il menu del tasto destro né la
 mini-barra, e il pennello copia i formati soltanto dentro lo stesso foglio.
 Senza la bandiera la cartella apre con la barra di sempre.
 
+Alcune voci aprono un riquadro sotto di sé (`vassoio/pop-*.ts`, sul
+`officePop` del kit) invece di un menu: la formattazione condizionale (barre,
+scale di colori, cancella regole), gli stili di tabella (gli stili veri di
+Excel nei colori del tema; dentro una tabella cambiano il suo stile), i
+simboli, l'elenco delle funzioni per categoria e il commento della cella
+attiva, aperto accanto alla cella col filo e il campo per rispondere. Chiuso
+un riquadro il fuoco torna alla griglia; cambiata la cella attiva il
+riquadro si chiude, perché parla della cella di prima. Mentre si scrive una
+cella le funzioni e i simboli non prendono il fuoco ed entrano nel testo
+dell'editor (`writeFormula`), e il commento non si apre.
+
 ## Dove si trova
 
 - `apps/client/src/editors/grid/ribbon/` (`ribbon.ts`, `tabs.ts`, `tabs/`,
   `context.ts`, `palette.ts`, `strings.ts`), `editors/grid/menu-comandi.ts`,
   `editors/grid/menu.ts`; il vassoio in `editors/grid/vassoio/`
-  (`vassoio.ts`, `sezioni.ts`, `strings.ts`, `flag.ts`), la lettura dello
+  (`vassoio.ts`, `sezioni.ts`, `pop-*.ts`, `strings.ts`, `flag.ts`), la lettura dello
   stato comune in `editors/grid/vista.ts`
 - `apps/client/src/kit/ribbon/` (`ribbon-motion.ts`); la pelle in
   `theme/scrittoio/structure.css` e `skin/kit.css`
