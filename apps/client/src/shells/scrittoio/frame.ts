@@ -6,6 +6,10 @@
 // Ogni pezzo riceve la vita della cornice e non ne apre una sua: smontare la
 // shell smonta tutto insieme. Nessun pezzo possiede dati: legge lo store, il
 // registro dei comandi e gli attributi che scrive la shell comune.
+import { api } from "../../host/ipc";
+import { canvasCards } from "../../state/document-controller-ports";
+import { cachedGridSurfaces } from "../../state/grid-surfaces";
+import { mountSheetPreview } from "./tab-switcher/sheet-preview";
 import type { Lifetime } from "../../ui/lifetime";
 import { mountBrandMenu } from "./frame/brand-menu";
 import { mountDocumentPanels } from "./frame/document-panels";
@@ -35,4 +39,5 @@ export function mountFrame(lifetime: Lifetime): void {
   mountWelcome(lifetime);
   mountDrawerPeek(lifetime);
   mountTabSwitcher(lifetime);
+  mountSheetPreview(lifetime, { host: cachedGridSurfaces(api, lifetime), source: canvasCards.sheet.source });
 }

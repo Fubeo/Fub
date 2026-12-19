@@ -2,7 +2,7 @@
 
 use crate::common;
 
-use common::{command, give, open, sheet, Package};
+use common::{command, give, open, part, sheet, Package};
 use fub_abi::{GridBytesProvider, GridJournal, Revision};
 use fub_format_xlsx::grid::XlsxGridProvider;
 use serde_json::{json, Value as Json};
@@ -91,4 +91,100 @@ fn comments_elenca_tutti_i_commenti_ordinati_senza_toccare_selezione_o_giornale(
     assert_eq!(list[1]["sheet"], "s1");
     assert_eq!(list[1]["cell"], "B3");
     assert_eq!(list[1]["text"], "Nota in basso");
+}
+
+#[test]
+fn comments_dice_foglio_testo_della_cella_risposte_e_risolti_e_l_eliminato_non_torna() {
+    let pkg = Package {
+        sheets: vec![
+            sheet(
+                "Uno",
+                r#"<sheetData><row r="1"><c r="A1"><v>680</v></c></row></sheetData>"#,
+            ),
+            sheet(
+                "Due",
+                r#"<sheetData><row r="1"><c r="A1"><v>3</v></c></row></sheetData>"#,
+            ),
+        ],
+        ..Default::default()
+    };
+    let (mut provider, session) = open(&pkg.bytes(), &GridJournal::default());
+    let mut revision = session.revision.clone();
+    for (id, params, sheet) in [
+        (
+            "review.newComment",
+            r#"{"text":"Altro foglio","author":"Luca"}"#,
+            "s2",
+        ),
+        (
+            "review.newComment",
+            r#"{"text":"Torna?","author":"Anna"}"#,
+            "s1",
+        ),
+        (
+            "review.replyComment",
+            r#"{"text":"Sì","author":"Luca"}"#,
+            "s1",
+        ),
+        ("review.resolveComment", r#"{"resolved":true}"#, "s1"),
+    ] {
+        let mut request = command(id, params, "A1");
+        request.sheet = sheet.into();
+        revision = give(&mut provider, &session.instance, &revision, request)
+            .unwrap_or_else(|error| panic!("{id}: {error:?}"))
+            .commit
+            .revision;
+    }
+
+    // Salvato e riaperto: i due fogli, il testo della cella, la risposta.
+    let written = provider
+        .bytes_to_write(&session.instance, revision)
+        .expect("bytes_to_write");
+    let (mut provider, session) = open(&written, &GridJournal::default());
+    let list = read_comments(&mut provider, &session.instance, &session.revision);
+    let read: Vec<_> = list
+        .iter()
+        .map(|item| {
+            (
+                item["sheet"].as_str().unwrap(),
+                item["cell"].as_str().unwrap(),
+                item["display"].as_str().unwrap(),
+                item["text"].as_str().unwrap(),
+                item["resolved"].as_bool().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("s1", "A1", "680", "Torna?", true),
+            ("s2", "A1", "3", "Altro foglio", false),
+        ]
+    );
+    assert_eq!(list[0]["replies"][0]["author"], "Luca");
+    assert_eq!(list[0]["replies"][0]["text"], "Sì");
+
+    // Il cestino del riquadro: il commento sparisce anche dal file, e il
+    // resto del pacchetto resta com'era.
+    let out = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command("review.deleteComment", r#"{"cell":"A1"}"#, "A1"),
+    )
+    .expect("deleteComment");
+    let after = provider
+        .bytes_to_write(&session.instance, out.commit.revision)
+        .expect("bytes_to_write");
+    let (mut provider, session) = open(&after, &GridJournal::default());
+    let list = read_comments(&mut provider, &session.instance, &session.revision);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0]["sheet"], "s2");
+    for name in [
+        "xl/workbook.xml",
+        "xl/styles.xml",
+        "xl/worksheets/sheet2.xml",
+    ] {
+        assert_eq!(part(&after, name), part(&written, name), "{name}");
+    }
 }

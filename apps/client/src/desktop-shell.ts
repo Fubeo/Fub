@@ -122,7 +122,7 @@ import { mountWorkspacesEvents } from "./state/workspaces-ui";
 import { mountShellOwnerCommands } from "./state/shell-commands";
 import { hidePreview } from "./state/preview";
 import { closeContextMenu } from "./ui/menu";
-import { setTooltip } from "./ui/tooltip";
+import { mountDeclaredTooltips, setTooltip } from "./ui/tooltip";
 import type { PaneMode, SettingEntry } from "./host/contract";
 import { adoptLegacyChrome, writeChrome } from "./state/machine-chrome";
 import { applyChromePrefs } from "./state/chrome-prefs";
@@ -975,6 +975,7 @@ async function init(): Promise<Teardown> {
   mountCraftPhotos(pageWindowLifetime);
   mountExplorer(pageWindowLifetime);
   mountLinkPreview(pageWindowLifetime);
+  mountDeclaredTooltips(pageWindowLifetime);
   mountBookmarksPanel(pageWindowLifetime);
   mountWorkspacesEvents(pageWindowLifetime);
   mountShellOwnerCommands();

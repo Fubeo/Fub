@@ -146,8 +146,7 @@ export const VISTE = {
   },
   /// Il foglio nella finestra stretta: il vassoio stretto e il piede.
   "xl-stretto": { stati: STRETTI, prototipo: { prepara: (page) => apri(page) }, app: { scena: "foglio-stretto" } },
-  /// La miniatura nel commutatore, dopo un altro file (`xlsw`). Scena
-  /// dell'app: nasce con T45.
+  /// La miniatura nel commutatore, dopo un altro file (`xlsw`).
   "xl-commutatore": {
     stati: LARGHI,
     prototipo: {
@@ -161,7 +160,7 @@ export const VISTE = {
     app: { scena: "foglio-commutatore" },
   },
   /// I riquadri «Foglio» della barra destra, con una cella che ha una
-  /// formula (`xlsx-side.js`). Scena dell'app: nasce con T46.
+  /// formula (`xlsx-side.js`).
   "xl-riquadri": {
     stati: LARGHI,
     prototipo: { prepara: async (page) => { await apri(page); await clicCella(page, "E16"); await aspetta(".xl-sf")(page); } },

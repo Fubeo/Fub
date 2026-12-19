@@ -18,8 +18,6 @@
 - T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio
 - T44 · Il foglio stretto e al telefono
-- T45 · La miniatura del foglio nel commutatore
-- T46 · I riquadri del foglio nel margine
 - T47 · Il pennello, la riga Trova e lo zoom del foglio
 - T48 · Il filtro della colonna
 
