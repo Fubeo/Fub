@@ -62,7 +62,7 @@
 | la riga sotto il foglio (`footer.pane-status`) | `apps/client/src/shells/scrittoio/frame/pane-status.ts` |
 | la nota e le azioni di stato nel menu ⋯ del riquadro | `apps/client/src/panels/pane-stats.ts` |
 | la campanella degli avvisi e dei lavori | `apps/client/src/ui/notify.ts` e `apps/client/src/ui/activity.ts` |
-| il commutatore rapido dei file aperti (`Ctrl+Tab`) e l'anteprima per specie | `apps/client/src/shells/scrittoio/tab-switcher/` (`preview.ts` per `registerSwitcherPreview`, `pane-map.ts` per `.ph-map`) |
+| il commutatore rapido dei file aperti (`Ctrl+Tab`) e l'anteprima per specie | `apps/client/src/shells/scrittoio/tab-switcher/` (`preview.ts` per `registerSwitcherPreview`, `sheet-preview.ts` per i fogli, `pane-map.ts` per `.ph-map`) |
 | le linguette della shell (`k: "shell"`) | `apps/client/src/state/shell-tabs.ts` e `apps/client/src/state/layout.ts` |
 | i token, i colori e le misure della cornice | `apps/client/src/theme/scrittoio/tokens.ts`, `measures.ts` e `skin/frame.css` |
 | i commenti nelle note (CriticMarkup) | `apps/client/src/editors/text/profiles/markdown/comments/`; la grammatica del provider in `crates/fub-format-markdown/src/parse/comments.rs` |
