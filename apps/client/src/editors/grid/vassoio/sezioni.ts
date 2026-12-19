@@ -20,6 +20,8 @@ import {
   OF_INK,
   officeColors,
   officeList,
+  officePopNow,
+  officePopOff,
   type OfficeBarSpec,
   type OfficeControlSpec,
   type OfficeItemSpec,
@@ -28,11 +30,16 @@ import {
 import type { Lifetime } from "../../../ui/lifetime";
 import type { MenuItem } from "../../../ui/menu";
 import { commandUnavailable, OWN_DIALOGS } from "../palette/commands";
-import { tableLook, TABLE_FAMILIES } from "../ribbon/palette";
 import type { RibbonEngine } from "../ribbon/ribbon";
-import { t as ribbonT, type RibbonKey } from "../ribbon/strings";
-import { FUNCTIONS, functionEntries, NUMBER_FORMATS, numberFormatOf, SYMBOLS, type MenuEntry, type RibbonView } from "../ribbon/tabs/base";
-import { conditionalMenu, TAB_COLORS } from "../ribbon/tabs/home";
+import { t as ribbonT } from "../ribbon/strings";
+import { FUNCTIONS, NUMBER_FORMATS, numberFormatOf, type RibbonView } from "../ribbon/tabs/base";
+import { TAB_COLORS } from "../ribbon/tabs/home";
+import { commentPop } from "./pop-commento";
+import type { TrayPop } from "./pop-comune";
+import { conditionalPop } from "./pop-condizionale";
+import { functionsPop } from "./pop-funzioni";
+import { symbolsPop } from "./pop-simboli";
+import { tableStylesPop } from "./pop-stili";
 import { t, type TrayKey } from "./strings";
 
 /** Ciò che le voci chiedono a chi monta il vassoio. */
@@ -77,9 +84,6 @@ interface Entry {
 /** Le categorie di funzioni del simulatore (`XL_CATS`), coi nomi di `formulas.functions`. */
 const CATEGORIES = ["MathTrig", "Statistical", "Logical", "Text", "DateTime"] as const;
 
-/** Gli stili di tabella del menu: la famiglia Media, quella che si sceglie quasi sempre. */
-const TABLE_STYLE_COUNT = TABLE_FAMILIES.find(({ family }) => family === "Medium")?.count ?? 28;
-
 /** Le funzioni di Somma automatica, nell'ordine del simulatore. */
 const SUMS: readonly { readonly fn: string; readonly key: TrayKey }[] = [
   { fn: "SUM", key: "sum.sum" },
@@ -111,10 +115,6 @@ const keyOf = (key: string): string => key.replace("Maiusc", t("key.shift"));
 
 /** Il perché senza il punto finale: la barra lo dice come «Nome: perché.». */
 const bare = (reason: string): string => reason.replace(/[.。]\s*$/, "");
-
-/** Il nome di uno stile di tabella della famiglia Media, come lo dice il nastro. */
-const tableStyleName = (n: number): string =>
-  ribbonT("ribbon.gallery.table_style", { family: ribbonT("ribbon.gallery.medium"), n });
 
 export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
   const { engine } = ctx;
@@ -206,35 +206,6 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     return items;
   };
 
-  /** Una voce del nastro, col testo tradotto: il vassoio usa i suoi menu così come sono. */
-  const fromRibbon = (entry: MenuEntry): Entry => {
-    const submenu = entry.submenu;
-    return {
-      label: typeof entry.label === "string" ? ribbonT(entry.label as RibbonKey) : entry.label.raw,
-      id: entry.id,
-      params: entry.params,
-      dialog: entry.dialog,
-      write: entry.write,
-      requires: entry.requires,
-      swatches: entry.swatches,
-      description: entry.description,
-      separator: entry.separator,
-      checked: entry.checked,
-      choice: entry.choice,
-      submenu: submenu ? async () => (await submenu()).map(fromRibbon) : undefined,
-    };
-  };
-
-  /** Gli stili di tabella, col colore della riga d'intestazione nel tema della cartella. */
-  const tableStyles = (id: string, params: (style: string) => Params): readonly Entry[] => {
-    const theme = ctx.view().theme;
-    return Array.from({ length: TABLE_STYLE_COUNT }, (_, at) => {
-      const style = `TableStyleMedium${at + 1}`;
-      const fill = tableLook(style, theme).headerFill;
-      return { label: tableStyleName(at + 1), id, params: params(style), swatches: fill ? [fill] : undefined };
-    });
-  };
-
   // ── Le voci ricorrenti ────────────────────────────────────────────────
 
   /** Un pulsante che dà un comando, coi parametri letti al clic. */
@@ -260,6 +231,49 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     when: has(id),
     off: off(id),
     run: () => ask(id),
+  });
+
+  // ── I riquadri ────────────────────────────────────────────────────────
+
+  /** Dove si lavora: il foglio e la cella attiva. */
+  const where = (): string => {
+    const { row, column } = engine.selection().focus;
+    return `${engine.activeSheetId?.() ?? ""}!${row},${column}`;
+  };
+  /** Il riquadro aperto da una voce, con la cella di quando si è aperto. */
+  let watched: { readonly el: HTMLElement; readonly at: string } | null = null;
+  /** Il riquadro parla della cella di prima: cambiata la cella, si chiude. */
+  const unwatch = (): void => {
+    if (!watched) return;
+    const open = officePopNow() === watched.el;
+    if (open && where() === watched.at) return;
+    if (open) officePopOff();
+    watched = null;
+  };
+  /** Apre un riquadro (`pop-*.ts`), anche dopo una lettura dal motore. */
+  const pop =
+    (fn: TrayPop) =>
+    (anchor: HTMLElement): void => {
+      const at = where();
+      void Promise.resolve(fn(ctx, anchor)).then((el) => {
+        if (el && !ctx.life.closed) watched = { el, at };
+      });
+    };
+
+  /** Inserisci funzione: l'elenco di tutte, per categoria. */
+  const functions = (spec: Omit<Spec, "when" | "off" | "open">): Spec => ({
+    ...spec,
+    when: has(FUNCTIONS),
+    off: off("formulas.insertFunction"),
+    open: pop(functionsPop()),
+  });
+
+  /** Nuovo commento: il riquadro accanto alla cella, col filo se c'è già. */
+  const comment = (spec: Omit<Spec, "when" | "off" | "run">): Spec => ({
+    ...spec,
+    when: has("review.newComment"),
+    off: off("review.newComment"),
+    run: pop(commentPop),
   });
 
   /** Somma automatica: il clic somma, la freccia sceglie la funzione. */
@@ -442,9 +456,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       pri: 6,
       when: has("home.conditionalFormat", "home.clearRules"),
       off: off("home.conditionalFormat", "home.clearRules"),
-      // Le regole del nastro senza «Gestisci regole»: la voce del vassoio dà
-      // soltanto i comandi della sua riga di `vassoio.tsv`.
-      menu: () => menuItems(conditionalMenu().filter((entry) => entry.id !== "home.manageRules").map(fromRibbon)),
+      open: pop(conditionalPop),
     },
     {
       id: "tstyle",
@@ -452,8 +464,9 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       icon: "table-style",
       pri: 5,
       when: has("home.formatAsTable"),
-      off: off("home.formatAsTable"),
-      menu: () => menuItems(tableStyles("home.formatAsTable", (style) => ({ style, header: true }))),
+      // Dentro una tabella la galleria ne cambia lo stile (`pop-stili.ts`).
+      off: (current) => (current.table ? off("table.style") : off("home.formatAsTable"))(),
+      open: pop(tableStylesPop),
     },
     "|",
     {
@@ -564,7 +577,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     dialog({ id: "i-table", name: t("i-table"), text: t("i-table"), icon: "table", pri: 9 }, "insert.table"),
     command({ id: "i-chk", name: t("i-chk"), text: t("i-chk"), icon: "prop-checkbox", pri: 7 }, "insert.checkbox"),
     "|",
-    dialog({ id: "i-fn", name: t("i-fn"), key: keyOf("Maiusc F3"), text: t("i-fn.text"), icon: "fn-add", pri: 8 }, "formulas.insertFunction"),
+    functions({ id: "i-fn", name: t("i-fn"), key: keyOf("Maiusc F3"), text: t("i-fn.text"), icon: "fn-add", pri: 8 }),
     {
       id: "i-sym",
       name: t("i-sym"),
@@ -573,19 +586,14 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       pri: 5,
       when: has("insert.symbol"),
       off: off("insert.symbol"),
-      open: (anchor) =>
-        officeList(
-          anchor,
-          SYMBOLS.map((char) => ({ t: char, run: () => give("insert.symbol", { char }) })),
-          { label: t("i-sym"), w: 200, keep: true },
-        ),
+      open: pop(symbolsPop),
     },
     "|",
-    dialog({ id: "i-cm", name: t("i-cm"), key: keyOf("Maiusc F2"), text: t("i-cm.text"), icon: "comment-add", pri: 6 }, "review.newComment"),
+    comment({ id: "i-cm", name: t("i-cm"), key: keyOf("Maiusc F2"), text: t("i-cm.text"), icon: "comment-add", pri: 6 }),
   ];
 
   const formulas: readonly Item[] = [
-    dialog({ id: "f-fn", name: t("i-fn"), key: keyOf("Maiusc F3"), text: t("i-fn"), icon: "fn-add", pri: 9 }, "formulas.insertFunction"),
+    functions({ id: "f-fn", name: t("i-fn"), key: keyOf("Maiusc F3"), text: t("i-fn"), icon: "fn-add", pri: 9 }),
     sum("f-sum"),
     "|",
     ...CATEGORIES.map(
@@ -596,19 +604,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
         pri: 6 - at,
         plain: false,
         when: has(FUNCTIONS),
-        open: (anchor) => {
-          const label = t(`cat.${at}` as TrayKey);
-          void functionEntries(ctx.view(), category).then((entries) => {
-            if (ctx.life.closed || !anchor.isConnected) return;
-            const list: OfficeListEntry[] = entries.flatMap((entry) => {
-              const write = entry.write;
-              if (write === undefined) return [];
-              const name = typeof entry.label === "string" ? entry.label : entry.label.raw;
-              return [{ t: name, cls: "xl-fn", d: entry.description, run: () => engine.writeFormula(write) }];
-            });
-            officeList(anchor, list.length > 0 ? list : [{ t: t("fn.empty") }], { label, w: 348, cls: "xl-fnl", keep: true });
-          });
-        },
+        open: pop(functionsPop(category, t(`cat.${at}` as TrayKey))),
       }),
     ),
     "|",
@@ -630,7 +626,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
   ];
 
   const review: readonly Item[] = [
-    dialog({ id: "r-new", name: t("i-cm"), key: keyOf("Maiusc F2"), text: t("i-cm"), icon: "comment-add", pri: 9 }, "review.newComment"),
+    comment({ id: "r-new", name: t("i-cm"), key: keyOf("Maiusc F2"), text: t("i-cm"), icon: "comment-add", pri: 9 }),
     command({ id: "r-del", name: t("r-del"), text: t("r-del"), icon: "trash", pri: 6 }, "review.deleteComment"),
     "|",
     command({ id: "r-prev", name: t("r-prev"), icon: "caret-up", pri: 5 }, "review.previousComment"),
@@ -671,16 +667,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       pri: 8,
       when: has("table.style"),
       off: off("table.style"),
-      menu: (current) => {
-        const name = current.table?.name ?? "";
-        return menuItems(
-          tableStyles("table.style", (style) => ({ table: name, style })).map((entry) => ({
-            ...entry,
-            choice: "radio" as const,
-            checked: current.table?.style === (entry.params as { style: string }).style,
-          })),
-        );
-      },
+      open: pop(tableStylesPop),
     },
     "|",
     dialog({ id: "t-dup", name: t("d-dup"), icon: "dedupe", text: t("d-dup"), pri: 4 }, "data.removeDuplicates"),
@@ -694,6 +681,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     state: () => {
       readStates();
       painting();
+      unwatch();
       return ctx.view();
     },
     left: [

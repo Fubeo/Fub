@@ -39,6 +39,7 @@ import { readView } from "../vista";
 import { commandUnavailable, mountGridPalette, type PaletteEngine } from "../palette/commands";
 import { t as fogliT } from "../palette/strings";
 import type { SurfaceMenuItem } from "../../core/editor-menu";
+import type { GridEditMode } from "../engine-parts";
 import {
   RIBBON_TABS,
   type ColorControl,
@@ -87,6 +88,11 @@ export interface RibbonEngine {
   /// cambiano spenti.
   servesCommands?(): boolean;
   setCommandEffects?: PaletteEngine["setCommandEffects"];
+  /// Ciò che i riquadri del vassoio chiedono in più (`vassoio/pop-*.ts`): se
+  /// si sta scrivendo una cella, dov'è la cella attiva, quale foglio si vede.
+  editMode?(): GridEditMode;
+  activeCellBox?(): { left: number; top: number; right: number; bottom: number } | null;
+  activeSheetId?(): string | null;
 }
 
 export interface GridRibbon {

@@ -153,6 +153,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "il bottone della barra di un file cambia fondo e colore in un passo di stato, al passaggio e quando il comando si accende o si spegne, come `.gb` del simulatore (fub-simulatore.html, riga 862)",
   }),
   Object.freeze({
+    target: /button\.of-opt(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "la voce di un riquadro del vassoio prende il velo del passaggio in un passo di stato, come `.of-opt` del simulatore (fub-simulatore.html, riga 2939)",
+  }),
+  Object.freeze({
     target: /button\.mtab(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color", "color"]),
     motivo:

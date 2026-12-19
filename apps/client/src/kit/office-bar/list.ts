@@ -41,23 +41,36 @@ export function officeIcon(name: string, size: number, cls?: string): SVGElement
   return ic;
 }
 
+/// Mette nel riquadro `el` la `listbox` delle sue voci. Il riquadro resta la
+/// finestra di `officePop`: sta in fondo all'app, fuori da ogni regione della
+/// pagina, e una `listbox` da sola lì non si raggiunge (regola `region`). Non
+/// fa una scatola sua: le voci si dispongono come figlie del riquadro.
+export function officeListbox(el: HTMLElement, label?: string): HTMLElement {
+  const list = el.ownerDocument.createElement("div");
+  list.setAttribute("role", "listbox");
+  if (label) list.setAttribute("aria-label", label);
+  list.style.display = "contents";
+  el.append(list);
+  return list;
+}
+
 export function officeList(anchor: HTMLElement, items: readonly OfficeListEntry[], o: OfficeListOptions = {}): HTMLElement | null {
   return officePop(
     anchor,
     (el) => {
       el.classList.add("of-list");
-      el.setAttribute("role", "listbox");
       if (o.w) el.style.width = `${o.w}px`;
+      const list = officeListbox(el, o.label);
       items.forEach((it, i) => {
         if (it === "-") {
-          el.append(document.createElement("hr"));
+          list.append(document.createElement("hr"));
           return;
         }
         if ("h" in it) {
           const sec = document.createElement("div");
           sec.className = "of-lh";
           sec.textContent = it.h;
-          el.append(sec);
+          list.append(sec);
           return;
         }
         const b = document.createElement("button");
@@ -85,7 +98,7 @@ export function officeList(anchor: HTMLElement, items: readonly OfficeListEntry[
         }
         const ck = officeIcon("check", 14, "of-ock");
         if (ck) b.append(ck);
-        el.append(b);
+        list.append(b);
       });
       const buttons = (): HTMLElement[] => [...el.querySelectorAll<HTMLElement>("button")];
       // Una sola opzione nel giro del Tab (la scelta, sennò la prima), che segue
