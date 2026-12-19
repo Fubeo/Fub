@@ -1216,7 +1216,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-edit.js` 457 (`xlsxInfo`), 458-465 (`xlsxThumb`
 Casi limite: un file rotto o protetto da password (niente miniatura: la riga del commutatore mostra l'icona, come per un file senza anteprima, e la sessione si chiude); un file che manca (`source` dà `null`); un foglio attivo vuoto (la tabella vuota con le sue righe); celle unite (il testo nella prima cella, le altre vuote); un file aperto con modifiche non salvate (la miniatura mostra le modifiche: la porta dà il giornale della sessione aperta); il file che cambia mentre la miniatura si fa (si scarta e si rifà alla revisione nuova); tema scuro (la miniatura resta bianca come la carta del file, come nel simulatore); 200 fogli di calcolo nella lista (coda, nessun blocco).
 Fatto quando: test di `thumb.ts` con l'host finto (`host/fake.ts` o quello dei test di `cell-reader.ts`: una lettura sola della finestra 18×5, sessione sempre chiusa anche se si annulla, cache per revisione, scarto del vecchio, file rotto, riga dei dati); i test di `cell-reader.ts` di oggi verdi senza cambiarli; `npm run bench:conformita -- --prototipo=xlsx --only=miniatura` verde in chiaro e scuro, con le eccezioni scritte. Nessuna scrittura su disco: niente giro.
 Prova: scripts/check.sh --rapido
-Stato: [~] il nucleo è in `main` con #565; il resto da fare
+Stato: [x] fatto — #851
 
 ## T46 · I riquadri del foglio nel margine
 
@@ -1238,7 +1238,7 @@ Dal prototipo: `PLAN-ui/src/xlsx-side.js` (tutto: `xlReads`, `xlUsers`, `xlBoxBo
 Casi limite: una cella con 300 precedenti (12 righe e «300» nel titolo); un riferimento a un altro foglio, anche nascosto (la riga c'è; il clic su un foglio nascosto non lo apre e dice perché); un riferimento a un altro file (la riga senza clic); un nome definito nella formula (`formulaReferences` lo colora come la cella aperta; «Legge da» dà il rettangolo del nome); una formula ciclica (il motore risponde: nessun blocco); una cella con errore; un intervallo di righe intere (le somme le dà il motore sull'area usata); sola lettura e Visualizzazione (si legge tutto, niente cestino); il file che si ricarica da disco mentre una lettura è in volo (si scarta e si rilegge); il margine chiuso (nessuna lettura); un commento lunghissimo (la carta lo taglia come quelle del documento); 500 commenti (la lista scorre; il composto li dà tutti, la carta li disegna a pezzi se servono più di 200 ms).
 Fatto quando: `cargo nextest run -p fub-format-xlsx --test commenti_letti` verde (lettura, ordine, nessun cambio di giornale, giro di `review.deleteComment`); test di `riquadri/` con l'host finto (una cella, un intervallo, le due tracce con 12 righe al più, clic che porta alla cella, risposta vecchia scartata, nessuna lettura a riquadro nascosto, cestino spento in sola lettura, smontaggio senza ascolti); test di `ui/margin/model.ts` per le due schede `c1` e `c2`; `npm run bench:conformita -- --prototipo=xlsx --only=riquadri` verde in chiaro e scuro a 1280 e 700, con le eccezioni scritte; `npm run theme:verify` senza differenze.
 Prova: scripts/check.sh --rapido
-Stato: [~] il nucleo è in `main` con #565; il resto da fare
+Stato: [x] fatto — #851
 
 ## T47 · Il pennello, la riga Trova e lo zoom del foglio
 
