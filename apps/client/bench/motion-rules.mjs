@@ -212,6 +212,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
     motivo:
       "il binario dell'interruttore passa al colore d'accento in 160 ms, come `.tog i` del simulatore (fub-simulatore.html, riga 993)",
   }),
+  Object.freeze({
+    target: /div\.dx-paper(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "cambiando modo cambia l'aspetto della carta, e la pagina del documento passa dal bianco del file alla carta del tema in 180 ms, come `.dx-paper` del prototipo (PLAN-ui/src/docx.css, riga 16)",
+  }),
 ]);
 
 /// Se una transizione CSS di sola pittura su `target` è una di

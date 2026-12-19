@@ -11,6 +11,7 @@
 // Il documento si apre e si pilota da `window.__fub` (`show`, `DX`, `dxApi`,
 // `setMode`), come fanno le scene del piano (`PLAN-ui/scene/scena-*.mjs`).
 import { PROTOTIPO as CORNICE, TRADUZIONE as TRADUZIONE_CORNICE } from "../cornice/comuni.mjs";
+import { LETTERA as SCENA_LETTERA } from "../../scene/documenti/lettera.mjs";
 
 /// Il simulatore del piano dei documenti: i selettori stanno dentro `#app`,
 /// dove nascono anche i riquadri del vassoio (`ofPop` li aggiunge ad `app`).
@@ -129,6 +130,11 @@ export async function oggetto(page, { tipo, id } = {}) {
   await page.waitForSelector(`${P} .dx-frame`);
   await dueFotogrammi(page);
 }
+
+/// La lettera con la carta adattata scelta nelle Preferenze: il simulatore la
+/// ha accesa all'apertura (`adapt: true`), l'app apre la pagina del file. Le
+/// viste che confrontano colori della carta aprono la loro scena così (`query`).
+export const ADATTATA = `${SCENA_LETTERA}&carta=adattata`;
 
 /// Il modo del documento: `pagina`, `scrittura`, `lettura`.
 export async function modo(page, m) {
