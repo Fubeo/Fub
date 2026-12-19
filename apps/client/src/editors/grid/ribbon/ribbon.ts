@@ -38,7 +38,7 @@ import { openCommandMenu, STANDARD_NAMES } from "../menu-comandi";
 import { readView } from "../vista";
 import { commandUnavailable, mountGridPalette, type PaletteEngine } from "../palette/commands";
 import { t as fogliT } from "../palette/strings";
-import type { SurfaceMenuItem } from "../../core/editor-menu";
+import type { SurfaceMenuEntry } from "../../core/editor-menu";
 import type { GridEditMode } from "../engine-parts";
 import {
   RIBBON_TABS,
@@ -66,7 +66,9 @@ export interface RibbonEngine {
   book(): GridBook | null;
   hiddenSheets(): readonly { readonly id: string; readonly name: string }[];
   viewportSize(): { width: number; height: number };
-  selection(): { readonly focus: { readonly row: number; readonly column: number } };
+  selection(): { readonly focus: { readonly row: number; readonly column: number }; readonly anchor?: { readonly row: number; readonly column: number } };
+  /// La cella attiva ha un commento (il menu del vassoio dice «Apri il commento»).
+  activeComment?(): boolean;
   /// L'oggetto selezionato sul foglio, o `null` se la selezione è di celle.
   selectedObject(): GridObject | null;
   /// L'esportazione in PDF della cartella, se la shell la offre adesso.
@@ -104,7 +106,7 @@ export interface GridRibbon {
   schedule(): void;
   /// Le voci del menu del tasto destro su `target` (`context.ts`): quelle
   /// che il catalogo serve adesso, vuote se non si danno comandi.
-  contextMenu(target: GridMenuTarget): SurfaceMenuItem[];
+  contextMenu(target: GridMenuTarget): SurfaceMenuEntry[];
   /// Monta la mini-barra in `host` e torna come toglierla. I suoi controlli
   /// sono della barra e vivono con lei: smontarla li stacca soltanto.
   mountMini(host: HTMLElement): () => void;
