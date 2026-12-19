@@ -242,6 +242,7 @@ pub const ALLOWED: &[&str] = &[
     "select.addObject",
     "select.all",
     "select.collapse",
+    "select.dragUnit",
     "select.extend",
     "select.line",
     "select.member",

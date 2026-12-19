@@ -10,7 +10,9 @@ import { createDocFontRegistry } from "./fonts/faces";
 import type { FontFaceLike } from "./fonts/faces";
 import { createFakeCanvas } from "./paint/fake-canvas";
 import type { DocumentHandle } from "./context";
-import { DX_GAP, DX_PX, fitZoom, layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
+import { mount as mountInput } from "./input";
+import { DX_GAP } from "./attrs";
+import { DX_PX, fitZoom, layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 
@@ -214,5 +216,44 @@ describe("la superficie del documento nuovo (T21)", () => {
     expect(h.port.writePackage).toHaveBeenCalledOnce();
     expect(h.file.revision).toBe(2);
     expect(h.workers[0]!.openDocIds()).toEqual([]);
+  });
+});
+
+describe("scrivere nel documento (T24)", () => {
+  const input = { parts: [{ name: "input", mount: mountInput }] };
+  const commands = (posted: { mock: { calls: unknown[][] } }, name: string): number =>
+    posted.mock.calls.filter(([envelope]) => JSON.stringify(envelope).includes(`"${name}"`)).length;
+  const type = (ime: HTMLElement, text: string): void => {
+    ime.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true }));
+  };
+
+  it("le lettere e Invio vanno al motore come comandi; il documento cambia e si può annullare", async () => {
+    const { root, surface, worker } = mount(input);
+    await opened(root);
+    const ime = root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+    const posted = vi.spyOn(worker(), "post");
+    type(ime, "ciao");
+    ime.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(commands(posted, "text.newParagraph")).toBe(1));
+    expect(commands(posted, "text.insert")).toBe(1);
+    await vi.waitFor(() => expect(surface.history?.("undo")).toBe(true));
+    expect(ime.value).toBe("");
+    surface.destroy();
+  });
+
+  it("in Lettura non si scrive; smontata non ascolta più", async () => {
+    const { root, surface, worker } = mount(input);
+    await opened(root);
+    const ime = root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+    const posted = vi.spyOn(worker(), "post");
+    surface.setMode?.(RICH_READING_MODE);
+    await vi.waitFor(() => expect(root.dataset.mode).toBe("lettura"));
+    type(ime, "no");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(commands(posted, "text.insert")).toBe(0);
+    surface.destroy();
+    type(ime, "no");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(commands(posted, "text.insert")).toBe(0);
   });
 });

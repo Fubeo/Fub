@@ -3220,6 +3220,29 @@ body[data-context-menu] > .toast-stack {
   cursor: grabbing !important;
 }
 
+/* Il campo dell'IME e della dettatura: invisibile, sul cursore, così la finestra delle proposte si apre lì. */
+.dx-ime {
+  position: absolute;
+  left: calc(var(--x, 0) * var(--u, 1px));
+  top: calc(var(--y, 0) * var(--u, 1px));
+  width: 1px;
+  height: calc(var(--h, 14) * var(--u, 1px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  line-height: 1;
+  white-space: pre;
+  pointer-events: none;
+}
+
 .dx-flow.sr-only {
   position: absolute;
   width: 1px;
