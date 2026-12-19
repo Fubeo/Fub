@@ -46,6 +46,7 @@ export const DOCX: PartAnatomy = {
         "dx-err-do",
         "dx-th",
         "dx-r",
+        "dx-proof",
         "dx-re",
         "dx-caps",
         "dx-band",

@@ -207,6 +207,19 @@ lavagne resta quello di prima.
   `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
   firma «Anonimo». Un documento in sola lettura mostra i pannelli senza
   azioni.
+- **Il correttore** (parte `proof`, `documenti/proof/`): lo stesso delle note
+  (`editors/core/proof.ts`, la rotta `fub.proof`), con le stesse impostazioni,
+  la stessa cache e lo stesso dizionario personale. Controlla i paragrafi
+  delle pagine in vista, nella lingua del paragrafo e poi in quella di
+  `proof.language`, 400 ms dopo l'ultima modifica o l'ultimo scorrimento: mai
+  una richiesta per tasto. Fra un controllo e l'altro i segni seguono il testo
+  coi rilievi che ci sono già, e una risposta su una revisione passata si
+  scarta. Le ondine stanno in `.dx-marks`, alte quanto le lettere e non quanto
+  la riga. Il menu dà i suggerimenti, «Aggiungi al dizionario» e «Ignora»
+  (finché il documento è aperto); la sostituzione è un `text.insert` sulla
+  parola, e non scrive se il testo nel frattempo è cambiato. In sola lettura i
+  segni restano e i suggerimenti no; in Lettura non ci sono segni né
+  richieste.
 - **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
@@ -303,6 +316,10 @@ un'apertura fallita ferma la scena con il messaggio della superficie.
 ha revisioni e commenti. Le foto,
 il contrasto e la tastiera le provano come le altre scene, e la mappa della
 conformità dei documenti confronta la carta su `documenti-lettera`.
+
+`documenti-correttore` scrive in cima una parola sbagliata e apre il menu dei
+suggerimenti sulla sua ondina; la rotta del correttore è finta
+(`?correttore=refusi`).
 
 Le miniature hanno `documenti-schede` e `documenti-schede-stretta`: la nota
 `live=schede-documenti` affianca in tre colonne la lettera, il verbale e il
