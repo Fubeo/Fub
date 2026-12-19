@@ -34582,7 +34582,7 @@ h6.ui-heading {
 /* La mini-barra del foglio (`editors/grid/vassoio/mini.ts`) è la `.of-mini`
    del documento, che sul foglio di carta si posa da sé: qui il posto lo dà la
    striscia. */
-.context-strip > .of-mini {
+.context-strip-mini > [role="toolbar"] {
   position: static;
 }
 /* `popin` del prototipo (righe 471, 547): scende di 4 px dall'alto e cresce
