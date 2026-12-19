@@ -15,12 +15,27 @@ I banchi che aprono il server di Vite partono sulla porta 1431, o su quella di
 `bench:giro` accettano anche `-- --port=<n>` per una corsa sola. Due banchi
 insieme vogliono due porte: il secondo sulla stessa cade.
 
-Le baseline coprono le scene in
-[`bench/scene.mjs`](../../apps/client/bench/scene.mjs) (i pezzi in `bench/scene/`), in luce scura e chiara.
+Le scene stanno in [`bench/scene.mjs`](../../apps/client/bench/scene.mjs) (i pezzi in `bench/scene/`).
+Quali si fotografano, e in quale luce, lo dice
+[`bench/scene/foto.mjs`](../../apps/client/bench/scene/foto.mjs): la schermata
+di ogni area e i suoi stati maggiori nelle due luci; le altre scene, anche
+quelle nuove, in una sola, sempre la stessa; una finestra stretta per area; il
+telefono in nessuna, finché la sua interfaccia non si rifà. Il contrasto e la
+tastiera le aprono comunque tutte, nelle due luci.
+
+`--aree=foglio,nota` (anche `tutte` e `nessuna`) limita alle scene di quelle
+aree `bench:verify`, `bench:a11y`, `bench:conformita`, `bench:animazioni` e
+`bench:motion`. Su una PR lo sceglie `cosa cambia` dai file cambiati, con le due
+tabelle di [`bench/aree.mjs`](../../apps/client/bench/aree.mjs) (di quale area è
+una scena, quali aree tocca un file): un file condiviso, o senza una riga, le fa
+guardare tutte, come `main`. Una scena nuova vuole lì la sua riga, se il nome non la
+porta già (`aree.test.ts` lo controlla); i file di un'area nuova pure, o ogni
+sua PR rifà tutto. `node bench/aree.mjs <elenco di file>` dice le aree.
+
 Le scene del foglio nella cornice (`foglio-*`, in `bench/scene/foglio/`, una
 per area della sua mappa) seguono quelle della griglia: `foglio-stretto` a
 800×800 (la finestra minima di una scena da scrivania; gli stati `*-700`
-della mappa li stringe solo `verifica.mjs`), `foglio-telefono` a 390×844.
+della mappa li stringe solo `verifica.mjs`).
 L'ambiente di riferimento usa Ubuntu, Node 22, Chromium della revisione
 Playwright fissata dal lockfile e i font del runner, inclusi DejaVu Sans Mono.
 Prima di usare un ambiente Ubuntu ricostruito, eseguire il banco sul commit

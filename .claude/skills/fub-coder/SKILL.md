@@ -105,10 +105,13 @@ stops.
   A random fail, also on `main` → its issue, a line in `instabili.txt`, a fix
   in its own PR. Fixed by another PR → `fub dipende <pr> <other>`. The runner
   → `fub rilancia <pr>` once; fix the cause if it repeats.
-- **`banco visivo` only:** look at the bot's photos (`fub foto <pr>`), then
-  `fub approva <pr> --foto`.
+- **`banco visivo` only:** nothing to do until the bot has committed its
+  photos; then one look at them (`fub foto <pr>`) and `fub approva <pr>
+  --foto`. A photo of an area the PR doesn't touch is a defect until explained.
 - **Pause** asked by the maintainer: `fub pausa on "<reason>"`; only open PRs
-  are fixed until they say otherwise. Outside a pause the rule stands: never
+  are fixed until they say otherwise. If those stop too, also `fub custode
+  ferma "<reason>"`: it stays off, across compactions and sessions, until
+  `fub custode`. Outside a pause the rule stands: never
   idle while a line of «In coda» is open.
 
 ## Context
@@ -138,8 +141,12 @@ weighed most.
   choice given «for now» or a question asked gets its line in the next PR); a plan's tasks in its `Stato:` lines; queue, approvals and the guard's facts
   in the tools' state (`fub stato`).
 - Telemetry (passive, collected hourly by the guard): read the day's report
-  when it appears in the events (`fub telemetria rapporto`), and act on its
-  «Dove intervenire» lines in a tools PR.
+  when it appears in the events (`fub telemetria rapporto`). Its «Dove
+  intervenire» lines, and every other change to the tools, go together in one
+  tools PR a week; at once only what stops the work.
+- A new session for each area: at its end, with everything sent and approved,
+  tell the maintainer the moment is good for `/clear` and `/fub-coder`, and go
+  on with the next one meanwhile.
 - Reports to the maintainer stay short: what changed for them, what needs
   their choice, the open PRs.
 - At the end: every line done or still listed, merged worktrees removed

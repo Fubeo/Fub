@@ -20,8 +20,6 @@ import {
   OF_INK,
   officeColors,
   officeList,
-  officePopNow,
-  officePopOff,
   type OfficeBarSpec,
   type OfficeControlSpec,
   type OfficeItemSpec,
@@ -35,7 +33,7 @@ import { t as ribbonT } from "../ribbon/strings";
 import { FUNCTIONS, NUMBER_FORMATS, numberFormatOf, type RibbonView } from "../ribbon/tabs/base";
 import { TAB_COLORS } from "../ribbon/tabs/home";
 import { commentPop } from "./pop-commento";
-import type { TrayPop } from "./pop-comune";
+import { closeStalePop, openTrayPop, type TrayPop } from "./pop-comune";
 import { conditionalPop } from "./pop-condizionale";
 import { functionsPop } from "./pop-funzioni";
 import { symbolsPop } from "./pop-simboli";
@@ -235,30 +233,11 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
 
   // ── I riquadri ────────────────────────────────────────────────────────
 
-  /** Dove si lavora: il foglio e la cella attiva. */
-  const where = (): string => {
-    const { row, column } = engine.selection().focus;
-    return `${engine.activeSheetId?.() ?? ""}!${row},${column}`;
-  };
-  /** Il riquadro aperto da una voce, con la cella di quando si è aperto. */
-  let watched: { readonly el: HTMLElement; readonly at: string } | null = null;
-  /** Il riquadro parla della cella di prima: cambiata la cella, si chiude. */
-  const unwatch = (): void => {
-    if (!watched) return;
-    const open = officePopNow() === watched.el;
-    if (open && where() === watched.at) return;
-    if (open) officePopOff();
-    watched = null;
-  };
-  /** Apre un riquadro (`pop-*.ts`), anche dopo una lettura dal motore. */
+  /** Apre un riquadro (`pop-*.ts`), che si chiude se cambia la cella attiva. */
   const pop =
     (fn: TrayPop) =>
-    (anchor: HTMLElement): void => {
-      const at = where();
-      void Promise.resolve(fn(ctx, anchor)).then((el) => {
-        if (el && !ctx.life.closed) watched = { el, at };
-      });
-    };
+    (anchor: HTMLElement): void =>
+      openTrayPop(ctx, fn, anchor);
 
   /** Inserisci funzione: l'elenco di tutte, per categoria. */
   const functions = (spec: Omit<Spec, "when" | "off" | "open">): Spec => ({
@@ -681,7 +660,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     state: () => {
       readStates();
       painting();
-      unwatch();
+      closeStalePop(ctx);
       return ctx.view();
     },
     left: [

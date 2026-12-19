@@ -1,11 +1,13 @@
-// **Il fotografo**: scatta ogni scena in tutte e due le luci, le confronta con
-// le baseline in repo, e compone il foglio di contatto (§31.1).
+// **Il fotografo**: scatta ogni scena nelle sue luci (`scene/foto.mjs` dice
+// quali), la confronta con le baseline in repo, e compone il foglio di contatto
+// (§31.1).
 //
 //     node bench/photos.mjs              # verifica: rosso se qualcosa è cambiato
 //     node bench/photos.mjs --update   # riscrive le baseline
 //     node bench/photos.mjs --only=kit,mini-barra-colore   # solo quelle scene
 //     node bench/photos.mjs --workers=4                    # più pagine in parallelo nello stesso browser
 //     node bench/photos.mjs --light=dark                   # una luce sola (la CI ne fa una per job)
+//     node bench/photos.mjs --aree=foglio,nota             # le scene di quelle aree (`aree.mjs`)
 //
 // Una foto diversa dalla baseline, o una scena che non arriva allo scatto, si
 // rifà una volta in una pagina nuova: se il secondo scatto è uguale, è
@@ -83,7 +85,8 @@ import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
-import { SCENE, LIGHTS, sceneUrl, photoFilename } from "./scene.mjs";
+import { areeDagliArgomenti, nelleAree } from "./aree.mjs";
+import { SCENE, LIGHTS, photoLights, sceneUrl, photoFilename } from "./scene.mjs";
 import {
   openStage,
   openPage,
@@ -118,19 +121,26 @@ if (!Number.isInteger(WORKERS) || WORKERS < 1) {
   process.exit(2);
 }
 
+/// Le aree chieste con `--aree=a,b` (su una PR, quelle che la PR tocca).
+const areas = areeDagliArgomenti(process.argv);
+
 /// Le scene chieste con `--only=a,b`: per riprovare una scena sola senza
-/// fotografarle tutte. Un id sconosciuto ferma tutto, invece di dare un verde
-/// su zero foto.
+/// fotografarle tutte. Un id sconosciuto, o di una scena che non si fotografa,
+/// ferma tutto, invece di dare un verde su zero foto.
 const only = process.argv
   .find((arg) => arg.startsWith("--only="))
   ?.slice("--only=".length)
   .split(",")
   .filter(Boolean);
-const chosen = only ? SCENE.filter((scene) => only.includes(scene.id)) : SCENE;
-if (only && chosen.length !== only.length) {
-  const known = new Set(SCENE.map((scene) => scene.id));
-  console.error(`scena sconosciuta: ${only.filter((id) => !known.has(id)).join(", ")}`);
-  process.exit(2);
+const photographed = SCENE.filter((scene) => photoLights(scene).length > 0);
+const chosen = photographed.filter((scene) => nelleAree(scene, areas) && (!only || only.includes(scene.id)));
+if (only) {
+  const known = new Set(photographed.map((scene) => scene.id));
+  const unknown = only.filter((id) => !known.has(id));
+  if (unknown.length) {
+    console.error(`scena sconosciuta, o senza foto (scene/foto.mjs): ${unknown.join(", ")}`);
+    process.exit(2);
+  }
 }
 
 /// Una luce sola con `--light=dark|light`: la CI fotografa le due luci in due
@@ -187,7 +197,7 @@ async function main() {
   const jobs = [];
   for (const light of lights) {
     for (const scene of SET.scenes) {
-      jobs.push({ light, scene, index: jobs.length });
+      if (photoLights(scene).includes(light)) jobs.push({ light, scene, index: jobs.length });
     }
   }
   const report = new Array(jobs.length);
@@ -416,7 +426,7 @@ ${SHEET_STYLE}</style>
 <body>
 <header>
   <h1>Foglio di contatto</h1>
-  <p class="sommario"><b>${SET.scenes.length}</b> scene · <b>${report.length}</b> foto${lightArg ? ` in luce ${lightArg === "dark" ? "scura" : "chiara"}` : ""} ·
+  <p class="sommario"><b>${forScene.size}</b> scene · <b>${report.length}</b> foto${lightArg ? ` in luce ${lightArg === "dark" ? "scura" : "chiara"}` : ""} ·
      ${changedItems.length === 0 ? "tutte uguali alle baseline" : `<b>${changedItems.length}</b> da guardare`}
      ${recovered.length ? ` · <b>${recovered.length}</b> instabili ma riprese al secondo scatto (instabili.json)` : ""}
      ${nearCount ? ` · <b>${nearCount}</b> uguali ma sotto la soglia, da guardare (sottosoglia.json)` : ""}
@@ -444,7 +454,7 @@ async function summary(report) {
     // il lavoro sa quale delle due è stata. Il presidio (`scene.test.ts`) le
     // rende rosse comunque.
     const expected = new Set(report.map((r) => r.name));
-    const orphans = only || lightArg ? [] : (await readdir(SET.baseline))
+    const orphans = only || lightArg || areas ? [] : (await readdir(SET.baseline))
       .filter((f) => f.endsWith(".png"))
       .filter((f) => !expected.has(basename(f)));
     console.log(`\n${count(OUTCOMES.written)} baseline scritte in ${SET.baselineLabel}`);
@@ -467,6 +477,7 @@ async function summary(report) {
     for (const r of near) console.log(`::notice title=Banco visivo sotto soglia::${r.foto}: ${r.pixel} pixel diversi, da guardare se la PR li voleva`);
   }
 
+  if (areas) console.log(`\nLe aree chieste: ${areas.join(", ") || "nessuna, niente da fotografare"}.`);
   const { lines, exitCode } = verifySummary(report, { updateHint: SET.updateHint });
   console.log(`\n${lines[0]}`);
   console.log(`Il foglio di contatto: ${sheet}`);
