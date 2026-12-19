@@ -295,7 +295,7 @@ note, si fa da parte.
 barra del documento, il foglio, l'ispettore con Commenti, Revisioni e
 Proprietà, la riga sotto il foglio quando c'è, poi il pannello dei file se è aperto.
 **Maiusc+F6** fa il giro al contrario. Una zona chiusa non si conta, e in Lettura la barra
-non c'è. F6 vale anche per gli altri fogli, una zona sola; la scorciatoia si cambia in
+non c'è. F6 vale anche per gli altri fogli, una zona sola, e passa da un riquadro all'altro; si cambia in
 Preferenze. Tab resta nel testo: **Esc, poi Tab** ne esce, come nelle [note](editor-writing.md#uscire-dal-testo-con-la-tastiera).
 
 Il formato si vede prima di aprire: nell'albero, nelle schede e nel

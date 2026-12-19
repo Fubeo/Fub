@@ -4,10 +4,10 @@ import { focusZone } from "../../ui/a11y";
 
 /// La superficie finta: due zone sue, la barra e la pagina, come un documento.
 let surfaceZones: string[] | null = ["bar", "page"];
-const focusEditor = vi.fn(() => document.getElementById("page")?.focus());
+const focusEditor = vi.fn(() => document.getElementById({ p1: "page", p2: "note" }[layout.focus] ?? "")?.focus());
 
 function surfaceStep(step: 1 | -1): boolean | null {
-  if (!surfaceZones) return null;
+  if (!surfaceZones || layout.focus !== "p1") return null;
   const elements = surfaceZones.map((id) => document.getElementById(id)!);
   const at = elements.findIndex((element) => element.contains(document.activeElement));
   const next = at < 0 ? (step > 0 ? 0 : elements.length - 1) : at + step;
@@ -22,12 +22,17 @@ vi.mock("../../state/document-controller", () => ({
   focusEditor: () => focusEditor(),
   stepSurfaceZone: (step: 1 | -1) => surfaceStep(step),
 }));
-vi.mock("../../state/layout", () => ({ layout: { focus: "p1" } }));
+const layout = { focus: "p1" };
+vi.mock("../../state/layout", () => ({
+  get layout() { return layout; },
+  focusPane: (id: string) => { layout.focus = id; },
+}));
 
 const { stepZone, zones } = await import("./zones");
 
 beforeEach(() => {
   surfaceZones = ["bar", "page"];
+  layout.focus = "p1";
   focusEditor.mockClear();
   document.body.innerHTML = `
     <aside id="sidebar"><input id="filter" /></aside>
@@ -43,6 +48,15 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.body.replaceChildren();
 });
+
+/// Un altro foglio, subito dopo il primo.
+function addPane(id: string, html: string): void {
+  const pane = document.createElement("div");
+  pane.className = "pane";
+  pane.dataset.pane = id;
+  pane.innerHTML = html;
+  document.querySelector(".pane")!.after(pane);
+}
 
 /// Il giro di F6 a partire da dove sta il fuoco, `count` passi.
 function ring(step: 1 | -1, count: number): string[] {
@@ -94,5 +108,22 @@ describe("F6 fra le zone della finestra", () => {
     stepZone(1);
     expect(document.activeElement?.id).toBe("status-band");
     expect(zones().map((zone) => zone.element.id || "pane")).toEqual(["sidebar", "pane", "right-pane", "status-band"]);
+  });
+
+  it("passa da un foglio all'altro, nell'ordine in cui sono divisi", () => {
+    addPane("p3", `<button class="tab" aria-selected="true" id="tab-graph">Grafo</button>`);
+    addPane("p2", `<div id="note" tabindex="0"></div>`);
+    document.getElementById("tab-home")!.focus();
+    expect(ring(1, 4)).toEqual(["page", "note", "tab-graph", "comments"]);
+    expect(layout.focus).toBe("p3");
+    expect(ring(-1, 4)).toEqual(["tab-graph", "note", "page", "tab-home"]);
+    expect(layout.focus).toBe("p1");
+  });
+
+  it("le zone si chiedono al foglio dove sta il fuoco, anche se quello dichiarato è un altro", () => {
+    addPane("p2", `<div id="note" tabindex="0"></div>`);
+    layout.focus = "p2";
+    document.getElementById("tab-home")!.focus();
+    expect(ring(1, 2)).toEqual(["page", "note"]);
   });
 });

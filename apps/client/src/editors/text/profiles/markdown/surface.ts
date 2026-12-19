@@ -104,7 +104,7 @@ import { MARKDOWN_EXPORTS } from "./exports";
 import { insertReferencesAt, markdownReference } from "./references";
 import { declaredLanguage, frontmatterRange, renderMarkdown } from "./render";
 import { clipboardHtml } from "./copy-html";
-import { commentCut, copiedSelection, FUB_MARKDOWN_TYPE, rememberCut, type CarriedCut } from "./comments/copy";
+import { commentCut, copiedSelection, FUB_MARKDOWN_TYPE, rememberCut, writeNoteCopy, type CarriedCut } from "./comments/copy";
 import { COMMENT_ACTION, COMMENT_CHORD, markdownComments } from "./comments/discussions";
 import type { ProofPorts } from "../../../core/proof-ports";
 import { forEachDiagnostic, type Diagnostic } from "@codemirror/lint";
@@ -764,7 +764,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     copied = null;
     carried = null;
     if (text === null || !event.defaultPrevented || !event.clipboardData) return;
-    event.clipboardData.setData("text/html", clipboardHtml(text, forms));
+    writeNoteCopy(event.clipboardData, clipboardHtml(text, forms));
     if (cut) event.clipboardData.setData(FUB_MARKDOWN_TYPE, cut.markdown);
   };
   life.listen(parent, "copy", beforeCopy, { capture: true });
