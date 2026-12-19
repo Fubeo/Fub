@@ -839,7 +839,7 @@ export interface NewBasePort {
   /// La nota si può ancora scrivere (aperta, non in sola lettura).
   writable(): boolean;
   /// Dice all'utente che cosa non è andato.
-  notify(message: string): void;
+  notify(message: string, tone?: "info" | "guasto"): void;
 }
 
 /// Il nome di una Base come lo scrive l'utente, pulito: senza `.base` e

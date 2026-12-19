@@ -236,6 +236,7 @@ function object(value: unknown): DocObject {
       if (!Array.isArray(b) || b.length !== 4) throw invalid(what);
       return [finite(b[0], what), finite(b[1], what), finite(b[2], what), finite(b[3], what)] as const;
     }),
+    hf: flag(o.hf, what),
     svg: o.svg,
     alt: o.alt,
   };

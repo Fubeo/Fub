@@ -175,7 +175,8 @@ impl Docs {
         };
         if old.is_none() {
             if let Some(w) = req.w {
-                params["width"] = json!(w);
+                // `insert.picture` prende pixel CSS, la domanda è in punti.
+                params["width"] = json!(w * 96.0 / 72.0);
             }
             if let Some(alt) = &req.alt {
                 params["alt"] = json!(alt);

@@ -95,6 +95,10 @@ fn a_page_lists_its_objects_and_its_equation() {
     let mut kinds: Vec<&str> = list.iter().map(|o| o["kind"].as_str().unwrap()).collect();
     kinds.sort_unstable();
     assert_eq!(kinds, ["equation", "image", "image", "text"]);
+    assert!(
+        list.iter().all(|o| o["hf"] == false),
+        "sono tutti nel testo"
+    );
     for o in &list {
         assert!(
             o["w"].as_f64().unwrap() > 0.0 && o["h"].as_f64().unwrap() > 0.0,
@@ -245,11 +249,8 @@ fn a_drawing_enters_changes_and_survives_saving() {
     assert_eq!(new["result"]["pos"], start);
     assert_eq!(new["revision"], "1");
     let made = ask(&mut docs, h, json!({"pos": [start]})).unwrap()[0].clone();
-    // Le proporzioni chieste, non quelle del PNG, che qui è di un punto solo.
-    assert!(
-        near(&made["h"], made["w"].as_f64().unwrap() / 2.0),
-        "{made}"
-    );
+    // La misura chiesta, in punti, non quella del PNG, che qui è di un punto solo.
+    assert!(near(&made["w"], 160.0) && near(&made["h"], 80.0), "{made}");
     assert_eq!(made["alt"], "Schema");
     let key = made["svg"].as_str().unwrap().to_string();
     assert_eq!(docs.media(h, &key).unwrap(), SVG.as_bytes());

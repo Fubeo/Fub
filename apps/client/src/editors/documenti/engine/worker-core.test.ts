@@ -10,7 +10,7 @@ import { asDocxExports, createDocWorkerCore, type DocxWasmExports } from "./work
 /** Un oggetto come lo dà il ponte. */
 const OBJECT = {
   page: 0, x: 72, y: 60, w: 120, h: 80, deg: 15, flipH: false, flipV: false, pos: { story: "body", path: [2], off: 4 }, wrap: "square", kind: "image",
-  movable: true, resizable: true, min: 4, textBox: false, boxes: [[1, 2, 3, 4]], svg: "image2.svg", alt: "Una barca",
+  movable: true, resizable: true, min: 4, textBox: false, boxes: [[1, 2, 3, 4]], hf: false, svg: "image2.svg", alt: "Una barca",
 };
 
 /** Un ponte finto: ogni funzione scrive la sua uscita in una memoria vera. */
@@ -186,6 +186,7 @@ describe("il cuore del worker", () => {
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, rects: [[0, 1, 2, 3]], revision: "3" }) }],
       // Un oggetto di un genere che il client non conosce, e uno senza la sua misura.
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, kind: "nuovo" }], revision: "1" }) }],
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, hf: undefined }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, w: null }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, boxes: [[1, 2]] }], revision: "1" }) }],
       [{ type: "hit", docId: 1, page: 0, x: 1, y: 1 }, { fub_hit: () => ({ pos: { story: "altro", path: [], off: 0 } }) }],

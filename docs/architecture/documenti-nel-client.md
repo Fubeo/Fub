@@ -105,9 +105,9 @@ I file sono in `apps/client/src/editors/documenti/engine/`.
 - **`fake-worker.ts`** parla lo stesso protocollo in memoria, con un
   documento finto di due pagine, per le prove e per il banco.
 
-Le prove col modulo vero (`worker-core.motore.test.ts`: apre un documento del
-corpus, scrive, dipinge, serializza, riapre, e prova gli errori tipati e i
-pacchetti ostili) chiedono la compilazione di WordCraft, minuti la prima
+Le prove col modulo vero (i file `*.motore.test.ts`; `worker-core.motore.test.ts`
+apre un documento del corpus, scrive, dipinge, serializza, riapre, e prova gli
+errori tipati e i pacchetti ostili) chiedono la compilazione di WordCraft, minuti la prima
 volta. Girano solo con `FUB_DOCX_WASM=1`: nella CI nel job degli invarianti,
 dopo `check-docx-wasm.mjs` che ha già fatto il modulo, e in `scripts/check.sh`
 con lo scope del ponte. Le altre prove del worker usano un ponte finto o il
@@ -235,6 +235,19 @@ lavagne resta quello di prima.
   parola, e non scrive se il testo nel frattempo è cambiato. In sola lettura i
   segni restano e i suggerimenti no; in Lettura non ci sono segni né
   richieste.
+- **Gli oggetti** (parte `objects`, `documenti/objects/`): immagini, forme,
+  caselle, gruppi, grafici e formule si prendono con un clic; con Maiusc o col
+  lazo (Alt e trascina, o «Scegli più oggetti» nel menu) se ne prendono
+  diversi. La cornice ha otto maniglie (dagli angoli immagini e disegni
+  tengono le proporzioni); si sposta trascinando, anche a frecce, ma non un
+  oggetto in linea col testo o un grafico. Durante il trascinamento si
+  muove solo la cornice: il motore riceve un comando al rilascio
+  (`arrange.*`). Il menu dà testo intorno, rotazione, ordine, testo
+  alternativo ed Elimina. Un disegno di Fub nasce dal «/» o si riapre con un
+  doppio clic nell'editor dei disegni (`objects/drawing.ts`,
+  `editors/rich/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di
+  ripiego, che fa la finestra. Se il documento si chiude col disegno aperto,
+  le modifiche fatte fin lì si salvano.
 - **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
@@ -337,6 +350,11 @@ prime tre parole), `documenti-scrivi` (una riga scritta in cima) e
 `documenti-ime` (una parola in composizione); la mappa confronta il cursore e
 la scelta. Il banco della tastiera esce dal testo con Esc e Tab, come chi
 scrive.
+
+Le scene di `scene/documenti/oggetti.mjs` prendono gli oggetti col mouse, nel
+loro punto della pagina: `documenti-oggetto` (un'immagine con le maniglie),
+`documenti-formula`, `documenti-oggetti` (due insieme) e `documenti-lazo`; la
+mappa confronta la cornice sulle prime due.
 
 `documenti-correttore` scrive in cima una parola sbagliata e apre il menu dei
 suggerimenti sulla sua ondina; la rotta del correttore è finta
