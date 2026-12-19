@@ -16812,7 +16812,9 @@ textarea.of-in {
   border-bottom-color: var(--border);
   background-image: linear-gradient(var(--border), var(--border));
   background-position: right center;
-  background-size: 1px 40%;
+  /* Pixel interi (il 40% di 28 è 11,2): su mezzo pixel il trattino si
+     arrotonda in su o in giù secondo lo strato che lo dipinge. */
+  background-size: 1px 12px;
 }
 .grid-row-header {
   border-right-color: var(--border);
@@ -16851,7 +16853,7 @@ textarea.of-in {
     linear-gradient(var(--border-strong), var(--border-strong)),
     linear-gradient(var(--border), var(--border));
   background-position: left center, right center;
-  background-size: 3px 50%, 1px 40%;
+  background-size: 3px 14px, 1px 12px;
 }
 .grid-row-header.after-hidden {
   background-image: linear-gradient(var(--border-strong), var(--border-strong));
