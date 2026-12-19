@@ -2,24 +2,11 @@
 // cursore, due prendono la parola, tre il paragrafo, il Maiuscolo estende; trascinando si sceglie, a
 // parole o paragrafi interi se si è cominciato con un doppio o triplo clic, e vicino ai bordi la carta
 // scorre. Il dito resta fuori: il telefono avrà la sua forma (desktop soltanto, per ora).
-import { DX_ATTR, DX_GAP } from "../attrs";
-import { POINTER_PRIORITY, type Disposer, type DxPartContext, type PaneView } from "../context";
+import { DX_ATTR } from "../attrs";
+import { POINTER_PRIORITY, type Disposer, type DxPartContext } from "../context";
 import type { DocPos } from "../engine/protocol";
+import { pointAt, type PagePoint } from "../geometry";
 import { contains } from "./selection";
-
-/** Un punto sulla carta: la pagina e dove, in punti dalla sua cima. */
-export interface PagePoint {
-  readonly page: number;
-  readonly x: number;
-  readonly y: number;
-}
-
-/** La pagina di un punto della carta continua: a metà dello spazio fra due pagine si passa alla seguente. */
-export function pointAt(view: PaneView, x: number, y: number): PagePoint {
-  let page = 0;
-  while (page < view.tops.length - 1 && y > (view.tops[page] ?? 0) + (view.heights[page] ?? 0) + DX_GAP / 2) page++;
-  return { page, x, y: y - (view.tops[page] ?? 0) };
-}
 
 interface Click {
   readonly t: number;

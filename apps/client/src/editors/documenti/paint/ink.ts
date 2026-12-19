@@ -4,16 +4,23 @@
 // passato per la sua penna: i punti, la larghezza, il colore e l'opacità,
 // non la penna. Un tratto pieno ha la punta del Pennarello (larghezza
 // costante, punte tonde), un tratto velato quella dell'Evidenziatore, che si
-// fonde con la carta.
+// fonde con la carta. Di notte (`tone`) la penna si schiarisce come il testo
+// grande; l'evidenziatore resta del suo colore, un velo più leggero dipinto
+// sopra la carta scura, come `dxItemPaint` del prototipo: «moltiplicare» sul
+// nero lo spegnerebbe.
 //
 // Il contorno costa: una pagina può avere `MAX_INK_PER_PAGE` (2000) tratti, e
 // la lista di una pagina si rilegge a ogni cambio. Il contorno si ricorda per
 // il contenuto del tratto, non per l'oggetto della lista.
 
 import type { DisplayInk } from "../engine/display";
+import type { Adapter } from "../../../theme/adapt";
 import { inkPath } from "../../../ink/outline";
 import { penBrush, penLook, type PenBlend, type PenId } from "../../../ink/pens";
 import { quantizeInk, type InkSample } from "../../../ink/sample";
+
+/** Di notte l'evidenziatore è un velo di 0,3 dove di giorno è 0,42 (`dxItemPaint` del prototipo). */
+export const NIGHT_HIGHLIGHT = 0.3 / 0.42;
 
 /** I contorni ricordati: più dei tratti di una pagina piena. */
 export const INK_PATHS_KEPT = 4096;
@@ -53,8 +60,8 @@ interface InkShape {
 }
 
 export interface InkPainter {
-  /** Dipinge un tratto. */
-  paint(ctx: CanvasRenderingContext2D, item: DisplayInk): void;
+  /** Dipinge un tratto; con `tone` sulla carta scura della notte. */
+  paint(ctx: CanvasRenderingContext2D, item: DisplayInk, tone?: Adapter | null): void;
   /** Quanti contorni ricorda. */
   size(): number;
   clear(): void;
@@ -91,12 +98,19 @@ export function createInkPainter(options: InkPainterOptions = {}): InkPainter {
     return shape;
   };
 
-  const paintOne = (ctx: CanvasRenderingContext2D, item: DisplayInk): void => {
+  const paintOne = (ctx: CanvasRenderingContext2D, item: DisplayInk, tone: Adapter | null = null): void => {
     const shape = shapeOf(item);
     if (shape === null) return;
+    const veil = shape.blend === "multiply";
+    if (tone !== null) {
+      ctx.globalAlpha = veil ? item.a * NIGHT_HIGHLIGHT : item.a;
+      ctx.fillStyle = veil ? item.c : tone.color(item.c, "large");
+      ctx.fill(shape.path);
+      return;
+    }
     ctx.globalAlpha = item.a;
     ctx.fillStyle = item.c;
-    if (shape.blend === "multiply") {
+    if (veil) {
       ctx.globalCompositeOperation = "multiply";
       ctx.fill(shape.path);
       ctx.globalCompositeOperation = "source-over";

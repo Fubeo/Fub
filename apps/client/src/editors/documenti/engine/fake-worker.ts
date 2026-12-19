@@ -283,6 +283,29 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
           selection: doc.selection,
         };
       }
+      case "proofText": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
+        // Il testo sta tutto sulla prima pagina; la seconda ha solo il suo numero, fuori dal corpo.
+        const paras =
+          req.page === 0 && doc.text.trim() !== ""
+            ? [{ path: [0], text: doc.text, lang: "it-IT", list: false, skip: [] }]
+            : [];
+        return { type: "proofText", paras, revision: doc.revision };
+      }
+      case "proofRects": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
+        // Le lettere del documento finto sono larghe uguali, uno scarto ciascuna.
+        const rects = req.ranges.map(({ path, start, end }) =>
+          req.page === 0 && path.length === 1 && path[0] === 0 && start < end && end <= doc.text.length
+            ? [{ x: 72 + start * CHAR_WIDTH, y: 75, w: (end - start) * CHAR_WIDTH, h: 13 }]
+            : [],
+        );
+        return { type: "proofRects", rects, revision: doc.revision };
+      }
       case "serialize": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;

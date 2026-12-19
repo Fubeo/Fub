@@ -23,8 +23,8 @@ import type { Look } from "../../theme/content-look";
 import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
-import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
-import type { DocPos, DocSelection } from "./engine/protocol";
+import type { DocCaretState, DocCommandOutcome, DocPageList, DocProofRects, DocProofText } from "./engine/client";
+import type { DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -40,6 +40,10 @@ export interface DocumentHandle {
   hit(page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli della selezione di questo riquadro. */
   caret(): Promise<DocCaretState>;
+  /** I paragrafi del corpo sulla pagina, per il correttore. */
+  proofText(page: number): Promise<DocProofText>;
+  /** I rettangoli dei pezzi da sottolineare sulla pagina, uno elenco per pezzo. */
+  proofRects(page: number, ranges: readonly DocProofRange[]): Promise<DocProofRects>;
   /** Annulla (`-1`) o ripete (`1`) nel documento: la cronologia è del documento, non del riquadro. */
   undo(step: -1 | 1): Promise<DocCommandOutcome>;
   /** Quante pagine ha adesso. */
@@ -68,7 +72,7 @@ export interface PaneState {
    * qualcuno non li richiede.
    */
   caret(): DocCaretState | null;
-  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è alta ogni pagina, in punti. */
+  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è larga e alta ogni pagina, in punti. */
   view(): PaneView;
   /** L'elemento che scorre (`.dx-scroll`). */
   readonly scroller: HTMLElement;
@@ -81,6 +85,7 @@ export interface PaneState {
 export interface PaneView {
   readonly u: number;
   readonly tops: readonly number[];
+  readonly widths: readonly number[];
   readonly heights: readonly number[];
 }
 
@@ -147,7 +152,8 @@ export interface DxBusEvents {
   readonly "drawing:open": { readonly id: string };
   readonly "comment:new": undefined;
   readonly "save-copy": undefined;
-  readonly "zoom:open": undefined;
+  /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
+  readonly "zoom:open": { readonly anchor: HTMLElement };
   readonly "ink:replay": undefined;
   readonly "ink:shapes": undefined;
   readonly "ink:auto": undefined;

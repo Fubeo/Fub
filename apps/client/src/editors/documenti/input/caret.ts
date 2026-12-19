@@ -4,6 +4,7 @@
 // componendo (`.dx-pre`) stanno sul cursore, così la finestra delle proposte si apre lì.
 import type { DocCaret, DocRect } from "../engine/protocol";
 import type { Disposer, DxPartContext, PaneView } from "../context";
+import { boxStyle } from "../geometry";
 import { isCollapsed } from "./selection";
 
 export interface CaretMarks {
@@ -15,11 +16,6 @@ export interface CaretMarks {
 }
 
 const n2 = (v: number): string => v.toFixed(2);
-/** Le variabili di un rettangolo: `y` dalla cima della sua pagina, nella carta continua. */
-export function boxStyle(view: PaneView, r: { readonly page: number; readonly x: number; readonly y: number; readonly w: number; readonly h: number }): string {
-  return `--x:${n2(r.x)};--y:${n2((view.tops[r.page] ?? 0) + r.y)};--w:${n2(r.w)};--h:${n2(r.h)}`;
-}
-
 export function mountCaret(ctx: DxPartContext): CaretMarks {
   const over = ctx.layers.content;
   const sels = over.querySelector<HTMLElement>(".dx-sels");

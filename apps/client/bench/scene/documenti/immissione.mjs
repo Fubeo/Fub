@@ -8,10 +8,10 @@
 import { openWordDocument } from "../gesti-documenti.mjs";
 import { LETTERA } from "./lettera.mjs";
 
-const dueFotogrammi = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+export const dueFotogrammi = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 /// Il fuoco nel documento e il cursore all'inizio: un clic sul margine della prima pagina, poi Ctrl+Inizio.
-async function cursoreAllInizio(page) {
+export async function cursoreAllInizio(page) {
   await openWordDocument(page);
   // La carta non prende il puntatore (`.dx-papers`, `pointer-events: none`): lo prende il palco sotto, come
   // per una persona. Si clicca dunque col mouse nel punto della prima pagina, non sul suo elemento.

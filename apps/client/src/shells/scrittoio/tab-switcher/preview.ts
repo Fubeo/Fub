@@ -43,7 +43,8 @@ export function previewKindOf(tab: Tab): string {
   return tab.doc.slice(dot + 1).toLowerCase() || "md";
 }
 
-function appendMeta(host: HTMLElement, rows: readonly { readonly icon: string; readonly text: string }[]): void {
+/// Le righe con l'icona sotto l'anteprima: cartella, misura, dove si vede.
+export function appendMeta(host: HTMLElement, rows: readonly { readonly icon: string; readonly text: string }[]): void {
   const meta = document.createElement("div");
   meta.className = "sw-meta";
   for (const row of rows) {

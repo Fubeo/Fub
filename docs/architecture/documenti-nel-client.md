@@ -37,6 +37,16 @@ build vera non contiene il motore.
 - Le voci d'immagine portano la chiave dell'immagine nel modello (`m`, il
   nome del file, non il percorso della parte); `fub_media` ne dà i byte, anche
   per un'immagine inserita e non ancora salvata: la finestra non legge lo ZIP.
+- Il correttore del motore è spento all'apertura: le parole le segna quello
+  di Fub, nella finestra, con le lingue, le impostazioni e il dizionario
+  personale delle note. Il ponte gli dà, per una pagina, i paragrafi del
+  corpo che ci stanno (`fub_proof_text`: il testo con oggetti e testo
+  cancellato come U+0001, la lingua `w:lang` risolta con gli stili, se è una
+  voce d'elenco, i pezzi da non controllare: testo nascosto, collegamenti,
+  «non controllare»), e i rettangoli in punti dei pezzi da sottolineare
+  (`fub_proof_rects`, al più 1024 per volta; un pezzo che non c'è più ha
+  l'elenco vuoto), con la revisione che descrivono (`src/proof.rs`). Gli
+  scarti sono byte UTF-8, come nelle posizioni.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
@@ -169,9 +179,8 @@ lavagne resta quello di prima.
 - **L'apertura**: prende in prestito la sessione del pacchetto del documento
   (sotto), aspetta che il documento sia aperto nel suo motore, misura le
   pagine e le mette una sotto
-  l'altra con 14 punti fra l'una e l'altra; lo zoom segue la larghezza del
-  riquadro, al più 1,25. Un documento che non si apre lo dice al posto della
-  pagina d'attesa.
+  l'altra con 14 punti fra l'una e l'altra. Un documento che non si apre lo
+  dice al posto della pagina d'attesa.
 - **La pittura**: al fotogramma dopo uno scorrimento o un cambio di misura
   dipinge le pagine da un'altezza sopra lo schermo a due sotto e lascia le
   tele di quelle oltre quattro sopra o cinque sotto. La lista di una pagina
@@ -212,12 +221,36 @@ lavagne resta quello di prima.
   `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
   firma «Anonimo». Un documento in sola lettura mostra i pannelli senza
   azioni.
+- **Il correttore** (parte `proof`, `documenti/proof/`): lo stesso delle note
+  (`editors/core/proof.ts`, la rotta `fub.proof`), con le stesse impostazioni,
+  la stessa cache e lo stesso dizionario personale. Controlla i paragrafi
+  delle pagine in vista, nella lingua del paragrafo e poi in quella di
+  `proof.language`, 400 ms dopo l'ultima modifica o l'ultimo scorrimento: mai
+  una richiesta per tasto. Fra un controllo e l'altro i segni seguono il testo
+  coi rilievi che ci sono già, e una risposta su una revisione passata si
+  scarta. Le ondine stanno in `.dx-marks`, alte quanto le lettere e non quanto
+  la riga. Il menu dà i suggerimenti, «Aggiungi al dizionario» e «Ignora»
+  (finché il documento è aperto); la sostituzione è un `text.insert` sulla
+  parola, e non scrive se il testo nel frattempo è cambiato. In sola lettura i
+  segni restano e i suggerimenti no; in Lettura non ci sono segni né
+  richieste.
 - **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
   0252), e una modifica fatta in un riquadro ridipinge l'altro.
-- **Ciò che non fa**: la carta resta chiara in ogni tema e Scrittura impagina
-  come Pagina (la carta adattata e la colonna sono della parte `views`).
+- **I modi, lo zoom e la notte** (parte `views`, `documenti/views/`). La parte
+  decide nello stato condiviso, la superficie scrive sul guscio: `--u` (la
+  scala della carta), `data-ink`, `data-paper`. Lo zoom è del riquadro e vive
+  in memoria: segue la larghezza fino al 125%, Ctrl con la rotella ingrandisce,
+  Ctrl+0 torna al 100%, e la shell può chiedere Adatta larghezza e Pagina
+  intera. La carta del file resta bianca col tema scuro, coi segni di Fub nei
+  colori della carta (`--paper-*`); la pagina adattata
+  (`appearance.content-look`) e Scrittura vestono il tema, e il pittore porta i
+  colori del file sulla carta scura (`theme/adapt.ts`). Lettura posa
+  l'attrezzo e chiude l'intestazione. La riga dei suggerimenti segue la
+  situazione, non i tasti.
+- **Ciò che non fa**: Scrittura impagina come Pagina, e la carta si stringe col
+  riquadro: il ponte del motore non espone ancora la vista Web.
 
 ## La sessione del pacchetto
 
@@ -315,6 +348,10 @@ prime tre parole), `documenti-scrivi` (una riga scritta in cima) e
 la scelta. Il banco della tastiera esce dal testo con Esc e Tab, come chi
 scrive.
 
+`documenti-correttore` scrive in cima una parola sbagliata e apre il menu dei
+suggerimenti sulla sua ondina; la rotta del correttore è finta
+(`?correttore=refusi`).
+
 Le miniature hanno `documenti-schede` e `documenti-schede-stretta`: la nota
 `live=schede-documenti` affianca in tre colonne la lettera, il verbale e il
 preventivo rotto del corpus del banco; la scena aspetta le tre miniature (o
@@ -323,8 +360,8 @@ l'avviso), e la mappa confronta la miniatura su `documenti-schede`.
 In CI il motore (`fub-docx-wasm`) si compila con cargo solo in `invarianti`,
 che lo prova (`check-docx-wasm.mjs`) e lo mette in una cache sua, con la
 chiave della versione di `rustc` e dell'impronta dei sorgenti
-(`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`) la
-leggono e passano il modulo al server di sviluppo con `FUB_PRECOMPILED_WASM`
+(`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`, `benches`)
+la leggono e passano il modulo al server di sviluppo con `FUB_PRECOMPILED_WASM`
 ([`rust-wasm.mjs`](../../apps/client/build/rust-wasm.mjs)): le scene non
 aspettano cargo. Senza la chiave (un motore cambiato) il job lo compila prima
 delle scene; un modulo che non viene dai sorgenti di adesso è un errore, mai
