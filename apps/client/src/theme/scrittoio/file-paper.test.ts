@@ -156,7 +156,7 @@ describe("i segni della griglia sulla carta", () => {
     expect(contrast(paperFg, paperBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(paperFg, resolve("var(--bg-elev)", dark))).toBeLessThan(1.5);
     // Il quadratino del riempimento (motore dei segni) ha il bordo della carta.
-    expect(declared(editors, ".grid-mark-handle", "box-shadow")).toBe("0 0 0 1px var(--doc-bg, #ffffff)");
+    expect(declared(editors, ".grid-mark-handle", "box-shadow")).toBe("0 0 0 1.5px var(--doc-bg, #ffffff)");
   });
 });
 

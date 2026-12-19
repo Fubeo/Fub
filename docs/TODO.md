@@ -20,7 +20,6 @@
 - T37 · I riquadri del vassoio del foglio
 - T38 · Il menu del tasto destro e la mini-barra del foglio col vassoio
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
-- T41 · L'aspetto e il moto della griglia come nella cornice
 - T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio
 - T44 · Il foglio stretto e al telefono

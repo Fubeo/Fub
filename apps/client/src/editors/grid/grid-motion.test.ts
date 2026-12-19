@@ -801,17 +801,47 @@ describe("le due preferenze della griglia (griglia T9)", () => {
     flashAreas(layer, many, life);
     expect(layer.querySelectorAll(".grid-flash")).toHaveLength(FLASH_MAX_AREAS);
 
-    // Re-flash dello stesso rettangolo riparte senza creare duplicati
-    driver.advance(0.36);
+    // A metà corsa l'opacità è un quarto del picco.
+    driver.advance(FLASH_DURATION_MS / 2);
+    const opacity = () => Number(layer.querySelector<HTMLElement>(".grid-flash:last-child")!.style.getPropertyValue("opacity"));
+    expect(opacity()).toBeCloseTo(FLASH_PEAK_OPACITY / 4, 3);
+
+    // Un secondo lampo sullo stesso rettangolo riparte senza accumularsi
     flashAreas(layer, [{ x: 0, y: 0, w: 8, h: 8 }], life);
     expect(layer.querySelectorAll(".grid-flash")).toHaveLength(FLASH_MAX_AREAS);
-    const first = layer.querySelector<HTMLElement>(".grid-flash")!;
-    expect(Number(first.style.getPropertyValue("opacity"))).toBeCloseTo(FLASH_PEAK_OPACITY, 2);
+    expect(opacity()).toBeCloseTo(FLASH_PEAK_OPACITY, 2);
 
-    // Dopo 720 ms tutti i lampi spariscono
-    driver.advance(FLASH_DURATION_MS / 1000 + 0.05);
+    // Gli altri finiscono ai loro 720 ms, quello ripartito ai suoi; poi
+    // l'orologio si ferma.
+    driver.advance(FLASH_DURATION_MS / 2 + 20);
+    expect(layer.querySelectorAll(".grid-flash")).toHaveLength(1);
+    driver.advance(FLASH_DURATION_MS / 2 + 20);
     expect(layer.querySelectorAll(".grid-flash")).toHaveLength(0);
+    expect(frameListeners()).toBe(0);
     life.close();
+    layer.remove();
+  });
+
+  it("un lampo si toglie col foglio che non c'è più, e con lo smontaggio", () => {
+    const life = openLifetime();
+    const layer = document.createElement("div");
+    document.body.append(layer);
+    setMotionPreference("system");
+    let shown = true;
+    flashAreas(layer, [{ x: 0, y: 0, w: 8, h: 8 }], life, () => shown);
+    driver.advance(16);
+    expect(layer.childElementCount).toBe(1);
+    shown = false;
+    driver.advance(16);
+    expect(layer.childElementCount).toBe(0);
+    expect(frameListeners()).toBe(0);
+
+    flashAreas(layer, [{ x: 0, y: 0, w: 8, h: 8 }], life);
+    life.close();
+    expect(layer.childElementCount).toBe(0);
+    expect(frameListeners()).toBe(0);
+    flashAreas(layer, [{ x: 0, y: 0, w: 8, h: 8 }], life);
+    expect(layer.childElementCount).toBe(0);
     layer.remove();
   });
 });

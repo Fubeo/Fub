@@ -124,8 +124,7 @@ export const VISTE = {
     },
     app: { scena: "foglio-griglia" },
   },
-  /// Il cartellino di un commento al passaggio (`xlcommenti`). Scena
-  /// dell'app: nasce con T41.
+  /// Il cartellino di un commento al passaggio (`xlcommenti`).
   "xl-nota": {
     stati: LARGHI,
     prototipo: {
