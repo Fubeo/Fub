@@ -4,6 +4,7 @@
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
+- T25 · Gli stati del documento: intestazione e piè di pagina sul foglio, le guide dei margini
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu
 - T28 · I modi, lo zoom e la Carta adattata

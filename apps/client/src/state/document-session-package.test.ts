@@ -425,6 +425,86 @@ describe("la sessione del pacchetto", () => {
     expect(dec(record.bytes)).toBe("rinominato");
   });
 
+  it("un file che non si apre lo dice, e «Riprova» lo apre quando è tornato buono", async () => {
+    const r = rig();
+    const good = r.state.files.get(DOC)!;
+    r.state.files.delete(DOC);
+    const lease = r.sessions.acquire(DOC);
+    const told: PackageSessionEvent[] = [];
+    lease.subscribe((event) => told.push(event));
+    await expect(lease.ready).rejects.toMatchObject({ detail: { kind: "unreadable_package" } });
+    expect(lease.error()).toMatchObject({ detail: { kind: "unreadable_package" } });
+    expect(told).toEqual([{ kind: "failed", error: lease.error() }]);
+
+    // Ancora rotto: torna a caricare e lo ridice.
+    await expect(lease.retry()).rejects.toMatchObject({ detail: { kind: "unreadable_package" } });
+    expect(told.map((event) => event.kind)).toEqual(["failed", "opening", "failed"]);
+
+    r.state.files.set(DOC, good);
+    await lease.retry();
+    expect(lease.error()).toBeNull();
+    expect(lease.engine.text).toBe("disco");
+    expect(lease.notice()).toBeNull();
+    expect(told.map((event) => event.kind)).toEqual(["failed", "opening", "failed", "opening", "reopened", "state"]);
+    // Aperto, «Riprova» non rilegge niente, e il documento si salva come sempre.
+    const reads = r.port.readPackage.mock.calls.length;
+    await lease.retry();
+    expect(r.port.readPackage.mock.calls.length).toBe(reads);
+    lease.engine.text = "scritto";
+    lease.edited("a");
+    await r.sessions.flush(DOC);
+    expect(fileText(r)).toBe("scritto");
+  });
+
+  it("un file rotto riparato sul disco si riapre da sé, con la sua bozza", async () => {
+    const r = rig();
+    const good = r.state.files.get(DOC)!;
+    r.state.files.delete(DOC);
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready.catch(() => {});
+    await expect(r.sessions.handleExternalChange(DOC, WATCHER)).resolves.toEqual({ kind: "unavailable" });
+    r.state.files.set(DOC, good);
+    await r.port.saveDraft(DOC, "1", enc("bozza"));
+    await expect(r.sessions.handleExternalChange(DOC, WATCHER)).resolves.toMatchObject({ kind: "reloaded", changed: true });
+    expect(lease.engine.text).toBe("bozza");
+    expect(lease.notice()).toBe("recovered");
+    expect(r.sessions.isDirty(DOC)).toBe(true);
+  });
+
+  it("una rilettura che non legge il file lascia il documento di prima", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    r.state.files.delete(DOC);
+    await expect(r.sessions.handleExternalChange(DOC, WATCHER)).resolves.toEqual({ kind: "unavailable" });
+    expect(lease.error()).toBeNull();
+    expect(lease.engine.text).toBe("disco");
+  });
+
+  it("il motore caduto che non si riapre è un documento che non si apre, e la bozza resta", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    lease.engine.text = "lavoro";
+    lease.edited("a");
+    await r.port.saveDraft(DOC, "1", enc("lavoro"));
+    const good = r.state.files.get(DOC)!;
+    r.state.files.delete(DOC);
+    const told: PackageSessionEvent[] = [];
+    lease.subscribe((event) => told.push(event));
+    lease.engine.crashed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(told.map((event) => event.kind)).toContain("failed");
+    // Niente da salvare dal motore vuoto: il file e la bozza non si toccano.
+    const writes = r.port.writePackage.mock.calls.length;
+    expect(await r.sessions.flush(DOC)).toBe(true);
+    expect(r.port.writePackage.mock.calls.length).toBe(writes);
+    r.state.files.set(DOC, good);
+    await lease.retry();
+    expect(lease.engine.text).toBe("lavoro");
+    expect(r.sessions.isDirty(DOC)).toBe(true);
+  });
+
   it("il file sparito ferma i salvataggi e mette in bozza ciò che non era salvato", async () => {
     const r = rig();
     const lease = r.sessions.acquire(DOC);

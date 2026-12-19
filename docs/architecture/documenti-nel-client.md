@@ -170,8 +170,17 @@ lavagne resta quello di prima.
   (sotto), aspetta che il documento sia aperto nel suo motore, misura le
   pagine e le mette una sotto
   l'altra con 14 punti fra l'una e l'altra; lo zoom segue la larghezza del
-  riquadro, al più 1,25. Un documento che non si apre lo dice al posto della
-  pagina d'attesa.
+  riquadro, al più 1,25.
+- **Gli stati** (la parte `states`, `documenti/states/`): leggono il file da
+  `ctx.file` (nome, metadati, stato, errore, «Riprova», byte). Un'apertura
+  oltre i due secondi lo dice; un file che non si apre mostra che cosa è
+  successo e «Riprova», che riapre la stessa sessione per tutti i riquadri.
+  Sopra la pagina sta al più una fascia: la sola lettura col suo motivo (un
+  `.odt` o `.rtf` offre la copia `.docx` accanto all'originale, che non
+  sovrascrive mai un altro file) o le parti che Fub conserva senza mostrarle,
+  elencate da «Quali?»; questa, chiusa, resta chiusa finché l'app è aperta e
+  le parti sono le stesse. L'host elenca parti non mostrate solo nei
+  documenti in sola lettura, quindi la seconda fascia si vede solo nel banco.
 - **La pittura**: al fotogramma dopo uno scorrimento o un cambio di misura
   dipinge le pagine da un'altezza sopra lo schermo a due sotto e lascia le
   tele di quelle oltre quattro sopra o cinque sotto. La lista di una pagina

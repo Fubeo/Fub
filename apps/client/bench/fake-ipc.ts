@@ -636,8 +636,9 @@ const BENCH_DECLARED: CommandSpec[] = [
   ...(LOCAL_GRAPH_SCENE ? [command("graph.open", "Mostra il grafo", "Apre il grafo dei collegamenti del vault.", null)] : []),
 ];
 
-/// Il documento del corpus del banco di `?documento=<nome>` (editor Word, T20).
-const BANCO = bancoRoute(params.get("documento"), ROOT);
+/// Il documento del corpus del banco di `?documento=<nome>` (editor Word, T20),
+/// nello stato di `?pacchetto=<stato>` quando la scena ne mette uno (T25).
+const BANCO = bancoRoute(params.get("documento"), ROOT, params.get("pacchetto"));
 
 const options: Options = {
   file: TREE !== null ? TREE.files : NEW_VAULT ? {} : {

@@ -186,20 +186,39 @@ export function createBancoDocumentStore(
   };
 }
 
+/// Gli stati messi in scena. `conservate`: un documento che si scrive e ha
+/// parti che Fub non mostra; oggi l'host dà `missing` solo coi documenti in
+/// sola lettura, il contratto ammette tutti e due. `attesa`: la lettura non
+/// finisce mai, per il caricamento che dura.
+const STAGES = {
+  conservate: async (read: Promise<ReadPackage>): Promise<ReadPackage> => {
+    const file = await read;
+    return { ...file, meta: { ...file.meta, missing: ["text_box:6", "outside"] } };
+  },
+  attesa: (_read: Promise<ReadPackage>): Promise<ReadPackage> => new Promise(() => {}),
+} as const;
+
 /// Ciò che `fake-ipc.ts` aggiunge per `?documento=<nome>`: il file nel vault
 /// del banco (il testo di un documento non conta: l'editor ne legge il
 /// pacchetto) e la lettura e la scrittura del pacchetto. `null` senza la
 /// query o con un nome che il banco non ha. Le bozze restano quelle del finto
 /// di sempre: sull'api `saveDraft` è la bozza di testo di ogni documento.
-export function bancoRoute(name: string | null, home: string | null = null): {
+///
+/// `stage` (`?pacchetto=`) mette il pacchetto in uno stato che nessun file del
+/// corpus ha, per guardare la sua scena: vedi `STAGES`.
+export function bancoRoute(name: string | null, home: string | null = null, stage: string | null = null, load: BancoLoader = fetchBancoFile): {
   readonly files: Readonly<Record<string, string>>;
   readonly port: Pick<DocumentPackagePort, "readPackage" | "writePackage">;
 } | null {
   const document = bancoDocument(name);
   if (document === null) return null;
-  const store = createBancoDocumentStore(fetchBancoFile, createFakeDocumentPackageState(), home);
+  const store = createBancoDocumentStore(load, createFakeDocumentPackageState(), home);
+  const staged = stage !== null && Object.hasOwn(STAGES, stage) ? STAGES[stage as keyof typeof STAGES] : null;
   return {
     files: { [document.doc]: "" },
-    port: { readPackage: store.readPackage, writePackage: store.writePackage },
+    port: {
+      readPackage: staged === null ? store.readPackage : (id, open, vault) => staged(store.readPackage(id, open, vault)),
+      writePackage: store.writePackage,
+    },
   };
 }

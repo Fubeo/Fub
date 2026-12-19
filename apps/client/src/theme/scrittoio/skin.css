@@ -15193,6 +15193,47 @@ textarea.of-in {
   font-weight: 600;
 }
 
+.dx-band .bb {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: 500 13px/1 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--state) var(--ease), transform var(--state) var(--ease);
+}
+
+.dx-band .bb:not(.icon) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent);
+}
+
+.dx-band .bb:hover {
+  background: var(--overlay-hover);
+}
+
+.dx-band .bb:active {
+  transform: scale(0.97);
+}
+
+.dx-band .bb[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dx-band .bb.icon {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  color: var(--muted);
+}
+
 .dx-band[data-k="kept"] {
   background: color-mix(in srgb, var(--amber, var(--warn)) 15%, var(--sheet));
 }
@@ -15965,6 +16006,7 @@ textarea.of-in {
   .dx-bands { padding: 6px 8px 0; }
   .dx-band { flex-wrap: wrap; padding-bottom: 6px; }
   .dx-band > span { flex-basis: calc(100% - 40px); }
+  .dx-band > .bb:not(.icon) { margin-left: 26px; }
 }
 
 .dx[data-dxk="basso"] .dx-scroll { padding-bottom: 92px; }

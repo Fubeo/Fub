@@ -32,6 +32,9 @@
 //   resta dov'è e la sessione lo dice;
 // - un motore caduto si riapre dall'ultima copia: la bozza se è sporco e la
 //   bozza è della base, altrimenti il file;
+// - un file che non si apre resta detto (`error`, l'evento `failed`) e non si
+//   scrive: si riprova quando la persona lo chiede (`retry`) o quando il file
+//   cambia sul disco;
 // - l'ultimo riquadro che se ne va salva, con un tetto; ciò che non si salva
 //   va in bozza, poi motore e chiave si chiudono.
 import type { Origin } from "../host/contract";
@@ -84,18 +87,30 @@ export type PackageNotice =
   | "draft-kept";
 
 export type PackageSessionEvent =
-  /** Il motore ha di nuovo il documento (riletto da fuori o dopo un guasto): si rimisura. */
+  /** Il motore ha di nuovo il documento (riletto da fuori, dopo un guasto o riprovando): si rimisura. */
   | { readonly kind: "reopened" }
+  /** Un file che non si apriva si riprova: i riquadri tornano a caricare. */
+  | { readonly kind: "opening" }
+  /** Il documento non si apre (o non si riapre): nel motore non c'è niente da mostrare. */
+  | { readonly kind: "failed"; readonly error: unknown }
   /** Un riquadro ha cambiato il documento: gli altri ridipingono. */
   | { readonly kind: "edited"; readonly pane: string }
+  /** Il documento ha cambiato nome: `id()` dà quello nuovo. */
+  | { readonly kind: "renamed" }
   /** Lo stato del salvataggio o l'avviso sono cambiati. */
   | { readonly kind: "state" };
 
 /** Il prestito di un riquadro: lo stesso motore per tutti, un `release` a testa. */
 export interface PackageLease<E extends PackageEngine> {
   readonly engine: E;
-  /** Si compie quando il documento è aperto nel motore. */
+  /** Il documento adesso: segue un cambio di nome. */
+  id(): string;
+  /** Si compie quando il documento è aperto nel motore; dopo `retry` è l'apertura nuova. */
   readonly ready: Promise<void>;
+  /** Perché il documento non si apre, o `null`. */
+  error(): unknown;
+  /** Riprova ad aprire un documento che non si apriva; altrimenti non fa niente. */
+  retry(): Promise<void>;
   meta(): PackageMeta | null;
   notice(): PackageNotice | null;
   saveState(): SaveState | null;
@@ -144,7 +159,7 @@ class PackageSession<E extends PackageEngine> {
   readonly vault: string | null;
   readonly open: string;
   readonly engine: E;
-  readonly ready: Promise<void>;
+  #ready: Promise<void>;
   readonly #deps: PackageSessionsDeps<E>;
   readonly #timers: PackageTimers;
   readonly #emit: (event: DocumentSessionEvent) => void;
@@ -173,6 +188,8 @@ class PackageSession<E extends PackageEngine> {
   #closed = false;
   /** Il motore è caduto e non si è ancora riaperto: ciò che fallisce adesso è il guasto, non il disco. */
   #lost = false;
+  /** Perché il documento non è nel motore: con un errore non si salva e non si mette in bozza. */
+  #error: unknown = null;
   /** Il file è sparito: niente più salvataggi, soltanto bozze. */
   #gone = false;
 
@@ -184,9 +201,21 @@ class PackageSession<E extends PackageEngine> {
     this.#timers = deps.timers ?? realTimers;
     this.#emit = emit;
     this.engine = deps.engine({ crashed: () => this.#crashed() });
-    this.ready = this.#load("open");
+    this.#ready = this.#load("open");
     // Un'apertura fallita la dice `ready` a chi la aspetta; qui non resta appesa.
-    this.ready.catch(() => {});
+    this.#ready.catch(() => {});
+  }
+
+  get ready(): Promise<void> { return this.#ready; }
+  error(): unknown { return this.#error; }
+
+  retry(): Promise<void> {
+    if (this.#closed || this.#gone || this.#error === null) return this.#ready;
+    this.#error = null;
+    this.#ready = this.#load("retry");
+    this.#ready.catch(() => {});
+    this.#tell({ kind: "opening" });
+    return this.#ready;
   }
 
   get dirty(): boolean { return this.#state.dirty; }
@@ -205,6 +234,11 @@ class PackageSession<E extends PackageEngine> {
     return () => this.#listeners.delete(listener);
   }
 
+  renamed(to: string): void {
+    this.id = to;
+    this.#tell({ kind: "renamed" });
+  }
+
   #tell(event: PackageSessionEvent): void {
     for (const listener of [...this.#listeners]) listener(event);
   }
@@ -215,8 +249,27 @@ class PackageSession<E extends PackageEngine> {
   }
 
   /// Legge il file (e la bozza, se serve) e apre il documento nel motore.
-  async #load(cause: "open" | "reload" | "crash"): Promise<void> {
+  /// `retry` è un'apertura come la prima, di un documento che i riquadri
+  /// mostrano già come illeggibile.
+  async #load(cause: "open" | "reload" | "crash" | "retry"): Promise<void> {
     const generation = ++this.#generation;
+    /** Da qui in poi il motore non ha più il documento di prima. */
+    let replacing = cause !== "reload";
+    try {
+      await this.#read(cause, generation, () => (replacing = true));
+    } catch (error) {
+      // Una rilettura che non legge il file lascia a schermo il documento di
+      // prima. Un motore caduto mentre apriva lo riapre `#crashed`.
+      const reopening = this.#lost && cause !== "crash";
+      if (replacing && !reopening && !this.#closed && generation === this.#generation) {
+        this.#error = error ?? new Error(`${this.id} non si apre`);
+        this.#tell({ kind: "failed", error: this.#error });
+      }
+      throw error;
+    }
+  }
+
+  async #read(cause: "open" | "reload" | "crash" | "retry", generation: number, replacing: () => void): Promise<void> {
     const stale = (): boolean => this.#closed || generation !== this.#generation;
     const read = await this.#deps.port.readPackage(this.id, this.open, ...vaultArg(this.vault));
     if (stale()) return;
@@ -241,9 +294,11 @@ class PackageSession<E extends PackageEngine> {
         notice ??= "draft-kept";
       }
     }
+    replacing();
     await this.engine.open(bytes, read.meta);
     if (stale()) return;
     this.#lost = false;
+    this.#error = null;
     this.#base = read.revision;
     this.#meta = read.meta;
     this.#conflict = null;
@@ -335,7 +390,7 @@ class PackageSession<E extends PackageEngine> {
 
   async #write(): Promise<void> {
     const base = this.#base;
-    if (!this.#state.dirty || this.#state.result === "conflitto" || base === null || this.#readonly() || this.#lost || this.#gone) return;
+    if (!this.#state.dirty || this.#state.result === "conflitto" || base === null || this.#readonly() || this.#lost || this.#gone || this.#error !== null) return;
     const generation = this.#generation;
     const edits = this.#edits;
     this.#state.result = "in_corso";
@@ -392,7 +447,7 @@ class PackageSession<E extends PackageEngine> {
     return this.#draftQueue.enqueue(async () => {
       const base = this.#base;
       if (!this.#state.dirty) return true;
-      if (base === null || this.#readonly() || this.#lost) return false;
+      if (base === null || this.#readonly() || this.#lost || this.#error !== null) return false;
       if (this.#drafted === this.#edits) return true;
       const generation = this.#generation;
       const edits = this.#edits;
@@ -440,7 +495,17 @@ class PackageSession<E extends PackageEngine> {
 
   async handleExternalChange(source: Origin): Promise<ExternalChangeResult> {
     if (consumeOwnEcho(this.#state, source)) return { kind: "echo" };
-    if (this.#closed || this.#gone || this.#base === null) return { kind: "untracked" };
+    if (this.#closed || this.#gone) return { kind: "untracked" };
+    // Un file che non si apriva è cambiato: forse adesso si apre.
+    if (this.#error !== null) {
+      try {
+        await this.retry();
+      } catch {
+        return { kind: "unavailable" };
+      }
+      return { kind: "reloaded", text: "", changed: true };
+    }
+    if (this.#base === null) return { kind: "untracked" };
     if (this.#state.dirty || this.#writing) {
       return { kind: "warning", cause: source.actor.kind === "watcher" ? "altra_app" : "riscrittura" };
     }
@@ -504,7 +569,7 @@ class PackageSession<E extends PackageEngine> {
   }
 
   async #settle(): Promise<void> {
-    await this.ready.catch(() => {});
+    await this.#ready.catch(() => {});
     if (this.#state.dirty || this.#writing) {
       const saved = this.flush().then((dirty) => !dirty, () => false);
       const ok = await Promise.race([saved, delay(this.#timers, PACKAGE_CLOSE_WAIT_MS).then(() => false)]);
@@ -551,7 +616,10 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
     let released = false;
     return {
       engine: owner.engine,
-      ready: owner.ready,
+      id: () => owner.id,
+      get ready() { return owner.ready; },
+      error: () => owner.error(),
+      retry: () => owner.retry(),
       meta: () => owner.meta(),
       notice: () => owner.notice(),
       saveState: () => owner.saveState(),
@@ -618,7 +686,7 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
     const session = this.#sessions.get(from);
     if (!session || from === to) return;
     this.#sessions.delete(from);
-    session.id = to;
+    session.renamed(to);
     this.#sessions.set(to, session);
   }
 
