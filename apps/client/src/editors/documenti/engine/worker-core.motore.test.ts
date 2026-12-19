@@ -109,6 +109,22 @@ describe("il cuore del worker col modulo vero", () => {
     const caret = await ok({ type: "caret", docId: opened.docId });
     expect(caret.selection).toEqual(typed.selection);
 
+    // Il correttore: il paragrafo scritto, con la lingua del documento, e il
+    // rettangolo di «Fub» (byte 5..8) dove sta nella pagina.
+    const proof = await ok({ type: "proofText", docId: opened.docId, page: 0 });
+    expect(proof.revision).toBe(1);
+    const para = proof.paras.find((p) => p.text.startsWith("Ciao Fub "));
+    expect(para).toMatchObject({ lang: "it-IT", list: false, skip: [] });
+    const marks = await ok({
+      type: "proofRects",
+      docId: opened.docId,
+      page: 0,
+      ranges: [{ path: para?.path ?? [], start: 5, end: 8 }],
+    });
+    expect(marks.rects).toHaveLength(1);
+    expect(marks.rects[0]).toHaveLength(1);
+    expect(marks.rects[0]?.[0]?.w).toBeGreaterThan(5);
+
     const saved = await ok({ type: "serialize", docId: opened.docId });
     expect([saved.bytes[0], saved.bytes[1]]).toEqual([0x50, 0x4b]);
     expect(saved.elapsedMs).toBeGreaterThanOrEqual(0);

@@ -227,6 +227,11 @@ impl Docs {
         let doc = wordcraft_engine::io::open_bytes("documento.docx", package)
             .map_err(|e| Failure::new("unreadable", e))?;
         let mut session = Session::new(doc);
+        // Il correttore del motore resta spento: le parole le segna quello di
+        // Fub, nella finestra (`crate::proof`), con le lingue, le impostazioni
+        // e il dizionario personale delle note.
+        session.prefs.check_spelling = false;
+        session.view.proofing = false;
         if let Some(author) = options.author {
             session.author = author;
         }
@@ -338,6 +343,38 @@ impl Docs {
         let layout = doc.session.layout();
         let caret = doc.caret(&layout);
         Ok(json!({ "caret": caret, "sel": doc.session.sel }).to_string())
+    }
+
+    /// I paragrafi del corpo sulla pagina `page`, per il correttore (vedi
+    /// [`crate::proof::page_paragraphs`]), con la revisione locale:
+    /// `{"paras", "revision"}`. Non cambia il documento.
+    pub fn proof_text(&mut self, handle: Handle, page: usize) -> Result<String, Failure> {
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        let mut out = crate::proof::page_paragraphs(&doc.session.doc, &layout, page)
+            .ok_or_else(|| Failure::page(page))?;
+        out["revision"] = json!(doc.revision.to_string());
+        Ok(out.to_string())
+    }
+
+    /// I rettangoli dei pezzi che il correttore segna, sulla pagina della
+    /// domanda (vedi [`crate::proof::range_rects`]): `{"rects", "revision"}`.
+    pub fn proof_rects(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: crate::proof::RangesRequest = request(request_bytes)?;
+        if req.ranges.len() > crate::proof::MAX_PROOF_RANGES {
+            return Err(Failure::new(
+                "limit",
+                format!("at most {} ranges at once", crate::proof::MAX_PROOF_RANGES),
+            ));
+        }
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        if req.page >= layout.pages.len() {
+            return Err(Failure::page(req.page));
+        }
+        let mut out = crate::proof::range_rects(&doc.session.doc, &layout, &req);
+        out["revision"] = json!(doc.revision.to_string());
+        Ok(out.to_string())
     }
 
     /// Quante pagine ha il documento.

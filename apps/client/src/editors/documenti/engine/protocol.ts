@@ -42,6 +42,37 @@ export interface DocCaret {
   readonly width: number;
 }
 
+/**
+ * Un paragrafo del corpo per il correttore di Fub (`proof.rs` del ponte). Gli
+ * scarti sono byte UTF-8 nel testo del paragrafo, come `DocPos.off`.
+ */
+export interface DocProofPara {
+  readonly path: readonly number[];
+  /** Il testo; oggetti e testo cancellato con le revisioni sono U+0001. */
+  readonly text: string;
+  /** La lingua (BCP 47) del primo pezzo da controllare, o `null`. */
+  readonly lang: string | null;
+  /** Una voce d'elenco: la prima parola non chiede la maiuscola. */
+  readonly list: boolean;
+  /** I pezzi da non controllare, `[inizio, fine)`: testo nascosto, collegamenti, «non controllare». */
+  readonly skip: readonly (readonly [number, number])[];
+}
+
+/** Un pezzo di un paragrafo del corpo da sottolineare, in byte. */
+export interface DocProofRange {
+  readonly path: readonly number[];
+  readonly start: number;
+  readonly end: number;
+}
+
+/** Un rettangolo nella pagina, in punti. */
+export interface DocRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
 /** Un carattere che il documento chiede e che manca. */
 export interface DocFontNeed {
   readonly font: string;
@@ -95,6 +126,15 @@ export type DocWorkerRequest =
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
   | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number }
   | { readonly type: "caret"; readonly docId: number }
+  /** I paragrafi del corpo sulla pagina, per il correttore. */
+  | { readonly type: "proofText"; readonly docId: number; readonly page: number }
+  /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo. */
+  | {
+      readonly type: "proofRects";
+      readonly docId: number;
+      readonly page: number;
+      readonly ranges: readonly DocProofRange[];
+    }
   | { readonly type: "serialize"; readonly docId: number }
   | { readonly type: "fontsNeeded"; readonly docId: number }
   /** Rifà l'impaginazione dopo nuovi caratteri (`addFont`). */
@@ -125,6 +165,8 @@ export type DocWorkerResult =
   | { readonly type: "pageSize"; readonly widthPt: number; readonly heightPt: number }
   | { readonly type: "hit"; readonly pos: DocPos | null }
   | { readonly type: "caret"; readonly caret: DocCaret | null; readonly selection: DocSelection }
+  | { readonly type: "proofText"; readonly paras: readonly DocProofPara[]; readonly revision: number }
+  | { readonly type: "proofRects"; readonly rects: readonly (readonly DocRect[])[]; readonly revision: number }
   | { readonly type: "serialize"; readonly bytes: Uint8Array; readonly elapsedMs: number }
   | { readonly type: "fontsNeeded"; readonly fonts: readonly DocFontNeed[] }
   | {

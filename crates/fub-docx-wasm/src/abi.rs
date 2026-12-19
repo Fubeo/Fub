@@ -235,6 +235,40 @@ pub extern "C" fn fub_caret(handle: Handle) -> i32 {
     .unwrap_or(FAILED)
 }
 
+/// I paragrafi del corpo sulla pagina `page`, per il correttore di Fub:
+/// la risposta di [`crate::api::Docs::proof_text`].
+#[no_mangle]
+pub extern "C" fn fub_proof_text(handle: Handle, page: u32) -> i32 {
+    with_bridge(|b| {
+        let outcome = b
+            .docs
+            .proof_text(handle, page as usize)
+            .map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
+/// I rettangoli dei pezzi che il correttore segna: una richiesta JSON
+/// `{"page", "ranges"}` di `len` byte a `ptr`; la risposta di
+/// [`crate::api::Docs::proof_rects`].
+///
+/// # Safety
+///
+/// Come [`fub_add_font`].
+#[no_mangle]
+pub unsafe extern "C" fn fub_proof_rects(handle: Handle, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione.
+    let req = unsafe { input(ptr, len) };
+    with_bridge(|b| {
+        let outcome = req
+            .and_then(|req| b.docs.proof_rects(handle, req))
+            .map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
 /// Quante pagine, o -1 con l'errore nell'uscita.
 #[no_mangle]
 pub extern "C" fn fub_page_count(handle: Handle) -> i32 {

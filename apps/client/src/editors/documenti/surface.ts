@@ -445,6 +445,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     display: (page) => engine.client.display(whenOpen(), page),
     hit: (page, x, y) => engine.client.hit(whenOpen(), page, x, y),
     caret: () => engine.client.caret(whenOpen()),
+    proofText: (page) => engine.client.proofText(whenOpen(), page),
+    proofRects: (page, ranges) => engine.client.proofRects(whenOpen(), page, ranges),
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
     pageCount: () => sizes.length,
   };
