@@ -7,6 +7,8 @@
 // Dentro:
 // - `doc`, la sessione del motore vista dal riquadro: ogni comando porta la
 //   selezione di questo riquadro (ADR 0252);
+// - `file`, il file del documento: si sta aprendo, è aperto o non si apre, che
+//   cosa ne dice l'host, i suoi byte di adesso;
 // - `pane`, ciò che è di questo riquadro soltanto: selezione, scorrimento,
 //   fuoco;
 // - `state`, lo stato condiviso delle parti (modo, aspetto, sola lettura, la
@@ -20,6 +22,7 @@
 // - `signal`, lo smontaggio: chiude ogni rivendicazione, strato, ascolto e
 //   offerta che una parte non ha chiuso da sé.
 import type { Look } from "../../theme/content-look";
+import type { PackageMeta } from "../../host/contract-documents";
 import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
@@ -82,6 +85,28 @@ export interface DocumentHandle {
    * o una rilettura da fuori): ciò che si era detto al motore va ridetto.
    */
   subscribe(listener: (opened: boolean) => void): Disposer;
+}
+
+/** Il file si sta aprendo (finché la prima pagina non è dipinta), è aperto, o non si apre. */
+export type DxFileStatus = "opening" | "open" | "failed";
+
+/** Il file del documento, come lo vede un riquadro. */
+export interface DxFile {
+  /** L'id del documento nel vault: segue un cambio di nome. */
+  id(): string;
+  /** Il nome che si legge: l'ultima parte dell'id. */
+  name(): string;
+  /** Che cosa ne dice l'host (formato, sola lettura, parti non mostrate), o `null` prima della prima apertura. */
+  meta(): PackageMeta | null;
+  status(): DxFileStatus;
+  /** Perché non si apre; `null` se si apre. */
+  error(): unknown;
+  /** Riprova ad aprirlo: com'è andata lo dice `subscribe`, questa promessa non rifiuta. */
+  retry(): Promise<void>;
+  /** Il pacchetto `.docx` del documento com'è adesso, con le modifiche non ancora salvate. */
+  bytes(): Promise<Uint8Array>;
+  /** Avvisa quando cambiano lo stato del file o ciò che l'host ne dice. */
+  subscribe(listener: () => void): Disposer;
 }
 
 /** Ciò che è di questo riquadro soltanto. */
@@ -247,10 +272,15 @@ export interface DxLayers {
   readonly ime: HTMLTextAreaElement;
   /** La copia del testo per i lettori di schermo (`.dx-flow`). */
   readonly flow: HTMLElement;
+  /** Le fasce sopra il corpo (`.dx-bands`): sola lettura, parti conservate. */
+  readonly bands: HTMLElement;
+  /** La frase del caricamento (in `.dx-load`). */
+  readonly loading: HTMLElement;
 }
 
 export interface DxPartContext {
   readonly doc: DocumentHandle;
+  readonly file: DxFile;
   readonly pane: PaneState;
   readonly painter: Painter;
   readonly layers: DxLayers;
@@ -287,6 +317,7 @@ export const MENU_MAX_GROUPS = 4;
 
 export interface PartContextDeps {
   readonly doc: DocumentHandle;
+  readonly file: DxFile;
   readonly pane: PaneState;
   readonly painter: Painter;
   readonly layers: DxLayers;
@@ -513,6 +544,7 @@ export function createPartContext(deps: PartContextDeps): PartContextHandle {
   const paperFit = single<SurfacePaperFit>("paperFit");
   const context: DxPartContext = {
     doc: deps.doc,
+    file: deps.file,
     pane: deps.pane,
     painter: deps.painter,
     layers: deps.layers,
