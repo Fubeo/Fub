@@ -121,6 +121,18 @@ pub fn page_paragraphs(doc: &Document, layout: &DocLayout, page: usize) -> Optio
     Some(json!({ "paras": paras }))
 }
 
+/// Da dove a dove arrivano le lettere in un rettangolo della selezione, che è
+/// alto quanto la riga con la sua interlinea: l'ondina sta sotto le lettere,
+/// non in fondo allo spazio. La misura è quella del cursore su quella riga; il
+/// testo girato, dove il cursore è coricato, tiene il rettangolo intero.
+fn text_extent(layout: &DocLayout, page: usize, [x, y, w, h]: [f32; 4]) -> (f32, f32) {
+    layout
+        .hit(page, x + w / 2.0, y + h / 2.0, StoryRef::Body)
+        .and_then(|pos| layout.caret_on(&pos, page))
+        .filter(|c| c.page == page && c.height > c.width && c.top >= y - 0.5 && c.top < y + h)
+        .map_or((y, h), |c| (c.top, c.height))
+}
+
 /// I rettangoli dei pezzi sulla pagina della domanda, in punti, uno
 /// elenco per pezzo: `{"rects": [[[x, y, w, h], …], …]}`. Un pezzo che non
 /// è più nel documento (un paragrafo cambiato nel frattempo, un offset fuori
@@ -148,7 +160,11 @@ pub fn range_rects(doc: &Document, layout: &DocLayout, req: &RangesRequest) -> V
                 table_mouse::selection_rects(layout, doc, &at(r.start), &at(r.end), req.page)
                     .into_iter()
                     .filter(|(page, _)| *page == req.page)
-                    .map(|(_, rect)| json!([rect.x, rect.y, rect.w, rect.h]))
+                    .map(|(_, rect)| {
+                        let (y, h) =
+                            text_extent(layout, req.page, [rect.x, rect.y, rect.w, rect.h]);
+                        json!([rect.x, y, rect.w, h])
+                    })
                     .collect();
             Value::Array(on_page)
         })

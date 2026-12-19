@@ -144,6 +144,33 @@ fn the_checker_gets_the_paragraphs_of_a_page_and_where_to_mark() {
 }
 
 #[test]
+fn the_mark_stays_under_the_letters_whatever_the_line_spacing() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs);
+    let path = type_at_start(&mut docs, h, "Ciao Fubb ");
+    let word = |docs: &mut Docs| {
+        let ask = json!({"page": 0, "ranges": [{"path": path, "start": 5, "end": 9}]});
+        let answer = rects(docs, h, ask).unwrap();
+        let rect = answer["rects"][0][0].clone();
+        [1, 3].map(|i| rect[i].as_f64().unwrap())
+    };
+    let [_, before] = word(&mut docs);
+    let sel = json!({"anchor": pos(&path, 5), "focus": pos(&path, 9)});
+    let spacing = json!({"id": "para.lineSpacing", "sel": sel, "params": {"value": 3}});
+    cmd(&mut docs, h, spacing);
+    let [y, after] = word(&mut docs);
+    assert!(
+        (after - before).abs() < 0.1,
+        "alto quanto le lettere, non quanto la riga: {before} e poi {after}"
+    );
+    // Il cursore sulla parola dice dove stanno le lettere.
+    let caret = parse(&docs.caret(h).unwrap());
+    let top = caret["caret"]["top"].as_f64().unwrap();
+    assert!((y - top).abs() < 0.1, "in alto: {y}, il cursore {top}");
+}
+
+#[test]
 fn hidden_text_is_left_unchecked() {
     setup();
     let mut docs = Docs::new();
