@@ -752,7 +752,7 @@ Dal prototipo: `PLAN-ui/src/docx-view.js` (le funzioni dette), `docx.css` (forme
 Casi limite: tasto tenuto premuto (i comandi si accodano, la pittura segue); scrittura durante un salvataggio; IME a metà quando il riquadro perde il fuoco; incolla di 50 MB (tetto, detto); un documento di sola lettura (niente comandi di modifica, la selezione sì); selezione che attraversa le pagine; scrittura da destra a sinistra; nessuna chiamata IPC per tasto (solo il worker).
 Fatto quando: test con il worker finto (un tasto = un comando con la selezione giusta, IME confermato una volta, i clic contati, appunti); **il test di giro** col modulo vero (il `globalSetup` di T13) e il finto host che tiene i byte: su `lettera.docx` si scrive una parola con un accento composto dall'IME, si incolla un HTML con un grassetto e un collegamento e un'immagine PNG piccola → la sessione serializza e salva → riaperto: la parola, il grassetto, il collegamento e l'immagine ci sono, le parti del pacchetto che non c'entrano sono uguali byte per byte; `npm run bench:a11y` verde sulle scene nuove; `npm run bench:conformita -- --prototipo=documenti --only=immissione` verde in chiaro e in scuro; `scripts/check.sh --rapido` verde.
 Prova: scripts/check.sh --rapido
-Stato: [ ] da fare
+Stato: [x] fatto — #834
 
 ## T25 · Gli stati del documento
 
