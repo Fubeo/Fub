@@ -47,7 +47,8 @@ there, never in the repo: `FUB_REPO` (required), `FUB_LOG`, `FUB_PATH` and
 `FUB_ENV` (the toolchain, for every tool and for `fub env`),
 `FUB_MAX_PR` (8), and for a build cluster `FUB_CLUSTER`
 (ssh name), `FUB_CLUSTER_CLONE`, `FUB_CLUSTER_CLONE_LEGGERO` and
-`FUB_CLUSTER_CLONE_LUNGO` (the light and long lanes, below), `FUB_CLUSTER_ENV`, `FUB_DEB_DIR`, `FUB_DEB_NOME`, and the switches
+`FUB_CLUSTER_CLONE_LUNGO` (the light and long lanes, below), `FUB_CLUSTER_USA_E_GETTA`
+(`~/fub-cluster/.usa-e-getta`, the throwaway folder), `FUB_CLUSTER_ENV`, `FUB_DEB_DIR`, `FUB_DEB_NOME`, and the switches
 `FUB_PROVA_AUTO` (1: `invia.sh` starts an early cluster test), `FUB_SEGUI_MAIN`
 (0: see the guard), `FUB_MAX_AREE` (3: branches in flight before `nuovo.sh`
 refuses), `FUB_TELEMETRIA` (1) and the per-PR checks `FUB_APP_VERA`,
@@ -121,7 +122,7 @@ turns off the built-in git instructions and git snapshot
 | `rossi.sh <pr \| main> [lines]` | For each red job (of the PR, or with `main` of the last finished CI run on `main`, skipping the waiting and the replaced ones): GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
 | `rilancia.sh <pr \| main> [--dopo]` | Reruns the failed jobs of a finished run, once (the PR's, or with `main` the last finished CI run on `main`, unless a newer one runs or waits there: it would take its place in the queue): a run already rerun must be understood instead. With `--dopo`, run in background, a run still going is watched (one check a minute) and rerun when it ends, if it has red jobs. |
 | `prova.sh <branch> [--relativi \| vitest files]` | On the cluster's light lane: `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
-| `cl.sh [--leggero \| --lungo] [--max <min>] <name> <script> [lines]` | Runs a script on the cluster in one of three lanes, one job at a time each, within a time limit (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`, and its cargo target in `$FUB_TARGET`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
+| `cl.sh [--leggero \| --lungo] [--max <min>] [--con <file>]... <name> <script> [lines] [-- <args>]` | Runs a bash, node or Python script on the cluster, leaving nothing there (see «Throwaway files»), in one of three lanes, one job at a time each, within a time limit (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`, and its cargo target in `$FUB_TARGET`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
 | `aggiorna-pc.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app on the cluster (the maintainer's Debian PC) on `main`: a user systemd timer builds and installs it into `~/.local` when `main` changes, under the same lock as `cl.sh`; no sudo. After each install the reactivity guard runs the real-app tour (`bench/webview/giro.mjs`) and the S1, S2, S6 WebView scenarios, compares them with the median of the last five `main` versions, measures again once when worse, and writes what stays worse (or a tour step lost, a new page error) to `~/.local/opt/fub/allarmi`, which the guard of this machine reads every 20 minutes; `FUB_GUARDIA=0` turns it off. |
 | `aggiorna-laptop.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app of a laptop (`FUB_LAPTOP`, often off) on `main` without building there: a user systemd timer on the laptop (every 15 min, `FUB_LAPTOP_OGNI`, and at once after boot or wake) asks the cluster for the version `aggiorna-pc.sh` built and downloads it as a `zstd --patch-from` delta from its own (about 100 KB; the whole binary, about 60 MB, only the first time or when its base is gone), checks the sha256, installs it like the cluster (`~/.local/opt/fub`, `~/.local/bin/fub`, menu entry and icons) and checks the system libraries with `ldd`. The laptop's key on the cluster is `restrict` with a forced command (`--servi`) that can only serve the version, the binary, the menu entry and the `.deb`; the cluster keeps the laptop's last version out of its pruning. On the laptop, `fub-aggiorna --ora` runs a round and `fub-aggiorna --deb` downloads the current `.deb` to `~/Fub-build`. |
@@ -254,6 +255,17 @@ the light lane held the timings lock, and the heavy lane, waiting on it,
 stood still too. The conformity check has its own limit per view (180 s,
 `LIMITE_VISTA_MS` in `bench/conformita/verifica.mjs`): a scene that never
 settles turns that view red, and the others are still read.
+
+**Throwaway files.** `cl.sh` is the only way to put a probe on the cluster: the
+guard hook refuses a hand-typed `scp` or `rsync` to it. Each job gets its own
+hidden folder, `$FUB_LAVORO`, in `FUB_CLUSTER_USA_E_GETTA`; a `.mjs`, `.cjs`,
+`.js` or `.py` script and the `--con` files and folders land there, next to
+links to the clone's `bench`, `src` and `node_modules` (so a probe imports
+`./bench/scene.mjs` or `playwright`). What the script writes in
+`$FUB_LAVORO/esiti` comes back to `$FUB_LOG/cl-<name>.esiti`; then the folder
+is removed, after a failure or a timeout too. If the connection drops, a
+cleanup on the cluster, where set up (`systemd-tmpfiles`, files untouched for
+2 days), takes what is left.
 
 Before, one lock served all: a 30-second `tsc` waited behind a 40-minute app
 build. Setting up the light and long clones once, on the cluster:
