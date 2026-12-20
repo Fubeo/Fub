@@ -14,10 +14,17 @@
 
 import type {
   DocCaret,
+  DocCommandState,
+  DocDrawing,
   DocFontNeed,
+  DocObject,
+  DocObjectsAsk,
   DocRect,
   DocOpenOptions,
   DocPos,
+  DocProofPara,
+  DocProofRange,
+  DocProofRect,
   DocSelection,
   DocWorkerError,
   DocWorkerPort,
@@ -57,6 +64,22 @@ export interface DocCommandOutcome {
   readonly caret: DocCaret | null;
   /** I rettangoli che la selezione colora, in punti; vuoti per un cursore. */
   readonly rects: readonly DocRect[];
+  /** Gli altri oggetti che restano scelti insieme a quello della selezione. */
+  readonly also: readonly DocPos[];
+  readonly revision: number;
+}
+
+/** Ciò che accompagna un comando sugli oggetti. */
+export interface DocCommandExtra {
+  /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
+  readonly also?: readonly DocPos[];
+  /** Nello stesso passo di annullamento del comando prima. */
+  readonly join?: boolean;
+}
+
+/** Gli oggetti chiesti, e la revisione del documento in cui stanno così. */
+export interface DocObjects {
+  readonly objects: readonly (DocObject | null)[];
   readonly revision: number;
 }
 
@@ -73,6 +96,16 @@ export interface DocRelayout {
   readonly revision: number;
 }
 
+export interface DocProofText {
+  readonly paras: readonly DocProofPara[];
+  readonly revision: number;
+}
+
+export interface DocProofRects {
+  readonly rects: readonly (readonly DocProofRect[])[];
+  readonly revision: number;
+}
+
 export interface DocPageList {
   readonly page: number;
   readonly revision: number;
@@ -84,12 +117,22 @@ export interface DocWorkerClient {
   /** Un carattere per tutti i documenti: quante facce ha aggiunto. */
   addFont(bytes: Uint8Array): Promise<number>;
   /** Un comando del motore, con la selezione del riquadro che lo manda (o `null`). */
-  cmd(docId: number, selection: DocSelection | null, command: string, params?: unknown): Promise<DocCommandOutcome>;
+  cmd(docId: number, selection: DocSelection | null, command: string, params?: unknown, extra?: DocCommandExtra): Promise<DocCommandOutcome>;
+  /** Gli oggetti di una pagina, sotto un punto o a certe posizioni. */
+  objects(docId: number, ask: DocObjectsAsk): Promise<DocObjects>;
+  /** Mette un disegno di Fub alla selezione, o ne cambia uno; il suo posto è in `result.pos`. */
+  setDrawing(docId: number, selection: DocSelection | null, drawing: DocDrawing): Promise<DocCommandOutcome>;
   display(docId: number, page: number): Promise<DocPageList>;
   pageSize(docId: number, page: number): Promise<{ readonly widthPt: number; readonly heightPt: number }>;
   hit(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli di una selezione (quella del documento con `null`). */
   caret(docId: number, selection?: DocSelection | null): Promise<DocCaretState>;
+  /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento, con `null`). */
+  state(docId: number, selection: DocSelection | null, ids: readonly string[]): Promise<DocCommandState>;
+  /** I paragrafi del corpo sulla pagina, per il correttore, con la revisione che descrivono. */
+  proofText(docId: number, page: number): Promise<DocProofText>;
+  /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo (vuoto se il pezzo non c'è più). */
+  proofRects(docId: number, page: number, ranges: readonly DocProofRange[]): Promise<DocProofRects>;
   serialize(docId: number): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }>;
   fontsNeeded(docId: number): Promise<readonly DocFontNeed[]>;
   /** Rifà l'impaginazione dopo `addFont`: le pagine, quelle cambiate e la revisione nuova. */
@@ -117,6 +160,17 @@ interface PendingCall {
   readonly resolve: (result: DocWorkerResult) => void;
   readonly reject: (error: Error) => void;
 }
+
+const outcomeOf = (r: ResultOf<"cmd">): DocCommandOutcome => ({
+  result: r.result,
+  pageCount: r.pageCount,
+  dirtyPages: r.dirtyPages,
+  selection: r.selection,
+  caret: r.caret,
+  rects: r.rects,
+  also: r.also,
+  revision: r.revision,
+});
 
 const disposedError = (): DocWorkerCallError =>
   new DocWorkerCallError({ code: "closed", message: "the worker client is disposed" });
@@ -281,19 +335,17 @@ export function createDocWorkerClient(
     async addFont(bytes) {
       return (await send({ type: "addFont", bytes }, "addFont")).faces;
     },
-    cmd(docId, selection, command, params) {
+    cmd(docId, selection, command, params, extra = {}) {
+      return enqueue(docId, async (handle) => outcomeOf(await send({ type: "cmd", docId: handle, selection, command, params, ...extra }, "cmd")));
+    },
+    objects(docId, ask) {
       return enqueue(docId, async (handle) => {
-        const r = await send({ type: "cmd", docId: handle, selection, command, params }, "cmd");
-        return {
-          result: r.result,
-          pageCount: r.pageCount,
-          dirtyPages: r.dirtyPages,
-          selection: r.selection,
-          caret: r.caret,
-          rects: r.rects,
-          revision: r.revision,
-        };
+        const r = await send({ type: "objects", docId: handle, ask }, "objects");
+        return { objects: r.objects, revision: r.revision };
       });
+    },
+    setDrawing(docId, selection, drawing) {
+      return enqueue(docId, async (handle) => outcomeOf(await send({ type: "setDrawing", docId: handle, selection, drawing }, "cmd")));
     },
     display(docId, page) {
       return enqueue(docId, async (handle) => {
@@ -314,6 +366,24 @@ export function createDocWorkerClient(
       return enqueue(docId, async (handle) => {
         const r = await send({ type: "caret", docId: handle, selection }, "caret");
         return { caret: r.caret, rects: r.rects, selection: r.selection };
+      });
+    },
+    state(docId, selection, ids) {
+      return enqueue(
+        docId,
+        async (handle) => (await send({ type: "state", docId: handle, selection, ids }, "state")).state,
+      );
+    },
+    proofText(docId, page) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "proofText", docId: handle, page }, "proofText");
+        return { paras: r.paras, revision: r.revision };
+      });
+    },
+    proofRects(docId, page, ranges) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "proofRects", docId: handle, page, ranges }, "proofRects");
+        return { rects: r.rects, revision: r.revision };
       });
     },
     serialize(docId) {

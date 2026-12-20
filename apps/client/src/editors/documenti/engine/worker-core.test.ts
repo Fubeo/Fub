@@ -7,6 +7,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { DocWorkerReply, DocWorkerRequest } from "./protocol";
 import { asDocxExports, createDocWorkerCore, type DocxWasmExports } from "./worker-core";
 
+/** Un oggetto come lo dà il ponte. */
+const OBJECT = {
+  page: 0, x: 72, y: 60, w: 120, h: 80, deg: 15, flipH: false, flipV: false, pos: { story: "body", path: [2], off: 4 }, wrap: "square", kind: "image",
+  movable: true, resizable: true, min: 4, textBox: false, boxes: [[1, 2, 3, 4]], hf: false, svg: "image2.svg", alt: "Una barca",
+};
+
 /** Un ponte finto: ogni funzione scrive la sua uscita in una memoria vera. */
 function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: number[]) => unknown>> = {}) {
   const memory = new WebAssembly.Memory({ initial: 1 });
@@ -53,9 +59,25 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
       rects: [[0, 72, 60, 8, 13]],
       revision: "1",
     }),
+    fub_objects: answer("fub_objects", { objects: [OBJECT, null], revision: "1" }),
+    fub_set_drawing: answer("fub_set_drawing", {
+      result: { pos: { story: "body", path: [2], off: 4 } },
+      pages: 2,
+      dirty: [0],
+      sel: { anchor: { story: "body", path: [2], off: 4 }, focus: { story: "body", path: [2], off: 7 } },
+      caret: null,
+      rects: [],
+      revision: "2",
+    }),
     fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
     fub_hit: answer("fub_hit", { pos: null }),
     fub_caret: answer("fub_caret", { caret: null, rects: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
+    fub_state: answer("fub_state", { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, selection: false, disabled: [], revision: "1" }),
+    fub_proof_text: answer("fub_proof_text", {
+      paras: [{ path: [0], text: "Perché Fubb", lang: "it-IT", list: false, skip: [[0, 6]] }],
+      revision: "1",
+    }),
+    fub_proof_rects: answer("fub_proof_rects", { rects: [[[72, 70, 24, 13]], []], revision: "1" }),
     fub_page_size: answer("fub_page_size", { w: 595.3, h: 841.9 }),
     fub_serialize: answer("fub_serialize", new Uint8Array([0x50, 0x4b, 3, 4])),
     fub_fonts_needed: answer("fub_fonts_needed", { fonts: [{ font: "Calibri", shown_as: ["Carlito"], metric_compatible: true }] }),
@@ -101,6 +123,29 @@ describe("il cuore del worker", () => {
     const page = await core(call({ type: "display", docId: 7, page: 0 }));
     expect(page.reply).toMatchObject({ ok: true, result: { type: "display", page: 0, revision: 1 } });
 
+    // Il correttore: il testo della pagina e i rettangoli, con la revisione che descrivono.
+    const proof = await core(call({ type: "proofText", docId: 7, page: 0 }));
+    expect(proof.reply).toMatchObject({
+      ok: true,
+      result: { type: "proofText", revision: 1, paras: [{ path: [0], text: "Perché Fubb", lang: "it-IT", list: false, skip: [[0, 6]] }] },
+    });
+    const ranges = [
+      { path: [0], start: 8, end: 12 },
+      { path: [9], start: 0, end: 1 },
+    ];
+    const rects = await core(call({ type: "proofRects", docId: 7, page: 0, ranges }));
+    expect(rects.reply).toMatchObject({
+      ok: true,
+      result: { type: "proofRects", revision: 1, rects: [[{ x: 72, y: 70, w: 24, h: 13 }], []] },
+    });
+
+    // Gli oggetti, e un disegno cambiato: risponde come un comando, e le pagine dopo portano la sua revisione.
+    const objects = await core(call({ type: "objects", docId: 7, ask: { page: 0 } }));
+    expect(objects.reply).toMatchObject({ ok: true, result: { type: "objects", objects: [OBJECT, null], revision: 1 } });
+    const drawn = await core(call({ type: "setDrawing", docId: 7, selection: null, drawing: { svg: "<svg/>", png: "AA==" } }));
+    expect(drawn.reply).toMatchObject({ ok: true, result: { type: "cmd", result: { pos: { off: 4 } }, also: [], revision: 2 } });
+    expect((await core(call({ type: "display", docId: 7, page: 0 }))).reply).toMatchObject({ ok: true, result: { revision: 2 } });
+
     const fonts = await core(call({ type: "fontsNeeded", docId: 7 }));
     expect(fonts.reply).toMatchObject({ ok: true, result: { fonts: [{ font: "Calibri", shownAs: ["Carlito"], metricCompatible: true }] } });
 
@@ -140,8 +185,16 @@ describe("il cuore del worker", () => {
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, revision: 3 }) }],
       // Un rettangolo della selezione senza l'altezza.
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, rects: [[0, 1, 2, 3]], revision: "3" }) }],
+      // Un oggetto di un genere che il client non conosce, e uno senza la sua misura.
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, kind: "nuovo" }], revision: "1" }) }],
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, hf: undefined }], revision: "1" }) }],
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, w: null }], revision: "1" }) }],
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, boxes: [[1, 2]] }], revision: "1" }) }],
       [{ type: "hit", docId: 1, page: 0, x: 1, y: 1 }, { fub_hit: () => ({ pos: { story: "altro", path: [], off: 0 } }) }],
       [{ type: "close", docId: 1 }, { fub_close: () => ({ error: { code: "sconosciuto", message: "?" } }) }],
+      [{ type: "proofText", docId: 1, page: 0 }, { fub_proof_text: () => ({ paras: [{ path: [0], text: "a", lang: 3, list: false, skip: [] }], revision: "1" }) }],
+      [{ type: "proofText", docId: 1, page: 0 }, { fub_proof_text: () => ({ paras: [{ path: [0], text: "a", lang: null, list: false, skip: [[1]] }], revision: "1" }) }],
+      [{ type: "proofRects", docId: 1, page: 0, ranges: [] }, { fub_proof_rects: () => ({ rects: [[[1, 2, 3]]], revision: "1" }) }],
       // Il sostituto è una lista: il motore dà anche le famiglie di ripiego.
       [{ type: "fontsNeeded", docId: 1 }, { fub_fonts_needed: () => ({ fonts: [{ font: "Calibri", shown_as: "Carlito", metric_compatible: true }] }) }],
       [{ type: "relayout", docId: 1 }, { fub_relayout: () => ({ pages: 1, dirty: [], revision: 2 }) }],

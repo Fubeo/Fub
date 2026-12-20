@@ -42,6 +42,75 @@ export interface DocCaret {
   readonly width: number;
 }
 
+/** Il paragrafo del cursore, per il vassoio. */
+export interface DocParaState {
+  readonly align: "left" | "center" | "right" | "justify";
+  /** L'elenco del paragrafo, o `null` se non ne ha. */
+  readonly list: "bullet" | "number" | null;
+  readonly level: number;
+  /** Il rientro sinistro, in punti. */
+  readonly indent: number;
+  /** L'interlinea come multiplo della singola, o `null` se è fissata in punti. */
+  readonly lineSpacing: number | null;
+}
+
+/**
+ * Lo stato dei comandi alla selezione di un riquadro (`fub_state`): ciò che il
+ * vassoio mostra premuto, spento o col suo valore.
+ */
+export interface DocCommandState {
+  /**
+   * Il formato dei caratteri come lo dà il motore (`format.state`): `bold`,
+   * `italic`, `underline`, `strike`, `font`, `size`, `color`, `highlight`,
+   * `styleName`… Un valore misto nella selezione è `null`.
+   */
+  readonly format: Readonly<Record<string, unknown>>;
+  /** Il paragrafo del cursore, o `null` dove non ce n'è uno. */
+  readonly para: DocParaState | null;
+  readonly undo: boolean;
+  readonly redo: boolean;
+  /** «Registra le modifiche» è acceso. */
+  readonly track: boolean;
+  /** Il cursore è in una cella. */
+  readonly table: boolean;
+  /** La selezione non è vuota. */
+  readonly selection: boolean;
+  /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */
+  readonly disabled: readonly string[];
+  readonly revision: number;
+}
+
+/**
+ * Un paragrafo del corpo per il correttore di Fub (`proof.rs` del ponte). Gli
+ * scarti sono byte UTF-8 nel testo del paragrafo, come `DocPos.off`.
+ */
+export interface DocProofPara {
+  readonly path: readonly number[];
+  /** Il testo; oggetti e testo cancellato con le revisioni sono U+0001. */
+  readonly text: string;
+  /** La lingua (BCP 47) del primo pezzo da controllare, o `null`. */
+  readonly lang: string | null;
+  /** Una voce d'elenco: la prima parola non chiede la maiuscola. */
+  readonly list: boolean;
+  /** I pezzi da non controllare, `[inizio, fine)`: testo nascosto, collegamenti, «non controllare». */
+  readonly skip: readonly (readonly [number, number])[];
+}
+
+/** Un pezzo di un paragrafo del corpo da sottolineare, in byte. */
+export interface DocProofRange {
+  readonly path: readonly number[];
+  readonly start: number;
+  readonly end: number;
+}
+
+/** Un rettangolo nella pagina chiesta, in punti. */
+export interface DocProofRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
 /**
  * Un rettangolo della selezione nella sua pagina, in punti: quelli che il
  * riquadro colora. Vuoti quando la selezione è un cursore.
@@ -52,6 +121,74 @@ export interface DocRect {
   readonly y: number;
   readonly w: number;
   readonly h: number;
+}
+
+/** Che cos'è un oggetto della pagina. `text` è una casella di testo, `graphic` un grafico o uno SmartArt. */
+export type DocObjectKind = "image" | "shape" | "text" | "group" | "graphic" | "equation";
+
+/** Come il testo gira intorno a un oggetto; `inline` sta nella riga come una lettera. */
+export type DocWrap = "inline" | "square" | "tight" | "through" | "topAndBottom" | "behindText" | "inFrontOfText";
+
+/**
+ * Un oggetto di una pagina: il rettangolo senza la rotazione, in punti, e che
+ * cosa se ne può fare (`Docs::objects` di `objects.rs`).
+ */
+export interface DocObject {
+  readonly page: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  /** I gradi di rotazione intorno al centro, in senso orario. */
+  readonly deg: number;
+  readonly flipH: boolean;
+  readonly flipV: boolean;
+  /** Dove sta nel testo: la posizione del suo segno. */
+  readonly pos: DocPos;
+  readonly wrap: DocWrap;
+  readonly kind: DocObjectKind;
+  /** Si sposta da sé nella pagina; falso dentro una tabella, e per i grafici e le formule. */
+  readonly movable: boolean;
+  readonly resizable: boolean;
+  /** Il lato più piccolo che il motore accetta, in punti. */
+  readonly min: number;
+  /** Dentro si scrive: si prende dal bordo. */
+  readonly textBox: boolean;
+  /** Le caselle di testo di un gruppo, come `[x, y, w, h]`: anche lì si scrive. */
+  readonly boxes: readonly (readonly [number, number, number, number])[];
+  /** Sta nell'intestazione o nel piè di pagina: si prende mentre si scrivono loro. */
+  readonly hf: boolean;
+  /** La chiave del disegno di Fub (i suoi byte con `media`), o `null`. */
+  readonly svg: string | null;
+  readonly alt: string;
+}
+
+/** Quali oggetti si chiedono: quello sotto un punto, quelli a queste posizioni, o tutti quelli di una pagina. */
+export type DocObjectsAsk =
+  | {
+      readonly at: {
+        readonly page: number;
+        readonly x: number;
+        readonly y: number;
+        /** Quanto vicino al bordo conta ancora come bordo, in punti. */
+        readonly edge: number;
+        readonly story?: DocStory;
+      };
+    }
+  | { readonly pos: readonly DocPos[] }
+  | { readonly page: number };
+
+/** Un disegno da mettere nel documento. */
+export interface DocDrawing {
+  /** Il disegno da cambiare, col posto e la chiave che aveva; senza, ne entra uno nuovo. */
+  readonly of?: { readonly pos: DocPos; readonly svg: string };
+  readonly svg: string;
+  /** Il PNG per chi non legge l'SVG, in base64. */
+  readonly png: string;
+  /** La misura di un disegno nuovo, in punti. */
+  readonly w?: number;
+  readonly h?: number;
+  readonly alt?: string;
 }
 
 /** Un carattere che il documento chiede e che manca. */
@@ -102,12 +239,40 @@ export type DocWorkerRequest =
       readonly selection: DocSelection | null;
       readonly command: string;
       readonly params?: unknown;
+      /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
+      readonly also?: readonly DocPos[];
+      /** Il comando sta nel passo di annullamento di quello prima. */
+      readonly join?: boolean;
+    }
+  | { readonly type: "objects"; readonly docId: number; readonly ask: DocObjectsAsk }
+  /** Mette o cambia un disegno di Fub; risponde come `cmd`, col suo posto in `result.pos`. */
+  | {
+      readonly type: "setDrawing";
+      readonly docId: number;
+      readonly selection: DocSelection | null;
+      readonly drawing: DocDrawing;
     }
   | { readonly type: "display"; readonly docId: number; readonly page: number }
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
   | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number }
   /** Il cursore della selezione di un riquadro, o di quella del documento con `null`. */
   | { readonly type: "caret"; readonly docId: number; readonly selection: DocSelection | null }
+  /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento). */
+  | {
+      readonly type: "state";
+      readonly docId: number;
+      readonly selection: DocSelection | null;
+      readonly ids: readonly string[];
+    }
+  /** I paragrafi del corpo sulla pagina, per il correttore. */
+  | { readonly type: "proofText"; readonly docId: number; readonly page: number }
+  /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo. */
+  | {
+      readonly type: "proofRects";
+      readonly docId: number;
+      readonly page: number;
+      readonly ranges: readonly DocProofRange[];
+    }
   | { readonly type: "serialize"; readonly docId: number }
   | { readonly type: "fontsNeeded"; readonly docId: number }
   /** Rifà l'impaginazione dopo nuovi caratteri (`addFont`). */
@@ -133,8 +298,12 @@ export type DocWorkerResult =
       readonly selection: DocSelection;
       readonly caret: DocCaret | null;
       readonly rects: readonly DocRect[];
+      /** Gli altri oggetti che restano scelti. */
+      readonly also: readonly DocPos[];
       readonly revision: number;
     }
+  /** Nello stesso ordine della domanda, `null` dove non c'è niente; per una pagina, il più in alto per primo. */
+  | { readonly type: "objects"; readonly objects: readonly (DocObject | null)[]; readonly revision: number }
   | { readonly type: "display"; readonly page: number; readonly revision: number; readonly list: PageDisplay }
   | { readonly type: "pageSize"; readonly widthPt: number; readonly heightPt: number }
   | { readonly type: "hit"; readonly pos: DocPos | null }
@@ -144,6 +313,9 @@ export type DocWorkerResult =
       readonly rects: readonly DocRect[];
       readonly selection: DocSelection;
     }
+  | { readonly type: "state"; readonly state: DocCommandState }
+  | { readonly type: "proofText"; readonly paras: readonly DocProofPara[]; readonly revision: number }
+  | { readonly type: "proofRects"; readonly rects: readonly (readonly DocProofRect[])[]; readonly revision: number }
   | { readonly type: "serialize"; readonly bytes: Uint8Array; readonly elapsedMs: number }
   | { readonly type: "fontsNeeded"; readonly fonts: readonly DocFontNeed[] }
   | {

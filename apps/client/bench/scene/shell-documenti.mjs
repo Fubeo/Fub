@@ -3,10 +3,13 @@
 // mappa `conformita/mappa-documenti.mjs`; ciascuna nasce col lavoro che porta
 // i pezzi della sua area. Un pezzo di `bench/scene.mjs`, che le monta in
 // `SCENE` dopo `S_FOGLIO`.
+import { SCENE as correttore } from "./documenti/correttore.mjs";
 import { SCENE as lettera } from "./documenti/lettera.mjs";
 import { SCENE as immissione } from "./documenti/immissione.mjs";
+import { SCENE as oggetti } from "./documenti/oggetti.mjs";
 import { SCENE as pannelli } from "./documenti/pannelli.mjs";
 import { SCENE as schede } from "./documenti/schede.mjs";
 import { SCENE as stati } from "./documenti/stati.mjs";
+import { SCENE as viste } from "./documenti/viste.mjs";
 
-export const S_DOCUMENTI = [...lettera, ...immissione, ...pannelli, ...schede, ...stati];
+export const S_DOCUMENTI = [...lettera, ...immissione, ...pannelli, ...schede, ...correttore, ...viste, ...oggetti, ...stati];

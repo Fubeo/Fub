@@ -308,7 +308,7 @@ l'IPC.
   passare dall'intestazione al piè non lo riaccende.
 - F6 e Maiusc+F6 (`shell.zone.next`/`prev`, dichiarati in
   `crates/fub-host/src/shell.rs`) girano le zone della finestra
-  (`shells/scrittoio/zones.ts`): il pannello dei file, il foglio col fuoco,
+  (`shells/scrittoio/zones.ts`): il pannello dei file, ogni riquadro a vista,
   l'ispettore, la banda. Dentro il foglio la superficie gira le sue con
   `EditorSurface.zone`: la barra, la ricerca se è aperta, la pagina; quando
   in quel verso sono finite risponde `false` e la shell va avanti. Un tasto

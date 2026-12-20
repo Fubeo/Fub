@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use wordcraft_doc::StoryRef;
+use wordcraft_doc::{Pos, StoryRef};
 use wordcraft_engine::cmd::table_mouse;
 use wordcraft_engine::layout::DocLayout;
 use wordcraft_engine::{CmdError, Selection, Session};
@@ -31,6 +31,7 @@ use wordcraft_layout::display::{page_display, DisplayOptions};
 
 use crate::commands;
 use crate::display::page_json;
+use crate::objects;
 
 /// Un handle: il numero di un documento aperto.
 pub type Handle = u32;
@@ -68,7 +69,7 @@ impl Failure {
         Self::new("handle", format!("no open document has handle {handle}"))
     }
 
-    fn page(page: usize) -> Self {
+    pub(crate) fn page(page: usize) -> Self {
         Self::new("page", format!("the document has no page {page}"))
     }
 
@@ -113,6 +114,26 @@ struct CommandRequest {
     params: Value,
     #[serde(default)]
     sel: Option<Selection>,
+    /// Gli altri oggetti scelti nel riquadro insieme a quello della selezione.
+    /// Valgono solo con `sel`: così il comando di un altro riquadro non tocca
+    /// quelli di questo.
+    #[serde(default)]
+    also: Vec<Pos>,
+    /// Il comando fa parte del passo di annullamento di quello prima, per
+    /// togliere o spostare più oggetti con un solo Annulla.
+    #[serde(default)]
+    join: bool,
+}
+
+/// La richiesta di [`Docs::state`]: la selezione del riquadro che chiede
+/// e le voci da provare.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StateRequest {
+    #[serde(default)]
+    sel: Option<Selection>,
+    #[serde(default)]
+    ids: Vec<String>,
 }
 
 /// La domanda del cursore: la selezione del riquadro che la fa, se c'è.
@@ -123,11 +144,11 @@ struct CaretRequest {
 }
 
 /// Un documento aperto.
-struct Doc {
-    session: Session,
+pub(crate) struct Doc {
+    pub(crate) session: Session,
     /// Quante volte un comando ha cambiato il documento: la revisione locale
     /// che il worker confronta con la sua.
-    revision: u64,
+    pub(crate) revision: u64,
     /// Le ultime liste di pagina date, la più recente in fondo.
     known: VecDeque<(usize, String)>,
 }
@@ -175,7 +196,7 @@ impl Doc {
 
     /// Prende la selezione di un riquadro, stretta al documento: una che
     /// esce dal testo (un riquadro rimasto indietro) non fa panico.
-    fn select(&mut self, sel: &Selection) {
+    pub(crate) fn select(&mut self, sel: &Selection) {
         let d = &self.session.doc;
         self.session.sel = Selection {
             anchor: d.clamp(&sel.anchor),
@@ -206,10 +227,39 @@ impl Doc {
                 .collect();
         Value::Array(rects)
     }
+
+    /// La risposta di un comando riuscito, con le pagine ricordate rifatte se
+    /// l'impaginazione non è più quella di `before`.
+    pub(crate) fn outcome(&mut self, before: &Arc<DocLayout>, result: Value) -> String {
+        let after = self.session.layout();
+        let dirty = if Arc::ptr_eq(before, &after) {
+            Vec::new()
+        } else {
+            self.refresh(&after)
+        };
+        let caret = self.caret(&after);
+        let rects = self.rects(&after, &caret);
+        let mut answer = json!({
+            "result": result,
+            "pages": after.pages.len(),
+            "dirty": dirty,
+            "sel": self.session.sel,
+            "caret": caret,
+            "rects": rects,
+            "revision": self.revision.to_string(),
+        });
+        if !self.session.also_selected.is_empty() {
+            answer["also"] = json!(self.session.also_selected);
+        }
+        answer.to_string()
+    }
 }
 
 /// Quanti rettangoli della selezione arrivano al più alla finestra.
 pub const MAX_RECTS: usize = 4096;
+
+/// Quanti altri oggetti un comando prende al più con quello della selezione.
+pub const MAX_ALSO: usize = 1000;
 
 /// I documenti aperti in un modulo.
 #[derive(Default)]
@@ -218,7 +268,7 @@ pub struct Docs {
     next: Handle,
 }
 
-fn request<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, Failure> {
+pub(crate) fn request<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, Failure> {
     serde_json::from_slice(bytes).map_err(|e| Failure::new("request", e.to_string()))
 }
 
@@ -230,7 +280,7 @@ impl Docs {
         }
     }
 
-    fn doc(&mut self, handle: Handle) -> Result<&mut Doc, Failure> {
+    pub(crate) fn doc(&mut self, handle: Handle) -> Result<&mut Doc, Failure> {
         self.docs
             .get_mut(&handle)
             .ok_or_else(|| Failure::handle(handle))
@@ -272,6 +322,11 @@ impl Docs {
         let doc = wordcraft_engine::io::open_bytes("documento.docx", package)
             .map_err(|e| Failure::new("unreadable", e))?;
         let mut session = Session::new(doc);
+        // Il correttore del motore resta spento: le parole le segna quello di
+        // Fub, nella finestra (`crate::proof`), con le lingue, le impostazioni
+        // e il dizionario personale delle note.
+        session.prefs.check_spelling = false;
+        session.view.proofing = false;
         if let Some(author) = options.author {
             session.author = author;
         }
@@ -303,7 +358,8 @@ impl Docs {
 
     /// Esegue un comando: `{"result", "pages", "dirty", "sel", "caret",
     /// "rects", "revision"}`; `rects` sono i rettangoli della selezione
-    /// (`[[pagina, x, y, w, h], …]` in punti). Un comando che non riesce lascia il documento com'era.
+    /// (`[[pagina, x, y, w, h], …]` in punti). Se restano scelti altri oggetti c'è anche `"also"`, le loro
+    /// posizioni. Un comando che non riesce lascia il documento com'era.
     pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CommandRequest = request(request_bytes)?;
         if !commands::allowed(&req.id) {
@@ -315,6 +371,12 @@ impl Docs {
         let doc = self.doc(handle)?;
         if let Some(sel) = req.sel {
             doc.select(&sel);
+            let d = &doc.session.doc;
+            let also = req.also.into_iter().take(MAX_ALSO);
+            doc.session.also_selected = also.filter(|pos| objects::is_drawing_at(d, pos)).collect();
+        }
+        if req.join {
+            doc.session.join_next_undo();
         }
         let params = if req.params.is_null() {
             json!({})
@@ -336,24 +398,7 @@ impl Docs {
         if mutates || doc.session.undo_depth() != depth {
             doc.revision += 1;
         }
-        let after = doc.session.layout();
-        let dirty = if Arc::ptr_eq(&before, &after) {
-            Vec::new()
-        } else {
-            doc.refresh(&after)
-        };
-        let caret = doc.caret(&after);
-        let rects = doc.rects(&after, &caret);
-        Ok(json!({
-            "result": result,
-            "pages": after.pages.len(),
-            "dirty": dirty,
-            "sel": doc.session.sel,
-            "caret": caret,
-            "rects": rects,
-            "revision": doc.revision.to_string(),
-        })
-        .to_string())
+        Ok(doc.outcome(&before, result))
     }
 
     /// La lista di disegno di una pagina (vedi [`crate::display`]).
@@ -395,6 +440,63 @@ impl Docs {
         let caret = doc.caret(&layout);
         let rects = doc.rects(&layout, &caret);
         Ok(json!({ "caret": caret, "rects": rects, "sel": doc.session.sel }).to_string())
+    }
+
+    /// Lo stato dei comandi alla selezione del riquadro (vedi
+    /// [`crate::state`]), con la revisione locale: `{"format", "para",
+    /// "undo", "redo", "track", "table", "selection", "disabled",
+    /// "revision"}`. Non cambia il documento.
+    pub fn state(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: StateRequest = request(request_bytes)?;
+        if req.ids.len() > crate::state::MAX_STATE_IDS {
+            return Err(Failure::new(
+                "limit",
+                format!("at most {} ids at once", crate::state::MAX_STATE_IDS),
+            ));
+        }
+        let doc = self.doc(handle)?;
+        if let Some(sel) = req.sel {
+            let d = &doc.session.doc;
+            doc.session.sel = Selection {
+                anchor: d.clamp(&sel.anchor),
+                focus: d.clamp(&sel.focus),
+            };
+        }
+        let mut state = crate::state::of(&doc.session, &req.ids);
+        state["revision"] = json!(doc.revision.to_string());
+        Ok(state.to_string())
+    }
+
+    /// I paragrafi del corpo sulla pagina `page`, per il correttore (vedi
+    /// [`crate::proof::page_paragraphs`]), con la revisione locale:
+    /// `{"paras", "revision"}`. Non cambia il documento.
+    pub fn proof_text(&mut self, handle: Handle, page: usize) -> Result<String, Failure> {
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        let mut out = crate::proof::page_paragraphs(&doc.session.doc, &layout, page)
+            .ok_or_else(|| Failure::page(page))?;
+        out["revision"] = json!(doc.revision.to_string());
+        Ok(out.to_string())
+    }
+
+    /// I rettangoli dei pezzi che il correttore segna, sulla pagina della
+    /// domanda (vedi [`crate::proof::range_rects`]): `{"rects", "revision"}`.
+    pub fn proof_rects(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: crate::proof::RangesRequest = request(request_bytes)?;
+        if req.ranges.len() > crate::proof::MAX_PROOF_RANGES {
+            return Err(Failure::new(
+                "limit",
+                format!("at most {} ranges at once", crate::proof::MAX_PROOF_RANGES),
+            ));
+        }
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        if req.page >= layout.pages.len() {
+            return Err(Failure::page(req.page));
+        }
+        let mut out = crate::proof::range_rects(&doc.session.doc, &layout, &req);
+        out["revision"] = json!(doc.revision.to_string());
+        Ok(out.to_string())
     }
 
     /// Quante pagine ha il documento.

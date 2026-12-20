@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentPackageFailure, type ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { RICH_PROFILE } from "../core/component-surfaces";
-import { RICH_READING_MODE } from "../rich/surface";
+import { RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
+import type { DocDrawing } from "./engine/protocol";
 import { createFakeDocWorker, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
@@ -11,8 +12,11 @@ import type { FontFaceLike } from "./fonts/faces";
 import { createFakeCanvas } from "./paint/fake-canvas";
 import type { DocumentHandle, DxPartContext } from "./context";
 import { mount as mountInput } from "./input";
-import { DX_GAP } from "./attrs";
-import { DX_PX, fitZoom, layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
+import { mount as mountViews } from "./views";
+import { mountProof } from "./proof";
+import type { ProofChecker } from "./proof/proof";
+import { DX_GAP, DX_PX } from "./attrs";
+import { layPages, mountDocumentiSurface, pageAt, pagesNear, type DocumentiSurfaceDeps } from "./surface";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 
@@ -90,13 +94,6 @@ afterEach(() => {
 });
 
 describe("l'impaginazione della superficie (T21)", () => {
-  it("lo zoom segue la larghezza, al più 1,25 e dentro 0,25–3", () => {
-    expect(fitZoom(40 + 595 * DX_PX, 595)).toBeCloseTo(1);
-    expect(fitZoom(4000, 595)).toBe(1.25);
-    expect(fitZoom(60, 595)).toBe(0.25);
-    expect(fitZoom(800, 0)).toBe(1);
-  });
-
   it("le pagine una sotto l'altra con lo spazio fra le due, la più larga dà la larghezza", () => {
     expect(layPages([{ w: 595, h: 842 }, { w: 842, h: 595 }])).toEqual({ tops: [0, 842 + DX_GAP], pw: 842, sh: 842 + DX_GAP + 595 });
     expect(layPages([])).toEqual({ tops: [], pw: 0, sh: 0 });
@@ -269,6 +266,91 @@ describe("la superficie del documento nuovo (T21)", () => {
   });
 });
 
+describe("chiudere con una modifica in volo (T26)", () => {
+  const withDoc = async (h: ReturnType<typeof host>) => {
+    let doc: DocumentHandle | null = null;
+    const m = mount({ parts: [{ name: "prova", mount: (ctx) => ((doc = ctx.doc), () => {}) }] }, "", h);
+    await opened(m.root);
+    return { ...m, doc: doc! as DocumentHandle };
+  };
+  const closedOnce = (h: ReturnType<typeof host>) => vi.waitFor(() => expect(h.port.documentClosed).toHaveBeenCalledOnce());
+
+  it("l'ultimo comando partito si salva anche se il riquadro si chiude prima della risposta", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    const typed = doc.cmd("text.insert", { text: "Cara " });
+    surface.destroy();
+    await typed;
+    await closedOnce(h);
+    expect(h.port.writePackage).toHaveBeenCalledOnce();
+    expect(h.file.text).toContain("Cara ");
+  });
+
+  it("un disegno che sta ancora preparando il suo PNG si aspetta, e si salva", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    let ready!: (drawing: DocDrawing) => void;
+    const drawn = doc.setDrawing(new Promise((resolve) => (ready = resolve)));
+    surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.port.documentClosed).not.toHaveBeenCalled();
+    ready({ svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"></svg>', png: "UE5H" });
+    await drawn;
+    await closedOnce(h);
+    expect(h.port.writePackage).toHaveBeenCalledOnce();
+    expect(h.file.text).toContain("\ufffc");
+  });
+
+  it("un comando che non riesce non lascia il documento aperto", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    const wrong = doc.cmd("arrange.nudge", { dx: 1, dy: 0 }).catch(() => "no");
+    surface.destroy();
+    expect(await wrong).toBe("no");
+    await closedOnce(h);
+    expect(h.port.writePackage).not.toHaveBeenCalled();
+  });
+});
+
+describe("le viste sul guscio (T28)", () => {
+  const views = { parts: [{ name: "views", mount: mountViews }] };
+
+  it("di notte la carta del file resta bianca, l'adattata e Scrittura vestono il tema", async () => {
+    document.documentElement.dataset.theme = "dark";
+    try {
+      const { root, parent, surface } = mount(views);
+      parent.classList.add("look-file");
+      await opened(root);
+      const dress = () => [root.dataset.paper, root.dataset.ink];
+      expect(dress()).toEqual(["white", "light"]);
+      parent.classList.replace("look-file", "look-adattato");
+      await vi.waitFor(() => expect(dress()).toEqual(["adapt", "dark"]));
+      parent.classList.replace("look-adattato", "look-file");
+      await vi.waitFor(() => expect(dress()).toEqual(["white", "light"]));
+      surface.setMode?.(RICH_WRITING_MODE);
+      parent.classList.replace("look-file", "look-tema");
+      await vi.waitFor(() => expect(dress()).toEqual(["adapt", "dark"]));
+      surface.destroy();
+    } finally {
+      delete document.documentElement.dataset.theme;
+    }
+  });
+
+  it("la scala dello stato è quella della carta", async () => {
+    const seen: DxPartContext[] = [];
+    const { root, surface } = mount({ parts: [{ name: "prova", mount: (ctx) => (seen.push(ctx), () => {}) }] });
+    await opened(root);
+    const stage = root.querySelector<HTMLElement>(".dx-stage")!;
+    const before = parseFloat(stage.style.getPropertyValue("--u"));
+    const { zoom } = seen[0]!.state.get();
+    seen[0]!.state.set({ zoom: zoom * 2 });
+    expect(parseFloat(stage.style.getPropertyValue("--u"))).toBeCloseTo(before * 2);
+    surface.destroy();
+    seen[0]!.state.set({ zoom });
+    expect(parseFloat(stage.style.getPropertyValue("--u"))).toBeCloseTo(before * 2);
+  });
+});
+
 describe("scrivere nel documento (T24)", () => {
   const input = { parts: [{ name: "input", mount: mountInput }] };
   const commands = (posted: { mock: { calls: unknown[][] } }, name: string): number =>
@@ -305,5 +387,32 @@ describe("scrivere nel documento (T24)", () => {
     type(ime, "no");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(commands(posted, "text.insert")).toBe(0);
+  });
+});
+
+describe("il correttore nel riquadro (T31)", () => {
+  it("segna la parola sulla carta, la sua voce di menu la sostituisce, e smontato non chiede più", async () => {
+    const check = vi.fn<ProofChecker["check"]>(async (segments) => ({
+      segments: segments.map((text) => {
+        const start = text.indexOf("Anna");
+        return start < 0 ? [] : [{ start, end: start + 4, kind: "spelling", rule: "spelling", message: "Parola sconosciuta", suggestions: ["Alda"] }];
+      }),
+    }) as unknown as Awaited<ReturnType<ProofChecker["check"]>>);
+    const stop = vi.fn();
+    const checker: ProofChecker = { check, addWord: async () => null, onChange: () => stop };
+    const { root, surface } = mount({ parts: [{ name: "proof", mount: (ctx) => mountProof(ctx, checker) }] });
+    await opened(root);
+    await vi.waitFor(() => expect(root.querySelectorAll(".dx-marks .dx-proof")).toHaveLength(1));
+    const mark = root.querySelector<HTMLElement>(".dx-proof")!;
+    const px = (name: string): number => Number.parseFloat(mark.style.getPropertyValue(name)) * DX_PX;
+    const u = Number.parseFloat(root.style.getPropertyValue("--u")) / DX_PX || 1;
+    const entries = surface.contextMenu?.({ x: (px("--x") + 1) * u, y: (px("--y") + 1) * u });
+    const replace = entries?.context?.find((entry) => typeof entry === "object" && "label" in entry && entry.label === "Alda");
+    expect(replace).toBeDefined();
+    (replace as { run(): void }).run();
+    await vi.waitFor(() => expect(root.querySelectorAll(".dx-proof")).toHaveLength(0));
+    await vi.waitFor(() => expect(check.mock.lastCall?.[0].join("")).toContain("Alda"));
+    surface.destroy();
+    expect(stop).toHaveBeenCalledOnce();
   });
 });

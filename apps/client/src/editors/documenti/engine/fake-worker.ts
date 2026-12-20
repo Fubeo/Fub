@@ -6,6 +6,7 @@
 
 import { openLifetime } from "../../../ui/lifetime";
 import type { PageDisplay } from "./display";
+import { createFakeObjects, FAKE_MARK, FAKE_OBJECT_COMMANDS, type FakeObject, type FakeObjects } from "./fake-objects";
 import type {
   DocPos,
   DocRect,
@@ -23,6 +24,9 @@ interface FakeDoc {
   bold: boolean;
   revision: number;
   selection: DocSelection;
+  readonly objects: FakeObjects;
+  /** I disegni di Fub, per chiave. */
+  readonly drawings: Map<string, string>;
 }
 
 export interface FakeDocWorker extends DocWorkerPort {
@@ -63,6 +67,7 @@ const KNOWN_COMMANDS = new Set([
   "insert.picture",
   "format.bold",
   "review.wordCount",
+  ...FAKE_OBJECT_COMMANDS,
 ]);
 
 /** Dove finisce la parola che tiene `off` (gli spazi la chiudono). */
@@ -95,10 +100,14 @@ const TYPING = new Set([
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });
 /** Come il motore: una selezione che esce dal testo si stringe dentro. */
-const clampSel = (sel: DocSelection, length: number): DocSelection => ({
-  anchor: at(Math.max(0, Math.min(sel.anchor.off, length))),
-  focus: at(Math.max(0, Math.min(sel.focus.off, length))),
-});
+const clampSel = (sel: DocSelection, text: string): DocSelection => {
+  const inside = (off: number): DocPos => at(Math.max(0, Math.min(off, text.length)));
+  const anchor = inside(sel.anchor.off);
+  // Il posto del motore conta i byte, quello del documento finto le lettere:
+  // un oggetto scelto, lungo 3 nel motore, qui è lungo 1.
+  const whole = text[anchor.off] === FAKE_MARK && sel.focus.off === sel.anchor.off + 3;
+  return { anchor, focus: inside(whole ? anchor.off + 1 : sel.focus.off) };
+};
 const caretAt = (off: number): DocSelection => ({ anchor: at(off), focus: at(off) });
 /** Il rettangolo di una selezione sulla riga sola della prima pagina. */
 const rectsOf = (sel: DocSelection): DocRect[] => {
@@ -127,7 +136,7 @@ function page(text: string, bold: boolean): PageDisplay {
   };
 }
 
-export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeDocWorker {
+export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly objects?: readonly FakeObject[]; readonly drawings?: Readonly<Record<string, string>> }): FakeDocWorker {
   const docs = new Map<number, FakeDoc>();
   let faces = 0;
   const msgHandlers = new Set<(reply: DocWorkerReply) => void>();
@@ -163,6 +172,18 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
   const docOf = (docId: number): FakeDoc | { error: DocWorkerError } =>
     docs.get(docId) ?? failure("handle", `no document with handle ${docId}`);
 
+  const reply = (doc: FakeDoc, result: unknown, dirtyPages: number[], also: readonly DocPos[]): DocWorkerResult => ({
+    type: "cmd",
+    result,
+    pageCount: PAGE_COUNT,
+    dirtyPages,
+    selection: doc.selection,
+    caret: { page: 0, x: 72 + doc.selection.focus.off * CHAR_WIDTH, top: 75, height: 13, width: 1 },
+    rects: rectsOf(doc.selection),
+    also,
+    revision: doc.revision,
+  });
+
   const handle = (req: DocWorkerRequest): DocWorkerResult | { error: DocWorkerError } => {
     if (trapped !== null) return failure("trap", `the engine stopped: ${trapped}`);
     if (loadFailures > 0) {
@@ -173,7 +194,11 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
       case "open": {
         const docId = nextDocId++;
         const text = new TextDecoder().decode(req.bytes);
-        docs.set(docId, { text, bold: false, revision: 0, selection: caretAt(0) });
+        docs.set(docId, {
+          text, bold: false, revision: 0, selection: caretAt(0),
+          objects: createFakeObjects(text, CHAR_WIDTH, opts?.objects),
+          drawings: new Map(Object.entries(opts?.drawings ?? {})),
+        });
         return { type: "open", docId, pageCount: PAGE_COUNT };
       }
       case "addFont":
@@ -185,10 +210,11 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
         if (!KNOWN_COMMANDS.has(req.command)) {
           return failure("command", `\`${req.command}\` is not a command of the bridge`);
         }
-        if (req.selection) doc.selection = clampSel(req.selection, doc.text.length);
+        if (req.selection) doc.selection = clampSel(req.selection, doc.text);
         const off = Math.min(doc.selection.focus.off, doc.text.length);
         let dirty: number[] = [];
         let result: unknown = null;
+        let also: readonly DocPos[] = [];
         if (req.command === "review.wordCount") {
           result = { pages: PAGE_COUNT, words: doc.text.split(/\s+/).filter(Boolean).length };
         } else if (TYPING.has(req.command)) {
@@ -206,8 +232,16 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
           else if (a === b && req.command === "text.backspace") from = Math.max(0, a - 1);
           else if (a === b && req.command === "text.delete") to = Math.min(doc.text.length, b + 1);
           if (req.command === "edit.cut") result = { text: doc.text.slice(a, b) };
+          doc.objects.splice(doc.text, from, to, text);
           doc.text = `${doc.text.slice(0, from)}${text}${doc.text.slice(to)}`;
           doc.selection = caretAt(from + text.length);
+          doc.revision += 1;
+          dirty = [0];
+        } else if (FAKE_OBJECT_COMMANDS.includes(req.command)) {
+          also = req.also ?? [];
+          const ran = doc.objects.run(doc.text, [doc.selection.anchor.off, ...also.map((pos) => pos.off)], req.command, (req.params ?? {}) as Readonly<Record<string, unknown>>);
+          if ("error" in ran) return ran;
+          if (req.command === "arrange.bounds") result = { object: ran.object, pos: ran.object.pos };
           doc.revision += 1;
           dirty = [0];
         } else if (req.command === "edit.copy") {
@@ -240,16 +274,37 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
               ? { anchor: params.start, focus: at(Math.max(b, params.end.off)) }
               : { anchor: params.end, focus: at(wordAround(doc.text, params.pos.off)[0]) };
         }
-        return {
-          type: "cmd",
-          result,
-          pageCount: PAGE_COUNT,
-          dirtyPages: dirty,
-          selection: doc.selection,
-          caret: { page: 0, x: 72 + doc.selection.focus.off * CHAR_WIDTH, top: 75, height: 13, width: 1 },
-          rects: rectsOf(doc.selection),
-          revision: doc.revision,
-        };
+        return reply(doc, result, dirty, also);
+      }
+      case "objects": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        return { type: "objects", objects: doc.objects.ask(doc.text, req.ask), revision: doc.revision };
+      }
+      case "setDrawing": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        const { of, svg, w, h, alt } = req.drawing;
+        if (!svg.includes("<svg")) return failure("params", "not an SVG");
+        const key = `disegno${doc.drawings.size + 1}.svg`;
+        let off: number;
+        if (of) {
+          const same = doc.objects.list(doc.text).filter((object) => object.svg === of.svg);
+          const found = same.find((object) => object.pos.off === of.pos.off) ?? same[0];
+          if (!found) return failure("failed", "the drawing is no longer in the document");
+          off = found.pos.off;
+          doc.objects.patch(doc.text, off, { svg: key });
+        } else {
+          if (req.selection) doc.selection = clampSel(req.selection, doc.text);
+          const [a, b] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
+          doc.objects.splice(doc.text, a, b, FAKE_MARK, [{ svg: key, ...(w ? { w } : {}), ...(h ? { h } : {}), ...(alt ? { alt } : {}) }]);
+          doc.text = `${doc.text.slice(0, a)}${FAKE_MARK}${doc.text.slice(b)}`;
+          off = a;
+        }
+        doc.drawings.set(key, svg);
+        doc.selection = { anchor: at(off), focus: at(off + 1) };
+        doc.revision += 1;
+        return reply(doc, { pos: at(off) }, [0], []);
       }
       case "display": {
         const doc = docOf(req.docId);
@@ -274,7 +329,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
       case "caret": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
-        if (req.selection) doc.selection = clampSel(req.selection, doc.text.length);
+        if (req.selection) doc.selection = clampSel(req.selection, doc.text);
         const x = 72 + doc.selection.focus.off * CHAR_WIDTH;
         return {
           type: "caret",
@@ -282,6 +337,48 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
           rects: rectsOf(doc.selection),
           selection: doc.selection,
         };
+      }
+      case "state": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        const sel = req.selection ?? doc.selection;
+        return {
+          type: "state",
+          state: {
+            format: { bold: doc.bold, italic: false, underline: false, strike: false, font: "Calibri", size: 11 },
+            para: { align: "left", list: null, level: 0, indent: 0, lineSpacing: 1.15 },
+            undo: doc.revision > 0,
+            redo: false,
+            track: false,
+            table: false,
+            selection: sel.anchor.off !== sel.focus.off,
+            disabled: req.ids.filter((id) => !KNOWN_COMMANDS.has(id) || (id === "edit.undo" && doc.revision === 0)),
+            revision: doc.revision,
+          },
+        };
+      }
+      case "proofText": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
+        // Il testo sta tutto sulla prima pagina; la seconda ha solo il suo numero, fuori dal corpo.
+        const paras =
+          req.page === 0 && doc.text.trim() !== ""
+            ? [{ path: [0], text: doc.text, lang: "it-IT", list: false, skip: [] }]
+            : [];
+        return { type: "proofText", paras, revision: doc.revision };
+      }
+      case "proofRects": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
+        // Le lettere del documento finto sono larghe uguali, uno scarto ciascuna.
+        const rects = req.ranges.map(({ path, start, end }) =>
+          req.page === 0 && path.length === 1 && path[0] === 0 && start < end && end <= doc.text.length
+            ? [{ x: 72 + start * CHAR_WIDTH, y: 75, w: (end - start) * CHAR_WIDTH, h: 13 }]
+            : [],
+        );
+        return { type: "proofRects", rects, revision: doc.revision };
       }
       case "serialize": {
         const doc = docOf(req.docId);
@@ -305,6 +402,8 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number }): FakeD
       case "media": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
+        const drawing = doc.drawings.get(req.key);
+        if (drawing !== undefined) return { type: "media", bytes: new TextEncoder().encode(drawing) };
         if (req.key !== FAKE_IMAGE) return failure("request", `the document has no image ${req.key}`);
         return { type: "media", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
       }

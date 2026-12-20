@@ -1,7 +1,6 @@
 // Le scene del foglio, area «riquadri-pop»: i riquadri che il vassoio apre.
 // Nascono sul foglio aperto; il gesto che apre ciascun riquadro lo aggiunge
-// il lavoro che lo porta (le gallerie, i simboli e le funzioni T37, la riga
-// Trova e lo zoom T47, il filtro T48), insieme alle sue foto. Un pezzo di
+// il lavoro che lo porta (il filtro T48), insieme alle sue foto. Un pezzo di
 // `scene/shell-foglio.mjs`.
 import { gridCellCenter, openWorkbook } from "../gesti-documenti.mjs";
 
@@ -32,6 +31,13 @@ async function apre(page, section, id, popped) {
   await page.waitForSelector(popped);
 }
 
+/// Un clic sulla cella, finché è quella attiva.
+async function scegli(page, row, column) {
+  const at = await gridCellCenter(page, row, column);
+  await page.mouse.click(at.x, at.y);
+  await page.waitForSelector(`.pane.focus .grid-cell.active[data-row="${row}"][data-column="${column}"]`);
+}
+
 export const SCENE = [
   {
     id: "foglio-galleria",
@@ -40,9 +46,7 @@ export const SCENE = [
     query: "workbook=1&foglio=vassoio&grid=conti-tabella",
     prepare: async (page) => {
       await openWorkbook(page);
-      const at = await gridCellCenter(page, 2, 1);
-      await page.mouse.click(at.x, at.y);
-      await page.waitForSelector('.pane.focus .grid-cell.active[data-row="2"][data-column="1"]');
+      await scegli(page, 2, 1);
       await apre(page, null, "tstyle", ".of-pop.xl-gal");
     },
   },
@@ -64,7 +68,39 @@ export const SCENE = [
       await apre(page, "insert", "i-fn", ".of-pop.xl-fnl .of-opt");
     },
   },
-  aperto("foglio-trova", "la riga Trova con una ricerca", "T47"),
-  aperto("foglio-zoom", "il riquadro dello zoom", "T47"),
+  {
+    id: "foglio-trova",
+    title: "Foglio: la riga Trova con una ricerca, il conto e la cella trovata",
+    query: "workbook=1&foglio=vassoio",
+    prepare: async (page) => {
+      await openWorkbook(page);
+      await scegli(page, 0, 0);
+      await page.keyboard.press("Control+f");
+      await page.waitForSelector(".pane.focus .of-find input");
+      await page.keyboard.type("to");
+      // «Importo», la prima dopo la cella attiva.
+      await page.waitForSelector('.pane.focus .grid-cell.active[data-row="0"][data-column="1"]');
+    },
+  },
+  {
+    id: "foglio-zoom",
+    title: "Foglio: il riquadro dello zoom",
+    query: "workbook=1&foglio=vassoio",
+    prepare: async (page) => {
+      await openWorkbook(page);
+      await page.locator(`${BAR} [data-c="zoom"]`).first().click();
+      await page.waitForSelector(".of-pop .xl-zx");
+    },
+  },
+  {
+    id: "foglio-pennello",
+    title: "Foglio: il pennello di formato acceso, col formato di C3",
+    query: "workbook=1&foglio=vassoio",
+    prepare: async (page) => {
+      await openWorkbook(page);
+      await scegli(page, 2, 2);
+      await apre(page, null, "paint", ".pane.focus .grid-surface[data-paint]");
+    },
+  },
   aperto("foglio-filtro", "il filtro della colonna", "T48"),
 ];

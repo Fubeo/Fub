@@ -38,7 +38,7 @@ const T48 = [
   { id: "pop.filtro-casella", vista: "xl-filtro", prototipo: ".xl-filter .xl-box", app: ".xl-filter .xl-box", proprieta: ["width", "height", "border-radius", "background", "box-shadow"] },
 ];
 
-export const PEZZI = [...T37, ...attende("T47", T47), ...attende("T48", T48)];
+export const PEZZI = [...T37, ...T47, ...attende("T48", T48)];
 
 /// I pulsanti del filtro nelle intestazioni sono dipinti sulla tela del
 /// simulatore: non hanno un elemento da leggere, e T48 li confronta sulle

@@ -138,6 +138,8 @@ export interface GridEngineOptions {
   readonly onSelectionChange: () => void;
   /// Il catalogo dei comandi è cambiato (`GridEngine.commands`).
   readonly onCommands?: () => void;
+  /// Il pennello si è acceso o spento (`GridEngine.startPaint`).
+  readonly onPaint?: (on: boolean) => void;
   /// Un comando chiede una finestra di dialogo alla shell.
   readonly onDialog?: (dialog: GridDialog) => void;
   /// Vero se l'accordo è anche di un comando dell'app: in sola lettura la

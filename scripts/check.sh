@@ -152,6 +152,7 @@ rust_guards() {
   run "forme di libreria consumate" node .github/scripts/check-crate-type.mjs
   run "profilo dev deciso" node .github/scripts/check-dev-profile.mjs
   run "file di prova compilati" bash -c 'node .github/scripts/check-test-binari.mjs --self-test && node .github/scripts/check-test-binari.mjs'
+  run "test Rust che leggono il client" bash -c 'node .github/scripts/prove-del-client.mjs --self-test && node .github/scripts/prove-del-client.mjs > /dev/null'
   run "SBOM = Cargo.lock" bash -c "node .github/scripts/sbom.mjs --self-test && node .github/scripts/sbom.mjs --out '$LOG_DIR/fub-sbom.spdx.json'"
 }
 
@@ -254,7 +255,7 @@ if [ "$MODE" = rapido ]; then
   if [ "$(val docxwasm)" = 1 ]; then
     if has_target wasm32-unknown-unknown; then
       run "il ponte dei documenti come modulo WebAssembly" node .github/scripts/check-docx-wasm.mjs
-      run "il worker dei documenti col motore vero" bash -c 'cd apps/client && FUB_DOCX_WASM=1 npx vitest run src/editors/documenti/engine/'
+      run "il worker dei documenti col motore vero" bash -c 'cd apps/client && FUB_DOCX_WASM=1 npx vitest run src/editors/documenti/engine/ .motore.test.ts'
     else
       skip "il ponte dei documenti come modulo WebAssembly" "target mancante: rustup target add wasm32-unknown-unknown"
     fi

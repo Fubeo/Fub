@@ -201,6 +201,38 @@
    scure dove l'accento del tema è chiaro; sulla carta del tema è l'accento. */
 .grid-viewport { --grid-mark: var(--accent, #007249); }
 .look-file .grid-viewport { --grid-mark: var(--paper-caret, #007249); }
+/* Gli altri segni sulla carta: i riferimenti della formula aperta nei colori
+   della cornice, nell'ordine del simulatore (`XL_REF`); l'ambra di una nota e
+   di un valore non ricalcolato; quanto è fitto il velo della selezione. Di
+   notte la carta del file resta chiara: lì i colori chiari della cornice non
+   si leggerebbero, e valgono gli inchiostri della carta più vicini. */
+.grid-surface {
+  --grid-ref-1: var(--g2, var(--accent));
+  --grid-ref-2: var(--g3, var(--accent));
+  --grid-ref-3: var(--g4, var(--accent));
+  --grid-ref-4: var(--g5, var(--accent));
+  --grid-ref-5: var(--g8, var(--accent));
+  --grid-ref-6: var(--g6, var(--accent));
+}
+.grid-viewport {
+  --grid-amber: var(--amber, var(--accent));
+  --grid-veil: 9%;
+  --grid-band: 10%;
+}
+:root[data-theme="dark"] .grid-viewport {
+  --grid-veil: 16%;
+  --grid-band: 20%;
+}
+:root[data-theme="dark"] .look-file .grid-viewport {
+  --grid-ref-1: var(--paper-author-1, #0061c0);
+  --grid-ref-2: var(--paper-author-5, #934f00);
+  --grid-ref-3: var(--paper-author-4, #813faa);
+  --grid-ref-4: var(--paper-author-2, #b02a2d);
+  --grid-ref-5: var(--paper-author-6, #006f74);
+  --grid-ref-6: var(--paper-author-3, #00741a);
+  --grid-amber: var(--paper-author-5, #934f00);
+  --grid-veil: 9%;
+}
 /* Un foglio senza griglia: la carta senza fili, solo il fondo. */
 .look-file .no-gridlines .grid-paper,
 .look-adattato .no-gridlines .grid-paper,
@@ -507,6 +539,13 @@
 .grid-mark-freeze {
   z-index: 7;
 }
+/* Il lampo delle celle su cui un comando ha agito (`flashAreas`): la griglia
+   ne scrive il posto, la misura e l'opacità che cala. */
+.grid-flash {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
 /* Le formiche (griglia T6): un nastro tratteggiato dentro il lato, più lungo
    di un passo (`ANTS_STEP`, 8 px), che camminando si sposta di un passo; il
    lato lo taglia. Il velo del battito di una copia sta sopra i lati. */
@@ -569,7 +608,19 @@
 .grid-comment-card {
   display: flex;
   flex-direction: column;
-  min-width: 240px;
+}
+.kit-popover.kit-hover-card:has(> .grid-comment-card) {
+  box-sizing: border-box;
+  width: 236px;
+}
+.grid-comment-card::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 2px;
+  border-radius: 1px;
 }
 .grid-comment-head {
   display: flex;
@@ -805,7 +856,7 @@
 }
 .grid-cell-editor-frame {
   position: absolute;
-  inset: -1px;
+  inset: 1px;
   pointer-events: none;
 }
 .grid-cell-editor-text {

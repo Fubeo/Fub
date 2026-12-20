@@ -1,15 +1,19 @@
 // I tre riquadri del foglio nella barra destra («Cella», «Commenti»,
 // «Proprietà del file»), come `xlsx-side.js` del simulatore. Leggono il
 // provider con le letture del catalogo (`fub.cellSide`, `fub.comments`,
-// `fub.bookFacts`) soltanto mentre sono montati, e si ridisegnano al più una
-// volta ogni `REFRESH_MS` dopo un cambio della cartella, della selezione o
-// del foglio. Una risposta vecchia non scrive mai sopra una nuova.
+// `fub.bookFacts`) soltanto mentre si vedono: un riquadro montato in una
+// scheda nascosta segna che è vecchio e si rilegge una volta quando torna a
+// vista. Dopo un cambio della cartella, della selezione o del foglio aspettano
+// la quiete (`QUIET_MS`, `FACTS_QUIET_MS`), così trascinare una selezione non
+// legge niente; ognuno ha una lettura sola in volo, e una risposta vecchia non
+// scrive mai sopra una nuova.
 
 import type { SurfacePanel, SurfacePanels } from "../../core/registry";
 import type { GridEngine } from "../engine";
 import { formulaReferences } from "../../text/profiles/formula";
 import { columnLabel } from "../model";
 import { icon, registerIcon } from "../../../ui/icons";
+import { notify } from "../../../ui/notify";
 import { relativeTime } from "../../../ui/when";
 import { resolvedLanguage } from "../../../i18n/strings";
 import { renderCellPanel, type CellSideData, type CellTraceLink, type CellValueKind } from "./cella";
@@ -22,7 +26,10 @@ export const GRID_SIDE_CELL = "grid.side.cell";
 export const GRID_SIDE_COMMENTS = "grid.side.comments";
 export const GRID_SIDE_PROPERTIES = "grid.side.properties";
 
-const REFRESH_MS = 120;
+/// La quiete prima di rileggere la cella o i commenti, come le somme del piede.
+const QUIET_MS = 200;
+/// Le proprietà contano le celle di tutta la cartella: aspettano di più.
+const FACTS_QUIET_MS = 500;
 
 /// Le icone del simulatore che la shell non ha ancora.
 const ICONS: Record<string, readonly string[]> = {
@@ -107,7 +114,8 @@ function traceLinks(value: unknown): CellTraceLink[] {
     sheetId: typeof item.sheet === "string" ? item.sheet : null,
     label: str(item.label),
     range: str(item.range),
-    preview: str(item.text),
+    // Più celle non hanno un valore da mostrare: si dice quante sono.
+    preview: num(item.cells) > 1 ? gridSideText("cellsCount", { n: num(item.cells) }) : str(item.text),
   }));
 }
 
@@ -156,6 +164,7 @@ export function sheetComments(json: Json, sheetId: string | null, now = Date.now
     .map((item) => ({
       sheet: str(item.sheet),
       cell: str(item.cell),
+      cellPreview: str(item.display),
       author: str(item.author),
       text: str(item.text),
       when: whenText(item.when, now),
@@ -185,17 +194,32 @@ export interface GridSidePanels {
 interface Mounted {
   readonly id: string;
   readonly host: HTMLElement;
-  token: number;
+  /// Vero mentre si vede: nascosto non legge.
+  shown: boolean;
+  /// Da rileggere quando torna a vista.
+  stale: boolean;
+  /// Cresce a ogni cambio: la risposta di una versione passata non si disegna.
+  version: number;
+  /// Una lettura è in volo; `again` ne chiede un'altra quando finisce.
+  reading: boolean;
+  again: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+  seen: IntersectionObserver | null;
 }
 
 export function createGridSidePanels(engine: GridEngine, documentId: string): GridSidePanels {
   ensureGridSideIcons();
   const mounted = new Set<Mounted>();
   const listeners = new Set<() => void>();
-  let timer: ReturnType<typeof setTimeout> | null = null;
   let destroyed = false;
 
   const go = (sheetId: string | null, range: string): void => {
+    // Su un foglio nascosto non si va: il perché, invece di niente.
+    const hidden = sheetId === null ? undefined : engine.hiddenSheets().find((sheet) => sheet.id === sheetId);
+    if (hidden) {
+      notify(gridSideText("hiddenSheet", { name: hidden.name }));
+      return;
+    }
     const name = sheetId === null ? null : engine.sheets().find((sheet) => sheet.id === sheetId)?.name ?? null;
     const params = name === null ? { range } : { sheet: name, range };
     if (engine.command("selection.set", JSON.stringify(params))) engine.focus();
@@ -211,8 +235,8 @@ export function createGridSidePanels(engine: GridEngine, documentId: string): Gr
   };
 
   const draw = async (panel: Mounted): Promise<void> => {
-    const token = ++panel.token;
-    const current = () => !destroyed && mounted.has(panel) && panel.token === token;
+    const version = panel.version;
+    const current = () => !destroyed && mounted.has(panel) && panel.version === version;
     if (panel.id === GRID_SIDE_CELL) {
       const json = parse(await engine.query("fub.cellSide"));
       if (!current() || !json) return;
@@ -247,12 +271,56 @@ export function createGridSidePanels(engine: GridEngine, documentId: string): Gr
     }
   };
 
+  const read = async (panel: Mounted): Promise<void> => {
+    if (panel.reading) {
+      panel.again = true;
+      return;
+    }
+    panel.reading = true;
+    try {
+      do {
+        panel.again = false;
+        await draw(panel);
+      } while (panel.again && panel.shown && mounted.has(panel));
+    } finally {
+      panel.reading = false;
+    }
+    // Nascosto mentre ne aspettava un'altra: la si fa quando torna a vista.
+    if (panel.again) panel.stale = true;
+    panel.again = false;
+  };
+
+  const rest = (panel: Mounted): void => {
+    if (panel.timer !== null) clearTimeout(panel.timer);
+    panel.timer = null;
+  };
+
   const refresh = (): void => {
-    if (destroyed || mounted.size === 0 || timer !== null) return;
-    timer = setTimeout(() => {
-      timer = null;
-      for (const panel of mounted) void draw(panel);
-    }, REFRESH_MS);
+    if (destroyed) return;
+    for (const panel of mounted) {
+      panel.version += 1;
+      if (!panel.shown) {
+        panel.stale = true;
+        continue;
+      }
+      rest(panel);
+      panel.timer = setTimeout(() => {
+        panel.timer = null;
+        void read(panel);
+      }, panel.id === GRID_SIDE_PROPERTIES ? FACTS_QUIET_MS : QUIET_MS);
+    }
+  };
+
+  const show = (panel: Mounted, shown: boolean): void => {
+    if (panel.shown === shown) return;
+    panel.shown = shown;
+    if (!shown) {
+      if (panel.timer !== null) panel.stale = true;
+      rest(panel);
+    } else if (panel.stale) {
+      panel.stale = false;
+      void read(panel);
+    }
   };
 
   const panel = (id: string, title: () => string, glyph: string): SurfacePanel => ({
@@ -263,10 +331,24 @@ export function createGridSidePanels(engine: GridEngine, documentId: string): Gr
       const body = host.ownerDocument.createElement("div");
       body.className = "xl-side";
       host.append(body);
-      const entry: Mounted = { id, host: body, token: 0 };
+      const entry: Mounted = {
+        id, host: body, shown: false, stale: true, version: 0, reading: false, again: false, timer: null, seen: null,
+      };
       mounted.add(entry);
-      void draw(entry);
+      // L'osservatore risponde sempre una prima volta: la prima lettura parte
+      // da lì, e solo se il riquadro si vede.
+      if (typeof IntersectionObserver === "function") {
+        entry.seen = new IntersectionObserver((entries) => {
+          const last = entries[entries.length - 1];
+          if (last) show(entry, last.isIntersecting);
+        });
+        entry.seen.observe(body);
+      } else {
+        show(entry, true);
+      }
       return () => {
+        rest(entry);
+        entry.seen?.disconnect();
         mounted.delete(entry);
         body.remove();
       };
@@ -291,8 +373,10 @@ export function createGridSidePanels(engine: GridEngine, documentId: string): Gr
     refresh,
     destroy() {
       destroyed = true;
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
+      for (const panel of mounted) {
+        rest(panel);
+        panel.seen?.disconnect();
+      }
       mounted.clear();
       for (const listener of listeners) listener();
       listeners.clear();

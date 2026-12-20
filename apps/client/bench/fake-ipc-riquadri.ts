@@ -8,16 +8,17 @@
 // a ogni apertura e non deve prendere un esito dalla coda della scena. Il resto
 // passa al finto di sempre.
 import XLSX_GRID from "../src/__fixtures__/xlsx-grid.json";
-import type { GridCommandOutcome, GridCommandRequest } from "../src/host/contract";
+import type { GridBytesWindow, GridCommandOutcome, GridCommandRequest } from "../src/host/contract";
 import { BENCH_SESSION, WORKBOOK } from "./fake-ipc-griglia";
 import { params } from "./fake-ipc-casi";
 
 export const SIDE_ANSWER = WORKBOOK === "1" && params.get("riquadri") === "si";
 const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments", "fub.bookFacts"]);
 /// Con il vassoio (`?foglio=vassoio`) il finto dà anche l'elenco delle
-/// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`).
+/// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`) e le celle della sua
+/// riga Trova (`vassoio/trova.ts`).
 const TRAY_ANSWER = WORKBOOK === "1" && params.get("foglio") === "vassoio";
-const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions"]);
+const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions", "edit.find"]);
 
 /// Poche funzioni scritte a mano, come le dà `formulas.functions`.
 const FUNCTIONS = [
@@ -64,6 +65,7 @@ const USERS: Record<string, string[]> = { B2: ["B4"], B3: ["B4", "C3"], B4: ["C3
 const COMMENT = {
   sheet: "s1",
   cell: "B4",
+  display: "680",
   author: "Anna",
   text: "Il totale non conta ancora la bolletta di agosto.",
   replies: [{ author: "Luca", text: "La aggiungo appena arriva.", when: "2026-08-19T08:10:00+02:00" }],
@@ -128,6 +130,14 @@ function answer(request: GridCommandRequest): unknown {
       const category = (JSON.parse(request.command.params || "{}") as { category?: string }).category;
       return category ? FUNCTIONS.filter((each) => each.category === category) : FUNCTIONS;
     }
+    case "edit.find": {
+      const { what = "" } = JSON.parse(request.command.params || "{}") as { what?: string };
+      const word = what.toLowerCase();
+      const found = [...CELLS].filter(([, cell]) => cell.display.toLowerCase().includes(word));
+      const places = found.map(([key]) => key.split(":").map(Number) as [number, number]);
+      places.sort(([r1, c1], [r2, c2]) => r1 - r2 || c1 - c2);
+      return { results: places.map(([r, c]) => ({ cell: a1(r, c) })) };
+    }
     case SHEET_TABS:
       return { sheets: BENCH_SESSION.sheets.map((s) => ({ id: s.id, color: TAB_COLORS[s.id] ?? null })) };
     case "fub.cellSide":
@@ -164,6 +174,25 @@ export function withSideReads(
       throw { kind: "bad_args", message: `banco: la lettura \`${request.command.id}\` non è servita fuori da ?riquadri=si` };
     }
     return reply(request);
+  };
+}
+
+/// `?nota=si`: la cella del commento lo porta anche nella finestra della
+/// griglia, con la risposta, e la griglia ne apre il cartellino.
+export function withNote(window: GridBytesWindow): GridBytesWindow {
+  if (!SIDE_ANSWER || params.get("nota") !== "si") return window;
+  const comment = {
+    author: COMMENT.author,
+    text: COMMENT.text,
+    threaded: true,
+    resolved: COMMENT.resolved,
+    replies: COMMENT.replies.map(({ author, text }) => ({ author, text })),
+  };
+  const [row, column] = parseA1(COMMENT.cell);
+  return {
+    ...window,
+    cells: window.cells.map((cell) =>
+      cell.key.sheet === COMMENT.sheet && cell.key.row === `r${row}` && cell.key.column === `c${column}` ? { ...cell, comment } : cell),
   };
 }
 

@@ -901,7 +901,7 @@ const CONTROLS = [
     cantiere: "G1",
     scene: LARGE_SCENE_ID,
     title: "il quadratino su A5 (sul filo della colonna bloccata) e su B1 (sul filo della riga bloccata), prima e dopo 40 px di scorrimento",
-    expected: "un elemento solo, 8 × 8, intero e col centro sul filo; così anche dopo 40 px a destra (A5) e in giù (B1)",
+    expected: "un elemento solo, 6 × 6, intero e col centro sul filo; così anche dopo 40 px a destra (A5) e in giù (B1)",
     run: async (page) => {
       const handle = () => page.evaluate(() => {
         const viewport = document.querySelector(".pane.focus .grid-viewport");
@@ -946,7 +946,7 @@ const CONTROLS = [
         await page.mouse.wheel(dx, dy);
         await settle(page, 500);
         const moved = await handle();
-        const good = (h) => h.count === 1 && h.size === "8×8" && h.whole && Math.abs(h[line]) <= 1;
+        const good = (h) => h.count === 1 && h.size === "6×6" && h.whole && Math.abs(h[line]) <= 1;
         ok = ok && good(still) && good(moved);
         report.push(`${a1}: ${still.count} elementi ${still.size}${still.whole ? " intero" : " tagliato"}, centro dal filo ${still[line]} px; dopo ${dx || dy} px ${moved.count} elementi ${moved.size}${moved.whole ? " intero" : " tagliato"}, centro dal filo ${moved[line]} px`);
       }
@@ -1192,7 +1192,7 @@ const CONTROLS = [
     cantiere: "G3",
     scene: LARGE_SCENE_ID,
     title: "il mouse dal CDP a 1000 Hz senza aspettare: trascinamenti avanti e indietro dentro e fuori dalla riga e dalla colonna bloccate, la rotella durante il trascinamento, Maiusc+clic, frecce svelte; a 1280 e 390 px, CPU 1× e 4×, moto vero",
-    expected: "in ogni fotogramma i pezzi di ogni lato d'accordo (0,5 px), nessun lato oltre il bersaglio o all'indietro, anello e velo dentro il bordo, il quadratino un pezzo solo 8×8 nel livello della zona del suo angolo; a gesto finito la cella attiva sotto il puntatore",
+    expected: "in ogni fotogramma i pezzi di ogni lato d'accordo (0,5 px), nessun lato oltre il bersaglio o all'indietro, anello e velo dentro il bordo, il quadratino un pezzo solo 6×6 nel livello della zona del suo angolo; a gesto finito la cella attiva sotto il puntatore",
     run: (page) => denseMouse(page),
   },
   // **Le velocità della selezione** (griglia T9): lo stesso mouse fitto con
@@ -2573,9 +2573,9 @@ async function installMarksRecorder(page) {
       if (handles.length > 1) note(state.corner, `${handles.length} quadratini`);
       for (const handle of handles) {
         const r = handle.getBoundingClientRect();
-        if (Math.abs(r.width - 8) > tolerance || Math.abs(r.height - 8) > tolerance) note(state.corner, `quadratino ${r.width}×${r.height}`);
-        const x = r.left + 5 - v.left - viewport.clientLeft;
-        const y = r.top + 5 - v.top - viewport.clientTop;
+        if (Math.abs(r.width - 6) > tolerance || Math.abs(r.height - 6) > tolerance) note(state.corner, `quadratino ${r.width}×${r.height}`);
+        const x = r.left + 4 - v.left - viewport.clientLeft;
+        const y = r.top + 4 - v.top - viewport.clientTop;
         const layer = handle.parentElement.className;
         if (x > bands.left + 1 && y > bands.top + 1 && layer !== "grid-marks-body") note(state.corner, `angolo nel corpo, livello ${layer}`);
         if ((layer === "grid-lift-left" || layer === "grid-lift-corner") && x > bands.left + 1) note(state.corner, `angolo a destra del filo, livello ${layer}`);

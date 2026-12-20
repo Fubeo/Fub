@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use fub_abi::{GridCommand, GridCommandOutcome, GridCommit, GridInvalidation, PluginError};
 use gridcraft_core::{col_to_letters, letters_to_col, CellRef, Value};
-use gridcraft_engine::{cmd::data::filter_values, display::cell_text};
+use gridcraft_engine::{cf::CfCache, cmd::data::filter_values, display::cell_text};
 use serde_json::{json, Value as Json};
 
 use crate::commands;
@@ -210,10 +210,12 @@ impl Instance {
     }
 
     /// [`commands::COMMENTS`]: tutti i commenti della cartella ordinati per
-    /// foglio, riga e colonna (`{ comments: [{ sheet, cell, author, text, replies, resolved, when }] }`;
-    /// `when` è la data ISO del file, o `null`).
+    /// foglio, riga e colonna (`{ comments: [{ sheet, cell, display, author, text, replies, resolved, when }] }`;
+    /// `display` è il testo che la cella mostra, `when` la data ISO del file o
+    /// `null`).
     fn comments(&mut self) -> Result<GridCommandOutcome, PluginError> {
         let workbook = self.shown();
+        let mut cache = CfCache::new();
         let mut items: Vec<Json> = Vec::new();
         for (index, info) in self.sheets.iter().enumerate() {
             let Some(sheet) = workbook.sheets.get(index) else {
@@ -237,6 +239,7 @@ impl Instance {
                 items.push(json!({
                     "sheet": info.id,
                     "cell": cell.to_string(),
+                    "display": self.shown_text(index, *cell, &mut cache),
                     "author": comment.author,
                     "text": comment.text,
                     "replies": replies,

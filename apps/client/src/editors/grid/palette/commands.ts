@@ -94,10 +94,12 @@ export const OWN_DIALOGS: Readonly<Record<string, OwnDialog>> = {
   "data.textToColumns": "textToColumns",
   "data.validation": "dataValidation",
   "edit.fillSeries": "series",
-  "edit.find": "find",
+  // `window`: col vassoio la scorciatoia apre la riga Trova, ma da qui si
+  // vuole la finestra, che ha più scelte (`core/grid-mount.ts`).
+  "edit.find": ["find", { window: true }],
   "edit.goTo": "goTo",
   "edit.goToSpecial": "goToSpecial",
-  "edit.replace": ["find", { replace: true }],
+  "edit.replace": ["find", { replace: true, window: true }],
   "file.printPreview": "printPreview",
   "formulas.defineName": "defineName",
   "formulas.insertFunction": "insertFunction",

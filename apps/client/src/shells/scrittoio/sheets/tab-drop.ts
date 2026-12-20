@@ -29,7 +29,7 @@
 import { platformSupports } from "../../../platform/capabilities";
 import { openDocument, synchronize } from "../../../state/document-controller";
 import { focusPane, moveTab, moveTabToPane, pane, splitWithTab, type SplitEdge } from "../../../state/layout";
-import { NOTE_DRAG_TYPE } from "../../../ui/drag-types";
+import { NOTE_DRAG_TYPE, TAB_DRAG_TYPE } from "../../../ui/drag-types";
 import type { Lifetime } from "../../../ui/lifetime";
 import { byId } from "../frame/dom";
 import { paneIdOf } from "./panes";
@@ -148,7 +148,7 @@ export function mountTabDrop(lifetime: Lifetime): void {
   lifetime.listen(panes, "dragstart", (event) => {
     if (!onTab(event.target)) return;
     try {
-      const data = JSON.parse(event.dataTransfer?.getData("text/plain") ?? "") as Partial<Flight>;
+      const data = JSON.parse(event.dataTransfer?.getData(TAB_DRAG_TYPE) ?? "") as Partial<Flight>;
       flight =
         typeof data.pane === "string" && typeof data.index === "number" ? { pane: data.pane, index: data.index } : null;
     } catch {

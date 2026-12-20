@@ -26,8 +26,8 @@ import type { PackageMeta } from "../../host/contract-documents";
 import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
-import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
-import type { DocPos, DocSelection } from "./engine/protocol";
+import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
+import type { DocCommandState, DocDrawing, DocObjectsAsk, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -35,16 +35,42 @@ export type Disposer = () => void;
 /** I modi del documento, come li scrive il DOM della cornice (`.dx[data-mode]`). */
 export type DxMode = "pagina" | "scrittura" | "lettura";
 
+/** Ciò che un comando può portare oltre ai parametri. */
+export interface DxCommandExtra {
+  /** Una selezione diversa da quella del riquadro; gli altri oggetti scelti allora non vanno col comando. */
+  readonly selection?: DocSelection;
+  /** Nello stesso passo di annullamento del comando prima. */
+  readonly join?: boolean;
+}
+
 /** La sessione del motore vista da un riquadro. */
 export interface DocumentHandle {
-  /** Un comando del motore, con la selezione di questo riquadro. */
-  cmd(command: string, params?: unknown): Promise<DocCommandOutcome>;
+  /** Un comando del motore, con la selezione di questo riquadro e gli altri oggetti scelti (`pane.also()`). */
+  cmd(command: string, params?: unknown, extra?: DxCommandExtra): Promise<DocCommandOutcome>;
+  /** Gli oggetti di una pagina, sotto un punto o a certe posizioni. */
+  objects(ask: DocObjectsAsk): Promise<DocObjects>;
+  /**
+   * Mette un disegno di Fub alla selezione, o ne cambia uno; in fila coi comandi. Un disegno che si sta
+   * ancora preparando tiene il suo posto nella fila: il riquadro che si chiude lo aspetta.
+   */
+  setDrawing(drawing: DocDrawing | Promise<DocDrawing>): Promise<DocCommandOutcome>;
+  /** I byte di un'immagine o di un disegno del documento; `null` se il documento non l'ha. */
+  media(key: string): Promise<Uint8Array | null>;
   display(page: number): Promise<DocPageList>;
   hit(page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli della selezione di questo riquadro. */
   caret(): Promise<DocCaretState>;
+  /** I paragrafi del corpo sulla pagina, per il correttore. */
+  proofText(page: number): Promise<DocProofText>;
+  /** I rettangoli dei pezzi da sottolineare sulla pagina, uno elenco per pezzo. */
+  proofRects(page: number, ranges: readonly DocProofRange[]): Promise<DocProofRects>;
   /** Annulla (`-1`) o ripete (`1`) nel documento: la cronologia è del documento, non del riquadro. */
   undo(step: -1 | 1): Promise<DocCommandOutcome>;
+  /**
+   * Lo stato dei comandi `ids` alla selezione di questo riquadro: premuti,
+   * spenti, coi loro valori (il vassoio, T27). Non cambia il documento.
+   */
+  state(ids: readonly string[]): Promise<DocCommandState>;
   /** Quante pagine ha adesso. */
   pageCount(): number;
   /**
@@ -86,14 +112,16 @@ export interface DxFile {
 /** Ciò che è di questo riquadro soltanto. */
 export interface PaneState {
   selection(): DocSelection | null;
-  setSelection(selection: DocSelection | null): void;
+  /** Gli altri oggetti scelti insieme a quello della selezione, che è il principale. */
+  also(): readonly DocPos[];
+  setSelection(selection: DocSelection | null, also?: readonly DocPos[]): void;
   /**
    * Il cursore e i rettangoli dell'ultima risposta del motore per questo
    * riquadro (un comando, `doc.caret()`); `null` dopo `setSelection`, finché
    * qualcuno non li richiede.
    */
   caret(): DocCaretState | null;
-  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è alta ogni pagina, in punti. */
+  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è larga e alta ogni pagina, in punti. */
   view(): PaneView;
   /** L'elemento che scorre (`.dx-scroll`). */
   readonly scroller: HTMLElement;
@@ -106,6 +134,7 @@ export interface PaneState {
 export interface PaneView {
   readonly u: number;
   readonly tops: readonly number[];
+  readonly widths: readonly number[];
   readonly heights: readonly number[];
 }
 
@@ -174,7 +203,8 @@ export interface DxBusEvents {
   readonly "drawing:open": { readonly id: string };
   readonly "comment:new": undefined;
   readonly "save-copy": undefined;
-  readonly "zoom:open": undefined;
+  /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
+  readonly "zoom:open": { readonly anchor: HTMLElement };
   readonly "ink:replay": undefined;
   readonly "ink:shapes": undefined;
   readonly "ink:auto": undefined;

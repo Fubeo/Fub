@@ -17,11 +17,17 @@
 import { isPageDisplay } from "./display";
 import type {
   DocCaret,
+  DocCommandState,
   DocEngineErrorCode,
-  DocRect,
   DocFontNeed,
+  DocObject,
+  DocObjectKind,
   DocOpenOptions,
+  DocParaState,
   DocPos,
+  DocProofPara,
+  DocProofRect,
+  DocRect,
   DocSelection,
   DocStory,
   DocWorkerEnvelope,
@@ -29,6 +35,7 @@ import type {
   DocWorkerReply,
   DocWorkerRequest,
   DocWorkerResult,
+  DocWrap,
 } from "./protocol";
 
 /** Le esportazioni del modulo del ponte. */
@@ -42,6 +49,11 @@ export interface DocxWasmExports {
   fub_display(handle: number, page: number): number;
   fub_hit(handle: number, page: number, x: number, y: number): number;
   fub_caret(handle: number, ptr: number, len: number): number;
+  fub_objects(handle: number, ptr: number, len: number): number;
+  fub_set_drawing(handle: number, ptr: number, len: number): number;
+  fub_state(handle: number, ptr: number, len: number): number;
+  fub_proof_text(handle: number, page: number): number;
+  fub_proof_rects(handle: number, ptr: number, len: number): number;
   fub_page_size(handle: number, page: number): number;
   fub_serialize(handle: number): number;
   fub_fonts_needed(handle: number): number;
@@ -62,6 +74,11 @@ const FUNCTIONS = [
   "fub_display",
   "fub_hit",
   "fub_caret",
+  "fub_objects",
+  "fub_set_drawing",
+  "fub_state",
+  "fub_proof_text",
+  "fub_proof_rects",
   "fub_page_size",
   "fub_serialize",
   "fub_fonts_needed",
@@ -149,6 +166,36 @@ function caret(value: unknown): DocCaret | null {
   };
 }
 
+function proofPara(value: unknown): DocProofPara {
+  const p = record(value, "proof paragraph");
+  if (
+    !Array.isArray(p.path) ||
+    typeof p.text !== "string" ||
+    (p.lang !== null && typeof p.lang !== "string") ||
+    typeof p.list !== "boolean" ||
+    !Array.isArray(p.skip)
+  ) {
+    throw invalid("proof paragraph");
+  }
+  const skip = p.skip.map((pair): [number, number] => {
+    if (!Array.isArray(pair) || pair.length !== 2) throw invalid("proof paragraph");
+    return [count(pair[0], "proof paragraph"), count(pair[1], "proof paragraph")];
+  });
+  return {
+    path: p.path.map((n) => count(n, "proof paragraph")),
+    text: p.text,
+    lang: p.lang as string | null,
+    list: p.list,
+    skip,
+  };
+}
+
+function proofRect(value: unknown): DocProofRect {
+  if (!Array.isArray(value) || value.length !== 4) throw invalid("rectangle");
+  const [x, y, w, h] = value.map((n) => finite(n, "rectangle"));
+  return { x, y, w, h };
+}
+
 /** I rettangoli della selezione: `[[pagina, x, y, w, h], …]` del ponte. */
 function rects(value: unknown): DocRect[] {
   if (!Array.isArray(value)) throw invalid("selection rectangles");
@@ -157,6 +204,79 @@ function rects(value: unknown): DocRect[] {
     const what = "selection rectangle";
     return { page: count(r[0], what), x: finite(r[1], what), y: finite(r[2], what), w: finite(r[3], what), h: finite(r[4], what) };
   });
+}
+
+const KINDS: ReadonlySet<unknown> = new Set<DocObjectKind>(["image", "shape", "text", "group", "graphic", "equation"]);
+const WRAPS: ReadonlySet<unknown> = new Set<DocWrap>(["inline", "square", "tight", "through", "topAndBottom", "behindText", "inFrontOfText"]);
+/** Gli allineamenti che il ponte può dire. */
+const ALIGNS = new Set(["left", "center", "right", "justify"]);
+
+function flag(value: unknown, what: string): boolean {
+  if (typeof value !== "boolean") throw invalid(what);
+  return value;
+}
+
+/** Un oggetto di `fub_objects`. */
+function object(value: unknown): DocObject {
+  const what = "object";
+  const o = record(value, what);
+  if (!KINDS.has(o.kind) || !WRAPS.has(o.wrap) || !Array.isArray(o.boxes) || typeof o.alt !== "string") throw invalid(what);
+  if (o.svg !== null && typeof o.svg !== "string") throw invalid(what);
+  return {
+    page: count(o.page, what),
+    x: finite(o.x, what),
+    y: finite(o.y, what),
+    w: finite(o.w, what),
+    h: finite(o.h, what),
+    deg: finite(o.deg, what),
+    flipH: flag(o.flipH, what),
+    flipV: flag(o.flipV, what),
+    pos: pos(o.pos),
+    wrap: o.wrap as DocWrap,
+    kind: o.kind as DocObjectKind,
+    movable: flag(o.movable, what),
+    resizable: flag(o.resizable, what),
+    min: finite(o.min, what),
+    textBox: flag(o.textBox, what),
+    boxes: o.boxes.map((b) => {
+      if (!Array.isArray(b) || b.length !== 4) throw invalid(what);
+      return [finite(b[0], what), finite(b[1], what), finite(b[2], what), finite(b[3], what)] as const;
+    }),
+    hf: flag(o.hf, what),
+    svg: o.svg,
+    alt: o.alt,
+  };
+}
+
+function paraState(value: unknown): DocParaState | null {
+  if (value === null) return null;
+  const p = record(value, "paragraph state");
+  if (typeof p.align !== "string" || !ALIGNS.has(p.align)) throw invalid("paragraph state");
+  if (p.list !== null && p.list !== "bullet" && p.list !== "number") throw invalid("paragraph state");
+  return {
+    align: p.align as DocParaState["align"],
+    list: p.list,
+    level: count(p.level, "paragraph state"),
+    indent: finite(p.indent, "paragraph state"),
+    lineSpacing: p.lineSpacing === null ? null : finite(p.lineSpacing, "paragraph state"),
+  };
+}
+
+function commandState(value: Record<string, unknown>): DocCommandState {
+  if (!Array.isArray(value.disabled) || !value.disabled.every((id) => typeof id === "string")) {
+    throw invalid("state");
+  }
+  return {
+    format: record(value.format, "state"),
+    para: paraState(value.para),
+    undo: flag(value.undo, "state"),
+    redo: flag(value.redo, "state"),
+    track: flag(value.track, "state"),
+    table: flag(value.table, "state"),
+    selection: flag(value.selection, "state"),
+    disabled: value.disabled as string[],
+    revision: revision(value.revision),
+  };
 }
 
 /** La revisione del ponte: un `u64` che attraversa il JSON come stringa. */
@@ -268,6 +388,30 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         m.fub_free(ptr, data.length);
       }
     };
+    /** La risposta di un comando riuscito; le pagine dopo portano la sua revisione. */
+    const commandReply = (docId: number): { result: DocWorkerResult; transfer: Transferable[] } => {
+      const out = json("command");
+      if (!Array.isArray(out.dirty)) throw invalid("command");
+      // `also` c'è soltanto quando restano scelti altri oggetti.
+      const also = out.also ?? [];
+      if (!Array.isArray(also)) throw invalid("command");
+      const rev = revision(out.revision);
+      revisions.set(docId, rev);
+      return {
+        result: {
+          type: "cmd",
+          result: out.result ?? null,
+          pageCount: count(out.pages, "page count"),
+          dirtyPages: out.dirty.map((page) => count(page, "page")),
+          selection: selection(out.sel),
+          caret: caret(out.caret),
+          rects: rects(out.rects),
+          also: also.map(pos),
+          revision: rev,
+        },
+        transfer: [],
+      };
+    };
     const text = (value: unknown): Uint8Array => encoder.encode(JSON.stringify(value));
 
     switch (request.type) {
@@ -285,25 +429,23 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return { result: { type: "addFont", faces: count(json("font").faces, "face count") }, transfer: [] };
       }
       case "cmd": {
-        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection });
+        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection, also: request.also, join: request.join });
         ok(withInput(body, (p, n) => m.fub_cmd(request.docId, p, n)));
-        const out = json("command");
-        if (!Array.isArray(out.dirty)) throw invalid("command");
-        const rev = revision(out.revision);
-        revisions.set(request.docId, rev);
+        return commandReply(request.docId);
+      }
+      case "objects": {
+        ok(withInput(text(request.ask), (p, n) => m.fub_objects(request.docId, p, n)));
+        const out = json("objects");
+        if (!Array.isArray(out.objects)) throw invalid("objects");
         return {
-          result: {
-            type: "cmd",
-            result: out.result ?? null,
-            pageCount: count(out.pages, "page count"),
-            dirtyPages: out.dirty.map((page) => count(page, "page")),
-            selection: selection(out.sel),
-            caret: caret(out.caret),
-            rects: rects(out.rects),
-            revision: rev,
-          },
+          result: { type: "objects", objects: out.objects.map((o) => (o === null ? null : object(o))), revision: revision(out.revision) },
           transfer: [],
         };
+      }
+      case "setDrawing": {
+        const body = text({ ...request.drawing, sel: request.selection });
+        ok(withInput(body, (p, n) => m.fub_set_drawing(request.docId, p, n)));
+        return commandReply(request.docId);
       }
       case "display": {
         ok(m.fub_display(request.docId, request.page));
@@ -333,6 +475,31 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
           result: { type: "caret", caret: caret(out.caret), rects: rects(out.rects), selection: selection(out.sel) },
           transfer: [],
         };
+      }
+      case "state": {
+        const body = text({ sel: request.selection, ids: request.ids });
+        ok(withInput(body, (p, n) => m.fub_state(request.docId, p, n)));
+        return { result: { type: "state", state: commandState(json("state")) }, transfer: [] };
+      }
+      case "proofText": {
+        ok(m.fub_proof_text(request.docId, request.page));
+        const out = json("proof text");
+        if (!Array.isArray(out.paras)) throw invalid("proof text");
+        return {
+          result: { type: "proofText", paras: out.paras.map(proofPara), revision: revision(out.revision) },
+          transfer: [],
+        };
+      }
+      case "proofRects": {
+        const body = text({ page: request.page, ranges: request.ranges });
+        ok(withInput(body, (p, n) => m.fub_proof_rects(request.docId, p, n)));
+        const out = json("proof rectangles");
+        if (!Array.isArray(out.rects)) throw invalid("proof rectangles");
+        const lists = out.rects.map((list) => {
+          if (!Array.isArray(list)) throw invalid("proof rectangles");
+          return list.map(proofRect);
+        });
+        return { result: { type: "proofRects", rects: lists, revision: revision(out.revision) }, transfer: [] };
       }
       case "serialize": {
         const started = now();
