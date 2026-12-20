@@ -6,8 +6,9 @@
 import { SCENE as correttore } from "./documenti/correttore.mjs";
 import { SCENE as lettera } from "./documenti/lettera.mjs";
 import { SCENE as immissione } from "./documenti/immissione.mjs";
+import { SCENE as oggetti } from "./documenti/oggetti.mjs";
 import { SCENE as pannelli } from "./documenti/pannelli.mjs";
 import { SCENE as schede } from "./documenti/schede.mjs";
 import { SCENE as viste } from "./documenti/viste.mjs";
 
-export const S_DOCUMENTI = [...lettera, ...immissione, ...pannelli, ...schede, ...correttore, ...viste];
+export const S_DOCUMENTI = [...lettera, ...immissione, ...pannelli, ...schede, ...correttore, ...viste, ...oggetti];

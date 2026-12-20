@@ -105,7 +105,10 @@ describe("il costrutto delle icone", () => {
       .filter(([path]) => !path.endsWith("/editors/grid/workbook.ts"))
       // Il disegno nuovo e l'inchiostro di un documento di Word sono SVG del
       // documento (ADR 0226), non icone della shell.
-      .filter(([path]) => !path.endsWith("/editors/rich/drawing.ts") && !path.endsWith("/editors/rich/ink-shape.ts"))
+      .filter(([path]) => !path.endsWith("/editors/rich/drawing-svg.ts") && !path.endsWith("/editors/rich/ink-shape.ts"))
+      // Il worker finto dei documenti guarda che il disegno che riceve sia un
+      // SVG, come il motore: un dato del documento.
+      .filter(([path]) => !path.endsWith("/editors/documenti/engine/fake-worker.ts"))
       // Il disegno vuoto che la sezione «Motore del disegno» apre per parlare
       // col motore (K6 T11) è un documento, non un'icona.
       .filter(([path]) => !path.endsWith("/panels/settings-motore-corpo.ts"))

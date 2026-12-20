@@ -13,8 +13,8 @@ import { createFontBroker, type FontBroker, type FontBrokerDeps } from "../fonts
 import type { SystemFonts } from "../fonts/system";
 import { createDocImages, type DocImages } from "../paint/images";
 import type { Rendition } from "../paint/rendition";
-import { createDocWorkerClient, type DocCommandOutcome, type DocWorkerClient } from "./client";
-import type { DocSelection, DocWorkerPort } from "./protocol";
+import { createDocWorkerClient, type DocCommandExtra, type DocCommandOutcome, type DocWorkerClient } from "./client";
+import type { DocDrawing, DocSelection, DocWorkerPort } from "./protocol";
 
 export interface DocEngineDeps {
   /** Il worker del motore (`load.ts`). */
@@ -26,6 +26,12 @@ export interface DocEngineDeps {
   readonly fonts?: Pick<FontBrokerDeps, "twins" | "registry">;
   readonly rendition?: Rendition;
   readonly now?: () => Date;
+}
+
+/** La risposta di un comando, e se ha cambiato il documento. */
+export interface DocChange {
+  readonly outcome: DocCommandOutcome;
+  readonly changed: boolean;
 }
 
 export class DocEngine implements PackageEngine {
@@ -111,9 +117,19 @@ export class DocEngine implements PackageEngine {
    * domande (una coda per documento nel client), e la revisione si confronta
    * con quella dell'ultimo comando di qualunque riquadro.
    */
-  async cmd(selection: DocSelection | null, command: string, params?: unknown): Promise<{ readonly outcome: DocCommandOutcome; readonly changed: boolean }> {
+  async cmd(selection: DocSelection | null, command: string, params?: unknown, extra?: DocCommandExtra): Promise<DocChange> {
     const docId = this.#require();
-    const outcome = await this.client.cmd(docId, selection, command, params);
+    return this.#settle(docId, this.client.cmd(docId, selection, command, params, extra));
+  }
+
+  /** Un disegno di Fub messo alla selezione o cambiato, come un comando. */
+  async setDrawing(selection: DocSelection | null, drawing: DocDrawing): Promise<DocChange> {
+    const docId = this.#require();
+    return this.#settle(docId, this.client.setDrawing(docId, selection, drawing));
+  }
+
+  async #settle(docId: number, reply: Promise<DocCommandOutcome>): Promise<DocChange> {
+    const outcome = await reply;
     if (docId !== this.#docId) return { outcome, changed: false };
     const changed = outcome.revision > this.#revision;
     this.#pageCount = outcome.pageCount;

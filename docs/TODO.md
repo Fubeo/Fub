@@ -7,7 +7,6 @@
 - Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
 
 - T25 · Gli stati del documento
-- T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu: resta ciò che il primo pezzo (Home, Inserisci in parte, Revisione in parte) non ha: le sezioni Disegna, Layout, Tabella e Oggetto; il resto di Inserisci; i passi fra le revisioni (accetta, rifiuta, successiva); Trova; lo zoom; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; le scene del banco e la mappa di conformità del vassoio
 - T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
 - T30 · L'inchiostro nel documento
@@ -125,6 +124,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · La ricerca senza accento non trova la parola accentata (i campi di testo dell'indice non piegano gli accenti)
 - grave · Documento Word: Invio alla fine del paragrafo che chiude una sezione e poi del testo: il salvataggio fallisce e alla ricarica il testo scritto dopo l'Invio non c'è più
 - media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
+- media · Documento Word, editor nuovo, in Lettura: la riga del vassoio dice «senza segni di revisione», ma la pagina li mostra ancora (visto il 20 dicembre nella scena `documenti-lettura`; il ponte del motore non ha una vista senza segni)
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
 - media · Foglio: Ctrl+Fine va all'ultima riga e colonna della griglia (Z110), non all'ultima cella con dati (D10)
 - media · Foglio: Ctrl+Giù su 12.000 righe si ferma dove finiscono le celle già lette (A256), non dove finiscono i dati
