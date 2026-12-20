@@ -158,6 +158,7 @@ async function open(name: string) {
         return () => listeners.delete(listener);
       },
     } as unknown as PartContextDeps["doc"],
+    file: {} as PartContextDeps["file"],
     pane: {
       selection: () => selection,
       setSelection: (next: DocSelection | null) => {

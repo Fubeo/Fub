@@ -8,6 +8,7 @@ import {
   BANCO_DOCUMENTS,
   BANCO_FILES,
   bancoDocument,
+  bancoRoute,
   createBancoDocumentStore,
   type BancoDocument,
   type BancoLoader,
@@ -203,5 +204,13 @@ describe("i documenti del banco", () => {
     await expect(store.writePackage({ id: lettera, base: "1", vault: "/Bench vault", create: false }, new Uint8Array([1])))
       .resolves.toEqual({ revision: "2" });
     expect(await failure(store.readPackage(lettera, "apertura", "altra"))).toEqual({ kind: "unreadable_package" });
+  });
+
+  it("`?pacchetto=conservate` aggiunge le parti non mostrate, e un nome sconosciuto non cambia niente", async () => {
+    const lettera = bancoDocument("lettera")!.doc;
+    const kept = await bancoRoute("lettera", null, "conservate", disk)!.port.readPackage(lettera, "apertura");
+    expect(kept.meta).toMatchObject({ readonly: null, missing: ["text_box:6", "outside"] });
+    const plain = await bancoRoute("lettera", null, "toString", disk)!.port.readPackage(lettera, "apertura");
+    expect(plain.meta.missing).toEqual([]);
   });
 });

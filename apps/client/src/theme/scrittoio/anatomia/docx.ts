@@ -52,6 +52,8 @@ export const DOCX: PartAnatomy = {
         "dx-caps",
         "dx-band",
         "dx-bands",
+        "bb",
+        "icon",
         "dx-kept",
         "dxk",
       ],

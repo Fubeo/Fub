@@ -24,6 +24,9 @@ async function nodeModules(): Promise<NodeModules> {
   return { fs, url };
 }
 
+/** Un PNG di un pixel, in base64. */
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
 let read: (fromRoot: string) => Uint8Array;
 let core: DocWorkerCore;
 let nextId = 1;
@@ -143,6 +146,25 @@ describe("il cuore del worker col modulo vero", () => {
     await ok({ type: "close", docId: opened.docId });
     const twice = await ask({ type: "close", docId: opened.docId });
     expect(twice.ok ? null : twice.error.code).toBe("handle");
+  });
+
+  it("gli oggetti di una pagina: i loro posti, il disegno nuovo e i suoi byte", async () => {
+    const opened = await ok({ type: "open", bytes: read(`${CORPUS}/oggetti.docx`), options: {} });
+    const { docId } = opened;
+    const { objects } = await ok({ type: "objects", docId, ask: { page: 0 } });
+    expect(objects.map((o) => o?.kind).sort()).toEqual(["equation", "image", "image", "text"]);
+    expect(objects.every((o) => o?.hf === false)).toBe(true);
+    const start = { story: "body" as const, path: [0], off: 0 };
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80"></svg>';
+    const placed = await ask({ type: "setDrawing", docId, selection: { anchor: start, focus: start }, drawing: { svg, png: PIXEL, w: 120, h: 60 } });
+    expect(placed).toMatchObject({ ok: true, result: { type: "cmd", revision: 1, result: { pos: start } } });
+    const made = (await ok({ type: "objects", docId, ask: { pos: [start] } })).objects[0]!;
+    expect([made.w, made.h].map(Math.round)).toEqual([120, 60]);
+    const { bytes } = await ok({ type: "media", docId, key: made.svg! });
+    expect(new TextDecoder().decode(bytes)).toBe(svg);
+    const wrong = await ask({ type: "setDrawing", docId, selection: null, drawing: { svg: "ciao", png: PIXEL } });
+    expect(wrong.ok ? null : wrong.error.code).toBe("params");
+    await ok({ type: "close", docId });
   });
 
   it("un comando fuori dall'elenco, una pagina che non c'è e un pacchetto ostile danno errori tipati", async () => {

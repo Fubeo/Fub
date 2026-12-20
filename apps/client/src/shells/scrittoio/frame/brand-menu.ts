@@ -154,9 +154,14 @@ function mountDesktopBrandMenu(lifetime: Lifetime, brand: HTMLButtonElement): vo
     },
     { capture: true },
   );
-  lifetime.listen(window, "blur", () => {
+  const notSole = (): void => {
     altSole = false;
-  });
+  };
+  lifetime.listen(window, "blur", notSole);
+  // Alt tenuto durante un clic, un trascinamento o la rotella fa parte di quel
+  // gesto (il lazo dei documenti): lasciarlo non apre il menu.
+  lifetime.listen(document, "pointerdown", notSole, { capture: true });
+  lifetime.listen(document, "wheel", notSole, { capture: true, passive: true });
   lifetime.listen(document, "keyup", (event) => {
     if (event.key === "Alt" && altSole) {
       altSole = false;
