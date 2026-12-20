@@ -148,7 +148,7 @@ describe("il vassoio col motore vero (T27)", () => {
     expect([clean.changes, clean.change]).toEqual([0, false]);
 
     // Una cella: la sezione Tabella compare, e le sue voci partono tutte.
-    await cmd("table.insert", { rows: 2, cols: 2 });
+    await cmd("insert.table", { rows: 2, cols: 2 });
     for (const command of BAR_COMMANDS.filter((id) => id.startsWith("table."))) {
       const now = await state();
       expect(now.table, command).toBe(true);
