@@ -4,7 +4,7 @@
 // componendo (`.dx-pre`) stanno sul cursore, così la finestra delle proposte si apre lì.
 import type { DocCaret, DocRect } from "../engine/protocol";
 import type { Disposer, DxPartContext, PaneView } from "../context";
-import { boxStyle } from "../geometry";
+import { boxStyle, revealCaret } from "../geometry";
 import { isCollapsed } from "./selection";
 
 export interface CaretMarks {
@@ -97,16 +97,7 @@ export function mountCaret(ctx: DxPartContext): CaretMarks {
     reveal() {
       const c = shown;
       if (!c) return;
-      const view = ctx.pane.view();
-      const sc = ctx.pane.scroller;
-      const stage = ctx.layers.stage;
-      const y0 = ((view.tops[c.page] ?? 0) + c.top) * view.u + stage.offsetTop;
-      const y1 = y0 + c.height * view.u;
-      const x = c.x * view.u + stage.offsetLeft;
-      if (y0 < sc.scrollTop + 40) sc.scrollTop = y0 - 80;
-      else if (y1 > sc.scrollTop + sc.clientHeight - 60) sc.scrollTop = y1 - sc.clientHeight + 100;
-      if (x < sc.scrollLeft + 20) sc.scrollLeft = x - 60;
-      else if (x > sc.scrollLeft + sc.clientWidth - 20) sc.scrollLeft = x - sc.clientWidth + 60;
+      revealCaret(ctx, c);
     },
     rect() {
       const el = (caret && !caret.hidden ? caret : null) ?? sels?.firstElementChild ?? null;

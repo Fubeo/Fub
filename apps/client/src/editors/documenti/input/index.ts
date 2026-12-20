@@ -39,6 +39,11 @@ export function mount(ctx: DxPartContext): Disposer {
       void ctx.doc.undo(action.step).then(after(true), warn);
       return true;
     }
+    if (action.kind === "comment") {
+      if (!editable()) return false;
+      ctx.bus.emit("comment:new");
+      return true;
+    }
     if (action.edit && !editable()) return false;
     // Scrivere con un attrezzo dell'inchiostro in mano: si torna a scrivere.
     if (action.edit && ctx.state.get().tool !== null) ctx.state.set({ tool: null });
