@@ -6,6 +6,7 @@
 //     node bench/a11y.mjs --scene=a,b     # solo le scene nominate, per provarle
 //     node bench/a11y.mjs --workers=4     # più pagine in parallelo nello stesso browser
 //     node bench/a11y.mjs --parte=1/2     # una scena ogni due, come i job della CI
+//     node bench/a11y.mjs --aree=foglio   # le scene di quelle aree (`aree.mjs`)
 //
 // Una scansione strutturale non basta: il nome può esserci ma il fuoco non
 // arrivare mai, un controllo può avere un ruolo valido ma non reagire a Invio,
@@ -15,9 +16,10 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { editorFrameRingGap, modalComboboxGap } from "./a11y-rules.mjs";
+import { areeDagliArgomenti, nelleAree } from "./aree.mjs";
 import { SCENE, LIGHTS, sceneUrl } from "./scene.mjs";
 import { openStage, openPage, prepareScene, assertCsp, OUTPUT, WINDOW } from "./stage.mjs";
-import { DEBT, debtKey } from "./a11y-debito.mjs";
+import { DEBT, debtExpected, debtKey } from "./a11y-debito.mjs";
 
 /// Le luci da esaminare: tutte e due, o quella che `--light=` nomina.
 const ONLY = process.argv.find((arg) => arg.startsWith("--light="))?.slice("--light=".length);
@@ -53,9 +55,15 @@ const PART = partArg === undefined ? null : (() => {
 })();
 const inPart = (index) => PART === null || index % PART.n === PART.k - 1;
 
+/// Le aree chieste con `--aree=a,b` (`aree.mjs`): su una PR, quelle che la PR
+/// tocca. Si filtra prima di dividere in parti, così le parti restano pari.
+const AREAS = areeDagliArgomenti(process.argv);
+
 /// Che cosa si esamina, e dove va il referto.
 const SET = {
-  scenes: SCENE.filter((s, index) => inPart(index) && (NAMED === undefined || NAMED.includes(s.id))),
+  scenes: SCENE.filter((s) => nelleAree(s, AREAS)).filter(
+    (s, index) => inPart(index) && (NAMED === undefined || NAMED.includes(s.id)),
+  ),
   report: join(OUTPUT, "accessibilita"),
 };
 
@@ -74,6 +82,7 @@ async function main() {
   await mkdir(REPORT, { recursive: true });
 
   const axeSource = await readFile(require.resolve("axe-core/axe.min.js"), "utf8");
+  if (AREAS) console.log(`Le aree chieste: ${AREAS.join(", ") || "nessuna, niente da guardare"}.`);
   const stage = await openStage();
   const jobs = [];
   for (const light of RUN_LIGHTS) {
@@ -1331,9 +1340,12 @@ async function summary(report) {
   }
 
   // Una voce del debito di una luce che non si è esaminata non è riparata, e
-  // nemmeno una che le scene scelte con `--scene=` non mostrano; in una parte
-  // il controllo lo fa chi riunisce le parti, con le voci viste scritte qui.
-  const fixed = NAMED === undefined && PART === null ? DEBT.filter((d) => RUN_LIGHTS.includes(d.light) && !d.seen) : [];
+  // nemmeno una che le scene scelte con `--scene=` o `--aree=` non mostrano; in
+  // una parte il controllo lo fa chi riunisce le parti, con le voci viste
+  // scritte qui.
+  const fixed = NAMED === undefined && PART === null
+    ? RUN_LIGHTS.flatMap((light) => debtExpected(light, AREAS)).filter((d) => !d.seen)
+    : [];
   if (fixed.length > 0) {
     console.error(`\n${fixed.length} voci del debito non si vedono più:`);
     for (const d of fixed) {
@@ -1361,6 +1373,7 @@ async function summary(report) {
       `${JSON.stringify({
         parte: PART,
         luci: RUN_LIGHTS,
+        aree: AREAS,
         scene: report.length,
         verde: red === 0,
         debitoVisto: DEBT.filter((d) => d.seen).map(debtKey),

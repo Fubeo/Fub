@@ -566,8 +566,10 @@ export const SETTINGS: SettingEntry[] = [
       },
       program_writable: false,
     },
-    value: "auto",
-    source: "default",
+    // `?carta=adattata`: la pagina adattata scelta nelle Preferenze (la scena
+    // `documenti-notte`, la carta del documento che veste il tema).
+    value: params.get("carta") === "adattata" ? "adattato" : "auto",
+    source: params.get("carta") === "adattata" ? "machine" : "default",
   },
   {
     spec: {

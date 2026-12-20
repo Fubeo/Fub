@@ -16,6 +16,7 @@ export const DEBT = [
     front: "#ff0000",
     behind: "#ffffff",
     voce: "G1",
+    area: "foglio",
     cosa: "Il colore del testo di una cella viene dal file. Si mostra com'è, anche quando non raggiunge 4,5:1 sulla carta.",
   })),
 ];
@@ -23,6 +24,14 @@ export const DEBT = [
 /** La chiave di una voce del debito, uguale nelle parti e in chi le riunisce. */
 export function debtKey(d) {
   return `${d.light} ${d.front} su ${d.behind}`;
+}
+
+/**
+ * Le voci del debito che un giro in una luce deve vedere: con le sole scene di
+ * alcune aree (`--aree=`, `null` per tutte), quelle di quelle aree.
+ */
+export function debtExpected(light, areas, debt = DEBT) {
+  return debt.filter((d) => d.light === light && (areas === null || areas.includes(d.area)));
 }
 
 /** I problemi delle parti riunite di una luce; vuoto se sono verdi. */
@@ -36,8 +45,12 @@ export function problems(records, light, parts, debt = DEBT) {
     else if (!of[0].verde) out.push(`la parte ${k}/${parts} (${light}) è rossa: il dettaglio è nel suo job`);
   }
   if (out.length > 0) return out;
+  const areas = mine[0].aree ?? null;
+  if (mine.some((r) => JSON.stringify(r.aree ?? null) !== JSON.stringify(areas))) {
+    return [`le parti (${light}) hanno guardato aree diverse: il giro va rifatto`];
+  }
   const seen = new Set(mine.flatMap((r) => r.debitoVisto ?? []));
-  for (const d of debt.filter((x) => x.light === light)) {
+  for (const d of debtExpected(light, areas, debt)) {
     if (!seen.has(debtKey(d))) {
       out.push(`la voce del debito ${debtKey(d)} non si vede più in nessuna parte: se è riparata, si toglie da a11y-debito.mjs`);
     }
