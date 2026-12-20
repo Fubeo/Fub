@@ -4,7 +4,7 @@ import { createPartContext, type DocumentHandle, type DxStateValue, type PaneSta
 import type { DocCommandState } from "../engine/protocol";
 import type { DocCommandOutcome } from "../engine/client";
 import { mount } from "./index";
-import { BAR_COMMANDS } from "./spec";
+import { BAR_COMMANDS, styleLabel } from "./spec";
 import { barText } from "./strings";
 
 const INITIAL: DxStateValue = {
@@ -352,5 +352,14 @@ describe("il vassoio del documento (T27)", () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(t.doc.state.mock.calls.length).toBe(asked);
     expect(t.handle.offers.actions()).toBeNull();
+  });
+});
+
+describe("i nomi degli stili di Word", () => {
+  it("si leggono nella lingua della shell, anche intestazione e piè di pagina", () => {
+    expect(styleLabel("Normal")).toBe(barText("style.Normal"));
+    expect(styleLabel("Header")).toBe(barText("style.Header"));
+    expect(styleLabel("Footer")).toBe(barText("style.Footer"));
+    expect(styleLabel("Lettera")).toBe("Lettera");
   });
 });

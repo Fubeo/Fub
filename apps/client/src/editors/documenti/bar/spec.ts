@@ -186,6 +186,8 @@ export function styleLabel(name: string): string {
     "List Paragraph": "style.ListParagraph",
     "No Spacing": "style.NoSpacing",
     Caption: "style.Caption",
+    Header: "style.Header",
+    Footer: "style.Footer",
   };
   const key = known[name];
   return key ? t(key) : name;
