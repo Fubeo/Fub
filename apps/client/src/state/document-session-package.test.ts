@@ -561,6 +561,15 @@ describe("la collezione delle sessioni con le sessioni del pacchetto", () => {
     expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("mio");
   });
 
+  it("una copia è un documento nuovo, e non prende il posto di uno che c'è", async () => {
+    const r = rig();
+    await r.sessions.createCopy("copia.docx", enc("tradotto"));
+    expect(r.port.writePackage.mock.calls[0]![0]).toEqual({ id: "copia.docx", base: "0", open: "chiave-1", create: true });
+    expect(dec(r.state.files.get("copia.docx")!.bytes)).toBe("tradotto");
+    await expect(r.sessions.createCopy(DOC, enc("altro"))).rejects.toThrow();
+    expect(fileText(r)).toBe("disco");
+  });
+
   it("segue la rinomina, risolve il conflitto e chiude tutto col cambio di vault", async () => {
     const r = rig();
     const collection = new DocumentSessionCollection(fakeApi(), () => null);

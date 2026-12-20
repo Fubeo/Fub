@@ -190,26 +190,26 @@ describe("le fasce", () => {
   });
 
   it("un formato che non si riscrive offre la copia, che si apre", async () => {
-    const openDocument = vi.fn();
-    const r = rig({ readonly: "import", format: "rtf" }, { openDocument });
+    const openCopy = vi.fn();
+    const r = rig({ readonly: "import", format: "rtf" }, { openCopy });
     expect(r.bands.querySelector("span")!.textContent).toContain("non riscrive i file .rtf");
     const copy = r.button("Salva una copia .docx")!;
     copy.click();
     copy.click();
-    await vi.waitFor(() => expect(openDocument).toHaveBeenCalledWith("Documenti/Elenco.docx"));
+    await vi.waitFor(() => expect(openCopy).toHaveBeenCalledWith("Documenti/Elenco.docx"));
     expect(r.createCopy).toHaveBeenCalledTimes(1);
     expect(r.createCopy).toHaveBeenCalledWith("Documenti/Elenco.docx", BYTES);
     expect(r.notify.mock.calls[0]![0]).toContain("questa copia si può cambiare");
   });
 
   it("una copia che non si scrive lo dice, e si può riprovare", async () => {
-    const openDocument = vi.fn();
-    const r = rig({ readonly: "import", format: "odt" }, { openDocument, createCopy: async () => Promise.reject(new Error("disco pieno")) });
+    const openCopy = vi.fn();
+    const r = rig({ readonly: "import", format: "odt" }, { openCopy, createCopy: async () => Promise.reject(new Error("disco pieno")) });
     const copy = r.button("Salva una copia .docx")!;
     copy.click();
     await vi.waitFor(() => expect(r.notify).toHaveBeenCalledWith(expect.stringContaining("Non ho potuto salvare la copia"), "guasto"));
     await vi.waitFor(() => expect(copy.hasAttribute("aria-disabled")).toBe(false));
-    expect(openDocument).not.toHaveBeenCalled();
+    expect(openCopy).not.toHaveBeenCalled();
   });
 
   it("un documento protetto non offre copie; uno che si perderebbe dice che cosa, se si sa", () => {

@@ -635,6 +635,13 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
     };
   }
 
+  /** Un documento nuovo del vault coi byte di un pacchetto (la copia `.docx` di un formato di prima), sotto una chiave sua. */
+  async createCopy(id: string, bytes: Uint8Array): Promise<void> {
+    const vault = this.#deps.vault();
+    const open = (this.#deps.openKey ?? newOpenKey)();
+    await this.#deps.port.writePackage({ id, base: "0", ...(vault ? { vault } : {}), open, create: true }, bytes);
+  }
+
   has(id: string): boolean {
     return this.#sessions.has(id);
   }

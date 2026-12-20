@@ -24,7 +24,7 @@ export interface DocumentiMountOptions {
 
 export async function documentiFactory(legacy: SurfaceFactory, options: DocumentiMountOptions = {}): Promise<SurfaceFactory> {
   if (!(options.enabled ?? editorDocumentiNuovo())) return legacy;
-  const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }, side, states, { newOpenKey }] = await Promise.all([
+  const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }, side, states] = await Promise.all([
     import("../documenti/surface"),
     import("../documenti/engine/load"),
     import("../documenti/engine/shared"),
@@ -36,7 +36,6 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
     import("../documenti/paint/rendition"),
     import("../documenti/side"),
     import("../documenti/states"),
-    import("../../state/open-key"),
   ]);
   // Una sessione del pacchetto per documento, con un motore suo; la
   // collezione delle sessioni la interroga accanto alle sessioni di testo.
@@ -57,10 +56,6 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
   documentSessions.attachPackages(sessions);
   // Le fasce delle parti conservate già lette, per tutti i riquadri.
   const dismissed = new Set<string>();
-  const createCopy = async (id: string, bytes: Uint8Array): Promise<void> => {
-    const vault = openVaultRoot();
-    await api.writePackage({ id, base: "0", ...(vault ? { vault } : {}), open: newOpenKey(), create: true }, bytes);
-  };
   return {
     mount(profile, context) {
       if (context.compact || context.hosted || context.pageless) return legacy.mount(profile, context);
@@ -73,7 +68,7 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
           { name: "side", mount: (ctx) => side.mount(ctx) },
           {
             name: "states",
-            mount: (ctx) => states.mount(ctx, { createCopy, dismissed, ...(options.openDocument ? { openDocument: options.openDocument } : {}) }),
+            mount: (ctx) => states.mount(ctx, { createCopy: (id, bytes) => sessions.createCopy(id, bytes), dismissed, ...(options.openDocument ? { openCopy: options.openDocument } : {}) }),
           },
         ],
         ...(options.requestMode ? { requestMode: (mode: string) => options.requestMode!(context.paneId, mode) } : {}),

@@ -46,7 +46,7 @@ export function mountBands(ctx: DxPartContext, deps: BandsDeps): Disposer {
   const fillPop = (el: HTMLElement, missing: readonly string[], kind: Pop): void => {
     const box = doc.createElement("div");
     box.className = "dx-kept";
-    const title = doc.createElement("h4");
+    const title = doc.createElement("h2");
     title.textContent = docStateText(kind === "kept" ? "keptTitle" : "lossyTitle");
     const list = doc.createElement("ul");
     for (const row of missingRows(missing)) {
