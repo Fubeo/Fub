@@ -168,13 +168,14 @@ misurate.
 
 ## La superficie
 
-`apps/client/src/editors/documenti/surface.ts` è l'editor nuovo nel
-riquadro: c'è soltanto in sviluppo, con `?documenti=wordcraft`
-nell'indirizzo (`flag.ts`); la build vera non lo contiene
-(`editors/core/documenti-mount.ts`, che `bootstrap.ts` importa solo quando
-`import.meta.env.DEV`). Ha lo stesso proprietario, la stessa famiglia e gli
-stessi modi dell'editor di prima (`editors/rich/`); nelle schede delle
-lavagne resta quello di prima.
+`apps/client/src/editors/documenti/surface.ts` è l'editor nuovo nel riquadro:
+c'è soltanto in sviluppo, con `?documenti=wordcraft` nell'indirizzo
+(`flag.ts`); la build vera non lo contiene (`editors/core/documenti-mount.ts`,
+che `bootstrap.ts` importa solo quando `import.meta.env.DEV`). Le sue parti
+sono un file ciascuna in `editors/core/documenti-parti/`, elencate in
+`index.ts`. Ha lo stesso proprietario, la stessa famiglia e gli stessi modi
+dell'editor di prima (`editors/rich/`); nelle schede delle lavagne resta
+quello di prima.
 
 - **L'apertura**: prende in prestito la sessione del pacchetto del documento
   (sotto), aspetta che il documento sia aperto nel suo motore, misura le
