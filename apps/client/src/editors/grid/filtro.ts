@@ -1,6 +1,7 @@
 // Stato del filtro automatico del foglio e sue letture (`fub.filterState`, Piano 7 T48).
-// Rilegge solo all'apertura, al cambio di foglio e dopo comandi che cambiano filtro,
-// righe o celle; mai a ogni tasto. Le risposte vecchie fuori ordine vengono scartate.
+// Quando rileggere lo decide il motore (`engine-filtro.ts`): all'apertura, al
+// cambio di foglio e dopo ogni modifica confermata; mai a ogni tasto. Le
+// risposte vecchie fuori ordine vengono scartate.
 
 export interface FilterRowsInfo {
   readonly shown: number;
@@ -98,35 +99,9 @@ export function parseFilterRange(range: string | null): FilterBounds | null {
   return { r1, c1, r2, c2 };
 }
 
-const REFRESH_PREFIXES = [
-  "data.filter",
-  "data.sort",
-  "data.removeDuplicates",
-  "row.",
-  "rows.",
-  "col.",
-  "cols.",
-  "sheet.",
-  "range.clear",
-] as const;
-
-const REFRESH_EXACT = new Set([
-  "edit.undo",
-  "edit.redo",
-  "range.setValues",
-  "range.delete",
-  "range.insert",
-  "fub.pasteFrom",
-]);
-
-/// Vero se il comando può cambiare stato del filtro, righe nascoste o valori nel rettangolo.
-export function shouldRefreshFilterAfterCommand(commandId: string): boolean {
-  if (REFRESH_EXACT.has(commandId)) return true;
-  return REFRESH_PREFIXES.some((prefix) => commandId.startsWith(prefix));
-}
-
 export function createFilterStateStore(deps: {
-  readonly readState: (column?: string) => Promise<FilterStateResponse>;
+  /// `null` se la risposta non è arrivata: lo stato resta quello di prima.
+  readonly readState: (column?: string) => Promise<FilterStateResponse | null>;
 }): FilterStateStore {
   let state: FilterStateSummary = EMPTY_SUMMARY;
   let refreshGen = 0;
@@ -155,14 +130,14 @@ export function createFilterStateStore(deps: {
     async refresh(): Promise<FilterStateSummary | null> {
       const gen = ++refreshGen;
       const res = await deps.readState();
-      if (gen !== refreshGen) return null;
+      if (gen !== refreshGen || !res) return null;
       return applySummary(res);
     },
 
     async readColumn(column: string): Promise<FilterColumnDetail | null> {
       const gen = ++colGen;
       const res = await deps.readState(column);
-      if (gen !== colGen) return null;
+      if (gen !== colGen || !res) return null;
       applySummary(res);
       return res.column ?? null;
     },
