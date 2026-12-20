@@ -2,13 +2,15 @@
 
 ## In coda
 
+- I suggerimenti delle barre d'ufficio e delle barre fluttuanti: il nome e i tasti che i pulsanti scrivono in `data-tip` compaiono al passaggio del puntatore e col fuoco
+- In «Lettura» un documento mostra ancora i segni di revisione, mentre la riga dice «senza segni di revisione»: il client non chiede la vista pulita al motore
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
 - T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; Trova; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 
 - T25 · Gli stati del documento: intestazione e piè di pagina sul foglio, le guide dei margini
-- T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
 - T30 · L'inchiostro nel documento
 - T32 · Il passaggio all'editor nuovo
 - T33 · Togliere ProseMirror e l'editor vecchio

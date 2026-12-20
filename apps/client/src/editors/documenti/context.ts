@@ -58,8 +58,11 @@ export interface DocumentHandle {
   media(key: string): Promise<Uint8Array | null>;
   display(page: number): Promise<DocPageList>;
   hit(page: number, x: number, y: number): Promise<DocPos | null>;
-  /** Il cursore e i rettangoli della selezione di questo riquadro. */
-  caret(): Promise<DocCaretState>;
+  /**
+   * Il cursore e i rettangoli della selezione di questo riquadro. Con `of`
+   * quelli di un altro tratto, e il riquadro resta com'è.
+   */
+  caret(of?: DocSelection): Promise<DocCaretState>;
   /** I paragrafi del corpo sulla pagina, per il correttore. */
   proofText(page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi da sottolineare sulla pagina, uno elenco per pezzo. */

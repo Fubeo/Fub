@@ -29,12 +29,29 @@ export const SCENE = [
   },
   {
     id: "documenti-commenti",
-    title: "Documenti: il filo di un commento aperto dalla sua scheda",
+    title: "Documenti: il filo di un commento aperto dalla sua scheda, sulla bolla nel margine",
     query: LETTERA,
     prepare: async (page) => {
       await revisions(page);
       await page.click('#right-pane .box[data-box="rich.side.comments"] .dx-card[data-dx-cm] >> nth=0');
       await page.waitForSelector(".of-pop.dx-thread textarea");
+    },
+  },
+  {
+    id: "documenti-commento-nuovo",
+    title: "Documenti: un commento nuovo sulle parole scelte",
+    query: LETTERA,
+    prepare: async (page) => {
+      await openWordDocument(page);
+      await page.waitForSelector(".pane.focus .dx-bub");
+      await page.focus(".pane.focus .dx-ime");
+      await page.keyboard.press("Control+Home");
+      await page.keyboard.press("Control+ArrowDown");
+      await page.keyboard.press("Control+Shift+ArrowDown");
+      await page.waitForSelector(".pane.focus .dx-sels > *");
+      await page.keyboard.press("Control+Alt+m");
+      await page.waitForSelector(".of-pop.dx-thread textarea");
+      await page.fill(".of-pop.dx-thread textarea", "Aggiungi il numero di protocollo.");
     },
   },
   {

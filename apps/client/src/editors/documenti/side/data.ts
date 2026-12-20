@@ -4,7 +4,7 @@
 // disegnano. Le funzioni di qui non toccano il DOM: le prove le leggono coi
 // dati del motore scritti a mano.
 import { resolvedLanguage } from "../../../i18n/strings";
-import type { DocPos, DocSelection } from "../engine/protocol";
+import type { DocCaret, DocPos, DocSelection } from "../engine/protocol";
 import type { DocCommentItem, DocCommentReply } from "./comments";
 import type { DocPropertiesData } from "./properties";
 import type { DocRevisionItem } from "./revisions";
@@ -28,6 +28,18 @@ export interface EngineComment {
   readonly parent: number | null;
   readonly text: string;
   readonly anchor: DocPos | null;
+  /** Dove finisce il testo commentato; `null` se il commento non si chiude. */
+  readonly end: DocPos | null;
+  /** Il testo commentato, accorciato dal ponte. */
+  readonly quote: string;
+  /** L'inizio sulla carta, in punti; `null` se non è impaginato. */
+  readonly at: CommentPlace | null;
+}
+
+/** Dove sta l'inizio di un commento sulla carta, in punti. */
+export interface CommentPlace extends Pick<DocCaret, "page" | "x" | "top" | "height"> {
+  /** Il margine destro della pagina, in punti: la bolla ci sta in mezzo. */
+  readonly margin: number;
 }
 
 /** Le informazioni del file come le dà `file.info` (i campi che servono qui). */
@@ -49,11 +61,16 @@ export interface EngineInfo {
 /** Una revisione del pannello, con il tratto del documento che copre. */
 export interface SideRevision extends DocRevisionItem {
   readonly span: DocSelection;
+  /** Il testo tolto e quello aggiunto: rifiutando o accettando, uno dei due va via. */
+  readonly del: DocSelection | null;
+  readonly ins: DocSelection | null;
 }
 
 /** Un filo di commenti del pannello, con il punto del documento a cui sta. */
 export interface SideComment extends DocCommentItem {
   readonly anchor: DocPos | null;
+  readonly end: DocPos | null;
+  readonly at: CommentPlace | null;
 }
 
 /** Un'ora come la legge chi guarda, nella lingua della shell (come `rich/side.ts`). */
@@ -96,11 +113,13 @@ export function revisionsOf(list: readonly EngineChange[]): SideRevision[] {
     const author = change.author ?? "";
     const id = `${i}`;
     if (change.kind === "delete" && next?.kind === "insert" && (next.author ?? "") === author && samePos(change.end, next.start)) {
-      out.push({ id, kind: "rep", author, when: when(change.date), text: change.text, text2: next.text, span: { anchor: change.start, focus: next.end } });
+      out.push({ id, kind: "rep", author, when: when(change.date), text: change.text, text2: next.text, span: { anchor: change.start, focus: next.end }, del: { anchor: change.start, focus: change.end }, ins: { anchor: next.start, focus: next.end } });
       i++;
       continue;
     }
-    out.push({ id, kind: kindOf(change.kind), author, when: when(change.date), text: change.text, span: { anchor: change.start, focus: change.end } });
+    const kind = kindOf(change.kind);
+    const span = { anchor: change.start, focus: change.end };
+    out.push({ id, kind, author, when: when(change.date), text: change.text, span, del: kind === "del" ? span : null, ins: kind === "ins" ? span : null });
   }
   return out;
 }
@@ -123,14 +142,15 @@ export function commentsOf(list: readonly EngineComment[]): SideComment[] {
     .filter((comment) => comment.parent === null || !ids.has(comment.parent))
     .map((comment) => ({
       id: String(comment.id),
-      // `review.comments` dà solo l'inizio dell'ancora: il testo commentato non si legge.
-      quote: "",
+      quote: comment.quote,
       author: comment.author,
       when: when(comment.date),
       text: comment.text,
       replies: replies.get(comment.id) ?? [],
       done: comment.resolved,
       anchor: comment.anchor,
+      end: comment.end,
+      at: comment.at,
     }));
 }
 
@@ -155,6 +175,8 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const isPos = (value: unknown): value is DocPos =>
   isObject(value) && typeof value.off === "number" && Array.isArray(value.path) && (value.story === "body" || isObject(value.story));
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const isPlace = (value: unknown): value is CommentPlace =>
+  isObject(value) && [value.page, value.x, value.top, value.height, value.margin].every((n) => typeof n === "number" && Number.isFinite(n));
 const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 
 /** `review.changes`, letto senza fidarsi: una voce senza posizioni si salta. */
@@ -186,6 +208,9 @@ export function readComments(result: unknown): EngineComment[] {
       parent: typeof entry.parent === "number" ? entry.parent : null,
       text: text(entry.text),
       anchor: isPos(entry.anchor) ? entry.anchor : null,
+      end: isPos(entry.end) ? entry.end : null,
+      quote: text(entry.quote),
+      at: isPlace(entry.at) ? entry.at : null,
     }];
   });
 }

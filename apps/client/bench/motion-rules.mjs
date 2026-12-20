@@ -218,6 +218,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
     motivo:
       "cambiando modo cambia l'aspetto della carta, e la pagina del documento passa dal bianco del file alla carta del tema in 180 ms, come `.dx-paper` del prototipo (PLAN-ui/src/docx.css, riga 16)",
   }),
+  Object.freeze({
+    target: /button\.dx-bub(?::nth-child\(\d+\))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "la bolla di un commento è tinta sulla carta, e cambiando modo segue il suo fondo in un passo di stato, come `.dx-bub` del prototipo (PLAN-ui/src/docx.css: `transition: … background var(--state)`)",
+  }),
 ]);
 
 /// Se una transizione CSS di sola pittura su `target` è una di
