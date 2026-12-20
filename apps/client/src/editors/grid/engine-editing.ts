@@ -94,6 +94,7 @@ export const editingMethods = {
         this._editing = null;
         return;
       }
+      this._syncFormulaBar();
       // La cella aperta è la cella: il suo carattere, la sua carta, il testo
       // dove stava. Il resto è subito al suo posto; la cornice compare.
       this._editorDress = null;
@@ -241,7 +242,11 @@ export const editingMethods = {
     // La cella aperta si misura a ogni cambio della bozza, senza chiedere
     // niente all'host.
     if (owner === "cell" && !this._cellEditorHost.hidden) this._positionEditor(editing.position, true);
-    if (formula) this._scheduleRender();
+    // L'altro campo dice la stessa bozza: la barra mentre si scrive nella
+    // cella, la cella mentre si scrive nella barra (`_cellElement`).
+    if (owner === "cell") this._formulaEditor.syncDoc(draft);
+    if (owner === "formula") this._rowsBehind = true;
+    if (formula || owner === "formula") this._scheduleRender();
   },
 
   /// Il campo della formula aperta.

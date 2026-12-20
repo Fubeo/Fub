@@ -208,3 +208,27 @@ describe("i pulsanti della barra della formula", () => {
     bare.engine.destroy();
   });
 });
+
+describe("la bozza nei due campi", () => {
+  it("la barra ripete ciò che si scrive nella cella, e annullando torna com'era", async () => {
+    const { host, type, press } = await mounted();
+    const bar = () => findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-formula-editor")!).state.doc.toString();
+    const before = bar();
+    type("=1+2");
+    expect(bar()).toBe("=1+2");
+    press("Escape");
+    expect(bar()).toBe(before);
+  });
+
+  it("la cella mostra ciò che si scrive nella barra, e annullando torna com'era", async () => {
+    const { host } = await mounted();
+    const bar = findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-formula-editor")!);
+    const cell = () => host.querySelector('.grid-cell[data-row="0"][data-column="0"] .grid-cell-text')!.textContent;
+    const before = cell();
+    bar.focus();
+    bar.dispatch({ changes: { from: 0, to: bar.state.doc.length, insert: "prova" }, userEvent: "input" });
+    await vi.waitFor(() => expect(cell()).toBe("prova"));
+    bar.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await vi.waitFor(() => expect(cell()).toBe(before));
+  });
+});

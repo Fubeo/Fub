@@ -40,7 +40,7 @@ export const DUE_LUCI = elenco(`
   scheda-craft-01-riposo
   base-barra base-stato-bacheca base-stato-tabella base-calendario base-mappa-tessere base-tempo base-nota
   grid-workbook grid-selection grid-ribbon grid-commands grid-result-table
-  foglio-vassoio foglio-galleria foglio-griglia foglio-menu foglio-formula foglio-piede foglio-commutatore
+  foglio-vassoio foglio-galleria foglio-griglia foglio-menu foglio-formula foglio-formula-completa foglio-piede foglio-commutatore
   documenti-lettera documenti-schede documenti-revisioni documenti-commenti documenti-lettura documenti-tabella
   document-docx window-document
   draw-open draw-selection disegno-completo disegno-risorse disegno-design disegno-cassetto disegno-fam-colore

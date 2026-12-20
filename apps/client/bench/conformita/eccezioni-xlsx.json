@@ -58,5 +58,11 @@
     "proprieta": "background",
     "motivo": "il simulatore ha sei stili nei colori dell'app, che si leggono sul grigio del riquadro in ogni luce; l'app mostra gli stili veri di Excel nei colori del tema della cartella, e fra loro ci sono neri e blu scuri che nella luce scura non si vedrebbero: il campione sta sulla carta del foglio, il primo colore del tema",
     "riferimento": "PLAN.md, T37 e T47"
+  },
+  {
+    "pezzo": "formula.riferimento",
+    "proprieta": "color",
+    "motivo": "la cella aperta tiene la carta del file, bianca anche nella luce scura, e i colori dei riferimenti sono quelli che si leggono sulla carta (gli stessi dei contorni nel foglio); il simulatore scurisce la cella aperta e usa i colori dei pannelli",
+    "riferimento": "docs/architecture/grid-surface.md"
   }
 ]
