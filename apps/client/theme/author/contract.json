@@ -1197,6 +1197,7 @@
     "xl-sig",
     "xl-fxe",
     "xl-hint",
+    "grid-surface",
     "xl-ac",
     "xl-aco",
     "xl-fnl",
@@ -1235,7 +1236,6 @@
     "xl-go",
     "quiet",
     "sub",
-    "grid-surface",
     "grid-formula-bar",
     "grid-cell-name",
     "grid-name-box",
@@ -4999,6 +4999,7 @@
     "xl-sig": "cornice",
     "xl-fxe": "cornice",
     "xl-hint": "cornice",
+    "grid-surface": "cornice",
     "xl-ac": "cornice",
     "xl-aco": "cornice",
     "xl-fnl": "cornice",
@@ -5037,7 +5038,6 @@
     "xl-go": "cornice",
     "quiet": "cornice",
     "sub": "cornice",
-    "grid-surface": "cornice",
     "grid-formula-bar": "cornice",
     "grid-cell-name": "cornice",
     "grid-name-box": "cornice",
@@ -10812,6 +10812,9 @@
         "xl-sig",
         "xl-fxe",
         "xl-hint",
+        "grid-surface",
+        "cm-tooltip",
+        "cm-tooltip-autocomplete",
         "xl-ac",
         "xl-aco",
         "xl-fnl",
@@ -11011,6 +11014,17 @@
         "focused",
         "disabled",
         "selected"
+      ]
+    },
+    {
+      "name": "grid-formula-line",
+      "part": "grid",
+      "hooks": [
+        "cm-line"
+      ],
+      "states": [
+        "rest",
+        "focused"
       ]
     },
     {
@@ -18868,8 +18882,8 @@
     "optional_roles": 102,
     "hooks": 3800,
     "state_names": 7,
-    "assigned_states": 1525,
-    "components": 456,
+    "assigned_states": 1527,
+    "components": 457,
     "preference_tokens": 227
   }
 }

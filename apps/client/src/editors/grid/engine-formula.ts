@@ -3,8 +3,9 @@
 // tasti battuti mentre la prova viaggia. Metodi della classe `GridEngine`,
 // montati sul suo prototipo da `engine.ts` (`editors/core/mix-methods.ts`).
 import { isErrorKind } from "../../host/errors";
+import { composingKey } from "../../kit/ime";
 import type { FormulaCompletionSources, FormulaProfile } from "../text/profiles/formula";
-import type { EditingState } from "./engine-parts";
+import { SET_VALUES, type EditingState } from "./engine-parts";
 import { createFormulaAidSession, shakeField, type FormulaAidSession, type FormulaFunctionSpec } from "./formula-aiuti";
 import { cellA1 } from "./merges";
 import type { GridEngine } from "./engine";
@@ -65,7 +66,9 @@ export const formulaMethods = {
   /// subito.
   _confirmChecked(this: GridEngine, editing: EditingState, done: (editing: EditingState) => void): void {
     const { draft, owner } = editing;
-    if (!draft.startsWith("=") || draft.length < 2 || draft === editing.original || !this._bytes || !this._serves(EVALUATE)) {
+    // Dove le formule non si scrivono non c'è niente da provare: lo dice la scrittura.
+    const serves = this._bytes !== null && this._serves(EVALUATE) && this._serves(SET_VALUES);
+    if (!serves || !draft.startsWith("=") || draft.length < 2 || draft === editing.original) {
       done(editing);
       return;
     }
@@ -93,7 +96,7 @@ export const formulaMethods = {
   /// dopo, non di quella ancora aperta. Vero se il tasto aspetta.
   _holdKey(this: GridEngine, event: KeyboardEvent): boolean {
     const checking = this._checking;
-    if (!checking || event.isComposing) return false;
+    if (!checking || composingKey(event)) return false;
     if (!printable(event) && (!MOVES.has(event.key) || event.ctrlKey || event.metaKey || event.altKey)) return false;
     checking.keys.push(event);
     return true;
