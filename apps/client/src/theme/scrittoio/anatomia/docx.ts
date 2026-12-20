@@ -43,6 +43,7 @@ export const DOCX: PartAnatomy = {
         "dx-res",
         "dx-frame",
         "dx-veil",
+        "dx-flash",
         "dx-load",
         "dx-load-pg",
         "dx-err",

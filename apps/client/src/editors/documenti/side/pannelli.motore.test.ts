@@ -142,6 +142,8 @@ async function open(name: string) {
     for (const listener of [...listeners]) listener(false);
   };
   const timers: (() => void)[] = [];
+  const layer = (tag = "div"): HTMLElement => document.body.appendChild(document.createElement(tag));
+  const layers = { content: layer(), marks: layer(), stage: layer(), ime: layer("textarea") } as unknown as PartContextDeps["layers"];
   const deps: PartContextDeps = {
     doc: {
       async cmd(command: string, params?: unknown) {
@@ -149,6 +151,7 @@ async function open(name: string) {
         tell(changed);
         return outcome;
       },
+      caret: async (of?: DocSelection) => engine.client.caret(engine.docId!, of ?? selection),
       async query(command: string, params?: unknown) {
         const { outcome, changed } = await engine.cmd(null, command, params);
         tell(changed);
@@ -165,9 +168,12 @@ async function open(name: string) {
       setSelection: (next: DocSelection | null) => {
         selection = next;
       },
+      view: () => ({ u: 1, tops: [0, 850, 1700, 2550], widths: [595], heights: [842] }),
+      scroller: document.createElement("div"),
+      subscribe: () => () => {},
     } as unknown as PartContextDeps["pane"],
     painter: {} as PartContextDeps["painter"],
-    layers: {} as PartContextDeps["layers"],
+    layers,
     shell: { requestMode: vi.fn(), requestLook: vi.fn(), showPanel: vi.fn() },
     initial: INITIAL,
     dev: true,
@@ -234,6 +240,10 @@ describe("i pannelli laterali col motore vero", () => {
     const threads = commentsOf(raw);
     expect(threads.length).toBeGreaterThan(0);
     expect(el.querySelectorAll("[data-dx-cm]")).toHaveLength(threads.length);
+
+    // La citazione e il posto arrivano dal ponte: ogni filo ha la sua bolla.
+    expect(threads.map((thread) => thread.quote)).toEqual(["La mostra apre il 21 marzo 2027", "il sabato alle 16", "le schede delle tre opere"]);
+    expect([...document.querySelectorAll<HTMLElement>(".dx-bub")].map((bubble) => bubble.dataset.cmOpen)).toEqual(threads.map((thread) => thread.id));
 
     const first = threads[0]!;
     el.querySelector<HTMLElement>(`[data-dx-cm="${first.id}"]`)!.click();

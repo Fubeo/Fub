@@ -8,12 +8,16 @@ export interface KeyLike {
   readonly metaKey: boolean;
   readonly shiftKey: boolean;
   readonly altKey: boolean;
+  /** Il tasto fisico: serve dove Opzione cambia la lettera (macOS). */
+  readonly code?: string;
 }
 
 export type InputAction =
   /** Un comando del motore; `edit` se cambia il documento (spento in sola lettura e in Lettura). */
   | { readonly kind: "cmd"; readonly command: string; readonly params?: Readonly<Record<string, unknown>>; readonly edit: boolean }
   | { readonly kind: "undo"; readonly step: -1 | 1 }
+  /** Un commento sul testo scelto (Ctrl Alt M). */
+  | { readonly kind: "comment" }
   /** In Lettura non c'è cursore: le frecce e lo spazio fanno scorrere (di `by` px, o fino in cima/in fondo). */
   | { readonly kind: "scroll"; readonly by?: number; readonly to?: "start" | "end" };
 
@@ -49,6 +53,8 @@ export function keyAction(e: KeyLike, reading: boolean, page: number): InputActi
     if ((k === "Home" || k === "End") && !e.altKey) return { kind: "scroll", to: k === "Home" ? "start" : "end" };
     return null;
   }
+  // Il tasto si guarda per lettera: dove AltGr+M scrive un segno («µ») quel segno resta del testo.
+  if (mod && e.altKey && !e.shiftKey && (kl === "m" || (e.metaKey && e.code === "KeyM"))) return { kind: "comment" };
   if (e.altKey) return null;
   const nav = NAV[k];
   if (nav) return cmd(mod ? nav[1] : nav[0], false, { extend: e.shiftKey });

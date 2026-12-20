@@ -260,9 +260,16 @@ quello di prima.
 - **I pannelli** (parte `side`, `side/index.ts`): Revisioni, Commenti e
   Proprietà nell'ispettore. Leggono dal motore (`review.changes`,
   `review.comments`, `file.info`, comandi puri) quando una scheda si apre, e
-  dopo una modifica solo se una scheda è aperta o c'è un filo di commento
-  aperto, al più ogni 120 ms. Accetta, rifiuta, rispondi, risolvi ed elimina
-  passano da `doc.cmd` con la selezione del riquadro. Le risposte e le
+  dopo una modifica, al più ogni 120 ms, solo se una scheda è aperta; i
+  commenti sempre, tranne in Lettura, per le **bolle** nel margine destro
+  (`side/bubbles.ts`, in `.dx-marks`): il ponte aggiunge a ogni commento il
+  posto sulla carta, la fine e il testo commentato (`comments.rs`). Una bolla
+  apre il filo; è accesa col filo aperto o col cursore nel suo testo.
+  «Commento» nel vassoio, o Ctrl Alt M, commenta il testo scelto. Accetta,
+  rifiuta, rispondi, risolvi ed elimina passano da `doc.cmd` con la selezione
+  del riquadro; accettando o rifiutando una revisione ciò che va via sbiadisce
+  sotto un velo di 170 ms, e se il documento cambia in quel tempo il comando
+  non parte. I commenti, le risposte e le
   revisioni portano il nome di `profile.name` (o di `comments.author`, il
   nome chiesto la prima volta nel filo): il motore lo riceve con
   `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
