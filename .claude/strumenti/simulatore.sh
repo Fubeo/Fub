@@ -35,9 +35,9 @@ fi
 
 d=$FUB_LOG/simulatore-$k; rm -rf "$d"; mkdir -p "$d"
 # Il simulatore, lo script e le aree in più vanno nella /tmp del cluster.
-scp -q "$FUB_SIM" "$FUB_CLUSTER:/tmp/fub-sim.html" && scp -q "$FUB_SIM_CMP" "$FUB_CLUSTER:/tmp/fub-sim-cmp.mjs" || { echo "$b: copia sul cluster non riuscita"; exit 1; }
+al_cluster "$FUB_SIM" /tmp/fub-sim.html && al_cluster "$FUB_SIM_CMP" /tmp/fub-sim-cmp.mjs || { echo "$b: copia sul cluster non riuscita"; exit 1; }
 aree=
-if [ -n "${FUB_SIM_AREE:-}" ] && [ -f "$FUB_SIM_AREE" ]; then scp -q "$FUB_SIM_AREE" "$FUB_CLUSTER:/tmp/fub-sim-aree.json" && aree=/tmp/fub-sim-aree.json; fi
+if [ -n "${FUB_SIM_AREE:-}" ] && [ -f "$FUB_SIM_AREE" ]; then al_cluster "$FUB_SIM_AREE" /tmp/fub-sim-aree.json && aree=/tmp/fub-sim-aree.json; fi
 s=$d/remoto.sh
 {
   printf '%s\n' "${FUB_CLUSTER_ENV:-}"

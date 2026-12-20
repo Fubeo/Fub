@@ -43,14 +43,16 @@ Le aree (le righe di docs/TODO.md)
   area "<testo>" <ramo>            il ramo fa la riga: la toglie dal suo TODO
   area aggiungi "<testo>" [sez.]   lavoro arrivato: riga nuova, PR da sola
 
-Il cluster
+Il lavoro pesante (sul cluster, o qui nel local mode)
+  modo [cluster | local]          dove gira: il PC delle prove, o questa macchina
+                                   coi tetti di memoria della conf del local mode
   prova <ramo> [--relativi | file...]    tsc e Vitest, corsia leggera
   cl [--leggero] [--con <file>]... <nome> <script> [righe] [-- argomenti]
                                    uno script bash, node o python: lo manda, lo
                                    esegue, riporta $FUB_LAVORO/esiti e non
                                    lascia niente là; i tempi nella pesante
   deb [ramo] · app-vera [--stato] <ramo> · simulatore [--stato] <ramo> · aggiorna-pc --stato
-  aggiorna-laptop --installa|--stato|--spegni   l'app di main sul portatile, scaricata dal cluster
+  aggiorna-laptop --installa|--stato|--spegni   l'app di main sul portatile, scaricata da chi la costruisce
   notte --installa|--ora|--stato|--spegni  i banchi dei tempi e il simulatore su main, ogni notte
 
 La sessione

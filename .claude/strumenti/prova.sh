@@ -1,5 +1,6 @@
 #!/bin/bash
-# prova.sh <ramo> [--relativi | file vitest...]: sul cluster, nella corsia
+# prova.sh <ramo> [--relativi | file vitest...]: sul cluster (o qui, nel local
+# mode), nella corsia
 # leggera (cl.sh --leggero), il ramo già spinto: tsc del client e i Vitest
 # indicati (o tutti). Con --relativi i
 # Vitest sono quelli legati ai file del client che il ramo cambia rispetto a
@@ -26,7 +27,13 @@ nome=prova-${r//\//_}-$(date +%H%M%S)
 s=$FUB_LOG/$nome.sh
 {
   echo 'cd "$FUB_CLONE" || exit 1'
-  printf 'SHA=%q\nMODO=%q\nFILE=(' "$sha" "$modo"; printf '%q ' "$@"; printf ')\n'
+  # Il resoconto di Vitest sempre quello di serie: chiamato da un agente
+  # (CLAUDECODE nell'ambiente, che nel local mode passa) Vitest 5 sceglie da
+  # sé un resoconto ridotto senza i nomi dei file, e il controllo dei file
+  # eseguiti più sotto li darebbe per saltati.
+  # I processi di Vitest: 8 sul cluster, meno dove la memoria è poca
+  # (FUB_VITEST_WORKERS, nella conf del local mode).
+  printf 'SHA=%q\nMODO=%q\nWORKERS=%q\nFILE=(' "$sha" "$modo" "${FUB_VITEST_WORKERS:-8}"; printf '%q ' "$@"; printf ')\n'
   command cat <<'REMOTO'
 git fetch -q --depth 1 origin "$SHA" && git checkout -qf --detach FETCH_HEAD || exit 1
 git log --oneline -1 | cut -c1-70
@@ -36,8 +43,8 @@ vt=0
 if [ "$MODO" = troppi ]; then echo "vitest: più di 80 file cambiati, solo tsc (la CI prova il resto)"
 elif [ "$MODO" = relativi ] && [ ${#FILE[@]} -eq 0 ]; then echo "vitest: nessun file del client cambiato"
 else
-  if [ "$MODO" = relativi ]; then npx vitest related --run --passWithNoTests --maxWorkers=8 "${FILE[@]}" > $L/prova-vt.log 2>&1
-  else npx vitest run --maxWorkers=8 "${FILE[@]}" > $L/prova-vt.log 2>&1; fi
+  if [ "$MODO" = relativi ]; then npx vitest related --run --passWithNoTests --reporter=default --maxWorkers="$WORKERS" "${FILE[@]}" > $L/prova-vt.log 2>&1
+  else npx vitest run --reporter=default --maxWorkers="$WORKERS" "${FILE[@]}" > $L/prova-vt.log 2>&1; fi
   vt=$?; echo "vitest=$vt"
   sed 's/\x1b\[[0-9;]*m//g' $L/prova-vt.log > $L/prova-vt.txt
   grep -E 'Test Files|Tests ' $L/prova-vt.txt
