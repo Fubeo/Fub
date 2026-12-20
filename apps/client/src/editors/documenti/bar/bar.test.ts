@@ -82,6 +82,7 @@ function setup(initial: Partial<DxStateValue> = {}) {
   };
   const handle: PartContextHandle = createPartContext({
     doc,
+    file: {} as never,
     pane,
     painter: {} as never,
     layers: { root, content: scroller, marks: scroller, chrome: root, ime } as never,

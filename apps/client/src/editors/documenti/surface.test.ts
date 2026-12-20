@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ReadPackage } from "../../host/contract-documents";
+import { DocumentPackageFailure, type ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
@@ -152,6 +152,56 @@ describe("la superficie del documento nuovo (T21)", () => {
     await vi.waitFor(() => expect(root.querySelector(".dx-load")?.getAttribute("aria-busy")).toBe("false"));
     expect(root.querySelector(".dx-load span")?.textContent).toContain("Lettera.docx");
     expect(root.hasAttribute("data-loading")).toBe(true);
+    surface.destroy();
+  });
+
+  it("un file che non si apre si riprova: le parti lo sanno, e aperto si scrive", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let broken = true;
+    const good: ReadPackage = { meta, bytes: new TextEncoder().encode("Cara Anna"), revision: "1" };
+    let ctx!: DxPartContext;
+    const told: string[] = [];
+    const { root, surface } = mount({
+      parts: [{
+        name: "prova",
+        mount: (context) => {
+          ctx = context;
+          return context.file.subscribe(() => told.push(context.file.status()));
+        },
+      }],
+    }, "", host("", async () => {
+      if (broken) throw new DocumentPackageFailure({ kind: "unreadable_package" });
+      return good;
+    }));
+    await vi.waitFor(() => expect(ctx.file.status()).toBe("failed"));
+    expect(ctx.file.error()).toMatchObject({ detail: { kind: "unreadable_package" } });
+    expect(ctx.state.get().broken).toBe(true);
+    await expect(ctx.file.bytes()).rejects.toThrow();
+    // Ancora rotto: si dice di nuovo, la promessa non rifiuta.
+    await ctx.file.retry();
+    expect(ctx.file.status()).toBe("failed");
+    broken = false;
+    await ctx.file.retry();
+    await opened(root);
+    expect(ctx.file.status()).toBe("open");
+    expect(ctx.file.error()).toBeNull();
+    expect(ctx.state.get().broken).toBe(false);
+    expect(new TextDecoder().decode(await ctx.file.bytes())).toBe("Cara Anna");
+    expect(told.filter((status, i) => status !== told[i - 1])).toEqual(["failed", "opening", "failed", "opening", "open"]);
+    surface.destroy();
+  });
+
+  it("il documento si scopre con la prima pagina dipinta", async () => {
+    const draws: (() => void)[] = [];
+    const { root, surface } = mount({ frame: (run) => (draws.push(run), () => {}) });
+    await vi.waitFor(() => expect(draws.length).toBeGreaterThan(0));
+    expect(root.hasAttribute("data-loading")).toBe(true);
+    const tick = setInterval(() => {
+      for (const run of draws.splice(0)) run();
+    }, 1);
+    await opened(root);
+    clearInterval(tick);
+    expect(root.querySelector("canvas.dx-tile")).not.toBeNull();
     surface.destroy();
   });
 
