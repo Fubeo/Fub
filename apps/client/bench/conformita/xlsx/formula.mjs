@@ -1,17 +1,17 @@
 // La mappa del foglio, area «formula» (T39): la barra della formula e ciò che
 // compare mentre si scrive una formula. La barra la griglia la ha già: le
 // classi del simulatore si traducono negli hook di oggi (T15: `.xl-fx` →
-// `.grid-formula-bar`, `.xl-name` → `.grid-cell-name`, `.xl-fxw` e `.xl-fin`
+// `.grid-formula-bar`, `.xl-name` → `.grid-name-box`, `.xl-fxw` e `.xl-fin`
 // → `.grid-formula-editor`, `.xl-r0`…`.xl-r5` → `.cm-formula-ref-1`…`-6`).
 // I pulsanti, la firma, l'aiuto, l'errore e il completamento sono le classi
 // nuove di T15.
-import { A, DIMENSIONI, X, attende } from "./comuni.mjs";
+import { A, DIMENSIONI, X } from "./comuni.mjs";
 
 const F = `${A} .grid-formula-bar`;
 
-export const PEZZI = attende("T39", [
+export const PEZZI = [
   { id: "formula.barra", vista: "xl-aperto", prototipo: `${X} .xl-fx`, app: F, proprieta: ["height", "padding", "gap", "box-shadow", "display", "align-items"] },
-  { id: "formula.nome", vista: "xl-aperto", prototipo: `${X} .xl-name`, app: `${F} .grid-cell-name`, proprieta: ["width", "height", "padding", "border-radius", "font", "color", "background"] },
+  { id: "formula.nome", vista: "xl-aperto", prototipo: `${X} .xl-name`, app: `${F} .grid-name-box`, proprieta: ["width", "height", "padding", "border-radius", "font", "color", "background"] },
   { id: "formula.campo", vista: "xl-aperto", prototipo: `${X} .xl-fxw`, app: `${F} .grid-formula-editor`, proprieta: ["height", "margin", "border-radius", "box-shadow"] },
   { id: "formula.testo", vista: "xl-aperto", prototipo: `${X} .xl-fin`, app: `${F} .grid-formula-editor .cm-content`, proprieta: ["font", "color", "padding"] },
   { id: "formula.pulsante", vista: "xl-aperto", prototipo: `${X} .xl-fx .xl-fxb`, app: `${F} .xl-fxb`, proprieta: ["height", "min-width", "padding", "border-radius", "color"] },
@@ -25,7 +25,7 @@ export const PEZZI = attende("T39", [
   { id: "formula.completa", vista: "xl-completa", prototipo: `${X} .xl-ac`, app: `${A} .xl-ac`, proprieta: ["display", "flex-direction"] },
   { id: "formula.completa-voce", vista: "xl-completa", prototipo: `${X} .xl-aco[aria-selected="true"]`, app: `${A} .xl-aco[aria-selected="true"]`, proprieta: ["min-height", "padding", "gap", "border-radius", "background"] },
   { id: "formula.errore", vista: "xl-errore", prototipo: `${X} .xl-err`, app: `${A} .xl-err`, proprieta: ["padding", "max-width", "font", "color"] },
-]);
+];
 
 /// Lo specchio colorato della formula (`.xl-mir`, `[data-f]`): T15 non lo
 /// copia, perché CodeMirror colora già i riferimenti nel campo stesso.

@@ -531,8 +531,15 @@ export const paintMethods = {
       filter,
       this._refId(this._paper),
       this._cellEpoch,
+      this._barDraft(position) ?? "",
     ].join("|");
     return { place, signature };
+  },
+
+  /// La bozza che si scrive nella barra, per la sua cella; `null` per le altre.
+  _barDraft(this: GridEngine, position: GridPosition): string | null {
+    const editing = this._editing;
+    return editing?.owner === "formula" && samePosition(editing.position, position) ? editing.draft : null;
   },
 
   /// Il numero di `value` per le firme delle celle: lo stesso oggetto dà lo
@@ -772,7 +779,8 @@ export const paintMethods = {
     }
     const text = document.createElement("span");
     text.className = "grid-cell-text";
-    text.textContent = workbookCell?.cell.input ?? "";
+    // Mentre si scrive nella barra la cella mostra la bozza.
+    text.textContent = this._barDraft(position) ?? workbookCell?.cell.input ?? "";
     paintCell(element, text, style, bytes, this._gridFont(), this._paper);
     if (bytes?.data_bar) {
       const bar = document.createElement("div");

@@ -108,6 +108,17 @@ copia di recupero, e si scrive quando la si conferma (o quando si chiude il
 foglio). Una formula entra anche in una cartella che l'innesto ha segnato da
 ricalcolare all'apertura (`fullCalcOnLoad`): la riscrittura tiene il segno.
 
+Scrivendo una formula, nella cella o nella barra, compare un elenco delle
+funzioni e dei fogli che cominciano come si è scritto (al più sette; Invio o
+Tab lo accetta, Esc chiude l'elenco e lascia aperta la cella) e, dentro una
+funzione, la sua firma con l'argomento in grassetto. I pulsanti della barra
+inseriscono una funzione (Maiusc F3), annullano e confermano senza spostarsi.
+Alla conferma le parentesi aperte si chiudono da sole e il motore prova la
+formula (`formulas.evaluate`): una che non si legge resta aperta con il
+perché, e i tasti battuti intanto vanno alla cella dopo. Un motore che non
+risponde entro un secondo non ferma la scrittura. Elenco e firma usano i nomi
+inglesi del motore.
+
 Le funzioni di una formula si scrivono col nome inglese (`SUM`, `AVERAGE`),
 come stanno nel file e come le elenca «Inserisci funzione», o col nome
 italiano di Excel (`SOMMA`, `MEDIA`, `SE`, `CONTA.SE`, `VERO`); fra gli

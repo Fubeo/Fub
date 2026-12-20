@@ -4,15 +4,36 @@ import {
   closeCompletion,
   completionKeymap,
   completionStatus,
+  currentCompletions,
   type Completion,
   type CompletionContext,
   type CompletionResult,
+  pickedCompletion,
   type CompletionSource,
 } from "@codemirror/autocomplete";
 import { StreamLanguage, type StreamParser, type StringStream } from "@codemirror/language";
-import { EditorSelection, EditorState, Prec, Transaction, type Extension } from "@codemirror/state";
-import { Decoration, keymap, ViewPlugin, type DecorationSet, type EditorView, type KeyBinding, type ViewUpdate } from "@codemirror/view";
+import { EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
+import {
+  Decoration,
+  EditorView,
+  keymap,
+  showTooltip,
+  tooltips,
+  ViewPlugin,
+  type DecorationSet,
+  type KeyBinding,
+  type Tooltip,
+  type ViewUpdate,
+} from "@codemirror/view";
 import { tags } from "@lezer/highlight";
+import {
+  activeCallAtCursor,
+  FUNCTION_NAME_PATTERN,
+  renderErrorHint,
+  renderSignatureHint,
+  type ActiveFormulaCall,
+  type FormulaSignature,
+} from "./formula-firma";
 
 export type FormulaTokenKind =
   | "operator"
@@ -31,7 +52,7 @@ export interface FormulaToken {
   readonly text: string;
 }
 
-const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_.]*/;
+const IDENTIFIER_PATTERN = new RegExp(`^${FUNCTION_NAME_PATTERN}`);
 const NUMBER_PATTERN = /^(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)/;
 const REFERENCE_PATTERN =
   /^(?:(?:'[^']*(?:''[^']*)*'|[A-Za-z_][A-Za-z0-9_.]*)!)?\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?(?![A-Za-z0-9_])/;
@@ -301,6 +322,9 @@ export const formulaLanguage = StreamLanguage.define(formulaParser);
 export interface FormulaCompletionItem {
   readonly label: string;
   readonly detail?: string;
+  /// La firma di una funzione, come la dà il motore (`IF(test, then, else)`):
+  /// con lei il riquadro sotto il campo dice l'argomento che si sta scrivendo.
+  readonly signature?: string;
 }
 
 export type FormulaCompletionValues = readonly (string | FormulaCompletionItem)[];
@@ -323,18 +347,74 @@ function completionValues(
   return Promise.resolve(typeof source === "function" ? source(prefix) : source);
 }
 
-function completionOptions(
-  values: FormulaCompletionValues,
-  type: "function" | "sheet" | "name",
-): Completion[] {
-  return values.map((value) => {
-    const item = typeof value === "string" ? { label: value } : value;
-    return {
-      label: item.label,
-      ...(item.detail ? { detail: item.detail } : {}),
-      type: type === "function" ? "function" : "variable",
-    };
+type CompletionKind = "function" | "sheet" | "name";
+
+/// Una voce del completamento: `typed` è quanto del nome è già scritto,
+/// `note` la descrizione.
+interface FormulaCompletion extends Completion {
+  readonly typed: number;
+  readonly note?: string;
+}
+
+/// Quante voci al più, come nel simulatore.
+const COMPLETION_LIMIT = 7;
+
+/// Il nome di un foglio davanti a un riferimento: fra apici, se non è una
+/// parola sola.
+function sheetPrefix(name: string): string {
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !/^[A-Za-z]{1,3}\d+$/.test(name) ? `${name}!` : `'${name.replace(/'/g, "''")}'!`;
+}
+
+/// Una funzione si scrive con la sua parentesi, e il cursore va fra le due.
+function takeFunction(view: EditorView, completion: Completion, from: number, to: number): void {
+  const insert = `${completion.label}()`;
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: from + insert.length - 1 },
+    annotations: pickedCompletion.of(completion),
+    userEvent: "input.complete",
   });
+}
+
+function completionOptions(values: FormulaCompletionValues, kind: CompletionKind, query: string): FormulaCompletion[] {
+  const start = query.toUpperCase();
+  return values
+    .map((value): FormulaCompletionItem => (typeof value === "string" ? { label: value } : value))
+    .filter((item) => {
+      const label = item.label.toUpperCase();
+      // Un nome già scritto per intero non ha altro da completare: Invio
+      // conferma. Una funzione ha ancora la sua parentesi.
+      return label.startsWith(start) && (kind === "function" || label !== start);
+    })
+    .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
+    .map((item) => ({
+      label: item.label,
+      typed: query.length,
+      ...(item.detail ? { note: item.detail } : {}),
+      type: kind === "function" ? "function" : "variable",
+      ...(kind === "function" ? { apply: takeFunction } : kind === "sheet" ? { apply: sheetPrefix(item.label) } : {}),
+    }));
+}
+
+/// Una voce come nel simulatore (`xlHint`): il nome, con ciò che è già scritto
+/// in grassetto, e la descrizione.
+function completionEntry(completion: Completion): Node {
+  const { label, typed, note } = completion as FormulaCompletion;
+  const entry = document.createDocumentFragment();
+  const code = document.createElement("code");
+  if (typed > 0) {
+    const written = document.createElement("b");
+    written.textContent = label.slice(0, typed);
+    code.append(written);
+  }
+  code.append(label.slice(typed));
+  entry.append(code);
+  if (note) {
+    const small = document.createElement("small");
+    small.textContent = note;
+    entry.append(small);
+  }
+  return entry;
 }
 
 function insideString(text: string): boolean {
@@ -350,16 +430,39 @@ function insideString(text: string): boolean {
   return inString;
 }
 
+/// Il nome che si sta scrivendo, dove una formula ne aspetta uno: dopo `=`,
+/// un operatore o un separatore, e non se ha già la sua parentesi.
+const NAME_AT_CURSOR = new RegExp(`(?:^=|[=(;:+\\-*/^&<>,{\\s])(${FUNCTION_NAME_PATTERN})$`);
+
 function completionContext(context: CompletionContext): { from: number; query: string } | null {
-  const line = context.state.doc.lineAt(context.pos);
-  const before = line.text.slice(0, context.pos - line.from);
+  const { state, pos } = context;
+  const text = state.doc.toString();
+  if (!text.startsWith("=") || pos < 1) return null;
+  const before = text.slice(0, pos);
   if (insideString(before)) return null;
 
-  const match = before.match(/[A-Za-z_][A-Za-z0-9_.]*$/);
-  if (!match) {
-    return context.explicit ? { from: context.pos, query: "" } : null;
-  }
-  return { from: context.pos - match[0].length, query: match[0] };
+  const name = NAME_AT_CURSOR.exec(before)?.[1];
+  if (name === undefined) return context.explicit ? { from: pos, query: "" } : null;
+  return text[pos] === "(" ? null : { from: pos - name.length, query: name };
+}
+
+function completionResult(
+  match: { readonly from: number; readonly query: string },
+  values: readonly (readonly [CompletionKind, FormulaCompletionValues])[],
+): CompletionResult | null {
+  const options = values.flatMap(([kind, list]) => completionOptions(list, kind, match.query)).slice(0, COMPLETION_LIMIT);
+  if (options.length === 0) return null;
+  return {
+    from: match.from,
+    options,
+    // I nomi che cominciano così, in ordine: non quelli che gli somigliano.
+    filter: false,
+    // Una lettera in più restringe le stesse voci, subito e senza rileggerle.
+    update: (_current, _from, _to, context) => {
+      const next = completionContext(context);
+      return next && next.from === match.from && next.query ? completionResult(next, values) : null;
+    },
+  };
 }
 
 /** Completion source for injected function, sheet, and name values. */
@@ -373,28 +476,115 @@ export function formulaCompletionSource(sources: FormulaCompletionSources): Comp
       completionValues(sources.sheets, match.query),
       completionValues(sources.names, match.query),
     ]);
-    const options = [
-      ...completionOptions(functions, "function"),
-      ...completionOptions(sheets, "sheet"),
-      ...completionOptions(names, "name"),
-    ];
-    if (options.length === 0) return null;
-    return {
-      from: match.from,
-      to: context.pos,
-      options,
-      validFor: /^[A-Za-z_][A-Za-z0-9_.]*$/,
-    };
+    return completionResult(match, [["function", functions], ["sheet", sheets], ["name", names]]);
   };
 }
 
 /** Mounts the profile-local completion source, without a workbook or host dependency. */
 export function formulaCompletions(sources: FormulaCompletionSources = {}): Extension {
-  return autocompletion({
-    override: [formulaCompletionSource(sources)],
-    activateOnTyping: true,
-    defaultKeymap: false,
-  });
+  return [
+    autocompletion({
+      override: [formulaCompletionSource(sources)],
+      activateOnTyping: true,
+      defaultKeymap: false,
+      icons: false,
+      maxRenderedOptions: COMPLETION_LIMIT,
+      tooltipClass: () => "xl-hint xl-ac",
+      optionClass: () => "xl-aco",
+      addToOptions: [{ render: completionEntry, position: 60 }],
+    }),
+    // Il nome lo scrive `completionEntry`, come nel simulatore: quello di
+    // CodeMirror sarebbe scritto due volte.
+    EditorView.baseTheme({ ".xl-aco .cm-completionLabel": { display: "none" } }),
+  ];
+}
+
+const showError = StateEffect.define<string | null>();
+const knowSignatures = StateEffect.define<ReadonlyMap<string, FormulaSignature>>();
+const focusChanged = StateEffect.define<boolean>();
+
+interface FormulaHints {
+  readonly focused: boolean;
+  readonly signatures: ReadonlyMap<string, FormulaSignature> | null;
+  readonly call: ActiveFormulaCall | null;
+  readonly error: string | null;
+  readonly tooltip: Tooltip | null;
+}
+
+/// Un riquadro sotto il campo, come nel simulatore: allineato al campo e non
+/// alla lettera, a 6 px; sopra, se sotto non c'è posto.
+function hintTooltip(dom: () => HTMLElement): Tooltip {
+  return {
+    pos: 0,
+    create: (view) => ({
+      dom: dom(),
+      offset: { x: 0, y: 6 },
+      getCoords: () => view.dom.getBoundingClientRect(),
+    }),
+  };
+}
+
+/// Il riquadro sotto il campo: perché la formula non si legge, oppure la firma
+/// della funzione in cui sta il cursore. Non insieme al completamento.
+const formulaHints = StateField.define<FormulaHints>({
+  create: () => ({ focused: false, signatures: null, call: null, error: null, tooltip: null }),
+  update(before, transaction) {
+    let { focused, signatures, error } = before;
+    if (transaction.docChanged) error = null;
+    for (const effect of transaction.effects) {
+      if (effect.is(showError)) error = effect.value;
+      else if (effect.is(knowSignatures)) signatures = effect.value;
+      else if (effect.is(focusChanged)) focused = effect.value;
+    }
+    const state = transaction.state;
+    const call = focused && !state.readOnly && currentCompletions(state).length === 0
+      ? activeCallAtCursor(state.doc.toString(), state.selection.main.head)
+      : null;
+    const signature = call && signatures?.get(call.name);
+    const was = before.call && before.signatures?.get(before.call.name);
+    let tooltip = before.tooltip;
+    if (error !== before.error || signature !== was || call?.argIndex !== before.call?.argIndex) {
+      tooltip = error !== null
+        ? hintTooltip(() => renderErrorHint(document, error!))
+        : signature ? hintTooltip(() => renderSignatureHint(document, signature, call.argIndex)) : null;
+    }
+    return { focused, signatures, call, error, tooltip };
+  },
+  provide: (field) => showTooltip.from(field, (hints) => hints.tooltip),
+});
+
+/// Le firme si leggono la prima volta che il cursore sta in una funzione. Se
+/// la lettura fallisce si riprova alla formula dopo, non a ogni tasto.
+function signatureReader(functions: FormulaCompletionSource | undefined): Extension {
+  if (!functions) return [];
+  return ViewPlugin.fromClass(
+    class {
+      private asked = false;
+      private alive = true;
+      constructor(private readonly view: EditorView) {}
+      update(update: ViewUpdate): void {
+        const hints = update.state.field(formulaHints);
+        if (hints.signatures) return;
+        if (!hints.call) {
+          if (update.docChanged && !update.state.doc.sliceString(0, 1).startsWith("=")) this.asked = false;
+          return;
+        }
+        if (this.asked) return;
+        this.asked = true;
+        void completionValues(functions, "").then((values) => {
+          const known = new Map<string, FormulaSignature>();
+          for (const value of values) {
+            if (typeof value === "string" || !value.signature) continue;
+            known.set(value.label.toUpperCase(), { signature: value.signature, description: value.detail });
+          }
+          if (this.alive && known.size > 0) this.view.dispatch({ effects: knowSignatures.of(known) });
+        }, () => {});
+      }
+      destroy(): void {
+        this.alive = false;
+      }
+    },
+  );
 }
 
 function withoutLineBreaks(text: string): string {
@@ -458,11 +648,37 @@ export interface FormulaProfileOptions {
   readonly callbacks?: FormulaProfileCallbacks;
   readonly onCommit?: (value: string, move: FormulaMove, arrow?: boolean) => void;
   readonly onCancel?: (value: string) => void;
+  /// Dove vivono i riquadri del completamento, della firma e dell'errore: dentro
+  /// il campo, alto una riga, sarebbero tagliati. Stanno nei suoi bordi.
+  readonly hintParent?: HTMLElement;
 }
 
 export interface FormulaProfile {
   /** Produces the complete formula extension for the TextEngine profile seam. */
   extensions(): Extension;
+  /// Dice sotto il campo perché la formula non si legge, fino alla prima
+  /// battuta; `null` lo toglie.
+  showError(message: string | null): void;
+}
+
+/// Quanto i riquadri stanno lontani dai bordi di chi li ospita.
+const HINT_MARGIN = 6;
+
+function hintPlace(parent: HTMLElement | undefined): Extension {
+  if (!parent) return [];
+  return tooltips({
+    parent,
+    position: "absolute",
+    tooltipSpace: () => {
+      const box = parent.getBoundingClientRect();
+      return {
+        left: box.left + HINT_MARGIN,
+        top: box.top,
+        right: box.right - HINT_MARGIN,
+        bottom: box.bottom - 4,
+      };
+    },
+  });
 }
 
 const formulaCompletionKeymap = completionKeymap.filter(
@@ -524,6 +740,8 @@ function formulaKeyBindings(options: FormulaProfileOptions): readonly KeyBinding
     {
       key: "Escape",
       run: (view) => {
+        // Il primo Esc chiude i suggerimenti, il secondo la cella.
+        if (completionStatus(view.state) === "active" && closeCompletion(view)) return true;
         closeCompletion(view);
         cancel?.(view.state.doc.toString());
         return true;
@@ -580,10 +798,26 @@ function formulaKeymap(options: FormulaProfileOptions): Extension {
  */
 export function createFormulaProfile(options: FormulaProfileOptions = {}): FormulaProfile {
   const singleLine = options.singleLine ?? true;
+  let mounted: EditorView | null = null;
   return {
+    showError(message) {
+      mounted?.dispatch({ effects: showError.of(message) });
+    },
     extensions() {
       return [
         formulaLanguage,
+        ViewPlugin.define((view) => {
+          mounted = view;
+          return {
+            destroy: () => {
+              if (mounted === view) mounted = null;
+            },
+          };
+        }),
+        EditorView.focusChangeEffect.of((_state, focusing) => focusChanged.of(focusing)),
+        hintPlace(options.hintParent),
+        formulaHints,
+        signatureReader(options.completions?.functions),
         formulaCompletions(options.completions),
         formulaKeymap(options),
         // Precedenza alta: il segno sta dentro quello della sintassi, e il

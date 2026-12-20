@@ -15,12 +15,50 @@
   gap: 2px;
 }
 
+.xl-fxe[hidden] {
+  display: none;
+}
+
 .xl-fxe [data-fx="no"]:hover {
   color: var(--danger);
 }
 
 .xl-fxe [data-fx="ok"] {
   color: var(--accent);
+}
+
+/* Il riquadro degli aiuti lo apre CodeMirror, che gli dà la sua veste di
+   base: queste regole, più specifiche, rimettono quella di `.xl-hint`. La
+   distanza dal campo è quella del simulatore. */
+.grid-surface .xl-hint.cm-tooltip {
+  z-index: 8;
+  margin-top: 2px;
+  border: 0;
+  background: var(--sheet);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+.grid-surface .xl-ac.cm-tooltip.cm-tooltip-autocomplete > ul {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  font-family: inherit;
+}
+
+.grid-surface .xl-ac.cm-tooltip.cm-tooltip-autocomplete > ul > li.xl-aco {
+  display: flex;
+  min-height: 26px;
+  padding: 4px 8px;
+  color: inherit;
+  line-height: inherit;
+}
+
+.grid-surface .xl-ac.cm-tooltip.cm-tooltip-autocomplete > ul > li.xl-aco[aria-selected] {
+  background: var(--sel, var(--accent-veil));
+  color: inherit;
 }
 
 .xl-hbar {
