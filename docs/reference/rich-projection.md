@@ -62,6 +62,11 @@ margini negativi o che lasciano meno di 36 punti al testo, `cols` fuori da
 1–12 e una pagina su un paragrafo senza `sect`; cambiare `cols` rende uguali
 le colonne. Il codec ODT rifiuta `page`.
 
+Dividere quel paragrafo (un Invio) porta `sect`, `page`, `header` e `footer`
+alla seconda metà. Il salvataggio confronta perciò le proprietà che la
+proiezione non mostra sezione per sezione, in ordine (`flow/compare.rs`), e
+non con il paragrafo che chiudeva la sezione prima.
+
 `header` e `footer`, dopo `page`, sono l'intestazione e il piè di pagina
 della stessa sezione (quelli delle pagine senza uno proprio): `{"lines":
 [[…]], "locked"}`, una riga per paragrafo, ogni pezzo una stringa o
