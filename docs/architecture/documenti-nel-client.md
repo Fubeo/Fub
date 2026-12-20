@@ -233,7 +233,13 @@ quello di prima.
   dei comandi. La parte offre alla shell le stesse azioni con gli id
   dell'editor ricco (`markdown.bold`, `rich.align.center`…, `bar/commands.ts`),
   le scorciatoie col fuoco nel documento (anche Ctrl+Alt+F e Ctrl+Alt+D per
-  le note), la zona di F6 e «Registra» nella banda di stato.
+  le note), la zona di F6 e «Registra» nella banda di stato. La **mini-barra**
+  (`bar/mini.ts`: grassetto, corsivo, sottolineato, evidenziatore, colore,
+  commento) nasce sopra il testo scelto quando il mouse lo lascia, se nella
+  scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
+  colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
+  «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
+  anche se il vassoio ha già tutto, come nel simulatore.
 - **Trova e sostituisci** (parte `find`, `bar/find.ts`): la riga del kit,
   aperta da Ctrl+F (il comando della shell, `offer.find`), da Ctrl+H e dal
   vassoio (`find:open` sul bus). Parte dalla parola scelta
@@ -418,7 +424,8 @@ scrive.
 Le scene di `scene/documenti/oggetti.mjs` prendono gli oggetti col mouse, nel
 loro punto della pagina: `documenti-oggetto` (un'immagine con le maniglie),
 `documenti-formula`, `documenti-oggetti` (due insieme) e `documenti-lazo`; la
-mappa confronta la cornice sulle prime due.
+mappa confronta la cornice sulle prime due. `documenti-mini-barra`
+(`scene/documenti/vassoio.mjs`) trascina il mouse sulla prima riga.
 
 `documenti-correttore` scrive in cima una parola sbagliata e apre il menu dei
 suggerimenti sulla sua ondina; la rotta del correttore è finta

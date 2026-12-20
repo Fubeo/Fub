@@ -91,6 +91,8 @@ export interface DocCommandState {
   readonly selection: boolean;
   /** Il testo scelto, se è un pezzo corto (meno di 60 caratteri) di un paragrafo solo e senza oggetti. */
   readonly selected: string | null;
+  /** Nella selezione non c'è testo: niente, soli spazi, soli oggetti. */
+  readonly blank: boolean;
   /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */
   readonly disabled: readonly string[];
   readonly revision: number;

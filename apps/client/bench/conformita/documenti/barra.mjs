@@ -5,13 +5,37 @@
 // `documenti-link` (nascono con T27).
 //
 // La barretta sopra la scelta (`.of-mini`) nasce solo da un trascinamento col
-// mouse sul palco (una scelta data da `dxSetSel` non la apre, e il
-// trascinamento simulato del 2026-12-14 nemmeno), e la cornice di
-// intestazione e piè (`.dx-hf`) da un doppio clic sul margine (`dxHFOn` non è
-// in `__fub.dxApi`): la scena di T27 li apre col gesto vero e li aggiunge qui.
+// mouse sul palco (una scelta data da `dxSetSel` non la apre): i due lati si
+// aprono col gesto vero. La cornice di intestazione e piè (`.dx-hf`) nasce da
+// un doppio clic sul margine (`dxHFOn` non è in `__fub.dxApi`).
 import { A, ADATTATA, P, LARGHI, apri, attende, clic, scegli, sezione } from "./comuni.mjs";
 
+/// Trascina il mouse sulla parola scelta, da un capo all'altro.
+async function trascina(page) {
+  await scegli(page, "Gentile");
+  const r = await page.locator(`${P} .dx-sels > .dx-r`).first().boundingBox();
+  if (!r) throw new Error("nel simulatore la scelta non si vede");
+  const y = r.y + r.height / 2;
+  await page.mouse.move(r.x + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(r.x + r.width - 1, y, { steps: 6 });
+  await page.waitForTimeout(80);
+  await page.mouse.up();
+}
+
 export const VISTE = {
+  "barra-mini": {
+    stati: LARGHI,
+    prototipo: {
+      prepara: async (page) => {
+        await apri(page);
+        await trascina(page);
+        await page.waitForSelector(`${P} .of-mini`);
+        await page.mouse.move(0, 0);
+      },
+    },
+    app: { scena: "documenti-mini-barra" },
+  },
   "barra-trova": {
     stati: LARGHI,
     prototipo: {
@@ -40,7 +64,15 @@ export const VISTE = {
   },
 };
 
+const BARRETTA = [
+  { id: "barra.mini", vista: "barra-mini", prototipo: `${P} .of-mini`, app: `${A} .of-mini`, proprieta: ["height", "padding", "gap", "border-radius", "background", "box-shadow", "color", "display", "align-items"] },
+  { id: "barra.mini-pulsante", vista: "barra-mini", prototipo: `${P} .of-mini [data-m="b"]`, app: `${A} .of-mini [data-m="b"]`, proprieta: ["width", "height", "border-radius", "background", "box-shadow", "font", "color"] },
+  { id: "barra.mini-figura", vista: "barra-mini", prototipo: `${P} .of-mini [data-m="ink"] svg`, app: `${A} .of-mini [data-m="ink"] svg`, proprieta: ["width", "height", "color"] },
+  { id: "barra.mini-filo", vista: "barra-mini", prototipo: `${P} .of-mini .gsep`, app: `${A} .of-mini .gsep`, proprieta: ["width", "height", "margin", "background"] },
+];
+
 export const PEZZI = [
+  ...BARRETTA,
   { id: "barra.risultato", vista: "barra-trova", contesto: "documento", prototipo: `${P} .dx-hits > .dx-r:not([data-cur])`, app: `${A} .dx-hits > .dx-r:not([data-cur])`, proprieta: ["border-radius", "background", "mix-blend-mode"] },
   { id: "barra.risultato-corrente", vista: "barra-trova", contesto: "documento", prototipo: `${P} .dx-hits > .dx-r[data-cur]`, app: `${A} .dx-hits > .dx-r[data-cur]`, proprieta: ["background", "box-shadow"] },
   ...attende("T27", [
@@ -49,6 +81,7 @@ export const PEZZI = [
   ]),
 ];
 
-/// La barretta sopra la scelta compare senza moto (`dxMini` la aggiunge e la
-/// toglie, nessuna transizione in `office.css`): nessuna voce.
+/// La barretta entra con la molla `snap` (`dxMini`), la stessa dei riquadri del
+/// vassoio, che la mappa misura già (`ufficio.riquadro-apre`): qui il gesto è un
+/// trascinamento, che a tempo fermo non arriva in fondo. Nessuna voce.
 export const ANIMAZIONI = [];

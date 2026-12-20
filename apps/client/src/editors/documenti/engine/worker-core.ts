@@ -303,6 +303,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     change: flag(value.change, "state"),
     selection: flag(value.selection, "state"),
     selected: nameOrNull(value.selected, "state"),
+    blank: flag(value.blank, "state"),
     disabled: value.disabled as string[],
     revision: revision(value.revision),
   };
