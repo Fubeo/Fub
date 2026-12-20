@@ -31,15 +31,15 @@ describe("editors/documenti/side/data (Piano 7 T29)", () => {
 
   it("le risposte vanno sotto il loro commento; una risposta orfana resta un filo", () => {
     const threads = commentsOf([
-      { id: 1, author: "Anna", date: null, resolved: false, parent: null, text: "Rivedere", anchor: at(3) },
-      { id: 2, author: "Bruno", date: null, resolved: false, parent: 1, text: "Fatto", anchor: null },
-      { id: 3, author: "Carla", date: null, resolved: true, parent: 99, text: "Sola", anchor: null },
+      { id: 1, author: "Anna", date: null, resolved: false, parent: null, text: "Rivedere", anchor: at(3), end: at(8), quote: "parola", at: { page: 0, x: 1, top: 2, height: 3, margin: 70 } },
+      { id: 2, author: "Bruno", date: null, resolved: false, parent: 1, text: "Fatto", anchor: null, end: null, quote: "", at: null },
+      { id: 3, author: "Carla", date: null, resolved: true, parent: 99, text: "Sola", anchor: null, end: null, quote: "", at: null },
     ]);
     expect(threads.map((thread) => thread.id)).toEqual(["1", "3"]);
     expect(threads[0]!.replies).toEqual([{ author: "Bruno", when: "", text: "Fatto" }]);
     expect(threads[0]!.anchor).toEqual(at(3));
     expect(threads[1]!.done).toBe(true);
-    expect(threads.every((thread) => thread.quote === "")).toBe(true);
+    expect(threads[0]).toMatchObject({ quote: "parola", end: at(8), at: { page: 0, x: 1, top: 2, height: 3, margin: 70 } });
   });
 
   it("le proprietà vengono dal file e dai conti dei pannelli", () => {
@@ -63,8 +63,8 @@ describe("editors/documenti/side/data (Piano 7 T29)", () => {
     expect(readChanges([{ kind: "insert", start: at(0) }, { kind: "insert", start: at(0), end: at(1), text: 3 }])).toEqual([
       { kind: "insert", start: at(0), end: at(1), text: "", author: null, date: null },
     ]);
-    expect(readComments([{ id: "1" }, { id: 2, date: "", anchor: { off: 1 } }])).toEqual([
-      { id: 2, author: "", date: null, resolved: false, parent: null, text: "", anchor: null },
+    expect(readComments([{ id: "1" }, { id: 2, date: "", anchor: { off: 1 }, end: 4, quote: 5, at: { page: 0, x: "1", top: 2, height: 3, margin: 70 } }])).toEqual([
+      { id: 2, author: "", date: null, resolved: false, parent: null, text: "", anchor: null, end: null, quote: "", at: null },
     ]);
     expect(readInfo("x")).toBeNull();
     expect(readInfo({ pages: Number.NaN })).toMatchObject({ pages: 0, trackChanges: false, properties: { title: "" } });
