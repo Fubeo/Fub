@@ -10,6 +10,19 @@ FUB_LOG=${FUB_LOG:-${TMPDIR:-/tmp}/fub-strumenti}
 FUB_STATO=${FUB_STATO:-$HOME/.local/state/fub-strumenti}
 FUB_MAX_PR=${FUB_MAX_PR:-8}
 mkdir -p "$FUB_LOG" "$FUB_STATO"
+# Il modo del lavoro pesante, scelto con `fub modo` e scritto in
+# $FUB_STATO/modo: «cluster» (di serie) manda le corsie di cl.sh, le prove,
+# il .deb, l'app vera e i giri a tempo al PC delle prove via ssh; «local» li
+# fa girare su questa macchina, con i valori di $FUB_CONF_LOCAL (accanto a
+# $FUB_CONF, `-local.conf`) sopra quelli del cluster: cloni, ambiente,
+# tetti di memoria delle corsie. Gli strumenti vedono FUB_CLUSTER=local.
+FUB_CONF_LOCAL=${FUB_CONF%.conf}-local.conf
+FUB_MODO=$(cat "$FUB_STATO/modo" 2>/dev/null); [ "$FUB_MODO" = local ] || FUB_MODO=cluster
+if [ "$FUB_MODO" = local ]; then
+  # shellcheck disable=SC1090
+  [ -f "$FUB_CONF_LOCAL" ] && . "$FUB_CONF_LOCAL"
+  FUB_CLUSTER=local
+fi
 [ -n "${FUB_PATH:-}" ] && export PATH="$FUB_PATH:$PATH"
 
 # Un fatto in $FUB_STATO/eventi.log, con l'ora come quelli del custode: la
@@ -20,6 +33,27 @@ evento() { echo "$(date '+%m-%d %H:%M') $*" >> "$FUB_STATO/eventi.log"; }
 worktree_di() {
   git -C "$FUB_REPO" worktree list --porcelain |
     awk -v b="refs/heads/$1" '/^worktree /{w = substr($0, 10)} $0 == "branch " b {print w}'
+}
+
+# Esito 0 nel local mode. Si legge ogni volta dal file, non dalla variabile:
+# il custode e l'avviso del lavoro fermo girano per ore, e un cambio di modo
+# deve valere anche per loro senza riaccenderli.
+cluster_qui() { [ "$(cat "$FUB_STATO/modo" 2>/dev/null)" = local ]; }
+
+# sul_cluster <comando>: una riga di shell sul cluster (ssh), o qui nel
+# local mode, dalla casa come la fa ssh; lo stdin passa.
+sul_cluster() {
+  if cluster_qui; then (cd ~ && bash -c "$1"); else ssh "$FUB_CLUSTER" "$1"; fi
+}
+# al_cluster <file> <percorso>: copia un file sul cluster; il percorso è
+# relativo alla casa o assoluto, come per scp.
+al_cluster() {
+  if cluster_qui; then (cd ~ && cp -f -- "$1" "$2"); else scp -q "$1" "$FUB_CLUSTER:$2"; fi
+}
+# dal_cluster <percorso, anche con *> <cartella>: il contrario.
+dal_cluster() {
+  # shellcheck disable=SC2086 # il percorso può essere un glob, come per scp
+  if cluster_qui; then (cd ~ && cp -f -- $1 "$2"); else scp -q "$FUB_CLUSTER:$1" "$2"; fi
 }
 
 # Ferma lo strumento se questa macchina non ha un cluster.

@@ -626,6 +626,25 @@
   pointer-events: none;
 }
 
+/* Il pulsante del filtro nella cella d'intestazione (`engine-filtro.ts`): a
+   destra e al centro in altezza; misura, distanza e angoli li scrive la
+   griglia, che seguono lo zoom. */
+.grid-filter-button {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.grid-filter-button > svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* La scheda di una nota o di un commento: il thread scorre, i gesti restano
    sotto. */
 .grid-comment-card {

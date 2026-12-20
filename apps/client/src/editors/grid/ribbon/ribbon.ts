@@ -97,6 +97,11 @@ export interface RibbonEngine {
   selectCell?(reference: string): void;
   getDoc?(): string;
   zoomPercent?(): number;
+  /// Il filtro automatico del foglio (`engine-filtro.ts`): se c'è, e il
+  /// riquadro della colonna della cella attiva. Il vassoio li chiede, il
+  /// nastro no.
+  filtering?(): boolean;
+  openActiveFilter?(): boolean;
   previewZoom?(percent: number | null): void;
   commitZoom?(): void;
   zoomTo?(percent: number): void;

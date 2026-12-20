@@ -141,7 +141,7 @@ export function trayContextMenu(ctx: TrayContext, target: GridMenuTarget): Surfa
         [
           { id: "data.sortAscending", label: t("sort.az"), icon: "sort-az" },
           { id: "data.sortDescending", label: t("sort.za"), icon: "sort-za" },
-          { id: "data.filter", label: t("filter"), icon: "filter", chord: "Mod-Shift-l", checked: view.table?.filter_button === true },
+          { id: "data.filter", label: t("filter"), icon: "filter", chord: "Mod-Shift-l", checked: view.table?.filter_button === true || engine.filtering?.() === true },
         ],
       );
     }

@@ -146,6 +146,34 @@ tratteggio» o «Solo il battito»; il taglio resta un tratteggio fitto.
 «Morbida» o «A scatti», coi tasti, coi comandi e col puntatore. Col moto
 ridotto la selezione si ferma subito con ogni scelta.
 
+## Il filtro della colonna
+
+Quando il foglio ha il filtro automatico (Ctrl Maiusc L, o «Filtro» nel
+vassoio), ogni cella d'intestazione del suo rettangolo porta a destra un
+piccolo pulsante con la punta in giù; quello di una colonna filtrata è pieno
+del colore d'accento. Il pulsante segue lo zoom, le righe e colonne bloccate
+e le celle unite, perché sta dentro la cella. Un clic, o Alt+freccia giù
+sull'intestazione, apre il riquadro della colonna: Ordina (dalla A alla Z o,
+per i numeri, dal più piccolo al più grande), la ricerca fra i valori, «(Seleziona
+tutto)» e una casella per valore col numero delle righe, «Cancella filtro» e
+«Fatto». Il filtro si applica mentre si spunta: più clic ravvicinati fanno un
+comando solo, e un passo solo di Annulla; ordinare manda prima le spunte in
+attesa. Se la cella attiva finisce in una riga nascosta, la selezione passa
+sull'intestazione. In sola lettura il riquadro mostra i valori con caselle e
+Ordina spenti.
+
+«Filtro» nel vassoio accende il filtro se manca; se c'è e la cella attiva gli
+sta dentro apre il riquadro della sua colonna, fuori lo spegne. Quando il
+filtro nasconde righe, la voce di stato dice quante se ne vedono («Modifica ·
+3 di 9 righe»).
+
+La griglia legge lo stato con `fub.filterState` del provider all'apertura, al
+cambio di foglio e dopo ogni modifica confermata, mai a ogni tasto; una
+risposta vecchia si scarta. La scheda compatta della lavagna non lo legge. Il
+codice è in `apps/client/src/editors/grid/engine-filtro.ts`, `filtro.ts` e
+`vassoio/pop-filtro.ts`; la lettura in
+`crates/fub-format-xlsx/src/grid/letture.rs`.
+
 ## Il piede
 
 Sotto la griglia, come nel simulatore, il piede porta una linguetta per ogni

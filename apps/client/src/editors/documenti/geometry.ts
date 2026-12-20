@@ -2,7 +2,7 @@
 // parti del documento non si importano fra loro: quello che serve a più d'una sta qui.
 import { DX_GAP } from "./attrs";
 import type { DxPartContext, PaneView } from "./context";
-import type { DocCaret } from "./engine/protocol";
+import type { DocCaret, DocPageBand } from "./engine/protocol";
 
 /** Un punto sulla carta: la pagina e dove, in punti dalla sua cima. */
 export interface PagePoint {
@@ -16,6 +16,35 @@ export function pointAt(view: PaneView, x: number, y: number): PagePoint {
   let page = 0;
   while (page < view.tops.length - 1 && y > (view.tops[page] ?? 0) + (view.heights[page] ?? 0) + DX_GAP / 2) page++;
   return { page, x, y: y - (view.tops[page] ?? 0) };
+}
+
+export interface Click {
+  readonly t: number;
+  readonly x: number;
+  readonly y: number;
+  readonly b: number;
+  readonly n: number;
+}
+
+/** I clic ravvicinati: `pointerdown` ha sempre `detail` 0, quindi si contano qui (500 ms, 5 px, stesso tasto). */
+export function countClick(last: Click | null, e: { timeStamp: number; clientX: number; clientY: number; button: number }): Click {
+  const near = last !== null && e.timeStamp - last.t < 500 && e.button === last.b && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5;
+  return { t: e.timeStamp, x: e.clientX, y: e.clientY, b: e.button, n: near ? last.n + 1 : 1 };
+}
+
+/** Il riquadro di un'intestazione o di un piè di pagina, in punti dalla cima della pagina: le sue righe e un po' d'aria. */
+export function bandBox(band: DocPageBand): readonly [number, number] {
+  return [band.y[0] - 4, band.y[1] + 4];
+}
+
+/** La zona sotto un punto della carta: l'intestazione o il piè di pagina, o `null` nel corpo (`dxHFAt` del prototipo). */
+export function headerZoneAt(view: PaneView, point: PagePoint): "hdr" | "ftr" | null {
+  const page = view.pages?.[point.page];
+  if (!page) return null;
+  const header = bandBox(page.header);
+  if (point.y >= header[0] - 8 && point.y <= Math.max(page.body[0] - 4, header[1])) return "hdr";
+  const footer = bandBox(page.footer);
+  return point.y >= Math.min(page.body[1] + 4, footer[0]) && point.y <= footer[1] + 8 ? "ftr" : null;
 }
 
 const n2 = (v: number): string => v.toFixed(2);

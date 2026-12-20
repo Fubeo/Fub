@@ -103,6 +103,7 @@ import { formulaMethods, type FormulaChecking, type FormulaMethods, type Formula
 import type { FormulaAidSession } from "./formula-aiuti";
 import { FormulaControls } from "./formula-comandi";
 import { pennelloMethods, type PaintSource, type PennelloMethods } from "./engine-pennello";
+import { filtroMethods, type FilterTracking, type FiltroMethods } from "./engine-filtro";
 import { newZoomState, zoomMethods, type ZoomMethods } from "./engine-zoom";
 import type { FooterController } from "./piede";
 export {
@@ -407,6 +408,8 @@ export class GridEngine {
   _marksSpring: Spring | null = null;
   /// Il pennello acceso e da dove prende il formato (`engine-pennello.ts`).
   _paint: PaintSource | null = null;
+  /// Il filtro automatico del foglio mostrato (`engine-filtro.ts`).
+  _filter: FilterTracking | null = null;
   /// Lo zoom mostrato prima che il foglio risponda (`engine-zoom.ts`).
   readonly _zoom = newZoomState();
   /// Le celle scritte che aspettano il provider (griglia T5), per foglio,
@@ -631,7 +634,7 @@ export class GridEngine {
     this._viewport.addEventListener("dblclick", grid((event) => {
       // Col dito apre il doppio tocco (`_tap`), non il doppio clic che il
       // browser ne ricava.
-      if (this._touchLast) return;
+      if (this._touchLast || this._filterButtonAt(event) !== null) return;
       // Sul bordo di un'intestazione il doppio clic adatta la misura.
       const edge = this._resizeEdge(event.clientX, event.clientY);
       if (edge) {
@@ -1340,6 +1343,8 @@ export interface GridEngine extends ClipboardMethods {}
 mixMethods(GridEngine.prototype, clipboardMethods);
 export interface GridEngine extends PointerMethods {}
 mixMethods(GridEngine.prototype, pointerMethods);
+export interface GridEngine extends FiltroMethods {}
+mixMethods(GridEngine.prototype, filtroMethods);
 export interface GridEngine extends PennelloMethods {}
 mixMethods(GridEngine.prototype, pennelloMethods);
 export interface GridEngine extends ZoomMethods {}

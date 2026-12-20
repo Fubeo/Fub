@@ -1,14 +1,17 @@
 // Riquadro del filtro di colonna (`.of-pop.of-form.xl-filter`, Piano 7 T48),
 // portato da `xlFilterPop` (`PLAN-ui/src/xlsx-ops.js` 189–210).
 // Applica i clic con debounce di 250 ms in un solo `data.filterBy`, senza mai
-// scrivere testo del file dentro `innerHTML` o `data-v`.
+// scrivere testo del file dentro `innerHTML` o `data-v`. Vale col vassoio e
+// col nastro: lo apre `core/grid-mount.ts` quando la griglia lo chiede.
 
-import { Lifetime } from "../../../ui/lifetime";
+import { ensureOfficeIcons, officeIcon, officePop, officePopOff } from "../../../kit/office-bar";
+import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import type { GridEngine } from "../engine";
+import type { ColumnFilterRequest } from "../engine-filtro";
 import type { FilterColumnDetail } from "../filtro";
 import { filterPopText } from "./pop-filtro-strings";
 
-export interface FilterPopoverOptions {
-  readonly doc: Document;
+export interface FilterFormOptions {
   readonly column: string;
   readonly detail: FilterColumnDetail;
   readonly hasCriterion: boolean;
@@ -22,15 +25,18 @@ export interface FilterPopoverOptions {
     readonly blanks?: boolean;
     readonly clear?: boolean;
   }) => void;
-  readonly onClose: () => void;
+  /// Chiede di chiudere il riquadro («Fatto», un ordine scelto, Invio).
+  readonly close: () => void;
 }
 
-export interface FilterPopoverHandle {
-  readonly element: HTMLDivElement;
-  readonly focusInput: () => void;
-  readonly flush: () => void;
-  readonly close: () => void;
-  readonly dispose: () => void;
+export interface FilterFormHandle {
+  /// Il riquadro si è chiuso: manda ciò che aspettava e stacca gli ascoltatori.
+  readonly finish: () => void;
+}
+
+/// Il titolo del riquadro, e il suo nome accessibile.
+export function filterTitle(column: string, header: string): string {
+  return filterPopText("filterTitle", { col: header || filterPopText("columnFallback", { col: column }) });
 }
 
 interface ValueEntry {
@@ -45,12 +51,13 @@ interface ValueEntry {
 const DEFAULT_DEBOUNCE_MS = 250;
 const DEFAULT_CHUNK_SIZE = 400;
 
-export function createFilterPopover(opts: FilterPopoverOptions): FilterPopoverHandle {
-  const { doc, column, detail } = opts;
+export function fillFilterForm(root: HTMLElement, opts: FilterFormOptions): FilterFormHandle {
+  const { column, detail } = opts;
+  const doc = root.ownerDocument;
   const readOnly = Boolean(opts.readOnly);
   const debounceMs = opts.debounceMs ?? DEFAULT_DEBOUNCE_MS;
   const chunkSize = opts.chunkSize ?? DEFAULT_CHUNK_SIZE;
-  const life = new Lifetime();
+  const life = openLifetime();
 
   const entries: ValueEntry[] = detail.values.map((v) => ({
     kind: "value",
@@ -79,12 +86,6 @@ export function createFilterPopover(opts: FilterPopoverOptions): FilterPopoverHa
   let currentFilter = "";
   const buttonToEntry = new WeakMap<HTMLButtonElement, ValueEntry>();
 
-  const root = doc.createElement("div");
-  root.className = "of-pop of-form xl-filter";
-  root.setAttribute("role", "dialog");
-  const colName = detail.header || filterPopText("columnFallback", { col: column });
-  root.setAttribute("aria-label", filterPopText("filterTitle", { col: colName }));
-
   const makeSortBtn = (dir: "asc" | "desc"): HTMLButtonElement => {
     const btn = doc.createElement("button");
     btn.type = "button";
@@ -96,6 +97,9 @@ export function createFilterPopover(opts: FilterPopoverOptions): FilterPopoverHa
       dir === "asc"
         ? filterPopText(detail.numeric ? "sortAscNum" : "sortAscText")
         : filterPopText(detail.numeric ? "sortDescNum" : "sortDescText");
+    // `ic('sort-az')` del simulatore, a 16 px.
+    const icon = officeIcon(dir === "asc" ? "sort-az" : "sort-za", 16);
+    if (icon) btn.append(icon);
     btn.append(span);
     if (readOnly) {
       btn.disabled = true;
@@ -277,22 +281,11 @@ export function createFilterPopover(opts: FilterPopoverOptions): FilterPopoverHa
     sendFilterCommand();
   };
 
-  const close = () => {
+  const finish = () => {
     if (closed) return;
     flush();
     closed = true;
     clearChunkTimer();
-    life.close();
-    opts.onClose();
-  };
-
-  const dispose = () => {
-    if (pendingTimer !== null) {
-      clearTimeout(pendingTimer);
-      pendingTimer = null;
-    }
-    clearChunkTimer();
-    closed = true;
     life.close();
   };
 
@@ -302,18 +295,14 @@ export function createFilterPopover(opts: FilterPopoverOptions): FilterPopoverHa
 
     if (target.dataset.x === "az" || target.dataset.x === "za") {
       if (readOnly) return;
-      const dir = target.dataset.x === "az" ? "asc" : "desc";
-      dirty = false;
-      if (pendingTimer !== null) {
-        clearTimeout(pendingTimer);
-        pendingTimer = null;
-      }
-      opts.onSort(column, dir);
-      close();
+      // I valori appena scelti valgono anche se si ordina subito dopo.
+      flush();
+      opts.onSort(column, target.dataset.x === "az" ? "asc" : "desc");
+      opts.close();
       return;
     }
     if (target.dataset.x === "ok") {
-      close();
+      opts.close();
       return;
     }
     if (target.dataset.x === "clear") {
@@ -352,14 +341,9 @@ export function createFilterPopover(opts: FilterPopoverOptions): FilterPopoverHa
   });
 
   life.listen(root, "keydown", (ev) => {
-    if (ev.key === "Escape") {
-      ev.preventDefault();
-      close();
-      return;
-    }
     if (ev.key === "Enter" && ev.target === searchInput) {
       ev.preventDefault();
-      close();
+      opts.close();
       return;
     }
     if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -378,11 +362,48 @@ export function createFilterPopover(opts: FilterPopoverOptions): FilterPopoverHa
 
   renderVisibleList();
 
-  return {
-    element: root,
-    focusInput: () => searchInput.focus(),
-    flush,
-    close,
-    dispose,
-  };
+  return { finish };
+}
+
+/// Apre il riquadro della colonna che la griglia chiede, con i valori letti
+/// adesso. Se la lettura non arriva, o la griglia si è chiusa, non apre niente.
+export async function openColumnFilter(engine: GridEngine, request: ColumnFilterRequest, lifetime: Lifetime): Promise<void> {
+  const { column, at } = request;
+  ensureOfficeIcons();
+  const read = await engine.readColumnFilter(column);
+  if (!read || lifetime.closed) {
+    engine.columnFilterClosed(column);
+    return;
+  }
+  const { detail, filtered } = read;
+  let form: FilterFormHandle | null = null;
+  const opened = officePop(engine.ribbonHost(), (el) => {
+    form = fillFilterForm(el, {
+      column,
+      detail,
+      hasCriterion: filtered,
+      readOnly: !engine.writable(),
+      onSort: (_column, direction) => {
+        engine.command(direction === "asc" ? "data.sortAscending" : "data.sortDescending", JSON.stringify({ column }));
+      },
+      onFilterBy: ({ column: target, clear, values, blanks }) =>
+        engine.filterColumn(target, clear ? { clear: true } : { values: values ?? [], blanks: blanks === true }),
+      close: () => officePopOff(),
+    });
+  }, {
+    cls: "of-form xl-filter",
+    label: filterTitle(column, detail.header),
+    at,
+    focus: "input",
+    lifetime,
+    done: (hadFocus) => {
+      form?.finish();
+      engine.columnFilterClosed(column);
+      // Il fuoco era nel riquadro e se n'è andato con lui: torna al foglio.
+      // Se è già andato altrove (un clic fuori, un altro campo, anche la
+      // pagina stessa) resta lì.
+      if (!lifetime.closed && hadFocus) engine.focus();
+    },
+  });
+  if (!opened) engine.columnFilterClosed(column);
 }

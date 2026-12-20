@@ -441,8 +441,11 @@ async function inspectSemantics(page) {
 
       const attr = (key) => el.getAttribute(key);
       const validBoolean = (key) => attr(key) === "true" || attr(key) === "false";
+      // ARIA ammette «mixed» solo sulla casella (la «Seleziona tutto» di un
+      // elenco scelto a metà), non sul pulsante radio né sull'interruttore.
+      const validChecked = () => validBoolean("aria-checked") || (role === "checkbox" && attr("aria-checked") === "mixed");
       if (["checkbox", "radio", "switch"].includes(role) &&
-          !["INPUT"].includes(el.tagName) && !validBoolean("aria-checked")) {
+          !["INPUT"].includes(el.tagName) && !validChecked()) {
         issues.push({
           source: "browser",
           rule: "aria-value",
@@ -975,9 +978,9 @@ async function inspectKeyboard(page) {
           const el = document.activeElement;
           (el?.closest('[role="application"]') ?? (el?.matches("textarea.dx-ime") ? el : null))?.setAttribute("data-a11y-uscita", "");
         });
-        // Un gesto in corso sulla pagina (il lazo, un oggetto in mano) prende il primo Esc, come i
-        // pannelli qui sopra: è il secondo a concedere l'uscita.
-        if (actual.textExit && (await page.locator(".dx[data-drag]").count()) > 0) await page.keyboard.press("Escape");
+        // Un gesto in corso sulla pagina (il lazo, un oggetto in mano) o l'intestazione aperta prendono il
+        // primo Esc, come i pannelli qui sopra: è il secondo a concedere l'uscita.
+        if (actual.textExit && (await page.locator(".dx[data-drag], .dx-hf[data-on]").count()) > 0) await page.keyboard.press("Escape");
         await page.keyboard.press(actual.textExit ? "Escape" : "End");
         await page.keyboard.press("Tab");
         candidates = await refreshProbes();

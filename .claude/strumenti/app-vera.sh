@@ -39,7 +39,7 @@ d=$FUB_LOG/app-vera-$k; rm -rf "$d"; mkdir -p "$d"
 # serve ai rami che non lo hanno ancora.
 git -C "$FUB_REPO" show origin/main:apps/client/bench/webview/giro.mjs > "$d/giro.mjs" 2>/dev/null ||
   command cat "$(dirname "$(readlink -f "$0")")/../../apps/client/bench/webview/giro.mjs" > "$d/giro.mjs" 2>/dev/null
-[ -s "$d/giro.mjs" ] && scp -q "$d/giro.mjs" "$FUB_CLUSTER:/tmp/fub-giro.mjs"
+[ -s "$d/giro.mjs" ] && al_cluster "$d/giro.mjs" /tmp/fub-giro.mjs
 s=$d/remoto.sh
 {
   printf '%s\n' "${FUB_CLUSTER_ENV:-}"
@@ -105,7 +105,7 @@ pr=$(cd "$FUB_REPO" && gh pr list --head "$b" --json number -q '.[0].number' 2>/
   out=$("$FUB_DIR/cl.sh" "app-vera-$k" "$s" 60); rc=$?
   echo "$out" > "$d/esito.txt"
   conf=$(sed -n 's/^CARTELLA //p' <<<"$out")
-  [ -n "$conf" ] && scp -q "$FUB_CLUSTER:$conf/*" "$d/" 2>/dev/null
+  [ -n "$conf" ] && dal_cluster "$conf/*" "$d/" 2>/dev/null
   cambi=$(grep -c '^GIRO .*: ' <<<"$out")
   peggio=$(grep -c '^NUMERI PEGGIORA' <<<"$out")
   if [ $rc != 0 ] || ! grep -q '^CARTELLA' <<<"$out"; then

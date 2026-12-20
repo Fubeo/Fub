@@ -126,6 +126,42 @@ function cellSide(command: GridCommandRequest["command"]): unknown {
   };
 }
 
+const FILTER_STATE = "fub.filterState";
+const LETTERS = "ABCDEF";
+
+/// `fub.filterState`: col vassoio (`?foglio=vassoio`, la scena
+/// `foglio-filtro`) un filtro su A1:F6 con la colonna B filtrata e due suoi
+/// valori nascosti; senza, nessun filtro.
+function filterState(command: GridCommandRequest["command"]): unknown {
+  if (!TRAY_ANSWER) return { range: null, active: [], rows: null };
+  const base = { range: "A1:F6", active: ["B"], rows: { shown: 3, total: 5 } };
+  const { column } = JSON.parse(command.params || "{}") as { column?: string };
+  const index = column ? LETTERS.indexOf(column) : -1;
+  if (index < 0) return base;
+  const counts = new Map<string, number>();
+  let blanks = 0;
+  let numeric = true;
+  for (let row = 1; row <= 5; row += 1) {
+    const cell = at(row, index);
+    if (!cell || cell.display === "") {
+      blanks += 1;
+      continue;
+    }
+    if (cell.value.kind !== "number") numeric = false;
+    counts.set(cell.display, (counts.get(cell.display) ?? 0) + 1);
+  }
+  const hidden = column === "B" ? new Set([...counts.keys()].slice(-2)) : new Set<string>();
+  return {
+    ...base,
+    column: {
+      header: at(0, index)?.display ?? "",
+      numeric: numeric && counts.size > 0,
+      values: [...counts].map(([text, count]) => ({ text, shown: !hidden.has(text), count })),
+      ...(blanks > 0 ? { blanks: { shown: true, count: blanks } } : {}),
+    },
+  };
+}
+
 function answer(request: GridCommandRequest): unknown {
   switch (request.command.id) {
     case "formulas.functions": {
@@ -152,6 +188,8 @@ function answer(request: GridCommandRequest): unknown {
       return cellSide(request.command);
     case "fub.comments":
       return { comments: [COMMENT] };
+    case FILTER_STATE:
+      return filterState(request.command);
     default:
       return {
         sheets: BENCH_SESSION.sheets.map((s) => s.name),
@@ -173,6 +211,10 @@ export function withSideReads(
 ): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
   return async (surface, instance, request) => {
     if (TRAY_ANSWER && TRAY_READS.has(request.command.id)) return reply(request);
+    // Lo stato del filtro si serve sempre: chiesto all'apertura di ogni
+    // cartella, non deve prendere l'esito che la scena tiene per il suo
+    // comando.
+    if (request.command.id === FILTER_STATE) return reply(request);
     const tabs = WORKBOOK === "1" && request.command.id === SHEET_TABS;
     if (!tabs && !SIDE_READS.has(request.command.id)) return behind(surface, instance, request);
     // Fuori da `?riquadri=si` le letture dei riquadri non prendono un esito
