@@ -16,7 +16,7 @@ import type { DocObject, DocWorkerPort, DocWorkerReply } from "../engine/protoco
 import { DocEngine } from "../engine/shared";
 import { asDocxExports, createDocWorkerCore } from "../engine/worker-core";
 import { createDocFontRegistry, type FontFaceLike } from "../fonts/faces";
-import { createFakeCanvas } from "../paint/fake-canvas";
+import { createFakeCanvas, fakePath } from "../paint/fake-canvas";
 import { mountDocumentiSurface } from "../surface";
 import { mount as mountInput } from "../input";
 import { mount as mountObjects } from ".";
@@ -170,6 +170,7 @@ describe("gli oggetti col motore vero (T26)", () => {
     const surface = mountDocumentiSurface(RICH_PROFILE, { paneId: "pane:1", documentId: "Prova.docx", parent }, {
       sessions,
       paintContext: () => createFakeCanvas().ctx,
+      paintPath: fakePath,
       frame,
       observeSize: () => () => {},
       parts: [
