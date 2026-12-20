@@ -1,6 +1,7 @@
 // Ciò che i riquadri del vassoio del foglio (`pop-*.ts`) hanno in comune: il
 // ritorno del fuoco alla griglia (`xlBack` del simulatore), lo stato di un
 // comando letto dal motore, il comando dato come lo dà una voce del vassoio.
+import { officePopNow, officePopOff } from "../../../kit/office-bar";
 import { commandUnavailable } from "../palette/commands";
 import type { TrayContext } from "./sezioni";
 
@@ -10,6 +11,33 @@ import type { TrayContext } from "./sezioni";
  * quando la risposta arriva.
  */
 export type TrayPop = (ctx: TrayContext, anchor: HTMLElement) => HTMLElement | null | Promise<HTMLElement | null>;
+
+/** Dove si lavora: il foglio e la cella attiva. */
+const where = (ctx: TrayContext): string => {
+  const { row, column } = ctx.engine.selection().focus;
+  return `${ctx.engine.activeSheetId?.() ?? ""}!${row},${column}`;
+};
+
+/** Il riquadro aperto da ogni vassoio, con la cella di quando si è aperto. */
+const watched = new WeakMap<TrayContext, { readonly el: HTMLElement; readonly at: string }>();
+
+/** Apre un riquadro, da una voce della barra o del menu, anche dopo una lettura dal motore. */
+export function openTrayPop(ctx: TrayContext, fn: TrayPop, anchor: HTMLElement): void {
+  const at = where(ctx);
+  void Promise.resolve(fn(ctx, anchor)).then((el) => {
+    if (el && !ctx.life.closed) watched.set(ctx, { el, at });
+  });
+}
+
+/** Il riquadro parla della cella di prima: cambiata la cella, si chiude. */
+export function closeStalePop(ctx: TrayContext): void {
+  const now = watched.get(ctx);
+  if (!now) return;
+  const open = officePopNow() === now.el;
+  if (open && where(ctx) === now.at) return;
+  if (open) officePopOff();
+  watched.delete(ctx);
+}
 
 /** Il fuoco torna alla griglia; non più dopo la fine del vassoio. */
 export const toGrid =

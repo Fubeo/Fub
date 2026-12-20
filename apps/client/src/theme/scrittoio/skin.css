@@ -14264,7 +14264,7 @@ button.cm-fub-page-icon:focus-visible {
   height: 28px;
 }
 
-.of-bar .of-b {
+:is(.of-bar, .of-mini) .of-b {
   padding: 0 6px;
 }
 
@@ -14283,7 +14283,7 @@ button.cm-fub-page-icon:focus-visible {
   opacity: 0.7;
 }
 
-.of-bar .of-b[aria-pressed="true"] {
+:is(.of-bar, .of-mini) .of-b[aria-pressed="true"] {
   background: var(--accent-wash);
   color: var(--accent);
 }
@@ -14292,16 +14292,16 @@ button.cm-fub-page-icon:focus-visible {
   color: var(--accent);
 }
 
-.of-bar .of-b[data-off] {
+:is(.of-bar, .of-mini) .of-b[data-off] {
   opacity: 0.36;
 }
 
-.of-bar .of-b[data-off]:hover {
+:is(.of-bar, .of-mini) .of-b[data-off]:hover {
   background: none;
   color: var(--muted);
 }
 
-.of-bar .of-b[data-off]:active {
+:is(.of-bar, .of-mini) .of-b[data-off]:active {
   transform: none;
 }
 
@@ -14352,7 +14352,7 @@ button.cm-fub-page-icon:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.of-bar .of-f {
+:is(.of-bar, .of-mini) .of-f {
   width: var(--w);
   padding: 0 5px 0 9px;
   justify-content: space-between;
@@ -14362,11 +14362,11 @@ button.cm-fub-page-icon:focus-visible {
   font-size: 13px;
 }
 
-.of-bar .of-f:hover {
+:is(.of-bar, .of-mini) .of-f:hover {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
-.of-bar .of-f[aria-expanded="true"] {
+:is(.of-bar, .of-mini) .of-f[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1.5px var(--accent);
   background: var(--sheet);
 }
@@ -14380,7 +14380,7 @@ button.cm-fub-page-icon:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.of-bar .of-f > svg {
+:is(.of-bar, .of-mini) .of-f > svg {
   color: var(--muted);
   flex: none;
 }
@@ -34677,6 +34677,12 @@ h6.ui-heading {
    non la fa ripartire da trasparente. */
 .context-strip .mini-bar {
   animation: none;
+}
+/* La mini-barra del foglio (`editors/grid/vassoio/mini.ts`) è la `.of-mini`
+   del documento, che sul foglio di carta si posa da sé: qui il posto lo dà la
+   striscia. */
+.context-strip-mini > [role="toolbar"] {
+  position: static;
 }
 /* `popin` del prototipo (righe 471, 547): scende di 4 px dall'alto e cresce
    da 0,98, in 120 ms. */
