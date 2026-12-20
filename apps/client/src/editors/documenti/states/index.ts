@@ -1,11 +1,14 @@
 // La parte «states» del documento nuovo (Piano 7 T25): l'apertura che dura, il
 // file che non si apre, le fasce di sola lettura e delle parti conservate, la
-// copia `.docx`. Ciò che il file è lo dice `ctx.file`: qui lo si mostra.
+// copia `.docx`; l'intestazione e il piè di pagina in modifica, i margini che
+// si mostrano quando la carta cambia. Ciò che il file è lo dice `ctx.file`: qui lo si mostra.
 import { errorText } from "../../../host/errors";
 import { notify as showNotice, type NoticeMessage, type Tone } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
 import { mountBands } from "./bands";
 import { mountBroken } from "./broken";
+import { mountGuides } from "./guides";
+import { mountHeaderFooter } from "./header-footer";
 import { mountLoading } from "./loading";
 import { CopyNameError, saveCopy, type CreateCopy } from "./save-copy";
 import { docStateText } from "./strings";
@@ -37,7 +40,7 @@ export function mount(ctx: DxPartContext, options: StatesOptions): Disposer {
     // La copia c'è: se la scheda non si apre lo dice chi la apre.
     await Promise.resolve(options.openCopy?.(saved)).catch((error: unknown) => notify(errorText(error), "guasto"));
   };
-  const parts = [mountLoading(ctx), mountBroken(ctx), mountBands(ctx, { saveCopy: copy, dismissed: options.dismissed ?? new Set() })];
+  const parts = [mountLoading(ctx), mountBroken(ctx), mountBands(ctx, { saveCopy: copy, dismissed: options.dismissed ?? new Set() }), mountHeaderFooter(ctx), mountGuides(ctx)];
   return () => {
     for (const off of parts.reverse()) off();
   };

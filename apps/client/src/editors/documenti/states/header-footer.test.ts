@@ -1,0 +1,205 @@
+// @vitest-environment happy-dom
+// L'intestazione e il piè di pagina in modifica e i margini che si mostrano (T25), sopra un motore finto
+// che tiene solo la selezione. La superficie vera e il motore hanno le loro prove.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPartContext, type DxPartContext } from "../context";
+import type { DocPageSize, DocPos, DocSelection, DocStory } from "../engine/protocol";
+import { GUIDES_MS, mountGuides } from "./guides";
+import { mountHeaderFooter } from "./header-footer";
+
+const page = (over: Partial<DocPageSize> = {}): DocPageSize => ({
+  widthPt: 595, heightPt: 842, section: 0, margins: [72, 72, 72, 72], body: [72, 770],
+  header: { story: 4, y: [36, 50] }, footer: { story: null, y: [792, 806] }, ...over,
+});
+const caretIn = (story: DocStory): DocSelection => ({ anchor: { story, path: [0], off: 0 }, focus: { story, path: [0], off: 0 } });
+
+function rig(pages: DocPageSize[] = [page()], readonly = false) {
+  const make = (name: string): HTMLElement => Object.assign(document.createElement("div"), { className: name });
+  const root = make("dx");
+  const stage = make("dx-stage");
+  const content = make("dx-over");
+  const layer = make("dx-hfz");
+  const ime = document.createElement("textarea");
+  content.append(layer);
+  stage.append(content, ime);
+  root.append(stage);
+  document.body.append(root);
+  Object.defineProperty(root, "clientHeight", { get: () => 900 });
+  const listeners = new Set<() => void>();
+  const now = { pages, selection: caretIn("body"), status: "open" };
+  const tell = (): void => {
+    for (const listener of [...listeners]) listener();
+  };
+  const cmd = vi.fn(async (command: string, params?: unknown) => {
+    if (command === "insert.editHeader") now.selection = caretIn({ part: 4 });
+    if (command === "insert.editFooter") {
+      now.pages = now.pages.map((size) => ({ ...size, footer: { ...size.footer, story: 5 } }));
+      now.selection = caretIn({ part: 5 });
+    }
+    if (command === "insert.closeHeader") now.selection = caretIn("body");
+    if (command === "caret.set") now.selection = caretIn((params as { pos: DocPos }).pos.story);
+    tell();
+  });
+  const hit = vi.fn(async () => now.selection.focus);
+  const setWriting = vi.fn();
+  const handle = createPartContext({
+    doc: { cmd, hit },
+    file: { status: () => now.status },
+    pane: {
+      selection: () => now.selection,
+      view: () => ({ u: 1, tops: now.pages.map((_, i) => i * 856), widths: now.pages.map(() => 595), heights: now.pages.map(() => 842), pages: now.pages }),
+      scroller: root,
+      subscribe(listener: () => void) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    },
+    painter: { setWriting },
+    layers: { root, stage, content, ime },
+    shell: {},
+    initial: { mode: "pagina", look: null, readonly, broken: false, tab: null, hf: false, tool: null, dock: null, zoom: 1, ink: "light", selectedObject: null },
+    dev: true,
+  } as unknown as Parameters<typeof createPartContext>[0]);
+  const ctx: DxPartContext = handle.context;
+  let t = 0;
+  const down = (y: number, init: PointerEventInit = {}): boolean => {
+    const event = new PointerEvent("pointerdown", { clientX: 200, clientY: y, button: 0, ...init });
+    Object.defineProperty(event, "timeStamp", { value: (t += 100) });
+    return ctx.pointer.dispatch(event);
+  };
+  return { ctx, root, stage, layer, cmd, hit, setWriting, now, tell, down, close: () => handle.close(), commands: () => cmd.mock.calls.map((call) => call[0]) };
+}
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => setTimeout(run, 0));
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
+
+describe("l'intestazione e il piè di pagina (T25)", () => {
+  it("passandoci sopra si vede la cornice col suo nome, e nel testo no", () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    fx.stage.dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 40 }));
+    vi.runAllTimers();
+    expect(fx.layer.textContent).toBe("Intestazione · doppio clic per modificare");
+    expect(fx.layer.querySelector<HTMLElement>(".dx-hf")!.dataset).toMatchObject({ k: "hdr" });
+    expect(fx.layer.querySelector(".dx-hf")!.getAttribute("style")!.replace(/\s/g, "")).toMatch(/^--x:64.00;--y:32.00;--w:467.00;--h:22.00;?$/);
+    fx.stage.dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 400 }));
+    vi.runAllTimers();
+    expect(fx.layer.childElementCount).toBe(0);
+  });
+
+  it("un doppio clic ci porta a scrivere, sulla pagina del clic, e prende la parola", async () => {
+    const fx = rig([page(), page({ section: 1 })]);
+    mountHeaderFooter(fx.ctx);
+    expect(fx.down(856 + 40)).toBe(false);
+    expect(fx.down(856 + 40)).toBe(true);
+    await settle();
+    expect(fx.cmd.mock.calls.map((call) => [call[0], (call as unknown[])[2]])).toEqual([
+      ["insert.editHeader", { page: 1 }], ["caret.set", { page: 1 }], ["select.word", { page: 1 }],
+    ]);
+    expect(fx.hit).toHaveBeenCalledWith(1, 200, 40, true);
+    expect(fx.ctx.state.get().hf).toBe(true);
+    expect(fx.setWriting).toHaveBeenLastCalledWith("header");
+    expect([...fx.layer.querySelectorAll(".dx-hf[data-on]")].map((el) => el.textContent)).toEqual([
+      "Intestazione · sezione 1", "Piè di pagina · sezione 1", "Intestazione · sezione 2", "Piè di pagina · sezione 2",
+    ]);
+  });
+
+  it("un clic fuori torna al testo e lascia il clic a chi mette il cursore; Esc anche", async () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    for (const leave of [
+      () => expect(fx.down(400)).toBe(false),
+      () => expect(fx.ctx.keys.dispatch(new KeyboardEvent("keydown", { key: "Escape" }))).toBe(true),
+    ]) {
+      fx.now.selection = caretIn({ part: 4 });
+      fx.tell();
+      expect(fx.ctx.state.get().hf).toBe(true);
+      leave();
+      await settle();
+      expect(fx.ctx.state.get().hf).toBe(false);
+      expect(fx.commands().pop()).toBe("insert.closeHeader");
+    }
+    expect(fx.setWriting).toHaveBeenLastCalledWith("body");
+    expect(fx.ctx.keys.depth()).toBe(0);
+    expect(fx.layer.childElementCount).toBe(0);
+  });
+
+  it("mentre si scrive, un clic sull'altra parte che manca la comincia; su quella che c'è resta al testo", async () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    fx.now.selection = caretIn({ part: 4 });
+    fx.tell();
+    expect(fx.down(40)).toBe(false);
+    expect(fx.down(800)).toBe(true);
+    await settle();
+    expect(fx.commands()).toEqual(["insert.editFooter", "caret.set"]);
+  });
+
+  it("il modo segue la selezione, ma una nota non è un'intestazione", () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    fx.now.selection = caretIn({ part: 9 });
+    fx.tell();
+    expect(fx.ctx.state.get().hf).toBe(false);
+    fx.now.selection = caretIn({ part: 4 });
+    fx.tell();
+    expect(fx.ctx.state.get().hf).toBe(true);
+    fx.now.selection = caretIn("body");
+    fx.tell();
+    expect(fx.ctx.state.get().hf).toBe(false);
+    expect(fx.cmd).not.toHaveBeenCalled();
+  });
+
+  it("in sola lettura non si apre e non si vede", () => {
+    const fx = rig([page()], true);
+    mountHeaderFooter(fx.ctx);
+    fx.stage.dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 40 }));
+    vi.runAllTimers();
+    expect(fx.layer.childElementCount).toBe(0);
+    expect([fx.down(40), fx.down(40)]).toEqual([false, false]);
+    expect(fx.cmd).not.toHaveBeenCalled();
+  });
+});
+
+describe("i margini che si mostrano (T25)", () => {
+  it("quando cambiano, per un secondo e mezzo; non all'apertura, né per un testo più lungo", () => {
+    const fx = rig();
+    const off = mountGuides(fx.ctx);
+    fx.now.status = "opening";
+    fx.tell();
+    fx.now.status = "open";
+    fx.now.pages = [page(), page()];
+    fx.tell();
+    expect(fx.root.dataset.guides).toBeUndefined();
+    fx.now.pages = [page({ margins: [36, 36, 36, 36] })];
+    fx.tell();
+    expect(fx.root.dataset.guides).toBe("");
+    vi.advanceTimersByTime(GUIDES_MS);
+    expect(fx.root.dataset.guides).toBeUndefined();
+    fx.now.pages = [page({ widthPt: 842, heightPt: 595 })];
+    fx.tell();
+    off();
+    expect(fx.root.dataset.guides).toBeUndefined();
+  });
+
+  it("in Scrittura restano nascosti", () => {
+    const fx = rig();
+    mountGuides(fx.ctx);
+    fx.tell();
+    fx.ctx.state.set({ mode: "scrittura" });
+    fx.now.pages = [page({ margins: [36, 36, 36, 36] })];
+    fx.tell();
+    expect(fx.root.dataset.guides).toBeUndefined();
+  });
+});

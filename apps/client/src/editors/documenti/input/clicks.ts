@@ -2,25 +2,11 @@
 // cursore, due prendono la parola, tre il paragrafo, il Maiuscolo estende; trascinando si sceglie, a
 // parole o paragrafi interi se si è cominciato con un doppio o triplo clic, e vicino ai bordi la carta
 // scorre. Il dito resta fuori: il telefono avrà la sua forma (desktop soltanto, per ora).
-import { DX_ATTR } from "../attrs";
-import { POINTER_PRIORITY, type Disposer, type DxPartContext } from "../context";
+import { DX_ATTR, type DxCursor } from "../attrs";
+import { POINTER_PRIORITY, type Disposer, type DxCommandExtra, type DxPartContext } from "../context";
 import type { DocPos } from "../engine/protocol";
-import { pointAt, type PagePoint } from "../geometry";
-import { contains } from "./selection";
-
-interface Click {
-  readonly t: number;
-  readonly x: number;
-  readonly y: number;
-  readonly b: number;
-  readonly n: number;
-}
-
-/** I clic ravvicinati: `pointerdown` ha sempre `detail` 0, quindi si contano qui (500 ms, 5 px, stesso tasto). */
-export function countClick(last: Click | null, e: { timeStamp: number; clientX: number; clientY: number; button: number }): Click {
-  const near = last !== null && e.timeStamp - last.t < 500 && e.button === last.b && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5;
-  return { t: e.timeStamp, x: e.clientX, y: e.clientY, b: e.button, n: near ? last.n + 1 : 1 };
-}
+import { countClick, headerZoneAt, pointAt, type Click, type PagePoint } from "../geometry";
+import { contains, sameStory } from "./selection";
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
@@ -29,16 +15,22 @@ export function mountClicks(ctx: DxPartContext): Disposer {
   const scroller = ctx.pane.scroller;
   let click: Click | null = null;
   let stopDrag: (() => void) | null = null;
+  // Ogni pressione chiude i passi di quella prima, anche quelli ancora in volo.
+  let press = 0;
 
   const point = (e: { clientX: number; clientY: number }): PagePoint => {
     const view = ctx.pane.view();
     const r = stage.getBoundingClientRect();
     return pointAt(view, (e.clientX - r.left) / view.u, (e.clientY - r.top) / view.u);
   };
-  const hit = (e: { clientX: number; clientY: number }): Promise<DocPos | null> => {
+  /** Il posto sotto il puntatore, in ciò che si scrive: il testo, o l'intestazione e il piè di pagina di quella pagina. */
+  const hit = async (e: { clientX: number; clientY: number }): Promise<{ readonly pos: DocPos; readonly page?: number } | null> => {
     const p = point(e);
-    return ctx.doc.hit(p.page, p.x, p.y);
+    const header = ctx.state.get().hf;
+    const pos = await ctx.doc.hit(p.page, p.x, p.y, header);
+    return pos && (header ? { pos, page: p.page } : { pos });
   };
+  const at = (page: number | undefined): DxCommandExtra | undefined => (page === undefined ? undefined : { page });
   const focus = (): void => ctx.layers.ime.focus({ preventScroll: true });
   const warn = (error: unknown): void => console.warn("documenti: la scelta col puntatore non è riuscita", error);
 
@@ -48,6 +40,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
    * e con un'unità partono dalla parola o dal paragrafo che ha preso.
    */
   const drag = (e: PointerEvent, unit: "word" | "paragraph" | null, first: Promise<{ readonly start: DocPos; readonly end: DocPos } | null>): void => {
+    const mine = press;
     let last = e;
     let moved = false;
     let raf = 0;
@@ -58,7 +51,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     const step = (): void => {
       raf = 0;
       // Un passo alla volta: un passo che arriva mentre l'altro è in volo si rifà alla fine, con l'ultimo punto.
-      if (from === undefined || from === null) return;
+      if (from === undefined || from === null || mine !== press) return;
       if (busy) {
         again = true;
         return;
@@ -66,9 +59,11 @@ export function mountClicks(ctx: DxPartContext): Disposer {
       busy = true;
       const range = from;
       void hit(last)
-        .then((pos) => {
-          if (!pos) return;
-          return unit ? ctx.doc.cmd("select.dragUnit", { unit, start: range.start, end: range.end, pos }) : ctx.doc.cmd("caret.set", { pos, extend: true });
+        .then((found) => {
+          // Una scelta non passa dall'intestazione al piè di pagina, né al testo.
+          if (!found || !sameStory(found.pos.story, range.start.story)) return;
+          const { pos, page } = found;
+          return unit ? ctx.doc.cmd("select.dragUnit", { unit, start: range.start, end: range.end, pos }, at(page)) : ctx.doc.cmd("caret.set", { pos, extend: true }, at(page));
         })
         .catch(warn)
         .finally(() => {
@@ -81,7 +76,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     };
     void first.then(
       (range) => {
-        if (!stopDrag) return;
+        if (mine !== press) return;
         from = range;
         if (moved) step();
       },
@@ -105,12 +100,18 @@ export function mountClicks(ctx: DxPartContext): Disposer {
       moved = true;
       if (!raf) raf = requestAnimationFrame(step);
     };
-    const up = (): void => stopDrag?.();
+    const up = (): void => {
+      // L'ultimo tratto aspettava il fotogramma: rilasciando in fretta si perdeva.
+      const pending = raf !== 0;
+      stopDrag?.();
+      if (pending) step();
+    };
+    const cancel = (): void => stopDrag?.();
     stopDrag = () => {
       stopDrag = null;
       stage.removeEventListener("pointermove", move);
       stage.removeEventListener("pointerup", up);
-      stage.removeEventListener("pointercancel", up);
+      stage.removeEventListener("pointercancel", cancel);
       cancelAnimationFrame(raf);
       cancelAnimationFrame(auto);
       if (stage.hasPointerCapture?.(e.pointerId)) stage.releasePointerCapture(e.pointerId);
@@ -118,20 +119,21 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     stage.setPointerCapture?.(e.pointerId);
     stage.addEventListener("pointermove", move);
     stage.addEventListener("pointerup", up);
-    stage.addEventListener("pointercancel", up);
+    stage.addEventListener("pointercancel", cancel);
     auto = requestAnimationFrame(tick);
   };
 
   const down = (e: PointerEvent): boolean => {
     const s = ctx.state.get();
     if (s.tool !== null || e.pointerType === "touch") return false;
+    press += 1;
     click = countClick(click, e);
     const clicks = click.n;
     if (e.button === 2) {
       // Il menu del clic destro agisce dove si è cliccato, se non è dentro ciò che è scelto.
       focus();
       void hit(e)
-        .then((pos) => (pos && !contains(ctx.pane.selection(), pos) ? ctx.doc.cmd("caret.set", { pos }) : undefined))
+        .then((found) => (found && !contains(ctx.pane.selection(), found.pos) ? ctx.doc.cmd("caret.set", { pos: found.pos }, at(found.page)) : undefined))
         .catch(warn);
       return false;
     }
@@ -139,10 +141,11 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     focus();
     stopDrag?.();
     const unit = e.shiftKey ? null : clicks === 2 ? "word" : clicks >= 3 ? "paragraph" : null;
-    const first = hit(e).then(async (pos) => {
-      if (!pos) return null;
-      await ctx.doc.cmd("caret.set", { pos, extend: e.shiftKey });
-      if (unit) await ctx.doc.cmd(unit === "word" ? "select.word" : "select.paragraph");
+    const first = hit(e).then(async (found) => {
+      if (!found) return null;
+      const extra = at(found.page);
+      await ctx.doc.cmd("caret.set", { pos: found.pos, extend: e.shiftKey }, extra);
+      if (unit) await ctx.doc.cmd(unit === "word" ? "select.word" : "select.paragraph", undefined, extra);
       const sel = ctx.pane.selection();
       return sel ? { start: sel.anchor, end: sel.focus } : null;
     });
@@ -160,8 +163,10 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     hover = requestAnimationFrame(() => {
       hover = 0;
       if (!hoverAt) return;
-      // Per ora soltanto il testo: gli oggetti, le intestazioni e i collegamenti mettono la loro forma.
-      if (stage.dataset[DX_ATTR.cur] !== "text") stage.dataset[DX_ATTR.cur] = "text";
+      // Per ora il testo e le intestazioni: gli oggetti e i collegamenti mettono la loro forma.
+      const s = ctx.state.get();
+      const cur: DxCursor = s.mode === "pagina" && !s.readonly && !s.hf && headerZoneAt(ctx.pane.view(), point(hoverAt)) ? "default" : "text";
+      if (stage.dataset[DX_ATTR.cur] !== cur) stage.dataset[DX_ATTR.cur] = cur;
     });
   };
 
@@ -169,6 +174,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
   stage.addEventListener("pointermove", onHover);
   return () => {
     off();
+    press += 1;
     stopDrag?.();
     cancelAnimationFrame(hover);
     stage.removeEventListener("pointermove", onHover);

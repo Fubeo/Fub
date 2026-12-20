@@ -36,6 +36,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     changes: 0,
     change: false,
     selection: true,
+    blank: false,
     disabled: [],
     revision: 1,
     ...over,
@@ -53,10 +54,10 @@ function setup(initial: Partial<DxStateValue> = {}) {
       const result = command === "styles.list"
         ? [{ id: "Heading1", name: "heading 1", kind: "paragraph", quick: true }, { id: "Strong", name: "Strong", kind: "character", quick: true }]
         : null;
-      return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2 };
+      return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" };
     }),
     state: vi.fn(async (_ids: readonly string[]) => now),
-    undo: vi.fn(async () => ({ result: null, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2 })),
+    undo: vi.fn(async () => ({ result: null, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" })),
     display: vi.fn(),
     hit: vi.fn(),
     caret: vi.fn(),
@@ -89,7 +90,7 @@ function setup(initial: Partial<DxStateValue> = {}) {
     file: {} as never,
     pane,
     painter: {} as never,
-    layers: { root, content: scroller, marks: scroller, chrome: root, ime } as never,
+    layers: { root, content: scroller, marks: scroller, chrome: root, stage: scroller, ime } as never,
     shell: { requestMode: vi.fn(), requestLook: vi.fn(), showPanel: vi.fn() },
     initial: { ...INITIAL, ...initial },
     dev: true,

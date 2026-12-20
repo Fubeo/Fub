@@ -341,7 +341,7 @@ giro() {
     [ $prova = 1 ] || { touch "$S/allarmi-visti"; leggi="$leggi && : > \"\$f\""; }
     while IFS= read -r riga; do
       [ -n "$riga" ] && avviso "allarme-$(md5sum <<<"$riga" | cut -c1-12)" "PC delle prove: $riga"
-    done < <(timeout 30 ssh -o ConnectTimeout=5 -o BatchMode=yes "$FUB_CLUSTER" "$leggi" 2>/dev/null)
+    done < <(if cluster_qui; then bash -c "$leggi"; else timeout 30 ssh -o ConnectTimeout=5 -o BatchMode=yes "$FUB_CLUSTER" "$leggi"; fi 2>/dev/null)
   fi
 
   # Una PR mia che non cambierebbe più niente in main (tutto il suo contenuto
