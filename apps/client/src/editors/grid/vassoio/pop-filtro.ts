@@ -397,12 +397,13 @@ export async function openColumnFilter(engine: GridEngine, request: ColumnFilter
     at,
     focus: "input",
     lifetime,
-    done: () => {
+    done: (hadFocus) => {
       form?.finish();
       engine.columnFilterClosed(column);
-      // Il fuoco era nel riquadro: torna al foglio. Se è già andato altrove
-      // (un clic fuori, un altro campo) resta lì.
-      if (!lifetime.closed && (doc.activeElement === null || doc.activeElement === doc.body)) engine.focus();
+      // Il fuoco era nel riquadro e se n'è andato con lui: torna al foglio.
+      // Se è già andato altrove (un clic fuori, un altro campo, anche la
+      // pagina stessa) resta lì.
+      if (!lifetime.closed && hadFocus) engine.focus();
     },
   });
   if (!opened) engine.columnFilterClosed(column);
