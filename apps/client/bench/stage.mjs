@@ -73,12 +73,17 @@ const LOCALE = "it-IT";
 /// banco visivo diventa «ogni tanto rosso». Si nasconde il livello, non il
 /// tema: quello che si fotografa resta il CSS vero.
 ///
+/// Il cursore dei documenti (`.dx-caret`) lampeggia anche lui senza fine, e due
+/// scatti lo prendevano ora acceso ora spento: resta al suo posto, acceso e
+/// fermo, perché dove sta dice qualcosa della scena.
+///
 /// La scia dello strato d'avvio (`.avvio-scia`) scorre all'infinito anche col
 /// moto ridotto, dove diventa un respiro: è un `@keyframes` dello stile in
 /// linea, e le scene `avvio-*` la fotograferebbero ogni volta in un punto
 /// diverso. Si ferma dov'è a riposo; il resto dello strato resta il suo CSS.
 const QUIET = `
   .cm-cursorLayer { visibility: hidden !important; }
+  .dx-caret { animation: none !important; }
   .avvio-scia { animation: none !important; }
 `;
 
