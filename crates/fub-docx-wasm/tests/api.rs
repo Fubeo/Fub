@@ -502,6 +502,92 @@ fn state(docs: &mut Docs, handle: u32, request: Value) -> Result<Value, Failure>
         .map(|t| parse(&t))
 }
 
+/// La carta della sezione del cursore segue «Layout»: il formato, il verso e
+/// i margini che corrispondono a un gruppo, o nessuno.
+#[test]
+fn the_state_for_the_tray_says_the_page() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    let none = json!({"ids": []});
+    for (id, params) in [
+        ("layout.size", json!({"name": "A5"})),
+        ("layout.orientation", json!({"value": "landscape"})),
+        ("layout.margins", json!({"preset": "narrow"})),
+    ] {
+        cmd(&mut docs, h, json!({"id": id, "params": params})).unwrap();
+    }
+    let page = state(&mut docs, h, none.clone()).unwrap()["page"].clone();
+    assert_eq!(
+        page,
+        json!({"paper": "A5", "landscape": true, "margins": "narrow"})
+    );
+    let free = json!({"id": "layout.margins", "params": {"left": 50.0}});
+    cmd(&mut docs, h, free).unwrap();
+    let odd = json!({"id": "layout.size", "params": {"width": 300.0, "height": 400.0}});
+    cmd(&mut docs, h, odd).unwrap();
+    let page = state(&mut docs, h, none).unwrap()["page"].clone();
+    assert_eq!(
+        page,
+        json!({"paper": null, "landscape": true, "margins": null})
+    );
+}
+
+/// Quante revisioni ci sono e se il cursore è su una: sui bordi sì, una
+/// parola più in là no; accettata, sparisce dal conto, e Annulla la rimette.
+#[test]
+fn the_state_for_the_tray_says_the_changes() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    let at = |off: u32| json!({"story": "body", "path": [0], "off": off});
+    let caret = |off: u32| json!({"sel": {"anchor": at(off), "focus": at(off)}, "ids": []});
+    let clean = state(&mut docs, h, caret(0)).unwrap();
+    assert_eq!(clean["changes"], 0, "{clean}");
+    assert_eq!(clean["change"], false);
+
+    cmd(&mut docs, h, json!({"id": "review.trackChanges"})).unwrap();
+    let sel = json!({"anchor": at(2), "focus": at(2)});
+    let write = json!({"id": "text.insert", "params": {"text": "xyz"}, "sel": sel});
+    cmd(&mut docs, h, write).unwrap();
+    for (off, on) in [(0, false), (2, true), (3, true), (5, true), (6, false)] {
+        let now = state(&mut docs, h, caret(off)).unwrap();
+        assert_eq!(now["changes"], 1, "{now}");
+        assert_eq!(now["change"], on, "a {off}: {now}");
+    }
+    // Una scelta che tocca soltanto il bordo non la prende; una che ne copre
+    // una lettera sì.
+    for (to, on) in [(2, false), (3, true)] {
+        let range = json!({"sel": {"anchor": at(0), "focus": at(to)}, "ids": []});
+        assert_eq!(state(&mut docs, h, range).unwrap()["change"], on, "a {to}");
+    }
+
+    // Sul bordo il comando del motore prende proprio quella revisione.
+    let edge = json!({"anchor": at(5), "focus": at(5)});
+    cmd(&mut docs, h, json!({"id": "review.accept", "sel": edge})).unwrap();
+    assert_eq!(state(&mut docs, h, caret(3)).unwrap()["changes"], 0);
+    cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
+    assert_eq!(state(&mut docs, h, caret(3)).unwrap()["changes"], 1);
+}
+
+/// Leggere lo stato fra due battute non spezza il passo di Annulla.
+#[test]
+fn reading_the_state_does_not_split_the_undo_step() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "revisioni-testo.docx");
+    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    for text in ["a", "b", "c"] {
+        let write = json!({"id": "text.insert", "params": {"text": text}});
+        cmd(&mut docs, h, write).unwrap();
+        let now = state(&mut docs, h, json!({"ids": []})).unwrap();
+        assert!(now["changes"].as_u64().unwrap() > 0, "{now}");
+    }
+    let undone = cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
+    let off = undone["sel"]["focus"]["off"].as_u64();
+    assert_eq!(off, Some(0), "{undone}");
+}
+
 /// Lo stato per il vassoio segue i comandi: la cronologia, il grassetto
 /// della selezione del riquadro, «Registra», il paragrafo; un id fuori
 /// dall'elenco del ponte è spento; troppi id e un handle chiuso sono

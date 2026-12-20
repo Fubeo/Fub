@@ -23,6 +23,7 @@ import type {
   DocObject,
   DocObjectKind,
   DocOpenOptions,
+  DocPageState,
   DocParaState,
   DocPos,
   DocProofPara,
@@ -262,6 +263,21 @@ function paraState(value: unknown): DocParaState | null {
   };
 }
 
+/** Un nome che il ponte dà solo quando ce n'è uno. */
+function nameOrNull(value: unknown, what: string): string | null {
+  if (value !== null && typeof value !== "string") throw invalid(what);
+  return value;
+}
+
+function pageState(value: unknown): DocPageState {
+  const p = record(value, "page state");
+  return {
+    paper: nameOrNull(p.paper, "page state"),
+    landscape: flag(p.landscape, "page state"),
+    margins: nameOrNull(p.margins, "page state"),
+  };
+}
+
 function commandState(value: Record<string, unknown>): DocCommandState {
   if (!Array.isArray(value.disabled) || !value.disabled.every((id) => typeof id === "string")) {
     throw invalid("state");
@@ -273,6 +289,9 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     redo: flag(value.redo, "state"),
     track: flag(value.track, "state"),
     table: flag(value.table, "state"),
+    page: pageState(value.page),
+    changes: count(value.changes, "state"),
+    change: flag(value.change, "state"),
     selection: flag(value.selection, "state"),
     disabled: value.disabled as string[],
     revision: revision(value.revision),

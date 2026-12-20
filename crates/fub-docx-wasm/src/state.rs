@@ -3,16 +3,17 @@
 //! una chiamata sola dopo ogni comando o cambio di selezione.
 //!
 //! Il formato dei caratteri è quello di `format.state` del motore; il
-//! paragrafo, la cronologia, «Registra» e la cella si leggono qui dalla
+//! paragrafo, la cronologia, «Registra», la cella, la carta e le revisioni si leggono qui dalla
 //! sessione; le voci spente sono gli id che il motore non lascerebbe
 //! partire adesso ([`Session::why_disabled`]). Il perché del motore (in
 //! inglese, non stabile) non esce: il vassoio dice il suo, voce per voce.
 
+use serde::Deserialize;
 use serde_json::{json, Value};
 use wordcraft_doc::props::LineSpacing;
 use wordcraft_doc::section::NumFormat;
-use wordcraft_doc::Align;
-use wordcraft_engine::Session;
+use wordcraft_doc::{Align, Pos};
+use wordcraft_engine::{Selection, Session};
 
 use crate::commands;
 
@@ -57,6 +58,51 @@ fn paragraph(s: &Session) -> Value {
     })
 }
 
+/// La carta della sezione del cursore: il nome del formato (o `null` se non
+/// è uno dei soliti), il verso e il gruppo di margini che le corrisponde.
+fn page(s: &Session) -> Value {
+    let sect = wordcraft_engine::cmd::page::sect(s);
+    json!({
+        "paper": wordcraft_geom::paper_name(sect.page_w, sect.page_h),
+        "landscape": sect.landscape,
+        "margins": wordcraft_engine::cmd::page::margins_preset_at(s),
+    })
+}
+
+/// Dove comincia e dove finisce ogni revisione del corpo, come le elenca
+/// `review.changes`. Si chiama la funzione del comando e non
+/// [`Session::run`], che consumerebbe le promesse lasciate dal comando
+/// prima (il testo che sostituisce una scelta, il passo unito). Un
+/// documento senza revisioni non si percorre.
+pub(crate) fn changes(s: &mut Session) -> Vec<(Pos, Pos)> {
+    if s.doc.revisions.is_empty() {
+        return Vec::new();
+    }
+    let Some(run) = s.registry.get("review.changes").map(|spec| spec.run) else {
+        return Vec::new();
+    };
+    let Ok(Value::Array(list)) = run(s, &Value::Null) else {
+        return Vec::new();
+    };
+    let end = |change: &Value, key: &str| Pos::deserialize(&change[key]).ok();
+    list.iter()
+        .filter_map(|c| Some((end(c, "start")?, end(c, "end")?)))
+        .collect()
+}
+
+/// La selezione sta su una revisione: il cursore dentro o su un suo bordo,
+/// una scelta che ne copre almeno un pezzo.
+fn on_change(sel: &Selection, changes: &[(Pos, Pos)]) -> bool {
+    let (a, b) = sel.ordered();
+    changes.iter().any(|(start, end)| {
+        if a == b || start == end {
+            *start <= b && a <= *end
+        } else {
+            *start < b && a < *end
+        }
+    })
+}
+
 /// Annulla e Ripeti non hanno una regola `enabled` nel motore: si spengono
 /// qui quando la cronologia non ha un passo da fare.
 fn history_off(s: &Session, id: &str) -> bool {
@@ -68,9 +114,11 @@ fn history_off(s: &Session, id: &str) -> bool {
 }
 
 /// Lo stato per il vassoio: `{"format", "para", "undo", "redo", "track",
-/// "table", "selection", "disabled"}`. `ids` sono le voci da provare: un
-/// id fuori dall'elenco del ponte risulta spento.
-pub fn of(s: &Session, ids: &[String]) -> Value {
+/// "table", "page", "changes", "change", "selection", "disabled"}`. `ids` sono
+/// le voci da provare: un id fuori dall'elenco del ponte risulta spento.
+/// `changes` sono le revisioni del corpo ([`changes`]), che il documento
+/// aperto tiene da parte finché non cambia.
+pub(crate) fn of(s: &Session, ids: &[String], changes: &[(Pos, Pos)]) -> Value {
     let disabled: Vec<&str> = ids
         .iter()
         .filter(|id| !commands::allowed(id) || s.why_disabled(id).is_some() || history_off(s, id))
@@ -83,6 +131,9 @@ pub fn of(s: &Session, ids: &[String]) -> Value {
         "redo": s.can_redo(),
         "track": s.doc.settings.track_changes,
         "table": s.sel.focus.path.cell().is_some(),
+        "page": page(s),
+        "changes": changes.len(),
+        "change": on_change(&s.sel, changes),
         "selection": s.sel.anchor != s.sel.focus,
         "disabled": disabled,
     })

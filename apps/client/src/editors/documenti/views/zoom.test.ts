@@ -95,6 +95,25 @@ describe("la molla dello zoom", () => {
   });
 });
 
+describe("il numero che si legge", () => {
+  const said = (): number => fx.context.state.get().zoomShown;
+
+  it("in Pagina è la scala della carta, in Scrittura lo zoom del testo", () => {
+    expect(said()).toBeCloseTo(AUTO, 5);
+    fx.context.state.set({ mode: "scrittura" });
+    expect(said()).toBe(1);
+    fx.context.state.set({ mode: "pagina" });
+    expect(said()).toBeCloseTo(AUTO, 5);
+  });
+
+  it("in Scrittura un riquadro stretto stringe la carta, non il numero scelto", () => {
+    fx.context.state.set({ mode: "scrittura" });
+    fx.resize(300, 800);
+    expect(zoom()).toBeLessThan(0.5);
+    expect(said()).toBe(1);
+  });
+});
+
 describe("il riquadro dello zoom", () => {
   const open = (): void => {
     const anchor = document.createElement("button");
