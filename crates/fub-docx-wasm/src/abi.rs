@@ -244,6 +244,25 @@ pub unsafe extern "C" fn fub_caret(handle: Handle, ptr: *const u8, len: usize) -
     .unwrap_or(FAILED)
 }
 
+/// Lo stato dei comandi per il vassoio: una richiesta JSON `{"sel"?,
+/// "ids"}` di `len` byte a `ptr`; la risposta di [`crate::api::Docs::state`].
+///
+/// # Safety
+///
+/// Come [`fub_add_font`].
+#[no_mangle]
+pub unsafe extern "C" fn fub_state(handle: Handle, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione.
+    let req = unsafe { input(ptr, len) };
+    with_bridge(|b| {
+        let outcome = req
+            .and_then(|req| b.docs.state(handle, req))
+            .map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
 /// I paragrafi del corpo sulla pagina `page`, per il correttore di Fub:
 /// la risposta di [`crate::api::Docs::proof_text`].
 #[no_mangle]

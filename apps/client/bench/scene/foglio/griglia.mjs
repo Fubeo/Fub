@@ -14,4 +14,15 @@ export const SCENE = [
       await pickGridRange(page, [1, 1], [3, 2]);
     },
   },
+  {
+    id: "foglio-nota",
+    title: "Foglio: il cartellino di un commento con la sua risposta",
+    query: "workbook=1&foglio=vassoio&riquadri=si&nota=si",
+    prepare: openWorkbook,
+    // L'ultimo gesto: il cartellino vive finché il puntatore resta sulla cella.
+    hover: async (page) => {
+      await page.locator(".pane.focus .grid-cell[data-comment]").first().hover();
+      await page.locator(".grid-comment-card").waitFor();
+    },
+  },
 ];

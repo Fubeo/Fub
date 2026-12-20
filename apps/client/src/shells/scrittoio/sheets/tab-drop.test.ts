@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TAB_DRAG_TYPE } from "../../../ui/drag-types";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 
 const world = vi.hoisted(() => ({
@@ -99,7 +100,7 @@ function drag(type: string, target: Element, at: { x?: number; y?: number } = {}
 /// La partenza del trascinamento, come la scrive la vista.
 function start(tab: HTMLElement, payload: { pane: string; index: number }): void {
   const event = new Event("dragstart", { bubbles: true });
-  Object.assign(event, { dataTransfer: { getData: () => JSON.stringify(payload), setData: () => {} } });
+  Object.assign(event, { dataTransfer: { getData: (type: string) => (type === TAB_DRAG_TYPE ? JSON.stringify(payload) : ""), setData: () => {} } });
   tab.dispatchEvent(event);
 }
 

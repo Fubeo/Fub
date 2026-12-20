@@ -1,7 +1,8 @@
 #!/bin/bash
-# cl.sh [--leggero|--lungo] [--max <minuti>] <nome> <script> [righe]: fa
-# girare lo script sul cluster con `bash -l`, in una di tre corsie, ognuna un
-# lavoro alla volta (flock):
+# cl.sh [--leggero|--lungo] [--max <minuti>] [--con <file o cartella>]...
+#       <nome> <script> [righe] [-- <argomenti dello script>]
+# fa girare lo script sul cluster, in una di tre corsie, ognuna un lavoro alla
+# volta (flock):
 # - pesante (di serie): build dell'app, cargo, Playwright larghi, la prova
 #   nell'app vera, il confronto col simulatore, il .deb. Lavora in
 #   FUB_CLUSTER_CLONE; lo stesso lucchetto lo prende aggiorna-pc.sh.
@@ -25,23 +26,47 @@
 # il lavoro si ferma con tutti i suoi processi (rc 124): un lavoro appeso non
 # tiene ferma la corsia per ore (il 2026-12-16 una sonda di 142 min nella
 # leggera ha tenuto ferma anche la pesante, che aspettava le misure).
+# Lo script è bash (con `bash -l`) o, dall'estensione, node (.mjs .cjs .js) o
+# python3 (.py). Sul cluster non lascia niente: ogni lavoro ha una cartella sua
+# e nascosta in FUB_CLUSTER_USA_E_GETTA ($FUB_LAVORO), dove arrivano lo script
+# node o python e i file di --con, e che si cancella alla fine, anche se il
+# lavoro fallisce o supera il tempo. Dentro, bench, src e node_modules portano
+# a quelli del clone, così una sonda importa «./bench/scene.mjs» o «playwright»
+# senza stare nel clone. Ciò che lo script scrive in $FUB_LAVORO/esiti torna
+# qui, in $FUB_LOG/cl-<nome>.esiti.
 # Lo script trova la sua cartella in $FUB_CLONE, la corsia in $FUB_CORSIA e,
 # nella pesante e nella lunga, il target di cargo in $FUB_TARGET. Log completo
 # in $FUB_LOG/cl-<nome>.log; stampa le ultime [righe] (12), l'esito, il tempo
 # in fila e quello di lavoro; ogni lavoro lascia una riga di telemetria
 # (telemetria.sh).
 . "$(dirname "$(readlink -f "$0")")/comune.sh"; serve_cluster
-uso() { echo "uso: cl.sh [--leggero|--lungo] [--max <minuti>] <nome> <script> [righe]"; exit 2; }
-corsia=pesante; max=
+uso() { echo "uso: cl.sh [--leggero|--lungo] [--max <minuti>] [--con <file o cartella>]... <nome> <script> [righe] [-- <argomenti>]"; exit 2; }
+corsia=pesante; max=; con=()
 while :; do
   case "${1:-}" in
     --leggero) corsia=leggera; shift ;;
     --lungo) corsia=lunga; shift ;;
     --max) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || uso; max=$2; shift 2 ;;
+    --con) [ -e "${2:-}" ] || { echo "--con: «${2:-}» non c'è"; exit 2; }; con+=("$2"); shift 2 ;;
     *) break ;;
   esac
 done
 [ -n "${1:-}" ] && [ -f "${2:-}" ] || uso
+nome=$1; script=$2; shift 2
+righe=12; if [ $# -gt 0 ] && [ "$1" != -- ]; then righe=$1; shift; fi
+[[ "$righe" =~ ^[0-9]+$ ]] || uso
+if [ $# -gt 0 ]; then [ "$1" = -- ] || uso; shift; fi
+argomenti=; [ $# -gt 0 ] && argomenti=$(printf ' %q' "$@")
+case $script in
+  *.mjs | *.cjs | *.js) con=("$script" "${con[@]}"); lancio="node ./$(printf %q "$(basename "$script")")$argomenti" ;;
+  *.py) con=("$script" "${con[@]}"); lancio="python3 ./$(printf %q "$(basename "$script")")$argomenti" ;;
+  *) lancio= ;;
+esac
+doppi=$(for f in "${con[@]}"; do basename "$f"; done | sort | uniq -d)
+[ -z "$doppi" ] || { echo "--con: due file con lo stesso nome ($doppi)"; exit 2; }
+for f in "${con[@]}"; do
+  case $(basename "$f") in bench | src | node_modules | esiti) echo "--con: il nome «$(basename "$f")» è della cartella del lavoro"; exit 2 ;; esac
+done
 if [ $corsia = leggera ] && [ -z "${FUB_CLUSTER_CLONE_LEGGERO:-}" ]; then
   echo "nessuna corsia leggera in $FUB_CONF (FUB_CLUSTER_CLONE_LEGGERO): il lavoro va nella pesante"; corsia=pesante
 fi
@@ -55,14 +80,14 @@ case $corsia in
   lunga) max=${max:-240} ;;
 esac
 if [ $corsia = leggera ]; then
-  if grep -qE '(^|[;&|( ])cargo |Fub-release' "$2"; then
+  if grep -qE '(^|[;&|( ])cargo |Fub-release' "$script"; then
     echo "corsia leggera: lo script chiama cargo o il clone pesante; usa \$FUB_CLONE, o la corsia pesante"; exit 2
   fi
   # La corsia tiene il lucchetto «misura» in lettura per tutto il lavoro: uno
   # script che lo chiede da sé in scrittura (l'app vera, una misura dei tempi)
   # aspetta sé stesso per sempre, e con lui tutte e due le corsie (2026-12-16:
   # 2 ore 20 di cluster fermo).
-  if grep -q 'misura\.lock' "$2"; then
+  if grep -q 'misura\.lock' "$script"; then
     echo "corsia leggera: lo script prende il lucchetto delle misure, che la corsia tiene già; usa la corsia pesante"; exit 2
   fi
   lucchetto="/tmp/fub-strumenti-leggero.lock flock -s /tmp/fub-strumenti-misura.lock"; clone=$FUB_CLUSTER_CLONE_LEGGERO
@@ -70,18 +95,19 @@ elif [ $corsia = lunga ]; then
   # Un lavoro della lunga gira accanto a quelli delle altre: nei loro cloni
   # cambierebbe il ramo sotto i loro piedi, e nel target della pesante
   # riscriverebbe i binari che un .deb o l'app vera stanno usando.
-  if grep -qE 'Fub-release|Fub-leggero|fub-cluster/target([^-[:alnum:]]|$)' "$2"; then
+  if grep -qE 'Fub-release|Fub-leggero|fub-cluster/target([^-[:alnum:]]|$)' "$script"; then
     echo "corsia lunga: lo script nomina un altro clone o il target della pesante; usa \$FUB_CLONE e \$FUB_TARGET"; exit 2
   fi
   lucchetto="/tmp/fub-strumenti-lungo.lock nice -n 10 ionice -c 2 -n 7"; clone=$FUB_CLUSTER_CLONE_LUNGO
 else
   lucchetto=/tmp/fub-strumenti-cluster.lock; clone=$FUB_CLUSTER_CLONE
 fi
-log=$FUB_LOG/cl-$1.log; t0=$(date +%s)
+log=$FUB_LOG/cl-$nome.log; esiti=$FUB_LOG/cl-$nome.esiti; t0=$(date +%s)
+lavoro_dir="${FUB_CLUSTER_USA_E_GETTA:-\$HOME/fub-cluster/.usa-e-getta}/${nome//[^A-Za-z0-9_-]/_}-$t0-$$"
 {
   # Il segno del lucchetto preso: separa l'attesa in fila dal lavoro.
   echo 'echo "@@fub-preso $(date +%s)"'
-  printf 'export FUB_CLONE=%s FUB_CORSIA=%s\n' "$clone" "$corsia"
+  printf 'export FUB_CLONE=%s FUB_CORSIA=%s FUB_LAVORO=%s\n' "$clone" "$corsia" "$lavoro_dir"
   if [ $corsia != pesante ]; then
     printf 'NM_CONDIVISI=%s\n' "${FUB_CLUSTER_NODE_MODULES:-~/fub-cluster/Fub/apps/client/node_modules}"
     if [ $corsia = leggera ]; then
@@ -137,19 +163,51 @@ if [ "${liberi:-0}" -lt "$FUB_DISCO_MIN_GB" ] && [ -d "$FUB_TARGET/debug" ]; the
 fi
 TARGET
   fi
-  command cat "$2"
-} | ssh "$FUB_CLUSTER" "flock $lucchetto timeout -k 60 ${max}m bash -l -s" > "$log" 2>&1; rc=$?
+  command cat <<'LAVORO'
+mkdir -p -m 700 "$FUB_LAVORO/esiti" || exit 2
+for x in bench src node_modules; do ln -s "$FUB_CLONE/apps/client/$x" "$FUB_LAVORO/$x"; done
+LAVORO
+  if [ ${#con[@]} -gt 0 ]; then
+    echo "base64 -d <<'@@fub-file' | tar -xz -C \"\$FUB_LAVORO\" || exit 2"
+    for f in "${con[@]}"; do printf -- '-C\0%s\0%s\0' "$(dirname "$(realpath -s "$f")")" "$(basename "$f")"; done |
+      xargs -0 tar -cz | base64
+    echo '@@fub-file'
+  fi
+  if [ -n "$lancio" ]; then
+    # shellcheck disable=SC2016 # si espande sul cluster
+    printf 'cd "$FUB_LAVORO" && %s < /dev/null\n' "$lancio"
+  else
+    [ -n "$argomenti" ] && echo "set --$argomenti"
+    command cat "$script"
+  fi
+} | ssh "$FUB_CLUSTER" "d=$lavoro_dir
+trap 'rm -rf \"\$d\"' HUP INT TERM PIPE
+flock $lucchetto timeout -k 60 ${max}m bash -l -s; rc=\$?
+if [ -n \"\$(ls -A \"\$d/esiti\" 2>/dev/null)\" ]; then echo; echo @@fub-esiti; else rm -rf \"\$d\"; fi
+exit \$rc" > "$log" 2>&1; rc=$?
+# Gli esiti tornano qui, poi la cartella del lavoro se ne va. Se il ritorno
+# cade, resta sul cluster e la toglie la pulizia della macchina.
+rm -rf "$esiti"
+if grep -qax '@@fub-esiti' "$log"; then
+  mkdir -p "$esiti"
+  if (set -o pipefail; ssh "$FUB_CLUSTER" "tar -cz -C $lavoro_dir/esiti ." | tar -xz -C "$esiti"); then
+    ssh "$FUB_CLUSTER" "rm -rf $lavoro_dir"
+  else
+    echo "esiti non copiati: restano sul cluster in $lavoro_dir/esiti"; [ $rc = 0 ] && rc=1
+  fi
+fi
 t1=$(date +%s)
 preso=$(grep -m1 -a '^@@fub-preso [0-9]*$' "$log" | cut -d' ' -f2)
 attesa=$(( ${preso:-$t0} - t0 )); [ "$attesa" -lt 0 ] && attesa=0
 lavoro=$(( t1 - t0 - attesa ))
-grep -av 'libEGL\|MESA\|^@@fub-preso' "$log" | tail -n "${3:-12}"
+grep -av 'libEGL\|MESA\|^@@fub-' "$log" | tail -n "$righe"
 # 124: fermato dal tempo massimo; 137: ucciso perché non si fermava (o la
 # memoria finita: allora il tempo non c'entra).
 if [ $rc = 124 ] || { [ $rc = 137 ] && [ "$lavoro" -ge $(( max * 60 )) ]; }; then
   consiglio="--lungo o --max"; [ $corsia = lunga ] && consiglio="--max"
   echo "fermato: oltre ${max} minuti, il tempo massimo del lavoro nella corsia $corsia; se è lungo per natura, $consiglio"
 fi
+[ -n "$(ls -A "$esiti" 2>/dev/null)" ] && echo "esiti: $esiti ($(find "$esiti" -type f | wc -l) file)"
 echo "rc=$rc $(( t1 - t0 ))s (in fila ${attesa}s, lavoro ${lavoro}s, corsia $corsia) log=$log"
-"$FUB_DIR/telemetria.sh" registra cluster nome="$1" corsia="$corsia" rc="$rc" attesa="$attesa" lavoro="$lavoro" max="$max" > /dev/null 2>&1
+"$FUB_DIR/telemetria.sh" registra cluster nome="$nome" corsia="$corsia" rc="$rc" attesa="$attesa" lavoro="$lavoro" max="$max" > /dev/null 2>&1
 exit $rc

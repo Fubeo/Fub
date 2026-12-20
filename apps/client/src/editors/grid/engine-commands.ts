@@ -13,8 +13,9 @@ import { gridRefusalOf, gridRefusalText } from "./refusals";
 import { t } from "../../i18n/strings";
 import { type GridSelection } from "./model";
 import { cellA1, parseCellA1, parseRangeA1, rangeA1, type GridRange } from "./merges";
-import { enterValues } from "./grid-motion";
+import { enterValues, flashAreas, FLASH_MAX_AREAS } from "./grid-motion";
 import { validateBytesSession } from "./workbook";
+import { rectPieces, ZONES } from "./marks";
 import { samePosition } from "./engine-geometry";
 import { applySourceEdit, emptyEdit, insertedObject, type GridRun } from "./engine-host";
 import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES } from "./engine-parts";
@@ -22,6 +23,39 @@ import type { GridEngine } from "./engine";
 
 /// I comandi dopo i quali il piede rilegge i colori delle linguette.
 const TAB_COLORS: ReadonlySet<string> = new Set(["sheet.tabColor", UNDO, REDO]);
+
+/// I comandi dopo i quali le celle su cui hanno agito si accendono un attimo,
+/// come nel simulatore (`xlFlash`): quelli che scrivono, riempiono, incollano
+/// o aggiungono celle, e quelli il cui segno si perderebbe nella cartella (una
+/// regola, una tabella, una nota). Restano fuori, come là (`noflash`), chi
+/// cambia solo l'aspetto o le misure, chi ordina, filtra, nasconde o toglie, e
+/// i comandi dei fogli; e anche il ricalcolo e la sostituzione, che cambiano
+/// celle fuori dalla selezione. La scrittura a mano in una cella non passa di qui.
+export const FLASHING: ReadonlySet<string> = new Set([
+  ...FILL_COMMANDS,
+  UNDO,
+  REDO,
+  PASTE_FROM,
+  "data.consolidate",
+  "data.flashFill",
+  "data.subtotal",
+  "data.textToColumns",
+  "edit.clearAll",
+  "edit.clearContents",
+  "edit.formatPainter",
+  "edit.paste",
+  "edit.pasteSpecial",
+  "formulas.autoSum",
+  "home.conditionalFormat",
+  "home.formatAsTable",
+  "home.insertCells",
+  "home.insertColumns",
+  "home.insertRows",
+  "insert.table",
+  "review.newComment",
+  "review.newNote",
+  "table.totalRow",
+]);
 
 export const commandsMethods = {
   /// Se il comando `id` si può dare in questo stato: in sola lettura
@@ -314,8 +348,27 @@ export const commandsMethods = {
       return true;
     }
     await this._refreshBytes(state, epoch);
+    if (last && current() && FLASHING.has(command.id)) this._flashSelection(outcome.selection.sheet);
     if (inserted && current() && this._objectByKey(inserted)) this._selectObject(inserted);
     return true;
+  },
+
+  /// Accende le celle della selezione che un comando ha lasciato sul foglio
+  /// `sheet`, se è quello mostrato: un pezzo per zona, come i segni, così un
+  /// lampo a cavallo del blocco si vede intero. Un foglio cambiato mentre il
+  /// lampo si spegne se lo porta via.
+  _flashSelection(this: GridEngine, sheet: string): void {
+    const shown = () => this._workbook?.sheets[this._sheetIndex]?.id === sheet;
+    if (!shown()) return;
+    const bands = this._bands();
+    const pieces = [this._selectedRange(), ...this._others].slice(0, FLASH_MAX_AREAS).flatMap((range) => {
+      const box = this._rangeBox(range);
+      return box ? rectPieces({ x: box.left - 1, y: box.top - 1, w: box.width + 1, h: box.height + 1 }, bands) : [];
+    });
+    for (const zone of ZONES) {
+      const rects = pieces.filter((piece) => piece.zone === zone).map((piece) => piece.rect);
+      flashAreas(this._layers[zone], rects, this._life, shown);
+    }
   },
 
   /// La selezione che un comando ha lasciato: il foglio, l'intervallo che

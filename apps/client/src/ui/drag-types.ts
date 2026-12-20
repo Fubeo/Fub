@@ -12,6 +12,11 @@ export const NOTE_DRAG_TYPE = "application/x-fub-note";
 /// collegamento, un file un rimando all'allegato.
 export const ENTRIES_DRAG_TYPE = "application/x-fub-entries";
 
+/// Una linguetta trascinata: il valore è un JSON `{ pane, index }`. Un tipo suo
+/// perché il testo di una nota e la lavagna accettano qualunque `text/plain`, e
+/// vi scriverebbero il JSON.
+export const TAB_DRAG_TYPE = "application/x-fub-tab";
+
 /// Un'icona della rail trascinata per riordinarla: il valore è il suo id.
 export const RAIL_DRAG_TYPE = "application/x-fub-rail";
 

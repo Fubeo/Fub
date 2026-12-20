@@ -51,7 +51,7 @@ const FONT = path.join(ROOT, "vendor/wordcraft/assets/fonts/SourceSans3-Regular.
 /** Le funzioni dell'interfaccia C (`crates/fub-docx-wasm/src/abi.rs`). */
 export const EXPORTS = [
   "fub_alloc", "fub_free", "fub_add_font", "fub_open", "fub_cmd", "fub_display", "fub_hit", "fub_caret",
-  "fub_proof_text", "fub_proof_rects",
+  "fub_proof_text", "fub_proof_rects", "fub_state",
   "fub_page_count", "fub_page_size", "fub_serialize", "fub_fonts_needed", "fub_relayout", "fub_face", "fub_media", "fub_close",
   "fub_out_ptr", "fub_out_len",
 ];

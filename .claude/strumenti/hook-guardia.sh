@@ -14,6 +14,9 @@
 #   compattazione all'altra. Il motivo dice quale azione usare; un caso che lo
 #   strumento non copre si scrive con FUB_A_MANO=1 davanti e il perché nella
 #   descrizione, e lo strumento si allarga.
+# - Un file copiato a mano sul cluster (scp, rsync): resta là, e il
+#   2026-12-20 ce n'erano 32 nella home del manutentore. `fub cl` lo manda, lo
+#   esegue e lo toglie. Scaricare dal cluster resta libero.
 # Esce 2 col motivo su stderr: Claude Code non lancia il comando e mostra il
 # motivo all'agente. Gli altri comandi passano senza costo (un jq e pochi grep).
 in=$(cat)
@@ -33,6 +36,11 @@ if ! grep -q 'FUB_A_MANO=1' <<<"$c"; then
   elif grep -qE "${p}gh +pr +merge" <<<"$c"; then a="fub unisci <pr>"
   elif grep -qE "${p}gh +pr +create" <<<"$c"; then a="fub invia, o fub coda"
   elif grep -qE "${p}gh +api +-X +PATCH +[^ ]*pulls/[0-9]+" <<<"$c"; then a="fub corpo <pr> <file>"
+  fi
+  cluster=$(sed -n 's/^FUB_CLUSTER=//p' "${FUB_STRUMENTI_CONF:-$HOME/.config/fub-strumenti.conf}" 2>/dev/null | tr -d "'\"" | head -1)
+  if [ -z "$a" ] && [ -n "$cluster" ] &&
+    grep -qE "${p}(scp|rsync) [^;&|]*[[:space:]\"']([a-z0-9_-]+@)?${cluster//./\\.}:[^[:space:];&|]*[[:space:]]*(\$|[;&|)]|[0-9]?>)" <<<"$c"; then
+    a="fub cl [--leggero] [--con <file>]... <nome> <script>, che copia i file in una cartella a perdere, li esegue e li toglie"
   fi
   if [ -n "$a" ]; then
     echo "Questo ha la sua azione: $a (fub da solo le elenca). Se lo strumento non copre il caso, allargalo; solo se serve davvero a mano, FUB_A_MANO=1 davanti al comando e il perché nella descrizione." >&2
