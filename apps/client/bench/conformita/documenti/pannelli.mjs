@@ -3,13 +3,13 @@
 // fumetti nel margine. Un pezzo di `mappa-documenti.mjs`; scena dell'app
 // `documenti-revisioni` (la lettera del banco). Le schede stanno nella barra destra
 // della cornice, fuori dal riquadro: si leggono senza `.pane`.
-import { A, P, LARGHI, ALLINEAMENTO, apri } from "./comuni.mjs";
+import { A, ADATTATA, P, LARGHI, ALLINEAMENTO, apri } from "./comuni.mjs";
 
 export const VISTE = {
   "pannelli-revisioni": {
     stati: LARGHI,
     prototipo: { prepara: async (page) => { await apri(page); await page.waitForSelector(".dx-side-top"); } },
-    app: { scena: "documenti-revisioni" },
+    app: { scena: "documenti-revisioni", query: ADATTATA },
   },
 };
 

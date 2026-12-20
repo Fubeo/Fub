@@ -15464,6 +15464,7 @@ textarea.of-in {
   right: max(2px, calc(var(--mr) * var(--u) / 2 - 11px));
   width: 22px;
   height: 22px;
+  padding: 0;
   border-radius: 11px 11px 11px 3px;
   display: grid;
   place-items: center;
