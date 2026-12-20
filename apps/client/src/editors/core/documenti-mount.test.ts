@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { RICH_PROFILE } from "./component-surfaces";
 import { documentiFactory } from "./documenti-mount";
+import { PARTS } from "./documenti-parti";
 import type { EditorSurface, SurfaceFactory, SurfaceMountContext } from "./registry";
 
 function legacy(): SurfaceFactory & { readonly mount: ReturnType<typeof vi.fn> } {
@@ -29,5 +30,11 @@ describe("quale editor dei documenti si monta (T21)", () => {
       factory.mount(RICH_PROFILE, context(over));
     }
     expect(old.mount).toHaveBeenCalledTimes(3);
+  });
+
+  it("ogni parte si carica una volta sola e ha un nome suo, e scrivere viene per primo", async () => {
+    const names = (await Promise.all(PARTS.map((load) => load({}, { sessions: { createCopy: vi.fn() } })))).map((part) => part.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names[0]).toBe("input");
   });
 });
