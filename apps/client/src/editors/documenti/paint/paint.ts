@@ -14,7 +14,7 @@
 
 import type { DisplayImage, DisplayItem, DisplayRect, PageDisplay } from "../engine/display";
 import { itemBounds, touches, type Bounds } from "./bounds";
-import { paintGlyphs, type FaceName, type GlyphState } from "./glyphs";
+import { paintGlyphs, paintOutline, type FaceName, type GlyphState } from "./glyphs";
 import type { ImageState } from "./images";
 import type { InkPainter } from "./ink";
 import { textUse, type Adapter } from "../../../theme/adapt";
@@ -27,6 +27,8 @@ export interface PaintEnv {
   readonly ink: InkPainter;
   /** La scritta della cornice di un'immagine che non si mostra. */
   readonly imageNotShown: string;
+  /** Il tracciato di Canvas2D dal contorno di una lettera; le prove ne danno uno finto. */
+  readonly path?: (d: string) => Path2D;
   /** La carta scura della notte: porta lì i colori del file. `null` o assente, i colori del file. */
   readonly tone?: Adapter | null;
 }
@@ -91,6 +93,9 @@ export function paintItems(
     switch (item.k) {
       case "g":
         paintGlyphs(ctx, item, env.faceName, glyphs, env.tone ? env.tone.color(item.c, textUse(item.z, item.sb === true || item.w >= BOLD_WEIGHT)) : item.c);
+        break;
+      case "o":
+        paintOutline(ctx, item, env.tone ? env.tone.color(item.c, textUse(item.z, item.sb === true)) : item.c, env.path);
         break;
       case "f": {
         const [x, y, w, h] = item.r;

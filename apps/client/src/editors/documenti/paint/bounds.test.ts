@@ -15,6 +15,10 @@ describe("dove cadono le voci della lista (T19)", () => {
     expect(itemBounds({ k: "i", p: [[5, 5], [15, 25]], w: 3, c: "#000000", a: 1 })).toEqual([1, 1, 19, 29]);
   });
 
+  it("una lettera data come contorno: il suo rettangolo portato sulla pagina", () => {
+    expect(itemBounds({ k: "o", p: "M0,0", r: [0, -800, 600, 1000], m: [0.01, 0, 0, 0.01, 100, 50], z: 10, c: "#000000", a: 1 })).toEqual([99, 41, 107, 53]);
+  });
+
   it("un gruppo ruotato porta le sue voci dove le mette la matrice; un ritaglio le stringe", () => {
     const fill: DisplayItem = { k: "f", r: [0, 0, 10, 20], c: "#000000", a: 1 };
     expect(itemBounds({ k: "t", m: [0, 1, -1, 0, 100, 100], d: [fill] })).toEqual([80, 100, 100, 110]);

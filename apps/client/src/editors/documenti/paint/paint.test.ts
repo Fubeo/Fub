@@ -109,6 +109,21 @@ describe("il pittore delle pagine (T19)", () => {
     ]);
   });
 
+  it("una lettera data come contorno: riempita dove la mette la matrice, il grassetto finto la ripassa", () => {
+    const canvas = createFakeCanvas();
+    const sum = { k: "o", p: "M0,0 L1,1 Z", r: [0, 0, 1, 1], m: [0.01, 0, 0, 0.01, 100, 50], z: 10, c: "#112233", a: 1 } as const;
+    paintPage(canvas.ctx, { w: 595, h: 842, skip: 0, d: [sum, { ...sum, sb: true }] }, { ...env(), path: fakePath });
+    expect(canvas.only("transform", "fill", "lineWidth", "stroke").filter((call) => !call.startsWith("strokeStyle"))).toEqual([
+      "transform(0.01,0,0,0.01,100,50)",
+      "fill(path)",
+      "transform(0.01,0,0,0.01,100,50)",
+      "fill(path)",
+      "lineWidth=30",
+      "stroke(path)",
+    ]);
+    expect(canvas.calls).toContain('fillStyle="#112233"');
+  });
+
   it("un'immagine in attesa non si dipinge; una rotta lascia la cornice con la scritta", () => {
     const canvas = createFakeCanvas();
     const page: PageDisplay = {
