@@ -4,6 +4,7 @@ import { EditorSelection, Prec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { createTextEngine } from "../../engine";
 import { createMarkdownProfile } from "./profile";
+import { FUB_SOURCE_TYPE } from "./comments/copy";
 import { markdownFromClipboard, markdownPaste, pastePlainText } from "./paste";
 import { declareClipboard } from "../../../../platform/clipboard";
 import { pasteHtml } from "../../paste-html";
@@ -480,6 +481,17 @@ describe("Markdown clipboard paste", () => {
       } as DataTransfer;
       expect(await markdownFromClipboard(data)).toBeNull();
     }
+  });
+
+  it("un testo copiato da una nota torna com'è, coi link interni e senza segni di troppo", async () => {
+    const copied = (plain: string, marked: boolean) => ({
+      getData: (type: string) =>
+        type === "text/html" ? "<p>Torna all'index.</p>" : type === "text/plain" ? plain : type === FUB_SOURCE_TYPE && marked ? "1" : "",
+    }) as DataTransfer;
+    // Da Mod-c col segno di Fub; dal menu, che non può metterlo, dal testo.
+    expect(await markdownFromClipboard(copied("Torna all'[[index]].", true))).toBeNull();
+    expect(await markdownFromClipboard(copied("Torna all'[[index]].", false))).toBeNull();
+    expect(await markdownFromClipboard(copied("nome_di_file e ==questo==", true))).toBeNull();
   });
 
   it("keeps a pasted vault image as Markdown without fetching it", async () => {

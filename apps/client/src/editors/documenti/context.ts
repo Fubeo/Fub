@@ -24,7 +24,7 @@ import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocDrawing, DocObjectsAsk, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
+import type { DocCommandState, DocDrawing, DocObjectsAsk, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -63,6 +63,11 @@ export interface DocumentHandle {
   proofRects(page: number, ranges: readonly DocProofRange[]): Promise<DocProofRects>;
   /** Annulla (`-1`) o ripete (`1`) nel documento: la cronologia è del documento, non del riquadro. */
   undo(step: -1 | 1): Promise<DocCommandOutcome>;
+  /**
+   * Lo stato dei comandi `ids` alla selezione di questo riquadro: premuti,
+   * spenti, coi loro valori (il vassoio, T27). Non cambia il documento.
+   */
+  state(ids: readonly string[]): Promise<DocCommandState>;
   /** Quante pagine ha adesso. */
   pageCount(): number;
   /**
@@ -91,7 +96,7 @@ export interface PaneState {
    * qualcuno non li richiede.
    */
   caret(): DocCaretState | null;
-  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è alta ogni pagina, in punti. */
+  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è larga e alta ogni pagina, in punti. */
   view(): PaneView;
   /** L'elemento che scorre (`.dx-scroll`). */
   readonly scroller: HTMLElement;
@@ -104,6 +109,7 @@ export interface PaneState {
 export interface PaneView {
   readonly u: number;
   readonly tops: readonly number[];
+  readonly widths: readonly number[];
   readonly heights: readonly number[];
 }
 
@@ -113,6 +119,8 @@ export interface DxStateValue {
   /** L'aspetto che la shell mostra (`look-*`), o `null` prima che lo dica. */
   readonly look: Look | null;
   readonly readonly: boolean;
+  /** Il file non si apre: non c'è niente da cambiare, cercare o ingrandire. */
+  readonly broken: boolean;
   /** La sezione aperta della barra. */
   readonly tab: string | null;
   /** Intestazione e piè di pagina in modifica. */
@@ -170,7 +178,8 @@ export interface DxBusEvents {
   readonly "drawing:open": { readonly id: string };
   readonly "comment:new": undefined;
   readonly "save-copy": undefined;
-  readonly "zoom:open": undefined;
+  /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
+  readonly "zoom:open": { readonly anchor: HTMLElement };
   readonly "ink:replay": undefined;
   readonly "ink:shapes": undefined;
   readonly "ink:auto": undefined;
@@ -224,6 +233,8 @@ export interface DxShell {
 }
 
 export interface DxLayers {
+  /** Il guscio del riquadro (`.dx`): il vassoio va per primo, sopra il corpo. */
+  readonly root: HTMLElement;
   /** Sopra la carta, nella scala delle pagine (`.dx-over`). */
   readonly content: HTMLElement;
   /** Il margine dei segni a lato (`.dx-marks`). */

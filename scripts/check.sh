@@ -152,6 +152,7 @@ rust_guards() {
   run "forme di libreria consumate" node .github/scripts/check-crate-type.mjs
   run "profilo dev deciso" node .github/scripts/check-dev-profile.mjs
   run "file di prova compilati" bash -c 'node .github/scripts/check-test-binari.mjs --self-test && node .github/scripts/check-test-binari.mjs'
+  run "test Rust che leggono il client" bash -c 'node .github/scripts/prove-del-client.mjs --self-test && node .github/scripts/prove-del-client.mjs > /dev/null'
   run "SBOM = Cargo.lock" bash -c "node .github/scripts/sbom.mjs --self-test && node .github/scripts/sbom.mjs --out '$LOG_DIR/fub-sbom.spdx.json'"
 }
 

@@ -14,6 +14,7 @@
 
 import type {
   DocCaret,
+  DocCommandState,
   DocDrawing,
   DocFontNeed,
   DocObject,
@@ -126,6 +127,8 @@ export interface DocWorkerClient {
   hit(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli di una selezione (quella del documento con `null`). */
   caret(docId: number, selection?: DocSelection | null): Promise<DocCaretState>;
+  /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento, con `null`). */
+  state(docId: number, selection: DocSelection | null, ids: readonly string[]): Promise<DocCommandState>;
   /** I paragrafi del corpo sulla pagina, per il correttore, con la revisione che descrivono. */
   proofText(docId: number, page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo (vuoto se il pezzo non c'è più). */
@@ -364,6 +367,12 @@ export function createDocWorkerClient(
         const r = await send({ type: "caret", docId: handle, selection }, "caret");
         return { caret: r.caret, rects: r.rects, selection: r.selection };
       });
+    },
+    state(docId, selection, ids) {
+      return enqueue(
+        docId,
+        async (handle) => (await send({ type: "state", docId: handle, selection, ids }, "state")).state,
+      );
     },
     proofText(docId, page) {
       return enqueue(docId, async (handle) => {

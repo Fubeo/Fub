@@ -12,7 +12,7 @@
 // scena, che ci sia un id, un titolo e un `prepare` che sia una funzione. Se
 // questo file e quello vero divergono, è quel test a diventare rosso.
 
-/// Le due luci in cui ogni scena si fotografa.
+/// Le due luci del banco.
 export type Light = "dark" | "light";
 
 /// Una scena: cosa si guarda, come ci si arriva, e su quale delle due pagine
@@ -52,7 +52,9 @@ export declare const SCENE: readonly Scene[];
 /// Le scene dei gesti, senza foto di riferimento (la cartella grande).
 export declare const GESTURE_SCENE: readonly Scene[];
 export declare const LIGHTS: readonly Light[];
-export declare function photoFilename(scene: Scene, light: Light): string;
+/// In quali luci si fotografa una scena: nessuna, una o tutte e due.
+export declare function photoLights(scene: Pick<Scene, "id" | "page">): readonly Light[];
+export declare function photoFilename(scene: Pick<Scene, "id">, light: Light): string;
 export declare function sceneUrl(base: string, scene: Scene, light: Light): string;
 
 /// Una scatola in coordinate della pagina, come `getBoundingClientRect`.

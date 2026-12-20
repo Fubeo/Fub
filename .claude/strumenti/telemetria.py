@@ -207,8 +207,8 @@ def raccogli_pr(cur):
                         "ore": round((chiusa - aperta) / 3600, 2) if chiusa and aperta else None,
                         "commit": len(titoli), "commit_robot": sum(t.startswith(FOTO_ROBOT) for t in titoli),
                         "da": sorted({m[1] for t in titoli if (m := MERGE_DI.match(t))} - {"main", p["headRefName"]}),
-                        # Per i difetti sfuggiti: la corsa di main del commit
-                        # d'unione e i file, che una correzione dopo ritocca.
+                        # Per i difetti sfuggiti: la corsa di main che prova il
+                        # commit d'unione e i file, che una correzione dopo ritocca.
                         "merge": ((p.get("mergeCommit") or {}).get("oid") or "")[:9] or None,
                         "file": [n["path"] for n in (p.get("files") or {}).get("nodes", [])]})
         visti.add(p["number"])
@@ -577,6 +577,7 @@ def calcola(giorni):
     q["main"] = leggi("main", da - 6 * 86400)
     q["qualita"] = sorted(leggi("qualita", da), key=lambda x: x["t"])
     q["sveglie"] = leggi("sveglia", da)
+    q["stalli"] = leggi("stallo", da)
     # La tendenza della notte guarda anche le notti prima del periodo.
     q["notte"] = sorted(leggi("notte", da - 13 * 86400), key=lambda x: x["t"])
     q["eventi"] = righe_datate(os.path.join(STATO, "eventi.log"), da)
@@ -625,7 +626,9 @@ def consigli(q, giorni):
     if lenti:
         c.append("CI: job che in mediana passano i 25 minuti, i primi da accorciare: "
                  + "; ".join(f"{n} {minuti(s)}" for n, s in lenti[:4]) + ".")
-    main = [x for x in q["ci"] if x["flusso"] == "CI" and x["ramo"] == "main" and x["evento"] == "push"]
+    # Senza quelle che una più nuova ha sostituito nell'attesa: non provano niente.
+    main = [x for x in q["ci"] if x["flusso"] == "CI" and x["ramo"] == "main" and x["evento"] == "push"
+            and x["esito"] != "cancelled"]
     if len(main) >= 5 and sum(x["esito"] == "failure" for x in main) / len(main) > 0.15:
         c.append(f"main rosso in {sum(x['esito'] == 'failure' for x in main)} corse su {len(main)}: "
                  "i rossi che tornano vanno tolti alla radice.")
@@ -807,7 +810,9 @@ def verdi_dopo(da):
     dirlo nel titolo."""
     corse = sorted((x for x in leggi("ci", da) if x["flusso"] == "CI" and x["ramo"] == "main"
                     and x["evento"] == "push" and x.get("job")), key=lambda x: x["t"])
-    correzioni = {p.get("merge") for p in leggi("pr", da) if p.get("unita") and re.match(r"(fix|revert)", p["titolo"], re.I)}
+    prs = leggi("pr", da)
+    corsa = provate_da(prs, leggi("ci", da))
+    correzioni = {corsa.get(p.get("merge")) for p in prs if p.get("unita") and re.match(r"(fix|revert)", p["titolo"], re.I)}
     out = set()
     for i, x in enumerate(corse):
         for j in x["job"]:
@@ -908,9 +913,24 @@ GENERICI = re.compile(r"\.(png|jpe?g|svg|webp)$|(^|/)(Cargo\.lock|package-lock\.
                       r"|^apps/client/theme/author/|^apps/client/src/theme/scrittoio/[^/]+\.css$|^apps/client/bench/conformita/.*\.json$")
 
 
+def provate_da(prs, corse):
+    """{commit d'unione: commit della corsa di main che lo prova}. Su main gira
+    una corsa alla volta, e una più nuova sostituisce quella in attesa
+    (`cancelled`): un'unione senza una corsa finita la prova la prima finita
+    dopo di lei, insieme alle altre unioni di mezzo."""
+    finite = {x["sha"] for x in corse if x["flusso"] == "CI" and x["ramo"] == "main" and x["evento"] == "push"
+              and x["esito"] in ("success", "failure")}
+    out, dopo = {}, None
+    for p in sorted((p for p in prs if p.get("unita") and p.get("merge")), key=lambda p: p["t"], reverse=True):
+        dopo = p["merge"] if p["merge"] in finite else dopo
+        if dopo:
+            out[p["merge"]] = dopo
+    return out
+
+
 def sfuggiti(da, a, rossi=None):
     """Le PR unite in [da, a) di cui si sanno i file, coi difetti sfuggiti:
-    main rosso non a caso alla corsa del loro commit d'unione (a parte, in
+    main rosso non a caso alla corsa che prova la loro unione (a parte, in
     `main_caso`, quello verde alla corsa dopo: probabilmente a caso), e una PR di
     correzione (fix, revert) unita entro 7 giorni che ritocca gli stessi file
     non generici. Un indizio, non una prova: la correzione può riguardare
@@ -922,13 +942,14 @@ def sfuggiti(da, a, rossi=None):
     for r in rossi:
         if r["ramo"] == "main" and r["evento"] == "push" and not r["caso"]:
             (main_caso if r.get("dopo") else main_rossi)[r["sha"]] += r["prove"] or [r["job"]]
+    corsa = provate_da(prs, leggi("ci", da - 86400))
     out = []
     for p in unite:
         propri = {x for x in p["file"] if not GENERICI.search(x)}
         corr = [c["n"] for c in prs if c["n"] != p["n"] and p["t"] < c["t"] <= p["t"] + 7 * 86400
                 and re.match(r"(fix|revert)", c["titolo"], re.I) and propri & set(c["file"])]
-        out.append({"n": p["n"], "main": main_rossi.get(p.get("merge") or "-", []),
-                    "main_caso": main_caso.get(p.get("merge") or "-", []), "corr": corr})
+        provata = corsa.get(p.get("merge"), "-")
+        out.append({"n": p["n"], "main": main_rossi.get(provata, []), "main_caso": main_caso.get(provata, []), "corr": corr})
     return out
 
 
@@ -990,8 +1011,8 @@ def incroci(q, rossi):
     """Per ogni PR unita con le corse raccolte, le PR entrate in main fra
     l'inizio della sua ultima corsa di CI e la sua unione: main è cambiato
     sotto di lei e la sua CI non l'ha visto. `stessi`: quelle che toccano una
-    sua stessa parte (`parti`); `rosso`: le prove di main rosse non a caso al
-    suo commit d'unione (`sfuggiti`)."""
+    sua stessa parte (`parti`); `rosso`: le prove di main rosse non a caso
+    alla corsa che prova la sua unione (`sfuggiti`)."""
     unite = [p for p in leggi("pr", q["da"] - 86400) if p.get("unita")]
     sf = {x["n"]: x["main"] for x in sfuggiti(q["da"], ORA, rossi)}
     out = []
@@ -1192,7 +1213,9 @@ def rapporto(giorni):
              (" (" + "; ".join(f"{k} {n}" for k, n in da_vedere.most_common(6)) + ")" if da_vedere else "") + ".")
 
     r += ["", "## Qualità", ""]
-    main = [x for x in q["ci"] if x["flusso"] == "CI" and x["ramo"] == "main" and x["evento"] == "push"]
+    # Senza quelle che una più nuova ha sostituito nell'attesa: non provano niente.
+    main = [x for x in q["ci"] if x["flusso"] == "CI" and x["ramo"] == "main" and x["evento"] == "push"
+            and x["esito"] != "cancelled"]
     inst = sum(1 for e in q["eventi"] if e.startswith("main rosso solo per test instabili"))
     veri = sum(1 for e in q["eventi"] if "DA VEDERE main rosso" in e)
     rossi_pr = sum(1 for e in q["eventi"] if re.search(r"DA VEDERE #\d+ \([^)]*\) rossa:", e))
@@ -1247,6 +1270,8 @@ def rapporto(giorni):
                  f"{v['cache_scrittura'] / 1e6:.1f} M, uscita {v['uscita'] / 1e6:.2f} M.")
     sv = Counter(x.get("motivo", "?") for x in q["sveglie"])
     r.append(f"- Risvegli: {sum(sv.values())}" + (" (" + ", ".join(f"{k} {n}" for k, n in sv.items()) + ")" if sv else "") + ".")
+    if q["stalli"]:
+        r.append(f"- Lavoro fermo senza pausa (avviso di stallo.sh): {len(q['stalli'])} volte.")
     r += contesto.sezione(T, q["da"])
 
     r += ["", "## Dove intervenire", ""]

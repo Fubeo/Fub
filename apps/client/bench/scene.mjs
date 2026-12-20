@@ -6,10 +6,12 @@
 // un'alternativa: non lascia un «prima», quindi non prova nessun miglioramento e
 // non vede nessuna regressione. Qui ogni scena dichiara come si prepara —
 // quale pagina, quali gesti, quale fuoco — e un presidio (`scene.test.ts`)
-// verifica che ognuna abbia la sua baseline in **entrambe** le luci e che non ci
-// siano baseline orfane. Le due direzioni servono tutte e due: senza la prima
-// una scena nuova non fotografata sembra a posto, senza la seconda una scena
-// cancellata lascia in repo la foto di qualcosa che non esiste più.
+// verifica che ognuna abbia le baseline delle sue luci e che non ci siano
+// baseline orfane. Le due direzioni servono tutte e due: senza la prima una
+// scena nuova non fotografata sembra a posto, senza la seconda una scena
+// cancellata lascia in repo la foto di qualcosa che non esiste più. Quali
+// scene si fotografano, e in quale luce, lo dice `scene/foto.mjs`; il contrasto
+// e la tastiera le aprono tutte, in tutte e due le luci.
 //
 // Che l'elenco si possa svuotare in silenzio è la lezione della
 // [0109](../../docs/decisions/0192-impostazioni-locale-e-temi.md):
@@ -48,10 +50,8 @@ import { S_TESTATA } from "./scene/shell-testata-diagrammi.mjs";
 export { chooseMode } from "./scene/gesti-scrittura.mjs";
 export { scrimClickPoint } from "./scene/gesti-documenti.mjs";
 
-/// Le due luci. Ogni scena si fotografa in tutte e due — è metà della promessa
-/// di questo banco, perché il difetto che si cerca nasce quasi sempre in una
-/// sola delle due.
-export const LIGHTS = ["dark", "light"];
+/// Le due luci, e in quali si fotografa una scena.
+export { LIGHTS, photoLights } from "./scene/foto.mjs";
 
 /// Le scene, dai pezzi di `bench/scene/` e nell'ordine di sempre: la shell
 /// (`index.html`), il telefono (`mobile.html`), la finestra documento

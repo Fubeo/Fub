@@ -179,9 +179,8 @@ lavagne resta quello di prima.
 - **L'apertura**: prende in prestito la sessione del pacchetto del documento
   (sotto), aspetta che il documento sia aperto nel suo motore, misura le
   pagine e le mette una sotto
-  l'altra con 14 punti fra l'una e l'altra; lo zoom segue la larghezza del
-  riquadro, al più 1,25. Un documento che non si apre lo dice al posto della
-  pagina d'attesa.
+  l'altra con 14 punti fra l'una e l'altra. Un documento che non si apre lo
+  dice al posto della pagina d'attesa.
 - **La pittura**: al fotogramma dopo uno scorrimento o un cambio di misura
   dipinge le pagine da un'altezza sopra lo schermo a due sotto e lascia le
   tele di quelle oltre quattro sopra o cinque sotto. La lista di una pagina
@@ -196,6 +195,22 @@ lavagne resta quello di prima.
   le offerte alla shell (menu, banda, pannelli, zone di F6). Smontata, la
   superficie chiude parti e tele e restituisce il prestito: il motore resta
   finché un altro riquadro mostra lo stesso documento.
+- **Il vassoio** (parte `bar`, T27) è la barra a sezioni del kit
+  (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
+  grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
+  allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
+  interruzione di pagina, sommario, numero di pagina) e Revisione
+  («Registra», commento). Lo stato delle voci viene dal motore
+  (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
+  annulla e ripeti, «Registra», i comandi spenti), riletto al fotogramma dopo
+  un cambio di selezione, di stato del riquadro o un comando; una risposta
+  vecchia non copre una nuova, e col file rotto non si chiede niente. Un
+  valore misto si mostra vuoto. In sola lettura, col file rotto o prima
+  dell'apertura le voci sono spente; in Lettura il vassoio lo dice al posto
+  dei comandi. La parte offre alla shell le stesse azioni con gli id
+  dell'editor ricco (`markdown.bold`, `rich.align.center`…, `bar/commands.ts`),
+  le scorciatoie col fuoco nel documento (anche Ctrl+Alt+F e Ctrl+Alt+D per
+  le note), la zona di F6 e «Registra» nella banda di stato.
 - **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`): il cursore e la scelta sono riquadri in punti
   sopra la carta; il fuoco sta in un campo nascosto vuoto che traduce tasti
   e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in
@@ -252,8 +267,19 @@ lavagne resta quello di prima.
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
   0252), e una modifica fatta in un riquadro ridipinge l'altro.
-- **Ciò che non fa**: la carta resta chiara in ogni tema e Scrittura impagina
-  come Pagina (la carta adattata e la colonna sono della parte `views`).
+- **I modi, lo zoom e la notte** (parte `views`, `documenti/views/`). La parte
+  decide nello stato condiviso, la superficie scrive sul guscio: `--u` (la
+  scala della carta), `data-ink`, `data-paper`. Lo zoom è del riquadro e vive
+  in memoria: segue la larghezza fino al 125%, Ctrl con la rotella ingrandisce,
+  Ctrl+0 torna al 100%, e la shell può chiedere Adatta larghezza e Pagina
+  intera. La carta del file resta bianca col tema scuro, coi segni di Fub nei
+  colori della carta (`--paper-*`); la pagina adattata
+  (`appearance.content-look`) e Scrittura vestono il tema, e il pittore porta i
+  colori del file sulla carta scura (`theme/adapt.ts`). Lettura posa
+  l'attrezzo e chiude l'intestazione. La riga dei suggerimenti segue la
+  situazione, non i tasti.
+- **Ciò che non fa**: Scrittura impagina come Pagina, e la carta si stringe col
+  riquadro: il ponte del motore non espone ancora la vista Web.
 
 ## La sessione del pacchetto
 
@@ -368,10 +394,11 @@ l'avviso), e la mappa confronta la miniatura su `documenti-schede`.
 In CI il motore (`fub-docx-wasm`) si compila con cargo solo in `invarianti`,
 che lo prova (`check-docx-wasm.mjs`) e lo mette in una cache sua, con la
 chiave della versione di `rustc` e dell'impronta dei sorgenti
-(`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`) la
-leggono e passano il modulo al server di sviluppo con `FUB_PRECOMPILED_WASM`
-([`rust-wasm.mjs`](../../apps/client/build/rust-wasm.mjs)): le scene non
-aspettano cargo. Senza la chiave (un motore cambiato) il job lo compila prima
-delle scene; un modulo che non viene dai sorgenti di adesso è un errore, mai
+(`check-docx-wasm.mjs --chiave`). I banchi (`visual`, `conformita`, `a11y`,
+`benches`) e le build del client (`client`, `webview-app`) la leggono e passano
+il modulo a Vite con `FUB_PRECOMPILED_WASM`
+([`rust-wasm.mjs`](../../apps/client/build/rust-wasm.mjs)): non aspettano
+cargo. Senza la chiave (un motore cambiato) il job lo compila prima; un modulo
+che non viene dai sorgenti di adesso è un errore, mai
 un ripiego. Per lo stesso motivo il filtro `client` di `cosa cambia`
 comprende il motore.

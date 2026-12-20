@@ -17,11 +17,13 @@
 import { isPageDisplay } from "./display";
 import type {
   DocCaret,
+  DocCommandState,
   DocEngineErrorCode,
   DocFontNeed,
   DocObject,
   DocObjectKind,
   DocOpenOptions,
+  DocParaState,
   DocPos,
   DocProofPara,
   DocProofRect,
@@ -49,6 +51,7 @@ export interface DocxWasmExports {
   fub_caret(handle: number, ptr: number, len: number): number;
   fub_objects(handle: number, ptr: number, len: number): number;
   fub_set_drawing(handle: number, ptr: number, len: number): number;
+  fub_state(handle: number, ptr: number, len: number): number;
   fub_proof_text(handle: number, page: number): number;
   fub_proof_rects(handle: number, ptr: number, len: number): number;
   fub_page_size(handle: number, page: number): number;
@@ -73,6 +76,7 @@ const FUNCTIONS = [
   "fub_caret",
   "fub_objects",
   "fub_set_drawing",
+  "fub_state",
   "fub_proof_text",
   "fub_proof_rects",
   "fub_page_size",
@@ -204,6 +208,8 @@ function rects(value: unknown): DocRect[] {
 
 const KINDS: ReadonlySet<unknown> = new Set<DocObjectKind>(["image", "shape", "text", "group", "graphic", "equation"]);
 const WRAPS: ReadonlySet<unknown> = new Set<DocWrap>(["inline", "square", "tight", "through", "topAndBottom", "behindText", "inFrontOfText"]);
+/** Gli allineamenti che il ponte può dire. */
+const ALIGNS = new Set(["left", "center", "right", "justify"]);
 
 function flag(value: unknown, what: string): boolean {
   if (typeof value !== "boolean") throw invalid(what);
@@ -239,6 +245,37 @@ function object(value: unknown): DocObject {
     hf: flag(o.hf, what),
     svg: o.svg,
     alt: o.alt,
+  };
+}
+
+function paraState(value: unknown): DocParaState | null {
+  if (value === null) return null;
+  const p = record(value, "paragraph state");
+  if (typeof p.align !== "string" || !ALIGNS.has(p.align)) throw invalid("paragraph state");
+  if (p.list !== null && p.list !== "bullet" && p.list !== "number") throw invalid("paragraph state");
+  return {
+    align: p.align as DocParaState["align"],
+    list: p.list,
+    level: count(p.level, "paragraph state"),
+    indent: finite(p.indent, "paragraph state"),
+    lineSpacing: p.lineSpacing === null ? null : finite(p.lineSpacing, "paragraph state"),
+  };
+}
+
+function commandState(value: Record<string, unknown>): DocCommandState {
+  if (!Array.isArray(value.disabled) || !value.disabled.every((id) => typeof id === "string")) {
+    throw invalid("state");
+  }
+  return {
+    format: record(value.format, "state"),
+    para: paraState(value.para),
+    undo: flag(value.undo, "state"),
+    redo: flag(value.redo, "state"),
+    track: flag(value.track, "state"),
+    table: flag(value.table, "state"),
+    selection: flag(value.selection, "state"),
+    disabled: value.disabled as string[],
+    revision: revision(value.revision),
   };
 }
 
@@ -438,6 +475,11 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
           result: { type: "caret", caret: caret(out.caret), rects: rects(out.rects), selection: selection(out.sel) },
           transfer: [],
         };
+      }
+      case "state": {
+        const body = text({ sel: request.selection, ids: request.ids });
+        ok(withInput(body, (p, n) => m.fub_state(request.docId, p, n)));
+        return { result: { type: "state", state: commandState(json("state")) }, transfer: [] };
       }
       case "proofText": {
         ok(m.fub_proof_text(request.docId, request.page));

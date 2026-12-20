@@ -12,13 +12,13 @@
 // (`PLAN-ui/src/docx-view.js`). Le differenze, con la ragione:
 // - la carta non ha una tela sola ma le tessere del pittore (`paint/tiles.ts`,
 //   T20): una pagina grande resta nel tetto di memoria della tela;
-// - niente barra: è della parte `bar` (T27); lo zoom per ora segue la
-//   larghezza del riquadro, come il prototipo quando nessuno lo sceglie;
-// - Scrittura impagina come Pagina, e la carta resta chiara anche col tema
-//   scuro: la colonna della Scrittura e la carta adattata (che vuole i colori
-//   del file portati sul tema, nel pittore) arrivano con la parte `views` (T28);
+// - niente barra: è della parte `bar` (T27);
+// - lo zoom, i modi e la notte li decide la parte `views` (T28) nello stato
+//   condiviso; qui si scrivono sul guscio (`--u`, `data-ink`, `data-paper`);
+// - Scrittura impagina come Pagina: il ponte del motore non espone ancora la
+//   vista Web, quella che rifà le righe sulla larghezza del riquadro;
 // - i margini della guida (`--mt`…) restano a zero: il motore non li dà
-//   ancora nella lista, e la guida si vede solo quando la carta cambia (T28).
+//   ancora nella lista, e la guida si vede solo quando la carta cambia.
 import type { EditorSurface, SurfaceMountContext, SurfacePanels, SurfaceStatusItem } from "../core/registry";
 import { requireMode } from "../core/surface-modes";
 import { RICH_FAMILY, RICH_PROFILE } from "../core/component-surfaces";
@@ -30,7 +30,7 @@ import { shownLook, type Look } from "../../theme/content-look";
 import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
 import type { DocPos, DocSelection } from "./engine/protocol";
 import type { DocChange, DocEngine } from "./engine/shared";
-import { DX_GAP } from "./attrs";
+import { DX_GAP, DX_PX } from "./attrs";
 import { createInkPainter } from "./paint/ink";
 import { createPainter, type Painter } from "./paint/tiles";
 import {
@@ -43,22 +43,7 @@ import {
   type PartContextHandle,
 } from "./context";
 import { dxText } from "./strings";
-
-/** I pixel CSS di un punto a zoom 1. */
-export const DX_PX = 96 / 72;
-/** Lo zoom più piccolo e più grande. */
-export const DX_Z = { min: 0.25, max: 3 } as const;
-/** Lo zoom che la carta non supera quando segue la larghezza del riquadro. */
-const FIT_MAX = 1.25;
-/** Il margine orizzontale del palco (`.dx-scroll`, 20 + 20 px). */
-const SIDE_PX = 40;
-
-/** Lo zoom che fa stare la pagina larga `pagePt` in un riquadro largo `width` px. */
-export function fitZoom(width: number, pagePt: number): number {
-  if (!(pagePt > 0)) return 1;
-  const fit = Math.min((width - SIDE_PX) / (pagePt * DX_PX), FIT_MAX);
-  return Math.min(DX_Z.max, Math.max(DX_Z.min, Number.isFinite(fit) ? fit : 1));
-}
+import { paperOf } from "./views/night";
 
 /** Le pagine una sotto l'altra: dove comincia ognuna, la larghezza e l'altezza del palco, in punti. */
 export function layPages(sizes: readonly { readonly w: number; readonly h: number }[]): {
@@ -227,7 +212,6 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   let mode: DxMode = "pagina";
   let sizes: { w: number; h: number }[] = [];
   let tops: readonly number[] = [];
-  let zoom = 1;
   let at = 0;
   let words: number | null = null;
   const recs: PaperRec[] = [];
@@ -272,6 +256,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       imageNotShown: dxText("imageNotShown"),
     },
     onRestored: schedule,
+    onStale: schedule,
     ...(deps.paintContext ? { context: deps.paintContext } : {}),
   });
   /** Tutto da ridipingere: caratteri o immagini nuovi, un altro riquadro che ha scritto, il documento riaperto. */
@@ -286,12 +271,14 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     schedule();
   });
 
+  /** I px CSS di un punto: la scala della carta la decide la parte `views`, nello stato. */
+  const unit = (): number => parts.context.state.get().zoom * DX_PX;
+  const applyUnit = (): void => stage.style.setProperty("--u", `${unit()}px`);
+
   const lay = (): void => {
     const laid = layPages(sizes);
     tops = laid.tops;
-    if (scroll.clientWidth > 0) zoom = fitZoom(scroll.clientWidth, laid.pw);
-    const u = zoom * DX_PX;
-    stage.style.setProperty("--u", `${u}px`);
+    applyUnit();
     stage.style.setProperty("--pw", `${laid.pw}`);
     stage.style.setProperty("--sh", `${laid.sh}`);
     for (const side of ["--mt", "--mb", "--ml", "--mr"]) stage.style.setProperty(side, "0");
@@ -310,10 +297,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       painter.release(rec.el);
       rec.el.remove();
     }
+    // Prima le parti, che riadattano lo zoom alle pagine nuove; poi la carta.
+    paneChanged();
     paintNear();
     readAt();
     changed();
-    paneChanged();
   };
 
   const fetchList = (page: number): void => {
@@ -338,7 +326,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
 
   function paintNear(): void {
     if (closed || engine.docId === null || recs.length === 0) return;
-    const u = zoom * DX_PX;
+    const u = unit();
     const v0 = scroll.scrollTop - stage.offsetTop;
     const vh = scroll.clientHeight || 800;
     const near = pagesNear(tops, sizes.map((size) => size.h), u, v0, vh);
@@ -367,7 +355,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
 
   function readAt(): void {
     if (tops.length === 0) return;
-    const u = zoom * DX_PX;
+    const u = unit();
     const now = pageAt(tops, (scroll.scrollTop - stage.offsetTop + scroll.clientHeight * 0.4) / u);
     if (now === at) return;
     at = now;
@@ -389,6 +377,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     console.warn(`documenti: ${name} non si apre`, error);
     load.setAttribute("aria-busy", "false");
     withName(loadText, (n) => dxText("failed", { name: n }), name);
+    parts.context.state.set({ broken: true });
   };
 
   /** Il documento è (di nuovo) nel motore: misure, carta e parole da capo. */
@@ -526,6 +515,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     proofText: (page) => engine.client.proofText(whenOpen(), page),
     proofRects: (page, ranges) => engine.client.proofRects(whenOpen(), page, ranges),
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
+    state: (ids) => engine.client.state(whenOpen(), selection, ids),
     pageCount: () => sizes.length,
     async query(command, params) {
       whenOpen();
@@ -550,7 +540,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       paneChanged();
     },
     caret: () => caretState,
-    view: () => ({ u: zoom * DX_PX, tops, heights: sizes.map((size) => size.h) }),
+    view: () => ({ u: unit(), tops, widths: sizes.map((size) => size.w), heights: sizes.map((size) => size.h) }),
     scroller: scroll,
     focused: () => root.contains(document.activeElement),
     subscribe(listener) {
@@ -563,7 +553,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     doc,
     pane,
     painter,
-    layers: { content: over, marks, chrome: body, stage, ime, flow },
+    layers: { root, content: over, marks, chrome: body, stage, ime, flow },
     shell: {
       requestMode: (id) => deps.requestMode?.(id),
       requestLook: (look) => deps.requestLook?.(look),
@@ -576,15 +566,31 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       mode,
       look: shownLook(parent),
       readonly: false,
+      broken: false,
       tab: null,
       hf: false,
       tool: null,
       dock: null,
-      zoom,
+      zoom: 1,
       ink: "light",
       selectedObject: null,
     },
     ...(deps.dev !== undefined ? { dev: deps.dev } : {}),
+  });
+  // Ciò che le parti decidono sulla carta si vede sul guscio, prima di loro:
+  // chi legge una misura dopo aver cambiato lo stato la trova già nuova.
+  const dress = (): void => {
+    const { ink, look, mode: shown } = parts.context.state.get();
+    root.dataset.ink = ink;
+    root.dataset.paper = paperOf(look, shown);
+  };
+  dress();
+  const stopState = parts.context.state.subscribe((state, previous) => {
+    dress();
+    if (state.zoom === previous.zoom) return;
+    applyUnit();
+    paneChanged();
+    schedule();
   });
   for (const failure of parts.mountParts(deps.parts ?? [])) {
     console.error(`documenti: la parte «${failure.part}» non si è montata`, failure.error);
@@ -681,6 +687,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       stopOffers();
       life.abort();
       parts.close();
+      stopState();
       statusListeners.clear();
       paneListeners.clear();
       docListeners.clear();

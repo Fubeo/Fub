@@ -99,6 +99,12 @@ export function tinted(base: string, tint: number): string {
   return hex(fromHsl(h, s, Math.min(1, Math.max(0, next))));
 }
 
+/// `share` di `color` (da 0 a 1) sul bianco: il fondo tenue delle miniature.
+export function onWhite(color: string, share: number): string {
+  const rgb = parseHex(color);
+  return rgb ? hex(rgb.map((part) => Math.round(255 + (part - 255) * share)) as unknown as Rgb) : color;
+}
+
 /// La luminanza HSL di un colore, da 0 a 1.
 export function luminance(color: string): number {
   const rgb = parseHex(color);

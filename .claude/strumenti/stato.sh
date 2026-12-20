@@ -9,14 +9,24 @@
 . "$(dirname "$(readlink -f "$0")")/comune.sh"
 breve=0; [ "${1:-}" = --breve ] && breve=1
 p=$(in_pausa) && echo "PAUSA del lavoro nuovo: $p"
-if [ -f "$FUB_STATO/custode.pid" ] && kill -0 "$(cat "$FUB_STATO/custode.pid")" 2>/dev/null; then
-  echo "custode acceso (pid $(cat "$FUB_STATO/custode.pid"))"
+if pid=$(processo_vivo custode); then
+  echo "custode acceso (pid $pid)"; "$FUB_DIR/stallo.sh" --avvia
+elif m=$(custode_fermato); then
+  echo "custode SPENTO APPOSTA: $m. Non si riaccende da solo: fub custode, quando il motivo non vale più"
 elif [ $breve = 1 ]; then
   # Inizio sessione o dopo una compattazione: il custode si riaccende da solo
   # (unisce e allinea anche durante una pausa).
-  setsid nohup "$FUB_DIR/custode.sh" > "$FUB_LOG/custode.out" 2>&1 < /dev/null &
-  sleep 1; echo "custode era spento: riacceso ($(cat "$FUB_STATO/custode.pid" 2>/dev/null))"
-else echo "custode SPENTO: lancialo staccato dalla sessione: setsid nohup ~/.cache/fub-strumenti/custode.sh >/dev/null 2>&1 </dev/null & disown (un «( … &)» muore con la shell dello strumento)"; fi
+  accendi_custode; echo "custode era spento: riacceso ($(processo_vivo custode))"
+else echo "custode SPENTO: fub custode lo accende"; fi
+# Una sessione partita da una connessione ssh nuda muore con lei, e il lavoro
+# resta fermo finché qualcuno non se ne accorge.
+p=$$
+while [ "${p:-1}" -gt 1 ]; do
+  case $(ps -o comm= -p "$p") in
+    sshd*) echo "SESSIONE LEGATA ALLA CONNESSIONE: se l'ssh cade, il lavoro si ferma. Dillo al manutentore: va aperta dentro tmux (o un terminale che resta)"; break ;;
+  esac
+  p=$(ps -o ppid= -p "$p" | tr -d ' ')
+done
 # Claude Code legge istruzioni, skill e impostazioni dalla cartella principale:
 # se non ha quelle di main (il custode la porta avanti con FUB_SEGUI_MAIN=1),
 # la sessione lavora con regole vecchie.

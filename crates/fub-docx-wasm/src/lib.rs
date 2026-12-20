@@ -26,3 +26,4 @@ pub mod display;
 pub mod faces;
 pub mod objects;
 pub mod proof;
+pub mod state;

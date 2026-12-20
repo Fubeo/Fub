@@ -69,8 +69,8 @@ export const PERCORSO_BASELINE = /^apps\/client\/bench\/baseline\/[a-z0-9][a-z0-
 
 /**
  * I limiti dell'artefatto. La baseline più grande oggi pesa meno di 200 KB e
- * sono circa 1100; un cambiamento della cornice le tocca quasi tutte, e
- * l'artefatto porta per ognuna la foto attuale e la differenza (oltre 2000
+ * sono circa 600; un cambiamento della cornice le tocca quasi tutte, e
+ * l'artefatto porta per ognuna la foto attuale e la differenza (oltre 1000
  * file). I limiti lasciano un margine largo e fermano soltanto un artefatto
  * che non viene dal banco.
  */
@@ -764,7 +764,7 @@ function selfTest() {
     prova("artefatti: nessuna luce rossa", () => scegli([rossoAlle("dark", 0, "success")], [artefatto(1, "dark", 30)]).motivi.length === 1);
 
     // Il job del client, dove gira il presidio di `bench/scene.test.ts`.
-    const CLIENT = "client (type-check + test + build)";
+    const CLIENT = "client (type-check + build)";
     const verdi = [CAMBIA, "invarianti (abi↔WIT, additività, dipendenze)", CLIENT, ...TEST, "la WebView vera (WebKitGTK, S1–S3)"].map(
       (name) => ({ name, status: "completed", conclusion: "success" }),
     );

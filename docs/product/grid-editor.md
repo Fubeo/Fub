@@ -179,11 +179,28 @@ Con un foglio aperto la barra destra ha due schede, come nel simulatore.
 - **Proprietà del file**: fogli, foglio aperto, area usata, celle piene,
   formule, commenti, tabelle e cartella.
 
+Una riga che porta a un foglio nascosto non cambia foglio: un avviso dice
+quale scoprire. Di un riferimento a più celle la riga dice quante sono, di un
+commento il testo che la sua cella mostra.
+
 I riquadri leggono il provider con `fub.cellSide`, `fub.comments` e
 `fub.bookFacts` (letture del catalogo, senza modalità a comandi) soltanto
-mentre sono aperti, al più una volta ogni 120 ms dopo un cambio. Il codice è
+mentre si vedono e a cambi finiti: dopo 200 ms di quiete, 500 ms le proprietà,
+mai durante un trascinamento, una lettura per volta. In una scheda nascosta
+aspettano, e si rileggono una volta quando torna a vista. Il codice è
 in `apps/client/src/editors/grid/riquadri/` e
 `crates/fub-format-xlsx/src/grid/riquadri.rs`.
+
+## La miniatura nel commutatore
+
+In Ctrl+Tab una cartella mostra l'angolo in alto del foglio attivo: 18 righe e
+5 colonne col testo che le celle mostrano, gli allineamenti, il grassetto, le
+unioni e le intestazioni delle tabelle, senza righe e colonne nascoste. Sotto
+dice dove sta il file, quanti fogli ha e dove si vede. Mostra anche ciò che non
+è ancora salvato. Di un file rotto, protetto o che non c'è più restano le
+righe, senza miniatura. Il codice è in
+`apps/client/src/editors/grid/thumb.ts`; la registrazione in
+`apps/client/src/shells/scrittoio/tab-switcher/sheet-preview.ts`.
 
 ## Dove si trova
 

@@ -86,6 +86,7 @@ import {
 } from "./render-inline";
 import { mediaKindOfId } from "../../../media/media-types";
 import { TableWidget, tableGrids, tableOfBlock } from "./table-widget";
+import { typedTable, typingTable } from "./typed-table";
 import { propertiesExtension } from "./properties";
 import { liveReveal, type RevealPolicy } from "../../live-reveal";
 import { pendingGuide } from "./pending";
@@ -115,6 +116,7 @@ import {
 import { imageGestures } from "./image-live";
 import { CodeHeaderWidget, codeBlocks, codeWrapChanged, codeWraps } from "./code-block";
 import { blockPrefixes } from "./block-prefix";
+import { endPastLinks } from "./line-end";
 import { linkDialogOpener } from "./link-dialog";
 import { topChanges } from "./top-changes";
 import { mergeRanges, RowSweep, SpanIndex, symmetricDifference, uncovered } from "./live-spans";
@@ -1266,9 +1268,8 @@ export function livePreview(
       this.cancel = null;
     }
   });
-  // Le tabelle sono griglie (`table-widget.ts`), anche col cursore dentro: si
-  // scrivono cella per cella, e la sorgente con le pipe è della modalità
-  // Sorgente.
+  // Le tabelle sono griglie (`table-widget.ts`), anche col cursore dentro,
+  // salvo quella che si sta battendo con le pipe (`typed-table.ts`).
   // I widget coprono solo ciò che il testo non può dire: diagrammi resi,
   // immagini, embed e tabelle complesse non hanno coordinate riga-per-riga
   // nel testo e il click nativo non li raggiunge. Tutto il resto — titoli,
@@ -1280,9 +1281,8 @@ export function livePreview(
     "heading", "list", "blockquote", "code", "incomplete", "hr",
     "frontmatter", "html", "definition", "footnote-definition",
   ]);
-  // Un paragrafo fatto solo di immagini o embed (`![alt](x.png)`,
-  // `![[foto.png|120]]`) non ha prosa da scrivere: fuori dal cursore si vede
-  // reso, come in Lettura, e col cursore dentro torna sorgente.
+  // Un paragrafo di sole immagini o embed (`![alt](x.png)`, `![[foto.png]]`)
+  // fuori dal cursore si vede reso, e col cursore dentro torna sorgente.
   const MEDIA = String.raw`(?:!\[[^\]\n]*\]\([^)\n]*\)|!\[\[[^\]\n]+\]\])`;
   const ONLY_MEDIA = new RegExp(`^\\s*${MEDIA}(?:\\s+${MEDIA})*\\s*$`);
   const onlyMedia = (text: string): boolean => text.length < 4096 && ONLY_MEDIA.test(text);
@@ -1292,9 +1292,8 @@ export function livePreview(
   const MEDIA_ALL = new RegExp(MEDIA, "g");
   const onlyImages = (text: string): boolean => onlyMedia(text) && [...text.matchAll(MEDIA_ALL)].every(([found]) =>
     !found.startsWith("![[") || mediaKindOfId(found.slice(3, -2).split("|")[0]!.split("#")[0]!.trim()) === "image");
-  // Che un blocco sia rendibile, e se è una griglia, dipende soltanto dal suo
-  // testo: si ricorda per il blocco reso davvero, che una modifica altrove
-  // lascia com'è.
+  // Che un blocco sia rendibile, e se è una griglia, dipende solo dal suo
+  // testo: si ricorda per il blocco reso, che una modifica altrove lascia.
   const shapes = new WeakMap<object, { rendered: boolean; grid: boolean }>();
   const shapeOf = (block: MarkdownBlock): { rendered: boolean; grid: boolean } => {
     const origin = blockOrigin(block);
@@ -1371,6 +1370,7 @@ export function livePreview(
     const ranges: Range<Decoration>[] = [];
     const to = from + mark.offset + mark.length;
     const { linkCard, grid, liveCard } = mark;
+    if (grid && typingTable(state, from)) return { decision: "s", ranges };
     if (liveCard !== undefined && callbacks.liveCards) {
       // Col cursore dentro l'embed si scrive com'è; scelta coi Blocchi la
       // scheda resta scheda, come un diagramma (E19).
@@ -1909,7 +1909,7 @@ export function livePreview(
     }
   });
   return [
-    theme, figureTheme(), footnoteLabelsField, blocks, gapLines, parseRest, plugin, blockPrefixes(), emptyPairsExtension(), pendingGuide(), edgeSpaces(), keepMarks(), signsOnFirstLetter(), codeBlocks(), calloutGestures(), detailsLive(), imageGestures(), hangingIndent(), mathPopovers((view, pos, side) => formulaIn(view.plugin(plugin)?.decorations, pos, side)), liveHints(() => callbacks.slashEnabled?.() ?? false), deleteKeys, realign, tableGrids(callbacks),
+    theme, figureTheme(), footnoteLabelsField, typedTable, blocks, gapLines, parseRest, plugin, blockPrefixes(), endPastLinks(), emptyPairsExtension(), pendingGuide(), edgeSpaces(), keepMarks(), signsOnFirstLetter(), codeBlocks(), calloutGestures(), detailsLive(), imageGestures(), hangingIndent(), mathPopovers((view, pos, side) => formulaIn(view.plugin(plugin)?.decorations, pos, side)), liveHints(() => callbacks.slashEnabled?.() ?? false), deleteKeys, realign, tableGrids(callbacks),
     propertiesExtension(),
     callbacks.linkCard ? linkCardGestures(callbacks.linkCard) : [],
     commentEditing(forms), commentCopy(forms),

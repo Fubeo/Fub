@@ -72,6 +72,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
     fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
     fub_hit: answer("fub_hit", { pos: null }),
     fub_caret: answer("fub_caret", { caret: null, rects: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
+    fub_state: answer("fub_state", { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, selection: false, disabled: [], revision: "1" }),
     fub_proof_text: answer("fub_proof_text", {
       paras: [{ path: [0], text: "Perché Fubb", lang: "it-IT", list: false, skip: [[0, 6]] }],
       revision: "1",

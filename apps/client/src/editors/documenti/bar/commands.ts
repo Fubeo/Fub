@@ -1,0 +1,142 @@
+// Le azioni del documento per la shell (`SurfaceEditorActions`, dato con
+// `ctx.offer.actions`) e le scorciatoie del vassoio col fuoco nel documento.
+//
+// Gli id sono quelli dell'editor ricco di oggi (`editors/core/editor-actions.ts`,
+// `RICH_CHORDS`) dove il significato è lo stesso: così la palette, la barra
+// del formato e i menu della shell trovano il grassetto del documento come
+// quello di una nota. Ogni id dà un comando del motore; un comando che quegli
+// id non hanno (le note, la nota di chiusura) resta nel vassoio, con la sua
+// scorciatoia qui.
+import type { EditorActionState, SurfaceEditorActions } from "../../core/editor-actions";
+import { RICH_CHORDS } from "../../rich/surface";
+import { keyboardPlatform, matchesBinding } from "../../../ui/commands";
+import type { BarState } from "./spec";
+
+type Params = Readonly<Record<string, unknown>>;
+
+/** Un'azione: il comando del motore, i suoi parametri e quando è «premuta». */
+export interface DocAction {
+  readonly command: string;
+  readonly params?: (s: BarState) => Params;
+  /** `null`: l'azione inserisce e non commuta niente. */
+  readonly active: (s: BarState) => boolean | null;
+}
+
+const format = (key: string) => (s: BarState): boolean => s.cmd?.format[key] === true;
+const aligned = (value: string): DocAction => ({
+  command: "para.align",
+  params: () => ({ value }),
+  active: (s) => s.cmd?.para?.align === value,
+});
+const spaced = (value: number): DocAction => ({
+  command: "para.lineSpacing",
+  params: () => ({ value }),
+  active: (s) => s.cmd?.para?.lineSpacing === value,
+});
+const listed = (command: string, kind: "bullet" | "number"): DocAction => ({
+  command,
+  params: (s) => (s.cmd?.para?.list === kind ? { off: true } : {}),
+  active: (s) => s.cmd?.para?.list === kind,
+});
+const inserts = (command: string, params?: Params): DocAction => ({
+  command,
+  ...(params ? { params: () => params } : {}),
+  active: () => null,
+});
+
+/** Gli id della shell che il documento sa fare, col loro comando del motore. */
+export const DOC_ACTIONS: Readonly<Record<string, DocAction>> = {
+  "markdown.bold": { command: "format.bold", active: format("bold") },
+  "markdown.italic": { command: "format.italic", active: format("italic") },
+  "markdown.strikethrough": { command: "format.strikethrough", active: format("strike") },
+  "rich.underline": { command: "format.underline", active: format("underline") },
+  "rich.superscript": { command: "format.superscript", active: format("superscript") },
+  "rich.subscript": { command: "format.subscript", active: format("subscript") },
+  "markdown.clear": inserts("format.clear"),
+  "markdown.list.bullet": listed("para.bullets", "bullet"),
+  "markdown.list.ordered": listed("para.numbering", "number"),
+  "rich.indent.increase": inserts("para.indent"),
+  "rich.indent.decrease": inserts("para.outdent"),
+  "rich.align.left": aligned("left"),
+  "rich.align.center": aligned("center"),
+  "rich.align.right": aligned("right"),
+  "rich.align.justify": aligned("justify"),
+  "rich.line.1": spaced(1),
+  "rich.line.1.15": spaced(1.15),
+  "rich.line.1.5": spaced(1.5),
+  "rich.line.2": spaced(2),
+  "rich.line.2.5": spaced(2.5),
+  "rich.line.3": spaced(3),
+  "rich.break.page": inserts("insert.pageBreak"),
+};
+
+/** Le scorciatoie del vassoio che non sono azioni della shell (`dxKey` del simulatore). */
+export const BAR_KEYS: Readonly<Record<string, DocAction>> = {
+  "Mod-Alt-f": inserts("references.footnote", {}),
+  "Mod-Alt-d": inserts("references.endnote", {}),
+};
+
+export interface DocActionDeps {
+  state(): BarState;
+  /** Si scrive adesso: non in sola lettura, non in Lettura, e il file si è aperto. */
+  editable(): boolean;
+  send(command: string, params?: Params): void;
+  undo(step: -1 | 1): void;
+  comment(): void;
+  subscribe(listener: () => void): () => void;
+}
+
+/** Le azioni per la shell: lo stesso stato e gli stessi comandi del vassoio. */
+export function docEditorActions(deps: DocActionDeps): SurfaceEditorActions {
+  const special = new Set(["text.undo", "text.redo", "rich.comment"]);
+  const known = (id: string): boolean => id in DOC_ACTIONS || special.has(id);
+  const stateOf = (id: string): EditorActionState => {
+    const s = deps.state();
+    if (id === "text.undo" || id === "text.redo") {
+      return { enabled: deps.editable() && (id === "text.undo" ? s.cmd?.undo : s.cmd?.redo) === true, active: null };
+    }
+    if (id === "rich.comment") return { enabled: deps.editable() && s.cmd?.selection === true, active: null };
+    const action = DOC_ACTIONS[id];
+    if (!action) return { enabled: false, active: null };
+    return { enabled: deps.editable() && !!s.cmd && !s.cmd.disabled.includes(action.command), active: action.active(s) };
+  };
+  return {
+    has: known,
+    editable: () => deps.editable(),
+    state: stateOf,
+    run(id) {
+      if (!known(id) || !stateOf(id).enabled) return false;
+      if (id === "text.undo" || id === "text.redo") deps.undo(id === "text.undo" ? -1 : 1);
+      else if (id === "rich.comment") deps.comment();
+      else {
+        const action = DOC_ACTIONS[id]!;
+        deps.send(action.command, action.params?.(deps.state()));
+      }
+      return true;
+    },
+    chord: (id) => (known(id) ? RICH_CHORDS[id] ?? null : null),
+    subscribe: (listener) => deps.subscribe(listener),
+  };
+}
+
+/**
+ * Il tasto premuto col fuoco nel documento, se è una scorciatoia del
+ * documento: lo esegue e dice `true`. Annulla e ripeti li prende già il
+ * campo del testo; qui restano per il fuoco sul resto del riquadro.
+ */
+export function runDocKey(event: KeyboardEvent, actions: SurfaceEditorActions, deps: DocActionDeps): boolean {
+  if (!deps.editable()) return false;
+  const platform = keyboardPlatform(globalThis.navigator?.platform ?? "");
+  for (const [id, chord] of Object.entries(RICH_CHORDS)) {
+    if (!actions.has(id) || !matchesBinding(event, chord, platform)) continue;
+    return actions.run(id);
+  }
+  for (const [chord, action] of Object.entries(BAR_KEYS)) {
+    if (!matchesBinding(event, chord, platform)) continue;
+    const s = deps.state();
+    if (!s.cmd || s.cmd.disabled.includes(action.command)) return false;
+    deps.send(action.command, action.params?.(s));
+    return true;
+  }
+  return false;
+}
