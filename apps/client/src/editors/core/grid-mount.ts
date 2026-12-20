@@ -101,6 +101,14 @@ export function mountGrid(
   let ribbon: GridRibbon | null = null;
   let dialogs: GridDialogs | null = null;
   let waiting: GridDialog | null = null;
+  // Col vassoio Ctrl F e Ctrl H aprono la riga Trova sopra la griglia; chi
+  // chiede la finestra per nome (la tavolozza, «Comandi») ha quella.
+  const openDialog = (dialog: GridDialog): void => {
+    const asked = dialog.id === "find" ? JSON.parse(dialog.params || "{}") as { replace?: unknown; window?: unknown } : null;
+    if (asked && asked.window !== true && ribbon?.find) ribbon.find(asked.replace === true);
+    else if (dialogs) dialogs.open(dialog);
+    else waiting = dialog;
+  };
   let destroyed = false;
   // I riquadri della barra destra (Cella, Commenti, Proprietà del file)
   // arrivano anche loro con un `import()`; fino ad allora non ce n'è nessuno.
@@ -133,6 +141,7 @@ export function mountGrid(
       sideChanged();
     },
     onCommands: () => ribbon?.schedule(),
+    onPaint: () => ribbon?.schedule(),
     onView: () => {
       ribbon?.schedule();
       cellChanged();
@@ -143,10 +152,7 @@ export function mountGrid(
       cellChanged();
     },
     shellOwns: (event) => advance(allCommands(), null, event, keyboardPlatform(navigator.platform)).type !== "passa",
-    onDialog: compact ? undefined : (dialog) => {
-      if (dialogs) dialogs.open(dialog);
-      else waiting = dialog;
-    },
+    onDialog: compact ? undefined : openDialog,
     grid: compact && options.gridHost ? compactKit.compactGridHost(options.gridHost) : options.gridHost,
     theme: currentTheme(),
     pdf,
@@ -204,8 +210,9 @@ export function mountGrid(
       if (destroyed) return;
       ribbon = mount(engine);
       dialogs = mountGridDialogs(engine);
-      if (waiting) dialogs.open(waiting);
+      const first = waiting;
       waiting = null;
+      if (first) openDialog(first);
     },
     () => {},
   );

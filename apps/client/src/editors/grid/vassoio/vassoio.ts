@@ -16,9 +16,16 @@ import { readView } from "../vista";
 import { trayContextMenu } from "./menu";
 import { mountTrayMini } from "./mini";
 import { traySpec, type TrayContext } from "./sezioni";
+import { createGridFind, type FindEngine } from "./trova";
 
 /** Il vassoio: la stessa forma del nastro, per chi monta il foglio. */
 export type GridTray = GridRibbon;
+
+/// Se il motore ha ciò che serve alla riga Trova: la griglia sì, quelli finti
+/// delle prove non sempre.
+function searchable(engine: RibbonEngine): engine is RibbonEngine & FindEngine {
+  return Boolean(engine.run && engine.selectionRefs && engine.selectCell && engine.activeSheetId && engine.getDoc && engine.writable);
+}
 
 export function mountTray(engine: RibbonEngine): GridTray {
   const life = openLifetime();
@@ -45,9 +52,13 @@ export function mountTray(engine: RibbonEngine): GridTray {
   // comandi. Spento davvero: nascosto, nessun riquadro resta aperto.
   const quiet = (): boolean => host.hasAttribute("data-quiet") || !(engine.servesCommands?.() ?? engine.commandable());
 
+  const find = searchable(engine) ? createGridFind(engine, life) : null;
+
   let bar: OfficeBarController<RibbonView> | null = null;
   const refresh = (): void => {
     if (life.closed || !bar) return;
+    // Anche col vassoio che tace: in Visualizzazione si cerca lo stesso.
+    find?.refresh();
     const hide = quiet();
     if (bar.el.hidden !== hide) bar.el.hidden = hide;
     if (!hide) bar.sync();
@@ -59,6 +70,7 @@ export function mountTray(engine: RibbonEngine): GridTray {
     view: () => readView(engine),
     refresh,
     give: (id, params) => palette.give(id, params),
+    ...(find ? { find: (replace: boolean) => find.open(replace) } : {}),
   };
   bar = createOfficeBar({ ...traySpec(ctx), lifetime: life });
   bar.el.classList.add("grid-tray");
@@ -98,6 +110,7 @@ export function mountTray(engine: RibbonEngine): GridTray {
     schedule,
     contextMenu: (target) => (quiet() ? [] : trayContextMenu(ctx, target)),
     mountMini: (host) => (quiet() ? () => {} : mountTrayMini(ctx, host)),
+    ...(find ? { find: (replace: boolean) => find.open(replace) } : {}),
     destroy: () => life.close(),
   };
 }

@@ -659,21 +659,31 @@ textarea.of-in {
   height: 28px;
 }
 
+/* I 5 px fra la lente e il testo li tiene il campo, così l'anello del fuoco
+   non tocca le lettere. */
 .of-fr > svg {
   flex: none;
-  margin: 0 5px 0 8px;
+  margin: 0 0 0 8px;
 }
 
 .of-fi {
   flex: 1;
   min-width: 0;
   height: 28px;
-  padding: 0;
+  padding: 0 5px;
   border: 0;
+  border-radius: 7px;
   outline: 0;
   background: none;
   color: var(--text);
   font: 13px var(--font-ui);
+}
+
+/* Un filo solo, dentro il bordo della striscia: il simulatore lascia dire il
+   fuoco al cursore, che da tastiera non basta. */
+.of-fi:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  box-shadow: none;
 }
 
 .of-fi::placeholder {
@@ -691,6 +701,14 @@ textarea.of-in {
 
 .of-fn[data-none] {
   color: var(--danger);
+}
+
+.of-fr .gb:disabled {
+  opacity: 0.36;
+}
+
+.of-fr .gsep {
+  margin: 0 3px;
 }
 
 .of-fr2 {

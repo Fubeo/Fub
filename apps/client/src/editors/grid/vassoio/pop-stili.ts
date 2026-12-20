@@ -49,7 +49,15 @@ export function tableStylesPop(ctx: TrayContext, anchor: HTMLElement): HTMLEleme
           b.setAttribute("aria-pressed", String(table?.style === style));
           const color = look.headerFill ?? look.line;
           if (color) b.style.setProperty("--c", color);
-          b.append(doc.createElement("i"), doc.createElement("i"), doc.createElement("i"), doc.createElement("i"));
+          // La carta del foglio: gli stili hanno neri e blu scuri, che sul
+          // riquadro nella luce scura non si vedrebbero.
+          b.style.setProperty("--carta", view.theme[0] ?? "#ffffff");
+          const rows = [0, 1, 2, 3].map(() => doc.createElement("i"));
+          // Negli Scuri l'intestazione è nera per tutti: il colore è nel corpo.
+          if (look.bodyFill) {
+            for (const [at, fill] of [look.bodyFill, look.bandFill, look.bodyFill].entries()) rows[at + 1]!.style.background = fill ?? look.bodyFill;
+          }
+          b.append(...rows);
           b.addEventListener("click", () => {
             officePopOff();
             back();
