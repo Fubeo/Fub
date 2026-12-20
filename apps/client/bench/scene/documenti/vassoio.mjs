@@ -7,6 +7,19 @@ import { LETTERA } from "./lettera.mjs";
 
 const TABELLA = '.pane.focus .of-tab[data-sec="table"]:not([hidden])';
 
+/// Sceglie col mouse un pezzo della prima riga, dal cursore in poi: la
+/// mini-barra nasce solo quando il puntatore lascia la scelta.
+export async function trascinaLaScelta(page) {
+  const caret = await page.locator(".pane.focus .dx-caret").boundingBox();
+  if (!caret) throw new Error("il cursore all'inizio della lettera non si vede");
+  const y = caret.y + caret.height / 2;
+  await page.mouse.move(caret.x + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(caret.x + 120, y, { steps: 6 });
+  await page.waitForSelector(".pane.focus .dx-sels > .dx-r");
+  await page.mouse.up();
+}
+
 export const SCENE = [
   {
     id: "documenti-tabella",
@@ -21,6 +34,18 @@ export const SCENE = [
       }
       await page.locator(TABELLA).click();
       await page.waitForSelector('.pane.focus .of-bar[data-sec="table"] [data-c="tr-a"]');
+      await dueFotogrammi(page);
+    },
+  },
+  {
+    id: "documenti-mini-barra",
+    title: "Documenti: la mini-barra sul testo scelto col mouse",
+    query: LETTERA,
+    prepare: async (page) => {
+      await cursoreAllInizio(page);
+      await trascinaLaScelta(page);
+      await page.waitForSelector(".pane.focus .of-mini");
+      await page.mouse.move(0, 0);
       await dueFotogrammi(page);
     },
   },

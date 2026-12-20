@@ -355,6 +355,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             changes: 0,
             change: false,
             selection: sel.anchor.off !== sel.focus.off,
+            blank: sel.anchor.off === sel.focus.off,
             disabled: req.ids.filter((id) => !KNOWN_COMMANDS.has(id) || (id === "edit.undo" && doc.revision === 0)),
             revision: doc.revision,
           },
