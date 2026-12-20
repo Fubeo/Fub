@@ -255,7 +255,8 @@ in tre modi, uguali nell'editor dei documenti Word:
 - **L'impostazione** Editor › «Tab sposta il fuoco» (`editor.tab-focus`, di
   serie spenta): accesa, Tab e Maiusc+Tab spostano sempre il fuoco e nel testo
   non rientrano più.
-- **F6** porta alla zona seguente della finestra, da ovunque.
+- **F6** porta alla zona seguente della finestra, da ovunque, un riquadro dopo
+  l'altro quando sono più d'uno.
 
 L'ordine del Tab è quello che si vede: la testata della pagina (icona,
 strumenti, titolo, proprietà), poi il testo, poi la regione dopo l'editor.

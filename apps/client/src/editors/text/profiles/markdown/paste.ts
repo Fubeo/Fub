@@ -8,7 +8,7 @@ import { inContentSpace, sanitizeFragment, VAULT_SRC_ATTRIBUTE } from "../../../
 import { readClipboard } from "../../../../platform/clipboard";
 import { escapeLinkLabel, linkDestination } from "./link-syntax";
 import { AddressChoiceWidget, bareUrl } from "./link-card";
-import { carriedMarkdown } from "./comments/copy";
+import { carriedMarkdown, FUB_SOURCE_TYPE } from "./comments/copy";
 import { webEmbedOf } from "./web-embed";
 import { cellsOrigin } from "./cells-clipboard";
 import { declaredLanguage } from "./render";
@@ -16,8 +16,10 @@ import { resolvedLanguage } from "../../../../i18n/strings";
 import { cellsEmbed, tsvTable } from "./table-sheet";
 
 // Un commento CriticMarkup (`{>>…<<}`, T21) è Markdown di Fub: incollato da
-// una nota resta commento, invece di passare dall'HTML che non lo porta.
-const markdownSource = /(?:^|\n)[ \t]{0,3}(?:#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s|```|~~~)|\[[^\]\n]+\]\([^\n)]+\)|\*{1,2}[^*\n]+\*{1,2}|_{1,2}[^_\n]+_{1,2}|`[^`\n]+`|\{>>[^\n]*?<<\}/u;
+// una nota resta commento, invece di passare dall'HTML che non lo porta. Lo
+// stesso un link interno `[[…]]`: dal menu gli appunti non hanno il segno di
+// Fub (`FUB_SOURCE_TYPE`), e decide il testo.
+const markdownSource = /(?:^|\n)[ \t]{0,3}(?:#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s|```|~~~)|\[[^\]\n]+\]\([^\n)]+\)|\*{1,2}[^*\n]+\*{1,2}|_{1,2}[^_\n]+_{1,2}|`[^`\n]+`|\{>>[^\n]*?<<\}|\[\[[^\]\n]+\]\]/u;
 const contentAnchorPrefix = `#${inContentSpace("")}`;
 
 // Turndown serve solo a un incolla ricco, e stava nel chunk che le tre
@@ -203,7 +205,7 @@ function richPaste(data: DataTransfer): RichPaste | null {
   const declared = data.getData("text/markdown");
   if (declared) return data.getData("text/plain") ? null : { markdown: declared };
   const plain = data.getData("text/plain");
-  if (plain && markdownSource.test(plain)) return null;
+  if (plain && (data.getData(FUB_SOURCE_TYPE) || markdownSource.test(plain))) return null;
   return { html };
 }
 

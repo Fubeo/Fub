@@ -80,14 +80,19 @@ export function focusNeighbour(direction: Direction): boolean {
   if (!next) return false;
   focusPane(next);
   focusEditor();
-  // Un foglio senza superficie che prenda il fuoco (vuoto, o una vista) lo
-  // lascerebbe nel foglio di prima: i tasti andrebbero a un foglio e il fuoco
-  // dichiarato a un altro. Lo si posa sulla sua linguetta, o su ciò che ha.
   const el = paneElements().find((pane) => pane.dataset.pane === next);
-  if (el && !el.contains(document.activeElement)) {
-    const landing =
-      el.querySelector<HTMLElement>('.tab[aria-selected="true"]') ?? el.querySelector<HTMLElement>("button, [tabindex]");
-    landing?.focus();
-  }
+  if (el) landOnPane(el);
   return true;
+}
+
+/**
+ * Un foglio senza superficie che prenda il fuoco (vuoto, o una vista) lo
+ * lascerebbe nel foglio di prima: i tasti andrebbero a un foglio e il fuoco
+ * dichiarato a un altro. Lo si posa sulla sua linguetta, o su ciò che ha.
+ */
+export function landOnPane(el: HTMLElement): void {
+  if (el.contains(document.activeElement)) return;
+  const landing =
+    el.querySelector<HTMLElement>('.tab[aria-selected="true"]') ?? el.querySelector<HTMLElement>("button, [tabindex]");
+  landing?.focus();
 }
