@@ -11,7 +11,8 @@ import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
 import { docEditorActions, runDocKey, type DocActionDeps } from "./commands";
 import { createBarState } from "./state";
-import { BAR_COMMANDS, docBarSpec, type BarDeps, type DocStyleEntry } from "./spec";
+import { mountMini } from "./mini";
+import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry } from "./spec";
 import { barText } from "./strings";
 
 /** Il posto del vassoio nel giro di F6: prima del documento. */
@@ -74,11 +75,13 @@ export function mount(ctx: DxPartContext): Disposer {
     alive,
   };
 
+  const colors = textColors(send);
+
   // La sezione scelta prima (un riquadro rimontato): la barra, nascendo, dice
   // la sua prima sezione a `onSection`.
   const section = ctx.state.get().tab;
   const bar = createOfficeBar({
-    ...docBarSpec(deps),
+    ...docBarSpec(deps, colors),
     lifetime: life,
     onSection: (id) => ctx.state.set({ tab: id }),
   });
@@ -108,6 +111,7 @@ export function mount(ctx: DxPartContext): Disposer {
   };
   life.add(source.subscribe(sync));
   sync();
+  life.add(mountMini(ctx, { source, colors, editable, send, comment }));
 
   // Le azioni della shell e le scorciatoie col fuoco nel documento.
   const actionDeps: DocActionDeps = {

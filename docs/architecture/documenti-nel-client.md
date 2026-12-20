@@ -228,7 +228,13 @@ quello di prima.
   dei comandi. La parte offre alla shell le stesse azioni con gli id
   dell'editor ricco (`markdown.bold`, `rich.align.center`…, `bar/commands.ts`),
   le scorciatoie col fuoco nel documento (anche Ctrl+Alt+F e Ctrl+Alt+D per
-  le note), la zona di F6 e «Registra» nella banda di stato.
+  le note), la zona di F6 e «Registra» nella banda di stato. La **mini-barra**
+  (`bar/mini.ts`: grassetto, corsivo, sottolineato, evidenziatore, colore,
+  commento) nasce sopra il testo scelto quando il mouse lo lascia, se nella
+  scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
+  colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
+  «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
+  anche se il vassoio ha già tutto, come nel simulatore.
 - **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`): il cursore e la scelta sono riquadri in punti
   sopra la carta; il fuoco sta in un campo nascosto vuoto che traduce tasti
   e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in
@@ -247,9 +253,16 @@ quello di prima.
 - **I pannelli** (parte `side`, `side/index.ts`): Revisioni, Commenti e
   Proprietà nell'ispettore. Leggono dal motore (`review.changes`,
   `review.comments`, `file.info`, comandi puri) quando una scheda si apre, e
-  dopo una modifica solo se una scheda è aperta o c'è un filo di commento
-  aperto, al più ogni 120 ms. Accetta, rifiuta, rispondi, risolvi ed elimina
-  passano da `doc.cmd` con la selezione del riquadro. Le risposte e le
+  dopo una modifica, al più ogni 120 ms, solo se una scheda è aperta; i
+  commenti sempre, tranne in Lettura, per le **bolle** nel margine destro
+  (`side/bubbles.ts`, in `.dx-marks`): il ponte aggiunge a ogni commento il
+  posto sulla carta, la fine e il testo commentato (`comments.rs`). Una bolla
+  apre il filo; è accesa col filo aperto o col cursore nel suo testo.
+  «Commento» nel vassoio, o Ctrl Alt M, commenta il testo scelto. Accetta,
+  rifiuta, rispondi, risolvi ed elimina passano da `doc.cmd` con la selezione
+  del riquadro; accettando o rifiutando una revisione ciò che va via sbiadisce
+  sotto un velo di 170 ms, e se il documento cambia in quel tempo il comando
+  non parte. I commenti, le risposte e le
   revisioni portano il nome di `profile.name` (o di `comments.author`, il
   nome chiesto la prima volta nel filo): il motore lo riceve con
   `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
@@ -398,7 +411,8 @@ scrive.
 Le scene di `scene/documenti/oggetti.mjs` prendono gli oggetti col mouse, nel
 loro punto della pagina: `documenti-oggetto` (un'immagine con le maniglie),
 `documenti-formula`, `documenti-oggetti` (due insieme) e `documenti-lazo`; la
-mappa confronta la cornice sulle prime due.
+mappa confronta la cornice sulle prime due. `documenti-mini-barra`
+(`scene/documenti/vassoio.mjs`) trascina il mouse sulla prima riga.
 
 `documenti-correttore` scrive in cima una parola sbagliata e apre il menu dei
 suggerimenti sulla sua ondina; la rotta del correttore è finta

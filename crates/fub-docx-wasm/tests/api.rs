@@ -598,6 +598,32 @@ fn the_state_for_the_tray_says_the_changes() {
     assert_eq!(state(&mut docs, h, caret(3)).unwrap()["changes"], 1);
 }
 
+/// La mini-barra chiede se nella scelta c'è del testo: un cursore, soli spazi e
+/// paragrafi vuoti no; una lettera basta, anche in mezzo a più paragrafi.
+#[test]
+fn the_state_for_the_tray_says_a_blank_selection() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    let write = |text: &str| json!({"id": "text.insert", "params": {"text": text}});
+    cmd(&mut docs, h, write("   ")).unwrap();
+    cmd(&mut docs, h, json!({"id": "text.newParagraph"})).unwrap();
+    cmd(&mut docs, h, write("  a")).unwrap();
+    let at = |par: u32, off: u32| json!({"story": "body", "path": [par], "off": off});
+    for (from, to, blank) in [
+        (at(0, 1), at(0, 1), true),
+        (at(0, 0), at(0, 3), true),
+        (at(0, 0), at(1, 2), true),
+        (at(0, 0), at(1, 3), false),
+        (at(1, 3), at(0, 2), false),
+    ] {
+        let sel = json!({"sel": {"anchor": from, "focus": to}, "ids": []});
+        let now = state(&mut docs, h, sel.clone()).unwrap();
+        assert_eq!(now["blank"], blank, "{sel}");
+    }
+}
+
 /// Leggere lo stato fra due battute non spezza il passo di Annulla.
 #[test]
 fn reading_the_state_does_not_split_the_undo_step() {
