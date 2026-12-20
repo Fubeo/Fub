@@ -103,7 +103,8 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
   };
 
   function onKey(event: KeyboardEvent): boolean {
-    if (composingKey(event) || drawing.holds(event.target) || event.ctrlKey || event.metaKey || event.altKey) return false;
+    // Solo i tasti premuti nella pagina: nel vassoio, nei pannelli e nell'editor del disegno valgono per chi ha il fuoco.
+    if (event.target !== ime || composingKey(event) || event.ctrlKey || event.metaKey || event.altKey) return false;
     const objects = choice.objects();
     const arrow = ARROWS[event.key];
     if (arrow) {

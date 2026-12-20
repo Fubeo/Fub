@@ -38,8 +38,6 @@ export interface DrawingEditor {
   create(): Promise<void>;
   finish(): Promise<void>;
   isOpen(): boolean;
-  /** Se l'elemento sta nell'editor aperto: i suoi tasti non sono del documento. */
-  holds(target: EventTarget | null): boolean;
   dispose(): void;
 }
 
@@ -191,7 +189,6 @@ export function createDrawing(ctx: DxPartContext, deps: DrawingDeps): DrawingEdi
     },
     finish,
     isOpen: () => session !== null,
-    holds: (target) => session !== null && target instanceof Node && session.host.contains(target),
     dispose() {
       // Il riquadro che si chiude col disegno aperto lo scrive: la sessione salva dopo.
       void finish();

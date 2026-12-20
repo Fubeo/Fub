@@ -187,6 +187,21 @@ describe("gli oggetti nel documento nuovo", () => {
     await vi.waitFor(() => expect(b.frame()).toBeNull());
   });
 
+  it("i tasti premuti sui comandi del vassoio restano dei comandi, con un oggetto scelto", async () => {
+    const b = await bench(`Ecco ${M} qui`, [floating(60, 20)]);
+    b.click(80, 40);
+    expect(b.chosen()).toBe(1);
+    const command = document.createElement("button");
+    b.ctx.layers.root.append(command);
+    for (const name of ["Enter", "Delete", "ArrowRight", "Tab"]) {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+      command.dispatchEvent(event);
+      expect(event.defaultPrevented, name).toBe(false);
+    }
+    expect(b.chosen()).toBe(1);
+    expect(b.calls()).toEqual([]);
+  });
+
   it("Maiusc sceglie più oggetti: una cornice sola, si muovono e si tolgono insieme", async () => {
     const b = await bench(`${M} Cara ${M} Anna`, [floating(100, 300), floating(300, 300)]);
     b.click(120, 320);
