@@ -376,7 +376,6 @@ export async function openColumnFilter(engine: GridEngine, request: ColumnFilter
     return;
   }
   const { detail, filtered } = read;
-  const doc = engine.ribbonHost().ownerDocument;
   let form: FilterFormHandle | null = null;
   const opened = officePop(engine.ribbonHost(), (el) => {
     form = fillFilterForm(el, {
