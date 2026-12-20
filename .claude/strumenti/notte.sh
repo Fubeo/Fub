@@ -47,20 +47,20 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--sincronizza" ] || [ "${1:-}" =
   sincronizza() { # [forza]: ricopia i file del simulatore se cambiati
     local firma; firma=$(sim_file | while read -r f _; do md5sum "$f"; done | md5sum | cut -c1-32)
     [ -z "${1:-}" ] && [ "$firma" = "$(command cat "$FUB_STATO/notte-sim" 2>/dev/null)" ] && return 0
-    ssh "$FUB_CLUSTER" 'mkdir -p ~/.config/fub-notte && rm -f ~/.config/fub-notte/sim.html ~/.config/fub-notte/cmp.mjs ~/.config/fub-notte/aree.json' || return 1
+    sul_cluster 'mkdir -p ~/.config/fub-notte && rm -f ~/.config/fub-notte/sim.html ~/.config/fub-notte/cmp.mjs ~/.config/fub-notte/aree.json' || return 1
     while read -r f nome; do
-      scp -q "$f" "$FUB_CLUSTER:.config/fub-notte/.$nome.nuovo" &&
-        ssh -n "$FUB_CLUSTER" "mv -f ~/.config/fub-notte/.$nome.nuovo ~/.config/fub-notte/$nome" || return 1
+      al_cluster "$f" ".config/fub-notte/.$nome.nuovo" &&
+        sul_cluster "mv -f ~/.config/fub-notte/.$nome.nuovo ~/.config/fub-notte/$nome" || return 1
     done < <(sim_file)
     echo "$firma" > "$FUB_STATO/notte-sim"
-    echo "simulatore copiato sul cluster ($(sim_file | wc -l) file)"
+    echo "simulatore copiato sul cluster$(cluster_qui && echo ' (local mode: qui)') ($(sim_file | wc -l) file)"
   }
   rossi_a_caso() { # i rossi a caso da rifare la notte dopo, se la lista è cambiata
     local lista firma
     lista=$("$FUB_DIR/telemetria.sh" da-riprodurre) || return 1
     firma=$(printf '%s' "$lista" | md5sum | cut -c1-32)
     [ "$firma" = "$(command cat "$FUB_STATO/notte-rossi" 2>/dev/null)" ] && return 0
-    printf '%s\n' "$lista" | ssh "$FUB_CLUSTER" 'mkdir -p ~/.config/fub-notte && cat > ~/.config/fub-notte/.da-riprodurre.nuovo && mv -f ~/.config/fub-notte/.da-riprodurre.nuovo ~/.config/fub-notte/da-riprodurre' || return 1
+    printf '%s\n' "$lista" | sul_cluster 'mkdir -p ~/.config/fub-notte && cat > ~/.config/fub-notte/.da-riprodurre.nuovo && mv -f ~/.config/fub-notte/.da-riprodurre.nuovo ~/.config/fub-notte/da-riprodurre' || return 1
     echo "$firma" > "$FUB_STATO/notte-rossi"
     echo "rossi a caso da rifare: $(printf '%s' "$lista" | grep -c .)"
     # La stessa lista anche sul runner di GitHub, dove i rossi nascono: sul
@@ -81,19 +81,21 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--sincronizza" ] || [ "${1:-}" =
         printf 'FUB_NOTTE_ORA=%q\n' "${FUB_NOTTE_ORA:-02:30}"
         printf 'FUB_NOTTE_GIRI=%q\n' "${FUB_NOTTE_GIRI:-120}"
         # L'ambiente di cargo del cluster, come per aggiorna-pc.sh.
-        printf 'FUB_ENV=%q\n' "${FUB_CLUSTER_ENV:-}"
+        printf 'FUB_ENV=%q\n' "${FUB_CLUSTER_PRELUDIO:+$FUB_CLUSTER_PRELUDIO; }${FUB_CLUSTER_ENV:-}"
+        # Nel local mode, i tetti della corsia pesante anche per il servizio.
+        cluster_qui && printf 'FUB_LIMITI=%q\n' "${FUB_LIMITI_PESANTE:-}"
       } > "$conf"
-      ssh "$FUB_CLUSTER" 'mkdir -p ~/.local/bin ~/.config/fub-notte' || exit 1
-      scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/.fub-notte.nuovo" || exit 1
-      scp -q "$conf" "$FUB_CLUSTER:.config/fub-notte/.conf.nuovo" || exit 1
+      sul_cluster 'mkdir -p ~/.local/bin ~/.config/fub-notte' || exit 1
+      al_cluster "$(readlink -f "$0")" .local/bin/.fub-notte.nuovo || exit 1
+      al_cluster "$conf" .config/fub-notte/.conf.nuovo || exit 1
       sincronizza forza || exit 1
       rm -f "$FUB_STATO/notte-rossi"; rossi_a_caso || exit 1
-      ssh "$FUB_CLUSTER" 'chmod +x ~/.local/bin/.fub-notte.nuovo && mv -f ~/.local/bin/.fub-notte.nuovo ~/.local/bin/fub-notte && mv -f ~/.config/fub-notte/.conf.nuovo ~/.config/fub-notte/conf && ~/.local/bin/fub-notte --accendi'
+      sul_cluster 'chmod +x ~/.local/bin/.fub-notte.nuovo && mv -f ~/.local/bin/.fub-notte.nuovo ~/.local/bin/fub-notte && mv -f ~/.config/fub-notte/.conf.nuovo ~/.config/fub-notte/conf && ~/.local/bin/fub-notte --accendi'
       exit $? ;;
     --sincronizza) sincronizza; s=$?; rossi_a_caso || s=1; exit $s ;;
-    --ora) exec ssh "$FUB_CLUSTER" 'rm -f ~/fub-cluster/notte/ultima; systemctl --user start --no-block fub-notte.service && echo "notte partita sul cluster: gli allarmi arrivano nella casella, il riassunto in fub notte --stato"' ;;
-    --stato) exec ssh "$FUB_CLUSTER" '~/.local/bin/fub-notte --mostra' ;;
-    --spegni) exec ssh "$FUB_CLUSTER" 'systemctl --user disable --now fub-notte.timer && echo "timer spento"' ;;
+    --ora) sul_cluster 'rm -f ~/fub-cluster/notte/ultima; systemctl --user start --no-block fub-notte.service && echo "notte partita sul cluster: gli allarmi arrivano nella casella, il riassunto in fub notte --stato"'; exit $? ;;
+    --stato) sul_cluster '~/.local/bin/fub-notte --mostra'; exit $? ;;
+    --spegni) sul_cluster 'systemctl --user disable --now fub-notte.timer && echo "timer spento"'; exit $? ;;
   esac
 fi
 
@@ -131,6 +133,7 @@ Nice=10
 # Il lucchetto della corsia pesante fino a 4 h, poi i banchi, il giro lungo,
 # il confronto e i rossi a caso.
 TimeoutStartSec=11h
+$(for x in ${FUB_LIMITI:-}; do echo "$x"; done)
 ExecStart=/bin/bash -lc '%h/.local/bin/fub-notte'
 EOF
     command cat > "$UNITA/fub-notte.timer" <<EOF

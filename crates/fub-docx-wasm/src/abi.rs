@@ -212,13 +212,14 @@ pub extern "C" fn fub_display(handle: Handle, page: u32) -> i32 {
     .unwrap_or(FAILED)
 }
 
-/// Il punto `(x, y)` della pagina: `{"pos"}`.
+/// Il punto `(x, y)` della pagina: `{"pos"}`; `header` diverso da 0 per il
+/// testo dell'intestazione o del piè di pagina.
 #[no_mangle]
-pub extern "C" fn fub_hit(handle: Handle, page: u32, x: f32, y: f32) -> i32 {
+pub extern "C" fn fub_hit(handle: Handle, page: u32, x: f32, y: f32, header: u32) -> i32 {
     with_bridge(|b| {
         let outcome = b
             .docs
-            .hit(handle, page as usize, x, y)
+            .hit(handle, page as usize, x, y, header != 0)
             .map(String::into_bytes);
         b.answer(outcome)
     })
@@ -369,7 +370,7 @@ pub extern "C" fn fub_page_count(handle: Handle) -> i32 {
     .unwrap_or(FAILED)
 }
 
-/// La misura della pagina: `{"w", "h"}`.
+/// Le misure della pagina: vedi [`Docs::page_size`].
 #[no_mangle]
 pub extern "C" fn fub_page_size(handle: Handle, page: u32) -> i32 {
     with_bridge(|b| {

@@ -58,6 +58,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
       caret: { page: 0, x: 80, top: 70, height: 13, width: 1 },
       rects: [[0, 72, 60, 8, 13]],
       revision: "1",
+      geometry: "00000000000000a4",
     }),
     fub_objects: answer("fub_objects", { objects: [OBJECT, null], revision: "1" }),
     fub_set_drawing: answer("fub_set_drawing", {
@@ -68,6 +69,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
       caret: null,
       rects: [],
       revision: "2",
+      geometry: "00000000000000a4",
     }),
     fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
     fub_hit: answer("fub_hit", { pos: null }),
@@ -84,7 +86,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
       next: 0,
       revision: "1",
     }),
-    fub_page_size: answer("fub_page_size", { w: 595.3, h: 841.9 }),
+    fub_page_size: answer("fub_page_size", { w: 595.3, h: 841.9, section: 0, margins: [72, 71, 70, 69], body: [72, 770], header: { story: 4, y: [36, 50] }, footer: { story: null, y: [792, 806] } }),
     fub_serialize: answer("fub_serialize", new Uint8Array([0x50, 0x4b, 3, 4])),
     fub_fonts_needed: answer("fub_fonts_needed", { fonts: [{ font: "Calibri", shown_as: ["Carlito"], metric_compatible: true }] }),
     fub_relayout: answer("fub_relayout", { pages: 3, dirty: [1, 2], revision: "4" }),
@@ -123,6 +125,7 @@ describe("il cuore del worker", () => {
         selection: { focus: { story: { part: 2 }, path: [0, 1, 0, 0], off: 4 } },
         caret: { page: 0, x: 80 },
         rects: [{ page: 0, x: 72, y: 60, w: 8, h: 13 }],
+        geometry: "00000000000000a4",
       },
     });
     // La pagina porta la revisione dell'ultimo comando.
@@ -198,6 +201,11 @@ describe("il cuore del worker", () => {
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, revision: 3 }) }],
       // Un rettangolo della selezione senza l'altezza.
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, rects: [[0, 1, 2, 3]], revision: "3" }) }],
+      // Le misure della pagina senza i margini, e una parte che non è un numero.
+      [{ type: "pageSize", docId: 1, page: 0 }, { fub_page_size: () => ({ w: 1, h: 1 }) }],
+      [{ type: "pageSize", docId: 1, page: 0 }, { fub_page_size: () => ({ w: 1, h: 1, section: 0, margins: [1, 1, 1, 1], body: [1, 1], header: { story: "a", y: [1, 1] }, footer: { story: null, y: [1, 1] } }) }],
+      // Più voci dell'intestazione di quante ce ne sono nella pagina.
+      [{ type: "display", docId: 1, page: 0 }, { fub_display: () => ({ w: 1, h: 1, skip: 0, hf: 1, d: [] }) }],
       // Un oggetto di un genere che il client non conosce, e uno senza la sua misura.
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, kind: "nuovo" }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, hf: undefined }], revision: "1" }) }],
@@ -248,7 +256,7 @@ describe("il cuore del worker", () => {
     const [a, b] = await Promise.all([core(call(request)), core(call(request))]);
     expect(failed(a.reply)).toEqual({ code: "load_failed", message: "Failed to fetch" });
     expect(failed(b.reply).code).toBe("load_failed");
-    expect((await core(call(request))).reply).toMatchObject({ ok: true, result: { widthPt: 595.3 } });
+    expect((await core(call(request))).reply).toMatchObject({ ok: true, result: { widthPt: 595.3, margins: [72, 71, 70, 69], header: { story: 4, y: [36, 50] }, footer: { story: null } } });
     expect(instantiate).toHaveBeenCalledTimes(2);
   });
 

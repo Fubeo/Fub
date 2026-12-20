@@ -11,7 +11,6 @@
 - T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; Trova; il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 - T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 
-- T25 · Gli stati del documento: intestazione e piè di pagina sul foglio, le guide dei margini
 - T30 · L'inchiostro nel documento
 - T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
 - T33 · Togliere ProseMirror e l'editor vecchio

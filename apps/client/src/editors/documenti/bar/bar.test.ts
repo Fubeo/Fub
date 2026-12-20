@@ -55,10 +55,10 @@ function setup(initial: Partial<DxStateValue> = {}) {
       const result = command === "styles.list"
         ? [{ id: "Heading1", name: "heading 1", kind: "paragraph", quick: true }, { id: "Strong", name: "Strong", kind: "character", quick: true }]
         : null;
-      return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2 };
+      return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" };
     }),
     state: vi.fn(async (_ids: readonly string[]) => now),
-    undo: vi.fn(async () => ({ result: null, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2 })),
+    undo: vi.fn(async () => ({ result: null, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" })),
     display: vi.fn(),
     hit: vi.fn(),
     caret: vi.fn(),

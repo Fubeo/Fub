@@ -22,6 +22,7 @@ import type {
   DocObjectsAsk,
   DocRect,
   DocOpenOptions,
+  DocPageSize,
   DocPos,
   DocProofPara,
   DocProofRange,
@@ -68,6 +69,8 @@ export interface DocCommandOutcome {
   /** Gli altri oggetti che restano scelti insieme a quello della selezione. */
   readonly also: readonly DocPos[];
   readonly revision: number;
+  /** L'impronta delle misure delle pagine: cambia con loro. */
+  readonly geometry: string;
 }
 
 /** Ciò che accompagna un comando sugli oggetti. */
@@ -76,6 +79,8 @@ export interface DocCommandExtra {
   readonly also?: readonly DocPos[];
   /** Nello stesso passo di annullamento del comando prima. */
   readonly join?: boolean;
+  /** La pagina su cui il riquadro scrive nell'intestazione o nel piè di pagina. */
+  readonly page?: number;
 }
 
 /** Gli oggetti chiesti, e la revisione del documento in cui stanno così. */
@@ -124,10 +129,11 @@ export interface DocWorkerClient {
   /** Mette un disegno di Fub alla selezione, o ne cambia uno; il suo posto è in `result.pos`. */
   setDrawing(docId: number, selection: DocSelection | null, drawing: DocDrawing): Promise<DocCommandOutcome>;
   display(docId: number, page: number): Promise<DocPageList>;
-  pageSize(docId: number, page: number): Promise<{ readonly widthPt: number; readonly heightPt: number }>;
-  hit(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
-  /** Il cursore e i rettangoli di una selezione (quella del documento con `null`). */
-  caret(docId: number, selection?: DocSelection | null): Promise<DocCaretState>;
+  pageSize(docId: number, page: number): Promise<DocPageSize>;
+  /** La posizione di un punto: nel corpo, o con `header` nell'intestazione o nel piè di pagina. */
+  hit(docId: number, page: number, x: number, y: number, header?: boolean): Promise<DocPos | null>;
+  /** Il cursore e i rettangoli di una selezione (quella del documento con `null`); `page` come nei comandi. */
+  caret(docId: number, selection?: DocSelection | null, page?: number): Promise<DocCaretState>;
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento, con `null`). */
   state(docId: number, selection: DocSelection | null, ids: readonly string[]): Promise<DocCommandState>;
   /** I paragrafi del corpo sulla pagina, per il correttore, con la revisione che descrivono. */
@@ -173,6 +179,7 @@ const outcomeOf = (r: ResultOf<"cmd">): DocCommandOutcome => ({
   rects: r.rects,
   also: r.also,
   revision: r.revision,
+  geometry: r.geometry,
 });
 
 const disposedError = (): DocWorkerCallError =>
@@ -358,16 +365,16 @@ export function createDocWorkerClient(
     },
     pageSize(docId, page) {
       return enqueue(docId, async (handle) => {
-        const r = await send({ type: "pageSize", docId: handle, page }, "pageSize");
-        return { widthPt: r.widthPt, heightPt: r.heightPt };
+        const { type: _, ...size } = await send({ type: "pageSize", docId: handle, page }, "pageSize");
+        return size;
       });
     },
-    hit(docId, page, x, y) {
-      return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y }, "hit")).pos);
+    hit(docId, page, x, y, header = false) {
+      return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y, ...(header ? { header } : {}) }, "hit")).pos);
     },
-    caret(docId, selection = null) {
+    caret(docId, selection = null, page) {
       return enqueue(docId, async (handle) => {
-        const r = await send({ type: "caret", docId: handle, selection }, "caret");
+        const r = await send({ type: "caret", docId: handle, selection, ...(page !== undefined ? { page } : {}) }, "caret");
         return { caret: r.caret, rects: r.rects, selection: r.selection };
       });
     },

@@ -9,6 +9,7 @@ import type { PageDisplay } from "./display";
 import { createFakeObjects, FAKE_MARK, FAKE_OBJECT_COMMANDS, type FakeObject, type FakeObjects } from "./fake-objects";
 import type {
   DocHit,
+  DocPageSize,
   DocPos,
   DocRect,
   DocSelection,
@@ -41,6 +42,8 @@ export interface FakeDocWorker extends DocWorkerPort {
   readonly simulateTrap: (message?: string) => void;
   /** Le prossime `count` chiamate trovano il modulo che non si scarica. */
   readonly failLoad: (count: number) => void;
+  /** Le pagine hanno altre misure: il comando dopo ne riporta l'impronta. */
+  readonly measure: (page: DocPageSize, stamp: string) => void;
 }
 
 /** I comandi che il documento finto capisce, con i nomi del ponte. */
@@ -104,6 +107,17 @@ export const FAKE_FACE = 1;
 /** La sola immagine del documento finto: i suoi «byte» sono la firma di un PNG. */
 export const FAKE_IMAGE = "image1.png";
 const CHAR_WIDTH = 6;
+const FAKE_GEOMETRY = "00000000000000a4";
+/** Le misure di ogni pagina del documento finto: A4 coi margini di Word, senza intestazione né piè di pagina. */
+export const FAKE_PAGE: DocPageSize = {
+  widthPt: 595.3,
+  heightPt: 841.9,
+  section: 0,
+  margins: [72, 72, 72, 72],
+  body: [72, 769.9],
+  header: { story: null, y: [36, 50] },
+  footer: { story: null, y: [791.9, 805.9] },
+};
 /** I comandi che cambiano il testo dove sta la selezione. */
 const TYPING = new Set([
   "text.insert",
@@ -164,6 +178,8 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
   let dead = false;
   let trapped: string | null = null;
   let loadFailures = 0;
+  let size = FAKE_PAGE;
+  let geometry = FAKE_GEOMETRY;
   const delayMs = opts?.delayMs ?? 0;
   const life = openLifetime();
 
@@ -201,6 +217,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
     rects: rectsOf(doc.selection),
     also,
     revision: doc.revision,
+    geometry,
   });
 
   const handle = (req: DocWorkerRequest): DocWorkerResult | { error: DocWorkerError } => {
@@ -336,7 +353,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
         if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
-        return { type: "pageSize", widthPt: 595.3, heightPt: 841.9 };
+        return { type: "pageSize", ...size };
       }
       case "hit": {
         const doc = docOf(req.docId);
@@ -477,6 +494,10 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
     },
     failLoad(count) {
       loadFailures = count;
+    },
+    measure(page, stamp) {
+      size = page;
+      geometry = stamp;
     },
   };
 }

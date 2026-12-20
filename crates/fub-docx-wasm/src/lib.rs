@@ -26,6 +26,7 @@ pub mod comments;
 pub mod display;
 pub mod faces;
 pub mod find;
+pub mod geometry;
 pub mod objects;
 pub mod proof;
 pub mod state;
