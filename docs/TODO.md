@@ -6,6 +6,7 @@
 
 - Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
 
+- Le formule: il segno di sommatoria non si vede nell'editor nuovo (scena `documenti-formula`: «V = ᵢvᵢ» senza «∑»), anche se tutti i caratteri del programma lo hanno; cercare se lo perde il motore o la pittura
 - T25 · Gli stati del documento
 - T26 · Gli oggetti
 - T27 · Il vassoio del documento, i comandi e il menu: resta ciò che il primo pezzo (Home, Inserisci in parte, Revisione in parte) non ha: le sezioni Disegna, Layout, Tabella e Oggetto; il resto di Inserisci; i passi fra le revisioni (accetta, rifiuta, successiva); Trova; lo zoom; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; le scene del banco e la mappa di conformità del vassoio
