@@ -29,6 +29,7 @@ const INITIAL: DxStateValue = {
   tool: null,
   dock: null,
   zoom: 1,
+  zoomShown: 1,
   ink: "light",
   selectedObject: null,
 };

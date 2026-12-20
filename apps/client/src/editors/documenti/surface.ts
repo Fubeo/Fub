@@ -663,6 +663,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       tool: null,
       dock: null,
       zoom: 1,
+      zoomShown: 1,
       ink: "light",
       selectedObject: null,
     },
