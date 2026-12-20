@@ -7,8 +7,9 @@
 // - Nei modi impaginati (Pagina, Lettura) lo zoom è la scala della carta, fra
 //   `DX_Z.min` e `DX_Z.max`, con i tre adattamenti di `fit.ts`; in Scrittura è
 //   lo zoom del testo (`DX_ZS`), e la carta non va oltre il riquadro.
-// - `ctx.state.zoom` è la scala che la superficie dà alla carta; il pulsante
-//   del vassoio (`bar/`, T27) la mostra e chiede il riquadro con `zoom:open`.
+// - `ctx.state.zoom` è la scala che la superficie dà alla carta;
+//   `ctx.state.zoomShown` è il numero che si legge, qui e sul pulsante del
+//   vassoio (`bar/`), che chiede il riquadro con `zoom:open`.
 // - Ctrl (⌘) + rotella ingrandisce dal punto in cui si è, Ctrl+0 torna al
 //   100%; i gradini e gli adattamenti corrono con la molla `snap`.
 // - Nel riquadro dello zoom, in Pagina e Lettura, l'interruttore «Carta
@@ -73,12 +74,12 @@ export function mountZoom(ctx: DxPartContext): Disposer {
       const mid = scroller.scrollHeight ? (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight : 0;
       publishing = true;
       try {
-        ctx.state.set({ zoom: next });
+        ctx.state.set({ zoom: next, zoomShown: shown() });
       } finally {
         publishing = false;
       }
       scroller.scrollTop = mid * scroller.scrollHeight - scroller.clientHeight / 2;
-    }
+    } else ctx.state.set({ zoomShown: shown() });
     say();
   };
 

@@ -28,7 +28,9 @@ build vera non contiene il motore.
   sulla linea di base; il testo di un gruppo (una legatura, una lettera con
   l'accento a parte) sta alla sua prima lettera, vuoto alle altre. Le
   lettere che il motore dà senza testo (il numero di un elenco, il trattino a
-  fine riga, i puntini di una tabulazione) prendono il carattere dalla faccia.
+  fine riga, i puntini di una tabulazione) prendono il carattere dalla faccia;
+  quelle che restano senza (il segno di sommatoria di una formula) si danno
+  come contorno, con la matrice che lo porta sulla pagina.
 - Ogni voce di lettere porta il numero della sua faccia (`fi`), valido finché
   vive il modulo che l'ha dato; `fub_face` ne dà i byte, come carattere a sé
   anche quando la faccia sta in una raccolta (`.ttc`, `src/faces.rs`).
@@ -124,7 +126,8 @@ suo posto, il pittore non misura e non riordina niente.
   dagli stessi byte del motore (sotto, «I caratteri»). Un carattere che la
   finestra non ha ancora si scrive col nome della famiglia e il ripiego del
   sistema, senza aspettare. Grassetto e corsivo finti come il motore: un
-  ripasso del contorno di 0,03 della misura e un'inclinazione di 0,21.
+  ripasso del contorno di 0,03 della misura e un'inclinazione di 0,21. Una
+  lettera data come contorno si riempie con un `Path2D`.
 - **Inchiostro** (`ink.ts`): il contorno delle penne di Fub (`src/ink/`),
   Pennarello per un tratto pieno, Evidenziatore (che si fonde con la carta)
   per uno velato; i contorni si ricordano per il contenuto del tratto.
@@ -168,13 +171,14 @@ misurate.
 
 ## La superficie
 
-`apps/client/src/editors/documenti/surface.ts` è l'editor nuovo nel
-riquadro: c'è soltanto in sviluppo, con `?documenti=wordcraft`
-nell'indirizzo (`flag.ts`); la build vera non lo contiene
-(`editors/core/documenti-mount.ts`, che `bootstrap.ts` importa solo quando
-`import.meta.env.DEV`). Ha lo stesso proprietario, la stessa famiglia e gli
-stessi modi dell'editor di prima (`editors/rich/`); nelle schede delle
-lavagne resta quello di prima.
+`apps/client/src/editors/documenti/surface.ts` è l'editor nuovo nel riquadro:
+c'è soltanto in sviluppo, con `?documenti=wordcraft` nell'indirizzo
+(`flag.ts`); la build vera non lo contiene (`editors/core/documenti-mount.ts`,
+che `bootstrap.ts` importa solo quando `import.meta.env.DEV`). Le sue parti
+sono un file ciascuna in `editors/core/documenti-parti/`, elencate in
+`index.ts`. Ha lo stesso proprietario, la stessa famiglia e gli stessi modi
+dell'editor di prima (`editors/rich/`); nelle schede delle lavagne resta
+quello di prima.
 
 - **L'apertura**: prende in prestito la sessione del pacchetto del documento
   (sotto), aspetta che il documento sia aperto nel suo motore, misura le
@@ -208,10 +212,15 @@ lavagne resta quello di prima.
   (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
-  interruzione di pagina, sommario, numero di pagina) e Revisione
-  («Registra», commento). Lo stato delle voci viene dal motore
+  interruzione di pagina, sommario, numero di pagina), Layout (margini,
+  orientamento, dimensione della carta), Revisione («Registra», i passi fra
+  le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
+  cursore in una cella, Tabella (righe, colonne, elimina). A destra il
+  pulsante dello zoom dice il numero del riquadro (`DxState.zoomShown`) e lo
+  apre, anche in sola lettura. Lo stato delle voci viene dal motore
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
-  annulla e ripeti, «Registra», i comandi spenti), riletto al fotogramma dopo
+  annulla e ripeti, «Registra», la carta della sezione, quante revisioni ha
+  il corpo e se il cursore è su una, i comandi spenti), riletto al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta
   vecchia non copre una nuova, e col file rotto non si chiede niente. Un
   valore misto si mostra vuoto. In sola lettura, col file rotto o prima

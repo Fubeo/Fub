@@ -112,9 +112,9 @@ export interface DocumentiSurfaceDeps {
   /** Le parti da montare (predefinito: nessuna). */
   readonly parts?: readonly DxPart[];
   readonly dev?: boolean;
-  /** Per le prove: il contesto delle tessere, il tracciato dell'inchiostro, il fotogramma, l'osservatore delle misure. */
+  /** Per le prove: il contesto delle tessere, il tracciato dell'inchiostro e dei contorni, il fotogramma, l'osservatore delle misure. */
   readonly paintContext?: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null;
-  readonly inkPath?: (d: string) => Path2D;
+  readonly paintPath?: (d: string) => Path2D;
   readonly frame?: (run: () => void) => () => void;
   readonly observeSize?: (el: HTMLElement, changed: () => void) => () => void;
 }
@@ -255,7 +255,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     env: {
       faceName: (item) => engine.broker.faceName(item),
       image: (part) => engine.images.get(part),
-      ink: createInkPainter(deps.inkPath ? { path: deps.inkPath } : {}),
+      ink: createInkPainter(deps.paintPath ? { path: deps.paintPath } : {}),
+      ...(deps.paintPath ? { path: deps.paintPath } : {}),
       imageNotShown: dxText("imageNotShown"),
     },
     onRestored: schedule,
@@ -662,6 +663,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       tool: null,
       dock: null,
       zoom: 1,
+      zoomShown: 1,
       ink: "light",
       selectedObject: null,
     },

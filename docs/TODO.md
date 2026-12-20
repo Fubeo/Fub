@@ -5,7 +5,7 @@
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
-- T27 · Il vassoio del documento, i comandi e il menu: resta ciò che il primo pezzo (Home, Inserisci in parte, Revisione in parte) non ha: le sezioni Disegna, Layout, Tabella e Oggetto; il resto di Inserisci; i passi fra le revisioni (accetta, rifiuta, successiva); Trova; lo zoom; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; le scene del banco e la mappa di conformità del vassoio
+- T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; Trova; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 
 - T25 · Gli stati del documento: intestazione e piè di pagina sul foglio, le guide dei margini
 - T29 · I pannelli: le bolle dei commenti nel margine, il riquadro stretto (accetta dal menu «…») e il moto
@@ -122,7 +122,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · Il completamento non mette in cima la nota con l'alias esatto
 - media · «Tollera gli errori di battitura» non fa niente (`fub-features/src/search/engine.rs`, `Typos => {}`)
 - media · La ricerca senza accento non trova la parola accentata (i campi di testo dell'indice non piegano gli accenti)
-- grave · Documento Word: Invio alla fine del paragrafo che chiude una sezione e poi del testo: il salvataggio fallisce e alla ricarica il testo scritto dopo l'Invio non c'è più
 - media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
 - media · Documento Word, editor nuovo, in Lettura: la riga del vassoio dice «senza segni di revisione», ma la pagina li mostra ancora (visto il 20 dicembre nella scena `documenti-lettura`; il ponte del motore non ha una vista senza segni)
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
@@ -131,7 +130,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
 - media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
-- media · Documento Word, editor nuovo: nella formula della lettera del banco manca il segno di sommatoria (si legge «V = ᵢ vᵢ»), forse un carattere che il font non ha (visto il 20 dicembre nella scena `documenti-formula`)
 - bassa · Foglio: col pennello di formato acceso e il suo pulsante piegato in «Altri comandi» lo dice solo il puntatore; anche la foto `foglio-pennello` non lo mostra (visto il 20 dicembre)
 
 ## Più avanti

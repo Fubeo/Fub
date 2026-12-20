@@ -51,6 +51,10 @@ function compute(item: DisplayItem): Bounds {
       const z = Math.max(0, item.z) * Math.max(1, item.xs ?? 1);
       return [out[0] - z * 0.5, out[1] - z * 1.25, out[2] + z * 1.5, out[3] + z * 0.6];
     }
+    case "o": {
+      const [x, y, w, h] = item.r;
+      return grow(transformed([x, y, x + w, y + h], item.m), 1);
+    }
     case "f":
     case "m": {
       const [x, y, w, h] = item.r;

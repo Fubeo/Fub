@@ -325,6 +325,60 @@ fn la_raffica_annullata_salva_il_file_di_partenza() {
     assert_eq!(save_chain(&start, &saves), base);
 }
 
+/// Chi scrive alla fine del paragrafo che chiude una sezione, va a capo e
+/// continua: ogni salvataggio parte dai byte di quello prima, che ha già
+/// scritto per esteso le proprietà della sezione, e la sezione passa al
+/// paragrafo nuovo senza perderle.
+#[test]
+fn un_invio_alla_fine_di_una_sezione_si_salva_e_il_testo_dopo_resta() {
+    let start = senza_perdite();
+    let base: Value = serde_json::from_str(&open(Codec::Docx, &start).unwrap().projection).unwrap();
+    let blocks = base["blocks"].as_array().unwrap();
+    let at = blocks
+        .iter()
+        .position(|block| block.get("sect").is_some())
+        .expect("senza-perdite.docx ha una sezione a metà");
+    let typed = |text: &str| {
+        let mut block = blocks[at].clone();
+        block["c"][0]["x"] = json!(text);
+        block
+    };
+    // Il paragrafo di prima, senza la sezione, e quello nuovo che la chiude.
+    let split = |after: &str| {
+        let mut first = typed("Fine. Ab");
+        let mut second = typed(after);
+        for key in ["sect", "page", "header"] {
+            first.as_object_mut().unwrap().remove(key);
+        }
+        if after.is_empty() {
+            second.as_object_mut().unwrap().remove("c");
+        }
+        vec![first, second]
+    };
+    let states: Vec<String> = [
+        vec![typed("Fine. A")],
+        vec![typed("Fine. Ab")],
+        split(""),
+        split("N"),
+        split("Nuova"),
+    ]
+    .into_iter()
+    .map(|new| {
+        let mut state = base.clone();
+        state["blocks"].as_array_mut().unwrap().splice(at..=at, new);
+        state.to_string()
+    })
+    .collect();
+    let saved: Value = serde_json::from_str(&save_chain(&start, &states)).unwrap();
+    let after = saved["blocks"].as_array().unwrap();
+    assert_eq!(after.len(), blocks.len() + 1);
+    assert_eq!(after[at]["c"][0]["x"], "Fine. Ab");
+    assert!(after[at].get("sect").is_none());
+    assert_eq!(after[at + 1]["c"][0]["x"], "Nuova");
+    assert_eq!(after[at + 1]["page"], blocks[at]["page"]);
+    assert!(after[at + 1].get("sect").is_some());
+}
+
 /// #492: un surrogato rimasto solo nel documento della shell
 /// (`rich-surrogato.json`, snapshot di
 /// `apps/client/src/editors/rich/surrogates.test.ts`) arriva come U+FFFD, e

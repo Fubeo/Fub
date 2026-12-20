@@ -7,7 +7,7 @@
 // della famiglia e il ripiego del sistema: i gruppi restano al loro posto,
 // cambia solo il disegno delle lettere.
 
-import type { DisplayGlyphs } from "../engine/display";
+import type { DisplayGlyphs, DisplayOutline } from "../engine/display";
 import { faceWeight } from "../fonts/faces";
 
 /**
@@ -105,4 +105,35 @@ export function paintGlyphs(
     if (bold) ctx.strokeText(text, 0, 0);
     ctx.restore();
   }
+}
+
+/** I contorni pronti, per voce della lista: ogni tassello ridipinge la stessa. */
+const outlines = new WeakMap<DisplayOutline, Path2D>();
+
+/** Dipinge una lettera data come contorno, dove la sua matrice la mette. */
+export function paintOutline(
+  ctx: CanvasRenderingContext2D,
+  item: DisplayOutline,
+  color: string = item.c,
+  /** Il tracciato di Canvas2D dal contorno; le prove ne danno uno finto. */
+  makePath: (d: string) => Path2D = (d) => new Path2D(d),
+): void {
+  let path = outlines.get(item);
+  if (path === undefined) {
+    path = makePath(item.p);
+    outlines.set(item, path);
+  }
+  ctx.save();
+  ctx.transform(...item.m);
+  ctx.globalAlpha = item.a;
+  ctx.fillStyle = color;
+  ctx.fill(path);
+  if (item.sb === true && item.m[3] !== 0) {
+    // Il tratto è in punti, la tela qui è nelle unità della faccia.
+    ctx.strokeStyle = color;
+    ctx.lineWidth = (item.z * SYNTH_BOLD_STROKE) / Math.abs(item.m[3]);
+    ctx.lineJoin = "round";
+    ctx.stroke(path);
+  }
+  ctx.restore();
 }

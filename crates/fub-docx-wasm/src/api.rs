@@ -151,6 +151,9 @@ pub(crate) struct Doc {
     pub(crate) revision: u64,
     /// Le ultime liste di pagina date, la più recente in fondo.
     known: VecDeque<(usize, String)>,
+    /// Dove stanno le revisioni del corpo, con la revisione locale a cui
+    /// sono state lette: si rileggono solo dopo un cambio.
+    changes: Option<(u64, Vec<(Pos, Pos)>)>,
 }
 
 impl Doc {
@@ -348,6 +351,7 @@ impl Docs {
                 session,
                 revision: 0,
                 known: VecDeque::new(),
+                changes: None,
             },
         );
         Ok((
@@ -444,8 +448,8 @@ impl Docs {
 
     /// Lo stato dei comandi alla selezione del riquadro (vedi
     /// [`crate::state`]), con la revisione locale: `{"format", "para",
-    /// "undo", "redo", "track", "table", "selection", "disabled",
-    /// "revision"}`. Non cambia il documento.
+    /// "undo", "redo", "track", "table", "page", "changes", "change",
+    /// "selection", "disabled", "revision"}`. Non cambia il documento.
     pub fn state(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: StateRequest = request(request_bytes)?;
         if req.ids.len() > crate::state::MAX_STATE_IDS {
@@ -462,7 +466,11 @@ impl Docs {
                 focus: d.clamp(&sel.focus),
             };
         }
-        let mut state = crate::state::of(&doc.session, &req.ids);
+        let read = doc.changes.take().filter(|(at, _)| *at == doc.revision);
+        let (_, changes) = doc.changes.insert(
+            read.unwrap_or_else(|| (doc.revision, crate::state::changes(&mut doc.session))),
+        );
+        let mut state = crate::state::of(&doc.session, &req.ids, changes);
         state["revision"] = json!(doc.revision.to_string());
         Ok(state.to_string())
     }
