@@ -10,7 +10,7 @@ import { createFakeDocWorker } from "../engine/fake-worker";
 import { DocEngine } from "../engine/shared";
 import { createDocFontRegistry, type FontFaceLike } from "../fonts/faces";
 import { mount as mountInput } from "../input";
-import { createFakeCanvas } from "../paint/fake-canvas";
+import { createFakeCanvas, fakePath } from "../paint/fake-canvas";
 import { mountDocumentiSurface } from "../surface";
 import { LASSO_TOOL, mount as mountObjects } from "./index";
 
@@ -53,6 +53,7 @@ async function bench(text: string, objects: FakeObject[], drawings: Record<strin
   const surface = mountDocumentiSurface(RICH_PROFILE, { paneId: "pane:1", documentId: "Lettera.docx", parent }, {
     sessions,
     paintContext: () => createFakeCanvas().ctx,
+    paintPath: fakePath,
     frame: (run) => {
       let live = true;
       queueMicrotask(() => live && run());
