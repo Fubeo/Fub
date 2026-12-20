@@ -975,6 +975,9 @@ async function inspectKeyboard(page) {
           const el = document.activeElement;
           (el?.closest('[role="application"]') ?? (el?.matches("textarea.dx-ime") ? el : null))?.setAttribute("data-a11y-uscita", "");
         });
+        // Un gesto in corso sulla pagina (il lazo, un oggetto in mano) prende il primo Esc, come i
+        // pannelli qui sopra: è il secondo a concedere l'uscita.
+        if (actual.textExit && (await page.locator(".dx[data-drag]").count()) > 0) await page.keyboard.press("Escape");
         await page.keyboard.press(actual.textExit ? "Escape" : "End");
         await page.keyboard.press("Tab");
         candidates = await refreshProbes();
