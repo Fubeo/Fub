@@ -270,6 +270,59 @@ fn the_display_list_of_the_first_page_matches_the_fixture() {
     );
 }
 
+/// Senza i segni di revisione la pagina è quella del testo finale: le stesse
+/// lettere, allo stesso posto, che si avrebbero ad accettare tutto, ma le
+/// modifiche restano da decidere e il documento non cambia.
+#[test]
+fn without_markup_a_page_is_drawn_as_if_every_change_were_accepted() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    let at = |off: u32| json!({"story": "body", "path": [0], "off": off});
+    cmd(&mut docs, h, json!({"id": "review.trackChanges"})).unwrap();
+    let add = json!({"id": "text.insert", "params": {"text": "nuovo "}, "sel": {"anchor": at(0), "focus": at(0)}});
+    cmd(&mut docs, h, add).unwrap();
+    let cut = json!({"id": "text.delete", "sel": {"anchor": at(8), "focus": at(11)}});
+    cmd(&mut docs, h, cut).unwrap();
+    let marked = docs.display(h, 0).unwrap();
+
+    let hide = json!({"id": "review.markup", "params": {"value": "noMarkup"}});
+    let hidden = cmd(&mut docs, h, hide).unwrap();
+    assert_eq!(hidden["dirty"], json!([0]), "{hidden}");
+    let clean = docs.display(h, 0).unwrap();
+    assert!(clean != marked);
+    let show = json!({"id": "review.markup", "params": {"value": "allMarkup"}});
+    let shown = cmd(&mut docs, h, show).unwrap();
+    assert_eq!(shown["revision"], hidden["revision"], "non è una modifica");
+    assert!(docs.display(h, 0).unwrap() == marked);
+
+    cmd(&mut docs, h, json!({"id": "review.acceptAll"})).unwrap();
+    let accepted = docs.display(h, 0).unwrap();
+    // I tratti si spezzano dove stavano le modifiche: contano le lettere,
+    // il loro posto e il colore; righe e barre si contano a parte.
+    assert!(
+        letters(&accepted) == letters(&clean),
+        "non è il testo finale"
+    );
+    assert!(letters(&marked) != letters(&clean));
+}
+
+/// Le lettere di una pagina, una per una, e quante altre cose ci sono disegnate.
+fn letters(list: &str) -> (Vec<String>, usize) {
+    let page = parse(list);
+    let mut runs = Vec::new();
+    glyph_items(&page["d"], &mut runs);
+    let others = page["d"].as_array().unwrap().iter();
+    let others = others.filter(|item| item["k"] != "g").count();
+    let one = |run: &Value| -> Vec<String> {
+        let clusters = run["cl"].as_array().unwrap().iter();
+        clusters
+            .map(|cluster| format!("{cluster} {} {} {}", run["z"], run["c"], run["w"]))
+            .collect()
+    };
+    (runs.iter().flat_map(one).collect(), others)
+}
+
 #[test]
 fn errors_are_typed_and_never_panic() {
     setup();
@@ -687,6 +740,10 @@ fn the_state_for_the_tray_follows_the_commands() {
     let after = state(&mut docs, h, json!({"sel": word, "ids": ids})).unwrap();
     assert_eq!(after["format"]["bold"], !bold, "{after}");
     assert_eq!(after["selection"], true);
+    assert_eq!(after["selected"], "Ciao");
+    let caret = json!({"anchor": at(4), "focus": at(4)});
+    let none = state(&mut docs, h, json!({"sel": caret, "ids": []})).unwrap();
+    assert!(none["selected"].is_null(), "{none}");
     assert_eq!(after["undo"], true);
     assert_eq!(after["track"], true);
     assert_ne!(after["revision"], "0");

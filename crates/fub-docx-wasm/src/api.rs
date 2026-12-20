@@ -167,8 +167,12 @@ pub(crate) struct Doc {
 impl Doc {
     fn page_list(&mut self, layout: &DocLayout, page: usize) -> Result<String, Failure> {
         let pg = layout.pages.get(page).ok_or_else(|| Failure::page(page))?;
-        let [(_, header), (_, body)] =
-            page_layers(&self.session.doc, pg, &DisplayOptions::default());
+        // Come l'impaginazione: senza i segni di revisione se la vista non li mostra.
+        let options = DisplayOptions {
+            markup: self.session.view.show_markup,
+            ..DisplayOptions::default()
+        };
+        let [(_, header), (_, body)] = page_layers(&self.session.doc, pg, &options);
         Ok(page_json(pg.w, pg.h, &header, &body))
     }
 
@@ -538,6 +542,23 @@ impl Docs {
             return Err(Failure::page(req.page));
         }
         let mut out = crate::proof::range_rects(&doc.session.doc, &layout, &req);
+        out["revision"] = json!(doc.revision.to_string());
+        Ok(out.to_string())
+    }
+
+    /// Dove sta un testo nel documento, senza spostare la selezione (vedi
+    /// [`crate::find::hits`]): `{"hits", "total", "next", "revision"}`.
+    pub fn find(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: crate::find::FindRequest = request(request_bytes)?;
+        if req.text.len() > crate::find::MAX_QUERY_BYTES {
+            return Err(Failure::new(
+                "limit",
+                format!("at most {} bytes to find", crate::find::MAX_QUERY_BYTES),
+            ));
+        }
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        let mut out = crate::find::hits(&mut doc.session, &layout, &req)?;
         out["revision"] = json!(doc.revision.to_string());
         Ok(out.to_string())
     }

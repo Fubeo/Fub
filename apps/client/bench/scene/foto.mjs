@@ -42,6 +42,7 @@ export const DUE_LUCI = elenco(`
   grid-workbook grid-selection grid-ribbon grid-commands grid-result-table
   foglio-vassoio foglio-galleria foglio-griglia foglio-menu foglio-formula foglio-piede foglio-commutatore
   documenti-lettera documenti-schede documenti-revisioni documenti-commenti documenti-lettura documenti-tabella documenti-mini-barra
+    documenti-trova
   document-docx window-document
   draw-open draw-selection disegno-completo disegno-risorse disegno-design disegno-cassetto disegno-fam-colore
   disegno-fam-livelli disegno-tavolozza disegno-menu lavagna lavagna-attiva excalidraw-vista

@@ -49,6 +49,11 @@ build vera non contiene il motore.
   (`fub_proof_rects`, al più 1024 per volta; un pezzo che non c'è più ha
   l'elenco vuoto), con la revisione che descrivono (`src/proof.rs`). Gli
   scarti sono byte UTF-8, come nelle posizioni.
+- La ricerca è del motore, che conosce note, caselle e intestazioni
+  (`fub_find`, `src/find.rs`): una parola e una posizione, e torna i risultati
+  con i loro rettangoli in punti, quanti sono in tutto e qual è il primo da
+  quella posizione (dopo l'ultimo si ricomincia). Non cambia il documento, né
+  la selezione.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,

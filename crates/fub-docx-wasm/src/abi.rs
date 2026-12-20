@@ -335,6 +335,25 @@ pub unsafe extern "C" fn fub_proof_rects(handle: Handle, ptr: *const u8, len: us
     .unwrap_or(FAILED)
 }
 
+/// Dove sta un testo: una richiesta JSON `{"text", "from"}` di `len` byte a
+/// `ptr`; la risposta di [`crate::api::Docs::find`].
+///
+/// # Safety
+///
+/// Come [`fub_add_font`].
+#[no_mangle]
+pub unsafe extern "C" fn fub_find(handle: Handle, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione.
+    let req = unsafe { input(ptr, len) };
+    with_bridge(|b| {
+        let outcome = req
+            .and_then(|req| b.docs.find(handle, req))
+            .map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
 /// Quante pagine, o -1 con l'errore nell'uscita.
 #[no_mangle]
 pub extern "C" fn fub_page_count(handle: Handle) -> i32 {

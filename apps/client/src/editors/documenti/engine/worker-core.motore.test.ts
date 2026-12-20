@@ -139,6 +139,13 @@ describe("il cuore del worker col modulo vero", () => {
     expect(marks.rects[0]).toHaveLength(1);
     expect(marks.rects[0]?.[0]?.w).toBeGreaterThan(5);
 
+    // La ricerca: le maiuscole non contano, e la selezione non si muove.
+    const found = await ok({ type: "find", docId: opened.docId, text: "FUB", from: null });
+    expect(found.hits[0]).toMatchObject({ start: { story: "body", off: 5 }, end: { off: 8 } });
+    expect(found.hits[0]?.rects[0]).toMatchObject({ page: 0 });
+    expect(found).toMatchObject({ next: 0, revision: 1, total: found.hits.length });
+    expect((await ok({ type: "caret", docId: opened.docId, selection: null })).selection).toEqual({ anchor: start, focus: start });
+
     const saved = await ok({ type: "serialize", docId: opened.docId });
     expect([saved.bytes[0], saved.bytes[1]]).toEqual([0x50, 0x4b]);
     expect(saved.elapsedMs).toBeGreaterThanOrEqual(0);

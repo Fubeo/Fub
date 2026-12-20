@@ -70,6 +70,7 @@ export function mount(ctx: DxPartContext): Disposer {
       notify(barText(on ? "track.on" : "track.off"));
     },
     comment,
+    find: () => ctx.bus.emit("find:open", { replace: false }),
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),
     back,
     alive,

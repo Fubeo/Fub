@@ -147,6 +147,29 @@ describe("la superficie del documento nuovo (T21)", () => {
     surface.destroy();
   });
 
+  it("in Lettura i segni di revisione spariscono, quando nessun riquadro del documento ci scrive", async () => {
+    const h = host();
+    const cmd = vi.spyOn(DocEngine.prototype, "cmd");
+    const one = mount({}, undefined, h, "pane:1");
+    one.surface.setMode?.(RICH_READING_MODE);
+    await opened(one.root);
+    const asked = () => cmd.mock.calls.flatMap(([, id, params]) =>
+      id === "review.markup" ? [(params as { readonly value: string }).value] : []);
+    // Aperto già in Lettura: senza segni dalla prima pagina.
+    expect(asked()).toEqual(["noMarkup"]);
+    // Un altro riquadro lo apre in Pagina: lì si scrive, i segni tornano.
+    const two = mount({}, undefined, h, "pane:2");
+    await opened(two.root);
+    await vi.waitFor(() => expect(asked()).toEqual(["noMarkup", "allMarkup"]));
+    // Chiuso quello in cui si scrive, resta chi legge: spariscono di nuovo.
+    two.surface.destroy();
+    await vi.waitFor(() => expect(asked()).toEqual(["noMarkup", "allMarkup", "noMarkup"]));
+    // Chiuso anche l'ultimo non c'è più niente da chiedere.
+    one.surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked()).toHaveLength(3);
+  });
+
   it("il documento che non si apre lo dice, senza restare in attesa", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { root, surface } = mount({}, "", host("", async () => Promise.reject(new Error("io"))));

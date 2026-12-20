@@ -20,6 +20,7 @@ import type {
   DocCommandState,
   DocEngineErrorCode,
   DocFontNeed,
+  DocHit,
   DocObject,
   DocObjectKind,
   DocOpenOptions,
@@ -56,6 +57,7 @@ export interface DocxWasmExports {
   fub_state(handle: number, ptr: number, len: number): number;
   fub_proof_text(handle: number, page: number): number;
   fub_proof_rects(handle: number, ptr: number, len: number): number;
+  fub_find(handle: number, ptr: number, len: number): number;
   fub_page_size(handle: number, page: number): number;
   fub_serialize(handle: number): number;
   fub_fonts_needed(handle: number): number;
@@ -81,6 +83,7 @@ const FUNCTIONS = [
   "fub_state",
   "fub_proof_text",
   "fub_proof_rects",
+  "fub_find",
   "fub_page_size",
   "fub_serialize",
   "fub_fonts_needed",
@@ -225,6 +228,12 @@ function rects(value: unknown): DocRect[] {
   });
 }
 
+/** Un risultato di `fub_find`. */
+function hit(value: unknown): DocHit {
+  const h = record(value, "found text");
+  return { start: pos(h.start), end: pos(h.end), rects: rects(h.rects) };
+}
+
 const KINDS: ReadonlySet<unknown> = new Set<DocObjectKind>(["image", "shape", "text", "group", "graphic", "equation"]);
 const WRAPS: ReadonlySet<unknown> = new Set<DocWrap>(["inline", "square", "tight", "through", "topAndBottom", "behindText", "inFrontOfText"]);
 /** Gli allineamenti che il ponte può dire. */
@@ -311,6 +320,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     changes: count(value.changes, "state"),
     change: flag(value.change, "state"),
     selection: flag(value.selection, "state"),
+    selected: nameOrNull(value.selected, "state"),
     blank: flag(value.blank, "state"),
     disabled: value.disabled as string[],
     revision: revision(value.revision),
@@ -548,6 +558,19 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
           return list.map(proofRect);
         });
         return { result: { type: "proofRects", rects: lists, revision: revision(out.revision) }, transfer: [] };
+      }
+      case "find": {
+        const body = text({ text: request.text, ...(request.from ? { from: request.from } : {}) });
+        ok(withInput(body, (p, n) => m.fub_find(request.docId, p, n)));
+        const out = json("found text");
+        if (!Array.isArray(out.hits)) throw invalid("found text");
+        const hits = out.hits.map(hit);
+        const next = out.next === null ? null : count(out.next, "found text");
+        if (next !== null && next >= hits.length) throw invalid("found text");
+        return {
+          result: { type: "find", hits, total: count(out.total, "found text"), next, revision: revision(out.revision) },
+          transfer: [],
+        };
       }
       case "serialize": {
         const started = now();

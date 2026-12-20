@@ -3238,7 +3238,8 @@ body[data-context-menu] > .toast-stack {
   --sheet: var(--paper-bg, #ffffff);
   --chip: var(--paper-bg, #ffffff);
 }
-.dx[data-ink="light"] .dx-sels > .dx-r {
+.dx[data-ink="light"] .dx-sels > .dx-r,
+.dx[data-ink="light"] .dx-hits > .dx-r {
   mix-blend-mode: multiply;
 }
 
