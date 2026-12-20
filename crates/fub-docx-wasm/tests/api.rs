@@ -414,6 +414,34 @@ fn the_faces_a_list_names_come_with_their_bytes() {
     assert_eq!(docs.face(u32::MAX).unwrap_err().code, "request");
 }
 
+/// Il segno di sommatoria il motore lo dà col numero della lettera e senza
+/// testo: la lista ne dà il contorno, alto almeno quanto le maiuscole.
+#[test]
+fn the_sum_sign_comes_as_an_outline() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "../banco/lettera.docx");
+    let mut outlines = Vec::new();
+    for page in 0..2 {
+        let list = parse(&docs.display(h, page).unwrap());
+        outlines.extend(
+            list["d"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|item| item["k"] == "o")
+                .cloned(),
+        );
+    }
+    assert_eq!(outlines.len(), 1, "{outlines:?}");
+    let sum = &outlines[0];
+    assert!(sum["p"].as_str().unwrap().starts_with('M'));
+    let n = |v: &Value| v.as_f64().unwrap();
+    let height = n(&sum["r"][3]) * n(&sum["m"][3]);
+    assert!(height > 0.7 * n(&sum["z"]) && height < 40.0, "{height}");
+    assert!(n(&sum["m"][4]) > 0.0 && n(&sum["m"][5]) > 0.0);
+}
+
 /// Il carattere ha le tabelle `head`, `cmap` e `maxp` e ognuna sta nei byte.
 fn sfnt_reads(bytes: &[u8]) -> bool {
     let be = |at: usize, n: usize| {
