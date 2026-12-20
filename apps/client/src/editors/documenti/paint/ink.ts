@@ -60,8 +60,8 @@ interface InkShape {
 }
 
 export interface InkPainter {
-  /** Dipinge un tratto; con `tone` sulla carta scura della notte. */
-  paint(ctx: CanvasRenderingContext2D, item: DisplayInk, tone?: Adapter | null): void;
+  /** Dipinge un tratto; con `tone` sulla carta scura della notte; `strength` è quanto è forte lo strato in cui sta. */
+  paint(ctx: CanvasRenderingContext2D, item: DisplayInk, tone?: Adapter | null, strength?: number): void;
   /** Quanti contorni ricorda. */
   size(): number;
   clear(): void;
@@ -98,17 +98,17 @@ export function createInkPainter(options: InkPainterOptions = {}): InkPainter {
     return shape;
   };
 
-  const paintOne = (ctx: CanvasRenderingContext2D, item: DisplayInk, tone: Adapter | null = null): void => {
+  const paintOne = (ctx: CanvasRenderingContext2D, item: DisplayInk, tone: Adapter | null = null, strength = 1): void => {
     const shape = shapeOf(item);
     if (shape === null) return;
     const veil = shape.blend === "multiply";
     if (tone !== null) {
-      ctx.globalAlpha = veil ? item.a * NIGHT_HIGHLIGHT : item.a;
+      ctx.globalAlpha = (veil ? item.a * NIGHT_HIGHLIGHT : item.a) * strength;
       ctx.fillStyle = veil ? item.c : tone.color(item.c, "large");
       ctx.fill(shape.path);
       return;
     }
-    ctx.globalAlpha = item.a;
+    ctx.globalAlpha = item.a * strength;
     ctx.fillStyle = item.c;
     if (veil) {
       ctx.globalCompositeOperation = "multiply";

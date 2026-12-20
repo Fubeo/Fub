@@ -109,6 +109,12 @@ describe("il cuore del worker col modulo vero", () => {
     expect(size.widthPt).toBeCloseTo(after.list.w, 1);
     const hit = await ok({ type: "hit", docId: opened.docId, page: 0, x: typed.caret?.x ?? 0, y: (typed.caret?.top ?? 0) + 2 });
     expect(hit.pos?.story).toBe("body");
+    // L'intestazione della pagina («Pagina 1»): la sua parte, e il posto di un punto lì dentro.
+    expect(size.margins.every((margin) => margin > 0)).toBe(true);
+    expect(size.header.story).not.toBeNull();
+    const top = await ok({ type: "hit", docId: opened.docId, page: 0, x: size.margins[3] + 1, y: size.header.y[0] + 2, header: true });
+    expect(top.pos?.story).toEqual({ part: size.header.story });
+    expect(after.list.hf).toBeGreaterThan(0);
     const caret = await ok({ type: "caret", docId: opened.docId, selection: null });
     expect(caret.selection).toEqual(typed.selection);
     // Il cursore di un altro riquadro: la sua selezione, stretta al documento.

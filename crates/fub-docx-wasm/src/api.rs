@@ -27,10 +27,11 @@ use wordcraft_doc::{Pos, StoryRef};
 use wordcraft_engine::cmd::table_mouse;
 use wordcraft_engine::layout::DocLayout;
 use wordcraft_engine::{CmdError, Selection, Session};
-use wordcraft_layout::display::{page_display, DisplayOptions};
+use wordcraft_layout::display::{page_layers, DisplayOptions};
 
 use crate::commands;
 use crate::display::page_json;
+use crate::geometry;
 use crate::objects;
 
 /// Un handle: il numero di un documento aperto.
@@ -123,6 +124,10 @@ struct CommandRequest {
     /// togliere o spostare più oggetti con un solo Annulla.
     #[serde(default)]
     join: bool,
+    /// La pagina su cui il riquadro sta scrivendo un'intestazione o un piè di
+    /// pagina: la stessa storia sta su molte pagine, il cursore su questa.
+    #[serde(default)]
+    page: Option<usize>,
 }
 
 /// La richiesta di [`Docs::state`]: la selezione del riquadro che chiede
@@ -141,6 +146,9 @@ struct StateRequest {
 struct CaretRequest {
     #[serde(default)]
     sel: Option<Selection>,
+    /// Come in [`CommandRequest`].
+    #[serde(default)]
+    page: Option<usize>,
 }
 
 /// Un documento aperto.
@@ -159,8 +167,9 @@ pub(crate) struct Doc {
 impl Doc {
     fn page_list(&mut self, layout: &DocLayout, page: usize) -> Result<String, Failure> {
         let pg = layout.pages.get(page).ok_or_else(|| Failure::page(page))?;
-        let draws = page_display(&self.session.doc, pg, &DisplayOptions::default());
-        Ok(page_json(pg.w, pg.h, &draws))
+        let [(_, header), (_, body)] =
+            page_layers(&self.session.doc, pg, &DisplayOptions::default());
+        Ok(page_json(pg.w, pg.h, &header, &body))
     }
 
     fn remember(&mut self, page: usize, list: String) {
@@ -189,7 +198,7 @@ impl Doc {
     }
 
     fn caret(&mut self, layout: &DocLayout) -> Value {
-        match layout.caret(&self.session.sel.focus) {
+        match layout.caret_on(&self.session.sel.focus, self.session.page_hint) {
             Some(c) => {
                 json!({"page": c.page, "x": c.x, "top": c.top, "height": c.height, "width": c.width})
             }
@@ -250,6 +259,7 @@ impl Doc {
             "caret": caret,
             "rects": rects,
             "revision": self.revision.to_string(),
+            "geometry": geometry::stamp(&self.session.doc, &after),
         });
         if !self.session.also_selected.is_empty() {
             answer["also"] = json!(self.session.also_selected);
@@ -380,6 +390,9 @@ impl Docs {
             let also = req.also.into_iter().take(MAX_ALSO);
             doc.session.also_selected = also.filter(|pos| objects::is_drawing_at(d, pos)).collect();
         }
+        if let Some(page) = req.page {
+            doc.session.set_page_hint(page);
+        }
         if req.join {
             doc.session.join_next_undo();
         }
@@ -420,14 +433,28 @@ impl Docs {
     }
 
     /// Il punto `(x, y)` della pagina, in punti: `{"pos"}`, nullo fuori dal
-    /// testo del corpo.
-    pub fn hit(&mut self, handle: Handle, page: usize, x: f32, y: f32) -> Result<String, Failure> {
+    /// testo. Di serie il testo è quello del corpo; con `header`, quello
+    /// dell'intestazione o del piè di pagina di quella pagina.
+    pub fn hit(
+        &mut self,
+        handle: Handle,
+        page: usize,
+        x: f32,
+        y: f32,
+        header: bool,
+    ) -> Result<String, Failure> {
         let doc = self.doc(handle)?;
         let layout = doc.session.layout();
         if page >= layout.pages.len() || !x.is_finite() || !y.is_finite() {
             return Err(Failure::page(page));
         }
-        Ok(json!({ "pos": layout.hit(page, x, y, StoryRef::Body) }).to_string())
+        let story = if header {
+            geometry::header_story_at(&layout, page, y)
+        } else {
+            Some(StoryRef::Body)
+        };
+        let pos = story.and_then(|story| layout.hit(page, x, y, story));
+        Ok(json!({ "pos": pos }).to_string())
     }
 
     /// Il cursore di una selezione: `{"caret", "rects", "sel"}` (i
@@ -444,6 +471,9 @@ impl Docs {
         let doc = self.doc(handle)?;
         if let Some(sel) = req.sel {
             doc.select(&sel);
+        }
+        if let Some(page) = req.page {
+            doc.session.set_page_hint(page);
         }
         let layout = doc.session.layout();
         let caret = doc.caret(&layout);
@@ -517,11 +547,12 @@ impl Docs {
         Ok(self.doc(handle)?.session.layout().pages.len())
     }
 
-    /// La misura di una pagina, in punti: `{"w", "h"}`.
+    /// Le misure di una pagina, in punti (vedi [`geometry::page_json`]).
     pub fn page_size(&mut self, handle: Handle, page: usize) -> Result<String, Failure> {
-        let layout = self.doc(handle)?.session.layout();
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
         let pg = layout.pages.get(page).ok_or_else(|| Failure::page(page))?;
-        Ok(json!({ "w": pg.w, "h": pg.h }).to_string())
+        Ok(geometry::page_json(&doc.session.doc, pg).to_string())
     }
 
     /// I byte del pacchetto `.docx`. L'host li rilegge e li innesta
