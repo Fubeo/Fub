@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { createFilterPopover } from "./pop-filtro";
+import { ensureOfficeIcons } from "../../../kit/office-bar/icons";
+import { fillFilterForm } from "./pop-filtro";
 import type { FilterColumnDetail } from "../filtro";
 
 const DETAIL: FilterColumnDetail = {
@@ -14,25 +15,37 @@ const DETAIL: FilterColumnDetail = {
   blanks: { shown: true, count: 1 },
 };
 
+/// Il riquadro riempito in un contenitore, con `close` che lo chiude come
+/// `officePop`: `finish` manda ciò che aspettava.
+function form(opts: Omit<Parameters<typeof fillFilterForm>[1], "close">) {
+  ensureOfficeIcons();
+  const element = document.createElement("div");
+  document.body.append(element);
+  const onClose = vi.fn();
+  const handle = fillFilterForm(element, {
+    ...opts,
+    close: () => {
+      onClose();
+      handle.finish();
+    },
+  });
+  return { element, onClose, dispose: () => handle.finish() };
+}
+
 describe("editors/grid/vassoio/pop-filtro (Piano 7 T48)", () => {
   it("raggruppa più clic veloci in un solo data.filterBy, gestisce mixed, ricerca, ordina, cancella e fatto", async () => {
     vi.useFakeTimers();
     try {
       const onSort = vi.fn();
       const onFilterBy = vi.fn();
-      const onClose = vi.fn();
-
-      const pop = createFilterPopover({
-        doc: document,
+      const pop = form({
         column: "B",
         detail: DETAIL,
         hasCriterion: false,
         debounceMs: 250,
         onSort,
         onFilterBy,
-        onClose,
       });
-      document.body.append(pop.element);
 
       const allBtn = pop.element.querySelector<HTMLButtonElement>("[data-all]")!;
       const clearBtn = pop.element.querySelector<HTMLButtonElement>('[data-x="clear"]')!;
@@ -41,7 +54,7 @@ describe("editors/grid/vassoio/pop-filtro (Piano 7 T48)", () => {
       const rows = Array.from(pop.element.querySelectorAll<HTMLButtonElement>(".xl-fo:not([data-all])"));
 
       expect(rows).toHaveLength(4);
-      expect(rows.every((r) => !r.hasAttribute("data-v"))).toBe(true);
+      expect(rows.every((row) => !row.hasAttribute("data-v"))).toBe(true);
       expect(allBtn.getAttribute("aria-checked")).toBe("true");
       expect(clearBtn.disabled).toBe(true);
 
@@ -84,21 +97,35 @@ describe("editors/grid/vassoio/pop-filtro (Piano 7 T48)", () => {
         values: ["Milano", "Torino"],
         blanks: true,
       });
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(pop.onClose).toHaveBeenCalledTimes(1);
 
-      pop.element.remove();
     } finally {
       vi.useRealTimers();
     }
   });
 
+  it("ordinare manda prima le scelte in attesa, poi ordina e chiude; dopo la chiusura non ascolta più", () => {
+    const onSort = vi.fn();
+    const onFilterBy = vi.fn();
+    const pop = form({ column: "B", detail: DETAIL, hasCriterion: false, onSort, onFilterBy });
+    expect(pop.element.querySelector('[data-x="az"] svg')).not.toBeNull();
+    pop.element.querySelectorAll<HTMLButtonElement>(".xl-fo:not([data-all])")[1]!.click(); // spegne Roma
+    pop.element.querySelector<HTMLButtonElement>('[data-x="za"]')!.click();
+    expect(onFilterBy).toHaveBeenCalledTimes(1);
+    expect(onFilterBy).toHaveBeenLastCalledWith({ column: "B", values: ["Milano", "Torino"], blanks: true });
+    expect(onSort).toHaveBeenCalledWith("B", "desc");
+    expect(onFilterBy.mock.invocationCallOrder[0]!).toBeLessThan(onSort.mock.invocationCallOrder[0]!);
+    expect(pop.onClose).toHaveBeenCalledTimes(1);
+    pop.element.querySelectorAll<HTMLButtonElement>(".xl-fo:not([data-all])")[0]!.click();
+    pop.element.querySelector<HTMLButtonElement>('[data-x="az"]')!.click();
+    expect(onSort).toHaveBeenCalledTimes(1);
+    expect(onFilterBy).toHaveBeenCalledTimes(1);
+  });
+
   it("in sola lettura disabilita ordina, caselle e cancella e usa etichette numeriche quando numeric è vero", () => {
     const onSort = vi.fn();
     const onFilterBy = vi.fn();
-    const onClose = vi.fn();
-
-    const pop = createFilterPopover({
-      doc: document,
+    const pop = form({
       column: "C",
       detail: {
         header: "Importo",
@@ -109,7 +136,6 @@ describe("editors/grid/vassoio/pop-filtro (Piano 7 T48)", () => {
       readOnly: true,
       onSort,
       onFilterBy,
-      onClose,
     });
 
     const az = pop.element.querySelector<HTMLButtonElement>('[data-x="az"]')!;

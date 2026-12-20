@@ -4,12 +4,11 @@ import {
   createFilterStateStore,
   lettersToColIndex,
   parseFilterRange,
-  shouldRefreshFilterAfterCommand,
   type FilterStateResponse,
 } from "./filtro";
 
 describe("editors/grid/filtro (Piano 7 T48)", () => {
-  it("converte lettere e rettangoli e riconosce i soli comandi che rileggono il filtro", () => {
+  it("converte lettere e rettangoli", () => {
     expect(lettersToColIndex("A")).toBe(0);
     expect(lettersToColIndex("B")).toBe(1);
     expect(lettersToColIndex("AA")).toBe(26);
@@ -19,15 +18,6 @@ describe("editors/grid/filtro (Piano 7 T48)", () => {
     expect(parseFilterRange("A1:C10")).toEqual({ r1: 0, c1: 0, r2: 9, c2: 2 });
     expect(parseFilterRange("$B$4:$E$20")).toEqual({ r1: 3, c1: 1, r2: 19, c2: 4 });
     expect(parseFilterRange(null)).toBeNull();
-
-    expect(shouldRefreshFilterAfterCommand("data.filter")).toBe(true);
-    expect(shouldRefreshFilterAfterCommand("data.filterBy")).toBe(true);
-    expect(shouldRefreshFilterAfterCommand("data.sortAscending")).toBe(true);
-    expect(shouldRefreshFilterAfterCommand("edit.undo")).toBe(true);
-    expect(shouldRefreshFilterAfterCommand("edit.redo")).toBe(true);
-    expect(shouldRefreshFilterAfterCommand("range.setValues")).toBe(true);
-    expect(shouldRefreshFilterAfterCommand("format.bold")).toBe(false);
-    expect(shouldRefreshFilterAfterCommand("view.zoom")).toBe(false);
   });
 
   it("scarta le risposte vecchie fuori ordine e aggiorna ascoltatori e stato colonne", async () => {

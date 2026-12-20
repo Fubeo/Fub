@@ -1,15 +1,7 @@
 // Le scene del foglio, area «riquadri-pop»: i riquadri che il vassoio apre.
-// Nascono sul foglio aperto; il gesto che apre ciascun riquadro lo aggiunge
-// il lavoro che lo porta (il filtro T48), insieme alle sue foto. Un pezzo di
+// Nascono sul foglio aperto, ognuno col gesto che lo apre. Un pezzo di
 // `scene/shell-foglio.mjs`.
 import { gridCellCenter, openWorkbook } from "../gesti-documenti.mjs";
-
-const aperto = (id, title, lavoro) => ({
-  id,
-  title: `Foglio: ${title} (il riquadro lo apre ${lavoro})`,
-  query: "workbook=1&foglio=vassoio",
-  prepare: openWorkbook,
-});
 
 const BAR = ".pane.focus .grid-surface .of-bar";
 
@@ -102,5 +94,18 @@ export const SCENE = [
       await apre(page, null, "paint", ".pane.focus .grid-surface[data-paint]");
     },
   },
-  aperto("foglio-filtro", "il filtro della colonna", "T48"),
+  {
+    // Il finto dà un filtro su A1:F6 con la colonna B filtrata
+    // (`fake-ipc-riquadri.ts`): il clic sul suo pulsante apre il riquadro,
+    // come quello su B4 nella scena `xldati` del simulatore.
+    id: "foglio-filtro",
+    title: "Foglio: il filtro della colonna B, col riquadro aperto",
+    query: "workbook=1&foglio=vassoio",
+    prepare: async (page) => {
+      await openWorkbook(page);
+      const button = page.locator('.pane.focus .grid-cell[data-row="0"][data-column="1"] > .grid-filter-button[data-on]');
+      await button.click();
+      await page.waitForSelector('.of-pop.xl-filter .xl-fo:not([data-all])');
+    },
+  },
 ];

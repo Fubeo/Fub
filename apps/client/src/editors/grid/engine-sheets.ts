@@ -4,19 +4,10 @@
 
 import { resolvedLanguage, t } from "../../i18n/strings";
 import { openLifetime } from "../../ui/lifetime";
-import { CELL_SIDE, SHEET_TABS } from "./engine-parts";
+import { CELL_SIDE, parseJson, SHEET_TABS } from "./engine-parts";
 import { footerStats, footerTabColors, mountFooter } from "./piede";
 import { workbookView } from "./workbook";
 import type { GridEngine } from "./engine";
-
-function parseJson(text: string | null): unknown {
-  if (text === null) return null;
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
-}
 
 export const sheetsMethods = {
   /// Ridisegna la cartella dalla sessione mostrata e dalle finestre lette.
@@ -48,6 +39,7 @@ export const sheetsMethods = {
   _showSheet(this: GridEngine, top: boolean, loaded = false): void {
     this._selection = this._clampedSelection(this._selection);
     this._rebuildLayout();
+    this._selectFilteredHeader();
     this._selection = this._visibleSelection(this._selection);
     if (top) {
       this._viewport.scrollTop = 0;
@@ -142,6 +134,7 @@ export const sheetsMethods = {
     this._showSheet(true);
     this._sheetTabs?.footer.select(this._sheet().id);
     void this._loadViewport();
+    this._refreshFilter();
     this._selectionChanged();
   },
 };
