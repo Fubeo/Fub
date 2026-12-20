@@ -311,6 +311,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     changes: count(value.changes, "state"),
     change: flag(value.change, "state"),
     selection: flag(value.selection, "state"),
+    blank: flag(value.blank, "state"),
     disabled: value.disabled as string[],
     revision: revision(value.revision),
   };

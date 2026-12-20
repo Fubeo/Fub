@@ -196,9 +196,33 @@ const comma = (n: number): string => String(n).replace(".", ",");
 
 const fmt = (s: BarState): Readonly<Record<string, unknown>> => s.cmd?.format ?? {};
 
-/** Le voci: lo spec della barra del kit, con le due regole di spegnimento in fondo. */
-export function docBarSpec(deps: BarDeps): OfficeBarSpec<BarState> {
+/** I due colori ricordati e il modo di darli: gli stessi per il vassoio e la mini-barra. */
+export interface TextColors {
+  readonly memo: { readonly ink: string; readonly hl: string };
+  /** Dà un colore al testo (`#rrggbb`) e lo ricorda; vuoto è «Automatico». */
+  ink(hex: string): void;
+  /** Dà un evidenziatore, col nome del motore, e lo ricorda; `none` lo toglie. */
+  highlight(name: string): void;
+}
+
+export function textColors(send: BarDeps["send"]): TextColors {
   const memo = { ink: "#d93a2b", hl: "yellow" };
+  return {
+    memo,
+    ink(hex) {
+      if (hex) memo.ink = hex;
+      send("format.color", { color: hex ? hex.replace("#", "").toUpperCase() : "auto" });
+    },
+    highlight(name) {
+      if (name !== "none") memo.hl = name;
+      send("format.highlight", { color: name });
+    },
+  };
+}
+
+/** Le voci: lo spec della barra del kit, con le due regole di spegnimento in fondo. */
+export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<BarState> {
+  const { memo, ink, highlight } = colors;
   const back = (): void => deps.back();
   const list = (anchor: HTMLElement, items: readonly OfficeListEntry[], o: { label: string; w?: number }): void => {
     officeList(anchor, items, { back, ...o });
@@ -228,14 +252,6 @@ export function docBarSpec(deps: BarDeps): OfficeBarSpec<BarState> {
     off: (s) => engineOff(s, "para.align"),
     run: () => send("para.align", { value }),
   });
-  const ink = (hex: string): void => {
-    if (hex) memo.ink = hex;
-    send("format.color", { color: hex ? hex.replace("#", "").toUpperCase() : "auto" });
-  };
-  const highlight = (name: string): void => {
-    if (name !== "none") memo.hl = name;
-    send("format.highlight", { color: name });
-  };
 
   const openStyles = (anchor: HTMLElement): void => {
     const style = fmt(state())["style"];

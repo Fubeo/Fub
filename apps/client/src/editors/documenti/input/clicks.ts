@@ -15,6 +15,8 @@ export function mountClicks(ctx: DxPartContext): Disposer {
   const scroller = ctx.pane.scroller;
   let click: Click | null = null;
   let stopDrag: (() => void) | null = null;
+  // Ogni pressione chiude i passi di quella prima, anche quelli ancora in volo.
+  let press = 0;
 
   const point = (e: { clientX: number; clientY: number }): PagePoint => {
     const view = ctx.pane.view();
@@ -38,6 +40,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
    * e con un'unità partono dalla parola o dal paragrafo che ha preso.
    */
   const drag = (e: PointerEvent, unit: "word" | "paragraph" | null, first: Promise<{ readonly start: DocPos; readonly end: DocPos } | null>): void => {
+    const mine = press;
     let last = e;
     let moved = false;
     let raf = 0;
@@ -48,7 +51,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     const step = (): void => {
       raf = 0;
       // Un passo alla volta: un passo che arriva mentre l'altro è in volo si rifà alla fine, con l'ultimo punto.
-      if (from === undefined || from === null) return;
+      if (from === undefined || from === null || mine !== press) return;
       if (busy) {
         again = true;
         return;
@@ -73,7 +76,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     };
     void first.then(
       (range) => {
-        if (!stopDrag) return;
+        if (mine !== press) return;
         from = range;
         if (moved) step();
       },
@@ -97,12 +100,18 @@ export function mountClicks(ctx: DxPartContext): Disposer {
       moved = true;
       if (!raf) raf = requestAnimationFrame(step);
     };
-    const up = (): void => stopDrag?.();
+    const up = (): void => {
+      // L'ultimo tratto aspettava il fotogramma: rilasciando in fretta si perdeva.
+      const pending = raf !== 0;
+      stopDrag?.();
+      if (pending) step();
+    };
+    const cancel = (): void => stopDrag?.();
     stopDrag = () => {
       stopDrag = null;
       stage.removeEventListener("pointermove", move);
       stage.removeEventListener("pointerup", up);
-      stage.removeEventListener("pointercancel", up);
+      stage.removeEventListener("pointercancel", cancel);
       cancelAnimationFrame(raf);
       cancelAnimationFrame(auto);
       if (stage.hasPointerCapture?.(e.pointerId)) stage.releasePointerCapture(e.pointerId);
@@ -110,13 +119,14 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     stage.setPointerCapture?.(e.pointerId);
     stage.addEventListener("pointermove", move);
     stage.addEventListener("pointerup", up);
-    stage.addEventListener("pointercancel", up);
+    stage.addEventListener("pointercancel", cancel);
     auto = requestAnimationFrame(tick);
   };
 
   const down = (e: PointerEvent): boolean => {
     const s = ctx.state.get();
     if (s.tool !== null || e.pointerType === "touch") return false;
+    press += 1;
     click = countClick(click, e);
     const clicks = click.n;
     if (e.button === 2) {
@@ -164,6 +174,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
   stage.addEventListener("pointermove", onHover);
   return () => {
     off();
+    press += 1;
     stopDrag?.();
     cancelAnimationFrame(hover);
     stage.removeEventListener("pointermove", onHover);

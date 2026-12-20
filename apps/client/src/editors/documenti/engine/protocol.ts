@@ -111,6 +111,8 @@ export interface DocCommandState {
   readonly change: boolean;
   /** La selezione non è vuota. */
   readonly selection: boolean;
+  /** Nella selezione non c'è testo: niente, soli spazi, soli oggetti. */
+  readonly blank: boolean;
   /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */
   readonly disabled: readonly string[];
   readonly revision: number;
