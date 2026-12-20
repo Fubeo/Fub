@@ -29,6 +29,8 @@ const WORDCRAFT_OWNERS: &[(&str, &str, Option<&str>)] = &[
     ("fub-docx-wasm", "wordcraft-fonts", None),
     ("fub-docx-wasm", "wordcraft-doc", None),
     ("fub-docx-wasm", "wordcraft-docx", None),
+    // I nomi dei formati di carta (`paper_name`), per lo stato del vassoio.
+    ("fub-docx-wasm", "wordcraft-geom", None),
     ("fub-docx-wasm", "wordcraft-fonts", Some("dev")),
 ];
 

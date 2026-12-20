@@ -54,6 +54,15 @@ export interface DocParaState {
   readonly lineSpacing: number | null;
 }
 
+/** La carta della sezione del cursore. */
+export interface DocPageState {
+  /** Il nome del formato come lo dà il motore (`A4`, `Letter`…), o `null` se non è uno dei soliti. */
+  readonly paper: string | null;
+  readonly landscape: boolean;
+  /** Il gruppo di margini che corrisponde (`normal`, `narrow`…), o `null` se sono di misura libera. */
+  readonly margins: string | null;
+}
+
 /**
  * Lo stato dei comandi alla selezione di un riquadro (`fub_state`): ciò che il
  * vassoio mostra premuto, spento o col suo valore.
@@ -73,6 +82,11 @@ export interface DocCommandState {
   readonly track: boolean;
   /** Il cursore è in una cella. */
   readonly table: boolean;
+  readonly page: DocPageState;
+  /** Quante revisioni ci sono nel corpo. */
+  readonly changes: number;
+  /** La selezione sta su una revisione del corpo. */
+  readonly change: boolean;
   /** La selezione non è vuota. */
   readonly selection: boolean;
   /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */

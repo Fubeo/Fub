@@ -1,6 +1,6 @@
 // La parte «proof» del documento nuovo: il correttore (T31). Il controllo (`proof.ts`), i segni sulla
 // carta (`marks.ts`) e le voci del menu (`menu.ts`). Le porte verso l'app le dà chi monta la superficie
-// (`editors/core/documenti-mount.ts`), come per le note.
+// (`editors/core/documenti-parti/proof.ts`), come per le note.
 import { ProofClient, type ProofPorts } from "../../core/proof";
 import { openLifetime } from "../../../ui/lifetime";
 import type { Disposer, DxPartContext } from "../context";

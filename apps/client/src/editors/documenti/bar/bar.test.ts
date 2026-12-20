@@ -16,6 +16,7 @@ const INITIAL: DxStateValue = {
   tool: null,
   dock: null,
   zoom: 1,
+  zoomShown: 1,
   ink: "light",
   selectedObject: null,
   broken: false,
@@ -31,6 +32,9 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     redo: false,
     track: false,
     table: false,
+    page: { paper: "A4", landscape: false, margins: "normal" },
+    changes: 0,
+    change: false,
     selection: true,
     disabled: [],
     revision: 1,
@@ -208,6 +212,81 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(t.bar.querySelector(".of-say")?.textContent).toContain(barText("reading")));
     t.ctx.state.set({ mode: "pagina" });
     await vi.waitFor(() => expect(t.bar.querySelector(".of-say")?.textContent ?? "").toBe(""));
+  });
+
+  it("Layout segna la carta di adesso e cambia solo ciò che si sceglie", async () => {
+    const t = setup({ tab: "layout" });
+    t.setEngine({ page: { paper: "A5", landscape: false, margins: null } });
+    await loaded(t);
+    const choose = (id: string, label: string): Record<string, string | null> => {
+      t.btn(id).click();
+      const items = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+      const checked = Object.fromEntries(items.map((el) => [el.textContent ?? "", el.getAttribute("aria-checked")]));
+      items.find((el) => el.textContent?.includes(label))!.click();
+      return checked;
+    };
+    // Margini di misura libera: nessuna voce è segnata.
+    expect(Object.values(choose("marg", barText("marg.narrow")))).toEqual(["false", "false", "false", "false"]);
+    expect(Object.values(choose("orient", barText("orient.landscape")))).toEqual(["true", "false"]);
+    expect(Object.values(choose("paper", barText("paper.a4")))).toEqual(["false", "true", "false"]);
+    // La carta che c'è già non si ridà: non farebbe che un passo di Annulla vuoto.
+    choose("paper", barText("paper.a5"));
+    expect(t.sent).toEqual([
+      { command: "layout.margins", params: { preset: "narrow" } },
+      { command: "layout.orientation", params: { value: "landscape" } },
+      { command: "layout.size", params: { name: "A4" } },
+    ]);
+  });
+
+  it("i passi vogliono una revisione nel documento, Accetta e Rifiuta il cursore sopra", async () => {
+    const t = setup({ tab: "review" });
+    await loaded(t);
+    const off = () => ["rv-p", "rv-n", "rv-a", "rv-r", "rv-all"].filter((id) => t.btn(id).getAttribute("aria-disabled") === "true");
+    expect(off()).toEqual(["rv-p", "rv-n", "rv-a", "rv-r", "rv-all"]);
+    t.setEngine({ changes: 3 });
+    t.select();
+    await vi.waitFor(() => expect(off()).toEqual(["rv-a", "rv-r"]));
+    t.setEngine({ changes: 3, change: true });
+    t.select();
+    await vi.waitFor(() => expect(off()).toEqual([]));
+    for (const id of ["rv-p", "rv-n", "rv-a", "rv-r"]) t.btn(id).click();
+    expect(t.sent.map((s) => s.command)).toEqual(["review.previousChange", "review.nextChange", "review.accept", "review.reject"]);
+  });
+
+  it("la sezione Tabella c'è solo col cursore in una cella", async () => {
+    const t = setup();
+    await loaded(t);
+    const tab = () => t.bar.querySelector<HTMLElement>('.of-tab[data-sec="table"]');
+    const seen = () => tab() !== null && !tab()!.hidden;
+    expect(seen()).toBe(false);
+    t.setEngine({ table: true });
+    t.select();
+    await vi.waitFor(() => expect(seen()).toBe(true));
+    tab()!.click();
+    await vi.waitFor(() => expect(t.btn("tr-b")).not.toBeNull());
+    t.btn("tr-b").click();
+    expect(t.sent).toEqual([{ command: "table.insertRowBelow" }]);
+    t.setEngine({ table: false });
+    t.select();
+    await vi.waitFor(() => expect(seen()).toBe(false));
+  });
+
+  it("il pulsante dello zoom dice il numero del riquadro e lo apre, anche in sola lettura", async () => {
+    const t = setup({ readonly: true, zoomShown: 0.8 });
+    await loaded(t);
+    const opened: HTMLElement[] = [];
+    t.ctx.bus.on("zoom:open", ({ anchor }) => opened.push(anchor));
+    expect(t.btn("zoom").textContent).toContain("80%");
+    const asked = t.doc.state.mock.calls.length;
+    t.ctx.state.set({ zoomShown: 1.25 });
+    expect(t.btn("zoom").textContent).toContain("125%");
+    await new Promise((r) => setTimeout(r, 40));
+    expect(t.doc.state.mock.calls.length).toBe(asked);
+    t.btn("zoom").click();
+    expect(opened).toEqual([t.btn("zoom")]);
+    t.ctx.state.set({ broken: true });
+    expect(t.btn("zoom").getAttribute("aria-disabled")).toBe("true");
+    expect(t.btn("zoom").textContent).not.toContain("%");
   });
 
   it("le azioni per la shell hanno gli id dell'editor ricco e lo stesso stato", async () => {

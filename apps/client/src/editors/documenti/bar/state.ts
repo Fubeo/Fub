@@ -51,6 +51,9 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
     if (now.readonly !== before.readonly || now.broken !== before.broken || now.mode !== before.mode) {
       emit();
       refresh();
+    } else if (now.zoomShown !== before.zoomShown) {
+      // Lo zoom non tocca il documento: il numero cambia senza chiedere al motore.
+      emit();
     }
   });
   ctx.signal.addEventListener("abort", () => {
@@ -63,8 +66,8 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
   refresh();
   return {
     read: () => {
-      const { readonly, broken } = ctx.state.get();
-      return { cmd, readonly, broken };
+      const { readonly, broken, zoomShown } = ctx.state.get();
+      return { cmd, readonly, broken, zoom: zoomShown };
     },
     refresh,
     subscribe(listener) {
