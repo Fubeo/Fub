@@ -1,5 +1,41 @@
 [
   {
+    "pezzo": "menu.riquadro",
+    "proprieta": "min-width",
+    "motivo": "il menu e la sua veste sono della cornice, uno per tutta l'app: la sua misura viene dal simulatore dell'editor (`.pop.cx`, pezzi `menu.superficie` e `menu.voce` della mappa dell'editor), più recente del `.context-menu` copiato nel simulatore del foglio",
+    "riferimento": "PLAN.md, T38 («Non toccare»: la veste del menu); editor/pezzi-lanciatore-menu.mjs"
+  },
+  {
+    "pezzo": "menu.riquadro",
+    "proprieta": "padding",
+    "motivo": "il menu e la sua veste sono della cornice, uno per tutta l'app: la sua misura viene dal simulatore dell'editor (`.pop.cx`, pezzi `menu.superficie` e `menu.voce` della mappa dell'editor), più recente del `.context-menu` copiato nel simulatore del foglio",
+    "riferimento": "PLAN.md, T38 («Non toccare»: la veste del menu); editor/pezzi-lanciatore-menu.mjs"
+  },
+  {
+    "pezzo": "menu.riquadro",
+    "proprieta": "border-radius",
+    "motivo": "il menu e la sua veste sono della cornice, uno per tutta l'app: la sua misura viene dal simulatore dell'editor (`.pop.cx`, pezzi `menu.superficie` e `menu.voce` della mappa dell'editor), più recente del `.context-menu` copiato nel simulatore del foglio",
+    "riferimento": "PLAN.md, T38 («Non toccare»: la veste del menu); editor/pezzi-lanciatore-menu.mjs"
+  },
+  {
+    "pezzo": "menu.voce",
+    "proprieta": "height",
+    "motivo": "il menu e la sua veste sono della cornice, uno per tutta l'app: la sua misura viene dal simulatore dell'editor (`.pop.cx`, pezzi `menu.superficie` e `menu.voce` della mappa dell'editor), più recente del `.context-menu` copiato nel simulatore del foglio",
+    "riferimento": "PLAN.md, T38 («Non toccare»: la veste del menu); editor/pezzi-lanciatore-menu.mjs"
+  },
+  {
+    "pezzo": "menu.voce",
+    "proprieta": "padding",
+    "motivo": "il menu e la sua veste sono della cornice, uno per tutta l'app: la sua misura viene dal simulatore dell'editor (`.pop.cx`, pezzi `menu.superficie` e `menu.voce` della mappa dell'editor), più recente del `.context-menu` copiato nel simulatore del foglio",
+    "riferimento": "PLAN.md, T38 («Non toccare»: la veste del menu); editor/pezzi-lanciatore-menu.mjs"
+  },
+  {
+    "pezzo": "menu.voce",
+    "proprieta": "border-radius",
+    "motivo": "il menu e la sua veste sono della cornice, uno per tutta l'app: la sua misura viene dal simulatore dell'editor (`.pop.cx`, pezzi `menu.superficie` e `menu.voce` della mappa dell'editor), più recente del `.context-menu` copiato nel simulatore del foglio",
+    "riferimento": "PLAN.md, T38 («Non toccare»: la veste del menu); editor/pezzi-lanciatore-menu.mjs"
+  },
+  {
     "pezzo": "pop.galleria-griglia",
     "proprieta": "margin-bottom",
     "motivo": "il simulatore ha una griglia sola e la sua regola `.xl-gg:last-child` le toglie il margine; l'app mostra le tre famiglie di stili di Excel (chiari, medi, scuri), e la prima griglia non è l'ultima: tiene il margine che la stacca dalla famiglia dopo",
