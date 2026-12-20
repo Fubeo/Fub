@@ -77,7 +77,7 @@ export interface PaneState {
    * qualcuno non li richiede.
    */
   caret(): DocCaretState | null;
-  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è alta ogni pagina, in punti. */
+  /** Le misure della carta: i px CSS di un punto, dove comincia e quanto è larga e alta ogni pagina, in punti. */
   view(): PaneView;
   /** L'elemento che scorre (`.dx-scroll`). */
   readonly scroller: HTMLElement;
@@ -90,6 +90,7 @@ export interface PaneState {
 export interface PaneView {
   readonly u: number;
   readonly tops: readonly number[];
+  readonly widths: readonly number[];
   readonly heights: readonly number[];
 }
 
@@ -158,7 +159,8 @@ export interface DxBusEvents {
   readonly "drawing:open": { readonly id: string };
   readonly "comment:new": undefined;
   readonly "save-copy": undefined;
-  readonly "zoom:open": undefined;
+  /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
+  readonly "zoom:open": { readonly anchor: HTMLElement };
   readonly "ink:replay": undefined;
   readonly "ink:shapes": undefined;
   readonly "ink:auto": undefined;

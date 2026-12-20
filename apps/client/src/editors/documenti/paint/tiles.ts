@@ -2,6 +2,7 @@
 
 import type { PageDisplay } from "../engine/display";
 import { paintPage, type PaintEnv } from "./paint";
+import type { Adapter } from "../../../theme/adapt";
 
 export interface TileCoord {
   readonly page: number;
@@ -171,6 +172,11 @@ export interface Painter {
   paint(paper: HTMLElement, page: PageDisplay, view: PageView): number;
   /** Tutti i tasselli sono sporchi: è arrivato un carattere o un'immagine. */
   invalidate(): void;
+  /**
+   * La carta scura della notte (`null`: i colori del file). Cambiarla sporca
+   * tutti i tasselli e chiama `onStale`, che ridipinge.
+   */
+  setTone(tone: Adapter | null): void;
   /** Toglie le tele di una pagina, lontana o smontata. */
   release(paper: HTMLElement): void;
   /** Quanti tasselli ha, in tutto. */
@@ -182,6 +188,8 @@ export interface PainterOptions {
   readonly env: PaintEnv;
   /** Una tela ha ritrovato il suo contesto dopo averlo perso: si ridipinge. */
   readonly onRestored?: () => void;
+  /** I tasselli sono sporchi senza che la lista sia cambiata (`setTone`): si ridipinge. */
+  readonly onStale?: () => void;
   /** Il contesto di una tela; le prove ne danno uno finto. */
   readonly context?: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null;
   readonly tileSize?: number;
@@ -213,6 +221,7 @@ export function createPainter(options: PainterOptions): Painter {
   let nextId = 1;
   let gen = 0;
   let disposed = false;
+  let env: PaintEnv = options.env;
 
   const drop = (tile: Tile): void => {
     tile.stop.abort();
@@ -260,7 +269,7 @@ export function createPainter(options: PainterOptions): Painter {
     ctx.clearRect(0, 0, coord.width, coord.height);
     ctx.setTransform(scale, 0, 0, scale, -coord.x, -coord.y);
     const cull = [coord.x / scale, coord.y / scale, (coord.x + coord.width) / scale, (coord.y + coord.height) / scale] as const;
-    paintPage(ctx, page, options.env, cull);
+    paintPage(ctx, page, env, cull);
   };
 
   const forget = (paper: HTMLElement, state: PageTiles): void => {
@@ -318,6 +327,12 @@ export function createPainter(options: PainterOptions): Painter {
     },
     invalidate() {
       gen++;
+    },
+    setTone(tone) {
+      if (disposed || (env.tone ?? null) === tone) return;
+      env = { ...env, tone };
+      gen++;
+      options.onStale?.();
     },
     release(paper) {
       const state = pages.get(paper);

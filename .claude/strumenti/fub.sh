@@ -22,7 +22,7 @@ Un ramo
 
 PR e CI
   pr                               una riga per PR aperta
-  corpo <pr> <file>                il corpo della PR dal file                invece di gh api -X PATCH …/pulls/<n>
+  corpo <pr> <file> ["<titolo>"]   corpo (e titolo) della PR dal file        invece di gh api -X PATCH …/pulls/<n>
   rossi <pr>                       le righe d'errore dei job rossi
   rilancia <pr|main> [--dopo]      i job rossi, una volta; --dopo aspetta    invece di gh run rerun
                                    la fine della corsa (in background)
@@ -51,7 +51,9 @@ Il cluster
   notte --installa|--ora|--stato|--spegni  i banchi dei tempi e il simulatore su main, ogni notte
 
 La sessione
-  stato [--breve] · casella · sveglia (in background) · custode (lo accende staccato)
+  stato [--breve] · casella · sveglia (in background)
+  custode [ferma "motivo"]         lo accende staccato; ferma: resta spento, anche alla prossima sessione
+  stallo --stato|--prova           l'avviso sul desktop quando il lavoro resta fermo (parte col custode)
   pausa [on "motivo" | off] · pulisci [--via] · telemetria rapporto|breve · installa [ref]
   env [-C <cartella>] <comando>    il comando con gli strumenti della macchina   invece di export PATH=…
 
@@ -69,14 +71,29 @@ case $a in
     exec "$d/area.sh" "$@" ;;
   custode)
     shift
-    [ $# -gt 0 ] && exec "$d/custode.sh" "$@"
+    case ${1:-} in --*) exec "$d/custode.sh" "$@" ;; esac
     . "$d/comune.sh"
-    if [ -f "$FUB_STATO/custode.pid" ] && kill -0 "$(cat "$FUB_STATO/custode.pid")" 2>/dev/null; then
-      echo "custode già acceso (pid $(cat "$FUB_STATO/custode.pid"))"; exit 0
-    fi
-    # Staccato dalla shell dello strumento, che altrimenti lo porta con sé.
-    setsid nohup "$d/custode.sh" > "$FUB_LOG/custode.out" 2>&1 < /dev/null &
-    sleep 1; echo "custode acceso (pid $(cat "$FUB_STATO/custode.pid" 2>/dev/null))" ;;
+    case ${1:-} in
+      "")
+        rm -f "$FUB_STATO/custode-fermo"
+        if p=$(processo_vivo custode); then "$d/stallo.sh" --avvia; echo "custode già acceso (pid $p)"; exit 0; fi
+        accendi_custode; echo "custode acceso (pid $(processo_vivo custode))" ;;
+      ferma)
+        # Il segno prima di tutto: il custode lo guarda prima di ogni PR, e
+        # chi lo riaccende da solo (stato.sh) pure. Un giro a metà può star
+        # unendo o allineando un ramo: si aspetta che finisca, non si tronca.
+        [ -n "${2:-}" ] || { echo 'uso: fub custode ferma "<motivo>"'; exit 2; }
+        echo "$2 (dal $(date '+%F %H:%M'))" > "$FUB_STATO/custode-fermo"
+        evento "custode spento apposta: $2"
+        for _ in $(seq 120); do
+          p=$(processo_vivo custode) || break
+          [ "$(ps -o comm= --ppid "$p" | sort -u)" = sleep ] && kill "$p" 2>/dev/null
+          sleep 1
+        done
+        p=$(processo_vivo custode) && { echo "il custode (pid $p) sta finendo il suo giro, poi si spegne: non ne comincia un altro"; exit 1; }
+        echo "custode spento: resta spento finché non lo riaccendi con fub custode" ;;
+      *) echo 'uso: fub custode [ferma "<motivo>" | --prova]'; exit 2 ;;
+    esac ;;
   comune|fub|hook-*) echo "$a non è un'azione"; echo; azioni; exit 2 ;;
   *)
     s=$d/$a.sh

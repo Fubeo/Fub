@@ -7,14 +7,17 @@
 //
 // Le coordinate della lista sono punti della pagina, con la y in giù: chi
 // chiama mette nella tela la trasformazione dalla pagina ai pixel (lo zoom,
-// la densità dello schermo, il tassello: `tiles.ts`). La carta resta carta in
-// ogni luce: i colori sono quelli del file (la notte la decidono i modi).
+// la densità dello schermo, il tassello: `tiles.ts`). Di giorno i colori sono
+// quelli del file; di notte, con la carta adattata, `tone` li porta sulla
+// carta scura (`views/night.ts`, T28): il testo col suo contrasto, i fondi
+// come fondi, le righe come testo grande.
 
 import type { DisplayImage, DisplayItem, DisplayRect, PageDisplay } from "../engine/display";
 import { itemBounds, touches, type Bounds } from "./bounds";
 import { paintGlyphs, type FaceName, type GlyphState } from "./glyphs";
 import type { ImageState } from "./images";
 import type { InkPainter } from "./ink";
+import { textUse, type Adapter } from "../../../theme/adapt";
 
 export interface PaintEnv {
   /** Il carattere registrato di una faccia del motore (`fonts/faces.ts`). */
@@ -24,7 +27,12 @@ export interface PaintEnv {
   readonly ink: InkPainter;
   /** La scritta della cornice di un'immagine che non si mostra. */
   readonly imageNotShown: string;
+  /** La carta scura della notte: porta lì i colori del file. `null` o assente, i colori del file. */
+  readonly tone?: Adapter | null;
 }
+
+/** Il peso da cui una voce di lettere è in grassetto, per il contrasto. */
+const BOLD_WEIGHT = 600;
 
 /** I colori della cornice di un'immagine che non si mostra: carta, sempre. */
 const MISSING = { fill: "#f3f3f1", line: "#9a9a96", text: "#5f5f5b" } as const;
@@ -82,19 +90,19 @@ export function paintItems(
     if (cull !== null && !touches(itemBounds(item), cull)) continue;
     switch (item.k) {
       case "g":
-        paintGlyphs(ctx, item, env.faceName, glyphs);
+        paintGlyphs(ctx, item, env.faceName, glyphs, env.tone ? env.tone.color(item.c, textUse(item.z, item.sb === true || item.w >= BOLD_WEIGHT)) : item.c);
         break;
       case "f": {
         const [x, y, w, h] = item.r;
         ctx.globalAlpha = item.a;
-        ctx.fillStyle = item.c;
+        ctx.fillStyle = env.tone ? env.tone.color(item.c, "fill") : item.c;
         ctx.fillRect(x, y, w, h);
         break;
       }
       case "l": {
         const [x0, y0, x1, y1] = item.p;
         ctx.globalAlpha = item.a;
-        ctx.strokeStyle = item.c;
+        ctx.strokeStyle = env.tone ? env.tone.color(item.c, "large") : item.c;
         ctx.lineWidth = item.w;
         ctx.beginPath();
         ctx.moveTo(x0, y0);
@@ -103,7 +111,7 @@ export function paintItems(
         break;
       }
       case "i":
-        env.ink.paint(ctx, item);
+        env.ink.paint(ctx, item, env.tone ?? null);
         break;
       case "m":
         paintImage(ctx, item, env);

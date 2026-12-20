@@ -86,6 +86,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
+import { areeDagliArgomenti, nelleAree } from "./aree.mjs";
 import { GESTURE_SCENE, SCENE, sceneUrl } from "./scene.mjs";
 import { openStage, prepareScene, stillShot, watchCsp, MOMENT, OUTPUT, PENDING, WINDOW, portFromArgs } from "./stage.mjs";
 import {
@@ -119,6 +120,10 @@ const only = process.argv
   ?.slice("--only=".length)
   .split(",")
   .filter(Boolean);
+
+/// Le aree chieste con `--aree=a,b` (`aree.mjs`): su una PR, quelle che la PR
+/// tocca. Una coreografia è dell'area della sua scena.
+const areas = areeDagliArgomenti(process.argv);
 
 // ── Ciò che gira nella pagina ───────────────────────────────────────────────
 
@@ -997,12 +1002,18 @@ async function measure(stage, choreography, scene) {
 
 const mark = (rule) => (rule.pass === null ? "–" : rule.pass ? "✓" : "✗");
 
-const chosen = only ? CHOREOGRAPHIES.filter((c) => only.includes(c.id)) : CHOREOGRAPHIES;
-if (only && chosen.length !== only.length) {
+const chosen = CHOREOGRAPHIES.filter(
+  (c) => nelleAree({ id: c.scene }, areas) && (!only || only.includes(c.id)),
+);
+if (only) {
   const known = new Set(CHOREOGRAPHIES.map((c) => c.id));
-  console.error(`coreografia sconosciuta: ${only.filter((id) => !known.has(id)).join(", ")}`);
-  process.exit(2);
+  const unknown = only.filter((id) => !known.has(id));
+  if (unknown.length) {
+    console.error(`coreografia sconosciuta: ${unknown.join(", ")}`);
+    process.exit(2);
+  }
 }
+if (areas) console.log(`Le aree chieste: ${areas.join(", ") || "nessuna"}; ${chosen.length} coreografie su ${CHOREOGRAPHIES.length}.`);
 
 await rm(REPORT, { recursive: true, force: true });
 await mkdir(REPORT, { recursive: true });
@@ -1055,7 +1066,7 @@ console.log("");
 console.log(
   `Le regole: 1 stato finale identico · 2 nessun residuo · 3 solo proprietà ammesse · 4 interrompibile · 5 uscite entro ${EXIT_LIMIT_MS} ms`,
 );
-if (!only && UNCOVERED.length > 0) {
+if (!only && !areas && UNCOVERED.length > 0) {
   console.log("Senza coreografia:");
   for (const entry of UNCOVERED) console.log(`    ${entry.source} — ${entry.reason}`);
 }

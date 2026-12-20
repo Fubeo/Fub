@@ -161,6 +161,11 @@ workflow di rilascio con il tag che lo ha avviato.
 
 Il tag va spinto dopo che la CI del suo commit è finita: se la corsa manca o è
 ancora in corso il cancello ferma il rilascio, e basta rilanciare il workflow.
+Su `main` gira una corsa alla volta, quindi un commit superato da uno più nuovo
+mentre aspettava non ha la sua (resta `cancelled`, senza job). Si sceglie un
+commit che ce l'ha, oppure la si fa girare: se la corsa annullata c'è,
+`gh run rerun <corsa>` quando su `main` non ne gira un'altra; se no, a mano sul
+tag (`gh workflow run ci.yml --ref v<versione>`), che sta su quel commit.
 Per rifare un installer lo si toglie a mano dalla bozza.
 
 Avviato a mano (`workflow_dispatch`) costruisce gli stessi artefatti senza
