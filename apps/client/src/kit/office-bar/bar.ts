@@ -360,10 +360,13 @@ export function createOfficeBar<S = Record<string, unknown>>(
     for (const n of list) n.hidden = false;
     cleanSeps(secEl);
     moreBtn.hidden = true;
-    const avail = zoneEl.clientWidth;
+    let avail = zoneEl.clientWidth;
     if (avail <= 0 || secEl.offsetWidth <= avail + 0.5) return;
 
     moreBtn.hidden = false;
+    // «Altri comandi» prende il suo posto alla zona: si misura di nuovo, o
+    // l'ultimo comando rimasto esce tagliato a metà.
+    avail = zoneEl.clientWidth;
     const ordered = list
       .map((n, i) => ({ n, pri: Number(n.dataset.pri || "5"), i }))
       .sort((a, b) => a.pri - b.pri || b.i - a.i);

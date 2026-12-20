@@ -241,6 +241,40 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     life.close();
   });
 
+  it("i comandi rimasti stanno interi accanto a «Altri comandi», che toglie posto alla zona", () => {
+    const life = openLifetime();
+    const bar = createOfficeBar<Record<string, never>>({
+      label: "Barra",
+      state: () => ({}),
+      lifetime: life,
+      sections: [
+        {
+          id: "a",
+          name: "A",
+          icon: "file-text",
+          items: ["uno", "due", "tre", "quattro"].map((id, i) => ({ id, name: id, icon: "file-text", pri: 9 - i, run: () => {} })),
+        },
+        { id: "b", name: "B", icon: "file-text", items: [] },
+      ],
+    });
+    document.body.append(bar.el);
+    bar.setSection("b", false);
+    const more = bar.el.querySelector<HTMLElement>(".of-more")!;
+    const shown = (): HTMLElement[] => [...bar.el.querySelectorAll<HTMLElement>(".of-sec > [data-pri]")].filter((n) => !n.hidden);
+    // Quattro pulsanti da 30 px in una zona da 100, che ne perde 30 con «Altri comandi».
+    const zone = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => (more.hidden ? 100 : 70));
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => shown().length * 30);
+    try {
+      bar.setSection("a", false);
+      expect(more.hidden).toBe(false);
+      expect(shown().map((n) => n.dataset.c)).toEqual(["uno", "due"]);
+    } finally {
+      zone.mockRestore();
+      width.mockRestore();
+      life.close();
+    }
+  });
+
   it("createOfficeFindRow gestisce ricerca, conteggio aria-live, sostituzione e Escape", () => {
     const life = openLifetime();
     const onClose = vi.fn();
