@@ -1,8 +1,8 @@
 // Dalle misure del riquadro (`PaneView`, in punti) ai punti e ai rettangoli sulla carta, e ritorno. Le
 // parti del documento non si importano fra loro: quello che serve a più d'una sta qui.
 import { DX_GAP } from "./attrs";
-import type { PaneView } from "./context";
-import type { DocPageBand } from "./engine/protocol";
+import type { DxPartContext, PaneView } from "./context";
+import type { DocCaret, DocPageBand } from "./engine/protocol";
 
 /** Un punto sulla carta: la pagina e dove, in punti dalla sua cima. */
 export interface PagePoint {
@@ -67,4 +67,18 @@ export function visiblePages(view: PaneView, top: number, height: number, count:
   const first = Math.max(0, out[0]! - margin);
   const last = Math.min(count - 1, out[out.length - 1]! + margin);
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
+
+/** Scorre il riquadro finché un punto della carta si vede, con un po' d'aria sopra e sotto. */
+export function revealCaret(ctx: Pick<DxPartContext, "pane" | "layers">, c: Pick<DocCaret, "page" | "x" | "top" | "height">): void {
+  const view = ctx.pane.view();
+  const sc = ctx.pane.scroller;
+  const stage = ctx.layers.stage;
+  const y0 = ((view.tops[c.page] ?? 0) + c.top) * view.u + stage.offsetTop;
+  const y1 = y0 + c.height * view.u;
+  const x = c.x * view.u + stage.offsetLeft;
+  if (y0 < sc.scrollTop + 40) sc.scrollTop = y0 - 80;
+  else if (y1 > sc.scrollTop + sc.clientHeight - 60) sc.scrollTop = y1 - sc.clientHeight + 100;
+  if (x < sc.scrollLeft + 20) sc.scrollLeft = x - 60;
+  else if (x > sc.scrollLeft + sc.clientWidth - 20) sc.scrollLeft = x - sc.clientWidth + 60;
 }

@@ -33,6 +33,10 @@ describe("i tasti del documento (T24)", () => {
     expect(keyAction(key("x"), false, 500)).toBeNull();
     expect(keyAction(key("b", { ctrlKey: true }), false, 500)).toBeNull();
     expect(keyAction(key("ArrowLeft", { altKey: true }), false, 500)).toBeNull();
+    // Ctrl Alt M commenta; sul Mac ⌥M scrive un altro segno, e vale il tasto.
+    expect(keyAction(key("m", { ctrlKey: true, altKey: true }), false, 500)).toEqual({ kind: "comment" });
+    expect(keyAction(key("µ", { metaKey: true, altKey: true, code: "KeyM" }), false, 500)).toEqual({ kind: "comment" });
+    expect(keyAction(key("m", { altKey: true }), false, 500)).toBeNull();
   });
 
   it("in Lettura le frecce e lo spazio scorrono, Inizio e Fine vanno ai capi, Invio non scrive", () => {

@@ -38,10 +38,16 @@ const IT = {
   panelComments: "Commenti",
   panelProperties: "Proprietà del documento",
   commentOf: "Commento di {name}",
+  commentOfDone: "Commento di {name}, risolto",
+  newComment: "Nuovo commento",
+  newCommentPlaceholder: "Scrivi che cosa ne pensi…",
+  newCommentKeys: "↵ invia · Maiusc ↵ va a capo",
+  newCommentSend: "Commenta",
+  selectFirst: "Seleziona prima il testo da commentare.",
   failed: "Non è riuscito: il documento è rimasto com'era.",
   nameLabel: "Il tuo nome",
-  nameHint: "Firma le risposte nel documento e resta nelle Impostazioni.",
-  nameSaveFailed: "Il nome firma la risposta, ma non è rimasto nelle Impostazioni.",
+  nameHint: "Firma commenti e risposte nel documento e resta nelle Impostazioni.",
+  nameSaveFailed: "Il nome firma il commento, ma non è rimasto nelle Impostazioni.",
 } as const;
 
 const EN: Record<keyof typeof IT, string> = {
@@ -81,10 +87,16 @@ const EN: Record<keyof typeof IT, string> = {
   panelComments: "Comments",
   panelProperties: "Document properties",
   commentOf: "Comment by {name}",
+  commentOfDone: "Comment by {name}, resolved",
+  newComment: "New comment",
+  newCommentPlaceholder: "Write what you think…",
+  newCommentKeys: "↵ sends · Shift ↵ starts a new line",
+  newCommentSend: "Comment",
+  selectFirst: "Select the text to comment on first.",
   failed: "That didn't work: the document is unchanged.",
   nameLabel: "Your name",
-  nameHint: "It signs your replies in the document and stays in Settings.",
-  nameSaveFailed: "The name signs the reply, but it was not kept in Settings.",
+  nameHint: "It signs your comments and replies in the document and stays in Settings.",
+  nameSaveFailed: "The name signs the comment, but it was not kept in Settings.",
 };
 
 const DOC_SIDE_CATALOG = catalog(IT, { en: EN });

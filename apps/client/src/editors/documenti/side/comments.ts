@@ -1,6 +1,7 @@
 // Pannello «Commenti» e filo di discussione del documento (Piano 7 T29, portato
 // da `PLAN-ui/src/docx-side.js` 68–125).
 
+import { composingKey } from "../../../kit/ime";
 import { iconEl } from "../../../ui/icons";
 import { docSideText } from "./strings";
 
@@ -157,6 +158,64 @@ export function renderDocCommentsPanel(container: HTMLElement, opts: DocComments
   }
 }
 
+/** Il campo «Il tuo nome», quando Fub non sa ancora chi firma. */
+function appendNameField(root: HTMLElement): HTMLInputElement {
+  const doc = root.ownerDocument;
+  const label = doc.createElement("label");
+  label.textContent = docSideText("nameLabel");
+  const name = doc.createElement("input");
+  name.className = "of-in";
+  name.autocomplete = "name";
+  name.dataset.x = "name";
+  label.append(name);
+  const hint = doc.createElement("small");
+  hint.className = "of-note";
+  hint.textContent = docSideText("nameHint");
+  root.append(label, hint);
+  return name;
+}
+
+/** Il modulo «Nuovo commento» (`dxCommentNew` del prototipo): `onSend` ha il testo e il nome scritto, se chiesto. */
+export function fillNewComment(root: HTMLElement, opts: { readonly askName: boolean; readonly onSend: (text: string, name: string | null) => void }): void {
+  const doc = root.ownerDocument;
+  root.classList.add("of-form", "dx-thread");
+  const label = doc.createElement("label");
+  label.textContent = docSideText("newComment");
+  const ta = doc.createElement("textarea");
+  ta.className = "of-in";
+  ta.rows = 3;
+  ta.placeholder = docSideText("newCommentPlaceholder");
+  label.append(ta);
+  const name = opts.askName ? appendNameField(root) : null;
+  const row = doc.createElement("div");
+  row.className = "of-row";
+  const keys = doc.createElement("span");
+  keys.className = "of-note";
+  keys.textContent = docSideText("newCommentKeys");
+  const grow = doc.createElement("span");
+  grow.className = "grow";
+  const go = doc.createElement("button");
+  go.type = "button";
+  go.className = "of-btn go";
+  go.dataset.x = "ok";
+  go.textContent = docSideText("newCommentSend");
+  const send = (): void => {
+    const text = ta.value.trim();
+    if (text) opts.onSend(text, name ? name.value : null);
+    else ta.focus();
+  };
+  go.addEventListener("click", send);
+  ta.addEventListener("keydown", (ev) => {
+    // Invio che chiude una composizione (IME) sceglie la parola, non invia.
+    if (ev.key !== "Enter" || ev.shiftKey || composingKey(ev)) return;
+    ev.preventDefault();
+    send();
+  });
+  row.append(keys, grow, go);
+  root.prepend(label);
+  root.append(row);
+}
+
 export function renderCommentThread(doc: Document, opts: DocCommentThreadOptions): HTMLDivElement {
   const root = doc.createElement("div");
   root.className = "of-pop";
@@ -205,20 +264,7 @@ export function fillCommentThread(root: HTMLElement, opts: DocCommentThreadOptio
   root.append(says);
 
   if (!readOnly) {
-    let name: HTMLInputElement | null = null;
-    if (opts.askName) {
-      const label = doc.createElement("label");
-      label.textContent = docSideText("nameLabel");
-      name = doc.createElement("input");
-      name.className = "of-in";
-      name.autocomplete = "name";
-      name.dataset.x = "name";
-      label.append(name);
-      const hint = doc.createElement("small");
-      hint.className = "of-note";
-      hint.textContent = docSideText("nameHint");
-      root.append(label, hint);
-    }
+    const name = opts.askName ? appendNameField(root) : null;
     const ta = doc.createElement("textarea");
     ta.className = "of-in";
     ta.rows = 2;
@@ -263,7 +309,7 @@ export function fillCommentThread(root: HTMLElement, opts: DocCommentThreadOptio
 
     sendBtn.addEventListener("click", submitReply);
     ta.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" && !ev.shiftKey) {
+      if (ev.key === "Enter" && !ev.shiftKey && !composingKey(ev)) {
         ev.preventDefault();
         submitReply();
       }

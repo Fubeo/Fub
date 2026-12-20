@@ -374,6 +374,7 @@ impl Docs {
     /// "rects", "revision"}`; `rects` sono i rettangoli della selezione
     /// (`[[pagina, x, y, w, h], …]` in punti). Se restano scelti altri oggetti c'è anche `"also"`, le loro
     /// posizioni. Un comando che non riesce lascia il documento com'era.
+    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]).
     pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CommandRequest = request(request_bytes)?;
         if !commands::allowed(&req.id) {
@@ -402,7 +403,11 @@ impl Docs {
         };
         let before = doc.session.layout();
         let depth = doc.session.undo_depth();
-        let result = doc.session.run(&req.id, &params)?;
+        let mut result = doc.session.run(&req.id, &params)?;
+        if req.id == "review.comments" {
+            let layout = doc.session.layout();
+            crate::comments::place(&doc.session.doc, &layout, &mut result);
+        }
         // Annulla e Ripeti sono comandi «puri» per il motore (non aprono un
         // passo di annullamento) ma cambiano il documento: si riconoscono
         // dalla profondità dell'annullamento, che spostano. Annulla senza

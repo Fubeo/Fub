@@ -61,8 +61,11 @@ export interface DocumentHandle {
   display(page: number): Promise<DocPageList>;
   /** La posizione di un punto: nel corpo, o con `header` nell'intestazione o nel piè di pagina più vicino. */
   hit(page: number, x: number, y: number, header?: boolean): Promise<DocPos | null>;
-  /** Il cursore e i rettangoli della selezione di questo riquadro. */
-  caret(): Promise<DocCaretState>;
+  /**
+   * Il cursore e i rettangoli della selezione di questo riquadro. Con `of`
+   * quelli di un altro tratto, e il riquadro resta com'è.
+   */
+  caret(of?: DocSelection): Promise<DocCaretState>;
   /** I paragrafi del corpo sulla pagina, per il correttore. */
   proofText(page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi da sottolineare sulla pagina, uno elenco per pezzo. */
