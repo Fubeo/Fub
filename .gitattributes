@@ -57,3 +57,8 @@ crates/fub-format-rich/tests/fixtures/opaque/**/*.docx -text
 # strumenti l'ha configurato (merge.fub-todo) si unisce riga per riga con
 # `.claude/strumenti/todo-unione.py`; altrove (CI, GitHub) con l'unione normale.
 docs/TODO.md merge=fub-todo
+
+# Elenchi di righe indipendenti, una per pezzo dell'editor dei documenti: due
+# rami che aggiungono ciascuno la sua si uniscono tenendole tutte e due.
+apps/client/src/editors/core/documenti-parti/index.ts merge=union
+apps/client/bench/scene/shell-documenti.mjs merge=union
