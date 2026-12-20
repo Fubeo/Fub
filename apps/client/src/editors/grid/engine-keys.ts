@@ -112,7 +112,10 @@ export const keysMethods = {
     const extend = event.shiftKey;
     switch (namedKey(event)) {
       case "ArrowUp": this._move(-1, 0, extend); break;
-      case "ArrowDown": this._move(1, 0, extend); break;
+      case "ArrowDown":
+        // Sull'intestazione di una colonna filtrabile apre il suo riquadro.
+        if (event.altKey && !modifier && !extend && this._keyOpensFilter()) break;
+        this._move(1, 0, extend); break;
       case "ArrowLeft": this._move(0, -1, extend); break;
       case "ArrowRight": this._move(0, 1, extend); break;
       // Invio e Tab spostano la cella attiva, dentro la selezione se è più

@@ -685,6 +685,7 @@ export const IT_CORNICE = {
 "grid.external.writing": "Il file è cambiato fuori da Fub mentre scrivevi: il resto del foglio è aggiornato.",
 "grid.external.undo": "Il file è cambiato fuori da Fub: la storia dell'annulla si è svuotata, e un annulla non riporta i dati di prima.",
 "grid.mode.ready": "Pronto",
+"grid.mode.filtered": "{state} · {shown} di {total} righe",
 "grid.mode.insert": "Inserisci",
 "grid.mode.edit": "Modifica",
 "grid.mode.hint": "F2 alterna Inserisci e Modifica: in Inserisci le frecce confermano e si spostano, in Modifica muovono il cursore.",

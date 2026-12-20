@@ -151,6 +151,19 @@ export function mountGrid(
       for (const listener of statusListeners) listener();
       cellChanged();
     },
+    // Il filtro automatico: il riquadro dei valori di una colonna arriva con
+    // un `import()`, al primo pulsante premuto. La scheda della lavagna non
+    // ha i pulsanti.
+    onColumnFilter: compact ? undefined : (request) => {
+      void import("../grid/vassoio/pop-filtro").then(
+        ({ openColumnFilter }) => openColumnFilter(engine, request, compactLife),
+        () => engine.columnFilterClosed(request.column),
+      );
+    },
+    onFilter: () => {
+      ribbon?.schedule();
+      for (const listener of statusListeners) listener();
+    },
     shellOwns: (event) => advance(allCommands(), null, event, keyboardPlatform(navigator.platform)).type !== "passa",
     onDialog: compact ? undefined : openDialog,
     grid: compact && options.gridHost ? compactKit.compactGridHost(options.gridHost) : options.gridHost,
@@ -328,9 +341,16 @@ export function mountGrid(
     }),
     status: {
       counts: false,
-      items: () => [viewing
-        ? { id: "grid-mode", text: t("grid.surface.view"), hint: t("grid.view.hint") }
-        : { id: "grid-mode", text: t(GRID_MODE_KEYS[engine.editMode()]), hint: t("grid.mode.hint") }],
+      items: () => {
+        const rows = engine.filteredRows();
+        const state = viewing ? t("grid.surface.view") : t(GRID_MODE_KEYS[engine.editMode()]);
+        return [{
+          id: "grid-mode",
+          // Col filtro che nasconde righe, come nel simulatore: «Pronto · 12 di 39 righe».
+          text: rows ? t("grid.mode.filtered", { state, shown: rows.shown, total: rows.total }) : state,
+          hint: viewing ? t("grid.view.hint") : t("grid.mode.hint"),
+        }];
+      },
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);

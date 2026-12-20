@@ -441,8 +441,11 @@ async function inspectSemantics(page) {
 
       const attr = (key) => el.getAttribute(key);
       const validBoolean = (key) => attr(key) === "true" || attr(key) === "false";
+      // ARIA ammette «mixed» solo sulla casella (la «Seleziona tutto» di un
+      // elenco scelto a metà), non sul pulsante radio né sull'interruttore.
+      const validChecked = () => validBoolean("aria-checked") || (role === "checkbox" && attr("aria-checked") === "mixed");
       if (["checkbox", "radio", "switch"].includes(role) &&
-          !["INPUT"].includes(el.tagName) && !validBoolean("aria-checked")) {
+          !["INPUT"].includes(el.tagName) && !validChecked()) {
         issues.push({
           source: "browser",
           rule: "aria-value",
