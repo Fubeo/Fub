@@ -131,6 +131,13 @@ const IT = {
   "del.row": "Elimina riga",
   "del.col": "Elimina colonna",
   "del.table": "Elimina tabella",
+  find: "Trova e sostituisci",
+  "find.row": "Trova nel documento",
+  "find.failed": "Non si può cercare adesso",
+  "find.replace_failed": "Non si può sostituire adesso",
+  "find.replaced.one": "Sostituita 1 occorrenza",
+  "find.replaced": "Sostituite {n} occorrenze",
+  "find.undo": "Annulla",
   zoom: "Zoom e carta",
 };
 
@@ -264,6 +271,13 @@ const EN: Record<BarKey, string> = {
   "del.row": "Delete row",
   "del.col": "Delete column",
   "del.table": "Delete table",
+  find: "Find and replace",
+  "find.row": "Find in document",
+  "find.failed": "Can't search right now",
+  "find.replace_failed": "Can't replace right now",
+  "find.replaced.one": "Replaced 1 occurrence",
+  "find.replaced": "Replaced {n} occurrences",
+  "find.undo": "Undo",
   zoom: "Zoom and paper",
 };
 

@@ -8,7 +8,7 @@
 // mouse sul palco (una scelta data da `dxSetSel` non la apre): i due lati si
 // aprono col gesto vero. La cornice di intestazione e piè (`.dx-hf`) nasce da
 // un doppio clic sul margine (`dxHFOn` non è in `__fub.dxApi`).
-import { A, P, LARGHI, apri, attende, clic, scegli, sezione } from "./comuni.mjs";
+import { A, ADATTATA, P, LARGHI, apri, attende, clic, scegli, sezione } from "./comuni.mjs";
 
 /// Trascina il mouse sulla parola scelta, da un capo all'altro.
 async function trascina(page) {
@@ -47,7 +47,7 @@ export const VISTE = {
         await page.waitForSelector(`${P} .dx-hits > .dx-r`);
       },
     },
-    app: { scena: "documenti-trova" },
+    app: { scena: "documenti-trova", query: ADATTATA },
   },
   "barra-link": {
     stati: LARGHI,
@@ -71,12 +71,15 @@ const BARRETTA = [
   { id: "barra.mini-filo", vista: "barra-mini", prototipo: `${P} .of-mini .gsep`, app: `${A} .of-mini .gsep`, proprieta: ["width", "height", "margin", "background"] },
 ];
 
-export const PEZZI = [...BARRETTA, ...attende("T27", [
+export const PEZZI = [
+  ...BARRETTA,
   { id: "barra.risultato", vista: "barra-trova", contesto: "documento", prototipo: `${P} .dx-hits > .dx-r:not([data-cur])`, app: `${A} .dx-hits > .dx-r:not([data-cur])`, proprieta: ["border-radius", "background", "mix-blend-mode"] },
   { id: "barra.risultato-corrente", vista: "barra-trova", contesto: "documento", prototipo: `${P} .dx-hits > .dx-r[data-cur]`, app: `${A} .dx-hits > .dx-r[data-cur]`, proprieta: ["background", "box-shadow"] },
-  { id: "barra.link", vista: "barra-link", prototipo: ".of-pop.of-form", app: ".of-pop.of-form", proprieta: ["width", "padding", "gap", "border-radius", "background", "box-shadow", "font", "color"] },
-  { id: "barra.link-campo", vista: "barra-link", prototipo: ".of-pop.of-form .of-in", app: ".of-pop.of-form .of-in", proprieta: ["height", "padding", "border-radius", "background", "box-shadow", "font", "color"] },
-])];
+  ...attende("T27", [
+    { id: "barra.link", vista: "barra-link", prototipo: ".of-pop.of-form", app: ".of-pop.of-form", proprieta: ["width", "padding", "gap", "border-radius", "background", "box-shadow", "font", "color"] },
+    { id: "barra.link-campo", vista: "barra-link", prototipo: ".of-pop.of-form .of-in", app: ".of-pop.of-form .of-in", proprieta: ["height", "padding", "border-radius", "background", "box-shadow", "font", "color"] },
+  ]),
+];
 
 /// La barretta entra con la molla `snap` (`dxMini`), la stessa dei riquadri del
 /// vassoio, che la mappa misura già (`ufficio.riquadro-apre`): qui il gesto è un

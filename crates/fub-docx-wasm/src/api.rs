@@ -542,6 +542,23 @@ impl Docs {
         Ok(out.to_string())
     }
 
+    /// Dove sta un testo nel documento, senza spostare la selezione (vedi
+    /// [`crate::find::hits`]): `{"hits", "total", "next", "revision"}`.
+    pub fn find(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: crate::find::FindRequest = request(request_bytes)?;
+        if req.text.len() > crate::find::MAX_QUERY_BYTES {
+            return Err(Failure::new(
+                "limit",
+                format!("at most {} bytes to find", crate::find::MAX_QUERY_BYTES),
+            ));
+        }
+        let doc = self.doc(handle)?;
+        let layout = doc.session.layout();
+        let mut out = crate::find::hits(&mut doc.session, &layout, &req)?;
+        out["revision"] = json!(doc.revision.to_string());
+        Ok(out.to_string())
+    }
+
     /// Quante pagine ha il documento.
     pub fn page_count(&mut self, handle: Handle) -> Result<usize, Failure> {
         Ok(self.doc(handle)?.session.layout().pages.len())
