@@ -6,7 +6,7 @@ import { A, ADATTATA, P, LARGHI, apri, oggetto } from "./comuni.mjs";
 
 export const VISTE = {
   "oggetti-immagine": { stati: LARGHI, prototipo: { prepara: async (page) => { await apri(page); await oggetto(page, { tipo: "img" }); } }, app: { scena: "documenti-oggetto", query: ADATTATA } },
-  "oggetti-formula": { stati: LARGHI, prototipo: { prepara: async (page) => { await apri(page); await oggetto(page, { id: "eq1" }); } }, app: { scena: "documenti-formula" } },
+  "oggetti-formula": { stati: LARGHI, prototipo: { prepara: async (page) => { await apri(page); await oggetto(page, { id: "eq1" }); } }, app: { scena: "documenti-formula", query: ADATTATA } },
 };
 
 export const PEZZI = [
