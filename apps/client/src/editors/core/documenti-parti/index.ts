@@ -3,8 +3,10 @@
 // (`merge=union` in `.gitattributes`).
 import { bar } from "./bar";
 import { input } from "./input";
+import { objects } from "./objects";
 import { proof } from "./proof";
 import { side } from "./side";
+import { states } from "./states";
 import type { DocumentiPart } from "./types";
 import { views } from "./views";
 
@@ -12,6 +14,8 @@ export const PARTS: readonly DocumentiPart[] = [
   input,
   bar,
   side,
+  objects,
   proof,
   views,
+  states,
 ];

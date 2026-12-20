@@ -1088,7 +1088,8 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
           return documenti ? documenti.documentiFactory(legacy, {
             requestMode: options.requestMode,
             requestLook: options.requestLook,
-            notify: options.slash ? (message) => options.slash!.notify(message) : undefined,
+            notify: options.slash ? (message, tone) => options.slash!.notify(message, tone) : undefined,
+            openDocument: options.onOpenDocument,
           }) : legacy;
         },
       },

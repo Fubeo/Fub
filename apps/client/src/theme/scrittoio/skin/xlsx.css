@@ -344,6 +344,7 @@
 
 .xl-gt {
   gap: 2px;
+  background: var(--carta);
 }
 
 .xl-gt i {

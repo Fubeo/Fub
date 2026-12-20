@@ -296,6 +296,11 @@ describe("il markup che manca", () => {
       closeContextMenu();
       expect(expanded()).toBe("false");
 
+      // Alt tenuto durante un gesto del mouse (il lazo dei documenti) non è Alt da solo.
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt", bubbles: true }));
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, altKey: true }));
+      document.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt", bubbles: true }));
+      expect(document.getElementById("context-menu")).toBeNull();
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt", bubbles: true }));
       document.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt", bubbles: true }));
       expect(expanded()).toBe("true");

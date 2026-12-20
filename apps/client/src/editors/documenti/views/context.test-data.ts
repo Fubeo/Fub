@@ -62,6 +62,7 @@ export function viewsFixture(initial: Partial<DxStateValue> = {}): ViewsFixture 
   };
   const deps: PartContextDeps = {
     doc: {} as PartContextDeps["doc"],
+    file: {} as PartContextDeps["file"],
     pane: pane as unknown as PartContextDeps["pane"],
     painter: { setTone } as unknown as PartContextDeps["painter"],
     layers: { chrome, stage, content: stage } as unknown as PartContextDeps["layers"],

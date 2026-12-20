@@ -44,7 +44,7 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
   });
   documentSessions.attachPackages(sessions);
   // Le parti del documento (`documenti-parti/`), caricate una volta per tutti i riquadri.
-  const parts = await Promise.all(PARTS.map((load) => load(options)));
+  const parts = await Promise.all(PARTS.map((load) => load(options, { sessions })));
   return {
     mount(profile, context) {
       if (context.compact || context.hosted || context.pageless) return legacy.mount(profile, context);

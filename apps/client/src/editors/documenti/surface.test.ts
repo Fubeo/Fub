@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ReadPackage } from "../../host/contract-documents";
+import { DocumentPackageFailure, type ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
+import type { DocDrawing } from "./engine/protocol";
 import { createFakeDocWorker, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
@@ -154,6 +155,56 @@ describe("la superficie del documento nuovo (T21)", () => {
     surface.destroy();
   });
 
+  it("un file che non si apre si riprova: le parti lo sanno, e aperto si scrive", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let broken = true;
+    const good: ReadPackage = { meta, bytes: new TextEncoder().encode("Cara Anna"), revision: "1" };
+    let ctx!: DxPartContext;
+    const told: string[] = [];
+    const { root, surface } = mount({
+      parts: [{
+        name: "prova",
+        mount: (context) => {
+          ctx = context;
+          return context.file.subscribe(() => told.push(context.file.status()));
+        },
+      }],
+    }, "", host("", async () => {
+      if (broken) throw new DocumentPackageFailure({ kind: "unreadable_package" });
+      return good;
+    }));
+    await vi.waitFor(() => expect(ctx.file.status()).toBe("failed"));
+    expect(ctx.file.error()).toMatchObject({ detail: { kind: "unreadable_package" } });
+    expect(ctx.state.get().broken).toBe(true);
+    await expect(ctx.file.bytes()).rejects.toThrow();
+    // Ancora rotto: si dice di nuovo, la promessa non rifiuta.
+    await ctx.file.retry();
+    expect(ctx.file.status()).toBe("failed");
+    broken = false;
+    await ctx.file.retry();
+    await opened(root);
+    expect(ctx.file.status()).toBe("open");
+    expect(ctx.file.error()).toBeNull();
+    expect(ctx.state.get().broken).toBe(false);
+    expect(new TextDecoder().decode(await ctx.file.bytes())).toBe("Cara Anna");
+    expect(told.filter((status, i) => status !== told[i - 1])).toEqual(["failed", "opening", "failed", "opening", "open"]);
+    surface.destroy();
+  });
+
+  it("il documento si scopre con la prima pagina dipinta", async () => {
+    const draws: (() => void)[] = [];
+    const { root, surface } = mount({ frame: (run) => (draws.push(run), () => {}) });
+    await vi.waitFor(() => expect(draws.length).toBeGreaterThan(0));
+    expect(root.hasAttribute("data-loading")).toBe(true);
+    const tick = setInterval(() => {
+      for (const run of draws.splice(0)) run();
+    }, 1);
+    await opened(root);
+    clearInterval(tick);
+    expect(root.querySelector("canvas.dx-tile")).not.toBeNull();
+    surface.destroy();
+  });
+
   it("smontata chiude il documento, la chiave e il worker, e smonta le parti", async () => {
     const dispose = vi.fn();
     const { root, parent, surface, worker, closed } = mount({ parts: [{ name: "prova", mount: () => dispose }] });
@@ -212,6 +263,52 @@ describe("la superficie del documento nuovo (T21)", () => {
     expect(h.port.writePackage).toHaveBeenCalledOnce();
     expect(h.file.revision).toBe(2);
     expect(h.workers[0]!.openDocIds()).toEqual([]);
+  });
+});
+
+describe("chiudere con una modifica in volo (T26)", () => {
+  const withDoc = async (h: ReturnType<typeof host>) => {
+    let doc: DocumentHandle | null = null;
+    const m = mount({ parts: [{ name: "prova", mount: (ctx) => ((doc = ctx.doc), () => {}) }] }, "", h);
+    await opened(m.root);
+    return { ...m, doc: doc! as DocumentHandle };
+  };
+  const closedOnce = (h: ReturnType<typeof host>) => vi.waitFor(() => expect(h.port.documentClosed).toHaveBeenCalledOnce());
+
+  it("l'ultimo comando partito si salva anche se il riquadro si chiude prima della risposta", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    const typed = doc.cmd("text.insert", { text: "Cara " });
+    surface.destroy();
+    await typed;
+    await closedOnce(h);
+    expect(h.port.writePackage).toHaveBeenCalledOnce();
+    expect(h.file.text).toContain("Cara ");
+  });
+
+  it("un disegno che sta ancora preparando il suo PNG si aspetta, e si salva", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    let ready!: (drawing: DocDrawing) => void;
+    const drawn = doc.setDrawing(new Promise((resolve) => (ready = resolve)));
+    surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.port.documentClosed).not.toHaveBeenCalled();
+    ready({ svg: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"></svg>', png: "UE5H" });
+    await drawn;
+    await closedOnce(h);
+    expect(h.port.writePackage).toHaveBeenCalledOnce();
+    expect(h.file.text).toContain("\ufffc");
+  });
+
+  it("un comando che non riesce non lascia il documento aperto", async () => {
+    const h = host("Anna");
+    const { surface, doc } = await withDoc(h);
+    const wrong = doc.cmd("arrange.nudge", { dx: 1, dy: 0 }).catch(() => "no");
+    surface.destroy();
+    expect(await wrong).toBe("no");
+    await closedOnce(h);
+    expect(h.port.writePackage).not.toHaveBeenCalled();
   });
 });
 

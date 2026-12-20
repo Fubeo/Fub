@@ -15,6 +15,7 @@ const INITIAL: DxStateValue = {
   mode: "pagina",
   look: null,
   readonly: false,
+  broken: false,
   tab: null,
   hf: false,
   tool: null,
@@ -22,12 +23,12 @@ const INITIAL: DxStateValue = {
   zoom: 1,
   ink: "light",
   selectedObject: null,
-  broken: false,
 };
 
 function deps(dev = true): PartContextDeps {
   return {
     doc: {} as PartContextDeps["doc"],
+    file: {} as PartContextDeps["file"],
     pane: {} as PartContextDeps["pane"],
     painter: {} as PartContextDeps["painter"],
     layers: {} as PartContextDeps["layers"],

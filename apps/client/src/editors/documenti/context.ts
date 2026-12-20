@@ -7,6 +7,8 @@
 // Dentro:
 // - `doc`, la sessione del motore vista dal riquadro: ogni comando porta la
 //   selezione di questo riquadro (ADR 0252);
+// - `file`, il file del documento: si sta aprendo, è aperto o non si apre, che
+//   cosa ne dice l'host, i suoi byte di adesso;
 // - `pane`, ciò che è di questo riquadro soltanto: selezione, scorrimento,
 //   fuoco;
 // - `state`, lo stato condiviso delle parti (modo, aspetto, sola lettura, la
@@ -20,11 +22,12 @@
 // - `signal`, lo smontaggio: chiude ogni rivendicazione, strato, ascolto e
 //   offerta che una parte non ha chiuso da sé.
 import type { Look } from "../../theme/content-look";
+import type { PackageMeta } from "../../host/contract-documents";
 import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
-import type { DocCaretState, DocCommandOutcome, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocCommandState, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
+import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
+import type { DocCommandState, DocDrawing, DocObjectsAsk, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -32,10 +35,27 @@ export type Disposer = () => void;
 /** I modi del documento, come li scrive il DOM della cornice (`.dx[data-mode]`). */
 export type DxMode = "pagina" | "scrittura" | "lettura";
 
+/** Ciò che un comando può portare oltre ai parametri. */
+export interface DxCommandExtra {
+  /** Una selezione diversa da quella del riquadro; gli altri oggetti scelti allora non vanno col comando. */
+  readonly selection?: DocSelection;
+  /** Nello stesso passo di annullamento del comando prima. */
+  readonly join?: boolean;
+}
+
 /** La sessione del motore vista da un riquadro. */
 export interface DocumentHandle {
-  /** Un comando del motore, con la selezione di questo riquadro. */
-  cmd(command: string, params?: unknown): Promise<DocCommandOutcome>;
+  /** Un comando del motore, con la selezione di questo riquadro e gli altri oggetti scelti (`pane.also()`). */
+  cmd(command: string, params?: unknown, extra?: DxCommandExtra): Promise<DocCommandOutcome>;
+  /** Gli oggetti di una pagina, sotto un punto o a certe posizioni. */
+  objects(ask: DocObjectsAsk): Promise<DocObjects>;
+  /**
+   * Mette un disegno di Fub alla selezione, o ne cambia uno; in fila coi comandi. Un disegno che si sta
+   * ancora preparando tiene il suo posto nella fila: il riquadro che si chiude lo aspetta.
+   */
+  setDrawing(drawing: DocDrawing | Promise<DocDrawing>): Promise<DocCommandOutcome>;
+  /** I byte di un'immagine o di un disegno del documento; `null` se il documento non l'ha. */
+  media(key: string): Promise<Uint8Array | null>;
   display(page: number): Promise<DocPageList>;
   hit(page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli della selezione di questo riquadro. */
@@ -67,10 +87,34 @@ export interface DocumentHandle {
   subscribe(listener: (opened: boolean) => void): Disposer;
 }
 
+/** Il file si sta aprendo (finché la prima pagina non è dipinta), è aperto, o non si apre. */
+export type DxFileStatus = "opening" | "open" | "failed";
+
+/** Il file del documento, come lo vede un riquadro. */
+export interface DxFile {
+  /** L'id del documento nel vault: segue un cambio di nome. */
+  id(): string;
+  /** Il nome che si legge: l'ultima parte dell'id. */
+  name(): string;
+  /** Che cosa ne dice l'host (formato, sola lettura, parti non mostrate), o `null` prima della prima apertura. */
+  meta(): PackageMeta | null;
+  status(): DxFileStatus;
+  /** Perché non si apre; `null` se si apre. */
+  error(): unknown;
+  /** Riprova ad aprirlo: com'è andata lo dice `subscribe`, questa promessa non rifiuta. */
+  retry(): Promise<void>;
+  /** Il pacchetto `.docx` del documento com'è adesso, con le modifiche non ancora salvate. */
+  bytes(): Promise<Uint8Array>;
+  /** Avvisa quando cambiano lo stato del file o ciò che l'host ne dice. */
+  subscribe(listener: () => void): Disposer;
+}
+
 /** Ciò che è di questo riquadro soltanto. */
 export interface PaneState {
   selection(): DocSelection | null;
-  setSelection(selection: DocSelection | null): void;
+  /** Gli altri oggetti scelti insieme a quello della selezione, che è il principale. */
+  also(): readonly DocPos[];
+  setSelection(selection: DocSelection | null, also?: readonly DocPos[]): void;
   /**
    * Il cursore e i rettangoli dell'ultima risposta del motore per questo
    * riquadro (un comando, `doc.caret()`); `null` dopo `setSelection`, finché
@@ -228,10 +272,15 @@ export interface DxLayers {
   readonly ime: HTMLTextAreaElement;
   /** La copia del testo per i lettori di schermo (`.dx-flow`). */
   readonly flow: HTMLElement;
+  /** Le fasce sopra il corpo (`.dx-bands`): sola lettura, parti conservate. */
+  readonly bands: HTMLElement;
+  /** La frase del caricamento (in `.dx-load`). */
+  readonly loading: HTMLElement;
 }
 
 export interface DxPartContext {
   readonly doc: DocumentHandle;
+  readonly file: DxFile;
   readonly pane: PaneState;
   readonly painter: Painter;
   readonly layers: DxLayers;
@@ -268,6 +317,7 @@ export const MENU_MAX_GROUPS = 4;
 
 export interface PartContextDeps {
   readonly doc: DocumentHandle;
+  readonly file: DxFile;
   readonly pane: PaneState;
   readonly painter: Painter;
   readonly layers: DxLayers;
@@ -494,6 +544,7 @@ export function createPartContext(deps: PartContextDeps): PartContextHandle {
   const paperFit = single<SurfacePaperFit>("paperFit");
   const context: DxPartContext = {
     doc: deps.doc,
+    file: deps.file,
     pane: deps.pane,
     painter: deps.painter,
     layers: deps.layers,
