@@ -10,6 +10,7 @@ function everyKind(): Record<string, unknown> {
     skip: 2,
     d: [
       { k: "g", fi: 3, f: "Source Sans 3", w: 700, i: true, z: 11, c: "#112233", a: 1, cl: [[10, 20, "C"], [16, 20, "fi"]], sb: true, xs: 0.9 },
+      { k: "o", p: "M0,0 L10.5,-700 Q3,4 5,6 Z", r: [0, -700, 10.5, 706], m: [0.011, 0, 0, 0.011, 30, 40], z: 11, c: "#000000", a: 1 },
       { k: "f", r: [0, 0, 10, 10], c: "#ffffff", a: 0.5 },
       { k: "l", p: [0, 0, 100, 0], w: 0.5, c: "#000000", a: 1 },
       { k: "i", p: [[1, 1], [2, 3]], w: 1.4, c: "#ff0000", a: 1 },
@@ -49,6 +50,7 @@ describe("la lista di disegno del ponte dei documenti", () => {
     ["una lettera senza il numero della faccia", { k: "g", f: "X", w: 400, i: false, z: 11, c: "#000000", a: 1, cl: [] }],
     ["un numero di faccia negativo", { k: "g", fi: -1, f: "X", w: 400, i: false, z: 11, c: "#000000", a: 1, cl: [] }],
     ["un grassetto finto falso invece che assente", { k: "g", fi: 0, f: "X", w: 400, i: false, z: 11, c: "#000000", a: 1, cl: [], sb: false }],
+    ["un contorno che non è un tracciato", { k: "o", p: "url(x)", r: [0, 0, 1, 1], m: [1, 0, 0, 1, 0, 0], z: 11, c: "#000000", a: 1 }],
     ["una matrice corta", { k: "t", m: [1, 0, 0, 1], d: [] }],
     ["un'immagine senza la parte", { k: "m", r: [0, 0, 1, 1] }],
   ])("rifiuta %s", (_name, item) => {
