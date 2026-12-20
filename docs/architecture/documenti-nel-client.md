@@ -223,10 +223,15 @@ quello di prima.
   (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
-  interruzione di pagina, sommario, numero di pagina) e Revisione
-  («Registra», commento). Lo stato delle voci viene dal motore
+  interruzione di pagina, sommario, numero di pagina), Layout (margini,
+  orientamento, dimensione della carta), Revisione («Registra», i passi fra
+  le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
+  cursore in una cella, Tabella (righe, colonne, elimina). A destra il
+  pulsante dello zoom dice il numero del riquadro (`DxState.zoomShown`) e lo
+  apre, anche in sola lettura. Lo stato delle voci viene dal motore
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
-  annulla e ripeti, «Registra», i comandi spenti), riletto al fotogramma dopo
+  annulla e ripeti, «Registra», la carta della sezione, quante revisioni ha
+  il corpo e se il cursore è su una, i comandi spenti), riletto al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta
   vecchia non copre una nuova, e col file rotto non si chiede niente. Un
   valore misto si mostra vuoto. In sola lettura, col file rotto o prima

@@ -161,6 +161,8 @@ export interface DxStateValue {
   readonly dock: "basso" | "sinistra" | "destra" | null;
   /** La scala della carta: 1 è il 100%. */
   readonly zoom: number;
+  /** Lo zoom che si legge sul pulsante e nel suo riquadro: quello della carta, o in Scrittura quello del testo. */
+  readonly zoomShown: number;
   /** L'inchiostro della carta: chiaro sulla carta bianca, scuro sulla carta adattata di notte. */
   readonly ink: "light" | "dark";
   readonly selectedObject: string | null;

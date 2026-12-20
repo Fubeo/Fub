@@ -269,6 +269,7 @@ flowchart LR
     clx_fub_docx_wasm --> clx_wordcraft_docx
     clx_fub_docx_wasm --> clx_wordcraft_engine
     clx_fub_docx_wasm --> clx_wordcraft_fonts
+    clx_fub_docx_wasm --> clx_wordcraft_geom
     clx_fub_docx_wasm --> clx_wordcraft_layout
     clx_fub_format_rich --> cl_metafile
     clx_fub_format_rich --> clx_wordcraft_layout
