@@ -630,6 +630,10 @@ fn the_state_for_the_tray_follows_the_commands() {
     let after = state(&mut docs, h, json!({"sel": word, "ids": ids})).unwrap();
     assert_eq!(after["format"]["bold"], !bold, "{after}");
     assert_eq!(after["selection"], true);
+    assert_eq!(after["selected"], "Ciao");
+    let caret = json!({"anchor": at(4), "focus": at(4)});
+    let none = state(&mut docs, h, json!({"sel": caret, "ids": []})).unwrap();
+    assert!(none["selected"].is_null(), "{none}");
     assert_eq!(after["undo"], true);
     assert_eq!(after["track"], true);
     assert_ne!(after["revision"], "0");

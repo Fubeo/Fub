@@ -577,6 +577,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     },
     proofText: (page) => engine.client.proofText(whenOpen(), page),
     proofRects: (page, ranges) => engine.client.proofRects(whenOpen(), page, ranges),
+    find: (text, from) => engine.client.find(whenOpen(), text, from),
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
     state: (ids) => engine.client.state(whenOpen(), selection, ids),
     pageCount: () => sizes.length,
@@ -751,6 +752,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       // Il fuoco sta nell'area di testo nascosta: tastiera, IME e appunti arrivano lì.
       ime.focus({ preventScroll: true });
     },
+    find: () => parts.offers.find(),
     history(step) {
       // Nel modo Lettura e in sola lettura non si annulla niente; senza
       // modifiche, niente da annullare.

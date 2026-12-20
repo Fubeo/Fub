@@ -17,6 +17,7 @@ import type {
   DocCommandState,
   DocDrawing,
   DocFontNeed,
+  DocFound,
   DocObject,
   DocObjectsAsk,
   DocRect,
@@ -133,6 +134,8 @@ export interface DocWorkerClient {
   proofText(docId: number, page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo (vuoto se il pezzo non c'è più). */
   proofRects(docId: number, page: number, ranges: readonly DocProofRange[]): Promise<DocProofRects>;
+  /** Dove sta `text`, con i rettangoli dei risultati e il primo da `from` in poi. */
+  find(docId: number, text: string, from: DocPos | null): Promise<DocFound>;
   serialize(docId: number): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }>;
   fontsNeeded(docId: number): Promise<readonly DocFontNeed[]>;
   /** Rifà l'impaginazione dopo `addFont`: le pagine, quelle cambiate e la revisione nuova. */
@@ -384,6 +387,12 @@ export function createDocWorkerClient(
       return enqueue(docId, async (handle) => {
         const r = await send({ type: "proofRects", docId: handle, page, ranges }, "proofRects");
         return { rects: r.rects, revision: r.revision };
+      });
+    },
+    find(docId, text, from) {
+      return enqueue(docId, async (handle) => {
+        const r = await send({ type: "find", docId: handle, text, from }, "find");
+        return { hits: r.hits, total: r.total, next: r.next, revision: r.revision };
       });
     },
     serialize(docId) {

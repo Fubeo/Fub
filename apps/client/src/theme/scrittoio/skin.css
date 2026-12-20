@@ -15013,6 +15013,25 @@ textarea.of-in {
   background: color-mix(in srgb, var(--ink, #1d1d1b) 13%, transparent);
 }
 
+.dx-hits > .dx-r {
+  background: rgb(255 196 46 / 0.3);
+  border-radius: 2px;
+}
+
+.dx-hits > .dx-r[data-cur] {
+  background: rgb(255 158 0 / 0.5);
+  box-shadow: 0 0 0 1.5px rgb(255 158 0 / 0.9);
+}
+
+.dx[data-ink="light"] .dx-hits > .dx-r {
+  background: #ffe7a6;
+}
+
+.dx[data-ink="light"] .dx-hits > .dx-r[data-cur] {
+  background: #ffb340;
+  box-shadow: 0 0 0 1.5px #ff9e00;
+}
+
 .dx[data-ink="light"]:not(:focus-within) .dx-sels > .dx-r {
   background: #e3e6e4;
 }

@@ -47,6 +47,11 @@ build vera non contiene il motore.
   (`fub_proof_rects`, al più 1024 per volta; un pezzo che non c'è più ha
   l'elenco vuoto), con la revisione che descrivono (`src/proof.rs`). Gli
   scarti sono byte UTF-8, come nelle posizioni.
+- La ricerca è del motore, che conosce note, caselle e intestazioni
+  (`fub_find`, `src/find.rs`): una parola e una posizione, e torna i risultati
+  con i loro rettangoli in punti, quanti sono in tutto e qual è il primo da
+  quella posizione (dopo l'ultimo si ricomincia). Non cambia il documento, né
+  la selezione.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
@@ -213,8 +218,8 @@ quello di prima.
   orientamento, dimensione della carta), Revisione («Registra», i passi fra
   le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
   cursore in una cella, Tabella (righe, colonne, elimina). A destra il
-  pulsante dello zoom dice il numero del riquadro (`DxState.zoomShown`) e lo
-  apre, anche in sola lettura. Lo stato delle voci viene dal motore
+  pulsante di «Trova» e quello dello zoom, che dice il numero del riquadro
+  (`DxState.zoomShown`): valgono anche in sola lettura. Lo stato delle voci viene dal motore
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
   annulla e ripeti, «Registra», la carta della sezione, quante revisioni ha
   il corpo e se il cursore è su una, i comandi spenti), riletto al fotogramma dopo
@@ -226,6 +231,14 @@ quello di prima.
   dell'editor ricco (`markdown.bold`, `rich.align.center`…, `bar/commands.ts`),
   le scorciatoie col fuoco nel documento (anche Ctrl+Alt+F e Ctrl+Alt+D per
   le note), la zona di F6 e «Registra» nella banda di stato.
+- **Trova e sostituisci** (parte `find`, `bar/find.ts`): la riga del kit,
+  aperta da Ctrl+F (il comando della shell, `offer.find`), da Ctrl+H e dal
+  vassoio (`find:open` sul bus). Parte dalla parola scelta
+  (`DocCommandState.selected`), cerca quando la tastiera sta ferma e segna i
+  risultati in `.dx-hits`; quello corrente è anche la selezione. Se il
+  documento cambia il conto si rifà, senza muovere il cursore. Sostituire è
+  `edit.replace` ed `edit.replaceAll` del motore; in Lettura e in sola lettura
+  si cerca soltanto.
 - **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`): il cursore e la scelta sono riquadri in punti
   sopra la carta; il fuoco sta in un campo nascosto vuoto che traduce tasti
   e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in

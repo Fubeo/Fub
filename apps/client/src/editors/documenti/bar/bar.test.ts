@@ -36,6 +36,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     changes: 0,
     change: false,
     selection: true,
+    selected: null,
     disabled: [],
     revision: 1,
     ...over,

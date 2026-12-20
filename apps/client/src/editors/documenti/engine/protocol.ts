@@ -89,6 +89,8 @@ export interface DocCommandState {
   readonly change: boolean;
   /** La selezione non è vuota. */
   readonly selection: boolean;
+  /** Il testo scelto, se è un pezzo corto (meno di 60 caratteri) di un paragrafo solo e senza oggetti. */
+  readonly selected: string | null;
   /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */
   readonly disabled: readonly string[];
   readonly revision: number;
@@ -287,6 +289,8 @@ export type DocWorkerRequest =
       readonly page: number;
       readonly ranges: readonly DocProofRange[];
     }
+  /** Dove sta un testo, dal punto `from` (senza, dal primo). */
+  | { readonly type: "find"; readonly docId: number; readonly text: string; readonly from: DocPos | null }
   | { readonly type: "serialize"; readonly docId: number }
   | { readonly type: "fontsNeeded"; readonly docId: number }
   /** Rifà l'impaginazione dopo nuovi caratteri (`addFont`). */
@@ -330,6 +334,7 @@ export type DocWorkerResult =
   | { readonly type: "state"; readonly state: DocCommandState }
   | { readonly type: "proofText"; readonly paras: readonly DocProofPara[]; readonly revision: number }
   | { readonly type: "proofRects"; readonly rects: readonly (readonly DocProofRect[])[]; readonly revision: number }
+  | ({ readonly type: "find" } & DocFound)
   | { readonly type: "serialize"; readonly bytes: Uint8Array; readonly elapsedMs: number }
   | { readonly type: "fontsNeeded"; readonly fonts: readonly DocFontNeed[] }
   | {
@@ -341,6 +346,24 @@ export type DocWorkerResult =
   | { readonly type: "face"; readonly bytes: Uint8Array }
   | { readonly type: "media"; readonly bytes: Uint8Array }
   | { readonly type: "close"; readonly closed: true };
+
+/** Un risultato della ricerca, coi suoi rettangoli in punti. */
+export interface DocHit {
+  readonly start: DocPos;
+  readonly end: DocPos;
+  readonly rects: readonly DocRect[];
+}
+
+/** Dove sta un testo nel documento (`fub_find`). */
+export interface DocFound {
+  /** In ordine di lettura; il ponte ne dà al più mille. */
+  readonly hits: readonly DocHit[];
+  /** Quanti sono in tutto: quelli che «Tutte» sostituisce. */
+  readonly total: number;
+  /** L'indice in `hits` del primo da dove si è chiesto; `null` senza risultati. */
+  readonly next: number | null;
+  readonly revision: number;
+}
 
 /** Una chiamata della finestra: `id` lega la risposta alla domanda. */
 export interface DocWorkerEnvelope {
