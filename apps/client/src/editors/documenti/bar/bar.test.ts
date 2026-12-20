@@ -73,7 +73,7 @@ function setup(initial: Partial<DxStateValue> = {}) {
     scroller,
     focused: () => false,
     caret: () => null,
-    view: () => ({ u: 1, tops: [0], heights: [800] }),
+    view: () => ({ u: 1, tops: [0], widths: [595], heights: [800] }),
     subscribe(listener) {
       paneListeners.add(listener);
       return () => paneListeners.delete(listener);
