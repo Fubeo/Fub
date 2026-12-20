@@ -24,7 +24,7 @@ export interface DocumentiMountOptions {
 
 export async function documentiFactory(legacy: SurfaceFactory, options: DocumentiMountOptions = {}): Promise<SurfaceFactory> {
   if (!(options.enabled ?? editorDocumentiNuovo())) return legacy;
-  const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }, side, proof, { proofPorts }, views] = await Promise.all([
+  const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }, side, bar, proof, { proofPorts }, views] = await Promise.all([
     import("../documenti/surface"),
     import("../documenti/engine/load"),
     import("../documenti/engine/shared"),
@@ -35,6 +35,7 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
     import("../documenti/fonts/system"),
     import("../documenti/paint/rendition"),
     import("../documenti/side"),
+    import("../documenti/bar"),
     import("../documenti/proof"),
     import("./proof-host"),
     import("../documenti/views"),
@@ -62,10 +63,11 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
       return mountDocumentiSurface(profile, context, {
         sessions,
         // Le parti del documento: scrivere e scegliere (T24), i pannelli
-        // dell'ispettore (T29), il correttore (T31) col dizionario del vault,
-        // i modi, lo zoom e la notte della carta (T28).
+        // dell'ispettore (T29), il vassoio (T27), il correttore (T31) col
+        // dizionario del vault, i modi, lo zoom e la notte della carta (T28).
         parts: [
           { name: "input", mount: mountInput },
+          { name: "bar", mount: (ctx) => bar.mount(ctx) },
           { name: "side", mount: (ctx) => side.mount(ctx) },
           { name: "proof", mount: (ctx) => proof.mount(ctx, { ports: proofPorts(openVaultRoot()), ...(options.notify ? { notify: options.notify } : {}) }) },
           { name: "views", mount: (ctx) => views.mount(ctx) },

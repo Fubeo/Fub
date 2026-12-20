@@ -1,8 +1,155 @@
-// La parte «bar» del documento nuovo: il vassoio, i comandi e il menu
-// (T27). Per ora non fa niente: monta e smonta, così la superficie (T21)
-// le monta tutte allo stesso modo, con lo stesso contesto.
+// Il vassoio del documento (T27): la barra a sezioni del kit (`kit/office-bar`)
+// con le voci di `spec.ts`, montata come parte della superficie. Legge lo stato
+// dei comandi dal motore (`state.ts`), dà i comandi alla selezione del suo
+// riquadro, offre alla shell le stesse azioni (`commands.ts`) e la voce
+// «Registra» della banda di stato.
+import { createOfficeBar } from "../../../kit/office-bar";
+import { ensureFloatingBarIcons } from "../../../kit/floating-bar/icons";
+import { iconEl } from "../../../ui/icons";
+import { openLifetime } from "../../../ui/lifetime";
+import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
+import { docEditorActions, runDocKey, type DocActionDeps } from "./commands";
+import { createBarState } from "./state";
+import { BAR_COMMANDS, docBarSpec, type BarDeps, type DocStyleEntry } from "./spec";
+import { barText } from "./strings";
 
-export function mount(_ctx: DxPartContext): Disposer {
-  return () => {};
+/** Il posto del vassoio nel giro di F6: prima del documento. */
+export const BAR_ZONE_ORDER = 10;
+
+type Params = Readonly<Record<string, unknown>>;
+
+const isStyle = (entry: unknown): entry is DocStyleEntry => {
+  const e = entry as Partial<DocStyleEntry> | null;
+  return !!e && typeof e.id === "string" && typeof e.name === "string" && typeof e.kind === "string";
+};
+
+/** Un campo dove si scrive testo che non è il documento (un modulo, la ricerca). */
+const ownField = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])") !== null;
+
+export function mount(ctx: DxPartContext): Disposer {
+  ensureFloatingBarIcons();
+  const life = openLifetime();
+  const source = createBarState(ctx, BAR_COMMANDS);
+  const alive = (): boolean => !life.closed && !ctx.signal.aborted;
+  const editable = (): boolean => {
+    const { readonly, broken, mode } = ctx.state.get();
+    return alive() && !readonly && !broken && mode !== "lettura" && source.read().cmd !== null;
+  };
+  const back = (): void => ctx.layers.ime.focus({ preventScroll: true });
+
+  const send = (command: string, params?: Params): void => {
+    void ctx.doc.cmd(command, params).then(
+      () => source.refresh(),
+      (error: unknown) => {
+        if (!alive()) return;
+        console.warn(`documenti: il comando ${command} non è riuscito`, error);
+        notify(barText("failed"), "guasto");
+        source.refresh();
+      },
+    );
+  };
+  const undo = (step: -1 | 1): void => {
+    void ctx.doc.undo(step).then(() => source.refresh(), (error: unknown) => {
+      if (alive()) console.warn("documenti: annulla non è riuscito", error);
+    });
+  };
+  const comment = (): void => ctx.bus.emit("comment:new");
+
+  const deps: BarDeps = {
+    read: () => source.read(),
+    send,
+    undo,
+    async styles() {
+      const { result } = await ctx.doc.cmd("styles.list");
+      return Array.isArray(result) ? result.filter(isStyle) : [];
+    },
+    tracked(on) {
+      notify(barText(on ? "track.on" : "track.off"));
+    },
+    comment,
+    back,
+    alive,
+  };
+
+  // La sezione scelta prima (un riquadro rimontato): la barra, nascendo, dice
+  // la sua prima sezione a `onSection`.
+  const section = ctx.state.get().tab;
+  const bar = createOfficeBar({
+    ...docBarSpec(deps),
+    lifetime: life,
+    onSection: (id) => ctx.state.set({ tab: id }),
+  });
+  bar.el.classList.add("dx-bar");
+  ctx.layers.root.prepend(bar.el);
+  life.add(() => bar.el.remove());
+  if (section) bar.setSection(section, false);
+
+  // In Lettura il vassoio non ha comandi: lo dice al loro posto.
+  let reading: boolean | null = null;
+  const sync = (): void => {
+    if (!alive()) return;
+    const now = ctx.state.get().mode === "lettura";
+    if (now !== reading) {
+      reading = now;
+      if (now) {
+        const owl = iconEl("owl");
+        const said = document.createElement("span");
+        said.textContent = barText("reading");
+        bar.say(`${owl ? owl.outerHTML : ""}${said.outerHTML}`);
+      } else {
+        bar.say("");
+      }
+    }
+    bar.sync();
+    ctx.offer.changed();
+  };
+  life.add(source.subscribe(sync));
+  sync();
+
+  // Le azioni della shell e le scorciatoie col fuoco nel documento.
+  const actionDeps: DocActionDeps = {
+    state: () => bar.st,
+    editable,
+    send,
+    undo,
+    comment,
+    subscribe: (listener) => source.subscribe(listener),
+  };
+  const actions = docEditorActions(actionDeps);
+  life.add(ctx.offer.actions(actions));
+  life.listen(ctx.layers.root, "keydown", (event) => {
+    if (event.defaultPrevented || ctx.keys.depth() > 0) return;
+    const target = event.target;
+    if (target instanceof Node && bar.el.contains(target)) return;
+    // Il campo che prende la scrittura è il documento, non un campo a parte.
+    if (target !== ctx.layers.ime && ownField(target)) return;
+    if (runDocKey(event, actions, actionDeps)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
+
+  // Annulla e ripeti valgono anche col fuoco nel vassoio, come nel foglio:
+  // un campo tiene il suo annulla del testo.
+  life.listen(bar.el, "keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== "z" && key !== "y")) return;
+    if (ownField(event.target) || !editable()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    undo(key === "y" || event.shiftKey ? 1 : -1);
+  });
+
+  life.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
+  life.add(ctx.offer.status(() => (
+    bar.st.cmd?.track === true
+      ? [{ id: "tracking", text: barText("track.status"), hint: barText("track"), beat: true }]
+      : []
+  )));
+
+  const close = (): void => life.close();
+  ctx.signal.addEventListener("abort", close, { once: true });
+  return close;
 }
