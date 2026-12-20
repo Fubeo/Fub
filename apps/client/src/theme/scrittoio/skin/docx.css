@@ -184,6 +184,13 @@
   display: none;
 }
 
+/* Il lampo su ciò che una sostituzione ha tolto, quando la revisione si sceglie nel pannello. */
+.dx-flash {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--del, var(--danger)) 26%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--del, var(--danger)) 26%, transparent);
+}
+
 .dx-veil {
   background: var(--paper, #fff);
   opacity: 0;

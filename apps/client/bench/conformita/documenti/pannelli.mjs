@@ -3,7 +3,7 @@
 // fumetti nel margine. Un pezzo di `mappa-documenti.mjs`; scena dell'app
 // `documenti-revisioni` (la lettera del banco). Le schede stanno nella barra destra
 // della cornice, fuori dal riquadro: si leggono senza `.pane`.
-import { A, P, LARGHI, ALLINEAMENTO, apri, attende } from "./comuni.mjs";
+import { A, P, LARGHI, ALLINEAMENTO, apri } from "./comuni.mjs";
 
 export const VISTE = {
   "pannelli-revisioni": {
@@ -23,10 +23,7 @@ export const PEZZI = [
   { id: "pannelli.risposta", vista: "pannelli-revisioni", prototipo: ".dx-card .dx-re", app: ".dx-card .dx-re", proprieta: ["margin", "padding", "box-shadow"] },
   { id: "pannelli.tutte", vista: "pannelli-revisioni", prototipo: ".dx-side-all", app: ".dx-side-all", proprieta: ["gap", "padding"] },
   { id: "pannelli.tutte-pulsante", vista: "pannelli-revisioni", prototipo: '.dx-side-all .of-btn[data-dx-all="1"]', app: '.dx-side-all .of-btn[data-dx-all="1"]', proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
-  // I fumetti nel margine sono la seconda parte di T29.
-  ...attende("T29", [
-    { id: "pannelli.fumetto", vista: "pannelli-revisioni", contesto: "documento", prototipo: `${P} .dx-bub`, app: `${A} .dx-bub`, proprieta: ["width", "height", "border-radius", "background", "color", "box-shadow"] },
-  ]),
+  { id: "pannelli.fumetto", vista: "pannelli-revisioni", contesto: "documento", prototipo: `${P} .dx-bub`, app: `${A} .dx-bub`, proprieta: ["width", "height", "border-radius", "background", "color", "box-shadow"] },
 ];
 
 /// Il pannello laterale scorre col moto della barra destra della cornice

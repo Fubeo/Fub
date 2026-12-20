@@ -63,13 +63,27 @@ function setup(state: Partial<DxStateValue> = {}) {
   };
   let selection: DocSelection | null = null;
   const timers: (() => void)[] = [];
+  const el = (cls: string): HTMLElement => {
+    const made = document.createElement("div");
+    made.className = cls;
+    document.body.append(made);
+    return made;
+  };
+  const layers = { content: el("dx-over"), marks: el("dx-marks"), stage: el("dx-stage"), ime: document.body.appendChild(document.createElement("textarea")) };
+  const scroller = el("dx-scroll");
+  let view = { u: 2, tops: [0, 800], widths: [600, 600], heights: [780, 780] };
+  const watchers = new Set<() => void>();
+  const moved = () => {
+    for (const watcher of [...watchers]) watcher();
+  };
   const shell = { requestMode: vi.fn(), requestLook: vi.fn(), showPanel: vi.fn() };
   const deps: PartContextDeps = {
     doc: {
       cmd: vi.fn(async (command: string, params?: unknown) => {
         fake.cmds.push({ command, params, selection });
-        return { changed: true } as never;
+        return { changed: true, selection, result: command === "review.newComment" ? { id: 9 } : null } as never;
       }),
+      caret: vi.fn(async (of?: DocSelection) => ({ caret: null, rects: of ? [{ page: 0, x: 1, y: 2, w: 3, h: 4 }] : [], selection: of ?? selection })),
       query: vi.fn(async (command: string, params?: unknown) => {
         fake.queries.push(command);
         if (command === "file.setAuthor") {
@@ -91,10 +105,17 @@ function setup(state: Partial<DxStateValue> = {}) {
       selection: () => selection,
       setSelection: (next: DocSelection | null) => {
         selection = next;
+        moved();
+      },
+      view: () => view,
+      scroller,
+      subscribe(watcher: () => void) {
+        watchers.add(watcher);
+        return () => watchers.delete(watcher);
       },
     } as unknown as PartContextDeps["pane"],
     painter: {} as PartContextDeps["painter"],
-    layers: {} as PartContextDeps["layers"],
+    layers: layers as unknown as PartContextDeps["layers"],
     shell,
     initial: { ...INITIAL, ...state },
     dev: true,
@@ -121,7 +142,12 @@ function setup(state: Partial<DxStateValue> = {}) {
     while (timers.length) timers.shift()!();
     await settle();
   };
-  return { fake, handle, shell, open, settle, fire, tick, timers, context: handle.context };
+  /** La carta si impagina di nuovo, o cambia scala. */
+  const lay = (next: Partial<typeof view>) => {
+    view = { ...view, ...next };
+    moved();
+  };
+  return { layers, lay, fake, handle, shell, open, settle, fire, tick, timers, context: handle.context };
 }
 
 beforeEach(() => {
@@ -154,11 +180,17 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     expect(handle.offers.panels()).toEqual([]);
   });
 
-  it("legge dal motore quando una scheda si apre, e rilegge dopo un cambio solo se qualcuno guarda", async () => {
-    const { fake, open, settle, fire, tick, timers } = setup();
-    // Nessuno guarda: un cambio non legge niente.
+  it("legge dal motore quando una scheda si apre; senza schede un cambio rilegge solo i commenti, in Lettura niente", async () => {
+    const { fake, open, settle, fire, tick, timers, context } = setup();
+    // Nessuno guarda: un cambio legge i commenti, per le bolle.
+    fire(false);
+    await tick();
+    expect(fake.queries).toEqual(["review.comments"]);
+    context.state.set({ mode: "lettura" });
     fire(false);
     expect(timers).toHaveLength(0);
+    context.state.set({ mode: "pagina" });
+    await tick();
     const { el, off } = open(DX_SIDE_PANELS.revisions);
     expect(el.querySelector(".dx-side")?.getAttribute("aria-busy")).toBe("true");
     await settle();
@@ -177,7 +209,8 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     expect(el.textContent).not.toContain("rosso");
     off();
     fire(false);
-    expect(timers).toHaveLength(0);
+    await tick();
+    expect(fake.queries.filter((q) => q === "review.changes").length).toBe(reads + 1);
   });
 
   it("accettare una revisione la seleziona e la accetta; tutte insieme con un comando", async () => {
@@ -189,6 +222,26 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     accept!.click();
     await settle();
     expect(fake.cmds[fake.cmds.length - 1]).toMatchObject({ command: "review.accept", selection: { anchor: at(4), focus: at(12) } });
+  });
+
+  it("accettare copre col velo ciò che va via; un secondo clic non conta, un documento cambiato nel mezzo ferma tutto", async () => {
+    const { fake, open, settle, fire, layers } = setup();
+    const { el } = open(DX_SIDE_PANELS.revisions);
+    await settle();
+    const accepted = () => fake.cmds.filter((c) => c.command === "review.accept").length;
+    const accept = el.querySelector<HTMLButtonElement>("[data-dx-acc]")!;
+    accept.click();
+    accept.click();
+    await settle();
+    expect(accepted()).toBe(1);
+    // Il velo se ne va col testo.
+    expect(layers.content.querySelector(".dx-veil")).toBeNull();
+
+    el.querySelector<HTMLButtonElement>("[data-dx-acc]")!.click();
+    fire(false);
+    await settle();
+    expect(accepted()).toBe(1);
+    expect(layers.content.querySelector(".dx-veil")).toBeNull();
   });
 
   it("in sola lettura le schede non hanno azioni", async () => {
@@ -273,11 +326,119 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     expect(el.querySelectorAll(".tree-row")).toHaveLength(10);
   });
 
-  it("«Commento» nella barra apre la scheda dei commenti; smontata, la parte non ascolta più", async () => {
-    const { handle, shell, context, fake } = setup();
+  it("«Commento» chiede il testo sulla selezione e lo manda firmato; senza selezione lo dice", async () => {
+    const { context, fake, settle, tick, layers } = setup();
     context.bus.emit("comment:new");
-    expect(shell.showPanel).toHaveBeenCalledWith(DX_SIDE_PANELS.comments);
+    await settle();
+    expect(host.notify).toHaveBeenCalledTimes(1);
+    expect(officePopNow()).toBeNull();
+
+    context.pane.setSelection({ anchor: at(9), focus: at(4) });
+    context.bus.emit("comment:new");
+    await settle();
+    const pop = officePopNow()!;
+    const go = pop.querySelector<HTMLButtonElement>('[data-x="ok"]')!;
+    // Vuoto non parte.
+    go.click();
+    expect(officePopNow()).toBe(pop);
+    pop.querySelector("textarea")!.value = "  Da rivedere ";
+    fake.comments = [{ id: 9, author: "Carla Rossi", date: null, resolved: false, parent: null, text: "Da rivedere", anchor: at(4), end: at(9), quote: "rosso", at: { page: 0, x: 10, top: 20, height: 12, margin: 70 } }];
+    go.click();
+    await settle();
+    expect(officePopNow()).toBeNull();
+    expect(fake.cmds.slice(-2)).toMatchObject([
+      { command: "file.setAuthor", params: { name: "Carla Rossi" } },
+      { command: "review.newComment", params: { text: "Da rivedere" }, selection: { anchor: at(9), focus: at(4) } },
+    ]);
+    // Il cursore resta dopo il testo, e il fuoco torna al documento.
+    expect(context.pane.selection()).toEqual({ anchor: at(9), focus: at(9) });
+    expect(document.activeElement).toBe(layers.ime);
+    await tick();
+    expect(layers.marks.querySelector('[data-cm-open="9"]')).not.toBeNull();
+  });
+
+  it("in sola lettura «Commento» non apre niente", async () => {
+    const { context, settle } = setup({ readonly: true });
+    context.pane.setSelection({ anchor: at(4), focus: at(9) });
+    context.bus.emit("comment:new");
+    await settle();
+    expect(officePopNow()).toBeNull();
+  });
+
+  describe("le bolle nel margine", () => {
+    const note = (id: number, top: number, more: Record<string, unknown> = {}) => ({
+      id, author: "Bruno", date: null, resolved: false, parent: null, text: "Rivedere", anchor: at(id * 10), end: at(id * 10 + 5), quote: "parola", at: { page: 0, x: 10, top, height: 12, margin: 70 }, ...more,
+    });
+    const tops = (marks: HTMLElement) => [...marks.querySelectorAll<HTMLElement>(".dx-bub")].map((b) => [b.dataset.cmOpen, Number.parseFloat(b.style.top)]);
+
+    it("stanno all'altezza del testo, non si coprono e seguono la scala della carta", async () => {
+      const { fake, fire, tick, layers, lay, context } = setup();
+      fake.comments = [
+        note(3, 100, { at: { page: 1, x: 0, top: 10, height: 12, margin: 70 }, resolved: true }),
+        note(1, 50),
+        note(2, 52),
+        note(4, 0, { at: null }),
+        note(5, 0, { parent: 1, text: "Sì", anchor: null, at: null }),
+      ];
+      fire(true);
+      await tick();
+      // (top + metà riga) * 2 - 11; la seconda scende di 24; la pagina 1 comincia a 800.
+      expect(tops(layers.marks)).toEqual([["1", 101], ["2", 129], ["3", 1621]]);
+      const [first, , done] = layers.marks.querySelectorAll<HTMLElement>(".dx-bub");
+      expect(first!.textContent).toBe("B2");
+      expect(first!.getAttribute("aria-label")).toBe("Commento di Bruno");
+      expect(done!.hasAttribute("data-done")).toBe(true);
+      expect(done!.getAttribute("aria-label")).toBe("Commento di Bruno, risolto");
+      expect(layers.marks.dataset.paged).toBe("true");
+      first!.focus();
+      lay({ u: 1 });
+      expect(tops(layers.marks)[0]).toEqual(["1", 45]);
+      // Un commento che si inserisce prima non toglie il fuoco a quella che c'era.
+      fake.comments = [note(6, 10), ...fake.comments];
+      fire(false);
+      await tick();
+      expect(tops(layers.marks).map(([id]) => id)).toEqual(["6", "1", "2", "3"]);
+      expect(document.activeElement).toBe(first);
+      context.state.set({ mode: "lettura" });
+      expect(tops(layers.marks)).toEqual([]);
+      context.state.set({ mode: "scrittura" });
+      expect(layers.marks.dataset.paged).toBe("false");
+    });
+
+    it("un clic apre il filo sulla bolla, che resta accesa; il cursore nel testo la accende", async () => {
+      const { fake, fire, tick, settle, layers, context } = setup();
+      fake.comments = [note(1, 50), note(2, 200)];
+      fire(true);
+      await tick();
+      const [one, two] = layers.marks.querySelectorAll<HTMLElement>(".dx-bub");
+      context.pane.setSelection({ anchor: at(22), focus: at(22) });
+      expect(two!.hasAttribute("data-on")).toBe(true);
+      one!.click();
+      await settle();
+      expect(officePopNow()!.querySelector("q")!.textContent).toBe("parola");
+      expect(one!.getAttribute("aria-expanded")).toBe("true");
+      expect([one!.hasAttribute("data-on"), two!.hasAttribute("data-on")]).toEqual([true, false]);
+      officePopOff();
+      expect([one!.hasAttribute("data-on"), two!.hasAttribute("data-on")]).toEqual([false, true]);
+    });
+
+    it("dall'elenco il filo si apre sulla bolla", async () => {
+      const { fake, open, settle, layers } = setup();
+      fake.comments = [note(1, 50)];
+      const { el } = open(DX_SIDE_PANELS.comments);
+      await settle();
+      el.querySelector<HTMLElement>('[data-dx-cm="1"]')!.click();
+      await settle();
+      expect(layers.marks.querySelector(".dx-bub")!.getAttribute("aria-expanded")).toBe("true");
+    });
+  });
+
+  it("smontata, la parte non ascolta più e toglie le bolle", async () => {
+    const { handle, fake, fire, tick, layers } = setup();
+    fire(true);
+    await tick();
     handle.close();
     expect(fake.listeners.size).toBe(0);
+    expect(layers.marks.childElementCount).toBe(0);
   });
 });

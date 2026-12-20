@@ -3,16 +3,24 @@
 //
 // I pannelli si rileggono quando il documento cambia (da questo riquadro o da
 // un altro) o si riapre, al più ogni `REFRESH_MS`, e soltanto se qualcuno li
-// guarda; una lettura vecchia non scrive sopra una nuova (`generation`). Le
+// guarda; i commenti sempre, fuori da Lettura, perché le loro bolle stanno nel
+// margine (`bubbles.ts`). Una lettura vecchia non scrive sopra una nuova (`generation`). Le
 // azioni passano dal documento del riquadro: accettare una revisione la
 // seleziona e manda `review.accept`, che risolve ciò che la selezione copre.
 import type { SurfacePanel } from "../../core/registry";
+import { enter } from "../../../moto";
 import { officePop, officePopNow, officePopOff } from "../../../kit/office-bar/popover";
+import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
+import { comparePos } from "../engine/pos";
+import type { DocPos } from "../engine/protocol";
+import { revealCaret } from "../geometry";
 import { asksDocName, cleanSignerName, docSignature, lastDocSigner, readDocSigner, saveDocName } from "./author";
-import { fillCommentThread, renderDocCommentsPanel } from "./comments";
+import { mountBubbles } from "./bubbles";
+import { fillCommentThread, fillNewComment, renderDocCommentsPanel } from "./comments";
 import { commentsOf, propertiesOf, readChanges, readComments, readInfo, revisionsOf, type EngineInfo, type SideComment, type SideRevision } from "./data";
+import { flash, glowing, veil } from "./glows";
 import { renderDocPropertiesPanel } from "./properties";
 import { renderRevisionsPanel } from "./revisions";
 import { docSideText } from "./strings";
@@ -35,7 +43,6 @@ export const REFRESH_MS = 120;
 
 interface SideData {
   readonly revisions: readonly SideRevision[];
-  readonly comments: readonly SideComment[];
   readonly info: EngineInfo | null;
 }
 
@@ -52,13 +59,17 @@ const realLater = (run: () => void, ms: number): (() => void) => {
 export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const later = options.later ?? realLater;
   let data: SideData | null = null;
+  let comments: readonly SideComment[] = [];
+  /** Il commento appena scritto: la sua bolla entra con la molla quando nasce. */
+  let fresh: string | null = null;
   let stale = true;
   let generation = 0;
   let cancelTimer: (() => void) | null = null;
   let disposed = false;
   /** Il filo aperto adesso, se è di questo riquadro. */
-  let openThread: { readonly id: string; readonly el: HTMLElement; key: string } | null = null;
+  let openThread: { readonly id: string; readonly el: HTMLElement; key: string; replies: number } | null = null;
   const shown = new Map<HTMLElement, SideKind>();
+  const lifetime = openLifetime();
 
   const readOnly = (): boolean => ctx.state.get().readonly;
 
@@ -84,22 +95,46 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   };
 
   // ── I dati ─────────────────────────────────────────────────────────────
+  const bubbles = mountBubbles(ctx, (id, bubble) => showThread(id, bubble));
+  /** Il cursore sta nel testo di un commento: il primo che lo tiene dentro. */
+  const underCaret = (): string | null => {
+    const pos = ctx.pane.selection()?.focus;
+    if (!pos) return null;
+    const within = (a: DocPos, b: DocPos): boolean => (comparePos(a, pos) ?? 1) <= 0 && (comparePos(pos, b) ?? 1) <= 0;
+    return comments.find((comment) => comment.anchor && comment.end && within(comment.anchor, comment.end))?.id ?? null;
+  };
+  let lit: string | null = null;
+  /** Il commento acceso, nel margine e nell'elenco: quello del filo aperto, o quello sotto il cursore. */
+  const light = (): void => {
+    lit = openThread?.id ?? underCaret();
+    bubbles.paint(comments, lit);
+    markActive();
+  };
+
   const paint = (): void => {
+    light();
+    if (fresh !== null && bubbles.at(fresh)) {
+      bubbles.pop(fresh);
+      fresh = null;
+    }
     for (const [host, kind] of shown) draw(host, kind);
     if (openThread) refillThread();
   };
 
   const refresh = async (): Promise<void> => {
     const mine = ++generation;
-    stale = false;
+    // Senza un pannello aperto servono solo i commenti, per le bolle: le schede rileggono quando si aprono.
+    const all = shown.size > 0;
+    stale = !all;
     try {
-      const [changes, comments, info] = await Promise.all([
-        ctx.doc.query("review.changes"),
+      const [notes, changes, info] = await Promise.all([
         ctx.doc.query("review.comments"),
-        ctx.doc.query("file.info"),
+        all ? ctx.doc.query("review.changes") : null,
+        all ? ctx.doc.query("file.info") : null,
       ]);
       if (disposed || mine !== generation) return;
-      data = { revisions: revisionsOf(readChanges(changes)), comments: commentsOf(readComments(comments)), info: readInfo(info) };
+      comments = commentsOf(readComments(notes));
+      if (all) data = { revisions: revisionsOf(readChanges(changes)), info: readInfo(info) };
       paint();
     } catch {
       // Il documento non è ancora aperto, o il motore è ripartito: la
@@ -110,7 +145,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
 
   const schedule = (): void => {
     if (disposed) return;
-    if (shown.size === 0 && !openThread) {
+    if (shown.size === 0 && !openThread && ctx.state.get().mode === "lettura") {
       stale = true;
       return;
     }
@@ -124,12 +159,29 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const stopDoc = ctx.doc.subscribe((opened) => {
     // A ogni apertura il motore riceve il nome di chi scrive.
     if (opened) void giveAuthor(null);
+    changes++;
+    schedule();
+  });
+  // La carta impaginata di nuovo (la prima volta, un altro modo) sposta i commenti senza cambiare il documento.
+  let tops = ctx.pane.view().tops;
+  const stopPane = ctx.pane.subscribe(() => {
+    light();
+    if (ctx.pane.view().tops === tops) return;
+    tops = ctx.pane.view().tops;
     schedule();
   });
   // In sola lettura i pulsanti spariscono; tornando scrivibile riappaiono.
   const stopState = ctx.state.subscribe((state, previous) => {
     if (state.readonly !== previous.readonly) paint();
+    if (state.mode !== previous.mode) {
+      light();
+      schedule();
+    }
   });
+
+  /** Quante volte il documento è cambiato, per accorgersi di un cambio in mezzo a un velo. */
+  let changes = 0;
+  let resolving = false;
 
   // ── Le azioni ──────────────────────────────────────────────────────────
   const run = (command: string, params?: unknown): void => {
@@ -137,13 +189,55 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   };
 
   const revision = (id: string): SideRevision | undefined => data?.revisions.find((item) => item.id === id);
-  const thread = (id: string): SideComment | undefined => data?.comments.find((item) => item.id === id);
+  const thread = (id: string): SideComment | undefined => comments.find((item) => item.id === id);
 
   const resolveRevision = (id: string, accept: boolean): void => {
     const found = revision(id);
-    if (!found || readOnly()) return;
+    if (!found || readOnly() || resolving) return;
+    const go = (): void => {
+      ctx.pane.setSelection(found.span);
+      run(accept ? "review.accept" : "review.reject");
+    };
+    const gone = accept ? found.del : found.ins;
+    if (!gone || !glowing()) return go();
+    // Ciò che va via sbiadisce sotto un velo, poi il documento cambia. Se intanto cambia da sé, le
+    // posizioni lette non valgono più: non si accetta niente alla cieca, l'elenco si rilegge.
+    resolving = true;
+    const asked = changes;
+    void (async () => {
+      let lift = (): void => {};
+      try {
+        lift = await veil(ctx, (await ctx.doc.caret(gone)).rects);
+        if (disposed || asked !== changes) return;
+        ctx.pane.setSelection(found.span);
+        await ctx.doc.cmd(accept ? "review.accept" : "review.reject");
+        schedule();
+      } catch (error) {
+        failed(error);
+      } finally {
+        lift();
+        resolving = false;
+      }
+    })();
+  };
+
+  /** Il fuoco torna al testo: si scrive subito. */
+  const back = (): void => ctx.layers.ime.focus({ preventScroll: true });
+
+  /** Un clic su una revisione porta al punto; una sostituzione fa lampeggiare ciò che tolse. */
+  const goToRevision = (id: string): void => {
+    const found = revision(id);
+    if (!found) return;
     ctx.pane.setSelection(found.span);
-    run(accept ? "review.accept" : "review.reject");
+    back();
+    void (async () => {
+      const { caret } = await ctx.doc.caret();
+      if (disposed) return;
+      if (caret) revealCaret(ctx, caret);
+      if (found.kind !== "rep" || !found.del || !glowing()) return;
+      const { rects } = await ctx.doc.caret(found.del);
+      if (!disposed) flash(ctx, rects);
+    })().catch(() => {});
   };
 
   const toggleDone = (id: string): void => {
@@ -154,7 +248,11 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
 
   const drop = (id: string): void => {
     if (readOnly()) return;
-    if (openThread?.id === id) officePopOff();
+    // Dal filo il fuoco torna al testo: la bolla a cui stava se ne va.
+    if (openThread?.id === id) {
+      officePopOff();
+      back();
+    }
     run("review.deleteComment", { id: Number(id) });
   };
 
@@ -172,7 +270,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     askName: asksDocName(lastDocSigner()),
     onReply: reply,
     onToggleDone: (id: string) => {
-      officePopOff();
+      officePopOff(true);
       toggleDone(id);
     },
     onDelete: drop,
@@ -211,23 +309,34 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     const nameField = field('input[data-x="name"]');
     if (nameField) nameField.value = name;
     if (focused) field(focused)?.focus();
+    // La risposta arrivata entra dal basso.
+    const says = open.el.querySelectorAll(".dx-say");
+    if (comment.replies.length > open.replies) enter(says[says.length - 1]!, { from: { opacity: 0, y: 6 } });
+    open.replies = comment.replies.length;
   }
 
-  /** La scheda del filo aperto si accende nell'elenco, senza ridisegnarlo. */
+  /** La scheda del commento acceso, senza ridisegnare l'elenco. */
   const markActive = (): void => {
     for (const [host, kind] of shown) {
       if (kind !== "comments") continue;
       for (const card of host.querySelectorAll<HTMLElement>("[data-dx-cm]")) {
-        if (card.dataset.dxCm === openThread?.id) card.setAttribute("aria-current", "true");
+        if (card.dataset.dxCm === lit) card.setAttribute("aria-current", "true");
         else card.removeAttribute("aria-current");
       }
     }
   };
 
-  const showThread = (id: string, card: HTMLElement): void => {
+  /** Dall'elenco: il cursore va al commento, e il filo si apre sulla sua bolla (in Lettura, senza bolle, sulla scheda). */
+  const goToComment = (id: string, card: HTMLElement): void => {
     const comment = thread(id);
     if (!comment) return;
     if (comment.anchor) ctx.pane.setSelection({ anchor: comment.anchor, focus: comment.anchor });
+    if (comment.at) revealCaret(ctx, comment.at);
+    showThread(id, bubbles.at(id) ?? card);
+  };
+
+  const showThread = (id: string, card: HTMLElement): void => {
+    if (!thread(id)) return;
     // Il nome si legge prima: il filo lo chiede soltanto se manca.
     void readDocSigner().then(() => {
       if (disposed || !card.isConnected) return;
@@ -238,11 +347,11 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
         focus: readOnly() ? false : "textarea",
         done: () => {
           if (openThread?.el === el) openThread = null;
-          markActive();
+          if (!disposed) light();
         },
       });
-      openThread = el ? { id, el, key: threadKey(current) } : null;
-      markActive();
+      openThread = el ? { id, el, key: threadKey(current), replies: current.replies.length } : null;
+      light();
     });
   };
 
@@ -265,8 +374,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
           void giveAuthor(null).then(() => ctx.doc.cmd("review.trackChanges", { value: next })).then(() => schedule(), failed);
         },
         onSelect: (id) => {
-          const found = revision(id);
-          if (found) ctx.pane.setSelection(found.span);
+          goToRevision(id);
         },
         onAccept: (id) => resolveRevision(id, true),
         onReject: (id) => resolveRevision(id, false),
@@ -279,18 +387,18 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
       });
     } else if (kind === "comments") {
       renderDocCommentsPanel(host, {
-        items: data.comments,
-        activeId: openThread?.id ?? null,
+        items: comments,
+        activeId: lit,
         readOnly: readOnly(),
         onSelect: (id) => {
           const card = [...host.querySelectorAll<HTMLElement>("[data-dx-cm]")].find((el) => el.dataset.dxCm === id);
-          if (card) showThread(id, card);
+          if (card) goToComment(id, card);
         },
         onToggleDone: toggleDone,
         onDelete: drop,
       });
     } else if (data.info) {
-      renderDocPropertiesPanel(host, propertiesOf(data.info, data.revisions.length, data.comments.length));
+      renderDocPropertiesPanel(host, propertiesOf(data.info, data.revisions.length, comments.length));
     } else {
       host.textContent = "";
     }
@@ -322,8 +430,53 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     ctx.offer.panel(panel("properties", "properties", () => docSideText("panelProperties"))),
   ];
 
-  // «Commento» nella barra: la shell apre la scheda dei commenti.
-  const stopBus = ctx.bus.on("comment:new", () => ctx.shell.showPanel(DX_SIDE_PANELS.comments));
+  // ── Un commento nuovo ──────────────────────────────────────────────────
+  /** Dove sta la selezione sullo schermo: il modulo nasce lì. */
+  const selectionRect = (): DOMRect => {
+    const { content } = ctx.layers;
+    const caret = content.querySelector<HTMLElement>(".dx-caret");
+    return ((caret && !caret.hidden ? caret : null) ?? content.querySelector(".dx-sels > *") ?? ctx.pane.scroller).getBoundingClientRect();
+  };
+
+  const send = (text: string, name: string | null): void => {
+    officePopOff();
+    back();
+    void giveAuthor(name)
+      .then(() => ctx.doc.cmd("review.newComment", { text }))
+      .then((outcome) => {
+        if (disposed) return;
+        const id = (outcome.result as { readonly id?: unknown } | null)?.id;
+        fresh = typeof id === "number" ? String(id) : null;
+        // Il cursore dopo il testo commentato: scrivere subito non lo cancella.
+        const sel = outcome.selection;
+        const end = (comparePos(sel.anchor, sel.focus) ?? 0) > 0 ? sel.anchor : sel.focus;
+        ctx.pane.setSelection({ anchor: end, focus: end });
+        schedule();
+      })
+      .catch(failed);
+  };
+
+  // «Commento» nella barra, o Ctrl Alt M.
+  const stopBus = ctx.bus.on("comment:new", () => {
+    const sel = ctx.pane.selection();
+    if (readOnly() || ctx.state.get().mode === "lettura") return;
+    if (!sel || comparePos(sel.anchor, sel.focus) === 0) {
+      notify(docSideText("selectFirst"));
+      return;
+    }
+    // Il nome si legge prima, come per il filo.
+    void readDocSigner().then(() => {
+      if (disposed) return;
+      officePop(ctx.pane.scroller, (into) => fillNewComment(into, { askName: asksDocName(lastDocSigner()), onSend: send }), {
+        label: docSideText("newComment"),
+        at: selectionRect(),
+        center: true,
+        focus: "textarea",
+        back,
+        lifetime,
+      });
+    });
+  });
 
   return () => {
     disposed = true;
@@ -331,7 +484,10 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     cancelTimer = null;
     if (openThread && officePopNow() === openThread.el) officePopOff();
     openThread = null;
+    lifetime.close();
+    bubbles.dispose();
     stopBus();
+    stopPane();
     stopDoc();
     stopState();
     for (const off of offered) off();

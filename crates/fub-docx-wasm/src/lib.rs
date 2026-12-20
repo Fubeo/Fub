@@ -22,6 +22,7 @@
 pub mod abi;
 pub mod api;
 pub mod commands;
+pub mod comments;
 pub mod display;
 pub mod faces;
 pub mod objects;

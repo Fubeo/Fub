@@ -565,7 +565,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     media: async (key) => engine.client.media(whenOpen(), key),
     display: (page) => engine.client.display(whenOpen(), page),
     hit: (page, x, y) => engine.client.hit(whenOpen(), page, x, y),
-    async caret() {
+    async caret(of) {
+      if (of) return engine.client.caret(whenOpen(), of);
       const asked = selection;
       const state = await engine.client.caret(whenOpen(), asked);
       // Una selezione cambiata nel frattempo vuole il suo cursore, non questo.
