@@ -174,6 +174,16 @@ describe("stili di tabella", () => {
     expect(f.given).toEqual([["home.formatAsTable", { style: "TableStyleMedium1", header: true }]]);
   });
 
+  it("gli stili Scuri si distinguono dal corpo, e ogni campione sta sulla carta del foglio", () => {
+    const el = tableStylesPop(f.ctx, anchor())!;
+    const tiles = [...el.querySelectorAll<HTMLElement>(".xl-gt")];
+    const dark = tiles.slice(-TABLE_FAMILIES.find(({ family }) => family === "Dark")!.count);
+    const bodies = dark.slice(0, 7).map((tile) => tile.querySelectorAll("i")[1]!.style.background);
+    expect(new Set(bodies).size).toBe(7);
+    expect(bodies).not.toContain("");
+    for (const tile of tiles) expect(tile.style.getPropertyValue("--carta")).toBe(THEME[0]);
+  });
+
   it("dentro una tabella cambia il suo stile, e quello di adesso è premuto e col fuoco", () => {
     f.table = TABLE;
     const el = tableStylesPop(f.ctx, anchor())!;

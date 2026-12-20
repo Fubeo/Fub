@@ -4,5 +4,11 @@
     "proprieta": "border-radius",
     "motivo": "Nel prototipo la carta ha una tela sola, che eredita i 2px degli angoli (`border-radius: inherit`). L'app dipinge a tessere (`paint/tiles.ts`), che si toccano e quindi non hanno angoli tondi; gli stessi 2px li dà la carta, che taglia le tessere con `overflow: hidden` (`skin/docx.css`). La differenza è nel valore della tela, non in ciò che si vede.",
     "riferimento": "piano/cornice-office T21c, src/editors/documenti/paint/tiles.ts"
+  },
+  {
+    "pezzo": "ufficio.trova-campo",
+    "proprieta": "padding",
+    "motivo": "Nel prototipo il campo di «Trova» non mostra il fuoco e i 5px fra la lente e il testo sono il margine della lente. L'app dà al campo l'anello del fuoco da tastiera: quei 5px li tiene il campo, così l'anello non tocca le lettere. Il testo comincia nello stesso punto.",
+    "riferimento": "src/theme/scrittoio/skin/ufficio.css (.of-fi)"
   }
 ]

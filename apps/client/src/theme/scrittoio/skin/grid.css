@@ -3,7 +3,7 @@
 /* ── Il foglio di calcolo ────────────────────────────────────────────────── */
 
 /* Una griglia è un dato: carattere dell'interfaccia, cifre in colonna, fili
-   sottili. Le intestazioni stanno un tono sotto la carta; la cella attiva ha
+   sottili. Le intestazioni sono carta della cornice; la cella attiva ha
    l'anello d'accento, la selezione il suo velo. Le celle sono contenuto con
    l'aspetto del file: la loro carta, i fili e il testo li disegna
    `structure.css`, e qui restano la cornice e i segni, presi dalla riga. */
@@ -76,65 +76,101 @@
 .grid-viewport:focus-visible:not([aria-activedescendant]) {
   box-shadow: inset 0 0 0 var(--focus-ring-width) var(--focus-ring);
 }
+/* Lettere e numeri sulla carta della cornice, senza un fondo loro
+   (`xlPaintHeads` del simulatore): un filo solo verso le celle, fra due
+   colonne un trattino a mezza altezza, fra due righe niente. */
 .grid-header,
 .grid-corner {
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-.grid-header,
-.grid-corner {
-  background: var(--sheet-2);
+  border-right: 1px solid transparent;
+  border-bottom: 1px solid transparent;
+  background-color: var(--sheet);
+  background-origin: border-box;
+  background-repeat: no-repeat;
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-regular);
+}
+.grid-column-header {
+  border-bottom-color: var(--border);
+  background-image: linear-gradient(var(--border), var(--border));
+  background-position: right center;
+  /* Pixel interi (il 40% di 28 è 11,2): su mezzo pixel il trattino si
+     arrotonda in su o in giù secondo lo strato che lo dipinge. */
+  background-size: 1px 12px;
+}
+.grid-row-header {
+  border-right-color: var(--border);
+}
+/* L'angolo, che sceglie tutto: un triangolino verso le celle. */
+.grid-corner {
+  border-right-color: var(--border);
+  border-bottom-color: var(--border);
+  background-image: linear-gradient(to bottom right, transparent 50%, var(--border-strong) 0);
+  background-position: right 6px bottom 6px;
+  background-size: 8px 8px;
 }
 /* La carta sotto le intestazioni, dove la loro riga non è ancora disegnata:
    la striscia delle intestazioni di colonna in cima alla testa e
-   nell'angolo, e quella delle intestazioni delle righe nella colonna ferma,
-   coi fili delle righe. */
+   nell'angolo, e quella delle intestazioni delle righe nella colonna
+   ferma. */
 .grid-paper-top,
 .grid-paper-corner {
-  background: linear-gradient(var(--sheet-2) 0 var(--grid-head-h, 0px), var(--doc-bg) 0);
+  background: linear-gradient(var(--sheet) 0 var(--grid-head-h, 0px), var(--doc-bg) 0);
 }
 .grid-paper-left-head {
   border-right: 1px solid var(--border);
-  background:
-    repeating-linear-gradient(to bottom, transparent 0 calc(var(--grid-row, 28px) - 1px), var(--border) 0 var(--grid-row, 28px)),
-    var(--sheet-2);
+  background: var(--sheet);
 }
 /* Le intestazioni della selezione prendono l'accento, come nei fogli di
    calcolo: il testo qui, il velo e il filo verso le celle nelle fasce che
    scivolano con la selezione (`grid-mark-band-col`, `-row`). */
 .grid-header.selected {
   color: var(--accent);
+  font-weight: var(--weight-bold);
 }
-/* Dove ci sono colonne o righe nascoste, una tacca doppia sull'intestazione
-   che le segue. */
+/* Dove ci sono colonne o righe nascoste, una barretta di 3 px a mezza altezza
+   (o larghezza) all'inizio dell'intestazione che le segue. */
 .grid-column-header.after-hidden {
-  border-left: 3px double var(--muted);
+  background-image:
+    linear-gradient(var(--border-strong), var(--border-strong)),
+    linear-gradient(var(--border), var(--border));
+  background-position: left center, right center;
+  background-size: 3px 14px, 1px 12px;
 }
 .grid-row-header.after-hidden {
-  border-top: 3px double var(--muted);
+  background-image: linear-gradient(var(--border-strong), var(--border-strong));
+  background-position: center top;
+  background-size: 40% 3px;
 }
-/* Il filo del blocco è quello di Excel. */
+/* Il filo del blocco. */
 .grid-mark-freeze {
-  background: var(--muted);
+  background: var(--border-strong);
 }
-/* Il segno di una nota nell'angolo, come in Excel: rosso per le note,
-   d'accento per i commenti in thread. */
+/* Il segno di una nota o di un commento nell'angolo: ambra. */
 .grid-comment-mark {
-  border-color: transparent var(--danger) transparent transparent;
-}
-.grid-comment-mark.threaded {
-  border-color: transparent var(--accent) transparent transparent;
+  border-color: transparent var(--grid-amber, var(--amber)) transparent transparent;
 }
 /* Un thread risolto si spegne, come in Excel. */
 .grid-comment-mark.threaded.resolved {
   border-color: transparent var(--muted) transparent transparent;
 }
+/* Il cartellino di una nota o di un commento (`.xl-note` del simulatore): la
+   sua pelle la porta la scheda del kit che lo tiene, che scorre e quindi
+   taglierebbe un'ombra messa dentro. */
+.kit-popover.kit-hover-card:has(> .grid-comment-card) {
+  padding: 9px 11px 10px;
+  border-radius: 10px;
+  background: var(--sheet);
+  box-shadow: var(--shadow-pop);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
 .grid-comment-card {
-  gap: var(--space-4);
+  gap: 7px;
+}
+.grid-comment-card::before {
+  background: var(--amber);
 }
 .grid-comment-head {
   gap: var(--space-3);
@@ -151,27 +187,22 @@
 .grid-comment-thread {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 7px;
   scrollbar-width: thin;
 }
 .grid-comment-post {
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
+  gap: 2px;
 }
 .grid-comment-post + .grid-comment-post {
-  padding-top: var(--space-3);
+  padding-top: 7px;
   border-top: 1px solid var(--border);
 }
 .grid-comment-author {
   color: var(--text);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-bold);
 }
 .grid-comment-text {
-  color: var(--text);
-}
-.grid-comment-card.threaded .grid-comment-post + .grid-comment-post {
-  padding-left: var(--space-4);
+  color: var(--muted);
 }
 .grid-comment-reply {
   gap: var(--space-2);
@@ -230,11 +261,12 @@
   background: var(--grid-mark, var(--accent));
 }
 .grid-mark-veil {
-  background: color-mix(in srgb, var(--grid-mark, var(--accent)) 14%, transparent);
+  background: color-mix(in srgb, var(--grid-mark, var(--accent)) var(--grid-veil, 9%), transparent);
 }
 /* Il quadratino all'angolo della selezione: il bordo è la carta. */
 .grid-mark-handle {
-  box-shadow: 0 0 0 1px var(--doc-bg, #ffffff);
+  border-radius: 1.5px;
+  box-shadow: 0 0 0 1.5px var(--doc-bg, #ffffff);
 }
 /* Le maniglie del tocco lungo: un tondo pieno col bordo della carta. */
 .grid-mark-touch {
@@ -242,24 +274,33 @@
   background: var(--grid-mark, var(--accent));
   box-shadow: 0 0 0 2px var(--doc-bg, #ffffff), var(--shadow-2);
 }
-/* Le intestazioni della selezione: il velo e il filo d'accento del tema,
-   perché le intestazioni sono cornice e non carta. */
+/* Le intestazioni della selezione: una fascia e il filo d'accento del tema,
+   perché le intestazioni sono cornice e non carta. La fascia comincia 3 px
+   dentro, con gli angoli tondi dalla parte di fuori. */
+.grid-mark-band-col,
+.grid-mark-band-row {
+  background: color-mix(in srgb, var(--accent) var(--grid-band, 10%), transparent);
+  background-clip: padding-box;
+}
 .grid-mark-band-col {
-  background: var(--accent-veil);
+  border-top: 3px solid transparent;
+  border-radius: 5px 5px 0 0 / 8px 8px 0 0;
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 .grid-mark-band-row {
-  background: var(--accent-veil);
+  border-left: 3px solid transparent;
+  border-radius: 8px 0 0 8px / 5px 0 0 5px;
   box-shadow: inset -2px 0 0 var(--accent);
 }
-/* Ciò che si è copiato: un tratteggio largo; tagliato: uno fitto. Le
+/* Ciò che si è copiato: un tratteggio largo, sulla carta, che lo stacca dal
+   colore della cella; tagliato: uno fitto. Le
    formiche di un riempimento o di un taglio incollato hanno il periodo di un
    loro passo (8 px), e il battito di una copia è un velo che svanisce. */
 .grid-mark-copy[data-dir="h"] {
-  background: repeating-linear-gradient(90deg, var(--grid-mark, var(--accent)) 0 6px, transparent 6px 10px);
+  background: repeating-linear-gradient(90deg, var(--grid-mark, var(--accent)) 0 5px, var(--doc-bg, #ffffff) 5px 9px);
 }
 .grid-mark-copy[data-dir="v"] {
-  background: repeating-linear-gradient(180deg, var(--grid-mark, var(--accent)) 0 6px, transparent 6px 10px);
+  background: repeating-linear-gradient(180deg, var(--grid-mark, var(--accent)) 0 5px, var(--doc-bg, #ffffff) 5px 9px);
 }
 .grid-mark-cut[data-dir="h"] {
   background: repeating-linear-gradient(90deg, var(--grid-mark, var(--accent)) 0 3px, transparent 3px 6px);
@@ -276,6 +317,11 @@
 .grid-mark-flash {
   background: color-mix(in srgb, var(--grid-mark, var(--accent)) 30%, transparent);
 }
+/* Il lampo dopo un comando: l'opacità, che parte da 0,34 e cala, la scrive la
+   griglia (`flashAreas`). */
+.grid-flash {
+  background: var(--grid-mark, var(--accent));
+}
 @media (forced-colors: active) {
   .grid-mark-edge,
   .grid-mark-ring,
@@ -286,7 +332,8 @@
   .grid-mark-veil,
   .grid-mark-band-col,
   .grid-mark-band-row,
-  .grid-mark-flash {
+  .grid-mark-flash,
+  .grid-flash {
     background: transparent;
   }
   /* I colori forzati tolgono i tratteggi dipinti: resta un bordo
@@ -303,66 +350,61 @@
 }
 /* Dove andrà la selezione tirata per il bordo. */
 .grid-move-preview {
-  border: 2px solid var(--muted);
+  border: 1.5px dashed var(--grid-mark, var(--accent));
+  border-radius: 2.5px;
 }
 /* I riferimenti della formula aperta: ogni intervallo è contornato del
-   colore che il riferimento ha nel testo. */
+   colore che il riferimento ha nel testo, con un velo dentro. */
 .grid-formula-ref-1 {
-  border: 2px solid var(--doc-author-1);
+  border: 2px solid var(--grid-ref-1);
+  background: color-mix(in srgb, var(--grid-ref-1) var(--grid-veil), transparent);
 }
 .grid-formula-ref-2 {
-  border: 2px solid var(--doc-author-2);
+  border: 2px solid var(--grid-ref-2);
+  background: color-mix(in srgb, var(--grid-ref-2) var(--grid-veil), transparent);
 }
 .grid-formula-ref-3 {
-  border: 2px solid var(--doc-author-3);
+  border: 2px solid var(--grid-ref-3);
+  background: color-mix(in srgb, var(--grid-ref-3) var(--grid-veil), transparent);
 }
 .grid-formula-ref-4 {
-  border: 2px solid var(--doc-author-4);
+  border: 2px solid var(--grid-ref-4);
+  background: color-mix(in srgb, var(--grid-ref-4) var(--grid-veil), transparent);
 }
 .grid-formula-ref-5 {
-  border: 2px solid var(--doc-author-5);
+  border: 2px solid var(--grid-ref-5);
+  background: color-mix(in srgb, var(--grid-ref-5) var(--grid-veil), transparent);
 }
 .grid-formula-ref-6 {
-  border: 2px solid var(--doc-author-6);
+  border: 2px solid var(--grid-ref-6);
+  background: color-mix(in srgb, var(--grid-ref-6) var(--grid-veil), transparent);
 }
-/* Nella cella i riferimenti hanno i colori della carta; nella barra della
-   formula, che è cornice, quelli del tema (`--tema-author-N`, in
-   `structure/foundation.css`). */
-.grid-cell-editor .cm-formula-ref-1 {
-  color: var(--doc-author-1);
-}
+/* Nella cella i riferimenti hanno i colori che si leggono sulla sua carta,
+   nella barra della formula quelli della cornice (`--grid-ref-N`, in
+   `structure/grid.css`). */
+.grid-cell-editor .cm-formula-ref-1,
 .grid-formula-editor .cm-formula-ref-1 {
-  color: var(--tema-author-1);
+  color: var(--grid-ref-1);
 }
-.grid-cell-editor .cm-formula-ref-2 {
-  color: var(--doc-author-2);
-}
+.grid-cell-editor .cm-formula-ref-2,
 .grid-formula-editor .cm-formula-ref-2 {
-  color: var(--tema-author-2);
+  color: var(--grid-ref-2);
 }
-.grid-cell-editor .cm-formula-ref-3 {
-  color: var(--doc-author-3);
-}
+.grid-cell-editor .cm-formula-ref-3,
 .grid-formula-editor .cm-formula-ref-3 {
-  color: var(--tema-author-3);
+  color: var(--grid-ref-3);
 }
-.grid-cell-editor .cm-formula-ref-4 {
-  color: var(--doc-author-4);
-}
+.grid-cell-editor .cm-formula-ref-4,
 .grid-formula-editor .cm-formula-ref-4 {
-  color: var(--tema-author-4);
+  color: var(--grid-ref-4);
 }
-.grid-cell-editor .cm-formula-ref-5 {
-  color: var(--doc-author-5);
-}
+.grid-cell-editor .cm-formula-ref-5,
 .grid-formula-editor .cm-formula-ref-5 {
-  color: var(--tema-author-5);
+  color: var(--grid-ref-5);
 }
-.grid-cell-editor .cm-formula-ref-6 {
-  color: var(--doc-author-6);
-}
+.grid-cell-editor .cm-formula-ref-6,
 .grid-formula-editor .cm-formula-ref-6 {
-  color: var(--tema-author-6);
+  color: var(--grid-ref-6);
 }
 /* La guida di una misura tirata, e la misura accanto. La guida sta sulla
    carta del file come i segni: ha il loro colore (`--grid-mark`), che resta
@@ -371,25 +413,24 @@
   background: var(--grid-mark);
 }
 .grid-resize-label {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-2);
-  color: var(--text);
-  font-size: var(--text-sm);
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--sheet);
+  font: var(--weight-medium) 11.5px/1.3 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 /* La cornice della cella aperta: 2 px del colore dei segni, sul filo della
-   cella e un pixel dentro, e l'ombra che la solleva. La carta e l'inchiostro
+   cella e un pixel dentro come il bordo della selezione, e l'ombra che la
+   solleva. La carta e l'inchiostro
    sono quelli della cella (`structure.css`), in ogni luce. */
 .grid-cell-editor-frame {
-  border: 2px solid var(--grid-mark, var(--accent));
-  box-shadow: var(--shadow-2);
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px var(--grid-mark, var(--accent)), 0 6px 18px -6px rgb(0 0 0 / 34%);
 }
 @media (forced-colors: active) {
   .grid-cell-editor-frame {
-    border-color: Highlight;
+    outline: 2px solid Highlight;
   }
 }
 /* I segni della griglia sulla carta del file prendono l'accento della carta
@@ -409,7 +450,7 @@
    sotto, che resta anche sul colore della cella. Una cella cambiata qui e
    anche nel file ha un contorno tratteggiato, dentro i suoi fili. */
 .grid-row .stale {
-  text-decoration: underline dotted var(--muted);
+  text-decoration: underline dotted 1.5px var(--grid-amber, var(--amber));
   text-underline-offset: 3px;
 }
 .grid-row .conflict {

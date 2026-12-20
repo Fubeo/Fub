@@ -706,7 +706,7 @@ export function createMarksMotion(host: MarksHost): MarksMotion {
       fading.clear();
       shownRests.clear();
     },
-    owns: (el) => owned.has(el),
+    owns: (el) => owned.has(el) || flashNodes.has(el),
     moving: () => release !== null,
     pulse(rect) {
       if (closed) return;
@@ -795,40 +795,58 @@ export const FLASH_MAX_AREAS = 60;
 
 interface ActiveFlash {
   readonly el: HTMLDivElement;
+  /// Se l'area è ancora da accendere: falso quando il foglio mostrato è un
+  /// altro, e il suo lampo se ne va subito.
+  readonly still: () => boolean;
   elapsed: number;
 }
 
-const activeFlashesByLayer = new WeakMap<HTMLElement, Map<string, ActiveFlash>>();
+/// I lampi accesi in un livello, per rettangolo, col loro orologio.
+interface FlashLayer {
+  readonly flashes: Map<string, ActiveFlash>;
+  /// Chi ha già in carico lo smontaggio di questo livello.
+  lifetime: Lifetime;
+  stop: (() => void) | null;
+}
+
+const flashLayers = new WeakMap<HTMLElement, FlashLayer>();
+/// I nodi dei lampi: un ridisegno della griglia non li tocca (`owns`).
+const flashNodes = new WeakSet<Element>();
+
+function dropFlashes(state: FlashLayer): void {
+  state.stop?.();
+  state.stop = null;
+  for (const item of state.flashes.values()) item.el.remove();
+  state.flashes.clear();
+}
 
 /// Accende un lampo `.grid-flash` su `areas` (al più `FLASH_MAX_AREAS`) dentro
 /// `layer`: parte a opacità 0,34 e si spegne come `(1 - t)^2` in 720 ms, poi
 /// rimuove il nodo. Un secondo lampo sullo stesso rettangolo riparte da capo
-/// senza accumularsi; col moto ridotto (`motionLevel() !== "full"`) non fa nulla.
+/// senza accumularsi; col moto ridotto (`motionLevel() !== "full"`) non fa
+/// nulla. Un lampo si toglie prima se `still` dice che non vale più.
 export function flashAreas(
   layer: HTMLElement,
   areas: readonly Rect[],
   lifetime: Lifetime,
+  still: () => boolean = () => true,
 ): void {
-  if (areas.length === 0 || motionLevel() !== "full") return;
-  let map = activeFlashesByLayer.get(layer);
-  if (!map) {
-    map = new Map();
-    activeFlashesByLayer.set(layer, map);
+  if (lifetime.closed || motionLevel() !== "full") return;
+  const shown = areas.slice(0, FLASH_MAX_AREAS).filter((area) => area.w > 0 && area.h > 0);
+  if (!shown.length) return;
+  let state = flashLayers.get(layer);
+  if (!state || state.lifetime !== lifetime) {
+    if (state) dropFlashes(state);
+    const fresh: FlashLayer = { flashes: new Map(), lifetime, stop: null };
+    flashLayers.set(layer, fresh);
+    lifetime.add(() => dropFlashes(fresh));
+    state = fresh;
   }
-  const doc = layer.ownerDocument;
-  const slice = areas.slice(0, FLASH_MAX_AREAS);
-  let needClock = map.size === 0;
-
-  for (const area of slice) {
-    if (area.w <= 0 || area.h <= 0) continue;
-    const key = `${Math.round(area.x)},${Math.round(area.y)},${Math.round(area.w)},${Math.round(area.h)}`;
-    const existing = map.get(key);
-    if (existing) {
-      existing.elapsed = 0;
-      existing.el.style.setProperty("opacity", String(FLASH_PEAK_OPACITY));
-      continue;
-    }
-    const el = doc.createElement("div");
+  const { flashes } = state;
+  for (const area of shown) {
+    const key = [area.x, area.y, area.w, area.h].map(Math.round).join();
+    flashes.get(key)?.el.remove();
+    const el = layer.ownerDocument.createElement("div");
     el.className = "grid-flash";
     el.setAttribute("aria-hidden", "true");
     el.style.setProperty("left", `${area.x}px`);
@@ -836,37 +854,24 @@ export function flashAreas(
     el.style.setProperty("width", `${area.w}px`);
     el.style.setProperty("height", `${area.h}px`);
     el.style.setProperty("opacity", String(FLASH_PEAK_OPACITY));
+    flashNodes.add(el);
     layer.append(el);
-    map.set(key, { el, elapsed: 0 });
+    flashes.set(key, { el, still, elapsed: 0 });
   }
-
-  if (map.size === 0 || !needClock) return;
-
-  const stop = onFrame((dt) => {
-    const active = activeFlashesByLayer.get(layer);
-    if (!active || active.size === 0) {
-      stop();
-      return;
-    }
-    for (const [key, item] of active) {
-      item.elapsed += dt * 1000;
-      const t = Math.min(1, item.elapsed / FLASH_DURATION_MS);
-      if (t >= 1) {
+  if (state.stop) return;
+  const running = state;
+  // `onFrame` dà i millisecondi dall'ultimo fotogramma.
+  running.stop = onFrame((elapsed) => {
+    for (const [key, item] of flashes) {
+      item.elapsed += elapsed;
+      const t = item.elapsed / FLASH_DURATION_MS;
+      if (t >= 1 || !item.still()) {
         item.el.remove();
-        active.delete(key);
+        flashes.delete(key);
       } else {
-        const opacity = FLASH_PEAK_OPACITY * (1 - t) * (1 - t);
-        item.el.style.setProperty("opacity", opacity.toFixed(4));
+        item.el.style.setProperty("opacity", (FLASH_PEAK_OPACITY * (1 - t) ** 2).toFixed(4));
       }
     }
-    if (active.size === 0) stop();
-  });
-
-  lifetime.add(() => {
-    stop();
-    const active = activeFlashesByLayer.get(layer);
-    if (!active) return;
-    for (const item of active.values()) item.el.remove();
-    active.clear();
+    if (!flashes.size) dropFlashes(running);
   });
 }

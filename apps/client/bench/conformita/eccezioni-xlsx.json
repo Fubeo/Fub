@@ -1,5 +1,17 @@
 [
   {
+    "pezzo": "griglia.cella-in-scrittura",
+    "proprieta": "box-shadow",
+    "motivo": "il bordo della cella aperta prende l'accento della carta del file (`--grid-mark`), come la selezione e gli altri segni: nell'aspetto «File» il foglio resta chiaro anche nel tema scuro, dove l'accento della cornice non si leggerebbe",
+    "riferimento": "docs/architecture/grid-surface.md"
+  },
+  {
+    "pezzo": "griglia.cella-in-scrittura-carta",
+    "proprieta": "background-color",
+    "motivo": "la cella aperta tiene la carta della sua cella (`--file-fill`, altrimenti il foglio bianco del file), non quella dei pannelli: il testo che si scrive ha già l'inchiostro del file e aprendo la cella il suo colore non cambia",
+    "riferimento": "docs/architecture/grid-surface.md"
+    },
+    {
     "pezzo": "menu.riquadro",
     "proprieta": "min-width",
     "motivo": "il menu e la sua veste sono della cornice, uno per tutta l'app: la sua misura viene dal simulatore dell'editor (`.pop.cx`, pezzi `menu.superficie` e `menu.voce` della mappa dell'editor), più recente del `.context-menu` copiato nel simulatore del foglio",
@@ -40,5 +52,11 @@
     "proprieta": "margin-bottom",
     "motivo": "il simulatore ha una griglia sola e la sua regola `.xl-gg:last-child` le toglie il margine; l'app mostra le tre famiglie di stili di Excel (chiari, medi, scuri), e la prima griglia non è l'ultima: tiene il margine che la stacca dalla famiglia dopo",
     "riferimento": "PLAN.md, T37"
+  },
+  {
+    "pezzo": "pop.galleria-voce",
+    "proprieta": "background",
+    "motivo": "il simulatore ha sei stili nei colori dell'app, che si leggono sul grigio del riquadro in ogni luce; l'app mostra gli stili veri di Excel nei colori del tema della cartella, e fra loro ci sono neri e blu scuri che nella luce scura non si vedrebbero: il campione sta sulla carta del foglio, il primo colore del tema",
+    "riferimento": "PLAN.md, T37 e T47"
   }
 ]
