@@ -117,6 +117,8 @@ export const SCENE = [
       await page.mouse.move(da.x, da.y);
       await page.keyboard.down("Alt");
       await page.mouse.down();
+      // Alt serve solo a cominciare: tenuto giù, il banco della tastiera direbbe Alt+Tab e Alt+Invio.
+      await page.keyboard.up("Alt");
       for (const p of giro) await page.mouse.move(p.x, p.y, { steps: 4 });
       await page.waitForSelector(".pane.focus .dx-lasso", { timeout: 10_000 });
       await dueFotogrammi(page);
