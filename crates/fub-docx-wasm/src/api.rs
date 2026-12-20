@@ -159,7 +159,12 @@ pub(crate) struct Doc {
 impl Doc {
     fn page_list(&mut self, layout: &DocLayout, page: usize) -> Result<String, Failure> {
         let pg = layout.pages.get(page).ok_or_else(|| Failure::page(page))?;
-        let draws = page_display(&self.session.doc, pg, &DisplayOptions::default());
+        // Come l'impaginazione: senza i segni di revisione se la vista non li mostra.
+        let options = DisplayOptions {
+            markup: self.session.view.show_markup,
+            ..DisplayOptions::default()
+        };
+        let draws = page_display(&self.session.doc, pg, &options);
         Ok(page_json(pg.w, pg.h, &draws))
     }
 

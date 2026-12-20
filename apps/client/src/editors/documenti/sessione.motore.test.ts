@@ -5,7 +5,7 @@
 // come `engine/worker-core.motore.test.ts`.
 
 import { loadDocxWasm } from "virtual:fub-docx-wasm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { readDirectory, type ZipEntry } from "../../ui/zip-parts";
@@ -170,5 +170,50 @@ describe("la sessione del pacchetto col motore vero", () => {
     const after = await parts(file.bytes);
     expect([...before.keys()].filter((name) => !after.has(name))).toEqual([]);
     expect(after.get("word/media/barche.png")?.crc).toBe(before.get("word/media/barche.png")?.crc);
+  });
+
+  it("in Lettura una cancellatura e il colore di un'aggiunta spariscono dalla carta, ma restano nel file", async () => {
+    const { sessions, file, closing } = host();
+    const id = "Lettere/Lettera.docx";
+    const lease = sessions.acquire(id);
+    await lease.ready;
+    const { engine } = lease;
+    const first = async (): Promise<string> => textOf((await engine.client.display(engine.docId!, 0)).list);
+    const viewer = engine.viewer();
+    await engine.cmd(null, "review.trackChanges", { value: true });
+    await engine.cmd(null, "caret.docStart");
+    await engine.cmd(null, "caret.right", { extend: true, unit: "word" });
+    const cut = await engine.cmd(null, "text.delete");
+    expect(cut.changed).toBe(true);
+    const marked = await engine.client.display(engine.docId!, 0);
+    expect(textOf(marked.list)).toContain("Verona");
+
+    const relaid = vi.fn();
+    engine.onRelaid(relaid);
+    viewer.reading(true);
+    await vi.waitFor(() => expect(relaid).toHaveBeenCalledTimes(1));
+    expect(await first()).not.toContain("Verona");
+    // Non è una modifica: niente da salvare in più, e la cancellatura resta da decidere.
+    expect((await engine.cmd(null, "review.changes")).changed).toBe(false);
+    lease.edited("pane:1");
+    await sessions.flush(id);
+    const saved = file.bytes;
+
+    viewer.reading(false);
+    await vi.waitFor(() => expect(relaid).toHaveBeenCalledTimes(2));
+    expect(await first()).toContain("Verona");
+    const gone = closing();
+    viewer.close();
+    lease.release();
+    await gone;
+
+    // Riaperto, la parola cancellata c'è ancora, coi suoi segni.
+    expect(saved).not.toBe(lettera);
+    const again = sessions.acquire(id);
+    await again.ready;
+    expect(textOf((await again.engine.client.display(again.engine.docId!, 0)).list)).toContain("Verona");
+    const goneAgain = closing();
+    again.release();
+    await goneAgain;
   });
 });

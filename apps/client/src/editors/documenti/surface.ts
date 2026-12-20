@@ -199,6 +199,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   // e la selezione, di questo.
   const lease = deps.sessions.acquire(context.documentId);
   const engine = lease.engine;
+  const viewer = engine.viewer();
   let selection: DocSelection | null = null;
   /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
   let also: readonly DocPos[] = [];
@@ -374,6 +375,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
 
   /** Le misure delle pagine dal motore, dopo l'apertura o una nuova impaginazione. `false` se nel frattempo è cambiato. */
   const measure = async (): Promise<boolean> => {
+    await engine.dressed();
     const id = engine.docId;
     if (id === null) return false;
     const measured = await Promise.all(Array.from({ length: engine.pageCount }, (_, page) => engine.client.pageSize(id, page)));
@@ -526,6 +528,15 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     }
     schedule();
   };
+  // I segni di revisione sono spariti o tornati: le pagine, e il posto del cursore.
+  const stopRelaid = engine.onRelaid((outcome) => {
+    if (closed || sizes.length === 0) return;
+    afterEdit(outcome);
+    docChanged(false);
+    if (selection !== null) {
+      void doc.caret().catch((error: unknown) => console.warn("documenti: il cursore non si ritrova", error));
+    }
+  });
   // I comandi di un riquadro vanno in fila: un tasto tenuto giù manda il
   // prossimo con la selezione che il precedente ha lasciato, non con quella
   // di quando è partito.
@@ -744,6 +755,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       requireMode(RICH_MODES, next);
       mode = MODE_OF[next] ?? "pagina";
       root.dataset.mode = mode;
+      viewer.reading(mode === "lettura");
       parts.context.state.set({ mode });
       changed();
     },
@@ -786,7 +798,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       fileListeners.clear();
       reveals.clear();
       stopEngine();
+      stopRelaid();
       stopSession();
+      viewer.close();
       painter.dispose();
       // L'ultimo riquadro del documento salva, mette in bozza ciò che resta e chiude il motore; prima
       // finiscono i comandi già partiti (l'ultima lettera, il disegno lasciato aperto).

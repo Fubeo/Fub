@@ -294,7 +294,10 @@ quello di prima.
   colori della carta (`--paper-*`); la pagina adattata
   (`appearance.content-look`) e Scrittura vestono il tema, e il pittore porta i
   colori del file sulla carta scura (`theme/adapt.ts`). Lettura posa
-  l'attrezzo e chiude l'intestazione. La riga dei suggerimenti segue la
+  l'attrezzo e chiude l'intestazione, e mostra il testo finale: senza il colore
+  delle aggiunte e senza le cancellature. L'impaginazione è una per documento,
+  quindi i segni spariscono quando tutti i suoi riquadri sono in Lettura
+  (`DocEngine.viewer`); accanto a uno in cui si scrive restano. La riga dei suggerimenti segue la
   situazione, non i tasti.
 - **Ciò che non fa**: Scrittura impagina come Pagina, e la carta si stringe col
   riquadro: il ponte del motore non espone ancora la vista Web.
