@@ -124,7 +124,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · Il completamento non mette in cima la nota con l'alias esatto
 - media · «Tollera gli errori di battitura» non fa niente (`fub-features/src/search/engine.rs`, `Typos => {}`)
 - media · La ricerca senza accento non trova la parola accentata (i campi di testo dell'indice non piegano gli accenti)
-- grave · Documento Word: Invio alla fine del paragrafo che chiude una sezione e poi del testo: il salvataggio fallisce e alla ricarica il testo scritto dopo l'Invio non c'è più
 - media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
 - media · Foglio: Ctrl+Fine va all'ultima riga e colonna della griglia (Z110), non all'ultima cella con dati (D10)
