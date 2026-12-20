@@ -52,5 +52,11 @@
     "proprieta": "margin-bottom",
     "motivo": "il simulatore ha una griglia sola e la sua regola `.xl-gg:last-child` le toglie il margine; l'app mostra le tre famiglie di stili di Excel (chiari, medi, scuri), e la prima griglia non è l'ultima: tiene il margine che la stacca dalla famiglia dopo",
     "riferimento": "PLAN.md, T37"
+  },
+  {
+    "pezzo": "pop.galleria-voce",
+    "proprieta": "background",
+    "motivo": "il simulatore ha sei stili nei colori dell'app, che si leggono sul grigio del riquadro in ogni luce; l'app mostra gli stili veri di Excel nei colori del tema della cartella, e fra loro ci sono neri e blu scuri che nella luce scura non si vedrebbero: il campione sta sulla carta del foglio, il primo colore del tema",
+    "riferimento": "PLAN.md, T37 e T47"
   }
 ]

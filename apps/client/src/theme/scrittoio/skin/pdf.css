@@ -269,21 +269,17 @@
   text-align: center;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
   transition:
     color var(--duration-state, 90ms) var(--ease),
-    background var(--duration-state, 90ms) var(--ease),
-    opacity var(--duration-state, 90ms) var(--ease);
+    background var(--duration-state, 90ms) var(--ease);
 }
 .pdv-zl:hover {
   background: var(--overlay-hover);
   color: var(--text);
-  opacity: 1;
 }
 .pdv-zl[data-on] {
   color: var(--accent);
   font-weight: 600;
-  opacity: 1;
 }
 @container pdvw (max-width: 600px) {
   .pdv-hits {
