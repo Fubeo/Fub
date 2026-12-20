@@ -16,6 +16,7 @@ import { fileInput, localInput } from "./workbook";
 import { mergeCovers, openSpan, samePosition, type OpenSpan } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
 import { EditingState, EDITOR_SLACK, EDITOR_PAPER, measureContext, zoneOf, Drawing } from "./engine-parts";
+import { closeOpenParens } from "./formula-aiuti";
 import type { GridEngine } from "./engine";
 
 export const editingMethods = {
@@ -29,7 +30,10 @@ export const editingMethods = {
         toggleMode: () => this._toggleEditMode(),
         point: (move, extend) => this._pointByKey(move, extend),
       },
+      completions: this._formulaSources(),
+      hintParent: this._root,
     });
+    this._formulaProfiles.cell = profile;
     const engine = createTextEngine(this._cellEditorField, {
       onChange: (change) => this._draftFromEditor("cell", change.text),
       onSelectionChange: () => {},
@@ -116,6 +120,8 @@ export const editingMethods = {
     } else {
       this._formulaEditor.setDoc(this._editing.draft);
     }
+    this._functionsFailed = false;
+    this._formulaControls.setEditing(true);
     this._options.onEditMode?.();
     this._pendingChanged();
   },
@@ -147,14 +153,17 @@ export const editingMethods = {
   _commitAndMove(this: GridEngine, move: FormulaMove, arrow = false): boolean {
     const editing = this._editing;
     if (!editing) return false;
-    if (move === "fill") {
-      this._fillDraft(editing);
-      return true;
-    }
-    this._finishEditing(true, "input");
-    this._advance(move);
-    // Soltanto Tab comincia una serie: una freccia la chiude.
-    if (arrow) this._tabStart = null;
+    if (this._checking) return true;
+    this._confirmChecked(editing, (now) => {
+      if (move === "fill") {
+        this._fillDraft(now);
+        return;
+      }
+      this._finishEditing(true, "input");
+      this._advance(move);
+      // Soltanto Tab comincia una serie: una freccia la chiude.
+      if (arrow) this._tabStart = null;
+    });
     return true;
   },
 
@@ -356,6 +365,9 @@ export const editingMethods = {
     const editing = this._editing;
     if (!editing) return;
     this._editing = null;
+    this._checking = null;
+    this._formulaProfiles[editing.owner]?.showError(null);
+    this._formulaControls.setEditing(false);
     this._pointing = null;
     this._draftNotice.hidden = true;
     // La cornice esce da dov'è (anche a metà della sua entrata); il campo
@@ -367,7 +379,7 @@ export const editingMethods = {
     this._editorForReaders(null);
     this._options.onEditMode?.();
     if (commit && editing.draft !== editing.original) {
-      this._commitCells([{ position: editing.position, after: fileInput(editing.draft, this._decimal) }], origin, true);
+      this._commitCells([{ position: editing.position, after: fileInput(closeOpenParens(editing.draft), this._decimal) }], origin, true);
     }
     this._pendingChanged();
     this._syncFormulaBar();

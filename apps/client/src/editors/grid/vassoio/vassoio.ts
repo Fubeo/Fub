@@ -15,6 +15,8 @@ import type { RibbonView } from "../ribbon/tabs/base";
 import { readView } from "../vista";
 import { trayContextMenu } from "./menu";
 import { mountTrayMini } from "./mini";
+import { openTrayPop } from "./pop-comune";
+import { functionsPop } from "./pop-funzioni";
 import { traySpec, type TrayContext } from "./sezioni";
 import { createGridFind, type FindEngine } from "./trova";
 
@@ -111,6 +113,11 @@ export function mountTray(engine: RibbonEngine): GridTray {
     contextMenu: (target) => (quiet() ? [] : trayContextMenu(ctx, target)),
     mountMini: (host) => (quiet() ? () => {} : mountTrayMini(ctx, host)),
     ...(find ? { find: (replace: boolean) => find.open(replace) } : {}),
+    functions: (anchor) => {
+      if (quiet()) return false;
+      openTrayPop(ctx, functionsPop(), anchor);
+      return true;
+    },
     destroy: () => life.close(),
   };
 }

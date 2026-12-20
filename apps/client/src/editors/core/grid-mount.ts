@@ -153,6 +153,7 @@ export function mountGrid(
     },
     shellOwns: (event) => advance(allCommands(), null, event, keyboardPlatform(navigator.platform)).type !== "passa",
     onDialog: compact ? undefined : openDialog,
+    onInsertFunction: compact ? undefined : (anchor) => ribbon?.functions?.(anchor) ?? false,
     grid: compact && options.gridHost ? compactKit.compactGridHost(options.gridHost) : options.gridHost,
     theme: currentTheme(),
     pdf,

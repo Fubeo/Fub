@@ -12,6 +12,7 @@ import type { SurfacePanel, SurfacePanels } from "../../core/registry";
 import type { GridEngine } from "../engine";
 import { formulaReferences } from "../../text/profiles/formula";
 import { columnLabel } from "../model";
+import { ensureOfficeIcons } from "../../../kit/office-bar/icons";
 import { icon, registerIcon } from "../../../ui/icons";
 import { notify } from "../../../ui/notify";
 import { relativeTime } from "../../../ui/when";
@@ -33,7 +34,6 @@ const FACTS_QUIET_MS = 500;
 
 /// Le icone del simulatore che la shell non ha ancora.
 const ICONS: Record<string, readonly string[]> = {
-  fx: ["M10.75 6.25c-1.9-.35-2.9.55-3.15 2.5l-1.1 9", "M5.25 11.5h4.75", "M12.75 11.75l5.25 6M18 11.75l-5.25 6"],
   "f-xlsx": [
     "M13 3.75H8.5a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h7a3 3 0 0 0 3-3V9.25",
     "M13 3.75v3.5a2 2 0 0 0 2 2h3.5",
@@ -44,6 +44,7 @@ const ICONS: Record<string, readonly string[]> = {
 
 /// Le icone dei riquadri, una volta sola; la prova dei nomi dei temi le monta.
 export function ensureGridSideIcons(): void {
+  ensureOfficeIcons();
   for (const [name, paths] of Object.entries(ICONS)) if (icon(name) === "") registerIcon(name, paths);
 }
 
