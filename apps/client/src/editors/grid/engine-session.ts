@@ -213,6 +213,7 @@ export const sessionMethods = {
       this._root.dataset.gridProtocol = "v2";
       this._showView(sheet.id, top);
       this._afterRewrite(top, shown);
+      this._refreshFilter();
       this._followMedia();
       // Annulla e ripeti dati mentre il giornale si scriveva vengono prima
       // delle celle riportate: sono stati dati prima di loro. Se un'altra
@@ -384,6 +385,7 @@ export const sessionMethods = {
       this._windows = keptWindows(this._windows, fresh, revision);
       this._showView(this._sheet().id, false);
       this._followMedia();
+      this._refreshFilter();
     } catch (error) {
       if (this._destroyed || epoch !== this._bytesEpoch || this._bytes !== state || state.session.revision !== revision) return;
       this._refuse(t("grid.workbook.read_failed", { error: errorText(error) }));

@@ -22,7 +22,7 @@ import {
 } from "../../host/contract";
 import { gridJournalText, parseGridJournal, recordGridJournal, type GridJournal } from "../../state/grid-journal";
 import { GridEngine, type GridChange, type GridEngineOptions, type GridHost } from "./engine";
-import { CELL_SIDE, SHEET_TABS } from "./engine-parts";
+import { CELL_SIDE, FILTER_STATE, SHEET_TABS } from "./engine-parts";
 import { cellA1, parseCellA1 } from "./merges";
 import { DEFAULT_SHEET_VIEW } from "./workbook";
 import xlsx from "../../__fixtures__/xlsx-grid.json";
@@ -370,6 +370,9 @@ export function workbookHost(options: {
   readonly tabColors?: Readonly<Record<string, string>>;
   /// La risposta di `fub.cellSide` per il comando dato (di serie: una cella).
   readonly side?: (command: GridCommand) => unknown;
+  /// La risposta di `fub.filterState` per il comando dato (di serie: nessun
+  /// filtro).
+  readonly filter?: (command: GridCommand) => unknown;
 } = {}) {
   const calls: string[] = [];
   const opened: string[] = [];
@@ -546,11 +549,14 @@ export function workbookHost(options: {
       // Le letture che il piede fa da sé (`piede.ts`): non toccano la cartella,
       // non aspettano `hold` e non sono comandi dati, quindi `given` non le
       // conta.
-      if (request.command.id === SHEET_TABS || request.command.id === CELL_SIDE) {
+      if (request.command.id === SHEET_TABS || request.command.id === CELL_SIDE || request.command.id === FILTER_STATE) {
+        if (request.command.id === FILTER_STATE) calls.push(`filtro ${request.command.params}`);
         if (closed.includes(instance)) throw { kind: "not_found", message: "grid instance closed" } satisfies PluginError;
         const result = request.command.id === SHEET_TABS
           ? { sheets: xlsx.session.sheets.map((sheet) => ({ id: sheet.id, color: options.tabColors?.[sheet.id] ?? null })) }
-          : (options.side?.(request.command) ?? { kind: "cell" });
+          : request.command.id === FILTER_STATE
+            ? (options.filter?.(request.command) ?? { range: null, active: [], rows: null })
+            : (options.side?.(request.command) ?? { kind: "cell" });
         return {
           commit: { revision: revisionOf(journal), edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
           sheets: structuredClone(xlsx.session.sheets),
@@ -673,7 +679,7 @@ export async function workbookMounted(
   grid: ReturnType<typeof workbookHost> | null = workbookHost(),
   journal = "",
   base?: () => string,
-  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onPaint"> = {},
+  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onPaint" | "onColumnFilter" | "onFilter"> = {},
 ) {
   const host = document.createElement("div");
   document.body.append(host);

@@ -3,7 +3,7 @@
 // Trova, lo zoom e il pennello T47 (la pelle dello zoom, `.pdv-z*`, il piano
 // del PDF); il filtro della colonna T48. Nell'app i riquadri nascono nel
 // contenitore del vassoio (`ofPop`), quindi fuori dalla superficie.
-import { LARGHI, X, A, apri, attende, clicCella, comando, comandoApp } from "./comuni.mjs";
+import { LARGHI, X, A, apri, clicCella, comando, comandoApp } from "./comuni.mjs";
 
 const POP = ["padding", "border-radius", "background", "box-shadow"];
 
@@ -38,13 +38,14 @@ const T48 = [
   { id: "pop.filtro-casella", vista: "xl-filtro", prototipo: ".xl-filter .xl-box", app: ".xl-filter .xl-box", proprieta: ["width", "height", "border-radius", "background", "box-shadow"] },
 ];
 
-export const PEZZI = [...T37, ...T47, ...attende("T48", T48)];
+export const PEZZI = [...T37, ...T47, ...T48];
 
 /// I pulsanti del filtro nelle intestazioni sono dipinti sulla tela del
-/// simulatore: non hanno un elemento da leggere, e T48 li confronta sulle
-/// regole.
+/// simulatore: non hanno un elemento da leggere. Misure e colori vengono da
+/// `xlPaintFilter` (`PLAN-ui/src/xlsx.js` 180-187), copiati in
+/// `engine-filtro.ts` e nelle regole `.grid-filter-button`.
 export const DA_COPRIRE = [
-  { id: "pop.filtro-pulsante", prototipo: null, app: `${A} .grid-filter-button`, perche: "nel simulatore il pulsante del filtro è dipinto sulla tela dell'intestazione: T48 lo confronta sulle regole" },
+  { id: "pop.filtro-pulsante", prototipo: null, app: `${A} .grid-filter-button`, perche: "nel simulatore il pulsante del filtro è dipinto sulla tela dell'intestazione: misure e colori di `xlPaintFilter` copiati in `engine-filtro.ts` e nelle regole `.grid-filter-button`" },
 ];
 
 export const ANIMAZIONI = [
