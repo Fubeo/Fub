@@ -3,7 +3,7 @@
 // rettangolo del filtro, il riquadro che si apre col clic o con Alt+freccia
 // giù, la richiesta del filtro e lo stato che si rilegge dopo le modifiche.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ColumnFilterRequest } from "./engine-host";
+import type { ColumnFilterRequest } from "./engine-filtro";
 import { settle, workbookHost, workbookMounted } from "./test-support";
 
 afterEach(() => {

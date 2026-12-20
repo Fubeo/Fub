@@ -169,7 +169,7 @@ export const filtroMethods = {
       const cell = target?.closest<HTMLElement>(".grid-cell");
       const inside = cell?.querySelector<HTMLElement>(":scope > .grid-filter-button");
       const box = cell && inside ? cell.getBoundingClientRect() : null;
-      if (box && box.width > 0 && event.clientX >= box.right - BUTTON_ZONE * this._frame.zoom) button = inside;
+      if (box && box.width > 0 && event.clientX >= box.right - BUTTON_ZONE * this._frame.zoom) button = inside ?? null;
     }
     const letters = button?.dataset.column;
     const column = letters ? lettersToColIndex(letters) : -1;
