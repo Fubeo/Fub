@@ -23,6 +23,7 @@ import type {
   DocObject,
   DocObjectKind,
   DocOpenOptions,
+  DocPageBand,
   DocParaState,
   DocPos,
   DocProofPara,
@@ -47,7 +48,7 @@ export interface DocxWasmExports {
   fub_open(ptr: number, len: number, optionsPtr: number, optionsLen: number): number;
   fub_cmd(handle: number, ptr: number, len: number): number;
   fub_display(handle: number, page: number): number;
-  fub_hit(handle: number, page: number, x: number, y: number): number;
+  fub_hit(handle: number, page: number, x: number, y: number, header: number): number;
   fub_caret(handle: number, ptr: number, len: number): number;
   fub_objects(handle: number, ptr: number, len: number): number;
   fub_set_drawing(handle: number, ptr: number, len: number): number;
@@ -164,6 +165,23 @@ function caret(value: unknown): DocCaret | null {
     height: finite(c.height, "caret"),
     width: finite(c.width, "caret"),
   };
+}
+
+function numbers(value: unknown, length: number): number[] {
+  if (!Array.isArray(value) || value.length !== length) throw invalid("page size");
+  return value.map((n) => finite(n, "page size"));
+}
+
+/** L'intestazione o il piè di pagina di una pagina. */
+function band(value: unknown): DocPageBand {
+  const b = record(value, "page size");
+  return { story: b.story === null ? null : count(b.story, "page size"), y: numbers(b.y, 2) as [number, number] };
+}
+
+/** L'impronta delle misure delle pagine: si confronta, non si legge. */
+function hash(value: unknown): string {
+  if (typeof value !== "string") throw invalid("command");
+  return value;
 }
 
 function proofPara(value: unknown): DocProofPara {
@@ -408,6 +426,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
           rects: rects(out.rects),
           also: also.map(pos),
           revision: rev,
+          geometry: hash(out.geometry),
         },
         transfer: [],
       };
@@ -429,7 +448,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return { result: { type: "addFont", faces: count(json("font").faces, "face count") }, transfer: [] };
       }
       case "cmd": {
-        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection, also: request.also, join: request.join });
+        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection, also: request.also, join: request.join, page: request.page });
         ok(withInput(body, (p, n) => m.fub_cmd(request.docId, p, n)));
         return commandReply(request.docId);
       }
@@ -458,17 +477,26 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         ok(m.fub_page_size(request.docId, request.page));
         const out = json("page size");
         return {
-          result: { type: "pageSize", widthPt: finite(out.w, "page size"), heightPt: finite(out.h, "page size") },
+          result: {
+            type: "pageSize",
+            widthPt: finite(out.w, "page size"),
+            heightPt: finite(out.h, "page size"),
+            section: count(out.section, "page size"),
+            margins: numbers(out.margins, 4) as [number, number, number, number],
+            body: numbers(out.body, 2) as [number, number],
+            header: band(out.header),
+            footer: band(out.footer),
+          },
           transfer: [],
         };
       }
       case "hit": {
-        ok(m.fub_hit(request.docId, request.page, request.x, request.y));
+        ok(m.fub_hit(request.docId, request.page, request.x, request.y, request.header ? 1 : 0));
         const out = json("hit");
         return { result: { type: "hit", pos: out.pos === null ? null : pos(out.pos) }, transfer: [] };
       }
       case "caret": {
-        const body = request.selection ? text({ sel: request.selection }) : new Uint8Array(0);
+        const body = request.selection || request.page !== undefined ? text({ sel: request.selection, page: request.page }) : new Uint8Array(0);
         ok(withInput(body, (p, n) => m.fub_caret(request.docId, p, n)));
         const out = json("caret");
         return {

@@ -42,7 +42,10 @@ function rig(over: Partial<PackageMeta> = {}, options: Partial<StatesOptions> = 
   };
   const notify = vi.fn();
   const createCopy = vi.fn(async () => {});
-  const ctx = { file, layers: { root, bands, chrome, loading, ime } } as unknown as DxPartContext;
+  const content = document.createElement("div");
+  // L'intestazione e i margini hanno le loro prove: qui il riquadro non dice niente.
+  const pane = { subscribe: () => () => {} };
+  const ctx = { file, pane, layers: { root, bands, chrome, loading, ime, content } } as unknown as DxPartContext;
   const off = mount(ctx, { createCopy, notify, ...options });
   const tell = (next: Partial<typeof now> = {}): void => {
     Object.assign(now, next);

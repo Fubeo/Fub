@@ -27,7 +27,7 @@ import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocCommandState, DocDrawing, DocObjectsAsk, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
+import type { DocCommandState, DocDrawing, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -41,6 +41,8 @@ export interface DxCommandExtra {
   readonly selection?: DocSelection;
   /** Nello stesso passo di annullamento del comando prima. */
   readonly join?: boolean;
+  /** La pagina dell'intestazione o del piè di pagina su cui si agisce; senza, l'ultima (`hf`). */
+  readonly page?: number;
 }
 
 /** La sessione del motore vista da un riquadro. */
@@ -57,7 +59,8 @@ export interface DocumentHandle {
   /** I byte di un'immagine o di un disegno del documento; `null` se il documento non l'ha. */
   media(key: string): Promise<Uint8Array | null>;
   display(page: number): Promise<DocPageList>;
-  hit(page: number, x: number, y: number): Promise<DocPos | null>;
+  /** La posizione di un punto: nel corpo, o con `header` nell'intestazione o nel piè di pagina più vicino. */
+  hit(page: number, x: number, y: number, header?: boolean): Promise<DocPos | null>;
   /** Il cursore e i rettangoli della selezione di questo riquadro. */
   caret(): Promise<DocCaretState>;
   /** I paragrafi del corpo sulla pagina, per il correttore. */
@@ -136,6 +139,8 @@ export interface PaneView {
   readonly tops: readonly number[];
   readonly widths: readonly number[];
   readonly heights: readonly number[];
+  /** Le misure intere di ogni pagina: margini, testo, intestazione e piè di pagina. */
+  readonly pages?: readonly DocPageSize[];
 }
 
 /** Lo stato condiviso delle parti di un riquadro. */

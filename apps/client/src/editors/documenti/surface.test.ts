@@ -5,7 +5,7 @@ import { PackageSessions, type PackageSessionPort } from "../../state/document-s
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
 import type { DocDrawing } from "./engine/protocol";
-import { createFakeDocWorker, type FakeDocWorker } from "./engine/fake-worker";
+import { createFakeDocWorker, FAKE_PAGE, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
 import type { FontFaceLike } from "./fonts/faces";
@@ -299,6 +299,35 @@ describe("chiudere con una modifica in volo (T26)", () => {
     await closedOnce(h);
     expect(h.port.writePackage).toHaveBeenCalledOnce();
     expect(h.file.text).toContain("\ufffc");
+  });
+
+  it("le pagine si rimisurano quando un comando ne cambia le misure, e non a ogni lettera", async () => {
+    const h = host();
+    let ctx: DxPartContext | null = null;
+    const { root, surface } = mount({ parts: [{ name: "prova", mount: (c) => ((ctx = c), () => {}) }] }, "", h);
+    await opened(root);
+    const asked: string[] = [];
+    const worker = h.workers[0]!;
+    const post = worker.post.bind(worker);
+    vi.spyOn(worker, "post").mockImplementation((envelope) => {
+      asked.push((envelope as { request: { type: string } }).request.type);
+      post(envelope);
+    });
+    const measured = (): number => asked.filter((type) => type === "pageSize").length;
+    expect(ctx!.pane.view().pages).toEqual([FAKE_PAGE, FAKE_PAGE]);
+    expect(root.querySelector<HTMLElement>(".dx-paper")!.style.getPropertyValue("--ml")).toBe("72");
+
+    await ctx!.doc.cmd("text.insert", { text: "a" });
+    await vi.waitFor(() => expect(measured()).toBe(2));
+    await ctx!.doc.cmd("text.insert", { text: "b" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(measured()).toBe(2);
+    const page = { ...FAKE_PAGE, margins: [36, 36, 36, 36] as const };
+    worker.measure(page, "altra");
+    await ctx!.doc.cmd("text.insert", { text: "c" });
+    await vi.waitFor(() => expect(root.querySelector<HTMLElement>(".dx-paper")!.style.getPropertyValue("--ml")).toBe("36"));
+    expect(ctx!.pane.view().pages).toEqual([page, page]);
+    surface.destroy();
   });
 
   it("un comando che non riesce non lascia il documento aperto", async () => {

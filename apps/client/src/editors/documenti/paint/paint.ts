@@ -29,7 +29,18 @@ export interface PaintEnv {
   readonly imageNotShown: string;
   /** La carta scura della notte: porta lì i colori del file. `null` o assente, i colori del file. */
   readonly tone?: Adapter | null;
+  /** Dove si scrive: il testo, di serie, o l'intestazione e il piè di pagina. L'altro strato si sbiadisce. */
+  readonly writing?: DxStory;
 }
+
+/** I due strati di una pagina: il testo, e l'intestazione col piè di pagina. */
+export type DxStory = "body" | "header";
+
+/** Quanto è forte ogni strato, secondo dove si scrive (`dxPaint` del prototipo). */
+export const LAYER_STRENGTH: Readonly<Record<DxStory, Readonly<Record<DxStory, number>>>> = {
+  body: { header: 0.55, body: 1 },
+  header: { header: 1, body: 0.42 },
+};
 
 /** Il peso da cui una voce di lettere è in grassetto, per il contrasto. */
 const BOLD_WEIGHT = 600;
@@ -38,9 +49,9 @@ const BOLD_WEIGHT = 600;
 const MISSING = { fill: "#f3f3f1", line: "#9a9a96", text: "#5f5f5b" } as const;
 
 /** Dipinge la cornice al posto di un'immagine rotta o non leggibile. */
-function paintMissingImage(ctx: CanvasRenderingContext2D, [x, y, w, h]: DisplayRect, label: string): void {
+function paintMissingImage(ctx: CanvasRenderingContext2D, [x, y, w, h]: DisplayRect, label: string, strength: number): void {
   if (!(w > 0 && h > 0)) return;
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = strength;
   ctx.fillStyle = MISSING.fill;
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = MISSING.line;
@@ -61,16 +72,16 @@ function paintMissingImage(ctx: CanvasRenderingContext2D, [x, y, w, h]: DisplayR
   ctx.restore();
 }
 
-function paintImage(ctx: CanvasRenderingContext2D, item: DisplayImage, env: PaintEnv): void {
+function paintImage(ctx: CanvasRenderingContext2D, item: DisplayImage, env: PaintEnv, strength: number): void {
   const state = env.image(item.m);
   if (state.kind === "pending") return;
   const [x, y, w, h] = item.r;
   if (state.kind === "broken") {
-    paintMissingImage(ctx, item.r, env.imageNotShown);
+    paintMissingImage(ctx, item.r, env.imageNotShown, strength);
     return;
   }
   if (!(w > 0 && h > 0)) return;
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = strength;
   ctx.drawImage(state.image, x, y, w, h);
 }
 
@@ -85,23 +96,25 @@ export function paintItems(
   env: PaintEnv,
   glyphs: GlyphState,
   cull: Bounds | null = null,
+  /** Quanto è forte lo strato delle voci. */
+  strength = 1,
 ): void {
   for (const item of items) {
     if (cull !== null && !touches(itemBounds(item), cull)) continue;
     switch (item.k) {
       case "g":
-        paintGlyphs(ctx, item, env.faceName, glyphs, env.tone ? env.tone.color(item.c, textUse(item.z, item.sb === true || item.w >= BOLD_WEIGHT)) : item.c);
+        paintGlyphs(ctx, item, env.faceName, glyphs, env.tone ? env.tone.color(item.c, textUse(item.z, item.sb === true || item.w >= BOLD_WEIGHT)) : item.c, strength);
         break;
       case "f": {
         const [x, y, w, h] = item.r;
-        ctx.globalAlpha = item.a;
+        ctx.globalAlpha = item.a * strength;
         ctx.fillStyle = env.tone ? env.tone.color(item.c, "fill") : item.c;
         ctx.fillRect(x, y, w, h);
         break;
       }
       case "l": {
         const [x0, y0, x1, y1] = item.p;
-        ctx.globalAlpha = item.a;
+        ctx.globalAlpha = item.a * strength;
         ctx.strokeStyle = env.tone ? env.tone.color(item.c, "large") : item.c;
         ctx.lineWidth = item.w;
         ctx.beginPath();
@@ -111,16 +124,16 @@ export function paintItems(
         break;
       }
       case "i":
-        env.ink.paint(ctx, item, env.tone ?? null);
+        env.ink.paint(ctx, item, env.tone ?? null, strength);
         break;
       case "m":
-        paintImage(ctx, item, env);
+        paintImage(ctx, item, env, strength);
         break;
       case "t": {
         const font = glyphs.font;
         ctx.save();
         ctx.transform(...item.m);
-        paintItems(ctx, item.d, env, glyphs);
+        paintItems(ctx, item.d, env, glyphs, null, strength);
         ctx.restore();
         glyphs.font = font;
         break;
@@ -132,7 +145,7 @@ export function paintItems(
         ctx.beginPath();
         ctx.rect(x, y, w, h);
         ctx.clip();
-        paintItems(ctx, item.d, env, glyphs, cull);
+        paintItems(ctx, item.d, env, glyphs, cull, strength);
         ctx.restore();
         glyphs.font = font;
         break;
@@ -154,6 +167,10 @@ export function paintPage(ctx: CanvasRenderingContext2D, page: PageDisplay, env:
   ctx.lineCap = "butt";
   ctx.globalCompositeOperation = "source-over";
   // La `font` della tela non si conosce: la prima voce di lettere la scrive.
-  paintItems(ctx, page.d, env, { font: "" }, cull);
+  const glyphs: GlyphState = { font: "" };
+  const strength = LAYER_STRENGTH[env.writing ?? "body"];
+  const hf = page.hf ?? 0;
+  if (hf > 0) paintItems(ctx, page.d.slice(0, hf), env, glyphs, cull, strength.header);
+  paintItems(ctx, hf > 0 ? page.d.slice(hf) : page.d, env, glyphs, cull, strength.body);
   ctx.restore();
 }

@@ -2,7 +2,8 @@
 // le sta dentro. Il motore resta l'autorità; qui solo ciò che serve prima di mandargli un comando (T24).
 import type { DocPos, DocSelection, DocStory } from "../engine/protocol";
 
-const sameStory = (a: DocStory, b: DocStory): boolean =>
+/** Due posizioni della stessa storia: il testo, o la stessa intestazione, nota o commento. */
+export const sameStory = (a: DocStory, b: DocStory): boolean =>
   a === b || (typeof a === "object" && typeof b === "object" && a.part === b.part);
 
 /** L'ordine di due posizioni della stessa storia (negativo se `a` viene prima); `null` fra storie diverse. */

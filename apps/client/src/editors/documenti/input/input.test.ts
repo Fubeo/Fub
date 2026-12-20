@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { PageDisplay } from "../engine/display";
 import type { DocPos, DocSelection } from "../engine/protocol";
 import { DX_GAP } from "../attrs";
-import { pointAt, visiblePages } from "../geometry";
+import { countClick, headerZoneAt, pointAt, visiblePages } from "../geometry";
 import { pageLines } from "./a11y";
-import { countClick } from "./clicks";
 import { copyResult } from "./clipboard";
 import { inputAction, keyAction, type KeyLike } from "./keys";
 import { comparePos, contains, isCollapsed, ordered } from "./selection";
@@ -53,6 +52,25 @@ describe("i tasti del documento (T24)", () => {
     expect(inputAction("deleteContentForward", null)).toMatchObject({ command: "text.delete" });
     expect(inputAction("historyUndo", null)).toEqual({ kind: "undo", step: -1 });
     expect(inputAction("insertFromPaste", "x")).toBeNull();
+  });
+});
+
+describe("le zone dell'intestazione e del piè di pagina (T25)", () => {
+  const view = (header: readonly [number, number], body: readonly [number, number]) => ({
+    u: 1, tops: [0], widths: [595], heights: [842],
+    pages: [{ widthPt: 595, heightPt: 842, section: 0, margins: [72, 72, 72, 72] as const, body, header: { story: null, y: header }, footer: { story: 3, y: [790, 806] as const } }],
+  });
+  const zone = (v: ReturnType<typeof view>, y: number) => headerZoneAt(v, { page: 0, x: 300, y });
+
+  it("va da poco sopra la riga fino al testo, e il testo resta fuori", () => {
+    const v = view([36, 50], [72, 770]);
+    expect([10, 30, 66, 70, 400].map((y) => zone(v, y))).toEqual([null, "hdr", "hdr", null, null]);
+    expect([772, 776, 815, 830].map((y) => zone(v, y))).toEqual([null, "ftr", "ftr", null]);
+  });
+
+  it("un'intestazione più alta del suo margine vale fino alla sua fine", () => {
+    expect(zone(view([36, 120], [121, 770]), 123)).toBe("hdr");
+    expect(headerZoneAt({ u: 1, tops: [0], widths: [595], heights: [842] }, { page: 0, x: 0, y: 40 })).toBeNull();
   });
 });
 

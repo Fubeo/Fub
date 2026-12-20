@@ -198,11 +198,15 @@ fn group(m: [f32; 6], items: &[Draw], out: &mut Vec<Value>, skipped: &mut usize)
     out.push(json!({"k": "t", "m": m, "d": inner}));
 }
 
-/// La pagina intera: `{"w", "h", "d", "skip"}`.
-pub fn page_json(w: f32, h: f32, draws: &[Draw]) -> String {
+/// La pagina intera: `{"w", "h", "d", "hf", "skip"}`. Le prime `hf` voci di
+/// `d` sono l'intestazione e il piè di pagina, a piena forza: quanto
+/// sbiadirle, o sbiadire il corpo mentre si scrive lì, lo sa il riquadro.
+pub fn page_json(w: f32, h: f32, header: &[Draw], body: &[Draw]) -> String {
     let (mut d, mut skipped) = (Vec::new(), 0usize);
-    push_draws(draws, &mut d, &mut skipped);
-    json!({"w": w, "h": h, "d": d, "skip": skipped}).to_string()
+    push_draws(header, &mut d, &mut skipped);
+    let hf = d.len();
+    push_draws(body, &mut d, &mut skipped);
+    json!({"w": w, "h": h, "d": d, "hf": hf, "skip": skipped}).to_string()
 }
 
 #[cfg(test)]

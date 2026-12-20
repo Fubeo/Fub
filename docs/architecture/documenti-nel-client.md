@@ -139,6 +139,9 @@ suo posto, il pittore non misura e non riordina niente.
   più a 16 milioni di pixel; le tele tenute stanno in 64 MiB (o due schermi),
   le più vecchie si lasciano. Una tela che perde il contesto si ridipinge
   quando torna.
+- **Gli strati**: le prime voci della lista (`hf`) sono dell'intestazione e
+  del piè di pagina, sbiadite mentre si scrive il testo; mentre si scrive lì
+  si sbiadisce il testo (`setWriting`).
 - La carta resta carta in ogni luce: i colori sono quelli del file.
 
 ## I caratteri
@@ -191,6 +194,17 @@ quello di prima.
   elencate da «Quali?»; questa, chiusa, resta chiusa finché l'app è aperta e
   le parti sono le stesse. L'host elenca parti non mostrate solo nei
   documenti in sola lettura, quindi la seconda fascia si vede solo nel banco.
+- **L'intestazione e il piè di pagina** (`states/header-footer.ts`): passando
+  nel margine si vede la loro cornice, un doppio clic ci porta a scrivere
+  (`insert.editHeader`, `insert.editFooter`), un clic fuori o Esc torna al
+  testo (`insert.closeHeader`, che toglie quelli appena creati e rimasti
+  vuoti). Decide la selezione: anche un comando o un annullamento che la
+  porta lì apre lo stesso modo. La stessa parte sta su molte pagine, perciò i
+  comandi portano la pagina su cui si scrive. Solo in Pagina e in scrittura.
+- **I margini** (`states/guides.ts`): quando la carta cambia formato,
+  orientamento o margini, la cornice del testo si vede per un secondo e mezzo.
+  Le misure di ogni pagina vengono dal ponte (`pageSize`), e si richiedono
+  quando l'impronta che ogni comando riporta (`geometry`) è cambiata.
 - **La pittura**: al fotogramma dopo uno scorrimento o un cambio di misura
   dipinge le pagine da un'altezza sopra lo schermo a due sotto e lascia le
   tele di quelle oltre quattro sopra o cinque sotto. La lista di una pagina

@@ -98,6 +98,8 @@ export interface PageDisplay {
   readonly w: number;
   readonly h: number;
   readonly d: readonly DisplayItem[];
+  /** Quante voci di `d`, dalla prima, sono dell'intestazione e del piè di pagina. */
+  readonly hf?: number;
   /** Voci che il ponte non sa ancora dire. */
   readonly skip: number;
 }
@@ -185,6 +187,7 @@ export function isPageDisplay(value: unknown): value is PageDisplay {
     isNumber(value.h) &&
     Number.isInteger(value.skip) &&
     (value.skip as number) >= 0 &&
-    isItems(value.d, 0)
+    isItems(value.d, 0) &&
+    (value.hf === undefined || (Number.isInteger(value.hf) && (value.hf as number) >= 0 && (value.hf as number) <= (value.d as readonly unknown[]).length))
   );
 }
