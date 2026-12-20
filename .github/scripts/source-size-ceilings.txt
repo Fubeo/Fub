@@ -69,7 +69,6 @@
 1506 crates/fub-format-markdown/src/lib.rs
 1981 crates/fub-format-markdown/tests/the_corpus.rs
 1780 crates/fub-format-markdown/tests/transfer_e2e.rs
-1916 crates/fub-format-rich/src/flow.rs
 1714 crates/fub-format-rich/src/projection.rs
 1560 crates/fub-format-rich/src/unproject.rs
 1685 crates/fub-format-rich/tests/odt.rs
