@@ -17,7 +17,7 @@
 #   aggiorna-laptop.sh             (sul portatile, dal timer) un giro
 #   aggiorna-laptop.sh --ora       (sul portatile) un giro subito
 #   aggiorna-laptop.sh --deb       (sul portatile) scarica il pacchetto .deb
-#                                  di adesso in ~/Fub-build, per chi vuole
+#                                  di adesso in $FUB_DEB_DIR, per chi vuole
 #                                  installarlo nel sistema
 #   aggiorna-laptop.sh --servi     (sul cluster, comando forzato della chiave
 #                                  del portatile) risponde a una richiesta
@@ -34,6 +34,12 @@ set -u
 
 OPT=$HOME/.local/opt/fub
 esadecimale() { [[ $1 =~ ^[0-9a-f]{9}([0-9a-f]{31})?$ ]]; }
+# La cartella del pacchetto: la scrive `--installa` (qui e in aggiorna-pc.sh)
+# nella conf della macchina dove gira; `~` o `$HOME` in testa sono la casa.
+cartella_deb() {
+  local d; d=$(. "$HOME/.config/fub-aggiorna/conf" 2>/dev/null; printf '%s' "${FUB_DEB_DIR:-}")
+  d=${d:-"~/Fub-build"}; d=${d/#\~\//$HOME/}; printf '%s' "${d/#\$HOME\//$HOME/}"
+}
 
 # --- Da questa macchina -----------------------------------------------------
 if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--spegni" ]; then
@@ -62,7 +68,7 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
         echo \"restrict,command=\\\"\$HOME/.local/bin/fub-servi-laptop --servi\\\" $pub\" >> ~/.ssh/.ak.nuovo &&
         chmod 600 ~/.ssh/.ak.nuovo && mv -f ~/.ssh/.ak.nuovo ~/.ssh/authorized_keys" || { echo "chiave non registrata sul cluster" >&2; exit 1; }
       conf=$(mktemp); trap 'rm -f "$conf"' EXIT
-      printf 'FUB_SERVITORE=%q\nFUB_OGNI=%q\n' "$cl_user@$cl_host" "${FUB_LAPTOP_OGNI:-15}" > "$conf"
+      printf 'FUB_SERVITORE=%q\nFUB_OGNI=%q\nFUB_DEB_DIR=%q\n' "$cl_user@$cl_host" "${FUB_LAPTOP_OGNI:-15}" "${FUB_DEB_DIR:-~/Fub-build}" > "$conf"
       scp -q "$(readlink -f "$0")" "$FUB_LAPTOP:.local/bin/.fub-aggiorna.nuovo" || exit 1
       scp -q "$conf" "$FUB_LAPTOP:.config/fub-aggiorna/.conf.nuovo" || exit 1
       printf '%s\n' "$noti" | "${L[@]}" 'cat > ~/.config/fub-aggiorna/known_hosts &&
@@ -114,12 +120,12 @@ if [ "${1:-}" = "--servi" ]; then
       for f in "$OPT"/fub-*.sha256; do [ -f "${f%.sha256}" ] || rm -f "$f"; done
       ;;
     menu) # le icone e la voce di menu del .deb di adesso, come tar
-      deb=$(ls -t "$HOME"/Fub-build/*.deb 2>/dev/null | head -n 1); [ -n "$deb" ] || exit 3
+      deb=$(ls -t "$(cartella_deb)"/*.deb 2>/dev/null | head -n 1); [ -n "$deb" ] || exit 3
       t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
       dpkg-deb --fsys-tarfile "$deb" | tar -x -C "$t" --exclude='*usr/bin*'
       tar -c -C "$t/usr/share" .
       ;;
-    deb) deb=$(ls -t "$HOME"/Fub-build/*.deb 2>/dev/null | head -n 1); [ -n "$deb" ] || exit 3; command cat "$deb" ;;
+    deb) deb=$(ls -t "$(cartella_deb)"/*.deb 2>/dev/null | head -n 1); [ -n "$deb" ] || exit 3; command cat "$deb" ;;
     *) echo "richiesta sconosciuta" >&2; exit 2 ;;
   esac
   exit $?
@@ -186,11 +192,11 @@ EOF
     exit 0
     ;;
   --deb)
-    mkdir -p "$HOME/Fub-build"
-    timeout 3600 "${S[@]}" deb > "$HOME/Fub-build/.Fub.deb.parziale" && dpkg-deb -f "$HOME/Fub-build/.Fub.deb.parziale" Version >/dev/null \
-      && mv -f "$HOME/Fub-build/.Fub.deb.parziale" "$HOME/Fub-build/Fub_amd64.deb" \
-      && echo "scaricato ~/Fub-build/Fub_amd64.deb: sudo apt install ~/Fub-build/Fub_amd64.deb" \
-      || { rm -f "$HOME/Fub-build/.Fub.deb.parziale"; echo "pacchetto non scaricato"; exit 1; }
+    d=$(cartella_deb); mkdir -p "$d"
+    timeout 3600 "${S[@]}" deb > "$d/.Fub.deb.parziale" && dpkg-deb -f "$d/.Fub.deb.parziale" Version >/dev/null \
+      && mv -f "$d/.Fub.deb.parziale" "$d/Fub_amd64.deb" \
+      && echo "scaricato $d/Fub_amd64.deb: sudo apt install $d/Fub_amd64.deb" \
+      || { rm -f "$d/.Fub.deb.parziale"; echo "pacchetto non scaricato"; exit 1; }
     exit 0
     ;;
   --ora | "") ;;
