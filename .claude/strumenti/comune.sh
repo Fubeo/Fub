@@ -47,11 +47,50 @@ mie_pr() { (cd "$FUB_REPO" && gh pr list --author @me --json number -q length); 
 # La pausa del lavoro nuovo (pausa.sh): stampa il motivo, se c'è.
 in_pausa() { [ -f "$FUB_STATO/pausa" ] && cat "$FUB_STATO/pausa"; }
 
+# processo_vivo <nome>: il pid di <nome>.sh, quello del suo file .pid, se gira
+# davvero (un pid riusato da un altro programma non conta).
+processo_vivo() {
+  local p; p=$(cat "$FUB_STATO/$1.pid" 2>/dev/null)
+  [ -n "$p" ] && { tr '\0' '\n' < "/proc/$p/cmdline"; } 2>/dev/null | grep -q "$1\.sh\$" && echo "$p"
+}
+
+# Il custode spento apposta (fub custode ferma): stampa il motivo, se è così.
+# Finché c'è questo segno nessuno lo riaccende da solo, nemmeno l'inizio di
+# una sessione: solo `fub custode`.
+custode_fermato() { [ -f "$FUB_STATO/custode-fermo" ] && cat "$FUB_STATO/custode-fermo"; }
+
+# Accende il custode staccato dalla shell dello strumento, che altrimenti lo
+# porta con sé, e con lui l'avviso del lavoro fermo (stallo.sh).
+accendi_custode() {
+  setsid nohup "$FUB_DIR/custode.sh" > "$FUB_LOG/custode.out" 2>&1 < /dev/null &
+  "$FUB_DIR/stallo.sh" --avvia
+  sleep 1
+}
+
 # Il login GitHub di chi lavora, letto una volta sola.
 gh_utente() {
   local io; io=$(cat "$FUB_STATO/gh-utente" 2>/dev/null)
   [ -n "$io" ] || { io=$(cd "$FUB_REPO" && gh api user -q .login) && echo "$io" > "$FUB_STATO/gh-utente"; }
   echo "$io"
+}
+
+# corsa_main [finita]: l'ultima corsa della CI di main che dice qualcosa: id,
+# esito (vuoto: «-»), commit, e il commit dell'ultima verde prima di lei. Su
+# main gira una corsa alla volta: quella in attesa non ha ancora job, e quella
+# che una più nuova ha sostituito è `cancelled`. Con `finita`, solo le finite.
+corsa_main() {
+  gh run list --workflow ci.yml --branch main --limit 30 --json databaseId,headSha,status,conclusion \
+    -q "[.[] | select(.conclusion != \"cancelled\" and (.status == \"completed\" or (\"${1:-}\" == \"\" and .status == \"in_progress\")))]
+      | if length == 0 then empty else \"\(.[0].databaseId) \(.[0].conclusion | if . == \"\" then \"-\" else . end) \(.[0].headSha) \([.[1:][] | select(.conclusion == \"success\") | .headSha][0] // \"\")\" end" 2>/dev/null
+}
+
+# corsa_main_dopo: esito 0 se su main una corsa gira o aspetta. Allora una
+# finita non si rilancia: entrerebbe nella stessa fila e toglierebbe quella in
+# attesa, cioè la prova del main di adesso.
+corsa_main_dopo() {
+  local n
+  n=$(gh run list --workflow ci.yml --branch main --event push --limit 10 --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null)
+  [ "${n:-0}" -gt 0 ]
 }
 
 # Il primo rigo dei commit di foto che il robot delle baseline mette sulle PR.

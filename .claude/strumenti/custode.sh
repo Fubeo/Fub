@@ -43,6 +43,7 @@ cd "$FUB_REPO" || exit 1
 S=$FUB_STATO; mkdir -p "$S/approvate" "$S/dipende" "$S/slegate" "$S/coda" "$S/rilanciate"; touch "$S/avvisati"
 pidf=$S/custode.pid
 if [ $prova = 0 ]; then
+  m=$(custode_fermato) && { echo "custode spento apposta: $m; fub custode lo riaccende"; exit 0; }
   if [ -f "$pidf" ] && kill -0 "$(cat "$pidf")" 2>/dev/null; then echo "custode già in giro (pid $(cat "$pidf"))"; exit 0; fi
   echo $$ > "$pidf"; trap 'rm -f "$pidf"' EXIT
 fi
@@ -175,6 +176,7 @@ giro() {
   aperte=$(jq -r '.[].number' <<<"$dati")
   mie=$(jq --arg io "$io" '[.[] | select(.author.login == $io)] | length' <<<"$dati")
   while read -r p <&3; do
+    custode_fermato > /dev/null && return 0   # spento apposta a metà giro: non si comincia un'altra PR
     # Separatore non bianco: due campi vuoti di fila non si fondono.
     IFS=$'\x1f' read -r n r sha bozza m ok att ko fine etich < <(jq -r '[.n, .r, .sha, .bozza, .m, .ok, .att, (.ko | length), .fine, (.et | join(","))] | map(tostring) | join("\u001f")' <<<"$p")
     [ "$att" -eq 0 ] && [ "$ko" -eq 0 ] && [ "$ok" -gt 0 ] && verdi="$verdi $n"
@@ -279,6 +281,7 @@ giro() {
 
   # Le PR che aspettano un'altra: le catene, poi quelle le cui attese sono
   # tutte chiuse.
+  custode_fermato > /dev/null && return 0
   git fetch -q origin 2>/dev/null
   lega_catene
   for f in "$S"/dipende/*; do
@@ -380,10 +383,11 @@ giro() {
     else avviso "segui-main-${c:0:9}" "la cartella principale non va avanti da sola fino a main (un file non tracciato sulla strada?)"; fi
   fi
 
-  # main: un rosso dopo un'unione si vede subito.
-  read -r c t e < <(gh run list --workflow ci.yml --branch main --limit 1 --json databaseId,status,conclusion \
-    -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null)
-  if [ "$t" = completed ] && [ "$e" = failure ] && ! grep -qxF "main-$c" "$S/avvisati"; then
+  # main: un rosso dopo un'unione si vede appena la corsa finisce. Ne gira una
+  # alla volta, quindi può provare più unioni: l'avviso le elenca.
+  c=""; e=""; h=""; verde=""
+  read -r c e h verde < <(corsa_main finita)
+  if [ "$e" = failure ] && ! grep -qxF "main-$c" "$S/avvisati"; then
     rossi=""; issues=""; tutti_inst=1
     while IFS=$'\t' read -r job nome <&4; do
       e=$(errori_job "$job" 8)
@@ -392,10 +396,18 @@ giro() {
     if [ $tutti_inst = 1 ]; then
       segna "main-$c"; ricorre "$issues"
       a=$(gh api "repos/{owner}/{repo}/actions/runs/$c" -q .run_attempt 2>/dev/null)
-      if [ "${a:-9}" -lt 2 ] && [ $prova = 0 ] && gh run rerun "$c" --failed > /dev/null 2>&1; then
+      if corsa_main_dopo; then
+        fatto "main rosso solo per test instabili noti ($issues), corsa $c: li rifà la corsa già partita o in attesa"
+      elif [ "${a:-9}" -lt 2 ] && [ $prova = 0 ] && gh run rerun "$c" --failed > /dev/null 2>&1; then
         fatto "main rosso solo per test instabili noti ($issues): rilanciata la corsa $c"
       else fatto "main rosso solo per test instabili noti ($issues), corsa $c"; fi
-    else avviso "main-$c" "main rosso (corsa $c):"$'\n'"${rossi%$'\n'}"; fi
+    else
+      unite=""
+      [ -n "$verde" ] && unite=$(git log --first-parent --format=%s "$verde..$h" 2>/dev/null |
+        sed -nE 's/^Merge pull request #([0-9]+) from [^/]+\/(.*)/#\1 (\2)/p' | paste -sd' ')
+      unite=${unite:+", unite dopo l'ultima corsa verde: $unite"}
+      avviso "main-$c" "main rosso (corsa $c)$unite:"$'\n'"${rossi%$'\n'}"
+    fi
   fi
 
   # Disco: la cartella dei log si svuota da sola di foto e log vecchi.
@@ -455,6 +467,7 @@ fine=$(( $(date +%s) + ${FUB_CUSTODE_MAX:-28800} ))
 primo=0
 while [ "$(date +%s)" -lt "$fine" ]; do
   giro
+  m=$(custode_fermato) && { echo "custode spento apposta: $m"; rapporto; exit 0; }
   if [ ${#avvisi[@]} -gt 0 ]; then
     [ $primo = 0 ] && primo=$(date +%s)
     [ $(( $(date +%s) - primo )) -ge "${FUB_CUSTODE_RACCOLTA:-600}" ] && { rapporto; exit 0; }

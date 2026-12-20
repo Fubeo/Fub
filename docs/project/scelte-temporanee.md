@@ -15,6 +15,8 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
 - **Il telefono in pausa nella CI:** `mobile.yml` (l'APK Android e
   l'emulatore) gira soltanto a mano e non salva cache, perché l'interfaccia
   del telefono fatta finora non piace al manutentore, che la rifarà da capo.
+  Per lo stesso motivo il banco visivo non ne tiene foto (`photoLights` in
+  `bench/scene/foto.mjs`; il contrasto e la tastiera la guardano ancora).
   Le sue due cache occupavano 3,6 dei 10 GB del repository. Si torna indietro
   come dice la testa di `mobile.yml`. Dal 2026-12-18.
 - **macOS e iOS in pausa:** nessuna PR li aspetta; una corsa alla settimana
@@ -22,3 +24,6 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   0245](../decisions/0245-macos-e-ios-in-pausa.md). Dal 2026-11-16.
 - **Lavoro in squadra sospeso:** niente orchestratore, coder o progettista;
   una sessione sola porta il lavoro con `/fub-coder`. Dal 2026-12-17.
+- **Lavoro nuovo fermo:** le PR aperte e la coda di [TODO.md](../TODO.md)
+  aspettano che il manutentore dica di riprendere; intanto entra soltanto ciò
+  che chiede. Dal 2026-12-19.

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DisplayInk } from "../engine/display";
 import { createFakeCanvas, fakePath } from "./fake-canvas";
-import { createInkPainter, inkOutline, inkPenOf } from "./ink";
+import { createInkPainter, inkOutline, inkPenOf, NIGHT_HIGHLIGHT } from "./ink";
+import { adapter } from "../../../theme/adapt";
 
 const stroke = (over: Partial<DisplayInk> = {}): DisplayInk => ({
   k: "i",
@@ -40,6 +41,22 @@ describe("l'inchiostro delle pagine (T19)", () => {
       'globalCompositeOperation="multiply"',
       "fill(path)",
       'globalCompositeOperation="source-over"',
+    ]);
+  });
+
+  it("di notte la penna si schiarisce; l'evidenziatore resta del suo colore, un velo più leggero sopra la carta", () => {
+    const night = adapter({ bg: "#1c211e", ink: "#e6ebe7" });
+    const canvas = createFakeCanvas();
+    const ink = createInkPainter({ path: fakePath });
+    ink.paint(canvas.ctx, stroke(), night);
+    ink.paint(canvas.ctx, stroke({ a: 0.42, c: "#ffe066" }), night);
+    expect(canvas.calls).toEqual([
+      "globalAlpha=1",
+      `fillStyle=${JSON.stringify(night.color("#1f4e9a", "large"))}`,
+      "fill(path)",
+      `globalAlpha=${Math.round(0.42 * NIGHT_HIGHLIGHT * 1000) / 1000}`,
+      'fillStyle="#ffe066"',
+      "fill(path)",
     ]);
   });
 
