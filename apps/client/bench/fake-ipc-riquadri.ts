@@ -15,9 +15,10 @@ import { params } from "./fake-ipc-casi";
 export const SIDE_ANSWER = WORKBOOK === "1" && params.get("riquadri") === "si";
 const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments", "fub.bookFacts"]);
 /// Con il vassoio (`?foglio=vassoio`) il finto dà anche l'elenco delle
-/// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`).
+/// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`) e le celle della sua
+/// riga Trova (`vassoio/trova.ts`).
 const TRAY_ANSWER = WORKBOOK === "1" && params.get("foglio") === "vassoio";
-const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions"]);
+const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions", "edit.find"]);
 
 /// Poche funzioni scritte a mano, come le dà `formulas.functions`.
 const FUNCTIONS = [
@@ -128,6 +129,14 @@ function answer(request: GridCommandRequest): unknown {
     case "formulas.functions": {
       const category = (JSON.parse(request.command.params || "{}") as { category?: string }).category;
       return category ? FUNCTIONS.filter((each) => each.category === category) : FUNCTIONS;
+    }
+    case "edit.find": {
+      const { what = "" } = JSON.parse(request.command.params || "{}") as { what?: string };
+      const word = what.toLowerCase();
+      const found = [...CELLS].filter(([, cell]) => cell.display.toLowerCase().includes(word));
+      const places = found.map(([key]) => key.split(":").map(Number) as [number, number]);
+      places.sort(([r1, c1], [r2, c2]) => r1 - r2 || c1 - c2);
+      return { results: places.map(([r, c]) => ({ cell: a1(r, c) })) };
     }
     case SHEET_TABS:
       return { sheets: BENCH_SESSION.sheets.map((s) => ({ id: s.id, color: TAB_COLORS[s.id] ?? null })) };

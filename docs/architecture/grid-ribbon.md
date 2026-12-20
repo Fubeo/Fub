@@ -102,8 +102,7 @@ e i comandi che ciascuna dà sono quelli di
 prova contro il catalogo servito e quello del vassoio contro le voci. Il
 vassoio ha la stessa forma di `GridRibbon` e riusa la tavolozza, le finestre
 e i menu del nastro; tace dove tace il nastro (Visualizzazione, cartella che
-non serve i comandi), e il pennello copia i formati soltanto dentro lo stesso
-foglio. Senza la bandiera la cartella apre con la barra di sempre.
+non serve i comandi). Senza la bandiera la cartella apre con la barra di sempre.
 
 Il menu del tasto destro col vassoio (`vassoio/menu.ts`) ha le voci pensate
 per una cella, una riga e una colonna, e dice quante righe o colonne tocca la
@@ -124,13 +123,25 @@ riquadro si chiude, perché parla della cella di prima. Mentre si scrive una
 cella le funzioni e i simboli non prendono il fuoco ed entrano nel testo
 dell'editor (`writeFormula`), e il commento non si apre.
 
+Il pennello, la riga Trova e lo zoom sono del motore della griglia, il vassoio
+li accende. Il pennello (`engine-pennello.ts`) prende il formato della cella
+scelta e lo posa sulla prossima selezione fatta col puntatore, anche in un altro foglio della
+cartella; Esc lo spegne. Ctrl F apre la riga Trova del kit
+(`vassoio/trova.ts`) sotto la barra della formula, Ctrl H la apre con
+Sostituisci: le celle le trova `edit.find` una volta a parola, e andare avanti
+muove solo la selezione. La finestra intera, con più scelte, resta nella
+tavolozza e in «Comandi». Lo zoom (`engine-zoom.ts`, `vassoio/zoom.ts`) si
+vede mentre il cursore si trascina e si scrive nella cartella al rilascio, con
+un comando solo; in sola lettura resta quello del file.
+
 ## Dove si trova
 
 - `apps/client/src/editors/grid/ribbon/` (`ribbon.ts`, `tabs.ts`, `tabs/`,
   `context.ts`, `palette.ts`, `strings.ts`), `editors/grid/menu-comandi.ts`,
   `editors/grid/menu.ts`; il vassoio in `editors/grid/vassoio/`
-  (`vassoio.ts`, `sezioni.ts`, `menu.ts`, `mini.ts`, `pop-*.ts`, `strings.ts`,
-  `flag.ts`), la lettura dello
+  (`vassoio.ts`, `sezioni.ts`, `menu.ts`, `mini.ts`, `pop-*.ts`, `trova.ts`,
+  `zoom.ts`, `strings.ts`, `flag.ts`), il pennello e lo zoom in
+  `editors/grid/engine-pennello.ts` e `engine-zoom.ts`, la lettura dello
   stato comune in `editors/grid/vista.ts`
 - `apps/client/src/kit/ribbon/` (`ribbon-motion.ts`); la pelle in
   `theme/scrittoio/structure.css` e `skin/kit.css`

@@ -73,6 +73,8 @@ export const UFFICIO: PartAnatomy = {
         "of-f",
         "of-fr",
         "of-fr2",
+        "gb",
+        "gsep",
         "of-fv",
         "of-btn",
         "of-btn-pri",
