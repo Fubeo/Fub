@@ -151,6 +151,17 @@
 .grid-comment-mark {
   border-color: transparent var(--grid-amber, var(--amber)) transparent transparent;
 }
+/* Il pulsante del filtro di una colonna (`xlPaintFilter`): la punta in giù
+   del colore tenue; con la colonna filtrata pieno dell'accento, coi segni
+   del colore del foglio. */
+.grid-filter-button {
+  background: transparent;
+  color: var(--muted);
+}
+.grid-filter-button[data-on] {
+  background: var(--accent);
+  color: var(--sheet);
+}
 /* Un thread risolto si spegne, come in Excel. */
 .grid-comment-mark.threaded.resolved {
   border-color: transparent var(--muted) transparent transparent;

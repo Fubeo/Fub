@@ -508,7 +508,8 @@ export const paintMethods = {
     const workbookCell = this._workbookCell(position);
     const bytes = workbookCell?.bytes;
     const style = workbookCell?.style;
-    const reach = !merge && bytes && spills(style, bytes) ? this._spillReach(position, horizontalOf(style, bytes.value)) : 0;
+    const filter = this._filterButton(position);
+    const reach = !merge && !filter && bytes && spills(style, bytes) ? this._spillReach(position, horizontalOf(style, bytes.value)) : 0;
     // Un'unione prende i bordi di destra e di sotto dalle celle che stanno lì.
     const edges = merge
       ? `${this._refId(this._workbookCell({ row, column: lastColumn })?.style)}:${this._refId(this._workbookCell({ row: lastRow, column })?.style)}`
@@ -527,6 +528,7 @@ export const paintMethods = {
       this._refId(style),
       edges,
       reach,
+      filter,
       this._refId(this._paper),
       this._cellEpoch,
     ].join("|");
@@ -823,7 +825,9 @@ export const paintMethods = {
     // prima che ha un valore.
     if (style?.shrink) element.dataset.shrink = "true";
     let measure = Boolean(style?.shrink) || bytes?.value.kind === "number";
-    if (!merge && bytes && spills(style, bytes)) {
+    const filter = this._filterButton(position);
+    if (filter) this._appendFilterButton(element, position, filter, workbookCell?.cell.input ?? "");
+    if (!merge && !filter && bytes && spills(style, bytes)) {
       const reach = this._spillReach(position, horizontalOf(style, bytes.value));
       if (reach > 0) {
         const align = horizontalOf(style, bytes.value);

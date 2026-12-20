@@ -157,6 +157,9 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       return reasons.every((reason) => reason !== null) ? reasons[0]! : false;
     };
 
+  /** Il filtro c'è: quello di una tabella del file o quello del foglio. */
+  const filterOn = (view: RibbonView): boolean => view.table?.filter_button === true || engine.filtering?.() === true;
+
   const give = (id: string, params: Params = {}): void => {
     if (!ctx.life.closed) ctx.give(id, JSON.stringify(params));
   };
@@ -516,7 +519,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
         menuItems([
           { label: t("sort.az"), id: "data.sortAscending" },
           { label: t("sort.za"), id: "data.sortDescending" },
-          { label: t("filter"), id: "data.filter", hint: keyOf("Ctrl Maiusc L"), choice: "checkbox", checked: view.table?.filter_button === true, separator: true },
+          { label: t("filter"), id: "data.filter", hint: keyOf("Ctrl Maiusc L"), choice: "checkbox", checked: filterOn(view), separator: true },
           { label: t("filter.clear"), id: "data.clearFilter" },
         ]),
     },
@@ -595,10 +598,19 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
     command({ id: "d-az", name: t("sort.az"), icon: "sort-az", pri: 8 }, "data.sortAscending"),
     command({ id: "d-za", name: t("sort.za"), icon: "sort-za", pri: 8 }, "data.sortDescending"),
     "|",
-    command(
-      { id: "d-filter", name: t("filter"), key: keyOf("Ctrl Maiusc L"), text: t("filter"), icon: "filter", pri: 9, on: (view) => view.table?.filter_button === true },
-      "data.filter",
-    ),
+    // «Filtro» accende il filtro se manca; se c'è e la cella attiva gli sta
+    // dentro apre il riquadro della sua colonna; fuori lo spegne, come
+    // `xlFilterToggle` del simulatore (e Ctrl Maiusc L, sempre `data.filter`).
+    {
+      ...command(
+        { id: "d-filter", name: t("filter"), key: keyOf("Ctrl Maiusc L"), text: t("filter"), icon: "filter", pri: 9, on: filterOn },
+        "data.filter",
+      ),
+      run: () => {
+        if (ctx.life.closed) return;
+        if (!filterOn(ctx.view()) || !engine.openActiveFilter?.()) give("data.filter");
+      },
+    },
     command({ id: "d-clear", name: t("filter.clear"), text: t("filter.clear"), icon: "filter-off", pri: 6 }, "data.clearFilter"),
     "|",
     dialog({ id: "d-dup", name: t("d-dup"), icon: "dedupe", text: t("d-dup"), pri: 5 }, "data.removeDuplicates"),
