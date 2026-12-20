@@ -82,6 +82,12 @@ Pitfalls:
   `aria-labelledby` pointing at a label that may scroll away. A part styled for
   a dark overlay scopes its colours under the overlay's class, because the
   catalog scene renders it alone.
+- **Which scenes run.** A PR's CI looks only at the areas it touches
+  (`bench/aree.mjs`), and not every scene has a photo in both lights
+  (`bench/scene/foto.mjs`): a new scene needs its row in the first when its
+  name doesn't already carry the area, and a place in `DUE_LUCI` only when it
+  is an area's main screen. `-- --aree=foglio` runs any browser bench on one
+  area.
 - **Visual baselines.** Never rewrite `bench/baseline/` locally. Take the
   images from the runner's `banco-visivo` artifact after the push. How much a
   local `bench:verify` diff can be trusted depends on the machine (see
