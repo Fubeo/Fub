@@ -22,6 +22,7 @@ const INITIAL: DxStateValue = {
   zoom: 1,
   ink: "light",
   selectedObject: null,
+  broken: false,
 };
 
 function deps(dev = true): PartContextDeps {

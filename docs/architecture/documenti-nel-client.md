@@ -195,6 +195,22 @@ lavagne resta quello di prima.
   le offerte alla shell (menu, banda, pannelli, zone di F6). Smontata, la
   superficie chiude parti e tele e restituisce il prestito: il motore resta
   finché un altro riquadro mostra lo stesso documento.
+- **Il vassoio** (parte `bar`, T27) è la barra a sezioni del kit
+  (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
+  grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
+  allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
+  interruzione di pagina, sommario, numero di pagina) e Revisione
+  («Registra», commento). Lo stato delle voci viene dal motore
+  (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
+  annulla e ripeti, «Registra», i comandi spenti), riletto al fotogramma dopo
+  un cambio di selezione, di stato del riquadro o un comando; una risposta
+  vecchia non copre una nuova, e col file rotto non si chiede niente. Un
+  valore misto si mostra vuoto. In sola lettura, col file rotto o prima
+  dell'apertura le voci sono spente; in Lettura il vassoio lo dice al posto
+  dei comandi. La parte offre alla shell le stesse azioni con gli id
+  dell'editor ricco (`markdown.bold`, `rich.align.center`…, `bar/commands.ts`),
+  le scorciatoie col fuoco nel documento (anche Ctrl+Alt+F e Ctrl+Alt+D per
+  le note), la zona di F6 e «Registra» nella banda di stato.
 - **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`): il cursore e la scelta sono riquadri in punti
   sopra la carta; il fuoco sta in un campo nascosto vuoto che traduce tasti
   e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in

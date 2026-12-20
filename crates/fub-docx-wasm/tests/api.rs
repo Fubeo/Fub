@@ -496,3 +496,72 @@ fn the_images_a_list_names_come_with_their_bytes() {
     docs.close(h).unwrap();
     assert_eq!(docs.media(h, &keys[0]).unwrap_err().code, "handle");
 }
+
+fn state(docs: &mut Docs, handle: u32, request: Value) -> Result<Value, Failure> {
+    docs.state(handle, request.to_string().as_bytes())
+        .map(|t| parse(&t))
+}
+
+/// Lo stato per il vassoio segue i comandi: la cronologia, il grassetto
+/// della selezione del riquadro, «Registra», il paragrafo; un id fuori
+/// dall'elenco del ponte è spento; troppi id e un handle chiuso sono
+/// errori tipizzati.
+#[test]
+fn the_state_for_the_tray_follows_the_commands() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    let ids = json!(["edit.undo", "format.bold", "shell.formatDisk"]);
+    let first = state(&mut docs, h, json!({"ids": ids})).unwrap();
+    assert_eq!(first["undo"], false);
+    assert_eq!(first["redo"], false);
+    assert_eq!(first["track"], false);
+    assert_eq!(first["revision"], "0");
+    assert!(first["para"]["align"].is_string(), "{first}");
+    let off = first["disabled"].as_array().unwrap();
+    assert!(off.contains(&json!("shell.formatDisk")), "{first}");
+    assert!(
+        off.contains(&json!("edit.undo")),
+        "niente da annullare: {first}"
+    );
+    assert!(!off.contains(&json!("format.bold")), "{first}");
+
+    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "text.insert", "params": {"text": "Ciao "}}),
+    )
+    .unwrap();
+    let at = |off: u32| json!({"story": "body", "path": [0], "off": off});
+    let word = json!({"anchor": at(0), "focus": at(4)});
+    // Il primo paragrafo è un titolo: il suo stile può già essere in
+    // grassetto, e il comando lo scambia.
+    let before = state(&mut docs, h, json!({"sel": word, "ids": []})).unwrap();
+    let bold = before["format"]["bold"].as_bool().unwrap();
+    cmd(&mut docs, h, json!({"id": "format.bold", "sel": word})).unwrap();
+    cmd(&mut docs, h, json!({"id": "review.trackChanges"})).unwrap();
+    let after = state(&mut docs, h, json!({"sel": word, "ids": ids})).unwrap();
+    assert_eq!(after["format"]["bold"], !bold, "{after}");
+    assert_eq!(after["selection"], true);
+    assert_eq!(after["undo"], true);
+    assert_eq!(after["track"], true);
+    assert_ne!(after["revision"], "0");
+    assert!(!after["disabled"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("edit.undo")));
+
+    let many: Vec<String> = (0..=fub_docx_wasm::state::MAX_STATE_IDS)
+        .map(|i| format!("x.{i}"))
+        .collect();
+    let limit = state(&mut docs, h, json!({"ids": many})).unwrap_err();
+    assert_eq!(limit.code, "limit");
+    let unknown = state(&mut docs, h, json!({"ids": [], "extra": 1})).unwrap_err();
+    assert_eq!(unknown.code, "request");
+    docs.close(h).unwrap();
+    assert_eq!(
+        state(&mut docs, h, json!({"ids": []})).unwrap_err().code,
+        "handle"
+    );
+}
