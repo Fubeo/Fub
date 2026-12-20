@@ -296,7 +296,10 @@ fn errors_are_typed_and_never_panic() {
         "params"
     );
     assert_eq!(docs.display(h, 9999).unwrap_err().code, "page");
-    assert_eq!(docs.hit(h, 0, f32::NAN, 1.0).unwrap_err().code, "page");
+    assert_eq!(
+        docs.hit(h, 0, f32::NAN, 1.0, false).unwrap_err().code,
+        "page"
+    );
     assert_eq!(
         docs.open(&corpus("ostile-troncato.docx"), b"")
             .unwrap_err()
@@ -371,7 +374,7 @@ fn the_bridge_remembers_only_a_few_pages() {
     assert!(size["w"].as_f64().unwrap() > 0.0 && size["h"].as_f64().unwrap() > 0.0);
     let fonts = parse(&docs.fonts_needed(h).unwrap());
     assert!(fonts["fonts"].is_array());
-    let hit = parse(&docs.hit(h, 0, 100.0, 100.0).unwrap());
+    let hit = parse(&docs.hit(h, 0, 100.0, 100.0, false).unwrap());
     assert!(hit.get("pos").is_some());
 }
 
@@ -703,5 +706,140 @@ fn the_state_for_the_tray_follows_the_commands() {
     assert_eq!(
         state(&mut docs, h, json!({"ids": []})).unwrap_err().code,
         "handle"
+    );
+}
+
+#[test]
+fn the_header_is_measured_hit_and_drawn_apart() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let size = parse(&docs.page_size(h, 0).unwrap());
+    let story = size["header"]["story"]
+        .as_u64()
+        .expect("ha un'intestazione");
+    let y0 = size["header"]["y"][0].as_f64().unwrap();
+    let y1 = size["header"]["y"][1].as_f64().unwrap();
+    let body = size["body"][0].as_f64().unwrap();
+    assert!(0.0 < y0 && y0 < y1 && y1 <= body + 0.5, "{size}");
+    assert!(size["margins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|m| m.as_f64().unwrap() > 0.0));
+
+    // Nel corpo, di serie; nella sua storia quando il riquadro è lì.
+    let y = ((y0 + y1) / 2.0) as f32;
+    let body_hit = parse(&docs.hit(h, 0, 100.0, y, false).unwrap());
+    assert_eq!(body_hit["pos"]["story"], "body");
+    let hit = parse(&docs.hit(h, 0, 100.0, y, true).unwrap());
+    assert_eq!(hit["pos"]["story"], json!({ "part": story }));
+    // Un trascinamento che scende nel corpo resta nell'intestazione.
+    let drag = parse(&docs.hit(h, 0, 100.0, body as f32 + 10.0, true).unwrap());
+    assert_eq!(drag["pos"]["story"], json!({ "part": story }));
+
+    let page = parse(&docs.display(h, 0).unwrap());
+    let hf = page["hf"].as_u64().unwrap() as usize;
+    let items = page["d"].as_array().unwrap();
+    assert!(hf > 0 && hf < items.len());
+    let mut glyphs = Vec::new();
+    glyph_items(&json!(items[..hf].to_vec()), &mut glyphs);
+    assert!(!glyphs.is_empty());
+    assert!(
+        glyphs.iter().all(|g| g["a"] == 1.0),
+        "lo sbiadisce il riquadro"
+    );
+}
+
+#[test]
+fn writing_in_the_header_and_back_to_the_body() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let at = json!({"story": "body", "path": [0], "off": 1});
+    let sel = json!({"anchor": at, "focus": at});
+    let here = cmd(
+        &mut docs,
+        h,
+        json!({"id": "caret.set", "params": {"pos": at}, "sel": sel}),
+    );
+    let here = here.unwrap()["sel"].clone();
+    let inside = cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.editHeader", "params": {"page": 0}, "sel": here}),
+    )
+    .unwrap();
+    assert_ne!(inside["sel"]["focus"]["story"], "body");
+    assert_eq!(inside["caret"]["page"], 0);
+    assert_eq!(inside["revision"], "0", "entrare non cambia il documento");
+    let wrote = cmd(
+        &mut docs,
+        h,
+        json!({"id": "text.insert", "params": {"text": "Bozza "}, "sel": inside["sel"], "page": 0}),
+    )
+    .unwrap();
+    assert_eq!(wrote["geometry"], inside["geometry"], "una riga sola");
+    let back = cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.closeHeader", "sel": wrote["sel"], "page": 0}),
+    )
+    .unwrap();
+    assert_eq!(back["sel"], here, "il cursore torna dov'era");
+}
+
+#[test]
+fn an_empty_header_is_made_only_if_something_is_written() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let size = parse(&docs.page_size(h, 0).unwrap());
+    assert!(size["footer"]["story"].is_null(), "{size}");
+    let y = size["footer"]["y"][0].as_f64().unwrap() as f32 + 1.0;
+    let nothing = parse(&docs.hit(h, 0, 100.0, y, true).unwrap());
+    assert!(nothing["pos"].is_null());
+    let before = docs.package(h).unwrap();
+    let made = cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.editFooter", "params": {"page": 0}}),
+    );
+    let made = made.unwrap();
+    assert_ne!(made["sel"]["focus"]["story"], "body");
+    assert!(made["caret"]["top"].as_f64().unwrap() > 750.0, "{made}");
+    assert!(parse(&docs.page_size(h, 0).unwrap())["footer"]["story"].is_u64());
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.closeHeader", "sel": made["sel"]}),
+    )
+    .unwrap();
+    assert!(parse(&docs.page_size(h, 0).unwrap())["footer"]["story"].is_null());
+    assert_eq!(body_text(&docs.package(h).unwrap()), body_text(&before));
+}
+
+#[test]
+fn new_margins_change_the_geometry_even_with_the_same_pages() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let typed = cmd(
+        &mut docs,
+        h,
+        json!({"id": "text.insert", "params": {"text": "a"}}),
+    )
+    .unwrap();
+    let wider = cmd(
+        &mut docs,
+        h,
+        json!({"id": "layout.margins", "params": {"left": 50.0}}),
+    )
+    .unwrap();
+    assert_ne!(typed["geometry"], wider["geometry"]);
+    let size = parse(&docs.page_size(h, 0).unwrap());
+    assert!(
+        (size["margins"][3].as_f64().unwrap() - 50.0).abs() < 0.1,
+        "{size}"
     );
 }

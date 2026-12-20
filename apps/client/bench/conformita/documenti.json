@@ -1,8 +1,8 @@
 {
-  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit 2501ceb6a18146465fdb805418712a7739fc3018.",
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs documenti` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-office al commit c41064a4b9d077f7608b517603201b42e4597921.",
   "prototipo": "documenti",
   "ramo": "piano/cornice-office",
-  "commit": "2501ceb6a18146465fdb805418712a7739fc3018",
+  "commit": "c41064a4b9d077f7608b517603201b42e4597921",
   "file": "PLAN-ui/fub-simulatore.html",
   "sha256": "d2030c3255ff8ba6f41a7058fbf92c499e4f435f9244479c3736f91441cf34c1",
   "traduzioni": {
@@ -3280,6 +3280,86 @@
           "display": "flex",
           "align-items": "normal",
           "justify-content": "center"
+        },
+        "fub": {}
+      }
+    },
+    "stati.testa": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .dx-hf[data-k=\"hdr\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "box-shadow": "rgb(0, 110, 70) 0px 0px 0px 1px inset",
+          "background-color": "color(srgb 0 0.431373 0.27451 / 0.04)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .dx-hf[data-k=\"hdr\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "border-top-left-radius": "3px",
+          "border-top-right-radius": "3px",
+          "border-bottom-right-radius": "3px",
+          "border-bottom-left-radius": "3px",
+          "box-shadow": "rgb(83, 196, 142) 0px 0px 0px 1px inset",
+          "background-color": "color(srgb 0.32549 0.768627 0.556863 / 0.04)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "stati.testa-nome": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .dx-hf[data-k=\"hdr\"] > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "left": "6px",
+          "padding-top": "0px",
+          "padding-right": "7px",
+          "padding-bottom": "0px",
+          "padding-left": "7px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(0, 110, 70)",
+          "background-image": "none",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "18px",
+          "letter-spacing": "normal",
+          "color": "rgb(249, 253, 251)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .dx-hf[data-k=\"hdr\"] > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "left": "6px",
+          "padding-top": "0px",
+          "padding-right": "7px",
+          "padding-bottom": "0px",
+          "padding-left": "7px",
+          "border-top-left-radius": "5px",
+          "border-top-right-radius": "5px",
+          "border-bottom-right-radius": "5px",
+          "border-bottom-left-radius": "5px",
+          "background-color": "rgb(83, 196, 142)",
+          "background-image": "none",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "11px",
+          "font-weight": "600",
+          "line-height": "18px",
+          "letter-spacing": "normal",
+          "color": "rgb(2, 17, 9)"
         },
         "fub": {}
       }

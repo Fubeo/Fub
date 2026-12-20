@@ -65,8 +65,9 @@ git -C "$FUB_REPO" worktree list --porcelain |
 [ -s "$FUB_STATO/pulizia-da-decidere" ] &&
   echo "($(wc -l < "$FUB_STATO/pulizia-da-decidere") worktree o rami fermi con commit che main non ha: $FUB_STATO/pulizia-da-decidere)"
 if [ -n "${FUB_CLUSTER:-}" ] && [ $breve = 0 ]; then
-  echo "--- cluster"
-  timeout 20 ssh -o ConnectTimeout=8 "$FUB_CLUSTER" 'flock -n /tmp/fub-strumenti-cluster.lock true && l=libero || l=occupato
+  if cluster_qui; then echo "--- corsie (local mode: su questa macchina)"; else echo "--- cluster"; fi
+  q=(timeout 20 ssh -o ConnectTimeout=8 "$FUB_CLUSTER"); cluster_qui && q=(timeout 20 bash -c)
+  "${q[@]}" 'flock -n /tmp/fub-strumenti-cluster.lock true && l=libero || l=occupato
     flock -n /tmp/fub-strumenti-leggero.lock true && g=libera || g=occupata
     flock -n /tmp/fub-strumenti-lungo.lock true && u=libera || u=occupata
     echo "corsia pesante $l, leggera $g, lunga $u, processi pesanti: $(pgrep -fc "[v]itest|[c]argo |[r]ustc|[p]laywright|[t]sc -p") disco: $(df -h ~ | awk "NR==2{print \$4}") liberi"' 2>&1 | tail -n 1

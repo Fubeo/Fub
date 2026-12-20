@@ -72,7 +72,11 @@ notifica() { # <macchina> <titolo> <testo>
     else gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
       --method org.freedesktop.Notifications.Notify Fub 0 '' \"\$t\" \"\$x\" '[]' '{\"urgency\": <byte 2>}' 0; fi" > /dev/null 2>&1
 }
-macchine() { echo "${FUB_AVVISA_SU-${FUB_CLUSTER:-} ${FUB_LAPTOP:-}}"; }
+# Nel local mode il cluster è spento: resta il portatile (questa macchina non
+# ha un desktop).
+macchine() {
+  if cluster_qui; then echo "${FUB_AVVISA_SU_LOCALE-${FUB_LAPTOP:-}}"; else echo "${FUB_AVVISA_SU-${FUB_CLUSTER:-} ${FUB_LAPTOP:-}}"; fi
+}
 
 # Un giro. $visto tiene il silenzio già detto: l'ultimo segno, poi le macchine
 # che hanno avuto l'avviso; un segno nuovo lo fa ripartire.

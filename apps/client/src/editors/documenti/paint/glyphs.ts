@@ -72,6 +72,8 @@ export function paintGlyphs(
   state: GlyphState,
   /** Il colore da scrivere: quello del file, o quello della carta scura. */
   color: string = item.c,
+  /** Quanto è forte lo strato in cui sta. */
+  strength = 1,
 ): void {
   if (!(item.z > 0) || item.cl.length === 0) return;
   const font = glyphFont(item, faceName);
@@ -79,7 +81,7 @@ export function paintGlyphs(
     ctx.font = font;
     state.font = font;
   }
-  ctx.globalAlpha = item.a;
+  ctx.globalAlpha = item.a * strength;
   ctx.fillStyle = color;
   const bold = item.sb === true;
   if (bold) {

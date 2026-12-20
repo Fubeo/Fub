@@ -121,9 +121,10 @@ turns off the built-in git instructions and git snapshot
 | `stallo.sh [--avvia \| --stato \| --prova]` | Tells the maintainer that the work has stopped and nobody noticed: a small loop of its own, outside the agent's session (a dead session can warn no one: on 2026-12-18 one died with its ssh connection and the work stood still for six and a half hours). Every 5 minutes it reads the last line written in the repo's Claude Code conversations; after `FUB_STALLO_MIN` (45) minutes of silence with open PRs or free lines of «In coda», outside a pause and unless the guard was stopped on purpose, one desktop notice per silence on the maintainer's machines (a machine that is off gets it when it comes back). While a waiter waits on an empty inbox the limit is four times longer. It starts with the guard and never restarts a session. `--stato` says what it sees now, `--prova` sends a test notice. |
 | `rossi.sh <pr \| main> [lines]` | For each red job (of the PR, or with `main` of the last finished CI run on `main`, skipping the waiting and the replaced ones): GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
 | `rilancia.sh <pr \| main> [--dopo]` | Reruns the failed jobs of a finished run, once (the PR's, or with `main` the last finished CI run on `main`, unless a newer one runs or waits there: it would take its place in the queue): a run already rerun must be understood instead. With `--dopo`, run in background, a run still going is watched (one check a minute) and rerun when it ends, if it has red jobs. |
-| `prova.sh <branch> [--relativi \| vitest files]` | On the cluster's light lane: `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
+| `prova.sh <branch> [--relativi \| vitest files]` | On the light lane (cluster or local mode): `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
 | `cl.sh [--leggero \| --lungo] [--max <min>] [--con <file>]... <name> <script> [lines] [-- <args>]` | Runs a bash, node or Python script on the cluster, leaving nothing there (see «Throwaway files»), in one of three lanes, one job at a time each, within a time limit (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`, and its cargo target in `$FUB_TARGET`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
+| `modo.sh [cluster \| local]` | Where the heavy work runs: the test PC, or this machine within memory limits (see «Two modes»). Alone, the mode and whether local mode is ready. |
 | `aggiorna-pc.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app on the cluster (the maintainer's Debian PC) on `main`: a user systemd timer builds and installs it into `~/.local` when `main` changes, under the same lock as `cl.sh`; no sudo. After each install the reactivity guard runs the real-app tour (`bench/webview/giro.mjs`) and the S1, S2, S6 WebView scenarios, compares them with the median of the last five `main` versions, measures again once when worse, and writes what stays worse (or a tour step lost, a new page error) to `~/.local/opt/fub/allarmi`, which the guard of this machine reads every 20 minutes; `FUB_GUARDIA=0` turns it off. |
 | `aggiorna-laptop.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app of a laptop (`FUB_LAPTOP`, often off) on `main` without building there: a user systemd timer on the laptop (every 15 min, `FUB_LAPTOP_OGNI`, and at once after boot or wake) asks the cluster for the version `aggiorna-pc.sh` built and downloads it as a `zstd --patch-from` delta from its own (about 100 KB; the whole binary, about 60 MB, only the first time or when its base is gone), checks the sha256, installs it like the cluster (`~/.local/opt/fub`, `~/.local/bin/fub`, menu entry and icons) and checks the system libraries with `ldd`. The laptop's key on the cluster is `restrict` with a forced command (`--servi`) that can only serve the version, the binary, the menu entry and the `.deb`; the cluster keeps the laptop's last version out of its pruning. On the laptop, `fub-aggiorna --ora` runs a round and `fub-aggiorna --deb` downloads the current `.deb` to `~/Fub-build`. |
 | `notte.sh --installa` / `--ora` / `--stato` / `--spegni` | The night on `main`, on the cluster: a user systemd timer (02:30, `FUB_NOTTE_ORA`; a PC asleep at that hour does it at the next start), when `main` changed since the last night, takes the heavy lane's lock and runs the frontend timing benches on `main`'s head (large drawings, tree, grid gestures, interaction, graph at 2,000 nodes; under the measuring lock) and the simulator comparison of every area in both lights (`FUB_SIM`, `FUB_SIM_CMP`, `FUB_SIM_AREE`, copied by `--installa` and again by the guard every hour when they change, `--sincronizza`). The numbers go flat into `~/fub-cluster/notte/<commit>/numeri.json` (the large bench: what it judges, the slowest step of each run, the long tasks outside the steps, the opening; the interaction bench: typing and cursor median and 90th percentile, palette, opening and layout times per test; the others: their time and quantile leaves, without samples, limits, environment, the bench's own duration or its self-test) and are compared with the median of the five nights before: a number slower by more than 1.3× and 5 ms on two nights in a row, a new difference from the simulator since the night before, or a bench that does not finish goes to `~/.local/opt/fub/allarmi`, which the guard brings into the inbox; one night alone stays in `notte.log`. Then the long real-app run: the memory scenario R1 of the WebView bench with `FUB_NOTTE_GIRI` rounds (120, about an hour of opening one file per mode and closing all, against the PRs' 15; `0` skips it), on an app built there with `bench-gc` (only `fub-app` changes against `aggiorna-pc.sh`'s build); memory growing more than 2 MiB a round, or the page keeping at least one element more a round with all tabs closed, goes to the alarms the night it starts. Then the CI's random reds of the last week (`telemetria.sh da-riprodurre`: the red tests of jobs that passed alone, of a kind the night can redo: photo, a11y, motion, Vitest, large bench; not yet redone after their last fall; copied by `--sincronizza`) run twenty times on `main`'s head (the large bench five, whole as CI runs it: with `--elements` it measures and does not judge), pinned to four cores like GitHub's runner with four busy loops on the same cores; a run is red when `telemetria.py prove-rosse`, the reader of the CI logs, finds the same test in its log (the loop is `.github/scripts/ripeti-rossi.sh`, shared with the workflow below). When the list changes, `--sincronizza` also dispatches `rossi-a-caso.yml`, which redoes the same tests twenty times on GitHub's `ubuntu-24.04` runner, where they were born and where the cluster often cannot make them fall again: one job per test, red when the test falls again, the table in the run summary. Reproduced, or red every time, goes to the alarms with the red runs' logs. Last thirty nights kept. `FUB_NOTTE=0` keeps it off at install. |
@@ -281,6 +282,46 @@ then `FUB_CLUSTER_CLONE_LEGGERO='~/fub-cluster/Fub-leggero'` and
 `FUB_CLUSTER_CLONE_LUNGO='~/fub-cluster/Fub-lungo'` in the machine config.
 Without them the light jobs go to the heavy lane, and the long ones too,
 with the long lane's time limit.
+
+## Two modes: cluster and local
+
+`modo.sh` (`fub modo [cluster | local]`) says where the heavy work runs; the
+maintainer picks it by what is on hand at the moment. The mode lives in
+`$FUB_STATO/modo` (no file: `cluster`), and every tool reads it when it
+starts; the guard and the stall warning read it on every round
+(`cluster_qui` in `comune.sh`), so a switch needs no restart.
+
+- **cluster**: the lanes, the `main` build and the night on the faster test
+  PC (`FUB_CLUSTER`), reached over ssh. What this README says elsewhere.
+- **local** (local mode): the same lanes, with the same locks and limits,
+  on this machine. `comune.sh` reads `fub-strumenti-local.conf` (next to the
+  machine config) over the base values and sets `FUB_CLUSTER=local`; the
+  helpers `sul_cluster`, `al_cluster` and `dal_cluster` then run `bash` and
+  `cp` here instead of `ssh` and `scp`, so the scripts carry no two
+  transports. The clones are local (`~/fub-cluster/...`), the cargo target
+  of the heavy lane apart from the worktrees' one (two trees sharing it
+  overwrite each other's artifacts), `FUB_CLUSTER_TMP` keeps the lanes'
+  temporary files off a `/tmp` tmpfs that would take RAM.
+
+  A machine that also hosts the agent session and the preview has less room
+  than a dedicated PC: each lane runs inside a systemd user scope with the
+  limits of `FUB_LIMITI_PESANTE` / `FUB_LIMITI_LEGGERA` / `FUB_LIMITI_LUNGA`
+  (`MemoryHigh`, `MemoryMax`, `CPUWeight`, ...), so a heavy build is slowed
+  and, at worst, killed alone, never the session; the scope is stopped at
+  the end of the job, taking any leftover process with it. The job's line
+  gives its memory peak, a kill by the memory limit is named, and the
+  telemetry records both (`memoria`, `oom`). `FUB_VITEST_WORKERS` bounds
+  Vitest in `prova.sh`. The timers of `aggiorna-pc.sh` and `notte.sh` carry
+  the heavy limits too; `aggiorna-pc.sh` here never links `~/.local/bin/fub`
+  (it is the tools' command), and the laptop downloads from this machine
+  (`FUB_CLUSTER_INDIRIZZO`).
+
+`fub modo local` checks that systemd user scopes work, clones what is
+missing, installs the two timers here and repoints the laptop (when it is
+off, `fub modo` reminds to rerun `fub aggiorna-laptop --installa`); on any
+failure the mode stays as it was. `fub modo cluster` turns the local timers
+off and repoints the laptop. Without lingering (`loginctl enable-linger`),
+user timers stop when the last session closes: `fub modo` says so.
 
 ## Telemetry
 
