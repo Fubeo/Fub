@@ -65,7 +65,14 @@ function blank(text: string): boolean {
 }
 
 /** Scrive una voce di lettere: un `fillText` per gruppo, nell'ordine. */
-export function paintGlyphs(ctx: CanvasRenderingContext2D, item: DisplayGlyphs, faceName: FaceName, state: GlyphState): void {
+export function paintGlyphs(
+  ctx: CanvasRenderingContext2D,
+  item: DisplayGlyphs,
+  faceName: FaceName,
+  state: GlyphState,
+  /** Il colore da scrivere: quello del file, o quello della carta scura. */
+  color: string = item.c,
+): void {
   if (!(item.z > 0) || item.cl.length === 0) return;
   const font = glyphFont(item, faceName);
   if (state.font !== font) {
@@ -73,10 +80,10 @@ export function paintGlyphs(ctx: CanvasRenderingContext2D, item: DisplayGlyphs, 
     state.font = font;
   }
   ctx.globalAlpha = item.a;
-  ctx.fillStyle = item.c;
+  ctx.fillStyle = color;
   const bold = item.sb === true;
   if (bold) {
-    ctx.strokeStyle = item.c;
+    ctx.strokeStyle = color;
     ctx.lineWidth = item.z * SYNTH_BOLD_STROKE;
     ctx.lineJoin = "round";
   }

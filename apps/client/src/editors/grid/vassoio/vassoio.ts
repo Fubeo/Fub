@@ -4,15 +4,18 @@
 // accesa (`flag.ts`, scelta in `core/grid-mount.ts`).
 //
 // Ha la forma del nastro (`GridRibbon`), così chi monta il foglio e il menu
-// della griglia (`GridMenuHost.ribbon()`) lo usano senza cambiare tipo: qui
-// il menu contestuale è vuoto e la mini barra non c'è (li porta T38).
+// della griglia (`GridMenuHost.ribbon()`) lo usano senza cambiare tipo: le
+// voci del tasto destro stanno in `menu.ts`, la mini-barra sopra di loro in
+// `mini.ts`.
 import { createOfficeBar, type OfficeBarController } from "../../../kit/office-bar";
 import { openLifetime } from "../../../ui/lifetime";
 import { mountGridPalette } from "../palette/commands";
 import type { GridRibbon, RibbonEngine } from "../ribbon/ribbon";
 import type { RibbonView } from "../ribbon/tabs/base";
 import { readView } from "../vista";
-import { traySpec } from "./sezioni";
+import { trayContextMenu } from "./menu";
+import { mountTrayMini } from "./mini";
+import { traySpec, type TrayContext } from "./sezioni";
 import { createGridFind, type FindEngine } from "./trova";
 
 /** Il vassoio: la stessa forma del nastro, per chi monta il foglio. */
@@ -61,19 +64,15 @@ export function mountTray(engine: RibbonEngine): GridTray {
     if (!hide) bar.sync();
   };
 
-  bar = createOfficeBar(
-    {
-      ...traySpec({
-        engine,
-        life,
-        view: () => readView(engine),
-        refresh,
-        give: (id, params) => palette.give(id, params),
-        ...(find ? { find: (replace: boolean) => find.open(replace) } : {}),
-      }),
-      lifetime: life,
-    },
-  );
+  const ctx: TrayContext = {
+    engine,
+    life,
+    view: () => readView(engine),
+    refresh,
+    give: (id, params) => palette.give(id, params),
+    ...(find ? { find: (replace: boolean) => find.open(replace) } : {}),
+  };
+  bar = createOfficeBar({ ...traySpec(ctx), lifetime: life });
   bar.el.classList.add("grid-tray");
   host.append(bar.el);
   life.add(() => bar?.el.remove());
@@ -109,8 +108,8 @@ export function mountTray(engine: RibbonEngine): GridTray {
     element: bar.el,
     refresh,
     schedule,
-    contextMenu: () => [],
-    mountMini: () => () => {},
+    contextMenu: (target) => (quiet() ? [] : trayContextMenu(ctx, target)),
+    mountMini: (host) => (quiet() ? () => {} : mountTrayMini(ctx, host)),
     ...(find ? { find: (replace: boolean) => find.open(replace) } : {}),
     destroy: () => life.close(),
   };

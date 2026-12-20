@@ -7,6 +7,7 @@ import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridBytesWindow, GridCellStyle, GridCommandState, GridObject, GridSheetView, GridTable } from "../../../host/contract";
 import { iconEl } from "../../../ui/icons";
 import { closeContextMenu } from "../../../ui/menu";
+import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../core/editor-menu";
 import { mountRibbon, type GridRibbon, type RibbonEngine } from "./ribbon";
 
 const SHEET: GridSheetView = {
@@ -22,6 +23,10 @@ const SHEET: GridSheetView = {
   print_gridlines: false,
   print_headings: false,
 };
+
+/// Le voci del menu senza i separatori.
+const voci = (entries: readonly SurfaceMenuEntry[]): SurfaceMenuItem[] =>
+  entries.filter((entry): entry is SurfaceMenuItem => typeof entry !== "string");
 
 interface Fake {
   engine: RibbonEngine;
@@ -416,7 +421,7 @@ describe("il menu del tasto destro e la mini-barra", () => {
   it("una cella offre ciò che il catalogo serve; una voce spenta dice perché, una non servita non c'è", () => {
     f.commands = f.commands.map((command) => (command.id === "home.deleteCells" ? { ...command, enabled: false, reason: "not available" } : command));
     f.commands = f.commands.filter((command) => command.id !== "insert.link");
-    const items = ribbon.contextMenu("cell");
+    const items = voci(ribbon.contextMenu("cell"));
     const ids = items.map((item) => item.id);
     expect(ids).toContain("home.formatCells");
     expect(ids).not.toContain("insert.link");
@@ -429,7 +434,7 @@ describe("il menu del tasto destro e la mini-barra", () => {
 
   it("un sottomenu senza voci servite sparisce, e fuori dai comandi il menu è vuoto", () => {
     f.commands = f.commands.filter((command) => !command.id.startsWith("data."));
-    const labels = ribbon.contextMenu("cell").map((item) => item.label);
+    const labels = voci(ribbon.contextMenu("cell")).map((item) => item.label);
     expect(labels).not.toContain("Filtro");
     expect(labels).not.toContain("Ordina");
     f.on = false;

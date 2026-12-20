@@ -102,8 +102,15 @@ e i comandi che ciascuna dà sono quelli di
 prova contro il catalogo servito e quello del vassoio contro le voci. Il
 vassoio ha la stessa forma di `GridRibbon` e riusa la tavolozza, le finestre
 e i menu del nastro; tace dove tace il nastro (Visualizzazione, cartella che
-non serve i comandi), non dà ancora il menu del tasto destro né la
-mini-barra. Senza la bandiera la cartella apre con la barra di sempre.
+non serve i comandi). Senza la bandiera la cartella apre con la barra di sempre.
+
+Il menu del tasto destro col vassoio (`vassoio/menu.ts`) ha le voci pensate
+per una cella, una riga e una colonna, e dice quante righe o colonne tocca la
+selezione; per la linguetta e un oggetto restano quelle di sempre. Sopra il
+menu di una cella sta la mini-barra (`vassoio/mini.ts`) coi formati di tutti i
+giorni, presi dalle stesse voci della Home. Una voce che la cartella non serve
+non c'è, una spenta dice perché. La voce del commento apre lo stesso riquadro
+del vassoio, accanto alla cella.
 
 Alcune voci aprono un riquadro sotto di sé (`vassoio/pop-*.ts`, sul
 `officePop` del kit) invece di un menu: la formattazione condizionale (barre,
@@ -132,9 +139,9 @@ un comando solo; in sola lettura resta quello del file.
 - `apps/client/src/editors/grid/ribbon/` (`ribbon.ts`, `tabs.ts`, `tabs/`,
   `context.ts`, `palette.ts`, `strings.ts`), `editors/grid/menu-comandi.ts`,
   `editors/grid/menu.ts`; il vassoio in `editors/grid/vassoio/`
-  (`vassoio.ts`, `sezioni.ts`, `pop-*.ts`, `trova.ts`, `zoom.ts`,
-  `strings.ts`, `flag.ts`), il pennello e lo zoom in `editors/grid/engine-pennello.ts` e
-  `engine-zoom.ts`, la lettura dello
+  (`vassoio.ts`, `sezioni.ts`, `menu.ts`, `mini.ts`, `pop-*.ts`, `trova.ts`,
+  `zoom.ts`, `strings.ts`, `flag.ts`), il pennello e lo zoom in
+  `editors/grid/engine-pennello.ts` e `engine-zoom.ts`, la lettura dello
   stato comune in `editors/grid/vista.ts`
 - `apps/client/src/kit/ribbon/` (`ribbon-motion.ts`); la pelle in
   `theme/scrittoio/structure.css` e `skin/kit.css`

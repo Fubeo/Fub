@@ -10,8 +10,10 @@ n=$1; max=${2:-12}
 [ -n "$n" ] || { echo "uso: rossi.sh <pr | main> [righe]"; exit 2; }
 cd "$FUB_REPO" || exit 1
 if [ "$n" = main ]; then
-  c=$(gh run list -b main -w CI -e push -L 1 --json databaseId,headSha,status,conclusion -q '.[0] | "\(.databaseId) \(.headSha[0:9]) \(.status) \(.conclusion)"')
-  echo "main: corsa $c" >&2
+  c=$(corsa_main)
+  [ -n "$c" ] || { echo "main: nessuna corsa da leggere"; exit 0; }
+  read -r _ e h _ <<<"$c"
+  echo "main: corsa ${c%% *} ${h:0:9} $([ "$e" = - ] && echo "in giro" || echo "$e")" >&2
   gh api "repos/{owner}/{repo}/actions/runs/${c%% *}/jobs?per_page=100" -q '.jobs[] | select(.conclusion == "failure") | "\(.name)\t/job/\(.id)"'
 else
   gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 == "fail" {print $1 "\t" $4}'

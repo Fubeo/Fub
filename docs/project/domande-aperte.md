@@ -18,6 +18,12 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   del telefono si rifà da capo. Le strade: fare solo la parte del desktop e
   lasciare quella del telefono; toglierli dal piano. Consigliata: solo il
   desktop. Chiesta il 2026-12-18.
+- **Le attività e le foto del banco fuori dal repository.** L'elenco di
+  `docs/TODO.md` può passare alle issue di GitHub, e le foto del banco visivo
+  (gran parte dei 2 GB della storia) a Git LFS o a un altro repository. Le
+  strade: spostare le foto e tenere l'elenco; spostare tutti e due; lasciare
+  così. Consigliata: lasciare così finché il peso non rallenta il lavoro.
+  Chiesta il 2026-12-19.
 - **L'anteprima del banco su `main`:** l'anteprima che il manutentore usa
   sulla porta 1432 gira da un ramo suo; riportarla su `main` o lasciarla lì.
 - **CodeRabbit:** sulle PR scrive solo che salta la lettura (il repository
@@ -30,5 +36,10 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
 - **Le animazioni rimaste** quando si divide o si chiude un riquadro, si apre
   un cassetto o la linguetta scorre al suo posto: tenerle o toglierle anche
   quelle. Chiesta il 2026-12-11.
+- **Riavvio da solo della sessione dell'agente:** quando il lavoro resta fermo
+  arriva un avviso sul desktop, ma la sessione la riapre il manutentore. Le
+  strade: lasciare così; farla ripartire da sola, con il rischio di due
+  sessioni sugli stessi rami e di lavoro senza nessuno davanti. Consigliata:
+  lasciare così. Chiesta il 2026-12-19.
 - **Segnalare a WordCraft** i difetti trovati nel loro motore: vuol dire
   scrivere nel loro progetto a nome di Fub. Chiesta il 2026-12-14.
