@@ -38,6 +38,23 @@ export interface DisplayGlyphs {
   readonly xs?: number;
 }
 
+/**
+ * Una lettera di cui il motore dà solo il numero nella faccia, come il segno
+ * di sommatoria di una formula: il contorno `p` (SVG) e il rettangolo `r` che lo contiene nelle
+ * unità della faccia, e la matrice `m` che li porta sulla pagina.
+ */
+export interface DisplayOutline {
+  readonly k: "o";
+  readonly p: string;
+  readonly r: DisplayRect;
+  readonly m: readonly [number, number, number, number, number, number];
+  /** La misura delle lettere, in punti. */
+  readonly z: number;
+  readonly c: string;
+  readonly a: number;
+  readonly sb?: true;
+}
+
 export interface DisplayFill {
   readonly k: "f";
   readonly r: DisplayRect;
@@ -86,6 +103,7 @@ export interface DisplayClip {
 
 export type DisplayItem =
   | DisplayGlyphs
+  | DisplayOutline
   | DisplayFill
   | DisplayLine
   | DisplayInk
@@ -111,6 +129,9 @@ export interface PageDisplay {
 export const MAX_DISPLAY_DEPTH = 64;
 
 const COLOR = /^#[0-9a-f]{6}$/;
+
+/** I comandi e i numeri che il ponte scrive in un contorno. */
+const OUTLINE = /^M[MLQCZ\d\s.,-]*$/;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -162,6 +183,16 @@ function isItem(value: unknown, depth: number): boolean {
   switch (value.k) {
     case "g":
       return isGlyphs(value);
+    case "o":
+      return (
+        typeof value.p === "string" &&
+        OUTLINE.test(value.p) &&
+        isNumbers(value.r, 4) &&
+        isNumbers(value.m, 6) &&
+        isNumber(value.z) &&
+        isPaint(value) &&
+        (value.sb === undefined || value.sb === true)
+      );
     case "f":
       return isNumbers(value.r, 4) && isPaint(value);
     case "l":

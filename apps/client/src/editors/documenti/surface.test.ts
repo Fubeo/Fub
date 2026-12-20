@@ -9,7 +9,7 @@ import { createFakeDocWorker, FAKE_PAGE, type FakeDocWorker } from "./engine/fak
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
 import type { FontFaceLike } from "./fonts/faces";
-import { createFakeCanvas } from "./paint/fake-canvas";
+import { createFakeCanvas, fakePath } from "./paint/fake-canvas";
 import type { DocumentHandle, DxPartContext } from "./context";
 import { mount as mountInput } from "./input";
 import { mount as mountViews } from "./views";
@@ -78,6 +78,7 @@ function mount(over: Partial<DocumentiSurfaceDeps> = {}, text = "Cara Anna ti sc
   const surface = mountDocumentiSurface(RICH_PROFILE, { paneId, documentId: "Lettere/Lettera.docx", parent }, {
     sessions: h.sessions,
     paintContext: () => createFakeCanvas().ctx,
+    paintPath: fakePath,
     frame,
     observeSize: () => () => {},
     ...over,

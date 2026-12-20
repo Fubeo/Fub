@@ -28,7 +28,9 @@ build vera non contiene il motore.
   sulla linea di base; il testo di un gruppo (una legatura, una lettera con
   l'accento a parte) sta alla sua prima lettera, vuoto alle altre. Le
   lettere che il motore dà senza testo (il numero di un elenco, il trattino a
-  fine riga, i puntini di una tabulazione) prendono il carattere dalla faccia.
+  fine riga, i puntini di una tabulazione) prendono il carattere dalla faccia;
+  quelle che restano senza (il segno di sommatoria di una formula) si danno
+  come contorno, con la matrice che lo porta sulla pagina.
 - Ogni voce di lettere porta il numero della sua faccia (`fi`), valido finché
   vive il modulo che l'ha dato; `fub_face` ne dà i byte, come carattere a sé
   anche quando la faccia sta in una raccolta (`.ttc`, `src/faces.rs`).
@@ -124,7 +126,8 @@ suo posto, il pittore non misura e non riordina niente.
   dagli stessi byte del motore (sotto, «I caratteri»). Un carattere che la
   finestra non ha ancora si scrive col nome della famiglia e il ripiego del
   sistema, senza aspettare. Grassetto e corsivo finti come il motore: un
-  ripasso del contorno di 0,03 della misura e un'inclinazione di 0,21.
+  ripasso del contorno di 0,03 della misura e un'inclinazione di 0,21. Una
+  lettera data come contorno si riempie con un `Path2D`.
 - **Inchiostro** (`ink.ts`): il contorno delle penne di Fub (`src/ink/`),
   Pennarello per un tratto pieno, Evidenziatore (che si fonde con la carta)
   per uno velato; i contorni si ricordano per il contenuto del tratto.

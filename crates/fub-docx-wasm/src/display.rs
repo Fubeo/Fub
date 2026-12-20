@@ -11,8 +11,12 @@
 //!   corsivo finti e `xs` la scala orizzontale solo quando servono. Le
 //!   lettere che il motore dà senza testo (numeri degli elenchi, trattino a
 //!   fine riga, riempitivi delle tabulazioni) prendono il carattere dalla
-//!   faccia; quelle che restano senza, che la finestra non sa scrivere, si
-//!   contano in `skip`;
+//!   faccia; quelle che restano senza diventano voci `o`;
+//! - `o`, una lettera di cui il motore dà solo il numero nella faccia (il
+//!   segno di sommatoria, una parentesi alta): il suo contorno `p` (SVG) nelle unità
+//!   della faccia, il rettangolo `r` `[x, y, w, h]` che lo contiene nelle
+//!   stesse unità, la matrice `m` che lo porta sulla pagina, `z`, `c`, `a`, e
+//!   `sb` come sopra; senza contorno si conta in `skip`;
 //! - `f`, un riempimento: `r` rettangolo `[x, y, w, h]`, `c`, `a`;
 //! - `l`, una linea: `p` `[x0, y0, x1, y1]`, `w` larghezza, `c`, `a`;
 //! - `i`, un tratto d'inchiostro: `p` i punti `[[x, y], …]`, `w`, `c`, `a`;
@@ -31,6 +35,7 @@ use std::ops::Range;
 
 use serde_json::{json, Value};
 use wordcraft_doc::Rgb;
+use wordcraft_fonts::FontFace;
 use wordcraft_layout::display::Draw;
 
 /// Il colore `#rrggbb`.
@@ -62,6 +67,8 @@ fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
         } => {
             // `FaceRef` dà la faccia per `Deref`.
             let (family, weight, italic) = (&face.family, face.weight, face.italic);
+            // Le lettere vere senza il loro carattere, da dare come contorno.
+            let mut drawn = Vec::new();
             let texts: Vec<String> = if ranges.is_empty() {
                 let gids: Vec<u32> = glyphs.iter().map(|g| g.0).collect();
                 guessed_texts(text, &gids, |c| face.glyph_for(c))
@@ -71,15 +78,36 @@ fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
                     .map(str::to_owned)
                     .collect()
             };
-            // Una lettera vera senza il suo carattere non si può scrivere: la
-            // pagina non la mostra, e lo dice.
-            if ranges.is_empty()
-                && glyphs
+            if ranges.is_empty() {
+                let pen = Pen {
+                    size: *size,
+                    x_scale: *x_scale,
+                    bold: *synth_bold,
+                    italic: *synth_italic,
+                };
+                let mut lost = false;
+                for (g, _) in glyphs
                     .iter()
                     .zip(&texts)
-                    .any(|(g, t)| g.0 != 0 && t.is_empty())
-            {
-                *skipped += 1;
+                    .filter(|(g, t)| g.0 != 0 && t.is_empty())
+                {
+                    match outline(face, g.0, (g.1, g.2), &pen) {
+                        Some(mut v) => {
+                            v["c"] = json!(hex(color));
+                            v["a"] = json!(alpha);
+                            drawn.push(v);
+                        }
+                        // La pagina non la mostra, e lo dice.
+                        None => lost = true,
+                    }
+                }
+                *skipped += usize::from(lost);
+            }
+            // Solo contorni: la finestra non ha lettere da scrivere, e non le
+            // serve la faccia.
+            if !drawn.is_empty() && texts.iter().all(String::is_empty) {
+                out.append(&mut drawn);
+                return;
             }
             let cl: Vec<Value> = glyphs
                 .iter()
@@ -98,6 +126,7 @@ fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
                 v["xs"] = json!(x_scale);
             }
             out.push(v);
+            out.append(&mut drawn);
         }
         Draw::Fill {
             rect, color, alpha, ..
@@ -147,6 +176,39 @@ fn push_draw(d: &Draw, out: &mut Vec<Value>, skipped: &mut usize) {
     }
 }
 
+/// L'inclinazione del corsivo finto, quella del motore (`wordart.rs`) e di
+/// `paint/glyphs.ts`.
+const SYNTH_ITALIC_SKEW: f32 = -0.21;
+
+/// Come si scrive una lettera data come contorno.
+struct Pen {
+    size: f32,
+    x_scale: f32,
+    bold: bool,
+    italic: bool,
+}
+
+/// La voce `o` di una lettera con la penna in `at`, senza colore; `None` se la
+/// faccia non ha il suo contorno.
+fn outline(face: &FontFace, gid: u32, at: (f32, f32), pen: &Pen) -> Option<Value> {
+    let path = face.glyph_outline(gid);
+    if path.elements().is_empty() {
+        return None;
+    }
+    let k = pen.size / face.upem.max(1.0) as f32;
+    let skew = if pen.italic {
+        SYNTH_ITALIC_SKEW * k
+    } else {
+        0.0
+    };
+    let b = path.control_box();
+    let mut v = json!({"k": "o", "p": path.to_svg(), "r": [b.x0, b.y0, b.width(), b.height()], "m": [k * pen.x_scale, 0.0, skew, k, at.0, at.1], "z": pen.size});
+    if pen.bold {
+        v["sb"] = Value::Bool(true);
+    }
+    Some(v)
+}
+
 /// Il testo di ogni lettera di un `Draw::Glyphs`: il gruppo alla prima
 /// lettera del gruppo, vuoto alle altre. Il motore dà a tutte le lettere di
 /// un gruppo lo stesso intervallo (una lettera col suo accento staccato, una
@@ -169,8 +231,8 @@ const FILLER_CHARS: [char; 5] = ['.', '-', '_', '\u{b7}', '#'];
 /// punto di un elenco, il trattino a fine riga, i riempitivi delle
 /// tabulazioni. Il carattere di ogni lettera si cerca nella faccia, prima fra
 /// quelli del testo del gruppo nell'ordine, poi fra i riempitivi; una lettera
-/// che non si trova resta senza testo (la faccia non la raggiunge da un
-/// carattere: una forma alternativa, il «.notdef»).
+/// che non si trova resta senza testo (un segno di una formula, una forma
+/// alternativa, il «.notdef») e si dà come contorno.
 fn guessed_texts(text: &str, gids: &[u32], glyph_for: impl Fn(char) -> u32) -> Vec<String> {
     let chars: Vec<char> = text.chars().collect();
     let mut next = 0;

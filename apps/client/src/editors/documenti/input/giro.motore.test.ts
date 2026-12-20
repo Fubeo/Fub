@@ -17,7 +17,7 @@ import type { DocWorkerPort, DocWorkerReply } from "../engine/protocol";
 import { DocEngine } from "../engine/shared";
 import { asDocxExports, createDocWorkerCore } from "../engine/worker-core";
 import { createDocFontRegistry, type FontFaceLike } from "../fonts/faces";
-import { createFakeCanvas } from "../paint/fake-canvas";
+import { createFakeCanvas, fakePath } from "../paint/fake-canvas";
 import { mountDocumentiSurface } from "../surface";
 import { mount as mountInput } from ".";
 
@@ -150,6 +150,7 @@ describe("scrivere col motore vero (T24)", () => {
     const surface = mountDocumentiSurface(RICH_PROFILE, { paneId: "pane:1", documentId: id, parent }, {
       sessions,
       paintContext: () => createFakeCanvas().ctx,
+      paintPath: fakePath,
       frame,
       observeSize: () => () => {},
       parts: [
