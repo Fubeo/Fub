@@ -10,7 +10,7 @@ import type { PageDisplay } from "../engine/display";
 import type { DocSelection, DocWorkerReply, DocWorkerRequest, DocWorkerResult } from "../engine/protocol";
 import { asDocxExports, createDocWorkerCore, type DocWorkerCore } from "../engine/worker-core";
 import { DOC_ACTIONS } from "./commands";
-import { BAR_COMMANDS } from "./spec";
+import { BAR_COMMANDS, DX_MARGINS, DX_PAPER } from "./spec";
 
 interface NodeModules {
   readonly fs: { readFileSync(path: string): Uint8Array };
@@ -115,6 +115,47 @@ describe("il vassoio col motore vero (T27)", () => {
     expect(after.track).toBe(true);
 
     await ok({ type: "close", docId: again.docId });
+    await ok({ type: "close", docId });
+  });
+
+  it("la carta, le revisioni e la tabella: ogni comando nuovo del vassoio parte e lo stato lo segue", async () => {
+    const { docId } = await ok({ type: "open", bytes: read(LETTERA), options: { nowMs: 1765800000000, offsetSecs: 3600, lang: "it-IT", author: "Prova" } });
+    const state = async (selection: DocSelection | null = null) => (await ok({ type: "state", docId, selection, ids: BAR_COMMANDS })).state;
+    const cmd = (command: string, params?: unknown) => ok({ type: "cmd", docId, selection: null, command, ...(params === undefined ? {} : { params }) });
+
+    await cmd("caret.docStart");
+    for (const [preset] of DX_MARGINS) {
+      await cmd("layout.margins", { preset });
+      expect((await state()).page.margins).toBe(preset);
+    }
+    await cmd("layout.orientation", { value: "landscape" });
+    for (const [name] of DX_PAPER) {
+      await cmd("layout.size", { name });
+      expect((await state()).page).toMatchObject({ paper: name, landscape: true });
+    }
+
+    // Da una revisione all'altra: dopo ogni passo il cursore è su una, e Accetta la toglie dal conto.
+    const before = (await state()).changes;
+    expect(before).toBeGreaterThan(0);
+    await cmd("review.nextChange");
+    const on = await state();
+    expect(on.change).toBe(true);
+    expect(on.disabled).not.toContain("review.accept");
+    await cmd("review.accept");
+    expect((await state()).changes).toBe(before - 1);
+    await cmd("review.acceptAll");
+    const clean = await state();
+    expect([clean.changes, clean.change]).toEqual([0, false]);
+
+    // Una cella: la sezione Tabella compare, e le sue voci partono tutte.
+    await cmd("table.insert", { rows: 2, cols: 2 });
+    for (const command of BAR_COMMANDS.filter((id) => id.startsWith("table."))) {
+      const now = await state();
+      expect(now.table, command).toBe(true);
+      expect(now.disabled).not.toContain(command);
+      await cmd(command);
+    }
+    expect((await state()).table).toBe(false);
     await ok({ type: "close", docId });
   });
 });

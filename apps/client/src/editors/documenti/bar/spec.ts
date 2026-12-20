@@ -10,10 +10,10 @@
 // il paragrafo del cursore, annulla e ripeti, «Registra», e gli id che il
 // motore adesso non farebbe partire.
 //
-// Le sezioni che qui mancano (Disegna, Layout, Tabella, Oggetto), le voci di
-// Inserisci che vogliono un riquadro (tabella, immagine, disegno, forme,
-// casella, equazione, link), i passi delle revisioni e i due pulsanti di
-// destra arrivano con le loro parti: la riga del vassoio in `docs/TODO.md`.
+// Le sezioni che qui mancano (Disegna, Oggetto), le voci di Inserisci che
+// vogliono un riquadro (tabella, immagine, disegno, forme, casella, equazione,
+// link), la testata e il piè di pagina di Layout e il pulsante «Trova» arrivano
+// con le loro parti: la riga del vassoio in `docs/TODO.md`.
 import type { DocCommandState } from "../engine/protocol";
 import {
   OF_INK,
@@ -34,6 +34,8 @@ export interface BarState {
   readonly cmd: DocCommandState | null;
   readonly readonly: boolean;
   readonly broken: boolean;
+  /** Lo zoom che si legge sul pulsante: 1 è il 100%. */
+  readonly zoom: number;
   /** L'ultimo colore del testo dato (`#rrggbb`): il clic sul pulsante lo ridà. */
   readonly lastInk: string;
   /** L'ultimo evidenziatore dato, col nome del motore (`yellow`…). */
@@ -60,6 +62,8 @@ export interface BarDeps {
   /** «Registra» è cambiato: chi monta lo dice con un avviso. */
   tracked(on: boolean): void;
   comment(): void;
+  /** Il riquadro dello zoom, sotto il pulsante. */
+  zoom(anchor: HTMLElement): void;
   /** Il fuoco torna al documento quando un riquadro si chiude. */
   back(): void;
   /** Il vassoio è ancora vivo (un menu letto tardi non si apre su un vassoio smontato). */
@@ -109,6 +113,20 @@ export const DX_HIGHLIGHTS: readonly (readonly [engine: string, key: BarKey, hex
   ["black", "hl.black", "#000000"],
 ];
 
+/** I margini di «Layout»: il gruppo del motore, il nome e le misure (`DX_MARGINS`). */
+export const DX_MARGINS: readonly (readonly [preset: string, name: BarKey, note: BarKey])[] = [
+  ["normal", "marg.normal", "marg.normal.note"],
+  ["narrow", "marg.narrow", "marg.narrow.note"],
+  ["moderate", "marg.moderate", "marg.moderate.note"],
+  ["wide", "marg.wide", "marg.wide.note"],
+];
+/** Le carte di «Layout», col nome che il motore dà e riconosce (`DX_PAPER`). */
+export const DX_PAPER: readonly (readonly [engine: string, name: BarKey, note: BarKey])[] = [
+  ["A4", "paper.a4", "paper.a4.note"],
+  ["A5", "paper.a5", "paper.a5.note"],
+  ["Letter", "paper.letter", "paper.letter.note"],
+];
+
 const hlHex = (name: string): string => DX_HIGHLIGHTS.find(([n]) => n === name)?.[2] ?? "";
 
 /** I comandi del motore delle voci: il vassoio chiede quali sono spenti adesso. */
@@ -136,7 +154,23 @@ export const BAR_COMMANDS: readonly string[] = [
   "insert.pageBreak",
   "references.toc",
   "insert.pageField",
+  "layout.margins",
+  "layout.orientation",
+  "layout.size",
   "review.trackChanges",
+  "review.previousChange",
+  "review.nextChange",
+  "review.accept",
+  "review.reject",
+  "review.acceptAll",
+  "review.rejectAll",
+  "table.insertRowAbove",
+  "table.insertRowBelow",
+  "table.insertColumnLeft",
+  "table.insertColumnRight",
+  "table.deleteRow",
+  "table.deleteColumn",
+  "table.deleteTable",
 ];
 
 /** Il nome di uno stile come lo legge chi usa Fub: quelli di Word nella lingua della shell. */
@@ -374,6 +408,52 @@ export function docBarSpec(deps: BarDeps): OfficeBarSpec<BarState> {
     { id: "pfield", name: t("pfield"), icon: "page-num", pri: 1, off: (s) => engineOff(s, "insert.pageField"), run: () => send("insert.pageField") },
   ];
 
+  /** Una scelta fra più: il menu segna quella di adesso, che non si ridà. */
+  const choice = (label: string, note: string, checked: boolean, command: string, params: Params) => ({
+    label,
+    ...(note ? { description: note } : {}),
+    choice: "radio" as const,
+    checked,
+    run: () => {
+      if (!checked) send(command, params);
+    },
+  });
+  const layout: Item[] = [
+    {
+      id: "marg",
+      name: t("marg"),
+      text: t("marg"),
+      icon: "margins",
+      pri: 9,
+      off: (s) => engineOff(s, "layout.margins"),
+      menu: (s) => DX_MARGINS.map(([preset, name, note]) => choice(t(name), t(note), s.cmd?.page.margins === preset, "layout.margins", { preset })),
+    },
+    {
+      id: "orient",
+      name: t("orient"),
+      text: t("orient"),
+      icon: "orient",
+      pri: 7,
+      off: (s) => engineOff(s, "layout.orientation"),
+      menu: (s) => [
+        choice(t("orient.portrait"), "", s.cmd?.page.landscape === false, "layout.orientation", { value: "portrait" }),
+        choice(t("orient.landscape"), "", s.cmd?.page.landscape === true, "layout.orientation", { value: "landscape" }),
+      ],
+    },
+    {
+      id: "paper",
+      name: t("paper"),
+      text: t("paper"),
+      icon: "paper",
+      pri: 6,
+      off: (s) => engineOff(s, "layout.size"),
+      menu: (s) => DX_PAPER.map(([engine, name, note]) => choice(t(name), t(note), s.cmd?.page.paper === engine, "layout.size", { name: engine })),
+    },
+  ];
+
+  /** Le revisioni: i passi e «tutte» ne vogliono almeno una, Accetta e Rifiuta il cursore sopra. */
+  const anyChange = (s: BarState, command: string): string | false => (s.cmd?.changes ? engineOff(s, command) : t("off.noChanges"));
+  const onChange = (s: BarState, command: string): string | false => (s.cmd?.change ? engineOff(s, command) : t("off.notOnChange"));
   const review: Item[] = [
     {
       id: "track",
@@ -390,6 +470,23 @@ export function docBarSpec(deps: BarDeps): OfficeBarSpec<BarState> {
       },
     },
     "|",
+    { id: "rv-p", name: t("rv.prev"), icon: "caret-up", pri: 5, off: (s) => anyChange(s, "review.previousChange"), run: () => send("review.previousChange") },
+    { id: "rv-n", name: t("rv.next"), icon: "caret-down", pri: 6, off: (s) => anyChange(s, "review.nextChange"), run: () => send("review.nextChange") },
+    { id: "rv-a", name: t("rv.accept"), text: t("rv.accept"), icon: "check", pri: 8, off: (s) => onChange(s, "review.accept"), run: () => send("review.accept") },
+    { id: "rv-r", name: t("rv.reject"), text: t("rv.reject"), icon: "close", pri: 8, off: (s) => onChange(s, "review.reject"), run: () => send("review.reject") },
+    {
+      id: "rv-all",
+      name: t("rv.all"),
+      icon: "more",
+      pri: 4,
+      plain: true,
+      off: (s) => anyChange(s, "review.acceptAll"),
+      menu: () => [
+        { label: t("rv.acceptAll"), icon: "check", run: () => send("review.acceptAll") },
+        { label: t("rv.rejectAll"), icon: "close", run: () => send("review.rejectAll") },
+      ],
+    },
+    "|",
     {
       id: "cm",
       name: t("comment"),
@@ -402,17 +499,63 @@ export function docBarSpec(deps: BarDeps): OfficeBarSpec<BarState> {
     },
   ];
 
+  const cell = (id: string, name: BarKey, text: BarKey, icon: string, command: string, pri = 6): Spec => ({
+    id,
+    name: t(name),
+    text: t(text),
+    icon,
+    pri,
+    off: (s) => engineOff(s, command),
+    run: () => send(command),
+  });
+  const table: Item[] = [
+    cell("tr-a", "row.above", "row.above.text", "caret-up", "table.insertRowAbove"),
+    cell("tr-b", "row.below", "row.below.text", "caret-down", "table.insertRowBelow"),
+    cell("tc-l", "col.left", "col.left.text", "caret-left", "table.insertColumnLeft", 3),
+    cell("tc-r", "col.right", "col.right.text", "caret-right", "table.insertColumnRight", 3),
+    "|",
+    {
+      id: "td-x",
+      name: t("del"),
+      text: t("del"),
+      icon: "trash",
+      pri: 5,
+      off: (s) => engineOff(s, "table.deleteTable"),
+      menu: () => [
+        { label: t("del.row"), run: () => send("table.deleteRow") },
+        { label: t("del.col"), run: () => send("table.deleteColumn") },
+        { label: t("del.table"), icon: "trash", danger: true, separator: true, run: () => send("table.deleteTable") },
+      ],
+    },
+  ];
+
+  // Lo zoom non cambia il documento: si usa anche in sola lettura e mentre il
+  // motore apre il file; spento solo dove non c'è una carta da ingrandire.
+  const right: Item[] = [
+    {
+      id: "zoom",
+      name: t("zoom"),
+      label: true,
+      cls: "of-zb",
+      off: (s) => s.broken && t("off.broken"),
+      val: (s) => (s.broken ? "—" : `${Math.round(s.zoom * 100)}%`),
+      open: (b) => deps.zoom(b),
+    },
+  ];
+
   const state = (): BarState => ({ ...deps.read(), lastInk: memo.ink, lastHl: memo.hl });
   const sections = [
     { id: "home", name: t("sec.home"), icon: "o-home", items: home },
     { id: "insert", name: t("sec.insert"), icon: "o-insert", items: insert },
+    { id: "layout", name: t("sec.layout"), icon: "o-layout", items: layout },
     { id: "review", name: t("sec.review"), icon: "o-review", items: review },
+    { id: "table", name: t("sec.table"), icon: "table", ctx: true, when: (s: BarState) => !s.broken && s.cmd?.table === true, items: table },
   ];
   const left: Item[] = [
     { id: "undo", name: t("undo"), key: readBinding("Mod-z"), icon: "undo", off: (s) => s.cmd?.undo !== true && t("off.undo"), run: () => deps.undo(-1) },
     { id: "redo", name: t("redo"), key: readBinding("Mod-Shift-z"), icon: "redo", off: (s) => s.cmd?.redo !== true && t("off.redo"), run: () => deps.undo(1) },
   ];
-  return { label: t("label"), state, left: guardAll(left, false), sections: sections.map((sec) => ({ ...sec, items: guardAll(sec.items, true) })) };
+  return { label: t("label"), state, left: guardAll(left, false), sections: sections.map((sec) => ({ ...sec, items: guardAll(sec.items, true) })), right };
 }
 
 /**
