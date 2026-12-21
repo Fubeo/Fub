@@ -79,7 +79,16 @@ quello di prima.
   scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
   colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
   «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
-  anche se il vassoio ha già tutto, come nel simulatore.
+  anche se il vassoio ha già tutto, come nel simulatore. Il **menu del tasto
+  destro** (`bar/context-menu.ts`, priorità 10, sotto il correttore e
+  l'oggetto) dà ciò che sta al cursore (Accetta e Rifiuta su una revisione,
+  «Tabella ▸» in una cella), gli appunti, «Formato ▸», lo stile (gli stili di
+  paragrafo della galleria, chiesti al motore quando il sottomenu si apre),
+  allineamento e rientro, «Inserisci ▸» (interruzione di pagina, nota,
+  commento) e Trova; le voci che il motore non farebbe partire sono spente. In
+  sola lettura e in Lettura restano copia, «Seleziona tutto» e Trova. Gli
+  appunti del menu non hanno l'evento del browser: li fa la parte `input`
+  (`clipboard:run` sul bus), che per incollare legge gli appunti da sé.
 - **Gli stili** (`bar/style-form.ts`): l'elenco del campo «Stile» mostra gli
   stili di paragrafo della galleria (`w:qFormat`) ognuno nel suo aspetto
   (carattere, misura, grassetto, corsivo, maiuscolo e colore, schiarito sulla
@@ -133,8 +142,12 @@ quello di prima.
   revisioni portano il nome di `profile.name` (o di `comments.author`, il
   nome chiesto la prima volta nel filo): il motore lo riceve con
   `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
-  firma «Anonimo». Un documento in sola lettura mostra i pannelli senza
-  azioni.
+  firma «Anonimo». «Registra modifiche», dal vassoio (`track:set` sul bus)
+  o dall'interruttore del pannello, si accende passando dal pannello: se il
+  vault firma e Fub non conosce ancora il nome, lo chiede prima («Senza
+  nome» firma «Anonimo»; chiudere il modulo lascia le modifiche non
+  registrate), perché una revisione già fatta non cambia firma. Un
+  documento in sola lettura mostra i pannelli senza azioni.
 - **Il correttore** (parte `proof`, `documenti/proof/`): lo stesso delle note
   (`editors/core/proof.ts`, la rotta `fub.proof`), con le stesse impostazioni,
   la stessa cache e lo stesso dizionario personale. Controlla i paragrafi

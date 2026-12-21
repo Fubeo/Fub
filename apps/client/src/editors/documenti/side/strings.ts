@@ -3,6 +3,12 @@ import { catalog } from "../../../i18n/strings";
 
 const IT = {
   trackChanges: "Registra modifiche",
+  trackOn: "Si registrano le modifiche: ciò che scrivi resta verde, ciò che togli resta rosso e barrato.",
+  trackOff: "Le modifiche non si registrano più. Quelle già segnate restano, da accettare o rifiutare.",
+  trackName: "Chi registra le modifiche",
+  trackNameHint: "Il nome firma le modifiche registrate, i commenti e le risposte nel documento, e resta nelle Impostazioni.",
+  trackNameGo: "Registra",
+  trackNameSkip: "Senza nome",
   added: "Aggiunto",
   deleted: "Tolto",
   replaced: "Cambiato",
@@ -52,6 +58,12 @@ const IT = {
 
 const EN: Record<keyof typeof IT, string> = {
   trackChanges: "Track changes",
+  trackOn: "Changes are tracked: what you write stays green, what you delete stays red and struck through.",
+  trackOff: "Changes are no longer tracked. The ones already marked stay, to accept or reject.",
+  trackName: "Who is tracking changes",
+  trackNameHint: "Your name signs the tracked changes, comments and replies in the document, and stays in Settings.",
+  trackNameGo: "Track",
+  trackNameSkip: "No name",
   added: "Added",
   deleted: "Deleted",
   replaced: "Changed",

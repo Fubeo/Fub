@@ -237,8 +237,12 @@ export const editingMethods = {
     if (editing?.owner !== owner) return;
     // I contorni dei riferimenti seguono la formula.
     const formula = draft.startsWith("=") || editing.draft.startsWith("=");
+    // Il testo comincia o smette di cominciare con «=»: i suggerimenti
+    // cambiano (mai a ogni tasto).
+    const flipped = draft.startsWith("=") !== editing.draft.startsWith("=");
     editing.draft = draft;
     this._pendingChanged();
+    if (flipped) this._options.onEditMode?.();
     // La cella aperta si misura a ogni cambio della bozza, senza chiedere
     // niente all'host.
     if (owner === "cell" && !this._cellEditorHost.hidden) this._positionEditor(editing.position, true);
@@ -267,6 +271,7 @@ export const editingMethods = {
     const pointing = this._pointing;
     if (pointing && pointing.text === text && head === pointing.to) return { from: pointing.from, to: pointing.to };
     this._pointing = null;
+    if (pointing) this._options.onEditMode?.();
     return operandSlot(text, head);
   },
 
@@ -283,7 +288,10 @@ export const editingMethods = {
     });
     if (!editor.applyUserEdit(slot.from, slot.to, reference)) return;
     editor.placeCursor(slot.from + reference.length);
+    const started = this._pointing === null;
     this._pointing = { from: slot.from, to: slot.from + reference.length, text: editor.getDoc(), anchor, focus };
+    // «Punta» comincia: la banda e i suggerimenti lo dicono.
+    if (started) this._options.onEditMode?.();
     this._scheduleRender();
   },
 

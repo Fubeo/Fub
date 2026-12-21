@@ -1,8 +1,9 @@
 // Copiare, tagliare e incollare dal campo nascosto (T24, da `dxClip` e `dxPaste` del prototipo). Il
 // documento sta nel motore: copiare gli chiede il testo e il suo vestito (`edit.copy`), e gli appunti si
 // scrivono subito, dentro il gesto, con promesse che il motore riempie. Incollare gli manda ciò che arriva;
-// se il testo è quello copiato qui, `privateClipboard` gli dice di usare il suo vestito intero.
-import { clipboardSupports, writeClipboardData, writeClipboardText } from "../../../platform/clipboard";
+// se il testo è quello copiato qui, `privateClipboard` gli dice di usare il suo vestito intero. Gli stessi
+// gesti arrivano dal menu del tasto destro (`clipboard:run` sul bus), che gli appunti li legge da sé.
+import { clipboardSupports, readClipboard, writeClipboardData, writeClipboardText, type ClipboardEntry } from "../../../platform/clipboard";
 import { notify } from "../../../ui/notify";
 import { formatBytes } from "../../media/media-types";
 import type { Disposer, DxPartContext } from "../context";
@@ -57,9 +58,8 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     return !s.readonly && s.mode !== "lettura";
   };
 
-  const copy = (e: ClipboardEvent, cut: boolean): void => {
-    if (isCollapsed(ctx.pane.selection())) return;
-    e.preventDefault();
+  /** Scrive la scelta negli appunti; con `cut` il motore la toglie. */
+  const copy = (cut: boolean): void => {
     const reply = ctx.doc.cmd(cut ? "edit.cut" : "edit.copy").then((outcome) => {
       if (cut) edited();
       const r = copyResult(outcome.result);
@@ -81,13 +81,10 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     } else reply.then((r) => writeClipboardText(r.text)).catch(failed);
   };
 
-  const paste = (e: ClipboardEvent): void => {
-    e.preventDefault();
+  /** Ciò che arriva dagli appunti: un'immagine sola, o il testo col suo vestito (`html`, se c'è). */
+  const paste = (picture: Blob | undefined, raw: string, htmlIn: string | undefined): void => {
     if (!editable()) return;
-    const data = e.clipboardData;
-    if (!data) return;
-    const picture = Array.from(data.files).find((f) => f.type.startsWith("image/"));
-    const text = data.getData("text/plain").replace(/\r\n?/g, "\n");
+    const text = raw.replace(/\r\n?/g, "\n");
     const failed = (error: unknown): void => {
       console.warn("documenti: l'incolla non è riuscito", error);
       notify(inputText("pasteFailed"), "guasto");
@@ -107,7 +104,7 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
       notify(inputText("pasteTooBig", { size: formatBytes(text.length), max: formatBytes(PASTE_TEXT_MAX) }), "guasto");
       return;
     }
-    let html: string | undefined = data.getData("text/html") || undefined;
+    let html = htmlIn || undefined;
     if (html !== undefined && html.length > PASTE_TEXT_MAX) {
       notify(inputText("pastePlain", { size: formatBytes(html.length) }));
       html = undefined;
@@ -116,14 +113,59 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     void ctx.doc.cmd("edit.paste", params).then(edited, failed);
   };
 
-  const onCopy = (e: ClipboardEvent): void => copy(e, false);
-  const onCut = (e: ClipboardEvent): void => copy(e, editable());
-  ime.addEventListener("copy", onCopy);
-  ime.addEventListener("cut", onCut);
-  ime.addEventListener("paste", paste);
+  const onCopy = (e: ClipboardEvent, cut: boolean): void => {
+    if (isCollapsed(ctx.pane.selection())) return;
+    e.preventDefault();
+    copy(cut);
+  };
+  const onPaste = (e: ClipboardEvent): void => {
+    e.preventDefault();
+    const data = e.clipboardData;
+    if (!data) return;
+    paste(Array.from(data.files).find((f) => f.type.startsWith("image/")), data.getData("text/plain"), data.getData("text/html"));
+  };
+
+  /** Dal menu: gli appunti si leggono qui, senza l'evento del browser. */
+  const pasteRead = (plain: boolean): void => {
+    if (!editable()) return;
+    const typed = (entries: readonly ClipboardEntry[], type: (t: string) => boolean): Promise<Blob> | null => {
+      for (const entry of entries) {
+        const found = entry.types.find(type);
+        if (found) return entry.getType(found);
+      }
+      return null;
+    };
+    void readClipboard()
+      .then(async (entries) => {
+        const text = typed(entries, (type) => type === "text/plain");
+        const html = plain ? null : typed(entries, (type) => type === "text/html");
+        const picture = text ? null : typed(entries, (type) => type.startsWith("image/"));
+        if (ctx.signal.aborted) return;
+        paste((await picture) ?? undefined, text ? await (await text).text() : "", html ? await (await html).text() : undefined);
+      })
+      .catch((error: unknown) => {
+        console.warn("documenti: gli appunti non si leggono", error);
+        notify(inputText("pasteFailed"), "guasto");
+      });
+  };
+
+  const menu = ctx.bus.on("clipboard:run", ({ op }) => {
+    if (op === "select-all") {
+      void ctx.doc.cmd("select.all").catch((error: unknown) => console.warn("documenti: «Seleziona tutto» non è riuscito", error));
+      ctx.layers.ime.focus({ preventScroll: true });
+    } else if (op === "paste" || op === "paste-plain") pasteRead(op === "paste-plain");
+    // Il menu offre copia e taglia solo con una scelta (`selection` dello stato del motore).
+    else copy(op === "cut" && editable());
+  });
+  const copyEvent = (e: ClipboardEvent): void => onCopy(e, false);
+  const cutEvent = (e: ClipboardEvent): void => onCopy(e, editable());
+  ime.addEventListener("copy", copyEvent);
+  ime.addEventListener("cut", cutEvent);
+  ime.addEventListener("paste", onPaste);
   return () => {
-    ime.removeEventListener("copy", onCopy);
-    ime.removeEventListener("cut", onCut);
-    ime.removeEventListener("paste", paste);
+    menu();
+    ime.removeEventListener("copy", copyEvent);
+    ime.removeEventListener("cut", cutEvent);
+    ime.removeEventListener("paste", onPaste);
   };
 }

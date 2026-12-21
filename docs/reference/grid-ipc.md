@@ -85,7 +85,10 @@ giornale, che resta alla revisione se il comando non cambia la cartella, i
 fogli, la selezione nuova, il risultato come testo JSON, la finestra di
 dialogo chiesta, il catalogo aggiornato e il libro. Il risultato è sempre un
 oggetto: un valore che non lo è sta sotto `value`, i messaggi del comando
-sotto `messages`. I parametri della finestra chiesta portano anche ciò che la
+sotto `messages`, la cella che il comando chiede di aprire sotto
+`editCell` (`{"text": "=SUM()"}` per cominciare una formula, `{}` per aprirla
+col suo contenuto come F2: la shell la apre se non se ne sta già scrivendo
+una). I parametri della finestra chiesta portano anche ciò che la
 finestra mostra all'apertura e che la shell non legge da sé (la regola di
 convalida della cella attiva per `dataValidation`). Un comando che il provider non
 serve, spento o con parametri che non tornano è `BadArgs`. Il provider delle

@@ -7,7 +7,14 @@ import { findTextEditorOrThrow } from "../text/test-support";
 import { cellA1 } from "./merges";
 import { settle, typeInActiveCell, workbookHost, workbookMounted } from "./test-support";
 
+// Ogni foglio montato si smonta alla fine della prova, anche quello che la
+// prova non smonta da sé (smontare due volte non fa niente): un CodeMirror rimasto vivo fa partire un suo
+// timer dopo che l'ambiente se n'è andato («window is not defined»).
+const alive = new Set<{ destroy(): void }>();
+
 afterEach(() => {
+  for (const engine of alive) engine.destroy();
+  alive.clear();
   document.body.replaceChildren();
 });
 
@@ -18,6 +25,7 @@ const refusal = () => {
 async function mounted(options: Parameters<typeof workbookHost>[0] = {}, extra: Parameters<typeof workbookMounted>[3] = {}) {
   const grid = workbookHost(options);
   const foglio = await workbookMounted(grid, "", undefined, extra);
+  alive.add(foglio.engine);
   const button = (name: string) => foglio.host.querySelector<HTMLButtonElement>(`.grid-formula-bar [data-fx="${name}"]`)!;
   const editing = () => foglio.host.querySelector<HTMLElement>(".xl-fxe")!;
   const cellEditor = () => findTextEditorOrThrow(foglio.host.querySelector<HTMLElement>(".grid-cell-editor")!);
