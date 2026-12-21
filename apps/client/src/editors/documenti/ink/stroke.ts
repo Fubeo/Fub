@@ -4,13 +4,12 @@
 // grande quanto il corpo); alzando diventa un segno del documento
 // (`draw.stroke`, un passo di Annulla) e il canvas si svuota. Il tratto resta
 // sulla pagina dove è cominciato; Maiusc lo tiene dritto.
-import type { DisplayInk } from "../engine/display";
 import { DocWorkerCallError } from "../engine/client";
-import { inkOutline } from "../paint/ink";
 import { PDF_HAND } from "../../pdf/hand";
 import { POINTER_PRIORITY, type Disposer, type DxPartContext } from "../context";
 import { dragInk, panInk } from "./drag";
 import type { InkEngineState } from "./engine-state";
+import { clearLive, fillInk, INK_ALPHA, liveCanvas, liveFrame, type InkPen } from "./live";
 import { inkTint } from "./strip";
 import { docInkText } from "./strings";
 
@@ -18,10 +17,7 @@ import { docInkText } from "./strings";
 export const INK_MAX_POINTS = 5000;
 /** I tratti di una pagina (`MAX_INK_PER_PAGE`): l'errore del motore che lo dice lo nomina. */
 export const INK_MAX_PER_PAGE = 2000;
-/** La trasparenza con cui il motore scrive ogni penna (`freeform.rs`): il tratto vivo è già come resterà. */
-const ALPHA = { pen: 1, pencil: 0.85, highlighter: 0.5 } as const;
-
-export type InkPen = keyof typeof ALPHA;
+export type { InkPen } from "./live";
 export type Notify = (message: string, tone?: "info" | "guasto") => void;
 
 /** La penna del motore per l'attrezzo in mano: lui conosce solo penna, matita ed evidenziatore. */
@@ -68,8 +64,7 @@ export async function revealInk(ctx: DxPartContext, engine: InkEngineState, noti
 }
 
 export function mountStroke(ctx: DxPartContext, engine: InkEngineState, notify: Notify): Disposer {
-  const { chrome, stage } = ctx.layers;
-  const canvas = chrome.querySelector<HTMLCanvasElement>(".dx-inkl");
+  const canvas = liveCanvas(ctx);
 
   const draw = (down: PointerEvent, tool: "pen" | "hi", page: number): void => {
     const pen = enginePen(tool);
@@ -82,41 +77,12 @@ export function mountStroke(ctx: DxPartContext, engine: InkEngineState, notify: 
     const points: [number, number][] = [pagePoint(ctx, down, page)];
     let straight = false;
     let frame = 0;
-    const g = canvas?.getContext("2d") ?? null;
     if (canvas) canvas.dataset.pen = pen;
 
-    const clear = (): void => {
-      if (!canvas || !g) return;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(0, 0, canvas.width, canvas.height);
-    };
     const paint = (): void => {
       frame = 0;
-      if (!canvas || !g) return;
-      const k = Math.max(1, globalThis.devicePixelRatio || 1);
-      const w = Math.round(canvas.clientWidth * k);
-      const h = Math.round(canvas.clientHeight * k);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      clear();
-      // Dove sta la pagina nel canvas, coi decimali (`dxInkFrame`): cambia se si scorre a metà tratto.
-      const s = stage.getBoundingClientRect();
-      const b = canvas.getBoundingClientRect();
-      const view = ctx.pane.view();
-      const ox = s.left - b.left - canvas.clientLeft;
-      const oy = s.top - b.top - canvas.clientTop + (view.tops[page] ?? 0) * view.u;
-      g.setTransform(view.u * k, 0, 0, view.u * k, ox * k, oy * k);
-      const item: DisplayInk = { k: "i", p: points, w: width, c: shown, a: ALPHA[pen] };
-      const d = inkOutline(item);
-      if (d === "") return;
-      g.globalAlpha = item.a;
-      g.fillStyle = shown;
-      if (pen === "highlighter") g.globalCompositeOperation = "multiply";
-      g.fill(new Path2D(d));
-      g.globalCompositeOperation = "source-over";
-      g.globalAlpha = 1;
+      const g = liveFrame(ctx, canvas, page);
+      if (g) fillInk(g, { k: "i", p: points, w: width, c: shown, a: INK_ALPHA[pen] }, pen === "highlighter");
     };
     const schedule = (): void => {
       if (frame === 0) frame = requestAnimationFrame(paint);
@@ -124,7 +90,7 @@ export function mountStroke(ctx: DxPartContext, engine: InkEngineState, notify: 
     const stop = (): void => {
       if (frame !== 0) cancelAnimationFrame(frame);
       frame = 0;
-      clear();
+      clearLive(canvas);
       if (canvas) delete canvas.dataset.pen;
     };
 

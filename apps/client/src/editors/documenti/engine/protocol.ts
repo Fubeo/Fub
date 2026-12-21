@@ -142,6 +142,19 @@ export interface DocCommandState {
 export interface DocInkState {
   readonly any: boolean;
   readonly hidden: boolean;
+  /** «Forma automatica»: un tratto che somiglia a una forma la diventa appena scritto. */
+  readonly auto: boolean;
+}
+
+/** Un tratto a mano come lo legge il ponte (`ink_json` di `objects.rs`): i percorsi in punti della pagina, già ruotati. */
+export interface DocInk {
+  /** L'ordine in cui è nato, per Riproduci; `null` nei tratti di un altro programma. */
+  readonly order: number | null;
+  readonly tool: "pen" | "pencil" | "highlighter";
+  /** `RRGGBB` senza `#`, o `null` per il nero. */
+  readonly color: string | null;
+  readonly width: number;
+  readonly paths: readonly (readonly (readonly [number, number])[])[];
 }
 
 /**
@@ -225,6 +238,8 @@ export interface DocObject {
   /** La chiave del disegno di Fub (i suoi byte con `media`), o `null`. */
   readonly svg: string | null;
   readonly alt: string;
+  /** Il tratto, se l'oggetto è inchiostro; `null` per gli altri (manca nei motori di prima). */
+  readonly ink?: DocInk | null;
 }
 
 /** Quali oggetti si chiedono: quello sotto un punto, quelli a queste posizioni, o tutti quelli di una pagina. */

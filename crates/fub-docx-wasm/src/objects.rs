@@ -425,7 +425,44 @@ fn hit_json(doc: &Document, hit: &ObjectHit, boxes: &[[f32; 4]], hf: bool) -> Op
         "hf": hf,
         "svg": svg_at(doc, &pos),
         "alt": object.alt_text(),
+        "ink": ink_json(object, hit),
     }))
+}
+
+/// Un tratto a mano com'è sulla pagina, per il lazo e per «Riproduci»:
+/// l'ordine in cui è nato, la penna, il colore, lo spessore e i punti in
+/// punti della pagina, girati come si vede. `null` per ogni altro oggetto.
+fn ink_json(object: &InlineObject, hit: &ObjectHit) -> Value {
+    let (
+        Some(f),
+        InlineObject::Shape {
+            stroke,
+            stroke_width,
+            ..
+        },
+    ) = (object.ink(), object)
+    else {
+        return Value::Null;
+    };
+    let tool = f.ink.unwrap_or_default();
+    let r = hit.rect;
+    let (cx, cy) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
+    let paths: Vec<Vec<[f32; 2]>> = f
+        .placed(r.x, r.y, r.w, r.h)
+        .into_iter()
+        .map(|(pts, _)| {
+            pts.into_iter()
+                .map(|[x, y]| <[f32; 2]>::from(hit.spin.apply(cx, cy, x, y)))
+                .collect()
+        })
+        .collect();
+    json!({
+        "order": f.order,
+        "tool": tool.name(),
+        "color": stroke.map(|c| c.hex()),
+        "width": stroke_width,
+        "paths": paths,
+    })
 }
 
 /// Se una storia è quella di un'intestazione o di un piè di pagina.

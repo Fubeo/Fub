@@ -325,3 +325,87 @@ fn a_wrong_drawing_changes_nothing() {
     }
     assert_eq!(parts(&before), parts(&docs.package(h).unwrap()));
 }
+
+/// Un tratto a mano dice al lazo e a «Riproduci» com'è: l'ordine in cui è
+/// nato, la penna, il colore, lo spessore e i suoi punti sulla pagina. Il
+/// lazo del motore lo prende con un giro intorno, e lo sposta, lo ricolora e
+/// lo toglie un passo di Annulla alla volta; un'immagine non ha `ink`.
+#[test]
+fn a_stroke_tells_its_ink_and_the_lasso_takes_it() {
+    let mut docs = Docs::new();
+    let h = open(&mut docs, &corpus("oggetti.docx"));
+    for (n, color) in [(0.0, "C0392B"), (40.0, "1F8A4C")] {
+        cmd(
+            &mut docs,
+            h,
+            json!({"id": "draw.stroke", "params": {
+                "page": 0, "points": [[300.0 + n, 600.0], [320.0 + n, 620.0], [340.0 + n, 600.0]],
+                "tool": "pen", "color": color, "width": 2.0,
+            }}),
+        );
+    }
+    let all = page(&mut docs, h);
+    let strokes: Vec<&Value> = all.iter().filter(|o| !o["ink"].is_null()).collect();
+    assert_eq!(strokes.len(), 2, "{all:?}");
+    assert!(
+        all.iter().any(|o| o["ink"].is_null()),
+        "le immagini non hanno inchiostro"
+    );
+    let first = strokes
+        .iter()
+        .find(|o| o["ink"]["color"] == "c0392b" || o["ink"]["color"] == "C0392B")
+        .expect("il primo tratto");
+    let ink = &first["ink"];
+    assert_eq!(ink["tool"], "pen");
+    assert!(near(&ink["width"], 2.0));
+    let pts = ink["paths"][0].as_array().expect("i punti");
+    assert_eq!(pts.len(), 3);
+    assert!(
+        near(&pts[0][0], 300.0) && near(&pts[0][1], 600.0),
+        "{pts:?}"
+    );
+    let orders: Vec<u64> = strokes
+        .iter()
+        .map(|o| o["ink"]["order"].as_u64().expect("l'ordine"))
+        .collect();
+    assert_ne!(orders[0], orders[1]);
+
+    // Il giro prende soltanto il primo tratto.
+    let taken = cmd(
+        &mut docs,
+        h,
+        json!({"id": "draw.lasso", "params": {
+            "page": 0, "points": [[290.0, 590.0], [332.0, 590.0], [332.0, 630.0], [290.0, 630.0]],
+        }}),
+    );
+    assert_eq!(taken["result"]["count"], 1, "{taken}");
+    assert_eq!(taken["result"]["selected"][0], first["pos"]);
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "draw.lassoMove", "params": {"dx": 10.0, "dy": 5.0}}),
+    );
+    let moved = ask(&mut docs, h, json!({"pos": [first["pos"]]})).expect("c'è");
+    assert!(near(&moved[0]["ink"]["paths"][0][0][0], 310.0), "{moved:?}");
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "draw.lassoColor", "params": {"color": "1F5FBF"}}),
+    );
+    let gone = cmd(&mut docs, h, json!({"id": "draw.lassoDelete"}));
+    assert_eq!(gone["result"]["deleted"], 1, "{gone}");
+    let left = page(&mut docs, h)
+        .into_iter()
+        .filter(|o| !o["ink"].is_null())
+        .count();
+    assert_eq!(left, 1);
+    cmd(&mut docs, h, json!({"id": "edit.undo"}));
+    let back = ask(&mut docs, h, json!({"pos": [first["pos"]]})).expect("c'è");
+    assert_eq!(
+        back[0]["ink"]["color"]
+            .as_str()
+            .map(str::to_lowercase)
+            .as_deref(),
+        Some("1f5fbf")
+    );
+}

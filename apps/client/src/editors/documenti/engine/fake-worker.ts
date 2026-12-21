@@ -402,7 +402,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             selected: chosenIn(doc.text, sel),
             blank: sel.anchor.off === sel.focus.off,
             disabled: req.ids.filter((id) => !KNOWN_COMMANDS.has(id) || (id === "edit.undo" && doc.revision === 0)),
-            ink: { any: false, hidden: false },
+            ink: { any: false, hidden: false, auto: false },
             revision: doc.revision,
           },
         };

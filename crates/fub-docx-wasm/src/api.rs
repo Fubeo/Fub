@@ -541,7 +541,8 @@ impl Docs {
         let (_, any) = *doc.ink.insert(
             counted.unwrap_or_else(|| (doc.revision, crate::state::any_ink(&mut doc.session))),
         );
-        state["ink"] = json!({"any": any, "hidden": doc.session.view.hide_ink});
+        let view = &doc.session.view;
+        state["ink"] = json!({"any": any, "hidden": view.hide_ink, "auto": view.draw.ink_to_shape});
         state["revision"] = json!(doc.revision.to_string());
         Ok(state.to_string())
     }
