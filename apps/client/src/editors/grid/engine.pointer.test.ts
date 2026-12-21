@@ -399,8 +399,10 @@ describe("GridEngine con una cartella di Excel", () => {
       press(viewport, "pointerup", first.x, first.y);
       expect(editor.state.doc.toString()).toBe("=1+B2:C3*A1");
       key("Enter");
-      expect(engine.editMode()).toBe("ready");
+      // La formula si prova prima di confermarla: la cella si chiude, e il
+      // modo torna «Pronto», quando la prova risponde.
       await settle();
+      expect(engine.editMode()).toBe("ready");
       expect(host.querySelector<HTMLElement>(".grid-cell-editor")!.hidden).toBe(true);
       expect(host.querySelector(".grid-formula-ref-1")).toBeNull();
       expect(grid.applied[0]?.patches[0]).toMatchObject({ cell: { sheet: "s1", row: "r3", column: "c0" }, after: "=1+B2:C3*A1" });
