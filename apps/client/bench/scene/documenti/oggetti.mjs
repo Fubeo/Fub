@@ -1,5 +1,6 @@
 // Le scene dell'area «oggetti» (piano `piano/cornice-office`, T26): un'immagine e una formula prese col
-// mouse, due immagini scelte insieme e il lazo mentre gira, sulla lettera del banco. Gli oggetti sono
+// mouse, due immagini scelte insieme e il lazo mentre gira, sulla lettera del banco; l'immagine presa con la
+// sezione Oggetto del vassoio (T27, mappa `conformita/documenti/barra.mjs`). Gli oggetti sono
 // dipinti nel canvas, senza un elemento: si clicca nel loro punto, in pixel dall'angolo della pagina
 // (la finestra è larga 1280, la pagina 668). La mappa `conformita/documenti/oggetti.mjs` confronta la
 // cornice su `documenti-oggetto` e `documenti-formula`. Un pezzo di `scene/shell-documenti.mjs`.
@@ -69,6 +70,22 @@ export const SCENE = [
       await sopra(page, p);
       await page.mouse.click(p.x, p.y);
       await cornice(page, "img");
+      await dueFotogrammi(page);
+    },
+  },
+  {
+    id: "documenti-vassoio-oggetto",
+    title: "Documenti: un'immagine presa e la sezione Oggetto del vassoio, col testo intorno",
+    query: LETTERA,
+    prepare: async (page) => {
+      await openWordDocument(page);
+      const p = await punto(page, QUADRO);
+      await sopra(page, p);
+      await page.mouse.click(p.x, p.y);
+      await cornice(page, "img");
+      await page.locator('.pane.focus .of-tab[data-sec="obj"]:not([hidden])').click();
+      await page.waitForSelector('.pane.focus .of-bar[data-sec="obj"] [data-c="ow-inline"]');
+      await page.mouse.move(0, 0);
       await dueFotogrammi(page);
     },
   },
