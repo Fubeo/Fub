@@ -15,6 +15,11 @@ describe("dove cadono le voci della lista (T19)", () => {
     expect(itemBounds({ k: "i", p: [[5, 5], [15, 25]], w: 3, c: "#000000", a: 1 })).toEqual([1, 1, 19, 29]);
   });
 
+  it("un tracciato: ogni punto, anche quelli che guidano le curve, più mezzo bordo", () => {
+    expect(itemBounds({ k: "p", s: [[0, 10, 20], [2, 0, 30, 50, 30, 40, 20], [3]], sc: "#000000", w: 2 })).toEqual([-2, 18, 52, 32]);
+    expect(itemBounds({ k: "p", s: [[0, 10, 20], [1, 30, 40]], fl: { c: "#ffffff", a: 1 } })).toEqual([9, 19, 31, 41]);
+  });
+
   it("una lettera data come contorno: il suo rettangolo portato sulla pagina", () => {
     expect(itemBounds({ k: "o", p: "M0,0", r: [0, -800, 600, 1000], m: [0.01, 0, 0, 0.01, 100, 50], z: 10, c: "#000000", a: 1 })).toEqual([99, 41, 107, 53]);
   });

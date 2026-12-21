@@ -27,6 +27,8 @@ import {
   type OfficeSwatch,
 } from "../../../kit/office-bar";
 import { readBinding } from "../../../ui/commands";
+import type { Lifetime } from "../../../ui/lifetime";
+import { insertObjectItems } from "./insert";
 import { openBandForm, type Band } from "./running-form";
 import { barText as t, type BarKey } from "./strings";
 import { openStyleMenu, type StyleSave } from "./style-form";
@@ -108,6 +110,10 @@ export interface BarDeps {
   object(action: "alt" | "drawing" | "remove"): void;
   /** Il vassoio è ancora vivo (un menu letto tardi non si apre su un vassoio smontato). */
   alive(): boolean;
+  /** Come `send`, ma dice se il comando è riuscito; `join` lo mette nel passo di annullamento di prima (il modulo dell'equazione). */
+  run(command: string, params?: Readonly<Record<string, unknown>>, join?: boolean): Promise<boolean>;
+  /** La vita del vassoio: i riquadri che le voci aprono si chiudono con lui. */
+  readonly lifetime: Lifetime;
 }
 
 type Params = Readonly<Record<string, unknown>>;
@@ -197,6 +203,10 @@ export const BAR_COMMANDS: readonly string[] = [
   "para.lineSpacing",
   "references.footnote",
   "references.endnote",
+  "insert.table",
+  "insert.shape",
+  "insert.textBox",
+  "insert.equation",
   "insert.pageBreak",
   "references.toc",
   "insert.pageField",
@@ -500,6 +510,8 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
   ];
 
   const insert: Item[] = [
+    ...insertObjectItems(deps, engineOff),
+    "|",
     { id: "fn", name: t("fn"), key: readBinding("Mod-Alt-f"), text: t("fn.text"), icon: "footnote", pri: 5, off: (s) => engineOff(s, "references.footnote"), run: () => send("references.footnote", {}) },
     { id: "en", name: t("en"), key: readBinding("Mod-Alt-d"), icon: "footnote", pri: 2, off: (s) => engineOff(s, "references.endnote"), run: () => send("references.endnote", {}) },
     { id: "pb", name: t("pb"), key: readBinding("Mod-Enter"), text: t("pb.text"), icon: "page-break", pri: 6, off: (s) => engineOff(s, "insert.pageBreak"), run: () => send("insert.pageBreak") },

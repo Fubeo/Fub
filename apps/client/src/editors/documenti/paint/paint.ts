@@ -12,12 +12,12 @@
 // carta scura (`views/night.ts`, T28): il testo col suo contrasto, i fondi
 // come fondi, le righe come testo grande.
 
-import type { DisplayImage, DisplayItem, DisplayRect, PageDisplay } from "../engine/display";
+import type { DisplayImage, DisplayItem, DisplayPath, DisplayRect, PageDisplay } from "../engine/display";
 import { itemBounds, touches, type Bounds } from "./bounds";
 import { paintGlyphs, paintOutline, type FaceName, type GlyphState } from "./glyphs";
 import type { ImageState } from "./images";
 import type { InkPainter } from "./ink";
-import { textUse, type Adapter } from "../../../theme/adapt";
+import { textUse, type Adapter, type Use } from "../../../theme/adapt";
 
 export interface PaintEnv {
   /** Il carattere registrato di una faccia del motore (`fonts/faces.ts`). */
@@ -134,6 +134,9 @@ export function paintItems(
       case "m":
         paintImage(ctx, item, env, strength);
         break;
+      case "p":
+        paintPath(ctx, item, env.tone ?? null, strength);
+        break;
       case "t": {
         const font = glyphs.font;
         ctx.save();
@@ -177,5 +180,62 @@ export function paintPage(ctx: CanvasRenderingContext2D, page: PageDisplay, env:
   const hf = page.hf ?? 0;
   if (hf > 0) paintItems(ctx, page.d.slice(0, hf), env, glyphs, cull, strength.header);
   paintItems(ctx, hf > 0 ? page.d.slice(hf) : page.d, env, glyphs, cull, strength.body);
+  ctx.restore();
+}
+
+/** `#rrggbb` con l'opacità `a`, per una tappa di sfumatura; un colore d'altra forma resta com'è. */
+function withAlpha(color: string, a: number): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  if (m === null) return color;
+  const alpha = Number.isFinite(a) ? Math.min(1, Math.max(0, a)) : 1;
+  return `rgba(${parseInt(m[1]!, 16)}, ${parseInt(m[2]!, 16)}, ${parseInt(m[3]!, 16)}, ${alpha})`;
+}
+
+/**
+ * Un tracciato: prima il riempimento, poi il bordo, come il motore. Di notte
+ * il fondo va sulla carta come i riempimenti e il bordo come il testo grande.
+ */
+function paintPath(ctx: CanvasRenderingContext2D, item: DisplayPath, tone: Adapter | null, strength: number): void {
+  const color = (c: string, use: Use): string => (tone ? tone.color(c, use) : c);
+  ctx.save();
+  ctx.beginPath();
+  for (const seg of item.s) {
+    switch (seg[0]) {
+      case 0:
+        ctx.moveTo(seg[1], seg[2]);
+        break;
+      case 1:
+        ctx.lineTo(seg[1], seg[2]);
+        break;
+      case 2:
+        ctx.bezierCurveTo(seg[1], seg[2], seg[3], seg[4], seg[5], seg[6]);
+        break;
+      case 3:
+        ctx.closePath();
+        break;
+    }
+  }
+  const fill = item.fl;
+  if (fill !== undefined) {
+    if ("c" in fill) {
+      ctx.globalAlpha = fill.a * strength;
+      ctx.fillStyle = color(fill.c, "fill");
+    } else {
+      const g = "l" in fill ? ctx.createLinearGradient(...fill.l) : ctx.createRadialGradient(fill.r[0], fill.r[1], 0, fill.r[0], fill.r[1], fill.r[2]);
+      for (const [at, c, a] of fill.t) g.addColorStop(Number.isFinite(at) ? Math.min(1, Math.max(0, at)) : 0, withAlpha(color(c, "fill"), a));
+      ctx.globalAlpha = strength;
+      ctx.fillStyle = g;
+    }
+    ctx.fill();
+  }
+  if (item.sc !== undefined && (item.w ?? 0) > 0) {
+    ctx.globalAlpha = strength;
+    ctx.strokeStyle = color(item.sc, "large");
+    ctx.lineWidth = item.w ?? 0;
+    ctx.lineCap = item.cp ?? "butt";
+    ctx.lineJoin = "miter";
+    ctx.setLineDash(item.ds ?? []);
+    ctx.stroke();
+  }
   ctx.restore();
 }

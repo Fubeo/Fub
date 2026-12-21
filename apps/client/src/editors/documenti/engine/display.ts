@@ -101,6 +101,37 @@ export interface DisplayClip {
   readonly d: readonly DisplayItem[];
 }
 
+/**
+ * Un pezzo di tracciato: `[0, x, y]` sposta, `[1, x, y]` linea,
+ * `[2, x1, y1, x2, y2, x, y]` curva, `[3]` chiude.
+ */
+export type DisplayPathSeg =
+  | readonly [0, number, number]
+  | readonly [1, number, number]
+  | readonly [2, number, number, number, number, number, number]
+  | readonly [3];
+
+/** Una tappa di sfumatura: posizione 0..1, colore, opacità. */
+export type DisplayStop = readonly [number, string, number];
+
+/** Il riempimento di un tracciato: un colore o una sfumatura (lineare da `l`, circolare da `r` `[cx, cy, raggio]`). */
+export type DisplayPaint =
+  | { readonly c: string; readonly a: number }
+  | { readonly l: readonly [number, number, number, number]; readonly t: readonly DisplayStop[] }
+  | { readonly r: readonly [number, number, number]; readonly t: readonly DisplayStop[] };
+
+/** Un tracciato: una forma, la cornice di una casella di testo, un grafico. */
+export interface DisplayPath {
+  readonly k: "p";
+  readonly s: readonly DisplayPathSeg[];
+  readonly fl?: DisplayPaint;
+  /** Il bordo, con `w`, i tratti `ds` e la punta `cp`. */
+  readonly sc?: string;
+  readonly w?: number;
+  readonly ds?: readonly number[];
+  readonly cp?: CanvasLineCap;
+}
+
 export type DisplayItem =
   | DisplayGlyphs
   | DisplayOutline
@@ -109,7 +140,8 @@ export type DisplayItem =
   | DisplayInk
   | DisplayImage
   | DisplayTransform
-  | DisplayClip;
+  | DisplayClip
+  | DisplayPath;
 
 export interface PageDisplay {
   /** Misure della pagina in punti. */
@@ -174,6 +206,39 @@ function isGlyphs(item: Fields): boolean {
   );
 }
 
+/** Quanti numeri segue ogni comando di un tracciato. */
+const SEG_NUMBERS = [2, 2, 6, 0] as const;
+
+function isSeg(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  const [op, ...rest] = value as unknown[];
+  return (op === 0 || op === 1 || op === 2 || op === 3) && rest.length === SEG_NUMBERS[op] && rest.every(isNumber);
+}
+
+function isStop(value: unknown): boolean {
+  return Array.isArray(value) && value.length === 3 && isNumber(value[0]) && typeof value[1] === "string" && COLOR.test(value[1]) && isNumber(value[2]) && value[2] >= 0 && value[2] <= 1;
+}
+
+function isPathFill(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  if ("c" in value) return isPaint(value);
+  const stops = Array.isArray(value.t) && value.t.length > 0 && value.t.every(isStop);
+  return stops && ("l" in value ? isNumbers(value.l, 4) : isNumbers(value.r, 3));
+}
+
+const CAPS: readonly unknown[] = ["butt", "square", "round"];
+
+function isPath(item: Fields): boolean {
+  return (
+    Array.isArray(item.s) &&
+    item.s.every(isSeg) &&
+    (item.fl === undefined || isPathFill(item.fl)) &&
+    (item.sc === undefined || (typeof item.sc === "string" && COLOR.test(item.sc) && isNumber(item.w))) &&
+    (item.ds === undefined || (Array.isArray(item.ds) && item.ds.every(isNumber))) &&
+    (item.cp === undefined || CAPS.includes(item.cp))
+  );
+}
+
 function isItems(value: unknown, depth: number): boolean {
   return depth <= MAX_DISPLAY_DEPTH && Array.isArray(value) && value.every((item) => isItem(item, depth));
 }
@@ -205,6 +270,8 @@ function isItem(value: unknown, depth: number): boolean {
       return isNumbers(value.m, 6) && isItems(value.d, depth + 1);
     case "x":
       return isNumbers(value.r, 4) && isItems(value.d, depth + 1);
+    case "p":
+      return isPath(value);
     default:
       return false;
   }

@@ -270,6 +270,47 @@ fn the_display_list_of_the_first_page_matches_the_fixture() {
     );
 }
 
+/// Le voci `p` di una lista, anche dentro i gruppi.
+fn paths(items: &Value, out: &mut Vec<Value>) {
+    for item in items.as_array().into_iter().flatten() {
+        if item["k"] == "p" {
+            out.push(item.clone());
+        }
+        paths(&item["d"], out);
+    }
+}
+
+/// Una casella di testo e una forma inserite si vedono: la casella col fondo
+/// bianco e il bordo nero che il motore le dà, la stella col suo contorno.
+#[test]
+fn an_inserted_text_box_and_shape_are_drawn() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "senza-perdite.docx");
+    let at = json!({"story": "body", "path": [0], "off": 0});
+    let sel = json!({"anchor": at, "focus": at});
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.shape", "params": {"kind": "star"}, "sel": sel}),
+    )
+    .unwrap();
+    cmd(&mut docs, h, json!({"id": "insert.textBox", "sel": sel})).unwrap();
+    let list = parse(&docs.display(h, 0).unwrap());
+    let mut found = Vec::new();
+    paths(&list["d"], &mut found);
+    let boxed = found.iter().any(|p| {
+        p["fl"] == json!({"c": "#ffffff", "a": 1.0})
+            && p["sc"] == "#000000"
+            && p["s"].as_array().is_some_and(|s| s.len() == 5)
+    });
+    assert!(boxed, "la cornice della casella: {found:?}");
+    let star = found
+        .iter()
+        .any(|p| p["s"].as_array().is_some_and(|s| s.len() == 11));
+    assert!(star, "la stella, dieci punte e la chiusura: {found:?}");
+}
+
 /// Senza i segni di revisione la pagina è quella del testo finale: le stesse
 /// lettere, allo stesso posto, che si avrebbero ad accettare tutto, ma le
 /// modifiche restano da decidere e il documento non cambia.
