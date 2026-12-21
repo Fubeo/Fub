@@ -7,7 +7,7 @@
 import { t } from "../../../i18n/strings";
 import { officeList, type OfficeListItem } from "../../../kit/office-bar";
 import { penCaseText } from "../../../ui/astuccio-testi";
-import { iconEl } from "../../../ui/icons";
+import { HI_COLORS, INK_COLORS, openInkBar, type InkBar } from "../../../ui/ink-selection";
 import { openLifetime } from "../../../ui/lifetime";
 import { POINTER_PRIORITY, type DxPartContext } from "../context";
 import { DocWorkerCallError } from "../engine/client";
@@ -29,10 +29,6 @@ const MAX_POINTS = 512;
 const STEP = 1.5;
 /** Quanto si muove il puntatore, in pixel, prima che il clic nel riquadro diventi uno spostamento. */
 const MOVE_FROM = 3;
-
-/** I colori per ricolorare (`PDK_INK`, `PDK_HI` del prototipo), senza `#` come li vuole il motore. */
-export const INK_COLORS = ["1c1f1e", "d2332b", "1f6fd0", "1d8a4e", "e07a12", "7d4cc2"] as const;
-export const HI_COLORS = ["ffe45c", "a8ee9a", "ffb3d0", "9fdcff", "ffc98a"] as const;
 
 /** Il giro con un punto in più, se è abbastanza lontano dall'ultimo (come `objects/lasso.ts`). */
 export function traced(ring: readonly Point[], p: Point, min: number): readonly Point[] {
@@ -110,7 +106,7 @@ export function mountLasso(ctx: DxPartContext, engine: InkEngineState, replay: I
   let asked = 0;
   let shift: [number, number] | null = null;
   let box: HTMLElement | null = null;
-  let bar: HTMLElement | null = null;
+  let bar: InkBar | null = null;
   let layer: (() => void) | null = null;
 
   const positions = (): DocPos[] => taken?.objects.map((object) => object.pos) ?? [];
@@ -135,21 +131,7 @@ export function mountLasso(ctx: DxPartContext, engine: InkEngineState, replay: I
     const host = ctx.layers.chrome;
     const c = host.getBoundingClientRect();
     const r = box.getBoundingClientRect();
-    const W = host.clientWidth;
-    const H = host.clientHeight;
-    const b = [r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top] as const;
-    bar.hidden = b[3] < 0 || b[1] > H;
-    if (bar.hidden) return;
-    const pad = 8;
-    const w = bar.offsetWidth;
-    const h = bar.offsetHeight;
-    const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
-    const x = clamp((b[0] + b[2]) / 2 - w / 2, pad, Math.max(pad, W - w - pad));
-    let y = b[1] - h - 10;
-    if (y < pad) y = b[3] + 10;
-    if (y + h > H - pad) y = clamp(b[1] + 10, pad, Math.max(pad, H - h - pad));
-    bar.style.left = `${Math.round(x)}px`;
-    bar.style.top = `${Math.round(y)}px`;
+    bar.place([r.left - c.left, r.top - c.top, r.right - c.left, r.bottom - c.top], host.clientWidth, host.clientHeight);
   };
 
   const placeBox = (): void => {
@@ -168,18 +150,6 @@ export function mountLasso(ctx: DxPartContext, engine: InkEngineState, replay: I
     placeBar();
   };
 
-  const button = (kind: string, label: string, child: Node | null, disabled = false): HTMLButtonElement => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "ink-sel-b";
-    b.dataset.ink = kind;
-    b.setAttribute("aria-label", label);
-    b.dataset.tip = label;
-    b.disabled = disabled;
-    if (child) b.append(child);
-    return b;
-  };
-
   const leave = (): void => {
     taken = null;
     shift = null;
@@ -187,11 +157,8 @@ export function mountLasso(ctx: DxPartContext, engine: InkEngineState, replay: I
     layer = null;
     box?.remove();
     box = null;
-    if (bar) {
-      if (bar.contains(document.activeElement)) ctx.pane.scroller.focus({ preventScroll: true });
-      bar.remove();
-      bar = null;
-    }
+    bar?.close();
+    bar = null;
   };
 
   /** Lascia i segni presi; il motore li dimentica anche lui. */
@@ -249,70 +216,34 @@ export function mountLasso(ctx: DxPartContext, engine: InkEngineState, replay: I
       leave();
       return;
     }
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.className = "ink-sel";
-      bar.setAttribute("role", "toolbar");
-      bar.setAttribute("aria-label", t("pen_case.lasso.toolbar"));
-      bar.addEventListener("pointerdown", (e) => e.stopPropagation());
-      bar.addEventListener("click", (e) => {
-        const b = e.target instanceof Element ? e.target.closest<HTMLButtonElement>("[data-ink]") : null;
-        if (!b || b.disabled) return;
-        const kind = b.dataset.ink;
-        if (kind === "del") {
+    bar ??= openInkBar(ctx.layers.chrome, {
+      home: ctx.pane.scroller,
+      run(key, button) {
+        if (key === "del") {
           void run("draw.lassoDelete", {}, "drop").catch(fail);
           ctx.pane.scroller.focus({ preventScroll: true });
-        } else if (kind === "play") ctx.bus.emit("ink:replay");
-        else if (kind === "shape") ctx.bus.emit("ink:shapes");
-        else if (kind === "color") colorMenu(b);
-      });
-      bar.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
-          if (replay.playing()) {
-            replay.stop();
-            return;
-          }
-          drop();
-          ctx.pane.scroller.focus({ preventScroll: true });
-        } else if (e.key === "Delete" || e.key === "Backspace") {
-          e.preventDefault();
-          e.stopPropagation();
-          void run("draw.lassoDelete", {}, "drop").catch(fail);
-          ctx.pane.scroller.focus({ preventScroll: true });
+        } else if (key === "play") ctx.bus.emit("ink:replay");
+        else if (key === "shape") ctx.bus.emit("ink:shapes");
+        else colorMenu(button);
+      },
+      escape() {
+        if (replay.playing()) {
+          replay.stop();
+          return;
         }
-      });
-      ctx.layers.chrome.append(bar);
-    }
-    const keep = bar.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.ink : undefined;
-    const pens = objects.filter((object) => !isHi(object));
-    const first = pens[0] ?? objects[0]!;
+        drop();
+        ctx.pane.scroller.focus({ preventScroll: true });
+      },
+    });
+    const first = objects.find((object) => !isHi(object)) ?? objects[0]!;
     const hex = `#${first.ink?.color ?? "1c1f1e"}`;
-    const playing = replay.playing();
-    const count = document.createElement("span");
-    count.className = "ink-sel-n";
-    count.textContent = objects.length === 1 ? t("pen_case.lasso.count_one") : t("pen_case.lasso.count_many", { n: objects.length });
-    const sep = document.createElement("i");
-    sep.className = "ink-sel-sep";
-    sep.setAttribute("aria-hidden", "true");
-    const dot = document.createElement("span");
-    dot.className = "ink-dot";
-    dot.style.setProperty("--c", isHi(first) ? hex : inkTint(ctx.state.get(), hex));
-    const color = button("color", t("pen_case.lasso.color"), dot);
-    color.setAttribute("aria-haspopup", "menu");
-    const shape = button("shape", t("pen_case.lasso.to_shape"), iconEl("shapes"), !objects.some((object) => object.ink && !isHi(object)));
-    const play = button("play", t(playing ? "pen_case.lasso.stop" : "pen_case.lasso.play"), iconEl(playing ? "stop" : "replay"), !objects.some((object) => object.ink));
-    play.setAttribute("aria-pressed", String(playing));
-    const del = button("del", t("pen_case.lasso.delete"), iconEl("trash"));
-    bar.replaceChildren(count, sep, color, shape, play, del);
-    if (keep) {
-      // Il fuoco torna sul tasto di prima, o sul primo acceso vicino (`inkSelKeep`): resta nella barretta.
-      const all = [...bar.querySelectorAll<HTMLButtonElement>("[data-ink]")];
-      const k = all.findIndex((b) => b.dataset.ink === keep);
-      const next = k < 0 ? undefined : [...all.slice(k), ...all.slice(0, k).reverse()].find((b) => !b.disabled);
-      next?.focus({ preventScroll: true });
-    }
+    bar.paint({
+      count: objects.length,
+      color: isHi(first) ? hex : inkTint(ctx.state.get(), hex),
+      shape: objects.some((object) => object.ink && !isHi(object)),
+      play: objects.some((object) => object.ink),
+      playing: replay.playing(),
+    });
     if (!layer) {
       layer = ctx.keys.push({
         key(event) {

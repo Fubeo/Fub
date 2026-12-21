@@ -18,6 +18,7 @@ export const EN_PDF = {
   "pdf.zoom.fit_width": "Fit width",
   "pdf.zoom.fit_page": "Fit page",
   "pdf.zoom.auto": "Automatic",
+  "pdf.paper.label": "Page paper",
   "pdf.paper.system": "Follow theme",
   "pdf.paper.light": "Light paper",
   "pdf.paper.dark": "Dark paper",
@@ -36,6 +37,8 @@ export const EN_PDF = {
   // States, errors and password
   "pdf.state.loading": "Opening PDF…",
   "pdf.state.failed": "This PDF could not be opened.",
+  "pdf.state.damaged": "The file is damaged or incomplete.",
+  "pdf.state.failed_hint": "Try again, or open it with another program.",
   "pdf.state.retry": "Try again",
   "pdf.password.prompt": "This PDF is password protected.",
   "pdf.password.placeholder": "Password",

@@ -3,7 +3,11 @@
 // con sfondo `<img>` sicuro per gli elementi `.fubann` sconosciuti (`store.backdrop(page)`).
 import { t } from "../../i18n/strings";
 import { notify } from "../../ui/notify";
-import { PDF_NOTE_COLOR_ATTR, type PdfMark, type PdfMarkDraft } from "./annotations";
+import { inkGrainFill } from "../../ink/dom/grain";
+import { inkPath } from "../../ink/outline";
+import type { PenId } from "../../ink/pens";
+import { quantizeInk, type InkSample } from "../../ink/sample";
+import { isClosedShape, isLinePen, PDF_NOTE_COLOR_ATTR, strokeBrush, strokeSamples, type PdfMark, type PdfMarkDraft } from "./annotations";
 import type { BackdropNotice } from "./backdrop";
 import type { PdfPageRec, PdfViewState } from "./state";
 
@@ -37,13 +41,38 @@ export function tintColor(state: PdfViewState, color: string): string {
   return color;
 }
 
-function strokePathD(pts: readonly number[]): string {
-  if (pts.length < 2) return "";
-  let d = `M${fmt(pts[0]!)} ${fmt(pts[1]!)}`;
-  for (let i = 2; i + 1 < pts.length; i += 2) {
-    d += `L${fmt(pts[i]!)} ${fmt(pts[i + 1]!)}`;
+/// La linea di una penna dal segno uniforme: gli angoli fra un campione e
+/// l'altro si arrotondano di poco, come fa la punta vera; una forma chiusa e
+/// una linea dritta restano come sono.
+function strokePathD(pts: readonly number[], sharp: boolean): string {
+  const n = Math.floor(pts.length / 2);
+  const at = (i: number): string => `${fmt(pts[2 * i]!)} ${fmt(pts[2 * i + 1]!)}`;
+  if (n === 0) return "";
+  if (n === 1) return `M${at(0)}h0`;
+  let d = `M${at(0)}`;
+  for (let i = 1; i < n - 1; i++) {
+    const mid = `${fmt((pts[2 * i]! + pts[2 * i + 2]!) / 2)} ${fmt((pts[2 * i + 1]! + pts[2 * i + 3]!) / 2)}`;
+    d += sharp ? `L${at(i)}` : `Q${at(i)} ${mid}`;
   }
-  return d;
+  return `${d}L${at(n - 1)}`;
+}
+
+/// Un tratto (`pdkInkNode` del simulatore): le penne dal segno uniforme sono
+/// una linea col tratto tondo, le altre il contorno pieno che mostra anche la
+/// lavagna; la matita ha la sua grana.
+function strokeNode(it: PdfMark, pts: readonly number[], color: string, line: Record<string, string | number>): SVGElement {
+  const pen: PenId | null = it.k === "hi" ? "highlighter" : it.pen ?? (it.brush ? null : "ballpoint");
+  const opacity: Record<string, number> = pen === "marker" ? { opacity: 0.9 } : pen === "pencil" ? { opacity: 0.92 } : {};
+  if (pen !== null && isLinePen(pen)) return svgEl("path", { ...line, ...opacity, d: strokePathD(pts, isClosedShape(it)) });
+  let d = it.outline ?? "";
+  if (!d) {
+    try {
+      d = inkPath(quantizeInk(strokeSamples(it)), strokeBrush(it));
+    } catch {
+      return svgEl("path", { ...line, ...opacity, d: strokePathD(pts, false) });
+    }
+  }
+  return svgEl("path", { d, fill: pen === "pencil" ? inkGrainFill(color) : color, ...opacity, "data-id": it.id });
 }
 
 function buildMarkNode(state: PdfViewState, it: PdfMark): SVGElement {
@@ -57,12 +86,7 @@ function buildMarkNode(state: PdfViewState, it: PdfMark): SVGElement {
     "data-id": it.id || "",
   };
 
-  if (it.pts && it.pts.length >= 2) {
-    const opacity = it.pen === "marker" ? 0.9 : it.pen === "pencil" ? 0.92 : undefined;
-    const attrs: Record<string, string | number> = { ...lineAttrs, d: strokePathD(it.pts) };
-    if (opacity !== undefined) attrs.opacity = opacity;
-    return svgEl("path", attrs);
-  }
+  if (it.pts && it.pts.length >= 2) return strokeNode(it, it.pts, stroke, lineAttrs);
 
   if (it.k === "rect") {
     return svgEl("rect", {
@@ -129,7 +153,7 @@ function buildMarkNode(state: PdfViewState, it: PdfMark): SVGElement {
   // Nota (foglietto)
   const g = svgEl("g", {
     class: "pdk-n",
-    transform: `translate(${fmt(it.x ?? 0)} ${fmt(it.y ?? 0)}) rotate(-4 10 10)`,
+    transform: noteTransform(it),
     "data-id": it.id || "",
     [PDF_NOTE_COLOR_ATTR]: it.c || "giallo",
     role: "button",
@@ -144,6 +168,9 @@ function buildMarkNode(state: PdfViewState, it: PdfMark): SVGElement {
   );
   return g;
 }
+
+/// Come sta sulla pagina il segno di una nota: appena storto.
+export const noteTransform = (it: Pick<PdfMark, "x" | "y">): string => `translate(${fmt(it.x ?? 0)} ${fmt(it.y ?? 0)}) rotate(-4 10 10)`;
 
 function ensureLayer(state: PdfViewState, rec: PdfPageRec, hi: boolean): SVGSVGElement {
   const existing = hi ? rec.hi : rec.ann;
@@ -238,6 +265,15 @@ export function showDraftMark(
   return node;
 }
 
+/// Un tratto scritto fino a `samples`: Riproduci lo mostra al posto del suo
+/// segno finché non è finito.
+export function partialStroke(state: PdfViewState, mark: PdfMark, samples: readonly InkSample[]): SVGElement {
+  const { outline: _whole, ...rest } = mark;
+  const node = buildMarkNode(state, { ...rest, samples, pts: samples.flatMap(({ x, y }) => [x, y]) });
+  node.removeAttribute("data-id");
+  return node;
+}
+
 /// Esporta l'accesso allo strato SVG (`.pdv-hi` o `.pdv-ann`) della pagina `rec` (T19).
 export function markLayer(state: PdfViewState, rec: PdfPageRec, hi: boolean): SVGSVGElement {
   return ensureLayer(state, rec, hi);
@@ -262,6 +298,7 @@ export function renderPageMarks(state: PdfViewState, rec: PdfPageRec): void {
   for (const item of items) {
     ensureLayer(state, rec, item.k === "hi").append(buildMarkNode(state, item));
   }
+  state.emit("marks", rec);
 }
 
 /// Mostra una volta sola all'apertura eventuali avvisi dello store `.fubann`.

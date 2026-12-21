@@ -82,3 +82,41 @@ export function ensureInkGrainVar(): void {
     // Ambienti headless senza implementazione completa di toDataURL
   }
 }
+
+const PATTERN_NS = "http://www.w3.org/2000/svg";
+/// Il lato del motivo della grana, in unità del disegno: la grana è la stessa a ogni zoom.
+const PATTERN_SIDE = 24;
+const patternMemo = new Map<string, SVGPatternElement>();
+let patternHost: SVGSVGElement | null = null;
+
+/// Il riempimento della matita `color` in un disegno SVG: un motivo con la sua
+/// grana, uno per colore, in un disegno nascosto della pagina. Dove la grana
+/// non si può disegnare resta il colore pieno.
+export function inkGrainFill(color: string): string {
+  let pattern = patternMemo.get(color);
+  if (!pattern) {
+    let url = "";
+    try {
+      url = inkGrainCanvas(color)?.toDataURL() ?? "";
+    } catch {
+      // Ambienti headless senza `toDataURL`
+    }
+    if (!url.startsWith("data:image/")) return color;
+    pattern = document.createElementNS(PATTERN_NS, "pattern");
+    const image = document.createElementNS(PATTERN_NS, "image");
+    for (const [name, value] of Object.entries({ id: `ink-grana-${patternMemo.size}`, patternUnits: "userSpaceOnUse", width: PATTERN_SIDE, height: PATTERN_SIDE })) pattern.setAttribute(name, String(value));
+    for (const [name, value] of Object.entries({ href: url, width: PATTERN_SIDE, height: PATTERN_SIDE, preserveAspectRatio: "none" })) image.setAttribute(name, String(value));
+    pattern.append(image);
+    patternMemo.set(color, pattern);
+  }
+  if (!patternHost) {
+    patternHost = document.createElementNS(PATTERN_NS, "svg");
+    patternHost.setAttribute("aria-hidden", "true");
+    patternHost.setAttribute("width", "0");
+    patternHost.setAttribute("height", "0");
+    patternHost.style.position = "absolute";
+  }
+  if (!patternHost.isConnected) document.body.append(patternHost);
+  if (pattern.parentNode !== patternHost) patternHost.append(pattern);
+  return `url(#${pattern.id})`;
+}

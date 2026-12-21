@@ -303,8 +303,9 @@ export function wireFind(state: PdfViewState, life: Lifetime): PdfFindHandle {
   };
 
   const onInput = (): void => {
+    // La scansione in corso va avanti: la ferma `search` se la parola cambia
+    // davvero (uno spazio in fondo la lascia uguale).
     if (debounceTimer !== null) clearTimeout(debounceTimer);
-    if (yieldTimer !== null) clearTimeout(yieldTimer);
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
       void search(findIn.value);

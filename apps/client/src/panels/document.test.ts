@@ -502,11 +502,11 @@ describe("il collegamento a una pagina di un PDF (T32)", () => {
     await openWikilink("guida", undefined, undefined, NOTE, { gesture: true }).then(() => waitFor("il PDF, non una nota nuova", () => shownPage() === "Pagina 1 di 5"));
   });
 
-  it("un PDF rotto resta l'errore di sempre", async () => {
+  it("un PDF rotto lo dice in italiano, senza il testo del motore", async () => {
     box.broken = true;
     try {
       await openNoteCard("page=3");
-      await waitFor("l'errore del PDF", () => (visible('.pdv-state[data-state="failed"]')[0]?.textContent ?? "").includes("PDF rotto"));
+      await waitFor("l'errore del PDF", () => /^Questo PDF non si apre\.(?!.*PDF rotto)/s.test(visible('.pdv-state[data-state="failed"]')[0]?.textContent ?? ""));
     } finally {
       box.broken = false;
     }

@@ -83,4 +83,46 @@ describe("editors/pdf/text", () => {
 
     view.destroy();
   });
+
+  it("la selezione prende le parole e le copia; la sentinella la segue, e a vista chiusa nessuno ascolta più", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = mountPdfView(host, { title: "text.pdf", documentId: "Libri/text.pdf", doc: makeTextDoc(), annotations: null, openExternal: null, retry: () => {} });
+    await new Promise((r) => setTimeout(r, 20));
+    const layer = host.querySelector<HTMLElement>('.pdv-page[data-n="1"] .pdv-text')!;
+    const [first, second] = layer.querySelectorAll("span");
+    // Il banco dei test accoda `selectionchange`, come il browser.
+    const changed = async (): Promise<void> => {
+      document.dispatchEvent(new Event("selectionchange"));
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    const selection = document.getSelection()!;
+    const range = document.createRange();
+    range.setStart(first!.firstChild!, 0);
+    range.setEnd(second!.firstChild!, 5);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    await changed();
+    expect(selection.toString().replace(/\s+/g, "")).toBe("Ciaomondo");
+    expect(layer.hasAttribute("data-sel")).toBe(true);
+    // La sentinella sta subito dopo l'ultima parola presa: il vuoto sotto non allunga la selezione.
+    expect(second!.nextElementSibling?.className).toBe("pdv-eoc");
+
+    selection.removeAllRanges();
+    await changed();
+    expect(layer.hasAttribute("data-sel")).toBe(false);
+    expect(layer.lastElementChild?.className).toBe("pdv-eoc");
+
+    view.destroy();
+    // Una selezione fatta dopo la chiusura non la guarda più nessuno.
+    const stray = document.createElement("div");
+    stray.className = "pdv-text";
+    stray.textContent = "altrove";
+    document.body.append(stray);
+    range.selectNodeContents(stray);
+    selection.addRange(range);
+    await changed();
+    expect(stray.hasAttribute("data-sel")).toBe(false);
+    selection.removeAllRanges();
+  });
 });

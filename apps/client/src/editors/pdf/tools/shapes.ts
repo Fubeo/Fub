@@ -1,65 +1,58 @@
-// Strumenti forme (rettangolo, ellisse, linea, freccia) per il PDF (T21).
+// Le forme (rettangolo, ellisse, linea, freccia) e la copertura sul PDF, `pdkShape` del simulatore (T21): si
+// tirano da un angolo all'altro e si vedono intanto (`.pdk-draft`). Maiusc le tiene regolari: a passi di 45
+// gradi le linee, col lato più corto il rettangolo e l'ellisse. Fuori dalla pagina si fermano al suo bordo.
 import type { PdfMarkDraft } from "../annotations";
 import { PDF_HAND } from "../hand";
-import type { PdfPointHit, PdfToolContext } from "./context";
+import { clamp, type PdfPointHit, type PdfToolContext } from "./context";
 
-function snapAngle(dx: number, dy: number): readonly [number, number] {
-  const len = Math.hypot(dx, dy);
-  if (len === 0) return [0, 0];
-  const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
-  return [Math.cos(angle) * len, Math.sin(angle) * len];
-}
+/// Sotto questa misura, in pixel dello schermo, non si posa niente.
+const SMALLEST_PX = 4;
 
 export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): void {
   if (!ctx.annotations || !ctx.annotations.store.writable()) return;
   const kind = PDF_HAND.tool;
-  if (kind !== "rect" && kind !== "ellipse" && kind !== "line" && kind !== "arrow") return;
-
-  const style = PDF_HAND.style.shape;
-  const x0 = hit.x;
-  const y0 = hit.y;
-  let x1 = x0;
-  let y1 = y0;
+  if (kind !== "rect" && kind !== "ellipse" && kind !== "line" && kind !== "arrow" && kind !== "cover") return;
+  const flat = kind === "line" || kind === "arrow";
+  const look = kind === "cover" ? { c: PDF_HAND.style.cover.c } : { c: PDF_HAND.style.shape.c, s: PDF_HAND.style.shape.s };
+  let to: PdfPointHit = hit;
   let shift = e.shiftKey;
 
   /// La forma com'è adesso; `null` finché è troppo piccola per restare.
   const current = (): PdfMarkDraft | null => {
-    let dx = x1 - x0;
-    let dy = y1 - y0;
-    if (Math.hypot(dx, dy) < 2) return null;
-    if (kind === "line" || kind === "arrow") {
-      if (shift) [dx, dy] = snapAngle(dx, dy);
-      return { k: kind, c: style.c, s: style.s, x: x0, y: y0, x2: x0 + dx, y2: y0 + dy };
+    let dx = to.x - hit.x;
+    let dy = to.y - hit.y;
+    if (flat) {
+      if (shift) {
+        const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+        const length = Math.hypot(dx, dy);
+        dx = length * Math.cos(angle);
+        dy = length * Math.sin(angle);
+      }
+      const x2 = clamp(hit.x + dx, 0, hit.w);
+      const y2 = clamp(hit.y + dy, 0, hit.h);
+      if (Math.hypot(x2 - hit.x, y2 - hit.y) * hit.zp < SMALLEST_PX) return null;
+      return { k: kind, ...look, x: hit.x, y: hit.y, x2, y2 };
     }
-    if (shift) {
-      const side = Math.max(Math.abs(dx), Math.abs(dy));
-      dx = Math.sign(dx || 1) * side;
-      dy = Math.sign(dy || 1) * side;
+    if (shift && kind !== "cover") {
+      const side = Math.min(Math.abs(dx), Math.abs(dy));
+      dx = Math.sign(dx) * side;
+      dy = Math.sign(dy) * side;
     }
-    return {
-      k: kind,
-      c: style.c,
-      s: style.s,
-      x: Math.min(x0, x0 + dx),
-      y: Math.min(y0, y0 + dy),
-      w: Math.abs(dx),
-      h: Math.abs(dy),
-    };
+    const w = Math.abs(dx);
+    const h = Math.abs(dy);
+    if (w === 0 || h === 0 || Math.max(w, h) * hit.zp < SMALLEST_PX) return null;
+    return { k: kind, ...look, x: Math.min(hit.x, hit.x + dx), y: Math.min(hit.y, hit.y + dy), w, h };
   };
 
-  // La forma si vede mentre si tira (`pdkShape` del simulatore, `.pdk-draft`).
   ctx.drag(
     e,
     (ev) => {
-      const next = ctx.pageAtEvent(ev);
-      if (!next || next.pageIndex !== hit.pageIndex) return;
-      x1 = next.x;
-      y1 = next.y;
+      to = ctx.pointOn(hit.pageIndex, ev) ?? to;
       shift = ev.shiftKey;
       ctx.draft(hit.pageIndex, current());
     },
     (cancelled) => {
-      const mark = cancelled || !ctx.annotations ? null : current();
+      const mark = cancelled ? null : current();
       if (mark) ctx.commit(hit.pageIndex + 1, mark);
       else ctx.draft(hit.pageIndex, null);
     },

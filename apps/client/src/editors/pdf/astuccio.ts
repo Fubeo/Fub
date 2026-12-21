@@ -16,12 +16,12 @@ import {
 import type { PdfModeId, PdfViewState } from "./state";
 import { tintColor } from "./marks";
 import { createToolContext, type PdfToolContext } from "./tools/context";
-import { down as coverDown } from "./tools/cover";
 import { down as eraserDown } from "./tools/eraser";
 import { down as inkDown } from "./tools/ink";
-import { down as lassoDown } from "./tools/lasso";
+import { clearSelection, deleteSelection, disposeSelection, escapeSelection, down as lassoDown } from "./tools/lasso";
 import { down as shapesDown } from "./tools/shapes";
 import { closeNote, installNoteClicks, noteIsOpen, down as noteDown } from "./notes";
+import { goToPage } from "./pages";
 import { zoomTo } from "./zoom";
 import { readSavedPens } from "../../state/saved-pens";
 import { saveHandPen, savedForHand, unsavePen, useSavedPen } from "./saved-pens";
@@ -54,16 +54,34 @@ function handlePan(ctx: PdfToolContext, e: PointerEvent): void {
   );
 }
 
+/// Quanto ingrandisce un clic della lente; con Alt o Maiusc rimpicciolisce.
+const ZOOM_STEP = 1.5;
+
 function handleZoomClick(ctx: PdfToolContext, e: PointerEvent): void {
   const rect = ctx.state.els.scroll.getBoundingClientRect();
-  const factor = e.altKey ? 1 / 1.35 : 1.35;
+  const factor = e.altKey || e.shiftKey ? 1 / ZOOM_STEP : ZOOM_STEP;
   zoomTo(ctx.state, ctx.state.zoom * factor, e.clientX - rect.left, e.clientY - rect.top);
+}
+
+/// Annulla o rifà un passo, e se la pagina cambiata non si vede ci va: ciò che
+/// cambia si vede cambiare (`pdkHist` del simulatore).
+async function stepHistory(state: PdfViewState, step: "undo" | "redo"): Promise<void> {
+  const session = state.annotations;
+  if (!session) return;
+  closeNote(state);
+  if (!(await session[step]()) || !state.on) return;
+  const page = session.store.changedPage();
+  const at = page === null ? undefined : state.layout.pages[page - 1];
+  const top = state.els.scroll.scrollTop;
+  if (page !== null && at && (at.top + at.height < top + 40 || at.top > top + state.ch - 40)) goToPage(state, page);
 }
 
 export function setAstuccioMode(state: PdfViewState, mode: PdfModeId): void {
   const entry = HANDLES.get(state);
   if (!entry) return;
   entry.cancelGesture();
+  closeNote(state);
+  clearSelection(state);
   entry.penCase.show(mode === "edit");
 }
 
@@ -71,6 +89,11 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
   void loadPdfHand();
   const ctx = createToolContext(state, life);
   let cancelActive: (() => void) | null = null;
+  // La vista si chiude: il testo di un foglietto aperto si salva, la barretta del lazo se ne va.
+  life.add(() => {
+    closeNote(state);
+    disposeSelection(state);
+  });
 
   const penCase = mountPenCase({
     stage: state.els.stage,
@@ -117,10 +140,10 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
       notifyHandChange();
     },
     onUndo: () => {
-      void state.annotations?.undo();
+      void stepHistory(state, "undo");
     },
     onRedo: () => {
-      void state.annotations?.redo();
+      void stepHistory(state, "redo");
     },
     onUseSaved: (index) => useSavedPen(index),
     onSave: () => saveHandPen(),
@@ -143,6 +166,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
   // Aggiorna l'astuccio quando cambia la mano condivisa o lo store
   life.add(
     onHandChange(() => {
+      if (state.els.root.dataset.tool !== PDF_HAND.tool) clearSelection(state);
       state.els.root.dataset.tool = PDF_HAND.tool;
       penCase.paint();
     }),
@@ -153,12 +177,17 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
 
   // Gesti sulle pagine in modalità Modifica
   const onPointerDown = (e: PointerEvent): void => {
-    if (state.mode !== "edit" || e.button !== 0 || !e.isPrimary || state.doc.state !== "ready") return;
+    if (state.mode !== "edit" || e.button !== 0 || !e.isPrimary || state.doc.state !== "ready" || ctx.busy()) return;
     // Il gesto è dello strumento: niente selezione del testo né trascinamento
     // nativo, che a metà tratto manderebbero un `pointercancel` (`pdkDown`).
     e.preventDefault();
     state.els.scroll.focus({ preventScroll: true });
     const tool = PDF_HAND.tool;
+    // Il dito sposta sempre le pagine, qualunque strumento ci sia in mano: si scrive con la penna o col mouse.
+    if (e.pointerType === "touch") {
+      handlePan(ctx, e);
+      return;
+    }
     // Un clic fuori dal foglietto aperto lo chiude; col foglietto in mano
     // non ne posa subito un altro.
     if (noteIsOpen(state) && !(e.target as Element | null)?.closest?.(".pdk-note")) {
@@ -174,11 +203,13 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
       return;
     }
     const hit = ctx.pageAtEvent(e);
-    if (!hit) return;
+    if (!hit) {
+      if (tool === "select" || tool === "lasso") clearSelection(state);
+      return;
+    }
     if (tool === "pen" || tool === "hi") inkDown(ctx, e, hit);
     else if (tool === "eraser") eraserDown(ctx, e, hit);
-    else if (tool === "rect" || tool === "ellipse" || tool === "line" || tool === "arrow") shapesDown(ctx, e, hit);
-    else if (tool === "cover") coverDown(ctx, e, hit);
+    else if (tool === "rect" || tool === "ellipse" || tool === "line" || tool === "arrow" || tool === "cover") shapesDown(ctx, e, hit);
     else if (tool === "lasso" || tool === "select") lassoDown(ctx, e, hit);
     else if (tool === "note") noteDown(ctx, e, hit);
   };
@@ -206,7 +237,14 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (state.mode !== "edit" || state.doc.state !== "ready") return;
+    if (state.doc.state !== "ready") return;
+    if (e.key === "Escape" && noteIsOpen(state)) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeNote(state);
+      return;
+    }
+    if (state.mode !== "edit") return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
       return;
@@ -214,16 +252,26 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     const low = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && low === "z") {
       e.preventDefault();
-      if (e.shiftKey) void state.annotations?.redo();
-      else void state.annotations?.undo();
+      void stepHistory(state, e.shiftKey ? "redo" : "undo");
       return;
     }
     if ((e.ctrlKey || e.metaKey) && low === "y") {
       e.preventDefault();
-      void state.annotations?.redo();
+      void stepHistory(state, "redo");
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape") {
+      if (escapeSelection(state)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
+    if (e.key === "Delete" || e.key === "Backspace") {
+      if (deleteSelection(state)) e.preventDefault();
+      return;
+    }
     const mapped = e.shiftKey ? SHIFT_KEY_TO_TOOL[low] : KEY_TO_TOOL[low];
     if (mapped) {
       e.preventDefault();
