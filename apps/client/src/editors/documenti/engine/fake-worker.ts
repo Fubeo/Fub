@@ -72,6 +72,10 @@ const KNOWN_COMMANDS = new Set([
   "format.bold",
   "review.markup",
   "review.wordCount",
+  // L'inchiostro (T30): il documento finto non ha tratti, i comandi passano e non cambiano niente.
+  "review.hideInk",
+  "draw.stroke",
+  "draw.erase",
   ...FAKE_OBJECT_COMMANDS,
 ]);
 
@@ -395,6 +399,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             selected: chosenIn(doc.text, sel),
             blank: sel.anchor.off === sel.focus.off,
             disabled: req.ids.filter((id) => !KNOWN_COMMANDS.has(id) || (id === "edit.undo" && doc.revision === 0)),
+            ink: { any: false, hidden: false },
             revision: doc.revision,
           },
         };

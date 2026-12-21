@@ -70,6 +70,7 @@ export function mount(ctx: DxPartContext): Disposer {
     comment,
     find: () => ctx.bus.emit("find:open", { replace: false }),
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),
+    hideInk: () => ctx.bus.emit("ink:hide"),
     back,
     alive,
   };

@@ -21,6 +21,7 @@ import type {
   DocEngineErrorCode,
   DocFontNeed,
   DocHit,
+  DocInkState,
   DocObject,
   DocObjectKind,
   DocOpenOptions,
@@ -305,6 +306,11 @@ function pageState(value: unknown): DocPageState {
   };
 }
 
+function inkState(value: unknown): DocInkState {
+  const ink = record(value, "ink state");
+  return { any: flag(ink.any, "ink state"), hidden: flag(ink.hidden, "ink state") };
+}
+
 function commandState(value: Record<string, unknown>): DocCommandState {
   if (!Array.isArray(value.disabled) || !value.disabled.every((id) => typeof id === "string")) {
     throw invalid("state");
@@ -323,6 +329,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     selected: nameOrNull(value.selected, "state"),
     blank: flag(value.blank, "state"),
     disabled: value.disabled as string[],
+    ink: inkState(value.ink),
     revision: revision(value.revision),
   };
 }

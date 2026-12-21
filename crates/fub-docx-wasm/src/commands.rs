@@ -225,6 +225,7 @@ pub const ALLOWED: &[&str] = &[
     "review.comments",
     "review.deleteComment",
     "review.editComment",
+    "review.hideInk",
     "review.markup",
     "review.newComment",
     "review.nextChange",
