@@ -11,6 +11,7 @@ import { asDocxExports, createDocWorkerCore, type DocxWasmExports } from "./work
 const OBJECT = {
   page: 0, x: 72, y: 60, w: 120, h: 80, deg: 15, flipH: false, flipV: false, pos: { story: "body", path: [2], off: 4 }, wrap: "square", kind: "image",
   movable: true, resizable: true, min: 4, textBox: false, boxes: [[1, 2, 3, 4]], hf: false, svg: "image2.svg", alt: "Una barca",
+  ink: { order: 3, tool: "pen", color: "2563C9", width: 1.5, paths: [[[1, 2], [3.5, 4]]] },
 };
 
 /** Un ponte finto: ogni funzione scrive la sua uscita in una memoria vera. */
@@ -215,6 +216,8 @@ describe("il cuore del worker", () => {
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, kind: "nuovo" }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, hf: undefined }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, w: null }], revision: "1" }) }],
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, ink: undefined }], revision: "1" }) }],
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, ink: { ...OBJECT.ink, paths: [[[1]]] } }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, boxes: [[1, 2]] }], revision: "1" }) }],
       [{ type: "hit", docId: 1, page: 0, x: 1, y: 1 }, { fub_hit: () => ({ pos: { story: "altro", path: [], off: 0 } }) }],
       [{ type: "close", docId: 1 }, { fub_close: () => ({ error: { code: "sconosciuto", message: "?" } }) }],

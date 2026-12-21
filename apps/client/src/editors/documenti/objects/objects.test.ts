@@ -9,7 +9,7 @@ import { grabbed, topmost } from "./pick";
 
 const object = (over: Partial<DocObject> = {}): DocObject => ({
   page: 0, x: 100, y: 100, w: 80, h: 40, deg: 0, flipH: false, flipV: false, pos: { story: "body", path: [0], off: 0 },
-  wrap: "square", kind: "shape", movable: true, resizable: true, min: 4, textBox: false, boxes: [], hf: false, svg: null, alt: "", ...over,
+  wrap: "square", kind: "shape", movable: true, resizable: true, min: 4, textBox: false, boxes: [], hf: false, svg: null, alt: "", ink: null, ...over,
 });
 
 describe("le maniglie", () => {

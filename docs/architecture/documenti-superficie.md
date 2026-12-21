@@ -92,7 +92,8 @@ quello di prima.
   intestazione, il suo piè e il numero di pagina, quante revisioni ha
   il corpo e se il cursore è su una, se c'è inchiostro, se è nascosto e se
   la forma automatica è accesa, i
-  comandi spenti), riletto al fotogramma dopo
+  comandi spenti), riletto (dopo i
+  comandi già dati, anche quelli ancora in fila) al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta
   vecchia non copre una nuova, e col file rotto non si chiede niente. Un
   valore misto si mostra vuoto. In sola lettura, col file rotto o prima
@@ -218,8 +219,11 @@ quello di prima.
   diventa un segno del documento (`draw.stroke`, un passo di Annulla), sulla
   pagina dove è cominciato; Maiusc lo tiene dritto, Esc lo annulla. Il motore
   conosce penna, matita ed evidenziatore: le altre penne dell'astuccio
-  scrivono come la penna. La gomma toglie i tratti interi che tocca
-  (`draw.erase`), tutti in un passo di Annulla; Esc li rimette. «Nascondi
+  scrivono come la penna. Le penne salvate sono quelle dell'app
+  (`editors/pdf/saved-pens.ts`). La gomma attenua i tratti interi che tocca
+  finché la si trascina (`painter.fadeInk`) e alzandola li toglie tutti in un
+  passo di Annulla (`draw.erase` con le loro posizioni, rilette se il
+  documento è cambiato intanto); Esc li rimette. «Nascondi
   l'inchiostro» (`review.hideInk`) toglie i segni dalla vista senza toglierli
   dal documento, e un segno nuovo li riaccende. Il lazo (`ink/lasso.ts`)
   prende i segni col motore (`draw.lasso`: un tratto entra se il giro ne
