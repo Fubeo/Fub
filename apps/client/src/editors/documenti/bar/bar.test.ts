@@ -59,8 +59,14 @@ function setup(initial: Partial<DxStateValue> = {}) {
     cmd: vi.fn(async (command: string, params?: unknown, extra?: unknown): Promise<DocCommandOutcome> => {
       sent.push({ command, ...(params === undefined ? {} : { params }), ...(extra === undefined ? {} : { extra }) });
       const result = command === "styles.list"
-        ? [{ id: "Heading1", name: "heading 1", kind: "paragraph", quick: true }, { id: "Strong", name: "Strong", kind: "character", quick: true }]
-        : null;
+        ? [
+            { id: "Normal", name: "Normal", kind: "paragraph", quick: true, next: null, look: { font: "Calibri", size: 11, bold: false, italic: false, caps: false, color: null, spaceBefore: 0, spaceAfter: 8, lineSpacing: 1.08 } },
+            { id: "Heading1", name: "heading 1", kind: "paragraph", quick: true, next: "Normal", look: { font: "Calibri Light", size: 16, bold: false, italic: false, caps: false, color: "2F5496", spaceBefore: 12, spaceAfter: 0, lineSpacing: 1.08 } },
+            { id: "Strong", name: "Strong", kind: "character", quick: true, look: { font: "Calibri", size: 11, bold: true, italic: false, caps: false, color: null } },
+          ]
+        : command === "styles.create"
+          ? { id: "StileNuovo" }
+          : null;
       return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" };
     }),
     state: vi.fn(async (_ids: readonly string[]) => now),
@@ -122,6 +128,14 @@ function setup(initial: Partial<DxStateValue> = {}) {
     select: () => pane.setSelection(SEL),
   };
 }
+
+/** Aspetta che l'elemento ci sia. */
+const found = (sel: string): Promise<HTMLElement> =>
+  vi.waitFor(() => {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (!el) throw new Error(`manca ${sel}`);
+    return el;
+  });
 
 const loaded = (t: ReturnType<typeof setup>) => vi.waitFor(() => expect(t.btn("undo").getAttribute("aria-disabled")).toBe("false"));
 
@@ -211,6 +225,71 @@ describe("il vassoio del documento (T27)", () => {
     await loaded(t);
     t.btn("style").click();
     await vi.waitFor(() => expect(t.sent.map((s) => s.command)).toContain("styles.list"));
+  });
+
+  it("ogni stile del menu si mostra nel suo aspetto, con «Modifica» e «Nuovo» in fondo", async () => {
+    const t = setup();
+    t.setEngine({ format: { bold: false, italic: false, font: "Calibri", size: 11, style: "Heading1" } });
+    await loaded(t);
+    t.btn("style").click();
+    const pop = await found(".of-pop.dx-stl");
+    const opts = [...pop.querySelectorAll<HTMLElement>(".of-opt")];
+    expect(opts.map((o) => o.textContent?.trim())).toEqual([
+      styleLabel("Normal"),
+      styleLabel("heading 1"),
+      barText("stl.edit", { name: styleLabel("heading 1") }),
+      barText("stl.new"),
+    ]);
+    const heading = opts[1]!.querySelector<HTMLElement>(".of-ot")!;
+    expect(heading.style.fontSize).toBe("17.6px");
+    expect(heading.style.color).toBeTruthy();
+    expect(opts.slice(2).every((o) => o.classList.contains("dx-stl-x"))).toBe(true);
+  });
+
+  it("il modulo cambia lo stile senza rinominare quelli di serie", async () => {
+    const t = setup();
+    t.setEngine({ format: { bold: false, italic: false, font: "Calibri", size: 11, style: "Heading1" } });
+    await loaded(t);
+    t.btn("style").click();
+    const edit = await found(".dx-stl .dx-stl-x");
+    edit.click();
+    const form = await found(".of-pop.dx-stf");
+    expect(form.querySelector<HTMLInputElement>('[data-v="name"]')!.value).toBe(styleLabel("heading 1"));
+    expect(form.querySelector<HTMLSelectElement>('[data-v="next"]')!.value).toBe("Normal");
+    const size = form.querySelector<HTMLInputElement>('[data-v="z"]')!;
+    size.value = "18";
+    size.dispatchEvent(new Event("input", { bubbles: true }));
+    form.querySelector<HTMLElement>('[data-t="b"]')!.click();
+    form.querySelector<HTMLElement>('[data-c=""]')!.click();
+    form.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    await vi.waitFor(() => expect(t.sent.map((s) => s.command)).toContain("styles.modify"));
+    expect(t.sent.find((s) => s.command === "styles.modify")!.params).toEqual({
+      style: "Heading1",
+      chr: { font: "Calibri Light", size: 18, bold: true, italic: false, caps: false, color: "auto" },
+      para: { spaceBefore: 12, spaceAfter: 0, lineSpacing: { rule: "multiple", value: 1.08 } },
+      next: "Normal",
+    });
+    expect(document.querySelector(".of-pop.dx-stf")).toBeNull();
+  });
+
+  it("«Nuovo stile» lo crea dal testo scelto in un passo solo, con un nome libero", async () => {
+    const t = setup();
+    t.setEngine({ format: { bold: true, italic: false, font: "Georgia", size: 13, color: "AA0000", style: "Normal" } });
+    await loaded(t);
+    t.btn("style").click();
+    const add = await found(".dx-stl .dx-stl-x + .dx-stl-x");
+    add.click();
+    const form = await found(".of-pop.dx-stf");
+    expect(form.querySelector('[data-x="pick"]')).toBeNull();
+    const name = form.querySelector<HTMLInputElement>('[data-v="name"]')!;
+    name.value = styleLabel("heading 1");
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    name.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => expect(t.sent.filter((s) => s.command.startsWith("styles.") && s.command !== "styles.list").map((s) => s.command)).toEqual(["styles.create", "styles.modify"]));
+    expect(t.sent.find((s) => s.command === "styles.create")!.params).toEqual({ name: `${styleLabel("heading 1")} 2` });
+    const modify = t.doc.cmd.mock.calls.find((c) => c[0] === "styles.modify")!;
+    expect(modify[1]).toMatchObject({ style: "StileNuovo", chr: { font: "Georgia", size: 13, bold: true, color: "AA0000" }, next: "StileNuovo" });
+    expect(modify[2]).toEqual({ join: true });
   });
 
   it("in Lettura il vassoio lo dice al posto dei comandi", async () => {
@@ -424,8 +503,8 @@ describe("il menu del tasto destro (T27)", () => {
     const t = setup();
     await loaded(t);
     const styles = await item(t.handle.offers.menu(null)!.edit, "documenti.style").load!();
-    expect(styles.map((entry) => (typeof entry === "string" ? entry : entry.label))).toEqual([styleLabel("heading 1")]);
-    (styles[0] as SurfaceMenuItem).run?.();
+    expect(styles.map((entry) => (typeof entry === "string" ? entry : entry.label))).toEqual([styleLabel("Normal"), styleLabel("heading 1")]);
+    (styles[1] as SurfaceMenuItem).run?.();
     expect(t.sent.slice(-1)[0]).toEqual({ command: "para.style", params: { style: "Heading1" } });
   });
 
