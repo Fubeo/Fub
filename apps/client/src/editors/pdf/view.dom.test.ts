@@ -139,7 +139,7 @@ describe("editors/pdf/view", () => {
     handle.destroy();
   });
 
-  it("Spazio su un pulsante della barra lo preme, sul palco scorre", () => {
+  it("Spazio su un pulsante della barra lo preme, altrove scorre, sulle pagine resta al browser", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const fake = makeFakeDoc("ready");
@@ -163,8 +163,14 @@ describe("editors/pdf/view", () => {
     expect(scrollBy).not.toHaveBeenCalled();
 
     const onStage = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
-    scroll.dispatchEvent(onStage);
+    host.querySelector<HTMLElement>(".pdv-bar")!.dispatchEvent(onStage);
     expect(onStage.defaultPrevented).toBe(true);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(scroll);
+
+    const onPages = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    scroll.dispatchEvent(onPages);
+    expect(onPages.defaultPrevented).toBe(false);
     expect(scrollBy).toHaveBeenCalledTimes(1);
     handle.destroy();
   });

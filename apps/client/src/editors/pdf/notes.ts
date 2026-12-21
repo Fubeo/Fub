@@ -4,12 +4,12 @@ import { t } from "../../i18n/strings";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
 import { iconEl } from "../../ui/icons";
-import { hit as hitMark, PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfMark, type PdfNoteColorIt } from "./annotations";
+import { PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfNoteColorIt } from "./annotations";
 import { notifyHandChange, PDF_HAND } from "./hand";
 import { pageX } from "./layout";
 import type { Lifetime } from "../../ui/lifetime";
 import type { PdfViewState } from "./state";
-import type { PdfPointHit, PdfToolContext } from "./tools/context";
+import { topMark, type PdfPointHit, type PdfToolContext } from "./tools/context";
 
 const NOTE_COLORS: readonly (readonly [PdfNoteColorIt, "pen_case.note_color.yellow" | "pen_case.note_color.mint" | "pen_case.note_color.pink" | "pen_case.note_color.blue" | "pen_case.note_color.lilac" | "pen_case.note_color.peach"])[] = [
   ["giallo", "pen_case.note_color.yellow"],
@@ -122,7 +122,10 @@ export function closeNote(state: PdfViewState, skipSave = false): void {
     }
     NOTE_DRAFTS.get(state)?.delete(open.id);
     const { page1Based, id } = open;
-    void state.annotations.set(page1Based, [{ id, patch: { text: nextText, c: open.color } }]).then((saved) => {
+    // Il testo e il colore di un foglietto nuovo sono parte della sua nascita: annullando se ne va intero.
+    const patch = { text: nextText, c: open.color };
+    const write = open.fresh ? state.annotations.complete(page1Based, id, patch) : state.annotations.set(page1Based, [{ id, patch }]);
+    void write.then((saved) => {
       if (!saved) keepDraft(state, id, draft);
     });
   } else {
@@ -169,7 +172,8 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     delBtn.addEventListener("click", () => {
       NOTE_DRAFTS.get(state)?.delete(id);
       closeNote(state, true);
-      void state.annotations?.del(page1Based, new Set([id]));
+      if (fresh) void state.annotations?.retract(page1Based, id);
+      else void state.annotations?.del(page1Based, new Set([id]));
       state.els.scroll.focus({ preventScroll: true });
     });
     header.append(delBtn);
@@ -305,15 +309,6 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
   if (textarea) textarea.focus({ preventScroll: true });
 }
 
-/// Il foglietto più in alto sotto il punto, se c'è.
-export function noteAt(items: readonly PdfMark[], x: number, y: number, tol: number): PdfMark | null {
-  for (let k = items.length - 1; k >= 0; k--) {
-    const item = items[k]!;
-    if (item.k === "note" && hitMark(item, x, y, tol)) return item;
-  }
-  return null;
-}
-
 /// Un clic su un foglietto lo riapre, anche in Lettura (`.pdk-n` riceve il
 /// puntatore fuori da Modifica): il foglietto chiuso non resta muto.
 export function installNoteClicks(state: PdfViewState, life: Lifetime): void {
@@ -330,6 +325,10 @@ export function installNoteClicks(state: PdfViewState, life: Lifetime): void {
     }
   };
   life.listen(state.els.scroll, "click", onClick);
+  // In Visualizzazione un clic altrove chiude il foglietto aperto; in Modifica lo fa lo strumento.
+  life.listen(state.els.root, "pointerdown", (e) => {
+    if (state.mode !== "edit" && !(e.target as Element | null)?.closest?.(".pdk-note, .pdk-n")) closeNote(state);
+  }, { capture: true });
 }
 
 /// Posa un foglietto alla coordinata cliccata (strumento Nota, T23).
@@ -338,8 +337,8 @@ export function down(ctx: PdfToolContext, _e: PointerEvent, hit: PdfPointHit): v
   const page1Based = hit.pageIndex + 1;
   // Su un foglietto che c'è già lo riapre, non ne posa un altro sopra
   // (`pdkNoteNew` del simulatore).
-  const existing = noteAt(ctx.annotations.store.items(page1Based), hit.x, hit.y, 4 / Math.max(0.25, ctx.state.zoom));
-  if (existing) {
+  const existing = topMark(ctx.annotations.store.items(page1Based), hit.x, hit.y, 4 / hit.zp);
+  if (existing?.k === "note") {
     openNote(ctx.state, page1Based, existing.id);
     return;
   }
@@ -348,8 +347,8 @@ export function down(ctx: PdfToolContext, _e: PointerEvent, hit: PdfPointHit): v
     .add(page1Based, {
       k: "note",
       c: color,
-      x: hit.x - PDF_NOTE / 2,
-      y: hit.y - PDF_NOTE / 2,
+      x: clamp(hit.x - PDF_NOTE / 2, 0, hit.w - PDF_NOTE),
+      y: clamp(hit.y - PDF_NOTE / 2, 0, hit.h - PDF_NOTE),
       text: "",
     })
     .then((created) => {

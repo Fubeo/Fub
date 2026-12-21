@@ -13,26 +13,6 @@
 
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
 
-- T2 · Il documento del PDF: una coda sola, le tessere, il testo
-- T3 · La pelle del PDF e il vassoio, i testi e le figure
-- T5 · La vista nuova: pagine che scorrono, stati, modalità (dietro l'interruttore)
-- T6 · Il vassoio: pagina, scorrimento orizzontale, la banda
-- T7 · Lo zoom e la sua finestrella
-- T8 · La carta: chiara, scura, di notte
-- T9 · Le miniature
-- T10 · La ricerca nel documento
-- T11 · Il testo che si seleziona
-- T14 · La riga di stato conta le annotazioni
-- T15 · Il sommario e i riquadri del PDF nel margine
-- T18 · La pelle dell'astuccio, i suoi testi e le sue figure
-- T19 · L'astuccio: la barra, le famiglie, le finestrelle, i tasti (dietro l'interruttore)
-- T20 · La penna, l'evidenziatore e la gomma
-- T21 · Le forme e la copertura
-- T22 · La selezione, il lazo e la sua barretta
-- T23 · I foglietti
-- T24 · «Annota» porta in Modifica
-- T25 · L'astuccio per tutti
-
 In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del motore:
 
 - T27 · La cartella comune `vendor/craft-libs`
@@ -119,7 +99,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
 - media · Foglio: la spiegazione di ogni funzione (suggerimenti, «Inserisci funzione», elenco del vassoio) è in inglese, com'è nel motore: 514 frasi da tradurre
-- media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 - bassa · Foglio: col pennello di formato acceso e il suo pulsante piegato in «Altri comandi» lo dice solo il puntatore; anche la foto `foglio-pennello` non lo mostra (visto il 20 dicembre)
 

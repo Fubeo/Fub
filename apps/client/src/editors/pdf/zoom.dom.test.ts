@@ -34,7 +34,7 @@ describe("editors/pdf/zoom", () => {
     expect(sliderToZoom(t)).toBeCloseTo(z, 3);
   });
 
-  it("Spazio e frecce su/giù su un pulsante restano al pulsante; sulle pagine scorrono", () => {
+  it("Spazio e frecce su/giù su un pulsante restano al pulsante; sulle pagine restano al browser", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const view = mountPdfView(host, {
@@ -54,7 +54,7 @@ describe("editors/pdf/zoom", () => {
 
     const onPages = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
     view.state.els.scroll.dispatchEvent(onPages);
-    expect(onPages.defaultPrevented).toBe(true);
+    expect(onPages.defaultPrevented).toBe(false);
     view.destroy();
   });
 

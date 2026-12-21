@@ -137,7 +137,7 @@ function appendPaperControls(pop: HTMLElement): void {
   const row = document.createElement("div");
   row.className = "pdv-zr pdv-zpap";
   row.setAttribute("role", "group");
-  row.setAttribute("aria-label", t("pdf.paper.light"));
+  row.setAttribute("aria-label", t("pdf.paper.label"));
 
   for (const [mode, iconName, key] of PAPER_CHOICES) {
     const btn = document.createElement("button");

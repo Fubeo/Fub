@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PdfDoc, PdfTextItem, PdfTileHandle } from "./doc";
-import { findFocus } from "./find";
+import { FIND_MAX_HITS, findFocus } from "./find";
 import { mountPdfView } from "./view";
 
 function makeSearchDoc(pagesText: readonly string[], y = 100): PdfDoc {
@@ -56,7 +56,7 @@ describe("editors/pdf/find", () => {
     view.state.els.findIn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 
     // Attende i tick di scansione
-    await new Promise((r) => setTimeout(r, 40));
+    await vi.waitFor(() => expect(view.state.els.hitsEl.textContent).toContain("2"));
 
     expect(view.state.cur).toBe(5);
     expect(view.state.els.hitsEl.textContent).toContain("1");
@@ -132,6 +132,79 @@ describe("editors/pdf/find", () => {
     await new Promise((r) => setTimeout(r, 20));
 
     expect(view.state.els.hitsEl.dataset.none).toBe("true");
+    view.destroy();
+  });
+
+  it("uno spazio in fondo alla parola non ferma la ricerca a metà", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const pages = Array.from({ length: 240 }, (_, i) => (i === 2 || i === 200 ? "la barca" : "Testo"));
+    const view = mountPdfView(host, {
+      title: "find.pdf",
+      documentId: "Libri/find.pdf",
+      doc: makeSearchDoc(pages),
+      annotations: null,
+      openExternal: null,
+      retry: () => {},
+    });
+    const { findIn, hitsEl } = view.state.els;
+    findIn.value = "barca";
+    findIn.dispatchEvent(new Event("input"));
+    findIn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    // Alla prima pausa la scansione ha visto solo l'inizio del documento.
+    await vi.waitFor(() => expect(hitsEl.textContent).toContain("…"), { interval: 1 });
+    findIn.value = "barca ";
+    findIn.dispatchEvent(new Event("input"));
+
+    await vi.waitFor(() => expect(hitsEl.textContent).not.toContain("…"));
+    expect(hitsEl.textContent).toContain("2");
+    view.destroy();
+  });
+
+  it("oltre il tetto si ferma e lo dice col più", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = mountPdfView(host, {
+      title: "find.pdf",
+      documentId: "Libri/find.pdf",
+      doc: makeSearchDoc(Array.from({ length: 5 }, () => "e ".repeat(FIND_MAX_HITS / 4))),
+      annotations: null,
+      openExternal: null,
+      retry: () => {},
+    });
+    const { findIn, hitsEl } = view.state.els;
+    findIn.value = "e";
+    findIn.dispatchEvent(new Event("input"));
+    findIn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => expect(hitsEl.textContent).toMatch(new RegExp(`${FIND_MAX_HITS}\\+$`)));
+    view.destroy();
+  });
+
+  it("una parola nuova a metà scansione butta la ricerca vecchia", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const pages = Array.from({ length: 240 }, (_, i) => (i === 230 ? "faro" : "barca"));
+    const view = mountPdfView(host, {
+      title: "find.pdf",
+      documentId: "Libri/find.pdf",
+      doc: makeSearchDoc(pages),
+      annotations: null,
+      openExternal: null,
+      retry: () => {},
+    });
+    const { findIn, hitsEl } = view.state.els;
+    const cerca = (parola: string): void => {
+      findIn.value = parola;
+      findIn.dispatchEvent(new Event("input"));
+      findIn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    };
+    cerca("barca");
+    await vi.waitFor(() => expect(hitsEl.textContent).toContain("…"), { interval: 1 });
+    cerca("faro");
+    await vi.waitFor(() => expect(view.state.cur).toBe(230));
+    await vi.waitFor(() => expect(hitsEl.textContent).not.toContain("…"));
+    expect(hitsEl.textContent).toContain("1");
+    expect(hitsEl.textContent).not.toContain("239");
     view.destroy();
   });
 });

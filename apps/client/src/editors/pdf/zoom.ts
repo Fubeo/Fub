@@ -19,6 +19,7 @@ const PDV_FITS: readonly (readonly [PdfZoomFit, string, "pdf.zoom.auto" | "pdf.z
 ];
 const SNAP_EPS = 0.014;
 const ZOOM_STATE_PREFIX = "pdf.zoom:";
+const ZOOM_SAVE_MS = 300;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -66,7 +67,15 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
   let gestureTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
 
+  // Un gesto (rotella, cursore) cambia lo zoom a ogni passo: si salva quando
+  // si ferma, non a ogni passo.
+  let persistTimer: ReturnType<typeof setTimeout> | null = null;
   const persistZoom = (): void => {
+    if (persistTimer !== null) clearTimeout(persistTimer);
+    persistTimer = setTimeout(saveZoom, ZOOM_SAVE_MS);
+  };
+  const saveZoom = (): void => {
+    persistTimer = null;
     const payload = JSON.stringify({ fit: state.fit, z: +state.requestedZoom.toFixed(4) });
     void api.setViewState(`${ZOOM_STATE_PREFIX}${state.documentId}`, payload).catch(() => {});
   };
@@ -344,6 +353,10 @@ export function wireZoom(state: PdfViewState, life: Lifetime): void {
     disposed = true;
     closePop();
     if (gestureTimer !== null) clearTimeout(gestureTimer);
+    if (persistTimer !== null) {
+      clearTimeout(persistTimer);
+      saveZoom();
+    }
   });
 
   // Ripristina ultimo zoom salvato per documento

@@ -4,8 +4,8 @@
 // stessi costruttori della lavagna (`strokeElem`, `shapeElem`, `noteElem`).
 import type { TextOperation } from "../core/text-operation";
 import { penBrush, type PenId, isPenId } from "../../ink/pens";
-import { quantizeInk, type InkSample } from "../../ink/sample";
-import { parseInkBrush, penOf } from "../../ink/brush";
+import { PRESSURE_STEPS, quantizeInk, type InkSample, type InkTilt, type InkScale } from "../../ink/sample";
+import { parseInkBrush, penOf, type InkBrush } from "../../ink/brush";
 import { A4, groupsOf, pageDestination, pageGroups, rootFacts, verdict, type PdfFacts } from "../spatial/pdf/pages";
 import { SceneEngine, type Undo } from "../spatial/scene/engine";
 import { createId } from "../spatial/scene/ids";
@@ -16,8 +16,8 @@ import { elemOf, fubAttributes } from "../spatial/tools/arrange";
 import { PaintBuilder } from "../spatial/painter/paint";
 import { SceneIndexer } from "../spatial/tools/hit";
 import { strokeElem } from "../spatial/tools/edit";
-import { strokePoints } from "../spatial/tools/inkshape";
-import { noteElem } from "../spatial/tools/note";
+import { decodeInk, inkLength, inkSample } from "../spatial/ink/codec";
+import { noteElem, noteLabel } from "../spatial/tools/note";
 import { shapeElem } from "../spatial/tools/shapes";
 import { readBackdrop, type BackdropNotice, type PageBackdrop } from "./backdrop";
 
@@ -75,6 +75,14 @@ export interface PdfMark {
   y2?: number;
   pen?: PenId;
   text?: string;
+  /// Di un tratto: i campioni com'è nato (tempi, pressione, inclinazione), uno
+  /// per punto di `pts`, che resta la sola a dire dove sta. Senza, il tratto
+  /// non ha una velocità sua.
+  samples?: readonly InkSample[];
+  /// Di un tratto letto dal file: il pennello con cui è scritto e il contorno
+  /// che la lavagna ne mostra.
+  brush?: InkBrush;
+  outline?: string;
 }
 
 export type PdfMarkDraft = Omit<PdfMark, "id"> & { id?: string };
@@ -106,8 +114,13 @@ export interface AnnotationStore {
   set(page: number, changes: readonly PdfMarkChange[]): boolean;
   swap(page: number, ids: ReadonlySet<string>, drafts: readonly PdfMarkDraft[]): PdfMark[];
   retract(page: number, id: string): boolean;
+  /// Finisce un segno appena posato (il testo e il colore di un foglietto
+  /// nuovo): nello stesso passo d'annulla della posa, se è l'ultimo.
+  complete(page: number, id: string, patch: PdfMarkChange["patch"]): boolean;
   undo(): boolean;
   redo(): boolean;
+  /// La pagina dell'ultimo passo annullato o rifatto.
+  changedPage(): number | null;
   canUndo(): boolean;
   canRedo(): boolean;
   count(): number;
@@ -244,20 +257,49 @@ function numAttr(attrs: Record<string, string>, name: string): number | null {
   return Number.isFinite(v) ? v : null;
 }
 
-function markToElem(mark: PdfMark): Elem | null {
+/// I campioni di un tratto: quelli con cui è nato, messi dove dice `pts`. A un
+/// tratto senza tempi se ne danno di regolari, senza pressione.
+export function strokeSamples(mark: PdfMarkDraft): InkSample[] {
+  const pts = mark.pts ?? [];
+  const n = Math.floor(pts.length / 2);
+  const born = mark.samples?.length === n ? mark.samples : null;
+  const out: InkSample[] = [];
+  for (let i = 0; i < n; i++) {
+    const at = { x: pts[2 * i]!, y: pts[2 * i + 1]! };
+    out.push(born ? { ...born[i]!, ...at } : { ...at, t: i * INVENTED_STEP });
+  }
+  return out;
+}
+
+/// Il passo dei tempi inventati, in millisecondi.
+export const INVENTED_STEP = 8;
+
+/// La misura di un tratto senza la sua.
+const strokeSize = (mark: PdfMarkDraft): number => mark.s ?? (mark.k === "hi" ? 12 : 2);
+
+/// Una penna dal segno largo uguale dappertutto, che sul PDF è una linea.
+export const isLinePen = (pen: PenId): boolean => pen === "ballpoint" || pen === "marker" || pen === "highlighter";
+
+/// Il tratto è una forma chiusa (`markOfShape`), non scritta a mano: una mano
+/// non torna mai proprio sul primo punto.
+export function isClosedShape(mark: PdfMarkDraft): boolean {
+  const pts = mark.pts ?? [];
+  return pts.length >= 8 && pts[0] === pts[pts.length - 2] && pts[1] === pts[pts.length - 1];
+}
+
+/// Il pennello di un tratto: quello con cui è scritto, o quello della sua penna.
+export function strokeBrush(mark: PdfMarkDraft): InkBrush {
+  const size = strokeSize(mark);
+  if (mark.brush) return mark.brush.size === size ? mark.brush : { ...mark.brush, size };
+  const pen: PenId = mark.k === "hi" ? "highlighter" : mark.pen ?? "ballpoint";
+  return penBrush(pen, size, mark.samples?.[0]?.p !== undefined);
+}
+
+function markToElem(mark: PdfMark, at: string | null = null): Elem | null {
   if (mark.k === "pen" || mark.k === "hi") {
-    const pts = mark.pts ?? [];
-    if (pts.length < 2) return null;
-    const samples: InkSample[] = [];
-    for (let i = 0; i + 1 < pts.length; i += 2) {
-      samples.push({ x: pts[i]!, y: pts[i + 1]!, t: i * 4 });
-    }
-    const q = quantizeInk(samples);
-    const isHi = mark.k === "hi";
-    const penId: PenId = isHi ? "highlighter" : mark.pen ?? "ballpoint";
-    const width = mark.s ?? (isHi ? 12 : 2);
-    const brush = penBrush(penId, isHi ? width * 4 : width, false);
-    return strokeElem(mark.id, mark.c, brush, q, null, isHi ? "highlighter" : "pen");
+    const samples = strokeSamples(mark);
+    if (samples.length === 0) return null;
+    return strokeElem(mark.id, mark.c, strokeBrush(mark), quantizeInk(samples), at, mark.k === "hi" ? "highlighter" : "pen");
   }
   if (mark.k === "rect" || mark.k === "ellipse" || mark.k === "cover") {
     const x = mark.x ?? 0;
@@ -300,6 +342,37 @@ function markToElem(mark: PdfMark): Elem | null {
   return null;
 }
 
+/// I campioni di un `fub:ink`, nei punti della pagina; `null` se non si legge.
+function inkSamples(text: string): InkSample[] | null {
+  try {
+    const ink = decodeInk(text);
+    const scale: InkScale = ink.scale;
+    const [x, y, p, t, a, z] = ["x", "y", "p", "t", "a", "z"].map((c) => ink.channels.indexOf(c)) as [number, number, number, number, number, number];
+    const out: InkSample[] = [];
+    for (let i = 0; i < inkLength(ink); i++) {
+      const v = inkSample(ink, i);
+      const tilt: InkTilt = a < 0 || z < 0 ? {} : { a: v[a]!, z: v[z]! };
+      out.push({
+        x: v[x]! / scale,
+        y: v[y]! / scale,
+        ...(p < 0 ? {} : { p: v[p]! / PRESSURE_STEPS }),
+        t: t < 0 ? i * INVENTED_STEP : v[t]!,
+        ...tilt,
+      });
+    }
+    return out.length > 0 ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+/// Un evidenziatore scritto da questa vista quando il suo pennello era largo
+/// quattro volte il segno: nessuna ora e i tempi inventati, che né la lavagna
+/// né la vista di adesso scrivono. Si rilegge della misura che aveva sul PDF.
+function isWideHighlighter(fub: ReadonlyMap<string, string>, samples: readonly InkSample[]): boolean {
+  return !fub.has("at") && samples.every((one, i) => one.p === undefined && one.t === i * INVENTED_STEP);
+}
+
 function elemToMark(part: ElementPart): PdfMark | null {
   const elem = elemOf(part);
   if (!elem) return null;
@@ -315,16 +388,20 @@ function elemToMark(part: ElementPart): PdfMark | null {
     if (!isSimpleColor(fill)) return null;
     const tool = fub.get("tool");
     const isHi = tool === "highlighter";
-    const points = strokePoints(part);
-    if (!points || points.length === 0) return null;
-    const pts: number[] = [];
-    for (const [px, py] of points) pts.push(px, py);
-    const parsedBrush = fub.has("brush") ? parseInkBrush(fub.get("brush")!) : null;
-    const rawSize = parsedBrush?.size ?? (isHi ? 48 : 2);
-    const s = isHi ? rawSize / 4 : rawSize;
-    const penRaw = parsedBrush ? penOf(parsedBrush) : undefined;
+    const samples = inkSamples(fub.get("ink")!);
+    if (samples === null) return null;
+    const pts = samples.flatMap(({ x, y }) => [x, y]);
+    let brush: InkBrush | null = null;
+    try {
+      brush = fub.has("brush") ? parseInkBrush(fub.get("brush")!) : null;
+    } catch {
+      return null; // un pennello che non si legge resta nello sfondo
+    }
+    const penRaw = brush ? penOf(brush) : undefined;
     const pen = isPenId(penRaw) ? penRaw : undefined;
-    return { id, k: isHi ? "hi" : "pen", c: fill, s, pts, ...(pen ? { pen } : {}) };
+    const base = { id, k: isHi ? "hi" : "pen", c: fill, pts, samples, ...(pen ? { pen } : {}) } as const;
+    if (isHi && isWideHighlighter(fub, samples)) return { ...base, s: (brush?.size ?? 48) / 4 };
+    return { ...base, s: brush?.size ?? (isHi ? 12 : 2), ...(brush ? { brush } : {}), ...(attrs.d ? { outline: attrs.d } : {}) };
   }
 
   if (elem.tag === "path" && fub.get("shape") === "arrow") {
@@ -399,7 +476,36 @@ function elemToMark(part: ElementPart): PdfMark | null {
 
 interface UndoEntry {
   readonly undo: Undo;
+  readonly page: number;
   readonly addedId?: string;
+}
+
+/// Gli attributi che portano `prev` a `next`: `null` toglie. Quelli che questa
+/// vista non scrive non compaiono, e restano nel file come sono.
+function changedAttrs(prev: Elem, next: Elem): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  for (const [name, value] of Object.entries(next.attrs)) if (prev.attrs[name] !== value) out[name] = value;
+  for (const name of Object.keys(prev.attrs)) if (!(name in next.attrs)) out[name] = null;
+  return out;
+}
+
+/// Un foglietto con la sua etichetta (scritto dalla lavagna) dopo il cambio: le
+/// righe seguono lo spostamento, e l'etichetta che ripeteva l'inizio del testo
+/// ripete quello nuovo.
+function labelledNote(elem: Elem, attrs: Record<string, string | null>, prev: PdfMark, next: PdfMark): Elem {
+  const dx = (next.x ?? 0) - (prev.x ?? 0);
+  const label = noteLabel(prev.text ?? "", "");
+  const children = (elem.children ?? []).map((child, i): Elem => {
+    const x = Number(child.attrs.x);
+    const placed = child.attrs.x !== undefined && Number.isFinite(x) ? { ...child, attrs: { ...child.attrs, x: String(+(x + dx).toFixed(2)) } } : child;
+    return i === 0 && child.tag === "tspan" && child.text === label ? { ...placed, text: noteLabel(next.text ?? "", "") } : placed;
+  });
+  const merged: Record<string, string> = { ...elem.attrs };
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value === null) delete merged[name];
+    else merged[name] = value;
+  }
+  return { ...elem, attrs: merged, children };
 }
 
 export function createAnnotationStore(options: AnnotationStoreOptions): AnnotationStore {
@@ -413,11 +519,14 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
   let totalCount = 0;
   let liveIds = new Set<string>();
   let allIds = new Set<string>();
+  /// Gli elementi dei segni vivi, com'erano scritti nel file.
+  let parts = new Map<string, ElementPart>();
   let backdropSheet: PageBackdrop | null = null;
   let currentNotices: BackdropNotice[] = [];
   let rawSource = options.source;
   const undoStack: UndoEntry[] = [];
-  const redoStack: Undo[] = [];
+  const redoStack: UndoEntry[] = [];
+  let lastChanged: number | null = null;
 
   function emit(): void {
     for (const fn of [...subs]) fn();
@@ -441,6 +550,7 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     byPage = new Map();
     liveIds = new Set();
     allIds = new Set();
+    parts = new Map();
     totalCount = 0;
     engine = null;
 
@@ -458,6 +568,7 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
             if (mark) {
               list.push(mark);
               liveIds.add(mark.id);
+              parts.set(mark.id, child);
               totalCount++;
             }
           }
@@ -482,17 +593,82 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     return canWriteFlag && !locked && engine !== null && engine.readOnly.length === 0;
   }
 
-  function applyOps(ops: Op[], addedId?: string): boolean {
+  /// Il motore ha cambiato il testo: i segni si rileggono e chi ascolta lo sa.
+  function committed(operation: TextOperation): void {
+    const nextText = engine!.text;
+    rebuildFromSource(nextText);
+    options.onCommit?.({ text: nextText, operation });
+    emit();
+  }
+
+  /// Le operazioni che cambiano `prev` in `next`, al suo posto nella pila.
+  function changeOps(prev: PdfMark, next: PdfMark): Op[] {
+    const part = parts.get(prev.id);
+    const before = markToElem(prev);
+    const after = markToElem(next);
+    if (!part || !before || !after) return [];
+    const attrs = changedAttrs(before, after);
+    // Un evidenziatore dal pennello troppo largo si corregge al primo cambio.
+    if (prev.k === "hi" && !prev.brush) {
+      attrs["fub:brush"] = after.attrs["fub:brush"]!;
+      attrs["fub:at"] = new Date().toISOString();
+    }
+    if (Object.keys(attrs).length === 0) return [];
+    const elem = prev.k === "note" ? elemOf(part) : null;
+    if (!elem?.children?.length) return [{ op: "set", id: prev.id, attrs }];
+    const parent = part.parent;
+    const siblings = (parent?.parts ?? []).filter((c): c is ElementPart => typeof c !== "string" && (c.kind === "leaf" || c.kind === "container"));
+    const at = siblings.indexOf(part);
+    const above = at > 0 ? siblings[at - 1]!.facts.id : null;
+    const parentId = parent?.facts.id;
+    if (!parentId) return [];
+    return [
+      { op: "remove", target: prev.id },
+      { op: "add", parent: parentId, pos: at === 0 ? { first: true } : above ? { after: above } : { last: true }, elem: labelledNote(elem, attrs, prev, next) },
+    ];
+  }
+
+  /// Annulla `entry` e ne mette il contrario in `into`; falso se non si può.
+  function revert(entry: UndoEntry | undefined, into: UndoEntry[] | null): boolean {
+    if (!entry || !engine) return false;
+    const outcome = engine.undo(entry.undo);
+    if (outcome.outcome !== "applied") return false;
+    lastChanged = entry.page;
+    into?.push({ ...entry, undo: outcome.undo });
+    committed(outcome.operation);
+    return true;
+  }
+
+  function addMark(page: number, draft: PdfMarkDraft): PdfMark | null {
+    if (!isWritableNow() || !engine) return null;
+    const id = draft.id ?? createId("object", (candidate) => allIds.has(candidate));
+    const mark: PdfMark = { ...draft, id };
+    const elem = markToElem(mark, new Date().toISOString());
+    if (!elem) return null;
+    const ops = pageAddOps(page, [elem]);
+    if (!ops) return null;
+    return applyOps(page, ops, id) ? mark : null;
+  }
+
+  function setMarks(page: number, changes: readonly PdfMarkChange[]): boolean {
+    if (!isWritableNow() || changes.length === 0) return false;
+    const list = byPage.get(page) ?? [];
+    const ops: Op[] = [];
+    for (const ch of changes) {
+      const prev = list.find((it) => it.id === ch.id);
+      if (prev) ops.push(...changeOps(prev, { ...prev, ...ch.patch, id: prev.id, k: prev.k }));
+    }
+    return applyOps(page, ops);
+  }
+
+  function applyOps(page: number, ops: Op[], addedId?: string): boolean {
     if (!isWritableNow() || !engine || ops.length === 0) return false;
     const op: Op = ops.length === 1 ? ops[0]! : { op: "batch", ops };
     const outcome = engine.apply(op);
     if (outcome.outcome !== "applied") return false;
-    undoStack.push({ undo: outcome.undo, addedId });
+    undoStack.push({ undo: outcome.undo, page, addedId });
     redoStack.length = 0;
-    const nextText = engine.text;
-    rebuildFromSource(nextText);
-    options.onCommit?.({ text: nextText, operation: outcome.operation });
-    emit();
+    committed(outcome.operation);
     return true;
   }
 
@@ -522,16 +698,7 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
       return byPage.get(page) ?? [];
     },
 
-    add(page: number, draft: PdfMarkDraft): PdfMark | null {
-      if (!isWritableNow() || !engine) return null;
-      const id = draft.id ?? createId("object", (candidate) => allIds.has(candidate));
-      const mark: PdfMark = { ...draft, id };
-      const elem = markToElem(mark);
-      if (!elem) return null;
-      const ops = pageAddOps(page, [elem]);
-      if (!ops) return null;
-      return applyOps(ops, id) ? mark : null;
-    },
+    add: addMark,
 
     del(page: number, ids: ReadonlySet<string>): boolean {
       if (!isWritableNow() || !engine || ids.size === 0) return false;
@@ -539,32 +706,10 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
       const toRemove = list.filter((it) => ids.has(it.id));
       if (toRemove.length === 0) return false;
       const ops: Op[] = toRemove.reverse().map((it) => ({ op: "remove", target: it.id }));
-      return applyOps(ops);
+      return applyOps(page, ops);
     },
 
-    set(page: number, changes: readonly PdfMarkChange[]): boolean {
-      if (!isWritableNow() || !engine || !engine.model || changes.length === 0) return false;
-      const list = byPage.get(page) ?? [];
-      const ops: Op[] = [];
-      for (const ch of changes) {
-        const prev = list.find((it) => it.id === ch.id);
-        if (!prev) continue;
-        const next: PdfMark = { ...prev, ...ch.patch, id: prev.id, k: prev.k };
-        const elem = markToElem(next);
-        if (!elem) continue;
-        const groups = groupsOf(engine.model, page);
-        const parent = groups.find((g) =>
-          g.parts.some(
-            (c) => typeof c !== "string" && (c.kind === "leaf" || c.kind === "container") && c.facts.id === prev.id,
-          ),
-        );
-        const parentId = parent?.facts.id;
-        if (!parentId) continue;
-        ops.push({ op: "remove", target: prev.id });
-        ops.push({ op: "add", parent: parentId, pos: { last: true }, elem });
-      }
-      return applyOps(ops);
-    },
+    set: setMarks,
 
     swap(page: number, ids: ReadonlySet<string>, drafts: readonly PdfMarkDraft[]): PdfMark[] {
       if (!isWritableNow() || !engine) return [];
@@ -578,7 +723,7 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
         const id = draft.id ?? createId("object", (c) => allIds.has(c) || used.has(c));
         used.add(id);
         const mark: PdfMark = { ...draft, id };
-        const elem = markToElem(mark);
+        const elem = markToElem(mark, new Date().toISOString());
         if (elem) {
           added.push(mark);
           elems.push(elem);
@@ -587,52 +732,41 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
       const addOps = elems.length > 0 ? pageAddOps(page, elems) : [];
       if (!addOps) return [];
       ops.push(...addOps);
-      return applyOps(ops) ? added : [];
+      return applyOps(page, ops) ? added : [];
     },
 
     retract(_page: number, id: string): boolean {
       if (!isWritableNow() || !engine) return false;
       for (let i = undoStack.length - 1; i >= 0; i--) {
-        if (undoStack[i]!.addedId === id) {
-          const [entry] = undoStack.splice(i, 1);
-          const outcome = engine.undo(entry!.undo);
-          if (outcome.outcome !== "applied") return false;
-          const nextText = engine.text;
-          rebuildFromSource(nextText);
-          options.onCommit?.({ text: nextText, operation: outcome.operation });
-          emit();
-          return true;
-        }
+        if (undoStack[i]!.addedId !== id) continue;
+        const [entry] = undoStack.splice(i, 1);
+        return revert(entry, null);
       }
       return false;
     },
 
+    complete(page: number, id: string, patch: PdfMarkChange["patch"]): boolean {
+      const last = undoStack[undoStack.length - 1];
+      const mark = (byPage.get(page) ?? []).find((it) => it.id === id);
+      if (!mark) return false;
+      if (!isWritableNow() || last?.addedId !== id) return setMarks(page, [{ id, patch }]);
+      undoStack.pop();
+      if (!revert(last, null)) return false;
+      return addMark(page, { ...mark, ...patch, id }) !== null;
+    },
+
     undo(): boolean {
-      if (!isWritableNow() || !engine) return false;
-      const entry = undoStack.pop();
-      if (!entry) return false;
-      const outcome = engine.undo(entry.undo);
-      if (outcome.outcome !== "applied") return false;
-      redoStack.push(outcome.undo);
-      const nextText = engine.text;
-      rebuildFromSource(nextText);
-      options.onCommit?.({ text: nextText, operation: outcome.operation });
-      emit();
-      return true;
+      if (!isWritableNow()) return false;
+      return revert(undoStack.pop(), redoStack);
     },
 
     redo(): boolean {
-      if (!isWritableNow() || !engine) return false;
-      const entry = redoStack.pop();
-      if (!entry) return false;
-      const outcome = engine.undo(entry);
-      if (outcome.outcome !== "applied") return false;
-      undoStack.push({ undo: outcome.undo });
-      const nextText = engine.text;
-      rebuildFromSource(nextText);
-      options.onCommit?.({ text: nextText, operation: outcome.operation });
-      emit();
-      return true;
+      if (!isWritableNow()) return false;
+      return revert(redoStack.pop(), undoStack);
+    },
+
+    changedPage(): number | null {
+      return lastChanged;
     },
 
     canUndo(): boolean {

@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { StrokeGuide } from "../../canvas/ink-shapes";
-import { markHitAt } from "./eraser";
+import { hit } from "../annotations";
 
 describe("editors/pdf/tools/eraser e heldLine", () => {
   it("colpisce un tratto o una forma entro la tolleranza e ignora punti lontani", () => {
     const stroke = { id: "s1", k: "pen" as const, c: "#1c1f1e", s: 2, pts: [10, 10, 100, 10] };
-    expect(markHitAt(stroke, 50, 14, 7)).toBe(true);
-    expect(markHitAt(stroke, 50, 35, 7)).toBe(false);
+    expect(hit(stroke, 50, 14, 7)).toBe(true);
+    expect(hit(stroke, 50, 35, 7)).toBe(false);
 
     const rect = { id: "r1", k: "rect" as const, c: "#d2332b", s: 2, x: 20, y: 20, w: 40, h: 30 };
-    expect(markHitAt(rect, 30, 30, 5)).toBe(true);
-    expect(markHitAt(rect, 120, 120, 5)).toBe(false);
+    // Un rettangolo si prende dal bordo: dentro si può cancellare ciò che contiene.
+    expect(hit(rect, 22, 35, 5)).toBe(true);
+    expect(hit(rect, 40, 35, 5)).toBe(false);
+    expect(hit(rect, 120, 120, 5)).toBe(false);
   });
 
   it("StrokeGuide con heldLine=true trasforma un tratto dell'evidenziatore in linea dritta, e senza heldLine resta invariato", () => {

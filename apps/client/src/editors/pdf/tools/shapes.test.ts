@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { PdfMarkDraft } from "../annotations";
 import { PDF_HAND, setHandTool } from "../hand";
 import type { PdfPointHit, PdfToolContext } from "./context";
-import { down as coverDown } from "./cover";
 import { down as inkDown, markOfShape } from "./ink";
 import { down as shapesDown } from "./shapes";
 
 const style = { c: "#d2332b", s: 2 };
+
+const point = (x: number, y: number): PdfPointHit => ({ pageIndex: 0, x, y, zp: 1, w: 595, h: 842 });
 
 /// Un contesto finto: il puntatore va dove dice `at`, e si annota ogni bozza e
 /// ogni segno posato.
@@ -20,7 +21,7 @@ function fakeContext(): {
   up(): void;
 } {
   const live = document.createElement("canvas");
-  const at = { hit: { pageIndex: 0, x: 10, y: 10 } as PdfPointHit };
+  const at = { hit: point(10, 10) };
   const drafts: (PdfMarkDraft | null)[] = [];
   const committed: PdfMarkDraft[] = [];
   let onMove: ((ev: PointerEvent) => void) | null = null;
@@ -31,6 +32,7 @@ function fakeContext(): {
     live,
     life: null,
     pageAtEvent: () => at.hit,
+    pointOn: () => at.hit,
     drag: (_e: PointerEvent, move: (ev: PointerEvent) => void, end: (cancelled: boolean) => void) => {
       onMove = move;
       onEnd = end;
@@ -51,9 +53,9 @@ describe("editors/pdf/tools: il segno si vede mentre si tira", () => {
     const f = fakeContext();
     inkDown(f.ctx, new MouseEvent("pointerdown") as unknown as PointerEvent, f.at.hit);
     expect(f.drafts).toHaveLength(1);
-    f.at.hit = { pageIndex: 0, x: 40, y: 12 };
+    f.at.hit = point(40, 12);
     f.move();
-    f.at.hit = { pageIndex: 0, x: 80, y: 30 };
+    f.at.hit = point(80, 30);
     f.move();
     expect(f.drafts).toHaveLength(3);
     expect(f.drafts[2]).toMatchObject({ k: "pen", pts: [10, 10, 40, 12, 80, 30] });
@@ -66,7 +68,7 @@ describe("editors/pdf/tools: il segno si vede mentre si tira", () => {
     setHandTool("rect");
     const f = fakeContext();
     shapesDown(f.ctx, new MouseEvent("pointerdown") as unknown as PointerEvent, f.at.hit);
-    f.at.hit = { pageIndex: 0, x: 60, y: 50 };
+    f.at.hit = point(60, 50);
     f.move();
     expect(f.drafts[f.drafts.length - 1]).toMatchObject({ k: "rect", x: 10, y: 10, w: 50, h: 40 });
     f.up();
@@ -74,8 +76,8 @@ describe("editors/pdf/tools: il segno si vede mentre si tira", () => {
 
     setHandTool("cover");
     const g = fakeContext();
-    coverDown(g.ctx, new MouseEvent("pointerdown") as unknown as PointerEvent, g.at.hit);
-    g.at.hit = { pageIndex: 0, x: 11, y: 11 };
+    shapesDown(g.ctx, new MouseEvent("pointerdown") as unknown as PointerEvent, g.at.hit);
+    g.at.hit = point(11, 11);
     g.move();
     expect(g.drafts[g.drafts.length - 1]).toBeNull();
     g.up();

@@ -236,11 +236,9 @@ function renderStateOverlay(state: PdfViewState): void {
     title.textContent = t("pdf.state.failed");
     card.append(title);
 
-    if (doc.error) {
-      const reason = document.createElement("span");
-      reason.textContent = doc.error;
-      card.append(reason);
-    }
+    const reason = document.createElement("span");
+    reason.textContent = t(doc.damaged ? "pdf.state.damaged" : "pdf.state.failed_hint");
+    card.append(reason);
 
     const retryBtn = document.createElement("button");
     retryBtn.type = "button";
@@ -283,40 +281,27 @@ function handleScrollKey(state: PdfViewState, e: KeyboardEvent): void {
   // Su un pulsante della barra Spazio e Invio lo premono, non scorrono.
   if (target?.closest("button, select, a[href]")) return;
 
-  const behavior: ScrollBehavior = motionLevel() === "reduced" ? "auto" : "smooth";
   const scroll = state.els.scroll;
 
-  if (e.key === "Home") {
+  if (e.key === "Home" || e.key === "End") {
+    // Un salto, non uno scorrimento: attraversare centinaia di pagine le
+    // farebbe disegnare tutte.
     e.preventDefault();
-    scroll.scrollTo({ top: 0, behavior });
-  } else if (e.key === "End") {
-    e.preventDefault();
-    scroll.scrollTo({ top: Math.max(0, state.layout.totalHeight - state.ch), behavior });
+    scroll.scrollTo({ top: e.key === "Home" ? 0 : Math.max(0, state.layout.totalHeight - state.ch), behavior: "auto" });
   } else if (e.key === "ArrowLeft") {
     e.preventDefault();
     goToPage(state, Math.max(1, state.cur));
   } else if (e.key === "ArrowRight") {
     e.preventDefault();
     goToPage(state, Math.min(state.doc.pageCount, state.cur + 2));
-  } else if (target?.closest("button, [role=\"menu\"]")) {
-    // Su un pulsante o in un menu Spazio e frecce su/giù restano suoi
-    // (Spazio lo preme, le frecce ci si muovono), come nel simulatore.
-    return;
-  } else if (e.key === "ArrowUp") {
+  } else if (target !== scroll && !target?.closest('[role="menu"]') && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", " "].includes(e.key)) {
+    // Col fuoco sulle pagine scorre il browser da sé; da altrove nella vista si scorre e il fuoco ci va.
     e.preventDefault();
-    scroll.scrollBy({ top: -64, behavior });
-  } else if (e.key === "ArrowDown") {
-    e.preventDefault();
-    scroll.scrollBy({ top: 64, behavior });
-  } else if (e.key === "PageUp") {
-    e.preventDefault();
-    scroll.scrollBy({ top: -Math.max(80, state.ch - 48), behavior });
-  } else if (e.key === "PageDown" || (e.key === " " && !e.shiftKey)) {
-    e.preventDefault();
-    scroll.scrollBy({ top: Math.max(80, state.ch - 48), behavior });
-  } else if (e.key === " " && e.shiftKey) {
-    e.preventDefault();
-    scroll.scrollBy({ top: -Math.max(80, state.ch - 48), behavior });
+    const page = e.key === "PageUp" || e.key === "PageDown" || e.key === " ";
+    const up = e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey);
+    const step = page ? state.ch * 0.88 : 56;
+    scroll.scrollBy({ top: up ? -step : step, behavior: page && motionLevel() !== "reduced" ? "smooth" : "auto" });
+    scroll.focus({ preventScroll: true });
   }
 }
 
@@ -479,6 +464,10 @@ export function mountPdfView(parent: HTMLElement, options: PdfViewOptions): PdfV
       goToPage(state, page1Based);
     },
     setDoc(doc: PdfDoc): void {
+      // Il documento riletto torna al punto in cui si era.
+      if (state.laid) {
+        state.keep = anchorAt(state.layout, els.scroll.scrollLeft, els.scroll.scrollTop, state.cw / 2, 0, state.cw);
+      }
       clearAllPages(state);
       state.laid = false;
       attachDoc(doc);

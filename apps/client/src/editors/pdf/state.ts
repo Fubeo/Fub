@@ -49,6 +49,8 @@ export interface PdfViewEventMap {
   tone: PdfTone;
   mode: PdfModeId;
   ann: number | null;
+  /// I segni di una pagina sono appena stati ridisegnati.
+  marks: PdfPageRec;
   zoompop: HTMLElement;
   state: PdfDoc["state"];
 }
