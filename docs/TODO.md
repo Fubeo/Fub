@@ -14,7 +14,6 @@
 - T30 · L'inchiostro nel documento
 - T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T35 · I comandi del vassoio del foglio e il loro test di giro
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
 - T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio

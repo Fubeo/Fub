@@ -9,8 +9,8 @@ use crate::common;
 use common::{command, give, key, one_sheet, open, part, sheet, value, Package};
 use fub_abi::{
     GridApplyRequest, GridBytesCell, GridBytesProvider, GridCalculation, GridCellPatch,
-    GridCommand, GridCommandState, GridInvalidation, GridJournal, GridSelection, GridViewMode,
-    GridWindowRequest, PluginError, Revision,
+    GridCommand, GridCommandOutcome, GridCommandState, GridInvalidation, GridJournal,
+    GridSelection, GridViewMode, GridWindowRequest, PluginError, Revision,
 };
 use fub_format_xlsx::grid::{XlsxGridProvider, XLSX_GRID_SURFACE};
 use gridcraft_core::{CellRef, Value};
@@ -790,6 +790,51 @@ fn la_barra_legge_vista_tabelle_e_libro_dopo_i_comandi() {
     let view = &window.view;
     assert!(view.formulas && !view.gridlines && view.protected);
     assert_eq!(view.mode, GridViewMode::PageLayout);
+}
+
+/// Un comando che chiede di aprire la cella lo dice nel risultato: la
+/// funzione scelta per nome e la Somma automatica senza numeri accanto
+/// cominciano la formula, invece di non fare niente.
+#[test]
+fn i_comandi_che_aprono_la_cella_lo_dicono_nel_risultato() {
+    let bytes = one_sheet(BODY);
+    let (mut provider, session) = open(&bytes, &GridJournal::new());
+    let edit_of = |outcome: &GridCommandOutcome| -> serde_json::Value {
+        let result: serde_json::Value =
+            serde_json::from_str(outcome.result.as_deref().expect("a result")).unwrap();
+        result["editCell"].clone()
+    };
+    let named = give(
+        &mut provider,
+        &session.instance,
+        &session.revision,
+        command("formulas.insertFunction", r#"{"name":"vlookup"}"#, "E5"),
+    )
+    .unwrap();
+    assert_eq!(edit_of(&named)["text"], "=VLOOKUP(");
+    assert!(named.dialog.is_none());
+    let summed = give(
+        &mut provider,
+        &session.instance,
+        &named.commit.revision,
+        command("formulas.autoSum", "{}", "E5"),
+    )
+    .unwrap();
+    assert_eq!(edit_of(&summed)["text"], "=SUM()");
+    // Senza nome si apre la finestra, e nessuna cella.
+    let asked = give(
+        &mut provider,
+        &session.instance,
+        &summed.commit.revision,
+        command("formulas.insertFunction", "{}", "E5"),
+    )
+    .unwrap();
+    assert_eq!(asked.dialog.unwrap().id, "insertFunction");
+    let untouched = asked
+        .result
+        .as_deref()
+        .map(|text| serde_json::from_str::<serde_json::Value>(text).unwrap());
+    assert!(untouched.is_none_or(|result| result.get("editCell").is_none()));
 }
 
 #[test]

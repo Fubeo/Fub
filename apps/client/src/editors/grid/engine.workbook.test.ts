@@ -298,6 +298,27 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
   });
 
+  it("un comando che chiede di aprire la cella la apre col testo, il cursore fra le parentesi", async () => {
+    const grid = workbookHost({
+      result: (command) =>
+        command.id === "formulas.autoSum" ? JSON.stringify({ editCell: { text: "=SUM()" } }) : command.id === "home.bold" ? JSON.stringify({ editCell: {} }) : null,
+    });
+    const { engine, host, go } = await workbookMounted(grid, "");
+    go(4, 4);
+    expect(engine.command("formulas.autoSum")).toBe(true);
+    await settle();
+    const field = host.querySelector<HTMLElement>(".grid-cell-editor");
+    expect(field).not.toBeNull();
+    const editor = findTextEditorOrThrow(field!);
+    expect(editor.state.doc.toString()).toBe("=SUM()");
+    expect(editor.state.selection.main.head).toBe(5);
+    // Mentre si scrive, un comando che chiede la cella non tocca la formula avviata.
+    expect(engine.command("home.bold")).toBe(true);
+    await settle();
+    expect(findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-cell-editor")!).state.doc.toString()).toBe("=SUM()");
+    engine.destroy();
+  });
+
   it("un comando del catalogo va al provider sulla selezione, e la griglia adotta l'esito", async () => {
     const grid = workbookHost({ dialog: (command) => command.id === "home.formatCells" ? { id: "formatCells", params: "{}" } : null });
     const dialogs: GridDialog[] = [];
