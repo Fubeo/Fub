@@ -6,11 +6,11 @@
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
-- Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
 - T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; Trova; il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 - T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 
 - La mini-barra col doppio clic che entra nell'intestazione nasce solo a volte: la scelta della parola passa per un cursore chiuso, e `place` di `bar/mini.ts` a cursore chiuso spegne la voglia della barra (`wanted`) prima che la parola arrivi. La scena `documenti-testa` del banco la chiede con un secondo doppio clic
+- T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 - T30 · L'inchiostro nel documento: restano il lazo coi segni presi e la loro barretta, Riproduci, Trasforma in forma e Forma automatica, le penne salvate nell'astuccio, la gomma che attenua prima di togliere, le scene e la mappa di conformità
 - T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
 - T33 · Togliere ProseMirror e l'editor vecchio

@@ -76,6 +76,8 @@ const KNOWN_COMMANDS = new Set([
   "review.hideInk",
   "draw.stroke",
   "draw.erase",
+  "view.printLayout",
+  "view.webLayout",
   ...FAKE_OBJECT_COMMANDS,
 ]);
 
