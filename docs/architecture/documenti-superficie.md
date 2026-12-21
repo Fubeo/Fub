@@ -67,7 +67,13 @@ quello di prima.
   centrato, a destra o «Pagina X di Y» con le parole della lingua
   dell'interfaccia), Revisione («Registra», i passi fra
   le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
-  cursore in una cella, Tabella (righe, colonne, elimina). A destra il
+  cursore in una cella, Tabella (righe, colonne, elimina); con un oggetto
+  preso, Oggetto: il testo intorno, riempimento e contorno per forme e
+  caselle di testo, «Modifica» per un disegno di Fub (lo apre accanto), il
+  testo alternativo e Elimina. Che oggetto è preso lo dice la parte
+  `objects` in `DxState.chosen` (tipo, testo intorno, disegno, quanti), e i
+  comandi che sono suoi (testo alternativo, togliere) il vassoio li chiede
+  sul bus (`object:alt`, `object:remove`). A destra il
   pulsante di «Trova» e quello dello zoom, che dice il numero del riquadro
   (`DxState.zoomShown`): valgono anche in sola lettura. Lo stato delle voci viene dal motore
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,

@@ -274,6 +274,21 @@ describe("gli oggetti nel documento nuovo", () => {
     expect(b.surface.contextMenu!({ x: 80 * u, y: 500 * u } as never)?.context?.some((e) => "id" in (e as object) && (e as { id: string }).id.startsWith("object."))).not.toBe(true);
   });
 
+  it("il vassoio dice che oggetto è scelto; i suoi comandi chiedono il testo alternativo e tolgono", async () => {
+    const b = await bench(`Cara ${M} Anna`, [floating(200, 300, { alt: "Il porto" })]);
+    b.ctx.bus.emit("object:alt");
+    expect(b.calls()).toEqual([]);
+    b.click(220, 320);
+    expect(b.ctx.state.get().chosen).toEqual({ kind: "image", wrap: "square", drawing: false, count: 1 });
+    b.cmd.mockClear();
+    b.ctx.bus.emit("object:alt");
+    await vi.waitFor(() => expect(b.calls()).toEqual([["object.altText", { text: "Il molo" }]]));
+    b.cmd.mockClear();
+    b.ctx.bus.emit("object:remove");
+    await vi.waitFor(() => expect(b.calls()).toEqual([["text.delete", {}]]));
+    await vi.waitFor(() => expect(b.ctx.state.get().chosen).toBeNull());
+  });
+
   it("una formula si sceglie da sola, senza maniglie, e si può solo togliere", async () => {
     const b = await bench(`Cara ${M} Anna`, [{ kind: "equation", movable: false, resizable: false }]);
     b.click(120, 90);
