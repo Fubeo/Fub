@@ -538,7 +538,7 @@ describe("il vassoio del documento (T27)", () => {
     area.dispatchEvent(new Event("input"));
     area.value = "x^2 + 1";
     area.dispatchEvent(new Event("input"));
-    await vi.waitFor(() => expect(t.sent[t.sent.length - 1]).toEqual({ command: "equation.set", params: { latex: "x^2 + 1" } }));
+    await vi.waitFor(() => expect(t.sent[t.sent.length - 1]).toEqual({ command: "equation.set", params: { latex: "x^2 + 1" }, extra: { join: true } }));
     // Gli aggiornamenti della formula si uniscono in un passo di Annulla.
     const sets = t.doc.cmd.mock.calls.filter(([command]) => command === "equation.set");
     expect(sets.every(([, , opts]) => (opts as { join?: boolean } | undefined)?.join === true)).toBe(true);
