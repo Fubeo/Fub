@@ -53,6 +53,19 @@ export function mount(ctx: DxPartContext): Disposer {
       },
     );
   };
+  const run = async (command: string, params?: Params, join?: boolean): Promise<boolean> => {
+    try {
+      await ctx.doc.cmd(command, params, join ? { join: true } : undefined);
+      source.refresh();
+      return true;
+    } catch (error: unknown) {
+      if (!alive()) return false;
+      console.warn(`documenti: il comando ${command} non è riuscito`, error);
+      notify(barText("failed"), "guasto");
+      source.refresh();
+      return false;
+    }
+  };
   const undo = (step: -1 | 1): void => {
     void ctx.doc.undo(step).then(() => source.refresh(), (error: unknown) => {
       if (alive()) console.warn("documenti: annulla non è riuscito", error);
@@ -74,6 +87,8 @@ export function mount(ctx: DxPartContext): Disposer {
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),
     back,
     alive,
+    run,
+    lifetime: life,
   };
 
   const colors = textColors(send);

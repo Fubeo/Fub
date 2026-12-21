@@ -197,6 +197,56 @@ describe("il pittore delle pagine (T19)", () => {
   });
 });
 
+describe("i tracciati: forme, caselle di testo, grafici", () => {
+  const page = (d: PageDisplay["d"]): PageDisplay => ({ w: 595, h: 842, skip: 0, d });
+
+  it("si riempiono e poi si bordano, col tratteggio e la punta, senza lasciarli alla voce dopo", () => {
+    const canvas = createFakeCanvas();
+    paintPage(
+      canvas.ctx,
+      page([
+        { k: "p", s: [[0, 10, 20], [1, 110, 20], [2, 110, 40, 110, 50, 110, 70], [3]], fl: { c: "#ffffff", a: 0.5 }, sc: "#000000", w: 0.75, ds: [3, 1], cp: "round" },
+        { k: "l", p: [0, 0, 1, 1], w: 1, c: "#000000", a: 1 },
+      ]),
+      env(),
+    );
+    expect(canvas.only("save", "beginPath", "moveTo", "lineTo", "bezierCurveTo", "closePath", "fill", "setLineDash", "stroke", "restore")).toEqual([
+      "save()",
+      "save()",
+      "beginPath()",
+      "moveTo(10,20)",
+      "lineTo(110,20)",
+      "bezierCurveTo(110,40,110,50,110,70)",
+      "closePath()",
+      "fill()",
+      "setLineDash([3,1])",
+      "stroke()",
+      "restore()",
+      "beginPath()",
+      "moveTo(0,0)",
+      "lineTo(1,1)",
+      "stroke()",
+      "restore()",
+    ]);
+    const fill = canvas.calls.indexOf("fill()");
+    expect(canvas.calls.slice(0, fill)).toEqual(expect.arrayContaining(["globalAlpha=0.5", "fillStyle=\"#ffffff\""]));
+    expect(canvas.calls.slice(fill)).toEqual(expect.arrayContaining(["strokeStyle=\"#000000\"", "lineWidth=0.75", "lineCap=\"round\""]));
+  });
+
+  it("senza riempimento non riempie, senza bordo non borda", () => {
+    const canvas = createFakeCanvas();
+    paintPage(canvas.ctx, page([{ k: "p", s: [[0, 0, 0], [1, 5, 5]] }, { k: "p", s: [[0, 0, 0], [1, 5, 5]], sc: "#000000", w: 0 }]), env());
+    expect(canvas.only("fill", "stroke")).toEqual([]);
+  });
+
+  it("di notte il fondo va come i fondi e il bordo come il testo grande", () => {
+    const night = adapter({ bg: "#1c211e", ink: "#e6ebe7" });
+    const canvas = createFakeCanvas();
+    paintPage(canvas.ctx, page([{ k: "p", s: [[0, 0, 0], [1, 5, 5], [3]], fl: { c: "#ffffff", a: 1 }, sc: "#000000", w: 1 }]), { ...env(), tone: night });
+    expect(canvas.calls).toEqual(expect.arrayContaining([`fillStyle="${night.color("#ffffff", "fill")}"`, `strokeStyle="${night.color("#000000", "large")}"`]));
+  });
+});
+
 describe("la notte sulla carta adattata (T28)", () => {
   const night = adapter({ bg: "#1c211e", ink: "#e6ebe7" });
   const page = (d: PageDisplay["d"]): PageDisplay => ({ w: 595, h: 842, skip: 0, d });

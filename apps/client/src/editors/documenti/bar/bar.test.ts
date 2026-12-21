@@ -361,6 +361,75 @@ describe("il vassoio del documento (T27)", () => {
     expect(t.sent.filter((each) => each.command === "review.trackChanges")).toEqual([]);
   });
 
+  it("Inserisci: la griglia mette la tabella della misura scelta, anche con le frecce e Invio", async () => {
+    const t = setup({ tab: "insert" });
+    await loaded(t);
+    t.btn("table").click();
+    const cells = [...document.querySelectorAll<HTMLElement>(".of-tgg i")];
+    expect(cells).toHaveLength(48);
+    // Si parte da 3×3, come nel simulatore; il passaggio del puntatore misura.
+    expect(document.querySelector(".of-tgs")?.textContent).toBe(barText("table.size.n.n", { r: 3, c: 3 }));
+    cells[8 + 4]!.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+    expect(document.querySelectorAll(".of-tgg i[data-on]")).toHaveLength(10);
+    cells[8 + 4]!.click();
+    expect(t.sent).toEqual([{ command: "insert.table", params: { rows: 2, cols: 5 } }]);
+    expect(document.querySelector(".of-tgg")).toBeNull();
+    t.btn("table").click();
+    const pop = document.querySelector<HTMLElement>(".of-tg")!;
+    press(pop, "ArrowUp");
+    press(pop, "ArrowLeft");
+    press(pop, "ArrowLeft");
+    expect(pop.querySelector(".of-tgs")?.textContent).toBe(barText("table.size.n.1", { r: 2, c: 1 }));
+    press(pop, "Enter");
+    expect(t.sent[1]).toEqual({ command: "insert.table", params: { rows: 2, cols: 1 } });
+  });
+
+  it("Inserisci: una forma dal suo menu, una casella di testo, coi colori e le misure del simulatore", async () => {
+    const t = setup({ tab: "insert" });
+    await loaded(t);
+    t.btn("shape").click();
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map((el) => el.textContent?.trim())).toEqual(
+      ["sh.rect", "sh.round", "sh.ellipse", "sh.line", "sh.arrow", "sh.star"].map((k) => barText(k as never)),
+    );
+    items[1]!.click();
+    t.btn("shape").click();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')][3]!.click();
+    t.btn("shape").click();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')][4]!.click();
+    t.btn("box").click();
+    expect(t.sent).toEqual([
+      { command: "insert.shape", params: { kind: "roundedRectangle", width: 120, height: 80, fill: "DCE8F8", stroke: "2563C9" } },
+      { command: "insert.shape", params: { kind: "line", width: 140, height: 36, stroke: "2563C9" } },
+      // La freccia del simulatore è una linea con la punta: `arrow` nel motore è la freccia piena.
+      { command: "insert.shape", params: { kind: "line", width: 140, height: 36, stroke: "2563C9", arrow: "end" } },
+      { command: "insert.textBox", params: { width: 160 } },
+    ]);
+  });
+
+  it("Inserisci: l'equazione si mette e il suo modulo la cambia mentre si scrive, un passo per volta", async () => {
+    const t = setup({ tab: "insert" });
+    await loaded(t);
+    t.btn("eq").click();
+    await vi.waitFor(() => expect(document.querySelector(".dx-eqf textarea")).not.toBeNull());
+    expect(t.sent[0]).toEqual({ command: "insert.equation", params: { latex: "a^2 + b^2 = c^2", edit: false } });
+    const area = document.querySelector<HTMLTextAreaElement>(".dx-eqf textarea")!;
+    area.value = "x^2";
+    area.dispatchEvent(new Event("input"));
+    area.value = "x^2 + 1";
+    area.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => expect(t.sent[t.sent.length - 1]).toEqual({ command: "equation.set", params: { latex: "x^2 + 1" } }));
+    // Gli aggiornamenti della formula si uniscono in un passo di Annulla.
+    const sets = t.doc.cmd.mock.calls.filter(([command]) => command === "equation.set");
+    expect(sets.every(([, , opts]) => (opts as { join?: boolean } | undefined)?.join === true)).toBe(true);
+    // Un tasto con segnaposto mette la parte scelta nel primo.
+    area.setSelectionRange(0, 3);
+    document.querySelector<HTMLElement>('.dx-eqf [data-ins*="frac"]')!.click();
+    expect(area.value.startsWith("\\frac{x^2}{")).toBe(true);
+    press(area, "Enter");
+    expect(document.querySelector(".dx-eqf")).toBeNull();
+  });
+
   it("smontato, il vassoio se ne va e non chiede più niente", async () => {
     const t = setup();
     await loaded(t);
