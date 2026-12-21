@@ -23,8 +23,11 @@ build vera non contiene il motore.
   il motore li abbia tutti); fuori restano salvare, stampare e tutto ciò che
   tocca il disco: li fa l'host, che riceve i byte del pacchetto.
 - La pagina si dà come lista di disegno JSON (`src/display.rs`): lettere,
-  riempimenti, linee, inchiostro, immagini, gruppi trasformati e ritagliati;
-  quello che non sa ancora dire si conta in `skip`. Le lettere hanno la y
+  riempimenti, linee, inchiostro, immagini, gruppi trasformati e ritagliati,
+  tracciati (le forme chiuse e le caselle di testo col loro contorno, i
+  poligoni dei grafici, con colore o sfumatura e bordo; ombre, aloni e bordi
+  sfumati delle forme non ancora); quello che non sa ancora dire (segni di
+  formattazione, WordArt) si conta in `skip`. Le lettere hanno la y
   sulla linea di base; il testo di un gruppo (una legatura, una lettera con
   l'accento a parte) sta alla sua prima lettera, vuoto alle altre. Le
   lettere che il motore dà senza testo (il numero di un elenco, il trattino a
