@@ -45,6 +45,7 @@ pub const ALLOWED: &[&str] = &[
     "draw.convertInk",
     "draw.erase",
     "draw.inkToShape",
+    "draw.lasso",
     "draw.lassoColor",
     "draw.lassoDelete",
     "draw.lassoMove",

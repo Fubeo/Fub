@@ -139,6 +139,13 @@ export function mount(ctx: DxPartContext): Disposer {
     },
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),
     hideInk: () => ctx.bus.emit("ink:hide"),
+    replayInk: () => ctx.bus.emit("ink:replay"),
+    inkShapes: () => ctx.bus.emit("ink:shapes"),
+    // La parte «ink» dà il comando subito, quando riceve l'avviso: la lettura chiesta qui gli viene dopo, in fila.
+    inkAuto: () => {
+      ctx.bus.emit("ink:auto");
+      source.refresh();
+    },
     object(action) {
       if (action === "alt") ctx.bus.emit("object:alt");
       else if (action === "remove") ctx.bus.emit("object:remove");

@@ -45,6 +45,8 @@ export interface BarState {
   readonly lastHl: string;
   /** L'oggetto scelto, per la sezione «Oggetto»; `null` se si scrive. */
   readonly chosen: DxChosen | null;
+  /** Riproduci sta riscrivendo i segni. */
+  readonly inkPlay?: boolean;
 }
 
 /** Uno stile di `styles.list`, come lo dà il motore. */
@@ -102,6 +104,12 @@ export interface BarDeps {
   zoom(anchor: HTMLElement): void;
   /** Nasconde l'inchiostro, o lo mostra se è nascosto (la parte «ink»). */
   hideInk(): void;
+  /** Riproduci i segni, o fermali se si stanno riscrivendo (la parte «ink»). */
+  replayInk(): void;
+  /** Trasforma in forma i segni presi col lazo, o tutti (la parte «ink»). */
+  inkShapes(): void;
+  /** Accende o spegne Forma automatica (la parte «ink»). */
+  inkAuto(): void;
   /** Il fuoco torna al documento quando un riquadro si chiude. */
   back(): void;
   /** Un comando della sezione «Oggetto» che fa la parte `objects`: il testo alternativo, il disegno accanto, togliere. */
@@ -508,8 +516,13 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
   ];
 
   // «Disegna»: gli attrezzi stanno nell'astuccio, che c'è con la sezione (`ink/strip.ts`); qui ciò che vale
-  // per tutti i segni. Riproduci, Trasforma in forma e Forma automatica vengono col resto di T30.
+  // per tutti i segni. Le voci le fa la parte «ink».
+  const noInk = (s: BarState): string | false => !s.cmd?.ink.any && t("off.ink");
   const draw: Item[] = [
+    { id: "k-play", name: t("draw.play"), text: t("draw.play.text"), icon: "replay", pri: 7, on: (s) => s.inkPlay === true, off: (s) => !s.inkPlay && noInk(s), run: () => deps.replayInk() },
+    { id: "k-shape", name: t("draw.shape"), text: t("draw.shape"), icon: "shapes", pri: 6, off: noInk, run: () => deps.inkShapes() },
+    "|",
+    { id: "k-auto", name: t("draw.auto"), text: t("draw.auto.text"), icon: "shape-auto", pri: 5, on: (s) => s.cmd?.ink.auto === true, run: () => deps.inkAuto() },
     {
       id: "k-hide",
       name: t("ink.hide"),

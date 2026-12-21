@@ -9,7 +9,7 @@ import { PDF_HAND } from "../../pdf/hand";
 import type { DxPartContext } from "../context";
 import { DocWorkerCallError } from "../engine/client";
 import { createFakeDocWorker } from "../engine/fake-worker";
-import type { DocCommandState } from "../engine/protocol";
+import type { DocCommandState, DocObject, DocObjectsAsk } from "../engine/protocol";
 import { DocEngine } from "../engine/shared";
 import { createDocFontRegistry, type FontFaceLike } from "../fonts/faces";
 import { mount as mountInput } from "../input";
@@ -17,10 +17,15 @@ import { createFakeCanvas, fakePath } from "../paint/fake-canvas";
 import { mountDocumentiSurface } from "../surface";
 import { mount as mountInk } from "./index";
 import { docInkText } from "./strings";
+import { t } from "../../../i18n/strings";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 
-async function bench(ink = { any: true, hidden: false }) {
+// Le superfici si chiudono alla fine di ogni prova: una scrittura che arriva dopo (l'albero per i lettori di schermo)
+// la ferma il loro `signal`, e non tocca un `document` che l'ambiente ha già tolto.
+const surfaces: { destroy(): void }[] = [];
+
+async function bench(ink = { any: true, hidden: false, auto: false }) {
   const worker = createFakeDocWorker({});
   const createFace = (name: string): FontFaceLike => {
     const face: FontFaceLike = { family: name, load: async () => face };
@@ -73,6 +78,7 @@ async function bench(ink = { any: true, hidden: false }) {
       },
     ],
   });
+  surfaces.push(surface);
   const root = parent.querySelector<HTMLElement>(".dx")!;
   await vi.waitFor(() => expect(root.hasAttribute("data-loading")).toBe(false));
   const stage = root.querySelector<HTMLElement>(".dx-stage")!;
@@ -88,6 +94,7 @@ async function bench(ink = { any: true, hidden: false }) {
 }
 
 afterEach(() => {
+  for (const surface of surfaces.splice(0)) surface.destroy();
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
@@ -128,7 +135,7 @@ describe("l'inchiostro nel documento", () => {
     b.key("p", { ctrlKey: true });
     expect(b.ctx.state.get().tool).toBe("hi");
     b.key("V", { shiftKey: true });
-    expect(b.ctx.state.get().tool).toBe("riquadro");
+    expect(b.ctx.state.get().tool).toBe("lasso");
     b.key("p");
     expect(b.ctx.state.get().tool).toBe("pen");
     b.key("Escape");
@@ -168,7 +175,7 @@ describe("l'inchiostro nel documento", () => {
   });
 
   it("Esc a metà tratto lo annulla; con l'inchiostro nascosto il segno nuovo lo riaccende", async () => {
-    const b = await bench({ any: true, hidden: true });
+    const b = await bench({ any: true, hidden: true, auto: false });
     b.ctx.state.set({ tab: "draw" });
     await vi.waitFor(() => expect(b.ctx.doc.state).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 5));
@@ -230,5 +237,139 @@ describe("l'inchiostro nel documento", () => {
     b.ctx.bus.emit("ink:hide");
     await vi.waitFor(() => expect(b.notify).toHaveBeenCalledWith(docInkText("hidden")));
     expect(b.calls("review.hideInk")).toEqual([[{ value: true }, undefined]]);
+  });
+});
+
+const POS = { story: "body", path: [0], off: 3 };
+const STROKE = {
+  page: 0, x: 95, y: 95, w: 50, h: 40, deg: 0, flipH: false, flipV: false, pos: POS, wrap: "front", kind: "shape",
+  movable: true, resizable: true, min: 1, textBox: false, boxes: [], hf: false, svg: null, alt: "",
+  ink: { order: 1, tool: "pen", color: "d2332b", width: 2, paths: [[[100, 100], [120, 110], [140, 130]]] },
+} as unknown as DocObject;
+
+/** Il motore finto non ha il lazo: i comandi e gli oggetti li dà la prova. */
+function engineLasso(b: Awaited<ReturnType<typeof bench>>, extra: Record<string, unknown> = {}) {
+  b.cmd.mockImplementation(async (name, params) => {
+    if (name in extra) return { result: extra[name] } as never;
+    if (name === "draw.lasso") {
+      const ask = params as { clear?: boolean; page?: number };
+      // I segni stanno sulla prima pagina: le altre non ne prendono.
+      const result = ask.clear ? { selected: [], count: 0 } : ask.page === 0 ? { page: 0, selected: [POS], count: 1 } : { page: ask.page, selected: [], count: 0 };
+      return { result } as never;
+    }
+    return { result: null } as never;
+  });
+  const objects = vi.spyOn(b.ctx.doc, "objects").mockImplementation(async (ask: DocObjectsAsk) => {
+    if ("pos" in ask) return { objects: ask.pos.map(() => STROKE), revision: 1 };
+    if ("at" in ask) return { objects: [STROKE], revision: 1 };
+    return { objects: ask.page === 0 ? [STROKE] : [], revision: 1 };
+  });
+  return objects;
+}
+
+async function lassoed(b: Awaited<ReturnType<typeof bench>>) {
+  b.ctx.state.set({ tab: "draw" });
+  b.key("V", { shiftKey: true });
+  b.fire("pointerdown", 80, 80);
+  b.fire("pointermove", 160, 80, { buttons: 1 });
+  b.fire("pointermove", 160, 160, { buttons: 1 });
+  b.fire("pointermove", 80, 160, { buttons: 1 });
+  b.fire("pointerup", 80, 160);
+  await vi.waitFor(() => expect(b.root.querySelector(".ink-sel")).not.toBeNull());
+  return b.root.querySelector<HTMLElement>(".ink-sel")!;
+}
+
+describe("il lazo dei segni e i comandi di Disegna", () => {
+  it("un giro prende i segni col motore: il riquadro, la barretta e Elimina", async () => {
+    const b = await bench();
+    engineLasso(b);
+    const bar = await lassoed(b);
+    const [params] = b.calls("draw.lasso")[0]!;
+    expect((params as { page: number; points: unknown[] }).page).toBe(0);
+    expect((params as { points: unknown[] }).points.length).toBeGreaterThanOrEqual(4);
+    expect(bar.querySelector(".ink-sel-n")?.textContent).toBe(t("pen_case.lasso.count_one"));
+    expect(b.root.querySelector(".dx-lsel")).not.toBeNull();
+    expect([...bar.querySelectorAll<HTMLButtonElement>("[data-ink]")].map((x) => [x.dataset.ink, x.disabled])).toEqual([
+      ["color", false],
+      ["shape", false],
+      ["play", false],
+      ["del", false],
+    ]);
+    bar.querySelector<HTMLButtonElement>('[data-ink="del"]')!.click();
+    await vi.waitFor(() => expect(b.root.querySelector(".ink-sel")).toBeNull());
+    expect(b.calls("draw.lassoDelete")).toHaveLength(1);
+    expect(b.root.querySelector(".dx-lsel")).toBeNull();
+  });
+
+  it("un clic prende il segno sotto il puntatore; Esc lascia i segni e poi l'attrezzo", async () => {
+    const b = await bench();
+    const objects = engineLasso(b);
+    b.ctx.state.set({ tab: "draw" });
+    b.key("V", { shiftKey: true });
+    b.fire("pointerdown", 120, 110);
+    b.fire("pointerup", 120, 110);
+    await vi.waitFor(() => expect(b.root.querySelector(".ink-sel")).not.toBeNull());
+    expect(objects.mock.calls[0]![0]).toMatchObject({ at: { page: 0, x: expect.any(Number), y: expect.any(Number) } });
+    expect(b.calls("draw.lasso")).toHaveLength(1);
+    b.key("Escape");
+    expect(b.root.querySelector(".ink-sel")).toBeNull();
+    expect(b.calls("draw.lasso").slice(-1)[0]![0]).toEqual({ clear: true });
+    expect(b.ctx.state.get().tool).toBe("lasso");
+    b.key("Escape");
+    expect(b.ctx.state.get().tool).toBeNull();
+  });
+
+  it("trascinando il riquadro i segni si spostano in un comando solo; il colore passa dal menu", async () => {
+    const b = await bench();
+    engineLasso(b);
+    const bar = await lassoed(b);
+    b.fire("pointerdown", 120, 110);
+    b.fire("pointermove", 125, 115, { buttons: 1 });
+    b.fire("pointermove", 130, 125, { buttons: 1 });
+    b.fire("pointerup", 130, 125);
+    await vi.waitFor(() => expect(b.calls("draw.lassoMove")).toHaveLength(1));
+    const [move] = b.calls("draw.lassoMove")[0]!;
+    expect((move as { dx: number }).dx).toBeCloseTo(10);
+    expect((move as { dy: number }).dy).toBeCloseTo(15);
+    expect(b.calls("draw.lasso")).toHaveLength(1);
+    bar.querySelector<HTMLButtonElement>('[data-ink="color"]')!.click();
+    const options = [...document.querySelectorAll<HTMLElement>(".of-opt.dx-ink-c")];
+    expect(options).toHaveLength(6);
+    expect(options[1]!.getAttribute("aria-selected")).toBe("true");
+    options[2]!.click();
+    await vi.waitFor(() => expect(b.calls("draw.lassoColor")).toEqual([[{ color: "1f6fd0" }, undefined]]));
+  });
+
+  it("Riproduci nasconde l'inchiostro mentre lo riscrive e lo rimostra; di nuovo il comando lo ferma", async () => {
+    const b = await bench();
+    engineLasso(b);
+    b.ctx.bus.emit("ink:replay");
+    await vi.waitFor(() => expect(b.ctx.state.get().inkPlay).toBe(true));
+    await vi.waitFor(() => expect(b.calls("review.hideInk")).toEqual([[{ value: true }, undefined]]));
+    b.ctx.bus.emit("ink:replay");
+    expect(b.ctx.state.get().inkPlay).toBe(false);
+    expect(b.calls("review.hideInk").slice(-1)[0]).toEqual([{ value: false }, undefined]);
+  });
+
+  it("Trasforma in forma senza segni presi passa tutte le pagine e dice la forma", async () => {
+    const b = await bench();
+    engineLasso(b, { "draw.convertInk": { count: 1, converted: [{ pos: POS, shape: "square" }] } });
+    b.ctx.bus.emit("ink:shapes");
+    await vi.waitFor(() => expect(b.notify).toHaveBeenCalledWith(t("pen_case.shape.became_one", { shape: docInkText("square") })));
+    expect(b.calls("draw.convertInk")).toEqual([[{}, undefined]]);
+    expect(b.calls("draw.lasso").slice(-1)[0]![0]).toEqual({ clear: true });
+  });
+
+  it("Forma automatica si accende col motore e lo dice; un rifiuto lo dice senza parlare del tratto", async () => {
+    const b = await bench();
+    engineLasso(b);
+    await vi.waitFor(() => expect(b.ctx.doc.state).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 5));
+    b.ctx.bus.emit("ink:auto");
+    expect(b.calls("draw.inkToShape")).toEqual([[{ value: true }, undefined]]);
+    await vi.waitFor(() => expect(b.notify).toHaveBeenCalledWith(docInkText("autoOn")));
+    b.cmd.mockRejectedValue(new DocWorkerCallError({ code: "failed", message: "no" }));
+    b.ctx.bus.emit("ink:auto");
+    await vi.waitFor(() => expect(b.notify).toHaveBeenCalledWith(docInkText("autoFailed"), "guasto"));
   });
 });

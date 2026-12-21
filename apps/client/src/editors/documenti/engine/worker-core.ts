@@ -313,7 +313,7 @@ function pageState(value: unknown): DocPageState {
 
 function inkState(value: unknown): DocInkState {
   const ink = record(value, "ink state");
-  return { any: flag(ink.any, "ink state"), hidden: flag(ink.hidden, "ink state") };
+  return { any: flag(ink.any, "ink state"), hidden: flag(ink.hidden, "ink state"), auto: flag(ink.auto, "ink state") };
 }
 
 /** Un'intestazione o un piè: `null` se non c'è, il testo solo se è semplice. */

@@ -63,8 +63,9 @@ quello di prima.
   (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
-  interruzione di pagina, sommario, numero di pagina), Disegna («Nascondi
-  l'inchiostro»; gli attrezzi stanno nell'astuccio, vedi sotto), Layout (margini,
+  interruzione di pagina, sommario, numero di pagina), Disegna («Riproduci»,
+  «Trasforma in forma», «Forma automatica», «Nascondi l'inchiostro»; gli
+  attrezzi stanno nell'astuccio, vedi sotto), Layout (margini,
   orientamento, dimensione della carta; intestazione e piè di pagina, ognuno
   con un modulo a comparsa, `bar/running-form.ts`: l'interruttore lo mette o
   lo toglie da ogni sezione, il campo riscrive il testo quando è semplice,
@@ -86,7 +87,8 @@ quello di prima.
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
   annulla e ripeti, «Registra», la carta della sezione con la sua
   intestazione, il suo piè e il numero di pagina, quante revisioni ha
-  il corpo e se il cursore è su una, se c'è inchiostro e se è nascosto, i
+  il corpo e se il cursore è su una, se c'è inchiostro, se è nascosto e se
+  la forma automatica è accesa, i
   comandi spenti), riletto al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta
   vecchia non copre una nuova, e col file rotto non si chiede niente. Un
@@ -216,8 +218,23 @@ quello di prima.
   scrivono come la penna. La gomma toglie i tratti interi che tocca
   (`draw.erase`), tutti in un passo di Annulla; Esc li rimette. «Nascondi
   l'inchiostro» (`review.hideInk`) toglie i segni dalla vista senza toglierli
-  dal documento, e un segno nuovo li riaccende. Il lazo dell'astuccio è quello
-  della parte `objects`: i tratti sono forme del documento.
+  dal documento, e un segno nuovo li riaccende. Il lazo (`ink/lasso.ts`)
+  prende i segni col motore (`draw.lasso`: un tratto entra se il giro ne
+  chiude la maggior parte, una forma o un'immagine se ne chiude il centro;
+  l'inchiostro nascosto no); un clic prende il segno sotto il puntatore. Il
+  riquadro tratteggiato si trascina (`draw.lassoMove`, il segno vivo segue il
+  puntatore) e la sua barretta cambia colore (`draw.lassoColor`), trasforma
+  in forma (`draw.convertInk`), riproduce o elimina (`draw.lassoDelete`); Esc
+  lascia i segni prima di posare l'attrezzo, Canc li elimina. Il motore non
+  ricorda la scelta fra le versioni, perciò il client tiene le posizioni dei
+  segni presi e lascia la scelta quando il documento cambia altrove, quando
+  l'inchiostro si nasconde o l'attrezzo cambia. «Riproduci» (`ink/replay.ts`)
+  nasconde l'inchiostro e lo riscrive sul canvas vivo nell'ordine in cui è
+  stato scritto, in un tempo che cresce con la lunghezza dei tratti; con dei
+  segni presi riscrive solo quelli e tiene fermi gli altri; Esc o di nuovo il
+  comando lo fermano. «Trasforma in forma» senza segni presi passa tutte le
+  pagine in un passo di Annulla; «Forma automatica» (`draw.inkToShape`)
+  trasforma il tratto che somiglia a una forma appena si alza la penna.
 - **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR

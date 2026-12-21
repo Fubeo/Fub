@@ -14,7 +14,7 @@ export interface InkEngineState {
   dispose(): void;
 }
 
-const NO_INK: DocInkState = { any: false, hidden: false };
+const NO_INK: DocInkState = { any: false, hidden: false, auto: false };
 
 export function createInkEngineState(ctx: DxPartContext): InkEngineState {
   let value: DocCommandState | null = null;

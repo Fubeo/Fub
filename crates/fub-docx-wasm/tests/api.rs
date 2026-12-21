@@ -671,7 +671,10 @@ fn the_state_says_the_ink_and_hiding_it_redraws_the_page() {
     let h = open(&mut docs, "stili-elenchi-tabelle.docx");
     let none = json!({"ids": []});
     let ink = |docs: &mut Docs| state(docs, h, json!({"ids": []})).unwrap()["ink"].clone();
-    assert_eq!(ink(&mut docs), json!({"any": false, "hidden": false}));
+    assert_eq!(
+        ink(&mut docs),
+        json!({"any": false, "hidden": false, "auto": false})
+    );
 
     let stroke = json!({"id": "draw.stroke", "params": {
         "page": 0, "points": [[100.0, 100.0], [160.0, 130.0], [220.0, 100.0]],
@@ -680,7 +683,10 @@ fn the_state_says_the_ink_and_hiding_it_redraws_the_page() {
     docs.display(h, 0).unwrap();
     let drawn = cmd(&mut docs, h, stroke).unwrap();
     assert_eq!(drawn["dirty"], json!([0]), "{drawn}");
-    assert_eq!(ink(&mut docs), json!({"any": true, "hidden": false}));
+    assert_eq!(
+        ink(&mut docs),
+        json!({"any": true, "hidden": false, "auto": false})
+    );
     let with_ink = docs.display(h, 0).unwrap();
 
     let hide = cmd(
@@ -690,7 +696,10 @@ fn the_state_says_the_ink_and_hiding_it_redraws_the_page() {
     )
     .unwrap();
     assert_eq!(hide["dirty"], json!([0]), "{hide}");
-    assert_eq!(ink(&mut docs), json!({"any": true, "hidden": true}));
+    assert_eq!(
+        ink(&mut docs),
+        json!({"any": true, "hidden": true, "auto": false})
+    );
     assert_ne!(docs.display(h, 0).unwrap(), with_ink);
 
     let show = cmd(
@@ -702,10 +711,28 @@ fn the_state_says_the_ink_and_hiding_it_redraws_the_page() {
     assert_eq!(show["dirty"], json!([0]), "{show}");
     assert_eq!(docs.display(h, 0).unwrap(), with_ink);
 
+    // «Forma automatica» è della vista: lo stato la dice, e il documento non cambia.
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "draw.inkToShape", "params": {"value": true}}),
+    )
+    .unwrap();
+    assert_eq!(
+        ink(&mut docs),
+        json!({"any": true, "hidden": false, "auto": true})
+    );
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "draw.inkToShape", "params": {"value": false}}),
+    )
+    .unwrap();
+
     cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
     assert_eq!(
         state(&mut docs, h, none).unwrap()["ink"],
-        json!({"any": false, "hidden": false})
+        json!({"any": false, "hidden": false, "auto": false})
     );
 }
 

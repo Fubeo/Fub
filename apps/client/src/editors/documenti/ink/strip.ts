@@ -11,21 +11,23 @@ import { penCaseText } from "../../../ui/astuccio-testi";
 import { openLifetime } from "../../../ui/lifetime";
 import { loadPdfHand, notifyHandChange, onHandChange, PDF_HAND, setHandSide, type PdfToolStyle } from "../../pdf/hand";
 import { DX_ATTR } from "../attrs";
-import { DX_LASSO_TOOL, type Disposer, type DxPartContext, type DxStateValue } from "../context";
+import type { Disposer, DxPartContext, DxStateValue } from "../context";
 import type { InkEngineState } from "./engine-state";
 import { docInkText } from "./strings";
 
-/** Gli attrezzi che questa parte tiene in mano (`state.tool`); il lazo è della parte degli oggetti. */
-export type InkTool = "pen" | "hi" | "eraser";
+/**
+ * Gli attrezzi che questa parte tiene in mano (`state.tool`). Il lazo prende i segni (`lasso.ts`); quello
+ * degli oggetti (`DX_LASSO_TOOL`, Alt e trascinare) è un altro attrezzo, della parte degli oggetti.
+ */
+export type InkTool = "pen" | "hi" | "eraser" | "lasso";
 
 export function isInkTool(tool: string | null): tool is InkTool {
-  return tool === "pen" || tool === "hi" || tool === "eraser";
+  return tool === "pen" || tool === "hi" || tool === "eraser" || tool === "lasso";
 }
 
 /** L'attrezzo dell'astuccio per `state.tool`. */
 export function caseTool(tool: string | null): PenCaseTool {
-  if (isInkTool(tool)) return tool;
-  return tool === DX_LASSO_TOOL ? "lasso" : "select";
+  return isInkTool(tool) ? tool : "select";
 }
 
 /** I tasti dell'astuccio (`DXK_TOOLS`): V, P, Maiusc P, E, Maiusc V. */
@@ -62,8 +64,7 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
       ime.focus({ preventScroll: true });
       return;
     }
-    const next = tool === "lasso" ? DX_LASSO_TOOL : tool;
-    if (isInkTool(next) || next === DX_LASSO_TOOL) ctx.state.set({ tool: next });
+    if (isInkTool(tool)) ctx.state.set({ tool });
   };
   const styleOf = (): PdfToolStyle | null => {
     const tool = ctx.state.get().tool;
@@ -126,7 +127,7 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
 
   const popOpen = (): boolean => chrome.querySelector(".pdk-pop") !== null;
   // Esc: chiude il riquadro dell'astuccio, se no posa l'attrezzo e si torna a scrivere.
-  // Lo strato c'è finché uno dei tre attrezzi di questa parte è in mano; il lazo ha il suo.
+  // Lo strato c'è finché un attrezzo di questa parte è in mano; i segni presi col lazo ne hanno uno sopra.
   const pushEsc = (): void => {
     escLayer = ctx.keys.push({
       close: () => {
