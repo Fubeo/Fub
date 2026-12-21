@@ -33,6 +33,7 @@ const INITIAL: DxStateValue = {
   zoomShown: 1,
   ink: "light",
   selectedObject: null,
+  chosen: null,
 };
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });

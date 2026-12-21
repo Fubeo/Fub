@@ -601,7 +601,7 @@ fn the_state_for_the_tray_says_the_page() {
     ] {
         cmd(&mut docs, h, json!({"id": id, "params": params})).unwrap();
     }
-    let page = state(&mut docs, h, none.clone()).unwrap()["page"].clone();
+    let page = paper(state(&mut docs, h, none.clone()).unwrap());
     assert_eq!(
         page,
         json!({"paper": "A5", "landscape": true, "margins": "narrow"})
@@ -610,11 +610,17 @@ fn the_state_for_the_tray_says_the_page() {
     cmd(&mut docs, h, free).unwrap();
     let odd = json!({"id": "layout.size", "params": {"width": 300.0, "height": 400.0}});
     cmd(&mut docs, h, odd).unwrap();
-    let page = state(&mut docs, h, none).unwrap()["page"].clone();
+    let page = paper(state(&mut docs, h, none).unwrap());
     assert_eq!(
         page,
         json!({"paper": null, "landscape": true, "margins": null})
     );
+}
+
+/// La carta dallo stato: l'intestazione e il piè li prova `tests/running.rs`.
+fn paper(state: Value) -> Value {
+    let page = &state["page"];
+    json!({"paper": page["paper"], "landscape": page["landscape"], "margins": page["margins"]})
 }
 
 /// Quante revisioni ci sono e se il cursore è su una: sui bordi sì, una

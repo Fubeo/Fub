@@ -64,13 +64,27 @@ quello di prima.
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
   interruzione di pagina, sommario, numero di pagina), Layout (margini,
-  orientamento, dimensione della carta), Revisione («Registra», i passi fra
+  orientamento, dimensione della carta; intestazione e piè di pagina, ognuno
+  con un modulo a comparsa, `bar/running-form.ts`: l'interruttore lo mette o
+  lo toglie da ogni sezione, il campo riscrive il testo quando è semplice,
+  mandato dopo una pausa della scrittura come un passo solo di annulla, con
+  `stay` perché il cursore resti nel corpo; «Modifica sulla pagina», in
+  Pagina, porta il cursore nella fascia; numero di pagina dalla galleria,
+  centrato, a destra o «Pagina X di Y» con le parole della lingua
+  dell'interfaccia), Revisione («Registra», i passi fra
   le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
-  cursore in una cella, Tabella (righe, colonne, elimina). A destra il
+  cursore in una cella, Tabella (righe, colonne, elimina); con un oggetto
+  preso, Oggetto: il testo intorno, riempimento e contorno per forme e
+  caselle di testo, «Modifica» per un disegno di Fub (lo apre accanto), il
+  testo alternativo e Elimina. Che oggetto è preso lo dice la parte
+  `objects` in `DxState.chosen` (tipo, testo intorno, disegno, quanti), e i
+  comandi che sono suoi (testo alternativo, togliere) il vassoio li chiede
+  sul bus (`object:alt`, `object:remove`). A destra il
   pulsante di «Trova» e quello dello zoom, che dice il numero del riquadro
   (`DxState.zoomShown`): valgono anche in sola lettura. Lo stato delle voci viene dal motore
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
-  annulla e ripeti, «Registra», la carta della sezione, quante revisioni ha
+  annulla e ripeti, «Registra», la carta della sezione con la sua
+  intestazione, il suo piè e il numero di pagina, quante revisioni ha
   il corpo e se il cursore è su una, i comandi spenti), riletto al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta
   vecchia non copre una nuova, e col file rotto non si chiede niente. Un
@@ -95,6 +109,20 @@ quello di prima.
   sola lettura e in Lettura restano copia, «Seleziona tutto» e Trova. Gli
   appunti del menu non hanno l'evento del browser: li fa la parte `input`
   (`clipboard:run` sul bus), che per incollare legge gli appunti da sé.
+- **Gli stili** (`bar/style-form.ts`): l'elenco del campo «Stile» mostra gli
+  stili di paragrafo della galleria (`w:qFormat`) ognuno nel suo aspetto
+  (carattere, misura, grassetto, corsivo, maiuscolo e colore, schiarito sulla
+  carta scura), che il worker dà già risolto lungo la catena «basato su»
+  (`look` e `next` di `styles.list`, `crates/fub-docx-wasm/src/styles.rs`).
+  In fondo «Modifica lo stile…» (quello del cursore) e «Nuovo stile dal testo
+  scelto…» aprono il modulo: nome, carattere, misura, aspetto, colore, spazio
+  prima e dopo, interlinea, stile successivo, con l'anteprima in testa.
+  Salvare dà `styles.modify` (lo stile cambia in tutto il documento) o
+  `styles.create` più `styles.modify` unito allo stesso passo, così un solo
+  Annulla toglie lo stile nuovo; poi un avviso con «Annulla». Un nome già
+  preso prende un numero («Stile nuovo 2»); il nome di uno stile di serie si
+  manda al motore solo se la persona lo cambia, perché Word riconosce quegli
+  stili dal nome inglese.
 - **Trova e sostituisci** (parte `find`, `bar/find.ts`): la riga del kit,
   aperta da Ctrl+F (il comando della shell, `offer.find`), da Ctrl+H e dal
   vassoio (`find:open` sul bus). Parte dalla parola scelta

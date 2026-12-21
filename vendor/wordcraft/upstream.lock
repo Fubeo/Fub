@@ -35,6 +35,10 @@ sha256 = "sha256:acdfe5cbd253428f8e7a4ec7643bf3896f8cd7240df58a4f4b64cbcfbbc390b
 path = "patches/0007-vista-web-tabelle-nella-colonna.patch"
 sha256 = "sha256:734ac23bd63c0654fbbdd557a3a8a7406bdbdbb224605806391f9b20754fe7f0"
 
+[[patch]]
+path = "patches/0008-intestazione-e-pie-in-ogni-sezione.patch"
+sha256 = "sha256:cdb832e7386a61c3a24e549d9767c9c4cf574135f0397dbf994d22e0f1480675"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -813,6 +817,7 @@ upstream = "sha256:9a50bf645b99c3c548a5daeeb6f161989f8ebd270dc082b538dffa656c534
 [[file]]
 path = "crates/engine/src/cmd/insert.rs"
 upstream = "sha256:126ae0d7e43a9c7aad5c8bc3d09771ce0d8a7b4182fcca9d187479592b2822bb"
+result = "sha256:1db52de2154140f7a2edfdd3e7a0bc6ec7c563752045db3e7b61eb3a9952044a"
 
 [[file]]
 path = "crates/engine/src/cmd/insert/header_footer.rs"
@@ -821,6 +826,12 @@ upstream = "sha256:075d37ab2dd034a817417d4ca2653fc85696bd506c08d69c27291f761527b
 [[file]]
 path = "crates/engine/src/cmd/insert/items.rs"
 upstream = "sha256:f76656c10ab7bbdcb9b16c44ecf3fa6f38648c2c485a6cb57f62705892a73f61"
+result = "sha256:51bf2f158196ba46cb41637bd801c57fb68c85fe9fab6acde46a7f63cdf24c75"
+
+[[file]]
+path = "crates/engine/src/cmd/insert/running_tests.rs"
+upstream = "none"
+result = "sha256:d2c9542c72eec118879e266915a13e2811dfd2640d94486eb5b0f068dcf257a0"
 
 [[file]]
 path = "crates/engine/src/cmd/insert/links.rs"

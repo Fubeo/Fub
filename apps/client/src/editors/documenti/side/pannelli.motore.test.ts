@@ -98,6 +98,7 @@ const INITIAL: DxStateValue = {
   zoomShown: 1,
   ink: "light",
   selectedObject: null,
+  chosen: null,
 };
 
 /** Il testo di una pagina: le lettere della lista, nell'ordine del ponte. */

@@ -603,6 +603,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       return engine.cmd(extra.selection ?? selection, command, params, {
         ...(others.length > 0 ? { also: others } : {}),
         ...(extra.join ? { join: true } : {}),
+        ...(extra.stay ? { stay: true } : {}),
         ...(extra.page !== undefined ? { page: extra.page } : pageHint()),
       });
     });
@@ -715,6 +716,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       zoomShown: 1,
       ink: "light",
       selectedObject: null,
+      chosen: null,
     },
     ...(deps.dev !== undefined ? { dev: deps.dev } : {}),
   });

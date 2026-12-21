@@ -35,14 +35,17 @@ fn story_has_page_field(doc: &wordcraft_doc::Document, story: StoryRef, except: 
     false
 }
 
-fn page_number_paragraph(style: &str, align: Align, x_of_y: bool) -> Result<Paragraph, CmdError> {
+/// The words around the numbers of «Page 1 of 2», Word's English ones unless the caller gives its own.
+const PAGE_OF_WORDS: (&str, &str) = ("Page ", " of ");
+
+fn page_number_paragraph(style: &str, align: Align, x_of_y: Option<(&str, &str)>) -> Result<Paragraph, CmdError> {
     let field = InlineObject::Field { instr: "PAGE".into(), result: "1".into(), locked: false, dirty: false, code: false, form: String::new() };
     let mut para = Paragraph::new().styled(style);
     para.props.align = Some(align);
     para.props.tabs = Some(vec![TabStop { pos: 0.0, align: TabAlign::Clear, leader: Default::default() }]);
-    if x_of_y {
-        para.insert_text(0, "Page  of ", &CharProps::default())?;
-        para.insert_object(5, field, &CharProps { bold: Some(true), ..Default::default() })?;
+    if let Some((before, between)) = x_of_y {
+        para.insert_text(0, &format!("{before}{between}"), &CharProps::default())?;
+        para.insert_object(before.len(), field, &CharProps { bold: Some(true), ..Default::default() })?;
         let end = para.len();
         para.insert_object(
             end,
@@ -75,8 +78,12 @@ pub(super) fn page_number(s: &mut Session, v: &Value) -> CmdResult {
         "right" => Align::Right,
         _ => Align::Center,
     };
-    let x_of_y = p::str(v, "format").is_some_and(|f| f.contains("of"));
+    let words = page_of_words(v)?;
+    let x_of_y = p::str(v, "format").is_some_and(|f| f.contains("of")).then_some(words.unwrap_or(PAGE_OF_WORDS));
     let field = InlineObject::Field { instr: "PAGE".into(), result: "1".into(), locked: false, dirty: false, code: false, form: String::new() };
+    if p::bool(v, "remove").unwrap_or(false) {
+        return remove_page_number(s, position == "top", words);
+    }
     if position == "current" {
         let props = s.typing_props();
         let at = delete_selection(s)?;
@@ -93,25 +100,7 @@ pub(super) fn page_number(s: &mut Session, v: &Value) -> CmdResult {
     // field switches/metadata and paragraph/run formatting must not be mistaken for a gallery number.
     // Cached field results and paragraph-mark formatting survive gallery changes and identical requests.
     if story_has_page_field(&s.doc, story, None) {
-        let generated = s.doc.story(story).and_then(|blocks| {
-            blocks.iter().enumerate().find_map(|(i, block)| {
-                let Block::Para(existing) = &**block else { return None };
-                let Some(align @ (Align::Left | Align::Center | Align::Right)) = existing.props.align else { return None };
-                [false, true]
-                    .into_iter()
-                    .any(|x_of_y| {
-                        page_number_paragraph(style, align, x_of_y).is_ok_and(|mut p| {
-                            if p.objects.len() != existing.objects.len() {
-                                return false;
-                            }
-                            p.mark = existing.mark.clone();
-                            copy_page_number_results(&mut p, existing);
-                            *existing == p
-                        })
-                    })
-                    .then_some((i, existing))
-            })
-        });
+        let generated = generated_page_number(s, story, style, words);
         // More than one PAGE makes ownership ambiguous, including in tables or anchored text
         // boxes. The traversal visits each story once so cycles cannot hang insertion.
         if let Some((i, existing)) = generated
@@ -142,6 +131,79 @@ pub(super) fn page_number(s: &mut Session, v: &Value) -> CmdResult {
     }
     blocks.push(para_block(para));
     Ok(json!({"story": id}))
+}
+
+/// The caller's words for «Page 1 of 2» (`"words": [before, between]`), short plain text.
+fn page_of_words(v: &Value) -> Result<Option<(&str, &str)>, CmdError> {
+    let Some(words) = v.get("words") else { return Ok(None) };
+    let bad = || CmdError::Params("words must be two strings of at most 40 characters, without line breaks".into());
+    let [before, between] = words.as_array().map(Vec::as_slice).ok_or_else(bad)? else { return Err(bad()) };
+    match (before.as_str(), between.as_str()) {
+        (Some(before), Some(between)) if valid_words(before, between) => Ok(Some((before, between))),
+        _ => Err(bad()),
+    }
+}
+
+/// Short plain text: at most 40 characters each, no line breaks, controls or objects.
+fn valid_words(before: &str, between: &str) -> bool {
+    let ok = |w: &str| w.chars().count() <= 40 && !w.chars().any(|c| c.is_control() || c == wordcraft_doc::para::OBJ);
+    ok(before) && ok(between)
+}
+
+/// The top-level paragraph of `story` that the page-number gallery made (in either format, with
+/// Word's words, the caller's or its own), and only when it is the story's only PAGE: user text, field
+/// switches/metadata and paragraph/run formatting are never mistaken for a gallery number.
+fn generated_page_number<'a>(s: &'a Session, story: StoryRef, style: &str, words: Option<(&str, &str)>) -> Option<(usize, &'a Paragraph)> {
+    s.doc.story(story).and_then(|blocks| {
+        blocks.iter().enumerate().find_map(|(i, block)| {
+            let Block::Para(existing) = &**block else { return None };
+            let Some(align @ (Align::Left | Align::Center | Align::Right)) = existing.props.align else { return None };
+            // «x of y» in whatever words it was written: the ones read back from the paragraph,
+            // so a request in other words (or none) still finds it and replaces it in place.
+            let own = existing.text.split(wordcraft_doc::para::OBJ).collect::<Vec<_>>();
+            let own = match own.as_slice() {
+                [before, between, ""] => Some((*before, *between)),
+                _ => None,
+            };
+            [None, Some(PAGE_OF_WORDS), own, words]
+                .iter()
+                .filter(|x_of_y| x_of_y.is_none_or(|(before, between)| valid_words(before, between)))
+                .any(|x_of_y| {
+                    page_number_paragraph(style, align, *x_of_y).is_ok_and(|mut p| {
+                        if p.objects.len() != existing.objects.len() {
+                            return false;
+                        }
+                        p.mark = existing.mark.clone();
+                        copy_page_number_results(&mut p, existing);
+                        *existing == p
+                    })
+                })
+                .then_some((i, existing))
+        })
+    })
+}
+
+/// Take away the number the gallery put in the header (or footer) the caret's page shows; an
+/// empty story keeps one empty paragraph. Nothing to take away is not an error.
+fn remove_page_number(s: &mut Session, header: bool, words: Option<(&str, &str)>) -> CmdResult {
+    let layout = s.layout();
+    let page = if s.sel.focus.story == StoryRef::Body { layout.page_of(&s.sel.focus) } else { Some(s.page_hint) };
+    let shown = page.and_then(|pg| layout.pages.get(pg)).and_then(|pg| if header { pg.header_story } else { pg.footer_story });
+    let Some(id) = shown else { return Ok(json!({"removed": false})) };
+    let story = StoryRef::Part(id);
+    let style = if header { "Header" } else { "Footer" };
+    let Some((i, existing)) = generated_page_number(s, story, style, words).filter(|(i, _)| !story_has_page_field(&s.doc, story, Some(*i))) else {
+        return Ok(json!({"removed": false}));
+    };
+    let mut empty = Paragraph::new().styled(style);
+    empty.mark = existing.mark.clone();
+    let blocks = s.doc.story_mut(story)?;
+    if blocks.len() == 1 {
+        blocks[0] = para_block(empty);
+    } else {
+        blocks.remove(i);
+    }
+    Ok(json!({"removed": true, "story": id}))
 }
 
 /// Insert date and time at the caret or selection, formatted with a Word picture or default format.

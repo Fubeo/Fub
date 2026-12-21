@@ -548,6 +548,7 @@ export function decodeCssEscapes(input: string): string {
 /// e ogni unità UTF-16 da 0x80 in su (come `codePointAt(0) >= 0x80` su un
 /// carattere solo, surrogati compresi).
 const IDENT_RUN = /[-_a-zA-Z0-9\u0080-\uffff]+/y;
+const CSS_NAME_START = /^(?:-?[_a-z\u0080-\uffff]|--)/;
 
 function identifier(input: string, start: number): { value: string; next: number } | null {
   let i = start;
@@ -1046,6 +1047,13 @@ function valueViolation(value: string, vocabulary: Vocabulary = CORE_VOCABULARY)
       continue;
     }
     const name = decodeCssEscapes(token.value).toLowerCase();
+    // Un meno o un numero davanti alla parentesi è aritmetica (`calc(4px - (…))`),
+    // non un nome: un identificatore CSS comincia con una lettera, `_`, un
+    // carattere non ASCII o `-` seguito da uno di questi (o da un altro `-`).
+    if (!CSS_NAME_START.test(name)) {
+      i = token.next;
+      continue;
+    }
     if (isImageSetName(name)) {
       const analysis = analyzeImageSet(value, open);
       if (analysis.invalid) return `${name} non sicura: ${analysis.invalid}`;
