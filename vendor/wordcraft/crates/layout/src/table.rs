@@ -568,6 +568,9 @@ fn preferred_grid(t: &Table, avail: f32) -> Vec<f32> {
 
 fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, in_cell: bool, style: Option<&TableStyleProps>) -> TableFrame {
     let ncols = grid_cols(t).max(1);
+    // Fub (patch `0007`): the web view reflows to its column too, so it fits a table as the
+    // reading view does; past the column's edge the table would be cut off.
+    let column = matches!(ctx.opts.view, ViewMode::Read | ViewMode::Web);
     let mut grid = preferred_grid(t, avail);
     let mut total: f32 = grid.iter().sum();
     // A top-level table in an inherited header or footer takes its share of the defining
@@ -596,7 +599,7 @@ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, in_cell: bool
         total = avail;
     }
     // The reading view reflows to its column, so even a table with its own width fits it (#7988).
-    if ctx.opts.view == ViewMode::Read && total > avail && avail > 0.0 {
+    if column && total > avail && avail > 0.0 {
         let k = avail / total;
         grid.iter_mut().for_each(|w| *w *= k);
         total = avail;
@@ -657,7 +660,7 @@ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, in_cell: bool
     // The reading view fits the table into what the start offset leaves of the column, mirrored or not (#7988).
     // Keep at least half the fitted width so the position clamp can reduce an excessive indent (#8063).
     let room = (avail - start_offset.max(0.0)).max(acc.min(avail) / 2.0).max(1.0);
-    if ctx.opts.view == ViewMode::Read && acc > room && !matches!(t.props.align, Some(Align::Center | Align::Right)) {
+    if column && acc > room && !matches!(t.props.align, Some(Align::Center | Align::Right)) {
         let k = room / acc;
         colx.iter_mut().for_each(|c| *c *= k);
         acc = room;
@@ -673,11 +676,7 @@ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, in_cell: bool
     };
     // The reading view has no margin to hang a negative indent into: keep the table inside the column (#8020).
     // The clamp also pulls in an over-large positive indent. A table wider than the column keeps its start edge.
-    let x = if ctx.opts.view == crate::ViewMode::Read {
-        if total > avail { if rtl { avail - total } else { 0.0 } } else { x.clamp(0.0, avail - total) }
-    } else {
-        x
-    };
+    let x = if column { if total > avail { if rtl { avail - total } else { 0.0 } } else { x.clamp(0.0, avail - total) } } else { x };
     TableFrame { ncols, colx, acc, total, margins_def, tborders, rtl, x }
 }
 

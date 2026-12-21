@@ -31,3 +31,4 @@ pub mod objects;
 pub mod proof;
 pub mod state;
 pub mod styles;
+pub mod view;

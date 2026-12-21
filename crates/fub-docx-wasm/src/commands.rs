@@ -319,6 +319,8 @@ pub const ALLOWED: &[&str] = &[
     "text.optionalHyphen",
     "text.pageBreak",
     "text.tab",
+    "view.printLayout",
+    "view.webLayout",
 ];
 
 /// `id` è nell'elenco.

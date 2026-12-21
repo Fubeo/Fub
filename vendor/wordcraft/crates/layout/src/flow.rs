@@ -863,11 +863,12 @@ impl<'a> Flow<'a> {
             self.place_due(ctx, pb, 0..l1, top);
         }
         self.space_here = 0.0;
-        // Pictures, shapes and text boxes in these lines (web view: floats placed by this piece).
+        // Pictures, shapes and text boxes in these lines (web view: floats placed by this piece,
+        // from the paragraph's top as `anchor_web_floats` places them: Fub's patch `0006`).
         let at = ObjFrame {
             page: Some(PageFrame { sect: pb.sect, margin_area: None, origin: (0.0, 0.0), number: pb.number, mirror: ctx.mirror }),
             col: (x, self.width),
-            para_y: if pb.web { y } else { self.anchor_y },
+            para_y: self.anchor_y,
             table_chr: None,
             pinned: None,
             late: Some(&self.late),
