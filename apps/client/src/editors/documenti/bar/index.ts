@@ -68,9 +68,7 @@ export function mount(ctx: DxPartContext): Disposer {
       const { result } = await ctx.doc.cmd("styles.list");
       return Array.isArray(result) ? result.filter(isStyle) : [];
     },
-    tracked(on) {
-      notify(barText(on ? "track.on" : "track.off"));
-    },
+    track: (on, from) => ctx.bus.emit("track:set", { on, from }),
     comment,
     find: () => ctx.bus.emit("find:open", { replace: false }),
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),

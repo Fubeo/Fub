@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { gridStatusHint } from "./suggerimenti";
+import { GRID_HINTS, gridHints } from "./suggerimenti";
 
-describe("editors/grid/suggerimenti (Piano 7 T42)", () => {
-  it("restituisce i suggerimenti giusti per Visualizzazione, formula, modifica cella e pronto", () => {
-    expect(gridStatusHint({ viewing: true, editing: false, draftText: "" })).toContain("Ctrl + rotella");
-    expect(gridStatusHint({ viewing: false, editing: true, draftText: "=SUM(" })).toContain("F4");
-    expect(gridStatusHint({ viewing: false, editing: true, draftText: "ciao" })).toContain("Tab");
-    expect(gridStatusHint({ viewing: false, editing: false, draftText: "" })).toContain("F2");
+const keysOf = (state: Parameters<typeof gridHints>[0]) =>
+  gridHints(state).items.flatMap((item) => ("keys" in item ? item.keys : [item.command]));
+
+describe("i suggerimenti dei tasti del foglio", () => {
+  it("danno i quattro contesti del simulatore, coi soli tasti che il foglio esegue", () => {
+    expect(gridHints({ viewing: true, editing: false, draft: "" }).id).toBe(GRID_HINTS.view);
+    expect(keysOf({ viewing: true, editing: true, draft: "=A1" })).toEqual(["Mod-f", "Mod"]);
+    expect(keysOf({ viewing: false, editing: false, draft: "" })).toEqual(["F2", "=", "Alt-=", "Mod-f"]);
+    expect(keysOf({ viewing: false, editing: true, draft: "ciao" })).toEqual(["Enter", "Tab", "Escape"]);
+    expect(keysOf({ viewing: false, editing: true, draft: "=SOMMA(" })).toEqual(["F4", "Enter", "Escape"]);
+    expect(gridHints({ viewing: false, editing: true, draft: "=SOMMA(" }).id).toBe(GRID_HINTS.formula);
+    for (const item of gridHints({ viewing: false, editing: false, draft: "" }).items) expect(item.say).not.toBe("");
   });
 });

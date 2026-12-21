@@ -59,8 +59,8 @@ export interface BarDeps {
   undo(step: -1 | 1): void;
   /** Gli stili del documento (`styles.list`), letti quando si apre il menu. */
   styles(): Promise<readonly DocStyleEntry[]>;
-  /** «Registra» è cambiato: chi monta lo dice con un avviso. */
-  tracked(on: boolean): void;
+  /** Accende (`true`) o spegne «Registra modifiche»: chi firma lo chiede il pannello delle revisioni, in un modulo sotto `from`. */
+  track(on: boolean, from?: HTMLElement): void;
   comment(): void;
   /** La riga «Trova». */
   find(): void;
@@ -483,11 +483,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       pri: 9,
       on: (s) => s.cmd?.track === true,
       off: (s) => engineOff(s, "review.trackChanges"),
-      run: () => {
-        const on = state().cmd?.track !== true;
-        send("review.trackChanges");
-        deps.tracked(on);
-      },
+      run: (b) => deps.track(state().cmd?.track !== true, b),
     },
     "|",
     { id: "rv-p", name: t("rv.prev"), icon: "caret-up", pri: 5, off: (s) => anyChange(s, "review.previousChange"), run: () => send("review.previousChange") },

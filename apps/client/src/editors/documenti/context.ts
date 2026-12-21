@@ -214,6 +214,9 @@ export interface DxBusEvents {
   readonly "drawing:new": undefined;
   readonly "drawing:open": { readonly id: string };
   readonly "comment:new": undefined;
+  /** Accende o spegne «Registra modifiche»: lo fa il pannello delle revisioni, che chiede prima chi firma (`side/index.ts`). */
+  /** `from`: il pulsante che l'ha chiesto, a cui si ancora il modulo del nome. */
+  readonly "track:set": { readonly on: boolean; readonly from?: HTMLElement };
   readonly "save-copy": undefined;
   /** La riga «Trova», con `replace` anche quella che sostituisce (`bar/find.ts`). */
   readonly "find:open": { readonly replace: boolean };
@@ -232,6 +235,7 @@ export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
   "drawing:new",
   "drawing:open",
   "comment:new",
+  "track:set",
   "save-copy",
   "find:open",
   "zoom:open",
