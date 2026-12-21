@@ -339,7 +339,9 @@ export function joinNotices(...parts: readonly (string | null)[]): string {
 }
 
 /// Il modo della cella aperta, come lo dice la banda di stato.
-export type GridEditMode = "ready" | "insert" | "edit";
+/// Il modo della cella: «Pronto», «Inserisci», «Modifica», e «Punta» mentre
+/// si sceglie un riferimento dentro una formula.
+export type GridEditMode = "ready" | "insert" | "edit" | "point";
 
 /// Che cosa fa una battuta su una cella scelta. Un tasto vero (`isTrusted`)
 /// stampabile, morto o di composizione (`Process`, `composingKey`) apre la

@@ -2,6 +2,8 @@
 
 ## In coda
 
+- Il filtro dei temi rifiuta un calc valido con un meno davanti a una parentesi (calc(4px - (36 - var(--mr)))): legge «-» come il nome di una funzione
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
@@ -11,7 +13,6 @@
 - T30 · L'inchiostro nel documento
 - T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio
 - T44 · Il foglio stretto e al telefono
 

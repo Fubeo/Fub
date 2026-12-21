@@ -16,16 +16,29 @@ testata del foglio: **Modifica**, quella con cui si apre, e
 Visualizzazione la griglia è la stessa, in sola lettura: si scelgono celle, si
 copia, si cerca e si va a un riferimento, ma un tasto, un doppio clic, Taglia
 o Incolla, le scorciatoie dei comandi, Annulla e la barra della formula non
-cambiano niente e un avviso che passa dice di passare a Modifica. Al posto
-della barra dei comandi c'è una riga col gufo («Visualizzazione: il foglio
-com'è…»), come il vassoio quieto del simulatore. La cella aperta si conferma
-prima di entrare in Visualizzazione. Ctrl+E non passa dall'una all'altra, come
+cambiano niente e un avviso che passa dice di passare a Modifica, al più una
+volta ogni 1,6 secondi anche premendo più tasti. Al posto dei comandi della
+barra c'è una riga col gufo («Visualizzazione: il foglio com'è…»), come il
+vassoio quieto del simulatore (nel vassoio è la sua riga `.of-say`). Il foglio
+porta il modo sulla radice (`data-mode="visualizzazione"`), dove la formula si
+legge in grigio e il puntatore è la freccia, non la croce delle celle. La cella
+aperta si conferma prima di entrare in Visualizzazione. Ctrl+E non passa dall'una all'altra, come
 nel simulatore, che non dà al foglio una scorciatoia: si cambia dal selettore, e
 il menu non mostra «Ctrl E». La scelta vale per quel foglio in quel riquadro,
 finché il riquadro resta aperto, e non si salva (`modePerDocument`): ogni altro
 foglio, lo stesso in un altro riquadro e lo stesso dopo un riavvio si aprono in
 Modifica, come nel simulatore; una scheda della lavagna ha soltanto Modifica. La sola lettura del vault resta anche tornando in
 Modifica: le due cause si sommano (`apps/client/src/editors/core/grid-mount.ts`).
+
+La banda di stato dice il modo della cella: «Pronto», «Inserisci», «Modifica»
+e «Punta» mentre si sceglie un riferimento dentro una formula, con le frecce o
+col puntatore. La riga dei suggerimenti, col fuoco nel foglio, dice i tasti
+che il foglio esegue in quel momento, come `xlsxHints` del simulatore: in
+Visualizzazione Ctrl+F e Ctrl+rotella; a cella chiusa F2, «=», Alt+= e
+Ctrl+F; nella cella aperta Invio, Tab ed Esc; in una formula F4, Invio ed Esc
+(`apps/client/src/editors/grid/suggerimenti.ts`). Si aggiornano al cambio di
+modo, all'apertura e chiusura della cella e quando il testo comincia o smette
+di cominciare con «=», mai a ogni tasto.
 
 Inserire o eliminare righe e colonne intere (dal menu delle intestazioni o
 dalla barra) lascia la griglia dov'era, e così il loro annulla: la selezione

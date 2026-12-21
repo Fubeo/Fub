@@ -311,10 +311,15 @@ describe("il vassoio montato", () => {
   it("tace in Visualizzazione e quando la cartella non serve i comandi", () => {
     tray = mountTray(f.engine);
     expect(tray.element.hidden).toBe(false);
+    // In Visualizzazione la barra resta, ma al posto delle sezioni dice che
+    // cosa si può fare (come `x.bar.say` del simulatore).
     f.engine.ribbonHost().setAttribute("data-quiet", "");
     tray.refresh();
-    expect(tray.element.hidden).toBe(true);
+    expect(tray.element.hidden).toBe(false);
+    expect(tray.element.hasAttribute("data-quiet")).toBe(true);
     f.engine.ribbonHost().removeAttribute("data-quiet");
+    tray.refresh();
+    expect(tray.element.hasAttribute("data-quiet")).toBe(false);
     f.serves = false;
     tray.refresh();
     expect(tray.element.hidden).toBe(true);
