@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { t } from "../../i18n/strings";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PdfEngine } from "../media/pdf-engine";
 import type { ResourceTransport } from "../media/resource-port";
@@ -73,7 +74,9 @@ describe("editors/pdf/surface", () => {
     );
 
     await vi.waitFor(() => expect(parent.querySelector(".pdv-fail")).not.toBeNull());
-    expect(parent.querySelector(".pdv-fail")!.textContent).toContain("disco staccato");
+    expect(parent.querySelector(".pdv-fail")!.textContent).toContain(t("pdf.state.failed_hint"));
+    // Il motivo del lettore è in inglese o tecnico: non si mostra.
+    expect(parent.querySelector(".pdv-fail")!.textContent).not.toContain("disco staccato");
     expect(loader).not.toHaveBeenCalled();
 
     fail = false;
@@ -114,5 +117,65 @@ describe("editors/pdf/surface", () => {
     toggle();
     expect(holder.dataset.segni).toBeUndefined();
     surface.destroy();
+  });
+
+  it("il PDF che cambia sul disco si rilegge e resta alla pagina; se non si legge resta quello di prima", async () => {
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    let gone = false;
+    const bytes = new Uint8Array([37, 80, 68, 70]).buffer;
+    const transport: ResourceTransport = {
+      open: async () => {
+        if (gone) throw new Error("spostato");
+        return { id: "Libri/vivo.pdf", mime: "application/pdf", len: bytes.byteLength, handle: "h1", revision: "1" } as unknown as Awaited<ReturnType<ResourceTransport["open"]>>;
+      },
+      read_chunk: async () => bytes,
+      close: async () => {},
+    };
+    let pageCount = 12;
+    const destroyed = vi.fn();
+    const loader = vi.fn(
+      async () => ({ pageCount, pageSize: async () => [595, 842] as const, destroy: destroyed }) as unknown as PdfEngine,
+    );
+    let changed = (): void => {};
+    const stopWatch = vi.fn();
+    const surface = mountPdfSurface(
+      { paneId: "p1", documentId: "Libri/vivo.pdf", formatId: "pdf", parent },
+      {
+        transport,
+        assetUrl: (h) => h,
+        pdfLoader: loader,
+        annotations: {
+          available: () => false,
+          read: async () => null,
+          watch: (id, listener) => {
+            if (id === "Libri/vivo.pdf") changed = listener;
+            return stopWatch;
+          },
+        },
+      },
+    );
+    await vi.waitFor(() => expect(surface.pages.total()).toBe(12));
+    surface.showPage(8);
+    expect(surface.pages.current()).toBe(8);
+
+    pageCount = 20;
+    changed();
+    changed();
+    await vi.waitFor(() => expect(surface.pages.total()).toBe(20));
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(surface.pages.current()).toBe(8);
+    expect(destroyed).toHaveBeenCalledOnce();
+
+    gone = true;
+    changed();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(parent.querySelector(".pdv-fail")).toBeNull();
+    expect(surface.pages.total()).toBe(20);
+    expect(surface.pages.current()).toBe(8);
+
+    surface.destroy();
+    expect(stopWatch).toHaveBeenCalled();
+    expect(destroyed).toHaveBeenCalledTimes(2);
   });
 });

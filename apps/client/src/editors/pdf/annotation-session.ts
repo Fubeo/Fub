@@ -42,6 +42,8 @@ export interface PdfAnnotationSession {
   set(page: number, changes: readonly PdfMarkChange[]): Promise<boolean>;
   swap(page: number, ids: ReadonlySet<string>, drafts: readonly PdfMarkDraft[]): Promise<PdfMark[]>;
   retract(page: number, id: string): Promise<boolean>;
+  /// Finisce un segno appena posato, nello stesso passo d'annulla.
+  complete(page: number, id: string, patch: PdfMarkChange["patch"]): Promise<boolean>;
   undo(): Promise<boolean>;
   redo(): Promise<boolean>;
   flush(): Promise<void>;
@@ -174,6 +176,11 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
     async retract(page, id) {
       if (!hasFile) return false;
       return store.retract(page, id);
+    },
+
+    async complete(page, id, patch) {
+      if (!hasFile) return false;
+      return store.complete(page, id, patch);
     },
 
     async undo() {

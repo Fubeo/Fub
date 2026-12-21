@@ -13,7 +13,7 @@ import type { MediaSurfaceDeps } from "../media/media-surface";
 import { pdfIdWithoutFragment, pdfPageFromFragment } from "../media/pdf-ids";
 import { openResourcePort } from "../media/resource-port";
 import { createAnnotationSession, type PdfAnnotationSession } from "./annotation-session";
-import { openPdfDoc, type PdfDoc } from "./doc";
+import { forgetPdfDoc, openPdfDoc, type PdfDoc } from "./doc";
 import { findFocus } from "./find";
 import { pageAt } from "./layout";
 import { announceStoreNotices } from "./marks";
@@ -25,6 +25,9 @@ import type { PdfModeId } from "./state";
 import type { PdfViewHandle } from "./view";
 
 const pdfViewModule = lazyPart(() => import("./view"));
+
+/// Chi salva un PDF lo scrive spesso in più volte: si rilegge quando si ferma.
+const RELOAD_MS = 300;
 
 /// Le modalità del PDF nella cornice: «Visualizzazione» e «Modifica» (T25).
 export const PDF_MODES: readonly SurfaceMode[] = [
@@ -60,6 +63,21 @@ export type PdfEditorSurface = EditorSurface & {
   readonly pages: PdfSurfacePages;
   showPage(page: number): void;
 };
+
+/// Aspetta che il documento sia pronto, o che non si sia aperto.
+function settled(doc: PdfDoc): Promise<void> {
+  return new Promise((resolve) => {
+    if (doc.state !== "loading") {
+      resolve();
+      return;
+    }
+    const stop = doc.subscribe((event) => {
+      if (event !== "state") return;
+      stop();
+      resolve();
+    });
+  });
+}
 
 function titleOfId(id: string): string {
   const bare = pdfIdWithoutFragment(id);
@@ -175,7 +193,10 @@ export function mountPdfSurface(
 
   let loadGen = 0;
 
-  async function load(): Promise<void> {
+  /// `changed`: il file è cambiato sul disco e la vista mostra quello di
+  /// prima. Se ora non si legge (tolto, spostato, a metà di un salvataggio)
+  /// resta quello di prima, invece di una scheda d'errore.
+  async function load(changed = false): Promise<void> {
     const gen = ++loadGen;
     void pdfViewModule.load().catch(() => {});
     let port = null;
@@ -191,6 +212,12 @@ export function mountPdfSurface(
       const loader = deps.pdfLoader;
       if (!loader) return;
       const nextDoc = openPdfDoc(bareId, () => loader(bytes));
+      // Le pagine di prima restano finché le nuove non sono pronte.
+      if (changed) await settled(nextDoc);
+      if (!active || gen !== loadGen) {
+        nextDoc.release();
+        return;
+      }
       const prevDoc = doc;
       doc = nextDoc;
 
@@ -224,7 +251,7 @@ export function mountPdfSurface(
 
       present(mod, nextDoc, prevDoc);
     } catch (error) {
-      if (!active || gen !== loadGen) return;
+      if (!active || gen !== loadGen || (changed && view)) return;
       // Il file non si legge: la vista lo dice, con «Riprova», invece di
       // restare a caricare per sempre.
       showReadFailure(error);
@@ -234,6 +261,22 @@ export function mountPdfSurface(
   }
 
   void load();
+
+  let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+  const stopWatch = deps.annotations?.watch(bareId, () => {
+    // Subito e non dopo l'attesa: un altro riquadro che lo apre intanto non
+    // deve ricevere le pagine vecchie.
+    forgetPdfDoc(bareId);
+    if (reloadTimer !== null) clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      reloadTimer = null;
+      void load(true);
+    }, RELOAD_MS);
+  });
+  if (stopWatch) life.add(stopWatch);
+  life.add(() => {
+    if (reloadTimer !== null) clearTimeout(reloadTimer);
+  });
 
   const scrollLink: SurfaceScrollLink = {
     point() {

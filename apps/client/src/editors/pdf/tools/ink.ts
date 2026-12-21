@@ -4,11 +4,13 @@
 // resterà sulla pagina, aggiornato a ogni punto, e lascia il posto al segno vero quando è scritto.
 import { ensureInkGrainVar } from "../../../ink/dom/grain";
 import type { PenId } from "../../../ink/pens";
-import { INK_MAX_SAMPLES } from "../../../ink/sample";
+import { pointerTypeOf } from "../../../ink/input/pointer";
+import { penAngles, reportsTilt } from "../../../ink/input/tilt";
+import { INK_MAX_SAMPLES, type InkSample, type InkTilt } from "../../../ink/sample";
 import { HOLD_MS, shapeOutline, StrokeGuide, type Recognized } from "../../canvas/ink-shapes";
-import type { PdfMarkDraft } from "../annotations";
+import { isLinePen, type PdfMarkDraft } from "../annotations";
 import { PDF_HAND } from "../hand";
-import type { PdfPointHit, PdfToolContext } from "./context";
+import { coalesced, type PdfPointHit, type PdfToolContext } from "./context";
 
 /// Un angolo sotto il quale un rettangolo o un'ellisse riconosciuti contano
 /// come dritti, e diventano la voce del PDF che somiglia (`rect`, `ellipse`).
@@ -19,7 +21,8 @@ const round = (n: number): number => +n.toFixed(2);
 /// La forma presa dalla penna ferma come voce del PDF (`pdkFromShape` del
 /// simulatore): rettangolo, ellisse, linea e freccia restano tali; un
 /// poligono, o una figura storta, diventa un tratto chiuso a larghezza fissa.
-/// L'evidenziatore si raddrizza soltanto.
+/// L'evidenziatore si raddrizza soltanto. Il tratto chiuso si scrive con una
+/// penna dal segno uniforme: le altre lo farebbero grosso e sottile a caso.
 export function markOfShape(
   shape: Recognized,
   penId: PenId,
@@ -48,7 +51,7 @@ export function markOfShape(
   const outline = shapeOutline(shape, s, 48);
   const pts = outline.points.flatMap(([x, y]) => [round(x), round(y)]);
   if (outline.closed && outline.points.length > 0) pts.push(pts[0]!, pts[1]!);
-  return { k: "pen", pen: penId, c, s, pts };
+  return { k: "pen", pen: isLinePen(penId) ? penId : "ballpoint", c, s, pts };
 }
 
 export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): void {
@@ -62,28 +65,45 @@ export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): vo
   if (penId === "pencil") ensureInkGrainVar();
 
   ctx.live.dataset.pen = penId;
-  const pts: number[] = [hit.x, hit.y];
+  const pointer = pointerTypeOf(e.pointerType);
+  // La pressione e l'inclinazione sono del tratto intero: ci sono dal primo
+  // punto o non ci sono. Un mouse non ne ha, e il pennello le simula.
+  const pressure = pointer === "pen";
+  const tilt = pressure && reportsTilt(e);
+  let angles: InkTilt = (tilt ? penAngles(e) : null) ?? {};
+  const sampleOf = (p: PdfPointHit, one: PointerEvent, last: number): InkSample => {
+    angles = (tilt ? penAngles(one) : null) ?? angles;
+    return {
+      x: p.x,
+      y: p.y,
+      ...(pressure ? { p: one.pressure } : {}),
+      t: Math.max(last, Math.round(one.timeStamp - e.timeStamp) || 0),
+      ...angles,
+    };
+  };
+  const samples: InkSample[] = [sampleOf(hit, e, 0)];
   let shiftHeld = e.shiftKey;
-  const minDist = 0.7 / Math.max(0.25, ctx.state.zoom);
+  const minDist = 0.7 / hit.zp;
 
   const guide = new StrokeGuide({
-    pointer: e.pointerType === "pen" ? "pen" : e.pointerType === "touch" ? "touch" : "mouse",
+    pointer,
     tool: isHi ? "highlighter" : "pen",
     size: style.s,
-    zoom: ctx.state.zoom || 1,
+    zoom: hit.zp,
     ruler: null,
     continued: false,
     shift: () => shiftHeld,
     heldLine: isHi,
   });
-  guide.add([{ x: hit.x, y: hit.y, p: e.pressure || 0.5, t: 0 }]);
+  guide.add([samples[0]!]);
 
   /// Il segno com'è adesso: la forma presa, la linea dritta con Maiusc, o il tratto.
   const current = (): PdfMarkDraft => {
     const shaped = guide.shapeNow();
     if (shaped) return markOfShape(shaped, penId, style, isHi);
-    const line = shiftHeld && pts.length >= 4 ? [pts[0]!, pts[1]!, pts[pts.length - 2]!, pts[pts.length - 1]!] : pts;
-    return isHi ? { k: "hi", c: style.c, s: style.s, pts: [...line] } : { k: "pen", pen: penId, c: style.c, s: style.s, pts: [...line] };
+    const line = shiftHeld && samples.length >= 2 ? [samples[0]!, samples[samples.length - 1]!] : [...samples];
+    const stroke = { c: style.c, s: style.s, pts: line.flatMap(({ x, y }) => [x, y]), samples: line };
+    return isHi ? { k: "hi", ...stroke } : { k: "pen", pen: penId, ...stroke };
   };
   const show = (): void => ctx.draft(hit.pageIndex, current());
 
@@ -101,34 +121,27 @@ export function down(ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit): vo
   ctx.drag(
     e,
     (ev) => {
-      const wasShift = shiftHeld;
+      let changed = shiftHeld !== ev.shiftKey;
       shiftHeld = ev.shiftKey;
-      let changed = wasShift !== shiftHeld;
-      const events = typeof ev.getCoalescedEvents === "function" ? ev.getCoalescedEvents() : [];
-      for (const one of events.length > 0 ? events : [ev]) {
-        const next = ctx.pageAtEvent(one);
-        if (!next || next.pageIndex !== hit.pageIndex) continue;
-        if (pts.length / 2 >= INK_MAX_SAMPLES) break;
-        const lx = pts[pts.length - 2]!;
-        const ly = pts[pts.length - 1]!;
-        if (Math.hypot(next.x - lx, next.y - ly) < minDist) continue;
-        pts.push(next.x, next.y);
+      for (const one of coalesced(ev)) {
+        const next = ctx.pointOn(hit.pageIndex, one);
+        if (!next) continue;
+        if (samples.length >= INK_MAX_SAMPLES) break;
+        const last = samples[samples.length - 1]!;
+        if (Math.hypot(next.x - last.x, next.y - last.y) < minDist) continue;
+        const sample = sampleOf(next, one, last.t);
+        samples.push(sample);
         changed = true;
-        if (guide.add([{ x: next.x, y: next.y, p: one.pressure || 0.5, t: one.timeStamp }])) resetHold();
+        if (guide.add([sample])) resetHold();
       }
       if (changed) show();
     },
     (cancelled) => {
-      if (holdTimer !== null) {
-        clearTimeout(holdTimer);
-        holdTimer = null;
-      }
+      if (holdTimer !== null) clearTimeout(holdTimer);
+      holdTimer = null;
       delete ctx.live.dataset.pen;
-      if (cancelled || !ctx.annotations || pts.length < 2) {
-        ctx.draft(hit.pageIndex, null);
-        return;
-      }
-      ctx.commit(hit.pageIndex + 1, current());
+      if (cancelled) ctx.draft(hit.pageIndex, null);
+      else ctx.commit(hit.pageIndex + 1, current());
     },
   );
 }

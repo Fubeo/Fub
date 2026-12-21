@@ -3,20 +3,16 @@
 // fra un segno e l'altro si accorciano, e un documento lungo non dura più di 12 secondi. Intanto la pagina
 // nasconde l'inchiostro («Nascondi», `review.hideInk`): la lista che il motore dipinge non dice quale segno è
 // quale, così il canvas porta anche quelli che non si riscrivono. Alla fine l'inchiostro si vede.
+import { playInk } from "../../../ui/ink-selection";
 import { openLifetime } from "../../../ui/lifetime";
 import type { DxPartContext } from "../context";
 import type { DocInk, DocObject } from "../engine/protocol";
 import { clearLive, fillInk, INK_ALPHA, liveCanvas, liveFrame } from "./live";
 import { inkTint } from "./strip";
 
-/** La pausa fra un segno e il seguente, in millisecondi. */
-const GAP = 180;
 /** Il passo di chi scrive, in punti al millisecondo, per i segni senza i loro tempi. */
 const PACE = 0.35;
 const MIN_DURATION = 120;
-/** Più di così (in millisecondi, alla velocità di chi scrive) e la riproduzione accelera. */
-const LONGEST = 12000;
-const MIN_SPEED = 1.4;
 
 type Path = readonly (readonly [number, number])[];
 
@@ -101,18 +97,15 @@ export function createReplay(ctx: DxPartContext, onChange: (playing: boolean) =>
     if (list.length === 0) return;
     const lengths = list.map((mark) => inkLength(mark.ink.paths));
     const durations = lengths.map((length) => Math.max(MIN_DURATION, length / PACE));
-    const sum = durations.reduce((a, b) => a + b, 0) + GAP * (list.length - 1);
-    const speed = Math.max(MIN_SPEED, sum / LONGEST);
     const life = openLifetime();
-    let frame = 0;
-    let begun = 0;
+    let clock: { stop(): void } | null = null;
     let on = true;
     const finish = (): void => {
       if (!on) return;
       on = false;
       run = null;
       life.close();
-      if (frame !== 0) cancelAnimationFrame(frame);
+      clock?.stop();
       clearLive(canvas);
       if (canvas) delete canvas.dataset.pen;
       // Prima il comando, poi l'avviso: lo stato chiesto dopo un comando lo aspetta, e trova l'inchiostro visibile.
@@ -133,28 +126,12 @@ export function createReplay(ctx: DxPartContext, onChange: (playing: boolean) =>
       return;
     }
     if (!on) return;
-    const tick = (now: number): void => {
-      frame = 0;
-      if (!on) return;
-      if (begun === 0) begun = now;
-      let ms = (now - begun) * speed;
-      let k = 0;
-      for (; k < list.length; k++) {
-        if (k > 0) ms -= GAP;
-        if (ms < durations[k]!) break;
-        ms -= durations[k]!;
-      }
+    clock = playInk(durations, (k, ms) => {
       clearLive(canvas);
       for (const mark of still) paintMark(mark, mark.ink.paths);
       for (let j = 0; j < Math.min(k, list.length); j++) paintMark(list[j]!, list[j]!.ink.paths);
       if (k < list.length && ms > 0) paintMark(list[k]!, cutPaths(list[k]!.ink.paths, (lengths[k]! * ms) / durations[k]!));
-      if (k >= list.length) {
-        finish();
-        return;
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
+    }, finish);
   };
 
   return {

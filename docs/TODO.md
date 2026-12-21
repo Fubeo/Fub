@@ -13,25 +13,6 @@
 
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
 
-- T2 · Il documento del PDF: una coda sola, le tessere, il testo
-- T3 · La pelle del PDF e il vassoio, i testi e le figure
-- T5 · La vista nuova: pagine che scorrono, stati, modalità (dietro l'interruttore)
-- T6 · Il vassoio: pagina, scorrimento orizzontale, la banda
-- T7 · Lo zoom e la sua finestrella
-- T8 · La carta: chiara, scura, di notte
-- T9 · Le miniature
-- T10 · La ricerca nel documento
-- T11 · Il testo che si seleziona
-- T14 · La riga di stato conta le annotazioni
-- T15 · Il sommario e i riquadri del PDF nel margine
-- T18 · La pelle dell'astuccio, i suoi testi e le sue figure
-- T19 · L'astuccio: la barra, le famiglie, le finestrelle, i tasti (dietro l'interruttore)
-- T20 · La penna, l'evidenziatore e la gomma
-- T21 · Le forme e la copertura
-- T22 · La selezione, il lazo e la sua barretta
-- T23 · I foglietti
-- T24 · «Annota» porta in Modifica
-- T25 · L'astuccio per tutti
 - T27 · La cartella comune `vendor/craft-libs`
 - T28 · Un solo `hayro` nell'esportazione dei PDF
 - T33 · La copia di PdfCraft, con le parti spente
@@ -119,7 +100,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · Foglio: Ctrl+Giù su 12.000 righe si ferma dove finiscono le celle già lette (A256), non dove finiscono i dati
 - media · Foglio: l'elenco delle funzioni, la firma e «Inserisci funzione» dicono solo i nomi inglesi del motore: `=SOM` non propone niente e `=SOMMA(` non mostra la firma (i nomi italiani stanno in `nomi_italiani.rs`)
 - lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
-- media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 - bassa · Foglio: col pennello di formato acceso e il suo pulsante piegato in «Altri comandi» lo dice solo il puntatore; anche la foto `foglio-pennello` non lo mostra (visto il 20 dicembre)
 

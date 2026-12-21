@@ -1,6 +1,11 @@
 // Prove per `editors/pdf/annotations.ts` (T17): tutti gli 8 tipi di segno, aggiungi/togli/cambia/scambia/ritira,
 // annulla/ripeti, conteggio, sync esterno e compatibilità col formato della lavagna.
 import { describe, expect, it } from "vitest";
+import { inkPath } from "../../ink/outline";
+import { penBrush } from "../../ink/pens";
+import { quantizeInk } from "../../ink/sample";
+import { strokeElem } from "../spatial/tools/edit";
+import { noteElem } from "../spatial/tools/note";
 import { box, createAnnotationStore, hit, moved, PDF_NOTE } from "./annotations";
 
 const EMPTY_FUBANN = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="Bando.pdf">
@@ -127,5 +132,84 @@ describe("editors/pdf/annotations", () => {
     expect(hit(n, 110, 210, 2)).toBe(true);
     expect(hit(n, 50, 50, 2)).toBe(false);
     expect(moved(n, 15, -5)).toEqual({ x: 115, y: 195 });
+  });
+
+  describe("cambiare un segno", () => {
+    /// Un tratto della lavagna: pressione, tempi e inclinazione veri, l'ora in cui è nato.
+    const scritto = (): string => {
+      const samples = [0, 1, 2, 3, 4].map((i) => ({ x: 20 + i * 15, y: 40 + i * 4, p: 0.2 + i * 0.1, t: i * 17, a: 60, z: 30 }));
+      const pen = strokeElem("otratto1x", "#1c1f1e", penBrush("fountain", 3, true), quantizeInk(samples), "2026-12-01T10:00:00.000Z");
+      const seme = createAnnotationStore({ source: EMPTY_FUBANN, fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf", pageSize: () => [595, 842] });
+      seme.add(1, { k: "rect", c: "#cc2222", s: 2, x: 200, y: 300, w: 60, h: 40, id: "odopo001x" });
+      const attrs = Object.entries(pen.attrs).map(([k, v]) => `${k}="${v}"`).join(" ");
+      return seme.text().replace(/(\s*)<rect /, `$1<path ${attrs.replace(" fill=", ` d="${inkPath(quantizeInk(samples), penBrush("fountain", 3, true))}" fill=`)}/>$1<rect `);
+    };
+    const apri = (source: string) => createAnnotationStore({ source, fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf", pageSize: () => [595, 842] });
+    const attributo = (xml: string, nome: string): string | null => new RegExp(` ${nome}="([^"]*)"`).exec(/<path [^>]*otratto1x[^>]*>/.exec(xml)?.[0] ?? "")?.[1] ?? null;
+
+    it("ricolorare un tratto gli lascia pressione, tempi, ora e posto nella pila", () => {
+      const prima = scritto();
+      const store = apri(prima);
+      expect(store.items(1).map((m) => m.id)).toEqual(["otratto1x", "odopo001x"]);
+      expect(store.set(1, [{ id: "otratto1x", patch: { c: "#d2332b" } }])).toBe(true);
+      const dopo = store.text();
+      expect(attributo(dopo, "fill")).toBe("#d2332b");
+      for (const nome of ["fub:ink", "fub:brush", "fub:at", "d"]) expect(attributo(dopo, nome), nome).toBe(attributo(prima, nome));
+      expect(store.items(1).map((m) => m.id)).toEqual(["otratto1x", "odopo001x"]);
+      expect(store.undo()).toBe(true);
+      expect(store.text()).toBe(prima);
+    });
+
+    it("spostare un tratto cambia solo le coordinate, e il contorno le segue", () => {
+      const prima = scritto();
+      const store = apri(prima);
+      const segno = store.items(1)[0]!;
+      expect(store.set(1, [{ id: segno.id, patch: moved(segno, 10, -5) }])).toBe(true);
+      const nuovo = store.items(1)[0]!;
+      expect(nuovo.samples?.map(({ p, t, a, z }) => [p, t, a, z])).toEqual(segno.samples?.map(({ p, t, a, z }) => [p, t, a, z]));
+      expect(nuovo.pts?.slice(0, 2)).toEqual([30, 35]);
+      expect(attributo(store.text(), "fub:at")).toBe("2026-12-01T10:00:00.000Z");
+      expect(attributo(store.text(), "d")).not.toBe(attributo(prima, "d"));
+      expect(store.items(1).map((m) => m.id)).toEqual(["otratto1x", "odopo001x"]);
+    });
+
+    it("una nota della lavagna si sposta con la sua etichetta, che segue il testo", () => {
+      const nota = noteElem("onota001x", [50, 60], "#000000", { body: "Da firmare", label: "Da firmare" });
+      const figlio = nota.children![0]!;
+      const attrs = Object.entries(nota.attrs).map(([k, v]) => `${k}="${v}"`).join(" ");
+      const source = scritto().replace(/(\s*)<rect /, `$1<text ${attrs}><tspan x="${figlio.attrs.x}" dy="0">Da firmare</tspan></text>$1<rect `);
+      const store = apri(source);
+      const segno = store.items(1).find((m) => m.k === "note")!;
+      expect(store.set(1, [{ id: segno.id, patch: { ...moved(segno, 5, 5), text: "Firmata" } }])).toBe(true);
+      expect(store.text()).toMatch(/<tspan x="55" dy="0">Firmata<\/tspan>/);
+      expect(store.items(1).map((m) => m.id)).toEqual(["otratto1x", "onota001x", "odopo001x"]);
+    });
+  });
+
+  it("l'evidenziatore si scrive largo com'è, e uno scritto largo quattro volte si rilegge giusto", () => {
+    const apri = (source: string) => createAnnotationStore({ source, fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf", pageSize: () => [595, 842] });
+    const store = apri(EMPTY_FUBANN);
+    store.add(1, { k: "hi", c: "#ffe066", s: 12, pts: [20, 50, 120, 50] });
+    expect(store.text()).toMatch(/fub:brush="[^"]*size=12[ ;"]/);
+    expect(store.text()).toContain("fub:at=");
+    // Com'era scritto prima: pennello di 48, i tempi inventati e nessuna ora.
+    const vecchio = store.text().replace(/ fub:at="[^"]*"/, "").replace("size=12", "size=48");
+    const riletto = apri(vecchio);
+    const segno = riletto.items(1)[0]!;
+    expect(segno.s).toBe(12);
+    expect(riletto.set(1, [{ id: segno.id, patch: { c: "#a8ee9a" } }])).toBe(true);
+    expect(riletto.text()).toMatch(/fub:brush="[^"]*size=12[ ;"]/);
+    expect(riletto.items(1)[0]!.s).toBe(12);
+  });
+
+  it("il foglietto nuovo e il suo testo sono un passo solo, e annulla dice la pagina", () => {
+    const store = createAnnotationStore({ source: EMPTY_FUBANN, fubannId: "Bando.pdf.fubann", pdfId: "Bando.pdf", pageSize: () => [595, 842] });
+    const nota = store.add(3, { k: "note", c: "rosa", x: 10, y: 10, text: "" })!;
+    expect(store.complete(3, nota.id, { text: "Ciao", c: "menta" })).toBe(true);
+    expect(store.items(3)).toMatchObject([{ id: nota.id, text: "Ciao", c: "menta" }]);
+    expect(store.undo()).toBe(true);
+    expect(store.changedPage()).toBe(3);
+    expect(store.count()).toBe(0);
+    expect(store.canUndo()).toBe(false);
   });
 });

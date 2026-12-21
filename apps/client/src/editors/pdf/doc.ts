@@ -70,7 +70,10 @@ export class PdfTileError extends Error {
 export interface PdfDoc {
   readonly key: string;
   readonly state: PdfDocState;
+  /// Il motivo com'è detto dal lettore dei PDF, in inglese: serve a chi cerca il guasto, non si mostra.
   readonly error: string;
+  /// Il file non è un PDF intero: riprovare non serve.
+  readonly damaged?: boolean;
   readonly pageCount: number;
   readonly pages: readonly (readonly [number, number])[];
   readonly maxW: number;
@@ -97,6 +100,7 @@ interface Session {
   closed: boolean;
   state: PdfDocState;
   error: string;
+  damaged: boolean;
   engine: PdfEngine | null;
   pages: [number, number][];
   maxW: number;
@@ -117,6 +121,11 @@ function isPasswordError(error: unknown): boolean {
   const msg = (error as { message?: unknown }).message;
   if (name === "PasswordException") return true;
   return typeof msg === "string" && /password/i.test(msg);
+}
+
+/// Il lettore dei PDF ha trovato un file che non è un PDF, o lo è a metà.
+function isDamagedError(error: unknown): boolean {
+  return error instanceof Error && error.name === "InvalidPDFException";
 }
 
 function closeBitmap(bitmap: ImageBitmap | null | undefined): void {
@@ -272,6 +281,7 @@ function startSession(s: Session, open: () => Promise<PdfEngine>): void {
         if (s.closed) return;
         s.state = isPasswordError(err) ? "password" : "failed";
         s.error = err instanceof Error ? err.message : String(err);
+        s.damaged = isDamagedError(err);
         emit(s, "state");
         return;
       }
@@ -286,6 +296,7 @@ function startSession(s: Session, open: () => Promise<PdfEngine>): void {
       if (s.closed) return;
       s.state = isPasswordError(err) ? "password" : "failed";
       s.error = err instanceof Error ? err.message : String(err);
+      s.damaged = isDamagedError(err);
       for (const item of s.queue) {
         item.dead = true;
         item.reject(new PdfTileError("render_failed", s.error));
@@ -294,6 +305,12 @@ function startSession(s: Session, open: () => Promise<PdfEngine>): void {
       emit(s, "state");
     },
   );
+}
+
+/// Il file è cambiato sul disco: chi lo apre da adesso lo rilegge. Chi tiene
+/// ancora la sessione di prima la vede com'era finché non la libera.
+export function forgetPdfDoc(key: string): void {
+  SESSIONS.delete(key);
 }
 
 export function openPdfDoc(key: string, open: () => Promise<PdfEngine>): PdfDoc {
@@ -311,6 +328,7 @@ export function openPdfDoc(key: string, open: () => Promise<PdfEngine>): PdfDoc 
       closed: false,
       state: "loading",
       error: "",
+      damaged: false,
       engine: null,
       pages: [],
       maxW: 0,
@@ -338,6 +356,9 @@ export function openPdfDoc(key: string, open: () => Promise<PdfEngine>): PdfDoc 
     },
     get error() {
       return session.error;
+    },
+    get damaged() {
+      return session.damaged;
     },
     get pageCount() {
       return session.pages.length;
