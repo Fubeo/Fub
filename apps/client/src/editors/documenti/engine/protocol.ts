@@ -357,6 +357,8 @@ export type DocWorkerRequest =
       readonly ids: readonly string[];
     }
   /** I paragrafi del corpo sulla pagina, per il correttore. */
+  /** Il testo scelto per intero (`fub_selected_text`); `null` senza una scelta o se è più lungo di 1 MiB. */
+  | { readonly type: "selectedText"; readonly docId: number; readonly selection: DocSelection }
   | { readonly type: "proofText"; readonly docId: number; readonly page: number }
   /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo. */
   | {
@@ -410,6 +412,7 @@ export type DocWorkerResult =
       readonly selection: DocSelection;
     }
   | { readonly type: "state"; readonly state: DocCommandState }
+  | { readonly type: "selectedText"; readonly text: string | null; readonly revision: number }
   | { readonly type: "proofText"; readonly paras: readonly DocProofPara[]; readonly revision: number }
   | { readonly type: "proofRects"; readonly rects: readonly (readonly DocProofRect[])[]; readonly revision: number }
   | ({ readonly type: "find" } & DocFound)
@@ -455,8 +458,9 @@ export type DocWorkerReply =
   | { readonly kind: "reply"; readonly id: number; readonly ok: false; readonly error: DocWorkerError };
 
 /**
- * Il modulo compilato dalla finestra, quando il worker non riesce a compilarlo
- * da sé (la CSP di WebKitGTK): il worker lo chiede con `needModule`.
+ * Il modulo compilato, dalla finestra al worker: appena nasce, se un worker di
+ * prima l'ha già compilato (`compiled`), oppure quando il worker non riesce a
+ * compilarlo da sé (la CSP di WebKitGTK) e lo chiede con `needModule`.
  */
 export type DocModuleMessage =
   | { readonly kind: "module"; readonly module: WebAssembly.Module }
@@ -468,6 +472,8 @@ export type DocWorkerInbound = DocWorkerEnvelope | DocModuleMessage;
 /** Che cosa il worker manda alla finestra. */
 export type DocWorkerOutbound =
   | DocWorkerReply
+  /** Il modulo compilato qui, da dare ai worker che verranno. */
+  | { readonly kind: "compiled"; readonly module: WebAssembly.Module }
   | { readonly kind: "needModule"; readonly reason: string; readonly bytes: ArrayBuffer };
 
 /** Il worker visto dal client: uno vero (`load.ts`) o quello finto delle prove. */

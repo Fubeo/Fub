@@ -23,6 +23,7 @@
 import type { CommandSpec } from "../host/contract";
 import type { SurfaceMiniBar } from "../editors/core/editor-menu";
 import type { SurfaceEditorActions } from "../editors/core/editor-actions";
+import type { EditorSurface } from "../editors/core/registry";
 import { t, type Key } from "../i18n/strings";
 import { rovingToolbar } from "../kit/toolbar-keys";
 import { openPopover, type PopoverHandle } from "../kit/popover";
@@ -111,12 +112,18 @@ export function miniBarMode(): MiniBarMode {
 /// sempre tranne con la barra `completa`, che ha già tutti i pulsanti (come il
 /// prototipo, dove la barra compatta e la mini-barra convivono); con `always`
 /// sempre; con `menu` e `off` mai. Una superficie con la sua barra intera
-/// (`ownBar`, la barra multifunzione di un documento) vale come la barra
-/// completa: con `auto` la bolla c'è solo a barra nascosta.
-export function bubbleWanted(mode: MiniBarMode, form: ToolbarForm, ownBar = false): boolean {
+/// (`ownBar`) vale come la barra completa: con `auto` la bolla c'è solo a barra
+/// nascosta. Una con la sua mini-barra (`ownMiniBar`, un documento) non ha mai
+/// la bolla: sarebbero due sullo stesso testo.
+export function bubbleWanted(
+  mode: MiniBarMode,
+  form: ToolbarForm,
+  surface?: Pick<EditorSurface, "ownBar" | "ownMiniBar"> | null,
+): boolean {
+  if (surface?.ownMiniBar) return false;
   if (mode === "always") return true;
   if (mode !== "auto") return false;
-  return ownBar ? form === "nascosta" : form !== "completa";
+  return surface?.ownBar ? form === "nascosta" : form !== "completa";
 }
 
 /// Ciò di cui la mini-barra ha bisogno da chi la ospita: la stessa porta della

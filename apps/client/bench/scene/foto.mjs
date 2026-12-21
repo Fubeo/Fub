@@ -43,7 +43,7 @@ export const DUE_LUCI = elenco(`
   foglio-vassoio foglio-galleria foglio-griglia foglio-menu foglio-formula foglio-formula-completa foglio-piede foglio-commutatore
   documenti-lettera documenti-schede documenti-revisioni documenti-commenti documenti-lettura documenti-tabella documenti-mini-barra
     documenti-trova documenti-intestazione
-  document-docx window-document
+  window-document
   draw-open draw-selection disegno-completo disegno-risorse disegno-design disegno-cassetto disegno-fam-colore
   disegno-fam-livelli disegno-tavolozza disegno-menu lavagna lavagna-attiva excalidraw-vista
   graph grafo-esplora grafo-modifica pdf-lungo nota-pdf photo-xmp craft-prepara raw
@@ -56,7 +56,7 @@ export const STRETTE = elenco(`
   nota-stretta pagina-del-giorno-stretta testata-03-lettura-stretta proprieta-08-data-stretta blocchi-04-stretta
   commenti-04-stretta schede-vive-04-stretta launcher-narrow
   base-calendario-stretto base-stato-bacheca-stretta foglio-stretto grid-large-intervallo-700
-  documenti-lettera-stretta document-docx-narrow draw-narrow disegno-completo-800
+  documenti-lettera-stretta draw-narrow disegno-completo-800
   disegno-fam-elaborazione-prima-800 impostazioni-motore-800 esporta-pdf-stretta cronologia-stretta
 `);
 

@@ -408,6 +408,12 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
           },
         };
       }
+      case "selectedText": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        const [from, to] = [req.selection.anchor.off, req.selection.focus.off].sort((a, b) => a - b) as [number, number];
+        return { type: "selectedText", text: doc.text.slice(from, to) || null, revision: doc.revision };
+      }
       case "proofText": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;

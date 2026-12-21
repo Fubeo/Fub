@@ -79,11 +79,9 @@ supportate; documentazione di avvio coerente col prodotto.
   dei fogli sopra la facciata di GridCraft (ADR 0219);
 - documenti di Word come proiezione senza perdite silenziose
   ([documenti](../product/word-documents.md)) e cartelle di Excel con
-  innesto dei valori ([fogli](../product/grid-editor.md)); il nuovo editor
-  dei documenti, con WordCraft nel worker del client
-  ([ADR 0255](../decisions/0255-documenti-con-wordcraft-nel-worker.md)),
-  si monta solo nella build di sviluppo con la bandiera
-  `?documenti=wordcraft` finché il piano dei documenti non lo finisce;
+  innesto dei valori ([fogli](../product/grid-editor.md)); l'editor dei
+  documenti ha WordCraft nel worker del client
+  ([ADR 0255](../decisions/0255-documenti-con-wordcraft-nel-worker.md));
 - disegni SVG con il formato scena, l'import da Excalidraw e draw.io e
   l'editor sul motore vettoriale (`vendor/vectorcraft`) con gli spazi di
   lavoro Completo e Semplice

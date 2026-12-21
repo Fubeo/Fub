@@ -35,6 +35,9 @@
 // - un file che non si apre resta detto (`error`, l'evento `failed`) e non si
 //   scrive: si riprova quando la persona lo chiede (`retry`) o quando il file
 //   cambia sul disco;
+// - una cancellazione chiesta da qui ferma la scrittura e i salvataggi finché
+//   non riesce (e la bozza se ne va con il file) o non si annulla (e tutto
+//   riprende);
 // - l'ultimo riquadro che se ne va salva, con un tetto; ciò che non si salva
 //   va in bozza, poi motore e chiave si chiudono.
 import type { Origin } from "../host/contract";
@@ -97,6 +100,8 @@ export type PackageSessionEvent =
   | { readonly kind: "edited"; readonly pane: string }
   /** Il documento ha cambiato nome: `id()` dà quello nuovo. */
   | { readonly kind: "renamed" }
+  /** Il file è sparito: non si salva più, e chi scrive si ferma (`gone()`). */
+  | { readonly kind: "gone" }
   /** Lo stato del salvataggio o l'avviso sono cambiati. */
   | { readonly kind: "state" };
 
@@ -114,6 +119,8 @@ export interface PackageLease<E extends PackageEngine> {
   meta(): PackageMeta | null;
   notice(): PackageNotice | null;
   saveState(): SaveState | null;
+  /** Il file è sparito, o la sessione si è chiusa sotto il prestito: niente si salva più. */
+  gone(): boolean;
   /** Un comando di `pane` ha cambiato il documento. */
   edited(pane: string): void;
   subscribe(listener: (event: PackageSessionEvent) => void): () => void;
@@ -192,6 +199,9 @@ class PackageSession<E extends PackageEngine> {
   #error: unknown = null;
   /** Il file è sparito: niente più salvataggi, soltanto bozze. */
   #gone = false;
+  /** Si sta cancellando da qui: `asked` finché la persona conferma, `running` mentre l'host cancella. */
+  #deletion: "no" | "asked" | "running" = "no";
+  #onClosed: () => void = () => {};
 
   constructor(id: string, deps: PackageSessionsDeps<E>, emit: (event: DocumentSessionEvent) => void) {
     this.id = id;
@@ -221,6 +231,8 @@ class PackageSession<E extends PackageEngine> {
   get dirty(): boolean { return this.#state.dirty; }
   get holders(): number { return this.#holders; }
   get closed(): boolean { return this.#closed; }
+  get gone(): boolean { return this.#gone || this.#closed; }
+  get deleting(): boolean { return this.#deletion !== "no"; }
   meta(): PackageMeta | null { return this.#meta; }
   notice(): PackageNotice | null { return this.#notice; }
   saveState(): SaveState | null { return this.#closed ? null : stateOf(this.#state); }
@@ -237,6 +249,8 @@ class PackageSession<E extends PackageEngine> {
   renamed(to: string): void {
     this.id = to;
     this.#tell({ kind: "renamed" });
+    // Un salvataggio fallito sul nome di prima si riprova sul nuovo.
+    if (this.#state.dirty && this.#state.result === "fallito" && !this.#closed && !this.#gone) this.#scheduleSave();
   }
 
   #tell(event: PackageSessionEvent): void {
@@ -353,6 +367,7 @@ class PackageSession<E extends PackageEngine> {
   }
 
   #scheduleSave(): void {
+    if (this.deleting) return;
     if (this.#saveTimer !== undefined) this.#timers.clear(this.#saveTimer);
     this.#saveTimer = this.#timers.set(() => {
       this.#saveTimer = undefined;
@@ -361,7 +376,7 @@ class PackageSession<E extends PackageEngine> {
   }
 
   #armDraft(): void {
-    if (this.#draftTimer !== undefined) return;
+    if (this.#draftTimer !== undefined || this.deleting) return;
     this.#draftTimer = this.#timers.set(() => {
       this.#draftTimer = undefined;
       void this.#writeDraft();
@@ -390,7 +405,7 @@ class PackageSession<E extends PackageEngine> {
 
   async #write(): Promise<void> {
     const base = this.#base;
-    if (!this.#state.dirty || this.#state.result === "conflitto" || base === null || this.#readonly() || this.#lost || this.#gone || this.#error !== null) return;
+    if (!this.#state.dirty || this.#state.result === "conflitto" || base === null || this.#readonly() || this.#lost || this.#gone || this.deleting || this.#error !== null) return;
     const generation = this.#generation;
     const edits = this.#edits;
     this.#state.result = "in_corso";
@@ -427,7 +442,11 @@ class PackageSession<E extends PackageEngine> {
       this.#changed();
       this.#emit({ kind: "saved", id: this.id });
     } catch (error) {
-      if (generation === this.#generation) this.#failed(error);
+      if (generation !== this.#generation) return;
+      // Rinominato mentre la scrittura era in volo: quel nome non c'è più, e il
+      // testo va subito al nuovo, senza aspettare un'altra battuta.
+      if (id !== this.id && !this.#closed) return this.#write();
+      this.#failed(error);
     }
   }
 
@@ -447,7 +466,7 @@ class PackageSession<E extends PackageEngine> {
     return this.#draftQueue.enqueue(async () => {
       const base = this.#base;
       if (!this.#state.dirty) return true;
-      if (base === null || this.#readonly() || this.#lost || this.#error !== null) return false;
+      if (base === null || this.#readonly() || this.#lost || this.#deletion === "running" || this.#error !== null) return false;
       if (this.#drafted === this.#edits) return true;
       const generation = this.#generation;
       const edits = this.#edits;
@@ -546,12 +565,71 @@ class PackageSession<E extends PackageEngine> {
     if (this.#closed) return { kind: "removed", dirty: false };
     this.#clearTimers();
     this.#gone = true;
-    if (dirty) {
+    // Cancellato da qui, il lavoro non salvato se ne va col file: è il gesto
+    // della persona, e la bozza la toglie `delete`.
+    if (dirty && !this.deleting) {
       this.#state.result = "fallito";
       void this.#writeDraft();
     }
+    this.#tell({ kind: "gone" });
     this.#changed();
     return { kind: "removed", dirty };
+  }
+
+  beginDeletion(): boolean {
+    if (this.gone || this.deleting) return false;
+    this.#clearTimers();
+    this.#deletion = "asked";
+    this.#emit({ kind: "deletion-changed", id: this.id, pending: true });
+    return true;
+  }
+
+  cancelDeletion(): void {
+    if (this.#deletion === "asked") this.#resume();
+  }
+
+  /// La cancellazione non c'è più: chi scrive riprende, e ciò che era sporco
+  /// torna in fila per il file e per la bozza.
+  #resume(): void {
+    this.#deletion = "no";
+    if (this.#closed) return;
+    if (this.#state.dirty && !this.#gone) {
+      if (this.#state.result !== "conflitto") this.#scheduleSave();
+      this.#armDraft();
+    } else if (this.#state.dirty) {
+      // Sparito da fuori mentre la persona ci ripensava: il lavoro va in bozza.
+      this.#state.result = "fallito";
+      void this.#writeDraft();
+    }
+    this.#emit({ kind: "deletion-changed", id: this.id, pending: false });
+    this.#leave();
+  }
+
+  /// Cancella il file con `run`, dietro la scrittura in volo. Riuscita, la
+  /// bozza se ne va e i riquadri si fermano; fallita, tutto riprende.
+  async delete(run: (id: string) => Promise<void>): Promise<boolean> {
+    if (!this.deleting) this.beginDeletion();
+    this.#clearTimers();
+    this.#deletion = "running";
+    const dirty = this.#state.dirty;
+    try {
+      await this.#queue.enqueue(() => run(this.id));
+    } catch (error) {
+      this.#resume();
+      throw error;
+    }
+    this.#state.dirty = false;
+    this.#state.result = "ok";
+    this.#dropDraft();
+    // Detto anche quando la notizia dell'host è arrivata prima.
+    if (!this.#gone) {
+      this.#gone = true;
+      this.#tell({ kind: "gone" });
+    }
+    this.#deletion = "no";
+    this.#changed();
+    this.#leave();
+    return dirty;
   }
 
   /// Un riquadro se ne va. L'ultimo salva (con un tetto), mette in bozza ciò
@@ -559,12 +637,19 @@ class PackageSession<E extends PackageEngine> {
   /// trova la sessione ancora sua.
   release(onClosed: () => void): void {
     this.#holders = Math.max(0, this.#holders - 1);
-    if (this.#holders > 0 || this.#closing || this.#closed) return;
+    this.#onClosed = onClosed;
+    this.#leave();
+  }
+
+  /// Senza più riquadri la sessione si chiude; mentre si cancella aspetta
+  /// l'esito, che può ancora ridarle il lavoro da salvare.
+  #leave(): void {
+    if (this.#holders > 0 || this.#closing || this.#closed || this.deleting) return;
     this.#closing = this.#settle().then(() => {
       this.#closing = null;
-      if (this.#holders > 0 || this.#closed) return;
+      if (this.#holders > 0 || this.#closed || this.deleting) return;
       this.close();
-      onClosed();
+      this.#onClosed();
     });
   }
 
@@ -593,6 +678,8 @@ class PackageSession<E extends PackageEngine> {
 export class PackageSessions<E extends PackageEngine> implements PackageCompanion {
   readonly #deps: PackageSessionsDeps<E>;
   readonly #sessions = new Map<string, PackageSession<E>>();
+  /** Chi si sta cancellando, col nome di quando è stato chiesto: una rinomina in mezzo non lo perde. */
+  readonly #deleting = new Map<string, PackageSession<E>>();
   #emit: (event: DocumentSessionEvent) => void = () => {};
 
   constructor(deps: PackageSessionsDeps<E>) {
@@ -623,6 +710,7 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
       meta: () => owner.meta(),
       notice: () => owner.notice(),
       saveState: () => owner.saveState(),
+      gone: () => owner.gone,
       edited: (pane) => owner.edited(pane),
       subscribe: (listener) => owner.subscribe(listener),
       release: () => {
@@ -701,8 +789,44 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
     return this.#sessions.get(id)?.removed() ?? null;
   }
 
+  beginDeletion(id: string): boolean {
+    const session = this.#sessions.get(id);
+    if (!session?.beginDeletion()) return false;
+    this.#deleting.set(id, session);
+    return true;
+  }
+
+  cancelDeletion(id: string): void {
+    const session = this.#deleting.get(id) ?? this.#sessions.get(id);
+    session?.cancelDeletion();
+    if (session && !session.deleting) this.#forgetDeletion(session);
+  }
+
+  isDeletionPending(id: string): boolean {
+    return (this.#deleting.get(id) ?? this.#sessions.get(id))?.deleting === true;
+  }
+
+  delete(id: string, run: (id: string) => Promise<void>): Promise<boolean> | null {
+    const session = this.#deleting.get(id) ?? this.#sessions.get(id);
+    if (!session || session.closed) return null;
+    this.#deleting.set(id, session);
+    return session
+      .delete(run)
+      .then((dirty) => {
+        // Il nome è libero: un file nuovo con lo stesso nome ha la sua sessione.
+        if (this.#sessions.get(session.id) === session) this.#sessions.delete(session.id);
+        return dirty;
+      })
+      .finally(() => this.#forgetDeletion(session));
+  }
+
+  #forgetDeletion(session: PackageSession<E>): void {
+    for (const [name, owner] of [...this.#deleting]) if (owner === session) this.#deleting.delete(name);
+  }
+
   closeAll(): string[] {
     const dirty = this.dirtyIds();
+    this.#deleting.clear();
     for (const session of this.#sessions.values()) session.close();
     this.#sessions.clear();
     return dirty;

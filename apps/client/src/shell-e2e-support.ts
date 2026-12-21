@@ -329,3 +329,12 @@ export function useShellHarness(shared: ShellBox): void {
     stopAnswering();
   });
 }
+
+/// Una lettera nel documento col fuoco, come la dà il browser al campo che
+/// raccoglie la tastiera (`editors/documenti/input/ime.ts`). Senza fuoco in un
+/// documento non entra da nessuna parte, come nell'app.
+export function typeInDocument(text: string): void {
+  const field = document.activeElement;
+  if (!field?.classList.contains("dx-ime")) return;
+  field.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true }));
+}

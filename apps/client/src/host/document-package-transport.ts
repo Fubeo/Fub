@@ -13,6 +13,7 @@ import {
   isDocumentPackageError,
   isDocumentWriteHeader,
   isPackageMeta,
+  isWireRevision,
   type DocumentWriteHeader,
   type ReadPackage,
 } from "./contract-documents";
@@ -145,7 +146,7 @@ export function draftFrame(frame: Uint8Array): { base: string; at: string; bytes
   }
   const base = (head as { base?: unknown } | null)?.base;
   const at = (head as { at?: unknown } | null)?.at;
-  if (typeof base !== "string" || !/^\d+$/.test(base) || typeof at !== "string" || !/^\d+$/.test(at)) {
+  if (!isWireRevision(base) || typeof at !== "string" || !/^\d+$/.test(at)) {
     throw new DocumentPackageFailure({ kind: "unreadable_package" });
   }
   return { base, at, bytes: frame.slice(split + 1) };

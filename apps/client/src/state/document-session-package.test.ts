@@ -425,6 +425,39 @@ describe("la sessione del pacchetto", () => {
     expect(dec(record.bytes)).toBe("rinominato");
   });
 
+  it.each(["prima", "dopo"])("rinominato con la scrittura in volo, il testo va al nome nuovo (la risposta arriva %s della rinomina)", async (order) => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const gate = deferred();
+    const write = r.port.writePackage.getMockImplementation()!;
+    r.port.writePackage.mockImplementationOnce(async (header, bytes) => {
+      await gate.promise;
+      return write(header, bytes);
+    });
+    lease.engine.text = "in volo";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(r.port.writePackage).toHaveBeenCalledTimes(1);
+
+    const record = r.state.files.get(DOC)!;
+    r.state.files.delete(DOC);
+    r.state.files.set("nuovo.docx", record);
+    if (order === "prima") {
+      gate.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(lease.saveState()).not.toBe("salvato");
+      r.sessions.rename(DOC, "nuovo.docx");
+    } else {
+      r.sessions.rename(DOC, "nuovo.docx");
+      gate.resolve();
+    }
+    await vi.advanceTimersByTimeAsync(400);
+    expect(dec(record.bytes)).toBe("in volo");
+    expect(lease.saveState()).toBe("salvato");
+    expect(r.port.writePackage.mock.calls.map(([header]) => header.id)).toEqual([DOC, "nuovo.docx"]);
+  });
+
   it("un file che non si apre lo dice, e «Riprova» lo apre quando è tornato buono", async () => {
     const r = rig();
     const good = r.state.files.get(DOC)!;
@@ -543,6 +576,114 @@ describe("la collezione delle sessioni con le sessioni del pacchetto", () => {
     expect(events).toContainEqual({ kind: "saved", id: DOC });
     expect(await collection.handleExternalChange(DOC, OWN)).toEqual({ kind: "echo" });
     expect(await collection.handleExternalChange("altro.docx", WATCHER)).toEqual({ kind: "untracked" });
+  });
+
+  describe("cancellato da qui", () => {
+    async function dirtyLetter() {
+      const r = rig();
+      const collection = new DocumentSessionCollection(fakeApi(), () => null);
+      collection.attachPackages(r.sessions);
+      const lease = r.sessions.acquire(DOC);
+      await lease.ready;
+      lease.engine.text = "mio";
+      lease.edited("a");
+      const kinds = () => r.events.filter((event) => event.kind === "deletion-changed").map((event) => event.pending);
+      return { r, collection, lease, kinds };
+    }
+
+    it("mentre la persona conferma niente si scrive; annullando si salva", async () => {
+      const { r, collection, lease, kinds } = await dirtyLetter();
+      r.sessions.connect((event) => r.events.push(event));
+      expect(collection.beginDeletion(DOC)).toBe(true);
+      expect(collection.beginDeletion(DOC)).toBe(false);
+      expect(collection.isDeletionPending(DOC)).toBe(true);
+      lease.engine.text = "mio e poi";
+      lease.edited("a");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await collection.flushPendingSave()).toEqual([DOC]);
+      expect(r.port.writePackage).not.toHaveBeenCalled();
+      expect(r.port.saveDraft).not.toHaveBeenCalled();
+      collection.cancelDeletion(DOC);
+      expect(collection.isDeletionPending(DOC)).toBe(false);
+      expect(kinds()).toEqual([true, false]);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(fileText(r)).toBe("mio e poi");
+    });
+
+    it("riuscita, il lavoro non salvato se ne va col file e il nome è libero", async () => {
+      const { r, collection, lease } = await dirtyLetter();
+      await vi.advanceTimersByTimeAsync(0);
+      await r.port.saveDraft(DOC, "1", enc("bozza di prima"));
+      r.port.saveDraft.mockClear();
+      collection.beginDeletion(DOC);
+      const result = await collection.delete(DOC, async (id) => {
+        r.state.files.delete(id);
+        // La notizia dell'host arriva prima della risposta.
+        collection.handleExternalRemoval(id);
+      });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(result).toEqual({ kind: "deleted", dirty: true });
+      expect(r.port.writePackage).not.toHaveBeenCalled();
+      expect(r.port.saveDraft).not.toHaveBeenCalled();
+      expect(r.state.drafts.has(DOC)).toBe(false);
+      expect(lease.gone()).toBe(true);
+      expect(r.sessions.has(DOC)).toBe(false);
+      lease.release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(lease.engine.disposed).toBe(true);
+    });
+
+    it("fallita, si torna a scrivere e a salvare", async () => {
+      const { r, collection, lease } = await dirtyLetter();
+      collection.beginDeletion(DOC);
+      await expect(collection.delete(DOC, async () => { throw new Error("cestino pieno"); })).rejects.toThrow("cestino pieno");
+      expect(collection.isDeletionPending(DOC)).toBe(false);
+      expect(lease.gone()).toBe(false);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(fileText(r)).toBe("mio");
+    });
+
+    it("aspetta la scrittura in volo, che non rimette il file dopo", async () => {
+      const { r, collection, lease } = await dirtyLetter();
+      const gate = deferred();
+      lease.engine.gate = gate.promise;
+      const flushed = collection.flushPendingSave();
+      await vi.advanceTimersByTimeAsync(0);
+      const run = vi.fn(async (id: string) => void r.state.files.delete(id));
+      const deleted = collection.delete(DOC, run);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(run).not.toHaveBeenCalled();
+      gate.resolve();
+      await deleted;
+      await flushed;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(r.state.files.has(DOC)).toBe(false);
+    });
+
+    it("rinominato o senza più riquadri mentre si conferma, annullando il lavoro si salva", async () => {
+      const { r, collection, lease } = await dirtyLetter();
+      collection.beginDeletion(DOC);
+      r.state.files.set("nuova.docx", r.state.files.get(DOC)!);
+      r.state.files.delete(DOC);
+      r.sessions.rename(DOC, "nuova.docx");
+      lease.release();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(lease.engine.disposed).toBe(false);
+      collection.cancelDeletion(DOC);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(dec(r.state.files.get("nuova.docx")!.bytes)).toBe("mio");
+      expect(lease.engine.disposed).toBe(true);
+    });
+
+    it("sparito da fuori mentre si conferma, annullando il lavoro resta in bozza", async () => {
+      const { r, collection } = await dirtyLetter();
+      collection.beginDeletion(DOC);
+      r.state.files.delete(DOC);
+      collection.handleExternalRemoval(DOC);
+      collection.cancelDeletion(DOC);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("mio");
+    });
   });
 
   it("prima di chiudere l'app salva, e dice ciò che resta senza copia", async () => {

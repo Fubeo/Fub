@@ -420,6 +420,8 @@ export interface FakeHost {
   module: typeof import("./ipc");
   /// I file, come stanno adesso: è ciò su cui si asserisce dopo un gesto.
   files(): Record<string, string>;
+  /// I pacchetti dei documenti (`readPackage`, `writePackage`), come stanno adesso.
+  packages: FakeDocumentPackageState;
   /// Il cestino, dal più recente.
   trash(): { id: string; original: string }[];
   /// Le chiamate arrivate alla porta, in ordine.

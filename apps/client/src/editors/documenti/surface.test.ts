@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentPackageFailure, type ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { createManualDriver, setMotionDriver } from "../../moto";
+import type { SurfaceMountContext } from "../core/registry";
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
-import type { DocDrawing } from "./engine/protocol";
+import type { DocDrawing, DocPos, DocSelection } from "./engine/protocol";
 import { createFakeDocWorker, FAKE_PAGE, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
@@ -73,10 +74,10 @@ function host(text = "Cara Anna ti scrivo", read?: () => Promise<ReadPackage>) {
   return { sessions, port, workers, file };
 }
 
-function mount(over: Partial<DocumentiSurfaceDeps> = {}, text = "Cara Anna ti scrivo", h = host(text), paneId = "pane:1") {
+function mount(over: Partial<DocumentiSurfaceDeps> = {}, text = "Cara Anna ti scrivo", h = host(text), paneId = "pane:1", card: Pick<SurfaceMountContext, "compact" | "escapeLeaves"> = {}) {
   const parent = document.createElement("div");
   document.body.append(parent);
-  const surface = mountDocumentiSurface(RICH_PROFILE, { paneId, documentId: "Lettere/Lettera.docx", parent }, {
+  const surface = mountDocumentiSurface(RICH_PROFILE, { paneId, documentId: "Lettere/Lettera.docx", parent, ...card }, {
     sessions: h.sessions,
     paintContext: () => createFakeCanvas().ctx,
     paintPath: fakePath,
@@ -316,6 +317,114 @@ describe("la superficie del documento nuovo (T21)", () => {
     expect(h.port.writePackage).toHaveBeenCalledOnce();
     expect(h.file.revision).toBe(2);
     expect(h.workers[0]!.openDocIds()).toEqual([]);
+  });
+});
+
+describe("la superficie per la shell (T32)", () => {
+  const withCtx = (h = host(), card = {}, extra: Partial<DocumentiSurfaceDeps> = {}) => {
+    let ctx!: DxPartContext;
+    const m = mount({ ...extra, parts: [{ name: "prova", mount: (c) => ((ctx = c), () => {}) }, ...(extra.parts ?? [])] }, "", h, "pane:1", card);
+    return { ...m, ctx };
+  };
+  const at = (off: number) => ({ story: "body", path: [0], off }) as unknown as DocPos;
+
+  it("tiene il documento da sé: il nome, la chiusura e il perché della sola lettura", async () => {
+    const h = host();
+    const { surface, root, ctx } = withCtx(h);
+    await opened(root);
+    const holding = surface.holding!;
+    const told = vi.fn();
+    const stop = holding.subscribe(told);
+    expect(holding.id()).toBe("Lettere/Lettera.docx");
+    expect(holding.closed()).toBe(false);
+    expect(holding.readOnlyWhy()).toBeNull();
+    h.sessions.rename("Lettere/Lettera.docx", "Lettere/Addio.docx");
+    expect(holding.id()).toBe("Lettere/Addio.docx");
+    expect(told).toHaveBeenCalled();
+    expect(ctx.layers.ime.getAttribute("aria-label")).toBe("Addio.docx");
+    stop();
+    surface.destroy();
+  });
+
+  it("nel riquadro porta la sua barra e la sua mini-barra: la shell non ci mette le proprie", async () => {
+    const { surface, root } = withCtx();
+    await opened(root);
+    expect(surface.ownBar).toBe(true);
+    expect(surface.ownMiniBar).toBe(true);
+    surface.destroy();
+  });
+
+  it("un file che non si riscrive dice perché, con le parole delle fasce", async () => {
+    const locked = { ...meta, readonly: "import", format: "doc" } as ReadPackage["meta"];
+    const { surface, root } = withCtx(host("", async () => ({ meta: locked, bytes: new TextEncoder().encode("x"), revision: "1" })));
+    await opened(root);
+    expect(surface.holding!.readOnlyWhy()).toContain("Lettera.docx");
+    expect(surface.holding!.readOnlyWhy()).toContain(".doc");
+    // La shell che lo lascia libero non lo rende scrivibile.
+    surface.setReadOnly?.(false);
+    expect(surface.history?.("undo")).toBe(false);
+    surface.destroy();
+  });
+
+  it("la shell lo ferma e lo lascia andare", async () => {
+    const { surface, root, ctx } = withCtx();
+    await opened(root);
+    expect(ctx.state.get().readonly).toBe(false);
+    await ctx.doc.cmd("text.insert", { text: "ciao " });
+    surface.setReadOnly?.(true);
+    expect(ctx.state.get().readonly).toBe(true);
+    expect(surface.history?.("undo")).toBe(false);
+    surface.setReadOnly?.(false);
+    expect(ctx.state.get().readonly).toBe(false);
+    expect(surface.history?.("undo")).toBe(true);
+    surface.destroy();
+  });
+
+  it("dà il testo scelto alla shell e lo dice quando cambia", async () => {
+    const onSelectionChange = vi.fn();
+    const { surface, root, ctx } = withCtx(undefined, {}, { onSelectionChange });
+    await opened(root);
+    expect(surface.selectedText?.()).toBeNull();
+    ctx.pane.setSelection({ anchor: at(0), focus: at(4) } as DocSelection);
+    // Il motore non ha ancora risposto: niente, non il testo di prima.
+    expect(surface.selectedText?.()).toBeNull();
+    await vi.waitFor(() => expect(surface.selectedText?.()).toEqual({ primary: "Cara", secondary: [] }));
+    expect(onSelectionChange).toHaveBeenCalled();
+    ctx.pane.setSelection(null);
+    expect(surface.selectedText?.()).toBeNull();
+    surface.destroy();
+  });
+
+  it("nella scheda di una nota è una colonna sola: senza le parti del riquadro, e con la barra della shell", async () => {
+    const side = vi.fn(() => () => {});
+    const { surface, root, ctx } = withCtx(undefined, { compact: true, escapeLeaves: true }, { parts: [{ name: "side", paneOnly: true, mount: side }] });
+    await opened(root);
+    expect(root.dataset.mode).toBe("scrittura");
+    expect(root.dataset.compact).toBe("");
+    expect(ctx.state.get().mode).toBe("scrittura");
+    expect(ctx.compact).toBe(true);
+    expect(ctx.escapeLeaves).toBe(true);
+    expect(side).not.toHaveBeenCalled();
+    expect(surface.defaultMode).toBe(RICH_WRITING_MODE);
+    expect(surface.ownBar).toBe(false);
+    surface.destroy();
+  });
+
+  it("nella scheda il vassoio non si vede, ma le sue azioni ci sono, senza i commenti", async () => {
+    const { mount: mountBar } = await import("./bar");
+    const part = { name: "bar", mount: mountBar };
+    const card = withCtx(undefined, { compact: true }, { parts: [part] });
+    const pane = withCtx(undefined, {}, { parts: [part] });
+    await opened(card.root);
+    await opened(pane.root);
+    expect(pane.root.querySelector(".dx-bar")).not.toBeNull();
+    expect(pane.surface.editorActions?.has("rich.comment")).toBe(true);
+    expect(card.root.querySelector(".dx-bar")).toBeNull();
+    expect(card.surface.editorActions?.has("markdown.bold")).toBe(true);
+    expect(card.surface.editorActions?.has("rich.comment")).toBe(false);
+    expect(card.surface.editorActions?.selectionBox?.()).toBeNull();
+    card.surface.destroy();
+    pane.surface.destroy();
   });
 });
 

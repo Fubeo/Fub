@@ -63,7 +63,7 @@ export function mountIme(ctx: DxPartContext, deps: ImeDeps): Disposer {
     }
     const s = ctx.state.get();
     if (e.key === "Escape") {
-      if (s.selectedObject === null && !s.hf && s.tool === null) armTabExit();
+      if (!ctx.escapeLeaves && s.selectedObject === null && !s.hf && s.tool === null) armTabExit();
       return;
     }
     const action = keyAction(e, s.mode === "lettura", deps.page());

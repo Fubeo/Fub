@@ -24,7 +24,7 @@ import { animate, springValue } from "../../../moto";
 import { openLifetime } from "../../../ui/lifetime";
 import type { PaperFit } from "../../core/registry";
 import type { Disposer, DxPartContext } from "../context";
-import { DX_Z, DX_ZS, clamp, fitPage, fitZoom, writingZoom, type FitBox, type ZoomMode } from "./fit";
+import { DX_Z, DX_ZS, clamp, fitBox, fitPage, fitZoom, writingZoom, type FitBox, type ZoomMode } from "./fit";
 import { pagedMode } from "./modes";
 import { lookOf } from "./night";
 import { docViewsText } from "./strings";
@@ -53,7 +53,7 @@ export function mountZoom(ctx: DxPartContext): Disposer {
   const fitListeners = new Set<() => void>();
 
   const paged = (): boolean => pagedMode(ctx.state.get().mode);
-  const frame = (): FitBox => ({ width: scroller.clientWidth, height: scroller.clientHeight, dock: ctx.state.get().dock });
+  const frame = (): FitBox => fitBox(scroller, ctx.state.get().dock, ctx.compact);
   const page = () => {
     const view = ctx.pane.view();
     return fitPage(view.widths, view.heights);

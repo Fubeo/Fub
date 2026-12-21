@@ -1,5 +1,5 @@
-// La superficie del documento nuovo (piano dell'editor Word, T21), dietro la
-// bandiera di sviluppo (`flag.ts`): monta `.dx` nel riquadro, prende in
+// La superficie dei documenti (piano dell'editor Word, T21), nel riquadro e
+// nella scheda di una nota (`context.compact`): monta `.dx`, prende in
 // prestito la sessione del pacchetto del documento (`state/document-session-
 // package.ts`: il motore condiviso, il salvataggio, le bozze; T21b),
 // impagina, dipinge le pagine vicine allo schermo e monta le parti. Ogni
@@ -15,8 +15,6 @@
 // - niente barra: è della parte `bar` (T27);
 // - lo zoom, i modi e la notte li decide la parte `views` (T28) nello stato
 //   condiviso; qui si scrivono sul guscio (`--u`, `data-ink`, `data-paper`);
-// - Scrittura impagina come Pagina: il ponte del motore non espone ancora la
-//   vista Web, quella che rifà le righe sulla larghezza del riquadro;
 // - i margini della guida (`--mt`…) stanno su ogni pagina, non sulla carta
 //   sola: le sezioni di un documento possono averne di diversi.
 import type { EditorSurface, SurfaceMountContext, SurfacePanels, SurfaceStatusItem } from "../core/registry";
@@ -48,7 +46,8 @@ import {
 import { writeNamed } from "./named";
 import { dxText } from "./strings";
 import { paperOf } from "./views/night";
-import { writingColumn } from "./views/fit";
+import { createHolding, createSelectedText, stepZone } from "./surface-shell";
+import { CARD_SIDES, fitBox, writingColumn } from "./views/fit";
 
 /** Le pagine una sotto l'altra: dove comincia ognuna, la larghezza e l'altezza del palco, in punti. */
 export function layPages(sizes: readonly { readonly w: number; readonly h: number }[]): {
@@ -111,6 +110,8 @@ export interface DocumentiSurfaceDeps {
   readonly requestMode?: (mode: string) => void;
   readonly requestLook?: (look: Look) => void;
   readonly showPanel?: (id: string) => void;
+  /** Il testo scelto qui è cambiato: la shell rilegge `selectedText`. */
+  readonly onSelectionChange?: () => void;
   /** Le parti da montare (predefinito: nessuna). */
   readonly parts?: readonly DxPart[];
   readonly dev?: boolean;
@@ -195,6 +196,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   load.append(loadPage, loadText);
   body.append(scroll, inkLive, flow, load);
   root.append(bands, body);
+  if (context.compact) {
+    root.dataset.compact = "";
+    root.dataset.mode = "scrittura";
+  }
   parent.replaceChildren(root);
 
   // Il motore del documento, di tutti i riquadri che lo mostrano; il pittore
@@ -206,7 +211,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
   let also: readonly DocPos[] = [];
   let closed = false;
-  let mode: DxMode = "pagina";
+  // La scheda di una nota è una colonna: si scrive, senza pagine.
+  const compact = context.compact === true;
+  let mode: DxMode = compact ? "scrittura" : "pagina";
   let sizes: { w: number; h: number; page: DocPageSize }[] = [];
   /** L'impronta delle misure che `sizes` tiene; `null` finché un comando non la dice. */
   let geometry: string | null = null;
@@ -497,6 +504,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     } else if (event.kind === "failed") {
       fail(event.error);
     } else if (event.kind === "renamed") {
+      const now = nameOf(lease.id());
+      ime.setAttribute("aria-label", now);
+      flow.setAttribute("aria-label", dxText("flow", { name: now }));
+      fileChanged();
+    } else if (event.kind === "gone") {
+      // Il file è sparito: chi ospita la superficie lo legge da `holding`.
+      changed();
       fileChanged();
     } else {
       docChanged(false);
@@ -522,11 +536,15 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     }
   };
 
-  let readonlyReason: PackageMeta["readonly"] = null;
+  // Non si scrive per il file (il formato, la protezione) o perché la shell
+  // tiene fermo il documento (un salvataggio di tutto il vault, un prestito).
+  let held = false;
+  const applyReadOnly = (): void => {
+    parts.context.state.set({ readonly: held || (lease.meta()?.readonly ?? null) !== null });
+  };
   function applyMeta(meta: PackageMeta): void {
     root.dataset.fmt = meta.format;
-    readonlyReason = meta.readonly;
-    parts.context.state.set({ readonly: meta.readonly !== null });
+    applyReadOnly();
     fileChanged();
   }
 
@@ -723,6 +741,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       selectedObject: null,
       chosen: null,
     },
+    ...(compact ? { compact } : {}),
+    ...(context.escapeLeaves ? { escapeLeaves: true } : {}),
     ...(deps.dev !== undefined ? { dev: deps.dev } : {}),
   });
   // Ciò che le parti decidono sulla carta si vede sul guscio, prima di loro:
@@ -741,7 +761,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const column = (): void => {
     const { mode: shown, zoomShown, dock } = parts.context.state.get();
     if (shown !== "scrittura") return viewer.writing(null);
-    const width = writingColumn({ width: scroll.clientWidth, height: scroll.clientHeight, dock }, zoomShown);
+    const width = writingColumn(fitBox(scroll, dock, compact), zoomShown, compact ? CARD_SIDES : undefined);
     if (width !== null) viewer.writing(width);
   };
   const stopState = parts.context.state.subscribe((state, previous) => {
@@ -756,6 +776,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     console.error(`documenti: la parte «${failure.part}» non si è montata`, failure.error);
   }
   const stopOffers = parts.offers.subscribe(changed);
+  const selected = createSelectedText(pane, (of) => engine.client.selectedText(whenOpen(), of), () => deps.onSelectionChange?.());
+  docListeners.add(() => selected.refresh());
 
   // Lo scorrimento e le misure del riquadro: si dipinge al prossimo fotogramma.
   scroll.addEventListener("scroll", schedule, { ...listen, passive: true });
@@ -809,6 +831,14 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     profile,
     surfaceId: context.paneId,
     modes: RICH_MODES,
+    ...(compact ? { defaultMode: RICH_WRITING_MODE } : {}),
+    holding: createHolding(lease, file),
+    setReadOnly(next) {
+      held = next;
+      applyReadOnly();
+    },
+    // Il nome nuovo lo dice la sessione (`renamed`): qui basta dire che la superficie resta.
+    followRename() {},
     setMode(next) {
       requireMode(RICH_MODES, next);
       mode = MODE_OF[next] ?? "pagina";
@@ -817,7 +847,17 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       parts.context.state.set({ mode });
       changed();
     },
-    ownBar: true,
+    // Nella scheda la barra è quella della shell, sulle stesse azioni.
+    ownBar: !compact,
+    ownMiniBar: true,
+    get editorActions() {
+      return parts.offers.actions() ?? undefined;
+    },
+    get paperFit() {
+      return parts.offers.paperFit() ?? undefined;
+    },
+    selectedText: () => selected.read(),
+    zone: (step) => stepZone(step, parts.offers.zones(), scroll, ime),
     focus() {
       // Il fuoco sta nell'area di testo nascosta: tastiera, IME e appunti arrivano lì.
       ime.focus({ preventScroll: true });
@@ -826,7 +866,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     history(step) {
       // Nel modo Lettura e in sola lettura non si annulla niente; senza
       // modifiche, niente da annullare.
-      if (engine.docId === null || readonlyReason !== null || mode === "lettura" || (step === "undo" && !engine.edited)) return false;
+      if (engine.docId === null || parts.context.state.get().readonly || mode === "lettura" || (step === "undo" && !engine.edited)) return false;
       void doc.undo(step === "undo" ? -1 : 1).then(repaint, (error: unknown) => console.warn("documenti: l'annullamento non è riuscito", error));
       return true;
     },
@@ -848,6 +888,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       stopSize();
       looks.disconnect();
       stopOffers();
+      selected.close();
       life.abort();
       parts.close();
       stopState();

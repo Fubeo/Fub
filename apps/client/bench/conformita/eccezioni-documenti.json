@@ -10,5 +10,11 @@
     "proprieta": "padding",
     "motivo": "Nel prototipo il campo di «Trova» non mostra il fuoco e i 5px fra la lente e il testo sono il margine della lente. L'app dà al campo l'anello del fuoco da tastiera: quei 5px li tiene il campo, così l'anello non tocca le lettere. Il testo comincia nello stesso punto.",
     "riferimento": "src/theme/scrittoio/skin/ufficio.css (.of-fi)"
+  },
+  {
+    "pezzo": "schede.miniatura",
+    "proprieta": "height",
+    "motivo": "Nel prototipo la miniatura sta nel commutatore, alta 216px. Nell'app sta nella scheda del documento dentro una nota, alta quanto l'utente la vuole: lì la pagina la riempie (`skin/live-cards.css`), perché a 216px lascerebbe metà scheda vuota. Nel commutatore resta di 216px (`skin/docx.css`).",
+    "riferimento": "src/theme/scrittoio/skin/live-cards.css, src/editors/documenti/thumb.ts"
   }
 ]

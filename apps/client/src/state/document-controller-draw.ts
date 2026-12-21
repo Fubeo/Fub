@@ -3,7 +3,7 @@
 
 import { readsSyntaxForms } from "../editors/core/bootstrap";
 import { EXV_SUFFIX, UI_SPATIAL, excalidrawByHeader, uisForFile } from "../editors/core/component-surfaces";
-import { packageFormatOf } from "../editors/documenti/flag";
+import { packageFormatOf } from "../editors/documenti/package-format";
 import { componentsReady } from "./components";
 import { type EditorSurface, type SourceView, type SurfaceOverride, type SurfaceRequest } from "../editors/core/registry";
 import { Queue } from "../ui/race";
@@ -530,8 +530,7 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
     applyComponentEditors(current);
   }
 
-  // Con l'editor nuovo dei documenti (bandiera di sviluppo, T21b) un `.docx`
-  // si apre a pacchetto: niente sessione di testo né sorgente da leggere qui;
+  // Un documento (`.docx`, `.odt`…) si apre a pacchetto: niente sessione di testo né sorgente da leggere qui;
   // la superficie prende in prestito la sessione del pacchetto, che legge,
   // salva e mette in bozza. I modi sono quelli del documento, come sempre.
   const packaged = packageFormatOf(tab.doc);
@@ -575,6 +574,8 @@ export async function show(r: Pane, tab: Tab | null): Promise<void> {
     surface.setMode(mode.id);
     markMode(r, mode.id);
     if (theme) surface.setTheme?.(theme);
+    // Il documento può essere già fermo (un salvataggio di tutto il vault, una nota bloccata).
+    surface.setReadOnly?.(heldReadOnly(tab.doc));
     expectArrival(r.id, tab.doc, page);
     refreshNoteClasses(r, tab.doc);
     restoreRenameCaret(r, tab.doc);
@@ -768,7 +769,7 @@ export function showsFromBytes(doc: string): boolean {
 }
 
 /// Il riquadro monta `doc` senza la sessione di testo: dai byte, o a pacchetto
-/// con l'editor nuovo dei documenti (`packageFormatOf`).
+/// se è un documento (`packageFormatOf`).
 export function mountsWithoutText(doc: string): boolean {
   return packageFormatOf(doc) !== null || showsFromBytes(doc);
 }

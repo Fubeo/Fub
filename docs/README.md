@@ -75,8 +75,8 @@ dalla penna alle tavole, dall'import all'export, fino ai disegni grandi.
   [i comportamenti della shell](architecture/shell-behaviours.md), [il fuoco e la tastiera nella shell](architecture/shell-focus.md), [i valori delle impostazioni](architecture/setting-values.md) e
   [la cornice del telefono](architecture/phone-frame.md)
 - [Superfici dell'editor](architecture/editor-surfaces.md), [il disegno di Excalidraw](architecture/excalidraw-surface.md) e [l'aspetto del contenuto](architecture/content-look.md), [quelle da parte](architecture/parked-surfaces.md),
-  [quella su un tratto](architecture/range-surface.md), la
-  [superficie ricca e il correttore](architecture/rich-surface-and-proofing.md), la
+  [quella su un tratto](architecture/range-surface.md), il
+  [salvataggio dei documenti e il correttore](architecture/rich-surface-and-proofing.md), la
   [superficie dei fogli](architecture/grid-surface.md) e gli [editor dei componenti](architecture/component-editors.md)
 - [Inchiostro e strumenti](architecture/ink-and-tools.md),
   [l'inchiostro sulla lavagna](architecture/ink-on-canvas.md) e

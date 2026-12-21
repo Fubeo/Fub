@@ -11,6 +11,12 @@
 // scheda di testo, che sta nel `.canvas` e non in un file, si scrive con
 // l'editor delle note in Live senza sessione (`openText`, T43).
 //
+// Un documento a pacchetto (`.docx`, `packageFormatOf`) non ha una sessione di
+// testo: la sua superficie tiene lei il documento (`EditorSurface.holding`), in
+// prestito dalla sessione del pacchetto, come in un riquadro. Qui non si legge
+// né si attacca niente; stato, salvataggio, conflitto ed eventi vengono dalla
+// stessa collezione.
+//
 // La pagina di riferimento è `docs/reference/canvas-cards.md`, sezione
 // «Scrivere dentro una scheda».
 
@@ -28,10 +34,10 @@ import { rebaseStaleChange, type EditorChange } from "../text-operation";
 import type { SyntaxForm } from "../../../host/contract";
 import type { Theme } from "../../../theme/theme";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { packageFormatOf } from "../../documenti/package-format";
 import { cardStopped, cardWriting } from "../../../state/card-writes";
 import type {
   CloseResult,
-  DocumentSession,
   DocumentSessionCollection,
   DocumentSurfaceUpdate,
 } from "../../../state/document-session";
@@ -135,7 +141,9 @@ const CARD_SURFACE_PREFIX = "card-editor:";
 interface OpenCardEditor {
   readonly surfaceId: string;
   readonly surface: EditorSurface;
-  readonly session: DocumentSession;
+  /// Il documento adesso, com'è chiamato da chi lo tiene: la sessione di testo,
+  /// o la superficie di un pacchetto. Segue le rinomine.
+  readonly id: () => string;
   readonly options: CardEditorOptions;
   readonly listeners: Set<(state: CardEditorState) => void>;
   readonly teardowns: (() => void)[];
@@ -186,10 +194,16 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
   let next = 0;
 
   /// Il documento dell'editor adesso: la sessione segue le rinomine.
-  const docOf = (editor: OpenCardEditor): string => editor.session.id;
+  const docOf = (editor: OpenCardEditor): string => editor.id();
+
+  /// La sola lettura che viene da fuori: la superficie la riceve con
+  /// `setReadOnly`. Quella del file di un pacchetto la sa già lei.
+  function heldStill(editor: OpenCardEditor): boolean {
+    return editor.options.readOnly || editor.stopped || deps.held(docOf(editor));
+  }
 
   function readOnly(editor: OpenCardEditor): boolean {
-    return editor.options.readOnly || editor.stopped || deps.held(docOf(editor));
+    return heldStill(editor) || (editor.surface.holding?.readOnlyWhy() ?? null) !== null;
   }
 
   /// Lo stato del salvataggio è quello della sessione, lo stesso che la
@@ -203,7 +217,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
   function readOnlyWhy(editor: OpenCardEditor): string | null {
     if (editor.destroyed || !readOnly(editor) || editor.options.readOnly) return null;
     try {
-      return deps.heldWhy?.(docOf(editor)) ?? null;
+      return deps.heldWhy?.(docOf(editor)) ?? editor.surface.holding?.readOnlyWhy() ?? null;
     } catch (error) {
       console.error(error);
       return null;
@@ -272,7 +286,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
 
   function applyReadOnly(editor: OpenCardEditor): void {
     try {
-      editor.surface.setReadOnly?.(readOnly(editor));
+      editor.surface.setReadOnly?.(heldStill(editor));
     } catch (error) {
       console.error(error);
     }
@@ -463,16 +477,21 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
       return null;
     };
     try {
+      const packaged = packageFormatOf(path);
       const [source, forms] = await Promise.all([
-        sessions.readForSurface(path),
+        packaged === null ? sessions.readForSurface(path) : null,
         deps.forms ? deps.forms(path).catch(() => [] as readonly SyntaxForm[]) : Promise.resolve([] as readonly SyntaxForm[]),
       ]);
       if (life.closed) return giveUp();
       // La lettura non è diventata una sessione (un vault cambiato, una
       // rinomina in corso, una cancellazione): niente su cui scrivere.
-      const session = sessions.get(path);
-      if (!session || session.snapshot().lifecycle !== "open") return giveUp();
-      const request: SurfaceRequest = { formatId: source.formatId, sourceKind: source.sourceKind, documentId: path };
+      // Un pacchetto non ne ha una: lo tiene la superficie.
+      const session = source === null ? null : sessions.get(path);
+      const lost = (): boolean =>
+        source !== null && (!session || sessions.get(path) !== session || session.snapshot().lifecycle !== "open");
+      if (lost()) return giveUp();
+      const formatId = source?.formatId ?? packaged;
+      const request: SurfaceRequest = { formatId, sourceKind: source?.sourceKind ?? "bytes", documentId: path };
       // Il registro ripiega sulla superficie d'errore per ciò che non sa
       // mostrare: per una scheda vuol dire «nessun editor».
       const resolved = surfaces.resolve(request);
@@ -481,7 +500,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         await surfaces.load(request);
         if (life.closed) return giveUp();
       }
-      if (sessions.get(path) !== session || session.snapshot().lifecycle !== "open") return giveUp();
+      if (lost()) return giveUp();
       const surfaceId = `${CARD_SURFACE_PREFIX}${++next}`;
       host.dataset.cardEditor = options.compact ? "compact" : "full";
       const surface = surfaces.mount(request, {
@@ -493,13 +512,15 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         escapeLeaves: true,
         // Il documento del riquadro è la lavagna, non questo (il «/»).
         hosted: true,
-        formatId: source.formatId,
-        ...(source.revision !== undefined ? { revision: source.revision } : {}),
+        formatId,
+        ...(source?.revision !== undefined ? { revision: source.revision } : {}),
       });
       mounted = surface;
-      const buffer = surface.buffer;
-      // Una superficie che non tiene il testo (un visore) non è un editor.
-      if (!buffer) return giveUp();
+      const buffer = source === null ? undefined : surface.buffer;
+      const holding = source === null ? surface.holding : undefined;
+      // Una superficie che non tiene né il testo né il documento (un visore)
+      // non è un editor.
+      if (!buffer && !holding) return giveUp();
       // L'editor di una scheda serve a scrivere: la predefinita se è una
       // scrittura, altrimenti la prima scrittura (un disegno si apre in
       // Visualizzazione nel riquadro, ma in Modifica nella sua scheda).
@@ -513,10 +534,10 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
       surface.setSyntaxForms?.(forms);
       // Il testo da montare si prende adesso, dopo le attese: un riquadro può
       // averlo cambiato nel frattempo.
-      const text = sessions.text(path) ?? source.text;
-      buffer.setDoc(text);
+      const text = source === null ? null : sessions.text(path) ?? source.text;
+      if (text !== null) buffer?.setDoc(text);
       // Con `Nota#Titolo` la nota intera, vista dal titolo (T41).
-      const offset = options.heading ? headingOffset(text, options.heading) : null;
+      const offset = text !== null && options.heading ? headingOffset(text, options.heading) : null;
       if (offset !== null) {
         try {
           surface.reveal?.({ span: { start: offset, end: offset } });
@@ -542,7 +563,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
       const editor: OpenCardEditor = {
         surfaceId,
         surface,
-        session,
+        id: () => holding?.id() ?? session?.id ?? path,
         options,
         listeners: new Set(),
         teardowns: [],
@@ -556,14 +577,23 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         destroyed: false,
         last: "salvato",
       };
-      detach = sessions.attachSurface(path, {
-        id: surfaceId,
-        sync: (update) => sync(editor, update),
-        closed: () => close(editor),
-        pendingText: buffer.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
-        commitPending: buffer.commitPending ? () => buffer.commitPending?.() : undefined,
-        watchPending: buffer.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
-      });
+      if (holding) {
+        const unsubscribeDocument = holding.subscribe(() => {
+          if (editor.destroyed) return;
+          if (holding.closed() && !editor.closed) close(editor);
+          else announce(editor);
+        });
+        detach = unsubscribeDocument;
+      } else if (buffer) {
+        detach = sessions.attachSurface(path, {
+          id: surfaceId,
+          sync: (update) => sync(editor, update),
+          closed: () => close(editor),
+          pendingText: buffer.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
+          commitPending: buffer.commitPending ? () => buffer.commitPending?.() : undefined,
+          watchPending: buffer.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
+        });
+      }
       const attached = detach;
       // Lo stato si rilegge a ogni evento della sessione del documento.
       const unsubscribe = sessions.subscribe((event) => {
@@ -582,7 +612,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
             host.removeAttribute("data-card-notice");
           }
         },
-        attached,
+        () => attached?.(),
         unsubscribe,
       );
       open.set(surfaceId, editor);
@@ -597,7 +627,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         }
       }
       editor.last = stateOf(editor);
-      editor.surface.setReadOnly?.(readOnly(editor));
+      editor.surface.setReadOnly?.(heldStill(editor));
       if (editor.last === "conflitto") drawNotice(editor);
       life.add(() => destroy(editor));
       return handle(editor);

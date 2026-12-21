@@ -94,8 +94,7 @@ dopo una modifica.
   stato del dizionario per la pagina «Componenti».
 - `apps/client/src/editors/text/profiles/markdown/proof.ts`: l'adattatore
   Markdown.
-- `apps/client/src/editors/rich/proof.ts`: l'adattatore dei documenti di
-  Word.
+- `apps/client/src/editors/documenti/proof/`: la parte dei documenti di Word.
 
 Il disegno del confine è in
-[Superficie ricca e correttore](../architecture/rich-surface-and-proofing.md#correttore-condiviso).
+[Il salvataggio dei documenti e il correttore](../architecture/rich-surface-and-proofing.md#correttore-condiviso).

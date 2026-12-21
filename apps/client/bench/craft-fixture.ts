@@ -87,7 +87,8 @@ export function pdfSceneDraws(kind: PdfSceneCase | null): boolean {
 
 export const PDF_SCENE_DOC = "Casa/contratto-affitto.pdf";
 export const PDF_SCENE_NOTE = "Casa/Affitto di via Roma.md";
-export const DOCX_SCENE_DOC = "Documenti/relazione.docx";
+/// La lettera del corpus del banco: il pacchetto lo dà `documento=lettera`.
+export const DOCX_SCENE_DOC = "Documenti/Lettera di prestito.docx";
 export const PDF_LONG_DOC = "Libri/prova-lunga.pdf";
 
 /// WordCraft, l'app a cui la scena `docx-due-righe` presta il Word dal menu
@@ -104,21 +105,6 @@ const NOTE = [
   "Da chiedere all'agenzia: chi paga la manutenzione della caldaia.",
   "",
 ].join("\n");
-
-/// Il Word della scena `docx-due-righe`, nella proiezione `fub-rich` che il
-/// finto mostra.
-function relazione(): string {
-  const para = (x: string) => ({ t: "para", role: { kind: "body" }, c: [{ t: "text", x }] });
-  return JSON.stringify({
-    format: "fub-rich",
-    version: 1,
-    blocks: [
-      { t: "para", role: { kind: "heading", level: 1 }, c: [{ t: "text", x: "Relazione sul trimestre" }] },
-      para("Il trimestre chiude con le vendite in crescita del 12% rispetto allo stesso periodo dell'anno scorso, trainate dai negozi del nord."),
-      para("I costi di spedizione sono saliti di due punti; la sezione 3 propone come rientrare entro marzo."),
-    ],
-  });
-}
 
 /// Le annotazioni del contratto, nelle coordinate della pagina (595 × 842
 /// punti, origine in alto a sinistra): l'evidenziatore sul titolo, un tratto
@@ -147,10 +133,9 @@ function contractAnnotations(): string {
   ].join("\n");
 }
 
-/// I testi della scena: la nota col PDF, il Word, o le annotazioni del PDF.
+/// I testi della scena: la nota col PDF, o le annotazioni del PDF.
 export function pdfSceneFiles(kind: PdfSceneCase): Record<string, string> {
-  if (kind === "lungo") return {};
-  if (kind === "due-righe") return { [DOCX_SCENE_DOC]: relazione() };
+  if (kind === "lungo" || kind === "due-righe") return {};
   if (kind === "annotato") return { [`${PDF_SCENE_DOC}.fubann`]: contractAnnotations() };
   return kind === "domanda" ? {} : { [PDF_SCENE_NOTE]: NOTE };
 }

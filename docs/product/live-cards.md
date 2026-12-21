@@ -99,26 +99,24 @@ la fine, è la prima. La testata dice sempre la pagina in vista («p. 3»).
 
 ## La scheda di documento
 
-Un documento (`.docx`, `.odt`) incorporato da solo nel paragrafo è una scheda
-anche lui. A riposo mostra il testo reso in continuo, senza pagine, nel
-carattere di lettura: titoli, paragrafi, elenchi e tabelle. Da attiva si
-scrive **nel documento**, con l'editor dei documenti in Scrittura (compatto:
-senza barra delle pagine né pannello) sulla stessa sessione della sua
-linguetta; stili e impaginazione restano quelli del file, e il salvataggio va
-al documento, mai alla nota. La barra della scheda è quella dei documenti.
+Un documento (`.docx`, `.odt`, `.rtf`, `.doc`) incorporato da solo nel
+paragrafo è una scheda anche lui. A riposo mostra la **prima pagina** com'è
+nel file, sulla carta bianca. Da attiva si scrive **nel documento**, con
+l'editor dei documenti in Scrittura (senza vassoio né bande), sullo stesso
+documento della sua linguetta: una modifica si vede in tutti e due, e il
+salvataggio va al documento, mai alla nota. Un formato che si apre in sola
+lettura ([quali](word-documents.md#quando-si-apre-soltanto-in-lettura)) si
+legge soltanto anche nella scheda.
 
 - Una parte (`![[Relazione.docx#Bilancio]]`) resta scritta nell'embed e nella
-  testata, ma la scheda mostra il documento intero: il modello dei documenti
-  non tiene le posizioni dei titoli, e una sezione non si ritaglia.
-- Un documento lungo si ferma a 200 blocchi: in fondo «Il documento continua»,
-  con **Apri**.
+  testata, ma la scheda mostra il documento intero.
 - Sulla lavagna la scheda di documento si guarda e non si scrive.
-- Da attiva, Esc chiude prima ciò che l'editor dei documenti ha aperto (il
-  pennello, il taglio fra le celle), poi esce dalla scheda
-  (`escapePassesThrough` in `editors/rich/engine.ts`).
+- Da attiva, Esc chiude prima ciò che l'editor dei documenti ha aperto, poi
+  esce dalla scheda.
+- Un documento che non si legge è una carta grigia con l'avviso.
 
-La specie è `editors/core/cards/kinds/document.ts`, che riusa il corpo della
-scheda di nota (`kinds/note.ts`) con l'editor compatto dei documenti.
+La specie è `editors/core/cards/kinds/document.ts`; la miniatura è
+[qui](../architecture/documenti-nel-client.md#la-miniatura).
 
 ## La scheda di disegno
 
