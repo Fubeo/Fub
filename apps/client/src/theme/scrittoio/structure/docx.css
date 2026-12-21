@@ -80,6 +80,8 @@
   --border: var(--paper-rule-soft, #d1dad4);
   --border-strong: var(--paper-rule, #b0bbb3);
   --accent: var(--paper-link, #006e46);
+  /* Scritta sull'accento: la carta bianca vuole quella chiara anche col buio. */
+  --accent-contrast: var(--paper-bg, #ffffff);
   --accent-wash: var(--paper-selection, #cceeda);
   --sel: color-mix(in srgb, var(--paper-link, #006e46) 10%, transparent);
   --amber: var(--paper-comment, #d18500);
@@ -91,7 +93,8 @@
   --sheet: var(--paper-bg, #ffffff);
   --chip: var(--paper-bg, #ffffff);
 }
-.dx[data-ink="light"] .dx-sels > .dx-r {
+.dx[data-ink="light"] .dx-sels > .dx-r,
+.dx[data-ink="light"] .dx-hits > .dx-r {
   mix-blend-mode: multiply;
 }
 

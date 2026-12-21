@@ -8,6 +8,8 @@ import { openLifetime } from "../../../ui/lifetime";
 import type { PageDisplay } from "./display";
 import { createFakeObjects, FAKE_MARK, FAKE_OBJECT_COMMANDS, type FakeObject, type FakeObjects } from "./fake-objects";
 import type {
+  DocHit,
+  DocPageSize,
   DocPos,
   DocRect,
   DocSelection,
@@ -40,6 +42,8 @@ export interface FakeDocWorker extends DocWorkerPort {
   readonly simulateTrap: (message?: string) => void;
   /** Le prossime `count` chiamate trovano il modulo che non si scarica. */
   readonly failLoad: (count: number) => void;
+  /** Le pagine hanno altre misure: il comando dopo ne riporta l'impronta. */
+  readonly measure: (page: DocPageSize, stamp: string) => void;
 }
 
 /** I comandi che il documento finto capisce, con i nomi del ponte. */
@@ -66,6 +70,7 @@ const KNOWN_COMMANDS = new Set([
   "edit.paste",
   "insert.picture",
   "format.bold",
+  "review.markup",
   "review.wordCount",
   ...FAKE_OBJECT_COMMANDS,
 ]);
@@ -79,12 +84,41 @@ const wordAround = (text: string, off: number): [number, number] => {
   return [a, b];
 };
 
+/** I posti di `what` nel testo, senza badare alle maiuscole. */
+const foundIn = (text: string, what: string): DocHit[] => {
+  const out: DocHit[] = [];
+  const low = text.toLowerCase();
+  const pos = (off: number): DocPos => ({ story: "body", path: [0], off });
+  for (let at = what ? low.indexOf(what.toLowerCase()) : -1; at >= 0; at = low.indexOf(what.toLowerCase(), at + what.length)) {
+    const selection = { anchor: pos(at), focus: pos(at + what.length) };
+    out.push({ start: selection.anchor, end: selection.focus, rects: rectsOf(selection) });
+  }
+  return out;
+};
+
+/** Il testo scelto, se è corto come lo vuole lo stato. */
+const chosenIn = (text: string, sel: DocSelection): string | null => {
+  const chosen = text.slice(Math.min(sel.anchor.off, sel.focus.off), Math.max(sel.anchor.off, sel.focus.off));
+  return chosen !== "" && chosen.length < 60 ? chosen : null;
+};
+
 const PAGE_COUNT = 2;
 /** La sola faccia del documento finto: i suoi «byte» non sono un carattere vero. */
 export const FAKE_FACE = 1;
 /** La sola immagine del documento finto: i suoi «byte» sono la firma di un PNG. */
 export const FAKE_IMAGE = "image1.png";
 const CHAR_WIDTH = 6;
+const FAKE_GEOMETRY = "00000000000000a4";
+/** Le misure di ogni pagina del documento finto: A4 coi margini di Word, senza intestazione né piè di pagina. */
+export const FAKE_PAGE: DocPageSize = {
+  widthPt: 595.3,
+  heightPt: 841.9,
+  section: 0,
+  margins: [72, 72, 72, 72],
+  body: [72, 769.9],
+  header: { story: null, y: [36, 50] },
+  footer: { story: null, y: [791.9, 805.9] },
+};
 /** I comandi che cambiano il testo dove sta la selezione. */
 const TYPING = new Set([
   "text.insert",
@@ -145,6 +179,8 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
   let dead = false;
   let trapped: string | null = null;
   let loadFailures = 0;
+  let size = FAKE_PAGE;
+  let geometry = FAKE_GEOMETRY;
   const delayMs = opts?.delayMs ?? 0;
   const life = openLifetime();
 
@@ -182,6 +218,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
     rects: rectsOf(doc.selection),
     also,
     revision: doc.revision,
+    geometry,
   });
 
   const handle = (req: DocWorkerRequest): DocWorkerResult | { error: DocWorkerError } => {
@@ -317,7 +354,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
         if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
-        return { type: "pageSize", widthPt: 595.3, heightPt: 841.9 };
+        return { type: "pageSize", ...size };
       }
       case "hit": {
         const doc = docOf(req.docId);
@@ -355,6 +392,8 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             changes: 0,
             change: false,
             selection: sel.anchor.off !== sel.focus.off,
+            selected: chosenIn(doc.text, sel),
+            blank: sel.anchor.off === sel.focus.off,
             disabled: req.ids.filter((id) => !KNOWN_COMMANDS.has(id) || (id === "edit.undo" && doc.revision === 0)),
             revision: doc.revision,
           },
@@ -382,6 +421,13 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             : [],
         );
         return { type: "proofRects", rects, revision: doc.revision };
+      }
+      case "find": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        const all = foundIn(doc.text, req.text);
+        const next = all.length === 0 ? null : Math.max(0, all.findIndex((hit) => hit.start.off >= (req.from?.off ?? 0)));
+        return { type: "find", hits: all, total: all.length, next, revision: doc.revision };
       }
       case "serialize": {
         const doc = docOf(req.docId);
@@ -449,6 +495,10 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
     },
     failLoad(count) {
       loadFailures = count;
+    },
+    measure(page, stamp) {
+      size = page;
+      geometry = stamp;
     },
   };
 }

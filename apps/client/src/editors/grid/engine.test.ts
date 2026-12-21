@@ -1336,10 +1336,10 @@ describe("GridEngine: l'anteprima di ciò che si scrive o si tira", () => {
     grid.hold(true);
     go(6, 1);
     typeInActiveCell(host, viewport, "=B2+1");
+    await settle(); // prima il motore prova se si legge
     expect(cell(6, 1)!.textContent).toBe("=B2+1");
     expect(cell(6, 1)!.classList.contains("pending")).toBe(true);
-    // Tenue non è «legge celle cambiate»: niente `stale`.
-    expect(cell(6, 1)!.classList.contains("stale")).toBe(false);
+    expect(cell(6, 1)!.classList.contains("stale")).toBe(false); // tenue non è «legge celle cambiate»
     grid.hold(false);
     grid.release();
     await rounds(8);

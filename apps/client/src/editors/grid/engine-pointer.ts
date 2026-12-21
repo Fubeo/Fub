@@ -29,6 +29,16 @@ export const pointerMethods = {
     // La cella aperta si conferma prima di scegliere altro, come in un foglio
     // di calcolo; il disegno che segue tiene la cella sotto il puntatore.
     if (this._editing?.owner === "cell") this._finishEditing(true, "input", false);
+    // Il pulsante del filtro non sceglie trascinando e non si trascina; col
+    // dito apre quando si alza, come ogni tocco.
+    const filter = this._filterButtonAt(event);
+    if (filter !== null && event.pointerType !== "touch") {
+      event.preventDefault();
+      this._touchLast = false;
+      this._grips = false;
+      this._pressFilterButton(filter);
+      return;
+    }
     const object = event.target instanceof Element ? event.target.closest<HTMLElement>(".grid-object") : null;
     if (object && this._objectPointerDown(event, object)) return;
     // Col dito trascinare scorre e basta: la griglia sceglie solo al tocco.
@@ -144,7 +154,7 @@ export const pointerMethods = {
     const cell = this._eventPosition(event);
     const hit = cell ?? this._hit(event.clientX, event.clientY, false);
     if (!hit) return;
-    const touch: TouchPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, hit, timer: null, long: false };
+    const touch: TouchPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, hit, filter: this._filterButtonAt(event), timer: null, long: false };
     touch.timer = setTimeout(() => this._longPress(touch), LONG_PRESS_MS);
     this._touch = touch;
   },
@@ -180,6 +190,11 @@ export const pointerMethods = {
     const touch = this._touch;
     if (!touch || event.pointerId !== touch.pointerId) return;
     this._cancelTouch();
+    if (commit && !touch.long && touch.filter !== null) {
+      this._grips = false;
+      this._pressFilterButton(touch.filter);
+      return;
+    }
     if (commit && !touch.long) this._tap(touch.hit);
     // Il tocco lungo ha scelto la sua cella: il pennello posa anche lì.
     if (commit) this._applyPaint();

@@ -42,6 +42,28 @@ export interface DocCaret {
   readonly width: number;
 }
 
+/** L'intestazione o il piè di pagina di una pagina. */
+export interface DocPageBand {
+  /** La parte che la pagina mostra, o `null` se non ne ha. */
+  readonly story: number | null;
+  /** Da dove a dove arriva, in punti dalla cima della pagina; senza, il posto di una riga. */
+  readonly y: readonly [number, number];
+}
+
+/** Le misure di una pagina, in punti. */
+export interface DocPageSize {
+  readonly widthPt: number;
+  readonly heightPt: number;
+  /** La sezione della pagina, da zero. */
+  readonly section: number;
+  /** I margini della sezione: sopra, destra, sotto, sinistra. */
+  readonly margins: readonly [number, number, number, number];
+  /** Da dove a dove va il testo: un'intestazione alta lo spinge giù. */
+  readonly body: readonly [number, number];
+  readonly header: DocPageBand;
+  readonly footer: DocPageBand;
+}
+
 /** Il paragrafo del cursore, per il vassoio. */
 export interface DocParaState {
   readonly align: "left" | "center" | "right" | "justify";
@@ -89,6 +111,10 @@ export interface DocCommandState {
   readonly change: boolean;
   /** La selezione non è vuota. */
   readonly selection: boolean;
+  /** Il testo scelto, se è un pezzo corto (meno di 60 caratteri) di un paragrafo solo e senza oggetti. */
+  readonly selected: string | null;
+  /** Nella selezione non c'è testo: niente, soli spazi, soli oggetti. */
+  readonly blank: boolean;
   /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */
   readonly disabled: readonly string[];
   readonly revision: number;
@@ -257,6 +283,8 @@ export type DocWorkerRequest =
       readonly also?: readonly DocPos[];
       /** Il comando sta nel passo di annullamento di quello prima. */
       readonly join?: boolean;
+      /** La pagina su cui il riquadro scrive nell'intestazione o nel piè di pagina: la stessa parte sta su molte. */
+      readonly page?: number;
     }
   | { readonly type: "objects"; readonly docId: number; readonly ask: DocObjectsAsk }
   /** Mette o cambia un disegno di Fub; risponde come `cmd`, col suo posto in `result.pos`. */
@@ -268,9 +296,9 @@ export type DocWorkerRequest =
     }
   | { readonly type: "display"; readonly docId: number; readonly page: number }
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
-  | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number }
+  | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number; /** Nell'intestazione o nel piè di pagina, invece che nel corpo. */ readonly header?: boolean }
   /** Il cursore della selezione di un riquadro, o di quella del documento con `null`. */
-  | { readonly type: "caret"; readonly docId: number; readonly selection: DocSelection | null }
+  | { readonly type: "caret"; readonly docId: number; readonly selection: DocSelection | null; /** Come in `cmd`. */ readonly page?: number }
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento). */
   | {
       readonly type: "state";
@@ -287,6 +315,8 @@ export type DocWorkerRequest =
       readonly page: number;
       readonly ranges: readonly DocProofRange[];
     }
+  /** Dove sta un testo, dal punto `from` (senza, dal primo). */
+  | { readonly type: "find"; readonly docId: number; readonly text: string; readonly from: DocPos | null }
   | { readonly type: "serialize"; readonly docId: number }
   | { readonly type: "fontsNeeded"; readonly docId: number }
   /** Rifà l'impaginazione dopo nuovi caratteri (`addFont`). */
@@ -315,11 +345,13 @@ export type DocWorkerResult =
       /** Gli altri oggetti che restano scelti. */
       readonly also: readonly DocPos[];
       readonly revision: number;
+      /** L'impronta delle misure delle pagine (`pageSize`): cambia con loro. */
+      readonly geometry: string;
     }
   /** Nello stesso ordine della domanda, `null` dove non c'è niente; per una pagina, il più in alto per primo. */
   | { readonly type: "objects"; readonly objects: readonly (DocObject | null)[]; readonly revision: number }
   | { readonly type: "display"; readonly page: number; readonly revision: number; readonly list: PageDisplay }
-  | { readonly type: "pageSize"; readonly widthPt: number; readonly heightPt: number }
+  | ({ readonly type: "pageSize" } & DocPageSize)
   | { readonly type: "hit"; readonly pos: DocPos | null }
   | {
       readonly type: "caret";
@@ -330,6 +362,7 @@ export type DocWorkerResult =
   | { readonly type: "state"; readonly state: DocCommandState }
   | { readonly type: "proofText"; readonly paras: readonly DocProofPara[]; readonly revision: number }
   | { readonly type: "proofRects"; readonly rects: readonly (readonly DocProofRect[])[]; readonly revision: number }
+  | ({ readonly type: "find" } & DocFound)
   | { readonly type: "serialize"; readonly bytes: Uint8Array; readonly elapsedMs: number }
   | { readonly type: "fontsNeeded"; readonly fonts: readonly DocFontNeed[] }
   | {
@@ -341,6 +374,24 @@ export type DocWorkerResult =
   | { readonly type: "face"; readonly bytes: Uint8Array }
   | { readonly type: "media"; readonly bytes: Uint8Array }
   | { readonly type: "close"; readonly closed: true };
+
+/** Un risultato della ricerca, coi suoi rettangoli in punti. */
+export interface DocHit {
+  readonly start: DocPos;
+  readonly end: DocPos;
+  readonly rects: readonly DocRect[];
+}
+
+/** Dove sta un testo nel documento (`fub_find`). */
+export interface DocFound {
+  /** In ordine di lettura; il ponte ne dà al più mille. */
+  readonly hits: readonly DocHit[];
+  /** Quanti sono in tutto: quelli che «Tutte» sostituisce. */
+  readonly total: number;
+  /** L'indice in `hits` del primo da dove si è chiesto; `null` senza risultati. */
+  readonly next: number | null;
+  readonly revision: number;
+}
 
 /** Una chiamata della finestra: `id` lega la risposta alla domanda. */
 export interface DocWorkerEnvelope {

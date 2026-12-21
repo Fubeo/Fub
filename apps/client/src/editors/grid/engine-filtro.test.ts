@@ -1,63 +1,115 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
-import { createFilterButtonsLayer } from "./engine-filtro";
-import { parseFilterRange } from "./filtro";
+// Il filtro della colonna nella griglia: i pulsanti nelle intestazioni del
+// rettangolo del filtro, il riquadro che si apre col clic o con Alt+freccia
+// giù, la richiesta del filtro e lo stato che si rilegge dopo le modifiche.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ColumnFilterRequest } from "./engine-filtro";
+import { settle, workbookHost, workbookMounted } from "./test-support";
 
-describe("editors/grid/engine-filtro (Piano 7 T48)", () => {
-  it("disegna i pulsanti solo sulle intestazioni visibili, scala con lo zoom e aggiorna data-on e aria-expanded", () => {
-    const layer = document.createElement("div");
-    document.body.append(layer);
-    const onActivate = vi.fn();
-    const ctrl = createFilterButtonsLayer();
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
-    const state = {
-      range: "A1:C10",
-      bounds: parseFilterRange("A1:C10"),
-      active: ["B"],
-      rows: { shown: 3, total: 9 },
-    };
+/// Il filtro su A1:C10 della prima pagina, con la colonna B filtrata.
+const FILTERED = { range: "A1:C10", active: ["B"], rows: { shown: 3, total: 9 } };
 
-    ctrl.render({
-      layer,
-      state,
-      zoom: 2,
-      openColumn: "B",
-      // Colonna C fuori vista (null): nessun pulsante disegnato
-      cellBox: (_row, col) => (col === 2 ? null : { left: col * 100, top: 20, width: 100, height: 40 }),
-      headerText: (_row, col) => (col === 1 ? "Citta" : ""),
-      onActivate,
-    });
+async function mounted(answer: unknown = FILTERED) {
+  const grid = workbookHost({ filter: () => answer });
+  const requests: ColumnFilterRequest[] = [];
+  const onFilter = vi.fn();
+  const mount = await workbookMounted(grid, "", undefined, { onColumnFilter: (request) => requests.push(request), onFilter });
+  await settle();
+  const button = (column: number) => mount.cell(0, column)?.querySelector<HTMLButtonElement>(":scope > .grid-filter-button") ?? null;
+  return { ...mount, grid, requests, onFilter, button };
+}
 
-    const btns = Array.from(layer.querySelectorAll<HTMLButtonElement>("button.grid-filter-button"));
-    expect(btns).toHaveLength(2);
+describe("il filtro della colonna", () => {
+  it("mette un pulsante in ogni intestazione del filtro, pieno sulla colonna filtrata", async () => {
+    const { engine, grid, button, onFilter, cell } = await mounted();
+    expect(grid.calls).toContain("filtro {}");
+    expect(onFilter).toHaveBeenCalled();
+    expect([0, 1, 2].map((column) => button(column) !== null)).toEqual([true, true, true]);
+    expect(button(3)).toBeNull();
+    // Fuori dalla prima riga del rettangolo nessun pulsante.
+    expect(cell(1, 1)?.querySelector(".grid-filter-button")).toBeNull();
+    expect(button(0)!.hasAttribute("data-on")).toBe(false);
+    expect(button(1)!.hasAttribute("data-on")).toBe(true);
+    expect(button(1)!.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(button(1)!.getAttribute("aria-expanded")).toBe("false");
+    expect(button(1)!.tabIndex).toBe(-1);
+    expect(button(1)!.getAttribute("aria-label")).toMatch(/B/);
+    // Misure del simulatore (`xlPaintFilter`): 14 px, 4 px dal bordo.
+    expect(button(1)!.style.width).toBe("14px");
+    expect(button(1)!.style.right).toBe("4px");
+    expect(engine.filtering()).toBe(true);
+    expect(engine.filteredRows()).toEqual({ shown: 3, total: 9 });
+    engine.destroy();
+  });
 
-    const btnA = ctrl.buttonFor("A")!;
-    const btnB = ctrl.buttonFor("B")!;
-    expect(ctrl.buttonFor("C")).toBeNull();
+  it("un clic sul pulsante sceglie l'intestazione e apre il riquadro; chiuso, lo stesso clic non lo riapre", async () => {
+    const { engine, button, requests } = await mounted();
+    button(1)!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    await settle();
+    expect(requests.map((request) => request.column)).toEqual(["B"]);
+    expect(engine.selectionRefs().active).toBe("B1");
+    expect(button(1)!.getAttribute("aria-expanded")).toBe("true");
 
-    expect(btnA.hasAttribute("data-on")).toBe(false);
-    expect(btnA.getAttribute("aria-expanded")).toBe("false");
-    expect(btnB.hasAttribute("data-on")).toBe(true);
-    expect(btnB.getAttribute("aria-expanded")).toBe("true");
-    expect(btnB.getAttribute("aria-label")).toContain("Citta");
-    // Zoom 2x: 14*2 = 28px
-    expect(Number.parseFloat(btnB.style.width)).toBe(28);
-    expect(Number.parseFloat(btnB.style.height)).toBe(28);
+    // La pressione fuori chiude il riquadro prima di arrivare alla griglia.
+    engine.columnFilterClosed("B");
+    button(1)!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    await settle();
+    expect(requests).toHaveLength(1);
+    expect(button(1)!.getAttribute("aria-expanded")).toBe("false");
 
-    btnB.click();
-    expect(onActivate).toHaveBeenCalledWith("B", btnB);
+    // Più tardi lo stesso pulsante lo riapre.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    button(1)!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    await settle();
+    expect(requests).toHaveLength(2);
+    engine.destroy();
+  });
 
-    // Filtro spento: tutti i pulsanti spariscono
-    ctrl.render({
-      layer,
-      state: { range: null, bounds: null, active: [], rows: null },
-      zoom: 1,
-      openColumn: null,
-      cellBox: () => null,
-      onActivate,
-    });
-    expect(layer.querySelectorAll("button.grid-filter-button")).toHaveLength(0);
+  it("Alt+freccia giù sull'intestazione apre il riquadro; fuori dal filtro no", async () => {
+    const { engine, viewport, go, requests } = await mounted();
+    go(1, 1);
+    viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+    expect(requests).toHaveLength(0);
+    go(0, 2);
+    viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+    await settle();
+    expect(requests.map((request) => request.column)).toEqual(["C"]);
+    // La voce del vassoio apre la colonna della cella attiva, se sta nel filtro.
+    go(4, 0);
+    expect(engine.openActiveFilter()).toBe(true);
+    go(20, 0);
+    expect(engine.openActiveFilter()).toBe(false);
+    expect(requests.map((request) => request.column)).toEqual(["C", "A"]);
+    engine.destroy();
+  });
 
-    layer.remove();
+  it("filtrare manda un data.filterBy e rilegge lo stato", async () => {
+    const { engine, grid } = await mounted();
+    const before = grid.calls.filter((call) => call.startsWith("filtro")).length;
+    engine.filterColumn("B", { values: ["Roma"], blanks: false });
+    await settle();
+    const sent = grid.given.find((request) => request.command.id === "data.filterBy");
+    expect(sent && JSON.parse(sent.command.params)).toEqual({ column: "B", values: ["Roma"], blanks: false });
+    expect(grid.calls.filter((call) => call.startsWith("filtro")).length).toBeGreaterThan(before);
+    engine.destroy();
+  });
+
+  it("senza filtro nessun pulsante; senza il riquadro (la scheda) lo stato non si legge", async () => {
+    const plain = await mounted({ range: null, active: [], rows: null });
+    expect(plain.button(0)).toBeNull();
+    expect(plain.engine.filtering()).toBe(false);
+    plain.engine.destroy();
+    document.body.replaceChildren();
+
+    const grid = workbookHost({ filter: () => FILTERED });
+    const { engine, cell } = await workbookMounted(grid);
+    await settle();
+    expect(grid.calls.some((call) => call.startsWith("filtro"))).toBe(false);
+    expect(cell(0, 1)?.querySelector(".grid-filter-button")).toBeNull();
+    engine.destroy();
   });
 });

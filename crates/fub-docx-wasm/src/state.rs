@@ -103,6 +103,45 @@ fn on_change(sel: &Selection, changes: &[(Pos, Pos)]) -> bool {
     })
 }
 
+/// Il testo scelto più lungo che lo stato dice: oltre, in un campo non serve.
+const MAX_SELECTED_CHARS: usize = 59;
+
+/// Il testo scelto, quando è un pezzo corto di un paragrafo solo e senza
+/// oggetti: la parola che «Trova» mette nel suo campo. Letto qui e non con
+/// `edit.copy`, che cambierebbe gli appunti del motore.
+fn selected(s: &Session) -> Option<String> {
+    let (a, b) = s.sel.ordered();
+    if a.story != b.story || a.path != b.path || a.off == b.off {
+        return None;
+    }
+    if b.off - a.off > MAX_SELECTED_CHARS * 4 {
+        return None;
+    }
+    let text = s.doc.copy_range(&a, &b).clipboard_text();
+    let plain = !text.is_empty()
+        && text.chars().count() <= MAX_SELECTED_CHARS
+        && !text.contains(|c: char| c == '\u{fffc}' || (c.is_control() && c != '\t'));
+    plain.then_some(text)
+}
+
+/// Nella selezione non c'è testo da formattare: niente, soli spazi, soli
+/// oggetti. Si ferma alla prima lettera.
+fn blank(s: &Session) -> bool {
+    let (a, b) = s.sel.ordered();
+    if a == b {
+        return true;
+    }
+    !s.doc.paths_between(&a, &b).iter().any(|path| {
+        s.doc.para(a.story, path).is_some_and(|p| {
+            let from = if *path == a.path { a.off } else { 0 };
+            let to = if *path == b.path { b.off } else { p.len() };
+            p.text
+                .get(from..to)
+                .is_some_and(|t| t.contains(|c: char| c != '\u{fffc}' && !c.is_whitespace()))
+        })
+    })
+}
+
 /// Annulla e Ripeti non hanno una regola `enabled` nel motore: si spengono
 /// qui quando la cronologia non ha un passo da fare.
 fn history_off(s: &Session, id: &str) -> bool {
@@ -114,8 +153,8 @@ fn history_off(s: &Session, id: &str) -> bool {
 }
 
 /// Lo stato per il vassoio: `{"format", "para", "undo", "redo", "track",
-/// "table", "page", "changes", "change", "selection", "disabled"}`. `ids` sono
-/// le voci da provare: un id fuori dall'elenco del ponte risulta spento.
+/// "table", "page", "changes", "change", "selection", "selected", "blank",
+/// "disabled"}`. `ids` sono le voci da provare: un id fuori dall'elenco del ponte risulta spento.
 /// `changes` sono le revisioni del corpo ([`changes`]), che il documento
 /// aperto tiene da parte finché non cambia.
 pub(crate) fn of(s: &Session, ids: &[String], changes: &[(Pos, Pos)]) -> Value {
@@ -135,6 +174,8 @@ pub(crate) fn of(s: &Session, ids: &[String], changes: &[(Pos, Pos)]) -> Value {
         "changes": changes.len(),
         "change": on_change(&s.sel, changes),
         "selection": s.sel.anchor != s.sel.focus,
+        "selected": selected(s),
+        "blank": blank(s),
         "disabled": disabled,
     })
 }

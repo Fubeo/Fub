@@ -120,8 +120,14 @@ fn a_long_queue_is_one_job_whose_total_grows_with_the_batches() {
     let b = bench();
     let ws = b.host.debug_workspace(None).expect("workspace");
     let mut sync = ExternalSync::new(ws);
-    sync.batch(&written(&b.root, 0, 250));
-    sync.batch(&written(&b.root, 250, 50));
+    // I file si scrivono tutti prima dei lotti: su un disco lento (il runner
+    // Windows) scrivere i 50 del secondo durava più di `QUIET`, il job del
+    // primo si chiudeva e il secondo, sotto `VISIBLE_FROM`, non ne apriva
+    // un altro. Due lotti di una fila arrivano uno dietro l'altro.
+    let first = written(&b.root, 0, 250);
+    let second = written(&b.root, 250, 50);
+    sync.batch(&first);
+    sync.batch(&second);
     drop(sync);
     b.seen
         .wait_for("job_done", |e| matches!(e, Event::JobDone { .. }));

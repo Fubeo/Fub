@@ -12,7 +12,7 @@
 //
 // Le sezioni che qui mancano (Disegna, Oggetto), le voci di Inserisci che
 // vogliono un riquadro (tabella, immagine, disegno, forme, casella, equazione,
-// link), la testata e il piè di pagina di Layout e il pulsante «Trova» arrivano
+// link), la testata e il piè di pagina di Layout arrivano
 // con le loro parti: la riga del vassoio in `docs/TODO.md`.
 import type { DocCommandState } from "../engine/protocol";
 import {
@@ -62,6 +62,8 @@ export interface BarDeps {
   /** «Registra» è cambiato: chi monta lo dice con un avviso. */
   tracked(on: boolean): void;
   comment(): void;
+  /** La riga «Trova». */
+  find(): void;
   /** Il riquadro dello zoom, sotto il pulsante. */
   zoom(anchor: HTMLElement): void;
   /** Il fuoco torna al documento quando un riquadro si chiude. */
@@ -186,6 +188,8 @@ export function styleLabel(name: string): string {
     "List Paragraph": "style.ListParagraph",
     "No Spacing": "style.NoSpacing",
     Caption: "style.Caption",
+    Header: "style.Header",
+    Footer: "style.Footer",
   };
   const key = known[name];
   return key ? t(key) : name;
@@ -196,9 +200,33 @@ const comma = (n: number): string => String(n).replace(".", ",");
 
 const fmt = (s: BarState): Readonly<Record<string, unknown>> => s.cmd?.format ?? {};
 
-/** Le voci: lo spec della barra del kit, con le due regole di spegnimento in fondo. */
-export function docBarSpec(deps: BarDeps): OfficeBarSpec<BarState> {
+/** I due colori ricordati e il modo di darli: gli stessi per il vassoio e la mini-barra. */
+export interface TextColors {
+  readonly memo: { readonly ink: string; readonly hl: string };
+  /** Dà un colore al testo (`#rrggbb`) e lo ricorda; vuoto è «Automatico». */
+  ink(hex: string): void;
+  /** Dà un evidenziatore, col nome del motore, e lo ricorda; `none` lo toglie. */
+  highlight(name: string): void;
+}
+
+export function textColors(send: BarDeps["send"]): TextColors {
   const memo = { ink: "#d93a2b", hl: "yellow" };
+  return {
+    memo,
+    ink(hex) {
+      if (hex) memo.ink = hex;
+      send("format.color", { color: hex ? hex.replace("#", "").toUpperCase() : "auto" });
+    },
+    highlight(name) {
+      if (name !== "none") memo.hl = name;
+      send("format.highlight", { color: name });
+    },
+  };
+}
+
+/** Le voci: lo spec della barra del kit, con le due regole di spegnimento in fondo. */
+export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<BarState> {
+  const { memo, ink, highlight } = colors;
   const back = (): void => deps.back();
   const list = (anchor: HTMLElement, items: readonly OfficeListEntry[], o: { label: string; w?: number }): void => {
     officeList(anchor, items, { back, ...o });
@@ -228,14 +256,6 @@ export function docBarSpec(deps: BarDeps): OfficeBarSpec<BarState> {
     off: (s) => engineOff(s, "para.align"),
     run: () => send("para.align", { value }),
   });
-  const ink = (hex: string): void => {
-    if (hex) memo.ink = hex;
-    send("format.color", { color: hex ? hex.replace("#", "").toUpperCase() : "auto" });
-  };
-  const highlight = (name: string): void => {
-    if (name !== "none") memo.hl = name;
-    send("format.highlight", { color: name });
-  };
 
   const openStyles = (anchor: HTMLElement): void => {
     const style = fmt(state())["style"];
@@ -529,9 +549,11 @@ export function docBarSpec(deps: BarDeps): OfficeBarSpec<BarState> {
     },
   ];
 
-  // Lo zoom non cambia il documento: si usa anche in sola lettura e mentre il
-  // motore apre il file; spento solo dove non c'è una carta da ingrandire.
+  // Cercare e lo zoom non cambiano il documento: si usano anche in sola lettura e mentre il
+  // motore apre il file; spenti solo dove non c'è una carta da ingrandire o
+  // dove cercare.
   const right: Item[] = [
+    { id: "find", name: t("find"), key: readBinding("Mod-f"), icon: "search", run: () => deps.find() },
     {
       id: "zoom",
       name: t("zoom"),

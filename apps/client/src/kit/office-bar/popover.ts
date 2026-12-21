@@ -33,8 +33,9 @@ export interface OfficePopOptions {
   readonly keys?: boolean;
   /// Dopo Esc: torna a chi aveva aperto (un modulo aperto da un elenco).
   readonly back?: () => void;
-  /// Alla chiusura, in qualunque modo.
-  readonly done?: () => void;
+  /// Alla chiusura, in qualunque modo; `hadFocus` dice se il fuoco era
+  /// ancora nel riquadro, cioè se si è perso con lui e non è andato altrove.
+  readonly done?: (hadFocus: boolean) => void;
   /// Dove nasce; di serie `#app`, poi il `body`.
   readonly host?: HTMLElement;
   /// La vita di chi lo apre: quando finisce, il riquadro si chiude.
@@ -44,7 +45,7 @@ export interface OfficePopOptions {
 interface Open {
   readonly el: HTMLElement;
   readonly anchor: HTMLElement | null;
-  readonly done?: () => void;
+  readonly done?: (hadFocus: boolean) => void;
   /// I suoi ascoltatori, e il legame con la vita di chi l'ha aperto.
   readonly own: Lifetime;
 }
@@ -77,8 +78,9 @@ export function officePopOff(refocus = false): void {
   // d'ingresso si ferma, anche quando l'uscita non c'è (moto ridotto,
   // riquadro già staccato).
   halt(el);
+  const hadFocus = el.contains(el.ownerDocument.activeElement);
   el.remove();
-  o.done?.();
+  o.done?.(hadFocus);
 }
 
 /// Chiude il riquadro aperto se è nato da un comando dentro `root`, o vive

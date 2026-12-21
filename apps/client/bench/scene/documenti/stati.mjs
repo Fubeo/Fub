@@ -53,4 +53,15 @@ export const SCENE = [
       await page.waitForSelector(".dx-kept-pop .dx-kept li");
     },
   },
+  {
+    id: "documenti-testa",
+    title: "Documenti: un doppio clic in cima alla pagina porta nell'intestazione, e il testo si sbiadisce",
+    query: "documento=lettera&documenti=wordcraft",
+    prepare: async (page) => {
+      await openWordDocument(page);
+      const paper = await page.locator(".pane.focus .dx-paper").first().boundingBox();
+      await page.mouse.dblclick(paper.x + paper.width / 2, paper.y + (paper.width * 43) / 595);
+      await page.waitForSelector('.pane.focus .dx-hf[data-k="hdr"][data-on]');
+    },
+  },
 ];

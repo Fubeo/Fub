@@ -296,13 +296,30 @@ for (const c of commits) {
 """
 
 
+def memoria_corsia(xs):
+    """Il picco di memoria dei lavori di una corsia, dove cl.sh lo misura (le
+    corsie con un tetto): mediana e massimo, per tarare i tetti."""
+    mb = [x["memoria"] for x in xs if isinstance(x.get("memoria"), int)]
+    if not mb:
+        return ""
+    return f" Memoria: mediana {mediana(mb) / 1024:.1f} GB, al più {max(mb) / 1024:.1f} GB."
+
+
+def sul_cluster(comando, ingresso=None):
+    """Un comando di shell sul cluster, o qui nel local mode (comune.sh)."""
+    if CLUSTER == "local":
+        argv = ["bash", "-lc", comando]
+    else:
+        argv = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", CLUSTER, comando]
+    return subprocess.run(argv, input=ingresso, capture_output=True, text=True, timeout=90)
+
+
 def raccogli_prestazioni(cur):
     """I tempi di main nell'app vera (S1 digitazione, S2 cambio di nota, S6
     avvio) che aggiorna-pc.sh misura a ogni main nuovo sul cluster."""
     if not CLUSTER:
         return "main: nessun cluster"
-    r = subprocess.run(["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", CLUSTER, "bash -lc 'node -'"],
-                       input=NODE_MAIN, capture_output=True, text=True, timeout=90)
+    r = sul_cluster("bash -lc 'node -'", NODE_MAIN)
     visti = {x["commit"] for x in leggi("main")}
     nuovi = 0
     for riga in r.stdout.splitlines():
@@ -322,9 +339,7 @@ def raccogli_notte(cur):
     simulatore. Una riga per notte, tenuta una volta sola."""
     if not CLUSTER:
         return "notte: nessun cluster"
-    r = subprocess.run(["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", CLUSTER,
-                        'for f in ~/fub-cluster/notte/*/numeri.json; do [ -f "$f" ] && cat "$f" && echo; done'],
-                       capture_output=True, text=True, timeout=90)
+    r = sul_cluster('for f in ~/fub-cluster/notte/*/numeri.json; do [ -f "$f" ] && cat "$f" && echo; done')
     visti = {(x["commit"], x["t"]) for x in leggi("notte")}
     nuove = 0
     for riga in r.stdout.splitlines():
@@ -611,6 +626,13 @@ def consigli(q, giorni):
         if lunghi:
             c.append(f"Cluster, corsia {corsia}: {len(lunghi)} lavori oltre la mezz'ora "
                      f"({', '.join(x['nome'] for x in lunghi[:4])}{', …' if len(lunghi) > 4 else ''}): mandali con --lungo.")
+    # I tetti di memoria delle corsie (cl.sh, FUB_LIMITI_*): un lavoro chiuso
+    # per la memoria va ristretto, o il tetto rialzato.
+    oom = [x for x in q["cluster"] if x.get("oom", 0) > 0]
+    if oom:
+        c.append(f"Cluster: {len(oom)} lavori con processi chiusi per il tetto di memoria della corsia "
+                 f"({', '.join(x['nome'] for x in oom[:4])}{', …' if len(oom) > 4 else ''}): meno processi in parallelo, "
+                 "o un tetto più alto in fub-strumenti-local.conf.")
     fermati = [x for x in q["cluster"] if x["rc"] == 124]
     if fermati:
         c.append(f"Cluster: {len(fermati)} lavori fermati dal tempo massimo della corsia "
@@ -1092,7 +1114,8 @@ def rapporto(giorni):
         lav = sum(x["lavoro"] for x in xs)
         r.append(f"- Corsia {corsia}: {len(xs)} lavori, {ore(lav)} di lavoro ({lav / (giorni * 86400):.0%} del tempo), "
                  f"{ore(sum(x['attesa'] for x in xs))} in fila; attesa mediana {minuti(mediana([x['attesa'] for x in xs]))}, "
-                 f"lavoro mediano {minuti(mediana([x['lavoro'] for x in xs]))}; rossi {sum(x['rc'] != 0 for x in xs)}.")
+                 f"lavoro mediano {minuti(mediana([x['lavoro'] for x in xs]))}; rossi {sum(x['rc'] != 0 for x in xs)}."
+                 + memoria_corsia(xs))
     per = defaultdict(list)
     for x in q["cluster"]:
         per[classe(x["nome"])].append(x)

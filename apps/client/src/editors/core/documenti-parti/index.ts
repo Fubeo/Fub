@@ -2,6 +2,7 @@
 // nuovo aggiunge il suo file e le sue due righe. Due rami che le aggiungono insieme si uniscono da soli
 // (`merge=union` in `.gitattributes`).
 import { bar } from "./bar";
+import { find } from "./find";
 import { input } from "./input";
 import { objects } from "./objects";
 import { proof } from "./proof";
@@ -13,6 +14,7 @@ import { views } from "./views";
 export const PARTS: readonly DocumentiPart[] = [
   input,
   bar,
+  find,
   side,
   objects,
   proof,

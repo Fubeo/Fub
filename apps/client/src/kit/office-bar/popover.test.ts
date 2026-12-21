@@ -46,6 +46,21 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     expect(document.querySelectorAll(".of-pop")).toHaveLength(1);
   });
 
+  it("done dice se il fuoco era ancora nel riquadro o è andato altrove", () => {
+    const a = anchor();
+    const done = vi.fn();
+    officePop(a, (el) => el.append(document.createElement("input")), { done });
+    expect((document.activeElement as HTMLElement).tagName).toBe("INPUT");
+    officePopOff();
+    expect(done).toHaveBeenLastCalledWith(true);
+    // Il fuoco portato fuori (qui sul comando) prima della chiusura: il
+    // riquadro non lo aveva più.
+    officePop(a, (el) => el.append(document.createElement("input")), { done });
+    a.focus();
+    officePopOff();
+    expect(done).toHaveBeenLastCalledWith(false);
+  });
+
   it("Esc chiude anche col fuoco sul comando, e col fuoco lasciato fuori", () => {
     const a = anchor();
     officePop(a, (el) => el.append(document.createElement("input")));

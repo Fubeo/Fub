@@ -38,6 +38,18 @@ const glyphs = (over: Partial<DisplayGlyphs> = {}): DisplayGlyphs => ({
 });
 
 describe("il pittore delle pagine (T19)", () => {
+  it("l'intestazione è sbiadita mentre si scrive il testo, e il testo mentre si scrive lei", () => {
+    const page: PageDisplay = { w: 595, h: 842, skip: 0, hf: 1, d: [{ k: "f", r: [1, 1, 5, 5], c: "#000000", a: 1 }, { k: "f", r: [2, 2, 5, 5], c: "#000000", a: 0.5 }] };
+    const seen = (writing?: "body" | "header") => {
+      const alphas: number[] = [];
+      const ctx = { save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, setTransform() {}, fillRect(this: { globalAlpha: number }) { alphas.push(this.globalAlpha); }, globalAlpha: 1 } as unknown as CanvasRenderingContext2D;
+      paintPage(ctx, page, { ...env(), ...(writing ? { writing } : {}) });
+      return alphas.slice(-2);
+    };
+    expect(seen()).toEqual([0.55, 0.5]);
+    expect(seen("header")).toEqual([1, 0.21]);
+  });
+
   it("ogni voce della lista va nella sua chiamata, nell'ordine della lista", () => {
     const page: PageDisplay = {
       w: 595,

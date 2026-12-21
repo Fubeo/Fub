@@ -18,11 +18,14 @@ const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments",
 /// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`) e le celle della sua
 /// riga Trova (`vassoio/trova.ts`).
 const TRAY_ANSWER = WORKBOOK === "1" && params.get("foglio") === "vassoio";
+const EVALUATE = "formulas.evaluate";
 const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions", "edit.find"]);
 
 /// Poche funzioni scritte a mano, come le dà `formulas.functions`.
 const FUNCTIONS = [
   { name: "SUM", category: "MathTrig", signature: "SUM(number1, [number2], ...)", description: "Adds its arguments" },
+  { name: "SUMIF", category: "MathTrig", signature: "SUMIF(range, criteria, [sum_range])", description: "Adds the cells specified by a given criteria" },
+  { name: "SUBSTITUTE", category: "Text", signature: "SUBSTITUTE(text, old_text, new_text, [instance_num])", description: "Substitutes new text for old text in a text string" },
   { name: "ROUND", category: "MathTrig", signature: "ROUND(number, num_digits)", description: "Rounds a number to a specified number of digits" },
   { name: "AVERAGE", category: "Statistical", signature: "AVERAGE(number1, [number2], ...)", description: "Returns the average of its arguments" },
   { name: "COUNT", category: "Statistical", signature: "COUNT(value1, [value2], ...)", description: "Counts how many numbers are in the list of arguments" },
@@ -124,11 +127,53 @@ function cellSide(command: GridCommandRequest["command"]): unknown {
   };
 }
 
+const FILTER_STATE = "fub.filterState";
+const LETTERS = "ABCDEF";
+
+/// `fub.filterState`: col vassoio (`?foglio=vassoio`, la scena
+/// `foglio-filtro`) un filtro su A1:F6 con la colonna B filtrata e due suoi
+/// valori nascosti; senza, nessun filtro.
+function filterState(command: GridCommandRequest["command"]): unknown {
+  if (!TRAY_ANSWER) return { range: null, active: [], rows: null };
+  const base = { range: "A1:F6", active: ["B"], rows: { shown: 3, total: 5 } };
+  const { column } = JSON.parse(command.params || "{}") as { column?: string };
+  const index = column ? LETTERS.indexOf(column) : -1;
+  if (index < 0) return base;
+  const counts = new Map<string, number>();
+  let blanks = 0;
+  let numeric = true;
+  for (let row = 1; row <= 5; row += 1) {
+    const cell = at(row, index);
+    if (!cell || cell.display === "") {
+      blanks += 1;
+      continue;
+    }
+    if (cell.value.kind !== "number") numeric = false;
+    counts.set(cell.display, (counts.get(cell.display) ?? 0) + 1);
+  }
+  const hidden = column === "B" ? new Set([...counts.keys()].slice(-2)) : new Set<string>();
+  return {
+    ...base,
+    column: {
+      header: at(0, index)?.display ?? "",
+      numeric: numeric && counts.size > 0,
+      values: [...counts].map(([text, count]) => ({ text, shown: !hidden.has(text), count })),
+      ...(blanks > 0 ? { blanks: { shown: true, count: blanks } } : {}),
+    },
+  };
+}
+
 function answer(request: GridCommandRequest): unknown {
   switch (request.command.id) {
     case "formulas.functions": {
       const category = (JSON.parse(request.command.params || "{}") as { category?: string }).category;
       return category ? FUNCTIONS.filter((each) => each.category === category) : FUNCTIONS;
+    }
+    case EVALUATE: {
+      const { formula } = JSON.parse(request.command.params) as { formula: string };
+      // Come il motore: un operatore senza il suo termine non si legge.
+      if (/[-+*/^&=]$/.test(formula)) throw { kind: "bad_args", message: "Formula parse error" };
+      return { text: "0" };
     }
     case "edit.find": {
       const { what = "" } = JSON.parse(request.command.params || "{}") as { what?: string };
@@ -144,6 +189,8 @@ function answer(request: GridCommandRequest): unknown {
       return cellSide(request.command);
     case "fub.comments":
       return { comments: [COMMENT] };
+    case FILTER_STATE:
+      return filterState(request.command);
     default:
       return {
         sheets: BENCH_SESSION.sheets.map((s) => s.name),
@@ -165,6 +212,14 @@ export function withSideReads(
 ): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
   return async (surface, instance, request) => {
     if (TRAY_ANSWER && TRAY_READS.has(request.command.id)) return reply(request);
+    // La prova di una formula si serve sempre, come fa il motore: la griglia
+    // la chiede prima di confermare ogni formula, e il finto la rifiuterebbe
+    // come una formula che non si legge.
+    if (request.command.id === EVALUATE) return reply(request);
+    // Lo stato del filtro si serve sempre: chiesto all'apertura di ogni
+    // cartella, non deve prendere l'esito che la scena tiene per il suo
+    // comando.
+    if (request.command.id === FILTER_STATE) return reply(request);
     const tabs = WORKBOOK === "1" && request.command.id === SHEET_TABS;
     if (!tabs && !SIDE_READS.has(request.command.id)) return behind(surface, instance, request);
     // Fuori da `?riquadri=si` le letture dei riquadri non prendono un esito

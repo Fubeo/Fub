@@ -508,7 +508,8 @@ export const paintMethods = {
     const workbookCell = this._workbookCell(position);
     const bytes = workbookCell?.bytes;
     const style = workbookCell?.style;
-    const reach = !merge && bytes && spills(style, bytes) ? this._spillReach(position, horizontalOf(style, bytes.value)) : 0;
+    const filter = this._filterButton(position);
+    const reach = !merge && !filter && bytes && spills(style, bytes) ? this._spillReach(position, horizontalOf(style, bytes.value)) : 0;
     // Un'unione prende i bordi di destra e di sotto dalle celle che stanno lì.
     const edges = merge
       ? `${this._refId(this._workbookCell({ row, column: lastColumn })?.style)}:${this._refId(this._workbookCell({ row: lastRow, column })?.style)}`
@@ -527,10 +528,18 @@ export const paintMethods = {
       this._refId(style),
       edges,
       reach,
+      filter,
       this._refId(this._paper),
       this._cellEpoch,
+      this._barDraft(position) ?? "",
     ].join("|");
     return { place, signature };
+  },
+
+  /// La bozza che si scrive nella barra, per la sua cella; `null` per le altre.
+  _barDraft(this: GridEngine, position: GridPosition): string | null {
+    const editing = this._editing;
+    return editing?.owner === "formula" && samePosition(editing.position, position) ? editing.draft : null;
   },
 
   /// Il numero di `value` per le firme delle celle: lo stesso oggetto dà lo
@@ -770,7 +779,8 @@ export const paintMethods = {
     }
     const text = document.createElement("span");
     text.className = "grid-cell-text";
-    text.textContent = workbookCell?.cell.input ?? "";
+    // Mentre si scrive nella barra la cella mostra la bozza.
+    text.textContent = this._barDraft(position) ?? workbookCell?.cell.input ?? "";
     paintCell(element, text, style, bytes, this._gridFont(), this._paper);
     if (bytes?.data_bar) {
       const bar = document.createElement("div");
@@ -823,7 +833,9 @@ export const paintMethods = {
     // prima che ha un valore.
     if (style?.shrink) element.dataset.shrink = "true";
     let measure = Boolean(style?.shrink) || bytes?.value.kind === "number";
-    if (!merge && bytes && spills(style, bytes)) {
+    const filter = this._filterButton(position);
+    if (filter) this._appendFilterButton(element, position, filter, workbookCell?.cell.input ?? "");
+    if (!merge && !filter && bytes && spills(style, bytes)) {
       const reach = this._spillReach(position, horizontalOf(style, bytes.value));
       if (reach > 0) {
         const align = horizontalOf(style, bytes.value);

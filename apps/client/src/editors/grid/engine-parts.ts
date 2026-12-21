@@ -13,6 +13,7 @@ import { type GridCoordinate, type GridPosition, type GridSheet } from "./model"
 import { type GridCellPatch } from "./operation";
 import { parseRangeA1, type GridRange } from "./merges";
 import { type Zone } from "./marks";
+import type { FilterPress } from "./engine-filtro";
 
 
 /// Oltre queste celle un intervallo non viaggia nel contesto: rifarne il
@@ -151,6 +152,8 @@ export const QUERIES: ReadonlySet<string> = new Set([
   "fub.comments",
   "fub.bookFacts",
   "fub.sheetTabs",
+  // Il filtro del foglio, e i valori di una sua colonna (`engine-filtro.ts`).
+  "fub.filterState",
 ]);
 
 /// I comandi di `QUERIES` che leggono soltanto senza parametri.
@@ -166,6 +169,18 @@ export const READ_WITHOUT_PARAMS: ReadonlySet<string> = new Set([
 /// Le letture composte che il piede del foglio fa da sé (`piede.ts`).
 export const CELL_SIDE = "fub.cellSide";
 export const SHEET_TABS = "fub.sheetTabs";
+/// Lo stato del filtro automatico del foglio (`engine-filtro.ts`).
+export const FILTER_STATE = "fub.filterState";
+
+/// La risposta di una lettura composta, o `null` se non è arrivata intera.
+export function parseJson(text: string | null): unknown {
+  if (text === null) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
 
 export const UNDO = "edit.undo";
 export const REDO = "edit.redo";
@@ -398,6 +413,8 @@ export interface TouchPress {
   readonly x: number;
   readonly y: number;
   readonly hit: { readonly row: number | null; readonly column: number | null };
+  /// La colonna del pulsante del filtro sotto il dito, se c'è.
+  readonly filter: FilterPress | null;
   timer: ReturnType<typeof setTimeout> | null;
   long: boolean;
 }

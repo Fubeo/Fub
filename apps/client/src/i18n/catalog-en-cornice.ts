@@ -667,6 +667,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.external.writing": "The file changed outside Fub while you were writing: the rest of the sheet is up to date.",
 "grid.external.undo": "The file changed outside Fub: the undo history was cleared, and an undo does not bring back the earlier data.",
 "grid.mode.ready": "Ready",
+"grid.mode.filtered": "{state} · {shown} of {total} rows",
 "grid.mode.insert": "Enter",
 "grid.mode.edit": "Edit",
 "grid.mode.point": "Point",

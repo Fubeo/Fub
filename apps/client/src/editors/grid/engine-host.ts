@@ -19,6 +19,7 @@ import type {
 import type { EditorChangeOrigin, TextOperation } from "../core/text-operation";
 import type { Theme } from "../../theme/theme";
 import type { PdfEngineLoader } from "../media/pdf-engine";
+import type { ColumnFilterRequest } from "./engine-filtro";
 import type { GridPosition } from "./model";
 import type { GridRefusal } from "./refusals";
 
@@ -142,6 +143,10 @@ export interface GridEngineOptions {
   readonly onPaint?: (on: boolean) => void;
   /// Un comando chiede una finestra di dialogo alla shell.
   readonly onDialog?: (dialog: GridDialog) => void;
+  /// «Inserisci funzione» dalla barra della formula o con Maiusc F3: chi
+  /// ospita apre il suo elenco sotto `anchor` senza chiudere la cella che si
+  /// scrive. Falso se non ne ha uno: si apre la finestra.
+  readonly onInsertFunction?: (anchor: HTMLElement) => boolean;
   /// Vero se l'accordo è anche di un comando dell'app: in sola lettura la
   /// griglia non lo ferma per dire che il foglio non si cambia.
   readonly shellOwns?: (event: KeyboardEvent) => boolean;
@@ -149,6 +154,12 @@ export interface GridEngineOptions {
   readonly onView?: () => void;
   /// Il modo della cella è cambiato (`GridEngine.editMode`).
   readonly onEditMode?: () => void;
+  /// Il pulsante del filtro di una colonna chiede il suo riquadro
+  /// (`engine-filtro.ts`). Senza, la griglia non mostra i pulsanti e non
+  /// legge lo stato del filtro.
+  readonly onColumnFilter?: (request: ColumnFilterRequest) => void;
+  /// Lo stato del filtro è cambiato (`GridEngine.filteredRows`).
+  readonly onFilter?: () => void;
   readonly grid?: GridHost;
   readonly theme?: Theme;
   /// Il lettore dei PDF della shell: l'anteprima di stampa ci disegna le

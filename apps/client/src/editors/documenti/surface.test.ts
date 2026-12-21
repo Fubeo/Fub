@@ -5,7 +5,7 @@ import { PackageSessions, type PackageSessionPort } from "../../state/document-s
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
 import type { DocDrawing } from "./engine/protocol";
-import { createFakeDocWorker, type FakeDocWorker } from "./engine/fake-worker";
+import { createFakeDocWorker, FAKE_PAGE, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry } from "./fonts/faces";
 import type { FontFaceLike } from "./fonts/faces";
@@ -145,6 +145,29 @@ describe("la superficie del documento nuovo (T21)", () => {
     expect(root.dataset.mode).toBe("lettura");
     expect(() => surface.setMode?.("inventato")).toThrow();
     surface.destroy();
+  });
+
+  it("in Lettura i segni di revisione spariscono, quando nessun riquadro del documento ci scrive", async () => {
+    const h = host();
+    const cmd = vi.spyOn(DocEngine.prototype, "cmd");
+    const one = mount({}, undefined, h, "pane:1");
+    one.surface.setMode?.(RICH_READING_MODE);
+    await opened(one.root);
+    const asked = () => cmd.mock.calls.flatMap(([, id, params]) =>
+      id === "review.markup" ? [(params as { readonly value: string }).value] : []);
+    // Aperto già in Lettura: senza segni dalla prima pagina.
+    expect(asked()).toEqual(["noMarkup"]);
+    // Un altro riquadro lo apre in Pagina: lì si scrive, i segni tornano.
+    const two = mount({}, undefined, h, "pane:2");
+    await opened(two.root);
+    await vi.waitFor(() => expect(asked()).toEqual(["noMarkup", "allMarkup"]));
+    // Chiuso quello in cui si scrive, resta chi legge: spariscono di nuovo.
+    two.surface.destroy();
+    await vi.waitFor(() => expect(asked()).toEqual(["noMarkup", "allMarkup", "noMarkup"]));
+    // Chiuso anche l'ultimo non c'è più niente da chiedere.
+    one.surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked()).toHaveLength(3);
   });
 
   it("il documento che non si apre lo dice, senza restare in attesa", async () => {
@@ -300,6 +323,35 @@ describe("chiudere con una modifica in volo (T26)", () => {
     await closedOnce(h);
     expect(h.port.writePackage).toHaveBeenCalledOnce();
     expect(h.file.text).toContain("\ufffc");
+  });
+
+  it("le pagine si rimisurano quando un comando ne cambia le misure, e non a ogni lettera", async () => {
+    const h = host();
+    let ctx: DxPartContext | null = null;
+    const { root, surface } = mount({ parts: [{ name: "prova", mount: (c) => ((ctx = c), () => {}) }] }, "", h);
+    await opened(root);
+    const asked: string[] = [];
+    const worker = h.workers[0]!;
+    const post = worker.post.bind(worker);
+    vi.spyOn(worker, "post").mockImplementation((envelope) => {
+      asked.push((envelope as { request: { type: string } }).request.type);
+      post(envelope);
+    });
+    const measured = (): number => asked.filter((type) => type === "pageSize").length;
+    expect(ctx!.pane.view().pages).toEqual([FAKE_PAGE, FAKE_PAGE]);
+    expect(root.querySelector<HTMLElement>(".dx-paper")!.style.getPropertyValue("--ml")).toBe("72");
+
+    await ctx!.doc.cmd("text.insert", { text: "a" });
+    await vi.waitFor(() => expect(measured()).toBe(2));
+    await ctx!.doc.cmd("text.insert", { text: "b" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(measured()).toBe(2);
+    const page = { ...FAKE_PAGE, margins: [36, 36, 36, 36] as const };
+    worker.measure(page, "altra");
+    await ctx!.doc.cmd("text.insert", { text: "c" });
+    await vi.waitFor(() => expect(root.querySelector<HTMLElement>(".dx-paper")!.style.getPropertyValue("--ml")).toBe("36"));
+    expect(ctx!.pane.view().pages).toEqual([page, page]);
+    surface.destroy();
   });
 
   it("un comando che non riesce non lascia il documento aperto", async () => {
