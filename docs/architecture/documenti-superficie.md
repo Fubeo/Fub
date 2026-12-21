@@ -80,6 +80,20 @@ quello di prima.
   colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
   «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
   anche se il vassoio ha già tutto, come nel simulatore.
+- **Gli stili** (`bar/style-form.ts`): l'elenco del campo «Stile» mostra gli
+  stili di paragrafo della galleria (`w:qFormat`) ognuno nel suo aspetto
+  (carattere, misura, grassetto, corsivo, maiuscolo e colore, schiarito sulla
+  carta scura), che il worker dà già risolto lungo la catena «basato su»
+  (`look` e `next` di `styles.list`, `crates/fub-docx-wasm/src/styles.rs`).
+  In fondo «Modifica lo stile…» (quello del cursore) e «Nuovo stile dal testo
+  scelto…» aprono il modulo: nome, carattere, misura, aspetto, colore, spazio
+  prima e dopo, interlinea, stile successivo, con l'anteprima in testa.
+  Salvare dà `styles.modify` (lo stile cambia in tutto il documento) o
+  `styles.create` più `styles.modify` unito allo stesso passo, così un solo
+  Annulla toglie lo stile nuovo; poi un avviso con «Annulla». Un nome già
+  preso prende un numero («Stile nuovo 2»); il nome di uno stile di serie si
+  manda al motore solo se la persona lo cambia, perché Word riconosce quegli
+  stili dal nome inglese.
 - **Trova e sostituisci** (parte `find`, `bar/find.ts`): la riga del kit,
   aperta da Ctrl+F (il comando della shell, `offer.find`), da Ctrl+H e dal
   vassoio (`find:open` sul bus). Parte dalla parola scelta

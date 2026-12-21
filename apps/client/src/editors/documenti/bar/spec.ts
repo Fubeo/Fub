@@ -27,6 +27,7 @@ import {
 } from "../../../kit/office-bar";
 import { readBinding } from "../../../ui/commands";
 import { barText as t, type BarKey } from "./strings";
+import { openStyleMenu, type StyleSave } from "./style-form";
 
 /** Ciò che le voci leggono: il motore, il file e i due colori ricordati. */
 export interface BarState {
@@ -48,6 +49,25 @@ export interface DocStyleEntry {
   readonly name: string;
   readonly kind: string;
   readonly quick?: boolean;
+  /** Lo stile del paragrafo dopo (`w:next`). */
+  readonly next?: string | null;
+  /** L'aspetto risolto lungo la catena «basato su», per la galleria e il modulo; manca negli stili di tabella e di elenco. */
+  readonly look?: DocStyleLook;
+}
+
+/** L'aspetto di uno stile come lo dà `styles.list` (`crates/fub-docx-wasm/src/styles.rs`). */
+export interface DocStyleLook {
+  readonly font: string;
+  readonly size: number;
+  readonly bold: boolean;
+  readonly italic: boolean;
+  readonly caps: boolean;
+  /** `RRGGBB`, `null` per automatico. */
+  readonly color: string | null;
+  readonly spaceBefore?: number;
+  readonly spaceAfter?: number;
+  /** Il multiplo dell'interlinea; `null` quando è fissa o minima. */
+  readonly lineSpacing?: number | null;
 }
 
 /** Ciò che le voci chiedono a chi monta il vassoio. */
@@ -61,6 +81,8 @@ export interface BarDeps {
   styles(): Promise<readonly DocStyleEntry[]>;
   /** «Registra» è cambiato: chi monta lo dice con un avviso. */
   tracked(on: boolean): void;
+  /** Il modulo di uno stile ha salvato: chi monta dà i comandi `styles.*` e l'avviso con «Annulla». */
+  saveStyle(save: StyleSave): void;
   comment(): void;
   /** La riga «Trova». */
   find(): void;
@@ -258,14 +280,30 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
   });
 
   const openStyles = (anchor: HTMLElement): void => {
-    const style = fmt(state())["style"];
-    const current = typeof style === "string" ? style : null;
+    const s = state();
+    const f = fmt(s);
+    const style = f["style"];
+    const str = (k: string): string | undefined => (typeof f[k] === "string" ? (f[k] as string) : undefined);
+    const num = (k: string): number | undefined => (typeof f[k] === "number" ? (f[k] as number) : undefined);
+    const bool = (k: string): boolean | undefined => (typeof f[k] === "boolean" ? (f[k] as boolean) : undefined);
+    const color = str("color");
     void deps.styles().then((styles) => {
       if (!deps.alive() || !anchor.isConnected) return;
-      const items = styles
-        .filter((st) => st.kind === "paragraph" && st.quick === true)
-        .map((st) => ({ t: styleLabel(st.name), check: st.id === current, run: () => send("para.style", { style: st.id }) }));
-      list(anchor, items, { label: t("styles"), w: 260 });
+      openStyleMenu(anchor, {
+        styles,
+        current: typeof style === "string" ? style : null,
+        under: {
+          font: str("font"),
+          size: num("size"),
+          bold: bool("bold"),
+          italic: bool("italic"),
+          color: color === undefined ? undefined : color === "auto" ? "" : color,
+        },
+        editable: engineOff(s, "para.style") === false,
+        apply: (id) => send("para.style", { style: id }),
+        save: (v) => deps.saveStyle(v),
+        back,
+      });
     });
   };
 

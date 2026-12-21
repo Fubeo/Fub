@@ -13,6 +13,7 @@ import { docEditorActions, runDocKey, type DocActionDeps } from "./commands";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
 import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry } from "./spec";
+import type { StyleSave } from "./style-form";
 import { barText } from "./strings";
 
 /** Il posto del vassoio nel giro di F6: prima del documento. */
@@ -58,6 +59,50 @@ export function mount(ctx: DxPartContext): Disposer {
   };
   const comment = (): void => ctx.bus.emit("comment:new");
 
+  // Il modulo di uno stile: un passo solo di Annulla anche per «nuovo»
+  // (`styles.create` lo crea e lo dà al testo scelto, `styles.modify` gli
+  // mette l'aspetto unito a quel passo).
+  const saveStyle = (v: StyleSave): void => {
+    const look = {
+      chr: { font: v.font, size: v.size, bold: v.bold, italic: v.italic, caps: v.caps, color: v.color || "auto" },
+      para: { spaceBefore: v.spaceBefore, spaceAfter: v.spaceAfter, lineSpacing: { rule: "multiple", value: v.lineSpacing } },
+    };
+    let created = false;
+    const run = async (): Promise<string> => {
+      if (v.id !== null) {
+        await ctx.doc.cmd("styles.modify", { style: v.id, ...look, next: v.next ?? v.id, ...(v.name !== null ? { name: v.name } : {}) });
+        return v.name ?? "";
+      }
+      const name = v.name ?? barText("stl.defaultName");
+      const { result } = await ctx.doc.cmd("styles.create", { name });
+      const id = (result as { id?: unknown } | null)?.id;
+      if (typeof id !== "string") throw new Error("styles.create senza id");
+      created = true;
+      await ctx.doc.cmd("styles.modify", { style: id, ...look, next: v.next ?? id }, { join: true });
+      return name;
+    };
+    void run().then(
+      (name) => {
+        source.refresh();
+        if (!alive()) return;
+        back();
+        notify(barText(v.id !== null ? "stl.changed" : "stl.created", { name: name || v.shown }), "info", {
+          label: barText("stl.undo"),
+          hint: barText("stl.undoHint"),
+          run: () => undo(-1),
+        });
+      },
+      (error: unknown) => {
+        if (!alive()) return;
+        console.warn("documenti: lo stile non si è salvato", error);
+        // Creato ma senza l'aspetto: si toglie, così il documento resta com'era.
+        if (created) undo(-1);
+        notify(barText("stl.failed"), "guasto");
+        source.refresh();
+      },
+    );
+  };
+
   const deps: BarDeps = {
     read: () => source.read(),
     send,
@@ -66,6 +111,7 @@ export function mount(ctx: DxPartContext): Disposer {
       const { result } = await ctx.doc.cmd("styles.list");
       return Array.isArray(result) ? result.filter(isStyle) : [];
     },
+    saveStyle,
     tracked(on) {
       notify(barText(on ? "track.on" : "track.off"));
     },

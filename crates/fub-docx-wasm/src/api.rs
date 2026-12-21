@@ -412,6 +412,9 @@ impl Docs {
             let layout = doc.session.layout();
             crate::comments::place(&doc.session.doc, &layout, &mut result);
         }
+        if req.id == "styles.list" {
+            crate::styles::describe(&doc.session.doc.styles, &mut result);
+        }
         // Annulla e Ripeti sono comandi «puri» per il motore (non aprono un
         // passo di annullamento) ma cambiano il documento: si riconoscono
         // dalla profondità dell'annullamento, che spostano. Annulla senza
