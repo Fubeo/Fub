@@ -5,7 +5,6 @@
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - T27 · Il vassoio del documento, i comandi e il menu: restano la sezione Disegna; il resto di Inserisci (Equazione e le altre voci) e «Modifica l'equazione» in Oggetto; le scene e la mappa di conformità di ciò che manca
-- La mini-barra col doppio clic che entra nell'intestazione nasce solo a volte: la scelta della parola passa per un cursore chiuso, e `place` di `bar/mini.ts` a cursore chiuso spegne la voglia della barra (`wanted`) prima che la parola arrivi. La scena `documenti-testa` del banco la chiede con un secondo doppio clic
 - Il vassoio Home del documento non decide sempre allo stesso modo che cosa va in «Altri comandi»: nelle foto del banco della PR del nome di chi firma (corsa 50729297901) l'elenco numerato è uscito e Trova è entrato rispetto alla baseline, senza un cambio di larghezze; `fit` di `kit/office-bar/bar.ts` misura `zoneEl.clientWidth` forse prima che il pannello di destra o i caratteri siano a posto
 
 - T30 · L'inchiostro nel documento
