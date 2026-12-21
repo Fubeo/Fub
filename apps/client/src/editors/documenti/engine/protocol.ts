@@ -458,8 +458,9 @@ export type DocWorkerReply =
   | { readonly kind: "reply"; readonly id: number; readonly ok: false; readonly error: DocWorkerError };
 
 /**
- * Il modulo compilato dalla finestra, quando il worker non riesce a compilarlo
- * da sé (la CSP di WebKitGTK): il worker lo chiede con `needModule`.
+ * Il modulo compilato, dalla finestra al worker: appena nasce, se un worker di
+ * prima l'ha già compilato (`compiled`), oppure quando il worker non riesce a
+ * compilarlo da sé (la CSP di WebKitGTK) e lo chiede con `needModule`.
  */
 export type DocModuleMessage =
   | { readonly kind: "module"; readonly module: WebAssembly.Module }
@@ -471,6 +472,8 @@ export type DocWorkerInbound = DocWorkerEnvelope | DocModuleMessage;
 /** Che cosa il worker manda alla finestra. */
 export type DocWorkerOutbound =
   | DocWorkerReply
+  /** Il modulo compilato qui, da dare ai worker che verranno. */
+  | { readonly kind: "compiled"; readonly module: WebAssembly.Module }
   | { readonly kind: "needModule"; readonly reason: string; readonly bytes: ArrayBuffer };
 
 /** Il worker visto dal client: uno vero (`load.ts`) o quello finto delle prove. */

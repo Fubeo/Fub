@@ -372,9 +372,10 @@ export const S_TELEFONO = [
         await openWordDocument(page);
         await page.click("#rail .rail-btn-inspector");
         await page.waitForSelector("#inspector-scrim:not([hidden])");
-        const comments = page.locator('#right-pane .box[data-box="rich.side.comments"]');
-        if (!(await comments.isVisible())) await page.click('#right-pane .mtab[data-mtab="x1"]');
-        await page.waitForSelector('#right-pane .box[data-box="rich.side.comments"] .dx-card[data-dx-cm]');
+        // Sul telefono il pannello ha una linguetta per vista (`ui/views.ts`),
+        // non i riquadri del computer.
+        await page.click('.inspector-tab[data-view-id="rich.side.comments"]');
+        await page.waitForSelector('#right-pane .dx-card[data-dx-cm]');
       },
     },
     // Il calendario della Base in piedi (T17): una colonna di giorni, col nome

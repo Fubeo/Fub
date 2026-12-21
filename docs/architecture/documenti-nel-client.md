@@ -105,7 +105,10 @@ I file sono in `apps/client/src/editors/documenti/engine/`.
   di WebKitGTK) rifiuta la compilazione nel worker, manda i byte alla finestra
   con `needModule`: la finestra lo compila (`load.ts`) e gli rimanda il
   `WebAssembly.Module`, oppure `moduleFailed`. La finestra non importa il
-  modulo virtuale, quindi l'asset resta uno.
+  modulo virtuale, quindi l'asset resta uno. Il modulo
+  compilato resta alla finestra, uno per tutti: ogni documento ha il suo
+  worker, e quelli dopo il primo lo ricevono già pronto (`compiled`), senza
+  riscaricarlo né ricompilarlo.
 - **`worker-core.ts`** traduce il protocollo (`protocol.ts`) nell'interfaccia
   C del ponte. Ogni risposta del ponte passa una guardia: una forma
   inattesa è `invalid_reply`. Gli errori del ponte restano con la loro parola.
