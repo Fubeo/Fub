@@ -55,13 +55,6 @@ export const TEST = [
   "build + test (ubuntu-latest)",
   ...Array.from({ length: PARTI_WINDOWS }, (_, i) => `build + test (windows-latest, ${i + 1}/${PARTI_WINDOWS})`),
 ];
-/**
- * Un job che gira soltanto su una PR pronta: dice che la corsa non era di una
- * bozza anche quando Windows non c'è, perché la PR non tocca il codice che
- * gira là (`windows` del job `cosa cambia`).
- */
-export const PRONTA = "contrasto e tastiera (dark)";
-
 /** Il nome di una foto, come lo compone `photoFilename` del banco. */
 export const NOME_FOTO = /^[a-z0-9][a-z0-9-]*\.png$/;
 /** Il percorso di una baseline nel repository. */
@@ -409,10 +402,10 @@ export function convalida(zipFiles, baselineRamo, baselineMain, uscita) {
  * il banco visivo. Vale soltanto se il commit della corsa ha un solo genitore,
  * è il `head_sha` di `corsa`, e aggiunge o cambia soltanto baseline; se
  * `corsa` è una `pull_request` dello stesso repository e workflow, sullo stesso
- * ramo (mai il predefinito), con la PR pronta (i test su Linux e Windows;
- * soltanto Linux quando Windows non è servito; nessuno dei due quando la PR
- * non tocca niente che i test Rust leggano: vedi `PRONTA`) e ogni
- * job verde o saltato tranne il banco visivo, che è caduto.
+ * ramo (mai il predefinito), con i test verdi su Linux (o saltati, quando la
+ * PR non tocca niente che i test Rust leggano) e ogni job verde o saltato
+ * tranne il banco visivo, che è caduto. Che la PR fosse pronta lo dice il
+ * banco stesso: su una bozza non gira.
  */
 export function valutaRiuso({ corsa, job, genitori, diff, repo, workflowId, ramo, predefinito }) {
   const motivi = [];
@@ -438,22 +431,20 @@ export function valutaRiuso({ corsa, job, genitori, diff, repo, workflowId, ramo
   }
 
   motivi.push(...soloBanco(job));
-  // Windows manca del tutto da una PR pronta che non tocca il codice che gira
-  // là; una parte sì e una no, o una bozza, non bastano. Linux manca solo
-  // quando la PR non tocca niente che i test Rust leggano (`rust=false` in
-  // `ci.yml`), e allora manca anche Windows.
+  // Su una PR Windows non gira; una parte sì e una no non bastano. Linux manca
+  // solo quando la PR non tocca niente che i test Rust leggano (`rust=false`
+  // in `ci.yml`), e allora manca anche Windows.
   const saltato = (n) => {
     const j = job.find((x) => x.name === n);
     return !j || j.conclusion === "skipped";
   };
-  const senzaWindows =
-    TEST.filter((n) => n.includes("windows")).every(saltato) && job.some((x) => x.name === PRONTA && x.conclusion === "success");
+  const senzaWindows = TEST.filter((n) => n.includes("windows")).every(saltato);
   const senzaLinux = senzaWindows && TEST.filter((n) => !n.includes("windows")).every(saltato);
   for (const nome of TEST) {
     if (senzaWindows && nome.includes("windows")) continue;
     if (senzaLinux && !nome.includes("windows")) continue;
     const j = job.find((x) => x.name === nome);
-    if (!j || j.conclusion !== "success") motivi.push(`«${nome}» non è verde nella corsa (la PR era in bozza?)`);
+    if (!j || j.conclusion !== "success") motivi.push(`«${nome}» non è verde nella corsa`);
   }
   const riusati = job.map((j) => j.name).filter((n) => !VISIVI.includes(n) && n !== CAMBIA);
   return { riuso: motivi.length === 0, motivi, riusati };
@@ -796,25 +787,11 @@ function selfTest() {
     });
     prova("riuso: un altro job rosso", () => !riuso({ job: job.map((j) => (j.name === TEST[1] ? { ...j, conclusion: "failure" } : j)) }).riuso);
     prova("riuso: un job annullato", () => !riuso({ job: job.map((j) => (j.name === CAMBIA ? { ...j, conclusion: "cancelled" } : j)) }).riuso);
-    prova("riuso: test soltanto su Linux (bozza)", () => !riuso({ job: job.filter((j) => !j.name.includes("windows")) }).riuso);
+    prova("riuso: test soltanto su Linux, come su ogni PR", () => riuso({ job: job.filter((j) => !j.name.includes("windows")) }).riuso);
     prova("riuso: una parte di Windows che manca", () => !riuso({ job: job.filter((j) => j.name !== TEST.at(-1)) }).riuso);
-    const pronta = { name: PRONTA, status: "completed", conclusion: "success" };
-    prova("riuso: PR pronta senza Windows (tocca solo il client)", () =>
-      riuso({ job: [...job.filter((j) => !j.name.includes("windows")), pronta] }).riuso,
-    );
-    prova("riuso: PR pronta senza test Rust (tocca solo il banco)", () =>
-      riuso({ job: [...job.filter((j) => !TEST.includes(j.name)), pronta] }).riuso,
-    );
-    prova("riuso: Linux saltato ma Windows no", () =>
-      !riuso({ job: [...job.filter((j) => j.name !== TEST[0]), pronta] }).riuso,
-    );
-    prova("riuso: bozza senza test Rust", () => !riuso({ job: job.filter((j) => !TEST.includes(j.name)) }).riuso);
-    prova("riuso: PR pronta con una parte di Windows sola", () =>
-      !riuso({ job: [...job.filter((j) => j.name !== TEST.at(-1)), pronta] }).riuso,
-    );
-    prova("riuso: Windows saltato in bozza (il job della PR pronta saltato)", () =>
-      !riuso({ job: [...job.filter((j) => !j.name.includes("windows")), { ...pronta, conclusion: "skipped" }] }).riuso,
-    );
+    prova("riuso: senza test Rust (una PR di sole foto)", () => riuso({ job: job.filter((j) => !TEST.includes(j.name)) }).riuso);
+    prova("riuso: Linux saltato ma Windows no", () => !riuso({ job: job.filter((j) => j.name !== TEST[0]) }).riuso);
+    prova("riuso: una bozza, dove il banco non gira", () => !riuso({ job: job.filter((j) => !VISIVI.includes(j.name)) }).riuso);
     prova("riuso: un job saltato va bene", () => riuso({ job: [...job, { name: "altro", status: "completed", conclusion: "skipped" }] }).riuso);
     prova("riuso: banco visivo verde (non c'era niente da rifare)", () => !riuso({ job: job.map((j) => (VISIVI.includes(j.name) ? { ...j, conclusion: "success" } : j)) }).riuso);
     prova("riuso: una luce rossa e l'altra verde", () => riuso({ job: job.map((j) => (j.name === VISIVI[1] ? { ...j, conclusion: "success" } : j)) }).riuso);
@@ -881,7 +858,7 @@ function selfTest() {
     // I nomi qui sopra devono essere quelli di `ci.yml`: un job rinominato
     // spegnerebbe il riuso, o peggio lo accenderebbe a vuoto.
     const ci = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "workflows", "ci.yml"), "utf8");
-    // La matrice di `test` per una PR pronta, quella che dà i nomi di `TEST`.
+    // La matrice intera di `test` (`main`, il cron, a mano), quella che dà i nomi di `TEST`.
     const matrice = ci.match(/\|\| '(\[\{"os":"ubuntu-latest"[^']*\])'\) \}\}/)?.[1];
     const nomeDi = ({ os, parte, parti }) => `build + test (${os}${parti > 1 ? `, ${parte}/${parti}` : ""})`;
     prova("ci.yml: i nomi dei job sono questi", () =>
@@ -891,9 +868,6 @@ function selfTest() {
       ci.includes("name: build + test (${{ matrix.os }}${{ matrix.parti > 1 && format(', {0}/{1}', matrix.parte, matrix.parti) || '' }})\n") &&
       matrice !== undefined &&
       JSON.stringify(JSON.parse(matrice).map(nomeDi)) === JSON.stringify(TEST),
-    );
-    prova("ci.yml: il job della PR pronta è questo", () =>
-      ci.includes("name: contrasto e tastiera (${{ matrix.light }})\n") && PRONTA === "contrasto e tastiera (dark)",
     );
     prova("ci.yml: il banco visivo non si salta mai col riuso", () => {
       const blocco = ci.split(/\n  visual:\n/)[1]?.split(/\n  [a-z][a-z0-9-]*:\n/)[0] ?? "";

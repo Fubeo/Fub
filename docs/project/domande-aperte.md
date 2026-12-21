@@ -11,8 +11,8 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   di ogni parte dei test, perché la cache di oggi tiene solo le librerie
   esterne. Le strade: (A2) sccache al posto della cache di oggi, nello stesso
   spazio, come prova misurata; (B) sccache su un archivio esterno, con un
-  account e una chiave segreta; (C) lasciare così. Consigliata: A2. Ferma
-  nell'attesa: la riga «CI su Windows» di TODO.md. Chiesta il 2026-12-17.
+  account e una chiave segreta; (C) lasciare così. Consigliata: C, da quando
+  le PR non aspettano più Windows. Chiesta il 2026-12-17.
 - **I compiti del telefono nel piano dei documenti** (T23 «Le schede e il
   telefono», T44 «Il foglio stretto e al telefono»), ora che l'interfaccia
   del telefono si rifà da capo. Le strade: fare solo la parte del desktop e

@@ -10,6 +10,7 @@
 - T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
 - T33 · Togliere ProseMirror e l'editor vecchio
 - T44 · Il foglio stretto e al telefono
+- Foto di fine area dei documenti e dei fogli (ramo `foto/documenti`), dopo T33
 
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
 
@@ -32,6 +33,9 @@
 - T23 · I foglietti
 - T24 · «Annota» porta in Modifica
 - T25 · L'astuccio per tutti
+
+In pausa ([scelte temporanee](project/scelte-temporanee.md)), il cambio del motore:
+
 - T27 · La cartella comune `vendor/craft-libs`
 - T28 · Un solo `hayro` nell'esportazione dei PDF
 - T33 · La copia di PdfCraft, con le parti spente
@@ -54,6 +58,8 @@
 - T50 · `pdf.js` esce dal prodotto
 
 ## Barra fluttuante ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-barra-fluttuante/PLAN.md))
+
+In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 - T5 · Banco di conformità precoce, animazioni e fixture di prova per `cornice-barra`
 - T13 · Assemblatore `mountFloatingBar`, API di banco `window.__fub.barre` e conformità motore + Libreria bianca (`mount.t

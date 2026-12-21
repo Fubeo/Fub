@@ -79,7 +79,7 @@ Un confronto locale fuori da questo ambiente può superare il limite per
 rasterizzazione di testo o canvas pur senza una regressione applicativa. Va
 esaminato il diff; non va promosso a baseline. Un cambiamento intenzionale
 richiede invece revisione del foglio, spiegazione delle scene coinvolte e
-rigenerazione nell'ambiente Ubuntu validato: sulle PR la fa la CI
+rigenerazione nell'ambiente Ubuntu validato: la fa la CI, a fine area
 ([le baseline dal runner](testing-and-quality.md#le-baseline-dal-runner)).
 
 Oltre a ora, fuso, lingua, moto e finestra, il palco (`bench/stage.mjs`) tiene
