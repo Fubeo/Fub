@@ -199,7 +199,8 @@ come ogni altro comando. Il nome segue le regole di un documento che nasce:
 recinto del vault, `.fub/`, nomi nascosti e caratteri riservati sono
 rifiutati, e una cartella esclusa dalle impostazioni non viene creata. Se il
 path è già occupato da una cartella o da un file, l'esito è un conflitto e il
-disco resta invariato. La prova a vuoto esegue lo stesso controllo senza
+disco resta invariato: il campo resta aperto col nome scritto e la frase del
+rifiuto sotto, da correggere. La prova a vuoto esegue lo stesso controllo senza
 scrivere. La creazione non è annullabile dal registro dei comandi.
 
 ## La cartella scelta

@@ -52,7 +52,8 @@
 - **Fuoco dopo una cartella nuova annullata.** Esc, o un nome vuoto, sul
   campo della cartella nuova lo tolgono e il fuoco torna alla riga
   dell'albero da cui si era partiti (o alla cartella madre), mai a `body`;
-  una cartella creata prende il fuoco lei. Guardia:
+  una cartella creata prende il fuoco lei. Un nome rifiutato lascia il campo
+  aperto e a fuoco, col nome scelto da correggere. Guardia:
   `shell-file.e2e.test.ts`.
 - **Fuoco dopo un cambio di scheda da tastiera.** Un comando che cambia la
   scheda attiva (Ctrl+W, Ctrl+Tab e Ctrl+Maiusc+Tab, Ctrl+PagGiù/PagSu,

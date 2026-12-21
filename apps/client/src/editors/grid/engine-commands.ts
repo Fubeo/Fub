@@ -21,6 +21,20 @@ import { applySourceEdit, cellToOpen, emptyEdit, insertedObject, type GridRun } 
 import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
+/// «Inserisci foglio» senza un nome: il foglio nuovo prende il primo nome
+/// libero nella lingua dell'interfaccia («Foglio2»), come in Excel. Il motore
+/// da solo direbbe sempre «Sheet2». Si sceglie quando il comando parte, dopo la
+/// risposta di quello prima: due fogli di fila non chiedono lo stesso nome.
+function namedSheet(command: GridCommand, session: GridBytesSession): GridCommand {
+  if (command.id !== "home.insertSheet") return command;
+  const params = JSON.parse(command.params || "{}") as Record<string, unknown>;
+  if (typeof params.name === "string" && params.name !== "") return command;
+  const taken = new Set(session.sheets.map((sheet) => sheet.name.toLowerCase()));
+  let number = 1;
+  while (taken.has(t("grid.workbook.new_sheet", { number }).toLowerCase())) number += 1;
+  return { ...command, params: JSON.stringify({ ...params, name: t("grid.workbook.new_sheet", { number }) }) };
+}
+
 /// I comandi dopo i quali il piede rilegge i colori delle linguette.
 const TAB_COLORS: ReadonlySet<string> = new Set(["sheet.tabColor", UNDO, REDO]);
 
@@ -287,7 +301,7 @@ export const commandsMethods = {
     let outcome: GridCommandOutcome;
     let session: GridBytesSession;
     try {
-      outcome = await host.gridBytesCommand(state.surface, state.instance, { revision: state.session.revision, command });
+      outcome = await host.gridBytesCommand(state.surface, state.instance, { revision: state.session.revision, command: namedSheet(command, state.session) });
       if (!current()) return false;
       if (this._readOnly && !emptyEdit(outcome.commit.edit)) {
         // Un comando che doveva soltanto leggere ha cambiato la cartella del

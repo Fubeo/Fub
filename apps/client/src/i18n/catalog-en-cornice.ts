@@ -657,6 +657,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.workbook.formula": "This workbook takes no formulas. For text that starts with =, type an apostrophe first.",
 "grid.workbook.command_off": "The command cannot run here: {reason}",
 "grid.workbook.command_failed": "The command did not go in: {error}",
+"grid.workbook.new_sheet": "Sheet{number}",
 "grid.workbook.locked": "This cell cannot be changed: {reason}.",
 "grid.draft.changed": "While you were writing in {cell}, the cell changed: it now holds “{theirs}”.",
 "grid.draft.keep": "Keep yours",

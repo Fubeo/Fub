@@ -675,6 +675,7 @@ export const IT_CORNICE = {
 "grid.workbook.formula": "Questa cartella non riceve formule. Per un testo che comincia con =, scrivi prima un apostrofo.",
 "grid.workbook.command_off": "Il comando non si dà qui: {reason}",
 "grid.workbook.command_failed": "Il comando non è entrato: {error}",
+"grid.workbook.new_sheet": "Foglio{number}",
 "grid.workbook.locked": "Questa cella non si modifica: {reason}.",
 "grid.draft.changed": "Mentre scrivevi in {cell}, la cella è cambiata: ora c'è «{theirs}».",
 "grid.draft.keep": "Tieni la tua",

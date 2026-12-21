@@ -129,19 +129,21 @@ inseriscono una funzione (Maiusc F3), annullano e confermano senza spostarsi.
 Alla conferma le parentesi aperte si chiudono da sole e il motore prova la
 formula (`formulas.evaluate`): una che non si legge resta aperta con il
 perché, e i tasti battuti intanto vanno alla cella dopo. Un motore che non
-risponde entro un secondo non ferma la scrittura. Elenco e firma usano i nomi
-inglesi del motore.
+risponde entro un secondo non ferma la scrittura.
 
 Le funzioni di una formula si scrivono col nome inglese (`SUM`, `AVERAGE`),
-come stanno nel file e come le elenca «Inserisci funzione», o col nome
-italiano di Excel (`SOMMA`, `MEDIA`, `SE`, `CONTA.SE`, `VERO`); fra gli
-argomenti va bene anche il punto e virgola (`=SE(A1>0;"sì";"no")`). Quando la
-formula entra, i nomi italiani diventano quelli inglesi e il punto e virgola
-diventa la virgola: il file resta quello che Excel e LibreOffice leggono, e la
-barra della formula mostra la forma del file. Un nome definito nella cartella,
-o un nome di `LET`, vince sul nome italiano; il punto e virgola resta tale se
-la formula usa già la virgola fra gli argomenti. La tabella dei nomi italiani
-è `crates/fub-format-xlsx/src/nomi_italiani.rs`. I numeri si scrivono col
+come stanno nel file, o col nome italiano di Excel (`SOMMA`, `MEDIA`, `SE`,
+`CONTA.SE`, `VERO`). Con l'interfaccia in italiano le proposte mentre si
+scrive, la firma, «Inserisci funzione» e l'elenco del vassoio dicono il nome
+italiano, dove c'è (`functionLabel` in `editors/grid/funzioni.ts`); le
+proposte e la ricerca trovano anche quello inglese. Fra gli argomenti va bene
+anche il punto e virgola (`=SE(A1>0;"sì";"no")`). Quando la formula entra, i
+nomi italiani diventano quelli inglesi e il punto e virgola diventa la
+virgola: il file resta quello che Excel e LibreOffice leggono, e la barra
+della formula mostra la forma del file. Un nome definito nella cartella, o un
+nome di `LET`, vince sul nome italiano; il punto e virgola resta tale se la
+formula usa già la virgola fra gli argomenti. La tabella dei nomi italiani è
+`crates/fub-format-xlsx/src/nomi_italiani.rs`. I numeri si scrivono col
 separatore decimale della lingua.
 
 Un nome che non è una funzione (`=MEDIAA(B2:B9)`) entra com'è scritto, e la
@@ -191,7 +193,8 @@ codice è in `apps/client/src/editors/grid/engine-filtro.ts`, `filtro.ts` e
 
 Sotto la griglia, come nel simulatore, il piede porta una linguetta per ogni
 foglio mostrato (anche quando ce n'è uno solo; i fogli nascosti no), il «+»
-per un foglio nuovo e le somme della selezione.
+per un foglio nuovo («Foglio2», il primo nome libero nella lingua
+dell'interfaccia) e le somme della selezione.
 
 - **Linguette.** Un clic sceglie il foglio e rende il fuoco alla griglia;
   l'ombra della linguetta scelta scivola con la molla `snap`, e la linguetta

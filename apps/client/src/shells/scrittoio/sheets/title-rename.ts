@@ -258,7 +258,7 @@ export function mountTitleRename(lifetime: Lifetime): void {
         try {
           await renameFolder(target.from, to);
         } catch (error) {
-          fail(mine, t("explorer.folder_move_failed", { folder: target.from, to, reason: errorText(error) }), "guasto");
+          fail(mine, t("explorer.folder_rename_failed", { folder: target.from, to, reason: errorText(error) }), "guasto");
           return;
         }
         mine.busy = false;

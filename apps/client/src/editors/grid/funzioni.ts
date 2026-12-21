@@ -9,12 +9,34 @@
 // propone mai una funzione che il motore non calcola.
 //
 // È soltanto un aiuto a leggere: non cambia la formula né il file.
+import { catalogLanguage, languageCurrent } from "../../i18n/strings";
 import funzioni from "./funzioni.generated.json";
 
 const DATA = funzioni as { readonly funzioni: readonly string[]; readonly italiano: Readonly<Record<string, string>> };
 const CANONICAL: ReadonlySet<string> = new Set(DATA.funzioni);
 const ITALIAN: ReadonlySet<string> = new Set(Object.keys(DATA.italiano));
+/// Il nome italiano di ogni funzione che ne ha uno.
+const ITALIAN_OF: ReadonlyMap<string, string> = new Map(Object.entries(DATA.italiano).map(([italian, canonical]) => [canonical, italian]));
 const CANDIDATES: readonly string[] = [...DATA.funzioni, ...ITALIAN];
+
+/// Se la shell parla italiano (anche con `it-IT`).
+const inItalian = (): boolean => catalogLanguage(languageCurrent()) === "it";
+
+/// Il nome della funzione `name` nella lingua dell'interfaccia: in italiano
+/// quello di Excel in italiano, se la tabella lo ha, altrimenti quello del
+/// motore. Scritto in una cella vale come l'altro: il provider lo traduce
+/// quando la formula entra.
+export function functionLabel(name: string): string {
+  return inItalian() ? ITALIAN_OF.get(name.toUpperCase()) ?? name : name;
+}
+
+/// La firma `signature` del motore (`IF(test, then, else)`) col nome `label`,
+/// e in italiano col punto e virgola fra gli argomenti, che accanto ai decimali
+/// con la virgola non si confonde.
+export function functionSignature(signature: string, name: string, label = functionLabel(name)): string {
+  const named = signature.startsWith(`${name}(`) ? `${label}${signature.slice(name.length)}` : signature;
+  return inItalian() ? named.replace(/,\s*/g, "; ") : named;
+}
 
 /// Testi fra virgolette e nomi di foglio fra apici: dentro non ci sono
 /// chiamate.

@@ -44,6 +44,7 @@ import {
   refreshFromKernel,
   reopenRename,
   selection,
+  showNameProblem,
   startRename,
 } from "./explorer";
 import { folderRowOf } from "./explorer-rows";
@@ -180,7 +181,9 @@ export function startNewFolder(parent: string, name = ""): void {
   field.focus();
 
   let closed = false;
-  /// Esc, un nome vuoto o un rifiuto rendono il fuoco all'albero (UX-203):
+  /// Toglie la frase del nome rifiutato, se c'è.
+  let clearProblem: (() => void) | null = null;
+  /// Esc o un nome vuoto rendono il fuoco all'albero (UX-203):
   /// alla voce da cui si era partiti, se no alla cartella che avrebbe
   /// accolto la nuova, se no alla voce che il Tab trova entrando. Senza, il
   /// campo tolto lasciava il fuoco a `body`. Un clic altrove (`blur`) lo
@@ -199,6 +202,7 @@ export function startNewFolder(parent: string, name = ""): void {
     // già chiuso, e non c'è un istante col fuoco su `body`. Il campo
     // disabilitato durante il comando l'ha già perso: è su `body`.
     if (restore && focusIsLost()) giveBack();
+    clearProblem?.();
     field.remove();
   };
   const focusIsLost = (): boolean => {
@@ -209,6 +213,7 @@ export function startNewFolder(parent: string, name = ""): void {
     if (closed || field.disabled) return;
     const name = field.value.trim();
     if (!name) return close(true);
+    clearProblem?.();
     field.disabled = true;
     const wanted = parent ? `${parent}/${name}` : name;
     try {
@@ -222,8 +227,21 @@ export function startNewFolder(parent: string, name = ""): void {
       // La cartella nata prende il fuoco, se nessun altro l'ha preso intanto.
       if (focusIsLost()) entry(wanted)?.focus({ preventScroll: true });
     } catch (e) {
-      close(true);
-      notify(t("explorer.new_folder_failed", { folder: wanted, reason: errorText(e) }), "guasto");
+      const problem = t("explorer.new_folder_failed", { folder: wanted, reason: errorText(e) });
+      // Un ridisegno dell'albero può aver tolto il campo intanto: resta l'avviso.
+      if (!field.isConnected) {
+        closed = true;
+        notify(problem, "guasto");
+        return;
+      }
+      // Il nome scritto è la cosa da correggere: il campo resta, con la frase
+      // sotto, come nella rinomina.
+      const back = focusIsLost();
+      field.disabled = false;
+      clearProblem = showNameProblem(field, field, problem);
+      if (!back) return;
+      field.focus();
+      field.select();
     }
   };
   field.addEventListener("keydown", (e) => {
@@ -303,7 +321,7 @@ export async function renameFolderTo(from: string, newName: string, typed: strin
     reopenRename(from, typed, t("explorer.bad_name", { name: newName, reason: nameFaultText(failure) }), true);
     return;
   }
-  const problem = await moveFolder(from, to);
+  const problem = await moveFolder(from, to, "explorer.folder_rename_failed");
   if (problem !== null) reopenRename(from, typed, problem, true);
 }
 
@@ -319,10 +337,15 @@ export async function moveFolderInto(path: string, folderPath: string): Promise<
 /// `folder.rename`, con ciò che gli serve intorno: i buffer in salvo prima — il
 /// kernel riscrive i link entranti di ogni voce che sposta —, il progresso sulla
 /// riga, e le cartelle aperte e lo spazio attivo che seguono il path nuovo.
-/// Torna il perché di un rifiuto, `null` se è andata.
-async function moveFolder(from: string, to: string): Promise<string | null> {
+/// Torna il perché di un rifiuto, detto con `failed` (chi rinomina non legge
+/// «spostare»), `null` se è andata.
+async function moveFolder(
+  from: string,
+  to: string,
+  failed: "explorer.folder_move_failed" | "explorer.folder_rename_failed" = "explorer.folder_move_failed",
+): Promise<string | null> {
   if (to === from || moving.has(from)) return null;
-  if (await ensureSaved()) return t("explorer.folder_move_failed", { folder: from, to, reason: t("explorer.folder_unsaved") });
+  if (await ensureSaved()) return t(failed, { folder: from, to, reason: t("explorer.folder_unsaved") });
   moving.add(from);
   markMoving(from, true);
   try {
@@ -330,7 +353,7 @@ async function moveFolder(from: string, to: string): Promise<string | null> {
     followFolder(from, to);
     notifyMoved(outcome, t("explorer.folder_moved", { folder: from, to }));
   } catch (e) {
-    return t("explorer.folder_move_failed", { folder: from, to, reason: errorText(e) });
+    return t(failed, { folder: from, to, reason: errorText(e) });
   } finally {
     moving.delete(from);
     markMoving(from, false);

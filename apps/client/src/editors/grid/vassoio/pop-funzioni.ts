@@ -8,6 +8,7 @@ import { officeList, officeListbox, officePop, officePopOff, type OfficeListEntr
 import { functionInfos } from "../dialogs/function";
 import { readResult } from "../dialogs/result";
 import { t as dialogT, type DialogKey } from "../dialogs/strings";
+import { functionLabel } from "../funzioni";
 import { FUNCTIONS } from "../comandi/tabs/base";
 import { editing, toGrid, type TrayPop } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
@@ -40,7 +41,7 @@ export async function functionList(ctx: TrayContext, category?: string): Promise
   const raw = await ctx.engine.query(FUNCTIONS, JSON.stringify(category ? { category } : {}));
   const result = readResult(raw);
   if (result === null) return null;
-  const infos = functionInfos(result);
+  const infos = functionInfos(result).map((each) => ({ ...each, name: functionLabel(each.name) }));
   const item = (name: string, description: string): OfficeListItem => ({
     html: `<code>${escape(name)}</code>`,
     d: description || undefined,
