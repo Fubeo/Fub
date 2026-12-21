@@ -115,13 +115,16 @@ describe("le modalità del foglio di calcolo", () => {
     expect(surface.status!.items()[0]!.text).toBe(t("grid.mode.ready"));
   });
 
-  it("in Visualizzazione la barra tace: resta la riga del gufo", async () => {
+  it("in Visualizzazione il vassoio tace: resta la riga del gufo, la sua", async () => {
     const { surface, host } = await mountSheet();
     const trayHost = host.querySelector<HTMLElement>(".grid-tray-host")!;
-    const say = trayHost.querySelector<HTMLElement>(".grid-view-say")!;
+    // Il vassoio arriva con un import dinamico; arrivato, la riga di riserva se ne va: il gufo è nella sua barra.
+    await vi.waitFor(() => expect(trayHost.querySelector(".of-bar")).not.toBeNull());
+    expect(trayHost.querySelector(".grid-view-say")).toBeNull();
     expect(trayHost.hasAttribute("data-quiet")).toBe(false);
     surface.setMode("view");
     expect(trayHost.hasAttribute("data-quiet")).toBe(true);
+    const say = trayHost.querySelector<HTMLElement>(".of-say")!;
     expect(say.textContent).toBe(t("grid.view.banner"));
     expect(say.querySelector("svg[data-icon=owl]")).not.toBeNull();
     surface.setMode("sheet");
