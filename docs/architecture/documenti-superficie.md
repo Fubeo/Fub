@@ -5,14 +5,13 @@ vassoio e i modi di vista. Il motore che gli sta dietro (il ponte, il worker,
 il pittore, la sessione del pacchetto) è in
 [documenti-nel-client.md](documenti-nel-client.md).
 
-`apps/client/src/editors/documenti/surface.ts` è l'editor nuovo nel riquadro:
-c'è soltanto in sviluppo, con `?documenti=wordcraft` nell'indirizzo
-(`flag.ts`); la build vera non lo contiene (`editors/core/documenti-mount.ts`,
-che `bootstrap.ts` importa solo quando `import.meta.env.DEV`). Le sue parti
-sono un file ciascuna in `editors/core/documenti-parti/`, elencate in
-`index.ts`. Ha lo stesso proprietario, la stessa famiglia e gli stessi modi
-dell'editor di prima (`editors/rich/`); nelle schede delle lavagne resta
-quello di prima.
+`apps/client/src/editors/documenti/surface.ts` apre ogni `.docx`,
+`.odt`, `.rtf`, `.doc` e `.dot`, nel riquadro e nelle schede delle note e
+delle lavagne. Lo registra `editors/core/component-surfaces.ts` e lo monta
+`editors/core/documenti-mount.ts`; le sue parti sono un file ciascuna in
+`editors/core/documenti-parti/`, elencate in `index.ts`. In una scheda sta
+in Scrittura, senza bande né barra: le sue parti solo da riquadro non si
+montano (`paneOnly`).
 
 - **L'apertura**: prende in prestito la sessione del pacchetto del documento
   (sotto), aspetta che il documento sia aperto nel suo motore, misura le
@@ -179,7 +178,8 @@ quello di prima.
   `review.comments`, `file.info`, comandi puri) quando una scheda si apre, e
   dopo una modifica, al più ogni 120 ms, solo se una scheda è aperta; i
   commenti sempre, tranne in Lettura, per le **bolle** nel margine destro
-  (`side/bubbles.ts`, in `.dx-marks`): il ponte aggiunge a ogni commento il
+  (`side/bubbles.ts`, in `.dx-marks`), che l'impostazione
+  `editor.rich-comment-margin` spegne (`side/margin-setting.ts`): il ponte aggiunge a ogni commento il
   posto sulla carta, la fine e il testo commentato (`comments.rs`). Una bolla
   apre il filo; è accesa col filo aperto o col cursore nel suo testo.
   «Commento» nel vassoio, o Ctrl Alt M, commenta il testo scelto. Accetta,

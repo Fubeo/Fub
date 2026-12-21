@@ -28,7 +28,8 @@ export interface MiniDeps {
   readonly colors: TextColors;
   editable(): boolean;
   send(command: string): void;
-  comment(): void;
+  /** Apre un commento nuovo; assente dove i commenti non hanno un pannello. */
+  readonly comment?: () => void;
   /** Il modulo del link, dov'era il suo pulsante. */
   link(at: DOMRect): void;
 }
@@ -66,6 +67,7 @@ const wantedHere = (root: HTMLElement): boolean => {
 
 export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
   const { chrome, stage, content, root } = ctx.layers;
+  const buttons = deps.comment ? BUTTONS : BUTTONS.filter((item) => item === "|" || item.id !== "cm");
   const life = openLifetime();
   let bar: HTMLElement | null = null;
   // Il mouse ha lasciato una scelta nuova: `before` è quella di prima del
@@ -100,7 +102,7 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
       deps.link(at);
     } else if (id === "cm") {
       off();
-      deps.comment();
+      deps.comment?.();
     } else if (id === "hl") {
       deps.colors.highlight(format["highlight"] ? "none" : deps.colors.memo.hl);
     } else if (id === "ink") {
@@ -118,7 +120,7 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     el.className = "of-mini";
     el.setAttribute("role", "toolbar");
     el.setAttribute("aria-label", t("mini"));
-    for (const item of BUTTONS) {
+    for (const item of buttons) {
       if (item === "|") {
         const rule = document.createElement("i");
         rule.className = "gsep";
@@ -155,7 +157,7 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
 
   const sync = (el: HTMLElement): void => {
     const cmd = deps.source.read().cmd;
-    for (const item of BUTTONS) {
+    for (const item of buttons) {
       if (item === "|") continue;
       const b = el.querySelector<HTMLElement>(`[data-m="${item.id}"]`)!;
       const dead = item.command !== undefined && cmd?.disabled.includes(item.command) === true;

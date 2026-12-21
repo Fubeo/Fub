@@ -306,6 +306,88 @@ describe("la porta per scrivere dentro le schede", () => {
     expect(sessions.get("Nota.md")).toBeUndefined();
   });
 
+  /// Un documento a pacchetto: la superficie lo tiene lei (`holding`), e la
+  /// porta non legge nessuna sessione di testo.
+  function registerPackage(doc: { id: string; closed: boolean; why: string | null }) {
+    const seen = { listeners: new Set<() => void>(), readOnly: [] as boolean[], destroyed: 0 };
+    registry.register({
+      owner: "test.package",
+      family: "rich",
+      defaultProfile: "document",
+      formats: { docx: "document" },
+      factory: {
+        mount: (_profile, context) => ({
+          family: "rich",
+          profile: "document",
+          surfaceId: context.paneId,
+          modes: MODES,
+          defaultMode: "live_preview",
+          setMode: () => {},
+          setReadOnly: (on) => void seen.readOnly.push(on),
+          holding: {
+            id: () => doc.id,
+            closed: () => doc.closed,
+            readOnlyWhy: () => doc.why,
+            subscribe: (listener) => {
+              seen.listeners.add(listener);
+              return () => seen.listeners.delete(listener);
+            },
+          },
+          destroy: () => void seen.destroyed++,
+        }),
+      },
+    });
+    return { seen, tell: () => [...seen.listeners].forEach((listener) => listener()) };
+  }
+
+  it("un documento a pacchetto si apre senza leggere il testo e, distrutto, si stacca", async () => {
+    setup();
+    const doc = { id: "Lettera.docx", closed: false, why: null as string | null };
+    const file = registerPackage(doc);
+    const editor = await hub.open("Lettera.docx", document.createElement("div"), options());
+
+    expect(editor).not.toBeNull();
+    expect(host.atGate("openDocument")).toHaveLength(0);
+    expect(editor!.state()).toBe("salvato");
+    expect(hub.holds("Lettera.docx")).toBe(true);
+    // La sola lettura della finestra arriva alla superficie, come per una nota.
+    held.add("Lettera.docx");
+    hub.refreshReadOnly();
+    expect(file.seen.readOnly.slice(-1)).toEqual([true]);
+
+    editor!.destroy();
+    await settled();
+    expect(file.seen.destroyed).toBe(1);
+    expect(file.seen.listeners.size).toBe(0);
+    expect(hub.holds("Lettera.docx")).toBe(false);
+  });
+
+  it("un documento a pacchetto: il perché della sola lettura, la rinomina e il file tolto arrivano da lui", async () => {
+    setup();
+    const doc = { id: "Lettera.docx", closed: false, why: "è protetto" as string | null };
+    const file = registerPackage(doc);
+    const editor = (await hub.open("Lettera.docx", document.createElement("div"), options()))!;
+    const states: CardEditorState[] = [];
+    editor.onState((state) => states.push(state));
+    expect(editor.state()).toBe("readonly");
+    expect(editor.readOnlyWhy?.()).toBe("è protetto");
+
+    doc.why = null;
+    file.tell();
+    expect(states).toEqual(["salvato"]);
+
+    doc.id = "Lettera nuova.docx";
+    file.tell();
+    expect(hub.holds("Lettera nuova.docx")).toBe(true);
+    expect(hub.holds("Lettera.docx")).toBe(false);
+
+    doc.closed = true;
+    file.tell();
+    expect(editor.closed?.()).toBe(true);
+    expect(editor.state()).toBe("readonly");
+    expect(file.seen.readOnly.slice(-1)).toEqual([true]);
+  });
+
   it("chiusa la scheda mentre `open` aspetta, non resta niente montato né trattenuto", async () => {
     setup();
     const letGo = host.throttle("openDocument");

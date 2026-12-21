@@ -192,72 +192,13 @@ e si copia, ma non si scrive.
 
 ## Nei documenti
 
-Una tabella nuova (**Inserisci › Tabella**, in un `.docx` o in un `.odt`)
-nasce con i paragrafi delle celle a spazio dopo 0 e interlinea singola, come
-lo stile «Griglia tabella» di Word, anche dove il documento dà al testo
-normale più spazio: è la spaziatura del paragrafo, che **Spaziatura del
-paragrafo** mostra e cambia, e si rilegge uguale. In un `.docx` la dà lo
-stile «Griglia tabella» della tabella, come in Word, e i paragrafi non la
-ripetono; in un `.odt`, o in un `.docx` che non può ricevere quello stile, si
-salva come formattazione diretta. Righe, colonne e paragrafi aggiunti dopo
-copiano quelli accanto e la tengono. Una tabella del file resta con la sua:
-le celle di un `.docx` hanno la spaziatura che dà lo stile della loro
-tabella, sopra i valori predefiniti del documento e sotto lo stile del
-paragrafo (ECMA-376 §17.7.2). Una copia RTF la porta, perché lì è la
-spaziatura di serie.
-
-Nelle tabelle del docx il cursore resta nel testo: le frecce sono del testo,
-Tab e Maiusc+Tab vanno di cella in cella (Tab dall'ultima aggiunge una riga),
-e Maiusc con una freccia che esce dalla cella, o il trascinamento da una cella
-all'altra, sceglie un rettangolo di celle; Mod+trascina ne aggiunge un altro,
-e Mod+clic aggiunge una cella. Mod+clic fuori dalla tabella delle celle scelte
-le lascia.
-
-I gesti del foglio che nel testo non scrivono niente valgono sempre dentro una
-tabella: Mod+Spazio sceglie la colonna, Mod+Maiusc+Spazio la tabella,
-Maiusc+F8 comincia ad aggiungere intervalli (e allora le frecce muovono la
-cella). Quelli che il testo usa già valgono soltanto con celle scelte:
-Maiusc+Spazio sceglie la riga, Invio e Tab fanno girare la cella attiva dentro
-la selezione, Mod+D e Mod+R riempiono, Mod+«+» e Mod+«−» inseriscono e
-tolgono righe o colonne, con le stesse regole del modo foglio; le colonne si
-toccano soltanto dove nessuna cella è unita. Senza celle scelte Invio va a
-capo, Mod+R allinea a destra e Mod+«+» fa l'apice, come nel resto del testo.
-Mod+; scrive la data del giorno dove sta il cursore. Con celle scelte la data
-va nella cella attiva: al posto del testo se la cella ha soltanto un
-paragrafo di testo semplice, altrimenti in fondo al suo primo paragrafo, dopo
-uno spazio, così stili, paragrafi e oggetti restano. Alt con una freccia
-sposta le righe o le colonne delle celle scelte; senza celle scelte la freccia
-resta del testo (su macOS Alt salta di parola). Mod+Alt con una freccia
-sposta la riga o la colonna del cursore con la stessa regola: le colonne non
-si spostano dove una cella è unita.
-
-Sulle celle scelte Canc svuota tutti gli intervalli, copia passa TSV e una
-tabella HTML (con più intervalli rifiuta, e lo dice, come i fogli), e
-«Unisci celle» unisce una riga. Taglia segna le celle come nel
-modo foglio, dentro la loro tabella, e l'incolla le sposta in un passo solo;
-Escape toglie prima il segno, poi gli intervalli aggiunti, poi le celle. La
-prima copia della sessione lo dice con lo stesso avviso della griglia. Ogni
-gesto è un passo d'annullamento, e le celle restano scelte.
-
-Nessuna modifica toglie una cella da una riga. Una selezione di testo che va
-da una cella a un'altra della stessa tabella (il trascinamento del browser,
-Maiusc+clic) diventa celle scelte, dall'àncora alla testa, e Canc o Backspace
-le svuotano. Una selezione che esce dalla tabella si toglie a pezzi: il testo
-fuori, le tabelle intere che contiene, e in ogni cella toccata il pezzo
-scelto, con le celle che restano (vuote, se scelte tutte); una lettera scritta
-sopra va dove cominciava. Taglia copia il testo scelto e lo toglie allo stesso
-modo; Invio (e Maiusc+Invio) lo toglie e va a capo dove cominciava, nella
-cella o nel paragrafo, e un Ctrl+Z rimette tutto. Ciò che unirebbe due celle o lascerebbe una riga più
-corta delle altre non si applica; una tabella del file che ha già righe di
-lunghezze diverse resta com'è, e Ctrl+Z passa sempre.
-
-Alcuni gesti del foglio nel documento mancano apposta, e la prova comune lo
-dice col perché: Mod con una freccia, che nel testo salta di parola; la cella
-da aprire, riscrivere o annullare, perché il cursore è già nel testo della
-cella; il completamento, perché si scrive nel testo come in Word; Alt+=, che
-in Word inserisce un'equazione; il quadratino di riempimento e le
-intestazioni da cliccare, che il documento non ha. L'ordinamento manca perché
-il formato non lo sa fare.
+Nelle tabelle di un documento Word il cursore resta nel testo e le frecce sono
+del testo. Tab e Maiusc+Tab vanno alla cella dopo e prima. Una tabella nuova
+nasce da **Inserisci › Tabella**, scegliendo righe e colonne sulla griglia. Col
+cursore in una cella, la sezione **Tabella** del vassoio e «Tabella ▸» del menu
+del tasto destro aggiungono righe sopra e sotto e colonne a sinistra e a
+destra, e tolgono la riga, la colonna o tutta la tabella. I gesti del foglio
+di questa pagina valgono per le note e i fogli di calcolo, non per i documenti.
 
 ## Nei fogli
 
@@ -323,8 +264,7 @@ anche su diecimila celle.
   serie, somma, completamento, cornice e moto)
 - `apps/client/src/editors/text/profiles/markdown/table-grid.ts`,
   `table-model.ts` e `table-widget.ts`
-- `apps/client/src/editors/rich/cell-selection.ts` e `table-structure.ts` (righe
-  e colonne, comuni ai comandi del documento)
+- `apps/client/src/editors/documenti/bar/` (i comandi delle tabelle nei documenti)
 - `apps/client/src/editors/grid/engine.ts` (coi pacchetti `engine-*.ts`) e `shortcuts.ts`
 - `apps/client/src/panels/format-bar.ts` (i tasti della tabella per il dito)
 - `apps/client/src/theme/scrittoio/skin/tabella.css`

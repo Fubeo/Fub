@@ -123,9 +123,15 @@ describe("quando c'è la mini-barra", () => {
   });
 
   it("una superficie con la sua barra intera (la multifunzione) vale come la barra completa", () => {
-    expect(bubbleWanted("auto", "compatta", true)).toBe(false);
-    expect(bubbleWanted("auto", "nascosta", true)).toBe(true);
-    expect(bubbleWanted("always", "compatta", true)).toBe(true);
+    expect(bubbleWanted("auto", "compatta", { ownBar: true })).toBe(false);
+    expect(bubbleWanted("auto", "nascosta", { ownBar: true })).toBe(true);
+    expect(bubbleWanted("always", "compatta", { ownBar: true })).toBe(true);
+  });
+
+  it("un documento, con la sua mini-barra, non ha mai la bolla della shell", () => {
+    for (const mode of ["auto", "always", "menu", "off"] as const)
+      for (const form of ["compatta", "completa", "nascosta"] as const)
+        expect(bubbleWanted(mode, form, { ownBar: true, ownMiniBar: true }), `${mode} + ${form}`).toBe(false);
   });
 });
 

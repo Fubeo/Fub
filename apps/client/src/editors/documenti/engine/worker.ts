@@ -3,7 +3,9 @@
 // `load.ts` con `new Worker(new URL("./worker.ts", import.meta.url), { type:
 // "module" })`, mai da un `blob:`.
 //
-// Il modulo si scarica e si compila qui, con `compileStreaming`. Se non si
+// Il modulo già compilato arriva dalla finestra, se un worker di prima l'ha
+// fatto. Altrimenti si scarica e si compila qui, con `compileStreaming`, e si
+// dà alla finestra per i worker che verranno. Se non si
 // compila (la CSP della WebView può vietarlo nel worker anche quando la
 // finestra lo permette), il worker manda i byte alla finestra, che lo compila
 // e gli rimanda il `WebAssembly.Module`.
@@ -20,6 +22,9 @@ interface WorkerScope {
 
 const scope = self as unknown as WorkerScope;
 
+/** Il modulo che la finestra aveva già. */
+let given: WebAssembly.Module | null = null;
+
 /** Chi aspetta il modulo compilato dalla finestra. */
 let waiting: { resolve(module: WebAssembly.Module): void; reject(error: Error): void } | null = null;
 
@@ -28,6 +33,17 @@ function compiledByWindow(bytes: ArrayBuffer, reason: string): Promise<WebAssemb
     waiting = { resolve, reject };
     scope.postMessage({ kind: "needModule", reason, bytes }, [bytes]);
   });
+}
+
+async function compiled(): Promise<WebAssembly.Module> {
+  if (given) return given;
+  const module = await compile();
+  try {
+    scope.postMessage({ kind: "compiled", module });
+  } catch {
+    // Una WebView che non passa i moduli: il prossimo worker lo ricompila.
+  }
+  return module;
 }
 
 async function compile(): Promise<WebAssembly.Module> {
@@ -54,7 +70,7 @@ function ownBytes(source: BufferSource): ArrayBuffer {
 }
 
 const core = createDocWorkerCore({
-  instantiate: async () => asDocxExports((await WebAssembly.instantiate(await compile(), {})).exports),
+  instantiate: async () => asDocxExports((await WebAssembly.instantiate(await compiled(), {})).exports),
 });
 
 scope.addEventListener("message", (event) => {
@@ -65,7 +81,10 @@ scope.addEventListener("message", (event) => {
   }
   const pending = waiting;
   waiting = null;
-  if (!pending) return;
+  if (!pending) {
+    if (message.kind === "module") given = message.module;
+    return;
+  }
   if (message.kind === "module") pending.resolve(message.module);
   else pending.reject(new Error(message.message));
 });

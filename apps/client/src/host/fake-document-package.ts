@@ -12,6 +12,7 @@ import {
   type ReadOnlyReason,
   type ReadPackage,
 } from "./contract-documents";
+import { packageFormatOf } from "../editors/documenti/package-format";
 
 export { DocumentPackageFailure };
 
@@ -60,6 +61,51 @@ export function createFakeDocumentPackageState(
 /// pacchetto non riscrive (`.odt`, `.rtf`, `.doc`), come l'host.
 function readOnlyOf(rec: FakePackageRecord): ReadOnlyReason | null {
   return rec.readonly ?? (rec.format === "docx" ? null : "import");
+}
+
+/// I pacchetti dei documenti di un vault finto: ogni file con l'estensione di
+/// un documento, coi byte del suo testo, che il worker finto del motore legge
+/// come il testo del documento.
+export function packagesOf(files: Readonly<Record<string, string>> = {}): FakeDocumentPackageState {
+  const state = createFakeDocumentPackageState();
+  for (const [id, text] of Object.entries(files)) {
+    const extension = packageFormatOf(id);
+    if (extension === null) continue;
+    const format = (extension === "dot" ? "doc" : extension) as PackageFormat;
+    state.files.set(id, { format, bytes: new TextEncoder().encode(text), revision: 1, readonly: null, missing: [], lang: null, body_only: false });
+  }
+  return state;
+}
+
+/// Un file rinominato o tolto da fuori (`to` nullo): il pacchetto lo segue.
+export function movePackage(state: FakeDocumentPackageState, from: string, to: string | null): void {
+  const rec = state.files.get(from);
+  if (!rec) return;
+  state.files.delete(from);
+  if (to !== null) state.files.set(to, rec);
+}
+
+/// Un'altra app riscrive il file: il pacchetto ha i byte nuovi e un'altra revisione.
+export function rewritePackage(state: FakeDocumentPackageState, id: string, text: string): void {
+  const rec = state.files.get(id);
+  if (rec) state.files.set(id, { ...rec, bytes: new TextEncoder().encode(text), revision: rec.revision + 1 });
+}
+
+/// Le porte del pacchetto dietro i cancelli dell'host finto: ogni chiamata resta
+/// nel registro, e un guasto o un freno agiscono prima dell'effetto. Il vault
+/// aperto (`root`) nominato è quello senza nome.
+export function gatedPackageApi(
+  state: FakeDocumentPackageState,
+  root: () => string | null,
+  operation: <T>(name: string, args: unknown[], effect: () => T) => Promise<T>,
+): ReturnType<typeof fakeDocumentPackageApi> {
+  const api = fakeDocumentPackageApi(state);
+  const named = (vault?: string) => (vault === root() ? undefined : vault);
+  return {
+    ...api,
+    readPackage: async (id, open, vault) => await operation("readPackage", [id, open, vault], () => api.readPackage(id, open, named(vault))),
+    writePackage: async (header, bytes) => await operation("writePackage", [header, bytes], () => api.writePackage({ ...header, vault: named(header.vault) }, bytes)),
+  };
 }
 
 function fileKey(id: string, vault?: string): string {

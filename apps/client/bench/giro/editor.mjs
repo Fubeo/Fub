@@ -9,8 +9,8 @@
 // ma ognuno apre il suo file: dipendono l'uno dall'altro soltanto per la
 // cartella «Documenti» dell'albero, che il primo apre e l'ultimo trova aperta.
 //
-// I motori sono quelli del banco, non i veri: il Word è la proiezione che
-// `fub-format-rich` dà davvero del file (`?rich=docx`), il disegno quello dei
+// Il Word è quello vero: la lettera del corpus del banco (`?documento=lettera`)
+// nel motore dei documenti. Gli altri sono quelli del banco: il disegno è quello dei
 // connettori (`?connectors=6`) col motore spento, cioè gli strumenti semplici
 // del client; il PDF lo legge pdf.js come nell'app. La cartella di Excel
 // (`?workbook=1`) e il manuale in PDF li accende `?giro=editor`
@@ -24,12 +24,11 @@
 // lì il vault riparte com'è nel banco.
 
 /// Le query del gruppo: il Word, la cartella di Excel, il disegno, il PDF.
-const QUERY = "rich=docx&workbook=1&connectors=6&giro=editor";
+const QUERY = "documento=lettera&workbook=1&connectors=6&giro=editor";
 
-/// Il Word e la frase che il primo compito ci aggiunge, in fondo al paragrafo.
-const WORD = "Documenti/Prova.docx";
+/// Il Word e la frase che il primo compito ci aggiunge, in fondo al documento.
+const WORD = "Documenti/Lettera di prestito.docx";
 const WORD_FOLDER = "Documenti";
-const PARAGRAFO = "Una prosa forte con un link.";
 const FRASE = "Una frase scritta dal giro.";
 
 /// La cartella di Excel, la formula e l'ordine (`giro-fixture.ts`): B2 è 800,
@@ -119,24 +118,46 @@ async function chiamateSu(host, porta, doc) {
 // Il Word.
 // ---------------------------------------------------------------------------
 
-/// I paragrafi della proiezione del Word come testo: i pezzi `x` di ogni
-/// `para`, di fila.
-function paragrafiDelWord(proiezione) {
-  const paragrafi = [];
-  const testo = (nodo) => {
-    if (Array.isArray(nodo)) return nodo.map(testo).join("");
-    if (nodo === null || typeof nodo !== "object") return "";
-    return (typeof nodo.x === "string" ? nodo.x : "") + Object.entries(nodo).filter(([k]) => k !== "x").map(([, v]) => testo(v)).join("");
-  };
-  const visita = (nodo) => {
-    if (Array.isArray(nodo)) return nodo.forEach(visita);
-    if (nodo === null || typeof nodo !== "object") return;
-    if (nodo.t === "para") paragrafi.push(testo(nodo));
-    else Object.values(nodo).forEach(visita);
-  };
-  visita(JSON.parse(proiezione));
-  return paragrafi;
+/// Il Word com'è adesso nel finto: la revisione, il testo di ogni paragrafo
+/// del corpo, e il nome di ogni parte del pacchetto.
+function leggiWord(pagina) {
+  return pagina.evaluate(async (doc) => {
+    const { api } = await import("/bench/fake-ipc.ts");
+    const { revision, bytes } = await api.readPackage(doc, "giro");
+    const file = new Uint8Array(bytes);
+    const vista = new DataView(file.buffer, file.byteOffset, file.byteLength);
+    // L'indice dello zip: il record in fondo, poi una voce per parte.
+    let fine = file.length - 22;
+    while (fine >= 0 && vista.getUint32(fine, true) !== 0x06054b50) fine -= 1;
+    if (fine < 0) throw new Error("il Word salvato non è uno zip");
+    const parti = [];
+    let documento = null;
+    for (let n = vista.getUint16(fine + 10, true), at = vista.getUint32(fine + 16, true); n > 0; n -= 1) {
+      const lungo = vista.getUint16(at + 28, true);
+      const nome = new TextDecoder().decode(file.subarray(at + 46, at + 46 + lungo));
+      parti.push(nome);
+      if (nome === "word/document.xml") {
+        const locale = vista.getUint32(at + 42, true);
+        const da = locale + 30 + vista.getUint16(locale + 26, true) + vista.getUint16(locale + 28, true);
+        const dati = file.slice(da, da + vista.getUint32(at + 20, true));
+        documento = vista.getUint16(at + 10, true) === 0
+          ? new TextDecoder().decode(dati)
+          : await new Response(new Blob([dati]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+      }
+      at += 46 + lungo + vista.getUint16(at + 30, true) + vista.getUint16(at + 32, true);
+    }
+    if (documento === null) throw new Error("il Word salvato non ha il documento");
+    const xml = new DOMParser().parseFromString(documento, "application/xml");
+    // Il motore scrive accanto a una casella di testo la copia di riserva per
+    // i Word vecchi, con le stesse parole: qui si legge solo la casella.
+    for (const riserva of [...xml.getElementsByTagName("mc:Fallback")]) riserva.remove();
+    const paragrafi = [...xml.getElementsByTagName("w:p")].map((p) => [...p.getElementsByTagName("w:t")].map((t) => t.textContent).join(""));
+    return { revisione: revision, paragrafi, parti };
+  }, WORD);
 }
+
+/// Il Word prima della frase.
+let primaDelWord = null;
 
 const word = {
   id: "word",
@@ -144,28 +165,37 @@ const word = {
   async fai(pagina, giro) {
     await giro.apri(QUERY);
     await pagina.waitForFunction(() => !document.querySelector(".avvio"), null, { timeout: 30_000 });
+    primaDelWord = await leggiWord(pagina);
     await apriDallAlbero(pagina, WORD_FOLDER, WORD);
-    const paragrafo = pagina.locator(`.pane.focus .rich-surface .ProseMirror p:has-text("${PARAGRAFO}")`);
-    await paragrafo.waitFor();
-    // Il clic nel paragrafo, poi in fondo alla riga, come chi continua a
-    // scrivere dopo il punto.
-    await paragrafo.click();
-    await pagina.keyboard.press("End");
+    await pagina.waitForSelector(".pane.focus .dx:not([data-loading]) canvas.dx-tile", { timeout: 120_000 });
+    // In fondo al documento, come chi continua a scrivere.
+    await pagina.focus(".pane.focus .dx-ime");
+    await pagina.keyboard.press("Control+End");
     await pagina.keyboard.type(` ${FRASE}`);
+    // La copia per i lettori di schermo ha un paragrafo per riga: la frase può andare a capo.
+    await pagina.waitForFunction(
+      (frase) => [...document.querySelectorAll(".pane.focus .dx-flow p")].map((p) => p.textContent).join(" ").includes(frase),
+      FRASE,
+    );
     await pagina.keyboard.press("Control+S");
     await salvato(pagina);
   },
-  async controlla(pagina, host) {
-    const scritture = await chiamateSu(host, "writeDocument", WORD);
-    verifica(scritture.length > 0, "il Word non si è salvato: nessuna scrittura nel finto");
-    const ultima = paragrafiDelWord(scritture.at(-1)[1]);
-    verifica(ultima.includes(`${PARAGRAFO} ${FRASE}`), "l'ultimo salvataggio non ha la frase in fondo al paragrafo");
-    // Il finto tiene ciò che si è salvato, e nient'altro è cambiato: gli
-    // altri paragrafi sono quelli di prima.
-    const ora = paragrafiDelWord(await host.testo(WORD));
-    verifica(JSON.stringify(ora) === JSON.stringify(ultima), "il Word nel finto non è quello dell'ultimo salvataggio");
-    verifica(ora.filter((p) => p.includes(FRASE)).length === 1, "la frase è finita in più di un paragrafo");
-    await pagina.waitForSelector(`.pane.focus .rich-surface .ProseMirror p:has-text("${FRASE}")`);
+  async controlla(pagina) {
+    const ora = await leggiWord(pagina);
+    verifica(ora.revisione !== primaDelWord.revisione, "il Word non si è salvato: la revisione nel finto è quella di prima");
+    // Il file che si è salvato ha la frase in un paragrafo solo, e gli altri
+    // paragrafi sono quelli di prima; nessuna parte del pacchetto si perde.
+    const conFrase = ora.paragrafi.filter((p) => p.includes(FRASE));
+    verifica(conFrase.length === 1, `la frase è in ${conFrase.length} paragrafi del file salvato, non in uno`);
+    const senza = ora.paragrafi.map((p) => p.replace(` ${FRASE}`, ""));
+    const prima = primaDelWord.paragrafi;
+    const primo = senza.findIndex((p, i) => p !== prima[i]);
+    verifica(
+      primo < 0 && senza.length === prima.length,
+      `il salvataggio ha cambiato altri paragrafi del Word: erano ${prima.length}, sono ${senza.length}; il primo diverso era ${JSON.stringify(prima[primo])}, è ${JSON.stringify(senza[primo])}`,
+    );
+    const perse = primaDelWord.parti.filter((nome) => !ora.parti.includes(nome));
+    verifica(perse.length === 0, `il salvataggio ha perso le parti ${perse.join(", ")}`);
     verifica(!(await pagina.isVisible(".pane.focus .tab.dirty")), "la linguetta del Word si dice ancora non salvata");
   },
 };
@@ -309,6 +339,29 @@ let tratto = null;
 /// Il testo del disegno prima del rettangolo.
 let primaDelRettangolo = "";
 
+/// Aspetta che la pagina del disegno non si muova più.
+async function paginaFerma(pagina) {
+  const pagine = pagina.locator(".draw-editor .draw-surface .draw-page");
+  let prima = "";
+  for (let i = 0; i < 50; i += 1) {
+    const ora = JSON.stringify(await pagine.boundingBox());
+    if (ora !== "null" && ora === prima) return;
+    prima = ora;
+    await pagina.waitForTimeout(100);
+  }
+  throw new Error("la pagina del disegno non sta ferma");
+}
+
+/// Aspetta che il testo del disegno nel finto host non sia più `prima`: il
+/// salvataggio parte poco dopo il gesto, e fino ad allora dice ancora «salvato».
+async function disegnoScritto(pagina, prima) {
+  for (let i = 0; i < 100; i += 1) {
+    if ((await leggi(pagina, DISEGNO)) !== prima) return;
+    await pagina.waitForTimeout(100);
+  }
+  throw new Error("il rettangolo non arriva nel testo del disegno");
+}
+
 const svg = {
   id: "svg",
   nome: "un disegno SVG: il rettangolo fa una forma, e la forma è nel testo del disegno",
@@ -319,10 +372,15 @@ const svg = {
     await pagina.waitForSelector(".vector-surface .vector-draw", { state: "attached" });
     if (await pagina.$eval(".pane.focus .vector-surface .vector-draw", (d) => d.hidden).catch(() => false)) await pagina.keyboard.press("Control+e");
     await pagina.waitForSelector(".draw-editor .draw-surface");
-    // Il disegno è pronto quando la barra di stato conta i suoi oggetti.
-    const oggetti = Number(/(\d+) oggetti/.exec(await aspettaNota(pagina, (nota) => /\d+ oggetti/.test(nota)))[1]);
-    await pagina.click('.draw-editor .draw-tool[data-tool="rect"]');
-    await pagina.waitForSelector('.draw-editor .draw-tool[data-tool="rect"][aria-pressed="true"]');
+    // Il disegno è pronto quando la sua pagina sta ferma: l'inquadratura è fatta.
+    // La nota del menu ⋯ non conta gli oggetti: con la banda del disegno in
+    // vista non ne ripete niente (`status.ts`).
+    await paginaFerma(pagina);
+    // Lo strumento si prende dalla barra fluttuante: il vassoio si apre sulla
+    // scheda della selezione e quel tasto lì non si vede.
+    const rettangolo = '.pane.focus [data-fb-id="tool:rectangle"]';
+    await pagina.click(`${rettangolo}:visible`);
+    await pagina.waitForSelector(`${rettangolo}[aria-pressed="true"]:visible`);
     // Un rettangolo nel bianco della pagina, a destra dei fili.
     const carta = await pagina.locator(".draw-editor .draw-surface .draw-page").boundingBox();
     verifica(carta !== null, "la pagina del disegno non si vede");
@@ -333,13 +391,13 @@ const svg = {
     await pagina.mouse.move((da.x + a.x) / 2, (da.y + a.y) / 2, { steps: 5 });
     await pagina.mouse.move(a.x, a.y, { steps: 5 });
     await pagina.mouse.up();
-    await aspettaNota(pagina, (nota) => nota.includes(`${oggetti + 1} oggetti`));
+    await disegnoScritto(pagina, primaDelRettangolo);
     await salvato(pagina);
     // La pagina sullo schermo è larga quanto il `viewBox` del disegno, alla
     // scala dello zoom.
     const viewBox = /\bviewBox="[-\d.]+ [-\d.]+ ([\d.]+) /.exec(primaDelRettangolo);
     verifica(viewBox !== null, "il disegno non ha un viewBox");
-    tratto = { larghezza: a.x - da.x, altezza: a.y - da.y, scala: carta.width / Number(viewBox[1]), oggetti };
+    tratto = { larghezza: a.x - da.x, altezza: a.y - da.y, scala: carta.width / Number(viewBox[1]) };
   },
   async controlla(pagina, host) {
     const ora = await host.testo(DISEGNO);
@@ -361,7 +419,7 @@ const svg = {
     const perse = [...prima].filter((id) => !rettangoli(ora).some((r) => r.id === id));
     verifica(perse.length === 0, `il salvataggio ha perso i rettangoli ${perse.join(", ")}`);
     const banda = await bandaDiStato(pagina);
-    verifica(banda.includes(`${tratto.oggetti + 1} oggetti`), `la nota del menu ⋯ dice «${banda.replace(/\s+/g, " ")}»`);
+    verifica(banda.includes("Salvato"), `la nota del menu ⋯ dice «${banda.replace(/\s+/g, " ")}»`);
   },
 };
 

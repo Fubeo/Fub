@@ -73,10 +73,6 @@ name = "roundtrip"
 path = "tests/roundtrip.rs"
 
 [[test]]
-name = "ts_bench"
-path = "tests/ts_bench.rs"
-
-[[test]]
 name = "ts_paper"
 path = "tests/ts_paper.rs"
 

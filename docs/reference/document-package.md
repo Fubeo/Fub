@@ -8,7 +8,7 @@ L'host resta padrone del file sul disco e scambia con il worker i byte del pacch
 ## Forme
 
 - **`PackageMeta`**: `{ v: 1, format: "docx" | "odt" | "rtf" | "doc", readonly: "import" | "protected" | "lossy" | null, missing: string[], lang: string | null, body_only: boolean, size: number }`. L'elenco `missing` ha al più 64 voci (`MISSING_MAX`, oltre chiude con `…`); una `lang` vuota viene normalizzata a `null`.
-- **`DocumentWriteHeader`** (testata HTTP `x-fub-document-write`): `{ id, base, vault?, open?, create }`, dove `base` è la revisione `u64` scritta come stringa decimale; campi sconosciuti o `base` non numerica sono rifiutati.
+- **`DocumentWriteHeader`** (testata HTTP `x-fub-document-write`): `{ id, base, vault?, open?, create }`, dove `base` è la revisione com'è uscita dall'host (`sha256:…`), una stringa opaca di al più 128 caratteri ASCII visibili; campi sconosciuti o una `base` vuota, più lunga o con spazi sono rifiutati.
 - **`DocumentText::Package`** (`"package"`): affianca `"source"` e `"grid_journal"` per i documenti aperti come pacchetto.
 
 ## Limiti
@@ -27,7 +27,7 @@ L'editor dei documenti legge e scrive il documento come pacchetto intero, con le
 - `read_document_rendition`: i byte di un'immagine del documento come corpo binario (`InvokeBody::Raw`, al più `64 MiB`, `RENDITION_INPUT_MAX_BYTES`, oltre è `BadArgs` prima della copia), e in risposta il suo PNG come corpo binario: un TIFF (la prima pagina, col decodificatore delle immagini di WordCraft, entro 512 MiB di memoria) o un EMF o un WMF (il lettore dei metafile di craft-libs, disegnato con `tiny-skia` e le regole di disegno di WordCraft, testo compreso), a due pixel per pixel CSS e col lato lungo al più `4096` px (si riduce). Vuoto quando non c'è resa: un altro formato, un file che non si legge, oltre 10 s. Senza vault: i byte li manda il client, che li ha già letti dal pacchetto. Le rese sono una alla volta e si ricordano per impronta del contenuto (64 MiB, `fub_format_rich::assets::rendition`).
 - `.odt`, `.rtf` e `.doc` si leggono convertiti e in sola lettura (`import`): si salvano con nome con `create: true` su un nome `.docx` che non c'è (`exists` se c'è), e i byte devono essere un `.docx` leggibile.
 - `save_document_draft`: la bozza di recupero del pacchetto (il buffer di crash dell'editor dei documenti). I byte come corpo binario, i parametri nella stessa `DocumentWriteHeader` con `create: false` (`create: true` è `BadArgs`, `open` non serve). Senza il turno di scrittura, come `save_draft`: la bozza copre proprio il tempo di un salvataggio lento. Oltre `DRAFT_PACKAGE_MAX_BYTES` è `too_large`, e la bozza di prima resta; anche una scrittura che fallisce la lascia (il disco pieno ha la sua voce, `host.document.draft_full`).
-- `read_document_draft_package { id, vault? }`: l'ultima bozza come corpo binario, una riga JSON `{"base":"…","at":"…"}` (la revisione da cui il lavoro è partito e i millisecondi della bozza, `u64` come stringhe), un `\n` e i byte `.docx`; nessuna bozza è un corpo vuoto. Quale vince fra bozza e file lo decide la sessione.
+- `read_document_draft_package { id, vault? }`: l'ultima bozza come corpo binario, una riga JSON `{"base":"…","at":"…"}` (la revisione da cui il lavoro è partito e i millisecondi della bozza, un `u64` come stringa), un `\n` e i byte `.docx`; nessuna bozza è un corpo vuoto. Quale vince fra bozza e file lo decide la sessione.
 
 ### Le bozze sul disco
 

@@ -59,6 +59,7 @@ export interface DocxWasmExports {
   fub_objects(handle: number, ptr: number, len: number): number;
   fub_set_drawing(handle: number, ptr: number, len: number): number;
   fub_state(handle: number, ptr: number, len: number): number;
+  fub_selected_text(handle: number, ptr: number, len: number): number;
   fub_proof_text(handle: number, page: number): number;
   fub_proof_rects(handle: number, ptr: number, len: number): number;
   fub_find(handle: number, ptr: number, len: number): number;
@@ -85,6 +86,7 @@ const FUNCTIONS = [
   "fub_objects",
   "fub_set_drawing",
   "fub_state",
+  "fub_selected_text",
   "fub_proof_text",
   "fub_proof_rects",
   "fub_find",
@@ -599,6 +601,14 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         const body = text({ sel: request.selection, ids: request.ids });
         ok(withInput(body, (p, n) => m.fub_state(request.docId, p, n)));
         return { result: { type: "state", state: commandState(json("state")) }, transfer: [] };
+      }
+      case "selectedText": {
+        ok(withInput(text({ sel: request.selection }), (p, n) => m.fub_selected_text(request.docId, p, n)));
+        const out = json("selected text");
+        return {
+          result: { type: "selectedText", text: nameOrNull(out.text, "selected text"), revision: revision(out.revision) },
+          transfer: [],
+        };
       }
       case "proofText": {
         ok(m.fub_proof_text(request.docId, request.page));

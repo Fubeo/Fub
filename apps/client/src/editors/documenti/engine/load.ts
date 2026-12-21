@@ -7,6 +7,10 @@
 // `WebAssembly.Module`, oppure `moduleFailed` con il perché, e le chiamate
 // rispondono `load_failed`. La finestra non importa mai il modulo virtuale:
 // così l'asset del motore resta uno, quello del worker.
+//
+// Il modulo compilato resta alla finestra, uno per tutti: ogni documento ha il
+// suo worker, e senza di lui ogni apertura riscaricherebbe e ricompilerebbe il
+// motore (nella WebView vera la memoria cresceva a ogni documento aperto).
 
 import { openLifetime } from "../../../ui/lifetime";
 import type { DocWorkerInbound, DocWorkerOutbound, DocWorkerPort, DocWorkerReply } from "./protocol";
@@ -26,7 +30,16 @@ export interface DocWorkerPortOptions {
   readonly makeWorker?: () => DocWorkerLike;
   /** Compila il modulo nella finestra (predefinito: `WebAssembly.compile`). */
   readonly compile?: (bytes: ArrayBuffer) => Promise<WebAssembly.Module>;
+  /** Dove sta il modulo già compilato (predefinito: uno per la finestra). */
+  readonly store?: DocModuleStore;
 }
+
+/** Il modulo del motore già compilato, o `null` finché nessun worker l'ha fatto. */
+export interface DocModuleStore {
+  module: WebAssembly.Module | null;
+}
+
+const windowStore: DocModuleStore = { module: null };
 
 function defaultWorker(): DocWorkerLike {
   return new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }) as unknown as DocWorkerLike;
@@ -40,6 +53,7 @@ function describe(event: Event): string {
 
 export function createDocWorkerPort(options: DocWorkerPortOptions = {}): DocWorkerPort {
   const worker = (options.makeWorker ?? defaultWorker)();
+  const store = options.store ?? windowStore;
   const compile = options.compile ?? ((bytes: ArrayBuffer) => WebAssembly.compile(bytes));
   const life = openLifetime();
   const replies = new Set<(reply: DocWorkerReply) => void>();
@@ -53,8 +67,13 @@ export function createDocWorkerPort(options: DocWorkerPortOptions = {}): DocWork
       for (const handler of [...replies]) handler(message);
       return;
     }
+    if (message.kind === "compiled") {
+      store.module = message.module;
+      return;
+    }
     compile(message.bytes).then(
       (module) => {
+        store.module = module;
         if (!closed) worker.postMessage({ kind: "module", module });
       },
       (error: unknown) => {
@@ -77,6 +96,9 @@ export function createDocWorkerPort(options: DocWorkerPortOptions = {}): DocWork
     worker.removeEventListener("error", onFailure);
     worker.removeEventListener("messageerror", onFailure);
   });
+
+  // Prima di ogni chiamata: il worker lo trova già quando apre il motore.
+  if (store.module) worker.postMessage({ kind: "module", module: store.module });
 
   return {
     post(envelope, transfer) {

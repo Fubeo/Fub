@@ -18,7 +18,7 @@ describe("i moduli che il server del banco scalda", () => {
       "./src/editors/spatial/lazy.ts",
       "./src/editors/spatial/surface.ts",
       "./src/editors/spatial/pdf/surface.ts",
-      "./src/editors/rich/surface.ts",
+      "./src/editors/documenti/surface.ts",
       "./src/editors/grid/engine.ts",
       "./src/editors/base/surface.ts",
       "./src/editors/craft/surface.ts",

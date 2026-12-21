@@ -382,11 +382,9 @@ async function loadCanvasCards(options: SurfaceBootstrapOptions, ports: CanvasCa
     import("./cards/kinds/drawing"),
     import("./cards/kinds/canvas"),
   ]);
-  // Le miniature dei documenti a pacchetto, con l'editor nuovo (T23): il
-  // modulo è piccolo, il motore arriva alla prima miniatura.
-  const thumbs = (await import("../documenti/flag")).editorDocumentiNuovo()
-    ? (await import("../documenti/thumb-host")).lazyDocThumbs()
-    : undefined;
+  // Le miniature dei documenti: il modulo è piccolo, il motore arriva alla
+  // prima miniatura.
+  const thumbs = (await import("../documenti/thumb-host")).lazyDocThumbs();
   windowSnapshots ??= { cache: new CardCache(), vault: openVaultRoot() };
   const snapshots = windowSnapshots.cache;
   // Un file cambiato non mostra più l'immagine ferma di prima, in nessuna
@@ -450,7 +448,7 @@ async function loadCanvasCards(options: SurfaceBootstrapOptions, ports: CanvasCa
     }
     const renderers = [
       ...fixed,
-      documents.documentCardRenderer({ show: ports.note.show, watch, open, writes: host === "note", ...(thumbs ? { thumbs } : {}) }),
+      documents.documentCardRenderer({ show: ports.note.show, watch, open, writes: host === "note", thumbs }),
     ];
     // Il disegno che si modifica sul posto è della nota (T46): sulla lavagna
     // un `.svg` resta una scheda d'immagine.
@@ -1068,33 +1066,15 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
       formats: RICH_FORMATS,
       factory: {
         load: async () => {
-          // L'editor nuovo (piano dell'editor Word, T21) c'è solo in sviluppo, con
-          // `?documenti=wordcraft`: la build vera non lo contiene e non compila il motore.
-          const [{ mountRichSurface }, documenti] = await Promise.all([
-            import("../rich/surface"),
-            import.meta.env.DEV ? import("./documenti-mount") : null,
-          ]);
-          const legacy: SurfaceFactory = {
-            mount: (profile, context) => mountRichSurface(profile, context, {
-              onChange: options.onChange,
-              onSelectionChange: options.onSelectionChange,
-              images: options.drawingImages,
-              shellCommand: options.runShellCommand ? (id) => () => options.runShellCommand!(id) : undefined,
-              requestMode: options.requestMode ? (mode) => options.requestMode!(context.paneId, mode) : undefined,
-              requestLook: options.requestLook ? (look) => options.requestLook!(context.paneId, look) : undefined,
-              proof: {
-                ports: proofPorts(openVaultRoot()),
-                notify: options.slash ? (message) => options.slash!.notify(message) : undefined,
-              },
-            }),
-          };
-          return documenti ? documenti.documentiFactory(legacy, {
+          const { documentiFactory } = await import("./documenti-mount");
+          return documentiFactory({
+            onSelectionChange: options.onSelectionChange,
             requestMode: options.requestMode,
             requestLook: options.requestLook,
             notify: options.slash ? (message, tone) => options.slash!.notify(message, tone) : undefined,
             openDocument: options.onOpenDocument,
             ports: options.documentPorts,
-          }) : legacy;
+          });
         },
       },
     }),

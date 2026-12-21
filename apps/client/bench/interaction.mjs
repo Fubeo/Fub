@@ -297,10 +297,10 @@ async function measure(stage, interaction, scene) {
 /// Apre la nota sintetica nella modalità data e misura battute e cursore.
 async function measureTyping(stage, sections, mode) {
   // Le schede di foglio e i valori di cella leggono la cartella del banco
-  // (`workbook=1`); le schede anche il contratto (`pdf-scena`).
+  // (`workbook=1`); le schede anche il contratto (`pdf-scena`) e la lettera (`documento`).
   const cards = CARDS[sections] ?? null;
   const values = sections === "valori-100";
-  const extra = cards ? "&workbook=1&pdf-scena=domanda" : values ? "&workbook=1" : "";
+  const extra = cards ? "&workbook=1&pdf-scena=domanda&documento=lettera" : values ? "&workbook=1" : "";
   const scene = { id: `battuta-${sections}`, query: `live=battuta-${sections}${extra}`, prepare: async () => {} };
   const page = await openPage(stage.browser, "dark", { clock: false });
   if (cards?.viewport) await page.setViewportSize(cards.viewport);

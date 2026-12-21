@@ -271,7 +271,7 @@ selezione di prima. Dopo l'ultimo controllo della finestra si riparte dal primo.
   la lettura di `editor.tab-focus`; `editors/text/tab-exit.ts`: la parte di
   CodeMirror (`armTabExit`, l'Esc dei blocchi in `blocks/selection.ts`, dove
   va il fuoco che esce e `textLeadIn`, la testata che viene prima del testo);
-  `editors/rich/engine.ts`: la stessa regola nel documento;
+  `editors/documenti/input/keys.ts`: la stessa regola nel documento;
 - `apps/client/src/editors/text/profiles/markdown/surface.ts`: le tre modalità
   (`MARKDOWN_MODES`), `markdownModeOf`, il montaggio dei blocchi in Scrittura
   e il cambio di `editor.blocks` sulla vista aperta; `blocks/keys.ts`: i tasti

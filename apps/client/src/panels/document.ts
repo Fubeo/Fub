@@ -524,7 +524,7 @@ function createPane(id: string): PaneElements {
   const formatBar = createFormatBar({ ...barHost, blocks: true, form: currentToolbarForm });
   const selectionBubble: SelectionBubble = createSelectionBubble({
     ...barHost,
-    wanted: () => bubbleWanted(miniBarMode(), currentToolbarForm(), barHost.surface()?.ownBar === true),
+    wanted: () => bubbleWanted(miniBarMode(), currentToolbarForm(), barHost.surface()),
     active: () => root.contains(document.activeElement) || selectionBubble.element.contains(document.activeElement),
   });
   root.append(tabsShell, toolbarEl, formatBar.element, conflictEl, noticeEl, contentEl);

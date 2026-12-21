@@ -5,8 +5,8 @@ use super::*;
 use fub_abi::text::{Arg, Text};
 
 use fub_host::document_package::{
-    DocumentPackageError, DocumentWriteHeader, PackageFailure, DOCUMENT_WRITE_HEADER,
-    DRAFT_PACKAGE_MAX_BYTES, PACKAGE_MAX_BYTES, RENDITION_INPUT_MAX_BYTES,
+    is_wire_revision, DocumentPackageError, DocumentWriteHeader, PackageFailure,
+    DOCUMENT_WRITE_HEADER, DRAFT_PACKAGE_MAX_BYTES, PACKAGE_MAX_BYTES, RENDITION_INPUT_MAX_BYTES,
 };
 
 /// Quanti byte di intestazione si accettano: un id, un vault, una revisione e
@@ -136,7 +136,7 @@ fn draft_frame(draft: fub_host::DraftPackage) -> Vec<u8> {
 
 /// L'intestazione della scrittura: presente, entro il tetto, percent-encoding
 /// UTF-8 valido, e la forma di [`DocumentWriteHeader`] (campi sconosciuti,
-/// `id` vuoto o `base` non numerica rifiutati). Ogni scarto è `BadArgs`.
+/// `id` vuoto o `base` che non è una revisione rifiutati). Ogni scarto è `BadArgs`.
 fn document_write_header(
     headers: &tauri::http::HeaderMap,
 ) -> Result<DocumentWriteHeader, PluginError> {
@@ -161,16 +161,15 @@ fn document_write_header(
         .map_err(|_| bad("host.document.write_header_shape", vec![]))
 }
 
-/// Una revisione dal filo: le cifre decimali di un `u64`.
+/// Una revisione dal filo, com'è uscita dall'host ([`is_wire_revision`]).
 fn revision_of(raw: &str) -> Result<Revision, PluginError> {
-    raw.parse::<u64>()
-        .map(|_| Revision::new(raw.to_owned()))
-        .map_err(|_| {
-            PluginError::BadArgs(Text::message(
-                "host.document.bad_revision",
-                vec![Arg::text("value", raw)],
-            ))
-        })
+    if !is_wire_revision(raw) {
+        return Err(PluginError::BadArgs(Text::message(
+            "host.document.bad_revision",
+            vec![Arg::text("value", raw)],
+        )));
+    }
+    Ok(Revision::new(raw))
 }
 
 /// **Un carattere installato nel sistema**, per una famiglia che un documento
@@ -285,7 +284,8 @@ mod tests {
         assert!(refused(&verbatim("%FF%FE")).contains("write_header_encoding"));
         for misshapen in [
             "not json",
-            r#"{"id":"a.docx","base":"uno","create":false}"#,
+            r#"{"id":"a.docx","base":"","create":false}"#,
+            r#"{"id":"a.docx","base":"sha256 uno","create":false}"#,
             r#"{"id":" ","base":"1","create":false}"#,
             r#"{"id":"a.docx","base":"1","create":false,"force":true}"#,
         ] {
@@ -313,12 +313,19 @@ mod tests {
     }
 
     #[test]
-    fn a_revision_is_the_digits_of_a_u64() {
-        assert_eq!(
-            revision_of("18446744073709551615").unwrap().0,
-            "18446744073709551615"
-        );
-        for wrong in ["", "-1", "1.5", "18446744073709551616", "abc"] {
+    fn the_revision_the_host_gives_comes_back_as_it_is() {
+        // Quella vera, non un numero di comodo: con le sole cifre accettate
+        // nessun documento si apriva nell'app.
+        let real = Revision::of_bytes(b"PK\x03\x04");
+        assert_eq!(revision_of(&real.0).unwrap(), real);
+        let header = document_write_header(&headers(&format!(
+            r#"{{"id":"a.docx","base":"{}","create":false}}"#,
+            real.0
+        )))
+        .unwrap();
+        assert_eq!(header.base, real.0);
+        let long = "a".repeat(129);
+        for wrong in ["", " ", "sha256: 1", "a\nb", "è", long.as_str()] {
             assert!(
                 matches!(revision_of(wrong), Err(PluginError::BadArgs(_))),
                 "{wrong}"

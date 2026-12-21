@@ -356,19 +356,6 @@ export const VISTE = {
     },
     app: { scena: "schede-vive-07-ruoli" },
   },
-  /// La scheda di documento a riposo (T44): il prototipo al passo «Ogni
-  /// formato è una scheda» (la lettera in `.docx` accanto al PDF, che il passo
-  /// attiva), l'app dalla scena del verbale a riposo.
-  "scheda-documento": {
-    stati: TUTTI,
-    prototipo: {
-      prepara: async (page) => {
-        await passo(page, "Ogni formato è una scheda");
-        await page.waitForSelector('#win .scard[data-kind="doc"] .docp p');
-      },
-    },
-    app: { scena: "scheda-documento-01-riposo" },
-  },
   /// Le schede affiancate (T42): nel prototipo la coppia `.pair` del
   /// documento d'apertura (il contratto e la lettera), nell'app il
   /// `[!columns]` col contratto e i conti della scena `schede-misura`.

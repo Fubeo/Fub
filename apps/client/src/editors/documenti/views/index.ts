@@ -9,7 +9,9 @@ import { mountHints } from "./suggerimenti";
 import { mountZoom } from "./zoom";
 
 export function mount(ctx: DxPartContext): Disposer {
-  const disposers = [mountNight(ctx), mountModes(ctx), mountZoom(ctx), mountHints(ctx)];
+  const disposers = [mountNight(ctx), mountModes(ctx), mountZoom(ctx)];
+  // I suggerimenti parlano del vassoio e dei modi, che la scheda di una nota non ha.
+  if (!ctx.compact) disposers.push(mountHints(ctx));
   return () => {
     for (const dispose of disposers.reverse()) dispose();
   };

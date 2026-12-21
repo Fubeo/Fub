@@ -1,19 +1,16 @@
-// Quale editor dei documenti si monta (piano dell'editor Word, T21): quello di
-// prima (`rich/surface.ts`) o, con la bandiera di sviluppo `?documenti=wordcraft`
-// (`documenti/flag.ts`), quello nuovo (`documenti/surface.ts`). Stesso
-// proprietario, famiglia, profilo e formati, e i modi di sempre; senza la
-// bandiera il modulo nuovo non si carica. Con la bandiera il documento non ha
-// una sessione di testo: la shell lo apre a pacchetto (`opensAsPackage`), e
-// la sessione del pacchetto (`state/document-session-package.ts`) salva.
+// L'editor dei documenti nella shell: la fabbrica del registro per i formati di
+// un documento. Carica la superficie (`documenti/surface.ts`), il motore nel
+// suo worker e le parti, e dà alla collezione delle sessioni quelle dei
+// pacchetti. Un documento non ha una sessione di testo: la shell lo apre a
+// pacchetto (`packageFormatOf`), e la sessione del pacchetto
+// (`state/document-session-package.ts`) lo salva.
 //
-// Nella scheda di una lavagna (compatta, ospitata o senza pagina) resta
-// l'editor di prima: il nuovo non ha ancora la sua versione per le schede.
+// Nella scheda di una nota la stessa superficie si monta compatta
+// (`context.compact`).
 import type { SurfaceFactory } from "./registry";
-import { editorDocumentiNuovo } from "../documenti/flag";
 import type { DocumentiMountOptions } from "./documenti-parti/types";
 
-export async function documentiFactory(legacy: SurfaceFactory, options: DocumentiMountOptions = {}): Promise<SurfaceFactory> {
-  if (!(options.enabled ?? editorDocumentiNuovo())) return legacy;
+export async function documentiFactory(options: DocumentiMountOptions = {}): Promise<SurfaceFactory> {
   const [{ mountDocumentiSurface }, { createDocWorkerPort }, { DocEngine }, { PackageSessions }, { documentSessions }, { api }, { openVaultRoot }, { hostSystemFonts }, { hostRendition }, { PARTS }] = await Promise.all([
     import("../documenti/surface"),
     import("../documenti/engine/load"),
@@ -47,11 +44,11 @@ export async function documentiFactory(legacy: SurfaceFactory, options: Document
   const parts = await Promise.all(PARTS.map((load) => load(options, { sessions })));
   return {
     mount(profile, context) {
-      if (context.compact || context.hosted || context.pageless) return legacy.mount(profile, context);
       return mountDocumentiSurface(profile, context, {
         sessions,
         parts,
         ...(options.requestMode ? { requestMode: (mode: string) => options.requestMode!(context.paneId, mode) } : {}),
+        ...(options.onSelectionChange ? { onSelectionChange: () => options.onSelectionChange!(context.paneId) } : {}),
         ...(options.requestLook ? { requestLook: (look) => options.requestLook!(context.paneId, look) } : {}),
       });
     },

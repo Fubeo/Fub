@@ -339,7 +339,7 @@ uno spegne il pulsante di chi lo nomina. La superficie Markdown conosce:
   `.column.right`, `.column.delete`, `.sort.ascending`, `.sort.descending`
   (tutti col prefisso `markdown.table`).
 
-La superficie ricca dei documenti di videoscrittura conosce un sottoinsieme
+L'editor dei documenti di videoscrittura conosce un sottoinsieme
 degli stessi id, con lo stesso significato: `text.undo`, `text.redo`,
 `markdown.paragraph`, `markdown.heading.1` … `.6`, `markdown.bold`,
 `markdown.italic`, `markdown.strikethrough`, `markdown.highlight`,
@@ -355,8 +355,9 @@ l'id, il titolo e la descrizione del comando.
 ## Documenti di videoscrittura
 
 Un documento di un formato di `fub-format-rich` (`docx`, `odt`, `rtf` e `doc`
-per `.doc` e `.dot`; feature `rich` di `fub-host`) passa dalle porte dei
-documenti come proiezione ([pacchetto, caratteri, rese](document-package.md#comandi)):
+per `.doc` e `.dot`; feature `rich` di `fub-host`) si apre e si salva come
+[pacchetto](document-package.md#comandi). Le letture semplici e le bozze di un
+editor precedente usano la proiezione, che passa dalle porte dei documenti:
 
 - `read_document` restituisce in `text` la **proiezione** del file: JSON
   chiuso e versionato (`"format": "fub-rich"`, `"version": 4`,

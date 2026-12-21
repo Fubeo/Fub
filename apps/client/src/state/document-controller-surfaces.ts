@@ -700,7 +700,13 @@ export function followRenameInPanes(from: string, to: string): void {
   for (const r of panes.values()) {
     const shown = r.shown;
     const surface = r.surface;
-    if (shown?.k === "doc" && shown.doc === from && surface && r.disposeSurface && !r.bytes
+    if (shown?.k === "doc" && shown.doc === from && surface?.holding && surfaceFollowsRename(surface, from, to)) {
+      // Il documento lo tiene la superficie, che segue già la sua sessione:
+      // qui cambia solo la scheda.
+      r.shown = { ...shown, doc: to };
+      surface.followRename?.(to);
+      refreshNoteClasses(r, to);
+    } else if (shown?.k === "doc" && shown.doc === from && surface && r.disposeSurface && !r.bytes
       && surfaceFollowsRename(surface, from, to)) {
       // La scheda prima, poi lo stacco: il testo che la superficie registra
       // staccandosi va alla sessione col nome nuovo, l'unico che c'è ancora.
