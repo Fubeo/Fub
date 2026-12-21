@@ -14692,6 +14692,10 @@ textarea.of-in {
   gap: 6px;
 }
 
+.of-row > .grow {
+  flex: 1;
+}
+
 .of-btn {
   height: 28px;
   padding: 0 11px;
@@ -15600,7 +15604,8 @@ textarea.of-in {
 /* Il corpo dei pannelli Revisioni, Commenti e Proprietà (`side/index.ts`).
    Nel prototipo schede e interruttore sono della shell (`.note-card` di
    `tree.css`, `.tog` di `graph.css`); nell'app li veste ciascun pannello sotto
-   il suo corpo, come `.xl-side` nel foglio. */
+   il suo corpo, come `.xl-side` nel foglio. L'interruttore veste anche i
+   moduli del vassoio (intestazione e piè di pagina di «Layout»). */
 .dx-side .note-card {
   position: relative;
   z-index: 1;
@@ -15675,7 +15680,8 @@ textarea.of-in {
   color: var(--del, var(--danger));
 }
 
-.dx-side .tog {
+.dx-side .tog,
+.of-form > .tog {
   width: 100%;
   min-height: 30px;
   padding: 0;
@@ -15690,7 +15696,8 @@ textarea.of-in {
   outline-offset: 1px;
 }
 
-.dx-side .tog i {
+.dx-side .tog i,
+.of-form > .tog i {
   position: relative;
   width: 28px;
   height: 16px;
@@ -15700,7 +15707,8 @@ textarea.of-in {
   transition: background 160ms var(--ease);
 }
 
-.dx-side .tog i::after {
+.dx-side .tog i::after,
+.of-form > .tog i::after {
   content: "";
   position: absolute;
   left: 2px;
@@ -15713,11 +15721,13 @@ textarea.of-in {
   transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.dx-side .tog[aria-checked="true"] i {
+.dx-side .tog[aria-checked="true"] i,
+.of-form > .tog[aria-checked="true"] i {
   background: var(--accent);
 }
 
-.dx-side .tog[aria-checked="true"] i::after {
+.dx-side .tog[aria-checked="true"] i::after,
+.of-form > .tog[aria-checked="true"] i::after {
   transform: translateX(12px);
   background: var(--accent-contrast);
 }

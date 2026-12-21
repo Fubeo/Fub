@@ -50,6 +50,26 @@ export const SCENE = [
     },
   },
   {
+    id: "documenti-intestazione",
+    title: "Documenti: il modulo dell'intestazione nella sezione Layout del vassoio",
+    query: LETTERA,
+    prepare: async (page) => {
+      await cursoreAllInizio(page);
+      await page.locator('.pane.focus .of-tab[data-sec="layout"]').click();
+      const head = page.locator('.pane.focus .of-bar[data-sec="layout"] [data-c="head"]');
+      // A 1280 punti, coi due pannelli aperti, Intestazione, Piè di pagina e
+      // Numero di pagina stanno in «Altri comandi»; il modulo nasce sotto il
+      // suo pulsante: la finestra si allarga finché c'è (anche per la mappa).
+      if (!(await head.isVisible())) {
+        await page.setViewportSize({ width: 1680, height: page.viewportSize()?.height ?? 800 });
+        await head.waitFor({ state: "visible" });
+      }
+      await head.click();
+      await page.waitForSelector(".of-pop.of-form .tog");
+      await dueFotogrammi(page);
+    },
+  },
+  {
     id: "documenti-mini-barra",
     title: "Documenti: la mini-barra sul testo scelto col mouse",
     query: LETTERA,

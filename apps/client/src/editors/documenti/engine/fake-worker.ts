@@ -388,7 +388,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             redo: false,
             track: false,
             table: false,
-            page: { paper: "A4", landscape: false, margins: "normal" },
+            page: { paper: "A4", landscape: false, margins: "normal", header: null, footer: null, number: "none", sections: 1 },
             changes: 0,
             change: false,
             selection: sel.anchor.off !== sel.focus.off,

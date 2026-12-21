@@ -39,7 +39,7 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | `crates/formats/` | `crates/formats/` | nessuna |
 | `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
 | `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`) |
-| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`) |
+| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | elenca soltanto il materiale di terzi che questa copia porta |
@@ -87,6 +87,14 @@ Le patch di `patches/`, una per ragione:
   `ShapeExtra::extensions` di craft-wordmodel (patch `0011` di craft-libs),
   perché `model_bridge` porti da un modello all'altro le estensioni delle
   proprietà di una forma che nessuno dei due legge.
+- `0008-intestazione-e-pie-in-ogni-sezione`: «Rimuovi piè di pagina» toglie
+  il piè da ogni sezione, come «Rimuovi intestazione» fa con la sua (prima
+  solo dall'ultima, e le altre lo tenevano); `insert.pageNumber` riconosce il
+  numero che la galleria ha messo, per cambiarlo (`align`) o toglierlo
+  (`remove`) invece di aggiungerne un altro, e «x di y» prende le parole
+  (`words`) che il vassoio dà nella lingua dell'interfaccia invece di «Page
+  … of …». Servono al vassoio dei documenti (Layout); va proposta
+  all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

@@ -16,6 +16,7 @@
 
 import { isPageDisplay } from "./display";
 import type {
+  DocBandState,
   DocCaret,
   DocCommandState,
   DocEngineErrorCode,
@@ -302,7 +303,25 @@ function pageState(value: unknown): DocPageState {
     paper: nameOrNull(p.paper, "page state"),
     landscape: flag(p.landscape, "page state"),
     margins: nameOrNull(p.margins, "page state"),
+    header: bandState(p.header),
+    footer: bandState(p.footer),
+    number: pageNumber(p.number),
+    sections: count(p.sections, "page state"),
   };
+}
+
+/** Un'intestazione o un piè: `null` se non c'è, il testo solo se è semplice. */
+function bandState(value: unknown): DocBandState | null {
+  if (value === null) return null;
+  const b = record(value, "page state");
+  return { text: nameOrNull(b.text, "page state") };
+}
+
+const PAGE_NUMBERS: readonly DocPageState["number"][] = ["none", "center", "right", "of", "other"];
+
+function pageNumber(value: unknown): DocPageState["number"] {
+  if (!PAGE_NUMBERS.includes(value as DocPageState["number"])) throw invalid("page state");
+  return value as DocPageState["number"];
 }
 
 function commandState(value: Record<string, unknown>): DocCommandState {
@@ -478,7 +497,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return { result: { type: "addFont", faces: count(json("font").faces, "face count") }, transfer: [] };
       }
       case "cmd": {
-        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection, also: request.also, join: request.join, page: request.page });
+        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection, also: request.also, join: request.join, page: request.page, stay: request.stay });
         ok(withInput(body, (p, n) => m.fub_cmd(request.docId, p, n)));
         return commandReply(request.docId);
       }

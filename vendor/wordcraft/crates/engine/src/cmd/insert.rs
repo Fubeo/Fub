@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("insert.deleteBookmark", "Delete Bookmark", "Insert › Links", delete_bookmark).params(r#"{"name": string}"#),
         CommandSpec::new("insert.header", "Header", "Insert › Header & Footer", |s, v| header_footer(s, v, true)).params(r#"{"text"?: string, "preset"?: "blank|blankThree|title"}"#),
         CommandSpec::new("insert.footer", "Footer", "Insert › Header & Footer", |s, v| header_footer(s, v, false)).params(r#"{"text"?: string, "preset"?: "blank|blankThree|pageNumber"}"#),
-        CommandSpec::new("insert.pageNumber", "Page Number", "Insert › Header & Footer", page_number).params(r#"{"position"?: "top|bottom|current", "align"?: "left|center|right", "format"?: "x of y"}"#),
+        CommandSpec::new("insert.pageNumber", "Page Number", "Insert › Header & Footer", page_number).params(r#"{"position"?: "top|bottom|current", "align"?: "left|center|right", "format"?: "x of y", "words"?: [before, between] (for "x of y"; default "Page ", " of "), "remove"?: bool (take the gallery number away from the header or footer the caret's page shows)}"#),
         // Pure: going into an existing header/footer changes nothing; one the page doesn't have yet
         // is made by the mutating `insert.createHeader`/`insert.createFooter` (undoable, refused in
         // a protected document).
@@ -118,8 +118,19 @@ pub fn specs() -> Vec<CommandSpec> {
             sel_result(s)
         }),
         CommandSpec::new("insert.removeFooter", "Remove Footer", "Insert › Header & Footer › Footer", |s, _| {
-            if !remove_first_hf(s, false)? {
-                s.doc.last_section.footers = Default::default();
+            if remove_first_hf(s, false)? {
+                return sel_result(s);
+            }
+            // Every section's, as Remove Header does: the last section's alone left the earlier
+            // sections showing theirs.
+            s.doc.last_section.footers = Default::default();
+            for path in s.doc.para_paths(StoryRef::Body) {
+                if s.doc.para(StoryRef::Body, &path).is_some_and(|p| p.section.is_some())
+                    && let Ok(p) = s.doc.para_mut(StoryRef::Body, &path)
+                    && let Some(sec) = p.section.as_mut()
+                {
+                    sec.footers = Default::default();
+                }
             }
             sel_result(s)
         }),
@@ -158,3 +169,5 @@ pub fn specs() -> Vec<CommandSpec> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod running_tests;
