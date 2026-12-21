@@ -335,18 +335,19 @@ appena qualcuno inserisce un item nel mezzo.
 
 ## La CI in breve
 
-- PR **bozza**: CI corta (solo Linux, senza banchi); pronta: completa; `main`: tutto. Un push nuovo su una PR annulla la corsa di prima.
+- PR **bozza**: CI corta (solo Linux, senza banchi); pronta: completa, tranne Windows e le foto;
+  `main`: tutto tranne le foto. Un push nuovo su una PR annulla la corsa di prima.
 - Su una PR `cosa cambia` salta ciò che il diff non può rompere (regole e motivi in `ci.yml`): un
   job saltato così è verde. Se cambiano solo client, documenti, `.claude/` e script (`nativo` falso)
-  girano soltanto i test Rust che leggono quei file, e non girano Windows, varianti di feature e
-  LibreOffice; i banchi del browser guardano solo le aree toccate ([quali](visual-bench.md)). Il resto lo prova `main`.
+  girano soltanto i test Rust che leggono quei file, e non girano varianti di feature e LibreOffice; i banchi del browser guardano solo le aree toccate ([quali](visual-bench.md)). Il resto lo prova `main`.
+- **Le foto** (`banco visivo`) si rifanno una volta sola, a fine area, sulla PR di un ramo
+  `foto/<area>`, con tutte le scene (riga «Foto di fine area» di `docs/TODO.md`). Fino ad allora possono essere indietro.
+- Un cambio che può rompersi solo su Windows (percorsi, file bloccati, processi) si prova prima di unirlo con `ci.yml` a mano sul ramo.
 - Su `main` gira una corsa alla volta, sull'ultima versione: un'unione che arriva intanto aspetta, e
   una più nuova la sostituisce (`cancelled`). Un rosso può venire da più unioni: il custode le elenca.
 - Una bozza con l'etichetta `notte` (le integrazioni lunghe) riceve anche,
-  ogni notte, la CI completa sulla sua testa:
-  [`notte.yml`](../../.github/workflows/notte.yml) lancia `ci.yml` sul ramo,
-  una volta per testa: un difetto di Windows o delle foto si vede entro un
-  giorno. Non è richiesta, e `baseline.yml` non la segue (motivi nel workflow).
+  ogni notte, la CI completa sulla sua testa: [`notte.yml`](../../.github/workflows/notte.yml) lancia `ci.yml` sul ramo,
+  una volta per testa: un difetto di Windows si vede entro un giorno. Non è richiesta, e `baseline.yml` non la segue (motivi nel workflow).
 - macOS e iOS sono in pausa
   ([ADR 0245](../decisions/0245-macos-e-ios-in-pausa.md)): nessuna PR li
   aspetta. [`macos-in-pausa.yml`](../../.github/workflows/macos-in-pausa.yml)
@@ -383,8 +384,8 @@ appena qualcuno inserisce un item nel mezzo.
   dallo strumento della base. Percorsi gestiti aggiunti a un motore si
   verificano con lo strumento della PR, con un avviso, solo se è quello della
   base salvo l'aggiunta; upstream e mirror restano quelli della base.
-- Il gate di release (`.github/scripts/check-release-gate.mjs`) vuole verde ogni
-  job di un push su `main`: aggiungere o rinominare un job richiede di aggiornarlo.
+- Il gate di release (`.github/scripts/check-release-gate.mjs`) vuole verdi ogni
+  job di un push su `main` e le foto, quindi una corsa a mano sul commit del tag: aggiungere o rinominare un job richiede di aggiornarlo.
 - Un test noto come instabile ha un'issue aperta: rilancia una volta i job
   falliti; se un job resta rosso, indaga prima di dirlo instabile.
 - Una corsa: `gh run view <corsa> --json jobs`; il log di un job: `gh api repos/Fubeo/Fub/actions/jobs/<job>/logs`;
@@ -392,7 +393,7 @@ appena qualcuno inserisce un item nel mezzo.
 
 ### Le baseline dal runner
 
-Quando la CI di una PR pronta cade **soltanto** sul banco visivo,
+Quando la CI di una PR `foto/<area>` cade **soltanto** sul banco visivo,
 [`baseline.yml`](../../.github/workflows/baseline.yml) committa sul ramo, come
 `github-actions[bot]`, le foto del runner nuove e cambiate (mai cancellazioni),
 poi rilancia `npm-supply-chain.yml` e `ci.yml` con `riuso_di=<corsa>` (senza,
@@ -401,16 +402,15 @@ predefinito, se il ramo è andato avanti o se la PR ha l'etichetta
 `baseline-a-mano`; non esegue codice della PR e convalida gli artefatti (uno per
 luce caduta, del suo ultimo tentativo) prima di scrivere un file. Le
 regole e le prove: [`baseline-dal-runner.mjs`](../../.github/scripts/baseline-dal-runner.mjs).
-Una scena nuova senza foto fa cadere solo il banco visivo (che non lascia
-unire la PR e fa partire il bot): `bench/scene.test.ts` vuole che ogni scena
-abbia le foto delle sue luci o nessuna, e l'autoprova copre anche questo caso.
+Una scena nuova resta senza foto fino a quella PR, dove fa cadere solo il banco
+visivo: `bench/scene.test.ts` vuole che ogni scena abbia le foto delle sue luci
+o nessuna, e l'autoprova copre anche questo caso.
 
 Nella corsa rilanciata il job `cosa cambia` decide il **riuso**: se il commit
 ha per unico genitore la testa della corsa `riuso_di`, cambia solo
 `apps/client/bench/baseline/*.png` e in quella corsa ogni job tranne il banco
-visivo era verde o saltato, con i test su Linux e Windows (o solo quelli che
-`cosa cambia` non ha saltato, in una PR pronta), gli altri job si saltano e
-contano come in quella corsa; gira soltanto il banco visivo, sulle stesse aree. Il riepilogo
+visivo era verde o saltato (Windows sulle PR non gira), gli altri job si saltano
+e contano come in quella corsa; gira soltanto il banco visivo. Il riepilogo
 dice quali job riusa, o perché gira tutto; il cancello del rilascio no.
 
 Il banco visivo della corsa rilanciata fotografa la testa del ramo, non il

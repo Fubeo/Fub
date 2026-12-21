@@ -12,6 +12,21 @@ indietro. Una scelta che diventa definitiva passa in `decisioni.md`; quando
 finisce, la PR che rimette le cose a posto toglie la riga. Le domande che
 aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
 
+- **Meno giri per la stessa qualità:** le foto del banco si rifanno a fine
+  area e non a ogni PR; Windows lo prova `main` e non le PR; una PR porta una
+  funzione intera, senza rifare sul PC di prova le suite che la CI rifà; le
+  rifiniture che usando l'app non si notano si raccolgono a fine area. Motivo:
+  in due settimane 109 PR su 311 non toccavano il codice dell'app, e la
+  mediana era di 31 righe. Restano a ogni PR le prove su salvataggi, dati e
+  sicurezza, e l'app vera a fine area. Si rivede coi numeri della telemetria
+  dal 2026-12-28; si torna indietro con le condizioni dei job `visual`, `test`
+  e `librerie-runtime` di `ci.yml`. Dal 2026-12-21.
+- **In pausa il cambio del motore PDF** (T27, T28 e da T33 a T50 del piano del
+  PDF) **e la barra fluttuante** (tutto il suo piano): prima di riprenderli
+  l'agente propone al manutentore una versione più corta dei due piani, con
+  ciò che del motore nuovo si può avere anche con quello di oggi. Dal
+  2026-12-21.
+- **Una sessione sola, niente lavoro in parallelo:** confermato il 2026-12-21.
 - **Il telefono in pausa nella CI:** `mobile.yml` (l'APK Android e
   l'emulatore) gira soltanto a mano e non salva cache, perché l'interfaccia
   del telefono fatta finora non piace al manutentore, che la rifarà da capo.
