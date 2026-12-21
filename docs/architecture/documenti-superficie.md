@@ -63,7 +63,8 @@ quello di prima.
   (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
-  interruzione di pagina, sommario, numero di pagina), Layout (margini,
+  interruzione di pagina, sommario, numero di pagina), Disegna («Nascondi
+  l'inchiostro»; gli attrezzi stanno nell'astuccio, vedi sotto), Layout (margini,
   orientamento, dimensione della carta; intestazione e piè di pagina, ognuno
   con un modulo a comparsa, `bar/running-form.ts`: l'interruttore lo mette o
   lo toglie da ogni sezione, il campo riscrive il testo quando è semplice,
@@ -85,7 +86,8 @@ quello di prima.
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
   annulla e ripeti, «Registra», la carta della sezione con la sua
   intestazione, il suo piè e il numero di pagina, quante revisioni ha
-  il corpo e se il cursore è su una, i comandi spenti), riletto al fotogramma dopo
+  il corpo e se il cursore è su una, se c'è inchiostro e se è nascosto, i
+  comandi spenti), riletto al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta
   vecchia non copre una nuova, e col file rotto non si chiede niente. Un
   valore misto si mostra vuoto. In sola lettura, col file rotto o prima
@@ -198,6 +200,24 @@ quello di prima.
   `editors/rich/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di
   ripiego, che fa la finestra. Se il documento si chiude col disegno aperto,
   le modifiche fatte fin lì si salvano.
+- **L'inchiostro** (parte `ink`, `documenti/ink/`, T30): la sezione Disegna
+  del vassoio mostra l'astuccio dell'app (`kit/pen-case`, senza le famiglie
+  della mano e delle forme) e mette in mano l'ultimo attrezzo, la penna la
+  prima volta; uscendo dalla sezione, in Lettura o in sola lettura lo posa.
+  Penna, colori, spessori e lato sono la mano di tutta l'app
+  (`editors/pdf/hand.ts`): una penna scelta qui si ritrova nel PDF. V, P,
+  Maiusc P, E e Maiusc V cambiano attrezzo quando l'astuccio c'è (nel campo
+  della tastiera solo con un attrezzo in mano, se no si scrive); Esc chiude
+  prima il suo riquadro, poi posa l'attrezzo. Mouse e stilo scrivono, il dito
+  scorre la pagina. Il tratto si dipinge sul canvas vivo (`.dx-inkl`) e alzando
+  diventa un segno del documento (`draw.stroke`, un passo di Annulla), sulla
+  pagina dove è cominciato; Maiusc lo tiene dritto, Esc lo annulla. Il motore
+  conosce penna, matita ed evidenziatore: le altre penne dell'astuccio
+  scrivono come la penna. La gomma toglie i tratti interi che tocca
+  (`draw.erase`), tutti in un passo di Annulla; Esc li rimette. «Nascondi
+  l'inchiostro» (`review.hideInk`) toglie i segni dalla vista senza toglierli
+  dal documento, e un segno nuovo li riaccende. Il lazo dell'astuccio è quello
+  della parte `objects`: i tratti sono forme del documento.
 - **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR

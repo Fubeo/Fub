@@ -166,6 +166,11 @@ pub(crate) struct Doc {
     /// Dove stanno le revisioni del corpo, con la revisione locale a cui
     /// sono state lette: si rileggono solo dopo un cambio.
     changes: Option<(u64, Vec<(Pos, Pos)>)>,
+    /// Se c'è dell'inchiostro, con la revisione locale a cui è stato contato.
+    ink: Option<(u64, bool)>,
+    /// L'inchiostro nascosto delle pagine ricordate: «Nascondi inchiostro» non
+    /// rifà l'impaginazione, ma le liste di pagina vanno rifatte.
+    ink_hidden: bool,
 }
 
 impl Doc {
@@ -174,6 +179,7 @@ impl Doc {
         // Come l'impaginazione: senza i segni di revisione se la vista non li mostra.
         let options = DisplayOptions {
             markup: self.session.view.show_markup,
+            hide_ink: self.session.view.hide_ink,
             ..DisplayOptions::default()
         };
         let [(_, header), (_, body)] = page_layers(&self.session.doc, pg, &options);
@@ -252,7 +258,8 @@ impl Doc {
     /// l'impaginazione non è più quella di `before`.
     pub(crate) fn outcome(&mut self, before: &Arc<DocLayout>, result: Value) -> String {
         let after = self.session.layout();
-        let dirty = if Arc::ptr_eq(before, &after) {
+        let ink_hidden = std::mem::replace(&mut self.ink_hidden, self.session.view.hide_ink);
+        let dirty = if Arc::ptr_eq(before, &after) && ink_hidden == self.ink_hidden {
             Vec::new()
         } else {
             self.refresh(&after)
@@ -370,6 +377,8 @@ impl Docs {
                 revision: 0,
                 known: VecDeque::new(),
                 changes: None,
+                ink: None,
+                ink_hidden: false,
             },
         );
         Ok((
@@ -505,7 +514,7 @@ impl Docs {
     /// Lo stato dei comandi alla selezione del riquadro (vedi
     /// [`crate::state`]), con la revisione locale: `{"format", "para",
     /// "undo", "redo", "track", "table", "page", "changes", "change",
-    /// "selection", "disabled", "revision"}`. Non cambia il documento.
+    /// "selection", "disabled", "ink", "revision"}`. Non cambia il documento.
     pub fn state(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: StateRequest = request(request_bytes)?;
         if req.ids.len() > crate::state::MAX_STATE_IDS {
@@ -528,6 +537,11 @@ impl Docs {
         );
         let layout = doc.session.layout();
         let mut state = crate::state::of(&doc.session, &layout, &req.ids, changes);
+        let counted = doc.ink.filter(|(at, _)| *at == doc.revision);
+        let (_, any) = *doc.ink.insert(
+            counted.unwrap_or_else(|| (doc.revision, crate::state::any_ink(&mut doc.session))),
+        );
+        state["ink"] = json!({"any": any, "hidden": doc.session.view.hide_ink});
         state["revision"] = json!(doc.revision.to_string());
         Ok(state.to_string())
     }
