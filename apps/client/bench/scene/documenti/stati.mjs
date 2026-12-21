@@ -60,8 +60,18 @@ export const SCENE = [
     prepare: async (page) => {
       await openWordDocument(page);
       const paper = await page.locator(".pane.focus .dx-paper").first().boundingBox();
-      await page.mouse.dblclick(paper.x + paper.width / 2, paper.y + (paper.width * 43) / 595);
+      const x = paper.x + paper.width / 2;
+      const y = paper.y + (paper.width * 43) / 595;
+      await page.mouse.dblclick(x, y);
       await page.waitForSelector('.pane.focus .dx-hf[data-k="hdr"][data-on]');
+      // La mini-barra sulla parola scelta: col doppio clic che entra
+      // nell'intestazione nasce solo a volte (la scelta passa per un cursore
+      // chiuso, che la spegne: è in docs/TODO.md), con un secondo doppio clic
+      // nell'intestazione già aperta nasce sempre, come nel testo.
+      await page.waitForTimeout(600);
+      await page.mouse.dblclick(x, y);
+      await page.waitForSelector(".pane.focus .of-mini");
+      await page.waitForTimeout(400);
     },
   },
 ];
