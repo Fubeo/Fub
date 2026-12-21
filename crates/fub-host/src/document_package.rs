@@ -195,9 +195,13 @@ mod tests {
     }
 
     #[test]
-    fn write_header_rejects_unknown_fields_and_non_numeric_base() {
+    fn write_header_takes_the_real_revision_and_rejects_the_rest() {
         assert!(DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"42"}"#).is_ok());
-        assert!(DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"abc"}"#).is_err());
+        let real = fub_abi::edit::Revision::of_bytes(b"PK").0;
+        let header = format!(r#"{{"id":"a.docx","base":"{real}"}}"#);
+        assert_eq!(DocumentWriteHeader::parse_json(&header).unwrap().base, real);
+        assert!(DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":""}"#).is_err());
+        assert!(DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"sha256: 1"}"#).is_err());
         assert!(
             DocumentWriteHeader::parse_json(r#"{"id":"a.docx","base":"42","extra":1}"#).is_err()
         );

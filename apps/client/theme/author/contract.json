@@ -12421,7 +12421,8 @@
         "rich-list",
         "look-tema",
         "dx",
-        "dx-scroll"
+        "dx-scroll",
+        "dx-th"
       ],
       "states": [
         "rest",
