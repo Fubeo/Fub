@@ -688,6 +688,7 @@ export const IT_CORNICE = {
 "grid.mode.filtered": "{state} · {shown} di {total} righe",
 "grid.mode.insert": "Inserisci",
 "grid.mode.edit": "Modifica",
+"grid.mode.point": "Punta",
 "grid.mode.hint": "F2 alterna Inserisci e Modifica: in Inserisci le frecce confermano e si spostano, in Modifica muovono il cursore.",
 "grid.surface.edit": "Modifica",
 "grid.surface.edit.desc": "Si scrive nelle celle, si formatta, si calcola",

@@ -117,6 +117,9 @@ export {
 export { fillTarget, gestureRect, openSpan, pixelsToChars } from "./engine-geometry";
 export type { GridChange, GridCommandEffect, GridEngineOptions, GridHost, GridRun } from "./engine-host";
 export { GRID_OVERSCAN, uniformRowRange } from "../core/row-window";
+// I suggerimenti dei tasti viaggiano col motore: `core/grid-mount.ts` li prende da qui,
+// perché un suo `import` fermo legherebbe i due chunk in un ciclo.
+export { gridHints } from "./suggerimenti";
 
 /**
  * I membri `_nome` sono interni al motore: li usano soltanto i file
@@ -817,9 +820,23 @@ export class GridEngine {
     return this._others.length + 1;
   }
 
-  /// Il modo della cella: «Pronto», «Inserisci» o «Modifica».
+  /// Il modo della cella: «Pronto», «Inserisci», «Modifica» o «Punta».
   editMode(): GridEditMode {
+    if (this._editing && this._pointing) return "point";
     return this._editing?.mode ?? "ready";
+  }
+
+  /// La bozza della cella aperta, o `null` a cella chiusa.
+  editingDraft(): string | null {
+    return this._editing?.draft ?? null;
+  }
+
+  /// La Visualizzazione del riquadro: la radice porta `data-mode`, come
+  /// `.xl[data-mode="visualizzazione"]` del simulatore. La sola lettura la
+  /// decide chi monta la griglia (`setReadOnly`), che sa anche quella del file.
+  setViewing(on: boolean): void {
+    if (on) this._root.dataset.mode = "visualizzazione";
+    else delete this._root.dataset.mode;
   }
 
   renderedCellCount(): number {
