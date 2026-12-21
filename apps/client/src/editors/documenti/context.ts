@@ -24,7 +24,7 @@
 import type { Look } from "../../theme/content-look";
 import type { PackageMeta } from "../../host/contract-documents";
 import type { SurfaceEditorActions } from "../core/editor-actions";
-import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
+import { MENU_RULE, type SurfaceClipboardOp, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
 import type { DocCommandState, DocDrawing, DocFound, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
@@ -214,11 +214,16 @@ export interface DxBusEvents {
   readonly "drawing:new": undefined;
   readonly "drawing:open": { readonly id: string };
   readonly "comment:new": undefined;
+  /** Accende o spegne «Registra modifiche»: lo fa il pannello delle revisioni, che chiede prima chi firma (`side/index.ts`). */
+  /** `from`: il pulsante che l'ha chiesto, a cui si ancora il modulo del nome. */
+  readonly "track:set": { readonly on: boolean; readonly from?: HTMLElement };
   readonly "save-copy": undefined;
   /** La riga «Trova», con `replace` anche quella che sostituisce (`bar/find.ts`). */
   readonly "find:open": { readonly replace: boolean };
   /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
   readonly "zoom:open": { readonly anchor: HTMLElement };
+  /** Un gesto degli appunti scelto nel menu del tasto destro (`bar/context-menu.ts`): lo fa `input/clipboard.ts`. */
+  readonly "clipboard:run": { readonly op: SurfaceClipboardOp };
   readonly "ink:replay": undefined;
   readonly "ink:shapes": undefined;
   readonly "ink:auto": undefined;
@@ -230,9 +235,11 @@ export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
   "drawing:new",
   "drawing:open",
   "comment:new",
+  "track:set",
   "save-copy",
   "find:open",
   "zoom:open",
+  "clipboard:run",
   "ink:replay",
   "ink:shapes",
   "ink:auto",
