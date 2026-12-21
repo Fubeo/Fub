@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentPackageFailure, type ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
+import { createManualDriver, setMotionDriver } from "../../moto";
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
 import type { DocDrawing } from "./engine/protocol";
@@ -380,6 +381,38 @@ describe("chiudere con una modifica in volo (T26)", () => {
     await vi.waitFor(() => expect(root.querySelector<HTMLElement>(".dx-paper")!.style.getPropertyValue("--ml")).toBe("36"));
     expect(ctx!.pane.view().pages).toEqual([page, page]);
     surface.destroy();
+  });
+
+  it("la carta nuova arriva dal basso, quella di troppo sbiadisce e poi se ne va; all'apertura niente moto", async () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    try {
+      const h = host();
+      let ctx: DxPartContext | null = null;
+      const { root, surface } = mount({ parts: [{ name: "prova", mount: (c) => ((ctx = c), () => {}) }] }, "", h);
+      await opened(root);
+      expect(root.querySelectorAll(".dx-paper")).toHaveLength(2);
+      expect(driver.plays).toHaveLength(0);
+      const worker = h.workers[0]!;
+
+      worker.measure(FAKE_PAGE, "tre", 3);
+      await ctx!.doc.cmd("text.insert", { text: "a" });
+      await vi.waitFor(() => expect(root.querySelectorAll(".dx-paper")).toHaveLength(3));
+      const papers = [...root.querySelectorAll<HTMLElement>(".dx-paper")];
+      expect(driver.plays.map((play) => play.el)).toEqual([papers[2]]);
+      driver.advance(2000);
+
+      worker.measure(FAKE_PAGE, "una", 1);
+      await ctx!.doc.cmd("text.insert", { text: "b" });
+      await vi.waitFor(() => expect(driver.plays).toHaveLength(3));
+      expect(driver.plays.slice(1).map((play) => play.el)).toEqual([papers[1], papers[2]]);
+      expect(root.querySelectorAll(".dx-paper")).toHaveLength(3);
+      driver.advance(200);
+      await vi.waitFor(() => expect([...root.querySelectorAll(".dx-paper")]).toEqual([papers[0]]));
+      surface.destroy();
+    } finally {
+      setMotionDriver(null);
+    }
   });
 
   it("un comando che non riesce non lascia il documento aperto", async () => {

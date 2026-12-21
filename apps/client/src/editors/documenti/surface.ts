@@ -31,6 +31,7 @@ import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/cli
 import type { DocPageSize, DocPos, DocSelection } from "./engine/protocol";
 import type { DocChange, DocEngine } from "./engine/shared";
 import { DX_GAP, DX_PX } from "./attrs";
+import { animate } from "../../moto/animate";
 import { createInkPainter } from "./paint/ink";
 import { createPainter, type Painter } from "./paint/tiles";
 import {
@@ -285,8 +286,26 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const unit = (): number => parts.context.state.get().zoom * DX_PX;
   const applyUnit = (): void => stage.style.setProperty("--u", `${unit()}px`);
 
+  /** Una pagina di troppo sbiadisce in 160 ms, poi lascia la sua memoria; senza moto se ne va subito. */
+  const leave = (paper: HTMLElement, fade: boolean): void => {
+    // Alla chiusura ci pensano `painter.dispose` e `root.remove`.
+    const gone = (): void => {
+      if (closed) return;
+      painter.release(paper);
+      paper.remove();
+    };
+    if (!fade) return gone();
+    void animate(paper, { to: { opacity: 0 }, duration: 160, whenReduced: "none" }).finished.then(gone);
+  };
+
   const lay = (): void => {
     const laid = layPages(sizes);
+    // La carta nuova arriva dal basso, quella di troppo sbiadisce (`dxLay` del prototipo): una
+    // pagina che si riempie, un orientamento o un formato che ne cambiano il numero. Non quando il
+    // documento si apre, e non in Scrittura, dove la pagina è una sola e lunga quanto
+    // il testo. Coi movimenti ridotti niente (`whenReduced`).
+    const was = recs.length;
+    const moving = was > 0 && status === "open" && mode !== "scrittura";
     tops = laid.tops;
     applyUnit();
     stage.style.setProperty("--pw", `${laid.pw}`);
@@ -300,6 +319,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
         paper.append(el("i", "dx-guide"));
         papers.append(paper);
         rec = recs[i] = { el: paper, list: null };
+        if (moving) animate(paper, { from: { opacity: 0, y: 18, scale: 0.985 }, spring: "soft", whenReduced: "none" });
       }
       rec.el.style.setProperty("--t", `${tops[i]}`);
       rec.el.style.setProperty("--h", `${sizes[i]!.h}`);
@@ -309,10 +329,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       rec.el.style.setProperty("--mb", `${bottom}`);
       rec.el.style.setProperty("--ml", `${left}`);
     }
-    for (const rec of recs.splice(sizes.length)) {
-      painter.release(rec.el);
-      rec.el.remove();
-    }
+    for (const rec of recs.splice(sizes.length)) leave(rec.el, moving);
     // Prima le parti, che riadattano lo zoom alle pagine nuove; poi la carta.
     paneChanged();
     paintNear();
@@ -699,6 +716,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       zoomShown: 1,
       ink: "light",
       selectedObject: null,
+      chosen: null,
     },
     ...(deps.dev !== undefined ? { dev: deps.dev } : {}),
   });

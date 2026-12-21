@@ -22,6 +22,7 @@ import type {
   DocEngineErrorCode,
   DocFontNeed,
   DocHit,
+  DocInkState,
   DocObject,
   DocObjectKind,
   DocOpenOptions,
@@ -310,6 +311,11 @@ function pageState(value: unknown): DocPageState {
   };
 }
 
+function inkState(value: unknown): DocInkState {
+  const ink = record(value, "ink state");
+  return { any: flag(ink.any, "ink state"), hidden: flag(ink.hidden, "ink state") };
+}
+
 /** Un'intestazione o un piè: `null` se non c'è, il testo solo se è semplice. */
 function bandState(value: unknown): DocBandState | null {
   if (value === null) return null;
@@ -342,6 +348,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     selected: nameOrNull(value.selected, "state"),
     blank: flag(value.blank, "state"),
     disabled: value.disabled as string[],
+    ink: inkState(value.ink),
     revision: revision(value.revision),
   };
 }

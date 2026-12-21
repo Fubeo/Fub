@@ -27,7 +27,8 @@ export const INK_PATHS_KEPT = 4096;
 
 /** La penna con cui si ridisegna un tratto del motore. */
 export function inkPenOf(item: DisplayInk): PenId {
-  return item.a < 1 ? "highlighter" : "marker";
+  // Il motore scrive l'evidenziatore a 0,5 e la matita a 0,85 (`freeform.rs`): solo il primo è un velo.
+  return item.a <= 0.6 ? "highlighter" : "marker";
 }
 
 /** Il tracciato SVG (`d`) del contorno di un tratto; vuoto se non si disegna. */

@@ -1,7 +1,7 @@
 // Gli oggetti scelti (T26). La scelta è la selezione del riquadro: il primo oggetto è selezionato come un
 // carattere, gli altri vanno insieme (`pane.also`). Così i comandi, la barra e gli altri riquadri non hanno
 // niente da imparare; qui si tiene solo che cosa sono gli oggetti, chiesto al motore quando cambia qualcosa.
-import type { DxPartContext } from "../context";
+import type { DxChosen, DxPartContext } from "../context";
 import type { DocObject, DocPos, DocSelection } from "../engine/protocol";
 import type { Frame } from "./frame";
 
@@ -65,7 +65,12 @@ export function createChoice(ctx: DxPartContext, frame: Frame, changed: () => vo
   const adopt = (objects: readonly DocObject[]): void => {
     chosen = objects;
     frame.show(objects);
-    ctx.state.set({ selectedObject: objects[0] ? posKey(objects[0].pos) : null });
+    const first = objects[0];
+    const was = ctx.state.get().chosen;
+    const next: DxChosen | null = first ? { kind: first.kind, wrap: first.wrap, drawing: first.svg !== null, count: objects.length } : null;
+    // Lo stesso oggetto richiesto di nuovo non è un cambiamento: il vassoio non si ridisegna.
+    const same = was === next || (was !== null && next !== null && was.kind === next.kind && was.wrap === next.wrap && was.drawing === next.drawing && was.count === next.count);
+    ctx.state.set({ selectedObject: first ? posKey(first.pos) : null, ...(same ? {} : { chosen: next }) });
     changed();
   };
   const drop = (): void => {

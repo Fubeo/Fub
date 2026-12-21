@@ -22,6 +22,7 @@ const INITIAL: DxStateValue = {
   zoomShown: 1,
   ink: "light",
   selectedObject: null,
+  chosen: null,
   broken: false,
 };
 
@@ -44,6 +45,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     selected: null,
     blank: false,
     disabled: [],
+    ink: { any: false, hidden: false },
     revision: 1,
     ...over,
   };
@@ -357,6 +359,44 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(seen()).toBe(false));
   });
 
+  it("la sezione Oggetto c'è con un oggetto scelto, con le voci del suo tipo", async () => {
+    const t = setup();
+    await loaded(t);
+    const tab = () => t.bar.querySelector<HTMLElement>('.of-tab[data-sec="obj"]');
+    const seen = () => tab() !== null && !tab()!.hidden;
+    const shown = (id: string) => {
+      const b = t.btn(id);
+      return b !== null && !b.hidden && b.closest("[data-gone]") === null && !b.hasAttribute("data-gone");
+    };
+    expect(seen()).toBe(false);
+    t.ctx.state.set({ selectedObject: "x", chosen: { kind: "image", wrap: "square", drawing: false, count: 1 } });
+    await vi.waitFor(() => expect(seen()).toBe(true));
+    tab()!.click();
+    await vi.waitFor(() => expect(t.btn("ow-square")).not.toBeNull());
+    // Un'immagine: il testo intorno e il testo alternativo, non i colori né il disegno.
+    expect(t.btn("ow-square").getAttribute("aria-pressed")).toBe("true");
+    expect(shown("o-alt")).toBe(true);
+    expect(shown("o-fill")).toBe(false);
+    expect(shown("o-ed")).toBe(false);
+    t.btn("ow-square").click();
+    t.btn("ow-front").click();
+    expect(t.sent).toEqual([{ command: "arrange.wrap", params: { wrap: "inFrontOfText" } }]);
+    const asked: string[] = [];
+    t.ctx.bus.on("object:alt", () => asked.push("alt"));
+    t.ctx.bus.on("object:remove", () => asked.push("remove"));
+    t.ctx.bus.on("drawing:open", ({ id }) => asked.push(`drawing ${id}`));
+    t.btn("o-alt").click();
+    t.btn("o-x").click();
+    // Un disegno di Fub si modifica accanto; una forma ha riempimento e contorno.
+    t.ctx.state.set({ chosen: { kind: "shape", wrap: "inline", drawing: true, count: 1 } });
+    await vi.waitFor(() => expect(shown("o-fill")).toBe(true));
+    expect(shown("o-line")).toBe(true);
+    t.btn("o-ed").click();
+    expect(asked).toEqual(["alt", "remove", "drawing x"]);
+    t.ctx.state.set({ selectedObject: null, chosen: null });
+    await vi.waitFor(() => expect(seen()).toBe(false));
+  });
+
   it("il pulsante dello zoom dice il numero del riquadro e lo apre, anche in sola lettura", async () => {
     const t = setup({ readonly: true, zoomShown: 0.8 });
     await loaded(t);
@@ -426,6 +466,26 @@ describe("il vassoio del documento (T27)", () => {
     t.setEngine({ track: true });
     t.select();
     await vi.waitFor(() => expect(t.handle.offers.status().map((s) => s.id)).toEqual(["tracking"]));
+  });
+
+  it("Disegna: «Nascondi l'inchiostro» vuole dei segni, si accende quando sono nascosti e lo chiede alla parte «ink»", async () => {
+    const t = setup({ tab: "draw" });
+    const asked: number[] = [];
+    t.ctx.bus.on("ink:hide", () => asked.push(1));
+    await loaded(t);
+    expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("true");
+    t.setEngine({ ink: { any: true, hidden: false } });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("false"));
+    expect(t.btn("k-hide").getAttribute("aria-pressed")).toBe("false");
+    t.btn("k-hide").click();
+    expect(asked).toEqual([1]);
+    expect(t.sent.filter((each) => each.command === "review.hideInk")).toEqual([]);
+    // Nascosto, si riaccende anche se il motore non ne vede più (l'inchiostro nascosto non si tocca).
+    t.setEngine({ ink: { any: false, hidden: true } });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("k-hide").getAttribute("aria-pressed")).toBe("true"));
+    expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("false");
   });
 
   it("Registra non manda il comando da sé: lo chiede al pannello delle revisioni, che chiede chi firma", async () => {

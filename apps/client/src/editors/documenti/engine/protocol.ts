@@ -133,7 +133,15 @@ export interface DocCommandState {
   readonly blank: boolean;
   /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */
   readonly disabled: readonly string[];
+  /** L'inchiostro del documento: se ci sono tratti a mano, e se sono nascosti (`review.hideInk`). */
+  readonly ink: DocInkState;
   readonly revision: number;
+}
+
+/** I tratti a mano del documento, come li conta il ponte. */
+export interface DocInkState {
+  readonly any: boolean;
+  readonly hidden: boolean;
 }
 
 /**

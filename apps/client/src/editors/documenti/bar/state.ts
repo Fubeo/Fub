@@ -51,8 +51,9 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
     if (now.readonly !== before.readonly || now.broken !== before.broken || now.mode !== before.mode) {
       emit();
       refresh();
-    } else if (now.zoomShown !== before.zoomShown) {
-      // Lo zoom non tocca il documento: il numero cambia senza chiedere al motore.
+    } else if (now.zoomShown !== before.zoomShown || now.chosen !== before.chosen) {
+      // Lo zoom e l'oggetto scelto non toccano il documento: il vassoio cambia
+      // senza chiedere al motore (che risponde già alla selezione nuova).
       emit();
     }
   });
@@ -66,8 +67,8 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
   refresh();
   return {
     read: () => {
-      const { readonly, broken, zoomShown } = ctx.state.get();
-      return { cmd, readonly, broken, zoom: zoomShown };
+      const { readonly, broken, zoomShown, chosen } = ctx.state.get();
+      return { cmd, readonly, broken, zoom: zoomShown, chosen };
     },
     refresh,
     subscribe(listener) {

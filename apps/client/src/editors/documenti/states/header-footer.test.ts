@@ -57,7 +57,7 @@ function rig(pages: DocPageSize[] = [page()], readonly = false) {
     painter: { setWriting },
     layers: { root, stage, content, ime },
     shell: {},
-    initial: { mode: "pagina", look: null, readonly, broken: false, tab: null, hf: false, tool: null, dock: null, zoom: 1, ink: "light", selectedObject: null },
+    initial: { mode: "pagina", look: null, readonly, broken: false, tab: null, hf: false, tool: null, dock: null, zoom: 1, ink: "light", selectedObject: null, chosen: null },
     dev: true,
   } as unknown as Parameters<typeof createPartContext>[0]);
   const ctx: DxPartContext = handle.context;

@@ -42,8 +42,8 @@ export interface FakeDocWorker extends DocWorkerPort {
   readonly simulateTrap: (message?: string) => void;
   /** Le prossime `count` chiamate trovano il modulo che non si scarica. */
   readonly failLoad: (count: number) => void;
-  /** Le pagine hanno altre misure: il comando dopo ne riporta l'impronta. */
-  readonly measure: (page: DocPageSize, stamp: string) => void;
+  /** Le pagine hanno altre misure, e con `count` sono di più o di meno: il comando dopo ne riporta l'impronta. */
+  readonly measure: (page: DocPageSize, stamp: string, count?: number) => void;
 }
 
 /** I comandi che il documento finto capisce, con i nomi del ponte. */
@@ -72,6 +72,10 @@ const KNOWN_COMMANDS = new Set([
   "format.bold",
   "review.markup",
   "review.wordCount",
+  // L'inchiostro (T30): il documento finto non ha tratti, i comandi passano e non cambiano niente.
+  "review.hideInk",
+  "draw.stroke",
+  "draw.erase",
   "view.printLayout",
   "view.webLayout",
   ...FAKE_OBJECT_COMMANDS,
@@ -182,6 +186,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
   let trapped: string | null = null;
   let loadFailures = 0;
   let size = FAKE_PAGE;
+  let pageCount = PAGE_COUNT;
   let geometry = FAKE_GEOMETRY;
   const delayMs = opts?.delayMs ?? 0;
   const life = openLifetime();
@@ -213,7 +218,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
   const reply = (doc: FakeDoc, result: unknown, dirtyPages: number[], also: readonly DocPos[]): DocWorkerResult => ({
     type: "cmd",
     result,
-    pageCount: PAGE_COUNT,
+    pageCount,
     dirtyPages,
     selection: doc.selection,
     caret: { page: 0, x: 72 + doc.selection.focus.off * CHAR_WIDTH, top: 75, height: 13, width: 1 },
@@ -238,7 +243,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
           objects: createFakeObjects(text, CHAR_WIDTH, opts?.objects),
           drawings: new Map(Object.entries(opts?.drawings ?? {})),
         });
-        return { type: "open", docId, pageCount: PAGE_COUNT };
+        return { type: "open", docId, pageCount };
       }
       case "addFont":
         faces += 1;
@@ -255,7 +260,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         let result: unknown = null;
         let also: readonly DocPos[] = [];
         if (req.command === "review.wordCount") {
-          result = { pages: PAGE_COUNT, words: doc.text.split(/\s+/).filter(Boolean).length };
+          result = { pages: pageCount, words: doc.text.split(/\s+/).filter(Boolean).length };
         } else if (TYPING.has(req.command)) {
           const params = (req.params ?? {}) as { readonly text?: unknown };
           const [a, b] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
@@ -348,14 +353,14 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
       case "display": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
-        if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
+        if (req.page < 0 || req.page >= pageCount) return failure("page", `no page ${req.page}`);
         const text = req.page === 0 ? doc.text : `Pagina ${req.page + 1}`;
         return { type: "display", page: req.page, revision: doc.revision, list: page(text, doc.bold) };
       }
       case "pageSize": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
-        if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
+        if (req.page < 0 || req.page >= pageCount) return failure("page", `no page ${req.page}`);
         return { type: "pageSize", ...size };
       }
       case "hit": {
@@ -397,6 +402,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             selected: chosenIn(doc.text, sel),
             blank: sel.anchor.off === sel.focus.off,
             disabled: req.ids.filter((id) => !KNOWN_COMMANDS.has(id) || (id === "edit.undo" && doc.revision === 0)),
+            ink: { any: false, hidden: false },
             revision: doc.revision,
           },
         };
@@ -404,7 +410,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
       case "proofText": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
-        if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
+        if (req.page < 0 || req.page >= pageCount) return failure("page", `no page ${req.page}`);
         // Il testo sta tutto sulla prima pagina; la seconda ha solo il suo numero, fuori dal corpo.
         const paras =
           req.page === 0 && doc.text.trim() !== ""
@@ -415,7 +421,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
       case "proofRects": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
-        if (req.page < 0 || req.page >= PAGE_COUNT) return failure("page", `no page ${req.page}`);
+        if (req.page < 0 || req.page >= pageCount) return failure("page", `no page ${req.page}`);
         // Le lettere del documento finto sono larghe uguali, uno scarto ciascuna.
         const rects = req.ranges.map(({ path, start, end }) =>
           req.page === 0 && path.length === 1 && path[0] === 0 && start < end && end <= doc.text.length
@@ -445,7 +451,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
         doc.revision += 1;
-        return { type: "relayout", pageCount: PAGE_COUNT, dirtyPages: [], revision: doc.revision };
+        return { type: "relayout", pageCount, dirtyPages: [], revision: doc.revision };
       }
       case "face":
         if (req.faceId !== FAKE_FACE) return failure("request", `no list has named face ${req.faceId}`);
@@ -498,9 +504,10 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
     failLoad(count) {
       loadFailures = count;
     },
-    measure(page, stamp) {
+    measure(page, stamp, count) {
       size = page;
       geometry = stamp;
+      if (count !== undefined) pageCount = count;
     },
   };
 }

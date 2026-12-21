@@ -33,6 +33,7 @@
 - Quanto pesano i sei motori Craft da soli (prima misura di K0)? → [misure/2026-10-31-motori-linux-ryzen.md](../misure/2026-10-31-motori-linux-ryzen.md)
 - Quanto pesano le librerie a runtime doppie sui tre sistemi (prova di K0, livello 3)? → [misure/2026-10-31-librerie-runtime.md](../misure/2026-10-31-librerie-runtime.md)
 - Quanta parte degli strumenti di PhotoCraft vive dentro l'interfaccia (inventario K0)? → [misure/2026-10-31-photocraft-strumenti.md](../misure/2026-10-31-photocraft-strumenti.md)
+- Quali licenze, caratteri, CMap e codice C portano i motori Craft, e che cosa entra in Fub? → [misure/licenze-motori-craft-2026-11.md](../misure/licenze-motori-craft-2026-11.md)
 - Quanto pesa il riduttore dell'inchiostro in TypeScript e in WebAssembly (piano N3, T17)? → [misure/2026-11-02-inchiostro-wasm.md](../misure/2026-11-02-inchiostro-wasm.md)
 - Il cancello di K3 (lo strato dei motori, `macchina-di-sviluppo`) passa sui numeri? → [misure/2026-11-02-k3-motori-macchina-di-sviluppo.md](../misure/2026-11-02-k3-motori-macchina-di-sviluppo.md)
 - Quanto pesa il nucleo della lavagna in WebAssembly (piano N3, T15)? → [misure/2026-11-03-lavagna-wasm.md](../misure/2026-11-03-lavagna-wasm.md)
