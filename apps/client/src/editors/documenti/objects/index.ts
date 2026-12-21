@@ -329,6 +329,12 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     if (reading) void drawing.finish();
     if (reading || other) choice.release();
   }));
+  // Le voci della sezione «Oggetto» del vassoio (`bar/spec.ts`): le stesse del menu.
+  life.add(ctx.bus.on("object:alt", () => {
+    const object = choice.objects()[0];
+    if (object && allowed()) void altText(object);
+  }));
+  life.add(ctx.bus.on("object:remove", () => void remove()));
   life.add(ctx.bus.on("drawing:new", () => {
     if (allowed()) void drawing.create();
   }));

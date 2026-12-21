@@ -10,12 +10,14 @@
 // il paragrafo del cursore, annulla e ripeti, «Registra», e gli id che il
 // motore adesso non farebbe partire.
 //
-// Le sezioni che qui mancano (Disegna, Oggetto), le voci di Inserisci che
+// La sezione che qui manca (Disegna), le voci di Inserisci che
 // vogliono un riquadro (tabella, immagine, disegno, forme, casella, equazione,
 // link) arrivano con le loro parti: la riga del vassoio in `docs/TODO.md`.
-import type { DocCommandState, DocPageState } from "../engine/protocol";
+import type { DxChosen } from "../context";
+import type { DocCommandState, DocPageState, DocWrap } from "../engine/protocol";
 import {
   OF_INK,
+  OF_MARK,
   officeColors,
   officeList,
   type OfficeBarSpec,
@@ -41,6 +43,8 @@ export interface BarState {
   readonly lastInk: string;
   /** L'ultimo evidenziatore dato, col nome del motore (`yellow`…). */
   readonly lastHl: string;
+  /** L'oggetto scelto, per la sezione «Oggetto»; `null` se si scrive. */
+  readonly chosen: DxChosen | null;
 }
 
 /** Uno stile di `styles.list`, come lo dà il motore. */
@@ -100,6 +104,8 @@ export interface BarDeps {
   hideInk(): void;
   /** Il fuoco torna al documento quando un riquadro si chiude. */
   back(): void;
+  /** Un comando della sezione «Oggetto» che fa la parte `objects`: il testo alternativo, il disegno accanto, togliere. */
+  object(action: "alt" | "drawing" | "remove"): void;
   /** Il vassoio è ancora vivo (un menu letto tardi non si apre su un vassoio smontato). */
   alive(): boolean;
 }
@@ -214,6 +220,22 @@ export const BAR_COMMANDS: readonly string[] = [
   "table.deleteRow",
   "table.deleteColumn",
   "table.deleteTable",
+  "arrange.wrap",
+  "shape.fill",
+  "shape.outline",
+  "object.altText",
+];
+
+/**
+ * Come il testo gira intorno all'oggetto, nell'ordine della cornice
+ * (`DX_WRAPS` di `docx-cmd.js`), col nome del motore (`arrange.wrap`).
+ */
+export const DX_WRAPS: readonly (readonly [engine: DocWrap, id: string, name: BarKey, icon: string])[] = [
+  ["inline", "inline", "wrap.inline", "wrap-inline"],
+  ["square", "square", "wrap.square", "wrap-square"],
+  ["topAndBottom", "topbot", "wrap.topbot", "wrap-topbot"],
+  ["inFrontOfText", "front", "wrap.front", "wrap-front"],
+  ["behindText", "behind", "wrap.behind", "wrap-behind"],
 ];
 
 /** Il nome di uno stile come lo legge chi usa Fub: quelli di Word nella lingua della shell. */
@@ -690,6 +712,55 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     },
   ];
 
+  // «Oggetto» (`dxBarSpec`, la linguetta `obj`): una per tutti gli oggetti, coi
+  // comandi del tipo scelto (`when`). «Modifica l'equazione» arriva col modulo
+  // dell'equazione, insieme a Inserisci › Equazione.
+  const kind = (s: BarState): string => s.chosen?.kind ?? "";
+  const tinted = (s: BarState): boolean => kind(s) === "shape" || kind(s) === "text";
+  const engineHex = (c: string): string | null => (c ? c.replace(/^#/, "").toUpperCase() : null);
+  const object: Item[] = [
+    ...DX_WRAPS.map(
+      ([engine, id, name, icon]): Item => ({
+        id: `ow-${id}`,
+        name: t(name),
+        text: t(`${name}.text` as BarKey),
+        icon,
+        pri: engine === "inline" || engine === "square" ? 8 : 6,
+        when: (s) => kind(s) !== "equation",
+        on: (s) => s.chosen?.wrap === engine,
+        off: (s) => engineOff(s, "arrange.wrap"),
+        run: () => {
+          if (state().chosen?.wrap !== engine) send("arrange.wrap", { wrap: engine });
+        },
+      }),
+    ),
+    "|",
+    {
+      id: "o-fill",
+      name: t("o.fill"),
+      text: t("o.fill"),
+      icon: "bucket",
+      pri: 5,
+      when: tinted,
+      off: (s) => engineOff(s, "shape.fill"),
+      open: (b) => officeColors(b, { back, label: t("o.fill"), colors: OF_MARK, none: t("o.fill.none"), pick: (c) => send("shape.fill", { color: engineHex(c) }) }),
+    },
+    {
+      id: "o-line",
+      name: t("o.line"),
+      text: t("o.line"),
+      icon: "pencil",
+      pri: 5,
+      when: tinted,
+      off: (s) => engineOff(s, "shape.outline"),
+      open: (b) => officeColors(b, { back, label: t("o.line.label"), colors: OF_INK, none: t("o.line.none"), pick: (c) => send("shape.outline", { color: engineHex(c) }) }),
+    },
+    { id: "o-ed", name: t("o.drawing"), text: t("o.edit"), icon: "pencil", pri: 7, when: (s) => s.chosen?.drawing === true, run: () => deps.object("drawing") },
+    { id: "o-alt", name: t("o.alt"), text: t("o.alt"), icon: "text", pri: 4, when: (s) => kind(s) !== "equation", off: (s) => engineOff(s, "object.altText"), run: () => deps.object("alt") },
+    "|",
+    { id: "o-x", name: t("o.remove"), icon: "trash", pri: 4, run: () => deps.object("remove") },
+  ];
+
   const state = (): BarState => ({ ...deps.read(), lastInk: memo.ink, lastHl: memo.hl });
   const sections = [
     { id: "home", name: t("sec.home"), icon: "o-home", items: home },
@@ -698,6 +769,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     { id: "layout", name: t("sec.layout"), icon: "o-layout", items: layout },
     { id: "review", name: t("sec.review"), icon: "o-review", items: review },
     { id: "table", name: t("sec.table"), icon: "table", ctx: true, when: (s: BarState) => !s.broken && s.cmd?.table === true, items: table },
+    { id: "obj", name: t("sec.obj"), icon: "image", ctx: true, when: (s: BarState) => !s.broken && s.chosen !== null, items: object },
   ];
   const left: Item[] = [
     { id: "undo", name: t("undo"), key: readBinding("Mod-z"), icon: "undo", off: (s) => s.cmd?.undo !== true && t("off.undo"), run: () => deps.undo(-1) },
