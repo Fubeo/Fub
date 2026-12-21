@@ -18,6 +18,12 @@ quello di prima.
   (sotto), aspetta che il documento sia aperto nel suo motore, misura le
   pagine e le mette una sotto
   l'altra con 14 punti fra l'una e l'altra.
+- **Il moto della carta**: quando una modifica cambia il numero delle pagine
+  (un testo che riempie la pagina, un orientamento, un formato), la pagina
+  nuova arriva dal basso con una molla morbida e quella di troppo sbiadisce in
+  160 ms prima di lasciare la sua tela (`lay` in `surface.ts`, come `dxLay`
+  del prototipo). Non all'apertura e non in Scrittura, dove la pagina è una
+  sola; coi movimenti ridotti le pagine compaiono e spariscono subito.
 - **Gli stati** (la parte `states`, `documenti/states/`): leggono il file da
   `ctx.file` (nome, metadati, stato, errore, «Riprova», byte). Un'apertura
   oltre i due secondi lo dice; un file che non si apre mostra che cosa è
@@ -94,6 +100,10 @@ quello di prima.
   commento) nasce sopra il testo scelto quando il mouse lo lascia, se nella
   scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
   colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
+  Dopo il rilascio aspetta la scelta del gesto anche se prima passa un
+  cursore chiuso (il doppio clic mette il cursore e poi chiede la parola);
+  un tasto o un clic fuori dalla carta finiscono l'attesa, così una scelta
+  fatta da tastiera o dal vassoio non la mostra.
   «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
   anche se il vassoio ha già tutto, come nel simulatore. Il **menu del tasto
   destro** (`bar/context-menu.ts`, priorità 10, sotto il correttore e
