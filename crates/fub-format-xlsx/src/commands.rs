@@ -49,6 +49,8 @@ pub(crate) const PASTE_FROM: &str = "fub.pasteFrom";
 /// Il testo e la tabella HTML di un intervallo, per gli appunti di sistema:
 /// legge soltanto.
 pub(crate) const COPY_HTML: &str = "fub.copyHtml";
+/// La prova di una formula senza scriverla, del motore: legge soltanto.
+pub(crate) const EVALUATE: &str = "formulas.evaluate";
 /// Dove sta una parte della cartella (T43: `![[Conti.xlsx#Budget!A1:E7]]`
 /// in una nota): un foglio, un intervallo, un nome definito o una tabella
 /// ([`crate::parts`]). Legge soltanto, senza portare la sessione nella
@@ -557,6 +559,10 @@ impl Facade {
                 "edit.copy",
                 json!({ "range": params.get("range"), "html": true }),
             ),
+            EVALUATE => {
+                let params = self.come_nel_file(&params);
+                self.session.execute(EVALUATE, params)
+            }
             _ => self.session.execute(&command.id, params.clone()),
         };
         // Il perché di un rifiuto che la shell sa dire, sulla cartella su cui
@@ -577,6 +583,17 @@ impl Facade {
         doc.undo.clear();
         doc.redo.clear();
         outcome
+    }
+
+    /// I parametri di [`EVALUATE`] con la formula nella forma del file, come la
+    /// cella la scriverebbe ([`crate::nomi_italiani`]): provare `=SOMMA(A1;A2)`
+    /// e scriverla devono dire la stessa cosa.
+    fn come_nel_file(&self, params: &Json) -> Json {
+        let mut params = params.clone();
+        if let Some(Json::String(formula)) = params.get_mut("formula") {
+            *formula = crate::nomi_italiani::formula_del_file(formula, self.workbook());
+        }
+        params
     }
 
     /// [`PASTE_FROM`] sulla selezione del comando: `edit.copy` (o

@@ -109,6 +109,12 @@ describe("il cuore del worker col modulo vero", () => {
     expect(size.widthPt).toBeCloseTo(after.list.w, 1);
     const hit = await ok({ type: "hit", docId: opened.docId, page: 0, x: typed.caret?.x ?? 0, y: (typed.caret?.top ?? 0) + 2 });
     expect(hit.pos?.story).toBe("body");
+    // L'intestazione della pagina («Pagina 1»): la sua parte, e il posto di un punto lì dentro.
+    expect(size.margins.every((margin) => margin > 0)).toBe(true);
+    expect(size.header.story).not.toBeNull();
+    const top = await ok({ type: "hit", docId: opened.docId, page: 0, x: size.margins[3] + 1, y: size.header.y[0] + 2, header: true });
+    expect(top.pos?.story).toEqual({ part: size.header.story });
+    expect(after.list.hf).toBeGreaterThan(0);
     const caret = await ok({ type: "caret", docId: opened.docId, selection: null });
     expect(caret.selection).toEqual(typed.selection);
     // Il cursore di un altro riquadro: la sua selezione, stretta al documento.
@@ -132,6 +138,13 @@ describe("il cuore del worker col modulo vero", () => {
     expect(marks.rects).toHaveLength(1);
     expect(marks.rects[0]).toHaveLength(1);
     expect(marks.rects[0]?.[0]?.w).toBeGreaterThan(5);
+
+    // La ricerca: le maiuscole non contano, e la selezione non si muove.
+    const found = await ok({ type: "find", docId: opened.docId, text: "FUB", from: null });
+    expect(found.hits[0]).toMatchObject({ start: { story: "body", off: 5 }, end: { off: 8 } });
+    expect(found.hits[0]?.rects[0]).toMatchObject({ page: 0 });
+    expect(found).toMatchObject({ next: 0, revision: 1, total: found.hits.length });
+    expect((await ok({ type: "caret", docId: opened.docId, selection: null })).selection).toEqual({ anchor: start, focus: start });
 
     const saved = await ok({ type: "serialize", docId: opened.docId });
     expect([saved.bytes[0], saved.bytes[1]]).toEqual([0x50, 0x4b]);

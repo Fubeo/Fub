@@ -18,6 +18,13 @@
 # Un Fub già aperto continua con la versione vecchia; la nuova parte alla
 # prossima apertura, e un avviso del desktop lo dice.
 #
+# Nel local mode (`fub modo local`) il giro gira su questa macchina, dove
+# ~/.local/bin/fub è il comando degli strumenti: lì niente collegamento né
+# voce di menu (FUB_COLLEGA=0), solo gli eseguibili in ~/.local/opt/fub, che
+# servono al portatile (aggiorna-laptop.sh), e la guardia della reattività.
+# I tetti di memoria della corsia pesante (FUB_LIMITI_PESANTE) valgono anche
+# per il servizio del timer.
+#
 # Il giro prende lo stesso lucchetto dei lavori degli agenti (`cl.sh`), quindi
 # non si sovrappone mai a una prova: aspetta il suo turno.
 set -u
@@ -30,23 +37,24 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
       trap 'rm -f "$conf"' EXIT
       {
         printf 'FUB_CLONE=%q\n' "${FUB_CLUSTER_CLONE:-~/fub-cluster/Fub-release}"
-        printf 'FUB_ENV=%q\n' "${FUB_CLUSTER_ENV:-}"
+        printf 'FUB_ENV=%q\n' "${FUB_CLUSTER_PRELUDIO:+$FUB_CLUSTER_PRELUDIO; }${FUB_CLUSTER_ENV:-}"
         printf 'FUB_DEB_DIR=%q\nFUB_DEB_NOME=%q\n' "${FUB_DEB_DIR:-~/Fub-build}" "${FUB_DEB_NOME:-}"
         printf 'FUB_OGNI=%q\n' "${FUB_AGGIORNA_OGNI:-10min}"
+        cluster_qui && printf 'FUB_COLLEGA=0\nFUB_LIMITI=%q\n' "${FUB_LIMITI_PESANTE:-}"
       } > "$conf"
-      ssh "$FUB_CLUSTER" 'mkdir -p ~/.local/bin ~/.config/fub-aggiorna' || exit 1
+      sul_cluster 'mkdir -p ~/.local/bin ~/.config/fub-aggiorna' || exit 1
       # Su un nome provvisorio, poi al suo posto: un giro che sta leggendo lo
       # script non se lo vede cambiare sotto.
-      scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/.fub-aggiorna.nuovo" || exit 1
-      scp -q "$conf" "$FUB_CLUSTER:.config/fub-aggiorna/.conf.nuovo" || exit 1
-      ssh "$FUB_CLUSTER" 'chmod +x ~/.local/bin/.fub-aggiorna.nuovo && mv -f ~/.local/bin/.fub-aggiorna.nuovo ~/.local/bin/fub-aggiorna && mv -f ~/.config/fub-aggiorna/.conf.nuovo ~/.config/fub-aggiorna/conf && ~/.local/bin/fub-aggiorna --accendi'
+      al_cluster "$(readlink -f "$0")" .local/bin/.fub-aggiorna.nuovo || exit 1
+      al_cluster "$conf" .config/fub-aggiorna/.conf.nuovo || exit 1
+      sul_cluster 'chmod +x ~/.local/bin/.fub-aggiorna.nuovo && mv -f ~/.local/bin/.fub-aggiorna.nuovo ~/.local/bin/fub-aggiorna && mv -f ~/.config/fub-aggiorna/.conf.nuovo ~/.config/fub-aggiorna/conf && ~/.local/bin/fub-aggiorna --accendi'
       exit $?
       ;;
     --stato)
-      exec ssh "$FUB_CLUSTER" '~/.local/bin/fub-aggiorna --mostra'
+      sul_cluster '~/.local/bin/fub-aggiorna --mostra'; exit $?
       ;;
     --spegni)
-      exec ssh "$FUB_CLUSTER" 'systemctl --user disable --now fub-aggiorna.timer && echo "timer spento"'
+      sul_cluster 'systemctl --user disable --now fub-aggiorna.timer && echo "timer spento"'; exit $?
       ;;
   esac
 fi
@@ -84,6 +92,7 @@ Nice=10
 # il limite sta sopra la somma delle attese dello script (lucchetto 2 h, rete,
 # build, guardia della reattività fino a 1 h e 40 min).
 TimeoutStartSec=6h
+$(for x in ${FUB_LIMITI:-}; do echo "$x"; done)
 # bash -l: il PATH di cargo e node è quello del login, come per cl.sh.
 ExecStart=/bin/bash -lc '%h/.local/bin/fub-aggiorna'
 EOF
@@ -164,16 +173,21 @@ bin=${CARGO_TARGET_DIR:-$FUB_CLONE/target}/release/fub
 install -m 755 "$bin" "$OPT/.fub-$corto.nuovo" && mv -f "$OPT/.fub-$corto.nuovo" "$OPT/fub-$corto" || { log "copia fallita"; exit 1; }
 
 # Il vecchio eseguibile messo a mano in ~/.local/bin si tiene da parte, una volta.
-if [ -f "$HOME/.local/bin/fub" ] && [ ! -L "$HOME/.local/bin/fub" ]; then
-  mv "$HOME/.local/bin/fub" "$OPT/fub-precedente-a-mano"
-  log "il vecchio ~/.local/bin/fub è ora $OPT/fub-precedente-a-mano"
+if [ "${FUB_COLLEGA:-1}" = 0 ]; then
+  { ln -sfn "$OPT/fub-$corto" "$OPT/.attuale.nuovo" && mv -Tf "$OPT/.attuale.nuovo" "$OPT/fub-attuale"; } ||
+    { log "collegamento non aggiornato: resta la versione di prima"; exit 1; }
+else
+  if [ -f "$HOME/.local/bin/fub" ] && [ ! -L "$HOME/.local/bin/fub" ]; then
+    mv "$HOME/.local/bin/fub" "$OPT/fub-precedente-a-mano"
+    log "il vecchio ~/.local/bin/fub è ora $OPT/fub-precedente-a-mano"
+  fi
+  mkdir -p "$HOME/.local/bin"
+  { ln -sfn "$OPT/fub-$corto" "$OPT/.attuale.nuovo" && mv -Tf "$OPT/.attuale.nuovo" "$OPT/fub-attuale" \
+    && ln -sfn "$OPT/fub-attuale" "$HOME/.local/bin/fub"; } || { log "collegamenti non aggiornati: resta la versione di prima"; exit 1; }
 fi
-mkdir -p "$HOME/.local/bin"
-{ ln -sfn "$OPT/fub-$corto" "$OPT/.attuale.nuovo" && mv -Tf "$OPT/.attuale.nuovo" "$OPT/fub-attuale" \
-  && ln -sfn "$OPT/fub-attuale" "$HOME/.local/bin/fub"; } || { log "collegamenti non aggiornati: resta la versione di prima"; exit 1; }
 
 menu=$HOME/.local/share/applications/Fub.desktop
-if [ -f /usr/share/applications/Fub.desktop ] && [ ! -f "$menu" ]; then
+if [ "${FUB_COLLEGA:-1}" != 0 ] && [ -f /usr/share/applications/Fub.desktop ] && [ ! -f "$menu" ]; then
   mkdir -p "$(dirname "$menu")"
   sed "s|^Exec=fub|Exec=$HOME/.local/bin/fub|" /usr/share/applications/Fub.desktop > "$menu"
 fi

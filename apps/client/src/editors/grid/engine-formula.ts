@@ -1,0 +1,150 @@
+// Il motore della griglia: gli aiuti di chi scrive una formula (Piano 7 T39).
+// Le funzioni e i fogli del completamento, la prova prima di confermare e i
+// tasti battuti mentre la prova viaggia. Metodi della classe `GridEngine`,
+// montati sul suo prototipo da `engine.ts` (`editors/core/mix-methods.ts`).
+import { isErrorKind } from "../../host/errors";
+import { composingKey } from "../../kit/ime";
+import type { FormulaCompletionSources, FormulaProfile } from "../text/profiles/formula";
+import { SET_VALUES, type EditingState } from "./engine-parts";
+import { createFormulaAidSession, shakeField, type FormulaAidSession, type FormulaFunctionSpec } from "./formula-aiuti";
+import { cellA1 } from "./merges";
+import type { GridEngine } from "./engine";
+
+const FUNCTIONS = "formulas.functions";
+const EVALUATE = "formulas.evaluate";
+
+/// Una formula che il motore sta provando, e i tasti battuti intanto.
+export interface FormulaChecking {
+  readonly owner: EditingState["owner"];
+  readonly draft: string;
+  readonly keys: KeyboardEvent[];
+}
+
+/// I tasti che, dopo un Invio, sono già della cella dopo.
+const MOVES = new Set(["Enter", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Backspace", "Delete", "Home", "End"]);
+
+const printable = (event: KeyboardEvent): boolean => [...event.key].length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+
+export const formulaMethods = {
+  _createFormulaAid(this: GridEngine): FormulaAidSession {
+    return createFormulaAidSession({
+      loadFunctions: async () => {
+        const { result } = await this._ask(FUNCTIONS, "{}");
+        if (result === null) throw new Error("formulas.functions");
+        const [{ functionInfos }, { readResult }] = await Promise.all([import("./dialogs/function"), import("./dialogs/result")]);
+        return functionInfos(readResult(result)) as readonly FormulaFunctionSpec[];
+      },
+      evaluateFormula: async (formula, cell) => {
+        const { result, error } = await this._ask(EVALUATE, JSON.stringify({ formula, cell }));
+        if (result !== null) return { ok: true };
+        // Solo il rifiuto della formula la ferma, non una lettura andata male.
+        if (isErrorKind(error, "bad_args")) return { ok: false };
+        throw error ?? new Error(EVALUATE);
+      },
+    });
+  },
+
+  _formulaSources(this: GridEngine): FormulaCompletionSources {
+    return {
+      functions: async () => {
+        if (!this._serves(FUNCTIONS) || this._functionsFailed) return [];
+        try {
+          const functions = await this._formulaAid.getFunctions();
+          return functions.map(({ name, signature, description }) => ({ label: name, signature, detail: description }));
+        } catch {
+          // Si riprova alla prossima cella aperta, non a ogni tasto.
+          this._functionsFailed = true;
+          return [];
+        }
+      },
+      sheets: () => this.sheetNames(),
+    };
+  },
+
+  /// Conferma la cella aperta con `done`: una formula si prova prima, e una
+  /// che non si legge resta aperta e dice perché. Tutto il resto si conferma
+  /// subito.
+  _confirmChecked(this: GridEngine, editing: EditingState, done: (editing: EditingState) => void): void {
+    const { draft, owner } = editing;
+    // Dove le formule non si scrivono non c'è niente da provare: lo dice la scrittura.
+    const serves = this._bytes !== null && this._serves(EVALUATE) && this._serves(SET_VALUES);
+    if (!serves || !draft.startsWith("=") || draft.length < 2 || draft === editing.original) {
+      done(editing);
+      return;
+    }
+    const checking: FormulaChecking = { owner, draft, keys: [] };
+    this._checking = checking;
+    void this._formulaAid.validateOnCommit(draft, cellA1(editing.position), this._decimal).then((check) => {
+      // Nel frattempo la cella si è chiusa, o il testo è cambiato: la risposta
+      // non parla più di ciò che c'è.
+      if (this._checking !== checking) return;
+      this._checking = null;
+      const now = this._editing;
+      if (this._destroyed || now?.owner !== owner || now.draft !== draft) return;
+      if (!check.allowCommit) {
+        this._formulaProfiles[owner]?.showError(check.error);
+        shakeField(owner === "cell" ? this._cellEditorHost : this._formulaHost);
+        return;
+      }
+      now.draft = check.formula;
+      done(now);
+      for (const key of checking.keys) this._replayKey(key);
+    });
+  },
+
+  /// I tasti battuti mentre la formula si prova aspettano: sono della cella
+  /// dopo, non di quella ancora aperta. Vero se il tasto aspetta.
+  _holdKey(this: GridEngine, event: KeyboardEvent): boolean {
+    const checking = this._checking;
+    if (!checking || composingKey(event)) return false;
+    if (!printable(event) && (!MOVES.has(event.key) || event.ctrlKey || event.metaKey || event.altKey)) return false;
+    checking.keys.push(event);
+    return true;
+  },
+
+  _replayKey(this: GridEngine, event: KeyboardEvent): void {
+    if (this._destroyed || this._holdKey(event)) return;
+    if (printable(event)) {
+      if (this._editing) this._openEditor()?.insertAtCursor(event.key);
+      else this._beginEditing("cell", this._active(), event.key);
+      return;
+    }
+    const target = this._editing?.owner === "cell"
+      ? this._cellEditorField.querySelector<HTMLElement>(".cm-content")
+      : this._viewport;
+    target?.dispatchEvent(new KeyboardEvent("keydown", {
+      key: event.key,
+      code: event.code,
+      shiftKey: event.shiftKey,
+      bubbles: true,
+      cancelable: true,
+    }));
+  },
+
+  /// ✓: conferma senza spostarsi.
+  _confirmInPlace(this: GridEngine): void {
+    const editing = this._editing;
+    if (editing && !this._checking) this._confirmChecked(editing, () => this._finishEditing(true, "input"));
+  },
+
+  /// «Inserisci funzione»: l'elenco di chi ospita la griglia, che scrive nella
+  /// cella aperta; senza, la finestra.
+  _insertFunction(this: GridEngine, anchor: HTMLElement): void {
+    if (this._readOnly || this._options.onInsertFunction?.(anchor)) return;
+    this.openDialog("insertFunction");
+  },
+
+  /// I tasti della griglia intera, prima di chi li riceve.
+  _captureKey(this: GridEngine, event: KeyboardEvent): void {
+    if (this._holdKey(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+    } else if (this._editing && event.code === "F3" && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !this._fxButton.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      this._insertFunction(this._fxButton);
+    }
+  },
+};
+export type FormulaMethods = typeof formulaMethods;
+export type FormulaProfiles = Partial<Record<EditingState["owner"], FormulaProfile>>;

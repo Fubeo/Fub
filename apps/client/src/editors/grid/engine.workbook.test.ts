@@ -162,10 +162,14 @@ describe("GridEngine con una cartella di Excel", () => {
     await settle();
     expect(parseGridJournal(engine.getDoc()).entries).toHaveLength(1);
     go(2, 1);
+    grid.hold(true);
     typeInActiveCell(host, viewport, "=B2*2");
-    // La griglia la mostra subito, ma il giornale aspetta il provider.
+    await settle();
+    // Provata, la griglia la mostra subito, ma il giornale aspetta il provider.
     expect(cell(2, 1)?.textContent).toBe("=B2*2");
     expect(parseGridJournal(engine.getDoc()).entries).toHaveLength(1);
+    grid.hold(false);
+    grid.release();
     await settle();
     const journal = parseGridJournal(engine.getDoc());
     expect(journal.entries).toEqual([]);

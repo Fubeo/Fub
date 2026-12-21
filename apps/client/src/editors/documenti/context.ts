@@ -27,7 +27,7 @@ import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocCommandState, DocDrawing, DocObjectsAsk, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
+import type { DocCommandState, DocDrawing, DocFound, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -41,6 +41,8 @@ export interface DxCommandExtra {
   readonly selection?: DocSelection;
   /** Nello stesso passo di annullamento del comando prima. */
   readonly join?: boolean;
+  /** La pagina dell'intestazione o del piè di pagina su cui si agisce; senza, l'ultima (`hf`). */
+  readonly page?: number;
 }
 
 /** La sessione del motore vista da un riquadro. */
@@ -57,7 +59,8 @@ export interface DocumentHandle {
   /** I byte di un'immagine o di un disegno del documento; `null` se il documento non l'ha. */
   media(key: string): Promise<Uint8Array | null>;
   display(page: number): Promise<DocPageList>;
-  hit(page: number, x: number, y: number): Promise<DocPos | null>;
+  /** La posizione di un punto: nel corpo, o con `header` nell'intestazione o nel piè di pagina più vicino. */
+  hit(page: number, x: number, y: number, header?: boolean): Promise<DocPos | null>;
   /**
    * Il cursore e i rettangoli della selezione di questo riquadro. Con `of`
    * quelli di un altro tratto, e il riquadro resta com'è.
@@ -67,6 +70,8 @@ export interface DocumentHandle {
   proofText(page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi da sottolineare sulla pagina, uno elenco per pezzo. */
   proofRects(page: number, ranges: readonly DocProofRange[]): Promise<DocProofRects>;
+  /** Dove sta un testo in tutto il documento, senza spostare la selezione; `from` è da dove si comincia. */
+  find(text: string, from: DocPos | null): Promise<DocFound>;
   /** Annulla (`-1`) o ripete (`1`) nel documento: la cronologia è del documento, non del riquadro. */
   undo(step: -1 | 1): Promise<DocCommandOutcome>;
   /**
@@ -139,6 +144,8 @@ export interface PaneView {
   readonly tops: readonly number[];
   readonly widths: readonly number[];
   readonly heights: readonly number[];
+  /** Le misure intere di ogni pagina: margini, testo, intestazione e piè di pagina. */
+  readonly pages?: readonly DocPageSize[];
 }
 
 /** Lo stato condiviso delle parti di un riquadro. */
@@ -208,6 +215,8 @@ export interface DxBusEvents {
   readonly "drawing:open": { readonly id: string };
   readonly "comment:new": undefined;
   readonly "save-copy": undefined;
+  /** La riga «Trova», con `replace` anche quella che sostituisce (`bar/find.ts`). */
+  readonly "find:open": { readonly replace: boolean };
   /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
   readonly "zoom:open": { readonly anchor: HTMLElement };
   readonly "ink:replay": undefined;
@@ -222,6 +231,7 @@ export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
   "drawing:open",
   "comment:new",
   "save-copy",
+  "find:open",
   "zoom:open",
   "ink:replay",
   "ink:shapes",
@@ -249,6 +259,8 @@ export interface DxOffer {
   status(items: () => readonly SurfaceStatusItem[]): Disposer;
   panel(panel: SurfacePanel): Disposer;
   paperFit(fit: SurfacePaperFit): Disposer;
+  /** Come si apre la riga «Trova»: `false` se adesso non c'è niente da cercare. Una sola per volta. */
+  find(open: () => boolean): Disposer;
   /** Una zona del giro di F6, al suo posto nell'ordine. */
   zone(el: HTMLElement, order: number): Disposer;
   /** Qualcosa che la shell legge è cambiato: avvisa chi la shell ha iscritto. */
@@ -312,6 +324,8 @@ export interface DxOffers {
   status(): readonly SurfaceStatusItem[];
   panels(): readonly SurfacePanel[];
   paperFit(): SurfacePaperFit | null;
+  /** Apre la riga «Trova»; `false` se nessuna parte la apre. */
+  find(): boolean;
   zones(): readonly HTMLElement[];
   subscribe(listener: () => void): Disposer;
 }
@@ -547,6 +561,7 @@ export function createPartContext(deps: PartContextDeps): PartContextHandle {
   };
   const actions = single<SurfaceEditorActions>("actions");
   const paperFit = single<SurfacePaperFit>("paperFit");
+  const find = single<() => boolean>("find");
   const context: DxPartContext = {
     doc: deps.doc,
     file: deps.file,
@@ -563,6 +578,7 @@ export function createPartContext(deps: PartContextDeps): PartContextHandle {
       status: (items) => statuses.add(items),
       panel: (panel) => panels.add(panel),
       paperFit: (fit) => paperFit.set(fit),
+      find: (open) => find.set(open),
       zone: (el, order) => zones.add({ el, order }),
       changed,
     },
@@ -575,6 +591,7 @@ export function createPartContext(deps: PartContextDeps): PartContextHandle {
     status: () => statuses.items().flatMap((items) => items()),
     panels: () => panels.items(),
     paperFit: () => paperFit.get(),
+    find: () => find.get()?.() ?? false,
     zones: () => zones.items().map((zone, index) => ({ ...zone, index })).sort((a, b) => a.order - b.order || a.index - b.index).map((zone) => zone.el),
     subscribe: (listener) => shellListeners.add(listener),
   };

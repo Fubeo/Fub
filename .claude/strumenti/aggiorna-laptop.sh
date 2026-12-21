@@ -30,6 +30,11 @@
 #
 # La chiave del portatile sul cluster ha `restrict` e un comando forzato:
 # può solo chiedere la versione, l'eseguibile, la voce di menu e il .deb.
+#
+# Nel local mode (`fub modo local`) il «cluster» che serve il portatile è
+# questa macchina: il portatile la raggiunge a FUB_CLUSTER_INDIRIZZO (nella
+# conf del local mode), e ne riconosce la chiave dell'host di sshd.
+# `fub modo` rifà --installa a ogni cambio di modo.
 set -u
 
 OPT=$HOME/.local/opt/fub
@@ -50,10 +55,17 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
     --installa)
       # Il portatile raggiunge il cluster allo stesso indirizzo di questa
       # macchina, e ne riconosce la chiave come la riconosce lei.
-      cl_host=$(ssh -G "$FUB_CLUSTER" | awk '$1 == "hostname" {print $2}')
-      cl_user=$(ssh -G "$FUB_CLUSTER" | awk '$1 == "user" {print $2}')
-      noti=$(ssh-keygen -F "$cl_host" 2>/dev/null | grep -v '^#')
-      [ -n "$noti" ] || { echo "la chiave del cluster ($cl_host) non è in known_hosts di questa macchina" >&2; exit 1; }
+      if cluster_qui; then
+        cl_host=${FUB_CLUSTER_INDIRIZZO:-}; cl_user=$(id -un)
+        [ -n "$cl_host" ] || { echo "local mode: manca FUB_CLUSTER_INDIRIZZO (come il portatile raggiunge questa macchina) in $FUB_CONF_LOCAL" >&2; exit 2; }
+        noti=$(for k in /etc/ssh/ssh_host_*_key.pub; do [ -r "$k" ] && printf '%s %s\n' "$cl_host" "$(cut -d' ' -f1,2 "$k")"; done)
+        [ -n "$noti" ] || { echo "non leggo le chiavi dell'host di sshd di questa macchina (/etc/ssh)" >&2; exit 1; }
+      else
+        cl_host=$(ssh -G "$FUB_CLUSTER" | awk '$1 == "hostname" {print $2}')
+        cl_user=$(ssh -G "$FUB_CLUSTER" | awk '$1 == "user" {print $2}')
+        noti=$(ssh-keygen -F "$cl_host" 2>/dev/null | grep -v '^#')
+        [ -n "$noti" ] || { echo "la chiave del cluster ($cl_host) non è in known_hosts di questa macchina" >&2; exit 1; }
+      fi
       "${L[@]}" 'mkdir -p ~/.local/bin ~/.config/fub-aggiorna ~/.ssh && chmod 700 ~/.ssh &&
         { [ -f ~/.ssh/id_fub_aggiorna ] || ssh-keygen -q -t ed25519 -N "" -C fub-aggiorna-laptop -f ~/.ssh/id_fub_aggiorna; } &&
         cat ~/.ssh/id_fub_aggiorna.pub' > "${TMPDIR:-/tmp}/.fub-laptop.pub" || { echo "portatile $FUB_LAPTOP non raggiungibile" >&2; exit 1; }
@@ -62,8 +74,9 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
       corpo=$(cut -d' ' -f2 <<<"$pub")
       # Sul cluster: lo script che serve, poi la chiave con il comando forzato
       # (una riga sola: quella vecchia della stessa chiave si toglie).
-      scp -q "$(readlink -f "$0")" "$FUB_CLUSTER:.local/bin/.fub-servi-laptop.nuovo" || exit 1
-      ssh -T "$FUB_CLUSTER" "chmod +x ~/.local/bin/.fub-servi-laptop.nuovo && mv -f ~/.local/bin/.fub-servi-laptop.nuovo ~/.local/bin/fub-servi-laptop &&
+      sul_cluster 'mkdir -p ~/.local/bin ~/.ssh && chmod 700 ~/.ssh' || exit 1
+      al_cluster "$(readlink -f "$0")" .local/bin/.fub-servi-laptop.nuovo || exit 1
+      sul_cluster "chmod +x ~/.local/bin/.fub-servi-laptop.nuovo && mv -f ~/.local/bin/.fub-servi-laptop.nuovo ~/.local/bin/fub-servi-laptop &&
         touch ~/.ssh/authorized_keys && grep -vF '$corpo' ~/.ssh/authorized_keys > ~/.ssh/.ak.nuovo;
         echo \"restrict,command=\\\"\$HOME/.local/bin/fub-servi-laptop --servi\\\" $pub\" >> ~/.ssh/.ak.nuovo &&
         chmod 600 ~/.ssh/.ak.nuovo && mv -f ~/.ssh/.ak.nuovo ~/.ssh/authorized_keys" || { echo "chiave non registrata sul cluster" >&2; exit 1; }
@@ -79,8 +92,8 @@ if [ "${1:-}" = "--installa" ] || [ "${1:-}" = "--stato" ] || [ "${1:-}" = "--sp
     --stato)
       "${L[@]}" '~/.local/bin/fub-aggiorna --mostra' 2>/dev/null && exit 0
       echo "portatile $FUB_LAPTOP spento o non raggiungibile; dal cluster:"
-      exec ssh "$FUB_CLUSTER" 'f=~/.local/opt/fub/tieni-laptop; echo "versione di main sul cluster: $(cut -c1-9 ~/.local/opt/fub/versione)";
-        [ -f "$f" ] && echo "il portatile aveva $(cat "$f") il $(date -r "$f" "+%d/%m %H:%M")" || echo "il portatile non si è mai fatto vivo"'
+      sul_cluster 'f=~/.local/opt/fub/tieni-laptop; echo "versione di main sul cluster: $(cut -c1-9 ~/.local/opt/fub/versione)";
+        [ -f "$f" ] && echo "il portatile aveva $(cat "$f") il $(date -r "$f" "+%d/%m %H:%M")" || echo "il portatile non si è mai fatto vivo"'; exit $?
       ;;
     --spegni)
       exec "${L[@]}" 'systemctl --user disable --now fub-aggiorna.timer && echo "timer spento"'

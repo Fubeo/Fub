@@ -1,7 +1,8 @@
 // L'ordine delle posizioni del motore: lo leggono la selezione (`input/`) e i pannelli (`side/`).
 import type { DocPos, DocStory } from "./protocol";
 
-const sameStory = (a: DocStory, b: DocStory): boolean =>
+/** Due posizioni della stessa storia: il testo, o la stessa intestazione, nota o commento. */
+export const sameStory = (a: DocStory, b: DocStory): boolean =>
   a === b || (typeof a === "object" && typeof b === "object" && a.part === b.part);
 
 /** L'ordine di due posizioni della stessa storia (negativo se `a` viene prima); `null` fra storie diverse. */

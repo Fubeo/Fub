@@ -49,6 +49,11 @@ build vera non contiene il motore.
   (`fub_proof_rects`, al più 1024 per volta; un pezzo che non c'è più ha
   l'elenco vuoto), con la revisione che descrivono (`src/proof.rs`). Gli
   scarti sono byte UTF-8, come nelle posizioni.
+- La ricerca è del motore, che conosce note, caselle e intestazioni
+  (`fub_find`, `src/find.rs`): una parola e una posizione, e torna i risultati
+  con i loro rettangoli in punti, quanti sono in tutto e qual è il primo da
+  quella posizione (dopo l'ultimo si ricomincia). Non cambia il documento, né
+  la selezione.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
@@ -142,6 +147,9 @@ suo posto, il pittore non misura e non riordina niente.
   più a 16 milioni di pixel; le tele tenute stanno in 64 MiB (o due schermi),
   le più vecchie si lasciano. Una tela che perde il contesto si ridipinge
   quando torna.
+- **Gli strati**: le prime voci della lista (`hf`) sono dell'intestazione e
+  del piè di pagina, sbiadite mentre si scrive il testo; mentre si scrive lì
+  si sbiadisce il testo (`setWriting`).
 - La carta resta carta in ogni luce: i colori sono quelli del file.
 
 ## I caratteri
@@ -171,146 +179,8 @@ misurate.
 
 ## La superficie
 
-`apps/client/src/editors/documenti/surface.ts` è l'editor nuovo nel riquadro:
-c'è soltanto in sviluppo, con `?documenti=wordcraft` nell'indirizzo
-(`flag.ts`); la build vera non lo contiene (`editors/core/documenti-mount.ts`,
-che `bootstrap.ts` importa solo quando `import.meta.env.DEV`). Le sue parti
-sono un file ciascuna in `editors/core/documenti-parti/`, elencate in
-`index.ts`. Ha lo stesso proprietario, la stessa famiglia e gli stessi modi
-dell'editor di prima (`editors/rich/`); nelle schede delle lavagne resta
-quello di prima.
-
-- **L'apertura**: prende in prestito la sessione del pacchetto del documento
-  (sotto), aspetta che il documento sia aperto nel suo motore, misura le
-  pagine e le mette una sotto
-  l'altra con 14 punti fra l'una e l'altra.
-- **Gli stati** (la parte `states`, `documenti/states/`): leggono il file da
-  `ctx.file` (nome, metadati, stato, errore, «Riprova», byte). Un'apertura
-  oltre i due secondi lo dice; un file che non si apre mostra che cosa è
-  successo e «Riprova», che riapre la stessa sessione per tutti i riquadri.
-  Sopra la pagina sta al più una fascia: la sola lettura col suo motivo (un
-  `.odt` o `.rtf` offre la copia `.docx` accanto all'originale, che non
-  sovrascrive mai un altro file) o le parti che Fub conserva senza mostrarle,
-  elencate da «Quali?»; questa, chiusa, resta chiusa finché l'app è aperta e
-  le parti sono le stesse. L'host elenca parti non mostrate solo nei
-  documenti in sola lettura, quindi la seconda fascia si vede solo nel banco.
-- **La pittura**: al fotogramma dopo uno scorrimento o un cambio di misura
-  dipinge le pagine da un'altezza sopra lo schermo a due sotto e lascia le
-  tele di quelle oltre quattro sopra o cinque sotto. La lista di una pagina
-  si chiede al worker una volta; un'immagine o un carattere che arriva fa
-  ridipingere.
-- **La banda di stato**: la pagina letta (quella a due quinti dell'altezza) e
-  le parole del documento (`review.wordCount` del motore), più ciò che
-  offrono le parti.
-- **Le parti** (`input`, `states`, `objects`, `bar`, `views`, `side`, `ink`,
-  `proof`) si montano col contesto di `context.ts`: il puntatore per
-  priorità, la tastiera a strati, gli avvisi fra parti con un elenco chiuso,
-  le offerte alla shell (menu, banda, pannelli, zone di F6). Smontata, la
-  superficie chiude parti e tele e restituisce il prestito: il motore resta
-  finché un altro riquadro mostra lo stesso documento.
-- **Il vassoio** (parte `bar`, T27) è la barra a sezioni del kit
-  (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
-  grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
-  allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
-  interruzione di pagina, sommario, numero di pagina), Layout (margini,
-  orientamento, dimensione della carta), Revisione («Registra», i passi fra
-  le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
-  cursore in una cella, Tabella (righe, colonne, elimina). A destra il
-  pulsante dello zoom dice il numero del riquadro (`DxState.zoomShown`) e lo
-  apre, anche in sola lettura. Lo stato delle voci viene dal motore
-  (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
-  annulla e ripeti, «Registra», la carta della sezione, quante revisioni ha
-  il corpo e se il cursore è su una, i comandi spenti), riletto al fotogramma dopo
-  un cambio di selezione, di stato del riquadro o un comando; una risposta
-  vecchia non copre una nuova, e col file rotto non si chiede niente. Un
-  valore misto si mostra vuoto. In sola lettura, col file rotto o prima
-  dell'apertura le voci sono spente; in Lettura il vassoio lo dice al posto
-  dei comandi. La parte offre alla shell le stesse azioni con gli id
-  dell'editor ricco (`markdown.bold`, `rich.align.center`…, `bar/commands.ts`),
-  le scorciatoie col fuoco nel documento (anche Ctrl+Alt+F e Ctrl+Alt+D per
-  le note), la zona di F6 e «Registra» nella banda di stato. La **mini-barra**
-  (`bar/mini.ts`: grassetto, corsivo, sottolineato, evidenziatore, colore,
-  commento) nasce sopra il testo scelto quando il mouse lo lascia, se nella
-  scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
-  colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
-  «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
-  anche se il vassoio ha già tutto, come nel simulatore.
-- **Scrivere, scegliere, incollare** (la parte `input`, `documenti/input/`): il cursore e la scelta sono riquadri in punti
-  sopra la carta; il fuoco sta in un campo nascosto vuoto che traduce tasti
-  e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in
-  comandi del motore, e mostra in `.dx-pre` la parola che l'IME compone. Il
-  puntatore mette il cursore, sceglie a parole o paragrafi col doppio e il
-  triplo clic, trascina un passo alla volta e fa scorrere ai bordi. Gli
-  appunti scrivono testo e HTML del motore; un incolla troppo grande (16 MB di
-  testo, 96 MB d'immagine) lo dice invece di bloccare. In sola lettura e in
-  Lettura si sceglie e si copia ma non si scrive; in Lettura frecce e spazio
-  scorrono. Tab rientra nel testo; si esce come da una nota
-  (`editors/core/tab-exit.ts`): Esc concede per due secondi il Tab che porta
-  il fuoco fuori, e lo dice al lettore di schermo, o l'impostazione
-  `editor.tab-focus` lo fa uscire sempre. La copia per i lettori di schermo (`.dx-flow`) dà le righe delle
-  pagine in vista, rifatta 300 ms dopo l'ultima modifica: la lista di
-  disegno non ha titoli, elenchi o tabelle da dire. Il dito non c'è ancora.
-- **I pannelli** (parte `side`, `side/index.ts`): Revisioni, Commenti e
-  Proprietà nell'ispettore. Leggono dal motore (`review.changes`,
-  `review.comments`, `file.info`, comandi puri) quando una scheda si apre, e
-  dopo una modifica, al più ogni 120 ms, solo se una scheda è aperta; i
-  commenti sempre, tranne in Lettura, per le **bolle** nel margine destro
-  (`side/bubbles.ts`, in `.dx-marks`): il ponte aggiunge a ogni commento il
-  posto sulla carta, la fine e il testo commentato (`comments.rs`). Una bolla
-  apre il filo; è accesa col filo aperto o col cursore nel suo testo.
-  «Commento» nel vassoio, o Ctrl Alt M, commenta il testo scelto. Accetta,
-  rifiuta, rispondi, risolvi ed elimina passano da `doc.cmd` con la selezione
-  del riquadro; accettando o rifiutando una revisione ciò che va via sbiadisce
-  sotto un velo di 170 ms, e se il documento cambia in quel tempo il comando
-  non parte. I commenti, le risposte e le
-  revisioni portano il nome di `profile.name` (o di `comments.author`, il
-  nome chiesto la prima volta nel filo): il motore lo riceve con
-  `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
-  firma «Anonimo». Un documento in sola lettura mostra i pannelli senza
-  azioni.
-- **Il correttore** (parte `proof`, `documenti/proof/`): lo stesso delle note
-  (`editors/core/proof.ts`, la rotta `fub.proof`), con le stesse impostazioni,
-  la stessa cache e lo stesso dizionario personale. Controlla i paragrafi
-  delle pagine in vista, nella lingua del paragrafo e poi in quella di
-  `proof.language`, 400 ms dopo l'ultima modifica o l'ultimo scorrimento: mai
-  una richiesta per tasto. Fra un controllo e l'altro i segni seguono il testo
-  coi rilievi che ci sono già, e una risposta su una revisione passata si
-  scarta. Le ondine stanno in `.dx-marks`, alte quanto le lettere e non quanto
-  la riga. Il menu dà i suggerimenti, «Aggiungi al dizionario» e «Ignora»
-  (finché il documento è aperto); la sostituzione è un `text.insert` sulla
-  parola, e non scrive se il testo nel frattempo è cambiato. In sola lettura i
-  segni restano e i suggerimenti no; in Lettura non ci sono segni né
-  richieste.
-- **Gli oggetti** (parte `objects`, `documenti/objects/`): immagini, forme,
-  caselle, gruppi, grafici e formule si prendono con un clic; con Maiusc o col
-  lazo (Alt e trascina, o «Scegli più oggetti» nel menu) se ne prendono
-  diversi. La cornice ha otto maniglie (dagli angoli immagini e disegni
-  tengono le proporzioni); si sposta trascinando, anche a frecce, ma non un
-  oggetto in linea col testo o un grafico. Durante il trascinamento si
-  muove solo la cornice: il motore riceve un comando al rilascio
-  (`arrange.*`). Il menu dà testo intorno, rotazione, ordine, testo
-  alternativo ed Elimina. Un disegno di Fub nasce dal «/» o si riapre con un
-  doppio clic nell'editor dei disegni (`objects/drawing.ts`,
-  `editors/rich/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di
-  ripiego, che fa la finestra. Se il documento si chiude col disegno aperto,
-  le modifiche fatte fin lì si salvano.
-- **Due riquadri sullo stesso documento** hanno ciascuno la sua selezione, il
-  suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
-  selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
-  0252), e una modifica fatta in un riquadro ridipinge l'altro.
-- **I modi, lo zoom e la notte** (parte `views`, `documenti/views/`). La parte
-  decide nello stato condiviso, la superficie scrive sul guscio: `--u` (la
-  scala della carta), `data-ink`, `data-paper`. Lo zoom è del riquadro e vive
-  in memoria: segue la larghezza fino al 125%, Ctrl con la rotella ingrandisce,
-  Ctrl+0 torna al 100%, e la shell può chiedere Adatta larghezza e Pagina
-  intera. La carta del file resta bianca col tema scuro, coi segni di Fub nei
-  colori della carta (`--paper-*`); la pagina adattata
-  (`appearance.content-look`) e Scrittura vestono il tema, e il pittore porta i
-  colori del file sulla carta scura (`theme/adapt.ts`). Lettura posa
-  l'attrezzo e chiude l'intestazione. La riga dei suggerimenti segue la
-  situazione, non i tasti.
-- **Ciò che non fa**: Scrittura impagina come Pagina, e la carta si stringe col
-  riquadro: il ponte del motore non espone ancora la vista Web.
+L'editor nel riquadro (`editors/documenti/surface.ts`) e le sue parti hanno la
+loro pagina: [documenti-superficie.md](documenti-superficie.md).
 
 ## La sessione del pacchetto
 

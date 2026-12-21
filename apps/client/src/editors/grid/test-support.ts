@@ -370,6 +370,9 @@ export function workbookHost(options: {
   readonly region?: string;
   /// I colori delle linguette che `fub.sheetTabs` rende, per foglio.
   readonly tabColors?: Readonly<Record<string, string>>;
+  /// Che cosa risponde il motore a `formulas.evaluate`: un errore lanciato è
+  /// il suo rifiuto. Di serie ogni formula si legge.
+  readonly evaluate?: (formula: string, cell: string) => void | Promise<void>;
   /// La risposta di `fub.cellSide` per il comando dato (di serie: una cella).
   readonly side?: (command: GridCommand) => unknown;
   /// La risposta di `fub.filterState` per il comando dato (di serie: nessun
@@ -430,6 +433,17 @@ export function workbookHost(options: {
       const enabled = command.id === "edit.undo" ? cursor > 0 : command.id === "edit.redo" ? cursor + 1 < points.length : null;
       return enabled === null ? command : { ...command, enabled, reason: enabled ? null : command.reason };
     });
+  /// La risposta di un comando che legge: niente nel giornale.
+  const answer = (command: GridCommand, result: unknown): GridCommandOutcome => ({
+    commit: { revision: revisionOf(journal), edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
+    sheets: structuredClone(xlsx.session.sheets),
+    hidden: structuredClone(xlsx.session.hidden),
+    selection: { sheet: command.sheet, selection: command.selection, active: command.active },
+    result: JSON.stringify(result),
+    dialog: null,
+    commands: catalog(),
+    book: structuredClone(xlsx.session.book) as GridBytesSession["book"],
+  });
   /// Le celle che il giornale `text` mostra: quelle salvate (o dello stato
   /// che `fub.restore` chiama) con quelle che il giornale scrive.
   const visible = (text: string): Map<string, string> => {
@@ -559,16 +573,13 @@ export function workbookHost(options: {
           : request.command.id === FILTER_STATE
             ? (options.filter?.(request.command) ?? { range: null, active: [], rows: null })
             : (options.side?.(request.command) ?? { kind: "cell" });
-        return {
-          commit: { revision: revisionOf(journal), edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
-          sheets: structuredClone(xlsx.session.sheets),
-          hidden: structuredClone(xlsx.session.hidden),
-          selection: { sheet: request.command.sheet, selection: request.command.selection, active: request.command.active },
-          result: JSON.stringify(result),
-          dialog: null,
-          commands: catalog(),
-          book: structuredClone(xlsx.session.book) as GridBytesSession["book"],
-        };
+        return answer(request.command, result);
+      }
+      // La prova di una formula legge e basta: non è un comando dato.
+      if (request.command.id === "formulas.evaluate") {
+        const { formula, cell } = JSON.parse(request.command.params) as { formula: string; cell: string };
+        await options.evaluate?.(formula, cell);
+        return answer(request.command, { text: "0" });
       }
       given.push(structuredClone(request));
       if (hold) await new Promise<void>((resolve) => answers.push(resolve));
@@ -681,7 +692,7 @@ export async function workbookMounted(
   grid: ReturnType<typeof workbookHost> | null = workbookHost(),
   journal = "",
   base?: () => string,
-  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onPaint" | "onColumnFilter" | "onFilter"> = {},
+  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onInsertFunction" | "onPaint" | "onColumnFilter" | "onFilter"> = {},
 ) {
   const host = document.createElement("div");
   document.body.append(host);

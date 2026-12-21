@@ -1,9 +1,9 @@
 // La selezione di un riquadro vista dal client: confrontare posizioni, dire se è un cursore, se un punto
 // le sta dentro. Il motore resta l'autorità; qui solo ciò che serve prima di mandargli un comando (T24).
-import { comparePos } from "../engine/pos";
+import { comparePos, sameStory } from "../engine/pos";
 import type { DocPos, DocSelection } from "../engine/protocol";
 
-export { comparePos };
+export { comparePos, sameStory };
 
 /** La selezione è un cursore: niente di scelto. */
 export function isCollapsed(sel: DocSelection | null): boolean {

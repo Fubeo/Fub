@@ -68,7 +68,8 @@ export const keysMethods = {
       if (asked) {
         if (!this._readOnly) {
           event.preventDefault();
-          this.openDialog(asked.dialog, asked.params);
+          if (asked.dialog === "insertFunction") this._insertFunction(this._fxButton);
+          else this.openDialog(asked.dialog, asked.params);
           return;
         }
         if (this.openDialog(asked.dialog, asked.params)) {

@@ -4,7 +4,7 @@ import { createPartContext, type DocumentHandle, type DxStateValue, type PaneSta
 import type { DocCommandState } from "../engine/protocol";
 import type { DocCommandOutcome } from "../engine/client";
 import { mount } from "./index";
-import { BAR_COMMANDS } from "./spec";
+import { BAR_COMMANDS, styleLabel } from "./spec";
 import { barText } from "./strings";
 
 const INITIAL: DxStateValue = {
@@ -36,6 +36,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     changes: 0,
     change: false,
     selection: true,
+    selected: null,
     blank: false,
     disabled: [],
     revision: 1,
@@ -54,10 +55,10 @@ function setup(initial: Partial<DxStateValue> = {}) {
       const result = command === "styles.list"
         ? [{ id: "Heading1", name: "heading 1", kind: "paragraph", quick: true }, { id: "Strong", name: "Strong", kind: "character", quick: true }]
         : null;
-      return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2 };
+      return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" };
     }),
     state: vi.fn(async (_ids: readonly string[]) => now),
-    undo: vi.fn(async () => ({ result: null, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2 })),
+    undo: vi.fn(async () => ({ result: null, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" })),
     display: vi.fn(),
     hit: vi.fn(),
     caret: vi.fn(),
@@ -353,5 +354,14 @@ describe("il vassoio del documento (T27)", () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(t.doc.state.mock.calls.length).toBe(asked);
     expect(t.handle.offers.actions()).toBeNull();
+  });
+});
+
+describe("i nomi degli stili di Word", () => {
+  it("si leggono nella lingua della shell, anche intestazione e piè di pagina", () => {
+    expect(styleLabel("Normal")).toBe(barText("style.Normal"));
+    expect(styleLabel("Header")).toBe(barText("style.Header"));
+    expect(styleLabel("Footer")).toBe(barText("style.Footer"));
+    expect(styleLabel("Lettera")).toBe("Lettera");
   });
 });

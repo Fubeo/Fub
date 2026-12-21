@@ -38,6 +38,18 @@ export const SCENE = [
     },
   },
   {
+    id: "documenti-trova",
+    title: "Documenti: la riga Trova e sostituisci coi risultati segnati sulla carta",
+    query: LETTERA,
+    prepare: async (page) => {
+      await cursoreAllInizio(page);
+      await page.keyboard.press("Control+h");
+      await page.locator(".pane.focus .of-find .of-fi").first().fill("marzo");
+      await page.waitForSelector(".pane.focus .dx-hits > .dx-r[data-cur]");
+      await dueFotogrammi(page);
+    },
+  },
+  {
     id: "documenti-mini-barra",
     title: "Documenti: la mini-barra sul testo scelto col mouse",
     query: LETTERA,

@@ -17,8 +17,8 @@
 //   condiviso; qui si scrivono sul guscio (`--u`, `data-ink`, `data-paper`);
 // - Scrittura impagina come Pagina: il ponte del motore non espone ancora la
 //   vista Web, quella che rifà le righe sulla larghezza del riquadro;
-// - i margini della guida (`--mt`…) restano a zero: il motore non li dà
-//   ancora nella lista, e la guida si vede solo quando la carta cambia.
+// - i margini della guida (`--mt`…) stanno su ogni pagina, non sulla carta
+//   sola: le sezioni di un documento possono averne di diversi.
 import type { EditorSurface, SurfaceMountContext, SurfacePanels, SurfaceStatusItem } from "../core/registry";
 import { requireMode } from "../core/surface-modes";
 import { RICH_FAMILY, RICH_PROFILE } from "../core/component-surfaces";
@@ -28,7 +28,7 @@ import type { PackageLease, PackageSessionEvent } from "../../state/document-ses
 import { t } from "../../i18n/strings";
 import { shownLook, type Look } from "../../theme/content-look";
 import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
-import type { DocPos, DocSelection } from "./engine/protocol";
+import type { DocPageSize, DocPos, DocSelection } from "./engine/protocol";
 import type { DocChange, DocEngine } from "./engine/shared";
 import { DX_GAP, DX_PX } from "./attrs";
 import { createInkPainter } from "./paint/ink";
@@ -199,12 +199,17 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   // e la selezione, di questo.
   const lease = deps.sessions.acquire(context.documentId);
   const engine = lease.engine;
+  const viewer = engine.viewer();
   let selection: DocSelection | null = null;
   /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
   let also: readonly DocPos[] = [];
   let closed = false;
   let mode: DxMode = "pagina";
-  let sizes: { w: number; h: number }[] = [];
+  let sizes: { w: number; h: number; page: DocPageSize }[] = [];
+  /** L'impronta delle misure che `sizes` tiene; `null` finché un comando non la dice. */
+  let geometry: string | null = null;
+  /** La pagina dell'intestazione o del piè di pagina in cui si scrive: la stessa parte sta su molte. */
+  let headerPage: number | undefined;
   let tops: readonly number[] = [];
   let at = 0;
   let words: number | null = null;
@@ -285,7 +290,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     applyUnit();
     stage.style.setProperty("--pw", `${laid.pw}`);
     stage.style.setProperty("--sh", `${laid.sh}`);
-    for (const side of ["--mt", "--mb", "--ml", "--mr"]) stage.style.setProperty(side, "0");
+    // I segni sul margine (`.dx-marks`) non stanno dentro una pagina: il loro è quello della prima.
+    stage.style.setProperty("--mr", `${sizes[0]?.page.margins[1] ?? 0}`);
     for (let i = 0; i < sizes.length; i++) {
       let rec = recs[i];
       if (!rec) {
@@ -296,6 +302,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       }
       rec.el.style.setProperty("--t", `${tops[i]}`);
       rec.el.style.setProperty("--h", `${sizes[i]!.h}`);
+      const [top, right, bottom, left] = sizes[i]!.page.margins;
+      rec.el.style.setProperty("--mt", `${top}`);
+      rec.el.style.setProperty("--mr", `${right}`);
+      rec.el.style.setProperty("--mb", `${bottom}`);
+      rec.el.style.setProperty("--ml", `${left}`);
     }
     for (const rec of recs.splice(sizes.length)) {
       painter.release(rec.el);
@@ -374,11 +385,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
 
   /** Le misure delle pagine dal motore, dopo l'apertura o una nuova impaginazione. `false` se nel frattempo è cambiato. */
   const measure = async (): Promise<boolean> => {
+    await engine.dressed();
     const id = engine.docId;
     if (id === null) return false;
     const measured = await Promise.all(Array.from({ length: engine.pageCount }, (_, page) => engine.client.pageSize(id, page)));
     if (closed || engine.docId !== id) return false;
-    sizes = measured.map((size) => ({ w: size.widthPt, h: size.heightPt }));
+    sizes = measured.map((page) => ({ w: page.widthPt, h: page.heightPt, page }));
+    geometry = null;
     return true;
   };
 
@@ -507,25 +520,37 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     return engine.docId;
   };
   /**
-   * Le pagine dopo una modifica di questo riquadro: quante sono cambiate, si
-   * rimisura tutto; altrimenti si rileggono solo quelle sporche, e la carta
-   * di prima resta a schermo finché non arrivano.
+   * Le pagine dopo una modifica di questo riquadro: cambiate di numero o di
+   * misure, si rimisurano; si rileggono tutte solo se sono di più o di meno,
+   * altrimenti quelle sporche, e la carta di prima resta a schermo finché non
+   * arrivano.
    */
   const afterEdit = (outcome: DocCommandOutcome): void => {
-    if (outcome.pageCount !== sizes.length) {
+    const count = outcome.pageCount !== sizes.length;
+    if (count || outcome.geometry !== geometry) {
       void measure().then((same) => {
         if (!same) return;
-        repaint();
+        geometry = outcome.geometry;
+        if (count) repaint();
         lay();
       }, (error: unknown) => console.warn("documenti: le pagine non si rimisurano", error));
-      return;
     }
+    if (count) return;
     for (const page of outcome.dirtyPages) {
       const rec = recs[page];
       if (rec) rec.list = null;
     }
     schedule();
   };
+  // I segni di revisione sono spariti o tornati: le pagine, e il posto del cursore.
+  const stopRelaid = engine.onRelaid((outcome) => {
+    if (closed || sizes.length === 0) return;
+    afterEdit(outcome);
+    docChanged(false);
+    if (selection !== null) {
+      void doc.caret().catch((error: unknown) => console.warn("documenti: il cursore non si ritrova", error));
+    }
+  });
   // I comandi di un riquadro vanno in fila: un tasto tenuto giù manda il
   // prossimo con la selezione che il precedente ha lasciato, non con quella
   // di quando è partito.
@@ -541,6 +566,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       selection = outcome.selection;
       also = outcome.also;
       caretState = { caret: outcome.caret, rects: outcome.rects, selection: outcome.selection };
+      if (outcome.caret) headerPage = outcome.caret.page;
       paneChanged();
       return outcome;
     };
@@ -551,12 +577,15 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     });
     return next;
   };
+  /** La pagina da dire al motore: solo mentre si scrive nell'intestazione o nel piè di pagina. */
+  const pageHint = (page = headerPage): { page?: number } => (parts.context.state.get().hf && page !== undefined ? { page } : {});
   const send = (command: string, params?: unknown, extra: DxCommandExtra = {}): Promise<DocCommandOutcome> =>
     queued(() => {
       const others = extra.selection === undefined && selection !== null ? also : [];
       return engine.cmd(extra.selection ?? selection, command, params, {
         ...(others.length > 0 ? { also: others } : {}),
         ...(extra.join ? { join: true } : {}),
+        ...(extra.page !== undefined ? { page: extra.page } : pageHint()),
       });
     });
   const doc: DocumentHandle = {
@@ -565,11 +594,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     setDrawing: (drawing) => queued(async () => engine.setDrawing(selection, await drawing)),
     media: async (key) => engine.client.media(whenOpen(), key),
     display: (page) => engine.client.display(whenOpen(), page),
-    hit: (page, x, y) => engine.client.hit(whenOpen(), page, x, y),
+    hit: (page, x, y, header) => engine.client.hit(whenOpen(), page, x, y, header),
     async caret(of) {
       if (of) return engine.client.caret(whenOpen(), of);
       const asked = selection;
-      const state = await engine.client.caret(whenOpen(), asked);
+      const state = await engine.client.caret(whenOpen(), asked, pageHint().page);
       // Una selezione cambiata nel frattempo vuole il suo cursore, non questo.
       if (!closed && selection === asked) {
         caretState = state;
@@ -579,6 +608,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     },
     proofText: (page) => engine.client.proofText(whenOpen(), page),
     proofRects: (page, ranges) => engine.client.proofRects(whenOpen(), page, ranges),
+    find: (text, from) => engine.client.find(whenOpen(), text, from),
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
     state: (ids) => engine.client.state(whenOpen(), selection, ids),
     pageCount: () => sizes.length,
@@ -631,7 +661,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       paneChanged();
     },
     caret: () => caretState,
-    view: () => ({ u: unit(), tops, widths: sizes.map((size) => size.w), heights: sizes.map((size) => size.h) }),
+    view: () => ({ u: unit(), tops, widths: sizes.map((size) => size.w), heights: sizes.map((size) => size.h), pages: sizes.map((size) => size.page) }),
     scroller: scroll,
     focused: () => root.contains(document.activeElement),
     subscribe(listener) {
@@ -745,6 +775,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       requireMode(RICH_MODES, next);
       mode = MODE_OF[next] ?? "pagina";
       root.dataset.mode = mode;
+      viewer.reading(mode === "lettura");
       parts.context.state.set({ mode });
       changed();
     },
@@ -753,6 +784,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       // Il fuoco sta nell'area di testo nascosta: tastiera, IME e appunti arrivano lì.
       ime.focus({ preventScroll: true });
     },
+    find: () => parts.offers.find(),
     history(step) {
       // Nel modo Lettura e in sola lettura non si annulla niente; senza
       // modifiche, niente da annullare.
@@ -787,7 +819,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       fileListeners.clear();
       reveals.clear();
       stopEngine();
+      stopRelaid();
       stopSession();
+      viewer.close();
       painter.dispose();
       // L'ultimo riquadro del documento salva, mette in bozza ciò che resta e chiude il motore; prima
       // finiscono i comandi già partiti (l'ultima lettera, il disegno lasciato aperto).

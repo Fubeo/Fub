@@ -32,6 +32,10 @@ const IT = {
   copySaved: "Ho salvato {name} accanto all'originale.",
   copySavedEditable: "Ho salvato {name} accanto all'originale: questa copia si può cambiare.",
   copyFailed: "Non ho potuto salvare la copia: {reason}",
+  header: "Intestazione",
+  footer: "Piè di pagina",
+  section: "sezione {n}",
+  editHint: "doppio clic per modificare",
   copyNoName: "accanto all'originale ci sono già troppe copie con questo nome.",
 } as const;
 
@@ -65,6 +69,10 @@ const EN: Record<keyof typeof IT, string> = {
   copySaved: "Saved {name} next to the original.",
   copySavedEditable: "Saved {name} next to the original: this copy can be changed.",
   copyFailed: "Couldn't save the copy: {reason}",
+  header: "Header",
+  footer: "Footer",
+  section: "section {n}",
+  editHint: "double-click to edit",
   copyNoName: "there are already too many copies with this name next to the original.",
 };
 

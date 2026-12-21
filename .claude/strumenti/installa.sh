@@ -54,6 +54,17 @@ FUB_REPO=$repo
 # FUB_DEB_DIR='~/Fub-build'
 # FUB_DEB_NOME=<nome fisso del .deb, vuoto = quello della build>
 # FUB_ENV='export RUSTUP_TOOLCHAIN=1.95 FONTCONFIG_FILE=...'
+#
+# Il local mode (fub modo local) legge sopra questi i valori di
+# fub-strumenti-local.conf, accanto a questo file: gli stessi FUB_CLUSTER_*
+# (cloni e ambiente su questa macchina; FUB_CLUSTER_CLONE_LUNGO vuoto = i
+# lavori lunghi nella corsia pesante), e in più
+# FUB_CLUSTER_PRELUDIO='export PATH=...'      righe in testa a ogni lavoro
+# FUB_CLUSTER_TMP=\$HOME/.cache/fub-cluster-tmp  TMPDIR delle corsie, fuori da /tmp
+# FUB_LIMITI_PESANTE='MemoryHigh=6G MemoryMax=8G CPUWeight=40'  tetti systemd
+# FUB_LIMITI_LEGGERA='MemoryHigh=3G MemoryMax=4G'               delle corsie
+# FUB_VITEST_WORKERS=4                       processi di Vitest in fub prova
+# FUB_CLUSTER_INDIRIZZO=<come il portatile raggiunge questa macchina>
 CONF
   echo "scritto $conf: controlla i valori"
 fi

@@ -212,13 +212,14 @@ pub extern "C" fn fub_display(handle: Handle, page: u32) -> i32 {
     .unwrap_or(FAILED)
 }
 
-/// Il punto `(x, y)` della pagina: `{"pos"}`.
+/// Il punto `(x, y)` della pagina: `{"pos"}`; `header` diverso da 0 per il
+/// testo dell'intestazione o del piè di pagina.
 #[no_mangle]
-pub extern "C" fn fub_hit(handle: Handle, page: u32, x: f32, y: f32) -> i32 {
+pub extern "C" fn fub_hit(handle: Handle, page: u32, x: f32, y: f32, header: u32) -> i32 {
     with_bridge(|b| {
         let outcome = b
             .docs
-            .hit(handle, page as usize, x, y)
+            .hit(handle, page as usize, x, y, header != 0)
             .map(String::into_bytes);
         b.answer(outcome)
     })
@@ -334,6 +335,25 @@ pub unsafe extern "C" fn fub_proof_rects(handle: Handle, ptr: *const u8, len: us
     .unwrap_or(FAILED)
 }
 
+/// Dove sta un testo: una richiesta JSON `{"text", "from"}` di `len` byte a
+/// `ptr`; la risposta di [`crate::api::Docs::find`].
+///
+/// # Safety
+///
+/// Come [`fub_add_font`].
+#[no_mangle]
+pub unsafe extern "C" fn fub_find(handle: Handle, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione.
+    let req = unsafe { input(ptr, len) };
+    with_bridge(|b| {
+        let outcome = req
+            .and_then(|req| b.docs.find(handle, req))
+            .map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
 /// Quante pagine, o -1 con l'errore nell'uscita.
 #[no_mangle]
 pub extern "C" fn fub_page_count(handle: Handle) -> i32 {
@@ -350,7 +370,7 @@ pub extern "C" fn fub_page_count(handle: Handle) -> i32 {
     .unwrap_or(FAILED)
 }
 
-/// La misura della pagina: `{"w", "h"}`.
+/// Le misure della pagina: vedi [`Docs::page_size`].
 #[no_mangle]
 pub extern "C" fn fub_page_size(handle: Handle, page: u32) -> i32 {
     with_bridge(|b| {
