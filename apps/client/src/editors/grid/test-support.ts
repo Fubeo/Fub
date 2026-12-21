@@ -362,6 +362,8 @@ export function workbookHost(options: {
   readonly window?: (window: GridBytesWindow) => void;
   /// La finestra di dialogo che un comando chiede.
   readonly dialog?: (command: GridCommand) => GridDialog | null;
+  /// Il risultato che un comando rende, come testo JSON.
+  readonly result?: (command: GridCommand) => string | null;
   /// I comandi che il catalogo non serve.
   readonly drop?: readonly string[];
   /// L'intervallo che `selection.currentRegion` rende.
@@ -639,7 +641,7 @@ export function workbookHost(options: {
         sheets: structuredClone(xlsx.session.sheets),
         hidden: structuredClone(xlsx.session.hidden),
         selection: answeredSelection(request.command),
-        result: null,
+        result: options.result?.(request.command) ?? null,
         dialog: options.dialog?.(request.command) ?? null,
         commands: catalog(),
         book: structuredClone(xlsx.session.book) as GridBytesSession["book"],

@@ -1,8 +1,9 @@
 // L'elenco delle funzioni del vassoio (`xlFnPop` di `PLAN-ui/src/xlsx-ops.js`):
 // tutte per categoria da «Inserisci funzione», o quelle di una categoria dalle
 // sue voci di Formule. Una voce comincia la formula nella cella attiva
-// (`writeFormula`), come il menu delle funzioni del nastro: il comando
-// `formulas.insertFunction` del provider non apre l'editor della cella.
+// (`writeFormula`), come il menu delle funzioni del nastro: dentro una cella
+// già aperta la funzione va al cursore, mentre `formulas.insertFunction` del
+// provider apre la cella solo quando non se ne sta scrivendo una.
 import { officeList, officeListbox, officePop, officePopOff, type OfficeListEntry, type OfficeListItem } from "../../../kit/office-bar";
 import { functionInfos } from "../dialogs/function";
 import { readResult } from "../dialogs/result";
