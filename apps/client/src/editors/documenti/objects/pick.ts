@@ -41,7 +41,8 @@ export interface Pick {
   dispose(): void;
 }
 
-export function createPick(ctx: DxPartContext): Pick {
+/** `learned` avvisa quando il motore ha risposto: ciò che sta sotto un puntatore fermo può essere cambiato. */
+export function createPick(ctx: DxPartContext, learned: () => void = () => {}): Pick {
   const pages = new Map<number, readonly DocObject[]>();
   const fresh = new Set<number>();
   const asking = new Set<number>();
@@ -57,14 +58,20 @@ export function createPick(ctx: DxPartContext): Pick {
     if (asked === version) {
       pages.set(page, list);
       fresh.add(page);
+      learned();
     }
     return list;
   };
   const ask = (page: number): void => {
     if (fresh.has(page) || asking.has(page) || page >= ctx.doc.pageCount()) return;
     asking.add(page);
+    const asked = version;
     // Una pagina che intanto non c'è più, o il documento che si chiude: si richiede al prossimo passaggio.
-    void load(page).catch(() => {}).finally(() => asking.delete(page));
+    void load(page).catch(() => {}).finally(() => {
+      asking.delete(page);
+      // Il documento è cambiato mentre il motore rispondeva: quella risposta non valeva più.
+      if (asked !== version && !ctx.signal.aborted) ask(page);
+    });
   };
   const schedule = (): void => {
     clearTimeout(timer);
@@ -103,7 +110,9 @@ export function createPick(ctx: DxPartContext): Pick {
       const asked = version;
       void ctx.doc.objects({ at: { page: p.page, x: p.x, y: p.y, edge: EDGE } }).then(
         ({ objects }) => {
-          if (asked === version) behind = { p, object: objects[0] ?? null };
+          if (asked !== version) return;
+          behind = { p, object: objects[0] ?? null };
+          learned();
         },
         () => {},
       ).finally(() => {

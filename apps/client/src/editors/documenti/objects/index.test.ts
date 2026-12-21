@@ -118,6 +118,31 @@ describe("gli oggetti nel documento nuovo", () => {
     expect(anchor).toEqual(focus);
   });
 
+  it("il puntatore fermo su un oggetto diventa la mano quando il motore risponde, anche se intanto il documento è cambiato", async () => {
+    const b = await bench(`Cara ${M} Anna`, [floating(200, 300)]);
+    const hand = () => b.stage.dataset.cur;
+    vi.mocked(b.ctx.doc.objects).mockRestore();
+    const real = b.ctx.doc.objects.bind(b.ctx.doc);
+    let answer!: () => void;
+    let late: Promise<void> | null = new Promise((resolve) => (answer = resolve));
+    vi.spyOn(b.ctx.doc, "objects").mockImplementation(async (q) => {
+      const reply = await real(q);
+      await late;
+      return reply;
+    });
+    // Un cambio: ciò che si sapeva della pagina non vale più, e il motore tarda a dire com'è adesso.
+    await b.ctx.doc.cmd("text.insert", { text: "a" });
+    b.fire("pointermove", 220, 320);
+    // Un altro cambio mentre sta ancora rispondendo: quella risposta non basta. Passa anche il giro che
+    // richiede le pagine ferme, che la trova già in attesa.
+    await b.ctx.doc.cmd("text.insert", { text: "b" });
+    await new Promise((r) => setTimeout(r, 350));
+    b.stage.dataset.cur = "text";
+    late = null;
+    answer();
+    await vi.waitFor(() => expect(hand()).toBe("move"));
+  });
+
   it("fuori dagli oggetti il clic resta del testo, e lascia la scelta", async () => {
     const b = await bench(`Cara ${M} Anna`, [floating(200, 300)]);
     b.click(220, 320);
