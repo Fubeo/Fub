@@ -74,12 +74,18 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
     fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
     fub_hit: answer("fub_hit", { pos: null }),
     fub_caret: answer("fub_caret", { caret: null, rects: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
-    fub_state: answer("fub_state", { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal" }, changes: 2, change: true, selection: false, blank: true, disabled: [], revision: "1" }),
+    fub_state: answer("fub_state", { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal" }, changes: 2, change: true, selection: false, selected: null, blank: true, disabled: [], revision: "1" }),
     fub_proof_text: answer("fub_proof_text", {
       paras: [{ path: [0], text: "Perché Fubb", lang: "it-IT", list: false, skip: [[0, 6]] }],
       revision: "1",
     }),
     fub_proof_rects: answer("fub_proof_rects", { rects: [[[72, 70, 24, 13]], []], revision: "1" }),
+    fub_find: answer("fub_find", {
+      hits: [{ start: { story: "body", path: [0], off: 2 }, end: { story: "body", path: [0], off: 4 }, rects: [[0, 72, 70, 12, 13]] }],
+      total: 3,
+      next: 0,
+      revision: "1",
+    }),
     fub_page_size: answer("fub_page_size", { w: 595.3, h: 841.9, section: 0, margins: [72, 71, 70, 69], body: [72, 770], header: { story: 4, y: [36, 50] }, footer: { story: null, y: [792, 806] } }),
     fub_serialize: answer("fub_serialize", new Uint8Array([0x50, 0x4b, 3, 4])),
     fub_fonts_needed: answer("fub_fonts_needed", { fonts: [{ font: "Calibri", shown_as: ["Carlito"], metric_compatible: true }] }),
@@ -140,6 +146,13 @@ describe("il cuore del worker", () => {
     expect(rects.reply).toMatchObject({
       ok: true,
       result: { type: "proofRects", revision: 1, rects: [[{ x: 72, y: 70, w: 24, h: 13 }], []] },
+    });
+
+    // La ricerca: i risultati coi rettangoli, quanti sono in tutto e da quale si parte.
+    const found = await core(call({ type: "find", docId: 7, text: "fu", from: { story: "body", path: [0], off: 1 } }));
+    expect(found.reply).toMatchObject({
+      ok: true,
+      result: { type: "find", total: 3, next: 0, revision: 1, hits: [{ start: { off: 2 }, end: { off: 4 }, rects: [{ page: 0, x: 72, y: 70, w: 12, h: 13 }] }] },
     });
 
     // Gli oggetti, e un disegno cambiato: risponde come un comando, e le pagine dopo portano la sua revisione.
@@ -203,6 +216,8 @@ describe("il cuore del worker", () => {
       [{ type: "proofText", docId: 1, page: 0 }, { fub_proof_text: () => ({ paras: [{ path: [0], text: "a", lang: 3, list: false, skip: [] }], revision: "1" }) }],
       [{ type: "proofText", docId: 1, page: 0 }, { fub_proof_text: () => ({ paras: [{ path: [0], text: "a", lang: null, list: false, skip: [[1]] }], revision: "1" }) }],
       [{ type: "proofRects", docId: 1, page: 0, ranges: [] }, { fub_proof_rects: () => ({ rects: [[[1, 2, 3]]], revision: "1" }) }],
+      // Il primo risultato indicato fuori dall'elenco.
+      [{ type: "find", docId: 1, text: "a", from: null }, { fub_find: () => ({ hits: [], total: 0, next: 0, revision: "1" }) }],
       // Il sostituto è una lista: il motore dà anche le famiglie di ripiego.
       [{ type: "fontsNeeded", docId: 1 }, { fub_fonts_needed: () => ({ fonts: [{ font: "Calibri", shown_as: "Carlito", metric_compatible: true }] }) }],
       [{ type: "relayout", docId: 1 }, { fub_relayout: () => ({ pages: 1, dirty: [], revision: 2 }) }],

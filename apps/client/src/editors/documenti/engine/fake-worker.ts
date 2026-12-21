@@ -8,6 +8,7 @@ import { openLifetime } from "../../../ui/lifetime";
 import type { PageDisplay } from "./display";
 import { createFakeObjects, FAKE_MARK, FAKE_OBJECT_COMMANDS, type FakeObject, type FakeObjects } from "./fake-objects";
 import type {
+  DocHit,
   DocPageSize,
   DocPos,
   DocRect,
@@ -69,6 +70,7 @@ const KNOWN_COMMANDS = new Set([
   "edit.paste",
   "insert.picture",
   "format.bold",
+  "review.markup",
   "review.wordCount",
   ...FAKE_OBJECT_COMMANDS,
 ]);
@@ -80,6 +82,24 @@ const wordAround = (text: string, off: number): [number, number] => {
   while (a > 0 && !/\s/.test(text[a - 1]!)) a--;
   while (b < text.length && !/\s/.test(text[b]!)) b++;
   return [a, b];
+};
+
+/** I posti di `what` nel testo, senza badare alle maiuscole. */
+const foundIn = (text: string, what: string): DocHit[] => {
+  const out: DocHit[] = [];
+  const low = text.toLowerCase();
+  const pos = (off: number): DocPos => ({ story: "body", path: [0], off });
+  for (let at = what ? low.indexOf(what.toLowerCase()) : -1; at >= 0; at = low.indexOf(what.toLowerCase(), at + what.length)) {
+    const selection = { anchor: pos(at), focus: pos(at + what.length) };
+    out.push({ start: selection.anchor, end: selection.focus, rects: rectsOf(selection) });
+  }
+  return out;
+};
+
+/** Il testo scelto, se è corto come lo vuole lo stato. */
+const chosenIn = (text: string, sel: DocSelection): string | null => {
+  const chosen = text.slice(Math.min(sel.anchor.off, sel.focus.off), Math.max(sel.anchor.off, sel.focus.off));
+  return chosen !== "" && chosen.length < 60 ? chosen : null;
 };
 
 const PAGE_COUNT = 2;
@@ -372,6 +392,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             changes: 0,
             change: false,
             selection: sel.anchor.off !== sel.focus.off,
+            selected: chosenIn(doc.text, sel),
             blank: sel.anchor.off === sel.focus.off,
             disabled: req.ids.filter((id) => !KNOWN_COMMANDS.has(id) || (id === "edit.undo" && doc.revision === 0)),
             revision: doc.revision,
@@ -400,6 +421,13 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             : [],
         );
         return { type: "proofRects", rects, revision: doc.revision };
+      }
+      case "find": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        const all = foundIn(doc.text, req.text);
+        const next = all.length === 0 ? null : Math.max(0, all.findIndex((hit) => hit.start.off >= (req.from?.off ?? 0)));
+        return { type: "find", hits: all, total: all.length, next, revision: doc.revision };
       }
       case "serialize": {
         const doc = docOf(req.docId);
