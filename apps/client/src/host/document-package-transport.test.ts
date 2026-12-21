@@ -222,7 +222,7 @@ describe("le bozze del pacchetto", () => {
   it("una base che non è una revisione non parte, e too_large resta del contratto", async () => {
     const tooLarge = { kind: "too_large", limit: 67108864 };
     const { invoke, calls } = scripted({ save_document_draft: [{ reject: tooLarge }] });
-    const error = await failure(saveDocumentDraft(invoke, "a.docx", "sette", new Uint8Array()));
+    const error = await failure(saveDocumentDraft(invoke, "a.docx", "", new Uint8Array()));
     expect((error as DocumentPackageFailure).detail).toEqual({ kind: "unreadable_package" });
     expect(calls).toHaveLength(0);
     const second = await failure(saveDocumentDraft(invoke, "a.docx", "7", new Uint8Array([1])));
