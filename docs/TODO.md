@@ -45,7 +45,6 @@
 - T25 · L'astuccio per tutti
 - T27 · La cartella comune `vendor/craft-libs`
 - T28 · Un solo `hayro` nell'esportazione dei PDF
-- T31 · Censimento anticipato delle licenze dei motori Craft
 - T33 · La copia di PdfCraft, con le parti spente
 - T34 · Il modulo WebAssembly del worker (`fub-pdf-wasm`)
 - T35 · Il client del worker PdfCraft: ritiro, notte, riavvio
