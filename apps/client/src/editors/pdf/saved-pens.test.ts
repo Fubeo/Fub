@@ -98,6 +98,17 @@ describe("editors/pdf/saved-pens", () => {
     expect(savedForHand((c) => c)!.pens.map((p) => p.pressed)).toEqual([true, false]);
   });
 
+  it("fuori dal PDF il gruppo in mano e l'attrezzo li dà chi apre l'astuccio: la mano del PDF non cambia", () => {
+    setHandTool("note");
+    saveHandPen("hi");
+    expect(currentSavedPens()).toMatchObject([{ pen: "highlighter", size: 12, color: "#ffe45c" }]);
+    expect(savedForHand((c) => c, "hi")!.pens.map((p) => p.pressed)).toEqual([true]);
+    const take = vi.fn();
+    useSavedPen(0, take);
+    expect(take).toHaveBeenCalledWith("hi");
+    expect(PDF_HAND.tool).toBe("note");
+  });
+
   it("togliere una penna la toglie e lo dice col suo nome; fuori da penna ed evidenziatore non ce ne sono", () => {
     saveSavedPens([{ name: "Stilografica blu, 1,75 pt", pen: "fountain", size: 1.75, color: "#1f6fd0", opacity: 1 }]);
     unsavePen(0);

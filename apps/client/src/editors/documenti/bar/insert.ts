@@ -1,13 +1,16 @@
-// Le voci di «Inserisci» che aprono qualcosa (piano cornice-office, T27): la
-// griglia della tabella (`dxTablePick`), il menu delle forme (`DX_SHAPES`), la
-// casella di testo e l'equazione col suo modulo (`dxInsertEq`, `dxEqEdit` di
+// Le voci di «Inserisci» che mettono un oggetto (piano cornice-office, T27): la
+// griglia della tabella (`dxTablePick`), il menu delle forme (`DX_SHAPES`),
+// l'immagine e il disegno (`media.ts`), il link (`link.ts`), la casella di
+// testo e l'equazione col suo modulo (`dxInsertEq`, `dxEqEdit` di
 // `PLAN-ui/src/docx-cmd.js`). Il modulo dell'equazione scrive nel motore mentre
 // si scrive: ogni passo va nello stesso passo di annullamento dell'inserimento,
 // e Annulla toglie tutto in una volta, come nel simulatore.
 import { officePop, officePopOff, type OfficeControlSpec } from "../../../kit/office-bar";
 import type { Lifetime } from "../../../ui/lifetime";
 import { barText as t, type BarKey } from "./strings";
-import type { BarState } from "./spec";
+import type { DocMedia } from "./media";
+import type { BarState, SendExtra } from "./spec";
+import { readBinding } from "../../../ui/commands";
 
 type Params = Readonly<Record<string, unknown>>;
 type Item = OfficeControlSpec<BarState>;
@@ -15,8 +18,12 @@ type Item = OfficeControlSpec<BarState>;
 /** Ciò che le voci di «Inserisci» chiedono al vassoio. */
 export interface InsertDeps {
   send(command: string, params?: Params): void;
-  /** Un comando che dice se è riuscito (il modulo dell'equazione si apre solo dopo l'inserimento); `join` lo mette nel passo di annullamento di prima. */
-  run(command: string, params?: Params, join?: boolean): Promise<boolean>;
+  /** Un comando che dice se è riuscito (il modulo dell'equazione si apre solo dopo l'inserimento). */
+  run(command: string, params?: Params, extra?: SendExtra): Promise<boolean>;
+  /** L'immagine e il disegno del vault; una voce senza la sua porta non c'è. */
+  readonly media: DocMedia;
+  /** Il modulo del link, sotto il suo pulsante. */
+  link(button: HTMLElement): void;
   back(): void;
   alive(): boolean;
   /** La vita del vassoio: i riquadri aperti si chiudono con lui. */
@@ -68,7 +75,12 @@ const EQ_KEYS: readonly (readonly [html: string, insert: string, name: BarKey])[
 const ROWS = 6;
 const COLS = 8;
 
-/** La griglia della tabella (`dxTablePick`): si passa sopra o si va con le frecce, clic o Invio la mettono. */
+/**
+ * La griglia della tabella (`dxTablePick`): si passa sopra o si va con le
+ * frecce, clic o Invio la mettono. Prende il fuoco, a differenza del
+ * simulatore (`focus: false`): lì le frecce restavano al testo, e dalla
+ * tastiera la misura non si poteva scegliere.
+ */
 export function openTablePick(b: HTMLElement, deps: InsertDeps): void {
   officePop(
     b,
@@ -119,7 +131,7 @@ export function openTablePick(b: HTMLElement, deps: InsertDeps): void {
       });
       mark(18);
     },
-    { label: t("table.pick"), focus: false, back: () => deps.back(), lifetime: deps.lifetime },
+    { label: t("table.pick"), back: () => deps.back(), lifetime: deps.lifetime },
   );
 }
 
@@ -131,10 +143,16 @@ export function openTablePick(b: HTMLElement, deps: InsertDeps): void {
  */
 export async function insertEquation(b: HTMLElement, deps: InsertDeps): Promise<void> {
   if (!(await deps.run("insert.equation", { latex: EQ_START, edit: false })) || !deps.alive()) return;
-  openEquationForm(b, deps, EQ_START);
+  openEquationForm(b, deps, EQ_START, { fresh: true });
 }
 
-function openEquationForm(b: HTMLElement, deps: InsertDeps, was: string): void {
+/**
+ * Il modulo dell'equazione. `fresh`: è appena nata, e ogni passo sta in quello
+ * dell'inserimento; sennò il primo cambiamento è un passo suo, e l'oggetto
+ * resta scelto. `at`: dove nasce, quando non è sotto un pulsante.
+ */
+export function openEquationForm(b: HTMLElement, deps: InsertDeps, was: string, o: { readonly fresh?: boolean; readonly at?: DOMRect } = {}): void {
+  let joined = o.fresh === true;
   // Un passo alla volta, e solo l'ultimo scritto: chi scrive in fretta non
   // mette in fila un comando per lettera.
   let busy = false;
@@ -146,9 +164,12 @@ function openEquationForm(b: HTMLElement, deps: InsertDeps, was: string): void {
     wanted = null;
     if (latex === sent) return;
     busy = true;
-    void deps.run("equation.set", { latex }, true).then((ok) => {
+    void deps.run("equation.set", { latex }, { ...(joined ? { join: true } : {}), ...(o.fresh ? {} : { stay: true }) }).then((ok) => {
       busy = false;
-      if (ok) sent = latex;
+      if (ok) {
+        sent = latex;
+        joined = true;
+      }
       if (deps.alive()) flush();
     });
   };
@@ -247,6 +268,7 @@ function openEquationForm(b: HTMLElement, deps: InsertDeps, was: string): void {
     },
     {
       label: t("eq.title"),
+      ...(o.at ? { at: o.at } : {}),
       focus: "textarea",
       keys: true,
       back: () => deps.back(),
@@ -263,10 +285,13 @@ function openEquationForm(b: HTMLElement, deps: InsertDeps, was: string): void {
   );
 }
 
-/** Le voci «Tabella», «Forme», «Casella di testo» ed «Equazione», nell'ordine del simulatore. */
+/** Le voci da «Tabella» a «Link», nell'ordine del simulatore. */
 export function insertObjectItems(deps: InsertDeps, engineOff: (s: BarState, command: string) => string | false): Item[] {
+  const { picture, drawing } = deps.media;
   return [
     { id: "table", name: t("table"), text: t("table"), icon: "table", pri: 9, off: (s) => engineOff(s, "insert.table"), open: (b) => openTablePick(b, deps) },
+    ...(picture ? [{ id: "img", name: t("img"), text: t("img"), icon: "image", pri: 8, off: (s: BarState) => engineOff(s, "insert.picture"), run: () => picture() }] : []),
+    ...(drawing ? [{ id: "draw", name: t("draw"), text: t("draw"), icon: "layers", pri: 7, off: (s: BarState) => engineOff(s, "insert.picture"), open: (b: HTMLElement) => drawing(b) }] : []),
     {
       id: "shape",
       name: t("shape"),
@@ -278,5 +303,16 @@ export function insertObjectItems(deps: InsertDeps, engineOff: (s: BarState, com
     },
     { id: "box", name: t("box"), text: t("box.text"), icon: "box", pri: 4, off: (s) => engineOff(s, "insert.textBox"), run: () => deps.send("insert.textBox", { width: 160 }) },
     { id: "eq", name: t("eq"), text: t("eq"), icon: "equation", pri: 3, off: (s) => engineOff(s, "insert.equation"), run: (b) => void insertEquation(b, deps) },
+    {
+      id: "link",
+      name: t("link"),
+      key: readBinding("Mod-k"),
+      text: t("link"),
+      icon: "link",
+      pri: 8,
+      on: (s) => !!s.cmd?.link,
+      off: (s) => engineOff(s, "insert.link"),
+      open: (b) => deps.link(b),
+    },
   ];
 }

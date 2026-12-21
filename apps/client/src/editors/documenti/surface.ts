@@ -629,7 +629,12 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     proofRects: (page, ranges) => engine.client.proofRects(whenOpen(), page, ranges),
     find: (text, from) => engine.client.find(whenOpen(), text, from),
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
-    state: (ids) => engine.client.state(whenOpen(), selection, ids),
+    // Dopo i comandi già dati: uno ancora in fila non è partito, e la lettura gli passerebbe davanti.
+    async state(ids, of) {
+      whenOpen();
+      await queue;
+      return engine.client.state(whenOpen(), of ?? selection, ids);
+    },
     pageCount: () => sizes.length,
     async query(command, params) {
       whenOpen();

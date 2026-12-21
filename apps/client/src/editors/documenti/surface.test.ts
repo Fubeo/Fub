@@ -339,6 +339,15 @@ describe("chiudere con una modifica in volo (T26)", () => {
     expect(h.file.text).toContain("Cara ");
   });
 
+  it("lo stato chiesto dopo un comando lo trova già fatto, anche se il comando è ancora in fila", async () => {
+    const { surface, doc } = await withDoc(host("Anna"));
+    expect((await doc.state([])).undo).toBe(false);
+    const typed = doc.cmd("text.insert", { text: "Cara " });
+    expect((await doc.state([])).undo).toBe(true);
+    await typed;
+    surface.destroy();
+  });
+
   it("un disegno che sta ancora preparando il suo PNG si aspetta, e si salva", async () => {
     const h = host("Anna");
     const { surface, doc } = await withDoc(h);

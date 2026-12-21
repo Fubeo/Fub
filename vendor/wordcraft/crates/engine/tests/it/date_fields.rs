@@ -195,6 +195,32 @@ fn a_german_time_field_uses_german_names() {
     assert_eq!(got[0].1, wordcraft_engine::cmd::insert::format_date_in(PICTURE, Some("de-DE")));
 }
 
+/// An Italian document's date comes out in Italian on open. One in a language whose names are not
+/// here keeps the words the file has, instead of an English month; its numeric dates are today's.
+#[test]
+fn a_date_never_turns_english_in_another_language() {
+    use wordcraft_engine::cmd::insert::format_date_in;
+    const PICTURE: &str = "dddd d MMMM yyyy";
+    let letter = |lang: &str, words: &str, digits: &str| {
+        let d = open_body_in_lang(
+            lang,
+            &format!(
+                "<w:p>{}</w:p><w:p>{}</w:p><w:p>{}</w:p>",
+                field(&format!(r#"DATE \@ "{PICTURE}""#), words, false),
+                field(r#"DATE \@ "dd/MM/yyyy""#, digits, false),
+                field("DATE", digits, false),
+            ),
+        );
+        fields(&d).into_iter().map(|(_, result)| result).collect::<Vec<_>>()
+    };
+    let today = format_date_in("dd/MM/yyyy", None);
+    let italian = letter("it-IT", "mercoledì 1 gennaio 2020", "01/01/2020");
+    assert_eq!(italian, [format_date_in(PICTURE, Some("it-IT")), today.clone(), today.clone()]);
+    assert_ne!(italian[0], format_date_in(PICTURE, None), "not the English names");
+    let french = letter("fr-FR", "mercredi 1 janvier 2020", "01/01/2020");
+    assert_eq!(french, ["mercredi 1 janvier 2020".to_string(), today, "01/01/2020".into()]);
+}
+
 /// A minimal Word 97-2003 file whose only paragraph holds a `DATE` field cached as " 2001":
 /// FIB, one compressed text piece, and the Clx that points at it.
 fn binary_doc_with_stale_date() -> Vec<u8> {

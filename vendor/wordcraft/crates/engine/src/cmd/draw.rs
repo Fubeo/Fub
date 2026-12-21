@@ -237,7 +237,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("draw.stroke", "Draw Ink", "Draw › Pens", stroke).params(
             r#"{"page": n, "points": [[x, y], …] (page points, at most 5000), "tool"?: "pen|pencil|highlighter", "color"?: "RRGGBB", "width"?: pt}"#,
         ),
-        CommandSpec::new("draw.erase", "Erase Ink", "Draw › Tools", erase).params(r#"{"page": n, "x": pt, "y": pt}"#),
+        CommandSpec::new("draw.erase", "Erase Ink", "Draw › Tools", erase).params(r#"{"page": n, "x": pt, "y": pt} | {"items": [pos…]} (these ink strokes, one undo step)"#),
         CommandSpec::new("draw.inkToShape", "Ink to Shape", "Draw › Convert", |s, v| {
             if let Some(on) = p::bool(v, "value") {
                 s.view.draw.ink_to_shape = on;
@@ -385,8 +385,24 @@ fn points_param(v: &Value, max: usize, pw: f32, ph: f32) -> Result<Vec<[f32; 2]>
         .collect())
 }
 
-/// Delete the ink stroke under a point.
+/// Delete the ink stroke under a point, or the strokes at `items`.
 fn erase(s: &mut Session, v: &Value) -> CmdResult {
+    if let Some(items) = v.get("items") {
+        let list = items.as_array().ok_or_else(|| CmdError::Params("`items` is a list of positions".into()))?;
+        let mut strokes = Vec::with_capacity(list.len());
+        for item in list {
+            let pos = super::parse_pos(item).ok_or_else(|| CmdError::Params("bad position in `items`".into()))?;
+            // Anything else at that place (the document changed since) is not the eraser's.
+            if !s.view.hide_ink && s.doc.para_at(&pos).and_then(|p| p.object_at(pos.off)).is_some_and(|o| o.ink().is_some()) {
+                strokes.push(pos);
+            }
+        }
+        let deleted = delete_objects(s, strokes)?;
+        if deleted == 0 {
+            return Err(CmdError::Failed("no ink stroke there".into()));
+        }
+        return Ok(json!({"deleted": deleted}));
+    }
     let (page, _) = page_param(s, v)?;
     let (x, y) = (p::req_f32(v, "x")?, p::req_f32(v, "y")?);
     let pos = ink_at(s, page, x, y).ok_or_else(|| CmdError::Failed("no ink stroke there".into()))?;
@@ -404,6 +420,21 @@ fn delete_object(s: &mut Session, pos: &Pos) -> Result<(), CmdError> {
         }
     }
     Ok(())
+}
+
+/// Delete the objects at `items`; how many were there.
+fn delete_objects(s: &mut Session, mut items: Vec<Pos>) -> Result<usize, CmdError> {
+    // Last first, so the earlier ones keep their place.
+    items.sort();
+    items.dedup();
+    let mut deleted = 0;
+    for pos in items.iter().rev() {
+        if s.doc.para_at(pos).and_then(|p| p.object_at(pos.off)).is_some() {
+            delete_object(s, pos)?;
+            deleted += 1;
+        }
+    }
+    Ok(deleted)
 }
 
 /// The next stroke's place in the drawing order: one after the latest drawn.
@@ -671,17 +702,8 @@ fn lasso_move(s: &mut Session, v: &Value) -> CmdResult {
 
 /// Delete the lasso-selected strokes and drawings (one undo step).
 fn lasso_delete(s: &mut Session, _: &Value) -> CmdResult {
-    let mut items = lasso_required(s)?.items;
-    // Last first, so the earlier ones keep their place.
-    items.sort();
-    items.dedup();
-    let mut deleted = 0;
-    for pos in items.iter().rev() {
-        if s.doc.para_at(pos).and_then(|p| p.object_at(pos.off)).is_some() {
-            delete_object(s, pos)?;
-            deleted += 1;
-        }
-    }
+    let items = lasso_required(s)?.items;
+    let deleted = delete_objects(s, items)?;
     s.view.draw.lasso = None;
     if deleted == 0 {
         return Err(CmdError::Failed("nothing selected to delete".into()));

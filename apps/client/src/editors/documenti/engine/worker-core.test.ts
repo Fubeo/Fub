@@ -11,6 +11,7 @@ import { asDocxExports, createDocWorkerCore, type DocxWasmExports } from "./work
 const OBJECT = {
   page: 0, x: 72, y: 60, w: 120, h: 80, deg: 15, flipH: false, flipV: false, pos: { story: "body", path: [2], off: 4 }, wrap: "square", kind: "image",
   movable: true, resizable: true, min: 4, textBox: false, boxes: [[1, 2, 3, 4]], hf: false, svg: "image2.svg", alt: "Una barca",
+  ink: { order: 3, tool: "pen", color: "2563C9", width: 1.5, paths: [[[1, 2], [3.5, 4]]] },
 };
 
 /** Un ponte finto: ogni funzione scrive la sua uscita in una memoria vera. */
@@ -99,7 +100,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
   return { bridge, live };
 }
 
-const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, disabled: [], ink: { any: true, hidden: false, auto: true }, revision: "1" };
+const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, link: { url: "https://fub.app", start: { story: "body", path: [0], off: 2 }, end: { story: "body", path: [0], off: 6 } }, disabled: [], ink: { any: true, hidden: false, auto: true }, revision: "1" };
 
 let nextId = 1;
 const call = (request: DocWorkerRequest) => ({ kind: "call" as const, id: nextId++, request });
@@ -215,6 +216,8 @@ describe("il cuore del worker", () => {
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, kind: "nuovo" }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, hf: undefined }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, w: null }], revision: "1" }) }],
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, ink: undefined }], revision: "1" }) }],
+      [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, ink: { ...OBJECT.ink, paths: [[[1]]] } }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, boxes: [[1, 2]] }], revision: "1" }) }],
       [{ type: "hit", docId: 1, page: 0, x: 1, y: 1 }, { fub_hit: () => ({ pos: { story: "altro", path: [], off: 0 } }) }],
       [{ type: "close", docId: 1 }, { fub_close: () => ({ error: { code: "sconosciuto", message: "?" } }) }],
@@ -229,6 +232,8 @@ describe("il cuore del worker", () => {
       // Lo stato senza la parola sull'inchiostro.
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, ink: { any: 1, hidden: false, auto: false } }) }],
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, ink: { any: true, hidden: false } }) }],
+      [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, link: { ...STATE.link, url: 7 } }) }],
+      [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, link: undefined }) }],
       // Un numero di pagina che il vassoio non sa dire, e un piè senza il suo testo.
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, page: { ...STATE.page, number: "pari" } }) }],
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, page: { ...STATE.page, footer: {} } }) }],

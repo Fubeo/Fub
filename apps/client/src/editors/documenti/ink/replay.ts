@@ -115,7 +115,7 @@ export function createReplay(ctx: DxPartContext, onChange: (playing: boolean) =>
       if (frame !== 0) cancelAnimationFrame(frame);
       clearLive(canvas);
       if (canvas) delete canvas.dataset.pen;
-      // Prima il comando, poi l'avviso: chi rilegge lo stato lo trova già con l'inchiostro visibile.
+      // Prima il comando, poi l'avviso: lo stato chiesto dopo un comando lo aspetta, e trova l'inchiostro visibile.
       void ctx.doc.cmd("review.hideInk", { value: false }).catch(() => {});
       onChange(false);
     };
