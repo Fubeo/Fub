@@ -90,7 +90,7 @@ const patternMemo = new Map<string, SVGPatternElement>();
 let patternHost: SVGSVGElement | null = null;
 
 /// Il riempimento della matita `color` in un disegno SVG: un motivo con la sua
-/// grana, uno per colore, in un `<svg>` nascosto della pagina. Dove la grana
+/// grana, uno per colore, in un disegno nascosto della pagina. Dove la grana
 /// non si può disegnare resta il colore pieno.
 export function inkGrainFill(color: string): string {
   let pattern = patternMemo.get(color);
