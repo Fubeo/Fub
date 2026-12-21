@@ -13,7 +13,7 @@
 // finestra lo dice e lascia l'esportazione, che non ha quel limite.
 import { textButton } from "../../../kit";
 import type { PdfEngine } from "../../media/pdf-engine";
-import { PAPERS } from "../ribbon/tabs";
+import { PAPERS } from "../comandi/tabs";
 import type { DialogBuilder, DialogSpec, SpecAction } from "./host";
 import { formDialog } from "./form";
 import { renderFields, type FieldSpec, type Values } from "./fields";

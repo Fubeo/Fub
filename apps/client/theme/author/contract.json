@@ -1318,27 +1318,6 @@
     "grid-object-handle",
     "grid-object-missing",
     "grid-object-text-editor",
-    "grid-ribbon-mini",
-    "grid-ribbon-quick",
-    "grid-ribbon-button",
-    "grid-ribbon-bold",
-    "grid-ribbon-italic",
-    "grid-ribbon-underline",
-    "grid-ribbon-strike",
-    "grid-ribbon-field-label",
-    "grid-ribbon-label",
-    "grid-ribbon-popup-group",
-    "grid-ribbon-palette",
-    "grid-ribbon-palette-empty",
-    "grid-ribbon-palette-title",
-    "grid-ribbon-palette-grid",
-    "grid-ribbon-swatch",
-    "grid-ribbon-swatch-base",
-    "grid-ribbon-gallery",
-    "grid-ribbon-gallery-grid",
-    "grid-ribbon-gallery-item",
-    "grid-ribbon-table-preview",
-    "grid-ribbon-cell-sample",
     "grid-dialog",
     "grid-dialog-border-cell",
     "grid-dialog-border-preview",
@@ -5123,27 +5102,6 @@
     "grid-object-handle": "segno",
     "grid-object-missing": "segno",
     "grid-object-text-editor": "segno",
-    "grid-ribbon-mini": "cornice",
-    "grid-ribbon-quick": "cornice",
-    "grid-ribbon-button": "cornice",
-    "grid-ribbon-bold": "cornice",
-    "grid-ribbon-italic": "cornice",
-    "grid-ribbon-underline": "cornice",
-    "grid-ribbon-strike": "cornice",
-    "grid-ribbon-field-label": "cornice",
-    "grid-ribbon-label": "cornice",
-    "grid-ribbon-popup-group": "cornice",
-    "grid-ribbon-palette": "cornice",
-    "grid-ribbon-palette-empty": "cornice",
-    "grid-ribbon-palette-title": "cornice",
-    "grid-ribbon-palette-grid": "cornice",
-    "grid-ribbon-swatch": "cornice",
-    "grid-ribbon-swatch-base": "cornice",
-    "grid-ribbon-gallery": "cornice",
-    "grid-ribbon-gallery-grid": "cornice",
-    "grid-ribbon-gallery-item": "cornice",
-    "grid-ribbon-table-preview": "cornice",
-    "grid-ribbon-cell-sample": "cornice",
     "grid-dialog": "cornice",
     "grid-dialog-border-cell": "cornice",
     "grid-dialog-border-preview": "cornice",
@@ -10911,16 +10869,6 @@
       ]
     },
     {
-      "name": "sheet-width",
-      "part": "grid",
-      "hooks": [
-        "pane-editor"
-      ],
-      "states": [
-        "rest"
-      ]
-    },
-    {
       "name": "text-editor",
       "part": "grid",
       "hooks": [
@@ -11053,52 +11001,6 @@
         "pressed",
         "focused",
         "disabled",
-        "selected"
-      ]
-    },
-    {
-      "name": "grid-ribbon",
-      "part": "grid",
-      "hooks": [
-        "grid-ribbon-mini",
-        "grid-ribbon-quick",
-        "grid-ribbon-button",
-        "grid-ribbon-bold",
-        "grid-ribbon-italic",
-        "grid-ribbon-underline",
-        "grid-ribbon-strike",
-        "grid-ribbon-field-label",
-        "grid-ribbon-label"
-      ],
-      "states": [
-        "rest",
-        "hover",
-        "pressed",
-        "focused",
-        "disabled"
-      ]
-    },
-    {
-      "name": "grid-ribbon-popover",
-      "part": "grid",
-      "hooks": [
-        "grid-ribbon-popup-group",
-        "grid-ribbon-palette",
-        "grid-ribbon-palette-empty",
-        "grid-ribbon-palette-title",
-        "grid-ribbon-palette-grid",
-        "grid-ribbon-swatch",
-        "grid-ribbon-swatch-base",
-        "grid-ribbon-gallery",
-        "grid-ribbon-gallery-grid",
-        "grid-ribbon-gallery-item",
-        "grid-ribbon-table-preview",
-        "grid-ribbon-cell-sample"
-      ],
-      "states": [
-        "rest",
-        "hover",
-        "focused",
         "selected"
       ]
     },
@@ -18891,10 +18793,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3803,
+    "hooks": 3782,
     "state_names": 7,
-    "assigned_states": 1527,
-    "components": 457,
+    "assigned_states": 1517,
+    "components": 454,
     "preference_tokens": 227
   }
 }

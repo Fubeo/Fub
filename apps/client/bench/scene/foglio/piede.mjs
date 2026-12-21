@@ -7,7 +7,7 @@ export const SCENE = [
   {
     id: "foglio-piede",
     title: "Foglio: il piede con le linguette e le somme di B2:B4",
-    query: "workbook=1&foglio=vassoio&riquadri=si",
+    query: "workbook=1&riquadri=si",
     prepare: async (page) => {
       await openWorkbook(page);
       await pickGridRange(page, [1, 1], [3, 1]);

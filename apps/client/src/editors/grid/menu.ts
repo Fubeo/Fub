@@ -1,17 +1,17 @@
 // Il menu del tasto destro di una cartella di Excel, per il menu dell'editor:
-// il motore dice su cosa si è premuto e sceglie la cella, la barra
-// multifunzione dà le voci (`ribbon/context.ts`) e la mini-barra, qui si
+// il motore dice su cosa si è premuto e sceglie la cella, il vassoio
+// dà le voci (`comandi/context.ts`) e la mini-barra, qui si
 // aggiungono gli appunti e il riferimento della selezione.
 import { menuBelow, type SurfaceMenu, type SurfaceMenuItem, type SurfaceMiniBar } from "../core/editor-menu";
-import type { GridRibbon } from "./ribbon/ribbon";
+import type { GridTray } from "./comandi/engine";
 import type { GridEngine } from "./engine";
 import { readClipboard, writeClipboardText } from "../../platform/clipboard";
 import { t } from "../../i18n/strings";
 
 export interface GridMenuHost {
   readonly engine: GridEngine;
-  /// La barra, quando è arrivata: prima, il menu ha soltanto gli appunti.
-  ribbon(): GridRibbon | null;
+  /// Il vassoio, quando è arrivato: prima, il menu ha soltanto gli appunti.
+  tray(): GridTray | null;
   /// Un avviso breve per un appunto che non si scrive o non si legge.
   notify?(message: string): void;
 }
@@ -38,7 +38,7 @@ export function gridContextMenu(host: GridMenuHost, at: { x: number; y: number }
   return {
     target: { kind, ref: cells ? `${refs.sheet}!${refs.range}` : undefined },
     at: box && !at ? menuBelow(box) : undefined,
-    context: host.ribbon()?.contextMenu(kind) ?? [],
+    context: host.tray()?.contextMenu(kind) ?? [],
     clipboard: cells
       ? {
           offers: { cut: writable, copy: true, paste: writable, "select-all": true },
@@ -71,7 +71,7 @@ export function gridContextMenu(host: GridMenuHost, at: { x: number; y: number }
 
 /// La mini-barra della cartella: i controlli della scheda Home, dalla barra.
 export function gridMiniBar(host: GridMenuHost): SurfaceMiniBar | null {
-  const ribbon = host.ribbon();
-  if (!ribbon || !host.engine.commandable()) return null;
-  return { mount: (element) => ribbon.mountMini(element) };
+  const tray = host.tray();
+  if (!tray || !host.engine.commandable()) return null;
+  return { mount: (element) => tray.mountMini(element) };
 }

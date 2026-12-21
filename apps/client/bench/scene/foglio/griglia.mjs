@@ -8,7 +8,7 @@ export const SCENE = [
   {
     id: "foglio-griglia",
     title: "Foglio: l'intervallo B2:C4 scelto, la cella attiva e la maniglia",
-    query: "workbook=1&foglio=vassoio&riquadri=si",
+    query: "workbook=1&riquadri=si",
     prepare: async (page) => {
       await openWorkbook(page);
       await pickGridRange(page, [1, 1], [3, 2]);
@@ -17,7 +17,7 @@ export const SCENE = [
   {
     id: "foglio-nota",
     title: "Foglio: il cartellino di un commento con la sua risposta",
-    query: "workbook=1&foglio=vassoio&riquadri=si&nota=si",
+    query: "workbook=1&riquadri=si&nota=si",
     prepare: openWorkbook,
     // L'ultimo gesto: il cartellino vive finché il puntatore resta sulla cella.
     hover: async (page) => {

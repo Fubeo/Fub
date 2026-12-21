@@ -172,8 +172,7 @@ l'IPC.
   elenco o, in una tabella, va di cella in cella (`cell-selection.ts`, che
   sceglie anche più celle), come Maiusc+Tab; escono dopo Esc o con `editor.tab-focus` (`core/tab-exit.ts`).
 - `editors/rich/ribbon.ts` è la barra multifunzione del documento, caricata
-  col motore: la barra del kit (`kit/ribbon/ribbon.ts`, la stessa del
-  foglio) con le schede Home, Inserisci, Layout, Revisione, Visualizza e la
+  col motore: la barra del kit (`kit/ribbon/ribbon.ts`) con le schede Home, Inserisci, Layout, Revisione, Visualizza e la
   contestuale Tabella, Annulla e Ripeti accanto alle schede, le lettere con
   Alt o F10 e Ctrl+F1 per ritirarla, i gruppi raccolti aperti nella barra
   (`openInPlace`), forma, pelle e moto del kit (`motion: true`, la tenda è la

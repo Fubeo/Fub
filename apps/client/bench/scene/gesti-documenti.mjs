@@ -509,15 +509,14 @@ export async function openWorkbook(page, path = "Dati/Conti.xlsx") {
 }
 
 /// Aspetta che la griglia stia ferma al suo posto. Le celle compaiono prima
-/// della barra multifunzione, che la superficie carica con un `import()` e
+/// del vassoio, che la superficie carica con un `import()` e
 /// che, quando arriva, spinge la griglia in giù di più di cento pixel: un
 /// punto misurato prima (il bordo di un'intestazione, una cella) cade poi
 /// sulla barra. Il puntatore resta così sopra un suo pulsante, e la scena
 /// fotografa il suo tooltip invece del gesto che dichiara, o un gesto non
 /// trova la griglia dove l'aveva vista.
 export async function gridAtRest(page) {
-  // Il nastro, o il vassoio con la sua bandiera (`foglio=vassoio`).
-  await page.waitForSelector(".pane.focus :is(.grid-ribbon, .grid-tray)");
+  await page.waitForSelector(".pane.focus .grid-tray");
   await page.evaluate(() => {
     delete window.__gridViewportBox;
   });
@@ -535,11 +534,11 @@ export async function gridAtRest(page) {
   );
 }
 
-/// Apre la cartella per le scene della barra dei fogli, col foglio largo
-/// `width` px, oppure senza l'albero e l'ispettore (`"full"`, 1248 px nella
-/// finestra `SHEET_FULL`) o quanto lascia il telefono (`"phone"`), e aspetta che la barra abbia raccolto i suoi foglietti.
-/// `path` è la cartella: di solito quella delle scene della barra.
-export async function openRibbon(page, width, path = "Dati/Conti.xlsx") {
+/// Apre la cartella col foglio largo `width` px, oppure senza l'albero e
+/// l'ispettore (`"full"`, 1248 px nella finestra `SHEET_FULL`) o quanto lascia
+/// il telefono (`"phone"`), e aspetta che il vassoio si sia sistemato.
+/// `path` è la cartella: di solito quella delle scene di «Comandi».
+export async function openSheetAt(page, width, path = "Dati/Conti.xlsx") {
   await openFromTree(page, path, '.pane.focus .grid-surface[data-grid-protocol="v2"] [role="gridcell"]');
   if (await page.isVisible('#toggle-inspector[aria-pressed="true"]')) {
     await page.click("#toggle-inspector");
@@ -554,12 +553,12 @@ export async function openRibbon(page, width, path = "Dati/Conti.xlsx") {
       before,
     );
   }
-  await page.waitForSelector(".pane.focus .grid-ribbon .grid-ribbon-panel:not([hidden])");
+  await page.waitForSelector(".pane.focus .grid-tray .of-sec");
   await page.waitForFunction(() => !document.querySelector(".pane[data-lev]"));
   const sheet = await page.evaluate(() => document.querySelector(".pane.focus .pane-editor")?.getBoundingClientRect().width ?? 0);
   const expected = width === "full" ? 1248 : width;
   if (typeof expected === "number" && Math.round(sheet) !== expected) throw new Error(`il foglio è largo ${sheet} px, non ${expected}`);
-  // La barra si raccoglie al fotogramma dopo la misura del foglio.
+  // Il vassoio piega le sue voci al fotogramma dopo la misura del foglio.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.focus('.pane.focus .grid-surface [role="gridcell"][aria-selected="true"], .pane.focus .grid-surface [role="grid"]');
 }
@@ -568,9 +567,9 @@ export async function openRibbon(page, width, path = "Dati/Conti.xlsx") {
 export const LONG_CELL_TEXT = "Luce 4 — bolletta di gennaio e febbraio, con il conguaglio";
 
 /// Apre la cartella grande delle scene degli stati della griglia
-/// (`?workbook=large`), col foglio largo come nelle scene della barra.
+/// (`?workbook=large`), col foglio largo come nelle scene di «Comandi».
 export function openLargeSheet(page, width) {
-  return openRibbon(page, width, "Dati/Grande.xlsx");
+  return openSheetAt(page, width, "Dati/Grande.xlsx");
 }
 
 /// Sceglie l'intervallo da `from` a `to` (riga e colonna da zero) come una
@@ -655,10 +654,10 @@ export async function dragColumnNearEdge(page) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
-/// Apre il menu «Comandi» della barra dei fogli e, se c'è, la strada di
-/// sottomenu `path`, una voce dopo l'altra.
+/// Apre il menu «Comandi» dal suo pulsante in fondo al vassoio e, se c'è, la
+/// strada di sottomenu `path`, una voce dopo l'altra.
 export async function openCommands(page, path = []) {
-  await page.click(".pane.focus .grid-ribbon-quick .grid-ribbon-button");
+  await page.click('.pane.focus .grid-tray [data-c="commands"]');
   await page.waitForSelector("#context-menu .menu-items [role^=menuitem]");
   for (const label of path) {
     const row = page.locator(".context-menu .menu-items [role^=menuitem]", { has: page.locator(".menu-label", { hasText: new RegExp(`^${label}$`) }) }).last();

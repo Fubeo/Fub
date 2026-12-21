@@ -342,8 +342,6 @@ const light = (theme) => (page) =>
     theme,
   );
 
-/// La barra dei fogli del riquadro col fuoco.
-const GRID_RIBBON = ".pane.focus .grid-ribbon";
 /// Una cella della griglia col fuoco (riga e colonna da zero), con le classi
 /// in più che deve avere.
 const gridCell = (row, column, extra = "") => `.pane.focus .grid-cell${extra}[data-row="${row}"][data-column="${column}"]`;
@@ -413,11 +411,6 @@ const columnWider = (label, width) => async (page) => (await columnWidthOf(page,
 const columnNarrower = (label, width) => async (page) => {
   const now = await columnWidthOf(page, label);
   return now > 0 && now < width;
-};
-/// La cella scelta cinque colonne più a destra, fuori dalla tabella della
-/// scena `grid-ribbon-table`.
-const stepRight = async (page) => {
-  for (let step = 0; step < 5; step += 1) await page.keyboard.press("ArrowRight");
 };
 
 /// Le coreografie. Ognuna dice:
@@ -1178,70 +1171,6 @@ export const CHOREOGRAPHIES = [
     irreversible: "il contrario di Esc è riprendere il blocco: un altro trascinamento, che misura «blocchi-solleva»",
     holds: true,
   },
-  {
-    id: "fogli-sezione",
-    title: "Barra dei fogli: cambiando sezione i foglietti della nuova entrano uno dopo l'altro dal suo verso",
-    sources: ["src/kit/ribbon/ribbon-motion.ts"],
-    scene: "grid-ribbon",
-    act: (page) => press(page, `${GRID_RIBBON} .kit-tab[data-tab="insert"]`),
-    arrived: has(`${GRID_RIBBON} .grid-ribbon-panel[data-tab="insert"]:not([hidden])`),
-    undo: (page) => press(page, `${GRID_RIBBON} .kit-tab[data-tab="home"]`),
-    returned: has(`${GRID_RIBBON} .grid-ribbon-panel[data-tab="home"]:not([hidden])`),
-  },
-  {
-    id: "fogli-ritiro",
-    title: "Barra dei fogli: riaperta, la formula e la griglia scendono e il vassoio riappare; ritirata, gli salgono sopra mentre svanisce",
-    sources: ["src/kit/ribbon/ribbon-motion.ts"],
-    // Si parte ritirati: l'uscita è il gesto che disfa (regola 5).
-    scene: "grid-ribbon-collapsed",
-    act: (page) => page.keyboard.press("Control+F1"),
-    arrived: has(`${GRID_RIBBON}[data-collapsed="false"]`),
-    undo: (page) => page.keyboard.press("Control+F1"),
-    returned: has(`${GRID_RIBBON}[data-collapsed="true"]`),
-    exit: true,
-  },
-  {
-    id: "fogli-fisarmonica",
-    title: "Barra dei fogli a 700 px: il foglietto «Numeri» si apre sul posto e gli altri scivolano; Esc lo richiude",
-    sources: ["src/kit/ribbon/ribbon-motion.ts"],
-    // La scena stretta è quella della tabella: si torna alla Home. Il clic è
-    // quello del DOM, perché la pressione del pulsante non entri nella misura.
-    scene: "grid-ribbon-table",
-    setup: async (page) => {
-      await click(`${GRID_RIBBON} .kit-tab[data-tab="home"]`)(page);
-      await page.waitForSelector(`${GRID_RIBBON} .grid-ribbon-panel[data-tab="home"]:not([hidden])`);
-    },
-    act: click(`${GRID_RIBBON} [data-group="number"] .grid-ribbon-group-toggle`),
-    arrived: has(`${GRID_RIBBON} [data-group="number"][data-open="true"]`),
-    undo: (page) => page.keyboard.press("Escape"),
-    returned: lacks(`${GRID_RIBBON} [data-open="true"]`),
-  },
-  {
-    id: "fogli-fisarmonica-telefono",
-    title: "Barra dei fogli al telefono: il foglietto in fondo si apre, il vassoio scorre e gli altri scivolano nella stessa corsa",
-    sources: ["src/kit/ribbon/ribbon-motion.ts"],
-    scene: "mobile-grid-ribbon",
-    act: click(`${GRID_RIBBON} [data-group="editing"] .grid-ribbon-group-toggle`),
-    arrived: has(`${GRID_RIBBON} [data-group="editing"][data-open="true"]`),
-    undo: (page) => page.keyboard.press("Escape"),
-    returned: lacks(`${GRID_RIBBON} [data-open="true"]`),
-  },
-  {
-    id: "fogli-sezione-tabella",
-    title: "Barra dei fogli: la sezione della tabella compare quando la cella scelta entra nella tabella",
-    sources: ["src/kit/ribbon/ribbon-motion.ts"],
-    scene: "grid-ribbon-table",
-    // La cella scelta esce dalla tabella (A1:D6): la sua sezione se ne va.
-    setup: async (page) => {
-      await click(`${GRID_RIBBON} .kit-tab[data-tab="home"]`)(page);
-      await stepRight(page);
-      await page.waitForSelector(`${GRID_RIBBON} .kit-tab[data-tab="table"]`, { state: "detached" });
-    },
-    act: (page) => page.keyboard.press("Control+Home"),
-    arrived: has(`${GRID_RIBBON} .kit-tab[data-tab="table"]`),
-    undo: stepRight,
-    returned: lacks(`${GRID_RIBBON} .kit-tab[data-tab="table"]`),
-  },
   // **I segni della griglia** (`grid-motion.ts`): un motore solo li fa
   // scivolare dai dieci numeri della selezione, per i tasti e per il
   // puntatore allo stesso modo. Il motore scrive il `transform` in linea a
@@ -1424,6 +1353,10 @@ export const CHOREOGRAPHIES = [
 /// I file che fanno partire corse di `moto` e che il banco non guarda, con la
 /// ragione. Un file nuovo entra qui o in una coreografia: non c'è una terza via.
 export const UNCOVERED = [
+  {
+    source: "src/kit/ribbon/ribbon-motion.ts",
+    reason: "il moto del nastro del kit lo accende ormai soltanto il documento ricco (editors/rich/ribbon.ts), che il piano della cornice toglie col kit; le sue coreografie erano quelle del nastro del foglio, tolte con lui",
+  },
   {
     source: "src/panels/explorer-veil.ts",
     reason: "coperto dal banco animazioni della cornice (bench:animazioni -- --prototipo=cornice-albero)",

@@ -145,7 +145,7 @@ function cellCase(place: string): MenuCase {
         selectionRefs: () => ({ sheet: "Budget", range: "B3" }),
         activeCellBox: () => ({ left: 40, top: 60, right: 120, bottom: 80 }),
       } as unknown as GridEngine;
-      const raw = gridContextMenu({ engine, ribbon: () => null }, null);
+      const raw = gridContextMenu({ engine, tray: () => null }, null);
       if (!raw) throw new Error(`nessun menu per ${place}`);
       const surface = { contextMenu: () => raw } as unknown as EditorSurface;
       return { menu: composeEditorMenu(raw, hostOf(surface)), miniBar: raw.miniBar === true, close: () => {} };

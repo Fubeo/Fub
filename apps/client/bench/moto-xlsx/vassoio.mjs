@@ -3,8 +3,7 @@
 // Il vassoio è la barra comune della cornice (`kit/office-bar/bar.ts`): il
 // suo moto è il cambio di sezione, col segno che scivola sotto la linguetta
 // scelta e i comandi della sezione nuova che entrano (molla «snap», spenti
-// col moto ridotto). Lo guarda la scena del vassoio, che lo monta con la
-// bandiera `foglio=vassoio`.
+// col moto ridotto). Lo guarda la scena del vassoio.
 
 const V = ".pane.focus .grid-surface .of-bar";
 const tab = (section) => `${V} .of-tab[data-sec="${section}"]`;

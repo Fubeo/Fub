@@ -1,4 +1,4 @@
-// I colori della barra multifunzione: la tavolozza del tema con le sue
+// I colori dei comandi dei fogli: la tavolozza del tema con le sue
 // sfumature, come la mostra Excel, i colori standard, e l'aspetto degli stili
 // di tabella e di cella da mostrare nelle gallerie.
 //

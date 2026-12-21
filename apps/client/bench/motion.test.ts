@@ -255,7 +255,7 @@ describe("la regola 2: nessun residuo", () => {
 
   // La luce delle schede del margine la mette il margine montandosi, non il
   // gesto: la pagina ferma, arrivata a «pronta» un attimo prima, può non averla
-  // ancora (`fogli-ritiro`, una corsa su 40).
+  // ancora (la coreografia del ritiro del vecchio nastro dei fogli, una corsa su 40).
   it("non chiama residuo ciò che la pagina col movimento aveva già, uguale, prima del gesto", () => {
     const thumb = { path: "#mtabs > i.thumb", property: "opacity", value: "1" };
     expect(residue([thumb], [], [thumb])).toEqual([]);

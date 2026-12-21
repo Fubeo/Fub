@@ -11,7 +11,7 @@ import {
   openLargeSheet,
   openMap,
   openMapTiles,
-  openRibbon,
+  openSheetAt,
   openSettingsPage,
   openTimeline,
   openWorkbook,
@@ -515,99 +515,17 @@ export const S_BASE_GRIGLIA = [
       await page.waitForSelector(".grid-command-dialog .grid-command-form");
     },
   },
-  // **La barra dei fogli**, sulla stessa cartella: a riposo nel foglio pieno
-  // (l'albero e l'ispettore chiusi), stretta a 700 px con la sezione di una
-  // tabella dal nome lunghissimo (`?grid=table`, vedi `fake-ipc.ts`), le
-  // lettere di Alt, un foglietto raccolto aperto sul posto, la tavolozza dei
-  // colori, la barra ritirata e la sola lettura (`?grid=readonly`). Il
-  // telefono ha le sue due scene, fra quelle di `mobile.html`.
-  {
-    id: "grid-ribbon",
-    title: "La barra dei fogli a riposo, nel foglio pieno",
-    query: "workbook=1",
-    viewport: SHEET_FULL,
-    prepare: (page) => openRibbon(page, "full"),
-  },
-  {
-    id: "grid-ribbon-table",
-    title: "La barra dei fogli a 700 px, nella sezione di una tabella dal nome lunghissimo",
-    query: "workbook=1&grid=table",
-    viewport: SHEET_700,
-    prepare: async (page) => {
-      await openRibbon(page, 700);
-      await page.click('.pane.focus .grid-ribbon .kit-tab[data-tab="table"]');
-      await page.waitForSelector('.pane.focus .grid-ribbon-panel[data-tab="table"]:not([hidden])');
-    },
-  },
-  {
-    id: "grid-ribbon-keytips",
-    title: "La barra dei fogli con le lettere di Alt",
-    query: "workbook=1",
-    viewport: SHEET_FULL,
-    prepare: async (page) => {
-      await openRibbon(page, "full");
-      await page.keyboard.press("Alt");
-      await page.waitForSelector(".pane.focus .grid-ribbon-keytip");
-    },
-  },
-  {
-    id: "grid-ribbon-open",
-    title: "La barra dei fogli a 700 px, col foglietto «Numeri» aperto sul posto",
-    query: "workbook=1",
-    viewport: SHEET_700,
-    prepare: async (page) => {
-      await openRibbon(page, 700);
-      await page.click('.pane.focus .grid-ribbon [data-group="number"] .grid-ribbon-group-toggle');
-      await page.waitForSelector('.pane.focus .grid-ribbon [data-group="number"][data-open="true"]');
-      // Il puntatore lascia l'interruttore: il suo tooltip arriva dopo 500 ms
-      // di timer vero, e la foto lo prenderebbe o no (#459).
-      await page.mouse.move(0, 0);
-      // Il fuoco passa al menu «Generale», con l'anello di focus-visible, e
-      // la sua didascalia «Formato numero» arriva dopo 500 ms di timer vero:
-      // la si aspetta, perché è lo stato vero del fuoco (#467).
-      await page.waitForSelector(".shell-tooltip:not([hidden])");
-    },
-  },
-  {
-    id: "grid-ribbon-palette",
-    title: "La barra dei fogli con la tavolozza del colore di riempimento",
-    query: "workbook=1",
-    viewport: SHEET_FULL,
-    prepare: async (page) => {
-      await openRibbon(page, "full");
-      await page.click('.pane.focus .grid-ribbon [aria-label="Altri colori: Colore riempimento"]');
-      await page.waitForSelector(".grid-ribbon-palette");
-    },
-  },
-  {
-    id: "grid-ribbon-collapsed",
-    title: "La barra dei fogli ritirata, con le sole sezioni",
-    query: "workbook=1",
-    viewport: SHEET_FULL,
-    prepare: async (page) => {
-      await openRibbon(page, "full");
-      await page.click('.pane.focus .grid-ribbon [aria-label="Comprimi la barra multifunzione"]');
-      await page.waitForSelector('.pane.focus .grid-ribbon[data-collapsed="true"]');
-    },
-  },
-  {
-    id: "grid-ribbon-readonly",
-    title: "La barra dei fogli in sola lettura: i comandi che cambiano la cartella spenti",
-    query: "workbook=1&grid=readonly",
-    viewport: SHEET_FULL,
-    prepare: (page) => openRibbon(page, "full"),
-  },
-  // **Il menu «Comandi» dei fogli**, sulle cartelle delle scene della barra:
+  // **Il menu «Comandi» dei fogli**, dal suo pulsante in fondo al vassoio:
   // aperto, con una ricerca che non trova niente, la scheda della tabella
-  // spenta senza tabella e accesa dentro quella dal nome lunghissimo, la sola
-  // lettura, e il gettone senza il nome in un foglio sotto i 560 px.
+  // spenta senza tabella e accesa dentro quella dal nome lunghissimo (`?grid=table`,
+  // vedi `fake-ipc.ts`), la sola lettura (`?grid=readonly`).
   {
     id: "grid-commands",
     title: "Il menu «Comandi» dei fogli aperto",
     query: "workbook=1",
     viewport: SHEET_FULL,
     prepare: async (page) => {
-      await openRibbon(page, "full");
+      await openSheetAt(page, "full");
       await openCommands(page, ["Home", "Carattere"]);
     },
   },
@@ -620,7 +538,7 @@ export const S_BASE_GRIGLIA = [
     query: "workbook=1",
     viewport: SHEET_FULL,
     prepare: async (page) => {
-      await openRibbon(page, "full");
+      await openSheetAt(page, "full");
       await openCommands(page);
       await page.keyboard.type("zzqx");
       await page.waitForSelector("#context-menu .menu-empty");
@@ -632,7 +550,7 @@ export const S_BASE_GRIGLIA = [
     query: "workbook=1",
     viewport: SHEET_FULL,
     prepare: async (page) => {
-      await openRibbon(page, "full");
+      await openSheetAt(page, "full");
       await openCommands(page, ["Struttura tabella"]);
     },
   },
@@ -642,7 +560,7 @@ export const S_BASE_GRIGLIA = [
     query: "workbook=1&grid=table",
     viewport: SHEET_700,
     prepare: async (page) => {
-      await openRibbon(page, 700);
+      await openSheetAt(page, 700);
       await openCommands(page, ["Struttura tabella", "Stili tabella"]);
     },
   },
@@ -652,7 +570,7 @@ export const S_BASE_GRIGLIA = [
     query: "workbook=1&grid=readonly",
     viewport: SHEET_FULL,
     prepare: async (page) => {
-      await openRibbon(page, "full");
+      await openSheetAt(page, "full");
       await openCommands(page, ["Home"]);
     },
   },

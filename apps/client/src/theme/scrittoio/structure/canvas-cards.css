@@ -410,7 +410,7 @@
    foglio prende il corpo della scheda in modo compatto: niente nastro, né
    linguette, né la sua barra della formula, che la tela mostra nella riga
    delle opzioni (il contesto della scheda). */
-[data-card-editor="compact"] > .grid-surface > .grid-ribbon-host,
+[data-card-editor="compact"] > .grid-surface > .grid-tray-host,
 [data-card-editor="compact"] > .grid-surface > .grid-sheets,
 [data-card-editor="compact"] > .grid-surface > .grid-formula-bar {
   display: none;

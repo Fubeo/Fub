@@ -7,7 +7,8 @@ import { openLifetime } from "../../ui/lifetime";
 import { openHintSource } from "./hints";
 import { icon } from "../../ui/icons";
 import { advance, allCommands, keyboardPlatform } from "../../ui/commands";
-import type { GridDialogs, GridRibbon } from "../grid/ribbon/ribbon";
+import type { GridTray } from "../grid/comandi/engine";
+import type { GridDialogs } from "../grid/dialogs/host";
 import type { GridMenuHost } from "../grid/menu";
 import type { GridPalette } from "../grid/palette/commands";
 import type { GridActiveCellSource } from "../grid/compact";
@@ -88,25 +89,25 @@ export function mountGrid(
 ): EditorSurface {
   if (profile !== GRID_PROFILE) throw new Error(`grid surface profile ${profile} is not registered`);
   // Dentro una scheda della lavagna (N6 T42) il foglio scrive soltanto
-  // valori e formule: niente nastro, finestre, tavolozza, linguette né
+  // valori e formule: niente vassoio, finestre, tavolozza, linguette né
   // comandi di struttura (`editors/grid/compact.ts`); la cella attiva e la
   // sua formula vanno a chi ospita la scheda come dati (`activeCell`).
   const compact = context.compact === true;
   const compactLife = openLifetime();
   let activeCell: GridActiveCellSource | null = null;
   const cellChanged = (): void => activeCell?.changed();
-  // La barra multifunzione e le finestre arrivano con un `import()`: chi
-  // non apre una cartella di Excel non le scarica. La barra si aggiorna
+  // Il vassoio e le finestre arrivano con un `import()`: chi non apre una
+  // cartella di Excel non li scarica. Il vassoio si aggiorna
   // con i richiami del motore, al più una volta per fotogramma; una
   // finestra chiesta prima che arrivino aspetta e si apre con loro.
-  let ribbon: GridRibbon | null = null;
+  let tray: GridTray | null = null;
   let dialogs: GridDialogs | null = null;
   let waiting: GridDialog | null = null;
   // Col vassoio Ctrl F e Ctrl H aprono la riga Trova sopra la griglia; chi
   // chiede la finestra per nome (la tavolozza, «Comandi») ha quella.
   const openDialog = (dialog: GridDialog): void => {
     const asked = dialog.id === "find" ? JSON.parse(dialog.params || "{}") as { replace?: unknown; window?: unknown } : null;
-    if (asked && asked.window !== true && ribbon?.find) ribbon.find(asked.replace === true);
+    if (asked && asked.window !== true && tray?.find) tray.find(asked.replace === true);
     else if (dialogs) dialogs.open(dialog);
     else waiting = dialog;
   };
@@ -150,14 +151,14 @@ export function mountGrid(
     },
     onSelectionChange: () => {
       options.onSelectionChange(context.paneId);
-      ribbon?.schedule();
+      tray?.schedule();
       cellChanged();
       sideChanged();
     },
-    onCommands: () => ribbon?.schedule(),
-    onPaint: () => ribbon?.schedule(),
+    onCommands: () => tray?.schedule(),
+    onPaint: () => tray?.schedule(),
     onView: () => {
-      ribbon?.schedule();
+      tray?.schedule();
       cellChanged();
       sideChanged();
     },
@@ -176,12 +177,12 @@ export function mountGrid(
       );
     },
     onFilter: () => {
-      ribbon?.schedule();
+      tray?.schedule();
       for (const listener of statusListeners) listener();
     },
     shellOwns: (event) => advance(allCommands(), null, event, keyboardPlatform(navigator.platform)).type !== "passa",
     onDialog: compact ? undefined : openDialog,
-    onInsertFunction: compact ? undefined : (anchor) => ribbon?.functions?.(anchor) ?? false,
+    onInsertFunction: compact ? undefined : (anchor) => tray?.functions(anchor) ?? false,
     grid: compact && options.gridHost ? compactKit.compactGridHost(options.gridHost) : options.gridHost,
     theme: currentTheme(),
     pdf,
@@ -219,28 +220,14 @@ export function mountGrid(
     },
     () => {},
   );
-  // Sopra la barra della formula il nastro, o il vassoio della cornice con
-  // la sua bandiera di sviluppo (`grid/vassoio/flag.ts`): la stessa forma,
-  // le stesse finestre. La bandiera arriva con un `import()` e solo nella
-  // build di sviluppo: un `import` fermo porterebbe `editors/grid`
-  // all'avvio, e nella build vera il ramo del vassoio sparisce.
-  if (!compact) void Promise.all([
-    (import.meta.env.DEV
-      ? import("../grid/vassoio/flag").then(({ trayWanted }) => trayWanted())
-      : Promise.resolve(false)
-    ).then((tray) =>
-      tray
-        ? import("../grid/vassoio/vassoio").then(({ mountTray }) => mountTray)
-        : import("../grid/ribbon/ribbon").then(({ mountRibbon }) => mountRibbon),
-    ),
-    import("../grid/dialogs/host"),
-  ]).then(
-    ([mount, { mountGridDialogs }]) => {
+  // Sopra la barra della formula il vassoio della cornice (`grid/vassoio/`),
+  // con le finestre del foglio. Tace da sé, con la riga `.of-say` della sua
+  // barra: la riga del gufo qui sotto non serve.
+  if (!compact) void Promise.all([import("../grid/vassoio/vassoio"), import("../grid/dialogs/host")]).then(
+    ([{ mountTray }, { mountGridDialogs }]) => {
       if (destroyed) return;
-      ribbon = mount(engine);
-      // Il vassoio tace da sé, con la riga `.of-say` della sua barra: la
-      // riga del gufo qui sotto serve solo al nastro.
-      if (ribbon.element.classList.contains("grid-tray")) say.remove();
+      tray = mountTray(engine);
+      say.remove();
       dialogs = mountGridDialogs(engine);
       const first = waiting;
       waiting = null;
@@ -258,7 +245,7 @@ export function mountGrid(
   );
   const menuHost: GridMenuHost = {
     engine,
-    ribbon: () => ribbon,
+    tray: () => tray,
     notify: options.slash ? (message) => options.slash!.notify(message) : undefined,
   };
   // La sola lettura ha due padroni: la shell (vault in sola lettura, file in
@@ -274,26 +261,26 @@ export function mountGrid(
   // il gufo e che cosa si può fare, come il vassoio «quieto» del simulatore
   // (`xlsx-edit.js`, `x.bar.say`; `office.css` `.of-say`).
   // La scheda compatta della lavagna non ha barra: niente riga del gufo.
-  const ribbonHost = engine.ribbonHost();
+  const trayHost = engine.trayHost();
   const say = document.createElement("div");
   say.className = "grid-view-say";
   say.setAttribute("role", "note");
   say.innerHTML = icon("owl");
   const sayText = document.createElement("span");
   say.append(sayText);
-  if (!compact) ribbonHost.prepend(say);
+  if (!compact) trayHost.prepend(say);
   const quiet = (on: boolean): void => {
     if (compact) return;
     sayText.textContent = on ? t("grid.view.banner") : "";
     // La fila tiene l'altezza della barra che sostituisce: il foglio sotto
     // non salta su e giù cambiando modalità (nel simulatore la barra è una).
-    say.style.minHeight = on && ribbonHost.offsetHeight > 0 ? `${ribbonHost.offsetHeight}px` : "";
+    say.style.minHeight = on && trayHost.offsetHeight > 0 ? `${trayHost.offsetHeight}px` : "";
     // Chi era sui comandi della barra non resta sul niente.
-    const stranded = on && ribbonHost.contains(document.activeElement) && !say.contains(document.activeElement);
-    ribbonHost.toggleAttribute("data-quiet", on);
+    const stranded = on && trayHost.contains(document.activeElement) && !say.contains(document.activeElement);
+    trayHost.toggleAttribute("data-quiet", on);
     // La barra si spegne davvero: niente lettere di Alt/F10, niente
     // finestrelle aperte su controlli che non si vedono.
-    ribbon?.refresh();
+    tray?.refresh();
     if (stranded) engine.focus();
   };
   return {
@@ -383,8 +370,8 @@ export function mountGrid(
       compactLife.close();
       statusListeners.clear();
       looks.disconnect();
-      ribbon?.destroy();
-      ribbon = null;
+      tray?.destroy();
+      tray = null;
       palette?.destroy();
       palette = null;
       dialogs?.destroy();
