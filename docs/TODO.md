@@ -16,7 +16,6 @@
 - T33 · Togliere ProseMirror e l'editor vecchio
 - T35 · I comandi del vassoio del foglio e il loro test di giro
 - T39 · La barra della formula: fx, conferma, firma, completamento, errore
-- T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio
 - T44 · Il foglio stretto e al telefono
 - T48 · Il filtro della colonna

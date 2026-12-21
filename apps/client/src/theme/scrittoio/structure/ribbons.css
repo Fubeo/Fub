@@ -315,7 +315,7 @@
 .grid-view-say { display: none; }
 .grid-ribbon-host[data-quiet] > .grid-view-say { display: flex; align-items: center; min-width: 0; }
 .grid-ribbon-host[data-quiet] > .grid-view-say > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grid-ribbon-host[data-quiet] > :not(.grid-view-say) { display: none; }
+.grid-ribbon-host[data-quiet] > :not(.grid-view-say, .grid-tray) { display: none; }
 .grid-ribbon-palette {
   display: flex;
   flex-direction: column;

@@ -9,6 +9,8 @@
 // `mini.ts`.
 import { createOfficeBar, type OfficeBarController } from "../../../kit/office-bar";
 import { openLifetime } from "../../../ui/lifetime";
+import { icon } from "../../../ui/icons";
+import { t } from "../../../i18n/strings";
 import { mountGridPalette } from "../palette/commands";
 import type { GridRibbon, RibbonEngine } from "../ribbon/ribbon";
 import type { RibbonView } from "../ribbon/tabs/base";
@@ -47,10 +49,21 @@ export function mountTray(engine: RibbonEngine): GridTray {
   });
   life.add(() => palette.destroy());
 
-  // Il vassoio tace dove tace il nastro: in Visualizzazione (`data-quiet`
-  // sull'ospite, messo da `grid-mount.ts`) e in una cartella che non serve i
-  // comandi. Spento davvero: nascosto, nessun riquadro resta aperto.
-  const quiet = (): boolean => host.hasAttribute("data-quiet") || !(engine.servesCommands?.() ?? engine.commandable());
+  // Il vassoio non dà comandi in Visualizzazione (`data-quiet` sull'ospite,
+  // messo da `grid-mount.ts`) né in una cartella che non li serve. In
+  // Visualizzazione tace come il simulatore (`xlsx-edit.js` 453, `x.bar.say`):
+  // resta la barra, con il gufo e che cosa si può fare al posto delle sezioni
+  // (`.of-bar[data-quiet] > .of-say`); in una cartella che non serve i
+  // comandi è nascosto. In tutti e due i casi nessun riquadro resta aperto.
+  const viewing = (): boolean => host.hasAttribute("data-quiet");
+  const commandable = (): boolean => engine.servesCommands?.() ?? engine.commandable();
+  const quiet = (): boolean => viewing() || !commandable();
+  const banner = (): string => {
+    const text = document.createElement("span");
+    text.textContent = t("grid.view.banner");
+    return `${icon("owl")}${text.outerHTML}`;
+  };
+  let said = false;
 
   const find = searchable(engine) ? createGridFind(engine, life) : null;
 
@@ -59,9 +72,14 @@ export function mountTray(engine: RibbonEngine): GridTray {
     if (life.closed || !bar) return;
     // Anche col vassoio che tace: in Visualizzazione si cerca lo stesso.
     find?.refresh();
-    const hide = quiet();
+    const speak = viewing();
+    const hide = !speak && !commandable();
     if (bar.el.hidden !== hide) bar.el.hidden = hide;
-    if (!hide) bar.sync();
+    if (speak !== said) {
+      said = speak;
+      bar.say(speak ? banner() : "");
+    }
+    if (!hide && !speak) bar.sync();
   };
 
   const ctx: TrayContext = {

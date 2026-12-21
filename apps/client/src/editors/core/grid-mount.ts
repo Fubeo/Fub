@@ -4,6 +4,8 @@
 
 import { FUB_CELLS_TYPE, rememberCellsCopy } from "../text/profiles/markdown/cells-clipboard";
 import { openLifetime } from "../../ui/lifetime";
+import { openHintSource } from "./hints";
+import { gridHints } from "../grid/suggerimenti";
 import { icon } from "../../ui/icons";
 import { advance, allCommands, keyboardPlatform } from "../../ui/commands";
 import type { GridDialogs, GridRibbon } from "../grid/ribbon/ribbon";
@@ -70,7 +72,7 @@ const GRID_EXPORTS: readonly SurfaceExport[] = [
 const GRID_PARKING_WEIGHT = 2;
 
 /// Le parole della banda per il modo della cella di una cartella.
-const GRID_MODE_KEYS = { ready: "grid.mode.ready", insert: "grid.mode.insert", edit: "grid.mode.edit" } as const satisfies Record<string, Key>;
+const GRID_MODE_KEYS = { ready: "grid.mode.ready", insert: "grid.mode.insert", edit: "grid.mode.edit", point: "grid.mode.point" } as const satisfies Record<string, Key>;
 
 export type GridModule = typeof import("../grid/engine");
 export type GridMenuModule = typeof import("../grid/menu");
@@ -118,6 +120,19 @@ export function mountGrid(
   // Il modo della cella, nella banda di stato: «Pronto», «Inserisci» o
   // «Modifica», come nei fogli di calcolo.
   const statusListeners = new Set<() => void>();
+  // I suggerimenti dei tasti (T42): solo col fuoco nel foglio; avvisano al
+  // cambio di modo, all'apertura e chiusura della cella e quando la bozza
+  // comincia o smette di cominciare con «=» (`onEditMode`), mai a ogni tasto.
+  // La riga li legge dopo la sua pausa, quando il motore c'è già.
+  const hintLife = openLifetime();
+  const hints = openHintSource(() => {
+    if (!context.parent.contains(document.activeElement)) return null;
+    const draft = engine.editingDraft();
+    return gridHints({ viewing, editing: draft !== null, draft: draft ?? "" });
+  });
+  hintLife.add(() => hints.close());
+  hintLife.listen(context.parent, "focusin", () => hints.changed(true));
+  hintLife.listen(context.parent, "focusout", () => hints.changed());
   const engine = new grid.GridEngine(context.parent, {
     surfaceId: context.paneId,
     formatId: context.formatId,
@@ -149,6 +164,7 @@ export function mountGrid(
     },
     onEditMode: () => {
       for (const listener of statusListeners) listener();
+      hints.changed();
       cellChanged();
     },
     shellOwns: (event) => advance(allCommands(), null, event, keyboardPlatform(navigator.platform)).type !== "passa",
@@ -209,6 +225,9 @@ export function mountGrid(
     ([mount, { mountGridDialogs }]) => {
       if (destroyed) return;
       ribbon = mount(engine);
+      // Il vassoio tace da sé, con la riga `.of-say` della sua barra: la
+      // riga del gufo qui sotto serve solo al nastro.
+      if (ribbon.element.classList.contains("grid-tray")) say.remove();
       dialogs = mountGridDialogs(engine);
       const first = waiting;
       waiting = null;
@@ -287,9 +306,11 @@ export function mountGrid(
       // lettura del motore la annullerebbe.
       if (next) void engine.commitPending();
       viewing = next;
+      engine.setViewing(next);
       quiet(next);
       applyReadOnly();
       for (const listener of statusListeners) listener();
+      hints.changed();
     },
     buffer: {
       setDoc: (text) => engine.setDoc(text),
@@ -338,6 +359,7 @@ export function mountGrid(
     },
     destroy: () => {
       destroyed = true;
+      hintLife.close();
       compactLife.close();
       statusListeners.clear();
       looks.disconnect();
