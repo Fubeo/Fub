@@ -70,6 +70,14 @@ export function mount(ctx: DxPartContext): Disposer {
     comment,
     find: () => ctx.bus.emit("find:open", { replace: false }),
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),
+    object(action) {
+      if (action === "alt") ctx.bus.emit("object:alt");
+      else if (action === "remove") ctx.bus.emit("object:remove");
+      else {
+        const id = ctx.state.get().selectedObject;
+        if (id) ctx.bus.emit("drawing:open", { id });
+      }
+    },
     back,
     alive,
   };

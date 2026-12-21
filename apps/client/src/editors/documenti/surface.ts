@@ -697,6 +697,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       zoomShown: 1,
       ink: "light",
       selectedObject: null,
+      chosen: null,
     },
     ...(deps.dev !== undefined ? { dev: deps.dev } : {}),
   });
