@@ -109,6 +109,13 @@ Le patch di `patches/`, una per ragione:
   (`words`) che il vassoio dà nella lingua dell'interfaccia invece di «Page
   … of …». Servono al vassoio dei documenti (Layout); va proposta
   all'upstream.
+- `0009-date-nella-lingua-del-documento`: i campi `DATE` e `TIME`, che il
+  motore aggiorna aprendo il file come fa Word, conoscono i nomi italiani dei
+  mesi e dei giorni e il formato italiano di serie. In una lingua di cui il
+  motore non ha i nomi, una data con il mese o il giorno in lettere tiene il
+  testo del file: prima diventava inglese, e una lettera italiana o francese
+  si salvava con «21 December 2026» (`date_field_reads_right`). Le date in
+  cifre si aggiornano in ogni lingua. Va proposta all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

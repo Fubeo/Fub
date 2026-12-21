@@ -41,5 +41,11 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   strade: lasciare così; farla ripartire da sola, con il rischio di due
   sessioni sugli stessi rami e di lavoro senza nessuno davanti. Consigliata:
   lasciare così. Chiesta il 2026-12-19.
+- **Una sessione nuova quando finisce il nuovo editor dei documenti.** La
+  scelta del 19 dicembre è una sessione nuova per ogni area, ma l'agente non
+  può aprirla da sé. Le strade: fermarsi alla fine dell'area e avvisare, con
+  il lavoro fermo finché il manutentore non scrive `/clear` e poi
+  `/fub-coder`; andare avanti nella stessa, che a ogni passo rilegge circa
+  118 mila token. Consigliata: fermarsi e avvisare. Chiesta il 2026-12-21.
 - **Segnalare a WordCraft** i difetti trovati nel loro motore: vuol dire
   scrivere nel loro progetto a nome di Fub. Chiesta il 2026-12-14.

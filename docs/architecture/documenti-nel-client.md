@@ -69,6 +69,15 @@ diversa è un errore, non una pagina dipinta a metà. La fixture
 documento del corpus come la scrive il ponte (`UPDATE_MIRROR=1 cargo test -p
 fub-docx-wasm`), e il test della guardia la legge.
 
+Il test `corpus_roundtrip` apre nel ponte ogni `.docx` del corpus di
+`fub-format-rich` che l'host dice scrivibile, e lo salva come fa l'host
+([`save_package`](../reference/rich-projection.md)): senza modifiche il file
+non si riscrive, con lo stesso testo e le stesse pagine; con una parola in più
+cambia soltanto `word/document.xml`. Una sola modifica la fa il motore da sé:
+aprendo il file aggiorna alla data corrente i campi data non bloccati (`DATE`,
+`TIME`), come Word, con i nomi della lingua del testo. Dove quei nomi non li
+ha, una data con il mese o il giorno in lettere resta com'è nel file.
+
 `node .github/scripts/check-docx-wasm.mjs` (nella CI e in `scripts/check.sh
 --rapido` quando cambiano il ponte, il motore o il worker) compila il modulo
 con la funzione del plugin del client e fallisce se importa qualcosa o se, compresso con
