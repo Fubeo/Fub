@@ -719,10 +719,13 @@ export function createOfficeBar<S = Record<string, unknown>>(
   };
 
   if (spec.sections[0]) setSection(spec.sections[0].id, false);
-  // Le etichette cambiano misura quando arrivano i caratteri: il segno si
-  // rimette sulla sezione scelta, senza corsa.
+  // Le etichette cambiano misura quando arrivano i caratteri: «Altri comandi»
+  // si rifà i conti (con le misure del ripiego terrebbe fuori o dentro i
+  // comandi sbagliati) e il segno si rimette sulla sezione scelta, senza corsa.
   void doc.fonts?.ready.then(() => {
-    if (!life.closed) place(false);
+    if (life.closed) return;
+    fit();
+    place(false);
   });
 
   return {

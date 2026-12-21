@@ -11,6 +11,14 @@ const IT = {
   visible: "L'inchiostro è di nuovo visibile.",
   pageFull: "Questo segno non entra: una pagina tiene al più 2000 tratti a mano.",
   failed: "Il segno non si è scritto nel documento.",
+  marksFailed: "Il comando sui segni presi non è riuscito.",
+  cantMove: "Questi segni stanno nella riga del testo: si spostano solo quelli liberi sulla pagina.",
+  cantColor: "Fra i segni presi nessuno ha un colore da cambiare.",
+  square: "un quadrato",
+  circle: "un cerchio",
+  autoFailed: "Forma automatica non si è potuta cambiare.",
+  autoOn: "Forma automatica: un segno che somiglia a una forma la diventa appena alzi la penna.",
+  autoOff: "Forma automatica spenta: i segni restano come li scrivi.",
 };
 
 const EN: Record<keyof typeof IT, string> = {
@@ -21,6 +29,14 @@ const EN: Record<keyof typeof IT, string> = {
   visible: "The ink is visible again.",
   pageFull: "This stroke doesn't fit: a page holds at most 2000 handwritten strokes.",
   failed: "The stroke wasn't written into the document.",
+  marksFailed: "The command on the selected marks didn't work.",
+  cantMove: "These marks sit in the line of text: only the ones free on the page move.",
+  cantColor: "None of the selected marks has a colour to change.",
+  square: "a square",
+  circle: "a circle",
+  autoFailed: "Auto shape couldn't be changed.",
+  autoOn: "Auto shape: a stroke that looks like a shape becomes it as soon as you lift the pen.",
+  autoOff: "Auto shape is off: strokes stay as you write them.",
 };
 
 const DOC_INK_CATALOG = catalog(IT, { en: EN });

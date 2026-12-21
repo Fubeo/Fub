@@ -164,6 +164,8 @@ export interface DxStateValue {
   readonly hf: boolean;
   /** L'attrezzo dell'inchiostro in mano, o `null` per scrivere. */
   readonly tool: string | null;
+  /** Riproduci sta riscrivendo i segni (la parte «ink»): il vassoio accende la sua voce. Assente vale falso. */
+  readonly inkPlay?: boolean;
   /** Dove sta l'astuccio dell'inchiostro. */
   readonly dock: "basso" | "sinistra" | "destra" | null;
   /** La scala della carta: 1 è il 100%. */
@@ -195,8 +197,8 @@ export interface DxState {
 }
 
 /**
- * L'attrezzo del lazo in `state.tool`: lo prende la parte degli oggetti, e lo
- * mette in mano anche l'astuccio dell'inchiostro (le parti non si importano fra loro).
+ * L'attrezzo del lazo degli oggetti in `state.tool` (Alt e trascinare, «Scegli più oggetti»): lo prende la
+ * parte degli oggetti. Il lazo dell'astuccio è un altro, `"lasso"`, della parte «ink»: prende i segni.
  */
 export const DX_LASSO_TOOL = "riquadro";
 

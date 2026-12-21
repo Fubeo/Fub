@@ -326,6 +326,24 @@
   pointer-events: none;
 }
 
+/* Il colore dei segni presi col lazo: il pallino davanti al nome (nel prototipo è un `.ink-dot` in linea,
+   ma lo stile in linea passa solo dalla variabile `--c` della voce). */
+.of-opt.dx-ink-c .of-ot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.of-opt.dx-ink-c .of-ot::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
 .dx-inkl {
   position: absolute;
   inset: 0;

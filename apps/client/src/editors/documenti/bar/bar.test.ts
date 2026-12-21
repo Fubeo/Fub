@@ -45,7 +45,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     selected: null,
     blank: false,
     disabled: [],
-    ink: { any: false, hidden: false },
+    ink: { any: false, hidden: false, auto: false },
     revision: 1,
     ...over,
   };
@@ -474,7 +474,7 @@ describe("il vassoio del documento (T27)", () => {
     t.ctx.bus.on("ink:hide", () => asked.push(1));
     await loaded(t);
     expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("true");
-    t.setEngine({ ink: { any: true, hidden: false } });
+    t.setEngine({ ink: { any: true, hidden: false, auto: false } });
     t.select();
     await vi.waitFor(() => expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("false"));
     expect(t.btn("k-hide").getAttribute("aria-pressed")).toBe("false");
@@ -482,10 +482,32 @@ describe("il vassoio del documento (T27)", () => {
     expect(asked).toEqual([1]);
     expect(t.sent.filter((each) => each.command === "review.hideInk")).toEqual([]);
     // Nascosto, si riaccende anche se il motore non ne vede più (l'inchiostro nascosto non si tocca).
-    t.setEngine({ ink: { any: false, hidden: true } });
+    t.setEngine({ ink: { any: false, hidden: true, auto: false } });
     t.select();
     await vi.waitFor(() => expect(t.btn("k-hide").getAttribute("aria-pressed")).toBe("true"));
     expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("Disegna: Riproduci, Trasforma in forma e Forma automatica vanno alla parte «ink»; Riproduci si accende mentre suona", async () => {
+    const t = setup({ tab: "draw" });
+    const asked: string[] = [];
+    for (const type of ["ink:replay", "ink:shapes", "ink:auto"] as const) t.ctx.bus.on(type, () => asked.push(type));
+    await loaded(t);
+    expect(t.btn("k-play").getAttribute("aria-disabled")).toBe("true");
+    expect(t.btn("k-shape").getAttribute("aria-disabled")).toBe("true");
+    expect(t.btn("k-auto").getAttribute("aria-disabled")).toBe("false");
+    t.setEngine({ ink: { any: true, hidden: false, auto: true } });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("k-play").getAttribute("aria-disabled")).toBe("false"));
+    expect(t.btn("k-shape").getAttribute("aria-disabled")).toBe("false");
+    expect(t.btn("k-auto").getAttribute("aria-pressed")).toBe("true");
+    t.btn("k-play").click();
+    t.btn("k-shape").click();
+    t.btn("k-auto").click();
+    expect(asked).toEqual(["ink:replay", "ink:shapes", "ink:auto"]);
+    expect(t.sent.filter((each) => each.command.startsWith("draw."))).toEqual([]);
+    t.ctx.state.set({ inkPlay: true });
+    await vi.waitFor(() => expect(t.btn("k-play").getAttribute("aria-pressed")).toBe("true"));
   });
 
   it("Registra non manda il comando da sé: lo chiede al pannello delle revisioni, che chiede chi firma", async () => {
