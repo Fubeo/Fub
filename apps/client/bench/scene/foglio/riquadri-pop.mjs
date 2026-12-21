@@ -35,7 +35,7 @@ export const SCENE = [
     id: "foglio-galleria",
     title: "Foglio: la galleria degli stili di tabella, con la cella in una tabella",
     // `grid=conti-tabella` fa di A1:C4 una tabella, come C8 nel simulatore.
-    query: "workbook=1&foglio=vassoio&grid=conti-tabella",
+    query: "workbook=1&grid=conti-tabella",
     prepare: async (page) => {
       await openWorkbook(page);
       await scegli(page, 2, 1);
@@ -45,7 +45,7 @@ export const SCENE = [
   {
     id: "foglio-simboli",
     title: "Foglio: i simboli di Inserisci",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       await apre(page, "insert", "i-sym", ".of-pop .xl-sym");
@@ -54,7 +54,7 @@ export const SCENE = [
   {
     id: "foglio-funzioni",
     title: "Foglio: l'elenco delle funzioni di Inserisci, per categoria",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       await apre(page, "insert", "i-fn", ".of-pop.xl-fnl .of-opt");
@@ -63,7 +63,7 @@ export const SCENE = [
   {
     id: "foglio-trova",
     title: "Foglio: la riga Trova con una ricerca, il conto e la cella trovata",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       await scegli(page, 0, 0);
@@ -77,7 +77,7 @@ export const SCENE = [
   {
     id: "foglio-zoom",
     title: "Foglio: il riquadro dello zoom",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       await page.locator(`${BAR} [data-c="zoom"]`).first().click();
@@ -87,7 +87,7 @@ export const SCENE = [
   {
     id: "foglio-pennello",
     title: "Foglio: il pennello di formato acceso, col formato di C3",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       await scegli(page, 2, 2);
@@ -100,7 +100,7 @@ export const SCENE = [
     // come quello su B4 nella scena `xldati` del simulatore.
     id: "foglio-filtro",
     title: "Foglio: il filtro della colonna B, col riquadro aperto",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1&filtro=si",
     prepare: async (page) => {
       await openWorkbook(page);
       const button = page.locator('.pane.focus .grid-cell[data-row="0"][data-column="1"] > .grid-filter-button[data-on]');

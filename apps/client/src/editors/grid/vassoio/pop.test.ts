@@ -8,10 +8,10 @@ import type { GridCommandState, GridTable } from "../../../host/contract";
 import { officePopNow, officePopOff } from "../../../kit/office-bar";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { t as dialogT } from "../dialogs/strings";
-import { TABLE_FAMILIES } from "../ribbon/palette";
-import type { RibbonEngine } from "../ribbon/ribbon";
-import { t as ribbonT } from "../ribbon/strings";
-import type { RibbonView } from "../ribbon/tabs/base";
+import { TABLE_FAMILIES } from "../comandi/palette";
+import type { TrayEngine } from "../comandi/engine";
+import { t as ribbonT } from "../comandi/strings";
+import type { RibbonView } from "../comandi/tabs/base";
 import { commentPop } from "./pop-commento";
 import { BARS, conditionalPop, SCALES } from "./pop-condizionale";
 import { functionsPop } from "./pop-funzioni";
@@ -82,7 +82,7 @@ function fake(): Fake {
     focus: () => {
       f.focused++;
     },
-  } as unknown as RibbonEngine;
+  } as unknown as TrayEngine;
   f.ctx = {
     engine,
     life: f.life,

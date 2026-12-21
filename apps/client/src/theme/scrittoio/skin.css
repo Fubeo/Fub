@@ -1222,11 +1222,10 @@ kbd,
 /* ── Barra a schede ──────────────────────────────────────────────────────── */
 
 /* ── La barra degli strumenti di serie: la pelle ───────────────────────────
-   Ricavata a macchina dalle regole della barra dei fogli: `.grid-ribbon-*`
-   diventa `.kit-ribbon-*`, con lo stesso testo, lo stesso ordine e la stessa
-   specificità. Il kit mette `kit-ribbon` sulla radice e `kit-ribbon-<parte>`
-   accanto a `<prefisso>-<parte>` su ogni pezzo. Ai fogli restano la
-   tavolozza, la galleria, i campioni, «Comandi», la formula e le schede.
+   Nata dalle regole del nastro dei fogli di una volta, con lo stesso testo,
+   lo stesso ordine e la stessa specificità. Il kit mette `kit-ribbon` sulla
+   radice e `kit-ribbon-<parte>` accanto a `<prefisso>-<parte>` su ogni
+   pezzo. La usa la barra del documento (`editors/rich/ribbon.ts`).
    Il vassoio più chiaro e le sezioni come le schede dell'ispettore (scelte
    del 2026-11-04) stanno dentro queste regole: una per selettore. */
 /* La barra di serie è una testata di Fub, non un nastro d'ufficio. Le sezioni
@@ -17434,80 +17433,25 @@ textarea.of-in {
 }
 .grid-view-say > svg { flex: none; }
 /* La barra del documento veste la barra a schede del kit (`.kit-ribbon-*`,
-   in `skin/kit.css`). Qui restano le parti che il kit non ha: i pulsanti della
-   galleria dei fogli, i glifi del formato, la mini-barra del menu e le
-   etichette dei campi. */
-.grid-ribbon-gallery-item {
-  border: none;
-  border-radius: var(--radius-chip);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-.grid-ribbon-gallery-item:hover {
-  background: var(--overlay-hover);
-  color: var(--text);
-}
-.grid-ribbon-gallery-item:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -2px;
-}
-.grid-ribbon-bold,
+   in `skin/kit.css`). Qui restano le parti che il kit non ha: i glifi del
+   formato, la mini-barra del menu e le etichette dei campi. */
 .rich-ribbon-bold { font-weight: var(--weight-bold); }
-.grid-ribbon-italic,
 .rich-ribbon-italic { font-style: italic; }
 /* La mini-barra del menu: i controlli della scheda Home in una fila. */
-.grid-ribbon-mini,
 .rich-ribbon-mini {
   display: flex;
   align-items: center;
   gap: var(--space-1);
 }
-.grid-ribbon-underline,
 .rich-ribbon-underline { text-decoration: underline; }
-.grid-ribbon-strike,
 .rich-ribbon-strike { text-decoration: line-through; }
-.grid-ribbon-field-label,
 .rich-ribbon-field-label {
   margin-inline-end: var(--space-2);
   color: var(--muted);
 }
-.grid-ribbon-popup-group {
-  padding: var(--space-3);
-}
-.grid-ribbon-gallery {
-  gap: var(--space-2);
-  padding: var(--space-3);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
-}
-.grid-ribbon-gallery-grid {
-  gap: var(--space-1);
-}
-.grid-ribbon-gallery-item {
-  box-shadow: inset 0 0 0 1px transparent;
-}
-.grid-ribbon-gallery-item[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-/* L'anteprima di uno stile è un pezzo di foglio: carta bianca come nella
-   cartella, anche col buio, perché i colori sono quelli del file. */
-.grid-ribbon-table-preview {
-  border: 1px solid var(--border);
-  background: #ffffff;
-}
-.grid-ribbon-cell-sample {
-  padding: var(--space-2) var(--space-2);
-  border: 1px solid var(--border);
-  background: #ffffff;
-  color: #000000;
-  font-size: var(--text-xs);
-}
 
-/* La barra dei fogli: la forma e la pelle sono quelle di ogni barra a
-   schede (`skin/kit.css`, «Barra a schede»). Qui restano le parti solo sue:
-   ciò che copre il vassoio quando si ritira, la tavolozza, «Comandi». */
+/* Il vassoio dei fogli veste la barra comune della cornice (`skin/ufficio.css`).
+   Qui resta ciò che lo copre quando si ritira. */
 /* Chi copre il vassoio che si ritira ha il fondo del foglio: attraverso la
    formula e la griglia non si vede mai la barra. */
 .grid-formula-bar,
@@ -17522,84 +17466,6 @@ textarea.of-in {
 .grid-draft-notice {
   background: linear-gradient(var(--warning-wash), var(--warning-wash)), var(--sheet);
 }
-/* La tavolozza dei colori parla come un menu: titoli piccoli in grigio,
-   campioni stondati. */
-.grid-ribbon-palette {
-  gap: var(--space-3);
-  padding: var(--space-4);
-  font-family: var(--font-ui);
-  font-size: var(--text-sm);
-}
-.grid-ribbon-palette-empty {
-  padding: var(--space-3) var(--space-4);
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.grid-ribbon-palette-empty:hover {
-  background: var(--overlay-hover);
-}
-.grid-ribbon-palette-empty:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: -2px;
-}
-.grid-ribbon-palette-title {
-  margin: var(--space-2) 0 0;
-  padding: 0 var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-regular);
-}
-.grid-ribbon-palette-grid {
-  gap: var(--space-2);
-}
-.grid-ribbon-swatch {
-  border: none;
-  border-radius: var(--radius-xs);
-  box-shadow: inset 0 0 0 1px var(--border);
-  cursor: pointer;
-}
-.grid-ribbon-swatch-base {
-  margin-bottom: var(--space-2);
-}
-.grid-ribbon-swatch:hover,
-.grid-ribbon-swatch:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: 1px;
-}
-/* «Comandi» apre la fila: un gettone pieno accanto al pozzetto delle sezioni,
-   alto quanto lui e col suo stesso velo, la porta di tutti i comandi. Aperto
-   prende il velo d'accento, come la voce di un menu che ha aperto il suo
-   sottomenu. */
-.grid-ribbon-quick .grid-ribbon-button {
-  padding: 0 var(--space-4) 0 var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--overlay-hover);
-  color: var(--text);
-  font-weight: var(--weight-medium);
-}
-.grid-ribbon-quick .grid-ribbon-button:hover:not([aria-disabled="true"]) {
-  background: var(--overlay-active);
-}
-.grid-ribbon-quick .grid-ribbon-button[aria-expanded="true"],
-.grid-ribbon-quick .grid-ribbon-button[aria-expanded="true"]:hover {
-  background: var(--accent-wash);
-  color: var(--accent);
-}
-/* Sotto i 560 px «Comandi» resta col suo disegno e la freccina: il nome
-   sta nel suggerimento e nel nome accessibile. */
-:where(.pane-editor[data-sotto~="560px"]) .grid-ribbon-quick .grid-ribbon-button {
-  padding: 0 var(--space-2);
-}
-:where(.pane-editor[data-sotto~="560px"]) .grid-ribbon-quick .grid-ribbon-label {
-  display: none;
-}
-
-
 /* Le finestre del foglio: i campi stretti come nelle finestre di Excel, le
    sezioni con un filo, gli elenchi su un fondo loro. */
 .grid-dialog,

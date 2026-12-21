@@ -1,8 +1,8 @@
 // Riquadro del filtro di colonna (`.of-pop.of-form.xl-filter`, Piano 7 T48),
 // portato da `xlFilterPop` (`PLAN-ui/src/xlsx-ops.js` 189–210).
 // Applica i clic con debounce di 250 ms in un solo `data.filterBy`, senza mai
-// scrivere testo del file dentro `innerHTML` o `data-v`. Vale col vassoio e
-// col nastro: lo apre `core/grid-mount.ts` quando la griglia lo chiede.
+// scrivere testo del file dentro `innerHTML` o `data-v`. Lo apre
+// `core/grid-mount.ts` quando la griglia lo chiede.
 
 import { ensureOfficeIcons, officeIcon, officePop, officePopOff } from "../../../kit/office-bar";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
@@ -377,7 +377,7 @@ export async function openColumnFilter(engine: GridEngine, request: ColumnFilter
   }
   const { detail, filtered } = read;
   let form: FilterFormHandle | null = null;
-  const opened = officePop(engine.ribbonHost(), (el) => {
+  const opened = officePop(engine.trayHost(), (el) => {
     form = fillFilterForm(el, {
       column,
       detail,

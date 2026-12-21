@@ -8,7 +8,7 @@ export const SCENE = [
   {
     id: "foglio-formula",
     title: "Foglio: la formula «=SUM(B2:B4» a metà nella cella B7",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       // La parentesi si chiude da sola: il campo mostra `=SUM(B2:B4)` col
@@ -22,7 +22,7 @@ export const SCENE = [
     // cominciano con quel che si è scritto.
     id: "foglio-formula-completa",
     title: "Foglio: «=SU» nella cella B7, con l'elenco delle funzioni che cominciano così",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       await writeInCell(page, 6, 1, "=SU");
@@ -35,7 +35,7 @@ export const SCENE = [
     // si chiude da sola (`=SUM(1,)`, che si legge): la formula monca è `=1+`.
     id: "foglio-formula-errore",
     title: "Foglio: la formula «=1+» che non si legge, confermata nella cella B7",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       await writeInCell(page, 6, 1, "=1+");

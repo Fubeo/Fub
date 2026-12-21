@@ -4,7 +4,7 @@ import {
   openCalendar,
   openDocumentWindow,
   openExportSpace,
-  openRibbon,
+  openSheetAt,
   openTimeline,
 } from "./gesti-documenti.mjs";
 import {
@@ -438,29 +438,6 @@ export const S_TELEFONO = [
       prepare: async (page) => {
         await openTimeline(page);
         await page.waitForSelector(".shell-tooltip:not([hidden])", { timeout: 1500 }).catch(() => undefined);
-      },
-    },
-    // La barra dei fogli in piedi: la Home in tre colonne di due foglietti
-    // chiusi, e uno di loro aperto sul posto.
-    {
-      id: "mobile-grid-ribbon",
-      title: "Il telefono: la barra dei fogli a riposo",
-      query: "workbook=1",
-      viewport: PHONE,
-      prepare: (page) => openRibbon(page, "phone"),
-    },
-    {
-      id: "mobile-grid-ribbon-open",
-      title: "Il telefono: la barra dei fogli col foglietto «Allineamento» aperto sul posto",
-      query: "workbook=1",
-      viewport: PHONE,
-      prepare: async (page) => {
-        await openRibbon(page, "phone");
-        await page.click('.pane.focus .grid-ribbon [data-group="alignment"] .grid-ribbon-group-toggle');
-        await page.waitForSelector('.pane.focus .grid-ribbon [data-group="alignment"][data-open="true"]');
-        // Il puntatore lascia l'interruttore: il suo tooltip arriva dopo 500 ms
-        // di timer vero, e la foto lo prenderebbe o no (#459).
-        await page.mouse.move(0, 0);
       },
     },
     // La griglia al dito (griglia T7 e T8), sulla cartella grande: un tocco

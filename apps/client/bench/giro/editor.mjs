@@ -219,7 +219,7 @@ const excel = {
   async fai(pagina, giro) {
     await apriDallAlbero(pagina, EXCEL_FOLDER, EXCEL);
     await pagina.waitForSelector('.pane.focus .grid-surface[data-grid-protocol="v2"] [role="gridcell"]');
-    await pagina.waitForSelector(".pane.focus .grid-ribbon .grid-ribbon-panel:not([hidden])");
+    await pagina.waitForSelector(".pane.focus .grid-tray .of-sec");
     await aspettaNota(pagina, (nota) => nota.includes("Pronto"));
 
     // La formula in B7: il clic sulla cella, la formula, Invio.
@@ -240,7 +240,7 @@ const excel = {
     await pagina.mouse.move(a.x, a.y, { steps: 6 });
     await pagina.mouse.up();
     await pagina.waitForFunction(() => document.querySelectorAll(".pane.focus .grid-cell.selected").length >= 4);
-    await pagina.click(".pane.focus .grid-ribbon-quick .grid-ribbon-button");
+    await pagina.click('.pane.focus .grid-tray [data-c="commands"]');
     await pagina.waitForSelector("#context-menu .menu-items [role^=menuitem]");
     for (const voce of ORDINE) {
       const riga = pagina.locator(".context-menu .menu-items [role^=menuitem]", {

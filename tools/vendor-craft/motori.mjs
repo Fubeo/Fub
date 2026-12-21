@@ -88,7 +88,7 @@ export const MOTORI = {
       ["licenze e avvisi", "cargo", "deny", "check"],
     ],
     osservati: [
-      ["crates/ui-egui/src/ribbon.rs", "la barra dei fogli, editors/grid/ribbon/tabs.ts"],
+      ["crates/ui-egui/src/ribbon.rs", "le schede dei comandi dei fogli, editors/grid/comandi/tabs.ts"],
       ["crates/ui-egui/src/dialogs.rs", "le finestre dei fogli, editors/grid/dialogs/"],
     ],
   },

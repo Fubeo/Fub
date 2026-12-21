@@ -377,9 +377,9 @@ dell'elenco ha almeno un comando. Se va bene dà i conti (`Copertura`: i
 comandi, i non serviti e i comandi per scheda).
 
 Nei fogli le schede e i gruppi sono quelli del menu dei comandi: le schede
-della barra più `file`, `draw` e `pivot`. Un comando che la barra
-(`apps/client/src/editors/grid/ribbon/tabs.ts`) mostra ha il posto dove la
-barra lo mostra per primo, e `tests/ts_catalogo.rs` lo controlla. L'effetto
+di «Comandi» più `file`, `draw` e `pivot`. Un comando che le schede
+(`apps/client/src/editors/grid/comandi/tabs.ts`) mostrano ha il posto dove
+le schede lo mostrano per primo, e `tests/ts_catalogo.rs` lo controlla. L'effetto
 viene da `CommandSpec`: `Cambia` per un comando annullabile o composto
 (`commands::edits`), per annulla e ripeti e per quelli della lista `CAMBIANO`
 (le viste del foglio, la divisione, le viste personalizzate, le celle

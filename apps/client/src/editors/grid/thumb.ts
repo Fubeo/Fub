@@ -5,7 +5,7 @@
 // per `(path, revision)`.
 
 import type { GridBytesCell, GridBytesWindow, GridMerge, GridTable } from "../../host/contract";
-import { onWhite, tableLook, themeColors } from "./ribbon/palette";
+import { onWhite, tableLook, themeColors } from "./comandi/palette";
 import { openReadOnlyGrid, type ReadOnlyGridPort } from "./sola-lettura";
 import { gridThumbText } from "./thumb-strings";
 import { validateBytesWindow } from "./workbook";

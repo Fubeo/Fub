@@ -1,7 +1,7 @@
 // Il menu «Comandi» dei fogli: tutti i comandi della cartella in un menu,
 // scheda per scheda e gruppo per gruppo, anche quelli che la barra non mostra.
 //
-// L'albero si compone dalle schede della barra (`ribbon/tabs.ts`) e dal
+// L'albero si compone dalle schede della barra (`comandi/tabs.ts`) e dal
 // catalogo (`catalogo.generated.json`), nell'ordine delle sue `schede`. In un
 // gruppo vengono prima i controlli della barra, con le loro varianti (le voci
 // di un pulsante diviso, i colori, gli stili), poi «Altri comandi del gruppo»:
@@ -27,8 +27,8 @@ import { showContextMenu, type MenuItem } from "../../ui/menu";
 import { motivo } from "./motivi";
 import { CATALOG_COMMANDS, CATALOG_TABS, commandTitle, type GridPaletteCommand } from "./palette/commands";
 import { t as fogliT, type FogliKey } from "./palette/strings";
-import { CELL_STYLE_GROUPS, STANDARD_COLORS, TABLE_FAMILIES } from "./ribbon/palette";
-import { t, type RibbonKey } from "./ribbon/strings";
+import { CELL_STYLE_GROUPS, STANDARD_COLORS, TABLE_FAMILIES } from "./comandi/palette";
+import { t, type RibbonKey } from "./comandi/strings";
 import { shortcutCommand } from "./shortcuts";
 import {
   RIBBON_TABS,
@@ -39,7 +39,7 @@ import {
   type RibbonControl,
   type RibbonView,
   type Text,
-} from "./ribbon/tabs";
+} from "./comandi/tabs";
 
 /// Ciò che il menu chiede al motore della griglia.
 export interface CommandMenuEngine {

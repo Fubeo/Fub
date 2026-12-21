@@ -7,7 +7,7 @@ export const SCENE = [
   {
     id: "foglio-riquadri",
     title: "Foglio: la cella B4 coi suoi legami e i commenti nella barra destra",
-    query: "workbook=1&foglio=vassoio&riquadri=si",
+    query: "workbook=1&riquadri=si",
     prepare: async (page) => {
       await openWorkbook(page);
       const at = await gridCellCenter(page, 3, 1);

@@ -5,8 +5,6 @@ export const GRID: PartAnatomy = {
   part: "grid",
   layer: "cornice",
   components: [
-    // La soglia di larghezza (`ui/width-steps.ts`): la pelle la legge sul contenitore.
-    { name: "sheet-width", layer: "cornice", states: REST, hooks: ["pane-editor"] },
     // L'editor di testo che sta sotto a tutte le superfici: sono classi di
     // CodeMirror, e la pelle le veste tutte — il tema dell'editor
     // (`editors/text/theme.ts`) non porta colori (issue #242).
@@ -21,17 +19,13 @@ export const GRID: PartAnatomy = {
     // Gli oggetti di un foglio (grafici, immagini, forme) hanno i colori del
     // file in linea: il gate dell'aspetto non li copre ancora.
     { name: "grid-objects", layers: { "grid-object": "contenuto", "grid-object-handle": "segno", "grid-object-missing": "segno", "grid-object-text-editor": "segno" }, states: SELECTABLE, hooks: ["grid-object", "grid-object-handle", "grid-object-missing", "grid-object-text-editor"] },
-    // La barra multifunzione del foglio, e ciò che apre nei riquadri. La sua
-    // forma e la sua pelle sono quelle del kit (`kit-ribbon`, in `kit.ts`):
-    // qui restano le parti solo sue, i segni, la mini-barra e «Comandi».
-    { name: "grid-ribbon", states: [S("rest"), S("hover"), S("pressed"), S("focused"), S("disabled")], hooks: ["grid-ribbon-mini", "grid-ribbon-quick", "grid-ribbon-button", "grid-ribbon-bold", "grid-ribbon-italic", "grid-ribbon-underline", "grid-ribbon-strike", "grid-ribbon-field-label", "grid-ribbon-label"] },
-    { name: "grid-ribbon-popover", states: [S("rest"), S("hover"), S("focused"), S("selected")], hooks: ["grid-ribbon-popup-group", "grid-ribbon-palette", "grid-ribbon-palette-empty", "grid-ribbon-palette-title", "grid-ribbon-palette-grid", "grid-ribbon-swatch", "grid-ribbon-swatch-base", "grid-ribbon-gallery", "grid-ribbon-gallery-grid", "grid-ribbon-gallery-item", "grid-ribbon-table-preview", "grid-ribbon-cell-sample"] },
-    // Le finestre che la barra apre (Formato celle, Ordina, Gestione nomi…).
+    // Le finestre che il vassoio e «Comandi» aprono (Formato celle, Ordina,
+    // Gestione nomi…).
     { name: "grid-dialog", states: [S("rest"), S("hover"), S("focused"), S("selected"), S("disabled")], hooks: ["grid-dialog", "grid-dialog-border-cell", "grid-dialog-border-preview", "grid-dialog-check", "grid-dialog-choice", "grid-dialog-choices", "grid-dialog-color-button", "grid-dialog-color-chip", "grid-dialog-color-chip--auto", "grid-dialog-error", "grid-dialog-field", "grid-dialog-fields", "grid-dialog-form", "grid-dialog-label", "grid-dialog-legend", "grid-dialog-names-head", "grid-dialog-names-row", "grid-dialog-note", "grid-dialog-preview", "grid-preview-stage", "grid-preview-page", "grid-dialog-palette", "grid-dialog-palette-auto", "grid-dialog-palette-grid", "grid-dialog-palette-title", "grid-dialog-preview-text", "grid-dialog-results", "grid-result-key", "grid-result-number", "grid-result-ref", "grid-result-table", "grid-dialog-sample-text", "grid-dialog-section", "grid-dialog-signature", "grid-dialog-swatch", "grid-dialog-toolbar"] },
     // La barra multifunzione del documento. La sua forma e la sua pelle sono
-    // quelle del kit (`kit-ribbon`, in `kit.ts`), come per la barra del
-    // foglio: qui restano le parti solo sue, l'accesso rapido, i segni del
-    // formato, i campi e la galleria degli stili.
+    // quelle del kit (`kit-ribbon`, in `kit.ts`): qui restano le parti solo
+    // sue, l'accesso rapido, i segni del formato, i campi e la galleria degli
+    // stili.
     { name: "rich-ribbon", states: [S("rest"), S("hover"), S("pressed"), S("focused"), S("disabled")], hooks: ["rich-ribbon-bold", "rich-ribbon-field-label", "rich-ribbon-italic", "rich-ribbon-mini", "rich-ribbon-strike", "rich-ribbon-underline"] },
     { name: "content-look", layer: "contenuto", states: REST, hooks: ["look-file"] },
   ],

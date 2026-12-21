@@ -296,13 +296,13 @@ pannelli) lo Scrittoio compone:
   primitiva ha un owner e un disposer per ciò che registra. `kit/ribbon/` è
   la barra multifunzione comune (schede e schede contestuali, gruppi raccolti
   da destra, lettere con Alt e F10, mini-barra), generica sulla vista e sulle
-  etichette di chi la monta (i fogli accendono `openInPlace` e `motion`);
+  etichette di chi la monta (il documento ricco, con `openInPlace` e `motion`);
   non sta nell'indice del kit, perché arriva con
   l'editor che la carica a parte. Le barre degli editor hanno tre forme,
   scritte una volta nel tema e non in ogni editor: la barra a schede
   (`kit/ribbon/`), la barra in una fila e la colonna degli strumenti. La
   barra a schede mette su ogni pezzo due classi, quella col prefisso di chi
-  la monta (`grid-ribbon-…`, `rich-ribbon-…`) e `kit-ribbon-…`, che porta la
+  la monta (`rich-ribbon-…`) e `kit-ribbon-…`, che porta la
   forma e la pelle comuni; le regole col prefisso restano alle parti solo di
   quell'editor. La fila non ha un costruttore: chi costruisce la barra mette sul suo DOM
   `kit-bar` (il vassoio), `kit-bar-group` (un foglietto), `kit-bar-button`

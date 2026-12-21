@@ -1,6 +1,6 @@
-// Le stringhe della barra multifunzione dei fogli.
+// Le stringhe delle schede di «Comandi» dei fogli (le schede del vecchio nastro).
 //
-// Arrivano con la barra, che la superficie della griglia carica con un
+// Arrivano col vassoio, che la superficie della griglia carica con un
 // `import()` quando una cartella serve i comandi: chi non apre una cartella di
 // Excel non le scarica. La lingua, la scala di ripiego e i nomi fra graffe
 // sono quelli della shell (`catalog` in `i18n/strings.ts`).
