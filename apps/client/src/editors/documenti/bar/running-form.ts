@@ -15,6 +15,7 @@
 //   tutto in un passo solo di Annulla, come il «done» del simulatore;
 // - «Modifica sulla pagina» c'è solo nel modo Pagina, l'unico che mostra le
 //   intestazioni; negli altri la nota lo dice.
+import { composingKey } from "../../../kit/ime";
 import { officePop, officePopOff } from "../../../kit/office-bar";
 import type { DocBandState } from "../engine/protocol";
 import { barText as t } from "./strings";
@@ -125,7 +126,7 @@ export function openBandForm(anchor: HTMLElement, o: BandFormOptions): void {
         timer = setTimeout(flush, BAND_TYPING_MS);
       });
       input?.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || e.isComposing) return;
+        if (e.key !== "Enter" || composingKey(e)) return;
         e.preventDefault();
         officePopOff(true);
       });

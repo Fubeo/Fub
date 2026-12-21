@@ -29,7 +29,7 @@ sha256 = "sha256:99e20d1b45710362a6dab1898f95e7a096fb16cbfca6f6fac8528182d4d8bbe
 
 [[patch]]
 path = "patches/0008-intestazione-e-pie-in-ogni-sezione.patch"
-sha256 = "sha256:d4f75c143a9197a41288f55e62fae3f5fe280a52776af86b7f574644b36c847d"
+sha256 = "sha256:cdb832e7386a61c3a24e549d9767c9c4cf574135f0397dbf994d22e0f1480675"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -809,7 +809,7 @@ upstream = "sha256:9a50bf645b99c3c548a5daeeb6f161989f8ebd270dc082b538dffa656c534
 [[file]]
 path = "crates/engine/src/cmd/insert.rs"
 upstream = "sha256:126ae0d7e43a9c7aad5c8bc3d09771ce0d8a7b4182fcca9d187479592b2822bb"
-result = "sha256:03a636202bfa5311c6ca710daf71bad14d617e1e6e0b431b1875bc540e5b35b6"
+result = "sha256:1db52de2154140f7a2edfdd3e7a0bc6ec7c563752045db3e7b61eb3a9952044a"
 
 [[file]]
 path = "crates/engine/src/cmd/insert/header_footer.rs"

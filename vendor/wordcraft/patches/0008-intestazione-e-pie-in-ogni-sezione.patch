@@ -39,9 +39,9 @@ index f375773f4..d004f8ec4 100644
 @@ -158,3 +169,5 @@ pub fn specs() -> Vec<CommandSpec> {
  
  #[cfg(test)]
- mod tests;
-+#[cfg(test)]
 +mod running_tests;
++#[cfg(test)]
+ mod tests;
 diff --git a/crates/engine/src/cmd/insert/items.rs b/crates/engine/src/cmd/insert/items.rs
 index 405069f71..a16fec542 100644
 --- a/crates/engine/src/cmd/insert/items.rs
