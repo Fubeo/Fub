@@ -75,7 +75,12 @@ const EQ_KEYS: readonly (readonly [html: string, insert: string, name: BarKey])[
 const ROWS = 6;
 const COLS = 8;
 
-/** La griglia della tabella (`dxTablePick`): si passa sopra o si va con le frecce, clic o Invio la mettono. */
+/**
+ * La griglia della tabella (`dxTablePick`): si passa sopra o si va con le
+ * frecce, clic o Invio la mettono. Prende il fuoco, a differenza del
+ * simulatore (`focus: false`): lì le frecce restavano al testo, e dalla
+ * tastiera la misura non si poteva scegliere.
+ */
 export function openTablePick(b: HTMLElement, deps: InsertDeps): void {
   officePop(
     b,
@@ -126,7 +131,7 @@ export function openTablePick(b: HTMLElement, deps: InsertDeps): void {
       });
       mark(18);
     },
-    { label: t("table.pick"), focus: false, back: () => deps.back(), lifetime: deps.lifetime },
+    { label: t("table.pick"), back: () => deps.back(), lifetime: deps.lifetime },
   );
 }
 

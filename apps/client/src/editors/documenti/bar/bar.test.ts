@@ -544,6 +544,8 @@ describe("il vassoio del documento (T27)", () => {
     expect(document.querySelector(".of-tgg")).toBeNull();
     t.btn("table").click();
     const pop = document.querySelector<HTMLElement>(".of-tg")!;
+    // Le frecce arrivano alla griglia: il fuoco è lì, non rimasto nel testo.
+    expect(document.activeElement).toBe(pop);
     press(pop, "ArrowUp");
     press(pop, "ArrowLeft");
     press(pop, "ArrowLeft");
