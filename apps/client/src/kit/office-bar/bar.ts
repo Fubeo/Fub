@@ -138,7 +138,6 @@ export function createOfficeBar<S = Record<string, unknown>>(
   let secEl: HTMLElement | null = null;
   let tight = false;
   let lastW = 0;
-  let lastZone = 0;
   let st: S = (spec.state ? spec.state() : ({} as S));
 
   const buildControl = (item: OfficeItemSpec<S>): HTMLElement => {
@@ -684,23 +683,12 @@ export function createOfficeBar<S = Record<string, unknown>>(
   if (typeof ResizeObserver !== "undefined") {
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth;
-      if (!w) return;
-      if (w === lastW) {
-        // La barra è larga uguale ma la zona no: la parte di destra ha
-        // cambiato misura (un comando o un'etichetta che arriva dopo).
-        const z = zoneEl.clientWidth;
-        if (z !== lastZone) {
-          fit();
-          lastZone = zoneEl.clientWidth;
-        }
-        return;
-      }
+      if (!w || w === lastW) return;
       lastW = w;
       tight = w < OF_TIGHT;
       el.toggleAttribute("data-tight", tight);
       el.toggleAttribute("data-slim", w < OF_SLIM);
       fit();
-      lastZone = zoneEl.clientWidth;
       place(false);
       // Le misure nuove nascondono comandi e spostano gli altri: un riquadro
       // o un menu aperto resterebbe staccato dal suo comando.
@@ -708,7 +696,6 @@ export function createOfficeBar<S = Record<string, unknown>>(
       closeMenuWithin(el);
     });
     ro.observe(el);
-    ro.observe(zoneEl);
     life.add(() => ro.disconnect());
   }
 
