@@ -585,9 +585,15 @@ pub fn refresh_date_fields(doc: &mut wordcraft_doc::Document) {
                 if !matches!(name.as_str(), "DATE" | "TIME") {
                     continue;
                 }
-                // Word's default picture when the code carries no `\@` switch.
                 let lang = field_lang(doc, p, k);
-                let pic = date_picture(instr).unwrap_or_else(|| default_picture(&name, lang.as_deref()));
+                let own = date_picture(instr);
+                // A language whose names are not here keeps the stored result, rather than turn
+                // English.
+                if !crate::cmd::insert::date_field_reads_right(own.as_deref(), lang.as_deref()) {
+                    continue;
+                }
+                // Word's default picture when the code carries no `\@` switch.
+                let pic = own.unwrap_or_else(|| default_picture(&name, lang.as_deref()));
                 updates.push((k, text_result(instr, crate::cmd::insert::format_date_in(&pic, lang.as_deref()))));
             }
             if updates.is_empty() {

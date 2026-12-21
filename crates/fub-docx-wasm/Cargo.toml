@@ -20,6 +20,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# Il salvataggio dell'host, per provare l'andata e ritorno di un file.
+fub-format-rich = { workspace = true }
 # Il contenitore OLE di un pacchetto cifrato, per l'errore `locked`.
 cfb = { workspace = true }
 # Le parti del pacchetto serializzato, per confrontarle con l'originale.
