@@ -43,6 +43,8 @@ export interface DxCommandExtra {
   readonly join?: boolean;
   /** La pagina dell'intestazione o del piè di pagina su cui si agisce; senza, l'ultima (`hf`). */
   readonly page?: number;
+  /** Dopo il comando la selezione del riquadro resta quella di prima: il vassoio cambia l'intestazione senza portarci il cursore. */
+  readonly stay?: boolean;
 }
 
 /** La sessione del motore vista da un riquadro. */
