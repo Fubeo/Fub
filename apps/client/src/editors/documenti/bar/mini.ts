@@ -67,6 +67,9 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
   let bar: HTMLElement | null = null;
   // Il mouse ha lasciato una scelta nuova: `before` è quella di prima del
   // gesto, che finché il motore non risponde è ancora quella del riquadro.
+  // La voglia dura fino al gesto dopo (un tasto, un clic altrove, il fuoco
+  // che esce): un cursore chiuso nel frattempo non la spegne, perché il
+  // doppio clic mette prima il cursore e poi chiede la parola.
   let wanted = false;
   let before: DocSelection | null = null;
   let frame = 0;
@@ -163,8 +166,12 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     if (selection === before) return;
     const s = ctx.state.get();
     const cmd = deps.source.read().cmd;
-    if (isCollapsed(selection) || !deps.editable() || !ctx.pane.focused() || s.tool !== null || s.selectedObject !== null) {
+    if (!deps.editable() || !ctx.pane.focused() || s.tool !== null || s.selectedObject !== null) {
       off();
+      return;
+    }
+    if (isCollapsed(selection)) {
+      drop();
       return;
     }
     const first = content.querySelector<HTMLElement>(".dx-sels")?.firstElementChild;
@@ -203,6 +210,16 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     // Nasce a stato riletto: prima non si sa se la scelta ha del testo.
     deps.source.refresh();
   });
+  // Una scelta che arriva da tastiera o da un comando del vassoio non è del
+  // mouse: dopo un clic che non l'ha mostrata, la voglia finisce lì. Con la
+  // barra già fuori invece la scelta che cambia la porta con sé.
+  const forget = (): void => {
+    if (bar === null) off();
+  };
+  life.listen(root, "keydown", forget);
+  life.listen(document, "pointerdown", (e) => {
+    if (!(e.target instanceof Node && stage.contains(e.target))) forget();
+  }, { capture: true });
   life.listen(ctx.pane.scroller, "scroll", () => {
     // Lo scorrimento ai bordi del trascinamento arriva anche dopo il rilascio: la barra non c'è ancora.
     if (bar) off();

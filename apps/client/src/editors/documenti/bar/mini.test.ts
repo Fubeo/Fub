@@ -141,6 +141,43 @@ describe("la mini-barra del documento", () => {
     expect(t.bar()).toBeNull();
   });
 
+  it("col doppio clic aspetta la parola, anche se prima passa un cursore chiuso", async () => {
+    const t = setup();
+    // Il secondo clic mette il cursore e poi chiede la parola: fra i due il riquadro ha un cursore chiuso.
+    t.pointer("pointerdown");
+    t.pick(sel(2, 2));
+    t.pointer("pointerup");
+    t.engine({});
+    await frame();
+    expect(t.bar()).toBeNull();
+    t.pick(sel(0, 5));
+    t.engine({});
+    await frame();
+    expect(t.bar()).not.toBeNull();
+  });
+
+  it("dopo un clic, una scelta fatta da tastiera o dal vassoio non la mostra", async () => {
+    const gesti: ((t: ReturnType<typeof setup>) => void)[] = [
+      (t) => t.root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true })),
+      () => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerType: "mouse" })),
+    ];
+    for (const gesto of gesti) {
+      const t = setup();
+      t.pointer("pointerdown");
+      t.pick(sel(2, 2));
+      t.pointer("pointerup");
+      t.engine({});
+      await frame();
+      gesto(t);
+      t.pick(sel(2, 4));
+      t.engine({});
+      await frame();
+      expect(t.bar()).toBeNull();
+      t.stop();
+      document.body.replaceChildren();
+    }
+  });
+
   it("non nasce col dito, sui soli spazi, in Lettura, senza fuoco o se l'impostazione la toglie", async () => {
     const touch = setup();
     await touch.drag(sel(0, 5), { pointerType: "touch" });
