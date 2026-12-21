@@ -83,9 +83,9 @@ Con un testo Tutto mostra tre gruppi, nell'ordine:
   3. i nomi che cominciano così (`Statistica esame avanzato`);
   4. gli altri nomi che lo contengono.
 
-  Maiuscole e minuscole non contano, e nemmeno la codifica degli accenti
-  (una `à` scritta come `a` più l'accento, come la scrive macOS, è la stessa
-  `à`); un accento mancante invece conta. Dentro un gradino i documenti
+  Maiuscole e accenti non contano, come nella ricerca: `universita` trova
+  «Università», e una `à` scritta come `a` più l'accento, come la scrive
+  macOS, è la stessa `à`. Dentro un gradino i documenti
   vengono prima degli altri file (la nota `Capitolo 3` prima di
   `Capitolo 3.pdf`), e fra pari resta l'ordine di pertinenza dell'indice.
   Tutto il gruppo dei nomi viene prima delle note che citano il testo nel

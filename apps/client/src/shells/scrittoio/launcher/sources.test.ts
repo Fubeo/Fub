@@ -262,10 +262,12 @@ describe("Tutto con un testo", () => {
     ]);
   });
 
-  it("il nome esatto non bada a maiuscole né alla codifica degli accenti", async () => {
+  it("il nome esatto non bada a maiuscole né ad accenti", async () => {
     // Un vault sincronizzato da macOS scrive «à» come «a» + accento combinante.
     world.names = ["Corsi/Università e lavoro.md", "Corsi/Università.md"];
-    expect(keys((await ask("all", "UNIVERSITÀ")).rows)).toEqual(["g:files", "n:Corsi/Università.md", "n:Corsi/Università e lavoro.md"]);
+    for (const typed of ["UNIVERSITÀ", "universita"]) {
+      expect(keys((await ask("all", typed)).rows)).toEqual(["g:files", "n:Corsi/Università.md", "n:Corsi/Università e lavoro.md"]);
+    }
   });
 
   it("due note con lo stesso nome portano accanto la cartella che le distingue", async () => {

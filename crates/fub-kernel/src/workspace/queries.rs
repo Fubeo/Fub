@@ -446,7 +446,7 @@ impl Workspace {
     pub(super) fn locate(
         &self,
         mut page: Paged<DocumentMatch>,
-        needles: &[String],
+        needles: &[occurrences::Needle],
     ) -> Paged<DocumentMatch> {
         for hit in page.items.iter_mut().take(occurrences::max_docs()) {
             if !hit.occurrences.is_empty() {

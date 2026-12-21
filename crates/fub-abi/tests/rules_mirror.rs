@@ -39,6 +39,7 @@
 use fub_abi::event::{BatchId, DocChange, DocChanges, Event, EventKind, EventMask, Subject};
 use fub_abi::locale::Locale;
 use fub_abi::model::{DocId, TaskMarker};
+use fub_abi::rules::composition::unaccented;
 use fub_abi::rules::events::{folder_contains, topic_matches};
 use fub_abi::rules::folders::{daily as daily_folder, for_note};
 use fub_abi::rules::keys;
@@ -92,6 +93,26 @@ fn page_name_cases() -> Vec<Value> {
     ]
     .into_iter()
     .map(|id| json!({"id": id, "out": DocId::new(id).page_name()}))
+    .collect()
+}
+
+/// Il testo senza accenti: la regola dell'indice, che la shell applica ai nomi
+/// trovati e alle ricerche che fa da sé.
+fn unaccented_cases() -> Vec<Value> {
+    [
+        "",
+        "Perché",
+        "Perche\u{301}",
+        "Città di Ångström",
+        "İstanbul Ἰστορία",
+        // Lettere diverse, non accenti: restano.
+        "straße Łódź",
+        "が 한국 हिन्दी",
+        "\u{301}",
+        "🗺 mappa",
+    ]
+    .into_iter()
+    .map(|s| json!({"s": s, "out": unaccented(s)}))
     .collect()
 }
 
@@ -1257,6 +1278,7 @@ fn expected() -> Value {
         "name_fault": name_fault_cases(),
         "normalized_name": normalized_name_cases(),
         "resolution_key": resolution_key_cases(),
+        "unaccented": unaccented_cases(),
         "relative_ref": relative_ref_cases(),
         "resolve_against": resolve_against_cases(),
         "task_checked": task_checked_cases(),

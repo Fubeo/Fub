@@ -18,13 +18,16 @@ impl SearchIndex {
         let mut td = TantivyDocument::new();
         td.add_text(f.doc_id, doc.id.as_str());
         td.add_text(f.page_name, doc.id.page_name());
-        // Gli alias del frontmatter stanno nello stesso campo del nome, con lo
-        // stesso tokenizer `default`: `nameQuery` trova per alias senza un
-        // campo nuovo e senza bump di schema (la forma indicizzata non cambia,
-        // cambia solo il contenuto). L'impronta li copre (vedi `fingerprint`),
-        // così un alias aggiunto reindicizza la nota.
-        for alias in doc.frontmatter.aliases() {
-            td.add_text(f.page_name, &alias);
+        // Gli alias del frontmatter stanno nello stesso campo del nome:
+        // `nameQuery` trova per alias senza un campo suo. L'impronta li copre
+        // (vedi `fingerprint`), così un alias aggiunto reindicizza la nota.
+        let aliases = doc.frontmatter.aliases();
+        for alias in &aliases {
+            td.add_text(f.page_name, alias);
+        }
+        let names = std::iter::once(doc.id.page_name()).chain(aliases.iter().map(|a| a.as_str()));
+        for key in names.filter_map(prose::name_key) {
+            td.add_text(f.name_exact, key);
         }
         td.add_text(f.body, &doc.text);
         // Un valore per heading e non una stringa unita: due titoli attaccati
@@ -507,8 +510,11 @@ impl SearchIndex {
             QueryPredicate::Scoped { scope, text } => {
                 // I candidati li trova l'indice, col corpo e le sue regole; qui
                 // si tengono quelli che hanno tutto nella stessa unità.
+                // La verifica vuole le parole come sono scritte, quindi i refusi
+                // qui porterebbero solo candidati da scartare, e il tetto prima.
                 let body = TextQuery {
                     fields: vec![TextField::Body],
+                    tolerance: TextTolerance::Exact,
                     ..text.clone()
                 };
                 let Some(matcher) = scope::Matcher::new(text) else {
@@ -628,28 +634,24 @@ impl SearchIndex {
         if text.text.trim().is_empty() {
             return Ok(None);
         }
-        // La **tolleranza è dicibile e non ancora onorata**, ed è così di
-        // proposito (decisione 0050): la forma entra nel contratto prima del
-        // comportamento, perché la forma scade col freeze di M4 e il fuzzy no.
-        // Il `match` è esaustivo apposta — il giorno che `Typos` diventa una
-        // `FuzzyTermQuery`, il compilatore porta chi lo scrive esattamente qui,
-        // invece di lasciare il caso assorbito da un `_`.
-        match text.tolerance {
-            // Ciò che il motore fa oggi, ed è l'unico verso in cui questo
-            // silenzio è innocuo: chi ha chiesto l'esattezza la ottiene.
-            TextTolerance::Exact => {}
-            // Chi ha chiesto di essere indovinato riceve una ricerca esatta —
-            // meno risultati, non risultati sbagliati. Il verso opposto (essere
-            // tolleranti senza che nessuno lo abbia chiesto) è quello che la
-            // §21.1 chiama un difetto, perché su questo canale ci passano anche
-            // le scritture.
-            TextTolerance::Typos => {}
-        }
+        // I refusi solo a chi li ha chiesti (§21.1): su questo canale passano
+        // anche le scritture. E solo sui termini: una frase di più parole è una
+        // sequenza esatta. Il dizionario dei termini è quello del searcher, che
+        // `search` ha già riallineato alle scritture.
+        let near = match (text.tolerance, text.mode) {
+            (TextTolerance::Typos, TextMode::Terms) => Some(self.reader.searcher()),
+            (TextTolerance::Typos, TextMode::Phrase) | (TextTolerance::Exact, _) => None,
+        };
+        // Il nome intero: solo dove si cerca nel nome, e col suo peso.
+        let exact_name = wanted
+            .iter()
+            .find(|(field, _)| *field == self.fields.page_name)
+            .and_then(|(_, weight)| Some((prose::name_key(&text.text)?, *weight)));
 
         let mut for_field: Vec<(Occur, Box<dyn Query>)> = Vec::new();
         let mut for_term: Vec<Vec<(Occur, Box<dyn Query>)>> = Vec::new();
-        // I tre campi di prosa (`page_name`, `headings`, `body`) condividono
-        // il tokenizer `default` dello schema (vedi `build_schema`): il testo
+        // I campi di prosa (`page_name`, `headings`, `body`, `comments`)
+        // condividono il tokenizer dello schema (vedi `build_schema`): il testo
         // della query si tokenizza una volta sola, e i termini differiscono
         // solo per il campo a cui sono legati. I tag restano un passaggio a
         // parte — col tokenizer `raw` il termine è la stringa intera.
@@ -697,6 +699,16 @@ impl SearchIndex {
                 // ciò che si aspetta chi digita due parole.
                 TextMode::Terms => {
                     for (at, term) in terms.into_iter().enumerate() {
+                        // I tag sono chiavi, non parole: restano esatti.
+                        let similar = match &near {
+                            Some(searcher)
+                                if field != self.fields.tags && at < prose::MAX_FUZZY_WORDS =>
+                            {
+                                let partial = at == last && text.partial_last_term;
+                                prose::near(searcher, field, &words[at], partial)?
+                            }
+                            _ => None,
+                        };
                         let q: Box<dyn Query> = if at == last && text.partial_last_term {
                             prefix_query(&term)
                         } else {
@@ -706,15 +718,18 @@ impl SearchIndex {
                             for_term.push(Vec::new());
                         }
                         for_term[at].push((Occur::Should, boosted(q, boost)));
+                        if let Some(similar) = similar {
+                            for_term[at].push((Occur::Should, boosted(similar, boost)));
+                        }
                     }
                 }
             }
         }
 
-        match text.mode {
+        let found: Box<dyn Query> = match text.mode {
             TextMode::Phrase => match for_field.len() {
-                0 => Ok(None),
-                _ => Ok(Some(Box::new(BooleanQuery::new(for_field)))),
+                0 => return Ok(None),
+                _ => Box::new(BooleanQuery::new(for_field)),
             },
             TextMode::Terms => {
                 if for_term.is_empty() {
@@ -727,9 +742,24 @@ impl SearchIndex {
                         (Occur::Must, q)
                     })
                     .collect();
-                Ok(Some(Box::new(BooleanQuery::new(all))))
+                Box::new(BooleanQuery::new(all))
             }
-        }
+        };
+        // Chi si chiama così sale, e nessuno entra per questo: le parole del
+        // nome le ha già chieste `found`.
+        Ok(Some(match exact_name {
+            None => found,
+            Some((key, weight)) => Box::new(BooleanQuery::new(vec![
+                (Occur::Must, found),
+                (
+                    Occur::Should,
+                    Box::new(ConstScoreQuery::new(
+                        term_query(self.fields.name_exact, &key),
+                        EXACT_NAME_SCORE * weight,
+                    )),
+                ),
+            ])),
+        }))
     }
 
     /// I documenti di `candidates` la cui forma (`layout`) passa `matches`.
@@ -778,7 +808,7 @@ impl SearchIndex {
     }
 
     /// Il testo della query tokenizzato una volta sola, col tokenizer che
-    /// i tre campi di prosa condividono: i `Term` differiscono solo per il
+    /// i campi di prosa condividono: i `Term` differiscono solo per il
     /// campo a cui si legano, non per come la stringa si spezza.
     fn token_texts(&self, text: &str) -> Result<Vec<String>, PluginError> {
         let mut analyzer = self

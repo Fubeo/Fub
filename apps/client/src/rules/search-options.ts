@@ -50,7 +50,9 @@ export function applyOptions(expression: QueryExpr, options: SearchOptions): Que
     any: expression.any.map((clause) => ({
       all: clause.all.map((literal) => ({
         negated: literal.negated,
-        predicate: textOptions(literal.predicate, options),
+        // Una parola esclusa resta esatta: `-gatto` che toglie anche chi parla
+        // di «gatta» nasconderebbe note che nessuno ha escluso.
+        predicate: textOptions(literal.predicate, literal.negated ? { ...options, typos: false } : options),
       })),
     })),
   };

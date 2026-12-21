@@ -417,10 +417,10 @@ fn an_emoji_being_typed_is_searched_and_not_a_regex_error() {
 /// CJK. Nessuna risposta è un errore; dove resta una parola che il tokenizer
 /// tiene la nota si trova, e ogni evidenziazione cade su confini di carattere.
 ///
-/// I simboli da soli (`🗺`, `🇮🇹`) non sono parole per il tokenizer `default`:
-/// cercarli dà nessun risultato e non un errore. Lo stesso vale per una lettera
-/// precomposta contro la stessa lettera scritta con l'accento combinante: oggi
-/// l'indice non normalizza (NFC), e quella è una regola di schema, non di query.
+/// I simboli da soli (`🗺`, `🇮🇹`) non sono parole per il tokenizer:
+/// cercarli dà nessun risultato e non un errore. Gli accenti non contano,
+/// comunque siano scritti: `caffe`, «caffè» e `caffe` + accento combinante sono
+/// la stessa parola.
 #[test]
 fn the_drawer_line_with_multibyte_characters_finds_and_never_fails() {
     let v = Vault::new();
@@ -474,9 +474,9 @@ fn the_drawer_line_with_multibyte_characters_finds_and_never_fails() {
     assert_eq!(answer("caffe\u{301}"), ["Bar.md"]);
     assert_eq!(answer("caffe\u{301} bar"), ["Bar.md"]);
     assert!(answer("\u{301}").is_empty());
-    // La lettera precomposta contro quella combinata: nessun errore, e oggi
-    // nessun risultato, perché l'indice non normalizza (vedi sopra).
-    assert!(answer("caffè").is_empty());
+    // La lettera precomposta contro quella combinata, e senza accento.
+    assert_eq!(answer("caffè"), ["Bar.md"]);
+    assert_eq!(answer("caffe"), ["Bar.md"]);
     // CJK: una parola per il tokenizer, cercata come prefisso mentre si scrive.
     assert_eq!(answer("東京"), ["Tokyo.md"]);
     assert_eq!(answer("夜景 東"), ["Tokyo.md"]);

@@ -21,6 +21,7 @@ import {
   themeIconFault,
   themeIconsFileHolds,
   topicMatches,
+  unaccented,
 } from "./mirrored";
 import { expand } from "../i18n/strings";
 import { foldedChord, normalize } from "../ui/commands";
@@ -56,6 +57,7 @@ const fixture = cases as unknown as Record<string, Record<string, unknown>[]>;
 const HANDLERS: Record<string, (c: Record<string, never>) => unknown> = {
   page_name: (c) => pageName(c.id),
   resolution_key: (c) => resolutionKey(c.s),
+  unaccented: (c) => unaccented(c.s),
   // Il riferimento relativo di un link: la shell lo scrive quando
   // un disegno si collega a una nota, il kernel quando lo riscrive.
   relative_ref: (c) => relativeRef(c.from, c.to),
