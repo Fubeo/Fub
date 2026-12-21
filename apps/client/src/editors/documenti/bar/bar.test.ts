@@ -6,6 +6,9 @@ import type { DocCommandOutcome } from "../engine/client";
 import { mount } from "./index";
 import { BAR_COMMANDS, styleLabel } from "./spec";
 import { barText } from "./strings";
+import { declareClipboard, type RichClipboard } from "../../../platform/clipboard";
+import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../core/editor-menu";
+import { mountClipboard } from "../input/clipboard";
 
 const INITIAL: DxStateValue = {
   mode: "pagina",
@@ -354,6 +357,118 @@ describe("il vassoio del documento (T27)", () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(t.doc.state.mock.calls.length).toBe(asked);
     expect(t.handle.offers.actions()).toBeNull();
+  });
+});
+
+describe("il menu del tasto destro (T27)", () => {
+  const item = (entries: readonly SurfaceMenuEntry[] | undefined, id: string): SurfaceMenuItem => {
+    const found = (entries ?? []).find((entry): entry is SurfaceMenuItem => typeof entry !== "string" && entry.id === id);
+    expect(found, id).toBeDefined();
+    return found!;
+  };
+
+  it("dà gli appunti, il formato, lo stile, il paragrafo, cosa inserire e trova", async () => {
+    const t = setup();
+    await loaded(t);
+    const menu = t.handle.offers.menu({ x: 10, y: 10 })!;
+    expect(menu.target.kind).toBe("selection");
+    expect(menu.clipboard?.offers).toEqual({ cut: true, copy: true, paste: true, "paste-plain": true, "select-all": true });
+    expect(menu.format).toContain("markdown.bold");
+    expect(menu.edit?.map((entry) => (typeof entry === "string" ? entry : entry.id))).toEqual(["documenti.style", "rich.align.menu", "rich.indent.menu"]);
+    expect(menu.insert).toContain("rich.comment");
+    item(menu.insert, "documenti.footnote").run?.();
+    item(menu.tail, "documenti.find").run?.();
+    expect(t.sent.at(-1)).toEqual({ command: "references.footnote", params: {} });
+    expect(menu.context).toBeUndefined();
+    expect(menu.miniBar).toBe(false);
+  });
+
+  it("lo stile viene dal documento, solo quelli di paragrafo della galleria", async () => {
+    const t = setup();
+    await loaded(t);
+    const styles = await item(t.handle.offers.menu(null)!.edit, "documenti.style").load!();
+    expect(styles.map((entry) => (typeof entry === "string" ? entry : entry.label))).toEqual([styleLabel("heading 1")]);
+    (styles[0] as SurfaceMenuItem).run?.();
+    expect(t.sent.at(-1)).toEqual({ command: "para.style", params: { style: "Heading1" } });
+  });
+
+  it("su una revisione e in una cella le voci di ciò che sta al cursore, spente dove il motore non le fa", async () => {
+    const t = setup();
+    t.setEngine({ change: true, table: true, disabled: ["table.deleteColumn"] });
+    await loaded(t);
+    const menu = t.handle.offers.menu(null)!;
+    expect(menu.target.kind).toBe("table");
+    item(menu.context, "documenti.review.accept").run?.();
+    expect(t.sent.at(-1)).toEqual({ command: "review.accept" });
+    const table = item(menu.context, "documenti.table");
+    expect(item(table.items, "documenti.table.column.delete").enabled).toBe(false);
+    item(table.items, "documenti.table.row.below").run?.();
+    expect(t.sent.at(-1)).toEqual({ command: "table.insertRowBelow" });
+  });
+
+  it("in sola lettura si copia e si cerca, senza scrivere; senza selezione non si copia", async () => {
+    const t = setup({ readonly: true });
+    t.setEngine({ selection: false, change: true });
+    await vi.waitFor(() => expect(t.doc.state).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    const menu = t.handle.offers.menu(null)!;
+    expect(menu.target.kind).toBe("text");
+    expect(menu.clipboard?.offers).toEqual({ cut: false, copy: false, paste: false, "paste-plain": false, "select-all": true });
+    expect(menu.format).toBeUndefined();
+    expect(menu.insert).toBeUndefined();
+    expect(item(menu.context, "documenti.review.accept").enabled).toBe(false);
+    expect(menu.tail).toHaveLength(1);
+  });
+
+  it("col file che non si apre non c'è menu", async () => {
+    const t = setup({ broken: true });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.handle.offers.menu(null)).toBeNull();
+  });
+
+  it("gli appunti del menu li fa la parte che scrive: copia, incolla e seleziona tutto", async () => {
+    const t = setup();
+    t.handle.mountParts([{ name: "clipboard", mount: (ctx) => mountClipboard(ctx, () => {}) }]);
+    const written: string[][] = [];
+    const rich: RichClipboard = {
+      write: async (content) => {
+        written.push(Object.keys(content));
+      },
+      read: async () => [{ types: ["text/plain", "text/html"], getType: async (type) => new Blob([type === "text/html" ? "<b>ciao</b>" : "ciao"], { type }) }],
+      supports: () => true,
+    };
+    const undeclare = declareClipboard(async () => {}, rich);
+    try {
+      await loaded(t);
+      const clipboard = t.handle.offers.menu(null)!.clipboard!;
+      clipboard.run("copy");
+      await vi.waitFor(() => expect(written).toEqual([["text/plain", "text/html"]]));
+      expect(t.sent.at(-1)).toEqual({ command: "edit.copy" });
+      clipboard.run("paste");
+      await vi.waitFor(() => expect(t.sent.at(-1)).toEqual({ command: "edit.paste", params: { text: "ciao", html: "<b>ciao</b>", privateClipboard: false } }));
+      clipboard.run("paste-plain");
+      await vi.waitFor(() => expect(t.sent.at(-1)).toEqual({ command: "edit.paste", params: { text: "ciao", privateClipboard: false } }));
+      clipboard.run("select-all");
+      expect(t.sent.at(-1)).toEqual({ command: "select.all" });
+      expect(document.activeElement).toBe(t.ime);
+    } finally {
+      undeclare();
+    }
+  });
+
+  it("in sola lettura l'incolla del menu non scrive", async () => {
+    const t = setup({ readonly: true });
+    t.handle.mountParts([{ name: "clipboard", mount: (ctx) => mountClipboard(ctx, () => {}) }]);
+    const read = vi.fn(async () => []);
+    const undeclare = declareClipboard(async () => {}, { write: async () => {}, read, supports: () => true });
+    try {
+      t.ctx.bus.emit("clipboard:run", { op: "paste" });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(read).not.toHaveBeenCalled();
+      expect(t.sent.filter((each) => each.command === "edit.paste")).toEqual([]);
+    } finally {
+      undeclare();
+    }
   });
 });
 

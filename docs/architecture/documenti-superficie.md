@@ -79,7 +79,16 @@ quello di prima.
   scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
   colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
   «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
-  anche se il vassoio ha già tutto, come nel simulatore.
+  anche se il vassoio ha già tutto, come nel simulatore. Il **menu del tasto
+  destro** (`bar/context-menu.ts`, priorità 10, sotto il correttore e
+  l'oggetto) dà ciò che sta al cursore (Accetta e Rifiuta su una revisione,
+  «Tabella ▸» in una cella), gli appunti, «Formato ▸», lo stile (gli stili di
+  paragrafo della galleria, chiesti al motore quando il sottomenu si apre),
+  allineamento e rientro, «Inserisci ▸» (interruzione di pagina, nota,
+  commento) e Trova; le voci che il motore non farebbe partire sono spente. In
+  sola lettura e in Lettura restano copia, «Seleziona tutto» e Trova. Gli
+  appunti del menu non hanno l'evento del browser: li fa la parte `input`
+  (`clipboard:run` sul bus), che per incollare legge gli appunti da sé.
 - **Trova e sostituisci** (parte `find`, `bar/find.ts`): la riga del kit,
   aperta da Ctrl+F (il comando della shell, `offer.find`), da Ctrl+H e dal
   vassoio (`find:open` sul bus). Parte dalla parola scelta
