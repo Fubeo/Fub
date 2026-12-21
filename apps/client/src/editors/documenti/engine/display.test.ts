@@ -15,6 +15,9 @@ function everyKind(): Record<string, unknown> {
       { k: "l", p: [0, 0, 100, 0], w: 0.5, c: "#000000", a: 1 },
       { k: "i", p: [[1, 1], [2, 3]], w: 1.4, c: "#ff0000", a: 1 },
       { k: "m", r: [10, 10, 50, 40], m: "word/media/image1.png" },
+      { k: "p", s: [[0, 1, 1], [1, 9, 1], [2, 9, 5, 5, 9, 1, 5], [3]], fl: { c: "#ffffff", a: 1 }, sc: "#000000", w: 0.75, ds: [3, 1], cp: "butt" },
+      { k: "p", s: [[0, 0, 0], [1, 4, 4]], fl: { l: [0, 0, 4, 0], t: [[0, "#000000", 1], [1, "#ffffff", 0.5]] } },
+      { k: "p", s: [], fl: { r: [2, 2, 3], t: [[0, "#000000", 1]] } },
       {
         k: "t",
         m: [0, 1, -1, 0, 300, 100],
@@ -53,6 +56,11 @@ describe("la lista di disegno del ponte dei documenti", () => {
     ["un contorno che non è un tracciato", { k: "o", p: "url(x)", r: [0, 0, 1, 1], m: [1, 0, 0, 1, 0, 0], z: 11, c: "#000000", a: 1 }],
     ["una matrice corta", { k: "t", m: [1, 0, 0, 1], d: [] }],
     ["un'immagine senza la parte", { k: "m", r: [0, 0, 1, 1] }],
+    ["un pezzo di tracciato con i numeri sbagliati", { k: "p", s: [[1, 2]] }],
+    ["un comando di tracciato che non esiste", { k: "p", s: [[4, 1, 2]] }],
+    ["un bordo senza larghezza", { k: "p", s: [], sc: "#000000" }],
+    ["una sfumatura senza tappe", { k: "p", s: [], fl: { l: [0, 0, 1, 1], t: [] } }],
+    ["una punta del bordo che Canvas2D non conosce", { k: "p", s: [], sc: "#000000", w: 1, cp: "flat" }],
   ])("rifiuta %s", (_name, item) => {
     expect(isPageDisplay(withItem(item))).toBe(false);
   });

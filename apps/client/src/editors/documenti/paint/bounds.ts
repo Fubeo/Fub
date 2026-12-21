@@ -69,6 +69,11 @@ function compute(item: DisplayItem): Bounds {
       for (const [x, y] of item.p) out = union(out, [x, y, x, y]);
       return grow(out, Math.max(0, item.w) + 1);
     }
+    case "p": {
+      let out = EMPTY;
+      for (const seg of item.s) for (let i = 1; i + 1 < seg.length; i += 2) out = union(out, [seg[i]!, seg[i + 1]!, seg[i]!, seg[i + 1]!]);
+      return grow(out, item.sc === undefined ? 1 : Math.max(0, item.w ?? 0) / 2 + 1);
+    }
     case "t":
       return transformed(boundsOfAll(item.d), item.m);
     case "x": {

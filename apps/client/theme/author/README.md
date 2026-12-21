@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 814 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 820 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-just al-left al-mid al-right al-top alarm archive arrow-left
@@ -164,11 +164,11 @@ rc-replace rc-rev-accept rc-rev-accept-all rc-rev-next rc-rev-previous rc-rev-re
 rc-rev-reject-all rc-row-after rc-row-before rc-row-delete rc-row-down rc-row-up rc-spacing rc-split
 rc-styles rc-table rc-toc rc-track rc-undo rc-wrap rc-wrap-behind rc-wrap-front rc-wrap-inline
 rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect redo replace replay restore ring row-add
-row-head row-total rows-band search settings shape-auto shapes show-fx sigma sliders sort sort-az
-sort-za spacing sparkle split square star star-fav stats sticky stop sun sync table table-style tag
-target task tasks template text thumbs toc track transclusion-open trash type typeface undo unlock
-vault version-restore view warning wave wrap wrap-behind wrap-front wrap-inline wrap-square
-wrap-topbot x-sub x-sup zoom-in
+row-head row-total rows-band search settings sh-arrow sh-ellipse sh-line sh-rect sh-round sh-star
+shape-auto shapes show-fx sigma sliders sort sort-az sort-za spacing sparkle split square star
+star-fav stats sticky stop sun sync table table-style tag target task tasks template text thumbs toc
+track transclusion-open trash type typeface undo unlock vault version-restore view warning wave wrap
+wrap-behind wrap-front wrap-inline wrap-square wrap-topbot x-sub x-sup zoom-in
 ```
 
 ## Limiti e pubblicazione
