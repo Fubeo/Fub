@@ -23,6 +23,7 @@ import type {
   DocFontNeed,
   DocHit,
   DocInkState,
+  DocLink,
   DocObject,
   DocObjectKind,
   DocOpenOptions,
@@ -330,6 +331,13 @@ function pageNumber(value: unknown): DocPageState["number"] {
   return value as DocPageState["number"];
 }
 
+function linkState(value: unknown): DocLink | null {
+  if (value === null) return null;
+  const link = record(value, "link");
+  if (typeof link.url !== "string") throw invalid("link");
+  return { url: link.url, start: pos(link.start), end: pos(link.end) };
+}
+
 function commandState(value: Record<string, unknown>): DocCommandState {
   if (!Array.isArray(value.disabled) || !value.disabled.every((id) => typeof id === "string")) {
     throw invalid("state");
@@ -347,6 +355,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     selection: flag(value.selection, "state"),
     selected: nameOrNull(value.selected, "state"),
     blank: flag(value.blank, "state"),
+    link: linkState(value.link),
     disabled: value.disabled as string[],
     ink: inkState(value.ink),
     revision: revision(value.revision),

@@ -21,7 +21,7 @@ pagina del kit (`bench/kit.html?documenti`, scena `kit-documenti`): ogni stato
 sta nel suo `[data-kit-of=<stato>]`, i vassoi con le voci dello spec del
 documento del simulatore, e i riquadri (elenco, colori, zoom) li apre il
 `prepara` della vista col clic vero sul loro comando. La griglia della tabella
-è della barra del documento e attende la sua (`T27`). Il simulatore dei documenti
+è della barra del documento: si legge sulla scena `documenti-griglia`. Il simulatore dei documenti
 non ha il correttore: la voce da coprire `correttore.sottolineatura` lo
 ricorda finché il suo lavoro non sceglie il pezzo. Accanto, le regole del moto
 (`bench/motion-rules-documenti.mjs`, `motion-rules-xlsx.mjs`, un file per area

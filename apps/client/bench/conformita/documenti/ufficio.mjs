@@ -96,7 +96,7 @@ export const VISTE = {
         await page.waitForSelector(".of-pop.of-tg");
       },
     },
-    app: { scena: SCENA },
+    app: { scena: "documenti-griglia" },
   },
   /// Il riquadro dello zoom, con la «Carta adattata» del documento.
   "ufficio-zoom": {
@@ -192,16 +192,16 @@ const PEZZI_PDF = [
   { id: "ufficio.zoom-tacca", vista: "ufficio-zoom", prototipo: ".of-zoom .pdv-zl:not([data-on])", app: `${kit("zoom")} .of-zoom .pdv-zl:not([data-on])`, proprieta: ["font", "color"] },
 ];
 
-/// La griglia della tabella la monta il vassoio vero del documento (T27,
-/// `docs/development/mappe-di-conformita.md`): la pagina del kit non la ha.
-const PEZZI_T27 = [
-  { id: "ufficio.tabella", vista: "ufficio-tabella", prototipo: ".of-pop.of-tg", app: `${kit("tabella")} .of-pop.of-tg`, proprieta: ["padding", "border-radius", "background", "box-shadow"] },
-  { id: "ufficio.tabella-griglia", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg", app: `${kit("tabella")} .of-tg .of-tgg`, proprieta: ["gap", "grid-template-columns"] },
-  { id: "ufficio.tabella-cella", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg > i", app: `${kit("tabella")} .of-tg .of-tgg > i`, proprieta: ["height", "border-radius", "box-shadow", "background"] },
-  { id: "ufficio.tabella-misura", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgs", app: `${kit("tabella")} .of-tg .of-tgs`, proprieta: ["margin", "font", "color", "text-align"] },
+/// La griglia della tabella la monta il vassoio vero del documento, non la
+/// pagina del kit: si legge sulla sua scena.
+const PEZZI_TABELLA = [
+  { id: "ufficio.tabella", vista: "ufficio-tabella", prototipo: ".of-pop.of-tg", app: ".of-pop.of-tg", proprieta: ["padding", "border-radius", "background", "box-shadow"] },
+  { id: "ufficio.tabella-griglia", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg", app: ".of-tg .of-tgg", proprieta: ["gap", "grid-template-columns"] },
+  { id: "ufficio.tabella-cella", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgg > i", app: ".of-tg .of-tgg > i", proprieta: ["height", "border-radius", "box-shadow", "background"] },
+  { id: "ufficio.tabella-misura", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgs", app: ".of-tg .of-tgs", proprieta: ["margin", "font", "color", "text-align"] },
 ];
 
-export const PEZZI = [...PEZZI_T9, ...attende("T27", PEZZI_T27), ...attende("piano/cornice-pdf", PEZZI_PDF)];
+export const PEZZI = [...PEZZI_T9, ...PEZZI_TABELLA, ...attende("piano/cornice-pdf", PEZZI_PDF)];
 
 /// I moti del vassoio: il cambio di sezione (l'ombra scivola, i comandi
 /// entrano di lato) e un riquadro che nasce dal suo comando (`ofPop`: la molla

@@ -102,6 +102,13 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     if (text !== null && text !== object.alt) await run("object.altText", { text });
   };
 
+  const editsInPlace = (object: DocObject): boolean => object.svg !== null || object.kind === "equation";
+  /** Invio o il doppio clic su un oggetto che si modifica: il disegno, o la formula nel modulo del vassoio. */
+  const edit = (object: DocObject): void => {
+    if (object.kind !== "equation") openDrawing(object);
+    else if (allowed()) ctx.bus.emit("equation:open");
+  };
+
   function onKey(event: KeyboardEvent): boolean {
     // Solo i tasti premuti nella pagina: nel vassoio, nei pannelli e nell'editor del disegno valgono per chi ha il fuoco.
     if (event.target !== ime || composingKey(event) || event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -121,7 +128,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     }
     if (event.key === "Enter") {
       // Invio sopra un oggetto non lo sostituisce con un a capo.
-      if (objects.length === 1 && objects[0]) openDrawing(objects[0]);
+      if (objects.length === 1 && objects[0]) edit(objects[0]);
       return true;
     }
     if (event.key === "Tab") choice.release();
@@ -257,8 +264,8 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     const key = posKey(object.pos);
     const twice = last !== null && last.key === key && event.timeStamp - last.time < DOUBLE_MS;
     last = twice ? null : { key, time: event.timeStamp };
-    if (twice && object.svg !== null) {
-      openDrawing(object);
+    if (twice && editsInPlace(object)) {
+      edit(object);
       return true;
     }
     if (!choice.has(object)) choice.choose([object]);

@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PageDisplay } from "../engine/display";
 import type { DocSelection, DocWorkerReply, DocWorkerRequest, DocWorkerResult } from "../engine/protocol";
 import { asDocxExports, createDocWorkerCore, type DocWorkerCore } from "../engine/worker-core";
+import { OBJECT_LEN } from "../objects/choice";
 import { DOC_ACTIONS } from "./commands";
 import { BAR_COMMANDS, DX_MARGINS, DX_PAPER } from "./spec";
 
@@ -156,6 +157,38 @@ describe("il vassoio col motore vero (T27)", () => {
       await cmd(command);
     }
     expect((await state()).table).toBe(false);
+    await ok({ type: "close", docId });
+  });
+
+  it("link, immagine col testo attorno ed equazione: i passi del vassoio stanno nel documento", async () => {
+    const { docId } = await ok({ type: "open", bytes: read(LETTERA), options: { nowMs: 1765800000000, offsetSecs: 3600, lang: "it-IT", author: "Prova" } });
+    const state = async (selection: DocSelection | null = null) => (await ok({ type: "state", docId, selection, ids: BAR_COMMANDS })).state;
+    const cmd = (command: string, params?: unknown, selection: DocSelection | null = null, join = false) =>
+      ok({ type: "cmd", docId, selection, command, ...(params === undefined ? {} : { params }), ...(join ? { join } : {}) });
+
+    // Il link: nasce col suo testo, si cambia e si toglie sul tratto che lo stato dice.
+    await cmd("caret.docStart");
+    const word = (await cmd("select.word")).selection;
+    await cmd("insert.link", { url: "[[Mostra]]" }, word);
+    const inside: DocSelection = { anchor: { ...word.anchor, off: word.anchor.off + 1 }, focus: { ...word.anchor, off: word.anchor.off + 1 } };
+    const link = (await state(inside)).link!;
+    expect(link).toEqual({ url: "[[Mostra]]", start: word.anchor, end: word.focus });
+    const whole = { anchor: link.start, focus: link.end };
+    await cmd("insert.link", { url: "https://fub.app/" }, whole);
+    expect((await state(inside)).link?.url).toBe("https://fub.app/");
+    await cmd("insert.removeLink", undefined, whole);
+    expect((await state(inside)).link).toBeNull();
+
+    // L'immagine sta subito prima del cursore, e il testo le gira attorno nello stesso passo di Annulla.
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const end = (await cmd("insert.picture", { data: png }, inside)).selection.focus;
+    const picture = { anchor: { ...end, off: end.off - OBJECT_LEN }, focus: end };
+    await cmd("arrange.wrap", { wrap: "square" }, picture, true);
+
+    // L'equazione nata dal vassoio si rilegge e si cambia.
+    const eq = (await cmd("insert.equation", { latex: "a^2", edit: false })).selection;
+    await cmd("equation.set", { latex: "x^2 + 1" }, eq);
+    expect((await cmd("equation.get")).result).toMatchObject({ latex: expect.stringContaining("x") });
     await ok({ type: "close", docId });
   });
 });

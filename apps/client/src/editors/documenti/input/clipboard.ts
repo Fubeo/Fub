@@ -37,7 +37,7 @@ const plainHtml = (text: string): string =>
     .join("");
 
 /** I dati di un file in base64, senza copiarli in una stringa intermedia di byte. */
-function dataOf(file: Blob): Promise<string> {
+export function dataOf(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {

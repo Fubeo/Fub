@@ -41,13 +41,14 @@ function setup(over: { minibar?: string; rect?: DOMRect } = {}) {
 
   let selection: DocSelection | null = sel(0, 0);
   let state = { mode: "pagina", readonly: false, broken: false, tool: null, selectedObject: null } as unknown as DxStateValue;
-  let cmd = { format: {}, disabled: [], selection: true, blank: false } as unknown as DocCommandState;
+  let cmd = { format: {}, disabled: [], selection: true, blank: false, link: null } as unknown as DocCommandState;
   let focused = true;
   const pane = new Set<() => void>();
   const states = new Set<() => void>();
   const reads = new Set<() => void>();
   const sent: [string, unknown][] = [];
   const comment = vi.fn();
+  const link = vi.fn();
   const on = (set: Set<() => void>) => (listener: () => void) => (set.add(listener), () => void set.delete(listener));
   const emit = (set: Set<() => void>) => set.forEach((l) => l());
   const ctx = {
@@ -63,6 +64,7 @@ function setup(over: { minibar?: string; rect?: DOMRect } = {}) {
     editable: () => state.mode !== "lettura" && !state.readonly,
     send,
     comment,
+    link,
   });
   const pointer = (type: string, init: PointerEventInit = {}) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerType: "mouse", ...init }));
   return {
@@ -70,6 +72,7 @@ function setup(over: { minibar?: string; rect?: DOMRect } = {}) {
     scroller,
     sent,
     comment,
+    link,
     stop,
     pointer,
     bar: () => chrome.querySelector<HTMLElement>(":scope > .of-mini"),
@@ -118,7 +121,7 @@ describe("la mini-barra del documento", () => {
     expect(bar.getAttribute("role")).toBe("toolbar");
     expect(bar.getAttribute("aria-label")).toBe(barText("mini"));
     expect([bar.style.left, bar.style.top]).toEqual(["250px", "158px"]);
-    expect([...bar.querySelectorAll("button")].map((b) => b.dataset["m"])).toEqual(["b", "i", "u", "hl", "ink", "cm"]);
+    expect([...bar.querySelectorAll("button")].map((b) => b.dataset["m"])).toEqual(["b", "i", "u", "hl", "ink", "cm", "link"]);
     for (const b of bar.querySelectorAll("button")) expect([b.childElementCount, b.tabIndex]).toEqual([1, -1]);
   });
 
@@ -268,5 +271,14 @@ describe("la mini-barra del documento", () => {
     t.btn("cm").click();
     expect(t.comment).toHaveBeenCalledOnce();
     expect(t.bar()).toBeNull();
+  });
+
+  it("il link la chiude e il suo modulo nasce dov'era il pulsante", async () => {
+    const t = setup();
+    await t.drag();
+    t.btn("link").click();
+    expect(t.link).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ width: expect.any(Number) }));
+    expect(t.bar()).toBeNull();
+    expect(t.sent).toEqual([]);
   });
 });
