@@ -92,6 +92,10 @@ quello di prima.
   commento) nasce sopra il testo scelto quando il mouse lo lascia, se nella
   scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
   colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
+  Dopo il rilascio aspetta la scelta del gesto anche se prima passa un
+  cursore chiuso (il doppio clic mette il cursore e poi chiede la parola);
+  un tasto o un clic fuori dalla carta finiscono l'attesa, così una scelta
+  fatta da tastiera o dal vassoio non la mostra.
   «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
   anche se il vassoio ha già tutto, come nel simulatore. Il **menu del tasto
   destro** (`bar/context-menu.ts`, priorità 10, sotto il correttore e
