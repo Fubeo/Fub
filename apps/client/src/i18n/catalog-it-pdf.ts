@@ -18,6 +18,7 @@ export const IT_PDF = {
   "pdf.zoom.fit_width": "Adatta alla larghezza",
   "pdf.zoom.fit_page": "Adatta alla pagina",
   "pdf.zoom.auto": "Automatico",
+  "pdf.paper.label": "Carta delle pagine",
   "pdf.paper.system": "Segue il tema",
   "pdf.paper.light": "Carta chiara",
   "pdf.paper.dark": "Carta scura",
@@ -36,6 +37,8 @@ export const IT_PDF = {
   // Stati, errori e password
   "pdf.state.loading": "Apro il PDF…",
   "pdf.state.failed": "Questo PDF non si apre.",
+  "pdf.state.damaged": "Il file è rovinato o incompleto.",
+  "pdf.state.failed_hint": "Riprova, o aprilo con un altro programma.",
   "pdf.state.retry": "Riprova",
   "pdf.password.prompt": "Questo PDF è protetto da una password.",
   "pdf.password.placeholder": "Password",

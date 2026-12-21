@@ -1,7 +1,7 @@
 // Contesto condiviso degli strumenti dell'astuccio PDF (T19).
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { PdfAnnotationSession } from "../annotation-session";
-import type { PdfMarkDraft } from "../annotations";
+import { hit as hitMark, type PdfMark, type PdfMarkDraft } from "../annotations";
 import { pageX } from "../layout";
 import { showDraftMark } from "../marks";
 import type { PdfViewState } from "../state";
@@ -10,6 +10,11 @@ export interface PdfPointHit {
   readonly pageIndex: number;
   readonly x: number;
   readonly y: number;
+  /// Pixel dello schermo per punto della pagina.
+  readonly zp: number;
+  /// La misura della pagina, in punti.
+  readonly w: number;
+  readonly h: number;
 }
 
 export interface PdfToolContext {
@@ -17,7 +22,13 @@ export interface PdfToolContext {
   readonly annotations: PdfAnnotationSession | null;
   readonly live: HTMLCanvasElement;
   readonly life: Lifetime;
+  /// Il punto sotto il puntatore; `null` fuori dalle pagine.
   pageAtEvent(e: PointerEvent): PdfPointHit | null;
+  /// Il punto del puntatore sulla pagina `pageIndex`, tenuto al suo bordo
+  /// quando il puntatore ne esce: un gesto resta sulla pagina dove comincia.
+  pointOn(pageIndex: number, e: PointerEvent): PdfPointHit | null;
+  /// C'è un gesto in corso: un altro puntatore non ne comincia uno suo.
+  busy(): boolean;
   drag(
     e: PointerEvent,
     onMove: (ev: PointerEvent) => void,
@@ -32,6 +43,20 @@ export interface PdfToolContext {
 }
 
 export type PdfToolDown = (ctx: PdfToolContext, e: PointerEvent, hit: PdfPointHit) => void;
+
+export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
+
+/// Gli eventi che il browser ha raccolto in `e`, o `e` stesso.
+export function coalesced(e: PointerEvent): readonly PointerEvent[] {
+  const all = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+  return all.length > 0 ? all : [e];
+}
+
+/// Il segno più in alto entro `tol` punti da `(x, y)`.
+export function topMark(marks: readonly PdfMark[], x: number, y: number, tol: number): PdfMark | null {
+  for (let k = marks.length - 1; k >= 0; k--) if (hitMark(marks[k]!, x, y, tol)) return marks[k]!;
+  return null;
+}
 
 export function createToolContext(state: PdfViewState, life: Lifetime): PdfToolContext {
   let activeCancel: (() => void) | null = null;
@@ -59,23 +84,33 @@ export function createToolContext(state: PdfViewState, life: Lifetime): PdfToolC
     void session.add(page1Based, mark).finally(() => node?.remove());
   };
 
+  /// Il punto del puntatore nelle coordinate della pagina, anche fuori da essa.
+  const pointAt = (pageIndex: number, e: PointerEvent): PdfPointHit | null => {
+    const box = state.layout.pages[pageIndex];
+    const size = state.doc.pages[pageIndex];
+    if (!box || !size || box.width <= 0 || box.height <= 0) return null;
+    const rect = state.els.scroll.getBoundingClientRect();
+    const [w, h] = size;
+    return {
+      pageIndex,
+      x: ((e.clientX - rect.left + state.els.scroll.scrollLeft - pageX(state.layout, pageIndex, state.cw)) / box.width) * w,
+      y: ((e.clientY - rect.top + state.els.scroll.scrollTop - box.top) / box.height) * h,
+      zp: box.width / w,
+      w,
+      h,
+    };
+  };
+
+  const pointOn = (pageIndex: number, e: PointerEvent): PdfPointHit | null => {
+    const p = pointAt(pageIndex, e);
+    return p && { ...p, x: clamp(p.x, 0, p.w), y: clamp(p.y, 0, p.h) };
+  };
+
   const pageAtEvent = (e: PointerEvent): PdfPointHit | null => {
     if (!state.laid || state.doc.state !== "ready") return null;
-    const rect = state.els.scroll.getBoundingClientRect();
-    const sx = e.clientX - rect.left + state.els.scroll.scrollLeft;
-    const sy = e.clientY - rect.top + state.els.scroll.scrollTop;
     for (const rec of state.pages.values()) {
-      const box = state.layout.pages[rec.i];
-      const size = state.doc.pages[rec.i];
-      if (!box || !size || box.width <= 0 || box.height <= 0) continue;
-      const px = pageX(state.layout, rec.i, state.cw);
-      if (sx >= px && sx <= px + box.width && sy >= box.top && sy <= box.top + box.height) {
-        return {
-          pageIndex: rec.i,
-          x: ((sx - px) / box.width) * size[0],
-          y: ((sy - box.top) / box.height) * size[1],
-        };
-      }
+      const p = pointAt(rec.i, e);
+      if (p && p.x >= 0 && p.y >= 0 && p.x <= p.w && p.y <= p.h) return p;
     }
     return null;
   };
@@ -87,6 +122,7 @@ export function createToolContext(state: PdfViewState, life: Lifetime): PdfToolC
   ): (() => void) => {
     activeCancel?.();
     const target = state.els.scroll;
+    const pointer = e.pointerId;
     const dragLife = openLifetime();
     let done = false;
     const finish = (cancelled: boolean): void => {
@@ -94,10 +130,17 @@ export function createToolContext(state: PdfViewState, life: Lifetime): PdfToolC
       done = true;
       dragLife.close();
       if (activeCancel === cancel) activeCancel = null;
+      try {
+        target.releasePointerCapture(pointer);
+      } catch {
+        // Il puntatore è già stato lasciato
+      }
       onEnd(cancelled);
     };
-    const onUp = (): void => finish(false);
-    const onCancel = (): void => finish(true);
+    // Un altro dito che si posa o si alza non tocca il gesto in corso.
+    const mine = (run: (ev: PointerEvent) => void) => (ev: PointerEvent): void => {
+      if (ev.pointerId === pointer) run(ev);
+    };
     const onKey = (ev: KeyboardEvent): void => {
       if (ev.key === "Escape") {
         ev.preventDefault();
@@ -108,13 +151,13 @@ export function createToolContext(state: PdfViewState, life: Lifetime): PdfToolC
     const cancel = (): void => finish(true);
     activeCancel = cancel;
     try {
-      target.setPointerCapture(e.pointerId);
+      target.setPointerCapture(pointer);
     } catch {
       // Ambienti di prova
     }
-    dragLife.listen(target, "pointermove", onMove);
-    dragLife.listen(target, "pointerup", onUp);
-    dragLife.listen(target, "pointercancel", onCancel);
+    dragLife.listen(target, "pointermove", mine(onMove));
+    dragLife.listen(target, "pointerup", mine(() => finish(false)));
+    dragLife.listen(target, "pointercancel", mine(() => finish(true)));
     dragLife.listen(window, "keydown", onKey, { capture: true });
     return cancel;
   };
@@ -125,6 +168,8 @@ export function createToolContext(state: PdfViewState, life: Lifetime): PdfToolC
     live: state.els.live,
     life,
     pageAtEvent,
+    pointOn,
+    busy: () => activeCancel !== null,
     drag,
     draft,
     commit,

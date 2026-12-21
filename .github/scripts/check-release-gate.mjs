@@ -25,7 +25,9 @@ const CI_WORKFLOW = "ci.yml";
 // (Linux e le parti di Windows) sono `TEST` di `baseline-dal-runner.mjs`, che
 // la sua autoprova confronta con la matrice. I motori in vendor, i banchi e la
 // WebView vera su una PR possono saltare, su `main` no: un job saltato non è
-// verde, e qui ci sono tutti i job che un push su `main` fa girare.
+// verde. Qui ci sono tutti i job di un push su `main`, più il banco visivo, che
+// fra un'area e l'altra gira solo a mano (`workflow_dispatch`, su `main` o sul
+// tag): prima di un rilascio serve quella corsa.
 export const REQUIRED_JOBS = [
   "invarianti",
   "supply chain",

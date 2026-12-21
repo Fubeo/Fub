@@ -65,7 +65,8 @@ tools does the same steps by hand.
    builds, wide Playwright and the `.deb`. Timing and a11y benches run only on
    the scenes the area touches; the full suites are CI's. Locally only 1–2
    quick test files, through `fub env`.
-   **Push once per area**, when the branch is ready: a new push cancels the CI
+   **One PR per complete feature**, not per piece, and **one push**, when the
+   branch is ready: a new push cancels the CI
    running on the old one (`fub invia` holds a push while that CI is still
    green and sends it when the run ends; `SUBITO=1` for the fix of a red).
    Bring `main` in only on a conflict or before merging.

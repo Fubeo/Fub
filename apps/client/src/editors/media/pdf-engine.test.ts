@@ -145,3 +145,68 @@ describe("pdfFontKey", () => {
     expect(pdfFontKey("")).toBe("r");
   });
 });
+
+describe("il testo e le tessere di una pagina (T2)", () => {
+  function pageModule() {
+    const viewports: unknown[] = [];
+    const task = { cancel: vi.fn(), promise: Promise.resolve() };
+    const page = {
+      getViewport: (options: { scale: number }) => {
+        viewports.push(options);
+        return { width: 600 * options.scale, height: 800 * options.scale, scale: options.scale, transform: [1, 0, 0, -1, 0, 800] };
+      },
+      getTextContent: async () => ({
+        styles: { g1: { fontFamily: "sans-serif" } },
+        items: [
+          { type: "beginMarkedContent" },
+          { str: "Art. 4", transform: [12, 0, 0, 12, 72, 700], width: 33, height: 12, fontName: "g1", hasEOL: true },
+          { str: "di lato", transform: [0, 10, -10, 0, 50, 400], width: 20, height: 10, fontName: "g1", hasEOL: false },
+        ],
+      }),
+      render: vi.fn(() => task),
+    };
+    const pdfjs = {
+      version: PDFJS_VERSION,
+      GlobalWorkerOptions: { workerSrc: "" },
+      getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page }), destroy: async () => {} }),
+    } as unknown as PdfJsModule;
+    return { pdfjs, page, viewports, task };
+  }
+
+  it("`pageText` dà le parole in punti dall'angolo in alto, con la riga che finisce e il verso", async () => {
+    const engine = await makePdfJsLoader(async () => pageModule().pdfjs, "/pdf.worker.mjs")(new Uint8Array([1]));
+    const items = await engine.pageText!(0);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ s: "Art. 4", x: 72, y: 88, w: 33, h: 12, eol: true, a: 0 });
+    expect(items[1]!.a).toBeCloseTo(-Math.PI / 2);
+    await expect(engine.pageText!(1)).rejects.toThrow();
+    engine.destroy();
+    await expect(engine.pageText!(0)).rejects.toThrow();
+  });
+
+  it("`renderTile` disegna solo il suo pezzo; ritirata, ferma il disegno e non dà niente", async () => {
+    const context = { fillRect: vi.fn(), fillStyle: "" };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as unknown as null);
+    const made = { close: () => {} } as unknown as ImageBitmap;
+    vi.stubGlobal("createImageBitmap", async () => made);
+    const t = pageModule();
+    const engine = await makePdfJsLoader(async () => t.pdfjs, "/pdf.worker.mjs")(new Uint8Array([1]));
+    const tile = { index: 0, scale: 2, x: 512, y: 256, w: 256, h: 256 };
+    expect(await engine.renderTile!(tile).promise).toBe(made);
+    expect(t.viewports[t.viewports.length - 1]).toEqual({ scale: 2, offsetX: -512, offsetY: -256 });
+
+    let refuse!: (error: Error) => void;
+    t.page.render.mockImplementation(() => ({
+      promise: new Promise<void>((_, reject) => { refuse = reject; }),
+      cancel: vi.fn(() => refuse(new Error("annullato"))),
+    }));
+    const late = engine.renderTile!(tile);
+    await vi.waitFor(() => expect(t.page.render).toHaveBeenCalledTimes(2));
+    late.cancel();
+    expect(await late.promise).toBeNull();
+    await expect(engine.renderTile!({ ...tile, index: 4 }).promise).rejects.toThrow();
+    engine.destroy();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+});

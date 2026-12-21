@@ -186,10 +186,7 @@ export function wireThumbs(state: PdfViewState, life: Lifetime): PdfThumbsHandle
     const hh = tsc.clientHeight || 600;
     if (jump || top < st + 6 || bot > st + hh - 6) {
       const targetTop = Math.max(0, top - (hh - (bot - top)) / 2);
-      if (typeof tsc.scrollTo === "function") {
-        tsc.scrollTo({ top: targetTop, behavior: jump || motionLevel() === "reduced" ? "auto" : "smooth" });
-      }
-      tsc.scrollTop = targetTop;
+      tsc.scrollTo({ top: targetTop, behavior: jump || motionLevel() === "reduced" ? "auto" : "smooth" });
     }
   };
 

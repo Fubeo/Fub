@@ -201,6 +201,9 @@ per un foglio nuovo e le somme della selezione.
   scritto nel file, adattato alla notte nel tema scuro; i colori si rileggono
   con `fub.sheetTabs` a ogni apertura della cartella, quando i fogli cambiano
   e dopo «Colore linguetta», un Annulla o un Ripeti.
+- **Riquadro stretto.** Le linguette scorrono e il «+» resta in vista;
+  stringendo il riquadro quella scelta non esce dalla fila. Sotto i 520 px
+  delle somme resta l'ultima.
 - **Rinomina.** Doppio clic o F2 sulla linguetta scelta aprono il campo sul
   posto: Invio o un clic fuori danno il comando `sheet.rename`, Esc lascia il
   nome com'era. Un nome che il foglio rifiuta fa scuotere la linguetta e il

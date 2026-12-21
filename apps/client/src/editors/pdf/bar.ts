@@ -75,10 +75,10 @@ export function wireBar(state: PdfViewState, life: Lifetime): PdfBarHandle {
     const top = clamp(box.top - (index > 0 ? PDV.GAP : PDV.TOP), 0, maxTop);
     const allowSmooth = opts?.smooth !== false;
     const smooth = allowSmooth && motionLevel() !== "reduced" && Math.abs(top - scroll.scrollTop) < 3 * ch;
-    if (typeof scroll.scrollTo === "function") {
-      scroll.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
-    }
-    scroll.scrollTop = top;
+    // Niente `scrollTop` dopo: fermerebbe subito lo scorrimento morbido.
+    scroll.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
+    // Mentre scorre, la pagina corrente la dice lo scorrimento.
+    if (smooth) return;
     if (state.cur !== index) {
       state.cur = index;
       state.emit("page", index);

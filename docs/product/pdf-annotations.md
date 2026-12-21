@@ -29,6 +29,11 @@ pagina», «Mostra le annotazioni», «Annota» (che porta in Modifica), «Apri 
 lavagna» (quando esiste già un `.fubann`), «Copia per incorporare», «Apri con
 un'altra app» e «Mostra nella cartella».
 
+Un PDF che cambia sul disco si rilegge da sé, e la vista resta alla pagina in
+cui era; se il file nuovo non si legge (tolto, o a metà di un salvataggio)
+restano le pagine di prima. Un PDF rovinato o incompleto lo dice, con
+«Riprova» e «Apri con un'altra app».
+
 Nel margine destro compaiono i tre riquadri del PDF: **Indice** (sommario
 cliccabile fino a 500 voci con evidenziazione della sezione corrente),
 **Annotazioni** (segni, forme e foglietti raggruppati per pagina con salto
@@ -84,6 +89,15 @@ Forme (`R`, `O`, `A`), Foglietto nota (`N`) e Copertura (`C`), con annulla/ripet
 per singolo foglio. Sotto la punta della Penna e dell'Evidenziatore un piccolo
 segno mostra il colore che hanno in quel momento, come starà sulla carta (di
 notte il nero di serie schiarisce).
+
+La Selezione prende un segno con un clic e lo sposta, senza farlo uscire dalla
+pagina; il Lazo prende tutti quelli che il giro racchiude e apre accanto a loro
+una barretta per ricolorarli, trasformare un tratto nella forma che somiglia,
+rivedere come sono stati scritti e toglierli. `Esc` lascia i segni presi,
+`Canc` li toglie; ogni gesto è un passo d'annulla. La Gomma toglie i segni
+interi: di una forma vuota conta il bordo, non l'interno. `Maiusc` tiene la
+penna dritta e le forme regolari, e la penna tenuta ferma alla fine di un
+tratto lo cambia nella forma che somiglia. Un dito sposta sempre la pagina.
 
 In fondo alla finestrella della Penna e dell'Evidenziatore stanno le **penne
 salvate**: un campione per ognuna (la sua figura, il colore e lo spessore) e

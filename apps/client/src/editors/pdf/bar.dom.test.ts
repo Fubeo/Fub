@@ -43,7 +43,7 @@ describe("editors/pdf/bar", () => {
     expect(parsePageInput("3", 0)).toBeNull();
   });
 
-  it("gestisce Enter, Escape, blur, guardia del fuoco e moto ridotto", () => {
+  it("gestisce Enter, Escape, blur, guardia del fuoco e moto ridotto", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const view = mountPdfView(host, {
@@ -64,8 +64,11 @@ describe("editors/pdf/bar", () => {
     pgIn.focus();
     pgIn.value = "2";
     pgIn.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    expect(view.state.cur).toBe(1);
     expect(scrollToSpy).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "smooth" }));
+    // Lo scorrimento morbido non è un salto: la pagina corrente la dice lui, quando arriva.
+    await vi.waitFor(() => expect(view.state.els.scroll.scrollTop).toBeGreaterThan(0));
+    view.state.els.scroll.dispatchEvent(new Event("scroll"));
+    expect(view.state.cur).toBe(1);
 
     // Moto ridotto -> mai smooth
     setMotionPreference("reduced");
