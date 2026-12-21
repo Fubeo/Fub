@@ -166,8 +166,29 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
   const placeThumb = (glide: boolean) => {
     const btn = tabOf(activeId);
     glider.to(btn, { instant: !glide });
+    showActive();
+  };
+
+  /// La linguetta scelta si porta in vista dentro la fila che scorre.
+  const showActive = () => {
+    const btn = tabOf(activeId);
     if (btn && typeof btn.scrollIntoView === "function") btn.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
+
+  // La finestra che si stringe, o le somme che compaiono, tolgono posto alle
+  // linguette: quella scelta resta in vista. Chi le scorre non cambia la
+  // misura della fila, e nessuno gliele sposta.
+  if (typeof ResizeObserver !== "undefined") {
+    let shownWidth = -1;
+    const observer = new ResizeObserver(() => {
+      const width = tabsEl.clientWidth;
+      if (width === shownWidth) return;
+      shownWidth = width;
+      if (editingId === null) showActive();
+    });
+    observer.observe(tabsEl);
+    life.add(() => observer.disconnect());
+  }
 
   const paintDot = (dot: HTMLElement, color: string | null) => {
     if (color) {

@@ -137,6 +137,24 @@ Sotto la griglia sta il piede del foglio (`editors/grid/piede.ts`): le
 linguette colorate con l'ombra che scivola, «+» per un foglio nuovo, la
 rinomina sul posto e le somme della selezione.
 
+## Stretto
+
+Il foglio si stringe con il riquadro che lo contiene, non con la finestra: le
+soglie sono del kit (`OF_TIGHT` e `OF_SLIM` in `kit/office-bar/bar.ts`) e si
+misurano sul vassoio. Le voci che non ci stanno vanno in «⋯» («Altri
+comandi»), dalla priorità più bassa.
+
+| Largo meno di | Che cosa cambia | Dove si ritrova |
+|---|---|---|
+| 520 px | Il vassoio mostra solo la linguetta della sezione scelta | Un clic su quella linguetta apre il menu delle sezioni |
+| 520 px | Il piede lascia solo l'ultima somma | Le altre tornano allargando il riquadro |
+| 380 px | La linguetta perde la scritta e il vassoio Annulla e Ripeti | «Comandi», Ctrl Z e Ctrl Y |
+
+Nel piede le linguette scorrono e «+» resta al suo posto; quella scelta torna
+in vista quando la fila cambia misura (`piede.ts`). Il test «a 360 px ogni
+voce di ogni sezione si raggiunge» di `vassoio/vassoio.test.ts` controlla che
+stringendo non sparisca nessun comando.
+
 ## Dove si trova
 
 - `apps/client/src/editors/grid/vassoio/` (`vassoio.ts`, `sezioni.ts`,
