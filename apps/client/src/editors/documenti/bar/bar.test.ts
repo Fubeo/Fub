@@ -480,8 +480,8 @@ describe("il menu del tasto destro (T27)", () => {
     const t = setup();
     await loaded(t);
     const styles = await item(t.handle.offers.menu(null)!.edit, "documenti.style").load!();
-    expect(styles.map((entry) => (typeof entry === "string" ? entry : entry.label))).toEqual([styleLabel("heading 1")]);
-    (styles[0] as SurfaceMenuItem).run?.();
+    expect(styles.map((entry) => (typeof entry === "string" ? entry : entry.label))).toEqual([styleLabel("Normal"), styleLabel("heading 1")]);
+    (styles[1] as SurfaceMenuItem).run?.();
     expect(t.sent.slice(-1)[0]).toEqual({ command: "para.style", params: { style: "Heading1" } });
   });
 
