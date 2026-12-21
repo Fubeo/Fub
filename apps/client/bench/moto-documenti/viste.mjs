@@ -21,6 +21,16 @@ export const CHOREOGRAPHIES = [
     arrived: shown("scrittura"),
     undo: docMode("document"),
     returned: shown("pagina"),
+    // In Scrittura il motore impagina la colonna sul riquadro (la vista Web):
+    // il palco cambia misure di colpo a ogni cambio fra la carta impaginata e
+    // la colonna, all'andata come al ritorno, come nel prototipo, dove `dxLay`
+    // rifà `d.sw` sulla finestra (PLAN-ui/src/docx-view.js, riga 40).
+    prototypeJumps: [
+      {
+        target: /div\.dx-scroll(?::nth-child\(\d+\))? > div\.dx-stage(?::nth-child\(\d+\))?$/,
+        motivo: "fra Pagina e Scrittura il palco prende le misure della colonna che il motore reimpagina, come `d.sw` del prototipo (docx-view.js, riga 40)",
+      },
+    ],
   },
 ];
 /// I file dell'area che muovono qualcosa senza una coreografia, con la ragione.

@@ -64,12 +64,7 @@ export const SCENE = [
       const y = paper.y + (paper.width * 43) / 595;
       await page.mouse.dblclick(x, y);
       await page.waitForSelector('.pane.focus .dx-hf[data-k="hdr"][data-on]');
-      // La mini-barra sulla parola scelta: col doppio clic che entra
-      // nell'intestazione nasce solo a volte (la scelta passa per un cursore
-      // chiuso, che la spegne: è in docs/TODO.md), con un secondo doppio clic
-      // nell'intestazione già aperta nasce sempre, come nel testo.
-      await page.waitForTimeout(600);
-      await page.mouse.dblclick(x, y);
+      // La mini-barra sulla parola scelta dallo stesso doppio clic.
       await page.waitForSelector(".pane.focus .of-mini");
       await page.waitForTimeout(400);
     },

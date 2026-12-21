@@ -70,6 +70,7 @@ export const DOCX: PartAnatomy = {
         "click",
         "vuoto",
         "tog",
+        "of-form",
         "dx-side-top",
         "dx-side-all",
         "dx-seg",

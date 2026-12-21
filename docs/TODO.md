@@ -2,15 +2,13 @@
 
 ## In coda
 
-- Il filtro dei temi rifiuta un calc valido con un meno davanti a una parentesi (calc(4px - (36 - var(--mr)))): legge «-» come il nome di una funzione
-
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
-- Scrittura, la colonna sulla larghezza del riquadro: il ponte del motore (`crates/fub-docx-wasm/src/commands.rs`) non espone la vista Web, così la carta si stringe col riquadro invece di rifare le righe; esporla e usarla in `views/zoom.ts`
-- T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; in Inserisci Immagine, Disegno e Collegamento; la testata, il piè di pagina e il numero di pagina in Layout; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
+- T27 · Il vassoio del documento, i comandi e il menu: restano la sezione Disegna; in Inserisci Immagine, Disegno e Collegamento, e «Modifica l'equazione» in Oggetto; le scene e la mappa di conformità di ciò che manca
+- Il vassoio Home del documento non decide sempre allo stesso modo che cosa va in «Altri comandi»: nelle foto del banco della PR del nome di chi firma (corsa 50729297901) l'elenco numerato è uscito e Trova è entrato rispetto alla baseline, senza un cambio di larghezze; `fit` di `kit/office-bar/bar.ts` misura `zoneEl.clientWidth` forse prima che il pannello di destra o i caratteri siano a posto
+
 
 - Il modulo vecchio dell'equazione (`editors/documenti/forms/equation-form.ts`) non lo usa più nessuno: quello vero sta in `bar/insert.ts`; toglierlo con la sua prova in `forms.test.ts`
-- La mini-barra col doppio clic che entra nell'intestazione nasce solo a volte: la scelta della parola passa per un cursore chiuso, e `place` di `bar/mini.ts` a cursore chiuso spegne la voglia della barra (`wanted`) prima che la parola arrivi. La scena `documenti-testa` del banco la chiede con un secondo doppio clic
 - T30 · L'inchiostro nel documento
 - T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
 - T33 · Togliere ProseMirror e l'editor vecchio
@@ -40,7 +38,6 @@
 - T25 · L'astuccio per tutti
 - T27 · La cartella comune `vendor/craft-libs`
 - T28 · Un solo `hayro` nell'esportazione dei PDF
-- T31 · Censimento anticipato delle licenze dei motori Craft
 - T33 · La copia di PdfCraft, con le parti spente
 - T34 · Il modulo WebAssembly del worker (`fub-pdf-wasm`)
 - T35 · Il client del worker PdfCraft: ritiro, notte, riavvio

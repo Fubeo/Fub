@@ -14,7 +14,9 @@ import { docEditorActions, runDocKey, type DocActionDeps } from "./commands";
 import { mountTextMenu } from "./context-menu";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
-import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry } from "./spec";
+import type { Band } from "./running-form";
+import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry, type SendExtra } from "./spec";
+import type { StyleSave } from "./style-form";
 import { barText } from "./strings";
 
 /** Il posto del vassoio nel giro di F6: prima del documento. */
@@ -42,8 +44,8 @@ export function mount(ctx: DxPartContext): Disposer {
   };
   const back = (): void => ctx.layers.ime.focus({ preventScroll: true });
 
-  const send = (command: string, params?: Params): void => {
-    void ctx.doc.cmd(command, params).then(
+  const send = (command: string, params?: Params, extra?: SendExtra): void => {
+    void ctx.doc.cmd(command, params, extra).then(
       () => source.refresh(),
       (error: unknown) => {
         if (!alive()) return;
@@ -72,6 +74,58 @@ export function mount(ctx: DxPartContext): Disposer {
     });
   };
   const comment = (): void => ctx.bus.emit("comment:new");
+  /** Come il doppio clic sul margine (`states/header-footer.ts`), sulla pagina del cursore. */
+  const editBand = async (which: Band): Promise<void> => {
+    if (!editable() || ctx.state.get().mode !== "pagina") return;
+    const page = (await ctx.doc.caret()).caret?.page ?? 0;
+    if (!alive()) return;
+    await ctx.doc.cmd(which === "head" ? "insert.editHeader" : "insert.editFooter", { page }, { page });
+    if (alive()) ctx.state.set({ hf: true });
+  };
+
+  // Il modulo di uno stile: un passo solo di Annulla anche per «nuovo»
+  // (`styles.create` lo crea e lo dà al testo scelto, `styles.modify` gli
+  // mette l'aspetto unito a quel passo).
+  const saveStyle = (v: StyleSave): void => {
+    const look = {
+      chr: { font: v.font, size: v.size, bold: v.bold, italic: v.italic, caps: v.caps, color: v.color || "auto" },
+      para: { spaceBefore: v.spaceBefore, spaceAfter: v.spaceAfter, lineSpacing: { rule: "multiple", value: v.lineSpacing } },
+    };
+    let created = false;
+    const run = async (): Promise<string> => {
+      if (v.id !== null) {
+        await ctx.doc.cmd("styles.modify", { style: v.id, ...look, next: v.next ?? v.id, ...(v.name !== null ? { name: v.name } : {}) });
+        return v.name ?? "";
+      }
+      const name = v.name ?? barText("stl.defaultName");
+      const { result } = await ctx.doc.cmd("styles.create", { name });
+      const id = (result as { id?: unknown } | null)?.id;
+      if (typeof id !== "string") throw new Error("styles.create senza id");
+      created = true;
+      await ctx.doc.cmd("styles.modify", { style: id, ...look, next: v.next ?? id }, { join: true });
+      return name;
+    };
+    void run().then(
+      (name) => {
+        source.refresh();
+        if (!alive()) return;
+        back();
+        notify(barText(v.id !== null ? "stl.changed" : "stl.created", { name: name || v.shown }), "info", {
+          label: barText("stl.undo"),
+          hint: barText("stl.undoHint"),
+          run: () => undo(-1),
+        });
+      },
+      (error: unknown) => {
+        if (!alive()) return;
+        console.warn("documenti: lo stile non si è salvato", error);
+        // Creato ma senza l'aspetto: si toglie, così il documento resta com'era.
+        if (created) undo(-1);
+        notify(barText("stl.failed"), "guasto");
+        source.refresh();
+      },
+    );
+  };
 
   const deps: BarDeps = {
     read: () => source.read(),
@@ -81,10 +135,30 @@ export function mount(ctx: DxPartContext): Disposer {
       const { result } = await ctx.doc.cmd("styles.list");
       return Array.isArray(result) ? result.filter(isStyle) : [];
     },
+    saveStyle,
     track: (on, from) => ctx.bus.emit("track:set", { on, from }),
     comment,
     find: () => ctx.bus.emit("find:open", { replace: false }),
+    paged: () => ctx.state.get().mode === "pagina",
+    editBand(which) {
+      editBand(which).then(
+        () => source.refresh(),
+        (error: unknown) => {
+          if (!alive()) return;
+          console.warn("documenti: l'intestazione non si apre dal vassoio", error);
+          notify(barText("failed"), "guasto");
+        },
+      );
+    },
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),
+    object(action) {
+      if (action === "alt") ctx.bus.emit("object:alt");
+      else if (action === "remove") ctx.bus.emit("object:remove");
+      else {
+        const id = ctx.state.get().selectedObject;
+        if (id) ctx.bus.emit("drawing:open", { id });
+      }
+    },
     back,
     alive,
     run,

@@ -74,7 +74,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
     fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
     fub_hit: answer("fub_hit", { pos: null }),
     fub_caret: answer("fub_caret", { caret: null, rects: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
-    fub_state: answer("fub_state", { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal" }, changes: 2, change: true, selection: false, selected: null, blank: true, disabled: [], revision: "1" }),
+    fub_state: answer("fub_state", STATE),
     fub_proof_text: answer("fub_proof_text", {
       paras: [{ path: [0], text: "Perché Fubb", lang: "it-IT", list: false, skip: [[0, 6]] }],
       revision: "1",
@@ -98,6 +98,8 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
   };
   return { bridge, live };
 }
+
+const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, disabled: [], revision: "1" };
 
 let nextId = 1;
 const call = (request: DocWorkerRequest) => ({ kind: "call" as const, id: nextId++, request });
@@ -221,12 +223,22 @@ describe("il cuore del worker", () => {
       // Il sostituto è una lista: il motore dà anche le famiglie di ripiego.
       [{ type: "fontsNeeded", docId: 1 }, { fub_fonts_needed: () => ({ fonts: [{ font: "Calibri", shown_as: "Carlito", metric_compatible: true }] }) }],
       [{ type: "relayout", docId: 1 }, { fub_relayout: () => ({ pages: 1, dirty: [], revision: 2 }) }],
+      // Un numero di pagina che il vassoio non sa dire, e un piè senza il suo testo.
+      [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, page: { ...STATE.page, number: "pari" } }) }],
+      [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, page: { ...STATE.page, footer: {} } }) }],
     ];
     for (const [request, answers] of cases) {
       const { bridge } = fakeBridge(answers);
       const core = createDocWorkerCore({ instantiate: async () => bridge });
       expect(failed((await core(call(request))).reply).code, request.type).toBe("invalid_reply");
     }
+  });
+
+  it("lo stato della pagina porta intestazione, piè, numero e sezioni", async () => {
+    const { bridge } = fakeBridge();
+    const core = createDocWorkerCore({ instantiate: async () => bridge });
+    const reply = (await core(call({ type: "state", docId: 1, selection: null, ids: [] }))).reply;
+    expect(reply).toMatchObject({ ok: true, result: { type: "state", state: { page: STATE.page } } });
   });
 
   it("dopo una trappola ogni chiamata risponde trap senza toccare il modulo", async () => {

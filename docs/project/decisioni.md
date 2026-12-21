@@ -48,6 +48,16 @@ piano nel suo `DECISIONS.md`.
   caratteri di WordCraft nell'host, che riconoscono nomi come «Calibri Light»
   e il testo delle immagini EMF e WMF. Il tetto poi torna a poter solo
   scendere. Dal 2026-12-17.
+- **Licenze dei motori Craft:** entrano le licenze permissive che chiedono
+  solo un avviso (BSD-3-Clause dei caratteri Foxit e delle CMap di Adobe,
+  OFL-1.1 dei caratteri, IJG, Unicode-3.0), con l'avviso in
+  `THIRD_PARTY_NOTICES.md` e il file di licenza accanto al carattere. Il
+  codice C entra solo dopo aver cercato un'alternativa in Rust e col sì del
+  manutentore, caso per caso. Copyleft (GPL, CC-BY-SA), licenze non libere e
+  dati senza licenza restano fuori: la parte che li porta si spegne o si
+  sostituisce. Censimento in
+  [`licenze-motori-craft-2026-11.md`](../misure/licenze-motori-craft-2026-11.md).
+  Dal 2026-12-21.
 - **Meno controlli sulle PR, tutti su `main`:** una PR che non cambia codice
   nativo salta i test Rust che non leggono i suoi file, Windows, le varianti,
   LibreOffice e la WebView vera; un difetto di quelli si vede dopo l'unione. Su

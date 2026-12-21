@@ -17,6 +17,7 @@ export const INITIAL: DxStateValue = {
   zoomShown: 1,
   ink: "light",
   selectedObject: null,
+  chosen: null,
 };
 
 export interface ViewsFixture extends PartContextHandle {

@@ -27,7 +27,7 @@ import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceClipboardOp, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocCommandState, DocDrawing, DocFound, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
+import type { DocCommandState, DocDrawing, DocFound, DocObjectKind, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection, DocWrap } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -43,6 +43,8 @@ export interface DxCommandExtra {
   readonly join?: boolean;
   /** La pagina dell'intestazione o del piè di pagina su cui si agisce; senza, l'ultima (`hf`). */
   readonly page?: number;
+  /** Dopo il comando la selezione del riquadro resta quella di prima: il vassoio cambia l'intestazione senza portarci il cursore. */
+  readonly stay?: boolean;
 }
 
 /** La sessione del motore vista da un riquadro. */
@@ -171,6 +173,18 @@ export interface DxStateValue {
   /** L'inchiostro della carta: chiaro sulla carta bianca, scuro sulla carta adattata di notte. */
   readonly ink: "light" | "dark";
   readonly selectedObject: string | null;
+  /** Che cosa è l'oggetto scelto (il primo, se sono più d'uno): la sezione «Oggetto» del vassoio ne prende le voci. */
+  readonly chosen: DxChosen | null;
+}
+
+/** L'oggetto scelto come lo legge il vassoio; lo scrive la parte `objects`. */
+export interface DxChosen {
+  readonly kind: DocObjectKind;
+  readonly wrap: DocWrap;
+  /** Un disegno di Fub: si modifica accanto. */
+  readonly drawing: boolean;
+  /** Quanti oggetti sono scelti. */
+  readonly count: number;
 }
 
 export interface DxState {
@@ -222,6 +236,10 @@ export interface DxBusEvents {
   readonly "find:open": { readonly replace: boolean };
   /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
   readonly "zoom:open": { readonly anchor: HTMLElement };
+  /** Il testo alternativo dell'oggetto scelto, nel modulo della parte `objects`. */
+  readonly "object:alt": undefined;
+  /** Toglie gli oggetti scelti (la parte `objects`, come Canc). */
+  readonly "object:remove": undefined;
   /** Un gesto degli appunti scelto nel menu del tasto destro (`bar/context-menu.ts`): lo fa `input/clipboard.ts`. */
   readonly "clipboard:run": { readonly op: SurfaceClipboardOp };
   readonly "ink:replay": undefined;
@@ -239,6 +257,8 @@ export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
   "save-copy",
   "find:open",
   "zoom:open",
+  "object:alt",
+  "object:remove",
   "clipboard:run",
   "ink:replay",
   "ink:shapes",

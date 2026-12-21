@@ -10,13 +10,14 @@
 // il paragrafo del cursore, annulla e ripeti, «Registra», e gli id che il
 // motore adesso non farebbe partire.
 //
-// Le sezioni che qui mancano (Disegna, Oggetto), le voci di Inserisci che
+// La sezione che qui manca (Disegna), le voci di Inserisci che
 // vogliono un riquadro (tabella, immagine, disegno, forme, casella, equazione,
-// link), la testata e il piè di pagina di Layout arrivano
-// con le loro parti: la riga del vassoio in `docs/TODO.md`.
-import type { DocCommandState } from "../engine/protocol";
+// link) arrivano con le loro parti: la riga del vassoio in `docs/TODO.md`.
+import type { DxChosen } from "../context";
+import type { DocCommandState, DocPageState, DocWrap } from "../engine/protocol";
 import {
   OF_INK,
+  OF_MARK,
   officeColors,
   officeList,
   type OfficeBarSpec,
@@ -28,7 +29,9 @@ import {
 import { readBinding } from "../../../ui/commands";
 import type { Lifetime } from "../../../ui/lifetime";
 import { insertObjectItems } from "./insert";
+import { openBandForm, type Band } from "./running-form";
 import { barText as t, type BarKey } from "./strings";
+import { openStyleMenu, type StyleSave } from "./style-form";
 
 /** Ciò che le voci leggono: il motore, il file e i due colori ricordati. */
 export interface BarState {
@@ -42,6 +45,8 @@ export interface BarState {
   readonly lastInk: string;
   /** L'ultimo evidenziatore dato, col nome del motore (`yellow`…). */
   readonly lastHl: string;
+  /** L'oggetto scelto, per la sezione «Oggetto»; `null` se si scrive. */
+  readonly chosen: DxChosen | null;
 }
 
 /** Uno stile di `styles.list`, come lo dà il motore. */
@@ -50,26 +55,57 @@ export interface DocStyleEntry {
   readonly name: string;
   readonly kind: string;
   readonly quick?: boolean;
+  /** Lo stile del paragrafo dopo (`w:next`). */
+  readonly next?: string | null;
+  /** L'aspetto risolto lungo la catena «basato su», per la galleria e il modulo; manca negli stili di tabella e di elenco. */
+  readonly look?: DocStyleLook;
+}
+
+/** L'aspetto di uno stile come lo dà `styles.list` (`crates/fub-docx-wasm/src/styles.rs`). */
+export interface DocStyleLook {
+  readonly font: string;
+  readonly size: number;
+  readonly bold: boolean;
+  readonly italic: boolean;
+  readonly caps: boolean;
+  /** `RRGGBB`, `null` per automatico. */
+  readonly color: string | null;
+  readonly spaceBefore?: number;
+  readonly spaceAfter?: number;
+  /** Il multiplo dell'interlinea; `null` quando è fissa o minima. */
+  readonly lineSpacing?: number | null;
 }
 
 /** Ciò che le voci chiedono a chi monta il vassoio. */
 export interface BarDeps {
   /** Lo stato di adesso, senza i colori ricordati (li tiene lo spec). */
   read(): Omit<BarState, "lastInk" | "lastHl">;
-  /** Dà un comando del motore alla selezione del riquadro; poi lo stato si rilegge. */
-  send(command: string, params?: Readonly<Record<string, unknown>>): void;
+  /**
+   * Dà un comando del motore alla selezione del riquadro; poi lo stato si
+   * rilegge. `stay` tiene la selezione dov'era (l'intestazione cambiata dal
+   * vassoio), `join` mette il comando nel passo di Annulla di prima.
+   */
+  send(command: string, params?: Readonly<Record<string, unknown>>, extra?: SendExtra): void;
   undo(step: -1 | 1): void;
   /** Gli stili del documento (`styles.list`), letti quando si apre il menu. */
   styles(): Promise<readonly DocStyleEntry[]>;
   /** Accende (`true`) o spegne «Registra modifiche»: chi firma lo chiede il pannello delle revisioni, in un modulo sotto `from`. */
   track(on: boolean, from?: HTMLElement): void;
+  /** Il modulo di uno stile ha salvato: chi monta dà i comandi `styles.*` e l'avviso con «Annulla». */
+  saveStyle(save: StyleSave): void;
   comment(): void;
   /** La riga «Trova». */
   find(): void;
+  /** Si scrive sulla pagina: il modo Pagina, l'unico che mostra intestazione e piè. */
+  paged(): boolean;
+  /** Porta il cursore a scrivere nell'intestazione (o nel piè) della pagina del cursore. */
+  editBand(which: Band): void;
   /** Il riquadro dello zoom, sotto il pulsante. */
   zoom(anchor: HTMLElement): void;
   /** Il fuoco torna al documento quando un riquadro si chiude. */
   back(): void;
+  /** Un comando della sezione «Oggetto» che fa la parte `objects`: il testo alternativo, il disegno accanto, togliere. */
+  object(action: "alt" | "drawing" | "remove"): void;
   /** Il vassoio è ancora vivo (un menu letto tardi non si apre su un vassoio smontato). */
   alive(): boolean;
   /** Come `send`, ma dice se il comando è riuscito; `join` lo mette nel passo di annullamento di prima (il modulo dell'equazione). */
@@ -79,6 +115,12 @@ export interface BarDeps {
 }
 
 type Params = Readonly<Record<string, unknown>>;
+
+/** Ciò che un comando del vassoio può portare oltre ai parametri. */
+export interface SendExtra {
+  readonly stay?: boolean;
+  readonly join?: boolean;
+}
 type Spec = OfficeControlSpec<BarState>;
 type Item = OfficeItemSpec<BarState>;
 
@@ -166,6 +208,9 @@ export const BAR_COMMANDS: readonly string[] = [
   "insert.pageBreak",
   "references.toc",
   "insert.pageField",
+  "insert.header",
+  "insert.footer",
+  "insert.pageNumber",
   "layout.margins",
   "layout.orientation",
   "layout.size",
@@ -183,6 +228,22 @@ export const BAR_COMMANDS: readonly string[] = [
   "table.deleteRow",
   "table.deleteColumn",
   "table.deleteTable",
+  "arrange.wrap",
+  "shape.fill",
+  "shape.outline",
+  "object.altText",
+];
+
+/**
+ * Come il testo gira intorno all'oggetto, nell'ordine della cornice
+ * (`DX_WRAPS` di `docx-cmd.js`), col nome del motore (`arrange.wrap`).
+ */
+export const DX_WRAPS: readonly (readonly [engine: DocWrap, id: string, name: BarKey, icon: string])[] = [
+  ["inline", "inline", "wrap.inline", "wrap-inline"],
+  ["square", "square", "wrap.square", "wrap-square"],
+  ["topAndBottom", "topbot", "wrap.topbot", "wrap-topbot"],
+  ["inFrontOfText", "front", "wrap.front", "wrap-front"],
+  ["behindText", "behind", "wrap.behind", "wrap-behind"],
 ];
 
 /** Il nome di uno stile come lo legge chi usa Fub: quelli di Word nella lingua della shell. */
@@ -244,7 +305,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
   /** Spenta dal motore: il perché generico, la voce non sa dire di più. */
   const engineOff = (s: BarState, command: string): string | false =>
     s.cmd?.disabled.includes(command) === true && t("off.engine");
-  const send = (command: string, params?: Params): void => deps.send(command, params);
+  const send = (command: string, params?: Params, extra?: SendExtra): void => deps.send(command, params, extra);
 
   const toggle = (id: string, name: BarKey, chord: string, command: string, key: string, glyph: { glyph?: string; gcls?: string; icon?: string }, pri: number): Spec => ({
     id,
@@ -268,14 +329,30 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
   });
 
   const openStyles = (anchor: HTMLElement): void => {
-    const style = fmt(state())["style"];
-    const current = typeof style === "string" ? style : null;
+    const s = state();
+    const f = fmt(s);
+    const style = f["style"];
+    const str = (k: string): string | undefined => (typeof f[k] === "string" ? (f[k] as string) : undefined);
+    const num = (k: string): number | undefined => (typeof f[k] === "number" ? (f[k] as number) : undefined);
+    const bool = (k: string): boolean | undefined => (typeof f[k] === "boolean" ? (f[k] as boolean) : undefined);
+    const color = str("color");
     void deps.styles().then((styles) => {
       if (!deps.alive() || !anchor.isConnected) return;
-      const items = styles
-        .filter((st) => st.kind === "paragraph" && st.quick === true)
-        .map((st) => ({ t: styleLabel(st.name), check: st.id === current, run: () => send("para.style", { style: st.id }) }));
-      list(anchor, items, { label: t("styles"), w: 260 });
+      openStyleMenu(anchor, {
+        styles,
+        current: typeof style === "string" ? style : null,
+        under: {
+          font: str("font"),
+          size: num("size"),
+          bold: bool("bold"),
+          italic: bool("italic"),
+          color: color === undefined ? undefined : color === "auto" ? "" : color,
+        },
+        editable: engineOff(s, "para.style") === false,
+        apply: (id) => send("para.style", { style: id }),
+        save: (v) => deps.saveStyle(v),
+        back,
+      });
     });
   };
 
@@ -450,6 +527,32 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       if (!checked) send(command, params);
     },
   });
+  /** «Intestazione» e «Piè di pagina»: accese se ci sono, il modulo per il testo (`dxRunning`). */
+  const band = (which: Band, pri: number): Item => {
+    const [set, remove] = which === "head" ? ["insert.header", "insert.removeHeader"] : ["insert.footer", "insert.removeFooter"];
+    return {
+      id: which,
+      name: t(which),
+      text: t(which),
+      icon: which === "head" ? "page-head" : "page-foot",
+      pri,
+      on: (s) => (which === "head" ? s.cmd?.page.header : s.cmd?.page.footer) != null,
+      off: (s) => engineOff(s, set),
+      open: (anchor) => {
+        const page = state().cmd?.page;
+        openBandForm(anchor, {
+          which,
+          band: (which === "head" ? page?.header : page?.footer) ?? null,
+          sections: page?.sections ?? 1,
+          paged: deps.paged(),
+          toggle: (on, text) => (on ? send(set, { text }, { stay: true }) : send(remove, undefined, { stay: true })),
+          write: (text, join) => send(set, { text }, { stay: true, join }),
+          page: () => deps.editBand(which),
+          back,
+        });
+      },
+    };
+  };
   const layout: Item[] = [
     {
       id: "marg",
@@ -480,6 +583,37 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       pri: 6,
       off: (s) => engineOff(s, "layout.size"),
       menu: (s) => DX_PAPER.map(([engine, name, note]) => choice(t(name), t(note), s.cmd?.page.paper === engine, "layout.size", { name: engine })),
+    },
+    "|",
+    band("head", 5),
+    band("foot", 4),
+    {
+      id: "pnum",
+      name: t("pnum"),
+      text: t("pnum.text"),
+      icon: "page-num",
+      pri: 3,
+      off: (s) => engineOff(s, "insert.pageNumber"),
+      menu: (s) => {
+        // Le parole di «Pagina 1 di 2» nella lingua di Fub: il motore riconosce
+        // il numero che ha messo con queste, e lo cambia invece di aggiungerne un altro.
+        const words = [t("pnum.before"), t("pnum.between")];
+        const now = s.cmd?.page.number;
+        const pick = (key: BarKey, id: DocPageState["number"], params: Params) => ({
+          label: t(key),
+          choice: "radio" as const,
+          checked: now === id,
+          run: () => {
+            if (now !== id) send("insert.pageNumber", { ...params, words }, { stay: true });
+          },
+        });
+        return [
+          pick("pnum.none", "none", { remove: true }),
+          pick("pnum.center", "center", { align: "center" }),
+          pick("pnum.right", "right", { align: "right" }),
+          pick("pnum.of", "of", { format: "x of y" }),
+        ];
+      },
     },
   ];
 
@@ -573,6 +707,55 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     },
   ];
 
+  // «Oggetto» (`dxBarSpec`, la linguetta `obj`): una per tutti gli oggetti, coi
+  // comandi del tipo scelto (`when`). «Modifica l'equazione» arriva col modulo
+  // dell'equazione, insieme a Inserisci › Equazione.
+  const kind = (s: BarState): string => s.chosen?.kind ?? "";
+  const tinted = (s: BarState): boolean => kind(s) === "shape" || kind(s) === "text";
+  const engineHex = (c: string): string | null => (c ? c.replace(/^#/, "").toUpperCase() : null);
+  const object: Item[] = [
+    ...DX_WRAPS.map(
+      ([engine, id, name, icon]): Item => ({
+        id: `ow-${id}`,
+        name: t(name),
+        text: t(`${name}.text` as BarKey),
+        icon,
+        pri: engine === "inline" || engine === "square" ? 8 : 6,
+        when: (s) => kind(s) !== "equation",
+        on: (s) => s.chosen?.wrap === engine,
+        off: (s) => engineOff(s, "arrange.wrap"),
+        run: () => {
+          if (state().chosen?.wrap !== engine) send("arrange.wrap", { wrap: engine });
+        },
+      }),
+    ),
+    "|",
+    {
+      id: "o-fill",
+      name: t("o.fill"),
+      text: t("o.fill"),
+      icon: "bucket",
+      pri: 5,
+      when: tinted,
+      off: (s) => engineOff(s, "shape.fill"),
+      open: (b) => officeColors(b, { back, label: t("o.fill"), colors: OF_MARK, none: t("o.fill.none"), pick: (c) => send("shape.fill", { color: engineHex(c) }) }),
+    },
+    {
+      id: "o-line",
+      name: t("o.line"),
+      text: t("o.line"),
+      icon: "pencil",
+      pri: 5,
+      when: tinted,
+      off: (s) => engineOff(s, "shape.outline"),
+      open: (b) => officeColors(b, { back, label: t("o.line.label"), colors: OF_INK, none: t("o.line.none"), pick: (c) => send("shape.outline", { color: engineHex(c) }) }),
+    },
+    { id: "o-ed", name: t("o.drawing"), text: t("o.edit"), icon: "pencil", pri: 7, when: (s) => s.chosen?.drawing === true, run: () => deps.object("drawing") },
+    { id: "o-alt", name: t("o.alt"), text: t("o.alt"), icon: "text", pri: 4, when: (s) => kind(s) !== "equation", off: (s) => engineOff(s, "object.altText"), run: () => deps.object("alt") },
+    "|",
+    { id: "o-x", name: t("o.remove"), icon: "trash", pri: 4, run: () => deps.object("remove") },
+  ];
+
   const state = (): BarState => ({ ...deps.read(), lastInk: memo.ink, lastHl: memo.hl });
   const sections = [
     { id: "home", name: t("sec.home"), icon: "o-home", items: home },
@@ -580,6 +763,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     { id: "layout", name: t("sec.layout"), icon: "o-layout", items: layout },
     { id: "review", name: t("sec.review"), icon: "o-review", items: review },
     { id: "table", name: t("sec.table"), icon: "table", ctx: true, when: (s: BarState) => !s.broken && s.cmd?.table === true, items: table },
+    { id: "obj", name: t("sec.obj"), icon: "image", ctx: true, when: (s: BarState) => !s.broken && s.chosen !== null, items: object },
   ];
   const left: Item[] = [
     { id: "undo", name: t("undo"), key: readBinding("Mod-z"), icon: "undo", off: (s) => s.cmd?.undo !== true && t("off.undo"), run: () => deps.undo(-1) },
