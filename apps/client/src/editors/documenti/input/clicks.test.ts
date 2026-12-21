@@ -2,12 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DxPartContext } from "../context";
 import type { DocPos, DocSelection } from "../engine/protocol";
+import type { DocLinkPort } from "../ports";
 import { mountClicks } from "./clicks";
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });
 
 /** La carta finta: la lettera sotto il puntatore è la sua `x`; i fotogrammi partono a mano. */
-function setup() {
+function setup(links?: DocLinkPort, link: { url: string; from: number; to: number } | null = null) {
   const stage = document.createElement("div");
   const scroller = document.createElement("div");
   const ime = document.createElement("textarea");
@@ -18,20 +19,25 @@ function setup() {
   const ctx = {
     layers: { stage, ime },
     pane: { scroller, view: () => ({ u: 1, tops: [0], widths: [600], heights: [800] }), selection: () => selection },
-    state: { get: () => ({ tool: null }) },
+    state: { get: () => ({ tool: null, hf: false }) },
+    file: { id: () => "Documenti/Lettera.docx" },
     pointer: { claim: (_: number, take: typeof down) => ((down = take), () => {}) },
     doc: {
+      state: async (_ids: string[], sel: DocSelection) => ({
+        link: link && sel.focus.off >= link.from && sel.focus.off <= link.to ? { url: link.url, start: at(link.from), end: at(link.to) } : null,
+      }),
+      caret: async (sel: DocSelection) => ({ rects: [{ page: 0, x: sel.anchor.off, y: 0, w: sel.focus.off - sel.anchor.off, h: 20 }] }),
       hit: async (_page: number, x: number) => (await gate, at(x)),
       cmd: async (_command: string, p: { pos: DocPos; extend?: boolean }) => {
         selection = { anchor: p.extend ? selection.anchor : p.pos, focus: p.pos };
       },
     },
   } as unknown as DxPartContext;
-  const stop = mountClicks(ctx);
-  const event = (type: string, x: number) => new PointerEvent(type, { clientX: x, clientY: 10, button: 0, pointerType: "mouse", pointerId: 1 });
+  const stop = mountClicks(ctx, links);
+  const event = (type: string, x: number, mods: PointerEventInit = {}) => new PointerEvent(type, { ...mods, clientX: x, clientY: mods.clientY ?? 10, button: 0, pointerType: "mouse", pointerId: 1 });
   return {
     stop,
-    down: (x: number) => void down(event("pointerdown", x)),
+    down: (x: number, mods?: PointerEventInit) => void down(event("pointerdown", x, mods)),
     fire: (type: string, x: number) => void stage.dispatchEvent(event(type, x)),
     range: () => [selection.anchor.off, selection.focus.off],
     hold: () => {
@@ -90,5 +96,47 @@ describe("la scelta col puntatore", () => {
     t.fire("pointercancel", 300);
     await settle();
     expect(t.range()).toEqual([200, 200]);
+  });
+});
+
+describe("Ctrl e un clic su un link", () => {
+  const port = () => ({ openNote: vi.fn(async () => false), openWeb: vi.fn() });
+
+  it("apre una nota accanto o una pagina web, e il cursore resta dov'è", async () => {
+    const links = port();
+    const t = setup(links, { url: "[[Mostra#Date]]", from: 20, to: 60 });
+    t.down(40, { ctrlKey: true });
+    t.fire("pointermove", 90);
+    t.fire("pointerup", 90);
+    await settle();
+    expect(links.openNote).toHaveBeenCalledExactlyOnceWith({ page: "Mostra", heading: "Date", block: null, path: "Mostra#Date" }, "Documenti/Lettera.docx");
+    expect(t.range()).toEqual([0, 0]);
+    const web = port();
+    setup(web, { url: "https://fub.app/", from: 20, to: 60 }).down(40, { metaKey: true });
+    await settle();
+    expect(web.openWeb).toHaveBeenCalledExactlyOnceWith("https://fub.app/");
+  });
+
+  it("senza Ctrl, fuori dal link o accanto alla sua riga mette il cursore", async () => {
+    const links = port();
+    const t = setup(links, { url: "https://fub.app/", from: 20, to: 60 });
+    t.down(40);
+    await settle();
+    expect(t.range()).toEqual([40, 40]);
+    t.down(80, { ctrlKey: true });
+    await settle();
+    expect(t.range()).toEqual([80, 80]);
+    t.down(50, { ctrlKey: true, clientY: 300 });
+    await settle();
+    expect(t.range()).toEqual([50, 50]);
+    expect(links.openWeb).not.toHaveBeenCalled();
+  });
+
+  it("un indirizzo che Fub non segue resta fermo", async () => {
+    const links = port();
+    setup(links, { url: "javascript:alert(1)", from: 20, to: 60 }).down(40, { ctrlKey: true });
+    await settle();
+    expect(links.openWeb).not.toHaveBeenCalled();
+    expect(links.openNote).not.toHaveBeenCalled();
   });
 });

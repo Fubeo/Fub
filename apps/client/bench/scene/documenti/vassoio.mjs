@@ -20,6 +20,19 @@ export async function trascinaLaScelta(page) {
   await page.mouse.up();
 }
 
+/// Apre la sezione Inserisci e preme la voce `id`, allargando la finestra se non ci sta.
+async function inserisci(page, id) {
+  await page.waitForSelector(".pane.focus .dx-caret", { state: "attached" });
+  await page.locator('.pane.focus .of-tab[data-sec="insert"]').click();
+  const voce = page.locator(`.pane.focus .of-bar[data-sec="insert"] [data-c="${id}"]`);
+  await voce.waitFor({ state: "attached" });
+  if (!(await voce.isVisible())) {
+    await page.setViewportSize({ width: 1680, height: page.viewportSize()?.height ?? 800 });
+    await voce.waitFor({ state: "visible" });
+  }
+  await voce.click();
+}
+
 export const SCENE = [
   {
     id: "documenti-tabella",
@@ -70,6 +83,32 @@ export const SCENE = [
       }
       await head.click();
       await page.waitForSelector(".of-pop.of-form .tog");
+      await dueFotogrammi(page);
+    },
+  },
+  {
+    id: "documenti-griglia",
+    title: "Documenti: la griglia da cui si mette una tabella, nella sezione Inserisci",
+    query: LETTERA,
+    prepare: async (page) => {
+      await cursoreAllInizio(page);
+      await inserisci(page, "table");
+      await page.waitForSelector(".of-pop.of-tg");
+      await dueFotogrammi(page);
+    },
+  },
+  {
+    id: "documenti-link",
+    title: "Documenti: il modulo del link sul testo scelto, nella sezione Inserisci",
+    query: LETTERA,
+    // Come `documenti-intestazione`: a 1280 la voce sta in «Altri comandi».
+    viewport: { width: 1680, height: 800 },
+    prepare: async (page) => {
+      await cursoreAllInizio(page);
+      await trascinaLaScelta(page);
+      await inserisci(page, "link");
+      await page.waitForSelector(".of-pop.of-form .of-in");
+      await page.mouse.move(0, 0);
       await dueFotogrammi(page);
     },
   },

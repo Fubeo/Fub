@@ -1,3 +1,4 @@
+import type { DocShellPorts } from "../documenti/ports";
 import { mountMarkdownSurface, type EditorSlashHost, type PageIcons, type SystemTarget } from "../text/profiles/markdown/surface";
 import type { PageRenameAnswer } from "../text/profiles/markdown/page/header";
 import type { TransclusionDeps } from "../text/profiles/markdown/transclusion";
@@ -195,6 +196,8 @@ export interface SurfaceBootstrapOptions extends SurfaceCallbacks {
   readonly onPickDrawingLink?: (from: string, current: string | null) => Promise<string | null>;
   /// Le immagini del vault dei disegni: aperte, lette e scelte dalla shell.
   readonly drawingImages?: DrawingImagePort;
+  /// Le immagini, i disegni e le note del vault per i documenti.
+  readonly documentPorts?: DocShellPorts;
   /// I file di caratteri del vault, che i testi dei disegni possono usare:
   /// elencati e letti dalla shell.
   readonly drawingFonts?: VaultFontPort;
@@ -1090,6 +1093,7 @@ export const COMPONENT_EDITORS: Readonly<Record<string, readonly EditorPart[]>> 
             requestLook: options.requestLook,
             notify: options.slash ? (message, tone) => options.slash!.notify(message, tone) : undefined,
             openDocument: options.onOpenDocument,
+            ports: options.documentPorts,
           }) : legacy;
         },
       },

@@ -321,6 +321,19 @@ describe("gli oggetti nel documento nuovo", () => {
     expect(b.frame()?.querySelectorAll("i")).toHaveLength(0);
   });
 
+  it("Invio o il doppio clic su una formula aprono il suo modulo nel vassoio, senza comandi al motore", async () => {
+    const b = await bench(`Cara ${M} Anna`, [{ kind: "equation", movable: false, resizable: false }]);
+    const open = vi.fn();
+    b.ctx.bus.on("equation:open", open);
+    b.click(120, 90);
+    b.key("Enter");
+    expect(open).toHaveBeenCalledTimes(1);
+    b.click(120, 90);
+    b.click(120, 90);
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    expect(b.calls()).toEqual([]);
+  });
+
   it("un disegno si apre col doppio clic; «Fine» lo scrive in un passo, invariato non scrive", async () => {
     const b = await bench(`Cara ${M} Anna`, [floating(200, 300, { svg: "a.svg" })], { "a.svg": SVG });
     const set = vi.spyOn(b.ctx.doc, "setDrawing");

@@ -32,8 +32,6 @@ import { mountComponents, onComponents } from "./components";
 import { cachedGridSurfaces } from "./grid-surfaces";
 import { offerDropTargets } from "../editors/core/registry";
 import { pageName } from "../rules/organizer";
-import { openResourcePort } from "../editors/media/resource-port";
-import { vaultImageSource } from "../editors/text/profiles/markdown/media";
 import { renderMarkdown } from "../editors/text/profiles/markdown/render";
 import { mountMarkdown } from "../editors/text/profiles/markdown/mount";
 import { openWebPage } from "../ui/web-viewer";
@@ -56,6 +54,7 @@ import { api } from "../host/ipc";
 import { WITHOUT_PAGE, existingDocuments, notesByName, renderPrint, resolvedReference, settings, vaultEntries, vaultTags } from "../host/query";
 import { existingRecentNotes } from "./recent";
 import { onEvent } from "./kernel";
+import { documentPorts } from "./document-shell-ports";
 import { drawingFonts } from "./drawing-fonts";
 import { emit, on, readState, state, writeState } from "./store";
 import { depositCanvasFiles, resolveCanvasPaths } from "./canvas-intake";
@@ -140,8 +139,7 @@ import {
   peekLink,
   cardEditors,
   canvasCards,
-  pickDrawingImage,
-  drawingImageId,
+  drawingImages,
   attachmentDeposit,
   excludedFolders,
   importRemoteImage,
@@ -469,24 +467,8 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
     canvasNotes,
     onPickCanvasFile: pickCanvasFile,
     onPickDrawingLink: pickDrawingLink,
-    drawingImages: {
-      url: async (path, from, owner) => {
-        const id = await drawingImageId(path, from);
-        return id === null ? null : vaultImageSource(id)(owner);
-      },
-      read: async (path, from, limit) => {
-        const id = await drawingImageId(path, from);
-        if (id === null) return null;
-        const port = await openResourcePort(mediaTransport, id);
-        try {
-          if (limit !== undefined && port.descriptor.len > limit) return null;
-          return new Blob([(await port.readAll()) as BlobPart], { type: port.descriptor.mime });
-        } finally {
-          await port.close();
-        }
-      },
-      pick: () => pickDrawingImage(),
-    },
+    drawingImages,
+    documentPorts,
     drawingFonts,
     withDrawings: loadLiveCommands,
     renderCanvasMarkdown: (_nodeId, text, host, documentId, forms) =>

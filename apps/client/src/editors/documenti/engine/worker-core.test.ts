@@ -100,7 +100,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
   return { bridge, live };
 }
 
-const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, disabled: [], ink: { any: true, hidden: false, auto: true }, revision: "1" };
+const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, link: { url: "https://fub.app", start: { story: "body", path: [0], off: 2 }, end: { story: "body", path: [0], off: 6 } }, disabled: [], ink: { any: true, hidden: false, auto: true }, revision: "1" };
 
 let nextId = 1;
 const call = (request: DocWorkerRequest) => ({ kind: "call" as const, id: nextId++, request });
@@ -232,6 +232,8 @@ describe("il cuore del worker", () => {
       // Lo stato senza la parola sull'inchiostro.
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, ink: { any: 1, hidden: false, auto: false } }) }],
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, ink: { any: true, hidden: false } }) }],
+      [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, link: { ...STATE.link, url: 7 } }) }],
+      [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, link: undefined }) }],
       // Un numero di pagina che il vassoio non sa dire, e un piè senza il suo testo.
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, page: { ...STATE.page, number: "pari" } }) }],
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, page: { ...STATE.page, footer: {} } }) }],

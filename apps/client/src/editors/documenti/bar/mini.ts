@@ -6,8 +6,8 @@
 //
 // Differenze dal simulatore, coi loro motivi: l'ultimo passo del trascinamento
 // torna dal motore dopo il rilascio, quindi la barra aspetta lo stato riletto;
-// con `editor.minibar` su «menu» o «off» non c'è; Link e «Cita nella nota»
-// arrivano con le loro parti (la riga del vassoio in `docs/TODO.md`).
+// con `editor.minibar` su «menu» o «off» non c'è; «Cita nella nota» arriva con
+// la sua parte (`docs/TODO.md`).
 import type { DocSelection } from "../engine/protocol";
 import { animate } from "../../../moto";
 import { officeIcon, officePopNow } from "../../../kit/office-bar";
@@ -29,6 +29,8 @@ export interface MiniDeps {
   editable(): boolean;
   send(command: string): void;
   comment(): void;
+  /** Il modulo del link, dov'era il suo pulsante. */
+  link(at: DOMRect): void;
 }
 
 /** Un pulsante: chi è, che comando del motore dà (per sapere se è spento) e che stato mostra premuto. */
@@ -51,6 +53,7 @@ const BUTTONS: readonly (MiniButton | "|")[] = [
   { id: "ink", name: "ink", icon: "drop", command: "format.color" },
   "|",
   { id: "cm", name: "comment", chord: "Mod-Alt-m", icon: "comment" },
+  { id: "link", name: "link", chord: "Mod-k", icon: "link", command: "insert.link" },
 ];
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, hi));
@@ -88,9 +91,14 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
     drop();
   };
 
-  const run = (id: string): void => {
+  const run = (id: string, button: HTMLElement): void => {
     const format = deps.source.read().cmd?.format ?? {};
-    if (id === "cm") {
+    if (id === "link") {
+      // Il riquadro prende il posto della barra, che se ne va.
+      const at = button.getBoundingClientRect();
+      off();
+      deps.link(at);
+    } else if (id === "cm") {
       off();
       deps.comment();
     } else if (id === "hl") {
@@ -136,7 +144,7 @@ export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
         if (icon) b.append(icon);
       }
       b.addEventListener("click", () => {
-        if (!b.hasAttribute("data-off") && deps.editable()) run(item.id);
+        if (!b.hasAttribute("data-off") && deps.editable()) run(item.id, b);
       });
       el.append(b);
     }

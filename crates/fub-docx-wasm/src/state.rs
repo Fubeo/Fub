@@ -159,6 +159,37 @@ fn blank(s: &Session) -> bool {
     })
 }
 
+/// Il link sotto il cursore, bordi compresi: l'indirizzo e tutto il suo
+/// tratto nel paragrafo, che un link riformattato divide in più pezzi. Fra
+/// due link attaccati vince quello che comincia al cursore, dove va anche il
+/// clic. È il tratto da scegliere per cambiare l'indirizzo: `insert.link`
+/// col cursore da solo scriverebbe testo nuovo.
+fn link(s: &Session) -> Value {
+    let at = &s.sel.focus;
+    let Some(p) = s.doc.para_at(at) else {
+        return Value::Null;
+    };
+    let mut found: Option<(usize, usize, &str)> = None;
+    for (range, props) in p.run_ranges() {
+        if range.is_empty() {
+            continue;
+        }
+        let Some(url) = props.link.as_deref().filter(|url| !url.is_empty()) else {
+            continue;
+        };
+        match &mut found {
+            Some((_, end, same)) if *end == range.start && *same == url => *end = range.end,
+            _ if range.start > at.off => break,
+            _ => found = Some((range.start, range.end, url)),
+        }
+    }
+    let Some((start, end, url)) = found.filter(|(_, end, _)| at.off <= *end) else {
+        return Value::Null;
+    };
+    let pos = |off: usize| Pos { off, ..at.clone() };
+    json!({"url": url, "start": pos(start), "end": pos(end)})
+}
+
 /// Annulla e Ripeti non hanno una regola `enabled` nel motore: si spengono
 /// qui quando la cronologia non ha un passo da fare.
 fn history_off(s: &Session, id: &str) -> bool {
@@ -171,7 +202,7 @@ fn history_off(s: &Session, id: &str) -> bool {
 
 /// Lo stato per il vassoio: `{"format", "para", "undo", "redo", "track",
 /// "table", "page", "changes", "change", "selection", "selected", "blank",
-/// "disabled"}`. `ids` sono le voci da provare: un id fuori dall'elenco del ponte risulta spento.
+/// "link", "disabled"}`. `link` è quello sotto il cursore ([`link`]) o `null`. `ids` sono le voci da provare: un id fuori dall'elenco del ponte risulta spento.
 /// `changes` sono le revisioni del corpo ([`changes`]), che il documento
 /// aperto tiene da parte finché non cambia.
 pub(crate) fn of(s: &Session, layout: &DocLayout, ids: &[String], changes: &[(Pos, Pos)]) -> Value {
@@ -193,6 +224,7 @@ pub(crate) fn of(s: &Session, layout: &DocLayout, ids: &[String], changes: &[(Po
         "selection": s.sel.anchor != s.sel.focus,
         "selected": selected(s),
         "blank": blank(s),
+        "link": link(s),
         "disabled": disabled,
     })
 }
