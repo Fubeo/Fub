@@ -108,10 +108,10 @@ use fub_abi::PluginError;
 use serde::{Deserialize, Serialize};
 use tantivy::indexer::UserOperation;
 use tantivy::query::{
-    AllQuery, BooleanQuery, BoostQuery, Occur, PhrasePrefixQuery, PhraseQuery, Query, RangeQuery,
-    TermQuery,
+    AllQuery, BooleanQuery, BoostQuery, ConstScoreQuery, DisjunctionMaxQuery, Occur,
+    PhrasePrefixQuery, PhraseQuery, Query, RangeQuery, TermQuery,
 };
-use tantivy::schema::{Field, IndexRecordOption, Schema, Value, STORED, STRING, TEXT};
+use tantivy::schema::{Field, IndexRecordOption, Schema, Value, STORED, STRING};
 use tantivy::snippet::SnippetGenerator;
 use tantivy::tokenizer::TokenStream;
 use tantivy::{Index, IndexReader, IndexWriter, ReloadPolicy, TantivyDocument, Term};
@@ -154,7 +154,9 @@ pub const SEARCH_ID: &str = "fub.search";
 /// ([`fub_abi::rules::tasks`]): la data scritta in `code` conta, una data che
 /// non esiste (`2026-02-30`) no. I campi sono gli stessi, i valori no: un indice
 /// di prima risponderebbe ai `due:` con le date di prima.
-const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(10);
+/// v11: i campi di prosa senza accenti (tokenizer `fub_prose`, vedi [`prose`]) e
+/// `name_exact`, il nome e gli alias interi.
+const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(11);
 
 /// **La forma che quel numero versiona** (§15.3,
 /// [0106](../../../docs/decisions/0191-ui-dichiarativa-e-renderer.md)).
@@ -172,9 +174,9 @@ const SCHEMA_VERSION: SchemaVersion = SchemaVersion::new(10);
 /// alzare il numero è la sola cosa che
 /// [`lo_schema_non_cambia_senza_che_il_numero_salga`] non lascia passare.
 #[cfg(test)]
-const FINGERPRINT_OF_THE_SCHEMA: &str = "doc_id:raw:stored page_name:default:stored \
-body:default:stored tags:raw:stored tag_paths:raw folder:raw folder_exact:raw \
-headings:default:stored task_state:raw layout:-:stored task_due:raw comments:default:stored";
+const FINGERPRINT_OF_THE_SCHEMA: &str = "doc_id:raw:stored page_name:fub_prose:stored \
+name_exact:raw body:fub_prose:stored tags:raw:stored tag_paths:raw folder:raw folder_exact:raw \
+headings:fub_prose:stored task_state:raw layout:-:stored task_due:raw comments:fub_prose:stored";
 
 /// Nome del manifest nello spazio dati del plugin (vedi [`Manifest`]).
 const MANIFEST: &str = "manifest.json";
@@ -207,6 +209,12 @@ const PENDING_BYTES: usize = 4 << 20;
 /// (`fub_host::settings::search_settings`) e il banco della seduta
 /// (`examples/una_ricerca.rs`).
 pub const PAGE_NAME_BOOST: f32 = 4.0;
+
+/// Quanto vale chiamarsi **esattamente** come il testo cercato, per nome o per
+/// alias, in proporzione al peso del nome: chi scrive il nome intero di una nota
+/// vuole quella, e non una dal nome più lungo che ripete la parola. Sta sopra
+/// ciò che i termini di una domanda corta raccolgono nel testo.
+const EXACT_NAME_SCORE: f32 = 30.0;
 
 /// Un heading conta più del corpo e meno del titolo della nota: chi ci ha
 /// dedicato una **sezione** ne parla più di chi la nomina in una riga, e meno
@@ -330,6 +338,7 @@ mod catalog;
 mod engine;
 mod exact;
 mod index;
+mod prose;
 mod provider;
 mod schema;
 mod words;

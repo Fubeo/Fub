@@ -10,13 +10,14 @@
 //!
 //! # Perché è un sovrainsieme
 //!
-//! I campi di prosa usano il tokenizer `default` di tantivy: spezza dove
-//! `char::is_alphanumeric` è falso, scarta i token da 40 byte in su e mette in
-//! minuscolo carattere per carattere. Niente radici, niente accenti tolti.
+//! I campi di prosa usano il tokenizer di [`prose`](super::prose): spezza dove
+//! non c'è un carattere alfanumerico né un accento combinante, scarta i token da
+//! 40 byte in su, toglie gli accenti e mette in minuscolo. Niente radici.
 //! Allora, se un letterale compare in un valore memorizzato, ogni suo token
-//! **intero** (cioè con un carattere non alfanumerico ai due lati, dentro il
+//! **intero** (cioè con un carattere che taglia ai due lati, dentro il
 //! letterale o garantito dal confine) è un termine del campo di quel valore:
-//! stesso testo, stessi tagli, stessa minuscola, stessa lunghezza. Un token che
+//! stesso testo, stessi tagli, stesso termine. Che il termine non dica più gli
+//! accenti allarga i candidati, e la verifica li conta. Un token che
 //! tocca un bordo non garantito, invece, nel testo può continuare, e non dice
 //! niente: si lascia fuori. Si lascia fuori anche l'ultimo token di una parola
 //! ancora in corso di scrittura, e non diventa un prefisso: la parola intera del
@@ -34,6 +35,7 @@
 
 use std::collections::BTreeSet;
 
+use fub_abi::rules::composition::is_accent;
 use regex_syntax::hir::{Class, Hir, HirKind, Look};
 use tantivy::collector::{Count, DocSetCollector, TopDocs};
 use tantivy::query::EmptyQuery;
@@ -223,7 +225,10 @@ impl SearchIndex {
         for literal in literals {
             let mut stream = analyzer.token_stream(&literal.text);
             while let Some(token) = stream.next() {
-                let open_start = !literal.bounded_start && token.offset_from == 0;
+                // Un accento in testa non fa parte del token, ma nel testo può
+                // essere di una parola che comincia prima.
+                let open_start = !literal.bounded_start
+                    && literal.text[..token.offset_from].chars().all(is_accent);
                 let open_end = !literal.bounded_end && token.offset_to == literal.text.len();
                 if !open_start && !open_end && !tokens.contains(&token.text) {
                     tokens.push(token.text.clone());
@@ -409,7 +414,7 @@ fn push_literal(out: &mut Vec<Literal>, bytes: &[u8], bounded_start: bool, bound
 const MAX_CLASS_CHARS: u32 = 1 << 16;
 
 /// `true` se ciò che `hir` legge (o l'ancora che segna) non è mai un carattere
-/// alfanumerico, cioè il tokenizer lì taglia per forza.
+/// alfanumerico né un accento, cioè il tokenizer lì taglia per forza.
 fn cuts_a_token(hir: &Hir) -> bool {
     match hir.kind() {
         HirKind::Look(look) => matches!(
@@ -426,7 +431,7 @@ fn cuts_a_token(hir: &Hir) -> bool {
                 && class.ranges().iter().all(|range| {
                     (u32::from(range.start())..=u32::from(range.end()))
                         .filter_map(char::from_u32)
-                        .all(|c| !c.is_alphanumeric())
+                        .all(|c| !c.is_alphanumeric() && !is_accent(c))
                 })
         }
         HirKind::Class(Class::Bytes(class)) => class.ranges().iter().all(|range| {
@@ -473,5 +478,10 @@ mod tests {
         );
         assert_eq!(literals(r"[^a]Rust"), [l("Rust", false, false)]);
         assert_eq!(literals(r"[²,]Rust"), [l("Rust", false, false)]);
+        assert_eq!(
+            literals("[\u{301},]Rust"),
+            [l("Rust", false, false)],
+            "un accento non taglia la parola"
+        );
     }
 }

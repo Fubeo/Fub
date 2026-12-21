@@ -387,21 +387,104 @@ fn a_heading_weighs_more_of_the_body_and_and_a_field_a_if() {
     assert_eq!(ids, vec!["sezione.md".to_string()]);
 }
 
-/// La tolleranza è **dicibile** e non ancora onorata, e il verso del
-/// silenzio è quello sicuro: chiedere `typos` non allarga niente.
+fn typos(q: TextQuery) -> QueryExpr {
+    clause(vec![lit(QueryPredicate::Text(TextQuery {
+        tolerance: TextTolerance::Typos,
+        ..q
+    }))])
+}
+
+fn found(idx: &SearchIndex, matching: QueryExpr) -> Vec<String> {
+    page_of(idx, matching, None)
+        .items
+        .into_iter()
+        .map(|m| m.doc.0)
+        .collect()
+}
+
+/// Una parola scritta con un errore trova la nota, e l'estratto dice con quale
+/// parola. Senza chiederlo la ricerca resta esatta.
 #[test]
-fn ask_the_tolerance_not_makes_tolerant_of_hidden() {
+fn a_typo_finds_the_word_it_meant() {
     let (_g, path) = tmp();
     let (mut idx, _host) = fresh(&path);
-    let _ = idx.on_documents_indexed(std::slice::from_ref(&doc("a.md", "note di architettura")));
+    let _ = idx.on_documents_indexed(&[
+        doc("a.md", "note di architettura"),
+        doc("b.md", "tutt'altra cosa"),
+    ]);
 
-    let with_typo = clause(vec![lit(QueryPredicate::Text(TextQuery {
-        tolerance: TextTolerance::Typos,
-        ..TextQuery::terms("architettra")
-    }))]);
-    assert!(
-        page_of(&idx, with_typo, None).items.is_empty(),
-        "`typos` è dicibile: chi non lo onora risponde come per `exact`, e \
-             restringere è il verso innocuo dello sbaglio"
-    );
+    // Una lettera che manca, una di troppo, una cambiata, due scambiate, due
+    // errori in una parola lunga.
+    for typed in [
+        "architettra",
+        "architetttura",
+        "architettuta",
+        "acrhitettura",
+        "archittetra",
+    ] {
+        let q = typos(TextQuery::terms(typed));
+        let hits = page_of(&idx, q, None).items;
+        assert_eq!(hits.len(), 1, "`{typed}`");
+        assert_eq!(hits[0].doc.0, "a.md");
+        let snippet = hits[0].snippet.as_deref().expect("un estratto");
+        let h = hits[0].highlights.first().expect("un'evidenziazione");
+        assert_eq!(&snippet[h.start..h.end], "architettura", "`{typed}`");
+        assert!(search(&idx, typed).is_empty(), "`{typed}` senza tolleranza");
+    }
+    // Tre errori sono un'altra parola, e in una frase non se ne perdona nessuno.
+    assert!(found(&idx, typos(TextQuery::terms("arcitetra"))).is_empty());
+    let phrase = TextQuery {
+        mode: TextMode::Phrase,
+        ..TextQuery::terms("di architettra")
+    };
+    assert!(found(&idx, typos(phrase)).is_empty());
+}
+
+/// Mentre si scrive l'errore vale anche nell'inizio della parola.
+#[test]
+fn a_typo_is_forgiven_while_the_word_is_being_typed() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[doc("a.md", "note di architettura")]);
+    for typed in ["archt", "arhcit", "archittet"] {
+        let q = typos(TextQuery::terms(typed).while_typing());
+        assert_eq!(found(&idx, q), ["a.md"], "`{typed}`");
+    }
+}
+
+/// Parole corte e numeri restano come sono scritti: `2024` non è `2023`, `tre`
+/// non è `tra`. E ogni parola della domanda deve ancora esserci.
+#[test]
+fn a_typo_does_not_open_the_door_to_everything() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[
+        doc("a.md", "tra il 2023 e il gatto"),
+        doc("b.md", "un gatto nero"),
+    ]);
+    assert!(found(&idx, typos(TextQuery::terms("tre"))).is_empty());
+    assert!(found(&idx, typos(TextQuery::terms("2024"))).is_empty());
+    assert_eq!(found(&idx, typos(TextQuery::terms("gato nero"))), ["b.md"]);
+}
+
+/// Chi ha la parola giusta viene prima di chi ne ha una vicina, anche quando la
+/// vicina è rara e quella giusta è dappertutto.
+#[test]
+fn the_right_word_comes_before_the_near_one() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[
+        doc("vicina.md", "gatta gatta gatta"),
+        doc("a.md", "il gatto dorme"),
+        doc("b.md", "un gatto nero sul muro"),
+        doc("altro.md", "niente"),
+    ]);
+    for q in [
+        TextQuery::terms("gatto"),
+        TextQuery::terms("gatto").while_typing(),
+    ] {
+        let ids = found(&idx, typos(q));
+        assert_eq!(ids.len(), 3);
+        assert_eq!(ids[2], "vicina.md", "{ids:?}");
+    }
 }

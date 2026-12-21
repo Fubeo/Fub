@@ -44,7 +44,7 @@ fn page_name_outranks_body() {
     );
 }
 /// Gli alias del frontmatter si trovano dal nome (P04): stanno dentro
-/// `page_name` col tokenizer `default`, senza campo nuovo né bump.
+/// `page_name`.
 #[test]
 fn page_name_finds_by_frontmatter_alias() {
     let (_g, path) = tmp();
@@ -71,6 +71,86 @@ fn page_name_finds_by_frontmatter_alias() {
         ..TextQuery::terms("Mario")
     }))]);
     assert!(page_of(&idx, body_only, None).items.is_empty());
+}
+
+/// Chi scrive il nome intero, o un alias intero, trova quella nota per prima:
+/// anche se un'altra ripete la parola nel nome, nei titoli e nel testo.
+#[test]
+fn the_note_called_exactly_so_comes_first() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let mut rossi = doc("people/Rossi.md", &"appunti di cucina ".repeat(200));
+    rossi
+        .frontmatter
+        .0
+        .insert("aliases".into(), serde_json::json!(["Mario", "Città Alta"]));
+    let mut docs = vec![rossi];
+    for n in 0..5 {
+        docs.push(doc(
+            &format!("Mario {n}.md"),
+            "mario mario mario citta alta citta alta",
+        ));
+    }
+    docs.push(doc(
+        "Citta alta e bassa.md",
+        "citta alta citta alta citta alta",
+    ));
+    let _ = idx.on_documents_indexed(&docs);
+
+    let first = |q: TextQuery| {
+        let expr = clause(vec![lit(QueryPredicate::Text(q))]);
+        page_of(&idx, expr, None).items[0].doc.0.clone()
+    };
+    for typed in ["Mario", "mario", "città alta", "Citta  Alta"] {
+        for q in [
+            TextQuery::terms(typed),
+            TextQuery::terms(typed).while_typing(),
+            TextQuery {
+                fields: vec![TextField::Name],
+                ..TextQuery::terms(typed)
+            },
+        ] {
+            assert_eq!(first(q), "people/Rossi.md", "`{typed}`");
+        }
+    }
+    // Nel solo corpo il nome non conta.
+    let body = TextQuery {
+        fields: vec![TextField::Body],
+        ..TextQuery::terms("Mario")
+    };
+    assert_ne!(first(body), "people/Rossi.md");
+}
+
+/// Gli accenti non contano: né quelli che mancano nella domanda, né quelli in
+/// più, né il modo in cui il file li scrive. Con le maiuscole esatte sì.
+#[test]
+fn a_word_without_its_accent_finds_the_accented_one() {
+    let (_g, path) = tmp();
+    let (mut idx, _host) = fresh(&path);
+    let _ = idx.on_documents_indexed(&[
+        doc("composta.md", "ecco il perché delle cose"),
+        doc("scomposta.md", "ecco il perche\u{301} delle cose"),
+        doc("senza.md", "ecco il perche delle cose"),
+        doc("Pe\u{300}sca.md", "un frutto"),
+    ]);
+    for typed in ["perche", "perché", "PERCHÉ", "perche\u{301}", "perc"] {
+        let hits = page_of(&idx, partial_text(typed), None).items;
+        assert_eq!(hits.len(), 3, "`{typed}`");
+    }
+    let hits = search(&idx, "perche");
+    let accented = hits.iter().find(|h| h.doc.0 == "composta.md").unwrap();
+    let snippet = accented.snippet.as_deref().unwrap();
+    let h = accented.highlights.first().expect("un'evidenziazione");
+    assert_eq!(&snippet[h.start..h.end], "perché");
+    assert_eq!(search(&idx, "pesca").len(), 1, "l'accento in mezzo al nome");
+
+    let exact = clause(vec![lit(QueryPredicate::Text(TextQuery {
+        case_sensitive: true,
+        ..TextQuery::terms("perche")
+    }))]);
+    let ids: Vec<_> = page_of(&idx, exact, None).items;
+    assert_eq!(ids.len(), 1);
+    assert_eq!(ids[0].doc.0, "senza.md");
 }
 
 /// Un alias aggiunto a testo invariato reindicizza la nota: l'impronta

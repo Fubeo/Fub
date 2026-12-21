@@ -6,9 +6,10 @@
 // esame»); poi i nomi uguali a ciò che si è scritto; poi quelli che
 // cominciano così; poi gli altri. Dentro ogni gradino i documenti vengono
 // prima dei file che l'indice non conosce (PDF, immagini), e fra pari resta
-// l'ordine del kernel. Due nomi si confrontano con la chiave di risoluzione
-// (`resolutionKey`): maiuscole e codifica degli accenti non contano.
-import { childName, isFolderPage, pageName, resolutionKey } from "../../../rules/mirrored";
+// l'ordine del kernel. Il nome si confronta con ciò che si è scritto come fa
+// l'indice (`searchKey`): maiuscole e accenti non contano. Due nomi fra loro
+// con la chiave di risoluzione (`resolutionKey`): «Però» e «Pero» sono due note.
+import { childName, isFolderPage, pageName, resolutionKey, searchKey } from "../../../rules/mirrored";
 
 /// Il path senza l'estensione del file: `Esami/Statistica esame.md` →
 /// `Esami/Statistica esame`. Un dotfile non ha estensione.
@@ -21,14 +22,14 @@ function withoutExtension(doc: string): string {
 /// Il gradino di un nome rispetto a ciò che si è scritto: 0 il file intero,
 /// 1 il nome uguale, 2 il nome che comincia così, 3 il resto.
 export function nameStep(doc: string, written: string): 0 | 1 | 2 | 3 {
-  const wanted = resolutionKey(written.replace(/^\/+/, ""));
+  const wanted = searchKey(written.replace(/^\/+/, ""));
   if (wanted === "") return 3;
   const tail = (path: string): boolean => {
-    const key = resolutionKey(path);
+    const key = searchKey(path);
     return key === wanted || key.endsWith(`/${wanted}`);
   };
   if (tail(doc) || (wanted.includes("/") && tail(withoutExtension(doc)))) return 0;
-  const name = resolutionKey(pageName(doc));
+  const name = searchKey(pageName(doc));
   if (name === wanted) return 1;
   return name.startsWith(wanted) ? 2 : 3;
 }

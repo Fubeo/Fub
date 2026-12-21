@@ -76,6 +76,12 @@ describe("le parole cercate dentro un nome", () => {
     expect(html("Riunione di Marzo", "marzo riu")).toBe("<mark>Riu</mark>nione di <mark>Marzo</mark>");
   });
 
+  it("segna la parola con l'accento anche se è scritta senza, e viceversa", () => {
+    expect(html("Il perché", "perche")).toBe("Il <mark>perché</mark>");
+    expect(html("Citta\u0300 vecchia", "città vec")).toBe("<mark>Citta\u0300</mark> <mark>vec</mark>chia");
+    expect(html("Pero", "però")).toBe("<mark>Pero</mark>");
+  });
+
   it("non sovrappone due parole e lascia intatto ciò che non combacia", () => {
     // «an» compare solo dentro «ana», già segnato: non si segna due volte.
     expect(html("banana", "ana an")).toBe("b<mark>ana</mark>na");

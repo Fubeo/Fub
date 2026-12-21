@@ -15,8 +15,8 @@ Le query attraversano la porta generica dell'indice; non nasce un comando IPC
 per ogni filtro.
 Il linguaggio è un albero di clausole in OR e letterali in AND con negazione per foglia. Le foglie testo,
 regex e task vivono nell'indice full-text; proprietà, tag, cartella, path, estensione e link usano i metadati
-e il grafo del kernel. Testo significa termini in AND o frase esatta, con tolleranza esatta o refusi che
-restringono; `case_sensitive` e le regex rileggono solo le note che l'indice dà con le parole intere della
+e il grafo del kernel. Testo significa termini in AND o frase esatta, con tolleranza esatta o ai refusi
+(sotto, «Accenti, errori di battitura e nomi»); `case_sensitive` e le regex rileggono solo le note che l'indice dà con le parole intere della
 domanda, al più 2048 e 8 MiB di testo. Maiuscole esatte e regex reggono al più 256 byte, poi un rifiuto nella
 lingua dell'interfaccia, come una regex che non si compila; il testo senza maiuscole esatte non diventa mai una
 regex e mille caratteri si cercano come testo. L'ultima parola scritta è un prefisso di al più 10 000 parole.
@@ -43,7 +43,7 @@ TypeScript è legata da una fixture, così la barra della shell, `fub-cli search
 e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
 
 - parole separate da spazi in AND, `"frase esatta"`, `-x` per negare, `OR` maiuscolo fra
-  alternative e `( … )` per raggruppare; una parola è fatta di lettere, cifre, accenti combinanti e CJK, mentre emoji e simboli separano (da soli non trovano niente, senza errore) e non c'è normalizzazione NFC;
+  alternative e `( … )` per raggruppare; una parola è fatta di lettere, cifre, accenti combinanti e CJK, mentre emoji e simboli separano (da soli non trovano niente, senza errore);
 - `/regex/`, e i filtri di proprietà `[chiave]`, `[chiave:valore]`, `[chiave:>v]`, `[chiave:<v]`,
   con valori numerici, booleani o date ISO confrontati per specie;
 - gli operatori `tag:`, `path:`, `folder:`, `file:`, `content:`, `heading:`, `ext:`, `task:todo`,
@@ -58,6 +58,19 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
   task aperta la cui scadenza (`📅 AAAA-MM-GG` nel suo testo, la scrittura del
   plugin Tasks) cade quel giorno o da quel lato della data. Diventano la foglia
   `task_due`; l'indice tiene le scadenze delle task aperte lette come la vista [Compiti](tasks-and-reminders.md) (schema v10).
+
+### Accenti, errori di battitura e nomi
+
+- **Accenti.** Non contano, comunque siano scritti: `perche` trova «perché», `però` trova «pero»
+  (`fub_abi::rules::composition::unaccented`, per l'indice, le evidenziazioni e la shell). Con le
+  maiuscole esatte la parola vale com'è scritta, accenti compresi.
+- **Errori di battitura**, con la tolleranza accesa. Una parola di 4-7 lettere ammette un errore, da 8
+  in su due; le più corte, quelle con una cifra, i tag, le frasi e le parole escluse restano esatti.
+  Le note con la parola giusta vengono prima. Si guardano al più 256 parole vicine per ognuna delle
+  prime 12 della domanda. Una parola trovata così non è evidenziata nell'estratto. `line:`, `block:` e
+  `section:` non ammettono errori.
+- **Nomi.** Una nota che si chiama proprio come la domanda, per nome o per alias, viene prima delle
+  altre (campo `name_exact`, schema v11).
 
 Un recinto ```` ```query ```` in una nota porta una ricerca con la stessa
 sintassi: in Lettura mostra al suo posto le prime 50 note trovate, come link, e

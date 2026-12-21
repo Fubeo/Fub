@@ -29,7 +29,7 @@
 //!
 //! # Cosa **non** sta qui, e dove sta
 //!
-//! `prefix_len_ci` è la quinta di questa famiglia ed è privata del kernel,
+//! `prefix_len_there` è la quinta di questa famiglia ed è privata del kernel,
 //! perché produce offset dentro il sorgente e non una chiave. La sua coppia
 //! NFC/NFD sta accanto a lei, in `crates/fub-kernel/src/occurrences.rs`
 //! (`accent_encoding_does_not_hide_a_word`): un banco di `fub-abi`
