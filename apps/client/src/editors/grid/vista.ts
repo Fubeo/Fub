@@ -1,12 +1,12 @@
-// La vista che i controlli della barra dei fogli leggono dal motore: lo stile
-// della cella attiva, la vista del foglio, la tabella della cella, l'oggetto
-// scelto, i colori del tema. La leggono il nastro (`ribbon/ribbon.ts`) e il
-// vassoio (`vassoio/vassoio.ts`), con lo stesso codice.
+// La vista che i comandi dei fogli leggono dal motore: lo stile della cella
+// attiva, la vista del foglio, la tabella della cella, l'oggetto scelto, i
+// colori del tema. La leggono il vassoio (`vassoio/vassoio.ts`) e il menu
+// «Comandi» (`menu-comandi.ts`).
 import { readResult } from "./dialogs/result";
 import type { GridTable } from "../../host/contract";
-import { themeColors } from "./ribbon/palette";
-import type { RibbonEngine } from "./ribbon/ribbon";
-import type { RibbonView } from "./ribbon/tabs";
+import { themeColors } from "./comandi/palette";
+import type { TrayEngine } from "./comandi/engine";
+import type { RibbonView } from "./comandi/tabs";
 
 /// La tabella che contiene la cella attiva.
 export function tableAt(tables: readonly GridTable[], at: { readonly row: number; readonly column: number }): GridTable | null {
@@ -18,7 +18,7 @@ export function tableAt(tables: readonly GridTable[], at: { readonly row: number
 }
 
 /// La vista di adesso, letta dal motore.
-export function readView(engine: RibbonEngine): RibbonView {
+export function readView(engine: TrayEngine): RibbonView {
   const book = engine.book();
   return {
     style: engine.activeStyle(),

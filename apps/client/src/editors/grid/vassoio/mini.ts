@@ -1,6 +1,6 @@
 // La mini-barra sopra il menu del tasto destro del foglio col vassoio: i
-// controlli di sempre (`MINI_CONTROLS` di `ribbon/context.ts`, descritti nella
-// scheda Home del nastro) nella veste della barretta del documento (`dxMini`,
+// controlli di sempre (`MINI_CONTROLS` di `comandi/context.ts`, descritti nella
+// scheda Home di «Comandi») nella veste della barretta del documento (`dxMini`,
 // `PLAN-ui/src/docx-cmd.js`; `.of-mini` di `office.css` 124-125). Il
 // simulatore del foglio non ne ha una.
 //
@@ -16,11 +16,11 @@ import { iconEl } from "../../../ui/icons";
 import { openLifetime } from "../../../ui/lifetime";
 import { closeContextMenu } from "../../../ui/menu";
 import { commandUnavailable } from "../palette/commands";
-import { MINI_CONTROLS } from "../ribbon/context";
-import { useRibbonIcons } from "../ribbon/icons";
-import { t as ribbonT, type RibbonKey } from "../ribbon/strings";
-import { RIBBON_TABS } from "../ribbon/tabs";
-import { numberFormatOf, type RibbonView } from "../ribbon/tabs/base";
+import { MINI_CONTROLS } from "../comandi/context";
+import { useRibbonIcons } from "../comandi/icons";
+import { t as ribbonT, type RibbonKey } from "../comandi/strings";
+import { RIBBON_TABS } from "../comandi/tabs";
+import { numberFormatOf, type RibbonView } from "../comandi/tabs/base";
 import type { TrayContext } from "./sezioni";
 import { t } from "./strings-menu";
 
@@ -50,7 +50,7 @@ export function mountTrayMini(ctx: TrayContext, host: HTMLElement): () => void {
   if (ctx.life.closed || !engine.commandable()) return () => {};
   const doc = host.ownerDocument;
   const life = openLifetime();
-  // Le figure dei decimali sono del nastro, che col vassoio non c'è.
+  // Le figure dei decimali sono quelle di `comandi/icons.ts`.
   life.add(useRibbonIcons());
 
   const states = new Map<string, GridCommandState>(engine.commands().map((state) => [state.id, state]));

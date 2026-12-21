@@ -22,7 +22,7 @@ import { usePdfIcons } from "../editors/pdf/icons";
 import { usePenCaseIcons } from "../kit/pen-case/icons";
 import { useGrafoIcons } from "../grafo/icons";
 import { useBaseIcons } from "../editors/base/icons";
-import { useRibbonIcons } from "../editors/grid/ribbon/icons";
+import { useRibbonIcons } from "../editors/grid/comandi/icons";
 import { ensureGridSideIcons } from "../editors/grid/riquadri/pannelli";
 import { registerFormatIcons } from "../panels/format-bar";
 import { createMiniBar } from "../panels/mini-bar";
@@ -60,7 +60,7 @@ const REGISTRARS = [
   "../kit/pen-case/icons.ts",
   "../grafo/icons.ts",
   "../editors/base/icons.ts",
-  "../editors/grid/ribbon/icons.ts",
+  "../editors/grid/comandi/icons.ts",
   "../editors/grid/riquadri/pannelli.ts",
   "../editors/text/profiles/markdown/comments/thread.ts",
   "../editors/text/profiles/markdown/transclusion.ts",

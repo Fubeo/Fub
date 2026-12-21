@@ -4,8 +4,8 @@
 // suoi (`XL_TSTYLES`); qui sono gli stili veri di Excel, nei colori del tema
 // della cartella, Medi per primi come nel nastro (`eccezioni-xlsx.json`).
 import { officePop, officePopOff } from "../../../kit/office-bar";
-import { tableLook, TABLE_FAMILIES } from "../ribbon/palette";
-import { t as ribbonT, type RibbonKey } from "../ribbon/strings";
+import { tableLook, TABLE_FAMILIES } from "../comandi/palette";
+import { t as ribbonT, type RibbonKey } from "../comandi/strings";
 import { button, give, node, toGrid, usable } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { t } from "./strings";

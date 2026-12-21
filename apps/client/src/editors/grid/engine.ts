@@ -193,7 +193,7 @@ export class GridEngine {
   readonly _notice: HTMLElement;
   /// La casella del nome della cella attiva, a sinistra della formula.
   readonly _nameBox: NameBox;
-  readonly _ribbonHost: HTMLElement;
+  readonly _trayHost: HTMLElement;
   readonly _sheetBar: HTMLElement;
   readonly _formulaEditor: TextEngine;
   /// Il campo della cella aperta, creato la prima volta che una cella si
@@ -450,8 +450,8 @@ export class GridEngine {
       textButton({ label: t("grid.draft.keep"), kind: "primary", onPress: () => this._keepDraft() }),
       textButton({ label: t("grid.draft.take"), onPress: () => this._takeTheirs() }),
     );
-    this._ribbonHost = document.createElement("div");
-    this._ribbonHost.className = "grid-ribbon-host";
+    this._trayHost = document.createElement("div");
+    this._trayHost.className = "grid-tray-host";
     this._sheetBar = document.createElement("div");
     this._sheetBar.className = "grid-sheets";
     this._sheetBar.hidden = true;
@@ -533,7 +533,7 @@ export class GridEngine {
     this._objectsAnnounce = document.createElement("p");
     this._objectsAnnounce.className = "grid-objects-announce sr-only";
     this._objectsAnnounce.setAttribute("role", "status");
-    this._root.append(this._ribbonHost, this._notice, this._draftNotice, formula, this._viewport, this._objectsSummary, this._objectsAnnounce, this._sheetBar);
+    this._root.append(this._trayHost, this._notice, this._draftNotice, formula, this._viewport, this._objectsSummary, this._objectsAnnounce, this._sheetBar);
     parent.replaceChildren(this._root);
     this._root.addEventListener("keydown", (event) => this._captureKey(event), { signal, capture: true });
     // Le preferenze si rileggono quando una delle due cambia: tutte le
@@ -936,9 +936,9 @@ export class GridEngine {
     return this._workbookCell(this._active())?.bytes?.comment != null;
   }
 
-  /// Dove la barra multifunzione si monta, sopra la barra della formula.
-  ribbonHost(): HTMLElement {
-    return this._ribbonHost;
+  /// Dove il vassoio si monta, sopra la barra della formula.
+  trayHost(): HTMLElement {
+    return this._trayHost;
   }
 
   /// La vista del foglio mostrato.

@@ -863,7 +863,7 @@ describe("la scheda di foglio che scrive (T42)", () => {
     expect(lastContext(made)).toEqual({ cell: "B2", formula: "800" });
     expect(made.writings.every((writing) => writing?.toolbar === null)).toBe(true);
     // Niente nastro né tavolozza; un formato chiesto dalla tastiera non parte.
-    expect(root.querySelector(".grid-ribbon-host")!.childElementCount).toBe(0);
+    expect(root.querySelector(".grid-tray-host")!.childElementCount).toBe(0);
     expect(port.surfaces[0]!.paletteCommands!()).toEqual([]);
     press(inCell(made), { key: "Escape" });
     press(gridViewport(made), { key: "b", ctrlKey: true });

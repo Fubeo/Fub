@@ -1,10 +1,10 @@
 // Il menu del tasto destro della griglia, come lo ha Excel: che cosa offre
 // ogni bersaglio — una cella, l'intestazione di una riga o di una colonna,
 // la linguetta di un foglio, un oggetto — con i comandi del catalogo e le
-// finestre della barra multifunzione.
+// finestre dei fogli.
 //
-// È una dichiarazione come `tabs.ts` e non disegna niente: la barra la
-// trasforma nelle voci del menu dell'editor. Una voce che il catalogo non
+// È una dichiarazione come `tabs.ts` e non disegna niente: il vassoio la
+// trasforma nelle voci del menu dell'editor (`vassoio/menu.ts`). Una voce che il catalogo non
 // serve non si vede; una spenta dice la ragione del provider. Gli appunti
 // non stanno qui: li mette il menu dell'editor, come in ogni editor.
 import { inTable, TAB_COLORS, theObject, type MenuEntry, type RibbonView } from "./tabs";

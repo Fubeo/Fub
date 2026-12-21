@@ -2,8 +2,9 @@
 // riquadri del foglio nella barra destra (`fub.cellSide`, `fub.comments`,
 // `fub.bookFacts`) con le celle della cartella delle scene (`xlsx-grid.json`),
 // come le darebbe il provider: le scene della barra destra dei fogli le
-// fotografano. Con il vassoio (`?foglio=vassoio`) risponde anche all'elenco
-// delle funzioni del suo riquadro. I colori delle linguette del piede
+// fotografano. Per il vassoio risponde anche all'elenco delle funzioni del suo
+// riquadro e alle celle della riga Trova; col filtro (`?filtro=si`) dà lo
+// stato di un filtro. I colori delle linguette del piede
 // (`fub.sheetTabs`) li dà sempre, con la cartella delle scene: il piede li legge
 // a ogni apertura e non deve prendere un esito dalla coda della scena. Il resto
 // passa al finto di sempre.
@@ -14,10 +15,12 @@ import { params } from "./fake-ipc-casi";
 
 export const SIDE_ANSWER = WORKBOOK === "1" && params.get("riquadri") === "si";
 const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments", "fub.bookFacts"]);
-/// Con il vassoio (`?foglio=vassoio`) il finto dà anche l'elenco delle
-/// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`) e le celle della sua
-/// riga Trova (`vassoio/trova.ts`).
-const TRAY_ANSWER = WORKBOOK === "1" && params.get("foglio") === "vassoio";
+/// Per il vassoio il finto dà anche l'elenco delle funzioni del suo riquadro
+/// (`vassoio/pop-funzioni.ts`) e le celle della sua riga Trova
+/// (`vassoio/trova.ts`).
+const TRAY_ANSWER = WORKBOOK === "1";
+/// Con `?filtro=si` (la scena `foglio-filtro`) il finto dà un filtro.
+const FILTER_ANSWER = TRAY_ANSWER && params.get("filtro") === "si";
 const EVALUATE = "formulas.evaluate";
 const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions", "edit.find"]);
 
@@ -130,11 +133,11 @@ function cellSide(command: GridCommandRequest["command"]): unknown {
 const FILTER_STATE = "fub.filterState";
 const LETTERS = "ABCDEF";
 
-/// `fub.filterState`: col vassoio (`?foglio=vassoio`, la scena
-/// `foglio-filtro`) un filtro su A1:F6 con la colonna B filtrata e due suoi
+/// `fub.filterState`: con `?filtro=si` (la scena `foglio-filtro`) un filtro
+/// su A1:F6 con la colonna B filtrata e due suoi
 /// valori nascosti; senza, nessun filtro.
 function filterState(command: GridCommandRequest["command"]): unknown {
-  if (!TRAY_ANSWER) return { range: null, active: [], rows: null };
+  if (!FILTER_ANSWER) return { range: null, active: [], rows: null };
   const base = { range: "A1:F6", active: ["B"], rows: { shown: 3, total: 5 } };
   const { column } = JSON.parse(command.params || "{}") as { column?: string };
   const index = column ? LETTERS.indexOf(column) : -1;

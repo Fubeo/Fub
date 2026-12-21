@@ -7,9 +7,8 @@
 //! `UPDATE_MIRROR=1`, e il test fallisce se è stantio.
 //!
 //! Le schede e i gruppi che non sono soltanto del menu devono essere quelli
-//! della barra dei fogli (`apps/client/src/editors/grid/ribbon/tabs/`), e
-//! un comando che la barra mostra ha il posto dove la barra lo mostra per
-//! primo.
+//! delle schede dei comandi dei fogli (`apps/client/src/editors/grid/comandi/tabs/`),
+//! e un comando che le schede danno ha il posto dove lo danno per primo.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -146,7 +145,7 @@ const FILE_DELLA_BARRA: &[&str] = &[
 /// `tabs/`, e `tabs.ts` le mette in fila. Un file nuovo in `tabs/` che manca
 /// da `FILE_DELLA_BARRA` ferma il test invece di restare fuori dal controllo.
 fn barra() -> String {
-    let cartella = client("editors/grid/ribbon/tabs");
+    let cartella = client("editors/grid/comandi/tabs");
     let mut presenti: Vec<String> = std::fs::read_dir(&cartella)
         .unwrap_or_else(|error| panic!("{}: {error}", cartella.display()))
         .filter_map(|voce| {

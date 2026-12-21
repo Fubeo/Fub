@@ -1,5 +1,5 @@
 // Il presidio del catalogo dei comandi dei fogli, come quello della barra
-// (`ribbon/strings.test.ts`): gli stessi nomi fra graffe in ogni lingua,
+// (`comandi/strings.test.ts`): gli stessi nomi fra graffe in ogni lingua,
 // nessuna voce vuota, chiavi che la shell non ha, niente gergo.
 import { describe, expect, it } from "vitest";
 import { gergoIn } from "../../../i18n/gergo";

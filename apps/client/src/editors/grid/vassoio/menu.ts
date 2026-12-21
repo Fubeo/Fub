@@ -1,7 +1,7 @@
 // Il menu del tasto destro del foglio col vassoio: le voci del simulatore
 // (`xlCtx`, `PLAN-ui/src/xlsx-ops.js` 467-481) per una cella, una riga e una
 // colonna; per l'angolo, la linguetta e un oggetto, che il simulatore non ha,
-// le voci di sempre (`contextEntries` di `ribbon/context.ts`).
+// le voci di sempre (`contextEntries` di `comandi/context.ts`).
 //
 // Le figure sono quelle del simulatore, che il vassoio registra
 // (`kit/office-bar/icons.ts`). Gli appunti (Taglia, Copia, Incolla) li mette
@@ -13,10 +13,10 @@
 import { MENU_RULE, type SurfaceMenuEntry, type SurfaceMenuItem } from "../../core/editor-menu";
 import type { GridCommandState } from "../../../host/contract";
 import { commandUnavailable } from "../palette/commands";
-import type { GridMenuTarget } from "../ribbon/context";
-import { contextEntries } from "../ribbon/context";
-import { t as ribbonT, type RibbonKey } from "../ribbon/strings";
-import type { MenuEntry } from "../ribbon/tabs/base";
+import type { GridMenuTarget } from "../comandi/context";
+import { contextEntries } from "../comandi/context";
+import { t as ribbonT, type RibbonKey } from "../comandi/strings";
+import type { MenuEntry } from "../comandi/tabs/base";
 import { commentPop } from "./pop-commento";
 import { openTrayPop } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
@@ -133,8 +133,8 @@ export function trayContextMenu(ctx: TrayContext, target: GridMenuTarget): Surfa
             icon: "comment",
             chord: "Shift-F2",
             run: () => {
-              // Il riquadro si apre accanto alla cella: il nastro è l'ancora di riserva.
-              if (!ctx.life.closed) openTrayPop(ctx, commentPop, engine.ribbonHost());
+              // Il riquadro si apre accanto alla cella: l'ospite del vassoio è l'ancora di riserva.
+              if (!ctx.life.closed) openTrayPop(ctx, commentPop, engine.trayHost());
             },
           },
         ],

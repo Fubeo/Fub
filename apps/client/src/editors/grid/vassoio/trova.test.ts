@@ -57,7 +57,7 @@ describe("la riga Trova del foglio", () => {
     focus.mockClear();
     answer = () => found("A1", "C3", "D9");
     const engine: FindEngine = {
-      ribbonHost: () => host,
+      trayHost: () => host,
       run: async (id, params) => {
         const given = JSON.parse(params) as Record<string, unknown>;
         asked.push([id, given]);

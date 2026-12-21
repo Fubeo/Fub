@@ -7,7 +7,7 @@ import type { GridCommandState, GridTable } from "../../host/contract";
 import { closeContextMenu, type MenuItem } from "../../ui/menu";
 import { commandHint, commandMenuItems, openCommandMenu, type CommandMenuEngine, type CommandMenuHost } from "./menu-comandi";
 import { CATALOG_COMMANDS, CATALOG_TABS, mountGridPalette } from "./palette/commands";
-import type { RibbonView } from "./ribbon/tabs";
+import type { RibbonView } from "./comandi/tabs";
 
 const VIEW: RibbonView = {
   style: undefined,

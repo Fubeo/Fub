@@ -8,7 +8,7 @@ import { officeList, officeListbox, officePop, officePopOff, type OfficeListEntr
 import { functionInfos } from "../dialogs/function";
 import { readResult } from "../dialogs/result";
 import { t as dialogT, type DialogKey } from "../dialogs/strings";
-import { FUNCTIONS } from "../ribbon/tabs/base";
+import { FUNCTIONS } from "../comandi/tabs/base";
 import { editing, toGrid, type TrayPop } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
 import { t } from "./strings";

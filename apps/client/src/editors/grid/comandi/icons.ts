@@ -1,4 +1,4 @@
-// Le figure della barra multifunzione dei fogli, col tratto delle icone della
+// Le figure dei comandi dei fogli, col tratto delle icone della
 // shell: griglia di 24, soltanto tracciati.
 //
 // Si registrano in `ui/icons.ts` perché le voci dei menu della shell le
