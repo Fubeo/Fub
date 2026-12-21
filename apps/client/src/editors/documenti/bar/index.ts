@@ -94,7 +94,8 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     const span: DocSelection | null = chosen && !isCollapsed(chosen) ? chosen : now ? { anchor: now.start, focus: now.end } : null;
     const shown = button !== null && button.isConnected && button.offsetParent !== null;
     const at = rect ?? (shown ? undefined : selectionRect(ctx));
-    openLinkForm(button ?? ctx.layers.root, {
+    // Nella scheda di una nota il vassoio non è nella pagina, e il suo pulsante nemmeno.
+    openLinkForm(button?.isConnected ? button : ctx.layers.root, {
       url: now?.url ?? null,
       ...(at ? { at } : {}),
       lifetime: life,

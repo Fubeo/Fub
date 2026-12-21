@@ -15,7 +15,7 @@ const box = (left: number, top: number, width: number, height: number): DOMRect 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
 
 /** La mini-barra sopra un riquadro finto di 800×600, con la scelta disegnata a `rect`. */
-function setup(over: { minibar?: string; rect?: DOMRect } = {}) {
+function setup(over: { minibar?: string; rect?: DOMRect; comments?: false } = {}) {
   ensureOfficeIcons();
   const app = document.createElement("div");
   app.id = "app";
@@ -63,7 +63,7 @@ function setup(over: { minibar?: string; rect?: DOMRect } = {}) {
     colors: textColors(send),
     editable: () => state.mode !== "lettura" && !state.readonly,
     send,
-    comment,
+    ...(over.comments === false ? {} : { comment }),
     link,
   });
   const pointer = (type: string, init: PointerEventInit = {}) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerType: "mouse", ...init }));
@@ -123,6 +123,12 @@ describe("la mini-barra del documento", () => {
     expect([bar.style.left, bar.style.top]).toEqual(["250px", "158px"]);
     expect([...bar.querySelectorAll("button")].map((b) => b.dataset["m"])).toEqual(["b", "i", "u", "hl", "ink", "cm", "link"]);
     for (const b of bar.querySelectorAll("button")) expect([b.childElementCount, b.tabIndex]).toEqual([1, -1]);
+  });
+
+  it("senza un pannello dei commenti manca solo il loro pulsante", async () => {
+    const t = setup({ comments: false });
+    await t.drag(sel(0, 6));
+    expect([...t.bar()!.querySelectorAll("button")].map((b) => b.dataset["m"])).toEqual(["b", "i", "u", "hl", "ink", "link"]);
   });
 
   it("senza posto sopra va sotto, e non esce dai lati", async () => {

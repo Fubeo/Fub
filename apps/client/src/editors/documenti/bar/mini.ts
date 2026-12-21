@@ -67,8 +67,7 @@ const wantedHere = (root: HTMLElement): boolean => {
 
 export function mountMini(ctx: DxPartContext, deps: MiniDeps): Disposer {
   const { chrome, stage, content, root } = ctx.layers;
-  // Senza commenti se ne va il loro pulsante, l'ultimo, con la sua riga.
-  const buttons = deps.comment ? BUTTONS : BUTTONS.slice(0, -2);
+  const buttons = deps.comment ? BUTTONS : BUTTONS.filter((item) => item === "|" || item.id !== "cm");
   const life = openLifetime();
   let bar: HTMLElement | null = null;
   // Il mouse ha lasciato una scelta nuova: `before` è quella di prima del
