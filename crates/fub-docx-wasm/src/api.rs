@@ -382,7 +382,8 @@ impl Docs {
     /// "rects", "revision"}`; `rects` sono i rettangoli della selezione
     /// (`[[pagina, x, y, w, h], …]` in punti). Se restano scelti altri oggetti c'è anche `"also"`, le loro
     /// posizioni. Un comando che non riesce lascia il documento com'era.
-    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]).
+    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]);
+    /// `view.webLayout` prende la larghezza della colonna ([`crate::view`]).
     pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CommandRequest = request(request_bytes)?;
         if !commands::allowed(&req.id) {
@@ -412,7 +413,12 @@ impl Docs {
         let before = doc.session.layout();
         let depth = doc.session.undo_depth();
         let kept = req.stay.then(|| doc.session.sel.clone());
-        let mut result = doc.session.run(&req.id, &params)?;
+        // La vista Web porta la larghezza della colonna (`crate::view`).
+        let mut result = if req.id == "view.webLayout" {
+            crate::view::web_layout(&mut doc.session, &params)?
+        } else {
+            doc.session.run(&req.id, &params)?
+        };
         if let Some(sel) = kept {
             doc.select(&sel);
         }

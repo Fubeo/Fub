@@ -1,0 +1,106 @@
+Fub: la vista Web fa stare nella colonna una tabella più larga, come la vista
+di lettura. La colonna segue la finestra (la modalità Scrittura dei documenti):
+oltre il suo bordo la tabella resterebbe tagliata, senza modo di vederla.
+
+diff --git a/crates/layout/src/table.rs b/crates/layout/src/table.rs
+--- a/crates/layout/src/table.rs
++++ b/crates/layout/src/table.rs
+@@ -568,6 +568,9 @@ fn preferred_grid(t: &Table, avail: f32) -> Vec<f32> {
+ 
+ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, in_cell: bool, style: Option<&TableStyleProps>) -> TableFrame {
+     let ncols = grid_cols(t).max(1);
++    // Fub (patch `0007`): the web view reflows to its column too, so it fits a table as the
++    // reading view does; past the column's edge the table would be cut off.
++    let column = matches!(ctx.opts.view, ViewMode::Read | ViewMode::Web);
+     let mut grid = preferred_grid(t, avail);
+     let mut total: f32 = grid.iter().sum();
+     // A top-level table in an inherited header or footer takes its share of the defining
+@@ -596,7 +599,7 @@ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, in_cell: bool
+         total = avail;
+     }
+     // The reading view reflows to its column, so even a table with its own width fits it (#7988).
+-    if ctx.opts.view == ViewMode::Read && total > avail && avail > 0.0 {
++    if column && total > avail && avail > 0.0 {
+         let k = avail / total;
+         grid.iter_mut().for_each(|w| *w *= k);
+         total = avail;
+@@ -657,7 +660,7 @@ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, in_cell: bool
+     // The reading view fits the table into what the start offset leaves of the column, mirrored or not (#7988).
+     // Keep at least half the fitted width so the position clamp can reduce an excessive indent (#8063).
+     let room = (avail - start_offset.max(0.0)).max(acc.min(avail) / 2.0).max(1.0);
+-    if ctx.opts.view == ViewMode::Read && acc > room && !matches!(t.props.align, Some(Align::Center | Align::Right)) {
++    if column && acc > room && !matches!(t.props.align, Some(Align::Center | Align::Right)) {
+         let k = room / acc;
+         colx.iter_mut().for_each(|c| *c *= k);
+         acc = room;
+@@ -673,11 +676,7 @@ fn table_frame(ctx: &mut Ctx, t: &Table, avail: f32, depth: usize, in_cell: bool
+     };
+     // The reading view has no margin to hang a negative indent into: keep the table inside the column (#8020).
+     // The clamp also pulls in an over-large positive indent. A table wider than the column keeps its start edge.
+-    let x = if ctx.opts.view == crate::ViewMode::Read {
+-        if total > avail { if rtl { avail - total } else { 0.0 } } else { x.clamp(0.0, avail - total) }
+-    } else {
+-        x
+-    };
++    let x = if column { if total > avail { if rtl { avail - total } else { 0.0 } } else { x.clamp(0.0, avail - total) } } else { x };
+     TableFrame { ncols, colx, acc, total, margins_def, tborders, rtl, x }
+ }
+ 
+diff --git a/crates/layout/src/tests/web_tables.rs b/crates/layout/src/tests/web_tables.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/layout/src/tests/web_tables.rs
+@@ -0,0 +1,42 @@
++//! The web view fits a table wider than its column into it, as the reading view does (Fub's
++//! vendored copy, patch `0007`): the column follows the window, and past its edge the table
++//! would be cut off.
++
++use crate::{LayoutCache, LayoutOptions, Placed, StoryRef, ViewMode, layout};
++use wordcraft_doc::props::Align;
++use wordcraft_doc::{Block, Document, Path, Table};
++
++/// The left and right edges of the table's cells, and the column's.
++fn edges(fixed: bool, indent: f32, align: Option<Align>, view: ViewMode) -> ((f32, f32), (f32, f32)) {
++    let mut d = Document::from_text("Before.");
++    let mut t = Table::new(2, 4, 468.0);
++    t.props.fixed = fixed;
++    t.props.indent = Some(indent);
++    t.props.align = align;
++    d.insert_block(StoryRef::Body, &Path::top(1), Block::Table(t)).unwrap();
++    let l = layout(&d, &mut LayoutCache::new(), &LayoutOptions { view, web_width: 360.0, ..Default::default() });
++    let p = &l.pages[0];
++    let cells = p.items.iter().filter_map(|i| if let Placed::Cell { rect, .. } = i { Some(*rect) } else { None });
++    let cells = cells.fold((f32::MAX, 0.0f32), |(l, r), c| (l.min(c.x), r.max(c.x + c.w)));
++    (cells, (p.body.x, p.body.x + p.body.w))
++}
++
++#[test]
++fn the_web_view_fits_a_wide_table_to_its_column() {
++    crate::test_fonts();
++    for fixed in [false, true] {
++        for (indent, align) in [(0.0, None), (36.0, None), (-20.0, None), (0.0, Some(Align::Center)), (0.0, Some(Align::Right))] {
++            let ((left, right), (x0, x1)) = edges(fixed, indent, align, ViewMode::Web);
++            assert!(right > left, "cells placed");
++            let case = format!("fixed {fixed}, indent {indent}, {align:?}");
++            assert!(left >= x0 - 0.5 && right <= x1 + 0.5, "{case}: cells {left}..{right}, column {x0}..{x1}");
++        }
++    }
++}
++
++#[test]
++fn a_printed_page_keeps_the_table_width() {
++    crate::test_fonts();
++    let ((left, right), _) = edges(true, 0.0, None, ViewMode::Print);
++    assert!((right - left - 468.0).abs() < 1.0, "{left}..{right}");
++}
+diff --git a/crates/layout/src/tests.rs b/crates/layout/src/tests.rs
+--- a/crates/layout/src/tests.rs
++++ b/crates/layout/src/tests.rs
+@@ -32,6 +32,7 @@ mod textbox;
+ mod times_twin_fallback;
+ mod vertical;
+ mod web_floats;
++mod web_tables;
+ 
+ const WRAP_TEST_FONT: &str = "Source Sans 3";
+ 

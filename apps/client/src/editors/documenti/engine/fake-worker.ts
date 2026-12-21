@@ -72,6 +72,8 @@ const KNOWN_COMMANDS = new Set([
   "format.bold",
   "review.markup",
   "review.wordCount",
+  "view.printLayout",
+  "view.webLayout",
   ...FAKE_OBJECT_COMMANDS,
 ]);
 

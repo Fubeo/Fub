@@ -1,8 +1,9 @@
 // Il vassoio del documento (T27): la barra a sezioni del kit (`kit/office-bar`)
 // con le voci di `spec.ts`, montata come parte della superficie. Legge lo stato
 // dei comandi dal motore (`state.ts`), dà i comandi alla selezione del suo
-// riquadro, offre alla shell le stesse azioni (`commands.ts`) e la voce
-// «Registra» della banda di stato.
+// riquadro, offre alla shell le stesse azioni (`commands.ts`), le voci del
+// testo nel menu del tasto destro (`context-menu.ts`) e la voce «Registra»
+// della banda di stato.
 import { createOfficeBar } from "../../../kit/office-bar";
 import { ensureFloatingBarIcons } from "../../../kit/floating-bar/icons";
 import { iconEl } from "../../../ui/icons";
@@ -10,6 +11,7 @@ import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
 import { docEditorActions, runDocKey, type DocActionDeps } from "./commands";
+import { mountTextMenu } from "./context-menu";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
 import type { Band } from "./running-form";
@@ -143,6 +145,7 @@ export function mount(ctx: DxPartContext): Disposer {
   };
   const actions = docEditorActions(actionDeps);
   life.add(ctx.offer.actions(actions));
+  life.add(mountTextMenu(ctx, { cmd: () => source.read().cmd, editable, send, styles: deps.styles, find: deps.find }));
   life.listen(ctx.layers.root, "keydown", (event) => {
     if (event.defaultPrevented || ctx.keys.depth() > 0) return;
     const target = event.target;

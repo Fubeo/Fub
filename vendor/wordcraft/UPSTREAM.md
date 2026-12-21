@@ -38,7 +38,7 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | `crates/docbin/` | `crates/docbin/` | nessuna |
 | `crates/formats/` | `crates/formats/` | nessuna |
 | `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
-| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`) |
+| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`) |
 | `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
@@ -87,6 +87,20 @@ Le patch di `patches/`, una per ragione:
   `ShapeExtra::extensions` di craft-wordmodel (patch `0011` di craft-libs),
   perché `model_bridge` porti da un modello all'altro le estensioni delle
   proprietà di una forma che nessuno dei due legge.
+- `0006-vista-web-intorno-agli-oggetti`: nella vista Web (e nelle altre
+  continue) il testo gira intorno agli oggetti mobili come sulla pagina
+  stampata, invece di passarci sotto. La pagina Web è una sola, lunga quanto
+  il testo: l'oggetto si mette dalla cima del suo paragrafo (una posizione in
+  giù dalla pagina o dal margine cadrebbe in un punto qualunque), di traverso
+  com'è ma dentro la colonna, ed entra nelle aree di avvolgimento della
+  pagina; il trascinamento misura dalla stessa cima. Serve alla modalità
+  Scrittura dei documenti, che impagina la colonna sulla larghezza del
+  riquadro; va proposta all'upstream.
+- `0007-vista-web-tabelle-nella-colonna`: la vista Web fa stare nella colonna
+  una tabella più larga, anche con la sua larghezza fissa, come già la vista
+  di lettura (`table_frame`). Con la colonna che segue la finestra, oltre il
+  bordo la tabella resterebbe tagliata senza modo di vederla; la pagina
+  stampata non cambia. Va proposta all'upstream insieme alla `0006`.
 - `0008-intestazione-e-pie-in-ogni-sezione`: «Rimuovi piè di pagina» toglie
   il piè da ogni sezione, come «Rimuovi intestazione» fa con la sua (prima
   solo dall'ultima, e le altre lo tenevano); `insert.pageNumber` riconosce il

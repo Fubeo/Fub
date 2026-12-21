@@ -28,6 +28,14 @@ path = "patches/0005-estensioni-delle-forme.patch"
 sha256 = "sha256:99e20d1b45710362a6dab1898f95e7a096fb16cbfca6f6fac8528182d4d8bbe7"
 
 [[patch]]
+path = "patches/0006-vista-web-intorno-agli-oggetti.patch"
+sha256 = "sha256:acdfe5cbd253428f8e7a4ec7643bf3896f8cd7240df58a4f4b64cbcfbbc390bc"
+
+[[patch]]
+path = "patches/0007-vista-web-tabelle-nella-colonna.patch"
+sha256 = "sha256:734ac23bd63c0654fbbdd557a3a8a7406bdbdbb224605806391f9b20754fe7f0"
+
+[[patch]]
 path = "patches/0008-intestazione-e-pie-in-ogni-sezione.patch"
 sha256 = "sha256:cdb832e7386a61c3a24e549d9767c9c4cf574135f0397dbf994d22e0f1480675"
 
@@ -1778,10 +1786,12 @@ upstream = "sha256:7e8b2316f07ffcceb310864c9cf39d7afbd8370074e3ce5c7564792f65664
 [[file]]
 path = "crates/layout/src/floats.rs"
 upstream = "sha256:ad69dd10a19a0f73992d11f43817a689b30a09d0473d97c6018e3cc1a9593bef"
+result = "sha256:00adbfc411e5d0110a88d364e9c40cb4269abb15da05d1103890cb1e0cadd5f3"
 
 [[file]]
 path = "crates/layout/src/flow.rs"
 upstream = "sha256:5be9d2f2601b81e3f40faa7c172bfcfa793d604fb1ce3b4c96fc1cedcccec4af"
+result = "sha256:fe46c776e10d2d831097ed0f6c0693335acd78418879e2ea30ff4d06eb3f8da6"
 
 [[file]]
 path = "crates/layout/src/headers.rs"
@@ -1920,6 +1930,7 @@ upstream = "sha256:c6cb1c016b1afaf6c8f4b3e88e1f711f3bee459fa2d3b8be39bf8598df5ce
 [[file]]
 path = "crates/layout/src/table.rs"
 upstream = "sha256:731b9cdbf122174c68030844e1add55d7f5741a8cb792d1a3c3e00d0b0b9dd50"
+result = "sha256:a7c70cbb568213aa04ebc46dd18a773d608c21ea0fef23e5d0e13766f2513c2c"
 
 [[file]]
 path = "crates/layout/src/table_flow.rs"
@@ -1928,6 +1939,7 @@ upstream = "sha256:74a27bc6936dddabb943746ebdc26e6b7b83efb76d42b7c9d7cb8773396a6
 [[file]]
 path = "crates/layout/src/tests.rs"
 upstream = "sha256:1d4338897e79f6c45feac78498243553ca97a9b1e855ea479e352f65f1c7b22f"
+result = "sha256:ec428f01074feca33f46620ca8f2702b11537236e9402c2c74ea4c8274908e7b"
 
 [[file]]
 path = "crates/layout/src/tests/autospace.rs"
@@ -2040,6 +2052,16 @@ upstream = "sha256:7cdb7d0f21030fcf191d3058ea14cabdd36b83761a56b49e62ec648d03db5
 [[file]]
 path = "crates/layout/src/tests/vertical.rs"
 upstream = "sha256:3f7645657acff64976a54d0479b8ee33ed1f12f63dae5e4ece3bb9d4a8f96c14"
+
+[[file]]
+path = "crates/layout/src/tests/web_floats.rs"
+upstream = "none"
+result = "sha256:ae7653acaeca6b6d81751c9b5d8e6f48acaeca880851e1db28c26f7c448448f6"
+
+[[file]]
+path = "crates/layout/src/tests/web_tables.rs"
+upstream = "none"
+result = "sha256:a533bfdac0c9e2f4ffc0ac781d3527d2c89fd487e2f24dc79ae8c20d2fc567c7"
 
 [[file]]
 path = "crates/layout/src/textbox.rs"
