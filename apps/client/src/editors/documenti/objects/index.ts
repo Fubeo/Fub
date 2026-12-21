@@ -38,7 +38,22 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
   const root = stage.closest<HTMLElement>(".dx");
   const life = openLifetime();
   const frame = createFrame(ctx);
-  const pick = createPick(ctx);
+  /** Il puntatore fermo o di passaggio sulla carta, in pixel della finestra; `null` altrove o durante un gesto. */
+  let pointed: { readonly x: number; readonly y: number } | null = null;
+  let hover = 0;
+  // Dopo il testo, che nel suo giro scrive «text»: sull'oggetto la mano è quella che sposta. Vale anche
+  // quando il motore risponde dopo che il puntatore si è fermato.
+  const showHand = (): void => {
+    if (pointed === null) return;
+    cancelAnimationFrame(hover);
+    hover = requestAnimationFrame(() => {
+      const { mode, tool } = ctx.state.get();
+      if (pointed === null || mode === "lettura" || tool !== null) return;
+      const object = pick.at(pagePoint({ clientX: pointed.x, clientY: pointed.y }));
+      if (object) stage.dataset[DX_ATTR.cur] = floats(object) && editable() ? "move" : "pointer";
+    });
+  };
+  const pick = createPick(ctx, showHand);
   let settle = false;
   let layer: Disposer | null = null;
   let toolLayer: Disposer | null = null;
@@ -269,19 +284,17 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
   };
   life.add(ctx.pointer.claim(POINTER_PRIORITY.objects, onDown));
 
-  let hover = 0;
   life.listen(stage, "pointermove", (event) => {
+    pointed = null;
     if (event.pointerType === "touch" || event.buttons !== 0) return;
     const { mode, tool } = ctx.state.get();
     if (mode === "lettura" || tool !== null) return;
-    const p = pagePoint(event);
-    pick.hover(p);
-    cancelAnimationFrame(hover);
-    // Dopo il testo, che nel suo giro scrive «text»: sull'oggetto la mano è quella che sposta.
-    hover = requestAnimationFrame(() => {
-      const object = pick.at(p);
-      if (object) stage.dataset[DX_ATTR.cur] = floats(object) && editable() ? "move" : "pointer";
-    });
+    pointed = { x: event.clientX, y: event.clientY };
+    pick.hover(pagePoint(event));
+    showHand();
+  });
+  life.listen(stage, "pointerleave", () => {
+    pointed = null;
   });
   life.add(() => cancelAnimationFrame(hover));
 
