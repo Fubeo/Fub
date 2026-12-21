@@ -32,7 +32,7 @@
 
 use fub_abi::model::Span;
 use fub_abi::query::{QueryExpr, QueryPredicate, TextMode};
-use fub_abi::rules::composition::{cluster_end, composed};
+use fub_abi::rules::composition::{cluster_end, composed, unaccented};
 use fub_abi::traits::IndexQuery;
 
 /// Quante occorrenze al massimo si riportano per documento.
@@ -61,7 +61,7 @@ const MAX_DOCS: usize = 64;
 /// ciò che si è chiesto di non trovare.
 ///
 /// I doppioni si tolgono **con la stessa regola con cui poi si cercherà**, cioè
-/// [`same_needle`], che è [`prefix_len_ci`] — quella di [`locate`]. Non è un
+/// [`same_needle`], che è [`prefix_len_there`] — quella di [`locate`]. Non è un
 /// dettaglio di stile: `Rust rust` sono due testi diversi per `==` e uno solo
 /// per chi cerca, quindi con l'uguaglianza esatta il vault si scandiva **due
 /// volte per trovare le stesse posizioni**, su ognuno dei [`MAX_DOCS`] documenti
@@ -69,11 +69,11 @@ const MAX_DOCS: usize = 64;
 /// di riscriverla: un dedup più largo di quello con cui si cerca — per esempio
 /// `to_lowercase` sull'intera stringa — fonderebbe testi che `locate` distingue,
 /// e allora non sarebbe più lavoro risparmiato ma un'occorrenza persa.
-pub(crate) fn wanted(query: &IndexQuery) -> Vec<String> {
+pub(crate) fn wanted(query: &IndexQuery) -> Vec<Needle> {
     let IndexQuery::Documents { matching, .. } = query else {
         return Vec::new();
     };
-    let mut out: Vec<String> = Vec::new();
+    let mut out: Vec<Needle> = Vec::new();
     for needle in needles_of(matching) {
         if !out.iter().any(|already| same_needle(already, &needle)) {
             out.push(needle);
@@ -84,17 +84,25 @@ pub(crate) fn wanted(query: &IndexQuery) -> Vec<String> {
 
 /// Se due testi da cercare sono lo **stesso** testo per chi cercherà.
 ///
-/// È [`prefix_len_ci`] usata per intero invece che come prefisso: `b` combacia
+/// È [`prefix_len_there`] usata per intero invece che come prefisso: `b` combacia
 /// con `a` a meno del caso **e** lo consuma tutto. Una funzione e non un
-/// `to_lowercase().eq()` perché il confronto di `locate` è carattere per
-/// carattere sulle forme minuscole, e quella scorciatoia non è la stessa regola
-/// — `İ` e `i̇` sono uguali per `to_lowercase` e diversi per `prefix_len_ci`,
-/// che è chi decide davvero cosa si trova.
-fn same_needle(a: &str, b: &str) -> bool {
-    prefix_len_there(a, b) == Some(a.len())
+/// `to_lowercase().eq()` perché quella scorciatoia non è la stessa regola: chi
+/// decide davvero cosa si trova è `prefix_len_there`, accenti compresi.
+fn same_needle(a: &Needle, b: &Needle) -> bool {
+    a.as_written == b.as_written
+        && prefix_len_there(&a.text, &b.text, a.as_written) == Some(a.text.len())
 }
 
-fn needles_of(expr: &QueryExpr) -> Vec<String> {
+/// Un testo da trovare, e con quale confronto.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Needle {
+    text: String,
+    /// «Maiuscole esatte»: maiuscole e accenti contano, come per l'indice che ha
+    /// scelto le note. Senza, non contano né le une né gli altri.
+    as_written: bool,
+}
+
+fn needles_of(expr: &QueryExpr) -> Vec<Needle> {
     let mut out = Vec::new();
     for clause in &expr.any {
         for literal in &clause.all {
@@ -104,6 +112,10 @@ fn needles_of(expr: &QueryExpr) -> Vec<String> {
             let QueryPredicate::Text(text) = &literal.predicate else {
                 continue;
             };
+            let needle = |piece: &str| Needle {
+                text: piece.to_string(),
+                as_written: text.case_sensitive,
+            };
             match text.mode {
                 // La sequenza esatta è **una** cosa da trovare: spezzarla in
                 // termini darebbe le posizioni delle parole prese da sole, che
@@ -111,14 +123,14 @@ fn needles_of(expr: &QueryExpr) -> Vec<String> {
                 TextMode::Phrase => {
                     let phrase = text.text.trim();
                     if !phrase.is_empty() {
-                        out.push(phrase.to_string());
+                        out.push(needle(phrase));
                     }
                 }
                 // Ogni termine è una cosa da trovare: chi cerca due parole vuole
                 // saltare all'una o all'altra, non al punto in cui compaiono di
                 // fila (che potrebbe non esistere).
                 TextMode::Terms => {
-                    out.extend(text.text.split_whitespace().map(str::to_string));
+                    out.extend(text.text.split_whitespace().map(needle));
                 }
             }
         }
@@ -141,17 +153,19 @@ pub(crate) fn max_docs() -> usize {
 /// saltare, e `aa` in `aaaa` sono **due** punti, non tre.
 ///
 /// Il confronto ignora il **caso**, come lo ignora ogni motore di ricerca di
-/// note: chi cerca `rust` vuole anche il `Rust` in cima al paragrafo. E ignora
-/// la **codifica**, cioè con quale sequenza di code point una lettera accentata
-/// è stata scritta, perché `però` battuto sulla tastiera e `però` sincronizzato
-/// da macOS sono la stessa parola. Ignora solo quelle due — un accento **c'è o
-/// non c'è** (`però` non è `pero`), e punteggiatura e forme flesse restano ciò
-/// che sono, perché normalizzarle qui vorrebbe dire riscrivere la
-/// tokenizzazione di chi indicizza, in un secondo posto e con altre regole.
-pub(crate) fn locate(source: &str, needles: &[String]) -> Vec<Span> {
+/// note: chi cerca `rust` vuole anche il `Rust` in cima al paragrafo. Ignora la
+/// **codifica**, cioè con quale sequenza di code point una lettera accentata è
+/// stata scritta, perché `però` battuto sulla tastiera e `però` sincronizzato
+/// da macOS sono la stessa parola. E ignora gli **accenti**, con la stessa
+/// regola dell'indice ([`unaccented`]): chi cerca `perche` trova la nota col
+/// «perché», e deve arrivarci. Punteggiatura e forme flesse restano ciò che
+/// sono, perché normalizzarle qui vorrebbe dire riscrivere la tokenizzazione di
+/// chi indicizza, in un secondo posto e con altre regole. Con le maiuscole
+/// esatte ([`Needle::as_written`]) resta la sola codifica.
+pub(crate) fn locate(source: &str, needles: &[Needle]) -> Vec<Span> {
     let mut spans: Vec<Span> = Vec::new();
     for needle in needles {
-        if needle.is_empty() {
+        if needle.text.is_empty() {
             continue;
         }
         let mut from = 0usize;
@@ -193,7 +207,7 @@ pub(crate) fn locate(source: &str, needles: &[String]) -> Vec<Span> {
 }
 
 /// La prima occorrenza di `needle` che comincia a `from` o dopo.
-fn first_at_or_after(source: &str, needle: &str, from: usize) -> Option<Span> {
+fn first_at_or_after(source: &str, needle: &Needle, from: usize) -> Option<Span> {
     if from > source.len() {
         return None;
     }
@@ -206,7 +220,7 @@ fn first_at_or_after(source: &str, needle: &str, from: usize) -> Option<Span> {
         .map(|(offset, _)| start + offset)
         .chain(std::iter::once(source.len()))
     {
-        if let Some(len) = prefix_len_there(&source[at..], needle) {
+        if let Some(len) = prefix_len_there(&source[at..], &needle.text, needle.as_written) {
             return Some(Span::new(at, at + len));
         }
     }
@@ -214,7 +228,7 @@ fn first_at_or_after(source: &str, needle: &str, from: usize) -> Option<Span> {
 }
 
 /// Quanti **byte** di `hay` occupa il prefisso uguale a `needle` a meno del
-/// caso, se c'è.
+/// caso e degli accenti, se c'è; con `as_written` contano tutti e due.
 ///
 /// Il confronto è carattere per carattere e non su una copia minuscola di tutto
 /// il documento, e la ragione è che gli offset sono il prodotto di questa
@@ -233,7 +247,7 @@ fn first_at_or_after(source: &str, needle: &str, from: usize) -> Option<Span> {
 ///
 /// La corsia veloce è ASCII contro ASCII, dove la NFC è l'identità e non c'è
 /// niente da comporre — cioè su quasi ogni byte di quasi ogni scansione.
-fn prefix_len_there(hay: &str, needle: &str) -> Option<usize> {
+fn prefix_len_there(hay: &str, needle: &str, as_written: bool) -> Option<usize> {
     let (mut h, mut n) = (0usize, 0usize);
     while n < needle.len() {
         if h >= hay.len() {
@@ -242,9 +256,11 @@ fn prefix_len_there(hay: &str, needle: &str) -> Option<usize> {
         let (end_h, end_n) = (cluster_end(hay, h), cluster_end(needle, n));
         let (cluster_h, cluster_n) = (&hay[h..end_h], &needle[n..end_n]);
         let equal = match (cluster_h.as_bytes(), cluster_n.as_bytes()) {
-            ([a], [b]) if a.is_ascii() && b.is_ascii() => a.eq_ignore_ascii_case(b),
+            ([a], [b]) if as_written => a == b,
+            ([a], [b]) => a.eq_ignore_ascii_case(b),
+            _ if as_written => composed(cluster_h) == composed(cluster_n),
             _ => {
-                let (a, b) = (composed(cluster_h), composed(cluster_n));
+                let (a, b) = (unaccented(cluster_h), unaccented(cluster_n));
                 let (mut a, mut b) = (a.chars(), b.chars());
                 loop {
                     match (a.next(), b.next()) {
@@ -270,6 +286,24 @@ mod tests {
     use fub_abi::model::DocId;
     use fub_abi::query::{QueryClause, QueryLiteral, TextQuery};
     use fub_abi::traits::{Excerpts, LinkDirection, PropertyFilter, PropertyTest};
+
+    // Gli aiuti dei test: testi nudi, col confronto di serie (senza maiuscole
+    // esatte).
+    fn wanted(query: &IndexQuery) -> Vec<String> {
+        super::wanted(query).into_iter().map(|n| n.text).collect()
+    }
+
+    fn needle(text: &str, as_written: bool) -> Needle {
+        Needle {
+            text: text.to_string(),
+            as_written,
+        }
+    }
+
+    fn locate(source: &str, needles: &[String]) -> Vec<Span> {
+        let needles: Vec<Needle> = needles.iter().map(|n| needle(n, false)).collect();
+        super::locate(source, &needles)
+    }
 
     fn text_query(text: &str, mode: TextMode, negated: bool) -> IndexQuery {
         IndexQuery::Documents {
@@ -355,18 +389,51 @@ mod tests {
         // Prefisso e termine intero: `arch` sta dentro `architettura`, e chi ha
         // cercato tutti e due vuole tutti e due.
         two("arch", "architettura");
-        // Accenti e forme flesse: il caso si ignora, il resto no — è la riga
-        // scritta su `locate`, e vale anche di qua.
-        two("però", "pero");
+        // Le forme flesse: maiuscole e accenti si ignorano, il resto no — è la
+        // riga scritta su `locate`, e vale anche di qua.
         two("gatto", "gatti");
-        // E il caso in cui `to_lowercase()` sull'intera stringa avrebbe fuso
-        // due testi che `prefix_len_ci` distingue: `İ` minuscolo è **due**
-        // caratteri, e `locate` confronta carattere per carattere.
-        two("İ", "i\u{307}");
-        assert!(
-            locate("i\u{307}", &["İ".to_string()]).is_empty(),
-            "the searcher must distinguish them, otherwise the dedup could have merged them"
-        );
+        // E il verso opposto: ciò che `locate` non distingue è un testo solo.
+        let n = wanted(&text_query("però pero PERÒ", TextMode::Terms, false));
+        assert_eq!(n, ["però"]);
+    }
+
+    /// Chi cerca senza accento arriva alla parola accentata, e viceversa: le due
+    /// scritture dell'accento comprese. Lo span resta quello del sorgente.
+    #[test]
+    fn a_word_typed_without_the_accent_is_located() {
+        for source in [
+            "Il perché è qui",
+            "Il perche\u{301} è qui",
+            "Il PERCHE è qui",
+        ] {
+            for typed in ["perche", "perché"] {
+                let spans = locate(source, &[typed.to_string()]);
+                assert_eq!(spans.len(), 1, "`{typed}` in `{source}`");
+                let slice = &source[spans[0].start..spans[0].end];
+                assert_eq!(unaccented(slice).to_lowercase(), "perche");
+            }
+        }
+    }
+
+    /// «Maiuscole esatte» sceglie le note con maiuscole e accenti com'erano
+    /// scritti: il salto non può portare su una parola che la nota giusta ha
+    /// solo per caso. La codifica dell'accento resta indifferente.
+    #[test]
+    fn the_exact_search_locates_only_what_is_written() {
+        let mut query = text_query("Però", TextMode::Terms, false);
+        if let IndexQuery::Documents { matching, .. } = &mut query {
+            if let QueryPredicate::Text(text) = &mut matching.any[0].all[0].predicate {
+                text.case_sensitive = true;
+            }
+        }
+        let needles = super::wanted(&query);
+        assert_eq!(needles, [needle("Però", true)]);
+        let source = "però Pero Però Pero\u{300}";
+        let found: Vec<&str> = super::locate(source, &needles)
+            .iter()
+            .map(|s| &source[s.start..s.end])
+            .collect();
+        assert_eq!(found, ["Però", "Pero\u{300}"]);
     }
 
     #[test]
@@ -463,7 +530,7 @@ mod tests {
     /// del sorgente, che è ciò che l'editor apre.
     ///
     /// È la metà kernel di `crates/fub-abi/tests/una_sola_forma_normalizzata.rs`:
-    /// sta qui perché `prefix_len_ci` è privata, e privata resta.
+    /// sta qui perché `prefix_len_there` è privata, e privata resta.
     #[test]
     fn accent_encoding_does_not_hide_a_word() {
         let composed_text = "Il caffè è pronto";
@@ -490,11 +557,6 @@ mod tests {
                 "the span cuts `{slice:?}` instead of the word"
             );
         }
-
-        // E il verso che protegge: comporre non fonde un accento con la sua
-        // assenza. `pero` e `però` restano due parole, come dice `locate`.
-        assert!(locate("il pero in giardino", &["pero\u{300}".to_string()]).is_empty());
-        assert!(locate("però", &["pero".to_string()]).is_empty());
     }
 
     #[test]

@@ -7,6 +7,7 @@
 // pulita. «Tutto» non ha prefisso: è il modo di chi non scrive prefissi, e
 // dentro ci stanno le note per nome, il testo delle note e i titoli della nota
 // aperta. Tab non cambia modo: mostra le azioni della riga (`actions.ts`).
+import { searchKey } from "../../../rules/mirrored";
 
 /// I modi. `all` è «Tutto»; `settings` è «Impostazioni» (`,`); `workspaces` è «Workspace» (`|`); `line` è «Riga» (`:`).
 export type Mode = "all" | "commands" | "settings" | "workspaces" | "tags" | "people" | "blocks" | "help" | "line";
@@ -134,8 +135,8 @@ export function linePlace(text: string, target: LineTarget): LinePlace {
   return { line, column, char: start + column - 1, lines: starts.length };
 }
 
-/// Le voci il cui testo contiene ogni parola della domanda, senza badare alle
-/// maiuscole. A domanda vuota restano tutte. Con `prefixFirst` quelle che
+/// Le voci il cui testo contiene ogni parola della domanda, senza badare a
+/// maiuscole e accenti (`searchKey`, come l'indice). A domanda vuota restano tutte. Con `prefixFirst` quelle che
 /// cominciano con la domanda passano davanti; fra pari l'ordine non cambia.
 export function filterByText<T>(
   items: readonly T[],
@@ -143,12 +144,12 @@ export function filterByText<T>(
   textOf: (item: T) => string,
   prefixFirst = false,
 ): T[] {
-  const wanted = query.trim().toLocaleLowerCase();
+  const wanted = searchKey(query);
   if (wanted === "") return [...items];
   const terms = wanted.split(/\s+/);
   const kept: { item: T; leading: boolean }[] = [];
   for (const item of items) {
-    const text = textOf(item).toLocaleLowerCase();
+    const text = searchKey(textOf(item));
     if (terms.every((term) => text.includes(term))) kept.push({ item, leading: text.startsWith(wanted) });
   }
   if (!prefixFirst) return kept.map((each) => each.item);

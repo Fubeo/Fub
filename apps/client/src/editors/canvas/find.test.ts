@@ -61,16 +61,16 @@ describe("le corrispondenze nel documento (T60)", () => {
     expect(ids(doc, "   ")).toEqual([]);
   });
 
-  it("le maiuscole non contano, gli accenti sì, e NFD vale NFC: come la ricerca del vault", () => {
+  it("maiuscole e accenti non contano, comunque siano scritti: come la ricerca del vault", () => {
     const accents = board([
       node({ id: "nfc", type: "text", text: "La Città di Perù" }),
       node({ id: "nfd", type: "text", x: 300, text: "la città vecchia" }),
       node({ id: "senza", type: "text", x: 600, text: "la citta nuova" }),
     ]);
-    expect(ids(accents, "CITTÀ")).toEqual(["nfc", "nfd"]);
-    expect(ids(accents, "città")).toEqual(["nfc", "nfd"]);
-    expect(ids(accents, "citta")).toEqual(["senza"]);
-    expect(findKey("  PERÙ ")).toBe("perù");
+    for (const typed of ["CITTÀ", "citta\u0300", "citta"]) {
+      expect(ids(accents, typed)).toEqual(["nfc", "nfd", "senza"]);
+    }
+    expect(findKey("  PERÙ ")).toBe("peru");
   });
 
   it("le schede delle note trovate dall'indice sono risultati anche se il loro nome non c'entra", () => {

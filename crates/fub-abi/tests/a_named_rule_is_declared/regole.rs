@@ -1311,6 +1311,27 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-abi/src/rules/composition.rs::unaccented",
+            (
+                Family::NfcOnly,
+                "non è una regola di identità: è come **cerca** chi non scrive gli accenti. \
+                 Diverge da `composed` perché toglie i segni U+0300-U+036F prima di ricomporre, \
+                 e due note che differiscono per un accento restano due note: nessuna \
+                 risoluzione di un nome passa da qui.",
+            ),
+        ),
+        (
+            "crates/fub-features/src/search/prose.rs::folded",
+            (
+                Family::PerCharacterCase,
+                "la forma di una parola nell'indice e nella domanda: `unaccented` più il \
+                 minuscolo. Diverge da `resolution_key` perché trova invece di identificare \
+                 (`perche` trova «perché»), e non rifila: gli spazi li toglie il tokenizer. \
+                 Piega carattere per carattere perché i due capi passano tutti e due di qui; \
+                 la corsia ASCII dà la stessa risposta senza ricomporre.",
+            ),
+        ),
+        (
             "crates/fub-abi/src/rules/path.rs::exact_key",
             (
                 Family::NfcOnly,
