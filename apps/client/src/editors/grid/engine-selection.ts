@@ -8,6 +8,7 @@ import { normalizedSelection, type GridPosition, type GridSelection } from "./mo
 import { expandToMerges, mergeAt, type GridRange } from "./merges";
 import { localInput } from "./workbook";
 import { clamp, tableRange } from "./engine-geometry";
+import { JUMP, LAST_CELL, landingOf } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
 export const selectionMethods = {
@@ -151,8 +152,9 @@ export const selectionMethods = {
   },
 
   /// Ctrl+freccia: fino al bordo dei dati, con la regola di ogni tabella
-  /// (`dataEdge`); le righe e le colonne nascoste si saltano, e contano le
-  /// celle lette.
+  /// (`dataEdge`); le righe e le colonne nascoste si saltano. Se per
+  /// decidere serve una cella non ancora letta, il bordo lo dice il motore,
+  /// che ha il foglio intero.
   _jump(this: GridEngine, rowStep: -1 | 0 | 1, columnStep: -1 | 0 | 1, extend: boolean): void {
     const axis = rowStep ? "row" : "column";
     const step = rowStep || columnStep;
@@ -161,9 +163,57 @@ export const selectionMethods = {
       ? { row: index, column: from.column }
       : { row: from.row, column: index };
     const start = axis === "row" ? from.row : from.column;
-    const index = dataEdge(start, (current) => this._nextVisible(axis, current, step), (current) => this._filled(at(current)));
-    if (index === start) return;
-    this._select(at(index), extend);
+    let unread = false;
+    const index = dataEdge(start, (current) => this._nextVisible(axis, current, step), (current) => {
+      if (!this._windowAt(at(current))) unread = true;
+      return this._filled(at(current));
+    });
+    const local = () => {
+      if (index !== start) this._select(at(index), extend);
+    };
+    if (!unread || !this._serves(JUMP)) {
+      local();
+      return;
+    }
+    const selected = this._selection;
+    const params = JSON.stringify({ dr: rowStep, dc: columnStep, extend, jump: true });
+    void this.query(JUMP, params).then((read) => {
+      if (this._destroyed || this._selection !== selected) return;
+      const landing = landingOf(read);
+      if (!landing) {
+        local();
+        return;
+      }
+      const { active, range } = landing;
+      // Allargando, si è mosso il capo dell'intervallo lontano dalla cella attiva.
+      const reached = axis === "row"
+        ? (!extend ? active.row : range.rowStart < active.row ? range.rowStart : range.rowEnd)
+        : (!extend ? active.column : range.columnStart < active.column ? range.columnStart : range.columnEnd);
+      this._select(at(this._nearestVisible(axis, reached)), extend);
+    });
+  },
+
+  /// Ctrl+Fine: l'ultima riga e l'ultima colonna con dati, che sa il motore.
+  /// Senza la sua risposta, l'ultima cella della griglia.
+  _lastCell(this: GridEngine, extend: boolean): void {
+    const edge = () => this._select({ row: this._edgeVisible("row", true), column: this._edgeVisible("column", true) }, extend);
+    if (!this._serves(LAST_CELL)) {
+      edge();
+      return;
+    }
+    const selected = this._selection;
+    void this.query(LAST_CELL, JSON.stringify({ kind: "lastCell" })).then((read) => {
+      if (this._destroyed || this._selection !== selected) return;
+      const landing = landingOf(read);
+      if (!landing) {
+        edge();
+        return;
+      }
+      this._select({
+        row: this._nearestVisible("row", landing.active.row),
+        column: this._nearestVisible("column", landing.active.column),
+      }, extend);
+    });
   },
 
   /// PagSu e PagGiù (con Alt, PagSu e PagGiù di lato): una schermata di

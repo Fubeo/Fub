@@ -139,10 +139,10 @@ export const keysMethods = {
         row: modifier ? this._edgeVisible("row", false) : (extend ? this._selection.focus : this._active()).row,
         column: this._edgeVisible("column", false),
       }, extend); break;
-      case "End": this._select({
-        row: modifier ? this._edgeVisible("row", true) : (extend ? this._selection.focus : this._active()).row,
-        column: this._edgeVisible("column", true),
-      }, extend); break;
+      case "End":
+        if (modifier) this._lastCell(extend);
+        else this._select({ row: (extend ? this._selection.focus : this._active()).row, column: this._edgeVisible("column", true) }, extend);
+        break;
       case "PageUp": this._page(event.altKey ? "column" : "row", -1, extend); break;
       case "PageDown": this._page(event.altKey ? "column" : "row", 1, extend); break;
       case "Delete":

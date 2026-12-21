@@ -47,6 +47,12 @@ corre all'altro capo (fino a `XFD` o all'ultima riga). Una riga intera fuori
 vista si porta in vista solo in verticale, una colonna solo in orizzontale
 (`_adoptSelection` in `apps/client/src/editors/grid/engine-commands.ts`).
 
+Ctrl+frecce salta al bordo dei dati e Ctrl+Fine va all'ultima riga e colonna
+con dati, anche nelle righe che la griglia non ha ancora letto: lì risponde il
+motore, che ha il foglio intero (`_jump` e `_lastCell` in
+`apps/client/src/editors/grid/engine-selection.ts`). Fra celle già lette la
+griglia salta da sé, senza chiedere.
+
 La **casella del nome**, a sinistra della formula, mostra la cella attiva e,
 come in Excel, ci si scrive per andare altrove: una cella (`B12`), un
 intervallo (`B2:C5`, `Foglio2!A1:C3`), un nome o una tabella, poi Invio. La
