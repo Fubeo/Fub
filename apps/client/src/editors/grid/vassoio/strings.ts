@@ -3,8 +3,8 @@
 // I nomi in italiano sono quelli del simulatore (`xlBarSpec`, `PLAN-ui/src/
 // xlsx-bar.js`), che a sua volta prende quelli del catalogo dei comandi: chi
 // conosce Excel ritrova i comandi col loro nome. I formati del numero, i
-// colori delle linguette e le categorie di funzioni restano quelli del
-// nastro (`ribbon/strings.ts`), che il vassoio usa.
+// colori delle linguette e le categorie di funzioni restano quelli delle
+// schede di «Comandi» (`comandi/strings.ts`), che il vassoio usa.
 import { catalog } from "../../../i18n/strings";
 
 const IT = {

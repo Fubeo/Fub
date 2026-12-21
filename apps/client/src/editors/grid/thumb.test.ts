@@ -8,7 +8,7 @@ import {
   type GridBytesWindow,
 } from "../../host/contract";
 import type { GridHost } from "./engine";
-import { onWhite, tableLook, themeColors } from "./ribbon/palette";
+import { onWhite, tableLook, themeColors } from "./comandi/palette";
 import { clearGridThumbCache, gridThumb } from "./thumb";
 
 const BOOK = (fixture.session as GridBytesSession).book;

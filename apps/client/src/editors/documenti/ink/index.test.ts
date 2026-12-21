@@ -20,6 +20,10 @@ import { docInkText } from "./strings";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 
+// Le superfici si chiudono alla fine di ogni prova: una scrittura che arriva dopo (l'albero per i lettori di schermo)
+// la ferma il loro `signal`, e non tocca un `document` che l'ambiente ha già tolto.
+const surfaces: { destroy(): void }[] = [];
+
 async function bench(ink = { any: true, hidden: false }) {
   const worker = createFakeDocWorker({});
   const createFace = (name: string): FontFaceLike => {
@@ -73,6 +77,7 @@ async function bench(ink = { any: true, hidden: false }) {
       },
     ],
   });
+  surfaces.push(surface);
   const root = parent.querySelector<HTMLElement>(".dx")!;
   await vi.waitFor(() => expect(root.hasAttribute("data-loading")).toBe(false));
   const stage = root.querySelector<HTMLElement>(".dx-stage")!;
@@ -88,6 +93,7 @@ async function bench(ink = { any: true, hidden: false }) {
 }
 
 afterEach(() => {
+  for (const surface of surfaces.splice(0)) surface.destroy();
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });

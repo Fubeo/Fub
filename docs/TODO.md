@@ -4,13 +4,14 @@
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
-- T27 · Il vassoio del documento, i comandi e il menu: restano la sezione Disegna; il resto di Inserisci (Equazione e le altre voci) e «Modifica l'equazione» in Oggetto; le scene e la mappa di conformità di ciò che manca
+- T27 · Il vassoio del documento, i comandi e il menu: restano la sezione Disegna; in Inserisci Immagine, Disegno e Collegamento, e «Modifica l'equazione» in Oggetto; le scene e la mappa di conformità di ciò che manca
 
-- Il vassoio Home del documento non decide sempre allo stesso modo che cosa va in «Altri comandi»: nelle foto del banco della PR del nome di chi firma (corsa 50729297901) l'elenco numerato è uscito e Trova è entrato rispetto alla baseline, senza un cambio di larghezze; `fit` di `kit/office-bar/bar.ts` misura `zoneEl.clientWidth` forse prima che il pannello di destra o i caratteri siano a posto
 - T30 · L'inchiostro nel documento: restano il lazo coi segni presi e la loro barretta, Riproduci, Trasforma in forma e Forma automatica, le penne salvate nell'astuccio, la gomma che attenua prima di togliere, le scene e la mappa di conformità
+- Il modulo vecchio dell'equazione (`editors/documenti/forms/equation-form.ts`) non lo usa più nessuno: quello vero sta in `bar/insert.ts`; toglierlo con la sua prova in `forms.test.ts`
+- Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
+
 - T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T43 · Via la bandiera e il nastro del foglio
 - T44 · Il foglio stretto e al telefono
 
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))

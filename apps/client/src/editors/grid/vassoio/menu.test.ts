@@ -7,7 +7,7 @@ import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCellStyle, GridCommandState } from "../../../host/contract";
 import { officePopNow, officePopOff } from "../../../kit/office-bar";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import type { RibbonEngine } from "../ribbon/ribbon";
+import type { TrayEngine } from "../comandi/engine";
 import { readView } from "../vista";
 import type { TrayContext } from "./sezioni";
 import { MENU_RULE, type SurfaceMenuItem } from "../../core/editor-menu";
@@ -44,7 +44,7 @@ function fake(): Fake {
   const host = document.body.appendChild(document.createElement("div"));
   const comment = { author: "Anna", text: "Nota", replies: [], threaded: false };
   const engine = {
-    ribbonHost: () => host,
+    trayHost: () => host,
     focus: () => {},
     query: async () => JSON.stringify({ cell: "B2", text: "12", comment }),
     commands: () => state.commands,
@@ -63,7 +63,7 @@ function fake(): Fake {
       state.dialogs.push(id);
       return true;
     },
-  } as unknown as RibbonEngine;
+  } as unknown as TrayEngine;
   state.ctx = {
     engine,
     life,

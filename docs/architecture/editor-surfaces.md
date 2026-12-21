@@ -409,7 +409,7 @@ le toppe sono nelle [operazioni della lavagna](../reference/canvas-operations.md
 
 La famiglia `grid` apre le cartelle di Excel sulla versione 2 del protocollo:
 la sorgente a byte resta nell'host, e il testo della `DocumentSession` è il
-giornale della cartella. Griglia, barra multifunzione, finestre e oggetti
+giornale della cartella. Griglia, vassoio, finestre e oggetti
 dei fogli sono descritti nella [superficie dei fogli](grid-surface.md).
 
 ## Confine CodeMirror

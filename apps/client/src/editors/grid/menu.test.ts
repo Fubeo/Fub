@@ -15,7 +15,7 @@ function host(kind: Kind): GridMenuHost {
     selectionRefs: () => ({ sheet: "Foglio1", range: "A2:XFD2" }),
     activeCellBox: () => null,
   } as unknown as GridEngine;
-  return { engine, ribbon: () => null };
+  return { engine, tray: () => null };
 }
 
 describe("il menu del tasto destro di una cartella", () => {

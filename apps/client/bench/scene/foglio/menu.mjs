@@ -6,7 +6,7 @@ export const SCENE = [
   {
     id: "foglio-menu",
     title: "Foglio: il menu del tasto destro sulla cella A3",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       const at = await gridCellCenter(page, 2, 0);
@@ -17,7 +17,7 @@ export const SCENE = [
   {
     id: "foglio-menu-colonna",
     title: "Foglio: il menu del tasto destro sull'intestazione della colonna B",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       const cell = await gridCellCenter(page, 0, 1);

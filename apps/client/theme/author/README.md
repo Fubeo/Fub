@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3803 hook**, **7 stati** (1527 assegnazioni su 457 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3782 hook**, **7 stati** (1517 assegnazioni su 454 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (3156 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (3135 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (181 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (466 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 814 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 820 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-just al-left al-mid al-right al-top alarm archive arrow-left
@@ -164,11 +164,11 @@ rc-replace rc-rev-accept rc-rev-accept-all rc-rev-next rc-rev-previous rc-rev-re
 rc-rev-reject-all rc-row-after rc-row-before rc-row-delete rc-row-down rc-row-up rc-spacing rc-split
 rc-styles rc-table rc-toc rc-track rc-undo rc-wrap rc-wrap-behind rc-wrap-front rc-wrap-inline
 rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect redo replace replay restore ring row-add
-row-head row-total rows-band search settings shape-auto shapes show-fx sigma sliders sort sort-az
-sort-za spacing sparkle split square star star-fav stats sticky stop sun sync table table-style tag
-target task tasks template text thumbs toc track transclusion-open trash type typeface undo unlock
-vault version-restore view warning wave wrap wrap-behind wrap-front wrap-inline wrap-square
-wrap-topbot x-sub x-sup zoom-in
+row-head row-total rows-band search settings sh-arrow sh-ellipse sh-line sh-rect sh-round sh-star
+shape-auto shapes show-fx sigma sliders sort sort-az sort-za spacing sparkle split square star
+star-fav stats sticky stop sun sync table table-style tag target task tasks template text thumbs toc
+track transclusion-open trash type typeface undo unlock vault version-restore view warning wave wrap
+wrap-behind wrap-front wrap-inline wrap-square wrap-topbot x-sub x-sup zoom-in
 ```
 
 ## Limiti e pubblicazione

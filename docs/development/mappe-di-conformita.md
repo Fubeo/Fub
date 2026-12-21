@@ -46,8 +46,7 @@ regole; lo specchio colorato della formula e la tela stessa sono voci escluse
 griglia di DOM. Il telefono manca al simulatore: i pezzi a 390 px sono voci da
 coprire, e la scena `foglio-telefono` li mostra. Le scene dell'app stanno in
 `bench/scene/foglio/` (una per area, montate da `scene/shell-foglio.mjs` dopo
-quelle della griglia) e usano la bandiera `foglio=vassoio`, che il lavoro del
-vassoio accende; quelle che il primo giro non crea (`foglio-simboli`,
+quelle della griglia), sul vassoio che il foglio monta sempre; quelle che il primo giro non crea (`foglio-simboli`,
 `foglio-funzioni`, `foglio-pennello`, `foglio-formula-completa`,
 `foglio-nota`, `foglio-commutatore`, `foglio-riquadri`) nascono col lavoro dei
 loro pezzi.

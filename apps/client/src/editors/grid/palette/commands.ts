@@ -81,7 +81,7 @@ export interface PaletteEngine {
 }
 
 /// La finestra scritta a mano di un comando, con i parametri con cui la
-/// apre la barra: gli stessi nomi di `ribbon/tabs.ts` e `ribbon/context.ts`
+/// apre la barra: gli stessi nomi di `comandi/tabs.ts` e `comandi/context.ts`
 /// (`palette.test.ts` lo controlla).
 type OwnDialog = string | readonly [string, Readonly<Record<string, unknown>>] | ((engine: PaletteEngine) => string);
 

@@ -18,7 +18,7 @@
 //   griglia non si vede, e la tela li mostra nella riga delle opzioni;
 // - `editCellIn` apre una cella della griglia montata, come il doppio clic.
 //
-// Il nastro, le linguette, le finestre e la tavolozza non si montano: lo
+// Il vassoio, le linguette, le finestre e la tavolozza non si montano: lo
 // decide `mountGrid` (`editors/core/bootstrap.ts`) con
 // `SurfaceMountContext.compact`.
 

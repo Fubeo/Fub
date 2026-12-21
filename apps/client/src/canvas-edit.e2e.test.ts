@@ -346,7 +346,7 @@ describe("scrivere nelle celle di una scheda di foglio (T42)", () => {
     cellIn(sheetCard(), 1, 1)!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
     await waitFor("la scheda scrive", () => sheetCard()?.hasAttribute("data-card-editing") === true, 15_000);
     await waitFor("B2 si apre", () => cardWriter()?.querySelector<HTMLElement>(".grid-cell-editor")?.hidden === false, 15_000);
-    expect(cardWriter()!.querySelector(".grid-ribbon-host")!.childElementCount, "niente nastro nella scheda").toBe(0);
+    expect(cardWriter()!.querySelector(".grid-tray-host")!.childElementCount, "niente nastro nella scheda").toBe(0);
     const formula = document.querySelector<HTMLElement>('.canvas-options [data-option="formula"]');
     expect(formula?.querySelector(".grid-cell-name")?.textContent).toBe("B2");
     expect(formula?.querySelector(".canvas-formula-text")?.textContent).toBe("800");

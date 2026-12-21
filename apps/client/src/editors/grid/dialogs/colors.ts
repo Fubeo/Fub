@@ -5,12 +5,12 @@
 // Il colore è quello del modello di GridCraft (`"Auto"`, `{"Rgb": n}`,
 // `{"Theme": [indice, sfumatura in millesimi]}`), così che la patch dello
 // stile lo scriva com'è. La tavolozza è la stessa della barra
-// (`ribbon/palette.ts`); dentro la finestra si apre in linea, non in un
+// (`comandi/palette.ts`); dentro la finestra si apre in linea, non in un
 // popover, perché il fuoco resta nella finestra.
 import { identifier } from "../../../ui/a11y";
 import type { Lifetime } from "../../../ui/lifetime";
-import { STANDARD_COLORS, THEME_COLUMNS, tinted, tintPercent, tintsFor } from "../ribbon/palette";
-import { t as ribbonT, type RibbonKey } from "../ribbon/strings";
+import { STANDARD_COLORS, THEME_COLUMNS, tinted, tintPercent, tintsFor } from "../comandi/palette";
+import { t as ribbonT, type RibbonKey } from "../comandi/strings";
 import type { FieldSpec, Values } from "./fields";
 import { t } from "./strings";
 

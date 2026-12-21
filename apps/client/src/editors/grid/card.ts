@@ -27,7 +27,7 @@
 // La resa non scrive mai: non chiama `applyGridBytes` né i comandi (A-4,
 // D-7). Si scrive solo con `edit()` (T42, D-7 (b)): la scheda chiede alla
 // porta di T40 (`context.editors`) la superficie vera del foglio, in modo
-// compatto (`editors/grid/compact.ts`: niente nastro, linguette, finestre né
+// compatto (`editors/grid/compact.ts`: niente vassoio, linguette, finestre né
 // comandi di struttura), sulla stessa sessione di un riquadro, e la mette al
 // posto della resa. La cella attiva e la sua formula arrivano alla tela come
 // contesto (`CardWriting.context`), non come DOM. Mentre si scrive la

@@ -6,14 +6,14 @@
 // la barra del kit con lo spec che esce di qui e non sa che cosa fa una
 // voce. Ogni voce dà il comando che `crates/fub-format-xlsx/tests/fixtures/
 // vassoio.tsv` le assegna (il giro su disco lo prova il provider), oppure
-// apre la finestra che lo chiede come fa oggi il nastro con lo stesso
-// comando (`ribbon/tabs/*.ts`): i riquadri della cornice arriveranno dopo.
+// apre la finestra che lo chiede, come le schede di «Comandi» con lo stesso
+// comando (`comandi/tabs/*.ts`), o un riquadro suo (`pop-*.ts`).
 //
 // Lo stato delle voci si legge dal motore a ogni aggiornamento: premute
 // dallo stile della cella e dalla vista del foglio, spente col perché che il
 // motore dà a quel comando (`commandUnavailable`, che in sola lettura spegne
 // soltanto i comandi che cambiano la cartella). Una voce il cui comando la
-// cartella non serve non si vede, come nel nastro.
+// cartella non serve non si vede.
 import type { GridCommandState } from "../../../host/contract";
 import {
   OF_FILL,
@@ -29,10 +29,10 @@ import {
 import type { Lifetime } from "../../../ui/lifetime";
 import type { MenuItem } from "../../../ui/menu";
 import { commandUnavailable, OWN_DIALOGS } from "../palette/commands";
-import type { RibbonEngine } from "../ribbon/ribbon";
-import { t as ribbonT } from "../ribbon/strings";
-import { FUNCTIONS, NUMBER_FORMATS, numberFormatOf, type RibbonView } from "../ribbon/tabs/base";
-import { TAB_COLORS } from "../ribbon/tabs/home";
+import type { TrayEngine } from "../comandi/engine";
+import { t as ribbonT } from "../comandi/strings";
+import { FUNCTIONS, NUMBER_FORMATS, numberFormatOf, type RibbonView } from "../comandi/tabs/base";
+import { TAB_COLORS } from "../comandi/tabs/home";
 import { commentPop } from "./pop-commento";
 import { closeStalePop, openTrayPop, type TrayPop } from "./pop-comune";
 import { conditionalPop } from "./pop-condizionale";
@@ -44,7 +44,7 @@ import { openGridZoom, type ZoomEngine } from "./zoom";
 
 /** Ciò che le voci chiedono a chi monta il vassoio. */
 export interface TrayContext {
-  readonly engine: RibbonEngine;
+  readonly engine: TrayEngine;
   /** La vita del vassoio: un lavoro che arriva dopo la sua fine non tocca niente. */
   readonly life: Lifetime;
   /** La vista di adesso, letta dal motore (`vista.ts`). */
@@ -62,7 +62,7 @@ export interface TrayContext {
 }
 
 /** Il motore ha lo zoom con l'anteprima (`engine-zoom.ts`): la griglia sì, quelli finti non sempre. */
-function zooms(engine: RibbonEngine): engine is RibbonEngine & ZoomEngine {
+function zooms(engine: TrayEngine): engine is TrayEngine & ZoomEngine {
   return Boolean(engine.zoomPercent && engine.previewZoom && engine.commitZoom && engine.zoomTo && engine.zoom100 && engine.zoomSelection);
 }
 
