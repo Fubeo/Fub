@@ -44,6 +44,9 @@ function scripted(answers: Record<string, unknown[]>): { invoke: TauriInvoke; ca
   return { invoke, calls };
 }
 
+/// Una revisione come le dà l'host (`Revision::of_bytes`), non un numero di comodo.
+const REVISION = `sha256:${"0123456789abcdef".repeat(4)}`;
+
 function source(revision: string, extra: Record<string, unknown> = {}) {
   return {
     text: "",
@@ -68,16 +71,16 @@ async function failure(promise: Promise<unknown>): Promise<unknown> {
 describe("readDocumentPackage", () => {
   it("legge i metadati con prefer, poi i byte della stessa revisione", async () => {
     const { invoke, calls } = scripted({
-      read_document: [source("7")],
+      read_document: [source(REVISION)],
       read_document_package: [new Uint8Array([1, 2, 3]).buffer],
     });
     const read = await readDocumentPackage(invoke, "Lettera.docx", "sessione-1", "v");
     expect(read.meta).toEqual(META);
-    expect(read.revision).toBe("7");
+    expect(read.revision).toBe(REVISION);
     expect(Array.from(read.bytes)).toEqual([1, 2, 3]);
     expect(calls.map((call) => [call.cmd, call.args])).toEqual([
       ["read_document", { id: "Lettera.docx", open: "sessione-1", prefer: "package", vault: "v" }],
-      ["read_document_package", { id: "Lettera.docx", base: "7", vault: "v" }],
+      ["read_document_package", { id: "Lettera.docx", base: REVISION, vault: "v" }],
     ]);
   });
 
@@ -123,7 +126,7 @@ describe("writeDocumentPackage", () => {
   it("manda i byte come corpo e i parametri nell'intestazione", async () => {
     const { invoke, calls } = scripted({ write_document_package: ["12"] });
     const bytes = new Uint8Array([80, 75]);
-    const header = { id: "Cartella/Lettera è.docx", base: "11", open: "sessione-1", create: false };
+    const header = { id: "Cartella/Lettera è.docx", base: REVISION, open: "sessione-1", create: false };
     expect(await writeDocumentPackage(invoke, header, bytes)).toEqual({ revision: "12" });
     const call = calls[0]!;
     expect(call.cmd).toBe("write_document_package");
@@ -146,7 +149,7 @@ describe("writeDocumentPackage", () => {
 
   it("un'intestazione malformata non parte", async () => {
     const { invoke, calls } = scripted({});
-    const error = await failure(writeDocumentPackage(invoke, { id: "a.docx", base: "uno", create: false }, new Uint8Array()));
+    const error = await failure(writeDocumentPackage(invoke, { id: "a.docx", base: "", create: false }, new Uint8Array()));
     expect((error as DocumentPackageFailure).detail).toEqual({ kind: "unreadable_package" });
     expect(calls).toHaveLength(0);
   });
@@ -228,11 +231,11 @@ describe("le bozze del pacchetto", () => {
 
   it("la lettura divide la riga dei metadati dai byte, anche con un a capo nei byte", async () => {
     const { invoke, calls } = scripted({
-      read_document_draft_package: [frame('{"base":"42","at":"1765800000123"}', [80, 75, 10, 0]), new ArrayBuffer(0)],
+      read_document_draft_package: [frame(`{"base":"${REVISION}","at":"1765800000123"}`, [80, 75, 10, 0]), new ArrayBuffer(0)],
     });
     const draft = await readDocumentDraftPackage(invoke, "Lettera.docx");
     expect(calls[0]).toMatchObject({ cmd: "read_document_draft_package", args: { id: "Lettera.docx" } });
-    expect(draft).toEqual({ base: "42", at: "1765800000123", bytes: new Uint8Array([80, 75, 10, 0]) });
+    expect(draft).toEqual({ base: REVISION, at: "1765800000123", bytes: new Uint8Array([80, 75, 10, 0]) });
     expect(await readDocumentDraftPackage(invoke, "Lettera.docx")).toBeNull();
   });
 

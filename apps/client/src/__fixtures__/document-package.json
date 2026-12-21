@@ -58,7 +58,7 @@
   "write_headers": [
     {
       "id": "note/relazione.docx",
-      "base": "42",
+      "base": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
       "vault": "vault-1",
       "open": "open-9",
       "create": false

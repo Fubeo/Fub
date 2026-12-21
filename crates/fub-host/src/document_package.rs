@@ -83,13 +83,27 @@ pub fn cap_missing(mut items: Vec<String>) -> Vec<String> {
     items
 }
 
+/// Il tetto di una revisione sul filo: `sha256:` e 64 cifre ci stanno larghe.
+const REVISION_MAX_BYTES: usize = 128;
+
+/// Una revisione che il client rimanda all'host com'è: una stringa opaca,
+/// non vuota, corta e di soli caratteri ASCII visibili. La forma
+/// (`Revision::of_bytes` dà `sha256:…`) non è contratto: se è quella del file
+/// lo dice il confronto, non chi legge i parametri.
+pub fn is_wire_revision(raw: &str) -> bool {
+    !raw.is_empty()
+        && raw.len() <= REVISION_MAX_BYTES
+        && raw.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
 /// Parametri della scrittura del pacchetto, inviati nell'intestazione HTTP
 /// [`DOCUMENT_WRITE_HEADER`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub struct DocumentWriteHeader {
     pub id: String,
-    /// Revisione `u64` scritta come stringa decimale.
+    /// La revisione da cui la scrittura parte, com'è uscita dall'host
+    /// ([`is_wire_revision`]); con `create` non si guarda.
     pub base: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vault: Option<String>,
@@ -101,11 +115,11 @@ pub struct DocumentWriteHeader {
 
 impl DocumentWriteHeader {
     /// Legge e valida l'intestazione JSON della scrittura: rifiuta campi
-    /// sconosciuti, `id` vuoto e `base` non numerica.
+    /// sconosciuti, `id` vuoto e una `base` che non è una revisione.
     pub fn parse_json(raw: &str) -> Result<Self, DocumentPackageError> {
         let header: Self =
             serde_json::from_str(raw).map_err(|_| DocumentPackageError::UnreadablePackage)?;
-        if header.id.trim().is_empty() || header.base.parse::<u64>().is_err() {
+        if header.id.trim().is_empty() || !is_wire_revision(&header.base) {
             return Err(DocumentPackageError::UnreadablePackage);
         }
         Ok(header)

@@ -73,7 +73,7 @@ fn samples() -> Value {
         "write_headers": [
             DocumentWriteHeader {
                 id: "note/relazione.docx".into(),
-                base: "42".into(),
+                base: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
                 vault: Some("vault-1".into()),
                 open: Some("open-9".into()),
                 create: false,

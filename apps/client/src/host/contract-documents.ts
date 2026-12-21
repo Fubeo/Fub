@@ -99,10 +99,17 @@ export function isPackageMeta(value: unknown): value is PackageMeta {
   return true;
 }
 
+/// Una revisione dell'host, da rimandare com'è: opaca, corta e di soli
+/// caratteri ASCII visibili (`is_wire_revision` nell'host). La forma vera è
+/// `sha256:…`, ma non è contratto.
+export function isWireRevision(value: unknown): value is string {
+  return typeof value === "string" && /^[\x21-\x7e]{1,128}$/.test(value);
+}
+
 export function isDocumentWriteHeader(value: unknown): value is DocumentWriteHeader {
   if (!isRecord(value)) return false;
   if (typeof value.id !== "string" || value.id.trim().length === 0) return false;
-  if (typeof value.base !== "string" || !/^\d+$/.test(value.base)) return false;
+  if (!isWireRevision(value.base)) return false;
   if (value.vault !== undefined && typeof value.vault !== "string") return false;
   if (value.open !== undefined && typeof value.open !== "string") return false;
   if (typeof value.create !== "boolean") return false;
