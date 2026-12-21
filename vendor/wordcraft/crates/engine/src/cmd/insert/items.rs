@@ -326,6 +326,17 @@ const GERMAN_AUSTRIA: DateNames = DateNames {
     default_time: "HH:mm",
 };
 
+/// Italian (Word's Windows NLS forms): lower-case names, `MMM` = `dic`, `ddd` = `lun`,
+/// `dd/MM/yyyy` for a field without a picture and the 24-hour clock.
+const ITALIAN: DateNames = DateNames {
+    months: ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"],
+    months_short: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
+    days: ["giovedì", "venerdì", "sabato", "domenica", "lunedì", "martedì", "mercoledì"],
+    days_short: ["gio", "ven", "sab", "dom", "lun", "mar", "mer"],
+    default: "dd/MM/yyyy",
+    default_time: "HH:mm",
+};
+
 /// Choose month and weekday names from the language tag: the primary subtag picks the language,
 /// and a region subtag refines it (`de-AT` writes `Jänner`). Tags compare case-insensitively, as
 /// `w:lang` values do.
@@ -337,9 +348,23 @@ fn date_names(lang: Option<&str>) -> &'static DateNames {
     } else if primary.eq_ignore_ascii_case("de") {
         // Austria keeps `Jänner` / `Jän`; Germany and Switzerland keep `Januar` / `Jan`.
         if subtags.any(|region| region.eq_ignore_ascii_case("AT")) { &GERMAN_AUSTRIA } else { &GERMAN }
+    } else if primary.eq_ignore_ascii_case("it") {
+        &ITALIAN
     } else {
         &ENGLISH
     }
+}
+
+/// Whether a date field with the picture `pic` (`None`: the default one of its language) reads right
+/// in `lang` here: the language has its names above, or the picture writes no month or weekday by
+/// name. A field that fails this keeps its stored result on open: a French letter must not get an
+/// English month.
+pub fn date_field_reads_right(pic: Option<&str>, lang: Option<&str>) -> bool {
+    let primary = lang.unwrap_or("").trim().split(['-', '_']).next().unwrap_or("");
+    let known = primary.is_empty() || primary.eq_ignore_ascii_case("en") || date_names(lang).months != ENGLISH.months;
+    // Every Portuguese name differs from the English one, so a picture that comes out the same in
+    // both has none.
+    known || pic.is_some_and(|pic| format_date_at_in(pic, None, 0, 0) == format_date_at_in(pic, Some("pt"), 0, 0))
 }
 
 /// The picture Word gives a `DATE` field that has no `\@` switch, in the field's language.
@@ -694,6 +719,31 @@ mod date_time_locale_tests {
     fn german_date_names_render_for_de() {
         assert_eq!(format_date_parts_in("dddd, d. MMMM yyyy", Some("de-DE"), 2026, 11, 21, (12, 0, 0), 2), "Samstag, 21. November 2026");
         assert_eq!(default_date_picture(Some("de-CH")), "dd.MM.yyyy");
+    }
+
+    /// Italian month and weekday names and the default pictures, chosen by the language tag.
+    #[test]
+    fn italian_date_names_render_for_it() {
+        let format = |pic| format_date_parts_in(pic, Some("it-IT"), 2026, 12, 21, (15, 4, 0), 4);
+        assert_eq!(format("dddd d MMMM yyyy"), "lunedì 21 dicembre 2026");
+        assert_eq!(format("ddd d MMM yy"), "lun 21 dic 26");
+        assert_eq!(format(default_date_picture(Some("it"))), "21/12/2026");
+        assert_eq!(format(default_time_picture(Some("it-CH"))), "15:04");
+    }
+
+    /// A language without names here cannot write a month or a weekday, but reads right with
+    /// digits alone; quoted text is not a name.
+    #[test]
+    fn a_date_reads_right_with_known_names_or_with_digits() {
+        for lang in [None, Some(""), Some("en-GB"), Some("pt-BR"), Some("de-AT"), Some("it-IT")] {
+            assert!(date_field_reads_right(None, lang) && date_field_reads_right(Some("d MMMM yyyy"), lang), "{lang:?}");
+        }
+        for pic in ["dd/MM/yyyy", "HH:mm:ss", "d.M.yy 'MMMM'"] {
+            assert!(date_field_reads_right(Some(pic), Some("fr-FR")), "{pic}");
+        }
+        for pic in [None, Some("d MMMM yyyy"), Some("ddd d"), Some("MMM")] {
+            assert!(!date_field_reads_right(pic, Some("fr-FR")), "{pic:?}");
+        }
     }
 
     /// A `TIME` field without `\@` shows the 24-hour clock in a German document and the 12-hour

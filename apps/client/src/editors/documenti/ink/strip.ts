@@ -4,12 +4,15 @@
 // sezione Disegna, fuori dalla Lettura e nei file che si possono cambiare;
 // aprendo riprende l'ultimo attrezzo (la penna la prima volta), chiudendo lo
 // posa. Il lato, la penna, i colori e gli spessori sono la mano di tutta
-// l'app (`PDF_HAND`): una penna scelta qui si ritrova nel PDF.
+// l'app (`PDF_HAND`): una penna scelta qui si ritrova nel PDF. Le penne
+// salvate sono le stesse del PDF e della lavagna (`pdf/saved-pens.ts`).
 import { mountPenCase, type PenCaseHandle, type PenCaseTool } from "../../../kit/pen-case";
 import { ofNight } from "../../../kit/office-bar";
 import { penCaseText } from "../../../ui/astuccio-testi";
 import { openLifetime } from "../../../ui/lifetime";
 import { loadPdfHand, notifyHandChange, onHandChange, PDF_HAND, setHandSide, type PdfToolStyle } from "../../pdf/hand";
+import { saveHandPen, savedForHand, unsavePen, useSavedPen, type PenGroup } from "../../pdf/saved-pens";
+import { readSavedPens } from "../../../state/saved-pens";
 import { DX_ATTR } from "../attrs";
 import type { Disposer, DxPartContext, DxStateValue } from "../context";
 import type { InkEngineState } from "./engine-state";
@@ -71,6 +74,11 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
     return tool === "pen" ? PDF_HAND.style.pen : tool === "hi" ? PDF_HAND.style.hi : null;
   };
 
+  const groupOf = (): PenGroup => {
+    const tool = ctx.state.get().tool;
+    return tool === "pen" || tool === "hi" ? tool : null;
+  };
+
   const handle = mountPenCase({
     stage: chrome,
     families: false,
@@ -78,6 +86,7 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
     read: () => {
       const state = ctx.state.get();
       const tool = caseTool(state.tool);
+      const group = groupOf();
       const style = styleOf();
       const now = engine.get();
       return {
@@ -88,11 +97,12 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
         penKind: PDF_HAND.penKind,
         color: style?.c ?? null,
         width: style?.s ?? null,
-        group: tool === "pen" || tool === "hi" ? tool : null,
+        group,
         canUndo: now?.undo ?? false,
         canRedo: now?.redo ?? false,
         writable: !state.readonly,
         trace: { pen: inkTint(state, PDF_HAND.style.pen.c), hi: PDF_HAND.style.hi.c },
+        saved: savedForHand((color) => inkTint(state, color), group),
       };
     },
     onTool: take,
@@ -121,9 +131,19 @@ export function mountStrip(ctx: DxPartContext, engine: InkEngineState): { strip:
     },
     onUndo: () => void ctx.doc.undo(-1).catch(() => {}),
     onRedo: () => void ctx.doc.undo(1).catch(() => {}),
+    onUseSaved: (index) => useSavedPen(index, (tool) => {
+      take(tool);
+      notifyHandChange();
+    }),
+    onSave: () => saveHandPen(groupOf()),
+    onUnsave: unsavePen,
     life,
   });
   handle.element.classList.add("dxk");
+  // Le penne salvate (anche quelle della lavagna) arrivano dallo stato della vista.
+  void readSavedPens().then(() => {
+    if (!life.closed) handle.paint();
+  });
 
   const popOpen = (): boolean => chrome.querySelector(".pdk-pop") !== null;
   // Esc: chiude il riquadro dell'astuccio, se no posa l'attrezzo e si torna a scrivere.

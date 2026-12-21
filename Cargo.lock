@@ -2483,6 +2483,7 @@ name = "fub-docx-wasm"
 version = "0.1.0"
 dependencies = [
  "cfb 0.15.0",
+ "fub-format-rich",
  "serde",
  "serde_json",
  "wordcraft-doc",

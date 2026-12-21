@@ -101,6 +101,13 @@ export interface DocBandState {
   readonly text: string | null;
 }
 
+/** Un link del testo: l'indirizzo com'è scritto nel file e tutto il suo tratto. */
+export interface DocLink {
+  readonly url: string;
+  readonly start: DocPos;
+  readonly end: DocPos;
+}
+
 /**
  * Lo stato dei comandi alla selezione di un riquadro (`fub_state`): ciò che il
  * vassoio mostra premuto, spento o col suo valore.
@@ -131,6 +138,8 @@ export interface DocCommandState {
   readonly selected: string | null;
   /** Nella selezione non c'è testo: niente, soli spazi, soli oggetti. */
   readonly blank: boolean;
+  /** Il link sotto il cursore, o `null`. */
+  readonly link: DocLink | null;
   /** Fra gli id chiesti, quelli che il motore non farebbe partire adesso. */
   readonly disabled: readonly string[];
   /** L'inchiostro del documento: se ci sono tratti a mano, e se sono nascosti (`review.hideInk`). */
@@ -238,8 +247,8 @@ export interface DocObject {
   /** La chiave del disegno di Fub (i suoi byte con `media`), o `null`. */
   readonly svg: string | null;
   readonly alt: string;
-  /** Il tratto, se l'oggetto è inchiostro; `null` per gli altri (manca nei motori di prima). */
-  readonly ink?: DocInk | null;
+  /** Il tratto, se l'oggetto è inchiostro; `null` per gli altri. */
+  readonly ink: DocInk | null;
 }
 
 /** Quali oggetti si chiedono: quello sotto un punto, quelli a queste posizioni, o tutti quelli di una pagina. */

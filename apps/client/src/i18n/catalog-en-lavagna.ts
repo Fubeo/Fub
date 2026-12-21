@@ -918,6 +918,8 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "vector.link.filter": "Filter by name or path",
  "vector.image.pick": "Image from the vault",
  "vector.image.filter": "Filter by name or path",
+ "vector.drawing.pick": "Drawing from the vault",
+ "vector.drawing.filter": "Filter by name or path",
  "vector.image.none": "The vault has no images to put in the drawing.",
  "publish.title": "Publish",
  "publish.dry_run": "Preview publication",

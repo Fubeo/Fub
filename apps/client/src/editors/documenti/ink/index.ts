@@ -24,7 +24,7 @@ export function mount(ctx: DxPartContext, options: InkOptions): Disposer {
   const engine = createInkEngineState(ctx);
   const strip = mountStrip(ctx, engine);
   const stroke = mountStroke(ctx, engine, notify);
-  const erase = mountErase(ctx, notify);
+  const erase = mountErase(ctx, engine, notify);
   const replay = createReplay(ctx, (playing) => {
     ctx.state.set({ inkPlay: playing });
     lasso.sync();

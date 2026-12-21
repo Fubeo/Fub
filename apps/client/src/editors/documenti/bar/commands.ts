@@ -84,6 +84,8 @@ export interface DocActionDeps {
   undo(step: -1 | 1): void;
   /** Apre un commento nuovo; assente dove i commenti non hanno un pannello. */
   readonly comment?: () => void;
+  /** Il modulo del link, sul testo. */
+  link(): void;
   /** Il riquadro del testo scelto, sullo schermo; `null` senza una selezione. */
   readonly selectionBox?: () => SelectionBox | null;
   subscribe(listener: () => void): () => void;
@@ -91,7 +93,7 @@ export interface DocActionDeps {
 
 /** Le azioni per la shell: lo stesso stato e gli stessi comandi del vassoio. */
 export function docEditorActions(deps: DocActionDeps): SurfaceEditorActions {
-  const special = new Set(["text.undo", "text.redo", ...(deps.comment ? ["rich.comment"] : [])]);
+  const special = new Set(["text.undo", "text.redo", "rich.link", ...(deps.comment ? ["rich.comment"] : [])]);
   const known = (id: string): boolean => id in DOC_ACTIONS || special.has(id);
   const stateOf = (id: string): EditorActionState => {
     const s = deps.state();
@@ -99,6 +101,9 @@ export function docEditorActions(deps: DocActionDeps): SurfaceEditorActions {
       return { enabled: deps.editable() && (id === "text.undo" ? s.cmd?.undo : s.cmd?.redo) === true, active: null };
     }
     if (id === "rich.comment") return { enabled: deps.editable() && s.cmd?.selection === true, active: null };
+    if (id === "rich.link") {
+      return { enabled: deps.editable() && !!s.cmd && !s.cmd.disabled.includes("insert.link"), active: !!s.cmd?.link };
+    }
     const action = DOC_ACTIONS[id];
     if (!action) return { enabled: false, active: null };
     return { enabled: deps.editable() && !!s.cmd && !s.cmd.disabled.includes(action.command), active: action.active(s) };
@@ -111,6 +116,7 @@ export function docEditorActions(deps: DocActionDeps): SurfaceEditorActions {
       if (!known(id) || !stateOf(id).enabled) return false;
       if (id === "text.undo" || id === "text.redo") deps.undo(id === "text.undo" ? -1 : 1);
       else if (id === "rich.comment") deps.comment?.();
+      else if (id === "rich.link") deps.link();
       else {
         const action = DOC_ACTIONS[id]!;
         deps.send(action.command, action.params?.(deps.state()));

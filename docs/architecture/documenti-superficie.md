@@ -62,10 +62,12 @@ montano (`paneOnly`).
   (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (tabella dalla griglia di 6×8 caselle,
-  forme dal loro menu, casella di testo, equazione col modulo che la cambia
-  mentre si scrive, un passo di Annulla per tutto il modulo; nota a piè di
+  immagine e disegno del vault, forme dal loro menu, casella di testo,
+  equazione col modulo che la cambia mentre si scrive, un passo di Annulla
+  per tutto il modulo; link; nota a piè di
   pagina e di chiusura, interruzione di pagina, sommario, numero di pagina;
-  le voci stanno in `bar/insert.ts`), Disegna («Riproduci», «Trasforma in
+  le voci stanno in `bar/insert.ts`, immagine e disegno in `bar/media.ts`, il
+  link in `bar/link.ts`), Disegna («Riproduci», «Trasforma in
   forma», «Forma automatica», «Nascondi l'inchiostro»; gli
   attrezzi stanno nell'astuccio, vedi sotto), Layout (margini,
   orientamento, dimensione della carta; intestazione e piè di pagina, ognuno
@@ -79,7 +81,9 @@ montano (`paneOnly`).
   le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
   cursore in una cella, Tabella (righe, colonne, elimina); con un oggetto
   preso, Oggetto: il testo intorno, riempimento e contorno per forme e
-  caselle di testo, «Modifica» per un disegno di Fub (lo apre accanto), il
+  caselle di testo, «Modifica» per un disegno di Fub (lo apre accanto) e per
+  un'equazione (il suo modulo, anche con Invio o un doppio clic sulla formula:
+  `equation:open` sul bus), il
   testo alternativo e Elimina. Che oggetto è preso lo dice la parte
   `objects` in `DxState.chosen` (tipo, testo intorno, disegno, quanti), e i
   comandi che sono suoi (testo alternativo, togliere) il vassoio li chiede
@@ -91,7 +95,8 @@ montano (`paneOnly`).
   intestazione, il suo piè e il numero di pagina, quante revisioni ha
   il corpo e se il cursore è su una, se c'è inchiostro, se è nascosto e se
   la forma automatica è accesa, i
-  comandi spenti), riletto al fotogramma dopo
+  comandi spenti), riletto (dopo i
+  comandi già dati, anche quelli ancora in fila) al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta
   vecchia non copre una nuova, e col file rotto non si chiede niente. Un
   valore misto si mostra vuoto. In sola lettura, col file rotto o prima
@@ -101,7 +106,7 @@ montano (`paneOnly`).
   le scorciatoie col fuoco nel documento (anche Ctrl+Alt+F e Ctrl+Alt+D per
   le note), la zona di F6 e «Registra» nella banda di stato. La **mini-barra**
   (`bar/mini.ts`: grassetto, corsivo, sottolineato, evidenziatore, colore,
-  commento) nasce sopra il testo scelto quando il mouse lo lascia, se nella
+  commento, link) nasce sopra il testo scelto quando il mouse lo lascia, se nella
   scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
   colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
   Dopo il rilascio aspetta la scelta del gesto anche se prima passa un
@@ -119,6 +124,18 @@ montano (`paneOnly`).
   sola lettura e in Lettura restano copia, «Seleziona tutto» e Trova. Gli
   appunti del menu non hanno l'evento del browser: li fa la parte `input`
   (`clipboard:run` sul bus), che per incollare legge gli appunti da sé.
+- **Immagini, disegni e link** escono dal file per le porte di
+  `documenti/ports.ts` (`DocShellPorts`), che la shell dà al riquadro
+  (`state/document-shell-ports.ts`); una voce senza la sua porta non c'è.
+  Nel corpo un'immagine nasce col testo attorno, in una cella o in una nota
+  sta nella riga; un disegno SVG entra largo 220 punti e alto al più 320,
+  «Nuovo disegno» lo comincia sulla pagina. Il link è una pagina web, un
+  indirizzo di posta o una nota (il nome o `[[nota#titolo]]`); il modulo si
+  apre anche con Ctrl+K e, col cursore in un link, lo cambia o lo toglie
+  intero (`link` dello stato: indirizzo, inizio e fine). Ctrl e un clic lo
+  seguono: la nota si apre accanto e, se non c'è, nasce vuota. Il documento
+  non è fidato: gli altri schemi (`file:`, `javascript:`…) non si scrivono
+  dal modulo e non si aprono (`documenti/links.ts`).
 - **Gli stili** (`bar/style-form.ts`): l'elenco del campo «Stile» mostra gli
   stili di paragrafo della galleria (`w:qFormat`) ognuno nel suo aspetto
   (carattere, misura, grassetto, corsivo, maiuscolo e colore, schiarito sulla
@@ -218,8 +235,11 @@ montano (`paneOnly`).
   diventa un segno del documento (`draw.stroke`, un passo di Annulla), sulla
   pagina dove è cominciato; Maiusc lo tiene dritto, Esc lo annulla. Il motore
   conosce penna, matita ed evidenziatore: le altre penne dell'astuccio
-  scrivono come la penna. La gomma toglie i tratti interi che tocca
-  (`draw.erase`), tutti in un passo di Annulla; Esc li rimette. «Nascondi
+  scrivono come la penna. Le penne salvate sono quelle dell'app
+  (`editors/pdf/saved-pens.ts`). La gomma attenua i tratti interi che tocca
+  finché la si trascina (`painter.fadeInk`) e alzandola li toglie tutti in un
+  passo di Annulla (`draw.erase` con le loro posizioni, rilette se il
+  documento è cambiato intanto); Esc li rimette. «Nascondi
   l'inchiostro» (`review.hideInk`) toglie i segni dalla vista senza toglierli
   dal documento, e un segno nuovo li riaccende. Il lazo (`ink/lasso.ts`)
   prende i segni col motore (`draw.lasso`: un tratto entra se il giro ne

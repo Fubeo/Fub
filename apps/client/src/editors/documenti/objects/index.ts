@@ -38,7 +38,22 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
   const root = stage.closest<HTMLElement>(".dx");
   const life = openLifetime();
   const frame = createFrame(ctx);
-  const pick = createPick(ctx);
+  /** Il puntatore fermo o di passaggio sulla carta, in pixel della finestra; `null` altrove o durante un gesto. */
+  let pointed: { readonly x: number; readonly y: number } | null = null;
+  let hover = 0;
+  // Dopo il testo, che nel suo giro scrive «text»: sull'oggetto la mano è quella che sposta. Vale anche
+  // quando il motore risponde dopo che il puntatore si è fermato.
+  const showHand = (): void => {
+    if (pointed === null) return;
+    cancelAnimationFrame(hover);
+    hover = requestAnimationFrame(() => {
+      const { mode, tool } = ctx.state.get();
+      if (pointed === null || mode === "lettura" || tool !== null) return;
+      const object = pick.at(pagePoint({ clientX: pointed.x, clientY: pointed.y }));
+      if (object) stage.dataset[DX_ATTR.cur] = floats(object) && editable() ? "move" : "pointer";
+    });
+  };
+  const pick = createPick(ctx, showHand);
   let settle = false;
   let layer: Disposer | null = null;
   let toolLayer: Disposer | null = null;
@@ -102,6 +117,13 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     if (text !== null && text !== object.alt) await run("object.altText", { text });
   };
 
+  const editsInPlace = (object: DocObject): boolean => object.svg !== null || object.kind === "equation";
+  /** Invio o il doppio clic su un oggetto che si modifica: il disegno, o la formula nel modulo del vassoio. */
+  const edit = (object: DocObject): void => {
+    if (object.kind !== "equation") openDrawing(object);
+    else if (allowed()) ctx.bus.emit("equation:open");
+  };
+
   function onKey(event: KeyboardEvent): boolean {
     // Solo i tasti premuti nella pagina: nel vassoio, nei pannelli e nell'editor del disegno valgono per chi ha il fuoco.
     if (event.target !== ime || composingKey(event) || event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -121,7 +143,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     }
     if (event.key === "Enter") {
       // Invio sopra un oggetto non lo sostituisce con un a capo.
-      if (objects.length === 1 && objects[0]) openDrawing(objects[0]);
+      if (objects.length === 1 && objects[0]) edit(objects[0]);
       return true;
     }
     if (event.key === "Tab") choice.release();
@@ -257,8 +279,8 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     const key = posKey(object.pos);
     const twice = last !== null && last.key === key && event.timeStamp - last.time < DOUBLE_MS;
     last = twice ? null : { key, time: event.timeStamp };
-    if (twice && object.svg !== null) {
-      openDrawing(object);
+    if (twice && editsInPlace(object)) {
+      edit(object);
       return true;
     }
     if (!choice.has(object)) choice.choose([object]);
@@ -269,19 +291,17 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
   };
   life.add(ctx.pointer.claim(POINTER_PRIORITY.objects, onDown));
 
-  let hover = 0;
   life.listen(stage, "pointermove", (event) => {
+    pointed = null;
     if (event.pointerType === "touch" || event.buttons !== 0) return;
     const { mode, tool } = ctx.state.get();
     if (mode === "lettura" || tool !== null) return;
-    const p = pagePoint(event);
-    pick.hover(p);
-    cancelAnimationFrame(hover);
-    // Dopo il testo, che nel suo giro scrive «text»: sull'oggetto la mano è quella che sposta.
-    hover = requestAnimationFrame(() => {
-      const object = pick.at(p);
-      if (object) stage.dataset[DX_ATTR.cur] = floats(object) && editable() ? "move" : "pointer";
-    });
+    pointed = { x: event.clientX, y: event.clientY };
+    pick.hover(pagePoint(event));
+    showHand();
+  });
+  life.listen(stage, "pointerleave", () => {
+    pointed = null;
   });
   life.add(() => cancelAnimationFrame(hover));
 

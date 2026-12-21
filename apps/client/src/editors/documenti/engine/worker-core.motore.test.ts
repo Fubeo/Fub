@@ -185,6 +185,22 @@ describe("il cuore del worker col modulo vero", () => {
     await ok({ type: "close", docId });
   });
 
+  it("un tratto a mano arriva coi suoi punti, la penna e l'ordine; gli altri oggetti dicono che non lo sono", async () => {
+    const { docId } = await ok({ type: "open", bytes: read(`${CORPUS}/oggetti.docx`), options: {} });
+    const before = (await ok({ type: "objects", docId, ask: { page: 0 } })).objects;
+    expect(before.every((o) => o?.ink === null)).toBe(true);
+    const points = [[200, 30], [230, 42], [260, 30]];
+    await ok({ type: "cmd", docId, selection: null, command: "draw.stroke", params: { page: 0, points, tool: "pen", color: "2563C9", width: 2 } });
+    const { objects } = await ok({ type: "objects", docId, ask: { page: 0 } });
+    const strokes = objects.flatMap((o) => (o?.ink ? [o.ink] : []));
+    expect(strokes).toHaveLength(1);
+    expect(strokes[0]).toMatchObject({ tool: "pen", color: "2563C9", width: 2 });
+    expect(strokes[0]!.order).not.toBeNull();
+    const [x, y] = strokes[0]!.paths[0]![0]!;
+    expect([x, y].map(Math.round)).toEqual([200, 30]);
+    await ok({ type: "close", docId });
+  });
+
   it("un comando fuori dall'elenco, una pagina che non c'è e un pacchetto ostile danno errori tipati", async () => {
     const opened = await ok({ type: "open", bytes: read(`${CORPUS}/senza-perdite.docx`), options: {} });
     const unknown = await ask({ type: "cmd", docId: opened.docId, selection: null, command: "file.quit" });

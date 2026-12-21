@@ -930,6 +930,8 @@ export const IT_LAVAGNA = {
   "vector.link.filter": "Filtra per nome o percorso",
   "vector.image.pick": "Immagine dal vault",
   "vector.image.filter": "Filtra per nome o percorso",
+  "vector.drawing.pick": "Disegno dal vault",
+  "vector.drawing.filter": "Filtra per nome o percorso",
   "vector.image.none": "Nel vault non ci sono immagini da mettere nel disegno.",
   "publish.title": "Pubblicazione",
   "publish.dry_run": "Anteprima della pubblicazione",

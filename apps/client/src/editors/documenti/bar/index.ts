@@ -10,9 +10,15 @@ import { iconEl } from "../../../ui/icons";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
+import type { DocSelection } from "../engine/protocol";
 import { isCollapsed } from "../input/selection";
+import type { DocShellPorts } from "../ports";
+import { selectionRect } from "../selection-rect";
 import { docEditorActions, runDocKey, selectionBoxOf, type DocActionDeps } from "./commands";
 import { mountTextMenu } from "./context-menu";
+import { openEquationForm } from "./insert";
+import { openLinkForm } from "./link";
+import { createMedia } from "./media";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
 import type { Band } from "./running-form";
@@ -34,7 +40,7 @@ const isStyle = (entry: unknown): entry is DocStyleEntry => {
 const ownField = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])") !== null;
 
-export function mount(ctx: DxPartContext): Disposer {
+export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   ensureFloatingBarIcons();
   const life = openLifetime();
   const source = createBarState(ctx, BAR_COMMANDS);
@@ -56,9 +62,9 @@ export function mount(ctx: DxPartContext): Disposer {
       },
     );
   };
-  const run = async (command: string, params?: Params, join?: boolean): Promise<boolean> => {
+  const run = async (command: string, params?: Params, extra?: SendExtra): Promise<boolean> => {
     try {
-      await ctx.doc.cmd(command, params, join ? { join: true } : undefined);
+      await ctx.doc.cmd(command, params, extra);
       source.refresh();
       return true;
     } catch (error: unknown) {
@@ -75,6 +81,57 @@ export function mount(ctx: DxPartContext): Disposer {
     });
   };
   const comment = (): void => ctx.bus.emit("comment:new");
+  /**
+   * Il modulo del link: sul testo scelto, o su tutto il link sotto il cursore.
+   * Sotto il pulsante se si vede, sennò (la tastiera, la mini-barra) sul testo.
+   */
+  const link = async (button: HTMLElement | null, rect?: DOMRect): Promise<void> => {
+    if (!editable()) return;
+    const cmd = await ctx.doc.state(["insert.link"]);
+    if (!editable() || cmd.disabled.includes("insert.link")) return;
+    const now = cmd.link;
+    const chosen = ctx.pane.selection();
+    const span: DocSelection | null = chosen && !isCollapsed(chosen) ? chosen : now ? { anchor: now.start, focus: now.end } : null;
+    const shown = button !== null && button.isConnected && button.offsetParent !== null;
+    const at = rect ?? (shown ? undefined : selectionRect(ctx));
+    openLinkForm(button ?? ctx.layers.root, {
+      url: now?.url ?? null,
+      ...(at ? { at } : {}),
+      lifetime: life,
+      set: (url, typed) => {
+        if (span) send("insert.link", { url }, { selection: span, stay: true });
+        else send("insert.link", { url, text: typed });
+      },
+      remove: () => {
+        if (span) send("insert.removeLink", undefined, { selection: span, stay: true });
+      },
+      back,
+    });
+  };
+  const openLink = (button: HTMLElement | null, rect?: DOMRect): void => {
+    link(button, rect).catch((error: unknown) => {
+      if (!alive()) return;
+      console.warn("documenti: il modulo del link non si apre", error);
+      notify(barText("failed"), "guasto");
+    });
+  };
+  /** Il modulo dell'equazione scelta: sotto il suo pulsante, o sulla sua cornice. */
+  const openEquation = (button: HTMLElement | null): void => {
+    if (!editable()) return;
+    void ctx.doc.cmd("equation.get", undefined, { stay: true }).then(
+      ({ result }) => {
+        const latex = (result as { latex?: unknown } | null)?.latex;
+        if (typeof latex !== "string" || !editable()) return;
+        const at = button ? undefined : (ctx.layers.root.querySelector(".dx-frame")?.getBoundingClientRect() ?? selectionRect(ctx));
+        openEquationForm(button ?? ctx.layers.root, deps, latex, at ? { at } : {});
+      },
+      (error: unknown) => {
+        if (!alive()) return;
+        console.warn("documenti: l'equazione non si apre", error);
+        notify(barText("failed"), "guasto");
+      },
+    );
+  };
   /** Come il doppio clic sul margine (`states/header-footer.ts`), sulla pagina del cursore. */
   const editBand = async (which: Band): Promise<void> => {
     if (!editable() || ctx.state.get().mode !== "pagina") return;
@@ -171,8 +228,12 @@ export function mount(ctx: DxPartContext): Disposer {
     back,
     alive,
     run,
+    media: createMedia(ctx, ports, { editable, alive, back, changed: () => source.refresh() }),
+    link: (button) => openLink(button),
+    equation: (button) => openEquation(button),
     lifetime: life,
   };
+  life.add(ctx.bus.on("equation:open", () => openEquation(null)));
 
   const colors = textColors(send);
 
@@ -214,7 +275,7 @@ export function mount(ctx: DxPartContext): Disposer {
   sync();
   // Un commento si scrive nel suo pannello, che la scheda di una nota non ha.
   const comments = !ctx.compact;
-  life.add(mountMini(ctx, { source, colors, editable, send, ...(comments ? { comment } : {}) }));
+  life.add(mountMini(ctx, { source, colors, editable, send, ...(comments ? { comment } : {}), link: (rect) => openLink(null, rect) }));
 
   // Le azioni della shell e le scorciatoie col fuoco nel documento.
   const actionDeps: DocActionDeps = {
@@ -223,6 +284,7 @@ export function mount(ctx: DxPartContext): Disposer {
     send,
     undo,
     ...(comments ? { comment } : {}),
+    link: () => openLink(bar.btn("link")),
     selectionBox: () => (editable() && !isCollapsed(ctx.pane.selection()) ? selectionBoxOf(ctx.layers.content) : null),
     subscribe: (listener) => source.subscribe(listener),
   };

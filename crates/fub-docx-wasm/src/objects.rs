@@ -499,5 +499,6 @@ fn equation_json(doc: &Document, layout: &DocLayout, pos: &Pos, hint: usize) -> 
         "hf": in_margin(doc, pos.story),
         "svg": null,
         "alt": "",
+        "ink": null,
     }))
 }

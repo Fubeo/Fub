@@ -1,5 +1,6 @@
 // La forma di una parte dell'editor dei documenti, montata nella shell: ciò che la shell dà, e come si carica.
 import type { DxPart } from "../../documenti/context";
+import type { DocShellPorts } from "../../documenti/ports";
 import type { PackageEngine, PackageSessions } from "../../../state/document-session-package";
 import type { Look } from "../../../theme/content-look";
 
@@ -12,6 +13,8 @@ export interface DocumentiMountOptions {
   readonly openDocument?: (id: string) => void | Promise<void>;
   /** L'avviso di una parte: la parola aggiunta al dizionario, l'immagine non letta. */
   readonly notify?: (message: string, tone?: "info" | "guasto") => void;
+  /** Le immagini e i disegni del vault, le note e le pagine dei link. */
+  readonly ports?: DocShellPorts;
 }
 
 /** Ciò che l'editor montato dà alle parti, oltre alle scelte della shell. */

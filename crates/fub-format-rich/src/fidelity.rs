@@ -89,6 +89,116 @@ fn mail_merge_sources(rels: &[u8]) -> Option<Vec<(String, String)>> {
     Some(found)
 }
 
+/// Le impostazioni che il modello non tiene: ogni figlio di `w:settings` che
+/// il codec dice di conservare è ancora in `read`, byte per byte.
+fn settings_kept(document: &Document, read: &Document) -> bool {
+    match (
+        document.passthrough.get(SETTINGS_ORIG),
+        read.passthrough.get(SETTINGS_ORIG),
+    ) {
+        (None, None) => true,
+        (None, Some(_)) => false,
+        (Some(original), Some(written)) => settings_kept_unowned(original, written),
+        (Some(original), None) => settings_kept_unowned(original, b""),
+    }
+}
+
+/// Le fonti della stampa unione: il codec le riscrive con relazioni nuove,
+/// numerate da capo, e lascia le altre relazioni delle impostazioni a chi le
+/// possiede (il modello). Devono restare le stesse fonti, non gli stessi
+/// numeri.
+fn mail_merge_kept(document: &Document, read: &Document) -> bool {
+    match (
+        document.passthrough.get(MAIL_MERGE_RELS),
+        read.passthrough.get(MAIL_MERGE_RELS),
+    ) {
+        (None, None) => true,
+        (Some(original), Some(written)) => {
+            match (mail_merge_sources(original), mail_merge_sources(written)) {
+                (Some(original), Some(written)) => original == written,
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+/// Toglie da `read`, riletto da byte che il codec ha scritto, ciò che il codec
+/// mette di suo e `document` non ha, o ha in un'altra forma. Ogni regola vale
+/// soltanto per quello: una modifica resta, e il confronto la vede.
+///
+/// La usano i due confronti con ciò che il codec ha scritto: la rilettura dei
+/// byte nuovi ([`reads_back`]) e il pacchetto dell'editor dei documenti contro
+/// il file ([`crate::save_package`]). Lì un pacchetto scritto senza modifiche
+/// deve essere il documento del file, e ciò che l'utente non ha toccato deve
+/// restare i byte del file.
+pub(crate) fn forget_invented(document: &Document, read: &mut Document) {
+    // Le impostazioni e le relazioni della stampa unione: il codec le riscrive
+    // intorno a ciò che conserva. Se ha conservato tutto, sono quelle del
+    // documento; ciò che il modello tiene lo confronta il modello.
+    for (key, kept) in [
+        (SETTINGS_ORIG, settings_kept(document, read)),
+        (MAIL_MERGE_RELS, mail_merge_kept(document, read)),
+    ] {
+        if let (true, Some(original)) = (kept, document.passthrough.get(key)) {
+            read.passthrough.insert(key.into(), Arc::clone(original));
+        }
+    }
+    // I separatori delle note: senza quelli del documento il codec scrive i
+    // propri, che riletti sembrano del documento. Soltanto quelli.
+    if let Some((foot, end)) = written_separators() {
+        if document.footnote_separators.is_empty() && read.footnote_separators == *foot {
+            read.footnote_separators = NoteSeparators::default();
+        }
+        if document.endnote_separators.is_empty() && read.endnote_separators == *end {
+            read.endnote_separators = NoteSeparators::default();
+        }
+    }
+    // La tabella dei caratteri: a un documento che non ne porta una il codec
+    // scrive la sua, con i caratteri che il testo usa, perché chi legge senza
+    // quel carattere ne scelga uno simile; riletta, sta fra le parti
+    // conservate e nel loro elenco. Soltanto se il documento non ne aveva.
+    if !document.passthrough.keys().any(|key| is_font_table(key)) {
+        read.passthrough.remove(FONT_TABLE_PART);
+        drop_font_table_from_manifest(read, false);
+        // I caratteri che quella tabella dice con grazie il lettore li segna
+        // nelle impostazioni: vengono dalla tabella, non dal documento.
+        read.settings
+            .roman_fonts
+            .clone_from(&document.settings.roman_fonts);
+    }
+    // Un commento fatto qui, o un file che non li ha, non dice l'id durevole
+    // di Word (`w16cid:durableId`) né la data UTC: il codec li assegna
+    // scrivendo. Soltanto quelli che mancavano.
+    for (id, comment) in read.comments.iter_mut() {
+        if let Some(original) = document.comments.get(id) {
+            if original.durable_id.is_none() {
+                comment.durable_id = None;
+            }
+            if original.date_utc.is_none() {
+                comment.date_utc = None;
+            }
+        }
+    }
+    // Il segno di predefinito che l'id già dice ([`default_by_id`]): il
+    // lettore lo tiene o lo toglie secondo come il file lo scrive.
+    let flags: Vec<(usize, bool)> = (read.styles.styles.iter().enumerate())
+        .filter(|(_, style)| default_by_id(&read.styles.styles, style))
+        .filter_map(|(at, style)| {
+            let original = (document.styles.styles.iter())
+                .find(|old| old.kind == style.kind && old.id == style.id)?;
+            (original.default != style.default && default_by_id(&document.styles.styles, original))
+                .then_some((at, original.default))
+        })
+        .collect();
+    if !flags.is_empty() {
+        let sheet = Arc::make_mut(&mut read.styles);
+        for (at, default) in flags {
+            sheet.styles[at].default = default;
+        }
+    }
+}
+
 /// Il confronto, con `zeros_from_the_reader` che dice se i margini zero
 /// riletti su una tabella che non ne aveva vengono dal lettore (il file
 /// scritto non ha uno stile di tabella predefinito).
@@ -104,63 +214,13 @@ fn reads_back_with(wanted: &Document, reread: &Document, zeros_from_the_reader: 
     {
         return false;
     }
-    // Le impostazioni che il modello non tiene: ogni figlio di `w:settings`
-    // che il codec dice di conservare deve esserci, byte per byte.
-    let original = wanted.passthrough.get(SETTINGS_ORIG);
-    let written = reread.passthrough.get(SETTINGS_ORIG);
-    match (original, written) {
-        (None, None) => {}
-        (Some(original), Some(written)) if settings_kept_unowned(original, written) => {}
-        (Some(original), None) if settings_kept_unowned(original, b"") => {}
-        _ => return false,
-    }
-    // Le fonti della stampa unione: il codec le riscrive con relazioni nuove,
-    // numerate da capo, e lascia le altre relazioni delle impostazioni a chi le
-    // possiede (il modello). Devono restare le stesse fonti, non gli stessi
-    // numeri.
-    match (
-        wanted.passthrough.get(MAIL_MERGE_RELS),
-        reread.passthrough.get(MAIL_MERGE_RELS),
-    ) {
-        (None, None) => {}
-        (Some(original), Some(written)) => {
-            match (mail_merge_sources(original), mail_merge_sources(written)) {
-                (Some(original), Some(written)) if original == written => {}
-                _ => return false,
-            }
-        }
-        _ => return false,
+    if !settings_kept(wanted, reread) || !mail_merge_kept(wanted, reread) {
+        return false;
     }
     let mut kept = wanted.clone();
     kept.media.retain(|key, _| reread.media.contains_key(key));
-    kept.passthrough.remove(SETTINGS_ORIG);
-    kept.passthrough.remove(MAIL_MERGE_RELS);
     let mut reread = reread.clone();
-    reread.passthrough.remove(SETTINGS_ORIG);
-    reread.passthrough.remove(MAIL_MERGE_RELS);
-    // I separatori delle note: senza quelli del documento il codec scrive i
-    // propri, che riletti sembrano del documento. Soltanto quelli.
-    if let Some((foot, end)) = written_separators() {
-        if kept.footnote_separators.is_empty() && reread.footnote_separators == *foot {
-            reread.footnote_separators = NoteSeparators::default();
-        }
-        if kept.endnote_separators.is_empty() && reread.endnote_separators == *end {
-            reread.endnote_separators = NoteSeparators::default();
-        }
-    }
-    // La tabella dei caratteri: a un documento che non ne porta una il codec
-    // scrive la sua, con i caratteri che il testo usa, perché chi legge senza
-    // quel carattere ne scelga uno simile; riletta, sta fra le parti
-    // conservate. Soltanto quella, e soltanto se il documento non ne aveva.
-    if !wanted.passthrough.keys().any(|key| is_font_table(key)) {
-        reread.passthrough.remove(FONT_TABLE_PART);
-        // I caratteri che quella tabella dice con grazie il lettore li segna
-        // nelle impostazioni: vengono dalla tabella, non dal documento.
-        reread
-            .settings
-            .roman_fonts
-            .clone_from(&wanted.settings.roman_fonts);
-    }
+    forget_invented(wanted, &mut reread);
     // L'elenco delle parti conservate nomina la tabella quando il lettore la
     // trova, che venga dal file o dal codec; un innesto rilegge il file com'era.
     // Conta che la tabella ci sia, e i suoi byte, che le parti confrontano.
@@ -169,18 +229,6 @@ fn reads_back_with(wanted: &Document, reread: &Document, zeros_from_the_reader: 
     let relations = font_table_relations(&kept);
     drop_font_table_from_manifest(&mut kept, relations);
     drop_font_table_from_manifest(&mut reread, relations);
-    // Un commento fatto qui non ha l'id durevole di Word né la data UTC: il
-    // codec li assegna scrivendo. Soltanto quelli che mancavano.
-    for (id, comment) in kept.comments.iter_mut() {
-        if let Some(written) = reread.comments.get(id) {
-            if comment.durable_id.is_none() {
-                comment.durable_id.clone_from(&written.durable_id);
-            }
-            if comment.date_utc.is_none() {
-                comment.date_utc.clone_from(&written.date_utc);
-            }
-        }
-    }
     let (mut kept, mut reread) = (canonical(kept), canonical(reread));
     // Le tabelle senza margini delle celle, in un file senza stile di tabella
     // predefinito: Word le disegna con margini zero, e il lettore lo scrive
@@ -518,47 +566,39 @@ pub(crate) fn canonical(mut document: Document) -> Document {
     document
 }
 
-/// Lo stile predefinito di un genere che ha l'id inglese (`Normal`,
-/// `DefaultParagraphFont`, `TableNormal`, `NoList`): il codec lo scrive
-/// predefinito quando nessun altro stile dello stesso genere lo è, con il segno
-/// nel modello o senza, e rileggendo il segno lo toglie, perché l'id basta.
-/// Senza un altro predefinito del suo genere, il segno non cambia il file.
-fn canonical_default_styles(document: &mut Document) {
-    let english = |kind: StyleKind, id: &str| {
+/// Lo stile ha l'id inglese del predefinito del suo genere (`Normal`,
+/// `DefaultParagraphFont`, `TableNormal`, `NoList`) e nessun altro stile dello
+/// stesso genere è predefinito: il codec lo scrive predefinito, con il segno
+/// nel modello o senza, perché l'id basta. Il segno non cambia il file.
+fn default_by_id(styles: &[wordcraft_doc::Style], style: &wordcraft_doc::Style) -> bool {
+    let english = |style: &wordcraft_doc::Style| {
         matches!(
-            (kind, id),
+            (style.kind, style.id.as_str()),
             (StyleKind::Paragraph, "Normal")
                 | (StyleKind::Character, "DefaultParagraphFont")
                 | (StyleKind::Table, "TableNormal")
                 | (StyleKind::Numbering, "NoList")
         )
     };
-    let alone = |styles: &[wordcraft_doc::Style], kind: StyleKind| {
-        !styles
+    english(style)
+        && !styles
             .iter()
-            .any(|style| style.kind == kind && style.default && !english(kind, &style.id))
-    };
-    let redundant = |styles: &[wordcraft_doc::Style], style: &wordcraft_doc::Style| {
-        style.default && english(style.kind, &style.id) && alone(styles, style.kind)
-    };
-    if !document
-        .styles
-        .styles
-        .iter()
-        .any(|style| redundant(&document.styles.styles, style))
-    {
+            .any(|other| other.kind == style.kind && other.default && !english(other))
+}
+
+/// Toglie il segno di predefinito dove l'id basta ([`default_by_id`]).
+fn canonical_default_styles(document: &mut Document) {
+    let styles = &document.styles.styles;
+    let redundant: Vec<usize> = (styles.iter().enumerate())
+        .filter(|(_, style)| style.default && default_by_id(styles, style))
+        .map(|(at, _)| at)
+        .collect();
+    if redundant.is_empty() {
         return;
     }
     let sheet = Arc::make_mut(&mut document.styles);
-    let clear: Vec<bool> = sheet
-        .styles
-        .iter()
-        .map(|style| redundant(&sheet.styles, style))
-        .collect();
-    for (style, clear) in sheet.styles.iter_mut().zip(clear) {
-        if clear {
-            style.default = false;
-        }
+    for at in redundant {
+        sheet.styles[at].default = false;
     }
 }
 
@@ -1033,6 +1073,79 @@ mod tests {
         let mut gone = a.clone();
         gone.passthrough.remove(SETTINGS_ORIG);
         assert!(!reads_back(&a, &gone));
+    }
+
+    /// Ciò che il codec mette di suo se ne va dal pacchetto riletto, e una
+    /// modifica resta: un'impostazione persa, un segno di predefinito che
+    /// cambia davvero lo stile, una tabella dei caratteri che il file aveva.
+    #[test]
+    fn what_the_codec_invents_is_forgotten_and_a_change_stays() {
+        let settings = |inner: &str| {
+            let xml = format!(r#"<w:settings xmlns:w="w">{inner}</w:settings>"#);
+            Arc::new(xml.into_bytes())
+        };
+        let mark = |document: &mut Document, id: &str, default: bool| {
+            let sheet = Arc::make_mut(&mut document.styles);
+            let style = sheet.styles.iter_mut().find(|s| s.id == id).unwrap();
+            style.default = default;
+        };
+        let mut file = Document::from_text("corpo");
+        file.passthrough
+            .insert(SETTINGS_ORIG.into(), settings(r#"<w:rsids/>"#));
+        mark(&mut file, "Normal", true);
+
+        let mut package = file.clone();
+        package.passthrough.insert(
+            SETTINGS_ORIG.into(),
+            settings(r#"<w:zoom w:percent="100"/><w:rsids/>"#),
+        );
+        package
+            .passthrough
+            .insert(FONT_TABLE_PART.into(), Arc::new(b"<w:fonts/>".to_vec()));
+        package.passthrough.insert(
+            EMBEDDED_PARTS.into(),
+            Arc::new(format!("P\t{FONT_TABLE_PART}\tapplication/xml\n").into_bytes()),
+        );
+        package.settings.roman_fonts = vec!["Georgia".into()];
+        mark(&mut package, "Normal", false);
+        let (foot, end) = written_separators().unwrap();
+        package.footnote_separators = foot.clone();
+        package.endnote_separators = end.clone();
+        assert!(!same(&file, &package));
+        forget_invented(&file, &mut package);
+        // Uguali campo per campo: chi guarda quali parti sono cambiate
+        // confronta i modelli così come sono.
+        assert_eq!(package, file);
+
+        // Un'impostazione che il modello non tiene, persa, resta una differenza.
+        let mut lost = file.clone();
+        lost.passthrough.insert(
+            SETTINGS_ORIG.into(),
+            settings(r#"<w:zoom w:percent="100"/>"#),
+        );
+        forget_invented(&file, &mut lost);
+        assert!(!same(&file, &lost));
+
+        // Con un altro predefinito del suo genere, il segno di `Normal` conta.
+        let mut other = file.clone();
+        mark(&mut other, "Normal", false);
+        mark(&mut other, "Heading1", true);
+        let before = other.clone();
+        forget_invented(&file, &mut other);
+        assert_eq!(other, before);
+
+        // La tabella dei caratteri del file non è del codec.
+        let mut with_table = file.clone();
+        with_table
+            .passthrough
+            .insert(FONT_TABLE_PART.into(), Arc::new(b"<w:fonts/>".to_vec()));
+        let mut changed = with_table.clone();
+        changed.passthrough.insert(
+            FONT_TABLE_PART.into(),
+            Arc::new(b"<w:fonts w:x=\"1\"/>".to_vec()),
+        );
+        forget_invented(&with_table, &mut changed);
+        assert!(!same(&with_table, &changed));
     }
 
     /// Rilievo della seconda lettura: il codec rinumera le relazioni della

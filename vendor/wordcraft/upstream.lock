@@ -39,6 +39,14 @@ sha256 = "sha256:734ac23bd63c0654fbbdd557a3a8a7406bdbdbb224605806391f9b20754fe7f
 path = "patches/0008-intestazione-e-pie-in-ogni-sezione.patch"
 sha256 = "sha256:cdb832e7386a61c3a24e549d9767c9c4cf574135f0397dbf994d22e0f1480675"
 
+[[patch]]
+path = "patches/0009-gomma-sui-tratti-dati.patch"
+sha256 = "sha256:52091d124098c44e2fdf03b845fde7196d4fdede51857c119f5e4d2e5384a7c7"
+
+[[patch]]
+path = "patches/0010-date-nella-lingua-del-documento.patch"
+sha256 = "sha256:8a3fdfd5f3149d949c4087d5b48086e68f0d403d3daefc5390074cf45efc6fd6"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -750,6 +758,7 @@ upstream = "sha256:e98fe7068e3ee847291b789e9e19368c99ec63e57e8f343c3bc67ffe2ebcb
 [[file]]
 path = "crates/engine/src/cmd/draw.rs"
 upstream = "sha256:0b193143c3768abe817b5200db685351f19f2a4347cf42c94872b8663dec60c3"
+result = "sha256:5ab708c80b712e39bd2f7c4f4e3fc71ec091b764fd324cee270358b9ebbc002e"
 
 [[file]]
 path = "crates/engine/src/cmd/draw/page_objects.rs"
@@ -758,6 +767,12 @@ upstream = "sha256:cf0921249a352d398a5b58a69bf88e0aaa187a1047a28d6abab845ccfdbc5
 [[file]]
 path = "crates/engine/src/cmd/draw/tests.rs"
 upstream = "sha256:d8e926b07ff0a62e60bc697b3e70c92742d0e1af89b20a95969eb6cb98a5263c"
+result = "sha256:d9eb2429088f98eacd409ebe07acac9c484eca13767c2b6488015c5b2e39642d"
+
+[[file]]
+path = "crates/engine/src/cmd/draw/tests/erase_items.rs"
+upstream = "none"
+result = "sha256:99975a922c99396f40bd9d5c88aec447c4bb416256e8148a9470e5138283c1c4"
 
 [[file]]
 path = "crates/engine/src/cmd/draw/tests/page_lookup.rs"
@@ -817,7 +832,7 @@ upstream = "sha256:9a50bf645b99c3c548a5daeeb6f161989f8ebd270dc082b538dffa656c534
 [[file]]
 path = "crates/engine/src/cmd/insert.rs"
 upstream = "sha256:126ae0d7e43a9c7aad5c8bc3d09771ce0d8a7b4182fcca9d187479592b2822bb"
-result = "sha256:1db52de2154140f7a2edfdd3e7a0bc6ec7c563752045db3e7b61eb3a9952044a"
+result = "sha256:54116e42024061ad88dca66feebf17eeabf45c7f96afda3fa597f37759afbbb4"
 
 [[file]]
 path = "crates/engine/src/cmd/insert/header_footer.rs"
@@ -826,12 +841,7 @@ upstream = "sha256:075d37ab2dd034a817417d4ca2653fc85696bd506c08d69c27291f761527b
 [[file]]
 path = "crates/engine/src/cmd/insert/items.rs"
 upstream = "sha256:f76656c10ab7bbdcb9b16c44ecf3fa6f38648c2c485a6cb57f62705892a73f61"
-result = "sha256:51bf2f158196ba46cb41637bd801c57fb68c85fe9fab6acde46a7f63cdf24c75"
-
-[[file]]
-path = "crates/engine/src/cmd/insert/running_tests.rs"
-upstream = "none"
-result = "sha256:d2c9542c72eec118879e266915a13e2811dfd2640d94486eb5b0f068dcf257a0"
+result = "sha256:a4fe52800b20b70f781e86a85fb9a699de9532264734e1a83c6ed658af8d7189"
 
 [[file]]
 path = "crates/engine/src/cmd/insert/links.rs"
@@ -841,6 +851,11 @@ upstream = "sha256:744a630e39f16a9761c4a16a9eea0823271c977f90255e0bd3471ff4f96b8
 path = "crates/engine/src/cmd/insert/objects.rs"
 upstream = "sha256:e3b04485a73dd87d0bcf87cdd9199fea233d503c5e4b12d91cbaf694d8f0b229"
 result = "sha256:d63a389c80cfaef64b1a105d4422901bcc84360c4475f02b4d75bba2c0f7b887"
+
+[[file]]
+path = "crates/engine/src/cmd/insert/running_tests.rs"
+upstream = "none"
+result = "sha256:d2c9542c72eec118879e266915a13e2811dfd2640d94486eb5b0f068dcf257a0"
 
 [[file]]
 path = "crates/engine/src/cmd/insert/tests.rs"
@@ -1000,6 +1015,7 @@ upstream = "sha256:992abad7cbcc8b28ef6c8ef3be7978ddfe26cd72fe778dd7fe87207d8a92a
 [[file]]
 path = "crates/engine/src/cmd/references/fields.rs"
 upstream = "sha256:345bf4dde2e75b9782f67dbc9c75927b0c6ec1ebfb7e3332e61a2515f87c92c2"
+result = "sha256:ab958d2de9df984042632de9a59824eae294f947617c4117af6740d92c80056c"
 
 [[file]]
 path = "crates/engine/src/cmd/references/notes.rs"
@@ -1459,6 +1475,7 @@ upstream = "sha256:0a7ba89160befbd4c15eac7eed789d83f75d7f8adb12bdbb0b86e301ac6ac
 [[file]]
 path = "crates/engine/tests/it/date_fields.rs"
 upstream = "sha256:b8445d247e84c2898eadf985a1c1728025e563439c090df27a00e5a14959f4c2"
+result = "sha256:a1a4e47b6628877222a481a64b87763bc95d79bdd5014b64116653cf926e9e44"
 
 [[file]]
 path = "crates/engine/tests/it/macro_packages.rs"

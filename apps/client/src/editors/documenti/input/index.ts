@@ -2,6 +2,7 @@
 // carta, i tasti e l'IME nel campo nascosto, il puntatore sul testo, gli appunti e la copia per i lettori
 // di schermo. In sola lettura e nel modo Lettura si sceglie e si copia, ma non si scrive.
 import type { Disposer, DxPartContext } from "../context";
+import type { DocShellPorts } from "../ports";
 import { mountA11y } from "./a11y";
 import { mountCaret } from "./caret";
 import { mountClicks } from "./clicks";
@@ -11,7 +12,7 @@ import type { InputAction } from "./keys";
 
 const reduced = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function mount(ctx: DxPartContext): Disposer {
+export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   const caret = mountCaret(ctx);
   const a11y = mountA11y(ctx);
   const scroller = ctx.pane.scroller;
@@ -54,7 +55,7 @@ export function mount(ctx: DxPartContext): Disposer {
   const stops: Disposer[] = [
     mountIme(ctx, { run, page: () => scroller.clientHeight * 0.9 }),
     mountClipboard(ctx, after(true)),
-    mountClicks(ctx),
+    mountClicks(ctx, ports.links),
     a11y.dispose,
     caret.dispose,
   ];

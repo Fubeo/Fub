@@ -7,6 +7,7 @@
 // margine (`bubbles.ts`). Una lettura vecchia non scrive sopra una nuova (`generation`). Le
 // azioni passano dal documento del riquadro: accettare una revisione la
 // seleziona e manda `review.accept`, che risolve ciò che la selezione copre.
+import { selectionRect } from "../selection-rect";
 import type { SurfacePanel } from "../../core/registry";
 import { enter } from "../../../moto";
 import { officePop, officePopNow, officePopOff } from "../../../kit/office-bar/popover";
@@ -436,13 +437,6 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   ];
 
   // ── Un commento nuovo ──────────────────────────────────────────────────
-  /** Dove sta la selezione sullo schermo: il modulo nasce lì. */
-  const selectionRect = (): DOMRect => {
-    const { content } = ctx.layers;
-    const caret = content.querySelector<HTMLElement>(".dx-caret");
-    return ((caret && !caret.hidden ? caret : null) ?? content.querySelector(".dx-sels > *") ?? ctx.pane.scroller).getBoundingClientRect();
-  };
-
   const send = (text: string, name: string | null): void => {
     officePopOff();
     back();
@@ -504,7 +498,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
               applyTracking(true, null);
             },
           }),
-        { label: docSideText("trackName"), ...(anchor ? {} : { at: selectionRect() }), center: true, focus: "input", back, lifetime },
+        { label: docSideText("trackName"), ...(anchor ? {} : { at: selectionRect(ctx) }), center: true, focus: "input", back, lifetime },
       );
     });
   };
@@ -523,7 +517,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
       if (disposed) return;
       officePop(ctx.pane.scroller, (into) => fillNewComment(into, { askName: asksDocName(lastDocSigner()), onSend: send }), {
         label: docSideText("newComment"),
-        at: selectionRect(),
+        at: selectionRect(ctx),
         center: true,
         focus: "textarea",
         back,

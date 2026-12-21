@@ -224,7 +224,12 @@ accompagnano (`commentsExtended`, `commentsIds`, `commentsExtensible`,
 dei documenti scrive nella pagina: lo rilegge col codec senza fidarsi del
 suo zip (illeggibile è `Malformed`, oltre i limiti `TooLarge`), risponde
 `Unchanged` se il documento è quello del file, e innesta come sopra con
-tutte le unità del corpo segnate. Un'immagine SVG porta il suo PNG di
+tutte le unità del corpo segnate. Ciò che il codec mette di suo in ogni
+pacchetto non conta come modifica (`forget_invented` in `fidelity.rs`, la
+stessa regola della rilettura): la tabella dei caratteri e i separatori delle
+note di un file che non ne ha, le impostazioni riscritte intorno a quelle che
+conserva, il segno di predefinito che l'id di uno stile già dice, l'id
+durevole e la data UTC dei commenti. Un'immagine SVG porta il suo PNG di
 ripiego dal pacchetto, fatto da chi l'ha inserita; l'inchiostro di Word non
 toccato resta il markup del file. Il pacchetto `.odt` non si salva ancora
 (`NoWriter`).

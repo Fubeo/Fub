@@ -95,6 +95,11 @@ fn a_page_lists_its_objects_and_its_equation() {
     let mut kinds: Vec<&str> = list.iter().map(|o| o["kind"].as_str().unwrap()).collect();
     kinds.sort_unstable();
     assert_eq!(kinds, ["equation", "image", "image", "text"]);
+    // Anche la formula lo dice: il client legge ogni campo, e uno che manca è un errore.
+    assert!(
+        list.iter().all(|o| o.get("ink") == Some(&Value::Null)),
+        "nessuno è un tratto a mano"
+    );
     assert!(
         list.iter().all(|o| o["hf"] == false),
         "sono tutti nel testo"
@@ -408,4 +413,87 @@ fn a_stroke_tells_its_ink_and_the_lasso_takes_it() {
             .as_deref(),
         Some("1f5fbf")
     );
+}
+
+/// La gomma toglie i tratti che le si danno, tutti in un passo di Annulla, e
+/// niente altro: la loro posizione è quella che danno gli oggetti.
+#[test]
+fn the_eraser_takes_the_strokes_it_is_given_in_one_step() {
+    let mut docs = Docs::new();
+    let h = open(&mut docs, &corpus("oggetti.docx"));
+    for n in [0.0, 60.0, 120.0] {
+        stroke(&mut docs, h, n, "pen", "C0392B", 2.0);
+    }
+    let all = page(&mut docs, h);
+    let ink = inks(&all);
+    let taken = [&ink[0]["pos"], &ink[2]["pos"]];
+    let gone = cmd(
+        &mut docs,
+        h,
+        json!({"id": "draw.erase", "params": {"items": taken}}),
+    );
+    assert_eq!(gone["result"]["deleted"], 2, "{gone}");
+    let left = page(&mut docs, h);
+    assert_eq!(left.len(), all.len() - 2);
+    assert_eq!(inks(&left)[0]["ink"]["paths"], ink[1]["ink"]["paths"]);
+    cmd(&mut docs, h, json!({"id": "edit.undo"}));
+    assert_eq!(inks(&page(&mut docs, h)).len(), 3);
+}
+
+/// Un tratto resta nel file: salvato e riaperto ha la stessa penna, lo
+/// stesso colore, lo stesso spessore e gli stessi punti.
+#[test]
+fn a_stroke_comes_back_from_the_file_as_it_was() {
+    let mut docs = Docs::new();
+    let h = open(&mut docs, &corpus("oggetti.docx"));
+    stroke(&mut docs, h, 0.0, "pen", "C0392B", 1.25);
+    stroke(&mut docs, h, 60.0, "pencil", "1F6FD0", 2.0);
+    stroke(&mut docs, h, 120.0, "highlighter", "FFE45C", 12.0);
+    let before = page(&mut docs, h);
+    let saved = docs.package(h).expect("si salva");
+    let again = open(&mut docs, &saved);
+    let after = page(&mut docs, again);
+    let (before, after) = (inks(&before), inks(&after));
+    assert_eq!((before.len(), after.len()), (3, 3));
+    for (a, b) in before.iter().zip(&after) {
+        let (a, b) = (&a["ink"], &b["ink"]);
+        for same in ["order", "tool", "color"] {
+            assert_eq!(a[same], b[same], "{same}");
+        }
+        assert!(near(&b["width"], a["width"].as_f64().unwrap()));
+        let (a, b) = (points(a), points(b));
+        assert_eq!(a.len(), b.len());
+        for (p, q) in a.iter().zip(&b) {
+            assert!(
+                (p.0 - q.0).abs() < 0.1 && (p.1 - q.1).abs() < 0.1,
+                "{p:?} {q:?}"
+            );
+        }
+    }
+}
+
+/// Un tratto a tre punti nella prima pagina, `dx` punti più a destra.
+fn stroke(docs: &mut Docs, h: u32, dx: f64, tool: &str, color: &str, width: f64) {
+    cmd(
+        docs,
+        h,
+        json!({"id": "draw.stroke", "params": {
+            "page": 0, "points": [[300.0 + dx, 600.0], [320.0 + dx, 620.0], [340.0 + dx, 600.0]],
+            "tool": tool, "color": color, "width": width,
+        }}),
+    );
+}
+
+/// I tratti fra gli oggetti, nell'ordine in cui sono nati.
+fn inks(objects: &[Value]) -> Vec<&Value> {
+    let mut ink: Vec<&Value> = objects.iter().filter(|o| !o["ink"].is_null()).collect();
+    ink.sort_by_key(|o| o["ink"]["order"].as_u64());
+    ink
+}
+
+fn points(ink: &Value) -> Vec<(f64, f64)> {
+    let path = ink["paths"][0].as_array().expect("i punti");
+    path.iter()
+        .map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap()))
+        .collect()
 }

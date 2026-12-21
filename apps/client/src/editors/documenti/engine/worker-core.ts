@@ -22,7 +22,9 @@ import type {
   DocEngineErrorCode,
   DocFontNeed,
   DocHit,
+  DocInk,
   DocInkState,
+  DocLink,
   DocObject,
   DocObjectKind,
   DocOpenOptions,
@@ -248,6 +250,30 @@ function flag(value: unknown, what: string): boolean {
   return value;
 }
 
+/** Le penne che un tratto a mano può dire. */
+const INK_TOOLS: ReadonlySet<unknown> = new Set<DocInk["tool"]>(["pen", "pencil", "highlighter"]);
+
+/** Il tratto a mano di un oggetto di `fub_objects`, o `null` per gli altri. */
+function ink(value: unknown): DocInk | null {
+  if (value === null) return null;
+  const what = "ink stroke";
+  const i = record(value, what);
+  if (!INK_TOOLS.has(i.tool) || (i.color !== null && typeof i.color !== "string") || !Array.isArray(i.paths)) throw invalid(what);
+  return {
+    order: i.order === null ? null : count(i.order, what),
+    tool: i.tool as DocInk["tool"],
+    color: i.color,
+    width: finite(i.width, what),
+    paths: i.paths.map((path) => {
+      if (!Array.isArray(path)) throw invalid(what);
+      return path.map((p) => {
+        if (!Array.isArray(p) || p.length !== 2) throw invalid(what);
+        return [finite(p[0], what), finite(p[1], what)] as const;
+      });
+    }),
+  };
+}
+
 /** Un oggetto di `fub_objects`. */
 function object(value: unknown): DocObject {
   const what = "object";
@@ -277,6 +303,7 @@ function object(value: unknown): DocObject {
     hf: flag(o.hf, what),
     svg: o.svg,
     alt: o.alt,
+    ink: ink(o.ink),
   };
 }
 
@@ -332,6 +359,13 @@ function pageNumber(value: unknown): DocPageState["number"] {
   return value as DocPageState["number"];
 }
 
+function linkState(value: unknown): DocLink | null {
+  if (value === null) return null;
+  const link = record(value, "link");
+  if (typeof link.url !== "string") throw invalid("link");
+  return { url: link.url, start: pos(link.start), end: pos(link.end) };
+}
+
 function commandState(value: Record<string, unknown>): DocCommandState {
   if (!Array.isArray(value.disabled) || !value.disabled.every((id) => typeof id === "string")) {
     throw invalid("state");
@@ -349,6 +383,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     selection: flag(value.selection, "state"),
     selected: nameOrNull(value.selected, "state"),
     blank: flag(value.blank, "state"),
+    link: linkState(value.link),
     disabled: value.disabled as string[],
     ink: inkState(value.ink),
     revision: revision(value.revision),

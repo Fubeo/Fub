@@ -3,13 +3,14 @@
 import { pickFromList } from "../ui/dialogs";
 import { type CanvasCardPorts } from "../editors/core/bootstrap";
 import type { CanvasNotesPort } from "../editors/canvas/engine";
+import type { DrawingImagePort } from "../editors/canvas/surface";
 import { UI_CRAFT } from "../editors/core/component-surfaces";
 import { components } from "./components";
 import { type EditorSurface } from "../editors/core/registry";
 import { pageName } from "../rules/organizer";
 import { folderForNote } from "../rules/mirrored";
 import { mediaKindOfId, mimeOfId } from "../editors/media/media-types";
-import { type ResourceTransport } from "../editors/media/resource-port";
+import { openResourcePort, type ResourceTransport } from "../editors/media/resource-port";
 import { vaultImageSource } from "../editors/text/profiles/markdown/media";
 import { blockIds, type BlockOption } from "../editors/text/profiles/markdown/completions";
 import { DEFAULT_ATTACHMENT_FOLDER, relativeUrl, type AttachmentDeposit } from "../editors/media/attachment-target";
@@ -595,11 +596,11 @@ function drawingImageChoice(id: string): boolean {
 
 /// Le immagini del vault, dalla più recente: l'anagrafe degli allegati letta a
 /// pagine, tutta, perché l'elenco dica quante ne lascia fuori.
-async function drawingImageEntries(): Promise<VaultEntry[]> {
+async function imageEntries(wanted: (id: string) => boolean): Promise<VaultEntry[]> {
   const found: VaultEntry[] = [];
   for (let offset = 0; ;) {
     const page = await vaultEntries({ offset, limit: CANVAS_FILE_CHOICES }, "asset");
-    for (const entry of page.items) if (drawingImageChoice(entry.id)) found.push(entry);
+    for (const entry of page.items) if (wanted(entry.id)) found.push(entry);
     offset += page.items.length;
     if (page.items.length === 0 || offset >= page.total) break;
   }
@@ -609,15 +610,29 @@ async function drawingImageEntries(): Promise<VaultEntry[]> {
 /// L'immagine del vault da mettere in un disegno: una che c'è, scelta con la
 /// sua miniatura fra le immagini del vault, le più recenti prima.
 export async function pickDrawingImage(): Promise<string | null> {
-  const images = await drawingImageEntries();
+  const images = await imageEntries(drawingImageChoice);
   if (images.length === 0) {
     notify(t("vector.image.none"));
     return null;
   }
+  return pickEntry(images, t("vector.image.pick"), t("vector.image.filter"));
+}
+
+/// I disegni SVG del vault, dal più recente.
+export function vaultDrawings(): Promise<VaultEntry[]> {
+  return imageEntries((id) => mimeOfId(id) === "image/svg+xml");
+}
+
+/// Uno dei disegni del vault, scelto con la sua miniatura.
+export async function pickVaultDrawing(): Promise<string | null> {
+  return pickEntry(await vaultDrawings(), t("vector.drawing.pick"), t("vector.drawing.filter"));
+}
+
+function pickEntry(images: readonly VaultEntry[], title: string, placeholder: string): Promise<string | null> {
   const shown = images.slice(0, CANVAS_FILE_CHOICES);
   return pickFromList<string>({
-    title: t("vector.image.pick"),
-    placeholder: t("vector.image.filter"),
+    title,
+    placeholder,
     items: shown.map((entry) => ({ label: pageName(entry.id), detail: entry.id, value: entry.id, thumbnail: vaultImageSource(entry.id) })),
     more: images.length - shown.length,
   });
@@ -629,6 +644,27 @@ export async function drawingImageId(path: string, from: string): Promise<string
   const id = (await resolvedReference({ kind: "path", value: path }, from).catch(() => null))?.doc ?? null;
   return id !== null && mediaKindOfId(id) === "image" ? id : null;
 }
+
+/// Le immagini del vault dentro i disegni e i documenti: aperte, lette e
+/// scelte dalla shell.
+export const drawingImages: DrawingImagePort = {
+  url: async (path, from, owner) => {
+    const id = await drawingImageId(path, from);
+    return id === null ? null : vaultImageSource(id)(owner);
+  },
+  read: async (path, from, limit) => {
+    const id = await drawingImageId(path, from);
+    if (id === null) return null;
+    const port = await openResourcePort(mediaTransport, id);
+    try {
+      if (limit !== undefined && port.descriptor.len > limit) return null;
+      return new Blob([(await port.readAll()) as BlobPart], { type: port.descriptor.mime });
+    } finally {
+      await port.close();
+    }
+  },
+  pick: () => pickDrawingImage(),
+};
 
 export async function attachmentDeposit(doc: string): Promise<AttachmentDeposit> {
   // Il vault del documento che riceve gli allegati, preso prima di aspettare.

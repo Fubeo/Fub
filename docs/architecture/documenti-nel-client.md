@@ -70,6 +70,15 @@ diversa è un errore, non una pagina dipinta a metà. La fixture
 documento del corpus come la scrive il ponte (`UPDATE_MIRROR=1 cargo test -p
 fub-docx-wasm`), e il test della guardia la legge.
 
+Il test `corpus_roundtrip` apre nel ponte ogni `.docx` del corpus di
+`fub-format-rich` che l'host dice scrivibile, e lo salva come fa l'host
+([`save_package`](../reference/rich-projection.md)): senza modifiche il file
+non si riscrive, con lo stesso testo e le stesse pagine; con una parola in più
+cambia soltanto `word/document.xml`. Una sola modifica la fa il motore da sé:
+aprendo il file aggiorna alla data corrente i campi data non bloccati (`DATE`,
+`TIME`), come Word, con i nomi della lingua del testo. Dove quei nomi non li
+ha, una data con il mese o il giorno in lettere resta com'è nel file.
+
 `node .github/scripts/check-docx-wasm.mjs` (nella CI e in `scripts/check.sh
 --rapido` quando cambiano il ponte, il motore o il worker) compila il modulo
 con la funzione del plugin del client e fallisce se importa qualcosa o se, compresso con
@@ -290,6 +299,11 @@ loro punto della pagina: `documenti-oggetto` (un'immagine con le maniglie),
 `documenti-formula`, `documenti-oggetti` (due insieme) e `documenti-lazo`; la
 mappa confronta la cornice sulle prime due. `documenti-mini-barra`
 (`scene/documenti/vassoio.mjs`) trascina il mouse sulla prima riga.
+
+Le scene di `scene/documenti/inchiostro.mjs` scrivono col mouse nel margine
+in alto: `documenti-penna` (l'astuccio e un tratto), `documenti-lazo-inchiostro`
+(due segni presi, con la barretta) e `documenti-riproduci` (a riproduzione
+finita); la mappa confronta l'astuccio e il canvas vivo sulla prima.
 
 `documenti-correttore` scrive in cima una parola sbagliata e apre il menu dei
 suggerimenti sulla sua ondina; la rotta del correttore è finta
