@@ -53,6 +53,10 @@ export const SCENE = [
     id: "documenti-intestazione",
     title: "Documenti: il modulo dell'intestazione nella sezione Layout del vassoio",
     query: LETTERA,
+    // Il banco delle foto e quello dell'accessibilità danno questa finestra
+    // prima e rimettono la loro dopo: allargarla solo in `prepare` la
+    // lascerebbe alle scene seguenti della stessa pagina.
+    viewport: { width: 1680, height: 800 },
     prepare: async (page) => {
       await cursoreAllInizio(page);
       await page.locator('.pane.focus .of-tab[data-sec="layout"]').click();
