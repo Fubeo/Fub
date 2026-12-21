@@ -40,8 +40,11 @@ export const PHONE = { width: 390, height: 844 };
 export const KIT_WINDOW = { width: 1280, height: 960 };
 /// Il vassoio d'ufficio nei suoi nove stati, uno sotto l'altro: i contenitori
 /// dei riquadri tengono il posto per aprirli (la mappa di conformità li apre),
-/// e a 960 px la foto mostrava soltanto i primi due vassoi.
-export const KIT_DOCUMENTS_WINDOW = { width: 1280, height: 2420 };
+/// e a 960 px la foto mostrava soltanto i primi due vassoi. Sotto ci sono i
+/// moduli degli stili (l'elenco e il modulo di uno stile, chiusi anche loro),
+/// che spingono in giù strettezze e riposo: senza i loro 1020 px la foto
+/// tagliava il vassoio a riposo, quello contestuale e la ricerca.
+export const KIT_DOCUMENTS_WINDOW = { width: 1280, height: 3440 };
 /// La finestra in cui, con l'albero aperto e l'ispettore chiuso, il foglio è
 /// largo 700 px: la misura «700 px» del prototipo della barra dei fogli.
 export const SHEET_700 = { width: 996, height: 800 };
