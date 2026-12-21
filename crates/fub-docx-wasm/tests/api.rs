@@ -701,6 +701,55 @@ fn the_state_for_the_tray_says_the_changes() {
     assert_eq!(state(&mut docs, h, caret(3)).unwrap()["changes"], 1);
 }
 
+/// Il vassoio sa se c'è dell'inchiostro e se è nascosto; «Nascondi
+/// inchiostro» non cambia l'impaginazione ma rifà la pagina ricordata, che
+/// torna com'era quando l'inchiostro riappare. Annullato il tratto, non c'è
+/// più inchiostro.
+#[test]
+fn the_state_says_the_ink_and_hiding_it_redraws_the_page() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    let none = json!({"ids": []});
+    let ink = |docs: &mut Docs| state(docs, h, json!({"ids": []})).unwrap()["ink"].clone();
+    assert_eq!(ink(&mut docs), json!({"any": false, "hidden": false}));
+
+    let stroke = json!({"id": "draw.stroke", "params": {
+        "page": 0, "points": [[100.0, 100.0], [160.0, 130.0], [220.0, 100.0]],
+        "tool": "pen", "color": "C0392B", "width": 2.0,
+    }});
+    docs.display(h, 0).unwrap();
+    let drawn = cmd(&mut docs, h, stroke).unwrap();
+    assert_eq!(drawn["dirty"], json!([0]), "{drawn}");
+    assert_eq!(ink(&mut docs), json!({"any": true, "hidden": false}));
+    let with_ink = docs.display(h, 0).unwrap();
+
+    let hide = cmd(
+        &mut docs,
+        h,
+        json!({"id": "review.hideInk", "params": {"value": true}}),
+    )
+    .unwrap();
+    assert_eq!(hide["dirty"], json!([0]), "{hide}");
+    assert_eq!(ink(&mut docs), json!({"any": true, "hidden": true}));
+    assert_ne!(docs.display(h, 0).unwrap(), with_ink);
+
+    let show = cmd(
+        &mut docs,
+        h,
+        json!({"id": "review.hideInk", "params": {"value": false}}),
+    )
+    .unwrap();
+    assert_eq!(show["dirty"], json!([0]), "{show}");
+    assert_eq!(docs.display(h, 0).unwrap(), with_ink);
+
+    cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
+    assert_eq!(
+        state(&mut docs, h, none).unwrap()["ink"],
+        json!({"any": false, "hidden": false})
+    );
+}
+
 /// La mini-barra chiede se nella scelta c'è del testo: un cursore, soli spazi e
 /// paragrafi vuoti no; una lettera basta, anche in mezzo a più paragrafi.
 #[test]

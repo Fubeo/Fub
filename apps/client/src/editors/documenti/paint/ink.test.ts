@@ -25,6 +25,9 @@ describe("l'inchiostro delle pagine (T19)", () => {
     expect(inkOutline(stroke({ w: 0 }))).toBe("");
     expect(inkPenOf(stroke())).toBe("marker");
     expect(inkPenOf(stroke({ a: 0.4 }))).toBe("highlighter");
+    // La matita del motore (0,85) non è un evidenziatore.
+    expect(inkPenOf(stroke({ a: 0.85 }))).toBe("marker");
+    expect(inkPenOf(stroke({ a: 0.5 }))).toBe("highlighter");
   });
 
   it("un tratto pieno si riempie col suo colore; un tratto velato si fonde con la carta", () => {

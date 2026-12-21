@@ -151,6 +151,7 @@ export function mount(ctx: DxPartContext): Disposer {
       );
     },
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),
+    hideInk: () => ctx.bus.emit("ink:hide"),
     object(action) {
       if (action === "alt") ctx.bus.emit("object:alt");
       else if (action === "remove") ctx.bus.emit("object:remove");

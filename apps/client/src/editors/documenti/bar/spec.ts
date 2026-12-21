@@ -102,6 +102,8 @@ export interface BarDeps {
   editBand(which: Band): void;
   /** Il riquadro dello zoom, sotto il pulsante. */
   zoom(anchor: HTMLElement): void;
+  /** Nasconde l'inchiostro, o lo mostra se è nascosto (la parte «ink»). */
+  hideInk(): void;
   /** Il fuoco torna al documento quando un riquadro si chiude. */
   back(): void;
   /** Un comando della sezione «Oggetto» che fa la parte `objects`: il testo alternativo, il disegno accanto, togliere. */
@@ -517,6 +519,21 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     { id: "pfield", name: t("pfield"), icon: "page-num", pri: 1, off: (s) => engineOff(s, "insert.pageField"), run: () => send("insert.pageField") },
   ];
 
+  // «Disegna»: gli attrezzi stanno nell'astuccio, che c'è con la sezione (`ink/strip.ts`); qui ciò che vale
+  // per tutti i segni. Riproduci, Trasforma in forma e Forma automatica vengono col resto di T30.
+  const draw: Item[] = [
+    {
+      id: "k-hide",
+      name: t("ink.hide"),
+      text: t("ink.hide.text"),
+      icon: "eyeoff",
+      pri: 4,
+      on: (s) => s.cmd?.ink.hidden === true,
+      off: (s) => !s.cmd?.ink.any && !s.cmd?.ink.hidden && t("off.ink"),
+      run: () => deps.hideInk(),
+    },
+  ];
+
   /** Una scelta fra più: il menu segna quella di adesso, che non si ridà. */
   const choice = (label: string, note: string, checked: boolean, command: string, params: Params) => ({
     label,
@@ -760,6 +777,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
   const sections = [
     { id: "home", name: t("sec.home"), icon: "o-home", items: home },
     { id: "insert", name: t("sec.insert"), icon: "o-insert", items: insert },
+    { id: "draw", name: t("sec.draw"), icon: "nib", items: draw },
     { id: "layout", name: t("sec.layout"), icon: "o-layout", items: layout },
     { id: "review", name: t("sec.review"), icon: "o-review", items: review },
     { id: "table", name: t("sec.table"), icon: "table", ctx: true, when: (s: BarState) => !s.broken && s.cmd?.table === true, items: table },

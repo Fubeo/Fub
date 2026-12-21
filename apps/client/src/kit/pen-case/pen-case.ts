@@ -113,6 +113,9 @@ export interface PenCaseOptions {
   readonly onSave?: () => void;
   /// Toglie la penna salvata `index`.
   readonly onUnsave?: (index: number) => void;
+  /// `false`: niente famiglie (mano e lente, forme, foglietto, copertura): Seleziona, le quattro
+  /// dell'inchiostro e il colore, come l'astuccio dei documenti (`dxkMake` del prototipo).
+  readonly families?: false;
   readonly life: Lifetime;
 }
 
@@ -243,23 +246,16 @@ export function mountPenCase(options: PenCaseOptions): PenCaseHandle {
   grip.setAttribute("aria-haspopup", "dialog");
 
   const histGroup = makeGroup([makeBtn("undo"), makeBtn("redo")], "pdk-hist");
-  const navGroup = makeGroup([makeBtn("select"), makeBtn("nav", "pdk-fam")]);
+  const families = options.families !== false;
+  const navGroup = makeGroup(families ? [makeBtn("select"), makeBtn("nav", "pdk-fam")] : [makeBtn("select")]);
   const inkGroup = makeGroup([makeBtn("pen"), makeBtn("hi"), makeBtn("eraser"), makeBtn("lasso")]);
-  const shapeGroup = makeGroup([makeBtn("shape", "pdk-fam"), makeBtn("note"), makeBtn("cover")]);
   const styleGroup = makeGroup([makeBtn("style", "pdk-style")]);
 
-  dock.append(
-    grip,
-    histGroup,
-    makeSep("pdk-hist"),
-    navGroup,
-    makeSep(),
-    inkGroup,
-    makeSep(),
-    shapeGroup,
-    makeSep(),
-    styleGroup,
-  );
+  dock.append(grip, histGroup, makeSep("pdk-hist"), navGroup, makeSep(), inkGroup, makeSep());
+  if (families) {
+    dock.append(makeGroup([makeBtn("shape", "pdk-fam"), makeBtn("note"), makeBtn("cover")]), makeSep());
+  }
+  dock.append(styleGroup);
   stage.append(dock);
 
   let pop: HTMLDivElement | null = null;

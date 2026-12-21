@@ -6,7 +6,7 @@ import { openLifetime } from "../../../ui/lifetime";
 import { promptText } from "../../../ui/dialogs";
 import { composingKey } from "../../../kit/ime";
 import { DX_ATTR } from "../attrs";
-import { POINTER_PRIORITY, type Disposer, type DxCommandExtra, type DxPartContext } from "../context";
+import { DX_LASSO_TOOL, POINTER_PRIORITY, type Disposer, type DxCommandExtra, type DxPartContext } from "../context";
 import type { DocObject } from "../engine/protocol";
 import { pointAt, type PagePoint } from "../geometry";
 import { createChoice, floats, fromLast, OBJECT_LEN, posKey } from "./choice";
@@ -20,7 +20,7 @@ import { objectsText } from "./strings";
 import { track } from "./track";
 
 /** L'attrezzo del lazo (`state.tool`). */
-export const LASSO_TOOL = "riquadro";
+export const LASSO_TOOL = DX_LASSO_TOOL;
 /** Le frecce date così vicine stanno nello stesso passo di annullamento. */
 const NUDGE_JOIN_MS = 1000;
 /** Un doppio clic: due clic così vicini nel tempo, sullo stesso oggetto. */
