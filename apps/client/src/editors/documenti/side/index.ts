@@ -22,7 +22,7 @@ import { fillCommentThread, fillNewComment, renderDocCommentsPanel } from "./com
 import { commentsOf, propertiesOf, readChanges, readComments, readInfo, revisionsOf, type EngineInfo, type SideComment, type SideRevision } from "./data";
 import { flash, glowing, veil } from "./glows";
 import { renderDocPropertiesPanel } from "./properties";
-import { renderRevisionsPanel } from "./revisions";
+import { fillTrackName, renderRevisionsPanel } from "./revisions";
 import { docSideText } from "./strings";
 
 /**
@@ -368,11 +368,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
         tracking: data.info?.trackChanges ?? false,
         items: data.revisions,
         readOnly: readOnly(),
-        onToggleTrack: (next) => {
-          if (readOnly()) return;
-          // La prima revisione registrata porta il nome di chi scrive.
-          void giveAuthor(null).then(() => ctx.doc.cmd("review.trackChanges", { value: next })).then(() => schedule(), failed);
-        },
+        onToggleTrack: (next, from) => setTracking(next, from),
         onSelect: (id) => {
           goToRevision(id);
         },
@@ -456,6 +452,55 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
       .catch(failed);
   };
 
+  // ── «Registra modifiche» ───────────────────────────────────────────────
+  // Dal vassoio (`track:set`) e dall'interruttore del pannello. Il motore
+  // firma ogni revisione col nome che ha: accendendo, se il vault firma e
+  // Fub non conosce ancora il nome, lo chiede prima; chiudere il modulo
+  // senza scegliere lascia le modifiche non registrate.
+  const applyTracking = (next: boolean, typed: string | null): void => {
+    void giveAuthor(typed)
+      .then(() => ctx.doc.cmd("review.trackChanges", { value: next }))
+      .then(() => {
+        if (disposed) return;
+        notify(docSideText(next ? "trackOn" : "trackOff"));
+        schedule();
+      }, failed);
+  };
+  const setTracking = (next: boolean, from?: HTMLElement): void => {
+    if (readOnly() || ctx.state.get().mode === "lettura") return;
+    if (!next) {
+      applyTracking(false, null);
+      return;
+    }
+    void readDocSigner().then((signer) => {
+      if (disposed) return;
+      if (!asksDocName(signer)) {
+        applyTracking(true, null);
+        return;
+      }
+      // Sotto il pulsante che l'ha chiesto; da una scorciatoia, dove si scrive.
+      const anchor = from?.isConnected ? from : null;
+      officePop(
+        anchor ?? ctx.pane.scroller,
+        (into) =>
+          fillTrackName(into, {
+            onGo: (name) => {
+              officePopOff();
+              back();
+              applyTracking(true, name);
+            },
+            onSkip: () => {
+              officePopOff();
+              back();
+              applyTracking(true, null);
+            },
+          }),
+        { label: docSideText("trackName"), ...(anchor ? {} : { at: selectionRect() }), center: true, focus: "input", back, lifetime },
+      );
+    });
+  };
+  const stopTrack = ctx.bus.on("track:set", ({ on, from }) => setTracking(on, from));
+
   // «Commento» nella barra, o Ctrl Alt M.
   const stopBus = ctx.bus.on("comment:new", () => {
     const sel = ctx.pane.selection();
@@ -487,6 +532,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     lifetime.close();
     bubbles.dispose();
     stopBus();
+    stopTrack();
     stopPane();
     stopDoc();
     stopState();

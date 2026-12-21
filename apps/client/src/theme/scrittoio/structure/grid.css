@@ -94,6 +94,15 @@
   min-height: 0;
   overflow: auto;
 }
+/* La croce delle celle sul foglio, la freccia in Visualizzazione, dove non
+   si scrive (`xlsx.css`, `.xl-scroll` e `.xl[data-mode="visualizzazione"]
+   .xl-scroll`). Le maniglie e i bordi hanno i loro cursori più sotto. */
+.grid-viewport {
+  cursor: cell;
+}
+.grid-surface[data-mode="visualizzazione"] .grid-viewport {
+  cursor: default;
+}
 /* Il dito scorre, e solo scorre: la selezione col dito la fa la griglia
    (il tocco, il doppio tocco, il tocco lungo). La presa delle maniglie del
    tocco lungo ferma lo scorrimento da sé (`touchstart`). */

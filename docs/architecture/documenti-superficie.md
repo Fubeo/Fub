@@ -127,8 +127,12 @@ quello di prima.
   revisioni portano il nome di `profile.name` (o di `comments.author`, il
   nome chiesto la prima volta nel filo): il motore lo riceve con
   `file.setAuthor` a ogni apertura, che non sporca il documento; senza nome
-  firma «Anonimo». Un documento in sola lettura mostra i pannelli senza
-  azioni.
+  firma «Anonimo». «Registra modifiche», dal vassoio (`track:set` sul bus)
+  o dall'interruttore del pannello, si accende passando dal pannello: se il
+  vault firma e Fub non conosce ancora il nome, lo chiede prima («Senza
+  nome» firma «Anonimo»; chiudere il modulo lascia le modifiche non
+  registrate), perché una revisione già fatta non cambia firma. Un
+  documento in sola lettura mostra i pannelli senza azioni.
 - **Il correttore** (parte `proof`, `documenti/proof/`): lo stesso delle note
   (`editors/core/proof.ts`, la rotta `fub.proof`), con le stesse impostazioni,
   la stessa cache e lo stesso dizionario personale. Controlla i paragrafi

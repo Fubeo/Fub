@@ -3,6 +3,8 @@
 // Visualizzazione (la stessa griglia in sola lettura), e la sola lettura
 // della shell che resta anche tornando in Modifica.
 
+import { currentHints, resetHintSources } from "./hints";
+import { GRID_HINTS } from "../grid/suggerimenti";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { offersModeToggle } from "./surface-modes";
 
@@ -94,6 +96,8 @@ describe("le modalità del foglio di calcolo", () => {
     const { surface, root, key, notice, host } = await mountSheet();
     surface.setMode("view");
     expect(root.dataset.readOnly).toBe("true");
+    // La radice porta il modo, come `.xl[data-mode]` del simulatore.
+    expect(root.dataset.mode).toBe("visualizzazione");
     key({ key: "x" });
     expect(host.querySelector(".grid-cell-editor")?.closest("[hidden]") ?? null).not.toBeNull();
     // Un avviso che passa, come il `toast` del simulatore: non quello della
@@ -106,6 +110,7 @@ describe("le modalità del foglio di calcolo", () => {
 
     surface.setMode("sheet");
     expect(root.dataset.readOnly).toBe("false");
+    expect(root.dataset.mode).toBeUndefined();
     expect(host.querySelector(".grid-viewport")!.getAttribute("aria-readonly")).toBe("false");
     expect(surface.status!.items()[0]!.text).toBe(t("grid.mode.ready"));
   });
@@ -121,6 +126,47 @@ describe("le modalità del foglio di calcolo", () => {
     expect(say.querySelector("svg[data-icon=owl]")).not.toBeNull();
     surface.setMode("sheet");
     expect(ribbonHost.hasAttribute("data-quiet")).toBe(false);
+  });
+
+  it("in Visualizzazione l'avviso del rifiuto si ripete al più ogni 1,6 secondi", async () => {
+    const { surface, key } = await mountSheet();
+    let now = 10_000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      surface.setMode("view");
+      key({ key: "x" });
+      key({ key: "Delete" });
+      key({ key: "F2" });
+      expect(said).toEqual([t("grid.view.refused")]);
+      now += 1_000;
+      key({ key: "x" });
+      expect(said).toHaveLength(1);
+      now += 700;
+      key({ key: "x" });
+      expect(said).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("i suggerimenti dei tasti seguono il modo e la cella, solo col fuoco nel foglio", async () => {
+    resetHintSources();
+    const { surface, viewport, key, host } = await mountSheet();
+    expect(currentHints()).toBeNull();
+    viewport.focus();
+    viewport.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(currentHints()?.id).toBe(GRID_HINTS.ready);
+    key({ key: "a" });
+    expect(currentHints()?.id).toBe(GRID_HINTS.cell);
+    host.querySelector(".grid-cell-editor .cm-content")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    // happy-dom non rimette il fuoco dove lo rimette il motore.
+    viewport.focus();
+    expect(currentHints()?.id).toBe(GRID_HINTS.ready);
+    surface.setMode("view");
+    expect(currentHints()?.id).toBe(GRID_HINTS.view);
+    surface.destroy();
+    expect(currentHints()).toBeNull();
   });
 
   it("in Visualizzazione Annulla e la scorciatoia di un comando dicono perché", async () => {

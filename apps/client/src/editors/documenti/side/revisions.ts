@@ -1,5 +1,6 @@
 // Pannello «Revisioni» del documento (Piano 7 T29, portato da `PLAN-ui/src/docx-side.js` 107–115).
 
+import { composingKey } from "../../../kit/ime";
 import { iconEl } from "../../../ui/icons";
 import { docSideText } from "./strings";
 
@@ -22,7 +23,7 @@ export interface RevisionsPanelOptions {
   readonly items: readonly DocRevisionItem[];
   readonly readOnly?: boolean;
   readonly pageSize?: number;
-  readonly onToggleTrack: (next: boolean) => void;
+  readonly onToggleTrack: (next: boolean, from: HTMLElement) => void;
   readonly onSelect: (id: string) => void;
   readonly onAccept: (id: string) => void;
   readonly onReject: (id: string) => void;
@@ -59,7 +60,7 @@ export function renderRevisionsPanel(container: HTMLElement, opts: RevisionsPane
     const knob = doc.createElement("i");
     tog.append(label, knob);
     tog.addEventListener("click", () => {
-      if (!readOnly) opts.onToggleTrack(!opts.tracking);
+      if (!readOnly) opts.onToggleTrack(!opts.tracking, tog);
     });
     top.append(tog);
     container.append(top);
@@ -192,4 +193,54 @@ export function renderRevisionsPanel(container: HTMLElement, opts: RevisionsPane
   };
 
   paint();
+}
+
+/**
+ * Il modulo che chiede chi registra, la prima volta che «Registra modifiche»
+ * si accende senza un nome nelle Impostazioni (e con la firma del vault
+ * accesa): il motore firma ogni revisione col nome che ha, e un nome
+ * cambiato dopo non riscrive quelle già fatte. «Registra» con il campo vuoto
+ * ci torna; «Senza nome» registra firmando «Anonimo».
+ */
+export function fillTrackName(root: HTMLElement, opts: { readonly onGo: (name: string) => void; readonly onSkip: () => void }): void {
+  const doc = root.ownerDocument;
+  root.classList.add("of-form", "dx-track-name");
+  const label = doc.createElement("label");
+  label.textContent = docSideText("nameLabel");
+  const name = doc.createElement("input");
+  name.className = "of-in";
+  name.autocomplete = "name";
+  name.dataset.x = "name";
+  label.append(name);
+  const hint = doc.createElement("small");
+  hint.className = "of-note";
+  hint.textContent = docSideText("trackNameHint");
+  const row = doc.createElement("div");
+  row.className = "of-row";
+  const grow = doc.createElement("span");
+  grow.className = "grow";
+  const skip = doc.createElement("button");
+  skip.type = "button";
+  skip.className = "of-btn";
+  skip.dataset.x = "skip";
+  skip.textContent = docSideText("trackNameSkip");
+  const go = doc.createElement("button");
+  go.type = "button";
+  go.className = "of-btn of-btn-pri";
+  go.dataset.x = "ok";
+  go.textContent = docSideText("trackNameGo");
+  const send = (): void => {
+    if (name.value.trim()) opts.onGo(name.value);
+    else name.focus();
+  };
+  go.addEventListener("click", send);
+  skip.addEventListener("click", () => opts.onSkip());
+  name.addEventListener("keydown", (ev) => {
+    // Invio che chiude una composizione (IME) sceglie la parola, non registra.
+    if (ev.key !== "Enter" || composingKey(ev)) return;
+    ev.preventDefault();
+    send();
+  });
+  row.append(grow, skip, go);
+  root.append(label, hint, row);
 }
