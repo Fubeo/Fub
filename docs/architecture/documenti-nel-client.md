@@ -296,6 +296,11 @@ loro punto della pagina: `documenti-oggetto` (un'immagine con le maniglie),
 mappa confronta la cornice sulle prime due. `documenti-mini-barra`
 (`scene/documenti/vassoio.mjs`) trascina il mouse sulla prima riga.
 
+Le scene di `scene/documenti/inchiostro.mjs` scrivono col mouse nel margine
+in alto: `documenti-penna` (l'astuccio e un tratto), `documenti-lazo-inchiostro`
+(due segni presi, con la barretta) e `documenti-riproduci` (a riproduzione
+finita); la mappa confronta l'astuccio e il canvas vivo sulla prima.
+
 `documenti-correttore` scrive in cima una parola sbagliata e apre il menu dei
 suggerimenti sulla sua ondina; la rotta del correttore è finta
 (`?correttore=refusi`).

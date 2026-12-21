@@ -12,7 +12,7 @@
 // carta scura (`views/night.ts`, T28): il testo col suo contrasto, i fondi
 // come fondi, le righe come testo grande.
 
-import type { DisplayImage, DisplayItem, DisplayPath, DisplayRect, PageDisplay } from "../engine/display";
+import type { DisplayImage, DisplayInk, DisplayItem, DisplayPath, DisplayRect, PageDisplay } from "../engine/display";
 import { itemBounds, touches, type Bounds } from "./bounds";
 import { paintGlyphs, paintOutline, type FaceName, type GlyphState } from "./glyphs";
 import type { ImageState } from "./images";
@@ -33,7 +33,12 @@ export interface PaintEnv {
   readonly tone?: Adapter | null;
   /** Dove si scrive: il testo, di serie, o l'intestazione e il piè di pagina. L'altro strato si sbiadisce. */
   readonly writing?: DxStory;
+  /** I tratti che la gomma ha toccato e toglierà alzandola: attenuati (`d.inkDim` del prototipo). */
+  readonly faded?: ((item: DisplayInk) => boolean) | null;
 }
+
+/** Quanto resta di un tratto toccato dalla gomma. */
+export const FADED_STRENGTH = 0.25;
 
 /** I due strati di una pagina: il testo, e l'intestazione col piè di pagina. */
 export type DxStory = "body" | "header";
@@ -129,7 +134,7 @@ export function paintItems(
         break;
       }
       case "i":
-        env.ink.paint(ctx, item, env.tone ?? null, strength);
+        env.ink.paint(ctx, item, env.tone ?? null, env.faded?.(item) ? strength * FADED_STRENGTH : strength);
         break;
       case "m":
         paintImage(ctx, item, env, strength);

@@ -41,6 +41,7 @@ const PLAIN: Omit<DocObject, "pos"> = {
   hf: false,
   svg: null,
   alt: "",
+  ink: null,
 };
 
 type Params = Readonly<Record<string, unknown>>;

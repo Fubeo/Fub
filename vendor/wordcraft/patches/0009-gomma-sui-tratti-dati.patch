@@ -1,0 +1,148 @@
+Fub: la gomma (`draw.erase`) prende anche i tratti che le si danno (`items`, le
+loro posizioni): il client attenua quelli toccati finché la si trascina e li
+toglie tutti insieme alzandola, in un passo di Annulla. Il lazo e la gomma
+tolgono gli oggetti con la stessa funzione. Solo l'inchiostro visibile.
+diff --git a/crates/engine/src/cmd/draw.rs b/crates/engine/src/cmd/draw.rs
+index 490bdc31a..099f5b146 100644
+--- a/crates/engine/src/cmd/draw.rs
++++ b/crates/engine/src/cmd/draw.rs
+@@ -237,7 +237,7 @@ pub fn specs() -> Vec<CommandSpec> {
+         CommandSpec::new("draw.stroke", "Draw Ink", "Draw › Pens", stroke).params(
+             r#"{"page": n, "points": [[x, y], …] (page points, at most 5000), "tool"?: "pen|pencil|highlighter", "color"?: "RRGGBB", "width"?: pt}"#,
+         ),
+-        CommandSpec::new("draw.erase", "Erase Ink", "Draw › Tools", erase).params(r#"{"page": n, "x": pt, "y": pt}"#),
++        CommandSpec::new("draw.erase", "Erase Ink", "Draw › Tools", erase).params(r#"{"page": n, "x": pt, "y": pt} | {"items": [pos…]} (these ink strokes, one undo step)"#),
+         CommandSpec::new("draw.inkToShape", "Ink to Shape", "Draw › Convert", |s, v| {
+             if let Some(on) = p::bool(v, "value") {
+                 s.view.draw.ink_to_shape = on;
+@@ -385,8 +385,24 @@ fn points_param(v: &Value, max: usize, pw: f32, ph: f32) -> Result<Vec<[f32; 2]>
+         .collect())
+ }
+ 
+-/// Delete the ink stroke under a point.
++/// Delete the ink stroke under a point, or the strokes at `items`.
+ fn erase(s: &mut Session, v: &Value) -> CmdResult {
++    if let Some(items) = v.get("items") {
++        let list = items.as_array().ok_or_else(|| CmdError::Params("`items` is a list of positions".into()))?;
++        let mut strokes = Vec::with_capacity(list.len());
++        for item in list {
++            let pos = super::parse_pos(item).ok_or_else(|| CmdError::Params("bad position in `items`".into()))?;
++            // Anything else at that place (the document changed since) is not the eraser's.
++            if !s.view.hide_ink && s.doc.para_at(&pos).and_then(|p| p.object_at(pos.off)).is_some_and(|o| o.ink().is_some()) {
++                strokes.push(pos);
++            }
++        }
++        let deleted = delete_objects(s, strokes)?;
++        if deleted == 0 {
++            return Err(CmdError::Failed("no ink stroke there".into()));
++        }
++        return Ok(json!({"deleted": deleted}));
++    }
+     let (page, _) = page_param(s, v)?;
+     let (x, y) = (p::req_f32(v, "x")?, p::req_f32(v, "y")?);
+     let pos = ink_at(s, page, x, y).ok_or_else(|| CmdError::Failed("no ink stroke there".into()))?;
+@@ -406,6 +422,21 @@ fn delete_object(s: &mut Session, pos: &Pos) -> Result<(), CmdError> {
+     Ok(())
+ }
+ 
++/// Delete the objects at `items`; how many were there.
++fn delete_objects(s: &mut Session, mut items: Vec<Pos>) -> Result<usize, CmdError> {
++    // Last first, so the earlier ones keep their place.
++    items.sort();
++    items.dedup();
++    let mut deleted = 0;
++    for pos in items.iter().rev() {
++        if s.doc.para_at(pos).and_then(|p| p.object_at(pos.off)).is_some() {
++            delete_object(s, pos)?;
++            deleted += 1;
++        }
++    }
++    Ok(deleted)
++}
++
+ /// The next stroke's place in the drawing order: one after the latest drawn.
+ fn next_order(s: &Session) -> u32 {
+     let latest = s
+@@ -671,17 +702,8 @@ fn lasso_move(s: &mut Session, v: &Value) -> CmdResult {
+ 
+ /// Delete the lasso-selected strokes and drawings (one undo step).
+ fn lasso_delete(s: &mut Session, _: &Value) -> CmdResult {
+-    let mut items = lasso_required(s)?.items;
+-    // Last first, so the earlier ones keep their place.
+-    items.sort();
+-    items.dedup();
+-    let mut deleted = 0;
+-    for pos in items.iter().rev() {
+-        if s.doc.para_at(pos).and_then(|p| p.object_at(pos.off)).is_some() {
+-            delete_object(s, pos)?;
+-            deleted += 1;
+-        }
+-    }
++    let items = lasso_required(s)?.items;
++    let deleted = delete_objects(s, items)?;
+     s.view.draw.lasso = None;
+     if deleted == 0 {
+         return Err(CmdError::Failed("nothing selected to delete".into()));
+diff --git a/crates/engine/src/cmd/draw/tests.rs b/crates/engine/src/cmd/draw/tests.rs
+index 90a758e1f..99168c427 100644
+--- a/crates/engine/src/cmd/draw/tests.rs
++++ b/crates/engine/src/cmd/draw/tests.rs
+@@ -5,6 +5,7 @@ use wordcraft_doc::para::{InlineObject, ShapeKind, Wrap};
+ 
+ use crate::Session;
+ 
++mod erase_items;
+ mod page_lookup;
+ 
+ fn session() -> Session {
+diff --git a/crates/engine/src/cmd/draw/tests/erase_items.rs b/crates/engine/src/cmd/draw/tests/erase_items.rs
+new file mode 100644
+index 000000000..b9e10659c
+--- /dev/null
++++ b/crates/engine/src/cmd/draw/tests/erase_items.rs
+@@ -0,0 +1,45 @@
++use serde_json::{Value, json};
++
++use super::{ink, session};
++use crate::cmd::parse_pos;
++
++/// `draw.erase` with `items` takes exactly those strokes, the ones that share a paragraph and lie
++/// under another too, in one undo step, and keeps the caret on its text.
++#[test]
++fn the_eraser_removes_the_given_strokes_in_one_undo_step() {
++    let mut s = session();
++    for y in [100, 100, 104] {
++        s.run("draw.stroke", &json!({"page": 0, "points": [[100, y], [200, y]], "width": 2})).unwrap();
++    }
++    let r = s.run("draw.lasso", &json!({"page": 0, "points": [[90, 90], [210, 90], [210, 110], [90, 110]]})).unwrap();
++    let all: Vec<Value> = r["selected"].as_array().unwrap().clone();
++    assert_eq!(all.len(), 3);
++    s.run("draw.lasso", &json!({"clear": true})).unwrap();
++    let kept = ink(&s)[1].clone();
++    let steps = s.undo_depth();
++    let r = s.run("draw.erase", &json!({"items": [all[0], all[2], all[0]]})).unwrap();
++    assert_eq!(r["deleted"], 2, "a stroke named twice is one");
++    assert_eq!(ink(&s), vec![kept]);
++    assert_eq!(s.undo_depth(), steps + 1);
++    s.run("edit.undo", &json!({})).unwrap();
++    assert_eq!(ink(&s).len(), 3);
++}
++
++/// Text, a place that is no longer there and hidden ink are left alone.
++#[test]
++fn the_eraser_leaves_what_is_not_visible_ink() {
++    let mut s = session();
++    let r = s.run("draw.stroke", &json!({"page": 0, "points": [[100, 100], [200, 100]], "width": 2})).unwrap();
++    assert!(r["rect"].is_array());
++    let text = s.doc.plain_text(wordcraft_doc::StoryRef::Body);
++    let nowhere = json!([{"block": 1, "off": 3}, {"block": 90, "off": 0}]);
++    assert!(s.run("draw.erase", &json!({"items": nowhere})).is_err());
++    assert!(s.run("draw.erase", &json!({"items": [7]})).is_err());
++    assert_eq!(s.doc.plain_text(wordcraft_doc::StoryRef::Body), text);
++    let r = s.run("draw.lasso", &json!({"page": 0, "points": [[90, 90], [210, 90], [210, 110], [90, 110]]})).unwrap();
++    let pos = r["selected"][0].clone();
++    assert!(parse_pos(&pos).is_some());
++    s.run("review.hideInk", &json!({"value": true})).unwrap();
++    assert!(s.run("draw.erase", &json!({"items": [pos]})).is_err());
++    assert_eq!(ink(&s).len(), 1);
++}

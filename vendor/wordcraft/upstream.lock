@@ -40,8 +40,12 @@ path = "patches/0008-intestazione-e-pie-in-ogni-sezione.patch"
 sha256 = "sha256:cdb832e7386a61c3a24e549d9767c9c4cf574135f0397dbf994d22e0f1480675"
 
 [[patch]]
-path = "patches/0009-date-nella-lingua-del-documento.patch"
-sha256 = "sha256:09110bf5eec71cb4d922782a52dd06ffd3af18f76e159ad19023aa98bfe935c9"
+path = "patches/0009-gomma-sui-tratti-dati.patch"
+sha256 = "sha256:52091d124098c44e2fdf03b845fde7196d4fdede51857c119f5e4d2e5384a7c7"
+
+[[patch]]
+path = "patches/0010-date-nella-lingua-del-documento.patch"
+sha256 = "sha256:8a3fdfd5f3149d949c4087d5b48086e68f0d403d3daefc5390074cf45efc6fd6"
 
 [[file]]
 path = "LICENSE-APACHE"
@@ -754,6 +758,7 @@ upstream = "sha256:e98fe7068e3ee847291b789e9e19368c99ec63e57e8f343c3bc67ffe2ebcb
 [[file]]
 path = "crates/engine/src/cmd/draw.rs"
 upstream = "sha256:0b193143c3768abe817b5200db685351f19f2a4347cf42c94872b8663dec60c3"
+result = "sha256:5ab708c80b712e39bd2f7c4f4e3fc71ec091b764fd324cee270358b9ebbc002e"
 
 [[file]]
 path = "crates/engine/src/cmd/draw/page_objects.rs"
@@ -762,6 +767,12 @@ upstream = "sha256:cf0921249a352d398a5b58a69bf88e0aaa187a1047a28d6abab845ccfdbc5
 [[file]]
 path = "crates/engine/src/cmd/draw/tests.rs"
 upstream = "sha256:d8e926b07ff0a62e60bc697b3e70c92742d0e1af89b20a95969eb6cb98a5263c"
+result = "sha256:d9eb2429088f98eacd409ebe07acac9c484eca13767c2b6488015c5b2e39642d"
+
+[[file]]
+path = "crates/engine/src/cmd/draw/tests/erase_items.rs"
+upstream = "none"
+result = "sha256:99975a922c99396f40bd9d5c88aec447c4bb416256e8148a9470e5138283c1c4"
 
 [[file]]
 path = "crates/engine/src/cmd/draw/tests/page_lookup.rs"
@@ -821,7 +832,7 @@ upstream = "sha256:9a50bf645b99c3c548a5daeeb6f161989f8ebd270dc082b538dffa656c534
 [[file]]
 path = "crates/engine/src/cmd/insert.rs"
 upstream = "sha256:126ae0d7e43a9c7aad5c8bc3d09771ce0d8a7b4182fcca9d187479592b2822bb"
-result = "sha256:83101ce851f88fc4d5c00b986fc8b546aeb54038e36077a4d08533ccd6aa7c5f"
+result = "sha256:54116e42024061ad88dca66feebf17eeabf45c7f96afda3fa597f37759afbbb4"
 
 [[file]]
 path = "crates/engine/src/cmd/insert/header_footer.rs"

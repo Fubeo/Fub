@@ -23,7 +23,7 @@ const LARGA = 668;
 
 /// Il punto della finestra dove sta `at` della pagina numero `pagina`. In una finestra più larga
 /// lo zoom cresce con la pagina, e il punto con lui.
-async function punto(page, at, pagina = 0) {
+export async function punto(page, at, pagina = 0) {
   const paper = await page.locator(".pane.focus .dx-paper").nth(pagina).boundingBox();
   if (!paper) throw new Error(`la pagina ${pagina + 1} della lettera non si vede`);
   const k = paper.width / LARGA;
