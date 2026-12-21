@@ -24,8 +24,8 @@ La regola che il manutentore ha scelto per queste righe sta in
   `storytold/lightcraft` `v0.22.0` (`84fad67`), `storytold/photocraft`
   `v0.23.1` (`45066c4`), scaricati in una cartella temporanea e cancellati
   dopo la lettura. Le copie `Fubeo/pdfcraft`, `Fubeo/lightcraft` e
-  `Fubeo/photocraft` previste dalla scelta D8 non esistono ancora su GitHub:
-  T33 le controlla e si ferma se mancano.
+  `Fubeo/photocraft` previste dalla scelta D8 sono nate il 2026-12-21 come
+  copie di quegli originali e portano gli stessi tre commit ai tre tag.
 - Pacchetti: `cargo metadata --locked` su ciascun `Cargo.lock` (nessuna
   compilazione, nessuno script eseguito), dipendenze normali e di build
   raggiungibili dai membri del workspace, quelle di sviluppo escluse.

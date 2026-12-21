@@ -18,6 +18,12 @@ quello di prima.
   (sotto), aspetta che il documento sia aperto nel suo motore, misura le
   pagine e le mette una sotto
   l'altra con 14 punti fra l'una e l'altra.
+- **Il moto della carta**: quando una modifica cambia il numero delle pagine
+  (un testo che riempie la pagina, un orientamento, un formato), la pagina
+  nuova arriva dal basso con una molla morbida e quella di troppo sbiadisce in
+  160 ms prima di lasciare la sua tela (`lay` in `surface.ts`, come `dxLay`
+  del prototipo). Non all'apertura e non in Scrittura, dove la pagina è una
+  sola; coi movimenti ridotti le pagine compaiono e spariscono subito.
 - **Gli stati** (la parte `states`, `documenti/states/`): leggono il file da
   `ctx.file` (nome, metadati, stato, errore, «Riprova», byte). Un'apertura
   oltre i due secondi lo dice; un file che non si apre mostra che cosa è
