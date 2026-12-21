@@ -4,8 +4,6 @@
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
-- T27 · Il vassoio del documento, i comandi e il menu: restano la sezione Disegna; il resto di Inserisci (Equazione e le altre voci) e «Modifica l'equazione» in Oggetto; le scene e la mappa di conformità di ciò che manca
-
 - T27 · Il vassoio del documento, i comandi e il menu: restano la sezione Disegna; in Inserisci Immagine, Disegno e Collegamento, e «Modifica l'equazione» in Oggetto; le scene e la mappa di conformità di ciò che manca
 - Il vassoio Home del documento non decide sempre allo stesso modo che cosa va in «Altri comandi»: nelle foto del banco della PR del nome di chi firma (corsa 50729297901) l'elenco numerato è uscito e Trova è entrato rispetto alla baseline, senza un cambio di larghezze; `fit` di `kit/office-bar/bar.ts` misura `zoneEl.clientWidth` forse prima che il pannello di destra o i caratteri siano a posto
 
