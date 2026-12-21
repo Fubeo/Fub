@@ -72,6 +72,8 @@ const KNOWN_COMMANDS = new Set([
   "format.bold",
   "review.markup",
   "review.wordCount",
+  "view.printLayout",
+  "view.webLayout",
   ...FAKE_OBJECT_COMMANDS,
 ]);
 
@@ -388,7 +390,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             redo: false,
             track: false,
             table: false,
-            page: { paper: "A4", landscape: false, margins: "normal" },
+            page: { paper: "A4", landscape: false, margins: "normal", header: null, footer: null, number: "none", sections: 1 },
             changes: 0,
             change: false,
             selection: sel.anchor.off !== sel.focus.off,

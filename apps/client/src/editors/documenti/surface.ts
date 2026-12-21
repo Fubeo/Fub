@@ -47,6 +47,7 @@ import {
 import { writeNamed } from "./named";
 import { dxText } from "./strings";
 import { paperOf } from "./views/night";
+import { writingColumn } from "./views/fit";
 
 /** Le pagine una sotto l'altra: dove comincia ognuna, la larghezza e l'altezza del palco, in punti. */
 export function layPages(sizes: readonly { readonly w: number; readonly h: number }[]): {
@@ -585,6 +586,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       return engine.cmd(extra.selection ?? selection, command, params, {
         ...(others.length > 0 ? { also: others } : {}),
         ...(extra.join ? { join: true } : {}),
+        ...(extra.stay ? { stay: true } : {}),
         ...(extra.page !== undefined ? { page: extra.page } : pageHint()),
       });
     });
@@ -709,8 +711,20 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     root.dataset.paper = paperOf(look, shown);
   };
   dress();
+  /**
+   * In Scrittura la colonna segue il riquadro: la sua larghezza va al motore,
+   * che reimpagina (la vista Web). Al cambio di modo, di misure, di zoom del
+   * testo o dell'astuccio; mai a un tasto.
+   */
+  const column = (): void => {
+    const { mode: shown, zoomShown, dock } = parts.context.state.get();
+    if (shown !== "scrittura") return viewer.writing(null);
+    const width = writingColumn({ width: scroll.clientWidth, height: scroll.clientHeight, dock }, zoomShown);
+    if (width !== null) viewer.writing(width);
+  };
   const stopState = parts.context.state.subscribe((state, previous) => {
     dress();
+    if (state.mode !== previous.mode || state.zoomShown !== previous.zoomShown || state.dock !== previous.dock) column();
     if (state.zoom === previous.zoom) return;
     applyUnit();
     paneChanged();
@@ -724,6 +738,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   // Lo scorrimento e le misure del riquadro: si dipinge al prossimo fotogramma.
   scroll.addEventListener("scroll", schedule, { ...listen, passive: true });
   const stopSize = (deps.observeSize ?? observeSize)(scroll, () => {
+    column();
     if (sizes.length > 0) lay();
   });
   // I gesti vanno alle parti: il puntatore per priorità, la tastiera a strati.

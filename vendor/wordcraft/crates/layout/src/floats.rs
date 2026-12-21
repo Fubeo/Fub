@@ -573,6 +573,9 @@ fn anchor_floats_but(
     let (col_x, width) = (pb.col_x(), pb.col_w());
     let mut rects = HashMap::new();
     let mut areas = HashMap::new();
+    if pb.web && place {
+        anchor_web_floats(ctx, pb, (p, y0 - before, excl_mark), &mut rects);
+    }
     if !pb.web && place {
         // (A mark from a page before may be short of the areas this page started with.)
         pb.excl.truncate(excl_mark.max(pb.seeded));
@@ -667,6 +670,37 @@ fn anchor_floats_but(
         }
     }
     (rects, pl, rel)
+}
+
+/// The continuous views' floats (Fub's vendored copy, patch `0006`): the web page is one page as
+/// long as the text, so a float is placed from the top of its paragraph `top` (a position down
+/// the page or a margin would land anywhere in it), across as on a page but kept inside the
+/// column, and joins the page's wrap areas: the text and the tables after it go around it as on a
+/// printed page instead of under it. Those left out of the layout take no room.
+fn anchor_web_floats(ctx: &mut Ctx, pb: &mut PageBuilder, (p, top, excl_mark): (&Paragraph, f32, usize), rects: &mut HashMap<usize, AnchoredFloat>) {
+    pb.excl.truncate(excl_mark.max(pb.seeded));
+    let (col_x, width) = (pb.col_x(), pb.col_w());
+    let frame = PageFrame { sect: pb.sect, margin_area: None, origin: (0.0, 0.0), number: pb.number, mirror: ctx.mirror };
+    let left_out = left_out_objects(ctx.doc, p, None, ctx.opts.show_hidden, ctx.hide_deleted);
+    for (oi, o) in p.objects.iter().enumerate() {
+        let Some((w, h, float)) = floating(o) else { continue };
+        if left_out(oi) {
+            continue;
+        }
+        let (w, h) = drawn_size(ctx, Some(&frame), o, w, h, float);
+        let down = match float.v_rel {
+            Anchor::Paragraph | Anchor::Line => float.clone(),
+            _ => Float { v_rel: Anchor::Paragraph, y: 0.0, v_align: None, ..float.clone() },
+        };
+        let r = float_rect(Some(frame), (col_x, width), top, w, h, &down);
+        // Not above the paragraph either: the text before it is laid out already.
+        let r = Rect { x: r.x.min(col_x + width - r.w).max(col_x), y: r.y.max(top), ..r };
+        let outline = ctx.wrap_outline(o, (r.w, r.h));
+        if let Some(area) = wrap_area(r, float, outline.as_deref().map(Vec::as_slice)) {
+            pb.excl.push(area);
+        }
+        rects.insert(oi, AnchoredFloat::new(r));
+    }
 }
 
 pub(crate) fn body_wraps(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<WrapArea> {

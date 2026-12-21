@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPartContext, type DocumentHandle, type DxStateValue, type PaneState, type PartContextHandle } from "../context";
-import type { DocCommandState } from "../engine/protocol";
+import type { DocCommandState, DocPageState } from "../engine/protocol";
 import type { DocCommandOutcome } from "../engine/client";
 import { mount } from "./index";
 import { BAR_COMMANDS, styleLabel } from "./spec";
 import { barText } from "./strings";
+import { declareClipboard, type RichClipboard } from "../../../platform/clipboard";
+import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../core/editor-menu";
+import { mountClipboard } from "../input/clipboard";
 
 const INITIAL: DxStateValue = {
   mode: "pagina",
@@ -25,6 +28,8 @@ const INITIAL: DxStateValue = {
 
 const SEL = { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } as unknown as DocCommandOutcome["selection"];
 
+const PAGE: DocPageState = { paper: "A4", landscape: false, margins: "normal", header: null, footer: null, number: "none", sections: 1 };
+
 function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
   return {
     format: { bold: false, italic: false, font: "Calibri", size: 11 },
@@ -33,7 +38,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     redo: false,
     track: false,
     table: false,
-    page: { paper: "A4", landscape: false, margins: "normal" },
+    page: PAGE,
     changes: 0,
     change: false,
     selection: true,
@@ -48,21 +53,27 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
 /** Una parte montata sopra un documento finto: i comandi dati, lo stato che il motore risponde. */
 function setup(initial: Partial<DxStateValue> = {}) {
   let now = engineState();
-  const sent: { command: string; params?: unknown }[] = [];
+  const sent: { command: string; params?: unknown; extra?: unknown }[] = [];
   const paneListeners = new Set<() => void>();
   const doc = {
-    cmd: vi.fn(async (command: string, params?: unknown): Promise<DocCommandOutcome> => {
-      sent.push(params === undefined ? { command } : { command, params });
+    cmd: vi.fn(async (command: string, params?: unknown, extra?: unknown): Promise<DocCommandOutcome> => {
+      sent.push({ command, ...(params === undefined ? {} : { params }), ...(extra === undefined ? {} : { extra }) });
       const result = command === "styles.list"
-        ? [{ id: "Heading1", name: "heading 1", kind: "paragraph", quick: true }, { id: "Strong", name: "Strong", kind: "character", quick: true }]
-        : null;
+        ? [
+            { id: "Normal", name: "Normal", kind: "paragraph", quick: true, next: null, look: { font: "Calibri", size: 11, bold: false, italic: false, caps: false, color: null, spaceBefore: 0, spaceAfter: 8, lineSpacing: 1.08 } },
+            { id: "Heading1", name: "heading 1", kind: "paragraph", quick: true, next: "Normal", look: { font: "Calibri Light", size: 16, bold: false, italic: false, caps: false, color: "2F5496", spaceBefore: 12, spaceAfter: 0, lineSpacing: 1.08 } },
+            { id: "Strong", name: "Strong", kind: "character", quick: true, look: { font: "Calibri", size: 11, bold: true, italic: false, caps: false, color: null } },
+          ]
+        : command === "styles.create"
+          ? { id: "StileNuovo" }
+          : null;
       return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" };
     }),
     state: vi.fn(async (_ids: readonly string[]) => now),
     undo: vi.fn(async () => ({ result: null, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" })),
     display: vi.fn(),
     hit: vi.fn(),
-    caret: vi.fn(),
+    caret: vi.fn(async () => ({ caret: { page: 1, x: 0, top: 0, height: 13, width: 1 }, rects: [], selection: SEL })),
     pageCount: () => 1,
     subscribe: () => () => {},
   } as unknown as DocumentHandle & { cmd: ReturnType<typeof vi.fn>; state: ReturnType<typeof vi.fn>; undo: ReturnType<typeof vi.fn> };
@@ -117,6 +128,14 @@ function setup(initial: Partial<DxStateValue> = {}) {
     select: () => pane.setSelection(SEL),
   };
 }
+
+/** Aspetta che l'elemento ci sia. */
+const found = (sel: string): Promise<HTMLElement> =>
+  vi.waitFor(() => {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (!el) throw new Error(`manca ${sel}`);
+    return el;
+  });
 
 const loaded = (t: ReturnType<typeof setup>) => vi.waitFor(() => expect(t.btn("undo").getAttribute("aria-disabled")).toBe("false"));
 
@@ -208,6 +227,71 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(t.sent.map((s) => s.command)).toContain("styles.list"));
   });
 
+  it("ogni stile del menu si mostra nel suo aspetto, con «Modifica» e «Nuovo» in fondo", async () => {
+    const t = setup();
+    t.setEngine({ format: { bold: false, italic: false, font: "Calibri", size: 11, style: "Heading1" } });
+    await loaded(t);
+    t.btn("style").click();
+    const pop = await found(".of-pop.dx-stl");
+    const opts = [...pop.querySelectorAll<HTMLElement>(".of-opt")];
+    expect(opts.map((o) => o.textContent?.trim())).toEqual([
+      styleLabel("Normal"),
+      styleLabel("heading 1"),
+      barText("stl.edit", { name: styleLabel("heading 1") }),
+      barText("stl.new"),
+    ]);
+    const heading = opts[1]!.querySelector<HTMLElement>(".of-ot")!;
+    expect(heading.style.fontSize).toBe("17.6px");
+    expect(heading.style.color).toBeTruthy();
+    expect(opts.slice(2).every((o) => o.classList.contains("dx-stl-x"))).toBe(true);
+  });
+
+  it("il modulo cambia lo stile senza rinominare quelli di serie", async () => {
+    const t = setup();
+    t.setEngine({ format: { bold: false, italic: false, font: "Calibri", size: 11, style: "Heading1" } });
+    await loaded(t);
+    t.btn("style").click();
+    const edit = await found(".dx-stl .dx-stl-x");
+    edit.click();
+    const form = await found(".of-pop.dx-stf");
+    expect(form.querySelector<HTMLInputElement>('[data-v="name"]')!.value).toBe(styleLabel("heading 1"));
+    expect(form.querySelector<HTMLSelectElement>('[data-v="next"]')!.value).toBe("Normal");
+    const size = form.querySelector<HTMLInputElement>('[data-v="z"]')!;
+    size.value = "18";
+    size.dispatchEvent(new Event("input", { bubbles: true }));
+    form.querySelector<HTMLElement>('[data-t="b"]')!.click();
+    form.querySelector<HTMLElement>('[data-c=""]')!.click();
+    form.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    await vi.waitFor(() => expect(t.sent.map((s) => s.command)).toContain("styles.modify"));
+    expect(t.sent.find((s) => s.command === "styles.modify")!.params).toEqual({
+      style: "Heading1",
+      chr: { font: "Calibri Light", size: 18, bold: true, italic: false, caps: false, color: "auto" },
+      para: { spaceBefore: 12, spaceAfter: 0, lineSpacing: { rule: "multiple", value: 1.08 } },
+      next: "Normal",
+    });
+    expect(document.querySelector(".of-pop.dx-stf")).toBeNull();
+  });
+
+  it("«Nuovo stile» lo crea dal testo scelto in un passo solo, con un nome libero", async () => {
+    const t = setup();
+    t.setEngine({ format: { bold: true, italic: false, font: "Georgia", size: 13, color: "AA0000", style: "Normal" } });
+    await loaded(t);
+    t.btn("style").click();
+    const add = await found(".dx-stl .dx-stl-x + .dx-stl-x");
+    add.click();
+    const form = await found(".of-pop.dx-stf");
+    expect(form.querySelector('[data-x="pick"]')).toBeNull();
+    const name = form.querySelector<HTMLInputElement>('[data-v="name"]')!;
+    name.value = styleLabel("heading 1");
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    name.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => expect(t.sent.filter((s) => s.command.startsWith("styles.") && s.command !== "styles.list").map((s) => s.command)).toEqual(["styles.create", "styles.modify"]));
+    expect(t.sent.find((s) => s.command === "styles.create")!.params).toEqual({ name: `${styleLabel("heading 1")} 2` });
+    const modify = t.doc.cmd.mock.calls.find((c) => c[0] === "styles.modify")!;
+    expect(modify[1]).toMatchObject({ style: "StileNuovo", chr: { font: "Georgia", size: 13, bold: true, color: "AA0000" }, next: "StileNuovo" });
+    expect(modify[2]).toEqual({ join: true });
+  });
+
   it("in Lettura il vassoio lo dice al posto dei comandi", async () => {
     const t = setup();
     await loaded(t);
@@ -219,7 +303,7 @@ describe("il vassoio del documento (T27)", () => {
 
   it("Layout segna la carta di adesso e cambia solo ciò che si sceglie", async () => {
     const t = setup({ tab: "layout" });
-    t.setEngine({ page: { paper: "A5", landscape: false, margins: null } });
+    t.setEngine({ page: { ...PAGE, paper: "A5", margins: null } });
     await loaded(t);
     const choose = (id: string, label: string): Record<string, string | null> => {
       t.btn(id).click();
@@ -410,11 +494,195 @@ describe("il vassoio del documento (T27)", () => {
   });
 });
 
+describe("il menu del tasto destro (T27)", () => {
+  const item = (entries: readonly SurfaceMenuEntry[] | undefined, id: string): SurfaceMenuItem => {
+    const found = (entries ?? []).find((entry): entry is SurfaceMenuItem => typeof entry !== "string" && entry.id === id);
+    expect(found, id).toBeDefined();
+    return found!;
+  };
+
+  it("dà gli appunti, il formato, lo stile, il paragrafo, cosa inserire e trova", async () => {
+    const t = setup();
+    await loaded(t);
+    const menu = t.handle.offers.menu({ x: 10, y: 10 })!;
+    expect(menu.target.kind).toBe("selection");
+    expect(menu.clipboard?.offers).toEqual({ cut: true, copy: true, paste: true, "paste-plain": true, "select-all": true });
+    expect(menu.format).toContain("markdown.bold");
+    expect(menu.edit?.map((entry) => (typeof entry === "string" ? entry : entry.id))).toEqual(["documenti.style", "rich.align.menu", "rich.indent.menu"]);
+    expect(menu.insert).toContain("rich.comment");
+    item(menu.insert, "documenti.footnote").run?.();
+    item(menu.tail, "documenti.find").run?.();
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "references.footnote", params: {} });
+    expect(menu.context).toBeUndefined();
+    expect(menu.miniBar).toBe(false);
+  });
+
+  it("lo stile viene dal documento, solo quelli di paragrafo della galleria", async () => {
+    const t = setup();
+    await loaded(t);
+    const styles = await item(t.handle.offers.menu(null)!.edit, "documenti.style").load!();
+    expect(styles.map((entry) => (typeof entry === "string" ? entry : entry.label))).toEqual([styleLabel("Normal"), styleLabel("heading 1")]);
+    (styles[1] as SurfaceMenuItem).run?.();
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "para.style", params: { style: "Heading1" } });
+  });
+
+  it("su una revisione e in una cella le voci di ciò che sta al cursore, spente dove il motore non le fa", async () => {
+    const t = setup();
+    t.setEngine({ change: true, table: true, disabled: ["table.deleteColumn"] });
+    await loaded(t);
+    const menu = t.handle.offers.menu(null)!;
+    expect(menu.target.kind).toBe("table");
+    item(menu.context, "documenti.review.accept").run?.();
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "review.accept" });
+    const table = item(menu.context, "documenti.table");
+    expect(item(table.items, "documenti.table.column.delete").enabled).toBe(false);
+    item(table.items, "documenti.table.row.below").run?.();
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "table.insertRowBelow" });
+  });
+
+  it("in sola lettura si copia e si cerca, senza scrivere; senza selezione non si copia", async () => {
+    const t = setup({ readonly: true });
+    t.setEngine({ selection: false, change: true });
+    await vi.waitFor(() => expect(t.doc.state).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    const menu = t.handle.offers.menu(null)!;
+    expect(menu.target.kind).toBe("text");
+    expect(menu.clipboard?.offers).toEqual({ cut: false, copy: false, paste: false, "paste-plain": false, "select-all": true });
+    expect(menu.format).toBeUndefined();
+    expect(menu.insert).toBeUndefined();
+    expect(item(menu.context, "documenti.review.accept").enabled).toBe(false);
+    expect(menu.tail).toHaveLength(1);
+  });
+
+  it("col file che non si apre non c'è menu", async () => {
+    const t = setup({ broken: true });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.handle.offers.menu(null)).toBeNull();
+  });
+
+  it("gli appunti del menu li fa la parte che scrive: copia, incolla e seleziona tutto", async () => {
+    const t = setup();
+    t.handle.mountParts([{ name: "clipboard", mount: (ctx) => mountClipboard(ctx, () => {}) }]);
+    const written: string[][] = [];
+    const rich: RichClipboard = {
+      write: async (content) => {
+        written.push(Object.keys(content));
+      },
+      read: async () => [{ types: ["text/plain", "text/html"], getType: async (type) => new Blob([type === "text/html" ? "<b>ciao</b>" : "ciao"], { type }) }],
+      supports: () => true,
+    };
+    const undeclare = declareClipboard(async () => {}, rich);
+    try {
+      await loaded(t);
+      const clipboard = t.handle.offers.menu(null)!.clipboard!;
+      clipboard.run("copy");
+      await vi.waitFor(() => expect(written).toEqual([["text/plain", "text/html"]]));
+      expect(t.sent.slice(-1)[0]).toEqual({ command: "edit.copy" });
+      clipboard.run("paste");
+      await vi.waitFor(() => expect(t.sent.slice(-1)[0]).toEqual({ command: "edit.paste", params: { text: "ciao", html: "<b>ciao</b>", privateClipboard: false } }));
+      clipboard.run("paste-plain");
+      await vi.waitFor(() => expect(t.sent.slice(-1)[0]).toEqual({ command: "edit.paste", params: { text: "ciao", privateClipboard: false } }));
+      clipboard.run("select-all");
+      expect(t.sent.slice(-1)[0]).toEqual({ command: "select.all" });
+      expect(document.activeElement).toBe(t.ime);
+    } finally {
+      undeclare();
+    }
+  });
+
+  it("in sola lettura l'incolla del menu non scrive", async () => {
+    const t = setup({ readonly: true });
+    t.handle.mountParts([{ name: "clipboard", mount: (ctx) => mountClipboard(ctx, () => {}) }]);
+    const read = vi.fn(async () => []);
+    const undeclare = declareClipboard(async () => {}, { write: async () => {}, read, supports: () => true });
+    try {
+      t.ctx.bus.emit("clipboard:run", { op: "paste" });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(read).not.toHaveBeenCalled();
+      expect(t.sent.filter((each) => each.command === "edit.paste")).toEqual([]);
+    } finally {
+      undeclare();
+    }
+  });
+});
+
 describe("i nomi degli stili di Word", () => {
   it("si leggono nella lingua della shell, anche intestazione e piè di pagina", () => {
     expect(styleLabel("Normal")).toBe(barText("style.Normal"));
     expect(styleLabel("Header")).toBe(barText("style.Header"));
     expect(styleLabel("Footer")).toBe(barText("style.Footer"));
     expect(styleLabel("Lettera")).toBe("Lettera");
+  });
+
+  it("intestazione e piè: accesi se ci sono, il modulo li accende e ci scrive senza portarci il cursore", async () => {
+    const t = setup({ tab: "layout" });
+    t.setEngine({ page: { ...PAGE, footer: { text: null } } });
+    await loaded(t);
+    expect(t.btn("head").getAttribute("aria-pressed")).toBe("false");
+    expect(t.btn("foot").getAttribute("aria-pressed")).toBe("true");
+
+    t.btn("head").click();
+    const form = document.querySelector<HTMLElement>(".of-pop.of-form")!;
+    const tog = form.querySelector<HTMLElement>('.tog[role="switch"]')!;
+    const input = form.querySelector<HTMLInputElement>("input.of-in")!;
+    expect(tog.getAttribute("aria-checked")).toBe("false");
+    expect(form.querySelector(".of-note")?.textContent).toBe(barText("band.note.head"));
+    tog.click();
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.header", params: { text: "" }, extra: { stay: true } });
+
+    // Ciò che si scrive va al motore dopo una pausa, i tasti dopo il primo nello stesso passo di Annulla.
+    input.value = "Rel";
+    input.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.header", params: { text: "Rel" }, extra: { stay: true, join: false } }));
+    input.value = "Relazione";
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(document.querySelector(".of-pop")).toBeNull();
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.header", params: { text: "Relazione" }, extra: { stay: true, join: true } });
+
+    // Un piè col formato suo non ha il campo: si modifica sulla pagina, quella del cursore.
+    t.btn("foot").click();
+    const own = document.querySelector<HTMLElement>(".of-pop.of-form")!;
+    expect(own.querySelector("input")).toBeNull();
+    expect(own.querySelector(".of-note")?.textContent).toBe(barText("band.note.foot") + barText("band.own"));
+    own.querySelector<HTMLElement>('[data-x="page"]')!.click();
+    await vi.waitFor(() => expect(t.ctx.state.get().hf).toBe(true));
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.editFooter", params: { page: 1 }, extra: { page: 1 } });
+
+    t.btn("foot").click();
+    document.querySelector<HTMLElement>('.of-pop .tog[role="switch"]')!.click();
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.removeFooter", extra: { stay: true } });
+  });
+
+  it("fuori dal modo Pagina «Modifica sulla pagina» è spento, e la nota dice perché", async () => {
+    const t = setup({ tab: "layout", mode: "scrittura" });
+    t.setEngine({ page: { ...PAGE, sections: 2 } });
+    await loaded(t);
+    t.btn("head").click();
+    const form = document.querySelector<HTMLElement>(".of-pop.of-form")!;
+    expect(form.querySelector("label")?.firstChild?.textContent).toBe(barText("band.text.section"));
+    expect(form.querySelector<HTMLButtonElement>('[data-x="page"]')!.disabled).toBe(true);
+    expect(form.querySelector(".of-note")?.textContent).toBe(barText("band.note.head") + barText("band.page.off"));
+  });
+
+  it("il numero di pagina segna com'è e manda le parole nella lingua di Fub", async () => {
+    const t = setup({ tab: "layout" });
+    t.setEngine({ page: { ...PAGE, footer: { text: null }, number: "center" } });
+    await loaded(t);
+    const words = [barText("pnum.before"), barText("pnum.between")];
+    const choose = (label: string): string[] => {
+      t.btn("pnum").click();
+      const items = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+      const checked = items.map((el) => el.getAttribute("aria-checked") ?? "");
+      items.find((el) => el.textContent?.includes(label))!.click();
+      return checked;
+    };
+    expect(choose(barText("pnum.of"))).toEqual(["false", "true", "false", "false"]);
+    choose(barText("pnum.center"));
+    choose(barText("pnum.none"));
+    expect(t.sent).toEqual([
+      { command: "insert.pageNumber", params: { format: "x of y", words }, extra: { stay: true } },
+      { command: "insert.pageNumber", params: { remove: true, words }, extra: { stay: true } },
+    ]);
   });
 });

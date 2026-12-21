@@ -58,7 +58,14 @@ quello di prima.
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
   interruzione di pagina, sommario, numero di pagina), Layout (margini,
-  orientamento, dimensione della carta), Revisione («Registra», i passi fra
+  orientamento, dimensione della carta; intestazione e piè di pagina, ognuno
+  con un modulo a comparsa, `bar/running-form.ts`: l'interruttore lo mette o
+  lo toglie da ogni sezione, il campo riscrive il testo quando è semplice,
+  mandato dopo una pausa della scrittura come un passo solo di annulla, con
+  `stay` perché il cursore resti nel corpo; «Modifica sulla pagina», in
+  Pagina, porta il cursore nella fascia; numero di pagina dalla galleria,
+  centrato, a destra o «Pagina X di Y» con le parole della lingua
+  dell'interfaccia), Revisione («Registra», i passi fra
   le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
   cursore in una cella, Tabella (righe, colonne, elimina); con un oggetto
   preso, Oggetto: il testo intorno, riempimento e contorno per forme e
@@ -70,7 +77,8 @@ quello di prima.
   pulsante di «Trova» e quello dello zoom, che dice il numero del riquadro
   (`DxState.zoomShown`): valgono anche in sola lettura. Lo stato delle voci viene dal motore
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
-  annulla e ripeti, «Registra», la carta della sezione, quante revisioni ha
+  annulla e ripeti, «Registra», la carta della sezione con la sua
+  intestazione, il suo piè e il numero di pagina, quante revisioni ha
   il corpo e se il cursore è su una, i comandi spenti), riletto al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta
   vecchia non copre una nuova, e col file rotto non si chiede niente. Un
@@ -85,7 +93,30 @@ quello di prima.
   scelta c'è almeno una lettera (`blank` dello stato), e ricorda gli stessi
   colori del vassoio; se ne va a scelta chiusa, scorrendo o perdendo il fuoco.
   «Mini-barra di formattazione» su `menu` o `off` la toglie; con `auto` c'è
-  anche se il vassoio ha già tutto, come nel simulatore.
+  anche se il vassoio ha già tutto, come nel simulatore. Il **menu del tasto
+  destro** (`bar/context-menu.ts`, priorità 10, sotto il correttore e
+  l'oggetto) dà ciò che sta al cursore (Accetta e Rifiuta su una revisione,
+  «Tabella ▸» in una cella), gli appunti, «Formato ▸», lo stile (gli stili di
+  paragrafo della galleria, chiesti al motore quando il sottomenu si apre),
+  allineamento e rientro, «Inserisci ▸» (interruzione di pagina, nota,
+  commento) e Trova; le voci che il motore non farebbe partire sono spente. In
+  sola lettura e in Lettura restano copia, «Seleziona tutto» e Trova. Gli
+  appunti del menu non hanno l'evento del browser: li fa la parte `input`
+  (`clipboard:run` sul bus), che per incollare legge gli appunti da sé.
+- **Gli stili** (`bar/style-form.ts`): l'elenco del campo «Stile» mostra gli
+  stili di paragrafo della galleria (`w:qFormat`) ognuno nel suo aspetto
+  (carattere, misura, grassetto, corsivo, maiuscolo e colore, schiarito sulla
+  carta scura), che il worker dà già risolto lungo la catena «basato su»
+  (`look` e `next` di `styles.list`, `crates/fub-docx-wasm/src/styles.rs`).
+  In fondo «Modifica lo stile…» (quello del cursore) e «Nuovo stile dal testo
+  scelto…» aprono il modulo: nome, carattere, misura, aspetto, colore, spazio
+  prima e dopo, interlinea, stile successivo, con l'anteprima in testa.
+  Salvare dà `styles.modify` (lo stile cambia in tutto il documento) o
+  `styles.create` più `styles.modify` unito allo stesso passo, così un solo
+  Annulla toglie lo stile nuovo; poi un avviso con «Annulla». Un nome già
+  preso prende un numero («Stile nuovo 2»); il nome di uno stile di serie si
+  manda al motore solo se la persona lo cambia, perché Word riconosce quegli
+  stili dal nome inglese.
 - **Trova e sostituisci** (parte `find`, `bar/find.ts`): la riga del kit,
   aperta da Ctrl+F (il comando della shell, `offer.find`), da Ctrl+H e dal
   vassoio (`find:open` sul bus). Parte dalla parola scelta
@@ -175,5 +206,23 @@ quello di prima.
   quindi i segni spariscono quando tutti i suoi riquadri sono in Lettura
   (`DocEngine.viewer`); accanto a uno in cui si scrive restano. La riga dei suggerimenti segue la
   situazione, non i tasti.
-- **Ciò che non fa**: Scrittura impagina come Pagina, e la carta si stringe col
-  riquadro: il ponte del motore non espone ancora la vista Web.
+- **Scrittura** è una pagina sola, alta quanto il testo, con la colonna sul
+  riquadro: la superficie manda al motore la colonna più larga che il
+  riquadro concede allo zoom del testo (`writingColumn` in `views/fit.ts`, i
+  conti di `dxLay` del prototipo), e il ponte la passa alla vista Web del
+  motore (`view.webLayout` con `width`, `fub-docx-wasm/src/view.rs`): mai più
+  larga del testo della pagina stampata, mai sotto i 160 punti. La larghezza
+  riparte al cambio di modo, di misure del riquadro, di zoom del testo o
+  dell'astuccio, mai a un tasto; più richieste in volo diventano una sola.
+  Anche la vista è una per documento: la colonna vale quando tutti i
+  riquadri sono in Scrittura (con la colonna del più stretto); accanto a una
+  pagina stampata il motore resta impaginato e in Scrittura la carta si
+  stringe col riquadro (`writingZoom`). Cambiare vista non è una modifica e
+  non si salva nel file. Differenze dal prototipo: i margini della pagina
+  Web sono quelli del motore, 18 punti per lato invece di 36 (la colonna di
+  testo è la stessa, la carta è 36 punti più stretta), e in Scrittura lo zoom
+  del testo non è ingrandito del 9%. Due patch della copia di WordCraft
+  (`0006` e `0007`, in `vendor/wordcraft/UPSTREAM.md`) fanno della vista Web
+  una colonna come la pagina: il testo gira intorno agli oggetti mobili,
+  messi dalla cima del loro paragrafo e dentro la colonna, e una tabella più
+  larga della colonna vi si stringe invece di restare tagliata.

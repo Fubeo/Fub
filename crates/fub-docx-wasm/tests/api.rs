@@ -601,7 +601,7 @@ fn the_state_for_the_tray_says_the_page() {
     ] {
         cmd(&mut docs, h, json!({"id": id, "params": params})).unwrap();
     }
-    let page = state(&mut docs, h, none.clone()).unwrap()["page"].clone();
+    let page = paper(state(&mut docs, h, none.clone()).unwrap());
     assert_eq!(
         page,
         json!({"paper": "A5", "landscape": true, "margins": "narrow"})
@@ -610,11 +610,17 @@ fn the_state_for_the_tray_says_the_page() {
     cmd(&mut docs, h, free).unwrap();
     let odd = json!({"id": "layout.size", "params": {"width": 300.0, "height": 400.0}});
     cmd(&mut docs, h, odd).unwrap();
-    let page = state(&mut docs, h, none).unwrap()["page"].clone();
+    let page = paper(state(&mut docs, h, none).unwrap());
     assert_eq!(
         page,
         json!({"paper": null, "landscape": true, "margins": null})
     );
+}
+
+/// La carta dallo stato: l'intestazione e il piè li prova `tests/running.rs`.
+fn paper(state: Value) -> Value {
+    let page = &state["page"];
+    json!({"paper": page["paper"], "landscape": page["landscape"], "margins": page["margins"]})
 }
 
 /// Quante revisioni ci sono e se il cursore è su una: sui bordi sì, una
@@ -899,4 +905,53 @@ fn new_margins_change_the_geometry_even_with_the_same_pages() {
         (size["margins"][3].as_f64().unwrap() - 50.0).abs() < 0.1,
         "{size}"
     );
+}
+
+/// Il modo Scrittura: la vista Web del motore, una pagina sola larga quanto la
+/// colonna chiesta più i margini di 18 punti, mai più del testo della pagina;
+/// cambiare larghezza o tornare a Pagina non è una modifica del documento.
+#[test]
+fn the_web_view_follows_the_column_and_is_not_an_edit() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    let size = |docs: &mut Docs| parse(&docs.page_size(h, 0).unwrap());
+    let print = size(&mut docs);
+    let opened = cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+
+    let web = |docs: &mut Docs, width: Value| {
+        cmd(
+            docs,
+            h,
+            json!({"id": "view.webLayout", "params": {"width": width}}),
+        )
+        .unwrap()
+    };
+    let narrow = web(&mut docs, json!(200.0));
+    assert_eq!(narrow["pages"], 1, "{narrow}");
+    assert_eq!(narrow["revision"], opened["revision"], "non è una modifica");
+    assert_eq!(size(&mut docs)["w"].as_f64().unwrap(), 236.0);
+
+    // Più stretta della colonna minima, la colonna resta di 160 punti.
+    web(&mut docs, json!(20.0));
+    assert_eq!(size(&mut docs)["w"].as_f64().unwrap(), 196.0);
+
+    // Più larga del testo della pagina, la colonna è quella del testo.
+    let wide = web(&mut docs, json!(5000.0));
+    assert_eq!(wide["revision"], opened["revision"]);
+    let w = size(&mut docs)["w"].as_f64().unwrap();
+    assert!(w < print["w"].as_f64().unwrap(), "{w} contro {print}");
+    assert!(w > 196.0);
+
+    let bad = cmd(
+        &mut docs,
+        h,
+        json!({"id": "view.webLayout", "params": {"width": -3}}),
+    );
+    assert_eq!(bad.unwrap_err().code, "params");
+
+    let back = cmd(&mut docs, h, json!({"id": "view.printLayout"})).unwrap();
+    assert_eq!(back["revision"], opened["revision"]);
+    assert_eq!(size(&mut docs), print, "la pagina stampata torna com'era");
+    assert!(back["pages"].as_u64().unwrap() >= 1);
 }

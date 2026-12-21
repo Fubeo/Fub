@@ -34,10 +34,18 @@ export interface DocChange {
   readonly changed: boolean;
 }
 
-/** Un riquadro che mostra il documento, e se è in Lettura. */
+/** Un riquadro che mostra il documento: se è in Lettura, e in Scrittura con quale colonna. */
 export interface DocViewer {
   reading(on: boolean): void;
+  /** In Scrittura la colonna di testo più larga che il riquadro concede, in punti; `null` negli altri modi. */
+  writing(column: number | null): void;
   close(): void;
+}
+
+/** Come un riquadro mostra il documento. */
+interface ViewerState {
+  reading: boolean;
+  writing: number | null;
 }
 
 export class DocEngine implements PackageEngine {
@@ -46,12 +54,16 @@ export class DocEngine implements PackageEngine {
   readonly images: DocImages;
   readonly #now: () => Date;
   readonly #listeners = new Set<() => void>();
-  /** I riquadri che mostrano il documento: `true` chi è in Lettura. */
-  readonly #viewers = new Map<symbol, boolean>();
+  /** I riquadri che mostrano il documento, e come. */
+  readonly #viewers = new Map<symbol, ViewerState>();
   readonly #relaid = new Set<(outcome: DocCommandOutcome) => void>();
   /** Se l'impaginazione del motore è senza i segni di revisione. */
   #clean = false;
+  /** La colonna della vista Web del motore (Scrittura), `null` nella vista impaginata. */
+  #web: number | null = null;
   #dressing: Promise<void> = Promise.resolve();
+  /** Un giro di `#dress` è già in fila: leggerà lo stato di quando parte. */
+  #dressQueued = false;
   #docId: number | null = null;
   #pageCount = 0;
   /** La revisione del motore all'apertura, e quella dell'ultimo comando. */
@@ -117,39 +129,54 @@ export class DocEngine implements PackageEngine {
     this.#docId = opened.docId;
     this.#pageCount = relaid?.pageCount ?? opened.pageCount;
     this.#openedAt = this.#revision = relaid?.revision ?? 0;
-    // Un documento appena aperto ha i segni: in Lettura si tolgono prima che
-    // i riquadri ne chiedano le misure.
+    // Un documento appena aperto ha i segni ed è impaginato: in Lettura i
+    // segni si tolgono, in Scrittura si passa alla vista Web, prima che i
+    // riquadri ne chiedano le misure.
     this.#clean = false;
-    await this.#dressRevisions();
+    this.#web = null;
+    await this.#dress();
   }
 
   /**
-   * Un riquadro che mostra il documento. I segni di revisione sono
-   * dell'impaginazione, una per tutti i riquadri: spariscono quando sono tutti
-   * in Lettura. Accanto a uno in cui si scrive restano, perché lì una
-   * cancellatura nascosta starebbe sotto il cursore senza vedersi.
+   * Un riquadro che mostra il documento. I segni di revisione e la vista sono
+   * dell'impaginazione, una per tutti i riquadri. I segni spariscono quando
+   * sono tutti in Lettura: accanto a uno in cui si scrive restano, perché lì
+   * una cancellatura nascosta starebbe sotto il cursore senza vedersi. La
+   * vista Web (Scrittura, la colonna sul riquadro) quando sono tutti in
+   * Scrittura, con la colonna del più stretto; accanto a una pagina stampata
+   * resta l'impaginazione, e in Scrittura la carta si stringe (`writingZoom`).
    */
   viewer(): DocViewer {
     const me = Symbol("riquadro");
-    this.#viewers.set(me, false);
+    this.#viewers.set(me, { reading: false, writing: null });
     // Il modo arriva subito dopo la superficie: si decide quando c'è.
     const decide = (): void => {
-      this.#dressing = Promise.resolve().then(() => this.#dressRevisions());
+      if (this.#dressQueued) return;
+      this.#dressQueued = true;
+      this.#dressing = this.#dressing.then(() => {
+        this.#dressQueued = false;
+        return this.#dress();
+      });
     };
     decide();
+    const change = (patch: Partial<ViewerState>): void => {
+      const now = this.#viewers.get(me);
+      if (!now) return;
+      const next = { ...now, ...patch };
+      if (next.reading === now.reading && next.writing === now.writing) return;
+      this.#viewers.set(me, next);
+      decide();
+    };
     return {
-      reading: (on) => {
-        if (!this.#viewers.has(me) || this.#viewers.get(me) === on) return;
-        this.#viewers.set(me, on);
-        decide();
-      },
+      reading: (on) => change({ reading: on }),
+      writing: (column) => change({ writing: column !== null && Number.isFinite(column) && column > 0 ? Math.round(column) : null }),
       close: () => {
         if (this.#viewers.delete(me)) decide();
       },
     };
   }
 
-  /** I segni sono come li vogliono i riquadri: da qui le pagine si possono misurare. */
+  /** I segni e la vista sono come li vogliono i riquadri: da qui le pagine si possono misurare. */
   dressed(): Promise<void> {
     return this.#dressing;
   }
@@ -160,11 +187,17 @@ export class DocEngine implements PackageEngine {
     return () => this.#relaid.delete(listener);
   }
 
+  /** I segni di revisione, poi la vista, come li vogliono i riquadri ora. */
+  async #dress(): Promise<void> {
+    await this.#dressRevisions();
+    await this.#dressView();
+  }
+
   async #dressRevisions(): Promise<void> {
     const docId = this.#docId;
     // Senza riquadri il documento si sta chiudendo: resta com'è.
     if (docId === null || this.#disposed || this.#viewers.size === 0) return;
-    const clean = [...this.#viewers.values()].every(Boolean);
+    const clean = [...this.#viewers.values()].every((v) => v.reading);
     if (clean === this.#clean) return;
     this.#clean = clean;
     try {
@@ -175,6 +208,27 @@ export class DocEngine implements PackageEngine {
       if (docId !== this.#docId || this.#disposed) return;
       this.#clean = !clean;
       console.warn("documenti: i segni di revisione non sono cambiati", error);
+    }
+  }
+
+  async #dressView(): Promise<void> {
+    const docId = this.#docId;
+    if (docId === null || this.#disposed || this.#viewers.size === 0) return;
+    const columns = [...this.#viewers.values()].map((v) => v.writing);
+    const web = columns.every((c) => c !== null) ? Math.min(...(columns as number[])) : null;
+    if (web === this.#web) return;
+    const was = this.#web;
+    this.#web = web;
+    try {
+      const { outcome } = web === null
+        ? await this.cmd(null, "view.printLayout")
+        : await this.cmd(null, "view.webLayout", { width: web });
+      if (docId !== this.#docId) return;
+      for (const listener of [...this.#relaid]) listener(outcome);
+    } catch (error) {
+      if (docId !== this.#docId || this.#disposed) return;
+      this.#web = was;
+      console.warn("documenti: la vista del documento non è cambiata", error);
     }
   }
 

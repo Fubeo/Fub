@@ -341,6 +341,16 @@ pub(super) fn rules() -> BTreeMap<&'static str, (Family, &'static str)> {
             ),
         ),
         (
+            "crates/fub-docx-wasm/src/running.rs::number",
+            (
+                Family::AsciiCase,
+                "riconosce i campi `PAGE` e `NUMPAGES` nelle istruzioni di campo di \
+                 un'intestazione, per dire quale numero di pagina c'è già: i nomi dei campi \
+                 di Word sono parole chiave ASCII che non badano al maiuscolo (ECMA-376 \
+                 §17.16.1), come le legge il motore. Non è un nome di nota né un path del vault.",
+            ),
+        ),
+        (
             "crates/fub-format-rich/src/fidelity.rs::is_font_table",
             (
                 Family::AsciiCase,
