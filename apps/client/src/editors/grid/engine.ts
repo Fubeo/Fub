@@ -117,6 +117,9 @@ export {
 export { fillTarget, gestureRect, openSpan, pixelsToChars } from "./engine-geometry";
 export type { GridChange, GridCommandEffect, GridEngineOptions, GridHost, GridRun } from "./engine-host";
 export { GRID_OVERSCAN, uniformRowRange } from "../core/row-window";
+// I suggerimenti dei tasti viaggiano col motore: `core/grid-mount.ts` li prende da qui,
+// perché un suo `import` fermo legherebbe i due chunk in un ciclo.
+export { gridHints } from "./suggerimenti";
 
 /**
  * I membri `_nome` sono interni al motore: li usano soltanto i file

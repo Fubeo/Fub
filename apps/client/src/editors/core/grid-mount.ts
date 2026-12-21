@@ -5,7 +5,6 @@
 import { FUB_CELLS_TYPE, rememberCellsCopy } from "../text/profiles/markdown/cells-clipboard";
 import { openLifetime } from "../../ui/lifetime";
 import { openHintSource } from "./hints";
-import { gridHints } from "../grid/suggerimenti";
 import { icon } from "../../ui/icons";
 import { advance, allCommands, keyboardPlatform } from "../../ui/commands";
 import type { GridDialogs, GridRibbon } from "../grid/ribbon/ribbon";
@@ -128,7 +127,7 @@ export function mountGrid(
   const hints = openHintSource(() => {
     if (!context.parent.contains(document.activeElement)) return null;
     const draft = engine.editingDraft();
-    return gridHints({ viewing, editing: draft !== null, draft: draft ?? "" });
+    return grid.gridHints({ viewing, editing: draft !== null, draft: draft ?? "" });
   });
   hintLife.add(() => hints.close());
   hintLife.listen(context.parent, "focusin", () => hints.changed(true));
