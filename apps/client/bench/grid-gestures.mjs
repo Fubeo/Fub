@@ -838,17 +838,17 @@ const CONTROLS = [
           top: parseFloat(plane.style.getPropertyValue("--grid-top-h")),
           left: parseFloat(plane.style.getPropertyValue("--grid-left-w")),
         };
-        // I segni non si toccano col puntatore: per leggerli con
-        // `elementsFromPoint` lo si accende un momento.
-        const probe = new CSSStyleSheet();
-        probe.replaceSync(".grid-mark-edge, .grid-mark-ring, .grid-mark-veil { pointer-events: auto !important; }");
+        // Segni e intestazioni non si toccano col puntatore: per `elementsFromPoint` lo si accende
+        // un momento (senza le intestazioni un segno sotto la testa della colonna A pare scoperto).
+        const MARKS = ".grid-mark-edge, .grid-mark-ring, .grid-mark-veil", probe = new CSSStyleSheet();
+        probe.replaceSync(`${MARKS}, .grid-row-header, .grid-column-header, .grid-corner { pointer-events: auto !important; }`);
         document.adoptedStyleSheets = [...document.adoptedStyleSheets, probe];
         const covers = (element) => element.matches(".grid-cell, .grid-row-header, .grid-column-header, .grid-corner, .grid-mark-freeze");
         // In (x, y) si vede un pezzo del rettangolo se sta sopra a ogni cella
         // e intestazione che ci passa.
         const markOnTop = (x, y) => {
           for (const element of document.elementsFromPoint(x, y)) {
-            if (element.matches(".grid-mark-edge, .grid-mark-ring, .grid-mark-veil")) return true;
+            if (element.matches(MARKS)) return true;
             if (covers(element)) return false;
           }
           return false;

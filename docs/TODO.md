@@ -2,16 +2,18 @@
 
 ## In coda
 
+- Il filtro dei temi rifiuta un calc valido con un meno davanti a una parentesi (calc(4px - (36 - var(--mr)))): legge «-» come il nome di una funzione
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
+
+- T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; Trova; il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
+- T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; la mini-barra e il menu del tasto destro; le anteprime degli stili e i moduli per crearli e cambiarli; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 
 - T27 · Il vassoio del documento, i comandi e il menu: restano le sezioni Disegna e Oggetto; il resto di Inserisci; la testata, il piè di pagina e il numero di pagina in Layout; le anteprime degli stili e i moduli per crearli e cambiarli; «Registra» che chiede il nome dell'autore; il moto della carta che cambia verso e misura; le scene e la mappa di conformità di ciò che manca
 
 - T30 · L'inchiostro nel documento
 - T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
 - T33 · Togliere ProseMirror e l'editor vecchio
-- T35 · I comandi del vassoio del foglio e il loro test di giro
-- T39 · La barra della formula: fx, conferma, firma, completamento, errore
-- T42 · I due modi del foglio: Modifica e Visualizzazione
 - T43 · Via la bandiera e il nastro del foglio
 - T44 · Il foglio stretto e al telefono
 
@@ -122,6 +124,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
 - media · Foglio: Ctrl+Fine va all'ultima riga e colonna della griglia (Z110), non all'ultima cella con dati (D10)
 - media · Foglio: Ctrl+Giù su 12.000 righe si ferma dove finiscono le celle già lette (A256), non dove finiscono i dati
+- media · Foglio: l'elenco delle funzioni, la firma e «Inserisci funzione» dicono solo i nomi inglesi del motore: `=SOM` non propone niente e `=SOMMA(` non mostra la firma (i nomi italiani stanno in `nomi_italiani.rs`)
 - lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
 - media · PDF rotto o troncato: sotto «Questo PDF non si apre.» compare il motivo in inglese di pdf.js («Invalid PDF structure.»)
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)

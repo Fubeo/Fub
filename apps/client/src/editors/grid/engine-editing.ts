@@ -16,6 +16,7 @@ import { fileInput, localInput } from "./workbook";
 import { mergeCovers, openSpan, samePosition, type OpenSpan } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
 import { EditingState, EDITOR_SLACK, EDITOR_PAPER, measureContext, zoneOf, Drawing } from "./engine-parts";
+import { closeOpenParens } from "./formula-aiuti";
 import type { GridEngine } from "./engine";
 
 export const editingMethods = {
@@ -29,7 +30,10 @@ export const editingMethods = {
         toggleMode: () => this._toggleEditMode(),
         point: (move, extend) => this._pointByKey(move, extend),
       },
+      completions: this._formulaSources(),
+      hintParent: this._root,
     });
+    this._formulaProfiles.cell = profile;
     const engine = createTextEngine(this._cellEditorField, {
       onChange: (change) => this._draftFromEditor("cell", change.text),
       onSelectionChange: () => {},
@@ -90,6 +94,7 @@ export const editingMethods = {
         this._editing = null;
         return;
       }
+      this._syncFormulaBar();
       // La cella aperta è la cella: il suo carattere, la sua carta, il testo
       // dove stava. Il resto è subito al suo posto; la cornice compare.
       this._editorDress = null;
@@ -116,6 +121,8 @@ export const editingMethods = {
     } else {
       this._formulaEditor.setDoc(this._editing.draft);
     }
+    this._functionsFailed = false;
+    this._formulaControls.setEditing(true);
     this._options.onEditMode?.();
     this._pendingChanged();
   },
@@ -147,14 +154,17 @@ export const editingMethods = {
   _commitAndMove(this: GridEngine, move: FormulaMove, arrow = false): boolean {
     const editing = this._editing;
     if (!editing) return false;
-    if (move === "fill") {
-      this._fillDraft(editing);
-      return true;
-    }
-    this._finishEditing(true, "input");
-    this._advance(move);
-    // Soltanto Tab comincia una serie: una freccia la chiude.
-    if (arrow) this._tabStart = null;
+    if (this._checking) return true;
+    this._confirmChecked(editing, (now) => {
+      if (move === "fill") {
+        this._fillDraft(now);
+        return;
+      }
+      this._finishEditing(true, "input");
+      this._advance(move);
+      // Soltanto Tab comincia una serie: una freccia la chiude.
+      if (arrow) this._tabStart = null;
+    });
     return true;
   },
 
@@ -227,12 +237,20 @@ export const editingMethods = {
     if (editing?.owner !== owner) return;
     // I contorni dei riferimenti seguono la formula.
     const formula = draft.startsWith("=") || editing.draft.startsWith("=");
+    // Il testo comincia o smette di cominciare con «=»: i suggerimenti
+    // cambiano (mai a ogni tasto).
+    const flipped = draft.startsWith("=") !== editing.draft.startsWith("=");
     editing.draft = draft;
     this._pendingChanged();
+    if (flipped) this._options.onEditMode?.();
     // La cella aperta si misura a ogni cambio della bozza, senza chiedere
     // niente all'host.
     if (owner === "cell" && !this._cellEditorHost.hidden) this._positionEditor(editing.position, true);
-    if (formula) this._scheduleRender();
+    // L'altro campo dice la stessa bozza: la barra mentre si scrive nella
+    // cella, la cella mentre si scrive nella barra (`_cellElement`).
+    if (owner === "cell") this._formulaEditor.syncDoc(draft);
+    if (owner === "formula") this._rowsBehind = true;
+    if (formula || owner === "formula") this._scheduleRender();
   },
 
   /// Il campo della formula aperta.
@@ -253,6 +271,7 @@ export const editingMethods = {
     const pointing = this._pointing;
     if (pointing && pointing.text === text && head === pointing.to) return { from: pointing.from, to: pointing.to };
     this._pointing = null;
+    if (pointing) this._options.onEditMode?.();
     return operandSlot(text, head);
   },
 
@@ -269,7 +288,10 @@ export const editingMethods = {
     });
     if (!editor.applyUserEdit(slot.from, slot.to, reference)) return;
     editor.placeCursor(slot.from + reference.length);
+    const started = this._pointing === null;
     this._pointing = { from: slot.from, to: slot.from + reference.length, text: editor.getDoc(), anchor, focus };
+    // «Punta» comincia: la banda e i suggerimenti lo dicono.
+    if (started) this._options.onEditMode?.();
     this._scheduleRender();
   },
 
@@ -356,6 +378,9 @@ export const editingMethods = {
     const editing = this._editing;
     if (!editing) return;
     this._editing = null;
+    this._checking = null;
+    this._formulaProfiles[editing.owner]?.showError(null);
+    this._formulaControls.setEditing(false);
     this._pointing = null;
     this._draftNotice.hidden = true;
     // La cornice esce da dov'è (anche a metà della sua entrata); il campo
@@ -367,7 +392,7 @@ export const editingMethods = {
     this._editorForReaders(null);
     this._options.onEditMode?.();
     if (commit && editing.draft !== editing.original) {
-      this._commitCells([{ position: editing.position, after: fileInput(editing.draft, this._decimal) }], origin, true);
+      this._commitCells([{ position: editing.position, after: fileInput(closeOpenParens(editing.draft), this._decimal) }], origin, true);
     }
     this._pendingChanged();
     this._syncFormulaBar();

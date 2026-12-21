@@ -45,6 +45,25 @@ export function insertedObject(result: string | null): string | null {
   return null;
 }
 
+/// La cella che un comando chiede di aprire (`editCell` del risultato del
+/// provider): F2, la Somma automatica senza numeri accanto, una funzione
+/// scelta per nome. `text` è ciò che l'editor mostra; senza, la cella si apre
+/// col suo contenuto. `null` se il comando non chiede niente.
+export function cellToOpen(result: string | null): { readonly text?: string } | null {
+  if (result === null) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(result);
+  } catch {
+    return null;
+  }
+  if (!value || typeof value !== "object") return null;
+  const edit = (value as Record<string, unknown>).editCell;
+  if (!edit || typeof edit !== "object") return null;
+  const text = (edit as Record<string, unknown>).text;
+  return typeof text === "string" ? { text } : {};
+}
+
 /// L'oggetto sta dove stava: la stessa cella, lo stesso scarto e la stessa
 /// misura.
 export function sameObjectPlace(left: GridObject, right: GridObject): boolean {
@@ -143,6 +162,10 @@ export interface GridEngineOptions {
   readonly onPaint?: (on: boolean) => void;
   /// Un comando chiede una finestra di dialogo alla shell.
   readonly onDialog?: (dialog: GridDialog) => void;
+  /// «Inserisci funzione» dalla barra della formula o con Maiusc F3: chi
+  /// ospita apre il suo elenco sotto `anchor` senza chiudere la cella che si
+  /// scrive. Falso se non ne ha uno: si apre la finestra.
+  readonly onInsertFunction?: (anchor: HTMLElement) => boolean;
   /// Vero se l'accordo è anche di un comando dell'app: in sola lettura la
   /// griglia non lo ferma per dire che il foglio non si cambia.
   readonly shellOwns?: (event: KeyboardEvent) => boolean;

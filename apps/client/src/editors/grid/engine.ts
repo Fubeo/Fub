@@ -99,6 +99,9 @@ import { marksMethods, type MarksMethods } from "./engine-marks";
 import { editingMethods, type EditingMethods } from "./engine-editing";
 import { clipboardMethods, type ClipboardMethods } from "./engine-clipboard";
 import { pointerMethods, type PointerMethods } from "./engine-pointer";
+import { formulaMethods, type FormulaChecking, type FormulaMethods, type FormulaProfiles } from "./engine-formula";
+import type { FormulaAidSession } from "./formula-aiuti";
+import { FormulaControls } from "./formula-comandi";
 import { pennelloMethods, type PaintSource, type PennelloMethods } from "./engine-pennello";
 import { filtroMethods, type FilterTracking, type FiltroMethods } from "./engine-filtro";
 import { newZoomState, zoomMethods, type ZoomMethods } from "./engine-zoom";
@@ -114,6 +117,9 @@ export {
 export { fillTarget, gestureRect, openSpan, pixelsToChars } from "./engine-geometry";
 export type { GridChange, GridCommandEffect, GridEngineOptions, GridHost, GridRun } from "./engine-host";
 export { GRID_OVERSCAN, uniformRowRange } from "../core/row-window";
+// I suggerimenti dei tasti viaggiano col motore: `core/grid-mount.ts` li prende da qui,
+// perché un suo `import` fermo legherebbe i due chunk in un ciclo.
+export { gridHints } from "./suggerimenti";
 
 /**
  * I membri `_nome` sono interni al motore: li usano soltanto i file
@@ -248,6 +254,13 @@ export class GridEngine {
   _rows: AxisLayout = { offsets: [0], sizes: [], total: 0 };
   _columns: AxisLayout = { offsets: [0], sizes: [], total: 0 };
   _editing: EditingState | null = null;
+  /// Gli aiuti della formula (`engine-formula.ts`).
+  _checking: FormulaChecking | null = null;
+  _functionsFailed = false;
+  _formulaProfiles: FormulaProfiles = {};
+  readonly _formulaAid: FormulaAidSession;
+  readonly _formulaControls: FormulaControls;
+  readonly _fxButton: HTMLElement;
   /// Chi vuole sapere se la cella aperta tiene testo non confermato (la
   /// sessione, per la bozza di recupero), e l'ultima risposta data.
   readonly _pendingWatchers = new Set<(pending: boolean) => void>();
@@ -453,7 +466,14 @@ export class GridEngine {
     }, this._abort.signal);
     this._formulaHost = document.createElement("div");
     this._formulaHost.className = "grid-formula-editor";
-    formula.append(this._nameBox.input, this._nameBox.error, this._formulaHost);
+    this._formulaControls = new FormulaControls({
+      insertFunction: options.onInsertFunction || options.onDialog ? (anchor) => this._insertFunction(anchor) : null,
+      cancel: () => this._finishEditing(false, "input"),
+      confirm: () => this._confirmInPlace(),
+    }, signal);
+    this._fxButton = this._formulaControls.elements[0]!;
+    this._formulaAid = this._createFormulaAid();
+    formula.append(this._nameBox.input, this._nameBox.error, ...this._formulaControls.elements, this._formulaHost);
 
     this._viewport = document.createElement("div");
     this._viewport.className = "grid-viewport";
@@ -515,6 +535,7 @@ export class GridEngine {
     this._objectsAnnounce.setAttribute("role", "status");
     this._root.append(this._ribbonHost, this._notice, this._draftNotice, formula, this._viewport, this._objectsSummary, this._objectsAnnounce, this._sheetBar);
     parent.replaceChildren(this._root);
+    this._root.addEventListener("keydown", (event) => this._captureKey(event), { signal, capture: true });
     // Le preferenze si rileggono quando una delle due cambia: tutte le
     // griglie aperte, dal gesto dopo, senza riaprire il foglio.
     this._life.add(onEvent("setting_changed", (event) => {
@@ -525,6 +546,7 @@ export class GridEngine {
       this._cellEpoch += 1;
       this._viewport.setAttribute("aria-label", t("grid.surface"));
       this._nameBox.relabel();
+      this._formulaControls.relabel();
       this._decimal = decimalSeparator(resolvedLanguage());
       this._showNotice();
       this._sheetTabs?.footer.relabel();
@@ -542,7 +564,10 @@ export class GridEngine {
         // Alt+Invio e F4 in sola lettura: come una battuta (`beforeinput`).
         refused: () => this._noticeReadOnly(),
       },
+      completions: this._formulaSources(),
+      hintParent: this._root,
     });
+    this._formulaProfiles.formula = formulaProfile;
     this._formulaEditor = createTextEngine(this._formulaHost, {
       onChange: (change) => this._draftFromEditor("formula", change.text),
       onSelectionChange: () => {},
@@ -795,9 +820,23 @@ export class GridEngine {
     return this._others.length + 1;
   }
 
-  /// Il modo della cella: «Pronto», «Inserisci» o «Modifica».
+  /// Il modo della cella: «Pronto», «Inserisci», «Modifica» o «Punta».
   editMode(): GridEditMode {
+    if (this._editing && this._pointing) return "point";
     return this._editing?.mode ?? "ready";
+  }
+
+  /// La bozza della cella aperta, o `null` a cella chiusa.
+  editingDraft(): string | null {
+    return this._editing?.draft ?? null;
+  }
+
+  /// La Visualizzazione del riquadro: la radice porta `data-mode`, come
+  /// `.xl[data-mode="visualizzazione"]` del simulatore. La sola lettura la
+  /// decide chi monta la griglia (`setReadOnly`), che sa anche quella del file.
+  setViewing(on: boolean): void {
+    if (on) this._root.dataset.mode = "visualizzazione";
+    else delete this._root.dataset.mode;
   }
 
   renderedCellCount(): number {
@@ -831,6 +870,7 @@ export class GridEngine {
     this._formulaEditor.setReadOnly(readOnly || locked);
     this._cellEngine?.setReadOnly(readOnly);
     this._sheetTabs?.footer.setReadOnly(readOnly);
+    this._formulaControls.setReadOnly(readOnly);
     this._root.dataset.readOnly = String(readOnly);
     this._viewport.setAttribute("aria-readonly", String(readOnly));
     if (readOnly) this._finishEditing(false, "input");
@@ -991,8 +1031,15 @@ export class GridEngine {
   /// funzioni: il risultato come testo JSON, o `null` se non arriva. La
   /// cartella, la selezione e la cronologia restano come sono.
   query(id: string, params = "{}"): Promise<string | null> {
-    if (!QUERIES.has(id) || !this._bytes || !this._serves(id)) return Promise.resolve(null);
-    if (READ_WITHOUT_PARAMS.has(id) && params.trim() !== "{}") return Promise.resolve(null);
+    return this._ask(id, params).then((answer) => answer.result);
+  }
+
+  /// Come `query`, con l'errore di chi non risponde: un rifiuto del provider
+  /// non è una lettura che non è arrivata (`error` nullo).
+  _ask(id: string, params: string): Promise<{ readonly result: string | null; readonly error: unknown }> {
+    const nothing = { result: null, error: null };
+    if (!QUERIES.has(id) || !this._bytes || !this._serves(id)) return Promise.resolve(nothing);
+    if (READ_WITHOUT_PARAMS.has(id) && params.trim() !== "{}") return Promise.resolve(nothing);
     const command: GridCommand = { id, params, ...this._commandSelection() };
     const epoch = this._bytesEpoch;
     return new Promise((resolve) => {
@@ -1000,15 +1047,15 @@ export class GridEngine {
         const host = this._options.grid;
         const state = this._bytes;
         if (!host || !state || this._destroyed || epoch !== this._bytesEpoch) {
-          resolve(null);
+          resolve(nothing);
           return;
         }
         try {
           const outcome = await host.gridBytesCommand(state.surface, state.instance, { revision: state.session.revision, command });
           const edit = outcome.commit.edit;
-          resolve(edit.from === edit.to && !edit.inserted ? outcome.result : null);
-        } catch {
-          resolve(null);
+          resolve(edit.from === edit.to && !edit.inserted ? { result: outcome.result, error: null } : nothing);
+        } catch (error) {
+          resolve({ result: null, error });
         }
       });
     });
@@ -1319,3 +1366,5 @@ export interface GridEngine extends PennelloMethods {}
 mixMethods(GridEngine.prototype, pennelloMethods);
 export interface GridEngine extends ZoomMethods {}
 mixMethods(GridEngine.prototype, zoomMethods);
+export interface GridEngine extends FormulaMethods {}
+mixMethods(GridEngine.prototype, formulaMethods);

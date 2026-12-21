@@ -22,17 +22,27 @@
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-bold);
 }
-/* Il campo della casella del nome ha l'aspetto del nome che era: niente
-   cornice né fondo. Scrivendoci diventa carta col testo pieno e l'anello
-   dentro il suo bordo, come il riquadro della griglia: fuori lo taglierebbe
-   la barra. */
+.grid-surface > .grid-formula-bar {
+  border-bottom: 0;
+  box-shadow: 0 1px 0 var(--border);
+}
+/* Il campo della casella del nome, come `.xl-name` del simulatore: senza
+   cornice né fondo; scrivendoci diventa carta con l'anello dentro il bordo. */
 .grid-name-box {
-  padding: 0 var(--space-3);
+  padding: 0 6px;
   border: 0;
-  border-right: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: 7px;
   background: transparent;
-  font-family: var(--font-ui);
+  color: var(--text);
+  font: 500 12.5px/normal var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  transition:
+    box-shadow var(--duration-state) var(--ease),
+    background var(--duration-state) var(--ease);
+}
+.grid-name-box:hover {
+  background: var(--overlay-hover);
 }
 .grid-name-box:focus {
   background: var(--sheet);
@@ -54,10 +64,23 @@
   color: var(--text);
   font-size: var(--text-sm);
 }
-/* La formula sta al centro della sua barra, con un margine dal nome. È una
-   riga sola: evidenziarla come «riga attiva» la tingerebbe sempre tutta. */
+/* Il campo della formula, come `.xl-fxw` del simulatore. È una riga sola:
+   evidenziarla come «riga attiva» la tingerebbe sempre tutta. */
+.grid-surface > .grid-formula-bar > .grid-formula-editor {
+  border-radius: 7px;
+  transition: box-shadow var(--duration-state) var(--ease);
+}
+.grid-surface > .grid-formula-bar > .grid-formula-editor:focus-within {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
 .grid-formula-editor .cm-editor .cm-content {
-  padding: var(--space-4) var(--space-4);
+  padding: 0 8px;
+  color: var(--text);
+  font: 12.5px/24px var(--font-mono);
+  letter-spacing: 0;
+}
+.grid-formula-editor .cm-editor .cm-content .cm-line {
+  padding: 0;
 }
 .grid-formula-editor .cm-editor .cm-content .cm-activeLine {
   background-color: transparent;
@@ -906,9 +929,10 @@
    formula è in grigio, come nel simulatore (`xlsx.css`,
    `.xl[data-mode="visualizzazione"] .xl-fin`). La barra dei fogli dell'app
    non ha il «+» e il pulsante fx che il simulatore lì nasconde. */
-/* Sul suo editor, non solo sul contenitore: `.cm-editor` ha il colore suo
-   (`editors.css`) e non lo eredita. */
+/* Sul suo editor e sul testo, non solo sul contenitore: `.cm-editor` ha il
+   colore suo (`editors.css`) e `.cm-content` quello della barra, qui sopra. */
 .grid-surface[data-read-only="true"] .grid-formula-editor,
-.grid-surface[data-read-only="true"] .grid-formula-editor .cm-editor {
+.grid-surface[data-read-only="true"] .grid-formula-editor .cm-editor,
+.grid-surface[data-read-only="true"] .grid-formula-editor .cm-editor .cm-content {
   color: var(--muted);
 }

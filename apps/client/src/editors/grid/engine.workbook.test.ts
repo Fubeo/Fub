@@ -162,10 +162,14 @@ describe("GridEngine con una cartella di Excel", () => {
     await settle();
     expect(parseGridJournal(engine.getDoc()).entries).toHaveLength(1);
     go(2, 1);
+    grid.hold(true);
     typeInActiveCell(host, viewport, "=B2*2");
-    // La griglia la mostra subito, ma il giornale aspetta il provider.
+    await settle();
+    // Provata, la griglia la mostra subito, ma il giornale aspetta il provider.
     expect(cell(2, 1)?.textContent).toBe("=B2*2");
     expect(parseGridJournal(engine.getDoc()).entries).toHaveLength(1);
+    grid.hold(false);
+    grid.release();
     await settle();
     const journal = parseGridJournal(engine.getDoc());
     expect(journal.entries).toEqual([]);
@@ -295,6 +299,27 @@ describe("GridEngine con una cartella di Excel", () => {
     await settle();
     expect(cell(8, 6)?.textContent).toBe("=B2*2");
     expect(cell(9, 6)?.textContent).toBe("=B2*3");
+    engine.destroy();
+  });
+
+  it("un comando che chiede di aprire la cella la apre col testo, il cursore fra le parentesi", async () => {
+    const grid = workbookHost({
+      result: (command) =>
+        command.id === "formulas.autoSum" ? JSON.stringify({ editCell: { text: "=SUM()" } }) : command.id === "home.bold" ? JSON.stringify({ editCell: {} }) : null,
+    });
+    const { engine, host, go } = await workbookMounted(grid, "");
+    go(4, 4);
+    expect(engine.command("formulas.autoSum")).toBe(true);
+    await settle();
+    const field = host.querySelector<HTMLElement>(".grid-cell-editor");
+    expect(field).not.toBeNull();
+    const editor = findTextEditorOrThrow(field!);
+    expect(editor.state.doc.toString()).toBe("=SUM()");
+    expect(editor.state.selection.main.head).toBe(5);
+    // Mentre si scrive, un comando che chiede la cella non tocca la formula avviata.
+    expect(engine.command("home.bold")).toBe(true);
+    await settle();
+    expect(findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-cell-editor")!).state.doc.toString()).toBe("=SUM()");
     engine.destroy();
   });
 

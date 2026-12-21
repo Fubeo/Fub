@@ -11,6 +11,7 @@ mod cronologia;
 mod display;
 mod effetto;
 mod filtro;
+mod formula_provata;
 mod grid;
 mod linguette;
 mod objects;

@@ -18,11 +18,14 @@ const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments",
 /// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`) e le celle della sua
 /// riga Trova (`vassoio/trova.ts`).
 const TRAY_ANSWER = WORKBOOK === "1" && params.get("foglio") === "vassoio";
+const EVALUATE = "formulas.evaluate";
 const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions", "edit.find"]);
 
 /// Poche funzioni scritte a mano, come le dà `formulas.functions`.
 const FUNCTIONS = [
   { name: "SUM", category: "MathTrig", signature: "SUM(number1, [number2], ...)", description: "Adds its arguments" },
+  { name: "SUMIF", category: "MathTrig", signature: "SUMIF(range, criteria, [sum_range])", description: "Adds the cells specified by a given criteria" },
+  { name: "SUBSTITUTE", category: "Text", signature: "SUBSTITUTE(text, old_text, new_text, [instance_num])", description: "Substitutes new text for old text in a text string" },
   { name: "ROUND", category: "MathTrig", signature: "ROUND(number, num_digits)", description: "Rounds a number to a specified number of digits" },
   { name: "AVERAGE", category: "Statistical", signature: "AVERAGE(number1, [number2], ...)", description: "Returns the average of its arguments" },
   { name: "COUNT", category: "Statistical", signature: "COUNT(value1, [value2], ...)", description: "Counts how many numbers are in the list of arguments" },
@@ -166,6 +169,12 @@ function answer(request: GridCommandRequest): unknown {
       const category = (JSON.parse(request.command.params || "{}") as { category?: string }).category;
       return category ? FUNCTIONS.filter((each) => each.category === category) : FUNCTIONS;
     }
+    case EVALUATE: {
+      const { formula } = JSON.parse(request.command.params) as { formula: string };
+      // Come il motore: un operatore senza il suo termine non si legge.
+      if (/[-+*/^&=]$/.test(formula)) throw { kind: "bad_args", message: "Formula parse error" };
+      return { text: "0" };
+    }
     case "edit.find": {
       const { what = "" } = JSON.parse(request.command.params || "{}") as { what?: string };
       const word = what.toLowerCase();
@@ -203,6 +212,10 @@ export function withSideReads(
 ): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
   return async (surface, instance, request) => {
     if (TRAY_ANSWER && TRAY_READS.has(request.command.id)) return reply(request);
+    // La prova di una formula si serve sempre, come fa il motore: la griglia
+    // la chiede prima di confermare ogni formula, e il finto la rifiuterebbe
+    // come una formula che non si legge.
+    if (request.command.id === EVALUATE) return reply(request);
     // Lo stato del filtro si serve sempre: chiesto all'apertura di ogni
     // cartella, non deve prendere l'esito che la scena tiene per il suo
     // comando.

@@ -670,6 +670,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.mode.filtered": "{state} · {shown} of {total} rows",
 "grid.mode.insert": "Enter",
 "grid.mode.edit": "Edit",
+"grid.mode.point": "Point",
 "grid.mode.hint": "F2 switches between Enter and Edit: in Enter the arrows confirm and move, in Edit they move the cursor.",
 "grid.surface.edit": "Edit",
 "grid.surface.edit.desc": "Write in cells, format, calculate",

@@ -17,7 +17,7 @@ import { enterValues, flashAreas, FLASH_MAX_AREAS } from "./grid-motion";
 import { validateBytesSession } from "./workbook";
 import { rectPieces, ZONES } from "./marks";
 import { samePosition } from "./engine-geometry";
-import { applySourceEdit, emptyEdit, insertedObject, type GridRun } from "./engine-host";
+import { applySourceEdit, cellToOpen, emptyEdit, insertedObject, type GridRun } from "./engine-host";
 import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
@@ -343,6 +343,10 @@ export const commandsMethods = {
     const inserted = last && command.id.startsWith("insert.") ? insertedObject(outcome.result) : null;
     done?.({ ok: true, result: outcome.result });
     if (outcome.dialog) this._options.onDialog?.(outcome.dialog);
+    // La cella che il comando chiede di aprire, se non se ne sta già
+    // scrivendo una: lì la formula avviata resta di chi scrive.
+    const opening = last && !this._editing ? cellToOpen(outcome.result) : null;
+    if (opening && current()) this._openAsked(opening.text);
     if (emptyEdit(outcome.commit.edit)) {
       this._showView(this._sheet().id, false);
       return true;
@@ -351,6 +355,17 @@ export const commandsMethods = {
     if (last && current() && FLASHING.has(command.id)) this._flashSelection(outcome.selection.sheet);
     if (inserted && current() && this._objectByKey(inserted)) this._selectObject(inserted);
     return true;
+  },
+
+  /// Apre la cella attiva come l'ha chiesta un comando: con `text` in
+  /// «Inserisci», e il cursore fra le parentesi di una funzione vuota
+  /// (`=SUM()`); senza, in «Modifica» col suo contenuto, come F2.
+  _openAsked(this: GridEngine, text: string | undefined): void {
+    this._beginEditing("cell", this._active(), text);
+    if (!this._editing) return;
+    const editor = this._cellEditor;
+    if (text?.endsWith("()")) editor.placeCursor(text.length - 1);
+    editor.focus();
   },
 
   /// Accende le celle della selezione che un comando ha lasciato sul foglio

@@ -18,6 +18,7 @@ import { createPartContext, type DxStateValue, type PartContextDeps } from "../c
 import type { DocPos, DocSelection } from "../engine/protocol";
 import { forgetDocSigner } from "./author";
 import { DX_SIDE_PANELS, mount } from "./index";
+import { docSideText } from "./strings";
 
 const INITIAL: DxStateValue = {
   mode: "pagina",
@@ -356,6 +357,101 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     expect(document.activeElement).toBe(layers.ime);
     await tick();
     expect(layers.marks.querySelector('[data-cm-open="9"]')).not.toBeNull();
+  });
+
+  describe("«Registra modifiche» chiede chi firma", () => {
+    const tracked = (fake: { cmds: { command: string; params?: unknown }[] }) =>
+      fake.cmds.filter((c) => c.command === "file.setAuthor" || c.command === "review.trackChanges").map((c) => [c.command, c.params]);
+
+    it("col nome nelle Impostazioni accende subito, firmato, e lo dice", async () => {
+      const { context, fake, settle } = setup();
+      context.bus.emit("track:set", { on: true });
+      await settle();
+      expect(officePopNow()).toBeNull();
+      expect(tracked(fake)).toEqual([
+        ["file.setAuthor", { name: "Carla Rossi" }],
+        ["review.trackChanges", { value: true }],
+      ]);
+      expect(host.notify).toHaveBeenCalledWith(docSideText("trackOn"));
+      context.bus.emit("track:set", { on: false });
+      await settle();
+      expect(tracked(fake).slice(-1)[0]).toEqual(["review.trackChanges", { value: false }]);
+      expect(host.notify).toHaveBeenLastCalledWith(docSideText("trackOff"));
+    });
+
+    it("senza nome lo chiede, lo salva e firma con quello; vuoto non parte", async () => {
+      host.settings.mockResolvedValue([]);
+      const { context, fake, settle, layers } = setup();
+      context.bus.emit("track:set", { on: true });
+      await settle();
+      const pop = officePopNow()!;
+      expect(pop.getAttribute("aria-label")).toBe(docSideText("trackName"));
+      expect(tracked(fake)).toEqual([]);
+      const name = pop.querySelector<HTMLInputElement>('input[data-x="name"]')!;
+      expect(document.activeElement).toBe(name);
+      pop.querySelector<HTMLButtonElement>('[data-x="ok"]')!.click();
+      expect(officePopNow()).toBe(pop);
+      name.value = "  Dario   Neri ";
+      name.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await settle();
+      expect(officePopNow()).toBeNull();
+      expect(host.setSetting).toHaveBeenCalledWith("profile.name", "Dario Neri");
+      expect(tracked(fake)).toEqual([
+        ["file.setAuthor", { name: "Dario Neri" }],
+        ["review.trackChanges", { value: true }],
+      ]);
+      expect(document.activeElement).toBe(layers.ime);
+    });
+
+    it("«Senza nome» registra firmando Anonimo; chiuso con Esc non registra", async () => {
+      host.settings.mockResolvedValue([]);
+      const { context, fake, settle } = setup();
+      context.bus.emit("track:set", { on: true });
+      await settle();
+      officePopNow()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await settle();
+      expect(officePopNow()).toBeNull();
+      expect(tracked(fake)).toEqual([]);
+
+      context.bus.emit("track:set", { on: true });
+      await settle();
+      officePopNow()!.querySelector<HTMLButtonElement>('[data-x="skip"]')!.click();
+      await settle();
+      expect(host.setSetting).not.toHaveBeenCalled();
+      expect(tracked(fake)).toEqual([
+        ["file.setAuthor", { name: docSideText("anonymous") }],
+        ["review.trackChanges", { value: true }],
+      ]);
+    });
+
+    it("col vault che non firma non chiede niente; spegnere non chiede mai", async () => {
+      host.settings.mockResolvedValue([{ spec: { key: "comments.author" }, value: "niente" }]);
+      const { context, fake, settle } = setup();
+      context.bus.emit("track:set", { on: true });
+      await settle();
+      expect(officePopNow()).toBeNull();
+      expect(tracked(fake).slice(-1)[0]).toEqual(["review.trackChanges", { value: true }]);
+    });
+
+    it("l'interruttore del pannello passa dallo stesso giro", async () => {
+      host.settings.mockResolvedValue([]);
+      const { open, settle, tick } = setup();
+      const { el } = open(DX_SIDE_PANELS.revisions);
+      await tick();
+      el.querySelector<HTMLButtonElement>("[data-dx-track]")!.click();
+      await settle();
+      expect(officePopNow()?.querySelector('input[data-x="name"]')).not.toBeNull();
+    });
+
+    it("in sola lettura e in Lettura non si accende", async () => {
+      for (const state of [{ readonly: true }, { mode: "lettura" as const }]) {
+        const { context, fake, settle } = setup(state);
+        context.bus.emit("track:set", { on: true });
+        await settle();
+        expect(officePopNow()).toBeNull();
+        expect(tracked(fake)).toEqual([]);
+      }
+    });
   });
 
   it("in sola lettura «Commento» non apre niente", async () => {
