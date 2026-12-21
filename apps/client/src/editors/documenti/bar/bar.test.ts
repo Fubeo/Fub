@@ -344,6 +344,20 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(t.handle.offers.status().map((s) => s.id)).toEqual(["tracking"]));
   });
 
+  it("Registra non manda il comando da sé: lo chiede al pannello delle revisioni, che chiede chi firma", async () => {
+    const t = setup({ tab: "review" });
+    const asked: boolean[] = [];
+    t.ctx.bus.on("track:set", ({ on }) => asked.push(on));
+    await loaded(t);
+    t.btn("track").click();
+    t.setEngine({ track: true });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("track").getAttribute("aria-pressed")).toBe("true"));
+    t.btn("track").click();
+    expect(asked).toEqual([true, false]);
+    expect(t.sent.filter((each) => each.command === "review.trackChanges")).toEqual([]);
+  });
+
   it("smontato, il vassoio se ne va e non chiede più niente", async () => {
     const t = setup();
     await loaded(t);
