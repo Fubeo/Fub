@@ -2,7 +2,7 @@
 // l'apertura, il documento che non si apre, la copia per i lettori di
 // schermo, ciò che la sessione del pacchetto dice nella banda. La pagina e le parole della banda sono quelle dell'editor di
 // prima (`rich.status.*`). I testi delle parti stanno con le parti
-// (`side/strings.ts`, `forms/strings.ts`).
+// (`side/strings.ts`).
 import { catalog } from "../../i18n/strings";
 
 const IT = {
