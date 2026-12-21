@@ -66,12 +66,13 @@ sul suo cancello.
 
 ## Gli inventari
 
-Gli inventari di K0 sul codice dei motori: che cosa vive dove, con righe
-contate e revisione.
+Gli inventari sul codice dei motori: che cosa vive dove, con righe contate e
+revisione, e le licenze che portano.
 
 | Data | Motore | Pagina |
 |---|---|---|
 | 2026-10-31 | PhotoCraft `b1cfff9` | [Gli strumenti dentro l'interfaccia](2026-10-31-photocraft-strumenti.md) |
+| 2026-12-21 | PdfCraft `ac140f8`, LightCraft `84fad67`, PhotoCraft `45066c4` | [Le licenze dei motori Craft](licenze-motori-craft-2026-11.md) |
 
 ## L'inchiostro in WebAssembly
 
