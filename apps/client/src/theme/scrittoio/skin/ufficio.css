@@ -554,6 +554,10 @@ textarea.of-in {
   gap: 6px;
 }
 
+.of-row > .grow {
+  flex: 1;
+}
+
 .of-btn {
   height: 28px;
   padding: 0 11px;

@@ -24,7 +24,7 @@
 import type { Look } from "../../theme/content-look";
 import type { PackageMeta } from "../../host/contract-documents";
 import type { SurfaceEditorActions } from "../core/editor-actions";
-import { MENU_RULE, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
+import { MENU_RULE, type SurfaceClipboardOp, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
 import type { DocCommandState, DocDrawing, DocFound, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection } from "./engine/protocol";
@@ -43,6 +43,8 @@ export interface DxCommandExtra {
   readonly join?: boolean;
   /** La pagina dell'intestazione o del piè di pagina su cui si agisce; senza, l'ultima (`hf`). */
   readonly page?: number;
+  /** Dopo il comando la selezione del riquadro resta quella di prima: il vassoio cambia l'intestazione senza portarci il cursore. */
+  readonly stay?: boolean;
 }
 
 /** La sessione del motore vista da un riquadro. */
@@ -222,6 +224,8 @@ export interface DxBusEvents {
   readonly "find:open": { readonly replace: boolean };
   /** Il riquadro dello zoom, sotto il pulsante che lo chiede (`views/zoom.ts`). */
   readonly "zoom:open": { readonly anchor: HTMLElement };
+  /** Un gesto degli appunti scelto nel menu del tasto destro (`bar/context-menu.ts`): lo fa `input/clipboard.ts`. */
+  readonly "clipboard:run": { readonly op: SurfaceClipboardOp };
   readonly "ink:replay": undefined;
   readonly "ink:shapes": undefined;
   readonly "ink:auto": undefined;
@@ -237,6 +241,7 @@ export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
   "save-copy",
   "find:open",
   "zoom:open",
+  "clipboard:run",
   "ink:replay",
   "ink:shapes",
   "ink:auto",

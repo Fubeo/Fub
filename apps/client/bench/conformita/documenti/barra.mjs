@@ -1,6 +1,6 @@
 // La mappa dei documenti, area «barra» (T27): ciò che i comandi del vassoio
-// lasciano sulla pagina. I risultati della ricerca (`.dx-hits`) e il
-// riquadro del link. Il vassoio stesso è dell'area «ufficio» (T9). Un pezzo
+// lasciano sulla pagina. I risultati della ricerca (`.dx-hits`), il
+// riquadro del link e il modulo dell'intestazione. Il vassoio stesso è dell'area «ufficio» (T9). Un pezzo
 // di `mappa-documenti.mjs`; scene dell'app `documenti-trova` e
 // `documenti-link` (nascono con T27).
 //
@@ -62,6 +62,18 @@ export const VISTE = {
     },
     app: { scena: "documenti-link" },
   },
+  "barra-intestazione": {
+    stati: LARGHI,
+    prototipo: {
+      prepara: async (page) => {
+        await apri(page);
+        await sezione(page, "layout");
+        await clic(page, `${P} [data-c="head"]`);
+        await page.waitForSelector(".of-pop.of-form .tog");
+      },
+    },
+    app: { scena: "documenti-intestazione" },
+  },
 };
 
 const BARRETTA = [
@@ -75,6 +87,13 @@ export const PEZZI = [
   ...BARRETTA,
   { id: "barra.risultato", vista: "barra-trova", contesto: "documento", prototipo: `${P} .dx-hits > .dx-r:not([data-cur])`, app: `${A} .dx-hits > .dx-r:not([data-cur])`, proprieta: ["border-radius", "background", "mix-blend-mode"] },
   { id: "barra.risultato-corrente", vista: "barra-trova", contesto: "documento", prototipo: `${P} .dx-hits > .dx-r[data-cur]`, app: `${A} .dx-hits > .dx-r[data-cur]`, proprieta: ["background", "box-shadow"] },
+  // Il modulo di «Intestazione» (`dxRunning`): il campo c'è solo col testo
+  // semplice, e la lettera dei due lati non ha la stessa intestazione.
+  { id: "barra.intestazione", vista: "barra-intestazione", prototipo: ".of-pop.of-form", app: ".of-pop.of-form", proprieta: ["width", "padding", "gap", "border-radius", "background", "box-shadow", "font", "color"] },
+  { id: "barra.intestazione-interruttore", vista: "barra-intestazione", prototipo: ".of-pop.of-form > .tog", app: ".of-pop.of-form > .tog", proprieta: ["min-height", "padding", "gap", "border-radius", "font", "color", "display", "align-items", "justify-content"] },
+  { id: "barra.intestazione-levetta", vista: "barra-intestazione", prototipo: ".of-pop.of-form > .tog i", app: ".of-pop.of-form > .tog i", proprieta: ["width", "height", "border-radius", "background"] },
+  { id: "barra.intestazione-nota", vista: "barra-intestazione", prototipo: ".of-pop.of-form .of-note", app: ".of-pop.of-form .of-note", proprieta: ["margin", "padding", "font", "color"] },
+  { id: "barra.intestazione-pulsante", vista: "barra-intestazione", prototipo: '.of-pop.of-form .of-btn[data-x="page"]', app: '.of-pop.of-form .of-btn[data-x="page"]', proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
   ...attende("T27", [
     { id: "barra.link", vista: "barra-link", prototipo: ".of-pop.of-form", app: ".of-pop.of-form", proprieta: ["width", "padding", "gap", "border-radius", "background", "box-shadow", "font", "color"] },
     { id: "barra.link-campo", vista: "barra-link", prototipo: ".of-pop.of-form .of-in", app: ".of-pop.of-form .of-in", proprieta: ["height", "padding", "border-radius", "background", "box-shadow", "font", "color"] },

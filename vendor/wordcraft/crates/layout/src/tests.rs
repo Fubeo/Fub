@@ -31,6 +31,8 @@ mod table_first_line;
 mod textbox;
 mod times_twin_fallback;
 mod vertical;
+mod web_floats;
+mod web_tables;
 
 const WRAP_TEST_FONT: &str = "Source Sans 3";
 
