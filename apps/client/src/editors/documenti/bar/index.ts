@@ -14,7 +14,8 @@ import { docEditorActions, runDocKey, type DocActionDeps } from "./commands";
 import { mountTextMenu } from "./context-menu";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
-import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry } from "./spec";
+import type { Band } from "./running-form";
+import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry, type SendExtra } from "./spec";
 import type { StyleSave } from "./style-form";
 import { barText } from "./strings";
 
@@ -43,8 +44,8 @@ export function mount(ctx: DxPartContext): Disposer {
   };
   const back = (): void => ctx.layers.ime.focus({ preventScroll: true });
 
-  const send = (command: string, params?: Params): void => {
-    void ctx.doc.cmd(command, params).then(
+  const send = (command: string, params?: Params, extra?: SendExtra): void => {
+    void ctx.doc.cmd(command, params, extra).then(
       () => source.refresh(),
       (error: unknown) => {
         if (!alive()) return;
@@ -60,6 +61,14 @@ export function mount(ctx: DxPartContext): Disposer {
     });
   };
   const comment = (): void => ctx.bus.emit("comment:new");
+  /** Come il doppio clic sul margine (`states/header-footer.ts`), sulla pagina del cursore. */
+  const editBand = async (which: Band): Promise<void> => {
+    if (!editable() || ctx.state.get().mode !== "pagina") return;
+    const page = (await ctx.doc.caret()).caret?.page ?? 0;
+    if (!alive()) return;
+    await ctx.doc.cmd(which === "head" ? "insert.editHeader" : "insert.editFooter", { page }, { page });
+    if (alive()) ctx.state.set({ hf: true });
+  };
 
   // Il modulo di uno stile: un passo solo di Annulla anche per «nuovo»
   // (`styles.create` lo crea e lo dà al testo scelto, `styles.modify` gli
@@ -117,6 +126,17 @@ export function mount(ctx: DxPartContext): Disposer {
     track: (on, from) => ctx.bus.emit("track:set", { on, from }),
     comment,
     find: () => ctx.bus.emit("find:open", { replace: false }),
+    paged: () => ctx.state.get().mode === "pagina",
+    editBand(which) {
+      editBand(which).then(
+        () => source.refresh(),
+        (error: unknown) => {
+          if (!alive()) return;
+          console.warn("documenti: l'intestazione non si apre dal vassoio", error);
+          notify(barText("failed"), "guasto");
+        },
+      );
+    },
     zoom: (anchor) => ctx.bus.emit("zoom:open", { anchor }),
     back,
     alive,

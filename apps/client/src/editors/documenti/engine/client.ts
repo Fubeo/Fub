@@ -81,6 +81,8 @@ export interface DocCommandExtra {
   readonly join?: boolean;
   /** La pagina su cui il riquadro scrive nell'intestazione o nel piè di pagina. */
   readonly page?: number;
+  /** Dopo il comando la selezione torna quella di prima. */
+  readonly stay?: boolean;
 }
 
 /** Gli oggetti chiesti, e la revisione del documento in cui stanno così. */
