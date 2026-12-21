@@ -125,10 +125,10 @@ partenza. F2 e il doppio clic aprono in «Modifica» (le frecce muovono il
 cursore); F2 alterna i modi, che il menu ⋯ del riquadro dice («Pronto»,
 «Inserisci», «Modifica»). Alt+Invio va a capo, Ctrl+Invio scrive in tutta la
 selezione, Esc annulla; un clic altrove o il fuoco che esce conferma, e verso
-la barra della formula la bozza passa col fuoco. Sulla selezione Invio e Tab
-spostano la cella attiva senza aprirla, dentro l'intervallo. Dove andare sta
-in `apps/client/src/tabella/navigation.ts`, il riempimento in
-`tabella/selection.ts` (`fillRange`): regole di ogni tabella ([ADR 0225](../decisions/0225-tabella-un-componente-per-tutte-le-tabelle.md)).
+la barra della formula la bozza passa col fuoco: tutte e due la mostrano mentre
+si scrive. Sulla selezione Invio e Tab spostano la cella attiva senza aprirla,
+dentro l'intervallo. Dove andare sta in `apps/client/src/tabella/navigation.ts`,
+il riempimento in `tabella/selection.ts` (`fillRange`): regole di ogni tabella ([ADR 0225](../decisions/0225-tabella-un-componente-per-tutte-le-tabelle.md)).
 Ciò che si conferma si vede prima della risposta (`writtenValue`): un numero
 semplice va a destra, una formula resta scritta e tenue (`.pending`) finché
 il valore compare in `DURATION.state`; vince la risposta, un no torna com'era.

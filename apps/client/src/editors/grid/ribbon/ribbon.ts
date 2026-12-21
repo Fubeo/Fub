@@ -130,6 +130,9 @@ export interface GridRibbon {
   /// Apre la riga Trova sopra la griglia, con `replace` anche la
   /// sostituzione. Il nastro non ce l'ha: per lui c'è la finestra.
   find?(replace: boolean): void;
+  /// Apre l'elenco delle funzioni sotto `anchor`, e dice se l'ha aperto: la
+  /// voce scelta si scrive nella cella aperta. Il nastro ha la finestra.
+  functions?(anchor: HTMLElement): boolean;
   destroy(): void;
 }
 

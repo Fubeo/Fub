@@ -21,7 +21,9 @@ export const selectionMethods = {
     if (!this._workbook) return;
     const bytes = this._workbookCell(this._active())?.bytes;
     this._formulaEditor.setReadOnly(this._readOnly || Boolean(bytes?.lock));
-    this._formulaEditor.setDoc(localInput(bytes?.input ?? "", this._decimal));
+    // Con una cella aperta la barra ne ripete la bozza.
+    const draft = this._editing?.owner === "cell" ? this._editing.draft : null;
+    this._formulaEditor.setDoc(draft ?? localInput(bytes?.input ?? "", this._decimal));
   },
 
   /// La selezione da disegnare e da dare ai comandi: con le unioni intere.

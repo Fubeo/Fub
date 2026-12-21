@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
-import { completionStatus, currentCompletions, startCompletion } from "@codemirror/autocomplete";
+import { CompletionContext, completionStatus, currentCompletions, startCompletion } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
-import { EditorSelection } from "@codemirror/state";
+import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { createTextEngine, type TextEngine } from "../engine";
 import {
   createFormulaProfile,
   cycleReference,
+  formulaCompletionSource,
   formulaReferences,
   operandSlot,
   referenceAt,
@@ -249,12 +250,13 @@ describe("FormulaProfile", () => {
       await openPopup(editor);
       vi.advanceTimersByTime(76);
       keydown(editor, "Enter");
-      expect(engine.getDoc()).toBe("=SUM");
+      expect(engine.getDoc()).toBe("=SUM()");
+      expect(editor.state.selection.main.head).toBe("=SUM(".length);
       expect(commit).not.toHaveBeenCalled();
       expect(completionStatus(editor.state)).toBeNull();
       expect(editor.dom.querySelector(".cm-tooltip-autocomplete")).toBeNull();
       keydown(editor, "Enter");
-      expect(commit).toHaveBeenCalledWith("=SUM", "down");
+      expect(commit).toHaveBeenCalledWith("=SUM()", "down");
     } finally {
       engine.destroy();
       vi.useRealTimers();
@@ -301,6 +303,9 @@ describe("FormulaProfile", () => {
     keydown(editor, "Escape");
     expect(completionStatus(editor.state)).toBeNull();
     expect(editor.dom.querySelector(".cm-tooltip-autocomplete")).toBeNull();
+    // Il primo Esc è del popup: la cella resta aperta, e il secondo annulla.
+    expect(cancel).not.toHaveBeenCalled();
+    keydown(editor, "Escape");
     expect(cancel).toHaveBeenCalledWith("=SU");
     engine.destroy();
   });
@@ -346,7 +351,7 @@ describe("FormulaProfile", () => {
 
       vi.advanceTimersByTime(76);
       keydown(editor, "Tab");
-      expect(engine.getDoc()).toBe("=SUM");
+      expect(engine.getDoc()).toBe("=SUM()");
       expect(engine.getDoc()).not.toContain("\t");
       expect(completionStatus(editor.state)).toBeNull();
       expect(editor.dom.querySelector(".cm-tooltip-autocomplete")).toBeNull();
@@ -524,5 +529,135 @@ describe("le formule col puntatore", () => {
     keydown(editor, "ArrowRight", { shiftKey: true });
     expect(pointed).toEqual(["down", "right+"]);
     engine.destroy();
+  });
+
+  const SPECS = [
+    { label: "IF", signature: "IF(test, then, else)", detail: "Sceglie fra due valori" },
+    { label: "SUM", signature: "SUM(a, b, ...)", detail: "Somma i numeri" },
+  ];
+
+  /// Scrive come da tastiera, alla fine del testo.
+  function type(view: EditorView, text: string): void {
+    const at = view.state.doc.length;
+    view.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length }, userEvent: "input.type" });
+  }
+
+  it("propone al più sette nomi che cominciano come si è scritto, col già scritto in grassetto e la descrizione", async () => {
+    const functions = ["SUM", "SUMIF", "SUMIFS", "SUMPRODUCT", "SUMSQ", "SUMX2MY2", "SUMX2PY2", "SUMXMY2", "AVERAGE"]
+      .map((label) => ({ label, detail: `che cosa fa ${label}` }));
+    const { engine, view } = mounted(createFormulaProfile({ completions: { functions } }));
+    const editor = view();
+    editor.focus();
+    type(editor, "=1+su");
+    await openPopup(editor);
+    expect(currentCompletions(editor.state).map((item) => item.label)).toEqual(
+      ["SUM", "SUMIF", "SUMIFS", "SUMPRODUCT", "SUMSQ", "SUMX2MY2", "SUMX2PY2"],
+    );
+    const popup = editor.dom.querySelector(".xl-hint.xl-ac")!;
+    const entry = popup.querySelectorAll(".xl-aco")[1]!;
+    expect(entry.querySelector("code")!.innerHTML).toBe("<b>SU</b>MIF");
+    expect(entry.querySelector("small")!.textContent).toBe("che cosa fa SUMIF");
+    // Una lettera in più restringe senza perdere l'elenco aperto.
+    type(editor, "mi");
+    expect(completionStatus(editor.state)).toBe("active");
+    expect(currentCompletions(editor.state).map((item) => item.label)).toEqual(["SUMIF", "SUMIFS"]);
+    engine.destroy();
+  });
+
+  it("non propone niente in una stringa, fuori da una formula, davanti a una parentesi o per un nome già intero", async () => {
+    const source = formulaCompletionSource({ functions: ["SUM"], sheets: ["Conti", "Budget 2026"] });
+    const ask = async (text: string, pos = text.length) =>
+      (await source(new CompletionContext(EditorState.create({ doc: text }), pos, false)))?.options.map((item) => item.label) ?? null;
+    expect(await ask("=SU")).toEqual(["SUM"]);
+    expect(await ask("=SUM")).toEqual(["SUM"]);
+    expect(await ask('="SU')).toBeNull();
+    expect(await ask("SU")).toBeNull();
+    expect(await ask("=SU(A1)", 3)).toBeNull();
+    expect(await ask("=Conti")).toBeNull();
+    expect(await ask("=A1:B2;bud")).toEqual(["Budget 2026"]);
+  });
+
+  it("un foglio scelto si scrive col suo nome fra apici e il punto esclamativo", async () => {
+    vi.useFakeTimers();
+    const { engine, view } = mounted(createFormulaProfile({ completions: { sheets: ["L'anno 2026"] } }));
+    const editor = view();
+    try {
+      editor.focus();
+      type(editor, "=L");
+      await openPopup(editor);
+      vi.advanceTimersByTime(76);
+      keydown(editor, "Enter");
+      expect(engine.getDoc()).toBe("='L''anno 2026'!");
+    } finally {
+      engine.destroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it("mostra la firma della funzione in cui si scrive, con l'argomento in grassetto, solo col fuoco", async () => {
+    const functions = vi.fn(async () => SPECS);
+    const { engine, view } = mounted(createFormulaProfile({ completions: { functions } }));
+    const editor = view();
+    const shown = () => editor.dom.querySelector(".xl-hint .xl-sig");
+    engine.setDoc("=IF(");
+    editor.dispatch({ selection: { anchor: 4 } });
+    await Promise.resolve();
+    expect(shown()).toBeNull();
+    expect(functions).not.toHaveBeenCalled();
+
+    editor.focus();
+    await vi.waitFor(() => expect(shown()).not.toBeNull());
+    expect(shown()!.querySelector("code")!.innerHTML).toBe("IF(<b>test</b>, then, else)");
+    expect(shown()!.querySelector("small")!.textContent).toBe("Sceglie fra due valori");
+    type(editor, "A1;");
+    expect(shown()!.querySelector("b")!.textContent).toBe("then");
+    // Dentro un'altra funzione parla di quella; i puntini ripetono l'ultimo.
+    type(editor, "SUM(1;2;3;4");
+    expect(shown()!.querySelector("code")!.innerHTML).toBe("SUM(a, <b>b</b>, ...)");
+    type(editor, ")");
+    expect(shown()!.querySelector("b")!.textContent).toBe("then");
+    type(editor, ")");
+    expect(shown()).toBeNull();
+    engine.destroy();
+  });
+
+  it("senza elenco delle funzioni non lo richiede a ogni tasto", async () => {
+    const functions = vi.fn(async () => []);
+    const { engine, view } = mounted(createFormulaProfile({ completions: { functions } }));
+    const editor = view();
+    editor.focus();
+    type(editor, "=SUM(");
+    await vi.waitFor(() => expect(functions).toHaveBeenCalledTimes(1));
+    for (const key of "1;2;3") type(editor, key);
+    await Promise.resolve();
+    expect(functions).toHaveBeenCalledTimes(1);
+    engine.destroy();
+  });
+
+  it("dice perché la formula non si legge finché il testo non cambia", () => {
+    const profile = createFormulaProfile();
+    const { engine, view } = mounted(profile);
+    const editor = view();
+    engine.setDoc("=1+");
+    profile.showError("La formula non si legge.");
+    const alert = editor.dom.querySelector(".xl-hint .xl-err")!;
+    expect(alert.textContent).toBe("La formula non si legge.");
+    expect(alert.getAttribute("role")).toBe("alert");
+    type(editor, "2");
+    expect(editor.dom.querySelector(".xl-err")).toBeNull();
+    engine.destroy();
+  });
+
+  it("i riquadri vivono dove dice chi ospita il campo", () => {
+    const home = document.createElement("div");
+    document.body.append(home);
+    const profile = createFormulaProfile({ hintParent: home });
+    const { engine, view } = mounted(profile);
+    const editor = view();
+    profile.showError("no");
+    expect(editor.dom.querySelector(".xl-err")).toBeNull();
+    expect(home.querySelector(".xl-err")).not.toBeNull();
+    engine.destroy();
+    expect(home.childElementCount).toBe(0);
   });
 });
