@@ -61,10 +61,32 @@ export function fitZoom(box: FitBox, page: FitPage | null, fit: ZoomFit): number
   return clamp(Number.isFinite(z) ? z : 1, DX_Z.min, DX_Z.max);
 }
 
+/** La pagina più stretta del prototipo in Scrittura (`d.sw`), in punti. */
+const WRITING_MIN_PAGE = 240;
+/** I margini della colonna del prototipo in Scrittura, 36 + 36 punti. */
+const WRITING_SIDES = 72;
+
+/**
+ * La colonna di testo più larga che il riquadro concede in Scrittura, in
+ * punti interi, da `dxLay` e `dxLayout` del prototipo (`d.sw - 72`): la
+ * superficie la manda al motore, che impagina una pagina sola su quella
+ * colonna (la vista Web, `fub-docx-wasm/src/view.rs`), mai più larga del
+ * testo della pagina stampata e non sotto i 160 punti. `null` senza misure.
+ */
+export function writingColumn(box: FitBox, zs: number): number | null {
+  if (!(box.width > 0)) return null;
+  const z = clamp(zs, DX_ZS.min, DX_ZS.max);
+  const side = box.dock !== null && box.dock !== "basso" ? DOCK_PX : 0;
+  const page = Math.max(WRITING_MIN_PAGE, (box.width - SIDE_PX - side) / (z * DX_PX));
+  return Math.round(page - WRITING_SIDES);
+}
+
 /**
  * La scala della carta in Scrittura: lo zoom del testo, ma mai più larga del
- * riquadro. Il motore non reimpagina la colonna sulla finestra (la vista Web
- * del motore non è ancora esposta dal ponte): la carta si stringe con lei.
+ * riquadro. Il motore impagina la colonna sul riquadro (`writingColumn`), così
+ * la carta ci sta già; si stringe solo nel riquadro più stretto della colonna
+ * minima, o accanto a un riquadro sullo stesso documento che mostra le pagine
+ * stampate, quando il motore resta impaginato.
  */
 export function writingZoom(box: FitBox, page: FitPage | null, zs: number): number {
   const z = clamp(zs, DX_ZS.min, DX_ZS.max);

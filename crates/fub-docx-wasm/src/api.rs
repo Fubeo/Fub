@@ -128,6 +128,10 @@ struct CommandRequest {
     /// pagina: la stessa storia sta su molte pagine, il cursore su questa.
     #[serde(default)]
     page: Option<usize>,
+    /// Il cursore resta dov'era: il comando cambia una parte del documento
+    /// (l'intestazione dal vassoio) senza portarci chi scrive.
+    #[serde(default)]
+    stay: bool,
 }
 
 /// La richiesta di [`Docs::state`]: la selezione del riquadro che chiede
@@ -378,7 +382,8 @@ impl Docs {
     /// "rects", "revision"}`; `rects` sono i rettangoli della selezione
     /// (`[[pagina, x, y, w, h], …]` in punti). Se restano scelti altri oggetti c'è anche `"also"`, le loro
     /// posizioni. Un comando che non riesce lascia il documento com'era.
-    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]).
+    /// `review.comments` porta in più dove sta ogni commento e il testo che copre ([`crate::comments`]);
+    /// `view.webLayout` prende la larghezza della colonna ([`crate::view`]).
     pub fn command(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CommandRequest = request(request_bytes)?;
         if !commands::allowed(&req.id) {
@@ -407,7 +412,16 @@ impl Docs {
         };
         let before = doc.session.layout();
         let depth = doc.session.undo_depth();
-        let mut result = doc.session.run(&req.id, &params)?;
+        let kept = req.stay.then(|| doc.session.sel.clone());
+        // La vista Web porta la larghezza della colonna (`crate::view`).
+        let mut result = if req.id == "view.webLayout" {
+            crate::view::web_layout(&mut doc.session, &params)?
+        } else {
+            doc.session.run(&req.id, &params)?
+        };
+        if let Some(sel) = kept {
+            doc.select(&sel);
+        }
         if req.id == "review.comments" {
             let layout = doc.session.layout();
             crate::comments::place(&doc.session.doc, &layout, &mut result);
@@ -509,7 +523,8 @@ impl Docs {
         let (_, changes) = doc.changes.insert(
             read.unwrap_or_else(|| (doc.revision, crate::state::changes(&mut doc.session))),
         );
-        let mut state = crate::state::of(&doc.session, &req.ids, changes);
+        let layout = doc.session.layout();
+        let mut state = crate::state::of(&doc.session, &layout, &req.ids, changes);
         state["revision"] = json!(doc.revision.to_string());
         Ok(state.to_string())
     }

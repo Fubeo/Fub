@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentPackageFailure, type ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
 import { RICH_PROFILE } from "../core/component-surfaces";
-import { RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
+import { RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
 import type { DocDrawing } from "./engine/protocol";
 import { createFakeDocWorker, FAKE_PAGE, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";
@@ -168,6 +168,34 @@ describe("la superficie del documento nuovo (T21)", () => {
     one.surface.destroy();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(asked()).toHaveLength(3);
+  });
+
+  it("in Scrittura il motore impagina la colonna sul riquadro, finché nessun riquadro mostra le pagine", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    const h = host();
+    const cmd = vi.spyOn(DocEngine.prototype, "cmd");
+    const asked = () => cmd.mock.calls.flatMap(([, id, params]): (number | string)[] =>
+      id === "view.webLayout" ? [(params as { readonly width: number }).width] : id === "view.printLayout" ? ["pagine"] : []);
+    // 800 px meno i 40 del palco, a 96/72 px per punto, meno i 72 punti dei margini del prototipo.
+    const one = mount({}, undefined, h, "pane:1");
+    one.surface.setMode?.(RICH_WRITING_MODE);
+    await opened(one.root);
+    await vi.waitFor(() => expect(asked()).toEqual([498]));
+    // Un riquadro in Pagina accanto: si torna alle pagine stampate.
+    const two = mount({}, undefined, h, "pane:2");
+    await opened(two.root);
+    await vi.waitFor(() => expect(asked()).toEqual([498, "pagine"]));
+    two.surface.setMode?.(RICH_WRITING_MODE);
+    await vi.waitFor(() => expect(asked()).toEqual([498, "pagine", 498]));
+    two.surface.setMode?.(RICH_PAGE_MODE);
+    await vi.waitFor(() => expect(asked()).toEqual([498, "pagine", 498, "pagine"]));
+    // Chiuso quello in Pagina, la colonna torna; nessun comando cambia il documento.
+    two.surface.destroy();
+    await vi.waitFor(() => expect(asked()).toEqual([498, "pagine", 498, "pagine", 498]));
+    expect(one.surface.history?.("undo")).toBe(false);
+    one.surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(asked()).toHaveLength(5);
   });
 
   it("il documento che non si apre lo dice, senza restare in attesa", async () => {

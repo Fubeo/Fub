@@ -18,6 +18,7 @@ export const UFFICIO: PartAnatomy = {
         "of-right",
         "of-left",
         "of-row",
+        "grow",
         "of-b",
         "of-split",
         "of-arr",
