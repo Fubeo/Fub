@@ -45,17 +45,13 @@ export function gridContextMenu(host: GridMenuHost, at: { x: number; y: number }
           run(op) {
             if (op === "select-all") engine.selectAll();
             else if (op === "paste" || op === "paste-plain") {
-              void readClipboard().then(async (entries) => {
+              const text = readClipboard().then(async (entries) => {
                 const entry = entries.find((one) => one.types.includes("text/plain"));
-                if (entry) engine.pasteText(await (await entry.getType("text/plain")).text());
-              }).catch(() => fail("editor_menu.paste_failed"));
+                return entry ? (await entry.getType("text/plain")).text() : null;
+              });
+              void engine.pasteCells(text).catch(() => fail("editor_menu.paste_failed"));
             } else {
-              void writeClipboardText(engine.selectionTsv()).then(
-                () => {
-                  if (op === "cut") engine.clearCells();
-                },
-                () => fail("editor_menu.copy_failed"),
-              );
+              void engine.copyCells(op === "cut" ? "cut" : "copy").catch(() => fail("editor_menu.copy_failed"));
             }
           },
         }

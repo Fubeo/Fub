@@ -47,6 +47,44 @@ corre all'altro capo (fino a `XFD` o all'ultima riga). Una riga intera fuori
 vista si porta in vista solo in verticale, una colonna solo in orizzontale
 (`_adoptSelection` in `apps/client/src/editors/grid/engine-commands.ts`).
 
+Ctrl+frecce salta al bordo dei dati e Ctrl+Fine va all'ultima riga e colonna
+con dati, anche nelle righe che la griglia non ha ancora letto: lì risponde il
+motore, che ha il foglio intero (`_jump` e `_lastCell` in
+`apps/client/src/editors/grid/engine-selection.ts`). Fra celle già lette la
+griglia salta da sé, senza chiedere.
+
+La risposta di un comando mette la sua selezione solo se nel frattempo non ci si
+è spostati: dopo una freccia, un clic, Trova o un salto che aspetta ancora il
+motore, i valori entrano e la selezione resta di chi si è mosso. Fa eccezione
+una selezione su un altro foglio (Inserisci foglio, un annulla che ci torna),
+che vale sempre (`_moves` in `apps/client/src/editors/grid/engine.ts`).
+
+Ciò che si preme mentre un salto aspetta il motore è della cella dove il salto
+arriva, come in Excel: testo, Canc, F2, Invio, Tab, frecce, copia, taglia,
+incolla e i comandi del vassoio, del menu e della tavolozza si tengono in ordine
+e si rifanno all'arrivo, anche se il motore rifiuta (allora dalla cella dove la
+griglia arriva da sé). Si rifanno uno alla volta, ciascuno quando la griglia è
+pronta: la formula di prima provata, la cella attiva letta, la cartella riaperta
+dopo un salvataggio, la parola composta finita. Fino all'ultimo ciò che si preme
+va in fondo alla coda, e in una cella che la coda ha aperto copia, taglia e
+incolla valgono per il suo testo. Finché la coda gira il fuoco resta al foglio, e
+chi intanto scrive in un altro campo non lo perde. Una formula che non si legge
+resta aperta; ciò che si è premuto dopo si lascia e un avviso lo dice, come
+quando la cartella non si riapre. L'incolla porta gli appunti di quando lo si
+è premuto, e una composizione (accenti, IME) si scrive in un campo fuori vista e
+arriva intera. Un clic, la casella del nome, Trova ed Esc annullano il salto e
+ciò che non si è ancora rifatto. Il cancello è uno, `_afterLeap` in
+`apps/client/src/editors/grid/engine-leap.ts`, e la coda è `_pump`; ogni metodo
+pubblico della griglia dice se aspetta, annulla o non c'entra
+(`engine.leap-gate.test.ts`). Chi salva o chiude aspetta che il testo tenuto sia
+scritto e applicato; se non è entrato (la formula rifiutata, la cartella che non
+si riapre) o se per dieci secondi (`HELD_WAIT`) la coda non fa un passo,
+`commitPending` rifiuta; nell'ultimo caso il testo resta tenuto e si scrive
+quando il foglio risponde. La Visualizzazione entra in coda anche lei
+(`afterHeld`): ciò che si è premuto prima si scrive, ciò che si preme dopo è
+rifiutato. Gli appunti che non rispondono si aspettano altrettanto, poi
+quell'incolla si salta con un avviso e il resto si fa.
+
 La **casella del nome**, a sinistra della formula, mostra la cella attiva e,
 come in Excel, ci si scrive per andare altrove: una cella (`B12`), un
 intervallo (`B2:C5`, `Foglio2!A1:C3`), un nome o una tabella, poi Invio. La
@@ -129,19 +167,21 @@ inseriscono una funzione (Maiusc F3), annullano e confermano senza spostarsi.
 Alla conferma le parentesi aperte si chiudono da sole e il motore prova la
 formula (`formulas.evaluate`): una che non si legge resta aperta con il
 perché, e i tasti battuti intanto vanno alla cella dopo. Un motore che non
-risponde entro un secondo non ferma la scrittura. Elenco e firma usano i nomi
-inglesi del motore.
+risponde entro un secondo non ferma la scrittura.
 
 Le funzioni di una formula si scrivono col nome inglese (`SUM`, `AVERAGE`),
-come stanno nel file e come le elenca «Inserisci funzione», o col nome
-italiano di Excel (`SOMMA`, `MEDIA`, `SE`, `CONTA.SE`, `VERO`); fra gli
-argomenti va bene anche il punto e virgola (`=SE(A1>0;"sì";"no")`). Quando la
-formula entra, i nomi italiani diventano quelli inglesi e il punto e virgola
-diventa la virgola: il file resta quello che Excel e LibreOffice leggono, e la
-barra della formula mostra la forma del file. Un nome definito nella cartella,
-o un nome di `LET`, vince sul nome italiano; il punto e virgola resta tale se
-la formula usa già la virgola fra gli argomenti. La tabella dei nomi italiani
-è `crates/fub-format-xlsx/src/nomi_italiani.rs`. I numeri si scrivono col
+come stanno nel file, o col nome italiano di Excel (`SOMMA`, `MEDIA`, `SE`,
+`CONTA.SE`, `VERO`). Con l'interfaccia in italiano le proposte mentre si
+scrive, la firma, «Inserisci funzione» e l'elenco del vassoio dicono il nome
+italiano, dove c'è (`functionLabel` in `editors/grid/funzioni.ts`); le
+proposte e la ricerca trovano anche quello inglese. Fra gli argomenti va bene
+anche il punto e virgola (`=SE(A1>0;"sì";"no")`). Quando la formula entra, i
+nomi italiani diventano quelli inglesi e il punto e virgola diventa la
+virgola: il file resta quello che Excel e LibreOffice leggono, e la barra
+della formula mostra la forma del file. Un nome definito nella cartella, o un
+nome di `LET`, vince sul nome italiano; il punto e virgola resta tale se la
+formula usa già la virgola fra gli argomenti. La tabella dei nomi italiani è
+`crates/fub-format-xlsx/src/nomi_italiani.rs`. I numeri si scrivono col
 separatore decimale della lingua.
 
 Un nome che non è una funzione (`=MEDIAA(B2:B9)`) entra com'è scritto, e la
@@ -191,7 +231,8 @@ codice è in `apps/client/src/editors/grid/engine-filtro.ts`, `filtro.ts` e
 
 Sotto la griglia, come nel simulatore, il piede porta una linguetta per ogni
 foglio mostrato (anche quando ce n'è uno solo; i fogli nascosti no), il «+»
-per un foglio nuovo e le somme della selezione.
+per un foglio nuovo («Foglio2», il primo nome libero nella lingua
+dell'interfaccia) e le somme della selezione.
 
 - **Linguette.** Un clic sceglie il foglio e rende il fuoco alla griglia;
   l'ombra della linguetta scelta scivola con la molla `snap`, e la linguetta

@@ -119,7 +119,7 @@ describe("rinomina", () => {
 });
 
 describe("nuova cartella", () => {
-  it("nasce dal kernel dentro una cartella o nella radice, e un nome occupato non lascia il campo", async () => {
+  it("nasce dal kernel dentro una cartella o nella radice, e un nome occupato lascia il campo col nome scritto", async () => {
     const host = await start(VAULT);
     const folderRow = (path: string) =>
       document.querySelector<HTMLElement>(`#file-list li[data-path="${path}"] > .tree-row`);
@@ -144,11 +144,22 @@ describe("nuova cartella", () => {
 
     await contextMenu(document.querySelector<HTMLElement>("#files-title")!, "Nuovo", "Cartella");
     await typeFolder("note");
-    await waitFor("il rifiuto chiude il campo", () => !document.querySelector("input.new-folder"));
+    const refused = document.querySelector<HTMLInputElement>("#file-list input.new-folder")!;
+    await waitFor("la frase del rifiuto sotto il campo", () => !!document.querySelector(".tree-rename-problem"));
+    expect(refused.value).toBe("note");
+    expect(refused.disabled).toBe(false);
+    expect(document.activeElement).toBe(refused);
+    expect(refused.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(refused.getAttribute("aria-describedby")!)?.textContent).toContain("note");
     expect(withoutTypeReads(host.atGate("invokeCommand"))).toHaveLength(3);
     expect(document.querySelectorAll('#file-list li[data-path="note"]')).toHaveLength(1);
-    // Il rifiuto chiude il campo, ma il fuoco resta nell'albero.
-    expect(document.activeElement?.closest('#file-list li[role="treeitem"]')).not.toBeNull();
+    // Riprendere a scrivere toglie la frase, e il nome corretto passa.
+    refused.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    expect(document.querySelector(".tree-rename-problem")).toBeNull();
+    expect(refused.hasAttribute("aria-invalid")).toBe(false);
+    await typeFolder("note nuove");
+    await waitFor("la cartella col nome corretto", () => !!folderRow("note nuove"));
+    expect(document.querySelector("input.new-folder")).toBeNull();
   });
 
   // UX-203: Esc sul nome della cartella nuova toglieva il campo e lasciava il

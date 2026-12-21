@@ -202,7 +202,7 @@ describe("la rinomina dal titolo", () => {
 
   it("una cartella che esiste già lascia la frase del kernel", async () => {
     world.folderFails = "esiste già";
-    expect(await renamePage("Roma/_index.md", "Napoli")).toContain("explorer.folder_move_failed");
+    expect(await renamePage("Roma/_index.md", "Napoli")).toContain("explorer.folder_rename_failed");
   });
 });
 

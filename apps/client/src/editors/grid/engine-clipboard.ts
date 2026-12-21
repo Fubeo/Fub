@@ -11,6 +11,7 @@ import { fileInput } from "./workbook";
 import { tableRange } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
 import { PASTE_FROM, Copied, Waiting, PastePreview } from "./engine-parts";
+import type { ClipboardGesture } from "./engine-leap";
 import type { GridEngine } from "./engine";
 
 export const clipboardMethods = {
@@ -18,7 +19,7 @@ export const clipboardMethods = {
   /// vede, come i fogli di calcolo; toglie le formiche di un taglio. Attorno
   /// a ciò che si è copiato restano un tratteggio largo e, una volta, un
   /// battito (griglia T6), finché non si incolla, si scrive o si preme Esc.
-  _copy(this: GridEngine, event: ClipboardEvent): void {
+  _copy(this: GridEngine, event: ClipboardGesture): void {
     if (!this._takeCopy(event)) return;
     const range = this._selectedRange();
     const style = this._copyMarkStyle;
@@ -33,7 +34,7 @@ export const clipboardMethods = {
 
   /// Mette negli appunti la selezione e la ricorda (`_copied`). Falso se non
   /// si copia niente.
-  _takeCopy(this: GridEngine, event: ClipboardEvent): boolean {
+  _takeCopy(this: GridEngine, event: ClipboardGesture): boolean {
     if (!event.clipboardData) return false;
     event.preventDefault();
     // Come in Excel: più intervalli non si copiano insieme.
@@ -45,12 +46,13 @@ export const clipboardMethods = {
     event.clipboardData.setData("text/plain", text);
     event.clipboardData.setData("text/html", html);
     this._copied = { sheet: this._sheet().id, range: this._selectedRange(), text, move: false };
+    this._options.onCopy?.(event.clipboardData, text);
     return true;
   },
 
   /// Taglia non svuota subito: segna l'intervallo con un tratteggio fitto, e
   /// l'incolla che segue lo sposta. Esc toglie il segno.
-  _cut(this: GridEngine, event: ClipboardEvent): void {
+  _cut(this: GridEngine, event: ClipboardGesture): void {
     if (this._readOnly) this._noticeReadOnly();
     if (this._readOnly || !event.clipboardData) return;
     if (!this._takeCopy(event)) return;
@@ -60,7 +62,7 @@ export const clipboardMethods = {
     this._render();
   },
 
-  _paste(this: GridEngine, event: ClipboardEvent): void {
+  _paste(this: GridEngine, event: ClipboardGesture): void {
     if (this._readOnly) this._noticeReadOnly();
     if (this._readOnly || !event.clipboardData) return;
     event.preventDefault();
@@ -181,6 +183,7 @@ export const clipboardMethods = {
   },
 
   _pasteTsv(this: GridEngine, text: string): void {
+    this._forgetLeapNotice();
     this._pasteRows(clipboardRows(text, ""));
   },
 

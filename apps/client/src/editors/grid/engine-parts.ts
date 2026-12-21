@@ -1,6 +1,7 @@
 // Il motore della griglia: le costanti, i tipi interni e gli aiuti liberi.
 // Tolti da `engine.ts`, che riesporta quelli pubblici.
 import type {
+  GridCommand,
   GridBytesCell,
   GridBytesWindow,
   GridCellStyle as GridBytesStyle,
@@ -81,6 +82,32 @@ export const PASTE_FROM = "fub.pasteFrom";
 /// Gli ordinamenti rapidi: da una cella sola ordinano la sua zona.
 export const SORTS: ReadonlySet<string> = new Set(["data.sortAscending", "data.sortDescending"]);
 
+/// Annulla o ripeti tenuto per la sessione che si apre (`_holdHistory`), col
+/// valore di `_moves` di quando è stato dato.
+export interface HeldStep {
+  readonly command: GridCommand;
+  readonly moves: number;
+}
+
+/// Il salto del motore al bordo dei dati, e la sua ultima cella con dati.
+export const JUMP = "selection.move";
+export const LAST_CELL = "edit.goToSpecial";
+
+/// Dove un salto del motore porta (`{"selection":"A1:A9","active":"A1"}`): la
+/// cella attiva e l'ultimo intervallo della selezione. `null` se non si legge.
+export function landingOf(read: string | null): { readonly active: GridPosition; readonly range: GridRange } | null {
+  if (!read) return null;
+  try {
+    const answer = JSON.parse(read) as { selection?: unknown; active?: unknown };
+    if (typeof answer.selection !== "string" || typeof answer.active !== "string") return null;
+    const active = parseRangeA1(answer.active);
+    const range = parseRangeA1(answer.selection.split(",").pop() ?? "");
+    return active && range ? { active: { row: active.rowStart, column: active.columnStart }, range } : null;
+  } catch {
+    return null;
+  }
+}
+
 /// L'intervallo che `selection.currentRegion` rende (`{"selection":"A1:B3"}`),
 /// se è uno solo.
 export function regionOf(read: string | null): string | null {
@@ -145,6 +172,10 @@ export const QUERIES: ReadonlySet<string> = new Set([
   // L'area di dati della cella attiva: sposta la selezione della facciata e
   // basta, che il comando dopo rimette; «Crea tabella» la propone.
   "selection.currentRegion",
+  // Dove finiscono i dati, anche oltre le celle lette (Ctrl+frecce e
+  // Ctrl+Fine): come sopra, muovono soltanto la selezione della facciata.
+  JUMP,
+  LAST_CELL,
   // I riquadri della barra destra: la cella o l'intervallo scelto, i
   // commenti e i conti della cartella. Non muovono niente. Il piede legge
   // le somme da `fub.cellSide` e i colori delle linguette da `fub.sheetTabs`.

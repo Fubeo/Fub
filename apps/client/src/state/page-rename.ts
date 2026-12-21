@@ -137,7 +137,7 @@ export async function renamePage(doc: string, name: string): Promise<string | Re
     try {
       await renameFolder(target.from, target.to);
     } catch (error) {
-      return t("explorer.folder_move_failed", { folder: target.from, to: target.to, reason: errorText(error) });
+      return t("explorer.folder_rename_failed", { folder: target.from, to: target.to, reason: errorText(error) });
     }
     return null;
   }

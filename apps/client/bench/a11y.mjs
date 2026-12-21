@@ -964,10 +964,39 @@ async function inspectKeyboard(page) {
         actual.probe === previousProbe &&
         actual.descendant !== previousDescendant
       ) {
+        // L'ultima cella la sa il motore, e la griglia lo aspetta: le risposte
+        // che la scena tiene ferme per la foto si lasciano andare qui, e il
+        // Tab parte quando la cella attiva si è spostata e resta la stessa per
+        // due fotogrammi di fila. Se non si sposta (è già l'ultima, o Ctrl+End
+        // non risponde) si preme lo stesso: dall'ultima cella esce, da ogni
+        // altra resta il rilievo.
         await page.keyboard.press("Control+End");
+        await page.evaluate(() => {
+          window.__a11yLastCell = null;
+          window.bench?.releaseAll?.();
+        });
+        await page.waitForFunction((before) => {
+          const id = document.activeElement?.getAttribute("aria-activedescendant");
+          const cell = id ? document.getElementById(id) : null;
+          const now = cell && `${id}:${cell.getAttribute("aria-rowindex")}:${cell.getAttribute("aria-colindex")}`;
+          const still = now !== null && now !== before && now === window.__a11yLastCell;
+          window.__a11yLastCell = now;
+          return still;
+        }, actual.descendant, { timeout: 5_000 }).catch((error) => {
+          if (error?.name !== "TimeoutError") throw error;
+          console.log("  nota: Ctrl+End non ha spostato la cella attiva");
+        });
+        // Le risposte arrivate possono accendere o spegnere controlli: i numeri
+        // si rifanno, e l'uscita attesa è la fermata che ora segue il foglio.
+        candidates = await refreshProbes();
+        const sheet = await readActual();
+        if (sheet?.composite && sheet.probe !== null) expected = candidates[Number(sheet.probe) + 1] ?? expected;
         await page.keyboard.press("Tab");
-        await refreshProbes();
         actual = await readActual();
+        if (actual?.probe === null) {
+          await refreshProbes();
+          actual = await readActual();
+        }
       }
       if ((actual?.application || actual?.textExit) && actual.probe !== expected.probe && actual.probe === previousProbe) {
         // Il Tab trattenuto può cambiare la scena: sul foglio del disegno

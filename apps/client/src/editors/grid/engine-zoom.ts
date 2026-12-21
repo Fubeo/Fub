@@ -94,7 +94,7 @@ export const zoomMethods = {
   /// con lo zoom, e un filo d'aria attorno: la regola di `xlZoomSel`. Il
   /// motore calcola da lì la percentuale, e la molla arriva alla stessa.
   zoomSelection(this: GridEngine): void {
-    if (!this._workbook) return;
+    if (!this._workbook || this._afterLeap(() => this.zoomSelection())) return;
     const range = this._selectedRange();
     const zoom = this._frame.zoom;
     const width = (this._columns.offsets[range.columnEnd + 1] - this._columns.offsets[range.columnStart]) / zoom;

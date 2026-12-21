@@ -137,6 +137,8 @@ export const sessionMethods = {
       this._undo = [];
       this._redo = [];
       this._heldHistory = [];
+      this._dropLeap();
+      this._leapNotice = null;
     }
     // Una sessione nuova del provider non ha la history di quella di prima:
     // i passi si annullano con le loro patch (un salvataggio ha messo il
@@ -148,7 +150,11 @@ export const sessionMethods = {
     this._carried = reset ? [] : [...this._carried, ...this._unpublished];
     this._carriedTicket = this._bytesTickets;
     this._unpublished = [];
-    this._enqueueProtocol(() => this._openBytes(journal, reset, epoch, shown));
+    // Finita comunque sia finita: chi aspetta la cartella aspetta la coda del
+    // provider finché `_bytesOpening` è vero, e non deve girare a vuoto.
+    this._enqueueProtocol(() => this._openBytes(journal, reset, epoch, shown).finally(() => {
+      if (epoch === this._bytesEpoch) this._bytesOpening = false;
+    }));
   },
 
   async _openBytes(this: GridEngine, journal: string, reset: boolean, epoch: number, shown: readonly ShownWindow[] | null): Promise<void> {
@@ -220,9 +226,9 @@ export const sessionMethods = {
       // scrittura riapre di nuovo la cartella, aspettano quella sessione.
       const held = this._heldHistory;
       this._heldHistory = [];
-      for (const [index, command] of held.entries()) {
+      for (const [index, step] of held.entries()) {
         if (!(await this._awaitWriting()) && !this._destroyed && epoch === this._bytesEpoch) {
-          await this._giveNow(command, true, epoch, this._editEpoch, this._carriedTicket);
+          await this._giveNow(step.command, true, epoch, this._editEpoch, this._carriedTicket, step.moves);
           continue;
         }
         if (!this._destroyed) this._holdHistory(held.slice(index));
@@ -241,7 +247,6 @@ export const sessionMethods = {
         : t("grid.workbook.open_failed", { error: errorText(error) }));
     } finally {
       if (opened && host) void host.closeGridBytes(opened.surface, opened.instance).catch(() => {});
-      if (epoch === this._bytesEpoch) this._bytesOpening = false;
     }
   },
 
