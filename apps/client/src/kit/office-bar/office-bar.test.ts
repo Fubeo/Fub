@@ -275,6 +275,52 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     }
   });
 
+  it("arrivati i caratteri le etichette cambiano misura: «Altri comandi» si rifà i conti", async () => {
+    let fontsReady!: () => void;
+    const ready = new Promise<void>((done) => (fontsReady = done));
+    const fonts = Object.getOwnPropertyDescriptor(document, "fonts");
+    Object.defineProperty(document, "fonts", { configurable: true, value: { ready } });
+    let each = 20;
+    const more = (): HTMLElement => document.querySelector<HTMLElement>(".of-more")!;
+    const shown = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(".of-sec > [data-pri]")].filter((n) => !n.hidden);
+    const zone = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => (more()?.hidden === false ? 70 : 100));
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => shown().length * each);
+    const life = openLifetime();
+    try {
+      const bar = createOfficeBar<Record<string, never>>({
+        label: "Barra",
+        state: () => ({}),
+        lifetime: life,
+        sections: [
+          {
+            id: "a",
+            name: "A",
+            icon: "file-text",
+            items: ["uno", "due", "tre", "quattro"].map((id, i) => ({ id, name: id, icon: "file-text", pri: 9 - i, run: () => {} })),
+          },
+        ],
+      });
+      document.body.append(bar.el);
+      bar.fit();
+      // Col carattere di ripiego quattro pulsanti da 20 px stanno nella zona da 100.
+      expect(more().hidden).toBe(true);
+      expect(shown()).toHaveLength(4);
+      // Il carattere vero è più largo: 30 px l'uno non ci stanno più.
+      each = 30;
+      fontsReady();
+      await ready;
+      await Promise.resolve();
+      expect(more().hidden).toBe(false);
+      expect(shown().map((n) => n.dataset.c)).toEqual(["uno", "due"]);
+    } finally {
+      zone.mockRestore();
+      width.mockRestore();
+      life.close();
+      if (fonts) Object.defineProperty(document, "fonts", fonts);
+      else delete (document as { fonts?: unknown }).fonts;
+    }
+  });
+
   it("createOfficeFindRow gestisce ricerca, conteggio aria-live, sostituzione e Escape", () => {
     const life = openLifetime();
     const onClose = vi.fn();
