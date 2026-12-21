@@ -18,11 +18,16 @@ const GIRO = [[392, 214], [474, 200], [584, 222], [594, 300], [560, 372], [450, 
 
 const cornice = (page, k) => page.waitForSelector(`.pane.focus .dx-frame[data-k="${k}"]`, { timeout: 10_000 });
 
-/// Il punto della finestra dove sta `at` della pagina numero `pagina`.
+/// Quanto è larga la pagina nella finestra di 1280 punti, per cui sono presi i punti qui sopra.
+const LARGA = 668;
+
+/// Il punto della finestra dove sta `at` della pagina numero `pagina`. In una finestra più larga
+/// lo zoom cresce con la pagina, e il punto con lui.
 async function punto(page, at, pagina = 0) {
   const paper = await page.locator(".pane.focus .dx-paper").nth(pagina).boundingBox();
   if (!paper) throw new Error(`la pagina ${pagina + 1} della lettera non si vede`);
-  return { x: paper.x + at.x, y: paper.y + at.y };
+  const k = paper.width / LARGA;
+  return { x: paper.x + at.x * k, y: paper.y + at.y * k };
 }
 
 /// Porta il puntatore sul punto e aspetta che il riquadro sappia che lì c'è un oggetto: il cursore cambia
