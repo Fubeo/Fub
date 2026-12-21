@@ -82,7 +82,7 @@ const options = { compact: false, readOnly: false } as never;
 describe("releaseSession", () => {
   it("lascia la sessione, ma non quella su cui una scheda scrive", async () => {
     const release = vi.fn(async () => ({ kind: "closed" }) as never);
-    const writer = { session: { id: "a.md" } };
+    const writer = { id: () => "a.md" };
     cardWriting(writer);
     try {
       expect(cardWrites("a.md")).toBe(true);

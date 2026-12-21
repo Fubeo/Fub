@@ -33,9 +33,9 @@ function mockEditors(): void {
     count("canvas");
     return { mountCanvasSurface: (profile: string, context: SurfaceMountContext) => fakeSurface("canvas", profile, context) };
   });
-  vi.doMock("../rich/surface", () => {
+  vi.doMock("./documenti-mount", () => {
     count("rich");
-    return { mountRichSurface: (profile: string, context: SurfaceMountContext) => fakeSurface("rich", profile, context) };
+    return { documentiFactory: async () => ({ mount: (profile: string, context: SurfaceMountContext) => fakeSurface("rich", profile, context) }) };
   });
   vi.doMock("../spatial/lazy", () => {
     count("spatial");

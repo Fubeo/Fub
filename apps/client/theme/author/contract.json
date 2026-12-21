@@ -12419,7 +12419,9 @@
         "rich-para",
         "rich-heading",
         "rich-list",
-        "look-tema"
+        "look-tema",
+        "dx",
+        "dx-scroll"
       ],
       "states": [
         "rest",

@@ -91,9 +91,10 @@ export function lazyCardEditorHub(load: () => Promise<() => CardEditorHub>, deps
   };
 }
 
-/// Una scheda che scrive: basta la sua sessione, che segue le rinomine.
+/// Una scheda che scrive: basta il nome del suo documento adesso, che segue le
+/// rinomine.
 export interface CardWriter {
-  readonly session: { readonly id: string };
+  readonly id: () => string;
 }
 
 /// Le schede che scrivono, di ogni porta della finestra.
@@ -112,7 +113,7 @@ export function cardStopped(writer: CardWriter): void {
 
 /// Se una scheda della lavagna scrive adesso nel documento `path`.
 export function cardWrites(path: string): boolean {
-  for (const writer of writing) if (writer.session.id === path) return true;
+  for (const writer of writing) if (writer.id() === path) return true;
   return false;
 }
 

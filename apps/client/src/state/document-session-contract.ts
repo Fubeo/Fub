@@ -223,6 +223,12 @@ export interface PackageCompanion {
   resolveConflict(id: string, choice: ConflictChoice): Promise<ConflictResolutionResult> | null;
   rename(from: string, to: string): void;
   removed(id: string): ExternalRemovalResult | null;
+  /** La cancellazione chiesta da qui: ferma scrittura e salvataggi; `false` se il documento non è suo o già si cancella. */
+  beginDeletion(id: string): boolean;
+  cancelDeletion(id: string): void;
+  isDeletionPending(id: string): boolean;
+  /** Cancella con `run`, dietro i salvataggi in volo; dice se era sporco, `null` se il documento non è suo. */
+  delete(id: string, run: (id: string) => Promise<void>): Promise<boolean> | null;
   /** Chiude tutto; i documenti che erano sporchi. */
   closeAll(): string[];
 }

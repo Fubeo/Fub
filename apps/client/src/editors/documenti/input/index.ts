@@ -40,7 +40,7 @@ export function mount(ctx: DxPartContext): Disposer {
       return true;
     }
     if (action.kind === "comment") {
-      if (!editable()) return false;
+      if (!editable() || ctx.compact) return false;
       ctx.bus.emit("comment:new");
       return true;
     }

@@ -342,6 +342,13 @@ export interface DxPartContext {
   readonly bus: DxBus;
   readonly offer: DxOffer;
   readonly shell: DxShell;
+  /**
+   * Nella scheda di una nota: una colonna sola, senza vassoio, fasce,
+   * suggerimenti, pannelli né astuccio. Assente vale falso.
+   */
+  readonly compact?: boolean;
+  /** Esc senza niente da chiudere è di chi ospita il riquadro (la scheda), che ne esce. */
+  readonly escapeLeaves?: boolean;
   /** Lo smontaggio. */
   readonly signal: AbortSignal;
 }
@@ -349,6 +356,8 @@ export interface DxPartContext {
 /** Una parte: monta, e torna come smontarsi. */
 export interface DxPart {
   readonly name: string;
+  /** Solo in un riquadro intero: nella scheda di una nota non si monta. */
+  readonly paneOnly?: boolean;
   mount(ctx: DxPartContext): Disposer;
 }
 
@@ -377,6 +386,8 @@ export interface PartContextDeps {
   readonly layers: DxLayers;
   readonly shell: DxShell;
   readonly initial: DxStateValue;
+  readonly compact?: boolean;
+  readonly escapeLeaves?: boolean;
   /** Un errore di programma detto in sviluppo; in produzione si avvisa e si va avanti. */
   readonly dev?: boolean;
 }
@@ -618,6 +629,8 @@ export function createPartContext(deps: PartContextDeps): PartContextHandle {
       changed,
     },
     shell: deps.shell,
+    ...(deps.compact ? { compact: true } : {}),
+    ...(deps.escapeLeaves ? { escapeLeaves: true } : {}),
     signal,
   };
   const offers: DxOffers = {
@@ -637,6 +650,7 @@ export function createPartContext(deps: PartContextDeps): PartContextHandle {
     mountParts(parts) {
       const errors: { readonly part: string; readonly error: unknown }[] = [];
       for (const part of parts) {
+        if (part.paneOnly && deps.compact) continue;
         try {
           mounted.push({ part: part.name, dispose: part.mount(context) });
         } catch (error) {

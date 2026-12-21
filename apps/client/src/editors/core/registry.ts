@@ -668,6 +668,18 @@ export interface SurfacePanels {
   readonly covers?: readonly string[];
 }
 
+/** A document held by its own surface (`EditorSurface.holding`). */
+export interface SurfaceHolding {
+  /** The document now: it follows a rename. */
+  id(): string;
+  /** The file is gone, or its session closed: nothing written here is saved. */
+  closed(): boolean;
+  /** Why the file itself cannot be written, in the language of the app; `null` when it can. */
+  readOnlyWhy(): string | null;
+  /** Any of the three may have changed. */
+  subscribe(listener: () => void): () => void;
+}
+
 /**
  * A mounted shell-owned surface. No DOM or CodeMirror value crosses its
  * boundary. Past the first five members everything is a capability: the shell
@@ -754,6 +766,11 @@ export interface EditorSurface {
    * bubble and the `fub.editor.action` commands keep working.
    */
   readonly ownBar?: boolean;
+  /**
+   * The surface shows its own small bar beside the chosen text: the shell's
+   * selection bubble then never does, whatever the settings say.
+   */
+  readonly ownMiniBar?: boolean;
   /** The page fits the pane, to its width or whole. */
   readonly paperFit?: SurfacePaperFit;
   /** The document's own tabs in the side panel. */
@@ -788,6 +805,12 @@ export interface EditorSurface {
    * `selections`; `null` when nothing is.
    */
   selectedText?(): SelectedText | null;
+  /**
+   * The surface holds its document itself, with no text session of the shell:
+   * a package (`.docx`) edited in its engine. A card that writes in it asks
+   * here what it asks the text session of any other document.
+   */
+  readonly holding?: SurfaceHolding;
   setReadOnly?(readOnly: boolean): void;
   /// Montata in una scheda (`SurfaceMountContext.compact`), la scheda va a
   /// tutta pagina (`true`) o ne torna: la superficie offre il resto dei suoi

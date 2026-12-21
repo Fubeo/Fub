@@ -20,6 +20,7 @@ import { asksDocName, cleanSignerName, docSignature, lastDocSigner, readDocSigne
 import { mountBubbles } from "./bubbles";
 import { fillCommentThread, fillNewComment, renderDocCommentsPanel } from "./comments";
 import { commentsOf, propertiesOf, readChanges, readComments, readInfo, revisionsOf, type EngineInfo, type SideComment, type SideRevision } from "./data";
+import { followCommentMargin } from "./margin-setting";
 import { flash, glowing, veil } from "./glows";
 import { renderDocPropertiesPanel } from "./properties";
 import { fillTrackName, renderRevisionsPanel } from "./revisions";
@@ -104,12 +105,20 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     return comments.find((comment) => comment.anchor && comment.end && within(comment.anchor, comment.end))?.id ?? null;
   };
   let lit: string | null = null;
+  /** «Commenti a margine nei documenti»: spenta, i commenti stanno solo nel pannello. */
+  let inMargin = true;
   /** Il commento acceso, nel margine e nell'elenco: quello del filo aperto, o quello sotto il cursore. */
   const light = (): void => {
     lit = openThread?.id ?? underCaret();
-    bubbles.paint(comments, lit);
+    bubbles.paint(inMargin ? comments : [], lit);
     markActive();
   };
+
+  const stopMargin = followCommentMargin((on) => {
+    if (on === inMargin) return;
+    inMargin = on;
+    light();
+  });
 
   const paint = (): void => {
     light();
@@ -530,6 +539,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     if (openThread && officePopNow() === openThread.el) officePopOff();
     openThread = null;
     lifetime.close();
+    stopMargin();
     bubbles.dispose();
     stopBus();
     stopTrack();

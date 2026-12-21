@@ -1617,12 +1617,12 @@ describe("chiusa l'ultima nota, il kernel non ne tiene più il contesto (IMP-107
     };
     expect(published()).toMatchObject({ doc: "Benvenuto.md" });
 
-    const repair = host.fault("openDocument", { kind: "format", message: "rich codec: password" } as never);
+    const repair = host.fault("readPackage", { kind: "format", message: "rich codec: password" } as never);
     try {
       await open("Lettera.docx").catch(() => {});
       // Il formato ha detto di no davvero: la prova non passa da un'apertura riuscita.
-      expect(host.atGate("openDocument").some((call) => call.args[0] === "Lettera.docx")).toBe(true);
-      expect(document.querySelector(".pane.focus .rich-editor .ProseMirror")).toBeNull();
+      await waitFor("il documento si legge", () => host.atGate("readPackage").some((call) => call.args[0] === "Lettera.docx"));
+      expect(document.querySelector(".pane.focus .dx-paper")).toBeNull();
       await waitFor("il contesto segue il documento che non si apre", () => published()?.doc === "Lettera.docx");
     } finally {
       repair();

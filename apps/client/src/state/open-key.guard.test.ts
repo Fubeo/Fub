@@ -38,6 +38,9 @@ const PACKAGE_OWNER = "./document-session-package.ts";
 /// La lettura delle miniature: apre e chiude la sua chiave nella stessa funzione.
 const THUMB_OWNER = "../editors/documenti/thumb-host.ts";
 const OWNERS = new Set([OWNER, PACKAGE_OWNER, THUMB_OWNER]);
+/// Le porte del pacchetto dell'host finto: passano la chiamata di chi le usa
+/// dietro il cancello delle prove, e la chiave è la sua.
+const FAKE_PORTS = "../host/fake-document-package.ts";
 
 /// Le porte che aprono, chiudono o scrivono sotto una chiave.
 const KEYED = new Set(["openDocument", "documentClosed", "readPackage", "writePackage"]);
@@ -102,7 +105,7 @@ describe("la chiave di apertura ha i suoi soli proprietari", () => {
   // Analizzare tutti i sorgenti col compilatore costa qualche secondo, e sotto
   // il giro completo dei banchi supera il tetto di default.
   it("nessun altro modulo apre, chiude o scrive sotto una chiave", { timeout: 30_000 }, () => {
-    const offenders = APP.filter(([path]) => !OWNERS.has(path)).flatMap(([path, source]) => keyedCalls(path, source));
+    const offenders = APP.filter(([path]) => !OWNERS.has(path) && path !== FAKE_PORTS).flatMap(([path, source]) => keyedCalls(path, source));
     expect(offenders).toEqual([]);
   });
 

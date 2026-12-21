@@ -75,6 +75,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
     fub_hit: answer("fub_hit", { pos: null }),
     fub_caret: answer("fub_caret", { caret: null, rects: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
     fub_state: answer("fub_state", STATE),
+    fub_selected_text: answer("fub_selected_text", { text: "Perché", revision: "1" }),
     fub_proof_text: answer("fub_proof_text", {
       paras: [{ path: [0], text: "Perché Fubb", lang: "it-IT", list: false, skip: [[0, 6]] }],
       revision: "1",
@@ -133,6 +134,11 @@ describe("il cuore del worker", () => {
     // La pagina porta la revisione dell'ultimo comando.
     const page = await core(call({ type: "display", docId: 7, page: 0 }));
     expect(page.reply).toMatchObject({ ok: true, result: { type: "display", page: 0, revision: 1 } });
+
+    // Il testo scelto, senza passare dagli appunti.
+    const from = { story: "body" as const, path: [0], off: 0 };
+    const chosen = await core(call({ type: "selectedText", docId: 7, selection: { anchor: from, focus: { ...from, off: 7 } } }));
+    expect(chosen.reply).toMatchObject({ ok: true, result: { type: "selectedText", text: "Perché", revision: 1 } });
 
     // Il correttore: il testo della pagina e i rettangoli, con la revisione che descrivono.
     const proof = await core(call({ type: "proofText", docId: 7, page: 0 }));
@@ -218,6 +224,7 @@ describe("il cuore del worker", () => {
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, boxes: [[1, 2]] }], revision: "1" }) }],
       [{ type: "hit", docId: 1, page: 0, x: 1, y: 1 }, { fub_hit: () => ({ pos: { story: "altro", path: [], off: 0 } }) }],
       [{ type: "close", docId: 1 }, { fub_close: () => ({ error: { code: "sconosciuto", message: "?" } }) }],
+      [{ type: "selectedText", docId: 1, selection: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 1 } } }, { fub_selected_text: () => ({ text: 3, revision: "1" }) }],
       [{ type: "proofText", docId: 1, page: 0 }, { fub_proof_text: () => ({ paras: [{ path: [0], text: "a", lang: 3, list: false, skip: [] }], revision: "1" }) }],
       [{ type: "proofText", docId: 1, page: 0 }, { fub_proof_text: () => ({ paras: [{ path: [0], text: "a", lang: null, list: false, skip: [[1]] }], revision: "1" }) }],
       [{ type: "proofRects", docId: 1, page: 0, ranges: [] }, { fub_proof_rects: () => ({ rects: [[[1, 2, 3]]], revision: "1" }) }],

@@ -6,12 +6,12 @@ import type { Look } from "../../../theme/content-look";
 export interface DocumentiMountOptions {
   readonly requestMode?: (paneId: string, mode: string) => void;
   readonly requestLook?: (paneId: string, look: Look) => void;
+  /** Il testo scelto in un riquadro è cambiato: la shell rilegge `selectedText`. */
+  readonly onSelectionChange?: (paneId: string) => void;
   /** Apre un documento del vault: la copia `.docx` appena salvata. */
   readonly openDocument?: (id: string) => void | Promise<void>;
   /** L'avviso di una parte: la parola aggiunta al dizionario, l'immagine non letta. */
   readonly notify?: (message: string, tone?: "info" | "guasto") => void;
-  /** Per le prove: la bandiera senza leggere l'indirizzo. */
-  readonly enabled?: boolean;
 }
 
 /** Ciò che l'editor montato dà alle parti, oltre alle scelte della shell. */

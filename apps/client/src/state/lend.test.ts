@@ -46,20 +46,19 @@ vi.mock("../host/dialog", () => ({
   pickFile: () => Promise.resolve(null),
 }));
 
-const { createFakeHost } = await import("../host/fake");
-const rawHtml = (await import("../../index.html?raw")).default;
+// Il motore dei documenti senza il modulo WebAssembly: il documento è il suo testo.
+vi.mock("../editors/documenti/engine/load", async () => {
+  const { createFakeDocWorker } = await import("../editors/documenti/engine/fake-worker");
+  return { createDocWorkerPort: () => createFakeDocWorker() };
+});
 
-function rich(text: string): string {
-  return JSON.stringify({
-    format: "fub-rich",
-    version: 1,
-    blocks: [{ t: "para", role: { kind: "body" }, c: [{ t: "text", x: text }] }],
-  });
-}
+const { createFakeHost } = await import("../host/fake");
+const { typeInDocument } = await import("../shell-e2e-support");
+const rawHtml = (await import("../../index.html?raw")).default;
 
 const VAULT = {
   "Benvenuto.md": "# Benvenuto\n",
-  "Lettera.docx": rich("ciao"),
+  "Lettera.docx": "ciao",
   "suono.mp3": "mp3",
 };
 
@@ -127,19 +126,25 @@ async function openWithFromTree(path: string, app: string): Promise<void> {
   await menuPath(treeRow(path)!, "Organizza", "Apri con un'altra app", app);
 }
 
-/// Mette in coda una modifica al documento, come una battuta del riquadro.
-async function queueEdit(doc: string, text: string): Promise<void> {
+/// Una battuta in cima al documento, dal campo che la riceve.
+async function typeInLetter(text: string): Promise<void> {
   const { documentSessions } = await import("./document-session");
-  const { operationFromText } = await import("../editors/core/text-operation");
-  const before = documentSessions.text(doc)!;
-  const outcome = documentSessions.acceptSurfaceChange(doc, "test-battuta", { text, operation: operationFromText(before, text) });
-  expect(outcome.kind).toBe("accepted");
+  fields()[0]!.focus();
+  typeInDocument(text);
+  await waitFor("la battuta entra", () => documentSessions.isDirty("Lettera.docx"));
+}
+
+/// Il testo del Word sul disco.
+function written(host: FakeHost): string | null {
+  const file = host.packages.files.get("Lettera.docx");
+  return file ? new TextDecoder().decode(file.bytes) : null;
 }
 
 const lentRows = () => [...document.querySelectorAll<HTMLElement>('.sheet-notice[data-notice="lent"]')].filter((row) => !row.closest("[hidden]"));
-const editables = () => [...document.querySelectorAll<HTMLElement>(".pane .ProseMirror")];
-const readOnly = () => editables().length > 0 && editables().every((el) => el.getAttribute("contenteditable") === "false");
-const editable = () => editables().length > 0 && editables().every((el) => el.getAttribute("contenteditable") === "true");
+/// I campi che ricevono la tastiera, uno per riquadro col documento aperto.
+const fields = () => [...document.querySelectorAll<HTMLTextAreaElement>(".pane .dx:not([data-loading]) .dx-ime")];
+const readOnly = () => fields().length > 0 && fields().every((el) => el.getAttribute("aria-readonly") === "true");
+const editable = () => fields().length > 0 && fields().every((el) => el.getAttribute("aria-readonly") === "false");
 
 beforeEach(() => {
   activeStop?.();
@@ -209,15 +214,15 @@ describe("un Word prestato a WordCraft", () => {
     const host = await start();
     await open("Lettera.docx");
     await waitFor("il Word è modificabile", editable);
-    await queueEdit("Lettera.docx", rich("ciao mondo"));
+    await typeInLetter("oh, ");
 
     await openWithFromTree("Lettera.docx", "WordCraft");
     await waitFor("WordCraft apre il file", () => host.atGate("openWith").length === 1);
-    const order = host.calls.map((call) => call.gate).filter((gate) => gate === "writeDocument" || gate === "openWith");
-    expect(order[0]).toBe("writeDocument");
+    const order = host.calls.map((call) => call.gate).filter((gate) => gate === "writePackage" || gate === "openWith");
+    expect(order[0]).toBe("writePackage");
     expect(order[order.length - 1]).toBe("openWith");
     expect(host.atGate("openWith")[0].args.slice(0, 2)).toEqual(["Lettera.docx", "wordcraft"]);
-    expect(host.files()["Lettera.docx"]).toBe(rich("ciao mondo"));
+    expect(written(host)).toBe("oh, ciao");
 
     const lend = await import("./lend");
     await waitFor("la riga del prestito", () => lentRows().length === 1);
@@ -229,10 +234,9 @@ describe("un Word prestato a WordCraft", () => {
     await waitFor("il Word è in sola lettura", readOnly);
 
     // L'app scrive: la scheda ricarica, e non c'è niente in conflitto.
-    host.writeFromOutside("Lettera.docx", rich("scritto da WordCraft"));
-    await waitFor("la scheda ricarica", () => editables()[0]?.textContent?.includes("scritto da WordCraft") ?? false);
-    const { documentSessions } = await import("./document-session");
-    expect(documentSessions.text("Lettera.docx")).toBe(rich("scritto da WordCraft"));
+    const reads = host.atGate("readPackage").length;
+    host.writeFromOutside("Lettera.docx", "scritto da WordCraft");
+    await waitFor("la scheda ricarica", () => host.atGate("readPackage").length > reads && fields().length === 1);
     expect(document.querySelector('.sheet-notice[data-notice="conflict"]')).toBeNull();
     expect(readOnly()).toBe(true);
 
@@ -241,14 +245,18 @@ describe("un Word prestato a WordCraft", () => {
     expect(lend.lentTo("Lettera.docx")).toBeNull();
     await waitFor("la riga se ne va", () => lentRows().length === 0);
     await waitFor("il Word torna modificabile", editable);
+    // La battuta dopo entra nel testo scritto dall'altra app, non in quello di
+    // prima, dove il cursore era rimasto (dopo «oh, »).
+    await typeInLetter("!");
+    await waitFor("il testo dell'altra app resta", () => written(host) === "scri!tto da WordCraft");
   });
 
   it("un salvataggio fallito non apre l'app e lo dice", async () => {
     const host = await start();
     await open("Lettera.docx");
     await waitFor("il Word è modificabile", editable);
-    host.fault("writeDocument", "disco pieno");
-    await queueEdit("Lettera.docx", rich("ciao mondo"));
+    host.fault("writePackage", "disco pieno");
+    await typeInLetter("oh, ");
 
     await openWithFromTree("Lettera.docx", "WordCraft");
     const { recentNotices } = await import("../ui/notify");
@@ -265,13 +273,13 @@ describe("un Word prestato a WordCraft", () => {
     const host = await start();
     await open("Lettera.docx");
     await waitFor("il Word è modificabile", editable);
-    const save = host.throttle("writeDocument");
-    await queueEdit("Lettera.docx", rich("ciao mondo"));
+    const save = host.throttle("writePackage");
+    await typeInLetter("oh, ");
     const launch = host.throttle("openWith");
     await openWithFromTree("Lettera.docx", "WordCraft");
     // Il salvataggio prima del prestito è in volo: si scrive già in sola
     // lettura, così niente arriva dopo che l'app ha letto il file.
-    await waitFor("il salvataggio in volo", () => host.atGate("writeDocument").length === 1);
+    await waitFor("il salvataggio in volo", () => host.atGate("writePackage").length === 1);
     await waitFor("il Word è in sola lettura durante il salvataggio", readOnly);
     save();
     await waitFor("WordCraft è in volo", () => host.atGate("openWith").length === 1);
@@ -285,7 +293,7 @@ describe("un Word prestato a WordCraft", () => {
     await waitFor("il prestito", () => lend.lentTo("Lettera.docx") === "WordCraft");
     await settle();
     expect(readOnly()).toBe(true);
-    expect(host.files()["Lettera.docx"]).toBe(rich("ciao mondo"));
+    expect(written(host)).toBe("oh, ciao");
   });
 
   it("l'app che non parte rende la scheda scrivibile", async () => {
@@ -359,7 +367,7 @@ describe("un Word prestato a WordCraft", () => {
     const { openDocumentBeside } = await import("../panels/document");
     await openDocumentBeside("Lettera.docx", "row");
     await settle();
-    await waitFor("due riquadri col Word", () => editables().length === 2);
+    await waitFor("due riquadri col Word", () => fields().length === 2);
     await openWithFromTree("Lettera.docx", "WordCraft");
     await waitFor("WordCraft apre il file", () => host.atGate("openWith").length === 1);
     await waitFor("due righe del prestito", () => lentRows().length === 2);

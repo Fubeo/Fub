@@ -4,7 +4,9 @@
 > documento di `fub-format-rich` (`"format": "fub-rich"`, versione 4): i
 > campi di tratti, oggetti e paragrafi, commenti, pagina, inchiostri e
 > disegni, blocchi chiusi, versioni e schema dei dati opachi. Le porte sono
-> nel [contratto IPC](ipc-contract.md#documenti-di-videoscrittura).
+> nel [contratto IPC](ipc-contract.md#documenti-di-videoscrittura). Nessun
+> editor la scrive più: resta per le letture semplici e per le bozze da
+> convertire ([perché](../architecture/rich-surface-and-proofing.md#la-proiezione)).
 > **Fonti autorevoli:** `crates/fub-format-rich/src/projection.rs` e
 > `apps/client/src/editors/rich/projection.ts`, con le fixture
 > `apps/client/src/__fixtures__/rich-projection.json` e `rich-closed.json`.

@@ -34,7 +34,7 @@ prova sono nella tabella qui sotto.
 | i formati | `crates/fub-format-*/` | i provider: markdown, canvas, base, svg, rich, xlsx, craft | il test del crate |
 | la lavagna | `crates/fub-canvas-core/` | il modello di una `.canvas` e la sua lettura, puro: lo usano il formato, i comandi e la WebView | `cargo test -p fub-canvas-core` |
 | la lavagna nella WebView | `crates/fub-canvas-wasm/` | la facciata WebAssembly del nucleo: un'interfaccia C scritta a mano, testo e JSON dentro e fuori | `cargo test -p fub-canvas-wasm` |
-| il motore dei documenti nel worker del client | `crates/fub-docx-wasm/` | il ponte WebAssembly di WordCraft (ADR 0255): un'interfaccia C scritta a mano, JSON e byte dentro e fuori, nessun import; nessuna parte del client lo carica ancora | `cargo test -p fub-docx-wasm`, `node .github/scripts/check-docx-wasm.mjs` |
+| il motore dei documenti nel worker del client | `crates/fub-docx-wasm/` | il ponte WebAssembly di WordCraft (ADR 0255): un'interfaccia C scritta a mano, JSON e byte dentro e fuori, nessun import; lo carica l'editor dei documenti | `cargo test -p fub-docx-wasm`, `node .github/scripts/check-docx-wasm.mjs` |
 | l'inchiostro | `crates/fub-ink/` | campioni, pressione, stabilizzatore, InkML; il gemello caldo sta in `apps/client/src/ink/` | `cargo test -p fub-ink` |
 | il codec dei tratti | `crates/fub-ink-codec/` | `fub:ink` e `fub:brush`, i tratti quantizzati e i pennelli, e le penne e la tavolozza copiate dalla GUI (`pens.rs`, con lo specchio `ink-pens.json`): lo usano i disegni e la lavagna | `cargo test -p fub-ink-codec` |
 | i disegni | `crates/fub-scene/` | lettura del formato scena e delle annotazioni PDF | `cargo test -p fub-scene` |

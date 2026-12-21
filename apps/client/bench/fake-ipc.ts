@@ -58,7 +58,7 @@ import type {
 import { catalogLanguage, resolvedLanguage } from "../src/i18n/strings";
 import { inShellLanguage } from "./fake-english";
 import { statsKind, statsTree } from "./fake-stats";
-import { documentEmbedHtml, frontmatterProperties, LIVE_DOC } from "./live-fixture";
+import { frontmatterProperties, LIVE_DOC } from "./live-fixture";
 import { PHOTO_CRAFT, photoResources } from "./photo-fixture";
 import {
   craftSceneCraft,
@@ -124,7 +124,6 @@ import { EXCALIDRAW } from "./fake-ipc-excalidraw";
 import { bancoRoute } from "./fake-ipc-banco-documenti";
 import { withNote, withSideReads } from "./fake-ipc-riquadri";
 import {
-  RICH_DOC,
   EXPORT_FONTS_SCENE,
   PHOTO,
   CRAFT_SCENE,
@@ -290,17 +289,6 @@ const RESPONSES: Partial<Record<IndexQuery["kind"], (q: IndexQuery) => IndexResu
           parts: [{ slot: 0, kind: "base", node: { node: "custom", ns: "fub:base", payload: { source, base: doc, view: q.heading ?? null, container: doc }, fallback: [] } }],
         },
       };
-    }
-    // Un documento di videoscrittura che un caso della Live incorpora (la
-    // scheda di documento, T44): il modello comune reso, dalla proiezione che
-    // il vault ha adesso. Il kernel non regge una sezione di un documento:
-    // con un titolo dà lo stesso il documento intero, come la scheda chiede.
-    const richFile = /\.(docx|odt)$/i.test(q.page)
-      ? Object.keys(LIVE?.files ?? {}).find((id) => id === q.page || id.endsWith(`/${q.page}`))
-      : undefined;
-    if (richFile !== undefined && !q.block) {
-      const projection = host.files()[richFile] ?? LIVE!.files![richFile]!;
-      return { kind: "render_embed", value: { doc_id: richFile, html: documentEmbedHtml(projection), parts: [] } };
     }
     const page = q.page.endsWith(".md") ? q.page : `${q.page}.md`;
     // Una nota che un caso della Live riporta (la trasclusione viva): la
@@ -650,8 +638,6 @@ const options: Options = {
     ...BOARDS,
     // I disegni di Excalidraw di `?excalidraw=1`.
     ...EXCALIDRAW,
-    // Il testo di un documento di videoscrittura è la sua proiezione.
-    ...(RICH_DOC === null ? {} : { [RICH_DOC.doc]: RICH_DOC.text }),
     ...BANCO?.files,
     // La nota della Live, per le scene che la chiedono.
     ...(LIVE === null ? {} : { [LIVE_DOC]: LIVE.text, ...LIVE.files }),

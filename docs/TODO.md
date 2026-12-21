@@ -10,7 +10,8 @@
 
 - Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
 - T30 · L'inchiostro nel documento: restano le penne salvate nell'astuccio, la gomma che attenua prima di togliere, le scene e la mappa di conformità (`bench/conformita/documenti/inchiostro.mjs`)
-- T32 · Il passaggio all'editor nuovo; con lui la frase dell'impostazione «Mini-barra di formattazione», che nei documenti c'è anche col vassoio intero
+- Scrivere gli `.odt`: si aprono in sola lettura e se ne salva una copia `.docx`; serve un codec che riporti il pacchetto sul file senza perdere niente
+- Nell'editor nuovo dei documenti, ciò che il vecchio aveva: Copia formato, unire e dividere le celle, spostare righe e colonne, le parole del testo scelto nella riga di stato
 - T33 · Togliere ProseMirror e l'editor vecchio
 - T44 · Il foglio stretto e al telefono
 

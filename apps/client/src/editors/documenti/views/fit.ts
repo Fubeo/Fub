@@ -32,6 +32,15 @@ export interface FitBox {
   readonly dock: "basso" | "sinistra" | "destra" | null;
 }
 
+/**
+ * Il riquadro di `scroller`. Nella scheda di una nota il palco non ha margini
+ * a lato (`live-cards.css`): il loro posto torna alla carta.
+ */
+export function fitBox(scroller: HTMLElement, dock: FitBox["dock"], compact = false): FitBox {
+  const width = scroller.clientWidth;
+  return { width: compact && width > 0 ? width + SIDE_PX : width, height: scroller.clientHeight, dock };
+}
+
 /** La pagina più larga e quella più alta, in punti. */
 export interface FitPage {
   readonly w: number;
@@ -65,6 +74,8 @@ export function fitZoom(box: FitBox, page: FitPage | null, fit: ZoomFit): number
 const WRITING_MIN_PAGE = 240;
 /** I margini della colonna del prototipo in Scrittura, 36 + 36 punti. */
 const WRITING_SIDES = 72;
+/** I margini della colonna nella scheda di una nota: solo quelli della pagina Web del motore (`view.rs`). */
+export const CARD_SIDES = 36;
 
 /**
  * La colonna di testo più larga che il riquadro concede in Scrittura, in
@@ -73,12 +84,12 @@ const WRITING_SIDES = 72;
  * colonna (la vista Web, `fub-docx-wasm/src/view.rs`), mai più larga del
  * testo della pagina stampata e non sotto i 160 punti. `null` senza misure.
  */
-export function writingColumn(box: FitBox, zs: number): number | null {
+export function writingColumn(box: FitBox, zs: number, sides = WRITING_SIDES): number | null {
   if (!(box.width > 0)) return null;
   const z = clamp(zs, DX_ZS.min, DX_ZS.max);
   const side = box.dock !== null && box.dock !== "basso" ? DOCK_PX : 0;
   const page = Math.max(WRITING_MIN_PAGE, (box.width - SIDE_PX - side) / (z * DX_PX));
-  return Math.round(page - WRITING_SIDES);
+  return Math.round(page - sides);
 }
 
 /**

@@ -13,7 +13,7 @@ export const SCENE = [
   {
     id: "documenti-carica",
     title: "Documenti: l'apertura che dura più di due secondi lo dice, col nome del file",
-    query: "documento=lettera&documenti=wordcraft&pacchetto=attesa",
+    query: "documento=lettera&pacchetto=attesa",
     prepare: async (page) => {
       await openFromTree(page, "Documenti/Lettera di prestito.docx", ".pane.focus .dx");
       await page.waitForFunction(() => document.querySelector(".pane.focus .dx-load")?.textContent?.includes("più del solito"));
@@ -22,13 +22,13 @@ export const SCENE = [
   {
     id: "documenti-rotto",
     title: "Documenti: il file che non si apre, con che cosa è successo e che cosa si può fare",
-    query: "documento=rotto&documenti=wordcraft",
+    query: "documento=rotto",
     prepare: (page) => openFromTree(page, "Documenti/Preventivo allestimento.docx", ".pane.focus .dx-err"),
   },
   {
     id: "documenti-vecchio",
     title: "Documenti: un .rtf si legge soltanto, la fascia offre la copia .docx",
-    query: "documento=vecchio&documenti=wordcraft",
+    query: "documento=vecchio",
     prepare: async (page) => {
       await openWordDocument(page, "Documenti/Elenco delle opere 2019.rtf");
       await page.waitForSelector(`${BAND}[data-k="readonly"] .bb`);
@@ -37,7 +37,7 @@ export const SCENE = [
   {
     id: "documenti-conservate",
     title: "Documenti: la fascia delle parti del file che restano com'erano",
-    query: "documento=lettera&documenti=wordcraft&pacchetto=conservate",
+    query: "documento=lettera&pacchetto=conservate",
     prepare: async (page) => {
       await openWordDocument(page);
       await page.waitForSelector(`${BAND}[data-k="kept"]`);
@@ -46,7 +46,7 @@ export const SCENE = [
   {
     id: "documenti-quali",
     title: "Documenti: «Quali?» elenca le parti conservate e dove stanno",
-    query: "documento=lettera&documenti=wordcraft&pacchetto=conservate",
+    query: "documento=lettera&pacchetto=conservate",
     prepare: async (page) => {
       await openWordDocument(page);
       await page.click(`${BAND}[data-k="kept"] .bb:not(.icon)`);
@@ -56,7 +56,7 @@ export const SCENE = [
   {
     id: "documenti-testa",
     title: "Documenti: un doppio clic in cima alla pagina porta nell'intestazione, e il testo si sbiadisce",
-    query: "documento=lettera&documenti=wordcraft",
+    query: "documento=lettera",
     prepare: async (page) => {
       await openWordDocument(page);
       const paper = await page.locator(".pane.focus .dx-paper").first().boundingBox();

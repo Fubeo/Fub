@@ -40,7 +40,9 @@ export function mount(ctx: DxPartContext, options: StatesOptions): Disposer {
     // La copia c'è: se la scheda non si apre lo dice chi la apre.
     await Promise.resolve(options.openCopy?.(saved)).catch((error: unknown) => notify(errorText(error), "guasto"));
   };
-  const parts = [mountLoading(ctx), mountBroken(ctx), mountBands(ctx, { saveCopy: copy, dismissed: options.dismissed ?? new Set() }), mountHeaderFooter(ctx), mountGuides(ctx)];
+  const parts = [mountLoading(ctx), mountBroken(ctx), mountHeaderFooter(ctx), mountGuides(ctx)];
+  // Nella scheda di una nota la sola lettura la dice la scheda, nella sua riga.
+  if (!ctx.compact) parts.push(mountBands(ctx, { saveCopy: copy, dismissed: options.dismissed ?? new Set() }));
   return () => {
     for (const off of parts.reverse()) off();
   };

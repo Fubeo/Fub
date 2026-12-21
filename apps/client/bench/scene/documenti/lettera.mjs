@@ -1,13 +1,12 @@
 // Le scene di base dei documenti (piano `piano/cornice-office`, T21c): la
-// lettera d'esempio del banco (`?documento=lettera`, il finto di T20)
-// nell'editor nuovo, dietro la sua bandiera di sviluppo
-// (`?documenti=wordcraft`), larga e nella finestra minima del computer. La
-// mappa `conformita/documenti/pagina.mjs` confronta la carta su
+// lettera d'esempio del banco (`?documento=lettera`, il finto di T20), larga
+// e nella finestra minima del computer. La mappa
+// `conformita/documenti/pagina.mjs` confronta la carta su
 // `documenti-lettera`. Un pezzo di `scene/shell-documenti.mjs`.
 import { openWordDocument } from "../gesti-documenti.mjs";
 
-/// La lettera del banco con l'editor nuovo acceso.
-export const LETTERA = "documento=lettera&documenti=wordcraft";
+/// La lettera del banco.
+export const LETTERA = "documento=lettera";
 
 export const SCENE = [
   {

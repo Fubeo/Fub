@@ -123,6 +123,18 @@ fn on_change(sel: &Selection, changes: &[(Pos, Pos)]) -> bool {
 /// Il testo scelto più lungo che lo stato dice: oltre, in un campo non serve.
 const MAX_SELECTED_CHARS: usize = 59;
 
+/// Il testo scelto più lungo che si legge intero, in byte: oltre, la risposta
+/// dice che non c'è, mai un pezzo che sembri il tutto.
+pub const MAX_SELECTION_BYTES: usize = 1 << 20;
+
+/// Il testo scelto per intero, per i comandi della shell e il conto delle
+/// parole scelte; `None` senza una scelta o oltre [`MAX_SELECTION_BYTES`].
+/// Non passa da `edit.copy`, che cambierebbe gli appunti del motore.
+pub(crate) fn selection_text(s: &Session) -> Option<String> {
+    let text = s.selected_text();
+    (!text.is_empty() && text.len() <= MAX_SELECTION_BYTES).then_some(text)
+}
+
 /// Il testo scelto, quando è un pezzo corto di un paragrafo solo e senza
 /// oggetti: la parola che «Trova» mette nel suo campo. Letto qui e non con
 /// `edit.copy`, che cambierebbe gli appunti del motore.

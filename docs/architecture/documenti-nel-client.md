@@ -11,10 +11,8 @@ byte che il motore serializza nell'originale. Lo strato dei motori dell'host
 `crates/fub-docx-wasm` porta il motore di WordCraft (sessioni, impaginazione,
 caratteri) nel worker del client, come modulo WebAssembly che non importa
 niente (ADR 0255): niente disco, rete, orologio o JavaScript. Lo carica il
-worker dei documenti (sotto). Lo monta l'editor dei documenti solo con la
-bandiera di sviluppo `?documenti=wordcraft` nell'indirizzo
-(`editors/documenti/flag.ts`); senza, un `.docx` apre l'editor di prima, e la
-build vera non contiene il motore.
+worker dei documenti (sotto), che si scarica al primo documento aperto o
+alla prima miniatura.
 
 - Un handle per documento aperto (al più 32), ognuno con la sua sessione e
   la sua cronologia di annulla; il riquadro manda la propria selezione con
@@ -57,6 +55,9 @@ build vera non contiene il motore.
   con i loro rettangoli in punti, quanti sono in tutto e qual è il primo da
   quella posizione (dopo l'ultimo si ricomincia). Non cambia il documento, né
   la selezione.
+- Il testo scelto si chiede da solo (`fub_selected_text`), con la selezione
+  del riquadro: intero fino a 1 MiB, oltre risponde che non c'è. Non passa da
+  `edit.copy`, che cambierebbe gli appunti del motore.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
@@ -188,8 +189,8 @@ loro pagina: [documenti-superficie.md](documenti-superficie.md).
 ## La sessione del pacchetto
 
 `apps/client/src/state/document-session-package.ts` è il proprietario di un
-documento aperto a pacchetto: con la bandiera accesa un `.docx`, `.odt`,
-`.rtf`, `.doc` o `.dot` non ha la sessione di testo (`packageFormatOf` in `flag.ts`,
+documento aperto a pacchetto: un `.docx`, `.odt`,
+`.rtf`, `.doc` o `.dot` non ha la sessione di testo (`packageFormatOf` in `editors/documenti/package-format.ts`,
 che la shell guarda prima di leggere una sorgente). Sta accanto a
 `DocumentSession` e non dentro: la collezione delle sessioni la interroga
 (`attachPackages`) per sporco, stato del salvataggio, scrittura prima della
@@ -222,8 +223,11 @@ shell vede un documento solo.
   il documento dalla bozza se è sulla revisione del file, se no dal file
   (avviso «Riaperto dopo un guasto del motore»). Una serializzazione rotta
   dal guasto non conta come salvataggio fallito.
-- **Il file cancellato** ferma i salvataggi e lascia una bozza se il
-  documento era sporco.
+- **Il file cancellato** da fuori ferma i salvataggi e lascia una bozza se il
+  documento era sporco. Cancellato da qui (`beginDeletion`, `delete`,
+  `cancelDeletion`), mentre la persona conferma non si scrive e non si salva;
+  annullato o fallito il gesto, tutto riprende; riuscito, la bozza se ne va
+  col file.
 
 La prova col motore vero (`sessione.motore.test.ts`, con `FUB_DOCX_WASM=1`)
 scrive nella lettera del banco, salva, la riapre dai byte salvati e controlla
@@ -234,7 +238,7 @@ tocca le rimette com'erano l'innesto dell'host alla scrittura
 
 ## La miniatura
 
-Con la bandiera accesa la scheda di un documento a pacchetto (`.docx`,
+La scheda di un documento a pacchetto (`.docx`,
 `.odt`, `.rtf`, `.doc`, `.dot`), a riposo in una nota o su una lavagna, mostra
 la prima pagina al posto della resa in continuo (`editors/documenti/thumb.ts`,
 cablata in `editors/core/cards/kinds/document.ts`). Attiva, la scheda scrive
@@ -266,8 +270,8 @@ telefono, che il manutentore rifà.
 
 La lettera apre due scene, `documenti-lettera` (larga) e
 `documenti-lettera-stretta` (800 px), in `bench/scene/documenti/`: il gesto
-`openWordDocument` di `scene/gesti-documenti.mjs` la apre dall'albero con la
-bandiera accesa e aspetta che ogni carta sullo schermo abbia le sue tessere;
+`openWordDocument` di `scene/gesti-documenti.mjs` la apre dall'albero e
+aspetta che ogni carta sullo schermo abbia le sue tessere;
 un'apertura fallita ferma la scena con il messaggio della superficie.
 `documenti-revisioni`, `documenti-commenti` (col filo aperto) e
 `documenti-proprieta` aprono le schede dei pannelli sulla stessa lettera, che

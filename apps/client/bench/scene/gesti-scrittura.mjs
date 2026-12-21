@@ -249,8 +249,8 @@ export async function waitForCardPart(page, selector, what) {
 export async function openLive(page, keys, scroll, mode = "live_preview") {
   const doc = await page.evaluate(() => globalThis.__fubLiveBench?.doc ?? null);
   if (doc === null) throw new Error("la pagina non ha la nota della Live");
-  // In una finestra stretta l'albero sta nel cassetto, come in
-  // `openRichDocument`; la modalità la sceglie `chooseMode`.
+  // In una finestra stretta l'albero sta nel cassetto; la
+  // modalità la sceglie `chooseMode`.
   const compact = await page.evaluate(() => document.querySelector("#layout")?.classList.contains("layout-compact") ?? false);
   if (compact) {
     await page.click('#views-ribbon .rail-btn[data-panel="files"]');
@@ -1112,14 +1112,6 @@ export function liveSettled(page) {
     }
     throw new Error("la nota non si ferma: CodeMirror rimisura a ogni fotogramma");
   });
-}
-
-/// Apre un documento di videoscrittura dall'albero e aspetta che la
-/// superficie abbia montato la sua proiezione.
-/// In una finestra stretta l'albero sta nel cassetto: lo si apre, e dopo la
-/// scelta lo si richiude, perché la foto è del documento.
-export async function openRichDocument(page, path) {
-  await openFromTree(page, path, ".pane.focus .rich-surface .ProseMirror");
 }
 
 /// Apre `path` dall'albero e aspetta `ready`. In una finestra stretta l'albero

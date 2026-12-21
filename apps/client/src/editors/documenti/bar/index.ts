@@ -10,7 +10,8 @@ import { iconEl } from "../../../ui/icons";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
-import { docEditorActions, runDocKey, type DocActionDeps } from "./commands";
+import { isCollapsed } from "../input/selection";
+import { docEditorActions, runDocKey, selectionBoxOf, type DocActionDeps } from "./commands";
 import { mountTextMenu } from "./context-menu";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
@@ -184,7 +185,9 @@ export function mount(ctx: DxPartContext): Disposer {
     onSection: (id) => ctx.state.set({ tab: id }),
   });
   bar.el.classList.add("dx-bar");
-  ctx.layers.root.prepend(bar.el);
+  // Nella scheda di una nota il vassoio non si mostra: resta il suo stato, che
+  // le azioni, la mini-barra e il menu leggono.
+  if (!ctx.compact) ctx.layers.root.prepend(bar.el);
   life.add(() => bar.el.remove());
   if (section) bar.setSection(section, false);
 
@@ -209,7 +212,9 @@ export function mount(ctx: DxPartContext): Disposer {
   };
   life.add(source.subscribe(sync));
   sync();
-  life.add(mountMini(ctx, { source, colors, editable, send, comment }));
+  // Un commento si scrive nel suo pannello, che la scheda di una nota non ha.
+  const comments = !ctx.compact;
+  life.add(mountMini(ctx, { source, colors, editable, send, ...(comments ? { comment } : {}) }));
 
   // Le azioni della shell e le scorciatoie col fuoco nel documento.
   const actionDeps: DocActionDeps = {
@@ -217,12 +222,13 @@ export function mount(ctx: DxPartContext): Disposer {
     editable,
     send,
     undo,
-    comment,
+    ...(comments ? { comment } : {}),
+    selectionBox: () => (editable() && !isCollapsed(ctx.pane.selection()) ? selectionBoxOf(ctx.layers.content) : null),
     subscribe: (listener) => source.subscribe(listener),
   };
   const actions = docEditorActions(actionDeps);
   life.add(ctx.offer.actions(actions));
-  life.add(mountTextMenu(ctx, { cmd: () => source.read().cmd, editable, send, styles: deps.styles, find: deps.find }));
+  life.add(mountTextMenu(ctx, { cmd: () => source.read().cmd, editable, send, styles: deps.styles, find: deps.find, comments }));
   life.listen(ctx.layers.root, "keydown", (event) => {
     if (event.defaultPrevented || ctx.keys.depth() > 0) return;
     const target = event.target;
@@ -246,7 +252,7 @@ export function mount(ctx: DxPartContext): Disposer {
     undo(key === "y" || event.shiftKey ? 1 : -1);
   });
 
-  life.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
+  if (!ctx.compact) life.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
   life.add(ctx.offer.status(() => (
     bar.st.cmd?.track === true
       ? [{ id: "tracking", text: barText("track.status"), hint: barText("track"), beat: true }]

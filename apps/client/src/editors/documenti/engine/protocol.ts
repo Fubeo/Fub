@@ -348,6 +348,8 @@ export type DocWorkerRequest =
       readonly ids: readonly string[];
     }
   /** I paragrafi del corpo sulla pagina, per il correttore. */
+  /** Il testo scelto per intero (`fub_selected_text`); `null` senza una scelta o se è più lungo di 1 MiB. */
+  | { readonly type: "selectedText"; readonly docId: number; readonly selection: DocSelection }
   | { readonly type: "proofText"; readonly docId: number; readonly page: number }
   /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo. */
   | {
@@ -401,6 +403,7 @@ export type DocWorkerResult =
       readonly selection: DocSelection;
     }
   | { readonly type: "state"; readonly state: DocCommandState }
+  | { readonly type: "selectedText"; readonly text: string | null; readonly revision: number }
   | { readonly type: "proofText"; readonly paras: readonly DocProofPara[]; readonly revision: number }
   | { readonly type: "proofRects"; readonly rects: readonly (readonly DocProofRect[])[]; readonly revision: number }
   | ({ readonly type: "find" } & DocFound)

@@ -4,7 +4,6 @@ import {
   openCalendar,
   openDocumentWindow,
   openExportSpace,
-  openSheetAt,
   openTimeline,
 } from "./gesti-documenti.mjs";
 import {
@@ -12,12 +11,12 @@ import {
   openHeader,
   openLive,
   openNoteTypes,
-  openRichDocument,
   scrollLiveToEnd,
   touchBlocks,
   touchFormula,
   touchGridHandles,
 } from "./gesti-scrittura.mjs";
+import { openWordDocument } from "./gesti-documenti.mjs";
 import { DOCUMENT_WINDOW, KIT_DOCUMENTS_WINDOW, KIT_WINDOW, PHONE } from "./misure.mjs";
 
 export const S_KIT = [
@@ -103,7 +102,7 @@ export const S_TELEFONO = [
       ["mobile-schede-vive", "Il telefono: il contratto e i conti come schede vive", "live=schede-vive&pdf-scena=domanda&workbook=1"],
       ["mobile-schede-mancante", "Il telefono: un file mancante e un formato che la nota non mostra", "live=schede-vive&pdf-scena=domanda&workbook=1", "unsupported"],
       ["mobile-scheda-pdf", "Il telefono: la scheda PDF, dalla pagina 2", "live=schede-pdf&giro=editor", "pdf"],
-      ["mobile-scheda-documento", "Il telefono: il verbale in ODT a riposo", "live=scheda-documento", "document"],
+      ["mobile-scheda-documento", "Il telefono: la lettera in una scheda, a riposo", "live=scheda-documento&documento=lettera", "document"],
       ["mobile-scheda-disegno", "Il telefono: la pianta a riposo", "live=scheda-disegno", "drawing"],
       ["mobile-scheda-lavagna", "Il telefono: il percorso della visita a riposo", "live=scheda-lavagna", "canvas"],
       ["mobile-scheda-craft", "Il telefono: il logo di VectorCraft senza anteprima", "live=scheda-craft&craft-scheda=spente", "craft"],
@@ -338,48 +337,14 @@ export const S_TELEFONO = [
       },
     },
     // Il documento in piedi: la carta sta nella vista, e il pannello del
-    // documento sale dal basso, aperto dal pulsante col numero dei commenti.
+    // documento sale dal basso, dal pulsante dell'ispettore.
     {
       id: "mobile-document",
-      title: "Il telefono: un .docx con la carta larga quanto la vista e il pulsante dei commenti",
-      query: "rich=docx",
+      title: "Il telefono: un .docx con la carta larga quanto la vista",
+      query: "documento=lettera",
       viewport: PHONE,
       prepare: async (page) => {
-        await openRichDocument(page, "Documenti/Prova.docx");
-        // Il documento si scrive tutto: «Si scrive» sta in «…», e la testata
-        // non lo mostra (`shells/scrittoio/mobile/mobile.css`). Gli altri
-        // stati sì: il pallino resta il chip di 24 px del computer, non un
-        // cerchio di 44, e si tocca lo stesso 10 px sopra e sotto il suo
-        // centro (`shells/mobile/mobile.css`, PA T47). Lo si misura come
-        // «parti chiuse», per lo spazio di una misura sola: nello stesso giro
-        // il tipo torna quello vero, e la foto non lo vede.
-        await page.waitForFunction(() => {
-          const chip = document.querySelector(".pane.focus :is(.pane-head, .pane-toolbar) .pane-standing-chip");
-          const standing = chip?.parentElement;
-          if (!(chip instanceof HTMLElement) || !(standing instanceof HTMLElement) || standing.hidden) return false;
-          if (standing.dataset.standing !== "writes" || chip.getClientRects().length !== 0) return false;
-          const measure = () => {
-            if (chip.getClientRects().length === 0) return false;
-            const r = chip.getBoundingClientRect();
-            if (r.height > 24.5 || r.width >= 44) return false;
-            const x = r.left + r.width / 2;
-            const y = r.top + r.height / 2;
-            // Il suo tocco non copre la figura della modalità nella testata.
-            const mode = document.querySelector(".pane.focus .mode-btn");
-            const m = mode?.getBoundingClientRect();
-            const modeFree = !m || m.width === 0
-              || document.elementFromPoint(m.left + 1, m.top + m.height / 2)?.closest(".mode-btn") === mode;
-            return modeFree
-              && document.elementFromPoint(x, y - 10)?.closest(".pane-standing-chip") === chip
-              && document.elementFromPoint(x, y + 10)?.closest(".pane-standing-chip") === chip;
-          };
-          standing.dataset.standing = "closed";
-          try {
-            return measure();
-          } finally {
-            standing.dataset.standing = "writes";
-          }
-        }, null, { timeout: 5_000 });
+        await openWordDocument(page);
         // Il fuoco della tastiera sulla figura della modalità: sta subito
         // prima di «…» nella testata (`panels/document-head.ts`, come nel
         // prototipo), quindi dal menu un passo indietro; l'anello è quello di
@@ -401,13 +366,15 @@ export const S_TELEFONO = [
     {
       id: "mobile-document-panel",
       title: "Il telefono: i commenti del .docx nel foglio che sale dal basso",
-      query: "rich=docx",
+      query: "documento=lettera",
       viewport: PHONE,
       prepare: async (page) => {
-        await openRichDocument(page, "Documenti/Prova.docx");
-        await page.click(".pane.focus .rich-side-open");
+        await openWordDocument(page);
+        await page.click("#rail .rail-btn-inspector");
         await page.waitForSelector("#inspector-scrim:not([hidden])");
-        await page.waitForSelector(".rich-side-comments .rich-side-comment");
+        const comments = page.locator('#right-pane .box[data-box="rich.side.comments"]');
+        if (!(await comments.isVisible())) await page.click('#right-pane .mtab[data-mtab="x1"]');
+        await page.waitForSelector('#right-pane .box[data-box="rich.side.comments"] .dx-card[data-dx-cm]');
       },
     },
     // Il calendario della Base in piedi (T17): una colonna di giorni, col nome
