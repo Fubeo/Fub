@@ -654,7 +654,7 @@
    prototipo, e la bolla resta dove il prototipo la mette: fuori dalla carta,
    nel bordo del palco, invece che sopra la fine della riga. */
 .dx-marks[data-paged="false"] .dx-bub {
-  right: min(4px, calc(4px - (36 - var(--mr)) * var(--u)));
+  right: min(4px, calc(4px + var(--u) * (var(--mr) - 36)));
 }
 
 .dx[data-mode="scrittura"] {
