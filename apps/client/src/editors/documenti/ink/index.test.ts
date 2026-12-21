@@ -15,9 +15,11 @@ import { createDocFontRegistry, type FontFaceLike } from "../fonts/faces";
 import { mount as mountInput } from "../input";
 import { createFakeCanvas, fakePath } from "../paint/fake-canvas";
 import { mountDocumentiSurface } from "../surface";
+import { paintedAs } from "./erase";
 import { mount as mountInk } from "./index";
 import { docInkText } from "./strings";
 import { t } from "../../../i18n/strings";
+import { currentSavedPens, saveSavedPens } from "../../../state/saved-pens";
 
 const meta = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
 
@@ -204,30 +206,74 @@ describe("l'inchiostro nel documento", () => {
     await vi.waitFor(() => expect(b.notify).toHaveBeenCalledWith(docInkText("pageFull"), "guasto"));
   });
 
-  it("la gomma toglie i tratti che tocca in un passo solo; un punto vuoto non è un guasto; Esc li rimette", async () => {
+  it("la gomma attenua i tratti che tocca e alzandola li toglie in un comando solo; Esc li rimette", async () => {
     const b = await bench();
+    engineLasso(b);
+    const fade = vi.spyOn(b.ctx.painter, "fadeInk");
     b.ctx.state.set({ tab: "draw" });
     b.key("e");
-    let n = 0;
-    b.cmd.mockImplementation(async (name) => {
-      if (name === "draw.erase" && n++ === 0) throw new DocWorkerCallError({ code: "failed", message: "no ink stroke there" });
-      return { result: null } as never;
-    });
-    const undo = vi.spyOn(b.ctx.doc, "undo").mockResolvedValue({ result: null } as never);
-    b.fire("pointerdown", 100, 100);
-    b.fire("pointermove", 130, 100, { buttons: 1 });
-    b.fire("pointermove", 160, 100, { buttons: 1 });
-    b.fire("pointerup", 160, 100);
-    await vi.waitFor(() => expect(b.calls("draw.erase")).toHaveLength(3));
-    expect(b.calls("draw.erase").map(([, extra]) => extra)).toEqual([{}, {}, { join: true }]);
-    expect(b.notify).not.toHaveBeenCalled();
-    expect(undo).not.toHaveBeenCalled();
-
-    b.fire("pointerdown", 100, 200);
-    b.fire("pointermove", 130, 200, { buttons: 1 });
+    // Un punto lontano da ogni tratto non toglie niente e non è un guasto.
+    b.fire("pointerdown", 300, 300);
+    b.fire("pointerup", 300, 300);
+    // Un passo lungo che scavalca il tratto lo prende lo stesso.
+    b.fire("pointerdown", 120, 60);
+    b.fire("pointermove", 120, 160, { buttons: 1 });
+    await vi.waitFor(() => expect(fade).toHaveBeenCalled());
+    const faded = fade.mock.lastCall![0]!;
+    expect(faded({ k: "i", p: STROKE.ink!.paths[0]!, w: 2, c: "#d2332b", a: 1 })).toBe(true);
+    expect(faded({ k: "i", p: [[10, 10], [20, 20], [30, 30]], w: 2, c: "#d2332b", a: 1 })).toBe(false);
+    expect(b.calls("draw.erase")).toHaveLength(0);
     b.key("Escape");
-    await vi.waitFor(() => expect(undo).toHaveBeenCalledWith(-1));
+    expect(fade).toHaveBeenLastCalledWith(null);
     expect(b.ctx.state.get().tool).toBe("eraser");
+    b.fire("pointerup", 120, 160);
+
+    b.fire("pointerdown", 120, 110);
+    b.fire("pointerup", 120, 110);
+    await vi.waitFor(() => expect(b.calls("draw.erase")).toEqual([[{ items: [POS] }, undefined]]));
+    await vi.waitFor(() => expect(fade).toHaveBeenLastCalledWith(null));
+    expect(b.notify).not.toHaveBeenCalled();
+  });
+
+  it("se il documento cambia durante la passata la gomma toglie il tratto dov'è adesso", async () => {
+    const b = await bench();
+    engineLasso(b);
+    const moved = { ...STROKE, pos: { ...POS, off: 9 } } as DocObject;
+    let asks = 0;
+    vi.spyOn(b.ctx.doc, "objects").mockImplementation(async () => (asks++ === 0 ? { objects: [STROKE], revision: 1 } : { objects: [moved], revision: 2 }));
+    b.ctx.state.set({ tab: "draw" });
+    b.key("e");
+    b.fire("pointerdown", 120, 110);
+    b.fire("pointerup", 120, 110);
+    await vi.waitFor(() => expect(b.calls("draw.erase")).toEqual([[{ items: [moved.pos] }, undefined]]));
+  });
+
+  it("un tratto girato si riconosce fra le voci diritte della lista", () => {
+    const turned = { ...STROKE, x: 90, y: 90, w: 20, h: 20, deg: 90, ink: { ...STROKE.ink!, paths: [[[100, 90], [100, 100], [100, 110]]] } } as unknown as Parameters<typeof paintedAs>[0];
+    expect(paintedAs(turned)({ k: "i", p: [[90, 100], [100, 100], [110, 100]], w: 2, c: "#d2332b", a: 1 })).toBe(true);
+    expect(paintedAs(turned)({ k: "i", p: [[100, 90], [100, 100], [100, 110]], w: 2, c: "#d2332b", a: 1 })).toBe(false);
+  });
+
+  it("le penne salvate dell'app stanno nel riquadro dello stile: si salva quella in mano e si riprende con un clic", async () => {
+    const b = await bench();
+    saveSavedPens([{ name: "Giallo", pen: "highlighter", size: 18, color: "#a8ee9a", opacity: 1 }]);
+    const before = { ...PDF_HAND.style.hi };
+    try {
+      b.ctx.state.set({ tab: "draw" });
+      const strip = b.strip()!;
+      const pop = (): HTMLElement => b.root.querySelector<HTMLElement>('.pdk-pop[data-kind="style"]')!;
+      strip.querySelector<HTMLElement>('[data-pdk="style"]')!.click();
+      expect(pop().querySelectorAll("[data-saved]")).toHaveLength(1);
+      pop().querySelector<HTMLElement>("[data-save]")!.click();
+      expect(currentSavedPens()).toHaveLength(2);
+      expect(currentSavedPens()[1]).toMatchObject({ pen: PDF_HAND.penKind, color: PDF_HAND.style.pen.c, size: PDF_HAND.style.pen.s });
+      pop().querySelector<HTMLElement>('[data-saved="0"]')!.click();
+      expect(b.ctx.state.get().tool).toBe("hi");
+      expect(PDF_HAND.style.hi).toEqual({ c: "#a8ee9a", s: 18 });
+    } finally {
+      PDF_HAND.style.hi = before;
+      saveSavedPens([]);
+    }
   });
 
   it("«Nascondi l'inchiostro» dal vassoio arriva col bus e lo dice", async () => {

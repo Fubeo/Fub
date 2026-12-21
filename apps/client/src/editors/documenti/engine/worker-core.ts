@@ -22,6 +22,7 @@ import type {
   DocEngineErrorCode,
   DocFontNeed,
   DocHit,
+  DocInk,
   DocInkState,
   DocLink,
   DocObject,
@@ -247,6 +248,30 @@ function flag(value: unknown, what: string): boolean {
   return value;
 }
 
+/** Le penne che un tratto a mano può dire. */
+const INK_TOOLS: ReadonlySet<unknown> = new Set<DocInk["tool"]>(["pen", "pencil", "highlighter"]);
+
+/** Il tratto a mano di un oggetto di `fub_objects`, o `null` per gli altri. */
+function ink(value: unknown): DocInk | null {
+  if (value === null) return null;
+  const what = "ink stroke";
+  const i = record(value, what);
+  if (!INK_TOOLS.has(i.tool) || (i.color !== null && typeof i.color !== "string") || !Array.isArray(i.paths)) throw invalid(what);
+  return {
+    order: i.order === null ? null : count(i.order, what),
+    tool: i.tool as DocInk["tool"],
+    color: i.color,
+    width: finite(i.width, what),
+    paths: i.paths.map((path) => {
+      if (!Array.isArray(path)) throw invalid(what);
+      return path.map((p) => {
+        if (!Array.isArray(p) || p.length !== 2) throw invalid(what);
+        return [finite(p[0], what), finite(p[1], what)] as const;
+      });
+    }),
+  };
+}
+
 /** Un oggetto di `fub_objects`. */
 function object(value: unknown): DocObject {
   const what = "object";
@@ -276,6 +301,7 @@ function object(value: unknown): DocObject {
     hf: flag(o.hf, what),
     svg: o.svg,
     alt: o.alt,
+    ink: ink(o.ink),
   };
 }
 

@@ -17,7 +17,9 @@ mkdir -p "$FUB_LOG" "$FUB_STATO"
 # $FUB_CONF, `-local.conf`) sopra quelli del cluster: cloni, ambiente,
 # tetti di memoria delle corsie. Gli strumenti vedono FUB_CLUSTER=local.
 FUB_CONF_LOCAL=${FUB_CONF%.conf}-local.conf
-FUB_MODO=$(cat "$FUB_STATO/modo" 2>/dev/null); [ "$FUB_MODO" = local ] || FUB_MODO=cluster
+# Senza il file (modo «cluster») `cat` fallisce: con `|| true` non ferma chi
+# legge queste righe con `set -e` (env.sh, corpo.sh, installa.sh).
+FUB_MODO=$(cat "$FUB_STATO/modo" 2>/dev/null || true); [ "$FUB_MODO" = local ] || FUB_MODO=cluster
 if [ "$FUB_MODO" = local ]; then
   # shellcheck disable=SC1090
   [ -f "$FUB_CONF_LOCAL" ] && . "$FUB_CONF_LOCAL"

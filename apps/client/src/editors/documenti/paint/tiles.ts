@@ -1,6 +1,6 @@
 // Pianificazione e cache LRU dei tasselli Canvas2D delle pagine (Piano 7 T19).
 
-import type { PageDisplay } from "../engine/display";
+import type { DisplayInk, PageDisplay } from "../engine/display";
 import { paintPage, type DxStory, type PaintEnv } from "./paint";
 import type { Adapter } from "../../../theme/adapt";
 
@@ -179,6 +179,8 @@ export interface Painter {
   setTone(tone: Adapter | null): void;
   /** Dove si scrive: l'altro strato si sbiadisce. Se cambia, sporca tutti i tasselli e chiama `onStale`. */
   setWriting(writing: DxStory): void;
+  /** Attenua i tratti a mano che `faded` riconosce (`null`: nessuno). Sporca tutti i tasselli e chiama `onStale`. */
+  fadeInk(faded: ((item: DisplayInk) => boolean) | null): void;
   /** Toglie le tele di una pagina, lontana o smontata. */
   release(paper: HTMLElement): void;
   /** Quanti tasselli ha, in tutto. */
@@ -339,6 +341,12 @@ export function createPainter(options: PainterOptions): Painter {
     setWriting(writing) {
       if (disposed || (env.writing ?? "body") === writing) return;
       env = { ...env, writing };
+      gen++;
+      options.onStale?.();
+    },
+    fadeInk(faded) {
+      if (disposed || (env.faded ?? null) === faded) return;
+      env = { ...env, faded };
       gen++;
       options.onStale?.();
     },
