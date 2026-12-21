@@ -77,6 +77,11 @@ export const SCENE = [
     id: "documenti-vassoio-oggetto",
     title: "Documenti: un'immagine presa e la sezione Oggetto del vassoio, col testo intorno",
     query: LETTERA,
+    // A 1280 punti, coi due pannelli aperti e la linguetta «Disegna», «Elimina»
+    // va in «Altri comandi»: il prototipo, coi suoi pannelli, la tiene in vista
+    // e la mappa di conformità la legge. Come `documenti-intestazione`, la
+    // finestra è più larga (il banco delle foto la dà prima e rimette la sua dopo).
+    viewport: { width: 1680, height: 800 },
     prepare: async (page) => {
       await openWordDocument(page);
       const p = await punto(page, QUADRO);
@@ -85,6 +90,13 @@ export const SCENE = [
       await cornice(page, "img");
       await page.locator('.pane.focus .of-tab[data-sec="obj"]:not([hidden])').click();
       await page.waitForSelector('.pane.focus .of-bar[data-sec="obj"] [data-c="ow-inline"]');
+      // La mappa di conformità dà la sua finestra di 1280 punti: anche lì la
+      // finestra si allarga finché «Elimina» è in vista.
+      const remove = page.locator('.pane.focus .of-bar[data-sec="obj"] [data-c="o-x"]');
+      if (!(await remove.isVisible())) {
+        await page.setViewportSize({ width: 1680, height: page.viewportSize()?.height ?? 800 });
+        await remove.waitFor({ state: "visible" });
+      }
       await page.mouse.move(0, 0);
       await dueFotogrammi(page);
     },
