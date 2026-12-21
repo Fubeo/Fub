@@ -650,8 +650,11 @@
   text-align: center;
 }
 
+/* In Scrittura la carta del motore ha 18 punti di margine invece dei 36 del
+   prototipo, e la bolla resta dove il prototipo la mette: fuori dalla carta,
+   nel bordo del palco, invece che sopra la fine della riga. */
 .dx-marks[data-paged="false"] .dx-bub {
-  right: 4px;
+  right: min(4px, calc(4px - (36 - var(--mr)) * var(--u)));
 }
 
 .dx[data-mode="scrittura"] {
