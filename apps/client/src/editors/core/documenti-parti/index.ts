@@ -3,6 +3,7 @@
 // (`merge=union` in `.gitattributes`).
 import { bar } from "./bar";
 import { find } from "./find";
+import { ink } from "./ink";
 import { input } from "./input";
 import { objects } from "./objects";
 import { proof } from "./proof";
@@ -19,5 +20,6 @@ export const PARTS: readonly DocumentiPart[] = [
   objects,
   proof,
   views,
+  ink,
   states,
 ];

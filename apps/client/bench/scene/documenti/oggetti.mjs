@@ -18,11 +18,16 @@ const GIRO = [[392, 214], [474, 200], [584, 222], [594, 300], [560, 372], [450, 
 
 const cornice = (page, k) => page.waitForSelector(`.pane.focus .dx-frame[data-k="${k}"]`, { timeout: 10_000 });
 
-/// Il punto della finestra dove sta `at` della pagina numero `pagina`.
+/// Quanto è larga la pagina nella finestra di 1280 punti, per cui sono presi i punti qui sopra.
+const LARGA = 668;
+
+/// Il punto della finestra dove sta `at` della pagina numero `pagina`. In una finestra più larga
+/// lo zoom cresce con la pagina, e il punto con lui.
 async function punto(page, at, pagina = 0) {
   const paper = await page.locator(".pane.focus .dx-paper").nth(pagina).boundingBox();
   if (!paper) throw new Error(`la pagina ${pagina + 1} della lettera non si vede`);
-  return { x: paper.x + at.x, y: paper.y + at.y };
+  const k = paper.width / LARGA;
+  return { x: paper.x + at.x * k, y: paper.y + at.y * k };
 }
 
 /// Porta il puntatore sul punto e aspetta che il riquadro sappia che lì c'è un oggetto: il cursore cambia
@@ -77,6 +82,11 @@ export const SCENE = [
     id: "documenti-vassoio-oggetto",
     title: "Documenti: un'immagine presa e la sezione Oggetto del vassoio, col testo intorno",
     query: LETTERA,
+    // A 1280 punti, coi due pannelli aperti e la linguetta «Disegna», «Elimina»
+    // va in «Altri comandi»: il prototipo, coi suoi pannelli, la tiene in vista
+    // e la mappa di conformità la legge. Come `documenti-intestazione`, la
+    // finestra è più larga (il banco delle foto la dà prima e rimette la sua dopo).
+    viewport: { width: 1680, height: 800 },
     prepare: async (page) => {
       await openWordDocument(page);
       const p = await punto(page, QUADRO);
@@ -85,6 +95,13 @@ export const SCENE = [
       await cornice(page, "img");
       await page.locator('.pane.focus .of-tab[data-sec="obj"]:not([hidden])').click();
       await page.waitForSelector('.pane.focus .of-bar[data-sec="obj"] [data-c="ow-inline"]');
+      // La mappa di conformità dà la sua finestra di 1280 punti: anche lì la
+      // finestra si allarga finché «Elimina» è in vista.
+      const remove = page.locator('.pane.focus .of-bar[data-sec="obj"] [data-c="o-x"]');
+      if (!(await remove.isVisible())) {
+        await page.setViewportSize({ width: 1680, height: page.viewportSize()?.height ?? 800 });
+        await remove.waitFor({ state: "visible" });
+      }
       await page.mouse.move(0, 0);
       await dueFotogrammi(page);
     },

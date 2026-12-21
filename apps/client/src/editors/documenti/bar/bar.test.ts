@@ -45,6 +45,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     selected: null,
     blank: false,
     disabled: [],
+    ink: { any: false, hidden: false },
     revision: 1,
     ...over,
   };
@@ -465,6 +466,26 @@ describe("il vassoio del documento (T27)", () => {
     t.setEngine({ track: true });
     t.select();
     await vi.waitFor(() => expect(t.handle.offers.status().map((s) => s.id)).toEqual(["tracking"]));
+  });
+
+  it("Disegna: «Nascondi l'inchiostro» vuole dei segni, si accende quando sono nascosti e lo chiede alla parte «ink»", async () => {
+    const t = setup({ tab: "draw" });
+    const asked: number[] = [];
+    t.ctx.bus.on("ink:hide", () => asked.push(1));
+    await loaded(t);
+    expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("true");
+    t.setEngine({ ink: { any: true, hidden: false } });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("false"));
+    expect(t.btn("k-hide").getAttribute("aria-pressed")).toBe("false");
+    t.btn("k-hide").click();
+    expect(asked).toEqual([1]);
+    expect(t.sent.filter((each) => each.command === "review.hideInk")).toEqual([]);
+    // Nascosto, si riaccende anche se il motore non ne vede più (l'inchiostro nascosto non si tocca).
+    t.setEngine({ ink: { any: false, hidden: true } });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("k-hide").getAttribute("aria-pressed")).toBe("true"));
+    expect(t.btn("k-hide").getAttribute("aria-disabled")).toBe("false");
   });
 
   it("Registra non manda il comando da sé: lo chiede al pannello delle revisioni, che chiede chi firma", async () => {

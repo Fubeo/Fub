@@ -99,7 +99,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
   return { bridge, live };
 }
 
-const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, disabled: [], revision: "1" };
+const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, disabled: [], ink: { any: true, hidden: false }, revision: "1" };
 
 let nextId = 1;
 const call = (request: DocWorkerRequest) => ({ kind: "call" as const, id: nextId++, request });
@@ -164,6 +164,9 @@ describe("il cuore del worker", () => {
     expect(drawn.reply).toMatchObject({ ok: true, result: { type: "cmd", result: { pos: { off: 4 } }, also: [], revision: 2 } });
     expect((await core(call({ type: "display", docId: 7, page: 0 }))).reply).toMatchObject({ ok: true, result: { revision: 2 } });
 
+    const state = await core(call({ type: "state", docId: 7, selection: null, ids: [] }));
+    expect(state.reply).toMatchObject({ ok: true, result: { type: "state", state: { changes: 2, ink: { any: true, hidden: false }, revision: 1 } } });
+
     const fonts = await core(call({ type: "fontsNeeded", docId: 7 }));
     expect(fonts.reply).toMatchObject({ ok: true, result: { fonts: [{ font: "Calibri", shownAs: ["Carlito"], metricCompatible: true }] } });
 
@@ -223,6 +226,8 @@ describe("il cuore del worker", () => {
       // Il sostituto è una lista: il motore dà anche le famiglie di ripiego.
       [{ type: "fontsNeeded", docId: 1 }, { fub_fonts_needed: () => ({ fonts: [{ font: "Calibri", shown_as: "Carlito", metric_compatible: true }] }) }],
       [{ type: "relayout", docId: 1 }, { fub_relayout: () => ({ pages: 1, dirty: [], revision: 2 }) }],
+      // Lo stato senza la parola sull'inchiostro.
+      [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, ink: { any: 1, hidden: false } }) }],
       // Un numero di pagina che il vassoio non sa dire, e un piè senza il suo testo.
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, page: { ...STATE.page, number: "pari" } }) }],
       [{ type: "state", docId: 1, selection: null, ids: [] }, { fub_state: () => ({ ...STATE, page: { ...STATE.page, footer: {} } }) }],

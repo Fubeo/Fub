@@ -98,6 +98,15 @@ pub(crate) fn changes(s: &mut Session) -> Vec<(Pos, Pos)> {
         .collect()
 }
 
+/// Se il documento ha almeno un tratto d'inchiostro, anche nascosto: la
+/// sezione Disegna del vassoio lo chiede per «Nascondi inchiostro» e
+/// «Riproduci». Si conta sull'impaginazione, che c'è già.
+pub(crate) fn any_ink(s: &mut Session) -> bool {
+    let layout = s.layout();
+    (0..layout.pages.len())
+        .any(|page| !wordcraft_engine::cmd::draw::ink_on(s, &layout, page).is_empty())
+}
+
 /// La selezione sta su una revisione: il cursore dentro o su un suo bordo,
 /// una scelta che ne copre almeno un pezzo.
 fn on_change(sel: &Selection, changes: &[(Pos, Pos)]) -> bool {

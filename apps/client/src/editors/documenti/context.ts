@@ -194,6 +194,12 @@ export interface DxState {
   subscribe(listener: (state: DxStateValue, previous: DxStateValue) => void): Disposer;
 }
 
+/**
+ * L'attrezzo del lazo in `state.tool`: lo prende la parte degli oggetti, e lo
+ * mette in mano anche l'astuccio dell'inchiostro (le parti non si importano fra loro).
+ */
+export const DX_LASSO_TOOL = "riquadro";
+
 /** Un gestore del puntatore: `true` se prende l'evento. */
 export type PointerHandler = (event: PointerEvent) => boolean;
 
