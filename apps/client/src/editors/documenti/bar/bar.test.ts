@@ -378,7 +378,7 @@ describe("il menu del tasto destro (T27)", () => {
     expect(menu.insert).toContain("rich.comment");
     item(menu.insert, "documenti.footnote").run?.();
     item(menu.tail, "documenti.find").run?.();
-    expect(t.sent.at(-1)).toEqual({ command: "references.footnote", params: {} });
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "references.footnote", params: {} });
     expect(menu.context).toBeUndefined();
     expect(menu.miniBar).toBe(false);
   });
@@ -389,7 +389,7 @@ describe("il menu del tasto destro (T27)", () => {
     const styles = await item(t.handle.offers.menu(null)!.edit, "documenti.style").load!();
     expect(styles.map((entry) => (typeof entry === "string" ? entry : entry.label))).toEqual([styleLabel("heading 1")]);
     (styles[0] as SurfaceMenuItem).run?.();
-    expect(t.sent.at(-1)).toEqual({ command: "para.style", params: { style: "Heading1" } });
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "para.style", params: { style: "Heading1" } });
   });
 
   it("su una revisione e in una cella le voci di ciò che sta al cursore, spente dove il motore non le fa", async () => {
@@ -399,11 +399,11 @@ describe("il menu del tasto destro (T27)", () => {
     const menu = t.handle.offers.menu(null)!;
     expect(menu.target.kind).toBe("table");
     item(menu.context, "documenti.review.accept").run?.();
-    expect(t.sent.at(-1)).toEqual({ command: "review.accept" });
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "review.accept" });
     const table = item(menu.context, "documenti.table");
     expect(item(table.items, "documenti.table.column.delete").enabled).toBe(false);
     item(table.items, "documenti.table.row.below").run?.();
-    expect(t.sent.at(-1)).toEqual({ command: "table.insertRowBelow" });
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "table.insertRowBelow" });
   });
 
   it("in sola lettura si copia e si cerca, senza scrivere; senza selezione non si copia", async () => {
@@ -443,13 +443,13 @@ describe("il menu del tasto destro (T27)", () => {
       const clipboard = t.handle.offers.menu(null)!.clipboard!;
       clipboard.run("copy");
       await vi.waitFor(() => expect(written).toEqual([["text/plain", "text/html"]]));
-      expect(t.sent.at(-1)).toEqual({ command: "edit.copy" });
+      expect(t.sent.slice(-1)[0]).toEqual({ command: "edit.copy" });
       clipboard.run("paste");
-      await vi.waitFor(() => expect(t.sent.at(-1)).toEqual({ command: "edit.paste", params: { text: "ciao", html: "<b>ciao</b>", privateClipboard: false } }));
+      await vi.waitFor(() => expect(t.sent.slice(-1)[0]).toEqual({ command: "edit.paste", params: { text: "ciao", html: "<b>ciao</b>", privateClipboard: false } }));
       clipboard.run("paste-plain");
-      await vi.waitFor(() => expect(t.sent.at(-1)).toEqual({ command: "edit.paste", params: { text: "ciao", privateClipboard: false } }));
+      await vi.waitFor(() => expect(t.sent.slice(-1)[0]).toEqual({ command: "edit.paste", params: { text: "ciao", privateClipboard: false } }));
       clipboard.run("select-all");
-      expect(t.sent.at(-1)).toEqual({ command: "select.all" });
+      expect(t.sent.slice(-1)[0]).toEqual({ command: "select.all" });
       expect(document.activeElement).toBe(t.ime);
     } finally {
       undeclare();
