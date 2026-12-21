@@ -62,9 +62,12 @@ quello di prima.
 - **Il vassoio** (parte `bar`, T27) è la barra a sezioni del kit
   (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
-  allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
-  interruzione di pagina, sommario, numero di pagina), Disegna («Riproduci»,
-  «Trasforma in forma», «Forma automatica», «Nascondi l'inchiostro»; gli
+  allineamento, interlinea), Inserisci (tabella dalla griglia di 6×8 caselle,
+  forme dal loro menu, casella di testo, equazione col modulo che la cambia
+  mentre si scrive, un passo di Annulla per tutto il modulo; nota a piè di
+  pagina e di chiusura, interruzione di pagina, sommario, numero di pagina;
+  le voci stanno in `bar/insert.ts`), Disegna («Riproduci», «Trasforma in
+  forma», «Forma automatica», «Nascondi l'inchiostro»; gli
   attrezzi stanno nell'astuccio, vedi sotto), Layout (margini,
   orientamento, dimensione della carta; intestazione e piè di pagina, ognuno
   con un modulo a comparsa, `bar/running-form.ts`: l'interruttore lo mette o
