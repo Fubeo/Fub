@@ -12,9 +12,8 @@
 //
 // Le sezioni che qui mancano (Disegna, Oggetto), le voci di Inserisci che
 // vogliono un riquadro (tabella, immagine, disegno, forme, casella, equazione,
-// link), la testata e il piè di pagina di Layout arrivano
-// con le loro parti: la riga del vassoio in `docs/TODO.md`.
-import type { DocCommandState } from "../engine/protocol";
+// link) arrivano con le loro parti: la riga del vassoio in `docs/TODO.md`.
+import type { DocCommandState, DocPageState } from "../engine/protocol";
 import {
   OF_INK,
   officeColors,
@@ -26,6 +25,7 @@ import {
   type OfficeSwatch,
 } from "../../../kit/office-bar";
 import { readBinding } from "../../../ui/commands";
+import { openBandForm, type Band } from "./running-form";
 import { barText as t, type BarKey } from "./strings";
 
 /** Ciò che le voci leggono: il motore, il file e i due colori ricordati. */
@@ -54,8 +54,12 @@ export interface DocStyleEntry {
 export interface BarDeps {
   /** Lo stato di adesso, senza i colori ricordati (li tiene lo spec). */
   read(): Omit<BarState, "lastInk" | "lastHl">;
-  /** Dà un comando del motore alla selezione del riquadro; poi lo stato si rilegge. */
-  send(command: string, params?: Readonly<Record<string, unknown>>): void;
+  /**
+   * Dà un comando del motore alla selezione del riquadro; poi lo stato si
+   * rilegge. `stay` tiene la selezione dov'era (l'intestazione cambiata dal
+   * vassoio), `join` mette il comando nel passo di Annulla di prima.
+   */
+  send(command: string, params?: Readonly<Record<string, unknown>>, extra?: SendExtra): void;
   undo(step: -1 | 1): void;
   /** Gli stili del documento (`styles.list`), letti quando si apre il menu. */
   styles(): Promise<readonly DocStyleEntry[]>;
@@ -64,6 +68,10 @@ export interface BarDeps {
   comment(): void;
   /** La riga «Trova». */
   find(): void;
+  /** Si scrive sulla pagina: il modo Pagina, l'unico che mostra intestazione e piè. */
+  paged(): boolean;
+  /** Porta il cursore a scrivere nell'intestazione (o nel piè) della pagina del cursore. */
+  editBand(which: Band): void;
   /** Il riquadro dello zoom, sotto il pulsante. */
   zoom(anchor: HTMLElement): void;
   /** Nasconde l'inchiostro, o lo mostra se è nascosto (la parte «ink»). */
@@ -75,6 +83,12 @@ export interface BarDeps {
 }
 
 type Params = Readonly<Record<string, unknown>>;
+
+/** Ciò che un comando del vassoio può portare oltre ai parametri. */
+export interface SendExtra {
+  readonly stay?: boolean;
+  readonly join?: boolean;
+}
 type Spec = OfficeControlSpec<BarState>;
 type Item = OfficeItemSpec<BarState>;
 
@@ -158,6 +172,9 @@ export const BAR_COMMANDS: readonly string[] = [
   "insert.pageBreak",
   "references.toc",
   "insert.pageField",
+  "insert.header",
+  "insert.footer",
+  "insert.pageNumber",
   "layout.margins",
   "layout.orientation",
   "layout.size",
@@ -236,7 +253,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
   /** Spenta dal motore: il perché generico, la voce non sa dire di più. */
   const engineOff = (s: BarState, command: string): string | false =>
     s.cmd?.disabled.includes(command) === true && t("off.engine");
-  const send = (command: string, params?: Params): void => deps.send(command, params);
+  const send = (command: string, params?: Params, extra?: SendExtra): void => deps.send(command, params, extra);
 
   const toggle = (id: string, name: BarKey, chord: string, command: string, key: string, glyph: { glyph?: string; gcls?: string; icon?: string }, pri: number): Spec => ({
     id,
@@ -455,6 +472,32 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       if (!checked) send(command, params);
     },
   });
+  /** «Intestazione» e «Piè di pagina»: accese se ci sono, il modulo per il testo (`dxRunning`). */
+  const band = (which: Band, pri: number): Item => {
+    const [set, remove] = which === "head" ? ["insert.header", "insert.removeHeader"] : ["insert.footer", "insert.removeFooter"];
+    return {
+      id: which,
+      name: t(which),
+      text: t(which),
+      icon: which === "head" ? "page-head" : "page-foot",
+      pri,
+      on: (s) => (which === "head" ? s.cmd?.page.header : s.cmd?.page.footer) != null,
+      off: (s) => engineOff(s, set),
+      open: (anchor) => {
+        const page = state().cmd?.page;
+        openBandForm(anchor, {
+          which,
+          band: (which === "head" ? page?.header : page?.footer) ?? null,
+          sections: page?.sections ?? 1,
+          paged: deps.paged(),
+          toggle: (on, text) => (on ? send(set, { text }, { stay: true }) : send(remove, undefined, { stay: true })),
+          write: (text, join) => send(set, { text }, { stay: true, join }),
+          page: () => deps.editBand(which),
+          back,
+        });
+      },
+    };
+  };
   const layout: Item[] = [
     {
       id: "marg",
@@ -485,6 +528,37 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       pri: 6,
       off: (s) => engineOff(s, "layout.size"),
       menu: (s) => DX_PAPER.map(([engine, name, note]) => choice(t(name), t(note), s.cmd?.page.paper === engine, "layout.size", { name: engine })),
+    },
+    "|",
+    band("head", 5),
+    band("foot", 4),
+    {
+      id: "pnum",
+      name: t("pnum"),
+      text: t("pnum.text"),
+      icon: "page-num",
+      pri: 3,
+      off: (s) => engineOff(s, "insert.pageNumber"),
+      menu: (s) => {
+        // Le parole di «Pagina 1 di 2» nella lingua di Fub: il motore riconosce
+        // il numero che ha messo con queste, e lo cambia invece di aggiungerne un altro.
+        const words = [t("pnum.before"), t("pnum.between")];
+        const now = s.cmd?.page.number;
+        const pick = (key: BarKey, id: DocPageState["number"], params: Params) => ({
+          label: t(key),
+          choice: "radio" as const,
+          checked: now === id,
+          run: () => {
+            if (now !== id) send("insert.pageNumber", { ...params, words }, { stay: true });
+          },
+        });
+        return [
+          pick("pnum.none", "none", { remove: true }),
+          pick("pnum.center", "center", { align: "center" }),
+          pick("pnum.right", "right", { align: "right" }),
+          pick("pnum.of", "of", { format: "x of y" }),
+        ];
+      },
     },
   ];
 

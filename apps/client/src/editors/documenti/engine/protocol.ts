@@ -83,6 +83,22 @@ export interface DocPageState {
   readonly landscape: boolean;
   /** Il gruppo di margini che corrisponde (`normal`, `narrow`…), o `null` se sono di misura libera. */
   readonly margins: string | null;
+  /**
+   * L'intestazione della sezione del cursore: `null` se non c'è; `text` è il
+   * suo testo quando è semplice (un paragrafo senza formato suo né oggetti),
+   * altrimenti `null`: allora si modifica sulla pagina.
+   */
+  readonly header: DocBandState | null;
+  readonly footer: DocBandState | null;
+  /** Il numero di pagina nel piè: com'è fatto dalla galleria, `other` se scritto a mano. */
+  readonly number: "none" | "center" | "right" | "of" | "other";
+  /** Quante sezioni ha il documento. */
+  readonly sections: number;
+}
+
+/** Un'intestazione o un piè di pagina accesi. */
+export interface DocBandState {
+  readonly text: string | null;
 }
 
 /**
@@ -293,6 +309,8 @@ export type DocWorkerRequest =
       readonly join?: boolean;
       /** La pagina su cui il riquadro scrive nell'intestazione o nel piè di pagina: la stessa parte sta su molte. */
       readonly page?: number;
+      /** Dopo il comando la selezione torna quella di prima (il vassoio cambia l'intestazione senza entrarci). */
+      readonly stay?: boolean;
     }
   | { readonly type: "objects"; readonly docId: number; readonly ask: DocObjectsAsk }
   /** Mette o cambia un disegno di Fub; risponde come `cmd`, col suo posto in `result.pos`. */

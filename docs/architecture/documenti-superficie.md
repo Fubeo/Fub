@@ -59,13 +59,21 @@ quello di prima.
   allineamento, interlinea), Inserisci (nota a piè di pagina e di chiusura,
   interruzione di pagina, sommario, numero di pagina), Disegna («Nascondi
   l'inchiostro»; gli attrezzi stanno nell'astuccio, vedi sotto), Layout (margini,
-  orientamento, dimensione della carta), Revisione («Registra», i passi fra
+  orientamento, dimensione della carta; intestazione e piè di pagina, ognuno
+  con un modulo a comparsa, `bar/running-form.ts`: l'interruttore lo mette o
+  lo toglie da ogni sezione, il campo riscrive il testo quando è semplice,
+  mandato dopo una pausa della scrittura come un passo solo di annulla, con
+  `stay` perché il cursore resti nel corpo; «Modifica sulla pagina», in
+  Pagina, porta il cursore nella fascia; numero di pagina dalla galleria,
+  centrato, a destra o «Pagina X di Y» con le parole della lingua
+  dell'interfaccia), Revisione («Registra», i passi fra
   le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
   cursore in una cella, Tabella (righe, colonne, elimina). A destra il
   pulsante di «Trova» e quello dello zoom, che dice il numero del riquadro
   (`DxState.zoomShown`): valgono anche in sola lettura. Lo stato delle voci viene dal motore
   (`DocumentHandle.state`, `fub_state` del ponte: il formato, il paragrafo,
-  annulla e ripeti, «Registra», la carta della sezione, quante revisioni ha
+  annulla e ripeti, «Registra», la carta della sezione con la sua
+  intestazione, il suo piè e il numero di pagina, quante revisioni ha
   il corpo e se il cursore è su una, se c'è inchiostro e se è nascosto, i
   comandi spenti), riletto al fotogramma dopo
   un cambio di selezione, di stato del riquadro o un comando; una risposta

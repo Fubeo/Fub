@@ -14,6 +14,7 @@ use wordcraft_doc::props::LineSpacing;
 use wordcraft_doc::section::NumFormat;
 use wordcraft_doc::{Align, Pos};
 use wordcraft_engine::{Selection, Session};
+use wordcraft_layout::DocLayout;
 
 use crate::commands;
 
@@ -59,14 +60,21 @@ fn paragraph(s: &Session) -> Value {
 }
 
 /// La carta della sezione del cursore: il nome del formato (o `null` se non
-/// è uno dei soliti), il verso e il gruppo di margini che le corrisponde.
-fn page(s: &Session) -> Value {
+/// è uno dei soliti), il verso e il gruppo di margini che le corrisponde;
+/// poi l'intestazione, il piè e il numero di pagina ([`crate::running`]).
+fn page(s: &Session, layout: &DocLayout) -> Value {
     let sect = wordcraft_engine::cmd::page::sect(s);
-    json!({
+    let mut page = json!({
         "paper": wordcraft_geom::paper_name(sect.page_w, sect.page_h),
         "landscape": sect.landscape,
         "margins": wordcraft_engine::cmd::page::margins_preset_at(s),
-    })
+    });
+    if let (Value::Object(page), Value::Object(running)) =
+        (&mut page, crate::running::state(s, layout))
+    {
+        page.extend(running);
+    }
+    page
 }
 
 /// Dove comincia e dove finisce ogni revisione del corpo, come le elenca
@@ -166,7 +174,7 @@ fn history_off(s: &Session, id: &str) -> bool {
 /// "disabled"}`. `ids` sono le voci da provare: un id fuori dall'elenco del ponte risulta spento.
 /// `changes` sono le revisioni del corpo ([`changes`]), che il documento
 /// aperto tiene da parte finché non cambia.
-pub(crate) fn of(s: &Session, ids: &[String], changes: &[(Pos, Pos)]) -> Value {
+pub(crate) fn of(s: &Session, layout: &DocLayout, ids: &[String], changes: &[(Pos, Pos)]) -> Value {
     let disabled: Vec<&str> = ids
         .iter()
         .filter(|id| !commands::allowed(id) || s.why_disabled(id).is_some() || history_off(s, id))
@@ -179,7 +187,7 @@ pub(crate) fn of(s: &Session, ids: &[String], changes: &[(Pos, Pos)]) -> Value {
         "redo": s.can_redo(),
         "track": s.doc.settings.track_changes,
         "table": s.sel.focus.path.cell().is_some(),
-        "page": page(s),
+        "page": page(s, layout),
         "changes": changes.len(),
         "change": on_change(&s.sel, changes),
         "selection": s.sel.anchor != s.sel.focus,

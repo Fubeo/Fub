@@ -29,5 +29,6 @@ pub mod find;
 pub mod geometry;
 pub mod objects;
 pub mod proof;
+pub mod running;
 pub mod state;
 pub mod view;

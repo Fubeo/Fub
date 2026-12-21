@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPartContext, type DocumentHandle, type DxStateValue, type PaneState, type PartContextHandle } from "../context";
-import type { DocCommandState } from "../engine/protocol";
+import type { DocCommandState, DocPageState } from "../engine/protocol";
 import type { DocCommandOutcome } from "../engine/client";
 import { mount } from "./index";
 import { BAR_COMMANDS, styleLabel } from "./spec";
@@ -27,6 +27,8 @@ const INITIAL: DxStateValue = {
 
 const SEL = { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } as unknown as DocCommandOutcome["selection"];
 
+const PAGE: DocPageState = { paper: "A4", landscape: false, margins: "normal", header: null, footer: null, number: "none", sections: 1 };
+
 function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
   return {
     format: { bold: false, italic: false, font: "Calibri", size: 11 },
@@ -35,7 +37,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     redo: false,
     track: false,
     table: false,
-    page: { paper: "A4", landscape: false, margins: "normal" },
+    page: PAGE,
     changes: 0,
     change: false,
     selection: true,
@@ -51,11 +53,11 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
 /** Una parte montata sopra un documento finto: i comandi dati, lo stato che il motore risponde. */
 function setup(initial: Partial<DxStateValue> = {}) {
   let now = engineState();
-  const sent: { command: string; params?: unknown }[] = [];
+  const sent: { command: string; params?: unknown; extra?: unknown }[] = [];
   const paneListeners = new Set<() => void>();
   const doc = {
-    cmd: vi.fn(async (command: string, params?: unknown): Promise<DocCommandOutcome> => {
-      sent.push(params === undefined ? { command } : { command, params });
+    cmd: vi.fn(async (command: string, params?: unknown, extra?: unknown): Promise<DocCommandOutcome> => {
+      sent.push({ command, ...(params === undefined ? {} : { params }), ...(extra === undefined ? {} : { extra }) });
       const result = command === "styles.list"
         ? [{ id: "Heading1", name: "heading 1", kind: "paragraph", quick: true }, { id: "Strong", name: "Strong", kind: "character", quick: true }]
         : null;
@@ -65,7 +67,7 @@ function setup(initial: Partial<DxStateValue> = {}) {
     undo: vi.fn(async () => ({ result: null, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" })),
     display: vi.fn(),
     hit: vi.fn(),
-    caret: vi.fn(),
+    caret: vi.fn(async () => ({ caret: { page: 1, x: 0, top: 0, height: 13, width: 1 }, rects: [], selection: SEL })),
     pageCount: () => 1,
     subscribe: () => () => {},
   } as unknown as DocumentHandle & { cmd: ReturnType<typeof vi.fn>; state: ReturnType<typeof vi.fn>; undo: ReturnType<typeof vi.fn> };
@@ -222,7 +224,7 @@ describe("il vassoio del documento (T27)", () => {
 
   it("Layout segna la carta di adesso e cambia solo ciò che si sceglie", async () => {
     const t = setup({ tab: "layout" });
-    t.setEngine({ page: { paper: "A5", landscape: false, margins: null } });
+    t.setEngine({ page: { ...PAGE, paper: "A5", margins: null } });
     await loaded(t);
     const choose = (id: string, label: string): Record<string, string | null> => {
       t.btn(id).click();
@@ -513,5 +515,77 @@ describe("i nomi degli stili di Word", () => {
     expect(styleLabel("Header")).toBe(barText("style.Header"));
     expect(styleLabel("Footer")).toBe(barText("style.Footer"));
     expect(styleLabel("Lettera")).toBe("Lettera");
+  });
+
+  it("intestazione e piè: accesi se ci sono, il modulo li accende e ci scrive senza portarci il cursore", async () => {
+    const t = setup({ tab: "layout" });
+    t.setEngine({ page: { ...PAGE, footer: { text: null } } });
+    await loaded(t);
+    expect(t.btn("head").getAttribute("aria-pressed")).toBe("false");
+    expect(t.btn("foot").getAttribute("aria-pressed")).toBe("true");
+
+    t.btn("head").click();
+    const form = document.querySelector<HTMLElement>(".of-pop.of-form")!;
+    const tog = form.querySelector<HTMLElement>('.tog[role="switch"]')!;
+    const input = form.querySelector<HTMLInputElement>("input.of-in")!;
+    expect(tog.getAttribute("aria-checked")).toBe("false");
+    expect(form.querySelector(".of-note")?.textContent).toBe(barText("band.note.head"));
+    tog.click();
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.header", params: { text: "" }, extra: { stay: true } });
+
+    // Ciò che si scrive va al motore dopo una pausa, i tasti dopo il primo nello stesso passo di Annulla.
+    input.value = "Rel";
+    input.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.header", params: { text: "Rel" }, extra: { stay: true, join: false } }));
+    input.value = "Relazione";
+    input.dispatchEvent(new Event("input"));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(document.querySelector(".of-pop")).toBeNull();
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.header", params: { text: "Relazione" }, extra: { stay: true, join: true } });
+
+    // Un piè col formato suo non ha il campo: si modifica sulla pagina, quella del cursore.
+    t.btn("foot").click();
+    const own = document.querySelector<HTMLElement>(".of-pop.of-form")!;
+    expect(own.querySelector("input")).toBeNull();
+    expect(own.querySelector(".of-note")?.textContent).toBe(barText("band.note.foot") + barText("band.own"));
+    own.querySelector<HTMLElement>('[data-x="page"]')!.click();
+    await vi.waitFor(() => expect(t.ctx.state.get().hf).toBe(true));
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.editFooter", params: { page: 1 }, extra: { page: 1 } });
+
+    t.btn("foot").click();
+    document.querySelector<HTMLElement>('.of-pop .tog[role="switch"]')!.click();
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.removeFooter", extra: { stay: true } });
+  });
+
+  it("fuori dal modo Pagina «Modifica sulla pagina» è spento, e la nota dice perché", async () => {
+    const t = setup({ tab: "layout", mode: "scrittura" });
+    t.setEngine({ page: { ...PAGE, sections: 2 } });
+    await loaded(t);
+    t.btn("head").click();
+    const form = document.querySelector<HTMLElement>(".of-pop.of-form")!;
+    expect(form.querySelector("label")?.firstChild?.textContent).toBe(barText("band.text.section"));
+    expect(form.querySelector<HTMLButtonElement>('[data-x="page"]')!.disabled).toBe(true);
+    expect(form.querySelector(".of-note")?.textContent).toBe(barText("band.note.head") + barText("band.page.off"));
+  });
+
+  it("il numero di pagina segna com'è e manda le parole nella lingua di Fub", async () => {
+    const t = setup({ tab: "layout" });
+    t.setEngine({ page: { ...PAGE, footer: { text: null }, number: "center" } });
+    await loaded(t);
+    const words = [barText("pnum.before"), barText("pnum.between")];
+    const choose = (label: string): string[] => {
+      t.btn("pnum").click();
+      const items = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+      const checked = items.map((el) => el.getAttribute("aria-checked") ?? "");
+      items.find((el) => el.textContent?.includes(label))!.click();
+      return checked;
+    };
+    expect(choose(barText("pnum.of"))).toEqual(["false", "true", "false", "false"]);
+    choose(barText("pnum.center"));
+    choose(barText("pnum.none"));
+    expect(t.sent).toEqual([
+      { command: "insert.pageNumber", params: { format: "x of y", words }, extra: { stay: true } },
+      { command: "insert.pageNumber", params: { remove: true, words }, extra: { stay: true } },
+    ]);
   });
 });
