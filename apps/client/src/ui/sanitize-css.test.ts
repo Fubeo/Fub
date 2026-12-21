@@ -159,6 +159,21 @@ describe("allowlist CSS", () => {
     expect(themeCssViolations(css, POLICY)[0]?.detail).toContain("color-mix");
   });
 
+  // Un meno o un numero davanti a una parentesi è aritmetica, non il nome di
+  // una funzione: `calc(4px - (36 - var(--mr)))` è CSS valido. Un nome vero
+  // staccato dalla parentesi resta controllato, anche scritto con escape.
+  it("l'aritmetica fra parentesi di calc passa, i nomi staccati restano controllati", () => {
+    const ok = `:root { --text: #fff; --bg: #000; } .brand {
+      border-radius: min(4px, calc(4px - (36 - var(--text)) * 2px));
+      outline-width: calc(2 * (3px + 1px) - -1 * (2px));
+    }`;
+    expect(themeCssViolations(ok, POLICY)).toEqual([]);
+    for (const value of ["calc(1px - url (x))", "calc(1px - \\75 rl (x))", "calc(1px - -moz-element (x))"]) {
+      const css = `:root { --text: #fff; --bg: #000; } .brand { border-radius: ${value}; }`;
+      expect(themeCssViolations(css, POLICY).map(({ code }) => code), value).not.toEqual([]);
+    }
+  });
+
   it("ammette custom property canoniche ma non alias ottenuti con casing o escape", () => {
     const valid = `:root { --text: rgb(255, 255, 255); --bg: #000; color: var( --text ); }`;
     expect(themeCssViolations(valid, POLICY)).toEqual([]);
