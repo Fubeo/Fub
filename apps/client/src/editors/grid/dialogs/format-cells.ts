@@ -8,8 +8,8 @@
 //
 // L'esempio della scheda Numero lo calcola il provider (`TEXT` sulla cella
 // attiva), perché il formato si legga come lo leggerà la griglia.
-import { FONT_SIZES, FONTS, numberFormatOf } from "../ribbon/tabs";
-import { themeColors } from "../ribbon/palette";
+import { FONT_SIZES, FONTS, numberFormatOf } from "../comandi/tabs";
+import { themeColors } from "../comandi/palette";
 import type { DialogBuilder, DialogContext } from "./host";
 import { formDialog } from "./form";
 import type { Choice, FieldSpec, Values } from "./fields";

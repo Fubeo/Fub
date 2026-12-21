@@ -117,15 +117,15 @@ describe("le modalità del foglio di calcolo", () => {
 
   it("in Visualizzazione la barra tace: resta la riga del gufo", async () => {
     const { surface, host } = await mountSheet();
-    const ribbonHost = host.querySelector<HTMLElement>(".grid-ribbon-host")!;
-    const say = ribbonHost.querySelector<HTMLElement>(".grid-view-say")!;
-    expect(ribbonHost.hasAttribute("data-quiet")).toBe(false);
+    const trayHost = host.querySelector<HTMLElement>(".grid-tray-host")!;
+    const say = trayHost.querySelector<HTMLElement>(".grid-view-say")!;
+    expect(trayHost.hasAttribute("data-quiet")).toBe(false);
     surface.setMode("view");
-    expect(ribbonHost.hasAttribute("data-quiet")).toBe(true);
+    expect(trayHost.hasAttribute("data-quiet")).toBe(true);
     expect(say.textContent).toBe(t("grid.view.banner"));
     expect(say.querySelector("svg[data-icon=owl]")).not.toBeNull();
     surface.setMode("sheet");
-    expect(ribbonHost.hasAttribute("data-quiet")).toBe(false);
+    expect(trayHost.hasAttribute("data-quiet")).toBe(false);
   });
 
   it("in Visualizzazione l'avviso del rifiuto si ripete al più ogni 1,6 secondi", async () => {

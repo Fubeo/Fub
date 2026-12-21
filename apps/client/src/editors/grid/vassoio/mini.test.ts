@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCellStyle, GridCommandState } from "../../../host/contract";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import type { RibbonEngine } from "../ribbon/ribbon";
+import type { TrayEngine } from "../comandi/engine";
 import { readView } from "../vista";
 import type { TrayContext } from "./sezioni";
 import { closeContextMenu, showContextMenu } from "../../../ui/menu";
 import { officePopNow, officePopOff } from "../../../kit/office-bar";
-import { MINI_CONTROLS } from "../ribbon/context";
+import { MINI_CONTROLS } from "../comandi/context";
 import { mountTrayMini } from "./mini";
 
 interface Fake {
@@ -58,7 +58,7 @@ function fake(): Fake {
       state.dialogs.push(id);
       return true;
     },
-  } as unknown as RibbonEngine;
+  } as unknown as TrayEngine;
   state.ctx = {
     engine,
     life,

@@ -54,8 +54,8 @@ export const HOME: RibbonTab = {
               { kind: "button", id: "home.decreaseFontSize", label: "ribbon.font.shrink", keytip: "FK", glyph: "A⁻" },
             ],
             [
-              { kind: "button", id: "home.bold", label: "ribbon.font.bold", keytip: "1", glyph: () => t("ribbon.glyph.bold"), className: "grid-ribbon-bold", pressed: (v) => style(v)?.bold === true },
-              { kind: "button", id: "home.italic", label: "ribbon.font.italic", keytip: "2", glyph: () => t("ribbon.glyph.italic"), className: "grid-ribbon-italic", pressed: (v) => style(v)?.italic === true },
+              { kind: "button", id: "home.bold", label: "ribbon.font.bold", keytip: "1", glyph: () => t("ribbon.glyph.bold"), pressed: (v) => style(v)?.bold === true },
+              { kind: "button", id: "home.italic", label: "ribbon.font.italic", keytip: "2", glyph: () => t("ribbon.glyph.italic"), pressed: (v) => style(v)?.italic === true },
               {
                 kind: "split",
                 id: "home.underline",
@@ -63,14 +63,13 @@ export const HOME: RibbonTab = {
                 menuLabel: "ribbon.font.underline.menu",
                 keytip: "3",
                 glyph: () => t("ribbon.glyph.underline"),
-                className: "grid-ribbon-underline",
                 pressed: (v) => (style(v)?.underline ?? null) !== null,
                 menu: (v) => [
                   { label: "ribbon.font.underline.single", id: "home.underline", params: { style: "single" }, choice: "radio", checked: style(v)?.underline === "single" },
                   { label: "ribbon.font.underline.double", id: "home.underline", params: { style: "double" }, choice: "radio", checked: style(v)?.underline === "double" },
                 ],
               },
-              { kind: "button", id: "home.strikethrough", label: "ribbon.font.strike", keytip: "4", glyph: "abc", className: "grid-ribbon-strike", pressed: (v) => style(v)?.strike === true },
+              { kind: "button", id: "home.strikethrough", label: "ribbon.font.strike", keytip: "4", glyph: "abc", pressed: (v) => style(v)?.strike === true },
               {
                 kind: "split",
                 id: "home.borders",

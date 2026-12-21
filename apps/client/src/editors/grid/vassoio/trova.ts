@@ -19,7 +19,7 @@ export const FIND_QUIET_MS = 120;
 
 /// Ciò che la riga chiede al motore della griglia.
 export interface FindEngine {
-  ribbonHost(): HTMLElement;
+  trayHost(): HTMLElement;
   run(id: string, params: string): Promise<GridRun>;
   selectionRefs(): { readonly active: string };
   selectCell(reference: string): void;
@@ -230,10 +230,10 @@ export function createGridFind(engine: FindEngine, life: Lifetime): GridFind {
     const shelf = document.createElement("div");
     shelf.className = "grid-find-shelf";
     shelf.append(made.element);
-    const surface = engine.ribbonHost().parentElement;
+    const surface = engine.trayHost().parentElement;
     const viewport = surface?.querySelector(":scope > .grid-viewport");
     if (viewport) viewport.before(shelf);
-    else engine.ribbonHost().after(shelf);
+    else engine.trayHost().after(shelf);
     own.add(() => shelf.remove());
     const { style } = made.element;
     springValue({

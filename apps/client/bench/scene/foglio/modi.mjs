@@ -9,7 +9,7 @@ export const SCENE = [
   {
     id: "foglio-visualizzazione",
     title: "Foglio: la Visualizzazione, col vassoio che tace",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     prepare: async (page) => {
       await openWorkbook(page);
       await chooseMode(page, "view", "Visualizzazione");

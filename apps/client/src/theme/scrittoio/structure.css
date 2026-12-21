@@ -3486,11 +3486,10 @@ body[data-context-menu] > .toast-stack {
 /* Le barre a schede, gli ospiti, i dialoghi del foglio, l'anteprima di stampa. */
 
 /* ── La barra degli strumenti di serie: la forma ───────────────────────────
-   Ricavata a macchina dalle regole della barra dei fogli: `.grid-ribbon-*`
-   diventa `.kit-ribbon-*`, con lo stesso testo, lo stesso ordine e la stessa
-   specificità. Il kit mette `kit-ribbon` sulla radice e `kit-ribbon-<parte>`
-   accanto a `<prefisso>-<parte>` su ogni pezzo. Ai fogli restano la
-   tavolozza, la galleria, i campioni, «Comandi», la formula e le schede. */
+   Nata dalle regole del nastro dei fogli di una volta, con lo stesso testo,
+   lo stesso ordine e la stessa specificità. Il kit mette `kit-ribbon` sulla
+   radice e `kit-ribbon-<parte>` accanto a `<prefisso>-<parte>` su ogni
+   pezzo. La usa la barra del documento (`editors/rich/ribbon.ts`). */
 .kit-ribbon {
   display: flex;
   flex-direction: column;
@@ -3769,47 +3768,15 @@ body[data-context-menu] > .toast-stack {
 /* L'ospite della barra del documento (`editors/rich/ribbon.ts`): la forma
    della barra è quella del kit (`.kit-ribbon-*`, più su). */
 .rich-ribbon-host { flex: none; min-width: 0; }
-.grid-ribbon-popup-group { display: flex; }
-.grid-ribbon-gallery {
-  display: flex;
-  flex-direction: column;
-}
-.grid-ribbon-gallery { max-height: 60vh; overflow-y: auto; }
-.grid-ribbon-gallery-grid { display: grid; }
-.grid-ribbon-gallery-table .grid-ribbon-gallery-grid { grid-template-columns: repeat(7, 64px); }
-.grid-ribbon-gallery-cell .grid-ribbon-gallery-grid { grid-template-columns: repeat(4, 108px); }
-.grid-ribbon-gallery-item { display: flex; justify-content: center; padding: 3px; }
-.grid-ribbon-table-preview {
-  display: grid;
-  grid-template-columns: repeat(3, 18px);
-}
-.grid-ribbon-table-preview > span { height: 9px; }
-.grid-ribbon-cell-sample {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 
-/* La barra dei fogli: la forma è quella del kit (`.kit-ribbon-*`, più su);
-   qui restano le parti solo sue, la tavolozza e i campioni, e i piani della
-   formula e della griglia che le salgono sopra. */
-.grid-ribbon-host { flex: none; min-width: 0; }
+/* L'ospite del vassoio dei fogli (`editors/grid/vassoio/`), e i piani della
+   formula e della griglia che gli salgono sopra. */
+.grid-tray-host { flex: none; min-width: 0; }
 /* In Visualizzazione la barra tace (`data-quiet`): resta la riga del gufo. */
 .grid-view-say { display: none; }
-.grid-ribbon-host[data-quiet] > .grid-view-say { display: flex; align-items: center; min-width: 0; }
-.grid-ribbon-host[data-quiet] > .grid-view-say > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grid-ribbon-host[data-quiet] > :not(.grid-view-say, .grid-tray) { display: none; }
-.grid-ribbon-palette {
-  display: flex;
-  flex-direction: column;
-}
-.grid-ribbon-palette-grid {
-  display: grid;
-  grid-template-columns: repeat(10, 18px);
-}
-.grid-ribbon-swatch { width: 18px; height: 18px; padding: 0; }
+.grid-tray-host[data-quiet] > .grid-view-say { display: flex; align-items: center; min-width: 0; }
+.grid-tray-host[data-quiet] > .grid-view-say > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid-tray-host[data-quiet] > :not(.grid-view-say, .grid-tray) { display: none; }
 /* La formula e la griglia stanno sopra la barra: quando la barra si ritira
    o si riapre le salgono sopra e la scoprono, e un'immagine del vassoio
    che svanisce resta sotto di loro. La formula e le schede dei fogli stanno
@@ -5667,7 +5634,7 @@ body[data-context-menu] > .toast-stack {
    foglio prende il corpo della scheda in modo compatto: niente nastro, né
    linguette, né la sua barra della formula, che la tela mostra nella riga
    delle opzioni (il contesto della scheda). */
-[data-card-editor="compact"] > .grid-surface > .grid-ribbon-host,
+[data-card-editor="compact"] > .grid-surface > .grid-tray-host,
 [data-card-editor="compact"] > .grid-surface > .grid-sheets,
 [data-card-editor="compact"] > .grid-surface > .grid-formula-bar {
   display: none;

@@ -5,7 +5,7 @@ import {
   gridCellCenter,
   marksAtRest,
   openFolder,
-  openRibbon,
+  openSheetAt,
 } from "./gesti-documenti.mjs";
 
 /// Aspetta che l'anteprima del lanciatore mostri la nota della riga attiva. La
@@ -882,7 +882,7 @@ export async function touchOn(page) {
 /// (`Input.dispatchTouchEvent`), come in `bench/grid-gestures.mjs`.
 export async function touchGridHandles(page) {
   const cdp = await touchOn(page);
-  await openRibbon(page, "phone", "Dati/Grande.xlsx");
+  await openSheetAt(page, "phone", "Dati/Grande.xlsx");
   const send = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(({ x, y }) => ({ x, y, id: 1 })) });
   const b3 = await gridCellCenter(page, 2, 1);
   const b6 = await gridCellCenter(page, 5, 1);

@@ -1,8 +1,6 @@
 // La mappa del foglio, area «vassoio» (T36): il vassoio comune sul foglio
 // (`xlBarSpec` di `PLAN-ui/src/xlsx-bar.js`) con le sezioni Home, Inserisci,
-// Formule, Dati, Revisione, Visualizza e la contestuale Tabella. Nell'app il
-// vassoio del foglio sta dietro la bandiera di sviluppo `foglio=vassoio`
-// (`editors/grid/vassoio/flag.ts`), che le scene accendono.
+// Formule, Dati, Revisione, Visualizza e la contestuale Tabella.
 import { ALLINEAMENTO, DIMENSIONI, LARGHI, X, A, apri, clicCella } from "./comuni.mjs";
 
 const V = `${A} .grid-surface .of-bar`;
@@ -29,6 +27,12 @@ export const PEZZI = [
   // (`grid=conti-tabella`) ha la riga dei totali e quella del simulatore no,
   // e «Riga totale» sarebbe premuta solo nell'app.
   { id: "vassoio.contesto-comando", vista: "xl-tabella", prototipo: `${X} .of-sec[data-sec="table"] [data-c="t-head"]`, app: `${V} .of-sec[data-sec="table"] [data-c="t-head"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
+];
+
+/// «Comandi», in fondo alla parte destra (`vassoio/comandi.ts`): il
+/// simulatore non lo ha, è la scelta D5 del piano che prima stava nel nastro.
+export const DA_COPRIRE = [
+  { id: "vassoio.comandi", prototipo: null, app: `${V} [data-c="commands"]`, perche: "il simulatore non ha il pulsante «Comandi»: è la scelta D5 del piano (pulsante più tavolozza), che prima stava nel nastro; veste di un `.gb` del vassoio come «Trova»" },
 ];
 
 export const ANIMAZIONI = [

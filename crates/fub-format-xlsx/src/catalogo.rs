@@ -11,8 +11,8 @@
 //! `copertura` controlla che nessuno si perda e che ogni gruppo del menu
 //! abbia un comando.
 //!
-//! Le schede e i gruppi ([`SCHEDE`]) sono quelli della barra dei fogli della
-//! shell (`apps/client/src/editors/grid/ribbon/tabs.ts`), più quelli che ci
+//! Le schede e i gruppi ([`SCHEDE`]) sono quelli delle schede dei comandi
+//! della shell (`apps/client/src/editors/grid/comandi/tabs.ts`), più quelli che ci
 //! sono soltanto nel menu: il test `ts_catalogo` controlla gli uni e il posto
 //! dei comandi che la barra mostra; il test `effetto` fa girare ogni comando
 //! che non cambia la cartella e guarda che davvero non la cambi.
@@ -44,8 +44,8 @@ const fn solo(id: &'static str) -> Gruppo {
 }
 
 /// Le schede e i gruppi del menu «Comandi» dei fogli, nell'ordine del menu.
-/// Quelli che non sono `solo` sono le schede e i gruppi della barra dei
-/// fogli (`apps/client/src/editors/grid/ribbon/tabs.ts`, il test
+/// Quelli che non sono `solo` sono le schede e i gruppi delle schede dei
+/// comandi (`apps/client/src/editors/grid/comandi/tabs.ts`, il test
 /// `ts_catalogo` lo controlla); quelli `solo` ci sono soltanto nel menu, per
 /// i comandi che la barra non ha. Le schede con un `contesto` compaiono
 /// quando la selezione è una tabella, un grafico, un oggetto o una tabella

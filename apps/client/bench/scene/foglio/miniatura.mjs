@@ -7,7 +7,7 @@ export const SCENE = [
   {
     id: "foglio-commutatore",
     title: "Foglio: la miniatura nel commutatore dei file",
-    query: "workbook=1&foglio=vassoio&riquadri=si",
+    query: "workbook=1&riquadri=si",
     prepare: async (page) => {
       await openWorkbook(page);
       await openNote(page, "Guida/Sintassi di Fub.md");

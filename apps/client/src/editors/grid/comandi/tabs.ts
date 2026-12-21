@@ -1,8 +1,10 @@
-// Le schede della barra multifunzione dei fogli, come le ha GridCraft: che
-// cosa c'è in ogni gruppo, con quale comando del catalogo, quali parametri e
-// quale tasto (`keytip`) dopo Alt e la lettera della scheda.
+// Le schede dei comandi dei fogli, come le ha GridCraft: che cosa c'è in ogni
+// gruppo, con quale comando del catalogo, quali parametri e quale tasto
+// (`keytip`) dopo Alt e la lettera della scheda.
 //
-// È una dichiarazione e non disegna niente: la disegna `ribbon.ts`. Un
+// È una dichiarazione e non disegna niente: la leggono il menu «Comandi»
+// (`menu-comandi.ts`), la mini-barra e il tasto destro del vassoio
+// (`vassoio/`) e il test del catalogo. Un
 // controllo si vede se il catalogo della sessione serve il suo comando, e si
 // spegne con la ragione del provider quando il comando è spento. Un controllo
 // con `dialog` apre una finestra (`dialogs/`), che raccoglie i parametri e dà

@@ -1,20 +1,22 @@
 // @vitest-environment happy-dom
 //
-// Il vassoio del foglio su un motore finto, lo stesso del nastro
-// (`ribbon/ribbon.test.ts`): le voci contro `vassoio.tsv`, i comandi che
-// danno, lo stato premuto e spento, la sezione Tabella, Ctrl Z col fuoco nel
-// vassoio, lo smontaggio.
+// Il vassoio del foglio su un motore finto: le voci contro `vassoio.tsv`, i
+// comandi che danno, lo stato premuto e spento, la sezione Tabella, Ctrl Z
+// col fuoco nel vassoio, lo smontaggio, e che ogni comando delle schede di
+// «Comandi» (`comandi/tabs.ts`, il nastro di prima) abbia ancora un posto.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCellStyle, GridCommandState, GridSheetView, GridTable } from "../../../host/contract";
 import { officePopNow, officePopOff, type OfficeControlSpec, type OfficeItemSpec } from "../../../kit/office-bar";
 import { openLifetime } from "../../../ui/lifetime";
 import { closeContextMenu, type MenuItem } from "../../../ui/menu";
-import { OWN_DIALOGS } from "../palette/commands";
-import type { RibbonEngine } from "../ribbon/ribbon";
-import type { RibbonView } from "../ribbon/tabs/base";
+import { CATALOG_COMMANDS, OWN_DIALOGS, mountGridPalette } from "../palette/commands";
+import { commandMenuItems, type CommandMenuHost } from "../menu-comandi";
+import { MINI_CONTROLS, contextEntries } from "../comandi/context";
+import { RIBBON_TABS, controlIds, groupControls, type MenuEntry, type RibbonControl } from "../comandi/tabs";
+import type { TrayEngine } from "../comandi/engine";
+import type { RibbonView } from "../comandi/tabs/base";
 import { readView } from "../vista";
-import { trayWanted } from "./flag";
 import { traySpec } from "./sezioni";
 import VASSOIO_TSV from "../../../../../../crates/fub-format-xlsx/tests/fixtures/vassoio.tsv?raw";
 import { mountTray, type GridTray } from "./vassoio";
@@ -65,14 +67,14 @@ const TSV = (() => {
 })();
 
 /// Il comando di ogni finestra propria, per riconoscere una finestra aperta;
-/// `cfQuick` è la finestra rapida delle regole del nastro (`ribbon/tabs/home.ts`).
+/// `cfQuick` è la finestra rapida delle regole del nastro (`comandi/tabs/home.ts`).
 const DIALOG_COMMAND = new Map<string, string>([
   ...Object.entries(OWN_DIALOGS).flatMap(([id, own]) => (typeof own === "function" ? [] : [[typeof own === "string" ? own : own[0], id] as const])),
   ["cfQuick", "home.conditionalFormat"],
 ]);
 
 interface Fake {
-  engine: RibbonEngine;
+  engine: TrayEngine;
   calls: [string, unknown][];
   dialogs: [string, unknown][];
   commands: GridCommandState[];
@@ -88,7 +90,7 @@ function fake(): Fake {
   const host = document.createElement("div");
   document.body.append(host);
   const state: Fake = {
-    engine: null as unknown as RibbonEngine,
+    engine: null as unknown as TrayEngine,
     calls: [],
     dialogs: [],
     commands: fixture.session.commands.map((command) => ({ ...command })),
@@ -100,7 +102,7 @@ function fake(): Fake {
     refs: { sheet: "Foglio1", range: "B2", active: "B2" },
   };
   state.engine = {
-    ribbonHost: () => host,
+    trayHost: () => host,
     commands: () => state.commands,
     commandable: () => true,
     servesCommands: () => state.serves,
@@ -235,7 +237,7 @@ describe("le voci del vassoio", () => {
 describe("il vassoio montato", () => {
   it("si monta sopra la barra della formula e il clic dà il comando con i suoi parametri", () => {
     tray = mountTray(f.engine);
-    expect(f.engine.ribbonHost().contains(tray.element)).toBe(true);
+    expect(f.engine.trayHost().contains(tray.element)).toBe(true);
     button("b").click();
     expect(f.calls).toContainEqual(["home.bold", { on: true }]);
     button("al-c").click();
@@ -313,11 +315,11 @@ describe("il vassoio montato", () => {
     expect(tray.element.hidden).toBe(false);
     // In Visualizzazione la barra resta, ma al posto delle sezioni dice che
     // cosa si può fare (come `x.bar.say` del simulatore).
-    f.engine.ribbonHost().setAttribute("data-quiet", "");
+    f.engine.trayHost().setAttribute("data-quiet", "");
     tray.refresh();
     expect(tray.element.hidden).toBe(false);
     expect(tray.element.hasAttribute("data-quiet")).toBe(true);
-    f.engine.ribbonHost().removeAttribute("data-quiet");
+    f.engine.trayHost().removeAttribute("data-quiet");
     tray.refresh();
     expect(tray.element.hasAttribute("data-quiet")).toBe(false);
     f.serves = false;
@@ -407,22 +409,67 @@ describe("il vassoio montato", () => {
     off();
     expect(host.childElementCount).toBe(0);
     // In Visualizzazione niente menu e niente mini-barra.
-    f.engine.ribbonHost().setAttribute("data-quiet", "");
+    f.engine.trayHost().setAttribute("data-quiet", "");
     expect(tray.contextMenu("cell")).toEqual([]);
     tray.mountMini(host);
     expect(host.childElementCount).toBe(0);
   });
 });
 
-describe("la bandiera del vassoio", () => {
-  it("si accende con ?foglio=vassoio in una build di sviluppo", () => {
-    expect(trayWanted("?foglio=vassoio", true)).toBe(true);
-    expect(trayWanted("?workbook=1&foglio=vassoio", true)).toBe(true);
-  });
-
-  it("senza la query, con un altro valore o nella build vera resta spenta", () => {
-    expect(trayWanted("", true)).toBe(false);
-    expect(trayWanted("?foglio=nastro", true)).toBe(false);
-    expect(trayWanted("?foglio=vassoio", false)).toBe(false);
+describe("ciò che dava il nastro", () => {
+  it("ogni comando delle schede si trova ancora: vassoio, tasto destro, mini-barra, «Comandi» o tavolozza", async () => {
+    // Le schede del nastro sono rimaste come dati (`comandi/tabs.ts`): ogni
+    // comando che un loro controllo dava deve avere ancora un posto.
+    const view: RibbonView = { ...readView(f.engine), hidden: [{ id: "s2", name: "Nascosto" }] } as RibbonView;
+    const flat = (entries: readonly MenuEntry[]): MenuEntry[] =>
+      entries.flatMap((entry) => {
+        const inner = entry.submenu?.();
+        return [entry, ...(inner && !(inner instanceof Promise) ? flat(inner) : [])];
+      });
+    const ribbon = new Set<string>();
+    for (const tab of RIBBON_TABS) {
+      for (const group of tab.groups) {
+        for (const control of groupControls(group) as RibbonControl[]) {
+          for (const id of controlIds(control, view)) ribbon.add(id);
+          const any = control as unknown as { kind: string; menu?: (v: RibbonView) => unknown; items?: (v: RibbonView) => unknown };
+          const items = any.kind === "split" ? any.menu?.(view) : any.kind === "menu" ? any.items?.(view) : [];
+          if (Array.isArray(items)) for (const entry of flat(items as MenuEntry[])) if (entry.id) ribbon.add(entry.id);
+        }
+      }
+    }
+    const given = new Set<string>([...TSV.values()].flatMap((set) => [...set]));
+    for (const id of MINI_CONTROLS) given.add(id);
+    const views = [view, { ...view, object: { kind: "chart", id: "c1" } } as unknown as RibbonView];
+    for (const target of ["cell", "row", "column", "corner", "sheet", "object"] as const) {
+      for (const one of views) {
+        let entries: readonly MenuEntry[] = [];
+        try {
+          entries = contextEntries(target, one);
+        } catch {
+          entries = [];
+        }
+        for (const entry of flat(entries)) if (entry.id) given.add(entry.id);
+      }
+    }
+    const allOn: GridCommandState[] = CATALOG_COMMANDS.map((command) => ({ id: command.motore, enabled: true, reason: null }));
+    const paletteEngine = { ...f.engine, commands: () => allOn, run: async () => ({ ok: true, result: null }), sheetNames: () => ["Foglio1"], book: () => null };
+    const palette = mountGridPalette(paletteEngine as never);
+    for (const entry of palette.commands()) given.add(entry.id.replace(/^fogli\./, ""));
+    const seen = new Set<string>();
+    const host: CommandMenuHost = {
+      engine: { ...f.engine, commands: () => allOn },
+      palette: () => palette.commands(),
+      contextShown: () => true,
+      cellStyleName: (name) => name,
+    };
+    const walk = async (items: readonly MenuItem[]): Promise<void> => {
+      for (const item of items) if (item.items) await walk(typeof item.items === "function" ? await item.items() : item.items);
+    };
+    await walk(commandMenuItems(view, host, document.createElement("button"), seen));
+    closeContextMenu();
+    for (const id of seen) given.add(id);
+    expect(ribbon.size).toBeGreaterThan(100);
+    const lost = [...ribbon].filter((id) => !given.has(id)).sort();
+    expect(lost, "comandi del nastro che nessuno dà più").toEqual([]);
   });
 });

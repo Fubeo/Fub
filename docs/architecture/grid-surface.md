@@ -260,12 +260,12 @@ quadratino, si tira: il contorno segue il puntatore, il rilascio dà un
 `fub.pasteFrom` che sposta l'intervallo (con Ctrl lo copia) e lo seleziona.
 Righe o colonne intere e più intervalli non si tirano.
 
-## La barra multifunzione
+## Il vassoio
 
-Sopra la barra della formula di una cartella a comandi sta la barra
-multifunzione (`editors/grid/ribbon/`, sulla barra del kit), con «Comandi»
-e il menu del tasto destro: tutto nella
-[barra multifunzione dei fogli](grid-ribbon.md).
+Sopra la barra della formula di una cartella a comandi sta il vassoio
+(`editors/grid/vassoio/`, sulla barra d'ufficio del kit), con «Comandi», il
+menu del tasto destro e la mini-barra: tutto nel
+[vassoio dei fogli](grid-tray.md).
 
 ## Le finestre dei fogli
 
@@ -432,8 +432,8 @@ byte salvati, non la sessione, e il rapporto conta ciò che il PDF non porta.
   segni, cella in modifica, appunti, puntatore, oggetti, fogli),
   `engine-geometry.ts`, `engine-host.ts`, `dom-sync.ts`, `marks.ts`, `grid-motion.ts`,
   `workbook.ts`, `objects.ts`, `comment-card.ts`, `menu-comandi.ts`,
-  `risultato.ts`, `motivi.ts`, `ribbon/` (`tabs/`), `dialogs/`, `palette/`
-- `apps/client/src/kit/ribbon/`; `crates/fub-format-xlsx/src/`: `grid.rs`,
+  `risultato.ts`, `motivi.ts`, `vassoio/`, `comandi/` (`tabs/`), `dialogs/`, `palette/`
+- `apps/client/src/kit/office-bar/`; `crates/fub-format-xlsx/src/`: `grid.rs`,
   `export.rs`, `objects.rs`
 - la pelle: `apps/client/src/theme/scrittoio/structure.css` (il piano, le
   zone, la carta, i livelli dei segni, la cella aperta),

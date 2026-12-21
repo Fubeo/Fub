@@ -9,7 +9,7 @@ export const SCENE = [
   {
     id: "foglio-stretto",
     title: "Foglio: la finestra minima, 800 px, il vassoio stretto",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     viewport: { width: 800, height: 800 },
     prepare: openWorkbook,
   },
@@ -19,7 +19,7 @@ export const TELEFONO = [
   {
     id: "foglio-telefono",
     title: "Foglio: la finestra di un telefono, 390 px, con B2:B4 scelte",
-    query: "workbook=1&foglio=vassoio",
+    query: "workbook=1",
     viewport: PHONE,
     prepare: async (page) => {
       await openWorkbook(page);
