@@ -54,6 +54,38 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     close();
   });
 
+  it("la linguetta scelta torna in vista quando la fila si stringe, non quando si scorre", () => {
+    const seen: (() => void)[] = [];
+    const observed = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly run: ResizeObserverCallback) {}
+      observe(el: Element) {
+        if (el.classList.contains("xl-sheets")) seen.push(() => this.run([], this as unknown as ResizeObserver));
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const { host, ctrl, tab, close } = mounted();
+      let width = 300;
+      Object.defineProperty(host.querySelector(".xl-sheets")!, "clientWidth", { configurable: true, get: () => width });
+      ctrl.select("s3");
+      const shown = vi.fn();
+      tab("s3").scrollIntoView = shown;
+      const measure = () => seen.forEach((run) => run());
+      measure();
+      shown.mockClear();
+      measure();
+      expect(shown).not.toHaveBeenCalled();
+      width = 120;
+      measure();
+      expect(shown).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+      close();
+    } finally {
+      globalThis.ResizeObserver = observed;
+    }
+  });
+
   it("scegliere un foglio aggiorna i segni senza rifare le linguette", () => {
     const onDone = vi.fn();
     const { ctrl, onSelect, tab, close } = mounted({ onDone });

@@ -13,11 +13,11 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   spazio, come prova misurata; (B) sccache su un archivio esterno, con un
   account e una chiave segreta; (C) lasciare così. Consigliata: C, da quando
   le PR non aspettano più Windows. Chiesta il 2026-12-17.
-- **I compiti del telefono nel piano dei documenti** (T23 «Le schede e il
-  telefono», T44 «Il foglio stretto e al telefono»), ora che l'interfaccia
-  del telefono si rifà da capo. Le strade: fare solo la parte del desktop e
-  lasciare quella del telefono; toglierli dal piano. Consigliata: solo il
-  desktop. Chiesta il 2026-12-18.
+- **Il telefono nel piano dei documenti:** la parte sul computer di «Il foglio
+  stretto e al telefono» è fatta; i gesti del dito e lo schermo del telefono
+  no, perché la sua interfaccia si rifà da capo. Le strade: riprenderli con
+  l'interfaccia nuova; toglierli dal piano. Consigliata: riprenderli allora.
+  Chiesta il 2026-12-18.
 - **Le attività e le foto del banco fuori dal repository.** L'elenco di
   `docs/TODO.md` può passare alle issue di GitHub, e le foto del banco visivo
   (gran parte dei 2 GB della storia) a Git LFS o a un altro repository. Le

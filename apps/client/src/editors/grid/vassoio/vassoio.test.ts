@@ -4,7 +4,7 @@
 // comandi che danno, lo stato premuto e spento, la sezione Tabella, Ctrl Z
 // col fuoco nel vassoio, lo smontaggio, e che ogni comando delle schede di
 // «Comandi» (`comandi/tabs.ts`, il nastro di prima) abbia ancora un posto.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCellStyle, GridCommandState, GridSheetView, GridTable } from "../../../host/contract";
 import { officePopNow, officePopOff, type OfficeControlSpec, type OfficeItemSpec } from "../../../kit/office-bar";
@@ -185,6 +185,77 @@ const button = (id: string): HTMLElement => {
   if (!el) throw new Error(`nessuna voce ${id}`);
   return el;
 };
+
+describe("il vassoio stretto", () => {
+  /// Un vassoio largo 360 px: `ResizeObserver` dà la misura, ogni voce ne prende 30.
+  function narrow(): () => void {
+    const seen: (() => void)[] = [];
+    const observed = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly run: ResizeObserverCallback) {}
+      observe(el: Element) {
+        if (el.classList.contains("of-bar")) seen.push(() => this.run([], this as unknown as ResizeObserver));
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    const zone = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("of-bar") ? 360 : 150;
+    });
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return [...this.querySelectorAll<HTMLElement>(":scope > [data-pri]")].filter((n) => !n.hidden && !n.hasAttribute("data-gone")).length * 30;
+    });
+    tray = mountTray(f.engine);
+    seen.forEach((run) => run());
+    return () => {
+      globalThis.ResizeObserver = observed;
+      zone.mockRestore();
+      width.mockRestore();
+    };
+  }
+  const menuRows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.context-menu [role^="menuitem"]')];
+  const selected = (): HTMLElement => tray!.element.querySelector<HTMLElement>('.of-tab[aria-selected="true"]')!;
+
+  it("a 360 px ogni voce di ogni sezione si raggiunge dal menu delle sezioni o da «Altri comandi»", () => {
+    f.tables = [TABLE];
+    f.focus = { row: 1, column: 1 };
+    const { spec } = specOf(f);
+    const view = readView(f.engine);
+    const restore = narrow();
+    try {
+      expect(tray!.element.hasAttribute("data-tight")).toBe(true);
+      expect(tray!.element.hasAttribute("data-slim")).toBe(true);
+      selected().click();
+      expect(menuRows()).toHaveLength(spec.sections.length);
+      closeContextMenu();
+      let folded = 0;
+      for (const [at, section] of spec.sections.entries()) {
+        selected().click();
+        menuRows()[at]!.click();
+        expect(selected().dataset.sec).toBe(section.id);
+        const group = tray!.element.querySelector<HTMLElement>(`.of-sec[data-sec="${section.id}"]:not(.is-out)`)!;
+        const inBar = [...group.querySelectorAll<HTMLElement>(":scope > [data-pri]:not([data-gone])")].filter((n) => !n.hidden).map((n) => n.dataset.c ?? n.querySelector<HTMLElement>("[data-c]")!.dataset.c);
+        const more = tray!.element.querySelector<HTMLElement>("[data-more]")!;
+        let inMenu: string[] = [];
+        if (!more.hidden) {
+          more.click();
+          inMenu = menuRows().map((row) => row.textContent ?? "");
+          closeContextMenu();
+        }
+        folded += inMenu.length;
+        const wanted = controls(section.items).filter((item) => !item.when || item.when(view));
+        for (const item of wanted) {
+          const there = inBar.includes(item.id) || inMenu.some((text) => text.includes(item.name));
+          expect(there, `${section.id}: ${item.id}`).toBe(true);
+        }
+        expect(inBar.length + inMenu.length, section.id).toBe(wanted.length);
+      }
+      expect(folded).toBeGreaterThan(0);
+    } finally {
+      restore();
+    }
+  });
+});
 
 describe("le voci del vassoio", () => {
   it("sono quelle di vassoio.tsv: nessuna voce senza riga, nessuna riga senza voce", () => {
