@@ -122,8 +122,8 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     onRedo: () => {
       void state.annotations?.redo();
     },
-    onUseSaved: useSavedPen,
-    onSave: saveHandPen,
+    onUseSaved: (index) => useSavedPen(index),
+    onSave: () => saveHandPen(),
     onUnsave: unsavePen,
     life,
   });
