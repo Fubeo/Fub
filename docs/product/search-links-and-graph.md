@@ -67,7 +67,8 @@ e i blocchi `query` incorporati leggono le stesse parole allo stesso modo:
 - **Errori di battitura**, con la tolleranza accesa. Una parola di 4-7 lettere ammette un errore, da 8
   in su due; le più corte, quelle con una cifra, i tag, le frasi e le parole escluse restano esatti.
   Le note con la parola giusta vengono prima. Si guardano al più 256 parole vicine per ognuna delle
-  prime 12 della domanda. Una parola trovata così non è evidenziata nell'estratto. `line:`, `block:` e
+  prime 12 della domanda. L'estratto evidenzia la parola trovata, ma aprendo la
+  nota non ci si arriva da soli: il punto del testo si cerca con la parola scritta. `line:`, `block:` e
   `section:` non ammettono errori.
 - **Nomi.** Una nota che si chiama proprio come la domanda, per nome o per alias, viene prima delle
   altre (campo `name_exact`, schema v11).
