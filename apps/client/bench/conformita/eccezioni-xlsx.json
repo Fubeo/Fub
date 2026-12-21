@@ -62,7 +62,8 @@
   {
     "pezzo": "formula.riferimento",
     "proprieta": "color",
-    "motivo": "la cella aperta tiene la carta del file, bianca anche nella luce scura, e i colori dei riferimenti sono quelli che si leggono sulla carta (gli stessi dei contorni nel foglio); il simulatore scurisce la cella aperta e usa i colori dei pannelli",
+    "stati": ["scuro-1280"],
+    "motivo": "nella luce scura la cella aperta tiene la carta del file, bianca, e i colori dei riferimenti sono quelli che si leggono sulla carta (gli stessi dei contorni nel foglio); il simulatore scurisce la cella aperta e usa i colori dei pannelli. Nella luce chiara coincidono",
     "riferimento": "docs/architecture/grid-surface.md"
   }
 ]

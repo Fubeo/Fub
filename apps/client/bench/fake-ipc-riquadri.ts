@@ -18,7 +18,8 @@ const SIDE_READS: ReadonlySet<string> = new Set(["fub.cellSide", "fub.comments",
 /// funzioni del suo riquadro (`vassoio/pop-funzioni.ts`) e le celle della sua
 /// riga Trova (`vassoio/trova.ts`).
 const TRAY_ANSWER = WORKBOOK === "1" && params.get("foglio") === "vassoio";
-const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions", "formulas.evaluate", "edit.find"]);
+const EVALUATE = "formulas.evaluate";
+const TRAY_READS: ReadonlySet<string> = new Set(["formulas.functions", "edit.find"]);
 
 /// Poche funzioni scritte a mano, come le dà `formulas.functions`.
 const FUNCTIONS = [
@@ -168,7 +169,7 @@ function answer(request: GridCommandRequest): unknown {
       const category = (JSON.parse(request.command.params || "{}") as { category?: string }).category;
       return category ? FUNCTIONS.filter((each) => each.category === category) : FUNCTIONS;
     }
-    case "formulas.evaluate": {
+    case EVALUATE: {
       const { formula } = JSON.parse(request.command.params) as { formula: string };
       // Come il motore: un operatore senza il suo termine non si legge.
       if (/[-+*/^&=]$/.test(formula)) throw { kind: "bad_args", message: "Formula parse error" };
@@ -211,6 +212,10 @@ export function withSideReads(
 ): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
   return async (surface, instance, request) => {
     if (TRAY_ANSWER && TRAY_READS.has(request.command.id)) return reply(request);
+    // La prova di una formula si serve sempre, come fa il motore: la griglia
+    // la chiede prima di confermare ogni formula, e il finto la rifiuterebbe
+    // come una formula che non si legge.
+    if (request.command.id === EVALUATE) return reply(request);
     // Lo stato del filtro si serve sempre: chiesto all'apertura di ogni
     // cartella, non deve prendere l'esito che la scena tiene per il suo
     // comando.
