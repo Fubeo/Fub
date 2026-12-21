@@ -34,12 +34,24 @@ export interface DocChange {
   readonly changed: boolean;
 }
 
+/** Un riquadro che mostra il documento, e se è in Lettura. */
+export interface DocViewer {
+  reading(on: boolean): void;
+  close(): void;
+}
+
 export class DocEngine implements PackageEngine {
   readonly client: DocWorkerClient;
   readonly broker: FontBroker;
   readonly images: DocImages;
   readonly #now: () => Date;
   readonly #listeners = new Set<() => void>();
+  /** I riquadri che mostrano il documento: `true` chi è in Lettura. */
+  readonly #viewers = new Map<symbol, boolean>();
+  readonly #relaid = new Set<(outcome: DocCommandOutcome) => void>();
+  /** Se l'impaginazione del motore è senza i segni di revisione. */
+  #clean = false;
+  #dressing: Promise<void> = Promise.resolve();
   #docId: number | null = null;
   #pageCount = 0;
   /** La revisione del motore all'apertura, e quella dell'ultimo comando. */
@@ -105,6 +117,65 @@ export class DocEngine implements PackageEngine {
     this.#docId = opened.docId;
     this.#pageCount = relaid?.pageCount ?? opened.pageCount;
     this.#openedAt = this.#revision = relaid?.revision ?? 0;
+    // Un documento appena aperto ha i segni: in Lettura si tolgono prima che
+    // i riquadri ne chiedano le misure.
+    this.#clean = false;
+    await this.#dressRevisions();
+  }
+
+  /**
+   * Un riquadro che mostra il documento. I segni di revisione sono
+   * dell'impaginazione, una per tutti i riquadri: spariscono quando sono tutti
+   * in Lettura. Accanto a uno in cui si scrive restano, perché lì una
+   * cancellatura nascosta starebbe sotto il cursore senza vedersi.
+   */
+  viewer(): DocViewer {
+    const me = Symbol("riquadro");
+    this.#viewers.set(me, false);
+    // Il modo arriva subito dopo la superficie: si decide quando c'è.
+    const decide = (): void => {
+      this.#dressing = Promise.resolve().then(() => this.#dressRevisions());
+    };
+    decide();
+    return {
+      reading: (on) => {
+        if (!this.#viewers.has(me) || this.#viewers.get(me) === on) return;
+        this.#viewers.set(me, on);
+        decide();
+      },
+      close: () => {
+        if (this.#viewers.delete(me)) decide();
+      },
+    };
+  }
+
+  /** I segni sono come li vogliono i riquadri: da qui le pagine si possono misurare. */
+  dressed(): Promise<void> {
+    return this.#dressing;
+  }
+
+  /** L'impaginazione è cambiata senza che il documento cambi: le pagine da rileggere. */
+  onRelaid(listener: (outcome: DocCommandOutcome) => void): () => void {
+    this.#relaid.add(listener);
+    return () => this.#relaid.delete(listener);
+  }
+
+  async #dressRevisions(): Promise<void> {
+    const docId = this.#docId;
+    // Senza riquadri il documento si sta chiudendo: resta com'è.
+    if (docId === null || this.#disposed || this.#viewers.size === 0) return;
+    const clean = [...this.#viewers.values()].every(Boolean);
+    if (clean === this.#clean) return;
+    this.#clean = clean;
+    try {
+      const { outcome } = await this.cmd(null, "review.markup", { value: clean ? "noMarkup" : "allMarkup" });
+      if (docId !== this.#docId) return;
+      for (const listener of [...this.#relaid]) listener(outcome);
+    } catch (error) {
+      if (docId !== this.#docId || this.#disposed) return;
+      this.#clean = !clean;
+      console.warn("documenti: i segni di revisione non sono cambiati", error);
+    }
   }
 
   serialize(): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }> {
@@ -156,6 +227,8 @@ export class DocEngine implements PackageEngine {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#listeners.clear();
+    this.#relaid.clear();
+    this.#viewers.clear();
     if (this.#docId !== null) void this.client.close(this.#docId).catch(() => {});
     this.#docId = null;
     this.client.dispose();

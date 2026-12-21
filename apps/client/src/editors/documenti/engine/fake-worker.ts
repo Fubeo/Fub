@@ -70,6 +70,7 @@ const KNOWN_COMMANDS = new Set([
   "edit.paste",
   "insert.picture",
   "format.bold",
+  "review.markup",
   "review.wordCount",
   ...FAKE_OBJECT_COMMANDS,
 ]);
