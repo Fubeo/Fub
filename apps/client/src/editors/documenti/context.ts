@@ -80,7 +80,7 @@ export interface DocumentHandle {
    * Lo stato dei comandi `ids` alla selezione di questo riquadro: premuti,
    * spenti, coi loro valori (il vassoio, T27). Non cambia il documento.
    */
-  state(ids: readonly string[]): Promise<DocCommandState>;
+  state(ids: readonly string[], of?: DocSelection): Promise<DocCommandState>;
   /** Quante pagine ha adesso. */
   pageCount(): number;
   /**
@@ -235,6 +235,8 @@ export interface KeyRouter {
 export interface DxBusEvents {
   readonly "drawing:new": undefined;
   readonly "drawing:open": { readonly id: string };
+  /** Il modulo dell'equazione scelta (Invio o un doppio clic sull'oggetto): lo apre il vassoio. */
+  readonly "equation:open": undefined;
   readonly "comment:new": undefined;
   /** Accende o spegne «Registra modifiche»: lo fa il pannello delle revisioni, che chiede prima chi firma (`side/index.ts`). */
   /** `from`: il pulsante che l'ha chiesto, a cui si ancora il modulo del nome. */
@@ -260,6 +262,7 @@ export type DxBusEvent = keyof DxBusEvents;
 export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
   "drawing:new",
   "drawing:open",
+  "equation:open",
   "comment:new",
   "track:set",
   "save-copy",

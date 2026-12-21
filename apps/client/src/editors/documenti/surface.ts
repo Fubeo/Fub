@@ -630,10 +630,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     find: (text, from) => engine.client.find(whenOpen(), text, from),
     undo: (step) => send(step < 0 ? "edit.undo" : "edit.redo"),
     // Dopo i comandi già dati: uno ancora in fila non è partito, e la lettura gli passerebbe davanti.
-    async state(ids) {
+    async state(ids, of) {
       whenOpen();
       await queue;
-      return engine.client.state(whenOpen(), selection, ids);
+      return engine.client.state(whenOpen(), of ?? selection, ids);
     },
     pageCount: () => sizes.length,
     async query(command, params) {

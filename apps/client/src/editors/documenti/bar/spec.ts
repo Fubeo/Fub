@@ -9,12 +9,8 @@
 // `fub_state` del ponte): il formato dei caratteri come lo dà `format.state`,
 // il paragrafo del cursore, annulla e ripeti, «Registra», e gli id che il
 // motore adesso non farebbe partire.
-//
-// La sezione che qui manca (Disegna), le voci di Inserisci che
-// vogliono un riquadro (tabella, immagine, disegno, forme, casella, equazione,
-// link) arrivano con le loro parti: la riga del vassoio in `docs/TODO.md`.
 import type { DxChosen } from "../context";
-import type { DocCommandState, DocPageState, DocWrap } from "../engine/protocol";
+import type { DocCommandState, DocPageState, DocSelection, DocWrap } from "../engine/protocol";
 import {
   OF_INK,
   OF_MARK,
@@ -29,6 +25,7 @@ import {
 import { readBinding } from "../../../ui/commands";
 import type { Lifetime } from "../../../ui/lifetime";
 import { insertObjectItems } from "./insert";
+import type { DocMedia } from "./media";
 import { openBandForm, type Band } from "./running-form";
 import { barText as t, type BarKey } from "./strings";
 import { openStyleMenu, type StyleSave } from "./style-form";
@@ -118,8 +115,14 @@ export interface BarDeps {
   object(action: "alt" | "drawing" | "remove"): void;
   /** Il vassoio è ancora vivo (un menu letto tardi non si apre su un vassoio smontato). */
   alive(): boolean;
-  /** Come `send`, ma dice se il comando è riuscito; `join` lo mette nel passo di annullamento di prima (il modulo dell'equazione). */
-  run(command: string, params?: Readonly<Record<string, unknown>>, join?: boolean): Promise<boolean>;
+  /** Come `send`, ma dice se il comando è riuscito (il modulo dell'equazione). */
+  run(command: string, params?: Readonly<Record<string, unknown>>, extra?: SendExtra): Promise<boolean>;
+  /** L'immagine e il disegno del vault (`media.ts`). */
+  readonly media: DocMedia;
+  /** Il modulo del link, sotto il suo pulsante. */
+  link(button: HTMLElement): void;
+  /** Il modulo dell'equazione scelta, sotto il suo pulsante. */
+  equation(button: HTMLElement): void;
   /** La vita del vassoio: i riquadri che le voci aprono si chiudono con lui. */
   readonly lifetime: Lifetime;
 }
@@ -130,6 +133,8 @@ type Params = Readonly<Record<string, unknown>>;
 export interface SendExtra {
   readonly stay?: boolean;
   readonly join?: boolean;
+  /** Il tratto a cui dare il comando, quando non è quello scelto. */
+  readonly selection?: DocSelection;
 }
 type Spec = OfficeControlSpec<BarState>;
 type Item = OfficeItemSpec<BarState>;
@@ -215,6 +220,10 @@ export const BAR_COMMANDS: readonly string[] = [
   "insert.shape",
   "insert.textBox",
   "insert.equation",
+  "insert.picture",
+  "insert.link",
+  "insert.removeLink",
+  "equation.set",
   "insert.pageBreak",
   "references.toc",
   "insert.pageField",
@@ -738,8 +747,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
   ];
 
   // «Oggetto» (`dxBarSpec`, la linguetta `obj`): una per tutti gli oggetti, coi
-  // comandi del tipo scelto (`when`). «Modifica l'equazione» arriva col modulo
-  // dell'equazione, insieme a Inserisci › Equazione.
+  // comandi del tipo scelto (`when`).
   const kind = (s: BarState): string => s.chosen?.kind ?? "";
   const tinted = (s: BarState): boolean => kind(s) === "shape" || kind(s) === "text";
   const engineHex = (c: string): string | null => (c ? c.replace(/^#/, "").toUpperCase() : null);
@@ -781,6 +789,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       open: (b) => officeColors(b, { back, label: t("o.line.label"), colors: OF_INK, none: t("o.line.none"), pick: (c) => send("shape.outline", { color: engineHex(c) }) }),
     },
     { id: "o-ed", name: t("o.drawing"), text: t("o.edit"), icon: "pencil", pri: 7, when: (s) => s.chosen?.drawing === true, run: () => deps.object("drawing") },
+    { id: "o-eq", name: t("o.equation"), text: t("o.edit"), icon: "equation", pri: 8, when: (s) => kind(s) === "equation", off: (s) => engineOff(s, "equation.set"), open: (b) => deps.equation(b) },
     { id: "o-alt", name: t("o.alt"), text: t("o.alt"), icon: "text", pri: 4, when: (s) => kind(s) !== "equation", off: (s) => engineOff(s, "object.altText"), run: () => deps.object("alt") },
     "|",
     { id: "o-x", name: t("o.remove"), icon: "trash", pri: 4, run: () => deps.object("remove") },

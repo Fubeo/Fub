@@ -6,17 +6,36 @@
 use crate::common::storie;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use fub_format_rich::projection::MissingWhat;
 use fub_format_rich::{
     open_package, open_package_unremembered, open_unremembered, save_package, Codec, ReadOnly,
     RichError, Saved,
 };
-use wordcraft_doc::StoryRef;
+use wordcraft_doc::{Block, CharProps, StoryRef};
 
 fn corpus(path: &str) -> Vec<u8> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/corpus");
     std::fs::read(root.join(path)).unwrap()
+}
+
+/// I `.docx` del corpus che si aprono scrivibili.
+fn writable() -> Vec<(String, Vec<u8>)> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/docx");
+    let mut files: Vec<(String, Vec<u8>)> = std::fs::read_dir(root)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".docx"))
+        .map(|name| (corpus(&format!("docx/{name}")), name))
+        .filter(|(bytes, _)| {
+            open_package_unremembered(Codec::Docx, bytes).is_ok_and(|o| o.readonly.is_none())
+        })
+        .map(|(bytes, name)| (name, bytes))
+        .collect();
+    files.sort();
+    assert!(files.len() >= 14, "scrivibili: {}", files.len());
+    files
 }
 
 #[test]
@@ -32,6 +51,65 @@ fn un_docx_scrivibile_è_il_suo_pacchetto() {
         save_package(Codec::Docx, &file, &file).unwrap(),
         Saved::Unchanged
     );
+}
+
+/// Il pacchetto che l'editor scrive senza modifiche è il documento del file:
+/// ciò che il codec mette di suo in ogni pacchetto (la tabella dei caratteri
+/// di un file che non ne ha, le impostazioni riscritte, il segno sugli stili
+/// predefiniti, l'id dei commenti) non è una modifica di chi scrive.
+#[test]
+fn un_pacchetto_scritto_senza_modifiche_non_cambia_il_file() {
+    let mut failed = Vec::new();
+    for (name, file) in writable() {
+        let package = storie::worker(&file, |_| {});
+        match save_package(Codec::Docx, &file, &package) {
+            Ok(Saved::Unchanged) => {}
+            Ok(Saved::Bytes(out)) => {
+                failed.push(format!("{name}: cambia {:?}", storie::changed(&file, &out)));
+            }
+            Err(error) => failed.push(format!("{name}: {error:?}")),
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// Una parola in più cambia soltanto il testo: ogni altra parte resta i byte
+/// del file e nessuna si aggiunge, anche nei file che si salvano soltanto per
+/// innesto.
+#[test]
+fn una_parola_nel_pacchetto_cambia_soltanto_il_testo() {
+    let mut failed = Vec::new();
+    for (name, file) in writable() {
+        let document = Codec::Docx.read(&file).unwrap();
+        let written = (0..document.body.len())
+            .filter(|at| (document.body[*at].as_para()).is_some_and(|p| !p.text.is_empty()))
+            .find_map(|at| {
+                let package = storie::worker(&file, |d| {
+                    let Block::Para(paragraph) = Arc::make_mut(&mut d.body[at]) else {
+                        unreachable!()
+                    };
+                    paragraph
+                        .insert_text(0, "Fub ", &CharProps::default())
+                        .unwrap();
+                });
+                match save_package(Codec::Docx, &file, &package) {
+                    // Un blocco chiuso resta com'è: vale il primo che si scrive.
+                    Err(RichError::Locked(Some(_))) => None,
+                    other => Some(other),
+                }
+            });
+        match written {
+            Some(Ok(Saved::Bytes(out))) => {
+                let changed: Vec<String> = storie::changed(&file, &out).into_iter().collect();
+                let text = Codec::Docx.read(&out).unwrap().plain_text(StoryRef::Body);
+                if changed != ["word/document.xml"] || !text.contains("Fub ") {
+                    failed.push(format!("{name}: cambia {changed:?}"));
+                }
+            }
+            other => failed.push(format!("{name}: {other:?}")),
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
 }
 
 #[test]

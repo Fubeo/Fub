@@ -2,13 +2,13 @@
 // lasciano sulla pagina. I risultati della ricerca (`.dx-hits`), il
 // riquadro del link e il modulo dell'intestazione. Il vassoio stesso è dell'area «ufficio» (T9). Un pezzo
 // di `mappa-documenti.mjs`; scene dell'app `documenti-trova` e
-// `documenti-link` (nascono con T27).
+// `documenti-link`.
 //
 // La barretta sopra la scelta (`.of-mini`) nasce solo da un trascinamento col
 // mouse sul palco (una scelta data da `dxSetSel` non la apre): i due lati si
 // aprono col gesto vero. La cornice di intestazione e piè (`.dx-hf`) nasce da
 // un doppio clic sul margine (`dxHFOn` non è in `__fub.dxApi`).
-import { A, ADATTATA, P, LARGHI, apri, attende, clic, oggetto, scegli, sezione } from "./comuni.mjs";
+import { A, ADATTATA, P, LARGHI, apri, clic, oggetto, scegli, sezione } from "./comuni.mjs";
 
 /// Trascina il mouse sulla parola scelta, da un capo all'altro.
 async function trascina(page) {
@@ -103,10 +103,8 @@ export const PEZZI = [
   { id: "barra.intestazione-levetta", vista: "barra-intestazione", prototipo: ".of-pop.of-form > .tog i", app: ".of-pop.of-form > .tog i", proprieta: ["width", "height", "border-radius", "background"] },
   { id: "barra.intestazione-nota", vista: "barra-intestazione", prototipo: ".of-pop.of-form .of-note", app: ".of-pop.of-form .of-note", proprieta: ["margin", "padding", "font", "color"] },
   { id: "barra.intestazione-pulsante", vista: "barra-intestazione", prototipo: '.of-pop.of-form .of-btn[data-x="page"]', app: '.of-pop.of-form .of-btn[data-x="page"]', proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
-  ...attende("T27", [
-    { id: "barra.link", vista: "barra-link", prototipo: ".of-pop.of-form", app: ".of-pop.of-form", proprieta: ["width", "padding", "gap", "border-radius", "background", "box-shadow", "font", "color"] },
-    { id: "barra.link-campo", vista: "barra-link", prototipo: ".of-pop.of-form .of-in", app: ".of-pop.of-form .of-in", proprieta: ["height", "padding", "border-radius", "background", "box-shadow", "font", "color"] },
-  ]),
+  { id: "barra.link", vista: "barra-link", prototipo: ".of-pop.of-form", app: ".of-pop.of-form", proprieta: ["width", "padding", "gap", "border-radius", "background", "box-shadow", "font", "color"] },
+  { id: "barra.link-campo", vista: "barra-link", prototipo: ".of-pop.of-form .of-in", app: ".of-pop.of-form .of-in", proprieta: ["height", "padding", "border-radius", "background", "box-shadow", "font", "color"] },
 ];
 
 /// La barretta entra con la molla `snap` (`dxMini`), la stessa dei riquadri del

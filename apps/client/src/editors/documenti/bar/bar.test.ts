@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPartContext, type DocumentHandle, type DxStateValue, type PaneState, type PartContextHandle } from "../context";
-import type { DocCommandState, DocPageState } from "../engine/protocol";
+import type { DocCommandState, DocPageState, DocPos } from "../engine/protocol";
 import type { DocCommandOutcome } from "../engine/client";
+import type { DocShellPorts } from "../ports";
 import { mount } from "./index";
+import { drawingBox } from "./media";
 import { BAR_COMMANDS, styleLabel } from "./spec";
 import { barText } from "./strings";
 import { declareClipboard, type RichClipboard } from "../../../platform/clipboard";
@@ -44,6 +46,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     selection: true,
     selected: null,
     blank: false,
+    link: null,
     disabled: [],
     ink: { any: false, hidden: false, auto: false },
     revision: 1,
@@ -52,7 +55,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
 }
 
 /** Una parte montata sopra un documento finto: i comandi dati, lo stato che il motore risponde. */
-function setup(initial: Partial<DxStateValue> = {}) {
+function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
   let now = engineState();
   const sent: { command: string; params?: unknown; extra?: unknown }[] = [];
   const paneListeners = new Set<() => void>();
@@ -67,7 +70,9 @@ function setup(initial: Partial<DxStateValue> = {}) {
           ]
         : command === "styles.create"
           ? { id: "StileNuovo" }
-          : null;
+          : command === "equation.get"
+            ? { latex: "x^2", display: false }
+            : null;
       return { result, pageCount: 1, dirtyPages: [], selection: SEL, also: [], caret: null, rects: [], revision: 2, geometry: "a" };
     }),
     state: vi.fn(async (_ids: readonly string[]) => now),
@@ -101,7 +106,7 @@ function setup(initial: Partial<DxStateValue> = {}) {
   };
   const handle: PartContextHandle = createPartContext({
     doc,
-    file: {} as never,
+    file: { id: () => "Documenti/Lettera.docx" } as never,
     pane,
     painter: {} as never,
     layers: { root, content: scroller, marks: scroller, chrome: root, stage: scroller, ime } as never,
@@ -109,7 +114,7 @@ function setup(initial: Partial<DxStateValue> = {}) {
     initial: { ...INITIAL, ...initial },
     dev: true,
   });
-  const failures = handle.mountParts([{ name: "bar", mount }]);
+  const failures = handle.mountParts([{ name: "bar", mount: (ctx) => mount(ctx, ports) }]);
   expect(failures).toEqual([]);
   const bar = root.querySelector<HTMLElement>(".dx-bar")!;
   const btn = (id: string) => bar.querySelector<HTMLElement>(`[data-c="${id}"]`)!;
@@ -539,6 +544,8 @@ describe("il vassoio del documento (T27)", () => {
     expect(document.querySelector(".of-tgg")).toBeNull();
     t.btn("table").click();
     const pop = document.querySelector<HTMLElement>(".of-tg")!;
+    // Le frecce arrivano alla griglia: il fuoco è lì, non rimasto nel testo.
+    expect(document.activeElement).toBe(pop);
     press(pop, "ArrowUp");
     press(pop, "ArrowLeft");
     press(pop, "ArrowLeft");
@@ -591,6 +598,128 @@ describe("il vassoio del documento (T27)", () => {
     expect(area.value.startsWith("\\frac{x^2}{")).toBe(true);
     press(area, "Enter");
     expect(document.querySelector(".dx-eqf")).toBeNull();
+  });
+
+  const linkInput = () => document.querySelector<HTMLInputElement>(".of-pop.of-form .of-in")!;
+  const pop = (x: string) => document.querySelector<HTMLElement>(`.of-pop [data-x="${x}"]`)!;
+
+  it("Inserisci: il link senza testo scelto entra col suo indirizzo per testo; uno schema che Fub non segue no", async () => {
+    const t = setup({ tab: "insert" });
+    await loaded(t);
+    expect(t.btn("img")).toBeNull();
+    expect(t.btn("draw")).toBeNull();
+    t.btn("link").click();
+    await found(".of-pop.of-form .of-in");
+    expect(pop("rm")).toBeNull();
+    expect(pop("ok").textContent).toBe(barText("link.set"));
+    pop("ok").click();
+    expect(t.sent).toEqual([]);
+    linkInput().value = "javascript:alert(1)";
+    pop("ok").click();
+    expect(t.sent).toEqual([]);
+    expect(document.querySelector('.of-pop [role="alert"]')!.textContent).toBe(barText("link.wrong"));
+    linkInput().value = "Mostra di primavera";
+    press(linkInput(), "Enter");
+    expect(t.sent).toEqual([{ command: "insert.link", params: { url: "Mostra di primavera", text: "Mostra di primavera" } }]);
+    expect(document.querySelector(".of-pop")).toBeNull();
+  });
+
+  it("il link sotto il cursore si cambia o si toglie intero, da Ctrl+K come dal pulsante", async () => {
+    const t = setup({ tab: "insert" });
+    const start: DocPos = { story: "body", path: [0], off: 3 };
+    const end: DocPos = { story: "body", path: [0], off: 9 };
+    const selection = { anchor: start, focus: end };
+    t.setEngine({ link: { url: "https://fub.app/", start, end } });
+    await loaded(t);
+    expect(t.btn("link").getAttribute("aria-pressed")).toBe("true");
+    expect(t.handle.offers.actions()!.state("rich.link")).toEqual({ enabled: true, active: true });
+    expect(press(t.scroller, "k", { ctrl: true }).defaultPrevented).toBe(true);
+    await found(".of-pop.of-form .of-in");
+    expect(linkInput().value).toBe("https://fub.app/");
+    linkInput().value = "www.example.org";
+    pop("ok").click();
+    t.btn("link").click();
+    await found('.of-pop [data-x="rm"]');
+    pop("rm").click();
+    expect(t.sent).toEqual([
+      { command: "insert.link", params: { url: "https://www.example.org" }, extra: { selection, stay: true } },
+      { command: "insert.removeLink", extra: { selection, stay: true } },
+    ]);
+  });
+
+  it("Inserisci: un'immagine del vault entra e il testo le gira attorno, nello stesso passo di Annulla", async () => {
+    const read = vi.fn(async () => new Blob([new Uint8Array([1, 2, 3])]));
+    const pick = vi.fn(async (): Promise<string | null> => "Foto/barche.png");
+    const t = setup({ tab: "insert" }, { images: { pick, read } });
+    await loaded(t);
+    const after = { story: "body", path: [0], off: 3 };
+    const plain = t.doc.cmd.getMockImplementation() as (command: string, params?: unknown, extra?: unknown) => Promise<DocCommandOutcome>;
+    t.doc.cmd.mockImplementation(async (command: string, params?: unknown, extra?: unknown) => ({ ...(await plain(command, params, extra)), selection: { anchor: after, focus: after } }));
+    t.btn("img").click();
+    await vi.waitFor(() => expect(t.sent).toHaveLength(2));
+    expect(read).toHaveBeenCalledWith("../Foto/barche.png", "Documenti/Lettera.docx", expect.any(Number));
+    expect(t.sent).toEqual([
+      { command: "insert.picture", params: { data: "AQID" } },
+      { command: "arrange.wrap", params: { wrap: "square" }, extra: { join: true, selection: { anchor: { ...after, off: 0 }, focus: after } } },
+    ]);
+    // Chi chiude l'elenco senza scegliere non cambia niente.
+    pick.mockResolvedValueOnce(null);
+    t.btn("img").click();
+    await vi.waitFor(() => expect(pick).toHaveBeenCalledTimes(2));
+    expect(t.sent).toHaveLength(2);
+  });
+
+  it("Inserisci: il disegno si prende dal vault o si fa nuovo sulla pagina", async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"></svg>';
+    const list = async () => Array.from({ length: 10 }, (_, i) => ({ id: `Disegni/d${i}.svg`, name: `d${i}` }));
+    const pick = vi.fn(async () => null);
+    const t = setup({ tab: "insert" }, { images: { pick: async () => null, read: async () => new Blob([svg]) }, drawings: { list, pick } });
+    const setDrawing = vi.fn(async (what: Promise<unknown>) => void (await what));
+    (t.doc as unknown as { setDrawing: unknown }).setDrawing = setDrawing;
+    await loaded(t);
+    const born = vi.fn();
+    t.ctx.bus.on("drawing:new", born);
+    const items = () => [...document.querySelectorAll<HTMLElement>(".of-pop button")];
+    t.btn("draw").click();
+    await vi.waitFor(() => expect(items()).toHaveLength(10));
+    items()[0]!.click();
+    await vi.waitFor(() => expect(setDrawing).toHaveBeenCalledOnce());
+    expect(await setDrawing.mock.calls[0]![0]).toMatchObject({ svg, w: 220, h: 110, alt: "d0" });
+    t.btn("draw").click();
+    await vi.waitFor(() => expect(items()).toHaveLength(10));
+    items()[8]!.click();
+    expect(pick).toHaveBeenCalledOnce();
+    t.btn("draw").click();
+    await vi.waitFor(() => expect(items()).toHaveLength(10));
+    items()[9]!.click();
+    expect(born).toHaveBeenCalledOnce();
+  });
+
+  it("la misura di un disegno: 220 di larghezza, al più 320 di altezza", () => {
+    expect(drawingBox({ w: 400, h: 200 })).toEqual({ w: 220, h: 110 });
+    expect(drawingBox({ w: 100, h: 400 })).toEqual({ w: 80, h: 320 });
+    expect(drawingBox(null)).toEqual({ w: 220, h: 165 });
+  });
+
+  it("«Modifica l'equazione» apre la formula di adesso: il primo cambiamento è un passo suo, i seguenti gli si uniscono", async () => {
+    const t = setup();
+    await loaded(t);
+    t.ctx.state.set({ selectedObject: "e", chosen: { kind: "equation", wrap: "inline", drawing: false, count: 1 } });
+    await vi.waitFor(() => expect(t.bar.querySelector<HTMLElement>('.of-tab[data-sec="obj"]')?.hidden).toBe(false));
+    // Dall'oggetto (Invio o doppio clic) come dal pulsante.
+    t.ctx.bus.emit("equation:open");
+    const area = (await found(".dx-eqf textarea")) as HTMLTextAreaElement;
+    expect(area.value).toBe("x^2");
+    for (const latex of ["x^3", "x^4"]) {
+      area.value = latex;
+      area.dispatchEvent(new Event("input"));
+      await vi.waitFor(() => expect(t.sent[t.sent.length - 1]!.params).toEqual({ latex }));
+    }
+    expect(t.sent).toEqual([
+      { command: "equation.get", extra: { stay: true } },
+      { command: "equation.set", params: { latex: "x^3" }, extra: { stay: true } },
+      { command: "equation.set", params: { latex: "x^4" }, extra: { join: true, stay: true } },
+    ]);
   });
 
   it("smontato, il vassoio se ne va e non chiede più niente", async () => {

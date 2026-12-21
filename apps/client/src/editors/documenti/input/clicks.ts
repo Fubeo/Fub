@@ -1,16 +1,24 @@
 // Il puntatore sul testo (T24, da `dxClicks`, `dxDown` e `dxHover` del prototipo): un clic mette il
 // cursore, due prendono la parola, tre il paragrafo, il Maiuscolo estende; trascinando si sceglie, a
 // parole o paragrafi interi se si è cominciato con un doppio o triplo clic, e vicino ai bordi la carta
-// scorre. Il dito resta fuori: il telefono avrà la sua forma (desktop soltanto, per ora).
+// scorre. Ctrl e un clic seguono il link sotto il puntatore (`dxLinkGo`). Il dito resta fuori: il telefono
+// avrà la sua forma (desktop soltanto, per ora).
 import { DX_ATTR, type DxCursor } from "../attrs";
 import { POINTER_PRIORITY, type Disposer, type DxCommandExtra, type DxPartContext } from "../context";
+import { notify } from "../../../ui/notify";
 import type { DocPos } from "../engine/protocol";
 import { countClick, headerZoneAt, pointAt, type Click, type PagePoint } from "../geometry";
+import { linkTarget } from "../links";
+import type { DocLinkPort } from "../ports";
 import { contains, sameStory } from "./selection";
+import { inputText } from "./strings";
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-export function mountClicks(ctx: DxPartContext): Disposer {
+/** I tasti con cui un clic segue il link. */
+const follows = (e: PointerEvent): boolean => (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey;
+
+export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
   const stage = ctx.layers.stage;
   const scroller = ctx.pane.scroller;
   let click: Click | null = null;
@@ -33,6 +41,24 @@ export function mountClicks(ctx: DxPartContext): Disposer {
   const at = (page: number | undefined): DxCommandExtra | undefined => (page === undefined ? undefined : { page });
   const focus = (): void => ctx.layers.ime.focus({ preventScroll: true });
   const warn = (error: unknown): void => console.warn("documenti: la scelta col puntatore non è riuscita", error);
+
+  /** L'indirizzo del link disegnato sotto `p`, dov'è il testo `pos`: il posto più vicino può essere un link anche a lato della riga. */
+  const linkAt = async (p: PagePoint, pos: DocPos): Promise<string | null> => {
+    const { link } = await ctx.doc.state([], { anchor: pos, focus: pos });
+    if (!link) return null;
+    const { rects } = await ctx.doc.caret({ anchor: link.start, focus: link.end });
+    // Un'intestazione è la stessa su più pagine: la pagina non conta.
+    const header = ctx.state.get().hf;
+    const over = rects.some((r) => (header || r.page === p.page) && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
+    return over ? link.url : null;
+  };
+  /** Segue un link: una nota si apre accanto (e nasce, se non c'è), una pagina va al browser. */
+  const go = async (url: string, port: DocLinkPort): Promise<void> => {
+    const target = linkTarget(url);
+    if (!target) notify(inputText("linkRefused", { url }), "guasto");
+    else if (target.kind === "web") port.openWeb(target.url);
+    else if (target.kind === "note" && (await port.openNote(target.link, ctx.file.id()))) notify(inputText("noteBorn", { name: target.link.page }));
+  };
 
   /**
    * Il trascinamento: parte subito, perché il puntatore va catturato dentro
@@ -141,8 +167,17 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     focus();
     stopDrag?.();
     const unit = e.shiftKey ? null : clicks === 2 ? "word" : clicks >= 3 ? "paragraph" : null;
+    const spot = point(e);
     const first = hit(e).then(async (found) => {
       if (!found) return null;
+      const url = links && follows(e) ? await linkAt(spot, found.pos) : null;
+      if (url !== null) {
+        go(url, links!).catch((error: unknown) => {
+          console.warn("documenti: il link non si apre", error);
+          notify(inputText("linkFailed"), "guasto");
+        });
+        return null;
+      }
       const extra = at(found.page);
       await ctx.doc.cmd("caret.set", { pos: found.pos, extend: e.shiftKey }, extra);
       if (unit) await ctx.doc.cmd(unit === "word" ? "select.word" : "select.paragraph", undefined, extra);
@@ -154,6 +189,27 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     return true;
   };
 
+  const show = (cur: DxCursor): void => {
+    if (stage.dataset[DX_ATTR.cur] !== cur) stage.dataset[DX_ATTR.cur] = cur;
+  };
+  /** Con Ctrl premuto la mano sul link: una domanda alla volta al motore, e alla fine si rifà per l'ultimo posto. */
+  let asking = false;
+  const overLink = (e: PointerEvent, base: DxCursor): void => {
+    if (asking) return;
+    asking = true;
+    const spot = point(e);
+    hit(e)
+      .then((found) => (found ? linkAt(spot, found.pos) : null))
+      .catch(() => null)
+      .then((url) => {
+        asking = false;
+        const now = hoverAt;
+        if (!now || !follows(now) || stopDrag) return;
+        show(url === null ? base : "pointer");
+        if (now !== e) overLink(now, base);
+      });
+  };
+
   let hover = 0;
   let hoverAt: PointerEvent | null = null;
   const onHover = (e: PointerEvent): void => {
@@ -163,10 +219,11 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     hover = requestAnimationFrame(() => {
       hover = 0;
       if (!hoverAt) return;
-      // Per ora il testo e le intestazioni: gli oggetti e i collegamenti mettono la loro forma.
+      // Il testo e le intestazioni: gli oggetti mettono la loro forma.
       const s = ctx.state.get();
       const cur: DxCursor = s.mode === "pagina" && !s.readonly && !s.hf && headerZoneAt(ctx.pane.view(), point(hoverAt)) ? "default" : "text";
-      if (stage.dataset[DX_ATTR.cur] !== cur) stage.dataset[DX_ATTR.cur] = cur;
+      if (links && follows(hoverAt)) overLink(hoverAt, cur);
+      else show(cur);
     });
   };
 
@@ -177,6 +234,7 @@ export function mountClicks(ctx: DxPartContext): Disposer {
     press += 1;
     stopDrag?.();
     cancelAnimationFrame(hover);
+    hoverAt = null;
     stage.removeEventListener("pointermove", onHover);
   };
 }

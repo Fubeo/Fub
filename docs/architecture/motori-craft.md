@@ -241,7 +241,8 @@ Il motore del client: `fub-docx-wasm`, il [ponte](documenti-nel-client.md) che
 il worker dei documenti istanzia, con il motore, l'impaginazione e i caratteri
 di WordCraft. Dall'host, `fub-format-rich` prende il lettore dei metafile e le
 regole di disegno dell'impaginazione per le rese in PNG delle immagini TIFF,
-EMF e WMF che la pagina dell'editor non decodifica.
+EMF e WMF che la pagina dell'editor non decodifica. I test del ponte usano
+anche `fub-format-rich`, per salvare sul file ciò che il motore scrive.
 
 ```mermaid
 flowchart LR
@@ -286,6 +287,7 @@ flowchart LR
     clx_wordcraft_engine --> clx_wordcraft_formats
     clx_wordcraft_engine --> clx_wordcraft_geom
     clx_wordcraft_engine --> clx_wordcraft_layout
+    clx_fub_docx_wasm -.-> clx_fub_format_rich
     clx_wordcraft_engine -.-> cl_zip
     clx_wordcraft_layout --> cl_metafile
     clx_wordcraft_layout --> cl_proof

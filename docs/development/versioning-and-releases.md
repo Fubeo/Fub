@@ -142,7 +142,8 @@ workflow di rilascio con il tag che lo ha avviato.
    ([`check-release-gate.mjs`](../../.github/scripts/check-release-gate.mjs)):
    il commit del tag deve avere una corsa di `ci.yml` completa e verde in ogni
    job, banchi, WebView vera, LibreOffice e librerie a runtime compresi (la
-   corsa settimanale non conta, e un job saltato non è verde), e un tag del
+   corsa di un push non ha le foto: si lancia `ci.yml` a mano sul tag; la
+   settimanale non conta, e un job saltato non è verde), e un tag del
    canale stabile deve avere i segreti di firma;
 2. controlla le versioni e crea la release **bozza**, se non esiste; si ferma
    se la release è già pubblicata;

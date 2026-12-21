@@ -8,6 +8,9 @@ const IT = {
   pasteFailed: "Non è stato possibile incollare.",
   copyFailed: "Non è stato possibile copiare negli appunti.",
   page: "Pagina {n}",
+  noteBorn: "La nota «{name}» non c'era: è nata accanto, vuota.",
+  linkFailed: "Il link non si apre: la destinazione non c'è.",
+  linkRefused: "Fub non apre questo indirizzo: {url}",
 } as const;
 
 const EN: Record<keyof typeof IT, string> = {
@@ -17,6 +20,9 @@ const EN: Record<keyof typeof IT, string> = {
   pasteFailed: "Couldn't paste.",
   copyFailed: "Couldn't copy to the clipboard.",
   page: "Page {n}",
+  noteBorn: "The note “{name}” didn't exist: it was created beside this one, empty.",
+  linkFailed: "The link can't be opened: its target isn't there.",
+  linkRefused: "Fub doesn't open this address: {url}",
 };
 
 const INPUT_CATALOG = catalog(IT, { en: EN });
