@@ -29,6 +29,8 @@ vi.mock("../../../ui/notify", () => ({
 }));
 vi.mock("../../../i18n/strings", () => ({
   t: (key: string, args?: Record<string, string>) => (args ? `${key} ${Object.values(args).join(" | ")}` : key),
+  languageCurrent: () => "it",
+  catalogFor: () => ({}),
   onLanguage: (listener: () => void) => {
     world.languages.add(listener);
     return () => void world.languages.delete(listener);
@@ -41,6 +43,7 @@ vi.mock("../../../ui/tooltip", () => ({
 vi.mock("../../../ui/icons", () => ({ iconEl: () => null }));
 
 import { mountTitleRename, proposedName } from "./title-rename";
+import { commitFields, fieldsHold } from "../../../state/open-fields";
 import { openTitleRename, titleRenameOffered } from "../../../state/title-rename";
 import { keepTitle } from "../../../editors/text/profiles/markdown/page/title";
 
@@ -801,6 +804,22 @@ describe("lo smontaggio", () => {
     await settled();
     expect(title.hasAttribute("role")).toBe(false);
     expect(inputOf(bar)).toBeNull();
+  });
+
+  it("chi chiude Fub si ferma sul nome scritto; immutato o lasciato con Esc no", async () => {
+    const bar = pane("p1", "Note/Piano.md");
+    mountTitleRename(lifetime);
+    await settled();
+    dblclick(crumbOf(bar));
+    const input = inputOf(bar)!;
+    expect(fieldsHold()).toBe(false);
+    type(input, "Piano nuovo");
+    expect(await commitFields()).toHaveLength(1);
+    expect(renames).toEqual([]);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("Piano nuovo");
+    press(input, "Escape");
+    expect(fieldsHold()).toBe(false);
   });
 
   it("senza i fogli non monta niente", () => {

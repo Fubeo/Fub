@@ -14,6 +14,7 @@ vi.mock("../host/query", () => ({ settings: fake.settings }));
 import { drawingCreateSpec } from "../host/fake";
 import { allCommands, registerCommandForm, resetCommandForms, type CommandEntry } from "./commands";
 import { state } from "../state/store";
+import { commitFields, fieldsHold } from "../state/open-fields";
 import { closeCommandPalette, deliverOutcome, DOCUMENT_ASK_DELAY_MS, openCommandPalette, startCommand } from "./palette";
 
 function command(id: string, title: string): CommandSpec {
@@ -503,6 +504,18 @@ describe("i suggerimenti dei campi documento (#237 R06)", () => {
   const settle = async () => {
     for (let i = 0; i < 5; i += 1) await Promise.resolve();
   };
+
+  it("un modulo a metà ferma chi chiude Fub, vuoto no, ed Esc lo lascia", async () => {
+    startCommand(moveEntry(), { ...host, listDocuments: async () => [] });
+    await settle();
+    documentField().focus();
+    expect(fieldsHold()).toBe(false);
+    type("Nota.md");
+    expect(await commitFields()).toEqual([{ doc: moveEntry().title, reason: expect.stringContaining("non è ancora confermato") }]);
+    expect(document.activeElement).toBe(documentField());
+    documentField().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(fieldsHold()).toBe(false);
+  });
 
   it("scrivendo, chiede per nome dopo l'attesa e trova la nota fuori dalla finestra", async () => {
     const window = Array.from({ length: 200 }, (_, i) => `nota-${i}.md`);

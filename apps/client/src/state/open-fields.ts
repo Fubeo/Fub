@@ -5,8 +5,9 @@
 // quando si chiudono (Invio, il fuoco che se ne va). Qui si dichiarano a chi
 // porta via la pagina: la chiusura, il vault, la ricarica.
 import { t } from "../i18n/strings";
+import { typedForms } from "../kit/typed";
 import type { Teardown } from "../ui/lifetime";
-import { HELD_WAIT_MS, heldReason, inTime, withExit, type HeldRefusal } from "./document-session-held";
+import { HELD_WAIT_MS, heldReason, inTime, LEAVE_WAIT_MS, stillSilent, withExit, type Closing, type HeldRefusal } from "./document-session-held";
 
 export interface OpenField {
   /// Di che cosa si parla nell'avviso: il documento, o la proprietà.
@@ -16,6 +17,9 @@ export interface OpenField {
   /// Il testo che scriverebbe adesso, per non scriverlo due volte; `null` se è
   /// già partito e si aspetta soltanto.
   text(): string | null;
+  /// La scrittura partita per ultima, che la distingue da quelle di prima: un
+  /// host che tace su una non vale per la prossima. Di serie il campo.
+  mark?(): object | null;
   /// Lo scrive adesso, e aspetta che sia scritto. Se non si può rifiuta con la
   /// ragione, e il testo resta dov'è.
   commit(): void | Promise<void>;
@@ -51,7 +55,11 @@ export interface UnsentField {
 /// ogni chiusura, col testo e il fuoco nel campo e l'avviso che dice come
 /// uscirne. Esc deve lasciare il testo, come per ogni campo dichiarato.
 export function declareUnsent(unsent: UnsentField): Teardown {
-  return declareField({
+  return declareField(unsentField(unsent));
+}
+
+function unsentField(unsent: UnsentField): OpenField {
+  return {
     name: () => unsent.name(),
     holds: () => unsent.field()?.isConnected === true && unsent.holds(),
     text: () => null,
@@ -62,10 +70,32 @@ export function declareUnsent(unsent: UnsentField): Teardown {
       throw new Error(t(unsent.gesture === "send" ? "document.held_unsent" : "document.held_unconfirmed"));
     },
     explained: () => true,
-  });
+  };
 }
 
-const holding = (): OpenField[] => [...fields].filter((field) => field.holds());
+/// I campi dichiarati, e le finestre e i riquadri in cui si è scritto senza
+/// confermare: quelli li conta il kit (`kit/typed.ts`), che non conosce questo
+/// stato. Con `closing` non conta ciò che quel giro lascia indietro.
+const holding = (closing?: Closing): OpenField[] => [
+  ...fields,
+  ...typedForms().map((form) => unsentField({
+    name: form.name,
+    field: form.field,
+    holds: form.holds,
+    gesture: "confirm",
+  })),
+].filter((field) => field.holds() && !(closing && sameIn(closing.fields, field)));
+
+/// Le scritture che una chiusura ha aspettato invano, dicendolo, col testo che il
+/// campo teneva: la prossima le aspetta poco, e poi le lascia.
+const silent = new WeakMap<object, string | null>();
+
+const markOf = (field: OpenField): object => field.mark?.() ?? field;
+
+function sameIn(marks: Pick<WeakMap<object, string | null>, "has" | "get">, field: OpenField): boolean {
+  const mark = markOf(field);
+  return marks.has(mark) && marks.get(mark) === field.text();
+}
 
 /// Di che cosa parlano i campi che tengono del testo.
 export function heldFields(): string[] {
@@ -73,8 +103,31 @@ export function heldFields(): string[] {
 }
 
 /// Se la pagina sparisse adesso si perderebbe il testo di un campo.
-export function fieldsHold(): boolean {
-  return holding().length > 0;
+export function fieldsHold(closing?: Closing): boolean {
+  return holding(closing).length > 0;
+}
+
+/// Se chi ricarica la pagina va fermato: la ricarica non aspetta nessuna
+/// promessa. `unsafe` dice se le superfici hanno testo senza una copia.
+///
+/// Un campo che scrive quando perde il fuoco non si dichiara, e nella ricarica
+/// il fuoco non lo perde: glielo si toglie qui, come con un clic fuori, e si
+/// guarda di nuovo che cosa resta da mettere in salvo. Poi il fuoco torna.
+/// Non si toglie a chi tiene già (`keep`) o a chi si ferma comunque.
+export function asksBeforeLeaving(unsafe: () => boolean, keep: () => boolean = () => false): boolean {
+  if (unsafe() || fieldsHold()) return true;
+  const field = focusedField();
+  if (!field || keep()) return false;
+  field.blur();
+  const asks = unsafe() || fieldsHold();
+  if (field.isConnected && document.activeElement === document.body) field.focus({ preventScroll: true });
+  return asks;
+}
+
+/// Il campo in cui si scrive adesso, se ce n'è uno.
+export function focusedField(): HTMLElement | null {
+  const at = document.activeElement as HTMLElement | null;
+  return at && (at.isContentEditable || at.matches("input, textarea, select")) ? at : null;
 }
 
 /// Fa scrivere i campi che tengono del testo, e dice quali non ci sono
@@ -84,20 +137,36 @@ export function fieldsHold(): boolean {
 /// ancora lo stesso testo **non si riscrive**: la scrittura può essere un gesto
 /// che ripetuto fa altro (una rinomina), e non finirebbe mai. Si riconosce dal
 /// testo e non dal campo, che intanto può essere stato ridisegnato.
-export async function commitFields(ms = HELD_WAIT_MS, written = new Set<string>()): Promise<HeldRefusal[]> {
-  const held = holding().map((field) => {
+///
+/// Un host che tace non tiene la finestra aperta per sempre, come per le
+/// superfici (`HeldText.record`): con `closing` la prima chiusura lo dice, e la
+/// seconda aspetta poco e lascia ciò che tace ancora. Una scrittura partita
+/// durante l'attesa ha la sua.
+export async function commitFields(ms = HELD_WAIT_MS, written = new Set<string>(), closing?: Closing): Promise<HeldRefusal[]> {
+  const held = holding(closing).map((field) => {
     const text = field.text();
     return { field, name: field.name(), text, again: text !== null && written.has(text) };
   });
   const refused = await Promise.all(held.map(async ({ field, name, text, again }): Promise<HeldRefusal | null> => {
     if (again) return { doc: name, reason: withExit(t("document.held_again")) };
+    const told = closing !== undefined && sameIn(silent, field);
+    let started: object = field;
     try {
       const done = field.commit();
-      if (done) await inTime(done, ms);
+      started = markOf(field);
+      if (done) await inTime(done, told ? Math.min(ms, LEAVE_WAIT_MS) : ms);
       if (text !== null) written.add(text);
       return null;
     } catch (error) {
       const reason = heldReason(error) || t("document.held_refused");
+      if (closing && stillSilent(reason) && markOf(field) === started) {
+        if (told && sameIn(silent, field)) {
+          closing.fields.set(started, field.text());
+          return null;
+        }
+        silent.set(started, field.text());
+        return { doc: name, reason: t("document.held_leave", { reason }) };
+      }
       return { doc: name, reason: field.explained?.() ? reason : withExit(reason) };
     }
   }));

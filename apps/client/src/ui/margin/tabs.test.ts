@@ -4,6 +4,7 @@ import { openLifetime } from "../lifetime";
 import { icon } from "../icons";
 import { marginIconName } from "./icons";
 import { notify } from "../notify";
+import { asksBeforeLeaving, commitFields, fieldsHold } from "../../state/open-fields";
 import { currentTab, defaultLayout, movedBox, picked, renamedTab, TAB_ICONS, withoutBox, withTab, type MarginLayout } from "./model";
 import { mountMarginTabs } from "./tabs";
 
@@ -427,5 +428,37 @@ describe("ui/margin/tabs (T10)", () => {
     expect(over()).not.toContain("n3");
     expect(document.activeElement).toBe(m.btn("n3"));
     m.life.close();
+  });
+
+  it("ricaricando col nome di una scheda aperto si chiede, e chiudendo si scrive; immutato no", async () => {
+    const life = openLifetime();
+    let layout: MarginLayout = defaultLayout();
+    const tabs = mountMarginTabs({
+      container,
+      lifetime: life,
+      getLayout: () => layout,
+      change: (edit) => {
+        layout = edit(layout);
+        tabs.sync("nota", currentTab(layout, "nota"), true);
+      },
+      getFileGroup: () => "nota",
+    });
+    try {
+      tabs.sync("nota", currentTab(layout, "nota"), false);
+      const tab = (): HTMLButtonElement => container.querySelector<HTMLButtonElement>('.mtab[data-mtab="n2"]')!;
+      tab().click();
+      tab().click();
+      const input = container.querySelector<HTMLInputElement>(".mtab-in")!;
+      expect(asksBeforeLeaving(() => false)).toBe(false);
+      input.focus();
+      input.value = "Riferimenti";
+      expect(asksBeforeLeaving(() => false)).toBe(true);
+      expect(input.isConnected).toBe(true);
+      expect(await commitFields()).toEqual([]);
+      expect(layout.tabs.find((x) => x.id === "n2")?.name).toBe("Riferimenti");
+      expect(fieldsHold()).toBe(false);
+    } finally {
+      life.close();
+    }
   });
 });

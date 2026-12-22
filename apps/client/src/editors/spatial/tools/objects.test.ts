@@ -5,6 +5,7 @@
 // dito e con Alt e le frecce, e le miniature.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { commitFields, fieldsHold } from "../../../state/open-fields";
 import { checkAccessibility, formatIssues } from "../../../ui/a11y-check";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { createObjectTree, ROW_PX, VIRTUAL_AFTER, type ObjectTree, type ObjectTreeOptions, type TreeDrop, type TreeEntry, type TreeToggle } from "./objects";
@@ -475,6 +476,23 @@ describe("il nome", () => {
     key("F2");
     type("", "blur");
     expect(calls).toEqual(["rename a "]);
+  });
+
+  it("a finestra non attiva il campo aspetta, e chiudere Fub lo scrive; immutato no", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    mount([layer("l1", [object("a", true, { name: "Tetto" })])]);
+    tree.focus();
+    key("End");
+    key("F2");
+    expect(fieldsHold()).toBe(false);
+    field()!.value = "Casa";
+    field()!.blur();
+    expect(calls).toEqual([]);
+    expect(fieldsHold()).toBe(true);
+    expect(await commitFields()).toEqual([]);
+    expect(calls).toEqual(["rename a Casa"]);
+    expect(fieldsHold()).toBe(false);
+    vi.restoreAllMocks();
   });
 
   it("il doppio clic sul nome lo cambia, altrove apre le proprietà; anche un livello si rinomina", () => {

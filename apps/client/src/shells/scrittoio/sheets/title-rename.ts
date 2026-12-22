@@ -51,6 +51,7 @@ import { flushPendingSave, renameKeepingBuffer } from "../../../state/document-s
 import { NAME_FAULT, pageRenameTarget, renamedPagePath } from "../../../state/page-rename";
 import { renameFolder } from "../../../state/vault";
 import { activeDoc } from "../../../state/layout";
+import { declareUnsent } from "../../../state/open-fields";
 import { offerTitleRename } from "../../../state/title-rename";
 import { identifier } from "../../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
@@ -315,6 +316,14 @@ export function mountTitleRename(lifetime: Lifetime): void {
     edit = mine;
     crumb.hidden = true;
     crumb.after(holder);
+    // Il fuoco che esce lascia il nome di prima: chi chiude Fub si ferma sul
+    // nome scritto. Una rinomina già partita non è più da confermare.
+    life.add(declareUnsent({
+      name: () => t("sheet.title.field", { name }),
+      field: () => mine.input,
+      holds: () => !mine.busy && mine.input.value.trim() !== "" && mine.input.value.trim() !== name,
+      gesture: "confirm",
+    }));
 
     life.listen(field.input, "keydown", (event) => {
       // Da tastiera il nome proposto si raggiunge con Tab, come il prossimo
