@@ -1,15 +1,19 @@
 // Il motore della griglia: il salto che aspetta il motore (Ctrl+Fine,
-// Ctrl+freccia oltre le celle lette) e ciò che si preme intanto. Metodi della
-// classe `GridEngine`, montati sul suo prototipo da `engine.ts`
+// Ctrl+freccia oltre le celle lette), la formula confermata che si prova
+// (`engine-formula.ts`), e ciò che si preme intanto. Metodi della classe
+// `GridEngine`, montati sul suo prototipo da `engine.ts`
 // (`editors/core/mix-methods.ts`).
 //
 // Un solo cancello (`_afterLeap`) e una sola coda (`_pump`): tasti, appunti e
-// comandi dati mentre il salto aspetta si tengono in ordine e si rifanno uno
-// alla volta da dove è arrivato, ciascuno quando la griglia è pronta
-// (`_leapReady`). Il cancello resta chiuso finché la coda non è vuota: un
-// gesto nuovo va in fondo. Ciò che la griglia fa da sé rifacendoli passa
-// (`_inLeap`). Senza un salto in attesa il cancello è un confronto, e tutto
-// resta sincrono.
+// comandi dati mentre il motore non ha risposto si tengono in ordine e si
+// rifanno uno alla volta, ciascuno quando la griglia è pronta (`_leapReady`).
+// Il cancello resta chiuso finché la coda non è vuota: un gesto nuovo va in
+// fondo. Ciò che la griglia fa da sé rifacendoli passa (`_inLeap`). Se niente
+// aspetta il cancello è un confronto, e tutto resta sincrono.
+//
+// Un gesto che porta altrove (un clic, Trova, un'altra linguetta) annulla un
+// salto, che portava altrove anche lui; una formula confermata invece è già
+// scritta per chi l'ha scritta, e il gesto aspetta il suo turno (`_elsewhere`).
 
 import { t } from "../../i18n/strings";
 import { composingKey } from "../../kit/ime";
@@ -28,7 +32,14 @@ interface HeldGesture {
   readonly run: () => void;
   readonly drop?: () => void;
   ready?: Promise<unknown>;
+  /// Vero per ciò che non scrive e non cambia il foglio (uno spostamento, Esc,
+  /// un menu): se cade non c'è niente da rifare, e non si dice.
+  readonly moves?: Moves;
 }
+
+/// Se un gesto tenuto sposta soltanto; una funzione quando si sa solo dopo.
+type Moves = boolean | (() => boolean);
+const changes = ({ moves = false }: { readonly moves?: Moves }): boolean => !(typeof moves === "function" ? moves() : moves);
 
 /// Gli appunti di un gesto tenuto: quelli dell'evento valgono solo dentro di
 /// lui.
@@ -40,9 +51,25 @@ export interface ClipboardGesture {
 /// Ciò che la griglia dice quando qualcosa di tenuto non è entrato.
 export type LeapNotice = "grid.leap.lost" | "grid.leap.clipboard_late";
 
-/// Un salto che aspetta il motore, e la coda di ciò che si è premuto dopo.
+/// Una pressione del mouse o della penna tenuta con il suo ultimo movimento e
+/// il suo rilascio: ciascuno, chiamato, è l'evento da rifare (`_pinned`).
+export interface HeldPress {
+  readonly pointer: number;
+  readonly down: () => PointerEvent;
+  move: (() => PointerEvent) | null;
+  up: (() => PointerEvent) | null;
+  /// Falso se il puntatore si è annullato invece di alzarsi.
+  commit: boolean;
+}
+
+/// Un salto che aspetta il motore, o una formula confermata che si prova, e la
+/// coda di ciò che si è premuto dopo.
 export interface Leap {
   readonly next: HeldGesture[];
+  /// Una formula confermata ha aspettato qui: ciò che porta altrove va in coda.
+  formula: boolean;
+  /// La pressione che aspetta ancora i suoi movimenti.
+  press: HeldPress | null;
   /// Qualcosa si è premuto: fino a `done` c'è del testo da aspettare.
   held: boolean;
   /// Vero mentre la griglia rifà un gesto o arriva: il cancello è aperto per
@@ -155,15 +182,75 @@ export const leapMethods = {
     this._dropLeap();
     this._leapNotice = null;
     this._moves += 1;
+    const leap = this._openLeap();
+    leap.jump = this._jumpTo(leap, id, params, land);
+    void this._pump(leap);
+  },
+
+  /// Chiude il cancello; chi lo chiude avvia poi la coda (`_pump`).
+  _openLeap(this: GridEngine): Leap {
     let finish = (): void => {};
     const done = new Promise<void>((resolve) => { finish = resolve; });
     const leap: Leap = {
-      next: [], held: false, inside: false, jump: null, lost: false, steps: 0, failed: null, copied: null, field: null, composing: null,
-      tickets: this._bytesTickets, done, finish,
+      next: [], formula: false, press: null, held: false, inside: false, jump: null, lost: false, steps: 0, failed: null, copied: null,
+      field: null, composing: null, tickets: this._bytesTickets, done, finish,
     };
     this._leaping = leap;
-    leap.jump = this._jumpTo(leap, id, params, land);
+    return leap;
+  },
+
+  /// Una formula confermata si prova (`_checking`): ciò che si preme da adesso
+  /// va in coda dietro di lei, e chi salva la aspetta. Il fuoco lascia il suo
+  /// campo, così nessun tasto né gli appunti la toccano; se è rifiutata ci
+  /// torna (`_leaveLeap`).
+  _awaitFormula(this: GridEngine): void {
+    const running = this._leaping;
+    if (running) {
+      running.formula = true;
+      running.held = true;
+      return;
+    }
+    this._forgetLeapNotice();
+    const leap = this._openLeap();
+    leap.formula = true;
+    leap.held = true;
+    const focused = document.activeElement;
+    if (this._cellEditorHost.contains(focused) || this._formulaHost.contains(focused)) this._viewport.focus({ preventScroll: true });
+    this._pendingChanged();
     void this._pump(leap);
+  },
+
+  /// Vero se un gesto che porta altrove aspetta il suo turno: una formula si
+  /// prova, o si rifà ciò che si è premuto dopo di lei. Non mentre un salto
+  /// chiesto dopo aspetta: quello si annulla.
+  _waitsFormula(this: GridEngine): boolean {
+    const leap = this._leaping;
+    return Boolean(leap?.formula && !leap.inside && (this._checking || !leap.jump));
+  },
+
+  /// Il cancello della sola formula, per ciò che porta altrove: vero se `run`
+  /// si fa al suo turno. Un salto in attesa non lo ferma.
+  _afterFormula(this: GridEngine, run: () => void, drop?: () => void, moves: Moves = true): boolean {
+    return this._waitsFormula() && this._afterLeap(run, { drop, moves });
+  },
+
+  /// `run` dopo aver confermato la cella che la coda ha lasciato aperta. È per
+  /// i gesti dati da fuori della cella (un menu, Trova, una linguetta): senza
+  /// attesa il fuoco che la lascia l'ha già confermata (`_commitAfterBlur`),
+  /// ma rifacendo la coda il fuoco non si muove.
+  _closed(this: GridEngine, run: () => void): () => void {
+    return () => {
+      this._finishEditing(true, "input", false);
+      run();
+    };
+  },
+
+  /// Il cancello di ciò che porta altrove: vero se `run` si fa al suo turno,
+  /// dietro la formula; altrimenti annulla il salto, e chi chiama fa.
+  _elsewhere(this: GridEngine, run: () => void): boolean {
+    if (this._afterFormula(this._closed(run))) return true;
+    this._dropLeap();
+    return false;
   },
 
   async _jumpTo(this: GridEngine, leap: Leap, id: string, params: string, land: (landing: ReturnType<typeof landingOf>) => void): Promise<void> {
@@ -277,11 +364,12 @@ export const leapMethods = {
     else if (!this._fieldElsewhere() && !this._viewport.contains(document.activeElement)) this._viewport.focus({ preventScroll: true });
   },
 
-  /// Il campo fuori dalle celle in cui si sta scrivendo, se c'è.
+  /// Chi ha il fuoco fuori dalle celle e lo tiene, se c'è: un campo in cui si
+  /// scrive, o qualunque cosa fuori dalla griglia (un menu, un altro riquadro).
   _fieldElsewhere(this: GridEngine): HTMLElement | null {
     const field = document.activeElement;
-    return field instanceof HTMLElement && !this._viewport.contains(field)
-      && field.matches("input, textarea, [contenteditable='true']") ? field : null;
+    if (!(field instanceof HTMLElement) || field === document.body || this._viewport.contains(field)) return null;
+    return !this._root.contains(field) || field.matches("input, textarea, [contenteditable='true']") ? field : null;
   },
 
   /// La coda è vuota: il cancello si apre.
@@ -292,23 +380,23 @@ export const leapMethods = {
     this._settleLeap(leap);
   },
 
-  /// Finito il salto, la cella che la coda ha lasciato aperta prende il fuoco;
-  /// se chi scrive è in un altro campo si conferma, come quando il fuoco se ne
-  /// va. La barra della formula si prende da sé la bozza, e una formula che
-  /// non è entrata resta aperta.
+  /// Finito il salto, la cella (o la barra) che la coda ha lasciato aperta
+  /// prende il fuoco; se chi scrive è in un altro campo si conferma, come
+  /// quando il fuoco se ne va. La barra della formula si prende da sé la
+  /// bozza, e una formula che non è entrata resta aperta.
   _leaveLeap(this: GridEngine, leap: Leap): void {
     this._closeHeldField(leap);
-    if (this._destroyed || this._editing?.owner !== "cell") return;
+    if (this._destroyed || !this._editing) return;
     const elsewhere = this._fieldElsewhere();
     if (!elsewhere) this.focus();
     else if (!leap.failed && !this._formulaHost.contains(elsewhere)) this._finishEditing(true, "input", false);
   },
 
   /// Il salto non può andare avanti: ciò che si è premuto dopo si lascia, e
-  /// lo si dice.
+  /// lo si dice se c'è qualcosa da rifare.
   _loseLeap(this: GridEngine, leap: Leap): void {
     leap.failed = new Error("grid.leap.lost");
-    const lost = leap.next.length > 0;
+    const lost = leap.next.some(changes);
     this._dropLeap();
     if (lost) this._sayLeap("grid.leap.lost");
   },
@@ -323,10 +411,13 @@ export const leapMethods = {
   },
 
   /// Annulla il salto che aspetta, con ciò che si è premuto dopo e non si è
-  /// ancora rifatto: la persona è andata altrove.
-  _dropLeap(this: GridEngine): void {
+  /// ancora rifatto: la persona è andata altrove. `closing`: non l'ha chiesto
+  /// lei (il foglio si smonta, il documento è un altro), e chi salva sa che
+  /// quel testo è rimasto fuori.
+  _dropLeap(this: GridEngine, closing = false): void {
     const leap = this._leaping;
     if (!leap || (leap.inside && !this._destroyed)) return;
+    if (closing && leap.held) leap.failed ??= new Error("grid.leap.lost");
     this._leaping = null;
     for (const gesture of leap.next.splice(0)) gesture.drop?.();
     this._leaveLeap(leap);
@@ -392,8 +483,9 @@ export const leapMethods = {
   /// Fa `run` dopo ciò che si è già premuto, con la cella aperta confermata, e
   /// prima di ciò che si preme da adesso; subito se nessun salto aspetta.
   /// Anche se il salto si annulla: così la Visualizzazione chiude il foglio
-  /// fra i gesti di prima e quelli di dopo.
-  afterHeld(this: GridEngine, run: () => void): void {
+  /// fra i gesti di prima e quelli di dopo. Se invece una cella è rimasta
+  /// aperta perché la sua formula è rifiutata, non si fa: `refused` lo dice.
+  afterHeld(this: GridEngine, run: () => void, refused?: () => void): void {
     const step = (): void => {
       if (this._destroyed) return;
       const editing = this._editing;
@@ -402,20 +494,29 @@ export const leapMethods = {
     };
     const leap = this._leaping;
     if (!leap || leap.inside) step();
-    else this._holdGesture(leap, { run: step, drop: step });
+    else {
+      this._holdGesture(leap, {
+        run: step,
+        moves: true,
+        drop: () => {
+          if (leap.failed && this._editing && !this._readOnly && !this._destroyed) refused?.();
+          else step();
+        },
+      });
+    }
   },
 
   /// Il cancello: vero se un salto aspetta ancora il motore, e allora `run`
   /// si fa al suo turno, da dove è arrivato.
-  _afterLeap(this: GridEngine, run: () => void, drop?: () => void, ready?: Promise<unknown>): boolean {
+  _afterLeap(this: GridEngine, run: () => void, rest: Omit<HeldGesture, "run"> = {}): boolean {
     const leap = this._leaping;
     if (!leap || leap.inside) return false;
     if (leap.next.length >= MAX_HELD) {
-      drop?.();
-      this._sayLeap("grid.leap.lost");
+      rest.drop?.();
+      if (changes(rest)) this._sayLeap("grid.leap.lost");
       return true;
     }
-    this._holdGesture(leap, { run, drop, ready });
+    this._holdGesture(leap, { run, ...rest });
     return true;
   },
 
@@ -439,7 +540,9 @@ export const leapMethods = {
       else this._openHeldField(leap);
       return true;
     }
-    if (event.key === "Escape") {
+    // Dietro una formula Esc è un tasto come gli altri: toglie ciò che si è
+    // aperto dopo di lei, non lei.
+    if (event.key === "Escape" && !this._waitsFormula()) {
       // Anche la cella che la coda ha già aperto si chiude, prima che la fine
       // del salto la confermi.
       if (this._editing?.owner === "cell") this._finishEditing(false, "input");
@@ -448,7 +551,7 @@ export const leapMethods = {
       return true;
     }
     if (typingOpens(event)) this._afterLeap(() => this._replayText(event.key));
-    else if (this._takesKey(event)) this._afterLeap(() => this._replayKey(event));
+    else if (event.key === "Escape" || this._takesKey(event)) this._afterLeap(() => this._replayKey(event), { moves: !this._keyChanges(event) });
     else return false;
     event.preventDefault();
     return true;
@@ -467,8 +570,17 @@ export const leapMethods = {
     return !this._readOnly || Boolean(command && this._allowed(command.id)) || !this._options.shellOwns?.(event);
   },
 
-  /// Rifà del testo tenuto, una lettera alla volta come battuta: anche la
-  /// prova di una formula confermata prima lo sa tenere (`_holdKey`).
+  /// Se un tasto che la griglia prende cambia il foglio, invece di spostarsi,
+  /// scegliere o aprire una finestra.
+  _keyChanges(this: GridEngine, event: KeyboardEvent): boolean {
+    const name = namedKey(event);
+    if (name === "Delete" || name === "Backspace") return true;
+    if ((event.ctrlKey || event.metaKey) && ["z", "y"].includes(event.key.toLowerCase())) return true;
+    const command = GRID_KEYS.has(name) ? null : shortcutCommand(event, this._shortcutContext());
+    return command !== null && this._changes(command.id);
+  },
+
+  /// Rifà del testo tenuto, una lettera alla volta come battuta.
   _replayText(this: GridEngine, text: string): void {
     for (const key of text) this._replayKey(new KeyboardEvent("keydown", { key }));
   },
@@ -549,7 +661,7 @@ export const leapMethods = {
       else if (kind === "copy") this._copy(gestureOf(board));
       else this._cut(gestureOf(board));
       give(board.size > 0);
-    }, () => give(false));
+    }, { drop: () => give(false), moves: kind === "copy" });
   },
 
   /// Il testo scelto nella cella aperta, o la riga del cursore se non se n'è
@@ -613,10 +725,10 @@ export const leapMethods = {
     const settled = written.then((ok) => { taken = ok; });
     this._afterLeap(() => {
       give(take());
-    }, () => give(false));
+    }, { drop: () => give(false), moves: true });
     // Nella coda, dopo gli appunti e prima di ciò che si preme dopo: una
     // cella riscritta intanto non si svuota.
-    if (kind === "cut") this._afterLeap(() => { if (taken) clear(); }, undefined, settled);
+    if (kind === "cut") this._afterLeap(() => { if (taken) clear(); }, { ready: settled });
     return settled;
   },
 
@@ -634,7 +746,7 @@ export const leapMethods = {
       if (this._editing) this._typeText(value);
       else this._pasteTsv(value);
     };
-    if (this._afterLeap(paste, undefined, reading)) return reading;
+    if (this._afterLeap(paste, { ready: reading })) return reading;
     return reading.then(() => { if (!this._afterLeap(paste)) paste(); });
   },
 };

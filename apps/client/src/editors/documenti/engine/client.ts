@@ -45,6 +45,12 @@ export class DocWorkerCallError extends Error {
   }
 }
 
+/**
+ * Il comando non è partito perché le celle scelte non si ritrovano: lo dice
+ * già la superficie, una volta. Chi lo ha mandato non aggiunge il suo guasto.
+ */
+export const cellsLost = (error: unknown): boolean => error instanceof DocWorkerCallError && error.code === "cells";
+
 /** Perché il worker è caduto: una trappola del modulo o un errore del worker stesso. */
 export interface DocWorkerCrash {
   readonly reason: "trap" | "worker";
@@ -75,6 +81,8 @@ export interface DocCommandOutcome {
 
 /** Ciò che accompagna un comando sugli oggetti. */
 export interface DocCommandExtra {
+  /** Il riquadro che lo manda: il motore tiene per ognuno le celle scelte e i passi di annullamento dei tasti. */
+  readonly pane?: string;
   /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
   readonly also?: readonly DocPos[];
   /** Nello stesso passo di annullamento del comando prima. */

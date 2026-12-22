@@ -55,6 +55,20 @@ alla prima miniatura.
   con i loro rettangoli in punti, quanti sono in tutto e qual è il primo da
   quella posizione (dopo l'ultimo si ricomincia). Non cambia il documento, né
   la selezione.
+- Le celle scelte per intero hanno un nome nella selezione
+  (`"sel": {"anchor", "focus", "cells"}`), dato dal ponte (`cells.rs`), che
+  ricorda le ultime 4 scelte di ogni riquadro (il campo `pane` dei comandi) e
+  al più 64 per documento: due riquadri sulle stesse celle hanno due nomi.
+  Dove sono adesso lo ritrova il motore (`Session::choose_kept`) dall'identità
+  di ogni cella (`CellId`), che vive finché il documento è aperto e non va nel
+  file: la tengono modifiche, spostamenti, Annulla e Ripeti; una cella
+  incollata, unita o divisa ne ha una nuova. Ogni domanda con una selezione vede le
+  stesse celle: comandi, stato, cursore, testo scelto, parole. Senza `cells`
+  gli stessi estremi sono testo. Se non si ritrovano, le letture rispondono
+  col cursore e i comandi che cambiano il documento con l'errore `cells`;
+  Annulla e Ripeti, che non guardano la scelta, vanno. I tasti di fila sono un
+  passo solo di Annulla finché partono dallo stesso riquadro e da dove il
+  precedente ha lasciato il cursore.
 - Il testo scelto si chiede da solo (`fub_selected_text`), con la selezione
   del riquadro: intero fino a 1 MiB, oltre risponde che non c'è. Non passa da
   `edit.copy`, che cambierebbe gli appunti del motore. Così le parole
@@ -64,7 +78,8 @@ alla prima miniatura.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
-  `unreadable`, `command`, `params`, `disabled`, `failed`, `page`).
+  `unreadable`, `command`, `params`, `disabled`, `failed`, `page`,
+  `cells`).
 
 La finestra legge la lista con i tipi e la guardia di
 `apps/client/src/editors/documenti/engine/display.ts`: una voce di forma

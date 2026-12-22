@@ -41,8 +41,8 @@ fn same_row(a: &Row, b: &Row) -> bool {
         && controls == other_controls
         && cells.len() == other_cells.len()
         && cells.iter().zip(other_cells).all(|(x, y)| {
-            let Cell { props, blocks, controls } = x;
-            let Cell { props: other_props, blocks: other_blocks, controls: other_controls } = y;
+            let Cell { props, blocks, controls, id: _ } = x;
+            let Cell { props: other_props, blocks: other_blocks, controls: other_controls, id: _ } = y;
             props == other_props && controls == other_controls && same_blocks(blocks, other_blocks)
         })
 }

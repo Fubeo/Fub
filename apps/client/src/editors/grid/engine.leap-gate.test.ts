@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // Che cosa fa ogni metodo pubblico della griglia mentre un salto aspetta il
-// motore e la cella attiva è ancora quella di prima. Un metodo nuovo che non è
-// in questo elenco fa fallire la prova: chi lo aggiunge sceglie.
+// motore, o una formula confermata si prova, e la cella attiva è ancora quella
+// di prima. Un metodo nuovo che non è in questo elenco fa fallire la prova: chi
+// lo aggiunge sceglie.
 import { describe, expect, it, vi } from "vitest";
 import { GridEngine } from "./engine";
 import { held } from "./leap-test-support";
@@ -86,5 +87,44 @@ describe("ogni porta della griglia mentre un salto aspetta", () => {
       else Reflect.deleteProperty(document, "elementFromPoint");
     }
     expect(engine.holding()).toBe(false);
+  });
+
+  /// Portano altrove: un salto lo annullano, una formula confermata la
+  /// aspettano.
+  const waits = Object.entries({ ...GATED, selectCell: CANCELS.selectCell! });
+
+  it.each(waits)("«%s» aspetta la formula in prova, e non perde ciò che si è premuto", async (_name, act) => {
+    let answer = (): void => {};
+    const { engine, grid, cells, go, type, key, formula, turns } = await held({ evaluate: () => new Promise((resolve) => { answer = resolve; }) });
+    grid.hold(false);
+    go(3, 1);
+    formula();
+    type("5");
+    key("Enter");
+    act(engine);
+    expect(engine.editingDraft()).toBe("=1+1");
+    expect(engine.selection()).toEqual({ anchor: { row: 3, column: 1 }, focus: { row: 3, column: 1 } });
+    await turns();
+    expect(cells()).toEqual([]);
+    answer();
+    await turns();
+    expect(cells().slice(0, 2)).toEqual(["s1!B4==1+1", "s1!B5=5"]);
+  });
+
+  it("«pointAt» risponde subito, e mentre la formula si prova non sceglie: il menu si apre al suo turno", async () => {
+    const { engine, grid, cell, go, type, formula } = await held({ evaluate: () => new Promise(() => {}) });
+    grid.hold(false);
+    go(3, 1);
+    formula();
+    type("5");
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => cell(1, 0) });
+    try {
+      expect(engine.pointAt(1, 1)).toBeNull();
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
+    expect(engine.holding()).toBe(true);
+    expect(engine.editingDraft()).toBe("=1+1");
+    expect(engine.selection()).toEqual({ anchor: { row: 3, column: 1 }, focus: { row: 3, column: 1 } });
   });
 });

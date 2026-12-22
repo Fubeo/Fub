@@ -3,7 +3,7 @@
 use super::cells::{cell, grid_cols, in_one_table, selected_cells};
 use super::layout::touch_cells;
 use super::select::select_range;
-use super::{CmdError, CmdResult, Path, Session, Table, Value, sel_result};
+use super::{CmdError, CmdResult, Path, Session, Table, Value, mirrored, sel_result};
 use wordcraft_doc::props::VMerge;
 
 /// Which way `by` asks to go: `true` is forward (down, right).
@@ -91,9 +91,9 @@ fn columns_window(s: &Session, forward: bool) -> Result<Columns, CmdError> {
     Ok(Columns { table, lo, mid, end, cells })
 }
 
-/// Which ways the selected rows (up, down) and columns (left, right) can move now.
+/// Which ways the selected rows (up, down) and columns (left, right, as one sees them) can move now.
 pub fn can_move(s: &Session) -> [bool; 4] {
-    [rows_window(s, false).is_ok(), rows_window(s, true).is_ok(), columns_window(s, false).is_ok(), columns_window(s, true).is_ok()]
+    [rows_window(s, false).is_ok(), rows_window(s, true).is_ok(), columns_window(s, mirrored(s)).is_ok(), columns_window(s, !mirrored(s)).is_ok()]
 }
 
 pub(super) fn move_rows(s: &mut Session, v: &Value) -> CmdResult {
@@ -112,7 +112,8 @@ pub(super) fn move_rows(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 pub(super) fn move_columns(s: &mut Session, v: &Value) -> CmdResult {
-    let forward = forward(v)?;
+    // Right is what one sees: in a right-to-left table it's towards the first column.
+    let forward = forward(v)? != mirrored(s);
     let Columns { table: tp, lo, mid, end, cells } = columns_window(s, forward)?;
     let t = s.doc.table_mut(s.sel.focus.story, &tp)?;
     if let Some(widths) = t.grid.get_mut(lo..end) {

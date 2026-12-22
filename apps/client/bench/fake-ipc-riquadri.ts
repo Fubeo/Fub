@@ -209,16 +209,21 @@ function answer(request: GridCommandRequest): unknown {
 
 /// La porta `gridBytesCommand` con le letture composte davanti: i colori delle
 /// linguette sempre, le tre dei riquadri con `?riquadri=si` (rifiutate altrove
-/// senza toccare la coda degli esiti).
+/// senza toccare la coda degli esiti). `held` è il freno del banco sulla porta:
+/// tiene in volo anche la prova di una formula.
 export function withSideReads(
   behind: (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome>,
+  held: () => Promise<void> | null,
 ): (surface: string, instance: string, request: GridCommandRequest) => Promise<GridCommandOutcome> {
   return async (surface, instance, request) => {
     if (TRAY_ANSWER && TRAY_READS.has(request.command.id)) return reply(request);
     // La prova di una formula si serve sempre, come fa il motore: la griglia
     // la chiede prima di confermare ogni formula, e il finto la rifiuterebbe
     // come una formula che non si legge.
-    if (request.command.id === EVALUATE) return reply(request);
+    if (request.command.id === EVALUATE) {
+      await held();
+      return reply(request);
+    }
     // Lo stato del filtro si serve sempre: chiesto all'apertura di ogni
     // cartella, non deve prendere l'esito che la scena tiene per il suo
     // comando.

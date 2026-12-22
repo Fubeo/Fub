@@ -295,8 +295,7 @@
       "struct Fragment",
       "blocks : Vec < Block >",
       "# [serde (default , skip_serializing_if = \"BTreeMap::is_empty\")] parts : BTreeMap < u32 , Part >",
-      "# [serde (default , skip_serializing_if = \"BTreeMap::is_empty\" , with = \"crate::byte_store\")] media : BTreeMap < String , Arc < Vec < u8 > > >",
-      "# [serde (skip)] box_alloc : DeferredBoxAlloc"
+      "# [serde (default , skip_serializing_if = \"BTreeMap::is_empty\" , with = \"crate::byte_store\")] media : BTreeMap < String , Arc < Vec < u8 > > >"
     ],
     "wordcraft-doc/effects.rs::Glow": [
       "# [serde (rename_all = \"camelCase\" , default)] struct Glow",
@@ -468,9 +467,6 @@
       "# [serde (skip_serializing_if = \"BTreeMap::is_empty\" , with = \"byte_store\")] media : BTreeMap < String , Arc < Vec < u8 > > >",
       "# [serde (skip_serializing_if = \"BTreeMap::is_empty\" , with = \"byte_store\")] passthrough : BTreeMap < String , Arc < Vec < u8 > > >",
       "# [serde (skip_serializing_if = \"Vec::is_empty\")] glossary : Vec < BuildingBlock >",
-      "# [serde (skip)] media_index : MediaIndex",
-      "# [serde (skip)] kept : kept :: Kept",
-      "# [serde (skip)] missing_pictures : MissingPictures",
       "# [serde (default , skip_serializing_if = \"Option::is_none\")] fit_state : Option < shrink :: FitState >"
     ],
     "wordcraft-doc/line_dash.rs::LineDash": [
@@ -697,8 +693,7 @@
       "# [serde (default , skip_serializing_if = \"ParaProps::is_empty\")] props : ParaProps",
       "# [serde (default , skip_serializing_if = \"CharProps::is_empty\")] mark : CharProps",
       "# [serde (default , skip_serializing_if = \"Vec::is_empty\")] objects : Vec < InlineObject >",
-      "# [serde (default , skip_serializing_if = \"Option::is_none\")] section : Option < Box < SectionProps > >",
-      "# [serde (skip , default = \"next_rev\")] rev : u64"
+      "# [serde (default , skip_serializing_if = \"Option::is_none\")] section : Option < Box < SectionProps > >"
     ],
     "wordcraft-doc/para.rs::impl Default for Paragraph": [
       "impl Default for Paragraph { fn default () -> Self { Paragraph :: new () } }"
@@ -894,9 +889,6 @@
       "struct Run",
       "len : usize",
       "# [serde (default , skip_serializing_if = \"CharProps::is_empty\")] props : CharProps"
-    ],
-    "wordcraft-doc/para/run.rs::fn next_rev": [
-      "pub fn next_rev () -> u64 { REV . fetch_add (1 , Ordering :: Relaxed) }"
     ],
     "wordcraft-doc/parts.rs::NoteSeparators": [
       "# [serde (default , rename_all = \"camelCase\")] struct NoteSeparators",

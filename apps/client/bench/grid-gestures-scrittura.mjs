@@ -265,4 +265,85 @@ export const SCRITTURA_INTERA = [
       };
     },
   },
+  {
+    id: "scrittura-dopo-formula",
+    cantiere: "Q1",
+    scene: "grid-workbook-celle",
+    title: "col motore che non risponde: «=1+1», Invio, «5», Invio e un clic su B12, poi «7»; «=2+2», Invio e Incolla; «=3+3», Invio e un trascinamento; «=1+», Invio, «9», Invio e un clic",
+    expected: "mentre aspetta la formula resta aperta e la selezione è ferma; alla risposta ogni cosa va nella cella dopo la formula, o dove si è cliccato; la formula che non si legge resta aperta col fuoco e il suo testo, il resto non si scrive e l'avviso lo dice",
+    run: async (page) => {
+      const look = () => page.evaluate(() => {
+        const pane = document.querySelector(".pane.focus");
+        const editor = pane.querySelector(".grid-cell-editor");
+        return {
+          name: pane.querySelector(".grid-cell-name")?.value ?? "",
+          open: editor?.hidden === false ? editor.querySelector(".cm-content").textContent : null,
+          focused: editor?.contains(document.activeElement) ?? false,
+          selected: pane.querySelectorAll(".grid-cell[aria-selected='true']").length,
+          notice: pane.querySelector(".grid-notice:not([hidden])")?.textContent ?? "",
+        };
+      });
+      const centre = (a1) => page.evaluate((selector) => {
+        const box = document.querySelector(selector).getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      }, cellSelector(a1));
+      /// Scrive `formula` in `at` e, prima della risposta, fa `act`: tutto
+      /// entro il secondo che la prova di una formula aspetta.
+      const round = async (at, formula, act) => {
+        await clickCell(page, at);
+        const from = await page.evaluate(() => {
+          window.bench.throttle("gridBytesCommand");
+          return window.bench.calls.length;
+        });
+        await page.keyboard.type(formula);
+        await page.keyboard.press("Enter");
+        await act();
+        const waiting = await look();
+        const early = await patchesSince(page, from);
+        await page.evaluate(() => window.bench.releaseAll());
+        await pause(page, 600);
+        const after = await look();
+        return { at, formula, waiting, early, after, written: (await patchesSince(page, from)).join(" ") };
+      };
+      const b12 = await centre("B12");
+      const b11 = await centre("B11");
+      const c12 = await centre("C12");
+      const click = await round("A10", "=1+1", async () => {
+        await page.keyboard.type("5");
+        await page.keyboard.press("Enter");
+        await page.mouse.click(b12.x, b12.y);
+        await page.keyboard.type("7");
+        await page.keyboard.press("Enter");
+      });
+      const paste = await round("A13", "=2+2", () => page.evaluate(() => {
+        const transfer = new DataTransfer();
+        transfer.setData("text/plain", "XY");
+        document.activeElement?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }));
+      }));
+      const drag = await round("A16", "=3+3", async () => {
+        await page.mouse.move(b11.x, b11.y);
+        await page.mouse.down();
+        await page.mouse.move(c12.x, c12.y, { steps: 4 });
+        await page.mouse.up();
+      });
+      const refused = await round("E10", "=1+", async () => {
+        await page.keyboard.type("9");
+        await page.keyboard.press("Enter");
+        await page.mouse.click(b12.x, b12.y);
+      });
+      const rounds = [click, paste, drag, refused];
+      const still = rounds.every(({ at, formula, waiting, early }) => waiting.name === at && waiting.open === formula && early.length === 0);
+      const ok = still
+        && click.written === "9,0==1+1 10,0=5 11,1=7" && click.after.name === "B13" && click.after.open === null
+        && paste.written === "12,0==2+2 13,0=XY"
+        && drag.written === "15,0==3+3" && drag.after.name === "B11" && drag.after.selected === 4
+        && refused.written === "" && refused.after.name === "E10" && refused.after.open === "=1+" && refused.after.focused
+        && refused.after.notice.length > 0;
+      return {
+        ok,
+        seen: rounds.map(({ at, waiting, early, after, written }) =>
+          `${at}: in attesa ${waiting.name} «${waiting.open}»${early.length ? ` scritto ${early.join(" ")}` : ""}, dopo ${after.name}${after.open === null ? "" : ` «${after.open}»${after.focused ? " col fuoco" : ""}`} (${after.selected} scelte), scritto ${written || "niente"}`).join("; "),
+      };
+    },
+  },
 ];

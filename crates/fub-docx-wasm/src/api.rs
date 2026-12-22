@@ -29,6 +29,7 @@ use wordcraft_engine::layout::DocLayout;
 use wordcraft_engine::{CmdError, Selection, Session};
 use wordcraft_layout::display::{page_layers, DisplayOptions};
 
+use crate::cells::{KeptBlocks, PaneSelection};
 use crate::commands;
 use crate::display::page_json;
 use crate::geometry;
@@ -51,7 +52,8 @@ pub const MAX_KNOWN_PAGES: usize = 4;
 /// `request` (l'ingresso non si legge), `limit`, `handle`, `locked` (un
 /// pacchetto cifrato: lo apre l'host), `unreadable` (il pacchetto non si
 /// legge), `command` (un id fuori dall'elenco), `params`, `disabled`,
-/// `failed` (il motore rifiuta il comando), `page` (una pagina che non c'è).
+/// `failed` (il motore rifiuta il comando), `page` (una pagina che non c'è),
+/// `cells` (le celle scelte non si ritrovano: vedi [`crate::cells`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failure {
     pub code: &'static str,
@@ -114,7 +116,12 @@ struct CommandRequest {
     #[serde(default)]
     params: Value,
     #[serde(default)]
-    sel: Option<Selection>,
+    sel: Option<PaneSelection>,
+    /// Il riquadro che manda il comando: le celle che sceglie prendono il posto
+    /// delle sue di prima, e i suoi tasti non si uniscono a quelli di un altro
+    /// in un passo di annullamento.
+    #[serde(default)]
+    pane: Option<String>,
     /// Gli altri oggetti scelti nel riquadro insieme a quello della selezione.
     /// Valgono solo con `sel`: così il comando di un altro riquadro non tocca
     /// quelli di questo.
@@ -140,7 +147,7 @@ struct CommandRequest {
 #[serde(deny_unknown_fields)]
 struct StateRequest {
     #[serde(default)]
-    sel: Option<Selection>,
+    sel: Option<PaneSelection>,
     #[serde(default)]
     ids: Vec<String>,
 }
@@ -149,7 +156,7 @@ struct StateRequest {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SelectedTextRequest {
-    sel: Selection,
+    sel: PaneSelection,
 }
 
 /// La richiesta di [`Docs::count_words`]: senza `sel`, tutto il documento.
@@ -157,14 +164,14 @@ struct SelectedTextRequest {
 #[serde(deny_unknown_fields)]
 struct CountWordsRequest {
     #[serde(default)]
-    sel: Option<Selection>,
+    sel: Option<PaneSelection>,
 }
 
 /// La domanda del cursore: la selezione del riquadro che la fa, se c'è.
 #[derive(Deserialize, Default)]
 struct CaretRequest {
     #[serde(default)]
-    sel: Option<Selection>,
+    sel: Option<PaneSelection>,
     /// Come in [`CommandRequest`].
     #[serde(default)]
     page: Option<usize>,
@@ -186,6 +193,10 @@ pub(crate) struct Doc {
     /// L'inchiostro nascosto delle pagine ricordate: «Nascondi inchiostro» non
     /// rifà l'impaginazione, ma le liste di pagina vanno rifatte.
     ink_hidden: bool,
+    /// Le celle che i riquadri hanno scelto.
+    cells: KeptBlocks,
+    /// Il riquadro dell'ultimo tasto, e dove ha lasciato il cursore.
+    typed: Option<(Option<String>, Selection)>,
 }
 
 impl Doc {
@@ -236,13 +247,26 @@ impl Doc {
     }
 
     /// Prende la selezione di un riquadro, stretta al documento: una che
-    /// esce dal testo (un riquadro rimasto indietro) non fa panico.
-    pub(crate) fn select(&mut self, sel: &Selection) {
-        let d = &self.session.doc;
-        self.session.sel = Selection {
-            anchor: d.clamp(&sel.anchor),
-            focus: d.clamp(&sel.focus),
-        };
+    /// esce dal testo (un riquadro rimasto indietro) non fa panico. Falso se
+    /// le celle che il riquadro aveva scelto non si ritrovano più: la
+    /// selezione è allora un cursore. Ogni domanda che porta una selezione
+    /// passa da qui: tutte vedono le stesse celle.
+    pub(crate) fn select(&mut self, sel: &PaneSelection) -> bool {
+        self.cells.select(&mut self.session, sel)
+    }
+
+    /// Come [`Doc::select`], per un comando che cambia il documento: con le
+    /// celle perse non parte, nemmeno al cursore.
+    pub(crate) fn select_to_change(&mut self, sel: &PaneSelection) -> Result<(), Failure> {
+        if self.select(sel) {
+            return Ok(());
+        }
+        Err(Failure::new("cells", "the chosen cells have changed"))
+    }
+
+    /// La selezione del documento come la tiene il riquadro `pane`.
+    fn selection(&mut self, pane: Option<&str>) -> Value {
+        self.cells.answer(&self.session, pane)
     }
 
     /// I rettangoli che la selezione del documento colora, in punti:
@@ -252,7 +276,8 @@ impl Doc {
     /// vicine allo schermo.
     fn rects(&self, layout: &DocLayout, caret: &Value) -> Value {
         let sel = &self.session.sel;
-        if sel.anchor == sel.focus {
+        let cells = self.session.cell_range();
+        if sel.anchor == sel.focus && cells.is_none() {
             return json!([]);
         }
         let hint = caret
@@ -260,18 +285,27 @@ impl Doc {
             .and_then(Value::as_u64)
             .and_then(|p| usize::try_from(p).ok())
             .unwrap_or(0);
-        let rects: Vec<Value> =
-            table_mouse::selection_rects(layout, &self.session.doc, &sel.anchor, &sel.focus, hint)
-                .into_iter()
-                .take(MAX_RECTS)
-                .map(|(page, r)| json!([page, r.x, r.y, r.w, r.h]))
-                .collect();
-        Value::Array(rects)
+        let doc = &self.session.doc;
+        let rects = match cells {
+            // Solo le celle scelte, non le righe intere che stanno in mezzo.
+            Some(range) => table_mouse::cell_rects(layout, doc, range),
+            None => table_mouse::selection_rects(layout, doc, &sel.anchor, &sel.focus, hint),
+        };
+        rects
+            .into_iter()
+            .take(MAX_RECTS)
+            .map(|(page, r)| json!([page, r.x, r.y, r.w, r.h]))
+            .collect()
     }
 
     /// La risposta di un comando riuscito, con le pagine ricordate rifatte se
     /// l'impaginazione non è più quella di `before`.
-    pub(crate) fn outcome(&mut self, before: &Arc<DocLayout>, result: Value) -> String {
+    pub(crate) fn outcome(
+        &mut self,
+        before: &Arc<DocLayout>,
+        result: Value,
+        pane: Option<&str>,
+    ) -> String {
         let after = self.session.layout();
         let ink_hidden = std::mem::replace(&mut self.ink_hidden, self.session.view.hide_ink);
         let dirty = if Arc::ptr_eq(before, &after) && ink_hidden == self.ink_hidden {
@@ -285,7 +319,7 @@ impl Doc {
             "result": result,
             "pages": after.pages.len(),
             "dirty": dirty,
-            "sel": self.session.sel,
+            "sel": self.selection(pane),
             "caret": caret,
             "rects": rects,
             "revision": self.revision.to_string(),
@@ -394,6 +428,8 @@ impl Docs {
                 changes: None,
                 ink: None,
                 ink_hidden: false,
+                cells: KeptBlocks::default(),
+                typed: None,
             },
         );
         Ok((
@@ -418,10 +454,27 @@ impl Docs {
         }
         let doc = self.doc(handle)?;
         if let Some(sel) = req.sel {
-            doc.select(&sel);
+            let spec = doc.session.registry.get(&req.id);
+            if spec.is_some_and(|spec| spec.mutates) {
+                doc.select_to_change(&sel)?;
+            } else {
+                doc.select(&sel);
+            }
+            // I tasti di fila sono un passo solo di Annulla, ma da un altro
+            // riquadro o da un altro punto (un risultato di Trova) ne comincia
+            // uno: qui la selezione arriva senza un comando che la sposti.
+            let goes_on = doc
+                .typed
+                .as_ref()
+                .is_some_and(|(pane, sel)| *pane == req.pane && *sel == doc.session.sel);
+            if req.id == "text.insert" && !goes_on {
+                doc.session.close_typing();
+            }
             let d = &doc.session.doc;
             let also = req.also.into_iter().take(MAX_ALSO);
             doc.session.also_selected = also.filter(|pos| objects::is_drawing_at(d, pos)).collect();
+        } else {
+            doc.cells.no_pane();
         }
         if let Some(page) = req.page {
             doc.session.set_page_hint(page);
@@ -436,15 +489,24 @@ impl Docs {
         };
         let before = doc.session.layout();
         let depth = doc.session.undo_depth();
-        let kept = req.stay.then(|| doc.session.sel.clone());
+        let kept = req
+            .stay
+            .then(|| (doc.session.sel.clone(), doc.session.keep_cells()));
         // La vista Web porta la larghezza della colonna (`crate::view`).
         let mut result = if req.id == "view.webLayout" {
             crate::view::web_layout(&mut doc.session, &params)?
         } else {
             doc.session.run(&req.id, &params)?
         };
-        if let Some(sel) = kept {
-            doc.select(&sel);
+        if req.id == "text.insert" {
+            doc.typed = Some((req.pane.clone(), doc.session.sel.clone()));
+        }
+        match kept {
+            Some((_, Some(cells))) => {
+                doc.session.choose_kept(&cells);
+            }
+            Some((sel, None)) => doc.session.choose_text(sel),
+            None => {}
         }
         if req.id == "review.comments" {
             let layout = doc.session.layout();
@@ -465,7 +527,7 @@ impl Docs {
         if mutates || doc.session.undo_depth() != depth {
             doc.revision += 1;
         }
-        Ok(doc.outcome(&before, result))
+        Ok(doc.outcome(&before, result, req.pane.as_deref()))
     }
 
     /// La lista di disegno di una pagina (vedi [`crate::display`]).
@@ -514,8 +576,11 @@ impl Docs {
             request(request_bytes)?
         };
         let doc = self.doc(handle)?;
-        if let Some(sel) = req.sel {
-            doc.select(&sel);
+        match &req.sel {
+            Some(sel) => {
+                doc.select(sel);
+            }
+            None => doc.cells.no_pane(),
         }
         if let Some(page) = req.page {
             doc.session.set_page_hint(page);
@@ -523,7 +588,7 @@ impl Docs {
         let layout = doc.session.layout();
         let caret = doc.caret(&layout);
         let rects = doc.rects(&layout, &caret);
-        Ok(json!({ "caret": caret, "rects": rects, "sel": doc.session.sel }).to_string())
+        Ok(json!({ "caret": caret, "rects": rects, "sel": doc.selection(None) }).to_string())
     }
 
     /// Lo stato dei comandi alla selezione del riquadro (vedi
@@ -540,11 +605,7 @@ impl Docs {
         }
         let doc = self.doc(handle)?;
         if let Some(sel) = req.sel {
-            let d = &doc.session.doc;
-            doc.session.sel = Selection {
-                anchor: d.clamp(&sel.anchor),
-                focus: d.clamp(&sel.focus),
-            };
+            doc.select(&sel);
         }
         let read = doc.changes.take().filter(|(at, _)| *at == doc.revision);
         let (_, changes) = doc.changes.insert(
@@ -573,11 +634,7 @@ impl Docs {
     ) -> Result<String, Failure> {
         let req: SelectedTextRequest = request(request_bytes)?;
         let doc = self.doc(handle)?;
-        let d = &doc.session.doc;
-        doc.session.sel = Selection {
-            anchor: d.clamp(&req.sel.anchor),
-            focus: d.clamp(&req.sel.focus),
-        };
+        doc.select(&req.sel);
         let text = crate::state::selection_text(&doc.session);
         Ok(json!({ "text": text, "revision": doc.revision.to_string() }).to_string())
     }
@@ -589,11 +646,16 @@ impl Docs {
     pub fn count_words(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: CountWordsRequest = request(request_bytes)?;
         let doc = self.doc(handle)?;
-        let sel = req.sel.map(|sel| Selection {
-            anchor: doc.session.doc.clamp(&sel.anchor),
-            focus: doc.session.doc.clamp(&sel.focus),
-        });
-        let words = crate::state::words(&mut doc.session, sel);
+        let words = match &req.sel {
+            None => crate::state::words(&doc.session),
+            Some(sel) => {
+                let Doc { session, cells, .. } = doc;
+                session.reading(|s| {
+                    cells.select(s, sel);
+                    crate::state::chosen_words(s)
+                })
+            }
+        };
         Ok(json!({ "words": words, "revision": doc.revision.to_string() }).to_string())
     }
 

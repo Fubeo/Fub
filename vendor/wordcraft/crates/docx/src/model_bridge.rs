@@ -158,6 +158,7 @@ fn cell_value_from_shared(source: craft_wordmodel::table::Cell, graphics: &mut G
         props: convert(source.props)?,
         blocks: blocks_from_shared(source.blocks, graphics)?,
         controls: convert(source.controls)?,
+        id: Default::default(),
     })
 }
 

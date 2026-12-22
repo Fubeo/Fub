@@ -488,12 +488,12 @@ export class GridEngine {
       back: () => this.focus(),
     }, this._abort.signal);
     // Chi va nella casella del nome sta scegliendo un'altra cella.
-    this._nameBox.input.addEventListener("focus", () => this._dropLeap(), { signal });
+    this._nameBox.input.addEventListener("focus", () => { if (!this._waitsFormula()) this._dropLeap(); }, { signal });
     this._formulaHost = document.createElement("div");
     this._formulaHost.className = "grid-formula-editor";
     this._formulaControls = new FormulaControls({
       insertFunction: options.onInsertFunction || options.onDialog ? (anchor) => this._insertFunction(anchor) : null,
-      cancel: () => this._finishEditing(false, "input"),
+      cancel: () => this._cancelInPlace(),
       confirm: () => this._confirmInPlace(),
     }, signal);
     this._fxButton = this._formulaControls.elements[0]!;
@@ -627,18 +627,8 @@ export class GridEngine {
     this._viewport.addEventListener("keydown", grid((event) => this._keydown(event)), { signal });
     this._viewport.addEventListener("pointerdown", grid((event) => this._pointerDown(event)), { signal });
     this._viewport.addEventListener("pointermove", grid((event) => this._pointerMove(event)), { signal });
-    this._viewport.addEventListener("pointerup", (event) => {
-      this._endTouch(event, true);
-      this._endResize(true);
-      this._endDrag(true, event.ctrlKey || event.metaKey, { x: event.clientX, y: event.clientY });
-      this._endObjectGesture(event, true);
-    }, { signal });
-    this._viewport.addEventListener("pointercancel", (event) => {
-      this._endTouch(event, false);
-      this._endResize(false);
-      this._endDrag(false, false);
-      this._endObjectGesture(event, false);
-    }, { signal });
+    this._viewport.addEventListener("pointerup", (event) => this._pointerUp(event, true), { signal });
+    this._viewport.addEventListener("pointercancel", (event) => this._pointerUp(event, false), { signal });
     // Col dito chi decide se il foglio scorre è `touch-action` (la griglia
     // dice `pan-x pan-y`); la presa di una maniglia invece è geometrica, e
     // la si ferma qui: un dito solo sulla maniglia la tira, non fa scorrere.
@@ -658,6 +648,7 @@ export class GridEngine {
     this._life.add(() => this._cancelTouch());
     // Mentre un salto aspetta gli appunti vanno in coda, anche dalla cella
     // che la coda ha aperto: prima che li prenda il suo campo.
+    this._root.addEventListener("contextmenu", (event) => this._holdMenu(event), { signal, capture: true });
     for (const kind of ["copy", "cut", "paste"] as const) {
       this._viewport.addEventListener(kind, (event) => {
         if (this._leapClipboard(kind, event)) event.stopImmediatePropagation();
@@ -666,54 +657,8 @@ export class GridEngine {
     this._viewport.addEventListener("copy", grid((event) => this._copy(event)), { signal });
     this._viewport.addEventListener("cut", grid((event) => this._cut(event)), { signal });
     this._viewport.addEventListener("paste", grid((event) => this._paste(event)), { signal });
-    this._viewport.addEventListener("dblclick", grid((event) => {
-      // Col dito apre il doppio tocco (`_tap`), non il doppio clic che il
-      // browser ne ricava.
-      if (this._touchLast || this._filterButtonAt(event) !== null) return;
-      // Sul bordo di un'intestazione il doppio clic adatta la misura.
-      const edge = this._resizeEdge(event.clientX, event.clientY);
-      if (edge) {
-        const id = edge.axis === "column" ? "home.autofitColumnWidth" : "home.autofitRowHeight";
-        const lines = this._resizeLines(edge);
-        if (this._serves(id)) this.command(id, JSON.stringify(edge.axis === "column" ? { cols: lines } : { rows: lines }));
-        return;
-      }
-      // Il puntatore è catturato dalla griglia dal `pointerdown`: il browser
-      // dà il doppio clic a lei, e ciò che c'era sotto lo dice il punto.
-      // Due clic che puntano una formula non aprono un'altra cella.
-      if (this._pointing) return;
-      const target = event.target === this._viewport
-        ? document.elementFromPoint?.(event.clientX, event.clientY) ?? null
-        : event.target instanceof Element ? event.target : null;
-      if (!target || !this._viewport.contains(target)) return;
-      if (target.closest(".grid-object-text-editor")) return;
-      if (this._onFillHandle(event.clientX, event.clientY)) {
-        this._fillToNeighbour();
-        return;
-      }
-      const object = target.closest<HTMLElement>(".grid-object");
-      if (object) {
-        if (object.dataset.object) this._beginObjectText(object.dataset.object);
-        return;
-      }
-      const position = this._pressedCell(target, event.clientX, event.clientY);
-      if (position) this._beginEditing("cell", this._anchorOf(position), undefined, "edit");
-    }), { signal });
-    this._formulaHost.addEventListener("focusin", () => {
-      // In sola lettura la barra si legge e si copia: entrarci non è un
-      // tentativo di cambiare, e non dice niente (`beforeinput` sì).
-      if (this._readOnly) return;
-      // Chi entra nella barra scrive nella cella che lei mostra adesso.
-      this._dropLeap();
-      // Dalla cella aperta alla barra la bozza passa con lei.
-      if (this._editing?.owner === "cell") {
-        const draft = this._editing.draft;
-        this._finishEditing(false, "input", false);
-        this._beginEditing("formula", this._active(), draft, "edit");
-        return;
-      }
-      this._beginEditing("formula", this._active());
-    }, { signal });
+    this._viewport.addEventListener("dblclick", grid((event) => this._doubleClick(event)), { signal });
+    this._formulaHost.addEventListener("focusin", () => this._enterFormulaBar(), { signal });
     this._formulaHost.addEventListener("focusout", () => this._commitAfterBlur("formula"), { signal });
     // In sola lettura la barra della formula non cambia, e lo dice come la
     // cella (il simulatore, `xlsx-edit.js`): non resta muta sotto le dita.
@@ -745,10 +690,13 @@ export class GridEngine {
       edit: (cell) => {
         const position = this._positionOf(cell);
         if (!position) return;
-        this._select(position, false);
-        this.focus();
         const threaded = cell.dataset.comment === "thread";
-        this.openDialog(threaded ? "comment" : "note", JSON.stringify({ threaded }));
+        const open = (): void => {
+          this._select(position, false);
+          this.focus();
+          this.openDialog(threaded ? "comment" : "note", JSON.stringify({ threaded }));
+        };
+        if (!this._afterFormula(this._closed(open))) open();
       },
     });
   }
@@ -960,8 +908,10 @@ export class GridEngine {
     this._formulaControls.setReadOnly(readOnly);
     this._root.dataset.readOnly = String(readOnly);
     this._viewport.setAttribute("aria-readonly", String(readOnly));
-    if (readOnly) this._finishEditing(false, "input");
     if (readOnly) {
+      // La formula in prova non entrerà, né ciò che si è premuto dopo.
+      if (this._leaping && this._waitsFormula()) this._loseLeap(this._leaping);
+      this._finishEditing(false, "input");
       this.stopPaint();
       // Uno zoom non ancora scritto non si può più scrivere.
       this.previewZoom(null);
@@ -994,7 +944,7 @@ export class GridEngine {
   }
 
   undo(): boolean {
-    if (this._afterLeap(() => this.undo())) return true;
+    if (this._afterLeap(this._closed(() => this.undo()))) return true;
     if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
     if (this._providerHistory()) return this._documentHistory(UNDO);
     if (this._refuseStaleHistory()) return false;
@@ -1002,7 +952,7 @@ export class GridEngine {
   }
 
   redo(): boolean {
-    if (this._afterLeap(() => this.redo())) return true;
+    if (this._afterLeap(this._closed(() => this.redo()))) return true;
     if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
     if (this._providerHistory()) return this._documentHistory(REDO);
     if (this._refuseStaleHistory()) return false;
@@ -1044,10 +994,12 @@ export class GridEngine {
   pdfExport(): (() => void) | null {
     const exporting = this._options.exportPdf;
     if (!exporting || !this._bytes || !exporting.available()) return null;
-    return () => {
+    const give = (): void => {
+      if (this._destroyed || this._afterFormula(give)) return;
       this._finishEditing(true, "input", false);
       exporting.run();
     };
+    return give;
   }
 
   /// L'oggetto selezionato, per le schede che lo cambiano.
@@ -1154,8 +1106,8 @@ export class GridEngine {
   /// Dà il comando `id` del catalogo sulla selezione, con i parametri come
   /// testo di un oggetto JSON. Falso se il catalogo non lo serve acceso.
   command(id: string, params = "{}"): boolean {
-    if (GOES_TO.has(id)) this._dropLeap();
-    else if (this._serves(id) && this._allowed(id) && this._afterLeap(() => this.command(id, params))) return true;
+    const go = (): void => { this.command(id, params); };
+    if (GOES_TO.has(id) ? this._elsewhere(go) : this._serves(id) && this._allowed(id) && this._afterLeap(go, { moves: !this._changes(id) })) return true;
     return this._command(id, params);
   }
 
@@ -1167,10 +1119,13 @@ export class GridEngine {
   run(id: string, params = "{}"): Promise<GridRun> {
     const state = this._commands.find((command) => command.id === id);
     if (!this._bytes || !this._allowed(id) || !state) return Promise.resolve({ ok: false, error: null });
-    if (GOES_TO.has(id)) this._dropLeap();
+    if (GOES_TO.has(id) && !this._waitsFormula()) this._dropLeap();
     else if (this._leaping && !this._leaping.inside) {
       return new Promise((resolve) => {
-        this._afterLeap(() => void this.run(id, params).then(resolve), () => resolve({ ok: false, error: null }));
+        this._afterLeap(() => void this.run(id, params).then(resolve), {
+          drop: () => resolve({ ok: false, error: null }),
+          moves: GOES_TO.has(id) || !this._changes(id),
+        });
       });
     }
     if (!state.enabled) return Promise.resolve({ ok: false, error: state.reason ?? null });
@@ -1183,71 +1138,10 @@ export class GridEngine {
   openDialog(id: string, params = "{}"): boolean {
     const allowed = this._readOnly ? this.servesCommands() && this._readOnlyDialogs.has(id) : this.commandable();
     if (!allowed || !this._options.onDialog) return false;
-    if (this._afterLeap(() => this.openDialog(id, params))) return true;
+    if (this._afterLeap(() => this.openDialog(id, params), { moves: true })) return true;
     this._finishEditing(true, "input", false);
     this._options.onDialog({ id, params });
     return true;
-  }
-
-  /// Il tasto destro nel punto `x`, `y` della finestra, come in Excel: su un
-  /// oggetto lo seleziona; sulla linguetta di un foglio lo mostra; su una
-  /// cella, una riga o una colonna fuori dalla selezione la sceglie, dentro
-  /// la lascia com'è. Torna su cosa si è premuto, o `null` fuori dalla griglia.
-  pointAt(x: number, y: number): "cell" | "row" | "column" | "corner" | "sheet" | "object" | null {
-    if (this._destroyed || !this._workbook) return null;
-    const element = document.elementFromPoint(x, y);
-    if (!element || !this._root.contains(element)) return null;
-    const tab = this._sheetBar.contains(element) ? element.closest<HTMLElement>(".xl-st[data-sheet-id]") : null;
-    if (tab) {
-      const index = this._workbook.sheets.findIndex((sheet) => sheet.id === tab.dataset.sheetId);
-      if (index < 0) return null;
-      this._showSheetAt(index);
-      return "sheet";
-    }
-    const object = element.closest<HTMLElement>(".grid-object");
-    const key = object?.dataset.object ?? null;
-    if (key && this._objectByKey(key)) {
-      this._dropLeap();
-      this._finishEditing(true, "input", false);
-      this._selectObject(key);
-      return "object";
-    }
-    if (!this._viewport.contains(element)) return null;
-    const cell = this._pressedCell(element, x, y);
-    const hit = cell ?? this._hit(x, y, false);
-    if (!hit) return null;
-    this._dropLeap();
-    if (this._selectedObject !== null) this._selectObject(null);
-    const sheet = this._sheet();
-    const lastRow = Math.max(0, sheet.rows.length - 1);
-    const lastColumn = Math.max(0, sheet.columns.length - 1);
-    const range = normalizedSelection(this._selection);
-    const kind = hit.row === null && hit.column === null ? "all" : hit.row === null ? "columns" : hit.column === null ? "rows" : "cells";
-    let next: GridSelection | null = null;
-    if (kind === "all") {
-      next = { anchor: { row: lastRow, column: lastColumn }, focus: { row: 0, column: 0 } };
-    } else {
-      const position = { row: hit.row ?? 0, column: hit.column ?? 0 };
-      const whole = kind === "rows"
-        ? range.columnStart === 0 && range.columnEnd === lastColumn
-        : kind === "columns" ? range.rowStart === 0 && range.rowEnd === lastRow : true;
-      const inside = whole
-        && (kind === "columns" || (position.row >= range.rowStart && position.row <= range.rowEnd))
-        && (kind === "rows" || (position.column >= range.columnStart && position.column <= range.columnEnd));
-      if (!inside) {
-        const anchor = this._anchorOf(position);
-        next = kind === "cells" ? { anchor, focus: anchor } : this._dragSelection(kind, anchor, position);
-      }
-    }
-    if (next) {
-      this._finishEditing(true, "input", false);
-      this._others = [];
-      this._selection = next;
-      this._syncFormulaBar();
-      this._render();
-      this._selectionChanged();
-    }
-    return kind === "all" ? "corner" : kind === "rows" ? "row" : kind === "columns" ? "column" : "cell";
   }
 
   /// Il riquadro della cella attiva nella finestra, per aprire il menu dalla
@@ -1266,7 +1160,7 @@ export class GridEngine {
 
   /// Sceglie tutto il foglio, come l'angolo delle intestazioni.
   selectAll(): void {
-    if (this._destroyed || !this._workbook || this._afterLeap(() => this.selectAll())) return;
+    if (this._destroyed || !this._workbook || this._afterLeap(this._closed(() => this.selectAll()), { moves: true })) return;
     const sheet = this._sheet();
     if (this._selectedObject !== null) this._selectObject(null);
     this._others = [];
@@ -1293,8 +1187,7 @@ export class GridEngine {
   /// Porta la selezione sulla cella `reference` del foglio mostrato e la
   /// porta in vista, senza comandi: la riga Trova, che le celle le ha già.
   selectCell(reference: string): void {
-    if (!this._workbook || !parseCellA1(reference)) return;
-    this._dropLeap();
+    if (!this._workbook || !parseCellA1(reference) || this._elsewhere(() => this.selectCell(reference))) return;
     this._moves += 1;
     this._adoptSelection({ sheet: this._sheet().id, selection: reference, active: reference });
     this._ensureVisible(this._active());
@@ -1363,7 +1256,7 @@ export class GridEngine {
     if (this._destroyed) return;
     this.stopPaint();
     this._destroyed = true;
-    this._dropLeap();
+    this._dropLeap(true);
     this._stopLanguage();
     this._abort.abort();
     if (this._renderFrame !== null) cancelAnimationFrame(this._renderFrame);

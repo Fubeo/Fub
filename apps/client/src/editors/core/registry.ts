@@ -707,7 +707,12 @@ export interface EditorSurface {
    * remembers per document without declaring it.
    */
   readonly modePerDocument?: boolean;
-  setMode(mode: string): void;
+  /**
+   * Shows `mode`. A surface that may not take it at once (a sheet still
+   * checking a formula) calls `kept` with the mode it stays in when it ends
+   * up not changing: only the latest call's `kept`, at most once.
+   */
+  setMode(mode: string, kept?: (mode: string) => void): void;
   /** The document text, when this surface edits it. */
   readonly buffer?: SurfaceBuffer;
   /**

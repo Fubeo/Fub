@@ -67,10 +67,14 @@ export function mountZoom(ctx: DxPartContext): Disposer {
     for (const listener of [...fitListeners]) listener();
   };
 
-  /** Scrive la scala, tenendo fermo il punto a metà del riquadro. */
-  const publish = (): void => {
+  /**
+   * Scrive la scala, tenendo fermo il punto a metà del riquadro; con `top`,
+   * la cima se il riquadro è in cima.
+   */
+  const publish = (top = false): void => {
     const next = scale();
     if (next !== ctx.state.get().zoom) {
+      const stay = top && scroller.scrollTop <= 0;
       const mid = scroller.scrollHeight ? (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight : 0;
       publishing = true;
       try {
@@ -78,7 +82,7 @@ export function mountZoom(ctx: DxPartContext): Disposer {
       } finally {
         publishing = false;
       }
-      scroller.scrollTop = mid * scroller.scrollHeight - scroller.clientHeight / 2;
+      scroller.scrollTop = stay ? 0 : mid * scroller.scrollHeight - scroller.clientHeight / 2;
     } else ctx.state.set({ zoomShown: shown() });
     say();
   };
@@ -111,11 +115,14 @@ export function mountZoom(ctx: DxPartContext): Disposer {
     zoomTo(mode === "free" ? 1 : fitZoom(frame(), page(), mode), mode);
   };
 
-  /** L'adattamento scelto segue il riquadro, le pagine e l'astuccio. */
+  /**
+   * L'adattamento scelto segue il riquadro, le pagine e l'astuccio. Non l'ha
+   * chiesto nessuno: un documento che si apre, o che è in cima, resta in cima.
+   */
   const refit = (): void => {
     if (publishing) return;
     if (paged() && memory.zm !== "free") memory.z = fitZoom(frame(), page(), memory.zm);
-    publish();
+    publish(true);
   };
 
   life.add(ctx.state.subscribe((state, previous) => {

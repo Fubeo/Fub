@@ -308,7 +308,7 @@ export const editingMethods = {
     const position = { row: hit.row, column: hit.column };
     this._writeReference(slot, position, position);
     this._drag = { kind: "point", anchor: position, x: event.clientX, y: event.clientY };
-    this._viewport.setPointerCapture?.(event.pointerId);
+    this._capturePointer(event.pointerId);
     return true;
   },
 
@@ -362,8 +362,9 @@ export const editingMethods = {
   _commitAfterBlur(this: GridEngine, owner: "cell" | "formula"): void {
     queueMicrotask(() => {
       if (this._destroyed || this._editing?.owner !== owner) return;
-      // La coda di un salto scrive ancora nella cella: la chiude lei.
-      if (this._leaping && owner === "cell") return;
+      // La coda di un salto scrive ancora nella cella, o la formula si prova:
+      // la chiude lei.
+      if (this._leaping) return;
       // Un clic che punta un riferimento può portare via il fuoco: torna al
       // campo della formula, che resta aperto.
       if (this._drag?.kind === "point") {
@@ -381,6 +382,7 @@ export const editingMethods = {
     const editing = this._editing;
     if (!editing) return;
     this._editing = null;
+    if (this._checking) this._checking.entered = commit;
     this._checking = null;
     this._formulaProfiles[editing.owner]?.showError(null);
     this._formulaControls.setEditing(false);

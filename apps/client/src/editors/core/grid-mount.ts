@@ -257,6 +257,9 @@ export function mountGrid(
   // La Visualizzazione già data al motore: mentre un salto aspetta arriva
   // dopo ciò che si è premuto prima di lei (`setMode`).
   let viewLocked = false;
+  // A chi ha chiesto la modalità per ultimo, se il foglio resta in quella di
+  // prima.
+  let modeKept: ((mode: string) => void) | null = null;
   const applyReadOnly = (): void => {
     engine.setReadOnly(shellReadOnly || viewLocked, viewLocked && !shellReadOnly ? t("grid.view.refused") : null);
   };
@@ -333,8 +336,9 @@ export function mountGrid(
     // cartella letta, le finestre): pesa per due fra le superfici che il
     // riquadro conserva. Dentro una scheda della lavagna resta della scheda.
     ...(compact ? {} : { parking: { weight: GRID_PARKING_WEIGHT } }),
-    setMode(mode) {
+    setMode(mode, kept) {
       requireMode(modes, mode);
+      if (kept) modeKept = kept;
       context.parent.dataset.surfaceMode = mode;
       const next = mode === "view";
       if (next === viewing) return;
@@ -350,6 +354,17 @@ export function mountGrid(
       engine.afterHeld(() => {
         viewLocked = next;
         applyReadOnly();
+      }, () => {
+        // Una formula rifiutata è rimasta aperta: chiudere il foglio la
+        // perderebbe, e scriverla così com'è non è ciò che si è chiesto.
+        if (viewing !== next || viewLocked === next) return;
+        viewing = viewLocked;
+        context.parent.dataset.surfaceMode = viewing ? "view" : "sheet";
+        engine.setViewing(viewing);
+        quiet(viewing);
+        for (const listener of statusListeners) listener();
+        hints.changed();
+        modeKept?.(viewing ? "view" : "sheet");
       });
       for (const listener of statusListeners) listener();
       hints.changed();

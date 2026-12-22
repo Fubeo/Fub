@@ -123,7 +123,7 @@ describe("la formula provata prima di confermarla", () => {
     foglio.engine.destroy();
   });
 
-  it("Esc durante la prova annulla, e la risposta arrivata dopo non scrive", async () => {
+  it("Esc durante la prova aspetta il suo turno: la formula già confermata si scrive", async () => {
     const probe = held();
     const foglio = await mounted({ evaluate: probe.evaluate });
     foglio.go(1, 1);
@@ -133,8 +133,8 @@ describe("la formula provata prima di confermarla", () => {
     await settle();
     probe.waiting[0]!.ok();
     await settle();
-    expect(foglio.written()).toEqual([]);
-    expect(foglio.active()).toBe("B2");
+    expect(foglio.written()).toEqual([["B2", "=1+1"]]);
+    expect(foglio.active()).toBe("B3");
     foglio.engine.destroy();
   });
 

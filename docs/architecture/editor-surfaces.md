@@ -116,6 +116,10 @@ richiederebbe un contratto dichiarativo di superficie che non esiste.
 `EditorSurface` ha pochi membri obbligatori — famiglia, profilo, id, modi,
 `setMode` e `destroy` — e per il resto è fatto di capacità:
 
+- `kept`, il secondo argomento facoltativo di `setMode`, per chi non prende
+  subito la modalità (il foglio che prova una formula): la superficie lo chiama
+  con quella in cui è rimasta, e la shell la segna e la ricorda, se il riquadro
+  mostra ancora quel documento e nessuno ha scelto altro;
 - `buffer` per chi modifica il testo della sessione; una superficie di byte o
   d'errore non ne finge uno;
 - `reveal(location)` porta a schermo uno span del modello: il testo vi sposta

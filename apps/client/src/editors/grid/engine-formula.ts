@@ -1,9 +1,9 @@
 // Il motore della griglia: gli aiuti di chi scrive una formula (Piano 7 T39).
-// Le funzioni e i fogli del completamento, la prova prima di confermare e i
-// tasti battuti mentre la prova viaggia. Metodi della classe `GridEngine`,
-// montati sul suo prototipo da `engine.ts` (`editors/core/mix-methods.ts`).
+// Le funzioni e i fogli del completamento, e la prova prima di confermare: ciò
+// che si preme mentre la prova viaggia sta nella coda dei salti
+// (`engine-leap.ts`). Metodi della classe `GridEngine`, montati sul suo
+// prototipo da `engine.ts` (`editors/core/mix-methods.ts`).
 import { isErrorKind } from "../../host/errors";
-import { composingKey } from "../../kit/ime";
 import type { FormulaCompletionSources, FormulaProfile } from "../text/profiles/formula";
 import { SET_VALUES, type EditingState } from "./engine-parts";
 import { functionLabel, functionSignature } from "./funzioni";
@@ -14,18 +14,19 @@ import type { GridEngine } from "./engine";
 const FUNCTIONS = "formulas.functions";
 const EVALUATE = "formulas.evaluate";
 
-/// Una formula che il motore sta provando, e i tasti battuti intanto.
+/// Una formula che il motore sta provando.
 export interface FormulaChecking {
   readonly owner: EditingState["owner"];
   readonly draft: string;
-  readonly keys: KeyboardEvent[];
+  /// La cella si è chiusa prima della risposta: vero se confermata lo stesso
+  /// (`_finishEditing`).
+  entered: boolean;
   /// Quando la prova ha risposto e la cella si è confermata: falso se la
-  /// formula non si legge, e la cella resta aperta.
+  /// formula non è entrata (non si legge, il suo testo è cambiato, la cella
+  /// non si scrive più, si è rinunciato). Ciò che si è premuto dopo partiva da
+  /// lì, e non si fa.
   done: Promise<boolean>;
 }
-
-/// I tasti che, dopo un Invio, sono già della cella dopo.
-const MOVES = new Set(["Enter", "Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Backspace", "Delete", "Home", "End"]);
 
 const printable = (event: KeyboardEvent): boolean => [...event.key].length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 
@@ -83,50 +84,47 @@ export const formulaMethods = {
       done(editing);
       return;
     }
-    const checking: FormulaChecking = { owner, draft, keys: [], done: Promise.resolve(true) };
+    const checking: FormulaChecking = { owner, draft, entered: false, done: Promise.resolve(true) };
     this._checking = checking;
-    checking.done = this._formulaAid.validateOnCommit(draft, cellA1(editing.position), this._decimal).then((check) => {
-      // Nel frattempo la cella si è chiusa, o il testo è cambiato: la risposta
-      // non parla più di ciò che c'è.
-      if (this._checking !== checking) return true;
+    checking.done = this._formulaAid.validateOnCommit(draft, cellA1(editing.position), this._decimal).then(async (check) => {
+      // La cartella si riapre (dopo un salvataggio): la formula resta nella
+      // sua cella finché non c'è dove scriverla.
+      while (this._bytesOpening && this._checking === checking) await this._providerCommitTail;
+      if (this._checking !== checking) return checking.entered;
       this._checking = null;
       const now = this._editing;
-      if (this._destroyed || now?.owner !== owner || now.draft !== draft) return true;
+      // Il testo è cambiato: la risposta non parla più di ciò che c'è.
+      if (this._destroyed || now?.owner !== owner || now.draft !== draft) return false;
       if (!check.allowCommit) {
         this._formulaProfiles[owner]?.showError(check.error);
         shakeField(owner === "cell" ? this._cellEditorHost : this._formulaHost);
         return false;
       }
+      const refusal = this._writeRefusal(now.position);
+      if (refusal) {
+        this._refuse(refusal);
+        return false;
+      }
       now.draft = check.formula;
       this._inLeap(() => done(now));
-      for (const key of checking.keys) this._replayKey(key);
       return true;
     }).catch((error: unknown) => {
       console.error(error);
       return true;
     });
+    this._awaitFormula();
   },
 
-  /// I tasti battuti mentre la formula si prova aspettano: sono della cella
-  /// dopo, non di quella ancora aperta. Vero se il tasto aspetta.
-  _holdKey(this: GridEngine, event: KeyboardEvent): boolean {
-    const checking = this._checking;
-    if (!checking || composingKey(event)) return false;
-    if (!printable(event) && (!MOVES.has(event.key) || event.ctrlKey || event.metaKey || event.altKey)) return false;
-    checking.keys.push(event);
-    return true;
-  },
-
+  /// Rifà un tasto tenuto dalla coda, come battuto adesso.
   _replayKey(this: GridEngine, event: KeyboardEvent): void {
-    if (this._destroyed || this._holdKey(event)) return;
+    if (this._destroyed) return;
     if (printable(event)) {
       if (this._editing) this._typeText(event.key);
       else this._beginEditing("cell", this._active(), event.key);
       return;
     }
-    const target = this._editing?.owner === "cell"
-      ? this._cellEditorField.querySelector<HTMLElement>(".cm-content")
-      : this._viewport;
+    const field = this._editing && (this._editing.owner === "cell" ? this._cellEditorField : this._formulaHost);
+    const target = field ? field.querySelector<HTMLElement>(".cm-content") : this._viewport;
     target?.dispatchEvent(new KeyboardEvent("keydown", {
       key: event.key,
       code: event.code,
@@ -139,8 +137,40 @@ export const formulaMethods = {
     }));
   },
 
+  /// ✗: lascia la cella com'era. Una formula confermata che si prova è già
+  /// data per scritta: ✗ aspetta il suo turno e toglie ciò che si è aperto
+  /// dopo di lei, come Esc (`_leapKey`).
+  _cancelInPlace(this: GridEngine): void {
+    if (!this._afterFormula(() => this._cancelInPlace())) this._finishEditing(false, "input");
+  },
+
+  /// Il fuoco entra nella barra della formula: chi ci entra scrive nella cella
+  /// che lei mostra adesso. Mentre una formula si prova la cella sarà quella
+  /// dopo: il fuoco torna al foglio, e la barra si apre al suo turno.
+  _enterFormulaBar(this: GridEngine): void {
+    // In sola lettura la barra si legge e si copia: entrarci non è un
+    // tentativo di cambiare, e non dice niente (`beforeinput` sì).
+    if (this._readOnly) return;
+    if (this._afterFormula(() => this._openFormulaBar())) {
+      this._viewport.focus({ preventScroll: true });
+      return;
+    }
+    this._dropLeap();
+    this._openFormulaBar();
+  },
+
+  _openFormulaBar(this: GridEngine): void {
+    // Il fuoco che ci torna (`_leaveLeap`) ritrova la bozza.
+    if (this._editing?.owner === "formula") return;
+    // Dalla cella aperta alla barra la bozza passa con lei.
+    const draft = this._editing?.draft;
+    if (draft !== undefined) this._finishEditing(false, "input", false);
+    this._beginEditing("formula", this._active(), draft, "edit");
+  },
+
   /// ✓: conferma senza spostarsi.
   _confirmInPlace(this: GridEngine): void {
+    if (this._afterLeap(() => this._confirmInPlace(), { moves: true })) return;
     const editing = this._editing;
     if (editing && !this._checking) this._confirmChecked(editing, () => this._finishEditing(true, "input"));
   },
@@ -154,16 +184,14 @@ export const formulaMethods = {
 
   /// I tasti della griglia intera, prima di chi li riceve.
   _captureKey(this: GridEngine, event: KeyboardEvent): void {
-    // Mentre un salto aspetta c'è una coda sola: ogni tasto dato al foglio va
-    // in fondo, anche dal campo di una composizione o dalla cella aperta.
+    // Mentre un salto o una formula aspettano c'è una coda sola: ogni tasto
+    // dato al foglio va in fondo, anche dal campo di una composizione, dalla
+    // cella aperta o dalla barra della formula.
     if (
       this._leaping && this._workbook && !event.defaultPrevented
-      && event.target instanceof Element && this._viewport.contains(event.target)
+      && event.target instanceof Element && (this._viewport.contains(event.target) || this._formulaHost.contains(event.target))
       && !event.target.closest(".grid-object-text-editor") && this._leapKey(event)
     ) {
-      event.stopPropagation();
-    } else if (this._holdKey(event)) {
-      event.preventDefault();
       event.stopPropagation();
     } else if (this._editing && event.code === "F3" && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !this._fxButton.hidden) {
       event.preventDefault();

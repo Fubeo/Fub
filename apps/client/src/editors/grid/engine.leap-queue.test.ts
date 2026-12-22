@@ -323,8 +323,11 @@ describe("chi scrive altrove, e chi ci ripensa", () => {
     expect(document.activeElement).toBe(field);
   });
 
-  it("Esc a metà della coda: la formula in prova si chiude e il resto si lascia", async () => {
-    const { host, ctrl, type, key, press, release, turns, cells, engine } = await held({ landing: A5, evaluate: () => new Promise(() => {}) });
+  it("Esc a metà della coda: la formula in prova resta, e si toglie solo la cella aperta dopo", async () => {
+    let answer = (): void => {};
+    const { host, ctrl, type, key, press, release, turns, cells, engine } = await held({
+      landing: A5, evaluate: () => new Promise((resolve) => { answer = resolve; }),
+    });
     ctrl("End");
     type("=1+1");
     key("Enter");
@@ -332,7 +335,10 @@ describe("chi scrive altrove, e chi ci ripensa", () => {
     await release();
     press(host.querySelector(".grid-cell-editor .cm-content")!, "Escape");
     await turns();
-    expect(cells()).toEqual([]);
+    expect(engine.editingDraft()).toBe("=1+1");
+    answer();
+    await turns();
+    expect(cells()).toEqual(["s1!A5==1+1"]);
     expect(engine.editMode()).toBe("ready");
     expect(engine.holding()).toBe(false);
   });

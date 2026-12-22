@@ -33,13 +33,13 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | Percorso qui | Percorso upstream | Modifiche |
 |---|---|---|
 | `crates/geom/` | `crates/geom/` | nessuna |
-| `crates/doc/` | `crates/doc/` | `src/table.rs`: la divisione delle celle accanto a righe rientrate, nel limite delle colonne e con lo stesso aspetto (patch `0015`, `0016`, `0017`) |
-| `crates/docx/` | `crates/docx/` | `src/ink.rs` nuovo, `src/lib.rs` e `src/model_bridge.rs` per l'inchiostro e le impostazioni (patch `0002`) |
-| `crates/docbin/` | `crates/docbin/` | nessuna |
+| `crates/doc/` | `crates/doc/` | `src/table.rs`: la divisione delle celle accanto a righe rientrate, nel limite delle colonne e con lo stesso aspetto (patch `0015`, `0016`, `0017`); le colonne accanto a righe rientrate (patch `0019`); l'identità delle celle, anche in `src/edit.rs`, `src/compare.rs` e `src/lib.rs` (patch `0018`) |
+| `crates/docx/` | `crates/docx/` | `src/ink.rs` nuovo, `src/lib.rs` e `src/model_bridge.rs` per l'inchiostro e le impostazioni (patch `0002`); `src/model_bridge.rs` per l'identità delle celle (patch `0018`) |
+| `crates/docbin/` | `crates/docbin/` | `src/model_bridge.rs`: l'identità delle celle (patch `0018`) |
 | `crates/formats/` | `crates/formats/` | nessuna |
 | `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
 | `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`) |
-| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`) |
+| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`); le celle scelte in ogni riquadro, `src/session/kept.rs` e `src/tests/kept_cells.rs` nuovi (patch `0018`); destra e sinistra come si vedono (patch `0020`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | elenca soltanto il materiale di terzi che questa copia porta |
@@ -163,6 +163,24 @@ Le patch di `patches/`, una per ragione:
   del paragrafo di quella da cui vengono, senza il suo numero d'elenco, i
   controlli e le modifiche registrate, e si dividono una larghezza in
   percento; prima nascevano bianche. Va proposta all'upstream.
+- `0018-celle-scelte-di-ogni-riquadro`: più riquadri sullo stesso documento
+  stanno in una sessione sola, che scorda le celle scelte appena arriva la
+  selezione di un altro. Ogni cella ha un'identità (`CellId`) che non va nel
+  file, tenuta da modifiche, spostamenti e annulla, nuova per una cella
+  incollata, unita o divisa. `keep_cells` dà le celle scelte da tenere e
+  `choose_kept` le ritrova dove sono dopo le modifiche altrui, o lascia un
+  cursore, mai in una cella non scelta; `choose_text` prende una selezione di testo senza le celle altrui,
+  `reading` legge una selezione e rimette com'era quella di prima. Va proposta
+  all'upstream.
+- `0019-colonne-accanto-a-righe-rientrate`: una colonna aggiunta o tolta
+  allarga o stringe anche le colonne che una riga salta (`gridBefore`,
+  `gridAfter`); prima quelle righe scivolavano di lato e «Elimina colonna»
+  toglieva loro una cella di un'altra colonna. Una riga che finisce prima
+  («Elimina celle») non riceve una cella sotto la colonna sbagliata. Va
+  proposta all'upstream.
+- `0020-destra-e-sinistra-come-si-vedono`: in una tabella da destra a sinistra
+  le colonne si aggiungono e si spostano dalla parte che si vede. Va proposta
+  all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

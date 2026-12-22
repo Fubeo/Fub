@@ -136,22 +136,19 @@ pub(crate) fn selection_text(s: &Session) -> Option<String> {
     (!text.is_empty() && text.len() <= MAX_SELECTION_BYTES).then_some(text)
 }
 
-/// Le parole del documento, o con `sel` quelle scelte lì (di un rettangolo di
-/// celle, solo le sue). Legge e basta: non passa da `review.wordCount`, che
-/// come ogni comando scorda le celle scelte e la formattazione in attesa
+/// Le parole del documento. Legge e basta: non passa da `review.wordCount`,
+/// che come ogni comando scorda le celle scelte e la formattazione in attesa
 /// quando la selezione non è quella di prima.
-pub(crate) fn words(s: &mut Session, sel: Option<Selection>) -> usize {
-    let Some(sel) = sel else {
-        return s
-            .counted_stories()
-            .into_iter()
-            .map(|story| s.doc.story_word_count(story))
-            .sum();
-    };
-    let kept = std::mem::replace(&mut s.sel, sel);
-    let text = s.selected_text();
-    s.sel = kept;
-    wordcraft_doc::count_words(&text)
+pub(crate) fn words(s: &Session) -> usize {
+    s.counted_stories()
+        .into_iter()
+        .map(|story| s.doc.story_word_count(story))
+        .sum()
+}
+
+/// Le parole della selezione; di un rettangolo di celle, solo le sue.
+pub(crate) fn chosen_words(s: &Session) -> usize {
+    wordcraft_doc::count_words(&s.selected_text())
 }
 
 /// Il testo scelto, quando è un pezzo corto di un paragrafo solo e senza
