@@ -40,6 +40,35 @@
   margin-left: -60px;
 }
 
+/* Sotto i 240 px (quattro fogli in una finestra stretta) 84 px di margini
+   lascerebbero al testo meno di metà del foglio e spezzerebbero le parole: a
+   sinistra restano i 40 px della maniglia in colonna (`document.css`), a
+   destra un filo d'aria. */
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="source"]:where([data-sotto~="240px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="240px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="240px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode]:where([data-sotto~="240px"]) > .pane-preview.markdown-preview,
+:root:not([data-client-shell="mobile"]) .fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="240px"]) > .pane-preview.markdown-preview {
+  padding-right: var(--space-4);
+  padding-left: 40px;
+}
+:root:not([data-client-shell="mobile"]) :where(.pane-editor[data-sotto~="240px"]) .cm-fub-page-cover {
+  margin-right: calc(-1 * var(--space-4));
+  margin-left: -40px;
+}
+
+/* Il titolo scende ancora, perché una parola normale («Intestazione», 105 px
+   su 107) stia intera nella riga: si spezza soltanto quella che da sola non ci
+   sta. I titoli del testo fanno lo stesso in `document.css`. Il valore di una proprietà
+   scende sotto il nome: accanto gli resterebbero 7 px. */
+:where(.pane-editor[data-sotto~="240px"]) .cm-fub-page-title {
+  font-size: 20px;
+  line-height: 26px;
+}
+:where(.pane-editor[data-sotto~="240px"]) .cm-fub-page-prop {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* La barra tiene l'essenziale: da 540 px «Inserisci» resta il suo «+», col
    nome nel suggerimento e in `aria-label`. Annulla e ripeti (da 400) e gli
    elenchi (da 340) li toglie la barra stessa (`panels/format-bar.ts`,

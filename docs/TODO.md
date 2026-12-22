@@ -58,7 +58,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 - T15 · La mappa del margine
 - T16 · Le mappe della Scrivania e del legato
-- T17 · La mappa del calendario
 - T18 · La barra di lettura nei PDF lunghi
 
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))
@@ -89,16 +88,13 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
-- lieve · Il titolo si spezza a metà parola nei riquadri stretti (anche il titolo grande della nota e «Aggiungi una proprietà», con quattro riquadri a 700 px)
 - media · Il testo battuto in una risposta a un commento, nella nota di un disegno o nei riquadri a comparsa di data, elenco e copertina, e non ancora confermato, si perde chiudendo Fub senza avviso (`comments/thread.ts`, `spatial/tools/note.ts`: non si dichiarano con `declareField`)
 - media · Documento Word: chiudendo Fub i comandi ancora in coda nel motore forse non li aspetta nessuno; chiudendo la sola scheda sì (letto, da provare)
 - lieve · Documento Word: l'ultimo tasto premuto subito prima di chiudere si può perdere, se il motore non ha ancora risposto (`editors/documenti/surface.ts`: `lease.edited` parte solo dopo la risposta)
 - media · «Ricrea la nota» su un avviso di file tolto riscrive sopra il file che intanto è rinato con lo stesso nome, senza confrontarlo (`state/document-controller.ts`, `document_removed`: base `dictated`; i file senza formato usano già una creazione esclusiva; letto, da provare)
 - lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
-- media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
-- lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
 - grave · Foglio che se ne va mentre Fub resta aperto: chiudendo la scheda o il riquadro con una modifica in viaggio o una formula in controllo, la si perde; lo stesso chiudendo Fub con quel foglio in una scheda nascosta, o passando a Visualizzazione subito dopo il grassetto (`detachSurface` non aspetta e nessuno tiene contata la superficie staccata). Lo stesso buco c'è, letto, per il testo e il tracciato aperti in un disegno, per la scheda di una lavagna e per il file rinominato in quel momento
-- bassa · Foglio: col pennello di formato acceso e il suo pulsante piegato in «Altri comandi» lo dice solo il puntatore; anche la foto `foglio-pennello` non lo mostra (visto il 20 dicembre)
+- lieve · Documento Word: se il motore cade si riparte dall'ultima bozza, e ciò che si è scritto dopo (circa un secondo, di più nei documenti grandi) si perde; rimandare al motore nuovo i comandi dati dopo la bozza (`editors/documenti`)
 
 ## Più avanti
 

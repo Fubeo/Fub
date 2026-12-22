@@ -486,4 +486,81 @@ describe("kit/office-bar (Piano 7 T9)", () => {
     expect(menu.isConnected).toBe(false);
     life.close();
   });
+
+  it("«Altri comandi» dice che una modalità in mano è piegata lì dentro, e non parla degli stati ordinari", () => {
+    const life = openLifetime();
+    const st = { brush: false, bold: true };
+    const bar = createOfficeBar({
+      label: "Barra",
+      state: () => ({ ...st }),
+      lifetime: life,
+      sections: [
+        {
+          id: "home",
+          name: "Testo",
+          icon: "file-text",
+          items: [
+            { id: "bold", name: "Grassetto", icon: "bold", pri: 1, on: (s) => s.bold, run: vi.fn() },
+            { id: "paint", name: "Copia formato", icon: "painter", pri: 2, inHand: true, on: (s) => s.brush, run: () => { st.brush = !st.brush; } },
+          ],
+        },
+        { id: "insert", name: "Inserisci", icon: "plus", items: [{ id: "table", name: "Tabella", icon: "table", run: vi.fn() }] },
+      ],
+    });
+    document.body.append(bar.el);
+    const more = bar.el.querySelector<HTMLButtonElement>("[data-more]")!;
+    const shown = (): HTMLElement[] => [...bar.el.querySelectorAll<HTMLElement>(".of-sec:not(.is-out) > [data-pri]")].filter((n) => !n.hidden);
+    // Quanto spazio c'è: a 0 si piegano tutti e due i comandi.
+    let room = 0;
+    const zone = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => 100);
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => (shown().length > room ? 200 : 50));
+    const quiet = (): void => {
+      expect(more.dataset.hasActive).toBeUndefined();
+      expect(more.getAttribute("aria-label")).toBe("Altro");
+      expect(more.dataset.tip).toBe("Altri comandi della sezione");
+    };
+    try {
+      bar.fit();
+      expect(more.hidden).toBe(false);
+      // Il grassetto acceso è piegato anche lui: è uno stato del testo.
+      quiet();
+
+      // Acceso dal menu, il segno arriva subito.
+      more.click();
+      const row = (): HTMLElement => [...document.querySelectorAll<HTMLElement>('.context-menu [role="menuitemcheckbox"]')].find((n) => n.textContent?.includes("Copia formato"))!;
+      expect(row().getAttribute("aria-checked")).toBe("false");
+      row().click();
+      expect(more.dataset.hasActive).toBe("true");
+      expect(more.getAttribute("aria-label")).toBe("Altro, acceso: Copia formato");
+      expect(more.dataset.tip).toBe("Altri comandi della sezione, acceso: Copia formato");
+      more.click();
+      expect(row().getAttribute("aria-checked")).toBe("true");
+      closeContextMenu();
+
+      // Con lo spazio il pulsante torna nella barra e parla da sé.
+      room = 2;
+      bar.fit();
+      expect(more.hidden).toBe(true);
+      quiet();
+      // Di nuovo stretto, il segno torna con la misura, senza un `sync`.
+      room = 0;
+      bar.fit();
+      expect(more.dataset.hasActive).toBe("true");
+
+      // In un'altra sezione il pennello non è fra i comandi piegati.
+      bar.setSection("insert", false);
+      expect(more.hidden).toBe(false);
+      quiet();
+      bar.setSection("home", false);
+      expect(more.dataset.hasActive).toBe("true");
+      // Posato, il segno se ne va.
+      st.brush = false;
+      bar.sync();
+      quiet();
+    } finally {
+      zone.mockRestore();
+      width.mockRestore();
+      life.close();
+    }
+  });
 });

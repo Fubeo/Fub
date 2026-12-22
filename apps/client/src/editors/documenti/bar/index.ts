@@ -7,11 +7,13 @@
 import { createOfficeBar } from "../../../kit/office-bar";
 import { ensureFloatingBarIcons } from "../../../kit/floating-bar/icons";
 import { iconEl } from "../../../ui/icons";
+import { officePopNow } from "../../../kit/office-bar/popover";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
-import { cellsLost, DocWorkerCallError } from "../engine/client";
-import type { DocSelection } from "../engine/protocol";
+import { cellsLost, DocWorkerCallError, skipped } from "../engine/client";
+import type { DocCommandState, DocSelection } from "../engine/protocol";
+import { holdTyping } from "../input/hold";
 import { isCollapsed } from "../input/selection";
 import type { DocShellPorts } from "../ports";
 import { selectionRect } from "../selection-rect";
@@ -49,7 +51,7 @@ const ownField = (target: EventTarget | null): boolean =>
  */
 function refusal(command: string, params: Params | undefined, error: unknown): "failed" | "cells.full" | null {
   const code = error instanceof DocWorkerCallError ? error.code : null;
-  if (cellsLost(error)) return null;
+  if (cellsLost(error) || skipped(error)) return null;
   if (code === "disabled" && (command === "table.moveRow" || command === "table.moveColumn")) return null;
   if (code === "params" && command === "table.split" && Number(params?.["columns"]) > 1) return "cells.full";
   return "failed";
@@ -94,9 +96,20 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
    * Sotto il pulsante se si vede, sennò (la tastiera, la mini-barra) sul testo.
    */
   const link = async (button: HTMLElement | null, rect?: DOMRect): Promise<void> => {
-    if (!editable()) return;
-    const cmd = await ctx.doc.state(["insert.link"]);
-    if (!editable() || cmd.disabled.includes("insert.link")) return;
+    if (!editable() || linking) return;
+    // Le lettere che arrivano prima del modulo sono l'indirizzo: qui sostituirebbero il testo del link.
+    linking = true;
+    const held = holdTyping(ctx.layers.ime);
+    try {
+      const cmd = await ctx.doc.state(["insert.link"]);
+      if (editable() && !held.cancelled() && !cmd.disabled.includes("insert.link")) linkForm(cmd, button, rect);
+    } finally {
+      linking = false;
+      held.end(officePopNow());
+    }
+  };
+  let linking = false;
+  const linkForm = (cmd: DocCommandState, button: HTMLElement | null, rect?: DOMRect): void => {
     const now = cmd.link;
     const chosen = ctx.pane.selection();
     const span: DocSelection | null = chosen && !isCollapsed(chosen) ? chosen : now ? { anchor: now.start, focus: now.end } : null;
@@ -144,9 +157,16 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   /** Come il doppio clic sul margine (`states/header-footer.ts`), sulla pagina del cursore. */
   const editBand = async (which: Band): Promise<void> => {
     if (!editable() || ctx.state.get().mode !== "pagina") return;
-    const page = (await ctx.doc.caret()).caret?.page ?? 0;
-    if (!alive()) return;
-    await ctx.doc.cmd(which === "head" ? "insert.editHeader" : "insert.editFooter", { page }, { page });
+    // In fila subito, e la pagina si chiede al turno: ciò che si scrive dopo va già nell'intestazione.
+    let page = 0;
+    await ctx.doc.cmd(which === "head" ? "insert.editHeader" : "insert.editFooter", undefined, {
+      async decide() {
+        const now = ctx.pane.selection();
+        page = (now && (await ctx.doc.caret(now)).caret?.page) ?? 0;
+        return { page };
+      },
+      page: async () => page,
+    });
     if (alive()) ctx.state.set({ hf: true });
   };
 
@@ -165,11 +185,19 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
         return v.name ?? "";
       }
       const name = v.name ?? barText("stl.defaultName");
-      const { result } = await ctx.doc.cmd("styles.create", { name });
-      const id = (result as { id?: unknown } | null)?.id;
-      if (typeof id !== "string") throw new Error("styles.create senza id");
-      created = true;
-      await ctx.doc.cmd("styles.modify", { style: id, ...look, next: v.next ?? id }, { join: true });
+      let id: unknown;
+      const made = ctx.doc.cmd("styles.create", { name }).then(({ result }) => {
+        id = (result as { id?: unknown } | null)?.id;
+        if (typeof id !== "string") throw new Error("styles.create senza id");
+        created = true;
+      });
+      // Tutti e due in fila subito: una lettera in mezzo si unirebbe al passo sbagliato.
+      const dressed = ctx.doc.cmd("styles.modify", undefined, {
+        join: true,
+        onlyIf: made.then(() => true, () => false),
+        decide: () => ({ style: id, ...look, next: v.next ?? id }),
+      });
+      await Promise.all([made, dressed]);
       return name;
     };
     void run().then(
@@ -200,6 +228,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   const deps: BarDeps = {
     read: () => ({ ...source.read(), painter: painter.armed() }),
     send,
+    act: (id) => void actions.run(id),
     undo,
     async styles() {
       const { result } = await ctx.doc.cmd("styles.list");
@@ -293,6 +322,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   // Le azioni della shell e le scorciatoie col fuoco nel documento.
   const actionDeps: DocActionDeps = {
     state: () => bar.st,
+    late: () => ctx.doc.busy() || !source.fresh(),
     editable,
     send,
     undo,

@@ -354,10 +354,13 @@ button.cm-fub-page-prop-value {
   background: none;
   color: var(--doc-gutter-fg);
   font: inherit;
+  text-align: start;
   cursor: pointer;
 }
+/* L'icona non cede: a stringersi è la scritta, che va a capo fra le parole. */
 .cm-fub-page-props-more > svg,
 .cm-fub-page-props-add > svg {
+  flex: none;
   width: 14px;
   stroke-width: 1.3px;
   height: 14px;
@@ -1213,6 +1216,7 @@ button.cm-fub-page-icon:focus-visible {
   border-radius: var(--radius-chip);
 }
 .cm-fub-page > .note-facts > .note-fact > svg {
+  flex: none;
   width: 14px;
   stroke-width: 1.3px;
   height: 14px;

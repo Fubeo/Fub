@@ -727,6 +727,8 @@ impl ExternalSync {
         if changes.is_empty() {
             return SyncDisposition::Complete;
         }
+        // Fino alla fine, durevolezza compresa: la fila non è in silenzio.
+        let _running = self.progress.enter();
         // Fase 1a — politica e handle owned, senza I/O, sotto read.
         let preflights = {
             let ws = match self.workspace.read() {
@@ -803,7 +805,6 @@ impl ExternalSync {
                     InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke))
                 }));
         let apply = self.apply_batch_prepared(invoked, job);
-        self.progress.end();
         // Fase 3 — la durevolezza è un finally soltanto dopo una mutazione:
         // un errore di prepare pulito non ha feed staged da flushare.
         let flushed = if apply.outcome.is_ok() || apply.mutated {
@@ -904,6 +905,7 @@ impl ExternalSync {
             return SyncDisposition::Complete;
         };
         let _phase = tracing::info_span!(target: "fub.opening", "catch_up").entered();
+        let _running = self.progress.enter();
         // Fase 1a — soltanto handle e cache owned sotto prestito condiviso.
         let scan = {
             let ws = match self.workspace.read() {
@@ -953,7 +955,6 @@ impl ExternalSync {
             .into_iter()
             .map(|(path, plan)| InvokedWatcherChange::Sync(path, plan.map(SyncPlan::invoke)));
         let apply = self.apply_batch_prepared(prepared, job);
-        self.progress.end();
         // Fase 3 — come per un lotto notificato, i feed già riusciti vanno resi
         // durevoli anche se un piano successivo ha fallito.
         let flushed = if apply.outcome.is_ok() || apply.mutated {

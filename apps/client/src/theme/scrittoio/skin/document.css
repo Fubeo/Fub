@@ -424,6 +424,23 @@
 .cm-editor .cm-content .cm-fub-h6-line {
   color: var(--muted);
 }
+/* Nel foglio stretto i titoli del testo scendono come quello della pagina,
+   così una parola normale resta intera: 31 px con due fogli in una finestra
+   stretta, 20 con quattro, e gli altri livelli restano sotto. */
+:where(.pane-editor[data-sotto~="350px"]) .markdown-rendered h1,
+:where(.pane-editor[data-sotto~="350px"]) .cm-editor .cm-content .cm-fub-h1-line {
+  font-size: 1.72em;
+}
+:where(.pane-editor[data-sotto~="240px"]) .markdown-rendered h1,
+:where(.pane-editor[data-sotto~="240px"]) .cm-editor .cm-content .cm-fub-h1-line {
+  font-size: 1.11em;
+}
+:where(.pane-editor[data-sotto~="240px"]) .markdown-rendered h2,
+:where(.pane-editor[data-sotto~="240px"]) .cm-editor .cm-content .cm-fub-h2-line,
+:where(.pane-editor[data-sotto~="240px"]) .markdown-rendered h3,
+:where(.pane-editor[data-sotto~="240px"]) .cm-editor .cm-content .cm-fub-h3-line {
+  font-size: 1.06em;
+}
 /* In cima alla pagina un titolo non ha niente da cui staccarsi. */
 .markdown-rendered > h1:first-child,
 .markdown-rendered > h2:first-child,
@@ -740,6 +757,14 @@
 .cm-editor .cm-fub-block-grip:focus-visible,
 .cm-editor .cm-fub-block-grip[aria-expanded="true"] {
   opacity: 1;
+}
+/* Nel foglio strettissimo il margine è di 40 px (`fogli-stretti.css`): «+» e
+   maniglia stanno in colonna, come al tocco, la maniglia accanto alla prima
+   riga e il «+» sotto di lei. */
+.pane-editor:where([data-sotto~="240px"]) .cm-editor:not(.cm-fub-blocks-touch) .cm-fub-block-handles {
+  flex-direction: column-reverse;
+  justify-content: center;
+  transform: translate(calc(-100% - 0.4rem), 12px);
 }
 .cm-editor .cm-fub-block-add:hover {
   color: var(--doc-fg);

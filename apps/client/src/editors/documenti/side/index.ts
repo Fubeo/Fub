@@ -15,18 +15,20 @@ import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
 import { comparePos } from "../engine/pos";
-import type { DocPos } from "../engine/protocol";
+import type { DocPos, DocSelection } from "../engine/protocol";
 import { revealCaret } from "../geometry";
-import { asksDocName, cleanSignerName, docSignature, lastDocSigner, readDocSigner, saveDocName } from "./author";
+import { asksDocName, cleanSignerName, docSignature, lastDocSigner, readDocSigner, saveDocName, type DocSigner } from "./author";
 import { mountBubbles } from "./bubbles";
 import { fillCommentThread, fillNewComment, renderDocCommentsPanel } from "./comments";
-import { commentsOf, propertiesOf, readChanges, readComments, readInfo, revisionsOf, type EngineInfo, type SideComment, type SideRevision } from "./data";
+import { commentsOf, propertiesOf, readChanges, readComments, readInfo, revisionsOf, sameRevision, type EngineInfo, type SideComment, type SideRevision } from "./data";
 import { followCommentMargin } from "./margin-setting";
 import { flash, glowing, veil } from "./glows";
 import { renderDocPropertiesPanel } from "./properties";
 import { fillTrackName, renderRevisionsPanel } from "./revisions";
 import { docSideText } from "./strings";
-import { cellsLost } from "../engine/client";
+import { cellsLost, skipped, type DocCommandOutcome } from "../engine/client";
+import { holdTyping } from "../input/hold";
+import { OBJECT_LEN } from "../object-at";
 
 /**
  * Gli id delle schede: quelli che la colonna dell'ispettore aspetta per il
@@ -43,8 +45,12 @@ type SideKind = keyof typeof DX_SIDE_PANELS;
 
 /** Quanto aspettano i pannelli dopo un cambio, per rileggere una volta sola dopo una raffica. */
 export const REFRESH_MS = 120;
+/** Quanto si aspetta il nome di chi scrive dalle Impostazioni: oltre vale l'ultimo letto, e la fila riparte. */
+export const SIGNER_WAIT_MS = 1000;
 
 interface SideData {
+  /** Quante volte il documento era cambiato quando si è chiesto. */
+  readonly at: number;
   readonly revisions: readonly SideRevision[];
   readonly info: EngineInfo | null;
 }
@@ -59,10 +65,26 @@ const realLater = (run: () => void, ms: number): (() => void) => {
   return () => clearTimeout(id);
 };
 
+/**
+ * Il cursore dopo il testo commentato, fuori dal commento. Il motore mette nel testo i due segni del commento,
+ * lunghi come un oggetto, e la selezione che torna (`now`) è ancora quella di prima.
+ */
+function pastComment(now: DocSelection, made: boolean): DocSelection {
+  const order = comparePos(now.anchor, now.focus) ?? 0;
+  const [start, end] = order > 0 ? [now.focus, now.anchor] : [now.anchor, now.focus];
+  const together = JSON.stringify([start.story, start.path]) === JSON.stringify([end.story, end.path]);
+  // Senza una scelta il commento prende la parola del cursore, che resta lì dentro: conta solo il primo segno.
+  const marks = made ? (together ? 1 : 0) + (order === 0 ? 0 : 1) : 0;
+  const caret = { ...end, off: end.off + marks * OBJECT_LEN };
+  return { anchor: caret, focus: caret };
+}
+
 export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const later = options.later ?? realLater;
   let data: SideData | null = null;
   let comments: readonly SideComment[] = [];
+  /** Come `SideData.at`, per i commenti. */
+  let commentsAt = -1;
   /** Il commento appena scritto: la sua bolla entra con la molla quando nasce. */
   let fresh: string | null = null;
   let stale = true;
@@ -79,14 +101,22 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const failed = (error: unknown): void => {
     if (disposed) return;
     console.warn("documenti: un'azione dei pannelli non è riuscita", error);
-    if (!cellsLost(error)) notify(docSideText("failed"), "guasto");
+    if (skipped(error)) notify(docSideText("moved"));
+    else if (!cellsLost(error)) notify(docSideText("failed"), "guasto");
   };
 
   // ── Chi firma ──────────────────────────────────────────────────────────
   // Il motore firma revisioni, commenti e risposte col nome che gli si dà:
   // quello del profilo, dato all'apertura e prima di ogni risposta.
+  const signerSoon = (): Promise<DocSigner> => {
+    let clock: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<DocSigner>((resolve) => {
+      clock = setTimeout(() => resolve(lastDocSigner()), SIGNER_WAIT_MS);
+    });
+    return Promise.race([readDocSigner(), late]).finally(() => clearTimeout(clock));
+  };
   const giveAuthor = async (typed: string | null): Promise<void> => {
-    let signer = typed === null ? await readDocSigner() : lastDocSigner();
+    let signer = typed === null ? await signerSoon() : lastDocSigner();
     const clean = typed === null ? "" : cleanSignerName(typed);
     if (clean !== "") {
       saveDocName(clean).catch(() => notify(docSideText("nameSaveFailed"), "guasto"));
@@ -96,6 +126,10 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     // Un documento protetto tiene il suo nome: il motore lo rifiuta, e firma con quello.
     await ctx.doc.query("file.setAuthor", { name: docSignature(signer, docSideText("anonymous")) }).catch(() => {});
   };
+
+  /** Un comando che porta la firma: prende subito il suo posto nella fila, e parte quando il motore ha il nome. */
+  const signed = (command: string, params: unknown, name: string | null): Promise<DocCommandOutcome> =>
+    ctx.doc.cmd(command, params, { onlyIf: giveAuthor(name).then(() => true) });
 
   // ── I dati ─────────────────────────────────────────────────────────────
   const bubbles = mountBubbles(ctx, (id, bubble) => showThread(id, bubble));
@@ -137,15 +171,17 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     // Senza un pannello aperto servono solo i commenti, per le bolle: le schede rileggono quando si aprono.
     const all = shown.size > 0;
     stale = !all;
+    const at = changes;
     try {
-      const [notes, changes, info] = await Promise.all([
+      const [notes, revised, info] = await Promise.all([
         ctx.doc.query("review.comments"),
         all ? ctx.doc.query("review.changes") : null,
         all ? ctx.doc.query("file.info") : null,
       ]);
       if (disposed || mine !== generation) return;
       comments = commentsOf(readComments(notes));
-      if (all) data = { revisions: revisionsOf(readChanges(changes)), info: readInfo(info) };
+      commentsAt = at;
+      if (all) data = { at, revisions: revisionsOf(readChanges(revised)), info: readInfo(info) };
       paint();
     } catch {
       // Il documento non è ancora aperto, o il motore è ripartito: la
@@ -202,15 +238,30 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const revision = (id: string): SideRevision | undefined => data?.revisions.find((item) => item.id === id);
   const thread = (id: string): SideComment | undefined => comments.find((item) => item.id === id);
 
+  /** Le posizioni lette valgono ancora: niente in fila, e nessun cambio da quando si sono chieste. */
+  const upToDate = (): boolean => !ctx.doc.busy() && data?.at === changes;
+  /** Il tratto di una revisione al turno di chi chiede: riletta, se il documento può essere cambiato. */
+  const spanOf = (found: SideRevision): (() => Promise<DocSelection | null>) => {
+    const sure = upToDate();
+    const before = data?.revisions ?? [];
+    const at = changes;
+    return async () => {
+      if (sure && at === changes) return found.span;
+      const now = revisionsOf(readChanges(await ctx.doc.query("review.changes")));
+      return sameRevision(found, before, now)?.span ?? null;
+    };
+  };
+
   const resolveRevision = (id: string, accept: boolean): void => {
     const found = revision(id);
     if (!found || readOnly() || resolving) return;
+    const command = accept ? "review.accept" : "review.reject";
     const go = (): void => {
-      ctx.pane.setSelection(found.span);
-      run(accept ? "review.accept" : "review.reject");
+      ctx.doc.cmd(command, undefined, { selection: spanOf(found) }).then(() => schedule(), failed);
     };
     const gone = accept ? found.del : found.ins;
-    if (!gone || !glowing()) return go();
+    // Con delle lettere in fila non si vela: il velo starebbe dove il testo era.
+    if (!gone || !glowing() || !upToDate()) return go();
     // Ciò che va via sbiadisce sotto un velo, poi il documento cambia. Se intanto cambia da sé, le
     // posizioni lette non valgono più: non si accetta niente alla cieca, l'elenco si rilegge.
     resolving = true;
@@ -220,8 +271,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
       try {
         lift = await veil(ctx, (await ctx.doc.caret(gone)).rects);
         if (disposed || asked !== changes) return;
-        ctx.pane.setSelection(found.span);
-        await ctx.doc.cmd(accept ? "review.accept" : "review.reject");
+        await ctx.doc.cmd(command, undefined, { selection: spanOf(found) });
         schedule();
       } catch (error) {
         failed(error);
@@ -239,13 +289,23 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const goToRevision = (id: string): void => {
     const found = revision(id);
     if (!found) return;
-    ctx.pane.setSelection(found.span);
+    const sure = upToDate();
+    const span = spanOf(found);
+    let there = Promise.resolve(true);
+    if (sure) ctx.pane.setSelection(found.span);
+    else {
+      there = ctx.pane.seek(async () => {
+        const selection = await span();
+        return selection && { selection };
+      });
+    }
     back();
     void (async () => {
+      if (!(await there)) return;
       const { caret } = await ctx.doc.caret();
       if (disposed) return;
       if (caret) revealCaret(ctx, caret);
-      if (found.kind !== "rep" || !found.del || !glowing()) return;
+      if (found.kind !== "rep" || !found.del || !sure || !glowing()) return;
       const { rects } = await ctx.doc.caret(found.del);
       if (!disposed) flash(ctx, rects);
     })().catch(() => {});
@@ -269,9 +329,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
 
   const reply = (id: string, text: string, name: string | null): void => {
     if (readOnly()) return;
-    void giveAuthor(name)
-      .then(() => ctx.doc.cmd("review.reply", { id: Number(id), text }))
-      .then(() => schedule(), failed);
+    void signed("review.reply", { id: Number(id), text }, name).then(() => schedule(), failed);
   };
 
   // ── Il filo di un commento ─────────────────────────────────────────────
@@ -341,7 +399,13 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const goToComment = (id: string, card: HTMLElement): void => {
     const comment = thread(id);
     if (!comment) return;
-    if (comment.anchor) ctx.pane.setSelection({ anchor: comment.anchor, focus: comment.anchor });
+    if (comment.anchor && !ctx.doc.busy() && commentsAt === changes) ctx.pane.setSelection({ anchor: comment.anchor, focus: comment.anchor });
+    else if (comment.anchor) {
+      void ctx.pane.seek(async () => {
+        const anchor = commentsOf(readComments(await ctx.doc.query("review.comments"))).find((one) => one.id === id)?.anchor;
+        return anchor ? { selection: { anchor, focus: anchor } } : null;
+      });
+    }
     if (comment.at) revealCaret(ctx, comment.at);
     showThread(id, bubbles.at(id) ?? card);
   };
@@ -441,19 +505,22 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const send = (text: string, name: string | null): void => {
     officePopOff();
     back();
-    void giveAuthor(name)
-      .then(() => ctx.doc.cmd("review.newComment", { text }))
+    const sent = signed("review.newComment", { text }, name);
+    sent
       .then((outcome) => {
         if (disposed) return;
         const id = (outcome.result as { readonly id?: unknown } | null)?.id;
         fresh = typeof id === "number" ? String(id) : null;
-        // Il cursore dopo il testo commentato: scrivere subito non lo cancella.
-        const sel = outcome.selection;
-        const end = (comparePos(sel.anchor, sel.focus) ?? 0) > 0 ? sel.anchor : sel.focus;
-        ctx.pane.setSelection({ anchor: end, focus: end });
         schedule();
       })
       .catch(failed);
+    // Nella stessa fila, il cursore dopo il testo commentato: scrivere subito non lo cancella, nemmeno se
+    // il commento non è riuscito.
+    void ctx.pane.seek(async () => {
+      const made = await sent.then(() => true, () => false);
+      const now = ctx.pane.selection();
+      return now ? { selection: pastComment(now, made) } : undefined;
+    }, { relative: true });
   };
 
   // ── «Registra modifiche» ───────────────────────────────────────────────
@@ -461,27 +528,30 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   // firma ogni revisione col nome che ha: accendendo, se il vault firma e
   // Fub non conosce ancora il nome, lo chiede prima; chiudere il modulo
   // senza scegliere lascia le modifiche non registrate.
-  const applyTracking = (next: boolean, typed: string | null): void => {
-    void giveAuthor(typed)
-      .then(() => ctx.doc.cmd("review.trackChanges", { value: next }))
-      .then(() => {
+  /** Prende posto subito, perché ciò che si scrive dopo sia registrato; `ready` falso: non si accende. */
+  const applyTracking = (next: boolean, ready: Promise<boolean>): void => {
+    void ctx.doc.cmd("review.trackChanges", { value: next }, { onlyIf: ready }).then(
+      () => {
         if (disposed) return;
         notify(docSideText(next ? "trackOn" : "trackOff"));
         schedule();
-      }, failed);
+      },
+      async (error: unknown) => {
+        if (await ready) failed(error);
+      },
+    );
   };
+  const named = (name: string | null): Promise<boolean> => giveAuthor(name).then(() => true);
   const setTracking = (next: boolean, from?: HTMLElement): void => {
     if (readOnly() || ctx.state.get().mode === "lettura") return;
     if (!next) {
-      applyTracking(false, null);
+      applyTracking(false, named(null));
       return;
     }
-    void readDocSigner().then((signer) => {
-      if (disposed) return;
-      if (!asksDocName(signer)) {
-        applyTracking(true, null);
-        return;
-      }
+    const known = signerSoon().then((signer) => !asksDocName(signer) && named(null));
+    applyTracking(true, known);
+    void known.then((ready) => {
+      if (ready || disposed) return;
       // Sotto il pulsante che l'ha chiesto; da una scorciatoia, dove si scrive.
       const anchor = from?.isConnected ? from : null;
       officePop(
@@ -491,12 +561,12 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
             onGo: (name) => {
               officePopOff();
               back();
-              applyTracking(true, name);
+              applyTracking(true, named(name));
             },
             onSkip: () => {
               officePopOff();
               back();
-              applyTracking(true, null);
+              applyTracking(true, named(null));
             },
           }),
         { label: docSideText("trackName"), ...(anchor ? {} : { at: selectionRect(ctx) }), center: true, focus: "input", back, lifetime },
@@ -506,17 +576,27 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const stopTrack = ctx.bus.on("track:set", ({ on, from }) => setTracking(on, from));
 
   // «Commento» nella barra, o Ctrl Alt M.
-  const stopBus = ctx.bus.on("comment:new", () => {
-    const sel = ctx.pane.selection();
-    if (readOnly() || ctx.state.get().mode === "lettura") return;
-    if (!sel || comparePos(sel.anchor, sel.focus) === 0) {
-      notify(docSideText("selectFirst"));
-      return;
-    }
-    // Il nome si legge prima, come per il filo.
-    void readDocSigner().then(() => {
-      if (disposed) return;
-      officePop(ctx.pane.scroller, (into) => fillNewComment(into, { askName: asksDocName(lastDocSigner()), onSend: send }), {
+  let asked = false;
+  const newComment = async (): Promise<void> => {
+    const writable = (): boolean => !disposed && !readOnly() && ctx.state.get().mode !== "lettura";
+    const nothing = (): boolean => {
+      const sel = ctx.pane.selection();
+      return !sel || comparePos(sel.anchor, sel.focus) === 0;
+    };
+    if (!writable() || asked) return;
+    if (!ctx.doc.busy() && nothing()) return void notify(docSideText("selectFirst"));
+    // Che cosa è scelto lo dicono i comandi già in fila, e chi firma si legge prima, come per il filo.
+    // Ciò che si scrive intanto va nel modulo: qui sostituirebbe il testo da commentare.
+    asked = true;
+    const held = holdTyping(ctx.layers.ime);
+    let form: HTMLElement | null = null;
+    let empty = false;
+    try {
+      await Promise.all([signerSoon(), ctx.doc.busy() ? ctx.doc.state([]) : null]);
+      if (!writable() || held.cancelled()) return;
+      empty = nothing();
+      if (empty) return void notify(docSideText("selectFirst"));
+      form = officePop(ctx.pane.scroller, (into) => fillNewComment(into, { askName: asksDocName(lastDocSigner()), onSend: send }), {
         label: docSideText("newComment"),
         at: selectionRect(ctx),
         center: true,
@@ -524,8 +604,16 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
         back,
         lifetime,
       });
-    });
-  });
+    } catch (error) {
+      failed(error);
+    } finally {
+      asked = false;
+      const text = held.end(form);
+      // Niente da commentare: era testo, e non c'è una scelta che possa sostituire.
+      if (empty && text) ctx.doc.cmd("text.insert", { text }).catch(failed);
+    }
+  };
+  const stopBus = ctx.bus.on("comment:new", () => void newComment());
 
   return () => {
     disposed = true;

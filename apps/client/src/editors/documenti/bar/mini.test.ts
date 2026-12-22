@@ -59,7 +59,7 @@ function setup(over: { minibar?: string; rect?: DOMRect; comments?: false } = {}
   const refresh = vi.fn(() => emit(reads));
   const send = (command: string, params?: unknown) => void sent.push([command, params]);
   const stop = mountMini(ctx, {
-    source: { read: () => ({ cmd, readonly: state.readonly, broken: false, zoom: 1, chosen: null }), refresh, subscribe: on(reads) },
+    source: { read: () => ({ cmd, readonly: state.readonly, broken: false, zoom: 1, chosen: null }), fresh: () => true, refresh, subscribe: on(reads) },
     colors: textColors(send),
     editable: () => state.mode !== "lettura" && !state.readonly,
     send,

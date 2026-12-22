@@ -19,6 +19,7 @@ import { dispatchTaskToggles, type TaskSymbolEdit } from "./task-toggle";
 import { nextMarker, listItem, type ListEntry } from "../../../../rules/syntax";
 import { isStrictlyInsideCode } from "./parser";
 import { textKeymap } from "../../commands";
+import { keyboardPlatform, matchesPlacedDigit } from "../../../../ui/commands";
 import { withLineBreaks } from "../../line-breaks";
 import { smartLists } from "../../smart-lists";
 import { addProperty, moveProperty } from "./properties";
@@ -1099,7 +1100,19 @@ export const obsidianKeymap: KeyBinding[] = [
   ...markdownKeymapSuffix,
 ];
 
+/// Le scorciatoie di Fub con Maiusc e una cifra, dal tasto fisico e prima di
+/// quelle di CodeMirror, che cerca per primo il segno: sulla tastiera italiana
+/// Ctrl+Maiusc+7 scrive «/», e il suo `Mod-/` commenterebbe la riga. Il pannello
+/// del «/», che dichiara `Mod-/`, sta a una precedenza più alta e resta com'è.
+const placedDigitKeys: KeyBinding = {
+  any: (view, event) => {
+    const platform = keyboardPlatform(globalThis.navigator?.platform ?? "");
+    return markdownKeymap.some((binding) =>
+      matchesPlacedDigit(event, binding.key ?? null, platform) && (binding.run?.(view) ?? false));
+  },
+};
+
 /// Le estensioni del profilo Markdown, pronte per l'adapter compatibile.
 export function markdownEditingExtensions(): Extension {
-  return [Prec.high(keymap.of(obsidianKeymap)), autoPair, renumberLists];
+  return [Prec.high(keymap.of([placedDigitKeys, ...obsidianKeymap])), autoPair, renumberLists];
 }

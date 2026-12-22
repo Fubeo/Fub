@@ -8,10 +8,10 @@ import { BLANK_PNG, browserPng, drawingSize } from "../objects/drawing-svg";
 import type { DxPartContext } from "../context";
 import type { DocPos, DocSelection } from "../engine/protocol";
 import { dataOf, PASTE_PICTURE_MAX } from "../input/clipboard";
-import { OBJECT_LEN } from "../objects/choice";
+import { OBJECT_LEN } from "../object-at";
 import type { DocShellPorts } from "../ports";
 import { barText as t } from "./strings";
-import { cellsLost } from "../engine/client";
+import { cellsLost, skipped } from "../engine/client";
 
 /** Il disegno più grande che si legge dal vault. */
 export const DRAWING_MAX = 16 * 1024 * 1024;
@@ -74,12 +74,20 @@ export function createMedia(ctx: DxPartContext, ports: DocShellPorts, deps: Medi
     if (!blob) return void notify(t("img.unreadable"), "guasto");
     const data = await dataOf(blob);
     if (!deps.editable()) return;
-    const { selection } = await ctx.doc.cmd("insert.picture", { data });
-    const end = selection.focus;
+    let end: DocPos | null = null;
+    const placed = ctx.doc.cmd("insert.picture", { data }).then(({ selection }) => {
+      end = selection.focus;
+    });
     // Nel corpo il testo le gira attorno; in una cella, in una nota o in una casella sta nella riga, come nel simulatore.
-    if (end.story === "body" && end.path.length === 1 && end.off >= OBJECT_LEN) {
-      await ctx.doc.cmd("arrange.wrap", { wrap: "square" }, { join: true, selection: objectBefore(end) });
-    }
+    // In fila subito: un tasto premuto intanto non sta in mezzo.
+    const wrapped = ctx.doc.cmd("arrange.wrap", { wrap: "square" }, {
+      join: true,
+      onlyIf: placed.then(() => true, () => false),
+      selection: () => (end?.story === "body" && end.path.length === 1 && end.off >= OBJECT_LEN ? objectBefore(end) : null),
+    });
+    await Promise.all([placed, wrapped.catch((error: unknown) => {
+      if (!skipped(error)) throw error;
+    })]);
     if (deps.alive()) notify(t("img.done"));
   };
 

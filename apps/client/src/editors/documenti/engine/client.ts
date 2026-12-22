@@ -45,6 +45,14 @@ export class DocWorkerCallError extends Error {
   }
 }
 
+/** Il comando è arrivato al suo turno e non c'era niente da fare: chi lo ha mandato non dice niente. */
+export class DocCommandSkipped extends DocWorkerCallError {
+  constructor(message: string) {
+    super({ code: "disabled", message });
+  }
+}
+export const skipped = (error: unknown): boolean => error instanceof DocCommandSkipped;
+
 /**
  * Il comando non è partito perché le celle scelte non si ritrovano: lo dice
  * già la superficie, una volta. Chi lo ha mandato non aggiunge il suo guasto.

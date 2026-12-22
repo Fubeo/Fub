@@ -5,8 +5,9 @@
 //!
 //! Lo si cerca soltanto per le ragioni che hanno un posto: le revisioni che
 //! la superficie non mostra e i blocchi che la proiezione non riporta
-//! identici. Un documento protetto, o letto da un importatore, manca di
-//! qualcosa ovunque, e la ragione basta.
+//! identici. Le revisioni si dicono anche per un documento protetto: tolta la
+//! protezione, resterebbe in sola lettura per loro. Un documento letto da un
+//! importatore manca di qualcosa ovunque, e la ragione basta.
 
 use serde_json::Value;
 use wordcraft_doc::{Document, PartKind, RevisionKind};
