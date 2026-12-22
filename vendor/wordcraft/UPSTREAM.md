@@ -122,6 +122,12 @@ Le patch di `patches/`, una per ragione:
   testo del file: prima diventava inglese, e una lettera italiana o francese
   si salvava con «21 December 2026» (`date_field_reads_right`). Le date in
   cifre si aggiornano in ogni lingua. Va proposta all'upstream.
+- `0011-righe-e-colonne-che-si-spostano`: `table.moveRow` e
+  `table.moveColumn` spostano di un posto (`by`, -1 o 1) le righe o le colonne
+  scelte, in un passo di Annulla e col cursore che le segue; `can_move` dice
+  prima dove possono andare. Una cella unita che la mossa taglierebbe la
+  ferma, come fa l'ordinamento. Il motore sapeva solo ordinare le righe o
+  spostare la tabella intera. Va proposta all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

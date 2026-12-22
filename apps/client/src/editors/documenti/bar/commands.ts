@@ -10,7 +10,7 @@
 import type { EditorActionState, SurfaceEditorActions } from "../../core/editor-actions";
 import { RICH_CHORDS } from "../../rich/surface";
 import { keyboardPlatform, matchesBinding } from "../../../ui/commands";
-import type { BarState } from "./spec";
+import { CELL_MOVES, CELL_SPLITS, splitParams, type BarState } from "./spec";
 
 type Params = Readonly<Record<string, unknown>>;
 
@@ -20,6 +20,8 @@ export interface DocAction {
   readonly params?: (s: BarState) => Params;
   /** `null`: l'azione inserisce e non commuta niente. */
   readonly active: (s: BarState) => boolean | null;
+  /** Quando si può, oltre a ciò che dice il motore (`disabled`). */
+  readonly can?: (s: BarState) => boolean;
 }
 
 const format = (key: string) => (s: BarState): boolean => s.cmd?.format[key] === true;
@@ -43,6 +45,12 @@ const inserts = (command: string, params?: Params): DocAction => ({
   ...(params ? { params: () => params } : {}),
   active: () => null,
 });
+
+const inTable = (command: string): DocAction => ({ command, active: () => null, can: (s) => s.cmd?.table === true });
+const moves = (way: "up" | "down" | "left" | "right"): DocAction => {
+  const { command, by } = CELL_MOVES.find((m) => m.way === way)!;
+  return { command, params: () => ({ by }), active: () => null, can: (s) => s.cmd?.cells?.[way] === true };
+};
 
 /** Gli id della shell che il documento sa fare, col loro comando del motore. */
 export const DOC_ACTIONS: Readonly<Record<string, DocAction>> = {
@@ -68,6 +76,19 @@ export const DOC_ACTIONS: Readonly<Record<string, DocAction>> = {
   "rich.line.2.5": spaced(2.5),
   "rich.line.3": spaced(3),
   "rich.break.page": inserts("insert.pageBreak"),
+  "rich.break.column": inserts("text.columnBreak"),
+  "markdown.table.row.before": inTable("table.insertRowAbove"),
+  "markdown.table.row.after": inTable("table.insertRowBelow"),
+  "markdown.table.row.up": moves("up"),
+  "markdown.table.row.down": moves("down"),
+  "markdown.table.row.delete": inTable("table.deleteRow"),
+  "markdown.table.column.before": inTable("table.insertColumnLeft"),
+  "markdown.table.column.after": inTable("table.insertColumnRight"),
+  "markdown.table.column.left": moves("left"),
+  "markdown.table.column.right": moves("right"),
+  "markdown.table.column.delete": inTable("table.deleteColumn"),
+  "rich.table.merge": { command: "table.merge", active: () => null, can: (s) => s.cmd?.cells?.merge === true },
+  "rich.table.split": { command: "table.split", params: () => splitParams(CELL_SPLITS[0]!), active: () => null, can: (s) => s.cmd?.table === true },
 };
 
 /** Le scorciatoie del vassoio che non sono azioni della shell (`dxKey` del simulatore). */
@@ -103,7 +124,7 @@ export function docEditorActions(deps: DocActionDeps): SurfaceEditorActions {
     }
     const action = DOC_ACTIONS[id];
     if (!action) return { enabled: false, active: null };
-    return { enabled: deps.editable() && !!s.cmd && !s.cmd.disabled.includes(action.command), active: action.active(s) };
+    return { enabled: deps.editable() && !!s.cmd && !s.cmd.disabled.includes(action.command) && (action.can?.(s) ?? true), active: action.active(s) };
   };
   return {
     has: known,

@@ -13,6 +13,9 @@ export const OFFICE_ICONS: Readonly<Record<string, readonly string[]>> = {
   "caret-down": ["M7.25 9.75L12 14.5l4.75-4.75"],
   "cell-borders": ["M7 4.75h10A2.25 2.25 0 0 1 19.25 7v10A2.25 2.25 0 0 1 17 19.25H7A2.25 2.25 0 0 1 4.75 17V7A2.25 2.25 0 0 1 7 4.75z","M12 8.25v.01M12 15.75v.01M8.25 12h.01M15.75 12h.01","M10.75 12h2.5M12 10.75v2.5"],
   "cell-size": ["M5.25 5.5v13M18.75 5.5v13","M8.5 12h7M10.5 10l-2 2 2 2M13.5 10l2 2-2 2"],
+  // Le celle unite e divise: la cornice di «bordi delle celle», con le frecce che si incontrano e la riga che le separa.
+  "cells-merge": ["M7 4.75h10A2.25 2.25 0 0 1 19.25 7v10A2.25 2.25 0 0 1 17 19.25H7A2.25 2.25 0 0 1 4.75 17V7A2.25 2.25 0 0 1 7 4.75z","M7.5 12h3M9.25 10.25L11 12l-1.75 1.75M16.5 12h-3M14.75 10.25L13 12l1.75 1.75"],
+  "cells-split": ["M7 4.75h10A2.25 2.25 0 0 1 19.25 7v10A2.25 2.25 0 0 1 17 19.25H7A2.25 2.25 0 0 1 4.75 17V7A2.25 2.25 0 0 1 7 4.75z","M12 4.75v14.5M7.5 12h1.75M14.75 12h1.75"],
   "clear-format": ["M5 18.5L10 6.5l3.6 8.6","M6.9 14h6.2","M15.5 15l4.5 4.5M20 15l-4.5 4.5"],
   "comment": ["M14 5H7.5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h.75v3.25L12.5 17h4a3 3 0 0 0 3-3v-3.5"],
   "comment-add": ["M12.5 5h-5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h.75v3.25L12.5 17h4a3 3 0 0 0 3-3v-2.5","M17.75 2.75v6M14.75 5.75h6"],

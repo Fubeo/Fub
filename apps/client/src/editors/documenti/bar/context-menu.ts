@@ -10,7 +10,7 @@ import { MENU_RULE, menuBelow, type SurfaceClipboardOp, type SurfaceMenu, type S
 import type { SurfacePoint } from "../../core/registry";
 import type { Disposer, DxPartContext } from "../context";
 import type { DocCommandState } from "../engine/protocol";
-import { styleLabel, type DocStyleEntry } from "./spec";
+import { CELL_MOVES, CELL_SPLITS, splitParams, styleLabel, type DocStyleEntry } from "./spec";
 import { barText } from "./strings";
 
 /** Come `POINTER_PRIORITY.text`: sotto il correttore (20) e l'oggetto (30). */
@@ -70,6 +70,13 @@ export function mountTextMenu(ctx: DxPartContext, deps: TextMenuDeps): Disposer 
           run("table.row.below", barText("row.below"), "table.insertRowBelow"),
           run("table.column.left", barText("col.left"), "table.insertColumnLeft"),
           run("table.column.right", barText("col.right"), "table.insertColumnRight"),
+          MENU_RULE,
+          ...CELL_MOVES.map((m) =>
+            run(`table.move.${m.way}`, barText(m.name), m.command, { by: m.by }, { chord: m.chord, enabled: can(m.command) && cmd.cells?.[m.way] === true }),
+          ),
+          MENU_RULE,
+          run("table.merge", barText("cells.merge"), "table.merge", undefined, { enabled: can("table.merge") && cmd.cells?.merge === true }),
+          run("table.split", barText("cells.split"), "table.split", splitParams(CELL_SPLITS[0]!)),
           MENU_RULE,
           run("table.row.delete", barText("del.row"), "table.deleteRow"),
           run("table.column.delete", barText("del.col"), "table.deleteColumn"),

@@ -127,6 +127,8 @@ export interface DocCommandState {
   readonly track: boolean;
   /** Il cursore è in una cella. */
   readonly table: boolean;
+  /** Che cosa si può fare con le celle scelte; `null` fuori da una tabella. */
+  readonly cells: DocCellsState | null;
   readonly page: DocPageState;
   /** Quante revisioni ci sono nel corpo. */
   readonly changes: number;
@@ -145,6 +147,20 @@ export interface DocCommandState {
   /** L'inchiostro del documento: se ci sono tratti a mano, e se sono nascosti (`review.hideInk`). */
   readonly ink: DocInkState;
   readonly revision: number;
+}
+
+/** Le celle scelte, o quella del cursore: dove possono andare le loro righe e colonne, e se si uniscono o si dividono. */
+export interface DocCellsState {
+  /** Sono almeno due. */
+  readonly merge: boolean;
+  /** Le righe salgono o scendono di un posto. */
+  readonly up: boolean;
+  readonly down: boolean;
+  /** Le colonne vanno di un posto a sinistra o a destra. */
+  readonly left: boolean;
+  readonly right: boolean;
+  /** Una cella sola, che si divide in due righe. */
+  readonly halve: boolean;
 }
 
 /** I tratti a mano del documento, come li conta il ponte. */

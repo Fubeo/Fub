@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 use wordcraft_doc::props::LineSpacing;
 use wordcraft_doc::section::NumFormat;
 use wordcraft_doc::{Align, Pos};
+use wordcraft_engine::cmd::table;
 use wordcraft_engine::{Selection, Session};
 use wordcraft_layout::DocLayout;
 
@@ -200,8 +201,39 @@ fn history_off(s: &Session, id: &str) -> bool {
     }
 }
 
+/// Che cosa si può fare adesso con le celle scelte: `{"merge", "up", "down",
+/// "left", "right", "halve"}`, `null` fuori da una tabella. Unire vuole almeno
+/// due celle; `halve` (dividere in due righe) una sola, e se è unita in
+/// verticale deve coprire un numero pari di righe; una riga o una colonna non si sposta oltre il bordo né attraverso
+/// celle unite, e il motore lo direbbe solo dopo il comando.
+fn cells(s: &Session) -> Value {
+    if s.sel.focus.path.cell().is_none() {
+        return Value::Null;
+    }
+    let [up, down, left, right] = table::can_move(s);
+    let halve = match table::split_targets(s)[..] {
+        [(row, col)] => s
+            .sel
+            .focus
+            .path
+            .cell()
+            .and_then(|(path, _, _)| s.doc.table(s.sel.focus.story, &path))
+            .and_then(|t| t.vertical_extent(row, t.cell_at_grid(row, col)?))
+            .is_none_or(|(_, height)| height == 1 || height % 2 == 0),
+        _ => false,
+    };
+    json!({
+        "merge": table::selected_cells(s).len() > 1,
+        "up": up,
+        "down": down,
+        "left": left,
+        "right": right,
+        "halve": halve,
+    })
+}
+
 /// Lo stato per il vassoio: `{"format", "para", "undo", "redo", "track",
-/// "table", "page", "changes", "change", "selection", "selected", "blank",
+/// "table", "cells", "page", "changes", "change", "selection", "selected", "blank",
 /// "link", "disabled"}`. `link` è quello sotto il cursore ([`link`]) o `null`. `ids` sono le voci da provare: un id fuori dall'elenco del ponte risulta spento.
 /// `changes` sono le revisioni del corpo ([`changes`]), che il documento
 /// aperto tiene da parte finché non cambia.
@@ -218,6 +250,7 @@ pub(crate) fn of(s: &Session, layout: &DocLayout, ids: &[String], changes: &[(Po
         "redo": s.can_redo(),
         "track": s.doc.settings.track_changes,
         "table": s.sel.focus.path.cell().is_some(),
+        "cells": cells(s),
         "page": page(s, layout),
         "changes": changes.len(),
         "change": on_change(&s.sel, changes),

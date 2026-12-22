@@ -260,7 +260,10 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         let result: unknown = null;
         let also: readonly DocPos[] = [];
         if (req.command === "review.wordCount") {
-          result = { pages: pageCount, words: doc.text.split(/\s+/).filter(Boolean).length };
+          // Come il motore: con del testo scelto conta solo quello.
+          const [from, to] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
+          const counted = from === to ? doc.text : doc.text.slice(from, to);
+          result = { pages: pageCount, words: counted.split(/\s+/).filter(Boolean).length };
         } else if (TYPING.has(req.command)) {
           const params = (req.params ?? {}) as { readonly text?: unknown };
           const [a, b] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
@@ -395,6 +398,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
             redo: false,
             track: false,
             table: false,
+            cells: null,
             page: { paper: "A4", landscape: false, margins: "normal", header: null, footer: null, number: "none", sections: 1 },
             changes: 0,
             change: false,

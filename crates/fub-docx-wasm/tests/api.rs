@@ -889,6 +889,86 @@ fn the_state_for_the_tray_follows_the_commands() {
     );
 }
 
+/// La banda conta le parole mentre si scrive: contarle non chiude il passo di
+/// annullamento della parola in corso.
+#[test]
+fn counting_the_words_does_not_split_the_undo_step() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    let count = |docs: &mut Docs| {
+        let counted = cmd(docs, h, json!({"id": "review.wordCount"})).unwrap();
+        counted["result"]["words"].as_u64().unwrap()
+    };
+    let before = count(&mut docs);
+    for text in ["Ora ", "due "] {
+        cmd(
+            &mut docs,
+            h,
+            json!({"id": "text.insert", "params": {"text": text}}),
+        )
+        .unwrap();
+        assert!(count(&mut docs) > before);
+    }
+    cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
+    assert_eq!(count(&mut docs), before, "un Annulla toglie tutte e due");
+}
+
+/// Righe e colonne si spostano, e lo stato dice prima dove possono andare e se
+/// le celle scelte si uniscono.
+#[test]
+fn the_state_says_where_rows_and_columns_can_move() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    let outside = state(&mut docs, h, json!({"ids": []})).unwrap();
+    assert!(outside["cells"].is_null(), "{outside}");
+    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    let made = cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.table", "params": {"rows": 2, "cols": 2}}),
+    )
+    .unwrap();
+    // Il motore mette il cursore nella prima cella della tabella nuova.
+    let path = made["sel"]["focus"]["path"].as_array().unwrap().clone();
+    let at = |row: u32, cell: u32| {
+        let mut to = path.clone();
+        let end = to.len();
+        to[end - 3] = json!(row);
+        to[end - 2] = json!(cell);
+        json!({"story": "body", "path": to, "off": 0})
+    };
+    let one = json!({"anchor": at(0, 0), "focus": at(0, 0)});
+    let first = state(&mut docs, h, json!({"sel": one, "ids": ["table.moveRow"]})).unwrap();
+    assert_eq!(
+        first["cells"],
+        json!({"merge": false, "up": false, "down": true, "left": false, "right": true, "halve": true})
+    );
+    assert_eq!(first["disabled"], json!([]));
+    let row = json!({"anchor": at(0, 0), "focus": at(0, 1)});
+    let both = state(&mut docs, h, json!({"sel": row, "ids": []})).unwrap();
+    assert_eq!(
+        both["cells"],
+        json!({"merge": true, "up": false, "down": true, "left": false, "right": false, "halve": false})
+    );
+    let moved = cmd(
+        &mut docs,
+        h,
+        json!({"id": "table.moveRow", "params": {"by": 1}, "sel": one}),
+    )
+    .unwrap();
+    assert_eq!(moved["sel"]["focus"], at(1, 0), "{moved}");
+    let refused = cmd(
+        &mut docs,
+        h,
+        json!({"id": "table.moveRow", "params": {"by": 1}}),
+    )
+    .unwrap_err();
+    assert_eq!(refused.code, "disabled");
+}
+
 #[test]
 fn the_header_is_measured_hit_and_drawn_apart() {
     setup();

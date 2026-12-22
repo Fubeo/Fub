@@ -1,0 +1,311 @@
+Fub: `table.moveRow` e `table.moveColumn` spostano di un posto le righe o le
+colonne scelte, col cursore che le segue; `can_move` dice prima dove possono
+andare. Il motore sapeva solo ordinare la tabella o spostarla intera.
+diff --git a/crates/engine/src/cmd/table.rs b/crates/engine/src/cmd/table.rs
+index 40625565d..d2e4bb38d 100644
+--- a/crates/engine/src/cmd/table.rs
++++ b/crates/engine/src/cmd/table.rs
+@@ -13,6 +13,7 @@ mod cells;
+ mod clear;
+ mod convert;
+ mod layout;
++mod reorder;
+ mod select;
+ mod structure;
+ 
+@@ -27,6 +28,7 @@ use convert::{formula, from_text, quick_table, sort_table, to_text};
+ pub use convert::{text_table_cells, text_table_lines};
+ use layout::{autofit, borders, fix_caret, properties, set_column_widths};
+ pub(crate) use layout::{cell_block_borders, sync_cell_widths, text_direction, touch_cells};
++pub use reorder::can_move;
+ pub(crate) use select::{extend_selection, grow_select_all, select_cell_first, select_range};
+ use select::{select_cells, select_column};
+ pub use structure::split_targets;
+@@ -45,6 +47,10 @@ pub fn specs() -> Vec<CommandSpec> {
+         t(CommandSpec::new("table.insertRowBelow", "Insert Below", "Table Layout › Rows & Columns", |s, _| row(s, true))),
+         t(CommandSpec::new("table.insertColumnLeft", "Insert Left", "Table Layout › Rows & Columns", |s, _| col(s, false))),
+         t(CommandSpec::new("table.insertColumnRight", "Insert Right", "Table Layout › Rows & Columns", |s, _| col(s, true))),
++        t(CommandSpec::new("table.moveRow", "Move Rows", "Table Layout › Rows & Columns", reorder::move_rows)
++            .params(r#"{"by": -1|1} (the selected rows, one place up or down)"#)),
++        t(CommandSpec::new("table.moveColumn", "Move Columns", "Table Layout › Rows & Columns", reorder::move_columns)
++            .params(r#"{"by": -1|1} (the selected columns, one place left or right)"#)),
+         t(CommandSpec::new("table.deleteRow", "Delete Rows", "Table Layout › Rows & Columns › Delete", del_row)),
+         t(CommandSpec::new("table.deleteColumn", "Delete Columns", "Table Layout › Rows & Columns › Delete", del_col)),
+         t(CommandSpec::new("table.deleteTable", "Delete Table", "Table Layout › Rows & Columns › Delete", del_table)),
+diff --git a/crates/engine/src/cmd/table/reorder.rs b/crates/engine/src/cmd/table/reorder.rs
+new file mode 100644
+index 000000000..bfb0f6ed3
+--- /dev/null
++++ b/crates/engine/src/cmd/table/reorder.rs
+@@ -0,0 +1,148 @@
++//! Fub: moving the selected rows or columns one place, past their neighbour.
++
++use super::cells::{cell, grid_cols, selected_cells};
++use super::layout::touch_cells;
++use super::{CmdError, CmdResult, Path, Session, Table, Value, sel_result};
++use wordcraft_doc::props::VMerge;
++
++/// Which way `by` asks to go: `true` is forward (down, right).
++fn forward(v: &Value) -> Result<bool, CmdError> {
++    match v.get("by").and_then(Value::as_i64) {
++        Some(1) => Ok(true),
++        Some(-1) => Ok(false),
++        _ => Err(CmdError::Params("`by` must be -1 or 1".into())),
++    }
++}
++
++/// The lines `lo..end` that change places and `mid`, where the block and its neighbour meet:
++/// `lines[lo..end]` rotated by `mid - lo` is the table after the move.
++fn window(first: usize, last: usize, count: usize, forward: bool) -> Option<(usize, usize, usize)> {
++    if last >= count || first > last {
++        return None;
++    }
++    if forward { (last + 1 < count).then_some((first, last + 1, last + 2)) } else { first.checked_sub(1).map(|lo| (lo, first, last + 1)) }
++}
++
++/// Where the selected rows go, or why they can't.
++fn rows_window(s: &Session, forward: bool) -> Result<(Path, usize, usize, usize), CmdError> {
++    let (tp, r, _) = cell(s)?;
++    let rows: Vec<usize> = selected_cells(s).into_iter().map(|x| x.0).collect();
++    let (first, last) = (rows.iter().copied().min().unwrap_or(r), rows.iter().copied().max().unwrap_or(r));
++    let t = s.doc.table(s.sel.focus.story, &tp).ok_or_else(|| CmdError::Failed("no table".into()))?;
++    let Some((lo, mid, end)) = window(first, last, t.rows.len(), forward) else {
++        return Err(CmdError::Disabled("the rows are already at the edge of the table".into()));
++    };
++    // A cell merged down across a cut would lose its start or its continuation.
++    let cut = |at: usize| t.rows.get(at).is_some_and(|row| row.cells.iter().any(|c| c.props.vmerge == VMerge::Continue));
++    if [lo, mid, end].into_iter().any(cut) {
++        return Err(CmdError::Disabled("cells merged down cross these rows".into()));
++    }
++    // A content control around several rows opens before one and closes after another.
++    if t.rows.iter().take(end).skip(lo).any(|row| !row.controls.is_empty()) {
++        return Err(CmdError::Disabled("a content control holds these rows".into()));
++    }
++    Ok((tp, lo, mid, end))
++}
++
++/// The grid columns the selected ones change places in, and in every row the cells that start
++/// at those three cuts.
++struct Columns {
++    table: Path,
++    lo: usize,
++    mid: usize,
++    end: usize,
++    cells: Vec<(usize, usize, usize)>,
++}
++
++/// Where the selected columns go, or why they can't.
++fn columns_window(s: &Session, forward: bool) -> Result<Columns, CmdError> {
++    let (table, r, c) = cell(s)?;
++    let t = s.doc.table(s.sel.focus.story, &table).ok_or_else(|| CmdError::Failed("no table".into()))?;
++    let (mut first, mut last) = grid_cols(t, r, c);
++    for (rr, cc) in selected_cells(s) {
++        let (a, b) = grid_cols(t, rr, cc);
++        (first, last) = (first.min(a), last.max(b));
++    }
++    let Some((lo, mid, end)) = window(first, last, t.grid.len(), forward) else {
++        return Err(CmdError::Disabled("the columns are already at the edge of the table".into()));
++    };
++    // Every row must have a cell that starts at each cut: none merged across it, no row that
++    // starts or ends inside the table.
++    let mut cells = Vec::with_capacity(t.rows.len());
++    for row in 0..t.rows.len() {
++        let (Some(a), Some(b), Some(z)) = (cell_from(t, row, lo), cell_from(t, row, mid), cell_from(t, row, end)) else {
++            return Err(CmdError::Disabled("cells merged across, or uneven rows, cross these columns".into()));
++        };
++        cells.push((a, b, z));
++    }
++    Ok(Columns { table, lo, mid, end, cells })
++}
++
++/// Which ways the selected rows (up, down) and columns (left, right) can move now.
++pub fn can_move(s: &Session) -> [bool; 4] {
++    [rows_window(s, false).is_ok(), rows_window(s, true).is_ok(), columns_window(s, false).is_ok(), columns_window(s, true).is_ok()]
++}
++
++pub(super) fn move_rows(s: &mut Session, v: &Value) -> CmdResult {
++    let forward = forward(v)?;
++    let (tp, lo, mid, end) = rows_window(s, forward)?;
++    let t = s.doc.table_mut(s.sel.focus.story, &tp)?;
++    if let Some(moving) = t.rows.get_mut(lo..end) {
++        moving.rotate_left(mid - lo);
++    }
++    touch_cells(s, &tp)?;
++    follow(s, &tp, 0, |_| if forward { 1 } else { -1 });
++    sel_result(s)
++}
++
++pub(super) fn move_columns(s: &mut Session, v: &Value) -> CmdResult {
++    let forward = forward(v)?;
++    let Columns { table: tp, lo, mid, end, cells } = columns_window(s, forward)?;
++    let t = s.doc.table_mut(s.sel.focus.story, &tp)?;
++    if let Some(widths) = t.grid.get_mut(lo..end) {
++        widths.rotate_left(mid - lo);
++    }
++    for (row, &(a, b, z)) in t.rows.iter_mut().zip(&cells) {
++        if let Some(moving) = row.cells.get_mut(a..z) {
++            moving.rotate_left(b - a);
++        }
++    }
++    touch_cells(s, &tp)?;
++    follow(s, &tp, 1, |row| {
++        let Some(&(a, b, z)) = cells.get(row) else { return 0 };
++        // The block passes as many cells as its neighbour has in this row.
++        if forward { (z - b) as i64 } else { -((b - a) as i64) }
++    });
++    sel_result(s)
++}
++
++/// The cell of `row` that starts at grid column `g`, or one past its last if the row ends there.
++fn cell_from(t: &Table, row: usize, g: usize) -> Option<usize> {
++    let cells = &t.rows.get(row)?.cells;
++    let mut at = t.rows.get(row)?.first_grid();
++    for (i, c) in cells.iter().enumerate() {
++        if at == g {
++            return Some(i);
++        }
++        at = at.saturating_add(c.span());
++    }
++    (at == g).then_some(cells.len())
++}
++
++/// Keep both ends of the selection in the cells they were in: step `level` (0 the row, 1 the
++/// cell) of their path inside the table moves by what `by` says for that row.
++fn follow(s: &mut Session, tp: &Path, level: usize, by: impl Fn(usize) -> i64) {
++    let mut sel = s.sel.clone();
++    for end in [&mut sel.anchor, &mut sel.focus] {
++        let depth = tp.0.len();
++        if !end.path.0.starts_with(&tp.0) {
++            continue;
++        }
++        let Some(&row) = end.path.0.get(depth) else { continue };
++        let step = by(row as usize);
++        if let Some(x) = end.path.0.get_mut(depth + level) {
++            *x = u32::try_from(i64::from(*x) + step).unwrap_or(*x);
++        }
++    }
++    s.sel = sel;
++}
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+index 7223aae23..bcf2f4e8c 100644
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -27,6 +27,7 @@ mod para_tools;
+ mod paragraph_sort;
+ mod paste_table_in_cell;
+ mod revision_checks;
++mod table_reorder;
+ mod table_sort;
+ mod typing;
+ mod wordart;
+diff --git a/crates/engine/src/tests/table_reorder.rs b/crates/engine/src/tests/table_reorder.rs
+new file mode 100644
+index 000000000..2602ba07f
+--- /dev/null
++++ b/crates/engine/src/tests/table_reorder.rs
+@@ -0,0 +1,105 @@
++//! Fub: `table.moveRow` and `table.moveColumn`.
++
++use super::{run, table_from, table_texts};
++use crate::cmd::table::can_move;
++use crate::{Selection, Session};
++use serde_json::json;
++use wordcraft_doc::props::VMerge;
++use wordcraft_doc::{Path, Pos, StoryRef, Table};
++
++fn at(s: &mut Session, from: (u32, u32), to: (u32, u32)) {
++    let pos = |(r, c): (u32, u32)| Pos { story: StoryRef::Body, path: Path(vec![0, r, c, 0]), off: 0 };
++    s.sel = Selection { anchor: pos(from), focus: pos(to) };
++}
++
++fn table(s: &mut Session) -> &mut Table {
++    s.doc.table_mut(StoryRef::Body, &Path(vec![0])).unwrap()
++}
++
++fn texts(s: &Session) -> String {
++    table_texts(s).iter().map(|row| row.join(" ")).collect::<Vec<_>>().join("/")
++}
++
++#[test]
++fn rows_move_one_place_with_the_caret_and_undo_puts_them_back() {
++    let mut s = table_from("a\tb\nc\td\ne\tf");
++    at(&mut s, (0, 1), (0, 1));
++    run(&mut s, "table.moveRow", json!({"by": 1}));
++    assert_eq!(texts(&s), "c d/a b/e f");
++    assert_eq!(s.sel.focus.path, Path(vec![0, 1, 1, 0]));
++    run(&mut s, "edit.undo", json!({}));
++    assert_eq!(texts(&s), "a b/c d/e f");
++    // Two selected rows pass the one above them.
++    at(&mut s, (1, 0), (2, 1));
++    run(&mut s, "table.moveRow", json!({"by": -1}));
++    assert_eq!(texts(&s), "c d/e f/a b");
++    assert_eq!((s.sel.anchor.path.clone(), s.sel.focus.path.clone()), (Path(vec![0, 0, 0, 0]), Path(vec![0, 1, 1, 0])));
++}
++
++#[test]
++fn columns_move_with_their_width() {
++    let mut s = table_from("a\tb\tc\nd\te\tf");
++    table(&mut s).grid = vec![50.0, 100.0, 150.0];
++    at(&mut s, (1, 0), (1, 0));
++    run(&mut s, "table.moveColumn", json!({"by": 1}));
++    assert_eq!(texts(&s), "b a c/e d f");
++    assert_eq!(table(&mut s).grid, vec![100.0, 50.0, 150.0]);
++    assert_eq!(s.sel.focus.path, Path(vec![0, 1, 1, 0]));
++    at(&mut s, (0, 1), (1, 2));
++    run(&mut s, "table.moveColumn", json!({"by": -1}));
++    assert_eq!(texts(&s), "a c b/d f e");
++}
++
++#[test]
++fn the_edges_and_a_bad_step_are_refused_without_an_undo_step() {
++    let mut s = table_from("a\tb\nc\td");
++    let depth = s.undo_depth();
++    let before = s.doc.clone();
++    at(&mut s, (0, 0), (0, 0));
++    assert_eq!(can_move(&s), [false, true, false, true]);
++    for (id, by) in [("table.moveRow", json!(-1)), ("table.moveColumn", json!(-1)), ("table.moveRow", json!(2)), ("table.moveColumn", json!(null))] {
++        assert!(s.run(id, &json!({"by": by})).is_err(), "{id} {by}");
++    }
++    at(&mut s, (1, 1), (1, 1));
++    assert_eq!(can_move(&s), [true, false, true, false]);
++    for id in ["table.moveRow", "table.moveColumn"] {
++        assert!(s.run(id, &json!({"by": 1})).is_err(), "{id}");
++    }
++    assert_eq!((s.doc.clone(), s.undo_depth()), (before, depth));
++}
++
++#[test]
++fn a_merged_cell_moves_whole_or_not_at_all() {
++    let mut s = table_from("a\tb\n\tc\nd\te");
++    table(&mut s).rows[0].cells[0].props.vmerge = VMerge::Restart;
++    table(&mut s).rows[1].cells[0].props.vmerge = VMerge::Continue;
++    let before = s.doc.clone();
++    for row in [0, 1, 2] {
++        at(&mut s, (row, 1), (row, 1));
++        assert!(s.run("table.moveRow", &json!({"by": if row == 0 { 1 } else { -1 }})).is_err(), "row {row}");
++    }
++    assert_eq!(s.doc, before);
++    // Both its rows together pass the row below, and its column moves with it.
++    at(&mut s, (0, 1), (1, 1));
++    run(&mut s, "table.moveRow", json!({"by": 1}));
++    assert_eq!(texts(&s), "d e/a b/ c");
++    at(&mut s, (1, 0), (1, 0));
++    run(&mut s, "table.moveColumn", json!({"by": 1}));
++    assert_eq!(texts(&s), "e d/b a/c ");
++    assert_eq!(table(&mut s).rows[2].cells[1].props.vmerge, VMerge::Continue);
++}
++
++#[test]
++fn a_cell_merged_across_moves_only_with_all_its_columns() {
++    let mut s = table_from("a\tb\tc\nd\te\tf");
++    let t = table(&mut s);
++    t.rows[0].cells.remove(1);
++    t.rows[0].cells[0].props.span = 2;
++    at(&mut s, (1, 0), (1, 0));
++    assert!(s.run("table.moveColumn", &json!({"by": 1})).is_err());
++    // From the merged cell the whole block passes the last column.
++    at(&mut s, (0, 0), (0, 0));
++    run(&mut s, "table.moveColumn", json!({"by": 1}));
++    assert_eq!(texts(&s), "c a/f d e");
++    assert_eq!(s.sel.focus.path, Path(vec![0, 0, 1, 0]));
++}

@@ -100,7 +100,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
   return { bridge, live };
 }
 
-const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: false, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, link: { url: "https://fub.app", start: { story: "body", path: [0], off: 2 }, end: { story: "body", path: [0], off: 6 } }, disabled: [], ink: { any: true, hidden: false, auto: true }, revision: "1" };
+const STATE = { format: { bold: true }, para: null, undo: false, redo: false, track: false, table: true, cells: { merge: false, up: true, down: false, left: false, right: true, halve: true }, page: { paper: "A4", landscape: false, margins: "normal", header: { text: "Ditta Rossi" }, footer: null, number: "none", sections: 1 }, changes: 2, change: true, selection: false, selected: null, blank: true, link: { url: "https://fub.app", start: { story: "body", path: [0], off: 2 }, end: { story: "body", path: [0], off: 6 } }, disabled: [], ink: { any: true, hidden: false, auto: true }, revision: "1" };
 
 let nextId = 1;
 const call = (request: DocWorkerRequest) => ({ kind: "call" as const, id: nextId++, request });

@@ -21,6 +21,7 @@ import { openLinkForm } from "./link";
 import { createMedia } from "./media";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
+import { createPainter } from "./painter";
 import type { Band } from "./running-form";
 import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry, type SendExtra } from "./spec";
 import type { StyleSave } from "./style-form";
@@ -185,8 +186,11 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     );
   };
 
+  const painter = createPainter(ctx, { editable, run, changed: () => sync() });
+  life.add(painter.dispose);
+
   const deps: BarDeps = {
-    read: () => source.read(),
+    read: () => ({ ...source.read(), painter: painter.armed() }),
     send,
     undo,
     async styles() {
@@ -217,6 +221,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
       ctx.bus.emit("ink:auto");
       source.refresh();
     },
+    painter: () => painter.toggle(),
     object(action) {
       if (action === "alt") ctx.bus.emit("object:alt");
       else if (action === "remove") ctx.bus.emit("object:remove");

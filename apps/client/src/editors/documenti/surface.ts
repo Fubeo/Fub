@@ -45,6 +45,7 @@ import {
   type PaneState,
   type PartContextHandle,
 } from "./context";
+import { caretOf, isCollapsed } from "./input/selection";
 import { writeNamed } from "./named";
 import { dxText } from "./strings";
 import { paperOf } from "./views/night";
@@ -215,6 +216,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   let tops: readonly number[] = [];
   let at = 0;
   let words: number | null = null;
+  /** Le parole del testo scelto, contate quando la scelta sta ferma. */
+  let chosenWords: number | null = null;
+  let chosenTimer: ReturnType<typeof setTimeout> | undefined;
   const recs: PaperRec[] = [];
   const pending = new Set<number>();
   const statusListeners = new Set<() => void>();
@@ -512,7 +516,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
 
   const countWords = async (): Promise<void> => {
     try {
-      const { outcome } = await engine.cmd(null, "review.wordCount");
+      // Il motore conta il testo scelto, e tiene la selezione dell'ultimo
+      // comando: per il totale gli si dà un cursore.
+      const { outcome } = await engine.cmd(caretOf(selection), "review.wordCount");
       const counted = (outcome.result as { words?: unknown } | null)?.words;
       if (closed || typeof counted !== "number") return;
       words = counted;
@@ -521,6 +527,36 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       if (!closed) console.warn("documenti: le parole non si contano", error);
     }
   };
+  // Dopo una modifica, di questo riquadro o di un altro: quando ci si ferma.
+  let recount: ReturnType<typeof setTimeout> | undefined;
+  docListeners.add((fresh) => {
+    clearTimeout(recount);
+    if (!fresh && !closed) recount = setTimeout(() => void countWords(), 400);
+  });
+  // Con del testo scelto la banda dice «12 di 418 parole», come l'editor di
+  // prima. Il motore conta il testo di una selezione; di un oggetto scelto
+  // conterebbe tutto il documento, e lì resta il totale.
+  const countChosen = (): void => {
+    clearTimeout(chosenTimer);
+    const now = selection;
+    if (closed || !now || isCollapsed(now) || parts.context.state.get().selectedObject !== null) {
+      if (chosenWords === null) return;
+      chosenWords = null;
+      changed();
+      return;
+    }
+    chosenTimer = setTimeout(() => {
+      engine.cmd(now, "review.wordCount").then(({ outcome }) => {
+        const counted = (outcome.result as { words?: unknown } | null)?.words;
+        if (closed || selection !== now || typeof counted !== "number" || counted === chosenWords) return;
+        chosenWords = counted;
+        changed();
+      }, (error: unknown) => {
+        if (!closed) console.warn("documenti: le parole scelte non si contano", error);
+      });
+    }, 150);
+  };
+  paneListeners.add(countChosen);
 
   let readonlyReason: PackageMeta["readonly"] = null;
   function applyMeta(meta: PackageMeta): void {
@@ -789,6 +825,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     },
   };
 
+  const wordsSaid = (numbers: Intl.NumberFormat, total: number): string => {
+    const count = numbers.format(total);
+    return chosenWords === null ? t("rich.status.words", { count }) : t("rich.status.words.selected", { selected: numbers.format(chosenWords), count });
+  };
   const statusItems = (): readonly SurfaceStatusItem[] => {
     const notice = lease.notice();
     const said: SurfaceStatusItem[] = notice ? [{ id: "session", text: dxText(NOTICE_KEY[notice]) }] : [];
@@ -799,7 +839,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       { id: "page", text: t("rich.status.page", { at: numbers.format(at + 1), total: numbers.format(sizes.length) }) },
     ];
     if (words !== null) {
-      items.push({ id: "words", text: t("rich.status.words", { count: numbers.format(words) }), hint: t("rich.status.words.hint") });
+      items.push({ id: "words", text: wordsSaid(numbers, words), hint: t("rich.status.words.hint") });
     }
     return [...items, ...parts.offers.status()];
   };
@@ -843,6 +883,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     destroy() {
       if (closed) return;
       closed = true;
+      clearTimeout(chosenTimer);
+      clearTimeout(recount);
       stopFrame?.();
       stopFrame = null;
       stopSize();

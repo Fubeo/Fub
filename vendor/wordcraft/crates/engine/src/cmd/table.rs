@@ -13,6 +13,7 @@ mod cells;
 mod clear;
 mod convert;
 mod layout;
+mod reorder;
 mod select;
 mod structure;
 
@@ -27,6 +28,7 @@ use convert::{formula, from_text, quick_table, sort_table, to_text};
 pub use convert::{text_table_cells, text_table_lines};
 use layout::{autofit, borders, fix_caret, properties, set_column_widths};
 pub(crate) use layout::{cell_block_borders, sync_cell_widths, text_direction, touch_cells};
+pub use reorder::can_move;
 pub(crate) use select::{extend_selection, grow_select_all, select_cell_first, select_range};
 use select::{select_cells, select_column};
 pub use structure::split_targets;
@@ -45,6 +47,10 @@ pub fn specs() -> Vec<CommandSpec> {
         t(CommandSpec::new("table.insertRowBelow", "Insert Below", "Table Layout › Rows & Columns", |s, _| row(s, true))),
         t(CommandSpec::new("table.insertColumnLeft", "Insert Left", "Table Layout › Rows & Columns", |s, _| col(s, false))),
         t(CommandSpec::new("table.insertColumnRight", "Insert Right", "Table Layout › Rows & Columns", |s, _| col(s, true))),
+        t(CommandSpec::new("table.moveRow", "Move Rows", "Table Layout › Rows & Columns", reorder::move_rows)
+            .params(r#"{"by": -1|1} (the selected rows, one place up or down)"#)),
+        t(CommandSpec::new("table.moveColumn", "Move Columns", "Table Layout › Rows & Columns", reorder::move_columns)
+            .params(r#"{"by": -1|1} (the selected columns, one place left or right)"#)),
         t(CommandSpec::new("table.deleteRow", "Delete Rows", "Table Layout › Rows & Columns › Delete", del_row)),
         t(CommandSpec::new("table.deleteColumn", "Delete Columns", "Table Layout › Rows & Columns › Delete", del_col)),
         t(CommandSpec::new("table.deleteTable", "Delete Table", "Table Layout › Rows & Columns › Delete", del_table)),

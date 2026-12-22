@@ -47,6 +47,10 @@ sha256 = "sha256:52091d124098c44e2fdf03b845fde7196d4fdede51857c119f5e4d2e5384a7c
 path = "patches/0010-date-nella-lingua-del-documento.patch"
 sha256 = "sha256:8a3fdfd5f3149d949c4087d5b48086e68f0d403d3daefc5390074cf45efc6fd6"
 
+[[patch]]
+path = "patches/0011-righe-e-colonne-che-si-spostano.patch"
+sha256 = "sha256:a739d5def98bc8972346f683f6b77ce938f4a71b6d39f5aea31b2b50e501ed98"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -1073,6 +1077,7 @@ upstream = "sha256:4d97add050547ed0147d96ff2698c1df7ab1f2d9b2e1760cf3a0d4a7bf5b3
 [[file]]
 path = "crates/engine/src/cmd/table.rs"
 upstream = "sha256:1008657fd05a0d41060760308b4f274e0ef1f10dc38039027f548f0e30ec2dd0"
+result = "sha256:0f6998ddd8e4ccb6bf093a5690a8c4fd79d016b438c700dfd29c00a68bb33f8f"
 
 [[file]]
 path = "crates/engine/src/cmd/table/cells.rs"
@@ -1089,6 +1094,11 @@ upstream = "sha256:13f940de2fa7ae2d6d6ba76c1f9bef2ef99c4ea430ceadcf726ba721288ae
 [[file]]
 path = "crates/engine/src/cmd/table/layout.rs"
 upstream = "sha256:85846b665c15ce865d53ff76ed0405a84ab5fa7748a78fab18440ee766530fab"
+
+[[file]]
+path = "crates/engine/src/cmd/table/reorder.rs"
+upstream = "none"
+result = "sha256:dd9cc9bd7d1f4e9cc2a7ea905a050159efbe01dc94b56c6aca5f97ade6a3d090"
 
 [[file]]
 path = "crates/engine/src/cmd/table/select.rs"
@@ -1368,7 +1378,7 @@ result = "none"
 [[file]]
 path = "crates/engine/src/tests.rs"
 upstream = "sha256:20eef245d6a2c61b0835109b14d8b57b62eaa27d87d25425f9503130c8aec0aa"
-result = "sha256:703a042fd8f2db68ba26f526f2aa8e0bd0d1cab9106d0db8c633f5fda3172d43"
+result = "sha256:27c3b08660834cef3efd0a3d0efa0219a0408917c801c0dc319369ea8045c2cc"
 
 [[file]]
 path = "crates/engine/src/tests/bidi.rs"
@@ -1438,6 +1448,11 @@ upstream = "sha256:edf932847bff01c342678b0366204c503ffc65d5c19c72601138cf98be3d6
 [[file]]
 path = "crates/engine/src/tests/revision_checks.rs"
 upstream = "sha256:cf5e9be5205432b5616bd1e38a6e0021faaac011ebdec0e2f720ef8e0e697207"
+
+[[file]]
+path = "crates/engine/src/tests/table_reorder.rs"
+upstream = "none"
+result = "sha256:f45b4f6cdb2dcd475a56718a3593ab1774fafd1e1d70a87854f1f789aec27d4e"
 
 [[file]]
 path = "crates/engine/src/tests/table_sort.rs"

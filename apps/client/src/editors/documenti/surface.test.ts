@@ -12,6 +12,7 @@ import { createDocFontRegistry } from "./fonts/faces";
 import type { FontFaceLike } from "./fonts/faces";
 import { createFakeCanvas, fakePath } from "./paint/fake-canvas";
 import type { DocumentHandle, DxPartContext } from "./context";
+import { t } from "../../i18n/strings";
 import { mount as mountInput } from "./input";
 import { mount as mountViews } from "./views";
 import { mountProof } from "./proof";
@@ -494,6 +495,33 @@ describe("scrivere nel documento (T24)", () => {
     await vi.waitFor(() => expect(surface.history?.("undo")).toBe(true));
     expect(ime.value).toBe("");
     surface.destroy();
+  });
+
+  it("la banda riconta le parole dopo una modifica, e con del testo scelto dice quante sono di quante", async () => {
+    let ctx!: DxPartContext;
+    const { root, surface, worker } = mount({
+      parts: [...input.parts, { name: "prova", mount: (context) => ((ctx = context), () => {}) }],
+    });
+    await opened(root);
+    const words = () => surface.status?.items().find((item) => item.id === "words")?.text;
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words", { count: "4" })));
+    const posted = vi.spyOn(worker(), "post");
+    const at = (off: number) => ({ story: "body", path: [0], off }) as const;
+    ctx.pane.setSelection({ anchor: at(0), focus: at(0) });
+    await ctx.doc.cmd("text.insert", { text: "Oggi " });
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words", { count: "5" })), { timeout: 2000 });
+
+    ctx.pane.setSelection({ anchor: at(0), focus: at(9) });
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words.selected", { selected: "2", count: "5" })), { timeout: 2000 });
+    ctx.pane.setSelection({ anchor: at(3), focus: at(3) });
+    expect(words()).toBe(t("rich.status.words", { count: "5" }));
+
+    // Chiusa mentre aspetta: non chiede più niente.
+    ctx.pane.setSelection({ anchor: at(0), focus: at(9) });
+    const asked = commands(posted, "review.wordCount");
+    surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(commands(posted, "review.wordCount")).toBe(asked);
   });
 
   it("in Lettura non si scrive; smontata non ascolta più", async () => {

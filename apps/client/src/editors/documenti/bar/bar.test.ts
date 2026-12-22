@@ -40,6 +40,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     redo: false,
     track: false,
     table: false,
+    cells: null,
     page: PAGE,
     changes: 0,
     change: false,
@@ -155,6 +156,12 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
+
+const item = (entries: readonly SurfaceMenuEntry[] | undefined, id: string): SurfaceMenuItem => {
+  const found = (entries ?? []).find((entry): entry is SurfaceMenuItem => typeof entry !== "string" && entry.id === id);
+  expect(found, id).toBeDefined();
+  return found!;
+};
 
 describe("il vassoio del documento (T27)", () => {
   it("si monta in cima al riquadro e chiede al motore lo stato dei suoi comandi", async () => {
@@ -362,6 +369,58 @@ describe("il vassoio del documento (T27)", () => {
     t.setEngine({ table: false });
     t.select();
     await vi.waitFor(() => expect(seen()).toBe(false));
+  });
+
+  const CELLS = { merge: false, up: false, down: true, left: false, right: true, halve: true };
+
+  it("righe e colonne si spostano dove il motore dice che c'è posto, dal vassoio, dal menu e dalla tastiera", async () => {
+    const t = setup();
+    t.setEngine({ table: true, cells: CELLS });
+    await loaded(t);
+    t.bar.querySelector<HTMLElement>('.of-tab[data-sec="table"]')!.click();
+    await vi.waitFor(() => expect(t.btn("t-mv")).not.toBeNull());
+    t.btn("t-mv").click();
+    const entry = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes(name))!;
+    await vi.waitFor(() => expect(entry(barText("row.down"))).toBeTruthy());
+    expect(entry(barText("row.up")).getAttribute("aria-disabled")).toBe("true");
+    entry(barText("row.down")).click();
+    expect(t.sent).toEqual([{ command: "table.moveRow", params: { by: 1 } }]);
+
+    const table = item(t.handle.offers.menu(null)!.context, "documenti.table");
+    expect(item(table.items, "documenti.table.move.left").enabled).toBe(false);
+    item(table.items, "documenti.table.move.right").run?.();
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "table.moveColumn", params: { by: 1 } });
+
+    const press = (key: string) =>
+      t.ime.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+    press("ArrowUp");
+    expect(t.sent).toHaveLength(2);
+    press("ArrowDown");
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "table.moveRow", params: { by: 1 } });
+  });
+
+  it("Ctrl+Maiusc+Invio interrompe la colonna, come nell'editor di prima", async () => {
+    const t = setup();
+    await loaded(t);
+    t.ime.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    expect(t.sent).toEqual([{ command: "text.columnBreak" }]);
+  });
+
+  it("le celle si uniscono da due in su e si dividono senza mischiarne il testo", async () => {
+    const t = setup();
+    t.setEngine({ table: true, cells: CELLS });
+    await loaded(t);
+    t.bar.querySelector<HTMLElement>('.of-tab[data-sec="table"]')!.click();
+    await vi.waitFor(() => expect(t.btn("t-mg")).not.toBeNull());
+    expect(t.btn("t-mg").getAttribute("aria-disabled")).toBe("true");
+    t.setEngine({ table: true, cells: { ...CELLS, merge: true, halve: false } });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("t-mg").getAttribute("aria-disabled")).not.toBe("true"));
+    t.btn("t-mg").click();
+    expect(t.sent).toEqual([{ command: "table.merge" }]);
+    const actions = t.handle.offers.actions()!;
+    actions.run("rich.table.split");
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "table.split", params: { columns: 2, rows: 1, mergeFirst: false } });
   });
 
   it("la sezione Oggetto c'è con un oggetto scelto, con le voci del suo tipo", async () => {
@@ -736,12 +795,6 @@ describe("il vassoio del documento (T27)", () => {
 });
 
 describe("il menu del tasto destro (T27)", () => {
-  const item = (entries: readonly SurfaceMenuEntry[] | undefined, id: string): SurfaceMenuItem => {
-    const found = (entries ?? []).find((entry): entry is SurfaceMenuItem => typeof entry !== "string" && entry.id === id);
-    expect(found, id).toBeDefined();
-    return found!;
-  };
-
   it("dà gli appunti, il formato, lo stile, il paragrafo, cosa inserire e trova", async () => {
     const t = setup();
     await loaded(t);

@@ -18,6 +18,7 @@ import { isPageDisplay } from "./display";
 import type {
   DocBandState,
   DocCaret,
+  DocCellsState,
   DocCommandState,
   DocEngineErrorCode,
   DocFontNeed,
@@ -343,6 +344,13 @@ function inkState(value: unknown): DocInkState {
   return { any: flag(ink.any, "ink state"), hidden: flag(ink.hidden, "ink state"), auto: flag(ink.auto, "ink state") };
 }
 
+function cellsState(value: unknown): DocCellsState | null {
+  if (value === null) return null;
+  const c = record(value, "cells state");
+  const can = (key: keyof DocCellsState): boolean => flag(c[key], "cells state");
+  return { merge: can("merge"), up: can("up"), down: can("down"), left: can("left"), right: can("right"), halve: can("halve") };
+}
+
 /** Un'intestazione o un piè: `null` se non c'è, il testo solo se è semplice. */
 function bandState(value: unknown): DocBandState | null {
   if (value === null) return null;
@@ -375,6 +383,7 @@ function commandState(value: Record<string, unknown>): DocCommandState {
     redo: flag(value.redo, "state"),
     track: flag(value.track, "state"),
     table: flag(value.table, "state"),
+    cells: cellsState(value.cells),
     page: pageState(value.page),
     changes: count(value.changes, "state"),
     change: flag(value.change, "state"),

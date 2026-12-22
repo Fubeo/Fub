@@ -60,7 +60,7 @@ quello di prima.
   superficie chiude parti e tele e restituisce il prestito: il motore resta
   finché un altro riquadro mostra lo stesso documento.
 - **Il vassoio** (parte `bar`, T27) è la barra a sezioni del kit
-  (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
+  (`kit/office-bar`) in cima al riquadro: Home (copia formato, stile, carattere, misura,
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (tabella dalla griglia di 6×8 caselle,
   immagine e disegno del vault, forme dal loro menu, casella di testo,
@@ -80,8 +80,8 @@ quello di prima.
   centrato, a destra o «Pagina X di Y» con le parole della lingua
   dell'interfaccia), Revisione («Registra», i passi fra
   le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
-  cursore in una cella, Tabella (righe, colonne, elimina); con un oggetto
-  preso, Oggetto: il testo intorno, riempimento e contorno per forme e
+  cursore in una cella, Tabella (righe, colonne, sposta, unisci, dividi,
+  elimina); con un oggetto preso, Oggetto: il testo intorno, riempimento e contorno per forme e
   caselle di testo, «Modifica» per un disegno di Fub (lo apre accanto) e per
   un'equazione (il suo modulo, anche con Invio o un doppio clic sulla formula:
   `equation:open` sul bus), il
@@ -125,6 +125,18 @@ quello di prima.
   sola lettura e in Lettura restano copia, «Seleziona tutto» e Trova. Gli
   appunti del menu non hanno l'evento del browser: li fa la parte `input`
   (`clipboard:run` sul bus), che per incollare legge gli appunti da sé.
+  **Copia formato** (`bar/painter.ts`) prende l'aspetto col comando del
+  motore, resta in mano al riquadro e lo dà alla prossima scelta di testo,
+  una volta: aspetta il rilascio del mouse o del Maiusc e un attimo di quiete,
+  perché l'ultimo passo della scelta torna dal motore dopo. Lo posano un
+  secondo tocco, Esc e un documento che non si scrive più.
+  **Le celle**: lo stato del motore (`cells`: unire, spostare nei quattro
+  versi, dividere in due per il lungo) accende le voci di Tabella, del menu e
+  della tastiera; «Dividi» manda `mergeFirst: false`, così più celle scelte
+  si dividono una per una e il loro testo non si mischia.
+- **Le parole nella banda** si ricontano 400 ms dopo l'ultima modifica, di
+  questo riquadro o di un altro; con del testo scelto la banda dice «12 di
+  418 parole». Un oggetto scelto non è testo: resta il totale.
 - **Immagini, disegni e link** escono dal file per le porte di
   `documenti/ports.ts` (`DocShellPorts`), che la shell dà al riquadro
   (`state/document-shell-ports.ts`); una voce senza la sua porta non c'è.
