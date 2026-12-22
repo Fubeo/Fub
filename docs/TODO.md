@@ -57,7 +57,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 - T15 · La mappa del margine
 - T16 · Le mappe della Scrivania e del legato
-- T17 · La mappa del calendario
 - T18 · La barra di lettura nei PDF lunghi
 
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))

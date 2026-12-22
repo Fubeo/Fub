@@ -24,7 +24,9 @@ numero ISO a sinistra.
 
 Sotto la griglia compare ciò che riguarda il giorno scelto: la sua nota del
 giorno (o la riga per crearla), i compiti di quel giorno (spuntabili sul posto
-via `calendar.toggle`) e i primi tre compiti aperti **In arrivo**.
+via `calendar.toggle`) e i primi tre compiti aperti **In arrivo**. Un compito
+fatto ha la casella piena con la spunta e il testo barrato; uno passato e ancora
+aperto porta la data in rosso.
 
 Dalla tastiera, sulla griglia: frecce (±1 e ±7 giorni), `PageUp` / `PageDown`
 (mese precedente e successivo), `Home` / `End` (inizio e fine settimana). Un
