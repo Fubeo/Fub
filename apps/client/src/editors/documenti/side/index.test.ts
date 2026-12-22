@@ -27,6 +27,7 @@ import type { DocPos, DocSelection } from "../engine/protocol";
 import { forgetDocSigner } from "./author";
 import { DX_SIDE_PANELS, mount } from "./index";
 import { docSideText } from "./strings";
+import { commitFields, fieldsHold } from "../../../state/open-fields";
 
 const emitSetting = (key: string): void => {
   for (const run of [...events]) run({ key });
@@ -645,5 +646,33 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     handle.close();
     expect(fake.listeners.size).toBe(0);
     expect(layers.marks.childElementCount).toBe(0);
+  });
+
+  it("chi chiude Fub si ferma su una risposta e su un commento non inviati, e li lascia nel campo", async () => {
+    const { open, settle, context } = setup();
+    const { el } = open(DX_SIDE_PANELS.comments);
+    await settle();
+    el.querySelector<HTMLElement>('[data-dx-cm="7"]')!.click();
+    await settle();
+    expect(fieldsHold()).toBe(false);
+    const reply = officePopNow()!.querySelector("textarea")!;
+    reply.value = "Quasi pronto";
+    reply.blur();
+    expect(await commitFields()).toEqual([{ doc: "Commento di Bruno", reason: expect.stringContaining("non è ancora inviato") }]);
+    expect(reply.value).toBe("Quasi pronto");
+    expect(document.activeElement).toBe(reply);
+    reply.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(officePopNow()).toBeNull();
+    expect(fieldsHold()).toBe(false);
+
+    context.pane.setSelection({ anchor: at(9), focus: at(4) });
+    context.bus.emit("comment:new");
+    await settle();
+    const first = officePopNow()!.querySelector("textarea")!;
+    expect(fieldsHold()).toBe(false);
+    first.value = "Da rivedere";
+    expect(await commitFields()).toEqual([{ doc: "Nuovo commento", reason: expect.stringContaining("non è ancora inviato") }]);
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(fieldsHold()).toBe(false);
   });
 });

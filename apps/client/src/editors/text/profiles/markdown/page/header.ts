@@ -39,7 +39,7 @@ import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStam
 import { errorText } from "../../../../../host/errors";
 import { t } from "../../../../../i18n/strings";
 import { composingKey } from "../../../../../kit/ime";
-import { declareField } from "../../../../../state/open-fields";
+import { declareField, declareUnsent } from "../../../../../state/open-fields";
 import { focusableElements } from "../../../../../ui/a11y";
 import { PAGE_FONTS, pageClassesWith } from "./classes";
 
@@ -846,6 +846,13 @@ function openCoverDialog(host: PageHost, anchor: HTMLElement, data: PageData, li
     actions.append(remove);
   }
   body.append(field.element, actions);
+  // Un clic fuori lascia la copertina di prima: chi chiude Fub si ferma sul testo.
+  own.add(declareUnsent({
+    name: () => liveStrings.t("page.cover.dialog"),
+    field: () => field.input,
+    holds: () => field.value().trim() !== (data.cover ?? "").trim(),
+    gesture: "confirm",
+  }));
   const popover = openPopover({
     anchor,
     content: body,
@@ -895,6 +902,12 @@ function openSubpageDialog(host: PageHost, anchor: HTMLElement, data: PageData, 
   own.listen(make, "click", () => void create());
   actions.append(make);
   body.append(field.element, note, actions);
+  own.add(declareUnsent({
+    name: () => liveStrings.t("page.subpage.dialog"),
+    field: () => field.input,
+    holds: () => field.value().trim() !== "",
+    gesture: "confirm",
+  }));
   const popover = openPopover({
     anchor,
     content: body,

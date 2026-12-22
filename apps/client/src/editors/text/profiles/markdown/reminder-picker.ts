@@ -11,6 +11,7 @@ import { resolvedLanguage } from "../../../../i18n/strings";
 import { openLifetime } from "../../../../ui/lifetime";
 import { DEFAULT_REMINDER_TIME } from "../../../../rules/mirrored";
 import { firstWeekday } from "../../../../state/dates";
+import { declareUnsent } from "../../../../state/open-fields";
 import { isoDay, saidDay } from "./dates";
 import { addDays, dayButton, dayCalendar } from "./day-calendar";
 import { liveStrings } from "./strings";
@@ -171,6 +172,15 @@ export function openReminderPicker(view: EditorView, pos: number, anchor: Popove
     },
   });
   open = popover;
+  // Un clic fuori lascia il promemoria di prima: chi chiude Fub si ferma sul
+  // testo, o sull'ora cambiata.
+  const typed = () => input.value.trim() !== "";
+  own.add(declareUnsent({
+    name: () => label,
+    field: () => (typed() ? input : timeInput),
+    holds: () => typed() || timeInput.value !== (original?.time ?? DEFAULT_REMINDER_TIME),
+    gesture: "confirm",
+  }));
   input.focus();
   return true;
 }

@@ -9,6 +9,7 @@
 
 import { identifier } from "../../../ui/a11y";
 import { actions, openFrame } from "../../../ui/dialogs";
+import { declareUnsent } from "../../../state/open-fields";
 import { formatNumber } from "../number";
 import { paragraph } from "../scene/analysis";
 import { isNoteBody, noteBody } from "../scene/annotations";
@@ -82,11 +83,13 @@ export function promptNote(options: NoteDialog = {}): Promise<NoteText | null> {
     const settle = (value: NoteText | null): void => {
       if (settled) return;
       settled = true;
+      undeclare();
       frame.close();
       resolve(value);
     };
     const editing = options.note !== undefined;
-    const frame = openFrame(t(editing ? "draw.note.edit" : "draw.note.new"), () => settle(null));
+    const title = t(editing ? "draw.note.edit" : "draw.note.new");
+    const frame = openFrame(title, () => settle(null));
     const form = document.createElement("form");
     form.className = "palette-form";
     form.noValidate = true;
@@ -110,6 +113,16 @@ export function promptNote(options: NoteDialog = {}): Promise<NoteText | null> {
     label.autocomplete = "off";
     label.value = options.note?.label ?? "";
     labelField.append(labelName, label);
+
+    // Un clic fuori annulla la nota, quindi chiudere Fub non la conferma: si
+    // ferma sul testo che non è quello di prima.
+    const was = { body: body.value, label: label.value };
+    const undeclare = declareUnsent({
+      name: () => title,
+      field: () => (body.value !== was.body ? body : label),
+      holds: () => body.value.trim() !== was.body.trim() || label.value.trim() !== was.label.trim(),
+      gesture: "confirm",
+    });
 
     // L'etichetta che si scriverà, se il campo resta vuoto: si vede mentre si
     // scrive il corpo.

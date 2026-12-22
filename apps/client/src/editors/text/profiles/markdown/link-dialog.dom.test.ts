@@ -7,6 +7,7 @@ import { markdownGrammar } from "./grammar";
 import { chosenTarget, isAddress, linkAt, linkDialog, linkSyntax } from "./link-dialog";
 import { markdownEditingExtensions } from "./commands";
 import { parsed } from "./test-support";
+import { commitFields, fieldsHold } from "../../../../state/open-fields";
 
 function stateOf(doc: string) {
   const state = parsed(EditorState.create({ doc, extensions: markdown({ base: markdownGrammar }) }));
@@ -167,5 +168,21 @@ describe("il riquadro «Collegamento»", () => {
     views.length = 0;
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("chi chiude Fub si ferma su un collegamento a metà; Annulla lo lascia", async () => {
+    const { pressK } = mount("vedi sito qui", 5, 9);
+    pressK();
+    expect(fieldsHold()).toBe(false);
+    field(1).value = "https://esempio.it";
+    field(1).dispatchEvent(new Event("input"));
+    field(0).focus();
+    expect(await commitFields()).toEqual([{ doc: "Inserisci un link", reason: expect.stringContaining("non è ancora confermato") }]);
+    expect(field(1).value).toBe("https://esempio.it");
+    expect(document.activeElement).toBe(field(1));
+    field(1).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(fieldsHold()).toBe(false);
   });
 });
