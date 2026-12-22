@@ -258,6 +258,11 @@ describe("il vassoio stretto", () => {
 });
 
 describe("le voci del vassoio", () => {
+  it("il pennello è l'unica modalità in mano: piegato, lo dice «Altri comandi»", () => {
+    const { all } = specOf(f);
+    expect(all.filter((item) => item.inHand).map((item) => item.id)).toEqual(["paint"]);
+  });
+
   it("sono quelle di vassoio.tsv: nessuna voce senza riga, nessuna riga senza voce", () => {
     const { all } = specOf(f);
     const ids = all.map((item) => item.id);

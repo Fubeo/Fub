@@ -239,6 +239,22 @@ async function settle(rounds = 6): Promise<void> {
   await new Promise((r) => setTimeout(r, 0));
 }
 
+/// Batte e fa un gesto **prima che scatti il salvataggio automatico**, su
+/// qualunque macchina: l'orologio dei timer è della prova, e avanza di 50 ms, che
+/// bastano ai rinvii di un giro e stanno sotto i 400 del salvataggio. Una
+/// scrittura che si trova dopo l'ha fatta il gesto. Con l'orologio vero, su una
+/// macchina carica i 400 ms passavano in mezzo e la scrittura era l'automatica.
+async function beforeAutosave(gesture: () => unknown): Promise<void> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const done = Promise.resolve(gesture());
+    await vi.advanceTimersByTimeAsync(50);
+    await done;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 /// Aspetta che una condizione diventi vera, o fallisce dicendo cosa aspettava.
 const waitFor = waiter(2000);
 
@@ -291,6 +307,9 @@ function firstEditor(): ReturnType<typeof editorViews>[number] {
 /// rifiuta, senza una seconda webview che in questo banco non c'è. La lettura
 /// della nota resta frenata; `abandon` la rilascia facendo fallire la finestra,
 /// così non resta un canale aperto dopo la prova.
+///
+/// Va chiamata **prima** di battere: aspetta l'host, e intanto partirebbe il
+/// salvataggio automatico della battuta (vedi `beforeAutosave`).
 async function holdWindowOpening(shell: Shell): Promise<{ abandon(): Promise<void> }> {
   const { openCurrentInNewWindow } = await import("./document-windows");
   const reads = shell.host.atGate("openDocument").length;
@@ -563,11 +582,13 @@ describe("aprire un vault: i passi e il loro ordine", () => {
   /// e senza aver chiesto niente all'host.
   it("una finestra documento che non si svuota ferma il cambio prima di ogni salvataggio", async () => {
     const shell = await start(VAULT);
-    typeInEditor("battuta ancora da salvare");
     const pending = await holdWindowOpening(shell);
     const { openVault } = await import("../desktop-shell");
 
-    await openVault("/altro");
+    await beforeAutosave(() => {
+      typeInEditor("battuta ancora da salvare");
+      return openVault("/altro");
+    });
 
     expect(shell.host.atGate("openVault").map((c) => c.args[0])).toEqual(["/vault"]);
     expect(shell.host.atGate("writeDocument")).toHaveLength(0);
@@ -1044,11 +1065,13 @@ describe("chiudere la finestra: la guardia", () => {
   /// se si rifiuta, la chiusura si rifiuta con lui e niente è stato scritto.
   it("una finestra documento che non si svuota rifiuta la chiusura prima di ogni salvataggio", async () => {
     const shell = await start(VAULT);
-    typeInEditor("battuta ancora da salvare");
     const view = firstEditor();
     const pending = await holdWindowOpening(shell);
 
-    await shell.host.close();
+    await beforeAutosave(() => {
+      typeInEditor("battuta ancora da salvare");
+      return shell.host.close();
+    });
 
     expect(shell.host.atGate("finishMainClose")).toHaveLength(0);
     expect(shell.host.atGate("writeDocument")).toHaveLength(0);
@@ -1177,11 +1200,12 @@ describe("rilasciare una linguetta", () => {
     await waitFor("il secondo riquadro si apre", () => editorViews().length === 2);
     await settle();
     const owner = shell.sessions.get("Benvenuto.md");
-    typeInEditor("battuta in due riquadri");
+    await beforeAutosave(() => {
+      typeInEditor("battuta in due riquadri");
+      document.querySelector<HTMLElement>(".pane.focus .tab-close")?.click();
+    });
 
-    document.querySelector<HTMLElement>(".pane.focus .tab-close")?.click();
-    await waitFor("resta una linguetta", () => document.querySelectorAll(".pane .tab").length === 1);
-
+    expect(document.querySelectorAll(".pane .tab")).toHaveLength(1);
     expect(shell.sessions.get("Benvenuto.md")).toBe(owner);
     expect(shell.sessions.inspect("Benvenuto.md")).toMatchObject({ dirty: true });
     expect(shell.host.atGate("writeDocument")).toHaveLength(0);

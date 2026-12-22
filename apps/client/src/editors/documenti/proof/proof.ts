@@ -15,7 +15,7 @@
 import { PLACEHOLDER, ignoreKey, proofLanguage, type ProofIssue, type ProofResult } from "../../core/proof";
 import { openLifetime } from "../../../ui/lifetime";
 import type { Disposer, DxPartContext } from "../context";
-import type { DocProofText } from "../engine/client";
+import { skipped, type DocProofText } from "../engine/client";
 import type { DocPos, DocProofPara, DocProofRange, DocProofRect } from "../engine/protocol";
 import { visiblePages } from "../geometry";
 
@@ -259,16 +259,22 @@ export function createDocProof(ctx: DxPartContext, client: ProofChecker, painted
       return client.addWord(mark.text);
     },
     async replace(mark, text) {
-      const { paras } = await ctx.doc.proofText(mark.page);
-      const para = paras.find((each) => pathKey(each.path) === pathKey(mark.path));
-      const bytes = para ? new TextEncoder().encode(para.text).slice(mark.start, mark.end) : null;
-      // Un menu rimasto aperto su un testo nel frattempo cambiato non scrive niente.
-      if (closed || bytes === null || new TextDecoder().decode(bytes) !== mark.text) return false;
       const at = (off: number): DocPos => ({ story: "body", path: mark.path, off });
-      ctx.pane.setSelection({ anchor: at(mark.start), focus: at(mark.end) });
-      // `raw`: la parola entra com'è, senza le correzioni automatiche di chi scrive.
-      await ctx.doc.cmd("text.insert", { text, raw: true });
-      return true;
+      // Al turno, dopo le lettere ancora in fila: su un testo nel frattempo cambiato non si scrive niente.
+      const selection = async () => {
+        const { paras } = await ctx.doc.proofText(mark.page);
+        const para = paras.find((each) => pathKey(each.path) === pathKey(mark.path));
+        const bytes = para ? new TextEncoder().encode(para.text).slice(mark.start, mark.end) : null;
+        return bytes && new TextDecoder().decode(bytes) === mark.text ? { anchor: at(mark.start), focus: at(mark.end) } : null;
+      };
+      try {
+        // `raw`: la parola entra com'è, senza le correzioni automatiche di chi scrive.
+        await ctx.doc.cmd("text.insert", { text, raw: true }, { selection });
+        return true;
+      } catch (error) {
+        if (skipped(error)) return false;
+        throw error;
+      }
     },
     dispose() {
       closed = true;

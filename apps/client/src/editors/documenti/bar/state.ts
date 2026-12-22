@@ -11,6 +11,8 @@ export type BarStateRead = Omit<BarState, "lastInk" | "lastHl">;
 
 export interface BarStateSource {
   read(): BarStateRead;
+  /** Lo stato letto è quello di adesso: nessuna rilettura chiesta e non ancora arrivata. */
+  fresh(): boolean;
   /** Rilegge al prossimo fotogramma (molte richieste, una lettura). */
   refresh(): void;
   /** Avvisa dopo ogni lettura e ogni cambio dello stato del riquadro. */
@@ -22,6 +24,7 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
   let cmd: DocCommandState | null = null;
   let asked = 0;
   let frame = 0;
+  let fresh = false;
   const emit = (): void => {
     for (const listener of [...listeners]) listener();
   };
@@ -32,6 +35,8 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
       const next = await ctx.doc.state(ids);
       if (mine !== asked || ctx.signal.aborted) return;
       cmd = next;
+      // Un'altra rilettura può essere già in attesa del suo fotogramma.
+      fresh = frame === 0;
       emit();
     } catch {
       // Il documento non è ancora aperto, o il motore è caduto: la
@@ -39,6 +44,7 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
     }
   };
   const refresh = (): void => {
+    fresh = false;
     if (ctx.signal.aborted || frame !== 0) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
@@ -70,6 +76,7 @@ export function createBarState(ctx: DxPartContext, ids: readonly string[]): BarS
       const { readonly, broken, zoomShown, chosen, inkPlay } = ctx.state.get();
       return { cmd, readonly, broken, zoom: zoomShown, chosen, inkPlay: inkPlay === true };
     },
+    fresh: () => fresh,
     refresh,
     subscribe(listener) {
       listeners.add(listener);

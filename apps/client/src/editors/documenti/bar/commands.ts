@@ -7,6 +7,7 @@
 // quello di una nota. Ogni id dà un comando del motore; un comando che quegli
 // id non hanno (le note, la nota di chiusura) resta nel vassoio, con la sua
 // scorciatoia qui.
+import type { DxDecide } from "../context";
 import type { EditorActionState, SelectionBox, SurfaceEditorActions } from "../../core/editor-actions";
 import { keyboardPlatform, matchesBinding } from "../../../ui/commands";
 import { RICH_CHORDS } from "./chords";
@@ -111,9 +112,11 @@ export const BAR_KEYS: Readonly<Record<string, DocAction>> = {
 
 export interface DocActionDeps {
   state(): BarState;
+  /** Lo stato può essere di prima dei tasti appena dati: si decide al turno del comando. */
+  late(): boolean;
   /** Si scrive adesso: non in sola lettura, non in Lettura, e il file si è aperto. */
   editable(): boolean;
-  send(command: string, params?: Params): void;
+  send(command: string, params?: Params, extra?: { readonly decide: DxDecide }): void;
   undo(step: -1 | 1): void;
   /** Apre un commento nuovo; assente dove i commenti non hanno un pannello. */
   readonly comment?: () => void;
@@ -122,6 +125,18 @@ export interface DocActionDeps {
   /** Il riquadro del testo scelto, sullo schermo; `null` senza una selezione. */
   readonly selectionBox?: () => SelectionBox | null;
   subscribe(listener: () => void): () => void;
+}
+
+/** Dà un'azione: coi parametri di adesso, o se lo stato può essere vecchio con quelli del suo turno. */
+function give(action: DocAction, deps: DocActionDeps): void {
+  if (!deps.late()) return deps.send(action.command, action.params?.(deps.state()));
+  deps.send(action.command, undefined, {
+    decide: async (turn) => {
+      const now = { ...deps.state(), cmd: await turn.state([action.command]) };
+      if (now.cmd.disabled.includes(action.command) || action.can?.(now) === false) return null;
+      return action.params?.(now);
+    },
+  });
 }
 
 /** Le azioni per la shell: lo stesso stato e gli stessi comandi del vassoio. */
@@ -146,14 +161,12 @@ export function docEditorActions(deps: DocActionDeps): SurfaceEditorActions {
     editable: () => deps.editable(),
     state: stateOf,
     run(id) {
-      if (!known(id) || !stateOf(id).enabled) return false;
+      // Con lo stato vecchio il tasto si prende comunque: se non si può, lo dirà il turno.
+      if (!known(id) || !(deps.late() ? deps.editable() : stateOf(id).enabled)) return false;
       if (id === "text.undo" || id === "text.redo") deps.undo(id === "text.undo" ? -1 : 1);
       else if (id === "rich.comment") deps.comment?.();
       else if (id === "rich.link") deps.link();
-      else {
-        const action = DOC_ACTIONS[id]!;
-        deps.send(action.command, action.params?.(deps.state()));
-      }
+      else give(DOC_ACTIONS[id]!, deps);
       return true;
     },
     chord: (id) => (known(id) ? RICH_CHORDS[id] ?? null : null),
@@ -189,8 +202,8 @@ export function runDocKey(event: KeyboardEvent, actions: SurfaceEditorActions, d
   for (const [chord, action] of Object.entries(BAR_KEYS)) {
     if (!matchesBinding(event, chord, platform)) continue;
     const s = deps.state();
-    if (!s.cmd || s.cmd.disabled.includes(action.command)) return false;
-    deps.send(action.command, action.params?.(s));
+    if (!deps.late() && (!s.cmd || s.cmd.disabled.includes(action.command))) return false;
+    give(action, deps);
     return true;
   }
   // Per ultimo: il segno che il tasto scrive (il «+» italiano sta sulla quadra chiusa) vince sul posto.

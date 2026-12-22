@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PageDisplay } from "../engine/display";
 import type { DocPos, DocSelection, DocWorkerReply, DocWorkerRequest, DocWorkerResult } from "../engine/protocol";
 import { asDocxExports, createDocWorkerCore, type DocWorkerCore } from "../engine/worker-core";
-import { OBJECT_LEN } from "../objects/choice";
+import { OBJECT_LEN } from "../object-at";
 import { DOC_ACTIONS } from "./commands";
 import { BAR_COMMANDS, CELL_MOVES, CELL_SPLITS, DX_MARGINS, DX_PAPER, splitParams } from "./spec";
 

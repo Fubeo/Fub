@@ -368,11 +368,21 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
       const panel = [...stack.querySelectorAll<HTMLElement>(":scope > .box")].find((x) => x.dataset.box === viewId);
       if (panel && !panel.hidden) flashBox(panel);
     },
+    // Un altro giro può aver misurato chi è a filo a metà di un'entrata.
+    onStill: () => measureShown(),
   });
   openAddMenuFn = boxesHandle.openAddMenu;
 
   let lastTabId: string | null = null;
   let lastTabIdx = -1;
+  let lastDoc: string | null = null;
+  let shown: readonly (readonly [HTMLElement, BoxHeight])[] = [];
+  const measureShown = (): void => {
+    for (const [panel, h] of shown) {
+      sizeValue(panel, h);
+      boxEdges(panel);
+    }
+  };
 
   const render = (): void => {
     if (life.closed) return;
@@ -385,6 +395,10 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     const slideDir = tabIdx >= lastTabIdx ? 1 : -1;
     lastTabId = tabId;
     lastTabIdx = tabIdx;
+    // I riquadri in moto sono di un'altra scheda, o seguono un altro file.
+    const doc = activeDoc();
+    if (switchedTab || doc !== lastDoc) boxesHandle.settle();
+    lastDoc = doc;
     tabsHandle.sync(fileGroup, tab, true);
 
     const visibleIds = new Set<string>();
@@ -394,7 +408,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     // `append` di un nodo già nella pila lo stacca e lo rimette, e il
     // riquadro perde il fuoco e lo scorrimento del suo corpo a ogni giro.
     let prev: HTMLElement | null = null;
-    const shown: [HTMLElement, BoxHeight][] = [];
+    const drawn: [HTMLElement, BoxHeight][] = [];
     for (const b of boxes) {
       const panel = panelByView.get(b.view);
       if (!panel) continue;
@@ -416,21 +430,16 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
         });
       }
       prev = panel;
-      shown.push([panel, b.h]);
+      drawn.push([panel, b.h]);
       onShown(panel);
     }
-    // Le letture dopo tutte le scritture: un layout solo per giro, non uno
-    // per riquadro.
-    for (const [panel, h] of shown) {
-      sizeValue(panel, h);
-      boxEdges(panel);
-    }
-
     for (const [id, panel] of panelByView.entries()) {
       if (!visibleIds.has(id)) {
         panel.hidden = true;
       }
     }
+    shown = drawn;
+    boxesHandle.redrawn(visibleIds);
 
     if (switchedTab && motionLevel() !== "reduced") {
       animate(stack, {
@@ -438,6 +447,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
         to: { x: 0, opacity: 1 },
         duration: 180,
         easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        lifetime: life,
       });
     }
 
@@ -456,6 +466,10 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
       emptyEl!.append(strong, document.createTextNode(detail));
       if (emptyEl!.parentNode !== stack) stack.append(emptyEl!);
     }
+
+    // Le letture dopo tutte le scritture: un layout solo per giro, non uno
+    // per riquadro, e chi è a filo si misura senza i riquadri appena nascosti.
+    measureShown();
   };
 
   // Cambio documento a fuoco -> aggiorna le schede del file lasciando fermo il Vault.

@@ -7,7 +7,7 @@ L'host resta padrone del file sul disco e scambia con il worker i byte del pacch
 
 ## Forme
 
-- **`PackageMeta`**: `{ v: 1, format: "docx" | "odt" | "rtf" | "doc", readonly: "import" | "protected" | "lossy" | null, missing: string[], lang: string | null, body_only: boolean, size: number }`. L'elenco `missing` ha al più 64 voci (`MISSING_MAX`, oltre chiude con `…`); una `lang` vuota viene normalizzata a `null`.
+- **`PackageMeta`**: `{ v: 1, format: "docx" | "odt" | "rtf" | "doc", readonly: "import" | "protected" | "lossy" | null, missing: string[], lang: string | null, body_only: boolean, size: number }`. L'elenco `missing` ha al più 64 voci (`MISSING_MAX`, oltre chiude con `…`); una `lang` vuota viene normalizzata a `null`. Con `readonly` a `protected`, `missing` pieno vuol dire che il documento ha anche revisioni che Fub non riscrive: senza la protezione sarebbe `lossy`; vuoto, che non se ne conoscono, non che si riscriverebbe senza perdite (un documento protetto non fa la prova a vuoto).
 - **`DocumentWriteHeader`** (testata HTTP `x-fub-document-write`): `{ id, base, vault?, open?, create }`, dove `base` è la revisione com'è uscita dall'host (`sha256:…`), una stringa opaca di al più 128 caratteri ASCII visibili; campi sconosciuti o una `base` vuota, più lunga o con spazi sono rifiutati.
 - **`DocumentText::Package`** (`"package"`): affianca `"source"` e `"grid_journal"` per i documenti aperti come pacchetto.
 

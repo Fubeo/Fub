@@ -1,6 +1,7 @@
 // La scena del calendario della cornice (`fub:calendar`, `piano/cornice-margine` T6):
 // novembre 2026 con oggi il 19, note del giorno con 1, 2 e 3 righe, un compito
-// in ritardo, uno aperto, uno fatto e due «In arrivo».
+// in ritardo, uno aperto, uno fatto e due «In arrivo». La nota del 17 è la guida
+// di Fub, che il vault finto ha davvero: aperta quella, il giorno è `data-open`.
 import type { UiNode, ViewUpdate } from "../src/host/contract";
 import type { CalendarDay, CalendarPayload, CalendarTask, CalendarWeek } from "../src/ui/calendar";
 import { calendarTree } from "./calendar-fixture";
@@ -19,9 +20,10 @@ function isoWeek(d: Date): number {
   return Math.ceil((((copy.getTime() - yearStart.getTime()) / 86_400_000) + 1) / 7);
 }
 
-const NOTES: Readonly<Record<string, { title: string; lines: number }>> = {
+const NOTES: Record<string, { title: string; lines: number; doc?: string }> = {
   "2026-11-03": { title: "2026-11-03", lines: 1 },
   "2026-11-12": { title: "2026-11-12", lines: 2 },
+  "2026-11-17": { title: "2026-11-17", lines: 1, doc: "Guida/Sintassi di Fub.md" },
   "2026-11-19": { title: "2026-11-19", lines: 3 },
 };
 
@@ -77,6 +79,7 @@ export function createCalendarBenchScene(): CalendarBenchScene {
   let year = 2026;
   let month = 11;
   const doneSet = new Set<number>([2]);
+  const notes = { ...NOTES };
 
   const buildPayload = (): CalendarPayload => {
     const first = new Date(Date.UTC(year, month - 1, 1));
@@ -98,14 +101,14 @@ export function createCalendarBenchScene(): CalendarBenchScene {
       for (let d = 0; d < 7; d++) {
         const cur = new Date(start.getTime() + (w * 7 + d) * 86_400_000);
         const iso = isoOf(cur);
-        const noteInfo = NOTES[iso] ?? null;
+        const noteInfo = notes[iso] ?? null;
         const dayTasks = tasks.filter((x) => x.day === iso);
         const open = dayTasks.filter((x) => !x.done).length;
         days.push({
           date: iso,
           day: cur.getUTCDate(),
           out: cur.getUTCMonth() + 1 !== month,
-          note: noteInfo ? { doc: `Daily/${iso}.md`, title: noteInfo.title } : null,
+          note: noteInfo ? { doc: noteInfo.doc ?? `Daily/${iso}.md`, title: noteInfo.title } : null,
           lines: noteInfo ? noteInfo.lines : 0,
           tasks: dayTasks.length,
           open,
@@ -164,6 +167,12 @@ export function createCalendarBenchScene(): CalendarBenchScene {
     if (action === "calendar.today") {
       year = 2026;
       month = 11;
+      return { kind: "replace", root: render() };
+    }
+    if (action === "calendar.open" && payload && typeof payload === "object") {
+      // Un giorno vuoto: nasce la nota, come fa il componente vero.
+      const { date } = payload as { date?: string };
+      if (date && !(date in notes)) notes[date] = { title: date, lines: 1 };
       return { kind: "replace", root: render() };
     }
     if (action === "calendar.toggle" && payload && typeof payload === "object") {

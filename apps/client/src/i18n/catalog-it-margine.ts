@@ -24,6 +24,7 @@ export const IT_MARGINE = {
   "margine.menu.up": "Sposta su",
   "margine.menu.down": "Sposta giù",
   "margine.menu.spostaIn": "Sposta nella scheda",
+  "margine.spostaQui": "Sposta in «{tab}»",
   "margine.menu.togli": "Togli dalla scheda",
   "margine.tolto": "«{name}» non è più in questa scheda.",
   "margine.spostato": "«{name}» è nella scheda «{tab}».",

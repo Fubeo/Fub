@@ -10,7 +10,10 @@
 //! distinguere da dove vengono i file. Lo apre il primo lotto di almeno
 //! [`VISIBLE_FROM`] cambiamenti; i lotti che seguono ne allungano il totale,
 //! così la fila intera è **un** lavoro e non una barra che riparte a ogni
-//! lotto; lo chiude un thread suo dopo [`QUIET`] senza lotti. Durante
+//! lotto; lo chiude un thread suo dopo [`QUIET`] senza lotti. Un lotto conta
+//! **per intero** ([`SyncProgress::enter`]): leggere migliaia di path prima di
+//! applicarli, o scrivere gli indici dopo, su un disco lento dura più di
+//! `QUIET`, e non è silenzio. Durante
 //! l'apertura non se ne apre un secondo: il suo job dice già quanto manca.
 //!
 //! Il totale è quello dei cambiamenti **già arrivati**: quanti ne restano nella
@@ -42,13 +45,15 @@ pub(super) const SLICE: usize = 100;
 /// così due lotti della stessa fila restano lo stesso lavoro.
 pub(super) const QUIET: Duration = Duration::from_millis(1500);
 
-#[derive(Default)]
 struct Window {
     job: Option<JobId>,
     done: u64,
     total: u64,
     /// Da quando non gira nessun lotto; `None` mentre uno gira.
     idle_since: Option<Instant>,
+    /// Quanto silenzio chiude il job: [`QUIET`], tranne nelle prove, che lo
+    /// governano invece di gareggiare con l'orologio.
+    quiet: Duration,
     /// Il sincronizzatore se n'è andato: il job si chiude subito.
     ended: bool,
 }
@@ -63,19 +68,38 @@ impl SyncProgress {
     pub(crate) fn new(workspace: Custody<Workspace>) -> Self {
         Self {
             workspace,
-            shared: Arc::default(),
+            shared: Arc::new((
+                Mutex::new(Window {
+                    job: None,
+                    done: 0,
+                    total: 0,
+                    idle_since: None,
+                    quiet: QUIET,
+                    ended: false,
+                }),
+                Condvar::new(),
+            )),
         }
     }
 
-    /// Un lotto di `count` cambiamenti comincia. Torna il job che lo racconta,
+    /// Un lotto comincia, prima ancora di sapere quanti cambiamenti porta:
+    /// finché il valore reso vive non c'è silenzio, e il job di una fila non si
+    /// chiude sotto il lotto che la continua. Il silenzio parte quando cade.
+    pub(crate) fn enter(&self) -> RunningBatch {
+        if let Ok(mut window) = self.shared.0.lock() {
+            window.idle_since = None;
+        }
+        self.shared.1.notify_all();
+        RunningBatch(Arc::clone(&self.shared))
+    }
+
+    /// Il lotto in corso porta `count` cambiamenti. Torna il job che lo racconta,
     /// se ce n'è uno: aperto adesso, o da un lotto prima della stessa fila.
     pub(crate) fn begin(&self, count: usize) -> Option<JobId> {
-        let (place, bell) = &*self.shared;
+        let (place, _) = &*self.shared;
         let mut window = place.lock().ok()?;
-        window.idle_since = None;
         if let Some(job) = window.job {
             window.total = window.total.saturating_add(count as u64);
-            bell.notify_all();
             return Some(job);
         }
         if count < VISIBLE_FROM {
@@ -134,10 +158,15 @@ impl SyncProgress {
         drop(window);
         ws.notes_job_progress(job, progress);
     }
+}
 
-    /// Il lotto è finito: comincia il silenzio che chiude il job.
-    pub(crate) fn end(&self) {
-        let (place, bell) = &*self.shared;
+/// Un lotto che gira (vedi [`SyncProgress::enter`]). Quando cade, per qualunque
+/// strada il lotto esca, comincia il silenzio che chiude il job.
+pub(crate) struct RunningBatch(Arc<(Mutex<Window>, Condvar)>);
+
+impl Drop for RunningBatch {
+    fn drop(&mut self) {
+        let (place, bell) = &*self.0;
         if let Ok(mut window) = place.lock() {
             window.idle_since = Some(Instant::now());
             bell.notify_all();
@@ -155,7 +184,7 @@ impl Drop for SyncProgress {
     }
 }
 
-/// Il thread di un job: aspetta [`QUIET`] senza lotti, o la fine del
+/// Il thread di un job: aspetta `quiet` senza lotti, o la fine del
 /// sincronizzatore, e lo chiude.
 fn close_when_quiet(workspace: &Custody<Workspace>, shared: &(Mutex<Window>, Condvar)) {
     let (place, bell) = shared;
@@ -167,9 +196,9 @@ fn close_when_quiet(workspace: &Custody<Workspace>, shared: &(Mutex<Window>, Con
             break;
         }
         match window.idle_since {
-            Some(since) if since.elapsed() >= QUIET => break,
+            Some(since) if since.elapsed() >= window.quiet => break,
             Some(since) => {
-                let rest = QUIET.saturating_sub(since.elapsed());
+                let rest = window.quiet.saturating_sub(since.elapsed());
                 window = match bell.wait_timeout(window, rest) {
                     Ok((window, _)) => window,
                     Err(_) => return,

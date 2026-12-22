@@ -273,11 +273,19 @@ export function mountExplorerVeil(
 
 const mounted = new WeakMap<HTMLElement, ExplorerVeilHandle>();
 
-/// Monta una sola volta il velo e la pastiglia su `fileListEl` senza toccare `explorer.ts`.
+/// Monta una sola volta il velo e la pastiglia su `list`, alla prima riga
+/// disegnata. Li smonta `releaseExplorerVeil`, che chiama chi possiede l'albero.
 export function ensureExplorerVeil(list: HTMLElement): ExplorerVeilHandle {
   const existing = mounted.get(list);
   if (existing) return existing;
   const handle = mountExplorerVeil(list);
   mounted.set(list, handle);
   return handle;
+}
+
+/// Smonta il velo di `list`: senza, l'osservatore dell'albero e l'ascolto della
+/// finestra restano vivi dopo la chiusura del pannello, e con loro la shell.
+export function releaseExplorerVeil(list: HTMLElement): void {
+  mounted.get(list)?.destroy();
+  mounted.delete(list);
 }

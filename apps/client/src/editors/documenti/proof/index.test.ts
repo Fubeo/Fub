@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SurfaceMenuItem } from "../../core/editor-menu";
 import { PLACEHOLDER, type ProofResult } from "../../core/proof";
 import type { DxMenuPart, DxPartContext, DxStateValue } from "../context";
-import type { DocProofPara, DocProofRange } from "../engine/protocol";
+import { DocCommandSkipped } from "../engine/client";
+import type { DocProofPara, DocProofRange, DocSelection } from "../engine/protocol";
 import { mountProof } from "./index";
 import { QUIET_MS, type ProofChecker } from "./proof";
 
@@ -20,7 +21,13 @@ function bench(paras: Para[], state: Partial<DxStateValue> = {}) {
   let part: DxMenuPart | null = null;
   const layers = { stage: document.createElement("div"), marks: document.createElement("div"), ime: document.createElement("textarea") };
   document.body.append(layers.stage, layers.marks, layers.ime);
-  const cmd = vi.fn(async () => ({}));
+  const wrote = vi.fn();
+  const cmd = vi.fn(async (command: string, params: unknown, extra?: { selection?: () => Promise<DocSelection | null> }) => {
+    const selection = await extra?.selection?.();
+    if (selection === null) throw new DocCommandSkipped("spostata");
+    wrote(command, params, selection);
+    return {};
+  });
   const setSelection = vi.fn();
   const proofText = vi.fn(async () => ({
     paras: doc.paras.map((para, i) => ({ path: [i], lang: "it-IT", list: false, skip: [], ...para })),
@@ -65,7 +72,7 @@ function bench(paras: Para[], state: Partial<DxStateValue> = {}) {
   const stop = mountProof(ctx, { check, addWord, onChange: (f) => (changeListeners.add(f), () => changeListeners.delete(f)) }, notify);
 
   return {
-    doc, cmd, setSelection, proofText, proofRects, check, answer, addWord, notify, stop, layers,
+    doc, wrote, setSelection, proofText, proofRects, check, answer, addWord, notify, stop, layers,
     listeners: () => docListeners.size + stateListeners.size + changeListeners.size,
     hasMenu: () => part !== null,
     emit: (opened: boolean) => docListeners.forEach((f) => f(opened)),
@@ -188,8 +195,7 @@ describe("il menu del correttore (T31)", () => {
     const b = await ready([{ text: "Il bancho" }]);
     run(b.menuAt(40, 5), "proof.suggestion.0");
     await settle();
-    expect(b.setSelection).toHaveBeenCalledWith({ anchor: { story: "body", path: [0], off: 3 }, focus: { story: "body", path: [0], off: 9 } });
-    expect(b.cmd).toHaveBeenCalledWith("text.insert", { text: "banco", raw: true });
+    expect(b.wrote).toHaveBeenCalledWith("text.insert", { text: "banco", raw: true }, { anchor: { story: "body", path: [0], off: 3 }, focus: { story: "body", path: [0], off: 9 } });
     expect(document.activeElement).toBe(b.layers.ime);
   });
 
@@ -199,7 +205,7 @@ describe("il menu del correttore (T31)", () => {
     b.edit([{ text: "Un altro testo" }]);
     run(menu, "proof.suggestion.0");
     await settle();
-    expect(b.cmd).not.toHaveBeenCalled();
+    expect(b.wrote).not.toHaveBeenCalled();
     expect(b.setSelection).not.toHaveBeenCalled();
   });
 

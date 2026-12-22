@@ -1,14 +1,20 @@
 //! **Una fila lunga di file creati fuori da Fub si racconta come un job**: un
 //! `Host` vero su un vault in una cartella temporanea, il lotto consegnato a
 //! mano come farebbe il debouncer, e un sink che registra ciò che esce.
+//!
+//! Il silenzio che chiude il job lo decide la prova (`set_quiet`): un'ora
+//! quando il job deve restare aperto, zero quando si deve chiudere. Con quello
+//! vero ogni prova era una gara fra il disco del runner e un secondo e mezzo.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use camino::Utf8PathBuf;
-use fub_abi::{Event, Notice};
+use fub_abi::model::{DocId, DocumentModel};
+use fub_abi::traits::{HostApi, IndexLoss, IndexProvider, IndexQuery, IndexResult, QueryRoute};
+use fub_abi::{Event, Notice, PluginError};
 
-use super::{QUIET, VISIBLE_FROM};
+use super::{SyncProgress, Window, QUIET, VISIBLE_FROM};
 use crate::watcher::{ExternalChange, ExternalSync};
 use crate::{Delivery, EventSink, Host, NoWatcher};
 
@@ -39,9 +45,14 @@ impl Seen {
     /// Aspetta che esca un evento che `matches` accetta: il ponte consegna
     /// su un altro thread.
     fn wait_for(&self, what: &str, matches: impl Fn(&Event) -> bool) {
+        self.wait_for_nth(1, what, matches);
+    }
+
+    /// Come `wait_for`, per l'`nth` evento di quelli.
+    fn wait_for_nth(&self, nth: usize, what: &str, matches: impl Fn(&Event) -> bool) {
         let until = Instant::now() + Duration::from_secs(10);
         while Instant::now() < until {
-            if self.events().iter().any(&matches) {
+            if self.events().iter().filter(|e| matches(e)).count() >= nth {
                 return;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -95,6 +106,23 @@ fn written(root: &Utf8PathBuf, from: usize, count: usize) -> Vec<ExternalChange>
         .collect()
 }
 
+/// Un silenzio che nessuna prova raggiunge.
+const NEVER: Duration = Duration::from_secs(3600);
+
+type Shared = Arc<(Mutex<Window>, std::sync::Condvar)>;
+
+/// Da adesso basta `quiet` di silenzio, anche a un job già aperto.
+fn set_quiet(shared: &Shared, quiet: Duration) {
+    shared.0.lock().unwrap().quiet = quiet;
+    shared.1.notify_all();
+}
+
+/// Se un job è aperto, e se un lotto gira.
+fn state(shared: &Shared) -> (bool, bool) {
+    let window = shared.0.lock().unwrap();
+    (window.job.is_some(), window.idle_since.is_none())
+}
+
 fn started(events: &[Event]) -> Vec<String> {
     events
         .iter()
@@ -120,14 +148,9 @@ fn a_long_queue_is_one_job_whose_total_grows_with_the_batches() {
     let b = bench();
     let ws = b.host.debug_workspace(None).expect("workspace");
     let mut sync = ExternalSync::new(ws);
-    // I file si scrivono tutti prima dei lotti: su un disco lento (il runner
-    // Windows) scrivere i 50 del secondo durava più di `QUIET`, il job del
-    // primo si chiudeva e il secondo, sotto `VISIBLE_FROM`, non ne apriva
-    // un altro. Due lotti di una fila arrivano uno dietro l'altro.
-    let first = written(&b.root, 0, 250);
-    let second = written(&b.root, 250, 50);
-    sync.batch(&first);
-    sync.batch(&second);
+    set_quiet(&sync.progress.shared, NEVER);
+    sync.batch(&written(&b.root, 0, 250));
+    sync.batch(&written(&b.root, 250, 50));
     drop(sync);
     b.seen
         .wait_for("job_done", |e| matches!(e, Event::JobDone { .. }));
@@ -183,30 +206,127 @@ fn a_small_batch_opens_no_job() {
     assert!(progress(&events).is_empty());
 }
 
+/// Un indice che a ogni flush annota se un lotto gira ancora.
+struct FlushIndex {
+    shared: Shared,
+    running: Arc<Mutex<Vec<bool>>>,
+}
+
+impl IndexProvider for FlushIndex {
+    fn routes(&self) -> Vec<QueryRoute> {
+        Vec::new()
+    }
+    fn activate(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        Ok(())
+    }
+    fn on_documents_indexed(&mut self, _: &[DocumentModel]) -> Vec<IndexLoss> {
+        Vec::new()
+    }
+    fn on_documents_removed(&mut self, _: &[DocId]) -> Vec<IndexLoss> {
+        Vec::new()
+    }
+    fn reconcile(&mut self, _: &[DocId]) -> Vec<IndexLoss> {
+        Vec::new()
+    }
+    fn close(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        Ok(())
+    }
+    fn query(&self, _: IndexQuery) -> Result<IndexResult, PluginError> {
+        Err(PluginError::Internal("nessuna domanda".into()))
+    }
+    fn flush(&mut self, _: &mut dyn HostApi) -> Result<(), PluginError> {
+        self.running.lock().unwrap().push(state(&self.shared).1);
+        Ok(())
+    }
+}
+
+/// Un lotto non è silenzio dal primo all'ultimo passo, per lento che sia: né
+/// mentre si prepara, prima di sapere quanti cambiamenti porta, né mentre
+/// scrive gli indici. Prima il job si chiudeva lì in mezzo: la barra ripartiva
+/// a metà fila, o spariva se il lotto dopo era piccolo.
+#[test]
+fn a_slow_batch_is_not_quiet() {
+    let b = bench();
+    let ws = b.host.debug_workspace(None).expect("workspace");
+    let mut sync = ExternalSync::new(ws.clone());
+    let shared = Arc::clone(&sync.progress.shared);
+    let running = Arc::new(Mutex::new(Vec::new()));
+    {
+        let mut ws = ws.write().expect("write");
+        ws.register_core_feature("fub.prova-flush", "fub.prova-flush")
+            .expect("feature");
+        ws.register_index_provider(
+            "fub.prova-flush",
+            Box::new(FlushIndex {
+                shared: Arc::clone(&shared),
+                running: Arc::clone(&running),
+            }),
+        )
+        .expect("index");
+    }
+    set_quiet(&shared, NEVER);
+    sync.batch(&written(&b.root, 0, 250));
+    assert_eq!(state(&shared), (true, false), "the queue may go on");
+
+    // Il secondo lotto si ferma nella preparazione: il workspace è occupato.
+    let second = written(&b.root, 250, 50);
+    let busy = ws.write().expect("write");
+    let batch = std::thread::spawn(move || {
+        sync.batch(&second);
+        sync
+    });
+    let (window, _) = shared
+        .1
+        .wait_timeout_while(shared.0.lock().unwrap(), Duration::from_secs(10), |w| {
+            w.idle_since.is_some()
+        })
+        .unwrap();
+    assert!(
+        window.idle_since.is_none(),
+        "a batch still preparing is already running"
+    );
+    drop(window);
+    // Da qui qualunque silenzio chiuderebbe il job.
+    set_quiet(&shared, Duration::ZERO);
+    drop(busy);
+    let sync = batch.join().expect("the batch ends");
+    b.seen
+        .wait_for("job_done", |e| matches!(e, Event::JobDone { .. }));
+    drop(sync);
+
+    let events = b.seen.events();
+    assert_eq!(started(&events).len(), 1, "one queue, one job");
+    assert_eq!(progress(&events).last(), Some(&(300, Some(300))));
+    let running = running.lock().unwrap();
+    assert!(
+        running.len() >= 2 && running.iter().all(|r| *r),
+        "the indexes are written while the batch runs: {running:?}"
+    );
+}
+
 #[test]
 fn quiet_closes_the_job_without_closing_the_vault() {
     let b = bench();
     let ws = b.host.debug_workspace(None).expect("workspace");
+    let fresh = SyncProgress::new(ws.clone());
+    assert_eq!(fresh.shared.0.lock().unwrap().quiet, QUIET);
     let mut sync = ExternalSync::new(ws);
-    let paths = written(&b.root, 0, VISIBLE_FROM);
-    // Il silenzio comincia alla fine del lotto, dentro `batch`: da fuori se ne
-    // conosce solo un limite, l'inizio del lotto. Misurare dal ritorno di
-    // `batch` fallisce quando il resto del lotto (il drain degli eventi) è
-    // lento, come sui runner Windows.
-    let batch_from = Instant::now();
-    sync.batch(&paths);
-    b.seen
-        .wait_for("job_done", |e| matches!(e, Event::JobDone { .. }));
-    assert!(
-        batch_from.elapsed() >= QUIET,
+    let shared = Arc::clone(&sync.progress.shared);
+    let done = |e: &Event| matches!(e, Event::JobDone { .. });
+    set_quiet(&shared, NEVER);
+    sync.batch(&written(&b.root, 0, VISIBLE_FROM));
+    assert_eq!(
+        state(&shared),
+        (true, false),
         "the job waits for the quiet, in case another batch of the queue comes"
     );
-    // Un lotto dopo il silenzio è una fila nuova: un job nuovo.
+    set_quiet(&shared, Duration::ZERO);
+    b.seen.wait_for("job_done", done);
+    // Un lotto dopo il silenzio è una fila nuova: un job nuovo, che il suo
+    // silenzio chiude da sé, con la sorveglianza ancora viva.
+    set_quiet(&shared, Duration::from_millis(50));
     sync.batch(&written(&b.root, VISIBLE_FROM, VISIBLE_FROM));
-    drop(sync);
-    let until = Instant::now() + Duration::from_secs(10);
-    while started(&b.seen.events()).len() < 2 && Instant::now() < until {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    b.seen.wait_for_nth(2, "the second job_done", done);
     assert_eq!(started(&b.seen.events()).len(), 2);
+    drop(sync);
 }

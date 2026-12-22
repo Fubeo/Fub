@@ -18,6 +18,7 @@
 
 import type { Key } from "../../../i18n/strings";
 import { keyName, keyboardPlatform, modifierName, parseChords, type KeyboardPlatform } from "../../../ui/commands";
+import { DIGIT_CODES, isSign } from "../../../ui/key-place";
 import { CANVAS_COLOR_CHOICES, colorCommandLabel, type CanvasColorChoice } from "../colors";
 import { TEXT_ALIGNS, TEXT_SIZES } from "../text-style";
 import type { CanvasIntentOp } from "../wasm/core";
@@ -361,7 +362,7 @@ const KEY_CODES: Readonly<Record<string, string>> = {
   "[": "BracketLeft",
   "]": "BracketRight",
   "/": "Slash",
-  ...Object.fromEntries([..."0123456789"].map((digit) => [digit, `Digit${digit}`])),
+  ...DIGIT_CODES,
 };
 
 /// I tasti premuti, come li dice un evento della tastiera.
@@ -384,8 +385,7 @@ export function matchesCanvasKey(press: CanvasKeyPress, binding: string, byPlace
   if (want === null) return false;
   if ((press.ctrlKey || press.metaKey) !== want.mod || press.altKey !== want.alt) return false;
   const pressed = press.key.toLowerCase();
-  const symbol = want.key.length === 1 && !/[a-z0-9]/.test(want.key);
-  if (pressed === want.key && (symbol || press.shiftKey === want.shift)) return true;
+  if (pressed === want.key && (isSign(want.key) || press.shiftKey === want.shift)) return true;
   if (!byPlace) return false;
   const code = KEY_CODES[want.key];
   return code !== undefined && press.code === code && press.shiftKey === want.shift;

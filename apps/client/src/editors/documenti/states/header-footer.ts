@@ -4,6 +4,7 @@
 // che la porta in un'intestazione apre lo stesso modo.
 import { openLifetime } from "../../../ui/lifetime";
 import { POINTER_PRIORITY, type Disposer, type DxPartContext } from "../context";
+import { skipped } from "../engine/client";
 import type { DocPageSize, DocStory } from "../engine/protocol";
 import { bandBox, boxStyle, countClick, headerZoneAt, pointAt, visiblePages, type Click, type PagePoint } from "../geometry";
 import { docStateText } from "./strings";
@@ -30,6 +31,8 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
   /** Si sta tornando al testo: la selezione di prima non riapre l'intestazione. */
   let leaving = false;
   let layerOff: Disposer | null = null;
+  /** Dove ha portato l'ultimo doppio clic, e se ci si è arrivati: i clic dopo sono dell'intestazione anche mentre si apre. */
+  let entered: { readonly page: number; readonly zone: Zone; readonly opened: Promise<boolean>; opening: boolean } | null = null;
 
   const editable = (): boolean => {
     const s = ctx.state.get();
@@ -101,15 +104,34 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
     });
   };
 
-  /** Porta a scrivere nell'intestazione o nel piè di pagina sotto il punto, e prende la parola o il posto. */
-  const enter = async (at: PagePoint, zone: Zone, word: boolean): Promise<void> => {
+  const done = (command: Promise<unknown>): Promise<boolean> =>
+    command.then(() => true, (error: unknown) => {
+      if (!skipped(error)) warn(error);
+      return false;
+    });
+  /** Il cursore nell'intestazione sotto il punto, e con `unit` la parola o il paragrafo; solo se `opened`. */
+  const place = (at: PagePoint, opened: Promise<boolean>, unit?: "select.word" | "select.paragraph"): void => {
     const extra = { page: at.page };
-    await ctx.doc.cmd(zone === "hdr" ? "insert.editHeader" : "insert.editFooter", { page: at.page }, extra);
-    ctx.state.set({ hf: true });
-    const pos = await ctx.doc.hit(at.page, at.x, at.y, true);
-    if (!pos) return;
-    await ctx.doc.cmd("caret.set", { pos }, extra);
-    if (word) await ctx.doc.cmd("select.word", undefined, extra);
+    const placed = done(ctx.doc.cmd("caret.set", undefined, {
+      ...extra,
+      onlyIf: opened,
+      async decide() {
+        const pos = await ctx.doc.hit(at.page, at.x, at.y, true);
+        return pos && { pos };
+      },
+    }));
+    if (unit) void done(ctx.doc.cmd(unit, undefined, { ...extra, onlyIf: placed }));
+  };
+  /** Porta a scrivere nell'intestazione o nel piè di pagina sotto il punto, e prende la parola o il posto. */
+  const enter = (at: PagePoint, zone: Zone, word: boolean): void => {
+    // Tutti in fila subito: ciò che si scrive dopo il doppio clic va nell'intestazione, al posto preso.
+    const opened = done(
+      ctx.doc.cmd(zone === "hdr" ? "insert.editHeader" : "insert.editFooter", { page: at.page }, { page: at.page }).then(() => ctx.state.set({ hf: true })),
+    );
+    const now = { page: at.page, zone, opened, opening: true };
+    entered = now;
+    void opened.then(() => (now.opening = false));
+    place(at, opened, word ? "select.word" : undefined);
   };
   const leave = (): void => {
     if (leaving || !inBand()) return;
@@ -136,6 +158,14 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
     const at = point(e);
     const zone = headerZoneAt(ctx.pane.view(), at);
     const size = pages()[at.page];
+    // Un altro clic dove ha portato il doppio: il terzo prende il paragrafo, uno da solo mette il cursore.
+    // Finché l'intestazione si apre, il testo cercherebbe il punto nel corpo.
+    if (entered && e.button === 0 && zone === entered.zone && at.page === entered.page && (click.n > 2 || (entered.opening && !e.shiftKey))) {
+      ctx.layers.ime.focus({ preventScroll: true });
+      place(at, entered.opened, click.n > 2 ? "select.paragraph" : click.n === 2 ? "select.word" : undefined);
+      return true;
+    }
+    if (click.n < 2) entered = null;
     if (s.hf) {
       if (!zone || !size) {
         // Un clic fuori torna al testo, e il testo mette il cursore dove si è cliccato.
@@ -145,12 +175,12 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
       // L'altra parte di una pagina che non ce l'ha ancora: un clic la comincia.
       if (e.button !== 0 || bandOf(size, zone).story !== null) return false;
       ctx.layers.ime.focus({ preventScroll: true });
-      void enter(at, zone, false).catch(warn);
+      enter(at, zone, false);
       return true;
     }
     if (e.button !== 0 || e.shiftKey || click.n !== 2 || !zone) return false;
     ctx.layers.ime.focus({ preventScroll: true });
-    void enter(at, zone, true).catch(warn);
+    enter(at, zone, true);
     return true;
   };
 

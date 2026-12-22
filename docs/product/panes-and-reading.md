@@ -39,6 +39,12 @@ collegato), nell'intestazione del riquadro compare il pulsante **catena**
   un clic sulla catena li separa per la sessione corrente finché restano almeno
   due riquadri su quel file.
 
+La catena c'è in ogni riquadro che mostra il file, e se ne va quando il file
+resta in uno solo e il riquadro non è collegato. In un riquadro largo al
+massimo 240 px coprirebbe il nome: diventa la voce **Fai scorrere insieme i
+riquadri di questo file** in cima al menu «…», con la spunta quando scorrono
+insieme, e «…» prende il segno del comando acceso.
+
 ## L'avviso di ripresa
 
 Quando **Dillo quando riprende** (`files.resume-note`) è acceso e la ripresa
