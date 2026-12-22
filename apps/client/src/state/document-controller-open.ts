@@ -5,7 +5,7 @@ import { pdfIdWithoutFragment, pdfPageFromFragment } from "../editors/media/pdf-
 import { mediaKindOfId } from "../editors/media/media-types";
 import { Queue } from "../ui/race";
 import { resolvedReference } from "../host/query";
-import { on, setOpeningDoc, state } from "./store";
+import { on, setOpeningDoc, state, vaultVisit } from "./store";
 import { documentSessions, flushPendingSave } from "./document-session";
 import {
   openIn,
@@ -80,6 +80,10 @@ export interface OpenOptions {
   /// un'altra apertura, la decisione è vecchia: questa non parte, e non tocca
   /// schede, riquadro, contesto né fuoco.
   readonly unlessOpenedSince?: number;
+  /// La permanenza nel vault (`vaultVisit`) in cui l'apertura è stata chiesta:
+  /// se intanto la finestra ne è uscita, l'id sarebbe quello di un omonimo e
+  /// non si apre niente.
+  readonly visit?: number | null;
 }
 
 /// Quante aperture sono state chieste finora, in tutto.
@@ -181,6 +185,7 @@ export async function openDocument(id: string, options: OpenOptions = {}): Promi
       // lasciando: costa zero quando sono puliti, ed è la regola già scritta per le
       // azioni di view.
       await savedBehind();
+      if (options.visit !== undefined && (options.visit === null || options.visit !== vaultVisit())) return;
       const pane = layout.focus;
       // Il gesto va soltanto alla scheda che questa apertura fa nascere: un
       // documento che è già una scheda del riquadro prende il fuoco, e basta.

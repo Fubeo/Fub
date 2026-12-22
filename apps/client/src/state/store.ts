@@ -390,6 +390,32 @@ export function openVaultRoot(): string | undefined {
   return state.vaultRoot || undefined;
 }
 
+/// La permanenza in un vault, e se la finestra lo sta lasciando.
+let visit = 1;
+let leaving = false;
+
+/// Quale permanenza in un vault è questa: un numero che cambia a ogni uscita,
+/// `null` mentre la finestra è fra un vault e l'altro.
+///
+/// La radice da sola non basta: durante un cambio nomina ancora il vault di
+/// prima quando le sue sessioni sono già chiuse, e dopo una riapertura è la
+/// stessa. Chi riprende dopo un'attesa confronta questo.
+export function vaultVisit(): number | null {
+  return leaving ? null : visit;
+}
+
+/// La finestra lascia il vault: le sue sessioni si chiudono, o l'host lo chiude.
+export function leaveVaultVisit(): void {
+  if (!leaving) visit++;
+  leaving = true;
+}
+
+/// La finestra è nel vault `root`: da qui `openVaultRoot` nomina lui.
+export function enterVaultVisit(root: string): void {
+  state.vaultRoot = root;
+  leaving = false;
+}
+
 /// Il vault come **ultimo argomento** di una chiamata, o niente se non c'è: una
 /// chiamata senza vault resta identica a com'era, e chi l'ascolta non vede un
 /// `undefined` in coda. Si usa spalmandolo: `api.leggi(id, ...vaultArg(vault))`.
