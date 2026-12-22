@@ -138,7 +138,7 @@ export interface GridEngineOptions {
   readonly formatId?: string | null;
   readonly revision?: string;
   /// Il documento, per aprire la versione 2 sui suoi byte.
-  readonly documentId?: string;
+  readonly documentId?: string | (() => string);
   /// La revisione dei byte da cui il giornale discende adesso: cambia a ogni
   /// salvataggio. Senza, si usa `revision`.
   readonly base?: () => string | null;

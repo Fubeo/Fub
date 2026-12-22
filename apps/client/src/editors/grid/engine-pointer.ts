@@ -29,10 +29,18 @@ export const pointerMethods = {
     // dietro una formula in prova aspetta il suo turno. Il dito può soltanto
     // scorrere: conta quando sceglie (`_endTouch`), o se prende un oggetto.
     const onObject = event.target instanceof Element && event.target.closest(".grid-object") !== null;
-    if (event.pointerType !== "touch") {
+    const touch = event.pointerType === "touch";
+    if (!touch) {
       if (this._holdPress(event)) return;
     } else if (this._waitsFormula()) {
       if (!onObject || !this._holdPress(event)) this._holdTouch(event);
+      return;
+    }
+    // La formula aperta si prova prima di scegliere altro: la pressione, coi
+    // suoi movimenti, aspetta dietro di lei.
+    if (this._pressTries(event)) {
+      if (!touch || onObject) this._holdPress(event);
+      else this._holdTouch(event);
       return;
     }
     if (this._pressTaken(event)) return;
@@ -149,6 +157,16 @@ export const pointerMethods = {
     // la coda il fuoco è già del foglio.
     if (editing.owner === "cell" || this._leaping?.inside) this._finishEditing(true, "input", false);
     return false;
+  },
+
+  /// Vero se la pressione chiude una cella aperta con una formula da provare, e
+  /// la prova è partita. Un riferimento da puntare non la chiude.
+  _pressTries(this: GridEngine, event: PointerEvent): boolean {
+    const editing = this._editing;
+    if (!editing || (editing.owner !== "cell" && !this._leaping?.inside)) return false;
+    if (!this._needsTrial(editing) || this._pointedCell(event)) return false;
+    this._confirmChecked(editing, () => this._finishEditing(true, "input", false));
+    return true;
   },
 
   /// Un dito giù dietro una formula in prova: può ancora scorrere, e ciò che
@@ -676,10 +694,19 @@ export const pointerMethods = {
       return false;
     }
     const filter = this._filterButtonAt(event);
+    // Cambia il foglio col pennello acceso, o trascinando un oggetto; i bordi
+    // e il quadratino non si prendono con una cella aperta.
+    const object = event.target instanceof Element && event.target.closest(".grid-object") !== null;
+    const moves = (): boolean => this._paint === null && !(object && press.move);
     const press: HeldPress = { pointer: event.pointerId, down: this._pinned(event, this._under(event)), move: null, up: null, commit: false };
     const run = (): void => {
-      if (this._leaping?.press === press) this._leaping.press = null;
       const down = press.down();
+      const leap = this._leaping;
+      if (leap && this._pressTries(down)) {
+        leap.next.unshift({ run, moves });
+        return;
+      }
+      if (leap?.press === press) leap.press = null;
       if (filter === null) this._pointerDown(down);
       else if (!this._pressTaken(down)) {
         this._touchLast = false;
@@ -689,10 +716,7 @@ export const pointerMethods = {
       if (press.move) this._pointerMove(press.move());
       if (press.up) this._pointerUp(press.up(), press.commit);
     };
-    // Cambia il foglio col pennello acceso, o trascinando un oggetto; i bordi
-    // e il quadratino non si prendono con una cella aperta.
-    const object = event.target instanceof Element && event.target.closest(".grid-object") !== null;
-    this._afterLeap(run, { moves: () => this._paint === null && !(object && press.move) });
+    this._afterLeap(run, { moves });
     if (this._leaping) this._leaping.press = press;
     event.preventDefault();
     this._capturePointer(event.pointerId);

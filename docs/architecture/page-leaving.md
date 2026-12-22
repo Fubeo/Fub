@@ -4,6 +4,7 @@
 > si ricarica, si cambia vault o il sistema ferma Fub?
 > **Fonti autorevoli:** `apps/client/src/state/close-guard.ts`,
 > `apps/client/src/state/hold-surfaces.ts`,
+> `apps/client/src/state/document-session-surfaces.ts`,
 > `apps/client/src/state/open-fields.ts`,
 > `apps/client/src/state/vault-session.ts`, `crates/fub-app/src/segnali.rs`.
 
@@ -113,6 +114,58 @@ pausa) e il disegno SVG (il testo battuto, un tracciato aperto dal secondo clic)
 usano la stessa porta degli altri editor; l'SVG non ha `pendingText`, perché il
 testo è nel motore. `recordHeld`, al contrario di `settled`, dice se qualcosa è
 rimasto fuori.
+
+## La superficie che se ne va mentre Fub resta aperto
+
+Una superficie può sparire prima di aver finito: si chiude la scheda o il
+riquadro, un'altra linguetta passa davanti, la scheda di una lavagna si chiude,
+il file cambia nome o sparisce. Chi la porta via la stacca con `wait`
+(`DetachSurface`, `state/document-session-surfaces.ts`): se tiene del testo o ha
+una scrittura in viaggio riceve una promessa, e la smonta quando si compie. Fino
+ad allora la sessione la conta e le manda il testo degli altri. Il conto è per
+superficie, non per identità: la staccata e quella montata al suo posto hanno la
+stessa. Chi non sa aspettare stacca senza `wait` (un PDF, la sessione di un
+disegno col motore), e da lì non conta più.
+
+| Che cosa succede | Che cosa fa Fub |
+| --- | --- |
+| Si chiude la scheda o il riquadro | la linguetta sparisce subito, il foglio finisce di scrivere e poi si smonta |
+| La formula non si legge, o l'host tace | la linguetta torna con la cella aperta, e si chiede se tenerla o scartarla |
+| La formula non si legge e il foglio non può tornare davanti: si chiude il suo riquadro, lo stesso documento è aperto altrove, il nome nuovo ha un'altra estensione, il componente si spegne mentre è da parte | il foglio si smonta e l'avviso ridice il testo (`forsaken`, `state/document-controller-surfaces.ts`). Un foglio non passa mai a un altro riquadro: parla col nome del suo, che uno nuovo può riprendere |
+| L'host rifiuta una scrittura mentre il foglio non è davanti | l'avviso ridice il testo appena arriva il rifiuto, anche se la linguetta è ancora aperta |
+| Il foglio è da parte (un'altra linguetta davanti) | non si smonta finché ha da scrivere, anche oltre il limite delle superfici da parte. Chiudendo Fub una formula rifiutata torna davanti, e l'avviso la nomina |
+| Si chiude la scheda di una lavagna | la scheda è libera subito. Una formula rifiutata non ha più una cella dove tornare: l'avviso ridice il suo testo |
+| Il file cambia nome | la superficie segue il nome nuovo, col suo cursore e il suo annulla; si rimonta solo se cambia l'estensione. Una modifica che arriva ancora col nome di prima trova la sua sessione |
+| L'eliminazione fallisce | ciò che era in viaggio entra lo stesso |
+| Il file sparisce da fuori | si aspettano fino a 2 secondi prima della bozza e dell'avviso, che dice se l'ultima modifica non c'è |
+
+Un testo che non entra o è davanti a chi scrive (nella sua cella, o nella
+striscia del foglio) o lo ridice un avviso, col testo, una volta. Lo decide un
+posto solo, `Leaving` (`state/document-session-held.ts`), per i riquadri e per le
+schede della lavagna: ascolta i rifiuti della superficie (`watchRefused`) da
+quando se ne va a quando torna davanti, e non guarda se la sua linguetta c'è
+ancora. Chi mette via il foglio spesso lo fa registrare prima, quindi il motore
+passa anche i rifiuti degli ultimi secondi (`UNREAD_MS`): la striscia è sparita col
+foglio, e nessuno l'ha letta. Una superficie che non sa avvisare (un disegno) dà
+soltanto la ragione: la sessione la fa registrare con `commitBuffer`, che tiene il
+rifiuto per `Leaving` anche quando è arrivato a chi salvava. Che cosa sarà di una superficie da parte lo dice uno stato
+solo (`ParkedFate`): resta, finisce e si smonta, o finisce e non torna.
+
+Il nome del file mostrato sta soltanto nella scheda del riquadro (`shown`), e le
+rinomine lo cambiano subito, anche due di fila prima di un ridisegno. Se la
+superficie non regge il nome nuovo, `remount` la fa rimontare.
+
+Un documento nuovo non aspetta un foglio che tace: dopo mezzo secondo si apre, e
+il foglio finisce da parte (`SAVE_BEHIND_MS`).
+
+## La bozza di un documento Word
+
+Il documento sta nel motore, in un worker, e la sessione ne prende una bozza ogni
+secondo (o quattro volte il tempo di una serializzazione, se è più lungo). Se il
+worker cade si riapre dall'ultima bozza, e l'avviso lo dice: ciò che si è battuto
+dopo quella bozza non c'è più. La bozza vale per la revisione del file su cui è
+nata, quindi un salvataggio riuscito mentre si scrive ancora la fa rifare sulla
+revisione nuova (`state/document-session-package.ts`).
 
 ## I campi aperti
 

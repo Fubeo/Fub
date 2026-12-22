@@ -67,6 +67,7 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Segnalazioni aperte
 
+- [#943](https://github.com/Fubeo/Fub/issues/943) Disegno: il Pathfinder sbaglia l'area se una forma tocca in un punto un'altra dentro la stessa figura
 - [#626](https://github.com/Fubeo/Fub/issues/626) Editor Markdown: velocità, moto e rifiniture
 - [#614](https://github.com/Fubeo/Fub/issues/614) Banco: la lavagna incorporata del telefono a volte viene fotografata vuota
 - [#600](https://github.com/Fubeo/Fub/issues/600) Banco a11y: conflitto-lettura perde il fuoco nel giro del Tab
@@ -96,7 +97,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
 - media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
-- grave · Foglio che se ne va mentre Fub resta aperto: chiudendo la scheda o il riquadro con una modifica in viaggio o una formula in controllo, la si perde; lo stesso chiudendo Fub con quel foglio in una scheda nascosta, o passando a Visualizzazione subito dopo il grassetto (`detachSurface` non aspetta e nessuno tiene contata la superficie staccata). Lo stesso buco c'è, letto, per il testo e il tracciato aperti in un disegno, per la scheda di una lavagna e per il file rinominato in quel momento
+- lieve · Foglio: Annulla dalla barra con una cella aperta, l'apertura di un'altra cella e la sola lettura decisa dalla shell chiudono la cella senza provare la sua formula; alcune superfici del disegno si staccano senza aspettare (letto nel codice, non provato)
 - bassa · Foglio: col pennello di formato acceso e il suo pulsante piegato in «Altri comandi» lo dice solo il puntatore; anche la foto `foglio-pennello` non lo mostra (visto il 20 dicembre)
 
 ## Più avanti

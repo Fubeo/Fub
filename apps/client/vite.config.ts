@@ -693,6 +693,12 @@ export default defineConfig({
           // il chunk condiviso sotto il budget. Chiuse verso il basso: leggono
           // solo le parole dell'interfaccia (`strings`).
           if (/\/src\/ui\/transfer-notes(\.ts|\.generated\.json)$/.test(id)) return "transfer-notes";
+          // La palette dei comandi, con le sue forme, i suoi campi e la lista che
+          // si scorre coi tasti. Cambia con la palette, non con le superfici dei
+          // documenti: nel chunk che condivideva con loro (`intents`) lo portava
+          // oltre la soglia. Chiusa verso il basso: di quel chunk importa solo
+          // sé stessa.
+          if (/\/src\/(ui\/(palette|palette-shapes|palette-plan|path-fields|primary-views|list-step)|state\/slash)\.ts$/.test(id)) return "palette";
           // Il centro attività (`panels/activity.ts`): i lavori in corso, lo
           // storico e gli artefatti. Cambia coi lavori e i trasferimenti, non
           // con la shell, e da solo tiene il chunk condiviso (`search`) sotto

@@ -334,6 +334,34 @@ describe("la sessione del pacchetto", () => {
     expect(fileText(r)).toBe("in bozza");
   });
 
+  it("la bozza di ciò che si scrive durante un salvataggio passa alla revisione nuova: un guasto la riprende", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const slow = deferred();
+    r.port.writePackage.mockRejectedValue(new Error("disco pieno"));
+    r.port.writePackage.mockImplementationOnce(async (header, bytes) => {
+      await slow.promise;
+      return fakeDocumentPackageApi(r.state).writePackage(header, bytes);
+    });
+    lease.engine.text = "uno";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(400);
+    lease.engine.text = "uno due";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("uno due");
+    // Il primo salvataggio arriva, il secondo no.
+    slow.resolve();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fileText(r)).toBe("uno");
+
+    lease.engine.text = "";
+    lease.engine.crashed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lease.engine.text).toBe("uno due");
+  });
+
   it("un guasto durante la serializzazione non è un salvataggio fallito", async () => {
     const r = rig();
     const lease = r.sessions.acquire(DOC);

@@ -459,6 +459,10 @@ export const cardEditors: CardEditorHub = lazyCardEditorHub(async () => {
     // Una scheda chiusa sopra un salvataggio fallito: la domanda di un
     // riquadro, e «Tieni» riapre la nota nel riquadro col fuoco (T102).
     unsaved: (path) => keepOrDiscardUnsaved(path, layout.focus),
+    refused: (path, text, reason) => notify(
+      text === null ? t("document.held", { doc: pageName(path), reason }) : t("canvas.card.refused_text", { name: pageName(path), text }),
+      "guasto",
+    ),
   });
 }, {
   sessions: () => documentSessions,

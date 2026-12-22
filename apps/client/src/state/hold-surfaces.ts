@@ -5,7 +5,7 @@
 // Lo usano le strade che portano via la pagina: la chiusura della finestra e
 // quella del vault.
 import { t } from "../i18n/strings";
-import { freezeDocumentSurfaces } from "./document-controller";
+import { freezeDocumentSurfaces, showHeldDocuments } from "./document-controller";
 import { documentSessions } from "./document-session";
 import { Closing, HELD_WAIT_MS, type HeldRefusal } from "./document-session-held";
 import { commitFields, fieldsHold } from "./open-fields";
@@ -92,7 +92,12 @@ export async function recordEverything(closing: Closing): Promise<readonly HeldR
 /// sincrono del controllo. Un tasto arriva solo fra un compito e l'altro.
 export async function holdDocumentSurfaces(closing: Closing): Promise<readonly HeldRefusal[]> {
   const refused = await recordEverything(closing);
-  if (refused.length > 0) return refused;
+  if (refused.length > 0) {
+    // Un foglio da parte che tiene la formula rifiutata torna davanti: lì la si
+    // corregge o la si lascia.
+    await showHeldDocuments(refused.map(({ doc }) => doc)).catch((error: unknown) => console.error(error));
+    return refused;
+  }
   try {
     freezeDocumentSurfaces(true);
   } catch (error) {
