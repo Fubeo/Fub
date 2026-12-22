@@ -8,7 +8,7 @@ export const LEGATO: PartAnatomy = {
     {
       name: "chain-button",
       states: REST,
-      hooks: ["lk-btn"],
+      hooks: ["lk-btn", "pane-head", "titlebar-btn"],
     },
     {
       name: "resume-pill",

@@ -23,7 +23,7 @@
 // torni una domanda `@container pane` o `@container sheet`.
 
 /// Le soglie «al massimo», nell'unità con cui le scrive la pelle.
-export const STEPS_BELOW = ["350px", "420px", "430px", "480px", "540px", "560px", "620px", "700px", "900px", "940px", "40rem"] as const;
+export const STEPS_BELOW = ["240px", "350px", "420px", "430px", "480px", "540px", "560px", "620px", "700px", "900px", "940px", "40rem"] as const;
 /// Le soglie «almeno».
 export const STEPS_ABOVE = ["941px", "1181px"] as const;
 
@@ -41,6 +41,12 @@ export function widthSteps(width: number, remPx: number): { below: string; above
     below: STEPS_BELOW.filter((step) => width <= pixels(step, remPx)).join(" "),
     above: STEPS_ABOVE.filter((step) => width >= pixels(step, remPx)).join(" "),
   };
+}
+
+/// Se `element` (un riquadro o un foglio seguito) è largo al massimo `step`:
+/// per chi, sotto una soglia, sposta un comando e non solo il suo aspetto.
+export function isBelow(element: HTMLElement, step: (typeof STEPS_BELOW)[number]): boolean {
+  return (element.dataset.sotto ?? "").split(" ").includes(step);
 }
 
 let observer: ResizeObserver | null = null;

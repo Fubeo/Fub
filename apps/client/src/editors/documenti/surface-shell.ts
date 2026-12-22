@@ -8,12 +8,12 @@ import type { DxFile, PaneState } from "./context";
 import type { DocEngine } from "./engine/shared";
 import { isCollapsed } from "./input/selection";
 import { docStateText } from "./states/strings";
+import { readonlyText } from "./states/readonly";
 
 /** Perché il file non si scrive, con le parole delle fasce (`states/bands.ts`); `null` se si scrive. */
 export function readOnlyWhy(meta: PackageMeta | null, name: string): string | null {
   if (!meta || meta.readonly === null) return null;
-  if (meta.readonly === "import") return docStateText("readonlyImport", { name, format: `.${meta.format}` });
-  return docStateText(meta.readonly === "protected" ? "readonlyProtected" : "readonlyLossy", { name });
+  return docStateText(readonlyText(meta), { name, format: `.${meta.format}` });
 }
 
 /** Il documento tenuto dalla superficie: una scheda chiede qui ciò che altrove chiede alla sessione di testo. */

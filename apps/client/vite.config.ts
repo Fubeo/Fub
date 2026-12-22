@@ -724,7 +724,10 @@ export default defineConfig({
           // (`dom`, gli id della shell, il caricatore del catalogo): lasciate
           // in `search`, che importa le Impostazioni, il ciclo fra i due chunk
           // le faceva leggere prima che esistessero e l'app non partiva.
-          if (/\/src\/(panels\/(theme-folder|component-profiles)|ui\/(marcuzzo|permissions|fuzzy|dom|shell-ids\.generated)|rules\/canvas-settings|platform\/confirm|host\/dialog|dev\/catalogo\/carica)\.ts$/.test(id)) return "shell-shared";
+          // E i conflitti fra scorciatoie (`key-conflicts`), che leggono
+          // l'avviso all'apertura del vault e la scheda «Scorciatoie»: in
+          // `search` rifacevano lo stesso ciclo.
+          if (/\/src\/(panels\/(theme-folder|component-profiles)|ui\/(key-conflicts|marcuzzo|permissions|fuzzy|dom|shell-ids\.generated)|rules\/canvas-settings|platform\/confirm|host\/dialog|dev\/catalogo\/carica)\.ts$/.test(id)) return "shell-shared";
           // Il correttore ortografico visto dalla finestra (`proof-host`, con le
           // sue porte): lo monta l'avvio degli editor e la pagina dei
           // componenti, che dice se manca il dizionario. Lasciato in `search`,

@@ -266,12 +266,12 @@ export function decidiTasto(
   // Prima il carattere, poi la posizione: un tasto che scrive il segno di un comando lo fa
   // partire anche se per posizione sarebbe un altro.
   for (const [comando, tasto] of regola.tasti) {
-    if (matchesBinding(evento, tasto, piattaforma)) return { tipo: "esegue", comando };
+    if (matchesBinding(evento, tasto, piattaforma, false)) return { tipo: "esegue", comando };
   }
   const fisico = segnoFisico(evento);
   if (fisico === null) return { tipo: "passa" };
   for (const [comando, tasto] of regola.tasti) {
-    if (matchesBinding(fisico, tasto, piattaforma)) return { tipo: "esegue", comando };
+    if (matchesBinding(fisico, tasto, piattaforma, false)) return { tipo: "esegue", comando };
   }
   return { tipo: "passa" };
 }

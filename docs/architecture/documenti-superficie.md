@@ -29,7 +29,9 @@ montano (`paneOnly`).
   successo e «Riprova», che riapre la stessa sessione per tutti i riquadri.
   Sopra la pagina sta al più una fascia: la sola lettura col suo motivo (un
   `.odt` o `.rtf` offre la copia `.docx` accanto all'originale, che non
-  sovrascrive mai un altro file) o le parti che Fub conserva senza mostrarle,
+  sovrascrive mai un altro file; un documento protetto dice per prima cosa che
+  lo ha protetto chi l'ha scritto, e solo se è vero anche che Fub non saprebbe
+  riscriverlo, con «Quali?») o le parti che Fub conserva senza mostrarle,
   elencate da «Quali?»; questa, chiusa, resta chiusa finché l'app è aperta e
   le parti sono le stesse. L'host elenca parti non mostrate solo nei
   documenti in sola lettura, quindi la seconda fascia si vede solo nel banco.

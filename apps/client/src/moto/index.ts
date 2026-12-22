@@ -46,8 +46,8 @@ export type { Motion, MotionSpec, MotionState, Pose } from "./animate";
 export { flip } from "./flip";
 export type { FlipOptions } from "./flip";
 
-export { enter, exitGhost, prepareExit } from "./presence";
-export type { ExitSpec, Ghost, PrepareOptions } from "./presence";
+export { enter, exitGhost, prepareExit, stillCopy } from "./presence";
+export type { ExitSpec, Ghost, PrepareOptions, StillCopy } from "./presence";
 
 export { stagger } from "./stagger";
 export type { StaggerOptions } from "./stagger";

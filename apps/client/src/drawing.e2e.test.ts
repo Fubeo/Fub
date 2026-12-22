@@ -13,6 +13,7 @@ import type { DrawingFake, FakeHost } from "./host/fake";
 import { checkAccessibility, formatIssues } from "./ui/a11y-check";
 import { mountedTextEditors } from "./editors/text/test-support";
 import { DEFAULT_CURVE } from "./ink/input/pressure";
+import { clearPage } from "./test-page";
 import { FIRST_IMPORT_MS, waiter } from "./test-wait";
 import { NOTE_TYPE_READS } from "./state/note-type-commands";
 
@@ -272,13 +273,13 @@ function press(key: string, init: KeyboardEventInit = {}): void {
 afterAll(() => {
   activeStop?.();
   activeStop = null;
-  document.body.innerHTML = "";
+  clearPage();
 });
 
 beforeEach(() => {
   activeStop?.();
   activeStop = null;
-  document.body.innerHTML = "";
+  clearPage();
   localStorage.clear();
 });
 

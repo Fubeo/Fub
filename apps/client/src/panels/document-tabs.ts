@@ -2,7 +2,7 @@
 // il loro disegno, il fuoco da tastiera, il menu contestuale e l'overflow.
 
 import { promptText } from "../ui/dialogs";
-import { openLifetime } from "../ui/lifetime";
+import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { pageIcon } from "../state/page-icons";
 import { readPageMark } from "../ui/page-mark";
 import { FORMAT_ICON, formatKindOf, formatNameOf } from "../ui/format-kind";
@@ -50,7 +50,22 @@ import { frames, panePanelId, type PaneFrame } from "./document-frames";
 /// vale finché non cambia `chrome.tabs` (`fub:chrome-prefs`), e non si salva.
 const pillsOverride = new Map<string, boolean>();
 const wiredHeads = new WeakSet<HTMLElement>();
-let chromePrefsListening = false;
+
+/// Un cambio di `chrome.tabs` dimentica le scelte fatte riquadro per riquadro e
+/// ridisegna le pillole di tutti: un ascolto solo, che vive quanto il pannello
+/// del documento (`mountDocument`).
+export function followChromePrefs(lifetime: Lifetime): void {
+  lifetime.listen(window, "fub:chrome-prefs", () => {
+    pillsOverride.clear();
+    for (const frame of frames.values()) {
+      if (!frame.toolbarEl.classList.contains("pane-head")) continue;
+      const phTabs = frame.toolbarEl.querySelector<HTMLElement>(".ph-tabs");
+      if (!phTabs) continue;
+      const current = paneState(frame.id);
+      syncPanePills(frame, current?.tabs.length ?? 0, phTabs);
+    }
+  });
+}
 
 function pillsWanted(paneId: string, count: number): boolean {
   if (count <= 1) return false;
@@ -80,20 +95,6 @@ function syncPanePills(r: PaneFrame, count: number, box: HTMLElement): void {
   else {
     box.removeAttribute("data-more-l");
     box.removeAttribute("data-more-r");
-  }
-  if (!chromePrefsListening && typeof window !== "undefined") {
-    chromePrefsListening = true;
-    const prefsLife = openLifetime();
-    prefsLife.listen(window, "fub:chrome-prefs", () => {
-      pillsOverride.clear();
-      for (const frame of frames.values()) {
-        if (!frame.toolbarEl.classList.contains("pane-head")) continue;
-        const phTabs = frame.toolbarEl.querySelector<HTMLElement>(".ph-tabs");
-        if (!phTabs) continue;
-        const current = paneState(frame.id);
-        syncPanePills(frame, current?.tabs.length ?? 0, phTabs);
-      }
-    });
   }
   if (wiredHeads.has(head)) return;
   wiredHeads.add(head);

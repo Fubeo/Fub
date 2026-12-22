@@ -11,14 +11,17 @@ import { openLifetime, type Teardown } from "../../../ui/lifetime";
 import { mountShellCommands } from "../commands";
 import { mountConfirm } from "../confirm";
 import { mountFrame } from "../frame";
+import { mountFrameIcons } from "../icons";
 import { mountLauncher } from "../launcher";
 import { mountMotion } from "../motion";
 import { mountSheets } from "../sheets";
 import { mountMobileFrame } from "./frame";
 
 export async function composeScrittoioMobile(): Promise<Teardown> {
-  const teardownShell = await shellStartup;
   const lifetime = openLifetime();
+  // Prima che la shell comune apra il primo documento, come in `bootstrap.ts`.
+  mountFrameIcons(lifetime);
+  const teardownShell = await shellStartup;
   mountMotion(lifetime);
   mountConfirm(lifetime);
   // Prima i comandi, poi chi li preme: la cornice legge dal registro nomi e accordi.

@@ -17,6 +17,7 @@ export const PANE_HEAD: PartAnatomy = {
         "ph-chip",
         "ph-dir",
         "ph-name",
+        "sheet-title",
         "ph-dirty",
         "ph-count",
         "ph-tabs",
