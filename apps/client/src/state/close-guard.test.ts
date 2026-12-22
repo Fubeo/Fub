@@ -47,6 +47,7 @@ import { DocumentSessionCollection } from "./document-session";
 import type { DocumentSurface } from "./document-session-contract";
 import { type Closing, HELD_WAIT_MS, LEAVE_WAIT_MS, heldReason } from "./document-session-held";
 import { RECORD_WAIT_MS } from "./hold-surfaces";
+import { expectReload } from "./hold-surfaces";
 import { declareField } from "./open-fields";
 import { acceptText, fakeApi } from "./document-session-test-support";
 
@@ -251,6 +252,14 @@ describe("la chiusura della finestra", () => {
       expect(await close(LEAVE_WAIT_MS + 100)).toBe(false);
       expect(sessions.writesInFlight()).toBe(true);
       expect(sessions.protectNow()).toEqual([DOC]);
+      expect(reload().defaultPrevented).toBe(true);
+    });
+
+    it("la ricarica voluta, dopo aver chiuso il vault, non chiede; quella dopo sì", async () => {
+      flying("uno");
+      expect(reload().defaultPrevented).toBe(true);
+      expectReload();
+      expect(reload().defaultPrevented).toBe(false);
       expect(reload().defaultPrevented).toBe(true);
     });
 

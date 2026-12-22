@@ -130,6 +130,7 @@ export const IT_CORNICE = {
 "demo.close": "Chiudi la demo",
 "demo.unavailable": "Demo non disponibile senza una cartella di configurazione.",
 "demo.switch_blocked": "Impossibile cambiare vault finché il salvataggio o una finestra documento non è conclusa.",
+"vault.left_in_draft": "L'ultimo testo di {files} non è nel file: è in una bozza, e lo ritrovi riaprendo il vault di prima.",
 "demo.unsaved": "Le modifiche in {files} non sono state salvate: resta nel vault e riprova dopo averle sistemate.",
 "support.title": "Diagnostica e supporto",
 "support.detail": "Controlla l'anteprima completa prima di esportare. Il rapporto include conteggi e percorsi, mai contenuto delle note o righe di log.",
@@ -678,6 +679,8 @@ export const IT_CORNICE = {
 "grid.workbook.reopened": "la cartella si è riaperta nel frattempo, ridallo",
 "grid.workbook.new_sheet": "Foglio{number}",
 "grid.workbook.locked": "Questa cella non si modifica: {reason}.",
+"grid.leap.formula": "la formula non è entrata ed è ancora aperta nella cella col suo testo, correggila",
+"grid.leap.dropped": "l'ultima formula non è entrata nel foglio, riscrivila se ti serve",
 "grid.leap.waiting": "il foglio è occupato da troppo tempo e l'ultimo testo aspetta ancora, riprova fra poco",
 // Chi chiude Fub mentre l'host rifiuta una cella: il testo non c'è più.
 "grid.close.refused": "l'ultima modifica non è entrata nel foglio ({reason}), rifalla se ti serve",

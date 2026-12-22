@@ -20,7 +20,7 @@ import type { NoticeAction, Tone } from "../ui/notify";
 import { openDocument, openingsSoFar, recoverDrafts, resetDocumentsForVault, synchronize } from "./document-controller";
 import { Closing } from "./document-session-held";
 import { documentSessions, flushPendingSave } from "./document-session";
-import { giveBackFocus, heldNotice, holdDocumentSurfaces, recordEverything, releaseDocumentSurfaces } from "./hold-surfaces";
+import { expectReload, giveBackFocus, heldNotice, holdDocumentSurfaces, recordEverything, releaseDocumentSurfaces } from "./hold-surfaces";
 import { heldFields } from "./open-fields";
 import { drainDocumentWindows } from "./document-windows";
 import { activeTab, loadLayout } from "./layout";
@@ -198,7 +198,10 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     const lost = [...(await documentSessions.recordHeld(undefined, undefined, closing)).map(({ doc }) => doc), ...heldFields()];
     await flushPendingSave(closing);
     if (!alive()) return;
-    const unsaved = [...new Set([...lost, ...await resetDocumentsForVault()])];
+    // Ciò che lo svuotamento ha messo in bozza non è perso: lo si dice com'è.
+    const drafted = closing.draftedDocs();
+    const dirty = (await resetDocumentsForVault()).filter((doc) => !drafted.includes(doc));
+    const unsaved = [...new Set([...lost, ...dirty])];
     // Le sessioni del vault lasciato non ci sono più: da qui i suoi fatti —
     // l'eco dei salvataggi appena scritti, il suo watcher se resta aperto (la
     // demo), un `document_changed` di una nota con lo stesso id — non arrivano
@@ -212,6 +215,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // seconda `synchronize()` la monta (#237 R08).
     setPrimaryViews([]);
     if (unsaved.length > 0) ports.notify(t("demo.unsaved", { files: unsaved.join(", ") }), "guasto");
+    if (drafted.length > 0) ports.notify(t("vault.left_in_draft", { files: drafted.join(", ") }));
     if (!alive()) return;
     // **Il vault lasciato si chiude** (#216), dopo il flush e dopo le sue
     // sessioni: altrimenti resterebbero vivi il suo watcher, i suoi job e il
@@ -499,6 +503,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
         return false;
       }
     }
+    expectReload();
     reloadWithNotice(troubles.length > 0 ? troubles.join("\n") : null);
     return true;
   }

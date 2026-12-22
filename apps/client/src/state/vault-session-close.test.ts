@@ -20,6 +20,9 @@ const world = vi.hoisted(() => ({
   steps: [] as string[],
   /// Il giro di chiusura che ricevono la registrazione e il salvataggio.
   closings: [] as unknown[],
+  /// I documenti sporchi quando le sessioni del vault lasciato si smontano.
+  dirty: [] as string[],
+  onRecord: (_closing: unknown): void => {},
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -47,7 +50,7 @@ vi.mock("./document-controller", () => ({
   resetDocumentsForVault: () => {
     world.steps.push("smonta");
     world.alive = false;
-    return Promise.resolve([]);
+    return Promise.resolve(world.dirty);
   },
 }));
 vi.mock("./layout", () => ({}));
@@ -65,6 +68,7 @@ vi.mock("./document-session", () => ({
   documentSessions: {
     recordHeld: (_id: unknown, _ms: unknown, closing: unknown) => {
       world.closings.push(closing);
+      world.onRecord(closing);
       world.steps.push("registra");
       return Promise.resolve(world.refused);
     },
@@ -84,7 +88,8 @@ vi.mock("../i18n/strings", async (importOriginal) => ({
   t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
 }));
 
-import { Closing } from "./document-session-held";
+import { reloadExpected } from "./hold-surfaces";
+import { Closing, HeldText } from "./document-session-held";
 import { declareField } from "./open-fields";
 import { state } from "./store";
 import { createVaultSession, takeClosedVault } from "./vault-session";
@@ -107,6 +112,9 @@ beforeEach(() => {
   world.drained = true;
   world.pending = [];
   world.refused = [];
+  world.dirty = [];
+  world.onRecord = () => {};
+  reloadExpected();
   world.frozen = false;
   world.onFreeze = () => {};
   world.openVault = (root) => Promise.resolve({ root });
@@ -141,6 +149,20 @@ describe("open", () => {
     world.alive = true;
     await session(() => world.alive).open("/home/io/Terzo");
     expect(new Set(world.closings).size).toBe(2);
+  });
+
+  it("ciò che è rimasto in bozza si dice in bozza, non perso; il resto come prima", async () => {
+    const held = new HeldText(new Map(), () => {});
+    world.onRecord = (closing) => {
+      (closing as Closing).leave(held);
+      (closing as Closing).drafted.set(held, "conti.csv");
+    };
+    world.dirty = ["conti.csv", "nota.md"];
+    await session().open("/home/io/Altro").catch(() => {});
+    expect(notices.map(({ text }) => text)).toEqual(expect.arrayContaining([
+      'demo.unsaved {"files":"nota.md"}',
+      'vault.left_in_draft {"files":"conti.csv"}',
+    ]));
   });
 
   it("un testo che non si registra ferma il cambio di vault", async () => {
@@ -208,6 +230,8 @@ describe("close", () => {
     expect(world.closed).toEqual(["/home/io/Appunti"]);
     expect(world.reloads).toEqual([null]);
     expect(notices).toEqual([]);
+    // La ricarica è voluta: `beforeunload` non chiede.
+    expect(reloadExpected()).toBe(true);
     // Dopo la ricarica l'avvio salta il vault iniziale una volta sola.
     expect(takeClosedVault()).toBe(true);
     expect(takeClosedVault()).toBe(false);

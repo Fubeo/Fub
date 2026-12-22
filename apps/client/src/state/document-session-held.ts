@@ -34,7 +34,8 @@ export class Closing {
   readonly #left = new Map<HeldText, string>();
   /// Fra i lasciati, quelli il cui testo è tutto nella bozza: il file resta
   /// com'è, perché un salvataggio la toglierebbe.
-  readonly drafted = new Set<HeldText>();
+  /// Con l'identità del documento.
+  readonly drafted = new Map<HeldText, string>();
 
   leave(held: HeldText): void {
     this.#left.set(held, held.mark());
@@ -43,6 +44,11 @@ export class Closing {
   /// Lasciato indietro, e da allora non si è scritto altro.
   leaves(held: HeldText): boolean {
     return this.#left.get(held) === held.mark();
+  }
+
+  /// I documenti il cui ultimo testo è nella bozza, da dire a chi se ne va.
+  draftedDocs(): string[] {
+    return [...this.drafted].filter(([held]) => this.leaves(held)).map(([, doc]) => doc);
   }
 }
 
@@ -127,9 +133,11 @@ export class HeldText {
     return [...this.#surfaces.values()].filter((surface) => this.#holding.has(surface.id) || surface.inFlight?.any());
   }
 
-  /// Cambia a ogni testo o scrittura nuova, di una superficie o di tutte.
+  /// Cambia a ogni testo o scrittura nuova, di una superficie o di tutte. Chi
+  /// ha scritture in viaggio lo sa meglio degli avvisi, che ripetono anche ciò
+  /// che la superficie porta avanti da sé.
   #markOf(surface: DocumentSurface): string {
-    return `${this.#inputs.get(surface.id) ?? 0}/${surface.inFlight?.mark() ?? ""}`;
+    return surface.inFlight?.mark() ?? String(this.#inputs.get(surface.id) ?? 0);
   }
 
   #marks(): ReadonlyMap<string, string> {

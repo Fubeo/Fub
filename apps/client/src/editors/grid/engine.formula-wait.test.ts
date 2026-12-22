@@ -12,6 +12,9 @@ import type { ColumnFilterRequest } from "./engine-filtro";
 import { at, held, life } from "./leap-test-support";
 import { gridContextMenu } from "./menu";
 
+// Ogni prova monta e ridisegna il foglio intero in happy-dom: due o tre decimi di secondo da sola, più di cinque secondi a macchina carica.
+vi.setConfig({ testTimeout: 20_000 });
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -567,7 +570,7 @@ describe("le altre strade che chiudono la cella aperta", () => {
 });
 
 describe("la risposta che tarda, che non arriva, o che non serve più", () => {
-  const clock = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  const clock = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true, advanceTimeDelta: 1 });
 
   it("tardi, ma prima del tempo massimo: niente si muove fino ad allora", async () => {
     const { engine, formula, write, press, ok, cells, turns } = await waiting();
@@ -849,7 +852,7 @@ describe("la cella lasciata aperta dietro la formula si chiude come se la rispos
   });
 
   it("un tocco lungo", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true, advanceTimeDelta: 1 });
     const { cell, viewport, formula, write, press, ok, cells, engine } = await waiting();
     formula();
     write("5");

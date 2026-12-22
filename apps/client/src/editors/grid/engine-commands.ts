@@ -171,6 +171,7 @@ export const commandsMethods = {
     const given = this._bytesEpoch;
     const givenEdits = this._editEpoch;
     const ticket = ++this._bytesTickets;
+    this._countGiven();
     const writes = this._writes(id);
     let settled = false;
     const finish = (run: GridRun): void => {

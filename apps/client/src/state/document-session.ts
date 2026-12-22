@@ -361,15 +361,14 @@ export class DocumentSession implements DraftBuffer {
     return this.#isOpen() ? this.#held.commit() : null;
   }
 
-  /// Registra il testo tenuto e dice se è riuscito: la ragione, o `null`.
-  /// Al contrario di `settled`, chi chiude sa se qualcosa è rimasto fuori.
+  /// Registra il testo tenuto e dice la ragione se qualcosa è rimasto fuori.
   /// Il testo che la chiusura lascia va prima in bozza, se una superficie sa dirlo.
   async recordHeld(ms?: number, closing?: Closing): Promise<string | null> {
     if (!this.#isOpen()) return null;
     const reason = await this.#held.record({ text: () => this.#state.text, accepted: () => this.#acceptedChanges }, ms, closing);
     if (closing?.leaves(this.#held) && this.#held.holders().length === 1) {
       await inTime(this.#writeDraft(this.#id), LEAVE_WAIT_MS).catch(() => {});
-      if (this.#bufferProtected()) closing.drafted.add(this.#held);
+      if (this.#bufferProtected()) closing.drafted.set(this.#held, this.#id);
     }
     return reason;
   }
@@ -679,6 +678,7 @@ export class DocumentSession implements DraftBuffer {
   async flush(closing?: Closing): Promise<boolean> {
     const left = closing?.leaves(this.#held) ?? false;
     if (left && closing!.drafted.has(this.#held) && this.#drafted(true)) return false;
+    closing?.drafted.delete(this.#held);
     const held = this.#isOpen() && !left ? this.#held.commitAndLand() : null;
     if (held) await held;
     if (!this.#isOpen() || !this.#state.dirty) return false;

@@ -16,6 +16,22 @@ import { commitFields, fieldsHold } from "./open-fields";
 /// per i salvataggi.
 export const RECORD_WAIT_MS = 20_000;
 
+/// La ricarica in arrivo è voluta: chi l'ha chiesta ha già salvato, o ha detto
+/// che cosa si lascia, e l'host ha chiuso il vault. Chiedere se uscire
+/// terrebbe la persona su una pagina senza più niente dietro.
+let wanted = false;
+
+export function expectReload(): void {
+  wanted = true;
+}
+
+/// Se la pagina se ne va perché lo si è voluto. Vale per una volta.
+export function reloadExpected(): boolean {
+  const was = wanted;
+  wanted = false;
+  return was;
+}
+
 /// Il campo che aveva il fuoco prima di fermarsi: lo riprende se si resta.
 let left: HTMLElement | null = null;
 

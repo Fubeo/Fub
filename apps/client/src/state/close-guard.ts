@@ -17,7 +17,7 @@ import { flushReadProgress } from "../ui/read-progress";
 import { documentSessions, flushBeforeClose } from "./document-session";
 import { Closing } from "./document-session-held";
 import { drainDocumentWindows } from "./document-windows";
-import { heldNotice, holdDocumentSurfaces, releaseDocumentSurfaces } from "./hold-surfaces";
+import { heldNotice, holdDocumentSurfaces, releaseDocumentSurfaces, reloadExpected } from "./hold-surfaces";
 import { fieldsHold } from "./open-fields";
 
 /// Ciò che la guardia chiede alla shell che la monta.
@@ -32,8 +32,9 @@ export interface CloseGuardPorts {
 /// lasciare la pagina; quando ogni testo ha la sua copia la ricarica passa
 /// senza domande. Un campo aperto (`open-fields.ts`) una bozza non ce l'ha: finché
 /// tiene del testo si chiede. Le bozze partono qui e non a ogni tasto: nessuna chiamata in più
-/// mentre si scrive.
+/// mentre si scrive. La ricarica che chiude il vault non chiede (`expectReload`).
 function askBeforeUnload(event: BeforeUnloadEvent): void {
+  if (reloadExpected()) return;
   if (documentSessions.protectNow().length > 0 || fieldsHold()) event.preventDefault();
 }
 

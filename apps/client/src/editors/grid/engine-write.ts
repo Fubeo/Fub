@@ -201,6 +201,7 @@ export const writeMethods = {
     const epoch = this._bytesEpoch;
     const edits = this._editEpoch;
     const ticket = ++this._bytesTickets;
+    this._countGiven();
     if (commanding) this._unpublished.push(...request);
     this._enqueueProtocol(() => this._applyBytes(request, history, disks, origin, epoch, edits, ticket, commanding), commanding);
     return true;

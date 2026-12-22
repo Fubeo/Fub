@@ -45,10 +45,11 @@ import { COMPONENT_EDITORS, type SurfaceBootstrapOptions } from "../editors/core
 import { GRID_PROFILE, UI_GRID } from "../editors/core/component-surfaces";
 import type { EditorSurface, LazySurfaceFactory } from "../editors/core/registry";
 import { HELD_WAIT } from "../editors/grid/engine-leap";
+import { findTextEditorOrThrow } from "../editors/text/test-support";
 import { settle, typeInActiveCell, workbookHost } from "../editors/grid/test-support";
 import { t } from "../i18n/strings";
 import { mountCloseGuard } from "./close-guard";
-import { type Closing, LEAVE_WAIT_MS } from "./document-session-held";
+import { commitLeaving, type Closing, LEAVE_WAIT_MS } from "./document-session-held";
 import { DocumentSessionCollection } from "./document-session";
 import type { SurfaceEdit } from "./document-session-contract";
 import { fakeApi } from "./document-session-test-support";
@@ -106,7 +107,7 @@ async function sheet(pane = PANE, grid = workbookHost({ landing: () => ({ select
   surfaces.push(surface);
   const buffer = surface.buffer!;
   buffer.setDoc(sessions.text(DOC)!);
-  sessions.attachSurface(DOC, {
+  const attach = (): (() => void) => sessions.attachSurface(DOC, {
     id: pane,
     sync: (update) => buffer.syncDoc(update.kind === "operation" ? { text: update.text, operation: update.operation } : update.text),
     pendingText: () => buffer.pendingText!(),
@@ -114,6 +115,15 @@ async function sheet(pane = PANE, grid = workbookHost({ landing: () => ({ select
     watchPending: (listener) => buffer.watchPending!(listener),
     inFlight: buffer.inFlight,
   });
+  let detach = attach();
+  /// Un'altra scheda, e poi di nuovo questa: la superficie si stacca come in
+  /// `parkSurface`, e torna com'era.
+  const park = async (): Promise<() => void> => {
+    void commitLeaving(buffer);
+    detach();
+    await turns();
+    return () => { detach = attach(); };
+  };
   world.onFreeze = (frozen) => { for (const each of surfaces) each.setReadOnly!(frozen); };
   await turns();
   const press = (...keys: string[]): void => {
@@ -134,7 +144,7 @@ async function sheet(pane = PANE, grid = workbookHost({ landing: () => ({ select
     grid.release();
     await turns();
   };
-  return { grid, press, enter, bold, leap, answer };
+  return { grid, press, enter, bold, leap, answer, park };
 }
 
 /// La chiusura chiesta: `now` è `null` finché aspetta.
@@ -217,7 +227,7 @@ describe("chiudere mentre il foglio aspetta il motore", () => {
     const { grid, press, leap } = await sheet();
     clock();
     leap();
-    press("1", "2", "Enter");
+    press("=", "1", "+", "2", "Enter");
     const end = closing();
     // Il salto arriva quasi al limite della coda; la scrittura non risponde.
     await vi.advanceTimersByTimeAsync(HELD_WAIT - 1_000);
@@ -247,7 +257,7 @@ describe("chiudere mentre il foglio aspetta il motore", () => {
     expect(end.now).toBe(true);
   });
 
-  it("la cella è già nella sessione e l'host risponde piano: si aspetta, e si chiude", async () => {
+  it("la cella è già nella sessione e l'host risponde piano: non è più testo tenuto, e si chiude senza aspettarlo", async () => {
     const { grid, press, leap } = await sheet();
     leap();
     press("1", "2", "Enter");
@@ -257,15 +267,13 @@ describe("chiudere mentre il foglio aspetta il motore", () => {
       await turns(4);
     }
     expect(sessions.text(DOC)).toContain("12");
-    expect(sessions.holdsText()).toBe(true);
+    expect(sessions.holdsText()).toBe(false);
+    expect(sessions.writesInFlight()).toBe(false);
     const end = closing();
-    await turns();
-    expect(end.now).toBeNull();
-    grid.hold(false);
-    grid.release();
     await turns();
     expect(notices).toEqual([]);
     expect(end.now).toBe(true);
+    expect(written().pop()).toContain("12");
   });
 
   it("l'host rifiuta la cella: non si chiude in silenzio, e si dice perché", async () => {
@@ -831,5 +839,181 @@ describe("salvare un foglio", () => {
     expect(written().filter((text) => text.includes("7"))).toEqual([]);
     expect(written().length).toBeLessThanOrEqual(1);
     logged.mockRestore();
+  });
+});
+
+describe("chiudere mentre una formula si controlla", () => {
+  /// Il foglio con `=1+2` confermata e il motore che la prova quando lo dice
+  /// la prova: `answerProbe` risponde a tutte le richieste ferme.
+  async function checking(...after: string[]) {
+    const probes: ((ok: boolean) => void)[] = [];
+    const kit = await sheet(PANE, workbookHost({
+      evaluate: () => new Promise<void>((resolve, reject) => {
+        probes.push((ok) => ok ? resolve() : reject({ kind: "bad_args", message: "Formula parse error" }));
+      }),
+    }));
+    const viewport = document.querySelector<HTMLElement>(".grid-viewport")!;
+    const formula = (text: string, enter = true): void => {
+      kit.press(text[0]!);
+      findTextEditorOrThrow(document.querySelector<HTMLElement>(".grid-cell-editor")!).dispatch({
+        changes: { from: 0, to: 1, insert: text },
+      });
+      if (enter) {
+        document.querySelector(".grid-cell-editor .cm-content")!
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      }
+    };
+    formula("=1+2");
+    kit.press(...after);
+    await turns();
+    expect(probes).toHaveLength(1);
+    const answerProbe = async (ok: boolean): Promise<void> => {
+      for (const probe of probes.splice(0)) probe(ok);
+      await turns();
+    };
+    const draft = (): string | null => {
+      const editor = document.querySelector<HTMLElement>(".grid-cell-editor:not([hidden])");
+      return editor && findTextEditorOrThrow(editor).state.doc.toString();
+    };
+    return { ...kit, viewport, formula, answerProbe, draft };
+  }
+  const refusedOpen = (): string => closeFailed(t("document.held_exit", { reason: t("grid.leap.formula") }));
+
+  it("è testo tenuto finché si controlla, poi una scrittura in viaggio: mai tutte e due, né nessuna", async () => {
+    const { grid, answerProbe, answer } = await checking();
+    const state = (): [boolean, boolean] => [sessions.holdsText(), sessions.writesInFlight()];
+    expect(state()).toEqual([true, false]);
+    // La ricarica in quel momento chiede.
+    sessions.protectNow();
+    await turns();
+    expect(sessions.protectNow()).toEqual([DOC]);
+    grid.hold(true);
+    await answerProbe(true);
+    expect(state()).toEqual([false, true]);
+    expect(sessions.protectNow()).toEqual([DOC]);
+    await answer();
+    expect(state()).toEqual([false, false]);
+    expect(sessions.text(DOC)).toContain("=1+2");
+  });
+
+  for (const [name, after] of [["da sola", []], ["con «5» in coda dietro", ["5", "Enter"]]] as const) {
+    it(`${name}: la risposta è buona, e tutto è salvato`, async () => {
+      const { answerProbe } = await checking(...after);
+      const end = closing();
+      await turns();
+      expect(end.now).toBeNull();
+      await answerProbe(true);
+      expect(notices).toEqual([]);
+      expect(end.now).toBe(true);
+      expect(written().pop()).toContain("=1+2");
+      if (after.length) expect(written().pop()).toContain("5");
+    });
+
+    it(`${name}: rifiutata, resta aperta col suo testo, e la frase lo dice con l'uscita`, async () => {
+      const { answerProbe, draft } = await checking(...after);
+      const end = closing();
+      await answerProbe(false);
+      expect(end.now).toBe(false);
+      expect(notices).toEqual([refusedOpen()]);
+      expect(draft()).toBe("=1+2");
+      expect(world.freeze).toEqual([]);
+      // Non è un silenzio: chiudere di nuovo non la butta.
+      const again = closing();
+      await turns();
+      await answerProbe(false);
+      expect(again.now).toBe(false);
+      expect(draft()).toBe("=1+2");
+    });
+
+    it(`${name}: l'host tace, la prima chiusura dice che la seconda esce, e la seconda esce`, async () => {
+      clock();
+      const { grid } = await checking(...after);
+      grid.hold(true);
+      const end = closing();
+      await vi.advanceTimersByTimeAsync(RECORD_WAIT_MS);
+      expect(end.now).toBe(false);
+      expect(notices).toHaveLength(1);
+      expect([t("grid.leap.waiting"), t("document.held_no_answer")].map(leaveFailed)).toContain(notices[0]);
+      const again = closing();
+      await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 100);
+      expect(again.now).toBe(true);
+      expect(notices).toHaveLength(1);
+    });
+  }
+
+  it("Ctrl+S la aspetta, e la scrive", async () => {
+    const { answerProbe } = await checking();
+    const saved = sessions.flush(DOC);
+    await turns();
+    expect(written()).toEqual([]);
+    await answerProbe(true);
+    await expect(saved).resolves.toBe(false);
+    expect(written().pop()).toContain("=1+2");
+  });
+});
+
+describe("una formula sbagliata lasciata aperta, senza Invio", () => {
+  // La X della finestra sta nella pagina: premerla toglie il fuoco alla cella
+  // prima che la chiusura cominci.
+  for (const blurred of [false, true]) it(`resta aperta col suo testo, e l'avviso dice come lasciarla${blurred ? " (chiusa col puntatore)" : ""}`, async () => {
+    const refuse = (): Promise<void> => Promise.reject({ kind: "bad_args", message: "Formula parse error" });
+    const { grid, press } = await sheet(PANE, workbookHost({ evaluate: refuse }));
+    press("=");
+    const cell = (): HTMLElement | null => document.querySelector<HTMLElement>(".grid-cell-editor:not([hidden])");
+    findTextEditorOrThrow(cell()!).dispatch({ changes: { from: 0, to: 1, insert: "=1+" } });
+    if (blurred) {
+      const content = cell()!.querySelector<HTMLElement>(".cm-content")!;
+      content.focus();
+      expect(document.activeElement).toBe(content);
+      content.blur();
+      await turns();
+    }
+    const end = closing();
+    await turns();
+    expect(end.now).toBe(false);
+    expect(notices).toEqual([closeFailed(t("document.held_exit", { reason: t("grid.leap.formula") }))]);
+    expect(notices[0]).toContain("Esc");
+    expect(findTextEditorOrThrow(cell()!).state.doc.toString()).toBe("=1+");
+    expect(grid.applied).toEqual([]);
+    // Lasciata con Esc, si chiude.
+    cell()!.querySelector(".cm-content")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    const again = closing();
+    await turns();
+    expect(again.now).toBe(true);
+  });
+
+  it("messa da parte e ripresa, la sessione sa che il suo testo è ancora aperto", async () => {
+    const refuse = (): Promise<void> => Promise.reject({ kind: "bad_args", message: "Formula parse error" });
+    const { press, park } = await sheet(PANE, workbookHost({ evaluate: refuse }));
+    press("=");
+    const cell = (): HTMLElement | null => document.querySelector<HTMLElement>(".grid-cell-editor:not([hidden])");
+    findTextEditorOrThrow(cell()!).dispatch({ changes: { from: 0, to: 1, insert: "=1+" } });
+    const back = await park();
+    expect(sessions.holdsText()).toBe(false);
+    back();
+    await turns();
+    expect(findTextEditorOrThrow(cell()!).state.doc.toString()).toBe("=1+");
+    expect(sessions.holdsText()).toBe(true);
+    // F5 chiede, e la chiusura lo dice.
+    sessions.protectNow();
+    await turns();
+    expect(sessions.protectNow()).toEqual([DOC]);
+    const end = closing();
+    await turns();
+    expect(end.now).toBe(false);
+    expect(notices).toEqual([closeFailed(t("document.held_exit", { reason: t("grid.leap.formula") }))]);
+  });
+
+  it("una buona, senza Invio, si salva", async () => {
+    const { press } = await sheet();
+    press("=");
+    findTextEditorOrThrow(document.querySelector<HTMLElement>(".grid-cell-editor:not([hidden])")!)
+      .dispatch({ changes: { from: 0, to: 1, insert: "=1+2" } });
+    const end = closing();
+    await turns();
+    expect(notices).toEqual([]);
+    expect(end.now).toBe(true);
+    expect(written().pop()).toContain("=1+2");
   });
 });

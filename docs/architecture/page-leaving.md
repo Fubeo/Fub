@@ -74,7 +74,13 @@ riscrive; un valore che è già nel giornale della sessione no. Non sono testo
 tenuto: `holdsText()`, la bozza e chi legge il disco non le guardano. Le
 guardano soltanto chi salva o chiude, che le aspetta e riceve la ragione di un
 rifiuto (anche di una riapertura fallita prima), e `beforeunload`, che chiede
-conferma.
+conferma. Una formula confermata che il motore sta ancora provando non è partita:
+è testo tenuto, con ciò che si è premuto dopo. Una formula che non si legge resta
+aperta nella sua cella col suo testo, anche se si chiude senza aver dato Invio:
+non è un silenzio, la chiusura si rifiuta ogni volta e l'avviso dice Esc per
+lasciarla ([Grid Editor](../product/grid-editor.md)). Se intanto il foglio va da
+parte e torna, la sessione lo risà appena la superficie si riattacca
+(`watchPending` avvisa subito di ciò che è già tenuto).
 
 Ciò che si è premuto mentre un salto aspetta il motore ha il limite della sua
 coda (10 secondi senza un passo, `HELD_WAIT` in `editors/grid/engine-leap.ts`),
@@ -93,7 +99,10 @@ riapertura fallita già detta: il rifiuto di un altro riquadro non lo dà, e ci�
 che si è scritto durante l'attesa ha la sua. Vale per un giro solo: `Closing`
 (`state/document-session-held.ts`) passa da chi registra a chi salva, e chi non
 lo riceve (la bozza, `beforeunload`, il giro dopo) conta tutto, quindi se Fub
-resta aperto la ricarica chiede ancora. Un valore che allo scadere è già nel
+resta aperto la ricarica chiede ancora. «Le stesse modifiche» si riconosce da
+ciò che fa chi scrive (`mark` di `inFlight`), non dai passi che il foglio fa da
+sé per portarle avanti. Cambiando vault, un documento lasciato in bozza si dice
+in bozza, non perso. Un valore che allo scadere è già nel
 giornale non manca a nessuno: si salva e si esce.
 
 Una ragione detta con una chiave del catalogo si traduce, e una che il
@@ -128,6 +137,10 @@ quel momento può non arrivare: finché la copia manca si chiede. Le bozze parto
 comunque subito, perché mentre la domanda è aperta di solito finiscono. Il testo
 tenuto da una superficie che non sa dirlo (`pendingText` nullo: il testo su un
 disegno SVG, una formula) non è nella bozza, e per lui si chiede sempre.
+
+La ricarica che segue la chiusura del vault è voluta e non chiede
+(`expectReload` in `state/hold-surfaces.ts`): l'host ha già lasciato quel vault,
+e restare vorrebbe dire una pagina ferma senza niente dietro.
 
 ## Vedi anche
 

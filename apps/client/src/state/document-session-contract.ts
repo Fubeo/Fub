@@ -31,7 +31,9 @@ export interface DocumentSurface {
   /// entra; `"nothing"` se alla fine non c'era niente da scrivere, o se la
   /// sessione ha già tutto.
   commitPending?(): CommitOutcome | Promise<CommitOutcome>;
-  /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta.
+  /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta, e
+  /// subito se all'iscrizione ce n'è già: una superficie messa da parte torna
+  /// con ciò che non è entrato.
   /// L'avviso non chiama il nucleo; il disposer lo ferma.
   watchPending?(listener: (pending: boolean) => void): () => void;
   /// Le scritture già confermate che l'host non ha ancora accettato, e che la
@@ -44,8 +46,9 @@ export interface WritesInFlight {
   any(): boolean;
   /// Quando sono arrivate alla sessione; rifiuta con la ragione se non entrano.
   landed(): Promise<void>;
-  /// Cambia a ogni scrittura o tasto nuovo: chi ha già aspettato queste senza
-  /// risposta riconosce che sono le stesse.
+  /// Cambia a ogni scrittura o tasto nuovo di chi scrive, testo tenuto
+  /// compreso, e non quando la superficie porta avanti ciò che ha già: chi ha
+  /// aspettato queste senza risposta riconosce che sono le stesse.
   mark(): string;
 }
 

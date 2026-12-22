@@ -232,6 +232,9 @@ export class GridEngine {
   /// Cresce quando una modifica non entra: quelle in coda partivano da lei.
   _editEpoch = 0;
   _bytesTickets = 0;
+  /// Le battute e i gesti di chi scrive, non ciò che la griglia ne fa da sé
+  /// (la coda che li rifà, la conferma di chi salva): vedi `writesMark`.
+  _given = 0;
   /// Quante volte la persona ha spostato la selezione: un tasto, un clic, un
   /// trascinamento, Trova, e un Ctrl+Fine o Ctrl+freccia appena premuto, che
   /// aspetta il motore. Un comando ricorda il numero di quando è stato dato, e
@@ -772,7 +775,11 @@ export class GridEngine {
       return written;
     }
     const ticket = this._bytesTickets;
-    this._finishEditing(true, "input", false);
+    // Una formula si prova anche qui: una che non si legge resta nella sua
+    // cella aperta, e chi salva lo sa (`grid.leap.formula`).
+    const editing = this._editing;
+    if (editing) this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
+    if (this._leaping) return this.commitPending();
     if (this._leapWrites) {
       const written = this._inTime(this._writesSettled());
       written.catch(() => {});
@@ -797,10 +804,11 @@ export class GridEngine {
     })());
   }
 
-  /// Cambia a ogni scrittura, e a ogni tasto tenuto dietro un salto.
+  /// Cambia a ogni battuta e a ogni gesto che scrive. Non quando la griglia
+  /// porta avanti ciò che ha già (la formula provata che si scrive, la coda):
+  /// per chi aspetta sono le stesse modifiche.
   writesMark(): string {
-    const leap = this._leaping;
-    return `${this._bytesTickets}/${leap ? `${leap.tickets}.${leap.next.length}` : ""}`;
+    return String(this._given);
   }
 
   /// Quante scritture non sono entrate finora, e perché l'ultima: chi conferma
@@ -811,9 +819,14 @@ export class GridEngine {
   }
 
   /// Avvisa a ogni cambio del testo della cella aperta, con `true` finché
-  /// ce n'è di non confermato. Il disposer ferma gli avvisi.
+  /// ce n'è di non confermato, e subito se ce n'è già (un foglio che torna da
+  /// parte con una formula rifiutata). Il disposer ferma gli avvisi.
   watchPending(listener: (pending: boolean) => void): () => void {
     this._pendingWatchers.add(listener);
+    if (this._pendingNow()) {
+      this._pendingSaid = true;
+      listener(true);
+    }
     return () => this._pendingWatchers.delete(listener);
   }
 
