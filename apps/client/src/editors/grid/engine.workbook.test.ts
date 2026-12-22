@@ -901,6 +901,8 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(engine.command("home.insertSheet")).toBe(true);
     await settle();
     await settle();
+    const inserted = grid.given.find((request) => request.command.id === "home.insertSheet");
+    expect(JSON.parse(inserted!.command.params)).toEqual({ name: "Foglio1" });
     const tabs = [...root.querySelectorAll<HTMLButtonElement>(".grid-sheets [role=tab]")];
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Conti", "Sheet1", "Note"]);
     expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");

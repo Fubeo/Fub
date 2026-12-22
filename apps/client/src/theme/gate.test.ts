@@ -150,18 +150,6 @@ describe("un rifiuto nomina la ragione, lascia il tema precedente e si dice come
     expect(troubles[0].reasons.join("\n")).toContain("hook .ui-estraneo non dichiarato");
   });
 
-  it("una pelle che veste il contenuto del documento fuori da .look-tema rifiuta, e il tema precedente resta", () => {
-    const troubles: ThemeTrouble[] = [];
-    const result = mountThemeBundle(bundle(sheetLight, `${skin}\n.rich-heading { font-family: serif; }`), "light", (trouble) =>
-      troubles.push(trouble),
-    );
-
-    expect(result.mounted).toBe(false);
-    expect(troubles[0].reasons.join("\n")).toContain("pelle: content-look");
-    expect(troubles[0].reasons.join("\n")).toContain(".look-tema .rich-heading");
-    expect(mountedCss("pelle")).toBeNull();
-  });
-
   it("una pelle che veste le celle del foglio di calcolo rifiuta, e il tema precedente resta", () => {
     const troubles: ThemeTrouble[] = [];
     const result = mountThemeBundle(bundle(sheetLight, `${skin}\n.grid-cell { background-color: var(--sheet); }`), "light", (trouble) =>

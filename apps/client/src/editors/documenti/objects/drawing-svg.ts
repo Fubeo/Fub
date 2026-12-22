@@ -1,12 +1,12 @@
 // La misura, la tavola vuota e il PNG di ripiego di un disegno di FubDraw in
-// un documento: senza il motore del testo, così li usano i due editor.
+// un documento, senza il motore del testo.
 
-import { rasterize } from "../spatial/tools/png";
+import { rasterize } from "../../spatial/tools/png";
 
 /// La tavola di un disegno nuovo: 12 × 8 cm in pixel CSS.
-export const NEW_DRAWING_PX = { w: 454, h: 302 } as const;
+const NEW_DRAWING_PX = { w: 454, h: 302 } as const;
 /// Punti tipografici per pixel CSS.
-export const PT = 3 / 4;
+const PT = 3 / 4;
 /// L'editor non sta in meno di così, anche sopra un disegno piccolo.
 export const EDITOR_MIN_PX = { w: 720, h: 480 } as const;
 /// Un PNG trasparente di un pixel: il ripiego quando il browser non disegna.

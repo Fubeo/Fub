@@ -47,9 +47,8 @@ export async function scegliPrimo(page) {
 /// segue la scelta dopo il fotogramma (`panelsAfterFrame` in `controls.ts`)
 /// e solo quando è in vista; quando il Completo arriva dopo la scelta, il
 /// pannello dei livelli cambia posto fra quelli della barra e tiene il suo
-/// scorrimento (`keepingScroll` in `ui/views.ts`, #587). La foto aspetta la
-/// riga in vista; se dopo 3 s non c'è, la porta in vista come fa `reveal` in
-/// `objects.ts` (`scrollIntoView` col blocco più vicino).
+/// scorrimento (`keepingScroll` in `ui/views.ts`, #587). A portare la riga in
+/// vista è l'app: se dopo 10 s non c'è, la scena fallisce.
 ///
 /// «In vista» vuol dire dentro ogni antenato che taglia (`.draw-objects-scroll`,
 /// il corpo del pannello, la colonna): con la scheda Livelli bassa il corpo del
@@ -75,22 +74,22 @@ export async function rigaSceltaInVista(page) {
   // L'elenco dei Livelli può montarsi dopo il clic: senza elenco si aspetta
   // ancora un secondo, poi la scena va avanti (un disegno senza la scheda).
   const inizio = Date.now();
-  const fine = inizio + 3000;
   let diFila = 0;
-  while (Date.now() < fine) {
+  while (diFila < 2) {
     const stato = await inVista();
     const pronto = stato === true || (stato === null && Date.now() - inizio > 1000);
     diFila = pronto ? diFila + 1 : 0;
-    if (diFila >= 2) break;
+    if (Date.now() - inizio > 10_000) throw new Error("la scheda Livelli non tiene in vista la riga scelta (#587)");
     await page.waitForTimeout(100);
   }
-  // Sempre, anche con la riga già in vista: si parte dall'elenco in cima, poi
-  // la riga si posa col blocco più vicino, senza animazione, e ogni
-  // scorrimento su un pixel intero. Lo scorrimento lasciato dall'app cambiava
-  // di una frazione di pixel da una corsa all'altra; e col blocco più vicino
-  // da dove l'app l'aveva lasciata, la riga finiva in cima o in fondo a
-  // seconda di quando l'app l'aveva portata in vista (`disegno-tavolozza`,
-  // rossa su `main` il 15/12): partendo dalla cima la posa è sempre la stessa.
+  // La riga è in vista: da qui si ferma solo la posa della foto. Si parte
+  // dall'elenco in cima, poi la riga si posa col blocco più vicino, senza
+  // animazione, e ogni scorrimento su un pixel intero. Lo scorrimento lasciato
+  // dall'app cambiava di una frazione di pixel da una corsa all'altra; e col
+  // blocco più vicino da dove l'app l'aveva lasciata, la riga finiva in cima o
+  // in fondo a seconda di quando l'app l'aveva portata in vista
+  // (`disegno-tavolozza`, rossa su `main` il 15/12): partendo dalla cima la
+  // posa è sempre la stessa.
   //
   // «In cima» vale per ogni scorrimento fra la riga e il corpo del pannello
   // Livelli, compreso: l'elenco (`.draw-objects-scroll`) spesso non scorre,
@@ -199,15 +198,53 @@ export async function sceltaDaiLivelli(page) {
   await page.keyboard.press("Home");
 }
 
+/// Ferma il modulo del Completo finché non si chiama la funzione che torna,
+/// che dice se intanto qualcuno l'aveva chiesto.
+async function trattieniCompleto(page) {
+  const modulo = /\/src\/editors\/spatial\/completo\/index\.ts(\?|$)/;
+  const passate = [];
+  let libera;
+  const via = new Promise((fatto) => (libera = fatto));
+  const ferma = (route) => {
+    const passata = via.then(() => route.continue());
+    passate.push(passata);
+    return passata;
+  };
+  await page.route(modulo, ferma);
+  return async () => {
+    libera();
+    // Prima passano le richieste ferme, poi si toglie la regola: tolta prima,
+    // Playwright le farebbe passare da sé e `continue` fallirebbe.
+    await Promise.all(passate);
+    await page.unroute(modulo, ferma);
+    return passate.length > 0;
+  };
+}
+
 /// Il menu ≡ del Completo con Oggetto aperto (K6 T9a): le voci dell'indice di
 /// prova. Si apre col pulsante, poi si va su Oggetto col mouse, come chi usa il
 /// mouse: il sottomenu si apre di lato.
+///
+/// Il Completo arriva dopo la scelta, sempre: la riga scelta nella scheda
+/// Livelli deve restare in vista quando la barra rimette in ordine i pannelli
+/// (#587), e lasciato al caso arrivava quasi sempre prima.
 export async function openMenuOggetto(page) {
-  await openDrawing(page);
-  // Un oggetto scelto, come nello stato «un punto scelto» del prototipo. Con
-  // la tastiera: il menu che si apre dopo mostra l'anello del fuoco di chi usa
-  // la tastiera (WCAG 2.4.7). Col mouse, senza tastiera, non c'è (misurato).
-  await scegliPrimo(page);
+  const lasciaPassare = await trattieniCompleto(page);
+  let chiesto = false;
+  try {
+    await openDrawing(page);
+    // Un oggetto scelto, come nello stato «un punto scelto» del prototipo. Con
+    // la tastiera: il menu che si apre dopo mostra l'anello del fuoco di chi usa
+    // la tastiera (WCAG 2.4.7). Col mouse, senza tastiera, non c'è (misurato).
+    await scegliPrimo(page);
+  } finally {
+    chiesto = await lasciaPassare();
+  }
+  if (!chiesto) throw new Error("il Completo non è stato chiesto prima della scelta: la scena non prova più il suo arrivo in ritardo");
+  // Col Completo arriva la scheda Risorse, e la barra rimette in ordine i
+  // pannelli; il menu si apre dopo, perché aperto prima si chiuderebbe.
+  await page.waitForSelector("#surface-panel-draw-resources", { state: "attached" });
+  await rigaSceltaInVista(page);
   await apriGruppoDelMenu(page, "Oggetto");
   await page.evaluate(() => document.fonts.ready);
   await rigaSceltaInVista(page);

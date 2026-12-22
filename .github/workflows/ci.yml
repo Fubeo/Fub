@@ -747,10 +747,6 @@ jobs:
         run: |
           node .github/scripts/check-codemirror-boundary.mjs --self-test
           node .github/scripts/check-codemirror-boundary.mjs
-      - name: ProseMirror resta in Scrittura e nei documenti
-        run: |
-          node .github/scripts/check-prosemirror-boundary.mjs --self-test
-          node .github/scripts/check-prosemirror-boundary.mjs
       - name: la Tabella importa soltanto kit, moto, i18n e tsv
         run: |
           node .github/scripts/check-tabella-boundary.mjs --self-test

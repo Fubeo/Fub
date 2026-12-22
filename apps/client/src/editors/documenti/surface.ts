@@ -20,7 +20,7 @@
 import type { EditorSurface, SurfaceMountContext, SurfacePanels, SurfaceStatusItem } from "../core/registry";
 import { requireMode } from "../core/surface-modes";
 import { RICH_FAMILY, RICH_PROFILE } from "../core/component-surfaces";
-import { RICH_MODES, RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
+import { RICH_MODES, RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "./modes";
 import type { PackageMeta } from "../../host/contract-documents";
 import type { PackageLease, PackageSessionEvent } from "../../state/document-session-package";
 import { t } from "../../i18n/strings";
@@ -932,8 +932,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
 
   // Revisioni, Commenti e Proprietà nell'ispettore, dalle parti (`side/`).
   const panels: SurfacePanels = {
-    // Come l'editor di prima (`rich/surface.ts`): le proprietà le dice la
-    // scheda del documento, le note a piè di pagina stanno nella pagina.
+    // Le proprietà le dice la scheda del documento, le note a piè di pagina
+    // stanno nella pagina.
     covers: ["footnotes", "properties"],
     list: () => parts.offers.panels(),
     subscribe: (listener) => parts.offers.subscribe(listener),

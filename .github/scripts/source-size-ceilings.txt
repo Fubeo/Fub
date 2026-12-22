@@ -6,7 +6,7 @@
 # davvero non si può senza danno si aggiunge (o si alza) la sua riga a mano,
 # col motivo in coda: `<righe> <percorso> # perché`, e lo si dice nella PR.
 2889 apps/client/bench/grid-gestures.mjs
-2153 apps/client/bench/webview/run.mjs
+2151 apps/client/bench/webview/run.mjs
 2603 apps/client/src/editors/base/surface.ts
 2182 apps/client/src/editors/canvas/chrome/inspector.ts
 2578 apps/client/src/editors/canvas/engine-ink.test.ts
@@ -31,11 +31,11 @@
 1853 apps/client/src/kit/ribbon/ribbon.ts
 1631 apps/client/src/panels/document.test.ts
 2292 apps/client/src/shells/scrittoio/launcher/launcher.test.ts
-2276 apps/client/src/state/document-session.ts
+2272 apps/client/src/state/document-session.ts
 1749 apps/client/src/tabella/frame/frame.ts
 1526 apps/client/src/theme/scrittoio/skin/draw.css
 1854 apps/client/src/theme/scrittoio/skin/export.css
-1708 apps/client/src/theme/scrittoio/skin/kit.css
+1703 apps/client/src/theme/scrittoio/skin/kit.css
 1757 apps/client/src/ui/menu.test.ts
 1551 apps/client/src/ui/menu.ts
 1577 apps/client/src/ui/mermaid.ts
@@ -45,7 +45,7 @@
 1928 crates/fub-abi/src/grid_bytes.rs
 1677 crates/fub-abi/tests/wit_additivity.rs
 1598 crates/fub-app/src/resources.rs
-1651 crates/fub-app/tests/ts_mirror_app.rs
+1599 crates/fub-app/tests/ts_mirror_app.rs
 1551 crates/fub-canvas-core/src/ink.rs
 1554 crates/fub-canvas-core/src/ops.rs
 2031 crates/fub-canvas-core/src/spec.rs

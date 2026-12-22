@@ -227,9 +227,9 @@ describe("funzioni", () => {
     expect(f.asked).toEqual([["formulas.functions", {}]]);
     expect(el.classList.contains("xl-fnl")).toBe(true);
     const lines = [...el.querySelectorAll(".of-lh, .of-opt code")].map((each) => each.textContent);
-    expect(lines).toEqual([dialogT("grid.dialog.function.mathtrig"), "ABS", "SUM", dialogT("grid.dialog.function.logical"), "IF"]);
-    [...el.querySelectorAll<HTMLElement>(".of-opt")].find((b) => b.textContent?.startsWith("SUM"))!.click();
-    expect(f.written).toEqual(["SUM("]);
+    expect(lines).toEqual([dialogT("grid.dialog.function.mathtrig"), "ASS", "SOMMA", dialogT("grid.dialog.function.logical"), "SE"]);
+    [...el.querySelectorAll<HTMLElement>(".of-opt")].find((b) => b.textContent?.startsWith("SOMMA"))!.click();
+    expect(f.written).toEqual(["SOMMA("]);
   });
 
   it("con una categoria chiede soltanto quella, senza titoletti", async () => {
@@ -262,7 +262,7 @@ describe("funzioni", () => {
     el.querySelector(".of-opt")!.dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);
     el.querySelector<HTMLElement>(".of-opt")!.click();
-    expect(f.written).toEqual(["ABS("]);
+    expect(f.written).toEqual(["ASS("]);
   });
 });
 

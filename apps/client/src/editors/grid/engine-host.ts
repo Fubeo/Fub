@@ -158,6 +158,9 @@ export interface GridEngineOptions {
   readonly onSelectionChange: () => void;
   /// Il catalogo dei comandi è cambiato (`GridEngine.commands`).
   readonly onCommands?: () => void;
+  /// Copia o Taglia hanno messo `text` negli appunti `data`: le celle sono la
+  /// selezione di adesso (`GridEngine.selectionRefs`).
+  readonly onCopy?: (data: Pick<DataTransfer, "setData">, text: string) => void;
   /// Il pennello si è acceso o spento (`GridEngine.startPaint`).
   readonly onPaint?: (on: boolean) => void;
   /// Un comando chiede una finestra di dialogo alla shell.

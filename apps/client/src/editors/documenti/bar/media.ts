@@ -4,7 +4,7 @@
 import { officeList, type OfficeListEntry } from "../../../kit/office-bar";
 import { notify } from "../../../ui/notify";
 import { relativeRef } from "../../../rules/mirrored";
-import { BLANK_PNG, browserPng, drawingSize } from "../../rich/drawing-svg";
+import { BLANK_PNG, browserPng, drawingSize } from "../objects/drawing-svg";
 import type { DxPartContext } from "../context";
 import type { DocPos, DocSelection } from "../engine/protocol";
 import { dataOf, PASTE_PICTURE_MAX } from "../input/clipboard";

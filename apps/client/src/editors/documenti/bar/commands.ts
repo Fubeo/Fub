@@ -1,15 +1,15 @@
 // Le azioni del documento per la shell (`SurfaceEditorActions`, dato con
 // `ctx.offer.actions`) e le scorciatoie del vassoio col fuoco nel documento.
 //
-// Gli id sono quelli dell'editor ricco di oggi (`editors/core/editor-actions.ts`,
-// `RICH_CHORDS`) dove il significato è lo stesso: così la palette, la barra
+// Gli id sono quelli delle azioni della shell (`editors/core/editor-actions.ts`,
+// `chords.ts`) dove il significato è lo stesso: così la palette, la barra
 // del formato e i menu della shell trovano il grassetto del documento come
 // quello di una nota. Ogni id dà un comando del motore; un comando che quegli
 // id non hanno (le note, la nota di chiusura) resta nel vassoio, con la sua
 // scorciatoia qui.
 import type { EditorActionState, SelectionBox, SurfaceEditorActions } from "../../core/editor-actions";
-import { RICH_CHORDS } from "../../rich/surface";
 import { keyboardPlatform, matchesBinding } from "../../../ui/commands";
+import { RICH_CHORDS } from "./chords";
 import { CELL_MOVES, CELL_SPLITS, DX_SIZES, splitParams, type BarState } from "./spec";
 
 type Params = Readonly<Record<string, unknown>>;

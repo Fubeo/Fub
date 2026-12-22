@@ -1241,21 +1241,7 @@ export function startRename(row: HTMLElement, id: string, preset?: string, probl
   // Perché il nome non è andato bene, **accanto al campo** e non in un avviso
   // che sparisce: chi corregge ha la frase davanti mentre scrive. Si toglie alla
   // prima battuta, che è già la correzione.
-  if (problem) {
-    const note = document.createElement("div");
-    note.className = "tree-rename-problem";
-    note.id = `rinomina-${++entryCount}`;
-    note.setAttribute("role", "alert");
-    note.textContent = problem;
-    (row.querySelector<HTMLElement>(":scope > .tree-row") ?? row).after(note);
-    input.setAttribute("aria-invalid", "true");
-    input.setAttribute("aria-describedby", described ? `${note.id} ${described}` : note.id);
-    input.addEventListener("input", () => {
-      note.remove();
-      input.removeAttribute("aria-invalid");
-      input.setAttribute("aria-describedby", described ?? "");
-    }, { once: true });
-  }
+  if (problem) showNameProblem(input, row.querySelector<HTMLElement>(":scope > .tree-row") ?? row, problem, described);
   input.focus();
   input.select();
 
@@ -1352,6 +1338,29 @@ async function renameDoc(from: string, newPageName: string, typed?: string): Pro
   }
   // `currentDoc` lo aggiorna l'evento `document_renamed`: l'identità è il path,
   // e chi la migra è un solo punto.
+}
+
+/// Il perché di un nome rifiutato, sotto `anchor`, finché non si riprende a
+/// scrivere in `input`. `described`: l'id che descrive già il campo. Torna chi
+/// lo toglie prima.
+export function showNameProblem(input: HTMLInputElement, anchor: HTMLElement, problem: string, described: string | null = null): () => void {
+  const note = document.createElement("div");
+  note.className = "tree-rename-problem";
+  note.id = `rinomina-${++entryCount}`;
+  note.setAttribute("role", "alert");
+  note.textContent = problem;
+  anchor.after(note);
+  input.setAttribute("aria-invalid", "true");
+  input.setAttribute("aria-describedby", described ? `${note.id} ${described}` : note.id);
+  const clear = (): void => {
+    input.removeEventListener("input", clear);
+    note.remove();
+    input.removeAttribute("aria-invalid");
+    if (described) input.setAttribute("aria-describedby", described);
+    else input.removeAttribute("aria-describedby");
+  };
+  input.addEventListener("input", clear);
+  return clear;
 }
 
 /// Riapre il campo di rinomina sullo stesso `treeitem` col testo digitato:

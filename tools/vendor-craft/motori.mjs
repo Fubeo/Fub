@@ -49,8 +49,8 @@ export const MOTORI = {
       ["licenze e avvisi", "cargo", "deny", "check"],
     ],
     osservati: [
-      ["crates/engine/src/ribbon.rs", "la striscia dei documenti, editors/rich/strip.ts"],
-      ["crates/ui-egui/src/ribbon.rs", "la striscia dei documenti, editors/rich/strip.ts"],
+      ["crates/engine/src/ribbon.rs", "la barra dei documenti, editors/documenti/bar/"],
+      ["crates/ui-egui/src/ribbon.rs", "la barra dei documenti, editors/documenti/bar/"],
       ["crates/ui-egui/src/mini_toolbar.rs", "la mini-barra dei documenti"],
     ],
   },

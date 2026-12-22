@@ -70,6 +70,7 @@ export const editingMethods = {
       return;
     }
     if (!this._workbook || !this._isVisiblePosition(position)) return;
+    this._forgetLeapNotice();
     const refusal = this._writeRefusal(position);
     if (refusal) {
       this._refuse(refusal);
@@ -112,7 +113,7 @@ export const editingMethods = {
       // la cella aperta sta sopra di lei). Scorre solo il testo nel campo.
       const editor = this._cellEditor;
       if (editor.placeCursor(editor.getDoc().length)) {
-        editor.focus();
+        this._takeFocus(editor);
         const scroller = this._cellEditorField.querySelector<HTMLElement>(".cm-scroller");
         if (scroller && scroller.scrollHeight > scroller.clientHeight) scroller.scrollTop = scroller.scrollHeight;
       } else {
@@ -361,6 +362,8 @@ export const editingMethods = {
   _commitAfterBlur(this: GridEngine, owner: "cell" | "formula"): void {
     queueMicrotask(() => {
       if (this._destroyed || this._editing?.owner !== owner) return;
+      // La coda di un salto scrive ancora nella cella: la chiude lei.
+      if (this._leaping && owner === "cell") return;
       // Un clic che punta un riferimento può portare via il fuoco: torna al
       // campo della formula, che resta aperto.
       if (this._drag?.kind === "point") {
@@ -400,7 +403,7 @@ export const editingMethods = {
     // Il fuoco torna alla griglia, se nel frattempo non si è aperta un'altra
     // cella: le toglierebbe il fuoco, e la confermerebbe.
     if (restoreFocus) queueMicrotask(() => {
-      if (!this._destroyed && !this._editing) this._viewport.focus();
+      if (!this._destroyed && !this._editing) this._takeFocus(this._viewport);
     });
   },
 

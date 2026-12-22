@@ -7,8 +7,7 @@
 > nel [contratto IPC](ipc-contract.md#documenti-di-videoscrittura). Nessun
 > editor la scrive più: resta per le letture semplici e per le bozze da
 > convertire ([perché](../architecture/rich-surface-and-proofing.md#la-proiezione)).
-> **Fonti autorevoli:** `crates/fub-format-rich/src/projection.rs` e
-> `apps/client/src/editors/rich/projection.ts`, con le fixture
+> **Fonti autorevoli:** `crates/fub-format-rich/src/projection.rs`, con le fixture
 > `apps/client/src/__fixtures__/rich-projection.json` e `rich-closed.json`.
 
 ## Campi
@@ -122,7 +121,7 @@ proiezione malformata.
 
 Una cella vuota del file si legge con `blocks` vuoto. Nell'`.odt`, al ritorno,
 una cella con `k` che porta un solo paragrafo vuoto senza `k` (quello che
-ProseMirror vi mette) vale come la cella vuota e si riscrive com'era; una
+un editor vi mette) vale come la cella vuota e si riscrive com'era; una
 cella nuova, senza `k`, si scrive coi suoi blocchi, il paragrafo vuoto
 compreso, e si rilegge uguale.
 
@@ -237,18 +236,16 @@ toccato resta il markup del file. Il pacchetto `.odt` non si salva ancora
 
 Gli errori del codec arrivano tipizzati con chiave di catalogo `host.rich.*`.
 La forma della proiezione è di `crates/fub-format-rich/src/projection.rs`; la
-fixture `apps/client/src/__fixtures__/rich-projection.json` la lega alla
-shell nei due versi, e `rich-closed.json` ne porta i blocchi chiusi
+fixture `apps/client/src/__fixtures__/rich-projection.json` la tiene ferma, e
+`rich-closed.json` ne porta i blocchi chiusi
 (`crates/fub-format-rich/tests/ts_projection.rs`). `rich-senza-perdite.json`
-è la proiezione di `Senza perdite.docx` del corpus; su di lei la shell fa una
-raffica di modifiche e l'annulla di tutto, e `rich-annulla.json` (snapshot di
-`apps/client/src/editors/rich/undo.test.ts`) porta le proiezioni salvate per
-strada, che il codec salva in fila tornando al contenuto di partenza.
+è la proiezione di `Senza perdite.docx` del corpus. Tre fixture sono congelate
+com'erano uscite dall'editor di prima, e provano che le sue bozze si salvano
+ancora: `rich-edited.json` (la prima fixture, modificata), `rich-annulla.json`
+(una raffica di modifiche e l'annulla di tutto, che il codec salva in fila
+tornando al contenuto di partenza) e `rich-surrogato.json`.
 
 La proiezione porta solo testo Unicode valido: serde rifiuta un surrogato
-UTF-16 senza la sua metà, e il salvataggio fallirebbe per intero. La shell
-non lascia il cursore fra le due metà di una coppia (una posizione calcolata
-torna davanti al carattere intero) e, scrivendo, sostituisce un surrogato
-rimasto solo con U+FFFD; `rich-surrogato.json` (snapshot di
-`apps/client/src/editors/rich/surrogates.test.ts`) è una proiezione così, che
-il codec salva sullo stesso file.
+UTF-16 senza la sua metà, e il salvataggio fallirebbe per intero. L'editor di
+prima lo sostituiva con U+FFFD: `rich-surrogato.json` è una proiezione così,
+che il codec salva sullo stesso file.

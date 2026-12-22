@@ -294,7 +294,7 @@ fn le_righe_con_un_editor_dicono_quale() {
         #[cfg(feature = "lavagna")]
         ("fub.lavagna", &["editors/canvas"]),
         #[cfg(feature = "rich")]
-        ("fub.rich", &["editors/rich"]),
+        ("fub.rich", &["editors/documenti"]),
         #[cfg(feature = "xlsx")]
         ("fub.xlsx", &["editors/grid"]),
         #[cfg(feature = "draw")]

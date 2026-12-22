@@ -590,7 +590,7 @@
    Nata dalle regole del nastro dei fogli di una volta, con lo stesso testo,
    lo stesso ordine e la stessa specificità. Il kit mette `kit-ribbon` sulla
    radice e `kit-ribbon-<parte>` accanto a `<prefisso>-<parte>` su ogni
-   pezzo. La usa la barra del documento (`editors/rich/ribbon.ts`).
+   pezzo.
    Il vassoio più chiaro e le sezioni come le schede dell'ispettore (scelte
    del 2026-11-04) stanno dentro queste regole: una per selettore. */
 /* La barra di serie è una testata di Fub, non un nastro d'ufficio. Le sezioni

@@ -102,13 +102,10 @@ file.
 ### La proiezione
 
 La [proiezione](../reference/rich-projection.md) (`fub-rich`) è la forma JSON
-che un editor precedente scambiava con l'host. Nessuna superficie la modifica
-più. Resta per le letture semplici di `read_document` (l'anteprima, la ricerca, la CLI)
-e per convertire in pacchetto le bozze scritte da quell'editor
-(`migrazione_bozze.rs`). Il suo codice nel client
-(`apps/client/src/editors/rich/`) non si monta più: l'editor dei documenti ne
-usa soltanto alcuni pezzi condivisi (i nomi dei modi, le scorciatoie, la
-geometria del lazo e l'editor dei disegni con il suo SVG).
+che un editor precedente scambiava con l'host. Quell'editor non c'è più, e
+nel client non ne resta codice. La proiezione resta per le letture semplici di
+`read_document` (l'anteprima, la ricerca, la CLI) e per convertire in
+pacchetto le bozze scritte da quell'editor (`migrazione_bozze.rs`).
 
 ## Correttore condiviso
 

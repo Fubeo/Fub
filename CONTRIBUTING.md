@@ -103,7 +103,6 @@ node .github/scripts/check-error-literals.mjs
 node .github/scripts/check-rust-comments.mjs
 node .github/scripts/check-codemirror-boundary.mjs
 node .github/scripts/check-tabella-boundary.mjs
-node .github/scripts/check-prosemirror-boundary.mjs
 node .github/scripts/check-inline-theme.mjs
 node .github/scripts/check-doc-links.mjs
 node .github/scripts/check-doc-orphans.mjs
