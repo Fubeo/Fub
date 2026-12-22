@@ -88,34 +88,47 @@ export function gtkWatcher(onLine) {
   };
 }
 
-/// Apre una sessione. Se intanto l'app muore con `GTK_FAILED`, non aspetta il
-/// driver (WebKitWebDriver aspetterebbe cinque minuti un'app già morta):
-/// interrompe la richiesta, fa ripartire il driver e riprova **una volta**,
-/// con un avviso nel log. Al secondo fallimento rilancia `GtkFailed`, dopo aver
-/// rimesso in piedi il driver per lo scenario dopo. Ogni altro errore passa
-/// com'è, senza nuovi tentativi.
+/// L'app non ha risposto entro il tempo dell'avvio.
+export class StartTimedOut extends Error {
+  constructor(ms) {
+    super(`nessuna risposta in ${ms / 1000} s`);
+    this.name = "StartTimedOut";
+  }
+}
+
+/// Apre una sessione. Se intanto l'app muore con `GTK_FAILED`, o non risponde
+/// entro `timeoutMs`, non aspetta il driver (WebKitWebDriver aspetterebbe
+/// cinque minuti): interrompe la richiesta, fa ripartire il driver e riprova
+/// **una volta**, con un avviso. Al secondo fallimento rilancia l'errore, dopo
+/// aver rimesso in piedi il driver per lo scenario dopo. Ogni altro errore
+/// passa com'è, senza nuovi tentativi.
 ///
 /// - `open(signal)`: la richiesta della sessione, che `signal` interrompe;
 /// - `watch(onLine)`: iscrive `onLine` alle righe con `GTK_FAILED` e torna la
 ///   funzione che la disiscrive;
 /// - `restart()`: ferma il driver con ciò che ha avviato e lo rimette in ascolto;
-/// - `log(text)`: dove va l'avviso.
-export async function openWithGtkRetry(label, { open, watch, restart, log }) {
+/// - `log(text)`: dove va l'avviso;
+/// - `timeoutMs`: quanto si aspetta un avvio.
+export async function openWithRetry(label, { open, watch, restart, log, timeoutMs }) {
   for (let attempt = 1; ; attempt++) {
     const aborter = new AbortController();
     let unwatch = () => {};
+    let timer;
     const died = new Promise((_, fail) => {
       unwatch = watch((line) => fail(new GtkFailed(line)));
+      timer = setTimeout(() => fail(new StartTimedOut(timeoutMs)), timeoutMs);
     });
     try {
       return await Promise.race([open(aborter.signal), died]);
     } catch (error) {
-      if (!(error instanceof GtkFailed)) throw error;
+      if (!(error instanceof GtkFailed || error instanceof StartTimedOut)) throw error;
       aborter.abort();
       await restart();
       if (attempt > 1) throw error;
-      log(`⚠ ${label}: l'app non ha inizializzato GTK (${error.message}); driver riavviato, un solo nuovo tentativo`);
+      const why = error instanceof GtkFailed ? "l'app non ha inizializzato GTK" : "l'app non è partita";
+      log(`⚠ ${label}: ${why} (${error.message}); driver riavviato, un solo nuovo tentativo`);
     } finally {
+      clearTimeout(timer);
       unwatch();
     }
   }
