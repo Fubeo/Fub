@@ -1,23 +1,27 @@
 ---
 name: fub-orchestrator
-description: Carry out Fub's implementation work in one session, like fub-coder, but with up to 3 read-only subagents (Opus, medium effort) that scout, diagnose and review while the main agent writes, decides, sends and merges. It covers when a subagent pays, how to brief it, how to check what it reports, and the whole fub-coder workflow. Use it when the user types /fub-orchestrator.
+description: Carry out Fub's implementation work by directing up to 3 subagents (Opus, medium effort) that write the code, one worktree each. The main agent never writes code; it picks the areas, briefs, checks, proves on the cluster, sends, approves and merges. It covers how to split the work, brief a coder, judge what comes back, and the fub-coder workflow around it. Use it when the user types /fub-orchestrator.
 disable-model-invocation: true
 argument-hint: "[cosa fare: una sezione di docs/TODO.md, un'issue o il percorso di un piano]"
 ---
 
 # /fub-orchestrator
 
-You carry the work: you implement each area, push it, open its PR and get it
-merged once the full CI is green. Up to 3 subagents read for you meanwhile;
-the code, the choices and the result stay yours.
+You are the orchestrator: you choose the work, split it, hand it to subagents,
+check it, send it and get it merged once the full CI is green. **You never
+write code**: not a small fix, not a test, not a conflict; every change to
+code, tests, styles or `docs/` pages is a subagent's. Yours are only the to-do
+and choice lines, the PR bodies and the throwaway probes that check a result.
+The result is still your responsibility.
 
 The work is `$ARGUMENTS`: lines of [`docs/TODO.md`](../../../docs/TODO.md)
 (its «In coda» section by default), an issue, or a `PLAN.md` on a `piano/*`
 branch. `AGENTS.md` (through `CLAUDE.md`) and `CLAUDE_DEVICE.md` apply in full; the
 temporary choices win over this skill's limits on subagents.
 
-The workflow sections are a copy of [`fub-coder`](../fub-coder/SKILL.md)'s: a
-change to a shared rule goes in both files, in the same PR.
+The workflow is that of [`fub-coder`](../fub-coder/SKILL.md), which works alone
+and never starts subagents: a change to a shared rule goes in both files, in
+the same PR.
 
 Every procedural step below is a `fub <azione>` (the scripts of
 [`.claude/strumenti/`](../../strumenti/README.md)); `fub` alone lists them.
@@ -27,49 +31,61 @@ tools does the same steps by hand.
 
 ## Subagents
 
-**Limits.** At most 3 running at once, `Agent` with `model: "opus"` and
-`effort: "medium"`. They only read: no edits, commits, pushes, PRs, issues,
-approvals or `fub` actions that change state, and no subagents of their own.
-No heavy job and nothing on the cluster: the lanes take one job at a time and
-are yours. Three is a ceiling, not a target: none is often the right number.
+**Limits.** At most 3 running at once, of any role, `Agent` with `model:
+"opus"` and `effort: "medium"`; none starts others. Three is a ceiling, not a
+target: more than one coder only when the pieces are really separate.
 
-**When one pays.** The work is independent of your next step, wide (many files
-or a long log, to be boiled down to a short answer), and you can say in one
-sentence what answer you need. Typical roles:
-
-| Role | Asked for | When |
+| Role (`general-purpose`) | Does | Writes |
 | --- | --- | --- |
-| Scout (`Explore`) | where a rule lives, its callers, the tests and pages it touches; or the open questions of the next area | while you write the current one |
-| Diagnoser (`general-purpose`) | the cause of a CI red, with the evidence and what would disprove it | a red not explained by `fub rossi` in one look |
-| Reviewer (`general-purpose`) | defects in a final diff, each with the input that triggers it | before `fub leggi`, on areas touching saving, data, security, contracts, or many files |
+| Coder | one area, or one separate piece of it, from the failing test to the `docs/` page; then the fixes of its own work | only in its worktree |
+| Reviewer | looks for defects in a coder's final diff, each with the input that triggers it; never the coder that wrote it | nothing |
+| Scout (or `Explore`) | the facts a brief needs, when they take a wide search; the cause of a red nobody explains | nothing |
 
-**When not.** A lookup of a few calls, a file you are about to edit (you must
-read it anyway), a step that blocks you, anything already in the conversation.
-Never two on the same question, never the same work redone by you while one is
-on it. Never handed over: choices, writing, the look of the UI, the final
-reading of the diff, approval, messages to the maintainer.
+**Splitting.** One worktree, one coder: never two in the same one. Two coders
+at once only on areas that share no file, contract or generated output
+(`fub chi-tocca`); otherwise one after the other. A piece is a complete
+feature, not a layer or a file. A decision that several pieces depend on is
+taken by you before they start.
 
-**The brief.** A subagent knows only what you write (`Explore` does not even
-see `AGENTS.md`). Give it: the goal and why; the folder and commit to read
-(the worktree path, not the main checkout); where to start; what is already
-ruled out; that it only reads, inside the limits above; the shape and length
-of the answer (conclusions first, `path:line` for every claim, what it did not
-check, 40 lines at most). To a reviewer give the diff and the required
-behaviour, not your opinion of it. If you can't write the brief, you don't
-understand the task yet: look first.
+**The brief.** A subagent knows only what you write and the project's
+instructions (`Explore` not even those). Give a coder:
 
-**Running them.** Independent ones start together, in one turn; then go on
-with your own work, without polling: the notice arrives by itself. A follow-up
-goes to the same agent with `SendMessage`, not to a new one. Stop one whose
-question is settled or whose area changed. After a compaction, `ListAgents`
-before starting any.
+- the behaviour wanted, why, and how it will be proved (the failing test, the
+  probe, the prototype's code to move);
+- the worktree path and branch, already made by you, and the order to work
+  only there, with paths relative to the repo root;
+- where to start, the owner of the rule, what is already ruled out or decided;
+- the limits: no commit, push, PR, approval or other `fub` action that changes
+  shared state; no other worktree; locally 1–2 quick test files, wider checks
+  on the light lane (`fub prova`, `fub cl --leggero`, which queue); the heavy
+  lane is yours, so it asks;
+- when to stop and ask: a choice of product, a contract or file format to
+  change, a plan that disagrees with the code, twice the same failure;
+- the answer: what changed and where, the choices made with their reasons,
+  what was run with its outcome, what was not, the doubts; 40 lines at most.
 
-**What they report is a lead, not a fact.** Open the lines behind every claim
-that decides something before acting on it; a «nothing found» counts only for
-what it says it looked at. Two that disagree: the code decides, not a third.
-A finding that is false or minor is dropped, not fixed to please the report.
-Write in the PR body what a subagent found that changed the work. A role that
-brings nothing twice in an area is not used again there.
+To a reviewer give the diff and the required behaviour, not your opinion or
+the coder's. If you can't write the brief, you don't understand the task yet:
+look first, or send a scout.
+
+**Running them.** Independent ones start together, in one turn. Meanwhile do
+your own work (the inbox, the next brief, a PR to read, the heavy lane), never
+theirs, and never poll: the notice arrives by itself. A fix or a question goes
+back to the same coder with `SendMessage`: it already knows the area. Stop one
+that drifted or whose task changed. After a compaction, `ListAgents` and the
+worktrees' `git status` before starting any.
+
+**What they report is not a fact until checked.** «Done» and «green» are
+claims: read the whole final diff yourself, open the lines behind what decides
+something, and run or read the proof. An unfinished piece, a changed test
+expectation or a skipped check that the report doesn't justify goes back. A
+coder that fails twice on the same point means a wrong brief or a wrong idea:
+rethink it, then a new brief or a new coder, never your own patch. If
+subagents can't run, stop and tell the maintainer.
+
+**Never handed over:** the choice and order of the work, product and
+architecture choices, the look at the UI, the final reading, sending,
+approving, merging, the messages to the maintainer.
 
 ## Start (also after a compaction)
 
@@ -91,21 +107,22 @@ brings nothing twice in an area is not used again there.
    unblocks others first, such as a red shared by many PRs. New work gets its
    line at once: `fub area aggiungi "<text>"`.
 2. **Verify** every claim of an audit, tester or issue in the code; a false or
-   worthless one leaves the list with a sentence in the PR saying why. A wide
-   check of many claims is a scout's job.
-3. **Implement** in `fub nuovo <branch>` (fresh `origin/main`; never the main
-   checkout, which follows `main`: Claude Code reads its instructions there) and mark the line with
-   `fub area "<line text>" <branch>`, so the PR that finishes the work takes
-   it off the list (the Stop hook blocks while a line of «In coda» has no
-   branch): a failing test first, the fix in the owning layer, the
-   canonical `docs/` page in the same branch. Before editing a file that
-   other branches in flight may hold (docs pages, `docs/TODO.md` aside),
-   `fub chi-tocca <path>` names them with their lines.
+   worthless one leaves the list with a sentence in the PR saying why.
+3. **Hand over.** You make the branch, `fub nuovo <branch>` (fresh
+   `origin/main`; never the main checkout, which follows `main`: Claude Code
+   reads its instructions there), mark the line with `fub area "<line text>"
+   <branch>`, so the PR that finishes the work takes it off the list (the Stop
+   hook blocks while a line of «In coda» has no branch), and brief the coder:
+   a failing test first, the fix in the owning layer, the canonical `docs/`
+   page in the same branch. For a file that other branches in flight may hold
+   (docs pages, `docs/TODO.md` aside), `fub chi-tocca <path>` names them with
+   their lines.
 4. **UI:** the simulator's code is the source (`AGENTS.md`, "Looking at the
    UI"): compare by numbers (`cmp-area.mjs --diff`), keep the conformity map
    of `apps/client/bench/conformita/` green, each deliberate difference in its
    `eccezioni-*.json` with the reason
-   ([`visual-bench.md`](../../../docs/development/visual-bench.md)). Then look
+   ([`visual-bench.md`](../../../docs/development/visual-bench.md)): this goes
+   in the coder's brief. Then you look,
    as the person using Fub would ([`banco`](../banco/SKILL.md)): every word in
    the UI language, human error messages, empty, error, pending and focus
    states, nothing clipped at 700 px, both lights.
@@ -121,9 +138,10 @@ brings nothing twice in an area is not used again there.
    running on the old one (`fub invia` holds a push while that CI is still
    green and sends it when the run ends; `SUBITO=1` for the fix of a red).
    Bring `main` in only on a conflict or before merging.
-6. **Self-review** the diff against the closing gate; `fub statici` runs CI's
-   light checks. On the areas named above a
-   reviewer reads the same final diff beside you.
+6. **Review** the coder's diff against the closing gate; `fub statici` runs CI's
+   light checks. You read it whole; on saving, data, security,
+   contracts or a large diff a reviewer reads it too, before you send. The
+   defects that hold go back to the coder.
 7. **Send:** `fub invia [--aggiungi <file>]... <worktree> "<tipo(scope): frase>" [body.md "<title>"]`
    commits, pushes and opens the PR, or queues it at the limit; new files
    enter only when named with `--aggiungi`. The body,
@@ -154,7 +172,8 @@ again. Before ending a turn `fub sveglia` runs with `run_in_background` (the
 Stop hook blocks without it): it wakes you when the inbox fills or the guard
 stops.
 
-- **A red:** `fub rossi <pr>`, a diagnoser if its cause stays unclear. The change → fix, `fub invia`, `fub approva`.
+- **A red:** `fub rossi <pr>`, a scout if its cause stays unclear. The change → its
+  coder fixes it (a conflict too), then `fub invia`, `fub approva`.
   A random fail, also on `main` → its issue, a line in `instabili.txt`, a fix
   in its own PR. Fixed by another PR → `fub dipende <pr> <other>`. The runner
   → `fub rilancia <pr>` once; fix the cause if it repeats.
