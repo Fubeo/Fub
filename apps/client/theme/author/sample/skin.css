@@ -51351,6 +51351,7 @@ footer.pane-status .status-focus-exit:hover {
 .mtab-ico {
   width: 20px;
   height: 20px;
+  padding: 0;
   flex: none;
   border-radius: 5px;
   display: grid;
@@ -51476,8 +51477,8 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--muted);
   cursor: grab;
   transition:
-    background var(--duration-state) var(--ease),
-    color var(--duration-state) var(--ease);
+    background 120ms var(--ease),
+    color 120ms var(--ease);
 }
 
 .box-grip > * {
@@ -51578,8 +51579,22 @@ footer.pane-status .status-focus-exit:hover {
   padding: 0 4px 6px;
 }
 
+/* Struttura: le righe del prototipo (26 px, 13 px di testo), accanto al filo
+   che la vista porta a sinistra (`nodes.css`): a sinistra restano squadrate, e
+   il corpo lascia posto alla tacca della voce corrente, alta 16 px. */
 .box-b[data-view-id="outline"] {
   padding-left: 16px;
+}
+
+.box-b[data-view-id="outline"] .ui-tree-label {
+  min-height: 26px;
+  border-radius: 0 8px 8px 0;
+  font-size: 13px;
+}
+
+.box-b[data-view-id="outline"] .ui-tree-item[aria-selected="true"] > .ui-tree-label::after {
+  top: 5px;
+  bottom: 5px;
 }
 
 .box .box-b details > summary {
@@ -51630,7 +51645,9 @@ footer.pane-status .status-focus-exit:hover {
   border-radius: 2px;
   background: var(--border-strong);
   opacity: 0;
-  transition: opacity 140ms var(--ease);
+  transition:
+    opacity 140ms var(--ease),
+    background var(--duration-state) var(--ease);
 }
 
 .box-size:hover::before {
@@ -51655,7 +51672,11 @@ footer.pane-status .status-focus-exit:hover {
   border-radius: 3px;
   background: var(--border-strong);
   opacity: 0;
-  transition: opacity 140ms var(--ease);
+  transition:
+    opacity 140ms var(--ease),
+    background var(--duration-state) var(--ease),
+    width 140ms var(--ease),
+    margin-left 140ms var(--ease);
 }
 
 .box[data-h="fill"] .box-size::after {
@@ -51749,6 +51770,11 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--muted);
   cursor: pointer;
   transition: background var(--duration-state) var(--ease);
+}
+
+.context-menu.icon-pick button > svg {
+  width: 18px;
+  height: 18px;
 }
 
 .context-menu.icon-pick button:hover,
@@ -51892,13 +51918,19 @@ footer.pane-status .status-focus-exit:hover {
 .box-b[data-view-id="backlinks"] .ui-section > summary,
 .box-b[data-view-id="properties"] .ui-section > summary {
   min-height: 26px;
-  padding: 4px 2px 2px 8px;
-  align-items: center;
+  padding: 0 2px 5px 8px;
+  align-items: flex-end;
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
+}
+
+/* Il triangolo, che nel prototipo non c'è, a metà della riga del titolo. */
+.box-b[data-view-id="backlinks"] .ui-section > summary::before,
+.box-b[data-view-id="properties"] .ui-section > summary::before {
+  margin-bottom: 3px;
 }
 
 .box-b[data-view-id="backlinks"] .ui-list-item,
@@ -51916,6 +51948,7 @@ footer.pane-status .status-focus-exit:hover {
 
 .box-b[data-view-id="backlinks"] .ui-list-item:has(.ui-list-item-subtitle) {
   min-height: 44px;
+  padding-bottom: 0;
   align-content: start;
 }
 

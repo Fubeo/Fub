@@ -98,7 +98,9 @@ function editing(drafts: readonly PdfMarkDraft[]) {
       retain: () => () => {},
       attachSurface: () => () => {},
       readForSurface: async () => ({ text: seed.text() }),
-      acceptSurfaceChange: () => {},
+      acceptSurfaceChange: () => ({ kind: "accepted" }),
+      text: () => undefined,
+      vaultFor: () => undefined,
     } as unknown as PdfAnnotationHost,
   });
   const view = mountPdfView(host, { title: "lasso.pdf", documentId: "Libri/lasso.pdf", doc: makeDoc(), annotations: session, openExternal: null, retry: () => {} });
