@@ -1,15 +1,17 @@
-// La Scrivania del banco (T40): `?scrivania=1` piena, `?scrivania=vuota` con
-// i riquadri senza niente da dire, `?scrivania=nessuno` con tutti i riquadri
+// La Scrivania del banco: `?scrivania=1` piena, `?scrivania=vuota` con i
+// riquadri senza niente da dire, `?scrivania=nessuno` con tutti i riquadri
 // tolti.
 //
-// L'albero ha la forma che disegna il provider vero (`dashboard/desk.rs` in
-// fub-features), già tradotto: le chiavi `desk:<id>`, la riga di comandi
-// `fub:desk-tile` con un'azione pronta per ogni posto, «Rimetti:» in fondo.
-// Le azioni `desk.move`, `desk.hide` e `desk.show` cambiano davvero l'ordine
-// di questa scenografia, così il trascinamento e Ctrl Maiusc ↑↓ si vedono.
-// Il mese è agosto 2026 con oggi il 19, il giorno del banco (`MOMENT`): la foto non cambia col
-// calendario.
-import type { ActionRef, UiNode } from "../src/host/contract";
+// Manda il nodo `fub:desk` del provider vero (`dashboard/desk.rs` in
+// fub-features): due colonne, le azioni di spostamento pronte per ogni posto,
+// i dati di ogni riquadro. Le azioni cambiano davvero questa scenografia:
+// spostare, togliere, rimettere, spuntare, scegliere la Base, girare i mesi.
+// Il mese è agosto 2026 con oggi il 19, il giorno del banco (`MOMENT`): la foto
+// non cambia col calendario.
+import type { ActionRef, FieldValue, UiNode } from "../src/host/contract";
+import type { CalendarTask } from "../src/ui/calendar";
+import type { DeskBoardPayload } from "../src/ui/desk-board";
+import { calendarPayload } from "./calendar-scene";
 
 export type DeskCase = "piena" | "vuota" | "nessuno";
 
@@ -20,172 +22,148 @@ export function deskCase(param: string | null): DeskCase | null {
   return null;
 }
 
-const ALL = ["pinned", "recent", "tasks", "base", "month"] as const;
-type Tile = (typeof ALL)[number];
-
-const TITLES: Record<Tile, string> = {
-  pinned: "Appuntate",
-  recent: "Recenti",
-  tasks: "Compiti di oggi",
-  base: "Base",
-  month: "Il mese",
-};
+type Tile = "pinned" | "recent" | "tasks" | "base" | "month";
+const ALL: readonly Tile[] = ["pinned", "recent", "tasks", "base", "month"];
+const TODAY = "2026-08-19";
 
 const action = (name: string, payload: unknown = null): ActionRef => ({ action: name, payload });
-const text = (content: string): UiNode => ({ node: "text", content });
-const keyed = (key: string, node: UiNode): UiNode => ({ ...node, key }) as UiNode;
-const empty = (title: string, detail: string | null = null): UiNode => ({ node: "empty_state", title, detail, action: null });
-const button = (label: string, act: ActionRef, intent: "neutral" | "primary" = "neutral"): UiNode =>
-  ({ node: "button", label, intent, action: act }) as UiNode;
+const open = (doc: string): ActionRef => action("desk.open", { doc });
+const titleOf = (doc: string): string => doc.slice(doc.lastIndexOf("/") + 1).replace(/\.md$/, "");
+const folderOf = (doc: string): string => doc.slice(0, Math.max(0, doc.lastIndexOf("/")));
+const note = (doc: string) => ({ doc, title: titleOf(doc), folder: folderOf(doc), open: open(doc) });
 
-function note(path: string, subtitle: string | null, key: string): UiNode {
-  const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "");
-  return {
-    node: "list_item",
-    title: name,
-    subtitle,
-    action: action("desk.open", { doc: path }),
-    selected: false,
-    key,
-    drag: { kind: "document", doc: path },
-  } as UiNode;
-}
+const PINNED = [
+  { ...note("Progetti/Il banco che vede.md"), excerpt: "Le foto di ogni schermata, confrontate a ogni modifica: chi cambia una regola vede subito dove si sposta qualcosa." },
+  { ...note("Guida/Sintassi di Fub.md"), excerpt: "Titoli, elenchi, compiti, tabelle e collegamenti: tutto quello che una nota sa dire." },
+];
+const RECENT = [
+  { ...note("Diario/2026-08-19.md"), mtime: String(Date.parse("2026-08-19T09:12:00+02:00")) },
+  { ...note("Guida/Frammenti di codice.md"), mtime: String(Date.parse("2026-08-18T18:40:00+02:00")) },
+  { ...note("Casa/Affitto di via Roma.md"), mtime: String(Date.parse("2026-08-17T11:05:00+02:00")) },
+  { ...note("Archivio/Prima idea.md"), mtime: String(Date.parse("2026-08-02T21:30:00+02:00")) },
+];
+const TASKS: readonly { day: string; text: string; doc: string; at: number }[] = [
+  { day: "2026-08-17", text: "Spedire la ricevuta", doc: "Casa/Affitto di via Roma.md", at: 8 },
+  { day: TODAY, text: "Pagare l'affitto", doc: "Casa/Affitto di via Roma.md", at: 12 },
+  { day: TODAY, text: "Rivedere le foto del banco", doc: "Progetti/Il banco che vede.md", at: 40 },
+];
+const NOTES = {
+  "2026-08-04": { title: "2026-08-04", lines: 1 },
+  "2026-08-12": { title: "2026-08-12", lines: 2 },
+  [TODAY]: { title: TODAY, lines: 3, doc: "Diario/2026-08-19.md" },
+};
+const BASES = [{ doc: "Opere.base", title: "Opere" }, { doc: "Liste/Libri.base", title: "Libri" }];
 
-function body(tile: Tile, full: boolean): UiNode[] {
-  switch (tile) {
-    case "pinned":
-      return full
-        ? [{ node: "list", items: [
-            note("Progetti/Il banco che vede.md", "Progetti", "pinned:Progetti/Il banco che vede.md"),
-            note("Guida/Sintassi di Fub.md", "Guida", "pinned:Guida/Sintassi di Fub.md"),
-          ] }]
-        : [empty("Nessuna nota appuntata", "Le note che appunti compaiono qui.")];
-    case "recent":
-      return full
-        ? [{ node: "list", items: [
-            note("Diario/2026-08-19.md", "19 ago 2026, 09:12", "recent:Diario/2026-08-19.md"),
-            note("Guida/Frammenti di codice.md", "18 ago 2026, 18:40", "recent:Guida/Frammenti di codice.md"),
-            note("Casa/Affitto di via Roma.md", "17 ago 2026, 11:05", "recent:Casa/Affitto di via Roma.md"),
-            note("Archivio/Prima idea.md", "2 ago 2026, 21:30", "recent:Archivio/Prima idea.md"),
-          ] }]
-        : [empty("Nessuna nota nel vault")];
-    case "tasks":
-      return full
-        ? [{ node: "list", items: [
-            { node: "list_item", title: "Pagare l'affitto", subtitle: "Affitto di via Roma", action: action("desk.open", { doc: "Casa/Affitto di via Roma.md" }), selected: false, key: "task:Casa/Affitto di via Roma.md#12" } as UiNode,
-            { node: "list_item", title: "Rivedere le foto del banco", subtitle: "Il banco che vede", action: action("desk.open", { doc: "Progetti/Il banco che vede.md" }), selected: false, key: "task:Progetti/Il banco che vede.md#40" } as UiNode,
-          ] }]
-        : [empty("Nessun compito per oggi")];
-    case "base":
-      return full
-        ? [
-            keyed("base:Opere.base", {
-              node: "custom",
-              ns: "fub:base",
-              payload: { base: "Opere.base" },
-              fallback: [{ node: "list_item", title: "Opere", subtitle: "Apri la Base", action: action("desk.open", { doc: "Opere.base" }), selected: false } as UiNode],
-            }),
-            keyed("base-choice", { node: "select", field: "base", label: "Base da mostrare", value: ["Opere.base"], options: [{ value: "", label: "Nessuna" }, { value: "Opere.base", label: "Opere.base" }], multiple: false, action: action("desk.base") } as UiNode),
-          ]
-        : [
-            empty("La Base scelta non c'è più", "«Vecchia» è stata spostata o cancellata. Scegline un'altra qui sotto."),
-            keyed("base-choice", { node: "select", field: "base", label: "Base da mostrare", value: [""], options: [{ value: "", label: "Nessuna" }, { value: "Liste/Libri.base", label: "Liste/Libri.base" }], multiple: false, action: action("desk.base") } as UiNode),
-          ];
-    case "month":
-      return month();
-  }
-}
-
-/// Agosto 2026: il primo è sabato, le settimane cominciano il lunedì.
-function month(): UiNode[] {
-  const days = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
-  const offset = 5;
-  const rows: UiNode[] = [];
-  for (let week = 0; week * 7 - offset < 31; week++) {
-    const cells: UiNode[] = [];
-    for (let d = 0; d < 7; d++) {
-      const n = week * 7 + d - offset + 1;
-      if (n < 1 || n > 31) {
-        cells.push(text(""));
-        continue;
-      }
-      const date = `2026-08-${String(n).padStart(2, "0")}`;
-      cells.push(keyed(date, button(String(n), action("desk.day", { date }), n === 19 ? "primary" : "neutral")));
-    }
-    rows.push(keyed(`week-${week}`, { node: "row", cells, action: null }));
-  }
-  return [
-    text("Agosto 2026"),
-    keyed("month-2026-08", {
-      node: "table",
-      columns: days.map((title) => ({ title, align: "center" })),
-      rows,
-    } as UiNode),
-  ];
-}
-
-function frame(instance: string, tile: Tile, at: number, count: number, full: boolean): UiNode {
-  const key = `desk:${tile}`;
-  const moves = Array.from({ length: count }, (_, to) => action("desk.move", { tile, to }));
-  const hide = action("desk.hide", { tile });
-  const fallback: UiNode[] = [];
-  if (at > 0) fallback.push(button("Sposta su", moves[at - 1]!));
-  if (at + 1 < count) fallback.push(button("Sposta giù", moves[at + 1]!));
-  fallback.push(button("Togli", hide));
-  const head = keyed(`${key}:head`, {
-    node: "stack",
-    dir: "row",
-    gap: 8,
-    children: [
-      { node: "heading", level: 3, content: TITLES[tile] },
-      keyed(`${key}:commands`, { node: "custom", ns: "fub:desk-tile", payload: { desk: instance, frame: key, tile, at, moves, hide }, fallback }),
-    ],
-  });
-  return keyed(key, { node: "stack", dir: "column", gap: 6, children: [head, ...body(tile, full)] });
-}
-
-/// La Scrivania di una scena: l'ordine vive qui, come l'impostazione vera.
+/// La Scrivania di una scena: l'ordine e le spunte vivono qui, come
+/// l'impostazione e le note vere.
 export function deskScene(which: DeskCase) {
-  let order: Tile[] = which === "nessuno" ? [] : [...ALL];
   const full = which === "piena";
+  let cols: [Tile[], Tile[]] = which === "nessuno" ? [[], []] : [["pinned", "tasks", "base"], ["recent", "month"]];
+  let base = full ? "Opere.base" : "Vecchia.base";
+  let year = 2026;
+  let month = 8;
+  const done = new Set<number>([40]);
 
-  const tree = (instance: string): UiNode => {
-    const children: UiNode[] = [];
-    if (order.length === 0) {
-      children.push(keyed("desk-empty", empty("La Scrivania è vuota", "Rimetti un riquadro con i bottoni qui sotto.")));
-    } else {
-      children.push(keyed("desk-board", {
-        node: "stack",
-        dir: "row",
-        gap: 12,
-        children: order.map((tile, at) => frame(instance, tile, at, order.length, full)),
-      }));
+  const tasks = () =>
+    (full ? TASKS : []).map((x) => ({
+      ...x,
+      title: titleOf(x.doc),
+      late: x.day < TODAY,
+      done: done.has(x.at),
+      toggle: action("desk.toggle", { doc: x.doc, at: x.at }),
+      open: open(x.doc),
+    }));
+
+  const content = (tile: Tile): { n: number | null; data: unknown } => {
+    switch (tile) {
+      case "pinned":
+        return { n: full ? 5 : 0, data: { items: full ? PINNED : [], more: full ? 3 : 0 } };
+      case "recent":
+        return { n: full ? RECENT.length : 0, data: { items: full ? RECENT : [] } };
+      case "tasks": {
+        const all = tasks();
+        return {
+          n: all.filter((x) => !x.done).length,
+          data: { late: all.filter((x) => x.late), today: all.filter((x) => !x.late), more: 0, unread: 0, unserved: false, failed: false },
+        };
+      }
+      case "base": {
+        const chosen = BASES.find((x) => x.doc === base) ?? null;
+        return {
+          n: null,
+          data: {
+            chosen,
+            missing: chosen || !base ? null : { doc: base, title: titleOf(base).replace(/\.base$/, "") },
+            no_files: false,
+            choices: BASES,
+            set: action("desk.base"),
+            open: chosen ? open(chosen.doc) : null,
+          },
+        };
+      }
+      case "month":
+        return {
+          n: null,
+          data: calendarPayload({
+            year,
+            month,
+            today: TODAY,
+            notes: full ? NOTES : {},
+            tasks: tasks() as CalendarTask[],
+            actions: { open: "desk.day", prev: "desk.month.prev", next: "desk.month.next", today: "desk.month.today" },
+          }),
+        };
     }
-    const hidden = ALL.filter((tile) => !order.includes(tile));
-    if (hidden.length > 0) {
-      children.push(keyed("desk-hidden", {
-        node: "stack",
-        dir: "row",
-        gap: 6,
-        children: [text("Rimetti:"), ...hidden.map((tile) => keyed(`desk-show:${tile}`, button(TITLES[tile], action("desk.show", { tile }))))],
-      }));
-    }
-    return { node: "stack", dir: "column", gap: 12, children };
   };
 
-  const act = (instance: string, name: string, payload: unknown): UiNode => {
-    const p = (payload ?? {}) as { tile?: Tile; to?: number };
-    const tile = p.tile;
-    if (tile && ALL.includes(tile)) {
-      if (name === "desk.move" && order.includes(tile)) {
-        const rest = order.filter((t) => t !== tile);
-        rest.splice(Math.min(p.to ?? 0, rest.length), 0, tile);
-        order = rest;
-      } else if (name === "desk.hide") {
-        order = order.filter((t) => t !== tile);
-      } else if (name === "desk.show" && !order.includes(tile)) {
-        order = [...order, tile];
-      }
+  const tree = (instance: string): UiNode => {
+    const all = tasks();
+    const payload: DeskBoardPayload = {
+      v: 1,
+      desk: instance,
+      head: {
+        today: TODAY,
+        week: 34,
+        daily: full ? { doc: "Diario/2026-08-19.md", title: TODAY } : null,
+        daily_action: action("desk.day", { date: TODAY }),
+        late: all.filter((x) => x.late && !x.done).length,
+        today_open: all.filter((x) => !x.late && !x.done).length,
+      },
+      cols: cols.map((tiles, own) =>
+        tiles.map((tile) => ({
+          tile,
+          hide: action("desk.hide", { tile }),
+          // Un posto in più nell'altra colonna: là il riquadro si aggiunge.
+          drop: cols.map((c, col) =>
+            Array.from({ length: c.length + (col === own ? 0 : 1) }, (_, to) => action("desk.move", { tile, col, to })),
+          ),
+          ...content(tile),
+        })),
+      ) as unknown as DeskBoardPayload["cols"],
+      hidden: ALL.filter((tile) => !cols.flat().includes(tile)).map((tile) => ({
+        tile,
+        show: [action("desk.show", { tile, col: 0 }), action("desk.show", { tile, col: 1 })] as const,
+      })),
+    };
+    return { node: "custom", ns: "fub:desk", payload, fallback: [{ node: "text", content: "La Scrivania" }] };
+  };
+
+  const act = (instance: string, name: string, payload: unknown, fields: readonly FieldValue[] = []): UiNode => {
+    const { tile, col = 0, to, at } = (payload ?? {}) as { tile?: Tile; col?: number; to?: number; at?: number };
+    if (tile && ALL.includes(tile) && ["desk.move", "desk.hide", "desk.show"].includes(name)) {
+      const next = cols.map((c) => c.filter((x) => x !== tile)) as [Tile[], Tile[]];
+      if (name !== "desk.hide") next[col === 1 ? 1 : 0].splice(to ?? Infinity, 0, tile);
+      cols = next;
+    } else if (name === "desk.toggle" && typeof at === "number") {
+      if (!done.delete(at)) done.add(at);
+    } else if (name === "desk.base") {
+      const value = fields.find((f) => f.field === "base")?.value as { value?: unknown } | undefined;
+      base = typeof value?.value === "string" ? value.value : "";
+    } else if (name === "desk.month.today") {
+      [year, month] = [2026, 8];
+    } else if (name === "desk.month.prev" || name === "desk.month.next") {
+      const at = new Date(Date.UTC(year, month - 1 + (name === "desk.month.next" ? 1 : -1), 1));
+      [year, month] = [at.getUTCFullYear(), at.getUTCMonth() + 1];
     }
     return tree(instance);
   };

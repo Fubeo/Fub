@@ -1028,6 +1028,20 @@ describe("la barra della Base scrive solo la chiave toccata", () => {
     } finally { done(); }
   });
 
+  it("scorrere senza far comparire righe nuove non rifà quelle che ci sono, né toglie il fuoco", async () => {
+    const { host, done } = mount();
+    try {
+      await ready(host);
+      const title = host.querySelector<HTMLButtonElement>(".base-title")!;
+      title.focus();
+      const viewport = host.querySelector<HTMLElement>(".base-table-viewport")!;
+      viewport.scrollLeft = 40;
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(title.isConnected).toBe(true);
+      expect(document.activeElement).toBe(title);
+    } finally { done(); }
+  });
+
   it("un filtro che nessuna forma sa dire resta com'è scritto: niente ×, niente Applica", async () => {
     const { host, invokeCommand, done } = mount({ filters: { condition: { property: "tags", op: "contains", value: ["a", "b"] } } });
     try {
