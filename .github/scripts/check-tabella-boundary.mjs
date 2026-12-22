@@ -5,7 +5,7 @@
 // (`i18n/`), il formato degli appunti condiviso (`editors/core/tsv.ts`) e il
 // proprietario di ascoltatori e osservatori (`ui/lifetime.ts`, che la regola
 // degli owner chiede a ogni pezzo), oltre ai suoi stessi moduli. Niente `editors/*` (salvo `tsv.ts`), niente
-// ProseMirror, niente CodeMirror, niente `@tauri-apps`, e nessun pacchetto npm
+// CodeMirror, niente `@tauri-apps`, e nessun pacchetto npm
 // (i suoi test prendono in più `vitest`): un elenco che permette, invece di uno
 // che vieta, è l'unico che non si apre da solo il giorno in cui arriva una
 // dipendenza nuova.
@@ -181,7 +181,6 @@ function reason(relative, specifier) {
   if (!value.startsWith(".")) {
     if (TEST_FILE.test(relative) && TEST_PACKAGES.includes(value)) return null;
     if (/^@codemirror\/|^codemirror(?:\/|$)/.test(value)) return "CodeMirror";
-    if (/^prosemirror-|^@prosemirror\//.test(value)) return "ProseMirror";
     if (/^@tauri-apps\//.test(value)) return "API di Tauri";
     return "pacchetto npm";
   }
@@ -238,7 +237,7 @@ function selfTest(typescript) {
   const forbidden = `
     import { EditorView } from "@codemirror/view";
     import editor from "codemirror";
-    import { EditorState } from "prosemirror-state";
+    import { EditorState } from "@codemirror/state";
     import { invoke } from "@tauri-apps/api/core";
     import { GridEngine } from "../editors/grid/engine";
     import { TextEngine } from "../editors/text/engine";
@@ -249,8 +248,8 @@ function selfTest(typescript) {
     export { GridEngine } from "../editors/grid/engine";
     const lazyView = import("@codemirror/view");
     const lazyEditor = import(\`../editors/\${name}\`);
-    const required = require("prosemirror-model");
-    const moduleRequired = module.require("../editors/rich/engine");
+    const required = require("@codemirror/commands");
+    const moduleRequired = module.require("../editors/documenti/surface");
     import alias = require("@tauri-apps/api");
     type Contratto = import("../host/contract").Host;
     import lodash from "lodash";

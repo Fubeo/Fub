@@ -1,7 +1,6 @@
 // Il lazo per scegliere più oggetti (T26): Alt e trascinare, o la voce «Scegli più oggetti» del menu. Si
 // prende un oggetto quando più di metà di lui sta dentro il giro. Il tratto è quello del lazo
 // dell'inchiostro (`ink-loop`), con le stesse formiche.
-import { inside } from "../../rich/ink-shape";
 import type { DxPartContext } from "../context";
 import type { DocObject } from "../engine/protocol";
 import { boxStyle, type PagePoint } from "../geometry";
@@ -19,6 +18,17 @@ const MAX_POINTS = 512;
 const STEP = 1.5;
 /** Quanti campioni per lato si guardano di ogni oggetto. */
 const SAMPLES = 5;
+
+/** Il punto sta dentro il giro (pari e dispari). */
+function inside(p: LassoPoint, ring: readonly LassoPoint[]): boolean {
+  let within = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!;
+    const b = ring[j]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) within = !within;
+  }
+  return within;
+}
 
 /** Se più di metà dell'oggetto sta dentro il giro. */
 export function taken(object: DocObject, ring: readonly LassoPoint[]): boolean {

@@ -1,5 +1,5 @@
-// Un disegno di Fub aperto sopra la pagina (T26): lo stesso editore e la stessa cornice dell'editor dei
-// documenti di prima (`rich/drawing.ts`, ADR 0226). «Fine» o Esc scrivono il disegno cambiato in un passo
+// Un disegno di Fub aperto sopra la pagina (T26): lo stesso editore dei disegni del vault, nella
+// cornice dell'ADR 0226. «Fine» o Esc scrivono il disegno cambiato in un passo
 // di annullamento, col PNG per chi non legge l'SVG: lo disegna il browser, il motore non sa farlo.
 //
 // Niente si perde in silenzio: un disegno tolto nel frattempo rientra come disegno nuovo, e si dice; se
@@ -7,8 +7,8 @@
 import { t } from "../../../i18n/strings";
 import { textButton } from "../../../kit/button";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import { BLANK_PNG, blankDrawingSvg, browserPng, drawingSize, EDITOR_MIN_PX } from "../../rich/drawing-svg";
-import type { RichDrawingEditor } from "../../rich/drawing";
+import { BLANK_PNG, blankDrawingSvg, browserPng, drawingSize, EDITOR_MIN_PX } from "./drawing-svg";
+import type { OpenDrawingEditor } from "./drawing-editor";
 import type { DxPartContext } from "../context";
 import { DocWorkerCallError } from "../engine/client";
 import type { DocObject, DocPos } from "../engine/protocol";
@@ -17,7 +17,7 @@ export interface DrawingDeps {
   readonly notify: (message: string, tone?: "info" | "guasto") => void;
   /** Il PNG di un SVG, in base64; `null` se il browser non lo disegna. */
   readonly rasterize?: (svg: string) => Promise<string | null>;
-  readonly openEditor?: (host: HTMLElement, svg: string, life: Lifetime) => Promise<RichDrawingEditor>;
+  readonly openEditor?: (host: HTMLElement, svg: string, life: Lifetime) => Promise<OpenDrawingEditor>;
   /** Il disegno è entrato nel documento, a questo posto. */
   readonly placed: () => void;
 }
@@ -28,7 +28,7 @@ interface Session {
   readonly life: Lifetime;
   /** Il disegno com'era quando si è aperto. */
   before: string;
-  editor: RichDrawingEditor | null;
+  editor: OpenDrawingEditor | null;
   saving: Promise<void> | null;
 }
 
@@ -45,7 +45,7 @@ export function createDrawing(ctx: DxPartContext, deps: DrawingDeps): DrawingEdi
   let session: Session | null = null;
   let dead = false;
   const png = async (svg: string): Promise<string> => (await (deps.rasterize ?? browserPng)(svg).catch(() => null)) ?? BLANK_PNG;
-  const openEditor = deps.openEditor ?? (async (host, svg, life) => (await import("../../rich/drawing-editor")).openDrawingEditor(host, svg, life));
+  const openEditor = deps.openEditor ?? (async (host, svg, life) => (await import("./drawing-editor")).openDrawingEditor(host, svg, life));
 
   const close = (which: Session): void => {
     if (session !== which) return;

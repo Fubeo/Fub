@@ -189,7 +189,7 @@ try {
     `- **segno** (${layerCount("segno")} hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (\`--doc-*\`).`,
     `- **contenuto** (${layerCount("contenuto")} hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: \`look-tema\`, \`look-file\` o \`look-adattato\`.`,
     "",
-    "Una regola sul contenuto vale quando il tema lo veste: si scrive sotto `.look-tema`, come `.look-tema .rich-heading`.",
+    "Una regola sul contenuto vale quando il tema lo veste: si scrive sotto `.look-tema`, come `.look-tema .grid-cell`.",
     "",
     `Dove una superficie offre anche \`file\` o \`adattato\` il cancello lo fa rispettare (\`content_gate\`): una regola che nomina una delle ${anatomy.CONTENT_GATE.hooks.length} classi di contenuto di \`hooks\` fuori da \`.look-tema\` è rifiutata (\`content-look\`), con \`!important\` o senza, e lo stesso un selettore di tipo o \`*\` dentro una cornice di \`scopes\` (${anatomy.CONTENT_GATE.scopes.map((hook) => `\`.${hook}\``).join(", ")}). Vale per i fogli, le pelli e i frammenti CSS.`,
     "",

@@ -983,7 +983,7 @@ describe("il menu «Nuovo»", () => {
     state.commandSpecs = [spec({ id: "document.create" }), spec({ id: "canvas.create" })];
     expect(newKinds()).toEqual(["note", "document", "canvas", "folder"]);
     spatial.on = true;
-    off.add("editors/rich");
+    off.add("editors/documenti");
     expect(newKinds()).toEqual(["note", "canvas", "folder"]);
     off.add("editors/canvas");
     state.commandSpecs = ALL.map((id) => spec({ id }));

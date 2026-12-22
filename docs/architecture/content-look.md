@@ -37,8 +37,8 @@ quella meccanica, e una pelle, un tema o un frammento lo vestono soltanto
 sotto `.look-tema`. Il sanitizer lo fa rispettare con il gate del contenuto
 (`CONTENT_GATE` in `apps/client/src/theme/scrittoio/anatomia.ts`, violazione
 `content-look`): le classi di contenuto dei componenti con `gate`, e ogni
-selettore di tipo dentro le loro cornici. Hanno `gate` il documento e il
-foglio di calcolo.
+selettore di tipo dentro le loro cornici. Ha `gate` il foglio di calcolo; il
+testo di un documento lo dipinge il motore sulla sua tela, fuori dalla pelle.
 
 Un editor non scrive un ruolo del tema sull'elemento: sull'elemento vanno i
 valori del file. `.github/scripts/check-inline-theme.mjs` lo controlla in

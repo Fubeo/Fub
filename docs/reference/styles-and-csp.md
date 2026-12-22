@@ -36,9 +36,8 @@ Lo stile passa da quattro strade, e nessun'altra:
   stile scritto da uno script, e la CSP non lo guarda. Il sanitizer dell'HTML
   dei documenti ammette uno `style` soltanto sulle celle e soltanto per
   l'allineamento, e lo riscrive così (`element.style.textAlign`); lo stesso
-  fanno le marche di Scrittura e della superficie ricca, che un `toDOM` di
-  ProseMirror scriverebbe con `setAttribute`, e il contenitore dove Mermaid
-  misura: `cssomStyleDescendants()` di `ui/stylesheets.ts` fa diventare CSSOM
+  fa il contenitore dove Mermaid misura: `cssomStyleDescendants()` di
+  `ui/stylesheets.ts` fa diventare CSSOM
   lo `style` che Mermaid scrive con `setAttribute` su ogni elemento che vi
   monta, a qualunque profondità (il `<div>` di misura, i nodi con `style`,
   `linkStyle` o `classDef`), e quello del markup che scrive con `innerHTML`

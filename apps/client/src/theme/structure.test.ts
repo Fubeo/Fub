@@ -200,19 +200,19 @@ describe("l'aspetto file: i segni sulla carta chiara", () => {
     }
   });
 
-  // Il documento dipinge la carta del file sulla sua scrivania, il foglio di
-  // calcolo nella sua vista: lì la carta passa ai ruoli `--paper-*`, e il
+  // Il foglio di calcolo dipinge la carta del file nella sua vista: lì la carta passa ai ruoli `--paper-*`, e il
   // testo non resta l'inchiostro chiaro del tema scuro su un foglio bianco.
-  it("la scrivania del documento e la vista del foglio ricollegano la carta ai ruoli della carta del file", () => {
-    const desk = parseTokens(block(withoutComments, ".look-file .rich-desk,\n.look-file .grid-viewport"));
+  it("la vista del foglio ricollega la carta ai ruoli della carta del file", () => {
+    // La vista ha più regole, una per ragione: qui contano tutte insieme.
+    const view = parseTokens([...withoutComments.matchAll(/^\.look-file \.grid-viewport \{([^}]*)\}/gm)].map((rule) => rule[1]).join("\n"));
     const paperOf: Readonly<Record<string, string>> = { "doc-fg": "paper-ink", "doc-heading": "paper-ink" };
     for (const name of ["doc-bg", "doc-fg", "doc-heading", "doc-link", "doc-rule", "doc-rule-soft", "doc-highlight"]) {
       const paper = paperOf[name] ?? name.replace(/^doc-/, "paper-");
-      expect(desk[name], name).toBe(`var(--${paper}, ${LIGHT[paper]})`);
+      expect(view[name], name).toBe(`var(--${paper}, ${LIGHT[paper]})`);
     }
     // Il testo dei segni è l'inchiostro verso la carta: niente di nuovo da
     // dichiarare in un tema.
-    expect(desk["doc-gutter-fg"]).toMatch(/^color-mix\(in oklab, var\(--paper-ink, [^)]+\) \d+%, var\(--paper-bg, [^)]+\)\)$/);
+    expect(view["doc-gutter-fg"]).toMatch(/^color-mix\(in oklab, var\(--paper-ink, [^)]+\) \d+%, var\(--paper-bg, [^)]+\)\)$/);
   });
 });
 

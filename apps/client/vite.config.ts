@@ -56,7 +56,9 @@ const NOT_AT_STARTUP: readonly { readonly what: string; readonly chunk?: RegExp;
   { what: "editors/core/cards", module: /\/src\/editors\/core\/cards\// },
   { what: "drawing-*", chunk: /^drawing-/ },
   { what: "editors/spatial", module: /\/src\/editors\/spatial\// },
-  { what: "editors/rich", module: /\/src\/editors\/rich\// },
+  // Dei documenti la superficie, che porta l'editor: il nome dei loro formati
+  // (`package-format.ts`) serve alla shell, e le miniature vanno senza di lei.
+  { what: "editors/documenti", module: /\/src\/editors\/documenti\/surface\.ts/ },
   { what: "editors/grid", module: /\/src\/editors\/grid\// },
 ];
 
@@ -456,11 +458,6 @@ export default defineConfig({
           // le importa, in un ciclo. Chiusi verso il basso: importano solo
           // l'accessibilità, le icone, la vita degli ascoltatori e l'IME.
           if (/\/src\/kit\/(form|field|number-field|quantity)\.ts$/.test(id)) return "form-kit";
-          // Scrittura, il nucleo del testo ricco, con ProseMirror: la usano
-          // i documenti e il testo dei disegni, che la carica dopo il
-          // montaggio. Da sola non pesa sul primo disegno e resta in cache
-          // fra i due editor.
-          if (/\/src\/scrittura\/|\/node_modules\/prosemirror-/.test(id)) return "scrittura";
           // Il formato dei disegni e la sua pittura: il modello, la lettura,
           // le operazioni e il tratto a mano libera. Cambiano col formato, non
           // con l'editor che ci lavora sopra, e non dipendono da lui.

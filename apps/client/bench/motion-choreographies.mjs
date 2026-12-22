@@ -1165,7 +1165,7 @@ export const CHOREOGRAPHIES = [
 export const UNCOVERED = [
   {
     source: "src/kit/ribbon/ribbon-motion.ts",
-    reason: "il moto del nastro del kit lo accende ormai soltanto il documento ricco (editors/rich/ribbon.ts), che il piano della cornice toglie col kit; le sue coreografie erano quelle del nastro del foglio, tolte con lui",
+    reason: "nessuna superficie monta più il nastro del kit: i fogli e i documenti hanno il vassoio; lo prova ribbon.test.ts",
   },
   {
     source: "src/shells/scrittoio/frame/status-band.ts",

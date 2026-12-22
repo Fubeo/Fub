@@ -1,10 +1,8 @@
 // L'uguaglianza di due valori **come JSON**, senza scriverli.
 //
-// Il riconciliatore delle view (`ui/node.ts`) e l'editor ricco
-// (`editors/rich/commands.ts`) chiedevano «è lo stesso dato?» con
-// `JSON.stringify(a) === JSON.stringify(b)`: due stringhe grandi quanto il
-// payload a ogni render, per ogni widget e per ogni paragrafo scelto. Questa
-// funzione risponde la stessa cosa camminando i due valori insieme: si ferma
+// Il riconciliatore delle view (`ui/node.ts`) chiede «è lo stesso dato?», e
+// `JSON.stringify(a) === JSON.stringify(b)` costruirebbe due stringhe grandi
+// quanto il payload a ogni render, per ogni widget. Questa funzione risponde la stessa cosa camminando i due valori insieme: si ferma
 // alla prima differenza, e due riferimenti uguali non si guardano dentro.
 //
 // **La semantica è quella di `JSON.stringify`, caso per caso** (i test in
