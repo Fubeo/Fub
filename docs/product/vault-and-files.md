@@ -42,7 +42,8 @@ fuori da Fub mentre il vault è aperto entrano dalla sorveglianza del disco: un
 lotto di almeno 200 cambiamenti apre lo stesso lavoro `vault.index`, e la
 barra di stato lo mostra come quello dell'apertura. I lotti che seguono a
 breve ne allungano il totale, così uno script che crea 170.000 file è un
-lavoro solo; il lavoro finisce dopo un secondo e mezzo senza lotti nuovi. Il
+lavoro solo; il lavoro finisce un secondo e mezzo dopo la fine dell'ultimo
+lotto, e un lotto lento a leggersi o a scriversi non conta come silenzio. Il
 totale è quello dei cambiamenti già arrivati: quanti ne tiene ancora il
 sistema operativo non lo sa nessuno. Durante l'apertura la sorveglianza non ne
 apre un secondo, e il suo lavoro non si ferma dal centro attività: l'indice
