@@ -139,9 +139,11 @@ approving, merging, the messages to the maintainer.
    green and sends it when the run ends; `SUBITO=1` for the fix of a red).
    Bring `main` in only on a conflict or before merging.
 6. **Review** the coder's diff against the closing gate; `fub statici` runs CI's
-   light checks. You read it whole; on saving, data, security,
-   contracts or a large diff a reviewer reads it too, before you send. The
-   defects that hold go back to the coder.
+   light checks. You read it whole; on saving, file contents, security,
+   contracts or a large diff a reviewer reads it too, **once**, before you
+   send; on anything else none does. The defects that hold go back to the
+   coder. A second review only if the first found a risk of losing data, and
+   only on the corrected parts: you check the other corrections yourself.
 7. **Send:** `fub invia [--aggiungi <file>]... <worktree> "<tipo(scope): frase>" [body.md "<title>"]`
    commits, pushes and opens the PR, or queues it at the limit; new files
    enter only when named with `--aggiungi`. The body,
