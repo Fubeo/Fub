@@ -38,6 +38,7 @@ mod maglia;
 mod marionetta_riapre;
 mod modo_di_disegno;
 mod oggetti_sul_tracciato;
+mod pathfinder_tocco;
 mod pittura_dinamica;
 mod pixel_testo;
 mod preferenze;
