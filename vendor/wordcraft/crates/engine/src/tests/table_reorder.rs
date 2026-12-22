@@ -50,6 +50,39 @@ fn columns_move_with_their_width() {
     assert_eq!(texts(&s), "a c b/d f e");
 }
 
+/// The first column of a right-to-left table is the rightmost: left and right are as seen.
+#[test]
+fn left_and_right_are_as_seen_in_a_right_to_left_table() {
+    let mut s = table_from("a\tb\tc\nd\te\tf");
+    table(&mut s).props.bidi_visual = true;
+    at(&mut s, (0, 0), (0, 0));
+    assert_eq!(can_move(&s), [false, true, true, false]);
+    assert!(s.run("table.moveColumn", &json!({"by": 1})).is_err());
+    run(&mut s, "table.moveColumn", json!({"by": -1}));
+    assert_eq!(texts(&s), "b a c/e d f");
+    assert_eq!(s.sel.focus.path, Path(vec![0, 0, 1, 0]));
+    run(&mut s, "table.insertColumnRight", json!({}));
+    assert_eq!(texts(&s), "b  a c/e  d f");
+    assert_eq!(s.sel.focus.path, Path(vec![0, 0, 1, 0]));
+    run(&mut s, "edit.undo", json!({}));
+    at(&mut s, (0, 1), (0, 1));
+    run(&mut s, "table.insertColumnLeft", json!({}));
+    assert_eq!(texts(&s), "b a  c/e d  f");
+}
+
+/// A column goes from the rows that skip it too, without taking their first cell.
+#[test]
+fn deleting_a_column_a_row_skips_keeps_its_cells() {
+    let mut s = table_from("a\tb\tc\nd\te\tf");
+    let t = table(&mut s);
+    t.rows[1].cells.remove(0);
+    t.rows[1].props.grid_before = 1;
+    at(&mut s, (0, 0), (0, 0));
+    run(&mut s, "table.deleteColumn", json!({}));
+    assert_eq!(texts(&s), "b c/e f");
+    assert_eq!(table(&mut s).rows[1].props.grid_before, 0);
+}
+
 #[test]
 fn the_edges_and_a_bad_step_are_refused_without_an_undo_step() {
     let mut s = table_from("a\tb\nc\td");

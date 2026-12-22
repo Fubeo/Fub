@@ -92,7 +92,12 @@ fn row_value(source: craft_wordmodel::table::Row) -> Result<wordcraft_doc::table
 }
 
 fn cell_value(source: craft_wordmodel::table::Cell) -> Result<wordcraft_doc::table::Cell, DocbinError> {
-    Ok(wordcraft_doc::table::Cell { props: convert(source.props)?, blocks: blocks(source.blocks)?, controls: convert(source.controls)? })
+    Ok(wordcraft_doc::table::Cell {
+        props: convert(source.props)?,
+        blocks: blocks(source.blocks)?,
+        controls: convert(source.controls)?,
+        id: Default::default(),
+    })
 }
 
 fn part_value(source: craft_wordmodel::Part) -> Result<wordcraft_doc::Part, DocbinError> {

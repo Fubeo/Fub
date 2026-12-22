@@ -14,6 +14,7 @@ const IT = {
   recovered: "Modifiche non salvate ritrovate",
   crashed: "Riaperto dopo un guasto del motore",
   draftKept: "Una bozza di una versione precedente è da parte",
+  cellsLost: "Le celle scelte sono cambiate: sceglile di nuovo. Il documento è rimasto com'era.",
 } as const;
 
 const EN: Record<keyof typeof IT, string> = {
@@ -25,6 +26,7 @@ const EN: Record<keyof typeof IT, string> = {
   recovered: "Unsaved changes recovered",
   crashed: "Reopened after an engine failure",
   draftKept: "A draft of an earlier version is kept aside",
+  cellsLost: "The selected cells have changed: select them again. The document is as it was.",
 };
 
 const DOCUMENTI_CATALOG = catalog(IT, { en: EN });

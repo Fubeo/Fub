@@ -51,7 +51,18 @@ impl Bench {
     }
 
     fn try_cmd(&mut self, sel: Option<&Value>, id: &str, params: Value) -> Result<Value, String> {
-        let request = json!({"id": id, "params": params, "sel": sel}).to_string();
+        self.send(json!({"id": id, "params": params, "sel": sel}))
+    }
+
+    /// Un comando del riquadro `pane`.
+    fn pane_cmd(&mut self, pane: &str, sel: &Value, id: &str, params: Value) -> Value {
+        let request = json!({"id": id, "params": params, "sel": sel, "pane": pane});
+        self.send(request)
+            .unwrap_or_else(|code| panic!("{pane}, {id}: {code}"))
+    }
+
+    fn send(&mut self, request: Value) -> Result<Value, String> {
+        let request = request.to_string();
         self.docs
             .command(self.h, request.as_bytes())
             .map(|answer| parse(&answer))
@@ -115,7 +126,6 @@ const START: &str = "00 01 02/10 11 12/20 21 22";
 fn only_the_chosen_cells_are_emptied_after_another_pane_typed() {
     let mut b = Bench::new();
     let chosen = b.choose();
-    assert!(chosen["cells"].is_string(), "{chosen}");
     let other = b.caret(2, 2);
     b.cmd(Some(&other), "text.insert", json!({"text": "x"}));
     b.cmd(Some(&chosen), "text.delete", json!({}));
@@ -210,6 +220,117 @@ fn a_deleted_table_and_an_unknown_id_are_lost_cells() {
     assert_eq!(refused.unwrap_err(), "cells");
 }
 
+/// Una cella con dentro il testo di una che nessuno ha scelto: Canc non parte,
+/// qualunque cosa sia successa prima a quel testo.
+#[test]
+fn a_merge_brought_back_by_redo_is_lost_cells() {
+    let mut b = Bench::new();
+    let near = b.caret(0, 1);
+    b.cmd(Some(&near), "text.insert", json!({"text": "x"}));
+    let from = b.caret(0, 0);
+    let to = b.at(0, 1, 0);
+    let two = b.cmd(Some(&from), "caret.set", json!({"pos": to, "extend": true}))["sel"].clone();
+    b.cmd(Some(&two), "table.merge", json!({}));
+    b.cmd(None, "edit.undo", json!({}));
+    b.cmd(None, "edit.undo", json!({}));
+    assert_eq!(b.texts(3), START);
+    let chosen = b.cmd(Some(&from), "table.selectCell", json!({}))["sel"].clone();
+    b.cmd(None, "edit.redo", json!({}));
+    b.cmd(None, "edit.redo", json!({}));
+    let refused = b.try_cmd(Some(&chosen), "text.delete", json!({}));
+    assert_eq!(refused.unwrap_err(), "cells");
+}
+
+/// Due riquadri sulle stesse celle: ciò che uno ordina o annulla non sposta la
+/// scelta dell'altro.
+#[test]
+fn two_panes_on_the_same_cells_each_keep_their_own() {
+    for undo in [false, true] {
+        let mut b = Bench::new();
+        let (one, two) = (b.choose(), b.choose());
+        let params = json!({"column": 0, "descending": true});
+        let sorted = b.cmd(Some(&two), "table.sort", params)["sel"].clone();
+        if undo {
+            b.cmd(Some(&sorted), "edit.undo", json!({}));
+        }
+        b.cmd(Some(&one), "text.delete", json!({}));
+        let after = if undo {
+            "- 01 02/- 11 12/20 21 22"
+        } else {
+            "20 21 22/- 11 12/- 01 02"
+        };
+        assert_eq!(b.texts(3), after);
+    }
+}
+
+/// Un riquadro fermo non fa domande: le sue celle restano mentre in un altro
+/// si sceglie tante volte.
+#[test]
+fn an_idle_pane_keeps_its_cells_while_another_chooses() {
+    let mut b = Bench::new();
+    let (from, to) = (b.caret(0, 0), b.at(1, 0, 0));
+    let extend = json!({"pos": to, "extend": true});
+    let idle = b.pane_cmd("a", &from, "caret.set", extend)["sel"].clone();
+    for turn in 0..100 {
+        let (from, to) = (b.caret(turn % 3, 1), b.at(turn % 3, 2, 0));
+        let extend = json!({"pos": to, "extend": true});
+        let sel = b.pane_cmd("b", &from, "caret.set", extend)["sel"].clone();
+        assert!(sel["cells"].is_string(), "{sel}");
+    }
+    b.pane_cmd("a", &idle, "text.delete", json!({}));
+    assert_eq!(b.texts(3), "- 01 02/- 11 12/20 21 22");
+}
+
+/// Anche se il secondo riquadro scrive proprio dove il primo ha finito.
+#[test]
+fn typing_in_another_pane_is_another_undo_step() {
+    let mut b = Bench::new();
+    let here = b.caret(0, 0);
+    let end = b.pane_cmd("a", &here, "text.insert", json!({"text": "a"}))["sel"].clone();
+    let end = b.pane_cmd("a", &end, "text.insert", json!({"text": "b"}))["sel"].clone();
+    b.pane_cmd("b", &end, "text.insert", json!({"text": "x"}));
+    assert_eq!(b.texts(3), "abx00 01 02/10 11 12/20 21 22");
+    b.cmd(None, "edit.undo", json!({}));
+    assert_eq!(b.texts(3), "ab00 01 02/10 11 12/20 21 22");
+    b.cmd(None, "edit.undo", json!({}));
+    assert_eq!(b.texts(3), START);
+}
+
+/// Una lettera composta sopra una colonna intera la svuota come ogni altra
+/// lettera, senza toglierla, e tutto è un passo di Annulla.
+#[test]
+fn a_composed_letter_over_a_whole_column_empties_it() {
+    let mut b = Bench::new();
+    let from = b.caret(0, 0);
+    let to = b.at(2, 0, 0);
+    let extend = json!({"pos": to, "extend": true});
+    let column = b.cmd(Some(&from), "caret.set", extend)["sel"].clone();
+    let sel = b.cmd(Some(&column), "text.insert", json!({"text": ""}))["sel"].clone();
+    assert_eq!(b.texts(3), "- 01 02/- 11 12/- 21 22");
+    b.cmd(Some(&sel), "text.insert", json!({"text": "è"}));
+    assert_eq!(b.texts(3), "è 01 02/- 11 12/- 21 22");
+    b.cmd(None, "edit.undo", json!({}));
+    assert_eq!(b.texts(3), START);
+}
+
+/// I tasti di un riquadro e quelli dell'altro non sono un passo solo: Annulla
+/// toglie solo gli ultimi. Quelli di fila nello stesso punto restano uno.
+#[test]
+fn typing_in_another_place_is_another_undo_step() {
+    let mut b = Bench::new();
+    let (mut here, there) = (b.caret(0, 0), b.caret(2, 2));
+    for key in ["a", "b"] {
+        here = b.cmd(Some(&here), "text.insert", json!({"text": key}))["sel"].clone();
+        // L'altro riquadro intanto chiede il suo stato.
+        b.state(&there);
+    }
+    b.cmd(Some(&there), "text.insert", json!({"text": "x"}));
+    b.cmd(None, "edit.undo", json!({}));
+    assert_eq!(b.texts(3), "ab00 01 02/10 11 12/20 21 22");
+    b.cmd(None, "edit.undo", json!({}));
+    assert_eq!(b.texts(3), START);
+}
+
 /// Annulla e Ripeti non guardano la scelta: vanno anche con le celle perse.
 #[test]
 fn undo_goes_on_with_lost_cells() {
@@ -270,6 +391,53 @@ fn moving_them_from_the_same_pane_keeps_them_chosen() {
     b.cmd(Some(&other), "text.insert", json!({"text": "x"}));
     b.cmd(Some(&moved), "text.delete", json!({}));
     assert_eq!(b.texts(3), "x20 21 22/- 01 02/- 11 12");
+}
+
+/// Unire e dividere finiscono col cursore nella prima cella, come in Word:
+/// la cella nuova non è fra quelle scelte. Ordinare lascia scelte le stesse
+/// righe e colonne.
+#[test]
+fn merge_split_and_sort_from_the_same_pane() {
+    let mut b = Bench::new();
+    let chosen = b.choose();
+    let merged = b.cmd(Some(&chosen), "table.merge", json!({}))["sel"].clone();
+    assert!(merged["cells"].is_null(), "{merged}");
+    assert_eq!(merged["anchor"], merged["focus"]);
+    assert_eq!(merged["focus"]["path"], b.at(0, 0, 0)["path"]);
+
+    let mut b = Bench::new();
+    let chosen = b.choose();
+    let params = json!({"columns": 2, "mergeFirst": false});
+    let split = b.cmd(Some(&chosen), "table.split", params)["sel"].clone();
+    assert!(split["cells"].is_null(), "{split}");
+    assert_eq!(split["anchor"], split["focus"]);
+
+    let mut b = Bench::new();
+    let chosen = b.choose();
+    let params = json!({"column": 0, "descending": true});
+    let sorted = b.cmd(Some(&chosen), "table.sort", params)["sel"].clone();
+    assert!(sorted["cells"].is_string(), "{sorted}");
+    assert_eq!(sorted["anchor"], chosen["anchor"]);
+    let other = b.caret(2, 2);
+    b.cmd(Some(&other), "text.insert", json!({"text": "x"}));
+    b.cmd(Some(&sorted), "text.delete", json!({}));
+    assert_eq!(b.texts(3), "- 21 22/- 11 12/00 01 x02");
+}
+
+/// Il riquadro ricorda poche scelte, e la sua dura finché la usa.
+#[test]
+fn a_choice_in_use_outlives_many_others() {
+    let mut b = Bench::new();
+    let chosen = b.choose();
+    assert!(chosen["cells"].is_string(), "{chosen}");
+    for turn in 0..40 {
+        let from = b.caret(turn % 3, 1);
+        let to = b.at(turn % 3, 2, 0);
+        b.cmd(Some(&from), "caret.set", json!({"pos": to, "extend": true}));
+        let elsewhere = b.caret(2, 0);
+        b.cmd(Some(&elsewhere), "text.insert", json!({"text": "x"}));
+        assert_eq!(b.caret_of(&chosen)["sel"], chosen);
+    }
 }
 
 /// Leggere (lo stato, le parole, il testo scelto) vede le stesse celle.

@@ -14,6 +14,8 @@ import type { FontFaceLike } from "./fonts/faces";
 import { createFakeCanvas, fakePath } from "./paint/fake-canvas";
 import type { DocumentHandle, DxPartContext } from "./context";
 import { t } from "../../i18n/strings";
+import { clearHistory, recentNotices } from "../../ui/notify";
+import { dxText } from "./strings";
 import { mount as mountInput } from "./input";
 import { mount as mountViews } from "./views";
 import { mountProof } from "./proof";
@@ -651,6 +653,198 @@ describe("scrivere nel documento (T24)", () => {
     expect(commands(posted, "countWords")).toBe(asked);
     // Contare non è un comando: il motore scorderebbe le celle scelte.
     expect(commands(posted, "review.wordCount")).toBe(0);
+  });
+
+  it("celle scelte che non ci sono più: quel tasto e quelli già in fila non scrivono, lo si dice una volta, i prossimi vanno al cursore", async () => {
+    let ctx!: DxPartContext;
+    const { root, surface, worker } = mount({
+      parts: [...input.parts, { name: "prova", mount: (context) => ((ctx = context), () => {}) }],
+    });
+    await opened(root);
+    const ime = root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+    const text = async () => (await ctx.doc.find("Cara Anna", null)).total;
+    await ctx.doc.cmd("table.selectCell");
+    expect(ctx.pane.selection()?.cells).toBeDefined();
+    clearHistory();
+    worker().forgetCells();
+    const posted = vi.spyOn(worker(), "post");
+    // Di fila: gli altri sono già in coda quando il primo torna rifiutato.
+    type(ime, "x");
+    type(ime, "y");
+    const undone = ctx.doc.undo(-1);
+    const read = ctx.doc.cmd("caret.home");
+    await expect(undone).rejects.toMatchObject({ code: "cells" });
+    await read;
+    expect(commands(posted, "text.insert")).toBe(1);
+    expect(commands(posted, "edit.undo")).toBe(0);
+    expect(commands(posted, "caret.home")).toBe(1);
+    expect(ctx.pane.selection()).toEqual({ anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } });
+    type(ime, "z");
+    await ctx.doc.state([]);
+    expect(recentNotices().map(({ text: said, times }) => [said, times])).toEqual([[dxText("cellsLost"), 1]]);
+    expect(await text()).toBe(1);
+    expect((await ctx.doc.find("zCara", null)).total).toBe(1);
+    for (const lost of ["x", "y"]) expect((await ctx.doc.find(lost, null)).total).toBe(0);
+    expect(ctx.pane.selection()).toEqual({ anchor: { story: "body", path: [0], off: 1 }, focus: { story: "body", path: [0], off: 1 } });
+    surface.destroy();
+  });
+
+  it("una lettera composta sopra celle che non ci sono più non si scrive, né i tasti già in fila; ritrovate, restano in ordine", async () => {
+    let ctx!: DxPartContext;
+    const { root, surface, worker } = mount({
+      parts: [...input.parts, { name: "prova", mount: (context) => ((ctx = context), () => {}) }],
+    });
+    await opened(root);
+    const ime = root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+    const found = async (text: string) => (await ctx.doc.find(text, null)).total;
+    const compose = (text: string): void => {
+      ime.dispatchEvent(new CompositionEvent("compositionstart"));
+      ime.dispatchEvent(Object.defineProperty(new CompositionEvent("compositionend"), "data", { value: text }));
+    };
+    await ctx.doc.cmd("table.selectCell");
+    worker().forgetCells();
+    compose("è");
+    type(ime, "y");
+    await ctx.doc.state([]);
+    expect(await found("Cara")).toBe(1);
+    for (const lost of ["è", "y"]) expect(await found(lost)).toBe(0);
+
+    await ctx.doc.cmd("table.selectCell");
+    compose("è");
+    type(ime, "y");
+    await ctx.doc.state([]);
+    expect(await found("èy")).toBe(1);
+    surface.destroy();
+  });
+
+  it("dopo la modifica di un altro riquadro le celle scelte si richiedono una volta, e perse sono un cursore", async () => {
+    let ctx!: DxPartContext;
+    const h = host();
+    const one = mount({ parts: [...input.parts, { name: "prova", mount: (context) => ((ctx = context), () => {}) }] }, undefined, h);
+    await opened(one.root);
+    let other!: DxPartContext;
+    const two = mount({ parts: [{ name: "prova", mount: (context) => ((other = context), () => {}) }] }, undefined, h, "pane:2");
+    await opened(two.root);
+    await ctx.doc.cmd("table.selectCell");
+    const chosen = ctx.pane.selection();
+    const posted = vi.spyOn(one.worker(), "post");
+    await other.doc.cmd("text.insert", { text: "a" });
+    expect(posted.mock.calls.map(([envelope]) => JSON.stringify(envelope)).find((sent) => sent.includes('"text.insert"'))).toContain('"pane":"pane:2"');
+    await vi.waitFor(() => expect(commands(posted, "caret")).toBe(1), { timeout: 2000 });
+    expect(ctx.pane.selection()?.cells).toBe(chosen?.cells);
+    one.worker().forgetCells();
+    await other.doc.cmd("text.insert", { text: "b" });
+    await vi.waitFor(() => expect(ctx.pane.selection()?.cells).toBeUndefined(), { timeout: 2000 });
+    expect(ctx.pane.selection()?.focus).toEqual(ctx.pane.selection()?.anchor);
+    expect(commands(posted, "caret")).toBe(2);
+    one.surface.destroy();
+    two.surface.destroy();
+  });
+
+  describe("celle scelte perse da fermo, perché un altro riquadro ha scritto", () => {
+    /** Il riquadro 1 ha scelto le celle, il 2 scrive «b» in fondo e i nomi non valgono più: l'1 ha un cursore che nessuno ha messo lì. */
+    const lost = async () => {
+      let ctx!: DxPartContext;
+      let other!: DxPartContext;
+      const h = host();
+      const one = mount({ parts: [...input.parts, { name: "prova", mount: (context) => ((ctx = context), () => {}) }] }, undefined, h);
+      const two = mount({ parts: [{ name: "prova", mount: (context) => ((other = context), () => {}) }] }, undefined, h, "pane:2");
+      await opened(one.root);
+      await opened(two.root);
+      await ctx.doc.cmd("table.selectCell");
+      one.worker().forgetCells();
+      const end: DocPos = { story: "body", path: [0], off: 19 };
+      await other.doc.cmd("text.insert", { text: "b" }, { selection: { anchor: end, focus: end } });
+      await vi.waitFor(() => expect(ctx.pane.selection()?.cells).toBeUndefined(), { timeout: 2000 });
+      clearHistory();
+      const ime = one.root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+      return {
+        ctx,
+        ime,
+        press: (key: string) => ime.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })),
+        text: async () => new TextDecoder().decode(await ctx.file.bytes()),
+        notices: () => recentNotices().map(({ text: said, times }) => [said, times]),
+        posted: vi.spyOn(one.worker(), "post"),
+        close: () => {
+          one.surface.destroy();
+          two.surface.destroy();
+        },
+      };
+    };
+    const told = [[dxText("cellsLost"), 1]];
+
+    it("Canc non parte, né ciò che è già in fila; lo si dice una volta, poi si riparte dal cursore", async () => {
+      const { ctx, ime, press, text, notices, posted, close } = await lost();
+      // Le letture della barra e della banda non consumano il ricordo, né la copia.
+      await ctx.doc.state([]);
+      await ctx.doc.caret();
+      await ctx.doc.cmd("edit.copy");
+      press("Delete");
+      type(ime, "x");
+      await ctx.doc.state([]);
+      expect(await text()).toBe("Cara Anna ti scrivob");
+      expect(notices()).toEqual(told);
+      expect(commands(posted, "text.delete") + commands(posted, "text.insert")).toBe(0);
+      press("Delete");
+      await ctx.doc.state([]);
+      expect(await text()).toBe("ara Anna ti scrivob");
+      expect(notices()).toEqual(told);
+      close();
+    });
+
+    it("una lettera, anche composta, un incolla e un disegno neanche", async () => {
+      const drawing = { svg: "<svg/>", png: "", w: 10, h: 10 } as unknown as DocDrawing;
+      const acts: ((at: Awaited<ReturnType<typeof lost>>) => unknown)[] = [
+        ({ ime }) => type(ime, "x"),
+        ({ ime }) => {
+          ime.dispatchEvent(new CompositionEvent("compositionstart"));
+          ime.dispatchEvent(Object.defineProperty(new CompositionEvent("compositionend"), "data", { value: "è" }));
+        },
+        ({ ctx }) => ctx.doc.cmd("edit.paste", { text: "x" }).catch(() => {}),
+        ({ ctx }) => ctx.doc.setDrawing(Promise.resolve(drawing)).catch(() => {}),
+      ];
+      for (const act of acts) {
+        const at = await lost();
+        act(at);
+        await at.ctx.doc.state([]);
+        expect(await at.text()).toBe("Cara Anna ti scrivob");
+        expect(at.notices()).toEqual(told);
+        expect(commands(at.posted, "setDrawing")).toBe(0);
+        at.close();
+      }
+    });
+
+    it("un clic, una freccia o un comando col suo punto lo cancellano", async () => {
+      const at = (off: number): DocPos => ({ story: "body", path: [0], off });
+      const choices: ((ctx: DxPartContext, press: (key: string) => unknown) => unknown)[] = [
+        (ctx) => ctx.doc.cmd("caret.set", { pos: at(1) }),
+        (_ctx, press) => press("ArrowRight"),
+        (ctx) => ctx.pane.setSelection({ anchor: at(1), focus: at(1) }),
+        (ctx) => ctx.doc.cmd("text.insert", { text: "" }, { selection: { anchor: at(1), focus: at(1) } }),
+      ];
+      for (const choice of choices) {
+        const { ctx, press, text, notices, close } = await lost();
+        choice(ctx, press);
+        press("Delete");
+        await ctx.doc.state([]);
+        expect(await text()).toBe("Cra Anna ti scrivob");
+        expect(notices()).toEqual([]);
+        close();
+      }
+    });
+
+    it("Annulla va, e non lo cancella: il cursore non l'ha ancora scelto nessuno", async () => {
+      const { ctx, press, text, notices, posted, close } = await lost();
+      // Il documento finto non sa annullare: conta che la domanda gli arrivi.
+      await expect(ctx.doc.undo(-1)).rejects.toMatchObject({ code: "command" });
+      expect(commands(posted, "edit.undo")).toBe(1);
+      expect(notices()).toEqual([]);
+      press("Delete");
+      await ctx.doc.state([]);
+      expect(await text()).toBe("Cara Anna ti scrivob");
+      expect(notices()).toEqual(told);
+      close();
+    });
   });
 
   it("riletto da fuori, il conto del testo scelto si rifà sul documento nuovo", async () => {

@@ -59,7 +59,12 @@ scorciatoie sono quelle di Word e delle note: `Ctrl+B`, `Ctrl+I`, `Ctrl+U`,
   Le parti tengono l'aspetto della cella, e una tabella arriva a 63 colonne.
   Una riga o una colonna non si sposta se taglierebbe una cella unita: la voce
   resta spenta. Stanno anche nel menu del tasto destro, dove «Dividi» fa due
-  colonne.
+  colonne. In una tabella che va da destra a sinistra, destra e sinistra sono
+  quelle che si vedono. Con lo stesso documento in due riquadri, le celle
+  scelte in uno restano quelle mentre nell'altro si scrive, anche dentro di
+  loro, si cambia l'aspetto o si spostano le righe; se l'altro le toglie, le
+  unisce, le divide o le separa, un avviso chiede di sceglierle di nuovo e non
+  cambia niente.
 - **Trova e sostituisci** (`Ctrl+F`, `Ctrl+H`) parte dalla parola scelta e segna
   tutti i risultati. In Lettura e in sola lettura si cerca soltanto.
 - **Annulla** è uno per documento: vale anche per ciò che si è fatto in un altro

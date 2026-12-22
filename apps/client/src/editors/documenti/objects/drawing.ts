@@ -10,7 +10,7 @@ import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { BLANK_PNG, blankDrawingSvg, browserPng, drawingSize, EDITOR_MIN_PX } from "../../rich/drawing-svg";
 import type { RichDrawingEditor } from "../../rich/drawing";
 import type { DxPartContext } from "../context";
-import { DocWorkerCallError } from "../engine/client";
+import { cellsLost, DocWorkerCallError } from "../engine/client";
 import type { DocObject, DocPos } from "../engine/protocol";
 
 export interface DrawingDeps {
@@ -184,7 +184,7 @@ export function createDrawing(ctx: DxPartContext, deps: DrawingDeps): DrawingEdi
         if (objects[0]) await open(objects[0]);
       } catch (error) {
         console.warn("documenti: il disegno nuovo non è entrato", error);
-        deps.notify(t("rich.drawing.refused"), "guasto");
+        if (!cellsLost(error)) deps.notify(t("rich.drawing.refused"), "guasto");
       }
     },
     finish,

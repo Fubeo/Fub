@@ -324,6 +324,7 @@ fn split_columns(s: &mut Session, l: &DocLayout, page: usize, x: f32, (ya, yb): 
                 let Some(cell) = row.cells.get_mut(c) else { continue };
                 let span = cell.span();
                 if a < j && j < a + span {
+                    cell.id = Default::default();
                     cell.props.span = (j - a) as u32;
                     let mut nc = Cell::empty();
                     nc.props = cell.props.clone();
@@ -351,6 +352,7 @@ fn split_columns(s: &mut Session, l: &DocLayout, page: usize, x: f32, (ya, yb): 
                 let Some(cell) = row.cells.get_mut(ci) else { continue };
                 if crossed_set.contains(&(r, ci)) {
                     let span = cell.span();
+                    cell.id = Default::default();
                     cell.props.span = (k + 1 - a) as u32;
                     let mut nc = Cell::empty();
                     nc.props = cell.props.clone();
@@ -418,6 +420,7 @@ fn split_rows(s: &mut Session, l: &DocLayout, page: usize, y: f32, (xa, xb): (f3
         let mut nc = Cell::empty();
         nc.props = cell.props.clone();
         if crossed_set.contains(&ci) {
+            cell.id = Default::default();
             nc.props.vmerge = VMerge::None;
         } else {
             if cell.props.vmerge == VMerge::None {
@@ -561,11 +564,15 @@ fn eraser(s: &mut Session, v: &Value) -> CmdResult {
     }
     let mut moved = Vec::new();
     if let Some(b) = t.rows.get_mut(r2).and_then(|row| row.cells.get_mut(c2)) {
+        b.id = Default::default();
         b.props.vmerge = VMerge::Continue;
         let blocks = std::mem::replace(&mut b.blocks, vec![para_block(wordcraft_doc::Paragraph::new())]);
         moved.extend(blocks.into_iter().filter(|x| x.as_para().is_none_or(|q| !q.is_empty())));
     }
     let tc = t.cell_at_grid(top, ga).unwrap_or(0);
+    if let Some(dst) = t.rows.get_mut(top).and_then(|row| row.cells.get_mut(tc)) {
+        dst.id = Default::default();
+    }
     if !moved.is_empty()
         && let Some(dst) = t.rows.get_mut(top).and_then(|row| row.cells.get_mut(tc))
     {
@@ -589,6 +596,11 @@ mod tests {
 
     fn first_table(s: &Session) -> Table {
         s.doc.body.iter().find_map(|b| b.as_table()).cloned().unwrap()
+    }
+
+    /// Fub: which of `cells` (row, cell) are still the ones `before` had there.
+    fn same(before: &Table, now: &Table, cells: [(usize, usize); 3]) -> [bool; 3] {
+        cells.map(|(r, c)| before.rows[r].cells[c].id.get() == now.rows[r].cells[c].id.get())
     }
 
     fn cell_rect(s: &mut Session, row: usize, cell: usize) -> Rect {
@@ -646,8 +658,10 @@ mod tests {
         let (a, b) = (cell_rect(&mut s, 0, 0), cell_rect(&mut s, 0, 1));
         assert!((a.h - 64.0).abs() < 0.5, "an exact 60pt row with a 4pt bottom margin: {a:?}");
         let y = a.y + 25.0;
+        let before = first_table(&s);
         s.run("table.draw", &json!({"page": 0, "x0": b.x + 1.0, "y0": y, "x1": b.right() - 1.0, "y1": y})).unwrap();
         let t = first_table(&s);
+        assert_eq!(same(&before, &t, [(0, 0), (0, 1), (1, 1)]), [true, false, false], "a cell cut in two is a new one");
         assert_eq!((t.rows[0].props.height_rule, t.rows[1].props.height_rule), (HeightRule::Exact, HeightRule::Exact));
         let (top, low) = (cell_rect(&mut s, 0, 1), cell_rect(&mut s, 1, 1));
         assert!((top.h - 25.0).abs() < 0.5 && (top.y - a.y).abs() < 0.01, "{top:?}");
@@ -662,8 +676,10 @@ mod tests {
         let mut s = Session::new(wordcraft_doc::Document::new());
         s.run("insert.table", &json!({"rows": 3, "cols": 2})).unwrap();
         let (a, b) = (cell_rect(&mut s, 0, 0), cell_rect(&mut s, 1, 0));
+        let before = first_table(&s);
         s.run("table.eraser", &json!({"page": 0, "x": a.x + a.w / 2.0, "y": a.bottom() + 0.5})).unwrap();
         let t = first_table(&s);
+        assert_eq!(same(&before, &t, [(0, 0), (1, 0), (0, 1)]), [false, false, true], "joined cells are new ones");
         assert_eq!((t.rows[0].cells[0].props.vmerge, t.rows[1].cells[0].props.vmerge), (VMerge::Restart, VMerge::Continue));
         let merged = cell_rect(&mut s, 0, 0);
         assert!((merged.bottom() - b.bottom()).abs() < 0.5 && merged.h > a.h * 1.9, "{merged:?}");

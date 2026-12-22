@@ -1,0 +1,108 @@
+Fub: in una tabella da destra a sinistra «Inserisci a sinistra/destra» e `table.moveColumn`
+vanno dalla parte che si vede, come `can_move`. Prima seguivano l'ordine delle celle nella
+riga, che lì va al contrario.
+diff --git a/crates/engine/src/cmd/table.rs b/crates/engine/src/cmd/table.rs
+index 89f0aa0ee..633c229fc 100644
+--- a/crates/engine/src/cmd/table.rs
++++ b/crates/engine/src/cmd/table.rs
+@@ -40,13 +40,19 @@ fn in_table(s: &Session) -> Option<&'static str> {
+     if s.sel.focus.path.cell().is_some() { None } else { Some("the cursor isn't in a table") }
+ }
+ 
++/// Whether the caret's table runs right to left: its first column is the rightmost, so what one
++/// sees on the left comes after in the row.
++fn mirrored(s: &Session) -> bool {
++    s.sel.focus.path.cell().and_then(|(tp, _, _)| s.doc.table(s.sel.focus.story, &tp)).is_some_and(|t| t.props.bidi_visual)
++}
++
+ pub fn specs() -> Vec<CommandSpec> {
+     let t = |c: CommandSpec| c.when(in_table);
+     vec![
+         t(CommandSpec::new("table.insertRowAbove", "Insert Above", "Table Layout › Rows & Columns", |s, _| row(s, false))),
+         t(CommandSpec::new("table.insertRowBelow", "Insert Below", "Table Layout › Rows & Columns", |s, _| row(s, true))),
+-        t(CommandSpec::new("table.insertColumnLeft", "Insert Left", "Table Layout › Rows & Columns", |s, _| col(s, false))),
+-        t(CommandSpec::new("table.insertColumnRight", "Insert Right", "Table Layout › Rows & Columns", |s, _| col(s, true))),
++        t(CommandSpec::new("table.insertColumnLeft", "Insert Left", "Table Layout › Rows & Columns", |s, _| col(s, mirrored(s)))),
++        t(CommandSpec::new("table.insertColumnRight", "Insert Right", "Table Layout › Rows & Columns", |s, _| col(s, !mirrored(s)))),
+         t(CommandSpec::new("table.moveRow", "Move Rows", "Table Layout › Rows & Columns", reorder::move_rows)
+             .params(r#"{"by": -1|1} (the selected rows, one place up or down)"#)),
+         t(CommandSpec::new("table.moveColumn", "Move Columns", "Table Layout › Rows & Columns", reorder::move_columns)
+diff --git a/crates/engine/src/cmd/table/reorder.rs b/crates/engine/src/cmd/table/reorder.rs
+index 80690f44b..9e7dff3d9 100644
+--- a/crates/engine/src/cmd/table/reorder.rs
++++ b/crates/engine/src/cmd/table/reorder.rs
+@@ -3,7 +3,7 @@
+ use super::cells::{cell, grid_cols, in_one_table, selected_cells};
+ use super::layout::touch_cells;
+ use super::select::select_range;
+-use super::{CmdError, CmdResult, Path, Session, Table, Value, sel_result};
++use super::{CmdError, CmdResult, Path, Session, Table, Value, mirrored, sel_result};
+ use wordcraft_doc::props::VMerge;
+ 
+ /// Which way `by` asks to go: `true` is forward (down, right).
+@@ -91,9 +91,9 @@ fn columns_window(s: &Session, forward: bool) -> Result<Columns, CmdError> {
+     Ok(Columns { table, lo, mid, end, cells })
+ }
+ 
+-/// Which ways the selected rows (up, down) and columns (left, right) can move now.
++/// Which ways the selected rows (up, down) and columns (left, right, as one sees them) can move now.
+ pub fn can_move(s: &Session) -> [bool; 4] {
+-    [rows_window(s, false).is_ok(), rows_window(s, true).is_ok(), columns_window(s, false).is_ok(), columns_window(s, true).is_ok()]
++    [rows_window(s, false).is_ok(), rows_window(s, true).is_ok(), columns_window(s, mirrored(s)).is_ok(), columns_window(s, !mirrored(s)).is_ok()]
+ }
+ 
+ pub(super) fn move_rows(s: &mut Session, v: &Value) -> CmdResult {
+@@ -112,7 +112,8 @@ pub(super) fn move_rows(s: &mut Session, v: &Value) -> CmdResult {
+ }
+ 
+ pub(super) fn move_columns(s: &mut Session, v: &Value) -> CmdResult {
+-    let forward = forward(v)?;
++    // Right is what one sees: in a right-to-left table it's towards the first column.
++    let forward = forward(v)? != mirrored(s);
+     let Columns { table: tp, lo, mid, end, cells } = columns_window(s, forward)?;
+     let t = s.doc.table_mut(s.sel.focus.story, &tp)?;
+     if let Some(widths) = t.grid.get_mut(lo..end) {
+diff --git a/crates/engine/src/tests/table_reorder.rs b/crates/engine/src/tests/table_reorder.rs
+index 8208697a7..ff4e750bf 100644
+--- a/crates/engine/src/tests/table_reorder.rs
++++ b/crates/engine/src/tests/table_reorder.rs
+@@ -50,6 +50,39 @@ fn columns_move_with_their_width() {
+     assert_eq!(texts(&s), "a c b/d f e");
+ }
+ 
++/// The first column of a right-to-left table is the rightmost: left and right are as seen.
++#[test]
++fn left_and_right_are_as_seen_in_a_right_to_left_table() {
++    let mut s = table_from("a\tb\tc\nd\te\tf");
++    table(&mut s).props.bidi_visual = true;
++    at(&mut s, (0, 0), (0, 0));
++    assert_eq!(can_move(&s), [false, true, true, false]);
++    assert!(s.run("table.moveColumn", &json!({"by": 1})).is_err());
++    run(&mut s, "table.moveColumn", json!({"by": -1}));
++    assert_eq!(texts(&s), "b a c/e d f");
++    assert_eq!(s.sel.focus.path, Path(vec![0, 0, 1, 0]));
++    run(&mut s, "table.insertColumnRight", json!({}));
++    assert_eq!(texts(&s), "b  a c/e  d f");
++    assert_eq!(s.sel.focus.path, Path(vec![0, 0, 1, 0]));
++    run(&mut s, "edit.undo", json!({}));
++    at(&mut s, (0, 1), (0, 1));
++    run(&mut s, "table.insertColumnLeft", json!({}));
++    assert_eq!(texts(&s), "b a  c/e d  f");
++}
++
++/// A column goes from the rows that skip it too, without taking their first cell.
++#[test]
++fn deleting_a_column_a_row_skips_keeps_its_cells() {
++    let mut s = table_from("a\tb\tc\nd\te\tf");
++    let t = table(&mut s);
++    t.rows[1].cells.remove(0);
++    t.rows[1].props.grid_before = 1;
++    at(&mut s, (0, 0), (0, 0));
++    run(&mut s, "table.deleteColumn", json!({}));
++    assert_eq!(texts(&s), "b c/e f");
++    assert_eq!(table(&mut s).rows[1].props.grid_before, 0);
++}
++
+ #[test]
+ fn the_edges_and_a_bad_step_are_refused_without_an_undo_step() {
+     let mut s = table_from("a\tb\nc\td");

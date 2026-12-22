@@ -26,6 +26,7 @@ import { flash, glowing, veil } from "./glows";
 import { renderDocPropertiesPanel } from "./properties";
 import { fillTrackName, renderRevisionsPanel } from "./revisions";
 import { docSideText } from "./strings";
+import { cellsLost } from "../engine/client";
 
 /**
  * Gli id delle schede: quelli che la colonna dell'ispettore aspetta per il
@@ -78,7 +79,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
   const failed = (error: unknown): void => {
     if (disposed) return;
     console.warn("documenti: un'azione dei pannelli non è riuscita", error);
-    notify(docSideText("failed"), "guasto");
+    if (!cellsLost(error)) notify(docSideText("failed"), "guasto");
   };
 
   // ── Chi firma ──────────────────────────────────────────────────────────

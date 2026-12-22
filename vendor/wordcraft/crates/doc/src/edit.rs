@@ -213,6 +213,20 @@ fn table_height(t: &Table) -> usize {
     most
 }
 
+/// Fub: a pasted table's cells aren't the ones it was copied from ([`crate::CellId`]), nor are those
+/// of the tables in them. Those of its text boxes are in a story of their own, which tells them
+/// apart already.
+fn new_cell_ids(b: &mut Block) {
+    let mut todo = vec![b];
+    while let Some(b) = todo.pop() {
+        let Block::Table(t) = b else { continue };
+        for cell in t.rows.iter_mut().flat_map(|r| &mut r.cells) {
+            cell.id = Default::default();
+            todo.extend(cell.blocks.iter_mut().filter(|b| b.as_table().is_some()).map(Arc::make_mut));
+        }
+    }
+}
+
 /// `b` as blocks nesting at most `room` tables deep: a table that would go deeper is replaced by
 /// its paragraphs (tables in its cells too, document order), as the DOCX reader does.
 fn fit_tables(b: Block, room: usize, out: &mut Vec<Block>) {
@@ -1813,6 +1827,7 @@ impl Document {
     {
         let media_remap = self.adopt_media(&frag.media);
         let mut blocks = frag.blocks.clone();
+        blocks.iter_mut().for_each(new_cell_ids);
         let mut remapped_parts;
         let parts = if media_remap.is_empty() {
             &frag.parts
@@ -1858,6 +1873,7 @@ impl Document {
             return Err(DocError::BadPath(pos.path.to_string()));
         };
         let is_dest_empty = dest_para.is_empty();
+        blocks.iter_mut().for_each(new_cell_ids);
         let table_para = table_style_para(self, pos);
         let destination_shading = self.styles.resolve_para_in(&dest_para.props, table_para.as_ref()).shading;
         let mut parts = frag.parts.clone();

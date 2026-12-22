@@ -67,7 +67,7 @@ pub use props::{Align, CharProps, ParaProps, Rgb, TextColor};
 pub use section::SectionProps;
 pub use shrink::FitState;
 pub use styles::{Style, StyleKind, StyleSheet};
-pub use table::{Cell, Row, Table};
+pub use table::{Cell, CellId, Row, Table};
 
 mod review;
 

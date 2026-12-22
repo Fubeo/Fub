@@ -7,10 +7,12 @@
 //!   tiene la **superficie serde** di quei tipi, letta dai sorgenti: ogni
 //!   campo, ogni variante, ogni attributo `serde`, le `impl` a mano e le
 //!   funzioni che gli attributi nominano. Un campo nuovo, anche uno che
-//!   nessun documento del corpus porta, cambia il golden; e con lo stesso
-//!   schema il golden non si riscrive, nemmeno con `UPDATE_MIRROR`: si
-//!   incrementa `OPAQUE_SCHEMA`, si dice in `blob::readable` come si legge lo
-//!   schema di prima e si scrive la bozza del nuovo.
+//!   nessun documento del corpus porta, cambia il golden. Un campo
+//!   `#[serde(skip)]` non si scrive e non si legge, e non conta; conta se
+//!   comincia o smette di esserlo. Con lo stesso schema il golden non si
+//!   riscrive, nemmeno con `UPDATE_MIRROR`: si incrementa `OPAQUE_SCHEMA`, si
+//!   dice in `blob::readable` come si legge lo schema di prima e si scrive la
+//!   bozza del nuovo.
 //! - `ogni_schema_si_legge_e_ha_la_sua_bozza`: la bozza di ogni schema, in
 //!   `tests/fixtures/opaque/schema-<N>/`, si legge, si salva sui suoi byte e
 //!   si rilegge com'era voluta. Lo 0 è una proiezione di versione 1, di prima
@@ -79,11 +81,10 @@ fn corpus() -> Vec<(String, Codec, Vec<u8>)> {
 /// campo e ogni variante, con i tipi e gli attributi `serde` e `default`;
 /// poi le `impl` a mano di `Serialize`, `Deserialize` e `Default`, gli alias
 /// di tipo e le funzioni che gli attributi nominano (`default = "…"`,
-/// `skip_serializing_if = "…"`, `with = "…"`). I commenti non contano.
+/// `skip_serializing_if = "…"`, `with = "…"`). I commenti non contano, e
+/// nemmeno i campi `#[serde(skip)]` (vedi [`skipped`]).
 fn surface() -> BTreeMap<String, Vec<String>> {
     let vendor = here().join("../../vendor/wordcraft/crates");
-    // Il nome del file, il sorgente, e quali tipi ne contano.
-    type Source = (String, syn::File, fn(&str) -> bool);
     let mut sources: Vec<Source> = Vec::new();
     for krate in ["doc", "geom"] {
         let root = vendor.join(krate).join("src");
@@ -107,18 +108,59 @@ fn surface() -> BTreeMap<String, Vec<String>> {
         parse(&here().join("src/odt/keys.rs")),
         |_| true,
     ));
+    surface_of(&sources)
+}
+
+/// Il nome del file, il sorgente, e quali tipi ne contano.
+type Source = (String, syn::File, fn(&str) -> bool);
+
+fn surface_of(sources: &[Source]) -> BTreeMap<String, Vec<String>> {
     let mut out = BTreeMap::new();
-    let mut named = BTreeSet::new();
-    let mut fns = Vec::new();
-    for (file, ast, wanted) in &sources {
-        collect(&ast.items, file, *wanted, &mut out, &mut named, &mut fns);
+    let mut seen = Seen::default();
+    for (file, ast, wanted) in sources {
+        collect(&ast.items, file, *wanted, &mut out, &mut seen);
     }
-    for (key, name, tokens) in fns {
-        if named.contains(&name) {
+    for (key, name, tokens) in seen.fns {
+        if seen.named.contains(&name) {
             out.insert(key, vec![tokens]);
         }
     }
+    for name in &seen.skipped {
+        if only_skipped(&out, name) {
+            out.retain(|key, _| !tells_of(key, name));
+        }
+    }
     out
+}
+
+/// Ciò che si raccoglie leggendo i sorgenti, oltre alla superficie.
+#[derive(Default)]
+struct Seen {
+    /// Le funzioni che gli attributi `serde` nominano.
+    named: BTreeSet<String>,
+    /// Le funzioni dei sorgenti: la chiave, il nome, il testo.
+    fns: Vec<(String, String, String)>,
+    /// I nomi nei tipi dei campi saltati.
+    skipped: BTreeSet<String>,
+}
+
+/// La voce `key` della superficie è l'`impl Default` o l'alias di `name`.
+fn tells_of(key: &str, name: &str) -> bool {
+    key.ends_with(&format!("::impl Default for {name}")) || key.ends_with(&format!("::type {name}"))
+}
+
+/// Il tipo `name` di un campo saltato non si serializza, e nessun'altra voce
+/// della superficie lo nomina: il suo `Default` non decide niente di ciò che
+/// si scrive. Un tipo che si serializza resta sempre: un dato opaco può
+/// codificarlo da solo.
+fn only_skipped(surface: &BTreeMap<String, Vec<String>>, name: &str) -> bool {
+    let word = |text: &str| {
+        text.split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|word| word == name)
+    };
+    !surface.iter().any(|(key, lines)| {
+        !tells_of(key, name) && (word(key) || lines.iter().any(|line| word(line)))
+    })
 }
 
 fn rs_files(dir: &Path) -> Vec<PathBuf> {
@@ -198,9 +240,45 @@ fn head(
     parts.join(" ")
 }
 
-fn fields(fields: &mut syn::Fields, named: &mut BTreeSet<String>) {
+/// Il campo è `#[serde(skip)]`, anche con altro accanto (`default = "…"`): non
+/// si scrive e non si legge. `skip_serializing`, `skip_deserializing` e
+/// `skip_serializing_if` invece toccano la forma, e il campo conta.
+fn skipped(attrs: &[syn::Attribute]) -> bool {
+    use syn::{punctuated::Punctuated, Meta, Token};
+    attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("serde"))
+        .filter_map(|attr| {
+            attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+                .ok()
+        })
+        .flatten()
+        .any(|meta| meta.path().is_ident("skip"))
+}
+
+fn fields(fields: &mut syn::Fields, seen: &mut Seen) {
+    let list = match fields {
+        syn::Fields::Named(fields) => &mut fields.named,
+        syn::Fields::Unnamed(fields) => &mut fields.unnamed,
+        syn::Fields::Unit => return,
+    };
+    // Con le virgole com'erano: di una variante contano anche loro.
+    let trailing = list.trailing_punct();
+    let (out, kept): (Vec<_>, Vec<_>) = std::mem::take(list)
+        .into_pairs()
+        .partition(|pair| skipped(&pair.value().attrs));
+    list.extend(kept);
+    if !trailing {
+        list.pop_punct();
+    }
+    for pair in &out {
+        let ty = tokens(&pair.value().ty);
+        let words = ty.split(|c: char| !c.is_alphanumeric() && c != '_');
+        seen.skipped
+            .extend(words.filter(|word| !word.is_empty()).map(str::to_owned));
+    }
     for field in fields.iter_mut() {
-        named_fns(&field.attrs, named);
+        named_fns(&field.attrs, &mut seen.named);
         keep_attrs(&mut field.attrs);
         field.vis = syn::Visibility::Inherited;
     }
@@ -211,8 +289,7 @@ fn collect(
     file: &str,
     wanted: fn(&str) -> bool,
     out: &mut BTreeMap<String, Vec<String>>,
-    named: &mut BTreeSet<String>,
-    fns: &mut Vec<(String, String, String)>,
+    seen: &mut Seen,
 ) {
     let strip = |attrs: &mut Vec<syn::Attribute>| {
         attrs.retain(|attr| !attr.path().is_ident("doc"));
@@ -222,9 +299,9 @@ fn collect(
             syn::Item::Struct(mut item)
                 if derives_serde(&item.attrs) && wanted(&item.ident.to_string()) =>
             {
-                named_fns(&item.attrs, named);
+                named_fns(&item.attrs, &mut seen.named);
                 keep_attrs(&mut item.attrs);
-                fields(&mut item.fields, named);
+                fields(&mut item.fields, seen);
                 let mut lines = vec![head(&item.attrs, "struct", &item.ident, &item.generics)];
                 lines.extend(item.fields.iter().map(tokens));
                 out.insert(format!("{file}::{}", item.ident), lines);
@@ -232,13 +309,13 @@ fn collect(
             syn::Item::Enum(mut item)
                 if derives_serde(&item.attrs) && wanted(&item.ident.to_string()) =>
             {
-                named_fns(&item.attrs, named);
+                named_fns(&item.attrs, &mut seen.named);
                 keep_attrs(&mut item.attrs);
                 let mut lines = vec![head(&item.attrs, "enum", &item.ident, &item.generics)];
                 for variant in &mut item.variants {
-                    named_fns(&variant.attrs, named);
+                    named_fns(&variant.attrs, &mut seen.named);
                     keep_attrs(&mut variant.attrs);
-                    fields(&mut variant.fields, named);
+                    fields(&mut variant.fields, seen);
                     lines.push(tokens(variant));
                 }
                 out.insert(format!("{file}::{}", item.ident), lines);
@@ -275,7 +352,7 @@ fn collect(
                     if let syn::ImplItem::Fn(f) = inner {
                         strip(&mut f.attrs);
                         let name = format!("{self_ty}::{}", f.sig.ident);
-                        fns.push((
+                        seen.fns.push((
                             format!("{file}::{self_ty}::{}", f.sig.ident),
                             name,
                             tokens(f),
@@ -292,14 +369,15 @@ fn collect(
             syn::Item::Fn(mut item) => {
                 strip(&mut item.attrs);
                 let name = item.sig.ident.to_string();
-                fns.push((format!("{file}::fn {name}"), name, tokens(&item)));
+                seen.fns
+                    .push((format!("{file}::fn {name}"), name, tokens(&item)));
             }
             syn::Item::Mod(item) => {
                 if let Some((_, inner)) = &item.content {
                     // I test di un modulo non serializzano niente.
                     if item.ident != "tests" {
                         let file = format!("{file}::{}", item.ident);
-                        collect(inner, &file, wanted, out, named, fns);
+                        collect(inner, &file, wanted, out, seen);
                     }
                 }
             }
@@ -345,6 +423,86 @@ fn il_golden_ha_lo_schema_corrente() {
              `UPDATE_MIRROR=1 cargo test -p fub-format-rich --test opaque_schema`"
         ),
     }
+}
+
+/// La superficie di un sorgente finto: una cella con il campo `field`, un
+/// identificatore che non si serializza e uno che si serializza.
+fn surface_with(field: &str) -> BTreeMap<String, Vec<String>> {
+    let field = match field {
+        "" => String::new(),
+        field => format!("{field},"),
+    };
+    let source = format!(
+        "#[derive(Serialize, Deserialize)] pub struct Cell {{ pub text: String, {field} }}
+         #[derive(Serialize, Deserialize)] pub enum Block {{ Table {{ cells: Vec<Cell>, {field} }} }}
+         pub struct Id(u64);
+         impl Default for Id {{ fn default() -> Self {{ Id(1) }} }}
+         #[derive(Serialize, Deserialize)] pub struct Kept(u64);
+         impl Default for Kept {{ fn default() -> Self {{ Kept(1) }} }}
+         fn next() -> Id {{ Id(2) }}
+         fn none(id: &Id) -> bool {{ id.0 == 0 }}"
+    );
+    let ast = syn::parse_file(&source).unwrap();
+    let sources: [Source; 1] = [("finto.rs".into(), ast, |_| true)];
+    surface_of(&sources)
+}
+
+/// Un campo `#[serde(skip)]` non è della forma scritta; uno che lo diventa, o
+/// che smette di esserlo, la cambia. Gli altri `skip_…` contano.
+#[test]
+fn un_campo_saltato_non_conta_e_uno_che_lo_diventa_si() {
+    let without = {
+        let mut surface = surface_with("");
+        // Senza il campo, il `Default` di `Id` c'è perché nessuno lo salta.
+        assert!(surface.remove("finto.rs::impl Default for Id").is_some());
+        surface
+    };
+    for skip in [
+        "#[serde(skip)] id: Id",
+        "#[serde(skip, default = \"next\")] id: Id",
+        "#[serde(rename = \"x\", skip)] id: Id",
+        "#[serde(default)] #[serde(skip)] id: Option<Id>",
+    ] {
+        assert_eq!(surface_with(skip), without, "{skip}");
+    }
+    let written = surface_with("id: Id");
+    for key in ["Cell", "Block", "impl Default for Id"] {
+        let key = format!("finto.rs::{key}");
+        assert_ne!(written.get(&key), without.get(&key), "{key}");
+    }
+    for shape in [
+        "#[serde(skip_serializing)] id: Id",
+        "#[serde(skip_deserializing)] id: Id",
+        "#[serde(skip_serializing_if = \"none\")] id: Id",
+        "#[serde(rename = \"skip\")] id: Id",
+    ] {
+        let surface = surface_with(shape);
+        for other in [&without, &written] {
+            for key in ["finto.rs::Cell", "finto.rs::Block"] {
+                assert_ne!(surface[key], other[key], "{shape}");
+            }
+        }
+    }
+    let named = surface_with("#[serde(skip_serializing_if = \"none\")] id: Id");
+    assert!(named.contains_key("finto.rs::fn none"));
+    // Un tipo che si serializza resta, anche se qui si salta: un dato opaco
+    // può codificarlo da solo.
+    let kept = surface_with("#[serde(skip)] kept: Kept");
+    assert!(kept.contains_key("finto.rs::Kept"));
+    assert!(kept.contains_key("finto.rs::impl Default for Kept"));
+}
+
+/// L'identità di una cella (`CellId`) vale finché il documento è aperto: nei
+/// dati opachi non si scrive, e la cella si rilegge uguale.
+#[test]
+fn una_cella_si_scrive_senza_la_sua_identita() {
+    let cell = wordcraft_doc::Cell::with_text("testo");
+    let written = serde_json::to_value(&cell).unwrap();
+    assert!(written.get("blocks").is_some());
+    assert!(written.get("id").is_none(), "{written}");
+    let read: wordcraft_doc::Cell = serde_json::from_value(written.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&read).unwrap(), written);
+    assert_ne!(read.id.get(), cell.id.get());
 }
 
 /// I tipi la cui superficie è diversa fra due golden.

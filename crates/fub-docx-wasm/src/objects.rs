@@ -24,6 +24,7 @@ use wordcraft_layout::para::ClKind;
 use wordcraft_layout::{Page, Placed};
 
 use crate::api::{request, Docs, Failure, Handle};
+use crate::cells::PaneSelection;
 
 /// La domanda di [`Docs::objects`]: una sola delle tre.
 #[derive(Deserialize)]
@@ -60,7 +61,7 @@ struct DrawingRequest {
     #[serde(default)]
     of: Option<DrawingRef>,
     #[serde(default)]
-    sel: Option<Selection>,
+    sel: Option<PaneSelection>,
     svg: String,
     /// Il PNG per chi non legge l'SVG, in base64.
     png: String,
@@ -162,7 +163,7 @@ impl Docs {
             }
             None => {
                 if let Some(sel) = &req.sel {
-                    doc.select(sel);
+                    doc.select_to_change(sel)?;
                 }
                 None
             }
@@ -250,7 +251,7 @@ impl Docs {
         doc.session.sel = whole(&pos);
         doc.session.touch();
         doc.revision += 1;
-        Ok(doc.outcome(&before, json!({ "pos": pos })))
+        Ok(doc.outcome(&before, json!({ "pos": pos }), None))
     }
 }
 

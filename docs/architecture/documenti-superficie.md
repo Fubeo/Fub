@@ -155,7 +155,7 @@ montano (`paneOnly`).
   un altro; con del testo scelto dicono «12 di 418 parole», e finché il conto
   di una scelta nuova non c'è, solo il totale. Un oggetto scelto non è testo:
   resta il totale. Le conta `fub_count_words`, che non è un comando: un
-  comando con un'altra selezione farebbe scordare al motore le celle scelte.
+  comando scorderebbe la formattazione in attesa al cursore.
 - **Immagini, disegni e link** escono dal file per le porte di
   `documenti/ports.ts` (`DocShellPorts`), che la shell dà al riquadro
   (`state/document-shell-ports.ts`); una voce senza la sua porta non c'è.
@@ -251,7 +251,7 @@ montano (`paneOnly`).
   (`arrange.*`). Il menu dà testo intorno, rotazione, ordine, testo
   alternativo ed Elimina. Un disegno di Fub nasce dal «/» o si riapre con un
   doppio clic nell'editor dei disegni (`objects/drawing.ts`,
-  `editors/rich/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di
+  `editors/documenti/objects/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di
   ripiego, che fa la finestra. Se il documento si chiude col disegno aperto,
   le modifiche fatte fin lì si salvano.
 - **L'inchiostro** (parte `ink`, `documenti/ink/`, T30): la sezione Disegna
@@ -294,14 +294,33 @@ montano (`paneOnly`).
   suo scorrimento e il suo pittore, e un solo motore: ogni comando porta la
   selezione del riquadro che lo manda, l'annulla è uno per documento (ADR
   0252), e una modifica fatta in un riquadro ridipinge l'altro.
+  **Le celle scelte** sono del riquadro: il motore dà loro un nome, che sta
+  nella selezione (`DocSelection.cells`) e torna indietro com'è. Il motore le
+  ritrova dopo le modifiche altrui (testo, aspetto, annulla, righe e colonne
+  che si spostano); quando un altro riquadro scrive, quello che le ha scelte richiede il
+  cursore una volta, col conto delle parole. Tolte, unite, divise o non più
+  una accanto all'altra, diventano un cursore, mai il testo fra i due angoli:
+  nella prima che resta o fuori dalla tabella. Un comando che
+  cambia il documento partito nel frattempo è rifiutato (`cells`) e il
+  documento non cambia: la superficie lo dice una volta (chi ha mandato il
+  comando tace, `cellsLost`), e quelli che cambiano il documento già in fila
+  dietro di lui, lettere e Annulla compresi, cadono con lui: chi li ha premuti
+  vedeva ancora le celle. I successivi partono dal cursore.
+  Se le celle si perdono da ferme, il riquadro se lo ricorda: il cursore non
+  l'ha messo lì nessuno, e il primo comando che cambierebbe il documento da
+  quel punto è rifiutato allo stesso modo. Un clic, una freccia, una scelta o
+  il documento riaperto cancellano il ricordo; le letture, la copia, Annulla e
+  Ripeti no, e vanno. Va anche un comando che porta il suo punto.
+  Riaperto il documento, i nomi non valgono più.
 - **I modi, lo zoom e la notte** (parte `views`, `documenti/views/`). La parte
   decide nello stato condiviso, la superficie scrive sul guscio: `--u` (la
   scala della carta), `data-ink`, `data-paper`. Lo zoom è del riquadro e vive
   in memoria: segue la larghezza fino al 125%, Ctrl con la rotella ingrandisce,
   Ctrl+0 torna al 100%, e la shell può chiedere Adatta larghezza e Pagina
-  intera. Una scala nuova tiene fermo il punto a metà del riquadro; all'apertura e
-  quando il riquadro cambia misura, un documento che è in cima resta in cima. La carta del file resta bianca col tema scuro, coi segni di Fub nei
-  colori della carta (`--paper-*`); la pagina adattata
+  intera. Una scala nuova tiene fermo il punto a metà del riquadro; all'apertura
+  e quando il riquadro cambia misura, un documento che è in cima resta in cima.
+  La carta del file resta bianca col tema scuro, coi segni di Fub nei colori
+  della carta (`--paper-*`); la pagina adattata
   (`appearance.content-look`) e Scrittura vestono il tema, e il pittore porta i
   colori del file sulla carta scura (`theme/adapt.ts`). Lettura posa
   l'attrezzo e chiude l'intestazione, e mostra il testo finale: senza il colore

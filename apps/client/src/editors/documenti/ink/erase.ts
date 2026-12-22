@@ -11,6 +11,7 @@ import { dragInk, panInk } from "./drag";
 import type { InkEngineState } from "./engine-state";
 import { pageUnder, type Notify } from "./stroke";
 import { docInkText } from "./strings";
+import { cellsLost } from "../engine/client";
 
 type Point = readonly [number, number];
 type InkObject = DocObject & { readonly ink: DocInk };
@@ -176,7 +177,9 @@ export function mountErase(ctx: DxPartContext, engine: InkEngineState, notify: N
         }
         queue = queue
           .then(erase)
-          .catch(() => notify(docInkText("failed"), "guasto"))
+          .catch((error: unknown) => {
+            if (!cellsLost(error)) notify(docInkText("failed"), "guasto");
+          })
           .finally(release);
       },
     });

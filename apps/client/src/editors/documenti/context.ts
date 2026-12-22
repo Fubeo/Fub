@@ -45,6 +45,8 @@ export interface DxCommandExtra {
   readonly page?: number;
   /** Dopo il comando la selezione del riquadro resta quella di prima: il vassoio cambia l'intestazione senza portarci il cursore. */
   readonly stay?: boolean;
+  /** Tiene il suo posto nella fila, ma parte solo se questa promessa, di un comando prima di lui, dà vero. */
+  readonly onlyIf?: Promise<boolean>;
 }
 
 /** La sessione del motore vista da un riquadro. */
