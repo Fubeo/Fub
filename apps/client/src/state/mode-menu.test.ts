@@ -33,8 +33,7 @@ vi.mock("../host/query", async (original) => ({
 
 import { MARKDOWN_MODES } from "../editors/text/profiles/markdown/surface";
 import { SVG_MODES } from "../editors/text/profiles/svg";
-import { RICH_MODES } from "../editors/rich/surface";
-import { useRichIcons } from "../editors/rich/icons";
+import { RICH_MODES } from "../editors/documenti/modes";
 import { PDF_MODES, VECTOR_MODES, VECTOR_PANE_MODES } from "../editors/spatial/modes";
 import { CANVAS_MODES } from "../editors/canvas/surface";
 import { loadKeyOverrides, registerShellCommand, resetShellCommands } from "../ui/commands";
@@ -185,14 +184,9 @@ describe("le icone delle modalità", () => {
     }
   });
 
-  it("il documento ha le sue, quando il documento le ha registrate", () => {
+  it("il documento ha le sue", () => {
     paneWith(layout.focus, RICH_MODES);
-    const retire = useRichIcons();
-    try {
-      expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["page", "pencil", "owl"]);
-    } finally {
-      retire();
-    }
+    expect(modeMenuItems(layout.focus).map((item) => item.icon)).toEqual(["page", "pencil", "owl"]);
   });
 
   it("la lavagna, come nel simulatore: Modifica con la matita e la sorgente col ruolo, senza la riga", () => {

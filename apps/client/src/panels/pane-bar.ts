@@ -30,7 +30,6 @@ export function findPaneScroller(contentEl: HTMLElement): HTMLElement | null {
   const candidates = [
     ".pane-preview:not([hidden])",
     ".cm-scroller",
-    ".rich-scroll",
     ".pane-editor:not([hidden])",
   ];
   for (const selector of candidates) {
@@ -40,7 +39,7 @@ export function findPaneScroller(contentEl: HTMLElement): HTMLElement | null {
     const overflowY = view && typeof view.getComputedStyle === "function"
       ? view.getComputedStyle(el).overflowY
       : "";
-    if (selector === ".cm-scroller" || selector === ".pane-preview:not([hidden])" || selector === ".rich-scroll"
+    if (selector === ".cm-scroller" || selector === ".pane-preview:not([hidden])"
       || overflowY === "auto" || overflowY === "scroll") {
       return el;
     }

@@ -4,7 +4,7 @@
    Nata dalle regole del nastro dei fogli di una volta, con lo stesso testo,
    lo stesso ordine e la stessa specificità. Il kit mette `kit-ribbon` sulla
    radice e `kit-ribbon-<parte>` accanto a `<prefisso>-<parte>` su ogni
-   pezzo. La usa la barra del documento (`editors/rich/ribbon.ts`). */
+   pezzo. */
 .kit-ribbon {
   display: flex;
   flex-direction: column;
@@ -279,10 +279,6 @@
   flex: none;
   align-items: center;
 }
-
-/* L'ospite della barra del documento (`editors/rich/ribbon.ts`): la forma
-   della barra è quella del kit (`.kit-ribbon-*`, più su). */
-.rich-ribbon-host { flex: none; min-width: 0; }
 
 /* L'ospite del vassoio dei fogli (`editors/grid/vassoio/`), e i piani della
    formula e della griglia che gli salgono sopra. */

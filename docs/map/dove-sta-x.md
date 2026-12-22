@@ -120,7 +120,6 @@
 | `apps/client/src/ui/shell-{ids,keys}.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-host --test shell_ids_mirror` (e `shell_keys_mirror`) |
 | `apps/client/src/i18n/catalog-{it,en}-tipi.ts` (i nomi dei tipi di proprietà) | `UPDATE_MIRROR=1 cargo test -p fub-features --test ts_property_kinds` |
 | `apps/client/src/rules/syntax.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-abi --test rules_mirror` |
-| `apps/client/src/editors/rich/paper.generated.ts` | `UPDATE_MIRROR=1 cargo test -p fub-format-rich --test ts_projection` |
 | `apps/client/src/ui/transfer-notes.generated.json` (le frasi del rapporto d'import) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_transfer_notes` |
 | `apps/client/src/host/import-commands.generated.json` (le frasi dei comandi d'importazione, per l'host finto) | `UPDATE_MIRROR=1 cargo test -p fub-importers --test ts_import_commands` |
 | le fixture dei mirror (in `src/__fixtures__/`) | lo stesso giro di `UPDATE_MIRROR=1` del test che le cita |

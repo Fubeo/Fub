@@ -513,7 +513,7 @@ export function palette(
   const docComment = hold(day ? lch(0.68, 0.15, 70) : lch(0.8, 0.13, 75), papers, T.ui, light);
   const away = day ? "dark" : "light";
   const docFind = hold(day ? lch(0.92, 0.1, 98) : lch(0.36, 0.06, 95), [docFg], T.text, away);
-  // Un colore per autore (`rich-autore-*`): sei tinte lontane fra loro, che
+  // Un colore per autore (`doc-author-*`): sei tinte lontane fra loro, che
   // si leggono come il testo su ogni fondo della carta.
   const docAuthors = Object.fromEntries(
     AUTHOR_HUES.map((tint, i) => [`doc-author-${i + 1}`, hold(day ? lch(0.5, 0.17, tint) : lch(0.76, 0.12, tint), papers, T.text, light)]),

@@ -251,7 +251,7 @@ montano (`paneOnly`).
   (`arrange.*`). Il menu dà testo intorno, rotazione, ordine, testo
   alternativo ed Elimina. Un disegno di Fub nasce dal «/» o si riapre con un
   doppio clic nell'editor dei disegni (`objects/drawing.ts`,
-  `editors/rich/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di
+  `editors/documenti/objects/drawing-svg.ts`): nel pacchetto entrano l'SVG e il PNG di
   ripiego, che fa la finestra. Se il documento si chiude col disegno aperto,
   le modifiche fatte fin lì si salvano.
 - **L'inchiostro** (parte `ink`, `documenti/ink/`, T30): la sezione Disegna

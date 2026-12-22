@@ -70,8 +70,8 @@ describe("gli aspetti delle modalità", () => {
     expect(of("spatial/modes.ts#draw")).toEqual(["file"]);
     expect(of("media/media-surface.ts#view")).toEqual(["file"]);
     expect(of("base/data.ts#base")).toEqual(["tema"]);
-    expect(of("rich/surface.ts#document")).toEqual(["file", "adattato"]);
-    expect(of("rich/surface.ts#writing")).toEqual(["tema"]);
-    expect(of("rich/surface.ts#reading")).toEqual(["file", "adattato"]);
+    expect(of("documenti/modes.ts#document")).toEqual(["file", "adattato"]);
+    expect(of("documenti/modes.ts#writing")).toEqual(["tema"]);
+    expect(of("documenti/modes.ts#reading")).toEqual(["file", "adattato"]);
   });
 });

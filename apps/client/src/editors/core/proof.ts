@@ -170,8 +170,8 @@ export function proofLanguage(tag: string | null | undefined): string | null {
 }
 
 /// Un tratto del segmento e da dove viene nel documento. Le posizioni nel
-/// documento sono quelle della superficie (code unit del buffer per
-/// CodeMirror, posizioni ProseMirror per la superficie ricca).
+/// documento sono quelle della superficie (per CodeMirror, code unit del
+/// buffer).
 export interface ProsePiece {
   /// In code unit dentro il segmento.
   readonly start: number;
