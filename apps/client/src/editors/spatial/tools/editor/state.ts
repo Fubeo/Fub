@@ -95,6 +95,9 @@ export interface StateContext {
   /// adesso, del menu radiale. Li ricorda chi monta l'editor.
   recentColors: readonly string[];
   selection: string[];
+  /// Quante volte chi disegna ha scelto (`select`): la risposta del motore a
+  /// un gesto non passa sopra a una scelta fatta dopo il rilascio.
+  picks: number;
   camera: View;
   /// Il formato della percentuale di zoom, nella lingua di adesso.
   percent: Intl.NumberFormat | null;
@@ -326,6 +329,7 @@ export function installState(ctx: EditorContext): void {
   ctx.recentTools = [];
   ctx.recentColors = (options.colors ?? []).slice(0, RECENT_COLORS);
   ctx.selection = [];
+  ctx.picks = 0;
   ctx.camera = { scale: 1, angle: 0, tx: 0, ty: 0 };
   ctx.percent = null;
   const zoomText = (): string =>

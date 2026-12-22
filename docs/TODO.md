@@ -65,15 +65,9 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 - [#943](https://github.com/Fubeo/Fub/issues/943) Disegno: il Pathfinder sbaglia l'area se una forma tocca in un punto un'altra dentro la stessa figura
 
-- [#626](https://github.com/Fubeo/Fub/issues/626) Editor Markdown: velocità, moto e rifiniture
-- [#614](https://github.com/Fubeo/Fub/issues/614) Banco: la lavagna incorporata del telefono a volte viene fotografata vuota
-- [#600](https://github.com/Fubeo/Fub/issues/600) Banco a11y: conflitto-lettura perde il fuoco nel giro del Tab
-- [#588](https://github.com/Fubeo/Fub/issues/588) Banco large: la scelta a 49.900 elementi sfora i 50 ms a caso sul runner
-- [#579](https://github.com/Fubeo/Fub/issues/579) Banco a11y: le scene del Design a 800 px a volte scadono in `waitForFunction`
 - [#577](https://github.com/Fubeo/Fub/issues/577) Banco WebView R1: la pendenza della memoria per giro oscilla attorno alla soglia
 - Notte: il referto dice macchina e scheda video, e il confronto è solo fra notti dello stesso PC (una notte su un altro PC dà falsi allarmi sulla memoria)
 - [#576](https://github.com/Fubeo/Fub/issues/576) Disegni grandi: la pressione con Selezione è più lenta dopo #558 (regole `:has` del tema)
-- [#557](https://github.com/Fubeo/Fub/issues/557) Allineare la testata della finestra documento separata (`document.html`) alla nuova cornice
 - [#555](https://github.com/Fubeo/Fub/issues/555) Editor Markdown sul telefono: conformità al prototipo della cornice
 - [#525](https://github.com/Fubeo/Fub/issues/525) PDF: sfogliare una pagina blocca il thread principale per circa 22 ms
 - [#509](https://github.com/Fubeo/Fub/issues/509) Script di guardia e banchi: punti a rischio basso dell'audit del 20/11
@@ -85,6 +79,7 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
+
 - media · Documento Word: chiudendo Fub i comandi ancora in coda nel motore forse non li aspetta nessuno; chiudendo la sola scheda sì (letto, da provare)
 - lieve · Documento Word: l'ultimo tasto premuto subito prima di chiudere si può perdere, se il motore non ha ancora risposto (`editors/documenti/surface.ts`: `lease.edited` parte solo dopo la risposta)
 - media · «Ricrea la nota» su un avviso di file tolto riscrive sopra il file che intanto è rinato con lo stesso nome, senza confrontarlo (`state/document-controller.ts`, `document_removed`: base `dictated`; i file senza formato usano già una creazione esclusiva; letto, da provare)
@@ -92,8 +87,9 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Chiudendo Fub si perde ancora il testo di altri campi che aspettano un gesto: nuova corsia, filtro e rinomina delle proprietà nelle Basi, dati del grafico, nuova tavola, nome di uno stile Word, nuova proprietà, nuova cartella e rinomina nell'albero, rinomina del vault, commenti e finestre del foglio (`declareUnsent`, `state/open-fields.ts`)
 - lieve · I campi che si scrivono quando perdono il fuoco si salvano chiudendo Fub ma non ricaricando la pagina: ispettore della lavagna, titolo, proprietà e livelli del disegno, punti della cronologia, didascalie dei diagrammi
 - lieve · PDF: se l'host tace e un altro campo ferma la seconda chiusura, i segni in attesa del loro file risultano già lasciati, e le chiusure dopo non chiedono più (`left` in `editors/pdf/annotation-session.ts`; letto, da provare)
+- lieve · Lavagna: Invio premuto su una scheda mentre la sua nota si carica non la attiva, nemmeno a caricamento finito (visto nel banco con la risposta rallentata, da provare)
+- lieve · Disegno: dopo Annulla o Ripeti, o quando un altro riquadro cambia il testo, un oggetto scelto che non ha un id può scambiarsi con un altro (per Annulla dovrebbe bastare `followSteps`; letto, da provare)
 - lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
-
 - lieve · Documento Word: se il motore cade si riparte dall'ultima bozza, e ciò che si è scritto dopo (circa un secondo, di più nei documenti grandi) si perde; rimandare al motore nuovo i comandi dati dopo la bozza (`editors/documenti`)
 - lieve · Foglio: Annulla dalla barra con una cella aperta, l'apertura di un'altra cella e la sola lettura decisa dalla shell chiudono la cella senza provare la sua formula; alcune superfici del disegno si staccano senza aspettare (letto nel codice, non provato)
 

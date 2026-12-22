@@ -521,7 +521,7 @@ export function installTree(ctx: EditorContext): void {
     const before = ctx.selection;
     if (ctx.commit("draw.action.name", asGesture(change.ops)) === null) return null;
     // Scelto prima, scelto dopo, anche con l'id nuovo.
-    if (now !== key && before.includes(key)) ctx.select(before.map((each) => (each === key ? now : each)));
+    if (now !== key && before.includes(key)) ctx.select(before.map((each) => (each === key ? now : each)), true);
     const after = outlineNow().byKey.get(now);
     announce(name !== "" ? t("draw.named", { name }) : t("draw.unnamed", { name: after === undefined ? "" : describeNode(after, currentIndex().get(now) ?? undefined, false) }));
     return now;
@@ -829,7 +829,7 @@ export function installTree(ctx: EditorContext): void {
 
   /// La selezione di prima, con l'oggetto `key` che ora si chiama `now`.
   const renamedIn = (key: string, now: string): void => {
-    if (now !== key && ctx.selection.includes(key)) ctx.select(ctx.selection.map((each) => (each === key ? now : each)));
+    if (now !== key && ctx.selection.includes(key)) ctx.select(ctx.selection.map((each) => (each === key ? now : each)), true);
   };
 
   /// Corregge `stale`, com'è nel disegno di adesso, in un passo.

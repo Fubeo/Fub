@@ -130,6 +130,18 @@ porta i punti di `path.curvature` e `path.setAnchors`. Un `id` del motore è
 `bad_args`; un elemento bloccato `locked`, un tratto della penna di Fub
 `unmapped`; chiudere un tracciato già chiuso è `empty`.
 
+## L'ordine dei gesti e delle risposte
+
+La risposta a un clic può arrivare quando chi disegna ha già fatto altro.
+L'ordine resta quello dei suoi gesti: ciò che sceglie dopo il rilascio
+(Ctrl+A, Home, un oggetto dai Livelli) non lo cambia la risposta, di cui vale
+solo ciò che scrive (`ctx.picks`). Un passo scritto segue gli oggetti scelti
+senza id, che si chiamano per percorso (`tools/editor/follow-steps.ts`): uno
+tolto non lascia la scelta a chi ne prende il posto. Un comando del motore senza
+finestra parte quando i gesti prima di lui hanno la loro risposta (`ctx.inFila`):
+se l'attesa si sente lo si dice, e al tempo limite del motore il comando rinuncia
+e la fila va avanti (`motore/fila.ts`).
+
 ## Il Contagocce (T14, giri 6 e 7)
 
 Lo strumento `eyedropper` (famiglia `colore`) copia sulla selezione riempimento,
