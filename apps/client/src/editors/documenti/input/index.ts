@@ -9,6 +9,7 @@ import { mountClicks } from "./clicks";
 import { mountClipboard } from "./clipboard";
 import { mountIme } from "./ime";
 import type { InputAction } from "./keys";
+import { cellsLost } from "../engine/client";
 
 const reduced = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -48,12 +49,26 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     if (action.edit && !editable()) return false;
     // Scrivere con un attrezzo dell'inchiostro in mano: si torna a scrivere.
     if (action.edit && ctx.state.get().tool !== null) ctx.state.set({ tool: null });
-    void ctx.doc.cmd(action.command, action.params).then(after(action.edit), warn);
+    void ctx.doc.cmd(action.command, action.params, action.onlyIf ? { onlyIf: action.onlyIf } : undefined).then(after(action.edit), warn);
+    return true;
+  };
+
+  const clear = async (): Promise<boolean> => {
+    if (!editable()) return false;
+    // Come una lettera, senza la lettera: l'indietro toglierebbe le righe e le colonne scelte intere.
+    if (ctx.state.get().tool !== null) ctx.state.set({ tool: null });
+    try {
+      await ctx.doc.cmd("text.insert", { text: "" });
+    } catch (error) {
+      warn(error);
+      return !cellsLost(error);
+    }
+    after(true)();
     return true;
   };
 
   const stops: Disposer[] = [
-    mountIme(ctx, { run, page: () => scroller.clientHeight * 0.9 }),
+    mountIme(ctx, { run, clear, page: () => scroller.clientHeight * 0.9 }),
     mountClipboard(ctx, after(true)),
     mountClicks(ctx, ports.links),
     a11y.dispose,

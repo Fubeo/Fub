@@ -14,7 +14,14 @@ export interface KeyLike {
 
 export type InputAction =
   /** Un comando del motore; `edit` se cambia il documento (spento in sola lettura e in Lettura). */
-  | { readonly kind: "cmd"; readonly command: string; readonly params?: Readonly<Record<string, unknown>>; readonly edit: boolean }
+  | {
+      readonly kind: "cmd";
+      readonly command: string;
+      readonly params?: Readonly<Record<string, unknown>>;
+      readonly edit: boolean;
+      /** Parte solo se dà vero, al suo posto nella fila (`DxCommandExtra.onlyIf`). */
+      readonly onlyIf?: Promise<boolean>;
+    }
   | { readonly kind: "undo"; readonly step: -1 | 1 }
   /** Un commento sul testo scelto (Ctrl Alt M). */
   | { readonly kind: "comment" }

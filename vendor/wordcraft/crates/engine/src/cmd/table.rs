@@ -40,13 +40,19 @@ fn in_table(s: &Session) -> Option<&'static str> {
     if s.sel.focus.path.cell().is_some() { None } else { Some("the cursor isn't in a table") }
 }
 
+/// Whether the caret's table runs right to left: its first column is the rightmost, so what one
+/// sees on the left comes after in the row.
+fn mirrored(s: &Session) -> bool {
+    s.sel.focus.path.cell().and_then(|(tp, _, _)| s.doc.table(s.sel.focus.story, &tp)).is_some_and(|t| t.props.bidi_visual)
+}
+
 pub fn specs() -> Vec<CommandSpec> {
     let t = |c: CommandSpec| c.when(in_table);
     vec![
         t(CommandSpec::new("table.insertRowAbove", "Insert Above", "Table Layout › Rows & Columns", |s, _| row(s, false))),
         t(CommandSpec::new("table.insertRowBelow", "Insert Below", "Table Layout › Rows & Columns", |s, _| row(s, true))),
-        t(CommandSpec::new("table.insertColumnLeft", "Insert Left", "Table Layout › Rows & Columns", |s, _| col(s, false))),
-        t(CommandSpec::new("table.insertColumnRight", "Insert Right", "Table Layout › Rows & Columns", |s, _| col(s, true))),
+        t(CommandSpec::new("table.insertColumnLeft", "Insert Left", "Table Layout › Rows & Columns", |s, _| col(s, mirrored(s)))),
+        t(CommandSpec::new("table.insertColumnRight", "Insert Right", "Table Layout › Rows & Columns", |s, _| col(s, !mirrored(s)))),
         t(CommandSpec::new("table.moveRow", "Move Rows", "Table Layout › Rows & Columns", reorder::move_rows)
             .params(r#"{"by": -1|1} (the selected rows, one place up or down)"#)),
         t(CommandSpec::new("table.moveColumn", "Move Columns", "Table Layout › Rows & Columns", reorder::move_columns)

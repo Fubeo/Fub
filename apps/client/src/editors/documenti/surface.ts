@@ -25,11 +25,12 @@ import type { PackageMeta } from "../../host/contract-documents";
 import type { PackageLease, PackageSessionEvent } from "../../state/document-session-package";
 import { t } from "../../i18n/strings";
 import { shownLook, type Look } from "../../theme/content-look";
-import type { DocCaretState, DocCommandOutcome, DocPageList } from "./engine/client";
+import { cellsLost, DocWorkerCallError, type DocCaretState, type DocCommandOutcome, type DocPageList } from "./engine/client";
 import type { DocPageSize, DocPos, DocSelection } from "./engine/protocol";
 import type { DocChange, DocEngine } from "./engine/shared";
 import { DX_GAP, DX_PX } from "./attrs";
 import { animate } from "../../moto/animate";
+import { notify } from "../../ui/notify";
 import { createInkPainter } from "./paint/ink";
 import { createPainter, type Painter } from "./paint/tiles";
 import {
@@ -151,6 +152,13 @@ interface PaperRec {
   readonly el: HTMLElement;
   list: DocPageList | null;
 }
+
+/** I comandi che non cambiano il documento e mettono la selezione in un punto scelto da chi li dà. */
+const CHOOSES = /^(caret|select)\.|^table\.select|^insert\.(edit(Header|Footer)|closeHeader)$|^review\.(next|previous)/;
+/** Quelli che leggono e basta. Come per i primi, il motore li esegue anche con le celle scelte perse. */
+const READS = /^view\.|^edit\.copy(Format)?$|^(draw\.lasso|equation\.get|review\.wordCount|styles\.list)$/;
+/** Annulla e Ripeti non guardano la selezione. */
+const UNDOES = /^edit\.(undo|redo)$/;
 
 export function mountDocumentiSurface(profile: string, context: SurfaceMountContext, deps: DocumentiSurfaceDeps): EditorSurface {
   if (profile !== RICH_PROFILE) throw new Error(`documenti surface profile ${profile} is not registered`);
@@ -472,6 +480,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const show = async (): Promise<void> => {
     shown = true;
     opens += 1;
+    lost = false;
+    // Le celle scelte hanno un nome solo nel motore di prima: qui sarebbero
+    // testo fra due angoli, o le celle di un altro.
+    if (selection?.cells !== undefined) {
+      selection = { anchor: selection.anchor, focus: selection.anchor };
+      caretState = null;
+    }
     const meta = lease.meta();
     if (meta) applyMeta(meta);
     if (!await measure()) return;
@@ -522,6 +537,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       changed();
       fileChanged();
     } else {
+      if (event.pane !== context.paneId) elsewhere = true;
       docChanged(false);
       if (event.pane === context.paneId) return;
       // Un altro riquadro ha scritto: le pagine (e quante sono) vanno rilette.
@@ -546,6 +562,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
   // Dopo una modifica, di questo riquadro o di un altro: quando ci si ferma.
   let recount: ReturnType<typeof setTimeout> | undefined;
+  /** Un altro riquadro ha scritto: le celle scelte qui possono essersi spostate o perse. */
+  let elsewhere = false;
   docListeners.add((fresh) => {
     clearTimeout(recount);
     if (closed) return;
@@ -559,6 +577,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       void countWords();
       // Un altro riquadro può aver cambiato il testo scelto qui.
       countChosen();
+      if (elsewhere && selection?.cells !== undefined) {
+        doc.caret().catch((error: unknown) => console.warn("documenti: le celle scelte non si ritrovano", error));
+      }
+      elsewhere = false;
     }, 400);
   });
   // Con del testo scelto la banda dice «12 di 418 parole», come l'editor di
@@ -641,18 +663,54 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       void doc.caret().catch((error: unknown) => console.warn("documenti: il cursore non si ritrova", error));
     }
   });
+  /**
+   * Le celle scelte si sono perse da ferme (un altro riquadro le ha tolte o
+   * unite): la selezione è un cursore che nessuno ha messo lì. Dura finché
+   * non si sceglie un altro punto, o finché un comando rifiutato non lo dice.
+   */
+  let lost = false;
+  const cellsGone = (message: string): DocWorkerCallError => new DocWorkerCallError({ code: "cells", message });
   // I comandi di un riquadro vanno in fila: un tasto tenuto giù manda il
   // prossimo con la selezione che il precedente ha lasciato, non con quella
   // di quando è partito.
+  // Uno rifiutato perché le celle scelte non ci sono più (lo dice il motore, o
+  // `lost` quando si erano già perse) porta con sé quelli
+  // già in fila che cambiano il documento, lettere comprese: chi li ha premuti
+  // vedeva ancora le celle. Da dove ora si vede il cursore si riprende.
+  const loseCells = async (sent: DocSelection | null): Promise<void> => {
+    notify(dxText("cellsLost"), "guasto");
+    if (sent !== null && selection === sent) {
+      const state = await engine.client.caret(whenOpen(), sent, pageHint().page).catch(() => null);
+      if (!closed && selection === sent) {
+        selection = state?.selection ?? { anchor: sent.anchor, focus: sent.anchor };
+        caretState = state;
+        paneChanged();
+      }
+    }
+    lost = false;
+    dropped = given;
+  };
+  /** L'ultimo comando messo in fila, e fino a quale quelli che cambiano il documento non partono più. */
+  let given = 0;
+  let dropped = 0;
   let queue: Promise<unknown> = Promise.resolve();
   let inFlight = 0;
-  const queued = (change: () => Promise<DocChange>): Promise<DocCommandOutcome> => {
+  /** `reads`: non cambia il documento. `chooses`: la selezione che lascia è un punto scelto. */
+  const queued = (change: () => Promise<DocChange>, { reads = false, chooses = false } = {}): Promise<DocCommandOutcome> => {
+    const turn = (given += 1);
     const run = async (): Promise<DocCommandOutcome> => {
-      const { outcome, changed: edited } = await change();
+      if (!reads && turn <= dropped) throw cellsGone("a command before it lost the chosen cells");
+      const sent = selection;
+      const { outcome, changed: edited } = await change().catch(async (error: unknown) => {
+        if (cellsLost(error) && !closed) await loseCells(sent);
+        throw error;
+      });
       // Anche di un riquadro che si sta chiudendo: la sessione deve salvarlo.
       if (edited) lease.edited(context.paneId);
       if (closed) return outcome;
       if (edited) afterEdit(outcome);
+      if (chooses) lost = false;
+      else if (reads && sent?.cells !== undefined && outcome.selection.cells === undefined) lost = true;
       selection = outcome.selection;
       also = outcome.also;
       caretState = { caret: outcome.caret, rects: outcome.rects, selection: outcome.selection };
@@ -669,20 +727,31 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
   /** La pagina da dire al motore: solo mentre si scrive nell'intestazione o nel piè di pagina. */
   const pageHint = (page = headerPage): { page?: number } => (parts.context.state.get().hf && page !== undefined ? { page } : {});
-  const send = (command: string, params?: unknown, extra: DxCommandExtra = {}): Promise<DocCommandOutcome> =>
-    queued(() => {
+  const send = (command: string, params?: unknown, extra: DxCommandExtra = {}): Promise<DocCommandOutcome> => {
+    const chooses = CHOOSES.test(command);
+    const reads = chooses || READS.test(command);
+    return queued(async () => {
+      if (extra.onlyIf && !(await extra.onlyIf)) throw new DocWorkerCallError({ code: "disabled", message: "the command before it was refused" });
+      if (lost && !reads && extra.selection === undefined && !UNDOES.test(command)) throw cellsGone("the chosen cells were already lost");
       const others = extra.selection === undefined && selection !== null ? also : [];
       return engine.cmd(extra.selection ?? selection, command, params, {
+        pane: context.paneId,
         ...(others.length > 0 ? { also: others } : {}),
         ...(extra.join ? { join: true } : {}),
         ...(extra.stay ? { stay: true } : {}),
         ...(extra.page !== undefined ? { page: extra.page } : pageHint()),
       });
-    });
+    }, { reads, chooses: chooses || extra.selection !== undefined });
+  };
   const doc: DocumentHandle = {
     cmd: send,
     objects: async (ask) => engine.client.objects(whenOpen(), ask),
-    setDrawing: (drawing) => queued(async () => engine.setDrawing(selection, await drawing)),
+    setDrawing: (drawing) => queued(async () => {
+      const made = await drawing;
+      // Uno che c'è già sta al suo posto: il cursore non conta.
+      if (lost && !made.of) throw cellsGone("the chosen cells were already lost");
+      return engine.setDrawing(selection, made);
+    }, { chooses: true }),
     media: async (key) => engine.client.media(whenOpen(), key),
     display: (page) => engine.client.display(whenOpen(), page),
     hit: (page, x, y, header) => engine.client.hit(whenOpen(), page, x, y, header),
@@ -692,6 +761,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       const state = await engine.client.caret(whenOpen(), asked, pageHint().page);
       // Una selezione cambiata nel frattempo vuole il suo cursore, non questo.
       if (!closed && selection === asked) {
+        // Le celle scelte si ritrovano altrove, o non più: qui lo dice il motore.
+        if (asked?.cells !== undefined && !sameSelection(state.selection, asked)) {
+          selection = state.selection;
+          lost = selection.cells === undefined;
+        }
         caretState = state;
         paneChanged();
       }
@@ -752,6 +826,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     selection: () => selection,
     also: () => also,
     setSelection(next, others = []) {
+      lost = false;
       selection = next;
       also = next === null ? [] : others;
       caretState = null;

@@ -1,0 +1,940 @@
+Fub: le celle scelte di un riquadro si tengono a parte (`KeptCells`) e si ritrovano dopo le
+modifiche di un altro riquadro, dovunque siano finite, dall'identità di ogni cella (`CellId`, mai
+scritta nel file); unite, divise o tolte, un cursore. Prima Canc svuotava tutto fra i due angoli.
+diff --git a/crates/doc/src/compare.rs b/crates/doc/src/compare.rs
+index dc41383ad..09f297a99 100644
+--- a/crates/doc/src/compare.rs
++++ b/crates/doc/src/compare.rs
+@@ -41,8 +41,8 @@ fn same_row(a: &Row, b: &Row) -> bool {
+         && controls == other_controls
+         && cells.len() == other_cells.len()
+         && cells.iter().zip(other_cells).all(|(x, y)| {
+-            let Cell { props, blocks, controls } = x;
+-            let Cell { props: other_props, blocks: other_blocks, controls: other_controls } = y;
++            let Cell { props, blocks, controls, id: _ } = x;
++            let Cell { props: other_props, blocks: other_blocks, controls: other_controls, id: _ } = y;
+             props == other_props && controls == other_controls && same_blocks(blocks, other_blocks)
+         })
+ }
+diff --git a/crates/doc/src/edit.rs b/crates/doc/src/edit.rs
+index 201e94b87..25d35e3af 100644
+--- a/crates/doc/src/edit.rs
++++ b/crates/doc/src/edit.rs
+@@ -213,6 +213,20 @@ fn table_height(t: &Table) -> usize {
+     most
+ }
+ 
++/// Fub: a pasted table's cells aren't the ones it was copied from ([`crate::CellId`]), nor are those
++/// of the tables in them. Those of its text boxes are in a story of their own, which tells them
++/// apart already.
++fn new_cell_ids(b: &mut Block) {
++    let mut todo = vec![b];
++    while let Some(b) = todo.pop() {
++        let Block::Table(t) = b else { continue };
++        for cell in t.rows.iter_mut().flat_map(|r| &mut r.cells) {
++            cell.id = Default::default();
++            todo.extend(cell.blocks.iter_mut().filter(|b| b.as_table().is_some()).map(Arc::make_mut));
++        }
++    }
++}
++
+ /// `b` as blocks nesting at most `room` tables deep: a table that would go deeper is replaced by
+ /// its paragraphs (tables in its cells too, document order), as the DOCX reader does.
+ fn fit_tables(b: Block, room: usize, out: &mut Vec<Block>) {
+@@ -1813,6 +1827,7 @@ impl Document {
+     {
+         let media_remap = self.adopt_media(&frag.media);
+         let mut blocks = frag.blocks.clone();
++        blocks.iter_mut().for_each(new_cell_ids);
+         let mut remapped_parts;
+         let parts = if media_remap.is_empty() {
+             &frag.parts
+@@ -1858,6 +1873,7 @@ impl Document {
+             return Err(DocError::BadPath(pos.path.to_string()));
+         };
+         let is_dest_empty = dest_para.is_empty();
++        blocks.iter_mut().for_each(new_cell_ids);
+         let table_para = table_style_para(self, pos);
+         let destination_shading = self.styles.resolve_para_in(&dest_para.props, table_para.as_ref()).shading;
+         let mut parts = frag.parts.clone();
+diff --git a/crates/doc/src/lib.rs b/crates/doc/src/lib.rs
+index ee89da026..ecfe3d1f3 100644
+--- a/crates/doc/src/lib.rs
++++ b/crates/doc/src/lib.rs
+@@ -67,7 +67,7 @@ pub use props::{Align, CharProps, ParaProps, Rgb, TextColor};
+ pub use section::SectionProps;
+ pub use shrink::FitState;
+ pub use styles::{Style, StyleKind, StyleSheet};
+-pub use table::{Cell, Row, Table};
++pub use table::{Cell, CellId, Row, Table};
+ 
+ mod review;
+ 
+diff --git a/crates/doc/src/table.rs b/crates/doc/src/table.rs
+index 4a73165e7..3a2d35dcd 100644
+--- a/crates/doc/src/table.rs
++++ b/crates/doc/src/table.rs
+@@ -1,12 +1,40 @@
+ //! Tables: a column grid, rows and cells (cells hold block lists). Merges follow OOXML: a cell
+ //! spans `span` grid columns; vertical merges are `Restart` + `Continue` cells.
+ 
++use std::sync::atomic::{AtomicU64, Ordering};
++
+ use serde::{Deserialize, Serialize};
+ 
+ use crate::control::ControlWrap;
+ use crate::props::{CellProps, ParaProps, RowProps, TableProps, VMerge};
+ use crate::{Blocks, Paragraph, para_block};
+ 
++/// Fub: which cell this is while the document is open, unique in the process and never written to
++/// a file. Edits, moves and undo snapshots keep it (`Clone` does); a cell made, pasted, merged or
++/// split gets a new one, so an id never says that two cells' text is one cell's. It isn't content:
++/// two cells are equal whatever their ids.
++#[derive(Clone, Copy, Debug)]
++pub struct CellId(u64);
++
++impl CellId {
++    pub fn get(self) -> u64 {
++        self.0
++    }
++}
++
++impl Default for CellId {
++    fn default() -> Self {
++        static LAST: AtomicU64 = AtomicU64::new(0);
++        CellId(LAST.fetch_add(1, Ordering::Relaxed) + 1)
++    }
++}
++
++impl PartialEq for CellId {
++    fn eq(&self, _: &Self) -> bool {
++        true
++    }
++}
++
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+ pub struct Cell {
+     #[serde(default)]
+@@ -15,17 +43,20 @@ pub struct Cell {
+     /// Content controls around the cell (see [`crate::control`]).
+     #[serde(default, skip_serializing_if = "ControlWrap::is_empty")]
+     pub controls: ControlWrap,
++    /// Fub: which cell this is ([`CellId`]).
++    #[serde(skip)]
++    pub id: CellId,
+ }
+ 
+ impl Cell {
+     pub fn empty() -> Cell {
+-        Cell { props: CellProps { span: 1, ..Default::default() }, blocks: vec![para_block(Paragraph::new())], controls: ControlWrap::default() }
++        Cell { props: CellProps { span: 1, ..Default::default() }, blocks: vec![para_block(Paragraph::new())], ..Cell::default() }
+     }
+     pub fn with_text(s: &str) -> Cell {
+         Cell {
+             props: CellProps { span: 1, ..Default::default() },
+             blocks: vec![para_block(Paragraph::with_text(s, Default::default()))],
+-            controls: ControlWrap::default(),
++            ..Cell::default()
+         }
+     }
+     pub fn span(&self) -> usize {
+@@ -54,7 +85,7 @@ impl Cell {
+         Cell {
+             props: CellProps { span: 1, vmerge: VMerge::None, fmt_change: None, merge_change: None, ..self.props.clone() },
+             blocks: vec![para_block(blank)],
+-            controls: ControlWrap::default(),
++            ..Cell::default()
+         }
+     }
+     /// Whether the cell holds nothing but an empty paragraph.
+@@ -421,6 +452,7 @@ impl Table {
+         }
+         let removed: Vec<Cell> = row.cells.drain(c0 + 1..=c1).collect();
+         if let Some(first) = row.cells.get_mut(c0) {
++            first.id = CellId::default();
+             for c in removed {
+                 first.props.span = (first.span() + c.span()).min(MAX_COLS) as u32;
+                 let nonempty: Vec<_> = c.blocks.into_iter().filter(|b| b.as_para().is_none_or(|p| !p.is_empty())).collect();
+@@ -432,8 +464,24 @@ impl Table {
+         }
+     }
+ 
++    /// Fub: the cells of rows `r0..=r1` over grid columns `g0..=g1` aren't the ones they were (merged,
++    /// split): each gets a new [`CellId`].
++    fn renew_ids(&mut self, (r0, r1): (usize, usize), (g0, g1): (usize, usize)) {
++        for row in self.rows.iter_mut().take(r1.saturating_add(1)).skip(r0) {
++            let mut x = row.first_grid();
++            for c in &mut row.cells {
++                let end = x.saturating_add(c.span());
++                if x <= g1 && end > g0 {
++                    c.id = CellId::default();
++                }
++                x = end;
++            }
++        }
++    }
++
+     /// Merge a rectangle of cells (rows r0..=r1, grid columns g0..=g1).
+     pub fn merge(&mut self, r0: usize, r1: usize, g0: usize, g1: usize) {
++        self.renew_ids((r0, r1), (g0, g1));
+         for r in r0..=r1.min(self.rows.len().saturating_sub(1)) {
+             let (Some(a), Some(b)) = (self.cell_at_grid(r, g0), self.cell_at_grid(r, g1)) else { continue };
+             self.merge_right(r, a, b);
+@@ -601,6 +649,7 @@ impl Table {
+                 row.cells.insert((c + k).min(row.cells.len()), like.clone());
+             }
+             if let Some(cell) = row.cells.get_mut(c + k) {
++                cell.id = CellId::default();
+                 cell.props.span = (b - a) as u32;
+                 cell.props.width = width(a, b);
+                 // A width in percent wins over the points: each part takes its share of it.
+@@ -656,6 +705,9 @@ impl Table {
+             return false;
+         }
+         let height = if k > 1 { k } else { rows };
++        if cols > 1 || rows > 1 {
++            self.renew_ids((top, top + k - 1), (g, g + span - 1));
++        }
+         if k > 1 && rows > 1 {
+             let q = k / rows;
+             let Some(like) = self.rows.get(top).and_then(|row| row.cells.get(ci)).map(Cell::part) else { return false };
+@@ -710,6 +762,7 @@ impl Table {
+             for _ in 1..rows {
+                 self.rows.insert(top + 1, like.clone());
+             }
++            self.renew_ids((top + 1, top + rows - 1), (0, usize::MAX));
+         }
+         if cols > 1 {
+             let spans = self.split_cell(top, ci, cols);
+@@ -730,7 +783,7 @@ impl Table {
+                 let mut a = g;
+                 let mut parts = Vec::with_capacity(spans.len());
+                 for (n, &span) in spans.iter().enumerate() {
+-                    let mut part = if n == 0 { cell.clone() } else { cell.part() };
++                    let mut part = if n == 0 { Cell { id: CellId::default(), ..cell.clone() } } else { cell.part() };
+                     part.props.vmerge = cell.props.vmerge;
+                     part.props.span = span as u32;
+                     part.props.width = width(a, a + span);
+@@ -828,6 +881,46 @@ mod tests {
+         assert_eq!(t.cols(), 3);
+     }
+ 
++    /// Fub: a cell keeps its id while it is the same cell; merging and splitting make new ones, and
++    /// no two cells ever share one.
++    #[test]
++    fn merged_and_split_cells_are_new_ones() {
++        let ids = |t: &Table| t.rows.iter().flat_map(|r| &r.cells).map(|c| c.id.get()).collect::<Vec<_>>();
++        let kept = |t: &Table, before: &[u64]| {
++            let now = ids(t);
++            assert_eq!(now.iter().collect::<std::collections::BTreeSet<_>>().len(), now.len(), "{now:?}");
++            before.iter().map(|id| now.contains(id)).collect::<Vec<_>>()
++        };
++        let table = || {
++            let t = Table::new(2, 2, 200.0);
++            let before = ids(&t);
++            (t, before)
++        };
++        let (mut t, before) = table();
++        t.insert_row(1, 0);
++        t.insert_col(1);
++        t = t.clone();
++        assert_eq!(kept(&t, &before), [true; 4]);
++        t.delete_col(1);
++        t.delete_row(1);
++        assert_eq!(ids(&t), before);
++        let (mut t, before) = table();
++        t.merge(0, 0, 0, 1);
++        assert_eq!(kept(&t, &before), [false, false, true, true]);
++        let (mut t, before) = table();
++        t.merge(0, 1, 0, 0);
++        assert_eq!(kept(&t, &before), [false, true, false, true]);
++        let merged = ids(&t);
++        assert!(t.split_cell_grid(0, 0, 1, 2));
++        assert_eq!(kept(&t, &merged), [false, true, false, true]);
++        for (cols, rows) in [(2, 1), (1, 3), (2, 2)] {
++            let (mut t, before) = table();
++            assert!(t.split_cell_grid(0, 0, cols, rows));
++            assert_eq!(kept(&t, &before), [false, true, true, true], "{cols} × {rows}");
++        }
++        assert_eq!(Cell::empty(), Cell::empty(), "an id isn't content");
++    }
++
+     #[test]
+     fn new_table_shape() {
+         let t = Table::new(3, 4, 468.0);
+diff --git a/crates/docbin/src/model_bridge.rs b/crates/docbin/src/model_bridge.rs
+index 52d316d3b..b67e3803e 100644
+--- a/crates/docbin/src/model_bridge.rs
++++ b/crates/docbin/src/model_bridge.rs
+@@ -92,7 +92,12 @@ fn row_value(source: craft_wordmodel::table::Row) -> Result<wordcraft_doc::table
+ }
+ 
+ fn cell_value(source: craft_wordmodel::table::Cell) -> Result<wordcraft_doc::table::Cell, DocbinError> {
+-    Ok(wordcraft_doc::table::Cell { props: convert(source.props)?, blocks: blocks(source.blocks)?, controls: convert(source.controls)? })
++    Ok(wordcraft_doc::table::Cell {
++        props: convert(source.props)?,
++        blocks: blocks(source.blocks)?,
++        controls: convert(source.controls)?,
++        id: Default::default(),
++    })
+ }
+ 
+ fn part_value(source: craft_wordmodel::Part) -> Result<wordcraft_doc::Part, DocbinError> {
+diff --git a/crates/docx/src/model_bridge.rs b/crates/docx/src/model_bridge.rs
+index 5f7082b89..b1de813fd 100644
+--- a/crates/docx/src/model_bridge.rs
++++ b/crates/docx/src/model_bridge.rs
+@@ -158,6 +158,7 @@ fn cell_value_from_shared(source: craft_wordmodel::table::Cell, graphics: &mut G
+         props: convert(source.props)?,
+         blocks: blocks_from_shared(source.blocks, graphics)?,
+         controls: convert(source.controls)?,
++        id: Default::default(),
+     })
+ }
+ 
+diff --git a/crates/engine/src/cmd/table_draw.rs b/crates/engine/src/cmd/table_draw.rs
+index 259af94b7..013143751 100644
+--- a/crates/engine/src/cmd/table_draw.rs
++++ b/crates/engine/src/cmd/table_draw.rs
+@@ -324,6 +324,7 @@ fn split_columns(s: &mut Session, l: &DocLayout, page: usize, x: f32, (ya, yb):
+                 let Some(cell) = row.cells.get_mut(c) else { continue };
+                 let span = cell.span();
+                 if a < j && j < a + span {
++                    cell.id = Default::default();
+                     cell.props.span = (j - a) as u32;
+                     let mut nc = Cell::empty();
+                     nc.props = cell.props.clone();
+@@ -351,6 +352,7 @@ fn split_columns(s: &mut Session, l: &DocLayout, page: usize, x: f32, (ya, yb):
+                 let Some(cell) = row.cells.get_mut(ci) else { continue };
+                 if crossed_set.contains(&(r, ci)) {
+                     let span = cell.span();
++                    cell.id = Default::default();
+                     cell.props.span = (k + 1 - a) as u32;
+                     let mut nc = Cell::empty();
+                     nc.props = cell.props.clone();
+@@ -418,6 +420,7 @@ fn split_rows(s: &mut Session, l: &DocLayout, page: usize, y: f32, (xa, xb): (f3
+         let mut nc = Cell::empty();
+         nc.props = cell.props.clone();
+         if crossed_set.contains(&ci) {
++            cell.id = Default::default();
+             nc.props.vmerge = VMerge::None;
+         } else {
+             if cell.props.vmerge == VMerge::None {
+@@ -561,11 +564,15 @@ fn eraser(s: &mut Session, v: &Value) -> CmdResult {
+     }
+     let mut moved = Vec::new();
+     if let Some(b) = t.rows.get_mut(r2).and_then(|row| row.cells.get_mut(c2)) {
++        b.id = Default::default();
+         b.props.vmerge = VMerge::Continue;
+         let blocks = std::mem::replace(&mut b.blocks, vec![para_block(wordcraft_doc::Paragraph::new())]);
+         moved.extend(blocks.into_iter().filter(|x| x.as_para().is_none_or(|q| !q.is_empty())));
+     }
+     let tc = t.cell_at_grid(top, ga).unwrap_or(0);
++    if let Some(dst) = t.rows.get_mut(top).and_then(|row| row.cells.get_mut(tc)) {
++        dst.id = Default::default();
++    }
+     if !moved.is_empty()
+         && let Some(dst) = t.rows.get_mut(top).and_then(|row| row.cells.get_mut(tc))
+     {
+@@ -591,6 +598,11 @@ mod tests {
+         s.doc.body.iter().find_map(|b| b.as_table()).cloned().unwrap()
+     }
+ 
++    /// Fub: which of `cells` (row, cell) are still the ones `before` had there.
++    fn same(before: &Table, now: &Table, cells: [(usize, usize); 3]) -> [bool; 3] {
++        cells.map(|(r, c)| before.rows[r].cells[c].id.get() == now.rows[r].cells[c].id.get())
++    }
++
+     fn cell_rect(s: &mut Session, row: usize, cell: usize) -> Rect {
+         s.layout().pages[0]
+             .items
+@@ -646,8 +658,10 @@ mod tests {
+         let (a, b) = (cell_rect(&mut s, 0, 0), cell_rect(&mut s, 0, 1));
+         assert!((a.h - 64.0).abs() < 0.5, "an exact 60pt row with a 4pt bottom margin: {a:?}");
+         let y = a.y + 25.0;
++        let before = first_table(&s);
+         s.run("table.draw", &json!({"page": 0, "x0": b.x + 1.0, "y0": y, "x1": b.right() - 1.0, "y1": y})).unwrap();
+         let t = first_table(&s);
++        assert_eq!(same(&before, &t, [(0, 0), (0, 1), (1, 1)]), [true, false, false], "a cell cut in two is a new one");
+         assert_eq!((t.rows[0].props.height_rule, t.rows[1].props.height_rule), (HeightRule::Exact, HeightRule::Exact));
+         let (top, low) = (cell_rect(&mut s, 0, 1), cell_rect(&mut s, 1, 1));
+         assert!((top.h - 25.0).abs() < 0.5 && (top.y - a.y).abs() < 0.01, "{top:?}");
+@@ -662,8 +676,10 @@ mod tests {
+         let mut s = Session::new(wordcraft_doc::Document::new());
+         s.run("insert.table", &json!({"rows": 3, "cols": 2})).unwrap();
+         let (a, b) = (cell_rect(&mut s, 0, 0), cell_rect(&mut s, 1, 0));
++        let before = first_table(&s);
+         s.run("table.eraser", &json!({"page": 0, "x": a.x + a.w / 2.0, "y": a.bottom() + 0.5})).unwrap();
+         let t = first_table(&s);
++        assert_eq!(same(&before, &t, [(0, 0), (1, 0), (0, 1)]), [false, false, true], "joined cells are new ones");
+         assert_eq!((t.rows[0].cells[0].props.vmerge, t.rows[1].cells[0].props.vmerge), (VMerge::Restart, VMerge::Continue));
+         let merged = cell_rect(&mut s, 0, 0);
+         assert!((merged.bottom() - b.bottom()).abs() < 0.5 && merged.h > a.h * 1.9, "{merged:?}");
+diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
+index 3074f2449..3199ddf00 100644
+--- a/crates/engine/src/lib.rs
++++ b/crates/engine/src/lib.rs
+@@ -37,8 +37,8 @@ pub use io::Password;
+ pub use locale::{set_bookmark_error, set_reference_error, system_locale};
+ pub use ribbon::RibbonLayout;
+ pub use session::{
+-    CellRange, ColumnBlock, DocInfo, DocState, EditSnapshot, FindState, MathEdit, Prefs, Selection, Session, StylesPaneDock, UNDO_LIST_MAX,
+-    ViewState, WindowView, next_math_session, set_system_locale,
++    CellRange, ColumnBlock, DocInfo, DocState, EditSnapshot, FindState, KeptCells, MathEdit, Prefs, Selection, Session, StylesPaneDock,
++    UNDO_LIST_MAX, ViewState, WindowView, next_math_session, set_system_locale,
+ };
+ /// The outcome a command reports for IME receipt classification.
+ ///
+diff --git a/crates/engine/src/session.rs b/crates/engine/src/session.rs
+index 975f13757..22a005db3 100644
+--- a/crates/engine/src/session.rs
++++ b/crates/engine/src/session.rs
+@@ -14,9 +14,11 @@ mod documents;
+ mod views;
+ pub use documents::{DocInfo, DocState};
+ use documents::{document_id_mark, next_document_id, untitled_name};
++pub use kept::KeptCells;
+ pub use views::WindowView;
+ mod history;
+ mod ime;
++mod kept;
+ mod layout;
+ mod lifecycle;
+ mod query;
+diff --git a/crates/engine/src/session/kept.rs b/crates/engine/src/session/kept.rs
+new file mode 100644
+index 000000000..e56183a2f
+--- /dev/null
++++ b/crates/engine/src/session/kept.rs
+@@ -0,0 +1,221 @@
++//! Fub: whole cells chosen in one of several panes on the document, kept apart from the session.
++//! The panes share one session, whose own cells (`Session::cell_range`) are forgotten as soon as
++//! another pane's selection comes in. A pane keeps a [`KeptCells`] instead, and
++//! [`Session::choose_kept`] chooses those cells again, wherever other panes' edits left them.
++//!
++//! Rows and columns alone can't say that the cells are still the same ones: a row moved, or
++//! another table where this one was, looks just as valid. So each is known by its [`CellId`].
++
++use std::collections::{BTreeMap, BTreeSet, HashMap};
++
++use wordcraft_doc::props::VMerge;
++use wordcraft_doc::{Blocks, CellId, Document, Path, Pos, StoryRef, Table};
++
++use super::{CellRange, Selection, Session, Widened};
++
++/// A cell in its table: the row, and its index in it.
++type Place = (usize, usize);
++
++/// Chosen cells, and what tells them from the others. It holds numbers, not the table.
++#[derive(Clone, Debug)]
++pub struct KeptCells {
++    range: CellRange,
++    sel: Selection,
++    /// Where the selection was really extended from and to, if whole cells widened it.
++    ends: Option<Selection>,
++    document: u64,
++    rev: u64,
++    /// Each chosen cell, and where it was.
++    cells: Vec<(CellId, Place)>,
++}
++
++/// A kept cell found in the document.
++struct Found {
++    table: Path,
++    old: Place,
++    new: Place,
++    /// The cell over it shows in its place.
++    covered: bool,
++}
++
++impl KeptCells {
++    /// The cells.
++    pub fn range(&self) -> &CellRange {
++        &self.range
++    }
++
++    /// Whether these are the cells `s` has chosen now, ends included.
++    pub fn is_chosen(&self, s: &Session) -> bool {
++        s.cell_range() == Some(&self.range) && s.sel == self.sel && self.ends.as_ref().unwrap_or(&self.sel) == s.sel_ends()
++    }
++
++    /// Whether nothing happened to the document of `s` since the cells were kept.
++    pub fn is_fresh(&self, s: &Session) -> bool {
++        self.document == s.document_id && self.rev == s.rev
++    }
++
++    /// The kept cells that are still in the document, in its order.
++    fn find(&self, doc: &Document) -> Vec<Found> {
++        let olds: HashMap<u64, Place> = self.cells.iter().map(|(id, at)| (id.get(), *at)).collect();
++        let mut found = Vec::new();
++        if let Some(blocks) = doc.story(self.range.story) {
++            each_table(blocks, &mut Vec::new(), &mut |table, t| {
++                for (r, row) in t.rows.iter().enumerate() {
++                    for (c, cell) in row.cells.iter().enumerate() {
++                        if let Some(&old) = olds.get(&cell.id.get()) {
++                            found.push(Found { table: Path(table.to_vec()), old, new: (r, c), covered: cell.props.vmerge == VMerge::Continue });
++                        }
++                    }
++                }
++            });
++        }
++        found
++    }
++
++    /// Where the cells are now, with each cell's new place, or `None` if some are gone (joined with
++    /// others or split, too), or they are no longer a rectangle of one table.
++    fn follow(&self, doc: &Document, found: &[Found]) -> Option<(CellRange, BTreeMap<Place, Place>)> {
++        let table = &found.first()?.table;
++        let moved: BTreeMap<Place, Place> = found.iter().map(|f| (f.old, f.new)).collect();
++        // Each of them, once.
++        if found.len() != self.cells.len() || moved.len() != self.cells.len() || found.iter().any(|f| f.table != *table) {
++            return None;
++        }
++        let t = doc.table(self.range.story, table)?;
++        let now: BTreeSet<Place> = moved.values().copied().collect();
++        let rows = (now.first()?.0, now.last()?.0);
++        let mut cols: Option<(usize, usize)> = None;
++        for &(r, c) in &now {
++            let from = t.grid_col(r, c);
++            let to = from.saturating_add(t.rows.get(r)?.cells.get(c)?.span()).saturating_sub(1);
++            cols = Some(cols.map_or((from, to), |(a, b)| (a.min(from), b.max(to))));
++        }
++        let range = CellRange { table: table.clone(), rows, cols: cols?, ..self.range.clone() };
++        (range.cells(t).into_iter().collect::<BTreeSet<_>>() == now).then_some((range, moved))
++    }
++
++    /// The ends of the selection after its cells moved, if both were in them.
++    fn follow_ends(&self, table: &Path, moved: &BTreeMap<Place, Place>) -> Option<Selection> {
++        let end = |p: &Pos| {
++            let rest = p.path.0.strip_prefix(self.range.table.0.as_slice())?;
++            let (&[r, c], tail) = rest.split_first_chunk::<2>()?;
++            let &to = moved.get(&(r as usize, c as usize))?;
++            let mut path = cell_path(table, to)?;
++            path.extend_from_slice(tail);
++            Some(Pos { story: p.story, path: Path(path), off: p.off })
++        };
++        let ends = self.ends.as_ref()?;
++        Some(Selection { anchor: end(&ends.anchor)?, focus: end(&ends.focus)? })
++    }
++}
++
++impl Session {
++    /// The whole cells chosen now, for the pane that chose them to keep (`None`: the selection
++    /// isn't whole cells).
++    pub fn keep_cells(&self) -> Option<KeptCells> {
++        let range = self.cell_range()?.clone();
++        let t = self.doc.table(range.story, &range.table)?;
++        let cells = range.cells(t).into_iter().filter_map(|(r, c)| Some((t.rows.get(r)?.cells.get(c)?.id, (r, c)))).collect();
++        let ends = (self.sel_ends() != &self.sel).then(|| self.sel_ends().clone());
++        Some(KeptCells { range, sel: self.sel.clone(), ends, document: self.document_id, rev: self.rev, cells })
++    }
++
++    /// Choose again the cells a pane kept, where they are now. `false` if they can't be any more:
++    /// the selection is then a caret, never the text between its ends, in the first of them that is
++    /// left or else outside the table: not in a cell nobody chose.
++    pub fn choose_kept(&mut self, kept: &KeptCells) -> bool {
++        // Nothing happened since: the goal column and the waiting formatting stay too.
++        let same = kept.is_fresh(self);
++        if same && kept.is_chosen(self) {
++            return true;
++        }
++        let found = if kept.document == self.document_id { kept.find(&self.doc) } else { Vec::new() };
++        let place = if same {
++            Some((kept.range.clone(), kept.ends.clone()))
++        } else {
++            kept.follow(&self.doc, &found).map(|(range, moved)| {
++                let ends = kept.follow_ends(&range.table, &moved);
++                (range, ends)
++            })
++        };
++        if let Some((range, ends)) = place
++            && crate::cmd::table::select_range(self, range.story, &range.table, range.rows, range.cols).is_ok()
++        {
++            self.widened = ends
++                .map(|e| Widened { sel: self.sel.clone(), ends: Selection { anchor: self.doc.clamp(&e.anchor), focus: self.doc.clamp(&e.focus) } });
++            return true;
++        }
++        let left = found.iter().find(|f| !f.covered).and_then(|f| {
++            let mut path = cell_path(&f.table, f.new)?;
++            path.push(0);
++            Some(Pos { story: kept.range.story, path: Path(path), off: 0 })
++        });
++        match left {
++            Some(at) => self.choose_text(Selection::caret(at)),
++            None => self.choose_outside(&kept.sel.anchor),
++        }
++        false
++    }
++
++    /// A caret near `at`, where cells that aren't there any more were: in the first paragraph from
++    /// there on that is in no table, or the last before it.
++    pub fn choose_outside(&mut self, at: &Pos) {
++        let from = at.path.0.first().map_or(0, |&i| i as usize);
++        let near = self.doc.story(at.story).and_then(|blocks| {
++            let free = |i: &usize| blocks.get(*i).is_some_and(|b| b.as_para().is_some());
++            (from..blocks.len()).find(free).or_else(|| (0..from.min(blocks.len())).rev().find(free))
++        });
++        let at = match near.and_then(|i| u32::try_from(i).ok()) {
++            Some(i) => Pos { story: at.story, path: Path(vec![i]), off: 0 },
++            None => Pos { story: StoryRef::Body, path: Path(vec![0]), off: 0 },
++        };
++        self.choose_text(Selection::caret(at));
++    }
++
++    /// Run `read` on a selection it sets, then put back everything that goes with the current one:
++    /// the cells, the waiting formatting, the goal column.
++    pub fn reading<R>(&mut self, read: impl FnOnce(&mut Self) -> R) -> R {
++        let sel = self.sel.clone();
++        let (column, column_mode, widened) = (self.column.clone(), self.column_mode, self.widened.clone());
++        let (goal_x, pending) = (self.goal_x, self.pending.clone());
++        let answer = read(self);
++        self.sel = sel;
++        (self.column, self.column_mode, self.widened) = (column, column_mode, widened);
++        (self.goal_x, self.pending) = (goal_x, pending);
++        answer
++    }
++
++    /// Take a pane's selection that isn't whole cells: the cells another pane chose between the
++    /// same two places aren't its own.
++    pub fn choose_text(&mut self, sel: Selection) {
++        self.sel = Selection { anchor: self.doc.clamp(&sel.anchor), focus: self.doc.clamp(&sel.focus) };
++        if self.cell_range().is_some() {
++            self.column = None;
++            self.widened = None;
++        }
++    }
++}
++
++/// The path of cell (`r`, `c`) of `table`.
++fn cell_path(table: &Path, (r, c): Place) -> Option<Vec<u32>> {
++    let mut path = table.0.clone();
++    path.extend([u32::try_from(r).ok()?, u32::try_from(c).ok()?]);
++    Some(path)
++}
++
++/// Every table of `blocks` with its path, those in cells too.
++fn each_table(blocks: &Blocks, path: &mut Vec<u32>, f: &mut impl FnMut(&[u32], &Table)) {
++    for (i, b) in blocks.iter().enumerate() {
++        let Some(t) = b.as_table() else { continue };
++        path.push(i as u32);
++        f(path, t);
++        for (r, row) in t.rows.iter().enumerate() {
++            for (c, cell) in row.cells.iter().enumerate() {
++                path.extend([r as u32, c as u32]);
++                each_table(&cell.blocks, path, f);
++                path.truncate(path.len() - 2);
++            }
++        }
++        path.pop();
++    }
++}
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+index d75119ba7..02aeb1cb5 100644
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -20,6 +20,7 @@ mod fonts;
+ mod format_painter;
+ mod home_borders_cells;
+ mod ime_noop;
++mod kept_cells;
+ mod linked_styles;
+ mod normal_template;
+ mod page_number_formats_in_lists;
+diff --git a/crates/engine/src/tests/kept_cells.rs b/crates/engine/src/tests/kept_cells.rs
+new file mode 100644
+index 000000000..82f4a259d
+--- /dev/null
++++ b/crates/engine/src/tests/kept_cells.rs
+@@ -0,0 +1,292 @@
++//! Fub: cells a pane chose, kept while another pane works on the document (`Session::keep_cells`).
++
++use super::{run, table_from, table_texts};
++use crate::{KeptCells, Selection, Session};
++use serde_json::{Value, json};
++use wordcraft_doc::{Path, Pos, StoryRef};
++
++fn pos(path: &[u32], off: usize) -> Pos {
++    Pos { story: StoryRef::Body, path: Path(path.to_vec()), off }
++}
++
++/// Another pane's command at `path`, with its own selection.
++fn other(s: &mut Session, path: &[u32], id: &str, v: Value) {
++    s.choose_text(Selection::caret(pos(path, 0)));
++    run(s, id, v);
++}
++
++/// The cells between two (row, cell) of the table at block `block`, chosen with Shift+click.
++fn choose(s: &mut Session, block: u32, from: (u32, u32), to: (u32, u32)) -> KeptCells {
++    s.choose_text(Selection::caret(pos(&[block, from.0, from.1, 0], 0)));
++    run(s, "caret.set", json!({"pos": pos(&[block, to.0, to.1, 0], 0), "extend": true}));
++    s.keep_cells().expect("whole cells")
++}
++
++/// One whole cell.
++fn choose_one(s: &mut Session, path: &[u32]) -> KeptCells {
++    s.choose_text(Selection::caret(pos(path, 0)));
++    run(s, "table.selectCell", json!({}));
++    s.keep_cells().expect("a whole cell")
++}
++
++/// 3 × 3, the first column's upper two cells chosen.
++fn chosen() -> (Session, KeptCells) {
++    let mut s = table_from("a\tb\tc\nd\te\tf\ng\th\ti");
++    let kept = choose(&mut s, 0, (0, 0), (1, 0));
++    (s, kept)
++}
++
++fn texts(s: &Session) -> String {
++    table_texts(s).iter().map(|row| row.join(" ")).collect::<Vec<_>>().join("/")
++}
++
++#[test]
++fn another_panes_typing_leaves_the_chosen_cells_alone() {
++    let (mut s, kept) = chosen();
++    other(&mut s, &[0, 2, 2, 0], "text.insert", json!({"text": "x"}));
++    assert!(s.cell_range().is_none());
++    assert!(s.choose_kept(&kept));
++    run(&mut s, "text.delete", json!({}));
++    assert_eq!(texts(&s), " b c/ e f/g h xi");
++}
++
++#[test]
++fn undo_in_another_pane_leaves_them_too() {
++    let (mut s, kept) = chosen();
++    other(&mut s, &[0, 0, 0, 0], "text.insert", json!({"text": "x"}));
++    run(&mut s, "edit.undo", json!({}));
++    s.choose_text(Selection::caret(pos(&[0, 2, 2, 0], 0)));
++    assert!(s.choose_kept(&kept));
++    run(&mut s, "text.delete", json!({}));
++    assert_eq!(texts(&s), " b c/ e f/g h i");
++}
++
++#[test]
++fn a_chosen_cell_typed_into_is_still_chosen() {
++    let (mut s, kept) = chosen();
++    other(&mut s, &[0, 0, 0, 0], "text.insert", json!({"text": "x"}));
++    assert!(s.choose_kept(&kept));
++    run(&mut s, "text.delete", json!({}));
++    assert_eq!(texts(&s), " b c/ e f/g h i");
++    run(&mut s, "edit.undo", json!({}));
++    assert_eq!(texts(&s), "xa b c/d e f/g h i");
++}
++
++#[test]
++fn rows_columns_and_paragraphs_added_before_them_move_them() {
++    let (mut s, kept) = chosen();
++    other(&mut s, &[0, 0, 1, 0], "table.insertRowAbove", json!({}));
++    assert!(s.choose_kept(&kept));
++    assert_eq!(s.cell_range().map(|r| (r.rows, r.cols)), Some(((1, 2), (0, 0))));
++    let kept = s.keep_cells().unwrap();
++    other(&mut s, &[0, 0, 0, 0], "table.insertColumnLeft", json!({}));
++    assert!(s.choose_kept(&kept));
++    assert_eq!(s.cell_range().map(|r| (r.rows, r.cols)), Some(((1, 2), (1, 1))));
++    let kept = s.keep_cells().unwrap();
++    s.doc.insert_block(StoryRef::Body, &Path(vec![0]), wordcraft_doc::Block::Para(wordcraft_doc::Paragraph::new())).unwrap();
++    s.touch();
++    assert!(s.choose_kept(&kept));
++    assert_eq!(s.cell_range().map(|r| r.table.clone()), Some(Path(vec![1])));
++    run(&mut s, "text.delete", json!({}));
++    assert_eq!(texts(&s), "   /  b c/  e f/ g h i");
++}
++
++/// None of these may fall back on the text between the two corners.
++#[test]
++fn cells_that_cant_be_told_any_more_become_a_caret() {
++    let gone: [(&[u32], &str, Value); 6] = [
++        // A row in the middle of them.
++        (&[0, 0, 1, 0], "table.insertRowBelow", json!({})),
++        // A row between them.
++        (&[0, 1, 1, 0], "table.moveRow", json!({"by": 1})),
++        (&[0, 1, 1, 0], "table.deleteRow", json!({})),
++        (&[0, 0, 0, 0], "table.deleteColumn", json!({})),
++        (&[0, 0, 0, 0], "table.deleteTable", json!({})),
++        (&[0, 0, 0, 0], "document.setText", json!({"text": "new"})),
++    ];
++    for (path, id, v) in gone {
++        let (mut s, kept) = chosen();
++        other(&mut s, path, id, v);
++        assert!(!s.choose_kept(&kept), "{id}");
++        assert!(s.sel.is_collapsed() && s.cell_range().is_none() && s.column_segments().is_none(), "{id}");
++    }
++}
++
++#[test]
++fn cells_joined_with_one_nobody_chose_become_a_caret() {
++    let (mut s, kept) = chosen();
++    choose(&mut s, 0, (0, 0), (0, 1));
++    run(&mut s, "table.merge", json!({}));
++    assert!(!s.choose_kept(&kept));
++    assert!(s.sel.is_collapsed());
++}
++
++/// Delete must not take the text of a cell nobody chose that went into a chosen one, whatever was
++/// done to that text before: here it is in two places of the document.
++#[test]
++fn a_cell_joined_with_one_copied_elsewhere_isnt_chosen() {
++    let mut s = table_from("a\tb\nc\td");
++    let copy = s.doc.table(StoryRef::Body, &Path(vec![0])).unwrap().rows[0].cells[1].blocks[0].clone();
++    s.doc.body.push(copy);
++    s.touch();
++    let kept = choose_one(&mut s, &[0, 0, 0, 0]);
++    choose(&mut s, 0, (0, 0), (0, 1));
++    run(&mut s, "table.merge", json!({}));
++    assert!(!s.choose_kept(&kept));
++}
++
++/// The same, with a merge that Redo brings back over text typed again.
++#[test]
++fn a_cell_joined_by_a_redo_isnt_chosen() {
++    let mut s = table_from("a\tb\nc\td");
++    other(&mut s, &[0, 0, 1, 0], "text.insert", json!({"text": "x"}));
++    choose(&mut s, 0, (0, 0), (0, 1));
++    run(&mut s, "table.merge", json!({}));
++    run(&mut s, "edit.undo", json!({}));
++    run(&mut s, "edit.undo", json!({}));
++    assert_eq!(texts(&s), "a b/c d");
++    let kept = choose_one(&mut s, &[0, 0, 0, 0]);
++    run(&mut s, "edit.redo", json!({}));
++    run(&mut s, "edit.redo", json!({}));
++    assert_eq!(texts(&s), "axb/c d");
++    assert!(!s.choose_kept(&kept));
++}
++
++/// Merged and split again the table looks the same, but the text of both is in the chosen one.
++#[test]
++fn a_cell_joined_and_split_again_isnt_chosen() {
++    let mut s = table_from("a\tb\nc\td");
++    let kept = choose(&mut s, 0, (0, 0), (1, 0));
++    other(&mut s, &[0, 1, 1, 0], "text.insert", json!({"text": "x"}));
++    choose(&mut s, 0, (1, 0), (1, 1));
++    run(&mut s, "table.merge", json!({}));
++    run(&mut s, "table.split", json!({"columns": 2}));
++    assert_eq!(texts(&s), "a b/cxd ");
++    assert!(!s.choose_kept(&kept));
++}
++
++/// What touches every chosen cell without making new ones leaves them chosen.
++#[test]
++fn cells_changed_all_together_are_still_chosen() {
++    let mut s = table_from("a\tb\nc\td");
++    let kept = choose_one(&mut s, &[0, 0, 0, 0]);
++    other(&mut s, &[0, 0, 0, 0], "text.insert", json!({"text": "x"}));
++    assert!(s.choose_kept(&kept), "typing in the only one");
++    run(&mut s, "text.delete", json!({}));
++    assert_eq!(texts(&s), " b/c d");
++
++    let mut s = table_from("a\tb\nc\td");
++    let kept = choose(&mut s, 0, (0, 0), (0, 1));
++    for cell in [0, 1] {
++        other(&mut s, &[0, 0, cell, 0], "text.insert", json!({"text": "x"}));
++    }
++    assert!(s.choose_kept(&kept), "typing in each of them");
++    other(&mut s, &[0, 1, 1, 0], "table.style", json!({"style": "TableGrid"}));
++    assert!(s.choose_kept(&kept), "a table style");
++    choose(&mut s, 0, (0, 0), (1, 1));
++    run(&mut s, "table.textDirection", json!({"value": "down"}));
++    assert!(s.choose_kept(&kept), "text direction");
++    run(&mut s, "text.delete", json!({}));
++    assert_eq!(texts(&s), " /c d");
++}
++
++/// A caret for the next letter: never in a cell nobody chose.
++#[test]
++fn lost_cells_leave_the_caret_in_one_that_is_left_or_outside() {
++    // Merged away, the first; the second is still there, one row lower.
++    let (mut s, kept) = chosen();
++    choose(&mut s, 0, (0, 0), (0, 1));
++    run(&mut s, "table.merge", json!({}));
++    run(&mut s, "table.insertRowBelow", json!({}));
++    assert!(!s.choose_kept(&kept));
++    assert_eq!(s.sel, Selection::caret(pos(&[0, 2, 0, 0], 0)));
++    // The rows go: where the first was there's now one nobody chose.
++    let (mut s, kept) = chosen();
++    s.doc.body.push(wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text("after", Default::default())));
++    s.touch();
++    choose(&mut s, 0, (0, 0), (1, 0));
++    run(&mut s, "table.deleteRow", json!({}));
++    assert_eq!(texts(&s), "g h i");
++    assert!(!s.choose_kept(&kept));
++    assert_eq!((s.sel.is_collapsed(), s.sel.focus.path.depth()), (true, 0));
++}
++
++/// Delete must not empty a row another pane put where a chosen one was.
++#[test]
++fn a_new_row_where_a_chosen_one_was_isnt_chosen() {
++    let (mut s, kept) = chosen();
++    other(&mut s, &[0, 0, 1, 0], "table.deleteRow", json!({}));
++    other(&mut s, &[0, 0, 1, 0], "table.insertRowAbove", json!({}));
++    assert!(!s.choose_kept(&kept));
++}
++
++#[test]
++fn reading_another_selection_leaves_the_cells_chosen() {
++    let (mut s, kept) = chosen();
++    let text = s.reading(|s| {
++        s.choose_text(Selection::caret(pos(&[0, 2, 2, 0], 0)));
++        s.selected_text()
++    });
++    assert_eq!(text, "");
++    assert!(kept.is_chosen(&s));
++}
++
++/// The same text selection, in a pane that chose no cells: Delete must not empty them.
++#[test]
++fn a_text_selection_with_the_same_ends_isnt_the_cells() {
++    let (mut s, _) = chosen();
++    let sel = s.sel.clone();
++    s.choose_text(sel.clone());
++    assert_eq!(s.sel, sel);
++    assert!(s.cell_range().is_none() && s.column_segments().is_none());
++}
++
++#[test]
++fn shift_and_an_arrow_go_on_from_where_the_selection_was() {
++    let (mut s, kept) = chosen();
++    let ends = s.sel_ends().clone();
++    other(&mut s, &[0, 2, 2, 0], "text.insert", json!({"text": "x"}));
++    assert!(s.choose_kept(&kept));
++    assert_eq!(s.sel_ends(), &ends);
++    run(&mut s, "caret.down", json!({"extend": true}));
++    assert_eq!(s.cell_range().map(|r| (r.rows, r.cols)), Some(((0, 2), (0, 0))));
++}
++
++/// A copy pasted elsewhere leaves the table's cells chosen, and is never taken for the table.
++#[test]
++fn a_copy_of_the_table_isnt_the_table() {
++    let mut s = table_from("a\tb\nc\td");
++    s.doc.body.push(wordcraft_doc::para_block(wordcraft_doc::Paragraph::new()));
++    s.touch();
++    let kept = choose(&mut s, 0, (0, 0), (1, 0));
++    choose(&mut s, 0, (0, 0), (1, 1));
++    run(&mut s, "edit.copy", json!({}));
++    let last = s.doc.body.len() as u32 - 1;
++    other(&mut s, &[last], "edit.paste", json!({}));
++    assert_eq!(s.doc.body.iter().filter(|b| b.as_table().is_some()).count(), 2);
++    assert!(s.choose_kept(&kept));
++    assert_eq!(s.cell_range().map(|r| r.table.clone()), Some(Path(vec![0])));
++    other(&mut s, &[0, 0, 0, 0], "table.deleteTable", json!({}));
++    assert_eq!(texts(&s), "a b/c d");
++    assert!(!s.choose_kept(&kept));
++}
++
++#[test]
++fn cells_of_a_nested_table_are_followed_in_it() {
++    let mut s = table_from("a\tb\nc\td");
++    let inner = s.doc.body[0].clone();
++    let mut inner = std::sync::Arc::unwrap_or_clone(inner);
++    if let wordcraft_doc::Block::Table(t) = &mut inner {
++        for cell in t.rows.iter_mut().flat_map(|r| &mut r.cells) {
++            *cell = wordcraft_doc::Cell::with_text("n");
++        }
++    }
++    s.doc.table_mut(StoryRef::Body, &Path(vec![0])).unwrap().rows[0].cells[0].blocks.insert(0, std::sync::Arc::new(inner));
++    s.touch();
++    s.choose_text(Selection::caret(pos(&[0, 0, 0, 0, 0, 0, 0], 0)));
++    run(&mut s, "caret.set", json!({"pos": pos(&[0, 0, 0, 0, 1, 0, 0], 0), "extend": true}));
++    let kept = s.keep_cells().unwrap();
++    other(&mut s, &[0, 0, 1, 0], "table.insertRowAbove", json!({}));
++    assert!(s.choose_kept(&kept));
++    assert_eq!(s.cell_range().map(|r| r.table.clone()), Some(Path(vec![0, 1, 0, 0])));
++}

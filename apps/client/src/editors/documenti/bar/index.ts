@@ -10,7 +10,7 @@ import { iconEl } from "../../../ui/icons";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
-import { DocWorkerCallError } from "../engine/client";
+import { cellsLost, DocWorkerCallError } from "../engine/client";
 import type { DocSelection } from "../engine/protocol";
 import { isCollapsed } from "../input/selection";
 import type { DocShellPorts } from "../ports";
@@ -49,6 +49,7 @@ const ownField = (target: EventTarget | null): boolean =>
  */
 function refusal(command: string, params: Params | undefined, error: unknown): "failed" | "cells.full" | null {
   const code = error instanceof DocWorkerCallError ? error.code : null;
+  if (cellsLost(error)) return null;
   if (code === "disabled" && (command === "table.moveRow" || command === "table.moveColumn")) return null;
   if (code === "params" && command === "table.split" && Number(params?.["columns"]) > 1) return "cells.full";
   return "failed";
@@ -187,7 +188,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
         console.warn("documenti: lo stile non si è salvato", error);
         // Creato ma senza l'aspetto: si toglie, così il documento resta com'era.
         if (created) undo(-1);
-        notify(barText("stl.failed"), "guasto");
+        if (!cellsLost(error)) notify(barText("stl.failed"), "guasto");
         source.refresh();
       },
     );
@@ -215,7 +216,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
         (error: unknown) => {
           if (!alive()) return;
           console.warn("documenti: l'intestazione non si apre dal vassoio", error);
-          notify(barText("failed"), "guasto");
+          if (!cellsLost(error)) notify(barText("failed"), "guasto");
         },
       );
     },

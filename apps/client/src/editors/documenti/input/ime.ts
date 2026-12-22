@@ -12,6 +12,8 @@ import { isCollapsed } from "./selection";
 export interface ImeDeps {
   /** Esegue un'azione; `true` se l'ha presa. */
   run(action: InputAction): boolean;
+  /** Toglie ciò che è scelto; falso se il motore lo rifiuta. */
+  clear(): Promise<boolean>;
   /** I px di una pagina di scorrimento, per la Lettura. */
   page(): number;
 }
@@ -23,6 +25,8 @@ export function mountIme(ctx: DxPartContext, deps: ImeDeps): Disposer {
   const ime = ctx.layers.ime;
   const pre = ctx.layers.content.querySelector<HTMLElement>(".dx-pre");
   let composing = false;
+  /** Il testo scelto che la composizione ha sostituito; `null` se non c'era. */
+  let cleared: Promise<boolean> | null = null;
   // L'uscita da tastiera, come nel testo di una nota (`core/tab-exit.ts`): Esc concede per due secondi il
   // Tab (e Maiusc+Tab) che porta il fuoco fuori dal documento, e lo dice al lettore di schermo; un tasto
   // qualunque dopo la ritira. Con `editor.tab-focus` acceso Tab esce sempre e nel testo non rientra.
@@ -87,7 +91,7 @@ export function mountIme(ctx: DxPartContext, deps: ImeDeps): Disposer {
   };
   const onCompStart = (): void => {
     // La composizione sostituisce ciò che è scelto, come una lettera.
-    if (!isCollapsed(ctx.pane.selection())) deps.run({ kind: "cmd", command: "text.backspace", edit: true });
+    cleared = isCollapsed(ctx.pane.selection()) ? null : deps.clear();
     composing = true;
     if (pre) {
       pre.style.cssText = ime.style.cssText;
@@ -100,7 +104,10 @@ export function mountIme(ctx: DxPartContext, deps: ImeDeps): Disposer {
     showPre("");
     if (pre) pre.hidden = true;
     ime.value = "";
-    if (e.data) deps.run({ kind: "cmd", command: "text.insert", params: { text: e.data }, edit: true });
+    const { data } = e;
+    if (!data) return;
+    // Se ciò che era scelto non si è tolto, il testo non va altrove.
+    deps.run({ kind: "cmd", command: "text.insert", params: { text: data }, edit: true, ...(cleared ? { onlyIf: cleared } : {}) });
   };
   const onBlur = (): void => {
     tabLeaves = 0;

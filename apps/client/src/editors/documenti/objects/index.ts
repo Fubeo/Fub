@@ -18,6 +18,7 @@ import { mountObjectsMenu } from "./menu";
 import { createPick, grabbed } from "./pick";
 import { objectsText } from "./strings";
 import { track } from "./track";
+import { cellsLost } from "../engine/client";
 
 /** L'attrezzo del lazo (`state.tool`). */
 export const LASSO_TOOL = DX_LASSO_TOOL;
@@ -92,7 +93,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     } catch (error) {
       console.warn("documenti: l'oggetto non è cambiato", error);
       frame.preview(null);
-      options.notify(objectsText("failed"), "guasto");
+      if (!cellsLost(error)) options.notify(objectsText("failed"), "guasto");
       return false;
     }
   };

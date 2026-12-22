@@ -1,11 +1,39 @@
 //! Tables: a column grid, rows and cells (cells hold block lists). Merges follow OOXML: a cell
 //! spans `span` grid columns; vertical merges are `Restart` + `Continue` cells.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use serde::{Deserialize, Serialize};
 
 use crate::control::ControlWrap;
 use crate::props::{CellProps, ParaProps, RowProps, TableProps, VMerge};
 use crate::{Blocks, Paragraph, para_block};
+
+/// Fub: which cell this is while the document is open, unique in the process and never written to
+/// a file. Edits, moves and undo snapshots keep it (`Clone` does); a cell made, pasted, merged or
+/// split gets a new one, so an id never says that two cells' text is one cell's. It isn't content:
+/// two cells are equal whatever their ids.
+#[derive(Clone, Copy, Debug)]
+pub struct CellId(u64);
+
+impl CellId {
+    pub fn get(self) -> u64 {
+        self.0
+    }
+}
+
+impl Default for CellId {
+    fn default() -> Self {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        CellId(LAST.fetch_add(1, Ordering::Relaxed) + 1)
+    }
+}
+
+impl PartialEq for CellId {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub struct Cell {
@@ -15,17 +43,20 @@ pub struct Cell {
     /// Content controls around the cell (see [`crate::control`]).
     #[serde(default, skip_serializing_if = "ControlWrap::is_empty")]
     pub controls: ControlWrap,
+    /// Fub: which cell this is ([`CellId`]).
+    #[serde(skip)]
+    pub id: CellId,
 }
 
 impl Cell {
     pub fn empty() -> Cell {
-        Cell { props: CellProps { span: 1, ..Default::default() }, blocks: vec![para_block(Paragraph::new())], controls: ControlWrap::default() }
+        Cell { props: CellProps { span: 1, ..Default::default() }, blocks: vec![para_block(Paragraph::new())], ..Cell::default() }
     }
     pub fn with_text(s: &str) -> Cell {
         Cell {
             props: CellProps { span: 1, ..Default::default() },
             blocks: vec![para_block(Paragraph::with_text(s, Default::default()))],
-            controls: ControlWrap::default(),
+            ..Cell::default()
         }
     }
     pub fn span(&self) -> usize {
@@ -54,7 +85,7 @@ impl Cell {
         Cell {
             props: CellProps { span: 1, vmerge: VMerge::None, fmt_change: None, merge_change: None, ..self.props.clone() },
             blocks: vec![para_block(blank)],
-            controls: ControlWrap::default(),
+            ..Cell::default()
         }
     }
     /// Whether the cell holds nothing but an empty paragraph.
@@ -83,6 +114,50 @@ impl Row {
     /// reader bounds them (a native document can say anything).
     pub fn grid_after(&self) -> usize {
         (self.props.grid_after as usize).min(MAX_COLS)
+    }
+
+    /// Grid column just past the row's last cell.
+    fn end_grid(&self) -> usize {
+        self.cells.iter().fold(self.first_grid(), |x, c| x.saturating_add(c.span()))
+    }
+
+    /// A grid column that opens inside the columns this row skips, before or after its cells,
+    /// makes that gap one wider; past the end of a row that just stops early (Delete Cells) it
+    /// changes nothing. At the edge of a cell it's a cell the row gets: `false`.
+    fn widen_gap(&mut self, g: usize) -> bool {
+        if g < self.first_grid() {
+            self.set_gap_before(self.first_grid() + 1);
+        } else if g > self.end_grid() {
+            if self.grid_after() > 0 {
+                self.set_gap_after(self.grid_after() + 1);
+            }
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// The other way round: grid column `g` goes from a gap of this row, if it's in one.
+    fn narrow_gap(&mut self, g: usize) -> bool {
+        if g < self.first_grid() {
+            self.set_gap_before(self.first_grid() - 1);
+        } else if g >= self.end_grid() && self.grid_after() > 0 {
+            self.set_gap_after(self.grid_after() - 1);
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// The gap's own width was for the columns it had: the grid says the new one.
+    fn set_gap_before(&mut self, columns: usize) {
+        self.props.grid_before = columns.min(MAX_COLS) as u32;
+        self.props.w_before = None;
+    }
+
+    fn set_gap_after(&mut self, columns: usize) {
+        self.props.grid_after = columns.min(MAX_COLS) as u32;
+        self.props.w_after = None;
     }
 }
 
@@ -339,7 +414,8 @@ impl Table {
         tail
     }
 
-    /// Insert a grid column at grid index `g` (cells spanning it widen instead).
+    /// Insert a grid column at grid index `g` (cells spanning it widen instead, and so do the
+    /// columns a row skips before its first cell or after its last).
     pub fn insert_col(&mut self, g: usize) {
         if self.grid.len() >= MAX_COLS {
             return;
@@ -348,7 +424,10 @@ impl Table {
         let w = self.grid.get(g.min(self.grid.len().saturating_sub(1))).copied().unwrap_or(72.0);
         self.grid.insert(g, w);
         for r in 0..self.rows.len() {
-            let mut x = 0;
+            if self.rows.get_mut(r).is_some_and(|row| row.widen_gap(g)) {
+                continue;
+            }
+            let mut x = self.rows.get(r).map_or(0, Row::first_grid);
             let mut idx = None;
             if let Some(row) = self.rows.get(r) {
                 for (i, c) in row.cells.iter().enumerate() {
@@ -386,14 +465,17 @@ impl Table {
         }
     }
 
-    /// Delete grid column `g` (spanning cells shrink).
+    /// Delete grid column `g` (spanning cells shrink, and so do the columns a row skips).
     pub fn delete_col(&mut self, g: usize) {
         if g >= self.grid.len() || self.grid.len() <= 1 {
             return;
         }
         self.grid.remove(g);
         for row in &mut self.rows {
-            let mut x = 0;
+            if row.narrow_gap(g) {
+                continue;
+            }
+            let mut x = row.first_grid();
             let mut rm = None;
             for (i, c) in row.cells.iter_mut().enumerate() {
                 if g < x + c.span() {
@@ -421,6 +503,7 @@ impl Table {
         }
         let removed: Vec<Cell> = row.cells.drain(c0 + 1..=c1).collect();
         if let Some(first) = row.cells.get_mut(c0) {
+            first.id = CellId::default();
             for c in removed {
                 first.props.span = (first.span() + c.span()).min(MAX_COLS) as u32;
                 let nonempty: Vec<_> = c.blocks.into_iter().filter(|b| b.as_para().is_none_or(|p| !p.is_empty())).collect();
@@ -432,8 +515,24 @@ impl Table {
         }
     }
 
+    /// Fub: the cells of rows `r0..=r1` over grid columns `g0..=g1` aren't the ones they were (merged,
+    /// split): each gets a new [`CellId`].
+    fn renew_ids(&mut self, (r0, r1): (usize, usize), (g0, g1): (usize, usize)) {
+        for row in self.rows.iter_mut().take(r1.saturating_add(1)).skip(r0) {
+            let mut x = row.first_grid();
+            for c in &mut row.cells {
+                let end = x.saturating_add(c.span());
+                if x <= g1 && end > g0 {
+                    c.id = CellId::default();
+                }
+                x = end;
+            }
+        }
+    }
+
     /// Merge a rectangle of cells (rows r0..=r1, grid columns g0..=g1).
     pub fn merge(&mut self, r0: usize, r1: usize, g0: usize, g1: usize) {
+        self.renew_ids((r0, r1), (g0, g1));
         for r in r0..=r1.min(self.rows.len().saturating_sub(1)) {
             let (Some(a), Some(b)) = (self.cell_at_grid(r, g0), self.cell_at_grid(r, g1)) else { continue };
             self.merge_right(r, a, b);
@@ -601,6 +700,7 @@ impl Table {
                 row.cells.insert((c + k).min(row.cells.len()), like.clone());
             }
             if let Some(cell) = row.cells.get_mut(c + k) {
+                cell.id = CellId::default();
                 cell.props.span = (b - a) as u32;
                 cell.props.width = width(a, b);
                 // A width in percent wins over the points: each part takes its share of it.
@@ -656,6 +756,9 @@ impl Table {
             return false;
         }
         let height = if k > 1 { k } else { rows };
+        if cols > 1 || rows > 1 {
+            self.renew_ids((top, top + k - 1), (g, g + span - 1));
+        }
         if k > 1 && rows > 1 {
             let q = k / rows;
             let Some(like) = self.rows.get(top).and_then(|row| row.cells.get(ci)).map(Cell::part) else { return false };
@@ -710,6 +813,7 @@ impl Table {
             for _ in 1..rows {
                 self.rows.insert(top + 1, like.clone());
             }
+            self.renew_ids((top + 1, top + rows - 1), (0, usize::MAX));
         }
         if cols > 1 {
             let spans = self.split_cell(top, ci, cols);
@@ -730,7 +834,7 @@ impl Table {
                 let mut a = g;
                 let mut parts = Vec::with_capacity(spans.len());
                 for (n, &span) in spans.iter().enumerate() {
-                    let mut part = if n == 0 { cell.clone() } else { cell.part() };
+                    let mut part = if n == 0 { Cell { id: CellId::default(), ..cell.clone() } } else { cell.part() };
                     part.props.vmerge = cell.props.vmerge;
                     part.props.span = span as u32;
                     part.props.width = width(a, a + span);
@@ -826,6 +930,93 @@ mod tests {
         assert_eq!(t.cell_at_grid(1, 0), None);
         assert_eq!(t.cell_at_grid(1, 2), Some(1));
         assert_eq!(t.cols(), 3);
+    }
+
+    /// Fub: a row that starts or ends inside the table keeps its cells under the same columns.
+    #[test]
+    fn uneven_rows_stay_in_place_when_a_column_comes_or_goes() {
+        let uneven = || {
+            let mut t = Table::new(3, 4, 400.0);
+            t.rows[1].cells.drain(..2);
+            t.rows[1].props.grid_before = 2;
+            t.rows[1].props.w_before = Some(200.0);
+            t.rows[2].cells.truncate(2);
+            t.rows[2].props.grid_after = 2;
+            t.rows[2].props.w_after = Some(200.0);
+            t
+        };
+        // (skipped before, cells, skipped after) of the two uneven rows.
+        let shape = |t: &Table| [1, 2].map(|r| (t.rows[r].first_grid(), t.rows[r].cells.len(), t.rows[r].grid_after()));
+        let even = |t: &Table| t.rows.iter().all(|r| r.end_grid() + r.grid_after() == t.cols());
+        for (g, want) in [
+            (0, [(3, 2, 0), (0, 3, 2)]),
+            (1, [(3, 2, 0), (0, 3, 2)]),
+            (2, [(2, 3, 0), (0, 3, 2)]),
+            (3, [(2, 3, 0), (0, 2, 3)]),
+            (4, [(2, 3, 0), (0, 2, 3)]),
+        ] {
+            let mut t = uneven();
+            t.insert_col(g);
+            assert_eq!(shape(&t), want, "insert at {g}");
+            assert!(even(&t), "insert at {g}");
+        }
+        for (g, want) in [(0, [(1, 2, 0), (0, 1, 2)]), (1, [(1, 2, 0), (0, 1, 2)]), (2, [(2, 1, 0), (0, 2, 1)]), (3, [(2, 1, 0), (0, 2, 1)])] {
+            let mut t = uneven();
+            t.delete_col(g);
+            assert_eq!(shape(&t), want, "delete {g}");
+            assert!(even(&t), "delete {g}");
+        }
+        let mut t = uneven();
+        t.insert_col(0);
+        assert_eq!((t.rows[1].props.w_before, t.rows[2].props.w_after), (None, Some(200.0)));
+        // A row that just stops early, as Delete Cells leaves it: a cell for a column past its end
+        // would be under the wrong one.
+        for (g, cells) in [(4, 2), (3, 2), (2, 3), (1, 3)] {
+            let mut t = Table::new(2, 4, 400.0);
+            t.rows[1].cells.truncate(2);
+            t.insert_col(g);
+            assert_eq!((t.rows[0].cells.len(), t.rows[1].cells.len()), (5, cells), "insert at {g}");
+        }
+    }
+
+    /// Fub: a cell keeps its id while it is the same cell; merging and splitting make new ones, and
+    /// no two cells ever share one.
+    #[test]
+    fn merged_and_split_cells_are_new_ones() {
+        let ids = |t: &Table| t.rows.iter().flat_map(|r| &r.cells).map(|c| c.id.get()).collect::<Vec<_>>();
+        let kept = |t: &Table, before: &[u64]| {
+            let now = ids(t);
+            assert_eq!(now.iter().collect::<std::collections::BTreeSet<_>>().len(), now.len(), "{now:?}");
+            before.iter().map(|id| now.contains(id)).collect::<Vec<_>>()
+        };
+        let table = || {
+            let t = Table::new(2, 2, 200.0);
+            let before = ids(&t);
+            (t, before)
+        };
+        let (mut t, before) = table();
+        t.insert_row(1, 0);
+        t.insert_col(1);
+        t = t.clone();
+        assert_eq!(kept(&t, &before), [true; 4]);
+        t.delete_col(1);
+        t.delete_row(1);
+        assert_eq!(ids(&t), before);
+        let (mut t, before) = table();
+        t.merge(0, 0, 0, 1);
+        assert_eq!(kept(&t, &before), [false, false, true, true]);
+        let (mut t, before) = table();
+        t.merge(0, 1, 0, 0);
+        assert_eq!(kept(&t, &before), [false, true, false, true]);
+        let merged = ids(&t);
+        assert!(t.split_cell_grid(0, 0, 1, 2));
+        assert_eq!(kept(&t, &merged), [false, true, false, true]);
+        for (cols, rows) in [(2, 1), (1, 3), (2, 2)] {
+            let (mut t, before) = table();
+            assert!(t.split_cell_grid(0, 0, cols, rows));
+            assert_eq!(kept(&t, &before), [false, true, true, true], "{cols} × {rows}");
+        }
+        assert_eq!(Cell::empty(), Cell::empty(), "an id isn't content");
     }
 
     #[test]

@@ -9,6 +9,7 @@ import { formatBytes } from "../../media/media-types";
 import type { Disposer, DxPartContext } from "../context";
 import { isCollapsed } from "./selection";
 import { inputText } from "./strings";
+import { cellsLost } from "../engine/client";
 
 /** Il testo più lungo che si incolla: oltre, il motore e la memoria della pagina soffrono. */
 export const PASTE_TEXT_MAX = 16 * 1024 * 1024;
@@ -68,7 +69,7 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     });
     const failed = (error: unknown): void => {
       console.warn("documenti: la copia non è riuscita", error);
-      notify(inputText("copyFailed"), "guasto");
+      if (!cellsLost(error)) notify(inputText("copyFailed"), "guasto");
     };
     // Gli appunti si scrivono dentro il gesto (alcuni motori lo negano dopo): con i tipi che il motore
     // riempie quando risponde.
@@ -87,7 +88,7 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     const text = raw.replace(/\r\n?/g, "\n");
     const failed = (error: unknown): void => {
       console.warn("documenti: l'incolla non è riuscito", error);
-      notify(inputText("pasteFailed"), "guasto");
+      if (!cellsLost(error)) notify(inputText("pasteFailed"), "guasto");
     };
     if (picture && !text) {
       if (picture.size > PASTE_PICTURE_MAX) {

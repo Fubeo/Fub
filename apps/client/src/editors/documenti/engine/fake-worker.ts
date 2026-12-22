@@ -42,6 +42,8 @@ export interface FakeDocWorker extends DocWorkerPort {
   readonly simulateTrap: (message?: string) => void;
   /** Le prossime `count` chiamate trovano il modulo che non si scarica. */
   readonly failLoad: (count: number) => void;
+  /** I nomi delle celle scelte non valgono più, come quando un altro riquadro toglie la tabella. */
+  readonly forgetCells: () => void;
   /** Le pagine hanno altre misure, e con `count` sono di più o di meno: il comando dopo ne riporta l'impronta. */
   readonly measure: (page: DocPageSize, stamp: string, count?: number) => void;
 }
@@ -65,6 +67,7 @@ const KNOWN_COMMANDS = new Set([
   "select.word",
   "select.paragraph",
   "select.dragUnit",
+  "table.selectCell",
   "edit.copy",
   "edit.cut",
   "edit.paste",
@@ -180,6 +183,14 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
   let faces = 0;
   const msgHandlers = new Set<(reply: DocWorkerReply) => void>();
   const errHandlers = new Set<(err: Error) => void>();
+  /** Le celle scelte per intero, coi nomi che il documento finto ha dato: qui sono tutto il testo. */
+  const cells = new Set<string>();
+  let lastCells = 0;
+  const take = (sel: DocSelection, text: string): DocSelection => {
+    if (sel.cells === undefined) return clampSel(sel, text);
+    const kept = clampSel(sel, text);
+    return cells.has(sel.cells) ? { ...kept, cells: sel.cells } : { anchor: kept.anchor, focus: kept.anchor };
+  };
   let nextDocId = 1;
   let dead = false;
   let trapped: string | null = null;
@@ -253,7 +264,11 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         if (!KNOWN_COMMANDS.has(req.command)) {
           return failure("command", `\`${req.command}\` is not a command of the bridge`);
         }
-        if (req.selection) doc.selection = clampSel(req.selection, doc.text);
+        if (req.selection) {
+          doc.selection = take(req.selection, doc.text);
+          const pure = /^(caret|select)\.|^edit\.copy$/.test(req.command);
+          if (req.selection.cells !== undefined && doc.selection.cells === undefined && !pure) return failure("cells", "the chosen cells have changed");
+        }
         const off = Math.min(doc.selection.focus.off, doc.text.length);
         let dirty: number[] = [];
         let result: unknown = null;
@@ -304,6 +319,10 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
           doc.selection = { anchor: extend ? doc.selection.anchor : focus, focus };
         } else if (req.command === "select.all" || req.command === "select.paragraph") {
           doc.selection = { anchor: at(0), focus: at(doc.text.length) };
+        } else if (req.command === "table.selectCell") {
+          const name = String((lastCells += 1));
+          cells.add(name);
+          doc.selection = { anchor: at(0), focus: at(doc.text.length), cells: name };
         } else if (req.command === "select.word") {
           const [a, b] = wordAround(doc.text, off);
           doc.selection = { anchor: at(a), focus: at(b) };
@@ -370,7 +389,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
       case "caret": {
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
-        if (req.selection) doc.selection = clampSel(req.selection, doc.text);
+        if (req.selection) doc.selection = take(req.selection, doc.text);
         const x = 72 + doc.selection.focus.off * CHAR_WIDTH;
         return {
           type: "caret",
@@ -504,6 +523,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
     },
     openDocIds: () => [...docs.keys()],
     loadedFonts: () => faces,
+    forgetCells: () => cells.clear(),
     listenerCount: () => msgHandlers.size + errHandlers.size,
     simulateCrash(message = "the worker failed") {
       dead = true;

@@ -10,10 +10,10 @@ export function isCollapsed(sel: DocSelection | null): boolean {
   return sel === null || comparePos(sel.anchor, sel.focus) === 0;
 }
 
-/** Le due selezioni hanno gli stessi estremi, nello stesso verso. */
+/** Le due selezioni hanno gli stessi estremi, nello stesso verso, e le stesse celle: fra due angoli può stare testo o celle. */
 export function sameSelection(a: DocSelection | null, b: DocSelection | null): boolean {
   if (a === null || b === null) return a === b;
-  return comparePos(a.anchor, b.anchor) === 0 && comparePos(a.focus, b.focus) === 0;
+  return comparePos(a.anchor, b.anchor) === 0 && comparePos(a.focus, b.focus) === 0 && a.cells === b.cells;
 }
 
 /** Il punto sta dentro la selezione, estremi compresi (il clic destro su ciò che è scelto non lo perde). */
