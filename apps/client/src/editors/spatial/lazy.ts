@@ -296,6 +296,7 @@ function lazily(
         return surface?.status?.counts ?? false;
       },
       items: () => surface?.status?.items() ?? [],
+      unreadable: () => surface?.status?.unreadable?.() ?? false,
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);

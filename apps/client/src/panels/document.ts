@@ -55,6 +55,7 @@ import { createSelectionBubble, type SelectionBubble } from "./selection-bubble"
 import { bubbleWanted, miniBarMode, mountMiniBar } from "./mini-bar";
 import { openEditorMenu, type EditorMenuHost } from "./editor-menu";
 import { createStandingChip } from "./standing";
+import { paneSaveState, surfaceStatusFollower } from "./pane-stats";
 import { createPaneBar, findPaneScroller } from "./pane-bar";
 import {
   mountDocumentController,
@@ -176,6 +177,7 @@ export function mountDocument(lifetime: Lifetime, d: DocumentDeps): void {
   });
   lifetime.add(() => consentAsked.clear());
   mountDocumentController(lifetime, d, view);
+  lifetime.add(() => saveFollower.stop());
 }
 
 /// La porta che il controller riceve. Ogni voce è il pezzo di disegno che
@@ -216,7 +218,12 @@ const view: PaneView = {
   drawViewSurface: (pane, shown) => {
     pane.root.classList.toggle("con-vista", shown);
   },
-  drawToolbar,
+  // La modalità può cambiare che cosa si dice del salvataggio (la Sorgente di un
+  // file che il disegno non legge).
+  drawToolbar: (pane) => {
+    drawToolbar(pane);
+    drawSave();
+  },
   drawConflict: (pane, doc) => drawConflict(frameOf(pane), doc),
   drawCardConflict,
   drawCardNotices,
@@ -1020,6 +1027,10 @@ function fillNotices(box: HTMLElement, lines: readonly SheetLine[]): void {
   }
 }
 
+/// La superficie col fuoco, seguita per ridire il salvataggio quando il suo
+/// documento diventa illeggibile o torna a leggersi.
+const saveFollower = surfaceStatusFollower(() => drawSave());
+
 /// Lo stato del salvataggio **del documento che si sta guardando**, nella
 /// toolbar del riquadro col fuoco, accanto al suo percorso.
 ///
@@ -1034,7 +1045,9 @@ function drawSave(): void {
   const el = paneStatusEl?.querySelector<HTMLElement>("#save-state") ?? document.getElementById("save-state");
   if (!el) return;
   const doc = activeDoc();
-  const state = doc ? documentSessions.saveState(doc) : null;
+  const status = doc ? paneOf(layout.focus)?.surface?.status ?? null : null;
+  saveFollower.follow(status);
+  const state = doc ? paneSaveState(doc, status) : null;
   if (!state) {
     el.textContent = "";
     delete el.dataset.state;

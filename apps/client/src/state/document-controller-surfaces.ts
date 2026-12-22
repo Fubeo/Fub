@@ -475,6 +475,8 @@ export function showSurfaceError(r: Pane, doc: string, error: unknown): void {
   surface.setMode("error");
   markMode(r, "error");
   if (theme) surface.setTheme?.(theme);
+  // Di un documento che non si apre non resta detto «Salvato».
+  view.drawSave();
   if (documentSessions.text(doc) === null) return;
   r.disposeSurface = documentSessions.attachSurface(doc, {
     id: surface.surfaceId,

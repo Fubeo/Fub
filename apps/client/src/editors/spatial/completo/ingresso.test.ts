@@ -161,4 +161,49 @@ describe("l'ingresso del Completo", () => {
     expect(apri).not.toHaveBeenCalled();
     expect(stato.ascolti.size).toBe(0);
   });
+
+  // Un errore dopo l'arrivo del modulo vale come il modulo che non arriva: si
+  // smonta ciò che c'era e «Riprova» riapre davvero.
+  const guasti: Array<[string, () => object]> = [
+    ["`apri` che lancia", () => { throw new Error("rotto"); }],
+    ["un pezzo che lancia a metà", () => ({ ...completoFinto(), ascoltaColonna: () => { throw new Error("rotto"); } })],
+    // Dopo la Selezione, a stato già `aperto`: `applicaSpazio`.
+    ["un pezzo che lancia alla fine", () => ({ ...completoFinto(), spazio: () => { throw new Error("rotto"); } })],
+  ];
+  it.each(guasti)("%s: si torna a prima, e «Riprova» lo riapre", async (_nome, guasto) => {
+    const errori = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const smontati = vi.fn();
+    const vite: Lifetime[] = [];
+    apri.mockImplementationOnce(({ life }: { life: Lifetime }) => {
+      vite.push(life);
+      life.add(smontati);
+      return guasto();
+    });
+    const cambiato = vi.fn();
+    mount({ workspace: "full", onWorkspaceChange: cambiato });
+    const strumento = editor.tool;
+    await arrivati();
+    expect(editor.completoFailed()).toBe(true);
+    expect(cambiato).toHaveBeenCalled();
+    expect(errori).toHaveBeenCalled();
+    expect(smontati).toHaveBeenCalledOnce();
+    expect(vite[0]!.closed).toBe(true);
+    expect(owner.closed).toBe(false);
+    // Lo spazio di prima resta usabile: lo strumento è quello, e se ne sceglie un altro.
+    expect(editor.tool).toBe(strumento);
+    editor.setTool("rect");
+    expect(editor.tool).toBe("rect");
+
+    cambiato.mockClear();
+    editor.retryCompleto();
+    await arrivati();
+    expect(apri).toHaveBeenCalledTimes(2);
+    expect(editor.completoFailed()).toBe(false);
+    expect(cambiato).toHaveBeenCalled();
+    const [ctx] = apri.mock.calls[1] as [{ life: Lifetime }];
+    expect(ctx.life.closed).toBe(false);
+    owner.close();
+    expect(ctx.life.closed).toBe(true);
+    errori.mockRestore();
+  });
 });

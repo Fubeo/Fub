@@ -208,6 +208,13 @@ export function mountGrid(
   const looks = new MutationObserver(() => engine.setPaper(adaptedPaper(context.parent)));
   looks.observe(context.parent, { attributes: true, attributeFilter: ["class"] });
   engine.setPaper(adaptedPaper(context.parent));
+  // Una cartella che non si è aperta il motore la dice sul suo foglio: la shell
+  // lo sa da `status`, e non la dice «Salvato».
+  const sheetRoot = context.parent.querySelector<HTMLElement>(".grid-surface");
+  const reading = new MutationObserver(() => {
+    for (const listener of statusListeners) listener();
+  });
+  if (sheetRoot) reading.observe(sheetRoot, { attributes: true, attributeFilter: ["data-grid-protocol"] });
   // I comandi del catalogo nella tavolozza arrivano allo stesso modo.
   let palette: GridPalette | null = null;
   if (compact) compactKit.guardCompactKeys(context.parent, engine, compactLife);
@@ -417,6 +424,7 @@ export function mountGrid(
           hint: viewing ? t("grid.view.hint") : t("grid.mode.hint"),
         }];
       },
+      unreadable: () => sheetRoot?.dataset.gridProtocol === "unavailable",
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);
@@ -428,6 +436,7 @@ export function mountGrid(
       compactLife.close();
       statusListeners.clear();
       looks.disconnect();
+      reading.disconnect();
       tray?.destroy();
       tray = null;
       palette?.destroy();

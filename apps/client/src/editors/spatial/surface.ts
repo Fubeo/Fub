@@ -394,6 +394,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   };
   /// Chi ascolta la banda di stato (E1).
   const statusListeners = new Set<() => void>();
+  /// Il testo di adesso non si legge come disegno, dall'inizio o dopo una scena.
+  const unreadable = (): boolean => broken !== null || opened?.kind === "unreadable";
+  let saidUnreadable = false;
   const statusChanged = (): void => {
     for (const listener of [...statusListeners]) listener();
     hints?.changed();
@@ -1093,11 +1096,13 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     if (image) showImage();
     if (hadFocus && drawHost.hidden) focusAfterUndo();
     const tabs = chrome !== null && !drawHost.hidden;
+    const readChanged = unreadable() !== saidUnreadable;
+    saidUnreadable = unreadable();
     if (tabs !== tabsOffered) {
       tabsOffered = tabs;
       panelsChanged();
       statusChanged();
-    }
+    } else if (readChanged) statusChanged();
     standing.changed();
     hints?.changed();
   };
@@ -1331,6 +1336,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     status: {
       counts: true,
       items: () => (tabsOffered && editor !== null ? editor.status.items() : []),
+      unreadable,
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);

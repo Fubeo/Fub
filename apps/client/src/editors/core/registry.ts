@@ -476,7 +476,13 @@ export interface SurfaceStatusItem {
 export interface SurfaceStatus {
   readonly counts: boolean;
   items(): readonly SurfaceStatusItem[];
-  /** Called when an item may have changed: an edit, the selection, the mode. */
+  /**
+   * The surface could not read the document as it is now, and says so in its
+   * place: the shell then never calls it «Salvato» (`shownSaveState`). False in
+   * a mode that shows the text as written. Without it, the document was read.
+   */
+  unreadable?(): boolean;
+  /** Called when an item or `unreadable` may have changed: an edit, the selection, the mode. */
   subscribe(listener: () => void): () => void;
 }
 
