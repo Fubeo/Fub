@@ -448,6 +448,8 @@ export interface TouchPress {
   readonly filter: FilterPress | null;
   timer: ReturnType<typeof setTimeout> | null;
   long: boolean;
+  /// La formula aperta ne ha fatto un riferimento: non sceglie più niente.
+  taken: boolean;
 }
 /// Ciò che un disegno mette in ogni livello del piano, nell'ordine.
 export type Drawing = Map<HTMLElement, HTMLElement[]>;

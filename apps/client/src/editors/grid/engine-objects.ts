@@ -226,7 +226,7 @@ export const objectsMethods = {
     if (!rect || !this.commandable() || event.button !== 0) return true;
     const handle = event.target instanceof Element ? event.target.closest<HTMLElement>(".grid-object-handle")?.dataset.handle ?? null : null;
     this._objectGesture = { key, handle, pointer: event.pointerId, x: event.clientX, y: event.clientY, from: rect, to: rect, moved: false };
-    this._viewport.setPointerCapture?.(event.pointerId);
+    this._capturePointer(event.pointerId);
     return true;
   },
 

@@ -15,7 +15,9 @@ export const selectionMethods = {
   /// La persona ha spostato la selezione: ogni suo gesto passa di qui, le
   /// selezioni messe da un comando (`_adoptSelection`) e i ridisegni no.
   _selectionChanged(this: GridEngine): void {
-    this._dropLeap();
+    // Un trascinamento rifatto dalla coda continua dal vivo: ciò che si è
+    // premuto dietro una formula resta.
+    if (!this._waitsFormula()) this._dropLeap();
     this._moves += 1;
     this._options.onSelectionChange();
     this._footerSelection();
