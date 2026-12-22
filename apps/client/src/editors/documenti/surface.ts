@@ -29,6 +29,7 @@ import { cellsLost, DocCommandSkipped, DocWorkerCallError, type DocCaretState, t
 import type { DocPageSize, DocPos, DocSelection } from "./engine/protocol";
 import type { DocChange, DocEngine } from "./engine/shared";
 import { DX_GAP, DX_PX } from "./attrs";
+import { revealCaret } from "./geometry";
 import { animate } from "../../moto/animate";
 import { notify } from "../../ui/notify";
 import { createInkPainter } from "./paint/ink";
@@ -479,11 +480,35 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     fileChanged();
   };
 
-  /** Il documento è (di nuovo) nel motore: misure, carta e parole da capo. */
-  const show = async (): Promise<void> => {
+  /**
+   * Dopo un guasto non è tornato tutto: il posto di prima indica un altro testo.
+   * Si riparte dall'inizio del documento, l'unico punto certo, e ciò che era in
+   * fila per il posto di prima non parte. Chi scriveva qui lo vede.
+   */
+  const startOver = (): void => {
+    selection = null;
+    also = [];
+    caretState = null;
+    headerPage = undefined;
+    dropped = given;
+    if (parts.context.state.get().hf) parts.context.state.set({ hf: false });
+    paneChanged();
+    void inLine(async () => {
+      const { outcome } = await engine.cmd(null, "caret.docStart", undefined, { pane: context.paneId });
+      if (closed) return;
+      selection = outcome.selection;
+      caretState = { caret: outcome.caret, rects: outcome.rects, selection: outcome.selection };
+      paneChanged();
+      if (outcome.caret && mode !== "lettura" && document.activeElement === ime) revealCaret(parts.context, outcome.caret);
+    }).catch((error: unknown) => console.warn("documenti: il cursore non torna all'inizio", error));
+  };
+
+  /** Il documento è (di nuovo) nel motore: misure, carta e parole da capo. `moved`: i posti di prima non valgono. */
+  const show = async (moved = false): Promise<void> => {
     shown = true;
     opens += 1;
     lost = false;
+    if (moved && selection !== null) startOver();
     // Le celle scelte hanno un nome solo nel motore di prima: qui sarebbero
     // testo fra due angoli, o le celle di un altro.
     if (selection?.cells !== undefined) {
@@ -525,7 +550,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     if (event.kind === "state") {
       changed();
     } else if (event.kind === "reopened") {
-      void show().catch(fail);
+      void show(event.moved).catch(fail);
     } else if (event.kind === "opening") {
       opening();
     } else if (event.kind === "failed") {
@@ -716,12 +741,18 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     return next;
   };
   /** `reads`: non cambia il documento. `chooses`: la selezione che lascia è un punto scelto; `places`, da zero. */
-  const queued = (change: () => Promise<DocChange>, { reads = false, chooses = (): boolean => false, places = (): boolean => false } = {}): Promise<DocCommandOutcome> => {
+  const queued = (change: (still: () => void) => Promise<DocChange>, { reads = false, chooses = (): boolean => false, places = (): boolean => false } = {}): Promise<DocCommandOutcome> => {
     const turn = (given += 1);
-    const run = async (): Promise<DocCommandOutcome> => {
+    // Da adesso la sessione lo aspetta, anche se il riquadro si chiude prima che parta.
+    const landed = reads ? null : lease.command();
+    // Si guarda anche dopo ciò che un comando aspetta: intanto il motore può essere caduto e ripartito.
+    const still = (): void => {
       if (!reads && turn <= dropped) throw cellsGone("a command before it lost the chosen cells");
+    };
+    const run = async (): Promise<DocCommandOutcome> => {
+      still();
       const sent = selection;
-      const { outcome, changed: edited } = await change().catch(async (error: unknown) => {
+      const { outcome, changed: edited } = await change(still).catch(async (error: unknown) => {
         if (cellsLost(error)) await loseCells(sent);
         throw error;
       });
@@ -739,7 +770,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       if (!closed) paneChanged();
       return outcome;
     };
-    return inLine(run);
+    const ran = inLine(run);
+    if (landed) ran.then(landed, landed);
+    return ran;
   };
   const stateNow: DxTurn["state"] = async (ids, of) => engine.client.state(whenOpen(), of ?? selection, ids);
   /** La pagina da dire al motore: solo mentre si scrive nell'intestazione o nel piè di pagina. */
@@ -749,7 +782,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     const reads = chooses || READS.test(command);
     let chosen: DocSelection | null | undefined;
     let extending = false;
-    return queued(async () => {
+    return queued(async (still) => {
       if (extra.onlyIf && !(await extra.onlyIf)) throw new DocCommandSkipped("the command before it was refused");
       chosen = typeof extra.selection === "function" ? await extra.selection() : extra.selection;
       if (chosen === null) throw new DocCommandSkipped("what it was for is no longer there");
@@ -758,6 +791,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       extending = (decided as { extend?: unknown } | null | undefined)?.extend === true;
       const page = typeof extra.page === "function" ? await extra.page() : extra.page;
       if (lost && !reads && chosen === undefined && !UNDOES.test(command)) throw cellsGone("the chosen cells were already lost");
+      still();
       const others = chosen === undefined && selection !== null ? also : [];
       return engine.cmd(chosen ?? selection, command, decided, {
         pane: context.paneId,
@@ -772,8 +806,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     cmd: send,
     busy: () => inFlight > 0,
     objects: async (ask) => engine.client.objects(whenOpen(), ask),
-    setDrawing: (drawing) => queued(async () => {
+    setDrawing: (drawing) => queued(async (still) => {
       const made = await drawing;
+      still();
       // Uno che c'è già sta al suo posto: il cursore non conta.
       if (lost && !made.of) throw cellsGone("the chosen cells were already lost");
       return engine.setDrawing(selection, made);
@@ -842,8 +877,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       await show().catch(fail);
     },
     async bytes() {
-      whenOpen();
-      return (await engine.serialize()).bytes;
+      // Una copia per chi la chiede, non quella da cui la sessione riparte.
+      return (await engine.client.serialize(whenOpen())).bytes;
     },
     subscribe(listener) {
       fileListeners.add(listener);

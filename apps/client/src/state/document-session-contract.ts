@@ -3,6 +3,7 @@
 // tipi; `document-session.ts` li riesporta per chi li importa da lì.
 import type { CommandOutcome, DocumentSource, Origin, WriteBase } from "../host/contract";
 import type { SourceKind } from "../host/enums.generated";
+import type { Closing, HeldRefusal } from "./document-session-held";
 import type { Outcome, SaveState } from "./saving";
 import type { TextOperation } from "../editors/core/text-operation";
 
@@ -259,10 +260,14 @@ export interface PackageCompanion {
   saveStates(): (SaveState | null)[];
   /** Salva `id`; `true` se resta sporco. */
   flush(id: string): Promise<boolean>;
+  /** Dei comandi che il motore non ha ancora eseguito, salvo quelli che `closing` lascia. */
+  writesInFlight(closing?: Closing): boolean;
+  /** Aspetta quei comandi, e dice di quali documenti qualcosa è rimasto fuori. */
+  recordHeld(id?: string, ms?: number, closing?: Closing): Promise<HeldRefusal[]>;
   /** Salva tutto; i documenti ancora sporchi. */
-  flushAll(): Promise<string[]>;
+  flushAll(closing?: Closing): Promise<string[]>;
   /** Salva e mette in bozza; i documenti senza nessuna copia. */
-  flushBeforeClose(): Promise<string[]>;
+  flushBeforeClose(closing?: Closing): Promise<string[]>;
   /** Fa partire le bozze che mancano; i documenti il cui testo non ha ancora una copia. */
   protectNow(): string[];
   handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null;
