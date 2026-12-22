@@ -37,5 +37,7 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
 - **macOS e iOS in pausa:** nessuna PR li aspetta; una corsa alla settimana
   in `macos-in-pausa.yml`. Il ritorno è descritto nell'[ADR
   0245](../decisions/0245-macos-e-ios-in-pausa.md). Dal 2026-11-16.
-- **Lavoro in squadra sospeso:** niente orchestratore, coder o progettista;
-  una sessione sola porta il lavoro con `/fub-coder`. Dal 2026-12-17.
+- **Fino a 3 subagenti insieme**, Opus con ragionamento medio: leggono e
+  ricontrollano, non scrivono. Il codice, le scelte e gli invii restano a una
+  sessione sola, che li guida come dice la skill `fub-orchestrator`. Dal
+  2026-12-22; prende il posto del «lavoro in squadra sospeso» del 17 dicembre.

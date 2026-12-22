@@ -83,8 +83,9 @@ piano nel suo `DECISIONS.md`.
 
 ## Flusso di lavoro
 
-- **Niente subagenti** finché il manutentore non lo dice di nuovo. Dal
-  2026-12-09.
+- **Subagenti solo quando il manutentore li chiede:** con
+  `/fub-orchestrator`, oppure con una scelta temporanea che li permette. Con
+  `/fub-coder` nessuno. Dal 2026-12-22; prima, dal 2026-12-09, mai.
 - **Niente Gemini** (`agy`), nemmeno per la seconda lettura delle PR. Dal
   2026-12-15.
 - **Velocità senza perdere qualità:** approvata ogni modifica al flusso che
