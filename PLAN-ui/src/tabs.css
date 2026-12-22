@@ -1,0 +1,54 @@
+/* ——— la barra del pannello sta in una riga sua, sotto quella della finestra ———
+   Prima le intestazioni dei pannelli stavano nella riga in alto, fra il nome del vault e i comandi della finestra. */
+/* Le due righe stanno strette, per lasciare altezza al foglio: i comandi della riga in alto salgono di 2 px (2…26),
+   la barra del pannello comincia a 27 px, e i due cassetti la seguono, così le loro schede le stanno accanto. */
+.titlebar-side { padding: 2px 8px 4px 4px; }
+#panes { padding-top: calc(var(--line) - 3px); }
+.left-col, .right-col { padding-top: calc(var(--line) - 11px); }
+/* fra due pannelli impilati, un filo di sfondo: la barra di quello sotto non tocca la carta di quello sopra */
+.pane-split[data-dir="col"] > .pane-divider { flex: 0 0 5px; }
+.pane-split[data-dir="col"] > .pane-divider::before { inset: -2px 0 auto 0; height: 9px; }
+.pane-split[data-dir="col"] > .pane-divider::after { inset: 1.5px 10px auto 10px; }
+/* e ha un fondo suo, diverso da quello della finestra e dei due cassetti: una fascia che spunta da dietro la carta,
+   a metà fra il colore della carta e quello dello sfondo. Le pillole stanno un passo più in là: più scure di giorno,
+   più chiare di notte (è il colore del testo a spostarle, quindi vale per ogni tema). */
+.app { --head-bg: color-mix(in srgb, var(--sheet) 64%, var(--bg)); --pill: color-mix(in srgb, var(--text) 7%, var(--head-bg)); --pill-on: color-mix(in srgb, var(--text) 14%, var(--head-bg)); }
+.pane::after { content: ""; position: absolute; inset: 0 0 auto 0; height: calc(var(--line) + 14px); border-radius: 12px 12px 0 0; background: var(--head-bg); z-index: -1; pointer-events: none; }
+.pane-head { padding: 3px 5px 3px 7px; }
+.app[data-export] .pane::after { display: none; }
+
+/* ——— le pillole dei file aperti nel pannello (tabs.js): si aprono dal numero, nell'intestazione ———
+   Il loro fondo è quello della barra, appena più scuro di giorno e appena più chiaro di notte (--pill). */
+.ph-tabs { display: none; }
+.pane-head[data-pills] > .ph-l { flex: 1 1 auto; }
+.pane-head[data-pills] .ph-tabs { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; height: 24px; margin-left: 3px; overflow: auto hidden; scrollbar-width: none; }
+.ph-tab { position: relative; flex: none; display: inline-flex; align-items: center; height: 20px; max-width: 172px; padding: 0 9px; border-radius: 10px; background: var(--pill); color: var(--muted); font-size: 11.5px; overflow: hidden; transition: background var(--state) var(--ease), color var(--state) var(--ease); }
+.ph-tab:hover { background: var(--pill-on); color: var(--text); }
+.ph-tab[aria-selected="true"] { background: var(--pill-on); font-weight: 600; }
+.pane[data-focus] .ph-tab[aria-selected="true"] { color: var(--text); }
+.ph-tab:active { transform: scale(0.97); }
+.ph-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ph-tn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* la «×» non tiene il posto: compare al passaggio, sopra la fine del nome */
+.ph-tx { position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: var(--pill-on); box-shadow: -7px 0 6px var(--pill-on); color: var(--muted); opacity: 0; pointer-events: none; transition: opacity var(--state) var(--ease), color var(--state) var(--ease); }
+.ph-tab:hover > .ph-tx, .ph-tx:focus-visible { opacity: 1; pointer-events: auto; }
+.ph-tx:hover { color: var(--text); }
+.ph-tabs[data-more-l] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px); mask-image: linear-gradient(90deg, transparent, #000 22px); }
+.ph-tabs[data-more-r] { -webkit-mask-image: linear-gradient(270deg, transparent, #000 22px); mask-image: linear-gradient(270deg, transparent, #000 22px); }
+.ph-tabs[data-more-l][data-more-r] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent); }
+/* a pannello stretto le pillole prendono il posto del nome: quella del file in vista lo dice già */
+@container pane (max-width: 540px) { .pane-head[data-pills] .ph-dir, .pane-head[data-pills] .ph-name { display: none; } .pane-head[data-pills] .ph-doc { padding-right: 5px; } }
+
+/* ——— le frecce della cronologia: accanto al nome del vault, come in Fub ——— */
+.frame-nav { display: inline-flex; gap: 1px; margin-left: 4px; }
+.app[data-sidebar="closed"] .frame-nav { margin-left: 0; }
+
+/* ——— gli avvisi: la campanella sta in alto a destra, prima dei comandi della finestra; i messaggi brevi scendono da lì ——— */
+.status-notice > .n { position: absolute; top: 1px; right: 0; min-width: 12px; height: 12px; padding: 0 3px; border-radius: 6px; background: var(--accent); color: var(--accent-contrast); font: 700 8.5px/12px var(--font-ui); font-variant-numeric: tabular-nums; text-align: center; box-shadow: 0 0 0 1.5px var(--bg); pointer-events: none; }
+.status-notice[data-n="0"] { opacity: 0.62; }
+.status-notice[data-n="0"]:hover, .status-notice[data-n="0"][aria-expanded="true"] { opacity: 1; }
+.toasts { top: calc(var(--line) + 4px); right: 10px; bottom: auto; left: auto; width: min(440px, calc(100% - 20px)); justify-items: end; }
+.toast-f { max-width: 100%; }
+
+/* senza le due righe in fondo, le colonne finiscono dove finisce il foglio */
+.left-col, .right-col { padding-bottom: 8px; }

@@ -1,0 +1,473 @@
+<div class="wrap">
+  <header class="testa">
+    <div>
+      <h1>Fub, la cornice nuova</h1>
+      <p>La cornice intorno all'editor vero, senza barra delle schede: un'intestazione per pannello, lo scambiatore dei file aperti, fino a quattro pannelli che si trascinano, barra destra a due gruppi di schede. Giorno e notte.</p>
+    </div>
+    <div class="comandi">
+      <div class="segm" id="luce" role="group" aria-label="Luce"><button type="button" data-v="light">Giorno</button><button type="button" data-v="dark">Notte</button></div>
+      <div class="segm" id="passo" role="group" aria-label="Velocità del moto"><button type="button" data-v="1">Moto normale</button><button type="button" data-v="5">Rallentato 5×</button></div>
+      <div class="segm" id="cambio" role="group" aria-label="Cambio di file"><button type="button" data-v="levita">Cambio di file: levita</button><button type="button" data-v="sfuma">sfuma</button></div>
+      <div class="segm" id="finestra" role="group" aria-label="Larghezza della finestra"><button type="button" data-v="760">Stretta</button><button type="button" data-v="1100">Media</button><button type="button" data-v="piena">Piena</button></div>
+      <button type="button" class="pbtn" data-act="tour" data-ic="tour" aria-pressed="false">Giro dell'editor</button>
+      <button type="button" class="pbtn primary" data-act="plan" data-ic="book">Il piano dell'editor</button>
+      <button type="button" class="pbtn" data-act="plans" data-ic="book">I piani di PDF e foto</button>
+    </div>
+  </header>
+
+  <section class="giro" id="giro" hidden aria-label="Il giro dell'editor, dentro la cornice">
+    <div class="giro-bar" id="giro-bar"><b>Il giro dell'editor</b></div>
+    <div class="giro-cap" id="giro-cap"></div>
+  </section>
+
+  <div class="scorri">
+  <div class="app" id="app" data-sidebar="open" data-inspector="open">
+    <header id="topbar" class="titlebar">
+      <div id="titlebar-left" class="titlebar-side"><button type="button" class="vault-chip" data-menu="vault" aria-haspopup="menu" aria-expanded="false" data-tip="Cambia vault"><span class="vault-chip-icon" data-ic="vault"></span><span class="vault-chip-name">Vault del banco</span></button><span id="frame-nav" class="frame-nav" role="group" aria-label="Cronologia del pannello"><button type="button" class="titlebar-btn" data-act="back" data-ic="arrow-left" aria-label="Indietro" data-tip="Indietro|Alt ←"></button><button type="button" class="titlebar-btn" data-act="fwd" data-ic="arrow-right" aria-label="Avanti" data-tip="Avanti|Alt →"></button></span></div>
+      <div id="titlebar-right" class="titlebar-side">
+        <button type="button" class="titlebar-btn status-notice" data-menu="notices" aria-haspopup="menu" aria-expanded="false" aria-label="Avvisi" data-tip="Avvisi e lavori"></button>
+        <button type="button" class="titlebar-btn" data-act="inspector" data-ic="margin" aria-pressed="true" aria-label="Barra destra" data-tip="Mostra o nascondi la barra destra"></button>
+        <span id="window-controls"><span class="titlebar-btn" data-ic="min" aria-hidden="true"></span><button type="button" class="titlebar-btn" data-act="win-max" data-ic="max" aria-pressed="true" aria-label="Finestra piena" data-tip="Finestra piena, o com'era"></button><span class="titlebar-btn win-ctrl--close" data-ic="close" aria-hidden="true"></span></span>
+      </div>
+    </header>
+    <nav id="rail" class="rail" aria-label="Viste">
+      <button type="button" class="brand-mark" data-menu="app" aria-haspopup="menu" aria-expanded="false" aria-label="Menu di Fub" data-tip="Menu di Fub"><!--@MARCUZZO@--></button>
+      <div id="views-ribbon" class="rail-main" role="toolbar" aria-orientation="vertical" aria-label="Viste del vault"><i class="sel-glide rail-glide"></i></div>
+      <div id="rail-foot" class="rail-foot">
+        <button type="button" class="rail-btn" data-act="help" data-ic="help" aria-label="Aiuto e scorciatoie" data-tip="Aiuto e scorciatoie"></button>
+        <button type="button" class="rail-btn" data-act="settings" data-ic="settings" aria-label="Impostazioni" data-tip="Impostazioni"></button>
+        <button type="button" class="rail-btn" data-act="light" data-ic="moon" aria-label="Cambia luce" data-tip="Cambia luce"></button>
+      </div>
+    </nav>
+    <div id="left" class="left-col">
+      <aside id="sidebar" class="sidebar" aria-label="Vault">
+        <div class="side-head" id="side-head"></div>
+        <div class="side-list" id="side-list"><i class="tree-veil" id="tree-veil"></i><i class="sel-glide" id="tree-glide"></i><div class="rows dlist" id="rows"></div></div>
+      </aside>
+    </div>
+    <div class="layout-divider" id="div-left" role="separator" aria-orientation="vertical" aria-label="Larghezza del vault" tabindex="0" data-tip="Trascina per allargare · doppio clic per tornare"></div>
+    <main id="panes"><div id="lay"><div id="win-home" class="pane-sheet"><div class="sheet-view"><!--@WIN@--></div></div></div><footer class="pane-status" id="pane-status" aria-label="Stato del pannello a fuoco"><span class="cap-l" data-flip><nav class="crumbs" aria-label="Percorso"></nav><button type="button" class="status-item--button status-save" data-state="done" data-tip="Si salva da solo|Ctrl S"><i class="save-mark"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg></i><span>Salvato</span></button><button type="button" class="status-item--button status-words" data-tip="Parole, caratteri, tempo di lettura"></button></span><span class="status-hints" data-flip="c" aria-live="polite"></span><span class="cap-r" data-flip><button type="button" class="status-item--button status-focus-exit" hidden>Esci dalla concentrazione</button></span></footer></main>
+    <div class="layout-divider" id="div-right" role="separator" aria-orientation="vertical" aria-label="Larghezza del margine" tabindex="0" data-tip="Trascina per allargare · doppio clic per tornare"></div>
+    <aside id="right-pane" class="right-col" aria-label="Margine">
+      <div class="inspector">
+        <div class="insp-head"><div class="segm mtabs" id="mtabs" role="tablist" aria-label="Schede del margine"></div><span class="grow"></span><button type="button" class="titlebar-btn m" data-act="box-add" data-ic="box-add" aria-haspopup="menu" aria-expanded="false" aria-label="Riquadri di questa scheda" data-tip="Aggiungi o togli un riquadro"></button></div>
+        <div class="insp-stack" id="stack-box"><div class="mstack" id="stack"><div class="vuoto" id="stack-empty" hidden><b>Questa scheda è vuota.</b>Aggiungi un riquadro dal «+» qui sopra: la struttura della nota, i collegamenti, il calendario…</div></div></div>
+        <div class="mguide" id="mguide" hidden aria-hidden="true"><i></i><span></span></div>
+      </div>
+    </aside>
+    <i class="win-grip" data-grip="r" aria-hidden="true"></i><i class="win-grip" data-grip="b" aria-hidden="true"></i><i class="win-grip" data-grip="rb" aria-hidden="true"></i>
+    <div class="tip" id="tip" role="tooltip" hidden></div>
+    <div class="toasts" id="toasts"></div>
+    <div id="park" hidden></div>
+  </div>
+  </div>
+
+  <div class="appunti" id="appunti">
+    <section class="regola">
+      <h2>Versione 19: «Cita nella nota»</h2>
+      <ul>
+        <li><b>Si sceglie un punto di un file e lo si cita in una nota.</b> Col tasto destro su ciò che si è scelto, il menu dell'editor ha «Cita nella nota», con sotto il nome della nota dove andrà, e «Cita in un'altra nota…», che apre il lanciatore per sceglierla («In quale nota citare?», prima le note usate di recente). Nel documento c'è anche il tasto nella barretta che compare sul testo scelto.</li>
+        <li><b>Dove va:</b> nella nota che si vede in un altro pannello (la più recente); se nessuna si vede, in quella dell'ultima citazione; se no nella nota aperta. Nella nota che si sta scrivendo arriva un blocco citazione vero dell'editor, dopo quello col cursore; in una nota ferma arriva in fondo. L'avviso «Citato in «Allestimento».» ha «Annulla», e «Apri a lato» quando la nota non è in vista.</li>
+        <li><b>Il PDF:</b> il passo scelto sulla pagina diventa il testo della citazione, con sotto «Prova lunga.pdf · p. 3». Il collegamento riapre il PDF su quella pagina, col passo evidenziato e sottolineato finché non si tocca la pagina.</li>
+        <li><b>Il foglio:</b> un intervallo diventa una tabella viva nella nota. Si cambia una cella nel foglio e la tabella cambia. Una cella sola dà il suo valore sulla riga, col collegamento accanto. Il ritorno sceglie di nuovo le stesse celle.</li>
+        <li><b>Il documento:</b> si cita il passo scelto, e il collegamento nomina la sua sezione («Lettera di prestito.docx · Le condizioni della sala»). Il ritorno porta al passo e lo sceglie di nuovo.</li>
+        <li><b>Il disegno:</b> il tasto destro su un oggetto cita quell'oggetto, su più oggetti scelti la loro zona, su un punto vuoto la zona in vista. Nella nota compare la figura, viva: l'oggetto nel suo intorno (almeno un terzo del disegno), col contorno arancione. Un oggetto senza id ne riceve uno dal suo nome («ritratto-di-s»), scritto nel file e nella Cronologia del disegno («Id per la citazione»). Il ritorno inquadra l'oggetto e lo contorna.</li>
+        <li><b>Nel file il punto si scrive dopo il «#»,</b> nella forma che quel tipo già conosce: <code>Prova lunga.pdf#page=3&amp;selection=12,4,15,20</code> come in Obsidian, <code>Conti.xlsx#Preventivo!A4:F9</code> come nelle formule, <code>Lettera di prestito.docx#Le condizioni della sala</code> col titolo della sezione, <code>Pianta della sala.svg#ritratto-di-s</code> con l'id, o <code>#svgView(viewBox(…))</code> per una zona. Il testo diventa una citazione <code>&gt; …</code> col collegamento; la tabella e il disegno diventano un incorporamento <code>![[…]]</code>, come gli estratti di Fub.</li>
+        <li><b>Di vero</b>, letto nel codice (<code>apps/client/src/editors/text/profiles/markdown/live-cards.ts</code>, gli estratti E25 e T49): in Fub «Estrai», sulla scheda di un foglio dentro la nota, scrive sotto <code>![[Conti.xlsx#Budget!B2:C4]]</code>, una finestra viva sulle celle. Un passo di PDF scritto come in Obsidian si mostra come «nome · p. 2» con «Vai alla pagina»: il testo del passo lo legge il motore dei PDF, che il client non ha ancora. Sulla lavagna gli estratti sono il campo <code>fub:parts</code> (ADR 0242, ancora proposta).</li>
+        <li><b>Che cosa è proposta:</b> il gesto che parte dall'editor del file e va verso la nota, per i quattro tipi; la scelta della nota; l'avviso con «Apri a lato»; la figura viva del disegno; il ritorno al punto preciso nel documento, nel foglio e nel disegno.</li>
+        <li><b>I limiti di ora:</b> un passo di PDF sta in una pagina sola. In una nota ferma non c'è cronologia, quindi si annulla solo dall'avviso. Nella nota che si scrive, la citazione non entra in <kbd>Ctrl</kbd> <kbd>Z</kbd>: si toglie con «Annulla» o cancellando il blocco. La figura del disegno tiene l'inquadratura di quando si è citato: se l'oggetto si sposta, si ridisegna con l'inquadratura vecchia. Non c'è un tasto, solo i menu e la barretta.</li>
+        <li><b>Riparato per strada:</b> la molla delle animazioni (<code>runSpring</code>) poteva partire con un tempo negativo e dare per un fotogramma valori non numerici. Si vedeva tornando a un disegno citato. Ora il tempo parte da zero.</li>
+      </ul>
+    </section>
+    <section class="regola">
+      <h2>Versione 18: l'editor del disegno</h2>
+      <ul>
+        <li><b>Si apre «Pianta della sala.svg»</b> (Documenti) e lo si guarda: rotella per scorrere, <kbd>Ctrl</kbd> rotella o <kbd>Ctrl</kbd> <kbd>+</kbd> <kbd>−</kbd> per ingrandire, <kbd>⇧</kbd> <kbd>1</kbd> tutto in vista, <kbd>⇧</kbd> <kbd>2</kbd> ciò che è scelto. Passando sopra un oggetto se ne vede il contorno, e la barra in cima dice dove sta («Vetrine › teca centrale»).</li>
+        <li><b>Tre modi, come per il PDF:</b> Visualizzazione, Modifica (<kbd>Ctrl</kbd> <kbd>E</kbd>) e Sorgente, il testo del file intero. In più <b>il sorgente accanto</b> (<kbd>Ctrl</kbd> <kbd>U</kbd>, o il tasto <code>&lt;&gt;</code>): disegno e testo insieme, uno sotto l'altro se il pannello è stretto. Il cursore nel testo sceglie l'oggetto della sua riga; scegliere un oggetto porta il testo alla sua riga.</li>
+        <li><b>Un errore nel testo non rompe il disegno:</b> resta l'ultima versione buona, la riga sbagliata si segna in rosso e il messaggio dice perché con parole sue («il valore di «fill» non chiude le virgolette: manca un «"» prima di «x=»»), con «Vai alla riga». Mentre c'è l'errore gli strumenti si fermano; <kbd>Ctrl</kbd> <kbd>Z</kbd> torna indietro anche nel testo.</li>
+        <li><b>L'astuccio</b> è quello dei PDF, in basso di serie e spostabile a sinistra o a destra: Scegli <kbd>V</kbd>, Sposta la vista <kbd>H</kbd> (o <kbd>Spazio</kbd> tenuto), Rettangolo <kbd>R</kbd> ed Ellisse <kbd>O</kbd>, Linea <kbd>L</kbd> e Freccia <kbd>⇧</kbd> <kbd>L</kbd>, Matita <kbd>P</kbd>, Testo <kbd>T</kbd>, poi Annulla e Ripeti. Il pallino in fondo è colore, tratto e riempimento (Vuoto, Tinta, Pieno) di ciò che disegni. Dopo una forma lo strumento resta in mano; <kbd>Esc</kbd> torna a Scegli.</li>
+        <li><b>I ritocchi:</b> un clic sceglie, <kbd>⇧</kbd> clic aggiunge, un riquadro prende ciò che ci sta tutto dentro. Le maniglie stirano, con misure arrotondate al passo della vista. Le frecce spostano di 1 (con <kbd>⇧</kbd> di 10); <kbd>Ctrl</kbd> <kbd>D</kbd> duplica, <kbd>Ctrl</kbd> <kbd>G</kbd> raggruppa e <kbd>Ctrl</kbd> <kbd>⇧</kbd> <kbd>G</kbd> separa; <kbd>Pag ↑</kbd> <kbd>Pag ↓</kbd> <kbd>Home</kbd> <kbd>Fine</kbd> cambiano l'ordine; <kbd>Tab</kbd> passa da un oggetto all'altro; <kbd>Canc</kbd> elimina. Il doppio clic entra in un gruppo, o cambia un testo. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>C</kbd> e <kbd>V</kbd> copiano lo stile da un oggetto all'altro.</li>
+        <li><b>La barra destra ha quattro riquadri per i disegni.</b> <b>Livelli</b>: quelli di Inkscape, con gli oggetti del livello di lavoro aperti sotto; occhio, lucchetto, rinomina (doppio clic o <kbd>F2</kbd>), «Nuovo livello». <b>Design</b>: riempimento e contorno (prima i colori del disegno, poi quelli di sempre), posizione e misure, spessore, opacità, dimensione del testo, coi campi a passi delle Impostazioni. <b>Cronologia del disegno</b>: ogni passo con un nome, e un clic ci torna. <b>Accessibilità</b> (dal menu dei riquadri): titolo e descrizione per chi non vede il disegno, scritti nel file come <code>&lt;title&gt;</code> e <code>&lt;desc&gt;</code>.</li>
+        <li><b>La carta è quella dei PDF:</b> segue il giorno e la notte. Di notte il disegno passa dallo stesso filtro della carta scura, e i campioni dei colori mostrano il colore come lo si vede.</li>
+        <li><b>Ciò che il file contiene e qui non si esegue</b> (script, gestori di eventi, HTML incorporato) resta fuori, e il disegno lo dice.</li>
+        <li><b>Lo stesso disegno in due pannelli</b> è un file solo: ciò che cambi in uno si vede subito nell'altro, testo compreso.</li>
+        <li><b>Un disegno nuovo</b> nasce dal menu di Fub (la civetta), dal menu di una cartella nell'albero («Nuovo disegno qui») o dal lanciatore (<kbd>Ctrl</kbd> <kbd>O</kbd>, «Nuovo disegno»): «Disegno senza titolo.svg», 800 × 600, con un livello vuoto, aperto in Modifica col rettangolo in mano.</li>
+        <li><b>Nel documento:</b> Inserisci › Disegno elenca i disegni del vault; «Nuovo disegno» lo apre accanto. Scelto l'oggetto, «Modifica» apre il suo disegno. Nella tavola dei file aperti la miniatura è il disegno vero, e l'albero dice livelli e misure.</li>
+        <li><b>Di vero</b>, letto nel codice: in Fub oggi un SVG si apre come testo (<code>apps/client/src/editors/text/profiles/svg.ts</code>), il sorgente accanto a un'anteprima che è un'immagine, quindi inerte. Ha tre modi, Sorgente, Diviso e Anteprima; mentre si scrive tiene l'ultima versione buona col motivo accanto, e sotto i 640 px mette l'anteprima sotto il testo. Qui restano quelle idee, ma il disegno si tocca: per questo è un SVG vero nella pagina, filtrato.</li>
+        <li><b>Che cosa è proposta:</b> tutto l'editor del disegno: astuccio, ritocchi, riquadri della barra destra, disegno nuovo, oggetto nel documento.</li>
+      </ul>
+    </section>
+    <section class="regola">
+      <h2>Versione 17b: i nomi del grafo non lampeggiano</h2>
+      <ul>
+        <li><b>Il difetto:</b> spostando un nodo, i nomi intorno si spegnevano e si riaccendevano di continuo, come lucine. La causa è la regola che toglie un nome appena ne tocca un altro o un disco: mentre i nodi si muovono i contatti cambiano a ogni istante, e la regola veniva riapplicata otto volte al secondo (in Fub oggi a ogni fotogramma, e senza dissolvenza).</li>
+        <li><b>Mentre il grafo si muove, chi è acceso resta acceso,</b> e dalla sua parte. Uno sfioramento non conta: conta solo se al nome coprono il centro, e solo se dura. Dopo circa un secondo coperto scivola su un lato libero; solo se non ce n'è nessuno per due secondi e mezzo esce, piano.</li>
+        <li><b>Chi è spento entra solo se il suo posto è libero da un po'</b> (un secondo), e non toglie mai il posto a chi c'è già. Quando il grafo si ferma si rimette ordine una volta sola, in dissolvenza.</li>
+        <li><b>Un nome che cambia lato ci scivola,</b> invece di saltare. Le dissolvenze sono più lente di prima.</li>
+        <li><b>Misurato</b> con una prova che conta accensioni e spegnimenti: trascinando lo snodo più grosso in giro per tre secondi e mezzo, da 268 cambi a 0 (e da 296 salti di lato a 35 scivolate); spostando un nodo di un palmo, da 27 a 0. Passando su un nodo i nomi dei vicini si accendono subito come prima; rimpicciolendo i nomi minori escono come prima.</li>
+      </ul>
+      <h2>Versione 17: le impostazioni, senza cursori</h2>
+      <ul>
+        <li><b>Un numero si cambia con un campo a passi,</b> non più con un cursore: meno, il valore, più. Il valore si legge con la sua unità («18 px», «5 minuti»); un clic lo apre e lo si riscrive a mano, <kbd>↵</kbd> lo prende, <kbd>Esc</kbd> lo rimette com'era. <kbd>↑</kbd> e <kbd>↓</kbd> fanno un passo, <kbd>Pag ↑</kbd> e <kbd>Pag ↓</kbd> dieci; tenendo premuto meno o più si va avanti. Un valore fuori dall'intervallo non cambia niente e lo dice con le parole di Fub («Impostazione non cambiata: il valore più grande ammesso è 28»). Vale per tutti i numeri delle Impostazioni: corpo, interlinea, misura, zoom, versioni, backup, pesi della ricerca. I cursori restano solo nel banco del grafo.</li>
+        <li><b>La tinta su misura</b> non ha più il cursore: una striscia di ventiquattro tinte, una ogni 15 gradi, e accanto i gradi nel campo a passi per quelle in mezzo. Passando su una tinta la si prova nell'anteprima.</li>
+        <li><b>«Barre e spazio»:</b> le due misure dello spazio stanno insieme in una sezione, con la stessa forma. «Densità» è una scelta fra tre, «Spazio dell'interfaccia» una scelta fra cinque nomi (Ampia, Larga, Media, Stretta, Minima) al posto del cursore da 0 a 4. Passando su una scelta l'anteprima in alto la mostra prima del clic. «Le barre» resta com'era.</li>
+        <li><b>Le scorciatoie si cambiano.</b> Nella scheda «Scorciatoie» c'è una riga per ognuno dei 41 comandi della finestra che in Fub nascono con una combinazione. Un clic sui tasti apre il campo, dove la combinazione si scrive come in Fub (<code>Mod-Shift-f</code>; uno spazio fra due tasti in sequenza, <code>||</code> fra due alternative, vuoto per nessuna). <kbd>↵</kbd> salva, <kbd>Esc</kbd> annulla, «Azzera» riporta quella di serie. Una combinazione scritta male non si salva; una doppia, una che ne copre un'altra o una che prende il sistema si salvano, e la riga lo dice, con le frasi di Fub. Il filtro cerca per comando, id o tasto.</li>
+        <li><b>La combinazione nuova vale subito</b> per i comandi segnati col lampo, quelli che il simulatore esegue: lanciatore, dividi, salva, cerca nel PDF, lettura e scrittura, impostazioni, indietro e avanti. Il suggerimento delle due frecce in alto e l'aiuto «?» del lanciatore mostrano la combinazione di adesso.</li>
+        <li><b>Di vero</b>, letto nel codice: in Fub le scorciatoie si cambiano già tutte, anche quelle della finestra (<code>keys.shell.*</code>, una voce per comando); la grammatica, i nomi dei comandi, le combinazioni di serie e le frasi degli avvisi sono le sue. Il catalogo italiano dice ancora che quelle della finestra «hanno una combinazione fissa»: è una frase rimasta indietro, il codice e le prove dicono il contrario.</li>
+      </ul>
+      <h2>Versione 16: la barra del pannello e le pillole</h2>
+      <ul>
+        <li><b>La barra del pannello ha una riga sua,</b> sotto quella della finestra. In alto restano solo il vault con le frecce, a sinistra, e avvisi e comandi della finestra, a destra. Ogni pannello ha la sua barra, sulla stessa linea delle schede dei due cassetti. Le due righe stanno strette: la barra comincia a 27 px dal bordo della finestra. Fra due pannelli impilati c'è un filo di sfondo (5 px), così la barra di quello sotto non tocca la carta di quello sopra.</li>
+        <li><b>Ha un fondo suo:</b> una fascia che spunta da dietro la carta, a metà fra il colore del foglio e quello dello sfondo. Così non si confonde più con i cassetti ai lati.</li>
+        <li><b>Il numero accanto al nome</b> dice quanti file sono aperti in quel pannello. Un clic apre le loro pillole lì accanto, un altro le richiude. La pillola del file in vista è la più marcata.</li>
+        <li><b>Sulle pillole:</b> un clic mostra il file, passando sopra compare la «×» che lo chiude (anche il tasto centrale), il tasto destro apre il menu. La <b>rotella</b> passa da un file all'altro; con <kbd>Ctrl</kbd> fa scorrere la fila, quando le pillole non ci stanno tutte.</li>
+        <li><b>A pannello stretto</b> le pillole prendono il posto del nome: lo dice già quella marcata.</li>
+        <li><b>Per averle sempre aperte:</b> Impostazioni › Finestra e pannelli › «Pillole dei file aperti» › Sempre in vista. Il clic sul nome apre ancora la tavola dei file aperti, e <kbd>Ctrl</kbd> <kbd>Tab</kbd> resta com'era.</li>
+        <li><b>Che cosa è proposta, qui:</b> tutto questo. In Fub oggi ogni riquadro ha una riga di linguette (34 px) sopra la testata (40 px).</li>
+      </ul>
+    </section>
+    <section class="regola">
+      <h2>Versione 15: frecce, avvisi in alto, impostazioni nel lanciatore</h2>
+      <ul>
+        <li><b>Le impostazioni si cercano dal lanciatore:</b> <kbd>Ctrl</kbd> <kbd>O</kbd> e scrivi, per esempio «linguette» o «barra»: sotto note e comandi compare il gruppo «Impostazioni». Con la virgola davanti (<kbd>,</kbd>) si cerca solo lì: senza altro testo elenca le pagine, col testo le voci. A destra la descrizione, in quale pagina sta e quanto vale ora. <kbd>↵</kbd> apre le Impostazioni su quella voce; su un interruttore <kbd>Ctrl</kbd> <kbd>↵</kbd> lo cambia da lì, con «Annulla».</li>
+        <li><b>Le linguette</b> di questa versione sono diventate le pillole della versione 16, qui sopra.</li>
+        <li><b>Le frecce Indietro e Avanti</b> sono tornate in alto a sinistra, accanto al nome del vault, dove le ha Fub. Valgono per il pannello a fuoco; una freccia che non porta da nessuna parte è spenta, e il suggerimento dice dove si arriva. Il tasto destro mostra i passi del pannello. <kbd>Alt</kbd> <kbd>←</kbd> e <kbd>Alt</kbd> <kbd>→</kbd> restano.</li>
+        <li><b>Gli avvisi stanno in alto a destra:</b> la campanella è accanto al bottone della barra destra e ai tre comandi della finestra, sempre lì, col numero di quelli da leggere. Anche i messaggi brevi («Annulla», «Mostra») ora scendono da quell'angolo, invece di salire dal fondo.</li>
+        <li><b>Il nome del file sotto la barra destra non c'è più.</b> Diceva una cosa già detta tre volte: dall'intestazione del pannello a fuoco, dalla riga scelta nell'albero, dalla sigla del formato in testa alle schede. Resta come suggerimento passando sulla sigla. Con lui se n'è andata la riga in fondo a sinistra, che ospitava solo la campanella: le due colonne ora finiscono dove finisce il foglio.</li>
+        <li><b>Che cosa c'è già in Fub:</b> le frecce in quel punto (<code>#frame-nav</code>, comandi <code>shell.pane.back</code> e <code>shell.pane.forward</code>); le linguette per riquadro, su una riga loro sopra la testata; il lanciatore.</li>
+        <li><b>Che cosa è proposta, qui:</b> la ricerca delle impostazioni nel lanciatore, con la virgola e <kbd>Ctrl</kbd> <kbd>↵</kbd>; la campanella in alto col numero; i messaggi brevi dall'alto.</li>
+      </ul>
+    </section>
+    <section class="regola">
+      <h2>Versione 14: la pagina della cartella</h2>
+      <ul>
+        <li><b>Dov'è:</b> nell'albero «Progetti › Mostra» e «Risorse» hanno una pagina: lo dice il foglietto accanto al conto. Un clic sul nome la apre, la freccia apre e chiude la cartella. «Documenti» non ce l'ha: tasto destro › «Crea la pagina della cartella».</li>
+        <li><b>È una nota come le altre:</b> titolo, icona, proprietà, testo, link, cronologia. In più sa di quale cartella è la pagina, e può mostrare ciò che la cartella contiene.</li>
+        <li><b>Il tasto:</b> «Strumenti della cartella», nella testata (compare passando sopra, come gli altri comandi della pagina) e in «Inserisci» nel vassoio. Gli strumenti già nella pagina hanno il segno: un clic te li mostra.</li>
+        <li><b>Il consiglio:</b> finché la pagina non ha un indice, una riga in fondo lo propone: «Risorse contiene 4 file», con «Indice dei file» e «Altri strumenti». Il «×» la chiude e offre «Non consigliare più»; si spegne anche dal menu degli strumenti e da Impostazioni › File e link.</li>
+        <li><b>Cinque strumenti:</b> «Indice dei file» (elenco con le sottocartelle che si aprono, schede, tabella; per nome, ultima modifica o tipo), «Colpo d'occhio» (quanti file, quante parole, l'ultima modifica, di che tipi), «Ultime modifiche», «Da fare qui dentro» (le caselle si spuntano da qui, e valgono ovunque), «Stati» (quante note per ogni stato, e quali).</li>
+        <li><b>Sono blocchi della nota:</b> stanno nel testo dove li metti, si spostano e si tolgono dal loro «…». Si aggiornano da soli: una nota nuova nella cartella compare subito. «Ferma com'è» trasforma l'indice in un elenco di link scritto nella nota, che non cambia più (con Annulla).</li>
+        <li><b>In Lettura</b> restano gli strumenti, spariscono i comandi e il consiglio. In Sorgente ogni strumento è un recinto <code>```cartella</code> di una o due righe.</li>
+        <li><b>Che cosa c'è già in Fub:</b> la pagina è <code>_index.md</code> dentro la cartella e porta il suo nome (decisione 0229); il clic sul nome che la apre; «Usa come pagina della cartella» nel menu di una nota; «Nuova sottopagina» nella testata.</li>
+        <li><b>Che cosa è proposta, qui:</b> gli strumenti, il tasto, il consiglio e la sua voce nelle Impostazioni (segnata «proposta»), il recinto <code>```cartella</code>, «Crea la pagina della cartella» nel menu della cartella. In Fub oggi niente di questo esiste.</li>
+      </ul>
+    </section>
+    <section class="regola">
+      <h2>Versione 13: il documento e il foglio di calcolo</h2>
+      <ul>
+        <li><b>Dove sono:</b> nell'albero, in «Documenti», «Lettera di prestito.docx» e «Conti.xlsx». Si usano davvero: si scrive, si formatta, si calcola, si annulla. Aperti uno accanto all'altro mostrano che sono la stessa famiglia.</li>
+        <li><b>Un vassoio solo, alto 34 px</b>, come nella nota e nel PDF. In Fub oggi i due editor hanno la barra multifunzione di Word e di Excel: una riga di schede e, sotto, i gruppi. Qui le schede diventano le sezioni del vassoio (quella scelta dice il nome, le altre sono la loro figura) e i comandi sono quelli del catalogo vero, coi loro nomi. Ciò che non entra non si stringe: esce da destra, per importanza, e si ritrova in «Altro».</li>
+        <li><b>Il documento:</b> le tre viste (Pagina, Scrittura, Lettura) stanno nel selettore di modalità del pannello. Selezionando del testo compare la barretta dei formati. Commenti e revisioni sono vivi nella barra destra: un clic porta al punto, e accettare, rifiutare, rispondere e risolvere cambiano il documento. Nella sezione Disegna c'è la penna.</li>
+        <li><b>Il foglio, scrivere:</b> batti <kbd>=</kbd> e le prime lettere di una funzione, <kbd>Tab</kbd> la completa; un clic o un trascinamento sulle celle ne mette il riferimento, e ogni riferimento prende un colore, lo stesso nella formula e sulla griglia. Sotto la cella, gli argomenti della funzione. Una formula sbagliata non si perde: resta aperta e dice che cosa non va.</li>
+        <li><b>Il foglio, muoversi:</b> la selezione insegue il suo bersaglio con la molla del cursore della nota. Quando un valore cambia, le celle che ne dipendono lampeggiano una volta. Ordinando, le righe scivolano al loro posto. Tirando la maniglia di riempimento, accanto al puntatore si legge ciò che finirà nell'ultima cella.</li>
+        <li><b>Il foglio, i dati:</b> ordina e filtra dalle frecce dell'intestazione, tabella con stili e riga dei totali, formattazione condizionale (barre dei dati, scale di colori), caselle di controllo, riquadri bloccati, più fogli con le formule che si seguono da un foglio all'altro. Rinominando un foglio, i riferimenti si aggiornano.</li>
+        <li><b>Il foglio, la barra destra:</b> «Cella» dice che cosa c'è nella cella scelta, da dove legge la sua formula e chi la usa (un clic porta lì); con più celle scelte dà somma, media, minimo e massimo. «Commenti» li elenca.</li>
+        <li><b>Tavole minimali:</b> la riga dei tasti in fondo alla tavola dei file aperti e al lanciatore non c'è più, di serie. Chi la vuole la riaccende in Impostazioni › Finestra e pannelli › «Aiuti dei tasti» (Minimale, Comandi in vista). È una voce proposta: nella pagina porta il segno «proposta», perché l'app oggi non ce l'ha.</li>
+        <li><b>Figure nuove</b> per i due editor, una famiglia sola nella mano di Fub: ogni sezione del vassoio ha la sua (casa, riquadro col «+», foglio diviso, cilindro dei dati, fumetto con la spunta) e non ripete più quella di un comando vicino; valuta, percentuale, decimali, bordi, apice e pedice sono disegnati e non più scritti. Le lettere di grassetto, corsivo e sottolineato restano lettere. Nell'albero il documento e il foglio hanno il loro foglietto.</li>
+        <li><b>Sotto al foglio non c'è più niente:</b> il nome del file sta nell'intestazione del pannello. Parole, pagine e salvataggio si leggono nella tavola dei file (un clic sul nome) e nel menu del pannello. La riga torna solo se accendi i suggerimenti di tasti, o per uscire dalla concentrazione; nel grafo, il nodo sotto il puntatore si legge in un cartellino posato sul fondo.</li>
+        <li><b>Di vero</b>, letto nel codice: i nomi dei comandi e delle sezioni, le scorciatoie, le tre viste del documento, i tre riquadri del documento nella barra destra (Commenti, Revisioni, Proprietà), la molla della selezione nella griglia.</li>
+        <li><b>Proposto qui</b>, da guardare: il vassoio al posto della barra multifunzione; nel foglio le due modalità Modifica e Visualizzazione; i riquadri del foglio nella barra destra (oggi la griglia non ne dichiara); le voci di «Visualizza» del documento sciolte fra il selettore di modalità e il riquadro dello zoom.</li>
+        <li><b>Dimostrativo:</b> i due file e il loro contenuto; il calcolo, che qui è un piccolo interprete e non il motore di Fub. I nomi delle funzioni in italiano (SOMMA, MEDIA, SE, SOMMA.SE…) sono un'ipotesi, non letta nel motore. La cella della rata, sottolineata a puntini, mostra che cosa succede con una funzione che l'interprete non conosce: resta il valore salvato nel file.</li>
+      </ul>
+    </section>
+    <section class="regola">
+      <h2>Versione 12: senza barra delle schede</h2>
+      <ul>
+        <li><b>Un'intestazione per pannello</b>, alta 30 px: sigla del formato, cartella e nome del file, quanti file sono aperti; a destra modalità, «Dividi» (con Maiusc divide in basso), menu del pannello, chiudi. Con più pannelli la «×» chiude il pannello e il file resta aperto; con uno solo chiude il file.</li>
+        <li><b><kbd>Ctrl</kbd> <kbd>Spazio</kbd></b> in questa pagina; nell'app è <kbd>Ctrl</kbd> <kbd>Tab</kbd>, che il browser tiene per sé. Un colpo veloce porta all'ultimo file usato, e un altro riporta indietro. Tenendo giù <kbd>Ctrl</kbd> compare la tavola dei file aperti: <kbd>Spazio</kbd> o le frecce scelgono, lasciare <kbd>Ctrl</kbd> apre.</li>
+        <li><b>Un clic sul nome del file (fino alla versione 15 anche sul contatore, che dalla 16 apre le pillole)</b> apre la stessa tavola, ferma, col filtro già pronto. <kbd>↵</kbd> apre (se il file è già in vista in un altro pannello, il fuoco va lì); <kbd>Ctrl</kbd> <kbd>↵</kbd> lo apre in un pannello a destra, <kbd>⇧</kbd> <kbd>↵</kbd> in basso, <kbd>Alt</kbd> <kbd>↵</kbd> nel pannello a fuoco comunque; <kbd>Canc</kbd> chiude il file.</li>
+        <li><b>Trascina</b> l'intestazione di un pannello, o un file dell'albero, sopra un pannello: i bordi dividono o spostano, il centro scambia i due pannelli (dall'albero: apre lì). Le fasce sul bordo di tutta l'area fanno un pannello a tutta altezza o a tutta larghezza. <kbd>Esc</kbd> annulla. I pannelli sono al più quattro.</li>
+        <li><b>Nell'albero</b> i file aperti hanno un segno accanto al nome: un punto, oppure la mappa dei pannelli, con acceso quello in cui il file si vede.</li>
+        <li><b>Barra destra:</b> a sinistra le schede del file a fuoco, che cambiano col suo tipo (nota, PDF, disegno, documento, foglio di calcolo); a destra quelle del Vault, sempre le stesse. Per vederlo: apri «Il modulo PDF» accanto a una nota e passa da un pannello all'altro.</li>
+      </ul>
+    </section>
+    <section class="largo">
+      <h2>Com'è fatto oggi, nel codice</h2>
+      <p>Letto nel ramo <code>integra/editor-3</code> (<code>8288c0306</code>), sotto <code>apps/client/src/</code>. Per ogni meccanismo: dove sta, che cosa fa, e che cosa ne viene per questa proposta.</p>
+      <div class="tav"><table>
+        <thead><tr><th>Meccanismo</th><th>Dove</th><th>Che cosa fa oggi</th><th>Che cosa ne viene</th></tr></thead>
+        <tbody>
+          <tr><td>Pannelli</td><td><code>state/layout.ts:58–160</code></td><td>Un albero di foglie e divisioni (<code>LayoutNode</code>): ogni divisione ha quanti figli vuole, in riga o in colonna, con le sue frazioni (minimo 0,1). Nessun tetto al numero dei riquadri; il primo si chiama <code>main</code> per sempre.</td><td>I quattro pannelli non chiedono un modello nuovo: basta un tetto in <code>split</code> e <code>splitWithTab</code>.</td></tr>
+          <tr><td>Schede</td><td><code>state/layout.ts:58–115</code></td><td>Ogni riquadro ha le sue schede (<code>PaneState.tabs</code>): un documento o una vista, appuntata o no, in pila o no. In più, per riquadro: la modalità per famiglia di editor, la cronologia (50 passi), il legame con un altro riquadro.</td><td>Gli elenchi sono per riquadro: tolta la barra, non si vedrebbe più a quale riquadro appartiene un file.</td></tr>
+          <tr><td>Documenti</td><td><code>state/layout.ts:245</code></td><td>Una sessione per documento, una superficie per riquadro: lo stesso file aperto in due riquadri è già lo stesso documento (<code>panesWithDoc</code> dice dove).</td><td>I documenti sono già della finestra. Manca solo il loro elenco.</td></tr>
+          <tr><td>Dividere</td><td><code>state/layout.ts:287</code>, <code>:553</code></td><td><code>split</code>: il riquadro nuovo nasce vuoto e prende il fuoco. <code>splitWithTab</code>: una scheda portata su un bordo ne fa uno.</td><td>Un riquadro vuoto mostra la scrivania (<code>sheets/desk.ts</code>): resta così.</td></tr>
+          <tr><td>Due righe per riquadro</td><td><code>panels/document.ts:482</code>, <code>:813</code>, <code>:1257</code>; <code>theme/scrittoio/structure.css:56</code>, <code>:63</code></td><td>Linguette (<code>--tab-h</code>, 34 px) e sotto la testata con le briciole (<code>--sheet-head-h</code>, 40 px): 74 px per riquadro.</td><td>Con due riquadri uno sopra l'altro sono 148 px; un'intestazione sola da 30 ne rende 88.</td></tr>
+          <tr><td>Ctrl Tab</td><td><code>state/document-controller.ts:1918</code>, <code>:1345</code>; <code>state/layout.ts:694</code></td><td>C'è già: <code>shell.tab.recent</code> scorre le schede in ordine d'uso finché il modificatore resta giù. Ma solo nel riquadro a fuoco, e senza mostrare niente.</td><td>Il gesto va portato dal riquadro alla finestra, e gli va data la tavola.</td></tr>
+          <tr><td>Lanciatore</td><td><code>shells/scrittoio/launcher/model.ts:79</code>, <code>:113</code>; <code>preview.ts:32</code></td><td>Modi con prefisso, anteprima dopo 90 ms (sotto i 960 px di finestra non c'è), <code>openWay</code>: Invio apre qui, Ctrl Invio a lato, Alt Invio sbircia. Non ha un modo «file aperti».</td><td>La tavola è un modo in più del lanciatore: stessa scheda, stessi tasti, niente secondo sovrapposto da mantenere.</td></tr>
+          <tr><td>Trascinare</td><td><code>panels/document.ts:1043</code>; <code>shells/scrittoio/sheets/tab-drop.ts:38–44</code></td><td>Si trascina la linguetta (le appuntate no), col drag &amp; drop del browser. Bordi al 25% del riquadro, il resto è centro; anteprima senza transizioni. Una nota dell'albero vale solo sulla striscia delle linguette: sul corpo la prende l'editor, e diventa un collegamento.</td><td>Tolta la linguetta, la maniglia è l'intestazione. Le zone sono le stesse.</td></tr>
+          <tr><td>Divisori</td><td><code>panels/document.ts:416</code></td><td>Mentre si trascina cambia solo <code>flex-grow</code>; lo stato si scrive al rilascio. Frecce ±5%, doppio clic parti uguali, <code>role="separator"</code>.</td><td>Già immune: il simulatore fa lo stesso.</td></tr>
+          <tr><td>Moto</td><td><code>shells/scrittoio/stage-motion.ts:23</code>, <code>:144</code></td><td>Si muove la carta, mai il contenuto. I rettangoli «di prima» li tiene aggiornati un <code>ResizeObserver</code>: un divisore o la finestra che si ridimensiona non diventa mai un'animazione.</td><td>È la regola giusta: va estesa ai pannelli che si spostano e si scambiano.</td></tr>
+          <tr><td>Fuoco</td><td><code>shells/scrittoio/pane-focus.ts:29</code></td><td>Il riquadro accanto si trova per geometria (<code>neighbour</code>). I comandi «fuoco a sinistra, a destra, su, giù» e «dividi in basso» esistono, ma senza tasto.</td><td>Con quattro pannelli servono: vanno dati i tasti.</td></tr>
+          <tr><td>Albero</td><td><code>panels/explorer.ts:1914</code></td><td><code>markActive</code> segna solo il documento corrente.</td><td>I file aperti altrove non si vedono: i dati per segnarli ci sono già.</td></tr>
+          <tr><td>Barra destra</td><td><code>ui/views.ts:1021</code>, <code>:647</code>; <code>editors/core/registry.ts:577–608</code></td><td>Un ispettore a schede, una alla volta, con la scelta ricordata. Ogni vista dichiara che cosa segue (<code>follows</code>); l'editor a fuoco aggiunge le sue schede e può coprire quelle generali (<code>covers</code>).</td><td>La divisione fra Vault e file è già scritta, vista per vista: <code>follows</code> vuoto oppure no. Non è mostrata.</td></tr>
+          <tr><td>Barra destra, per formato</td><td><code>editors/spatial/surface.ts:1048</code>; <code>editors/rich/side.ts:611</code>; <code>editors/spatial/pdf/surface.ts</code></td><td>Il disegno aggiunge Design, Livelli, Cronologia, Accessibilità e copre Struttura, Note a piè di pagina e Proprietà. Il documento aggiunge Commenti, Revisioni, Proprietà e non copre niente. Il PDF non dichiara né schede né coperture.</td><td>Con un PDF a fuoco, oggi la barra mostra ancora Struttura e Proprietà della nota: è un buco.</td></tr>
+        </tbody>
+      </table></div>
+      <p><b>Dettagli che la proposta non deve perdere:</b> le schede appuntate e le pile; i riquadri collegati; le viste che in una finestra stanno in un posto solo (grafo, impostazioni); <kbd>Ctrl</kbd> <kbd>Maiusc</kbd> <kbd>T</kbd> che riapre l'ultima chiusa (fino a 20); Indietro e Avanti per riquadro, anche dai tasti laterali del mouse; la riga di stato unica, che segue il fuoco; la linguetta portata fuori dalla finestra, che ne apre un'altra; la regola per cui ogni gesto del mouse ha il suo comando. Le larghezze: barra sinistra 208–400 px, barra destra 248–440 (<code>state/shell-geometry.ts:13</code>).</p>
+    </section>
+    <section class="largo">
+      <h2>La proposta</h2>
+      <p><b>I file aperti sono della finestra, non del pannello.</b> Un elenco solo, in ordine d'uso. Ogni pannello ne mostra uno, e tiene per sé soltanto ciò che è suo: quale file mostra, la sua cronologia (Indietro, Avanti), la modalità. Lo stesso file può stare in due pannelli, come oggi; una vista unica resta in un posto solo.</p>
+      <p><b>Perché non lasciarli al pannello.</b> Con le linguette un elenco per riquadro si vede; senza, ogni pannello avrebbe una fila nascosta di file, e chiuderlo ne chiuderebbe alcuni che non si stanno guardando. Con l'elenco unico chiudere un pannello non chiude niente, e la domanda «dov'è quel file?» ha una risposta sola: nella tavola.</p>
+      <div class="tav"><table>
+        <thead><tr><th>Che cosa</th><th>Oggi</th><th>Diventa</th><th>Nel simulatore</th></tr></thead>
+        <tbody>
+          <tr><td>File aperti</td><td><code>PaneState.tabs</code>, per riquadro</td><td>un elenco per finestra, in ordine d'uso; al pannello restano <code>active</code>, <code>history</code>, <code>modes</code>, <code>link</code></td><td>c'è</td></tr>
+          <tr><td>Disposizioni salvate</td><td><code>parseLayout</code></td><td>le schede di ogni riquadro confluiscono nell'elenco; quella attiva resta quella mostrata</td><td>non serve</td></tr>
+          <tr><td>Ctrl Tab</td><td>giro nel riquadro, senza interfaccia</td><td>giro nella finestra: un colpo = l'ultimo usato; tenuto = la tavola</td><td>c'è (Ctrl Spazio)</td></tr>
+          <tr><td>Tavola</td><td>non c'è</td><td>modo «file aperti» del lanciatore, con la sua anteprima; filtro, chiudi, apri in un pannello nuovo</td><td>c'è</td></tr>
+          <tr><td>Intestazione</td><td>linguette + testata, 74 px</td><td>una riga da 30 px, che è anche la maniglia</td><td>c'è</td></tr>
+          <tr><td>Pannelli</td><td>senza tetto</td><td>al più quattro; a quattro, «Dividi» si spegne e i bordi lo dicono</td><td>c'è</td></tr>
+          <tr><td>Zone di rilascio</td><td>bordi e centro del riquadro</td><td>le stesse, più le fasce sul bordo dell'area (pannello a tutta altezza o larghezza); il centro scambia</td><td>c'è</td></tr>
+          <tr><td>Albero</td><td>segna il documento corrente</td><td>segna anche i file aperti, e in quale pannello si vedono</td><td>c'è</td></tr>
+          <tr><td>Appuntate</td><td>scheda che non si chiude e non si trascina</td><td>file che resta in cima alla tavola e non si chiude con «Chiudi gli altri»</td><td>non c'è</td></tr>
+          <tr><td>Pile</td><td>schede raggruppate nella striscia</td><td>da decidere: senza striscia non hanno più un posto</td><td>non c'è</td></tr>
+          <tr><td>Fuori dalla finestra</td><td>la linguetta apre una finestra nuova</td><td>lo fa l'intestazione</td><td>non si può provare</td></tr>
+          <tr><td>Comandi</td><td>fuoco direzionale e «dividi in basso» senza tasto</td><td>tasti per il fuoco; comandi «Sposta il pannello a…», «Scambia col pannello accanto»: ogni gesto del mouse ha il suo</td><td>solo dal mouse e dal menu</td></tr>
+        </tbody>
+      </table></div>
+      <h2>La barra destra: schede del Vault, schede del file</h2>
+      <p>Due gruppi che non si mescolano. <b>Le schede del Vault</b> stanno a destra, sempre le stesse e nello stesso punto: i loro riquadri non seguono nessun documento (nel codice: <code>follows</code> vuoto). <b>Le schede del file</b> stanno a sinistra, precedute dalla sigla del formato: sono quelle del tipo di file che ha il fuoco. Ogni tipo ha le sue, e ricorda l'ultima che si guardava. Un riquadro può stare solo nelle schede del suo gruppo.</p>
+      <div class="tav"><table>
+        <thead><tr><th>Gruppo</th><th>Riquadri</th><th>Nel codice, oggi</th><th>Nel simulatore</th></tr></thead>
+        <tbody>
+          <tr><td>Vault</td><td>Tag, Compiti, Calendario, Query, Dashboard, Proprietà del vault, Backup</td><td>viste <code>RightSidebar</code> che non seguono niente</td><td>Tag, Compiti, Calendario e Dashboard si calcolano sul vault di prova; gli altri sono elenchi d'esempio</td></tr>
+          <tr><td>Nota (MD)</td><td>Struttura, Collegamenti, Proprietà, Cronologia, Note a piè di pagina, Commenti</td><td>viste che seguono il documento; Commenti è una scheda dell'editor</td><td>seguono la nota a fuoco</td></tr>
+          <tr><td>PDF</td><td>Indice, Annotazioni, Proprietà del documento</td><td><b>non ci sono:</b> il PDF non dichiara schede. Sono una proposta, insieme alla copertura di Struttura, Note a piè di pagina e Proprietà</td><td>vere: l'indice e le annotazioni sono quelli del documento aperto</td></tr>
+          <tr><td>Disegno (SVG)</td><td>Design, Livelli, Cronologia del disegno, Accessibilità</td><td>schede dell'editor; coprono Struttura, Note a piè di pagina, Proprietà</td><td>le schede sono quelle; il contenuto è d'esempio</td></tr>
+          <tr><td>Documento (DOCX)</td><td>Revisioni, Commenti, Proprietà del documento</td><td>schede dell'editor; non coprono niente (proposta: coprano come il disegno)</td><td>le schede sono quelle; il contenuto è d'esempio</td></tr>
+        </tbody>
+      </table></div>
+      <ul>
+        <li><b>Nota a sinistra, PDF a destra.</b> Decide il fuoco. Chi sta guardando una scheda del Vault non vede cambiare niente. Chi sta guardando una scheda del file passa alla scheda che usava per l'altro tipo: dalla Struttura della nota all'Indice del PDF, e ritorno. Il gruppo del Vault è ancorato a destra, quindi non si sposta mentre l'altro cambia.</li>
+        <li><b>Due pannelli dello stesso tipo.</b> Le schede restano ferme: cambia solo il contenuto dei riquadri.</li>
+        <li><b>Nessun file a fuoco</b> (scrivania, impostazioni, pannello vuoto). Il gruppo del file si riduce a «Nessun file» e la barra lo spiega; il gruppo del Vault è intatto, e chi lo stava guardando non si accorge di niente.</li>
+        <li><b>Il grafo.</b> Le schede della nota seguono il nodo scelto, come già fanno.</li>
+        <li><b>Il fuoco dentro la barra.</b> Un clic in un riquadro non cambia il pannello a fuoco: a decidere è l'ultimo pannello usato, non dove sta il cursore.</li>
+        <li><b>Un tipo senza schede sue</b> (un'immagine): come «Nessun file», finché il suo editor non ne dichiara.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Da decidere guardando</h2>
+      <ul>
+        <li><b>Arrivi da Obsidian, la prima volta:</b> all'apertura del vault la campanella dice quanti plugin Fub ha letto, e «Mostra» apre la pagina «Arrivo da Obsidian» (un resoconto di Fub, non un file). L'alternativa è aprire la pagina da sola la prima volta, una volta sola.</li>
+        <li><b>Una sola regola per la spunta:</b> un compito di Obsidian si spunta allo stesso modo nella nota, nelle interrogazioni di Tasks, nell'agenda e nella cartella, e la scrittura è quella di Tasks (✅ con la data, la ricorrenza che crea il compito dopo). L'alternativa è lasciare all'agenda la spunta leggera di Fub, senza data.</li>
+        <li><b>Il codice dei modelli:</b> dove Fub non sa eseguire un pezzo di Templater (tp.user, tp.web, JavaScript libero) lo lascia nella nota nata dal modello, com'era, e lo dice in un avviso; nella pagina del modello le etichette viola dicono che cosa farà ogni pezzo. L'alternativa è togliere il pezzo e scriverlo solo nell'avviso.</li>
+        <li><b>Esc nelle domande di un modello:</b> annulla la nota intera (nessun file a metà). Templater invece lascia il campo vuoto e crea la nota; la scelta sta in Impostazioni › Da Obsidian.</li>
+        <li><b>{{date}} e {{title}} anche con Templater:</b> i segnaposto dei Modelli di Obsidian funzionano anche nei modelli che usano Templater, come in Obsidian quando i due plugin convivono. L'alternativa è eseguire solo la sintassi del plugin che il vault ha scelto per quella cartella.</li>
+        <li><b>I compiti nei modelli:</b> le interrogazioni di Tasks e Dataview e l'agenda non contano i compiti scritti nella cartella dei modelli (Obsidian li conta: escono «- [ ] <% tp.date.now() %>»). L'alternativa è fare come Obsidian.</li>
+        <li><b>Le date di Dataview:</b> in italiano («23 nov 2026»); Dataview le scrive in inglese («November 23, 2026»), e l'impostazione lo permette. Le date scritte nei file non cambiano mai.</li>
+        <li><b>La bacheca:</b> le colonne stanno nella pagina e sporgono nel margine destro come le basi, e scorrono di lato. L'alternativa è la bacheca a tutta larghezza del pannello, come in Kanban, perdendo la testata della nota.</li>
+        <li><b>La lingua delle bacheche:</b> le parole che Fub scrive per la prima volta (la corsia delle fatte, l'archivio) seguono quelle già usate nelle altre bacheche del vault; se non ce ne sono, l'italiano. Kanban scrive «Complete» e «Archive».</li>
+        <li><b>Il tratto dei disegni:</b> a mano, come Excalidraw, perché il disegno resti quello che l'autore ha fatto; l'alternativa è il tratto pulito di Fub (Impostazioni › Da Obsidian). Al buio il disegno si rovescia come fa Excalidraw.</li>
+        <li><b>Il tasto per saltare:</b> Alt J, tenuto: accanto a ogni controllo e collegamento in vista compare una lettera, e battendola ci arrivi. Alt J non lo usano né Fub né l'editor né i browser, e si cambia nella pagina «Scorciatoie». L'alternativa è un tasto solo, come F (fuori dai campi di testo), più comodo ma da spegnere ogni volta che si scrive.</li>
+        <li><b>Tenuto o toccato:</b> tenendo Alt le lettere restano finché non lo lasci; con un tocco breve (sotto i 300 ms) restano finché non scegli, premi Esc o fai clic altrove. L'alternativa è un modo solo: le lettere restano sempre finché non scegli.</li>
+        <li><b>Le lettere:</b> di una sola quando i bersagli sono pochi; quando sono tanti, le ultime lettere dell'alfabeto fanno da prima lettera di quelle doppie, e le etichette vanno in ordine di lettura (righe dall'alto, poi da sinistra). Battuta la prima lettera, le altre spariscono. L'alternativa sono le lettere vicine alla riga di casa per i bersagli più usati (la barra sinistra, il foglio).</li>
+        <li><b>Dove sta la lettera:</b> una tessera color inchiostro, come i suggerimenti. Sulle icone e sui collegamenti sta sull'angolo in alto a sinistra, sulle righe e sui bottoni larghi sta quasi tutta fuori dal bordo sinistro, sui nodi del grafo sta sul pallino; se ne copre un'altra si sposta di poco. L'alternativa è la lettera sempre al centro del bersaglio: più facile da legare al suo bersaglio, ma copre il testo.</li>
+        <li><b>Che cosa prende una lettera:</b> tutto ciò che si clicca ed è davvero in vista (non coperto, non trasparente, non fuori dallo schermo), compresi menu e lanciatore aperti, che restano aperti. Nell'editor solo i collegamenti e i controlli, non i blocchi di testo. L'alternativa è dare la lettera anche ai blocchi, per andarci col cursore.</li>
+        <li><b>I tasti sbagliati:</b> una lettera che non porta da nessuna parte fa un piccolo scossone; un numero o un segno vengono inghiottiti, così non finiscono nel foglio. Gli altri tasti (le frecce, Tab) spengono le lettere e fanno il loro lavoro. L'alternativa è spegnere a ogni tasto che non è una lettera.</li>
+        <li><b>La riga dei suggerimenti:</b> «Batti la lettera per arrivarci · Esc chiude» compare solo con i suggerimenti accesi (spenti di serie). L'alternativa è nessun testo: le lettere si spiegano da sole.</li>
+        <li><b>Il grafo locale ad anelli:</b> nella scheda «Grafo» della barra destra la nota a fuoco sta al centro e i vicini stanno su anelli, uno per salto; cambiando nota o profondità i nodi planano al posto nuovo, e le etichette restano ferme finché non arrivano. L'alternativa è la fisica del grafo grande in piccolo: più viva, ma i nodi si muovono a ogni cambio e i nomi si leggono peggio in una colonna stretta.</li>
+        <li><b>Quali archi si vedono:</b> solo quelli della visita, come fa l'app (ogni nota compare una volta, legata a chi l'ha raggiunta per primo). L'alternativa è disegnare tutti i link fra le note mostrate: più completo, ma a profondità 2 e 3 diventa un groviglio.</li>
+        <li><b>Il verso delle frecce:</b> la freccia segue il verso vero del link, e un link nei due versi ha due punte. Nell'app, con «entrambi», la freccia segue il verso della visita. L'alternativa è fare come l'app.</li>
+        <li><b>I nomi nel grafo locale:</b> si leggono i nomi della nota a fuoco e del primo anello, su due righe se servono; quelli più lontani compaiono al passaggio, e la riga in fondo dice nome, salti e verso. L'alternativa è un nome su ogni nodo, più piccolo, che a profondità 3 si accavallerebbe.</li>
+        <li><b>La strada più corta:</b> conta i link in tutti e due i versi, e fra due strade lunghe uguali sceglie quella con i titoli che vengono prima in ordine alfabetico. Si chiede da «Strada verso…» nella scheda, da Maiusc clic su un nodo (anche nel grafo grande) o dal lanciatore; nella scheda diventa una linea di metro, nel grafo grande si accende e si inquadra, con una pillola in alto. L'alternativa è seguire solo i link in uscita, ma allora tante coppie di note non avrebbero strada.</li>
+        <li><b>La scheda «Grafo» di serie:</b> è la quarta del gruppo della nota, e compare anche a chi aveva già sistemato la barra (una volta sola; poi si toglie come le altre). Con quattro schede la linguetta scelta può accorciarsi a «G…». L'alternativa è lasciarla nel catalogo dei riquadri, da aggiungere a mano.</li>
+        <li><b>Il gesto nella campanella:</b> «Annulla», «Apri», «Riprova» restano sulla riga dell'avviso finché valgono, poi spariscono e resta il testo. Aprire la campanella segna tutto come letto e toglie di mezzo gli avvisi volanti. L'alternativa è segnare letto un avviso alla volta, quando lo si guarda o lo si usa.</li>
+        <li><b>«Pulisci» in fondo alla campanella:</b> svuota la lista in un colpo, senza chiedere. L'alternativa è togliere un avviso alla volta con la sua «×».</li>
+        <li><b>Come si legano due riquadri:</b> quando lo stesso file è aperto in due riquadri, nell'intestazione compare una catena: un clic e scorrono insieme, un altro e si separano. In Impostazioni › Finestra, «Da sé» li lega subito e la catena serve a separarli. «Collega il riquadro», nel menu del pannello, è quello dell'app e lega anche le aperture. L'alternativa è niente catena: solo «Collega il riquadro» e «Affianca la Lettura».</li>
+        <li><b>Dove scorrono insieme:</b> le note vanno blocco per blocco, così Scrittura e Lettura affiancate restano sullo stesso paragrafo anche se hanno altezze diverse; i PDF vanno pagina per pagina. L'alternativa è la stessa proporzione dall'alto, più semplice ma imprecisa con due modi diversi.</li>
+        <li><b>«Ripreso a pagina 37»:</b> un avviso piccolo in basso nel foglio, con «Dall'inizio», che se ne va dopo quattro secondi o al primo scorrere. Compare solo se il punto è lontano dall'inizio. L'alternativa è riprendere in silenzio.</li>
+        <li><b>Quanto hai letto:</b> una riga di 2 px sotto il nome del PDF, dalle 12 pagine in su, e la stessa cifra nella carta di <kbd>Ctrl</kbd> <kbd>Tab</kbd>. Conta la pagina più lontana a cui ti sei fermato, non le pagine viste una per una. L'alternativa è una cifra («16%») accanto al nome, oppure una soglia diversa.</li>
+        <li><b>Il posto dei workspace:</b> qui nel lanciatore, con l'ambito <kbd>|</kbd> come <kbd>&gt;</kbd> per i comandi, e in «Tutto» quando il nome combacia. In Fub stanno in un pannello della barra sinistra. Sulla tastiera italiana <kbd>|</kbd> è <kbd>Maiusc</kbd> sul tasto a sinistra dell'1, lo stesso di <kbd>Ctrl</kbd> <kbd>\</kbd> che divide il riquadro: dentro il campo non si scontrano. L'alternativa è tenere anche il pannello, o un'altra lettera per l'ambito.</li>
+        <li><b>Le tessere degli ambiti:</b> con «Workspace» erano otto e non stavano nei 740 px del lanciatore. «Tutto» e «Aiuto» restano col solo segno (la lente, il «?») e il nome nel suggerimento, e lo spazio fra le tessere si è stretto. L'alternativa è accorciare un nome («Persone e giorni» → «Persone») o mandare le tessere a capo.</li>
+        <li><b>L'ordine:</b> prima i workspace salvati, poi «Salva workspace» sotto «Disposizione attuale», con la mappa di come stanno adesso i riquadri. L'alternativa è «Salva workspace» in cima, come primo gesto.</li>
+        <li><b>Il singolare:</b> «1 riquadro · 3 schede». Il catalogo di Fub ha solo il plurale («{panes} riquadri · {tabs} schede») e con un riquadro scriverebbe «1 riquadri»; l'anteprima del pannello vero, poi, scrive a mano «riquadri · tab». L'alternativa è tenere il testo di Fub com'è.</li>
+        <li><b>«Annulla» dopo il caricamento:</b> l'avviso lo offre e rimette la disposizione di prima, file compresi; un nuovo caricamento toglie l'avviso precedente, perché il suo «Annulla» non varrebbe più. In Fub l'avviso non ha gesti. L'alternativa è togliere «Annulla» anche qui.</li>
+        <li><b>L'avviso con i documenti mancanti</b> ha l'aspetto degli altri (qui gli avvisi non hanno toni) e resta 9 secondi invece di 5. In Fub è un avviso di guasto. L'alternativa è un segno giallo nell'avviso.</li>
+        <li><b>I file che non fanno parte del workspace si chiudono</b>, come dice Fub: «Ripristina questa disposizione: i file che non ne fanno parte si chiudono.». L'alternativa è lasciarli aperti in coda ai pannelli.</li>
+        <li><b>La rinomina e il nome nuovo</b> si scrivono nel campo del lanciatore, col nome di Fub come segnaposto («Nome del workspace», «Nuovo nome del workspace»). La riga «Rinomina in «…»» è del simulatore; Fub apre una finestrella. Anche la conferma dell'eliminazione sta nel lanciatore, con la domanda vera.</li>
+        <li><b>Il fuoco dopo il caricamento</b> va sul nome del file in cima al pannello a fuoco, che mostra il suo suggerimento, come quando si chiude un pannello. L'alternativa è portarlo dentro il foglio.</li>
+        <li><b>Nessuna memoria:</b> i workspace salvati qui durano finché la pagina è aperta; ricaricandola tornano i tre d'esempio. Uno di questi, «Revisione del catalogo», nomina apposta una nota che non c'è.</li>
+        <li><b>Il nome:</b> qui «Cita nella nota». Fub usa già «Estrai» sulla scheda del foglio: si può tenere una parola sola per le due cose.</li>
+        <li><b>La nota scelta da sola:</b> quella in vista accanto, poi l'ultima usata, poi quella aperta. L'alternativa è chiedere sempre, col lanciatore.</li>
+        <li><b>Il clic sulla fonte</b> riapre il file nel pannello della nota, come ogni collegamento (con <kbd>Ctrl</kbd> clic a lato; se il file è già in un pannello si va lì). L'alternativa è aprire sempre a lato, per tenere la nota in vista.</li>
+        <li><b>Un tasto per citare:</b> qui non c'è. Se serve, è da scegliere fra quelli liberi.</li>
+        <li><b>La cella sola</b> si legge in corsivo, come il resto della citazione. L'alternativa è il valore in tondo, come un numero del foglio.</li>
+        <li><b>Il tasto destro sul disegno in Visualizzazione</b> prende l'oggetto più in alto: sulla teca prende la sua didascalia. L'alternativa è prendere il gruppo che lo contiene.</li>
+        <li><b>La tabella larga</b> scorre di lato dentro la nota. L'alternativa è mostrare le prime colonne con «e altre 2 colonne».</li>
+        <li><b>«Apri a lato» con due pannelli</b> prende il posto di quello accanto, come ogni «Apri a lato».</li>
+        <li><b>I modi del disegno:</b> qui Visualizzazione, Modifica e Sorgente, come il PDF, più il sorgente accanto con <kbd>Ctrl</kbd> <kbd>U</kbd>. Oggi in Fub sono Sorgente, Diviso e Anteprima, come per il testo. Da vedere quale delle due famiglie gli somiglia di più.</li>
+        <li><b>La carta del disegno di notte:</b> qui è scura come quella dei PDF, e il disegno si inverte. L'alternativa è una carta sempre chiara per i disegni: i colori restano quelli del file, ma di notte è una lastra bianca.</li>
+        <li><b>Lo strumento resta in mano</b> dopo una forma, come nell'astuccio dei PDF. In Figma si torna a Scegli dopo ogni forma. <kbd>Esc</kbd> torna a Scegli in tutti e due i casi.</li>
+        <li><b><kbd>Esc</kbd> conferma il testo</b> che si sta scrivendo, come <kbd>↵</kbd> (in Inkscape e in Figma fa così): ciò che si è scritto non si perde, e <kbd>Ctrl</kbd> <kbd>Z</kbd> lo toglie.</li>
+        <li><b>Il disegno nuovo</b> parte col rettangolo in mano e con il riempimento a Tinta (un velo del colore del tratto). Nasce dal menu di Fub, da quello della cartella e dal lanciatore, non dal «+» in cima all'albero, che resta delle note.</li>
+        <li><b>Il nuovo testo copia la classe</b> dell'ultimo testo del livello (nella pianta, «didascalia»); in un livello senza testi prende carattere e corpo di serie.</li>
+        <li><b>I nomi del grafo in moto:</b> ora, mentre trascini un nodo dentro un gruppo fitto, due nomi possono stare uno sull'altro per un paio di secondi invece di spegnersi subito. È il prezzo della calma. Se dà fastidio si accorciano i tempi (tre numeri in <code>graph.js</code>), fino a tornare al comportamento di prima.</li>
+        <li><b>Il campo a passi</b> al posto dei cursori: è una scelta di questo simulatore (in Fub oggi un numero è un cursore con accanto un campo). Da vedere se piace, e se «18 px» scritto dentro il campo si legge meglio del numero nudo con l'unità accanto.</li>
+        <li><b>Lo spazio dell'interfaccia a cinque nomi:</b> «Ampia, Larga, Media, Stretta, Minima» sono le parole che già accompagnavano il cursore. Da vedere se le due voci (Densità e Spazio dell'interfaccia) si distinguono abbastanza, o se conviene tenerne una sola.</li>
+        <li><b>La scorciatoia si scrive, non si preme.</b> In Fub il campo è di testo; qui in più i tasti si leggono disegnati finché non si clicca. Registrare la combinazione premendola sarebbe più comodo, ma in questa pagina il browser si prende <kbd>Ctrl</kbd> <kbd>W</kbd>, <kbd>Ctrl</kbd> <kbd>T</kbd>, <kbd>Ctrl</kbd> <kbd>N</kbd>: si può provare solo nell'app.</li>
+        <li><b>La riga in più:</b> la barra del pannello sotto quella della finestra toglie 27 px di altezza al foglio (erano 32: le due righe sono state strette). Per recuperarne altri bisognerebbe abbassare la barra stessa, oggi alta 30 px. In cambio la riga in alto è quasi vuota, e ogni pannello ha la sua barra per intero.</li>
+        <li><b>Il fondo della barra del pannello:</b> qui è più chiaro dello sfondo, verso il colore della carta. L'alternativa è più scuro dello sfondo: stacca di più, ma pesa sopra il foglio.</li>
+        <li><b>Il numero conta i file del pannello,</b> non più quelli di tutta la finestra: così dice quante pillole si apriranno. La tavola dei file aperti resta della finestra.</li>
+        <li><b>La rotella sulle pillole</b> si ferma ai due capi, non fa il giro. E il nome resta accanto alle pillole quando c'è posto: il file in vista si legge due volte.</li>
+        <li><b>I messaggi brevi in alto a destra:</b> la richiesta parlava delle notifiche vicino ai tre tasti. Ho spostato sia la campanella sia i messaggi: lassù coprono per qualche secondo la testa della barra destra. Se intendevi solo la campanella, i messaggi tornano in basso con una riga.</li>
+        <li><b>Il nome del file tolto da sotto la barra destra:</b> l'ho giudicato superfluo. L'unico caso in cui aiutava è con più pannelli, per capire di quale file sono le schede: lì ora parlano il pannello a fuoco e il suggerimento sulla sigla.</li>
+        <li><b>La virgola per le impostazioni</b> nel lanciatore, e <kbd>Ctrl</kbd> <kbd>↵</kbd> che cambia un interruttore senza aprire la pagina: due scelte mie, da confermare.</li>
+        <li><b>Gli strumenti della cartella:</b> quali dei cinque tenere, e come chiamarli. L'indice è quello chiesto; gli altri quattro sono proposte da guardare una per una.</li>
+        <li><b>Dove sta il consiglio:</b> in fondo alla pagina, acceso di serie, solo finché manca un indice. L'alternativa è niente riga, e soltanto il tasto.</li>
+        <li><b>Come si scrive sul disco:</b> qui un recinto <code>```cartella</code>, leggibile anche fuori da Fub. L'alternativa è una Base incorporata, che Fub ha già, ma che chiede un file in più per ogni indice.</li>
+        <li><b>Il segno nell'albero:</b> qui un foglietto accanto al conto. In Fub oggi la cartella prende l'icona della sua pagina: le due cose possono stare insieme.</li>
+        <li><b>Il vassoio al posto della barra multifunzione</b>, per documento e foglio: una riga invece di due, sezioni invece di schede, «Altro» per ciò che non entra. Da guardare a pannello stretto, dove in Home restano in vista solo i comandi più usati.</li>
+        <li><b>«Aiuti dei tasti»:</b> parte da Minimale. Vale per la tavola dei file e per il lanciatore; la «Riga dei suggerimenti» dell'editor resta la sua voce, già spenta di serie. Le due potrebbero diventare una sola.</li>
+        <li><b>Modifica e Visualizzazione nel foglio:</b> oggi la griglia non ha modalità. Qui il selettore del pannello c'è anche per lei, come vuole la regola, e Visualizzazione usa la civetta.</li>
+        <li><b>I riquadri del foglio nella barra destra</b> («Cella», «Commenti», «Proprietà»): proposti, e pensati per dire ciò che la griglia non mostra, cioè da dove viene un numero e chi lo usa.</li>
+        <li><b>La «×» dell'intestazione:</b> con più pannelli chiude il pannello, con uno solo chiude il file. Il file si chiude sempre dalla tavola (<kbd>Canc</kbd>) e dal menu del pannello.</li>
+        <li><b>Dividere da comando</b> mette nel pannello nuovo il file aperto più recente che non è in vista; nel codice di oggi nasce vuoto.</li>
+        <li><b>Il centro scambia</b> i due pannelli quando si trascina un'intestazione. Dall'albero, una nota lasciata al centro si apre lì; oggi sul corpo diventa un collegamento nel testo.</li>
+        <li><b>Invio nella tavola</b> porta il fuoco dove il file è già in vista, invece di aprirlo due volte. <kbd>⇧</kbd> <kbd>↵</kbd> divide in basso (nel lanciatore di oggi apre qui).</li>
+        <li><b>Ctrl Spazio</b> è solo per questa pagina: <kbd>Alt</kbd> <kbd>Spazio</kbd> è del sistema, <kbd>Ctrl</kbd> <kbd>P</kbd> in Fub è Stampa.</li>
+        <li><b>La mappa dei pannelli</b> nella tavola e nell'albero ricalca la disposizione vera (due, tre o quattro pannelli, come sono messi), non una griglia fissa di quattro caselle.</li>
+        <li><b>Indietro e Avanti</b> non hanno più le frecce in vista: stanno nel menu del pannello e in <kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd>.</li>
+        <li><b>Con un pannello solo</b> l'intestazione non si trascina: non c'è dove portarla.</li>
+        <li><b>Le schede del Vault</b> mostrano solo la figura, anche quando sono scelte: così il gruppo non cambia mai larghezza.</li>
+      </ul>
+    </section>
+    <section class="regola">
+      <div class="regola-fig" aria-hidden="true">
+        <div><span class="rf-bar"><i class="l"></i><i></i><span class="grow"></span><em data-ic="pencil"></em><i></i><i></i><i></i></span><small>La nota: Scrittura · Sorgente · Lettura</small></div>
+        <div><span class="rf-bar"><i class="l"></i><i></i><span class="grow"></span><em data-ic="eye"></em><i></i><i></i><i></i></span><small>Il grafo: Esplora · Modifica</small></div>
+      </div>
+      <h2>Una regola per tutti gli editor</h2>
+      <p><b>Il selettore della modalità sta in alto a destra del pannello</b>: è il primo dei comandi dell'intestazione, prima di «Dividi». Chiuso mostra solo la figura della modalità in cui sei; aperto mostra le modalità coi loro nomi.</p>
+      <p>Vale per ogni editor di Fub. Le voci cambiano con l'editor: la nota ha Scrittura, Sorgente e Lettura; il PDF e il grafo ne hanno due; un editor che non si scrive ne ha di meno. Le figure sono sempre quelle: gli occhi della civetta per leggere, la matita per modificare, le parentesi per il sorgente.</p>
+      <p><b>È cambiato il posto, non la regola.</b> Prima il selettore chiudeva il vassoio dell'editor; ora che ogni pannello ha la sua intestazione sta lì, e così è nello stesso punto anche dove un vassoio non c'è (il PDF in lettura, il disegno, il grafo). Il vassoio della nota ritrova tutta la sua larghezza. È una scelta da guardare.</p>
+    </section>
+    <section>
+      <h2>Dalle versioni di prima</h2>
+      <ul>
+        <li><b>La barra destra è fatta di riquadri, in schede.</b> Ogni vista della barra destra è un riquadro: uno per riga, alto quanto vuoi, con dentro la sua rotella. Si prende dalla testata e si posa altrove; il bordo in basso si trascina e si incastra sulle guide. Le schede sono cartelle di riquadri: un clic sulla scheda aperta ne cambia nome e figura.</li>
+        <li><b>La Scrivania</b> (dal binario) è una pagina di Fub: data, titolo, gesti per cominciare e, sotto, due colonne indipendenti di riquadri, che si governano come quelli del margine. Chiuso l'ultimo file, il pannello vuoto dice da dove riprendere.</li>
+        <li><b>I riquadri del margine</b> hanno il colore del velo delle cartelle, appena più scuro dello sfondo, e non cambiano aspetto quando il puntatore ci passa sopra: lo fanno solo la testata, che si prende, e il bordo in basso, che si trascina.</li>
+        <li><b>Il velo delle cartelle</b> è uno solo e non ha più il filo: da una cartella a quella che la contiene cresce, al ritorno si stringe.</li>
+        <li><b>Il cambio di file</b> si sceglie qui sopra: «levita» (la carta che lasci cala, quella che apri si alza) oppure «sfuma», com'era.</li>
+        <li><b>La barra di scorrimento</b> sta sul bordo della carta e si muove con lei quando un foglio cambia larghezza.</li>
+        <li><b>Il grafo si legge a colpo d'occhio.</b> Tre pesi per i nomi, che non si coprono mai fra loro né coprono un disco; legami sottili da bordo a bordo, con una punta fine solo dove serve. Passare su un nodo non oscura più niente: il nodo cresce appena, i suoi legami si accendono partendo da lui, i vicini prendono un velo.</li>
+        <li><b>La plancia del grafo</b> («Modifica») ha due livelli: sei preset e quattro comandi a parole subito in vista; sotto «Regolazioni avanzate» tutte le manopole, in sezioni, col loro «Reimposta». Gli stili dei nodi restano tre: Cerchi, Sfumato, Anelli.</li>
+        <li><b>Un blocco dell'editor</b> si lascia anche su un altro pannello; nei fogli stretti la maniglia non copre più il testo.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>I riquadri: come si muovono</h2>
+      <ul>
+        <li><b>Prendere e posare</b> è il gesto dei blocchi dell'editor, con gli stessi numeri: sotto i 4 px è un clic (apre il menu); ciò che hai in mano resta compatto (al più 104 px), si alza a 1,015 e prende l'ombra; il posto è un segnaposto, grigio finché è quello di partenza; i vicini si spostano in 300 ms; alla posa tutto arriva in 340 ms. Esc annulla.</li>
+        <li><b>Il posto cambia</b> quando il centro di ciò che hai in mano supera il centro di un vicino. Vicino al posto una calamita lo accosta; ai bordi la lista scorre da sé.</li>
+        <li><b>Su una scheda:</b> portato sopra un'altra scheda del margine, il riquadro rimpicciolisce, la scheda si accende e dice «Sposta in…».</li>
+        <li><b>L'altezza:</b> tanti pixel, «quanto il contenuto» oppure «a filo» (prende lo spazio che avanza; ce n'è uno per scheda, col trattino verde). Le guide: tutto il contenuto, l'altezza di un altro riquadro, un terzo, metà e due terzi della barra, il fondo. Si incastra a 7 px; con Alt no. Doppio clic sul bordo: quanto il contenuto.</li>
+        <li><b>Sulla Scrivania</b> le colonne sono due e non si legano: un riquadro si posa nell'una o nell'altra, alla quota che vuoi, e ognuno ha la sua altezza (tanti pixel o «quanto il contenuto»; «a filo» non c'è, perché la pagina scorre). Le guide lì allineano il bordo a un riquadro dell'altra colonna («a filo di…») o ne copiano l'altezza. Il divisore fra le colonne dà più posto a una (dal 30 al 70%; doppio clic: metà e metà). In un foglio stretto le colonne vanno una sotto l'altra.</li>
+        <li><b>Dai tasti:</b> Ctrl Maiusc ↑↓ sposta il riquadro (come nella Scrivania dell'app) e, sulla Scrivania, Ctrl Maiusc ←→ lo porta nell'altra colonna; sul bordo, le frecce cambiano l'altezza; sulle schede, F2 rinomina e Canc elimina.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Le regole di movimento</h2>
+      <ul>
+        <li><b>Stato:</b> 90 ms con <code>--ease</code>; premuto, 0,97.</li>
+        <li><b>Selezione:</b> velo e tacca scorrono con la molla <code>soft</code>.</li>
+        <li><b>Velo della cartella:</b> insegue il bersaglio un passo per fotogramma, con la molla dei segni della griglia (<code>GLIDE</code>, 1400/75): cambiare cartella a metà corsa non fa salti. Compare in 140 ms, se ne va in 220.</li>
+        <li><b>Cambio di file a levitazione:</b> la carta che lasci scende di 9 px, si riduce a 0,974 e sbiadisce in 120 ms; quella nuova parte 30 ms dopo da 11 px più in basso e arriva con <code>snap</code>, passandole sopra. In tutto un quinto di secondo.</li>
+        <li><b>Disposizione che cambia per una scelta</b> (un pannello in più o in meno, spostato o scambiato; un cassetto): la carta va dal rettangolo che occupava a quello nuovo con <code>wide</code>; testo, intestazione e barra di scorrimento vanno con lei.</li>
+        <li><b>Mentre si trascina</b> (un divisore, il bordo della finestra, l'altezza di un riquadro, un pannello) niente è animato: tutto segue il puntatore. Nessuna misura e nessuna posizione ha una transizione nel foglio di stile: le corse le fa solo il codice, e solo quando la disposizione cambia per una scelta.</li>
+        <li><b>La tavola dei file aperti</b> è alta sempre uguale: filtrando, l'elenco si accorcia dentro di lei e niente salta.</li>
+        <li><b>Foglio nuovo, foglio chiuso:</b> il nuovo esce da sotto il bordo di quello da cui nasce (al più 64 px); del chiuso resta la sagoma, che si dissolve in 220 ms.</li>
+        <li><b>Moto ridotto:</b> nessuna corsa, stato finale subito.</li>
+      </ul>
+    </section>
+    <section class="largo">
+      <h2>Che cosa sta dove, e chi lo dichiara</h2>
+      <p>Nel codice ogni vista dichiara la sua superficie (<code>ViewSurface</code>). Il simulatore le mette lì. Il binario ha le due icone della shell e poi, come in <code>panels/rail.ts</code>, le viste dell'area principale che si aprono senza argomenti e quelle della barra sinistra. <b>Il calendario non è un'estensione e non sta nel binario:</b> è una vista del componente ufficiale «Modelli», dichiarata per la barra destra.</p>
+      <div class="tav"><table>
+        <thead><tr><th>Vista</th><th>Componente</th><th>Superficie nel codice</th><th>Nel simulatore</th></tr></thead>
+        <tbody>
+          <tr><td>Note, Cerca</td><td>la shell</td><td>pannelli della barra sinistra</td><td>binario → cassetto</td></tr>
+          <tr><td>Grafo</td><td><code>fub.graph</code></td><td><code>Main</code>, senza argomenti</td><td>binario → pannello</td></tr>
+          <tr><td>Scrivania</td><td><code>fub.dashboard</code> (<code>desk</code>)</td><td><code>Main</code>, senza argomenti</td><td>binario → pannello</td></tr>
+          <tr><td>Modelli</td><td><code>fub.template</code></td><td><code>LeftSidebar</code></td><td>binario → cassetto</td></tr>
+          <tr><td>Collezioni</td><td><code>fub.queries</code></td><td><code>LeftSidebar</code></td><td>binario → cassetto</td></tr>
+          <tr><td>Cestino</td><td><code>fub.trash</code></td><td><code>LeftSidebar</code></td><td>binario → cassetto</td></tr>
+          <tr><td><b>Calendario</b></td><td><code>fub.template</code> (<code>CALENDAR_VIEW</code>)</td><td><code>RightSidebar</code></td><td>riquadro del margine; «Il mese» sulla Scrivania</td></tr>
+          <tr><td>Struttura, Note a piè di pagina</td><td><code>fub.outline</code></td><td><code>RightSidebar</code></td><td>riquadri del margine</td></tr>
+          <tr><td>Collegamenti</td><td><code>fub.backlinks</code></td><td><code>RightSidebar</code></td><td>riquadro del margine</td></tr>
+          <tr><td>Proprietà, Proprietà del vault</td><td><code>fub.properties</code></td><td><code>RightSidebar</code></td><td>riquadri del margine</td></tr>
+          <tr><td>Cronologia</td><td><code>fub.versioning</code></td><td><code>RightSidebar</code></td><td>riquadro del margine</td></tr>
+          <tr><td>Compiti</td><td><code>fub.tasks</code></td><td><code>RightSidebar</code></td><td>riquadro del margine</td></tr>
+          <tr><td>Tag</td><td><code>fub.tags</code></td><td><code>RightSidebar</code></td><td>riquadro del margine</td></tr>
+          <tr><td>Query, Dashboard, Backup</td><td><code>fub.queries</code>, <code>fub.dashboard</code>, <code>fub.backup</code></td><td><code>RightSidebar</code></td><td>riquadri del margine</td></tr>
+          <tr><td>Commenti</td><td>oggi è una scheda dell'ispettore nel piano dell'editor</td><td>nessuna vista dichiarata</td><td>riquadro del margine: va dichiarata</td></tr>
+        </tbody>
+      </table></div>
+      <p>Un'estensione dichiara le sue viste con gli stessi tipi: se dichiara l'area principale o la barra sinistra la sua icona compare nel binario; se dichiara la barra destra compare fra i riquadri che si possono aggiungere a una scheda.</p>
+    </section>
+    <section>
+      <h2>Il motore del grafo</h2>
+      <ul>
+        <li><b>Non trema più, con nessuna manopola.</b> Col passo di prima, uno snodo con tanti legami rigidi e smorzati superava il limite di stabilità e vibrava a 60 Hz (misurato: il 71% dei passi in inversione, a 525 px/s). Ora il passo è implicito: le forze elastiche si calcolano dove i nodi staranno fra un passo, e la velocità di ogni nodo risolve un sistema 2×2 con la sua rigidezza e il suo smorzamento. Regge qualunque rigidità, smorzamento, numero di legami e massa, e costa quanto prima.</li>
+        <li><b>I contatti non ronzano.</b> Due dischi che si toccano si tengono con una molla dura, implicita come le altre, invece di essere rimessi a posto a fine passo; rimbalza solo un urto vero. Un legame non chiede mai due nodi più vicini del contatto.</li>
+        <li><b>Si ferma davvero.</b> La quiete si decide sullo spostamento netto in una finestra di passi, non sulla velocità dell'istante: chi trema sul posto senza andare da nessuna parte è fermo. Chi inverte la marcia a ogni passo viene frenato. Nelle prove (460 combinazioni agli estremi, forme difficili comprese, più 600 a caso) nessun numero non finito, e a grafo freddo al più l'1% dei passi in inversione.</li>
+        <li><b>Niente stati della materia da scegliere.</b> Solido, liquido e gas non sono più bottoni: vengono fuori da agitazione, attrito, rigidità dei legami, repulsione e richiamo al centro. L'agitazione è energia che entra, l'attrito la porta via. Una figura piccola accanto all'agitazione dice come si sta comportando il grafo: lo misura, non lo impone.</li>
+        <li><b>Niente recipiente.</b> Via le pareti e il raggio di contatto con la sua coesione: a tenere insieme il grafo è il richiamo al centro, che non si vede.</li>
+        <li><b>A moto ridotto</b> il grafo non corre: a ogni preset o regolazione va al suo posto in un colpo, e l'agitazione resta ferma. Un grafo grande finisce il conto a pezzi e si mostra quando è a posto.</li>
+        <li><b>Quanto regge:</b> sopra i 400 nodi la repulsione usa l'albero di Barnes–Hut; se un passo costa troppo si ricalcola ogni due, tre o quattro passi. A grafo fermo non gira niente.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Che cosa chiede al codice</h2>
+      <ul>
+        <li><b>Intestazione e file aperti.</b> In <code>state/layout.ts</code> l'elenco dei file aperti passa dal riquadro alla finestra, e <code>split</code> prende un tetto a quattro. In <code>panels/document.ts</code> le due righe (linguette e testata) diventano una, che è anche la maniglia: <code>wireTabDrag</code> si attacca lì.</li>
+        <li><b>Tavola.</b> Un modo «file aperti» in <code>shells/scrittoio/launcher</code>, aperto da <code>shell.tab.recent</code> quando il modificatore resta giù. L'ordine d'uso è stato della disposizione, non della cronologia del vault (<code>state/recent.ts</code>).</li>
+        <li><b>Zone.</b> In <code>sheets/tab-drop.ts</code>: le fasce sul bordo dell'area, lo scambio al centro, il rifiuto al quinto pannello.</li>
+        <li><b>Albero.</b> <code>markActive</code> segna anche i file aperti, con <code>panesWithDoc</code>.</li>
+        <li><b>Barra destra.</b> La shell tiene, per macchina, le schede (nome, figura, gruppo) e per ogni scheda i riquadri: l'id della vista e l'altezza (pixel, <code>fit</code>, <code>fill</code>); in più, l'ultima scheda guardata per ogni tipo di file. Il gruppo di una vista si ricava da ciò che già dichiara (<code>follows</code>, o l'essere una scheda dell'editor): il contratto non cambia. Al PDF servono le sue schede e la sua copertura.</li>
+        <li><b>Scrivania.</b> <code>desk.tiles</code> oggi è un elenco solo (ordine e riquadri tolti). Per le due colonne servono in più: la colonna di ogni riquadro, la sua altezza (pixel oppure <code>fit</code>) e la parte delle due colonne. Chi ha un <code>desk.tiles</code> vecchio parte con i riquadri distribuiti a turno fra le colonne, tutti <code>fit</code>. Il gesto è quello di <code>ui/desk.ts</code>, col moto dei blocchi al posto del trascinamento del browser; il ridimensionamento è quello del margine.</li>
+        <li><b>Un gesto solo</b> per blocchi, riquadri del margine e riquadri della Scrivania: conviene tirarlo fuori dall'editor in un modulo comune.</li>
+        <li><b>Barra di scorrimento.</b> Va disegnata sul bordo della carta, non lasciata al contenuto: <code>stage-motion.ts</code> muove la carta, e la barra deve andare con lei.</li>
+        <li><b>Maniglia dei blocchi.</b> Vuole 52 px liberi a sinistra del testo: sotto i 620 px il margine sinistro della pagina oggi è 40, e la maniglia copre le prime lettere. Mentre un blocco è in mano, il resto della cornice non deve reagire al puntatore.</li>
+        <li><b>Grafo.</b> In <code>engine.ts</code>: la regola di quiete (<code>worldCanRest</code>, <code>worldLand</code>). In <code>PhysicsConfig</code>: <code>temperature</code>, <code>cohesion</code>, <code>range</code>, <code>links</code>, <code>weight</code>, <code>weightAngle</code>, <code>walls</code>, <code>swirl</code>, <code>spin</code>. In <code>interaction.ts</code>: via magnete e scossa da «Esplora», strumenti in «Modifica». Lo stile dei nodi al posto di <code>glow</code>.</li>
+        <li><b>Modalità, albero, calendario, cronologia:</b> come nella versione di prima (<code>.pane-mode-current</code> in alto a destra; <code>--tree-indent</code> a 14 px; che cosa c'è in ogni giorno; <code>parent</code> in <code>VersionRef</code>).</li>
+      </ul>
+    </section>
+    <section>
+      <h2>L'editor, dentro la cornice</h2>
+      <ul>
+        <li><b>Lo spazio comandi è quello dell'editor</b> (Ctrl O), e lavora sul vault della cornice.</li>
+        <li><b>I collegamenti aprono davvero</b>: un clic apre la nota, Ctrl clic la apre accanto, Alt clic la sbircia.</li>
+        <li><b>Un blocco si trascina fuori dal foglio</b>: su un titolo della Struttura, su una nota dell'albero, su un altro pannello (se la nota è fra quelle che l'editor conosce).</li>
+        <li><b>Commenti, compiti, collegamenti e proprietà</b> nei riquadri sono quelli veri della nota, letti dall'editor.</li>
+        <li><b>Il giro dei trenta passi</b> si fa qui dentro, dal bottone in cima. <button type="button" class="inline" data-act="plan">Il piano intero dell'editor</button> si apre accanto, com'era.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>I limiti del simulatore</h2>
+      <ul>
+        <li><b>Le scorciatoie:</b> solo i comandi col lampo fanno qualcosa; gli altri si possono riscrivere, ma qui non c'è il comando dietro. Le sequenze onorate sono di due tasti. I suggerimenti scritti a mano sugli altri bottoni (per esempio «Dividi») non seguono il cambio. I comandi dichiarati dai componenti non sono stati inventariati: la sezione resta vuota. I tasti dell'editor («Mentre scrivi») li monta lui, e da questa scheda non si cambiano.</li>
+        <li><b>Le pillole</b> non si riordinano trascinandole, e non si appuntano: stanno nell'ordine d'apertura. La ricerca delle impostazioni guarda nomi e descrizioni delle voci di questo simulatore, che sono l'inventario letto da Fub più le proposte segnate.</li>
+        <li><b>La pagina della cartella</b> è una pagina ferma: il testo non si scrive, gli strumenti sì. Le date di modifica e i pesi dei file sono d'esempio. I comandi degli strumenti si usano col mouse, non da tastiera.</li>
+        <li><b>Una nota sola si scrive</b> («Mostra di primavera»): le altre sono pagine ferme. Aperta in due fogli, nel secondo è in sola lettura.</li>
+        <li><b>Il disegno</b> è un testo in memoria: niente si salva, e ricaricando la pagina torna com'era. Gli oggetti non si copiano e incollano (si duplicano con <kbd>Ctrl</kbd> <kbd>D</kbd>), e i menu non hanno sottomenu. Un testo fatto di più parti si cambia nel sorgente. Non si separano i gruppi con una classe, un ritaglio o un effetto, e il riempimento di un gruppo non tocca i figli che hanno un colore loro. Il disegno nuovo non si rinomina. Di notte il disegno è invertito, non ricolorato. Le misure di un testo hanno i decimali del riquadro del carattere.</li>
+        <li><b>Il disegno dentro il documento</b> è una copia del momento in cui lo si mette: se poi cambi il disegno, nel documento resta com'era.</li>
+        <li><b>Il documento</b> è HTML dentro la pagina, non un .docx: niente si salva. Un paragrafo non si spezza fra due pagine, scende intero. Le note sono di chiusura, non a piè di pagina. Mancano le colonne, il lazo e i tipi di penna; i margini «Moderati» e «Larghi» hanno le misure di Word, assunte.</li>
+        <li><b>Il foglio</b> è un oggetto in memoria, non un .xlsx: 26 colonne per 200 righe. Mancano «Layout di pagina», l'unione delle celle, i grafici, le tabelle pivot, le selezioni multiple col <kbd>Ctrl</kbd> e il trascinamento delle linguette. Ordinando, seguono la riga solo i riferimenti alla riga stessa. «Incolla» dal menu usa gli appunti interni; <kbd>Ctrl</kbd> <kbd>V</kbd> quelli del sistema.</li>
+        <li><b>Le scorciatoie coi numeri</b> (<kbd>Ctrl</kbd> <kbd>1</kbd>, <kbd>Ctrl</kbd> <kbd>5</kbd>, <kbd>Ctrl</kbd> <kbd>9</kbd>…) in questa pagina le tiene il browser, che cambia scheda: i comandi si trovano nel vassoio. Nell'app sono dell'editor.</li>
+        <li><b>Appuntate, pile, pannelli collegati e finestre staccate</b> non ci sono.</li>
+        <li><b>Il trascinamento</b> qui usa gli eventi del puntatore; nell'app resta quello del sistema, che serve per portare un file fuori dalla finestra.</li>
+        <li><b>Il telefono</b> ha il suo piano: si prova nel piano dell'editor, non qui.</li>
+        <li><b>Si ricordano solo le schede della barra destra</b>, in questo browser. Il resto riparte uguale a ogni apertura.</li>
+        <li><b>La Base della Scrivania</b> è una tabella ferma: quella vera è il blocco dell'editor.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<section class="piano" id="piano" hidden aria-label="Il piano dell'editor">
+  <div class="piano-bar"><button type="button" class="pbtn" id="piano-back">← Torna alla cornice</button><b id="piano-title">L'editor di Fub</b><span id="piano-sub">il piano intero, com'era</span><span class="grow"></span><a id="piano-original" href="https://claude.ai/artifact/EYe7e9baTxYujXXnPirXjw" target="_blank" rel="noopener">Apri l'originale</a></div>
+  <div class="piano-body"><iframe id="piano-frame" title="L'editor di Fub: il piano intero"></iframe><p class="piano-wait" hidden></p></div>
+</section>

@@ -1,0 +1,18 @@
+[package]
+name = "fub-probe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wordcraft-engine = { workspace = true }
+wordcraft-layout = { workspace = true }
+wordcraft-render = { workspace = true }
+wordcraft-fonts = { workspace = true }
+wordcraft-doc = { workspace = true }
+wordcraft-geom = { workspace = true }
+serde_json = { workspace = true }

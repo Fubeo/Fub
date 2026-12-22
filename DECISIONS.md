@@ -112,6 +112,31 @@ ciò che non dipende dalla risposta.
 
 La più recente in cima: data · piano · decisione · perché.
 
+- 2026-12-14 · cornice-office · **T10 in due PR, e lo schema opaco 6.** La
+  prima porta `brush` e `samples` nella forma libera (craft-wordmodel e il
+  modello di WordCraft) e l'estensione `https://fubeo.github.io/ns/ink/1` nel
+  codec DOCX; la seconda l'importatore InkML (`ReadOptions.ink`), la
+  riscrittura come markup originale di un inchiostro InkML non toccato e il
+  ripiego PNG da SVG. Perché: la prima tocca un formato su disco e lo schema
+  dei dati opachi, la seconda il percorso di lettura; separate si rileggono e
+  si provano da sole. Oggi Fub scrive l'inchiostro come InkML (patch 0004 di
+  craft-libs): la seconda PR lo tiene leggibile, come vuole l'ADR 0255 al
+  punto 6. I campi nuovi cambiano la superficie serde dei dati opachi, quindi
+  lo schema sale da 5 a 6 come chiede `tests/opaque_schema.rs`, con la bozza
+  dello schema 6 e il 5 letto come il 6 senza i due campi.
+- 2026-12-05 · Word e foglio nella cornice (`piano/cornice-office`) · Potenziati `T8` e `T20` con firme TypeScript/Rust esplicite e contratti di errore/dedup; esplicitato il punto di aggancio `OfficeBarController` in `T9` per `piano/cornice-barra-fluttuante` (`T15`–`T16`) · Perché: allineamento al livello di riferimento dall'audit del 2026-12-05.
+
+- 2026-12-01 · Word e foglio nella cornice (`piano/cornice-office`) · L'utente approva tutte le 8 scelte consigliate (D1–D8) e le licenze delle librerie `craft-libs`:
+  - **D1 · Aspetto dei documenti Word e raccordo barra:** segue la cornice (v31 per sezioni/funzioni, integrato visivamente dalla barra fluttuante stondata, cartelle 6+1 e Libreria bianca di `piano/cornice-barra-fluttuante` `v71`).
+  - **D2 · Licenze dei 44 pacchetti `craft-libs` per WordCraft v0.19.1 (`MIT` e `Apache-2.0`):** APPROVATE ESPLICITAMENTE dall'utente il 2026-12-01. Regola ferrea: se in `T2` o `cargo deny` spunta qualsiasi pacchetto con licenza diversa da `MIT` o `Apache-2.0`, il coder si ferma subito e l'orchestratore chiede conferma all'utente.
+  - **D3 · Ordine del lavoro:** le due parti (foglio e Word) procedono insieme nelle 17 ondate previste.
+  - **D4 · Riquadri accanto al foglio («Foglio» e «File» nel margine):** sì (`T46` dopo `piano/cornice-margine` T4/T7).
+  - **D5 · Comandi fuori dalla barra principale del foglio:** pulsante «Comandi» + palette (`T37`, `T43`).
+  - **D6 · Mini-barra e dialoghi del foglio:** mini-barra stile cornice (`T38`), i 24 dialoghi restano invariati.
+  - **D7 · «Cita nella nota»:** rinviato a un piano dedicato successivo.
+  - **D8 · Barra di scorrimento orizzontale del foglio:** restano le barre sottili del sistema accessibili (`T40`).
+  - **Allineamento barra degli editor (`piano/cornice-barra-fluttuante`):** `kit/office-bar/bar.ts` (`T9`), `editors/documenti/bar/spec.ts` (`T27`) ed `editors/grid/vassoio/` (`T36`–`T37`) forniscono il contratto pulito che `piano/cornice-barra-fluttuante` `T15`–`T16` avvolgono con la barra fluttuante `v71` e la Libreria bianca.
+
 - 2026-11-22 · K6 T13 · Nel Completo non ci sono «Posizione e misure» né i gruppi Distribuisci: li dà la sezione Trasforma e la sezione Allinea. Decisione del coordinatore (giro 4).
   - Il Semplice non cambia. La sezione Trasforma prende i valori dalla vista del
     pannello, senza chiedere il motore, e li mostra nell'unità del pannello. Il
@@ -3156,3 +3181,477 @@ La più recente in cima: data · piano · decisione · perché.
   aspettare finché il tracciato aperto non si chiude; un comando chiesto da
   una persona lo chiude ancora prima di partire, come vuole il motore
   (`prefs.get` e `col_motore` annullano un gesto a metà).
+
+- **2026-12-14, WordCraft 0.21.0 invece della 0.19.1 (T4).** Il manutentore ha
+  chiesto di guardare le versioni più recenti. La #689 porta la 0.19.1 come da
+  piano; il ramo `feat/wordcraft-0-21` la porta alla 0.21.0, con craft-libs e
+  craft-i18n alle revisioni che la 0.21 fissa. Le patch della copia restano le
+  stesse più una (`0008`, `craft-testkit` senza `geom` e `font-coverage`);
+  `jpeg-encoder` resta 0.6 per non avere una libreria doppia.
+- **2026-12-14, i dati delle lingue (T4).** Il manutentore ha scelto una copia di
+  craft-i18n sotto `Fubeo` e ha approvato la licenza SCOWL: l'inglese torna a
+  distinguere americano, britannico, canadese e australiano.
+- **2026-12-14, T7 senza la feature `native`.** Il piano voleva le parti che
+  il modulo del browser non porta (stampa e PDF, immagini delle pagine,
+  scorciatoie personalizzate, icone, archivio dei pacchetti di lingua) dietro
+  una feature `native` del motore. Non si può: Cargo risolve anche le
+  dipendenze opzionali, quindi `wordcraft-render`, `wordcraft-pdf`,
+  `craft-keymap`, `wordcraft-font-store` e il catalogo dei caratteri
+  andrebbero copiati comunque, ed è proprio il codice che la copia non porta.
+  Le patch del motore li tolgono: i loro comandi rispondono `Disabled`
+  (`customizeKeyboard`, `printPdf`, `strictReport`, `exportPng`,
+  `insert.icon`) e i test che li provavano escono con loro. Il tempo arriva da
+  Fub con `set_host_clock` (impaginazione, date inserite, date delle
+  revisioni ODT); `getrandom` e `js-sys` escono da `odf` e `offcrypto` in
+  wasm32: un salvataggio con password nel modulo del browser dice che non si
+  può, come vuole il piano (nel client non si cifra).
+- **2026-12-14, `zip` tiene `getrandom` 0.4 in wasm32 (T7).** Il piano voleva
+  `zip` senza `getrandom` togliendo le feature che lo chiedono. In `zip` 9.1
+  però `getrandom` 0.4 con `wasm_js` è una dipendenza fissa per wasm32, non
+  legata a una feature; serve soltanto alla cifratura AES (spenta) e
+  all'estrazione su disco (`read/stream.rs`), che il motore non chiama. Resta
+  nell'albero, e la garanzia passa al test di T13 che vuole vuota la sezione
+  degli import del `.wasm` costruito: il codice mai chiamato non arriva al
+  modulo. Correggere `zip` stesso vorrebbe una copia di un crate di crates.io,
+  una scelta di catena di fornitura che spetta al manutentore.
+- **2026-12-14, T10: un'estensione generica invece dei campi di Fub.** Il piano
+  voleva in `Freeform` due campi fatti per Fub (`brush`, `samples`). Al loro
+  posto una forma tiene ogni `a:ext` di `wps:spPr/a:extLst` che il motore non
+  legge, com'era (`ShapeExtra::extensions`: URI e markup autonomo; al più 16 e
+  1 MiB per forma, dentro il budget delle estensioni del file), e il codec la
+  riscrive; Fub ci mette `fub:brush` e `fub:ink` e li legge dal proprio strato.
+  Perché: meno codice nostro dentro la copia e nessun concetto di Fub nel
+  modello, quindi aggiornare WordCraft costa meno; la modifica serve a
+  chiunque e si può proporre all'upstream (scelta del manutentore); tiene anche
+  i dati di altri programmi. Resta una riga di Fub nella copia: lo spazio dei
+  nomi `fub` fra quelli che il lettore sa nominare, perché il parser perde l'URI
+  degli spazi sconosciuti e un'estensione così non si riscriverebbe intera.
+  Chiesto dal manutentore il 14/12 («generalizzare il più possibile»).
+- **2026-12-14, T10: la parte B non entra nella copia.** L'aggancio InkML non
+  serve: il motore tiene già l'InkML di Word com'era
+  (`InlineObject::Graphic { kind: Ink, source: Embedded }`) e Fub lo legge già
+  con `fub_ink::inkml::from_inkml` (`fub-format-rich/src/projection.rs`); per
+  modificarlo lo strato di Fub (T13) lo trasforma in una forma libera con
+  l'estensione di Fub quando lo si tocca. Il PNG di ripiego di un SVG lo
+  calcola chi inserisce la figura (T16, l'host con resvg) prima di passarla al
+  motore, che lo scrive come ogni altro PNG. T13 e T16 si leggono con questa
+  riga al posto dei due agganci di `ReadOptions`.
+- **2026-12-15, T13: i comandi del ponte sono un elenco chiuso, i parametri
+  restano del motore.** `fub-docx-wasm/src/commands.rs` elenca gli id che il
+  worker può mandare (circa 290, in ordine, un test verifica che il motore li
+  abbia tutti); i parametri passano com'è, perché il motore li controlla già e
+  risponde `params`. Fuori dall'elenco salvare, stampare, leggere ad alta voce
+  e tutto ciò che tocca il disco o la rete: lo fa l'host.
+- **2026-12-15, T13: niente seme dei numeri casuali.** Il piano voleva un
+  `seed` fra le opzioni d'apertura: il motore 0.21 non ne ha una API, e usa
+  numeri casuali solo per i salvataggi cifrati (`odf`, `offcrypto`), che nel
+  client non ci sono (patch `0010` di craft-libs). Le opzioni sono l'ora, il
+  fuso, la lingua, l'autore e le iniziali.
+- **2026-12-15, T13: pagine sporche per confronto.** Il motore non dice quali
+  pagine cambia un comando: il ponte tiene le liste delle ultime 4 pagine date
+  e, se l'impaginazione è cambiata (`Arc::ptr_eq`), le rifà e manda quelle
+  diverse. Le altre la finestra le chiede quando le mostra.
+- **2026-12-15, T13: la lista di disegno mantiene le trasformazioni.** La sonda
+  appiattiva i gruppi ruotati, ritagliati e girati; il ponte li manda come
+  gruppi con la matrice di Canvas2D (`t`) o il ritaglio (`x`). Forme,
+  tracciati, segni di formattazione e WordArt si contano in `skip` finché il
+  disegno a tasselli (T14) non li sa dipingere.
+- **2026-12-17, T13: il plugin Vite, il `globalSetup` di Vitest e
+  `engine/virtual.d.ts` passano a T17.** Senza chi carica il modulo, ogni
+  `vite build` e ogni giro di Vitest compilerebbero il motore intero in
+  WebAssembly (minuti, con LTO) per niente. Che il modulo si faccia e non
+  importi niente lo prova già `check-docx-wasm.mjs`, nella CI e nello scope
+  `docxwasm` di `check.sh --rapido`; T17, il primo che lo carica, aggiunge il
+  plugin sullo stampo di `canvas-wasm.mjs` e i tipi del modulo virtuale.
+- **2026-12-17, T13: gli import si leggono da Node, non da un test nativo.**
+  Un test di cargo che compila il `.wasm` lancerebbe cargo dentro cargo (lo
+  stesso lucchetto della cartella); `check-docx-wasm.mjs` compila il modulo
+  come il client, lo istanzia con un oggetto d'import vuoto e fallisce su ogni
+  import.
+- **2026-12-17, T13: il tempo d'istanziazione si stampa, non è un tetto.** Su
+  un runner condiviso un tempo di pochi millisecondi cambia da una corsa
+  all'altra e darebbe rossi a caso; il tetto vero è il peso brotli. Il tempo
+  di apertura conta nel banco del worker (T17), dove il modulo si carica
+  davvero.
+- **2026-12-17, T13: l'andata e ritorno del ponte non è byte per byte.** Il
+  motore riscrive quasi ogni parte XML anche se il comando tocca solo il
+  corpo; le parti non toccate le tiene uguali l'innesto dell'host (ADR 0255,
+  punto 2), che si prova con T14. La prova del ponte vuole il cambio dopo la
+  riapertura e nessuna parte persa, e stampa le parti diverse.
+- **2026-12-17, T13: `Docs::package`, non `serialize`.** La guardia di
+  `fub-abi` (`serialize_non_riscrive.rs`) conta ogni `.serialize` del codice
+  di produzione: il ponte non è il `serialize` lossy del modello, quindi il
+  metodo ha un nome suo invece di una riga nuova nell'allowlist. La funzione
+  C resta `fub_serialize`, come nel piano.
+- **2026-12-17, T14: le storie si sostituiscono intere e gli id non si
+  rinumerano.** Una storia cambiata (intestazione, piè di pagina, note,
+  commenti con le parti accanto, stili) entra intera coi byte del codec, con
+  le sue relazioni rifatte; i numeri di note e commenti seguono l'identità e i
+  separatori prendono quelli del file. Non si rinumera il documento voluto
+  contro la base, perché il markup tenuto da WordCraft (`kept`) lega le
+  impronte delle storie all'id della parte: dove la rilettura numera le
+  storie diversamente dal file, i controlli rifiutano l'innesto e si ripiega
+  sulla scrittura intera o sul blocco, come prima di T14.
+- **2026-12-17, T14 senza resvg.** Il piano voleva che l'host disegnasse il
+  PNG di ripiego degli SVG al salvataggio, attraverso l'aggancio di T10; per
+  il Registro del 14/12 quell'aggancio non c'è e il PNG lo fa chi inserisce
+  l'immagine (T16). Qui il test prova che il pacchetto porta l'SVG e il suo
+  PNG com'erano; resvg non entra in `fub-format-rich` (eviterebbe anche di
+  copiare due volte i caratteri incorporati, che stanno in `fub-features`).
+  L'SVG ostile e il tetto di tempo passano con il rasterizzatore a T16.
+- **2026-12-17, T14: i test delle storie in un file nuovo.** Il piano li
+  voleva in `tests/graft.rs`, che ha già 1166 righe: stanno in
+  `tests/innesto_storie.rs`, un modulo del binario `tutti` come
+  `preservation.rs`, col costruttore del file in `tests/common/storie.rs`; la
+  ricaduta e il blocco in `tests/preservation.rs` come voleva il piano.
+- **2026-12-17, T14: cosa l'innesto non conta come modifica.** Il pacchetto
+  riletto non è mai il file: per innestare solo ciò che è cambiato,
+  `preservation.rs` e `save_package` non contano l'id durevole che lo
+  scrittore inventa per i commenti che il file non numerava; riconoscono
+  intestazioni e piè della sezione dal loro posto fra quelli del loro genere,
+  perché una nota tolta sposta i numeri delle parti; lasciano a una nota il
+  solo cambio della sua parte, senza toccare il paragrafo che la nomina (le
+  caselle di testo sì, perché si scrivono dentro il blocco); lasciano andare e
+  venire le relazioni verso una parte toccata; attribuiscono una parte copiata
+  persa alla regione che la nomina invece di bloccare tutto. Nel corpus un
+  commento nuovo su `oggetti.docx` ora si salva (era rifiutato).
+- **2026-12-17, T16: la lettura dei byte porta la `base`, non la chiave.**
+  `read_document_package { id, vault?, base }` invece di `{ id, vault?, open }`:
+  la chiave la tiene già `read_document` con `prefer: "package"`, e la `base`
+  impedisce di dare al worker i byte di un'altra revisione sotto i metadati di
+  prima (file cambiato fra le due letture → `conflict`, e il client rilegge
+  fino a tre volte). Per questo `DocumentPackagePort.readPackage` dà anche la
+  `revision`, la base della scrittura dopo.
+- **2026-12-17, T16: un `.odt` nel pacchetto è in sola lettura (`import`).**
+  Il piano voleva il codec ODT di Fub per riscriverlo. Il pacchetto è un
+  `.docx` convertito da WordCraft, e i suoi blocchi non corrispondono uno a uno
+  alla proiezione ODT di Fub: innestarlo così perderebbe dati. Finché non c'è
+  quella corrispondenza (compito da aggiungere prima di T33, che toglie la
+  proiezione), un `.odt` si apre nel nuovo editor in sola lettura e si salva
+  con nome come `.docx`; l'editor di oggi continua a scriverlo.
+- **2026-12-17, T16: forme e posti.** Gli errori dei due comandi sono una
+  forma senza involucro (`PackageFailure`: `DocumentPackageError` o
+  `PluginError`, distinti da `current`). `DocumentPackageFailure` passa da
+  `fake-document-package.ts` a `contract-documents.ts`, perché la lancia anche
+  la porta vera; i comandi lato client stanno in
+  `host/document-package-transport.ts`, con la `invoke` iniettata da
+  `host/ipc.ts`, così si provano senza Tauri. L'elenco ammesso di `lean_ipc`
+  va in `tests/lean_ipc/elenco.rs`, il posto del modulo figlio in Rust (il
+  test è un modulo di `tutti`), non in `tests/lean_ipc_elenco/mod.rs`. Nel
+  finto lo spread del pacchetto va in testa all'`api`, così la `saveDraft` di
+  testo del finto resta quella fino alle bozze (T18).
+- **2026-12-17, T16: le prove dei comandi.** `fub-app` non ha un runtime
+  Tauri finto: i corpi dei comandi sono sottili, e le prove di giro
+  (lettura, scrittura, conflitto, `.odt`, `.rtf` salvato con nome, cartella in
+  sola lettura, chiave) passano per l'host vero in
+  `crates/fub-host/tests/rich_packages.rs`; in `fub-app` restano le prove
+  della testata e della revisione, l'elenco ammesso e i permessi.
+- **2026-12-17, T17: il plugin del motore e le prove col modulo vero.** Il
+  plugin che T13 lasciava a T17 è `apps/client/build/docx-wasm.mjs`, sopra un
+  passo comune con la lavagna (`build/rust-wasm.mjs`, che `canvas-wasm.mjs`
+  ora usa). Compila solo quando qualcuno importa `virtual:fub-docx-wasm`
+  (WordCraft a freddo sono minuti): lo importa solo il worker, e nella build
+  sta in `worker.plugins`. `virtual.d.ts` lo scrive T17, perché T13 non l'ha
+  fatto. Le prove col modulo vero stanno in `worker-core.motore.test.ts` e
+  girano solo con `FUB_DOCX_WASM=1`, nella CI nel job degli invarianti dopo
+  `check-docx-wasm.mjs` (che ora compila con la stessa funzione del plugin, e
+  lascia il modulo pronto): nel job del client il motore andrebbe compilato
+  una seconda volta. `worker-core.test.ts` prova le stesse regole con un ponte
+  finto, e gira sempre.
+- **2026-12-17, T17: il protocollo segue il ponte.** Il seme di `open` non
+  c'è: il ponte non lo prende (ora, fuso, lingua, autore, iniziali). Il
+  riquadro di `cmd` non c'è: il ponte non lo conosce, e la selezione che il
+  riquadro manda basta. Il numero di sequenza del piano è la revisione del
+  documento che il ponte dà con ogni comando: `display` la riporta, e una
+  pagina più vecchia dell'ultimo comando non si dipinge. Gli id dei documenti
+  sono del client: un worker nuovo ricomincia a contare i suoi handle, e una
+  chiamata per un documento del worker caduto risponde `trap` invece di finire
+  su un altro documento. Un'eccezione del modulo durante una chiamata è
+  `trap` per sempre per quell'istanza: con `panic=abort` lo stato del motore
+  non è più affidabile.
+- **2026-12-17, T19: due rami.** Il pittore (`paint/`) non dipende dal
+  protocollo del worker, il mediatore dei caratteri sì (`broker.ts` chiede
+  le facce al worker e rifà l'impaginazione): il pittore va da solo, i
+  caratteri in un secondo ramo sopra T17. Il pittore riceve da chi lo monta
+  (T21) il nome di una faccia, lo stato di un'immagine e le scritte: non
+  conosce il worker né l'i18n.
+- **2026-12-17, T19: il testo dei gruppi nel ponte.** WordCraft dà a ogni
+  lettera di un gruppo lo stesso intervallo di testo: il ponte scriveva il
+  testo del gruppo a ogni lettera, e il pittore avrebbe dipinto due volte una
+  legatura («fi») e l'accento a parte di una lettera. Il ponte ora scrive il
+  testo alla prima lettera del gruppo e vuoto alle altre; una lettera senza
+  intervallo si conta in `skip`.
+- **2026-12-17, T19: la penna dell'inchiostro.** La lista dà i punti, la
+  larghezza, il colore e l'opacità del tratto, non la penna: un tratto pieno
+  si ridisegna col Pennarello (larghezza costante), uno velato con
+  l'Evidenziatore, che si fonde con la carta come nelle altre superfici.
+- **2026-12-17, T19: grassetto e corsivo finti come il motore.** Il ripasso
+  del grassetto è 0,03 della misura (`wordart.rs`, `embolden`), il corsivo
+  un'inclinazione di 0,21: la faccia si chiede col peso e lo stile che il
+  motore ha usato davvero (`w`, `i` della voce), così un grassetto finto non
+  diventa anche un grassetto del browser.
+- **2026-12-17, T19: la memoria delle tele.** 64 MiB come nel piano, ma
+  almeno due schermi pieni alla densità della finestra: su uno schermo 6K i
+  tasselli visibili passano i 64 MiB, e la cache lascerebbe tasselli appena
+  dipinti.
+- **2026-12-17, T19: da dove vengono i byte delle immagini.** Il pittore li
+  chiede a una funzione che gli dà chi lo monta (T21): dal pacchetto letto
+  dall'host o dal worker. La resa di TIFF, EMF e WMF arriva con T22; fino ad
+  allora quelle immagini sono la cornice «Immagine non mostrata».
+- **2026-12-17, T19: le lettere senza testo.** Il motore dà senza intervalli
+  il numero o il punto di un elenco, il trattino a fine riga e i riempitivi
+  delle tabulazioni: senza testo la finestra non li scriverebbe. Il ponte
+  cerca il carattere di ogni lettera nella faccia, prima fra quelli del testo
+  del gruppo, poi fra i riempitivi e il `#` delle cancellazioni; nella prima
+  pagina del corpus `skip` scende da 2 a 0 (i due punti dell'elenco).
+- **2026-12-17, T19: ogni tassello dipinge solo ciò che lo tocca.** Il
+  prototipo ha una tela per pagina; con i tasselli ognuno rifarebbe la pagina
+  intera (dodici volte a densità 2). Il pittore calcola il rettangolo di ogni
+  voce (ricordato per l'oggetto della lista) e salta quelle fuori. Riempire
+  insieme i tratti dello stesso colore con un tracciato solo è stato provato
+  e misurato più lento in Chromium (2000 tratti: 33 ms contro 18 su una tela,
+  49 contro 21 a tasselli): ogni tratto resta un riempimento suo.
+- **2026-12-17, T19: le immagini senza angoli tondi.** Il prototipo ritaglia
+  la sua immagine finta con un angolo di 1,5 punti; un'immagine vera del file
+  si dipinge com'è, come in Word.
+- **2026-12-17, T19: le facce per numero, i byte dal ponte.** Il piano voleva
+  che il mediatore mandasse alla finestra i byte che manda al motore. Così
+  però la finestra non avrebbe le facce che il motore ha già (quelle dentro
+  il documento, che carica da solo all'apertura, e Source Sans 3 del modulo),
+  e per un nome di famiglia non saprebbe quale file ha scelto il motore. Ogni
+  voce di lettere porta allora il numero della sua faccia (`fi`); la finestra
+  ne chiede i byte una volta (`fub_face`) e ne fa un `FontFace`: sono per
+  costruzione quelli con cui il motore ha misurato. Il passo «prima i
+  caratteri del documento» lo fa il motore stesso. Una faccia dentro una
+  raccolta `.ttc` esce dal ponte come carattere a sé, perché `FontFace` non
+  sa scegliere l'indice; di un carattere variabile la finestra muove solo
+  l'asse del peso (`FontFace` non ne riceve altri). Il nome del `FontFace`
+  viene dall'impronta SHA-256 dei byte, così lo stesso file sotto due numeri
+  resta uno.
+- **2026-12-17, T19: una chiamata `relayout`.** «Una sola nuova
+  impaginazione» dopo `addFont` non esisteva nel ponte: `fub_relayout` rifà
+  l'impaginazione e alza la revisione, così le pagine vecchie non passano per
+  nuove.
+- **2026-12-17, T19: i sostituti sono una lista.** Il motore dice per ogni
+  carattere che manca tutte le famiglie con cui lo mostra (il sostituto e
+  quelle di ripiego); il worker si aspettava un solo nome e col modulo vero
+  avrebbe risposto `invalid_reply`. Ora `shownAs` è una lista, e il
+  mediatore non rifà le pagine per un carattere che l'impaginazione mostra già
+  col suo gemello (Calibri con Carlito).
+- **2026-12-17, T19: `system.ts` dà una lista vuota, non `null`.** Una famiglia
+  di sistema può avere fino a quattro file (gli stili): la stessa forma dei
+  gemelli, vuota finché T22 non la riempie con l'host.
+- **2026-12-17, T18: la lettura della bozza è un corpo binario.** Una riga
+  JSON `{"base","at"}`, un a capo e i byte del pacchetto: fino a 64 MiB non
+  passano da JSON né da base64 sull'IPC. La scrittura riusa l'intestazione
+  della scrittura del pacchetto (`create: false`), con gli stessi limiti.
+- **2026-12-17, T18: spostare a parte è del kernel.** `DraftPort::set_aside`
+  rinomina la bozza `~recovery` solo se è ancora quella letta, così una bozza
+  riscritta nel frattempo non si perde. Il piano diceva «come oggi»: oggi lo
+  faceva solo la migrazione delle bozze, non c'era una porta.
+- **2026-12-17, T18: due versioni.** La `v` del record JSON resta del kernel,
+  com'era; la versione nuova è quella della riga `fub-docx-pacchetto N`. Una
+  più nuova si sposta a parte senza errore; una rotta, una senza `base` o una
+  proiezione che il codec non converte si spostano a parte con
+  `unreadable_package`. Una bozza senza `base` non si converte contro il file
+  di adesso: nasconderebbe un conflitto.
+- **2026-12-17, T18: i nomi sull'api.** `saveDraft` sull'api è già la bozza di
+  testo di ogni documento: la scrittura del pacchetto è `saveDocumentDraft`,
+  e la porta `DocumentPackagePort` la vede come il suo `saveDraft`.
+- **2026-12-17, T18: le bozze vecchie di `.rtf` e `.doc` non si convertono.**
+  L'editor di prima li apriva in sola lettura (`import`) e non ne scriveva
+  bozze; il suo salvataggio li rifiuta. Una che ci fosse lo stesso si sposta a
+  parte intera con `unreadable_package`. Le bozze vecchie di `.docx` e `.odt`
+  (che l'editor di prima scriveva) si convertono.
+- **2026-12-17, T20: `UPDATE_MIRROR=1`, non `UPDATE_CORPUS=1`.** Il resto del
+  repo rigenera specchi e fixture con `UPDATE_MIRROR=1` (`CLAUDE.md`, «File
+  generati»): una variabile sola per tutto. `corpus_banco.rs` è un modulo del
+  binario di test `tutti` di `fub-format-rich`, come gli altri test del crate,
+  e non un binario nuovo (ognuno si collega da capo).
+- **2026-12-17, T20: chi scrive l'`.odt` e l'`.rtf`.** Il codec ODT di Fub
+  legge soltanto: `verbale.odt` lo scrive l'esportatore ODT di WordCraft, come
+  `vecchio.rtf` quello RTF. Il banco serve all'editor ciò che l'host gli dà:
+  per questi due il `.docx` in cui l'importatore li converte
+  (`banco/convertiti/`), e ciò che l'host dice di ogni pacchetto
+  (`banco/meta.json`), scritti dallo stesso test con le funzioni dell'host.
+- **2026-12-17, T20: il nome e la forma del finto.** `bench/fake-ipc-documenti.ts`
+  c'è già (i casi del banco dei documenti di oggi): il finto nuovo è
+  `bench/fake-ipc-banco-documenti.ts`. Non ha `readDocumentMeta` e
+  `readDocumentPackage` del piano: T16 ha fatto la porta `DocumentPackagePort`
+  (il pacchetto si legge coi suoi metadati e la revisione in una volta), e il
+  finto la espone riusando le regole di `host/fake-document-package.ts`
+  (conflitto, sola lettura, tetti), caricando i byte alla prima lettura.
+  `?documento=<nome>` mette il file nel vault del banco e instrada le porte;
+  la fila delle bozze è quella del finto di sempre.
+- **2026-12-17, T20: `revisioni.docx` si apre in sola lettura, e lo si lascia
+  così.** Il piano chiede revisioni di formato (`w:rPrChange`), e l'host chiude
+  ogni documento che ne ha (`policy` in `fub-format-rich/src/session.rs`:
+  `RevisionKind::Format` → `ReadOnly::Revisions`, nel contratto `lossy`, con
+  `missing` = `format:1`, `format:4`). La regola nasce per l'editor della
+  proiezione, che quelle revisioni non le sa mostrare; il motore di WordCraft
+  le tiene. Il banco serve ciò che l'host dice davvero (`meta.json`), quindi
+  oggi il comunicato si apre bloccato, mentre nel simulatore le revisioni sono
+  soltanto aggiunte e cancellazioni, accettabili. Da decidere in T29 (il
+  riquadro delle revisioni), che ne ha bisogno: se sul percorso del pacchetto
+  la regola cade, perché il motore tiene le revisioni di formato, il documento
+  si apre scrivibile senza toccare il corpus; se resta, la scena del riquadro
+  usa un documento con le sole aggiunte e cancellazioni.
+- **2026-12-17, T20: la lingua dell'elenco vecchio.** L'esportatore RTF di
+  WordCraft scrive sempre `\deflang1033` (inglese): il generatore scrive 1040,
+  come Word per un testo italiano. Il lettore RTF però la lingua non la legge
+  (né `\deflang` né `\lang`): ogni `.rtf` si apre in `en-US`, il valore del
+  modello, e il controllo ortografico lo legge in inglese. È un limite del
+  lettore di craft-libs, fuori da questo piano: annotato nelle aree.
+- **2026-12-17, T20: il banco instrada solo lettura e scrittura.** Sull'api
+  `saveDraft` è la bozza di testo di ogni documento (vedi T18): il finto del
+  banco non la tocca, e le bozze dei suoi documenti restano quelle del finto
+  di sempre.
+- **2026-12-17, T22: due PR, prima i caratteri, poi le rese.** Sono due
+  comandi senza niente in comune oltre alla porta `DocumentAssetPort`: i
+  caratteri non dipendono da un vault né da un documento, le rese sì. Una PR
+  per uno tiene corte le letture e lascia entrare i caratteri, che servono a
+  ogni documento, senza aspettare il rasterizzatore dei metafile.
+- **2026-12-17, T22: i caratteri del sistema.** `read_document_font` cerca
+  solo nelle cartelle del sistema e dell'utente (`system_font_dirs` di
+  WordCraft) e mai fra i caratteri compilati in WordCraft: quelli il client li
+  ha già (gemelli e `faces.ts`), e il ripiego Source Sans 3 non deve passare
+  per un carattere installato. Dà solo lo stile chiesto, o niente: lo stile
+  più vicino lo sceglie il client (`broker.ts`), che sa cosa ha già. Un nome
+  che non si cerca (vuoto, con caratteri di controllo, oltre 128 caratteri) è
+  `BadArgs` con il testo `host.document.bad_font_family`, non una nuova
+  variante di `DocumentPackageError`: non è un guasto del pacchetto. «Niente»
+  viaggia come corpo binario vuoto (`tauri::ipc::Response` non porta un
+  `null`), e il trasporto del client lo fa `null`. Il catalogo è uno per
+  processo, si costruisce alla prima richiesta fuori dal thread principale
+  (`off_main`), e le risposte si ricordano fino a 1024 famiglie e stili.
+  Sotto Flatpak si vedono solo i caratteri che il manifest espone.
+- **2026-12-17, T22: le rese, da decidere nella loro PR.** Il piano chiede
+  `read_document_rendition(id, vault?, open, part)` con la cache per
+  documento, revisione e parte. L'host però non tiene i byte del pacchetto
+  per chiave (`open_rich` ricorda solo le prove), un `.odt` o un `.rtf`
+  andrebbero riconvertiti per trovare la parte, e un'immagine inserita e non
+  ancora salvata nel file non c'è. `paint/images.ts` ha già i byte della parte
+  quando chiede la resa: la strada più semplice e più giusta è mandare
+  all'host quei byte (corpo binario, tetto) e ricordare la resa per hash del
+  contenuto. Cambia la firma di `readRendition`, che nessuno implementa
+  ancora; si decide e si scrive qui quando la PR delle rese comincia.
+- **2026-12-17, T22: le rese, deciso (scostamento dal piano).**
+  `read_document_rendition` prende i byte dell'immagine come corpo binario
+  (al più 64 MiB, il tetto delle immagini della pagina) e dà il PNG, vuoto
+  quando non c'è resa; niente `id`, `vault`, `open` né `part`. `readRendition`
+  diventa `(image: Uint8Array)`, `Rendition` pure, e `images.ts` passa i byte
+  che ha già letto. Perché: vale per ogni formato e per un'immagine non ancora
+  salvata, e l'host non deve tenere o riconvertire il pacchetto. La cache è per
+  impronta SHA-256 del contenuto (64 MiB, 1024 risposte), una resa alla volta.
+  Il disegno è nostro, con `tiny-skia` (già nel grafo con `resvg`): il
+  rasterizzatore di WordCraft (`wordcraft-render`) porterebbe `vello_cpu`, una
+  dipendenza nuova da chiedere. Le regole di disegno (tratteggi, spigoli,
+  colore medio dei motivi fitti, testo) sono quelle di `wordcraft-layout`, e
+  il TIFF si decodifica con `wordcraft_geom::picture` (CCITT, tetto di memoria
+  prima di allocare). `craft-metafile` entra in `fub-format-rich` col nome
+  `wordcraft-metafile`, come il correttore, perché soltanto gli adattatori di
+  WordCraft lo nominano.
+
+- **T21 in tre pezzi** (2026-12-17). T21 tocca la superficie, la sessione,
+  il montaggio, le scene e la mappa: una PR sola sarebbe troppo grande da
+  leggere e da provare. T21a (`feat/documenti-montaggio`): la bandiera, il
+  contesto delle parti, le otto parti vuote, la superficie in sola lettura e
+  il montaggio. T21b: il buffer del pacchetto nella sessione (salvataggio,
+  bozze, `conflict`, worker morto, due riquadri) e il test di giro col
+  modulo vero. T21c: le scene `documenti-lettera` e
+  `documenti-lettera-stretta`, la mappa `pagina` senza `attende` e le
+  figure. Le scene stanno in T21c e non in T21a perché nel banco visivo,
+  nell'accessibilità e nella conformità il server di sviluppo compilerebbe il
+  motore intero, con LTO, in ognuno degli otto job: T21c porta anche il
+  modulo compilato una volta per corsa e passato ai job dei banchi.
+- **L'editor nuovo solo nella build di sviluppo** (2026-12-17). `bootstrap.ts`
+  importa `documenti-mount.ts` solo quando `import.meta.env.DEV`: la build
+  vera non contiene la superficie nuova e non compila il motore (il piano
+  dice «nella build vera non esiste»; senza la condizione, l'`import()` del
+  worker farebbe compilare il motore a ogni `vite build`).
+- **`fub_media` nel ponte** (2026-12-17, T21a). Le immagini del documento
+  aperto arrivano dal motore (`media(docId, key)`), con la chiave che il
+  motore mette nella lista (il nome del file, non il percorso nel pacchetto).
+  Tocca `crates/fub-docx-wasm`, che T21 diceva di non toccare: senza, il
+  pittore non ha i byte delle immagini, perché la superficie non deve
+  rileggere il pacchetto.
+- **`editors/documenti/icons.ts` nasce con T23** (2026-12-17, T21c). Il
+  piano lo fa nascere con T21, ma T21 non disegna ancora nessuna icona del
+  documento (la superficie è in sola lettura, le parti sono vuote): un
+  registratore senza chiamate in produzione sarebbe codice morto. Nasce col
+  primo task che ne usa una, le schede (T23), con le icone che quel task
+  chiama.
+- **Il motore compilato una volta, in cache** (2026-12-17, T21c).
+  `invarianti` lo compila e lo prova già; lo salva in una cache con la
+  chiave di `rustc` e dell'impronta dei sorgenti, e i tre job dei banchi la
+  leggono (`FUB_PRECOMPILED_WASM`). Un artefatto con `needs: invariants`
+  farebbe aspettare i banchi dietro gli invarianti; la cache no, e su un
+  mancato aggancio il job compila da sé. Un modulo che non viene dai
+  sorgenti di adesso è un errore, mai un ripiego.
+- **`review.wordCount` fra i comandi del ponte** (2026-12-17, T21a). La banda
+  di stato dice le parole come l'editor di prima; il comando è `pure` nel
+  motore (non cambia il documento né la revisione).
+- **Le tessere al posto della tela sola** (2026-12-17, T21a). La carta del
+  prototipo ha un `<canvas>` solo; quella dell'app ha le tessere del pittore
+  (T19), che si toccano: `docx.css` dà loro `border-radius: 0` (con
+  l'angolo tondo della carta ereditato si vedrebbero le giunture).
+- **La carta chiara in ogni tema, per ora** (2026-12-17, T21a). `data-ink` e
+  `data-paper` restano `light` e `white`: la carta scura o adattata vuole i
+  colori del file portati sul tema nel pittore, che è T28.
+- **La sessione del pacchetto accanto a `DocumentSession`, non dentro**
+  (2026-12-17, T21b). `document-session.ts` è al suo tetto di righe, e il
+  pacchetto non ha buffer di testo, coda delle modifiche né eco a battute:
+  stare dentro voleva dire un ramo per metodo. La collezione delle sessioni
+  la interroga con un'interfaccia sola (`PackageCompanion`,
+  `attachPackages`): la shell vede sporco, stato, chiusura, conflitto,
+  rinomina e cancellazione come per una nota.
+- **Un motore per documento, condiviso dai riquadri** (2026-12-17, T21b).
+  T21a dava un worker a ogni riquadro: due riquadri sullo stesso documento
+  avrebbero avuto due storie dell'annulla e due salvataggi in gara. Ora il
+  worker, il documento aperto, i caratteri e le immagini stanno in
+  `engine/shared.ts`, presi in prestito dai riquadri; ogni comando porta la
+  selezione del riquadro (ADR 0252).
+- **Gli avvisi della sessione nella banda di stato** (2026-12-17, T21b).
+  «Modifiche ritrovate», «riaperto dopo un guasto» e «bozza da parte» sono
+  una voce della banda della superficie, non una notifica: restano finché il
+  documento è aperto e non coprono la pagina.
+- **Le bozze del pacchetto fuori dal banco del recupero** (2026-12-17, T21b).
+  Il banco rimette un testo in un buffer; una bozza del pacchetto è base64 di
+  un `.docx` e la riprende la sessione all'apertura. `toRecover` la salta
+  (nome di documento e intestazione `fub-docx-pacchetto <n>`); il recupero
+  dal banco per i documenti è un lavoro a parte, quando l'editor esce dalla
+  bandiera.
+- **Il riquadro di un documento a pacchetto non si parcheggia** (2026-12-17,
+  T21b). Cambiando scheda la superficie si smonta e il prestito torna: se era
+  l'ultimo, la sessione salva e chiude il motore. Tornando, il documento si
+  riapre dal file salvato. Parcheggiare voleva tenere vivo un worker per
+  scheda nascosta.
+- **Il giro col motore vero non prova i byte delle parti non toccate**
+  (2026-12-17, T21b, piano contro codice). Il «Fatto quando» di T21 voleva,
+  col finto host che tiene i byte, le parti non toccate uguali byte per byte.
+  Il motore riscrive quasi ogni parte XML e aggiunge tabella dei caratteri,
+  tema e id dei commenti (come già visto in T13): a tenerle uguali è
+  l'innesto dell'host alla scrittura (`save_package`, T14), che il finto host
+  non fa. La prova del client (`sessione.motore.test.ts`) controlla il cambio
+  dopo la riapertura, il numero di pagine, nessuna parte persa e l'immagine
+  identica; l'innesto del pacchetto scritto da WordCraft resta provato in
+  `crates/fub-format-rich/tests/`.
+- **Il catalogo dei caratteri dell'host è quello del processo** (2026-12-17,
+  T22). `SystemFonts::new` cerca in `FontDb::global()`, lo stesso catalogo
+  che le rese delle immagini EMF e WMF usano per il loro testo: le cartelle
+  dei caratteri si scorrono una volta sola. Le prove tengono un catalogo
+  loro, su cartelle temporanee.
+- **Una libreria doppia in più, chiesta al manutentore** (2026-12-17, T22,
+  piano contro codice). Con `wordcraft-fonts` nell'host (T22 lo chiede, e le
+  rese lo portano con `wordcraft-layout`) l'albero di `fub-app` passa da 54 a
+  55 librerie doppie: `harfrust` 0.15 di WordCraft 0.21 accanto alla 0.13 di
+  VectorCraft, che resta alla 0.13 anche nella 0.26 upstream; fra le due
+  l'interfaccia cambia, quindi nessun motore si allinea senza riscriverne il
+  testo. Nessun'altra doppia si toglie con poco (`tauri-plugin-deep-link` 2.6
+  chiede Tauri 2.12; nessun `hayro` usa `vello_cpu` 0.2; `infer` 0.22 chiede
+  `cfb` 0.14). Cercare i caratteri con `fontdb`, che c'è già, perderebbe i
+  nomi di famiglia di prima («Calibri Light»), il nome completo e PostScript
+  e le cartelle di Flatpak. Il tetto si può solo abbassare, quindi alzarlo a
+  55 lo decide il manutentore: il 2026-12-17 ha scelto di alzarlo («Alza a
+  55»), con la ragione in `docs/reference/budgets.json` e la riga di
+  `harfrust` in `docs/misure/disegno-versioni-2026-11.md`.
