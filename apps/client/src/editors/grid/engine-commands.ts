@@ -11,6 +11,7 @@ import type {
 import { errorText, isErrorKind } from "../../host/errors";
 import { gridRefusalOf, gridRefusalText } from "./refusals";
 import { t } from "../../i18n/strings";
+import type { EditorChangeOrigin } from "../core/text-operation";
 import { type GridSelection } from "./model";
 import { cellA1, expandToMerges, parseCellA1, parseRangeA1, rangeA1, type GridRange } from "./merges";
 import { enterValues, flashAreas, FLASH_MAX_AREAS } from "./grid-motion";
@@ -165,6 +166,7 @@ export const commandsMethods = {
     const given = this._bytesEpoch;
     const givenEdits = this._editEpoch;
     const ticket = ++this._bytesTickets;
+    const writes = this._writes(id);
     let settled = false;
     const finish = (run: GridRun): void => {
       if (settled) return;
@@ -203,8 +205,15 @@ export const commandsMethods = {
         this._give(id, params, true, undefined, retries - 1, answered, moves);
         return;
       }
+      // Dato alla sessione di prima e arrivato dopo la riapertura: non c'è.
+      if (!history && !reached && writes && !this._destroyed && given !== this._bytesEpoch) {
+        this._refusedWrite(t("grid.workbook.reopened"));
+        if (!done) this._refuse(t("grid.workbook.command_failed", { error: t("grid.workbook.reopened") }));
+        // La riapertura che segue azzera l'avviso: lo ridice lei.
+        if (!done && this._bytesOpening) this._saidOpening = this._bytesMessage;
+      }
       answered?.(!this._destroyed && this._bytes !== null && this._bytes.session.revision !== revision);
-    });
+    }, writes);
   },
 
   /// Aspetta la scrittura del giornale in volo, se c'è (`writing`). Vero se
@@ -338,12 +347,15 @@ export const commandsMethods = {
       this._confirm(applySourceEdit(this._confirmedJournal, outcome.commit.edit));
     } catch (error) {
       if (!current()) return false;
+      // Le celle confermate prima di lui aspettavano la sua risposta.
+      this._publishConfirmed(ticket, "input");
       // Niente da annullare o da ripetere non è un errore da dire.
       if (history && isErrorKind(error, "bad_args")) return true;
       // Un rifiuto col codice del provider si dice nella lingua di chi
       // guarda, non con la prosa inglese del motore.
       const refusal = gridRefusalOf(error);
       const reason = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
+      if (this._writes(command.id)) this._refusedWrite(reason);
       if (done) {
         done(refusal ? { ok: false, error: reason, refusal } : { ok: false, error: reason });
         return true;
@@ -361,8 +373,7 @@ export const commandsMethods = {
     // Il colore di una linguetta cambia senza cambiare i fogli: il piede lo
     // rilegge (rinomine, inserimenti e spostamenti li rilegge da sé).
     if (TAB_COLORS.has(command.id)) this._sheetTabs?.footer.refreshTabColors();
-    const last = ticket === this._bytesTickets;
-    if (last) this._publishJournal(this._confirmedJournal, command.id === UNDO ? "undo" : command.id === REDO ? "redo" : "input");
+    const last = this._publishConfirmed(ticket, command.id === UNDO ? "undo" : command.id === REDO ? "redo" : "input");
     // La selezione che il comando lascia vale se la persona non si è spostata
     // da quando l'ha dato: se no resta dov'è andata, o dove la porterà il
     // salto che aspetta il motore. Una selezione su un altro foglio vale
@@ -531,6 +542,12 @@ export const commandsMethods = {
     return this._confirmedCommands || this._pendingCommandMode > 0;
   },
 
+  /// Se il comando `id` può cambiare la cartella: chi non si sa, sì.
+  _writes(this: GridEngine, id: string): boolean {
+    const effect = this._effectOf(id);
+    return effect !== "legge" && effect !== "mostra";
+  },
+
   /// Se il catalogo serve il comando `id`.
   _serves(this: GridEngine, id: string): boolean {
     return this._commands.some((command) => command.id === id);
@@ -548,11 +565,27 @@ export const commandsMethods = {
   /// Le richieste che cambiano lo stato del provider, una dopo l'altra:
   /// ognuna parte da ciò che ha lasciato la precedente, ed è ciò che rende
   /// [`_confirmedJournal`] la base giusta del diff successivo.
-  _enqueueProtocol(this: GridEngine, step: () => Promise<void>): void {
+  ///
+  /// `writes` se il passo porta ciò che la persona ha scritto e la sessione non
+  /// ha ancora: finché non è finito è in viaggio (`inFlight`).
+  _enqueueProtocol(this: GridEngine, step: () => Promise<void>, writes = false): void {
+    if (writes) this._writesQueued += 1;
     this._providerCommitTail = this._providerCommitTail
       .catch(() => {})
       .then(step)
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (writes) this._writesQueued -= 1;
+      });
+  },
+
+  /// Il giornale confermato va alla sessione, se `ticket` è l'ultimo dato: con
+  /// altre scritture in coda lo pubblica la loro risposta.
+  _publishConfirmed(this: GridEngine, ticket: number, origin: EditorChangeOrigin): boolean {
+    if (ticket !== this._bytesTickets) return false;
+    this._unpublished = [];
+    this._publishJournal(this._confirmedJournal, origin);
+    return true;
   },
 };
 export type CommandsMethods = typeof commandsMethods;

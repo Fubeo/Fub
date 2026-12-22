@@ -519,6 +519,7 @@ export function attachSurface(r: Pane, doc: string): void {
     pendingText: buffer?.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
     commitPending: buffer?.commitPending ? () => buffer.commitPending?.() : undefined,
     watchPending: buffer?.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
+    inFlight: buffer?.inFlight,
   });
   surface.setReadOnly?.(heldReadOnly(doc));
 }

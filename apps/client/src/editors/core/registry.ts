@@ -3,7 +3,7 @@ import type { Look } from "../../theme/content-look";
 import type { SourceKind } from "../../host/enums.generated";
 import type { PaneMode, SelectionSet, Span, SyntaxForm } from "../../host/contract";
 import type { DocumentUpdate, EditorChange } from "./text-operation";
-import type { CommitOutcome } from "../../state/document-session-contract";
+import type { CommitOutcome, WritesInFlight } from "../../state/document-session-contract";
 import type { SurfaceEditorActions } from "./editor-actions";
 import type { SurfaceMenu, SurfaceMenuEntry, SurfaceMiniBar } from "./editor-menu";
 
@@ -219,6 +219,8 @@ export interface SurfaceBuffer {
    * when it writes a draft. The returned disposer stops the calls.
    */
   watchPending?(listener: (pending: boolean) => void): () => void;
+  /** Confirmed writes the host has not accepted yet (see `WritesInFlight`). */
+  readonly inFlight?: WritesInFlight;
 }
 
 /**

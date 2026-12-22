@@ -860,6 +860,7 @@ export const IT_TELEFONO = {
   "l'ultimo testo scritto non è entrato nel documento, controllalo e riprova",
 // Un rifiuto che si ripete dice come uscirne.
 "document.held_exit": "{reason}. Per lasciare il testo di prima premi Esc nel campo",
+"document.held_leave": "{reason}. Chiudendo di nuovo si esce lo stesso, e quella modifica si perde",
 "document.held_again": "il testo è stato scritto, ma il campo ne tiene ancora",
 // Chi teneva il testo l'ha già lasciato andare: non c'è niente da controllare.
 "document.held_lost": "l'ultima modifica è stata rifiutata e non è rimasta aperta: se ti serve, rifalla",

@@ -15,6 +15,7 @@ import type { Tone } from "../ui/notify";
 import { captureOpenSpots, flushSpots } from "./resume";
 import { flushReadProgress } from "../ui/read-progress";
 import { documentSessions, flushBeforeClose } from "./document-session";
+import { Closing } from "./document-session-held";
 import { drainDocumentWindows } from "./document-windows";
 import { heldNotice, holdDocumentSurfaces, releaseDocumentSurfaces } from "./hold-surfaces";
 import { fieldsHold } from "./open-fields";
@@ -43,9 +44,10 @@ function askBeforeUnload(event: BeforeUnloadEvent): void {
 /// scioglie quando arriva — anche se viene chiamato prima che sia arrivata.
 export function mountCloseGuard(ports: CloseGuardPorts): Teardown {
   const closeListener = onClose(async () => {
+    const closing = new Closing();
     try {
       // Prima si registra ciò che gli editor tengono ancora, poi si fermano.
-      const refused = await holdDocumentSurfaces();
+      const refused = await holdDocumentSurfaces(closing);
       if (refused.length > 0) {
         ports.notify(heldNotice(refused), "guasto");
         return false;
@@ -56,7 +58,7 @@ export function mountCloseGuard(ports: CloseGuardPorts): Teardown {
       }
       // Un buffer che non è finito né sul disco né in una bozza vive soltanto
       // in questa webview: la chiusura si rifiuta, e il testo resta aperto.
-      const unprotected = await flushBeforeClose();
+      const unprotected = await flushBeforeClose(closing);
       if (unprotected.length > 0) {
         releaseDocumentSurfaces();
         ports.notify(t("document.close_unprotected", { docs: unprotected.join(", ") }), "guasto");

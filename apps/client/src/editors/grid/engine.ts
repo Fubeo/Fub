@@ -254,6 +254,15 @@ export class GridEngine {
   /// Il biglietto dell'ultima scrittura prima della riapertura: quelle
   /// scritte mentre si riapre hanno il loro, e pubblicano dopo.
   _carriedTicket = 0;
+  /// Quanti passi in coda portano ciò che la sessione non ha ancora
+  /// (`_enqueueProtocol`): la riapertura che li riporta è uno di loro.
+  _writesQueued = 0;
+  /// Una riapertura fallita ha lasciato fuori ciò che era in viaggio.
+  _lost = false;
+  /// L'avviso dato durante una riapertura, che lei ridice alla fine.
+  _saidOpening: string | null = null;
+  /// Le scritture non entrate finora, e la ragione dell'ultima.
+  _refused: { readonly count: number; readonly reason: string } = { count: 0, reason: "" };
   _bytesConflicts = 0;
   /// L'ultima frase di un gesto rifiutato o di un guasto, sotto gli avvisi.
   _bytesMessage: string | null = null;
@@ -822,6 +831,35 @@ export class GridEngine {
       return written;
     }
     return this._bytesTickets !== ticket ? this._providerCommitTail : undefined;
+  }
+
+  /// Vero se una scrittura confermata non è ancora alla sessione: passa dal
+  /// provider, o una riapertura fallita l'ha lasciata fuori. Un valore che è già
+  /// nel giornale no.
+  inFlight(): boolean {
+    return !this._destroyed && (this._writesQueued > 0 || this._lost);
+  }
+
+  /// Quando niente è più in viaggio, nemmeno ciò che una riapertura riporta:
+  /// chi conta in `_writesQueued` sta sempre nella coda. Rifiuta dopo
+  /// `HELD_WAIT`.
+  writesLanded(): Promise<void> {
+    return this._inTime((async () => {
+      do await this._writesSettled(); while (this._writesQueued > 0 && !this._destroyed);
+    })());
+  }
+
+  /// Cambia a ogni scrittura, e a ogni tasto tenuto dietro un salto.
+  writesMark(): string {
+    const leap = this._leaping;
+    return `${this._bytesTickets}/${leap ? `${leap.tickets}.${leap.next.length}` : ""}`;
+  }
+
+  /// Quante scritture non sono entrate finora, e perché l'ultima: chi conferma
+  /// confronta prima e dopo (`commitPending`), perché a un rifiuto il giornale
+  /// torna quello di prima e da solo non lo dice.
+  refusal(): { readonly count: number; readonly reason: string } {
+    return this._refused;
   }
 
   /// Avvisa a ogni cambio del testo della cella aperta, con `true` finché

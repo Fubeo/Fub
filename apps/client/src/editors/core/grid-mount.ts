@@ -18,6 +18,7 @@ import { currentTheme } from "../../theme/theme";
 import type { PdfEngineLoader } from "../media/pdf-engine";
 import { GRID_FAMILY, GRID_PROFILE } from "./component-surfaces";
 import type { GridDialog } from "../../host/contract";
+import type { CommitOutcome } from "../../state/document-session-contract";
 import { adaptedPaper } from "../../theme/content-look";
 import type { EditorSurface, SurfaceExport, SurfaceMode, SurfaceMountContext } from "./registry";
 import { requireMode } from "./surface-modes";
@@ -70,6 +71,9 @@ const GRID_EXPORTS: readonly SurfaceExport[] = [
 /// Quanto pesa un foglio tenuto da parte nel riquadro (`EditorSurface.parking`):
 /// una nota pesa uno, e un foglio tiene in più la cartella aperta nell'host.
 const GRID_PARKING_WEIGHT = 2;
+
+/// Quanto di un testo rifiutato riporta l'avviso di chi chiude, in caratteri.
+const REFUSED_TEXT_SHOWN = 200;
 
 /// Le parole della banda per il modo della cella di una cartella.
 const GRID_MODE_KEYS = { ready: "grid.mode.ready", insert: "grid.mode.insert", edit: "grid.mode.edit", point: "grid.mode.point" } as const satisfies Record<string, Key>;
@@ -282,6 +286,39 @@ export function mountGrid(
     tray?.refresh();
     if (stranded) engine.focus();
   };
+  // Ciò che la registrazione del foglio ha dato, per chi salva o chiude. Il
+  // foglio mostra una cella prima che l'host la accetti, e se l'host la rifiuta
+  // rimette il giornale di prima: dal documento non si distingue da una
+  // scrittura riuscita, quindi il rifiuto lo dice lui, con la ragione.
+  // Altrimenti il documento ha già tutto, anche se ciò che si aspettava erano
+  // solo frecce. `before` è com'era all'inizio.
+  const commitOutcome = (before: ReturnType<typeof engine.refusal>, typed: string | null): CommitOutcome => {
+    // Ancora aperto (una formula che non si legge): non si è perso.
+    if (engine.editingDraft() !== null || engine.holding()) return undefined;
+    const { count, reason: why } = engine.refusal();
+    if (count === before.count) return "nothing";
+    const reason = why.replace(/[.\s]+$/u, "");
+    throw new Error(typed === null ? t("grid.close.refused", { reason }) : t("grid.close.refused_text", { text: typed, reason }));
+  };
+  const landed = async (): Promise<void> => {
+    const before = engine.refusal();
+    await engine.writesLanded();
+    // Fuori da una riapertura fallita, anche di prima: resta in viaggio.
+    if (engine.refusal().count === before.count && !engine.inFlight()) return;
+    throw new Error(t("grid.close.refused", { reason: engine.refusal().reason.replace(/[.\s]+$/u, "") }));
+  };
+  const commitPending = (): CommitOutcome | Promise<CommitOutcome> => {
+    const before = engine.refusal();
+    // Il testo della cella aperta, che un rifiuto porta via: l'avviso lo ridice.
+    const draft = engine.editingDraft();
+    const typed = draft && draft.length > REFUSED_TEXT_SHOWN ? `${draft.slice(0, REFUSED_TEXT_SHOWN)}…` : draft || null;
+    const written = engine.commitPending();
+    if (!written) return commitOutcome(before, typed);
+    const outcome = written.then(() => commitOutcome(before, typed));
+    // Chi non la aspetta non lascia un rifiuto di nessuno.
+    outcome.catch(() => {});
+    return outcome;
+  };
   return {
     family: GRID_FAMILY,
     profile,
@@ -324,8 +361,9 @@ export function mountGrid(
       // La cella aperta e non confermata: entra nella bozza di recupero, e
       // si conferma prima che la sessione si chiuda o legga il disco.
       pendingText: () => engine.pendingText(),
-      commitPending: () => engine.commitPending(),
+      commitPending,
       watchPending: (listener) => engine.watchPending(listener),
+      inFlight: { any: () => engine.inFlight(), landed, mark: () => engine.writesMark() },
     },
     focus: () => engine.focus(),
     selectedText: () => engine.selectedText(),

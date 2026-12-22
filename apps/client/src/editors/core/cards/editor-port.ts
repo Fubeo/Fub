@@ -589,6 +589,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
           pendingText: buffer.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
           commitPending: buffer.commitPending ? () => buffer.commitPending?.() : undefined,
           watchPending: buffer.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
+          inFlight: buffer.inFlight,
         });
       }
       const attached = detach;

@@ -39,7 +39,7 @@ const CANCELS: Readonly<Record<string, (engine: Engine) => unknown>> = {
 /// Non toccano la cella attiva, o dicono soltanto ciò che si vede adesso.
 const INDIFFERENT = [
   // Chi salva: aspettano o tengono il testo premuto, non lo scrivono altrove.
-  "commitPending", "holding", "watchPending", "pendingText", "getDoc", "syncDoc",
+  "commitPending", "refusal", "inFlight", "writesLanded", "writesMark", "holding", "watchPending", "pendingText", "getDoc", "syncDoc",
   // Ciò che si vede adesso: chi agisce poi passa da un metodo qui sopra.
   "selection", "selectionRefs", "selectedText", "selectedObject", "cutRange", "rangeCount", "activeStyle", "activeComment",
   "activeCellBox", "activeSheetId", "editMode", "editingDraft", "sheetView", "lineSize", "viewportSize", "renderedCellCount",

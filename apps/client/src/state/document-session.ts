@@ -22,9 +22,9 @@ import { state as shellState } from "./store";
 import { renameNote, renamedLinks, vaultArg } from "./vault";
 import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
 import { rebaseGridJournalText } from "./grid-journal";
-import { textRevision } from "./text-revision";
+import { type InFlightWrite, inFlightWrite } from "./text-revision";
 import { newOpenKey } from "./open-key";
-import { HeldText, type HeldRefusal } from "./document-session-held";
+import { type Closing, HeldText, inTime, LEAVE_WAIT_MS, type HeldRefusal } from "./document-session-held";
 
 const SAVE_MS = 400;
 /// Quanto vale l'annuncio di una scrittura di un comando (`expectWrite`): il
@@ -85,7 +85,6 @@ function removedDraftKey(id: string, vault: string | null): string {
 
 type SessionListener = (event: DocumentSessionEvent) => void | Promise<void>;
 
-
 type SessionHooks = {
   emit(event: DocumentSessionEvent): void | Promise<void>;
   /// Il testo della sessione è il giornale delle celle di una cartella
@@ -122,18 +121,6 @@ interface DraftOutcome {
 
 const OWNER_TOKEN = Symbol("DocumentSession owner");
 type OwnerToken = typeof OWNER_TOKEN;
-
-/// La scrittura del file in volo, vista dalle bozze: la revisione che
-/// produrrà se va a segno, calcolata alla prima richiesta e poi ricordata.
-/// Sincrona: la bozza parte nel turno in cui la sua coda la chiede.
-interface InFlightWrite {
-  revision(): string;
-}
-
-function inFlightWrite(text: string): InFlightWrite {
-  let revision: string | undefined;
-  return { revision: () => (revision ??= textRevision(text)) };
-}
 
 function copyBase(base: WriteBase): WriteBase {
   return base.kind === "dictated"
@@ -346,29 +333,26 @@ export class DocumentSession implements DraftBuffer {
     this.scheduleDraft();
   }
 
-  /// Se una superficie tiene testo che la sessione non ha ancora.
-  hasPending(): boolean {
-    return this.#isOpen() && this.#held.any;
+  writesInFlight(closing?: Closing): boolean {
+    return this.#isOpen() && this.#held.inFlight && !closing?.leaves(this.#held);
   }
 
-  /**
-   * Registra il testo che le superfici tengono ancora per sé, prima di ogni
-   * passo che legge o sostituisce il buffer: dopo, la sessione ha tutto ciò che
-   * è stato scritto (un cambio esterno trova il buffer sporco e diventa un
-   * conflitto). Una superficie che fallisce non ferma le altre.
-   */
+  /// Se una superficie tiene testo che la sessione non ha ancora.
+  hasPending(closing?: Closing): boolean {
+    return this.#isOpen() && this.#held.any && !closing?.leaves(this.#held);
+  }
+
+  /// Registra il testo che le superfici tengono ancora per sé, prima di ogni
+  /// passo che legge o sostituisce il buffer: un cambio esterno trova il buffer
+  /// sporco e diventa un conflitto. Una superficie che fallisce non ferma le altre.
   settlePending(): void {
     void this.#commitHeld();
   }
 
-  /**
-   * `settlePending`, con la promessa delle registrazioni che passano da un
-   * passo asincrono (la cella di un foglio, confermata dal suo provider), o
-   * `null` se non ce ne sono. I passi che possono aspettare — salvare, leggere
-   * il disco, chiudere — la aspettano: un testo confermato dopo la chiusura
-   * non avrebbe più una sessione in cui entrare. Con `null` non si aspetta
-   * niente, e il passo resta sincrono come prima.
-   */
+  /// `settlePending`, con la promessa delle registrazioni che passano da un
+  /// passo asincrono (la cella di un foglio), o `null` se non ce ne sono. Chi può
+  /// aspettare (salvare, leggere il disco, chiudere) la aspetta: un testo
+  /// confermato dopo la chiusura non avrebbe più una sessione in cui entrare.
   settled(): Promise<void> | null {
     return this.#commitHeld();
   }
@@ -379,18 +363,22 @@ export class DocumentSession implements DraftBuffer {
 
   /// Registra il testo tenuto e dice se è riuscito: la ragione, o `null`.
   /// Al contrario di `settled`, chi chiude sa se qualcosa è rimasto fuori.
-  async recordHeld(ms?: number): Promise<string | null> {
+  /// Il testo che la chiusura lascia va prima in bozza, se una superficie sa dirlo.
+  async recordHeld(ms?: number, closing?: Closing): Promise<string | null> {
     if (!this.#isOpen()) return null;
-    return this.#held.record({ text: () => this.#state.text, accepted: () => this.#acceptedChanges }, ms);
+    const reason = await this.#held.record({ text: () => this.#state.text, accepted: () => this.#acceptedChanges }, ms, closing);
+    if (closing?.leaves(this.#held) && this.#held.holders().length === 1) {
+      await inTime(this.#writeDraft(this.#id), LEAVE_WAIT_MS).catch(() => {});
+      if (this.#bufferProtected()) closing.drafted.add(this.#held);
+    }
+    return reason;
   }
 
-  /**
-   * Se la pagina sparisse adesso, si perderebbe testo? Quando sì, la bozza
-   * parte subito, senza aspettare la cadenza e senza chiudere ciò che si sta
-   * scrivendo: chi chiama non può aspettarla (`beforeunload`).
-   */
+  /// Se la pagina sparisse adesso, si perderebbe testo? Quando sì, la bozza
+  /// parte subito, senza aspettare la cadenza e senza chiudere ciò che si sta
+  /// scrivendo: chi chiama non può aspettarla (`beforeunload`).
   protectNow(): boolean {
-    if (this.#bufferProtected()) return false;
+    if (this.#bufferProtected()) return this.writesInFlight();
     this.#clearDraftTimer();
     void this.#writeDraft(this.#id);
     return true;
@@ -688,8 +676,10 @@ export class DocumentSession implements DraftBuffer {
     }, DRAFT_MS);
   }
 
-  async flush(): Promise<boolean> {
-    const held = this.settled();
+  async flush(closing?: Closing): Promise<boolean> {
+    const left = closing?.leaves(this.#held) ?? false;
+    if (left && closing!.drafted.has(this.#held) && this.#drafted(true)) return false;
+    const held = this.#isOpen() && !left ? this.#held.commitAndLand() : null;
     if (held) await held;
     if (!this.#isOpen() || !this.#state.dirty) return false;
     this.#clearSaveTimer();
@@ -702,12 +692,13 @@ export class DocumentSession implements DraftBuffer {
    * Scrive la bozza del buffer di adesso e dice se il buffer è al sicuro: la
    * chiusura della finestra decide su questo esito, non sulla notifica.
    */
-  async flushDraft(): Promise<boolean> {
-    const held = this.settled();
+  async flushDraft(closing?: Closing): Promise<boolean> {
+    const left = closing?.leaves(this.#held) ?? false;
+    const held = left ? null : this.settled();
     if (held) await held;
     this.#clearDraftTimer();
     await this.#writeDraft(this.#id);
-    return this.#bufferProtected();
+    return this.#bufferProtected() || (left && this.#drafted(false));
   }
 
   /**
@@ -717,8 +708,13 @@ export class DocumentSession implements DraftBuffer {
    */
   #bufferProtected(): boolean {
     if (!this.#isOpen() || (!this.#state.dirty && !this.#held.any)) return true;
+    return this.#drafted(true);
+  }
+
+  /// La bozza del buffer di adesso è scritta; `whole`, con tutto il testo tenuto.
+  #drafted(whole: boolean): boolean {
     const outcome = this.#draftOutcome;
-    return outcome?.generation === this.#draftGeneration && outcome.succeeded && outcome.whole;
+    return outcome?.generation === this.#draftGeneration && outcome.succeeded && (outcome.whole || !whole);
   }
 
   cancelDraftTimer(): void {
@@ -1642,8 +1638,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
 
   /** I documenti ancora sporchi dopo il salvataggio, con l'id che hanno adesso. */
-  async flushPendingSave(): Promise<string[]> {
-    return (await this.#flushOwners()).map((session) => session.id).concat(await this.#packages?.flushAll() ?? []);
+  async flushPendingSave(closing?: Closing): Promise<string[]> {
+    return (await this.#flushOwners(closing)).map((session) => session.id).concat(await this.#packages?.flushAll() ?? []);
   }
 
   /**
@@ -1652,13 +1648,13 @@ export class DocumentSessionCollection implements DraftBufferStore {
    * sessione sotto un altro id, e il suo testo resta da proteggere. Esce
    * soltanto la sessione che nessuno possiede più.
    */
-  async #flushOwners(): Promise<DocumentSession[]> {
+  async #flushOwners(closing?: Closing): Promise<DocumentSession[]> {
     const sessions = [...new Set(this.#sessions.values())];
     const outcomes = await Promise.all(
       sessions.map(async (session) => {
         // `flush` registra prima il testo che le superfici tengono ancora.
-        if (!session.dirty && !session.hasPending()) return null;
-        const dirty = await session.flush();
+        if (!session.dirty && !session.hasPending() && !session.writesInFlight()) return null;
+        const dirty = await session.flush(closing);
         return dirty && this.#owns(session) ? session : null;
       }),
     );
@@ -1683,16 +1679,20 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
 
   /// Se una superficie di un documento tiene testo che la sessione non ha.
-  holdsText(): boolean {
-    return [...this.#sessions.values()].some((session) => session.hasPending());
+  holdsText(closing?: Closing): boolean {
+    return [...this.#sessions.values()].some((session) => session.hasPending(closing));
   }
 
-  /// Fa registrare il testo tenuto dalle superfici (di `id`, o di tutti i
-  /// documenti) e dice quali non ci sono riuscite. Da fare **prima** di
-  /// metterle in sola lettura. `ms` è quanto si aspetta.
-  async recordHeld(id?: string, ms?: number): Promise<HeldRefusal[]> {
+  writesInFlight(closing?: Closing): boolean {
+    return [...this.#sessions.values()].some((session) => session.writesInFlight(closing));
+  }
+
+  /// Fa registrare il testo tenuto (di `id`, o di tutti i documenti), al più in
+  /// `ms`, e dice chi non ci è riuscito. Da fare **prima** della sola lettura.
+  /// `closing` è il giro di chi chiude: può lasciare ciò che tace (`record`).
+  async recordHeld(id?: string, ms?: number, closing?: Closing): Promise<HeldRefusal[]> {
     const sessions = [...this.#sessions.values()].filter((session) => id === undefined || session.id === id);
-    const reasons = await Promise.all(sessions.map((session) => session.recordHeld(ms)));
+    const reasons = await Promise.all(sessions.map((session) => session.recordHeld(ms, closing)));
     return sessions.flatMap((session, i) => reasons[i] === null ? [] : [{ doc: session.id, reason: reasons[i]! }]);
   }
 
@@ -1709,12 +1709,12 @@ export class DocumentSessionCollection implements DraftBufferStore {
    * Una lista non vuota vieta la chiusura, perché la finestra distrutta
    * porterebbe via l'unica copia di quel testo.
    */
-  async flushBeforeClose(): Promise<string[]> {
+  async flushBeforeClose(closing?: Closing): Promise<string[]> {
     for (const session of this.#sessions.values()) session.cancelDraftTimer();
-    const pending = await this.#flushOwners();
+    const pending = await this.#flushOwners(closing);
     const unprotected: string[] = [];
     for (const session of pending) {
-      if (!await session.flushDraft()) unprotected.push(session.id);
+      if (!await session.flushDraft(closing)) unprotected.push(session.id);
     }
     return unprotected.concat(await this.#packages?.flushBeforeClose() ?? []);
   }
@@ -2247,13 +2247,12 @@ export class DocumentSessionCollection implements DraftBufferStore {
     }
     return pending.length === 0 ? undefined : Promise.all(pending).then(() => undefined);
   }
-
 }
 
 export const documentSessions = new DocumentSessionCollection();
 
-export function flushPendingSave(): Promise<string[]> {
-  return documentSessions.flushPendingSave();
+export function flushPendingSave(closing?: Closing): Promise<string[]> {
+  return documentSessions.flushPendingSave(closing);
 }
 
 /// Annuncia la scrittura di un comando su `id` (`expectWrite`): la ricarica
@@ -2262,8 +2261,8 @@ export function expectDocumentWrite(id: string): (graceMs?: number) => void {
   return documentSessions.expectWrite(id);
 }
 
-export function flushBeforeClose(): Promise<string[]> {
-  return documentSessions.flushBeforeClose();
+export function flushBeforeClose(closing?: Closing): Promise<string[]> {
+  return documentSessions.flushBeforeClose(closing);
 }
 
 export function renameKeepingBuffer(from: string, to: string): Promise<RenameResult> {

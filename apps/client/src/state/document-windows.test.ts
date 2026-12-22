@@ -24,6 +24,7 @@ const fixture = vi.hoisted(() => ({
     // Nessuna superficie qui tiene testo per sé: lo prova `close-guard.test.ts`.
     recordHeld: vi.fn(async () => []),
     holdsText: vi.fn(() => false),
+    writesInFlight: vi.fn(() => false),
     protectNow: vi.fn((): string[] => []),
   },
   attach: vi.fn(),

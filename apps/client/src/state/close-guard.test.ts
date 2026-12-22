@@ -37,7 +37,7 @@ vi.mock("./document-session", async (importOriginal) => {
     get documentSessions() {
       return now();
     },
-    flushBeforeClose: () => now().flushBeforeClose(),
+    flushBeforeClose: (closing?: Closing) => now().flushBeforeClose(closing),
   };
 });
 
@@ -45,7 +45,7 @@ import { t } from "../i18n/strings";
 import { mountCloseGuard } from "./close-guard";
 import { DocumentSessionCollection } from "./document-session";
 import type { DocumentSurface } from "./document-session-contract";
-import { HELD_WAIT_MS, heldReason } from "./document-session-held";
+import { type Closing, HELD_WAIT_MS, LEAVE_WAIT_MS, heldReason } from "./document-session-held";
 import { RECORD_WAIT_MS } from "./hold-surfaces";
 import { declareField } from "./open-fields";
 import { acceptText, fakeApi } from "./document-session-test-support";
@@ -162,8 +162,110 @@ describe("la chiusura della finestra", () => {
     expect(world.freeze).toEqual([]);
     expect(open.open()).toBe("a,1");
     expect(notices).toEqual([
-      t("document.close_failed", { reason: t("document.held", { doc: DOC, reason: t("document.held_no_answer") }) }),
+      t("document.close_failed", { reason: t("document.held", { doc: DOC, reason: t("document.held_leave", { reason: t("document.held_no_answer") }) }) }),
     ]);
+  });
+
+  describe("chiudere di nuovo dopo un'attesa scaduta", () => {
+    /// Un riquadro con una scrittura in viaggio, che risponde con `land`.
+    function flying(id: string) {
+      let mark = 0;
+      let end: (() => void) | null = null;
+      let landing: Promise<void> | null = null;
+      const send = (): void => {
+        mark += 1;
+        landing = new Promise((resolve) => { end = () => { landing = null; resolve(); }; });
+      };
+      send();
+      sessions.attachSurface(DOC, {
+        id, sync: () => {},
+        inFlight: { any: () => landing !== null, landed: () => landing ?? Promise.resolve(), mark: () => `${mark}` },
+      });
+      return { send, land: () => end?.() };
+    }
+    const wait = async (ms: number): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); };
+    /// Chiude, lascia passare `ms`, e dice com'è finita (`null` se aspetta).
+    async function close(ms: number): Promise<boolean | null> {
+      let end: boolean | null = null;
+      void world.close!().then((closed) => { end = closed; });
+      await wait(ms);
+      return end;
+    }
+
+    it("la superficie nel frattempo risponde: si registra e si salva nel file", async () => {
+      let healthy = false;
+      const open = cell(DOC, { commit: (write) => (healthy ? write() : new Promise(() => {})) });
+      open.type("a,1");
+      expect(await close(HELD_WAIT_MS + 1)).toBe(false);
+      healthy = true;
+      expect(await close(100)).toBe(true);
+      expect(written()).toEqual(["a,1"]);
+    });
+
+    it("tace ancora: dopo un'attesa breve il testo che sa dire va in bozza, e si esce", async () => {
+      const open = cell(DOC, { commit: () => new Promise(() => {}) });
+      open.type("a,1");
+      expect(await close(HELD_WAIT_MS + 1)).toBe(false);
+      vi.mocked(api.saveDraft).mockClear();
+      vi.mocked(api.discardDraft).mockClear();
+      open.type("a,1");
+      expect(await close(HELD_WAIT_MS + 1)).toBe(false);
+      expect(await close(LEAVE_WAIT_MS - 100)).toBeNull();
+      await wait(200);
+      expect(last(world.freeze)).toBe(true);
+      expect(last(vi.mocked(api.saveDraft).mock.calls)![1]).toBe("a,1");
+      expect(api.discardDraft).not.toHaveBeenCalled();
+      expect(notices).toHaveLength(2);
+    });
+
+    it("la bozza lasciata resta anche se il documento aveva altre modifiche", async () => {
+      acceptText(sessions, DOC, "a", "altra");
+      vi.mocked(api.writeDocument).mockRejectedValueOnce({ kind: "io", message: "disco" });
+      const open = cell(DOC, { commit: () => new Promise(() => {}) });
+      open.type("a,1");
+      await close(HELD_WAIT_MS + 1);
+      expect(await close(LEAVE_WAIT_MS + 100)).toBe(true);
+      expect(last(vi.mocked(api.saveDraft).mock.calls)![1]).toBe("a,1");
+      const dropped = vi.mocked(api.discardDraft).mock.invocationCallOrder;
+      const saved = vi.mocked(api.saveDraft).mock.invocationCallOrder;
+      expect(last(dropped) ?? 0).toBeLessThan(last(saved)!);
+    });
+
+    it("il rifiuto di un altro riquadro non lascia andare una scrittura ancora viva", async () => {
+      const slow = flying("uno");
+      const open = cell(DOC, { commit: () => { open.drop(); return Promise.reject(new Error("formula non valida")); } });
+      open.type("=SOMMA(");
+      expect(await close(100)).toBe(false);
+      expect(notices[0]).toContain("formula non valida");
+      expect(notices[0]).not.toContain(t("document.held_leave", { reason: "formula non valida" }));
+      expect(await close(LEAVE_WAIT_MS + 100)).toBeNull();
+      slow.land();
+      await wait(100);
+      expect(last(world.freeze)).toBe(true);
+    });
+
+    it("Fub resta aperto dopo averle lasciate: la ricarica chiede ancora", async () => {
+      flying("uno");
+      expect(await close(HELD_WAIT_MS + 1)).toBe(false);
+      world.drain = async () => false;
+      expect(await close(LEAVE_WAIT_MS + 100)).toBe(false);
+      expect(sessions.writesInFlight()).toBe(true);
+      expect(sessions.protectNow()).toEqual([DOC]);
+      expect(reload().defaultPrevented).toBe(true);
+    });
+
+    it("una scrittura partita durante l'attesa ha il suo tempo", async () => {
+      const slow = flying("uno");
+      expect(await close(5_000)).toBeNull();
+      slow.send();
+      await wait(HELD_WAIT_MS);
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).not.toContain(t("document.held_leave", { reason: t("document.held_no_answer") }));
+      expect(await close(LEAVE_WAIT_MS + 100)).toBeNull();
+      await wait(HELD_WAIT_MS);
+      expect(notices[1]).toContain(t("document.held_leave", { reason: t("document.held_no_answer") }));
+      expect(await close(LEAVE_WAIT_MS + 100)).toBe(true);
+    });
   });
 
   it("una registrazione che fallisce rifiuta la chiusura, e dice la ragione", async () => {

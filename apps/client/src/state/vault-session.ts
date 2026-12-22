@@ -18,6 +18,7 @@ import { plural, t } from "../i18n/strings";
 import { allCommands, conflictMessage, keybindingKey, loadKeyOverrides } from "../ui/commands";
 import type { NoticeAction, Tone } from "../ui/notify";
 import { openDocument, openingsSoFar, recoverDrafts, resetDocumentsForVault, synchronize } from "./document-controller";
+import { Closing } from "./document-session-held";
 import { documentSessions, flushPendingSave } from "./document-session";
 import { giveBackFocus, heldNotice, holdDocumentSurfaces, recordEverything, releaseDocumentSurfaces } from "./hold-surfaces";
 import { heldFields } from "./open-fields";
@@ -130,12 +131,16 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     }
   }
 
+  /// Il giro di chiusura in corso: chi apre il vault nuovo non riaspetta ciò che
+  /// lo svuotamento ha già lasciato. Ogni svuotamento ne comincia uno.
+  let closing = new Closing();
+
   async function leaveCurrent(alive: () => boolean = ports.alive): Promise<boolean> {
     if (!alive()) return false;
     if (!state.vaultRoot) return true;
     // Il testo in coda va scritto nel vault a cui appartiene, prima di
     // lasciarlo: dopo, lo stesso path indicherebbe un file dell'altro vault.
-    const refused = await recordEverything();
+    const refused = await recordEverything(closing = new Closing());
     if (refused.length > 0) {
       ports.notify(heldNotice(refused), "guasto");
       return false;
@@ -143,7 +148,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     let done = false;
     try {
       if (!await drainDocumentWindows()) return false;
-      const pending = await flushPendingSave();
+      const pending = await flushPendingSave(closing);
       if (!alive()) return false;
       if (pending.length > 0) {
         ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
@@ -190,8 +195,8 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // Ciò che nemmeno questo salva torna da `resetDocumentsForVault` e si dice.
     // Un campo aperto scriverebbe nel vault corrente, che adesso è l'altro: non
     // lo fa, e si dice.
-    const lost = [...(await documentSessions.recordHeld()).map(({ doc }) => doc), ...heldFields()];
-    await flushPendingSave();
+    const lost = [...(await documentSessions.recordHeld(undefined, undefined, closing)).map(({ doc }) => doc), ...heldFields()];
+    await flushPendingSave(closing);
     if (!alive()) return;
     const unsaved = [...new Set([...lost, ...await resetDocumentsForVault()])];
     // Le sessioni del vault lasciato non ci sono più: da qui i suoi fatti —
@@ -429,7 +434,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   /// finirebbe in una pagina che sta per sparire. Falso, con l'avviso e gli
   /// editor di nuovo scrivibili, se qualcosa non si salva.
   async function emptied(alive: () => boolean): Promise<boolean> {
-    const refused = await holdDocumentSurfaces();
+    const refused = await holdDocumentSurfaces(closing = new Closing());
     if (refused.length > 0) {
       ports.notify(heldNotice(refused), "guasto");
       return false;
@@ -437,7 +442,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     let done = false;
     try {
       if (!await drainDocumentWindows()) return false;
-      const pending = await flushPendingSave();
+      const pending = await flushPendingSave(closing);
       if (!alive()) return false;
       if (pending.length > 0) {
         ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");

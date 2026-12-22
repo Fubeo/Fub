@@ -7,7 +7,7 @@
 import { t } from "../i18n/strings";
 import { freezeDocumentSurfaces } from "./document-controller";
 import { documentSessions } from "./document-session";
-import { HELD_WAIT_MS, type HeldRefusal } from "./document-session-held";
+import { Closing, HELD_WAIT_MS, type HeldRefusal } from "./document-session-held";
 import { commitFields, fieldsHold } from "./open-fields";
 
 /// Quanto si aspetta in tutto che superfici e campi registrino. Con i 15 secondi
@@ -43,14 +43,17 @@ export function giveBackFocus(): void {
 ///
 /// L'ordine conta: chi sa rifiutare con la ragione scrive prima che il fuoco se
 /// ne vada, perché perdendolo alcuni chiudono il campo e ne buttano il testo.
-export async function recordEverything(): Promise<readonly HeldRefusal[]> {
+///
+/// `closing` è il giro di chi chiama: tiene ciò che si lascia indietro, e va
+/// dato anche al salvataggio che segue.
+export async function recordEverything(closing: Closing): Promise<readonly HeldRefusal[]> {
   const until = Date.now() + RECORD_WAIT_MS;
   const remaining = (): number => Math.max(0, Math.min(HELD_WAIT_MS, until - Date.now()));
   const written = new Set<string>();
   // Ogni chiusura parte dal fuoco di adesso, non da quello di una di prima.
   left = null;
   do {
-    const refused = await documentSessions.recordHeld(undefined, remaining());
+    const refused = await documentSessions.recordHeld(undefined, remaining(), closing);
     if (refused.length === 0) refused.push(...await commitFields(remaining(), written));
     if (refused.length > 0) {
       giveBackFocus();
@@ -61,7 +64,7 @@ export async function recordEverything(): Promise<readonly HeldRefusal[]> {
       return [{ doc: "Fub", reason: t("document.held_no_answer") }];
     }
     await leaveField();
-  } while (documentSessions.holdsText() || fieldsHold());
+  } while (documentSessions.holdsText(closing) || documentSessions.writesInFlight(closing) || fieldsHold());
   return [];
 }
 
@@ -71,8 +74,8 @@ export async function recordEverything(): Promise<readonly HeldRefusal[]> {
 /// Fra l'ultima registrazione e il fermo non passa nessun tasto: quando le
 /// registrazioni rispondono si ricontrolla, e il fermo sta nello stesso passo
 /// sincrono del controllo. Un tasto arriva solo fra un compito e l'altro.
-export async function holdDocumentSurfaces(): Promise<readonly HeldRefusal[]> {
-  const refused = await recordEverything();
+export async function holdDocumentSurfaces(closing: Closing): Promise<readonly HeldRefusal[]> {
+  const refused = await recordEverything(closing);
   if (refused.length > 0) return refused;
   try {
     freezeDocumentSurfaces(true);

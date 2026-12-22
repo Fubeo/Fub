@@ -15,8 +15,18 @@
 //! nello stesso istante, sono una richiesta sola: systemd con `SendSIGHUP=yes`
 //! manda SIGTERM e SIGHUP insieme.
 //!
-//! **Il rifiuto della pagina non è il suo silenzio.** Chi ferma un servizio
-//! manda il segnale anche al processo della pagina, e una pagina che non c'è
+//! **Il segnale arriva a tutti, e la pagina non deve sentirlo.** Un'app del
+//! desktop sta in uno scope di systemd, che allo spegnimento manda SIGTERM a
+//! ogni suo processo; Ctrl+C in un terminale va a tutto il gruppo. La pagina
+//! cadrebbe prima di poter salvare. WebKit rimette le azioni di serie nei suoi
+//! processi, ma non tocca la maschera, che un figlio eredita dal thread che lo
+//! avvia: il thread della finestra, da cui WebKit avvia i suoi, tiene bloccati
+//! i segnali di uscita ([`prepara`]). Pagina e rete escono da sé quando cade la
+//! connessione con l'host, anche se l'host è ucciso. A ricevere sono i thread
+//! del runtime, e da lì partono anche gli altri programmi: senza blocco, o non
+//! si fermerebbero più.
+//!
+//! **Il rifiuto della pagina non è il suo silenzio.** Una pagina che non c'è
 //! più non chiude niente: allora esce l'host, e resta la bozza. Lo stesso se la
 //! pagina è bloccata: passata [`ATTESA`], una domanda a cui risponde qualunque
 //! pagina viva dice se si è rifiutata (Fub resta) o se tace (Fub esce).
@@ -26,6 +36,7 @@
 //! ancora. Finché è aperta si rimanda alla pagina che si dice pronta
 //! ([`pagina_ascolta`]), e la sua attesa riparte da lì.
 
+use std::marker::PhantomData;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -34,6 +45,9 @@ use std::time::{Duration, Instant};
 use gtk::glib;
 use parking_lot::Mutex;
 use tauri::{AppHandle, Manager};
+
+/// I segnali con cui il sistema chiede di uscire.
+const DI_USCITA: [libc::c_int; 3] = [libc::SIGTERM, libc::SIGINT, libc::SIGHUP];
 
 /// Entro quanto lo stesso segnale ripetuto è insistenza e non una richiesta nuova.
 const INSISTE: Duration = Duration::from_secs(10);
@@ -214,8 +228,61 @@ fn ignorato(segnale: libc::c_int) -> bool {
     }
 }
 
+/// Blocca (`SIG_BLOCK`) o sblocca (`SIG_UNBLOCK`) i segnali di uscita nel thread
+/// che chiama. Chi nasce da lui, thread o processo, parte con la sua maschera.
+fn maschera(come: libc::c_int) {
+    // SAFETY: `insieme` è locale, e `sigemptyset` lo inizializza prima di ogni
+    // altro uso; la maschera di prima non si chiede (puntatore nullo).
+    let esito = unsafe {
+        let mut insieme: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut insieme);
+        for segnale in DI_USCITA {
+            libc::sigaddset(&mut insieme, segnale);
+        }
+        libc::pthread_sigmask(come, &insieme, std::ptr::null_mut())
+    };
+    if esito != 0 {
+        tracing::warn!(target: "fub.app", esito, "signal mask not changed");
+    }
+}
+
+/// Fa nascere i processi di WebKit sordi ai segnali di uscita. Va chiamata dal
+/// thread principale, prima che nasca una finestra: da qui in poi li tiene
+/// bloccati, perché WebKit avvia un processo anche per una finestra nuova o per
+/// una pagina caduta.
+///
+/// Il runtime nasce prima del blocco: i suoi thread ricevono i segnali, e i
+/// programmi che Fub avvia da lì non ereditano niente. Un programma avviato dal
+/// thread principale, o da un thread nato da lui, non si fermerebbe con SIGTERM.
+/// Finché [`ascolta`] non parte vale l'azione di serie, e Fub esce subito.
+pub fn prepara() {
+    // Chi ha avviato Fub può avergli passato un blocco: resterebbe sordo.
+    maschera(libc::SIG_UNBLOCK);
+    let _ = tauri::async_runtime::handle();
+    maschera(libc::SIG_BLOCK);
+}
+
+/// Finché vive, il thread che l'ha chiesta non tiene bloccati i segnali di
+/// uscita: ciò che avvia nasce come se [`prepara`] non ci fosse.
+#[must_use]
+pub struct Sbloccati(PhantomData<*const ()>);
+
+/// Sblocca i segnali di uscita per chi avvia dei thread dal thread principale.
+pub fn sbloccati() -> Sbloccati {
+    maschera(libc::SIG_UNBLOCK);
+    Sbloccati(PhantomData)
+}
+
+impl Drop for Sbloccati {
+    fn drop(&mut self) {
+        maschera(libc::SIG_BLOCK);
+    }
+}
+
 /// Rimette il comportamento di serie e rimanda il segnale a questo processo.
 fn di_serie(segnale: libc::c_int) {
+    // `raise` lo manda a questo thread, che lo tiene bloccato.
+    maschera(libc::SIG_UNBLOCK);
     // SAFETY: due chiamate di libc senza puntatori; la seconda termina il
     // processo con lo stato che chi ha mandato il segnale si aspetta.
     unsafe {
@@ -229,7 +296,7 @@ fn di_serie(segnale: libc::c_int) {
 pub fn ascolta(app: &AppHandle) {
     segui_la_pagina(app);
     let arrivi = Rc::new(Mutex::new(Arrivi::default()));
-    for segnale in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+    for segnale in DI_USCITA {
         if ignorato(segnale) {
             continue;
         }
@@ -330,7 +397,135 @@ fn domanda(app: &AppHandle, attesa: u64) {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::{Command, Stdio};
+
     use super::*;
+
+    /// I segnali di uscita bloccati secondo uno `status` di `/proc`.
+    fn bloccati(status: &str) -> Vec<libc::c_int> {
+        let maschera = status
+            .lines()
+            .find_map(|riga| riga.strip_prefix("SigBlk:"))
+            .and_then(|esadecimale| u64::from_str_radix(esadecimale.trim(), 16).ok())
+            .expect("la riga SigBlk");
+        DI_USCITA
+            .into_iter()
+            .filter(|segnale| (maschera >> (segnale - 1)) & 1 == 1)
+            .collect()
+    }
+
+    /// La maschera con cui nasce un programma avviato da questo thread: la legge
+    /// lui stesso.
+    fn di_un_figlio() -> Vec<libc::c_int> {
+        let letto = Command::new("cat")
+            .arg("/proc/self/status")
+            .output()
+            .expect("cat parte");
+        bloccati(&String::from_utf8(letto.stdout).expect("testo"))
+    }
+
+    fn di_questo_thread() -> Vec<libc::c_int> {
+        bloccati(&std::fs::read_to_string("/proc/thread-self/status").expect("/proc"))
+    }
+
+    /// Avvia un figlio da questo thread, gli manda SIGTERM, e dice se lo ferma.
+    fn sigterm_ferma_un_figlio() -> bool {
+        let mut figlio = Command::new("sleep")
+            .arg("60")
+            .stdin(Stdio::null())
+            .spawn()
+            .expect("sleep parte");
+        // SAFETY: `kill` senza puntatori, a un figlio vivo e non ancora raccolto.
+        unsafe { libc::kill(figlio.id() as libc::pid_t, libc::SIGTERM) };
+        let fine = Instant::now() + UN_SECONDO;
+        while Instant::now() < fine {
+            if let Some(stato) = figlio.try_wait().expect("il figlio") {
+                assert_eq!(stato.signal(), Some(libc::SIGTERM));
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        figlio.kill().expect("SIGKILL");
+        figlio.wait().expect("il figlio");
+        false
+    }
+
+    /// Un thread suo: la maschera non passa alle altre prove.
+    fn da_un_thread(prova: impl FnOnce() + Send + 'static) {
+        std::thread::spawn(prova).join().expect("la prova");
+    }
+
+    #[test]
+    fn chi_nasce_dal_thread_della_finestra_non_sente_i_segnali_di_uscita() {
+        da_un_thread(|| {
+            prepara();
+            assert_eq!(di_un_figlio(), DI_USCITA);
+            assert!(!sigterm_ferma_un_figlio());
+            {
+                let _sbloccati = sbloccati();
+                assert!(di_un_figlio().is_empty());
+                assert!(sigterm_ferma_un_figlio());
+            }
+            assert_eq!(di_un_figlio(), DI_USCITA);
+        });
+    }
+
+    #[test]
+    fn i_thread_del_runtime_ricevono_e_i_programmi_che_avviano_si_fermano() {
+        da_un_thread(|| {
+            prepara();
+            // Come un comando `async`: gira sul runtime, e da lì passa il
+            // lavoro lungo a un thread per i lavori bloccanti.
+            let (runtime, lavoro, figlio, fermato) = tauri::async_runtime::block_on(async {
+                tauri::async_runtime::spawn(async {
+                    let runtime = di_questo_thread();
+                    let (lavoro, figlio, fermato) = tauri::async_runtime::spawn_blocking(|| {
+                        (
+                            di_questo_thread(),
+                            di_un_figlio(),
+                            sigterm_ferma_un_figlio(),
+                        )
+                    })
+                    .await
+                    .expect("il lavoro");
+                    (runtime, lavoro, figlio, fermato)
+                })
+                .await
+                .expect("il comando")
+            });
+            assert!(runtime.is_empty());
+            assert!(lavoro.is_empty());
+            assert!(figlio.is_empty());
+            assert!(fermato);
+            // Il thread della finestra resta com'era.
+            assert_eq!(di_questo_thread(), DI_USCITA);
+        });
+    }
+
+    /// Dice al processo di prova di fare la parte di Fub che riceve l'insistenza.
+    const INSISTITO: &str = "FUB_PROVA_SEGNALE_INSISTITO";
+
+    #[test]
+    fn chi_insiste_ferma_fub_anche_col_segnale_bloccato() {
+        if std::env::var_os(INSISTITO).is_some() {
+            prepara();
+            di_serie(libc::SIGTERM);
+            // Ancora qui: il segnale non ha fermato nessuno.
+            std::process::exit(0);
+        }
+        let stato = Command::new(std::env::current_exe().expect("il binario"))
+            .args([
+                "--exact",
+                "segnali::tests::chi_insiste_ferma_fub_anche_col_segnale_bloccato",
+            ])
+            .env(INSISTITO, "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .expect("il processo di prova");
+        assert_eq!(stato.signal(), Some(libc::SIGTERM));
+    }
 
     const UN_SECONDO: Duration = Duration::from_secs(1);
 

@@ -404,6 +404,11 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init());
 
+    // Dopo l'host e prima di ogni finestra: i processi di WebKit nascono dal
+    // thread principale e ne ereditano la maschera dei segnali.
+    #[cfg(target_os = "linux")]
+    segnali::prepara();
+
     builder
         // Ogni webview, anche le finestre aperte dopo, prende il tetto dei
         // fotogrammi prima di disegnare. Una pagina che si ricarica perde le
@@ -434,6 +439,10 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            // Le finestre della configurazione sono già nate; i thread che
+            // partono qui dentro nascono senza il blocco.
+            #[cfg(target_os = "linux")]
+            let _sbloccati = segnali::sbloccati();
             let _ = bridge.0.set(app.handle().clone());
             #[cfg(target_os = "linux")]
             {

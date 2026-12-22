@@ -18,6 +18,8 @@ const world = vi.hoisted(() => ({
   closed: [] as string[],
   reloads: [] as (string | null)[],
   steps: [] as string[],
+  /// Il giro di chiusura che ricevono la registrazione e il salvataggio.
+  closings: [] as unknown[],
 }));
 
 vi.mock("../host/ipc", () => ({
@@ -55,16 +57,19 @@ vi.mock("./vault", () => ({}));
 vi.mock("./kernel", () => ({ enterVault: () => false, leaveVault: () => {} }));
 vi.mock("./document-windows", () => ({ drainDocumentWindows: () => Promise.resolve(world.drained) }));
 vi.mock("./document-session", () => ({
-  flushPendingSave: () => {
+  flushPendingSave: (closing: unknown) => {
+    world.closings.push(closing);
     world.steps.push("salva");
     return Promise.resolve(world.pending);
   },
   documentSessions: {
-    recordHeld: () => {
+    recordHeld: (_id: unknown, _ms: unknown, closing: unknown) => {
+      world.closings.push(closing);
       world.steps.push("registra");
       return Promise.resolve(world.refused);
     },
     holdsText: () => false,
+    writesInFlight: () => false,
   },
 }));
 vi.mock("./resume", () => ({
@@ -79,6 +84,7 @@ vi.mock("../i18n/strings", async (importOriginal) => ({
   t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
 }));
 
+import { Closing } from "./document-session-held";
 import { declareField } from "./open-fields";
 import { state } from "./store";
 import { createVaultSession, takeClosedVault } from "./vault-session";
@@ -124,6 +130,17 @@ describe("open", () => {
     await session(() => world.alive).open("/home/io/Altro");
     expect(world.steps).toEqual(["registra", "salva", "posti", "apre /home/io/Altro", "registra", "salva", "smonta"]);
     expect(notices).toEqual([]);
+  });
+
+  it("ciò che lo svuotamento ha lasciato non si riaspetta: il giro è uno solo, e il cambio dopo ne comincia un altro", async () => {
+    world.closings.length = 0;
+    await session(() => world.alive).open("/home/io/Altro");
+    expect(world.closings).toHaveLength(4);
+    expect(world.closings[0]).toBeInstanceOf(Closing);
+    expect(new Set(world.closings).size).toBe(1);
+    world.alive = true;
+    await session(() => world.alive).open("/home/io/Terzo");
+    expect(new Set(world.closings).size).toBe(2);
   });
 
   it("un testo che non si registra ferma il cambio di vault", async () => {

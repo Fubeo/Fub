@@ -13,7 +13,7 @@ Ogni strada che porta via la pagina ha il suo modo di non perderlo:
 | Strada | Chi la guida | Che cosa succede al testo |
 | --- | --- | --- |
 | Chiudere la finestra principale, uscire dal menu o dal sistema | `state/close-guard.ts`; l'host rifiuta ogni chiusura che non passa da `finish_main_close` | registrato, salvato o in bozza; altrimenti la chiusura si rifiuta con l'avviso |
-| SIGTERM, SIGINT, SIGHUP su Linux | `crates/fub-app/src/segnali.rs` | come sopra. Se il sistema ferma anche il processo della pagina, o se la pagina non risponde, l'host esce da sé e resta la bozza |
+| SIGTERM, SIGINT, SIGHUP su Linux | `crates/fub-app/src/segnali.rs` | come sopra, anche se il segnale va a tutti i processi di Fub (lo spegnimento, Ctrl+C in un terminale). Se la pagina è già caduta o non risponde, l'host esce da sé e resta la bozza |
 | Chiudere o riaprire il vault | `state/vault-session.ts` | come sopra, ma serve il file scritto: una bozza non basta |
 | Cambiare vault | `state/vault-session.ts` | registrato e salvato prima; ciò che si scrive durante l'apertura si salva nel vault lasciato, e se non riesce si dice |
 | Chiudere una finestra di documento | `state/document-windows.ts` | ogni battuta è già alla finestra principale; la chiusura aspetta l'ultima conferma |
@@ -21,6 +21,16 @@ Ogni strada che porta via la pagina ha il suo modo di non perderlo:
 | Processo ucciso o webview caduta | nessuno | resta la bozza: l'ultimo secondo può mancare, e manca ciò che una bozza non prende (il testo aperto su un disegno SVG, una formula, un campo aperto) |
 
 ## I segnali
+
+Allo spegnimento systemd manda SIGTERM a ogni processo dell'app, e la pagina deve
+restare viva finché non ha salvato. I processi di WebKit nascono dal thread
+principale e ne ereditano la maschera: `segnali::prepara` vi blocca SIGTERM,
+SIGINT e SIGHUP prima della prima finestra. Ignorarli non basta, perché WebKit
+rimette le azioni di serie. Pagina e rete escono da sé quando cade la
+connessione con l'host, anche se l'host è ucciso. A ricevere sono i thread del
+runtime, nati prima del blocco, e i programmi esterni partono da lì (un comando
+`async`): avviati dal thread principale, o da un thread nato da lui, non si
+fermerebbero più. Prima che la finestra ci sia un segnale fa uscire subito.
 
 Lo stesso segnale ripetuto dopo mezzo secondo ed entro dieci termina subito;
 segnali diversi, o lo stesso nello stesso istante, sono una richiesta sola
@@ -49,9 +59,45 @@ senza che la sessione l'abbia avuto rifiuta la chiusura: gli editor non si
 fermano e l'avviso dice di quale documento e perché. Anche il prestito a
 un'altra app registra prima di fermare. `commitPending` rifiuta con la ragione
 se il testo non entra, e dà `"nothing"` se non c'era niente da scrivere (un
-testo battuto e poi tolto): quello non ferma nessuno. Una ragione detta con una
-chiave del catalogo si traduce, e una che il catalogo non ha diventa la frase
-generale.
+testo battuto e poi tolto) o se la sessione ha già tutto: quello non ferma
+nessuno. Un foglio mostra una cella prima che l'host la accetti, e a un rifiuto
+rimette il giornale di prima: la sessione vede due modifiche accettate, quindi
+il rifiuto lo dice `commitPending` di `editors/core/grid-mount.ts`, da
+`refusal()` del motore: conta le sole scritture non entrate, non gli altri
+avvisi del foglio.
+
+Ciò che è confermato ma non ancora accettato dall'host è un'altra cosa: una
+**scrittura in viaggio** (`inFlight` della superficie). In un foglio sono la
+formula, la cella di un foglio con comandi e il comando che cambia la cartella,
+finché l'host non risponde, anche mentre una riapertura dopo un salvataggio li
+riscrive; un valore che è già nel giornale della sessione no. Non sono testo
+tenuto: `holdsText()`, la bozza e chi legge il disco non le guardano. Le
+guardano soltanto chi salva o chiude, che le aspetta e riceve la ragione di un
+rifiuto (anche di una riapertura fallita prima), e `beforeunload`, che chiede
+conferma.
+
+Ciò che si è premuto mentre un salto aspetta il motore ha il limite della sua
+coda (10 secondi senza un passo, `HELD_WAIT` in `editors/grid/engine-leap.ts`),
+sotto quello di chi chiude; vale anche per una scrittura in viaggio. Il testo
+resta in coda e si scrive quando il foglio risponde.
+
+Un host che tace non tiene aperta la finestra per sempre. La prima chiusura si
+rifiuta e dice che chiudendo di nuovo quella modifica si perde; la seconda rifà
+la strada di sempre (registra, aspetta, salva), con un'attesa breve (2 secondi,
+`LEAVE_WAIT_MS`): se intanto l'host ha ripreso si salva tutto. Si lascia
+soltanto ciò che tace ancora ed era già in sospeso, uguale, all'inizio della
+prima attesa; prima, il testo che `pendingText` sa dire va in bozza, e il file di
+quel documento resta com'è, perché un salvataggio toglierebbe la bozza. Se non
+sa dirlo si salva il resto. Il permesso nasce solo da un'attesa scaduta, o da una
+riapertura fallita già detta: il rifiuto di un altro riquadro non lo dà, e ciò
+che si è scritto durante l'attesa ha la sua. Vale per un giro solo: `Closing`
+(`state/document-session-held.ts`) passa da chi registra a chi salva, e chi non
+lo riceve (la bozza, `beforeunload`, il giro dopo) conta tutto, quindi se Fub
+resta aperto la ricarica chiede ancora. Un valore che allo scadere è già nel
+giornale non manca a nessuno: si salva e si esce.
+
+Una ragione detta con una chiave del catalogo si traduce, e una che il
+catalogo non ha diventa la frase generale.
 
 La Modifica di Excalidraw (il testo sulla tela e la Sorgente prima della sua
 pausa) e il disegno SVG (il testo battuto, un tracciato aperto dal secondo clic)

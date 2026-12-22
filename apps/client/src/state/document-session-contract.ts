@@ -28,11 +28,25 @@ export interface DocumentSurface {
   /// passo asincrono (la cella di un foglio, confermata dal suo provider) la
   /// superficie ne dà la promessa, e la sessione la aspetta prima di
   /// salvare, leggere il disco o chiudersi (`settled`). Rifiuta se il testo non
-  /// entra e resta suo; `"nothing"` se alla fine non c'era niente da scrivere.
+  /// entra; `"nothing"` se alla fine non c'era niente da scrivere, o se la
+  /// sessione ha già tutto.
   commitPending?(): CommitOutcome | Promise<CommitOutcome>;
   /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta.
   /// L'avviso non chiama il nucleo; il disposer lo ferma.
   watchPending?(listener: (pending: boolean) => void): () => void;
+  /// Le scritture già confermate che l'host non ha ancora accettato, e che la
+  /// sessione non ha. Non sono testo tenuto: la bozza e chi legge il disco non
+  /// le guardano, le aspetta soltanto chi salva o chiude.
+  readonly inFlight?: WritesInFlight;
+}
+
+export interface WritesInFlight {
+  any(): boolean;
+  /// Quando sono arrivate alla sessione; rifiuta con la ragione se non entrano.
+  landed(): Promise<void>;
+  /// Cambia a ogni scrittura o tasto nuovo: chi ha già aspettato queste senza
+  /// risposta riconosce che sono le stesse.
+  mark(): string;
 }
 
 /// Ciò che la sessione diffonde alle superfici: o l'operazione tipizzata
