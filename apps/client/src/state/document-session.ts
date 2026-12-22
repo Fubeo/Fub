@@ -17,8 +17,8 @@ import {
   type Outcome,
   type SaveState,
 } from "./saving";
-import { rejoinDrafts, type DraftBuffer, type DraftBufferStore } from "./drafts";
-import { state as shellState } from "./store";
+import { rejoinDrafts, type DraftBuffer, type DraftBufferStore, type Restored } from "./drafts";
+import { state as shellState, vaultVisit } from "./store";
 import { renameNote, renamedLinks, vaultArg } from "./vault";
 import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
 import { rebaseGridJournalText } from "./grid-journal";
@@ -1543,10 +1543,11 @@ export class DocumentSessionCollection implements DraftBufferStore {
     return (await this.#sessions.get(id)?.forceReload()) ?? { kind: "missing" };
   }
 
-  restore(id: string, text: string, base: WriteBase | null): void {
-    const session =
-      this.#sessions.get(id) ?? this.#create(id, text, base ?? { kind: "dictated" }, this.#currentVault());
+  restore(id: string, text: string, base: WriteBase | null): Restored | null {
+    if (vaultVisit() === null) return null;
+    const session = this.#sessions.get(id) ?? this.#create(id, text, base ?? { kind: "dictated" }, this.#currentVault());
     session.restoreDraft(text, base);
+    return { id: () => session.id, alive: () => this.#owns(session), protect: async () => await session.flushDraft() && this.#owns(session) };
   }
 
   /**
@@ -1658,8 +1659,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
 
   async flushDraft(id: string): Promise<void> {
     const session = this.#sessions.get(id);
-    if (!session?.dirty && !session?.hasPending()) return;
-    await session.flushDraft();
+    if (session?.dirty || session?.hasPending()) await session.flushDraft();
   }
 
   /// Se una superficie di un documento tiene testo che la sessione non ha.

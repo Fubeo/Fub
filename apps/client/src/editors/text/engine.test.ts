@@ -125,6 +125,44 @@ describe("applyUserEdit", () => {
     expect(ed.getDoc()).toBe("a\r\nb\r\n");
     ed.destroy();
   });
+  it("insertAtCursor lascia il cursore dopo il testo, e annulla riporta testo e scelta", () => {
+    for (const { doc, anchor, head, text, after, at } of [
+      { doc: "abcd", anchor: 2, head: 2, text: "XY", after: "abXYcd", at: 4 },
+      // Una scelta si sostituisce, da qualunque verso sia stata fatta.
+      { doc: "abcd", anchor: 1, head: 3, text: "XYZ", after: "aXYZd", at: 4 },
+      { doc: "abcd", anchor: 3, head: 1, text: "X", after: "aXd", at: 2 },
+      { doc: "a\r\nb\r\n", anchor: 3, head: 3, text: "uno\ndue", after: "a\r\nbuno\r\ndue\r\n", at: 10 },
+    ]) {
+      const { ed, view } = editor();
+      ed.setDoc(doc);
+      view().dispatch({ selection: { anchor, head } });
+      expect(ed.insertAtCursor(text)).toBe(true);
+      expect(ed.getDoc()).toBe(after);
+      expect(view().state.selection.main).toMatchObject({ anchor: at, head: at });
+      // Due inserimenti di fila stanno in ordine.
+      expect(ed.insertAtCursor("!")).toBe(true);
+      expect(view().state.selection.main.head).toBe(at + 1);
+      while (ed.undo()) { /* fino al testo di partenza */ }
+      expect(ed.getDoc()).toBe(doc);
+      expect(view().state.selection.main).toMatchObject({ anchor, head });
+      ed.destroy();
+    }
+  });
+  it("insertAtCursor con più cursori scrive al principale, e gli altri restano sul loro testo", () => {
+    const { ed, view } = editor();
+    ed.setDoc("uno due tre");
+    const before = EditorSelection.create([EditorSelection.range(0, 3), EditorSelection.range(4, 7), EditorSelection.cursor(11)], 1);
+    view().dispatch({ selection: before });
+    expect(ed.insertAtCursor("quattro")).toBe(true);
+    expect(ed.getDoc()).toBe("uno quattro tre");
+    const { ranges, mainIndex } = view().state.selection;
+    expect(ranges.map(({ from, to }) => [from, to])).toEqual([[0, 3], [11, 11], [15, 15]]);
+    expect(mainIndex).toBe(1);
+    expect(ed.undo()).toBe(true);
+    expect(ed.getDoc()).toBe("uno due tre");
+    expect(view().state.selection.eq(before)).toBe(true);
+    ed.destroy();
+  });
   // Protezione, non una correzione: `insertAtCursor` divide già il testo su
   // "\n" (`Text.of`), e i riferimenti trascinati passano di qui.
   it("insertAtCursor scrive più righe come righe vere anche in CRLF (i riferimenti)", () => {

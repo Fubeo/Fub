@@ -377,9 +377,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   toglie «cambiato su disco» e, a buffer pulito, la bozza ritrovata. Una nota
   rimossa chiude la sua linguetta in ogni riquadro: solo `Origin.actor = watcher`
   è «da fuori» e lascia l'avviso nel riquadro (con «Ricrea» se c'era testo non
-  salvato, che rimuove la bozza); cestino, spostamento o comando chiesti in Fub
-  mostrano solo l'avviso del gesto (con «Annulla» se offerto, o toast «Ricrea»
-  senza «da fuori»); una rinomina o spostamento aggiorna la linguetta senza avviso.
+  salvato: riuscito, toglie la bozza e l'avviso da ogni riquadro; se il file è
+  rinato chiede prima, vedi [`document-model.md`](document-model.md)); cestino,
+  spostamento o comando chiesti in Fub mostrano solo l'avviso del gesto (con
+  «Annulla» se offerto, o toast «Ricrea» senza «da fuori»); una rinomina o
+  spostamento aggiorna la linguetta senza avviso.
 - **Preferenze della cornice.** `applyChromePrefs` (`state/chrome-prefs.ts`, da
   `desktop-shell.ts`) imposta `data-tabs` (`chrome.tabs`) e `data-keys`
   (`chrome.keys`) su `:root`, `data-status-off` su `#app`, espone `paneMax()`

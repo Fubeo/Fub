@@ -8,7 +8,7 @@ import { componentsReady } from "./components";
 import { type EditorSurface, type SourceView, type SurfaceOverride, type SurfaceRequest } from "../editors/core/registry";
 import { Queue } from "../ui/race";
 import { type SyntaxForm } from "../host/contract";
-import { emit, state } from "./store";
+import { emit, leaveVaultVisit, state } from "./store";
 import { clearAllRemovedNotices } from "./sheet-notices";
 import { syntaxForms } from "../host/query";
 import { documentSessions, isDocumentDeletedDuringRead, type DocumentSurfaceSource } from "./document-session";
@@ -160,6 +160,9 @@ export function resetDocumentsForVault(): Promise<string[]> {
     writingModes.clear();
     documentModes.clear();
     treeSignature = "";
+    // Insieme alla chiusura: la radice resta quella di prima ancora per un
+    // tratto, e un testo che rientrasse adesso finirebbe nel vault nuovo.
+    leaveVaultVisit();
     return documentSessions.closeAll();
   });
 }

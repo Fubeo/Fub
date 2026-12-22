@@ -64,7 +64,8 @@ export function limitedMode(): { readonly reason?: string } | null {
 
 /// Una nota rimossa da fuori mentre un riquadro la mostrava. La linguetta si
 /// chiude, quindi l'avviso sta sul riquadro e non sulla nota: ci resta finché
-/// chi scrive non lo chiude. Se c'era testo non salvato, `recreate` lo riscrive.
+/// chi scrive non lo chiude. Se c'era testo non salvato, `recreate` lo rimette
+/// (`recreate-note.ts`), e toglie lui l'avviso quando il testo è al sicuro.
 export interface RemovedNotice {
   readonly doc: string;
   readonly recreate?: () => Promise<void>;
@@ -82,6 +83,14 @@ export function removedNoticeOf(pane: string): RemovedNotice | undefined {
 
 export function clearRemovedNotice(pane: string): void {
   removedByPane.delete(pane);
+}
+
+/// Toglie l'avviso da ogni riquadro che offre questo stesso gesto, e dice
+/// quali: riuscito da uno, non ha più niente da offrire negli altri.
+export function withdrawRemovedNotices(recreate: () => Promise<void>): string[] {
+  const own = [...removedByPane].filter(([, notice]) => notice.recreate === recreate).map(([pane]) => pane);
+  for (const pane of own) removedByPane.delete(pane);
+  return own;
 }
 
 export function clearAllRemovedNotices(): void {
