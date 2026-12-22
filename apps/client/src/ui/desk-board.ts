@@ -4,14 +4,18 @@
 // e le misure locali in `desk.sizes`.
 import type { ActionRef } from "../host/contract";
 import { api } from "../host/ipc";
-import { t, type Key } from "../i18n/strings";
+import { plural, t, type Key } from "../i18n/strings";
+import { springValue, type SpringValue } from "../moto/value";
 import { reducedMotion } from "../theme/reduced-motion";
-import { calendarGrid, type CalendarPayload } from "./calendar";
+import { calendarGrid, dueLabel, type CalendarPayload } from "./calendar";
 import { allCommands, displayBinding, type CommandEntry } from "./commands";
 import { customRenderer, NO_RENDER_CONTEXT, registerCustomRenderer, type OnAction } from "./custom";
 import { iconEl, registerIcon } from "./icons";
 import { openLifetime, type Lifetime } from "./lifetime";
+import { activatable, focusLost } from "./a11y";
 import { edgeDrag, gripEyes, liftDrag, liftStep, type EdgeSnapCandidate } from "./lift";
+import { noteIcon } from "./margin/icons";
+import { openRuns } from "./margin/motion";
 import { showContextMenu, type MenuItem } from "./menu";
 import { notify } from "./notify";
 import { setTooltip } from "./tooltip";
@@ -86,7 +90,7 @@ const TILE_META: Readonly<Record<string, { readonly titleKey: Key; readonly icon
   recent: { titleKey: "scrivania.tile.recent", icon: "clock" },
   tasks: { titleKey: "scrivania.tile.tasks", icon: "task" },
   month: { titleKey: "scrivania.tile.month", icon: "calendar" },
-  base: { titleKey: "scrivania.tile.base", icon: "type" },
+  base: { titleKey: "scrivania.tile.base", icon: "properties" },
 };
 
 function openBeside(doc: string): void {
@@ -138,7 +142,7 @@ function tileTitle(id: string): string {
 }
 
 function tileIcon(id: string): string {
-  return TILE_META[id]?.icon ?? "note";
+  return TILE_META[id]?.icon ?? "page";
 }
 
 function setBoxHeight(el: HTMLElement, h: "fit" | number): void {
@@ -149,6 +153,14 @@ function setBoxHeight(el: HTMLElement, h: "fit" | number): void {
     el.dataset.h = "px";
     el.style.setProperty("--h", `${Math.round(clamp(h, BOX_MIN, BOX_MAX))}px`);
   }
+  sayBoxHeight(el);
+}
+
+/// Il bordo in basso dice a chi non vede l'altezza scelta o, se il riquadro
+/// segue il contenuto, quella che ha.
+function sayBoxHeight(el: HTMLElement): void {
+  const shown = el.dataset.h === "px" ? parseFloat(el.style.getPropertyValue("--h")) : el.offsetHeight;
+  el.querySelector(".box-size")?.setAttribute("aria-valuenow", String(Math.round(clamp(shown, BOX_MIN, BOX_MAX))));
 }
 
 function boxEdges(el: HTMLElement): void {
@@ -187,8 +199,10 @@ function buildEmptyBlock(title: string, detail?: string): HTMLElement {
   return div;
 }
 
+/// Un gesto per cominciare. La scorciatoia la porta solo «Apri una nota»
+/// (`binding`), come nel prototipo (`deskActs`).
 function makeActionButton(
-  cmd: CommandEntry | null,
+  binding: string | null,
   label: string,
   iconName: string,
   primary: boolean,
@@ -199,13 +213,10 @@ function makeActionButton(
   btn.type = "button";
   btn.className = primary ? "d-act primary" : "d-act";
   btn.append(iconEl(iconName) ?? "", document.createTextNode(label));
-  if (cmd?.binding) {
-    const binding = displayBinding(cmd.binding);
-    if (binding) {
-      const kbd = document.createElement("kbd");
-      kbd.textContent = binding;
-      btn.append(kbd);
-    }
+  if (binding) {
+    const kbd = document.createElement("kbd");
+    kbd.textContent = binding;
+    btn.append(kbd);
   }
   life.listen(btn, "click", onClick);
   return btn;
@@ -213,6 +224,7 @@ function makeActionButton(
 
 function renderTileBody(
   tile: DeskTilePayload,
+  todayIso: string,
   onAction: OnAction,
   life: Lifetime,
 ): HTMLElement {
@@ -242,7 +254,7 @@ function renderTileBody(
       h.className = "d-card-h";
       const b = document.createElement("b");
       b.textContent = String(item.title ?? "");
-      h.append(iconEl("note") ?? "", b);
+      h.append(noteIcon(), b);
       btn.append(h);
       if (typeof item.excerpt === "string" && item.excerpt.trim()) {
         const p = document.createElement("span");
@@ -268,7 +280,7 @@ function renderTileBody(
     if (more > 0) {
       const m = document.createElement("div");
       m.className = "d-more";
-      m.textContent = t("scrivania.more", { n: more });
+      m.textContent = plural(more, "scrivania.more.notes.one", "scrivania.more.notes");
       wrap.append(m);
     }
     return wrap;
@@ -292,7 +304,7 @@ function renderTileBody(
       const folder = String(item.folder || t("scrivania.vault"));
       sm.textContent = mtime > 0 ? `${relativeTime(mtime)} · ${folder}` : folder;
       if (mtime > 0) setTooltip(sm, exactTime(mtime));
-      btn.append(iconEl("note") ?? "", name, sm);
+      btn.append(noteIcon(), name, sm);
       const doc = String(item.doc ?? "");
       const openRef = item.open as ActionRef | undefined;
       life.listen(btn, "click", (e) => {
@@ -320,27 +332,26 @@ function renderTileBody(
     if (late.length === 0 && today.length === 0) {
       wrap.append(buildEmptyBlock(t("scrivania.tasks.empty_title"), t("scrivania.tasks.empty_detail")));
     } else {
-      const appendGroup = (label: string, rows: Array<Record<string, unknown>>, isLate: boolean) => {
+      const appendGroup = (label: string | null, rows: Array<Record<string, unknown>>, isLate: boolean) => {
         if (rows.length === 0) return;
-        const sub = document.createElement("div");
-        sub.className = "d-sub";
-        sub.textContent = label;
-        wrap.append(sub);
+        if (label !== null) {
+          const sub = document.createElement("div");
+          sub.className = "d-sub";
+          sub.textContent = label;
+          wrap.append(sub);
+        }
         for (const row of rows) {
           const done = row.done === true;
           const el = document.createElement("div");
           el.className = "d-task";
           el.setAttribute("role", "checkbox");
           el.setAttribute("aria-checked", done ? "true" : "false");
-          el.tabIndex = 0;
           if (done) el.dataset.done = "";
 
           const box = document.createElement("i");
           box.className = "row-box";
-          if (done) {
-            box.dataset.on = "";
-            box.append(iconEl("check") ?? "");
-          }
+          box.append(iconEl("check") ?? "");
+          if (done) box.dataset.on = "";
 
           const name = document.createElement("span");
           name.className = "d-name";
@@ -350,7 +361,7 @@ function renderTileBody(
           if (isLate && typeof row.day === "string") {
             const lateSpan = document.createElement("span");
             lateSpan.className = "late";
-            lateSpan.textContent = row.day;
+            lateSpan.textContent = dueLabel(row.day, todayIso);
             sm.append(lateSpan, document.createTextNode(` · ${String(row.title ?? "")}`));
           } else {
             sm.textContent = String(row.title ?? "");
@@ -362,22 +373,18 @@ function renderTileBody(
             if (toggleRef) onAction(toggleRef, []);
           };
           life.listen(el, "click", trigger);
-          life.listen(el, "keydown", (e) => {
-            if (e.key === " " || e.key === "Enter") {
-              e.preventDefault();
-              trigger();
-            }
-          });
+          activatable(el);
           wrap.append(el);
         }
       };
       appendGroup(t("scrivania.tasks.late"), late, true);
-      appendGroup(t("scrivania.tasks.today"), today, false);
+      // «Oggi» si dice solo per staccarlo da «In ritardo».
+      appendGroup(late.length > 0 ? t("scrivania.tasks.today") : null, today, false);
     }
     if (more > 0) {
       const m = document.createElement("div");
       m.className = "d-more";
-      m.textContent = t("scrivania.more", { n: more });
+      m.textContent = plural(more, "scrivania.more.tasks.one", "scrivania.more.tasks");
       wrap.append(m);
     }
     if (unread > 0) {
@@ -507,20 +514,20 @@ export function renderDeskBoard(
 
   let sizes: DeskSizes = { split: 0.5, h: {} };
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  const writeSizes = (): void => {
+    if (saveTimer !== null) clearTimeout(saveTimer);
+    saveTimer = null;
+    void api
+      .setViewState(DESK_SIZES_KEY, { v: 1, split: sizes.split, h: sizes.h })
+      .catch(() => {});
+  };
   const saveSizes = (): void => {
     if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      void api
-        .setViewState(DESK_SIZES_KEY, { v: 1, split: sizes.split, h: sizes.h })
-        .catch(() => {});
-    }, 250);
+    saveTimer = setTimeout(writeSizes, 250);
   };
+  // Un gesto ridisegna la pagina intera: una misura appena data si scrive prima.
   lifetime.add(() => {
-    if (saveTimer !== null) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
+    if (saveTimer !== null) writeSizes();
   });
 
   const root = document.createElement("div");
@@ -579,7 +586,7 @@ export function renderDeskBoard(
   const newCmd = findCmd("shell.note.new");
   if (newCmd) {
     acts.append(
-      makeActionButton(newCmd, t("scrivania.acts.new"), "compose", true, () => void newCmd.run?.(), lifetime),
+      makeActionButton(null, t("scrivania.acts.new"), "compose", true, () => void newCmd.run?.(), lifetime),
     );
   }
   acts.append(
@@ -595,13 +602,20 @@ export function renderDeskBoard(
   const tplCmd = findCmd("note.from_template");
   if (tplCmd) {
     acts.append(
-      makeActionButton(tplCmd, t("scrivania.acts.template"), "template", false, () => void tplCmd.run?.(), lifetime),
+      makeActionButton(null, t("scrivania.acts.template"), "template", false, () => void tplCmd.run?.(), lifetime),
     );
   }
   const openCmd = findCmd("shell.switcher");
   if (openCmd) {
     acts.append(
-      makeActionButton(openCmd, t("scrivania.acts.open"), "search", false, () => void openCmd.run?.(), lifetime),
+      makeActionButton(
+        displayBinding(openCmd.binding),
+        t("scrivania.acts.open"),
+        "search",
+        false,
+        () => void openCmd.run?.(),
+        lifetime,
+      ),
     );
   }
 
@@ -679,20 +693,48 @@ export function renderDeskBoard(
 
   const allTiles = (): HTMLElement[] => [...board.querySelectorAll<HTMLElement>(".d-col > .tile")];
 
-  const applySplit = (next: number): void => {
-    sizes.split = clamp(next, SPLIT_MIN, SPLIT_MAX);
-    board.style.setProperty("--dsplit", sizes.split.toFixed(4));
-    splitEl.setAttribute("aria-valuenow", String(Math.round(sizes.split * 100)));
+  let shownSplit = sizes.split;
+  const showSplit = (split: number): void => {
+    shownSplit = split;
+    board.style.setProperty("--dsplit", split.toFixed(4));
     for (const el of allTiles()) boxEdges(el);
+  };
+  // Le corse del divisore (`runSpring` del prototipo): larga verso metà e metà,
+  // morbida a ogni freccia. La misura salvata è già quella d'arrivo.
+  const toHalf = springValue({ spring: "wide", initial: shownSplit, onUpdate: showSplit, lifetime });
+  const toStep = springValue({ spring: "soft", initial: shownSplit, onUpdate: showSplit, lifetime });
+  const stopSplit = (): void => {
+    toHalf.stop();
+    toStep.stop();
+  };
+  const applySplit = (next: number, run: SpringValue | null = null): void => {
+    stopSplit();
+    sizes.split = clamp(next, SPLIT_MIN, SPLIT_MAX);
+    splitEl.setAttribute("aria-valuenow", String(Math.round(sizes.split * 100)));
+    if (run) {
+      run.jump(shownSplit);
+      run.set(sizes.split);
+    } else {
+      showSplit(sizes.split);
+    }
     saveSizes();
   };
 
-  const setTileHeight = (id: string, next: "fit" | number): void => {
+  const heights = openRuns(lifetime);
+  /// L'altezza di un riquadro, scritta e salvata; con `moving` ci arriva con la
+  /// molla Morbido (`tileH` del prototipo). Chi trascina il bordo ci è già.
+  const setTileHeight = (id: string, next: "fit" | number, moving = true): void => {
     sizes.h[id] = next === "fit" ? "fit" : Math.round(clamp(next, BOX_MIN, BOX_MAX));
     const el = board.querySelector<HTMLElement>(`.tile[data-tile="${CSS.escape(id)}"]`);
     if (el) {
+      const from = el.offsetHeight;
+      heights.stop(el);
       setBoxHeight(el, sizes.h[id]!);
       boxEdges(el);
+      const to = el.offsetHeight;
+      if (moving && Math.abs(to - from) > 0.5) {
+        heights.spring(el, (k) => ({ height: `${from + (to - from) * k}px` }));
+      }
     }
     saveSizes();
   };
@@ -840,7 +882,7 @@ export function renderDeskBoard(
 
       const body = document.createElement("div");
       body.className = "box-b tile-b";
-      const rows = renderTileBody(tile, onAction, lifetime);
+      const rows = renderTileBody(tile, payload.head.today, onAction, lifetime);
       body.append(rows);
 
       const sizeHandle = document.createElement("i");
@@ -849,8 +891,6 @@ export function renderDeskBoard(
       sizeHandle.setAttribute("aria-orientation", "horizontal");
       sizeHandle.setAttribute("aria-valuemin", String(BOX_MIN));
       sizeHandle.setAttribute("aria-valuemax", String(BOX_MAX));
-      const initH = sizes.h[tile.tile];
-      sizeHandle.setAttribute("aria-valuenow", String(typeof initH === "number" ? Math.round(initH) : BOX_MIN));
       sizeHandle.tabIndex = 0;
       sizeHandle.setAttribute("aria-label", t("scrivania.tile.size_label", { name }));
       setTooltip(sizeHandle, t("scrivania.tile.size_tip"));
@@ -860,7 +900,10 @@ export function renderDeskBoard(
 
       lifetime.listen(body, "scroll", () => boxEdges(el), { passive: true });
       if (typeof ResizeObserver !== "undefined") {
-        const ro = new ResizeObserver(() => boxEdges(el));
+        const ro = new ResizeObserver(() => {
+          boxEdges(el);
+          sayBoxHeight(el);
+        });
         ro.observe(body);
         ro.observe(rows);
         lifetime.add(() => ro.disconnect());
@@ -875,6 +918,8 @@ export function renderDeskBoard(
     if (e.button !== 0) return;
     e.preventDefault();
     splitEl.setPointerCapture?.(e.pointerId);
+    // Presa a metà corsa, resta dov'è: la misura è quella che si vede.
+    if (shownSplit !== sizes.split) applySplit(shownSplit);
     splitEl.dataset.drag = "";
     const app = document.getElementById("app");
     if (app) app.dataset.resizing = "";
@@ -894,12 +939,12 @@ export function renderDeskBoard(
     dragLife.listen(splitEl, "pointercancel", stop);
     lifetime.add(() => dragLife.close());
   });
-  lifetime.listen(splitEl, "dblclick", () => applySplit(0.5));
+  lifetime.listen(splitEl, "dblclick", () => applySplit(0.5, toHalf));
   lifetime.listen(splitEl, "keydown", (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     e.stopPropagation();
-    applySplit(sizes.split + (e.key === "ArrowRight" ? 0.04 : -0.04));
+    applySplit(sizes.split + (e.key === "ArrowRight" ? 0.04 : -0.04), toStep);
   });
 
   // Trascinamento riquadri e ridimensionamento bordi
@@ -912,6 +957,7 @@ export function renderDeskBoard(
 
     if (target?.closest(".box-size")) {
       e.preventDefault();
+      heights.stop(tileEl);
       const top = tileEl.getBoundingClientRect().top;
       const cands: EdgeSnapCandidate[] = [
         { h: boxFit(tileEl), say: t("scrivania.guide.fit"), mode: "fit" },
@@ -937,7 +983,7 @@ export function renderDeskBoard(
         },
         guide: showGuide,
         done: (h, snap) => {
-          setTileHeight(id, snap?.mode === "fit" ? "fit" : h);
+          setTileHeight(id, snap?.mode === "fit" ? "fit" : h, false);
         },
       });
       return;
@@ -962,6 +1008,14 @@ export function renderDeskBoard(
       },
       click: grip ? () => openTileMenu(tileEl, grip) : undefined,
     });
+  });
+
+  // Il clic del puntatore sulla presa lo dà `liftDrag`; quello di Invio, Spazio
+  // e lettori di schermo non ha pressioni (`detail` 0) e passa di qui.
+  lifetime.listen(root, "click", (e) => {
+    const grip = e.detail === 0 && e.target instanceof Element ? e.target.closest<HTMLElement>(".box-grip") : null;
+    const tileEl = grip?.closest<HTMLElement>(".tile[data-tile]");
+    if (grip && tileEl) openTileMenu(tileEl, grip);
   });
 
   lifetime.listen(root, "dblclick", (e) => {
@@ -999,15 +1053,11 @@ export function renderDeskBoard(
       onAction(ref, []);
       return;
     }
-    if (target?.matches(".box-grip") && (e.key === "Enter" || e.key === " ")) {
-      e.preventDefault();
-      e.stopPropagation();
-      openTileMenu(tileEl, target);
-      return;
-    }
     if (target?.matches(".box-size")) {
       const step = e.shiftKey ? 64 : 16;
-      const cur = tileEl.offsetHeight || BOX_MIN;
+      // Il passo parte dall'altezza scelta, non da dove è arrivata la corsa.
+      const chosen = sizes.h[id];
+      const cur = (typeof chosen === "number" ? chosen : tileEl.offsetHeight) || BOX_MIN;
       if (e.key === "ArrowDown") setTileHeight(id, Math.min(BOX_MAX, cur + step));
       else if (e.key === "ArrowUp") setTileHeight(id, Math.max(BOX_MIN, cur - step));
       else if (e.key === "Home") setTileHeight(id, BOX_MIN);
@@ -1028,7 +1078,8 @@ export function renderDeskBoard(
     .then((raw) => {
       if (lifetime.closed) return;
       sizes = parseSizes(raw);
-      board.style.setProperty("--dsplit", sizes.split.toFixed(4));
+      stopSplit();
+      showSplit(sizes.split);
       splitEl.setAttribute("aria-valuenow", String(Math.round(sizes.split * 100)));
       for (const el of allTiles()) {
         const tid = el.dataset.tile;
@@ -1046,6 +1097,25 @@ export function renderDeskBoard(
   };
 }
 
+/// Le prese di un riquadro: chi ci sta sopra da tastiera ci ritorna.
+const HANDLES = ["box-grip", "box-more", "box-size"] as const;
+
+/// Spostare un riquadro ridisegna la Scrivania intera, e la presa col fuoco se
+/// ne va con la vecchia: il fuoco torna alla stessa presa dello stesso riquadro,
+/// così le frecce lo spostano ancora. Si chiama prima che `host` sia sostituito.
+function keepHandleFocus(host: HTMLElement): void {
+  const scope = host.parentElement;
+  const active = document.activeElement;
+  if (!scope || !active || !host.contains(active)) return;
+  const id = active.closest<HTMLElement>(".tile[data-tile]")?.dataset.tile;
+  const handle = HANDLES.find((name) => active.classList.contains(name));
+  if (!id || !handle) return;
+  queueMicrotask(() => {
+    if (!focusLost()) return;
+    scope.querySelector<HTMLElement>(`.tile[data-tile="${CSS.escape(id)}"] .${handle}`)?.focus();
+  });
+}
+
 let registered = false;
 export function registerDeskBoardRenderer(): void {
   if (registered) return;
@@ -1055,7 +1125,10 @@ export function registerDeskBoardRenderer(): void {
     (host, payload, onAction) => {
       const { element, teardown } = renderDeskBoard(payload as DeskBoardPayload, onAction);
       host.replaceChildren(element);
-      return teardown;
+      return () => {
+        keepHandleFocus(host);
+        teardown();
+      };
     },
     isDeskPayload,
   );

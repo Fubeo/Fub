@@ -23,7 +23,7 @@ export const SCRIVANIA: PartAnatomy = {
         "d-board",
         "d-col",
         "fub-slot",
-        "ico",
+        "grow",
         "tile",
         "tile-b",
         "d-split",

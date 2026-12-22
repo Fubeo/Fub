@@ -1428,7 +1428,7 @@ export const api: typeof host.module.api = {
       const root = grafoLocalAction(action, payload);
       if (root) return { kind: "replace" as const, root };
     }
-    if (view === "desk" && DESK) return { kind: "replace" as const, root: DESK.act(instance ?? "main", action, payload) };
+    if (view === "desk" && DESK) return { kind: "replace" as const, root: DESK.act(instance ?? "main", action, payload, fields) };
     if (view === "history") return FAKE_HISTORY.action(historyDocId(payload ?? params), action, payload);
     if (view === "calendar") return CALENDAR_BENCH.act(action, payload);
     const live = view === "trash" ? await liveTrashAction(action, payload) : undefined;

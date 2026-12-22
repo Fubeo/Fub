@@ -52,10 +52,8 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Margine ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-margine/PLAN.md))
 
-- Finestra stretta: il velo dietro una barra laterale aperta lascia scoperta una fascia in basso, alta quanto la vecchia banda di stato (`.drawer-scrim`, `--status-h`)
-
-- T16 · Le mappe della Scrivania e del legato
 - T18 · La barra di lettura nei PDF lunghi
+- lieve · Scrivania e foglio vuoto: davanti al nome di una nota c'è sempre il foglio, mentre il prototipo mostra la sua emoji e il calendario per le note del giorno; i dati della Scrivania (`dashboard/desk.rs`) devono portare la figura
 
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))
 
@@ -92,6 +90,8 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
 - grave · Foglio che se ne va mentre Fub resta aperto: chiudendo la scheda o il riquadro con una modifica in viaggio o una formula in controllo, la si perde; lo stesso chiudendo Fub con quel foglio in una scheda nascosta, o passando a Visualizzazione subito dopo il grassetto (`detachSurface` non aspetta e nessuno tiene contata la superficie staccata). Lo stesso buco c'è, letto, per il testo e il tracciato aperti in un disegno, per la scheda di una lavagna e per il file rinominato in quel momento
 - lieve · Documento Word: se il motore cade si riparte dall'ultima bozza, e ciò che si è scritto dopo (circa un secondo, di più nei documenti grandi) si perde; rimandare al motore nuovo i comandi dati dopo la bozza (`editors/documenti`)
+
+- lieve · Scrivania: spuntando un compito da tastiera il ridisegno può far perdere il fuoco; Ctrl+Maiusc+↑↓ sposta il riquadro senza la sua corsa; «Altre 1 note con scadenze non lette» non ha il singolare (`ui/desk-board.ts`; letto, da provare)
 
 ## Più avanti
 
