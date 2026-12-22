@@ -17,6 +17,34 @@ alla prima miniatura.
 - Un handle per documento aperto (al più 32), ognuno con la sua sessione e
   la sua cronologia di annulla; il riquadro manda la propria selezione con
   il comando, che il ponte stringe dentro il documento.
+- I comandi e le scelte di un riquadro vanno in una fila sola (`queued` di
+  `surface.ts`): ognuno parte con la selezione che ha lasciato quello prima,
+  anche se i tasti sono più svelti del motore. Ciò che dipende da dov'è la
+  selezione, o da un punto della carta (un clic, un elenco da accendere o
+  spegnere), si decide al turno (`decide`, che con `null` non fa partire il
+  comando), mai leggendo prima `pane.selection()` o lo stato del vassoio:
+  finché `doc.busy()` possono essere vecchi. Anche `pane.setSelection` prende
+  il suo posto nella fila.
+- Una posizione letta prima (un oggetto cliccato, un risultato di Trova, una
+  revisione, una parola segnata) non vale dopo le lettere in fila: la si
+  ritrova al turno, rileggendo il documento, con `pane.seek` per sceglierla o
+  con `selection` data come funzione per un comando solo. Se non si ritrova con
+  certezza (non c'è più, o ce ne sono due uguali) non si cambia niente: lo si
+  dice, e i comandi già in fila dopo `seek` non partono, fino alla prossima
+  scelta messa in un punto nuovo (un clic, `setSelection`, un altro `seek`);
+  una freccia o Maiusc+clic, che partono da ciò che è scelto, no. Così Canc,
+  Invio, Esc, le frecce e le lettere guardano al turno se è scelto un oggetto,
+  e lo dice il motore (`chosenObjects`), non la lunghezza della selezione:
+  svelti o lenti fanno lo stesso.
+- Un gesto di più comandi li mette in fila tutti subito, il secondo legato al
+  primo (`onlyIf`): il commento e il cursore dopo il suo testo, l'immagine e il
+  testo che le gira attorno. Per la firma si aspettano le Impostazioni al più
+  un secondo, poi vale l'ultimo nome letto. Un modulo che si apre dopo la fila
+  (un commento, un link) si prende intanto i tasti (`input/hold.ts`): le lettere
+  vanno nel suo campo, Esc o un clic lo annullano.
+- Chiudere il riquadro non cambia la regola: la fila si svuota, ogni comando
+  con la selezione di quello prima, e solo allora il documento si lascia e si
+  salva. Se il motore cade, i comandi rimasti in fila rifiutano.
 - I comandi sono un elenco chiuso (`src/commands.rs`, un test verifica che
   il motore li abbia tutti); fuori restano salvare, stampare e tutto ciò che
   tocca il disco: li fa l'host, che riceve i byte del pacchetto.

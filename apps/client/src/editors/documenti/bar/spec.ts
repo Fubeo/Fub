@@ -9,7 +9,7 @@
 // `fub_state` del ponte): il formato dei caratteri come lo dà `format.state`,
 // il paragrafo del cursore, annulla e ripeti, «Registra», e gli id che il
 // motore adesso non farebbe partire.
-import type { DxChosen } from "../context";
+import type { DxChosen, DxDecide } from "../context";
 import type { DocCommandState, DocPageState, DocSelection, DocWrap } from "../engine/protocol";
 import {
   OF_INK,
@@ -87,6 +87,8 @@ export interface BarDeps {
    * vassoio), `join` mette il comando nel passo di Annulla di prima.
    */
   send(command: string, params?: Readonly<Record<string, unknown>>, extra?: SendExtra): void;
+  /** Un'azione della shell (`DOC_ACTIONS`), decisa sullo stato del suo turno. */
+  act(id: string): void;
   undo(step: -1 | 1): void;
   /** Gli stili del documento (`styles.list`), letti quando si apre il menu. */
   styles(): Promise<readonly DocStyleEntry[]>;
@@ -139,6 +141,8 @@ export interface SendExtra {
   readonly join?: boolean;
   /** Il tratto a cui dare il comando, quando non è quello scelto. */
   readonly selection?: DocSelection;
+  /** I parametri scelti al turno del comando (`DxCommandExtra.decide`). */
+  readonly decide?: DxDecide;
 }
 type Spec = OfficeControlSpec<BarState>;
 type Item = OfficeItemSpec<BarState>;
@@ -532,7 +536,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       pri: 7,
       on: (s) => s.cmd?.para?.list === "bullet",
       off: (s) => engineOff(s, "para.bullets"),
-      run: () => send("para.bullets", state().cmd?.para?.list === "bullet" ? { off: true } : {}),
+      run: () => deps.act("markdown.list.bullet"),
     },
     {
       id: "ol",
@@ -542,7 +546,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       pri: 6,
       on: (s) => s.cmd?.para?.list === "number",
       off: (s) => engineOff(s, "para.numbering"),
-      run: () => send("para.numbering", state().cmd?.para?.list === "number" ? { off: true } : {}),
+      run: () => deps.act("markdown.list.ordered"),
     },
     {
       id: "ind-",

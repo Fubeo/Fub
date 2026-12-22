@@ -58,6 +58,17 @@ export interface EngineInfo {
   };
 }
 
+/**
+ * La revisione `was`, letta da `before`, in `now`: l'unica con lo stesso testo, tipo, autore e ora. Se ce
+ * n'erano o ce ne sono due uguali, o non c'è più, `null`: non si accetta alla cieca.
+ */
+export function sameRevision(was: SideRevision, before: readonly SideRevision[], now: readonly SideRevision[]): SideRevision | null {
+  const key = ({ kind, text, text2, author, when }: SideRevision): string => JSON.stringify([kind, text, text2, author, when]);
+  const like = (list: readonly SideRevision[]): SideRevision[] => list.filter((one) => key(one) === key(was));
+  const found = like(now);
+  return found.length === 1 && like(before).length === 1 ? found[0]! : null;
+}
+
 /** Una revisione del pannello, con il tratto del documento che copre. */
 export interface SideRevision extends DocRevisionItem {
   readonly span: DocSelection;

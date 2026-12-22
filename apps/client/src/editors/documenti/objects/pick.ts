@@ -31,11 +31,21 @@ export function topmost(objects: readonly DocObject[], p: { readonly x: number; 
   return objects.find((object) => object.hf === hf && object.wrap !== "behindText" && grabbed(object, p)) ?? null;
 }
 
+/** Gli oggetti di una pagina, con la revisione del documento in cui stavano lì. */
+export interface KnownObjects {
+  readonly objects: readonly DocObject[];
+  readonly revision: number;
+}
+
 export interface Pick {
   /** L'oggetto sotto il punto, con ciò che si sa adesso. */
   at(p: PagePoint): DocObject | null;
   /** Tutti gli oggetti di una pagina, aggiornati. */
   page(page: number): Promise<readonly DocObject[]>;
+  /** Ciò che si sa adesso di una pagina; `fresh` se il documento non è cambiato da allora. */
+  known(page: number): (KnownObjects & { readonly fresh: boolean }) | undefined;
+  /** Gli oggetti di una pagina chiesti al motore adesso: è già il turno di chi chiede. */
+  read(page: number): Promise<KnownObjects>;
   /** Il puntatore passa di qui: si chiede ciò che manca. */
   hover(p: PagePoint): void;
   dispose(): void;
@@ -43,7 +53,7 @@ export interface Pick {
 
 /** `learned` avvisa quando il motore ha risposto: ciò che sta sotto un puntatore fermo può essere cambiato. */
 export function createPick(ctx: DxPartContext, learned: () => void = () => {}): Pick {
-  const pages = new Map<number, readonly DocObject[]>();
+  const pages = new Map<number, KnownObjects>();
   const fresh = new Set<number>();
   const asking = new Set<number>();
   let version = 0;
@@ -51,16 +61,19 @@ export function createPick(ctx: DxPartContext, learned: () => void = () => {}): 
   let behind: { readonly p: PagePoint; readonly object: DocObject | null } | null = null;
   let probing = false;
 
+  const read = async (page: number): Promise<KnownObjects> => {
+    const { objects, revision } = await ctx.doc.objects({ page });
+    return { objects: objects.filter((object): object is DocObject => object !== null), revision };
+  };
   const load = async (page: number): Promise<readonly DocObject[]> => {
     const asked = version;
-    const { objects } = await ctx.doc.objects({ page });
-    const list = objects.filter((object): object is DocObject => object !== null);
+    const now = await read(page);
     if (asked === version) {
-      pages.set(page, list);
+      pages.set(page, now);
       fresh.add(page);
       learned();
     }
-    return list;
+    return now.objects;
   };
   const ask = (page: number): void => {
     if (fresh.has(page) || asking.has(page) || page >= ctx.doc.pageCount()) return;
@@ -92,16 +105,21 @@ export function createPick(ctx: DxPartContext, learned: () => void = () => {}): 
 
   const near = (a: PagePoint, b: PagePoint): boolean => a.page === b.page && Math.hypot(a.x - b.x, a.y - b.y) <= 3;
   const hidden = (p: PagePoint, hf: boolean): boolean =>
-    (pages.get(p.page) ?? []).some((object) => object.wrap === "behindText" && object.hf === hf && grabbed(object, p));
+    (pages.get(p.page)?.objects ?? []).some((object) => object.wrap === "behindText" && object.hf === hf && grabbed(object, p));
 
   return {
     at(p) {
       const hf = ctx.state.get().hf;
-      const found = topmost(pages.get(p.page) ?? [], p, hf);
+      const found = topmost(pages.get(p.page)?.objects ?? [], p, hf);
       if (found) return found;
       return behind && near(behind.p, p) && behind.object?.hf === hf ? behind.object : null;
     },
     page: load,
+    known(page) {
+      const now = pages.get(page);
+      return now && { ...now, fresh: fresh.has(page) };
+    },
+    read,
     hover(p) {
       ask(p.page);
       // Dietro al testo: se lì c'è una lettera o lo sfondo lo sa solo il motore.
