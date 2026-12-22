@@ -142,7 +142,8 @@ il client la ripete in
 `apps/client/src/editors/spatial/fonts/faces.ts`: i vettori di
 `apps/client/src/__fixtures__/scene-fonts/choose.json` provano tutti e due.
 Il catalogo del vault e le facce registrate nel browser stanno in
-`apps/client/src/editors/spatial/fonts/vault.ts`; il caricamento dell'export
+`apps/client/src/editors/spatial/fonts/vault.ts`, che le fa dai byte
+[senza `load()`](../architecture/documenti-nel-client.md#i-caratteri); il caricamento dell'export
 in `crates/fub-features/src/draw/typefaces.rs`. Il formato è descritto in
 [formato della scena, testo](../reference/scene-format-text.md#9-i-caratteri).
 

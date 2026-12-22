@@ -3,6 +3,7 @@
 // disegno, il tetto, ciò che manca e le facce che si tolgono.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { webkitFaces } from "../../../ui/font-face-test-support";
 import type { ImageLayer, PaintAttr, PaintNode, PaintResource, PaintScene, PaintShape, TextRun } from "../painter/paint";
 import type { FaceInfo } from "./faces";
 import { DrawingFonts, facesOf, FONTS_BUDGET, markupFonts, namesVault, requestOf, sceneFonts, SETTLE_MS, VaultFonts, type FaceRegistry, type VaultFontPort } from "./vault";
@@ -129,6 +130,7 @@ const written = (family: string, weight = "400", style = "normal") => ({ family,
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 // --- le prove ---------------------------------------------------------------------
@@ -342,6 +344,24 @@ describe("il catalogo del vault", () => {
 });
 
 describe("le facce registrate", () => {
+  it("nel browser: aprire e chiudere tante volte un disegno non lascia nessuna faccia (#920)", async () => {
+    const { kept, made } = webkitFaces();
+    const added = new Set<object>();
+    vi.stubGlobal("document", { fonts: { add: (face: object) => added.add(face), delete: (face: object) => added.delete(face) } });
+    const vault = new VaultFonts(fakePort([{ id: "r.ttf", faces: [staticFace("Roboto")] }]).port);
+    await vault.catalog();
+    for (let i = 0; i < 10; i++) {
+      const fonts = new DrawingFonts(vault);
+      fonts.useFonts([written("Roboto")].map((font) => ({ ...font, weight: 400, style: "normal" as const })));
+      await settle();
+      expect(added.size).toBe(1);
+      fonts.dispose();
+    }
+    expect(made()).toBe(10);
+    expect(added.size).toBe(0);
+    expect(kept.size).toBe(0);
+  });
+
   it("registrano il file com'è se ha una faccia statica sola, col peso e lo stile chiesti", async () => {
     const fake = fakePort([{ id: "r.ttf", faces: [staticFace("Roboto", 400)] }]);
     const { registry, faces } = fakeRegistry();
