@@ -3,7 +3,6 @@ import { api } from "../host/ipc";
 import { settings } from "../host/query";
 import {
   displayBinding,
-  keybindingIssues,
   keybindingKey,
   keyboardPlatform,
   reservedChord,
@@ -12,6 +11,7 @@ import {
   type CommandEntry,
   type KeybindingValidation,
 } from "../ui/commands";
+import { keybindingIssues } from "../ui/key-conflicts";
 import { t, type Key } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
 import { proseNodes } from "../ui/prose";

@@ -56,6 +56,7 @@ import type { Lifetime } from "./lifetime";
 import { notify } from "./notify";
 import { SHELL_KEYS, type ShellCommandId } from "./shell-keys.generated";
 import { readKeys } from "./key-reading";
+import { placedDigit, placedEqual, readings, signReadings } from "./key-place";
 
 /// La chiave d'impostazione che tiene la scorciatoia di un comando.
 ///
@@ -780,9 +781,11 @@ export interface KeyChord {
   metaKey: boolean;
   shiftKey: boolean;
   altKey: boolean;
-  /// Il tasto fisico (`KeyboardEvent.code`): serve solo a dare un nome ai
-  /// tasti che la WebView passa come `Unidentified` (`namedKey`).
+  /// Il tasto fisico (`KeyboardEvent.code`): dà un nome ai tasti che la WebView
+  /// passa come `Unidentified` (`namedKey`), e la cifra a chi la preme con
+  /// Maiusc (`key-place.ts`).
   code?: string;
+  getModifierState?(name: string): boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -951,12 +954,12 @@ export function normalizeAlternatives(binding: string | null | undefined): strin
   return canonical.join(ALTERNATIVE_SEP);
 }
 
-function equalChords(a: Chord, b: Chord): boolean {
+export function equalChords(a: Chord, b: Chord): boolean {
   return a.key === b.key && a.mod === b.mod && a.ctrl === b.ctrl && a.shift === b.shift && a.alt === b.alt;
 }
 
 /// L'accordo con `ctrl` letto come `mod`: com'è premuto fuori dal Mac.
-function fold(a: Chord): Chord {
+export function fold(a: Chord): Chord {
   return a.ctrl ? { ...a, mod: true, ctrl: false } : a;
 }
 
@@ -1022,7 +1025,7 @@ function canonicalChord(a: Chord): string {
 }
 
 /// Le chiavi dei conflitti: la forma canonica di ogni accordo piegato.
-function foldedKey(chords: Chord[]): string {
+export function foldedKey(chords: Chord[]): string {
   return chords.map((a) => canonicalChord(fold(a))).join(" ");
 }
 
@@ -1203,13 +1206,41 @@ export function reservedChord(binding: string | null | undefined, platform: Keyb
 /// Vale per una scorciatoia di **un accordo solo**: una sequenza non corrisponde
 /// mai a un tasto premuto, perché per definizione ne vuole due, e chi la deve
 /// riconoscere è `advance`.
+///
+/// Con `byPlace` vale anche il tasto fisico: Maiusc e «=», e Maiusc e una cifra
+/// se nessun comando della shell vuole il segno che quel tasto scrive.
 export function matchesBinding(
-  e: KeyChord, binding: string | null, platform: KeyboardPlatform = "any",
+  e: KeyChord, binding: string | null, platform: KeyboardPlatform = "any", byPlace = true,
 ): boolean {
   if (platform === "other" && e.metaKey) return false;
-  const alternatives = parseAlternatives(binding);
-  return alternatives?.some((chords) =>
-    chords.length === 1 && equalChords(onPlatform(chords[0]!, platform), pressedChord(e, platform))) ?? false;
+  const pressed = pressedChord(e, platform);
+  if (bindsTo(binding, pressed, platform)) return true;
+  if (!byPlace) return false;
+  const equal = placedEqual(e, pressed);
+  if (equal !== null && bindsTo(binding, equal, platform)) return true;
+  return matchesPlacedDigit(e, binding, platform) && !signWanted(pressed, platform);
+}
+
+/// Questa combinazione è l'accordo scritto per il solo posto della cifra,
+/// qualunque segno il tasto scriva? Lo chiede chi ha già deciso che il segno non
+/// è di nessuno: la nota, dove una scorciatoia di Fub vince su una di CodeMirror.
+export function matchesPlacedDigit(e: KeyChord, binding: string | null, platform: KeyboardPlatform = "any"): boolean {
+  const digit = placedDigit(e, pressedChord(e, platform));
+  return digit !== null && !(platform === "other" && e.metaKey) && bindsTo(binding, digit, platform);
+}
+
+/// L'accordo `pressed` è una delle alternative di `binding`, da solo.
+function bindsTo(binding: string | null, pressed: Chord, platform: KeyboardPlatform): boolean {
+  return parseAlternatives(binding)?.some((chords) =>
+    chords.length === 1 && equalChords(onPlatform(chords[0]!, platform), pressed)) ?? false;
+}
+
+/// Un comando della shell vuole il segno premuto, da solo o per cominciare una
+/// sequenza.
+function signWanted(pressed: Chord, platform: KeyboardPlatform): boolean {
+  const signs = signReadings(pressed);
+  return allCommands().some((entry) => parseAlternatives(entry.binding)?.some((chords) =>
+    signs.some((sign) => equalChords(onPlatform(chords[0]!, platform), sign))));
 }
 
 /// Il comando il cui accordo efficace corrisponde, se ce n'è uno.
@@ -1217,14 +1248,18 @@ export function matchesBinding(
 /// **Il primo**, e l'ordine è quello di `allCommands`: con un conflitto in piedi
 /// qualcuno deve vincere, e vincere in modo prevedibile è meglio che non fare
 /// niente — chi preme quei tasti vuole che succeda qualcosa. Che ci sia un
-/// conflitto lo dice `conflicts`, una volta sola, invece che ogni volta che si
+/// conflitto lo dice `conflicts` (`key-conflicts.ts`), una volta sola, invece che ogni volta che si
 /// preme.
 ///
 /// Guarda le sole scorciatoie di un accordo: la tastiera dell'app passa da
 /// `advance`, che le comprende tutte. Questo resta perché è la domanda che fa chi
 /// ha in mano un tasto e nessuno stato — la palette, un banco.
 export function findByChord(entries: CommandEntry[], e: KeyChord): CommandEntry | undefined {
-  return entries.find((entry) => matchesBinding(e, entry.binding));
+  for (const pressed of readings(e, pressedChord(e))) {
+    const found = entries.find((entry) => bindsTo(entry.binding, pressed, "any"));
+    if (found) return found;
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -1307,48 +1342,27 @@ export function advance(
     return waiting ? { type: "annulla" } : { type: "passa" };
   }
 
-  const pressedKey = pressedChord(e, platform);
   const step = waiting ? waiting.pressed.length : 0;
-  let longest: Chord[] | null = null;
-
-  for (const entry of entries) {
-    for (const written of parseAlternatives(entry.binding) ?? []) {
-      const chords = written.map((a) => onPlatform(a, platform));
-      if (chords.length <= step) continue;
-      if (waiting && !waiting.pressed.every((a, i) => equalChords(a, chords[i]!))) continue;
-      if (!equalChords(chords[step]!, pressedKey)) continue;
-      if (chords.length === step + 1) return { type: "esegue", entry };
-      longest ??= chords;
+  // Prima il segno, poi il posto: una lettura vale solo se nessun comando
+  // vuole quella prima.
+  for (const pressedKey of readings(e, pressedChord(e, platform))) {
+    let continues = false;
+    for (const entry of entries) {
+      for (const written of parseAlternatives(entry.binding) ?? []) {
+        const chords = written.map((a) => onPlatform(a, platform));
+        if (chords.length <= step) continue;
+        if (waiting && !waiting.pressed.every((a, i) => equalChords(a, chords[i]!))) continue;
+        if (!equalChords(chords[step]!, pressedKey)) continue;
+        if (chords.length === step + 1) return { type: "esegue", entry };
+        continues = true;
+      }
     }
-  }
-
-  if (longest) {
-    const pressed = [...(waiting?.pressed ?? []), pressedKey];
-    return { type: "attende", waiting: { pressed, label: pressed.map(write).join(" ") } };
+    if (continues) {
+      const pressed = [...(waiting?.pressed ?? []), pressedKey];
+      return { type: "attende", waiting: { pressed, label: pressed.map(write).join(" ") } };
+    }
   }
   return waiting ? { type: "annulla" } : { type: "passa" };
-}
-
-/// Due o più comandi sullo stesso accordo, raggruppati.
-///
-/// È l'unica cosa di questa voce che senza pensarci non verrebbe gratis: la
-/// palette mostra l'accordo di ognuno, ma nessuno guarda venti righe per
-/// scoprire che due dicono `Mod-g`. Il confronto è sull'accordo **normalizzato**
-/// — i modificatori ordinati e minuscoli — o `Shift-Mod-g` e `Mod-Shift-g`
-/// sarebbero due accordi diversi per la tastiera e uguali per le dita. Ed è
-/// sulla forma piegata: `Ctrl-Tab` e `Mod-Tab` sono lo stesso gesto fuori dal
-/// Mac.
-export function conflicts(entries: CommandEntry[]): CommandEntry[][] {
-  const byChord = new Map<string, Map<string, CommandEntry>>();
-  for (const entry of entries) {
-    for (const chords of parseAlternatives(entry.binding) ?? []) {
-      const key = foldedKey(chords);
-      const group = byChord.get(key) ?? new Map<string, CommandEntry>();
-      group.set(entry.id, entry);
-      byChord.set(key, group);
-    }
-  }
-  return [...byChord.values()].map((group) => [...group.values()]).filter((group) => group.length > 1);
 }
 
 /// Una scorciatoia in forma canonica: gli accordi in ordine, i modificatori in
@@ -1365,31 +1379,6 @@ export function normalize(binding: string): string | null {
 export function foldedChord(binding: string): string | null {
   const chords = parseChords(binding);
   return chords ? foldedKey(chords) : null;
-}
-
-/// Le scorciatoie rese **irraggiungibili** perché un'altra è un loro prefisso.
-///
-/// È il conflitto che nasce con le sequenze e che `conflicts` non può vedere:
-/// `Mod-k` e `Mod-k d` non sono lo stesso accordo, sono uno l'inizio dell'altro,
-/// e per la regola di `advance` il short vince e il lungo non si preme mai. Detto
-/// all'avvio insieme agli altri, è una riga da sistemare nelle impostazioni;
-/// scoperto premendo, sarebbe una tastiera che qualche volta non risponde.
-export function shadowedPrefixes(
-  entries: CommandEntry[],
-): { short: CommandEntry; long: CommandEntry[] }[] {
-  const read = entries.flatMap((entry) =>
-    (parseAlternatives(entry.binding) ?? []).map((chords) => ({ entry, chords })));
-  const result: { short: CommandEntry; long: CommandEntry[] }[] = [];
-  for (const short of read) {
-    const long = read
-      .filter((candidate) =>
-        candidate.entry.id !== short.entry.id &&
-        candidate.chords.length > short.chords.length &&
-        short.chords.every((a, i) => equalChords(fold(a), fold(candidate.chords[i]!))))
-      .map((candidate) => candidate.entry);
-    if (long.length > 0) result.push({ short: short.entry, long });
-  }
-  return result;
 }
 
 /// Gli accordi che questa shell **non sa premere**, con chi li ha scritti.
@@ -1425,71 +1414,4 @@ export function rejectedChords(entries: CommandEntry[]): CommandEntry[] {
   // scorciatoia (IMP-140).
   return entries.filter((e) =>
     e.binding !== null && e.binding.trim() !== "" && normalizeAlternatives(e.binding) === null);
-}
-
-export type KeybindingIssue =
-  | { readonly type: "collision"; readonly chord: string; readonly commands: readonly CommandEntry[] }
-  | { readonly type: "shadowed"; readonly chord: string; readonly short: CommandEntry; readonly long: readonly CommandEntry[] }
-  | { readonly type: "invalid"; readonly binding: string; readonly command: CommandEntry };
-
-/** Typed data for the shortcuts panel: filter without parsing localized prose. */
-export function keybindingIssues(entries: CommandEntry[], filter = ""): KeybindingIssue[] {
-  const visible = entries.filter((entry) =>
-    `${entry.id} ${entry.title} ${entry.binding ?? ""}`.toLocaleLowerCase()
-      .includes(filter.toLocaleLowerCase()));
-  const byChord = new Map<string, CommandEntry[]>();
-  for (const entry of entries) {
-    for (const chords of parseAlternatives(entry.binding) ?? []) {
-      const chord = foldedKey(chords);
-      const group = byChord.get(chord) ?? [];
-      if (!group.some((item) => item.id === entry.id)) group.push(entry);
-      byChord.set(chord, group);
-    }
-  }
-  const shown = new Set(visible.map((entry) => entry.id));
-  return [
-    ...[...byChord].filter(([, group]) => group.length > 1 &&
-      group.some((entry) => shown.has(entry.id)))
-      .map(([chord, commands]): KeybindingIssue => ({ type: "collision", chord, commands })),
-    ...shadowedPrefixes(entries).filter(({ short, long }) =>
-      shown.has(short.id) || long.some((entry) => shown.has(entry.id)))
-      .map(({ short, long }): KeybindingIssue => ({
-        type: "shadowed", chord: short.binding ?? "", short, long,
-      })),
-    ...rejectedChords(visible).map((command): KeybindingIssue => ({
-      type: "invalid", binding: command.binding ?? "", command,
-    })),
-  ];
-}
-/// Tutto ciò che non torna negli accordi, in una frase, o `null` se torna tutto.
-///
-/// Le tre cose si dicono insieme perché chiedono la stessa cosa a chi legge —
-/// aprire le impostazioni e cambiare una riga — e perché sono tre modi di avere
-/// un comando che non risponde: due che se lo contendono, uno coperto dal
-/// proprio prefisso, uno scritto in un modo che non si può premere. Ognuna
-/// **nomina i comandi**: «hai due comandi sullo stesso tasto» manda a cercare
-/// quali.
-export function conflictMessage(entries: CommandEntry[]): string | null {
-  const phrases: string[] = [];
-  for (const g of conflicts(entries)) {
-    phrases.push(
-      t("commands.conflict", {
-        chord: g[0]!.binding ?? "",
-        commands: g.map((e) => e.title).join(", "),
-      }),
-    );
-  }
-  for (const { short, long } of shadowedPrefixes(entries)) {
-    phrases.push(
-      t("commands.shadowed", {
-        chord: short.binding ?? "",
-        command: short.title,
-        commands: long.map((e) => `${e.title} («${e.binding}»)`).join(", "),
-      }),
-    );
-  }
-  for (const entry of rejectedChords(entries)) {
-    phrases.push(t("commands.rejected", { chord: entry.binding ?? "", command: entry.title }));
-  }
-  return phrases.length === 0 ? null : phrases.join(" ");
 }
