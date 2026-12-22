@@ -3,7 +3,9 @@
 // raccoglitore `⋯N` quando lo spazio non basta, modifica sul posto di nome e
 // figura, menu contestuale, riordino e cancellazione con Annulla.
 import { t, type Key } from "../../i18n/strings";
+import { animate } from "../../moto/animate";
 import { createGlider, type Glider } from "../../moto/glider";
+import { DURATION } from "../../moto/spring";
 import { iconEl } from "../icons";
 import { openLifetime, type Lifetime } from "../lifetime";
 import { marginIconName, mountMarginIcons } from "./icons";
@@ -24,6 +26,7 @@ import {
   type MarginLayout,
   type MarginTab,
 } from "./model";
+import { canMove, EASE, openRuns } from "./motion";
 import { resetLayout, withoutReset, withTabBack } from "./undo";
 import type { MarginEdit } from "./vault-layout";
 
@@ -89,7 +92,10 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
      gruppo che ne mostra di più (a parità, dal Vault). La scheda ricordata di
      ogni gruppo resta sempre in fila. Se nemmeno così c'è posto, la scheda
      scelta mostra solo la figura. */
-  const fitTabs = (): void => {
+  const runs = openRuns(lifetime);
+  const fitTabs = (instant = true): void => {
+    // Una larghezza a metà corsa non è una misura.
+    runs.settle();
     const layout = getLayout();
     const fileGroup = getFileGroup();
     const groups = [...container.querySelectorAll<HTMLElement>(".mgroup")].flatMap((el) => {
@@ -161,7 +167,36 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       if (excess > 0) container.classList.add("tight");
     }
     container.classList.remove("fit");
-    placeThumb(true);
+    placeThumb(instant);
+  };
+
+  /// Le larghezze delle schede prima che se ne scelga un'altra, finché il
+  /// fotogramma non le confronta con quelle nuove; `null` se la fila cambia
+  /// senza una scelta: allora non corre niente (`setTab` del prototipo).
+  let before: Map<string, number> | null = null;
+  const widths = (): Map<HTMLElement, number> =>
+    new Map([...container.querySelectorAll<HTMLElement>("button.mtab[data-mtab]")].map((el) => [el, el.offsetWidth]));
+  /// Sceglie una scheda col gesto: la luce ci scorre e le larghezze si danno
+  /// il cambio con la molla. La misura qui si fa solo a una scelta, coi bottoni
+  /// ancora fermi sullo schermo; un'altra scelta prima del fotogramma tiene la
+  /// prima misura.
+  const pickTab = (id: string): void => {
+    if (canMove() && before === null) {
+      before = new Map([...widths()].map(([el, w]) => [el.dataset.mtab!, w]));
+    }
+    change((now) => picked(now, id));
+    if (fitFrame === 0) before = null;
+  };
+  const growTabs = (from: ReadonlyMap<string, number>): void => {
+    for (const [el, to] of widths()) {
+      const was = from.get(el.dataset.mtab!) ?? 0;
+      if (was > 0 && to > 0 && Math.abs(to - was) > 0.5) {
+        // `minWidth` non c'è nel prototipo: là la scheda scelta parte già dai
+        // suoi 68 px minimi, con un salto. Senza il minimo, `flex` la tiene
+        // alla larghezza della corsa: altrimenti la fila la schiaccia.
+        runs.spring(el, (k) => ({ width: `${was + (to - was) * k}px`, minWidth: "0px", flex: "0 0 auto" }));
+      }
+    }
   };
 
   // `sync` non misura subito: la misura delle schede e della pastiglia legge
@@ -175,9 +210,12 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
   let fitAnimate = false;
   const fitNow = (): void => {
     fitFrame = 0;
-    fitTabs();
-    placeThumb(!fitAnimate);
+    const from = fitAnimate ? before : null;
+    before = null;
     fitAnimate = false;
+    // La luce legge il suo arrivo prima che le larghezze si mettano a correre.
+    fitTabs(from === null);
+    if (from) growTabs(from);
   };
   const scheduleFit = (animateThumb: boolean): void => {
     fitAnimate ||= animateThumb;
@@ -232,6 +270,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(at.bottom + 6)}px`;
     pickEl = menu;
+    animate(menu, { from: { opacity: 0 }, duration: DURATION.state, easing: EASE, lifetime: life });
     // Il fuoco resta nel campo del nome.
     life.listen(menu, "mousedown", (e) => e.preventDefault());
     life.listen(menu, "click", (e) => {
@@ -324,7 +363,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     };
 
     // Il campo cresce col nome: la fila si rimisura a ogni lettera.
-    editLife.listen(input, "input", fitTabs);
+    editLife.listen(input, "input", () => fitTabs());
     editLife.listen(icoBtn, "click", (e) => {
       e.stopPropagation();
       if (pickEl) {
@@ -427,7 +466,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     const siblings = layout.tabs.filter((x) => x.group === tab.group);
     const idx = siblings.findIndex((x) => x.id === tab.id);
     const pick = (): void => {
-      if (btn.getAttribute("aria-selected") !== "true") change((now) => picked(now, id));
+      if (btn.getAttribute("aria-selected") !== "true") pickTab(id);
     };
 
     const items: MenuItem[] = [
@@ -502,8 +541,9 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
 
   const startNewTab = (group: MarginGroup): void => {
     const name = t("margine.tab.nuova");
-    const { id } = withTab(getLayout(), group, name, "note", newTabId?.());
-    change((now) => picked(withTab(now, group, name, "note", id).layout, id));
+    const icon = group === "vault" ? "vault" : "note";
+    const { id } = withTab(getLayout(), group, name, icon, newTabId?.());
+    change((now) => picked(withTab(now, group, name, icon, id).layout, id));
     const btn = container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${id}"]`);
     const created = tabOf(id);
     if (btn && created) startEdit(created, btn);
@@ -536,7 +576,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         startEdit(tab, btn);
         return;
       }
-      change((now) => picked(now, tab.id));
+      pickTab(tab.id);
     });
     life.listen(btn, "contextmenu", (e) => {
       e.preventDefault();
@@ -575,7 +615,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
           label: marginTabLabel(tab),
           icon: tab.icon,
           run: () => {
-            change((now) => picked(now, tab.id));
+            pickTab(tab.id);
             // Da tastiera il fuoco va alla scheda rientrata in fila.
             if (e.detail === 0) container.querySelector<HTMLElement>(`.mtab[data-mtab="${tab.id}"]`)?.focus({ preventScroll: true });
           },
@@ -643,7 +683,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     e.preventDefault();
     const nextId = next?.dataset.mtab;
     if (nextId) {
-      change((now) => picked(now, nextId));
+      pickTab(nextId);
       container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${nextId}"]`)?.focus();
     }
   });
@@ -682,7 +722,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
           : ids[Math.min(ids.length - 1, Math.max(0, at + Math.sign(wheel.acc)))];
       wheel.acc = 0;
       wheel.at = e.timeStamp;
-      if (next && next !== here) change((now) => picked(now, next));
+      if (next && next !== here) pickTab(next);
     },
     { passive: false },
   );
@@ -704,6 +744,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     if (sig === lastSig) return;
     lastSig = sig;
 
+    runs.settle();
     renderLife?.close();
     const life = openLifetime();
     renderLife = life;

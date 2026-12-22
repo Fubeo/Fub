@@ -11,6 +11,9 @@ import { findTextEditorOrThrow } from "../text/test-support";
 import { at, held, life } from "./leap-test-support";
 import { settle } from "./test-support";
 
+// Ogni prova monta e ridisegna il foglio intero in happy-dom: due o tre decimi di secondo da sola, più di cinque secondi a macchina carica.
+vi.setConfig({ testTimeout: 20_000 });
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -506,6 +509,19 @@ describe("il fuoco di chi scrive altrove", () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it("la cella che la coda ha lasciato aperta si conferma da sé: per chi salva è lo stesso testo", async () => {
+    const { field } = elsewhere();
+    const { engine, viewport, ctrl, type, release, cells } = await held({ landing: A5 });
+    viewport.focus();
+    ctrl("End");
+    type("12");
+    field.focus();
+    const mark = engine.writesMark();
+    await release();
+    expect(cells()).toEqual(["s1!A5=12"]);
+    expect(engine.writesMark()).toBe(mark);
+  });
+
   it("entrare nella casella del nome annulla il salto, e ciò che ci si scrive resta", async () => {
     const { host, engine, viewport, ctrl, type, key, release, cells } = await held({ landing: A5 });
     viewport.focus();
@@ -538,7 +554,7 @@ describe("ciò che non entra si dice, e chi salva lo sa", () => {
     await vi.advanceTimersByTimeAsync(HELD_WAIT);
     await turns();
   };
-  const clock = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  const clock = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true, advanceTimeDelta: 1 });
   /// Come finisce la promessa di chi salva: `null` finché aspetta.
   const outcome = (engine: Awaited<ReturnType<typeof held>>["engine"]) => {
     const end: { now: "scritto" | "rifiutato" | null } = { now: null };

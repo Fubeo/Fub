@@ -69,6 +69,7 @@ vi.mock("../../../state/document-controller", () => ({
 vi.mock("../../../state/document-session", () => ({
   documentSessions: {
     get: (doc: string) => world.sessions.get(doc) ?? null,
+    saveState: (doc: string) => world.sessions.get(doc)?.saveState() ?? null,
     saveSummary: () => world.saveSummary,
     subscribe: (fn: () => void) => {
       world.sessionListeners.add(fn);
@@ -161,6 +162,27 @@ afterEach(() => {
 });
 
 describe("la riga di stato del riquadro (T11)", () => {
+  it("un file che non si è letto, o senza sessione, non dice «Salvato»; letto di nuovo sì", () => {
+    let unread = true;
+    const heard = new Set<() => void>();
+    const pane = makePane("Modifica");
+    Object.assign(pane.surface, {
+      status: { counts: true, items: () => [], unreadable: () => unread, subscribe: (fn: () => void) => (heard.add(fn), () => heard.delete(fn)) },
+    });
+    world.panes.set("p1", pane);
+    const save = mountPaneStatus(life)!.querySelector<HTMLElement>(".status-save")!;
+    expect(save.hidden).toBe(true);
+    unread = false;
+    for (const fn of heard) fn();
+    expect(save.hidden).toBe(false);
+    expect(save.dataset.state).toBe("done");
+    world.sessions.delete("Progetti/Mostra.md");
+    emit("active-doc", "Progetti/Mostra.md");
+    expect(save.hidden).toBe(true);
+    life.close();
+    expect(heard.size).toBe(0);
+  });
+
   it("monta footer.pane-status sotto #panes e segue il riquadro a fuoco", () => {
     const footer = mountPaneStatus(life)!;
     expect(footer).not.toBeNull();

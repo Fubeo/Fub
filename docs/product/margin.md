@@ -96,12 +96,30 @@ schede del Vault restano in tutti e due i casi.
   tastiera: ↑/↓ di 16 px (64 con Maiusc),
   Inizio al minimo, Fine al contenuto, Invio o Spazio per il menu.
 
+### Come si muovono
+
+Un'altezza che cambia (tasti, menu, doppio clic) cresce o si stringe con la
+molla Morbido e gli altri riquadri le vanno dietro. Un riquadro aggiunto si apre
+fino alla sua altezza e va in vista; uno tolto o spostato si chiude, e la scheda
+d'arrivo si accende per 900 ms. Mentre si trascina una testata le altezze stanno
+ferme, e l'etichetta sotto il puntatore dice «Sposta in «…»».
+
+La disposizione cambia e si salva subito, senza aspettare il moto: a chiudersi è
+un'immagine inerte del riquadro, fuori dal fuoco, dai clic e dai lettori di
+schermo. Un secondo gesto parte da ciò che si vede e conta le altezze a riposo;
+«Annulla» a metà toglie l'immagine e rimette il riquadro. Cambiare scheda o
+file, o rifare la barra, ferma tutto. Col moto ridotto si passa subito allo
+stesso stato finale. Le corse stanno in `apps/client/src/ui/margin/motion.ts`.
+
 ## Schede: scorrerle, riordinarle, eliminarle
 
 - Le frecce e la rotella passano alla scheda vicina e ai capi si fermano;
   Ctrl+Maiusc+←/→ riordina dentro il gruppo; Canc elimina e il
   fuoco passa alla scheda che resta scelta; Maiusc+F10 apre il menu. A ogni gruppo resta almeno una scheda. Cambiando scheda la pila entra
-  scorrendo dal lato della scheda scelta, salvo col moto ridotto.
+  scorrendo dal lato della scheda scelta, la luce scorre sulla scheda e le due
+  larghezze si danno il cambio con la molla, salvo col moto ridotto.
+- Una scheda nuova del Vault nasce con la figura del Vault, una del file con
+  quella della nota.
 - Se la fila non ci sta si accorcia prima il nome della scheda scelta; poi le
   ultime vanno nel «⋯N» del loro gruppo, dal gruppo che ne mostra di più e a
   parità dal Vault. La scheda ricordata di ogni gruppo resta in fila. Le frecce

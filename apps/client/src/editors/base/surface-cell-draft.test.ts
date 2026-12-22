@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import { forwardNotice } from "../../state/kernel";
+import { commitFields, fieldsHold } from "../../state/open-fields";
 import { mountBaseSurface } from "./surface";
 
 // Il testo che si sta scrivendo in una cella, non ancora confermato, non si
@@ -237,6 +238,46 @@ describe("la cella in modifica e la nota cambiata da fuori (IMP-137)", () => {
       expect(host.querySelector('.conflict-banner [data-choice="mine"]')?.textContent).toBe("Copia il mio testo");
       expect(notes[0]!.stato).toBe("Scaduta");
       void invokeCommand;
+    } finally { close(); }
+  });
+});
+
+describe("la cella in modifica e la pagina che se ne va", () => {
+  it("senza che il fuoco se ne vada si scrive, e poi non tiene più niente", async () => {
+    const { host, notes, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Arrivata");
+      expect(fieldsHold()).toBe(false);
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      expect(fieldsHold()).toBe(true);
+      expect(await commitFields()).toEqual([]);
+      expect(notes[0]!.stato).toBe("Testo digitato");
+      expect(fieldsHold()).toBe(false);
+    } finally { close(); }
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("un conflitto rifiuta con la ragione, e il testo aspetta la scelta", async () => {
+    const { host, notes, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      notes[0]!.stato = "Scaduta";
+      expect((await commitFields())[0]!.reason).toContain("«Nebbia» è cambiata mentre scrivevi in «stato»");
+      expect(notes[0]!.stato).toBe("Scaduta");
+      expect(host.querySelector(".conflict-banner")).not.toBeNull();
+      expect(fieldsHold()).toBe(true);
+    } finally { close(); }
+  });
+
+  it("una scrittura fallita rifiuta, e il testo resta nella cella", async () => {
+    const { host, invokeCommand, close } = await opened();
+    try {
+      type(cell(host, "Opere/Nebbia.md"), "Testo digitato");
+      invokeCommand.mockImplementationOnce(async () => { throw new Error("disco pieno"); });
+      expect((await commitFields())[0]!.reason).toContain("disco pieno");
+      expect(cell(host, "Opere/Nebbia.md").value).toBe("Testo digitato");
+      expect(fieldsHold()).toBe(true);
+      expect(await commitFields()).toEqual([]);
     } finally { close(); }
   });
 });

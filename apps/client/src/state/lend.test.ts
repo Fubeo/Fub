@@ -296,6 +296,38 @@ describe("un Word prestato a WordCraft", () => {
     expect(written(host)).toBe("oh, ciao");
   });
 
+  it("il testo che la scheda tiene ancora si registra prima della sola lettura, anche se ci mette", async () => {
+    await start();
+    const [{ documentSessions }, lend] = await Promise.all([import("./document-session"), import("./lend")]);
+    await open("Benvenuto.md");
+    await waitFor("la nota è aperta", () => document.querySelector(".pane .cm-content") !== null);
+    const session = documentSessions.get("Benvenuto.md")!;
+    let listener: (pending: boolean) => void = () => {};
+    let write = (): void => {};
+    const steps: string[] = [];
+    documentSessions.attachSurface("Benvenuto.md", {
+      id: "tiene",
+      sync: () => {},
+      commitPending: () => new Promise<void>((resolve) => {
+        write = () => { steps.push("scritto"); listener(false); resolve(); };
+      }),
+      watchPending: (next) => { listener = next; return () => {}; },
+      pendingText: () => session.text(),
+    });
+    listener(true);
+    const content = () => document.querySelector<HTMLElement>(".pane .cm-content")!;
+    const before = content().getAttribute("contenteditable");
+    const reservation = lend.reserveLend("Benvenuto.md", () => true);
+    await settle();
+    // La registrazione non è finita: la scheda è ancora com'era.
+    expect(steps).toEqual([]);
+    expect(content().getAttribute("contenteditable")).toBe(before);
+    write();
+    await waitFor("la scheda è in sola lettura", () => content().getAttribute("contenteditable") !== before || content().getAttribute("aria-readonly") === "true");
+    expect(steps).toEqual(["scritto"]);
+    reservation.cancel();
+  });
+
   it("l'app che non parte rende la scheda scrivibile", async () => {
     const host = await start();
     await open("Lettera.docx");

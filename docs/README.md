@@ -70,7 +70,7 @@ dalla penna alle tavole, dall'import all'export, fino ai disegni grandi.
   [Componenti e confini](architecture/components-and-boundaries.md)
 - [Modello del documento](architecture/document-model.md) e
   [Storage e identità](architecture/storage-and-identity.md)
-- [Runtime, eventi e job](architecture/runtime-events-and-jobs.md)
+- [Runtime, eventi e job](architecture/runtime-events-and-jobs.md) e [quando la pagina se ne va](architecture/page-leaving.md)
 - [Frontend e IPC](architecture/frontend-and-ipc.md),
   [i comportamenti della shell](architecture/shell-behaviours.md), [il fuoco e la tastiera nella shell](architecture/shell-focus.md), [i valori delle impostazioni](architecture/setting-values.md) e
   [la cornice del telefono](architecture/phone-frame.md)

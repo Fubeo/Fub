@@ -525,6 +525,8 @@ export interface ChildBridge {
   discardKeeping(): Promise<void>;
   /** Hands a link or tag to the main window, which can open it. */
   navigate(target: NavigateTarget): void;
+  /** Whether the window has text the main window never confirmed. */
+  undelivered(): boolean;
   dispose(): boolean;
 }
 
@@ -741,6 +743,8 @@ export function attachChildBridge(
       if (alive) port.postMessage({ ...id, kind: "navigate", target } satisfies RemoteMessage);
     },
     resolveConflict,
+    undelivered: () => alive && (pending.length > 0 || outstanding || recovery !== null
+      || (failed && initialized && normalized(current()) !== authoritative)),
     discardKeeps: async () => {
       if (!alive) throw new Error(t("errors.bridge.not_ready"));
       const answer = await ask({ ...id, kind: "keep-probe", token: crypto.randomUUID() }, PROBE_WAIT_MS);

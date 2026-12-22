@@ -9,7 +9,7 @@ import type { IndexQuery, IndexResult } from "../../host/contract";
 import { forwardNotice } from "../../state/kernel";
 import { NO_RENDER_CONTEXT } from "../../ui/custom";
 import { closeContextMenu } from "../../ui/menu";
-import { mountBaseEmbed } from "./surface";
+import { mountBaseEmbed } from "./embed";
 
 const notified = vi.hoisted(() => [] as { message: string; tone?: string }[]);
 vi.mock("../../ui/notify", () => ({
