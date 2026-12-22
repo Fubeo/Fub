@@ -57,6 +57,11 @@ export function selectionColumnFit(): Extension {
       private observer: MutationObserver | null = null;
       private observedLayer: HTMLElement | null = null;
 
+      /// Una misura già in fila arriva anche dopo `destroy` (un documento nuovo
+      /// rifà i plugin, la vista resta): non deve riattaccare l'osservatore, che
+      /// nessuno staccherebbe più.
+      private destroyed = false;
+
       constructor(private readonly view: EditorView) {
         this.attachObserver();
         this.schedule();
@@ -76,6 +81,7 @@ export function selectionColumnFit(): Extension {
       }
 
       destroy(): void {
+        this.destroyed = true;
         this.observer?.disconnect();
         this.observer = null;
         this.observedLayer = null;
@@ -101,6 +107,7 @@ export function selectionColumnFit(): Extension {
             return null;
           },
           write: () => {
+            if (this.destroyed) return;
             this.attachObserver();
             fitSelectionLayer(this.view);
           },
