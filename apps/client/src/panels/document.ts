@@ -84,7 +84,7 @@ import {
   setPanesEl,
   type PaneFrame,
 } from "./document-frames";
-import { cancelTabReveal, drawTab, focusedTab, focusPaneTab, sameControlForClickRuns } from "./document-tabs";
+import { cancelTabReveal, drawTab, focusedTab, followChromePrefs, focusPaneTab, sameControlForClickRuns } from "./document-tabs";
 import { drawToolbar } from "./document-head";
 import { followWidthSteps, unfollowWidthSteps } from "../ui/width-steps";
 
@@ -131,6 +131,7 @@ export type { DocumentDeps } from "../state/document-controller";
 export function mountDocument(lifetime: Lifetime, d: DocumentDeps): void {
   setDeps(d);
   lifetime.add(registerFormatIcons());
+  followChromePrefs(lifetime);
   // I pulsanti della barra sono comandi: quando l'elenco cambia — un
   // componente acceso o spento — ogni riquadro ridisegna la sua.
   lifetime.add(on("commands", () => {

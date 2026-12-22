@@ -93,6 +93,7 @@ import {
 } from "./settings-form";
 import { SETTINGS_PAGES, placeOf } from "./settings-layout";
 import {
+  disposeSettingsNav,
   modifiedCountsByPage,
   pageIdForEntry,
   resolvePageId,
@@ -409,6 +410,9 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   lifetime.add(useSettingsIcons());
   countEl = optional("settings-count");
   tabsEl.setAttribute("role", "tablist");
+  // La guida della colonna ascolta la finestra: se ne va col pannello.
+  const navEl = tabsEl;
+  lifetime.add(() => disposeSettingsNav(navEl));
   bodyEl.setAttribute("role", "tabpanel");
   bodyEl.id = settingsTabsId;
   const closeButton = $("#settings-close");
