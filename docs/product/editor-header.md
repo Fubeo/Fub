@@ -49,8 +49,10 @@ cssclasses: [wide, sans]
 - **Il titolo lungo va a capo.** Un nome lungo, o un `title:` che è una
   frase, si legge tutto su più righe, in Scrittura mentre si scrive e in
   Lettura, con le righe bilanciate come il titolo del prototipo (`.ptitle`,
-  `text-wrap: balance`); la testata si allunga con lui. Il campo resta una
-  riga sola di testo: Invio e Maiusc+Invio non vanno a capo (Invio rinomina
+  `text-wrap: balance`); la testata si allunga con lui. Si va a capo fra le
+  parole: si spezza solo una parola che da sola non sta nella riga, e per
+  questo nei fogli più stretti il titolo e i titoli del testo rimpiccioliscono.
+  Il campo resta una riga sola di testo: Invio e Maiusc+Invio non vanno a capo (Invio rinomina
   o scrive `title:` e porta al testo), e un a capo incollato o trascinato,
   con gli spazi attorno, diventa uno spazio, così né il nome del file né
   `title:` hanno mai righe. ↓ dal titolo porta subito alla voce dopo anche da
@@ -253,12 +255,14 @@ cssclasses: [wide, sans]
   la riscrittura perderebbe non si toccano: il menu apre lo YAML sulla loro
   riga.
 - **La misura.** Il titolo è di 40 px su 46 in «Comoda» e 34 su 40 in
-  «Compatta» (31 su 37 al telefono); la colonna dei nomi è larga 150 px (124
+  «Compatta» (31 su 37 in un foglio sotto i 480 px e al telefono, 20 su 26
+  sotto i 240); la colonna dei nomi è larga 150 px (124
   con la finestra sotto i 940 px, 108 al telefono). La pagina ha 104 px di
   margine a sinistra, dove stanno «+» e la maniglia del blocco, e 96 a destra;
   con la finestra sotto i 940 px 64 e 48, sotto i 620 40 e 20; un foglio sotto
-  i 560 px (due affiancati) ha 40 e 20 anche in una finestra larga, al
-  telefono 18. I margini sono gli stessi in ogni modalità, così cambiarla non
+  i 620 px (due affiancati) ha 60 e 24 anche in una finestra larga, sotto i 240
+  (quattro in una finestra stretta) 40 e 8, con «+» e maniglia in colonna e il
+  valore di una proprietà sotto il suo nome; al telefono 18. I margini sono gli stessi in ogni modalità, così cambiarla non
   sposta il testo.
 - **La tastiera.** ↓ dal titolo passa per i valori, «Altre N» e «Aggiungi una
   proprietà», e dall'ultimo arriva alla prima riga del testo; ↑ sulla prima

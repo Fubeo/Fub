@@ -7,6 +7,8 @@ export const EN_LEGATO: Record<keyof typeof IT_LEGATO, string> = {
   "legato.chain.linked": "Scrolling together · click to separate",
   "legato.chain.pane_linked": "Linked pane: follows openings of other linked panes · click to unlink",
   "legato.chain.unlinked": "Scroll panes of this file together",
+  "legato.chain.linked_state": "Panes of this file scroll together",
+  "legato.chain.pane_linked_state": "Linked pane",
   "legato.resume.page": "Resumed at page {n}",
   "legato.resume.spot": "Resumed where you left off",
   "legato.resume.top": "From the top",

@@ -517,6 +517,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       icon: "painter",
       pri: 1,
       on: (s) => s.painter === true,
+      inHand: true,
       off: (s) => engineOff(s, "edit.pasteFormat"),
       run: () => {
         deps.painter();

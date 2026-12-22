@@ -150,6 +150,12 @@
   font-weight: 600;
 }
 
+/* La rinomina gli dà anche `.sheet-title`, che è una riga flessibile: lì i
+   puntini non compaiono e il nome finiva tagliato a metà lettera. */
+.ph-name.sheet-title {
+  display: block;
+}
+
 .pane[data-focus] .ph-name {
   color: var(--text);
 }

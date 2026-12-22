@@ -25,6 +25,7 @@ import { notify } from "../ui/notify";
 import { revealSidePanel } from "../ui/side-panels";
 import { t } from "../i18n/strings";
 import { setTooltip } from "../ui/tooltip";
+import { chainMenuItems } from "./pane-chain";
 import { notePaneItems, pageZoomFitItems } from "./pane-menu";
 import { openTabSwitcher } from "../shells/scrittoio/tab-switcher/tab-switcher";
 import { openEntries } from "../state/open-order";
@@ -681,13 +682,15 @@ function openPaneMenu(r: Pane, event: MouseEvent): void {
       ...closing,
     ],
   }) : paneItems(r, doc, offered, [...sourceItem, ...linkItems(r, offered)], tools, closing, chooseOther, page);
-  // «Si scrive» sta da sé, in cima: una riga lo separa dai gesti del riquadro.
-  if (writes.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
+  // In cima ciò che la testata non mostra, «Si scrive» e la catena di un
+  // riquadro stretto: una riga lo separa dai gesti del riquadro.
+  const folded = [...writes, ...chainMenuItems(r.id, r.root)];
+  if (folded.length > 0 && items[0]) items[0] = { ...items[0], separator: true };
   // In testa, com'è il documento (parole, salvato): la nota del simulatore,
   // che una riga separa dai gesti.
   const stats = paneStatsItems(doc, doc ? surface?.status : null, doc ? "" : graphCountText(r.id), viewsFresh);
-  const first = writes[0] ?? items[0];
-  const rest = [...writes, ...items];
+  const first = folded[0] ?? items[0];
+  const rest = [...folded, ...items];
   if (stats.length > 0 && first) rest[0] = { ...first, separator: true };
   // Il menu della nota è il `pageMenu` del simulatore: la veste dell'editor,
   // senza testata e senza il piede della ricerca. Le altre superfici tengono

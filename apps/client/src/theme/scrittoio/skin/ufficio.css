@@ -171,6 +171,27 @@
   background: var(--overlay-active);
 }
 
+/* Il comando acceso piegato lì dentro (il pennello): i colori di un comando
+   acceso della barra e il trattino delle barre fluttuanti (`.svb-head` con
+   `data-has-active`), che lo distingue da un pulsante premuto. */
+.of-bar .of-more[data-has-active="true"] {
+  position: relative;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.of-bar .of-more[data-has-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
 .of-gl {
   width: 16px;
   text-align: center;

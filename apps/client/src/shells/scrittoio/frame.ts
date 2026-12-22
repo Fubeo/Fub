@@ -21,11 +21,9 @@ import { mountStatusBand } from "./frame/status-band";
 import { mountFrameNav, mountInspectorToggle } from "./frame/titlebar-buttons";
 import { mountVaultChip } from "./frame/vault-chip";
 import { mountWelcome } from "./frame/welcome";
-import { mountFrameIcons } from "./icons";
 import { mountTabSwitcher } from "./tab-switcher/tab-switcher";
 
 export function mountFrame(lifetime: Lifetime): void {
-  mountFrameIcons(lifetime);
   mountBrandMenu(lifetime);
   mountVaultChip(lifetime);
   mountFrameNav(lifetime);

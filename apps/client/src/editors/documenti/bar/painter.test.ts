@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DxPartContext, DxStateValue } from "../context";
 import type { DocSelection } from "../engine/protocol";
 import { createPainter } from "./painter";
+import { docBarSpec, type BarDeps } from "./spec";
 
 const sel = (from: number, to: number): DocSelection =>
   ({ anchor: { story: "body", path: [0], off: from }, focus: { story: "body", path: [0], off: to } }) as unknown as DocSelection;
@@ -293,5 +294,13 @@ describe("copia formato", () => {
     const t = setup({ copies: false });
     await t.arm();
     expect(t.painter.armed()).toBe(false);
+  });
+});
+
+describe("il pennello nel vassoio", () => {
+  it("è l'unica modalità in mano: piegato, lo dice «Altri comandi»", () => {
+    const spec = docBarSpec({ media: {} } as BarDeps, {} as Parameters<typeof docBarSpec>[1]);
+    const held = spec.sections.flatMap((section) => section.items ?? []).filter((item) => typeof item !== "string" && "inHand" in item && item.inHand);
+    expect(held.map((item) => (item as { id: string }).id)).toEqual(["painter"]);
   });
 });
