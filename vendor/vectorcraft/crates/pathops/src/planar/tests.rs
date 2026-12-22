@@ -1014,3 +1014,112 @@ fn many_lines_stay_quick() {
     assert!(faces.len() > 500, "{}", faces.len());
     assert!(started.elapsed().as_secs_f64() < 5.0, "{:?}", started.elapsed());
 }
+
+#[test]
+fn holes_touching_at_a_point_stay_holes() {
+    // Two small circles inside a big one, touching each other at (30,85): the big circle's face
+    // has both as holes, and every face and region is one of the three.
+    let circle = |cx: f64, cy: f64, r: f64| Shape::new(shapes::ellipse(Rect::new(cx - r, cy - r, cx + r, cy + r)), FillRule::EvenOdd, 0);
+    let closed = [circle(25.0, 85.0, 5.0), circle(30.0, 80.0, 20.0), circle(35.0, 85.0, 5.0)];
+    let (big, small) = (400.0 * std::f64::consts::PI, 25.0 * std::f64::consts::PI);
+    let (faces, _) = live_paint(&closed);
+    let regions = crate::regions(&closed);
+    for found in [&faces, &regions] {
+        let mut sizes: Vec<(Vec<usize>, f64)> = found.iter().map(|r| (r.sources.clone(), area(r))).collect();
+        sizes.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(sizes.iter().map(|s| s.0.clone()).collect::<Vec<_>>(), [vec![0, 1], vec![1], vec![1, 2]], "{sizes:?}");
+        for ((_, a), want) in sizes.iter().zip([small, big - 2.0 * small, small]) {
+            assert!((a - want).abs() < 0.5, "{a} vs {want}: {sizes:?}");
+        }
+    }
+}
+
+/// Patch di Fub (`0011-fori-che-si-toccano`, issue #943): shapes inside a square, or inside each
+/// other, that touch at one point. In every stacking order the regions are the faces Live Paint
+/// gives, of the areas worked out by hand, and none lies over another.
+#[test]
+fn shapes_touching_at_a_point_keep_their_regions_in_any_order() {
+    let circle = |x: f64, y: f64| Shape::new(shapes::ellipse(Rect::new(x, y, x + 10.0, y + 10.0)), FillRule::EvenOdd, 0);
+    let big = || rect(40.0, 50.0, 80.0, 90.0, 0);
+    // A frame, and a circle on its left side centred on a corner of its cutout.
+    let mut frame = rect(20.0, 10.0, 90.0, 70.0, 0);
+    frame.path.subpaths.extend(rect(30.0, 20.0, 55.0, 40.0, 0).path.subpaths);
+    frame.rule = FillRule::EvenOdd;
+    let on_the_side = Shape::new(shapes::ellipse(Rect::new(20.0, 30.0, 40.0, 50.0)), FillRule::EvenOdd, 0);
+    let round = 25.0 * std::f64::consts::PI;
+    // Each case: its shapes, and the faces as (the shapes covering it, its area).
+    type Case = (&'static str, Vec<Shape>, Vec<(Vec<usize>, f64)>);
+    let cases: Vec<Case> = vec![
+        (
+            "a circle on the side of a square (the issue)",
+            vec![big(), rect(60.0, 60.0, 70.0, 70.0, 0), circle(60.0, 70.0)],
+            vec![(vec![0], 1500.0 - round), (vec![0, 1], 100.0), (vec![0, 2], round)],
+        ),
+        (
+            "two squares at a corner",
+            vec![big(), rect(50.0, 60.0, 60.0, 70.0, 0), rect(60.0, 70.0, 70.0, 80.0, 0)],
+            vec![(vec![0], 1400.0), (vec![0, 1], 100.0), (vec![0, 2], 100.0)],
+        ),
+        (
+            "two circles side by side",
+            vec![big(), circle(50.0, 60.0), circle(60.0, 60.0)],
+            vec![(vec![0], 1600.0 - 2.0 * round), (vec![0, 1], round), (vec![0, 2], round)],
+        ),
+        (
+            "a circle on the side of a square, from inside it",
+            vec![big(), rect(50.0, 60.0, 70.0, 80.0, 0), circle(50.0, 65.0)],
+            vec![(vec![0], 1200.0), (vec![0, 1], 400.0 - round), (vec![0, 1, 2], round)],
+        ),
+        (
+            "a circle on the top of the big square, and a square under it",
+            vec![big(), circle(55.0, 50.0), rect(55.0, 60.0, 65.0, 70.0, 0)],
+            vec![(vec![0], 1500.0 - round), (vec![0, 1], round), (vec![0, 2], 100.0)],
+        ),
+        (
+            "a circle on the side of a frame, over its cutout",
+            vec![frame, on_the_side],
+            vec![(vec![0], 3700.0 - 3.0 * round), (vec![0, 1], 3.0 * round), (vec![1], round)],
+        ),
+        (
+            "three squares corner to corner, a circle in the last",
+            vec![big(), rect(45.0, 55.0, 55.0, 65.0, 0), rect(55.0, 65.0, 65.0, 75.0, 0), rect(65.0, 75.0, 77.0, 87.0, 0), circle(66.0, 76.0)],
+            vec![(vec![0], 1256.0), (vec![0, 1], 100.0), (vec![0, 2], 100.0), (vec![0, 3], 144.0 - round), (vec![0, 3, 4], round)],
+        ),
+    ];
+    let by_sources = |found: &[Region]| {
+        // Live Paint also gives the gaps no shape covers.
+        let filled = found.iter().filter(|r| !r.sources.is_empty());
+        let mut v: Vec<(Vec<usize>, f64)> = filled.map(|r| (r.sources.clone(), area(r))).collect();
+        v.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        v
+    };
+    for (what, shapes, faces) in cases {
+        // Every order of the stack: `order[k]` is the shape at place `k`.
+        let mut orders: Vec<Vec<usize>> = vec![vec![]];
+        for i in 0..shapes.len() {
+            orders = orders.iter().flat_map(|o| (0..=o.len()).map(|at| [&o[..at], &[i], &o[at..]].concat())).collect();
+        }
+        for order in orders {
+            let stack: Vec<Shape> = order.iter().map(|&i| shapes[i].clone()).collect();
+            let place = |i: usize| order.iter().position(|&o| o == i).unwrap();
+            let mut want: Vec<(Vec<usize>, f64)> = faces
+                .iter()
+                .map(|(over, a)| {
+                    let mut over: Vec<usize> = over.iter().map(|&i| place(i)).collect();
+                    over.sort_unstable();
+                    (over, *a)
+                })
+                .collect();
+            want.sort_by(|a, b| a.0.cmp(&b.0));
+            let regions = crate::regions(&stack);
+            for (from, found) in [("regions", by_sources(&regions)), ("live_paint", by_sources(&live_paint(&stack).0))] {
+                let same = found.len() == want.len() && found.iter().zip(&want).all(|(f, w)| f.0 == w.0 && (f.1 - w.1).abs() < 0.1);
+                assert!(same, "{what}, order {order:?}, {from}: {found:?} instead of {want:?}");
+            }
+            for r in &regions {
+                let p = crate::interior_point(&r.path).expect("a point inside");
+                assert_eq!(at(&regions, p.x, p.y).len(), 1, "{what}, order {order:?}: {p:?} in more than one region");
+            }
+        }
+    }
+}

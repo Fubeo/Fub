@@ -47,7 +47,10 @@ function makeFakeHost(initial: Record<string, string> = {}) {
       for (const [sid, surface] of surfaces.get(id) ?? []) {
         if (sid !== sourceSurfaceId) surface.sync({ kind: "text", text: change.text });
       }
+      return { kind: "accepted" };
     },
+    text: (id: string) => files.get(id),
+    vaultFor: () => undefined,
     async flush() {},
   } as unknown as PdfAnnotationHost;
 
@@ -101,7 +104,7 @@ describe("editors/pdf/annotation-session", () => {
     await s.open();
 
     const mark = await s.add(1, { k: "note", c: "menta", x: 20, y: 30, text: "Prima nota" });
-    expect(createOk).toHaveBeenCalledWith("Nuovo.pdf");
+    expect(createOk).toHaveBeenCalledWith("Nuovo.pdf", undefined);
     expect(mark).not.toBeNull();
     expect(s.store.count()).toBe(1);
     expect(fake.files.get("Nuovo.pdf.fubann")).toContain('fub:note-color="mint"');

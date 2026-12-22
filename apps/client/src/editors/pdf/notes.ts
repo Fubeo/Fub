@@ -4,6 +4,7 @@ import { t } from "../../i18n/strings";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
 import { iconEl } from "../../ui/icons";
+import { notify } from "../../ui/notify";
 import { PDF_NOTE, PDF_NOTE_COLOR_ATTR, type PdfNoteColorIt } from "./annotations";
 import { notifyHandChange, PDF_HAND } from "./hand";
 import { pageX } from "./layout";
@@ -47,6 +48,8 @@ interface NoteDraft {
   readonly fresh: boolean;
   readonly text: string;
   readonly color: PdfNoteColorIt;
+  /// Il testo che il file ha.
+  readonly was: string;
 }
 const NOTE_DRAFTS = new WeakMap<PdfViewState, Map<string, NoteDraft>>();
 
@@ -54,6 +57,54 @@ function keepDraft(state: PdfViewState, id: string, draft: NoteDraft): void {
   let drafts = NOTE_DRAFTS.get(state);
   if (!drafts) NOTE_DRAFTS.set(state, (drafts = new Map()));
   drafts.set(id, draft);
+}
+
+/// Una bozza che non può più entrare nel file lo dice, una volta, e ridice il
+/// testo: intero, perché l'avviso e il suo storico sono l'unico posto da cui
+/// copiarlo.
+function giveUp(state: PdfViewState, draft: Pick<NoteDraft, "text" | "was">, reason: string): void {
+  const doc = state.title;
+  const words = draft.text.trim() !== "" && draft.text !== draft.was;
+  notify(words ? t("pdf.ann.lost_text", { doc, text: draft.text, reason }) : t("pdf.ann.lost", { doc, reason }), "guasto");
+}
+
+const markIsThere = (state: PdfViewState, page: number, id: string): boolean =>
+  state.annotations?.store.items(page).some((mark) => mark.id === id) ?? false;
+
+/// Le bozze tenute da parte il cui foglietto non c'è più.
+function dropOrphans(state: PdfViewState): void {
+  const drafts = NOTE_DRAFTS.get(state);
+  for (const [id, draft] of [...(drafts ?? [])]) {
+    // Una che si sta scrivendo toglie e rimette il suo segno; quella del
+    // foglietto aperto la dice lui.
+    if (SAVING.has(draft) || OPEN_NOTES.get(state)?.id === id || markIsThere(state, draft.page, id)) continue;
+    drafts!.delete(id);
+    giveUp(state, draft, t("pdf.ann.lost_note"));
+  }
+}
+
+/// Il segno del foglietto aperto non c'è più: tolto da un altro foglio, o col suo file.
+function dropOpen(state: PdfViewState): void {
+  const open = OPEN_NOTES.get(state);
+  if (!open) return;
+  const kept = NOTE_DRAFTS.get(state)?.get(open.id);
+  NOTE_DRAFTS.get(state)?.delete(open.id);
+  closeNote(state, true);
+  const draft = open.textarea && changed(open) ? { text: open.textarea.value, was: open.initialText } : kept;
+  if (draft) giveUp(state, draft, t("pdf.ann.lost_note"));
+}
+
+/// La vista se ne va, e le bozze con lei: chi può si scrive, delle altre si dice.
+export function leaveNotes(state: PdfViewState): void {
+  closeNote(state);
+  dropOrphans(state);
+  for (const [id, draft] of [...(NOTE_DRAFTS.get(state) ?? [])]) {
+    const locked = state.annotations?.store.isLocked() ?? false;
+    void saveDraft(state, id, draft).then((saved) => {
+      // `delete` dice se la bozza c'era ancora: un altro giro può averla già detta.
+      if (!saved && NOTE_DRAFTS.get(state)?.delete(id)) giveUp(state, draft, t(locked ? "pdf.ann.lost_locked" : "pdf.ann.lost_file"));
+    });
+  }
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -64,7 +115,7 @@ function placeNote(state: PdfViewState, open: OpenNoteState): void {
   const store = state.annotations?.store;
   const mark = store?.items(open.page1Based).find((m) => m.id === open.id);
   if (!mark) {
-    closeNote(state, true);
+    dropOpen(state);
     return;
   }
   const idx = open.page1Based - 1;
@@ -154,8 +205,8 @@ function declareNotes(state: PdfViewState, life: Lifetime): void {
       closeNote(state);
       for (const [id, draft] of [...(NOTE_DRAFTS.get(state) ?? [])]) {
         // Il foglietto tolto da un'altra parte non ha più dove scrivere.
-        if (!state.annotations?.store.items(draft.page).some((mark) => mark.id === id)) {
-          NOTE_DRAFTS.get(state)?.delete(id);
+        if (!markIsThere(state, draft.page, id)) {
+          dropOrphans(state);
           continue;
         }
         if (await saveDraft(state, id, draft)) continue;
@@ -192,7 +243,7 @@ export function closeNote(state: PdfViewState, skipSave = false): void {
   // Un foglietto in sola lettura non ha cambiato niente: la bozza, se c'è, resta.
   if (!open.textarea) return;
   if (changed(open)) {
-    const draft: NoteDraft = { page: open.page1Based, fresh: open.fresh, text: nextText, color: open.color };
+    const draft: NoteDraft = { page: open.page1Based, fresh: open.fresh, text: nextText, color: open.color, was: open.initialText };
     // Col PDF bloccato la scrittura sarebbe rifiutata: il testo resta da parte.
     keepDraft(state, open.id, draft);
     void saveDraft(state, open.id, draft);
@@ -359,9 +410,8 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
     for (const btn of lockable) btn.disabled = readOnly;
   };
   const stopAnn = state.onEvent("ann", () => {
-    const stillThere = state.annotations?.store.items(page1Based).some((m) => m.id === id) ?? false;
-    if (!stillThere) closeNote(state, true);
-    else applyLock();
+    if (markIsThere(state, page1Based, id)) applyLock();
+    else dropOpen(state);
   });
 
   const open: OpenNoteState = {
@@ -393,6 +443,7 @@ export function openNote(state: PdfViewState, page1Based: number, id: string, fr
 /// puntatore fuori da Modifica): il foglietto chiuso non resta muto.
 export function installNoteClicks(state: PdfViewState, life: Lifetime): void {
   declareNotes(state, life);
+  life.add(state.onEvent("ann", () => dropOrphans(state)));
   const onClick = (e: MouseEvent): void => {
     if (state.mode === "edit") return;
     const g = (e.target as Element | null)?.closest?.<SVGGElement>(".pdk-n[data-id]");

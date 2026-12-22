@@ -1,0 +1,62 @@
+[
+  {
+    "pezzo": "margine.testata",
+    "proprieta": "height",
+    "motivo": "Nel prototipo la colonna comincia sotto la barra del titolo, che la copre per 30 px; nell'app comincia dove la barra finisce. Con 36 px di altezza e 3 px sopra le schede restano 3 px sotto l'inizio della testata del foglio e la testata finisce dov'era.",
+    "riferimento": "skin/margine.css (.insp-head)"
+  },
+  {
+    "pezzo": "margine.testata",
+    "proprieta": "padding-top",
+    "motivo": "Nel prototipo la colonna comincia sotto la barra del titolo, che la copre per 30 px; nell'app comincia dove la barra finisce. Con 36 px di altezza e 3 px sopra le schede restano 3 px sotto l'inizio della testata del foglio e la testata finisce dov'era.",
+    "riferimento": "skin/margine.css (.insp-head)"
+  },
+  {
+    "pezzo": "margine.testata",
+    "proprieta": "padding-right",
+    "motivo": "I bordi laterali di 8 px, che nel prototipo sono della colonna, nell'app sono della testata: la pila scorre a tutta larghezza e le schede stanno alla stessa ascissa.",
+    "riferimento": "skin/margine.css (.insp-head)"
+  },
+  {
+    "pezzo": "margine.testata",
+    "proprieta": "padding-left",
+    "motivo": "I bordi laterali di 8 px, che nel prototipo sono della colonna, nell'app sono della testata: la pila scorre a tutta larghezza e le schede stanno alla stessa ascissa.",
+    "riferimento": "skin/margine.css (.insp-head)"
+  },
+  {
+    "pezzo": "margine.riquadro.corpo",
+    "proprieta": "padding-left",
+    "motivo": "La Struttura dell'app porta a sinistra il filo dell'albero e la tacca della voce corrente, che nel prototipo non ci sono: il corpo lascia loro il posto. Gli altri riquadri hanno i 4 px del prototipo.",
+    "riferimento": "skin/margine.css (.box-b[data-view-id=\"outline\"])"
+  },
+  {
+    "pezzo": "margine.riga.titolo",
+    "proprieta": "border-top-left-radius",
+    "motivo": "La riga sta accanto al filo dell'albero della Struttura, che nel prototipo non c'è: dal lato del filo resta squadrata, dall'altro ha il raggio del prototipo.",
+    "riferimento": "skin/nodes.css (La struttura: un filo a sinistra)"
+  },
+  {
+    "pezzo": "margine.riga.titolo",
+    "proprieta": "border-bottom-left-radius",
+    "motivo": "La riga sta accanto al filo dell'albero della Struttura, che nel prototipo non c'è: dal lato del filo resta squadrata, dall'altro ha il raggio del prototipo.",
+    "riferimento": "skin/nodes.css (La struttura: un filo a sinistra)"
+  },
+  {
+    "pezzo": "margine.sfuma",
+    "proprieta": "mask-image",
+    "motivo": "La stessa sfumatura, scritta senza il primo tratto: il prototipo la compone con due variabili e, senza niente sopra, il suo primo tratto va da trasparente a pieno in 0 px. L'app ha una regola per ciascuno dei tre casi (sopra, sotto, tutti e due).",
+    "riferimento": "skin/margine.css (.box[data-down] .box-b)"
+  },
+  {
+    "pezzo": "margine.bordo.fuoco",
+    "proprieta": "outline-style",
+    "motivo": "Il prototipo toglie l'anello di fuoco al bordo; l'app lo tiene per chi ridimensiona da tastiera.",
+    "riferimento": "skin/margine.css (.box-size:focus-visible)"
+  },
+  {
+    "pezzo": "margine.bordo.fuoco",
+    "proprieta": "outline-width",
+    "motivo": "Il prototipo toglie l'anello di fuoco al bordo; l'app lo tiene per chi ridimensiona da tastiera.",
+    "riferimento": "skin/margine.css (.box-size:focus-visible)"
+  }
+]
