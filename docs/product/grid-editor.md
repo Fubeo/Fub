@@ -194,7 +194,14 @@ come stanno nel file, o col nome italiano di Excel (`SOMMA`, `MEDIA`, `SE`,
 `CONTA.SE`, `VERO`). Con l'interfaccia in italiano le proposte mentre si
 scrive, la firma, «Inserisci funzione» e l'elenco del vassoio dicono il nome
 italiano, dove c'è (`functionLabel` in `editors/grid/funzioni.ts`); le
-proposte e la ricerca trovano anche quello inglese. Fra gli argomenti va bene
+proposte e la ricerca trovano anche quello inglese. Negli stessi posti anche la
+spiegazione della funzione e i nomi dei suoi argomenti sono in italiano: il
+motore li dà in inglese, e la traduzione sta in
+`editors/grid/funzioni-italiano.ts`, caricato soltanto con l'interfaccia in
+italiano, la prima volta che serve (`functionTexts`). Una funzione nuova del
+motore vuole lì la sua frase, o la prova `funzioni-italiano.test.ts` cade. La
+ricerca di «Inserisci funzione» guarda le parole italiane, anche sparse e senza
+accenti («conta celle»), e la spiegazione inglese. Fra gli argomenti va bene
 anche il punto e virgola (`=SE(A1>0;"sì";"no")`). Quando la formula entra, i
 nomi italiani diventano quelli inglesi e il punto e virgola diventa la
 virgola: il file resta quello che Excel e LibreOffice leggono, e la barra

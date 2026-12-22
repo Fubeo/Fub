@@ -94,7 +94,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
 - media · Foglio: chiudendo il riquadro mentre Fub controlla una formula, la formula si perde (`detachSurface` non aspetta la conferma della cella)
-- media · Foglio: la spiegazione di ogni funzione (suggerimenti, «Inserisci funzione», elenco del vassoio) è in inglese, com'è nel motore: 514 frasi da tradurre
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 - bassa · Foglio: col pennello di formato acceso e il suo pulsante piegato in «Altri comandi» lo dice solo il puntatore; anche la foto `foglio-pennello` non lo mostra (visto il 20 dicembre)
 
