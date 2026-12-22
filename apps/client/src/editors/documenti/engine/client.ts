@@ -140,6 +140,8 @@ export interface DocWorkerClient {
   state(docId: number, selection: DocSelection | null, ids: readonly string[]): Promise<DocCommandState>;
   /** Il testo di una selezione, senza toccare gli appunti; `null` se è vuota o troppo lunga. */
   selectedText(docId: number, selection: DocSelection): Promise<string | null>;
+  /** Quante parole ha una selezione, o tutto il documento con `null`; non tocca né la selezione né le celle scelte. */
+  countWords(docId: number, selection: DocSelection | null): Promise<number>;
   /** I paragrafi del corpo sulla pagina, per il correttore, con la revisione che descrivono. */
   proofText(docId: number, page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo (vuoto se il pezzo non c'è più). */
@@ -392,6 +394,12 @@ export function createDocWorkerClient(
       return enqueue(
         docId,
         async (handle) => (await send({ type: "selectedText", docId: handle, selection }, "selectedText")).text,
+      );
+    },
+    countWords(docId, selection) {
+      return enqueue(
+        docId,
+        async (handle) => (await send({ type: "countWords", docId: handle, selection }, "countWords")).words,
       );
     },
     proofText(docId, page) {

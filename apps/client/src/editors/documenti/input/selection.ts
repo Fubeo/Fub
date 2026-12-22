@@ -10,10 +10,10 @@ export function isCollapsed(sel: DocSelection | null): boolean {
   return sel === null || comparePos(sel.anchor, sel.focus) === 0;
 }
 
-/** Il cursore di una selezione, all'inizio del documento quando non ce n'è una. */
-export function caretOf(sel: DocSelection | null): DocSelection {
-  const at = sel?.focus ?? { story: "body", path: [0], off: 0 };
-  return { anchor: at, focus: at };
+/** Le due selezioni hanno gli stessi estremi, nello stesso verso. */
+export function sameSelection(a: DocSelection | null, b: DocSelection | null): boolean {
+  if (a === null || b === null) return a === b;
+  return comparePos(a.anchor, b.anchor) === 0 && comparePos(a.focus, b.focus) === 0;
 }
 
 /** Il punto sta dentro la selezione, estremi compresi (il clic destro su ciò che è scelto non lo perde). */

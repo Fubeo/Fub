@@ -203,6 +203,8 @@ export const BAR_COMMANDS: readonly string[] = [
   "para.style",
   "format.font",
   "format.size",
+  "format.growFont",
+  "format.shrinkFont",
   "format.bold",
   "format.italic",
   "format.underline",
@@ -800,7 +802,7 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       text: t("cells.split.text"),
       icon: "cells-split",
       pri: 3,
-      off: (s) => engineOff(s, "table.split"),
+      off: (s) => engineOff(s, "table.split") || (s.cmd?.cells?.split !== true && t("off.split")),
       menu: (s) =>
         CELL_SPLITS.map((x) => ({
           label: t(x.name),

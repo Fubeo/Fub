@@ -889,32 +889,6 @@ fn the_state_for_the_tray_follows_the_commands() {
     );
 }
 
-/// La banda conta le parole mentre si scrive: contarle non chiude il passo di
-/// annullamento della parola in corso.
-#[test]
-fn counting_the_words_does_not_split_the_undo_step() {
-    setup();
-    let mut docs = Docs::new();
-    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
-    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
-    let count = |docs: &mut Docs| {
-        let counted = cmd(docs, h, json!({"id": "review.wordCount"})).unwrap();
-        counted["result"]["words"].as_u64().unwrap()
-    };
-    let before = count(&mut docs);
-    for text in ["Ora ", "due "] {
-        cmd(
-            &mut docs,
-            h,
-            json!({"id": "text.insert", "params": {"text": text}}),
-        )
-        .unwrap();
-        assert!(count(&mut docs) > before);
-    }
-    cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
-    assert_eq!(count(&mut docs), before, "un Annulla toglie tutte e due");
-}
-
 /// Righe e colonne si spostano, e lo stato dice prima dove possono andare e se
 /// le celle scelte si uniscono.
 #[test]
@@ -944,14 +918,14 @@ fn the_state_says_where_rows_and_columns_can_move() {
     let first = state(&mut docs, h, json!({"sel": one, "ids": ["table.moveRow"]})).unwrap();
     assert_eq!(
         first["cells"],
-        json!({"merge": false, "up": false, "down": true, "left": false, "right": true, "halve": true})
+        json!({"merge": false, "split": true, "up": false, "down": true, "left": false, "right": true, "halve": true})
     );
     assert_eq!(first["disabled"], json!([]));
     let row = json!({"anchor": at(0, 0), "focus": at(0, 1)});
     let both = state(&mut docs, h, json!({"sel": row, "ids": []})).unwrap();
     assert_eq!(
         both["cells"],
-        json!({"merge": true, "up": false, "down": true, "left": false, "right": false, "halve": false})
+        json!({"merge": true, "split": true, "up": false, "down": true, "left": false, "right": false, "halve": false})
     );
     let moved = cmd(
         &mut docs,
@@ -967,6 +941,112 @@ fn the_state_says_where_rows_and_columns_can_move() {
     )
     .unwrap_err();
     assert_eq!(refused.code, "disabled");
+}
+
+/// Una cella unita è una sola: con lei scelta tutta non c'è altro da unire, si
+/// divide a metà, e le righe che copre non si spostano da sole. Unire e
+/// dividere sono un passo di Annulla ciascuno.
+#[test]
+fn a_merged_cell_counts_once_and_every_table_command_is_one_undo_step() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    let made = cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.table", "params": {"rows": 3, "cols": 2}}),
+    )
+    .unwrap();
+    let path = made["sel"]["focus"]["path"].as_array().unwrap().clone();
+    let at = |row: u32, cell: u32| {
+        let mut to = path.clone();
+        let end = to.len();
+        to[end - 3] = json!(row);
+        to[end - 2] = json!(cell);
+        json!({"story": "body", "path": to, "off": 0})
+    };
+    let cells = |docs: &mut Docs, from: Value, to: Value| {
+        let sel = json!({"anchor": from, "focus": to});
+        state(docs, h, json!({"sel": sel, "ids": []})).unwrap()["cells"].clone()
+    };
+    let column = json!({"anchor": at(0, 0), "focus": at(1, 0)});
+    let before = cells(&mut docs, at(0, 0), at(1, 0));
+    assert_eq!(before["merge"], true, "{before}");
+    cmd(&mut docs, h, json!({"id": "table.merge", "sel": column})).unwrap();
+    let merged = cells(&mut docs, at(0, 0), at(1, 0));
+    assert_eq!(
+        (&merged["merge"], &merged["halve"]),
+        (&json!(false), &json!(true)),
+        "{merged}"
+    );
+    let alone = cells(&mut docs, at(0, 1), at(0, 1));
+    assert_eq!(alone["down"], false, "taglierebbe la cella unita: {alone}");
+    let across = cells(&mut docs, at(0, 0), at(1, 1));
+    assert_eq!(across["merge"], true, "{across}");
+    let one = json!({"anchor": at(0, 0), "focus": at(0, 0)});
+    let halves = json!({"columns": 1, "rows": 2, "mergeFirst": false});
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "table.split", "params": halves, "sel": one}),
+    )
+    .unwrap();
+    assert_eq!(cells(&mut docs, at(0, 0), at(1, 0))["merge"], true);
+    cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
+    assert_eq!(cells(&mut docs, at(0, 0), at(1, 0)), merged);
+    cmd(&mut docs, h, json!({"id": "edit.undo"})).unwrap();
+    assert_eq!(cells(&mut docs, at(0, 0), at(1, 0)), before);
+}
+
+/// Una tabella ha al più 63 colonne: piena, una cella si divide solo in due
+/// righe, e dividerla in colonne è un rifiuto detto (`params`, che il client
+/// spiega), senza un passo di Annulla. Due celle insieme non si dividono.
+#[test]
+fn a_full_table_refuses_to_split_into_columns() {
+    setup();
+    let mut docs = Docs::new();
+    let h = open(&mut docs, "stili-elenchi-tabelle.docx");
+    cmd(&mut docs, h, json!({"id": "caret.docStart"})).unwrap();
+    let made = cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.table", "params": {"rows": 2, "cols": 63}}),
+    )
+    .unwrap();
+    let path = made["sel"]["focus"]["path"].as_array().unwrap().clone();
+    let at = |cell: u32| {
+        let mut to = path.clone();
+        let end = to.len();
+        to[end - 2] = json!(cell);
+        json!({"story": "body", "path": to, "off": 0})
+    };
+    let cells = |docs: &mut Docs, to: u32| {
+        let sel = json!({"anchor": at(0), "focus": at(to)});
+        let state = state(docs, h, json!({"sel": sel, "ids": []})).unwrap();
+        (
+            state["cells"]["split"].clone(),
+            state["cells"]["halve"].clone(),
+        )
+    };
+    assert_eq!(cells(&mut docs, 0), (json!(true), json!(true)));
+    assert_eq!(cells(&mut docs, 1), (json!(false), json!(false)));
+    let one = json!({"anchor": at(0), "focus": at(0)});
+    let columns = json!({"columns": 2, "rows": 1, "mergeFirst": false});
+    let refused = cmd(
+        &mut docs,
+        h,
+        json!({"id": "table.split", "params": columns, "sel": one}),
+    )
+    .unwrap_err();
+    assert_eq!(refused.code, "params");
+    let rows = json!({"columns": 1, "rows": 2, "mergeFirst": false});
+    let halved = cmd(
+        &mut docs,
+        h,
+        json!({"id": "table.split", "params": rows, "sel": one}),
+    );
+    assert!(halved.is_ok());
 }
 
 #[test]

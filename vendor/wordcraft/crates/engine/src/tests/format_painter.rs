@@ -107,3 +107,37 @@ fn a_used_up_brush_keeps_its_pick_but_partial_paste_keeps_the_target_alignment()
     assert_eq!(s.run("format.state", &json!({})).unwrap()["bold"], json!(true));
     assert_ne!(s.doc.para_at(&s.sel.focus).unwrap().props.align, Some(Align::Center));
 }
+
+/// Paste Formatting on whole cells formats all of them, and only them, in one undo step; the cells
+/// stay selected (it used to format one word of the first).
+#[test]
+fn pasting_a_format_on_cells_formats_every_one() {
+    use wordcraft_doc::props::Align;
+    for brush in [false, true] {
+        let mut s = table_from("look\tone two\tc\nd\tthree four\tf\ng\t\ti");
+        let corner = |r: u32, c: u32| json!({"story": "body", "path": [0, r, c, 0], "off": 0});
+        run(&mut s, "select.text", json!({"text": "look"}));
+        run(&mut s, "format.bold", json!({}));
+        run(&mut s, "para.alignCenter", json!({}));
+        run(&mut s, if brush { "edit.formatPainter" } else { "edit.copyFormat" }, json!({}));
+        run(&mut s, "caret.set", json!({"pos": corner(0, 1)}));
+        run(&mut s, "caret.set", json!({"pos": corner(2, 1), "extend": true}));
+        let (range, depth, before) = (s.cell_range().cloned(), s.undo_depth(), s.doc.clone());
+        assert!(range.is_some());
+        run(&mut s, "edit.pasteFormat", json!({}));
+        let looks = |s: &Session| -> Vec<Vec<bool>> {
+            let t = s.doc.body.iter().find_map(|b| b.as_table()).unwrap();
+            let painted = |c: &wordcraft_doc::Cell| {
+                let p = c.blocks[0].as_para().unwrap();
+                let bold = if p.is_empty() { p.mark.bold == Some(true) } else { p.run_ranges().all(|(_, x)| x.bold == Some(true)) };
+                assert_eq!(bold, p.props.align == Some(Align::Center), "{:?}", p.text);
+                bold
+            };
+            t.rows.iter().map(|r| r.cells.iter().map(painted).collect()).collect()
+        };
+        assert_eq!(looks(&s), [[true, true, false], [false, true, false], [false, true, false]], "brush={brush}");
+        assert_eq!((s.cell_range().cloned(), s.undo_depth()), (range, depth + 1));
+        run(&mut s, "edit.undo", json!({}));
+        assert!(s.doc.same_content(&before));
+    }
+}

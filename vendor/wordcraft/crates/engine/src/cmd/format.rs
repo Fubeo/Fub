@@ -138,8 +138,12 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("format.engrave", "Engrave", "Home › Font › Font", |s, v| toggle(s, v, |r| r.engrave, |c, on| c.engrave = Some(on))),
         CommandSpec::new("format.font", "Font", "Home › Font", font).key("Mod+Shift+F").params(r#"{"name"?: string, "eastAsia"?: string}"#),
         CommandSpec::new("format.size", "Font Size", "Home › Font", size).key("Mod+Shift+P").params(r#"{"size": number}"#),
-        CommandSpec::new("format.growFont", "Increase Font Size", "Home › Font", |s, _| step_size(s, 1)).key("Mod+Shift+. / Mod+Shift+>"),
-        CommandSpec::new("format.shrinkFont", "Decrease Font Size", "Home › Font", |s, _| step_size(s, -1)).key("Mod+Shift+, / Mod+Shift+<"),
+        CommandSpec::new("format.growFont", "Increase Font Size", "Home › Font", |s, v| step_size(s, v, 1))
+            .key("Mod+Shift+. / Mod+Shift+>")
+            .params(STEP_PARAMS),
+        CommandSpec::new("format.shrinkFont", "Decrease Font Size", "Home › Font", |s, v| step_size(s, v, -1))
+            .key("Mod+Shift+, / Mod+Shift+<")
+            .params(STEP_PARAMS),
         CommandSpec::new("format.growFont1", "Grow Font 1 Point", "Home › Font", |s, _| nudge_size(s, 1.0)).key("Mod+]"),
         CommandSpec::new("format.shrinkFont1", "Shrink Font 1 Point", "Home › Font", |s, _| nudge_size(s, -1.0)).key("Mod+["),
         CommandSpec::new("format.color", "Font Color", "Home › Font", color).params(r#"{"color": "RRGGBB" | "auto"}"#),
@@ -233,7 +237,7 @@ fn selected_text_box(s: &Session) -> Option<(Pos, Pos)> {
 
 /// The non-empty rows of a column selection, if one is active. Of whole cells, every paragraph:
 /// an empty one's mark takes the formatting.
-fn column_rows(s: &Session) -> Option<Vec<(Pos, Pos)>> {
+pub(super) fn column_rows(s: &Session) -> Option<Vec<(Pos, Pos)>> {
     let segs = s.column_segments()?;
     let cells = s.cell_range().is_some();
     let rows: Vec<(Pos, Pos)> = segs
@@ -450,25 +454,48 @@ fn current_size(s: &Session) -> f32 {
     resolved(s).first().map(|r| r.size).unwrap_or(12.0)
 }
 
-fn step_size(s: &mut Session, dir: i32) -> CmdResult {
+/// Fub: the front end's own list of sizes for Increase and Decrease Font Size.
+const STEP_PARAMS: &str = r#"{"sizes"?: [number] (1 to 1638, at most 64: the sizes to step through; at the end of the list the size stays. Without it, Word's list and beyond)}"#;
+
+fn step_sizes(v: &Value) -> Result<Option<Vec<f32>>, CmdError> {
+    let Some(list) = v.get("sizes").filter(|x| !x.is_null()) else { return Ok(None) };
+    let sizes: Option<Vec<f32>> = list
+        .as_array()
+        .filter(|a| (1..=64).contains(&a.len()))
+        .and_then(|a| a.iter().map(|x| x.as_f64().map(|x| x as f32).filter(|x| (1.0..=1638.0).contains(x))).collect());
+    sizes.map(Some).ok_or_else(|| CmdError::Params("`sizes` must be 1 to 64 sizes between 1 and 1638".into()))
+}
+
+fn step_size(s: &mut Session, v: &Value, dir: i32) -> CmdResult {
+    if let Some(sizes) = step_sizes(v)? {
+        // Past the end of the list a size stays as it is: it never moves the other way.
+        return resize(s, &|cur| {
+            if dir > 0 {
+                sizes.iter().copied().filter(|x| *x > cur + 0.01).min_by(f32::total_cmp)
+            } else {
+                sizes.iter().copied().filter(|x| *x < cur - 0.01).max_by(f32::total_cmp)
+            }
+        });
+    }
     resize(s, &|cur| {
-        if dir > 0 {
+        Some(if dir > 0 {
             SIZES.iter().copied().find(|x| *x > cur + 0.01).unwrap_or(((cur / 10.0).floor() + 1.0) * 10.0)
         } else {
             SIZES.iter().rev().copied().find(|x| *x < cur - 0.01).unwrap_or(1.0)
-        }
+        })
     })
 }
 
 fn nudge_size(s: &mut Session, d: f32) -> CmdResult {
-    resize(s, &|cur| cur + d)
+    resize(s, &|cur| Some(cur + d))
 }
 
 /// Relative commands transform each run's effective size, including inherited sizes. Keep
 /// `apply`'s targets and the existing explicit override of both normal and complex-script size.
-fn resize(s: &mut Session, next: &dyn Fn(f32) -> f32) -> CmdResult {
+/// Where `next` gives nothing the run keeps its size, and whether it is its own or inherited.
+fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
     let set = |c: &mut CharProps, size: f32| {
-        let size = next(size).clamp(1.0, 1638.0);
+        let Some(size) = next(size).map(|size| size.clamp(1.0, 1638.0)) else { return };
         c.size = Some(size);
         c.size_cs = Some(size);
     };
@@ -476,6 +503,9 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> f32) -> CmdResult {
     let Some(ranges) = ranges else {
         // Pending typing props and an empty paragraph's mark get the same single change.
         let size = current_size(s);
+        if next(size).is_none() {
+            return sel_result(s);
+        }
         return apply(s, &|c| set(c, size));
     };
     // Resolve against one immutable snapshot while formatting splits and normalizes runs.

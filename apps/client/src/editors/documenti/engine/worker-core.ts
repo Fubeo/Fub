@@ -61,6 +61,7 @@ export interface DocxWasmExports {
   fub_set_drawing(handle: number, ptr: number, len: number): number;
   fub_state(handle: number, ptr: number, len: number): number;
   fub_selected_text(handle: number, ptr: number, len: number): number;
+  fub_count_words(handle: number, ptr: number, len: number): number;
   fub_proof_text(handle: number, page: number): number;
   fub_proof_rects(handle: number, ptr: number, len: number): number;
   fub_find(handle: number, ptr: number, len: number): number;
@@ -88,6 +89,7 @@ const FUNCTIONS = [
   "fub_set_drawing",
   "fub_state",
   "fub_selected_text",
+  "fub_count_words",
   "fub_proof_text",
   "fub_proof_rects",
   "fub_find",
@@ -350,7 +352,7 @@ function cellsState(value: unknown): DocCellsState | null {
   if (value === null) return null;
   const c = record(value, "cells state");
   const can = (key: keyof DocCellsState): boolean => flag(c[key], "cells state");
-  return { merge: can("merge"), up: can("up"), down: can("down"), left: can("left"), right: can("right"), halve: can("halve") };
+  return { merge: can("merge"), up: can("up"), down: can("down"), left: can("left"), right: can("right"), halve: can("halve"), split: can("split") };
 }
 
 /** Un'intestazione o un piè: `null` se non c'è, il testo solo se è semplice. */
@@ -616,6 +618,14 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         const out = json("selected text");
         return {
           result: { type: "selectedText", text: nameOrNull(out.text, "selected text"), revision: revision(out.revision) },
+          transfer: [],
+        };
+      }
+      case "countWords": {
+        ok(withInput(text({ sel: request.selection }), (p, n) => m.fub_count_words(request.docId, p, n)));
+        const out = json("words");
+        return {
+          result: { type: "countWords", words: count(out.words, "words"), revision: revision(out.revision) },
           transfer: [],
         };
       }

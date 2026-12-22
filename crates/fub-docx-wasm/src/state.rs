@@ -136,6 +136,24 @@ pub(crate) fn selection_text(s: &Session) -> Option<String> {
     (!text.is_empty() && text.len() <= MAX_SELECTION_BYTES).then_some(text)
 }
 
+/// Le parole del documento, o con `sel` quelle scelte lì (di un rettangolo di
+/// celle, solo le sue). Legge e basta: non passa da `review.wordCount`, che
+/// come ogni comando scorda le celle scelte e la formattazione in attesa
+/// quando la selezione non è quella di prima.
+pub(crate) fn words(s: &mut Session, sel: Option<Selection>) -> usize {
+    let Some(sel) = sel else {
+        return s
+            .counted_stories()
+            .into_iter()
+            .map(|story| s.doc.story_word_count(story))
+            .sum();
+    };
+    let kept = std::mem::replace(&mut s.sel, sel);
+    let text = s.selected_text();
+    s.sel = kept;
+    wordcraft_doc::count_words(&text)
+}
+
 /// Il testo scelto, quando è un pezzo corto di un paragrafo solo e senza
 /// oggetti: la parola che «Trova» mette nel suo campo. Letto qui e non con
 /// `edit.copy`, che cambierebbe gli appunti del motore.
@@ -213,40 +231,34 @@ fn history_off(s: &Session, id: &str) -> bool {
     }
 }
 
-/// Che cosa si può fare adesso con le celle scelte: `{"merge", "up", "down",
-/// "left", "right", "halve"}`, `null` fuori da una tabella. Unire vuole almeno
-/// due celle; `halve` (dividere in due righe) una sola, e se è unita in
-/// verticale deve coprire un numero pari di righe; una riga o una colonna non si sposta oltre il bordo né attraverso
-/// celle unite, e il motore lo direbbe solo dopo il comando.
+/// Che cosa si può fare adesso con le celle scelte: `{"merge", "split", "up",
+/// "down", "left", "right", "halve"}`, `null` fuori da una tabella. Lo dicono
+/// le stesse funzioni che decidono il comando: tutto spento con una scelta che
+/// esce dalla tabella; unire vuole almeno due celle (una già unita conta una
+/// volta sola) che facciano un rettangolo; `split` vuole che almeno una
+/// divisione stia nella tabella, che ha al più 63 colonne; `halve` (dividere
+/// in due righe) vuole una cella sola, che se è unita in verticale copra un
+/// numero pari di righe; una riga o una colonna non si sposta oltre il bordo
+/// né attraverso celle unite.
 fn cells(s: &Session) -> Value {
     if s.sel.focus.path.cell().is_none() {
         return Value::Null;
     }
     let [up, down, left, right] = table::can_move(s);
-    let halve = match table::split_targets(s)[..] {
-        [(row, col)] => s
-            .sel
-            .focus
-            .path
-            .cell()
-            .and_then(|(path, _, _)| s.doc.table(s.sel.focus.story, &path))
-            .and_then(|t| t.vertical_extent(row, t.cell_at_grid(row, col)?))
-            .is_none_or(|(_, height)| height == 1 || height % 2 == 0),
-        _ => false,
-    };
     json!({
-        "merge": table::selected_cells(s).len() > 1,
+        "merge": table::can_merge(s),
+        "split": table::can_split(s),
         "up": up,
         "down": down,
         "left": left,
         "right": right,
-        "halve": halve,
+        "halve": table::can_halve(s),
     })
 }
 
 /// Lo stato per il vassoio: `{"format", "para", "undo", "redo", "track",
-/// "table", "cells", "page", "changes", "change", "selection", "selected", "blank",
-/// "link", "disabled"}`. `link` è quello sotto il cursore ([`link`]) o `null`. `ids` sono le voci da provare: un id fuori dall'elenco del ponte risulta spento.
+/// "table", "cells", "page", "changes", "change", "selection", "selected",
+/// "blank", "link", "disabled"}`. `link` è quello sotto il cursore ([`link`]) o `null`. `ids` sono le voci da provare: un id fuori dall'elenco del ponte risulta spento.
 /// `changes` sono le revisioni del corpo ([`changes`]), che il documento
 /// aperto tiene da parte finché non cambia.
 pub(crate) fn of(s: &Session, layout: &DocLayout, ids: &[String], changes: &[(Pos, Pos)]) -> Value {

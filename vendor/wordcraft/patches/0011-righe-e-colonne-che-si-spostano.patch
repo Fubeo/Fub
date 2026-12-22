@@ -1,6 +1,27 @@
 Fub: `table.moveRow` e `table.moveColumn` spostano di un posto le righe o le
-colonne scelte, col cursore che le segue; `can_move` dice prima dove possono
-andare. Il motore sapeva solo ordinare la tabella o spostarla intera.
+colonne scelte, col cursore o le celle che le seguono; `can_move` dice dove possono
+andare. Con le modifiche registrate, spostare e ordinare non sono cambi di formato.
+diff --git a/crates/engine/src/cmd/fmt_revisions.rs b/crates/engine/src/cmd/fmt_revisions.rs
+index 8182e25d9..06333fa06 100644
+--- a/crates/engine/src/cmd/fmt_revisions.rs
++++ b/crates/engine/src/cmd/fmt_revisions.rs
+@@ -22,11 +22,14 @@ use wordcraft_doc::{Block, Blocks, Document, Paragraph, Path, Revision, Revision
+ use crate::Session;
+ 
+ /// Commands whose formatting edits aren't the author's own changes: accepting or rejecting
+-/// changes, comparing documents, undo and redo, and opening or replacing the document.
++/// changes, comparing documents, undo and redo, and opening or replacing the document. Fub: nor
++/// is putting rows or columns in another order. Tables are compared place by place, which would
++/// take the formatting of the row that was there before for a change; the changes a row or a
++/// cell already carries go with it.
+ fn records(id: &str) -> bool {
+     !(id.starts_with("review.accept")
+         || id.starts_with("review.reject")
+-        || matches!(id, "review.compare" | "review.combine" | "edit.undo" | "edit.redo")
++        || matches!(id, "review.compare" | "review.combine" | "edit.undo" | "edit.redo" | "table.moveRow" | "table.moveColumn" | "table.sort")
+         || id.starts_with("file."))
+ }
+ 
 diff --git a/crates/engine/src/cmd/table.rs b/crates/engine/src/cmd/table.rs
 index 40625565d..d2e4bb38d 100644
 --- a/crates/engine/src/cmd/table.rs
@@ -34,14 +55,15 @@ index 40625565d..d2e4bb38d 100644
          t(CommandSpec::new("table.deleteTable", "Delete Table", "Table Layout › Rows & Columns › Delete", del_table)),
 diff --git a/crates/engine/src/cmd/table/reorder.rs b/crates/engine/src/cmd/table/reorder.rs
 new file mode 100644
-index 000000000..bfb0f6ed3
+index 000000000..80690f44b
 --- /dev/null
 +++ b/crates/engine/src/cmd/table/reorder.rs
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,180 @@
 +//! Fub: moving the selected rows or columns one place, past their neighbour.
 +
-+use super::cells::{cell, grid_cols, selected_cells};
++use super::cells::{cell, grid_cols, in_one_table, selected_cells};
 +use super::layout::touch_cells;
++use super::select::select_range;
 +use super::{CmdError, CmdResult, Path, Session, Table, Value, sel_result};
 +use wordcraft_doc::props::VMerge;
 +
@@ -63,9 +85,16 @@ index 000000000..bfb0f6ed3
 +    if forward { (last + 1 < count).then_some((first, last + 1, last + 2)) } else { first.checked_sub(1).map(|lo| (lo, first, last + 1)) }
 +}
 +
++/// Where the caret's table is: rows and columns are counted in it, so both ends of the selection
++/// must be there too.
++fn the_table(s: &Session) -> Result<(Path, usize, usize), CmdError> {
++    let at = cell(s)?;
++    if in_one_table(s) { Ok(at) } else { Err(CmdError::Disabled("the selection isn't inside one table".into())) }
++}
++
 +/// Where the selected rows go, or why they can't.
 +fn rows_window(s: &Session, forward: bool) -> Result<(Path, usize, usize, usize), CmdError> {
-+    let (tp, r, _) = cell(s)?;
++    let (tp, r, _) = the_table(s)?;
 +    let rows: Vec<usize> = selected_cells(s).into_iter().map(|x| x.0).collect();
 +    let (first, last) = (rows.iter().copied().min().unwrap_or(r), rows.iter().copied().max().unwrap_or(r));
 +    let t = s.doc.table(s.sel.focus.story, &tp).ok_or_else(|| CmdError::Failed("no table".into()))?;
@@ -96,7 +125,7 @@ index 000000000..bfb0f6ed3
 +
 +/// Where the selected columns go, or why they can't.
 +fn columns_window(s: &Session, forward: bool) -> Result<Columns, CmdError> {
-+    let (table, r, c) = cell(s)?;
++    let (table, r, c) = the_table(s)?;
 +    let t = s.doc.table(s.sel.focus.story, &table).ok_or_else(|| CmdError::Failed("no table".into()))?;
 +    let (mut first, mut last) = grid_cols(t, r, c);
 +    for (rr, cc) in selected_cells(s) {
@@ -113,6 +142,11 @@ index 000000000..bfb0f6ed3
 +        let (Some(a), Some(b), Some(z)) = (cell_from(t, row, lo), cell_from(t, row, mid), cell_from(t, row, end)) else {
 +            return Err(CmdError::Disabled("cells merged across, or uneven rows, cross these columns".into()));
 +        };
++        // A content control around several cells opens before one and closes after another.
++        let cut = |c: &wordcraft_doc::Cell| c.controls.open.len() != c.controls.close as usize;
++        if t.rows.get(row).and_then(|x| x.cells.get(a..z)).is_some_and(|moving| moving.iter().any(cut)) {
++            return Err(CmdError::Disabled("a content control holds cells of these columns".into()));
++        }
 +        cells.push((a, b, z));
 +    }
 +    Ok(Columns { table, lo, mid, end, cells })
@@ -131,6 +165,9 @@ index 000000000..bfb0f6ed3
 +        moving.rotate_left(mid - lo);
 +    }
 +    touch_cells(s, &tp)?;
++    if let Some(moved) = moved_cells(s, &tp, if forward { (1, 0) } else { (-1, 0) }) {
++        return moved;
++    }
 +    follow(s, &tp, 0, |_| if forward { 1 } else { -1 });
 +    sel_result(s)
 +}
@@ -148,6 +185,11 @@ index 000000000..bfb0f6ed3
 +        }
 +    }
 +    touch_cells(s, &tp)?;
++    // The block passes as many grid columns as its neighbour has.
++    let by = if forward { (end - mid) as i64 } else { -((mid - lo) as i64) };
++    if let Some(moved) = moved_cells(s, &tp, (0, by)) {
++        return moved;
++    }
 +    follow(s, &tp, 1, |row| {
 +        let Some(&(a, b, z)) = cells.get(row) else { return 0 };
 +        // The block passes as many cells as its neighbour has in this row.
@@ -167,6 +209,17 @@ index 000000000..bfb0f6ed3
 +        at = at.saturating_add(c.span());
 +    }
 +    (at == g).then_some(cells.len())
++}
++
++/// Whole cells selected stay selected where they went, `by` rows and grid columns on: the corners
++/// alone would take everything between them. `None` if the selection isn't whole cells of `tp`.
++fn moved_cells(s: &mut Session, tp: &Path, by: (i64, i64)) -> Option<CmdResult> {
++    let range = s.cell_range().filter(|r| r.table == *tp)?.clone();
++    let on = |(a, b): (usize, usize), by: i64| {
++        let one = |x: usize| usize::try_from(x as i64 + by).unwrap_or(0);
++        (one(a), one(b))
++    };
++    Some(select_range(s, range.story, tp, on(range.rows, by.0), on(range.cols, by.1)))
 +}
 +
 +/// Keep both ends of the selection in the cells they were in: step `level` (0 the row, 1 the
@@ -200,10 +253,10 @@ index 7223aae23..bcf2f4e8c 100644
  mod wordart;
 diff --git a/crates/engine/src/tests/table_reorder.rs b/crates/engine/src/tests/table_reorder.rs
 new file mode 100644
-index 000000000..2602ba07f
+index 000000000..8208697a7
 --- /dev/null
 +++ b/crates/engine/src/tests/table_reorder.rs
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,238 @@
 +//! Fub: `table.moveRow` and `table.moveColumn`.
 +
 +use super::{run, table_from, table_texts};
@@ -308,4 +361,137 @@ index 000000000..2602ba07f
 +    run(&mut s, "table.moveColumn", json!({"by": 1}));
 +    assert_eq!(texts(&s), "c a/f d e");
 +    assert_eq!(s.sel.focus.path, Path(vec![0, 0, 1, 0]));
++}
++
++/// The moved cells stay a cell selection: Delete after the move empties those and no others,
++/// where a plain selection between their corners would take the cells between them too.
++#[test]
++fn moved_cells_stay_selected_as_cells() {
++    let mut s = table_from("a\tb\tc\nd\te\tf\ng\th\ti");
++    let corner = |r: u32, c: u32| json!({"story": "body", "path": [0, r, c, 0], "off": 0});
++    let pick = |s: &mut Session, from: (u32, u32), to: (u32, u32)| {
++        run(s, "caret.set", json!({"pos": corner(from.0, from.1)}));
++        run(s, "caret.set", json!({"pos": corner(to.0, to.1), "extend": true}));
++    };
++    pick(&mut s, (0, 0), (1, 0));
++    run(&mut s, "table.moveColumn", json!({"by": 1}));
++    assert_eq!(texts(&s), "b a c/e d f/h g i");
++    assert_eq!(s.cell_range().map(|r| (r.rows, r.cols)), Some(((0, 1), (1, 1))));
++    run(&mut s, "text.delete", json!({}));
++    assert_eq!(texts(&s), "b  c/e  f/h g i");
++    run(&mut s, "edit.undo", json!({}));
++    run(&mut s, "edit.undo", json!({}));
++    assert_eq!(texts(&s), "a b c/d e f/g h i", "one undo step each");
++    pick(&mut s, (1, 1), (2, 1));
++    run(&mut s, "table.moveRow", json!({"by": -1}));
++    assert_eq!(texts(&s), "d e f/g h i/a b c");
++    run(&mut s, "text.delete", json!({}));
++    assert_eq!(texts(&s), "d  f/g  i/a b c");
++}
++
++/// Rows and cells are counted in the caret's table: a selection that starts in another one, or in
++/// the text above, moves nothing.
++#[test]
++fn a_selection_out_of_the_table_moves_nothing() {
++    let mut s = table_from("a\tb\tc\nd\te\tf\ng\th\ti");
++    let other = s.doc.body[0].clone();
++    s.doc.body.push(wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text("between", Default::default())));
++    s.doc.body.push(other);
++    let second = s.doc.body.len() as u32 - 1;
++    let pos = |path: Vec<u32>| Pos { story: StoryRef::Body, path: Path(path), off: 0 };
++    for from in [vec![0, 2, 2, 0], vec![second - 1]] {
++        s.sel = Selection { anchor: pos(from.clone()), focus: pos(vec![second, 1, 1, 0]) };
++        assert_eq!(can_move(&s), [false; 4], "{from:?}");
++        let (before, depth) = (s.doc.clone(), s.undo_depth());
++        for id in ["table.moveRow", "table.moveColumn"] {
++            assert!(s.run(id, &json!({"by": 1})).is_err(), "{id} {from:?}");
++        }
++        assert_eq!((&s.doc, s.undo_depth()), (&before, depth));
++    }
++}
++
++/// A content control around two cells keeps them side by side; one around a single cell goes with it.
++#[test]
++fn a_content_control_around_cells_is_not_cut() {
++    use wordcraft_doc::control::{ContentControl, ControlKind};
++    let mut s = table_from("a\tb\tc\nd\te\tf");
++    let control = || ContentControl::new(ControlKind::default());
++    table(&mut s).rows[0].cells[1].controls.open.push(control());
++    table(&mut s).rows[0].cells[2].controls.close = 1;
++    at(&mut s, (1, 0), (1, 0));
++    assert_eq!(can_move(&s), [true, false, false, false]);
++    let before = s.doc.clone();
++    assert!(s.run("table.moveColumn", &json!({"by": 1})).is_err());
++    assert_eq!(s.doc, before);
++    table(&mut s).rows[0].cells[2].controls.close = 0;
++    table(&mut s).rows[0].cells[1].controls.close = 1;
++    run(&mut s, "table.moveColumn", json!({"by": 1}));
++    assert_eq!(texts(&s), "b a c/e d f");
++    assert_eq!(table(&mut s).rows[0].cells[0].controls.close, 1);
++}
++
++/// With Track Changes on, rows and columns that change places are the same rows and columns: no
++/// formatting change is recorded, and rejecting everything leaves the table as the move made it.
++#[test]
++fn a_move_records_no_formatting_change() {
++    use wordcraft_doc::props::Rgb;
++    let dressed = || {
++        let mut s = table_from("a\tb\tc\n\t\td\ne\tf\tg");
++        let t = table(&mut s);
++        t.rows[0].props.header = true;
++        t.rows[0].props.height = Some(40.0);
++        t.rows[0].cells[0].props.shading = Rgb::parse("FFCC00");
++        // Two empty cells formatted differently: their paragraphs have the same text.
++        for (cell, align) in [(0, wordcraft_doc::props::Align::Center), (1, wordcraft_doc::props::Align::Right)] {
++            if let wordcraft_doc::Block::Para(p) = std::sync::Arc::make_mut(&mut t.rows[1].cells[cell].blocks[0]) {
++                p.props.align = Some(align);
++            }
++        }
++        s
++    };
++    for (id, params) in
++        [("table.moveRow", json!({"by": 1})), ("table.moveColumn", json!({"by": 1})), ("table.sort", json!({"header": false, "descending": true}))]
++    {
++        let (mut plain, mut tracked) = (dressed(), dressed());
++        let widths = table(&mut plain).grid.clone();
++        assert!(widths.windows(2).all(|w| (w[0] - w[1]).abs() < 0.01), "{widths:?}");
++        run(&mut tracked, "review.trackChanges", json!({"value": true}));
++        for s in [&mut plain, &mut tracked] {
++            at(s, (0, 0), (0, 0));
++            run(s, id, params.clone());
++        }
++        assert_ne!(texts(&plain), texts(&dressed()), "{id}");
++        assert!(tracked.doc.revisions.is_empty(), "{id}: {:?}", tracked.doc.revisions);
++        assert_eq!(table(&mut tracked), table(&mut plain), "{id}");
++        run(&mut tracked, "review.rejectAll", json!({}));
++        assert_eq!(table(&mut tracked), table(&mut plain), "{id}: reject all");
++    }
++}
++
++/// A formatting change already tracked on a row goes where the row goes, also through a file, and
++/// rejecting it gives that row back its formatting.
++#[test]
++fn a_tracked_formatting_change_moves_with_its_row() {
++    for (id, params) in [("table.moveRow", json!({"by": 1})), ("table.sort", json!({"header": false, "descending": true}))] {
++        let mut s = table_from("a\tb\nc\td");
++        run(&mut s, "review.trackChanges", json!({"value": true}));
++        at(&mut s, (0, 0), (0, 0));
++        run(&mut s, "table.shading", json!({"color": "FFCC00"}));
++        run(&mut s, "table.rowHeight", json!({"height": 40}));
++        let count = s.doc.revisions.len();
++        assert!(count > 0 && table(&mut s).rows[0].props.fmt_change.is_some());
++        run(&mut s, id, params);
++        assert_eq!((texts(&s).as_str(), s.doc.revisions.len()), ("c d/a b", count), "{id}");
++        let mut reread = Session::new(wordcraft_docx::read(&wordcraft_docx::write(&s.doc).unwrap()).unwrap());
++        for (s, from) in [(&mut s, "session"), (&mut reread, "file")] {
++            let t = table(s);
++            let carried = |r: usize| (t.rows[r].props.fmt_change.is_some(), t.rows[r].cells[0].props.fmt_change.is_some());
++            assert_eq!((carried(0), carried(1)), ((false, false), (true, true)), "{id} {from}");
++            assert!(t.rows[1].cells[0].props.shading.is_some() && t.rows[1].props.height == Some(40.0), "{id} {from}");
++            run(s, "review.rejectAll", json!({}));
++            assert_eq!(texts(s), "c d/a b", "{id} {from}");
++            let t = table(s);
++            assert!(t.rows.iter().all(|r| r.props.height.is_none() && r.cells.iter().all(|c| c.props.shading.is_none())), "{id} {from}");
++        }
++    }
 +}

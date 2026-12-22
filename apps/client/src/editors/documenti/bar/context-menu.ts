@@ -78,7 +78,7 @@ export function mountTextMenu(ctx: DxPartContext, deps: TextMenuDeps): Disposer 
           ),
           MENU_RULE,
           run("table.merge", barText("cells.merge"), "table.merge", undefined, { enabled: can("table.merge") && cmd.cells?.merge === true }),
-          run("table.split", barText("cells.split"), "table.split", splitParams(CELL_SPLITS[0]!)),
+          run("table.split", barText("cells.split"), "table.split", splitParams(CELL_SPLITS[0]!), { enabled: can("table.split") && cmd.cells?.split === true }),
           MENU_RULE,
           run("table.row.delete", barText("del.row"), "table.deleteRow"),
           run("table.column.delete", barText("del.col"), "table.deleteColumn"),

@@ -1,0 +1,124 @@
+Fub: `format.growFont` e `format.shrinkFont` prendono anche `sizes`, l'elenco
+delle misure da seguire: ai due capi una misura resta com'è. Senza, l'elenco e
+i limiti di prima, che da 8 punti scendevano a 1.
+diff --git a/crates/engine/src/cmd/format.rs b/crates/engine/src/cmd/format.rs
+index 9451ef99a..7b3d4d9b6 100644
+--- a/crates/engine/src/cmd/format.rs
++++ b/crates/engine/src/cmd/format.rs
+@@ -138,8 +138,12 @@ pub fn specs() -> Vec<CommandSpec> {
+         CommandSpec::new("format.engrave", "Engrave", "Home › Font › Font", |s, v| toggle(s, v, |r| r.engrave, |c, on| c.engrave = Some(on))),
+         CommandSpec::new("format.font", "Font", "Home › Font", font).key("Mod+Shift+F").params(r#"{"name"?: string, "eastAsia"?: string}"#),
+         CommandSpec::new("format.size", "Font Size", "Home › Font", size).key("Mod+Shift+P").params(r#"{"size": number}"#),
+-        CommandSpec::new("format.growFont", "Increase Font Size", "Home › Font", |s, _| step_size(s, 1)).key("Mod+Shift+. / Mod+Shift+>"),
+-        CommandSpec::new("format.shrinkFont", "Decrease Font Size", "Home › Font", |s, _| step_size(s, -1)).key("Mod+Shift+, / Mod+Shift+<"),
++        CommandSpec::new("format.growFont", "Increase Font Size", "Home › Font", |s, v| step_size(s, v, 1))
++            .key("Mod+Shift+. / Mod+Shift+>")
++            .params(STEP_PARAMS),
++        CommandSpec::new("format.shrinkFont", "Decrease Font Size", "Home › Font", |s, v| step_size(s, v, -1))
++            .key("Mod+Shift+, / Mod+Shift+<")
++            .params(STEP_PARAMS),
+         CommandSpec::new("format.growFont1", "Grow Font 1 Point", "Home › Font", |s, _| nudge_size(s, 1.0)).key("Mod+]"),
+         CommandSpec::new("format.shrinkFont1", "Shrink Font 1 Point", "Home › Font", |s, _| nudge_size(s, -1.0)).key("Mod+["),
+         CommandSpec::new("format.color", "Font Color", "Home › Font", color).params(r#"{"color": "RRGGBB" | "auto"}"#),
+@@ -450,25 +454,48 @@ fn current_size(s: &Session) -> f32 {
+     resolved(s).first().map(|r| r.size).unwrap_or(12.0)
+ }
+ 
+-fn step_size(s: &mut Session, dir: i32) -> CmdResult {
++/// Fub: the front end's own list of sizes for Increase and Decrease Font Size.
++const STEP_PARAMS: &str = r#"{"sizes"?: [number] (1 to 1638, at most 64: the sizes to step through; at the end of the list the size stays. Without it, Word's list and beyond)}"#;
++
++fn step_sizes(v: &Value) -> Result<Option<Vec<f32>>, CmdError> {
++    let Some(list) = v.get("sizes").filter(|x| !x.is_null()) else { return Ok(None) };
++    let sizes: Option<Vec<f32>> = list
++        .as_array()
++        .filter(|a| (1..=64).contains(&a.len()))
++        .and_then(|a| a.iter().map(|x| x.as_f64().map(|x| x as f32).filter(|x| (1.0..=1638.0).contains(x))).collect());
++    sizes.map(Some).ok_or_else(|| CmdError::Params("`sizes` must be 1 to 64 sizes between 1 and 1638".into()))
++}
++
++fn step_size(s: &mut Session, v: &Value, dir: i32) -> CmdResult {
++    if let Some(sizes) = step_sizes(v)? {
++        // Past the end of the list a size stays as it is: it never moves the other way.
++        return resize(s, &|cur| {
++            if dir > 0 {
++                sizes.iter().copied().filter(|x| *x > cur + 0.01).min_by(f32::total_cmp)
++            } else {
++                sizes.iter().copied().filter(|x| *x < cur - 0.01).max_by(f32::total_cmp)
++            }
++        });
++    }
+     resize(s, &|cur| {
+-        if dir > 0 {
++        Some(if dir > 0 {
+             SIZES.iter().copied().find(|x| *x > cur + 0.01).unwrap_or(((cur / 10.0).floor() + 1.0) * 10.0)
+         } else {
+             SIZES.iter().rev().copied().find(|x| *x < cur - 0.01).unwrap_or(1.0)
+-        }
++        })
+     })
+ }
+ 
+ fn nudge_size(s: &mut Session, d: f32) -> CmdResult {
+-    resize(s, &|cur| cur + d)
++    resize(s, &|cur| Some(cur + d))
+ }
+ 
+ /// Relative commands transform each run's effective size, including inherited sizes. Keep
+ /// `apply`'s targets and the existing explicit override of both normal and complex-script size.
+-fn resize(s: &mut Session, next: &dyn Fn(f32) -> f32) -> CmdResult {
++/// Where `next` gives nothing the run keeps its size, and whether it is its own or inherited.
++fn resize(s: &mut Session, next: &dyn Fn(f32) -> Option<f32>) -> CmdResult {
+     let set = |c: &mut CharProps, size: f32| {
+-        let size = next(size).clamp(1.0, 1638.0);
++        let Some(size) = next(size).map(|size| size.clamp(1.0, 1638.0)) else { return };
+         c.size = Some(size);
+         c.size_cs = Some(size);
+     };
+@@ -476,6 +503,9 @@ fn resize(s: &mut Session, next: &dyn Fn(f32) -> f32) -> CmdResult {
+     let Some(ranges) = ranges else {
+         // Pending typing props and an empty paragraph's mark get the same single change.
+         let size = current_size(s);
++        if next(size).is_none() {
++            return sel_result(s);
++        }
+         return apply(s, &|c| set(c, size));
+     };
+     // Resolve against one immutable snapshot while formatting splits and normalizes runs.
+diff --git a/crates/engine/src/tests/font_sizes.rs b/crates/engine/src/tests/font_sizes.rs
+index ad337534d..d479afe4a 100644
+--- a/crates/engine/src/tests/font_sizes.rs
++++ b/crates/engine/src/tests/font_sizes.rs
+@@ -228,3 +228,32 @@ fn relative_font_sizes_keep_paragraph_mark_link_filtering() {
+         assert!(p.run_ranges().all(|(_, c)| c.link.as_deref() == Some("https://example.test/text") && c.style.as_deref() == Some("Hyperlink")));
+     }
+ }
++
++/// Fub: with the front end's own list each run steps through that list; past its ends a size stays,
++/// and a step that changes nothing is no undo step.
++#[test]
++fn relative_font_sizes_follow_the_given_list() {
++    for (command, from, expected) in [
++        ("format.growFont", [20.0, 10.0], [24.0, 11.0]),
++        ("format.growFont", [72.0, 96.0], [96.0, 96.0]),
++        ("format.growFont", [120.0, 13.0], [120.0, 14.0]),
++        ("format.shrinkFont", [8.0, 11.0], [6.0, 10.0]),
++        ("format.shrinkFont", [4.0, 6.0], [4.0, 6.0]),
++    ] {
++        let mut s = mixed();
++        for (block, size) in from.into_iter().enumerate() {
++            let end = s.doc.para_at(&Pos::body(block, 0)).unwrap().len();
++            s.doc.format_range(&Pos::body(block, 0), &Pos::body(block, end), &|c| c.size = Some(size)).unwrap();
++        }
++        let depth = s.undo_depth();
++        s.run(command, &json!({"sizes": [6, 8, 10, 11, 14, 20, 24, 72, 96]})).unwrap();
++        assert_eq!(sizes(&s), expected, "{command} {from:?}");
++        assert_eq!(s.undo_depth(), depth + usize::from(from != expected), "{command} {from:?}");
++    }
++    let mut s = mixed();
++    let before = s.doc.clone();
++    for bad in [json!([]), json!("12"), json!([0]), json!([12, "14"]), json!([2000])] {
++        assert!(s.run("format.growFont", &json!({"sizes": bad})).is_err(), "{bad}");
++    }
++    assert_eq!(s.doc, before);
++}

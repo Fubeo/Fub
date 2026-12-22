@@ -57,7 +57,10 @@ alla prima miniatura.
   la selezione.
 - Il testo scelto si chiede da solo (`fub_selected_text`), con la selezione
   del riquadro: intero fino a 1 MiB, oltre risponde che non c'è. Non passa da
-  `edit.copy`, che cambierebbe gli appunti del motore.
+  `edit.copy`, che cambierebbe gli appunti del motore. Così le parole
+  (`fub_count_words`), del documento o di una selezione: contarle lascia
+  com'erano la selezione, le celle scelte, la formattazione in attesa al
+  cursore e l'annullamento.
 - Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
   l'impaginazione è cambiata, e dice quali sono diverse.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,

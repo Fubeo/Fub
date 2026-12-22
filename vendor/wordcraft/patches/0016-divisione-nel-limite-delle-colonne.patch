@@ -1,0 +1,232 @@
+Fub: `table.split` rifiuta tutto, prima di toccare una cella, se servono più di
+63 colonne; `can_split` e `can_halve` dicono prima se c'è posto. Prima non
+faceva niente, o divideva solo una parte delle celle, senza dirlo.
+diff --git a/crates/doc/src/table.rs b/crates/doc/src/table.rs
+index 71d665ec4..44e134107 100644
+--- a/crates/doc/src/table.rs
++++ b/crates/doc/src/table.rs
+@@ -434,6 +434,47 @@ impl Table {
+         }
+     }
+ 
++    /// Fub: whether the cells over the grid columns `cells` (each its first and one past its last)
++    /// can all be cut into `n` equal parts: a part needs a border, and a border where no grid line
++    /// is needs a new grid column, of which a table has at most [`MAX_COLS`].
++    pub fn columns_fit(&self, cells: &[(usize, usize)], n: usize) -> bool {
++        const EPS: f32 = 0.01;
++        if n <= 1 {
++            return true;
++        }
++        let width = |j: usize| self.grid.get(j).copied().filter(|w| w.is_finite() && *w > 0.0).unwrap_or(72.0);
++        let mut cols = self.grid.len();
++        let mut new: Vec<f32> = Vec::new();
++        for &(from, end) in cells {
++            if end > MAX_COLS {
++                return false;
++            }
++            cols = cols.max(end);
++            let start: f32 = (0..from).map(width).sum();
++            let mut at = start;
++            let mut lines = vec![start];
++            for j in from..end {
++                at += width(j);
++                lines.push(at);
++            }
++            let part = (at - start) / n as f32;
++            // Parts too thin to tell one border from the next.
++            if part <= 2.0 * EPS {
++                return false;
++            }
++            for k in 1..n {
++                let x = start + part * k as f32;
++                if lines.iter().chain(&new).all(|line| (x - line).abs() > EPS) {
++                    new.push(x);
++                    if cols + new.len() > MAX_COLS {
++                        return false;
++                    }
++                }
++            }
++        }
++        cols + new.len() <= MAX_COLS
++    }
++
+     /// Split cell `c` of row `r` into `n` cells horizontally. Where the cell's grid lines don't
+     /// fall on the equal parts, the grid is refined inside the cell only: the new borders divide it
+     /// into equal parts, and the cells of other rows widen over the new grid columns, so their
+@@ -581,7 +622,8 @@ impl Table {
+         let Some((top, k)) = self.vertical_extent(r, c) else { return false };
+         let g = self.grid_col(r, c);
+         let Some(ci) = self.cell_at_grid(top, g) else { return false };
+-        if (k > 1 && k % rows != 0) || (k == 1 && self.rows.len().saturating_add(rows - 1) > MAX_ROWS) {
++        let span = self.rows.get(top).and_then(|row| row.cells.get(ci)).map_or(1, Cell::span);
++        if (k > 1 && k % rows != 0) || (k == 1 && self.rows.len().saturating_add(rows - 1) > MAX_ROWS) || !self.columns_fit(&[(g, g + span)], cols) {
+             return false;
+         }
+         let height = if k > 1 { k } else { rows };
+diff --git a/crates/engine/src/cmd/table.rs b/crates/engine/src/cmd/table.rs
+index 393d47c82..89f0aa0ee 100644
+--- a/crates/engine/src/cmd/table.rs
++++ b/crates/engine/src/cmd/table.rs
+@@ -31,7 +31,7 @@ pub(crate) use layout::{cell_block_borders, sync_cell_widths, text_direction, to
+ pub use reorder::can_move;
+ pub(crate) use select::{extend_selection, grow_select_all, select_cell_first, select_range};
+ use select::{select_cells, select_column};
+-pub use structure::{can_merge, can_split, split_targets};
++pub use structure::{can_halve, can_merge, can_split, split_targets};
+ pub(super) use structure::{col, row};
+ use structure::{del_col, del_row, del_table, merge, split, split_table};
+ pub(super) use structure::{delete_table_at, selected_table};
+diff --git a/crates/engine/src/cmd/table/structure.rs b/crates/engine/src/cmd/table/structure.rs
+index 244f9fef3..9e4ea9bff 100644
+--- a/crates/engine/src/cmd/table/structure.rs
++++ b/crates/engine/src/cmd/table/structure.rs
+@@ -2,7 +2,8 @@ use super::cells::{cell, grid_cols, in_one_table, selected_cells};
+ use super::clear::{cell_prefix, guard_delete, text_spans};
+ use super::layout::{fix_caret, sync_cell_widths};
+ use super::{Block, CmdError, CmdResult, Paragraph, Pos, Selection, Session, Value, json, p, sel_result};
+-use wordcraft_doc::Path;
++use wordcraft_doc::table::{MAX_COLS, MAX_ROWS};
++use wordcraft_doc::{Path, Table};
+ 
+ /// Insert Above / Below: rows like the caret's, as many as the selection spans; the caret goes into the first.
+ pub(in crate::cmd) fn row(s: &mut Session, below: bool) -> CmdResult {
+@@ -200,9 +201,40 @@ pub fn can_merge(s: &Session) -> bool {
+     joined(s).is_ok()
+ }
+ 
+-/// Whether Split Cells has cells to split: the selection is inside one table.
++/// The selected cells Split Cells would cut, if the selection is inside one table.
++fn to_split(s: &Session) -> Option<(&Table, Vec<(usize, usize)>)> {
++    let (tp, _, _) = cell(s).ok()?;
++    let t = s.doc.table(s.sel.focus.story, &tp)?;
++    in_one_table(s).then(|| (t, split_targets(s)))
++}
++
++/// The grid columns each of `cells` (top row, grid column) covers: its first, one past its last.
++fn across(t: &Table, cells: &[(usize, usize)]) -> Vec<(usize, usize)> {
++    let span = |r: usize, g: usize| t.cell_at_grid(r, g).and_then(|c| t.rows.get(r)?.cells.get(c)).map_or(1, wordcraft_doc::Cell::span);
++    let mut v: Vec<(usize, usize)> = cells.iter().map(|&(r, g)| (g, g + span(r, g))).collect();
++    // Cells one under the other share their new borders.
++    v.sort_unstable();
++    v.dedup();
++    v
++}
++
++/// How many rows one of `cells` covers, when it is alone: several split one by one keep their rows.
++fn height(t: &Table, cells: &[(usize, usize)]) -> Option<usize> {
++    let [(top, g)] = cells[..] else { return None };
++    t.vertical_extent(top, t.cell_at_grid(top, g)?).map(|(_, k)| k)
++}
++
++/// Whether Split Cells can cut the selected cells one by one: the selection is inside one table
++/// and, for some number of columns or rows, the table has room for them.
+ pub fn can_split(s: &Session) -> bool {
+-    in_one_table(s)
++    let Some((t, cells)) = to_split(s) else { return false };
++    let across = across(t, &cells);
++    height(t, &cells).is_some_and(|k| k > 1 || t.rows.len() < MAX_ROWS) || (2..=MAX_COLS).any(|n| t.columns_fit(&across, n))
++}
++
++/// Whether Split Cells can cut the selected cell into two rows.
++pub fn can_halve(s: &Session) -> bool {
++    to_split(s).and_then(|(t, cells)| height(t, &cells).map(|k| if k > 1 { k.is_multiple_of(2) } else { t.rows.len() < MAX_ROWS })).unwrap_or(false)
+ }
+ 
+ /// The selected cells as Split Cells sees them: one entry per cell, a vertically merged cell
+@@ -220,13 +252,19 @@ pub fn split_targets(s: &Session) -> Vec<(usize, usize)> {
+     v
+ }
+ 
++/// Refuse a split that would need more grid columns than a table has, before any cell is cut.
++fn columns_fit(t: Option<&Table>, cells: impl Fn(&Table) -> Vec<(usize, usize)>, n: usize) -> Result<(), CmdError> {
++    let t = t.ok_or_else(|| CmdError::Failed("no table".into()))?;
++    if t.columns_fit(&cells(t), n) { Ok(()) } else { Err(CmdError::Params(format!("the table would get more than {MAX_COLS} columns"))) }
++}
++
+ /// Split Cells: the caret's cell, or the selected cells (merged first unless `mergeFirst` is
+ /// false), into `columns` × `rows` cells.
+ pub(super) fn split(s: &mut Session, v: &Value) -> CmdResult {
+     let cols = p::u64(v, "columns").unwrap_or(2).clamp(1, 63) as usize;
+     let rows = p::u64(v, "rows").unwrap_or(1).clamp(1, 63) as usize;
+     cell(s)?;
+-    if !can_split(s) {
++    if !in_one_table(s) {
+         return Err(CmdError::Disabled("the selection isn't inside one table".into()));
+     }
+     let mut cells = split_targets(s);
+@@ -239,6 +277,8 @@ pub(super) fn split(s: &mut Session, v: &Value) -> CmdResult {
+         if rows > sel_rows.len() {
+             return Err(CmdError::Params(format!("The number must be between 1 and {}.", sel_rows.len())));
+         }
++        let whole = joined(s)?;
++        columns_fit(s.doc.table(s.sel.focus.story, &whole.table), |_| vec![(whole.cols.0, whole.cols.1 + 1)], cols)?;
+         merge(s, &json!({}))?;
+         cells.clear();
+     } else if cells.len() > 1 && rows > 1 {
+@@ -258,6 +298,7 @@ pub(super) fn split(s: &mut Session, v: &Value) -> CmdResult {
+     {
+         return Err(CmdError::Params(format!("The number must be between 1 and {k}.")));
+     }
++    columns_fit(Some(&*t), |t| across(t, &cells), cols)?;
+     // Rightmost grid column first, bottom up: a split only adds grid columns inside the cell it
+     // splits, so the cells still to split keep their grid places. Each is found again by its grid
+     // column when its turn comes.
+diff --git a/crates/engine/src/tests/table_split.rs b/crates/engine/src/tests/table_split.rs
+index 7b9f50864..179addc47 100644
+--- a/crates/engine/src/tests/table_split.rs
++++ b/crates/engine/src/tests/table_split.rs
+@@ -1,4 +1,4 @@
+-//! Fub: Split Cells beside rows that skip grid columns.
++//! Fub: Split Cells beside rows that skip grid columns, and in a table with no room for more.
+ 
+ use super::{run, table_from};
+ use crate::{Selection, Session};
+@@ -59,3 +59,48 @@ fn rows_that_skip_columns_stay_where_they_are() {
+         assert_eq!((others(table(&mut s)), s.undo_depth()), (before, depth - 1));
+     }
+ }
++
++/// A table of two rows with `cols` columns, and the cells `from`..`to` selected.
++fn wide(cols: usize, from: (u32, u32), to: (u32, u32)) -> Session {
++    let mut s = table_from("a\tb\nc\td");
++    *table(&mut s) = Table::new(2, cols, cols as f32 * 10.0);
++    s.sel = Selection { anchor: pos(from.0, from.1), focus: pos(to.0, to.1) };
++    s
++}
++
++/// The split refuses as a whole: not a cell of it is cut and there is nothing to undo.
++fn refuses(s: &mut Session, params: serde_json::Value) {
++    let (before, depth) = (s.doc.clone(), s.undo_depth());
++    assert!(s.run("table.split", &params).is_err(), "{params}");
++    assert_eq!((&s.doc, s.undo_depth()), (&before, depth), "{params}");
++}
++
++#[test]
++fn a_split_past_the_last_column_does_nothing_and_says_so() {
++    use crate::cmd::table::can_split;
++    let one_by_one = |n: u32| json!({"columns": n, "rows": 1, "mergeFirst": false});
++    // No room at all: a cell still splits into rows.
++    let mut s = wide(63, (0, 0), (0, 0));
++    refuses(&mut s, one_by_one(2));
++    assert!(can_split(&s));
++    run(&mut s, "table.split", json!({"columns": 1, "rows": 2, "mergeFirst": false}));
++    assert_eq!(table(&mut s).rows.len(), 3);
++    // Room for one border: two columns fit, three don't.
++    let mut s = wide(62, (0, 5), (0, 5));
++    refuses(&mut s, one_by_one(3));
++    run(&mut s, "table.split", one_by_one(2));
++    assert_eq!((table(&mut s).grid.len(), table(&mut s).rows[0].cells.len()), (63, 63));
++    // Two cells side by side need two borders, two stacked cells share one.
++    let mut s = wide(62, (0, 0), (0, 1));
++    assert!(!can_split(&s));
++    refuses(&mut s, one_by_one(2));
++    let mut s = wide(62, (0, 0), (1, 0));
++    assert!(can_split(&s));
++    run(&mut s, "table.split", one_by_one(2));
++    assert!(table(&mut s).rows.iter().all(|r| r.cells.len() == 63));
++    // Merged first, the two halves meet on the grid line that is already there.
++    let mut s = wide(63, (0, 0), (0, 1));
++    refuses(&mut s, json!({"columns": 3}));
++    run(&mut s, "table.split", json!({"columns": 2}));
++    assert_eq!(table(&mut s).rows[0].cells.len(), 63);
++}

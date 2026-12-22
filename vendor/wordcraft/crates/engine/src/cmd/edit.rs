@@ -999,6 +999,25 @@ fn paste_format(s: &mut Session, _: &Value) -> CmdResult {
         (None, Some((chr, para))) => (chr, para, true),
         (None, None) => return Err(CmdError::Failed("no formatting copied".into())),
     };
+    // Whole cells that aren't one run of the text: each of their paragraphs, whole.
+    if s.cell_range().is_some()
+        && let Some(rows) = super::format::column_rows(s)
+    {
+        for (a, b) in rows {
+            s.doc.format_range(&a, &b, &|c| *c = c.cleared().overlaid(&chr))?;
+            if let Some(para) = &para {
+                s.doc.format_paragraphs(&a, &b, &|p| *p = para.clone())?;
+            }
+            // An empty cell's paragraph only had its mark formatted: lay it out again.
+            if a == b {
+                s.doc.para_mut(a.story, &a.path)?.touch();
+            }
+        }
+        if !sticky {
+            s.painter = None;
+        }
+        return sel_result(s);
+    }
     let (a, b) = s.sel.ordered();
     if a == b {
         // At a caret, character formatting applies to the word.

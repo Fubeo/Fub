@@ -31,7 +31,7 @@ pub(crate) use layout::{cell_block_borders, sync_cell_widths, text_direction, to
 pub use reorder::can_move;
 pub(crate) use select::{extend_selection, grow_select_all, select_cell_first, select_range};
 use select::{select_cells, select_column};
-pub use structure::split_targets;
+pub use structure::{can_halve, can_merge, can_split, split_targets};
 pub(super) use structure::{col, row};
 use structure::{del_col, del_row, del_table, merge, split, split_table};
 pub(super) use structure::{delete_table_at, selected_table};

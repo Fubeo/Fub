@@ -1,7 +1,8 @@
 //! Fub: moving the selected rows or columns one place, past their neighbour.
 
-use super::cells::{cell, grid_cols, selected_cells};
+use super::cells::{cell, grid_cols, in_one_table, selected_cells};
 use super::layout::touch_cells;
+use super::select::select_range;
 use super::{CmdError, CmdResult, Path, Session, Table, Value, sel_result};
 use wordcraft_doc::props::VMerge;
 
@@ -23,9 +24,16 @@ fn window(first: usize, last: usize, count: usize, forward: bool) -> Option<(usi
     if forward { (last + 1 < count).then_some((first, last + 1, last + 2)) } else { first.checked_sub(1).map(|lo| (lo, first, last + 1)) }
 }
 
+/// Where the caret's table is: rows and columns are counted in it, so both ends of the selection
+/// must be there too.
+fn the_table(s: &Session) -> Result<(Path, usize, usize), CmdError> {
+    let at = cell(s)?;
+    if in_one_table(s) { Ok(at) } else { Err(CmdError::Disabled("the selection isn't inside one table".into())) }
+}
+
 /// Where the selected rows go, or why they can't.
 fn rows_window(s: &Session, forward: bool) -> Result<(Path, usize, usize, usize), CmdError> {
-    let (tp, r, _) = cell(s)?;
+    let (tp, r, _) = the_table(s)?;
     let rows: Vec<usize> = selected_cells(s).into_iter().map(|x| x.0).collect();
     let (first, last) = (rows.iter().copied().min().unwrap_or(r), rows.iter().copied().max().unwrap_or(r));
     let t = s.doc.table(s.sel.focus.story, &tp).ok_or_else(|| CmdError::Failed("no table".into()))?;
@@ -56,7 +64,7 @@ struct Columns {
 
 /// Where the selected columns go, or why they can't.
 fn columns_window(s: &Session, forward: bool) -> Result<Columns, CmdError> {
-    let (table, r, c) = cell(s)?;
+    let (table, r, c) = the_table(s)?;
     let t = s.doc.table(s.sel.focus.story, &table).ok_or_else(|| CmdError::Failed("no table".into()))?;
     let (mut first, mut last) = grid_cols(t, r, c);
     for (rr, cc) in selected_cells(s) {
@@ -73,6 +81,11 @@ fn columns_window(s: &Session, forward: bool) -> Result<Columns, CmdError> {
         let (Some(a), Some(b), Some(z)) = (cell_from(t, row, lo), cell_from(t, row, mid), cell_from(t, row, end)) else {
             return Err(CmdError::Disabled("cells merged across, or uneven rows, cross these columns".into()));
         };
+        // A content control around several cells opens before one and closes after another.
+        let cut = |c: &wordcraft_doc::Cell| c.controls.open.len() != c.controls.close as usize;
+        if t.rows.get(row).and_then(|x| x.cells.get(a..z)).is_some_and(|moving| moving.iter().any(cut)) {
+            return Err(CmdError::Disabled("a content control holds cells of these columns".into()));
+        }
         cells.push((a, b, z));
     }
     Ok(Columns { table, lo, mid, end, cells })
@@ -91,6 +104,9 @@ pub(super) fn move_rows(s: &mut Session, v: &Value) -> CmdResult {
         moving.rotate_left(mid - lo);
     }
     touch_cells(s, &tp)?;
+    if let Some(moved) = moved_cells(s, &tp, if forward { (1, 0) } else { (-1, 0) }) {
+        return moved;
+    }
     follow(s, &tp, 0, |_| if forward { 1 } else { -1 });
     sel_result(s)
 }
@@ -108,6 +124,11 @@ pub(super) fn move_columns(s: &mut Session, v: &Value) -> CmdResult {
         }
     }
     touch_cells(s, &tp)?;
+    // The block passes as many grid columns as its neighbour has.
+    let by = if forward { (end - mid) as i64 } else { -((mid - lo) as i64) };
+    if let Some(moved) = moved_cells(s, &tp, (0, by)) {
+        return moved;
+    }
     follow(s, &tp, 1, |row| {
         let Some(&(a, b, z)) = cells.get(row) else { return 0 };
         // The block passes as many cells as its neighbour has in this row.
@@ -127,6 +148,17 @@ fn cell_from(t: &Table, row: usize, g: usize) -> Option<usize> {
         at = at.saturating_add(c.span());
     }
     (at == g).then_some(cells.len())
+}
+
+/// Whole cells selected stay selected where they went, `by` rows and grid columns on: the corners
+/// alone would take everything between them. `None` if the selection isn't whole cells of `tp`.
+fn moved_cells(s: &mut Session, tp: &Path, by: (i64, i64)) -> Option<CmdResult> {
+    let range = s.cell_range().filter(|r| r.table == *tp)?.clone();
+    let on = |(a, b): (usize, usize), by: i64| {
+        let one = |x: usize| usize::try_from(x as i64 + by).unwrap_or(0);
+        (one(a), one(b))
+    };
+    Some(select_range(s, range.story, tp, on(range.rows, by.0), on(range.cols, by.1)))
 }
 
 /// Keep both ends of the selection in the cells they were in: step `level` (0 the row, 1 the

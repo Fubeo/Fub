@@ -151,7 +151,7 @@ export interface DocCommandState {
 
 /** Le celle scelte, o quella del cursore: dove possono andare le loro righe e colonne, e se si uniscono o si dividono. */
 export interface DocCellsState {
-  /** Sono almeno due. */
+  /** Sono almeno due, e fanno un rettangolo della tabella. */
   readonly merge: boolean;
   /** Le righe salgono o scendono di un posto. */
   readonly up: boolean;
@@ -161,6 +161,8 @@ export interface DocCellsState {
   readonly right: boolean;
   /** Una cella sola, che si divide in due righe. */
   readonly halve: boolean;
+  /** Si dividono: la scelta sta tutta in questa tabella. */
+  readonly split: boolean;
 }
 
 /** I tratti a mano del documento, come li conta il ponte. */
@@ -372,9 +374,11 @@ export type DocWorkerRequest =
       readonly selection: DocSelection | null;
       readonly ids: readonly string[];
     }
-  /** I paragrafi del corpo sulla pagina, per il correttore. */
   /** Il testo scelto per intero (`fub_selected_text`); `null` senza una scelta o se è più lungo di 1 MiB. */
   | { readonly type: "selectedText"; readonly docId: number; readonly selection: DocSelection }
+  /** Le parole della selezione, o di tutto il documento con `null`: senza toccare il motore (`fub_count_words`). */
+  | { readonly type: "countWords"; readonly docId: number; readonly selection: DocSelection | null }
+  /** I paragrafi del corpo sulla pagina, per il correttore. */
   | { readonly type: "proofText"; readonly docId: number; readonly page: number }
   /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo. */
   | {
@@ -429,6 +433,7 @@ export type DocWorkerResult =
     }
   | { readonly type: "state"; readonly state: DocCommandState }
   | { readonly type: "selectedText"; readonly text: string | null; readonly revision: number }
+  | { readonly type: "countWords"; readonly words: number; readonly revision: number }
   | { readonly type: "proofText"; readonly paras: readonly DocProofPara[]; readonly revision: number }
   | { readonly type: "proofRects"; readonly rects: readonly (readonly DocProofRect[])[]; readonly revision: number }
   | ({ readonly type: "find" } & DocFound)

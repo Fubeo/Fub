@@ -71,7 +71,6 @@ const KNOWN_COMMANDS = new Set([
   "insert.picture",
   "format.bold",
   "review.markup",
-  "review.wordCount",
   // L'inchiostro (T30): il documento finto non ha tratti, i comandi passano e non cambiano niente.
   "review.hideInk",
   "draw.stroke",
@@ -259,12 +258,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         let dirty: number[] = [];
         let result: unknown = null;
         let also: readonly DocPos[] = [];
-        if (req.command === "review.wordCount") {
-          // Come il motore: con del testo scelto conta solo quello.
-          const [from, to] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
-          const counted = from === to ? doc.text : doc.text.slice(from, to);
-          result = { pages: pageCount, words: counted.split(/\s+/).filter(Boolean).length };
-        } else if (TYPING.has(req.command)) {
+        if (TYPING.has(req.command)) {
           const params = (req.params ?? {}) as { readonly text?: unknown };
           const [a, b] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
           let text = "";
@@ -417,6 +411,15 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         if ("error" in doc) return doc;
         const [from, to] = [req.selection.anchor.off, req.selection.focus.off].sort((a, b) => a - b) as [number, number];
         return { type: "selectedText", text: doc.text.slice(from, to) || null, revision: doc.revision };
+      }
+      case "countWords": {
+        const doc = docOf(req.docId);
+        if ("error" in doc) return doc;
+        const [from, to] = req.selection
+          ? ([req.selection.anchor.off, req.selection.focus.off].sort((a, b) => a - b) as [number, number])
+          : [0, doc.text.length];
+        const words = doc.text.slice(from, to).split(/\s+/).filter(Boolean).length;
+        return { type: "countWords", words, revision: doc.revision };
       }
       case "proofText": {
         const doc = docOf(req.docId);
