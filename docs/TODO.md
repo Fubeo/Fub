@@ -54,7 +54,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 - Finestra stretta: il velo dietro una barra laterale aperta lascia scoperta una fascia in basso, alta quanto la vecchia banda di stato (`.drawer-scrim`, `--status-h`)
 
-- T15 · La mappa del margine
 - T16 · Le mappe della Scrivania e del legato
 - T18 · La barra di lettura nei PDF lunghi
 
@@ -85,12 +84,12 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
+
 - media · Il testo battuto in una risposta a un commento, nella nota di un disegno o nei riquadri a comparsa di data, elenco e copertina, e non ancora confermato, si perde chiudendo Fub senza avviso (`comments/thread.ts`, `spatial/tools/note.ts`: non si dichiarano con `declareField`)
 - media · Documento Word: chiudendo Fub i comandi ancora in coda nel motore forse non li aspetta nessuno; chiudendo la sola scheda sì (letto, da provare)
 - media · PDF senza annotazioni: il primo segno fatto subito prima di chiudere si perde, perché aspetta la creazione del file delle annotazioni (`annotation-session.ts`; letto, da provare)
 - lieve · Documento Word: l'ultimo tasto premuto subito prima di chiudere si può perdere, se il motore non ha ancora risposto (`editors/documenti/surface.ts`: `lease.edited` parte solo dopo la risposta)
 - lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
-
 - grave · Foglio che se ne va mentre Fub resta aperto: chiudendo la scheda o il riquadro con una modifica in viaggio o una formula in controllo, la si perde; lo stesso chiudendo Fub con quel foglio in una scheda nascosta, o passando a Visualizzazione subito dopo il grassetto (`detachSurface` non aspetta e nessuno tiene contata la superficie staccata). Lo stesso buco c'è, letto, per il testo e il tracciato aperti in un disegno, per la scheda di una lavagna e per il file rinominato in quel momento
 - lieve · Documento Word: se il motore cade si riparte dall'ultima bozza, e ciò che si è scritto dopo (circa un secondo, di più nei documenti grandi) si perde; rimandare al motore nuovo i comandi dati dopo la bozza (`editors/documenti`)
 

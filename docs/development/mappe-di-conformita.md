@@ -85,7 +85,7 @@ dei token in `bench/conformita/cornice/comuni.mjs` (`PROTOTIPO`, `STATI`,
 introdotto il simulatore (`--rev=<sha>`) invece di rileggere la punta mobile,
 così i valori attesi restano riproducibili finché il prototipo non cambia.
 
-Le quattordici mappe della cornice (conformità e animazioni dove previsto):
+Le quindici mappe della cornice (conformità e animazioni dove previsto):
 
 - `cornice-base` — token di superficie, inchiostro, bordo e misure di base
 - `cornice-pannelli` — foglio del riquadro, divisori e carte laterali
@@ -98,6 +98,7 @@ Le quattordici mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-stato` — riga sotto il foglio `footer.pane-status` (suggerimenti, concentrazione, somma, errore di salvataggio)
 - `cornice-posa` — trascinamento e anteprima di posa dei riquadri (`.dz-prev`, `.dz-tag`)
 - `cornice-binario` — binario laterale, indicatore scorrevole e menu «Viste del binario» (con animazioni)
+- `cornice-margine` — schede, riquadri, guida dell'altezza, selettore di figure e riquadro in mano, solo a `1280` (stati propri) e senza il contenuto delle view (con animazioni: cambio di scheda, altezza, passaggi del puntatore, nome e figura)
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
 - `cornice-calendario` — il mese di foglietti e l'agenda nel margine, solo a `1280` (stati propri: più stretto il margine non sta accanto al foglio), dalla scena `margine-vault` (con animazioni: cambio di mese, nota che nasce, passaggio del puntatore)

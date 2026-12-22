@@ -13,6 +13,7 @@ import { openLifetime, type Lifetime } from "../lifetime";
 import { gripEyes } from "../lift";
 import { setTooltip } from "../tooltip";
 import { mountMarginBoxes } from "./boxes";
+import { countBox } from "./count";
 import { mountMarginTabs } from "./tabs";
 import { vaultLayout, type MarginEdit } from "./vault-layout";
 import {
@@ -198,25 +199,8 @@ function decorateBox(panel: HTMLElement, life: Lifetime): void {
       ro.observe(body);
       life.add(() => ro.disconnect());
     } else boxEdges(panel);
-    if (viewId === "outline") countHeadings(panel, body, life);
+    countBox(viewId, panel, body, life);
   }
-}
-
-/// Il numero accanto a «Struttura» conta i titoli della nota, come nel
-/// simulatore (`margin.js` 97): ogni titolo è un `treeitem` dell'albero della
-/// vista (`build_outline_view`), a qualunque livello.
-function countHeadings(panel: HTMLElement, body: HTMLElement, life: Lifetime): void {
-  const badge = panel.querySelector<HTMLElement>(":scope > header.box-h > .box-n");
-  if (!badge) return;
-  const sync = (): void => {
-    const n = body.querySelectorAll(".ui-tree [role=treeitem]").length;
-    badge.textContent = n > 0 ? String(n) : "";
-  };
-  sync();
-  if (typeof MutationObserver === "undefined") return;
-  const mo = new MutationObserver(sync);
-  mo.observe(body, { childList: true, subtree: true });
-  life.add(() => mo.disconnect());
 }
 
 /// Porta in vista il riquadro chiesto e ne accende il titolo per un attimo
