@@ -243,6 +243,7 @@ export const TOOLS_IT = {
   "draw.note.save": "Salva",
   "draw.note.empty": "Scrivi il testo della nota.",
   "draw.note.changed": "Nota modificata.",
+  "draw.queued": "Il disegno sta finendo ciò che hai fatto prima: il comando parte subito dopo.",
   "draw.ink_failed": "Impossibile salvare il tratto."
 } as const;
 
@@ -486,5 +487,6 @@ export const TOOLS_EN: Record<keyof typeof TOOLS_IT, string> = {
   "draw.note.save": "Save",
   "draw.note.empty": "Write the note text.",
   "draw.note.changed": "Note changed.",
+  "draw.queued": "The drawing is finishing what you did before: the command runs right after.",
   "draw.ink_failed": "Could not save the stroke."
 };

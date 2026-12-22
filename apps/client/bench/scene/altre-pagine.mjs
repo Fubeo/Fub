@@ -151,6 +151,18 @@ export const S_TELEFONO = [
         }
         if (focus !== "unsupported") {
           await page.evaluate((selector) => document.querySelector(selector)?.scrollIntoView({ block: "center" }), card);
+          // Anche il disegno e la miniatura della lettera arrivano dopo la
+          // scheda pronta, e la miniatura solo con la scheda in vista (#614).
+          const picture = {
+            drawing: ".canvas-card-drawing[data-card-drawing] img.canvas-card-picture",
+            document: ".dx-th img",
+          }[focus];
+          if (picture) {
+            await page.waitForFunction((selector) => {
+              const img = document.querySelector(selector);
+              return img !== null && img.complete && img.naturalWidth > 0;
+            }, `${card} ${picture}`);
+          }
           return;
         }
         // Le schede sopra crescono anche dopo il salto: si riporta la scheda
