@@ -89,6 +89,17 @@ let treeSignature = "";
 const drawQueue = new Queue();
 /// Il giro di `synchronize` accodato e non ancora partito, se c'è.
 let waitingRender: Promise<void> | null = null;
+/// La shell è chiusa: un giro accodato dalla chiusura stessa (le impostazioni
+/// che lasciano la loro scheda) o rimasto a metà rimonterebbe una superficie
+/// che nessuno smonterebbe più.
+let drawingStopped = false;
+
+/// Il montaggio della shell riapre il disegno dei riquadri, la chiusura lo
+/// ferma: da lì nessun giro ne comincia uno, e quello in corso non monta altro.
+export function allowDrawing(on: boolean): void {
+  drawingStopped = !on;
+  if (!on) for (const r of panes.values()) r.loadGeneration++;
+}
 
 /// Porta il DOM in accordo col layout: la struttura, le linguetta, i documenti
 /// caricati, la modalità, il fuoco.
@@ -109,7 +120,7 @@ export function synchronize(): Promise<void> {
   if (waitingRender) return waitingRender;
   const mine: Promise<void> = drawQueue.enqueue(() => {
     if (waitingRender === mine) waitingRender = null;
-    return render();
+    return drawingStopped ? Promise.resolve() : render();
   });
   waitingRender = mine;
   return mine;
@@ -181,6 +192,7 @@ export async function render(): Promise<void> {
     } catch (error) {
       failure ??= { error };
     }
+    if (drawingStopped) return;
     // Il cursore di una rinomina vale per il montaggio del nome nuovo e basta:
     // resta solo se questo giro non l'ha ancora visto (un giro partito prima
     // della rinomina).

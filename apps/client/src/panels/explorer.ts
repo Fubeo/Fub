@@ -119,6 +119,7 @@ import {
   collapseAll,
   expandAll,
   openSpaceNote,
+  releaseSpaceStrip,
   renderAllTitle,
   renderPinned,
   renderSpaceStrip,
@@ -129,6 +130,7 @@ import { clearDropMarks, dropGesture, moveGroupInto, wireOutsideDrops } from "./
 import { treeArrows } from "./explorer-keys";
 import { newEntryPlace } from "../state/new-place";
 import { markChosen, mountChosenFolder } from "./explorer-chosen";
+import { releaseExplorerVeil } from "./explorer-veil";
 import { distinguishSiblings } from "./tree-names";
 import { cancelHoverOpen, hoverOpening, scheduleHoverOpen } from "./explorer-hover";
 
@@ -207,6 +209,11 @@ export function mountExplorer(lifetime: Lifetime): void {
   // chiama; che cosa fa il rilascio lo decide l'editor.
   lifetime.add(offerDropTargets({ offers: noteOffers }));
   lifetime.add(() => {
+    // Un giro ancora in volo non ridisegna l'albero di un pannello chiuso: il
+    // velo e la striscia tornerebbero ad ascoltare la finestra senza padrone.
+    race.cancel();
+    releaseExplorerVeil(fileListEl);
+    releaseSpaceStrip();
     treeLife = null;
     treeMotion = null;
     thumbnails = null;
