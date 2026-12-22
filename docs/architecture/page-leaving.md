@@ -130,6 +130,12 @@ sposterebbe il file due volte). Lo svuotamento di chi cambia vault è uno solo
 (`leave` in `state/vault-session.ts`), e la demo passa da lì. Un campo nuovo che
 tiene testo e scrive chiudendosi va dichiarato qui.
 
+Anche i segni fatti su un PDF mentre il suo `.fubann` sta nascendo
+(`editors/pdf/annotation-session.ts`) sono un campo aperto: la sessione del
+documento non c'è ancora, e una bozza non li tiene. Restano dichiarati anche a
+scheda chiusa, finché entrano nella sessione o l'avviso dice perché no. Se l'host
+non risponde, la prima chiusura lo dice e la seconda esce, come per le superfici.
+
 ## La ricarica chiede, non aspetta
 
 Una pagina che si ricarica non aspetta le promesse, quindi una bozza partita in

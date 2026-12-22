@@ -83,4 +83,12 @@ export const IT_PDF = {
   "pdf.ann.arrow": "Freccia",
   "pdf.ann.cover": "Copertura",
   "pdf.ann.note": "Foglietto",
+  // Un segno fatto prima che il PDF avesse il suo file delle annotazioni, e che non ci è entrato.
+  "pdf.ann.lost": "Gli ultimi segni su «{doc}» non sono stati salvati: {reason}",
+  "pdf.ann.lost_file": "il file delle annotazioni non si può scrivere",
+  "pdf.ann.lost_gone": "il file delle annotazioni è stato tolto nel frattempo",
+  "pdf.ann.lost_locked": "il PDF intanto è diventato di sola lettura",
+  "pdf.ann.lost_note": "il foglietto è stato tolto mentre lo scrivevi",
+  "pdf.ann.lost_text": "«{text}» non è entrato in un foglietto di «{doc}» e non è rimasto aperto ({reason}), copialo da qui se ti serve",
+  "pdf.ann.lost_vault": "intanto è stato aperto un altro vault",
 } as const;

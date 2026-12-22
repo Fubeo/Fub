@@ -97,6 +97,12 @@ export interface StoreCommit {
   readonly operation: TextOperation;
 }
 
+/// Chi tiene il file non ha preso un cambio: la pagina torna a `text`, o a
+/// com'era se non c'è, e nelle pile dell'annulla non cambia niente.
+export interface StoreRefusal {
+  readonly text?: string;
+}
+
 export interface AnnotationStoreOptions {
   readonly source: string;
   readonly fubannId: string;
@@ -104,7 +110,7 @@ export interface AnnotationStoreOptions {
   readonly pageSize?: (page: number) => readonly [number, number];
   readonly pdfFacts?: PdfFacts;
   readonly writable?: boolean;
-  readonly onCommit?: (commit: StoreCommit) => void;
+  readonly onCommit?: (commit: StoreCommit) => StoreRefusal | null;
 }
 
 export interface AnnotationStore {
@@ -128,6 +134,8 @@ export interface AnnotationStore {
   backdrop(page: number, size?: readonly [number, number]): string | null;
   text(): string;
   sync(source: string): void;
+  /// Un altro file al posto di questo: riparte dal suo testo, senza passi d'annulla.
+  restart(source: string): void;
   writable(): boolean;
   /// Il file è bloccato dalla shell (prestato, in attesa di eliminazione, sola
   /// lettura): finché lo è, nessun gesto cambia i segni, annulla compreso.
@@ -593,12 +601,17 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     return canWriteFlag && !locked && engine !== null && engine.readOnly.length === 0;
   }
 
-  /// Il motore ha cambiato il testo: i segni si rileggono e chi ascolta lo sa.
-  function committed(operation: TextOperation): void {
+  /// Il motore ha cambiato il testo, che prima era `before`: i segni si
+  /// rileggono e chi ascolta lo sa. `record` aggiorna le pile dell'annulla solo
+  /// se chi tiene il file ha preso il cambio; falso se l'ha rifiutato.
+  function committed(operation: TextOperation, before: string, record: () => void): boolean {
     const nextText = engine!.text;
     rebuildFromSource(nextText);
-    options.onCommit?.({ text: nextText, operation });
+    const refusal = options.onCommit?.({ text: nextText, operation }) ?? null;
+    if (refusal) rebuildFromSource(refusal.text ?? before);
+    else record();
     emit();
+    return refusal === null;
   }
 
   /// Le operazioni che cambiano `prev` in `next`, al suo posto nella pila.
@@ -628,15 +641,23 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
     ];
   }
 
-  /// Annulla `entry` e ne mette il contrario in `into`; falso se non si può.
-  function revert(entry: UndoEntry | undefined, into: UndoEntry[] | null): boolean {
+  /// Annulla il passo `at` di `from` (l'ultimo) e ne mette il contrario in
+  /// `into`. Falso se non si può, e il passo se ne va; falso anche se il file
+  /// non lo prende, e il passo resta.
+  function revert(from: UndoEntry[], into: UndoEntry[] | null, at = from.length - 1): boolean {
+    const entry = from[at];
     if (!entry || !engine) return false;
+    const before = engine.text;
     const outcome = engine.undo(entry.undo);
-    if (outcome.outcome !== "applied") return false;
-    lastChanged = entry.page;
-    into?.push({ ...entry, undo: outcome.undo });
-    committed(outcome.operation);
-    return true;
+    if (outcome.outcome !== "applied") {
+      from.splice(at, 1);
+      return false;
+    }
+    return committed(outcome.operation, before, () => {
+      lastChanged = entry.page;
+      from.splice(at, 1);
+      into?.push({ ...entry, undo: outcome.undo });
+    });
   }
 
   function addMark(page: number, draft: PdfMarkDraft): PdfMark | null {
@@ -664,12 +685,13 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
   function applyOps(page: number, ops: Op[], addedId?: string): boolean {
     if (!isWritableNow() || !engine || ops.length === 0) return false;
     const op: Op = ops.length === 1 ? ops[0]! : { op: "batch", ops };
+    const before = engine.text;
     const outcome = engine.apply(op);
     if (outcome.outcome !== "applied") return false;
-    undoStack.push({ undo: outcome.undo, page, addedId });
-    redoStack.length = 0;
-    committed(outcome.operation);
-    return true;
+    return committed(outcome.operation, before, () => {
+      undoStack.push({ undo: outcome.undo, page, addedId });
+      redoStack.length = 0;
+    });
   }
 
   function pageAddOps(page: number, elems: Elem[]): Op[] | null {
@@ -737,12 +759,8 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
 
     retract(_page: number, id: string): boolean {
       if (!isWritableNow() || !engine) return false;
-      for (let i = undoStack.length - 1; i >= 0; i--) {
-        if (undoStack[i]!.addedId !== id) continue;
-        const [entry] = undoStack.splice(i, 1);
-        return revert(entry, null);
-      }
-      return false;
+      const at = undoStack.map((entry) => entry.addedId).lastIndexOf(id);
+      return at >= 0 && revert(undoStack, null, at);
     },
 
     complete(page: number, id: string, patch: PdfMarkChange["patch"]): boolean {
@@ -750,19 +768,18 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
       const mark = (byPage.get(page) ?? []).find((it) => it.id === id);
       if (!mark) return false;
       if (!isWritableNow() || last?.addedId !== id) return setMarks(page, [{ id, patch }]);
-      undoStack.pop();
-      if (!revert(last, null)) return false;
+      if (!revert(undoStack, null)) return false;
       return addMark(page, { ...mark, ...patch, id }) !== null;
     },
 
     undo(): boolean {
       if (!isWritableNow()) return false;
-      return revert(undoStack.pop(), redoStack);
+      return revert(undoStack, redoStack);
     },
 
     redo(): boolean {
       if (!isWritableNow()) return false;
-      return revert(redoStack.pop(), undoStack);
+      return revert(redoStack, undoStack);
     },
 
     changedPage(): number | null {
@@ -795,6 +812,14 @@ export function createAnnotationStore(options: AnnotationStoreOptions): Annotati
 
     sync(source: string): void {
       // Un cambio arrivato da un altro foglio ricostruisce i segni ma NON tocca l'annulla locale.
+      rebuildFromSource(source);
+      emit();
+    },
+
+    restart(source: string): void {
+      undoStack.length = 0;
+      redoStack.length = 0;
+      lastChanged = null;
       rebuildFromSource(source);
       emit();
     },
