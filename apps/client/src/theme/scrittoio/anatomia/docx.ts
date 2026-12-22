@@ -72,6 +72,8 @@ export const DOCX: PartAnatomy = {
         "vuoto",
         "tog",
         "of-form",
+        "of-note",
+        "pdv-zp",
         "of-opt",
         "of-ot",
         "dx-side-top",

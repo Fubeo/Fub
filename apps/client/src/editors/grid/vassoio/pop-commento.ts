@@ -106,7 +106,7 @@ export async function commentPop(ctx: TrayContext, anchor: HTMLElement): Promise
             area.setAttribute("aria-label", t("cm.reply"));
             el.append(area);
             row.append(node(doc, "span", "grow"));
-            const ok = button(doc, "of-btn go");
+            const ok = button(doc, "of-btn of-btn-pri");
             ok.textContent = t("cm.reply");
             ok.addEventListener("click", () => void send());
             row.append(ok);
@@ -119,7 +119,7 @@ export async function commentPop(ctx: TrayContext, anchor: HTMLElement): Promise
           area.placeholder = t("cm.placeholder");
           label.append(area);
           const row = node(doc, "div", "of-row");
-          const ok = button(doc, "of-btn go");
+          const ok = button(doc, "of-btn of-btn-pri");
           ok.textContent = t("cm.send");
           ok.addEventListener("click", () => void send());
           row.append(node(doc, "span", "of-note", t("cm.note")), node(doc, "span", "grow"), ok);

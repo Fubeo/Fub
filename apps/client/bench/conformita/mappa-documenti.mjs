@@ -1,9 +1,8 @@
 // La mappa di conformità dell'editor dei documenti (T6 del piano
 // `piano/cornice-office`): che cosa del simulatore del piano si confronta con
 // l'app, area per area. Ogni area sta in `documenti/<area>.mjs` e porta i suoi
-// pezzi e i suoi moti; ogni pezzo dice con `attende` il lavoro del piano che
-// lo porta nell'app (T9, T11, T21, T23…T31, o `piano/cornice-pdf` per la pelle
-// dello zoom e dell'astuccio). Un pezzo in attesa si estrae dal simulatore ma
+// pezzi e i suoi moti; un pezzo che non c'è ancora dice con `attende` il
+// lavoro del piano che lo porta nell'app. Un pezzo in attesa si estrae dal simulatore ma
 // non si confronta: quel lavoro toglie il suo `attende` e lo fa diventare
 // verde, in chiaro e in scuro.
 //

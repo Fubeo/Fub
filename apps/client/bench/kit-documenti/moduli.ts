@@ -1,10 +1,11 @@
 // I moduli del documento sulla pagina del kit (T11 e T27 del piano
-// `piano/cornice-office`): l'elenco degli stili e il modulo di uno stile, nei
-// contenitori `stili` e `stile`, con gli stili del simulatore (`dxStyles0` di
-// `PLAN-ui/src/docx-model.js` 51-62, già risolti come li dà `styles.list`).
-// Si aprono col clic vero sul loro pulsante, come fa il `prepara` della mappa
-// (`conformita/documenti/moduli.mjs`). Il modulo della formula (`equazione`)
-// aspetta ancora il suo lavoro.
+// `piano/cornice-office`): l'elenco degli stili, il modulo di uno stile e
+// quello della formula, nei contenitori `stili`, `stile` ed `equazione`, con
+// gli stili del simulatore (`dxStyles0` di `PLAN-ui/src/docx-model.js` 51-62,
+// già risolti come li dà `styles.list`). Si aprono col clic vero sul loro
+// pulsante, come fa il `prepara` della mappa
+// (`conformita/documenti/moduli.mjs`).
+import { EQ_START, openEquationForm, type InsertDeps } from "../../src/editors/documenti/bar/insert";
 import { openStyleForm, openStyleMenu, type StyleMenuOptions } from "../../src/editors/documenti/bar/style-form";
 import type { DocStyleEntry } from "../../src/editors/documenti/bar/spec";
 import type { Lifetime } from "../../src/ui/lifetime";
@@ -17,13 +18,16 @@ const STYLES: readonly DocStyleEntry[] = [
   { id: "quote", name: "Citazione", kind: "paragraph", quick: true, next: null, look: { font: "Cambria", size: 11, bold: false, italic: true, caps: false, color: "5C5A55", spaceBefore: 4, spaceAfter: 10, lineSpacing: 1.15 } },
 ];
 
+/// L'altezza dei contenitori il cui riquadro è più alto del solito.
+const ROOM: Readonly<Record<string, string>> = { stile: "560px", equazione: "340px" };
+
 /// Un contenitore con il pulsante che apre il suo riquadro.
 function sample(stato: string, label: string, open: (anchor: HTMLElement, host: HTMLElement) => void): HTMLElement {
   const box = document.createElement("div");
   box.className = "kit-of";
   box.dataset.kitOf = stato;
   box.style.position = "relative";
-  box.style.minHeight = stato === "stile" ? "560px" : "300px";
+  box.style.minHeight = ROOM[stato] ?? "300px";
   const button = document.createElement("button");
   button.type = "button";
   button.className = "of-btn";
@@ -45,7 +49,18 @@ const options = (host: HTMLElement): StyleMenuOptions => ({
   back: () => {},
 });
 
-export function renderDocumentForms(_lifetime: Lifetime, section: (title: string, column: "left" | "right", ...content: Node[]) => void): void {
+/// Un vassoio senza motore: il modulo della formula scrive a vuoto.
+const insertDeps = (lifetime: Lifetime): InsertDeps => ({
+  send: () => {},
+  run: async () => true,
+  media: { picture: null, drawing: null },
+  link: () => {},
+  back: () => {},
+  alive: () => !lifetime.closed,
+  lifetime,
+});
+
+export function renderDocumentForms(lifetime: Lifetime, section: (title: string, column: "left" | "right", ...content: Node[]) => void): void {
   const note = (t: string): HTMLElement => {
     const p = document.createElement("p");
     p.className = "nota";
@@ -53,11 +68,13 @@ export function renderDocumentForms(_lifetime: Lifetime, section: (title: string
     return p;
   };
   section(
-    "I moduli degli stili",
+    "I moduli del documento",
     "left",
     note("L'elenco degli stili: ognuno nel suo aspetto"),
     sample("stili", "Stili", (anchor, host) => openStyleMenu(anchor, options(host))),
     note("Il modulo di uno stile: «Testo normale»"),
     sample("stile", "Modifica lo stile", (anchor, host) => openStyleForm(anchor, STYLES[0]!, options(host))),
+    note("Il modulo della formula"),
+    sample("equazione", "Modifica la formula", (anchor, host) => openEquationForm(anchor, insertDeps(lifetime), EQ_START, { host })),
   );
 }

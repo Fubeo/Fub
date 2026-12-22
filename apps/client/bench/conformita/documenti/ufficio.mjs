@@ -6,9 +6,9 @@
 // dell'app è la pagina del kit (scena `kit-documenti`, che nasce con T9), che
 // mostra ogni stato in un contenitore `[data-kit-of=…]` (`kit()` di
 // `comuni.mjs`) con le voci dello spec del documento del simulatore
-// (`dxBarSpec`: gli stessi `data-c` e `data-sec`). I pezzi dello zoom
-// (`.pdv-z*`) attendono il piano del PDF, che porta quella pelle.
-import { P, LARGHI, ALLINEAMENTO, DIMENSIONI, apri, attende, clic, kit, modo, oggetto, scegli, sezione } from "./comuni.mjs";
+// (`dxBarSpec`: gli stessi `data-c` e `data-sec`). La pelle dello zoom
+// (`.pdv-z*`) è quella del PDF (`skin/pdf.css`), come nel simulatore.
+import { P, LARGHI, ALLINEAMENTO, DIMENSIONI, apri, clic, kit, modo, oggetto, scegli, sezione } from "./comuni.mjs";
 
 const SCENA = "kit-documenti";
 
@@ -175,6 +175,7 @@ const PEZZI_T9 = [
   { id: "ufficio.colori-nessuno", vista: "ufficio-colori", prototipo: ".of-colors .of-cnone", app: `${kit("colori")} .of-colors .of-cnone`, proprieta: ["min-height", "padding", "gap", "border-radius", "margin"] },
   { id: "ufficio.zoom", vista: "ufficio-zoom", prototipo: ".of-pop.of-zoom", app: `${kit("zoom")} .of-pop.of-zoom`, proprieta: ["padding", "border-radius", "background", "box-shadow"] },
   { id: "ufficio.zoom-adatta", vista: "ufficio-zoom", prototipo: ".of-zoom .tog", app: `${kit("zoom")} .of-zoom .tog`, proprieta: ["min-height", "padding", "border-radius", "font", "color"] },
+  { id: "ufficio.zoom-interruttore", vista: "ufficio-zoom", prototipo: ".of-zoom .tog > i", app: `${kit("zoom")} .of-zoom .tog > i`, proprieta: [...DIMENSIONI, "border-radius", "background"] },
   { id: "ufficio.trova", vista: "ufficio-trova", prototipo: `${P} .of-find`, app: `${kit("trova")} .of-find`, proprieta: ["padding", "border-radius", "background", "box-shadow", "color"] },
   { id: "ufficio.trova-riga", vista: "ufficio-trova", prototipo: `${P} .of-find .of-fr:not(.of-fr2)`, app: `${kit("trova")} .of-find .of-fr:not(.of-fr2)`, proprieta: ["height", "gap", ...ALLINEAMENTO] },
   { id: "ufficio.trova-campo", vista: "ufficio-trova", prototipo: `${P} .of-find .of-fr:not(.of-fr2) .of-fi`, app: `${kit("trova")} .of-find .of-fr:not(.of-fr2) .of-fi`, proprieta: ["height", "padding", "font", "color", "background"] },
@@ -183,8 +184,8 @@ const PEZZI_T9 = [
   { id: "ufficio.trova-pulsante", vista: "ufficio-trova", prototipo: `${P} .of-find .of-fr2 .of-btn[data-f="all"]`, app: `${kit("trova")} .of-find .of-fr2 .of-btn[data-f="all"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
 ];
 
-/// Lo zoom: la pelle `.pdv-z*` la porta il piano del PDF.
-const PEZZI_PDF = [
+/// Lo zoom: la pelle `.pdv-z*` è quella del PDF (`skin/pdf.css`).
+const PEZZI_ZOOM = [
   { id: "ufficio.zoom-figure", vista: "ufficio-zoom", prototipo: ".of-zoom .pdv-zr", app: `${kit("zoom")} .of-zoom .pdv-zr`, proprieta: ["gap", "padding", "border-radius", "background"] },
   { id: "ufficio.zoom-figura", vista: "ufficio-zoom", prototipo: '.of-zoom .pdv-zf[aria-pressed="false"]', app: `${kit("zoom")} .of-zoom .pdv-zf[aria-pressed="false"]`, proprieta: ["height", "border-radius", "color", "background"] },
   { id: "ufficio.zoom-cursore", vista: "ufficio-zoom", prototipo: ".of-zoom .pdv-zk", app: `${kit("zoom")} .of-zoom .pdv-zk`, proprieta: ["height", "margin", "padding"] },
@@ -201,7 +202,7 @@ const PEZZI_TABELLA = [
   { id: "ufficio.tabella-misura", vista: "ufficio-tabella", prototipo: ".of-tg .of-tgs", app: ".of-tg .of-tgs", proprieta: ["margin", "font", "color", "text-align"] },
 ];
 
-export const PEZZI = [...PEZZI_T9, ...PEZZI_TABELLA, ...attende("piano/cornice-pdf", PEZZI_PDF)];
+export const PEZZI = [...PEZZI_T9, ...PEZZI_TABELLA, ...PEZZI_ZOOM];
 
 /// I moti del vassoio: il cambio di sezione (l'ombra scivola, i comandi
 /// entrano di lato) e un riquadro che nasce dal suo comando (`ofPop`: la molla

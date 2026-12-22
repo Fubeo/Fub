@@ -143,13 +143,6 @@ export async function modo(page, m) {
   await dueFotogrammi(page);
 }
 
-/// Mette `attende` su ogni pezzo o voce di un elenco che non lo dice già: il
-/// task che porta l'area lo toglie da qui (lo zoom e la striscia dell'astuccio
-/// dicono il loro, `piano/cornice-pdf`).
-export function attende(lavoro, voci) {
-  return voci.map((v) => ({ attende: lavoro, ...v }));
-}
-
 /// Il riquadro di uno stato del vassoio sulla pagina del kit (T9 e T11): ogni
 /// stato mostrato sta in un contenitore `[data-kit-of="<stato>"]`, così il
 /// selettore dell'app trova lo stato giusto fra quelli della pagina.
