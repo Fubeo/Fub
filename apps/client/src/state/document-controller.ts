@@ -649,8 +649,8 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
         // L'elenco dei comandi arriva dopo le schede ripristinate all'avvio,
         // e cambia quando un componente si accende o si spegne.
         watch: (changed) => on("commands", changed),
-        create: async (pdf) => {
-          await api.invokeCommand("pdf.annotate", { pdf }, "apply");
+        create: async (pdf, vault) => {
+          await api.invokeCommand("pdf.annotate", { pdf }, "apply", vault);
         },
         run: async (pdf) => {
           try {

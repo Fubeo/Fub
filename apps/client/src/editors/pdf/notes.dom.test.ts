@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const notices = vi.hoisted(() => [] as string[]);
+vi.mock("../../ui/notify", () => ({ notify: (message: string) => notices.push(message) }));
+
+import { t } from "../../i18n/strings";
 import { createAnnotationStore } from "./annotations";
 import { createAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfTileHandle } from "./doc";
@@ -26,7 +31,11 @@ function makeDoc(): PdfDoc {
   };
 }
 
+const NO_NOTES = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="notes.pdf"></svg>`;
+const refusedText = (text: string, reason: string): string => t("pdf.ann.lost_text", { doc: "notes.pdf", text, reason });
+
 afterEach(() => {
+  notices.length = 0;
   document.body.replaceChildren();
 });
 
@@ -93,8 +102,10 @@ describe("editors/pdf/notes", () => {
           throw new Error("not found");
         },
         attachSurface: () => () => {},
-        acceptSurfaceChange: () => ({ accepted: true }) as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>,
+        acceptSurfaceChange: () => ({ kind: "accepted" }),
         flush: async () => true,
+        text: () => undefined,
+        vaultFor: () => undefined,
       },
       initialSource: seed.text(),
     });
@@ -150,8 +161,10 @@ describe("editors/pdf/notes", () => {
           throw new Error("not found");
         },
         attachSurface: () => () => {},
-        acceptSurfaceChange: () => ({ accepted: true }) as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>,
+        acceptSurfaceChange: () => ({ kind: "accepted" }),
         flush: async () => true,
+        text: () => undefined,
+        vaultFor: () => undefined,
       },
       initialSource: seed.text(),
     });
@@ -227,8 +240,10 @@ describe("editors/pdf/notes", () => {
           throw new Error("not found");
         },
         attachSurface: () => () => {},
-        acceptSurfaceChange: () => ({ accepted: true }) as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>,
+        acceptSurfaceChange: () => ({ kind: "accepted" }),
         flush: async () => true,
+        text: () => undefined,
+        vaultFor: () => undefined,
       },
       initialSource: seed.text(),
     });
@@ -293,6 +308,78 @@ describe("editors/pdf/notes", () => {
     view.destroy();
     session.dispose();
   });
+
+  it("un foglietto tolto da un'altra parte mentre ci si scrive lo dice; senza testo nuovo si chiude e basta", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    const text = session.store.text();
+    const id = session.store.items(1)[0]!.id;
+    const empty = NO_NOTES;
+    openNote(view.state, 1, id, false);
+    session.store.sync(empty);
+    expect(host.querySelector(".pdk-note")).toBeNull();
+    expect(notices).toEqual([]);
+
+    session.store.sync(text);
+    openNote(view.state, 1, id, false);
+    host.querySelector<HTMLTextAreaElement>(".pdk-note textarea")!.value = "Appunto riscritto";
+    session.store.sync(empty);
+    expect(host.querySelector(".pdk-note")).toBeNull();
+    expect(notices).toEqual([refusedText("Appunto riscritto", t("pdf.ann.lost_note"))]);
+    view.destroy();
+    session.dispose();
+    expect(notices).toHaveLength(1);
+  });
+
+  it("chiudere la scheda con un foglietto che il file non può prendere ridice il testo, intero e una volta", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    const long = `Riscritto ${"parola ".repeat(80)}fine`;
+    openNote(view.state, 1, session.store.items(1)[0]!.id, false);
+    host.querySelector<HTMLTextAreaElement>(".pdk-note textarea")!.value = long;
+    session.store.setLocked(true);
+    view.destroy();
+    session.dispose();
+    await vi.waitFor(() => expect(notices).toEqual([refusedText(long, t("pdf.ann.lost_locked"))]));
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("una bozza tenuta da parte si scrive chiudendo la scheda, se il file intanto la può prendere", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    openNote(view.state, 1, session.store.items(1)[0]!.id, false);
+    host.querySelector<HTMLTextAreaElement>(".pdk-note textarea")!.value = "Riscritto";
+    session.store.setLocked(true);
+    closeNote(view.state);
+    // Il rifiuto arriva, e poi lo sblocco.
+    await new Promise((resolve) => setTimeout(resolve));
+    session.store.setLocked(false);
+    view.destroy();
+    session.dispose();
+    await Promise.resolve();
+    expect(session.store.items(1)[0]!.text).toBe("Riscritto");
+    expect(notices).toEqual([]);
+  });
+
+  it("una bozza il cui foglietto se ne va ridice il testo una volta, e non ferma chi chiude", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    openNote(view.state, 1, session.store.items(1)[0]!.id, false);
+    host.querySelector<HTMLTextAreaElement>(".pdk-note textarea")!.value = "Riscritto";
+    session.store.setLocked(true);
+    closeNote(view.state);
+    await Promise.resolve();
+    session.store.sync(NO_NOTES);
+    expect(await commitFields()).toEqual([]);
+    view.destroy();
+    session.dispose();
+    await Promise.resolve();
+    expect(notices).toEqual([refusedText("Riscritto", t("pdf.ann.lost_note"))]);
+  });
 });
 
 /// Un PDF in Modifica con un foglietto già scritto nel suo file.
@@ -312,8 +399,10 @@ function written(host: HTMLElement) {
         throw new Error("not found");
       },
       attachSurface: () => () => {},
-      acceptSurfaceChange: () => ({ accepted: true }) as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>,
+      acceptSurfaceChange: () => ({ kind: "accepted" }),
       flush: async () => true,
+      text: () => undefined,
+      vaultFor: () => undefined,
     },
     initialSource: seed.text(),
   });

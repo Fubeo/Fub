@@ -20,7 +20,7 @@ import { down as eraserDown } from "./tools/eraser";
 import { down as inkDown } from "./tools/ink";
 import { clearSelection, deleteSelection, disposeSelection, escapeSelection, down as lassoDown } from "./tools/lasso";
 import { down as shapesDown } from "./tools/shapes";
-import { closeNote, installNoteClicks, noteIsOpen, down as noteDown } from "./notes";
+import { closeNote, installNoteClicks, leaveNotes, noteIsOpen, down as noteDown } from "./notes";
 import { goToPage } from "./pages";
 import { zoomTo } from "./zoom";
 import { readSavedPens } from "../../state/saved-pens";
@@ -89,9 +89,9 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
   void loadPdfHand();
   const ctx = createToolContext(state, life);
   let cancelActive: (() => void) | null = null;
-  // La vista si chiude: il testo di un foglietto aperto si salva, la barretta del lazo se ne va.
+  // La vista si chiude: il testo di un foglietto si salva o si dice, la barretta del lazo se ne va.
   life.add(() => {
-    closeNote(state);
+    leaveNotes(state);
     disposeSelection(state);
   });
 
@@ -110,8 +110,8 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
         color,
         width,
         group: toolStyleGroup(PDF_HAND.tool),
-        canUndo: store ? store.canUndo() : false,
-        canRedo: store ? store.canRedo() : false,
+        canUndo: state.annotations?.canUndo() ?? false,
+        canRedo: state.annotations?.canRedo() ?? false,
         writable: store ? store.writable() : true,
         trace: { pen: tintColor(state, PDF_HAND.style.pen.c), hi: PDF_HAND.style.hi.c },
         saved: savedForHand((color) => tintColor(state, color)),
@@ -172,6 +172,7 @@ export function wireAstuccio(state: PdfViewState, life: Lifetime): void {
     }),
   );
   life.add(state.onEvent("ann", () => penCase.paint()));
+  if (state.annotations) life.add(state.annotations.onHistory(() => penCase.paint()));
   // Di notte il segno sotto la punta schiarisce con l'inchiostro sulla carta.
   life.add(state.onEvent("tone", () => penCase.paint()));
 
