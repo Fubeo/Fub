@@ -1639,7 +1639,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
 
   /** I documenti ancora sporchi dopo il salvataggio, con l'id che hanno adesso. */
   async flushPendingSave(closing?: Closing): Promise<string[]> {
-    return (await this.#flushOwners(closing)).map((session) => session.id).concat(await this.#packages?.flushAll() ?? []);
+    return (await this.#flushOwners(closing)).map((session) => session.id).concat(await this.#packages?.flushAll(closing) ?? []);
   }
 
   /**
@@ -1684,7 +1684,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
 
   writesInFlight(closing?: Closing): boolean {
-    return [...this.#sessions.values()].some((session) => session.writesInFlight(closing));
+    return [...this.#sessions.values()].some((session) => session.writesInFlight(closing)) || this.#packages?.writesInFlight(closing) === true;
   }
 
   /// Fa registrare il testo tenuto (di `id`, o di tutti i documenti), al più in
@@ -1692,8 +1692,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
   /// `closing` è il giro di chi chiude: può lasciare ciò che tace (`record`).
   async recordHeld(id?: string, ms?: number, closing?: Closing): Promise<HeldRefusal[]> {
     const sessions = [...this.#sessions.values()].filter((session) => id === undefined || session.id === id);
-    const reasons = await Promise.all(sessions.map((session) => session.recordHeld(ms, closing)));
-    return sessions.flatMap((session, i) => reasons[i] === null ? [] : [{ doc: session.id, reason: reasons[i]! }]);
+    const [packaged, ...reasons] = await Promise.all([this.#packages?.recordHeld(id, ms, closing), ...sessions.map((session) => session.recordHeld(ms, closing))]);
+    return sessions.flatMap((session, i) => reasons[i] === null ? [] : [{ doc: session.id, reason: reasons[i]! }]).concat(packaged ?? []);
   }
 
   /// La pagina sta per sparire e non aspetta: le bozze che mancano partono
@@ -1716,7 +1716,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     for (const session of pending) {
       if (!await session.flushDraft(closing)) unprotected.push(session.id);
     }
-    return unprotected.concat(await this.#packages?.flushBeforeClose() ?? []);
+    return unprotected.concat(await this.#packages?.flushBeforeClose(closing) ?? []);
   }
 
   /// Chiude ogni sessione: un vault nuovo non eredita buffer, bozze pendenti
