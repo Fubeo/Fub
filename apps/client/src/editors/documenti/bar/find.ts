@@ -13,7 +13,8 @@ import { springValue } from "../../../moto";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
-import type { DocFound, DocHit } from "../engine/protocol";
+import { skipped } from "../engine/client";
+import type { DocFound, DocHit, DocSelection } from "../engine/protocol";
 import { boxStyle } from "../geometry";
 import { isCollapsed, ordered } from "../input/selection";
 import { barText as t } from "./strings";
@@ -43,6 +44,8 @@ export function mount(ctx: DxPartContext): Disposer {
   let canReplace = false;
   let found = NOTHING;
   let index = -1;
+  /** Il documento è cambiato dopo che i risultati sono arrivati: le loro posizioni possono non valere. */
+  let stale = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** Cambia a ogni ricerca: la risposta di una ricerca vecchia si scarta. */
   let turn = 0;
@@ -87,6 +90,22 @@ export function mount(ctx: DxPartContext): Disposer {
     paint();
   };
 
+  /**
+   * Il risultato corrente al turno di chi chiede: se le lettere in fila hanno cambiato il documento lo si
+   * cerca di nuovo, e vale se i risultati sono ancora tanti quanti prima; altrimenti `null`.
+   */
+  const current = (hit: DocHit, word: string): (() => Promise<DocSelection | null>) => {
+    const at = index;
+    const { total } = found;
+    const sure = !ctx.doc.busy();
+    return async () => {
+      if (sure && !stale) return { anchor: hit.start, focus: hit.end };
+      const now = await ctx.doc.find(word, null);
+      const same = now.total === total ? now.hits[at] : undefined;
+      return same ? { anchor: same.start, focus: same.end } : null;
+    };
+  };
+
   /** Il risultato corrente in vista e scelto: `Esc` e si scrive al suo posto. */
   const go = (): void => {
     const hit = found.hits[index];
@@ -100,7 +119,14 @@ export function mount(ctx: DxPartContext): Disposer {
         sc.scrollTo({ top: y - sc.clientHeight * REVEAL_AT, behavior: reduced() ? "auto" : "smooth" });
       }
     }
-    ctx.pane.setSelection({ anchor: hit.start, focus: hit.end });
+    if (!stale && !ctx.doc.busy()) ctx.pane.setSelection({ anchor: hit.start, focus: hit.end });
+    else {
+      const find = current(hit, row?.input.value ?? "");
+      void ctx.pane.seek(async () => {
+        const selection = await find();
+        return selection && { selection };
+      });
+    }
     ctx.doc.caret().catch((error: unknown) => {
       if (!life.closed) console.warn("documenti: il risultato non si è potuto scegliere", error);
     });
@@ -121,6 +147,7 @@ export function mount(ctx: DxPartContext): Disposer {
       const answer = await ctx.doc.find(row.input.value, sel ? ordered(sel)[0] : null);
       if (mine !== turn) return;
       const last = answer.hits.length - 1;
+      stale = false;
       show(answer, how === "keep" ? Math.min(Math.max(index, 0), last) : answer.next ?? Math.min(0, last));
       if (how === "cursor") go();
     } catch (error) {
@@ -178,7 +205,7 @@ export function mount(ctx: DxPartContext): Disposer {
       const outcome = await ctx.doc.cmd(
         all ? "edit.replaceAll" : "edit.replace",
         { text: row.input.value, with: to, special: false },
-        { selection: { anchor: hit.start, focus: hit.end } },
+        { selection: all ? { anchor: hit.start, focus: hit.end } : current(hit, row.input.value) },
       );
       if (!all || life.closed) return;
       const replaced = (outcome.result as { replaced?: unknown } | null)?.replaced;
@@ -192,7 +219,7 @@ export function mount(ctx: DxPartContext): Disposer {
         },
       );
     } catch (error) {
-      if (life.closed) return;
+      if (life.closed || skipped(error)) return;
       console.warn("documenti: la sostituzione non è riuscita", error);
       notify(t("find.replace_failed"), "guasto");
     } finally {
@@ -329,7 +356,10 @@ export function mount(ctx: DxPartContext): Disposer {
     event.stopPropagation();
     void open(true);
   });
-  life.add(ctx.doc.subscribe(refresh));
+  life.add(ctx.doc.subscribe(() => {
+    stale = true;
+    refresh();
+  }));
   life.add(ctx.pane.subscribe(paint));
   life.add(ctx.state.subscribe((now) => {
     if (now.broken) drop();

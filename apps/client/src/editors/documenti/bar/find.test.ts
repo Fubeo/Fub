@@ -40,6 +40,7 @@ function setup(text: string, state: Partial<DxStateValue> = {}) {
     return { hits, total: hits.length, next: hits.length === 0 ? null : Math.max(0, next), revision: live.revision } as unknown as DocFound;
   };
   const doc = {
+    busy: vi.fn(() => false),
     find: vi.fn((word: string, from: DocPos | null) => {
       const answer = found(word, from);
       return live.answer ? live.answer(answer) : Promise.resolve(answer);
@@ -47,15 +48,16 @@ function setup(text: string, state: Partial<DxStateValue> = {}) {
     state: vi.fn(async () => ({ selected: live.selected, revision: live.revision })),
     caret: vi.fn(async () => {}),
     undo: vi.fn(async () => {}),
-    cmd: vi.fn(async (command: string, p: { text: string; with: string }, options: { selection: DocSelection }) => {
+    cmd: vi.fn(async (command: string, p: { text: string; with: string }, options: { selection: DocSelection | (() => Promise<DocSelection>) }) => {
+      const chosen = typeof options.selection === "function" ? await options.selection() : options.selection;
       const n = live.text.split(p.text).length - 1;
       if (command === "edit.replaceAll") {
         changed(live.text.split(p.text).join(p.with));
         return { result: { replaced: n }, revision: live.revision };
       }
-      const from = off(options.selection.anchor);
+      const from = off(chosen.anchor);
       live.selection = span(from + p.with.length);
-      changed(live.text.slice(0, from) + p.with + live.text.slice(off(options.selection.focus)));
+      changed(live.text.slice(0, from) + p.with + live.text.slice(off(chosen.focus)));
       return { result: { replaced: 1, remaining: n - 1, selected: n > 1 }, revision: live.revision };
     }),
     subscribe: (listener: (opened: boolean) => void) => {
@@ -151,6 +153,26 @@ describe("cercare", () => {
     press(t.input(), "Enter", { shiftKey: true });
     expect(t.chosen()).toEqual([8, 11]);
     expect(t.doc.find).toHaveBeenCalledTimes(1);
+  });
+
+  it("con delle lettere in fila si sostituisce il risultato dov'è finito, o niente", async () => {
+    const t = setup("uno due uno");
+    t.open();
+    await t.type("uno");
+    press(t.input(), "h", { ctrlKey: true });
+    const replace = t.q<HTMLInputElement>(".of-fr2 .of-fi");
+    replace.value = "sei";
+    // Il motore ha già le lettere scritte prima, la riga di Trova non ancora.
+    t.doc.busy.mockReturnValue(true);
+    t.live.text = "ab uno due uno";
+    press(replace, "Enter");
+    await vi.advanceTimersByTimeAsync(FIND_QUIET_MS);
+    expect(t.live.text).toBe("ab sei due uno");
+
+    t.live.text = "uno ab sei due uno";
+    press(replace, "Enter");
+    await vi.advanceTimersByTimeAsync(FIND_QUIET_MS);
+    expect(t.live.text).toBe("uno ab sei due uno");
   });
 
   it("la risposta di una parola vecchia non prende il posto della nuova", async () => {

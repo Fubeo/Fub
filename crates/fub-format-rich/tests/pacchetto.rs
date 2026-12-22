@@ -148,6 +148,36 @@ fn un_docx_protetto_o_con_revisioni_di_formato_non_si_salva() {
     );
 }
 
+/// Prima la protezione, che è di chi l'ha scritto; le revisioni che Fub non
+/// riscrive si dicono in più, solo se ci sono. In nessuno dei due casi si salva.
+#[test]
+fn un_docx_protetto_dice_prima_la_protezione_e_poi_le_revisioni() {
+    let plain = open_package_unremembered(Codec::Docx, &corpus("docx/protetto.docx")).unwrap();
+    assert!(plain.missing.is_empty(), "{:?}", plain.missing);
+
+    let tracked = corpus("docx/revisioni-formato.docx");
+    let mut document = Codec::Docx.read(&tracked).unwrap();
+    document.settings.protection = Some("readOnly".into());
+    let both = Codec::Docx.write(&document).unwrap();
+    let opened = open_package_unremembered(Codec::Docx, &both).unwrap();
+    assert_eq!(opened.readonly, Some(ReadOnly::Protected));
+    let revisions = open_package_unremembered(Codec::Docx, &tracked).unwrap();
+    assert!(!revisions.missing.is_empty());
+    assert_eq!(opened.missing, revisions.missing);
+    assert_eq!(
+        open_unremembered(Codec::Docx, &both).unwrap().readonly,
+        Some(ReadOnly::Protected)
+    );
+
+    // Né con un pacchetto cambiato, né con uno a cui si è tolta la protezione.
+    for package in [&both, &tracked] {
+        assert!(matches!(
+            save_package(Codec::Docx, &both, package),
+            Err(RichError::ReadOnly(ReadOnly::Protected))
+        ));
+    }
+}
+
 /// Un `.rtf` dice la sua lingua con `\deflang` (l'id di Windows: 1040 è
 /// l'italiano): il pacchetto la porta, e con lei il controllo ortografico.
 /// Senza, o con una che la tabella non conosce, resta quella del modello.
