@@ -87,19 +87,42 @@ describe("una modifica che porta ancora il nome di prima", () => {
   const A = "A.md", B = "B.md", C = "C.md";
   /// Ogni file ha lo stesso testo: a fermare una modifica finita nel documento
   /// sbagliato non può essere il confronto del testo.
-  async function renamed() {
+  async function renamed(port: DocumentSurface | null = surface("main").port) {
     const sessions = new DocumentSessionCollection(fakeApi());
     await sessions.read(A);
+    const detach = port && sessions.attachSurface(A, port);
     const before = sessions.text(A)!;
     const late = (id: string) => sessions.acceptSurfaceChange(id, "main", { text: `${before}!`, operation: operationFromText(before, `${before}!`) }).kind;
     expect(sessions.rename(A, B).kind).toBe("renamed");
-    return { sessions, before, late };
+    return { sessions, before, late, detach };
   }
 
   it("va al documento rinominato, finché è aperto", async () => {
     const { sessions, before, late } = await renamed();
     expect(late(A)).toBe("accepted");
     expect(sessions.text(B)).toBe(`${before}!`);
+  });
+
+  it("anche da una superficie che se ne va e sta ancora scrivendo", async () => {
+    const { port, hold } = surface("main");
+    const { sessions, before, late, detach } = await renamed(port);
+    hold(true);
+    void detach!(true);
+    expect(late(A)).toBe("accepted");
+    expect(sessions.text(B)).toBe(`${before}!`);
+    hold(false);
+  });
+
+  it.each([
+    ["una superficie che scrive a un percorso e non a quel file", { ...surface("main").port, fixedName: true }],
+    ["chi non è una superficie di quel documento", null],
+    ["una superficie diversa", surface("altra").port],
+  ])("%s: il file rinominato non è più il suo", async (_name, port) => {
+    const { sessions, before, late } = await renamed(port);
+    expect(late(A)).toBe("untracked");
+    expect(sessions.text(B)).toBe(before);
+    // Col nome di adesso scrive come sempre.
+    expect(late(B)).toBe("accepted");
   });
 
   it("un file nuovo riprende il nome: chiuso anche lui, la sua modifica tardiva non va all'altro", async () => {

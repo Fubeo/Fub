@@ -324,6 +324,7 @@ export class DocumentSession implements DraftBuffer {
   attachSurface(surface: DocumentSurface): DetachSurface {
     return this.#isOpen() ? this.#surfaces.attach(surface) : () => {};
   }
+  follows(surfaceId: string): boolean { return this.#surfaces.follows(surfaceId); }
 
   /**
    * Il testo tenuto da una superficie è cambiato. Nessuna chiamata al nucleo
@@ -1513,7 +1514,6 @@ export class DocumentSessionCollection implements DraftBufferStore {
     };
   }
 
-
   /**
    * Una superficie si sottoscrive alla sessione **unica** del documento. Non
    * c'è sessione, non c'è sottoscrizione: il disposer è comunque restituito,
@@ -1535,9 +1535,9 @@ export class DocumentSessionCollection implements DraftBufferStore {
 
   /** La modifica di una superficie, validata e diffusa dalla sessione. */
   acceptSurfaceChange(id: string, surfaceId: string, edit: SurfaceEdit): SurfaceChangeResult {
-    const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id) ?? this.#formerNames.get(id)?.deref();
-    if (!session) return { kind: "untracked" };
-    return session.acceptSurfaceChange(surfaceId, edit);
+    const former = this.#formerNames.get(id)?.deref();
+    const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id) ?? (former?.follows(surfaceId) ? former : undefined);
+    return session?.acceptSurfaceChange(surfaceId, edit) ?? { kind: "untracked" };
   }
   async forceReload(id: string): Promise<ReloadResult> {
     return (await this.#sessions.get(id)?.forceReload()) ?? { kind: "missing" };

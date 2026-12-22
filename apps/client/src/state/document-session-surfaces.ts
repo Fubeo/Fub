@@ -79,6 +79,12 @@ export class SessionSurfaces implements Iterable<DocumentSurface> {
     return [...this].some((surface) => surface.id === id && this.held.has(surface));
   }
 
+  /// Se la superficie `id`, attaccata o ancora a scrivere, segue il file quando
+  /// cambia nome: finché non sa di quello nuovo scrive col nome di prima.
+  follows(id: string): boolean {
+    return [...this].some((surface) => surface.id === id && !surface.fixedName);
+  }
+
   /// Diffonde un dato autorevole, esclusa l'eventuale sorgente. Una diffusione
   /// per dato accettato: chi riceve non ri-entra nella sessione (il motore
   /// marca il cambio come remoto).

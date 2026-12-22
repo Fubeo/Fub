@@ -135,7 +135,8 @@ disegno col motore), e da lì non conta più.
 | L'host rifiuta una scrittura mentre il foglio non è davanti | l'avviso ridice il testo appena arriva il rifiuto, anche se la linguetta è ancora aperta |
 | Il foglio è da parte (un'altra linguetta davanti) | non si smonta finché ha da scrivere, anche oltre il limite delle superfici da parte. Chiudendo Fub una formula rifiutata torna davanti, e l'avviso la nomina |
 | Si chiude la scheda di una lavagna | la scheda è libera subito. Una formula rifiutata non ha più una cella dove tornare: l'avviso ridice il suo testo |
-| Il file cambia nome | la superficie segue il nome nuovo, col suo cursore e il suo annulla; si rimonta solo se cambia l'estensione. Una modifica che arriva ancora col nome di prima trova la sua sessione |
+| Il file cambia nome | la superficie segue il nome nuovo, col suo cursore e il suo annulla; si rimonta solo se cambia l'estensione. Una modifica che arriva ancora col nome di prima trova la sua sessione, se viene da una superficie di quel documento, in vista o che sta finendo di scrivere |
+| Cambia nome il file delle annotazioni di un PDF | la superficie scrive a un percorso, accanto al suo PDF, e non segue il file (`fixedName`, `state/document-session-contract.ts`): il segno dopo ne fa nascere uno nuovo, e quello rinominato non cambia |
 | L'eliminazione fallisce | ciò che era in viaggio entra lo stesso |
 | Il file sparisce da fuori | si aspettano fino a 2 secondi prima della bozza e dell'avviso, che dice se l'ultima modifica non c'è |
 

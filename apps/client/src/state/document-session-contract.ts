@@ -13,6 +13,10 @@ export interface DocumentSurface {
   /// Identità stabile e opaca della registrazione. Due registrazioni con la
   /// stessa identità sono la stessa superficie rimontata, non due superfici.
   readonly id: string;
+  /// Scrive a un percorso, non a quel file: le annotazioni stanno accanto al
+  /// loro PDF. Se il file cambia nome non lo segue, e una modifica col nome di
+  /// prima non va al file rinominato.
+  readonly fixedName?: boolean;
   /// Il dato autorevole da applicare. Sincrono: la sessione non aspetta
   /// niente da chi lo riceve.
   sync(update: DocumentSurfaceUpdate): void;

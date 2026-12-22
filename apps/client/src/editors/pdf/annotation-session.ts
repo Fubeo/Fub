@@ -142,6 +142,7 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
     link = mine;
     detachSurface = host.attachSurface(fubannId, {
       id: surfaceId,
+      fixedName: true,
       closed() {
         if (link === mine) unlink();
       },
