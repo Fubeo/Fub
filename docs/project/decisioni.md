@@ -87,6 +87,11 @@ piano nel suo `DECISIONS.md`.
   al massimo 3 insieme, Opus con ragionamento medio, e chi li guida non ne
   scrive. Con `/fub-coder` nessuno, per nessun motivo. Dal 2026-12-22; prima,
   dal 2026-12-09, mai.
+- **Riletture solo dove servono:** un altro agente rilegge una volta le
+  modifiche a salvataggio, contenuto dei file, sicurezza o contratti e quelle
+  grandi; le altre le legge solo chi guida. Una seconda volta soltanto se la
+  prima ha trovato un rischio di perdere dati, e sulle sole parti corrette:
+  ripetere rende sempre meno. Dal 2026-12-22.
 - **Niente Gemini** (`agy`), nemmeno per la seconda lettura delle PR. Dal
   2026-12-15.
 - **Velocità senza perdere qualità:** approvata ogni modifica al flusso che

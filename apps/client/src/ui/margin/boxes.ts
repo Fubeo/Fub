@@ -25,6 +25,8 @@ import {
   type MarginView,
 } from "./model";
 import { marginTabLabel } from "./tabs";
+import { withBoxBack } from "./undo";
+import type { MarginEdit } from "./vault-layout";
 
 // Le descrizioni del menu «+», dal `MVIEWS` del simulatore.
 const DESCRIPTIONS: Readonly<Record<string, Key>> = {
@@ -76,9 +78,14 @@ export interface MarginBoxesOptions {
   /** La figura del riquadro, quella del titolo della sua vista. */
   readonly iconOf: (viewId: string) => string | undefined;
   readonly getLayout: () => MarginLayout;
-  readonly setLayout: (next: MarginLayout) => void;
+  /** Cambia la disposizione. La modifica può rifarsi su un'altra: cerca per id ciò che tocca. */
+  readonly change: (edit: MarginEdit) => void;
   readonly getFileGroup: () => MarginGroup | null;
+  /** C'è un file a fuoco, anche di un tipo senza schede? */
+  readonly hasFile?: () => boolean;
   readonly onNewTab: (group: MarginGroup) => void;
+  /** Porta in vista un riquadro della scheda aperta. */
+  readonly reveal?: (viewId: string) => void;
 }
 
 export interface MarginBoxesHandle {
@@ -94,12 +101,23 @@ function visibleBoxes(stack: HTMLElement): HTMLElement[] {
   return [...stack.querySelectorAll<HTMLElement>(":scope > .box[data-box]:not([hidden])")];
 }
 
+/// L'altezza che mostra tutto il contenuto, né più né meno. Il simulatore somma
+/// le sue righe (`.box-rows`), che qui ogni vista disegna a modo suo: il
+/// riquadro si mette un momento a `fit`, si legge e torna com'era.
 function boxFit(el: HTMLElement): number {
-  const body = el.querySelector<HTMLElement>(":scope > .box-b");
-  if (!body) return Math.max(BOX_MIN, el.offsetHeight);
-  const cs = getComputedStyle(body);
-  const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-  return Math.max(BOX_MIN, Math.ceil(el.offsetHeight - body.clientHeight + body.scrollHeight + pad));
+  const { h } = el.dataset;
+  const px = el.style.getPropertyValue("--h");
+  const scrolled = [el.querySelector<HTMLElement>(":scope > .box-b"), el.parentElement?.parentElement ?? null].map(
+    (x) => [x, x?.scrollTop ?? 0] as const,
+  );
+  el.dataset.h = "fit";
+  el.style.removeProperty("--h");
+  const height = el.offsetHeight;
+  if (h === undefined) delete el.dataset.h;
+  else el.dataset.h = h;
+  if (px) el.style.setProperty("--h", px);
+  for (const [x, top] of scrolled) if (x && x.scrollTop !== top) x.scrollTop = top;
+  return Math.max(BOX_MIN, height);
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -120,9 +138,11 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     titleOf,
     iconOf,
     getLayout,
-    setLayout,
+    change,
     getFileGroup,
+    hasFile,
     onNewTab,
+    reveal,
   } = options;
 
   const showGuide = (y: number | null, say: string): void => {
@@ -147,8 +167,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
       const id = el.dataset.box;
       if (id) measured.set(id, Math.max(BOX_MIN, el.offsetHeight || BOX_MIN));
     }
-    const next = withHeight(getLayout(), tab.id, viewId, h, measured);
-    setLayout(next);
+    change((now) => withHeight(now, tab.id, viewId, h, measured));
   };
 
   const stepBox = (viewId: string, dir: -1 | 1): void => {
@@ -166,7 +185,10 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
         : "";
 
     liftStep(visibleBoxes(stack), () => {
-      setLayout(movedBox(getLayout(), tab.id, viewId, nextIdx));
+      change((now) => {
+        const at = now.tabs.find((x) => x.id === tab.id)?.boxes.findIndex((b) => b.view === viewId) ?? -1;
+        return at < 0 || at + dir < 0 ? now : movedBox(now, tab.id, viewId, at + dir);
+      });
     });
 
     const afterEl = stack.querySelector<HTMLElement>(`:scope > .box[data-box="${viewId}"]`);
@@ -181,10 +203,8 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     if (!tab) return;
     const view = views.find((v) => v.id === viewId);
     if (!view) return;
-    const before = getLayout();
-    const added = withBox(before, tab.id, view, "fit");
-    if (added === before) return;
-    setLayout(added);
+    if (withBox(getLayout(), tab.id, view, "fit") === getLayout()) return;
+    change((now) => withBox(now, tab.id, view, "fit"));
 
     const el = stack.querySelector<HTMLElement>(`:scope > .box[data-box="${viewId}"]`);
     if (el && el.offsetHeight > 280) {
@@ -195,25 +215,23 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
   const removeBox = (viewId: string, quiet = false): void => {
     const tab = currentActiveTab();
     if (!tab) return;
-    const idx = tab.boxes.findIndex((b) => b.view === viewId);
-    if (idx < 0) return;
-    const removedBox = tab.boxes[idx]!;
-    const tabId = tab.id;
-    const next = withoutBox(getLayout(), tabId, viewId);
-    if (next === getLayout()) return;
-    setLayout(next);
+    if (!tab.boxes.some((b) => b.view === viewId)) return;
+    // Ciò che si toglie si ricorda ogni volta che la modifica si rifà:
+    // «Annulla» rimette quello che c'era davvero.
+    let gone: { readonly h: BoxHeight; readonly index: number } | null = null;
+    change((now) => {
+      const boxes = now.tabs.find((x) => x.id === tab.id)?.boxes ?? [];
+      const index = boxes.findIndex((b) => b.view === viewId);
+      gone = index < 0 ? null : { h: boxes[index]!.h, index };
+      return withoutBox(now, tab.id, viewId);
+    });
 
     if (!quiet) {
-      notify(t("margine.menu.togli"), "info", {
-        label: t("margine.tab.ripristina"),
+      notify(t("margine.tolto", { name: titleOf(viewId) }), "info", {
+        label: t("margine.annulla"),
         run: () => {
-          const cur = getLayout();
-          const target = cur.tabs.find((x) => x.id === tabId);
-          if (!target || target.boxes.some((b) => b.view === viewId)) return;
           const view = views.find((v) => v.id === viewId);
-          if (!view) return;
-          const restored = withBox(cur, tabId, view, removedBox.h);
-          setLayout(movedBox(restored, tabId, viewId, Math.min(idx, target.boxes.length)));
+          if (view) change((now) => (gone ? withBoxBack(now, tab, view, gone.h, gone.index) : now));
         },
       });
     }
@@ -225,12 +243,21 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     const layout = getLayout();
     const dst = layout.tabs.find((x) => x.id === toTabId);
     if (!dst || dst.group !== tab.group) return;
-    const next = boxToTab(layout, tab.id, viewId, toTabId);
-    if (next === layout) return;
-    setLayout(next);
-    notify(`${titleOf(viewId)} → ${marginTabLabel(dst)}`, "info", {
-      label: marginTabLabel(dst),
-      run: () => setLayout(picked(getLayout(), toTabId)),
+    const show = (): void => {
+      change((now) => picked(now, toTabId));
+      reveal?.(viewId);
+    };
+    // C'è già: spostarlo lo farebbe sparire da qui senza dire niente. La
+    // scheda si apre e il riquadro si vede.
+    if (dst.boxes.some((b) => b.view === viewId)) {
+      show();
+      return;
+    }
+    if (boxToTab(layout, tab.id, viewId, toTabId) === layout) return;
+    change((now) => boxToTab(now, tab.id, viewId, toTabId));
+    notify(t("margine.spostato", { name: titleOf(viewId), tab: marginTabLabel(dst) }), "info", {
+      label: t("margine.mostra"),
+      run: show,
     });
   };
 
@@ -315,7 +342,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
     });
     const items: MenuItem[] = [];
     if (!tab) {
-      items.push({ label: t("margine.nessunFile.menu"), disabled: true, run: () => {} }, fresh("vault", true));
+      items.push({ label: t(hasFile?.() ? "margine.nessunaScheda" : "margine.nessunFile.menu"), disabled: true, run: () => {} }, fresh("vault", true));
     } else {
       const heading = tab.group === "vault" ? t("margine.riquadri.vault") : t("margine.riquadri.per", { kind: t(`margine.gruppo.${tab.group}` as Key) });
       const allowedViews = views.filter((v) => allowedIn(v, tab.group));
@@ -357,20 +384,24 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
 
     const cands: EdgeSnapCandidate[] = [];
     if (!hasOtherFill && fillH >= BOX_MIN) {
-      cands.push({ h: fillH, say: t("margine.menu.fill"), mode: "fill" });
+      cands.push({ h: fillH, say: t("margine.guida.fondo"), mode: "fill" });
     }
-    cands.push({ h: boxFit(el), say: t("margine.menu.fit"), mode: "fit" });
+    cands.push({ h: boxFit(el), say: t("margine.guida.contenuto"), mode: "fit" });
     for (const o of others) {
       const oid = o.dataset.box;
       if (!oid) continue;
       if (tab.boxes.find((b) => b.view === oid)?.h === "fill") continue;
-      cands.push({ h: o.offsetHeight, say: titleOf(oid) });
+      cands.push({ h: o.offsetHeight, say: t("margine.guida.come", { name: titleOf(oid) }) });
     }
     const vp = stackBox.getBoundingClientRect();
     const top = el.getBoundingClientRect().top;
-    for (const frac of [1 / 3, 0.5, 2 / 3]) {
+    for (const [frac, say] of [
+      [1 / 3, "margine.guida.terzo"],
+      [1 / 2, "margine.guida.meta"],
+      [2 / 3, "margine.guida.dueTerzi"],
+    ] as const) {
       const h = Math.round(vp.top + vp.height * frac - top);
-      if (h >= BOX_MIN) cands.push({ h, say: t("margine.menu.half") });
+      if (h >= BOX_MIN) cands.push({ h, say: t(say) });
     }
 
     el.dataset.sizing = "";
@@ -434,7 +465,7 @@ export function mountMarginBoxes(options: MarginBoxesOptions): MarginBoxesHandle
           }));
       },
       drop: (to) => {
-        setLayout(movedBox(getLayout(), tab.id, viewId, to));
+        change((now) => movedBox(now, tab.id, viewId, to));
       },
       dropOn: (tabEl) => {
         const dstId = tabEl.dataset.mtab;

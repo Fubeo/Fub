@@ -1131,8 +1131,6 @@ function buildInspector(): void {
       stack: viewsRightEl,
       panels,
       surfacePanels,
-      round,
-      isCurrentRound: () => inspectorRound === round,
       onShown: (panel) => {
         const content = panel.querySelector<HTMLElement>(":scope > .declared-view");
         if (content) content.hidden = false;
@@ -1148,7 +1146,11 @@ function buildInspector(): void {
     };
     return;
   }
-  if (rightPane) delete rightPane.dataset.margin;
+  if (rightPane?.dataset.margin) {
+    delete rightPane.dataset.margin;
+    rightPane.dataset.i18nLabel = "inspector.region";
+    rightPane.setAttribute("aria-label", t("inspector.region"));
+  }
   // Rimuove tablist e titolo del giro precedente, se ci sono.
   viewsRightEl.querySelector(".inspector-tabs")?.remove();
   viewsRightEl.querySelector(".inspector-title")?.remove();

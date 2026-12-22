@@ -157,12 +157,16 @@ export const DEFAULT_TABS: readonly MarginTab[] = [
     boxes: [{ view: "media.notes", h: "fill" }],
   },
   {
+    // I Livelli hanno un'altezza loro, e non «quanto il contenuto» come nel
+    // simulatore: il loro elenco si disegna a pezzi e vuole un'altezza finita
+    // (un disegno può avere migliaia di oggetti). A filo c'è la Cronologia,
+    // come nel simulatore: con due, i Livelli si stringevano sopra il Design.
     id: "s1",
     group: "svg",
     name: null,
     icon: "layers",
     boxes: [
-      { view: "draw.layers", h: "fill" },
+      { view: "draw.layers", h: ADD_MAX },
       { view: "draw.design", h: "fit" },
       { view: "draw.resources", h: "fit" },
       { view: "draw.history", h: "fill" },
@@ -447,7 +451,8 @@ export function fromInspectorTab(
   };
 }
 
-function groupTab(layout: MarginLayout, group: MarginGroup): MarginTab | null {
+/// La scheda ricordata di un gruppo: quella che si vede, o che si vedrà passandoci.
+export function groupTab(layout: MarginLayout, group: MarginGroup): MarginTab | null {
   const preferredId = group === "vault" ? layout.vtab : layout.last[group];
   if (preferredId) {
     const found = layout.tabs.find((t) => t.id === preferredId && t.group === group);
@@ -609,9 +614,9 @@ export function withTab(
   group: MarginGroup,
   name: string,
   icon: string,
+  id = `m${layout.seq + 1}`,
 ): { readonly layout: MarginLayout; readonly id: string } {
   const seq = layout.seq + 1;
-  const id = `m${seq}`;
   const tab: MarginTab = {
     id,
     group,
