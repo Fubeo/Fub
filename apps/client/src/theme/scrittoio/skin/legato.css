@@ -60,7 +60,9 @@
   padding: 0 8px;
   border-radius: 11px;
   color: var(--ink-accent, var(--accent));
+  font-size: inherit;
   font-weight: 600;
+  transition: background var(--duration-state) var(--ease);
 }
 .rp-pill button:hover {
   background: rgb(128 128 128 / 22%);

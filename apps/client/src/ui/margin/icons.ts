@@ -6,7 +6,7 @@
 // stesso nome (l'evidenziatore dell'astuccio) la registra quando si monta, e
 // due registrazioni dello stesso nome si escludono. Il nome salvato nella
 // disposizione resta quello del simulatore; `marginIconName` lo traduce.
-import { icon, registerIcon } from "../icons";
+import { icon, iconEl, registerIcon } from "../icons";
 import type { Lifetime } from "../lifetime";
 
 export const MARGIN_ICONS: Readonly<Record<string, readonly string[]>> = {
@@ -43,6 +43,17 @@ export const MARGIN_MENU_ICONS: Readonly<Record<string, readonly string[]>> = {
 /** Il nome registrato della figura `name` di una scheda: le figure del margine portano il prefisso. */
 export function marginIconName(name: string): string {
   return Object.prototype.hasOwnProperty.call(MARGIN_ICONS, name) ? `margine-${name}` : name;
+}
+
+/**
+ * Il foglio del simulatore davanti al nome di una nota (`rowIcon`): righe e
+ * schede della Scrivania e del foglio vuoto. Si registra da sé, perché le
+ * schede del margine possono non essere montate.
+ */
+export function noteIcon(): SVGElement | "" {
+  const name = marginIconName("note");
+  if (icon(name) === "") registerIcon(name, MARGIN_ICONS.note!);
+  return iconEl(name) ?? "";
 }
 
 /** Registra per la vita che riceve le figure delle schede, se un'altra vita non le tiene già. */

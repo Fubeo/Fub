@@ -1,0 +1,325 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cornice-legato` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+  "prototipo": "cornice-legato",
+  "ramo": "piano/cornice-finestra",
+  "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "legato.catena": {
+      "chiaro-1280": {
+        "prototipo": ".lk-btn:not([hidden])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "24px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(87, 98, 91)",
+          "display": "grid",
+          "align-items": "center",
+          "justify-content": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".lk-btn:not([hidden])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "24px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(158, 167, 161)",
+          "display": "grid",
+          "align-items": "center",
+          "justify-content": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "legato.catena.figura": {
+      "chiaro-1280": {
+        "prototipo": ".lk-btn:not([hidden]) > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "stroke-width": "1.5px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".lk-btn:not([hidden]) > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "stroke-width": "1.5px"
+        },
+        "fub": {}
+      }
+    },
+    "legato.catena.passaggio": {
+      "chiaro-1280": {
+        "prototipo": ".lk-btn:not([hidden])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(23, 34, 27, 0.05)",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".lk-btn:not([hidden])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(228, 233, 230, 0.07)",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "legato.catena.accesa": {
+      "chiaro-1280": {
+        "prototipo": ".lk-btn[aria-pressed=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(204, 238, 218)",
+          "color": "rgb(0, 110, 70)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".lk-btn[aria-pressed=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(3, 61, 38)",
+          "color": "rgb(83, 196, 142)"
+        },
+        "fub": {}
+      }
+    },
+    "legato.catena.accesa.passaggio": {
+      "chiaro-1280": {
+        "prototipo": ".lk-btn[aria-pressed=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "color(srgb 0 0.431373 0.27451 / 0.18)",
+          "color": "rgb(0, 110, 70)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".lk-btn[aria-pressed=\"true\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "color(srgb 0.32549 0.768627 0.556863 / 0.18)",
+          "color": "rgb(83, 196, 142)"
+        },
+        "fub": {}
+      }
+    },
+    "legato.pillola": {
+      "chiaro-1280": {
+        "prototipo": ".rp-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "bottom": "14px",
+          "z-index": "6",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "max-width": "calc(100% - 24px)",
+          "height": "28px",
+          "padding-top": "0px",
+          "padding-right": "3px",
+          "padding-bottom": "0px",
+          "padding-left": "11px",
+          "border-top-left-radius": "14px",
+          "border-top-right-radius": "14px",
+          "border-bottom-right-radius": "14px",
+          "border-bottom-left-radius": "14px",
+          "background-color": "rgb(27, 38, 32)",
+          "color": "rgb(238, 243, 240)",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "12px",
+          "letter-spacing": "normal",
+          "white-space": "nowrap",
+          "box-shadow": "rgba(20, 44, 30, 0.08) 0px 0px 0px 1px, rgba(20, 44, 30, 0.08) 0px 4px 12px 0px, rgba(20, 44, 30, 0.24) 0px 18px 44px -10px",
+          "display": "flex",
+          "align-items": "center"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".rp-pill",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "bottom": "14px",
+          "z-index": "6",
+          "row-gap": "4px",
+          "column-gap": "4px",
+          "max-width": "calc(100% - 24px)",
+          "height": "28px",
+          "padding-top": "0px",
+          "padding-right": "3px",
+          "padding-bottom": "0px",
+          "padding-left": "11px",
+          "border-top-left-radius": "14px",
+          "border-top-right-radius": "14px",
+          "border-bottom-right-radius": "14px",
+          "border-bottom-left-radius": "14px",
+          "background-color": "rgb(233, 239, 235)",
+          "color": "rgb(20, 32, 25)",
+          "font-family": "\"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+          "font-size": "12px",
+          "font-weight": "500",
+          "line-height": "12px",
+          "letter-spacing": "normal",
+          "white-space": "nowrap",
+          "box-shadow": "rgba(255, 255, 255, 0.07) 0px 0px 0px 1px, rgba(0, 0, 0, 0.7) 0px 18px 48px -8px",
+          "display": "flex",
+          "align-items": "center"
+        },
+        "fub": {}
+      }
+    },
+    "legato.pillola.testo": {
+      "chiaro-1280": {
+        "prototipo": ".rp-pill > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "overflow": "hidden",
+          "text-overflow": "ellipsis",
+          "font-variant-numeric": "tabular-nums",
+          "color": "rgb(238, 243, 240)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".rp-pill > span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "overflow": "hidden",
+          "text-overflow": "ellipsis",
+          "font-variant-numeric": "tabular-nums",
+          "color": "rgb(20, 32, 25)"
+        },
+        "fub": {}
+      }
+    },
+    "legato.pillola.bottone": {
+      "chiaro-1280": {
+        "prototipo": ".rp-pill > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "22px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "11px",
+          "border-top-right-radius": "11px",
+          "border-bottom-right-radius": "11px",
+          "border-bottom-left-radius": "11px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(143, 224, 181)",
+          "font-weight": "600",
+          "font-size": "12px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".rp-pill > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "22px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "11px",
+          "border-top-right-radius": "11px",
+          "border-bottom-right-radius": "11px",
+          "border-bottom-left-radius": "11px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(0, 110, 70)",
+          "font-weight": "600",
+          "font-size": "12px"
+        },
+        "fub": {}
+      }
+    },
+    "legato.pillola.bottone.passaggio": {
+      "chiaro-1280": {
+        "prototipo": ".rp-pill > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(128, 128, 128, 0.22)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".rp-pill > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(128, 128, 128, 0.22)"
+        },
+        "fub": {}
+      }
+    },
+    "legato.pillola.bottone.fuoco": {
+      "chiaro-1280": {
+        "prototipo": ".rp-pill > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "outline-style": "none",
+          "outline-width": "3px",
+          "outline-color": "rgb(143, 224, 181)",
+          "outline-offset": "0px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".rp-pill > button",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "outline-style": "none",
+          "outline-width": "3px",
+          "outline-color": "rgb(0, 110, 70)",
+          "outline-offset": "0px"
+        },
+        "fub": {}
+      }
+    }
+  }
+}

@@ -20,7 +20,9 @@ function isoWeek(d: Date): number {
   return Math.ceil((((copy.getTime() - yearStart.getTime()) / 86_400_000) + 1) / 7);
 }
 
-const NOTES: Record<string, { title: string; lines: number; doc?: string }> = {
+type BenchNotes = Record<string, { title: string; lines: number; doc?: string }>;
+
+const NOTES: BenchNotes = {
   "2026-11-03": { title: "2026-11-03", lines: 1 },
   "2026-11-12": { title: "2026-11-12", lines: 2 },
   "2026-11-17": { title: "2026-11-17", lines: 1, doc: "Guida/Sintassi di Fub.md" },
@@ -70,6 +72,69 @@ const INITIAL_TASKS: readonly CalendarTask[] = [
   },
 ];
 
+export interface CalendarBenchMonth {
+  readonly year: number;
+  readonly month: number;
+  readonly today: string;
+  readonly notes: BenchNotes;
+  readonly tasks: readonly CalendarTask[];
+  readonly actions: { readonly open: string; readonly prev: string; readonly next: string; readonly today: string };
+}
+
+/// Un mese come lo manda il componente vero: nel margine e nella Scrivania
+/// (`desk-scene.ts`) cambiano le azioni, non la forma.
+export function calendarPayload({ year, month, today, notes, tasks, actions }: CalendarBenchMonth): CalendarPayload {
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const dow = first.getUTCDay() || 7; // lunedì = 1
+  const offset = dow - 1;
+  const len = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const weekCount = Math.ceil((offset + len) / 7);
+  const start = new Date(Date.UTC(year, month - 1, 1 - offset));
+
+  const weeks: CalendarWeek[] = [];
+  for (let w = 0; w < weekCount; w++) {
+    const days: CalendarDay[] = [];
+    const monday = new Date(start.getTime() + w * 7 * 86_400_000);
+    for (let d = 0; d < 7; d++) {
+      const cur = new Date(start.getTime() + (w * 7 + d) * 86_400_000);
+      const iso = isoOf(cur);
+      const noteInfo = notes[iso] ?? null;
+      const dayTasks = tasks.filter((x) => x.day === iso);
+      const open = dayTasks.filter((x) => !x.done).length;
+      days.push({
+        date: iso,
+        day: cur.getUTCDate(),
+        out: cur.getUTCMonth() + 1 !== month,
+        note: noteInfo ? { doc: noteInfo.doc ?? `Daily/${iso}.md`, title: noteInfo.title } : null,
+        lines: noteInfo ? noteInfo.lines : 0,
+        tasks: dayTasks.length,
+        open,
+        late: open > 0 && iso < today,
+        open_action: { action: actions.open, payload: { date: iso } },
+      });
+    }
+    weeks.push({ week: isoWeek(monday), days });
+  }
+
+  const lastIso = weeks[weeks.length - 1]!.days[6]!.date;
+  const firstIso = weeks[0]!.days[0]!.date;
+  return {
+    v: 1,
+    year,
+    month,
+    first_dow: 1,
+    today,
+    weeks,
+    tasks: tasks.filter((x) => x.day >= firstIso && x.day <= lastIso),
+    upcoming: tasks.filter((x) => !x.done && x.day > lastIso).slice(0, 3),
+    unread: 0,
+    tasks_unserved: false,
+    prev: { action: actions.prev, payload: null },
+    next: { action: actions.next, payload: null },
+    today_action: { action: actions.today, payload: null },
+  };
+}
+
 export interface CalendarBenchScene {
   render(): UiNode;
   act(action: string, payload: unknown): ViewUpdate;
@@ -81,62 +146,15 @@ export function createCalendarBenchScene(): CalendarBenchScene {
   const doneSet = new Set<number>([2]);
   const notes = { ...NOTES };
 
-  const buildPayload = (): CalendarPayload => {
-    const first = new Date(Date.UTC(year, month - 1, 1));
-    const dow = first.getUTCDay() || 7; // lunedì = 1
-    const offset = dow - 1;
-    const len = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const weekCount = Math.ceil((offset + len) / 7);
-    const start = new Date(Date.UTC(year, month - 1, 1 - offset));
-
-    const tasks = INITIAL_TASKS.map((item, idx) => ({
-      ...item,
-      done: doneSet.has(idx),
-    }));
-
-    const weeks: CalendarWeek[] = [];
-    for (let w = 0; w < weekCount; w++) {
-      const days: CalendarDay[] = [];
-      let monday = new Date(start.getTime() + w * 7 * 86_400_000);
-      for (let d = 0; d < 7; d++) {
-        const cur = new Date(start.getTime() + (w * 7 + d) * 86_400_000);
-        const iso = isoOf(cur);
-        const noteInfo = notes[iso] ?? null;
-        const dayTasks = tasks.filter((x) => x.day === iso);
-        const open = dayTasks.filter((x) => !x.done).length;
-        days.push({
-          date: iso,
-          day: cur.getUTCDate(),
-          out: cur.getUTCMonth() + 1 !== month,
-          note: noteInfo ? { doc: noteInfo.doc ?? `Daily/${iso}.md`, title: noteInfo.title } : null,
-          lines: noteInfo ? noteInfo.lines : 0,
-          tasks: dayTasks.length,
-          open,
-          late: open > 0 && iso < TODAY,
-          open_action: { action: "calendar.open", payload: { date: iso } },
-        });
-      }
-      weeks.push({ week: isoWeek(monday), days });
-    }
-
-    const lastIso = weeks[weeks.length - 1]!.days[6]!.date;
-    const firstIso = weeks[0]!.days[0]!.date;
-    return {
-      v: 1,
+  const buildPayload = (): CalendarPayload =>
+    calendarPayload({
       year,
       month,
-      first_dow: 1,
       today: TODAY,
-      weeks,
-      tasks: tasks.filter((x) => x.day >= firstIso && x.day <= lastIso),
-      upcoming: tasks.filter((x) => !x.done && x.day > lastIso).slice(0, 3),
-      unread: 0,
-      tasks_unserved: false,
-      prev: { action: "calendar.prev", payload: null },
-      next: { action: "calendar.next", payload: null },
-      today_action: { action: "calendar.today", payload: null },
-    };
-  };
+      notes,
+      tasks: INITIAL_TASKS.map((item, idx) => ({ ...item, done: doneSet.has(idx) })),
+      actions: { open: "calendar.open", prev: "calendar.prev", next: "calendar.next", today: "calendar.today" },
+    });
 
   const render = (): UiNode => ({
     node: "custom",

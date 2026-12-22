@@ -157,6 +157,29 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "recovery.no_backup": "no previous file",
 "recovery.restart": "Restart Fub to apply recovery.",
 "help.not_found": "Choose another folder or check that it still exists.",
+"document.recreate.reborn":
+  "“{doc}” is back, with a different text: Fub did not touch it. Here you see yours: compare the two and choose which to keep.",
+"document.recreate.reborn_elsewhere":
+  "“{doc}” is back in the previous vault, with a different text: Fub did not touch it. {kept}",
+"document.recreate.reborn_closed":
+  "“{doc}” had come back with a different text, but it is no longer open: Fub did not touch it. {kept} You can try again.",
+"document.recreate.vault_closed":
+  "The vault of “{doc}” is no longer open: Fub cannot tell whether the file is there. {kept} Reopen that vault, then press “Recreate the note” again.",
+"document.recreate.maybe_draft": "If it was kept as a draft, what you had written will be offered again when you reopen that vault; otherwise it is only in this notice: do not close it.",
+"document.recreate.reborn_undrafted":
+  "“{doc}” is back, with a different text: Fub did not touch it. Yours is open here, but it cannot be saved as a draft: choose which to keep before closing Fub, or try again.",
+"document.recreate.reborn_not_opened":
+  "“{doc}” is back, with a different text: Fub did not touch it, but it cannot be opened: {reason}. What you had written is still here: you can try again.",
+"document.recreate.busy":
+  "“{doc}” is back and has other unsaved changes: Fub did not touch anything. {kept} Save those changes, then press “Recreate the note” again.",
+"document.recreate.sheet_missing":
+  "The spreadsheet “{doc}” cannot be recreated from here: the file is gone, and Fub only has the cells you typed. {kept} If the file comes back, press “Recreate the note” again.",
+"document.recreate.in_draft": "What you had written is kept as a draft: Fub offers it again when you reopen its vault.",
+"document.recreate.in_history": "What you had written is in the note's History.",
+"document.recreate.only_here": "What you had written is only in this notice: do not close it.",
+"document.recreate.kept_note": "Unsaved text from when the note was removed, set aside on {when}",
+"document.recreate.not_opened": "“{doc}” was recreated, but it cannot be opened: {reason}.",
+"document.recreate.failed": "“{doc}” was not recreated: {reason}. Your text is still here: you can try again.",
 "help.already_exists": "Choose another destination.",
 "help.conflict": "Check concurrent changes before retrying.",
 "help.io": "Check available disk space and retry.",

@@ -27,7 +27,8 @@ import { unmountViewFromPane } from "../ui/views";
 import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
 import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure } from "./saving";
-import { resolvedLanguage, t } from "../i18n/strings";
+import { resolvedLanguage, t, type Key } from "../i18n/strings";
+import { vaultArg } from "./store";
 import { panes, view } from "./document-controller-state";
 import { cardEditors } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
@@ -110,8 +111,9 @@ export async function resolveDiscardingMine(doc: string | null): Promise<void> {
   redrawTabs(doc);
 }
 
-/// Conserva `text` nella Cronologia di `doc`, con la nota datata del conflitto.
-export async function keepDiscardedText(doc: string, text: string): Promise<void> {
+/// Conserva `text` nella Cronologia di `doc` con una nota datata: quella del
+/// conflitto, o `note`. `vault` nomina il vault della nota se non è l'aperto.
+export async function keepDiscardedText(doc: string, text: string, note: Key = "document.conflict.kept_note", vault?: string): Promise<void> {
   const when = new Date().toLocaleString(resolvedLanguage(), {
     day: "numeric",
     month: "long",
@@ -119,7 +121,7 @@ export async function keepDiscardedText(doc: string, text: string): Promise<void
     hour: "2-digit",
     minute: "2-digit",
   });
-  await api.invokeCommand(VERSION_KEEP, { doc, text, note: t("document.conflict.kept_note", { when }) }, "apply");
+  await api.invokeCommand(VERSION_KEEP, { doc, text, note: t(note, { when }) }, "apply", ...vaultArg(vault));
 }
 
 /// Una linguetta è stata chiusa: si lascia andare ciò che teneva in vita.

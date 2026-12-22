@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionRef } from "../host/contract";
+import { createManualDriver, setMotionDriver } from "../moto/driver";
+import * as commands from "./commands";
 import { customRenderer, registerCustomRenderer } from "./custom";
+import { registerIcon } from "./icons";
+import { mountTree } from "./node";
 import {
   DESK_NS,
   registerDeskBoardRenderer,
@@ -195,5 +199,196 @@ describe("desk-board (T12)", () => {
 
     teardown();
     expect(baseTeardown).toHaveBeenCalledTimes(1);
+  });
+
+  const board = (payload = makePayload()) => {
+    const made = renderDeskBoard(payload, () => {});
+    document.body.append(made.element);
+    return made;
+  };
+  const task = (over: object) => ({
+    text: "Compito",
+    doc: "t.md",
+    title: "Todo",
+    at: 2,
+    day: "2026-11-12",
+    late: false,
+    done: false,
+    toggle: { action: "desk.toggle", payload: null },
+    open: { action: "desk.open", payload: null },
+    ...over,
+  });
+  const withTasks = (late: object[], today: object[]): DeskBoardPayload => {
+    const payload = makePayload();
+    Object.assign(payload.cols[0][1]!.data as object, { late, today });
+    return payload;
+  };
+
+  it("righe e schede portano il foglio davanti al nome", () => {
+    const payload = makePayload();
+    const pinned = payload.cols[0][0]!;
+    const items = [{ doc: "r.md", title: "Recente", folder: "Casa", at: 0, open: { action: "desk.open", payload: null } }];
+    Object.assign(payload.cols[0], { 1: { ...pinned, tile: "recent", data: { items } } });
+    const made = board(payload);
+    expect(made.element.querySelectorAll(".d-card-h > svg")).toHaveLength(1);
+    expect(made.element.querySelectorAll(".d-row > svg")).toHaveLength(1);
+    made.teardown();
+  });
+
+  it("un compito in ritardo dice il giorno a parole, e «Oggi» c'è solo per staccarlo dai ritardi", () => {
+    const forget = registerIcon("check", ["M5.5 12.5l4.25 4.25L18.5 7.5"]);
+    const subs = (el: HTMLElement) => [...el.querySelectorAll(".d-sub")].map((x) => x.textContent);
+    const both = board(withTasks([task({ day: "2026-11-11", late: true })], [task({ done: true })]));
+    expect(both.element.querySelector(".late")!.textContent).toBe("ieri");
+    expect(subs(both.element)).toEqual(["In ritardo", "Oggi"]);
+    // La spunta c'è sempre, e la mostra il CSS: così può comparire senza ridisegno.
+    expect(both.element.querySelectorAll(".row-box > svg")).toHaveLength(2);
+    expect(both.element.querySelectorAll(".row-box[data-on]")).toHaveLength(1);
+    both.teardown();
+    const only = board(withTasks([], [task({})]));
+    expect(subs(only.element)).toEqual([]);
+    only.teardown();
+    forget();
+  });
+
+  it("la scorciatoia la porta solo «Apri una nota»", () => {
+    const entry = (id: string, binding: string) => ({ id, title: id, binding, run: () => {} }) as never;
+    const all = vi
+      .spyOn(commands, "allCommands")
+      .mockReturnValue([entry("shell.note.new", "Mod+N"), entry("note.from_template", "Mod+T"), entry("shell.switcher", "Mod+O")]);
+    const { element, teardown } = board();
+    const acts = [...element.querySelectorAll<HTMLElement>(".d-act")];
+    expect(acts).toHaveLength(4);
+    expect(acts.map((x) => x.querySelector("kbd") !== null)).toEqual([false, false, false, true]);
+    teardown();
+    all.mockRestore();
+  });
+
+  it("il divisore corre fino a metà, ma la misura salvata è già quella d'arrivo; chiudere non la perde", () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    const { element, teardown } = board();
+    const split = element.querySelector<HTMLElement>(".d-split")!;
+    const shown = () => Number(element.querySelector<HTMLElement>(".d-board")!.style.getPropertyValue("--dsplit"));
+    const arrow = () => split.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    arrow();
+    driver.advance(50);
+    expect(shown()).toBeGreaterThan(0.5);
+    expect(shown()).toBeLessThan(0.54);
+    // Il secondo passo si somma al primo, non a dov'è arrivata la corsa.
+    arrow();
+    expect(split.getAttribute("aria-valuenow")).toBe("58");
+    driver.advance(3000);
+    expect(shown()).toBeCloseTo(0.58, 4);
+
+    split.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    driver.advance(50);
+    expect(shown()).toBeGreaterThan(0.5);
+    expect(shown()).toBeLessThan(0.58);
+    teardown();
+    expect(setViewState).toHaveBeenLastCalledWith("desk.sizes", { v: 1, split: 0.5, h: {} });
+    setMotionDriver(null);
+  });
+
+  it("l'altezza scelta da tastiera corre con la molla, e il passo dopo parte da quella scelta", () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    const { element, teardown } = board();
+    const tile = element.querySelector<HTMLElement>('.tile[data-tile="pinned"]')!;
+    Object.defineProperty(tile, "offsetHeight", {
+      // A metà corsa si vede 205; a riposo, l'altezza scelta.
+      get: () => (driver.plays.some((x) => x.state === "running") ? 205 : parseFloat(tile.style.getPropertyValue("--h")) || 200),
+    });
+    const key = (name: string) =>
+      tile.querySelector(".box-size")!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
+    key("ArrowDown");
+    const frames = driver.plays[0]!.keyframes;
+    expect(frames[0]).toMatchObject({ height: "200px" });
+    expect(frames[frames.length - 1]).toMatchObject({ height: "216px" });
+    key("ArrowDown");
+    expect(tile.style.getPropertyValue("--h")).toBe("232px");
+    expect(driver.plays[1]!.keyframes[0]).toMatchObject({ height: "205px" });
+    teardown();
+    expect(driver.plays.some((x) => x.state === "running")).toBe(false);
+    setMotionDriver(null);
+  });
+
+  it("spostato da tastiera, il riquadro ridisegnato tiene il fuoco sulla stessa presa", async () => {
+    registerDeskBoardRenderer();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const act = (): void => {};
+    const show = (payload: DeskBoardPayload) =>
+      mountTree(host, { node: "custom", ns: DESK_NS, payload, fallback: [] }, act);
+    const at = (tile: string, part: string) => host.querySelector<HTMLElement>(`.tile[data-tile="${tile}"] ${part}`)!;
+    show(makePayload());
+    const old = at("pinned", ".box-grip");
+    old.focus();
+    const [left, right] = makePayload().cols;
+    const moved = makePayload({ cols: [[...left].reverse(), right] });
+    show(moved);
+    await Promise.resolve();
+    expect(old.isConnected).toBe(false);
+    expect(document.activeElement).toBe(at("pinned", ".box-grip"));
+
+    // Il bordo dell'altezza lo ritrova anche lui; chi è altrove ci resta.
+    at("tasks", ".box-size").focus();
+    show(makePayload());
+    await Promise.resolve();
+    expect(document.activeElement).toBe(at("tasks", ".box-size"));
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    show(moved);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(outside);
+    show(makePayload());
+    host.remove();
+    outside.remove();
+  });
+
+  it("il bordo in basso dice l'altezza che il riquadro ha", async () => {
+    viewState.mockResolvedValueOnce({ v: 1, split: 0.5, h: { pinned: 300 } } as never);
+    const { element, teardown } = board();
+    const tile = element.querySelector<HTMLElement>('.tile[data-tile="pinned"]')!;
+    Object.defineProperty(tile, "offsetHeight", {
+      get: () => parseFloat(tile.style.getPropertyValue("--h")) || 240,
+    });
+    const size = tile.querySelector<HTMLElement>(".box-size")!;
+    const key = (name: string) => size.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
+    await vi.waitFor(() => expect(size.getAttribute("aria-valuenow")).toBe("300"));
+    key("ArrowDown");
+    expect(size.getAttribute("aria-valuenow")).toBe("316");
+    key("Home");
+    expect(size.getAttribute("aria-valuenow")).toBe("76");
+    key("End");
+    expect(size.getAttribute("aria-valuenow")).toBe("240");
+    teardown();
+  });
+
+  it("ciò che resta fuori si accorda: note al femminile, compiti al maschile", () => {
+    const said = (tile: string, more: number) => {
+      const payload = makePayload();
+      for (const each of payload.cols[0]) Object.assign(each.data as object, { more });
+      const { element, teardown } = board(payload);
+      const text = element.querySelector(`.tile[data-tile="${tile}"] .d-more`)!.textContent;
+      teardown();
+      element.remove();
+      return text;
+    };
+    expect(said("pinned", 3)).toBe("e altre 3");
+    expect(said("pinned", 1)).toBe("e un'altra");
+    expect(said("tasks", 3)).toBe("e altri 3");
+    expect(said("tasks", 1)).toBe("e un altro");
+  });
+
+  it("la presa apre il menu anche col clic di Invio, Spazio e lettori di schermo, che non ha puntatore", () => {
+    const { element, teardown } = board();
+    const grip = element.querySelector<HTMLElement>('.tile[data-tile="pinned"] .box-grip')!;
+    grip.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    grip.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    teardown();
   });
 });
