@@ -363,6 +363,116 @@ describe("le altre strade che chiudono la cella aperta", () => {
     expect(engine.editMode()).toBe("ready");
   });
 
+  /// Una formula scritta nella cella e lasciata senza Invio, rifiutata.
+  const abandoned = async (leave: (sheet: Awaited<ReturnType<typeof waiting>>) => void) => {
+    const sheet = await waiting();
+    sheet.write("=");
+    const editor = findTextEditorOrThrow(sheet.host.querySelector<HTMLElement>(".grid-cell-editor")!);
+    editor.dispatch({ changes: { from: 1, insert: "1+" }, selection: { anchor: 3 }, userEvent: "input" });
+    leave(sheet);
+    await sheet.no();
+    expect(sheet.engine.editingDraft()).toBe("=1+");
+    expect(sheet.host.querySelector(".xl-hint .xl-err")?.textContent).toContain("La formula non si legge");
+    expect(sheet.cells()).toEqual([]);
+    return { ...sheet, inCell: () => editor.contentDOM.contains(document.activeElement) };
+  };
+  const blur = () => (document.activeElement as HTMLElement).blur();
+
+  it("lasciata senza Invio resta aperta, e il fuoco non torna da solo", async () => {
+    await abandoned(blur);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("lasciata per un pulsante della griglia, il fuoco resta al pulsante", async () => {
+    const button = document.createElement("button");
+    await abandoned(({ host }) => {
+      host.firstElementChild!.append(button);
+      button.focus();
+    });
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("lasciata per le celle, il fuoco torna alla formula: un tasto lì la perderebbe", async () => {
+    const { inCell } = await abandoned(({ viewport }) => viewport.focus());
+    expect(inCell()).toBe(true);
+  });
+
+  it("chi torna alle celle dopo averla lasciata continua la formula, non ne apre un'altra", async () => {
+    const { viewport, write, press, engine, cells, inCell, turns } = await abandoned(blur);
+    viewport.focus();
+    press("Tab");
+    expect(engine.editingDraft()).toBe("=1+");
+    viewport.focus();
+    write("5");
+    expect(engine.editingDraft()).toBe("=1+5");
+    expect(inCell()).toBe(true);
+    blur();
+    await turns();
+    expect(cells()).toEqual([]);
+  });
+
+  it("dalle celle Ctrl+Z e Backspace sono della formula lasciata, Esc la lascia", async () => {
+    const { viewport, press, engine, cells, inCell } = await abandoned(blur);
+    viewport.focus();
+    press("z", { ctrlKey: true });
+    expect(engine.editingDraft()).not.toBe("=1+");
+    expect(inCell()).toBe(true);
+    press("Escape");
+    expect(engine.editMode()).toBe("ready");
+    expect(cells()).toEqual([]);
+  });
+
+  it.each(["s", "f", "b"])("«%s» con Ctrl passa a chi ascolta sopra, e la formula lasciata resta", async (key) => {
+    const { viewport, press, engine, host, grid } = await abandoned(blur);
+    const above = vi.fn((event: Event) => event.defaultPrevented);
+    host.addEventListener("keydown", above);
+    viewport.focus();
+    const given = grid.given.length;
+    press(key, { ctrlKey: true });
+    expect(above).toHaveReturnedWith(false);
+    expect(document.activeElement).toBe(viewport);
+    expect(engine.editingDraft()).toBe("=1+");
+    expect(grid.given).toHaveLength(given);
+  });
+
+  it("dalle celle Ctrl+Fine e Tab portano oltre la formula lasciata, senza toccarla", async () => {
+    const { viewport, ctrl, turns, engine, cells } = await abandoned(blur);
+    viewport.focus();
+    ctrl("Home");
+    expect(engine.selection()).toEqual(at(0, 0));
+    ctrl("End");
+    await turns();
+    expect(engine.selection()).toEqual(at(3, 1));
+    expect(document.activeElement).toBe(viewport);
+    expect(engine.editingDraft()).toBe("=1+");
+    expect(cells()).toEqual([]);
+  });
+
+  // La barra col fuoco tiene aperta la cella di prima, che un clic conferma
+  // solo dopo: la cifra è della cella nuova, anche data nello stesso istante e
+  // con la pressione ancora giù.
+  it.each([["nello stesso istante", false], ["con la pressione ancora giù", true]])("dalla barra, un clic e una cifra %s aprono la cella nuova", async (_name, later) => {
+    const { host, cell, press, viewport, engine, turns, cells } = await waiting();
+    findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-formula-editor")!).focus();
+    expect(engine.editMode()).not.toBe("ready");
+    cell(1, 0)!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, buttons: 1, pointerId: 7 }));
+    if (later) await turns(1);
+    expect(document.activeElement).toBe(viewport);
+    press("9");
+    await turns();
+    expect(engine.editingDraft()).toBe("9");
+    expect(engine.selection()).toEqual(at(1, 0));
+    expect(host.querySelector<HTMLElement>(".grid-cell-editor")!.hidden).toBe(false);
+    expect(cells()).toEqual([]);
+  });
+
+  it("un clic che punta una cella ridà il fuoco alla formula lasciata", async () => {
+    const { click, engine, inCell } = await abandoned(blur);
+    click(1, 0);
+    expect(engine.editingDraft()).toBe("=1+A2");
+    expect(inCell()).toBe(true);
+  });
+
   it("una formula della barra rifiutata resta nella barra, col fuoco", async () => {
     const { host, press, write, no, cells, engine, lost } = await waiting();
     const bar = findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-formula-editor")!);

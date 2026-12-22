@@ -20,7 +20,7 @@ import { composingKey } from "../../kit/ime";
 import { clipboardSupports, writeClipboardData, writeClipboardText } from "../../platform/clipboard";
 import { wholeKey } from "../../tabella/keys";
 import { GO_TO_COMMAND } from "./go-to";
-import { landingOf, typingOpens } from "./engine-parts";
+import { landingOf, typingOpens, type EditingState } from "./engine-parts";
 import { selectionTsv } from "./operation";
 import { namedKey, shortcutCommand, shortcutDialog } from "./shortcuts";
 import type { GridEngine } from "./engine";
@@ -68,6 +68,12 @@ export interface Leap {
   readonly next: HeldGesture[];
   /// Una formula confermata ha aspettato qui: ciò che porta altrove va in coda.
   formula: boolean;
+  /// La formula si prova perché il fuoco l'ha lasciata, non per un tasto dato
+  /// lì: se è rifiutata il fuoco resta dov'è andato (`_leaveLeap`).
+  left: boolean;
+  /// La cella che era già aperta, senza il fuoco, quando si è chiesto il
+  /// salto: finito il salto resta com'è, e il fuoco dov'è.
+  open: EditingState | null;
   /// La pressione che aspetta ancora i suoi movimenti.
   press: HeldPress | null;
   /// Qualcosa si è premuto: fino a `done` c'è del testo da aspettare.
@@ -183,6 +189,7 @@ export const leapMethods = {
     this._leapNotice = null;
     this._moves += 1;
     const leap = this._openLeap();
+    leap.open = this._editing;
     leap.jump = this._jumpTo(leap, id, params, land);
     void this._pump(leap);
   },
@@ -192,7 +199,7 @@ export const leapMethods = {
     let finish = (): void => {};
     const done = new Promise<void>((resolve) => { finish = resolve; });
     const leap: Leap = {
-      next: [], formula: false, press: null, held: false, inside: false, jump: null, lost: false, steps: 0, failed: null, copied: null,
+      next: [], formula: false, left: false, open: null, press: null, held: false, inside: false, jump: null, lost: false, steps: 0, failed: null, copied: null,
       field: null, composing: null, tickets: this._bytesTickets, done, finish,
     };
     this._leaping = leap;
@@ -202,7 +209,7 @@ export const leapMethods = {
   /// Una formula confermata si prova (`_checking`): ciò che si preme da adesso
   /// va in coda dietro di lei, e chi salva la aspetta. Il fuoco lascia il suo
   /// campo, così nessun tasto né gli appunti la toccano; se è rifiutata ci
-  /// torna (`_leaveLeap`).
+  /// torna, salvo che se ne fosse già andato da sé (`_leaveLeap`).
   _awaitFormula(this: GridEngine): void {
     const running = this._leaping;
     if (running) {
@@ -216,6 +223,7 @@ export const leapMethods = {
     leap.held = true;
     const focused = document.activeElement;
     if (this._cellEditorHost.contains(focused) || this._formulaHost.contains(focused)) this._viewport.focus({ preventScroll: true });
+    leap.left = !this._viewport.contains(document.activeElement);
     this._pendingChanged();
     void this._pump(leap);
   },
@@ -383,10 +391,14 @@ export const leapMethods = {
   /// Finito il salto, la cella (o la barra) che la coda ha lasciato aperta
   /// prende il fuoco; se chi scrive è in un altro campo si conferma, come
   /// quando il fuoco se ne va. La barra della formula si prende da sé la
-  /// bozza, e una formula che non è entrata resta aperta.
+  /// bozza, e una formula che non è entrata resta aperta: se chi scriveva l'ha
+  /// lasciata senza Invio il fuoco non si riprende, nemmeno da niente (`body`)
+  /// o da un pulsante. Dalle celle sì: un tasto dato lì è della cella aperta.
   _leaveLeap(this: GridEngine, leap: Leap): void {
     this._closeHeldField(leap);
-    if (this._destroyed || !this._editing) return;
+    if (this._destroyed || !this._editing || this._editing === leap.open) return;
+    if (leap.failed) this._editing.kept = true;
+    if (leap.failed && leap.left && !this._viewport.contains(document.activeElement)) return;
     const elsewhere = this._fieldElsewhere();
     if (!elsewhere) this.focus();
     else if (!leap.failed && !this._formulaHost.contains(elsewhere)) this._notGiven(() => this._finishEditing(true, "input", false));

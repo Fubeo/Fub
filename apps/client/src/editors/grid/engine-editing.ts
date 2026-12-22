@@ -305,10 +305,11 @@ export const editingMethods = {
     if (!slot) return false;
     const hit = this._eventPosition(event) ?? this._hit(event.clientX, event.clientY, false);
     if (!hit || hit.row === null || hit.column === null) return false;
-    // Il fuoco resta nel campo della formula.
+    // Il fuoco resta nel campo della formula, o ci torna se l'aveva lasciata.
     event.preventDefault();
     const position = { row: hit.row, column: hit.column };
     this._writeReference(slot, position, position);
+    if (!this._leaping) this.focus();
     this._drag = { kind: "point", anchor: position, x: event.clientX, y: event.clientY };
     this._capturePointer(event.pointerId);
     return true;

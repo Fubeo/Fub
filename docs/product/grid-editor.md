@@ -90,8 +90,11 @@ puntatore è ancora giù (`_holdPress`). Il menu del tasto destro si apre al suo
 turno, sulla scelta già fatta (`_holdMenu`); se intanto si è fatto altro resta la
 sola scelta. Anche Esc e ✗ sono in coda: tolgono la cella aperta dopo, non la
 formula già confermata. Se la formula non entra (non si legge, la cella non si
-scrive più) resta aperta, col fuoco e il suo testo: il resto cade, e nessun menu
-si apre. L'avviso che qualcosa non è entrato viene solo se è caduto un gesto che
+scrive più) resta aperta col suo testo: il resto cade, e nessun menu si apre. Il
+fuoco torna alla formula se la si era confermata da lì; chi l'aveva lasciata
+senza Invio non se lo vede riprendere (`left`, `_leaveLeap`), salvo che sia
+passato alle celle. Se ci passa dopo, ciò che batte è della formula aperta e non
+apre un'altra cella; Tab, Ctrl+Fine e gli altri accordi passano (`_keyToOpenCell`). L'avviso che qualcosa non è entrato viene solo se è caduto un gesto che
 scrive o cambia il foglio, non per Esc, un clic o uno spostamento (`moves`).
 
 Finché una formula si prova, lei e ciò che le sta dietro sono **testo tenuto**;
@@ -102,8 +105,9 @@ aspetta tutte e due; se il testo non è entrato (la formula rifiutata, la cartel
 che non si riapre) o se per dieci secondi (`HELD_WAIT`) la coda non fa un passo,
 `commitPending` rifiuta; nell'ultimo caso il testo resta tenuto e si scrive
 quando il foglio risponde. Anche una formula lasciata senza Invio, perché si
-chiude o perché il fuoco va altrove, si prova prima di scriverla: se non si legge resta aperta col suo testo, e chi chiude lo
-legge nell'avviso, con Esc per lasciarla. Un host che tace invece non ferma la
+chiude o perché il fuoco va altrove, si prova prima di scriverla: se non si legge
+resta aperta col suo testo, e chi chiude lo legge nell'avviso, con Esc per
+lasciarla. Un host che tace invece non ferma la
 seconda chiusura ([Quando la pagina se ne
 va](../architecture/page-leaving.md)). La
 Visualizzazione entra in coda anche lei (`afterHeld`): ciò che si è premuto
