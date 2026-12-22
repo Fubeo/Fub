@@ -102,8 +102,10 @@ describe("editors/pdf/outline (T15 riquadri del margine)", () => {
           throw new Error("not found");
         },
         attachSurface: () => () => {},
-        acceptSurfaceChange: () => ({ accepted: true } as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>),
+        acceptSurfaceChange: () => ({ kind: "accepted" }),
         flush: async () => true,
+        text: () => undefined,
+        vaultFor: () => undefined,
       },
       initialSource:
         '<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="Manuale.pdf"></svg>',

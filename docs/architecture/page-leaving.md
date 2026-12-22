@@ -130,8 +130,14 @@ sposterebbe il file due volte). Lo svuotamento di chi cambia vault è uno solo
 (`leave` in `state/vault-session.ts`), e la demo passa da lì. Un campo nuovo che
 tiene testo e scrive chiudendosi va dichiarato qui.
 
-Decide che cosa farebbe un clic fuori dal campo. Se lo scrive, chi chiude lo fa
-scrivere, come sopra. Se non lo scrive, perché serve un gesto (inviare,
+Anche i segni fatti su un PDF mentre il suo `.fubann` sta nascendo
+(`editors/pdf/annotation-session.ts`) sono un campo aperto: la sessione del
+documento non c'è ancora, e una bozza non li tiene. Restano dichiarati anche a
+scheda chiusa, finché entrano nella sessione o l'avviso dice perché no. Se l'host
+non risponde, la prima chiusura lo dice e la seconda esce, come per le superfici.
+
+Per un campo in cui si scrive decide che cosa farebbe un clic fuori. Se lo
+scrive, chi chiude lo fa scrivere. Se non lo scrive, perché serve un gesto (inviare,
 confermare), il campo si dichiara con `declareUnsent`, nello stesso file: la
 chiusura non fa quel gesto al posto di chi scrive. Si ferma ogni volta che il
 testo è ancora lì, dice se manca l'invio o la conferma e che Esc lo lascia, e
@@ -147,7 +153,7 @@ La finestra non ha la cornice del sistema: la X è nella pagina. Per i riquadri 
 comparsa i pulsanti della finestra (`.window-controls`) non sono «fuori»
 (`onWindowControls`, `kit/layers.ts`), o premere la X butterebbe il testo prima
 che la chiusura lo chieda. Un clic fuori altrove, anche sul menu che cambia
-vault, chiude il riquadro e lascia il testo.
+vault, chiude il riquadro e il testo si perde.
 
 ## La ricarica chiede, non aspetta
 

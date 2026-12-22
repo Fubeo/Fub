@@ -7,7 +7,8 @@
 > per il Vault, e come ricorda la disposizione scelta.
 > **Fonte autorevole:** `apps/client/src/ui/margin/model.ts`,
 > `apps/client/src/ui/margin/vault-layout.ts`,
-> `apps/client/src/ui/margin/render.ts` e `apps/client/src/ui/views.ts`.
+> `apps/client/src/ui/margin/render.ts`, `apps/client/src/ui/margin/count.ts`
+> e `apps/client/src/ui/views.ts`.
 
 ## Schede del file e schede del Vault
 
@@ -52,6 +53,14 @@ arrivano appena il lettore le sa. «Nelle note» elenca le note che mostrano o
 citano il file, con la frase dove lo fanno; un clic o Invio apre la nota, e
 l'elenco si rilegge quando cambiano dei link. Senza note il riquadro mostra
 come incorporarlo (`![[nome]]`).
+
+Accanto al nome del riquadro sta una nota piccola, come nel prototipo: per il
+Calendario il mese in tre lettere, per gli altri quante cose elenca (i titoli
+della Struttura, le versioni, i collegamenti in entrata e in uscita, le
+proprietà, i compiti aperti, i tag, le ricerche salvate, le copie di sicurezza,
+le note del grafo locale). Il numero si ricava da ciò che la vista ha disegnato
+(`apps/client/src/ui/margin/count.ts`): dove la lista è tagliata non compare,
+invece di dire un numero più basso del vero, e uno zero non si scrive.
 
 Ogni scheda può ospitare più riquadri impilati, ciascuno con la propria altezza
 (`fit` quanto il contenuto, `fill` a filo del fondo — al più uno per scheda —
@@ -117,7 +126,8 @@ stesso stato finale. Le corse stanno in `apps/client/src/ui/margin/motion.ts`.
   Ctrl+Maiusc+←/→ riordina dentro il gruppo; Canc elimina e il
   fuoco passa alla scheda che resta scelta; Maiusc+F10 apre il menu. A ogni gruppo resta almeno una scheda. Cambiando scheda la pila entra
   scorrendo dal lato della scheda scelta, la luce scorre sulla scheda e le due
-  larghezze si danno il cambio con la molla, salvo col moto ridotto.
+  larghezze si danno il cambio con la molla, salvo col moto ridotto. Aprendo
+  nome e figura la luce si adatta al campo, che cresce col nome.
 - Una scheda nuova del Vault nasce con la figura del Vault, una del file con
   quella della nota.
 - Se la fila non ci sta si accorcia prima il nome della scheda scelta; poi le
