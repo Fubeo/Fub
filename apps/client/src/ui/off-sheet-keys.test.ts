@@ -29,7 +29,7 @@ function shell(platform = "Linux x86_64", answer: boolean | null = true) {
     <aside id="sidebar"><button id="tree">Albero</button></aside>
     <section class="pane">
       <div class="cm-content" contenteditable="true" id="sheet">testo</div>
-      <form class="rich-findbar">
+      <form>
         <input type="text" id="find" value="voce">
         <button type="button" id="replace-all">Sostituisci tutto</button>
       </form>

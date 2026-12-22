@@ -70,7 +70,7 @@ prova sono nella tabella qui sotto.
 | l'astuccio | `src/kit/pen-case/` | astuccio flottante condiviso (penne, evidenziatore, forme, foglietti) per PDF e documenti |
 | il moto | `src/moto/` | molle, FLIP, gesti, i tre livelli di movimento |
 | il tema | `src/theme/` | la serie `theme-2`: foglio, pelle, anatomia, contrasti |
-| gli editor | `src/editors/` | testo (CodeMirror), ricco (ProseMirror), fogli, media, lavagna, disegni |
+| gli editor | `src/editors/` | testo (CodeMirror), documenti (WordCraft in un worker), fogli, media, lavagna, disegni |
 | le schede | `src/editors/core/cards/` | l'ospite delle schede: il contratto (`contract.ts`), le specie (`kinds/`) e la porta per scriverci dentro (`editor-port.ts`); lo usa la lavagna, senza copie (`structure.test.ts`) |
 | l'inchiostro caldo | `src/ink/` | la copia TypeScript di `fub-ink`, tenuta uguale da una fixture |
 | il grafo | `src/grafo/` | il motore fisico, il disegno, la memoria etichette, i vicini e la strada della Graph View |
@@ -137,6 +137,6 @@ L'interfaccia (`ui-egui`) e il server MCP dei due motori non sono copiati.
 | solo `fub-wasm-host` nomina Wasmtime | come sopra, e la radice `Cargo.toml` |
 | il kernel non sa che il markdown esiste | come sopra |
 | nella shell, solo `host/ipc.ts` e `host/dialog.ts` importano Tauri | `apps/client/src/host/no-tauri-outside-host.test.ts` |
-| CodeMirror resta in `editors/text/`, ProseMirror in `scrittura/` | `check-codemirror-boundary.mjs`, `check-prosemirror-boundary.mjs` |
+| CodeMirror resta in `editors/text/` | `check-codemirror-boundary.mjs` |
 | i motori si nominano solo dai loro adattatori | `check-engine-boundary.mjs` |
 | `fub-app` non porta l'interfaccia di un'app Craft, e le librerie in due versioni non crescono | `check-motori.mjs`, tetto in `docs/reference/budgets.json` |

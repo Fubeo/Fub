@@ -66,9 +66,8 @@ function resolve(value: string, theme: ReadonlyMap<string, string>): string {
 }
 
 const dark = tokens(sheetDark);
-/// Le superfici di carta: il testo del documento, l'intestazione e il piè in
-/// scrittura, la vista della griglia. Non la scrivania intera.
-const PAPER = [".look-file .rich-content", ".look-file .rich-running", ".look-file .grid-viewport"];
+/// La superficie di carta: la vista della griglia. Non il contenitore intero.
+const PAPER = [".look-file .grid-viewport"];
 const SYNTAX = ["keyword", "name", "function", "literal", "type", "operator", "string", "heading"];
 
 describe("la carta del file", () => {
@@ -82,9 +81,9 @@ describe("la carta del file", () => {
     expect(declared(structure, paper, "--syn-invalid")).toBe("var(--doc-danger)");
   });
 
-  it("la scrivania non porta l'anello della carta: l'editor di un disegno ci sta col fondo del tema", () => {
-    expect(declared(structure, ".look-file .rich-desk", "--focus-ring")).toBeNull();
-    for (const role of SYNTAX) expect(declared(structure, ".look-file .rich-desk", `--syn-${role}`), role).toBeNull();
+  it("il contenitore non porta l'anello della carta: la cornice ci sta col fondo del tema", () => {
+    expect(declared(structure, ".look-file", "--focus-ring")).toBeNull();
+    for (const role of SYNTAX) expect(declared(structure, ".look-file", `--syn-${role}`), role).toBeNull();
     // Al buio l'anello del tema regge sul fondo del tema; quello della carta no.
     expect(contrast(resolve("var(--focus-ring)", dark), resolve("var(--sheet)", dark))).toBeGreaterThanOrEqual(3);
     expect(contrast(resolve("var(--paper-link, #007249)", dark), resolve("var(--sheet)", dark))).toBeLessThan(3);
@@ -93,7 +92,7 @@ describe("la carta del file", () => {
   it("il cursore viene da `--paper-caret`, il ruolo del contratto, e la carta non lo ridichiara", () => {
     const caret = declared(structure, ".look-file", "--doc-caret");
     expect(caret).toMatch(/^var\(--paper-caret, #[0-9a-f]{6}\)$/);
-    for (const paper of [".look-file .rich-desk", ...PAPER]) expect(declared(structure, paper, "--doc-caret"), paper).toBeNull();
+    for (const paper of PAPER) expect(declared(structure, paper, "--doc-caret"), paper).toBeNull();
     // Al buio il cursore della carta sta sul bianco della carta.
     expect(contrast(resolve(caret!, dark), resolve("var(--paper-bg, #ffffff)", dark))).toBeGreaterThanOrEqual(3);
   });
@@ -160,7 +159,7 @@ describe("i segni della griglia sulla carta", () => {
   });
 });
 
-describe("le azioni e le pillole", () => {
+describe("le azioni degli avvisi", () => {
   it("l'azione di un avviso prende l'inchiostro d'accento più forte", () => {
     expect(declared(drawers, ".conflict-banner .link-button", "color")).toBe("var(--accent-soft)");
     expect(declared(drawers, ".sheet-notice .link-button", "color")).toBe("var(--accent-soft)");
@@ -170,12 +169,6 @@ describe("le azioni e le pillole", () => {
     for (const selector of [".conflict-banner .link-button:hover", ".sheet-notice .link-button:hover"]) {
       expect(declared(drawers, selector, "color"), selector).toBe("var(--accent)");
     }
-  });
-
-  it("la pillola dei commenti ha l'anello dentro, e tiene la sua ombra", () => {
-    expect(declared(editors, ".rich-side-open:focus-visible", "box-shadow")).toBe(
-      "inset 0 0 0 var(--focus-ring-width) var(--focus-ring), var(--shadow-2)",
-    );
   });
 });
 

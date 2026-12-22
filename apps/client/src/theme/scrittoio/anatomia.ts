@@ -209,7 +209,7 @@ export const COMPONENTS: readonly (ShellComponent & { readonly part: string })[]
  * Le classi dell'aspetto del contenuto (`theme/content-look.ts`), che la shell
  * mette sulla radice della regione del contenuto. Sono hook anche quando la
  * pelle della casa non le nomina: un frammento scrive `.look-tema
- * .rich-heading`, e la meccanica di `look-file` e `look-adattato` sta in
+ * .grid-cell`, e la meccanica di `look-file` e `look-adattato` sta in
  * `structure.css`, che non si tematizza.
  */
 export const LOOK_HOOKS: readonly string[] = ["look-tema", "look-file", "look-adattato"];

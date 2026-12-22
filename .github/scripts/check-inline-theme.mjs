@@ -141,7 +141,7 @@ function judge(typescript, roles, sources, exceptions = EXCEPTIONS) {
 
 function selfTest(typescript) {
   const roles = new Set(["accent", "doc-fg"]);
-  const file = `${EDITORS}rich/prova.ts`;
+  const file = `${EDITORS}documenti/prova.ts`;
   const clean = `
     // Un commento che cita var(--accent) non conta.
     el.style.setProperty("--file-color", value);

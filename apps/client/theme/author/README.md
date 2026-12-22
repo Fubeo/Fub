@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3783 hook**, **7 stati** (1517 assegnazioni su 454 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3662 hook**, **7 stati** (1491 assegnazioni su 446 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,13 +10,13 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (3136 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
-- **segno** (181 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
-- **contenuto** (466 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
+- **cornice** (3071 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **segno** (137 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
+- **contenuto** (454 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
-Una regola sul contenuto vale quando il tema lo veste: si scrive sotto `.look-tema`, come `.look-tema .rich-heading`.
+Una regola sul contenuto vale quando il tema lo veste: si scrive sotto `.look-tema`, come `.look-tema .grid-cell`.
 
-Dove una superficie offre anche `file` o `adattato` il cancello lo fa rispettare (`content_gate`): una regola che nomina una delle 16 classi di contenuto di `hooks` fuori da `.look-tema` è rifiutata (`content-look`), con `!important` o senza, e lo stesso un selettore di tipo o `*` dentro una cornice di `scopes` (`.grid-viewport`, `.rich-page`). Vale per i fogli, le pelli e i frammenti CSS.
+Dove una superficie offre anche `file` o `adattato` il cancello lo fa rispettare (`content_gate`): una regola che nomina una delle 5 classi di contenuto di `hooks` fuori da `.look-tema` è rifiutata (`content-look`), con `!important` o senza, e lo stesso un selettore di tipo o `*` dentro una cornice di `scopes` (`.grid-viewport`). Vale per i fogli, le pelli e i frammenti CSS.
 
 ## Struttura minima
 
@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 822 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 743 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-just al-left al-mid al-right al-top alarm archive arrow-left
@@ -152,23 +152,13 @@ nib notes o-data o-home o-insert o-layout o-review omega open-out orient outline
 page-foot page-head page-num page-width painter palette panel-left paper paste pdf-caret-up
 pdf-fit-page pdf-fit-width pdf-thumbs pen pen-biro pen-brush pen-calli pen-marker pencil people
 percent pin play plus prop-checkbox prop-date prop-list prop-number prop-people prop-select
-prop-sliders prop-status prop-tags prop-text prop-url properties publish query rc-align-center
-rc-align-justify rc-align-left rc-align-right rc-break-column rc-break-page rc-bullets
-rc-chevron-down rc-chevron-up rc-clear rc-column-after rc-column-before rc-column-delete
-rc-column-left rc-column-right rc-columns rc-comment-new rc-comments rc-count rc-drawing
-rc-drawing-edit rc-find rc-footer rc-header rc-image rc-indent-less rc-indent-more rc-ink-eraser
-rc-ink-highlighter rc-ink-lasso rc-ink-medium rc-ink-pen rc-ink-pen-only rc-ink-select rc-ink-stroke
-rc-ink-thick rc-ink-thin rc-link rc-look-adapted rc-margins rc-merge rc-mode-page rc-mode-reading
-rc-mode-writing rc-note rc-numbers rc-orientation rc-page rc-painter rc-paper-size rc-quote rc-redo
-rc-replace rc-rev-accept rc-rev-accept-all rc-rev-next rc-rev-previous rc-rev-reject
-rc-rev-reject-all rc-row-after rc-row-before rc-row-delete rc-row-down rc-row-up rc-spacing rc-split
-rc-styles rc-table rc-toc rc-track rc-undo rc-wrap rc-wrap-behind rc-wrap-front rc-wrap-inline
-rc-wrap-square rc-zoom-in rc-zoom-out rc-zoom-reset rect redo replace replay restore ring row-add
-row-head row-total rows-band search settings sh-arrow sh-ellipse sh-line sh-rect sh-round sh-star
-shape-auto shapes show-fx sigma sliders sort sort-az sort-za spacing sparkle split square star
-star-fav stats sticky stop sun sync table table-style tag target task tasks template text thumbs toc
-track transclusion-open trash type typeface undo unlock vault version-restore view warning wave wrap
-wrap-behind wrap-front wrap-inline wrap-square wrap-topbot x-sub x-sup zoom-in
+prop-sliders prop-status prop-tags prop-text prop-url properties publish query rect redo replace
+replay restore ring row-add row-head row-total rows-band search settings sh-arrow sh-ellipse sh-line
+sh-rect sh-round sh-star shape-auto shapes show-fx sigma sliders sort sort-az sort-za spacing
+sparkle split square star star-fav stats sticky stop sun sync table table-style tag target task
+tasks template text thumbs toc track transclusion-open trash type typeface undo unlock vault
+version-restore view warning wave wrap wrap-behind wrap-front wrap-inline wrap-square wrap-topbot
+x-sub x-sup zoom-in
 ```
 
 ## Limiti e pubblicazione

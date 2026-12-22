@@ -832,7 +832,7 @@ describe("la barra del kit, le due classi di ogni pezzo", () => {
     "keytip",
   ];
 
-  for (const prefix of ["grid-ribbon", "rich-ribbon"]) {
+  for (const prefix of ["grid-ribbon", "altra-barra"]) {
     it(`col prefisso ${prefix} ogni pezzo porta anche kit-ribbon-<pezzo>, e si cerca col prefisso`, () => {
       ribbon.destroy();
       document.body.replaceChildren();

@@ -125,8 +125,8 @@ struct Open {
     item: String,
 }
 
-/// Una cella del file vuota, col paragrafo che la shell vi mostra: ProseMirror
-/// ne vuole uno, il file no, e la cella si riscrive com'era. Una cella nuova
+/// Una cella del file vuota, col paragrafo che un editor vi mette: ne
+/// vuole uno, il file no, e la cella si riscrive com'era. Una cella nuova
 /// (senza chiave) non è mai nuda: si scrive col suo paragrafo, come la scrive
 /// LibreOffice, e riletta resta uguale.
 pub(crate) fn bare_cell(cell: &Cell) -> bool {

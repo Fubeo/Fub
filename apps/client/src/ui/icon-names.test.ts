@@ -16,7 +16,6 @@ import { THEME_ICON_LIMITS, themeIconFault } from "../rules/mirrored";
 import { mountFrameIcons } from "../shells/scrittoio/icons";
 import { ensureDrawIcons } from "../editors/spatial/icons";
 import { ensureCanvasIcons } from "../editors/canvas/chrome/icons";
-import { useRichIcons } from "../editors/rich/icons";
 import { useMediaIcons } from "../editors/media/icons";
 import { usePdfIcons } from "../editors/pdf/icons";
 import { usePenCaseIcons } from "../kit/pen-case/icons";
@@ -54,7 +53,6 @@ const REGISTRARS = [
   "./margin/icons.ts",
   "../editors/spatial/icons.ts",
   "../editors/canvas/chrome/icons.ts",
-  "../editors/rich/icons.ts",
   "../editors/media/icons.ts",
   "../editors/pdf/icons.ts",
   "../kit/pen-case/icons.ts",
@@ -110,7 +108,6 @@ describe("i nomi che un tema può ridisegnare", () => {
     mountFrameIcons(life);
     ensureDrawIcons();
     ensureCanvasIcons();
-    life.add(useRichIcons());
     life.add(useMediaIcons());
     life.add(usePdfIcons());
     life.add(usePenCaseIcons());

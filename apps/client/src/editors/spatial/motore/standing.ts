@@ -1,7 +1,6 @@
 // Che cosa resta com'è nel disegno, e con quali strumenti si disegna, detto
 // prima di toccarlo (K5): il chip accanto al percorso e il suo riquadro. La
-// shell li disegna (`panels/standing.ts`); qui si decide che cosa dicono,
-// come fa `editors/rich/standing.ts` per i documenti.
+// shell li disegna (`panels/standing.ts`); qui si decide che cosa dicono.
 //
 // - **Le parti sono del motore.** «N parti restano come sono», con «Che cosa
 //   manca?» e un «Vai» per parte: quelle che `DrawingOpen` ha detto

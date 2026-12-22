@@ -103,9 +103,9 @@ describe("il costrutto delle icone", () => {
       // La finestra di una cartella porta i grafici come SVG del motore:
       // `workbook.ts` ne controlla la forma, è un dato del documento.
       .filter(([path]) => !path.endsWith("/editors/grid/workbook.ts"))
-      // Il disegno nuovo e l'inchiostro di un documento di Word sono SVG del
-      // documento (ADR 0226), non icone della shell.
-      .filter(([path]) => !path.endsWith("/editors/rich/drawing-svg.ts") && !path.endsWith("/editors/rich/ink-shape.ts"))
+      // Il disegno nuovo di un documento di Word è un SVG del documento
+      // (ADR 0226), non un'icona della shell.
+      .filter(([path]) => !path.endsWith("/editors/documenti/objects/drawing-svg.ts"))
       // Il worker finto dei documenti guarda che il disegno che riceve sia un
       // SVG, come il motore: un dato del documento.
       .filter(([path]) => !path.endsWith("/editors/documenti/engine/fake-worker.ts"))

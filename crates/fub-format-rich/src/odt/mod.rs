@@ -219,7 +219,7 @@ pub(crate) fn blank() -> Result<Vec<u8>, RichError> {
 
 /// I blocchi come la shell potrebbe mandarli in forme diverse ma uguali: testi
 /// vuoti tolti, tratti uguali vicini uniti, la cella vuota del file senza il
-/// paragrafo che ProseMirror vi mette ([`write::bare_cell`]).
+/// paragrafo che un editor vi mette ([`write::bare_cell`]).
 fn normalized(blocks: &[Block]) -> Vec<Block> {
     blocks
         .iter()

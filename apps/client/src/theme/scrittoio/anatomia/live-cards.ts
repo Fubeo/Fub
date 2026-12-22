@@ -17,7 +17,7 @@ export const LIVE_CARDS: PartAnatomy = {
     // La scheda di documento (T44): il testo reso a riposo, la riga «Apri» di
     // un documento lungo, la miniatura della prima pagina, l'editor dei
     // documenti in Scrittura da attiva.
-    { name: "live-card-document", layers: { "rich-content": "contenuto", "rich-para": "contenuto", "rich-heading": "contenuto", "rich-list": "contenuto", "look-tema": "contenuto", dx: "contenuto" }, states: [S("rest"), S("selected"), S("focused")], hooks: ["canvas-card-document", "canvas-card-document-content", "canvas-card-document-more", "rich-surface", "rich-page", "rich-content", "rich-para", "rich-heading", "rich-list", "look-tema", "dx", "dx-scroll", "dx-th"] },
+    { name: "live-card-document", layers: { dx: "contenuto" }, states: [S("rest"), S("selected"), S("focused")], hooks: ["canvas-card-document", "canvas-card-document-content", "canvas-card-document-more", "dx", "dx-scroll", "dx-th"] },
     // La scheda di disegno (T46): il disegno fermo a riposo, l'editor dei
     // disegni da attiva con gli strumenti in una fila sopra il foglio.
     { name: "live-card-drawing", states: [S("rest"), S("selected"), S("focused")], hooks: ["canvas-card-drawing", "canvas-card-drawing-editor", "canvas-card-image", "draw-card-bar", "draw-editor", "draw-header", "draw-rail", "draw-body", "draw-dock"] },

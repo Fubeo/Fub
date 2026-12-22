@@ -22,11 +22,8 @@
 //
 // - la terza è CSSOM: `element.style.x = …`, `style.setProperty`,
 //   `style.cssText` sono stile scritto da uno script, e la CSP non lo guarda.
-//   `styledElement` la offre a chi descrive un elemento invece di crearlo
-//   (il `toDOM` di uno schema ProseMirror, che un `style` fra gli attributi
-//   lo scriverebbe con `setAttribute`), e `cssomStyleDescendants` al
-//   contenitore dove una libreria scrive lo `style` dei suoi elementi con
-//   `setAttribute` (Mermaid, dove misura).
+//   `cssomStyleDescendants` la offre al contenitore dove una libreria scrive
+//   lo `style` dei suoi elementi con `setAttribute` (Mermaid, dove misura).
 //
 // `.github/scripts/check-inline-styles.mjs` impedisce che torni un
 // `<style>` creato da uno script o un `style` scritto come markup; il banco
@@ -71,22 +68,6 @@ export function adoptSheet(text: string, doc: Document = document): AdoptedSheet
       doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((existing) => existing !== sheet);
     },
   };
-}
-
-/**
- * Un elemento con i suoi attributi e uno stile scritto via CSSOM (proprietà
- * e variabili `--x`), mai come attributo `style`. Per il `toDOM` di uno schema:
- * restituisce `{ dom, contentDOM }` con l'elemento in tutte e due.
- */
-export function styledElement(
-  tag: string,
-  attrs: Readonly<Record<string, string>>,
-  style: Readonly<Record<string, string>>,
-): { dom: HTMLElement; contentDOM: HTMLElement } {
-  const dom = document.createElement(tag);
-  for (const [name, value] of Object.entries(attrs)) dom.setAttribute(name, value);
-  for (const [name, value] of Object.entries(style)) dom.style.setProperty(name, value);
-  return { dom, contentDOM: dom };
 }
 
 /**

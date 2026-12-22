@@ -5,8 +5,8 @@
 // un `import()` soltanto quando il componente è acceso e un file lo chiede.
 //
 // I valori sono quelli che le superfici dichiaravano accanto al loro codice
-// (`editors/canvas/surface.ts`, `editors/spatial/modes.ts`,
-// `editors/rich/surface.ts`), che ora li prendono da qui.
+// (`editors/canvas/surface.ts`, `editors/spatial/modes.ts`), che ora li
+// prendono da qui.
 
 /// I pezzi di interfaccia del client che una riga di `components_map` carica
 /// (il campo `ui`). `editors/text` è del nucleo: c'è sempre.
