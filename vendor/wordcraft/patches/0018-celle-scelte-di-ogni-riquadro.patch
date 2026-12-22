@@ -371,18 +371,20 @@ index 259af94b7..013143751 100644
          let merged = cell_rect(&mut s, 0, 0);
          assert!((merged.bottom() - b.bottom()).abs() < 0.5 && merged.h > a.h * 1.9, "{merged:?}");
 diff --git a/crates/engine/src/lib.rs b/crates/engine/src/lib.rs
-index 3074f2449..9a341309d 100644
+index 3074f2449..3199ddf00 100644
 --- a/crates/engine/src/lib.rs
 +++ b/crates/engine/src/lib.rs
-@@ -37,7 +37,7 @@ pub use io::Password;
+@@ -37,8 +37,8 @@ pub use io::Password;
  pub use locale::{set_bookmark_error, set_reference_error, system_locale};
  pub use ribbon::RibbonLayout;
  pub use session::{
 -    CellRange, ColumnBlock, DocInfo, DocState, EditSnapshot, FindState, MathEdit, Prefs, Selection, Session, StylesPaneDock, UNDO_LIST_MAX,
-+    CellRange, ColumnBlock, DocInfo, DocState, EditSnapshot, FindState, KeptCells, MathEdit, Prefs, Selection, Session, StylesPaneDock, UNDO_LIST_MAX,
-     ViewState, WindowView, next_math_session, set_system_locale,
+-    ViewState, WindowView, next_math_session, set_system_locale,
++    CellRange, ColumnBlock, DocInfo, DocState, EditSnapshot, FindState, KeptCells, MathEdit, Prefs, Selection, Session, StylesPaneDock,
++    UNDO_LIST_MAX, ViewState, WindowView, next_math_session, set_system_locale,
  };
  /// The outcome a command reports for IME receipt classification.
+ ///
 diff --git a/crates/engine/src/session.rs b/crates/engine/src/session.rs
 index 975f13757..22a005db3 100644
 --- a/crates/engine/src/session.rs

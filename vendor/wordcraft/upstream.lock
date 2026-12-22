@@ -77,7 +77,7 @@ sha256 = "sha256:2580bdfe0194ab28ef62b0fea0fb522507ccc2f0d5cba9923c7e0e478b26176
 
 [[patch]]
 path = "patches/0018-celle-scelte-di-ogni-riquadro.patch"
-sha256 = "sha256:4b5ea5758d10b86231e6ea99486138273936df744b18bb77dd60f1a664604320"
+sha256 = "sha256:a11caa750c5e227c3a6cad2dfe709db3709271fc8699dff8e9bc7bd7028f8b34"
 
 [[patch]]
 path = "patches/0019-colonne-accanto-a-righe-rientrate.patch"
@@ -1294,7 +1294,7 @@ result = "none"
 [[file]]
 path = "crates/engine/src/lib.rs"
 upstream = "sha256:4dc7998818b1300ec45d6a4699d275db3dea576fd126a291ed93fadde5be1fe5"
-result = "sha256:b1fc888c8668c7e1d08bb17bdb41127916e4672c712ee3ce518c6eff11756ee8"
+result = "sha256:774e43cc87a0260bccb82723aa25734d3c11323efb9b99c511644f8ce353965c"
 
 [[file]]
 path = "crates/engine/src/locale.rs"
