@@ -320,7 +320,7 @@ pannelli) lo Scrittoio compone:
   `--bar-tray` della ricetta (ripiego `--sheet-2`); `appearance.bars`
   «marcate» mette `data-bars="marked"` sulla radice e il vassoio su `--sheet-2`;
 - `moto/`: molle, FLIP, presenza e gesti. Le animazioni sono fotogrammi chiave WAAPI di sola
-  `transform` e `opacity`. Le molle si campionano al ritmo dello schermo (60–240 Hz,
+  `transform` e `opacity` (nel margine anche altezze e larghezze: `ui/margin/motion.ts`). Le molle si campionano al ritmo dello schermo (60–240 Hz,
   `samplePeriodMs`), con chiavi diradate sopra i 60 Hz. Il livello `appearance.motion` e la
   preferenza del sistema decidono quanto movimento esiste, e lo stato finale è lo stesso con e
   senza movimento. Nel livello calmo le molle non superano il bersaglio; ciò che entra o esce fa

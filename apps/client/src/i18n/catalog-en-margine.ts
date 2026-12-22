@@ -24,6 +24,7 @@ export const EN_MARGINE = {
   "margine.menu.up": "Move up",
   "margine.menu.down": "Move down",
   "margine.menu.spostaIn": "Move to tab",
+  "margine.spostaQui": "Move to “{tab}”",
   "margine.menu.togli": "Remove from tab",
   "margine.tolto": "“{name}” is no longer in this tab.",
   "margine.spostato": "“{name}” is in the “{tab}” tab.",
