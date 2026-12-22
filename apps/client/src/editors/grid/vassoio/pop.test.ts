@@ -216,7 +216,7 @@ describe("il fuoco che va altrove", () => {
 
 describe("funzioni", () => {
   const LIST = [
-    { name: "SUM", category: "MathTrig", description: "Somma" },
+    { name: "SUM", category: "MathTrig", description: "Adds all the numbers in the arguments." },
     { name: "IF", category: "Logical", description: "Se" },
     { name: "ABS", category: "MathTrig", description: "Valore assoluto" },
   ];
@@ -228,7 +228,10 @@ describe("funzioni", () => {
     expect(el.classList.contains("xl-fnl")).toBe(true);
     const lines = [...el.querySelectorAll(".of-lh, .of-opt code")].map((each) => each.textContent);
     expect(lines).toEqual([dialogT("grid.dialog.function.mathtrig"), "ASS", "SOMMA", dialogT("grid.dialog.function.logical"), "SE"]);
-    [...el.querySelectorAll<HTMLElement>(".of-opt")].find((b) => b.textContent?.startsWith("SOMMA"))!.click();
+    const sum = [...el.querySelectorAll<HTMLElement>(".of-opt")].find((b) => b.textContent?.startsWith("SOMMA"))!;
+    // La spiegazione è quella italiana, non quella del motore.
+    expect(sum.querySelector("small")!.textContent).toBe("Somma i numeri indicati.");
+    sum.click();
     expect(f.written).toEqual(["SOMMA("]);
   });
 

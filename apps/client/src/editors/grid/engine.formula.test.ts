@@ -217,6 +217,44 @@ describe("i pulsanti della barra della formula", () => {
   });
 });
 
+describe("i suggerimenti mentre si scrive", () => {
+  const SUM = { name: "SUM", category: "MathTrig", signature: "SUM(number1, [number2], ...)", description: "Adds all the numbers in the arguments." };
+  afterEach(() => vi.unstubAllGlobals());
+
+  /// Ciò che l'elenco dice di ogni funzione dopo `=SU`, e la firma dopo la
+  /// parentesi, scritti nella barra.
+  async function suggested(name: string) {
+    const { host } = await mounted({ functions: [SUM] });
+    const bar = findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-formula-editor")!);
+    const write = (text: string) => bar.dispatch({
+      changes: { from: 0, to: bar.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: "input.type",
+    });
+    bar.focus();
+    write(`=${name}(`);
+    await vi.waitFor(() => expect(host.querySelector(".xl-hint .xl-sig")).not.toBeNull());
+    const signature = host.querySelector(".xl-hint .xl-sig")!.textContent;
+    write("=SU");
+    await vi.waitFor(() => expect(host.querySelector(".xl-ac .xl-aco")).not.toBeNull());
+    const entries = [...host.querySelectorAll(".xl-ac .xl-aco")]
+      .map((entry) => [entry.querySelector("code")!.textContent, entry.querySelector("small")!.textContent]);
+    return { entries, signature };
+  }
+
+  it("in italiano spiegano la funzione in italiano, col nome italiano e con quello del file", async () => {
+    vi.stubGlobal("navigator", { language: "it-IT" });
+    const { entries, signature } = await suggested("SOMMA");
+    expect(entries).toEqual([["SUM", "Somma i numeri indicati."]]);
+    expect(signature).toContain("SOMMA(numero1; [numero2]; ...)");
+  });
+
+  it("in inglese restano quelli del motore", async () => {
+    vi.stubGlobal("navigator", { language: "en-US" });
+    const { entries, signature } = await suggested("SUM");
+    expect(entries).toEqual([["SUM", SUM.description]]);
+    expect(signature).toContain(SUM.signature);
+  });
+});
+
 describe("la bozza nei due campi", () => {
   it("la barra ripete ciò che si scrive nella cella, e annullando torna com'era", async () => {
     const { host, type, press } = await mounted();
