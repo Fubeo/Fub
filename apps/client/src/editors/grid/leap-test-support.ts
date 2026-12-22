@@ -2,6 +2,7 @@
 // per ciò che si preme mentre un salto aspetta (`engine-leap.ts`).
 import { afterEach } from "vitest";
 import type { GridCommand, GridDialog } from "../../host/contract";
+import { findTextEditorOrThrow } from "../text/test-support";
 import { settle, workbookHost, workbookMounted } from "./test-support";
 
 /// Ciò che la prova smonta alla sua fine.
@@ -44,6 +45,13 @@ export async function held(options: HeldOptions = {}) {
   const key = (name: string, init: KeyboardEventInit = {}) => press(mounted.viewport, name, init);
   const ctrl = (name: string) => key(name, { ctrlKey: true });
   const type = (text: string) => { for (const letter of text) key(letter); };
+  /// Scrive `text` nella cella attiva dal suo campo, e Invio lì.
+  const formula = (text = "=1+1") => {
+    key(text[0]!);
+    const editor = findTextEditorOrThrow(mounted.host.querySelector<HTMLElement>(".grid-cell-editor")!);
+    editor.dispatch({ changes: { from: editor.state.doc.length, insert: text.slice(1) }, userEvent: "input" });
+    press(editor.contentDOM, "Enter");
+  };
   const clipboard = (kind: "copy" | "cut" | "paste", text = "", target: Element = mounted.viewport) => {
     const data = new Map([["text/plain", text]]);
     const event = new Event(kind, { bubbles: true, cancelable: true });
@@ -87,5 +95,5 @@ export async function held(options: HeldOptions = {}) {
   const cells = () => grid.applied.flatMap((request) => request.patches.map(({ cell, after }) =>
     `${cell.sheet}!${String.fromCharCode(65 + Number(cell.column.slice(1)))}${Number(cell.row.slice(1)) + 1}=${after}`));
   grid.hold(true);
-  return { ...mounted, grid, key, ctrl, type, press, clipboard, release, turns, failReads, unreadSheet, shown, before, written, cells, dialogs };
+  return { ...mounted, grid, key, ctrl, type, press, formula, clipboard, release, turns, failReads, unreadSheet, shown, before, written, cells, dialogs };
 }

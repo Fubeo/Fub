@@ -309,6 +309,38 @@ describe("le modalità del foglio di calcolo", () => {
     expect(journal.match(/after/gu)).toHaveLength(1);
   });
 
+  it("una formula rifiutata tiene il foglio in Modifica, con la cella aperta", async () => {
+    let refuse = (): void => {};
+    const { surface, host, root, key } = await mountSheet(false, {
+      evaluate: () => new Promise((_resolve, reject) => { refuse = () => reject({ kind: "bad_args", message: "Formula parse error" }); }),
+    });
+    key({ key: "=" });
+    const editor = findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-cell-editor")!);
+    editor.dispatch({ changes: { from: 1, insert: "1+" }, userEvent: "input" });
+    editor.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    key({ key: "5" });
+    // Avanti e indietro mentre aspetta: vale l'ultima scelta, una volta.
+    const first = vi.fn();
+    const last = vi.fn();
+    surface.setMode("view", first);
+    surface.setMode("sheet", vi.fn());
+    surface.setMode("view", last);
+    for (let turn = 0; turn < 12; turn += 1) await settle();
+    refuse();
+    for (let turn = 0; turn < 12; turn += 1) await settle();
+    expect(root.dataset.readOnly).not.toBe("true");
+    expect(host.dataset.surfaceMode).toBe("sheet");
+    expect(first).not.toHaveBeenCalled();
+    expect(last.mock.calls).toEqual([["sheet"]]);
+    expect(host.querySelector(".grid-tray-host")!.hasAttribute("data-quiet")).toBe(false);
+    expect(editor.state.doc.toString()).toBe("=1+");
+    expect(surface.buffer!.getDoc()).not.toContain("=1+");
+    // Chiesta di nuovo, senza una formula che aspetta, vale.
+    editor.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    surface.setMode("view");
+    expect(root.dataset.readOnly).toBe("true");
+  });
+
   it("tornando subito in Modifica il foglio non si chiude dopo", async () => {
     const { surface, root, release } = await heldText();
     surface.setMode("view");

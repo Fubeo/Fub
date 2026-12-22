@@ -76,14 +76,34 @@ arriva intera. Un clic, la casella del nome, Trova ed Esc annullano il salto e
 ciò che non si è ancora rifatto. Il cancello è uno, `_afterLeap` in
 `apps/client/src/editors/grid/engine-leap.ts`, e la coda è `_pump`; ogni metodo
 pubblico della griglia dice se aspetta, annulla o non c'entra
-(`engine.leap-gate.test.ts`). Chi salva o chiude aspetta che il testo tenuto sia
-scritto e applicato; se non è entrato (la formula rifiutata, la cartella che non
-si riapre) o se per dieci secondi (`HELD_WAIT`) la coda non fa un passo,
-`commitPending` rifiuta; nell'ultimo caso il testo resta tenuto e si scrive
-quando il foglio risponde. La Visualizzazione entra in coda anche lei
-(`afterHeld`): ciò che si è premuto prima si scrive, ciò che si preme dopo è
-rifiutato. Gli appunti che non rispondono si aspettano altrettanto, poi
-quell'incolla si salta con un avviso e il resto si fa.
+(`engine.leap-gate.test.ts`).
+
+Dalla stessa porta e dalla stessa coda passa ciò che si fa mentre una formula
+confermata (Invio, Tab, ✓) si prova: va dove andrebbe se la risposta fosse stata
+immediata, e il fuoco lascia il suo campo, così nessun tasto né l'incolla la
+tocca. Per chi scrive quella formula è già nel foglio: quindi un clic, un
+trascinamento, un tocco, Trova, la casella del nome, la barra della formula e la
+linguetta di un altro foglio non annullano, aspettano il loro turno
+(`_elsewhere`), e prima chiudono la cella che la coda ha lasciato aperta. Una
+pressione tenuta si rifà sulla cella che c'era sotto, e continua dal vivo se il
+puntatore è ancora giù (`_holdPress`). Il menu del tasto destro si apre al suo
+turno, sulla scelta già fatta (`_holdMenu`); se intanto si è fatto altro resta la
+sola scelta. Anche Esc e ✗ sono in coda: tolgono la cella aperta dopo, non la
+formula già confermata. Se la formula non entra (non si legge, la cella non si
+scrive più) resta aperta, col fuoco e il suo testo: il resto cade, e nessun menu
+si apre. L'avviso che qualcosa non è entrato viene solo se è caduto un gesto che
+scrive o cambia il foglio, non per Esc, un clic o uno spostamento (`moves`).
+
+Chi salva o chiude aspetta che il testo tenuto sia scritto e applicato; se non è
+entrato (la formula rifiutata, la cartella che non si riapre) o se per dieci
+secondi (`HELD_WAIT`) la coda non fa un passo, `commitPending` rifiuta;
+nell'ultimo caso il testo resta tenuto e si scrive quando il foglio risponde. La
+Visualizzazione entra in coda anche lei (`afterHeld`): ciò che si è premuto
+prima si scrive, ciò che si preme dopo è rifiutato; se una formula è rifiutata il
+foglio resta in Modifica, con la cella aperta, e lo dice alla shell (`kept` di
+`setMode`), che rimette il pulsante. Gli appunti che non
+rispondono si aspettano altrettanto, poi quell'incolla si salta con un avviso e
+il resto si fa.
 
 La **casella del nome**, a sinistra della formula, mostra la cella attiva e,
 come in Excel, ci si scrive per andare altrove: una cella (`B12`), un
@@ -166,8 +186,8 @@ funzione, la sua firma con l'argomento in grassetto. I pulsanti della barra
 inseriscono una funzione (Maiusc F3), annullano e confermano senza spostarsi.
 Alla conferma le parentesi aperte si chiudono da sole e il motore prova la
 formula (`formulas.evaluate`): una che non si legge resta aperta con il
-perché, e i tasti battuti intanto vanno alla cella dopo. Un motore che non
-risponde entro un secondo non ferma la scrittura.
+perché, e ciò che si fa intanto vale dalla cella dopo (la coda qui sopra). Un
+motore che non risponde entro un secondo non ferma la scrittura.
 
 Le funzioni di una formula si scrivono col nome inglese (`SUM`, `AVERAGE`),
 come stanno nel file, o col nome italiano di Excel (`SOMMA`, `MEDIA`, `SE`,

@@ -3,7 +3,7 @@
 // (`editors/core/mix-methods.ts`).
 
 import { withRange } from "../../tabella/selection";
-import { type GridPosition, type GridSelection } from "./model";
+import { normalizedSelection, type GridPosition, type GridSelection } from "./model";
 import { rangeA1, type GridRange } from "./merges";
 import { cornerSeen } from "./marks";
 import {
@@ -18,20 +18,24 @@ import {
   type CellDrag,
 } from "./engine-geometry";
 import { TAP_MOVE, LONG_PRESS_MS, DOUBLE_TAP_MS, GRIP_R, TouchPress } from "./engine-parts";
+import type { HeldPress } from "./engine-leap";
 import type { GridEngine } from "./engine";
 
 export const pointerMethods = {
   _pointerDown(this: GridEngine, event: PointerEvent): void {
     // Solo il tasto principale; un evento senza tasto vale come quello.
     if (event.button > 0) return;
-    // Un clic è già altrove: il salto che aspetta non porta più via da qui. Il
-    // dito può soltanto scorrere, e lo annulla quando sceglie.
-    if (event.pointerType !== "touch") this._dropLeap();
-    // Una formula aperta che aspetta un operando prende il riferimento.
-    if (this._editing && this._pointerReference(event)) return;
-    // La cella aperta si conferma prima di scegliere altro, come in un foglio
-    // di calcolo; il disegno che segue tiene la cella sotto il puntatore.
-    if (this._editing?.owner === "cell") this._finishEditing(true, "input", false);
+    // Un clic è già altrove: il salto che aspetta non porta più via da qui, e
+    // dietro una formula in prova aspetta il suo turno. Il dito può soltanto
+    // scorrere: conta quando sceglie (`_endTouch`), o se prende un oggetto.
+    const onObject = event.target instanceof Element && event.target.closest(".grid-object") !== null;
+    if (event.pointerType !== "touch") {
+      if (this._holdPress(event)) return;
+    } else if (this._waitsFormula()) {
+      if (!onObject || !this._holdPress(event)) this._holdTouch(event);
+      return;
+    }
+    if (this._pressTaken(event)) return;
     // Il pulsante del filtro non sceglie trascinando e non si trascina; col
     // dito apre quando si alza, come ogni tocco.
     const filter = this._filterButtonAt(event);
@@ -42,7 +46,7 @@ export const pointerMethods = {
       this._pressFilterButton(filter);
       return;
     }
-    const object = event.target instanceof Element ? event.target.closest<HTMLElement>(".grid-object") : null;
+    const object = onObject ? (event.target as Element).closest<HTMLElement>(".grid-object") : null;
     if (object && this._objectPointerDown(event, object)) return;
     // Col dito trascinare scorre e basta: la griglia sceglie solo al tocco.
     if (event.pointerType === "touch") {
@@ -62,7 +66,7 @@ export const pointerMethods = {
       event.preventDefault();
       const size = (edge.axis === "column" ? this._columns : this._rows).sizes[edge.index];
       this._resize = { ...edge, from: edge.axis === "column" ? event.clientX : event.clientY, size, now: size };
-      this._viewport.setPointerCapture?.(event.pointerId);
+      this._capturePointer(event.pointerId);
       this._viewport.focus();
       this._render();
       return;
@@ -78,7 +82,7 @@ export const pointerMethods = {
           column: Math.min(source.columnEnd, Math.max(source.columnStart, hit.column)) - source.columnStart,
         };
         this._drag = { kind: "move", source, grab, target: source, x: event.clientX, y: event.clientY };
-        this._viewport.setPointerCapture?.(event.pointerId);
+        this._capturePointer(event.pointerId);
         this._viewport.focus();
         this._render();
         return;
@@ -88,7 +92,7 @@ export const pointerMethods = {
       event.preventDefault();
       const source = this._selectedRange();
       this._drag = { kind: "fill", source, target: source, x: event.clientX, y: event.clientY };
-      this._viewport.setPointerCapture?.(event.pointerId);
+      this._capturePointer(event.pointerId);
       this._viewport.focus();
       this._render();
       return;
@@ -126,11 +130,41 @@ export const pointerMethods = {
       this._dragSeen = this._viewportAt();
       this._selection = this._dragSelection(kind, anchor, position);
     }
-    this._viewport.setPointerCapture?.(event.pointerId);
+    this._capturePointer(event.pointerId);
     this._viewport.focus();
     this._syncFormulaBar();
     this._render();
     this._selectionChanged();
+  },
+
+  /// Ciò che ogni pressione fa per prima alla cella aperta. Una formula che
+  /// aspetta un operando prende il riferimento, e la pressione è sua (vero);
+  /// altrimenti si conferma prima di scegliere altro, come in un foglio di
+  /// calcolo: il disegno che segue tiene la cella sotto il puntatore.
+  _pressTaken(this: GridEngine, event: PointerEvent): boolean {
+    const editing = this._editing;
+    if (!editing) return false;
+    if (this._pointerReference(event)) return true;
+    // La barra della formula si conferma quando il fuoco la lascia; rifacendo
+    // la coda il fuoco è già del foglio.
+    if (editing.owner === "cell" || this._leaping?.inside) this._finishEditing(true, "input", false);
+    return false;
+  },
+
+  /// Un dito giù dietro una formula in prova: può ancora scorrere, e ciò che
+  /// sceglie si sa quando si alza. Che cosa fa alla cella aperta invece vale
+  /// da adesso, al suo turno.
+  _holdTouch(this: GridEngine, event: PointerEvent): void {
+    const down = this._pinned(event, this._under(event));
+    this._touchDown(event);
+    const touch = this._touch;
+    this._afterFormula(() => {
+      if (!this._pressTaken(down()) || !touch) return;
+      touch.taken = true;
+      // Il dito è ancora giù: il riferimento lo segue dal vivo.
+      if (this._touch === touch) this._cancelTouch();
+      else this._endDrag(false, false);
+    });
   },
 
   /// Un dito giù sulla griglia (B4). Sulla presa di una maniglia del tocco
@@ -141,7 +175,7 @@ export const pointerMethods = {
   _touchDown(this: GridEngine, event: PointerEvent): void {
     this._cancelTouch();
     this._touchLast = true;
-    const grip = this._gripAt(event.clientX, event.clientY);
+    const grip = this._waitsFormula() ? null : this._gripAt(event.clientX, event.clientY);
     if (grip) {
       event.preventDefault();
       const range = this._selectedRange();
@@ -150,14 +184,14 @@ export const pointerMethods = {
         : { row: range.rowEnd, column: range.columnEnd };
       this._drag = { kind: "handle", fixed, x: event.clientX, y: event.clientY };
       this._dragSeen = this._viewportAt();
-      this._viewport.setPointerCapture?.(event.pointerId);
+      this._capturePointer(event.pointerId);
       this._viewport.focus({ preventScroll: true });
       return;
     }
     const cell = this._eventPosition(event);
     const hit = cell ?? this._hit(event.clientX, event.clientY, false);
     if (!hit) return;
-    const touch: TouchPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, hit, filter: this._filterButtonAt(event), timer: null, long: false };
+    const touch: TouchPress = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, hit, filter: this._filterButtonAt(event), timer: null, long: false, taken: false };
     touch.timer = setTimeout(() => this._longPress(touch), LONG_PRESS_MS);
     this._touch = touch;
   },
@@ -170,7 +204,12 @@ export const pointerMethods = {
     touch.long = true;
     const { row, column } = touch.hit;
     if (row === null || column === null) return;
-    const position = this._anchorOf({ row, column });
+    const choose = (): void => { if (!touch.taken) this._gripCell({ row, column }); };
+    if (!this._afterFormula(choose)) choose();
+  },
+
+  _gripCell(this: GridEngine, at: GridPosition): void {
+    const position = this._anchorOf(at);
     const range = this._selectedRange();
     const inside = position.row >= range.rowStart && position.row <= range.rowEnd
       && position.column >= range.columnStart && position.column <= range.columnEnd;
@@ -193,14 +232,22 @@ export const pointerMethods = {
     const touch = this._touch;
     if (!touch || event.pointerId !== touch.pointerId) return;
     this._cancelTouch();
-    if (commit && !touch.long && touch.filter !== null) {
-      this._grips = false;
-      this._pressFilterButton(touch.filter);
-      return;
-    }
-    if (commit && !touch.long) this._tap(touch.hit);
-    // Il tocco lungo ha scelto la sua cella: il pennello posa anche lì.
-    if (commit) this._applyPaint();
+    if (!commit) return;
+    const now = performance.now();
+    // Col pennello acceso anche un tocco cambia il foglio.
+    const still = (): boolean => this._paint === null;
+    const choose = (): void => {
+      if (touch.taken) return;
+      if (!touch.long && touch.filter !== null) {
+        this._grips = false;
+        this._pressFilterButton(touch.filter);
+        return;
+      }
+      if (!touch.long) this._tap(touch.hit, now);
+      // Il tocco lungo ha scelto la sua cella: il pennello posa anche lì.
+      this._applyPaint();
+    };
+    if (!this._afterFormula(choose, undefined, still)) choose();
   },
 
   _cancelTouch(this: GridEngine): void {
@@ -213,8 +260,9 @@ export const pointerMethods = {
 
   /// Un tocco: sceglie la cella, la colonna, la riga o il foglio, come un
   /// clic, e toglie le maniglie; un secondo tocco sulla stessa cella entro
-  /// `DOUBLE_TAP_MS` la apre.
-  _tap(this: GridEngine, hit: { readonly row: number | null; readonly column: number | null }): void {
+  /// `DOUBLE_TAP_MS` la apre. `now` è quando il dito si è alzato: un tocco
+  /// tenuto dalla coda si rifà dopo.
+  _tap(this: GridEngine, hit: { readonly row: number | null; readonly column: number | null }, now: number): void {
     this._grips = false;
     if (this._selectedObject !== null) this._selectObject(null);
     const sheet = this._sheet();
@@ -223,7 +271,6 @@ export const pointerMethods = {
     const kind = hit.row === null && hit.column === null ? "all" : hit.row === null ? "columns" : hit.column === null ? "rows" : "cells";
     const position = this._anchorOf({ row: hit.row ?? 0, column: hit.column ?? 0 });
     if (kind === "cells") {
-      const now = performance.now();
       const last = this._lastTap;
       if (last && now - last.at < DOUBLE_TAP_MS && samePosition(last.position, position)) {
         this._lastTap = null;
@@ -288,6 +335,11 @@ export const pointerMethods = {
   },
 
   _pointerMove(this: GridEngine, event: PointerEvent): void {
+    const press = this._heldPress(event);
+    if (press) {
+      press.move = this._pinned(event, null);
+      return;
+    }
     const touch = this._touch;
     if (touch && event.pointerId === touch.pointerId) {
       // Oltre `TAP_MOVE` il dito scorre il foglio (lo fa il browser): non è
@@ -587,6 +639,267 @@ export const pointerMethods = {
 
   _eventPosition(this: GridEngine, event: MouseEvent): GridPosition | null {
     return this._pressedCell(event.target, event.clientX, event.clientY);
+  },
+
+  /// Il puntatore si alza (`commit`), o il browser se lo prende.
+  _pointerUp(this: GridEngine, event: PointerEvent, commit: boolean): void {
+    const press = this._heldPress(event);
+    if (press) {
+      press.up = this._pinned(event, null);
+      press.commit = commit;
+      return;
+    }
+    this._endTouch(event, commit);
+    this._endResize(commit);
+    if (commit) this._endDrag(true, event.ctrlKey || event.metaKey, { x: event.clientX, y: event.clientY });
+    else this._endDrag(false, false);
+    this._endObjectGesture(event, commit);
+  },
+
+  /// Il puntatore resta della griglia finché non si alza. Rifacendo una
+  /// pressione può essersi già alzato, e il browser rifiuta: non serve più.
+  _capturePointer(this: GridEngine, pointer: number): void {
+    try {
+      this._viewport.setPointerCapture?.(pointer);
+    } catch {
+      // Si è già alzato.
+    }
+  },
+
+  /// Una pressione dietro una formula in prova aspetta il suo turno, con ciò
+  /// che il puntatore fa dopo; se quando tocca a lei non si è ancora alzato,
+  /// il gesto continua dal vivo. Falso se niente la ferma: allora il salto
+  /// che aspettava è annullato.
+  _holdPress(this: GridEngine, event: PointerEvent): boolean {
+    if (!this._waitsFormula()) {
+      this._dropLeap();
+      return false;
+    }
+    const filter = this._filterButtonAt(event);
+    const press: HeldPress = { pointer: event.pointerId, down: this._pinned(event, this._under(event)), move: null, up: null, commit: false };
+    const run = (): void => {
+      if (this._leaping?.press === press) this._leaping.press = null;
+      const down = press.down();
+      if (filter === null) this._pointerDown(down);
+      else if (!this._pressTaken(down)) {
+        this._touchLast = false;
+        this._grips = false;
+        this._pressFilterButton(filter);
+      }
+      if (press.move) this._pointerMove(press.move());
+      if (press.up) this._pointerUp(press.up(), press.commit);
+    };
+    // Cambia il foglio col pennello acceso, o trascinando un oggetto; i bordi
+    // e il quadratino non si prendono con una cella aperta.
+    const object = event.target instanceof Element && event.target.closest(".grid-object") !== null;
+    this._afterLeap(run, { moves: () => this._paint === null && !(object && press.move) });
+    if (this._leaping) this._leaping.press = press;
+    event.preventDefault();
+    this._capturePointer(event.pointerId);
+    this._viewport.focus({ preventScroll: true });
+    return true;
+  },
+
+  /// La pressione tenuta di cui `event` è il seguito, se c'è.
+  _heldPress(this: GridEngine, event: PointerEvent): HeldPress | null {
+    const press = this._leaping?.press;
+    return press && !press.up && press.pointer === event.pointerId ? press : null;
+  },
+
+  /// Ciò che sta sotto il punto di `event`: col puntatore catturato il
+  /// browser dà l'evento alla griglia, e lo dice il punto.
+  _under(this: GridEngine, event: MouseEvent): Element | null {
+    if (event.target === this._viewport) return document.elementFromPoint?.(event.clientX, event.clientY) ?? null;
+    return event.target instanceof Element ? event.target : null;
+  },
+
+  /// `event` da rifare più tardi, sulla cella o sull'oggetto (`under`) che
+  /// c'era sotto quando si è premuto: intanto il foglio può essersi scorso o
+  /// ridisegnato, e il punto segue ciò che copriva.
+  _pinned<E extends MouseEvent>(this: GridEngine, event: E, under: Element | null): () => E {
+    const { clientX, clientY, button, buttons, shiftKey, ctrlKey, metaKey, altKey } = event;
+    const key = under?.closest<HTMLElement>(".grid-object")?.dataset.object;
+    const handle = under?.closest<HTMLElement>(".grid-object-handle")?.dataset.handle;
+    const position = key ? null : this._pressedCell(under, clientX, clientY);
+    const place = () => {
+      const box = this._viewportAt();
+      return { ...box, scrollLeft: this._viewport.scrollLeft, scrollTop: this._viewport.scrollTop };
+    };
+    const then = place();
+    const { rowHeader, columnHeader, frozenWidth, frozenHeight } = this._frame;
+    // Le intestazioni e le fasce ferme non scorrono.
+    const across = clientX - then.left - this._viewport.clientLeft >= rowHeader + frozenWidth;
+    const down = clientY - then.top - this._viewport.clientTop >= columnHeader + frozenHeight;
+    const target = (): Element => {
+      if (position) {
+        const cell = this._findCell(position);
+        if (cell) return cell;
+        const gone = document.createElement("div");
+        gone.className = "grid-cell";
+        gone.dataset.row = String(position.row);
+        gone.dataset.column = String(position.column);
+        return gone;
+      }
+      const object = key ? [...this._viewport.querySelectorAll<HTMLElement>(".grid-object")].find((item) => item.dataset.object === key) : null;
+      const grip = object && handle ? [...object.querySelectorAll<HTMLElement>(".grid-object-handle")].find((item) => item.dataset.handle === handle) : null;
+      return grip ?? object ?? this._viewport;
+    };
+    return () => {
+      const now = place();
+      const init = {
+        button, buttons, shiftKey, ctrlKey, metaKey, altKey,
+        clientX: clientX + now.left - then.left + (across ? then.scrollLeft - now.scrollLeft : 0),
+        clientY: clientY + now.top - then.top + (down ? then.scrollTop - now.scrollTop : 0),
+      };
+      const again = event instanceof PointerEvent
+        ? new PointerEvent(event.type, { ...init, pointerId: event.pointerId, pointerType: event.pointerType })
+        : new MouseEvent(event.type, init);
+      Object.defineProperty(again, "target", { value: target() });
+      return again as Event as E;
+    };
+  },
+
+  /// Il doppio clic: apre la cella, adatta una riga o una colonna, riempie in
+  /// giù dal quadratino, scrive in una casella di testo.
+  _doubleClick(this: GridEngine, event: MouseEvent): void {
+    // Col dito apre il doppio tocco (`_tap`), non il doppio clic che il
+    // browser ne ricava.
+    if (this._filterButtonAt(event) !== null) return;
+    if (this._waitsFormula()) {
+      const again = this._pinned(event, this._under(event));
+      if (this._afterFormula(() => this._doubleClick(again()))) return;
+    }
+    if (this._touchLast) return;
+    // Sul bordo di un'intestazione il doppio clic adatta la misura.
+    const edge = this._resizeEdge(event.clientX, event.clientY);
+    if (edge) {
+      const id = edge.axis === "column" ? "home.autofitColumnWidth" : "home.autofitRowHeight";
+      const lines = this._resizeLines(edge);
+      if (this._serves(id)) this.command(id, JSON.stringify(edge.axis === "column" ? { cols: lines } : { rows: lines }));
+      return;
+    }
+    // Il puntatore è catturato dalla griglia dal `pointerdown`: il browser
+    // dà il doppio clic a lei, e ciò che c'era sotto lo dice il punto.
+    // Due clic che puntano una formula non aprono un'altra cella.
+    if (this._pointing) return;
+    const target = this._under(event);
+    if (!target || !this._viewport.contains(target)) return;
+    if (target.closest(".grid-object-text-editor")) return;
+    if (this._onFillHandle(event.clientX, event.clientY)) {
+      this._fillToNeighbour();
+      return;
+    }
+    const object = target.closest<HTMLElement>(".grid-object");
+    if (object) {
+      if (object.dataset.object) this._beginObjectText(object.dataset.object);
+      return;
+    }
+    const position = this._pressedCell(target, event.clientX, event.clientY);
+    if (position) this._beginEditing("cell", this._anchorOf(position), undefined, "edit");
+  },
+
+  /// Il menu del tasto destro dietro una formula in prova si apre al suo
+  /// turno: dice e fa ciò che è scelto, e la scelta non c'è ancora. Prima di
+  /// chi lo apre (la shell) l'evento si ferma; al suo turno se ne dà uno
+  /// uguale dove si era premuto. Se dopo si è fatto altro il menu si sarebbe
+  /// già chiuso: resta la scelta. Rifiutata la formula non si apre.
+  _holdMenu(this: GridEngine, event: MouseEvent): void {
+    const { target, button, buttons, clientX, clientY } = event;
+    // Con Maiuscolo il menu è quello del sistema.
+    if (!this._waitsFormula() || event.shiftKey || !(target instanceof Element)) return;
+    const sheet = this._sheetBar.contains(target) ? target.closest<HTMLElement>(".xl-st[data-sheet-id]")?.dataset.sheetId : undefined;
+    const inside = this._viewport.contains(target);
+    // Il dito sulle celle mette le maniglie, non il menu.
+    if (!sheet && (!inside || this._touch || ("pointerType" in event && event.pointerType === "touch"))) return;
+    // Dal tasto Menu o da Maiusc+F10 vale la cella attiva, non il punto.
+    const pointed = button === 2 && (clientX !== 0 || clientY !== 0);
+    const again = pointed && !sheet ? this._pinned(event, this._under(event)) : null;
+    event.preventDefault();
+    event.stopPropagation();
+    this._afterFormula(this._closed(() => {
+      let on: Element = this._viewport;
+      let point = { clientX, clientY };
+      if (sheet) {
+        const tab = [...this._sheetBar.querySelectorAll<HTMLElement>(".xl-st[data-sheet-id]")].find((one) => one.dataset.sheetId === sheet);
+        if (!tab) return;
+        on = tab;
+      } else if (again) {
+        // La cella può essere uscita dalla vista mentre la formula entrava.
+        const cell = this._eventPosition(again());
+        if (cell) this._ensureVisible(cell);
+        const now = again();
+        point = { clientX: now.clientX, clientY: now.clientY };
+        if (now.target instanceof Element && now.target.isConnected) on = now.target;
+      }
+      if (this._leaping?.next.length) {
+        if (pointed) this.pointAt(point.clientX, point.clientY);
+      } else on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button, buttons, ...point }));
+    }));
+  },
+
+  /// Il tasto destro nel punto `x`, `y` della finestra, come in Excel: su un
+  /// oggetto lo seleziona; sulla linguetta di un foglio lo mostra; su una
+  /// cella, una riga o una colonna fuori dalla selezione la sceglie, dentro
+  /// la lascia com'è. Torna su cosa si è premuto, o `null` fuori dalla griglia
+  /// e dietro una formula in prova, dove il menu aspetta (`_holdMenu`).
+  pointAt(this: GridEngine, x: number, y: number): "cell" | "row" | "column" | "corner" | "sheet" | "object" | null {
+    if (this._destroyed || !this._workbook || this._waitsFormula()) return null;
+    const element = document.elementFromPoint(x, y);
+    if (!element || !this._root.contains(element)) return null;
+    const tab = this._sheetBar.contains(element) ? element.closest<HTMLElement>(".xl-st[data-sheet-id]") : null;
+    if (tab) {
+      const index = this._workbook.sheets.findIndex((sheet) => sheet.id === tab.dataset.sheetId);
+      if (index < 0) return null;
+      this._showSheetAt(index);
+      return "sheet";
+    }
+    const key = element.closest<HTMLElement>(".grid-object")?.dataset.object ?? null;
+    if (key && this._objectByKey(key)) {
+      this._dropLeap();
+      this._finishEditing(true, "input", false);
+      this._selectObject(key);
+      return "object";
+    }
+    if (!this._viewport.contains(element)) return null;
+    const hit = this._pressedCell(element, x, y) ?? this._hit(x, y, false);
+    if (!hit) return null;
+    this._dropLeap();
+    this._chooseForMenu(hit);
+    if (hit.row === null) return hit.column === null ? "corner" : "column";
+    return hit.column === null ? "row" : "cell";
+  },
+
+  /// La scelta del tasto destro su `hit`: resta com'è se ci sta dentro.
+  _chooseForMenu(this: GridEngine, hit: { readonly row: number | null; readonly column: number | null }): void {
+    if (this._selectedObject !== null) this._selectObject(null);
+    const sheet = this._sheet();
+    const lastRow = Math.max(0, sheet.rows.length - 1);
+    const lastColumn = Math.max(0, sheet.columns.length - 1);
+    const range = normalizedSelection(this._selection);
+    let next: GridSelection | null = null;
+    if (hit.row === null && hit.column === null) {
+      next = { anchor: { row: lastRow, column: lastColumn }, focus: { row: 0, column: 0 } };
+    } else {
+      const kind = hit.row === null ? "columns" : hit.column === null ? "rows" : "cells";
+      const position = { row: hit.row ?? 0, column: hit.column ?? 0 };
+      const whole = kind === "rows"
+        ? range.columnStart === 0 && range.columnEnd === lastColumn
+        : kind === "columns" ? range.rowStart === 0 && range.rowEnd === lastRow : true;
+      const inside = whole
+        && (kind === "columns" || (position.row >= range.rowStart && position.row <= range.rowEnd))
+        && (kind === "rows" || (position.column >= range.columnStart && position.column <= range.columnEnd));
+      if (!inside) {
+        const anchor = this._anchorOf(position);
+        next = kind === "cells" ? { anchor, focus: anchor } : this._dragSelection(kind, anchor, position);
+      }
+    }
+    if (!next) return;
+    this._finishEditing(true, "input", false);
+    this._others = [];
+    this._selection = next;
+    this._syncFormulaBar();
+    this._render();
+    this._selectionChanged();
   },
 };
 export type PointerMethods = typeof pointerMethods;

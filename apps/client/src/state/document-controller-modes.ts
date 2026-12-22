@@ -635,6 +635,20 @@ function sourceTabElsewhere(id: string, doc: string, view: SourceView): { pane: 
   return first;
 }
 
+/// L'ultima modalità chiesta a ogni superficie: la risposta di una di prima
+/// non vale più.
+const askedModes = new WeakMap<EditorSurface, object>();
+
+/// La superficie è rimasta in `mode` invece di prendere quella chiesta (un
+/// foglio con una formula rifiutata): il riquadro la ricorda e la segna.
+function keepMode(r: Pane, surface: EditorSurface, mode: SurfaceMode): void {
+  rememberMode(r, surface.family, mode.id);
+  markMode(r, mode.id);
+  view.drawToolbar(r);
+  view.drawConflict(r, activeDoc(r.id));
+  void publishContext();
+}
+
 export async function setMode(next: string): Promise<void> {
   const r = panes.get(layout.focus);
   const mode = r?.surface ? modeById(r.surface.modes, next) : undefined;
@@ -650,7 +664,18 @@ export async function setMode(next: string): Promise<void> {
   }
   rememberMode(r, r.surface.family, mode.id);
   markMode(r, mode.id);
-  r.surface.setMode(mode.id);
+  const { surface } = r;
+  const asked = {};
+  askedModes.set(surface, asked);
+  surface.setMode(mode.id, (id) => {
+    // Può dirlo tardi: con un altro documento nel riquadro, o un'altra scelta
+    // fatta intanto, non si tocca niente.
+    const kept = modeById(surface.modes, id);
+    const shown = r.shown?.k === "doc" ? r.shown.doc : null;
+    if (kept && panes.get(r.id) === r && r.surface === surface && askedModes.get(surface) === asked && shown === activeDoc(r.id)) {
+      keepMode(r, surface, kept);
+    }
+  });
   if (mode.presentation !== "rendered") r.surface.focus?.();
   view.drawToolbar(r);
   view.drawConflict(r, doc);
