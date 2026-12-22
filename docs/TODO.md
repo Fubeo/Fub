@@ -60,7 +60,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))
 
-- T13 · I token veri, la manopola e la guida della navigazione
 - T14 · Le impostazioni in una linguetta
 
 ## Segnalazioni aperte

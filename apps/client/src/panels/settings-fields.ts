@@ -47,6 +47,7 @@ import {
 import { KEYBINDING_REASONS } from "./settings-shortcuts";
 import type { LayoutItem } from "./settings-layout";
 import { renderMappedControl } from "./settings-controls";
+import { moveThumb, segmentGroup } from "./settings-segm";
 
 /// Una riga di impostazione.
 ///
@@ -708,30 +709,17 @@ function timezoneSuggestions(input: HTMLInputElement): HTMLDataListElement | nul
 function segmentedField(entry: SettingEntry, id: string, options: UiOption[]): HTMLElement {
   const current = shownChoice(entry);
   const customThemeActive = entry.spec.key === THEME_KEY && currentThemeId() !== SERIES_THEME_ID;
-  const group = document.createElement("div");
-  group.className = "segmented segmented--wide setting-segmented";
-  group.id = id;
-  group.setAttribute("role", "radiogroup");
-  group.setAttribute("aria-labelledby", `${id}-label`);
-  for (const op of options) {
-    const value = op.value;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "segmented-option";
-    btn.setAttribute("role", "radio");
-    btn.textContent = optionLabel(op);
-    const selected = !customThemeActive && value === current;
-    // `aria-checked` e basta: era accompagnato da una classe modificatrice, e
-    // la pelle finiva per elencare quattro selettori diversi per lo stesso
-    // acceso, perché nessuno sapeva quale dei quattro il markup usasse.
-    btn.setAttribute("aria-checked", String(selected));
-    // La scrittura è la stessa della `<select>`: `api.setSetting` con il
-    // valore dell'opzione, e `writeRow` che ridisegna con l'esito vicino alla
-    // riga. Il reset «azzera» continua a funzionare perché è fuori dal campo.
-    btn.dataset.choice = value;
-    group.append(btn);
-  }
+  // `aria-checked` dice da solo qual è l'opzione scelta, e il foglietto ci va.
+  const group = segmentGroup(
+    id,
+    options.map((op) => ({ value: op.value, label: optionLabel(op) })),
+    customThemeActive ? null : current,
+  );
+  // La scrittura è la stessa della `<select>`: `api.setSetting` con il valore
+  // dell'opzione, e `writeRow` che ridisegna con l'esito vicino alla riga. Il
+  // reset «azzera» continua a funzionare perché è fuori dal campo.
   installRadioGroup(group, (button) => {
+    moveThumb(group);
     const selectedValue = button.dataset.choice ?? "";
     void writeRow(entry.spec.key, button.textContent || selectedValue, () => writeChoice(entry.spec.key, selectedValue));
   });

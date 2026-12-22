@@ -130,7 +130,7 @@ export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): voi
   if (!existing) {
     disposeSettingsNav(tabsEl);
     const glide = document.createElement("i");
-    glide.className = "settings-tab-glide";
+    glide.className = "sel-glide sel-glide--small settings-tab-glide";
     glide.setAttribute("aria-hidden", "true");
     const groups: HTMLElement[] = [glide];
     for (const group of SETTINGS_GROUPS) {
@@ -176,7 +176,7 @@ export function renderSettingsNav(tabsEl: HTMLElement, nav: NavRenderState): voi
     }
     tabsEl.replaceChildren(...groups);
     const life = openLifetime();
-    const glider = createGlider(tabsEl, glide, { spring: SPRINGS.soft, lifetime: life });
+    const glider = createGlider(tabsEl, glide, { spring: SPRINGS.soft, lifetime: life, bar: true });
     navGliders.set(tabsEl, { glider, life });
   }
 

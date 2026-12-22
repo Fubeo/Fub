@@ -360,6 +360,11 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   senza chiedere conferma e offre «Annulla» nell'avviso, che rimette solo le
   voci rimaste di serie. Le Scorciatoie hanno il loro filtro sotto la
   testata, e lì Mod+F porta a lui. Non c'è più l'indice «In questa pagina».
+  La guida `.sel-glide.settings-tab-glide` (`createGlider`, molla `soft`)
+  scivola sulla pagina corrente, con la tacca che si allunga mentre corre
+  (`bar`); durante una ricerca si spegne, col moto ridotto salta, e a finestra
+  stretta, con le pagine in fila, non c'è. Una scelta breve è il pozzetto
+  `.segm` col suo foglietto (`panels/settings-segm.ts`).
 - **Avvisi dentro il foglio.** Sotto il banner del conflitto (`drawNotices` in
   `panels/document.ts`) il foglio tiene una riga per avviso: errore di
   salvataggio con «Riprova» (`shell.doc.save`) e «Dettagli» (frase per specie,
