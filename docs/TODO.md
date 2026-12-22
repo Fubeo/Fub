@@ -52,7 +52,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Margine ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-margine/PLAN.md))
 
-- Margine: le molle del prototipo (altezza, entrata e uscita dei riquadri, larghezza delle schede), il lampo sulla scheda d'arrivo, la dissolvenza delle figure, la figura giusta per una scheda nuova del Vault
 - Finestra stretta: il velo dietro una barra laterale aperta lascia scoperta una fascia in basso, alta quanto la vecchia banda di stato (`.drawer-scrim`, `--status-h`)
 - T15 · La mappa del margine
 - T16 · Le mappe della Scrivania e del legato
