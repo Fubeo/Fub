@@ -16,7 +16,8 @@ vi.mock("../../../ui/notify", () => ({ notify: host.notify }));
 import type { ReadPackage } from "../../../host/contract-documents";
 import { resolvedLanguage } from "../../../i18n/strings";
 import { officePopNow, officePopOff } from "../../../kit/office-bar/popover";
-import { createPartContext, type DxStateValue, type PartContextDeps } from "../context";
+import { createPartContext, type DxCommandExtra, type DxSought, type DxStateValue, type PartContextDeps } from "../context";
+import { DocCommandSkipped } from "../engine/client";
 import type { DocSelection, DocWorkerPort, DocWorkerReply } from "../engine/protocol";
 import { DocEngine } from "../engine/shared";
 import { asDocxExports, createDocWorkerCore } from "../engine/worker-core";
@@ -147,8 +148,12 @@ async function open(name: string) {
   const layers = { content: layer(), marks: layer(), stage: layer(), ime: layer("textarea") } as unknown as PartContextDeps["layers"];
   const deps: PartContextDeps = {
     doc: {
-      async cmd(command: string, params?: unknown) {
-        const { outcome, changed } = await engine.cmd(selection, command, params);
+      busy: () => false,
+      async cmd(command: string, params?: unknown, extra?: DxCommandExtra) {
+        if (extra?.onlyIf && !(await extra.onlyIf)) throw new DocCommandSkipped("prima");
+        const chosen = typeof extra?.selection === "function" ? await extra.selection() : extra?.selection;
+        if (chosen === null) throw new DocCommandSkipped("spostata");
+        const { outcome, changed } = await engine.cmd(chosen ?? selection, command, params);
         tell(changed);
         return outcome;
       },
@@ -166,8 +171,13 @@ async function open(name: string) {
     file: {} as PartContextDeps["file"],
     pane: {
       selection: () => selection,
-      setSelection: (next: DocSelection | null) => {
-        selection = next;
+      setSelection: (next: DocSelection | null | ((now: DocSelection | null) => DocSelection | null)) => {
+        selection = typeof next === "function" ? next(selection) : next;
+      },
+      seek: async (find: () => Promise<DxSought | null>) => {
+        const found = await find();
+        if (found) selection = found.selection;
+        return found !== null;
       },
       view: () => ({ u: 1, tops: [0, 850, 1700, 2550], widths: [595], heights: [842] }),
       scroller: document.createElement("div"),
@@ -323,6 +333,32 @@ describe("i pannelli laterali col motore vero", () => {
     expect([...before.keys()].filter((name) => !after.has(name))).toEqual([]);
     expect(after.get("word/media/barche.png")).toBe(before.get("word/media/barche.png"));
     again.dispose();
+  });
+
+  it("un commento nuovo lascia il cursore dopo il testo commentato: le lettere non ci finiscono in mezzo", async () => {
+    host.settings.mockResolvedValue([{ spec: { key: "profile.name" }, value: "Carla Rossi" }]);
+    const doc = await open("lettera.docx");
+    const { pane, doc: own, bus } = doc.handle.context;
+    const cmd = async (command: string, params?: unknown) => pane.setSelection((await own.cmd(command, params)).selection);
+    const page = async () => textOf((await doc.engine.client.display(doc.engine.docId!, 0)).list);
+    const first = (await doc.engine.client.caret(doc.engine.docId!, { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } })).selection;
+    pane.setSelection(first);
+    await cmd("caret.wordRight", { extend: true });
+    const { text: word } = (await own.cmd("edit.copy")).result as { text: string };
+    expect(word.length).toBeGreaterThan(3);
+    const before = await page();
+    expect(before.split(word)).toHaveLength(2);
+    bus.emit("comment:new");
+    await doc.settle();
+    officePopNow()!.querySelector("textarea")!.value = "nota";
+    officePopNow()!.querySelector<HTMLElement>('[data-x="ok"]')!.click();
+    await doc.settle();
+    await cmd("text.insert", { text: "XYZ" });
+    expect(await page()).toBe(before.replace(word, `${word}XYZ`));
+    // Fuori dal commento, che resta sul testo scelto.
+    const made = commentsOf(readComments((await doc.engine.cmd(null, "review.comments")).outcome.result)).find((item) => item.text === "nota")!;
+    expect(made.quote).toBe(word);
+    doc.dispose();
   });
 
   it("Proprietà legge i conti del file", async () => {

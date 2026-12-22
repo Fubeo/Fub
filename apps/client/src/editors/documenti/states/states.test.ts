@@ -218,6 +218,14 @@ describe("le fasce", () => {
   it("un documento protetto non offre copie; uno che si perderebbe dice che cosa, se si sa", () => {
     expect(rig({ readonly: "protected" }).bands.querySelectorAll("button")).toHaveLength(0);
     expect(rig({ readonly: "lossy" }).bands.querySelectorAll("button")).toHaveLength(0);
+    // Protetto e in più non riscrivibile: la protezione viene per prima, e le parti si possono leggere.
+    const only = rig({ readonly: "protected" }).bands.textContent!;
+    expect(only).toContain("lo ha protetto");
+    expect(only).not.toContain("senza perdere qualcosa");
+    const both = rig({ readonly: "protected", missing: ["format:1"] }).bands;
+    expect(both.textContent!.indexOf("lo ha protetto")).toBeLessThan(both.textContent!.indexOf("senza perdere qualcosa"));
+    expect(both.textContent).toContain("lo ha protetto");
+    expect(both.querySelectorAll("button")).toHaveLength(1);
     const r = rig({ readonly: "lossy", missing: ["format:1"] });
     r.button("Quali?")!.click();
     const pop = document.querySelector(".dx-kept-pop")!;

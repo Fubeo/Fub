@@ -534,6 +534,17 @@
   display: none;
 }
 
+/* Quattro riquadri in una finestra stretta: il nome cede coi puntini e non
+   passa mai sotto i comandi. La sigla del formato gli lascia il posto (il
+   percorso intero è nel suggerimento), la catena sta nel menu «…». */
+:where(.pane[data-sotto~="240px"]) .pane-head .ph-fmt {
+  display: none;
+}
+:where(.pane[data-sotto~="240px"]) .pane-head .ph-name,
+:where(.pane[data-sotto~="240px"]) .pane-head .ph-grab {
+  min-width: 0;
+}
+
 /* Sfumature di scorrimento e taglio del nome con le pillole aperte (`tabs.css` 36–40). */
 .ph-tabs[data-more-l] {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 22px);

@@ -676,8 +676,8 @@ class HandlesView {
           key: keyOf(block),
           label: gripLabel(view.state, blocks, index),
           // Mai oltre 6 px dal bordo dello scorrimento (il prototipo, `Math.max(6, …)`):
-          // accanto ai numeri di una tabella, in un foglio stretto, il «+» resta intero.
-          left: Math.max(visibleLeft(row, coords.left) - scroller.left + view.scrollDOM.scrollLeft, EDGE_KEEP + (this.root.offsetWidth || 48) + 0.4 * rem),
+          // accanto ai numeri di una tabella, in un foglio stretto, il «+» resta intero. Nascoste non hanno misura: vale una in colonna, due in fila.
+          left: Math.max(visibleLeft(row, coords.left) - scroller.left + view.scrollDOM.scrollLeft, EDGE_KEEP + (this.root.offsetWidth || (getComputedStyle(this.root).flexDirection.startsWith("column") ? 24 : 48)) + 0.4 * rem),
           top: glyph > 0
             ? coords.top - scroller.top + view.scrollDOM.scrollTop
             : lineBlock.top + view.documentTop - scroller.top + view.scrollDOM.scrollTop,

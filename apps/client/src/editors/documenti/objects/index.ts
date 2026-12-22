@@ -6,10 +6,12 @@ import { openLifetime } from "../../../ui/lifetime";
 import { promptText } from "../../../ui/dialogs";
 import { composingKey } from "../../../kit/ime";
 import { DX_ATTR } from "../attrs";
-import { DX_LASSO_TOOL, POINTER_PRIORITY, type Disposer, type DxCommandExtra, type DxPartContext } from "../context";
-import type { DocObject } from "../engine/protocol";
-import { pointAt, type PagePoint } from "../geometry";
-import { createChoice, floats, fromLast, OBJECT_LEN, posKey } from "./choice";
+import { DX_LASSO_TOOL, POINTER_PRIORITY, type Disposer, type DxCommandExtra, type DxDecide, type DxPartContext } from "../context";
+import type { DocObject, DocPos } from "../engine/protocol";
+import { pointAt, revealCaret, type PagePoint } from "../geometry";
+import { chosenObject, chosenObjects, OBJECT_LEN, posKey } from "../object-at";
+import { keyAction } from "../input/keys";
+import { createChoice, floats, fromLast } from "./choice";
 import { createDrawing, type DrawingDeps } from "./drawing";
 import { around, bounds, createFrame } from "./frame";
 import { boundsParams, HANDLES, moved, resized, type Box, type Handle } from "./handles";
@@ -18,7 +20,7 @@ import { mountObjectsMenu } from "./menu";
 import { createPick, grabbed } from "./pick";
 import { objectsText } from "./strings";
 import { track } from "./track";
-import { cellsLost } from "../engine/client";
+import { cellsLost, skipped } from "../engine/client";
 
 /** L'attrezzo del lazo (`state.tool`). */
 export const LASSO_TOOL = DX_LASSO_TOOL;
@@ -61,7 +63,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
   let nudged = 0;
   let last: { readonly key: string; readonly time: number } | null = null;
 
-  const choice = createChoice(ctx, frame, () => {
+  const choice = createChoice(ctx, frame, pick, () => {
     if (choice.objects().length === 0) {
       layer?.();
       layer = null;
@@ -93,19 +95,33 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     } catch (error) {
       console.warn("documenti: l'oggetto non è cambiato", error);
       frame.preview(null);
-      if (!cellsLost(error)) options.notify(objectsText("failed"), "guasto");
+      if (!cellsLost(error) && !skipped(error)) options.notify(objectsText("failed"), "guasto");
       return false;
     }
   };
+  /** Al turno del comando la scelta è ancora un oggetto: un tasto dato prima può averla portata sul testo. */
+  const ifChosen = (params: unknown): DxDecide => async () => ((await chosenObject(ctx)) ? params : null);
 
-  const remove = async (): Promise<void> => {
+  /**
+   * Toglie gli oggetti scelti, dal fondo, in un passo di annullamento: tutti in fila subito, perché niente
+   * passi in mezzo. Quali sono lo dice il motore al turno del primo; se intanto è scelto del testo, il primo
+   * fa ciò che farebbe il tasto (`key`) sulla selezione com'è, e senza un tasto niente.
+   */
+  const remove = (key?: "text.delete" | "text.backspace"): void => {
     if (!allowed()) return;
-    let join = false;
-    for (const { pos } of fromLast(choice.objects())) {
-      const selection = { anchor: pos, focus: { ...pos, off: pos.off + OBJECT_LEN } };
-      if (!(await run("text.delete", {}, { selection, join }))) return;
-      join = true;
-    }
+    let places: readonly DocPos[] = [];
+    let before: Promise<boolean> | undefined;
+    choice.objects().forEach((_, i) => {
+      const selection = async () => {
+        if (i === 0) {
+          places = fromLast((await chosenObjects(ctx)).map((object) => object.pos));
+          if (places.length === 0) return key ? undefined : null;
+        }
+        const pos = places[i];
+        return pos ? { anchor: pos, focus: { ...pos, off: pos.off + OBJECT_LEN } } : null;
+      };
+      before = run((i === 0 && key) || "text.delete", {}, { selection, ...(before ? { join: true, onlyIf: before } : {}) });
+    });
   };
   const openDrawing = (object: DocObject): void => {
     if (object.svg !== null && allowed()) void drawing.open(object);
@@ -134,15 +150,40 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
       if (!editable() || !objects.some(floats) || (event.shiftKey && choice.extending())) return false;
       const step = event.shiftKey ? 10 : 1;
       const now = performance.now();
-      void run("arrange.nudge", { dx: arrow[0] * step, dy: arrow[1] * step }, { join: nudged > 0 && now - nudged < NUDGE_JOIN_MS });
+      const by = { dx: arrow[0] * step, dy: arrow[1] * step };
+      const join = nudged > 0 && now - nudged < NUDGE_JOIN_MS;
       nudged = now;
+      if (!ctx.doc.busy()) {
+        void run("arrange.nudge", by, { join, decide: ifChosen(by) });
+        return true;
+      }
+      // Con dei comandi non finiti lo dice il turno: un oggetto si sposta, dal testo il tasto muove il cursore.
+      let taken = false;
+      void run("arrange.nudge", by, {
+        join,
+        async decide() {
+          const object = await chosenObject(ctx);
+          taken = object !== null && (floats(object) || ctx.pane.also().length > 0);
+          return taken ? by : null;
+        },
+      });
+      const move = keyAction(event, false, 0);
+      if (move?.kind !== "cmd") return true;
+      ctx.doc.cmd(move.command, undefined, { decide: () => (taken ? null : move.params) }).then(
+        ({ caret }) => caret && !ctx.signal.aborted && revealCaret(ctx, caret),
+        (error: unknown) => skipped(error) || console.warn("documenti: il cursore non si è mosso", error),
+      );
       return true;
     }
     if (event.key === "Delete" || event.key === "Backspace") {
-      void remove();
+      // Con dei comandi non finiti l'oggetto può non essere più scelto: il testo cancella ciò che lo è al suo turno.
+      if (objects.length === 1 && ctx.doc.busy()) return false;
+      remove(event.key === "Delete" ? "text.delete" : "text.backspace");
       return true;
     }
     if (event.key === "Enter") {
+      // Come sopra: chi scrive guarda al turno, e se è ancora un oggetto lo dice qui (`object:open`).
+      if (ctx.doc.busy()) return false;
       // Invio sopra un oggetto non lo sostituisce con un a capo.
       if (objects.length === 1 && objects[0]) edit(objects[0]);
       return true;
@@ -158,6 +199,10 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     if (/^insert(Text|ReplacementText|FromDictation)$/.test(event.inputType)) beforeTyping();
   }, { capture: true });
   life.listen(ime, "compositionstart", beforeTyping, { capture: true });
+  // Esc più svelto della scelta: l'oggetto preso dai tasti di prima si lascia al suo turno.
+  life.listen(ime, "keydown", (event) => {
+    if (event.key === "Escape" && !composingKey(event) && ctx.doc.busy() && choice.objects().length === 0 && ctx.keys.depth() === 0) choice.release();
+  }, { capture: true });
 
   const pagePoint = (event: { readonly clientX: number; readonly clientY: number }): PagePoint => {
     const rect = stage.getBoundingClientRect();
@@ -178,7 +223,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
       },
       end() {
         const params = boundsParams(object, box);
-        if (Object.keys(params).length > 0) void run("arrange.bounds", params);
+        if (Object.keys(params).length > 0) void run("arrange.bounds", params, { decide: ifChosen(params) });
         else frame.preview(null);
       },
       cancel: () => frame.preview(null),
@@ -202,8 +247,12 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
       end(far) {
         if (!far) return clicked();
         if (by.x === 0 && by.y === 0) frame.preview(null);
-        else if (objects.length > 1) void run("arrange.nudge", { dx: by.x, dy: by.y });
-        else void run("arrange.bounds", boundsParams(first, { ...first, x: first.x + by.x, y: first.y + by.y }));
+        else {
+          // Se l'oggetto non si è ritrovato la selezione è rimasta sul testo: non c'è niente da spostare.
+          const several = objects.length > 1;
+          const params = several ? { dx: by.x, dy: by.y } : boundsParams(first, { ...first, x: first.x + by.x, y: first.y + by.y });
+          void run(several ? "arrange.nudge" : "arrange.bounds", params, { decide: ifChosen(params) });
+        }
       },
       cancel: () => frame.preview(null),
     });
@@ -326,7 +375,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
         if (!ok) settle = false;
       });
     },
-    remove: () => void remove(),
+    remove,
     openDrawing,
     altText: (object) => void altText(object),
     lasso: () => ctx.state.set({ tool: LASSO_TOOL }),
@@ -355,7 +404,10 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     const object = choice.objects()[0];
     if (object && allowed()) void altText(object);
   }));
-  life.add(ctx.bus.on("object:remove", () => void remove()));
+  life.add(ctx.bus.on("object:remove", () => remove()));
+  life.add(ctx.bus.on("object:open", ({ object }) => {
+    if (choice.objects().length < 2 && editsInPlace(object)) edit(object);
+  }));
   life.add(ctx.bus.on("drawing:new", () => {
     if (allowed()) void drawing.create();
   }));

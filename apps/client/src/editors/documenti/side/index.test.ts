@@ -21,7 +21,8 @@ vi.mock("../../../ui/notify", () => ({ notify: host.notify }));
 
 import { DEFAULT_TABS } from "../../../ui/margin/model";
 import { officePopNow, officePopOff } from "../../../kit/office-bar/popover";
-import { createPartContext, type DxStateValue, type PartContextDeps } from "../context";
+import { createPartContext, type DxCommandExtra, type DxSought, type DxStateValue, type PartContextDeps } from "../context";
+import { DocCommandSkipped } from "../engine/client";
 import type { DocPos, DocSelection } from "../engine/protocol";
 import { forgetDocSigner } from "./author";
 import { DX_SIDE_PANELS, mount } from "./index";
@@ -57,6 +58,9 @@ interface Fake {
   cmds: { command: string; params: unknown; selection: DocSelection | null }[];
   listeners: Set<(opened: boolean) => void>;
   failQuery: boolean;
+  /** I comandi prima di quelli del pannello non sono finiti; `turn` quando lo sono. */
+  busy: boolean;
+  turn: Promise<void>;
 }
 
 function setup(state: Partial<DxStateValue> = {}) {
@@ -74,8 +78,19 @@ function setup(state: Partial<DxStateValue> = {}) {
     cmds: [],
     listeners: new Set(),
     failQuery: false,
+    busy: false,
+    turn: Promise.resolve(),
   };
   let selection: DocSelection | null = null;
+  // La fila della superficie: un comando alla volta, e le scelte al loro posto.
+  let line: Promise<unknown> = Promise.resolve();
+  let waiting = 0;
+  const inLine = <T>(run: () => Promise<T>): Promise<T> => {
+    waiting += 1;
+    const next = line.then(run);
+    line = next.catch(() => {}).then(() => void (waiting -= 1));
+    return next;
+  };
   const timers: (() => void)[] = [];
   const el = (cls: string): HTMLElement => {
     const made = document.createElement("div");
@@ -93,10 +108,17 @@ function setup(state: Partial<DxStateValue> = {}) {
   const shell = { requestMode: vi.fn(), requestLook: vi.fn(), showPanel: vi.fn() };
   const deps: PartContextDeps = {
     doc: {
-      cmd: vi.fn(async (command: string, params?: unknown) => {
+      busy: () => fake.busy,
+      cmd: vi.fn((command: string, params?: unknown, extra?: DxCommandExtra) => inLine(async () => {
+        await fake.turn;
+        if (extra?.onlyIf && !(await extra.onlyIf)) throw new DocCommandSkipped("prima");
+        const chosen = typeof extra?.selection === "function" ? await extra.selection() : extra?.selection;
+        if (chosen === null) throw new DocCommandSkipped("spostata");
+        if (chosen) selection = chosen;
         fake.cmds.push({ command, params, selection });
         return { changed: true, selection, result: command === "review.newComment" ? { id: 9 } : null } as never;
-      }),
+      })),
+      state: vi.fn(async () => void (await Promise.all([fake.turn, line]))),
       caret: vi.fn(async (of?: DocSelection) => ({ caret: null, rects: of ? [{ page: 0, x: 1, y: 2, w: 3, h: 4 }] : [], selection: of ?? selection })),
       query: vi.fn(async (command: string, params?: unknown) => {
         fake.queries.push(command);
@@ -117,9 +139,19 @@ function setup(state: Partial<DxStateValue> = {}) {
     file: {} as PartContextDeps["file"],
     pane: {
       selection: () => selection,
-      setSelection: (next: DocSelection | null) => {
-        selection = next;
-        moved();
+      setSelection: (next: DocSelection | null | ((now: DocSelection | null) => DocSelection | null)) => {
+        const set = () => {
+          selection = typeof next === "function" ? next(selection) : next;
+          moved();
+        };
+        if (waiting === 0) set();
+        else void inLine(async () => set());
+      },
+      seek: async (find: () => Promise<DxSought | null>) => {
+        await fake.turn;
+        const found = await find();
+        if (found) selection = found.selection;
+        return found !== null;
       },
       view: () => view,
       scroller,
@@ -258,6 +290,53 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
     expect(layers.content.querySelector(".dx-veil")).toBeNull();
   });
 
+  it("con delle lettere in fila la revisione si ritrova al turno; se non è certa non si accetta niente", async () => {
+    const { fake, open, settle, layers, context } = setup();
+    const { el } = open(DX_SIDE_PANELS.revisions);
+    await settle();
+    const accept = () => el.querySelector<HTMLButtonElement>("[data-dx-acc]")!.click();
+    const queued = (then: () => void): (() => void) => {
+      let run = (): void => {};
+      fake.busy = true;
+      fake.turn = new Promise((resolve) => {
+        run = () => {
+          then();
+          fake.busy = false;
+          resolve();
+        };
+      });
+      return run;
+    };
+    // Tre lettere scritte prima della parola cambiata.
+    const moved = [
+      { kind: "delete", start: at(7), end: at(12), text: "rosso", author: "Anna", date: null },
+      { kind: "insert", start: at(12), end: at(15), text: "blu", author: "Anna", date: null },
+    ];
+    let go = queued(() => (fake.changes = moved));
+    accept();
+    expect(layers.content.querySelector(".dx-veil")).toBeNull();
+    go();
+    await settle();
+    await settle();
+    expect(fake.cmds.slice(-1)[0]).toMatchObject({ command: "review.accept", selection: { anchor: at(7), focus: at(15) } });
+
+    // Anche andarci con un clic.
+    go = queued(() => {});
+    el.querySelector<HTMLElement>("[data-dx-rev]")!.click();
+    go();
+    await settle();
+    expect(context.pane.selection()).toEqual({ anchor: at(7), focus: at(15) });
+
+    const before = fake.cmds.length;
+    go = queued(() => (fake.changes = [...moved, { ...moved[0], start: at(20), end: at(25) }, { ...moved[1], start: at(25), end: at(28) }]));
+    accept();
+    go();
+    await settle();
+    await settle();
+    expect(fake.cmds).toHaveLength(before);
+    expect(host.notify).toHaveBeenCalledWith(docSideText("moved"));
+  });
+
   it("in sola lettura le schede non hanno azioni", async () => {
     const { open, settle, context } = setup({ readonly: true });
     const { el } = open(DX_SIDE_PANELS.revisions);
@@ -380,8 +459,9 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
       { command: "file.setAuthor", params: { name: "Carla Rossi" } },
       { command: "review.newComment", params: { text: "Da rivedere" }, selection: { anchor: at(9), focus: at(4) } },
     ]);
-    // Il cursore resta dopo il testo, e il fuoco torna al documento.
-    expect(context.pane.selection()).toEqual({ anchor: at(9), focus: at(9) });
+    // Il cursore va dopo il testo e i due segni del commento, e il fuoco torna al documento.
+    await tick();
+    expect(context.pane.selection()).toEqual({ anchor: at(15), focus: at(15) });
     expect(document.activeElement).toBe(layers.ime);
     await tick();
     expect(layers.marks.querySelector('[data-cm-open="9"]')).not.toBeNull();

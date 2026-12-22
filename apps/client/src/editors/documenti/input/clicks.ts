@@ -4,8 +4,9 @@
 // scorre. Ctrl e un clic seguono il link sotto il puntatore (`dxLinkGo`). Il dito resta fuori: il telefono
 // avrà la sua forma (desktop soltanto, per ora).
 import { DX_ATTR, type DxCursor } from "../attrs";
-import { POINTER_PRIORITY, type Disposer, type DxCommandExtra, type DxPartContext } from "../context";
+import { POINTER_PRIORITY, type Disposer, type DxPartContext, type DxTurn } from "../context";
 import { notify } from "../../../ui/notify";
+import { skipped } from "../engine/client";
 import type { DocPos } from "../engine/protocol";
 import { countClick, headerZoneAt, pointAt, type Click, type PagePoint } from "../geometry";
 import { linkTarget } from "../links";
@@ -31,20 +32,20 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
     const r = stage.getBoundingClientRect();
     return pointAt(view, (e.clientX - r.left) / view.u, (e.clientY - r.top) / view.u);
   };
-  /** Il posto sotto il puntatore, in ciò che si scrive: il testo, o l'intestazione e il piè di pagina di quella pagina. */
-  const hit = async (e: { clientX: number; clientY: number }): Promise<{ readonly pos: DocPos; readonly page?: number } | null> => {
+  /** Il punto sotto il puntatore, in ciò che si scrive: il testo, o (`page`) l'intestazione e il piè di pagina di quella pagina. */
+  const aim = (e: { clientX: number; clientY: number }) => {
     const p = point(e);
     const header = ctx.state.get().hf;
-    const pos = await ctx.doc.hit(p.page, p.x, p.y, header);
-    return pos && (header ? { pos, page: p.page } : { pos });
+    return { p, extra: header ? { page: p.page } : {}, hit: (): Promise<DocPos | null> => ctx.doc.hit(p.page, p.x, p.y, header) };
   };
-  const at = (page: number | undefined): DxCommandExtra | undefined => (page === undefined ? undefined : { page });
   const focus = (): void => ctx.layers.ime.focus({ preventScroll: true });
-  const warn = (error: unknown): void => console.warn("documenti: la scelta col puntatore non è riuscita", error);
+  const warn = (error: unknown): void => {
+    if (!skipped(error)) console.warn("documenti: la scelta col puntatore non è riuscita", error);
+  };
 
   /** L'indirizzo del link disegnato sotto `p`, dov'è il testo `pos`: il posto più vicino può essere un link anche a lato della riga. */
-  const linkAt = async (p: PagePoint, pos: DocPos): Promise<string | null> => {
-    const { link } = await ctx.doc.state([], { anchor: pos, focus: pos });
+  const linkAt = async (p: PagePoint, pos: DocPos, state: DxTurn["state"]): Promise<string | null> => {
+    const { link } = await state([], { anchor: pos, focus: pos });
     if (!link) return null;
     const { rects } = await ctx.doc.caret({ anchor: link.start, focus: link.end });
     // Un'intestazione è la stessa su più pagine: la pagina non conta.
@@ -62,62 +63,58 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
 
   /**
    * Il trascinamento: parte subito, perché il puntatore va catturato dentro
-   * il gesto; i passi aspettano che il clic abbia messo il cursore (`first`),
-   * e con un'unità partono dalla parola o dal paragrafo che ha preso.
+   * il gesto; i passi vanno in fila dopo il clic che ha messo il cursore
+   * (`first`), e con un'unità partono dalla parola o dal paragrafo che ha preso.
    */
   const drag = (e: PointerEvent, clicks: number, unit: "word" | "paragraph" | null, first: Promise<{ readonly start: DocPos; readonly end: DocPos } | null>): void => {
     const mine = press;
     let last = e;
+    /** Un movimento non ancora mandato al motore. */
     let moved = false;
     let raf = 0;
     let auto = 0;
-    let busy = false;
-    let again = false;
+    /** Il clic, e i passi mandati e non ancora tornati. */
+    let waiting = 1;
     let released = false;
-    let from: { readonly start: DocPos; readonly end: DocPos } | null | undefined;
+    /** Il clic ha messo il cursore: non ha seguito un link, e sotto c'era del testo. */
+    let placed = false;
     /** Rilasciato, e col motore in pari: la scelta è quella (`text:picked`). */
     const settle = (): void => {
-      if (!released || !from || busy || mine !== press) return;
+      if (!released || !placed || waiting > 0 || mine !== press) return;
       released = false;
       ctx.bus.emit("text:picked", { clicks });
     };
     const step = (): void => {
       raf = 0;
-      // Un passo alla volta: un passo che arriva mentre l'altro è in volo si rifà alla fine, con l'ultimo punto.
-      if (from === undefined || from === null || mine !== press) return;
-      if (busy) {
-        again = true;
-        return;
-      }
-      busy = true;
-      const range = from;
-      void hit(last)
-        .then((found) => {
-          // Una scelta non passa dall'intestazione al piè di pagina, né al testo.
-          if (!found || !sameStory(found.pos.story, range.start.story)) return;
-          const { pos, page } = found;
-          return unit ? ctx.doc.cmd("select.dragUnit", { unit, start: range.start, end: range.end, pos }, at(page)) : ctx.doc.cmd("caret.set", { pos, extend: true }, at(page));
+      // Un passo alla volta: uno che arriva mentre l'altro è in volo si rifà alla fine, con l'ultimo punto. Al
+      // rilascio invece prende subito il suo posto: un tasto premuto dopo trova la scelta intera.
+      if (!moved || mine !== press || (waiting > 0 && !released)) return;
+      moved = false;
+      waiting += 1;
+      const { extra, hit } = aim(last);
+      ctx.doc
+        .cmd(unit ? "select.dragUnit" : "caret.set", undefined, {
+          ...extra,
+          async decide() {
+            const range = await first;
+            const pos = range && (await hit());
+            // Una scelta non passa dall'intestazione al piè di pagina, né al testo.
+            if (!pos || !sameStory(pos.story, range.start.story)) return null;
+            return unit ? { unit, start: range.start, end: range.end, pos } : { pos, extend: true };
+          },
         })
         .catch(warn)
-        .finally(() => {
-          busy = false;
-          if (again) {
-            again = false;
-            step();
-          } else settle();
-        });
+        .finally(arrived);
     };
-    void first.then(
-      (range) => {
-        if (mine !== press) return;
-        from = range;
-        if (moved) step();
-        settle();
-      },
-      () => {
-        from = null;
-      },
-    );
+    const arrived = (): void => {
+      waiting -= 1;
+      step();
+      settle();
+    };
+    void first.then((range) => {
+      placed = range !== null;
+      arrived();
+    });
     const tick = (): void => {
       const r = scroller.getBoundingClientRect();
       const y = last.clientY;
@@ -136,10 +133,9 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
     };
     const up = (): void => {
       // L'ultimo tratto aspettava il fotogramma: rilasciando in fretta si perdeva.
-      const pending = raf !== 0;
       stopDrag?.();
       released = true;
-      if (pending) step();
+      step();
       settle();
     };
     const cancel = (): void => stopDrag?.();
@@ -168,8 +164,15 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
     if (e.button === 2) {
       // Il menu del clic destro agisce dove si è cliccato, se non è dentro ciò che è scelto.
       focus();
-      void hit(e)
-        .then((found) => (found && !contains(ctx.pane.selection(), found.pos) ? ctx.doc.cmd("caret.set", { pos: found.pos }, at(found.page)) : undefined))
+      const { extra, hit } = aim(e);
+      ctx.doc
+        .cmd("caret.set", undefined, {
+          ...extra,
+          async decide() {
+            const pos = await hit();
+            return pos && !contains(ctx.pane.selection(), pos) ? { pos } : null;
+          },
+        })
         .catch(warn);
       return false;
     }
@@ -177,24 +180,33 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
     focus();
     stopDrag?.();
     const unit = e.shiftKey ? null : clicks === 2 ? "word" : clicks >= 3 ? "paragraph" : null;
-    const spot = point(e);
-    const first = hit(e).then(async (found) => {
-      if (!found) return null;
-      const url = links && follows(e) ? await linkAt(spot, found.pos) : null;
-      if (url !== null) {
+    // In fila subito, e il punto si cerca al turno: un tasto premuto dopo il clic trova la scelta fatta.
+    const { p, extra, hit } = aim(e);
+    let last = ctx.doc.cmd("caret.set", undefined, {
+      ...extra,
+      async decide(turn) {
+        const pos = await hit();
+        if (!pos) return null;
+        const url = links && follows(e) ? await linkAt(p, pos, turn.state) : null;
+        if (url === null) return { pos, extend: e.shiftKey };
         go(url, links!).catch((error: unknown) => {
           console.warn("documenti: il link non si apre", error);
           notify(inputText("linkFailed"), "guasto");
         });
         return null;
-      }
-      const extra = at(found.page);
-      await ctx.doc.cmd("caret.set", { pos: found.pos, extend: e.shiftKey }, extra);
-      if (unit) await ctx.doc.cmd(unit === "word" ? "select.word" : "select.paragraph", undefined, extra);
-      const sel = ctx.pane.selection();
-      return sel ? { start: sel.anchor, end: sel.focus } : null;
+      },
     });
-    first.catch(warn);
+    if (unit) {
+      const onlyIf = last.then(() => true, (error: unknown) => (warn(error), false));
+      last = ctx.doc.cmd(unit === "word" ? "select.word" : "select.paragraph", undefined, { ...extra, onlyIf });
+    }
+    const first = last.then(
+      () => {
+        const sel = ctx.pane.selection();
+        return sel ? { start: sel.anchor, end: sel.focus } : null;
+      },
+      (error: unknown) => (warn(error), null),
+    );
     drag(e, clicks, unit, first);
     return true;
   };
@@ -207,9 +219,9 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
   const overLink = (e: PointerEvent, base: DxCursor): void => {
     if (asking) return;
     asking = true;
-    const spot = point(e);
-    hit(e)
-      .then((found) => (found ? linkAt(spot, found.pos) : null))
+    const { p, hit } = aim(e);
+    hit()
+      .then((pos) => (pos ? linkAt(p, pos, (ids, of) => ctx.doc.state(ids, of)) : null))
       .catch(() => null)
       .then((url) => {
         asking = false;

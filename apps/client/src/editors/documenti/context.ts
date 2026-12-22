@@ -27,7 +27,7 @@ import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceClipboardOp, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocCommandState, DocDrawing, DocFound, DocObjectKind, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection, DocWrap } from "./engine/protocol";
+import type { DocCommandState, DocDrawing, DocFound, DocObject, DocObjectKind, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection, DocWrap } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -35,24 +35,51 @@ export type Disposer = () => void;
 /** I modi del documento, come li scrive il DOM della cornice (`.dx[data-mode]`). */
 export type DxMode = "pagina" | "scrittura" | "lettura";
 
+/** Il documento al turno di un comando: qui i metodi di `doc` che aspettano la fila (`state`, `caret()`) non finirebbero mai. */
+export interface DxTurn {
+  /** Lo stato dei comandi `ids` alla selezione del riquadro (o a `of`), senza aspettare la fila. */
+  state(ids: readonly string[], of?: DocSelection): Promise<DocCommandState>;
+}
+
+/**
+ * Che cosa fare quando il comando arriva al suo turno, con la selezione che hanno lasciato quelli prima:
+ * i parametri, `undefined` se non ne vuole, o `null` se non deve partire.
+ */
+export type DxDecide = (turn: DxTurn) => unknown;
+
+type DxSelected = DocSelection | null | undefined;
+
 /** Ciò che un comando può portare oltre ai parametri. */
 export interface DxCommandExtra {
-  /** Una selezione diversa da quella del riquadro; gli altri oggetti scelti allora non vanno col comando. */
-  readonly selection?: DocSelection;
+  /**
+   * Una selezione diversa da quella del riquadro; gli altri oggetti scelti allora non vanno col comando.
+   * Una funzione la cerca al turno: `undefined` lascia quella del riquadro, `null` salta il comando.
+   */
+  readonly selection?: DocSelection | (() => DxSelected | Promise<DxSelected>);
   /** Nello stesso passo di annullamento del comando prima. */
   readonly join?: boolean;
   /** La pagina dell'intestazione o del piè di pagina su cui si agisce; senza, l'ultima (`hf`). */
-  readonly page?: number;
+  readonly page?: number | (() => Promise<number>);
   /** Dopo il comando la selezione del riquadro resta quella di prima: il vassoio cambia l'intestazione senza portarci il cursore. */
   readonly stay?: boolean;
   /** Tiene il suo posto nella fila, ma parte solo se questa promessa, di un comando prima di lui, dà vero. */
   readonly onlyIf?: Promise<boolean>;
+  /**
+   * I parametri scelti al turno, al posto di quelli dati: per un comando che dipende da dov'è la selezione,
+   * o da un punto della carta. Con `null` il comando rifiuta come saltato (`skipped`), e non c'è niente da dire.
+   */
+  readonly decide?: DxDecide;
 }
 
 /** La sessione del motore vista da un riquadro. */
 export interface DocumentHandle {
   /** Un comando del motore, con la selezione di questo riquadro e gli altri oggetti scelti (`pane.also()`). */
   cmd(command: string, params?: unknown, extra?: DxCommandExtra): Promise<DocCommandOutcome>;
+  /**
+   * Ci sono comandi o scelte non ancora finiti: ciò che si legge adesso (`pane.selection()`, lo stato del
+   * vassoio) può essere vecchio. Chi decide da lì decide al turno (`DxCommandExtra.decide`).
+   */
+  busy(): boolean;
   /** Gli oggetti di una pagina, sotto un punto o a certe posizioni. */
   objects(ask: DocObjectsAsk): Promise<DocObjects>;
   /**
@@ -126,12 +153,32 @@ export interface DxFile {
   subscribe(listener: () => void): Disposer;
 }
 
+/** Una scelta ritrovata al suo turno, con gli altri oggetti scelti insieme. */
+export interface DxSought {
+  readonly selection: DocSelection;
+  readonly also?: readonly DocPos[];
+}
+
 /** Ciò che è di questo riquadro soltanto. */
 export interface PaneState {
   selection(): DocSelection | null;
   /** Gli altri oggetti scelti insieme a quello della selezione, che è il principale. */
   also(): readonly DocPos[];
-  setSelection(selection: DocSelection | null, also?: readonly DocPos[]): void;
+  /**
+   * Sceglie un altro tratto: subito, o al suo posto nella fila se ci sono comandi non finiti. Una funzione
+   * riceve la selezione di quel momento; se la torna uguale non cambia niente. Parte da ciò che è scelto,
+   * quindi cade con la scelta non ritrovata prima di lei (`seek`).
+   */
+  setSelection(selection: DocSelection | null | ((now: DocSelection | null) => DocSelection | null), also?: readonly DocPos[]): void;
+  /**
+   * Sceglie una cosa letta prima (un oggetto cliccato, un risultato, una revisione) che i comandi in fila
+   * possono aver spostato: `find` la ritrova al turno, col documento di allora. Con `null` (non c'è più, o
+   * non è certo quale sia) la scelta resta com'è, lo si dice, e i comandi già in fila che cambiano il
+   * documento non partono, fino alla prossima scelta: chi li ha dati la credeva fatta. Con `undefined` la
+   * scelta resta com'è, e basta. `relative`: `find` parte da ciò che è scelto, e cade anche lui se la scelta
+   * prima non si è ritrovata. Dà se la scelta si è fatta.
+   */
+  seek(find: () => Promise<DxSought | null | undefined>, options?: { readonly relative?: boolean }): Promise<boolean>;
   /**
    * Il cursore e i rettangoli dell'ultima risposta del motore per questo
    * riquadro (un comando, `doc.caret()`); `null` dopo `setSelection`, finché
@@ -255,6 +302,8 @@ export interface DxBusEvents {
   readonly "zoom:open": { readonly anchor: HTMLElement };
   /** Il testo alternativo dell'oggetto scelto, nel modulo della parte `objects`. */
   readonly "object:alt": undefined;
+  /** Invio su un oggetto, visto al turno di chi scrive: si modifica, se si può. */
+  readonly "object:open": { readonly object: DocObject };
   /** Toglie gli oggetti scelti (la parte `objects`, come Canc). */
   readonly "object:remove": undefined;
   /** Un gesto degli appunti scelto nel menu del tasto destro (`bar/context-menu.ts`): lo fa `input/clipboard.ts`. */
@@ -281,6 +330,7 @@ export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
   "find:open",
   "zoom:open",
   "object:alt",
+  "object:open",
   "object:remove",
   "clipboard:run",
   "text:picked",

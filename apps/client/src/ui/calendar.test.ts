@@ -220,6 +220,27 @@ describe("ui/calendar (fub:calendar)", () => {
     unmount();
   });
 
+  it("la casella di un compito fatto è piena, quella di uno aperto è vuota", () => {
+    const base = samplePayload();
+    const unmount = renderCalendar(
+      host,
+      samplePayload({ tasks: [...base.tasks.filter((x) => x.day !== base.today), ...[false, true].map((done, at) => ({
+        day: base.today,
+        text: done ? "Fatto" : "Aperto",
+        doc: "Progetto.md",
+        title: "Progetto",
+        done,
+        toggle: act("calendar.toggle", { doc: "Progetto.md", at }),
+      }))] }),
+      vi.fn(),
+    );
+    const box = (name: string) => host.querySelector<HTMLElement>(`.row-box[aria-label="${name}"]`)!;
+    expect(box("Aperto").hasAttribute("data-on")).toBe(false);
+    expect(box("Fatto").hasAttribute("data-on")).toBe(true);
+    expect(box("Fatto").closest(".tree-row")!.hasAttribute("data-done")).toBe(true);
+    unmount();
+  });
+
   it("supports keyboard navigation and month switching, plus unserved/unread notices", () => {
     const onAction = vi.fn();
     const unmount = renderCalendar(

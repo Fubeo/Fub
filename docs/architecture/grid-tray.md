@@ -142,7 +142,10 @@ rinomina sul posto e le somme della selezione.
 Il foglio si stringe con il riquadro che lo contiene, non con la finestra: le
 soglie sono del kit (`OF_TIGHT` e `OF_SLIM` in `kit/office-bar/bar.ts`) e si
 misurano sul vassoio. Le voci che non ci stanno vanno in «⋯» («Altri
-comandi»), dalla priorità più bassa.
+comandi»), dalla priorità più bassa. Se fra loro c'è una modalità rimasta in
+mano (`inHand` nella voce: qui «Copia formato»), il pulsante prende l'accento
+e un trattino, e il suo nome dice quale («Altro, acceso: Copia formato»); gli
+stati della cella, come il grassetto, si leggono solo nel menu.
 
 | Largo meno di | Che cosa cambia | Dove si ritrova |
 |---|---|---|
