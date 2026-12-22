@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BROKEN, webkitFaces } from "../../../ui/font-face-test-support";
 import { createDocFontRegistry, faceWeight, type FontFaceLike, type FontFaceSetLike } from "./faces";
 
 function setup(opts: { readonly failLoads?: number; readonly digest?: false } = {}) {
@@ -23,7 +24,27 @@ function setup(opts: { readonly failLoads?: number; readonly digest?: false } = 
   return { reg, createFace, added };
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("le facce del motore nella finestra (T19)", () => {
+  it("aprire e chiudere tante volte non lascia nessuna faccia, nemmeno quelle che il browser rifiuta (#920)", async () => {
+    const { kept, made } = webkitFaces();
+    const added = new Set<FontFaceLike>();
+    const fontSet: FontFaceSetLike = { add: (f) => added.add(f), delete: (f) => added.delete(f) };
+    for (let i = 0; i < 10; i++) {
+      const reg = createDocFontRegistry({ fontSet });
+      const name = await reg.register(1, new Uint8Array([1, 2, 3]), { weight: 400, italic: false });
+      expect(reg.resolve(1)).toBe(name);
+      expect(added.size).toBe(1);
+      await expect(reg.register(2, new Uint8Array([BROKEN]), { weight: 400, italic: false })).rejects.toThrow();
+      expect(reg.resolve(2)).toBeNull();
+      reg.dispose();
+    }
+    expect(made()).toBe(20);
+    expect(added.size).toBe(0);
+    expect(kept.size).toBe(0);
+  });
+
   it("gli stessi byte con lo stesso peso e stile: un FontFace e un nome, sotto ogni numero", async () => {
     const { reg, createFace, added } = setup();
     const bytes = new Uint8Array([1, 2, 3]);

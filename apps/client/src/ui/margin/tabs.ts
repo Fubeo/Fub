@@ -3,7 +3,9 @@
 // raccoglitore `⋯N` quando lo spazio non basta, modifica sul posto di nome e
 // figura, menu contestuale, riordino e cancellazione con Annulla.
 import { t, type Key } from "../../i18n/strings";
+import { animate } from "../../moto/animate";
 import { createGlider, type Glider } from "../../moto/glider";
+import { DURATION } from "../../moto/spring";
 import { iconEl } from "../icons";
 import { openLifetime, type Lifetime } from "../lifetime";
 import { marginIconName, mountMarginIcons } from "./icons";
@@ -11,7 +13,7 @@ import { showContextMenu, type MenuItem } from "../menu";
 import { notify } from "../notify";
 import { setTooltip } from "../tooltip";
 import {
-  defaultLayout,
+  groupTab,
   movedTab,
   picked,
   renamedTab,
@@ -24,13 +26,24 @@ import {
   type MarginLayout,
   type MarginTab,
 } from "./model";
+import { canMove, EASE, openRuns } from "./motion";
+import { resetLayout, withoutReset, withTabBack } from "./undo";
+import type { MarginEdit } from "./vault-layout";
+
+/// La larghezza minima della scheda scelta col nome accorciato: lo stesso valore della pelle.
+const TAB_NAME_MIN = 68;
 
 export interface MarginTabsOptions {
   readonly container: HTMLElement;
   readonly lifetime: Lifetime;
   readonly getLayout: () => MarginLayout;
-  readonly setLayout: (next: MarginLayout) => void;
+  /// Cambia la disposizione. La modifica può rifarsi su un'altra: cerca per id ciò che tocca.
+  readonly change: (edit: MarginEdit) => void;
   readonly getFileGroup: () => MarginGroup | null;
+  /// C'è un file a fuoco, anche di un tipo senza schede?
+  readonly hasFile?: () => boolean;
+  /// L'id della scheda che nasce adesso, quando il conto della disposizione non basta.
+  readonly newTabId?: () => string | undefined;
   readonly onOpenAddMenu?: (anchor: HTMLElement, keyboard: boolean) => void;
 }
 
@@ -48,7 +61,7 @@ export function marginTabLabel(tab: MarginTab): string {
 }
 
 export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
-  const { container, lifetime, getLayout, setLayout, getFileGroup, onOpenAddMenu } = options;
+  const { container, lifetime, getLayout, change, getFileGroup, hasFile, newTabId, onOpenAddMenu } = options;
   mountMarginIcons(lifetime);
 
   let thumbEl = container.querySelector<HTMLElement>(":scope > .thumb");
@@ -73,47 +86,117 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     glider.to(selected, { instant });
   };
 
-  const fitTabs = (): void => {
-    const groups = container.querySelectorAll<HTMLElement>(".mgroup");
+  /* ——— quando le schede non ci stanno (`fitTabs` del simulatore) ———
+     Prima si accorcia il nome della scheda scelta (fino a TAB_NAME_MIN); poi le
+     ultime della fila vanno nel «⋯N» in fondo al loro gruppo, cominciando dal
+     gruppo che ne mostra di più (a parità, dal Vault). La scheda ricordata di
+     ogni gruppo resta sempre in fila. Se nemmeno così c'è posto, la scheda
+     scelta mostra solo la figura. */
+  const runs = openRuns(lifetime);
+  const fitTabs = (instant = true): void => {
+    // Una larghezza a metà corsa non è una misura.
+    runs.settle();
+    const layout = getLayout();
+    const fileGroup = getFileGroup();
+    const groups = [...container.querySelectorAll<HTMLElement>(".mgroup")].flatMap((el) => {
+      const g: MarginGroup | null = el.dataset.g === "vault" ? "vault" : fileGroup;
+      const more = el.querySelector<HTMLButtonElement>(".mmore");
+      if (!g || !more) return [];
+      const pinned = groupTab(layout, g)?.id;
+      return [{ g, more, pinned, tabs: [...el.querySelectorAll<HTMLElement>(":scope > .mtab[data-mtab]")] }];
+    });
     if (groups.length === 0) return;
     container.classList.remove("tight");
-    for (const btn of container.querySelectorAll<HTMLElement>(".mtab.over")) {
-      btn.classList.remove("over");
+    const ed = container.querySelector<HTMLElement>(".mtab.editing .mtab-in");
+    if (ed) ed.style.maxWidth = "";
+    for (const G of groups) {
+      for (const tab of G.tabs) tab.classList.remove("over");
+      G.more.hidden = true;
     }
-    for (const more of container.querySelectorAll<HTMLElement>(".mmore")) {
-      more.hidden = true;
-    }
+    if (container.clientWidth <= 0) return;
 
-    const avail = container.clientWidth;
-    if (avail <= 0) return;
-
+    // Le misure a riposo: niente si stringe, il nome della scelta è intero.
     container.classList.add("fit");
-    const overflowed = (): boolean => container.scrollWidth > avail + 1;
-
-    for (const gKey of ["ctx", "vault"] as const) {
-      const grp = container.querySelector<HTMLElement>(`.mgroup[data-g="${gKey}"]`);
-      if (!grp) continue;
-      const moreBtn = grp.querySelector<HTMLButtonElement>(".mmore");
-      const btns = [...grp.querySelectorAll<HTMLButtonElement>(".mtab:not(.mmore)")];
-      const hidden: HTMLButtonElement[] = [];
-      for (let i = btns.length - 1; i >= 0 && overflowed(); i--) {
-        const candidate = btns[i]!;
-        if (candidate.getAttribute("aria-selected") === "true") continue;
-        candidate.classList.add("over");
-        hidden.push(candidate);
-        if (moreBtn) {
-          moreBtn.hidden = false;
-          const b = moreBtn.querySelector("b");
-          if (b) b.textContent = String(hidden.length);
+    const row = [...container.querySelectorAll<HTMLElement>(".mgroup")].pop()!;
+    const width = new Map(groups.flatMap((G) => G.tabs.map((tab) => [tab, tab.offsetWidth] as const)));
+    const edW = ed?.offsetWidth ?? 0;
+    const selected = container.querySelector<HTMLElement>('.mgroup[data-g="ctx"] .mtab[aria-selected="true"]:not(.editing)');
+    const give = selected ? Math.max(0, (width.get(selected) ?? 0) - TAB_NAME_MIN) : 0;
+    // Di quanto la fila esce a destra, accorciato il nome.
+    let excess = row.getBoundingClientRect().right - container.getBoundingClientRect().right - give;
+    if (excess > 0) {
+      const probe = groups[0]!.more;
+      probe.hidden = false;
+      probe.querySelector("b")!.textContent = "9";
+      const moreW = probe.offsetWidth + 2;
+      probe.hidden = true;
+      const out = (G: (typeof groups)[number]): HTMLElement[] =>
+        G.tabs.filter((tab) => !tab.classList.contains("over") && tab.dataset.mtab !== G.pinned);
+      while (excess > 0) {
+        const G = groups
+          .filter((x) => out(x).length > 0)
+          .sort((a, b) => out(b).length - out(a).length || (a.g === "vault" ? -1 : 1))[0];
+        if (!G) break;
+        const tab = out(G).pop()!;
+        if (G.more.hidden) {
+          G.more.hidden = false;
+          excess += moreW;
         }
+        tab.classList.add("over");
+        excess -= (width.get(tab) ?? 0) + 2;
       }
-    }
-
-    if (overflowed()) {
-      container.classList.add("tight");
+      for (const G of groups) {
+        const n = G.tabs.filter((tab) => tab.classList.contains("over")).length;
+        if (n === 0) continue;
+        G.more.querySelector("b")!.textContent = String(n);
+        const kind = t(`margine.gruppo.${G.g}` as Key);
+        G.more.setAttribute(
+          "aria-label",
+          G.g === "vault"
+            ? t(n === 1 ? "margine.altre.vaultUna" : "margine.altre.vault", { n })
+            : t(n === 1 ? "margine.altre.perUna" : "margine.altre.per", { n, kind }),
+        );
+        setTooltip(G.more, t(n === 1 ? "margine.altre.una" : "margine.altre", { n }));
+      }
+      if (excess > 0 && ed) {
+        // Un nome lungo scorre dentro il suo campo, la fila non si taglia.
+        const narrowed = Math.max(34, edW - excess);
+        excess -= edW - narrowed;
+        ed.style.maxWidth = `${narrowed}px`;
+      }
+      if (excess > 0) container.classList.add("tight");
     }
     container.classList.remove("fit");
-    placeThumb(true);
+    placeThumb(instant);
+  };
+
+  /// Le larghezze delle schede prima che se ne scelga un'altra, finché il
+  /// fotogramma non le confronta con quelle nuove; `null` se la fila cambia
+  /// senza una scelta: allora non corre niente (`setTab` del prototipo).
+  let before: Map<string, number> | null = null;
+  const widths = (): Map<HTMLElement, number> =>
+    new Map([...container.querySelectorAll<HTMLElement>("button.mtab[data-mtab]")].map((el) => [el, el.offsetWidth]));
+  /// Sceglie una scheda col gesto: la luce ci scorre e le larghezze si danno
+  /// il cambio con la molla. La misura qui si fa solo a una scelta, coi bottoni
+  /// ancora fermi sullo schermo; un'altra scelta prima del fotogramma tiene la
+  /// prima misura.
+  const pickTab = (id: string): void => {
+    if (canMove() && before === null) {
+      before = new Map([...widths()].map(([el, w]) => [el.dataset.mtab!, w]));
+    }
+    change((now) => picked(now, id));
+    if (fitFrame === 0) before = null;
+  };
+  const growTabs = (from: ReadonlyMap<string, number>): void => {
+    for (const [el, to] of widths()) {
+      const was = from.get(el.dataset.mtab!) ?? 0;
+      if (was > 0 && to > 0 && Math.abs(to - was) > 0.5) {
+        // `minWidth` non c'è nel prototipo: là la scheda scelta parte già dai
+        // suoi 68 px minimi, con un salto. Senza il minimo, `flex` la tiene
+        // alla larghezza della corsa: altrimenti la fila la schiaccia.
+        runs.spring(el, (k) => ({ width: `${was + (to - was) * k}px`, minWidth: "0px", flex: "0 0 auto" }));
+      }
+    }
   };
 
   // `sync` non misura subito: la misura delle schede e della pastiglia legge
@@ -127,9 +210,12 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
   let fitAnimate = false;
   const fitNow = (): void => {
     fitFrame = 0;
-    fitTabs();
-    placeThumb(!fitAnimate);
+    const from = fitAnimate ? before : null;
+    before = null;
     fitAnimate = false;
+    // La luce legge il suo arrivo prima che le larghezze si mettano a correre.
+    fitTabs(from === null);
+    if (from) growTabs(from);
   };
   const scheduleFit = (animateThumb: boolean): void => {
     fitAnimate ||= animateThumb;
@@ -184,6 +270,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     menu.style.left = `${Math.round(left)}px`;
     menu.style.top = `${Math.round(at.bottom + 6)}px`;
     pickEl = menu;
+    animate(menu, { from: { opacity: 0 }, duration: DURATION.state, easing: EASE, lifetime: life });
     // Il fuoco resta nel campo del nome.
     life.listen(menu, "mousedown", (e) => e.preventDefault());
     life.listen(menu, "click", (e) => {
@@ -261,17 +348,22 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         const raw = input.value.trim();
         const defKey = `margine.tab.${tab.id}` as Key;
         const nextName = raw.length === 0 || raw === t(defKey) ? null : raw;
-        let next = renamedTab(getLayout(), tab.id, nextName);
-        if (icon !== tab.icon) next = withIcon(next, tab.id, icon);
-        setLayout(next);
+        const chosen = icon === tab.icon ? null : icon;
+        change((now) => {
+          const named = renamedTab(now, tab.id, nextName);
+          return chosen === null ? named : withIcon(named, tab.id, chosen);
+        });
       } else {
-        setLayout(getLayout());
+        // Niente cambia: la fila si ridisegna senza il campo.
+        change((now) => now);
       }
       if (!box.isConnected || document.activeElement === document.body || inside(document.activeElement)) {
         container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${tab.id}"]`)?.focus({ preventScroll: true });
       }
     };
 
+    // Il campo cresce col nome: la fila si rimisura a ogni lettera.
+    editLife.listen(input, "input", () => fitTabs());
     editLife.listen(icoBtn, "click", (e) => {
       e.stopPropagation();
       if (pickEl) {
@@ -320,30 +412,61 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     input.select();
   };
 
+  const tabOf = (id: string): MarginTab | undefined => getLayout().tabs.find((x) => x.id === id);
+
   /** Toglie la scheda, coi suoi riquadri; a ogni gruppo ne resta almeno una. «Annulla» la rimette. */
-  const deleteTab = (tab: MarginTab): void => {
-    const prev = getLayout();
-    if (prev.tabs.filter((x) => x.group === tab.group).length < 2) return;
-    const next = withoutTab(prev, tab.id);
-    if (next === prev) return;
-    setLayout(next);
+  const deleteTab = (id: string): void => {
+    const tab = tabOf(id);
+    if (!tab || withoutTab(getLayout(), id) === getLayout()) return;
+    // Ciò che si toglie si ricorda ogni volta che la modifica si rifà.
+    let gone: { readonly tab: MarginTab; readonly index: number; readonly heir: string | undefined } | null = null;
+    change((now) => {
+      const next = withoutTab(now, id);
+      const was = now.tabs.find((x) => x.id === id);
+      gone =
+        next === now || !was
+          ? null
+          : {
+              tab: was,
+              index: now.tabs.filter((x) => x.group === was.group).findIndex((x) => x.id === id),
+              heir: groupTab(now, was.group)?.id === id ? groupTab(next, was.group)?.id : undefined,
+            };
+      return next;
+    });
     const boxes = tab.boxes.length;
     notify(
       boxes === 0
         ? t("margine.tab.eliminata", { name: marginTabLabel(tab) })
         : t(boxes === 1 ? "margine.tab.eliminataUno" : "margine.tab.eliminataMolti", { name: marginTabLabel(tab), n: boxes }),
       "info",
-      { label: t("margine.annulla"), run: () => setLayout(prev) },
+      {
+        label: t("margine.annulla"),
+        run: () => change((now) => (gone ? withTabBack(now, gone.tab, gone.index, gone.heir) : now)),
+      },
     );
+    // Il bottone che aveva il fuoco non c'è più: va alla scheda che resta scelta.
+    if (!document.activeElement || document.activeElement === document.body) focus();
   };
 
-  /** Il menu di una scheda, come `tabMenuM` del simulatore: nome, riquadri, schede nuove, posto, quelle di serie. */
-  const openTabMenu = (tab: MarginTab, at: HTMLElement | MouseEvent, btn: HTMLButtonElement, keyboard = false): void => {
+  /** Sposta la scheda di un posto nel suo gruppo; ai capi resta dov'è. */
+  const stepTab = (id: string, dir: -1 | 1): void =>
+    change((now) => {
+      const group = now.tabs.find((x) => x.id === id)?.group;
+      const at = now.tabs.filter((x) => x.group === group).findIndex((x) => x.id === id);
+      return at < 0 || at + dir < 0 ? now : movedTab(now, id, at + dir);
+    });
+
+  /** Il menu di una scheda, come `tabMenuM` del simulatore: nome, riquadri,
+      schede nuove, posto, quelle di serie. Il bottone può essere più vecchio
+      della disposizione: ogni voce cerca la scheda per id quando si sceglie. */
+  const openTabMenu = (id: string, at: HTMLElement | MouseEvent, btn: HTMLButtonElement, keyboard = false): void => {
     const layout = getLayout();
+    const tab = tabOf(id);
+    if (!tab) return;
     const siblings = layout.tabs.filter((x) => x.group === tab.group);
     const idx = siblings.findIndex((x) => x.id === tab.id);
     const pick = (): void => {
-      if (btn.getAttribute("aria-selected") !== "true") setLayout(picked(getLayout(), tab.id));
+      if (btn.getAttribute("aria-selected") !== "true") pickTab(id);
     };
 
     const items: MenuItem[] = [
@@ -353,8 +476,9 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         hint: "F2",
         run: () => {
           pick();
-          const fresh = container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${tab.id}"]`) ?? btn;
-          startEdit(tab, fresh);
+          const now = tabOf(id);
+          const fresh = container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${id}"]`) ?? btn;
+          if (now) startEdit(now, fresh);
         },
       },
       ...(onOpenAddMenu
@@ -383,22 +507,25 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         icon: "arrow-left",
         separator: true,
         disabled: idx <= 0,
-        run: () => setLayout(movedTab(getLayout(), tab.id, idx - 1)),
+        run: () => stepTab(id, -1),
       },
       {
         label: t("margine.tab.destra"),
         icon: "arrow-right",
         disabled: idx < 0 || idx >= siblings.length - 1,
-        run: () => setLayout(movedTab(getLayout(), tab.id, idx + 1)),
+        run: () => stepTab(id, 1),
       },
       {
         label: t("margine.tab.ripristina"),
         icon: "margine-rimetti",
         separator: true,
         run: () => {
-          const prev = getLayout();
-          setLayout(defaultLayout());
-          notify(t("margine.tab.ripristinate"), "info", { label: t("margine.annulla"), run: () => setLayout(prev) });
+          let before: MarginLayout | null = null;
+          change((now) => resetLayout((before = now)));
+          notify(t("margine.tab.ripristinate"), "info", {
+            label: t("margine.annulla"),
+            run: () => change((now) => (before ? withoutReset(now, before) : now)),
+          });
         },
       },
       {
@@ -406,17 +533,19 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         icon: "trash",
         danger: true,
         disabled: siblings.length < 2,
-        run: () => deleteTab(tab),
+        run: () => deleteTab(id),
       },
     ];
     showContextMenu(at, items, { label: t("margine.tab.menuLabel", { name: marginTabLabel(tab) }) });
   };
 
   const startNewTab = (group: MarginGroup): void => {
-    const { layout: next, id } = withTab(getLayout(), group, t("margine.tab.nuova"), "note");
-    setLayout(picked(next, id));
+    const name = t("margine.tab.nuova");
+    const icon = group === "vault" ? "vault" : "note";
+    const { id } = withTab(getLayout(), group, name, icon, newTabId?.());
+    change((now) => picked(withTab(now, group, name, icon, id).layout, id));
     const btn = container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${id}"]`);
-    const created = getLayout().tabs.find((x) => x.id === id);
+    const created = tabOf(id);
     if (btn && created) startEdit(created, btn);
   };
 
@@ -447,11 +576,11 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         startEdit(tab, btn);
         return;
       }
-      setLayout(picked(getLayout(), tab.id));
+      pickTab(tab.id);
     });
     life.listen(btn, "contextmenu", (e) => {
       e.preventDefault();
-      openTabMenu(tab, e, btn);
+      openTabMenu(tab.id, e, btn);
     });
     return btn;
   };
@@ -472,7 +601,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     const count = document.createElement("b");
     more.append(count);
 
-    life.listen(more, "click", () => {
+    life.listen(more, "click", (e) => {
       const grp = more.closest<HTMLElement>(".mgroup");
       if (!grp) return;
       const hiddenIds = [...grp.querySelectorAll<HTMLButtonElement>(".mtab.over")]
@@ -485,9 +614,18 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
         .map((tab) => ({
           label: marginTabLabel(tab),
           icon: tab.icon,
-          run: () => setLayout(picked(getLayout(), tab.id)),
+          run: () => {
+            pickTab(tab.id);
+            // Da tastiera il fuoco va alla scheda rientrata in fila.
+            if (e.detail === 0) container.querySelector<HTMLElement>(`.mtab[data-mtab="${tab.id}"]`)?.focus({ preventScroll: true });
+          },
         }));
-      if (items.length > 0) showContextMenu(more, items, { label: t("margine.schede") });
+      if (items.length === 0) return;
+      more.setAttribute("aria-expanded", "true");
+      showContextMenu(more, items, {
+        label: more.getAttribute("aria-label") ?? t("margine.schede"),
+        onClose: () => more.setAttribute("aria-expanded", "false"),
+      });
     });
     return more;
   };
@@ -509,12 +647,13 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
       const nextIdx = e.key === "ArrowLeft" ? idx - 1 : idx + 1;
       if (nextIdx < 0 || nextIdx >= sibs.length) return;
       e.preventDefault();
-      setLayout(movedTab(layout, tabId, nextIdx));
+      stepTab(tabId, e.key === "ArrowLeft" ? -1 : 1);
       container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${tabId}"]`)?.focus();
       return;
     }
 
-    const allBtns = [...container.querySelectorAll<HTMLButtonElement>(".mtab[data-mtab]:not(.over)")];
+    // Anche quelle nel «⋯N»: sceglierle le rimette in fila, e poi prendono il fuoco.
+    const allBtns = [...container.querySelectorAll<HTMLButtonElement>("button.mtab[data-mtab]")];
     const idx = allBtns.indexOf(target);
     if (idx < 0) return;
     const tab = getLayout().tabs.find((x) => x.id === tabId);
@@ -525,12 +664,12 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     }
     if (tab && e.key === "Delete") {
       e.preventDefault();
-      deleteTab(tab);
+      deleteTab(tabId);
       return;
     }
     if (tab && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
       e.preventDefault();
-      openTabMenu(tab, target, target, true);
+      openTabMenu(tabId, target, target, true);
       return;
     }
     // Ai capi della fila le frecce si fermano, come nel simulatore: non si ricomincia dall'altra parte.
@@ -544,7 +683,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     e.preventDefault();
     const nextId = next?.dataset.mtab;
     if (nextId) {
-      setLayout(picked(getLayout(), nextId));
+      pickTab(nextId);
       container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${nextId}"]`)?.focus();
     }
   });
@@ -583,7 +722,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
           : ids[Math.min(ids.length - 1, Math.max(0, at + Math.sign(wheel.acc)))];
       wheel.acc = 0;
       wheel.at = e.timeStamp;
-      if (next && next !== here) setLayout(picked(getLayout(), next));
+      if (next && next !== here) pickTab(next);
     },
     { passive: false },
   );
@@ -601,10 +740,11 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
   ): void => {
     if (editingTabId !== null) return;
     const layout = getLayout();
-    const sig = `${fileGroup ?? ""}|${activeTab?.id ?? ""}|${layout.tabs.map((x) => `${x.id}:${x.group}:${x.name ?? ""}:${x.icon}`).join(",")}`;
+    const sig = `${fileGroup ?? (hasFile?.() ? "?" : "")}|${activeTab?.id ?? ""}|${layout.tabs.map((x) => `${x.id}:${x.group}:${x.name ?? ""}:${x.icon}`).join(",")}`;
     if (sig === lastSig) return;
     lastSig = sig;
 
+    runs.settle();
     renderLife?.close();
     const life = openLifetime();
     renderLife = life;
@@ -623,8 +763,9 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     if (!fileGroup || ctxTabs.length === 0) {
       const none = document.createElement("span");
       none.className = "mnone";
-      none.textContent = t("margine.nessunFileBreve");
-      setTooltip(none, t("margine.nessunFileTip"));
+      const file = hasFile?.() ?? fileGroup !== null;
+      none.textContent = t(file ? "margine.nessunaSchedaBreve" : "margine.nessunFileBreve");
+      setTooltip(none, t(file ? "margine.nessunaScheda" : "margine.nessunFileTip"));
       ctxGroup.append(none);
     } else {
       for (const tab of ctxTabs) {
@@ -661,6 +802,5 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     return true;
   };
 
-  void getFileGroup;
   return { sync, focus, startNewTab };
 }

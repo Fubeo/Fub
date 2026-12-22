@@ -21,7 +21,7 @@
 // Queste prove guardano **cosa si chiede al kernel**, che è l'unica cosa che
 // questo modulo faccia di irreversibile. Il disegno è di `ui/node.ts` e ha i
 // suoi.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import html from "../../index.html?raw";
 import generatedEnums from "../host/enums.generated?raw";
 import type { ActionRef, UiNode, ViewSpec, ViewUpdate } from "../host/contract";
@@ -33,6 +33,8 @@ function emptyTree(title: string): UiNode {
 
 const renderView = vi.fn(async (_view?: string): Promise<UiNode> => emptyTree("vuoto"));
 const viewAction = vi.fn(async () => ({ kind: "none" }));
+const viewState = vi.fn(async (_key: string): Promise<unknown> => null);
+const setViewState = vi.fn(async (_key: string, _value: unknown): Promise<void> => {});
 const listViews = vi.fn(async (): Promise<ViewSpec[]> => []);
 
 vi.mock("../host/ipc", () => ({
@@ -46,8 +48,12 @@ vi.mock("../host/ipc", () => ({
     get viewAction() {
       return viewAction;
     },
-    viewState: async () => null,
-    setViewState: async () => {},
+    get viewState() {
+      return viewState;
+    },
+    get setViewState() {
+      return setViewState;
+    },
   },
 }));
 // `state/document-session` possiede il flush senza trascinare qui CodeMirror
@@ -750,6 +756,84 @@ describe("le schede del documento nell'ispettore", () => {
 /// si può» è tutta lì.
 ///
 /// Chi aggiunge una superficie al contratto trova questo rosso prima di M5.
+describe("il margine a riquadri, sul computer", () => {
+  const RIGHT = ["outline", "history", "backlinks", "properties", "calendar", "tasks"].map((id) => ({
+    ...spec(id, "right_sidebar"),
+    follows: id === "calendar" || id === "tasks" ? [] : ["document"],
+  })) as unknown as ViewSpec[];
+  const shown = () =>
+    [...document.querySelectorAll<HTMLElement>("#views-right > .box:not([hidden])")].map((el) => el.dataset.box);
+  const drawn = (id: string) => renderView.mock.calls.filter(([view]) => view === id).length;
+
+  async function mountRight() {
+    focusedDoc = "Nota.md";
+    listViews.mockResolvedValue(RIGHT);
+    const views = await loadViews("desktop");
+    await views.mountDeclaredViews();
+    document.getElementById("right-pane")!.hidden = false;
+    return views;
+  }
+  beforeEach(() => {
+    setViewState.mockClear();
+  });
+  afterEach(() => {
+    focusedDoc = undefined;
+    listViews.mockReset();
+    listViews.mockResolvedValue([]);
+    viewState.mockReset();
+    viewState.mockResolvedValue(null);
+  });
+
+  it("mostra più riquadri insieme, e `selectInspectorTab` apre la scheda di quello chiesto", async () => {
+    const views = await mountRight();
+    expect(document.getElementById("right-pane")!.dataset.margin).toBe("pila");
+    expect(document.querySelector(".inspector-tab")).toBeNull();
+    expect(shown()).toEqual(["outline", "history"]);
+    expect(views.selectInspectorTab("backlinks")).toBe(true);
+    expect(shown()).toEqual(["backlinks", "properties"]);
+    expect(views.selectInspectorTab("calendar")).toBe(true);
+    expect(shown()).toEqual(["calendar", "tasks"]);
+    expect(views.selectInspectorTab("nessuna")).toBe(false);
+    expect(shown()).toEqual(["calendar", "tasks"]);
+  });
+
+  it("la scheda scelta nel vecchio ispettore si converte e si scrive", async () => {
+    viewState.mockImplementation(async (key) => (key === "inspector.tab" ? "backlinks" : null));
+    await mountRight();
+    await vi.waitFor(() => expect(shown()).toEqual(["backlinks", "properties"]));
+    expect(setViewState.mock.calls.some(([key]) => key === "margin.layout")).toBe(true);
+  });
+
+  it("una view invecchiata da nascosta si ridisegna quando la sua scheda si vede", async () => {
+    const views = await mountRight();
+    const { refreshPanel } = await import("./panel-host");
+    renderView.mockClear();
+    await refreshPanel("backlinks");
+    expect(drawn("backlinks")).toBe(0);
+    views.selectInspectorTab("backlinks");
+    await vi.waitFor(() => expect(drawn("backlinks")).toBe(1));
+  });
+
+  it("la colonna si chiama «Margine» solo sul computer", async () => {
+    await mountRight();
+    const pane = document.getElementById("right-pane")!;
+    expect(pane.getAttribute("aria-label")).toBe("Margine");
+    listViews.mockResolvedValue(RIGHT);
+    const phone = await loadViews();
+    await phone.mountDeclaredViews();
+    expect(document.querySelector(".inspector-tab")).not.toBeNull();
+    expect(document.getElementById("right-pane")!.getAttribute("aria-label")).not.toBe("Margine");
+  });
+
+  it("una view coperta dal documento lascia la scheda, e torna al suo posto dopo", async () => {
+    const views = await mountRight();
+    views.showSurfacePanels([], ["outline"]);
+    expect(shown()).toEqual(["history"]);
+    views.showSurfacePanels([]);
+    expect(shown()).toEqual(["outline", "history"]);
+  });
+});
+
 describe("ogni superficie del contratto è classificata", () => {
   /// Le superfici lette dal mirror, nell'ordine in cui il contratto le dichiara.
   const FROM_CONTRACT = [

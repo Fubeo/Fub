@@ -231,7 +231,12 @@ misurate.
   dividono un `FontFace`; il peso registrato è quello della faccia, che per
   un carattere variabile muove l'asse `wght` (gli altri assi restano quelli
   di serie). Un worker nuovo dà numeri nuovi: quelli vecchi si dimenticano, i
-  `FontFace` restano.
+  `FontFace` restano. Alla chiusura del documento si tolgono tutti.
+- **Mai `load()` su una faccia fatta dai byte** (`readyFace` in
+  `apps/client/src/ui/font-face.ts`, per i documenti, i disegni e
+  l'esportazione in PDF): è pronta appena costruita, e lo dice `status`. In
+  WebKit chiedere la promessa di `load()` o di `loaded` tiene viva la faccia,
+  coi suoi byte, finché vive la finestra, anche tolta da `document.fonts`.
 - **Le famiglie che mancano** (`fill`): per quelle che il worker elenca
   (`fontsNeeded`) cerca il gemello metrico (`twins.ts`, tutti e quattro gli
   stili), poi il sistema (`system.ts`, per ora nessuno), ognuno con 10

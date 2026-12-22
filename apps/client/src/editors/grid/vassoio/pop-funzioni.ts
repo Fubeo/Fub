@@ -8,7 +8,7 @@ import { officeList, officeListbox, officePop, officePopOff, type OfficeListEntr
 import { functionInfos } from "../dialogs/function";
 import { readResult } from "../dialogs/result";
 import { t as dialogT, type DialogKey } from "../dialogs/strings";
-import { functionLabel } from "../funzioni";
+import { functionLabel, functionTexts } from "../funzioni";
 import { FUNCTIONS } from "../comandi/tabs/base";
 import { editing, toGrid, type TrayPop } from "./pop-comune";
 import type { TrayContext } from "./sezioni";
@@ -38,10 +38,13 @@ const escape = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.
  * il titoletto della loro. `null` se la lettura non è riuscita.
  */
 export async function functionList(ctx: TrayContext, category?: string): Promise<OfficeListEntry[] | null> {
-  const raw = await ctx.engine.query(FUNCTIONS, JSON.stringify(category ? { category } : {}));
+  const [raw, texts] = await Promise.all([
+    ctx.engine.query(FUNCTIONS, JSON.stringify(category ? { category } : {})),
+    functionTexts(),
+  ]);
   const result = readResult(raw);
   if (result === null) return null;
-  const infos = functionInfos(result).map((each) => ({ ...each, name: functionLabel(each.name) }));
+  const infos = functionInfos(result).map((each) => ({ ...each, name: functionLabel(each.name), description: texts.description(each) }));
   const item = (name: string, description: string): OfficeListItem => ({
     html: `<code>${escape(name)}</code>`,
     d: description || undefined,

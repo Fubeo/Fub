@@ -90,14 +90,26 @@ puntatore è ancora giù (`_holdPress`). Il menu del tasto destro si apre al suo
 turno, sulla scelta già fatta (`_holdMenu`); se intanto si è fatto altro resta la
 sola scelta. Anche Esc e ✗ sono in coda: tolgono la cella aperta dopo, non la
 formula già confermata. Se la formula non entra (non si legge, la cella non si
-scrive più) resta aperta, col fuoco e il suo testo: il resto cade, e nessun menu
-si apre. L'avviso che qualcosa non è entrato viene solo se è caduto un gesto che
+scrive più) resta aperta col suo testo: il resto cade, e nessun menu si apre. Il
+fuoco torna alla formula se la si era confermata da lì; chi l'aveva lasciata
+senza Invio non se lo vede riprendere (`left`, `_leaveLeap`), salvo che sia
+passato alle celle. Se ci passa dopo, ciò che batte è della formula aperta e non
+apre un'altra cella; Tab, Ctrl+Fine e gli altri accordi passano (`_keyToOpenCell`). L'avviso che qualcosa non è entrato viene solo se è caduto un gesto che
 scrive o cambia il foglio, non per Esc, un clic o uno spostamento (`moves`).
 
-Chi salva o chiude aspetta che il testo tenuto sia scritto e applicato; se non è
-entrato (la formula rifiutata, la cartella che non si riapre) o se per dieci
-secondi (`HELD_WAIT`) la coda non fa un passo, `commitPending` rifiuta;
-nell'ultimo caso il testo resta tenuto e si scrive quando il foglio risponde. La
+Finché una formula si prova, lei e ciò che le sta dietro sono **testo tenuto**;
+appena scritta è una **scrittura in viaggio**, finché l'host non risponde
+(`holding()` e `inFlight()` del motore, mai tutte e due per la stessa cosa). Un
+valore già nel giornale non è né l'uno né l'altra. Chi salva a mano o chiude
+aspetta tutte e due; se il testo non è entrato (la formula rifiutata, la cartella
+che non si riapre) o se per dieci secondi (`HELD_WAIT`) la coda non fa un passo,
+`commitPending` rifiuta; nell'ultimo caso il testo resta tenuto e si scrive
+quando il foglio risponde. Anche una formula lasciata senza Invio, perché si
+chiude o perché il fuoco va altrove, si prova prima di scriverla: se non si legge
+resta aperta col suo testo, e chi chiude lo legge nell'avviso, con Esc per
+lasciarla. Un host che tace invece non ferma la
+seconda chiusura ([Quando la pagina se ne
+va](../architecture/page-leaving.md)). La
 Visualizzazione entra in coda anche lei (`afterHeld`): ciò che si è premuto
 prima si scrive, ciò che si preme dopo è rifiutato; se una formula è rifiutata il
 foglio resta in Modifica, con la cella aperta, e lo dice alla shell (`kept` di
@@ -194,7 +206,14 @@ come stanno nel file, o col nome italiano di Excel (`SOMMA`, `MEDIA`, `SE`,
 `CONTA.SE`, `VERO`). Con l'interfaccia in italiano le proposte mentre si
 scrive, la firma, «Inserisci funzione» e l'elenco del vassoio dicono il nome
 italiano, dove c'è (`functionLabel` in `editors/grid/funzioni.ts`); le
-proposte e la ricerca trovano anche quello inglese. Fra gli argomenti va bene
+proposte e la ricerca trovano anche quello inglese. Negli stessi posti anche la
+spiegazione della funzione e i nomi dei suoi argomenti sono in italiano: il
+motore li dà in inglese, e la traduzione sta in
+`editors/grid/funzioni-italiano.ts`, caricato soltanto con l'interfaccia in
+italiano, la prima volta che serve (`functionTexts`). Una funzione nuova del
+motore vuole lì la sua frase, o la prova `funzioni-italiano.test.ts` cade. La
+ricerca di «Inserisci funzione» guarda le parole italiane, anche sparse e senza
+accenti («conta celle»), e la spiegazione inglese. Fra gli argomenti va bene
 anche il punto e virgola (`=SE(A1>0;"sì";"no")`). Quando la formula entra, i
 nomi italiani diventano quelli inglesi e il punto e virgola diventa la
 virgola: il file resta quello che Excel e LibreOffice leggono, e la barra

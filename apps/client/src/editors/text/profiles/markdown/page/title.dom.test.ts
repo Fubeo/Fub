@@ -16,8 +16,10 @@ import { firstHeading } from "./title";
 import { renamedPageName } from "../../../../../state/page-rename";
 import corpus from "../../../../../__fixtures__/corpus-syntax.json";
 import "../../../../../i18n/strings";
+import { commitFields, fieldsHold } from "../../../../../state/open-fields";
 import { parsedView } from "../test-support";
 import { plainText, type NoticeMessage } from "../../../../../ui/notify";
+import { t } from "../../../../../i18n/strings";
 
 // Il titolo e il primo H1 (T7): il titolo è il nome del file, e un primo H1
 // che dice la stessa cosa si ripiega nel titolo, in Scrittura e in Lettura.
@@ -38,6 +40,8 @@ interface Page {
   answer: string | null;
   /// Il rifiuto dell'host: la rinomina lancia invece di rispondere.
   refusal?: unknown;
+  /// La rinomina aspetta questa promessa prima di rispondere.
+  gate?: Promise<void>;
 }
 
 function mount(
@@ -52,7 +56,8 @@ function mount(
     rename: async (name: string) => {
       page.renames.push(name);
       if (page.refusal !== undefined) throw page.refusal;
-      if (page.answer === null) page.name = name;
+      await page.gate;
+      if (page.answer === null) page.name = options.renamedPage?.(name) ?? name;
       return page.answer;
     },
   };
@@ -335,5 +340,62 @@ describe("sul corpus", () => {
     }
     // Il corpus ha davvero note che cominciano con un H1.
     expect(folded).toBeGreaterThan(0);
+  });
+});
+
+describe("il titolo e la pagina che se ne va", () => {
+  it("il titolo scritto rinomina senza che il fuoco se ne vada; un rifiuto lo lascia nel campo", async () => {
+    const named = page("Mostra", "esiste già");
+    const view = mount("Testo", named);
+    const title = titleOf(view);
+    title.focus();
+    expect(fieldsHold()).toBe(false);
+    title.value = "Fiera";
+    expect(fieldsHold()).toBe(true);
+    expect(await commitFields()).toEqual([{ doc: "Mostra", reason: t("document.held_exit", { reason: "esiste già" }) }]);
+    expect(titleOf(view).value).toBe("Fiera");
+    expect(fieldsHold()).toBe(true);
+    named.answer = null;
+    expect(await commitFields()).toEqual([]);
+    expect(named.renames).toEqual(["Fiera", "Fiera"]);
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it.each(["Progetti/Mostra.md", "Archivio/Nuova", "Mostra.md"])("«%s» si scrive una volta, e il campo prende il nome della pagina", async (typed) => {
+    const named = page("Mostra");
+    const renamed = (name: string): string => renamedPageName("Mostra.md", name);
+    const view = mount("# Mostra\n\nTesto", named, { renamedPage: renamed });
+    titleOf(view).focus();
+    titleOf(view).value = typed;
+    expect(await commitFields()).toEqual([]);
+    expect(titleOf(view).value).toBe(renamed(typed));
+    expect(fieldsHold()).toBe(false);
+    // L'uscita dopo l'Invio non rinomina di nuovo.
+    titleOf(view).dispatchEvent(new FocusEvent("blur"));
+    await settled();
+    expect(named.renames).toEqual([typed]);
+  });
+
+  it("una testata rifatta durante la rinomina la segue: riuscita prende il nome, rifiutata tiene il testo", async () => {
+    for (const answer of [null, "esiste già"]) {
+      let open = (): void => {};
+      const named: Page = { ...page("Mostra", answer), gate: new Promise((resolve) => { open = resolve; }) };
+      const view = mount("Testo", named, { renamedPage: (name) => renamedPageName("Mostra.md", name) });
+      const first = titleOf(view);
+      first.focus();
+      first.value = "Archivio/Nuova";
+      const done = commitFields();
+      view.dispatch({ changes: { from: 0, insert: "---\nicon: 😀\n---\n" } });
+      expect(titleOf(view)).not.toBe(first);
+      expect(fieldsHold()).toBe(true);
+      open();
+      expect((await done).length).toBe(answer === null ? 0 : 1);
+      await settled();
+      expect(named.renames).toEqual(["Archivio/Nuova"]);
+      expect(titleOf(view).value).toBe(answer === null ? "Nuova" : "Archivio/Nuova");
+      expect(titleOf(view).readOnly).toBe(false);
+      expect(fieldsHold()).toBe(answer !== null);
+      view.destroy();
+    }
   });
 });

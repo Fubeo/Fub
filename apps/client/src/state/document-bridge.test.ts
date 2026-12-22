@@ -192,6 +192,7 @@ describe("document-window protocol", () => {
     expect(documentSessions.text(doc)).toBe("aXc");
     expect(right).toBe("aYc");
     expect(conflict).toMatch(/sovrapposte|Conflitto/);
+    expect(children.map((child) => child.undelivered())).toEqual([false, true]);
     expect(children[1].dispose()).toBe(false);
     children[1].resolveConflict("mine");
     await settle();

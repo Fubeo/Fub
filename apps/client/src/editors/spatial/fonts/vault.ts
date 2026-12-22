@@ -23,6 +23,7 @@
 // - **Le facce che nessun disegno usa più** si tolgono quando un disegno si
 //   chiude.
 
+import { readyFace } from "../../../ui/font-face";
 import type { ImageLayer, PaintAttr, PaintDef, PaintNode, PaintScene } from "../painter/paint";
 import { SourceText } from "../scene/text";
 import { NS_NONE, NS_SVG, parseXml, type XmlDocument } from "../scene/xml";
@@ -69,8 +70,7 @@ const browserFaces: FaceRegistry = {
     try {
       // I byte vengono sempre da un `ArrayBuffer`: la porta li legge in uno
       // nuovo, l'host li manda in base64.
-      const face = new FontFace(family, data as Uint8Array<ArrayBuffer>, { ...descriptors, stretch: "100%" });
-      await face.load();
+      const face = await readyFace(new FontFace(family, data as Uint8Array<ArrayBuffer>, { ...descriptors, stretch: "100%" }));
       document.fonts.add(face);
       return face;
     } catch {

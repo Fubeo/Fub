@@ -24,6 +24,7 @@
 
 import { errorText } from "../../host/errors";
 import { plural, resolvedLanguage, t, type Key } from "../../i18n/strings";
+import { readyFace } from "../../ui/font-face";
 import type { ExportProfile, ProfileText } from "../profile";
 import { fontName, FUB_HEADING_FONTS, FUB_TEXT_FONTS, isVaultFont, PRINT_FONTS, printTheme, setVaultFontFamily, textOf, vaultFontFamily } from "../themes";
 import type { SectionContext } from "./index";
@@ -210,7 +211,7 @@ export class PrintFonts {
       const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
       return new FontFace(family, buffer, { style: rule.style, weight: `${rule.weight[0]} ${rule.weight[1]}` });
     });
-    await Promise.all(faces.map((face) => face.load()));
+    await Promise.all(faces.map(readyFace));
     if (this.disposed) return;
     for (const face of faces) {
       document.fonts.add(face);

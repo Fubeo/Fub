@@ -6,7 +6,7 @@
 import { isErrorKind } from "../../host/errors";
 import type { FormulaCompletionSources, FormulaProfile } from "../text/profiles/formula";
 import { SET_VALUES, type EditingState } from "./engine-parts";
-import { functionLabel, functionSignature } from "./funzioni";
+import { functionLabel, functionTexts } from "./funzioni";
 import { createFormulaAidSession, shakeField, type FormulaAidSession, type FormulaFunctionSpec } from "./formula-aiuti";
 import { cellA1 } from "./merges";
 import type { GridEngine } from "./engine";
@@ -54,14 +54,14 @@ export const formulaMethods = {
       functions: async () => {
         if (!this._serves(FUNCTIONS) || this._functionsFailed) return [];
         try {
-          const functions = await this._formulaAid.getFunctions();
+          const [functions, texts] = await Promise.all([this._formulaAid.getFunctions(), functionTexts()]);
           // Chi scrive in italiano trova `SOMMA`, e anche `SUM`: il nome della
           // sua lingua e quello del file valgono lo stesso.
-          return functions.flatMap(({ name, signature, description }) =>
-            [...new Set([functionLabel(name), name])].map((label) => ({
+          return functions.flatMap((spec) =>
+            [...new Set([functionLabel(spec.name), spec.name])].map((label) => ({
               label,
-              signature: functionSignature(signature, name, label),
-              detail: description,
+              signature: texts.signature(spec, label),
+              detail: texts.description(spec),
             })));
         } catch {
           // Si riprova alla prossima cella aperta, non a ogni tasto.

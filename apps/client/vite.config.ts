@@ -431,6 +431,10 @@ export default defineConfig({
           ) {
             return "grid-commands";
           }
+          // Le spiegazioni italiane delle funzioni del foglio: 50 kB che
+          // servono solo a chi usa Fub in italiano, quando scrive una formula
+          // (`functionTexts`). Senza la loro regola entravano nel motore.
+          if (/\/src\/editors\/grid\/funzioni-italiano\.ts$/.test(id)) return "grid-functions-it";
           // Il foglio di calcolo: il motore della griglia, la cartella, la
           // pittura delle celle e i suoi oggetti. Cambia col foglio, non con
           // la shell; la barra multifunzione e le finestre restano differite.

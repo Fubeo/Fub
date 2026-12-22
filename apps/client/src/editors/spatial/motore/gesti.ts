@@ -52,6 +52,8 @@
 
 import { DRAWING_COMMAND_TOOL_OPTION, DRAWING_COMMAND_TOOL_STATE, MAX_GESTURE_EVENTS, type DrawingAnchor, type DrawingFrame, type DrawingInput, type DrawingOutcome, type DrawingOverlay, type DrawingPointer, type DrawingTool, type DrawingToolState } from "../../../host/contract";
 import type { InkSample } from "../../../ink/sample";
+import { t as testo } from "../../../i18n/strings";
+import type { CommitOutcome } from "../../../state/document-session-contract";
 import type { Teardown } from "../../../ui/lifetime";
 import type { PaintNode } from "../painter/paint";
 import { angleOf, frameSize, gripAt, type Frame } from "../tools/frame";
@@ -157,6 +159,16 @@ export interface GestiMotoreContext {
   /// tracciato aperto, Esc con uno strumento dei tracciati torna alla
   /// Selezione. `true` se il tasto è servito.
   motoreTasto: (tasto: TastoDelloStrumento) => boolean;
+  /// Il testo che si scrive e il tracciato aperto, che il documento non ha
+  /// ancora: chi tiene le bozze e le chiusure li ascolta e li fa scrivere.
+  sospeso: {
+    ascolta(ascolto: (tenuto: boolean) => void): Teardown;
+    /// Chiude ciò che è aperto come lo strumento cambiato; la promessa arriva
+    /// quando il passo è entrato.
+    /// Rifiuta con la ragione se non è entrato, `"nothing"` se non c'era niente
+    /// da scrivere.
+    registra(): Promise<CommitOutcome>;
+  };
   /// Una freccia durante il trascinamento di uno strumento del motore: va
   /// allo strumento, nell'anteprima del gesto, come in VectorCraft (la Forma
   /// parametrica e le forme ne cambiano i numeri mentre si trascina; uno
@@ -200,6 +212,16 @@ interface Interno {
   lasciato: boolean;
 }
 
+/// Com'è finito il `commit` che chiude un aperto: `"nothing"` se non c'era
+/// niente da scrivere (del testo battuto e poi tolto).
+type Chiusura = CommitOutcome | { readonly rifiuto: string };
+
+/// Il tracciato o il testo aperto fra un clic e l'altro.
+interface Aperto {
+  readonly primo: MotoreGesture;
+  ultimo: MotoreGesture;
+}
+
 /// Monta i gesti sul motore.
 export function installGestiMotore(ctx: EditorContext): void {
   const porta = ctx.options.motore;
@@ -234,7 +256,53 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// Il tracciato aperto di uno strumento a più clic: il gesto del primo
   /// clic (il nome del passo e la selezione di partenza) e quello dell'ultimo
   /// (la sua catena porta il `commit` che lo chiude).
-  let aperto: { readonly primo: MotoreGesture; ultimo: MotoreGesture } | null = null;
+  let aperto: Aperto | null = null;
+  /// L'aperto che ha qualcosa da perdere: del testo battuto, o un secondo
+  /// punto. Il primo clic da solo non disegna niente.
+  let tenuto: Aperto | null = null;
+  /// I `commit` di chiusura partiti e non ancora nel documento, e se l'aperto
+  /// aveva qualcosa da perdere: fin lì ce l'ha.
+  const chiusure = new Map<Promise<Chiusura>, boolean>();
+  const ascoltiSospeso = new Set<(tenuto: boolean) => void>();
+  const tieni = (): void => {
+    tenuto = aperto;
+    if (tenuto !== null) for (const ascolto of [...ascoltiSospeso]) ascolto(true);
+  };
+  /// Lo dice a chi ascolta, se non resta più niente da perdere.
+  const piuNiente = (): void => {
+    if (tenuto !== null || [...chiusure.values()].includes(true)) return;
+    for (const ascolto of [...ascoltiSospeso]) ascolto(false);
+  };
+  /// Non c'è più niente da perdere in `a` (senza, in nessuno).
+  const lasciaTenuto = (a: Aperto | null = tenuto): void => {
+    if (tenuto === null || tenuto !== a) return;
+    tenuto = null;
+    piuNiente();
+  };
+  /// L'aperto `a` si chiude con `lavoro`: da qui lo tiene la chiusura, e un
+  /// aperto nuovo comincia vuoto.
+  const inChiusura = (a: Aperto, lavoro: Promise<Chiusura>): Promise<void> => {
+    const teneva = tenuto === a;
+    if (teneva) tenuto = null;
+    chiusure.set(lavoro, teneva);
+    return lavoro.finally(() => {
+      chiusure.delete(lavoro);
+      if (teneva) piuNiente();
+    }).then(() => {});
+  };
+  ctx.sospeso = {
+    ascolta(ascolto) {
+      ascoltiSospeso.add(ascolto);
+      return () => ascoltiSospeso.delete(ascolto);
+    },
+    async registra() {
+      if (tenuto !== null && tenuto === aperto) chiudiAperto([]);
+      const esiti = await Promise.all(chiusure.keys());
+      await ultimo;
+      for (const esito of esiti) if (typeof esito === "object") throw new Error(esito.rifiuto);
+      return esiti.length > 0 && esiti.every((esito) => esito === "nothing") ? "nothing" : undefined;
+    },
+  };
   /// Toglie il tracciato aperto dalla sessione (`tieniAperto`): ogni volta
   /// che `aperto` cambia.
   let lasciaAperto: Teardown = () => {};
@@ -243,6 +311,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   const scrittura = new Scrittura(ctx.surface, {
     manda: (inputs) => {
       ingressi.push(...inputs);
+      tieni();
       programmaScrittura();
     },
     esci: () => {
@@ -1030,7 +1099,10 @@ export function installGestiMotore(ctx: EditorContext): void {
   /// anteprima. Se il motore lavora ancora (`busy`), il tracciato resta
   /// aperto coi suoi segni; se ha finito da sé, si chiude subito.
   const tieniAperto = (g: MotoreGesture, eventi: DrawingPointer[]): void => {
+    const seguito = aperto !== null;
     aperto = { primo: aperto?.primo ?? g, ultimo: g };
+    // Un clic dopo il primo: il tracciato ha un lato, il testo le sue parole.
+    if (tenuto !== null || (seguito && !scrive(g))) tieni();
     lasciaAperto();
     lasciaAperto = () => {};
     const ultimi = send(g, "preview", eventi);
@@ -1042,6 +1114,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       // clic dopo che lo continua: niente da fare qui.
       if (ctx.disposed || aperto?.ultimo !== g) return;
       if (esito === null) {
+        lasciaTenuto(aperto);
         aperto = null;
         lasciaScrittura();
         clearPreview(g);
@@ -1070,9 +1143,11 @@ export function installGestiMotore(ctx: EditorContext): void {
       const a = aperto;
       if (started === null || ctx.disposed || a === null || a.ultimo !== g) return;
       lasciaAperto();
+      let finita: (esito: Chiusura) => void = () => {};
       lasciaAperto = started.sessione.tieniAperto({
         chiusura: () => {
           if (aperto === a) aperto = null;
+          void inChiusura(a, new Promise<Chiusura>((resolve) => { finita = resolve; }));
           lasciaAperto = () => {};
           // Ciò che si è scritto e non è ancora partito va col commit.
           const scritti = ingressi.splice(0);
@@ -1082,11 +1157,11 @@ export function installGestiMotore(ctx: EditorContext): void {
         chiuso: (esito) => {
           if (esito !== null && "kind" in esito) {
             perso(g, esito);
-            chiusoCon(a, null);
+            finita(chiusoCon(a, null));
             return;
           }
           if (esito !== null && esito.losses.length > 0) porta!.trovate(esito.losses);
-          chiusoCon(a, esito);
+          finita(chiusoCon(a, esito));
         },
       });
     });
@@ -1094,17 +1169,22 @@ export function installGestiMotore(ctx: EditorContext): void {
 
   /// L'esito del `commit` che ha chiuso il tracciato aperto `a`: un passo col
   /// nome e la selezione di partenza del primo clic.
-  const chiusoCon = (a: { readonly primo: MotoreGesture; ultimo: MotoreGesture }, esito: DrawingOutcome | null): void => {
-    if (ctx.disposed) return;
+  const chiusoCon = (a: Aperto, esito: DrawingOutcome | null): Chiusura => {
+    const rifiutato = { rifiuto: testo("document.held_lost") };
+    if (ctx.disposed) return rifiutato;
     const g = a.ultimo;
     g.before = a.primo.before;
     g.label = a.primo.label;
     if (esito === null) {
       clearPreview(g);
       ctx.showHandles();
-      return;
+      return rifiutato;
     }
-    applyOutcome(g, esito, null);
+    const scritto = applyOutcome(g, esito, null);
+    if (scritto !== false) return scritto === null ? "nothing" : undefined;
+    const motivo = esito.refused === null ? null : motivoDelRifiuto(esito.refused);
+    // Il motore ha già lasciato ciò che era aperto: la ragione lo dice.
+    return motivo === null ? rifiutato : { rifiuto: testo("document.held_lost_why", { reason: t(motivo).replace(/\.$/, "") }) };
   };
 
   /// Chiude il tracciato aperto con i tasti `inputs` (nessuno: lo strumento
@@ -1121,8 +1201,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     // del tasto che chiude.
     const tutti = [...ingressi.splice(0), ...inputs];
     lasciaScrittura();
-    const done = send(a.ultimo, "commit", [], tutti).then((esito) => chiusoCon(a, esito));
-    ultimo = done;
+    ultimo = inChiusura(a, send(a.ultimo, "commit", [], tutti).then((esito) => chiusoCon(a, esito)));
     return true;
   };
 
@@ -1258,25 +1337,27 @@ export function installGestiMotore(ctx: EditorContext): void {
 
   /// L'esito del rilascio: le operazioni in un passo, la selezione, e lo si
   /// dice.
-  const applyOutcome = (g: MotoreGesture, outcome: DrawingOutcome, tap: ReturnType<typeof tapOf>): void => {
+  /// Dice che cosa ne è stato del documento: `true` scritto, `null` non c'era
+  /// niente da scrivere, `false` rifiutato.
+  const applyOutcome = (g: MotoreGesture, outcome: DrawingOutcome, tap: ReturnType<typeof tapOf>): boolean | null => {
     clearPreview(g);
     if (outcome.refused !== null) {
       ctx.select(outcome.selection);
       rifiutaGesto(ctx, g, outcome.refused);
-      return;
+      return outcome.refused === "empty" ? null : false;
     }
     const read = opsDellEsito(outcome.ops);
     if ("reason" in read) {
       console.error(`motore del disegno: un'operazione dell'esito non vale (${read.reason}): ${read.detail}`);
       ctx.select(g.before);
       ctx.announce(t("draw.rejected", { reason: t(MOTIVI[read.reason] ?? "draw.reason.invalid") }));
-      return;
+      return false;
     }
     const inner = interni.get(g)!;
     if (read.ops.length > 0) {
       if (ctx.commit(g.label, asGesture(read.ops)) === null) {
         ctx.select(g.before);
-        return;
+        return false;
       }
       ctx.lastTap = null;
       // Più oggetti tengono la cornice com'è diventata: prima di sceglierli,
@@ -1286,17 +1367,17 @@ export function installGestiMotore(ctx: EditorContext): void {
       ctx.announce(said(g, inner));
       // Il testo nuovo si scrive subito, nel campo «Testo» dell'ispettore.
       if (g.tool === "text") ctx.focusWords();
-      return;
+      return true;
     }
     ctx.select(outcome.selection);
     if (g.tool !== "select") {
       ctx.showHandles();
       // Un clic del Testo su un testo che c'è lo sceglie, per cambiarlo.
       if (g.tool === "text" && outcome.selection.length > 0) ctx.focusWords();
-      return;
+      return null;
     }
-    if (doubleTap(g, tap)) return;
-    ctx.announceSelection();
+    if (!doubleTap(g, tap)) ctx.announceSelection();
+    return null;
   };
 
   /// Il doppio tocco su un gruppo lo isola, come con lo strumento di oggi.
@@ -1351,6 +1432,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     // tracciato aperto che il gesto continuava.
     if (g.sent > 0) {
       void send(g, "cancel", []).finally(() => lasciaComandi(g));
+      lasciaTenuto();
       aperto = null;
       ingressi.length = 0;
       lasciaScrittura();

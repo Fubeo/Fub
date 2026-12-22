@@ -81,6 +81,13 @@ describe("margin/model", () => {
     ]);
   });
 
+  it("le schede di serie hanno al più un riquadro a filo, e rilette dal disco sono le stesse", () => {
+    for (const tab of DEFAULT_TABS) {
+      expect(tab.boxes.filter((b) => b.h === "fill").length, tab.id).toBeLessThanOrEqual(1);
+    }
+    expect(parseLayout(JSON.parse(JSON.stringify(defaultLayout())))).toEqual(defaultLayout());
+  });
+
   it("keeps draw.resources in s1 between draw.design and draw.history and skips unavailable views", () => {
     const s1 = DEFAULT_TABS.find((t) => t.id === "s1")!;
     expect(s1.boxes.map((b) => b.view)).toEqual([

@@ -226,7 +226,14 @@ export function mountExvSurface(
   let stroke: ExcalidrawStroke = currentExcalidrawStroke();
   // La Modifica (`exv-edit.ts`): i gesti cambiano gli elementi sul posto e,
   // al rilascio, il file si riscrive e va al documento come un'operazione.
+  // Ciò che il documento non ha ancora — la Sorgente prima della sua pausa, il
+  // testo che si batte sulla tela — si dice a chi tiene le bozze e le chiusure.
+  const pendingListeners = new Set<(on: boolean) => void>();
+  const tellPending = (on: boolean): void => {
+    for (const listener of [...pendingListeners]) listener(on);
+  };
   const editor: ExvEditor | null = host || !options.edit ? null : createExvEditor({
+    held: tellPending,
     file: () => file,
     text: () => sourceText,
     write: (next, origin) => {
@@ -450,10 +457,13 @@ export function mountExvSurface(
   // ——— le parole della riga: che cosa c'è nel disegno ———
   const statusListeners = new Set<() => void>();
   let words = "";
+  let dead = false;
   const sayWords = (): void => {
     const next = file?.ok ? exvWords(file.scene.elements) : "";
-    if (next === words) return;
+    const nextDead = file !== null && !file.ok;
+    if (next === words && nextDead === dead) return;
     words = next;
+    dead = nextDead;
     for (const listener of statusListeners) listener();
   };
 
@@ -517,6 +527,7 @@ export function mountExvSurface(
   const commitSource = (): void => {
     if (pending !== null) clearTimeout(pending);
     pending = null;
+    tellPending(false);
     const next = pre.textContent ?? "";
     if (next === sourceText || readOnly) return;
     const before = sourceText;
@@ -527,6 +538,7 @@ export function mountExvSurface(
   life.listen(pre, "input", () => {
     if (pending !== null) clearTimeout(pending);
     pending = setTimeout(commitSource, SOURCE_PAUSE);
+    tellPending(true);
   });
   life.listen(pre, "blur", () => {
     if (pending !== null) commitSource();
@@ -942,6 +954,7 @@ export function mountExvSurface(
     status: {
       counts: true,
       items: (): readonly SurfaceStatusItem[] => (words ? [{ id: "exv-words", text: words }] : []),
+      unreadable: () => dead && mode !== "source",
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);
@@ -967,8 +980,13 @@ export function mountExvSurface(
       sizing = requestAnimationFrame(sized);
     },
     setReadOnly(next) {
+      // Prima si scrive ciò che è a metà, poi si ferma: in sola lettura né la
+      // Sorgente né il testo sulla tela arrivano più al documento.
+      if (next && !readOnly) {
+        if (pending !== null) commitSource();
+        editor?.cancel();
+      }
       readOnly = next;
-      if (next) editor?.cancel();
       root.toggleAttribute("data-readonly", next);
       sourceSync();
       side?.refresh();
@@ -987,9 +1005,14 @@ export function mountExvSurface(
         sourceSync();
       },
       getDoc: () => sourceText,
-      pendingText: () => (pending !== null ? (pre.textContent ?? "") : null),
+      pendingText: () => (pending !== null ? (pre.textContent ?? "") : (editor?.typedText() ?? null)),
       commitPending() {
         if (pending !== null) commitSource();
+        editor?.settle();
+      },
+      watchPending(listener) {
+        pendingListeners.add(listener);
+        return () => pendingListeners.delete(listener);
       },
     },
     focus() {
