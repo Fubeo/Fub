@@ -3,9 +3,9 @@
 // ogni fotogramma. È la trasposizione di `glider` del prototipo (`core.js` 77).
 import type { Lifetime } from "../ui/lifetime";
 import { openLifetime } from "../ui/lifetime";
-import { motionDriver } from "./driver";
+import { motionDriver, type DriverRun } from "./driver";
 import { motionLevel } from "./level";
-import { GLIDE, type Spring } from "./spring";
+import { GLIDE, SAMPLE_MS, sampleSpring, springFor, type Spring } from "./spring";
 import { springValue } from "./value";
 
 export interface GliderOptions {
@@ -13,7 +13,17 @@ export interface GliderOptions {
   readonly lifetime: Lifetime;
   /** Osserva la misura del binario con `ResizeObserver` (di serie `true`). */
   readonly observe?: boolean;
+  /**
+   * La tacca della guida (`::before`) si allunga mentre corre in verticale
+   * (`bar` di `glider` nel prototipo, `core.js` 77). Di serie no.
+   */
+  readonly bar?: boolean;
 }
+
+/// Quanto si allunga la tacca per ogni pixel fatto in un fotogramma a 60 Hz, e
+/// di quanto al massimo: i numeri del prototipo.
+const BAR_STRETCH = 0.085;
+const BAR_STRETCH_MAX = 0.85;
 
 export interface Glider {
   /** Porta la pastiglia sul rettangolo di `target`, o la spegne se `null`. */
@@ -93,7 +103,37 @@ export function createGlider(
   const w = springValue({ spring, initial: 0, onUpdate: paint, lifetime: life });
   const h = springValue({ spring, initial: 0, onUpdate: paint, lifetime: life });
 
+  let barRun: DriverRun | null = null;
+  const stopBar = (): void => {
+    barRun?.cancel();
+    barRun = null;
+  };
+  life.add(stopBar);
+
+  /// La corsa della tacca da dov'è la pastiglia a `ty`: il fattore segue la
+  /// velocità, quindi a corsa ferma è 1. Sta tutta nei fotogrammi chiave dello
+  /// pseudo-elemento: niente variabile CSS riscritta a ogni fotogramma.
+  /// Ripresa a metà corsa parte dalla velocità di adesso, senza scatto.
+  const stretchBar = (ty: number): void => {
+    stopBar();
+    const from = y.get();
+    if (Math.abs(ty - from) < 0.5) return;
+    const velocity = y.velocity();
+    const { values, duration } = sampleSpring(springFor(spring, motionLevel() === "calm"), { from, to: ty, velocity }, SAMPLE_MS);
+    const frames = values.map((value, index) => {
+      const travelled = index === 0 && velocity !== 0
+        ? Math.abs(velocity) * SAMPLE_MS
+        : Math.abs((values[index + 1] ?? value) - (values[index - 1] ?? value)) / 2;
+      const stretch = Math.min(BAR_STRETCH_MAX, travelled * BAR_STRETCH);
+      return { transform: `scaleY(${1 + stretch})` };
+    });
+    barRun = motionDriver().play(glide, frames, { duration, delay: 0, easing: "linear", pseudo: "::before" }, () => {
+      barRun = null;
+    });
+  };
+
   const hide = (clearPending = true): void => {
+    stopBar();
     active = false;
     currentTarget = null;
     if (clearPending) pendingTarget = null;
@@ -167,6 +207,7 @@ export function createGlider(
     active = true;
     glide.style.opacity = "1";
     if (snap) {
+      stopBar();
       painting = true;
       x.jump(tx);
       y.jump(ty);
@@ -179,6 +220,7 @@ export function createGlider(
       // larghezza di adesso, perché fino al primo fotogramma non si veda quella
       // d'arrivo.
       paint();
+      if (options?.bar) stretchBar(ty);
       x.set(tx);
       y.set(ty);
       w.set(tw);
