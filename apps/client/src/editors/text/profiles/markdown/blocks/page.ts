@@ -27,7 +27,7 @@ import { blocksOptions, type BlocksOptions } from "./handles";
 import { headerHiddenUntil } from "./header-guard";
 import { withLineBreaks } from "../../../line-breaks";
 import { noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
-import { fitPageTitle, pageData as pageDataOf, pageStops, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
+import { fitPageTitle, pageData as pageDataOf, pageStops, pageTitleTyped, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
 import { firstHeading, retitled, sameTitle, type FirstHeading } from "../page/title";
 import { TITLE_KEY } from "../page/title-source";
 import { freshTitle } from "./fresh-title";
@@ -358,6 +358,9 @@ function keptCoverMount(
 function hostFor(view: EditorView, root: HTMLElement): PageHost {
   const options = view.state.facet(blocksOptions);
   const subpage = options.subpage;
+  // Il nome che la pagina prende davvero: `Archivio/Nuova` sposta il file e la
+  // pagina si chiama `Nuova`.
+  const renamedTitle = (name: string): string => options.renamedPage?.(name.trim()) ?? name.trim();
   return {
     writing: true,
     mountImage: keptCoverMount(root, options.mountImage),
@@ -384,12 +387,10 @@ function hostFor(view: EditorView, root: HTMLElement): PageHost {
     rename: options.rename ? async (name) => {
       const before = options.page?.() ?? "";
       const problem = await options.rename!(name);
-      // Il nome che la pagina prende davvero: `Archivio/Nuova` sposta il file
-      // e la pagina si chiama `Nuova`.
-      const after = options.renamedPage?.(name.trim()) ?? name.trim();
-      if (typeof problem !== "string" && before !== "") retitleView(view, before, after);
+      if (typeof problem !== "string" && before !== "") retitleView(view, before, renamedTitle(name));
       return problem;
     } : undefined,
+    renamedTitle,
     writeTitle: (name, expected) => writeTitleInNote(view, name, expected),
     notify: options.notify,
     subpage: subpage ? async (name) => {
@@ -463,7 +464,7 @@ function draw(root: HTMLElement, view: EditorView, data: PageData): void {
   const active = root.ownerDocument.activeElement;
   const focused = active instanceof HTMLElement && root.contains(active) ? active : null;
   const title = root.querySelector<HTMLTextAreaElement>("textarea.cm-fub-page-title");
-  const typed = title && before && title.value !== before.data.title
+  const typed = title && before && pageTitleTyped(title)
     ? { value: title.value, start: title.selectionStart, end: title.selectionEnd, direction: title.selectionDirection }
     : null;
   const key = focused ? focusKey(focused) : null;

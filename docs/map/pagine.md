@@ -64,6 +64,7 @@
 - Che cosa può fare un componente di terzi e come viene confinato? → [architecture/plugin-security.md](../architecture/plugin-security.md)
 - Come l'host salva un documento di videoscrittura senza perdere niente e come il correttore serve ogni superficie? → [architecture/rich-surface-and-proofing.md](../architecture/rich-surface-and-proofing.md)
 - Come attraversano Fub operazioni brevi, eventi e lavoro lungo (job)? → [architecture/runtime-events-and-jobs.md](../architecture/runtime-events-and-jobs.md)
+- Che cosa succede al testo degli ultimi istanti quando si chiude, si ricarica, si cambia vault o il sistema ferma Fub? → [architecture/page-leaving.md](../architecture/page-leaving.md)
 - Come restano coerenti path, documenti, cache e sidecar durante le modifiche? → [architecture/storage-and-identity.md](../architecture/storage-and-identity.md)
 
 ## Sviluppo (`development/`)

@@ -163,7 +163,7 @@ chiusura, rilascio, ricarica, cambio da fuori, conflitto, recupero, rinomina,
 cancellazione) la sessione chiede `commitPending`, e nei passi asincroni ne
 aspetta la promessa (`settled`); il controller lo chiede prima di staccare una
 superficie. Se l'anteprima non riesce (una formula, un foglio a comandi) la
-bozza tiene l'ultimo testo accettato.
+bozza tiene l'ultimo testo accettato ([chi chiude](page-leaving.md)).
 
 Ogni sessione fissa alla nascita il vault in cui il documento è stato letto e lo
 nomina (`vault`) in ogni lettura, scrittura, bozza e scarto di bozza: il vault

@@ -378,6 +378,10 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// I pannelli dell'editor di adesso, nell'ispettore dello Scrittoio (C1).
   let chrome: InspectorChrome | null = null;
   const panelListeners = new Set<() => void>();
+  const pendingListeners = new Set<(on: boolean) => void>();
+  const pendingChanged = (on: boolean): void => {
+    for (const listener of [...pendingListeners]) listener(on);
+  };
   const panelReveals = new Set<(id: string) => void>();
   /// Vero se l'ispettore ha le schede del disegno: con l'editor e il foglio
   /// in vista.
@@ -390,6 +394,9 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   };
   /// Chi ascolta la banda di stato (E1).
   const statusListeners = new Set<() => void>();
+  /// Il testo di adesso non si legge come disegno, dall'inizio o dopo una scena.
+  const unreadable = (): boolean => broken !== null || opened?.kind === "unreadable";
+  let saidUnreadable = false;
   const statusChanged = (): void => {
     for (const listener of [...statusListeners]) listener();
     hints?.changed();
@@ -738,6 +745,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     });
     mounted.setReadOnly(readOnly);
     editorLifetime.add(mounted.status.subscribe(statusChanged));
+    editorLifetime.add(mounted.watchPending(pendingChanged));
+    editorLifetime.add(() => pendingChanged(false));
     if (made !== null) {
       editorLifetime.add(made.panels.subscribe(panelsChanged));
       editorLifetime.add(
@@ -1087,11 +1096,13 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     if (image) showImage();
     if (hadFocus && drawHost.hidden) focusAfterUndo();
     const tabs = chrome !== null && !drawHost.hidden;
+    const readChanged = unreadable() !== saidUnreadable;
+    saidUnreadable = unreadable();
     if (tabs !== tabsOffered) {
       tabsOffered = tabs;
       panelsChanged();
       statusChanged();
-    }
+    } else if (readChanged) statusChanged();
     standing.changed();
     hints?.changed();
   };
@@ -1259,6 +1270,13 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         show(open(next), false);
       },
       getDoc: () => text,
+      // Senza `pendingText`: il testo che si scrive è nel motore, e per la bozza
+      // vale l'ultimo disegno accettato. Per questo una ricarica chiede sempre.
+      commitPending: () => editor?.commitPending(),
+      watchPending(listener) {
+        pendingListeners.add(listener);
+        return () => pendingListeners.delete(listener);
+      },
     },
     drawing: {
       write(next) {
@@ -1318,6 +1336,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     status: {
       counts: true,
       items: () => (tabsOffered && editor !== null ? editor.status.items() : []),
+      unreadable,
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);

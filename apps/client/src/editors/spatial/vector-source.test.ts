@@ -89,14 +89,14 @@ function module(): SvgSourceModule {
   };
 }
 
-function mount(drawing?: DrawingLink): EditorSurface {
+function mount(drawing?: DrawingLink, extra: Partial<EditorSurface> = {}): EditorSurface {
   const promise = new Promise<SvgSourceModule>((resolve, reject) => {
     loader = { resolve, reject, calls: 0 };
   });
   return withSourceMode(
     { paneId: "p1", documentId: "disegni/casa.svg", parent },
     (context) => {
-      inner = fakeSurface("inner", log);
+      inner = fakeSurface("inner", log, VECTOR_MODES, extra);
       context.parent.append(Object.assign(document.createElement("div"), { className: "vector-surface" }));
       return inner;
     },
@@ -297,6 +297,18 @@ describe("la terza modalità", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("un disegno che non si legge si legge in Sorgente, e lo stato lo sa", async () => {
+    const status = { counts: true, items: () => [], subscribe: () => () => {}, unreadable: () => true };
+    const surface = mount(undefined, { status });
+    expect(surface.status!.unreadable!()).toBe(true);
+    surface.setMode("svg-source");
+    loader.resolve(module());
+    await vi.waitFor(() => expect(source).not.toBeNull());
+    expect(surface.status!.unreadable!()).toBe(false);
+    surface.setMode("draw");
+    expect(surface.status!.unreadable!()).toBe(true);
   });
 
   it("un caricamento fallito lo dice, e le altre modalità restano", async () => {

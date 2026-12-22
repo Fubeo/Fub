@@ -789,6 +789,7 @@ export const IT_ESPLORA = {
 "base.group.order.asc": "Gruppi dalla A alla Z",
 "base.group.order.desc": "Gruppi dalla Z alla A",
 "base.lane.taken": "Serve un nome di colonna nuovo, non vuoto e più corto di 256 caratteri",
+"base.not_ready": "La Base non è ancora pronta: riprova fra poco.",
 "base.cell.unsaved": "«{name}»: la modifica non è stata scritta. {reason}",
 "base.cell.read_only": "La Base ora è in sola lettura.",
 "base.cell.conflict": "«{name}» è cambiata mentre scrivevi in «{column}»: il tuo testo non è ancora scritto. Scegli quale tenere.",

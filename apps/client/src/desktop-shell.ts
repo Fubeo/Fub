@@ -99,7 +99,7 @@ import {
   synchronize,
 } from "./panels/document";
 import { expectDocumentWrite, flushPendingSave } from "./state/document-session";
-import { drainDocumentWindows, openCurrentInNewWindow } from "./state/document-windows";
+import { openCurrentInNewWindow } from "./state/document-windows";
 import { mountExplorer } from "./panels/explorer";
 import { mountPageIcons } from "./state/page-icons";
 import { mountPeople } from "./state/people";
@@ -699,14 +699,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       syncOnboarding();
       applyAdaptive();
     },
-    prepareSwitch: async () => {
-      if (life.closed) return false;
-      if (!await drainDocumentWindows()) return false;
-      const pending = await flushPendingSave();
-      if (pending.length === 0) return true;
-      notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
-      return false;
-    },
+    prepareSwitch: () => vaultSession.leave(() => !life.closed),
     isOpening: () => opening,
     currentVault: () => state.vaultRoot,
     returnTo: async (path) => {

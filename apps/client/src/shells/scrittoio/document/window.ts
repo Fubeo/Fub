@@ -301,6 +301,12 @@ export function bootDocumentWindow(series: SeriesFallback): void {
     bridge.resolveConflict("mine");
   });
   page.listen(discard, "click", () => void discardChosen());
+  // Una ricarica non aspetta il ponte: se la finestra principale non ha ancora
+  // confermato del testo, la webview chiede prima di lasciare la pagina. La
+  // chiusura non passa di qui: la guida la finestra principale, che lo svuota.
+  page.listen(window, "beforeunload", (event) => {
+    if (bridge.undelivered()) event.preventDefault();
+  });
   page.listen(window, "pagehide", () => {
     // Il ponte dice se ha consegnato tutto: se no, l'editor resta, col testo
     // che la finestra principale non ha ancora ricevuto.

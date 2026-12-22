@@ -37,7 +37,9 @@ import type { RelationLinkers } from "../../../../../state/relation-linkers";
 import { openIconPicker } from "./icon-picker";
 import { openTypeChooser, TYPE_KEY, typeIconElement, typeNoticeElement, typeStamp } from "./note-type";
 import { errorText } from "../../../../../host/errors";
+import { t } from "../../../../../i18n/strings";
 import { composingKey } from "../../../../../kit/ime";
+import { declareField } from "../../../../../state/open-fields";
 import { focusableElements } from "../../../../../ui/a11y";
 import { PAGE_FONTS, pageClassesWith } from "./classes";
 
@@ -236,6 +238,9 @@ export interface PageHost {
   /// Rinomina col titolo scritto; `null` (o quanti link ha aggiornato) se
   /// è andata.
   rename?(name: string): Promise<PageRenameAnswer>;
+  /// Il titolo che la pagina mostra dopo una rinomina riuscita col titolo
+  /// `name`: per `Archivio/Nuova` è `Nuova`.
+  renamedTitle?(name: string): string;
   /// Il titolo che viene da `title:` (UX-413): riscrive la voce, se vale
   /// ancora `expected` (`entryStamp`), con un passo d'annullamento, e l'H1
   /// ripiegato nello stesso gesto. Il file non cambia nome.
@@ -570,6 +575,26 @@ export function fitPageTitle(title: HTMLTextAreaElement): boolean {
   return title.style.height !== before;
 }
 
+/// Una rinomina partita dal titolo e non ancora tornata. Sta con la testata e
+/// non col campo: la nota può cambiare intanto e la testata si ridisegna, e il
+/// campo nuovo la segue al posto di quello vecchio.
+interface TitleRename {
+  readonly name: string;
+  /// Un rifiuto lascia nel campo il testo scritto, e non avvisa: lo dice chi
+  /// l'ha chiesta.
+  keep: boolean;
+  readonly answer: Promise<PageRenameAnswer>;
+}
+const RENAMES = new WeakMap<HTMLElement, TitleRename>();
+
+/// Il titolo che ogni campo ha già scritto, o quello con cui è nato.
+const WRITTEN = new WeakMap<HTMLTextAreaElement, string>();
+
+/// Nel campo del titolo c'è del testo che nessuno ha ancora scritto.
+export function pageTitleTyped(title: HTMLTextAreaElement): boolean {
+  return title.value !== WRITTEN.get(title);
+}
+
 /// Il titolo in Scrittura: un campo che va a capo come il titolo del
 /// prototipo, su più righe se il nome è lungo, ma senza a capo veri. Invio o
 /// l'uscita rinominano (o, per il titolo che viene da `title:`, riscrivono la
@@ -584,7 +609,13 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   title.className = "cm-fub-page-title";
   title.dataset.pageNav = "";
   title.dataset.titleFrom = data.titleFrom;
-  title.value = data.title;
+  /// Il campo dice `name`, e non ha niente da scrivere.
+  const settle = (name: string): void => {
+    WRITTEN.set(title, name);
+    title.value = name;
+  };
+  const current = (): string => WRITTEN.get(title)!;
+  settle(data.title);
   title.spellcheck = false;
   title.autocomplete = "off";
   title.setAttribute("aria-label", liveStrings.t("page.title"));
@@ -592,13 +623,15 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   title.placeholder = liveStrings.t("page.title.placeholder");
   title.title = liveStrings.t(fromProperty ? "page.title.property" : data.folder ? "page.title.folder" : "page.title.file");
   title.readOnly = data.readOnly || (fromProperty ? data.unreadable || !host.writeTitle : !data.renamable || !host.rename);
-  let busy = false;
+  const locked = title.readOnly;
+  /// La scrittura del titolo in volo; la ragione se non riesce.
+  let writing: Promise<string | null> | null = null;
   // L'altezza segue le righe: quando cambia, chi ospita rimisura la testata.
   const fit = (): void => {
     if (fitPageTitle(title)) host.measure();
   };
   const restore = (): void => {
-    title.value = data.title;
+    title.value = current();
     fit();
   };
   // A larghezza nuova (il riquadro stretto, la finestra) il nome va a capo
@@ -649,45 +682,92 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
   life.listen(title, "dragstart", (event) => { event.preventDefault(); });
   // Il titolo di `title:`: una scrittura nel frontmatter, con l'H1 ripiegato,
   // e il file tiene il suo nome.
-  const writeTitle = (name: string): void => {
+  const writeTitle = (name: string, keep: boolean): string | null => {
+    // La scrittura ridisegna la testata prima di tornare: il campo dice già il
+    // titolo nuovo, e quello rifatto non ci rimette il testo battuto.
+    const before = current();
+    const text = title.value;
+    settle(name);
     const outcome = host.writeTitle!(name, data.titleStamp);
+    if (outcome !== "written") {
+      settle(before);
+      title.value = text;
+    }
     if (outcome === "written") {
       host.notify?.(titleWrittenNotice(name, data.page), "info");
-      return;
+      return null;
     }
-    if (life.closed) return;
+    const conflict = liveStrings.t("page.title.conflict");
+    if (life.closed || keep) return outcome === "conflict" ? conflict : t("document.held_refused");
     restore();
-    if (outcome === "conflict") host.notify?.(liveStrings.t("page.title.conflict"), "guasto");
+    if (outcome === "conflict") host.notify?.(conflict, "guasto");
+    return null;
   };
-  const commit = async (): Promise<void> => {
-    const name = oneLineTitle(title.value).trim();
-    if (busy || title.readOnly || (fromProperty ? !host.writeTitle : !host.rename)) return;
-    if (name === "" || name === data.title) {
+  const typed = (): string => oneLineTitle(title.value).trim();
+  const writable = (): boolean => writing === null && !title.readOnly && Boolean(fromProperty ? host.writeTitle : host.rename);
+  /// Scrive il titolo. Con `keep` un rifiuto non rimette quello di prima e non
+  /// avvisa: torna la ragione, e il testo resta nel campo.
+  const commit = async (keep = false): Promise<string | null> => {
+    const name = typed();
+    if (!writable()) {
+      const run = RENAMES.get(root);
+      if (run && keep) run.keep = true;
+      return writing;
+    }
+    if (name === "" || name === current()) {
       restore();
-      return;
+      return null;
     }
-    if (fromProperty) {
-      writeTitle(name);
-      return;
-    }
-    if (!host.rename) return;
-    busy = true;
+    if (fromProperty) return writeTitle(name, keep);
+    const run: TitleRename = {
+      name,
+      keep,
+      answer: host.rename!(name).catch((error: unknown) =>
+        liveStrings.t("page.rename_failed", { name, reason: errorText(error, "specie") })),
+    };
+    RENAMES.set(root, run);
+    // Prima di chi la segue: a rinomina tornata nessun campo nuovo la trova.
+    void run.answer.then(() => RENAMES.delete(root));
+    writing = follow(run);
+    return writing;
+  };
+  const follow = async (run: TitleRename): Promise<string | null> => {
     title.readOnly = true;
     root.setAttribute("aria-busy", "true");
-    const problem = await host.rename(name).catch((error: unknown) =>
-      liveStrings.t("page.rename_failed", { name, reason: errorText(error, "specie") }));
-    busy = false;
+    const problem = await run.answer;
+    writing = null;
     root.removeAttribute("aria-busy");
-    if (life.closed) return;
-    title.readOnly = false;
+    // La testata si è ridisegnata: l'esito è del campo nuovo.
+    if (life.closed) return typeof problem === "string" ? problem : null;
+    title.readOnly = locked;
     if (typeof problem === "string") {
+      if (run.keep) return problem;
       restore();
       host.notify?.(problem, "guasto");
-      return;
+      return problem;
     }
-    host.notify?.(renamedNotice(data.folder ? name : `${name}.md`, problem?.links ?? 0), "info");
+    // Il nome che la pagina ha preso, non il testo battuto: `Archivio/Nuova` ha
+    // già spostato il file, e riscriverlo lo sposterebbe di nuovo.
+    settle(host.renamedTitle?.(run.name) ?? run.name);
+    fit();
+    host.notify?.(renamedNotice(data.folder ? run.name : `${run.name}.md`, problem?.links ?? 0), "info");
     host.refresh();
+    return null;
   };
+  const going = RENAMES.get(root);
+  if (going && !fromProperty) {
+    title.value = going.name;
+    writing = follow(going);
+  }
+  life.add(declareField({
+    name: () => data.page,
+    holds: () => writing !== null || (writable() && typed() !== "" && typed() !== current()),
+    text: () => (writing === null ? typed() : null),
+    commit: async () => {
+      const problem = await commit(true);
+      if (problem !== null) throw new Error(problem);
+    },
+  }));
   life.listen(title, "keydown", (event) => {
     if (composingKey(event)) return;
     // Il titolo senza una modifica sua non ha niente da annullare: Ctrl+Z vale
@@ -695,7 +775,7 @@ function titleField(data: PageData, host: PageHost, root: HTMLElement, life: Lif
     // lasciar fare a WebKit un annulla suo, un passo sì e uno no). Chi ha
     // scritto nel titolo annulla prima ciò che ha scritto lì (IMP-6105).
     const history = historyKey(event);
-    if (history && title.value === data.title) {
+    if (history && title.value === current()) {
       const run = history === "undo" ? host.undo : host.redo;
       if (run) {
         event.preventDefault();

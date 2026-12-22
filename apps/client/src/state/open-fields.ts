@@ -1,0 +1,72 @@
+// I campi aperti che scrivono **fuori** dal testo della loro superficie: il
+// foglietto di un PDF, la cella di una Base, il titolo e le proprietà di una
+// nota. La sessione del documento non sa che tengono del testo, perché ciò che
+// scrivono è un altro documento, un comando o il nome del file, e scrivono
+// quando si chiudono (Invio, il fuoco che se ne va). Qui si dichiarano a chi
+// porta via la pagina: la chiusura, il vault, la ricarica.
+import { t } from "../i18n/strings";
+import type { Teardown } from "../ui/lifetime";
+import { HELD_WAIT_MS, heldReason, inTime, withExit, type HeldRefusal } from "./document-session-held";
+
+export interface OpenField {
+  /// Di che cosa si parla nell'avviso: il documento, o la proprietà.
+  name(): string;
+  /// Tiene del testo non ancora scritto, o la sua scrittura è in volo.
+  holds(): boolean;
+  /// Il testo che scriverebbe adesso, per non scriverlo due volte; `null` se è
+  /// già partito e si aspetta soltanto.
+  text(): string | null;
+  /// Lo scrive adesso, e aspetta che sia scritto. Se non si può rifiuta con la
+  /// ragione, e il testo resta dov'è.
+  commit(): void | Promise<void>;
+  /// Il rifiuto dice già come uscirne (una scelta da fare). Di serie si dice che
+  /// Esc nel campo lascia il testo di prima: chi si dichiara deve farlo.
+  explained?(): boolean;
+}
+
+const fields = new Set<OpenField>();
+
+/// Dichiara un campo, finché non si chiama il disposer.
+export function declareField(field: OpenField): Teardown {
+  fields.add(field);
+  return () => fields.delete(field);
+}
+
+const holding = (): OpenField[] => [...fields].filter((field) => field.holds());
+
+/// Di che cosa parlano i campi che tengono del testo.
+export function heldFields(): string[] {
+  return holding().map((field) => field.name());
+}
+
+/// Se la pagina sparisse adesso si perderebbe il testo di un campo.
+export function fieldsHold(): boolean {
+  return holding().length > 0;
+}
+
+/// Fa scrivere i campi che tengono del testo, e dice quali non ci sono
+/// riusciti. Un campo in cui si scrive intanto ne tiene ancora: chi chiama
+/// ricontrolla `fieldsHold`, e richiama con lo stesso `written`: i testi già
+/// scritti in questa chiusura. Un campo che dopo una scrittura riuscita tiene
+/// ancora lo stesso testo **non si riscrive**: la scrittura può essere un gesto
+/// che ripetuto fa altro (una rinomina), e non finirebbe mai. Si riconosce dal
+/// testo e non dal campo, che intanto può essere stato ridisegnato.
+export async function commitFields(ms = HELD_WAIT_MS, written = new Set<string>()): Promise<HeldRefusal[]> {
+  const held = holding().map((field) => {
+    const text = field.text();
+    return { field, name: field.name(), text, again: text !== null && written.has(text) };
+  });
+  const refused = await Promise.all(held.map(async ({ field, name, text, again }): Promise<HeldRefusal | null> => {
+    if (again) return { doc: name, reason: withExit(t("document.held_again")) };
+    try {
+      const done = field.commit();
+      if (done) await inTime(done, ms);
+      if (text !== null) written.add(text);
+      return null;
+    } catch (error) {
+      const reason = heldReason(error) || t("document.held_refused");
+      return { doc: name, reason: field.explained?.() ? reason : withExit(reason) };
+    }
+  }));
+  return refused.filter((each) => each !== null);
+}

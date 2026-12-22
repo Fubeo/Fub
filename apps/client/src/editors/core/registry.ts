@@ -3,6 +3,7 @@ import type { Look } from "../../theme/content-look";
 import type { SourceKind } from "../../host/enums.generated";
 import type { PaneMode, SelectionSet, Span, SyntaxForm } from "../../host/contract";
 import type { DocumentUpdate, EditorChange } from "./text-operation";
+import type { CommitOutcome, WritesInFlight } from "../../state/document-session-contract";
 import type { SurfaceEditorActions } from "./editor-actions";
 import type { SurfaceMenu, SurfaceMenuEntry, SurfaceMiniBar } from "./editor-menu";
 
@@ -211,13 +212,15 @@ export interface SurfaceBuffer {
    * cell confirmed by its provider) returns the promise of that step: the
    * session waits for it before it saves, reads the disk or closes.
    */
-  commitPending?(): void | Promise<void>;
+  commitPending?(): CommitOutcome | Promise<CommitOutcome>;
   /**
    * Calls `listener` each time the held-back text changes, with whether some
    * is left. The call does no other work: the session asks `pendingText` only
    * when it writes a draft. The returned disposer stops the calls.
    */
   watchPending?(listener: (pending: boolean) => void): () => void;
+  /** Confirmed writes the host has not accepted yet (see `WritesInFlight`). */
+  readonly inFlight?: WritesInFlight;
 }
 
 /**
@@ -473,7 +476,13 @@ export interface SurfaceStatusItem {
 export interface SurfaceStatus {
   readonly counts: boolean;
   items(): readonly SurfaceStatusItem[];
-  /** Called when an item may have changed: an edit, the selection, the mode. */
+  /**
+   * The surface could not read the document as it is now, and says so in its
+   * place: the shell then never calls it «Salvato» (`shownSaveState`). False in
+   * a mode that shows the text as written. Without it, the document was read.
+   */
+  unreadable?(): boolean;
+  /** Called when an item or `unreadable` may have changed: an edit, the selection, the mode. */
   subscribe(listener: () => void): () => void;
 }
 

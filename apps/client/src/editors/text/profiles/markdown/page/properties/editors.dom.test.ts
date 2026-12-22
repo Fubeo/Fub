@@ -15,6 +15,7 @@ import { parseDateInput } from "./editors";
 import { loadLazyParts } from "../../../../../../ui/lazy-part";
 import { plainText } from "../../../../../../ui/notify";
 import "../../../../../../i18n/strings";
+import { commitFields, fieldsHold } from "../../../../../../state/open-fields";
 import { parsedView } from "../../test-support";
 
 // I pezzi che arrivano con un `import()` (`ui/lazy-part.ts`) qui ci sono già,
@@ -157,6 +158,23 @@ describe("testo e numero, in riga", () => {
     const asText = parsePropertyTypes(JSON.stringify({ version: 1, types: { codice: "text" } }));
     const other = mount("---\ncodice: 0042\n---\n", { propertyTypes: () => asText });
     expect(row(other.view, "codice").dataset.kind).toBe("text");
+  });
+});
+
+describe("il campo in riga e la pagina che se ne va", () => {
+  it("scrive senza che il fuoco se ne vada; un numero che non lo è resta nel campo", async () => {
+    const { view } = mount("---\npagine: 12\n---\nTesto");
+    valueOf(view, "pagine").click();
+    const input = row(view, "pagine").querySelector<HTMLInputElement>("input")!;
+    expect(fieldsHold()).toBe(false);
+    input.value = "tante";
+    expect((await commitFields()).map(({ doc }) => doc)).toEqual(["pagine"]);
+    expect(row(view, "pagine").querySelector("input")).toBe(input);
+    expect(text(view)).toBe("---\npagine: 12\n---\nTesto");
+    input.value = "13";
+    expect(await commitFields()).toEqual([]);
+    expect(text(view)).toBe("---\npagine: 13\n---\nTesto");
+    expect(fieldsHold()).toBe(false);
   });
 });
 

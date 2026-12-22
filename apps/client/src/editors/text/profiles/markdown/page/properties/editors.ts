@@ -12,7 +12,7 @@ import { createList, openPopover, type PopoverHandle } from "../../../../../../k
 import { resolvedLanguage } from "../../../../../../i18n/strings";
 import { iconEl } from "../../../../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../../../../ui/lifetime";
-import { withCode } from "../../../../../../ui/notify";
+import { plainText, withCode } from "../../../../../../ui/notify";
 import type { PropertyEntry, PropertyWrite } from "../../properties";
 import { parseDateInput, saidDay } from "../../dates";
 
@@ -27,6 +27,7 @@ import { errorText } from "../../../../../../host/errors";
 import { pageName } from "../../../../../../rules/mirrored";
 import { pathWithoutExtension } from "../../kinds";
 import { composingKey } from "../../../../../../kit/ime";
+import { declareField } from "../../../../../../state/open-fields";
 
 /// Un editor aperto su una chiave: l'impronta che porta alla scrittura.
 interface Session {
@@ -206,6 +207,22 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
   own.listen(input, "blur", () => {
     if (!closed && confirm()) close(false);
   });
+  // Chi porta via la pagina fa scrivere il campo come un clic fuori. Ciò che
+  // un clic fuori lascerebbe cadere (un numero che non lo è) o scriverebbe
+  // sopra (la seconda conferma di un conflitto) qui resta aperto.
+  own.add(declareField({
+    name: () => entry.key,
+    holds: () => !closed && (input.value !== initial || box.hasAttribute("data-conflict")),
+    text: () => input.value,
+    commit: () => {
+      if (box.hasAttribute("data-conflict")) throw new Error(conflictText(state));
+      if (kind === "number" && input.value.trim() !== "" && parseNumber(input.value) === null) {
+        throw new Error(plainText(liveStrings.t("page.properties.not_number")));
+      }
+      if (!confirm()) throw new Error(conflictText(state));
+      close(false);
+    },
+  }));
 }
 
 /// Un riquadro della testata ancorato al valore: dura quanto `life`, e

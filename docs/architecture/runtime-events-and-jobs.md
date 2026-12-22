@@ -283,7 +283,7 @@ il testo, quindi non aspetta la scrittura del file che deve coprire (#485).
   prestito condiviso breve e scrivono dopo averlo lasciato. Le bozze non
   toccano anagrafe, indici né eventi; un lucchetto interno a
   `fub-kernel/src/drafts.rs` le tiene in fila con le migrazioni della
-  rinomina.
+  rinomina. Chiudendo o ricaricando: [Quando la pagina se ne va](page-leaving.md).
 
 ### Chi prende il turno per un comando
 

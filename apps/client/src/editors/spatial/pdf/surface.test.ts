@@ -263,6 +263,13 @@ describe("senza il PDF", () => {
     await vi.waitFor(() => expect(notices()).toEqual(["Queste annotazioni non nominano un PDF del vault: si vedono su pagine bianche.", SIZE_UNKNOWN]));
   });
 
+  it("un file di annotazioni che non si legge lo dice allo stato", () => {
+    const { surface } = mount("<svg><g></svg>", "Bando.pdf.fubann");
+    expect(surface.status!.unreadable!()).toBe(true);
+    surface.buffer!.syncDoc(NEW);
+    expect(surface.status!.unreadable!()).toBe(false);
+  });
+
   // #321: le annotazioni scritte sulla A4 di ripiego cadevano fuori dalla
   // pagina quando poi il PDF si leggeva, più piccolo. Finché la misura vera
   // non è nota il foglio non scrive, e lo dice.

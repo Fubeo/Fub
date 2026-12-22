@@ -11,6 +11,7 @@
 import type { SurfaceStatus } from "../editors/core/registry";
 import { resolvedLanguage, t } from "../i18n/strings";
 import { documentSessions } from "../state/document-session";
+import { shownSaveState, type SaveState } from "../state/saving";
 import type { MenuItem } from "../ui/menu";
 import { graphPaneOf } from "./graph-pane";
 
@@ -90,13 +91,38 @@ function bandSays(): boolean {
 
 const READ_ONLY = /\.(pdf|png|jpe?g|gif|webp|avif|bmp|ico|tiff?)$/i;
 
+/// Lo stato del salvataggio da dire di `doc`, che la superficie con `status`
+/// mostra: la stessa regola (`shownSaveState`) nella nota del menu ⋯, in
+/// `#save-state` e in `.status-save`. `null` è nessuna parola. La domanda va
+/// alla collezione (`saveState`), che conosce anche i documenti a pacchetto:
+/// `get` di un Word non trova niente.
+export function paneSaveState(doc: string, status: SurfaceStatus | null | undefined): SaveState | null {
+  return shownSaveState(documentSessions.saveState(doc), status?.unreadable?.() ?? false);
+}
+
+/// Segue lo stato della superficie che `statusOf` dà adesso, per chi ridisegna
+/// il salvataggio: `follow` si chiama a ogni ridisegno e cambia ascolto solo se
+/// è cambiata la superficie.
+export function surfaceStatusFollower(draw: () => void): { follow(status: SurfaceStatus | null): void; stop(): void } {
+  let heard: SurfaceStatus | null = null;
+  let stopHearing: (() => void) | null = null;
+  const follow = (status: SurfaceStatus | null): void => {
+    if (status === heard) return;
+    stopHearing?.();
+    heard = status;
+    stopHearing = status?.subscribe(draw) ?? null;
+  };
+  return { follow, stop: () => follow(null) };
+}
+
 /// La parola del salvataggio per la nota: «Salvataggio…» mentre scrive,
-/// «Salvato» quando ha scritto, nulla senza un documento aperto.
-function savedWord(doc: string | null | undefined): string {
+/// «Salvato» quando ha scritto, nulla senza un documento aperto o per un file
+/// che non si è potuto leggere.
+function savedWord(doc: string | null | undefined, status: SurfaceStatus | null | undefined): string {
   // Come il simulatore, niente parola per ciò che Fub non scrive: un PDF,
   // un'immagine.
   if (!doc || READ_ONLY.test(doc)) return "";
-  const state = documentSessions.get(doc)?.saveState() ?? null;
+  const state = paneSaveState(doc, status);
   if (state === null) return "";
   if (state === "fallito" || state === "conflitto") return t("finestra.status.failed");
   if (state === "non_salvato" || state === "in_corso") return t("finestra.status.saving");
@@ -115,7 +141,7 @@ export function paneStatsItems(doc: string | null | undefined, status: SurfaceSt
   const list = status?.items() ?? [];
   // Le voci da premere diventano voci del menu e non si ripetono nella nota.
   const said = list.filter((item) => item.open === undefined);
-  const text = [extra, ...said.map((item) => item.text), ...(doc && views && !READ_ONLY.test(doc) ? statusViewsText(status?.counts === true) : []), savedWord(doc)].filter((part) => part !== "").join(" · ");
+  const text = [extra, ...said.map((item) => item.text), ...(doc && views && !READ_ONLY.test(doc) ? statusViewsText(status?.counts === true) : []), savedWord(doc, status)].filter((part) => part !== "").join(" · ");
   const acts: MenuItem[] = list
     .filter((item) => item.open !== undefined)
     // Il nome della voce è il testo breve della riga («100%», «3 oggetti»):
