@@ -6,6 +6,8 @@
 // nome, anche sotto numeri diversi (due worker, una faccia vista di nuovo), e
 // `dispose()` li toglie tutti.
 
+import { readyFace } from "../../../ui/font-face";
+
 /** Il peso e lo stile di una faccia, come il motore li dice nella lista. */
 export interface DocFaceStyle {
   readonly weight: number;
@@ -14,6 +16,8 @@ export interface DocFaceStyle {
 
 export interface FontFaceLike {
   readonly family: string;
+  /** Lo stato del `FontFace`; vedi `readyFace`. */
+  readonly status?: FontFaceLoadStatus;
   load(): Promise<FontFaceLike>;
 }
 
@@ -110,7 +114,7 @@ export function createDocFontRegistry(opts: DocFontRegistryOptions = {}): DocFon
     let found = faces.get(key);
     if (!found) {
       found = (async () => {
-        const face = await createFace(name, bytes, { weight: String(weight), style: italic ? "italic" : "normal" }).load();
+        const face = await readyFace(createFace(name, bytes, { weight: String(weight), style: italic ? "italic" : "normal" }));
         if (disposed) throw new Error("font registry is disposed");
         fontSet?.add(face);
         loaded.add(face);
