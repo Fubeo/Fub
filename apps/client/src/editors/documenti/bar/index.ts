@@ -10,6 +10,7 @@ import { iconEl } from "../../../ui/icons";
 import { openLifetime } from "../../../ui/lifetime";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
+import { DocWorkerCallError } from "../engine/client";
 import type { DocSelection } from "../engine/protocol";
 import { isCollapsed } from "../input/selection";
 import type { DocShellPorts } from "../ports";
@@ -21,6 +22,7 @@ import { openLinkForm } from "./link";
 import { createMedia } from "./media";
 import { createBarState } from "./state";
 import { mountMini } from "./mini";
+import { createPainter } from "./painter";
 import type { Band } from "./running-form";
 import { BAR_COMMANDS, docBarSpec, textColors, type BarDeps, type DocStyleEntry, type SendExtra } from "./spec";
 import type { StyleSave } from "./style-form";
@@ -40,6 +42,18 @@ const isStyle = (entry: unknown): entry is DocStyleEntry => {
 const ownField = (target: EventTarget | null): boolean =>
   target instanceof Element && target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])") !== null;
 
+/**
+ * Come si dice un comando non riuscito; `null` se non c'è niente da dire. Una
+ * riga o una colonna già al bordo (la scorciatoia tenuta giù corre più dello
+ * stato) è una voce spenta, non un guasto.
+ */
+function refusal(command: string, params: Params | undefined, error: unknown): "failed" | "cells.full" | null {
+  const code = error instanceof DocWorkerCallError ? error.code : null;
+  if (code === "disabled" && (command === "table.moveRow" || command === "table.moveColumn")) return null;
+  if (code === "params" && command === "table.split" && Number(params?.["columns"]) > 1) return "cells.full";
+  return "failed";
+}
+
 export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   ensureFloatingBarIcons();
   const life = openLifetime();
@@ -51,17 +65,6 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   };
   const back = (): void => ctx.layers.ime.focus({ preventScroll: true });
 
-  const send = (command: string, params?: Params, extra?: SendExtra): void => {
-    void ctx.doc.cmd(command, params, extra).then(
-      () => source.refresh(),
-      (error: unknown) => {
-        if (!alive()) return;
-        console.warn(`documenti: il comando ${command} non è riuscito`, error);
-        notify(barText("failed"), "guasto");
-        source.refresh();
-      },
-    );
-  };
   const run = async (command: string, params?: Params, extra?: SendExtra): Promise<boolean> => {
     try {
       await ctx.doc.cmd(command, params, extra);
@@ -69,12 +72,16 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
       return true;
     } catch (error: unknown) {
       if (!alive()) return false;
-      console.warn(`documenti: il comando ${command} non è riuscito`, error);
-      notify(barText("failed"), "guasto");
+      const why = refusal(command, params, error);
+      if (why !== null) {
+        console.warn(`documenti: il comando ${command} non è riuscito`, error);
+        notify(barText(why), "guasto");
+      }
       source.refresh();
       return false;
     }
   };
+  const send = (command: string, params?: Params, extra?: SendExtra): void => void run(command, params, extra);
   const undo = (step: -1 | 1): void => {
     void ctx.doc.undo(step).then(() => source.refresh(), (error: unknown) => {
       if (alive()) console.warn("documenti: annulla non è riuscito", error);
@@ -186,8 +193,11 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     );
   };
 
+  const painter = createPainter(ctx, { editable, run, changed: () => sync() });
+  life.add(painter.dispose);
+
   const deps: BarDeps = {
-    read: () => source.read(),
+    read: () => ({ ...source.read(), painter: painter.armed() }),
     send,
     undo,
     async styles() {
@@ -218,6 +228,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
       ctx.bus.emit("ink:auto");
       source.refresh();
     },
+    painter: () => painter.toggle(),
     object(action) {
       if (action === "alt") ctx.bus.emit("object:alt");
       else if (action === "remove") ctx.bus.emit("object:remove");

@@ -228,3 +228,32 @@ fn relative_font_sizes_keep_paragraph_mark_link_filtering() {
         assert!(p.run_ranges().all(|(_, c)| c.link.as_deref() == Some("https://example.test/text") && c.style.as_deref() == Some("Hyperlink")));
     }
 }
+
+/// Fub: with the front end's own list each run steps through that list; past its ends a size stays,
+/// and a step that changes nothing is no undo step.
+#[test]
+fn relative_font_sizes_follow_the_given_list() {
+    for (command, from, expected) in [
+        ("format.growFont", [20.0, 10.0], [24.0, 11.0]),
+        ("format.growFont", [72.0, 96.0], [96.0, 96.0]),
+        ("format.growFont", [120.0, 13.0], [120.0, 14.0]),
+        ("format.shrinkFont", [8.0, 11.0], [6.0, 10.0]),
+        ("format.shrinkFont", [4.0, 6.0], [4.0, 6.0]),
+    ] {
+        let mut s = mixed();
+        for (block, size) in from.into_iter().enumerate() {
+            let end = s.doc.para_at(&Pos::body(block, 0)).unwrap().len();
+            s.doc.format_range(&Pos::body(block, 0), &Pos::body(block, end), &|c| c.size = Some(size)).unwrap();
+        }
+        let depth = s.undo_depth();
+        s.run(command, &json!({"sizes": [6, 8, 10, 11, 14, 20, 24, 72, 96]})).unwrap();
+        assert_eq!(sizes(&s), expected, "{command} {from:?}");
+        assert_eq!(s.undo_depth(), depth + usize::from(from != expected), "{command} {from:?}");
+    }
+    let mut s = mixed();
+    let before = s.doc.clone();
+    for bad in [json!([]), json!("12"), json!([0]), json!([12, "14"]), json!([2000])] {
+        assert!(s.run("format.growFont", &json!({"sizes": bad})).is_err(), "{bad}");
+    }
+    assert_eq!(s.doc, before);
+}

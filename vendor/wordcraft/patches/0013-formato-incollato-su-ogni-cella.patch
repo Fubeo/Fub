@@ -1,0 +1,101 @@
+Fub: `edit.pasteFormat` su celle intere scelte le formatta tutte, e solo
+quelle, in un passo di Annulla e senza perdere la scelta. Prima, su un
+rettangolo di celle, formattava una parola sola.
+diff --git a/crates/engine/src/cmd/column.rs b/crates/engine/src/cmd/column.rs
+index 5e282752a..9c504b337 100644
+--- a/crates/engine/src/cmd/column.rs
++++ b/crates/engine/src/cmd/column.rs
+@@ -185,6 +185,8 @@ pub(crate) fn dispatch(s: &mut Session, id: &str, mutates: bool, run: fn(&mut Se
+         // Paste can lay a copied table over the selected cells. Let it inspect the selection
+         // before the ordinary column replacement deletes it.
+         "edit.paste" if cells => run(s, v),
++        // Pasting formatting formats every selected cell, as the format commands do.
++        "edit.pasteFormat" if cells => run(s, v),
+         "edit.copy" => copy(s, &segs),
+         "edit.cut" => {
+             let r = copy(s, &segs)?;
+diff --git a/crates/engine/src/cmd/edit.rs b/crates/engine/src/cmd/edit.rs
+index 619ae478f..a253ee8bb 100644
+--- a/crates/engine/src/cmd/edit.rs
++++ b/crates/engine/src/cmd/edit.rs
+@@ -999,6 +999,25 @@ fn paste_format(s: &mut Session, _: &Value) -> CmdResult {
+         (None, Some((chr, para))) => (chr, para, true),
+         (None, None) => return Err(CmdError::Failed("no formatting copied".into())),
+     };
++    // Whole cells that aren't one run of the text: each of their paragraphs, whole.
++    if s.cell_range().is_some()
++        && let Some(rows) = super::format::column_rows(s)
++    {
++        for (a, b) in rows {
++            s.doc.format_range(&a, &b, &|c| *c = c.cleared().overlaid(&chr))?;
++            if let Some(para) = &para {
++                s.doc.format_paragraphs(&a, &b, &|p| *p = para.clone())?;
++            }
++            // An empty cell's paragraph only had its mark formatted: lay it out again.
++            if a == b {
++                s.doc.para_mut(a.story, &a.path)?.touch();
++            }
++        }
++        if !sticky {
++            s.painter = None;
++        }
++        return sel_result(s);
++    }
+     let (a, b) = s.sel.ordered();
+     if a == b {
+         // At a caret, character formatting applies to the word.
+diff --git a/crates/engine/src/cmd/format.rs b/crates/engine/src/cmd/format.rs
+index 7fd607a9a..9451ef99a 100644
+--- a/crates/engine/src/cmd/format.rs
++++ b/crates/engine/src/cmd/format.rs
+@@ -233,7 +233,7 @@ fn selected_text_box(s: &Session) -> Option<(Pos, Pos)> {
+ 
+ /// The non-empty rows of a column selection, if one is active. Of whole cells, every paragraph:
+ /// an empty one's mark takes the formatting.
+-fn column_rows(s: &Session) -> Option<Vec<(Pos, Pos)>> {
++pub(super) fn column_rows(s: &Session) -> Option<Vec<(Pos, Pos)>> {
+     let segs = s.column_segments()?;
+     let cells = s.cell_range().is_some();
+     let rows: Vec<(Pos, Pos)> = segs
+diff --git a/crates/engine/src/tests/format_painter.rs b/crates/engine/src/tests/format_painter.rs
+index 5421bbd80..3b9ab58b8 100644
+--- a/crates/engine/src/tests/format_painter.rs
++++ b/crates/engine/src/tests/format_painter.rs
+@@ -107,3 +107,37 @@ fn a_used_up_brush_keeps_its_pick_but_partial_paste_keeps_the_target_alignment()
+     assert_eq!(s.run("format.state", &json!({})).unwrap()["bold"], json!(true));
+     assert_ne!(s.doc.para_at(&s.sel.focus).unwrap().props.align, Some(Align::Center));
+ }
++
++/// Paste Formatting on whole cells formats all of them, and only them, in one undo step; the cells
++/// stay selected (it used to format one word of the first).
++#[test]
++fn pasting_a_format_on_cells_formats_every_one() {
++    use wordcraft_doc::props::Align;
++    for brush in [false, true] {
++        let mut s = table_from("look\tone two\tc\nd\tthree four\tf\ng\t\ti");
++        let corner = |r: u32, c: u32| json!({"story": "body", "path": [0, r, c, 0], "off": 0});
++        run(&mut s, "select.text", json!({"text": "look"}));
++        run(&mut s, "format.bold", json!({}));
++        run(&mut s, "para.alignCenter", json!({}));
++        run(&mut s, if brush { "edit.formatPainter" } else { "edit.copyFormat" }, json!({}));
++        run(&mut s, "caret.set", json!({"pos": corner(0, 1)}));
++        run(&mut s, "caret.set", json!({"pos": corner(2, 1), "extend": true}));
++        let (range, depth, before) = (s.cell_range().cloned(), s.undo_depth(), s.doc.clone());
++        assert!(range.is_some());
++        run(&mut s, "edit.pasteFormat", json!({}));
++        let looks = |s: &Session| -> Vec<Vec<bool>> {
++            let t = s.doc.body.iter().find_map(|b| b.as_table()).unwrap();
++            let painted = |c: &wordcraft_doc::Cell| {
++                let p = c.blocks[0].as_para().unwrap();
++                let bold = if p.is_empty() { p.mark.bold == Some(true) } else { p.run_ranges().all(|(_, x)| x.bold == Some(true)) };
++                assert_eq!(bold, p.props.align == Some(Align::Center), "{:?}", p.text);
++                bold
++            };
++            t.rows.iter().map(|r| r.cells.iter().map(painted).collect()).collect()
++        };
++        assert_eq!(looks(&s), [[true, true, false], [false, true, false], [false, true, false]], "brush={brush}");
++        assert_eq!((s.cell_range().cloned(), s.undo_depth()), (range, depth + 1));
++        run(&mut s, "edit.undo", json!({}));
++        assert!(s.doc.same_content(&before));
++    }
++}

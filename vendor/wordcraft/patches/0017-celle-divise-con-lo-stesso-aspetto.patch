@@ -1,0 +1,247 @@
+Fub: le celle nate da `table.split` hanno l'aspetto di quella da cui vengono
+(sfondo, bordi, margini, allineamenti, formato del paragrafo vuoto) e la loro
+parte di una larghezza in percento. Prima nascevano bianche.
+diff --git a/crates/doc/src/table.rs b/crates/doc/src/table.rs
+index 44e134107..4a73165e7 100644
+--- a/crates/doc/src/table.rs
++++ b/crates/doc/src/table.rs
+@@ -4,7 +4,7 @@
+ use serde::{Deserialize, Serialize};
+ 
+ use crate::control::ControlWrap;
+-use crate::props::{CellProps, RowProps, TableProps, VMerge};
++use crate::props::{CellProps, ParaProps, RowProps, TableProps, VMerge};
+ use crate::{Blocks, Paragraph, para_block};
+ 
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+@@ -31,6 +31,36 @@ impl Cell {
+     pub fn span(&self) -> usize {
+         self.props.span.clamp(1, 63) as usize
+     }
++    /// Fub: an empty cell that looks like this one, for Split Cells: its formatting (shading,
++    /// borders, margins, alignment, text direction) and its first paragraph's, without what
++    /// belongs to this cell alone: its merges, tracked changes, content controls and list number.
++    fn part(&self) -> Cell {
++        let like = self.blocks.iter().find_map(|b| b.as_para());
++        let mut blank = Paragraph::new();
++        if let Some(p) = like {
++            blank.props = ParaProps {
++                numbering: None,
++                list_item: None,
++                page_break_before: None,
++                drop_cap: None,
++                drop_cap_margin: None,
++                drop_cap_distance: None,
++                drop_cap_font: None,
++                frame: None,
++                ..p.props.formatting()
++            };
++            blank.mark = p.mark.formatting();
++        }
++        Cell {
++            props: CellProps { span: 1, vmerge: VMerge::None, fmt_change: None, merge_change: None, ..self.props.clone() },
++            blocks: vec![para_block(blank)],
++            controls: ControlWrap::default(),
++        }
++    }
++    /// Whether the cell holds nothing but an empty paragraph.
++    fn is_blank(&self) -> bool {
++        matches!(&self.blocks[..], [b] if b.as_para().is_some_and(|p| p.text.is_empty()))
++    }
+ }
+ 
+ #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+@@ -565,17 +595,16 @@ impl Table {
+                 a = b;
+             }
+         }
++        let Some(like) = row.cells.get(c).map(Cell::part) else { return Vec::new() };
+         for (k, &(a, b)) in parts.iter().enumerate() {
+-            if k == 0 {
+-                if let Some(cell) = row.cells.get_mut(c) {
+-                    cell.props.span = (b - a) as u32;
+-                    cell.props.width = width(a, b);
+-                }
+-            } else {
+-                let mut nc = Cell::empty();
+-                nc.props.span = (b - a) as u32;
+-                nc.props.width = width(a, b);
+-                row.cells.insert((c + k).min(row.cells.len()), nc);
++            if k > 0 {
++                row.cells.insert((c + k).min(row.cells.len()), like.clone());
++            }
++            if let Some(cell) = row.cells.get_mut(c + k) {
++                cell.props.span = (b - a) as u32;
++                cell.props.width = width(a, b);
++                // A width in percent wins over the points: each part takes its share of it.
++                cell.props.width_pct = like.props.width_pct.zip(cell.props.width).map(|(pct, w)| pct * w / total);
+             }
+         }
+         parts.iter().map(|&(a, b)| b - a).collect()
+@@ -629,10 +658,26 @@ impl Table {
+         let height = if k > 1 { k } else { rows };
+         if k > 1 && rows > 1 {
+             let q = k / rows;
++            let Some(like) = self.rows.get(top).and_then(|row| row.cells.get(ci)).map(Cell::part) else { return false };
+             for i in 0..k {
+                 if let Some(cj) = self.cell_at_grid(top + i, g)
+                     && let Some(cell) = self.rows.get_mut(top + i).and_then(|row| row.cells.get_mut(cj))
+                 {
++                    // Fub: a cell that was covered comes out looking like the one over it, with
++                    // its own borders if it has any: they draw the merged cell's lower edge.
++                    if i > 0 {
++                        let own = cell.props.clone();
++                        cell.props = CellProps {
++                            span: own.span,
++                            width: own.width,
++                            width_pct: own.width_pct,
++                            borders: own.borders.or(like.props.borders),
++                            ..like.props.clone()
++                        };
++                        if cell.is_blank() {
++                            cell.blocks = like.blocks.clone();
++                        }
++                    }
+                     cell.props.vmerge = if q == 1 {
+                         VMerge::None
+                     } else if i % q == 0 {
+@@ -646,10 +691,10 @@ impl Table {
+             let Some(src) = self.rows.get_mut(top) else { return false };
+             let mut like = Row { props: src.props.clone(), cells: Vec::with_capacity(src.cells.len()), controls: ControlWrap::default() };
+             like.props.header = false;
++            like.props.fmt_change = None;
+             for (i, cell) in src.cells.iter_mut().enumerate() {
+-                let mut nc = Cell::empty();
+-                nc.props = cell.props.clone();
+-                nc.props.merge_change = None;
++                let mut nc = cell.part();
++                nc.props.span = cell.props.span;
+                 if i == ci {
+                     cell.props.vmerge = VMerge::None;
+                     nc.props.vmerge = VMerge::None;
+@@ -685,10 +730,11 @@ impl Table {
+                 let mut a = g;
+                 let mut parts = Vec::with_capacity(spans.len());
+                 for (n, &span) in spans.iter().enumerate() {
+-                    let mut part = if n == 0 { cell.clone() } else { Cell::empty() };
++                    let mut part = if n == 0 { cell.clone() } else { cell.part() };
+                     part.props.vmerge = cell.props.vmerge;
+                     part.props.span = span as u32;
+                     part.props.width = width(a, a + span);
++                    part.props.width_pct = cell.props.width_pct.zip(part.props.width).zip(width(g, g + total)).map(|((pct, w), all)| pct * w / all);
+                     a += span;
+                     parts.push(part);
+                 }
+diff --git a/crates/engine/src/cmd/fmt_revisions.rs b/crates/engine/src/cmd/fmt_revisions.rs
+index 06333fa06..22cef81dc 100644
+--- a/crates/engine/src/cmd/fmt_revisions.rs
++++ b/crates/engine/src/cmd/fmt_revisions.rs
+@@ -25,11 +25,15 @@ use crate::Session;
+ /// changes, comparing documents, undo and redo, and opening or replacing the document. Fub: nor
+ /// is putting rows or columns in another order. Tables are compared place by place, which would
+ /// take the formatting of the row that was there before for a change; the changes a row or a
+-/// cell already carries go with it.
++/// cell already carries go with it. Nor is splitting cells, whose new parts take the look of the
++/// cell they come from.
+ fn records(id: &str) -> bool {
+     !(id.starts_with("review.accept")
+         || id.starts_with("review.reject")
+-        || matches!(id, "review.compare" | "review.combine" | "edit.undo" | "edit.redo" | "table.moveRow" | "table.moveColumn" | "table.sort")
++        || matches!(
++            id,
++            "review.compare" | "review.combine" | "edit.undo" | "edit.redo" | "table.moveRow" | "table.moveColumn" | "table.sort" | "table.split"
++        )
+         || id.starts_with("file."))
+ }
+ 
+diff --git a/crates/engine/src/tests/table_split.rs b/crates/engine/src/tests/table_split.rs
+index 179addc47..7facaaa84 100644
+--- a/crates/engine/src/tests/table_split.rs
++++ b/crates/engine/src/tests/table_split.rs
+@@ -1,9 +1,11 @@
+-//! Fub: Split Cells beside rows that skip grid columns, and in a table with no room for more.
++//! Fub: Split Cells beside rows that skip grid columns, in a table with no room for more, and what
++//! the new cells look like.
+ 
+ use super::{run, table_from};
+ use crate::{Selection, Session};
+ use serde_json::json;
+-use wordcraft_doc::{Path, Pos, StoryRef, Table};
++use wordcraft_doc::props::{Align, Border, Borders, CharProps, NumRef, Rgb, TextDirection, VAlign, VMerge};
++use wordcraft_doc::{Block, Cell, Path, Pos, StoryRef, Table};
+ 
+ fn table(s: &mut Session) -> &mut Table {
+     s.doc.table_mut(StoryRef::Body, &Path(vec![0])).unwrap()
+@@ -104,3 +106,72 @@ fn a_split_past_the_last_column_does_nothing_and_says_so() {
+     run(&mut s, "table.split", json!({"columns": 2}));
+     assert_eq!(table(&mut s).rows[0].cells.len(), 63);
+ }
++
++/// Everything of a cell that is seen, apart from its content and its place in the table.
++fn look(cell: &Cell) -> (Option<Rgb>, Option<Borders>, Option<VAlign>, Option<[f32; 4]>, TextDirection, Option<Align>, CharProps) {
++    let p = cell.blocks[0].as_para().unwrap();
++    let c = &cell.props;
++    (c.shading, c.borders, c.valign, c.margins, c.text_direction, p.props.align, p.mark.clone())
++}
++
++/// The parts of a cell look like it, whether it is cut in columns, in rows or was merged. What is
++/// the cell's own (text, list number, content control, tracked change) stays in the first part.
++#[test]
++fn the_parts_of_a_split_cell_look_like_it() {
++    for (merged, columns, rows) in [(false, 2, 1), (false, 1, 2), (false, 2, 2), (true, 2, 1), (true, 1, 2), (true, 2, 2)] {
++        let what = format!("{columns} x {rows}, merged {merged}");
++        let mut s = table_from("a\tb\n\tc\nd\te");
++        run(&mut s, "review.trackChanges", json!({"value": true}));
++        s.sel = Selection::caret(pos(0, 0));
++        run(&mut s, "table.shading", json!({"color": "FFCC00"}));
++        let revisions = s.doc.revisions.clone();
++        let t = table(&mut s);
++        let cell = &mut t.rows[0].cells[0];
++        assert!(cell.props.fmt_change.is_some());
++        cell.props.valign = Some(VAlign::Center);
++        cell.props.margins = Some([1.0, 2.0, 3.0, 4.0]);
++        cell.props.borders = Some(Borders { left: Some(Border::default()), ..Default::default() });
++        cell.controls.open.push(wordcraft_doc::ContentControl::new(wordcraft_doc::ControlKind::default()));
++        cell.controls.close = 1;
++        if let Block::Para(p) = std::sync::Arc::make_mut(&mut cell.blocks[0]) {
++            p.props.align = Some(Align::Center);
++            p.props.numbering = Some(NumRef { num: 1, level: 0 });
++            p.mark.bold = Some(true);
++        }
++        if merged {
++            t.rows[0].cells[0].props.vmerge = VMerge::Restart;
++            t.rows[1].cells[0].props.vmerge = VMerge::Continue;
++        }
++        let whole = t.rows[0].cells[0].clone();
++        run(&mut s, "table.split", json!({"columns": columns, "rows": rows, "mergeFirst": false}));
++        assert_eq!(s.doc.revisions, revisions, "{what}");
++        let t = table(&mut s);
++        assert_eq!(
++            (t.rows[0].cells[0].blocks.clone(), t.rows[0].cells[0].controls.clone()),
++            (whole.blocks.clone(), whole.controls.clone()),
++            "{what}"
++        );
++        for r in 0..rows {
++            for c in 0..columns {
++                let part = &t.rows[r].cells[c];
++                assert_eq!(look(part), look(&whole), "{what}: {r} {c}");
++                if (r, c) != (0, 0) {
++                    let p = part.blocks[0].as_para().unwrap();
++                    assert_eq!((part.blocks.len(), p.text.as_str(), p.props.numbering), (1, "", None), "{what}: {r} {c}");
++                    assert!(part.controls.open.is_empty() && part.props.fmt_change.is_none(), "{what}: {r} {c}");
++                }
++            }
++        }
++    }
++}
++
++/// A width in percent is shared between the parts: the first one doesn't keep it whole.
++#[test]
++fn the_parts_share_a_width_in_percent() {
++    let mut s = table_from("a\tb\nc\td");
++    table(&mut s).rows[0].cells[0].props.width_pct = Some(50.0);
++    s.sel = Selection::caret(pos(0, 0));
++    run(&mut s, "table.split", json!({"columns": 2, "mergeFirst": false}));
++    let shares: Vec<_> = table(&mut s).rows[0].cells.iter().map(|c| c.props.width_pct.map(f32::round)).collect();
++    assert_eq!(shares, [Some(25.0), Some(25.0), None]);
++}

@@ -152,6 +152,14 @@ struct SelectedTextRequest {
     sel: Selection,
 }
 
+/// La richiesta di [`Docs::count_words`]: senza `sel`, tutto il documento.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CountWordsRequest {
+    #[serde(default)]
+    sel: Option<Selection>,
+}
+
 /// La domanda del cursore: la selezione del riquadro che la fa, se c'è.
 #[derive(Deserialize, Default)]
 struct CaretRequest {
@@ -572,6 +580,21 @@ impl Docs {
         };
         let text = crate::state::selection_text(&doc.session);
         Ok(json!({ "text": text, "revision": doc.revision.to_string() }).to_string())
+    }
+
+    /// Quante parole ha il documento, o la selezione `sel` (vedi
+    /// [`crate::state::words`]): `{"words", "revision"}`. La selezione, le
+    /// celle scelte, la formattazione in attesa e l'annullamento restano come
+    /// sono: contare non è un comando.
+    pub fn count_words(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
+        let req: CountWordsRequest = request(request_bytes)?;
+        let doc = self.doc(handle)?;
+        let sel = req.sel.map(|sel| Selection {
+            anchor: doc.session.doc.clamp(&sel.anchor),
+            focus: doc.session.doc.clamp(&sel.focus),
+        });
+        let words = crate::state::words(&mut doc.session, sel);
+        Ok(json!({ "words": words, "revision": doc.revision.to_string() }).to_string())
     }
 
     /// I paragrafi del corpo sulla pagina `page`, per il correttore (vedi

@@ -13,6 +13,7 @@ import { createDocFontRegistry } from "./fonts/faces";
 import type { FontFaceLike } from "./fonts/faces";
 import { createFakeCanvas, fakePath } from "./paint/fake-canvas";
 import type { DocumentHandle, DxPartContext } from "./context";
+import { t } from "../../i18n/strings";
 import { mount as mountInput } from "./input";
 import { mount as mountViews } from "./views";
 import { mountProof } from "./proof";
@@ -291,11 +292,14 @@ describe("la superficie del documento nuovo (T21)", () => {
   it("due riquadri dello stesso documento: un motore, un annulla, un salvataggio, e chi scrive fa ridipingere l'altro", async () => {
     const h = host();
     let docA: DocumentHandle | null = null;
+    let docB: DocumentHandle | null = null;
     const a = mount({ parts: [{ name: "prova", mount: (ctx) => ((docA = ctx.doc), () => {}) }] }, "", h, "pane:a");
-    const b = mount({}, "", h, "pane:b");
+    const b = mount({ parts: [{ name: "prova", mount: (ctx) => ((docB = ctx.doc), () => {}) }] }, "", h, "pane:b");
     await opened(a.root);
     await opened(b.root);
     expect(h.workers).toHaveLength(1);
+    // La chiave di ciò che è uno per documento (il pennello di «Copia formato»).
+    expect(docA!.shared).toBe(docB!.shared);
     expect(h.port.readPackage).toHaveBeenCalledTimes(1);
     expect(b.surface.history?.("undo")).toBe(false);
     await vi.waitFor(() => expect(b.root.querySelector(".dx-paper .dx-tile")).not.toBeNull());
@@ -602,6 +606,68 @@ describe("scrivere nel documento (T24)", () => {
     expect(commands(posted, "text.insert")).toBe(1);
     await vi.waitFor(() => expect(surface.history?.("undo")).toBe(true));
     expect(ime.value).toBe("");
+    surface.destroy();
+  });
+
+  it("la banda riconta le parole dopo una modifica, e con del testo scelto dice quante sono di quante", async () => {
+    let ctx!: DxPartContext;
+    const { root, surface, worker } = mount({
+      parts: [...input.parts, { name: "prova", mount: (context) => ((ctx = context), () => {}) }],
+    });
+    await opened(root);
+    const words = () => surface.status?.items().find((item) => item.id === "words")?.text;
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words", { count: "4" })));
+    const posted = vi.spyOn(worker(), "post");
+    const at = (off: number) => ({ story: "body", path: [0], off }) as const;
+    ctx.pane.setSelection({ anchor: at(0), focus: at(0) });
+    await ctx.doc.cmd("text.insert", { text: "Oggi " });
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words", { count: "5" })), { timeout: 2000 });
+
+    ctx.pane.setSelection({ anchor: at(0), focus: at(9) });
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words.selected", { selected: "2", count: "5" })), { timeout: 2000 });
+    ctx.pane.setSelection({ anchor: at(3), focus: at(3) });
+    expect(words()).toBe(t("rich.status.words", { count: "5" }));
+
+    // Una scelta nuova non mostra il conto di quella di prima.
+    const all = t("rich.status.words", { count: "5" });
+    ctx.pane.setSelection({ anchor: at(0), focus: at(9) });
+    await vi.waitFor(() => expect(words()).toContain("2"), { timeout: 2000 });
+    ctx.pane.setSelection({ anchor: at(0), focus: at(4) });
+    expect(words()).toBe(all);
+
+    // Un oggetto scelto non è testo, anche se la parte degli oggetti lo dice dopo la selezione.
+    ctx.pane.setSelection({ anchor: at(0), focus: at(4) });
+    ctx.state.set({ selectedObject: "o1" });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(words()).toBe(t("rich.status.words", { count: "5" }));
+    ctx.state.set({ selectedObject: null });
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words.selected", { selected: "1", count: "5" })), { timeout: 2000 });
+
+    // Chiusa mentre aspetta: non chiede più niente.
+    ctx.pane.setSelection({ anchor: at(0), focus: at(9) });
+    const asked = commands(posted, "countWords");
+    surface.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(commands(posted, "countWords")).toBe(asked);
+    // Contare non è un comando: il motore scorderebbe le celle scelte.
+    expect(commands(posted, "review.wordCount")).toBe(0);
+  });
+
+  it("riletto da fuori, il conto del testo scelto si rifà sul documento nuovo", async () => {
+    let ctx!: DxPartContext;
+    const { root, surface, sessions, file } = mount({
+      parts: [{ name: "prova", mount: (context) => ((ctx = context), () => {}) }],
+    });
+    await opened(root);
+    const words = () => surface.status?.items().find((item) => item.id === "words")?.text;
+    const at = (off: number) => ({ story: "body", path: [0], off }) as const;
+    ctx.pane.setSelection({ anchor: at(0), focus: at(9) });
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words.selected", { selected: "2", count: "4" })), { timeout: 2000 });
+    file.text = "a b c d e f g h i";
+    file.revision += 1;
+    await sessions.handleExternalChange("Lettere/Lettera.docx", { actor: { kind: "watcher" }, batch: null });
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words", { count: "9" })), { timeout: 2000 });
+    await vi.waitFor(() => expect(words()).toBe(t("rich.status.words.selected", { selected: "5", count: "9" })), { timeout: 2000 });
     surface.destroy();
   });
 

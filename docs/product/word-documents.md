@@ -18,27 +18,48 @@ I comandi stanno nel vassoio sopra la pagina, a sezioni. Una sezione alla volta
 
 | Sezione | Che cosa c'è |
 |---|---|
-| **Home** | stile, carattere e misura, grassetto, corsivo, sottolineato e gli altri segni, colore ed evidenziatore, elenchi, rientri, allineamento, interlinea |
+| **Home** | stile, carattere e misura, grassetto, corsivo, sottolineato e gli altri segni, colore ed evidenziatore, cancella formattazione, copia formato, elenchi, rientri, allineamento, interlinea |
 | **Inserisci** | tabella, immagine o disegno, forme, casella di testo, equazione, link, note a piè di pagina e di chiusura, interruzione di pagina, sommario, numero di pagina |
 | **Disegna** | l'astuccio delle penne, riproduci, trasforma in forma, forma automatica, nascondi l'inchiostro |
 | **Layout** | margini, orientamento, dimensione della carta, intestazione, piè di pagina, numero di pagina |
 | **Revisione** | registra le modifiche, passa da una revisione all'altra, accetta, rifiuta, commento |
-| **Tabella** | col cursore in una cella: righe, colonne, elimina |
+| **Tabella** | col cursore in una cella: aggiungi righe e colonne, sposta, unisci, dividi, elimina |
 | **Oggetto** | con un oggetto scelto: testo intorno, riempimento, contorno, testo alternativo, elimina |
 
 A destra ci sono **Trova** e lo zoom, che valgono anche in sola lettura. Le
 scorciatoie sono quelle di Word e delle note: `Ctrl+B`, `Ctrl+I`, `Ctrl+U`,
-`Ctrl+Z`, `Ctrl+Y`, `Ctrl+F`, `Ctrl+H`, `Ctrl+Alt+M` per un commento.
+`Ctrl+Z`, `Ctrl+Y`, `Ctrl+F`, `Ctrl+H`, `Ctrl+Alt+M` per un commento,
+`Ctrl+Invio` per una pagina nuova e `Ctrl+Maiusc+Invio` per una colonna nuova.
 
 - **Gli stili.** Il campo «Stile» mostra ogni stile nel suo aspetto. In fondo
   all'elenco, «Modifica lo stile…» lo cambia in tutto il documento e «Nuovo
   stile dal testo scelto…» ne crea uno; un solo Annulla torna indietro.
+- **La misura del carattere.** `Ctrl+]` ingrandisce il testo scelto e `Ctrl+[`
+  lo riduce, un passo alla volta fra le misure dell'elenco. Se il testo ha
+  misure diverse, ogni pezzo fa il suo passo. Sulla tastiera italiana si
+  riduce con `Ctrl+è`; per ingrandire non c'è un tasto comodo (`Ctrl++` è il
+  pedice): si usa il campo della misura in Home.
+- **Copia formato** (Home) prende l'aspetto del testo scelto: scegliendo poi
+  altro testo o delle celle, col mouse o con Maiusc e le frecce, quell'aspetto
+  passa lì. Vale una volta; un secondo clic sul pulsante o Esc lo lasciano
+  senza usarlo. Un risultato di Trova o un commento aperto non contano come
+  scelta.
 - **Il testo scelto** col mouse fa comparire la mini-barra: grassetto, corsivo,
   sottolineato, evidenziatore, colore, commento, link. L'impostazione «Mini-barra di
   formattazione» la toglie.
 - **Il tasto destro** apre il menu di ciò che sta sotto il puntatore: una
   revisione, una cella, un oggetto, una parola segnata dal correttore; poi
   appunti, formato, stile, allineamento, «Inserisci» e Trova.
+- **Le tabelle.** «Sposta» porta la riga o la colonna del cursore, o quelle
+  scelte, di un posto: da tastiera `Ctrl+Alt` e una freccia. Con Maiusc in più
+  la freccia ne aggiunge una da quel lato; `Ctrl+Alt+Backspace` elimina la
+  riga, `Ctrl+Alt+Maiusc+Backspace` la colonna. «Unisci» vuole almeno due
+  celle che facciano un rettangolo; «Dividi» fa di una cella due o tre
+  colonne, o due righe, e più celle scelte si dividono una per una in colonne.
+  Le parti tengono l'aspetto della cella, e una tabella arriva a 63 colonne.
+  Una riga o una colonna non si sposta se taglierebbe una cella unita: la voce
+  resta spenta. Stanno anche nel menu del tasto destro, dove «Dividi» fa due
+  colonne.
 - **Trova e sostituisci** (`Ctrl+F`, `Ctrl+H`) parte dalla parola scelta e segna
   tutti i risultati. In Lettura e in sola lettura si cerca soltanto.
 - **Annulla** è uno per documento: vale anche per ciò che si è fatto in un altro
@@ -61,7 +82,9 @@ Di notte la carta del file resta bianca. Con la pagina adattata (Preferenze ›
 Aspetto › aspetto del contenuto) prende i colori del tema, e ogni colore del
 file tiene la sua tinta e il suo contrasto.
 
-La banda in basso dice la pagina che si legge e le parole del documento. **F6**
+La nota grigia in cima al menu ⋯ del riquadro (sul telefono la banda in basso)
+dice la pagina che si legge e le parole del documento; con del testo scelto
+dice quante sono le sue («12 di 418 parole»). **F6**
 porta il fuoco alla zona seguente della finestra, **Maiusc+F6** alla
 precedente. `Tab` resta nel testo: **Esc, poi Tab** ne esce, come nelle
 [note](editor-writing.md#uscire-dal-testo-con-la-tastiera).

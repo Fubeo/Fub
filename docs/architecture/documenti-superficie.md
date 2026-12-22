@@ -50,7 +50,7 @@ montano (`paneOnly`).
   si chiede al worker una volta; un'immagine o un carattere che arriva fa
   ridipingere.
 - **La banda di stato**: la pagina letta (quella a due quinti dell'altezza) e
-  le parole del documento (`review.wordCount` del motore), più ciò che
+  le parole del documento, più ciò che
   offrono le parti.
 - **Le parti** (`input`, `states`, `objects`, `bar`, `views`, `side`, `ink`,
   `proof`) si montano col contesto di `context.ts`: il puntatore per
@@ -59,7 +59,7 @@ montano (`paneOnly`).
   superficie chiude parti e tele e restituisce il prestito: il motore resta
   finché un altro riquadro mostra lo stesso documento.
 - **Il vassoio** (parte `bar`, T27) è la barra a sezioni del kit
-  (`kit/office-bar`) in cima al riquadro: Home (stile, carattere, misura,
+  (`kit/office-bar`) in cima al riquadro: Home (copia formato, stile, carattere, misura,
   grassetto e gli altri segni, colore e evidenziatore, elenchi, rientri,
   allineamento, interlinea), Inserisci (tabella dalla griglia di 6×8 caselle,
   immagine e disegno del vault, forme dal loro menu, casella di testo,
@@ -79,8 +79,8 @@ montano (`paneOnly`).
   centrato, a destra o «Pagina X di Y» con le parole della lingua
   dell'interfaccia), Revisione («Registra», i passi fra
   le revisioni, Accetta e Rifiuta per una o per tutte, commento) e, col
-  cursore in una cella, Tabella (righe, colonne, elimina); con un oggetto
-  preso, Oggetto: il testo intorno, riempimento e contorno per forme e
+  cursore in una cella, Tabella (righe, colonne, sposta, unisci, dividi,
+  elimina); con un oggetto preso, Oggetto: il testo intorno, riempimento e contorno per forme e
   caselle di testo, «Modifica» per un disegno di Fub (lo apre accanto) e per
   un'equazione (il suo modulo, anche con Invio o un doppio clic sulla formula:
   `equation:open` sul bus), il
@@ -124,6 +124,38 @@ montano (`paneOnly`).
   sola lettura e in Lettura restano copia, «Seleziona tutto» e Trova. Gli
   appunti del menu non hanno l'evento del browser: li fa la parte `input`
   (`clipboard:run` sul bus), che per incollare legge gli appunti da sé.
+  **Copia formato** (`bar/painter.ts`) prende l'aspetto col comando del
+  motore e lo dà, una volta, alla prossima scelta fatta nel documento: col
+  mouse, quando `input/clicks.ts` dice che è finita (`text:picked`: rilasciata,
+  coi passi tornati dal motore; dopo un doppio clic si aspetta il terzo, e
+  col Maiusc ancora giù che si alzi), o con la tastiera, quando si alza il
+  Maiusc. Una selezione messa da altri
+  (Trova, i commenti, le revisioni, Annulla) non riceve niente. L'aspetto
+  preso è uno per documento, quindi il pennello in mano pure: prenderlo in un
+  riquadro posa quello di un altro sullo stesso documento (la chiave è
+  `doc.shared`). Lo posano anche un secondo tocco, prima ancora che l'aspetto
+  arrivi, Esc, un documento che non si scrive più e uno riaperto, dove il
+  motore non ha più l'aspetto preso. Su celle intere il motore formatta ogni
+  cella scelta.
+  **`Ctrl+]` e `Ctrl+[`** (`rich.font.grow`, `rich.font.shrink`) danno
+  `format.growFont` e `format.shrinkFont` con l'elenco delle misure
+  (`DX_SIZES`, da 6 a 96): il passo lo fa il motore dalla misura vera di ogni
+  pezzo, e oltre i capi dell'elenco una misura resta com'è.
+  **Le celle**: lo stato del motore (`cells`: unire, dividere, spostare nei
+  quattro versi, dividere in due righe) viene dalle stesse funzioni che
+  decidono i comandi, e accende le voci di Tabella, del menu e
+  della tastiera; «Dividi» manda `mergeFirst: false`, così più celle scelte
+  si dividono una per una e il loro testo non si mischia. Le parti di una
+  cella divisa ne hanno l'aspetto. Una tabella ha al più 63 colonne: una
+  divisione che ne vuole di più è rifiutata intera, e il vassoio dice perché.
+  Uno spostamento che il motore rifiuta (`disabled`, per esempio la scorciatoia
+  tenuta giù fino al bordo) non dà avvisi, come con la voce spenta.
+- **Le parole** (`surface.status`: la nota in cima al menu ⋯, sul telefono la
+  banda) si ricontano 400 ms dopo l'ultima modifica, di questo riquadro o di
+  un altro; con del testo scelto dicono «12 di 418 parole», e finché il conto
+  di una scelta nuova non c'è, solo il totale. Un oggetto scelto non è testo:
+  resta il totale. Le conta `fub_count_words`, che non è un comando: un
+  comando con un'altra selezione farebbe scordare al motore le celle scelte.
 - **Immagini, disegni e link** escono dal file per le porte di
   `documenti/ports.ts` (`DocShellPorts`), che la shell dà al riquadro
   (`state/document-shell-ports.ts`); una voce senza la sua porta non c'è.
