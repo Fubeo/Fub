@@ -465,8 +465,8 @@ export const S_BASE_GRIGLIA = [
       await page.mouse.down();
       await page.mouse.move(grip.x, (grip.y + end.y) / 2, { steps: 4 });
       await page.mouse.move(end.x, end.y, { steps: 4 });
-      // Il foglio non risponde finché la scena non è fotografata: la pagina
-      // dopo rinasce, e la risposta non arriva mai.
+      // Il foglio non risponde: la foto e il contrasto lo guardano così. Il
+      // giro del Tab lo libera (`bench.releaseAll`) quando deve uscirne.
       await page.evaluate(() => {
         window.bench.throttle("gridBytesCommand");
       });

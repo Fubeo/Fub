@@ -156,6 +156,14 @@ export function mountGrid(
       sideChanged();
     },
     onCommands: () => tray?.schedule(),
+    // Le celle copiate dicono da dove vengono (T52): una nota che le incolla
+    // offre la scheda di quella parte del foglio.
+    onCopy: (data, text) => {
+      const refs = engine.selectionRefs();
+      const origin = { doc: context.documentId, sheet: refs.sheet, range: refs.range };
+      data.setData(FUB_CELLS_TYPE, JSON.stringify(origin));
+      rememberCellsCopy(text, origin);
+    },
     onPaint: () => tray?.schedule(),
     onView: () => {
       tray?.schedule();
@@ -202,18 +210,6 @@ export function mountGrid(
   // La cella attiva: dati per chi ospita la scheda, e il modo di portare il
   // foglio aperto su una cella (T53: il clic su un valore nel testo).
   activeCell = compactKit.activeCellSource(engine, context.parent, compactLife);
-  // Le celle copiate dicono da dove vengono (T52): una nota che le incolla
-  // offre la scheda di quella parte del foglio. Dopo la copia del motore,
-  // che scrive il testo e l'HTML, e solo se l'ha fatta lui.
-  const tellOrigin = (event: ClipboardEvent): void => {
-    if (!event.defaultPrevented || !event.clipboardData) return;
-    const refs = engine.selectionRefs();
-    const origin = { doc: context.documentId, sheet: refs.sheet, range: refs.range };
-    event.clipboardData.setData(FUB_CELLS_TYPE, JSON.stringify(origin));
-    rememberCellsCopy(engine.selectionTsv(), origin);
-  };
-  compactLife.listen(context.parent, "copy", tellOrigin);
-  compactLife.listen(context.parent, "cut", tellOrigin);
   if (!compact) void import("../grid/palette/commands").then(
     ({ mountGridPalette }) => {
       if (!destroyed) palette = mountGridPalette(engine);
@@ -254,8 +250,11 @@ export function mountGrid(
   const modes = compact ? COMPACT_GRID_MODES : GRID_MODES;
   let shellReadOnly = false;
   let viewing = false;
+  // La Visualizzazione già data al motore: mentre un salto aspetta arriva
+  // dopo ciò che si è premuto prima di lei (`setMode`).
+  let viewLocked = false;
   const applyReadOnly = (): void => {
-    engine.setReadOnly(shellReadOnly || viewing, viewing && !shellReadOnly ? t("grid.view.refused") : null);
+    engine.setReadOnly(shellReadOnly || viewLocked, viewLocked && !shellReadOnly ? t("grid.view.refused") : null);
   };
   // In Visualizzazione la barra tace: al posto delle sezioni e dei comandi,
   // il gufo e che cosa si può fare, come il vassoio «quieto» del simulatore
@@ -308,7 +307,13 @@ export function mountGrid(
       viewing = next;
       engine.setViewing(next);
       quiet(next);
-      applyReadOnly();
+      // Dopo un salto che aspetta il motore il foglio si chiude, e si riapre,
+      // al suo posto nella coda: ciò che si è premuto prima si scrive, ciò che
+      // si preme dopo è rifiutato.
+      engine.afterHeld(() => {
+        viewLocked = next;
+        applyReadOnly();
+      });
       for (const listener of statusListeners) listener();
       hints.changed();
     },

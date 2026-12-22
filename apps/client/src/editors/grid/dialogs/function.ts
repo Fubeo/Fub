@@ -5,6 +5,7 @@
 // Il catalogo si legge una volta all'apertura; cercare e cambiare categoria
 // filtrano qui, senza tornare dal provider a ogni lettera.
 import { createList } from "../../../kit";
+import { functionLabel, functionSignature } from "../funzioni";
 import type { DialogBuilder } from "./host";
 import { renderFields, type Values } from "./fields";
 import { resultList } from "./result";
@@ -46,8 +47,8 @@ export function functionInfos(result: unknown): readonly FunctionInfo[] {
   });
 }
 
-/// Le funzioni che si vedono: della categoria e con la ricerca nel nome o
-/// nella descrizione. Con una ricerca la categoria non conta, come in Excel.
+/// Le funzioni che si vedono: della categoria e con la ricerca nel nome
+/// (quello della lingua e quello del file) o nella descrizione. Con una ricerca la categoria non conta, come in Excel.
 export function filterFunctions(
   all: readonly FunctionInfo[],
   recent: readonly string[],
@@ -56,7 +57,7 @@ export function filterFunctions(
 ): readonly FunctionInfo[] {
   const query = search.trim().toLowerCase();
   if (query) {
-    return all.filter((each) => each.name.toLowerCase().includes(query) || each.description.toLowerCase().includes(query));
+    return all.filter((each) => [each.name, functionLabel(each.name), each.description].some((text) => text.toLowerCase().includes(query)));
   }
   if (category === "recent") {
     const byName = new Map(all.map((each) => [each.name.toUpperCase(), each]));
@@ -91,7 +92,7 @@ const insertFunction: DialogBuilder = async (context) => {
   body.append(fields, rows, empty, signature, description);
 
   const choose = (item: FunctionInfo): void => {
-    if (context.engine.writeFormula(`${item.name}(`)) context.close();
+    if (context.engine.writeFormula(`${functionLabel(item.name)}(`)) context.close();
   };
 
   const list = createList<FunctionInfo>({
@@ -100,16 +101,16 @@ const insertFunction: DialogBuilder = async (context) => {
     items: [],
     key: (item) => item.name,
     render: (item, row) => {
-      row.textContent = item.name;
+      row.textContent = functionLabel(item.name);
     },
     onActivate: (item) => choose(item),
     onHighlight: (item) => show(item),
-    typeahead: (item) => item.name,
+    typeahead: (item) => functionLabel(item.name),
     lifetime: context.life,
   });
 
   const show = (item: FunctionInfo | null): void => {
-    signature.textContent = item?.signature ?? "";
+    signature.textContent = item ? functionSignature(item.signature, item.name) : "";
     description.textContent = item?.description ?? "";
   };
 
@@ -160,7 +161,7 @@ const insertFunction: DialogBuilder = async (context) => {
         kind: "primary",
         run: () => {
           const item = list.active();
-          return item ? context.engine.writeFormula(`${item.name}(`) : false;
+          return item ? context.engine.writeFormula(`${functionLabel(item.name)}(`) : false;
         },
       },
     ],

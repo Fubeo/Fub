@@ -822,6 +822,14 @@ export class TextEngine {
     return true;
   }
 
+  /// Scrive `text` come una battuta: al posto del testo scelto, col cursore
+  /// dopo.
+  public typeText(text: string): boolean {
+    if (this.disposed || this.readOnlyEnabled || text.length === 0) return false;
+    this.view.dispatch(this.view.state.replaceSelection(text.replace(/\r\n?/gu, "\n")), { userEvent: "input" });
+    return true;
+  }
+
   /// Porta il cursore a `pos` (UTF-16 del documento normalizzato), senza
   /// toccare il testo: il tasto destro fuori dalla selezione la sposta lì,
   /// come il clic. Vale anche in sola lettura.

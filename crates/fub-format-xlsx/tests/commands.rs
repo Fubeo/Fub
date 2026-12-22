@@ -1171,3 +1171,64 @@ fn una_cartella_senza_giri_non_ha_l_avviso_circolare() {
         .iter()
         .all(|notice| notice.code != "circular"));
 }
+
+/// Ctrl+Giù e Ctrl+Fine chiedono al motore dove finiscono i dati anche dove
+/// la griglia non ha ancora letto: la risposta non cambia la cartella.
+#[test]
+fn i_salti_sanno_dove_finiscono_i_dati_di_un_foglio_lungo() {
+    let rows: String = (1..=12_000)
+        .map(|row| format!(r#"<row r="{row}"><c r="A{row}"><v>{row}</v></c></row>"#))
+        .collect();
+    let body = format!("<sheetData>{rows}</sheetData>");
+    let bytes = one_sheet(&body);
+    let (mut provider, session) = open(&bytes, &GridJournal::default());
+    for (id, params, at, wanted) in [
+        (
+            "selection.move",
+            r#"{"dr":1,"dc":0,"jump":true}"#,
+            "A1",
+            ("A12000", "A12000"),
+        ),
+        (
+            "selection.move",
+            r#"{"dr":1,"dc":0,"jump":true,"extend":true}"#,
+            "A5",
+            ("A5:A12000", "A5"),
+        ),
+        (
+            "selection.move",
+            r#"{"dr":-1,"dc":0,"jump":true,"extend":true}"#,
+            "A5",
+            ("A1:A5", "A5"),
+        ),
+        (
+            "edit.goToSpecial",
+            r#"{"kind":"lastCell"}"#,
+            "C3",
+            ("A12000", "A12000"),
+        ),
+    ] {
+        let given = give(
+            &mut provider,
+            &session.instance,
+            &session.revision,
+            command(id, params, at),
+        )
+        .unwrap();
+        let edit = &given.commit.edit;
+        assert!(
+            edit.from == edit.to && edit.inserted.is_empty(),
+            "{id} ha cambiato la cartella"
+        );
+        let answer: serde_json::Value =
+            serde_json::from_str(given.result.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            (
+                answer["selection"].as_str().unwrap(),
+                answer["active"].as_str().unwrap()
+            ),
+            wanted,
+            "{id} {params}"
+        );
+    }
+}

@@ -32,7 +32,7 @@ import {
   type GridSelection,
   type GridWorkbook,
 } from "./model";
-import { inverseGridPatches, selectionText, selectionTsv } from "./operation";
+import { inverseGridPatches, selectionText } from "./operation";
 import { cellA1, parseCellA1, rangeA1, type GridRange } from "./merges";
 import { attachCommentCards } from "./comment-card";
 import {
@@ -83,10 +83,12 @@ import {
   PaperView,
   DrawnRow,
   WrittenCell,
+  HeldStep,
 } from "./engine-parts";
 import { mixMethods } from "../core/mix-methods";
 import { NameBox } from "./name-box";
 import { GO_TO_COMMAND } from "./go-to";
+import { GOES_TO, leapMethods, type Leap, type LeapNotice, type LeapMethods } from "./engine-leap";
 import { objectsMethods, type ObjectsMethods } from "./engine-objects";
 import { sheetsMethods, type SheetsMethods } from "./engine-sheets";
 import { sessionMethods, type SessionMethods } from "./engine-session";
@@ -215,7 +217,7 @@ export class GridEngine {
   /// Annulla e ripeti arrivati mentre il giornale si scriveva, quando la
   /// scrittura ha fatto riaprire la cartella: vanno alla sessione nuova appena
   /// aperta, prima delle celle che la riapertura riporta (`_openBytes`).
-  _heldHistory: GridCommand[] = [];
+  _heldHistory: HeldStep[] = [];
   /// L'ultima sessione mostrata e le finestre lette: restano mentre la
   /// cartella si riapre, così la griglia non si svuota.
   _shownSession: GridBytesSession | null = null;
@@ -230,6 +232,18 @@ export class GridEngine {
   /// Cresce quando una modifica non entra: quelle in coda partivano da lei.
   _editEpoch = 0;
   _bytesTickets = 0;
+  /// Quante volte la persona ha spostato la selezione: un tasto, un clic, un
+  /// trascinamento, Trova, e un Ctrl+Fine o Ctrl+freccia appena premuto, che
+  /// aspetta il motore. Un comando ricorda il numero di quando è stato dato, e
+  /// la sua risposta mette la selezione solo se è ancora quello (`_giveNow`).
+  _moves = 0;
+  /// Il salto che aspetta il motore, con ciò che si è premuto intanto
+  /// (`engine-leap.ts`).
+  _leaping: Leap | null = null;
+  /// Ciò che non è entrato nel foglio dopo un salto, da dire (`_sayLeap`).
+  _leapNotice: readonly LeapNotice[] | null = null;
+  /// Quanti salti finiti aspettano che ciò che hanno scritto sia applicato.
+  _leapWrites = 0;
   /// Le celle scritte a comandi il cui giornale il provider non ha ancora
   /// confermato e pubblicato alla sessione: soltanto il provider le tiene.
   /// Una riapertura che tiene il documento (dopo un salvataggio, un altro
@@ -464,6 +478,8 @@ export class GridEngine {
       go: (params) => this.run(GO_TO_COMMAND, params),
       back: () => this.focus(),
     }, this._abort.signal);
+    // Chi va nella casella del nome sta scegliendo un'altra cella.
+    this._nameBox.input.addEventListener("focus", () => this._dropLeap(), { signal });
     this._formulaHost = document.createElement("div");
     this._formulaHost.className = "grid-formula-editor";
     this._formulaControls = new FormulaControls({
@@ -631,6 +647,13 @@ export class GridEngine {
     this._life.add(() => this._stopZoomGesture());
     this._life.add(() => this._stopDragScroll());
     this._life.add(() => this._cancelTouch());
+    // Mentre un salto aspetta gli appunti vanno in coda, anche dalla cella
+    // che la coda ha aperto: prima che li prenda il suo campo.
+    for (const kind of ["copy", "cut", "paste"] as const) {
+      this._viewport.addEventListener(kind, (event) => {
+        if (this._leapClipboard(kind, event)) event.stopImmediatePropagation();
+      }, { signal, capture: true });
+    }
     this._viewport.addEventListener("copy", grid((event) => this._copy(event)), { signal });
     this._viewport.addEventListener("cut", grid((event) => this._cut(event)), { signal });
     this._viewport.addEventListener("paste", grid((event) => this._paste(event)), { signal });
@@ -671,6 +694,8 @@ export class GridEngine {
       // In sola lettura la barra si legge e si copia: entrarci non è un
       // tentativo di cambiare, e non dice niente (`beforeinput` sì).
       if (this._readOnly) return;
+      // Chi entra nella barra scrive nella cella che lei mostra adesso.
+      this._dropLeap();
       // Dalla cella aperta alla barra la bozza passa con lei.
       if (this._editing?.owner === "cell") {
         const draft = this._editing.draft;
@@ -772,11 +797,30 @@ export class GridEngine {
   /// conferma arriva al giornale definitivo col suo turno della coda del
   /// provider (subito in anticipo per un valore, soltanto allora per una
   /// formula o in una sessione a comandi): la promessa dice quando, e chi
-  /// salva o chiude la sessione la aspetta.
+  /// salva o chiude la sessione la aspetta. Rifiuta se ciò che si è premuto
+  /// dopo un salto non è entrato: la formula che non si legge è ancora nella
+  /// cella aperta (`_heldWritten`).
   commitPending(): Promise<void> | undefined {
     if (this._destroyed || !this._pendingNow()) return undefined;
+    // Il testo tenuto da un salto si scrive quando è arrivato, e `done`
+    // aspetta che sia applicato.
+    const leap = this._leaping;
+    if (leap && this.holding()) {
+      const written = this._heldWritten(leap).then(() => {
+        const last = this.commitPending();
+        return last && this._inTime(last);
+      });
+      // Chi non la aspetta non lascia un rifiuto di nessuno.
+      written.catch(() => {});
+      return written;
+    }
     const ticket = this._bytesTickets;
     this._finishEditing(true, "input", false);
+    if (this._leapWrites) {
+      const written = this._inTime(this._writesSettled());
+      written.catch(() => {});
+      return written;
+    }
     return this._bytesTickets !== ticket ? this._providerCommitTail : undefined;
   }
 
@@ -789,7 +833,7 @@ export class GridEngine {
 
   _pendingNow(): boolean {
     const editing = this._editing;
-    return editing !== null && editing.draft !== editing.original;
+    return this.holding() || (editing !== null && editing.draft !== editing.original);
   }
 
   /// Ogni battuta conta (la sessione riarma la bozza su ogni cambio); quando
@@ -845,6 +889,11 @@ export class GridEngine {
 
   focus(): void {
     if (this._destroyed) return;
+    // Mentre un salto aspetta i tasti passano dal foglio (`_takeFocus`).
+    if (this._leaping) {
+      if (!this._viewport.contains(document.activeElement)) this._viewport.focus();
+      return;
+    }
     // Una cella aperta (Inserisci funzione l'ha appena cominciata) tiene il
     // fuoco nel suo campo: la griglia lo prenderebbe chiudendola.
     if (this._editing) (this._editing.owner === "cell" ? this._cellEditor : this._formulaEditor).focus();
@@ -907,6 +956,7 @@ export class GridEngine {
   }
 
   undo(): boolean {
+    if (this._afterLeap(() => this.undo())) return true;
     if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
     if (this._providerHistory()) return this._documentHistory(UNDO);
     if (this._refuseStaleHistory()) return false;
@@ -914,6 +964,7 @@ export class GridEngine {
   }
 
   redo(): boolean {
+    if (this._afterLeap(() => this.redo())) return true;
     if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
     if (this._providerHistory()) return this._documentHistory(REDO);
     if (this._refuseStaleHistory()) return false;
@@ -1015,15 +1066,16 @@ export class GridEngine {
   /// cominciare (`SOMMA(`) o un nome definito.
   writeFormula(text: string): boolean {
     if (this._destroyed || this._readOnly || !this._workbook) return false;
+    if (this._afterLeap(() => this.writeFormula(text))) return true;
     if (this._editing) {
       const editor = this._editing.owner === "cell" ? this._cellEditor : this._formulaEditor;
       const written = editor.insertAtCursor(text);
-      editor.focus();
+      this._takeFocus(editor);
       return written;
     }
     this._beginEditing("cell", this._active(), `=${text}`);
     if (!this._editing) return false;
-    this._cellEditor.focus();
+    this._takeFocus(this._cellEditor);
     return true;
   }
 
@@ -1064,6 +1116,8 @@ export class GridEngine {
   /// Dà il comando `id` del catalogo sulla selezione, con i parametri come
   /// testo di un oggetto JSON. Falso se il catalogo non lo serve acceso.
   command(id: string, params = "{}"): boolean {
+    if (GOES_TO.has(id)) this._dropLeap();
+    else if (this._serves(id) && this._allowed(id) && this._afterLeap(() => this.command(id, params))) return true;
     return this._command(id, params);
   }
 
@@ -1075,6 +1129,12 @@ export class GridEngine {
   run(id: string, params = "{}"): Promise<GridRun> {
     const state = this._commands.find((command) => command.id === id);
     if (!this._bytes || !this._allowed(id) || !state) return Promise.resolve({ ok: false, error: null });
+    if (GOES_TO.has(id)) this._dropLeap();
+    else if (this._leaping && !this._leaping.inside) {
+      return new Promise((resolve) => {
+        this._afterLeap(() => void this.run(id, params).then(resolve), () => resolve({ ok: false, error: null }));
+      });
+    }
     if (!state.enabled) return Promise.resolve({ ok: false, error: state.reason ?? null });
     this._finishEditing(true, "input", false);
     return new Promise((resolve) => this._give(id, params, false, resolve));
@@ -1085,6 +1145,7 @@ export class GridEngine {
   openDialog(id: string, params = "{}"): boolean {
     const allowed = this._readOnly ? this.servesCommands() && this._readOnlyDialogs.has(id) : this.commandable();
     if (!allowed || !this._options.onDialog) return false;
+    if (this._afterLeap(() => this.openDialog(id, params))) return true;
     this._finishEditing(true, "input", false);
     this._options.onDialog({ id, params });
     return true;
@@ -1108,6 +1169,7 @@ export class GridEngine {
     const object = element.closest<HTMLElement>(".grid-object");
     const key = object?.dataset.object ?? null;
     if (key && this._objectByKey(key)) {
+      this._dropLeap();
       this._finishEditing(true, "input", false);
       this._selectObject(key);
       return "object";
@@ -1116,6 +1178,7 @@ export class GridEngine {
     const cell = this._pressedCell(element, x, y);
     const hit = cell ?? this._hit(x, y, false);
     if (!hit) return null;
+    this._dropLeap();
     if (this._selectedObject !== null) this._selectObject(null);
     const sheet = this._sheet();
     const lastRow = Math.max(0, sheet.rows.length - 1);
@@ -1165,7 +1228,7 @@ export class GridEngine {
 
   /// Sceglie tutto il foglio, come l'angolo delle intestazioni.
   selectAll(): void {
-    if (this._destroyed || !this._workbook) return;
+    if (this._destroyed || !this._workbook || this._afterLeap(() => this.selectAll())) return;
     const sheet = this._sheet();
     if (this._selectedObject !== null) this._selectObject(null);
     this._others = [];
@@ -1177,22 +1240,6 @@ export class GridEngine {
     this._syncFormulaBar();
     this._render();
     this._selectionChanged();
-  }
-
-  /// La selezione come la copia Mod-c: testo separato da tabulazioni.
-  selectionTsv(): string {
-    return selectionTsv(this._selection, (position) => this._cellAt(position));
-  }
-
-  /// Incolla `text` (righe e tabulazioni) dalla cella attiva, come Mod-v.
-  pasteText(text: string): void {
-    if (this._readOnly || this._destroyed) return;
-    this._pasteTsv(text);
-  }
-
-  /// Svuota le celle scelte, come Canc.
-  clearCells(): void {
-    this._clearSelection();
   }
 
   /// La selezione come la scrive una formula: il nome del foglio,
@@ -1209,6 +1256,8 @@ export class GridEngine {
   /// porta in vista, senza comandi: la riga Trova, che le celle le ha già.
   selectCell(reference: string): void {
     if (!this._workbook || !parseCellA1(reference)) return;
+    this._dropLeap();
+    this._moves += 1;
     this._adoptSelection({ sheet: this._sheet().id, selection: reference, active: reference });
     this._ensureVisible(this._active());
   }
@@ -1276,6 +1325,7 @@ export class GridEngine {
     if (this._destroyed) return;
     this.stopPaint();
     this._destroyed = true;
+    this._dropLeap();
     this._stopLanguage();
     this._abort.abort();
     if (this._renderFrame !== null) cancelAnimationFrame(this._renderFrame);
@@ -1348,6 +1398,8 @@ export interface GridEngine extends CommandsMethods {}
 mixMethods(GridEngine.prototype, commandsMethods);
 export interface GridEngine extends SelectionMethods {}
 mixMethods(GridEngine.prototype, selectionMethods);
+export interface GridEngine extends LeapMethods {}
+mixMethods(GridEngine.prototype, leapMethods);
 export interface GridEngine extends KeysMethods {}
 mixMethods(GridEngine.prototype, keysMethods);
 export interface GridEngine extends PaintMethods {}

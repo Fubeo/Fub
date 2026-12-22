@@ -276,7 +276,7 @@ describe("le finestre dei fogli", () => {
     await settle();
     press(dialogs, "ok");
     await settle();
-    expect(state.written).toEqual(["SUM("]);
+    expect(state.written).toEqual(["SOMMA("]);
     expect(dialogs.current()).toBeNull();
   });
 

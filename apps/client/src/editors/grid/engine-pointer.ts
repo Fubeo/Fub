@@ -24,6 +24,9 @@ export const pointerMethods = {
   _pointerDown(this: GridEngine, event: PointerEvent): void {
     // Solo il tasto principale; un evento senza tasto vale come quello.
     if (event.button > 0) return;
+    // Un clic è già altrove: il salto che aspetta non porta più via da qui. Il
+    // dito può soltanto scorrere, e lo annulla quando sceglie.
+    if (event.pointerType !== "touch") this._dropLeap();
     // Una formula aperta che aspetta un operando prende il riferimento.
     if (this._editing && this._pointerReference(event)) return;
     // La cella aperta si conferma prima di scegliere altro, come in un foglio
