@@ -109,11 +109,12 @@ type QueryOf<K extends QueryKind> = Extract<IndexQuery, { kind: K }>;
 
 async function runQuery<K extends QueryKind>(
   request: QueryOf<K>,
+  vault: string | undefined = openVaultRoot(),
 ): Promise<PayloadForQuery<K>> {
   // Il vault è quello aperto quando parte la domanda: l'host risponde con il
   // corrente soltanto se non lo si dice, e «corrente» cambia aprendone un altro
   // (FUB-001).
-  const result = await api.queryIndex(request, ...vaultArg(openVaultRoot()));
+  const result = await api.queryIndex(request, ...vaultArg(vault));
   const expected = (request.kind === "resolve" ? "resolved" : request.kind) as keyof PayloadOf;
   return open(result, expected) as PayloadForQuery<K>;
 }
@@ -522,9 +523,10 @@ export async function activeJobs(): Promise<JobStatus[]> {
 /// Dal canale dati come tutto il resto qui dentro, e non da una porta sua:
 /// leggere non è cambiare. Scriverne una invece ha una porta (`saveDraft`),
 /// perché quella è una capacità che non esiste e non deve esistere — il testo
-/// non salvato è il dato più privato di un vault.
-export async function unsavedDrafts(): Promise<DraftInfo[]> {
-  return runQuery({ kind: "drafts" }).then((page) => page.items);
+/// non salvato è il dato più privato di un vault. `vault` nomina quello di chi
+/// ha perso la nota, se intanto se n'è aperto un altro.
+export async function unsavedDrafts(vault?: string): Promise<DraftInfo[]> {
+  return runQuery({ kind: "drafts" }, vault).then((page) => page.items);
 }
 
 /// I problemi che un controllo di salute trova nel vault (§7.2): una riga per

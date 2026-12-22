@@ -1,6 +1,7 @@
 import {
   Annotation,
   Compartment,
+  EditorSelection,
   EditorState,
   Prec,
   StateEffect,
@@ -798,14 +799,20 @@ export class TextEngine {
     return true;
   }
 
-  /// Inserisce testo al cursore principale come battuta dell'utente: stessa
-  /// via di `applyUserEdit` (storia locale, sessione, CRLF interno), senza
-  /// esporre `EditorView` oltre il confine del package.
+  /// Inserisce testo al cursore principale come battuta dell'utente, al posto
+  /// di ciò che è scelto lì, e mette il cursore dopo, come incollando. Gli
+  /// altri cursori restano sul loro testo. Stessa via di `applyUserEdit`
+  /// (storia locale, sessione, CRLF interno), senza esporre `EditorView` oltre
+  /// il confine del package.
   public insertAtCursor(text: string): boolean {
     if (this.disposed || this.readOnlyEnabled) return false;
     if (typeof text !== "string" || text.length === 0 || text.includes("\r")) return false;
-    const { from, to } = this.view.state.selection.main;
-    return this.applyUserEdit(from, to, text);
+    const { state } = this.view;
+    const { from, to } = state.selection.main;
+    const changes = state.changes({ from, to, insert: Text.of(text.split("\n")) });
+    const after = EditorSelection.cursor(from + text.length);
+    this.view.dispatch({ changes, selection: state.selection.map(changes).replaceRange(after), userEvent: "input" });
+    return true;
   }
 
   /// Inserisce testo a una posizione di `cursorContext` come battuta

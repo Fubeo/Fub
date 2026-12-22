@@ -141,7 +141,7 @@ corsa_main() {
   done <<<"$lista"
 }
 # job_caduti <corsa>: i job rossi, annullati o scaduti di una corsa: id, nome,
-# esito e minuti che è durato (lo stesso criterio di rilancia.sh). Esito diverso
+# esito e minuti che è durato. È il criterio di rosso di custode, rossi e rilancia. Esito diverso
 # da 0 se non si leggono: allora «nessun job» non vuol dire niente.
 job_caduti() {
   timeout "$FUB_GH_TEMPO" gh api "repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=100" < /dev/null 2>/dev/null \

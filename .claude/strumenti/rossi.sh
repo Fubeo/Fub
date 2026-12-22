@@ -20,7 +20,7 @@ if [ "$n" = main ]; then
   j=$(job_caduti "${c%% *}") || { echo "main: i job della corsa ${c%% *} non si leggono adesso, riprova" >&2; exit 1; }
   [ -z "$j" ] || awk -F'\t' '{print $2 ($3 == "failure" ? "" : ": annullato o scaduto dopo " $4 " min") "\t/job/" $1}' <<<"$j"
 else
-  gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 == "fail" {print $1 "\t" $4}'
+  gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 == "fail" || $2 == "cancel" {print $1 ($2 == "cancel" ? ": annullato o scaduto" : "") "\t" $4}'
 fi |
 while IFS=$'\t' read -r nome url; do
   echo "== $nome"

@@ -54,10 +54,8 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Margine ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-margine/PLAN.md))
 
-- Finestra stretta: il velo dietro una barra laterale aperta lascia scoperta una fascia in basso, alta quanto la vecchia banda di stato (`.drawer-scrim`, `--status-h`)
-
-- T16 · Le mappe della Scrivania e del legato
 - T18 · La barra di lettura nei PDF lunghi
+- lieve · Scrivania e foglio vuoto: davanti al nome di una nota c'è sempre il foglio, mentre il prototipo mostra la sua emoji e il calendario per le note del giorno; i dati della Scrivania (`dashboard/desk.rs`) devono portare la figura
 
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))
 
@@ -80,7 +78,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
-- media · «Ricrea la nota» su un avviso di file tolto riscrive sopra il file che intanto è rinato con lo stesso nome, senza confrontarlo (`state/document-controller.ts`, `document_removed`: base `dictated`; i file senza formato usano già una creazione esclusiva; letto, da provare)
 - media · Il testo non confermato si perde ancora senza avviso chiudendo la scheda o il riquadro che lo contiene, e con un clic fuori dai riquadri a comparsa e dalle finestre col velo (nota del disegno, collegamento), dove anche la X di Fub conta come clic sul velo (`kit/popover.ts`, `ui/dialogs.ts`)
 - lieve · Chiudendo Fub si perde ancora il testo di altri campi che aspettano un gesto: nuova corsia, filtro e rinomina delle proprietà nelle Basi, dati del grafico, nuova tavola, nome di uno stile Word, nuova proprietà, nuova cartella e rinomina nell'albero, rinomina del vault, commenti e finestre del foglio (`declareUnsent`, `state/open-fields.ts`)
 - lieve · I campi che si scrivono quando perdono il fuoco si salvano chiudendo Fub ma non ricaricando la pagina: ispettore della lavagna, titolo, proprietà e livelli del disegno, punti della cronologia, didascalie dei diagrammi
@@ -88,8 +85,8 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Lavagna: Invio premuto su una scheda mentre la sua nota si carica non la attiva, nemmeno a caricamento finito (visto nel banco con la risposta rallentata, da provare)
 - lieve · Disegno: dopo Annulla o Ripeti, o quando un altro riquadro cambia il testo, un oggetto scelto che non ha un id può scambiarsi con un altro (per Annulla dovrebbe bastare `followSteps`; letto, da provare)
 - lieve · Documento Word: se il file viene cancellato da fuori mentre il motore tace, l'avviso dice che il testo è in bozza anche se l'ultimo tasto non c'è ancora; i fogli lo segnalano già (`lost`; letto, da provare)
-- lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
 - lieve · Foglio: Annulla dalla barra con una cella aperta, l'apertura di un'altra cella e la sola lettura decisa dalla shell chiudono la cella senza provare la sua formula; alcune superfici del disegno si staccano senza aspettare (letto nel codice, non provato)
+- lieve · Scrivania: spuntando un compito da tastiera il ridisegno può far perdere il fuoco; Ctrl+Maiusc+↑↓ sposta il riquadro senza la sua corsa; «Altre 1 note con scadenze non lette» non ha il singolare (`ui/desk-board.ts`; letto, da provare)
 
 ## Più avanti
 

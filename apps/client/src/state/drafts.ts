@@ -105,8 +105,19 @@ export interface DraftBufferStore {
   get(doc: string): DraftBuffer | undefined;
   /// `base === null`: la bozza non sa da quale versione del file sia partita e
   /// il file c'è. Nessuna base la rende sicura da scrivere, quindi il buffer
-  /// rientra fermo in attesa di una scelta dell'utente.
-  restore(doc: string, text: string, base: WriteBase | null): void;
+  /// rientra fermo in attesa di una scelta dell'utente. `null` se il testo non
+  /// è rientrato: la finestra sta cambiando vault.
+  restore(doc: string, text: string, base: WriteBase | null): Restored | null | void;
+}
+
+/// Il testo rientrato, seguito nella **sua** sessione: l'id può passare a
+/// un'altra (l'omonimo di un vault aperto dopo) o cambiare con una rinomina.
+export interface Restored {
+  id(): string;
+  /// La sessione è ancora aperta.
+  alive(): boolean;
+  /// Scrive la bozza adesso. Vero solo se è scritta e la sessione è ancora aperta.
+  protect(): Promise<boolean>;
 }
 
 /// Il ricongiungimento, come decisione sul buffer: quali bozze rientrano nel
@@ -135,14 +146,14 @@ export function rejoinDrafts(
     // Detta soltanto la nota che non esiste: lì non c'è niente da coprire.
     // `incerta` non detta mai — coprirebbe un file di cui non si sa niente.
     const kind = caseOf(b);
-    buffers.restore(
+    const restored = buffers.restore(
       b.doc,
       b.text,
       kind === "incerta"
         ? null
         : b.base === null ? { kind: "dictated" } : { kind: "descends_from", value: b.base },
     );
-    rejoined.push(b);
+    if (restored !== null) rejoined.push(b);
   }
   return rejoined;
 }

@@ -24,8 +24,8 @@ export interface MarginRuns {
   /// `k`, che va a 1 e può passarlo di poco. Una corsa per elemento: la nuova
   /// ferma la vecchia.
   spring(el: Element, pose: (k: number) => Keyframe, options?: SpringOptions): void;
-  /// Una corsa a tempo, con la curva del prototipo.
-  tween(el: Element, frames: Keyframe[], ms: number): void;
+  /// Una corsa a tempo, con la curva del prototipo. `onEnd` come in `spring`.
+  tween(el: Element, frames: Keyframe[], ms: number, onEnd?: (natural: boolean) => void): void;
   /// Gli elementi in corsa.
   moving(): Element[];
   /// Ferma la corsa di `el`: torna subito al suo CSS.
@@ -89,8 +89,8 @@ export function openRuns(lifetime: Lifetime, onStill?: () => void): MarginRuns {
       const { values, duration } = sampleSpring(springFor("soft", motionLevel() === "calm", presence), { from, to: 1 });
       play(el, values.map(pose), duration, "linear", onEnd);
     },
-    tween(el, frames, ms) {
-      play(el, frames, ms, EASE);
+    tween(el, frames, ms, onEnd) {
+      play(el, frames, ms, EASE, onEnd);
     },
     moving: () => [...runs.keys()],
     stop,

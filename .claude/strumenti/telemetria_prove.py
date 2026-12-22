@@ -429,6 +429,20 @@ class Shell(unittest.TestCase):
         self.gh(lista, {3: ""})  # sostituita in coda: nessun job, conta quella prima
         self.assertEqual(self.corsa_main().stdout, "2 failure bbb aaa\n")
 
+    def test_rilancia_main(self):
+        lista = "3 completed cancelled ccc\\n2 completed success bbb\\n"
+        rilancia = f'"{self.qui}/rilancia.sh" main'
+        self.gh(lista, {3: None})
+        r = self.bash(rilancia)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("non si legge", r.stdout)
+        # Fermata a metà: si rilancia lei, non quella prima.
+        self.gh(lista, {3: "9\\tun job\\tcancelled\\t315\\n"}, prima="""case "$*" in *"runs/3 -q"*) echo '1 completed'; exit ;; 'run rerun 3'*) exit ;; esac""")
+        self.assertIn("corsa 3: rilanciati 1 job rossi", self.bash(rilancia).stdout)
+        self.gh("2 completed failure bbb\\n", {2: None}, prima="""case "$*" in *"runs/2 -q"*) echo '1 completed'; exit ;; esac""")
+        r = self.bash(rilancia)
+        self.assertEqual((r.returncode, "non si legge" in r.stdout), (1, True))
+
     def test_github_muto_non_ferma_il_giro(self):
         self.gh("", {}, prima="sleep 20")
         inizio = time.time()
