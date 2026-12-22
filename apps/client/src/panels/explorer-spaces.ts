@@ -116,6 +116,13 @@ function spaceStripSignature(): string {
   ]);
 }
 
+/// Smonta la striscia degli spazi: la pastiglia ascolta la finestra finché
+/// qualcuno non la chiude. La chiama chi possiede l'esploratore.
+export function releaseSpaceStrip(): void {
+  spaceWell?.lifetime.close();
+  spaceWell = null;
+}
+
 export function renderSpaceStrip(): void {
   const signature = spaceStripSignature();
   if (spaceWell && spaceWell.well.isConnected && spaceWell.signature === signature) {
@@ -136,8 +143,7 @@ export function renderSpaceStrip(): void {
     return;
   }
 
-  spaceWell?.lifetime.close();
-  spaceWell = null;
+  releaseSpaceStrip();
   spaceStripEl.innerHTML = "";
   // U07: striscia col nome, non solo emoji — lo spazio attivo si legge, gli
   // altri hanno nome accessibile + tooltip col percorso completo. Overflow con

@@ -46,6 +46,7 @@
 // legge. Poi chiama `useShellHarness(box)`, che la dà a questi aiuti e
 // registra i ganci di prima e dopo.
 import { afterAll, beforeEach, vi } from "vitest";
+import { clearPage } from "./test-page";
 import { waiter } from "./test-wait";
 import { mountedTextEditors as editorViews } from "./editors/text/test-support";
 import type { Call, FakeHost } from "./host/fake";
@@ -317,7 +318,7 @@ export function useShellHarness(shared: ShellBox): void {
   beforeEach(() => {
     activeStop?.();
     activeStop = null;
-    document.body.innerHTML = "";
+    clearPage();
     localStorage.clear();
   });
 
