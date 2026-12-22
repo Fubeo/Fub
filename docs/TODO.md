@@ -2,6 +2,8 @@
 
 ## In coda
 
+- Foglio: il testo scritto mentre Fub controlla una formula si può perdere. In B4 `=1+1` e Invio, poi, prima della risposta: `5` Invio seguito da grassetto, salvataggio o un clic altrove perde il `5`; Ctrl+V finisce dentro la formula e non conferma niente; Ctrl+Z annulla nel testo della formula. Riprodotto con le prove, da rifare nell'app vera
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
