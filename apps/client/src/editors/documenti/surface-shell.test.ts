@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DocSelection } from "./engine/protocol";
-import { createSelectedText, stepZone } from "./surface-shell";
+import type { PackageMeta } from "../../host/contract-documents";
+import { docStateText } from "./states/strings";
+import { createSelectedText, readOnlyWhy, stepZone } from "./surface-shell";
 
 const at = (off: number) => ({ story: "body", path: [0], off });
 const sel = (from: number, to: number) => ({ anchor: at(from), focus: at(to) }) as unknown as DocSelection;
@@ -19,6 +21,18 @@ function fakePane() {
   };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("perché si legge soltanto", () => {
+  const why = (readonly: string | null, missing: string[] = []) => readOnlyWhy({ readonly, missing, format: "doc" } as unknown as PackageMeta, "Atto.docx");
+  it("dice lo stesso della fascia, anche quando valgono tutte e due le ragioni", () => {
+    const name = "Atto.docx";
+    expect(why(null)).toBeNull();
+    expect(why("protected")).toBe(docStateText("readonlyProtected", { name }));
+    expect(why("protected", ["format:1"])).toBe(docStateText("readonlyProtectedLossy", { name }));
+    expect(why("lossy", ["format:1"])).toBe(docStateText("readonlyLossy", { name }));
+    expect(why("import")).toBe(docStateText("readonlyImport", { name, format: ".doc" }));
+  });
+});
 
 describe("il testo scelto (T32)", () => {
   it("durante un trascinamento chiede una volta alla volta e tiene solo l'ultima risposta", async () => {

@@ -15,6 +15,7 @@ import { warmups } from "../../ui/warmup";
 import { mountShellCommands } from "./commands";
 import { mountConfirm } from "./confirm";
 import { mountFrame } from "./frame";
+import { mountFrameIcons } from "./icons";
 import { mountLauncher } from "./launcher";
 import { mountMotion } from "./motion";
 import { mountPreferences } from "./preferences";
@@ -23,8 +24,13 @@ import { mountStageMotion } from "./stage-motion";
 import { mountViewsMotion } from "./views-motion";
 import { mountThemeSettingsSource } from "./theme-settings-source";
 
+const lifetime = openLifetime();
+// Subito, non con la cornice: il primo documento si apre mentre la shell comune
+// si avvia, e ciò che disegna una volta sola (il «+» delle proprietà, gli occhi
+// della maniglia) resterebbe senza figura.
+mountFrameIcons(lifetime);
+
 export const startup: Promise<Teardown> = shellStartup.then(async (teardownShell) => {
-  const lifetime = openLifetime();
   mountMotion(lifetime);
   mountViewsMotion(lifetime);
   mountConfirm(lifetime);

@@ -74,6 +74,7 @@ const KNOWN_COMMANDS = new Set([
   "insert.picture",
   "format.bold",
   "review.markup",
+  "review.newComment",
   // L'inchiostro (T30): il documento finto non ha tratti, i comandi passano e non cambiano niente.
   "review.hideInk",
   "draw.stroke",
@@ -127,6 +128,8 @@ export const FAKE_PAGE: DocPageSize = {
   header: { story: null, y: [36, 50] },
   footer: { story: null, y: [791.9, 805.9] },
 };
+/** I segni di un commento nel testo finto: lunghi tre, come i byte di quelli del motore. */
+export const FAKE_COMMENT = ["<<<", ">>>"] as const;
 /** I comandi che cambiano il testo dove sta la selezione. */
 const TYPING = new Set([
   "text.insert",
@@ -303,6 +306,16 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         } else if (req.command === "edit.copy") {
           const [a, b] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
           result = { text: doc.text.slice(a, b), html: `<p>${doc.text.slice(a, b)}</p>` };
+        } else if (req.command === "review.newComment") {
+          // Come il motore: i segni entrano nel testo, e la selezione che torna è quella di prima.
+          const [a, b] = [doc.selection.anchor.off, doc.selection.focus.off].sort((x, y) => x - y) as [number, number];
+          for (const [where, mark] of [[b, FAKE_COMMENT[1]], [a, FAKE_COMMENT[0]]] as const) {
+            doc.objects.splice(doc.text, where, where, mark);
+            doc.text = `${doc.text.slice(0, where)}${mark}${doc.text.slice(where)}`;
+          }
+          result = { id: 1 };
+          doc.revision += 1;
+          dirty = [0];
         } else if (req.command === "format.bold") {
           doc.bold = !doc.bold;
           doc.revision += 1;

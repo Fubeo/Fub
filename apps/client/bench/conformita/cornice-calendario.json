@@ -1,0 +1,1652 @@
+{
+  "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/estrai.mjs cornice-calendario` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+  "prototipo": "cornice-calendario",
+  "ramo": "piano/cornice-finestra",
+  "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+  "file": "PLAN-ui/fub-simulatore.html",
+  "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+  "traduzioni": {
+    "interfaccia": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    },
+    "documento": {
+      "--line": [
+        "--border"
+      ],
+      "--side-w": [
+        "--sidebar-w"
+      ],
+      "--insp-w": [
+        "--inspector-w"
+      ],
+      "--state": [
+        "--duration-state"
+      ],
+      "--f-mono": [
+        "--font-mono"
+      ]
+    }
+  },
+  "valori": {
+    "calendario.mese": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "0px",
+          "padding-right": "2px",
+          "padding-bottom": "6px",
+          "padding-left": "2px",
+          "position": "relative"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "padding-top": "0px",
+          "padding-right": "2px",
+          "padding-bottom": "6px",
+          "padding-left": "2px",
+          "position": "relative"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.testata": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-head",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "column-gap": "2px",
+          "height": "34px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "6px",
+          "padding-left": "6px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-head",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "column-gap": "2px",
+          "height": "34px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "6px",
+          "padding-left": "6px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.testata.spazio": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-head .grow",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "flex-grow": "1",
+          "flex-shrink": "1",
+          "flex-basis": "0%"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-head .grow",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "flex-grow": "1",
+          "flex-shrink": "1",
+          "flex-basis": "0%"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.titolo": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-title",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(23, 34, 27)",
+          "font-size": "16px",
+          "font-weight": "600",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "-0.08px",
+          "line-height": "16px",
+          "white-space": "nowrap"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-title",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(228, 233, 230)",
+          "font-size": "16px",
+          "font-weight": "600",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "-0.08px",
+          "line-height": "16px",
+          "white-space": "nowrap"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.anno": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-title span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "font-weight": "400"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-title span",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "font-weight": "400"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.freccia": {
+      "chiaro-1280": {
+        "prototipo": "#stack [data-cal-nav=\"1\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "24px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(87, 98, 91)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack [data-cal-nav=\"1\"]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "24px",
+          "height": "24px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(158, 167, 161)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.oggi": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-now",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-width": "0px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "12px",
+          "font-weight": "500",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-now",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "24px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-width": "0px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "12px",
+          "font-weight": "500",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.oggi-sopra": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-now",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(23, 34, 27, 0.05)",
+          "color": "rgb(23, 34, 27)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-now",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(228, 233, 230, 0.07)",
+          "color": "rgb(228, 233, 230)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.griglia": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-grid",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-grid",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "row-gap": "2px",
+          "column-gap": "2px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.settimana": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-row:not(.cal-dow)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "height": "34px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-row:not(.cal-dow)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "row-gap": "2px",
+          "column-gap": "2px",
+          "height": "34px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.giorni": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-dow [role=columnheader]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "place-items": "center",
+          "height": "20px",
+          "line-height": "10.5px",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "10.5px",
+          "font-weight": "600",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-dow [role=columnheader]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "place-items": "center",
+          "height": "20px",
+          "line-height": "10.5px",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "10.5px",
+          "font-weight": "600",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.numero-settimana": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-row:not(.cal-dow) .cal-wk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "place-items": "center",
+          "width": "16px",
+          "line-height": "9px",
+          "opacity": "0.75",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "9px",
+          "font-weight": "400",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-row:not(.cal-dow) .cal-wk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "place-items": "center",
+          "width": "16px",
+          "line-height": "9px",
+          "opacity": "0.75",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "9px",
+          "font-weight": "400",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.vuoto": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day:not([data-note]):not([data-sel]):not([data-out]):not([data-task])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "block",
+          "width": "32.2812px",
+          "height": "34px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "border-width": "0px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "box-shadow": "none",
+          "clip-path": "none",
+          "line-height": "12px",
+          "font-variant-numeric": "tabular-nums",
+          "outline-offset": "-2px",
+          "cursor": "pointer",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "12px",
+          "font-weight": "400",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day:not([data-note]):not([data-sel]):not([data-out]):not([data-task])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "block",
+          "width": "32.2812px",
+          "height": "34px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "border-width": "0px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "box-shadow": "none",
+          "clip-path": "none",
+          "line-height": "12px",
+          "font-variant-numeric": "tabular-nums",
+          "outline-offset": "-2px",
+          "cursor": "pointer",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "12px",
+          "font-weight": "400",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.vuoto-sopra": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day:not([data-note]):not([data-sel]):not([data-out]):not([data-task])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(23, 34, 27, 0.05)",
+          "color": "rgb(23, 34, 27)",
+          "transform": "none",
+          "filter": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day:not([data-note]):not([data-sel]):not([data-out]):not([data-task])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(228, 233, 230, 0.07)",
+          "color": "rgb(228, 233, 230)",
+          "transform": "none",
+          "filter": "none"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.vuoto.numero": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day:not([data-note]):not([data-sel]):not([data-out]):not([data-task]) .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "display": "grid",
+          "place-items": "center",
+          "top": "4px",
+          "height": "16px",
+          "opacity": "1"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day:not([data-note]):not([data-sel]):not([data-out]):not([data-task]) .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "display": "grid",
+          "place-items": "center",
+          "top": "4px",
+          "height": "16px",
+          "opacity": "1"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.nota": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-today]):not([data-sel]):not([data-open]):not([data-out])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "34px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px inset",
+          "clip-path": "polygon(0px 0px, calc(100% - 7px) 0px, 100% 7px, 100% 100%, 0px 100%)",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "none",
+          "color": "rgb(23, 34, 27)",
+          "font-size": "12px",
+          "font-weight": "400",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-today]):not([data-sel]):not([data-open]):not([data-out])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "34px",
+          "border-top-left-radius": "6px",
+          "border-top-right-radius": "6px",
+          "border-bottom-right-radius": "6px",
+          "border-bottom-left-radius": "6px",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px inset",
+          "clip-path": "polygon(0px 0px, calc(100% - 7px) 0px, 100% 7px, 100% 100%, 0px 100%)",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "none",
+          "color": "rgb(228, 233, 230)",
+          "font-size": "12px",
+          "font-weight": "400",
+          "font-style": "normal",
+          "text-transform": "none",
+          "letter-spacing": "normal"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.nota-sopra": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-today]):not([data-sel]):not([data-open]):not([data-out])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(252, 254, 253)",
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px inset",
+          "filter": "drop-shadow(rgba(20, 44, 30, 0.22) 0px 2px 3px)",
+          "transform": "matrix(1, 0, 0, 1, 0, -1)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-today]):not([data-sel]):not([data-open]):not([data-out])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgb(19, 28, 22)",
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px inset",
+          "filter": "drop-shadow(rgba(20, 44, 30, 0.22) 0px 2px 3px)",
+          "transform": "matrix(1, 0, 0, 1, 0, -1)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.nota.angolo": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-today]):not([data-sel]):not([data-open]):not([data-out])::after",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "0px",
+          "right": "0px",
+          "width": "7px",
+          "height": "7px",
+          "border-bottom-left-radius": "2px",
+          "opacity": "0.7",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "linear-gradient(to right top, rgb(176, 187, 179) 0px, rgb(176, 187, 179) 50%, rgba(0, 0, 0, 0) 50%)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-today]):not([data-sel]):not([data-open]):not([data-out])::after",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "0px",
+          "right": "0px",
+          "width": "7px",
+          "height": "7px",
+          "border-bottom-left-radius": "2px",
+          "opacity": "0.7",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "linear-gradient(to right top, rgb(63, 75, 67) 0px, rgb(63, 75, 67) 50%, rgba(0, 0, 0, 0) 50%)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.righe.1": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-out]) .ln:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "23.5px",
+          "left": "6px",
+          "height": "1px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgb(87, 98, 91)",
+          "opacity": "0.42"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-out]) .ln:nth-of-type(1)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "23.5px",
+          "left": "6px",
+          "height": "1px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgb(158, 167, 161)",
+          "opacity": "0.42"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.righe.2": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-out]) .ln:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "26.5px",
+          "left": "6px",
+          "height": "1px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgb(87, 98, 91)",
+          "opacity": "0.42"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-out]) .ln:nth-of-type(2)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "26.5px",
+          "left": "6px",
+          "height": "1px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgb(158, 167, 161)",
+          "opacity": "0.42"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.righe.3": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-out]) .ln:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "29.5px",
+          "left": "6px",
+          "height": "1px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgb(87, 98, 91)",
+          "opacity": "0.42"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-note]:not([data-out]) .ln:nth-of-type(3)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "top": "29.5px",
+          "left": "6px",
+          "height": "1px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-color": "rgb(158, 167, 161)",
+          "opacity": "0.42"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.oggi-giorno.numero": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-today] .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(0, 110, 70)",
+          "font-weight": "700"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-today] .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(83, 196, 142)",
+          "font-weight": "700"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.oggi-giorno.anello": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-today] .n::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "width": "21px",
+          "height": "21px",
+          "margin-top": "-10.5px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "-10.5px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "mask-image": "radial-gradient(farthest-side, rgba(0, 0, 0, 0) calc(100% - 1.7px), rgb(0, 0, 0) calc(100% - 1.1px))",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "conic-gradient(from 32deg, rgb(0, 110, 70) 0deg, rgb(0, 110, 70) 314deg, rgba(0, 0, 0, 0) 314deg)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-today] .n::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "width": "21px",
+          "height": "21px",
+          "margin-top": "-10.5px",
+          "margin-right": "0px",
+          "margin-bottom": "0px",
+          "margin-left": "-10.5px",
+          "border-top-left-radius": "50%",
+          "border-top-right-radius": "50%",
+          "border-bottom-right-radius": "50%",
+          "border-bottom-left-radius": "50%",
+          "mask-image": "radial-gradient(farthest-side, rgba(0, 0, 0, 0) calc(100% - 1.7px), rgb(0, 0, 0) calc(100% - 1.1px))",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "conic-gradient(from 32deg, rgb(83, 196, 142) 0deg, rgb(83, 196, 142) 314deg, rgba(0, 0, 0, 0) 314deg)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.scelto": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-sel]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(23, 34, 27)",
+          "box-shadow": "none",
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-sel]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(228, 233, 230)",
+          "box-shadow": "none",
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.scelto.tacca": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-sel]::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "left": "2px",
+          "width": "2.5px",
+          "height": "12px",
+          "margin-top": "-6px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgb(0, 110, 70)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-sel]::before",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "left": "2px",
+          "width": "2.5px",
+          "height": "12px",
+          "margin-top": "-6px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "background-color": "rgb(83, 196, 142)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.aperto.numero": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-open] .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(23, 34, 27)",
+          "font-weight": "700"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-open] .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(228, 233, 230)",
+          "font-weight": "700"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.fuori": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-out]:not([data-note])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "opacity": "1",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-out]:not([data-note])",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "opacity": "1",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "background-image": "none"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.fuori.numero": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-out] .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "opacity": "0.55"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-out] .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "opacity": "0.55"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.fuori.compito": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-out] .tk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "opacity": "0.55",
+          "box-shadow": "rgb(144, 89, 0) 0px 0px 0px 1.3px inset"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-out] .tk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "opacity": "0.55",
+          "box-shadow": "rgb(238, 177, 84) 0px 0px 0px 1.3px inset"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.compito.ritardo": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-task=\"late\"] .tk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "right": "5px",
+          "bottom": "4px",
+          "width": "6px",
+          "height": "6px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "box-shadow": "rgb(202, 19, 27) 0px 0px 0px 1.3px inset",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-task=\"late\"] .tk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "right": "5px",
+          "bottom": "4px",
+          "width": "6px",
+          "height": "6px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "box-shadow": "rgb(246, 109, 103) 0px 0px 0px 1.3px inset",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.compito.aperto": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-task=\"open\"]:not([data-out]) .tk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "6px",
+          "height": "6px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "box-shadow": "rgb(144, 89, 0) 0px 0px 0px 1.3px inset",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-task=\"open\"]:not([data-out]) .tk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "6px",
+          "height": "6px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "box-shadow": "rgb(238, 177, 84) 0px 0px 0px 1.3px inset",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.compito.fatto": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-task=\"done\"] .tk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "6px",
+          "height": "6px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "box-shadow": "none",
+          "background-color": "rgb(87, 98, 91)",
+          "opacity": "0.6"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-task=\"done\"] .tk",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "6px",
+          "height": "6px",
+          "border-top-left-radius": "2px",
+          "border-top-right-radius": "2px",
+          "border-bottom-right-radius": "2px",
+          "border-bottom-left-radius": "2px",
+          "box-shadow": "none",
+          "background-color": "rgb(158, 167, 161)",
+          "opacity": "0.6"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.crea": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ [data-day-new]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "height": "26px",
+          "column-gap": "6px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "13px",
+          "font-weight": "400",
+          "white-space": "nowrap",
+          "cursor": "pointer",
+          "outline-offset": "-2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ [data-day-new]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "height": "26px",
+          "column-gap": "6px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "13px",
+          "font-weight": "400",
+          "white-space": "nowrap",
+          "cursor": "pointer",
+          "outline-offset": "-2px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.crea.figura": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ [data-day-new] > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "color": "rgb(87, 98, 91)",
+          "stroke-width": "1.5px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ [data-day-new] > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "color": "rgb(158, 167, 161)",
+          "stroke-width": "1.5px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.crea.nome": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ [data-day-new] .row-name",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "flex-grow": "1",
+          "overflow-x": "hidden",
+          "text-overflow": "ellipsis",
+          "text-decoration-line": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ [data-day-new] .row-name",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "flex-grow": "1",
+          "overflow-x": "hidden",
+          "text-overflow": "ellipsis",
+          "text-decoration-line": "none"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.scelto-nota": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal-day[data-sel][data-note]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "box-shadow": "rgb(209, 218, 212) 0px 0px 0px 1px inset",
+          "clip-path": "polygon(0px 0px, calc(100% - 7px) 0px, 100% 7px, 100% 100%, 0px 100%)",
+          "background-color": "rgb(252, 254, 253)",
+          "background-image": "linear-gradient(rgba(0, 110, 70, 0.1), rgba(0, 110, 70, 0.1)), none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal-day[data-sel][data-note]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "box-shadow": "rgb(41, 51, 45) 0px 0px 0px 1px inset",
+          "clip-path": "polygon(0px 0px, calc(100% - 7px) 0px, 100% 7px, 100% 100%, 0px 100%)",
+          "background-color": "rgb(19, 28, 22)",
+          "background-image": "linear-gradient(rgba(83, 196, 142, 0.15), rgba(83, 196, 142, 0.15)), none"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.giorno": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .sec",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "flex-end",
+          "height": "28px",
+          "column-gap": "6px",
+          "margin-top": "4px",
+          "padding-top": "0px",
+          "padding-right": "2px",
+          "padding-bottom": "6px",
+          "padding-left": "8px",
+          "line-height": "11px",
+          "white-space": "nowrap",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "font-style": "normal",
+          "text-transform": "uppercase",
+          "letter-spacing": "0.66px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .sec",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "flex-end",
+          "height": "28px",
+          "column-gap": "6px",
+          "margin-top": "4px",
+          "padding-top": "0px",
+          "padding-right": "2px",
+          "padding-bottom": "6px",
+          "padding-left": "8px",
+          "line-height": "11px",
+          "white-space": "nowrap",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "font-style": "normal",
+          "text-transform": "uppercase",
+          "letter-spacing": "0.66px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.giorno.quando": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .sec .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "font-size": "11px",
+          "font-weight": "500",
+          "letter-spacing": "normal",
+          "font-variant-numeric": "tabular-nums"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .sec .n",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "font-size": "11px",
+          "font-weight": "500",
+          "letter-spacing": "normal",
+          "font-variant-numeric": "tabular-nums"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.arrivo": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .sec ~ .sec",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "margin-top": "4px",
+          "padding-top": "0px",
+          "padding-right": "2px",
+          "padding-bottom": "6px",
+          "padding-left": "8px",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "font-style": "normal",
+          "text-transform": "uppercase",
+          "letter-spacing": "0.66px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .sec ~ .sec",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "height": "28px",
+          "margin-top": "4px",
+          "padding-top": "0px",
+          "padding-right": "2px",
+          "padding-bottom": "6px",
+          "padding-left": "8px",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "11px",
+          "font-weight": "600",
+          "font-style": "normal",
+          "text-transform": "uppercase",
+          "letter-spacing": "0.66px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.nota": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-nid]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "height": "26px",
+          "column-gap": "6px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "13px",
+          "font-weight": "400",
+          "white-space": "nowrap",
+          "cursor": "pointer",
+          "outline-offset": "-2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-nid]",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "height": "26px",
+          "column-gap": "6px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "13px",
+          "font-weight": "400",
+          "white-space": "nowrap",
+          "cursor": "pointer",
+          "outline-offset": "-2px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.nota.figura": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-nid] > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "color": "rgb(87, 98, 91)",
+          "stroke-width": "1.5px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-nid] > svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "height": "16px",
+          "color": "rgb(158, 167, 161)",
+          "stroke-width": "1.5px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.riga-sopra": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(23, 34, 27, 0.05)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "background-color": "rgba(228, 233, 230, 0.07)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.compito": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row:not([data-done]):has(.row-box)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "height": "26px",
+          "column-gap": "6px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(87, 98, 91)",
+          "font-size": "13px",
+          "font-weight": "400",
+          "white-space": "nowrap",
+          "cursor": "pointer",
+          "outline-offset": "-2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row:not([data-done]):has(.row-box)",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "flex",
+          "align-items": "center",
+          "height": "26px",
+          "column-gap": "6px",
+          "padding-top": "0px",
+          "padding-right": "8px",
+          "padding-bottom": "0px",
+          "padding-left": "8px",
+          "border-top-left-radius": "8px",
+          "border-top-right-radius": "8px",
+          "border-bottom-right-radius": "8px",
+          "border-bottom-left-radius": "8px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(158, 167, 161)",
+          "font-size": "13px",
+          "font-weight": "400",
+          "white-space": "nowrap",
+          "cursor": "pointer",
+          "outline-offset": "-2px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.compito.casella": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row:not([data-done]) .row-box",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "place-items": "center",
+          "width": "15px",
+          "height": "15px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "border-width": "0px",
+          "border-top-left-radius": "4.5px",
+          "border-top-right-radius": "4.5px",
+          "border-bottom-right-radius": "4.5px",
+          "border-bottom-left-radius": "4.5px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(176, 187, 179) 0px 0px 0px 1.5px inset",
+          "color": "rgb(249, 253, 251)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row:not([data-done]) .row-box",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "place-items": "center",
+          "width": "15px",
+          "height": "15px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "border-width": "0px",
+          "border-top-left-radius": "4.5px",
+          "border-top-right-radius": "4.5px",
+          "border-bottom-right-radius": "4.5px",
+          "border-bottom-left-radius": "4.5px",
+          "background-color": "rgba(0, 0, 0, 0)",
+          "box-shadow": "rgb(63, 75, 67) 0px 0px 0px 1.5px inset",
+          "color": "rgb(2, 17, 9)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.compito.spunta": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row:not([data-done]) .row-box svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "12px",
+          "height": "12px",
+          "opacity": "0"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row:not([data-done]) .row-box svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "12px",
+          "height": "12px",
+          "opacity": "0"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.compito.quando": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row:not([data-done]) .row-count",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "font-size": "12px",
+          "font-weight": "400",
+          "font-variant-numeric": "tabular-nums"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row:not([data-done]) .row-count",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "font-size": "12px",
+          "font-weight": "400",
+          "font-variant-numeric": "tabular-nums"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.ritardo.quando": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row .row-count.late",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(202, 19, 27)",
+          "font-size": "12px",
+          "font-variant-numeric": "tabular-nums"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row .row-count.late",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(246, 109, 103)",
+          "font-size": "12px",
+          "font-variant-numeric": "tabular-nums"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.fatto.casella": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-done] .row-box",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "place-items": "center",
+          "width": "15px",
+          "height": "15px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "border-width": "0px",
+          "border-top-left-radius": "4.5px",
+          "border-top-right-radius": "4.5px",
+          "border-bottom-right-radius": "4.5px",
+          "border-bottom-left-radius": "4.5px",
+          "background-color": "rgb(0, 110, 70)",
+          "box-shadow": "none",
+          "color": "rgb(249, 253, 251)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-done] .row-box",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "display": "grid",
+          "place-items": "center",
+          "width": "15px",
+          "height": "15px",
+          "padding-top": "0px",
+          "padding-right": "0px",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "border-width": "0px",
+          "border-top-left-radius": "4.5px",
+          "border-top-right-radius": "4.5px",
+          "border-bottom-right-radius": "4.5px",
+          "border-bottom-left-radius": "4.5px",
+          "background-color": "rgb(83, 196, 142)",
+          "box-shadow": "none",
+          "color": "rgb(2, 17, 9)"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.fatto.spunta": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-done] .row-box svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "12px",
+          "height": "12px",
+          "opacity": "1",
+          "stroke-width": "2px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-done] .row-box svg",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "12px",
+          "height": "12px",
+          "opacity": "1",
+          "stroke-width": "2px"
+        },
+        "fub": {}
+      }
+    },
+    "calendario.agenda.fatto.nome": {
+      "chiaro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-done] .row-name",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(87, 98, 91)",
+          "text-decoration-line": "line-through",
+          "text-decoration-color": "rgb(176, 187, 179)"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": "#stack .cal ~ .tree-row[data-done] .row-name",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(158, 167, 161)",
+          "text-decoration-line": "line-through",
+          "text-decoration-color": "rgb(63, 75, 67)"
+        },
+        "fub": {}
+      }
+    }
+  }
+}

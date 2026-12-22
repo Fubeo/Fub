@@ -7,18 +7,32 @@ import { clipboardSupports, readClipboard, writeClipboardData, writeClipboardTex
 import { notify } from "../../../ui/notify";
 import { formatBytes } from "../../media/media-types";
 import type { Disposer, DxPartContext } from "../context";
+import type { DocCommandOutcome } from "../engine/client";
 import { isCollapsed } from "./selection";
 import { inputText } from "./strings";
-import { cellsLost } from "../engine/client";
+import { cellsLost, skipped } from "../engine/client";
 
 /** Il testo più lungo che si incolla: oltre, il motore e la memoria della pagina soffrono. */
 export const PASTE_TEXT_MAX = 16 * 1024 * 1024;
 /** L'immagine più grande che si incolla. */
 export const PASTE_PICTURE_MAX = 96 * 1024 * 1024;
 
+/**
+ * Quanto l'incolla del menu tiene il suo posto mentre gli appunti si leggono. Oltre (il sistema chiede il
+ * permesso, e nessuno risponde) la fila riparte, e ciò che arriva si incolla dove si è allora.
+ */
+export const PASTE_WAIT_MS = 2000;
+
 interface CopyResult {
   readonly text: string;
   readonly html: string | null;
+}
+
+/** Ciò che si incolla: un'immagine sola, o il testo col suo vestito (`html`, se c'è). */
+interface Pasted {
+  readonly picture?: Blob | undefined;
+  readonly text: string;
+  readonly html?: string | undefined;
 }
 
 const escapeHtml = (s: string): string => s.replace(/[&<>"]/g, (c) => `&${({ "&": "amp", "<": "lt", ">": "gt", '"': "quot" } as const)[c as "&"]};`);
@@ -52,6 +66,8 @@ export function dataOf(file: Blob): Promise<string> {
 
 export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer {
   const ime = ctx.layers.ime;
+  /** La copia che non è ancora arrivata negli appunti: un incolla dato adesso prende lei; `null` se non c'era niente di scelto. */
+  let copying: Promise<CopyResult | null> | null = null;
   /** Il testo dell'ultima copia fatta qui: se torna uguale, il motore incolla dal suo. */
   let lastCopied: string | null = null;
   const editable = (): boolean => {
@@ -61,61 +77,122 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
 
   /** Scrive la scelta negli appunti; con `cut` il motore la toglie. */
   const copy = (cut: boolean): void => {
-    const reply = ctx.doc.cmd(cut ? "edit.cut" : "edit.copy").then((outcome) => {
-      if (cut) edited();
-      const r = copyResult(outcome.result);
-      lastCopied = r.text;
-      return r;
-    });
+    // Al turno senza niente di scelto non si copia, e gli appunti restano com'erano.
+    const decide = (): null | undefined => (isCollapsed(ctx.pane.selection()) ? null : undefined);
+    // Gli appunti possono rifiutare con un errore loro: il perché lo dice il motore.
+    let said = false;
+    const reply = ctx.doc.cmd(cut ? "edit.cut" : "edit.copy", undefined, { decide }).then(
+      (outcome) => {
+        if (cut) edited();
+        const r = copyResult(outcome.result);
+        lastCopied = r.text;
+        return r;
+      },
+      (error: unknown) => {
+        said = cellsLost(error) || skipped(error);
+        throw error;
+      },
+    );
+    const mine = reply.catch(() => null);
+    copying = mine;
+    const written = (): void => {
+      if (copying === mine) copying = null;
+    };
     const failed = (error: unknown): void => {
+      if (said) return;
       console.warn("documenti: la copia non è riuscita", error);
-      if (!cellsLost(error)) notify(inputText("copyFailed"), "guasto");
+      notify(inputText("copyFailed"), "guasto");
     };
     // Gli appunti si scrivono dentro il gesto (alcuni motori lo negano dopo): con i tipi che il motore
     // riempie quando risponde.
     if (clipboardSupports("text/html")) {
-      const blob = (pick: (r: CopyResult) => string, type: string): Promise<Blob> => reply.then((r) => new Blob([pick(r)], { type }));
+      const blob = (pick: (r: CopyResult) => string, type: string): Promise<Blob> => {
+        const made = reply.then((r) => new Blob([pick(r)], { type }));
+        // Fallito il primo tipo, gli appunti possono non guardare il secondo.
+        made.catch(() => {});
+        return made;
+      };
       writeClipboardData({
         "text/plain": blob((r) => r.text, "text/plain"),
         "text/html": blob((r) => r.html ?? plainHtml(r.text), "text/html"),
-      }).catch(failed);
-    } else reply.then((r) => writeClipboardText(r.text)).catch(failed);
+      }).catch(failed).finally(written);
+    } else reply.then((r) => writeClipboardText(r.text)).catch(failed).finally(written);
   };
 
-  /** Ciò che arriva dagli appunti: un'immagine sola, o il testo col suo vestito (`html`, se c'è). */
-  const paste = (picture: Blob | undefined, raw: string, htmlIn: string | undefined): void => {
-    if (!editable()) return;
+  const pasteFailed = (error: unknown): void => {
+    if (skipped(error)) return;
+    console.warn("documenti: l'incolla non è riuscito", error);
+    if (!cellsLost(error)) notify(inputText("pasteFailed"), "guasto");
+  };
+  /** Il comando che incolla ciò che è arrivato, coi suoi parametri; `null` se non c'è niente o è troppo. */
+  const pasting = ({ picture, text: raw, html: given }: Pasted): { readonly command: "insert.picture" | "edit.paste"; readonly params: () => unknown } | null => {
     const text = raw.replace(/\r\n?/g, "\n");
-    const failed = (error: unknown): void => {
-      console.warn("documenti: l'incolla non è riuscito", error);
-      if (!cellsLost(error)) notify(inputText("pasteFailed"), "guasto");
-    };
     if (picture && !text) {
       if (picture.size > PASTE_PICTURE_MAX) {
         notify(inputText("pictureTooBig", { size: formatBytes(picture.size), max: formatBytes(PASTE_PICTURE_MAX) }), "guasto");
-        return;
+        return null;
       }
-      void dataOf(picture)
-        .then((b64) => ctx.doc.cmd("insert.picture", { data: b64 }))
-        .then(edited, failed);
-      return;
+      const data = dataOf(picture);
+      data.catch(() => {});
+      return { command: "insert.picture", params: async () => ({ data: await data }) };
     }
-    if (!text) return;
+    if (!text) return null;
     if (text.length > PASTE_TEXT_MAX) {
       notify(inputText("pasteTooBig", { size: formatBytes(text.length), max: formatBytes(PASTE_TEXT_MAX) }), "guasto");
-      return;
+      return null;
     }
-    let html = htmlIn || undefined;
+    let html = given || undefined;
     if (html !== undefined && html.length > PASTE_TEXT_MAX) {
       notify(inputText("pastePlain", { size: formatBytes(html.length) }));
       html = undefined;
     }
-    const params = html === undefined ? { text, privateClipboard: text === lastCopied } : { text, html, privateClipboard: text === lastCopied };
-    void ctx.doc.cmd("edit.paste", params).then(edited, failed);
+    const params = { text, ...(html === undefined ? {} : { html }), privateClipboard: text === lastCopied };
+    return { command: "edit.paste", params: () => params };
   };
+  const paste = (pasted: Pasted): void => {
+    if (!editable()) return;
+    const made = pasting(pasted);
+    if (!made) return;
+    // Un'immagine tiene il suo posto mentre si legge: va dove si è incollata, non dove si è arrivati dopo.
+    const sent = made.command === "edit.paste" ? ctx.doc.cmd(made.command, made.params()) : ctx.doc.cmd(made.command, undefined, { decide: made.params });
+    void sent.then(edited, pasteFailed);
+  };
+  /**
+   * Come `paste`, di ciò che si sta ancora leggendo: prende subito il suo posto nella fila. Se è un'immagine o
+   * del testo si sa solo alla fine, e i posti sono due: parte quello giusto. `limited`: al più `PASTE_WAIT_MS`.
+   */
+  const pasteLater = (coming: Promise<Pasted | null>, limited: boolean): void => {
+    if (!editable()) return;
+    let late = false;
+    let clock: ReturnType<typeof setTimeout> | undefined;
+    const waited = new Promise<null>((resolve) => {
+      if (limited) clock = setTimeout(() => {
+        late = true;
+        resolve(null);
+      }, PASTE_WAIT_MS);
+    });
+    const made = Promise.race([coming, waited]).then((pasted) => pasted && pasting(pasted)).finally(() => clearTimeout(clock));
+    const sent = (["edit.paste", "insert.picture"] as const).map((command): Promise<DocCommandOutcome> =>
+      ctx.doc.cmd(command, undefined, {
+        async decide() {
+          const ready = await made.catch(() => null);
+          return ready?.command === command ? ready.params() : null;
+        },
+      }));
+    for (const one of sent) one.then(edited, pasteFailed);
+    coming.then(
+      (pasted) => {
+        if (late && pasted && !ctx.signal.aborted) paste(pasted);
+      },
+      pasteFailed,
+    );
+  };
+  /** La copia in volo al posto degli appunti, che hanno ancora ciò che c'era prima; `null` se non ce n'è una. */
+  const justCopied = (plain: boolean, before: () => Pasted | Promise<Pasted | null>): Promise<Pasted | null> | null =>
+    copying && copying.then((r) => (r ? { text: r.text, ...(plain ? {} : { html: r.html ?? plainHtml(r.text) }) } : before()));
 
   const onCopy = (e: ClipboardEvent, cut: boolean): void => {
-    if (isCollapsed(ctx.pane.selection())) return;
+    if (isCollapsed(ctx.pane.selection()) && !ctx.doc.busy()) return;
     e.preventDefault();
     copy(cut);
   };
@@ -123,7 +200,10 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
     e.preventDefault();
     const data = e.clipboardData;
     if (!data) return;
-    paste(Array.from(data.files).find((f) => f.type.startsWith("image/")), data.getData("text/plain"), data.getData("text/html"));
+    const read: Pasted = { picture: Array.from(data.files).find((f) => f.type.startsWith("image/")), text: data.getData("text/plain"), html: data.getData("text/html") };
+    const own = justCopied(false, () => read);
+    if (own) pasteLater(own, false);
+    else paste(read);
   };
 
   /** Dal menu: gli appunti si leggono qui, senza l'evento del browser. */
@@ -136,18 +216,15 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
       }
       return null;
     };
-    void readClipboard()
-      .then(async (entries) => {
-        const text = typed(entries, (type) => type === "text/plain");
-        const html = plain ? null : typed(entries, (type) => type === "text/html");
-        const picture = text ? null : typed(entries, (type) => type.startsWith("image/"));
-        if (ctx.signal.aborted) return;
-        paste((await picture) ?? undefined, text ? await (await text).text() : "", html ? await (await html).text() : undefined);
-      })
-      .catch((error: unknown) => {
-        console.warn("documenti: gli appunti non si leggono", error);
-        notify(inputText("pasteFailed"), "guasto");
-      });
+    // Subito, dentro il gesto: dopo, alcuni sistemi lo negano.
+    const reading = readClipboard().then(async (entries): Promise<Pasted> => {
+      const text = typed(entries, (type) => type === "text/plain");
+      const html = plain ? null : typed(entries, (type) => type === "text/html");
+      const picture = text ? null : typed(entries, (type) => type.startsWith("image/"));
+      return { picture: (await picture) ?? undefined, text: text ? await (await text).text() : "", html: html ? await (await html).text() : undefined };
+    });
+    reading.catch(() => {});
+    pasteLater(justCopied(plain, () => reading) ?? reading, true);
   };
 
   const menu = ctx.bus.on("clipboard:run", ({ op }) => {

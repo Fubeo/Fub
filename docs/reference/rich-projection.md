@@ -148,11 +148,14 @@ Un documento che il codec o la proiezione non riportano identico si apre con
 motivo. `import` è il motivo di ogni documento `rtf` e `doc`, e di un `odt`
 che il codec OpenDocument non sa rappresentare: lo legge un importatore che non
 riporta il file intero. Un file nuovo `rtf` o `doc` non si crea
-(`host.rich.no_writer`); un `odt` sì.
+(`host.rich.no_writer`); un `odt` sì. Un `.docx` protetto che ha anche
+revisioni da non riscrivere dice `protected`, e le revisioni stanno in
+`missing`.
 
 `missing`, subito dopo `readonly`, dice dove sta ciò che manca quando il
-motivo ha un posto: `[{"what", "block"}]`, con `block` l'indice del blocco
-del corpo, assente se non sta in un blocco. Per `revisions` le voci sono
+motivo ha un posto, o quando un documento `protected` ha anche revisioni:
+`[{"what", "block"}]`, con `block` l'indice del blocco del corpo, assente se
+non sta in un blocco. Per le revisioni le voci sono
 `format` (una revisione di formato, nel suo blocco) e una per specie di parte
 con revisioni (`header`, `footer`, `note`, `comment`, `text_box`); per
 `projection` i blocchi che non tornano identici (`changed`). `outside` è

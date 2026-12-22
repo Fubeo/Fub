@@ -4,12 +4,9 @@ import { state } from "../state/store";
 import { SHELL_KEYS } from "./shell-keys.generated";
 import {
   rejectedChords,
-  keybindingIssues,
   allCommands,
   advance,
-  conflicts,
   findByChord,
-  conflictMessage,
   commandOfKeybindingKey,
   shortcutCommands,
   ariaBinding,
@@ -21,7 +18,6 @@ import {
   chordMap,
   matchesBinding,
   normalize,
-  shadowedPrefixes,
   registerShellCommand,
   unregisterShellCommand,
   resetShellCommands,
@@ -46,6 +42,7 @@ import {
   keyboardPlatform,
   type CommandEntry,
 } from "./commands";
+import { conflictMessage, conflicts, keybindingIssues, shadowedPrefixes } from "./key-conflicts";
 
 /// L'unica cosa che questo modulo chiede al backend è l'elenco delle
 /// impostazioni, e la chiede in un punto solo (`loadKeyOverrides`): il doppio è

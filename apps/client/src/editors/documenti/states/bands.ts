@@ -13,6 +13,7 @@ import type { DxBandKind } from "../attrs";
 import type { Disposer, DxPartContext } from "../context";
 import { writeNamed } from "../named";
 import { missingCount, missingRows } from "./missing";
+import { readonlyText } from "./readonly";
 import { docStateText } from "./strings";
 
 export interface BandsDeps {
@@ -22,7 +23,8 @@ export interface BandsDeps {
   readonly dismissed: Set<string>;
 }
 
-type Pop = "kept" | "lossy";
+/** `protected`: ciò che lo terrebbe in sola lettura anche senza la protezione. */
+type Pop = "kept" | "lossy" | "protected";
 
 export function mountBands(ctx: DxPartContext, deps: BandsDeps): Disposer {
   ensureOfficeIcons();
@@ -62,7 +64,7 @@ export function mountBands(ctx: DxPartContext, deps: BandsDeps): Disposer {
       list.append(item);
     }
     const foot = doc.createElement("p");
-    foot.textContent = docStateText(kind === "kept" ? "keptFoot" : "lossyFoot");
+    foot.textContent = docStateText(kind === "kept" ? "keptFoot" : kind === "protected" ? "protectedFoot" : "lossyFoot");
     box.append(title, list, foot);
     el.append(box);
   };
@@ -91,8 +93,8 @@ export function mountBands(ctx: DxPartContext, deps: BandsDeps): Disposer {
   const readonlyBand = (meta: PackageMeta): HTMLElement => {
     const { el, text } = band("readonly", "lock");
     const name = ctx.file.name();
+    writeNamed(text, (n) => docStateText(readonlyText(meta), { name: n!, format: `.${meta.format}` }), name);
     if (meta.readonly === "import") {
-      writeNamed(text, (n) => docStateText("readonlyImport", { name: n!, format: `.${meta.format}` }), name);
       const copy = button("");
       const label = doc.createElement("span");
       label.textContent = docStateText("saveCopy");
@@ -104,11 +106,8 @@ export function mountBands(ctx: DxPartContext, deps: BandsDeps): Disposer {
         void deps.saveCopy().finally(() => copy.removeAttribute("aria-disabled"));
       });
       el.append(copy);
-    } else if (meta.readonly === "protected") {
-      writeNamed(text, (n) => docStateText("readonlyProtected", { name: n! }), name);
-    } else {
-      writeNamed(text, (n) => docStateText("readonlyLossy", { name: n! }), name);
-      if (meta.missing.length > 0) el.append(whichButton(meta.missing, "lossy"));
+    } else if (meta.missing.length > 0) {
+      el.append(whichButton(meta.missing, meta.readonly === "protected" ? "protected" : "lossy"));
     }
     return el;
   };

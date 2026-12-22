@@ -85,7 +85,7 @@ dei token in `bench/conformita/cornice/comuni.mjs` (`PROTOTIPO`, `STATI`,
 introdotto il simulatore (`--rev=<sha>`) invece di rileggere la punta mobile,
 così i valori attesi restano riproducibili finché il prototipo non cambia.
 
-Le mappe della cornice (conformità e animazioni dove previsto):
+Le quindici mappe della cornice (conformità e animazioni dove previsto):
 
 - `cornice-base` — token di superficie, inchiostro, bordo e misure di base
 - `cornice-pannelli` — foglio del riquadro, divisori e carte laterali
@@ -101,6 +101,7 @@ Le mappe della cornice (conformità e animazioni dove previsto):
 - `cornice-margine` — schede, riquadri, guida dell'altezza, selettore di figure e riquadro in mano, solo a `1280` (stati propri) e senza il contenuto delle view (con animazioni: cambio di scheda, altezza, passaggi del puntatore, nome e figura)
 - `cornice-commutatore` — tavola `Ctrl+Tab`, mappa dei riquadri e anteprima (con animazioni)
 - `cornice-workspace` — modo `|` dei workspace e mappa della disposizione nel lanciatore
+- `cornice-calendario` — il mese di foglietti e l'agenda nel margine, solo a `1280` (stati propri: più stretto il margine non sta accanto al foglio), dalla scena `margine-vault` (con animazioni: cambio di mese, nota che nasce, passaggio del puntatore)
 - `grafo` (`mappa-grafo.mjs`, `bench/scene/shell-grafo.mjs`, `?grafo=cornice` / `?grafo=locale&grafoVault=cornice`) — barra del grafo, `.segm`, filtro, legenda, palco, riga di stato del grafo, plancia Modifica, grafo locale ad anelli e strada più corta (pillola + linea di metro), con estrazione da `PLAN-ui/grafo.html` e animazioni di apertura plancia, sezioni e cursore `.segm`
 
 ## Mappe del disegno nella cornice (`mappa-disegno-cornice-<parte>`)

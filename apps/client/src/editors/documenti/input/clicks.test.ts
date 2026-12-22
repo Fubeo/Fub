@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DxPartContext } from "../context";
+import { DocCommandSkipped } from "../engine/client";
 import type { DocPos, DocSelection } from "../engine/protocol";
 import type { DocLinkPort } from "../ports";
 import { mountClicks } from "./clicks";
@@ -17,6 +18,19 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
   // `hold` tiene in sospeso le risposte del motore.
   let gate: Promise<void> = Promise.resolve();
   const picked: { clicks: number; range: number[] }[] = [];
+  const state = async (_ids: readonly string[], sel?: DocSelection) => {
+    const off = (sel ?? selection).focus.off;
+    return { link: link && off >= link.from && off <= link.to ? { url: link.url, start: at(link.from), end: at(link.to) } : null };
+  };
+  const apply = async (command: string, given: unknown, extra?: { onlyIf?: Promise<boolean>; decide?: (turn: { state: typeof state }) => unknown }) => {
+    if (extra?.onlyIf && !(await extra.onlyIf)) throw new DocCommandSkipped("prima");
+    const p = (extra?.decide ? await extra.decide({ state }) : given) as { pos: DocPos; extend?: boolean } | null;
+    if (extra?.decide && p === null) throw new DocCommandSkipped("niente");
+    if (command === "select.word") selection = { anchor: at(selection.focus.off - 5), focus: at(selection.focus.off + 5) };
+    else selection = { anchor: p!.extend ? selection.anchor : p!.pos, focus: p!.pos };
+  };
+  // La fila della superficie: un comando alla volta.
+  let queue: Promise<unknown> = Promise.resolve();
   const ctx = {
     layers: { stage, ime },
     pane: { scroller, view: () => ({ u: 1, tops: [0], widths: [600], heights: [800] }), selection: () => selection },
@@ -25,17 +39,13 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
     bus: { emit: (_type: string, pick: { clicks: number }) => void picked.push({ clicks: pick.clicks, range: [selection.anchor.off, selection.focus.off] }) },
     pointer: { claim: (_: number, take: typeof down) => ((down = take), () => {}) },
     doc: {
-      state: async (_ids: string[], sel: DocSelection) => ({
-        link: link && sel.focus.off >= link.from && sel.focus.off <= link.to ? { url: link.url, start: at(link.from), end: at(link.to) } : null,
-      }),
+      state,
       caret: async (sel: DocSelection) => ({ rects: [{ page: 0, x: sel.anchor.off, y: 0, w: sel.focus.off - sel.anchor.off, h: 20 }] }),
       hit: async (_page: number, x: number) => (await gate, at(x)),
-      cmd: async (command: string, p: { pos: DocPos; extend?: boolean }) => {
-        if (command === "select.word") {
-          selection = { anchor: at(selection.focus.off - 5), focus: at(selection.focus.off + 5) };
-          return;
-        }
-        selection = { anchor: p.extend ? selection.anchor : p.pos, focus: p.pos };
+      cmd: (...args: Parameters<typeof apply>) => {
+        const next = queue.then(() => apply(...args));
+        queue = next.catch(() => {});
+        return next;
       },
     },
   } as unknown as DxPartContext;

@@ -7936,6 +7936,12 @@ kbd,
   font-weight: 600;
 }
 
+/* La rinomina gli dà anche `.sheet-title`, che è una riga flessibile: lì i
+   puntini non compaiono e il nome finiva tagliato a metà lettera. */
+.ph-name.sheet-title {
+  display: block;
+}
+
 .pane[data-focus] .ph-name {
   color: var(--text);
 }
@@ -8467,6 +8473,23 @@ kbd,
 .cm-editor .cm-content .cm-fub-h6-line {
   color: var(--muted);
 }
+/* Nel foglio stretto i titoli del testo scendono come quello della pagina,
+   così una parola normale resta intera: 31 px con due fogli in una finestra
+   stretta, 20 con quattro, e gli altri livelli restano sotto. */
+:where(.pane-editor[data-sotto~="350px"]) .markdown-rendered h1,
+:where(.pane-editor[data-sotto~="350px"]) .cm-editor .cm-content .cm-fub-h1-line {
+  font-size: 1.72em;
+}
+:where(.pane-editor[data-sotto~="240px"]) .markdown-rendered h1,
+:where(.pane-editor[data-sotto~="240px"]) .cm-editor .cm-content .cm-fub-h1-line {
+  font-size: 1.11em;
+}
+:where(.pane-editor[data-sotto~="240px"]) .markdown-rendered h2,
+:where(.pane-editor[data-sotto~="240px"]) .cm-editor .cm-content .cm-fub-h2-line,
+:where(.pane-editor[data-sotto~="240px"]) .markdown-rendered h3,
+:where(.pane-editor[data-sotto~="240px"]) .cm-editor .cm-content .cm-fub-h3-line {
+  font-size: 1.06em;
+}
 /* In cima alla pagina un titolo non ha niente da cui staccarsi. */
 .markdown-rendered > h1:first-child,
 .markdown-rendered > h2:first-child,
@@ -8783,6 +8806,14 @@ kbd,
 .cm-editor .cm-fub-block-grip:focus-visible,
 .cm-editor .cm-fub-block-grip[aria-expanded="true"] {
   opacity: 1;
+}
+/* Nel foglio strettissimo il margine è di 40 px (`fogli-stretti.css`): «+» e
+   maniglia stanno in colonna, come al tocco, la maniglia accanto alla prima
+   riga e il «+» sotto di lei. */
+.pane-editor:where([data-sotto~="240px"]) .cm-editor:not(.cm-fub-blocks-touch) .cm-fub-block-handles {
+  flex-direction: column-reverse;
+  justify-content: center;
+  transform: translate(calc(-100% - 0.4rem), 12px);
 }
 .cm-editor .cm-fub-block-add:hover {
   color: var(--doc-fg);
@@ -9244,10 +9275,13 @@ button.cm-fub-page-prop-value {
   background: none;
   color: var(--doc-gutter-fg);
   font: inherit;
+  text-align: start;
   cursor: pointer;
 }
+/* L'icona non cede: a stringersi è la scritta, che va a capo fra le parole. */
 .cm-fub-page-props-more > svg,
 .cm-fub-page-props-add > svg {
+  flex: none;
   width: 14px;
   stroke-width: 1.3px;
   height: 14px;
@@ -10103,6 +10137,7 @@ button.cm-fub-page-icon:focus-visible {
   border-radius: var(--radius-chip);
 }
 .cm-fub-page > .note-facts > .note-fact > svg {
+  flex: none;
   width: 14px;
   stroke-width: 1.3px;
   height: 14px;
@@ -14290,6 +14325,27 @@ button.cm-fub-page-icon:focus-visible {
 
 .of-bar .of-more[aria-expanded="true"] {
   background: var(--overlay-active);
+}
+
+/* Il comando acceso piegato lì dentro (il pennello): i colori di un comando
+   acceso della barra e il trattino delle barre fluttuanti (`.svb-head` con
+   `data-has-active`), che lo distingue da un pulsante premuto. */
+.of-bar .of-more[data-has-active="true"] {
+  position: relative;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.of-bar .of-more[data-has-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 .of-gl {
@@ -50580,6 +50636,35 @@ footer.pane-status .status-focus-exit:hover {
   margin-left: -60px;
 }
 
+/* Sotto i 240 px (quattro fogli in una finestra stretta) 84 px di margini
+   lascerebbero al testo meno di metà del foglio e spezzerebbero le parole: a
+   sinistra restano i 40 px della maniglia in colonna (`document.css`), a
+   destra un filo d'aria. */
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="source"]:where([data-sotto~="240px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="live_preview"]:where([data-sotto~="240px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode="blocks"]:where([data-sotto~="240px"]) .cm-content,
+:root:not([data-client-shell="mobile"]) .pane-editor[data-markdown-mode]:where([data-sotto~="240px"]) > .pane-preview.markdown-preview,
+:root:not([data-client-shell="mobile"]) .fub-note--wide .pane-editor[data-markdown-mode]:where([data-sotto~="240px"]) > .pane-preview.markdown-preview {
+  padding-right: var(--space-4);
+  padding-left: 40px;
+}
+:root:not([data-client-shell="mobile"]) :where(.pane-editor[data-sotto~="240px"]) .cm-fub-page-cover {
+  margin-right: calc(-1 * var(--space-4));
+  margin-left: -40px;
+}
+
+/* Il titolo scende ancora, perché una parola normale («Intestazione», 105 px
+   su 107) stia intera nella riga: si spezza soltanto quella che da sola non ci
+   sta. I titoli del testo fanno lo stesso in `document.css`. Il valore di una proprietà
+   scende sotto il nome: accanto gli resterebbero 7 px. */
+:where(.pane-editor[data-sotto~="240px"]) .cm-fub-page-title {
+  font-size: 20px;
+  line-height: 26px;
+}
+:where(.pane-editor[data-sotto~="240px"]) .cm-fub-page-prop {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* La barra tiene l'essenziale: da 540 px «Inserisci» resta il suo «+», col
    nome nel suggerimento e in `aria-label`. Annulla e ripeti (da 400) e gli
    elenchi (da 340) li toglie la barra stessa (`panels/format-bar.ts`,
@@ -50749,12 +50834,20 @@ footer.pane-status .status-focus-exit:hover {
   padding: 0 2px 10px;
 }
 
+.box-b .cal {
+  padding: 0 2px 6px;
+}
+
 .cal-head {
   display: flex;
   align-items: center;
   gap: 2px;
   height: 34px;
   padding: 0 0 6px 6px;
+}
+
+.cal-head .grow {
+  flex: 1;
 }
 
 .cal-title {
@@ -50776,12 +50869,15 @@ footer.pane-status .status-focus-exit:hover {
   flex: none;
   white-space: nowrap;
   height: 24px;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: 6px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
-  transition: transform var(--duration-state) var(--ease);
+  transition:
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .cal-now:hover {
@@ -50823,12 +50919,16 @@ footer.pane-status .status-focus-exit:hover {
   position: relative;
   display: block;
   height: 34px;
+  padding: 0;
   border-radius: 6px;
   color: var(--text);
   font: 400 12px/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
   outline-offset: -2px;
-  transition: transform 140ms var(--ease);
+  transition:
+    background var(--duration-state) var(--ease),
+    filter 140ms var(--ease),
+    transform 140ms var(--ease);
 }
 
 .cal-day .n {
@@ -50978,6 +51078,83 @@ footer.pane-status .status-focus-exit:hover {
   font-weight: 700;
 }
 
+/* L'agenda sotto il mese: le righe del margine del prototipo (`tree.css`:
+   `.box .sec`, `.insp-stack .tree-row`, `.row-box`). */
+.cal-agenda .sec {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 28px;
+  margin-top: 4px;
+  padding: 0 2px 6px 8px;
+  color: var(--muted);
+  font: 600 11px/1 var(--font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cal-agenda .sec .n {
+  font-weight: 500;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-agenda .tree-row {
+  min-height: 26px;
+  height: 26px;
+  color: var(--muted);
+  font-size: 13px;
+  transition: background var(--duration-state) var(--ease);
+}
+
+.cal-agenda .tree-row > svg {
+  flex: none;
+}
+
+.cal-agenda .row-count.late {
+  color: var(--danger);
+}
+
+.cal-agenda .tree-row[data-done] .row-name {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--border-strong);
+}
+
+/* La casella di un compito, nell'agenda e nella Scrivania. */
+.row-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border-radius: 4.5px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  color: var(--accent-contrast);
+  transition:
+    background var(--duration-state) var(--ease),
+    box-shadow var(--duration-state) var(--ease);
+}
+
+.row-box > svg {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  stroke-width: 2px;
+}
+
+.row-box[data-on] {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.row-box[data-on] > svg {
+  opacity: 1;
+}
+
 .cal-notice {
   padding: 6px 10px;
   font-size: 12px;
@@ -50985,7 +51162,9 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 :root[data-motion="reduced"] .cal-now,
-:root[data-motion="reduced"] .cal-day {
+:root[data-motion="reduced"] .cal-day,
+:root[data-motion="reduced"] .cal-agenda .tree-row,
+:root[data-motion="reduced"] .row-box {
   transition: none;
 }
 
@@ -51994,6 +52173,24 @@ footer.pane-status .status-focus-exit:hover {
 }
 .lk-btn[aria-pressed="true"]:hover {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* nel riquadro stretto la catena sta nel menu «…»: accesa, lo dice il menu, col segno del comando acceso piegato (`.of-more`) */
+.pane-head .titlebar-btn[data-has-active="true"] {
+  position: relative;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.pane-head .titlebar-btn[data-has-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 /* «Ripreso a pagina 37 · Dall'inizio»: piccolo, in basso al centro del foglio, se ne va da sé */

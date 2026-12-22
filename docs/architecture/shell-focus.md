@@ -71,6 +71,24 @@
   fisico in `code`: la tastiera dell'app rilegge dal tasto fisico Tab, Invio
   ed Esc (`namedKey` in `ui/commands.ts`), e Ctrl+Maiusc+Tab arriva al suo
   comando.
+- **Maiusc e una cifra.** Con Maiusc una cifra scrive un segno, che cambia con
+  la tastiera: sul tasto 8 «*» o «(». Una scorciatoia si cerca in tre passi
+  (`ui/key-place.ts`): ciò che il tasto ha scritto; lo stesso segno senza contare
+  Maiusc (Ctrl+/ sulla tastiera italiana è Ctrl+Maiusc+7); la cifra del tasto
+  fisico, così `Mod-Shift-8` risponde su ogni tastiera. Un passo vale solo se
+  nessun comando ha preso il tasto in quello prima: il segno vince sul posto.
+  Una superficie che confronta una scorciatoia sola (`matchesBinding`) lascia il
+  tasto alla shell se un suo comando vuole quel segno. In una nota una
+  scorciatoia di Fub con Maiusc e una cifra vince su quelle di CodeMirror:
+  Ctrl+Maiusc+7 italiano numera l'elenco e non commenta la riga col suo Ctrl+/,
+  che resta sulla tastiera americana; col pannello del «/» aperto Ctrl+/ è del
+  pannello su ogni tastiera. Maiusc e il tasto di «=», dove scrive «+» (la
+  tastiera americana), è prima `Mod-Shift-=` (l'apice di un documento Word) e, se
+  nessuno lo vuole, lo zoom; sulla tastiera italiana «+» ha un tasto suo. Contano i tasti della fila
+  in alto, non il tastierino; la lavagna legge la stessa tabella. Due scorciatoie che
+  sulla tastiera italiana o americana si battono uguali (`Mod-/` e
+  `Mod-Shift-7`) sono un conflitto, e la scheda «Scorciatoie» lo dice
+  (`ui/key-conflicts.ts`).
 - **Comandi nei campi e nelle modali.** Un comando può dichiarare `inFields: true`
   (attivo nei campi, salvo su Mac senza ⌘/Ctrl dove Opzione compone caratteri) o
   `inModals: true` (attivo sulle modali); gli altri cedono (`ui/keyboard.ts`).

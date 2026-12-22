@@ -531,7 +531,7 @@ function buildAgenda(
     row.className = "tree-row";
     row.setAttribute("role", "treeitem");
     row.tabIndex = 0;
-    const svg = iconEl("notes");
+    const svg = iconEl("calendar");
     if (svg) row.append(svg);
     const name = document.createElement("span");
     name.className = "row-name";
@@ -585,6 +585,9 @@ function buildAgenda(
     box.tabIndex = -1;
     box.setAttribute("aria-pressed", String(task.done));
     box.setAttribute("aria-label", task.text);
+    if (task.done) box.dataset.on = "";
+    const check = iconEl("check");
+    if (check) box.append(check);
     const toggle = () => onAction(task.toggle, []);
     lifetime.listen(box, "click", (e) => {
       e.stopPropagation();
