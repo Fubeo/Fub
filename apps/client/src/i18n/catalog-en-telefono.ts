@@ -829,6 +829,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.held_lost": "the last change was refused and is no longer open: make it again if you need it",
 "document.held_lost_why": "the last change was refused and is no longer open ({reason}): make it again if you need it",
 "document.held_no_answer": "the last text you typed has not reached the document yet, try again shortly",
+"document.engine_lost": "the document engine stopped and your latest changes may be missing, check them before closing",
 "document.close_unprotected":
   "Close cancelled: {docs} could not be saved or kept as a draft, and the text exists only in this window. Try again when the disk responds, or copy it elsewhere.",
 "document.unsaved_blocks":

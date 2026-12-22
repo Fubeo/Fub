@@ -8,13 +8,14 @@
 // con la sua selezione, e chiedono pagine, misure e punti. Una sola storia
 // dell'annulla, quella del motore, per tutti i riquadri.
 import type { PackageMeta } from "../../../host/contract-documents";
-import type { PackageEngine } from "../../../state/document-session-package";
+import type { PackageEngine, PackageReopened } from "../../../state/document-session-package";
 import { createFontBroker, type FontBroker, type FontBrokerDeps } from "../fonts/broker";
 import type { SystemFonts } from "../fonts/system";
 import { createDocImages, type DocImages } from "../paint/images";
 import type { Rendition } from "../paint/rendition";
 import { createDocWorkerClient, type DocCommandExtra, type DocCommandOutcome, type DocWorkerClient } from "./client";
 import type { DocDrawing, DocSelection, DocWorkerPort } from "./protocol";
+import { sameEnds, TypedLog, type TypedCommand, type TypedSince } from "./typed";
 
 export interface DocEngineDeps {
   /** Il worker del motore (`load.ts`). */
@@ -48,6 +49,8 @@ interface ViewerState {
   writing: number | null;
 }
 
+const notOpen = (): Error => new Error("documenti: il documento non è aperto nel motore");
+
 export class DocEngine implements PackageEngine {
   readonly client: DocWorkerClient;
   readonly broker: FontBroker;
@@ -70,13 +73,24 @@ export class DocEngine implements PackageEngine {
   #openedAt = 0;
   #revision = 0;
   #opening = 0;
+  /** Il documento è aperto ma la vista non è ancora quella dei riquadri: per loro non c'è ancora (`#open`). */
+  #settling = false;
+  /** Quante volte il worker è caduto: chi apre confronta, perché non ogni richiesta fallita gli arriva. */
+  #crashes = 0;
   #disposed = false;
+  /** La battitura dopo l'ultima copia, e quella che il motore caduto aveva. */
+  readonly #typed = new TypedLog();
+  #fallen: TypedSince | null = null;
+  /** Il nome di chi firma: è del motore e non del file, e un motore nuovo non l'ha. */
+  #author: unknown = undefined;
 
   constructor(deps: DocEngineDeps) {
     this.#now = deps.now ?? (() => new Date());
     this.client = createDocWorkerClient(deps.port, {
       onCrash: (crash) => {
         console.warn(`documenti: il motore è caduto (${crash.reason}): ${crash.message}`);
+        this.#crashes += 1;
+        if (this.#docId !== null) this.#fallen = this.#typed.since();
         this.#docId = null;
         if (!this.#disposed) deps.crashed();
       },
@@ -94,9 +108,9 @@ export class DocEngine implements PackageEngine {
     });
   }
 
-  /** Il documento aperto nel worker, `null` prima dell'apertura o dopo un guasto. */
+  /** Il documento pronto per i riquadri, `null` finché si apre o dopo un guasto. */
   get docId(): number | null {
-    return this.#docId;
+    return this.#settling ? null : this.#docId;
   }
 
   get pageCount(): number {
@@ -108,11 +122,61 @@ export class DocEngine implements PackageEngine {
     return this.#revision > this.#openedAt;
   }
 
+  /** Il numero dell'ultima copia: i byte da cui il documento si è aperto, o l'ultima serializzazione. */
+  get copy(): number {
+    return this.#typed.copy;
+  }
+
   async open(bytes: Uint8Array, meta: PackageMeta): Promise<void> {
+    await this.#open(bytes, meta, []);
+  }
+
+  /**
+   * Dopo un guasto riapre `bytes`, che sono la copia numero `copy`, e ci ridà la
+   * battitura che il motore caduto aveva già eseguito dopo quella copia. Il
+   * comando rimasto senza risposta no: può essere lui ad averlo fatto cadere. Se
+   * qualcosa non torna uguale, o il motore cade di nuovo, si riapre la copia e
+   * basta: una volta sola, mai del testo in un posto diverso.
+   */
+  async reopen(bytes: Uint8Array, meta: PackageMeta, copy: number): Promise<PackageReopened> {
+    const fallen = this.#fallen;
+    this.#fallen = null;
+    const since = fallen?.copy === copy ? fallen : null;
+    if (since && since.commands.length > 0) {
+      const turn = this.#opening + 1;
+      try {
+        await this.#open(bytes, meta, since.commands);
+        return { changed: true, whole: since.whole };
+      } catch (error) {
+        if (turn !== this.#opening || this.#disposed) throw error;
+        this.#fallen = null;
+        console.warn("documenti: la battitura dopo l'ultima copia non si è potuta ridare", error);
+      }
+    }
+    await this.#open(bytes, meta, []);
+    return { changed: false, whole: since !== null && since.whole && since.commands.length === 0 };
+  }
+
+  /** Ridà `commands` al documento appena aperto; ognuno deve lasciare la selezione che aveva lasciato. */
+  async #redo(docId: number, commands: readonly TypedCommand[]): Promise<DocCommandOutcome | null> {
+    if (commands.length > 0 && this.#author !== undefined) {
+      await this.client.cmd(docId, null, "file.setAuthor", this.#author).catch(() => {});
+    }
+    let last: DocCommandOutcome | null = null;
+    for (const { selection, command, params, extra, after } of commands) {
+      const outcome = await this.client.cmd(docId, selection, command, params, extra);
+      if (!sameEnds(outcome.selection, after)) throw new Error(`documenti: ${command} non ha lasciato il cursore dov'era`);
+      last = outcome;
+    }
+    return last;
+  }
+
+  async #open(bytes: Uint8Array, meta: PackageMeta, redo: readonly TypedCommand[]): Promise<void> {
     const mine = ++this.#opening;
     const previous = this.#docId;
     this.#docId = null;
     if (previous !== null) void this.client.close(previous).catch(() => {});
+    const crashes = this.#crashes;
     const now = this.#now();
     const opened = await this.client.open(bytes, {
       nowMs: now.getTime(),
@@ -122,19 +186,42 @@ export class DocEngine implements PackageEngine {
     // I caratteri che il documento chiede: se ne è arrivato qualcuno, il
     // motore ha già rifatto l'impaginazione una volta.
     const relaid = await this.broker.fill(opened.docId);
+    // Prima che il documento sia di qualcuno: un tasto nuovo aspetta che la
+    // battitura di prima sia al suo posto.
+    let redone: DocCommandOutcome | null;
+    try {
+      redone = await this.#redo(opened.docId, redo);
+    } catch (error) {
+      void this.client.close(opened.docId).catch(() => {});
+      throw error;
+    }
     if (mine !== this.#opening || this.#disposed) {
       void this.client.close(opened.docId).catch(() => {});
       throw new Error("documenti: un'apertura più nuova ha preso il posto di questa");
     }
+    // La ricerca dei caratteri va avanti anche se uno non si carica, e così non
+    // dice nemmeno che il worker è caduto: quel documento non c'è più.
+    if (crashes !== this.#crashes) throw new Error("documenti: il motore si è fermato mentre apriva");
     this.#docId = opened.docId;
-    this.#pageCount = relaid?.pageCount ?? opened.pageCount;
-    this.#openedAt = this.#revision = relaid?.revision ?? 0;
+    this.#pageCount = redone?.pageCount ?? relaid?.pageCount ?? opened.pageCount;
+    this.#openedAt = relaid?.revision ?? 0;
+    this.#revision = redone?.revision ?? this.#openedAt;
+    this.#typed.opened(redone !== null);
     // Un documento appena aperto ha i segni ed è impaginato: in Lettura i
     // segni si tolgono, in Scrittura si passa alla vista Web, prima che i
-    // riquadri ne chiedano le misure.
+    // riquadri ne chiedano le misure. Finché non è fatto un tasto rifiuta come
+    // durante l'apertura: il riquadro ha ancora la selezione di prima, e saprà
+    // da dove ripartire solo quando la sessione dice che il documento è suo.
     this.#clean = false;
     this.#web = null;
-    await this.#dress();
+    this.#settling = true;
+    try {
+      await this.#dress();
+    } finally {
+      if (mine === this.#opening) this.#settling = false;
+    }
+    // `#dress` non si lamenta: chi apre deve sapere che il motore è caduto lì.
+    if (this.#docId !== opened.docId) throw new Error("documenti: il motore si è fermato mentre preparava la vista");
   }
 
   /**
@@ -187,6 +274,12 @@ export class DocEngine implements PackageEngine {
     return () => this.#relaid.delete(listener);
   }
 
+  /** Mentre si apre no: i riquadri rileggono tutto quando il documento è loro. */
+  #tellRelaid(outcome: DocCommandOutcome): void {
+    if (this.#settling) return;
+    for (const listener of [...this.#relaid]) listener(outcome);
+  }
+
   /** I segni di revisione, poi la vista, come li vogliono i riquadri ora. */
   async #dress(): Promise<void> {
     await this.#dressRevisions();
@@ -203,7 +296,7 @@ export class DocEngine implements PackageEngine {
     try {
       const { outcome } = await this.cmd(null, "review.markup", { value: clean ? "noMarkup" : "allMarkup" });
       if (docId !== this.#docId) return;
-      for (const listener of [...this.#relaid]) listener(outcome);
+      this.#tellRelaid(outcome);
     } catch (error) {
       if (docId !== this.#docId || this.#disposed) return;
       this.#clean = !clean;
@@ -224,7 +317,7 @@ export class DocEngine implements PackageEngine {
         ? await this.cmd(null, "view.printLayout")
         : await this.cmd(null, "view.webLayout", { width: web });
       if (docId !== this.#docId) return;
-      for (const listener of [...this.#relaid]) listener(outcome);
+      this.#tellRelaid(outcome);
     } catch (error) {
       if (docId !== this.#docId || this.#disposed) return;
       this.#web = was;
@@ -232,25 +325,38 @@ export class DocEngine implements PackageEngine {
     }
   }
 
-  serialize(): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number }> {
-    return this.client.serialize(this.#require());
+  /** I byte da scrivere, e il loro numero di copia: da qui si conta la battitura da ridare dopo un guasto. */
+  async serialize(): Promise<{ readonly bytes: Uint8Array; readonly elapsedMs: number; readonly copy: number }> {
+    const docId = this.#require();
+    const out = await this.client.serialize(docId);
+    if (docId !== this.#docId) throw new Error("documenti: il documento si è riaperto intanto");
+    return { ...out, copy: this.#typed.copied() };
   }
 
   /**
    * Un comando con la selezione del riquadro che lo manda. `changed`: il
    * comando ha cambiato il documento. Le risposte arrivano nell'ordine delle
    * domande (una coda per documento nel client), e la revisione si confronta
-   * con quella dell'ultimo comando di qualunque riquadro.
+   * con quella dell'ultimo comando di qualunque riquadro. Senza `pane` è il
+   * motore che se lo manda da sé, anche mentre prepara la vista.
    */
   async cmd(selection: DocSelection | null, command: string, params?: unknown, extra?: DocCommandExtra): Promise<DocChange> {
-    const docId = this.#require();
-    return this.#settle(docId, this.client.cmd(docId, selection, command, params, extra));
+    const docId = extra?.pane === undefined ? this.#docId : this.docId;
+    if (docId === null) throw notOpen();
+    const change = await this.#settle(docId, this.client.cmd(docId, selection, command, params, extra));
+    if (docId === this.#docId) {
+      if (command === "file.setAuthor") this.#author = params;
+      this.#typed.ran(selection, command, params, extra, change.outcome.selection, change.changed);
+    }
+    return change;
   }
 
   /** Un disegno di Fub messo alla selezione o cambiato, come un comando. */
   async setDrawing(selection: DocSelection | null, drawing: DocDrawing): Promise<DocChange> {
     const docId = this.#require();
-    return this.#settle(docId, this.client.setDrawing(docId, selection, drawing));
+    const change = await this.#settle(docId, this.client.setDrawing(docId, selection, drawing));
+    this.#typed.stop();
+    return change;
   }
 
   async #settle(docId: number, reply: Promise<DocCommandOutcome>): Promise<DocChange> {
@@ -273,8 +379,9 @@ export class DocEngine implements PackageEngine {
   }
 
   #require(): number {
-    if (this.#docId === null) throw new Error("documenti: il documento non è aperto nel motore");
-    return this.#docId;
+    const docId = this.docId;
+    if (docId === null) throw notOpen();
+    return docId;
   }
 
   dispose(): void {

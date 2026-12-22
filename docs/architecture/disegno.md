@@ -44,9 +44,8 @@ I passi, uno per uno:
    (`apps/client/src/ink/dom/pointer-adapter.ts`) dà campioni stabilizzati e
    senza il palmo. Per Selezione, Rettangolo, Ellisse, Linea, Freccia e Testo
    `tools/editor/gesture-begin.ts` apre un gesto `motore` invece di quello
-   TypeScript. Le coordinate sono quelle di scena, le stesse
-   di `toPoint` in `tools/editor/curvature-tool.ts`, e lo zoom viaggia con il
-   gesto per le tolleranze.
+   TypeScript. Le coordinate sono quelle di scena, le stesse di `toPoint` in
+   `tools/editor/curvature-tool.ts`, e lo zoom viaggia col gesto per le tolleranze.
 2. **L'anteprima.** `motore/gesti.ts` accumula gli eventi e,
    a ogni fotogramma senza una richiesta in volo, manda `drawing_gesture` con
    la fase `preview` e gli eventi nuovi. L'esito (`DrawingPreview`: una forma,
@@ -81,7 +80,8 @@ nuova col testo di quel momento). Il testo intero vale a qualunque revisione.
 Un reimport che fallisce (XML rotto) lascia la copia alla revisione vecchia, e
 i gesti sono `Stale` finché non arriva un testo buono; il risultato di un
 reimport superato da un testo più nuovo si butta. Le richieste della sessione
-vanno in fila, una alla volta, con un tempo limite per ciascuna.
+vanno in fila, una alla volta, con un tempo limite per ciascuna; l'ordine coi gesti è in
+[Gli strumenti del motore](disegno-strumenti.md#lordine-dei-gesti-e-delle-risposte).
 
 ## Chi possiede che cosa
 

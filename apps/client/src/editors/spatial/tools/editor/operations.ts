@@ -4,6 +4,7 @@
 
 import { CLIP_SHAPE_REFUSED, throughClipShapes } from "../clip-shapes";
 import { describe, keyOf } from "../../describe";
+import { followSteps } from "./follow-steps";
 import type { InkPointerType } from "../../../../ink/input/pointer";
 import type { Bounds } from "../../scene/geometry";
 import { IDENTITY, translate, type Point } from "../../scene/matrix";
@@ -53,7 +54,10 @@ export interface OperationsContext {
   hookedIn: (units: readonly Unit[]) => ReadonlySet<string>;
   detachedNote: (hooked: ReadonlySet<string>) => string;
   moveSelection: (units: readonly Unit[], dx: number, dy: number, label?: DrawKey) => void;
-  select: (keys: readonly string[]) => void;
+  /// Sceglie `keys`. `answer` dice che non è una scelta nuova di chi disegna
+  /// (`picks`): è la risposta del motore a un gesto o a un comando di prima, o
+  /// la scelta che c'è con le chiavi che i suoi oggetti hanno adesso.
+  select: (keys: readonly string[], answer?: boolean) => void;
   keyOfNode: (node: ElementPart) => string;
   nameOfNode: (node: ElementPart) => string;
   /// Il percorso che la barra mostra adesso, per non rifarla uguale.
@@ -106,10 +110,13 @@ export function installOperations(ctx: EditorContext): void {
     op = through;
     // La misura del foglio si legge prima che il passo tocchi il disegno: dopo
     // le scritture costerebbe una rimisura ogni volta.
+    const followed = followSteps(ctx.selection, currentIndex, op);
     const outcome = oneRound(() => {
       const applied = ctx.engine.apply(withSheet(op));
       if (applied.outcome === "rejected") return applied;
       history.record(label, applied);
+      // Chi si chiama per percorso resta scelto lui, non chi ne prende il posto.
+      ctx.selection = followed(applied.forward);
       refresh();
       return applied;
     });
@@ -343,7 +350,8 @@ export function installOperations(ctx: EditorContext): void {
   };
   ctx.moveSelection = moveSelection;
 
-  function select(keys: readonly string[]): void {
+  function select(keys: readonly string[], answer = false): void {
+    if (!answer) ctx.picks += 1;
     // Scegliere altro applica il ritaglio, come un tocco fuori; le chiavi per
     // percorso che si avevano in mano seguono ciò che il ritaglio ha scritto.
     if (!ctx.keepLastSimpleMove) ctx.lastSimpleMove.clear();

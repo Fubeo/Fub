@@ -16,6 +16,7 @@ import type { DocPos, DocWorkerRequest } from "./engine/protocol";
 import { DocEngine } from "./engine/shared";
 import { createDocFontRegistry, type FontFaceLike } from "./fonts/faces";
 import { mount as mountInput } from "./input";
+import { RICH_WRITING_MODE } from "./modes";
 import { mount as mountObjects } from "./objects";
 import { createFakeCanvas, fakePath } from "./paint/fake-canvas";
 import type { ProofIssue } from "../core/proof";
@@ -771,6 +772,75 @@ describe("due riquadri, e il motore che cade", () => {
     expect(await a.closed()).toBe(`${TEXT}abcdef`);
   });
 
+  it("caduto e non tornato tutto, ogni riquadro riparte dall'inizio, col cursore in vista: mai da un posto di prima", async () => {
+    const a = await bench();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const b = await a.open("pane:2");
+    for (let i = 0; i < 9; i++) b.press("ArrowRight");
+    await b.quiet();
+    a.press("Home");
+    for (let i = 0; i < 5; i++) a.press("ArrowRight");
+    // Il formato non si ridà, e nemmeno ciò che lo segue.
+    a.press("b", { ctrlKey: true });
+    for (const letter of "ab") a.type(letter);
+    await a.quiet();
+    a.workers.slice(-1)[0]!.simulateCrash();
+    await wait(80);
+    await a.quiet();
+    expect(await a.text()).toBe(TEXT);
+    expect(a.ctx.pane.caret()?.selection).toEqual({ anchor: at(0), focus: at(0) });
+    expect(a.stage.querySelector<HTMLElement>(".dx-r.dx-caret")?.hidden).toBe(false);
+    for (const letter of "XY") a.type(letter);
+    await a.quiet();
+    expect(await a.text()).toBe(`XY${TEXT}`);
+    b.type("Z");
+    await b.quiet();
+    expect(await a.text()).toBe(`ZXY${TEXT}`);
+  });
+
+  it("in Scrittura, continuando a battere mentre il motore si riapre: niente finisce nel posto di prima", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    const a = await bench();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    a.surface.setMode?.(RICH_WRITING_MODE);
+    await a.quiet();
+    a.sent.length = 0;
+    a.press("Home");
+    a.press("b", { ctrlKey: true });
+    for (const letter of "ab") a.type(letter);
+    a.press("End");
+    await a.quiet();
+    a.workers.slice(-1)[0]!.simulateCrash();
+    for (let i = 0; i < 60; i++) {
+      a.type(String.fromCharCode(65 + (i % 26)));
+      await wait(1);
+    }
+    await a.quiet();
+    expect(a.sent.some((one) => one.command === "view.webLayout")).toBe(true);
+    // Le lettere arrivate col documento pronto stanno in testa, in fila; le altre hanno rifiutato.
+    const now = await a.text();
+    expect(now.endsWith(TEXT)).toBe(true);
+    const typed = now.slice(0, -TEXT.length);
+    expect(typed).not.toBe("");
+    const all = Array.from({ length: 60 }, (_, i) => String.fromCharCode(65 + (i % 26))).join("");
+    expect(all).toContain(typed);
+    expect(all.endsWith(typed)).toBe(true);
+  });
+
+  it("caduto e tornato tutto, si continua da dov'era", async () => {
+    const b = await bench();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    b.press("Home");
+    for (let i = 0; i < 5; i++) b.press("ArrowRight");
+    for (const letter of "ab") b.type(letter);
+    await b.quiet();
+    b.workers.slice(-1)[0]!.simulateCrash();
+    await wait(80);
+    b.type("c");
+    await b.quiet();
+    expect(await b.text()).toBe(`${TEXT.slice(0, 5)}abc${TEXT.slice(5)}`);
+  });
+
   it("caduto a metà fila, i comandi rimasti non finiscono in un altro punto, e si riprende a scrivere", async () => {
     const b = await bench();
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -781,8 +851,12 @@ describe("due riquadri, e il motore che cade", () => {
     await wait(400);
     await b.quiet();
     const now = await b.text();
-    // Il motore ripreso riparte dal file com'era: nel documento c'è solo ciò che ha riletto, niente fuori posto.
-    expect(now).toBe(TEXT);
+    // Il motore ripreso riparte dal file com'era e ritrova le lettere che quello
+    // di prima aveva già scritto; quella senza risposta e le altre in fila no.
+    const back = now.slice(TEXT.length);
+    expect(back).not.toBe("");
+    expect(back).not.toBe("abcdef");
+    expect(now).toBe(`${TEXT}${"abcdef".slice(0, back.length)}`);
     b.press("End");
     b.type("Z");
     await b.quiet();
