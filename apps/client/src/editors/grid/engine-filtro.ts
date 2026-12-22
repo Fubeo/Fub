@@ -221,6 +221,7 @@ export const filtroMethods = {
     if (this._afterLeap(this._closed(() => { this.openActiveFilter(); }), { moves: true })) return true;
     const active = this._active();
     if (!this._filter?.store.containsCell(active.row, active.column)) return false;
+    if (this._triedFirst(() => { this.openActiveFilter(); }, { moves: true })) return true;
     this._finishEditing(true, "input", false);
     return this._openFilter(active.column);
   },

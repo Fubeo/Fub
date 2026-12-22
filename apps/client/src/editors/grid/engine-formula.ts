@@ -9,6 +9,7 @@ import { SET_VALUES, type EditingState } from "./engine-parts";
 import { functionLabel, functionTexts } from "./funzioni";
 import { createFormulaAidSession, shakeField, type FormulaAidSession, type FormulaFunctionSpec } from "./formula-aiuti";
 import { cellA1 } from "./merges";
+import type { HeldGesture } from "./engine-leap";
 import type { GridEngine } from "./engine";
 
 const FUNCTIONS = "formulas.functions";
@@ -73,14 +74,37 @@ export const formulaMethods = {
     };
   },
 
+  /// Se `editing` è una formula nuova da provare. Dove le formule non si
+  /// scrivono non c'è niente da provare: lo dice la scrittura.
+  _needsTrial(this: GridEngine, { draft, original }: EditingState): boolean {
+    return draft.startsWith("=") && draft.length > 1 && draft !== original
+      && this._bytes !== null && this._serves(EVALUATE) && this._serves(SET_VALUES);
+  },
+
+  /// Per i gesti che chiudono la cella aperta e poi fanno altro (un comando,
+  /// un clic, un altro foglio): vero se la formula aperta si prova prima, e
+  /// allora `run`, il gesto intero, si fa quando è entrata. Una che l'host non
+  /// accetta resta aperta col suo testo, e il gesto si lascia: confermata
+  /// senza provarla se ne andrebbe con la risposta dell'host. Senza una
+  /// formula da provare è falso, e la cella la chiude chi chiama.
+  _triedFirst(this: GridEngine, run: () => void, rest: Omit<HeldGesture, "run"> = {}): boolean {
+    const editing = this._editing;
+    if (!editing || !this._needsTrial(editing)) return false;
+    const leap = this._leaping;
+    if (leap && !leap.inside) return this._afterLeap(run, rest);
+    this._confirmChecked(editing, () => this._finishEditing(true, "input", false));
+    // Rifatto dalla coda, il gesto torna in testa: gli altri vengono dopo.
+    if (leap) leap.next.unshift({ run, ...rest });
+    else this._afterLeap(run, rest);
+    return true;
+  },
+
   /// Conferma la cella aperta con `done`: una formula si prova prima, e una
   /// che non si legge resta aperta e dice perché. Tutto il resto si conferma
   /// subito.
   _confirmChecked(this: GridEngine, editing: EditingState, done: (editing: EditingState) => void): void {
     const { draft, owner } = editing;
-    // Dove le formule non si scrivono non c'è niente da provare: lo dice la scrittura.
-    const serves = this._bytes !== null && this._serves(EVALUATE) && this._serves(SET_VALUES);
-    if (!serves || !draft.startsWith("=") || draft.length < 2 || draft === editing.original) {
+    if (!this._needsTrial(editing)) {
       done(editing);
       return;
     }
