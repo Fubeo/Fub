@@ -232,6 +232,9 @@ export class GridEngine {
   /// Cresce quando una modifica non entra: quelle in coda partivano da lei.
   _editEpoch = 0;
   _bytesTickets = 0;
+  /// Le battute e i gesti di chi scrive, non ciò che la griglia ne fa da sé
+  /// (la coda che li rifà, la conferma di chi salva): vedi `writesMark`.
+  _given = 0;
   /// Quante volte la persona ha spostato la selezione: un tasto, un clic, un
   /// trascinamento, Trova, e un Ctrl+Fine o Ctrl+freccia appena premuto, che
   /// aspetta il motore. Un comando ricorda il numero di quando è stato dato, e
@@ -254,6 +257,15 @@ export class GridEngine {
   /// Il biglietto dell'ultima scrittura prima della riapertura: quelle
   /// scritte mentre si riapre hanno il loro, e pubblicano dopo.
   _carriedTicket = 0;
+  /// Quanti passi in coda portano ciò che la sessione non ha ancora
+  /// (`_enqueueProtocol`): la riapertura che li riporta è uno di loro.
+  _writesQueued = 0;
+  /// Una riapertura fallita ha lasciato fuori ciò che era in viaggio.
+  _lost = false;
+  /// L'avviso dato durante una riapertura, che lei ridice alla fine.
+  _saidOpening: string | null = null;
+  /// Le scritture non entrate finora, e la ragione dell'ultima.
+  _refused: { readonly count: number; readonly reason: string } = { count: 0, reason: "" };
   _bytesConflicts = 0;
   /// L'ultima frase di un gesto rifiutato o di un guasto, sotto gli avvisi.
   _bytesMessage: string | null = null;
@@ -763,7 +775,11 @@ export class GridEngine {
       return written;
     }
     const ticket = this._bytesTickets;
-    this._finishEditing(true, "input", false);
+    // Una formula si prova anche qui: una che non si legge resta nella sua
+    // cella aperta, e chi salva lo sa (`grid.leap.formula`).
+    const editing = this._editing;
+    if (editing) this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
+    if (this._leaping) return this.commitPending();
     if (this._leapWrites) {
       const written = this._inTime(this._writesSettled());
       written.catch(() => {});
@@ -772,10 +788,45 @@ export class GridEngine {
     return this._bytesTickets !== ticket ? this._providerCommitTail : undefined;
   }
 
+  /// Vero se una scrittura confermata non è ancora alla sessione: passa dal
+  /// provider, o una riapertura fallita l'ha lasciata fuori. Un valore che è già
+  /// nel giornale no.
+  inFlight(): boolean {
+    return !this._destroyed && (this._writesQueued > 0 || this._lost);
+  }
+
+  /// Quando niente è più in viaggio, nemmeno ciò che una riapertura riporta:
+  /// chi conta in `_writesQueued` sta sempre nella coda. Rifiuta dopo
+  /// `HELD_WAIT`.
+  writesLanded(): Promise<void> {
+    return this._inTime((async () => {
+      do await this._writesSettled(); while (this._writesQueued > 0 && !this._destroyed);
+    })());
+  }
+
+  /// Cambia a ogni battuta e a ogni gesto che scrive. Non quando la griglia
+  /// porta avanti ciò che ha già (la formula provata che si scrive, la coda):
+  /// per chi aspetta sono le stesse modifiche.
+  writesMark(): string {
+    return String(this._given);
+  }
+
+  /// Quante scritture non sono entrate finora, e perché l'ultima: chi conferma
+  /// confronta prima e dopo (`commitPending`), perché a un rifiuto il giornale
+  /// torna quello di prima e da solo non lo dice.
+  refusal(): { readonly count: number; readonly reason: string } {
+    return this._refused;
+  }
+
   /// Avvisa a ogni cambio del testo della cella aperta, con `true` finché
-  /// ce n'è di non confermato. Il disposer ferma gli avvisi.
+  /// ce n'è di non confermato, e subito se ce n'è già (un foglio che torna da
+  /// parte con una formula rifiutata). Il disposer ferma gli avvisi.
   watchPending(listener: (pending: boolean) => void): () => void {
     this._pendingWatchers.add(listener);
+    if (this._pendingNow()) {
+      this._pendingSaid = true;
+      listener(true);
+    }
     return () => this._pendingWatchers.delete(listener);
   }
 

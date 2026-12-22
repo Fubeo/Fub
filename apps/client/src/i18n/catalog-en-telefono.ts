@@ -817,6 +817,14 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.close_unhooked":
   "Fub cannot listen for the window closing: use «Save now» before you close, because the last keystroke may not be on disk yet.",
 "document.close_failed": "Close cancelled: {reason}. Documents remain open.",
+"document.held": "{doc}: {reason}",
+"document.held_refused": "the last text you typed did not make it into the document, check it and try again",
+"document.held_exit": "{reason}. To keep the earlier text, press Esc in the field",
+"document.held_leave": "{reason}. Closing again leaves anyway, and that change is lost",
+"document.held_again": "the text was written, but the field still holds some",
+"document.held_lost": "the last change was refused and is no longer open: make it again if you need it",
+"document.held_lost_why": "the last change was refused and is no longer open ({reason}): make it again if you need it",
+"document.held_no_answer": "the last text you typed has not reached the document yet, try again shortly",
 "document.close_unprotected":
   "Close cancelled: {docs} could not be saved or kept as a draft, and the text exists only in this window. Try again when the disk responds, or copy it elsewhere.",
 "document.unsaved_blocks":

@@ -120,6 +120,7 @@ vi.mock("../../../state/document-bridge", () => ({
           },
         });
       }),
+      undelivered: () => !bridge.drained,
       dispose: () => {
         bridge.disposed += 1;
         return bridge.drained;
@@ -520,6 +521,19 @@ describe("la chiusura", () => {
     window.dispatchEvent(new Event("pagehide"));
     expect(bridge().disposed).toBe(1);
     expect(engine().destroyed).toBe(0);
+  });
+
+  it("una ricarica chiede soltanto se resta qualcosa da consegnare", () => {
+    page(query());
+    bootDocumentWindow(SERIES);
+    const reload = (): boolean => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(reload()).toBe(false);
+    bridge().drained = false;
+    expect(reload()).toBe(true);
   });
 
   it("chiusa la pagina non ascolta più: né le scelte né una seconda chiusura", () => {

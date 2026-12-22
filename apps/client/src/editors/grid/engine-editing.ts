@@ -125,6 +125,7 @@ export const editingMethods = {
     this._functionsFailed = false;
     this._formulaControls.setEditing(true);
     this._options.onEditMode?.();
+    if (initial !== undefined) this._countGiven();
     this._pendingChanged();
   },
 
@@ -242,6 +243,7 @@ export const editingMethods = {
     // cambiano (mai a ogni tasto).
     const flipped = draft.startsWith("=") !== editing.draft.startsWith("=");
     editing.draft = draft;
+    this._countGiven();
     this._pendingChanged();
     if (flipped) this._options.onEditMode?.();
     // La cella aperta si misura a ogni cambio della bozza, senza chiedere
@@ -303,10 +305,11 @@ export const editingMethods = {
     if (!slot) return false;
     const hit = this._eventPosition(event) ?? this._hit(event.clientX, event.clientY, false);
     if (!hit || hit.row === null || hit.column === null) return false;
-    // Il fuoco resta nel campo della formula.
+    // Il fuoco resta nel campo della formula, o ci torna se l'aveva lasciata.
     event.preventDefault();
     const position = { row: hit.row, column: hit.column };
     this._writeReference(slot, position, position);
+    if (!this._leaping) this.focus();
     this._drag = { kind: "point", anchor: position, x: event.clientX, y: event.clientY };
     this._capturePointer(event.pointerId);
     return true;
@@ -373,8 +376,11 @@ export const editingMethods = {
       }
       const host = owner === "cell" ? this._cellEditorHost : this._formulaHost;
       // Il fuoco è andato altrove di sua volontà: la cella si conferma e il
-      // fuoco resta dove è andato.
-      if (!host.contains(document.activeElement)) this._finishEditing(true, "input", false);
+      // fuoco resta dove è andato. Una formula si prova prima, come con Invio:
+      // una che non si legge resta aperta col suo testo.
+      if (!host.contains(document.activeElement)) {
+        this._confirmChecked(this._editing, () => this._finishEditing(true, "input", false));
+      }
     });
   },
 

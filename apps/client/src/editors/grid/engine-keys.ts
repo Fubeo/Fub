@@ -9,6 +9,12 @@ import { tableRange } from "./engine-geometry";
 import { typingOpens } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
+/// I tasti senza carattere che agiscono sulla cella aperta.
+const OPEN_CELL_KEYS = new Set([
+  "Enter", "Escape", "Delete", "Backspace", "F2", "Home", "End",
+  "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+]);
+
 export const keysMethods = {
   /// Un accordo che la sola lettura rifiuta: lo ferma e dice perché, se c'è
   /// un perché e l'accordo non è della shell. Falso lascia passare il tasto.
@@ -30,8 +36,35 @@ export const keysMethods = {
       currency: currencyFormat(resolvedLanguage()),
     };
   },
+  /// Un tasto dato alle celle mentre una formula rifiutata è ancora aperta e
+  /// il fuoco se n'era andato: ciò che scrive o agisce sulla cella è suo, o
+  /// aprendo un'altra cella la perderebbe. Vero se la griglia non deve farne
+  /// altro. Tab passa oltre, e Ctrl con le frecce, Inizio o Fine sposta la
+  /// scelta come sempre, senza toccare la formula; gli altri accordi restano di chi li ascolta
+  /// sopra (salva, cerca, tavolozza), come da dentro la cella: un comando del
+  /// foglio la confermerebbe senza provarla.
+  _keyToOpenCell(this: GridEngine, event: KeyboardEvent): boolean {
+    if (!this._editing?.kept || this._leaping || event.target !== this._viewport || event.key === "Tab") return false;
+    const chord = event.ctrlKey || event.metaKey;
+    if (chord && !event.altKey && /^(Arrow|Home$|End$)/.test(event.key)) return false;
+    const opens = typingOpens(event);
+    const letter = chord && !event.altKey ? event.key.toLowerCase() : "";
+    // Il fuoco va nel campo durante il keydown e il tasto non si ferma: il
+    // carattere, l'accento, la composizione e gli appunti ci arrivano dal
+    // browser, come quando una battuta apre la cella.
+    if (opens === "browser" || ["c", "x", "v"].includes(letter)) {
+      this.focus();
+      return true;
+    }
+    if (opens !== "seed" && !["z", "y"].includes(letter) && (letter || event.altKey || !OPEN_CELL_KEYS.has(event.key))) return true;
+    event.preventDefault();
+    this.focus();
+    this._replayKey(event);
+    return true;
+  },
   _keydown(this: GridEngine, event: KeyboardEvent): void {
     if (!this._workbook || event.defaultPrevented) return;
+    if (this._keyToOpenCell(event)) return;
     const modifier = event.ctrlKey || event.metaKey;
     if (modifier && event.key.toLowerCase() === "z") {
       event.preventDefault();

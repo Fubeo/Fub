@@ -709,6 +709,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "base.group.order.asc": "Groups A to Z",
 "base.group.order.desc": "Groups Z to A",
 "base.lane.taken": "A lane needs a new, non-empty name shorter than 256 characters",
+"base.not_ready": "The Base is not ready yet: try again shortly.",
 "base.cell.unsaved": "“{name}”: the change was not written. {reason}",
 "base.cell.read_only": "The Base is now read only.",
 "base.cell.conflict": "“{name}” changed while you were typing in “{column}”: your text is not written yet. Choose which one to keep.",

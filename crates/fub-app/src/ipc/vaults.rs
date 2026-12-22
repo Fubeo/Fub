@@ -248,8 +248,21 @@ pub(crate) fn initial_vault(app: AppHandle, host: State<Host>) -> Option<String>
 /// dalla shell dopo che il router è attaccato è l'unico istante in cui la
 /// consegna è garantita dall'ordine dell'IPC. Il secondo chiamante (un test, un
 /// altro frontend) trova la risposta già consumata: `None`.
+///
+/// La shell lo chiede a ogni avvio dopo aver montato la guardia di chiusura:
+/// dalla finestra principale dice anche che un'uscita chiesta dal sistema può
+/// arrivarle (`segnali`).
 #[tauri::command]
-pub(crate) fn session_notice(host: State<Host>) -> Option<fub_abi::Notice> {
+pub(crate) fn session_notice(
+    webview: tauri::Webview,
+    host: State<Host>,
+) -> Option<fub_abi::Notice> {
+    #[cfg(target_os = "linux")]
+    if webview.label() == "main" {
+        crate::segnali::pagina_ascolta(webview.app_handle());
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = webview;
     host.session_notice()
 }
 

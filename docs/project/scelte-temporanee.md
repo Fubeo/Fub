@@ -14,7 +14,9 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
 
 - **Meno giri per la stessa qualità:** le foto del banco si rifanno a fine
   area e non a ogni PR; Windows lo prova `main` e non le PR; una PR porta una
-  funzione intera, senza rifare sul PC di prova le suite che la CI rifà; le
+  funzione intera, senza rifare sul PC di prova le suite che la CI rifà
+  (salvo, dal 2026-12-22, i test del client tutti insieme, una volta prima di
+  ogni invio che tocca il client: 2–4 minuti contro un giro di CI in più); le
   rifiniture che usando l'app non si notano si raccolgono a fine area. Motivo:
   in due settimane 109 PR su 311 non toccavano il codice dell'app, e la
   mediana era di 31 righe. Restano a ogni PR le prove su salvataggi, dati e
@@ -26,6 +28,11 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   l'agente propone al manutentore una versione più corta dei due piani, con
   ciò che del motore nuovo si può avere anche con quello di oggi. Dal
   2026-12-21.
+- **Cinque subagenti insieme** invece di tre, riletture comprese, e fino a
+  cinque lavori aperti (`FUB_MAX_AREE`): con uno o due lavori alla volta quasi
+  tutto il tempo va in attesa di riletture e CI. Oltre cinque la CI mette in
+  coda i suoi job. Si torna a tre togliendo `FUB_MAX_AREE` dalle impostazioni
+  della macchina e questa riga. Dal 2026-12-22.
 - **Una sessione sola:** mai due sessioni insieme sul progetto. Confermato il
   2026-12-21. In parallelo lavorano soltanto i subagenti di una sessione
   avviata con `/fub-orchestrator` ([decisioni.md](decisioni.md)).

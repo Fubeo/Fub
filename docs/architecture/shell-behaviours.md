@@ -308,7 +308,8 @@ Ciò che la shell fa sopra le porte generiche, senza contratti propri:
   ripristino; «Chiudi il vault». La rinomina scrive solo il nome nel registro
   dei vault (`set_vault_look`, l'icona resta), il nome vuoto è quello della
   cartella, e l'avviso offre «Annulla». La chiusura (`VaultSession.close`)
-  scrive prima ciò che è in sospeso e non chiude niente se qualcosa resta;
+  scrive prima ciò che è in sospeso, tiene fermi gli editor finché la pagina
+  non se ne va, e non chiude niente se qualcosa resta;
   poi lascia un segno in `sessionStorage`, chiude il vault nell'host e
   ricarica la finestra, che grazie al segno salta il vault iniziale e mostra
   il benvenuto. Il segno vale per questa sessione: al prossimo avvio l'host

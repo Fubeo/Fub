@@ -27,11 +27,29 @@ export interface DocumentSurface {
   /// sessione, come alla fine della pausa. Se la registrazione passa da un
   /// passo asincrono (la cella di un foglio, confermata dal suo provider) la
   /// superficie ne dà la promessa, e la sessione la aspetta prima di
-  /// salvare, leggere il disco o chiudersi (`settled`).
-  commitPending?(): void | Promise<void>;
-  /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta.
+  /// salvare, leggere il disco o chiudersi (`settled`). Rifiuta se il testo non
+  /// entra; `"nothing"` se alla fine non c'era niente da scrivere, o se la
+  /// sessione ha già tutto.
+  commitPending?(): CommitOutcome | Promise<CommitOutcome>;
+  /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta, e
+  /// subito se all'iscrizione ce n'è già: una superficie messa da parte torna
+  /// con ciò che non è entrato.
   /// L'avviso non chiama il nucleo; il disposer lo ferma.
   watchPending?(listener: (pending: boolean) => void): () => void;
+  /// Le scritture già confermate che l'host non ha ancora accettato, e che la
+  /// sessione non ha. Non sono testo tenuto: la bozza e chi legge il disco non
+  /// le guardano, le aspetta soltanto chi salva o chiude.
+  readonly inFlight?: WritesInFlight;
+}
+
+export interface WritesInFlight {
+  any(): boolean;
+  /// Quando sono arrivate alla sessione; rifiuta con la ragione se non entrano.
+  landed(): Promise<void>;
+  /// Cambia a ogni scrittura o tasto nuovo di chi scrive, testo tenuto
+  /// compreso, e non quando la superficie porta avanti ciò che ha già: chi ha
+  /// aspettato queste senza risposta riconosce che sono le stesse.
+  mark(): string;
 }
 
 /// Ciò che la sessione diffonde alle superfici: o l'operazione tipizzata
@@ -50,6 +68,10 @@ export interface SurfaceEdit {
 /// Esito di una modifica portata da una superficie: accettata (e diffusa ai
 /// pari), oppure respinta col testo autorevole a cui la sorgente si
 /// riallinea, senza che la sessione abbia mutato nulla.
+/// L'esito di `commitPending`: del testo battuto e poi tolto non lascia nessuna
+/// modifica, e chi chiude non deve scambiarlo per un rifiuto.
+export type CommitOutcome = void | "nothing";
+
 export type SurfaceChangeResult =
   | { kind: "accepted" }
   | { kind: "realigned"; text: string }
@@ -219,6 +241,8 @@ export interface PackageCompanion {
   flushAll(): Promise<string[]>;
   /** Salva e mette in bozza; i documenti senza nessuna copia. */
   flushBeforeClose(): Promise<string[]>;
+  /** Fa partire le bozze che mancano; i documenti il cui testo non ha ancora una copia. */
+  protectNow(): string[];
   handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null;
   resolveConflict(id: string, choice: ConflictChoice): Promise<ConflictResolutionResult> | null;
   rename(from: string, to: string): void;

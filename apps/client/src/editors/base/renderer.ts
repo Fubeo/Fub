@@ -26,7 +26,7 @@ export function registerBaseRenderer(onOpenDocument: (doc: string) => void | Pro
     const vault = openVaultRoot();
     let disposed = false;
     let unmount: (() => void) | undefined;
-    void import("./surface").then(({ mountBaseEmbed }) => {
+    void import("./embed").then(({ mountBaseEmbed }) => {
       // Smontata prima che il modulo arrivasse: non si monta più.
       if (disposed) return;
       unmount = mountBaseEmbed(host, payload, context, vault, onOpenDocument, documentWrites);

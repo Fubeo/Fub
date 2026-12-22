@@ -1,6 +1,7 @@
 // Il gestore del documento: le superfici (montarle, metterle da parte,
 // riprenderle, seguirne la rinomina, i componenti spenti, i file senza editor).
 
+import { commitLeaving } from "./document-session-held";
 import { setComponentEditors } from "../editors/core/bootstrap";
 import { uisForFile } from "../editors/core/component-surfaces";
 import { refreshComponents, type Components } from "./components";
@@ -520,6 +521,7 @@ export function attachSurface(r: Pane, doc: string): void {
     pendingText: buffer?.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
     commitPending: buffer?.commitPending ? () => buffer.commitPending?.() : undefined,
     watchPending: buffer?.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
+    inFlight: buffer?.inFlight,
   });
   surface.setReadOnly?.(heldReadOnly(doc));
 }
@@ -528,13 +530,7 @@ export function attachSurface(r: Pane, doc: string): void {
 /// sessione del documento che il riquadro mostra, finché è attaccata. La
 /// registrazione nella `destroy` della superficie resta soltanto una rete.
 export function detachSurface(r: Pane): void {
-  if (r.disposeSurface) {
-    try {
-      r.surface?.buffer?.commitPending?.();
-    } catch (error) {
-      console.error(error);
-    }
-  }
+  if (r.disposeSurface) void commitLeaving(r.surface?.buffer);
   r.disposeSurface?.();
   r.disposeSurface = null;
 }
