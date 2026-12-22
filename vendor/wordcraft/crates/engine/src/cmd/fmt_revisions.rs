@@ -22,11 +22,18 @@ use wordcraft_doc::{Block, Blocks, Document, Paragraph, Path, Revision, Revision
 use crate::Session;
 
 /// Commands whose formatting edits aren't the author's own changes: accepting or rejecting
-/// changes, comparing documents, undo and redo, and opening or replacing the document.
+/// changes, comparing documents, undo and redo, and opening or replacing the document. Fub: nor
+/// is putting rows or columns in another order. Tables are compared place by place, which would
+/// take the formatting of the row that was there before for a change; the changes a row or a
+/// cell already carries go with it. Nor is splitting cells, whose new parts take the look of the
+/// cell they come from.
 fn records(id: &str) -> bool {
     !(id.starts_with("review.accept")
         || id.starts_with("review.reject")
-        || matches!(id, "review.compare" | "review.combine" | "edit.undo" | "edit.redo")
+        || matches!(
+            id,
+            "review.compare" | "review.combine" | "edit.undo" | "edit.redo" | "table.moveRow" | "table.moveColumn" | "table.sort" | "table.split"
+        )
         || id.starts_with("file."))
 }
 

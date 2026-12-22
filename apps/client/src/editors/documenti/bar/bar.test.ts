@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPartContext, type DocumentHandle, type DxStateValue, type PaneState, type PartContextHandle } from "../context";
 import type { DocCommandState, DocPageState, DocPos } from "../engine/protocol";
-import type { DocCommandOutcome } from "../engine/client";
+import { DocWorkerCallError, type DocCommandOutcome } from "../engine/client";
 import type { DocShellPorts } from "../ports";
 import { mount } from "./index";
 import { drawingBox } from "./media";
@@ -11,6 +11,9 @@ import { barText } from "./strings";
 import { declareClipboard, type RichClipboard } from "../../../platform/clipboard";
 import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../core/editor-menu";
 import { mountClipboard } from "../input/clipboard";
+
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("../../../ui/notify", () => ({ notify }));
 
 const INITIAL: DxStateValue = {
   mode: "pagina",
@@ -40,6 +43,7 @@ function engineState(over: Partial<DocCommandState> = {}): DocCommandState {
     redo: false,
     track: false,
     table: false,
+    cells: null,
     page: PAGE,
     changes: 0,
     change: false,
@@ -155,6 +159,12 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
+
+const item = (entries: readonly SurfaceMenuEntry[] | undefined, id: string): SurfaceMenuItem => {
+  const found = (entries ?? []).find((entry): entry is SurfaceMenuItem => typeof entry !== "string" && entry.id === id);
+  expect(found, id).toBeDefined();
+  return found!;
+};
 
 describe("il vassoio del documento (T27)", () => {
   it("si monta in cima al riquadro e chiede al motore lo stato dei suoi comandi", async () => {
@@ -362,6 +372,118 @@ describe("il vassoio del documento (T27)", () => {
     t.setEngine({ table: false });
     t.select();
     await vi.waitFor(() => expect(seen()).toBe(false));
+  });
+
+  const CELLS = { merge: false, up: false, down: true, left: false, right: true, halve: true, split: true };
+
+  it("righe e colonne si spostano dove il motore dice che c'è posto, dal vassoio, dal menu e dalla tastiera", async () => {
+    const t = setup();
+    t.setEngine({ table: true, cells: CELLS });
+    await loaded(t);
+    t.bar.querySelector<HTMLElement>('.of-tab[data-sec="table"]')!.click();
+    await vi.waitFor(() => expect(t.btn("t-mv")).not.toBeNull());
+    t.btn("t-mv").click();
+    const entry = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes(name))!;
+    await vi.waitFor(() => expect(entry(barText("row.down"))).toBeTruthy());
+    expect(entry(barText("row.up")).getAttribute("aria-disabled")).toBe("true");
+    entry(barText("row.down")).click();
+    expect(t.sent).toEqual([{ command: "table.moveRow", params: { by: 1 } }]);
+
+    const table = item(t.handle.offers.menu(null)!.context, "documenti.table");
+    expect(item(table.items, "documenti.table.move.left").enabled).toBe(false);
+    item(table.items, "documenti.table.move.right").run?.();
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "table.moveColumn", params: { by: 1 } });
+
+    const press = (key: string) =>
+      t.ime.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+    press("ArrowUp");
+    expect(t.sent).toHaveLength(2);
+    press("ArrowDown");
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "table.moveRow", params: { by: 1 } });
+  });
+
+  it("tenendo giù la freccia fino al bordo il rifiuto non si dice; un guasto e una divisione che non ci sta sì", async () => {
+    const t = setup();
+    t.setEngine({ table: true, cells: { ...CELLS, merge: true } });
+    await loaded(t);
+    notify.mockClear();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const refuse = (code: "disabled" | "params" | "failed") => t.doc.cmd.mockRejectedValueOnce(new DocWorkerCallError({ code, message: "no" }));
+    const told = async (act: () => void): Promise<unknown[]> => {
+      const asked = t.doc.state.mock.calls.length;
+      act();
+      await vi.waitFor(() => expect(t.doc.state.mock.calls.length).toBeGreaterThan(asked));
+      return notify.mock.calls.splice(0).map(([text]) => text);
+    };
+    const actions = t.handle.offers.actions()!;
+    const move = () => void t.ime.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+    refuse("disabled");
+    expect(await told(move)).toEqual([]);
+    refuse("failed");
+    expect(await told(move)).toEqual([barText("failed")]);
+    refuse("disabled");
+    expect(await told(() => actions.run("rich.table.merge"))).toEqual([barText("failed")]);
+    refuse("params");
+    expect(await told(() => actions.run("rich.table.split"))).toEqual([barText("cells.full")]);
+    refuse("failed");
+    expect(await told(() => actions.run("rich.table.split"))).toEqual([barText("failed")]);
+  });
+
+  it("Ctrl+Maiusc+Invio interrompe la colonna, come nell'editor di prima", async () => {
+    const t = setup();
+    await loaded(t);
+    t.ime.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    expect(t.sent).toEqual([{ command: "text.columnBreak" }]);
+  });
+
+  it("Ctrl+] e Ctrl+[ mandano al motore il passo e l'elenco delle misure, come azioni e da tastiera", async () => {
+    const t = setup();
+    await loaded(t);
+    const steps = (): unknown[] => t.sent.splice(0).map(({ command, params }) => [command, (params as { sizes: number[] }).sizes]);
+    const sizes = [6, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72, 96];
+    // Una misura sola o tante: il passo lo fa sempre il motore, da quella vera.
+    for (const now of [20, null]) {
+      t.setEngine({ format: { size: now } });
+      t.select();
+      await vi.waitFor(() => expect(t.handle.offers.actions()!.state("rich.font.grow").enabled).toBe(true));
+      expect(press(t.ime, "]", { ctrl: true }).defaultPrevented).toBe(true);
+      press(t.ime, "[", { ctrl: true });
+      t.handle.offers.actions()!.run("rich.font.shrink");
+      expect(steps()).toEqual([["format.growFont", sizes], ["format.shrinkFont", sizes], ["format.shrinkFont", sizes]]);
+    }
+    // Sulla tastiera italiana la quadra aperta sta sul tasto «è».
+    t.ime.dispatchEvent(new KeyboardEvent("keydown", { key: "è", code: "BracketLeft", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(steps()).toEqual([["format.shrinkFont", sizes]]);
+    t.ctx.state.set({ mode: "lettura" });
+    expect(press(t.ime, "]", { ctrl: true }).defaultPrevented).toBe(false);
+    t.ctx.state.set({ mode: "pagina", readonly: true });
+    expect(press(t.ime, "[", { ctrl: true }).defaultPrevented).toBe(false);
+    expect(t.handle.offers.actions()!.state("rich.font.grow").enabled).toBe(false);
+    expect(steps()).toEqual([]);
+  });
+
+  it("le celle si uniscono da due in su e si dividono senza mischiarne il testo", async () => {
+    const t = setup();
+    t.setEngine({ table: true, cells: CELLS });
+    await loaded(t);
+    t.bar.querySelector<HTMLElement>('.of-tab[data-sec="table"]')!.click();
+    await vi.waitFor(() => expect(t.btn("t-mg")).not.toBeNull());
+    expect(t.btn("t-mg").getAttribute("aria-disabled")).toBe("true");
+    t.setEngine({ table: true, cells: { ...CELLS, merge: true, halve: false } });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("t-mg").getAttribute("aria-disabled")).not.toBe("true"));
+    t.btn("t-mg").click();
+    expect(t.sent).toEqual([{ command: "table.merge" }]);
+    const actions = t.handle.offers.actions()!;
+    actions.run("rich.table.split");
+    expect(t.sent.slice(-1)[0]).toEqual({ command: "table.split", params: { columns: 2, rows: 1, mergeFirst: false } });
+    // Una scelta che esce dalla tabella non si unisce né si divide, da nessuna parte.
+    t.setEngine({ table: true, cells: { merge: false, up: false, down: false, left: false, right: false, halve: false, split: false } });
+    t.select();
+    await vi.waitFor(() => expect(t.btn("t-sp").getAttribute("aria-disabled")).toBe("true"));
+    expect(actions.state("rich.table.split").enabled).toBe(false);
+    const table = item(t.handle.offers.menu(null)!.context, "documenti.table");
+    expect(item(table.items, "documenti.table.split").enabled).toBe(false);
   });
 
   it("la sezione Oggetto c'è con un oggetto scelto, con le voci del suo tipo", async () => {
@@ -736,12 +858,6 @@ describe("il vassoio del documento (T27)", () => {
 });
 
 describe("il menu del tasto destro (T27)", () => {
-  const item = (entries: readonly SurfaceMenuEntry[] | undefined, id: string): SurfaceMenuItem => {
-    const found = (entries ?? []).find((entry): entry is SurfaceMenuItem => typeof entry !== "string" && entry.id === id);
-    expect(found, id).toBeDefined();
-    return found!;
-  };
-
   it("dà gli appunti, il formato, lo stile, il paragrafo, cosa inserire e trova", async () => {
     const t = setup();
     await loaded(t);

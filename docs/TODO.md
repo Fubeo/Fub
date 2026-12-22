@@ -2,14 +2,19 @@
 
 ## In coda
 
-## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
+- Foglio: il testo scritto mentre Fub controlla una formula si può perdere. In B4 `=1+1` e Invio, poi, prima della risposta: `5` Invio seguito da grassetto, salvataggio o un clic altrove perde il `5`; Ctrl+V finisce dentro la formula e non conferma niente; Ctrl+Z annulla nel testo della formula. Riprodotto con le prove, da rifare nell'app vera
 
-- T27 · Il vassoio del documento, i comandi e il menu: restano in Inserisci Immagine, Disegno e Collegamento, e «Modifica l'equazione» in Oggetto; le scene e la mappa di conformità di ciò che manca
+## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
 - Scrivere gli `.odt`: si aprono in sola lettura e se ne salva una copia `.docx`; serve un codec che riporti il pacchetto sul file senza perdere niente
-- Nell'editor nuovo dei documenti, ciò che il vecchio aveva: Copia formato, unire e dividere le celle, spostare righe e colonne, le parole del testo scelto nella riga di stato
 - T33 · Togliere ProseMirror e l'editor vecchio
+- Documenti in due riquadri: un comando dato nell'altro riquadro fa scordare al motore le celle scelte in questo, e Canc può svuotare anche celle non scelte (`s.column`, `cmd/column.rs` del motore)
+- Documenti: scegliendo celle una sotto l'altra si colorano le righe intere, mentre Canc, Unisci e il pennello agiscono solo sulle celle scelte (`rects` del ponte non guarda `cell_range`); insieme alla voce sopra
+- Documenti: inserire o eliminare una colonna non guarda le colonne che una riga salta (`gridBefore`, `gridAfter`), e la riga si sposta di lato
+- Documenti: nelle tabelle da destra a sinistra «Sposta a destra» e «Colonna a destra» vanno dall'altra parte
+- Documenti: in una finestra larga la pagina si apre già scorsa di 96 px, col margine in alto sotto la barra (`publish()` di `views/zoom.ts`)
+- [#920](https://github.com/Fubeo/Fub/issues/920) Documenti: ogni apertura di un `.docx` lascia circa mezzo MiB nella WebView
 - Foto di fine area dei documenti e dei fogli (ramo `foto/documenti`), dopo T33
 
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
@@ -77,6 +82,7 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 - [#587](https://github.com/Fubeo/Fub/issues/587) Disegno: la scheda Livelli perde la riga scelta quando il motore arriva dopo la scelta
 - [#579](https://github.com/Fubeo/Fub/issues/579) Banco a11y: le scene del Design a 800 px a volte scadono in `waitForFunction`
 - [#577](https://github.com/Fubeo/Fub/issues/577) Banco WebView R1: la pendenza della memoria per giro oscilla attorno alla soglia
+- Notte: il referto dice macchina e scheda video, e il confronto è solo fra notti dello stesso PC (una notte su un altro PC dà falsi allarmi sulla memoria)
 - [#576](https://github.com/Fubeo/Fub/issues/576) Disegni grandi: la pressione con Selezione è più lenta dopo #558 (regole `:has` del tema)
 - [#557](https://github.com/Fubeo/Fub/issues/557) Allineare la testata della finestra documento separata (`document.html`) alla nuova cornice
 - [#555](https://github.com/Fubeo/Fub/issues/555) Editor Markdown sul telefono: conformità al prototipo della cornice

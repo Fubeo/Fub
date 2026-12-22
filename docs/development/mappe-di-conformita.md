@@ -13,14 +13,13 @@ un file per area in `bench/conformita/documenti/` (`ufficio` per il vassoio, mod
 schede, immissione, stati, oggetti, barra, viste, pannelli, inchiostro,
 correttore), con `comuni.mjs` per stati, comandi e traduzione (quella della
 cornice, importata). Gli stati sono chiaro e scuro a 1280 e a 700: il
-simulatore non scende sotto i 720 px e non ha il telefono. Ogni pezzo e ogni
-voce che non c'è ancora attende il lavoro del piano che lo porta
-(`attende: "T11"`…, o `piano/cornice-pdf` per la pelle dello zoom e
-dell'astuccio). Le aree del vassoio e dei moduli si leggono nell'app sulla
+simulatore non scende sotto i 720 px e non ha il telefono. Ogni pezzo
+si confronta senza attesa; uno nuovo che aspetta il suo lavoro lo dice con
+`attende`. Le aree del vassoio e dei moduli si leggono nell'app sulla
 pagina del kit (`bench/kit.html?documenti`, scena `kit-documenti`): ogni stato
 sta nel suo `[data-kit-of=<stato>]`, i vassoi con le voci dello spec del
-documento del simulatore, e i riquadri (elenco, colori, zoom) li apre il
-`prepara` della vista col clic vero sul loro comando. La griglia della tabella
+documento del simulatore, e i riquadri (elenco, colori, zoom, stili, formula)
+li apre il `prepara` della vista col clic vero sul loro comando. La griglia della tabella
 è della barra del documento: si legge sulla scena `documenti-griglia`. Il simulatore dei documenti
 non ha il correttore: la voce da coprire `correttore.sottolineatura` lo
 ricorda finché il suo lavoro non sceglie il pezzo. Accanto, le regole del moto

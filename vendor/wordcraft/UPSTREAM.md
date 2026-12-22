@@ -33,13 +33,13 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | Percorso qui | Percorso upstream | Modifiche |
 |---|---|---|
 | `crates/geom/` | `crates/geom/` | nessuna |
-| `crates/doc/` | `crates/doc/` | nessuna |
+| `crates/doc/` | `crates/doc/` | `src/table.rs`: la divisione delle celle accanto a righe rientrate, nel limite delle colonne e con lo stesso aspetto (patch `0015`, `0016`, `0017`) |
 | `crates/docx/` | `crates/docx/` | `src/ink.rs` nuovo, `src/lib.rs` e `src/model_bridge.rs` per l'inchiostro e le impostazioni (patch `0002`) |
 | `crates/docbin/` | `crates/docbin/` | nessuna |
 | `crates/formats/` | `crates/formats/` | nessuna |
 | `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
 | `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`) |
-| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`) |
+| `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
 | `NOTICE` | `NOTICE` | elenca soltanto il materiale di terzi che questa copia porta |
@@ -122,6 +122,47 @@ Le patch di `patches/`, una per ragione:
   testo del file: prima diventava inglese, e una lettera italiana o francese
   si salvava con «21 December 2026» (`date_field_reads_right`). Le date in
   cifre si aggiornano in ogni lingua. Va proposta all'upstream.
+- `0011-righe-e-colonne-che-si-spostano`: `table.moveRow` e
+  `table.moveColumn` spostano di un posto (`by`, -1 o 1) le righe o le colonne
+  scelte, in un passo di Annulla e col cursore, o le celle scelte, che le
+  segue; `can_move` dice prima dove possono andare. Una cella unita o un
+  controllo contenuto che la mossa taglierebbe la ferma, e così una scelta
+  che esce dalla tabella. Il motore sapeva solo ordinare le righe o
+  spostare la tabella intera. Con le modifiche registrate, spostare e
+  ordinare (`table.sort`) non registrano cambi di formato: il motore confronta
+  la tabella posto per posto, e prendeva per un cambio la riga che c'era prima.
+  Un cambio già registrato segue la sua riga. Va proposta all'upstream.
+- `0012-celle-unite-solo-in-rettangolo`: `table.merge` unisce solo celle che
+  fanno un rettangolo della griglia, con gli stessi bordi in ogni riga e
+  nessuna cella unita in verticale tagliata; altrimenti rifiuta senza un passo
+  di Annulla. Prima, in righe disuguali, prendeva celle non scelte o lasciava
+  la continuazione di una cella unita senza il suo inizio. Un controllo
+  contenuto attorno a una cella che la ferma, salvo la prima in alto a
+  sinistra: il testo delle altre entra nel suo, come in Word. Unire e dividere
+  rifiutano una scelta che esce dalla tabella, e `can_merge` e `can_split` lo
+  dicono prima, con la stessa regola del comando. Va proposta all'upstream.
+- `0013-formato-incollato-su-ogni-cella`: `edit.pasteFormat` su celle intere
+  scelte le formatta tutte, in un passo di Annulla e tenendole scelte; prima
+  formattava una parola sola. Va proposta all'upstream.
+- `0014-passi-della-misura-dati`: `format.growFont` e `format.shrinkFont`
+  prendono anche `sizes`, l'elenco delle misure da seguire; ai due capi una
+  misura resta com'è, e un passo che non cambia niente non è un passo di
+  Annulla. Senza `sizes` resta l'elenco del motore, che da 8 punti scende a 1.
+  Va proposta all'upstream.
+- `0015-divisione-accanto-a-righe-rientrate`: dividere una cella aggiunge una
+  colonna alla griglia, e una riga che la salta prima della sua prima cella o
+  dopo l'ultima (`gridBefore`, `gridAfter`) ora la salta tutta; prima si
+  spostava di quella colonna. Va proposta all'upstream.
+- `0016-divisione-nel-limite-delle-colonne`: `table.split` che chiede più di 63
+  colonne rifiuta tutto (`params`) prima di toccare una cella; prima non faceva
+  niente, o divideva solo le prime, senza dirlo. `can_split` è vero se almeno
+  una divisione ci sta, `can_halve` se ci sta quella in due righe. Va proposta
+  all'upstream.
+- `0017-celle-divise-con-lo-stesso-aspetto`: le celle nate da una divisione
+  hanno sfondo, bordi, margini, allineamenti, direzione del testo e formato
+  del paragrafo di quella da cui vengono, senza il suo numero d'elenco, i
+  controlli e le modifiche registrate, e si dividono una larghezza in
+  percento; prima nascevano bianche. Va proposta all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con
 `craft-zip`. Quelle per le impostazioni, l'inchiostro e i dizionari liberabili

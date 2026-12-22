@@ -196,7 +196,7 @@ export function fillNewComment(root: HTMLElement, opts: { readonly askName: bool
   grow.className = "grow";
   const go = doc.createElement("button");
   go.type = "button";
-  go.className = "of-btn go";
+  go.className = "of-btn of-btn-pri";
   go.dataset.x = "ok";
   go.textContent = docSideText("newCommentSend");
   const send = (): void => {
@@ -293,7 +293,7 @@ export function fillCommentThread(root: HTMLElement, opts: DocCommentThreadOptio
 
     const sendBtn = doc.createElement("button");
     sendBtn.type = "button";
-    sendBtn.className = "of-btn go";
+    sendBtn.className = "of-btn of-btn-pri";
     sendBtn.dataset.x = "re";
     sendBtn.textContent = docSideText("reply");
 

@@ -149,9 +149,10 @@ export async function insertEquation(b: HTMLElement, deps: InsertDeps): Promise<
 /**
  * Il modulo dell'equazione. `fresh`: è appena nata, e ogni passo sta in quello
  * dell'inserimento; sennò il primo cambiamento è un passo suo, e l'oggetto
- * resta scelto. `at`: dove nasce, quando non è sotto un pulsante.
+ * resta scelto. `at`: dove nasce, quando non è sotto un pulsante. `host`: chi
+ * lo ospita (la pagina del kit); di solito il documento.
  */
-export function openEquationForm(b: HTMLElement, deps: InsertDeps, was: string, o: { readonly fresh?: boolean; readonly at?: DOMRect } = {}): void {
+export function openEquationForm(b: HTMLElement, deps: InsertDeps, was: string, o: { readonly fresh?: boolean; readonly at?: DOMRect; readonly host?: HTMLElement } = {}): void {
   let joined = o.fresh === true;
   // Un passo alla volta, e solo l'ultimo scritto: chi scrive in fretta non
   // mette in fila un comando per lettera.
@@ -269,6 +270,7 @@ export function openEquationForm(b: HTMLElement, deps: InsertDeps, was: string, 
     {
       label: t("eq.title"),
       ...(o.at ? { at: o.at } : {}),
+      ...(o.host ? { host: o.host } : {}),
       focus: "textarea",
       keys: true,
       back: () => deps.back(),

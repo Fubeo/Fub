@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::control::ControlWrap;
-use crate::props::{CellProps, RowProps, TableProps, VMerge};
+use crate::props::{CellProps, ParaProps, RowProps, TableProps, VMerge};
 use crate::{Blocks, Paragraph, para_block};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
@@ -30,6 +30,36 @@ impl Cell {
     }
     pub fn span(&self) -> usize {
         self.props.span.clamp(1, 63) as usize
+    }
+    /// Fub: an empty cell that looks like this one, for Split Cells: its formatting (shading,
+    /// borders, margins, alignment, text direction) and its first paragraph's, without what
+    /// belongs to this cell alone: its merges, tracked changes, content controls and list number.
+    fn part(&self) -> Cell {
+        let like = self.blocks.iter().find_map(|b| b.as_para());
+        let mut blank = Paragraph::new();
+        if let Some(p) = like {
+            blank.props = ParaProps {
+                numbering: None,
+                list_item: None,
+                page_break_before: None,
+                drop_cap: None,
+                drop_cap_margin: None,
+                drop_cap_distance: None,
+                drop_cap_font: None,
+                frame: None,
+                ..p.props.formatting()
+            };
+            blank.mark = p.mark.formatting();
+        }
+        Cell {
+            props: CellProps { span: 1, vmerge: VMerge::None, fmt_change: None, merge_change: None, ..self.props.clone() },
+            blocks: vec![para_block(blank)],
+            controls: ControlWrap::default(),
+        }
+    }
+    /// Whether the cell holds nothing but an empty paragraph.
+    fn is_blank(&self) -> bool {
+        matches!(&self.blocks[..], [b] if b.as_para().is_some_and(|p| p.text.is_empty()))
     }
 }
 
@@ -434,6 +464,47 @@ impl Table {
         }
     }
 
+    /// Fub: whether the cells over the grid columns `cells` (each its first and one past its last)
+    /// can all be cut into `n` equal parts: a part needs a border, and a border where no grid line
+    /// is needs a new grid column, of which a table has at most [`MAX_COLS`].
+    pub fn columns_fit(&self, cells: &[(usize, usize)], n: usize) -> bool {
+        const EPS: f32 = 0.01;
+        if n <= 1 {
+            return true;
+        }
+        let width = |j: usize| self.grid.get(j).copied().filter(|w| w.is_finite() && *w > 0.0).unwrap_or(72.0);
+        let mut cols = self.grid.len();
+        let mut new: Vec<f32> = Vec::new();
+        for &(from, end) in cells {
+            if end > MAX_COLS {
+                return false;
+            }
+            cols = cols.max(end);
+            let start: f32 = (0..from).map(width).sum();
+            let mut at = start;
+            let mut lines = vec![start];
+            for j in from..end {
+                at += width(j);
+                lines.push(at);
+            }
+            let part = (at - start) / n as f32;
+            // Parts too thin to tell one border from the next.
+            if part <= 2.0 * EPS {
+                return false;
+            }
+            for k in 1..n {
+                let x = start + part * k as f32;
+                if lines.iter().chain(&new).all(|line| (x - line).abs() > EPS) {
+                    new.push(x);
+                    if cols + new.len() > MAX_COLS {
+                        return false;
+                    }
+                }
+            }
+        }
+        cols + new.len() <= MAX_COLS
+    }
+
     /// Split cell `c` of row `r` into `n` cells horizontally. Where the cell's grid lines don't
     /// fall on the equal parts, the grid is refined inside the cell only: the new borders divide it
     /// into equal parts, and the cells of other rows widen over the new grid columns, so their
@@ -490,10 +561,19 @@ impl Table {
                     }
                     self.grid.insert(j + 1, right);
                     for rr in 0..self.rows.len() {
-                        if let Some(ci) = self.cell_at_grid(rr, j)
-                            && let Some(cell) = self.rows.get_mut(rr).and_then(|row| row.cells.get_mut(ci))
-                        {
+                        let cell = self.cell_at_grid(rr, j);
+                        let Some(row) = self.rows.get_mut(rr) else { continue };
+                        if let Some(cell) = cell.and_then(|ci| row.cells.get_mut(ci)) {
                             cell.props.span = cell.props.span.max(1).saturating_add(1);
+                            continue;
+                        }
+                        // Fub: no cell there. The columns the row skips before its first cell or
+                        // after its last one widen the same way, or the row would shift.
+                        let (from, to) = (row.first_grid(), row.first_grid() + row.cells.iter().map(Cell::span).sum::<usize>());
+                        if j < from {
+                            row.props.grid_before = from as u32 + 1;
+                        } else if j >= to && j < to + row.grid_after() {
+                            row.props.grid_after = row.grid_after() as u32 + 1;
                         }
                     }
                     end += 1;
@@ -515,17 +595,16 @@ impl Table {
                 a = b;
             }
         }
+        let Some(like) = row.cells.get(c).map(Cell::part) else { return Vec::new() };
         for (k, &(a, b)) in parts.iter().enumerate() {
-            if k == 0 {
-                if let Some(cell) = row.cells.get_mut(c) {
-                    cell.props.span = (b - a) as u32;
-                    cell.props.width = width(a, b);
-                }
-            } else {
-                let mut nc = Cell::empty();
-                nc.props.span = (b - a) as u32;
-                nc.props.width = width(a, b);
-                row.cells.insert((c + k).min(row.cells.len()), nc);
+            if k > 0 {
+                row.cells.insert((c + k).min(row.cells.len()), like.clone());
+            }
+            if let Some(cell) = row.cells.get_mut(c + k) {
+                cell.props.span = (b - a) as u32;
+                cell.props.width = width(a, b);
+                // A width in percent wins over the points: each part takes its share of it.
+                cell.props.width_pct = like.props.width_pct.zip(cell.props.width).map(|(pct, w)| pct * w / total);
             }
         }
         parts.iter().map(|&(a, b)| b - a).collect()
@@ -572,16 +651,33 @@ impl Table {
         let Some((top, k)) = self.vertical_extent(r, c) else { return false };
         let g = self.grid_col(r, c);
         let Some(ci) = self.cell_at_grid(top, g) else { return false };
-        if (k > 1 && k % rows != 0) || (k == 1 && self.rows.len().saturating_add(rows - 1) > MAX_ROWS) {
+        let span = self.rows.get(top).and_then(|row| row.cells.get(ci)).map_or(1, Cell::span);
+        if (k > 1 && k % rows != 0) || (k == 1 && self.rows.len().saturating_add(rows - 1) > MAX_ROWS) || !self.columns_fit(&[(g, g + span)], cols) {
             return false;
         }
         let height = if k > 1 { k } else { rows };
         if k > 1 && rows > 1 {
             let q = k / rows;
+            let Some(like) = self.rows.get(top).and_then(|row| row.cells.get(ci)).map(Cell::part) else { return false };
             for i in 0..k {
                 if let Some(cj) = self.cell_at_grid(top + i, g)
                     && let Some(cell) = self.rows.get_mut(top + i).and_then(|row| row.cells.get_mut(cj))
                 {
+                    // Fub: a cell that was covered comes out looking like the one over it, with
+                    // its own borders if it has any: they draw the merged cell's lower edge.
+                    if i > 0 {
+                        let own = cell.props.clone();
+                        cell.props = CellProps {
+                            span: own.span,
+                            width: own.width,
+                            width_pct: own.width_pct,
+                            borders: own.borders.or(like.props.borders),
+                            ..like.props.clone()
+                        };
+                        if cell.is_blank() {
+                            cell.blocks = like.blocks.clone();
+                        }
+                    }
                     cell.props.vmerge = if q == 1 {
                         VMerge::None
                     } else if i % q == 0 {
@@ -595,10 +691,10 @@ impl Table {
             let Some(src) = self.rows.get_mut(top) else { return false };
             let mut like = Row { props: src.props.clone(), cells: Vec::with_capacity(src.cells.len()), controls: ControlWrap::default() };
             like.props.header = false;
+            like.props.fmt_change = None;
             for (i, cell) in src.cells.iter_mut().enumerate() {
-                let mut nc = Cell::empty();
-                nc.props = cell.props.clone();
-                nc.props.merge_change = None;
+                let mut nc = cell.part();
+                nc.props.span = cell.props.span;
                 if i == ci {
                     cell.props.vmerge = VMerge::None;
                     nc.props.vmerge = VMerge::None;
@@ -634,10 +730,11 @@ impl Table {
                 let mut a = g;
                 let mut parts = Vec::with_capacity(spans.len());
                 for (n, &span) in spans.iter().enumerate() {
-                    let mut part = if n == 0 { cell.clone() } else { Cell::empty() };
+                    let mut part = if n == 0 { cell.clone() } else { cell.part() };
                     part.props.vmerge = cell.props.vmerge;
                     part.props.span = span as u32;
                     part.props.width = width(a, a + span);
+                    part.props.width_pct = cell.props.width_pct.zip(part.props.width).zip(width(g, g + total)).map(|((pct, w), all)| pct * w / all);
                     a += span;
                     parts.push(part);
                 }

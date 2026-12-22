@@ -43,6 +43,7 @@ import {
   type PaneState,
   type PartContextHandle,
 } from "./context";
+import { isCollapsed, sameSelection } from "./input/selection";
 import { writeNamed } from "./named";
 import { dxText } from "./strings";
 import { paperOf } from "./views/night";
@@ -222,6 +223,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   let tops: readonly number[] = [];
   let at = 0;
   let words: number | null = null;
+  /** Le parole del testo scelto, contate quando la scelta sta ferma. */
+  let chosenWords: number | null = null;
+  /** La selezione che `chosenWords` conta: di un'altra non si dice. */
+  let chosenOf: DocSelection | null = null;
+  /** Quante volte il documento si è aperto: un conto chiesto a quello di prima non vale più. */
+  let opens = 0;
+  let chosenTimer: ReturnType<typeof setTimeout> | undefined;
   const recs: PaperRec[] = [];
   const pending = new Set<number>();
   const statusListeners = new Set<() => void>();
@@ -463,6 +471,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   /** Il documento è (di nuovo) nel motore: misure, carta e parole da capo. */
   const show = async (): Promise<void> => {
     shown = true;
+    opens += 1;
     const meta = lease.meta();
     if (meta) applyMeta(meta);
     if (!await measure()) return;
@@ -526,15 +535,60 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
 
   const countWords = async (): Promise<void> => {
     try {
-      const { outcome } = await engine.cmd(null, "review.wordCount");
-      const counted = (outcome.result as { words?: unknown } | null)?.words;
-      if (closed || typeof counted !== "number") return;
+      const asked = opens;
+      const counted = await engine.client.countWords(whenOpen(), null);
+      if (closed || asked !== opens) return;
       words = counted;
       changed();
     } catch (error) {
       if (!closed) console.warn("documenti: le parole non si contano", error);
     }
   };
+  // Dopo una modifica, di questo riquadro o di un altro: quando ci si ferma.
+  let recount: ReturnType<typeof setTimeout> | undefined;
+  docListeners.add((fresh) => {
+    clearTimeout(recount);
+    if (closed) return;
+    if (fresh) {
+      // Le parole scelte erano del documento di prima; il totale lo riconta `show`.
+      chosenOf = null;
+      countChosen();
+      return;
+    }
+    recount = setTimeout(() => {
+      void countWords();
+      // Un altro riquadro può aver cambiato il testo scelto qui.
+      countChosen();
+    }, 400);
+  });
+  // Con del testo scelto la banda dice «12 di 418 parole», come l'editor di
+  // prima; finché il conto della scelta nuova non c'è, solo il totale. Un
+  // oggetto scelto non è testo, e lì resta il totale.
+  const countChosen = (): void => {
+    clearTimeout(chosenTimer);
+    const now = selection;
+    if (closed) return;
+    const none = !now || isCollapsed(now) || parts.context.state.get().selectedObject !== null;
+    if (chosenWords !== null && (none || !sameSelection(chosenOf, now))) {
+      chosenWords = null;
+      changed();
+    }
+    if (none) return;
+    chosenTimer = setTimeout(() => {
+      if (engine.docId === null) return;
+      const asked = opens;
+      engine.client.countWords(engine.docId, now).then((counted) => {
+        if (closed || asked !== opens || !sameSelection(selection, now) || parts.context.state.get().selectedObject !== null) return;
+        chosenOf = now;
+        if (counted === chosenWords) return;
+        chosenWords = counted;
+        changed();
+      }, (error: unknown) => {
+        if (!closed) console.warn("documenti: le parole scelte non si contano", error);
+      });
+    }, 150);
+  };
+  paneListeners.add(countChosen);
 
   // Non si scrive per il file (il formato, la protezione) o perché la shell
   // tiene fermo il documento (un salvataggio di tutto il vault, un prestito).
@@ -662,6 +716,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       if (edited && !closed) lease.edited(context.paneId);
       return outcome.result;
     },
+    shared: engine,
     subscribe(listener) {
       docListeners.add(listener);
       return () => docListeners.delete(listener);
@@ -766,6 +821,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
   const stopState = parts.context.state.subscribe((state, previous) => {
     dress();
+    // La parte degli oggetti dice che cosa è scelto dopo la selezione.
+    if (state.selectedObject !== previous.selectedObject) countChosen();
     if (state.mode !== previous.mode || state.zoomShown !== previous.zoomShown || state.dock !== previous.dock) column();
     if (state.zoom === previous.zoom) return;
     applyUnit();
@@ -811,6 +868,10 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     },
   };
 
+  const wordsSaid = (numbers: Intl.NumberFormat, total: number): string => {
+    const count = numbers.format(total);
+    return chosenWords === null ? t("rich.status.words", { count }) : t("rich.status.words.selected", { selected: numbers.format(chosenWords), count });
+  };
   const statusItems = (): readonly SurfaceStatusItem[] => {
     const notice = lease.notice();
     const said: SurfaceStatusItem[] = notice ? [{ id: "session", text: dxText(NOTICE_KEY[notice]) }] : [];
@@ -821,7 +882,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       { id: "page", text: t("rich.status.page", { at: numbers.format(at + 1), total: numbers.format(sizes.length) }) },
     ];
     if (words !== null) {
-      items.push({ id: "words", text: t("rich.status.words", { count: numbers.format(words) }), hint: t("rich.status.words.hint") });
+      items.push({ id: "words", text: wordsSaid(numbers, words), hint: t("rich.status.words.hint") });
     }
     return [...items, ...parts.offers.status()];
   };
@@ -883,6 +944,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     destroy() {
       if (closed) return;
       closed = true;
+      clearTimeout(chosenTimer);
+      clearTimeout(recount);
       stopFrame?.();
       stopFrame = null;
       stopSize();

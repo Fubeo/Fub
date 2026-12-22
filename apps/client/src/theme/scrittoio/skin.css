@@ -15625,7 +15625,8 @@ textarea.of-in {
    Nel prototipo schede e interruttore sono della shell (`.note-card` di
    `tree.css`, `.tog` di `graph.css`); nell'app li veste ciascun pannello sotto
    il suo corpo, come `.xl-side` nel foglio. L'interruttore veste anche i
-   moduli del vassoio (intestazione e piè di pagina di «Layout»). */
+   moduli del vassoio (intestazione e piè di pagina di «Layout») e, col
+   binario soltanto, il riquadro dello zoom (`skin/pdf.css`). */
 .dx-side .note-card {
   position: relative;
   z-index: 1;
@@ -15717,7 +15718,8 @@ textarea.of-in {
 }
 
 .dx-side .tog i,
-.of-form > .tog i {
+.of-form > .tog i,
+.pdv-zp .tog i {
   position: relative;
   width: 28px;
   height: 16px;
@@ -15728,7 +15730,8 @@ textarea.of-in {
 }
 
 .dx-side .tog i::after,
-.of-form > .tog i::after {
+.of-form > .tog i::after,
+.pdv-zp .tog i::after {
   content: "";
   position: absolute;
   left: 2px;
@@ -15742,12 +15745,14 @@ textarea.of-in {
 }
 
 .dx-side .tog[aria-checked="true"] i,
-.of-form > .tog[aria-checked="true"] i {
+.of-form > .tog[aria-checked="true"] i,
+.pdv-zp .tog[aria-checked="true"] i {
   background: var(--accent);
 }
 
 .dx-side .tog[aria-checked="true"] i::after,
-.of-form > .tog[aria-checked="true"] i::after {
+.of-form > .tog[aria-checked="true"] i::after,
+.pdv-zp .tog[aria-checked="true"] i::after {
   transform: translateX(12px);
   background: var(--accent-contrast);
 }
@@ -16033,6 +16038,13 @@ textarea.of-in {
   color: var(--text);
   font: 15px/1 var(--font-reading);
   transition: background var(--duration-state, 90ms) var(--ease), transform var(--duration-state, 90ms) var(--ease);
+}
+
+.dx-eqf .of-note code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--sheet-2);
+  font: 11.5px var(--font-mono);
 }
 
 .dx-eqb:hover {
@@ -29679,6 +29691,18 @@ button.draw-banda-b:hover {
   height: 1px;
   margin: 2px 5px;
   background: var(--border);
+}
+/* L'interruttore del riquadro dello zoom, del PDF e del documento (`.tog` di
+   `graph.css` nel prototipo): il suo binario lo veste `skin/docx.css`. */
+.pdv-zp .tog {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text);
+  text-align: left;
+  outline-offset: 1px;
 }
 .pdv-zsys {
   min-height: 30px;

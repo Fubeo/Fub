@@ -83,8 +83,10 @@ piano nel suo `DECISIONS.md`.
 
 ## Flusso di lavoro
 
-- **Niente subagenti** finché il manutentore non lo dice di nuovo. Dal
-  2026-12-09.
+- **Subagenti solo con `/fub-orchestrator`:** lì il codice lo scrivono loro,
+  al massimo 3 insieme, Opus con ragionamento medio, e chi li guida non ne
+  scrive. Con `/fub-coder` nessuno, per nessun motivo. Dal 2026-12-22; prima,
+  dal 2026-12-09, mai.
 - **Niente Gemini** (`agy`), nemmeno per la seconda lettura delle PR. Dal
   2026-12-15.
 - **Velocità senza perdere qualità:** approvata ogni modifica al flusso che

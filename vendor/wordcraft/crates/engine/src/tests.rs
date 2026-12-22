@@ -27,7 +27,10 @@ mod para_tools;
 mod paragraph_sort;
 mod paste_table_in_cell;
 mod revision_checks;
+mod table_merge;
+mod table_reorder;
 mod table_sort;
+mod table_split;
 mod typing;
 mod wordart;
 

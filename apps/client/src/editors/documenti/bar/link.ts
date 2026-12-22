@@ -51,7 +51,7 @@ export function openLinkForm(anchor: HTMLElement, o: LinkFormOptions): void {
       const grow = document.createElement("span");
       grow.className = "grow";
       if (o.url !== null) row.append(button("rm", "of-btn", t("link.remove")));
-      row.append(grow, button("ok", "of-btn go", t(o.url === null ? "link.set" : "link.change")));
+      row.append(grow, button("ok", "of-btn of-btn-pri", t(o.url === null ? "link.set" : "link.change")));
       root.append(label, row);
 
       const confirm = (): void => {

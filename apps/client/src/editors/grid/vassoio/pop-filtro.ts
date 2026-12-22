@@ -155,7 +155,7 @@ export function fillFilterForm(root: HTMLElement, opts: FilterFormOptions): Filt
 
   const okBtn = doc.createElement("button");
   okBtn.type = "button";
-  okBtn.className = "of-btn go";
+  okBtn.className = "of-btn of-btn-pri";
   okBtn.dataset.x = "ok";
   okBtn.textContent = filterPopText("done");
 

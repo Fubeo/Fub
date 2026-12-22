@@ -16,11 +16,13 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
   let selection: DocSelection = { anchor: at(0), focus: at(0) };
   // `hold` tiene in sospeso le risposte del motore.
   let gate: Promise<void> = Promise.resolve();
+  const picked: { clicks: number; range: number[] }[] = [];
   const ctx = {
     layers: { stage, ime },
     pane: { scroller, view: () => ({ u: 1, tops: [0], widths: [600], heights: [800] }), selection: () => selection },
     state: { get: () => ({ tool: null, hf: false }) },
     file: { id: () => "Documenti/Lettera.docx" },
+    bus: { emit: (_type: string, pick: { clicks: number }) => void picked.push({ clicks: pick.clicks, range: [selection.anchor.off, selection.focus.off] }) },
     pointer: { claim: (_: number, take: typeof down) => ((down = take), () => {}) },
     doc: {
       state: async (_ids: string[], sel: DocSelection) => ({
@@ -28,7 +30,11 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
       }),
       caret: async (sel: DocSelection) => ({ rects: [{ page: 0, x: sel.anchor.off, y: 0, w: sel.focus.off - sel.anchor.off, h: 20 }] }),
       hit: async (_page: number, x: number) => (await gate, at(x)),
-      cmd: async (_command: string, p: { pos: DocPos; extend?: boolean }) => {
+      cmd: async (command: string, p: { pos: DocPos; extend?: boolean }) => {
+        if (command === "select.word") {
+          selection = { anchor: at(selection.focus.off - 5), focus: at(selection.focus.off + 5) };
+          return;
+        }
         selection = { anchor: p.extend ? selection.anchor : p.pos, focus: p.pos };
       },
     },
@@ -39,6 +45,7 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
     stop,
     down: (x: number, mods?: PointerEventInit) => void down(event("pointerdown", x, mods)),
     fire: (type: string, x: number) => void stage.dispatchEvent(event(type, x)),
+    picked,
     range: () => [selection.anchor.off, selection.focus.off],
     hold: () => {
       let open = (): void => {};
@@ -96,6 +103,28 @@ describe("la scelta col puntatore", () => {
     t.fire("pointercancel", 300);
     await settle();
     expect(t.range()).toEqual([200, 200]);
+    // Il clic chiuso da un altro e il gesto annullato non sono scelte finite.
+    expect(t.picked).toEqual([{ clicks: 1, range: [40, 40] }]);
+  });
+
+  it("dice che la scelta è finita dopo l'ultimo passo del motore, non al rilascio", async () => {
+    const t = setup();
+    t.down(10);
+    await settle();
+    t.fire("pointermove", 60);
+    const open = t.hold();
+    t.fire("pointerup", 90);
+    await settle();
+    expect(t.picked).toEqual([]);
+    open();
+    await settle();
+    expect(t.picked).toEqual([{ clicks: 1, range: [10, 60] }]);
+    t.down(300);
+    t.fire("pointerup", 300);
+    t.down(300);
+    t.fire("pointerup", 300);
+    await settle();
+    expect(t.picked.slice(1)).toEqual([{ clicks: 2, range: [295, 305] }]);
   });
 });
 
