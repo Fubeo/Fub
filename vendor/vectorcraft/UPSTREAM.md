@@ -1,7 +1,7 @@
 # VectorCraft vendorizzato
 
 Questa cartella contiene il motore di
-[VectorCraft](https://github.com/storytold/vectorcraft), copiato con le sette
+[VectorCraft](https://github.com/storytold/vectorcraft), copiato con le undici
 patch elencate qui sotto. Fub non dipende da VectorCraft via Git: `deny.toml`
 ammette soltanto crates.io, e i crate non sono pubblicati là.
 
@@ -32,7 +32,8 @@ PDF (`crates/pdf`) e l'EPS (`crates/eps`).
 
 | Percorso qui | Percorso upstream | Patch che lo toccano |
 |---|---|---|
-| `crates/geom/`, `pathops/`, `brush/`, `trace/`, `plugins/`, `three-d/`, `format/`, `cad/`, `metafile/`, `affinity/`, `scriptcheck/`, `tools/`, `testkit/` | gli stessi | nessuna |
+| `crates/geom/`, `brush/`, `trace/`, `plugins/`, `three-d/`, `format/`, `cad/`, `metafile/`, `affinity/`, `scriptcheck/`, `tools/`, `testkit/` | gli stessi | nessuna |
+| `crates/pathops/` | `crates/pathops/` | `0011` (`src/pathfinder.rs`, `src/planar/tests.rs`, `proptest-regressions/planar/tests.txt` nuovo) |
 | `crates/effects/` | `crates/effects/` | `0001` (`Cargo.toml`, `src/catalog.rs`, `src/geometry.rs`, `src/params.rs`); `0008` (`src/pixel.rs`, `src/pixel/loaded.rs`) |
 | `crates/color/` | `crates/color/` | `0008` (`src/cms.rs`, `src/cms/icc.rs`) |
 | `crates/doc/` | `crates/doc/` | `0008` (`src/mem.rs`, `src/placed_document.rs`) |
@@ -103,7 +104,8 @@ quinta, la sesta e la settima correggono test instabili dell'upstream, la quarta
 dell'importazione SVG che un test a caso trovava (**UPSTREAM-BUGFIX**).
 L'ottava dà al motore radici vuote in vigore e conta le sue tabelle
 globali, la nona scrive e legge la ricetta di un singolo oggetto accanto al
-suo elemento (entrambe **UPSTREAM-API**).
+suo elemento (entrambe **UPSTREAM-API**). L'undicesima porta qui una correzione
+che l'upstream ha già, completata in un punto (**UPSTREAM-BUGFIX**).
 
 | Patch | Tipo | File | Cosa fa | Upstream | Quando cade |
 |---|---|---|---|---|---|
@@ -117,6 +119,7 @@ suo elemento (entrambe **UPSTREAM-API**).
 | `0008-nessuna-radice-e-tabelle` | UPSTREAM-API | 17 (`color` 2, `doc` 2, `effects` 2, `engine` 3, `render` 4, `text` 4; `engine/src/tables.rs` nuovo), +310 −8 | il disegno di Fub non tocca il disco (piano K6, T28): `AutomationRoots::deny_all()` sono radici vuote ma in vigore, con cui `check_read` e `check_write` rifiutano ogni percorso (a `cfb30d81` `AutomationRoots::new(&[], &[])` rende `None`, e senza radici non si controlla niente), e il MEMO dei documenti collocati non legge il disco quando ci sono radici; `set_system_fonts(false)` svuota le cartelle dei caratteri del sistema. `vectorcraft_engine::tables` elenca le otto tabelle globali che crescono con l'uso (crate, nome, che cosa le fa crescere), ognuna con il suo peso e, quando si può, il suo svuotamento; l'intestazione della patch dice la famiglia della mappa di ciascuna e che cosa resta fuori | da proporre a monte | quando l'upstream ha radici che negano tutto e un conto delle sue tabelle |
 | `0009-ricetta-per-elemento` | UPSTREAM-API | 2, in `svg` (`src/lib.rs`; `src/recipe.rs` nuovo), +297 −3 | la ricetta di un oggetto ricco accanto alla grafica semplice che un'altra app mostra (piano K6, T27; [il formato](../../docs/reference/scene-format-recipe.md)): `<vectorcraft:recipe for="<id>" hash="…" v="1">` dentro un `<metadata>`, nel namespace `EDITING_NS`, con l'oggetto in JSON base64. `element_hash` è l'impronta dell'elemento senza il suo `transform` (uno spostamento tiene la ricetta); `recipes()` elenca le ricette di un file con i loro byte, il loro `<metadata>` e il suo percorso; `recipe_of`, `node_from_recipe` (con i tetti di un documento nativo), `node_recipe` e `apply_recipe` scrivono e leggono l'oggetto; `RecipeError` dice se una ricetta è rovinata, più nuova di `RECIPE_VERSION` o senza il suo oggetto; `body_hash` diventa pubblica. Il blocco `<vectorcraft:document>` non cambia | da proporre a monte | quando l'upstream scrive e legge una ricetta per elemento |
 | `0010-jpeg-encoder-07` | FUB-ONLY | 1, in `render` (`src/encode/jpeg.rs`), +2 −2 | la densità JFIF con l'API di `jpeg-encoder` 0.7 (`PixelDensity` in pollici) invece dell'enum `Density` della 0.6: il workspace di Fub ha un solo `jpeg-encoder`, lo 0.7.1 che craft-libs chiede dalla 0.21 di WordCraft. I byte scritti non cambiano | no | quando l'upstream passa a `jpeg-encoder` 0.7 |
+| `0011-fori-che-si-toccano` | UPSTREAM-BUGFIX | 3, in `pathops` (`src/pathfinder.rs`, `src/planar/tests.rs`; `proptest-regressions/planar/tests.txt` nuovo), +194 −1 | `regions`, e con lei Dividi, le fusioni Hard Mix e Soft Mix e il Generatore di forme, sbagliava quando due forme dentro un'altra si toccano in un punto solo (issue #943; `filled_faces_are_the_pathfinder_regions` cadeva a sorte): `linesweeper` percorre i due fori come un giro solo, stacca il secondo e lo segna contorno esterno, e `face_groups` si fidava. La figura grande perdeva un foro, e il foro usciva come un pezzo in più del suo colore. Ora un contorno il cui segno smentisce il verso fa raggruppare la passata secondo la geometria. In più, di Fub: la scatola che filtra i contorni si prova sul punto e non sulla scatola del foro, che per l'arrotondamento può uscire di un soffio dal contorno che il foro tocca da dentro (12 pile a caso su 60.000 restavano sbagliate, ora nessuna su 400.000); e un test con sette disposizioni in ogni ordine della pila | già corretto a monte: è `b814fcf689cb1c584d09c5f1e28f697464877660` (2026-11-05), preso intero; da proporre a monte la prova sulla scatola | quando la copia passa a una revisione che contiene quel commit e la prova sulla scatola |
 
 La feature `pdf` non è dichiarata nel `Cargo.toml` di `engine`: dichiararla
 vorrebbe le dipendenze `vectorcraft-pdf` ed `vectorcraft-eps`, che il lock
