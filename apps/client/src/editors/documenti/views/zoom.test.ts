@@ -71,6 +71,52 @@ describe("lo zoom della carta", () => {
   });
 });
 
+describe("lo scorrimento quando la carta cambia scala", () => {
+  /** L'altezza del contenuto segue la scala, come nel riquadro vero. */
+  const tall = (): void => {
+    Object.defineProperty(fx.scroller, "scrollHeight", { configurable: true, get: () => 1698 * U * zoom() });
+  };
+  /** Il punto del documento a metà del riquadro, da 0 a 1. */
+  const middle = (height = 800): number => (fx.scroller.scrollTop + height / 2) / fx.scroller.scrollHeight;
+
+  it("all'apertura, con le pagine misurate, la carta parte dalla cima", () => {
+    dispose();
+    fx.close();
+    fx = viewsFixture();
+    tall();
+    fx.resize(3000, 800);
+    dispose = mountZoom(fx.context);
+    expect(zoom()).toBeCloseTo(1.25, 5);
+    expect(fx.scroller.scrollTop).toBe(0);
+  });
+
+  it("in cima, un riquadro che cambia misura resta in cima", () => {
+    tall();
+    for (const width of [3000, 500, 1000]) {
+      fx.resize(width, 800);
+      expect(fx.scroller.scrollTop, `largo ${width}`).toBe(0);
+    }
+  });
+
+  it("già scorsa, un riquadro che cambia misura tiene fermo il punto a metà", () => {
+    tall();
+    fx.scroller.scrollTop = 700;
+    const before = middle();
+    fx.resize(700, 800);
+    expect(middle()).toBeCloseTo(before, 5);
+  });
+
+  it("lo zoom chiesto tiene fermo il punto a metà anche dalla cima", () => {
+    tall();
+    const before = middle();
+    const wheel = new WheelEvent("wheel", { deltaY: -100, cancelable: true });
+    Object.defineProperty(wheel, "ctrlKey", { value: true });
+    fx.scroller.dispatchEvent(wheel);
+    expect(middle()).toBeCloseTo(before, 5);
+    expect(fx.scroller.scrollTop).toBeGreaterThan(0);
+  });
+});
+
 describe("la molla dello zoom", () => {
   afterEach(() => {
     setMotionDriver(null);

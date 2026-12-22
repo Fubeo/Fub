@@ -31,6 +31,11 @@ export interface DocPos {
 export interface DocSelection {
   readonly anchor: DocPos;
   readonly focus: DocPos;
+  /**
+   * Il nome delle celle scelte per intero, dato dal motore: si tiene con la
+   * selezione e si rimanda com'è. Senza, gli stessi estremi sono testo.
+   */
+  readonly cells?: string;
 }
 
 /** Il cursore nella pagina, in punti. */
@@ -320,7 +325,9 @@ export type DocEngineErrorCode =
   | "params"
   | "disabled"
   | "failed"
-  | "page";
+  | "page"
+  /** Le celle scelte non si ritrovano: il comando non è partito, la selezione è un cursore. */
+  | "cells";
 
 /**
  * Gli errori del worker: quelli del ponte, più il modulo che non si carica
@@ -345,6 +352,8 @@ export type DocWorkerRequest =
       readonly selection: DocSelection | null;
       readonly command: string;
       readonly params?: unknown;
+      /** Il riquadro che manda il comando. */
+      readonly pane?: string;
       /** Gli altri oggetti scelti nel riquadro insieme a quello della selezione. */
       readonly also?: readonly DocPos[];
       /** Il comando sta nel passo di annullamento di quello prima. */

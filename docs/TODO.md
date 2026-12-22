@@ -8,11 +8,6 @@
 
 - Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
 - Scrivere gli `.odt`: si aprono in sola lettura e se ne salva una copia `.docx`; serve un codec che riporti il pacchetto sul file senza perdere niente
-- Documenti in due riquadri: un comando dato nell'altro riquadro fa scordare al motore le celle scelte in questo, e Canc può svuotare anche celle non scelte (`s.column`, `cmd/column.rs` del motore)
-- Documenti: scegliendo celle una sotto l'altra si colorano le righe intere, mentre Canc, Unisci e il pennello agiscono solo sulle celle scelte (`rects` del ponte non guarda `cell_range`); insieme alla voce sopra
-- Documenti: inserire o eliminare una colonna non guarda le colonne che una riga salta (`gridBefore`, `gridAfter`), e la riga si sposta di lato
-- Documenti: nelle tabelle da destra a sinistra «Sposta a destra» e «Colonna a destra» vanno dall'altra parte
-- Documenti: in una finestra larga la pagina si apre già scorsa di 96 px, col margine in alto sotto la barra (`publish()` di `views/zoom.ts`)
 - [#920](https://github.com/Fubeo/Fub/issues/920) Documenti: ogni apertura di un `.docx` lascia circa mezzo MiB nella WebView
 - Foto di fine area dei documenti e dei fogli (ramo `foto/documenti`), dopo T33
 

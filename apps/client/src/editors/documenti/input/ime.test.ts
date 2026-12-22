@@ -16,7 +16,7 @@ vi.mock("../../core/tab-exit", () => ({
   },
 }));
 
-function setup() {
+function setup(clear: () => Promise<boolean> = async () => true, chosen: unknown = null) {
   const ime = document.createElement("textarea");
   const content = document.createElement("div");
   document.body.append(content, ime);
@@ -25,10 +25,10 @@ function setup() {
     layers: { ime, content },
     state: { get: () => state, subscribe: () => () => {} },
     keys: { depth: () => 0, dispatch: () => false },
-    pane: { selection: () => null },
+    pane: { selection: () => chosen },
   } as unknown as DxPartContext;
   const ran: InputAction[] = [];
-  const stop = mountIme(ctx, { run: (action) => (ran.push(action), true), page: () => 500 });
+  const stop = mountIme(ctx, { run: (action) => (ran.push(action), true), clear, page: () => 500 });
   const press = (key: string, shiftKey = false): boolean => {
     const event = new KeyboardEvent("keydown", { key, shiftKey, cancelable: true, bubbles: true });
     ime.dispatchEvent(event);
@@ -41,6 +41,20 @@ function setup() {
 afterEach(() => {
   vi.useRealTimers();
   document.body.replaceChildren();
+});
+
+describe("la composizione sopra ciò che è scelto", () => {
+  it("lo sostituisce: il testo tiene il suo posto nella fila, e parte solo se ciò che era scelto si è tolto", async () => {
+    const at = (off: number) => ({ story: "body", path: [0], off });
+    const { ime, ran, stop } = setup(async () => false, { anchor: at(0), focus: at(4) });
+    ime.dispatchEvent(new CompositionEvent("compositionstart"));
+    // happy-dom non porta `data` nell'evento.
+    ime.dispatchEvent(Object.defineProperty(new CompositionEvent("compositionend"), "data", { value: "è" }));
+    const [action] = ran;
+    expect(action).toMatchObject({ command: "text.insert", params: { text: "è" } });
+    expect(await (action as { onlyIf?: Promise<boolean> }).onlyIf).toBe(false);
+    stop();
+  });
 });
 
 describe("l'uscita col Tab dal documento (T24)", () => {

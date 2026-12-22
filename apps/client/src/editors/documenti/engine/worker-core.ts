@@ -124,6 +124,7 @@ const ENGINE_CODES: ReadonlySet<string> = new Set<DocEngineErrorCode>([
   "disabled",
   "failed",
   "page",
+  "cells",
 ]);
 
 /** Una chiamata che finisce con un errore del protocollo. */
@@ -165,7 +166,8 @@ function pos(value: unknown): DocPos {
 
 function selection(value: unknown): DocSelection {
   const s = record(value, "selection");
-  return { anchor: pos(s.anchor), focus: pos(s.focus) };
+  const ends = { anchor: pos(s.anchor), focus: pos(s.focus) };
+  return typeof s.cells === "string" ? { ...ends, cells: s.cells } : ends;
 }
 
 function caret(value: unknown): DocCaret | null {
@@ -552,7 +554,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return { result: { type: "addFont", faces: count(json("font").faces, "face count") }, transfer: [] };
       }
       case "cmd": {
-        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection, also: request.also, join: request.join, page: request.page, stay: request.stay });
+        const body = text({ id: request.command, params: request.params ?? null, sel: request.selection, pane: request.pane, also: request.also, join: request.join, page: request.page, stay: request.stay });
         ok(withInput(body, (p, n) => m.fub_cmd(request.docId, p, n)));
         return commandReply(request.docId);
       }

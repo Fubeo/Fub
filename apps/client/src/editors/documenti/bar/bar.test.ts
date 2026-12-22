@@ -408,7 +408,7 @@ describe("il vassoio del documento (T27)", () => {
     await loaded(t);
     notify.mockClear();
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const refuse = (code: "disabled" | "params" | "failed") => t.doc.cmd.mockRejectedValueOnce(new DocWorkerCallError({ code, message: "no" }));
+    const refuse = (code: "disabled" | "params" | "failed" | "cells") => t.doc.cmd.mockRejectedValueOnce(new DocWorkerCallError({ code, message: "no" }));
     const told = async (act: () => void): Promise<unknown[]> => {
       const asked = t.doc.state.mock.calls.length;
       act();
@@ -423,6 +423,9 @@ describe("il vassoio del documento (T27)", () => {
     expect(await told(move)).toEqual([barText("failed")]);
     refuse("disabled");
     expect(await told(() => actions.run("rich.table.merge"))).toEqual([barText("failed")]);
+    // Le celle perse le dice la superficie, una volta per tutti.
+    refuse("cells");
+    expect(await told(() => actions.run("rich.table.merge"))).toEqual([]);
     refuse("params");
     expect(await told(() => actions.run("rich.table.split"))).toEqual([barText("cells.full")]);
     refuse("failed");
