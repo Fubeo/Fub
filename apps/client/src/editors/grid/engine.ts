@@ -48,7 +48,8 @@ import {
 import { type Zone } from "./marks";
 import { GridMediaCache } from "./objects";
 import { hasBorders } from "./paint";
-import { decimalSeparator, DEFAULT_SHEET_VIEW, fileInput, objectKey, type WorkbookView } from "./workbook";
+import { decimalSeparator, DEFAULT_SHEET_VIEW, fileInput, objectKey, refusedText, shownText, type WorkbookView } from "./workbook";
+import { UNREAD_MS, type RefusedText } from "../../state/document-session-contract";
 import {
   tableRange,
   type AxisLayout,
@@ -266,6 +267,10 @@ export class GridEngine {
   _saidOpening: string | null = null;
   /// Le scritture non entrate finora, e la ragione dell'ultima.
   _refused: { readonly count: number; readonly reason: string } = { count: 0, reason: "" };
+  /// Chi vuole sapere di ogni scrittura rifiutata (`watchRefused`).
+  readonly _refusedWatchers = new Set<(refused: RefusedText) => void>();
+  /// Quelle dette soltanto dalla striscia, e quando (`UNREAD_MS`).
+  _unread: { readonly refused: RefusedText; readonly at: number }[] = [];
   _bytesConflicts = 0;
   /// L'ultima frase di un gesto rifiutato o di un guasto, sotto gli avvisi.
   _bytesMessage: string | null = null;
@@ -818,6 +823,24 @@ export class GridEngine {
     return this._refused;
   }
 
+  /// Avvisa di ogni scrittura rifiutata che il foglio non tiene più, col testo,
+  /// e subito di quelle di un attimo fa: chi mette via il foglio lo fa spesso
+  /// registrare prima, e la striscia sparisce con lui senza che nessuno l'abbia
+  /// letta.
+  watchRefused(listener: (refused: RefusedText) => void): () => void {
+    this._refusedWatchers.add(listener);
+    for (const { refused, at } of this._unread.splice(0)) if (performance.now() - at < UNREAD_MS) listener(refused);
+    return () => this._refusedWatchers.delete(listener);
+  }
+
+  /// Ciò che si è scritto e il foglio tiene ancora fuori dal documento: la cella
+  /// aperta, o le celle che una riapertura fallita ha lasciato indietro.
+  openText(): string | null {
+    const draft = this.editingDraft();
+    if (draft !== null) return shownText(draft);
+    return this._lost ? refusedText(this._carried, this._decimal) : null;
+  }
+
   /// Avvisa a ogni cambio del testo della cella aperta, con `true` finché
   /// ce n'è di non confermato, e subito se ce n'è già (un foglio che torna da
   /// parte con una formula rifiutata). Il disposer ferma gli avvisi.
@@ -1008,7 +1031,7 @@ export class GridEngine {
     const exporting = this._options.exportPdf;
     if (!exporting || !this._bytes || !exporting.available()) return null;
     const give = (): void => {
-      if (this._destroyed || this._afterFormula(give)) return;
+      if (this._destroyed || this._afterFormula(give) || this._triedFirst(give, { moves: true })) return;
       this._finishEditing(true, "input", false);
       exporting.run();
     };
@@ -1132,16 +1155,20 @@ export class GridEngine {
   run(id: string, params = "{}"): Promise<GridRun> {
     const state = this._commands.find((command) => command.id === id);
     if (!this._bytes || !this._allowed(id) || !state) return Promise.resolve({ ok: false, error: null });
+    const later = (resolve: (run: GridRun) => void) => [() => void this.run(id, params).then(resolve), {
+      drop: () => resolve({ ok: false, error: null }),
+      moves: GOES_TO.has(id) || !this._changes(id),
+    }] as const;
     if (GOES_TO.has(id) && !this._waitsFormula()) this._dropLeap();
     else if (this._leaping && !this._leaping.inside) {
       return new Promise((resolve) => {
-        this._afterLeap(() => void this.run(id, params).then(resolve), {
-          drop: () => resolve({ ok: false, error: null }),
-          moves: GOES_TO.has(id) || !this._changes(id),
-        });
+        this._afterLeap(...later(resolve));
       });
     }
     if (!state.enabled) return Promise.resolve({ ok: false, error: state.reason ?? null });
+    let answer = (_run: GridRun): void => {};
+    const waiting = new Promise<GridRun>((resolve) => { answer = resolve; });
+    if (this._triedFirst(...later(answer))) return waiting;
     this._finishEditing(true, "input", false);
     return new Promise((resolve) => this._give(id, params, false, resolve));
   }
@@ -1151,7 +1178,8 @@ export class GridEngine {
   openDialog(id: string, params = "{}"): boolean {
     const allowed = this._readOnly ? this.servesCommands() && this._readOnlyDialogs.has(id) : this.commandable();
     if (!allowed || !this._options.onDialog) return false;
-    if (this._afterLeap(() => this.openDialog(id, params), { moves: true })) return true;
+    const open = (): void => { this.openDialog(id, params); };
+    if (this._afterLeap(open, { moves: true }) || this._triedFirst(open, { moves: true })) return true;
     this._finishEditing(true, "input", false);
     this._options.onDialog({ id, params });
     return true;

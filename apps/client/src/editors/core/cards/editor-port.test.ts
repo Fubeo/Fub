@@ -70,6 +70,9 @@ class FakeEditor {
   /// ne ha una.
   cell: SurfaceActiveCell | null | undefined = undefined;
   readonly cellListeners = new Set<() => void>();
+  /// La cella aperta che l'host sta provando, come in un foglio.
+  trying: { readonly text: string; readonly done: Promise<void>; answer(accept: boolean): void } | null = null;
+  #pending: ((pending: boolean) => void) | null = null;
   constructor(
     readonly context: SurfaceMountContext,
     readonly onChange: (paneId: string, change: EditorChange) => void,
@@ -82,6 +85,23 @@ class FakeEditor {
     this.undo.push(before);
     this.text = next;
     this.onChange(this.context.paneId, { text: next, operation: operationFromText(before, next), origin: "input" });
+  }
+  /// Conferma una cella che entra solo quando l'host risponde. Un rifiuto la
+  /// lascia aperta col suo testo.
+  confirm(text: string): (accept: boolean) => void {
+    let settle!: { resolve(): void; reject(error: Error): void };
+    const done = new Promise<void>((resolve, reject) => { settle = { resolve, reject }; });
+    done.catch(() => {});
+    const answer = (accept: boolean): void => {
+      if (!accept) return settle.reject(new Error("grid.leap.formula"));
+      this.trying = null;
+      this.type(text);
+      this.#pending?.(false);
+      settle.resolve();
+    };
+    this.trying = { text, done, answer };
+    this.#pending?.(true);
+    return answer;
   }
   surface(): EditorSurface {
     return {
@@ -102,6 +122,12 @@ class FakeEditor {
           this.syncs.push(this.text);
         },
         getDoc: () => this.text,
+        openText: () => this.trying?.text ?? null,
+        commitPending: () => this.trying?.done,
+        watchPending: (listener) => {
+          this.#pending = listener;
+          return () => { this.#pending = null; };
+        },
       },
       focus: () => {
         this.focused++;
@@ -513,6 +539,71 @@ describe("la porta per scrivere dentro le schede", () => {
     expect(asked).toEqual(["Nota.md"]);
     // La sessione resta aperta col testo finché la scelta non arriva.
     expect(sessions.inspect("Nota.md")).toMatchObject({ text: "da non perdere", dirty: true });
+  });
+
+  it("chiusa la scheda mentre l'host prova la cella: la scheda è libera, il testo arriva al file", async () => {
+    const refused: unknown[] = [];
+    extraDeps = { refused: (...said) => void refused.push(said) };
+    setup();
+    const card = document.createElement("div");
+    const editor = await hub.open("Nota.md", card, options());
+    const answer = editors[0]!.confirm("=1+2");
+    editor!.destroy();
+    await settled();
+    expect(card.childNodes).toHaveLength(0);
+    expect(editors[0]!.destroyed).toBe(false);
+    expect(hub.holds("Nota.md")).toBe(true);
+    expect(sessions.holdsText()).toBe(true);
+    answer(true);
+    await settled();
+    expect(editors[0]!.destroyed).toBe(true);
+    expect(host.files()["Nota.md"]).toBe("=1+2");
+    expect(sessions.get("Nota.md")).toBeUndefined();
+    expect(refused).toEqual([]);
+    expect(unclosedKeys()).toEqual([]);
+  });
+
+  it("chiusa la scheda con una formula rifiutata: l'avviso la ridice, e non resta niente appeso", async () => {
+    const refused: unknown[] = [];
+    extraDeps = { refused: (...said) => void refused.push(said) };
+    setup();
+    const editor = await hub.open("Nota.md", document.createElement("div"), options());
+    const answer = editors[0]!.confirm("=1+");
+    editor!.destroy();
+    answer(false);
+    await settled();
+    expect(refused).toEqual([["Nota.md", "=1+", expect.any(String)]]);
+    expect(editors[0]!.destroyed).toBe(true);
+    expect(sessions.holdsText()).toBe(false);
+    expect(sessions.get("Nota.md")).toBeUndefined();
+    expect(host.files()["Nota.md"]).toBe("ciao");
+  });
+
+  it("la scheda riaperta mentre l'altra finisce: nessuna delle due perde testo", async () => {
+    setup();
+    const first = await hub.open("Nota.md", document.createElement("div"), options());
+    const answer = editors[0]!.confirm("dalla prima");
+    first!.destroy();
+    const second = await hub.open("Nota.md", document.createElement("div"), options());
+    answer(true);
+    await settled();
+    expect(editors[0]!.destroyed).toBe(true);
+    expect(editors[1]!.text).toBe("dalla prima");
+    editors[1]!.type("dalla prima e poi");
+    second!.destroy();
+    await settled();
+    expect(host.files()["Nota.md"]).toBe("dalla prima e poi");
+  });
+
+  it("la shell che se ne va non aspetta una scheda che finisce", async () => {
+    setup();
+    const editor = await hub.open("Nota.md", document.createElement("div"), options());
+    editors[0]!.confirm("=1+2");
+    editor!.destroy();
+    hub.destroyAll();
+    await settled();
+    expect(editors[0]!.destroyed).toBe(true);
+    expect(hub.holds("Nota.md")).toBe(false);
   });
 
   it("se intanto un riquadro o un'altra scheda la riprende, non si chiede niente (T102)", async () => {

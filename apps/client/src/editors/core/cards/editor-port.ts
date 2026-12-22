@@ -20,7 +20,8 @@
 // La pagina di riferimento è `docs/reference/canvas-cards.md`, sezione
 // «Scrivere dentro una scheda».
 
-import { commitLeaving } from "../../../state/document-session-held";
+import { commitBuffer, commitLeaving, Leaving } from "../../../state/document-session-held";
+import type { RefusedText } from "../../../state/document-session-contract";
 import type {
   CardEditor,
   CardEditorContext,
@@ -39,6 +40,7 @@ import { packageFormatOf } from "../../documenti/package-format";
 import { cardStopped, cardWriting } from "../../../state/card-writes";
 import type {
   CloseResult,
+  DetachSurface,
   DocumentSessionCollection,
   DocumentSurfaceUpdate,
 } from "../../../state/document-session";
@@ -100,6 +102,9 @@ export interface CardEditorDeps {
   /// tenerla, riaprendo la nota, o scartarla. Assente: la sessione resta
   /// aperta con la sua bozza.
   readonly unsaved?: (path: string) => Promise<void>;
+  /// La scheda si è chiusa con `text` scritto e rifiutato (`text` è `null` se
+  /// non si sa quale): il suo campo non c'è più, e l'avviso lo ridice.
+  readonly refused?: (path: string, text: string | null, reason: string) => void;
 }
 
 /// Gli avvisi disegnati dentro una scheda (`CardEditorDeps.notices`).
@@ -142,6 +147,10 @@ const CARD_SURFACE_PREFIX = "card-editor:";
 interface OpenCardEditor {
   readonly surfaceId: string;
   readonly surface: EditorSurface;
+  /// Il corpo della scheda in cui è montato.
+  readonly host: HTMLElement;
+  /// Smette di ascoltare gli eventi della sessione.
+  unsubscribe: () => void;
   /// Il documento adesso, com'è chiamato da chi lo tiene: la sessione di testo,
   /// o la superficie di un pacchetto. Segue le rinomine.
   readonly id: () => string;
@@ -162,7 +171,15 @@ interface OpenCardEditor {
   stopped: boolean;
   /// La sessione si è chiusa sotto l'editor (il file tolto).
   closed: boolean;
+  /// La scheda l'ha lasciato: per lei non c'è più.
   destroyed: boolean;
+  /// Anche la superficie è smontata. Fra `destroyed` e questo finisce di
+  /// scrivere, fuori dalla scheda.
+  gone: boolean;
+  /// Da quando la scheda si chiude: che cosa le resta da scrivere.
+  leaving: Leaving | null;
+  /// La stacca dalla sessione, che dice se le resta da scrivere.
+  readonly detach: DetachSurface;
   last: CardEditorState;
 }
 
@@ -230,7 +247,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
   /// senza (un riquadro chiuso sul nome nuovo non chiude la sessione).
   function follow(editor: OpenCardEditor): void {
     const path = docOf(editor);
-    if (editor.destroyed || editor.retained.path === path) return;
+    if (editor.gone || editor.retained.path === path) return;
     const previous = editor.retained;
     editor.retained = { path, release: sessions.retain(path) };
     previous.release();
@@ -267,8 +284,8 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
   }
 
   function announce(editor: OpenCardEditor): void {
-    if (editor.destroyed) return;
     follow(editor);
+    if (editor.destroyed) return;
     // Gli avvisi dipendono dalla sessione e dalla sola lettura, non solo dallo
     // stato: si ridisegnano a ogni evento (lo stesso disegno non tocca il DOM).
     redrawNotices(editor);
@@ -312,7 +329,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
   /// Il dato autorevole della sessione: entra con `syncDoc`, fuori dall'annulla
   /// della superficie (un cambio venuto da un riquadro non si annulla qui).
   function sync(editor: OpenCardEditor, update: DocumentSurfaceUpdate): void {
-    if (editor.destroyed) return;
+    if (editor.gone) return;
     try {
       editor.surface.buffer?.syncDoc(
         update.kind === "operation" ? { text: update.text, operation: update.operation } : update.text,
@@ -359,21 +376,63 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
     return false;
   }
 
+  /// La scheda lascia l'editor. Il testo che la superficie tiene ancora va alla
+  /// sessione prima di staccarsi, come per un riquadro; se le resta da scrivere
+  /// (la cella che l'host sta provando) la scheda si libera subito, e la
+  /// superficie finisce fuori da lei, tenendo la sessione. Senza `ask` (la
+  /// shell che se ne va) non si aspetta.
   function destroy(editor: OpenCardEditor, ask = true): void {
-    if (editor.destroyed) return;
-    // Il testo che la superficie tiene ancora va alla sessione prima di
-    // staccarsi, come per un riquadro.
-    if (!editor.stopped) {
-      void commitLeaving(editor.surface.buffer);
+    if (editor.destroyed) {
+      if (!ask) finish(editor, ask);
+      return;
     }
+    const say = ({ reason, text }: RefusedText): void => deps.refused?.(docOf(editor), text, reason);
+    const leaving = ask && !editor.stopped
+      ? new Leaving(editor.surface.buffer, () => editor.detach(true), say, () => leftBehind(editor))
+      : null;
+    if (!leaving && !editor.stopped) void commitLeaving(editor.surface.buffer);
+    editor.leaving = leaving;
     editor.destroyed = true;
-    open.delete(editor.surfaceId);
     cardStopped(editor);
     editor.listeners.clear();
     const teardowns = editor.teardowns.splice(0);
     for (let i = teardowns.length - 1; i >= 0; i--) {
       try {
         teardowns[i]!();
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    const { host } = editor;
+    if (leaving?.held) document.createElement("div").append(...host.childNodes);
+    else finish(editor, ask);
+    host.replaceChildren();
+    delete host.dataset.cardEditor;
+    host.removeAttribute("data-card-notice");
+  }
+
+  /// La superficie, già fuori dalla scheda, ha finito o ha un testo rifiutato che
+  /// tiene ancora (una formula che non si legge). Non ha più una cella dove
+  /// correggerlo: si dice, e si lascia.
+  function leftBehind(editor: OpenCardEditor): void {
+    if (editor.gone) return;
+    const { leaving } = editor;
+    const refused = leaving?.refused;
+    if (leaving?.held && !refused) return;
+    if (refused) leaving.say(refused);
+    leaving?.end();
+    finish(editor, true);
+  }
+
+  /// Smonta la superficie e lascia la sessione, che decide se chiudersi.
+  function finish(editor: OpenCardEditor, ask: boolean): void {
+    if (editor.gone) return;
+    editor.gone = true;
+    if (!ask) editor.leaving?.end();
+    open.delete(editor.surfaceId);
+    for (const step of [editor.unsubscribe, () => void editor.detach(), () => editor.surface.destroy(), () => editor.retained.release()]) {
+      try {
+        step();
       } catch (error) {
         console.error(error);
       }
@@ -457,7 +516,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
     // il montaggio la tiene l'editor (`retained`), che la sposta col nome.
     const releaseIntent = sessions.retain(path);
     let mounted: EditorSurface | null = null;
-    let detach: (() => void) | null = null;
+    let detach: DetachSurface | null = null;
     const giveUp = (): null => {
       detach?.();
       if (mounted) {
@@ -572,6 +631,11 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
         stopped: false,
         closed: false,
         destroyed: false,
+        gone: false,
+        leaving: null,
+        host,
+        unsubscribe: () => {},
+        detach: (wait) => detach?.(wait),
         last: "salvato",
       };
       if (holding) {
@@ -587,32 +651,16 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
           sync: (update) => sync(editor, update),
           closed: () => close(editor),
           pendingText: buffer.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
-          commitPending: buffer.commitPending ? () => buffer.commitPending?.() : undefined,
+          commitPending: buffer.commitPending ? () => commitBuffer(buffer) : undefined,
           watchPending: buffer.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
           inFlight: buffer.inFlight,
         });
       }
-      const attached = detach;
       // Lo stato si rilegge a ogni evento della sessione del documento.
       const unsubscribe = sessions.subscribe((event) => {
         if (event.id === docOf(editor)) announce(editor);
       });
-      // Dall'ultimo al primo: si smette di ascoltare, si stacca dalla
-      // sessione, si smonta, si rilascia la prenotazione.
-      editor.teardowns.push(
-        () => editor.retained.release(),
-        () => {
-          try {
-            surface.destroy();
-          } finally {
-            host.replaceChildren();
-            delete host.dataset.cardEditor;
-            host.removeAttribute("data-card-notice");
-          }
-        },
-        () => attached?.(),
-        unsubscribe,
-      );
+      editor.unsubscribe = unsubscribe;
       open.set(surfaceId, editor);
       cardWriting(editor);
       if (noticeBox && deps.notices) {

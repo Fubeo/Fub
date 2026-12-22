@@ -3,7 +3,7 @@ import type { Look } from "../../theme/content-look";
 import type { SourceKind } from "../../host/enums.generated";
 import type { PaneMode, SelectionSet, Span, SyntaxForm } from "../../host/contract";
 import type { DocumentUpdate, EditorChange } from "./text-operation";
-import type { CommitOutcome, WritesInFlight } from "../../state/document-session-contract";
+import type { CommitOutcome, RefusedText, WritesInFlight } from "../../state/document-session-contract";
 import type { SurfaceEditorActions } from "./editor-actions";
 import type { SurfaceMenu, SurfaceMenuEntry, SurfaceMiniBar } from "./editor-menu";
 
@@ -206,6 +206,20 @@ export interface SurfaceBuffer {
    * back. It reaches the recovery drafts, never the file.
    */
   pendingText?(): string | null;
+  /**
+   * What the person has typed and the surface still keeps, as typed (the open
+   * cell of a sheet); `null` when there is none. A host that must take the
+   * surface away says it in its notice.
+   */
+  openText?(): string | null;
+  /**
+   * Calls `listener` each time something the person wrote is refused and the
+   * surface no longer keeps it. While the surface is in front it says so
+   * itself; whoever put it out of sight says the text (`Leaving`), also one
+   * refused just before, which nobody had the time to read. The returned
+   * disposer stops the calls.
+   */
+  watchRefused?(listener: (refused: RefusedText) => void): () => void;
   /**
    * Records the held-back text now, as the end of its pause would. A surface
    * whose record reaches the document through an asynchronous step (a grid

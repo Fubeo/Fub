@@ -7,7 +7,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DrawingOutcome, DrawingPointer } from "../../../host/contract";
 import { createFakeHost, type DrawingFake } from "../../../host/fake";
-import { DocumentSessionCollection } from "../../../state/document-session";
+import { DocumentSessionCollection, type DetachSurface } from "../../../state/document-session";
+import type { RefusedText } from "../../../state/document-session-contract";
+import { commitBuffer, Leaving } from "../../../state/document-session-held";
 import { fakeApi } from "../../../state/document-session-test-support";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import rettangolo from "../../../__fixtures__/disegno-gesti/rettangolo.json";
@@ -59,7 +61,7 @@ function finto(scrive: boolean, rifiuta: DrawingOutcome["refused"] = null): Draw
   } as DrawingFake;
 }
 
-async function apri(strumento: string, drawing: DrawingFake): Promise<{ editor: DrawEditor; tenuto: boolean[] }> {
+async function apri(strumento: string, drawing: DrawingFake): Promise<{ editor: DrawEditor; tenuto: boolean[]; stacca: DetachSurface }> {
   const fake = createFakeHost({ drawing });
   const api = fakeApi();
   api.readDocument = async () => ({ text: EMPTY, revision: "rev-1", format_id: "svg", source_kind: "text", text_kind: "source" });
@@ -75,17 +77,24 @@ async function apri(strumento: string, drawing: DrawingFake): Promise<{ editor: 
       sessions.acceptSurfaceChange(DOC, "editor", { text: change.text, operation: change.operation });
     },
   });
-  sessions.attachSurface(DOC, {
+  const stacca = sessions.attachSurface(DOC, {
     id: "editor",
     sync: () => {},
-    commitPending: () => editor.commitPending(),
+    commitPending: () => commitBuffer(editor),
     watchPending: (listener) => editor.watchPending(listener),
   });
   const tenuto: boolean[] = [];
   editor.watchPending((on) => tenuto.push(on));
   editor.setEngineTool(strumento);
   await settle();
-  return { editor, tenuto };
+  return { editor, tenuto, stacca };
+}
+
+/// Come il riquadro che mette via il disegno (`Leaving`).
+function portaVia(editor: DrawEditor, stacca: DetachSurface) {
+  const detti: RefusedText[] = [];
+  const finito = vi.fn();
+  return { via: new Leaving(editor, () => stacca(true), (rifiuto) => detti.push(rifiuto), finito), detti, finito };
 }
 
 async function clic(editor: DrawEditor, x: number, y: number): Promise<void> {
@@ -185,6 +194,45 @@ describe("ciò che il disegno tiene aperto", () => {
     expect(await registrato).toEqual([]);
     expect(sessions.text(DOC)).not.toBe(EMPTY);
     // Il testo nuovo è ancora vuoto: non tiene niente.
+    expect(sessions.holdsText()).toBe(false);
+  });
+
+  it.each([["type", true], ["pen", false]] as const)("«%s» staccato mentre è aperto: la sessione lo aspetta e lo riceve", async (strumento, testo) => {
+    const { editor, stacca } = await apri(strumento, finto(testo));
+    await clic(editor, 40, 60);
+    if (testo) await scrivi("Ciao");
+    else await clic(editor, 140, 160);
+    const { via, detti, finito } = portaVia(editor, stacca);
+    expect(via.held).toBe(true);
+    expect(sessions.holdsText()).toBe(true);
+    await settle();
+    expect(finito).toHaveBeenCalled();
+    expect(via.held).toBe(false);
+    expect(detti).toEqual([]);
+    expect(sessions.holdsText()).toBe(false);
+    expect(sessions.text(DOC)).not.toBe(EMPTY);
+  });
+
+  it("un testo rifiutato mentre si salva, un attimo prima di portarlo via: la ragione arriva lo stesso, una volta", async () => {
+    const { editor, stacca } = await apri("type", finto(true, "too_large"));
+    await clic(editor, 40, 60);
+    await scrivi("Ciao");
+    const salvato = sessions.flush(DOC);
+    await settle();
+    await salvato;
+    const { detti } = portaVia(editor, stacca);
+    await settle();
+    expect(detti).toEqual([{ reason: expect.stringContaining("non è rimasta aperta"), text: null }]);
+  });
+
+  it("staccato con un testo che il motore rifiuta: chi lo porta via ha la ragione, una volta", async () => {
+    const { editor, stacca } = await apri("type", finto(true, "too_large"));
+    await clic(editor, 40, 60);
+    await scrivi("Ciao");
+    const { via, detti } = portaVia(editor, stacca);
+    await settle();
+    expect(via.held).toBe(false);
+    expect(detti).toEqual([{ reason: expect.stringContaining("non è rimasta aperta"), text: null }]);
     expect(sessions.holdsText()).toBe(false);
   });
 });

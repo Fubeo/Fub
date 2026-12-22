@@ -5,7 +5,7 @@
 // o lasciata si esce.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const world = vi.hoisted(() => ({ close: null as null | (() => Promise<boolean>), freeze: [] as boolean[] }));
+const world = vi.hoisted(() => ({ close: null as null | (() => Promise<boolean>), freeze: [] as boolean[], shown: [] as string[] }));
 
 vi.mock("../host/ipc", () => ({
   api: {},
@@ -14,7 +14,10 @@ vi.mock("../host/ipc", () => ({
     return Promise.resolve(() => {});
   },
 }));
-vi.mock("./document-controller", () => ({ freezeDocumentSurfaces: (frozen: boolean) => void world.freeze.push(frozen) }));
+vi.mock("./document-controller", () => ({
+  freezeDocumentSurfaces: (frozen: boolean) => void world.freeze.push(frozen),
+  showHeldDocuments: (docs: readonly string[]) => Promise.resolve(void world.shown.push(...docs)),
+}));
 vi.mock("./document-windows", () => ({ drainDocumentWindows: () => Promise.resolve(true) }));
 vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: () => Promise.resolve() }));
 vi.mock("../ui/read-progress", () => ({ flushReadProgress: () => Promise.resolve() }));
@@ -31,6 +34,7 @@ let input: HTMLTextAreaElement;
 beforeEach(() => {
   notices.length = 0;
   world.freeze.length = 0;
+  world.shown.length = 0;
   life = openLifetime();
   unmount = mountCloseGuard({ notify: (message) => void notices.push(message) });
   const view = discussionView(
@@ -66,6 +70,8 @@ it("la chiusura si ferma ogni volta e dice come uscirne; il testo e il fuoco res
     expect(input.value).toBe("Sono d'accordo");
     expect(document.activeElement).toBe(input);
   }
+  // Si cerca da portare davanti solo un documento con quel nome: non ce n'è, e il fuoco non si sposta.
+  expect(world.shown).toEqual(["Risposta", "Risposta"]);
   // Nessuna superficie è stata fermata.
   expect(world.freeze).not.toContain(true);
 });
