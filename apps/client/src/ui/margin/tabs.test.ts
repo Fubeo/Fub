@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../lifetime";
 import { icon } from "../icons";
 import { marginIconName } from "./icons";
-import { currentTab, defaultLayout, TAB_ICONS, type MarginLayout } from "./model";
+import { notify } from "../notify";
+import { currentTab, defaultLayout, movedBox, picked, renamedTab, TAB_ICONS, withoutBox, withTab, type MarginLayout } from "./model";
 import { mountMarginTabs } from "./tabs";
+
+vi.mock("../notify", async (original) => ({ ...(await original<typeof import("../notify")>()), notify: vi.fn() }));
 
 describe("ui/margin/tabs (T10)", () => {
   let container: HTMLElement;
@@ -38,7 +41,7 @@ describe("ui/margin/tabs (T10)", () => {
       container,
       lifetime: life,
       getLayout: () => layout,
-      setLayout: () => {},
+      change: () => {},
       getFileGroup: () => "nota",
     });
     try {
@@ -66,7 +69,7 @@ describe("ui/margin/tabs (T10)", () => {
       container,
       lifetime: life,
       getLayout: () => layout,
-      setLayout: () => {},
+      change: () => {},
       getFileGroup: () => "nota",
     });
     try {
@@ -86,8 +89,8 @@ describe("ui/margin/tabs (T10)", () => {
       container,
       lifetime: life,
       getLayout: () => layout,
-      setLayout: (next) => {
-        layout = next;
+      change: (edit) => {
+        layout = edit(layout);
         tabs.sync("nota", currentTab(layout, "nota"), true);
       },
       getFileGroup: () => "nota",
@@ -133,7 +136,7 @@ describe("ui/margin/tabs (T10)", () => {
     expect(before.length).toBeLessThan(TAB_ICONS.length);
     const life = openLifetime();
     const layout = defaultLayout();
-    mountMarginTabs({ container, lifetime: life, getLayout: () => layout, setLayout: () => undefined, getFileGroup: () => "nota" });
+    mountMarginTabs({ container, lifetime: life, getLayout: () => layout, change: () => undefined, getFileGroup: () => "nota" });
     expect(drawn()).toEqual([...TAB_ICONS]);
     life.close();
     expect(drawn()).toEqual(before);
@@ -142,7 +145,7 @@ describe("ui/margin/tabs (T10)", () => {
   it("la figura di una scheda non contende il nome a un'icona che un editor registra dopo (l'evidenziatore dell'astuccio)", () => {
     const life = openLifetime();
     const layout = defaultLayout();
-    mountMarginTabs({ container, lifetime: life, getLayout: () => layout, setLayout: () => undefined, getFileGroup: () => "nota" });
+    mountMarginTabs({ container, lifetime: life, getLayout: () => layout, change: () => undefined, getFileGroup: () => "nota" });
     expect(marginIconName("highlighter")).toBe("margine-highlighter");
     expect(icon("highlighter")).toBe("");
     life.close();
@@ -155,8 +158,8 @@ describe("ui/margin/tabs (T10)", () => {
       container,
       lifetime: life,
       getLayout: () => layout,
-      setLayout: (next) => {
-        layout = next;
+      change: (edit) => {
+        layout = edit(layout);
         tabs.sync("nota", currentTab(layout, "nota"), true);
       },
       getFileGroup: () => "nota",
@@ -204,8 +207,8 @@ describe("ui/margin/tabs (T10)", () => {
       container,
       lifetime: life,
       getLayout: () => layout,
-      setLayout: (next) => {
-        layout = next;
+      change: (edit) => {
+        layout = edit(layout);
         tabs.sync("nota", currentTab(layout, "nota"), true);
       },
       getFileGroup: () => "nota",
@@ -232,8 +235,8 @@ describe("ui/margin/tabs (T10)", () => {
       container,
       lifetime: life,
       getLayout: () => layout,
-      setLayout: (next) => {
-        layout = next;
+      change: (edit) => {
+        layout = edit(layout);
         tabs.sync("nota", currentTab(layout, "nota"), true);
       },
       getFileGroup: () => "nota",
@@ -285,5 +288,144 @@ describe("ui/margin/tabs (T10)", () => {
     expect(layout.last.nota).toBe("n2");
 
     life.close();
+  });
+
+  /** Le schede di una nota, montate su una disposizione vera. */
+  function mountNote(start: MarginLayout = defaultLayout()) {
+    const life = openLifetime();
+    let layout = start;
+    const tabs = mountMarginTabs({
+      container,
+      lifetime: life,
+      getLayout: () => layout,
+      change: (edit) => {
+        layout = edit(layout);
+        tabs.sync("nota", currentTab(layout, "nota"), true);
+      },
+      getFileGroup: () => "nota",
+    });
+    tabs.sync("nota", currentTab(layout, "nota"), false);
+    const btn = (id: string) => container.querySelector<HTMLButtonElement>(`.mtab[data-mtab="${id}"]`)!;
+    return {
+      life,
+      btn,
+      key: (id: string, init: KeyboardEventInit) =>
+        btn(id).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })),
+      layout: () => layout,
+      change: (fn: (from: MarginLayout) => MarginLayout) => {
+        layout = fn(layout);
+      },
+      ids: (group: string) => layout.tabs.filter((x) => x.group === group).map((x) => x.id),
+    };
+  }
+  const undo = () => (vi.mocked(notify).mock.lastCall![2] as { run: () => void }).run();
+
+  it("«Annulla» dopo aver eliminato una scheda rimette quella al suo posto, e tiene ciò che è cambiato dopo", () => {
+    const m = mountNote();
+    m.key("n2", { key: "Delete" });
+    expect(m.ids("nota")).toEqual(["n1", "n3"]);
+    m.change((from) => movedBox(renamedTab(from, "n1", "Mia"), "n1", "history", 0));
+    m.change((from) => picked(from, "n3"));
+    undo();
+    expect(m.ids("nota")).toEqual(["n1", "n2", "n3"]);
+    const n1 = m.layout().tabs.find((x) => x.id === "n1")!;
+    expect(n1.name).toBe("Mia");
+    expect(n1.boxes.map((b) => b.view)).toEqual(["history", "outline"]);
+    expect(m.layout().last.nota).toBe("n3");
+    undo();
+    expect(m.ids("nota")).toEqual(["n1", "n2", "n3"]);
+    m.life.close();
+  });
+
+  it("«Annulla» dopo le schede di serie rimette quelle di prima, e tiene ciò che è cambiato dopo", () => {
+    const mine = withTab(renamedTab(defaultLayout(), "n1", "Mia"), "nota", "Bozze", "note");
+    const m = mountNote(mine.layout);
+    m.btn("n1").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((x) => x.textContent?.includes("Rimetti le schede di serie"))!
+      .click();
+    expect(m.ids("nota")).toEqual(["n1", "n2", "n3"]);
+    m.change((from) => withoutBox(from, "n2", "properties"));
+    const fresh = withTab(m.layout(), "nota", "Dopo", "flag");
+    expect(fresh.id).not.toBe(mine.id);
+    m.change(() => fresh.layout);
+    undo();
+    expect(m.ids("nota")).toEqual(["n1", "n2", "n3", mine.id, fresh.id]);
+    expect(m.layout().tabs.find((x) => x.id === "n1")?.name).toBe("Mia");
+    expect(m.layout().tabs.find((x) => x.id === "n2")?.boxes.map((b) => b.view)).toEqual(["backlinks"]);
+    m.life.close();
+  });
+
+  /// Le misure che happy-dom non fa: la scheda scelta è larga 90, le altre 28,
+  /// il «⋯N» 20, con 2 di stacco dopo ognuna.
+  function narrow(width: number): () => void {
+    const wide = (el: Element): number =>
+      el.classList.contains("mmore") ? 20 : el.getAttribute("aria-selected") === "true" && el.closest('[data-g="ctx"]') ? 90 : 28;
+    const row = (): number =>
+      [...container.querySelectorAll<HTMLElement>(".mtab:not(.over)")]
+        .filter((el) => !el.hidden)
+        .reduce((sum, el) => sum + wide(el) + 2, 0);
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+    const size = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("mtab") ? wide(this) : 0;
+    });
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, this === container ? width : this.dataset.g === "vault" ? row() : 0, 24);
+    });
+    Object.defineProperty(container, "clientWidth", { configurable: true, value: width });
+    Object.defineProperty(container, "scrollWidth", { configurable: true, get: row });
+    restore = () => [raf, size, rect].forEach((spy) => spy.mockRestore());
+    return () => {
+      for (const frame of frames.splice(0)) frame(0);
+    };
+  }
+  let restore = () => {};
+  afterEach(() => {
+    restore();
+    restore = () => {};
+  });
+  const over = () => [...container.querySelectorAll<HTMLElement>(".mtab.over")].map((el) => el.dataset.mtab);
+
+  it("quando non ci stanno cede il gruppo che ne mostra di più, a parità il Vault, e il «⋯N» dice quante sono", async () => {
+    const { closeContextMenu } = await import("../menu");
+    const flush = narrow(178);
+    const m = mountNote();
+    flush();
+    expect(over()).toEqual(["n3", "v2"]);
+    const more = container.querySelector<HTMLElement>('.mmore[data-more="ctx"]')!;
+    expect(more.getAttribute("aria-label")).toBe("Un'altra scheda per le note");
+    expect(more.querySelector("b")?.textContent).toBe("1");
+    more.click();
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    closeContextMenu();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    m.life.close();
+  });
+
+  it("la scheda ricordata di un gruppo resta in fila anche quando si guarda l'altro", () => {
+    const flush = narrow(130);
+    const start = defaultLayout();
+    const m = mountNote({ ...start, side: "vault", last: { ...start.last, nota: "n3" } });
+    flush();
+    expect(over().length).toBeGreaterThan(0);
+    expect(over()).not.toContain("n3");
+    m.life.close();
+  });
+
+  it("con le frecce si arriva anche a una scheda finita nel «⋯N»", () => {
+    const flush = narrow(178);
+    const m = mountNote();
+    flush();
+    m.key("n1", { key: "ArrowRight" });
+    flush();
+    expect(m.layout().last.nota).toBe("n2");
+    expect(over()).toContain("n3");
+    m.key("n2", { key: "ArrowRight" });
+    flush();
+    expect(m.layout().last.nota).toBe("n3");
+    expect(over()).not.toContain("n3");
+    expect(document.activeElement).toBe(m.btn("n3"));
+    m.life.close();
   });
 });

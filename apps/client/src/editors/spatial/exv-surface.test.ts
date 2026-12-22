@@ -107,10 +107,16 @@ describe("exv-surface", () => {
     const msg = root.querySelector<HTMLElement>(".svv-msg")!;
     expect(msg.hidden).toBe(false);
     expect(msg.textContent).toContain("compress");
+    // Dalla Sorgente il file si legge com'è.
+    expect(surface.status!.unreadable!()).toBe(true);
+    surface.setMode!("source");
+    expect(surface.status!.unreadable!()).toBe(false);
+    surface.setMode!("read");
     msg.querySelector<HTMLButtonElement>("button")!.click();
     expect(requestMode).toHaveBeenCalledWith("source");
     surface.buffer!.syncDoc(file());
     expect(root.hasAttribute("data-dead")).toBe(false);
+    expect(surface.status!.unreadable!()).toBe(false);
     expect(msg.hidden).toBe(true);
   });
 
@@ -142,6 +148,23 @@ describe("exv-surface", () => {
     expect(changes[0]!.text).toBe(after);
     expect(changes[0]!.origin).toBe("input");
     expect(surface.buffer!.getDoc()).toBe(after);
+  });
+
+  it("la Sorgente in attesa si dice, e la sola lettura la scrive prima di fermarsi", () => {
+    const onChange = vi.fn();
+    const { surface, root } = mount({ onChange });
+    surface.buffer!.setDoc(file());
+    surface.setMode!("source");
+    const held: boolean[] = [];
+    surface.buffer!.watchPending!((on) => held.push(on));
+    const pre = root.querySelector<HTMLElement>("pre")!;
+    pre.textContent = `${file()}coda`;
+    pre.dispatchEvent(new Event("input"));
+    expect(held).toEqual([true]);
+    surface.setReadOnly!(true);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect((onChange.mock.calls[0]![0] as EditorChange).text).toBe(`${file()}coda`);
+    expect(held).toEqual([true, false]);
   });
 
   it("in sola lettura la Sorgente non si scrive", () => {

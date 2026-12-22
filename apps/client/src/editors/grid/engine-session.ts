@@ -150,11 +150,13 @@ export const sessionMethods = {
     this._carried = reset ? [] : [...this._carried, ...this._unpublished];
     this._carriedTicket = this._bytesTickets;
     this._unpublished = [];
+    // Ciò che era in viaggio lo riscrive lei: fino ad allora resta in viaggio.
+    const writes = !reset && (this._writesQueued > 0 || this._carried.length > 0);
     // Finita comunque sia finita: chi aspetta la cartella aspetta la coda del
     // provider finché `_bytesOpening` è vero, e non deve girare a vuoto.
     this._enqueueProtocol(() => this._openBytes(journal, reset, epoch, shown).finally(() => {
       if (epoch === this._bytesEpoch) this._bytesOpening = false;
-    }));
+    }), writes);
   },
 
   async _openBytes(this: GridEngine, journal: string, reset: boolean, epoch: number, shown: readonly ShownWindow[] | null): Promise<void> {
@@ -215,7 +217,9 @@ export const sessionMethods = {
       this._commands = session.commands;
       this._options.onCommands?.();
       this._bytesConflicts = session.conflicts.length;
-      this._bytesMessage = null;
+      this._lost = false;
+      this._bytesMessage = this._saidOpening;
+      this._saidOpening = null;
       this._root.dataset.gridProtocol = "v2";
       this._showView(sheet.id, top);
       this._afterRewrite(top, shown);
@@ -252,6 +256,12 @@ export const sessionMethods = {
 
   _openFailed(this: GridEngine, journal: string, message: string): void {
     this._bytesMessage = message;
+    this._saidOpening = null;
+    // Le celle che portava restano fuori, finché un'altra apertura non riesce.
+    if (this._writesQueued > 0) {
+      this._refusedWrite(message);
+      this._lost = true;
+    }
     this._commands = [];
     this._options.onCommands?.();
     this._root.dataset.gridProtocol = "unavailable";
@@ -412,6 +422,17 @@ export const sessionMethods = {
     void this._loadViewport();
   },
 
+  /// Una scrittura non è entrata, per `reason`: chi salva o chiude lo legge qui
+  /// (`refusal`), perché l'avviso dice anche altro e cambia da sé.
+  _refusedWrite(this: GridEngine, reason: string): void {
+    this._refused = { count: this._refused.count + 1, reason };
+  },
+
+  _refuseWrite(this: GridEngine, message: string): void {
+    this._refusedWrite(message);
+    this._refuse(message);
+  },
+
   _refuse(this: GridEngine, message: string): void {
     this._bytesMessage = message;
     this._showNotice();
@@ -525,6 +546,7 @@ export const sessionMethods = {
       this._bytesMessage = isErrorKind(error, "permission_denied")
         ? t("grid.workbook.locked", { reason: t("grid.workbook.lock.other") })
         : t("grid.workbook.apply_failed", { error: errorText(error) });
+      this._refusedWrite(this._bytesMessage);
       this._publishJournal(this._confirmedJournal, origin);
       this._undo = [];
       this._redo = [];
@@ -542,10 +564,7 @@ export const sessionMethods = {
     }
     // Il giornale ottimistico si corregge soltanto quando non resta niente in
     // coda: prima, la conferma non contiene ancora le modifiche che seguono.
-    if (ticket === this._bytesTickets) {
-      this._unpublished = [];
-      this._publishJournal(this._confirmedJournal, origin);
-    }
+    this._publishConfirmed(ticket, origin);
     // Il passo nuovo si annulla, e niente si ripete più: annulla e ripeti
     // del menu lo dicono dal catalogo riletto.
     const stale = (id: string, enabled: boolean) => this._commands.some((command) => command.id === id && command.enabled !== enabled);

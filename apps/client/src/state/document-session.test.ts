@@ -371,6 +371,33 @@ describe("decisioni del ciclo di vita della sessione", () => {
     expect(api.saveDraft).not.toHaveBeenCalled();
   });
 
+  it("in conflitto niente si scrive finché non si sceglie: né la pausa, né un tasto, né un flush, né la chiusura", async () => {
+    vi.useFakeTimers();
+    try {
+      const accept = api.writeDocument;
+      // La prima scrittura è quella che scopre il conflitto: l'host la rifiuta.
+      api.writeDocument = vi.fn(async () => {
+        throw { kind: "conflict", message: "revisione superata" };
+      });
+      const sessions = new DocumentSessionCollection(api);
+      await sessions.read("nota.md");
+      acceptText(sessions, "nota.md", "modifica locale");
+      await sessions.flush("nota.md");
+      expect(sessions.inspect("nota.md")?.result).toBe("conflitto");
+      api.writeDocument = vi.fn(accept);
+      acceptText(sessions, "nota.md", "modifica locale e altro");
+      await vi.advanceTimersByTimeAsync(5000);
+      await sessions.flushPendingSave();
+      expect(await sessions.flushBeforeClose()).toEqual([]);
+      expect(api.writeDocument).not.toHaveBeenCalled();
+      await sessions.resolveConflict("nota.md", "mine");
+      expect(api.writeDocument).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(api.writeDocument).mock.calls[0]![1]).toBe("modifica locale e altro");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("una ricarica forzata fallita lascia testo e stato com'erano", async () => {
     const sessions = new DocumentSessionCollection(api);
     await sessions.read("nota.md");

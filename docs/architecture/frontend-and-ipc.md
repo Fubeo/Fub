@@ -163,7 +163,7 @@ chiusura, rilascio, ricarica, cambio da fuori, conflitto, recupero, rinomina,
 cancellazione) la sessione chiede `commitPending`, e nei passi asincroni ne
 aspetta la promessa (`settled`); il controller lo chiede prima di staccare una
 superficie. Se l'anteprima non riesce (una formula, un foglio a comandi) la
-bozza tiene l'ultimo testo accettato.
+bozza tiene l'ultimo testo accettato ([chi chiude](page-leaving.md)).
 
 Ogni sessione fissa alla nascita il vault in cui il documento è stato letto e lo
 nomina (`vault`) in ogni lettura, scrittura, bozza e scarto di bozza: il vault
@@ -245,9 +245,9 @@ riquadro rimasto vuoto. Una linguetta nella vista sorgente lo dice nel testo,
 nel suggerimento e nel nome accessibile («vista sorgente»); aprire o chiudere
 la vista porta il focus sulla superficie montata al posto della precedente.
 
-Una view dell'ispettore nascosta (scheda o ispettore chiusi, concentrazione)
-non chiede `render_view`: un invito la segna da ridisegnare (`ui/views.ts`,
-`stale`) e tornando in vista chiede l'albero una volta sola; una risposta giunta
+Una view nascosta della barra destra ([a riquadri](../product/margin.md) sul
+computer, a schede sul telefono) non chiede `render_view`: un invito la segna
+da ridisegnare (`ui/views.ts`, `stale`) e tornando in vista chiede l'albero una volta sola; una risposta giunta
 a view nascosta aspetta in `pending`, se nessun invito l'ha invecchiata. Niente
 lavoro nel kernel a ogni salvataggio per ciò che nessuno guarda.
 
@@ -320,7 +320,7 @@ pannelli) lo Scrittoio compone:
   `--bar-tray` della ricetta (ripiego `--sheet-2`); `appearance.bars`
   «marcate» mette `data-bars="marked"` sulla radice e il vassoio su `--sheet-2`;
 - `moto/`: molle, FLIP, presenza e gesti. Le animazioni sono fotogrammi chiave WAAPI di sola
-  `transform` e `opacity`. Le molle si campionano al ritmo dello schermo (60–240 Hz,
+  `transform` e `opacity` (nel margine anche altezze e larghezze: `ui/margin/motion.ts`). Le molle si campionano al ritmo dello schermo (60–240 Hz,
   `samplePeriodMs`), con chiavi diradate sopra i 60 Hz. Il livello `appearance.motion` e la
   preferenza del sistema decidono quanto movimento esiste, e lo stato finale è lo stesso con e
   senza movimento. Nel livello calmo le molle non superano il bersaglio; ciò che entra o esce fa

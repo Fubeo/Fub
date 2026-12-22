@@ -397,7 +397,11 @@ export function mountDocumentLends(lifetime: Lifetime): void {
   mountLends(lifetime);
   lifetime.add(provideLendGate({
     lendable: (doc) => isOpen(doc) && (handledByVault(doc) || !surfaceRegistry.showsBytes(doc)),
-    flush: flushPendingSave,
+    // Un testo rimasto nella superficie non è nel file che l'app aprirebbe.
+    flush: async () => {
+      const refused = await documentSessions.recordHeld();
+      return [...refused.map(({ doc }) => doc), ...await flushPendingSave()];
+    },
   }));
   lifetime.add(onLendChanged((doc) => {
     setReadOnlyForDocument(doc, documentSessions.isDeletionPending(doc));

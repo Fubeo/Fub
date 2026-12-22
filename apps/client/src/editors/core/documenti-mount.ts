@@ -8,6 +8,7 @@
 // Nella scheda di una nota la stessa superficie si monta compatta
 // (`context.compact`).
 import type { SurfaceFactory } from "./registry";
+import type { DxPart, DxState } from "../documenti/context";
 import type { DocumentiMountOptions } from "./documenti-parti/types";
 
 export async function documentiFactory(options: DocumentiMountOptions = {}): Promise<SurfaceFactory> {
@@ -44,13 +45,25 @@ export async function documentiFactory(options: DocumentiMountOptions = {}): Pro
   const parts = await Promise.all(PARTS.map((load) => load(options, { sessions })));
   return {
     mount(profile, context) {
-      return mountDocumentiSurface(profile, context, {
+      // Se il file non si è aperto lo sa lo stato delle parti (`broken`): la
+      // shell lo legge da `status`, e non lo dice «Salvato».
+      let file: DxState | null = null;
+      const reading: DxPart = {
+        name: "reading",
+        mount(ctx) {
+          file = ctx.state;
+          return () => {};
+        },
+      };
+      const surface = mountDocumentiSurface(profile, context, {
         sessions,
-        parts,
+        parts: [...parts, reading],
         ...(options.requestMode ? { requestMode: (mode: string) => options.requestMode!(context.paneId, mode) } : {}),
         ...(options.onSelectionChange ? { onSelectionChange: () => options.onSelectionChange!(context.paneId) } : {}),
         ...(options.requestLook ? { requestLook: (look) => options.requestLook!(context.paneId, look) } : {}),
       });
+      if (surface.status) Object.assign(surface.status, { unreadable: () => file?.get().broken ?? false });
+      return surface;
     },
   };
 }

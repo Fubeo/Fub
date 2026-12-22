@@ -139,7 +139,7 @@ export const writeMethods = {
     try {
       journal = parseGridJournal(this._journal);
     } catch {
-      this._refuse(t("grid.workbook.journal_invalid"));
+      this._refuseWrite(t("grid.workbook.journal_invalid"));
       return false;
     }
     const sheet = this._sheet();
@@ -154,7 +154,7 @@ export const writeMethods = {
     for (const write of writes) {
       const refusal = this._writeRefusal(write.position);
       if (refusal) {
-        this._refuse(refusal);
+        this._refuseWrite(refusal);
         return false;
       }
       const coordinate = coordinateAt(sheet, write.position)!;
@@ -165,7 +165,7 @@ export const writeMethods = {
       // si riscrive soltanto per tornare a quella del file.
       if (write.after.startsWith("=") && (commanding || entry?.before !== write.after)) {
         if (!this._serves(SET_VALUES)) {
-          this._refuse(t("grid.workbook.formula"));
+          this._refuseWrite(t("grid.workbook.formula"));
           return false;
         }
         commanding = true;
@@ -174,7 +174,7 @@ export const writeMethods = {
         try {
           journal = recordGridJournal(journal, coordinate, current, write.after);
         } catch {
-          this._refuse(t("grid.workbook.too_many"));
+          this._refuseWrite(t("grid.workbook.too_many"));
           return false;
         }
       }
@@ -201,8 +201,9 @@ export const writeMethods = {
     const epoch = this._bytesEpoch;
     const edits = this._editEpoch;
     const ticket = ++this._bytesTickets;
+    this._countGiven();
     if (commanding) this._unpublished.push(...request);
-    this._enqueueProtocol(() => this._applyBytes(request, history, disks, origin, epoch, edits, ticket, commanding));
+    this._enqueueProtocol(() => this._applyBytes(request, history, disks, origin, epoch, edits, ticket, commanding), commanding);
     return true;
   },
 
@@ -281,7 +282,7 @@ export const writeMethods = {
     if (!editing) return;
     if (top) {
       this._finishEditing(false, "input", false);
-      if (editing.draft !== editing.original) this._refuse(t("grid.draft.gone", { draft: editing.draft }));
+      if (editing.draft !== editing.original) this._refuseWrite(t("grid.draft.gone", { draft: editing.draft }));
       return;
     }
     if (!this._windowAt(editing.position)) return;

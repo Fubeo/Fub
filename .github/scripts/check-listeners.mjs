@@ -55,6 +55,10 @@ const ALLOWED_TIMER_FILES = new Set([
   // con la promessa che risolve; il risponditore delle conferme ha il suo
   // `clearInterval` (prima stava in `shell.e2e.test.ts`, escluso dal controllo).
   "apps/client/src/shell-e2e-support.ts",
+  // Prima di chiudere si toglie il fuoco al campo e si aspetta un giro, perché
+  // la scrittura che ne parte cominci: il timer muore con la promessa che
+  // risolve, e chi chiude la attende (`leaveField`).
+  "apps/client/src/state/hold-surfaces.ts",
 ]);
 
 /// I file in cui un ascoltatore sul globale non ha bisogno di una `Lifetime`.

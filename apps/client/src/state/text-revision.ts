@@ -93,3 +93,15 @@ export function textRevision(text: string): string {
   for (const byte of sha256(encoder.encode(text))) hex += byte.toString(16).padStart(2, "0");
   return hex;
 }
+
+/// La scrittura del file in volo, vista dalle bozze: la revisione che
+/// produrrà se va a segno, calcolata alla prima richiesta e poi ricordata.
+/// Sincrona: la bozza parte nel turno in cui la sua coda la chiede.
+export interface InFlightWrite {
+  revision(): string;
+}
+
+export function inFlightWrite(text: string): InFlightWrite {
+  let revision: string | undefined;
+  return { revision: () => (revision ??= textRevision(text)) };
+}

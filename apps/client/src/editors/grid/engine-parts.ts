@@ -296,6 +296,9 @@ export interface HistoryStep {
 }
 
 export interface EditingState {
+  /// Il suo testo non è entrato, e la cella è rimasta aperta (`_leaveLeap`):
+  /// un tasto dato alle celle è suo (`_keyToOpenCell`).
+  kept?: boolean;
   readonly position: GridPosition;
   /// L'input della cella quando si è aperta: confermare scrive soltanto se
   /// la bozza è diversa.
