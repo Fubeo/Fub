@@ -217,6 +217,9 @@ export interface NotifyOptions {
   readonly slot?: string;
   /// L'avviso aspetta una scelta: resta finché non si sceglie o si chiude.
   readonly persist?: boolean;
+  /// **L'avviso tiene l'unica copia di un testo**: non esce per far posto ad
+  /// altri, e compare anche col centro notifiche aperto, che non ha i gesti.
+  readonly sole?: boolean;
   /// **Un fatto di casa** (l'indice aggiornato all'apertura del vault): entra
   /// nello storico della campanella, ma senza toast, senza contare fra i non
   /// letti e senza annuncio, come `ntLog(…, quiet)` del simulatore. Nessuno
@@ -245,7 +248,7 @@ export function notify(
     said = history[0]!;
   }
   announce(said);
-  const toast = show(said, action === undefined ? [] : "label" in action ? [action] : action, options.slot, options.persist);
+  const toast = show(said, action === undefined ? [] : "label" in action ? [action] : action, options.slot, options.persist, options.sole);
   redraw();
   if (!toast) return { withdraw: () => {}, rewrite: () => {} };
   holders.set(toast, (holders.get(toast) ?? 0) + 1);
@@ -513,8 +516,8 @@ export const TOAST_STACK_LIMIT = 3;
 /// Un avviso con un **posto** (`slot`, vedi [`NotifyOptions`]) riscrive il
 /// toast che tiene già quel posto, dov'è nella pila: testo, tono e gesti
 /// nuovi, tempo che riparte, nessuna entrata in scena.
-function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, persist?: boolean): HTMLElement | null {
-  if (open || !hasDom()) return null;
+function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, persist?: boolean, sole?: boolean): HTMLElement | null {
+  if ((open && !sole) || !hasDom()) return null;
   const stack = toastStack();
   if (slot !== undefined) {
     const held = [...stack.querySelectorAll<HTMLElement>(".toast")].find((toast) => toast.dataset["slot"] === slot);
@@ -548,6 +551,7 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   const waiting = Boolean(persist) || actions.length > 0;
   toast.className = waiting ? "toast toast-f is-card" : "toast toast-f";
   if (waiting) toast.dataset.persist = "1";
+  if (sole) toast.dataset.sole = "1";
   if (slot !== undefined) toast.dataset["slot"] = slot;
   // Gli annunci passano dalla regione viva persistente (`announce`): una
   // regione inserita nel DOM insieme al suo testo molti lettori non la
@@ -584,7 +588,7 @@ function show(notice: Notice, actions: readonly NoticeAction[], slot?: string, p
   if (excess > 0) {
     const order = [
       ...toasts.filter((item) => item !== toast && item.dataset.persist !== "1"),
-      ...toasts.filter((item) => item !== toast && item.dataset.persist === "1"),
+      ...toasts.filter((item) => item !== toast && item.dataset.persist === "1" && item.dataset.sole !== "1"),
     ];
     for (let i = 0; i < excess && i < order.length; i += 1) {
       dismissToast(order[i]!);
@@ -670,7 +674,7 @@ function drawMore(stack: HTMLElement): void {
   more.textContent = t("notices.more", { count: evicted });
   more.addEventListener("click", () => {
     evicted = 0;
-    for (const toast of stack.querySelectorAll<HTMLElement>(".toast")) dismissToast(toast);
+    for (const toast of stack.querySelectorAll<HTMLElement>(".toast:not([data-sole])")) dismissToast(toast);
     openHistory(true);
   });
   stack.prepend(more);

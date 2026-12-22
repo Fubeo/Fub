@@ -17,7 +17,10 @@ resta fermo nell'attesa. Alla risposta la riga se ne va: in
   stretto e al telefono» è fatta; i gesti del dito e lo schermo del telefono
   no, perché la sua interfaccia si rifà da capo. Le strade: riprenderli con
   l'interfaccia nuova; toglierli dal piano. Consigliata: riprenderli allora.
-  Chiesta il 2026-12-18.
+  Chiesta il 2026-12-18. Vale anche per l'editor delle note
+  ([#555](https://github.com/Fubeo/Fub/issues/555)): il suo prototipo rimanda
+  il telefono a un piano a sé e non descrive i gesti del dito, che nessuno ha
+  ancora provato. Chiesta il 2026-12-22.
 - **Le attività e le foto del banco fuori dal repository.** L'elenco di
   `docs/TODO.md` può passare alle issue di GitHub, e le foto del banco visivo
   (gran parte dei 2 GB della storia) a Git LFS o a un altro repository. Le
