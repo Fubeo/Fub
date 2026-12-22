@@ -119,10 +119,10 @@ turns off the built-in git instructions and git snapshot
 | `coda.sh <branch> "<title>" <body.md> [--anche-in-pausa]` | Queues the PR of a pushed branch; the guard opens queued PRs in order when there is room (not during a pause unless flagged). `invia.sh` queues by itself at the limit. `coda.sh <branch> --primo` moves it to the front (a fix that unblocks other PRs). |
 | `sveglia.sh` | Run in background before ending a turn: ends, waking the agent, when the guard's inbox has notices (after collecting for `FUB_CUSTODE_RACCOLTA`, 10 min), when the guard stops, or after 8 hours. Local files only, one check a minute. Each wake-up leaves a telemetry line with its reason. The Stop hook blocks the end of a turn while the guard runs without a waiter. |
 | `stallo.sh [--avvia \| --stato \| --prova]` | Tells the maintainer that the work has stopped and nobody noticed: a small loop of its own, outside the agent's session (a dead session can warn no one: on 2026-12-18 one died with its ssh connection and the work stood still for six and a half hours). Every 5 minutes it reads the last line written in the repo's Claude Code conversations; after `FUB_STALLO_MIN` (45) minutes of silence with open PRs or free lines of «In coda», outside a pause and unless the guard was stopped on purpose, one desktop notice per silence on the maintainer's machines (a machine that is off gets it when it comes back). While a waiter waits on an empty inbox the limit is four times longer. It starts with the guard and never restarts a session. `--stato` says what it sees now, `--prova` sends a test notice. |
-| `rossi.sh <pr \| main> [lines]` | For each red job (of the PR, or with `main` of the last finished CI run on `main`, skipping the waiting and the replaced ones): GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
+| `rossi.sh <pr \| main> [lines]` | For each red job (of the PR, or with `main` of the last finished CI run on `main`, skipping the waiting and the replaced ones, but not one cancelled or timed out with jobs started: its unfinished jobs are listed with how long they ran): GitHub annotations, then the log's error lines, deduplicated, and the issue when it is a known flaky test. |
 | `rilancia.sh <pr \| main> [--dopo]` | Reruns the failed jobs of a finished run, once (the PR's, or with `main` the last finished CI run on `main`, unless a newer one runs or waits there: it would take its place in the queue): a run already rerun must be understood instead. With `--dopo`, run in background, a run still going is watched (one check a minute) and rerun when it ends, if it has red jobs. |
 | `prova.sh <branch> [--relativi \| vitest files]` | On the light lane (cluster or local mode): `tsc` and the Vitest files (all if none); `--relativi` runs the tests related to the client files the branch changes (`vitest related`), only `tsc` past 80 files. Warns when a requested file did not run. With `PROVA_STATO=1` it leaves the outcome to the guard. |
-| `cl.sh [--leggero \| --lungo] [--max <min>] [--con <file>]... <name> <script> [lines] [-- <args>]` | Runs a bash, node or Python script on the cluster, leaving nothing there (see «Throwaway files»), in one of three lanes, one job at a time each, within a time limit (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`, and its cargo target in `$FUB_TARGET`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. |
+| `cl.sh [--leggero \| --lungo] [--max <min>] [--con <file>]... <name> <script> [lines] [-- <args>]` | Runs a bash, node or Python script on the cluster, leaving nothing there (see «Throwaway files»), in one of three lanes, one job at a time each, within a time limit (see «The cluster lanes»); the script finds its clone in `$FUB_CLONE`, and its cargo target in `$FUB_TARGET`. Prints the last lines, the outcome, the time spent queued and the time spent working, and leaves a telemetry line. An empty script is refused (it would pass in 0 seconds and look like a proof). |
 | `deb.sh [branch]` | Debian package of a pushed branch, built on the cluster. |
 | `modo.sh [cluster \| local]` | Where the heavy work runs: the test PC, or this machine within memory limits (see «Two modes»). Alone, the mode and whether local mode is ready. |
 | `aggiorna-pc.sh --installa` / `--stato` / `--spegni` | Keeps the Fub app on the cluster (the maintainer's Debian PC) on `main`: a user systemd timer builds and installs it into `~/.local` when `main` changes, under the same lock as `cl.sh`; no sudo. After each install the reactivity guard runs the real-app tour (`bench/webview/giro.mjs`) and the S1, S2, S6 WebView scenarios, compares them with the median of the last five `main` versions, measures again once when worse, and writes what stays worse (or a tour step lost, a new page error) to `~/.local/opt/fub/allarmi`, which the guard of this machine reads every 20 minutes; `FUB_GUARDIA=0` turns it off. |
@@ -140,7 +140,7 @@ turns off the built-in git instructions and git snapshot
 | `piano-stato.py <repo> <TODO before> <TODO after> <pr>` | Called by `unisci.sh` after a merge: the plan steps whose `- T<n> · …` line left `docs/TODO.md` get `Stato: [x] fatto — #<pr>` in their plan's `PLAN.md`, one commit pushed to `piano/<slug>` (refetched and retried once if the branch moved). `--passi <before> <after>` only lists them. |
 | `pulisci.sh [--via]` | Worktrees and branches no longer needed, here and on GitHub; lists them, removes them only with `--via`. Removes only what is already all in `main` (ancestor of `main`, or every extra commit with the same patch or the same title as one of `main`): a clean worktree not locked by a live process, whose branch is not on GitHub (at once after its merge, else after `FUB_PULIZIA_GIORNI` days without activity, default 7); a local branch without worktree or remote; a GitHub branch without an open PR that is an ancestor of `main` (`FUB_PULIZIA_GITHUB=0` turns that off). Local branches go into a bundle in `FUB_ARCHIVIO` (default `~/.cache/fub-archivio-rami`, kept 90 days) first. What still carries commits `main` lacks, finished plans included, is only listed in `$FUB_STATO/pulizia-da-decidere`, which `stato.sh` counts. Never touched: `main`, `FUB_PULIZIA_TIENI` (default `anteprima/*`), branches with an open PR, plan branches on GitHub, worktrees with changes. |
 | `pausa.sh [on "reason" \| off]` | The maintainer paused new work: `nuovo.sh` refuses, `stato.sh` shows it. The guard goes on with the open PRs: `fub custode ferma` stops it too. |
-| `telemetria.sh registra \| raccogli \| rapporto [days] \| breve \| giornaliero` | Passive watchers of the workflow (see «Telemetry»): records cluster jobs and wake-ups, collects CI runs, red jobs, PRs, agent calls and `main`'s real-app timings, writes the report with «where to act». Never blocks or wakes anyone. |
+| `telemetria.sh rapporto [days] \| breve \| confronto [id] \| cambio \| spiega [measure] \| difetto \| foglio \| analisi \| prova \| taratura \| registra \| raccogli \| giornaliero \| appese` | Passive watchers of the workflow (see «Telemetry»): records cluster jobs and wake-ups, collects CI runs, red jobs, PRs, agent calls and `main`'s real-app timings, writes the report with «where to act». Never blocks or wakes anyone. |
 
 A typical task: `fub nuovo` → work → `fub invia` (with the PR body; queued at
 the limit) → `fub leggi` on the final diff → `fub approva` → next task. The guard,
@@ -175,7 +175,8 @@ output already holds the red job's error lines or the photos to look at:
   waits there;
 - `main` runs one CI at a time on its newest commit (a waiting run replaced by
   a newer one ends `cancelled`, with no jobs): the guard judges the last
-  finished run, and its `main` red notice names the PRs merged since the last
+  finished run (one cancelled or timed out with jobs started counts as red:
+  a job over its `timeout-minutes` ends `cancelled`), and its `main` red notice names the PRs merged since the last
   green one, any of which can be the cause;
 - leaves the baseline robot alone when the visual bench is the only red, and
   prepares with `foto.sh` the photos it commits;
@@ -207,7 +208,15 @@ output already holds the red job's error lines or the photos to look at:
 - once a day starts `pulisci.sh --via`, detached and niced, so worktrees and
   branches already in `main` don't pile up (`FUB_PULIZIA=0` turns it off);
 - once an hour starts `telemetria.sh giornaliero`, detached and niced: it
-  collects the telemetry and, after 7:00, writes the day's report once.
+  collects the telemetry and, after 7:00, writes the day's report once; at
+  most twice a day it also prepares the method sheet (see «Telemetry»);
+- a red run of `main` whose jobs GitHub does not let it read is neither green
+  nor flaky: it tries again after 5 minutes, then ever later, and says so at the
+  third failure;
+- every 15 minutes (`telemetria.sh appese`) puts in the inbox a CI run going on
+  for over three times the median of its kind (over 3 hours with fewer than 5
+  past runs; never under 30 minutes), with the jobs still running, and `main`
+  without a finished run for over 2 hours while it has new commits.
 
 It ends, waking the agent, on: a real red (with its error lines), a red early
 cluster test, a real conflict, a green PR still to read, bot photos to look at, `main` red for a
@@ -365,7 +374,54 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
 - **Read from the guard's files:** how many runs of each automatic check found
   something (simulator, real app, early cluster test), reruns of known flaky
   tests, the notices to look at by kind, `main` reds.
-- **The report** (`telemetria.sh rapporto [days]`): cluster load per lane and
+- **Setups** (`telemetria_assetti.py`, `cambi.jsonl`): a setup is the set of
+  working settings at a moment: skill in use, subagents and open work allowed,
+  model and effort, cluster or local mode and its lanes, the `FUB_*` values
+  that matter (a fixed list, never secrets or machine names), versions of
+  tools, skills, `AGENTS.md`, `ci.yml` and the maintainer's workflow choices.
+  The hourly collection opens a new one by itself when something changes; what
+  no file says goes in with `telemetria.sh cambio "<what>" [voce=value]…`. A
+  touch-up does not open one: in scripts and `ci.yml` a change of comments,
+  blanks or step names only; in the skills and `AGENTS.md` at most 6 words
+  changed, none of them a number or a word that turns a rule (not, never,
+  only, most…); the tools outside the work loop (telemetry, night, install)
+  and the skill not in use never do. What came before 2026-12-23 is rebuilt
+  from git, the config's dated comments and the transcripts, and marked
+  «ricostruito». A fact belongs to the setup it starts in; one across a change
+  stays out of the comparisons.
+- **Before and after** (`telemetria.sh confronto [id | #pr]`): for each change,
+  the measures it can move, before and after, within the same kind of PR, lane
+  or role: median, quartiles, cases, and a verdict: better, worse, equal or
+  «non si può dire», the answer with under 8 cases a side, with a difference
+  inside the spread, or with other changes in the same window, which it names.
+  Facts are chosen by their start and all watched for the same time; one still
+  open then counts as long, so a short «after» does not look faster. Facts close
+  in time resemble each other, so the thresholds are calibrated on the real data
+  with fake changes at random moments (`telemetria.sh taratura [--cerca]`): at
+  most about 5% of false verdicts, and a measure that cannot get there gives none.
+  It never speaks of causes. Speed always stands beside quality: faster with
+  more defects is not an improvement. `telemetria.sh spiega <measure>`: source,
+  calculation, cases and limits of a number.
+- **Work and subagents** (`telemetria_lavori.py`): each work's stages (branch
+  created, first send, approval, merge), its queue time on the cluster, its
+  subagents by role with time and tokens, apart from the session that directs
+  them. Defects found before sending are written by hand: `telemetria.sh
+  difetto <branch> "<what>" --chi prove|orchestratore|rilettura|manutentore|main
+  [--dati] [--da <pr>]` (`--dati`: data was at risk; `--da`: the PR it came from).
+- **The method sheet** (`telemetria_metodo.py`): at most twice a day, 10 hours
+  apart, with at least 5 PRs merged since the last one, the last one answered
+  (or a day old) and no pause, the guard writes `$FUB_LOG/metodo-<date>.md` (60
+  lines at most: setup, changes, comparisons, the three largest time losses,
+  open experiments) and a notice in the inbox. `telemetria.sh foglio` shows it,
+  `telemetria.sh analisi --bene … --costo … --togli … [--prova "<change>"
+  --atteso "<measure> giù" --controllo <days>] [--esito <id> tieni|togli|rinvia]`
+  answers. A change to try is an experiment, one at a time per measure; at its
+  date it comes back in the sheet with a proposal, and one that gave nothing is
+  proposed for removal.
+- `telemetria.sh prova` runs the self-tests on made-up data, and `installa.sh`
+  runs it too.
+- **The report** (`telemetria.sh rapporto [days]`): the setup, its changes and
+  verdicts, work and subagents, cluster load per lane and
   per job kind, CI time and cancellations, the slowest jobs and the slowest
   steps inside them, the reds (how many were at random: the same job passed
   on the same commit, or on `main` passed at the next run with no fix or
@@ -384,8 +440,9 @@ quality. They never block or wake anyone; data in `$FUB_STATO/telemetria/`
   escaped defects: `main` red not at random in the run that proved a PR's
   merge, its own or the next finished one when it had none (one that
   turns green at the next run is listed apart, as probably random), and a
-  fix or revert merged within 7 days touching the same non-generated files,
-  against the window before), the agent's cost and the context its commands
+  fix or revert merged within 7 days that repairs lines the PR wrote (`git
+  blame` on the lines the fix removes, at least a tenth of them; one that only
+  touches the same files is counted apart), against the window before), the agent's cost and the context its commands
   fill, then «Dove intervenire»:
   the lines over a threshold (a test red at random twice and not in
   `instabili.txt`, a test red on three branches, random reds costing more than

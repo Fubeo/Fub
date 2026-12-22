@@ -110,22 +110,50 @@ gh_utente() {
   echo "$io"
 }
 
+# Quanti secondi si aspetta GitHub per una lettura della CI: il giro del custode
+# non resta appeso a una connessione morta.
+FUB_GH_TEMPO=${FUB_GH_TEMPO:-60}
 # corsa_main [finita]: l'ultima corsa della CI di main che dice qualcosa: id,
 # esito (vuoto: «-»), commit, e il commit dell'ultima verde prima di lei. Su
 # main gira una corsa alla volta: quella in attesa non ha ancora job, e quella
 # che una più nuova ha sostituito è `cancelled`. Con `finita`, solo le finite.
+# Una annullata conta solo se dei job erano partiti (un job oltre il suo
+# `timeout-minutes` risulta «cancelled»): quella sostituita in coda da una più
+# nuova non ne ha nessuno. Il conto di una corsa finita non cambia, e si tiene.
+# Se GitHub non si legge, o non si leggono i job di un'annullata, esito 1 e
+# nessuna corsa: quella prima sarebbe la risposta sbagliata.
 corsa_main() {
-  gh run list --workflow ci.yml --branch main --limit 30 --json databaseId,headSha,status,conclusion \
-    -q "[.[] | select(.conclusion != \"cancelled\" and (.status == \"completed\" or (\"${1:-}\" == \"\" and .status == \"in_progress\")))]
-      | if length == 0 then empty else \"\(.[0].databaseId) \(.[0].conclusion | if . == \"\" then \"-\" else . end) \(.[0].headSha) \([.[1:][] | select(.conclusion == \"success\") | .headSha][0] // \"\")\" end" 2>/dev/null
+  local lista c s e h n visti=$FUB_STATO/main-annullate
+  lista=$(timeout "$FUB_GH_TEMPO" gh run list --workflow ci.yml --branch main --limit 30 --json databaseId,headSha,status,conclusion \
+    -q '.[] | "\(.databaseId) \(.status) \(if .conclusion == "" then "-" else .conclusion end) \(.headSha)"' < /dev/null 2>/dev/null) || return 1
+  while read -r c s e h; do
+    case $s in completed) ;; in_progress) [ -z "${1:-}" ] || continue ;; *) continue ;; esac
+    if [ "$e" = cancelled ]; then
+      n=$(awk -v c="$c" '$1 == c {print $2; exit}' "$visti" 2>/dev/null)
+      if [ -z "$n" ]; then
+        n=$(set -o pipefail; job_caduti "$c" | wc -l) || return 1
+        echo "$c $n" >> "$visti"
+      fi
+      [ "$n" -gt 0 ] || continue
+    fi
+    echo "$c $e $h $(awk -v c="$c" 'dopo && $3 == "success" {print $4; exit} $1 == c {dopo = 1}' <<<"$lista")"
+    return
+  done <<<"$lista"
 }
-
+# job_caduti <corsa>: i job rossi, annullati o scaduti di una corsa: id, nome,
+# esito e minuti che è durato (lo stesso criterio di rilancia.sh). Esito diverso
+# da 0 se non si leggono: allora «nessun job» non vuol dire niente.
+job_caduti() {
+  timeout "$FUB_GH_TEMPO" gh api "repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=100" < /dev/null 2>/dev/null \
+    -q '.jobs[] | select(.conclusion | IN("failure", "cancelled", "timed_out"))
+        | "\(.id)\t\(.name)\t\(.conclusion)\t\((((.completed_at // .started_at) | fromdate) - (.started_at | fromdate)) / 60 | floor)"'
+}
 # corsa_main_dopo: esito 0 se su main una corsa gira o aspetta. Allora una
 # finita non si rilancia: entrerebbe nella stessa fila e toglierebbe quella in
 # attesa, cioè la prova del main di adesso.
 corsa_main_dopo() {
   local n
-  n=$(gh run list --workflow ci.yml --branch main --event push --limit 10 --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null)
+  n=$(timeout "$FUB_GH_TEMPO" gh run list --workflow ci.yml --branch main --event push --limit 10 --json status -q '[.[] | select(.status != "completed")] | length' 2>/dev/null)
   [ "${n:-0}" -gt 0 ]
 }
 
