@@ -2,6 +2,8 @@
 
 ## In coda
 
+- lieve · Prove del disegno: `drawing.e2e.test.ts` arriva a 2,6 GB di memoria in un giro e sotto carico supera i 20 s di limite; da capire che cosa resta vivo fra una prova e l'altra
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
