@@ -1,7 +1,7 @@
 // Le scorciatoie che si contendono un gesto, guardando il registro fermo: due
 // comandi sullo stesso accordo, uno coperto dal proprio prefisso, uno scritto in
 // un modo che non si può premere. La sintassi degli accordi sta in `commands.ts`,
-// che riespone queste funzioni.
+// che da qui non importa niente: i due moduli finiscono in pezzi diversi dell'app.
 import { t } from "../i18n/strings";
 import {
   equalChords,

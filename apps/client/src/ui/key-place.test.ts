@@ -4,17 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RICH_CHORDS } from "../editors/documenti/bar/chords";
 import {
   advance,
-  conflictMessage,
-  conflicts,
   findByChord,
-  keybindingIssues,
   matchesBinding,
   registerShellCommand,
   resetShellCommands,
-  shadowedPrefixes,
   type CommandEntry,
   type KeyChord,
 } from "./commands";
+import { conflictMessage, conflicts, keybindingIssues, shadowedPrefixes } from "./key-conflicts";
 
 vi.mock("../host/query", () => ({ settings: async () => [] }));
 vi.mock("../state/components", () => ({ components: () => null }));

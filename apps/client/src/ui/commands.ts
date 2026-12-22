@@ -1248,7 +1248,7 @@ function signWanted(pressed: Chord, platform: KeyboardPlatform): boolean {
 /// **Il primo**, e l'ordine è quello di `allCommands`: con un conflitto in piedi
 /// qualcuno deve vincere, e vincere in modo prevedibile è meglio che non fare
 /// niente — chi preme quei tasti vuole che succeda qualcosa. Che ci sia un
-/// conflitto lo dice `conflicts`, una volta sola, invece che ogni volta che si
+/// conflitto lo dice `conflicts` (`key-conflicts.ts`), una volta sola, invece che ogni volta che si
 /// preme.
 ///
 /// Guarda le sole scorciatoie di un accordo: la tastiera dell'app passa da
@@ -1415,6 +1415,3 @@ export function rejectedChords(entries: CommandEntry[]): CommandEntry[] {
   return entries.filter((e) =>
     e.binding !== null && e.binding.trim() !== "" && normalizeAlternatives(e.binding) === null);
 }
-
-// Che cosa non torna fra le scorciatoie di più comandi.
-export { conflictMessage, conflicts, keybindingIssues, shadowedPrefixes, type KeybindingIssue } from "./key-conflicts";

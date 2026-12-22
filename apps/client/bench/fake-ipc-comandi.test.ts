@@ -14,7 +14,8 @@
 // finto, accesi insieme, con la stessa domanda che la shell fa all'avvio.
 import { beforeAll, describe, expect, it } from "vitest";
 import type { CommandSpec } from "../src/host/contract";
-import { conflicts, type CommandEntry } from "../src/ui/commands";
+import type { CommandEntry } from "../src/ui/commands";
+import { conflicts } from "../src/ui/key-conflicts";
 import { SHELL_KEYS } from "../src/ui/shell-keys.generated";
 
 let specs: CommandSpec[] = [];
