@@ -109,6 +109,18 @@ sé per portarle avanti. Cambiando vault, un documento lasciato in bozza si dice
 in bozza, non perso. Un valore che allo scadere è già nel
 giornale non manca a nessuno: si salva e si esce.
 
+Anche un documento Word ha le sue scritture in viaggio, tenute dalla sessione
+del pacchetto e non dalla superficie, così valgono anche dopo che il riquadro si
+è chiuso: i comandi dati e non ancora eseguiti dal motore, i byte che il motore
+sta preparando, la riapertura dopo un guasto. Finché ce ne sono il documento non
+si dice salvato e la ricarica chiede. Un motore che tace vale come un host che
+tace: la prima chiusura lo dice, la seconda esce. Un disco lento non è un motore
+che tace: registrare chiede al motore solo i byte, e chi salva aspetta l'host
+come per gli altri testi. Un motore caduto con delle
+modifiche che non sono tornate, anche se il documento non si è più riaperto,
+ferma una chiusura sola, con la ragione
+([Documenti nel client](documenti-nel-client.md#la-sessione-del-pacchetto)).
+
 Una ragione detta con una chiave del catalogo si traduce, e una che il
 catalogo non ha diventa la frase generale.
 

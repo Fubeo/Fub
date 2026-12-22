@@ -412,7 +412,7 @@
   font: 500 13px/1 var(--font-ui);
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--state) var(--ease), transform var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
 }
 
 .dx-band .bb:not(.icon) {

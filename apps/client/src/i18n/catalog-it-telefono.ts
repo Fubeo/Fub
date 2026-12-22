@@ -872,6 +872,10 @@ export const IT_TELEFONO = {
 "document.held_lost_why": "l'ultima modifica è stata rifiutata e non è rimasta aperta ({reason}): se ti serve, rifalla",
 "document.held_no_answer":
   "l'ultimo testo scritto non è ancora entrato nel documento, riprova fra poco",
+// Il motore di un documento Word è caduto mentre si chiudeva: ciò che aveva
+// dopo l'ultima bozza non c'è più, e chi chiude deve saperlo prima di uscire.
+"document.engine_lost":
+  "il motore del documento si è fermato e le ultime modifiche possono mancare, controllale prima di chiudere",
 // La chiusura si ferma perché quel testo non ha nessuna copia sul disco, né
 // il documento né una bozza: chi legge deve sapere che è ancora soltanto qui.
 "document.close_unprotected":
