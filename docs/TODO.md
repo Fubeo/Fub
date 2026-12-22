@@ -54,7 +54,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 - Finestra stretta: il velo dietro una barra laterale aperta lascia scoperta una fascia in basso, alta quanto la vecchia banda di stato (`.drawer-scrim`, `--status-h`)
 
-- T15 · La mappa del margine
 - T16 · Le mappe della Scrivania e del legato
 - T17 · La mappa del calendario
 - T18 · La barra di lettura nei PDF lunghi

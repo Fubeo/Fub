@@ -171,6 +171,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "la maniglia del riquadro del margine cambia fondo e colore in 120 ms, anche quando cambia la luce, come `.box-grip` del simulatore (fub-simulatore.html, riga 650)",
   }),
   Object.freeze({
+    target: /i\.box-size(?::nth-child\(\d+\))?(?:::(?:before|after))?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "il filo e la presa del bordo di un riquadro del margine cambiano colore in un passo di stato, anche quando cambia la luce, come `.box-size::before` e `::after` del simulatore (margin.css, righe 79 e 82)",
+  }),
+  Object.freeze({
     target: /div\.history-row(?:\.[\w-]+)?(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color", "color"]),
     motivo:
