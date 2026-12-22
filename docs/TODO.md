@@ -2,6 +2,8 @@
 
 ## In coda
 
+- Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
