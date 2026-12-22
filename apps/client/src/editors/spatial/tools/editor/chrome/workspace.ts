@@ -9,6 +9,7 @@
 import { textButton } from "../../../../../kit";
 import { settings } from "../../../../../host/query";
 import { components, onComponents } from "../../../../../state/components";
+import { openLifetime, type Lifetime, type Teardown } from "../../../../../ui/lifetime";
 import type { MenuItem } from "../../../../../ui/menu";
 import { t } from "../../../strings";
 import type { ToolId, Workspace } from "../../registry";
@@ -214,6 +215,39 @@ export function installWorkspace(ctx: EditorContext): void {
     const ora = aperto === null || !vuoleCompleto() || (options.motore ?? null) === null ? null : aperto;
     return ora === null ? null : (elemento, testo) => ora.parole(elemento, testo);
   };
+  /// Lo strumento e i ganci di adesso: ciò che torna li rimette, se il Completo
+  /// non finisce di montarsi. Chiuso l'editor non c'è niente da rimettere.
+  const tieniIlPrima = (): Teardown => {
+    const { tool, motoreTool, preparaStrumento, clicStrumento, gestoFinito } = ctx;
+    return () => {
+      if (ctx.disposed) return;
+      ctx.preparaStrumento = preparaStrumento;
+      ctx.clicStrumento = clicStrumento;
+      ctx.gestoFinito = gestoFinito;
+      if (ctx.motoreTool !== motoreTool) ctx.sceltaMotore(motoreTool);
+      if (ctx.tool !== tool) ctx.setTool(tool);
+    };
+  };
+  /// Il Completo non è arrivato, o si è fermato a metà: si smonta ciò che c'era e
+  /// resta lo spazio di prima.
+  const rinuncia = (tentativo: Lifetime, error: unknown): void => {
+    completo = "fallito";
+    aperto = null;
+    sezioniAperte = null;
+    riallineaStrumento = () => {};
+    console.error(error);
+    tentativo.close();
+    if (ctx.disposed) return;
+    ctx.collegaCompleto(null, null);
+    ctx.syncRail(ctx.editable());
+    ctx.syncInsert();
+    ctx.sincronizzaFila();
+    ctx.syncProperties();
+    ctx.syncLayers();
+    ctx.designTesta.sync();
+    ridisegnaInvito(ctx);
+    ctx.statusChanged();
+  };
   const portaCompleto = (): void => {
     if ((completo !== "no" && completo !== "fallito") || !vuoleCompleto()) return;
     completo = "verifica";
@@ -226,10 +260,14 @@ export function installWorkspace(ctx: EditorContext): void {
         return;
       }
       completo = "in-arrivo";
-      import("../../../completo").then(
+      // Quanto vive questo tentativo: se si ferma a metà, si smonta da solo.
+      const tentativo = openLifetime();
+      ctx.life.add(() => tentativo.close());
+      void import("../../../completo").then(
         ({ apri }) => {
           if (ctx.disposed) return;
-          aperto = apri({ motore: options.motore ?? null, life: ctx.life }, {
+          tentativo.add(tieniIlPrima());
+          aperto = apri({ motore: options.motore ?? null, life: tentativo }, {
             // I tasti del motore (K6 T9b): la radice dell'editor, la selezione, e la
             // cronologia e l'annuncio di sempre. L'anteprima di una finestra (T12,
             // giro 3) va sullo strato dell'anteprima come quella dei gesti: la forma,
@@ -300,14 +338,14 @@ export function installWorkspace(ctx: EditorContext): void {
             // scelta» chiede le sue righe, senza resta il conto del client.
             ctx.designTesta.sync();
           };
-          ctx.life.add(aperto.ascoltaColonna(risincronizza));
-          ctx.life.add(ctx.ascoltaStrumentoMotore(risincronizza));
+          tentativo.add(aperto.ascoltaColonna(risincronizza));
+          tentativo.add(ctx.ascoltaStrumentoMotore(risincronizza));
           // Lo strumento scelto segue la parte che la colonna mostra: col motore che
           // arriva dopo, la Selezione di Fub diventa la sua (`strumento-colonna.ts`).
           // Dopo `risincronizza`, così la colonna è già quella nuova.
           const strumento = seguiLaColonna(ctx, () => (aperto !== null && vuoleCompleto() ? aperto : null));
-          ctx.life.add(strumento.smetti);
-          ctx.life.add(aperto.ascoltaColonna(strumento.riallinea));
+          tentativo.add(strumento.smetti);
+          tentativo.add(aperto.ascoltaColonna(strumento.riallinea));
           riallineaStrumento = strumento.riallinea;
           completo = "aperto";
           // Come in VectorCraft si parte dalla Selezione: quella della colonna di
@@ -324,15 +362,14 @@ export function installWorkspace(ctx: EditorContext): void {
           // La voce dello zoom della banda sceglie il suo menu solo col Completo
           // presente (`status.ts`): la banda si rilegge adesso.
           ctx.statusChanged();
-          options.onWorkspaceChange?.();
         },
-        // Un chunk che non arriva: lo spazio di prima resta, e «Riprova» ci
-        // riprova.
-        () => {
-          completo = "fallito";
-          options.onWorkspaceChange?.();
-        },
-      );
+      ).catch((error: unknown) => {
+        // Un chunk che non arriva, o un errore mentre si monta: lo spazio di
+        // prima resta, e «Riprova» ci riprova.
+        rinuncia(tentativo, error);
+      }).finally(() => {
+        if (!ctx.disposed) options.onWorkspaceChange?.();
+      });
     });
   };
   ctx.life.add(onComponents(() => {

@@ -28,6 +28,7 @@ import { onLanguage, plural, t } from "../../../i18n/strings";
 import { iconEl } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import type { EditorRange, EditorSelections, EditorSurface, SelectedText, SurfaceMountContext } from "../../core/registry";
+import { readStatus } from "../../core/read-status";
 import type { EditorChange } from "../../core/text-operation";
 import type { PdfEngine, PdfEngineLoader } from "../../media/pdf-engine";
 import { readAllResource, type ResourceTransport } from "../../media/resource-port";
@@ -115,6 +116,7 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
   /// Il testo grezzo del documento, coi terminatori del file.
   let text = "";
   let opened: Opened | null = null;
+  const reading = readStatus();
   let editor: DrawEditor | null = null;
   let editorLife: Lifetime | null = null;
   let binding: Binding = { kind: "pending" };
@@ -504,6 +506,7 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
     const said: string[] = [];
     let canAdopt = false;
     let canConfirm = false;
+    reading.set(state?.kind === "unreadable");
     if (state?.kind === "unreadable") {
       said.push(unreadableText(state.error));
     } else if (state?.kind === "inert") {
@@ -637,6 +640,7 @@ export function mountPdfSurface(context: SurfaceMountContext, options: PdfSurfac
     modes: PDF_MODES,
     defaultMode: "read",
     exports: PDF_EXPORTS,
+    status: reading.status,
     setMode(nextMode) {
       if (nextMode !== "draw" && nextMode !== "read") throw new RangeError(`surface mode ${nextMode} is not supported`);
       if (nextMode === mode) return;

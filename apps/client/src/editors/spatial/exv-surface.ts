@@ -450,10 +450,13 @@ export function mountExvSurface(
   // ——— le parole della riga: che cosa c'è nel disegno ———
   const statusListeners = new Set<() => void>();
   let words = "";
+  let dead = false;
   const sayWords = (): void => {
     const next = file?.ok ? exvWords(file.scene.elements) : "";
-    if (next === words) return;
+    const nextDead = file !== null && !file.ok;
+    if (next === words && nextDead === dead) return;
     words = next;
+    dead = nextDead;
     for (const listener of statusListeners) listener();
   };
 
@@ -942,6 +945,7 @@ export function mountExvSurface(
     status: {
       counts: true,
       items: (): readonly SurfaceStatusItem[] => (words ? [{ id: "exv-words", text: words }] : []),
+      unreadable: () => dead && mode !== "source",
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);

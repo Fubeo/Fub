@@ -214,9 +214,14 @@ describe("DocumentSurfaceRegistry", () => {
       { formatId: "xlsx", sourceKind: "bytes", documentId: "conti.xlsx" },
       { paneId: "conti", documentId: "conti.xlsx", parent },
     );
+    const heard = vi.fn();
+    surface.status!.subscribe(heard);
     surface.buffer!.setDoc("");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(parent.querySelector<HTMLElement>(".grid-surface")?.dataset.gridProtocol).toBe("unavailable");
+    // La shell lo sa, e non dice «Salvato» di una cartella che non si è aperta.
+    await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+    expect(surface.status!.unreadable!()).toBe(true);
     expect(parent.querySelector<HTMLElement>(".grid-notice")?.hidden).toBe(false);
     surface.destroy();
     expect(parent.querySelector(".grid-surface")).toBeNull();
