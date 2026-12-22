@@ -94,8 +94,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Documento Word: l'ultimo tasto premuto subito prima di chiudere si può perdere, se il motore non ha ancora risposto (`editors/documenti/surface.ts`: `lease.edited` parte solo dopo la risposta)
 - lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
 
-- media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
-- lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
 - grave · Foglio che se ne va mentre Fub resta aperto: chiudendo la scheda o il riquadro con una modifica in viaggio o una formula in controllo, la si perde; lo stesso chiudendo Fub con quel foglio in una scheda nascosta, o passando a Visualizzazione subito dopo il grassetto (`detachSurface` non aspetta e nessuno tiene contata la superficie staccata). Lo stesso buco c'è, letto, per il testo e il tracciato aperti in un disegno, per la scheda di una lavagna e per il file rinominato in quel momento
 - lieve · Documento Word: se il motore cade si riparte dall'ultima bozza, e ciò che si è scritto dopo (circa un secondo, di più nei documenti grandi) si perde; rimandare al motore nuovo i comandi dati dopo la bozza (`editors/documenti`)
 

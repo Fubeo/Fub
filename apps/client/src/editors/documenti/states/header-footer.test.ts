@@ -3,6 +3,7 @@
 // che tiene solo la selezione. La superficie vera e il motore hanno le loro prove.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPartContext, type DxPartContext } from "../context";
+import { DocCommandSkipped } from "../engine/client";
 import type { DocPageSize, DocPos, DocSelection, DocStory } from "../engine/protocol";
 import { GUIDES_MS, mountGuides } from "./guides";
 import { mountHeaderFooter } from "./header-footer";
@@ -30,7 +31,18 @@ function rig(pages: DocPageSize[] = [page()], readonly = false) {
   const tell = (): void => {
     for (const listener of [...listeners]) listener();
   };
-  const cmd = vi.fn(async (command: string, params?: unknown) => {
+  let queue: Promise<unknown> = Promise.resolve();
+  const cmd = vi.fn((command: string, given?: unknown, extra?: { onlyIf?: Promise<boolean>; decide?: () => unknown }) => {
+    const next = queue.then(async () => {
+      if (extra?.onlyIf && !(await extra.onlyIf)) throw new DocCommandSkipped("prima");
+      const params = extra?.decide ? await extra.decide() : given;
+      if (extra?.decide && params === null) throw new DocCommandSkipped("niente");
+      apply(command, params);
+    });
+    queue = next.catch(() => {});
+    return next;
+  });
+  const apply = (command: string, params?: unknown): void => {
     if (command === "insert.editHeader") now.selection = caretIn({ part: 4 });
     if (command === "insert.editFooter") {
       now.pages = now.pages.map((size) => ({ ...size, footer: { ...size.footer, story: 5 } }));
@@ -39,7 +51,7 @@ function rig(pages: DocPageSize[] = [page()], readonly = false) {
     if (command === "insert.closeHeader") now.selection = caretIn("body");
     if (command === "caret.set") now.selection = caretIn((params as { pos: DocPos }).pos.story);
     tell();
-  });
+  };
   const hit = vi.fn(async () => now.selection.focus);
   const setWriting = vi.fn();
   const handle = createPartContext({
@@ -104,8 +116,8 @@ describe("l'intestazione e il piè di pagina (T25)", () => {
     expect(fx.down(856 + 40)).toBe(false);
     expect(fx.down(856 + 40)).toBe(true);
     await settle();
-    expect(fx.cmd.mock.calls.map((call) => [call[0], (call as unknown[])[2]])).toEqual([
-      ["insert.editHeader", { page: 1 }], ["caret.set", { page: 1 }], ["select.word", { page: 1 }],
+    expect(fx.cmd.mock.calls.map((call) => [call[0], (call[2] as { page?: number }).page])).toEqual([
+      ["insert.editHeader", 1], ["caret.set", 1], ["select.word", 1],
     ]);
     expect(fx.hit).toHaveBeenCalledWith(1, 200, 40, true);
     expect(fx.ctx.state.get().hf).toBe(true);
@@ -113,6 +125,22 @@ describe("l'intestazione e il piè di pagina (T25)", () => {
     expect([...fx.layer.querySelectorAll(".dx-hf[data-on]")].map((el) => el.textContent)).toEqual([
       "Intestazione · sezione 1", "Piè di pagina · sezione 1", "Intestazione · sezione 2", "Piè di pagina · sezione 2",
     ]);
+  });
+
+  it("i clic dati mentre si apre sono suoi: il terzo prende il paragrafo lì, non nel corpo", async () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    fx.down(40);
+    expect([fx.down(40), fx.down(40)]).toEqual([true, true]);
+    await settle();
+    await settle();
+    expect(fx.commands()).toEqual(["insert.editHeader", "caret.set", "select.word", "caret.set", "select.paragraph"]);
+    expect(fx.hit.mock.calls.every((call) => (call as unknown[])[3] === true)).toBe(true);
+    expect(fx.ctx.state.get().hf).toBe(true);
+    // Aperta, un clic da solo torna del testo.
+    vi.advanceTimersByTime(1000);
+    fx.down(800);
+    expect(fx.down(40)).toBe(false);
   });
 
   it("un clic fuori torna al testo e lascia il clic a chi mette il cursore; Esc anche", async () => {

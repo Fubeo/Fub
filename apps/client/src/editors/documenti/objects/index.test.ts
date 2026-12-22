@@ -185,7 +185,7 @@ describe("gli oggetti nel documento nuovo", () => {
     b.click(220, 320);
     b.key("ArrowRight");
     b.key("ArrowDown", { shiftKey: true });
-    expect(b.cmd.mock.calls).toEqual([
+    expect(b.cmd.mock.calls.filter(([name]) => name.startsWith("arrange"))).toMatchObject([
       ["arrange.nudge", { dx: 1, dy: 0 }, { join: false }],
       ["arrange.nudge", { dx: 0, dy: 10 }, { join: true }],
     ]);
@@ -241,8 +241,8 @@ describe("gli oggetti nel documento nuovo", () => {
     expect(b.chosen()).toBe(2);
     b.cmd.mockClear();
     b.key("Delete");
-    await vi.waitFor(() => expect(b.cmd).toHaveBeenCalledTimes(2));
-    expect(b.cmd.mock.calls.map(([, , extra]) => [extra?.selection?.anchor.off, extra?.join])).toEqual([[7, false], [0, true]]);
+    expect(b.cmd.mock.calls.map(([name, , extra]) => [name, extra?.join ?? false])).toEqual([["text.delete", false], ["text.delete", true]]);
+    expect(new TextDecoder().decode((await b.ctx.doc.state([]), await b.ctx.file.bytes()))).toBe(" Cara  Anna");
     await vi.waitFor(() => expect(b.chosen()).toBe(0));
   });
 

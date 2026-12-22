@@ -128,9 +128,8 @@ fn open_as(codec: Codec, bytes: &[u8], memory: Memory) -> Result<Opened, RichErr
     // Dove sta ciò che manca, prima di segnare la sola lettura: la prova
     // riparte dalla proiezione come la scrive l'apertura.
     projection.missing = match readonly {
-        Some(ReadOnly::Revisions) => crate::missing::revisions(&normal),
         Some(ReadOnly::Projection) => crate::missing::changes(&projection, &normal),
-        _ => Vec::new(),
+        _ => missing_revisions(readonly, &normal),
     };
     projection.readonly = readonly;
     Ok(Opened {
@@ -293,10 +292,7 @@ fn open_package_as(codec: Codec, bytes: &[u8], memory: Memory) -> Result<OpenedP
             None => Some(ReadOnly::Codec),
         },
     };
-    let missing = match readonly {
-        Some(ReadOnly::Revisions) => crate::missing::revisions(&normal),
-        _ => Vec::new(),
-    };
+    let missing = missing_revisions(readonly, &normal);
     Ok(OpenedPackage {
         converted: None,
         readonly,
@@ -526,15 +522,10 @@ fn normalized(mut document: Document) -> Document {
     document
 }
 
-/// Ciò che il documento stesso dice di sé.
+/// Ciò che il documento stesso dice di sé. Prima la protezione, che è la
+/// volontà di chi lo ha scritto: se ci sono anche revisioni che Fub non sa
+/// riscrivere, lo dice [`missing_revisions`].
 fn policy(document: &Document) -> Option<ReadOnly> {
-    let format = document
-        .revisions
-        .iter()
-        .any(|revision| revision.kind == RevisionKind::Format);
-    if format || revisions_outside_body(document) {
-        return Some(ReadOnly::Revisions);
-    }
     if document
         .settings
         .protection
@@ -543,7 +534,27 @@ fn policy(document: &Document) -> Option<ReadOnly> {
     {
         return Some(ReadOnly::Protected);
     }
-    None
+    unwritable_revisions(document).then_some(ReadOnly::Revisions)
+}
+
+/// Se ha revisioni che la superficie non riscrive: di formato, o fuori dal corpo.
+fn unwritable_revisions(document: &Document) -> bool {
+    document
+        .revisions
+        .iter()
+        .any(|revision| revision.kind == RevisionKind::Format)
+        || revisions_outside_body(document)
+}
+
+/// Dove stanno quelle revisioni in un documento che resta in sola lettura per
+/// loro, o perché è protetto e in più le ha. Vuoto negli altri casi.
+fn missing_revisions(readonly: Option<ReadOnly>, document: &Document) -> Vec<projection::Missing> {
+    match readonly {
+        Some(ReadOnly::Revisions | ReadOnly::Protected) if unwritable_revisions(document) => {
+            crate::missing::revisions(document)
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// Le due andate e ritorni. La proiezione passa dal JSON, come farà quella

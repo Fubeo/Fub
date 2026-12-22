@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createPartContext, type DocumentHandle, type DxStateValue, type PaneState, type PartContextHandle } from "../context";
+import { createPartContext, type DocumentHandle, type DxCommandExtra, type DxStateValue, type PaneState, type PartContextHandle } from "../context";
 import type { DocCommandState, DocPageState, DocPos } from "../engine/protocol";
-import { DocWorkerCallError, type DocCommandOutcome } from "../engine/client";
+import { DocCommandSkipped, DocWorkerCallError, type DocCommandOutcome } from "../engine/client";
 import type { DocShellPorts } from "../ports";
 import { mount } from "./index";
 import { drawingBox } from "./media";
@@ -65,7 +65,15 @@ function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
   const paneListeners = new Set<() => void>();
   const doc = {
     cmd: vi.fn(async (command: string, params?: unknown, extra?: unknown): Promise<DocCommandOutcome> => {
-      sent.push({ command, ...(params === undefined ? {} : { params }), ...(extra === undefined ? {} : { extra }) });
+      // L'incolla decide al suo turno che cosa mettere, o niente.
+      const decide = /^(edit\.paste|insert\.(picture|editHeader|editFooter)|styles\.modify)$/.test(command) ? (extra as DxCommandExtra | undefined)?.decide : undefined;
+      if (decide) {
+        const { onlyIf } = extra as DxCommandExtra;
+        if (onlyIf && !(await onlyIf)) throw new DocCommandSkipped(command);
+        const decided = await decide({} as never);
+        if (decided === null) throw new DocCommandSkipped(command);
+        sent.push({ command, params: decided });
+      } else sent.push({ command, ...(params === undefined ? {} : { params }), ...(extra === undefined ? {} : { extra }) });
       const result = command === "styles.list"
         ? [
             { id: "Normal", name: "Normal", kind: "paragraph", quick: true, next: null, look: { font: "Calibri", size: 11, bold: false, italic: false, caps: false, color: null, spaceBefore: 0, spaceAfter: 8, lineSpacing: 1.08 } },
@@ -85,6 +93,7 @@ function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
     hit: vi.fn(),
     caret: vi.fn(async () => ({ caret: { page: 1, x: 0, top: 0, height: 13, width: 1 }, rects: [], selection: SEL })),
     pageCount: () => 1,
+    busy: () => false,
     subscribe: () => () => {},
   } as unknown as DocumentHandle & { cmd: ReturnType<typeof vi.fn>; state: ReturnType<typeof vi.fn>; undo: ReturnType<typeof vi.fn> };
   const root = document.createElement("div");
@@ -99,6 +108,7 @@ function setup(initial: Partial<DxStateValue> = {}, ports: DocShellPorts = {}) {
     setSelection: () => {
       for (const listener of paneListeners) listener();
     },
+    seek: async (find) => (await find()) !== null,
     scroller,
     focused: () => false,
     caret: () => null,
@@ -304,8 +314,8 @@ describe("il vassoio del documento (T27)", () => {
     await vi.waitFor(() => expect(t.sent.filter((s) => s.command.startsWith("styles.") && s.command !== "styles.list").map((s) => s.command)).toEqual(["styles.create", "styles.modify"]));
     expect(t.sent.find((s) => s.command === "styles.create")!.params).toEqual({ name: `${styleLabel("heading 1")} 2` });
     const modify = t.doc.cmd.mock.calls.find((c) => c[0] === "styles.modify")!;
-    expect(modify[1]).toMatchObject({ style: "StileNuovo", chr: { font: "Georgia", size: 13, bold: true, color: "AA0000" }, next: "StileNuovo" });
-    expect(modify[2]).toEqual({ join: true });
+    expect(t.sent.find((s) => s.command === "styles.modify")!.params).toMatchObject({ style: "StileNuovo", chr: { font: "Georgia", size: 13, bold: true, color: "AA0000" }, next: "StileNuovo" });
+    expect(modify[2]).toMatchObject({ join: true });
   });
 
   it("in Lettura il vassoio lo dice al posto dei comandi", async () => {
@@ -442,7 +452,12 @@ describe("il vassoio del documento (T27)", () => {
   it("Ctrl+] e Ctrl+[ mandano al motore il passo e l'elenco delle misure, come azioni e da tastiera", async () => {
     const t = setup();
     await loaded(t);
-    const steps = (): unknown[] => t.sent.splice(0).map(({ command, params }) => [command, (params as { sizes: number[] }).sizes]);
+    // Con lo stato ancora da rileggere i parametri arrivano al turno del comando.
+    const steps = (): Promise<unknown[]> =>
+      Promise.all(t.sent.splice(0).map(async ({ command, params, extra }) => {
+        const { decide } = (extra ?? {}) as DxCommandExtra;
+        return [command, ((decide ? await decide(t.ctx.doc) : params) as { sizes: number[] }).sizes];
+      }));
     const sizes = [6, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72, 96];
     // Una misura sola o tante: il passo lo fa sempre il motore, da quella vera.
     for (const now of [20, null]) {
@@ -452,17 +467,17 @@ describe("il vassoio del documento (T27)", () => {
       expect(press(t.ime, "]", { ctrl: true }).defaultPrevented).toBe(true);
       press(t.ime, "[", { ctrl: true });
       t.handle.offers.actions()!.run("rich.font.shrink");
-      expect(steps()).toEqual([["format.growFont", sizes], ["format.shrinkFont", sizes], ["format.shrinkFont", sizes]]);
+      expect(await steps()).toEqual([["format.growFont", sizes], ["format.shrinkFont", sizes], ["format.shrinkFont", sizes]]);
     }
     // Sulla tastiera italiana la quadra aperta sta sul tasto «è».
     t.ime.dispatchEvent(new KeyboardEvent("keydown", { key: "è", code: "BracketLeft", ctrlKey: true, bubbles: true, cancelable: true }));
-    expect(steps()).toEqual([["format.shrinkFont", sizes]]);
+    expect(await steps()).toEqual([["format.shrinkFont", sizes]]);
     t.ctx.state.set({ mode: "lettura" });
     expect(press(t.ime, "]", { ctrl: true }).defaultPrevented).toBe(false);
     t.ctx.state.set({ mode: "pagina", readonly: true });
     expect(press(t.ime, "[", { ctrl: true }).defaultPrevented).toBe(false);
     expect(t.handle.offers.actions()!.state("rich.font.grow").enabled).toBe(false);
-    expect(steps()).toEqual([]);
+    expect(await steps()).toEqual([]);
   });
 
   it("le celle si uniscono da due in su e si dividono senza mischiarne il testo", async () => {
@@ -785,8 +800,12 @@ describe("il vassoio del documento (T27)", () => {
     expect(read).toHaveBeenCalledWith("../Foto/barche.png", "Documenti/Lettera.docx", expect.any(Number));
     expect(t.sent).toEqual([
       { command: "insert.picture", params: { data: "AQID" } },
-      { command: "arrange.wrap", params: { wrap: "square" }, extra: { join: true, selection: { anchor: { ...after, off: 0 }, focus: after } } },
+      { command: "arrange.wrap", params: { wrap: "square" }, extra: { join: true, onlyIf: expect.any(Promise), selection: expect.any(Function) } },
     ]);
+    // Dove sta l'immagine si sa quando è entrata: il testo prima del cursore.
+    const wrap = t.sent[1]!.extra as { onlyIf: Promise<boolean>; selection: () => unknown };
+    expect(await wrap.onlyIf).toBe(true);
+    expect(wrap.selection()).toEqual({ anchor: { ...after, off: 0 }, focus: after });
     // Chi chiude l'elenco senza scegliere non cambia niente.
     pick.mockResolvedValueOnce(null);
     t.btn("img").click();
@@ -937,7 +956,9 @@ describe("il menu del tasto destro (T27)", () => {
       const clipboard = t.handle.offers.menu(null)!.clipboard!;
       clipboard.run("copy");
       await vi.waitFor(() => expect(written).toEqual([["text/plain", "text/html"]]));
-      expect(t.sent.slice(-1)[0]).toEqual({ command: "edit.copy" });
+      expect(t.sent.slice(-1)[0]).toMatchObject({ command: "edit.copy" });
+      // La copia è arrivata negli appunti: da qui si incolla ciò che c'è lì.
+      await new Promise((r) => setTimeout(r, 0));
       clipboard.run("paste");
       await vi.waitFor(() => expect(t.sent.slice(-1)[0]).toEqual({ command: "edit.paste", params: { text: "ciao", html: "<b>ciao</b>", privateClipboard: false } }));
       clipboard.run("paste-plain");
@@ -1007,7 +1028,9 @@ describe("i nomi degli stili di Word", () => {
     expect(own.querySelector(".of-note")?.textContent).toBe(barText("band.note.foot") + barText("band.own"));
     own.querySelector<HTMLElement>('[data-x="page"]')!.click();
     await vi.waitFor(() => expect(t.ctx.state.get().hf).toBe(true));
-    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.editFooter", params: { page: 1 }, extra: { page: 1 } });
+    expect(t.sent[t.sent.length - 1]).toEqual({ command: "insert.editFooter", params: { page: 1 } });
+    // La pagina è quella del cursore al turno, anche per il motore.
+    expect(await (t.doc.cmd.mock.calls.slice(-1)[0]![2] as { page: () => Promise<number> }).page()).toBe(1);
 
     t.btn("foot").click();
     document.querySelector<HTMLElement>('.of-pop .tog[role="switch"]')!.click();

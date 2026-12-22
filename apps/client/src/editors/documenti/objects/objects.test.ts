@@ -1,7 +1,8 @@
 // I conti degli oggetti (T26), senza riquadro: le maniglie, la presa, il lazo.
 import { describe, expect, it } from "vitest";
 import type { DocObject } from "../engine/protocol";
-import { floats, fromLast, objectStart } from "./choice";
+import { objectStart } from "../object-at";
+import { floats, fromLast } from "./choice";
 import { around, bounds } from "./frame";
 import { boundsParams, moved, resized, turned } from "./handles";
 import { taken, traced, type LassoPoint } from "./lasso";
@@ -105,7 +106,7 @@ describe("la scelta", () => {
   it("si toglie dal fondo, e si muove solo ciò che galleggia", () => {
     const at = (path: number[], off: number) => object({ pos: { story: "body", path, off } });
     const list = [at([2], 0), at([10], 3), at([2], 9)];
-    expect(fromLast(list).map((o) => [...o.pos.path, o.pos.off])).toEqual([[10, 3], [2, 9], [2, 0]]);
+    expect(fromLast(list.map((o) => o.pos)).map((pos) => [...pos.path, pos.off])).toEqual([[10, 3], [2, 9], [2, 0]]);
     expect([object(), object({ wrap: "inline" }), object({ movable: false })].map(floats)).toEqual([true, false, false]);
   });
   it("la cornice di più oggetti li contiene anche ruotati", () => {
