@@ -296,7 +296,30 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   metterlo (`renameCaret`, con `selections` e `reveal`). Un fuoco che stava
   in un altro pannello non si sposta.
 - **Una cancellazione da fuori con testo non salvato.** La sessione si chiude,
-  il testo va in bozza e il riquadro offre «Ricrea la nota». Ricreata la nota
+  il testo va in bozza e il riquadro offre «Ricrea la nota», come l'avviso a
+  galla: il gesto è uno solo (`state/recreate-note.ts`). Crea il file soltanto
+  se non c'è (`resource_write` senza revisione, esclusiva anche per un file
+  nato durante la scrittura). Un file rinato non si scrive finché chi scriveva
+  non sceglie: con lo stesso testo si apre e basta; con un altro testo la nota
+  si apre col testo di chi scriveva, ferma in conflitto, e il file cambia solo
+  con «Mantieni il mio testo». L'offerta si ritira quando quel testo è in bozza
+  davvero, scritta dalla sessione in cui è rientrato e ancora aperta (`restore`
+  rende quella sessione, `Restored.protect` ne scrive la bozza): se la bozza non
+  si scrive, o la sessione si chiude prima, lo dice e resta. Se la nota rinata ha già modifiche sue, comprese
+  quelle che una superficie tiene ancora (`recordHeld`), non le copre: mette
+  prima il testo nella Cronologia (`version.keep`), perché la bozza della nota è
+  ormai di quelle modifiche. Fra un vault e l'altro nessun testo rientra: `restore`
+  rifiuta da quando le sessioni si chiudono a quando la finestra è nel vault
+  nuovo (`vaultVisit`, perché la radice da sola nomina ancora quello di prima).
+  Se intanto si è aperto un altro vault cerca il
+  testo fra le bozze di quello di prima, poi lo mette nella sua Cronologia.
+  L'avviso dice dov'è il testo soltanto dopo averlo controllato; se non è in
+  nessuno dei due posti dice che sta solo lì, e quell'avviso non cade per far
+  posto ad altri. Di un vault già chiuso non dice che cosa ne è del file, perché
+  l'host risponde come per un file che manca: chiede di riaprirlo. Un foglio di calcolo da qui non si
+  scrive mai, perché il suo testo è il giornale delle celle: se il file manca lo
+  dice, se è rinato apre lo stesso conflitto, e le celle si innestano solo con
+  «Mantieni il mio testo». Ricreata la nota
   col testo della bozza, la bozza se ne va (`discardRemovedDraft`, dopo che la
   sua scrittura è finita): alla riapertura non c'è un conflitto con un disco
   che le è uguale. Si scarta soltanto la bozza che tiene il testo ricreato:

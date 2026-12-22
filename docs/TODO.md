@@ -3,6 +3,8 @@
 ## In coda
 
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
+- CI: il banco della WebView vera non resta più appeso per ore quando l'app non parte (main ferma 5 ore il 22 dicembre)
+- Telemetria: ogni numero dice da dove viene e con quale assetto di lavoro è nato, i cambi del modo di lavorare si confrontano prima e dopo, e una o due volte al giorno chi lavora rilegge il proprio metodo
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -54,10 +56,8 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Margine ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-margine/PLAN.md))
 
-- Finestra stretta: il velo dietro una barra laterale aperta lascia scoperta una fascia in basso, alta quanto la vecchia banda di stato (`.drawer-scrim`, `--status-h`)
-
-- T16 · Le mappe della Scrivania e del legato
 - T18 · La barra di lettura nei PDF lunghi
+- lieve · Scrivania e foglio vuoto: davanti al nome di una nota c'è sempre il foglio, mentre il prototipo mostra la sua emoji e il calendario per le note del giorno; i dati della Scrivania (`dashboard/desk.rs`) devono portare la figura
 
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))
 
@@ -79,15 +79,14 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
-- media · «Ricrea la nota» su un avviso di file tolto riscrive sopra il file che intanto è rinato con lo stesso nome, senza confrontarlo (`state/document-controller.ts`, `document_removed`: base `dictated`; i file senza formato usano già una creazione esclusiva; letto, da provare)
 - media · Il testo non confermato si perde ancora senza avviso chiudendo la scheda o il riquadro che lo contiene, e con un clic fuori dai riquadri a comparsa e dalle finestre col velo (nota del disegno, collegamento), dove anche la X di Fub conta come clic sul velo (`kit/popover.ts`, `ui/dialogs.ts`)
 - lieve · Lavagna: Invio premuto su una scheda mentre la sua nota si carica non la attiva, nemmeno a caricamento finito (visto nel banco con la risposta rallentata, da provare)
 - lieve · Disegno: dopo Annulla o Ripeti, o quando un altro riquadro cambia il testo, un oggetto scelto che non ha un id può scambiarsi con un altro (per Annulla dovrebbe bastare `followSteps`; letto, da provare)
 - lieve · Documento Word: se il file viene cancellato da fuori mentre il motore tace, l'avviso dice che il testo è in bozza anche se l'ultimo tasto non c'è ancora; i fogli lo segnalano già (`lost`; letto, da provare)
 - lieve · Margine: la disposizione arriva all'host 250 ms dopo la modifica, e chiudendo o ricaricando subito il nome appena dato a una scheda si può perdere (`ui/margin/vault-layout.ts`; letto, da provare)
-- lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
 
 - lieve · Foglio: Annulla dalla barra con una cella aperta, l'apertura di un'altra cella e la sola lettura decisa dalla shell chiudono la cella senza provare la sua formula; alcune superfici del disegno si staccano senza aspettare (letto nel codice, non provato)
+- lieve · Scrivania: spuntando un compito da tastiera il ridisegno può far perdere il fuoco; Ctrl+Maiusc+↑↓ sposta il riquadro senza la sua corsa; «Altre 1 note con scadenze non lette» non ha il singolare (`ui/desk-board.ts`; letto, da provare)
 
 - lieve · Chiudendo o ricaricando Fub restano scoperti: i campi del disegno «Completo» che scrivono attraverso il motore (il nome di una tavola), una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 

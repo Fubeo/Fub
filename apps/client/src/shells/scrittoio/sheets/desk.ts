@@ -56,6 +56,7 @@ import { identifier } from "../../../ui/a11y";
 import { allCommands, displayBinding, type CommandEntry } from "../../../ui/commands";
 import { iconEl, registerIcon } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { noteIcon } from "../../../ui/margin/icons";
 import { notify } from "../../../ui/notify";
 import { startCommand } from "../../../ui/palette";
 import { primaryView } from "../../../ui/primary-views";
@@ -212,7 +213,8 @@ export function mountDesk(lifetime: Lifetime): void {
         label: t(action.label),
         icon: action.icon,
         primary: Boolean(action.primary),
-        chord: displayBinding(entry.binding ?? null),
+        // La scorciatoia la dice solo «Apri una nota», come nel prototipo (`deskActs`).
+        chord: action.id === OPEN_NOTE ? displayBinding(entry.binding ?? null) : null,
       });
     }
     return found;
@@ -226,7 +228,7 @@ export function mountDesk(lifetime: Lifetime): void {
     const name = document.createElement("span");
     name.className = "d-name";
     name.textContent = pageName(doc);
-    button.append(iconEl("note") ?? "", name);
+    button.append(noteIcon(), name);
     if (note !== "") {
       const more = document.createElement("small");
       more.textContent = note;

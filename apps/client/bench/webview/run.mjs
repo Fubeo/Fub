@@ -11,6 +11,8 @@
 //        [--gc=no] [--rounds=N]  (i giri di R1, di serie 15)
 //        [--x11 | --wayland]  (con WAYLAND_DISPLAY: --x11 sotto Xvfb, --wayland sullo schermo)
 //        [--hz=N]  (la frequenza dello schermo, se il banco non la legge: `refresh.mjs`)
+//        [--start-timeout=120] [--exit-timeout=30] [--stop-timeout=5]  (secondi: un avvio
+//        dell'app, l'uscita di quella chiusa, l'uscita dei processi dopo SIGTERM)
 //
 // Avvia `tauri-driver` con un vault e una configurazione scritti in una
 // cartella temporanea (`fixtures.mjs`): la sonda è accesa dalle impostazioni
@@ -29,7 +31,7 @@
 // Windows: `tauri-driver` + msedgedriver della stessa versione di WebView2.
 // macOS: nessun driver per WKWebView; la procedura a mano è in
 // `docs/development/webview-measurements.md`.
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, hostname, loadavg, release, tmpdir, totalmem, type as osType } from "node:os";
@@ -46,7 +48,8 @@ import { INDEXING_SCRIPT } from "./indexing.mjs";
 import { TILES_SCRIPT } from "./tiles.mjs";
 import { S1_ROUNDS, S1_ROUND_GAP_MS, S1_TYPED, s1Note, s1Values } from "./typing.mjs";
 import { s2Run } from "./switching.mjs";
-import { commandLines, gtkWatcher, openWithGtkRetry, waylandProblem, xvfbResetProblem } from "./display.mjs";
+import { commandLines, gtkWatcher, openWithRetry, waylandProblem, xvfbResetProblem } from "./display.mjs";
+import { appLeft, cleanOnSignal, exitIfHeld, killDriver, spawnDriver, stopDriver } from "./processi.mjs";
 import { panGesture, panNote, requestedWindow, windowNote } from "./gesture.mjs";
 import { s11 } from "./pdf.mjs";
 
@@ -67,6 +70,15 @@ const port = Number(args.port ?? 4444);
 const gcAsked = args.gc !== "no";
 /// WebKitWebDriver sulla porta dopo: due banchi con `--port` diversi non si pestano.
 const nativePort = port + 1;
+/// Quanto si aspetta un avvio dell'app prima di riprovarlo (`openWithRetry`).
+/// Sul runner la prima pagina arriva fra 10 e 31 s dopo l'avvio (due corse di
+/// `main` del 22 dicembre 2026): 120 s sono quattro volte tanto, e due
+/// tentativi costano meno dei cinque minuti che prima se ne andavano in uno.
+const START_MS = Number(args["start-timeout"] ?? 120) * 1000;
+/// Quanto si aspetta che l'app di una sessione chiusa esca da sé.
+const EXIT_MS = Number(args["exit-timeout"] ?? 30) * 1000;
+/// Quanto i processi del driver hanno per uscire dopo SIGTERM, prima di SIGKILL.
+const STOP_MS = Number(args["stop-timeout"] ?? 5) * 1000;
 const base = `http://127.0.0.1:${port}`;
 
 const CTRL = "";
@@ -91,6 +103,10 @@ let collector = { skipped: "non ancora costruita" };
 /// parte dal suo stderr.
 let driver = null;
 const gtkListeners = new Set();
+/// Gli avvii riprovati, con lo scenario e il motivo: vanno nel referto.
+const retries = [];
+/// La cartella temporanea della corsa (`main`).
+let root = null;
 /// L'ambiente del driver: il vault e la configurazione del banco.
 let driverEnv = null;
 /// Il vault del banco, nella cartella temporanea: S8 legge dal disco i byte
@@ -1828,89 +1844,64 @@ async function keep(session, id) {
   }
 }
 
-/// Ferma `tauri-driver` e ciò che ha avviato, e aspetta che esca (al più 10 s).
-async function stopDriver(driver) {
-  const exited = new Promise((done) => {
-    if (driver.exitCode !== null || driver.signalCode !== null) done();
-    else driver.once("exit", done);
-  });
-  try {
-    if (process.platform === "win32") driver.kill();
-    else process.kill(-driver.pid, "SIGTERM");
-  } catch {
-    // Già uscito.
-  }
-  await Promise.race([exited, new Promise((done) => setTimeout(done, 10_000).unref())]);
-}
+const stopAll = () => stopDriver(driver, { graceMs: STOP_MS, log: (text) => console.log(text) });
 
 /// Avvia `tauri-driver` e aspetta che risponda. Il suo stderr, che l'app e
 /// WebKitWebDriver ereditano, si ricopia com'è e si legge: la riga di GTK che
-/// non parte va a `launch` (`openWithGtkRetry`).
+/// non parte va a `launch` (`openWithRetry`).
 async function startDriver() {
-  driver = spawn(args.driver ?? "tauri-driver", [
+  const watch = gtkWatcher((line) => {
+    for (const listener of gtkListeners) listener(line);
+  });
+  driver = spawnDriver(args.driver ?? "tauri-driver", [
     "--port", String(port), "--native-port", String(nativePort),
     ...(args["native-driver"] ? ["--native-driver", args["native-driver"]] : []),
   ], {
     env: driverEnv,
-    stdio: ["ignore", "inherit", "pipe"],
-    // Un gruppo di processi suo: alla fine si ferma il driver con l'app e
-    // WebKitWebDriver che ha avviato, non soltanto `tauri-driver`.
-    detached: process.platform !== "win32",
+    onStderr: (text) => {
+      process.stderr.write(text);
+      watch(text);
+    },
   });
   driverPid = driver.pid;
-  const watch = gtkWatcher((line) => {
-    for (const listener of gtkListeners) listener(line);
-  });
-  driver.stderr.on("data", (chunk) => {
-    process.stderr.write(chunk);
-    watch(chunk.toString("utf8"));
-  });
-  await waitForDriver(base);
-}
-
-/// Quanto si aspetta al più che l'app della sessione chiusa esca.
-const APP_EXIT_MS = 30_000;
-
-/// Aspetta che l'app della sessione appena chiusa e i processi della sua
-/// WebView siano usciti, guardando i discendenti del driver per PID. Fub ha
-/// un'istanza sola (plugin single-instance): un'app che parte mentre la
-/// vecchia è ancora viva le cede, e il driver aspetta una finestra che non
-/// arriva (S9 dopo S3 in T46, «UND_ERR_HEADERS_TIMEOUT»). Se dopo
-/// `APP_EXIT_MS` resta qualcosa lo dice, e si va avanti. Fuori da Linux i
-/// processi non si leggono: resta la pausa di prima.
-async function appGone(label) {
-  if (descendants(driverPid) === null) {
-    await pause(3_000);
-    return;
-  }
-  const deadline = performance.now() + APP_EXIT_MS;
-  for (;;) {
-    const left = descendants(driverPid);
-    if (left.length === 0) return;
-    if (performance.now() > deadline) {
-      console.log(`⚠ ${label}: dopo ${APP_EXIT_MS / 1000} s restano processi dell'app di prima (${left.map((p) => `${p.comm} ${p.pid}`).join(", ")}): parte lo stesso`);
-      return;
-    }
-    await pause(50);
+  const waiting = new AbortController();
+  try {
+    await Promise.race([waitForDriver(base, undefined, waiting.signal), driver.failed]);
+  } finally {
+    waiting.abort();
   }
 }
 
 /// L'app di una sessione nuova, avviata soltanto quando quella di prima è
-/// uscita (`appGone`). Se muore perché GTK non parte, un solo nuovo tentativo
-/// col driver riavviato, e lo dice (`openWithGtkRetry`, #287).
-async function launch(label) {
-  await appGone(label);
-  return openWithGtkRetry(label, {
-    open: (signal) => openSession(base, app, { signal }),
+/// uscita (`appLeft`). Se muore perché GTK non parte, o non risponde, un solo
+/// nuovo tentativo col driver riavviato, detto nel log e nel referto
+/// (`openWithRetry`, #287). `prepare` gira prima di ogni tentativo: il secondo
+/// non trova ciò che il primo ha già fatto.
+async function launch(label, prepare = () => {}) {
+  const restart = async () => {
+    await stopAll();
+    await startDriver();
+  };
+  const left = await appLeft(driverPid, EXIT_MS);
+  if (left) {
+    console.log(`⚠ ${label}: dopo ${EXIT_MS / 1000} s restano processi dell'app di prima (${left}): driver riavviato`);
+    await restart();
+  }
+  return openWithRetry(label, {
+    open: (signal) => {
+      prepare();
+      return openSession(base, app, { signal });
+    },
     watch: (listener) => {
       gtkListeners.add(listener);
       return () => gtkListeners.delete(listener);
     },
-    restart: async () => {
-      await stopDriver(driver);
-      await startDriver();
+    restart,
+    log: (text) => {
+      retries.push(text);
+      console.log(text);
     },
-    log: (text) => console.log(text),
+    timeoutMs: START_MS,
   });
 }
 
@@ -1935,7 +1926,7 @@ async function main() {
   const limits = budgets[budgetsKind];
   if (!limits) throw new Error(`budgets.json non ha la sezione «${budgetsKind}»`);
   mkdirSync(out, { recursive: true });
-  const root = mkdtempSync(join(tmpdir(), "fub-webview-"));
+  root = mkdtempSync(join(tmpdir(), "fub-webview-"));
   const { vault, config } = writeFixtures(root);
   // L'estensione della raccolta forzata di R1, in una cartella della corsa.
   if (!only.has("R1")) collector = { skipped: "R1 non gira" };
@@ -2016,10 +2007,11 @@ async function main() {
       // nell'ambiente; lo scenario dopo torna su un driver senza.
       const wantGc = id === "R1" && collector.dir !== undefined;
       if (wantGc !== driverGc) {
-        // Fermare il driver ferma anche l'app di prima: `launch` non ha più
-        // niente da aspettare. Il driver nuovo, e quello che `launch` riavvia
-        // se GTK non parte, prendono l'ambiente di `driverEnv`.
-        await stopDriver(driver);
+        // Fermare il driver ferma anche l'app di prima e aspetta che esca:
+        // `launch` guarda i discendenti del driver nuovo, e un'app vecchia
+        // ancora viva si prenderebbe l'avvio (istanza sola). Il driver nuovo,
+        // e quello che `launch` riavvia, prendono l'ambiente di `driverEnv`.
+        await stopAll();
         if (wantGc) driverEnv = { ...driverEnv, [GC_ENV]: collector.dir };
         else {
           driverEnv = { ...driverEnv };
@@ -2035,10 +2027,10 @@ async function main() {
       // non sono cambiate, l'avvio dopo un altro trova l'indice pronto: il
       // dato derivato del vault (`.fub/data`) si toglie, e l'indice riparte
       // da capo come al primo avvio.
-      if (id === "I1") rmSync(join(benchVault, ".fub", "data"), { recursive: true, force: true });
+      const prepare = id === "I1" ? () => rmSync(join(benchVault, ".fub", "data"), { recursive: true, force: true }) : undefined;
       let session;
       try {
-        session = await launch(id);
+        session = await launch(id, prepare);
       } catch (error) {
         failed++;
         // `fetch` dice «fetch failed» e la causa (la porta, il timeout) è in `cause`.
@@ -2108,10 +2100,10 @@ async function main() {
       }
     }
   } finally {
-    await stopDriver(driver);
-    // L'app che si chiude può scrivere nel vault ancora un attimo: la
-    // rimozione riprova, e una cartella temporanea che resta non cancella le
-    // misure già prese.
+    await stopAll();
+    // I processi sono usciti e nessuno scrive più qui; se uno è rimasto lo
+    // stesso, la rimozione riprova, e una cartella temporanea che resta non
+    // cancella le misure già prese.
     try {
       rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     } catch (error) {
@@ -2129,6 +2121,8 @@ async function main() {
     display,
     cap,
     render: results.F1?.report?.render ?? null,
+    // Gli avvii che hanno voluto un secondo tentativo.
+    retries,
     load: loadavg().map((x) => Math.round(x * 10) / 10),
     results,
   };
@@ -2147,5 +2141,10 @@ if (problem) {
   console.error(problem);
   process.exitCode = 2;
 } else {
+  cleanOnSignal(() => {
+    killDriver(driver);
+    if (root) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  });
   await main();
+  exitIfHeld(10_000, (text) => console.log(text));
 }

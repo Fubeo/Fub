@@ -1960,12 +1960,12 @@ body[data-context-menu] > .toast-stack {
 
 /* ── L'adattamento ───────────────────────────────────────────────────────── */
 
-/* Il velo sta dietro il cassetto in sovrapposizione e copre i fogli, non la
-   cornice: binario e banda di stato restano vivi, così si cambia pannello
-   senza prima chiudere quello aperto. */
+/* Il velo sta dietro il cassetto in sovrapposizione e copre i fogli fino in
+   fondo alla finestra, riga di stato compresa; barra del titolo e binario
+   restano vivi, così si cambia pannello senza prima chiudere quello aperto. */
 .drawer-scrim {
   position: fixed;
-  inset: var(--titlebar-h) 0 var(--status-h) var(--rail-w);
+  inset: var(--titlebar-h) 0 0 var(--rail-w);
   z-index: calc(var(--z-drawer) - 1);
 }
 

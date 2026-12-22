@@ -1,0 +1,1408 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai cornice-legato` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+ "prototipo": "cornice-legato",
+ "ramo": "piano/cornice-finestra",
+ "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+ "file": "PLAN-ui/fub-simulatore.html",
+ "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "legato.pillola.arriva": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "pillola": {
+       "prototipo": ".rp-pill",
+       "proprieta": [
+        "opacity",
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pillola": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 180,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 500,
+     "finestre": {
+      "pillola": [
+       0,
+       45,
+       90,
+       135,
+       180
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      28.333,
+      45,
+      61.667,
+      73.333,
+      90,
+      106.667,
+      118.333,
+      135,
+      151.667,
+      163.333,
+      180,
+      196.667,
+      500
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1061.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1061.3570556640625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.0837217"
+         }
+        }
+       }
+      },
+      {
+       "t": 28.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1060.6541748046875,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.200869"
+         }
+        }
+       }
+      },
+      {
+       "t": 45,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1059.4083251953125,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 61.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1058.306640625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.592131"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1057.70166015625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.692959"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1057.044921875,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1056.57861328125,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.88013"
+         }
+        }
+       }
+      },
+      {
+       "t": 118.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1056.339599609375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.919963"
+         }
+        }
+       }
+      },
+      {
+       "t": 135,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1056.0966796875,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 151.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.947265625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.985356"
+         }
+        }
+       }
+      },
+      {
+       "t": 163.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.888427734375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.995151"
+         }
+        }
+       }
+      },
+      {
+       "t": 180,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 196.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pillola": null
+     },
+     "dopo": {
+      "pillola": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "pillola": {
+       "prototipo": ".rp-pill",
+       "proprieta": [
+        "opacity",
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pillola": []
+     },
+     "fine": 0,
+     "finestre": {
+      "pillola": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pillola": null
+     },
+     "dopo": {
+      "pillola": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "pillola": {
+       "prototipo": ".rp-pill",
+       "proprieta": [
+        "opacity",
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pillola": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 180,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 500,
+     "finestre": {
+      "pillola": [
+       0,
+       45,
+       90,
+       135,
+       180
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      28.333,
+      45,
+      61.667,
+      73.333,
+      90,
+      106.667,
+      118.333,
+      135,
+      151.667,
+      163.333,
+      180,
+      196.667,
+      500
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1061.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1061.3570556640625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.0837217"
+         }
+        }
+       }
+      },
+      {
+       "t": 28.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1060.6541748046875,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.200869"
+         }
+        }
+       }
+      },
+      {
+       "t": 45,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1059.4083251953125,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 61.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1058.306640625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.592131"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1057.70166015625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.692959"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1057.044921875,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1056.57861328125,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.88013"
+         }
+        }
+       }
+      },
+      {
+       "t": 118.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1056.339599609375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.919963"
+         }
+        }
+       }
+      },
+      {
+       "t": 135,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1056.0966796875,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 151.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.947265625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.985356"
+         }
+        }
+       }
+      },
+      {
+       "t": 163.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.888427734375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.995151"
+         }
+        }
+       }
+      },
+      {
+       "t": 180,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 196.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pillola": null
+     },
+     "dopo": {
+      "pillola": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "pillola": {
+       "prototipo": ".rp-pill",
+       "proprieta": [
+        "opacity",
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pillola": []
+     },
+     "fine": 0,
+     "finestre": {
+      "pillola": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          1055.859375,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pillola": null
+     },
+     "dopo": {
+      "pillola": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "legato.pillola.via": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "pillola": {
+       "prototipo": ".rp-pill",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pillola": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 160,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 160,
+     "finestre": {
+      "pillola": [
+       0,
+       40,
+       80,
+       120,
+       160
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      23.333,
+      40,
+      56.667,
+      63.333,
+      80,
+      96.667,
+      103.333,
+      120,
+      136.667,
+      143.333,
+      160
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.898682"
+         }
+        }
+       }
+      },
+      {
+       "t": 23.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.823032"
+         }
+        }
+       }
+      },
+      {
+       "t": 40,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.591489"
+         }
+        }
+       }
+      },
+      {
+       "t": 56.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.388211"
+         }
+        }
+       }
+      },
+      {
+       "t": 63.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.323444"
+         }
+        }
+       }
+      },
+      {
+       "t": 80,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.197597"
+         }
+        }
+       }
+      },
+      {
+       "t": 96.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.111966"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.0863905"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.039541"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.0124689"
+         }
+        }
+       }
+      },
+      {
+       "t": 143.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.0061844"
+         }
+        }
+       }
+      },
+      {
+       "t": 160,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pillola": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "pillola": null
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "pillola": {
+       "prototipo": ".rp-pill",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pillola": null
+     },
+     "fine": 0,
+     "finestre": {
+      "pillola": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pillola": null
+       }
+      }
+     ],
+     "prima": {
+      "pillola": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "pillola": null
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "pillola": {
+       "prototipo": ".rp-pill",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pillola": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 160,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 160,
+     "finestre": {
+      "pillola": [
+       0,
+       40,
+       80,
+       120,
+       160
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      23.333,
+      40,
+      56.667,
+      63.333,
+      80,
+      96.667,
+      103.333,
+      120,
+      136.667,
+      143.333,
+      160
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.898682"
+         }
+        }
+       }
+      },
+      {
+       "t": 23.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.823032"
+         }
+        }
+       }
+      },
+      {
+       "t": 40,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.591489"
+         }
+        }
+       }
+      },
+      {
+       "t": 56.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.388211"
+         }
+        }
+       }
+      },
+      {
+       "t": 63.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.323444"
+         }
+        }
+       }
+      },
+      {
+       "t": 80,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.197597"
+         }
+        }
+       }
+      },
+      {
+       "t": 96.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.111966"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.0863905"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.039541"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.0124689"
+         }
+        }
+       }
+      },
+      {
+       "t": 143.333,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0.0061844"
+         }
+        }
+       }
+      },
+      {
+       "t": 160,
+       "letture": {
+        "pillola": {
+         "rect": [
+          746.5546875,
+          -3.140625,
+          190.890625,
+          28
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "pillola": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "pillola": null
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "pillola": {
+       "prototipo": ".rp-pill",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "pillola": null
+     },
+     "fine": 0,
+     "finestre": {
+      "pillola": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "pillola": null
+       }
+      }
+     ],
+     "prima": {
+      "pillola": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "pillola": null
+     }
+    }
+   }
+  }
+ }
+}

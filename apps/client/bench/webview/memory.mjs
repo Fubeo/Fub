@@ -23,7 +23,7 @@ function stat(pid) {
     const comm = raw.slice(raw.indexOf("(") + 1, close);
     const fields = raw.slice(close + 2).split(" ");
     // utime e stime, i campi 14 e 15 di proc(5), in tick di `CLK_TCK`.
-    return { pid, comm, state: fields[0], ppid: Number(fields[1]), ticks: Number(fields[11]) + Number(fields[12]) };
+    return { pid, comm, state: fields[0], ppid: Number(fields[1]), session: Number(fields[3]), ticks: Number(fields[11]) + Number(fields[12]) };
   } catch {
     return null;
   }
@@ -51,13 +51,22 @@ function group(comm) {
   return "altro";
 }
 
+const allProcesses = () => readdirSync("/proc").filter((name) => /^\d+$/.test(name)).map(Number).map(stat).filter(Boolean);
+
+/// I processi vivi della sessione `sid` (`setsid`), anche quelli passati a init
+/// perché il padre è uscito. Soltanto Linux; altrove `null`.
+export function sessionProcesses(sid) {
+  if (process.platform !== "linux") return null;
+  return allProcesses().filter((proc) => proc.session === sid && proc.state !== "Z" && proc.state !== "X");
+}
+
 /// I discendenti vivi di `root` che non sono un driver: l'app e i processi
 /// della sua WebView, `{ pid, comm, state, ppid, ticks, group }`. Un processo
 /// zombie (già uscito, non ancora raccolto dal padre) non conta. Soltanto
 /// Linux; altrove `null`.
 export function descendants(root) {
   if (process.platform !== "linux") return null;
-  const all = readdirSync("/proc").filter((name) => /^\d+$/.test(name)).map(Number).map(stat).filter(Boolean);
+  const all = allProcesses();
   const children = new Map();
   for (const proc of all) {
     if (!children.has(proc.ppid)) children.set(proc.ppid, []);

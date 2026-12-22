@@ -1491,12 +1491,17 @@ export function mountBaseSurface(
       }
       viewport.focus({ preventScroll: true });
     };
-    const renderWindow = (top = viewport.scrollTop) => {
+    // Le righe disegnate: uno scorrimento che non le cambia (di lato, di pochi pixel) non le rifà.
+    let drawnRows = "";
+    const renderWindow = (top = viewport.scrollTop, scrolled = false) => {
       // La finestra è alta quanto il suo contenuto fino al tetto: al primo
       // disegno la tabella è ancora vuota e `clientHeight` ne direbbe solo
       // l'intestazione, così le righe sotto le prime non comparirebbero mai
       // senza uno scorrimento. Le righe da disegnare sono quelle del tetto.
       const range = uniformRowRange(items.length, top, Math.max(viewport.clientHeight, TABLE_VIEWPORT_HEIGHT), TABLE_ROW_HEIGHT);
+      const wantedRows = range ? `${range.start}-${range.end}` : "nessuna";
+      if (scrolled && wantedRows === drawnRows) return;
+      drawnRows = wantedRows;
       // Il ridisegno delle righe toglie il campo col fuoco: il fuoco torna su
       // di lui (la stessa cella), come dopo un ridisegno della tabella intera.
       const kept = tableFocusOf(document.activeElement);
@@ -1654,7 +1659,7 @@ export function mountBaseSurface(
       pick({ anchor: picked.anchor, focus: next });
       reveal(next.row);
     });
-    viewport.addEventListener("scroll", () => renderWindow());
+    viewport.addEventListener("scroll", () => renderWindow(undefined, true));
     // Il piede: il conteggio sotto la nota, i riepiloghi del core sotto le
     // loro colonne. Resta in fondo alla finestra mentre si scorre.
     table.append(tableFooter({

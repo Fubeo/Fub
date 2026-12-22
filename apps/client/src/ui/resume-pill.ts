@@ -9,9 +9,9 @@ import { onResumed, type ResumedSpot } from "../state/resume";
 import { onEvent } from "../state/kernel";
 import { settings } from "../host/query";
 import { settingTouches } from "../state/setting-change";
-import { reducedMotion } from "../theme/reduced-motion";
 import { t } from "../i18n/strings";
 import { openLifetime, type Lifetime } from "./lifetime";
+import { openRuns } from "./margin/motion";
 
 const RESUME_NOTE_KEY = "files.resume-note";
 const INITIAL_HIDE_MS = 4000;
@@ -34,6 +34,7 @@ export function mountResumePill(lifetime: Lifetime, options: ResumePillOptions =
   let enabled = options.initialEnabled ?? true;
   let activeLife: Lifetime | null = null;
   let activeEl: HTMLElement | null = null;
+  const runs = openRuns(lifetime);
 
   const rereadSetting = async (): Promise<void> => {
     try {
@@ -53,18 +54,14 @@ export function mountResumePill(lifetime: Lifetime, options: ResumePillOptions =
     activeLife = null;
     life?.close();
     if (!el) return;
-    if (immediate || reducedMotion() || typeof el.animate !== "function") {
+    if (immediate) {
+      runs.stop(el);
       el.remove();
       return;
     }
-    const anim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 160,
-      easing: "ease",
-      fill: "forwards",
-    });
-    const finish = () => el.remove();
-    anim.onfinish = finish;
-    anim.oncancel = finish;
+    // Mentre se ne va non prende più i clic.
+    el.style.pointerEvents = "none";
+    runs.tween(el, [{ opacity: 1 }, { opacity: 0 }], 160, () => el.remove());
   };
 
   const show = (spot: ResumedSpot): void => {
@@ -100,15 +97,14 @@ export function mountResumePill(lifetime: Lifetime, options: ResumePillOptions =
     host.append(pill);
     activeEl = pill;
 
-    if (!reducedMotion() && typeof pill.animate === "function") {
-      pill.animate(
-        [
-          { opacity: 0, transform: "translate(-50%, 6px)" },
-          { opacity: 1, transform: "translate(-50%, 0)" },
-        ],
-        { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-      );
-    }
+    runs.tween(
+      pill,
+      [
+        { opacity: 0, transform: "translate(-50%, 6px)" },
+        { opacity: 1, transform: "translate(-50%, 0)" },
+      ],
+      180,
+    );
 
     const arrivedAt = performance.now();
 
