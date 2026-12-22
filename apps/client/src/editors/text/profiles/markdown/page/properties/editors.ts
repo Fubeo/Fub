@@ -27,7 +27,7 @@ import { errorText } from "../../../../../../host/errors";
 import { pageName } from "../../../../../../rules/mirrored";
 import { pathWithoutExtension } from "../../kinds";
 import { composingKey } from "../../../../../../kit/ime";
-import { declareField } from "../../../../../../state/open-fields";
+import { declareField, declareUnsent } from "../../../../../../state/open-fields";
 
 /// Un editor aperto su una chiave: l'impronta che porta alla scrittura.
 interface Session {
@@ -419,13 +419,16 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     timeToggle.replaceChildren(...(figure ? [figure] : []), liveStrings.t(withTime ? "page.properties.date.remove_time" : "page.properties.date.add_time"));
   };
 
+  /// Una data scelta ha trovato il valore cambiato sotto, e aspetta conferma.
+  let conflict = false;
   /// Scrive la data (con l'ora, se c'è), o la toglie con `""`.
   const write = (date: string, at: string | null = null): void => {
     const hour = at ?? (timeInput.value || time);
     const clock = hour || "09:00";
     const value = date === "" ? "" : withTime ? `${date}${separator}${clock}${clock === written ? stamp?.[3] ?? "" : ""}` : date;
     const outcome = commit(state, value === "" ? "" : { date: value });
-    if (outcome === "conflict") {
+    conflict = outcome === "conflict";
+    if (conflict) {
       say(note, conflictText(state));
       selected = date || null;
       drawGrid(false);
@@ -491,6 +494,7 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
     const empty = input.value.trim() === "";
     input.toggleAttribute("aria-invalid", !empty && !parsed);
     say(note, null);
+    conflict = false;
     if (parsed || empty) {
       selected = parsed?.date ?? original;
       cursor = selected ?? today;
@@ -539,6 +543,16 @@ export function openDateEditor(entry: PropertyEntry, kind: "date" | "date_time",
   drawGrid(false);
   drawTime();
   const popover = popoverFor(anchor, body, liveStrings.t("page.properties.date.label", { key: entry.key }), host, life, own);
+  // Un clic fuori lascia il valore di prima: chi porta via la pagina si ferma sul
+  // testo, sull'ora cambiata o su un conflitto aperto.
+  const retimed = () => withTime && timeInput.value !== time;
+  own.add(declareUnsent({
+    name: () => entry.key,
+    field: () => (input.value.trim() === "" && retimed() ? timeInput : input),
+    holds: () => input.value.trim() !== "" || retimed() || conflict,
+    gesture: "confirm",
+    conflict: () => (conflict ? conflictText(state) : null),
+  }));
   input.focus();
   return popover;
 }
@@ -638,6 +652,14 @@ export function openListEditor(entry: PropertyEntry, kind: "list" | "tags", anch
   });
   draw();
   const popover = popoverFor(anchor, body, liveStrings.t("page.properties.list.label", { key: entry.key }), host, life, own);
+  // Come la data: la voce scritta a metà, o le voci che aspettano una conferma.
+  own.add(declareUnsent({
+    name: () => entry.key,
+    field: () => input,
+    holds: () => input.value.trim() !== "" || pending !== null,
+    gesture: "confirm",
+    conflict: () => (pending ? conflictText(state) : null),
+  }));
   input.focus();
   return popover;
 }

@@ -548,6 +548,7 @@ export function traySpec(ctx: TrayContext): OfficeBarSpec<RibbonView> {
       // Il pennello è del motore (`engine-pennello.ts`): prende il formato
       // della cella attiva e lo posa sulla prossima selezione.
       on: () => engine.painting?.() === true,
+      inHand: true,
       run: () => {
         engine.startPaint?.();
         engine.focus();

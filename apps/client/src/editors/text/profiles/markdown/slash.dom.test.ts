@@ -5,11 +5,12 @@
 // lascia il testo, e l'editor dice di avere un elenco finché il pannello è aperto.
 import { describe, expect, it } from "vitest";
 import { markdown } from "@codemirror/lang-markdown";
-import { EditorSelection } from "@codemirror/state";
+import { EditorSelection, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { undo } from "@codemirror/commands";
 import type { SlashChoice, SlashMenuEntry, SlashPanel, SlashPlace } from "../../../core/editor-menu";
 import { createTextEngine } from "../../engine";
+import { markdownEditingExtensions } from "./commands";
 import { markdownCompletions } from "./completions";
 import { markdownGrammar } from "./grammar";
 import { openSlashAt, openSlashMenu, openSlashTransform, runSlashAction, type SlashMenuSource, type SlashPanelCore } from "./slash";
@@ -27,7 +28,7 @@ interface FakePanel {
   closed: boolean;
 }
 
-function editor() {
+function editor(extra: Extension = []) {
   const parent = document.createElement("div");
   document.body.append(parent);
   const panels: FakePanel[] = [];
@@ -45,7 +46,7 @@ function editor() {
         update: (query, place) => void fake.updates.push({ query, place }),
         key: (event) => {
           fake.keys.push(event.key);
-          return event.key === "ArrowDown";
+          return event.key === "ArrowDown" || (event.ctrlKey && event.key === "/");
         },
         placed: () => {},
         close: () => {
@@ -66,6 +67,7 @@ function editor() {
     onSelectionChange() {},
     extensions: () => [
       markdown({ base: markdownGrammar }),
+      extra,
       markdownCompletions({ searchNotes: async () => [], listTags: async () => [], slash: menu }),
     ],
   });
@@ -111,6 +113,27 @@ describe("il menu «/» nel testo", () => {
       expect(view.contentDOM.hasAttribute("aria-controls")).toBe(false);
       undo(view);
       expect(engine.getDoc()).toBe("Riunione\n/tit");
+    } finally {
+      destroy();
+    }
+  });
+
+  it("col pannello aperto Ctrl+/ è suo anche sulla tastiera italiana, dove è Ctrl+Maiusc+7", () => {
+    const { engine, view, type, panel, destroy } = editor(markdownEditingExtensions());
+    try {
+      type("/tit");
+      const press = () => {
+        const event = new KeyboardEvent("keydown", { key: "/", code: "Digit7", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
+        Object.defineProperty(event, "keyCode", { value: 55 });
+        view.contentDOM.dispatchEvent(event);
+      };
+      press();
+      expect(panel().keys).toEqual(["/"]);
+      expect(engine.getDoc()).toBe("/tit");
+      // Chiuso il pannello, lo stesso tasto è l'elenco numerato.
+      engine.setDoc("prova");
+      press();
+      expect(engine.getDoc()).toBe("1. prova");
     } finally {
       destroy();
     }

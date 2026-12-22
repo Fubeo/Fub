@@ -562,8 +562,16 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
     }
   };
 
+  /// La nota accanto al nome del riquadro (`lgvCount` del prototipo): le note
+  /// intorno, anche quelle oltre il taglio, o i passi della strada accesa.
+  const syncBoxCount = (): void => {
+    const path = currentPath();
+    writeBoxCount(skel.owner, path ? path.ids.length - 1 : (skel.walk?.total ?? 0));
+  };
+
   const syncPathMode = (): void => {
     const path = currentPath();
+    syncBoxCount();
     const hasPath = path !== null;
     ctl.hidden = hasPath;
     stage.hidden = hasPath;
@@ -835,6 +843,11 @@ function createSkeleton(doc: Document, initialOnAction: OnAction): LocalSkeleton
   return skel;
 }
 
+function writeBoxCount(host: HTMLElement | null, count: number): void {
+  const badge = host?.closest(".box")?.querySelector<HTMLElement>(":scope > header.box-h > .box-n");
+  if (badge) badge.textContent = count > 0 ? String(count) : "";
+}
+
 function sweepParked(): void {
   while (parked.length > 0) {
     const skel = parked.shift()!;
@@ -873,6 +886,7 @@ function renderLocalError(host: HTMLElement, onAction: OnAction): void {
 export function renderLocalGraph(host: HTMLElement, payload: unknown, onAction: OnAction): () => void {
   const walk = readWalk(payload);
   if (!walk) {
+    writeBoxCount(host, 0);
     renderLocalError(host, onAction);
     return () => {
       host.replaceChildren();
@@ -902,6 +916,7 @@ export function renderLocalGraph(host: HTMLElement, payload: unknown, onAction: 
     const skel = attached;
     attached = null;
     if (!skel || skel.owner !== host) return;
+    writeBoxCount(host, 0);
     skel.owner = null;
     skel.parent = host.parentElement;
     if (skel.el.parentElement === host) skel.el.remove();

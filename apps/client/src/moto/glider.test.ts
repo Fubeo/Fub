@@ -4,6 +4,7 @@ import { openLifetime } from "../ui/lifetime";
 import { createManualDriver, setMotionDriver } from "./driver";
 import { setMotionPreference } from "./level";
 import { createGlider } from "./glider";
+import { SAMPLE_MS, SPRINGS, sampleSpring } from "./spring";
 
 function box(left: number, top: number, width: number, height: number): DOMRect {
   return {
@@ -216,5 +217,76 @@ describe("createGlider", () => {
     } finally {
       globalThis.ResizeObserver = RealRO;
     }
+  });
+
+  describe("la tacca della guida (`bar`)", () => {
+    /// Una colonna di schede alte 30: `b` sta 60 px sotto `a`.
+    function column(bar = true) {
+      const driver = createManualDriver();
+      setMotionDriver(driver);
+      const { life, track, glide, a, b } = setup();
+      vi.spyOn(a, "getBoundingClientRect").mockReturnValue(box(10, 20, 200, 30));
+      vi.spyOn(b, "getBoundingClientRect").mockReturnValue(box(10, 80, 200, 30));
+      const glider = createGlider(track, glide, { lifetime: life, spring: SPRINGS.soft, bar });
+      const factors = (index: number) => driver.plays[index]!.keyframes.map((frame) => Number(/scaleY\(([\d.]+)\)/.exec(String(frame.transform))![1]));
+      return { driver, life, glider, a, b, factors };
+    }
+
+    it("si allunga coi numeri del prototipo mentre corre, e torna com'era", () => {
+      const { driver, life, glider, a, b, factors } = column();
+      glider.to(a);
+      expect(driver.plays).toHaveLength(0);
+      glider.to(b);
+      expect(driver.plays).toHaveLength(1);
+      expect(driver.plays[0]!.timing).toMatchObject({ easing: "linear", pseudo: "::before", delay: 0 });
+
+      // `glider` di `core.js` 77: i campioni a 60 Hz della corsa, la
+      // differenza centrale fra i vicini per 0,085, e mai oltre 0,85.
+      const { values } = sampleSpring(SPRINGS.soft, { from: 0, to: 60 }, SAMPLE_MS);
+      const expected = values.map((_, i) =>
+        1 + Math.min(0.85, (Math.abs(values[Math.min(values.length - 1, i + 1)]! - values[Math.max(0, i - 1)]!) / 2) * 0.085));
+      factors(0).forEach((factor, i) => expect(factor).toBeCloseTo(expected[i]!, 6));
+      expect(Math.max(...factors(0))).toBeGreaterThan(1.4);
+      expect(factors(0)[values.length - 1]!).toBeLessThan(1.01);
+      driver.advance(2000);
+      expect(driver.plays[0]!.state).toBe("finished");
+      life.close();
+    });
+
+    it("al cambio veloce riparte dalla velocità di adesso, senza due corse insieme", () => {
+      const { driver, life, glider, a, b, factors } = column();
+      glider.to(a);
+      glider.to(b);
+      driver.advance(5 * SAMPLE_MS);
+      const now = factors(0)[5]!;
+      glider.to(a);
+      expect(driver.plays.map((play) => play.state)).toEqual(["canceled", "running"]);
+      expect(Math.abs(factors(1)[0]! - now)).toBeLessThan(0.02);
+      life.close();
+      expect(driver.plays[1]!.state).toBe("canceled");
+    });
+
+    it("non parte col moto ridotto, col salto, da spenta o senza `bar`, e lo spegnimento la ferma", () => {
+      const { driver, life, glider, a, b } = column();
+      glider.to(a);
+      glider.to(b, { instant: true });
+      expect(driver.plays).toHaveLength(0);
+      glider.to(a);
+      glider.to(null);
+      expect(driver.plays.map((play) => play.state)).toEqual(["canceled"]);
+      glider.to(b);
+      setMotionPreference("reduced");
+      glider.to(a);
+      expect(driver.plays).toHaveLength(1);
+      life.close();
+      setMotionPreference("system");
+      document.body.innerHTML = "";
+
+      const plain = column(false);
+      plain.glider.to(plain.a);
+      plain.glider.to(plain.b);
+      expect(plain.driver.plays).toHaveLength(0);
+      plain.life.close();
+    });
   });
 });

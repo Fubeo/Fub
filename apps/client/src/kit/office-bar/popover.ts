@@ -15,6 +15,7 @@ import { focusableElements } from "../../ui/a11y";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { dismissTooltip } from "../../ui/tooltip";
 import { composingKey } from "../ime";
+import { onWindowControls } from "../layers";
 import { adopt } from "../owned";
 
 export interface OfficePopOptions {
@@ -91,8 +92,9 @@ export function officePopOffWithin(root: Node): void {
 }
 
 /// Apre un riquadro sotto (o sopra) `anchor` e lo riempie con `fill`. Lo
-/// stesso comando lo richiude: allora restituisce `null`.
-export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, o: OfficePopOptions = {}): HTMLElement | null {
+/// stesso comando lo richiude: allora restituisce `null`. `fill` riceve anche la
+/// vita del riquadro, per ciò che deve finire quando si chiude.
+export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Lifetime) => void, o: OfficePopOptions = {}): HTMLElement | null {
   // Un componente già chiuso non apre niente, e non chiude il riquadro altrui.
   if (o.lifetime?.closed) return null;
   const same = now !== null && now.anchor === anchor && !o.at;
@@ -106,7 +108,8 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   el.setAttribute("role", "dialog");
   if (o.label) el.setAttribute("aria-label", o.label);
   el.tabIndex = -1;
-  fill(el);
+  const own = openLifetime();
+  fill(el, own);
   host.append(el);
 
   const a = host.getBoundingClientRect();
@@ -120,7 +123,6 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   el.style.top = `${clamp(y, 6, a.height - h - 6)}px`;
   el.style.transformOrigin = `${clamp(b.left + b.width / 2 - a.left - x, 0, w)}px ${up ? "100%" : "0"}`;
   const anchored = o.at ? null : anchor;
-  const own = openLifetime();
   animate(el, { from: { opacity: 0, y: up ? 5 : -5, scale: 0.96 }, spring: "snap", fadeRate: 1.6, whenReduced: "none" });
   const me: Open = { el, anchor: anchored, done: o.done, own };
   now = me;
@@ -131,7 +133,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
       "pointerdown",
       (e) => {
         const t = e.target instanceof Element ? e.target : null;
-        if (t && (el.contains(t) || anchored?.contains(t) || t.closest(".context-menu"))) return;
+        if (t && (el.contains(t) || anchored?.contains(t) || t.closest(".context-menu") || onWindowControls(t))) return;
         officePopOff();
       },
       { capture: true },
@@ -144,7 +146,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
   let unbound = false;
   own.listen(el, "focusout", (e) => {
     const next = e.relatedTarget;
-    if (!(next instanceof Node)) {
+    if (!(next instanceof Node) || onWindowControls(next)) {
       unbound = true;
       return;
     }
@@ -155,7 +157,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement) => void, 
     doc,
     "focusin",
     (e) => {
-      if (!unbound) return;
+      if (!unbound || onWindowControls(e.target)) return;
       unbound = false;
       if (e.target instanceof Node && holds(e.target)) return;
       if (now === me) officePopOff();

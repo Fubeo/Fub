@@ -237,4 +237,19 @@ describe("kit/office-bar: riquadri del vassoio", () => {
     p.querySelector<HTMLElement>(".of-cnone")!.click();
     expect(pick).toHaveBeenCalledWith("");
   });
+
+  it("i pulsanti della finestra non sono fuori; il fuoco che da lì va altrove chiude", () => {
+    const bar = document.createElement("span");
+    bar.className = "window-controls";
+    const close = document.createElement("button");
+    bar.append(close);
+    document.body.append(bar);
+    const elsewhere = anchor();
+    const p = officePop(anchor(), (el) => el.append(document.createElement("input")))!;
+    close.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    close.focus();
+    expect(officePopNow()).toBe(p);
+    elsewhere.focus();
+    expect(officePopNow()).toBeNull();
+  });
 });

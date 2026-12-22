@@ -10,6 +10,24 @@
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
+/* nel riquadro stretto la catena sta nel menu «…»: accesa, lo dice il menu, col segno del comando acceso piegato (`.of-more`) */
+.pane-head .titlebar-btn[data-has-active="true"] {
+  position: relative;
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.pane-head .titlebar-btn[data-has-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
 /* «Ripreso a pagina 37 · Dall'inizio»: piccolo, in basso al centro del foglio, se ne va da sé */
 .rp-pill {
   position: absolute;

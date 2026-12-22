@@ -11,6 +11,7 @@ import { barText } from "./strings";
 import { declareClipboard, type RichClipboard } from "../../../platform/clipboard";
 import type { SurfaceMenuEntry, SurfaceMenuItem } from "../../core/editor-menu";
 import { mountClipboard } from "../input/clipboard";
+import { commitFields, fieldsHold } from "../../../state/open-fields";
 
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("../../../ui/notify", () => ({ notify }));
@@ -762,6 +763,22 @@ describe("il vassoio del documento (T27)", () => {
     press(linkInput(), "Enter");
     expect(t.sent).toEqual([{ command: "insert.link", params: { url: "Mostra di primavera", text: "Mostra di primavera" } }]);
     expect(document.querySelector(".of-pop")).toBeNull();
+  });
+
+  it("chi chiude Fub si ferma su un indirizzo non confermato; Esc lo lascia", async () => {
+    const t = setup({ tab: "insert" });
+    await loaded(t);
+    t.btn("link").click();
+    await found(".of-pop.of-form .of-in");
+    expect(fieldsHold()).toBe(false);
+    linkInput().value = "www.example.org";
+    expect(await commitFields()).toEqual([{ doc: barText("link"), reason: expect.stringContaining("non è ancora confermato") }]);
+    expect(linkInput().value).toBe("www.example.org");
+    expect(document.activeElement).toBe(linkInput());
+    press(linkInput(), "Escape");
+    expect(document.querySelector(".of-pop")).toBeNull();
+    expect(fieldsHold()).toBe(false);
+    expect(t.sent).toEqual([]);
   });
 
   it("il link sotto il cursore si cambia o si toglie intero, da Ctrl+K come dal pulsante", async () => {

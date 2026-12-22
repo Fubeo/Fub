@@ -209,20 +209,20 @@ solo se il contenuto è cambiato (`mountThemeBundle`): una preferenza come
 `appearance.accent` riscrive soltanto il canale delle preferenze, senza
 ripassare foglio e pelle dal sanitizer.
 
-Il pannello Impostazioni aperto sulla scheda della configurazione, a un
-`setting_changed` con chiave, rilegge le impostazioni e aggiorna solo le righe
-il cui valore, provenienza, attesa o errore è cambiato, con il conto delle
-modificate della loro sezione, «Ripristina gruppo» e il numero nell'indice
-(`refreshRows` in `panels/settings.ts`); le altre righe restano gli stessi
-nodi, e lo scroll non si tocca. La riga si aggiorna sul posto (`patchRow`):
-resta lo stesso nodo, testo e campo della vista si rifanno, e i nodi che una
-shell ha messo nel controllo (le vesti delle preferenze) non si staccano. La riga che ha il fuoco e una bozza non
-si sostituisce: il valore salvato nuovo lo dice una riga sotto il campo.
-Ridisegnano il corpo intero un evento senza chiave, uno schema cambiato (righe
-comparse, sparite o ridichiarate), il tema, i frammenti CSS, `chrome.frame`, la
-lingua e ogni altra scheda. Una scrittura partita da una riga aggiorna una volta
-sola, al suo esito: l'evento della sua chiave che arriva mentre è in volo non
-ridisegna, e uno che arriva dopo trova la riga già uguale.
+Il pannello Impostazioni aperto sulla configurazione, a un `setting_changed` con
+chiave, rilegge le impostazioni e aggiorna solo le righe con valore, provenienza,
+attesa o errore cambiati, con il conto delle modificate della loro sezione,
+«Ripristina gruppo» e il numero nell'indice (`refreshRows` in
+`panels/settings.ts`); le altre righe restano gli stessi nodi, e lo scroll non si
+tocca. La riga si aggiorna sul posto (`patchRow`): resta lo stesso nodo, testo e
+campo della vista si rifanno (una scelta breve passa com'è, col foglietto in
+corsa: `settings-segm.ts`), e i nodi messi lì da una shell (le vesti delle
+preferenze) non si staccano. La riga col fuoco e una bozza non si sostituisce: il
+valore nuovo lo dice una riga sotto il campo. Ridisegnano il corpo intero un
+evento senza chiave, uno schema cambiato (righe nuove, sparite o ridichiarate),
+il tema, i frammenti CSS, `chrome.frame`, la lingua e ogni altra scheda. Una
+scrittura partita da una riga aggiorna una volta sola, al suo esito: l'evento
+della sua chiave non ridisegna mentre è in volo, e dopo trova la riga già uguale.
 
 Una riga in volo resta usabile e il fuoco resta sul controllo della persona:
 lo dicono `aria-busy` e la riga «Salvataggio…» (`role="status"`). Le scritture

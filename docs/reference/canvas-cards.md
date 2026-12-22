@@ -490,9 +490,9 @@ sotto l'editor (il file tolto, `closed()`). Allora la superficie resta
 ferma in sola lettura, e nessuna battuta finisce dove non si salva. In cima
 all'editor la porta disegna il banner del conflitto e gli avvisi della nota
 di un riquadro (`notices`), ridisegnati a ogni evento della sessione.
-`leave()` registra il testo tenuto dall'editor e salva adesso; `destroy()` lo
-registra, stacca, smonta e lascia la prenotazione, una volta sola.
-
+`leave()` registra il testo tenuto e salva adesso; `destroy()` lo registra, libera
+subito la scheda e smonta quando la superficie ha finito di scrivere (la shell che
+se ne va non aspetta). Un testo rifiutato lo ridice un avviso (`refused`).
 Chiusa la lavagna o la scheda, se nessuno tiene il file la sessione salva e si
 chiude; se non può salvare resta con la bozza e la shell chiede come per un
 riquadro (`unsaved` → `keepOrDiscardUnsaved`), salvo alla chiusura della shell.

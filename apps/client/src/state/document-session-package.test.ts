@@ -400,6 +400,66 @@ describe("la sessione del pacchetto", () => {
     expect(lease.saveState()).toBe("fallito");
   });
 
+  it("la bozza di ciò che si scrive durante un salvataggio passa alla revisione nuova: un guasto la riprende", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const slow = deferred();
+    r.port.writePackage.mockRejectedValue(new Error("disco pieno"));
+    r.port.writePackage.mockImplementationOnce(async (header, bytes) => {
+      await slow.promise;
+      return fakeDocumentPackageApi(r.state).writePackage(header, bytes);
+    });
+    lease.engine.text = "uno";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(400);
+    lease.engine.text = "uno due";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("uno due");
+    // Il primo salvataggio arriva, il secondo no.
+    slow.resolve();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fileText(r)).toBe("uno");
+
+    lease.engine.text = "";
+    lease.engine.crashed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lease.engine.text).toBe("uno due");
+  });
+
+  it("una bozza in volo mentre il salvataggio arriva si rifà sulla revisione nuova", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const slowFile = deferred();
+    const slowDraft = deferred();
+    r.port.writePackage.mockRejectedValue(new Error("disco pieno"));
+    r.port.writePackage.mockImplementationOnce(async (header, bytes) => {
+      await slowFile.promise;
+      return fakeDocumentPackageApi(r.state).writePackage(header, bytes);
+    });
+    r.port.saveDraft.mockImplementationOnce(async (...args) => {
+      await slowDraft.promise;
+      return fakeDocumentPackageApi(r.state).saveDraft(...args);
+    });
+    lease.engine.text = "uno";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(400);
+    lease.engine.text = "uno due";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(r.port.saveDraft).toHaveBeenCalledTimes(1);
+    slowFile.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fileText(r)).toBe("uno");
+    slowDraft.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.state.drafts.get(DOC)!.base).toBe(String(fileRevision(r)));
+    expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("uno due");
+    expect(r.sessions.protectNow()).toEqual([]);
+  });
+
   it("un guasto durante la serializzazione non è un salvataggio fallito", async () => {
     const r = rig();
     const lease = r.sessions.acquire(DOC);

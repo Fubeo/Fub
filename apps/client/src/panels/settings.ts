@@ -93,6 +93,7 @@ import {
 } from "./settings-form";
 import { SETTINGS_PAGES, placeOf } from "./settings-layout";
 import {
+  disposeSettingsNav,
   modifiedCountsByPage,
   pageIdForEntry,
   resolvePageId,
@@ -115,6 +116,7 @@ import {
 import { useSettingsIcons } from "./settings-icons";
 import { activeThemeName } from "./settings-temi";
 import { sectionsOf } from "./settings-sections";
+import { createSegments, type Segments } from "./settings-segm";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import { bindPreview, previewIn, replaceBody } from "../shells/scrittoio/preferences/anteprima/pannello";
@@ -385,6 +387,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   }
   parent?.add(teardown);
   settingsLifetime = lifetime;
+  segments = createSegments(lifetime);
   updateChecker = mountUpdateCheck(lifetime, () => {
     if (tab === "info") void render();
   });
@@ -409,6 +412,9 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   lifetime.add(useSettingsIcons());
   countEl = optional("settings-count");
   tabsEl.setAttribute("role", "tablist");
+  // La guida della colonna ascolta la finestra: se ne va col pannello.
+  const navEl = tabsEl;
+  lifetime.add(() => disposeSettingsNav(navEl));
   bodyEl.setAttribute("role", "tabpanel");
   bodyEl.id = settingsTabsId;
   const closeButton = $("#settings-close");
@@ -609,6 +615,9 @@ export let componentsPage: ComponentsPage;
 const VAULT_REMOUNT_GRACE_MS = 2000;
 
 export let settingsLifetime: Lifetime | null = null;
+
+/// I foglietti delle scelte brevi del corpo: passano da un disegno all'altro.
+let segments: Segments | null = null;
 
 /// Il controllo degli aggiornamenti della scheda «Informazioni»: vive quanto il
 /// pannello, e il suo esito ridisegna la scheda se è quella aperta.
@@ -812,10 +821,12 @@ async function renderWhole(): Promise<void> {
   const carried = renderedTab === tab ? carryPendingRows(nodes) : [];
   setReplacingBody(true);
   try {
+    if (renderedTab === tab) segments?.keep(bodyEl, nodes);
     replaceBody(bodyEl, nodes);
   } finally {
     setReplacingBody(false);
   }
+  segments?.sync(bodyEl);
   renderedForm = isConfigPage(tab) ? formSnapshots.get(nodes) ?? null : null;
   for (const key of carried) renderedForm?.rows.set(key, "");
   if (renderedTab === tab) restoreDrafts(drafts, bodyEl);
@@ -1012,10 +1023,13 @@ async function refreshRows(): Promise<void> {
     let next: HTMLElement;
     setReplacingBody(true);
     try {
-      next = patchRow(old, renderFormRow(entry, placeOf(key)?.item));
+      const fresh = renderFormRow(entry, placeOf(key)?.item);
+      segments?.keep(old, [fresh]);
+      next = patchRow(old, fresh);
     } finally {
       setReplacingBody(false);
     }
+    segments?.sync(bodyEl);
     writtenRows.delete(key);
     restoreDrafts(drafts, next);
     rememberSavedValues(next);
@@ -1136,6 +1150,7 @@ function applyCrossPageFilter(): void {
   } finally {
     setReplacingBody(false);
   }
+  segments?.sync(bodyEl);
   renderedForm = formSnapshots.get(result.nodes) ?? null;
   rememberSavedValues(bodyEl);
   if (countEl) {

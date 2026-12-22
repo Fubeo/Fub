@@ -27,6 +27,11 @@ export interface OfficeControlSpec<S = Record<string, unknown>> {
   readonly label?: boolean;
   readonly w?: number;
   readonly on?: (st: S) => boolean;
+  /// `on` è una modalità che resta in mano e cambia il prossimo gesto (il
+  /// pennello di formato): piegato il comando in «Altri comandi», lo dice quel
+  /// pulsante. Gli stati ordinari (grassetto, allineamento) non la dichiarano:
+  /// uno è quasi sempre acceso, e il segno non direbbe più niente.
+  readonly inHand?: boolean;
   readonly off?: (st: S) => string | false | null | undefined;
   readonly val?: (st: S) => string;
   readonly color?: (st: S) => string | null | undefined;
@@ -354,7 +359,29 @@ export function createOfficeBar<S = Record<string, unknown>>(
     }
   };
 
+  /// Il segno di «Altri comandi»: una modalità in mano (`inHand`) il cui
+  /// pulsante è piegato lì dentro. Lo stesso `data-has-active` delle barre
+  /// fluttuanti, e il nome del comando per chi non vede il segno.
+  const markMore = (): void => {
+    const held: string[] = [];
+    for (const n of secEl?.querySelectorAll<HTMLElement>(":scope > [data-pri]:not([data-gone])") ?? []) {
+      const c = n.hidden ? byId.get(n.dataset.c ?? "") : undefined;
+      if (c?.inHand && c.on?.(st)) held.push(c.name);
+    }
+    const on = held.length > 0;
+    if (on) moreBtn.dataset.hasActive = "true";
+    else delete moreBtn.dataset.hasActive;
+    const name = held.join(", ");
+    moreBtn.setAttribute("aria-label", on ? officeText("moreHeld", { name }) : officeText("more"));
+    moreBtn.dataset.tip = on ? officeText("moreTipHeld", { name }) : officeText("moreTip");
+  };
+
   const fit = (): void => {
+    fold();
+    markMore();
+  };
+
+  const fold = (): void => {
     if (!secEl) return;
     const list = [...secEl.querySelectorAll<HTMLElement>(":scope > [data-pri]:not([data-gone])")];
     for (const n of list) n.hidden = false;
@@ -430,6 +457,7 @@ export function createOfficeBar<S = Record<string, unknown>>(
     }
 
     if (moved && secEl) fit();
+    else markMore();
 
     for (const s of spec.sections) {
       const tb = tabOf(s.id);

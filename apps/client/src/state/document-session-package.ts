@@ -299,11 +299,11 @@ class PackageSession<E extends PackageEngine> {
   /** Chi aspetta il motore (`#until`). */
   readonly #waiting = new Set<() => void>();
   /** Ciò che il motore non ha ancora dato, con le regole di chi chiude degli altri editor. */
-  readonly #held = new HeldText(new Map([["motore", {
+  readonly #held = new HeldText([{
     id: "motore",
     sync: () => {},
     inFlight: { any: () => this.#busy(), landed: () => this.#landed(), mark: () => String(this.#given) },
-  }]]), () => {});
+  }], () => {});
 
   constructor(id: string, deps: PackageSessionsDeps<E>, emit: (event: DocumentSessionEvent) => void) {
     this.id = id;
@@ -757,6 +757,12 @@ class PackageSession<E extends PackageEngine> {
         if (this.#draftTimer !== undefined) this.#timers.clear(this.#draftTimer);
         this.#draftTimer = undefined;
         this.#dropDraft();
+      } else {
+        // La bozza di ciò che si è scritto intanto è della revisione di prima,
+        // e un'apertura la metterebbe da parte: si rifà su questa.
+        this.#drafted = -1;
+        this.#draftCopy = null;
+        this.#armDraft();
       }
       this.#changed();
       this.#emit({ kind: "saved", id: this.id });
@@ -782,7 +788,7 @@ class PackageSession<E extends PackageEngine> {
   /// La bozza del documento com'è adesso, se è sporco. `true` quando ciò che
   /// non è salvato è in una bozza (o non c'è niente da proteggere).
   #writeDraft(): Promise<boolean> {
-    return this.#draftQueue.enqueue(async () => {
+    const write = async (): Promise<boolean> => {
       const base = this.#base;
       if (!this.#state.dirty) return true;
       if (base === null || this.#readonly() || this.#deletion === "running") return false;
@@ -794,6 +800,9 @@ class PackageSession<E extends PackageEngine> {
         const out = await this.#serialize();
         if (generation !== this.#generation) return false;
         await this.#deps.port.saveDraft(this.id, base, out.bytes, ...vaultArg(this.vault));
+        // Un salvataggio arrivato intanto ha cambiato la base: questa bozza è
+        // già della revisione di prima, e si rifà.
+        if (generation === this.#generation && base !== this.#base) return await write();
         if (generation === this.#generation) this.#draftCopy = out.copy ?? null;
       } catch (error) {
         if (!this.#lost) console.warn(`documenti: la bozza di ${this.id} non si scrive`, error);
@@ -801,7 +810,8 @@ class PackageSession<E extends PackageEngine> {
       }
       this.#drafted = edits;
       return this.#edits === edits;
-    });
+    };
+    return this.#draftQueue.enqueue(write);
   }
 
   /// La copia in memoria, se ha modifiche che né il file né la bozza hanno.

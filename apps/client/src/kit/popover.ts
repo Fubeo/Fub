@@ -15,7 +15,7 @@ import { DURATION, animate, exitGhost, type Pose } from "../moto";
 import { focusableElements, identifier } from "../ui/a11y";
 import { openLifetime, type Lifetime, type Teardown } from "../ui/lifetime";
 import { dismissTooltip } from "../ui/tooltip";
-import { dismissChildren, isTopLayer, layerHolds, openLayer } from "./layers";
+import { dismissChildren, isTopLayer, layerHolds, onWindowControls, openLayer } from "./layers";
 import { adopt } from "./owned";
 import { POP_ENTER } from "./pop-enter";
 import { composingKey } from "./ime";
@@ -355,6 +355,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
       "pointerdown",
       (event) => {
         if (event.target instanceof Node && layerHolds(layer, event.target)) return;
+        if (onWindowControls(event.target)) return;
         close("outside");
       },
       { capture: true },
@@ -366,7 +367,8 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
       const next = event.relatedTarget;
       // Senza destinazione il fuoco è uscito dalla finestra, e tornerà qui;
       // oppure gli è stato tolto, e arriverà altrove.
-      if (!(next instanceof Node)) {
+      // Sui pulsanti della finestra è solo di passaggio.
+      if (!(next instanceof Node) || onWindowControls(next)) {
         unbound = true;
         return;
       }
@@ -377,7 +379,7 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
       doc,
       "focusin",
       (event) => {
-        if (!unbound) return;
+        if (!unbound || onWindowControls(event.target)) return;
         unbound = false;
         if (event.target instanceof Node && layerHolds(layer, event.target)) return;
         close("outside");

@@ -28,9 +28,12 @@ import type { GridEngine } from "./engine";
 /// Ciò che si è premuto mentre il salto aspettava: `run` lo rifà, `drop` dice
 /// a chi aspetta una risposta che non si farà. `ready`, se c'è, è ciò che il
 /// gesto aspetta quando è il suo turno (gli appunti che si leggono).
-interface HeldGesture {
+export interface HeldGesture {
   readonly run: () => void;
   readonly drop?: () => void;
+  /// Non è un gesto di chi scrive (il blocco di chi chiude): non fa sembrare
+  /// nuovo ciò che si era già premuto (`writesMark`).
+  readonly quiet?: boolean;
   ready?: Promise<unknown>;
   /// Vero per ciò che non scrive e non cambia il foglio (uno spostamento, Esc,
   /// un menu): se cade non c'è niente da rifare, e non si dice.
@@ -247,10 +250,12 @@ export const leapMethods = {
   /// attesa il fuoco che la lascia l'ha già confermata (`_commitAfterBlur`),
   /// ma rifacendo la coda il fuoco non si muove.
   _closed(this: GridEngine, run: () => void): () => void {
-    return () => {
+    const closed = (): void => {
+      if (this._triedFirst(closed, { moves: true })) return;
       this._finishEditing(true, "input", false);
       run();
     };
+    return closed;
   },
 
   /// Il cancello di ciò che porta altrove: vero se `run` si fa al suo turno,
@@ -401,7 +406,10 @@ export const leapMethods = {
     if (leap.failed && leap.left && !this._viewport.contains(document.activeElement)) return;
     const elsewhere = this._fieldElsewhere();
     if (!elsewhere) this.focus();
-    else if (!leap.failed && !this._formulaHost.contains(elsewhere)) this._notGiven(() => this._finishEditing(true, "input", false));
+    else if (!leap.failed && !this._formulaHost.contains(elsewhere)) {
+      const editing = this._editing;
+      this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
+    }
   },
 
   /// Il salto non può andare avanti: ciò che si è premuto dopo si lascia, e
@@ -516,24 +524,28 @@ export const leapMethods = {
   /// fra i gesti di prima e quelli di dopo. Se invece una cella è rimasta
   /// aperta perché la sua formula è rifiutata, non si fa: `refused` lo dice.
   afterHeld(this: GridEngine, run: () => void, refused?: () => void): void {
+    let leap = this._leaping;
+    const held: Omit<HeldGesture, "run"> = {
+      moves: true,
+      quiet: true,
+      drop: () => {
+        if (leap?.failed && this._editing && !this._readOnly && !this._destroyed) refused?.();
+        else step();
+      },
+    };
     const step = (): void => {
       if (this._destroyed) return;
+      // Anche la cella aperta dietro il salto: la sua formula prima si prova.
+      if (this._triedFirst(step, held)) {
+        leap = this._leaping;
+        return;
+      }
       const editing = this._editing;
       if (editing && editing.draft !== editing.original) this._finishEditing(true, "input", false);
       run();
     };
-    const leap = this._leaping;
     if (!leap || leap.inside) step();
-    else {
-      this._holdGesture(leap, {
-        run: step,
-        moves: true,
-        drop: () => {
-          if (leap.failed && this._editing && !this._readOnly && !this._destroyed) refused?.();
-          else step();
-        },
-      });
-    }
+    else this._holdGesture(leap, { run: step, ...held });
   },
 
   /// Il cancello: vero se un salto aspetta ancora il motore, e allora `run`
@@ -552,7 +564,7 @@ export const leapMethods = {
 
   _holdGesture(this: GridEngine, leap: Leap, gesture: HeldGesture): void {
     leap.next.push(gesture);
-    this._countGiven();
+    if (!gesture.quiet) this._countGiven();
     if (leap.held) return;
     leap.held = true;
     this._pendingChanged();
@@ -746,6 +758,11 @@ export const leapMethods = {
       };
       return true;
     };
+    const editing = this._editing;
+    // Una formula aperta si prova: la copia aspetta dietro di lei.
+    if (editing && !this._leaping && this._needsTrial(editing)) {
+      this._confirmChecked(editing, () => this._finishEditing(true, "input", false));
+    }
     const leap = this._leaping;
     if (!leap || leap.inside) {
       if (!take()) return Promise.resolve();

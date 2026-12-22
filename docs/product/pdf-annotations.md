@@ -78,6 +78,20 @@ file tramite `SceneEngine` con gli stessi elementi della lavagna, le modifiche
 di un altro foglio si sincronizzano senza entrare nell'annulla locale, e gli
 elementi sconosciuti restano intatti nello sfondo sicuro (`<img>` da `blob:`).
 
+Il primo segno su un PDF senza annotazioni crea il file, e intanto aspetta:
+chiudere la scheda o il riquadro non lo perde, e chiudere Fub o cambiare vault lo
+aspetta come un [campo aperto](../architecture/page-leaving.md#i-campi-aperti).
+Annulla, dato intanto, toglie l'ultimo segno, e i pulsanti lo sanno. Se il file
+non nasce, non si rilegge o non si può scrivere, un avviso dice che i segni non
+sono stati salvati e perché: sulla pagina non restano, e non lasciano un passo
+d'annulla. Le annotazioni nate così compaiono anche negli altri riquadri che
+mostrano il PDF. Un PDF bloccato non crea il file.
+
+Se a PDF aperto il file viene tolto, la pagina resta senza segni e l'annulla
+riparte da capo; se torna, i segni ricompaiono. Da sé il file non rinasce: lo fa
+il segno dopo, anche quando il file ha solo cambiato nome, e quello rinominato
+resta com'è.
+
 ### L'astuccio flottante nella vista PDF
 
 Passando alla modalità **Modifica** (o scegliendo **Annota** dal menu contestuale),
@@ -116,7 +130,10 @@ il testo scritto, ma diventa di sola lettura: colori e cestino si spengono.
 Quello che il file non ha preso (il PDF bloccato, o una scrittura rifiutata)
 non si perde chiudendo il foglietto: riaprendolo si legge il testo scritto, e
 dopo lo sblocco il foglietto riparte da lì e si salva alla chiusura. Il testo
-resta finché la vista del PDF è aperta.
+resta finché la vista del PDF è aperta. Chiudendola si scrive, se adesso si può;
+se non si può, o se intanto il foglietto è stato tolto (da un altro riquadro, o
+col suo file), un avviso ridice il testo intero e la ragione, una volta sola: si
+copia da lì o dallo storico degli avvisi.
 
 ### Le annotazioni nel visore
 

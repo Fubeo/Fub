@@ -1,0 +1,9036 @@
+{
+ "_intestazione": "File generato: non modificarlo a mano. Lo rigenera, da apps/client, `node bench/conformita/animazioni.mjs --estrai cornice-margine` (dopo `git fetch`), che legge PLAN-ui/fub-simulatore.html dal ramo piano/cornice-finestra al commit 35a543786db0995c75e3611908d09c0c85cb1fc6.",
+ "prototipo": "cornice-margine",
+ "ramo": "piano/cornice-finestra",
+ "commit": "35a543786db0995c75e3611908d09c0c85cb1fc6",
+ "file": "PLAN-ui/fub-simulatore.html",
+ "sha256": "c00647354c54489cb1c57d8d54bd02aff3ad4566ae23362b71eef9c1645234ed",
+ "fotogramma": 16.666666666666668,
+ "traduzioni": {
+  "interfaccia": {
+   "--line": [
+    "--border"
+   ],
+   "--side-w": [
+    "--sidebar-w"
+   ],
+   "--insp-w": [
+    "--inspector-w"
+   ],
+   "--state": [
+    "--duration-state"
+   ],
+   "--f-mono": [
+    "--font-mono"
+   ]
+  }
+ },
+ "voci": {
+  "margine.cambio-scheda": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "luce": {
+       "prototipo": "#mtabs > .thumb",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "lasciata": {
+       "prototipo": "#mtabs .mtab[data-mtab=\"0\"]",
+       "proprieta": [
+        "geometria",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "scelta": {
+       "prototipo": "#mtabs .mtab[data-mtab=\"1\"]",
+       "proprieta": [
+        "geometria",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "riquadri": {
+       "prototipo": "#stack > .box[data-box=\"legami\"]",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "luce": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "transform",
+         "width"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "lasciata": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "color",
+        "proprieta": [
+         "color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "width"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "scelta": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "color",
+        "proprieta": [
+         "color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "width"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "riquadri": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 524,
+     "finestre": {
+      "luce": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ],
+      "lasciata": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ],
+      "scelta": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ],
+      "riquadri": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      108.333,
+      125,
+      141.667,
+      233.333,
+      250,
+      266.667,
+      358.333,
+      375,
+      391.667,
+      483.333,
+      500,
+      516.667,
+      524
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1360,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1302,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1291.290771484375,
+          287.859375,
+          68.4375,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          66.453125,
+          24
+         ],
+         "valori": {
+          "color": "rgb(40, 51, 44)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1358.453125,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(70, 81, 74)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1301.435302734375,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.0403375"
+         }
+        }
+       }
+      },
+      {
+       "t": 108.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1309.72607421875,
+          287.859375,
+          74.765625,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          44.5625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1336.5625,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1293.369873046875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.61644"
+         }
+        }
+       }
+      },
+      {
+       "t": 125,
+       "letture": {
+        "luce": {
+         "rect": [
+          1312.3841552734375,
+          287.859375,
+          75.6875,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          41.40625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1333.40625,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1292.2069091796875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.699506"
+         }
+        }
+       }
+      },
+      {
+       "t": 141.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1314.6121826171875,
+          287.859375,
+          76.453125,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          38.765625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1330.765625,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1291.232177734375,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.769129"
+         }
+        }
+       }
+      },
+      {
+       "t": 233.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1320.8673095703125,
+          287.859375,
+          78.609375,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          31.34375,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1323.34375,
+          287.859375,
+          77.25,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288.49560546875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.964602"
+         }
+        }
+       }
+      },
+      {
+       "t": 250,
+       "letture": {
+        "luce": {
+         "rect": [
+          1321.2816162109375,
+          287.859375,
+          78.75,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30.84375,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322.84375,
+          287.859375,
+          77.890625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288.3143310546875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.977551"
+         }
+        }
+       }
+      },
+      {
+       "t": 266.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1321.5767822265625,
+          287.859375,
+          78.84375,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30.5,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322.5,
+          287.859375,
+          78.34375,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288.1851806640625,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.986776"
+         }
+        }
+       }
+      },
+      {
+       "t": 358.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322.088623046875,
+          287.859375,
+          79.015625,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          29.890625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1321.890625,
+          287.859375,
+          79.125,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1287.961181640625,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 375,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322.093994140625,
+          287.859375,
+          79.03125,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          29.875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1321.875,
+          287.859375,
+          79.140625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1287.9588623046875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 391.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322.0908203125,
+          287.859375,
+          79.015625,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          29.890625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1321.890625,
+          287.859375,
+          79.125,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1287.960205078125,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 483.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322.03662109375,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          29.953125,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1321.953125,
+          287.859375,
+          79.046875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1287.9840087890625,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322,
+          287.859375,
+          78.921875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 516.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322,
+          287.859375,
+          78.921875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 524,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322,
+          287.859375,
+          78.921875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "lasciata": {
+       "proprieta": {
+        "color": "rgb(23, 34, 27)"
+       },
+       "fub": {}
+      },
+      "scelta": {
+       "proprieta": {
+        "color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      },
+      "riquadri": null
+     },
+     "dopo": {
+      "lasciata": {
+       "proprieta": {
+        "color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      },
+      "scelta": {
+       "proprieta": {
+        "color": "rgb(23, 34, 27)"
+       },
+       "fub": {}
+      },
+      "riquadri": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "luce": {
+       "prototipo": "#mtabs > .thumb",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "lasciata": {
+       "prototipo": "#mtabs .mtab[data-mtab=\"0\"]",
+       "proprieta": [
+        "geometria",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "scelta": {
+       "prototipo": "#mtabs .mtab[data-mtab=\"1\"]",
+       "proprieta": [
+        "geometria",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "riquadri": {
+       "prototipo": "#stack > .box[data-box=\"legami\"]",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "luce": [],
+      "lasciata": [],
+      "scelta": [],
+      "riquadri": []
+     },
+     "fine": 0,
+     "finestre": {
+      "luce": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "lasciata": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "scelta": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "riquadri": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30,
+          24
+         ],
+         "valori": {
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322,
+          287.859375,
+          78.921875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(23, 34, 27)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "lasciata": {
+       "proprieta": {
+        "color": "rgb(23, 34, 27)"
+       },
+       "fub": {}
+      },
+      "scelta": {
+       "proprieta": {
+        "color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      },
+      "riquadri": null
+     },
+     "dopo": {
+      "lasciata": {
+       "proprieta": {
+        "color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      },
+      "scelta": {
+       "proprieta": {
+        "color": "rgb(23, 34, 27)"
+       },
+       "fub": {}
+      },
+      "riquadri": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "luce": {
+       "prototipo": "#mtabs > .thumb",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "lasciata": {
+       "prototipo": "#mtabs .mtab[data-mtab=\"0\"]",
+       "proprieta": [
+        "geometria",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "scelta": {
+       "prototipo": "#mtabs .mtab[data-mtab=\"1\"]",
+       "proprieta": [
+        "geometria",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "riquadri": {
+       "prototipo": "#stack > .box[data-box=\"legami\"]",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "luce": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "transform",
+         "width"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "lasciata": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "color",
+        "proprieta": [
+         "color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "width"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "scelta": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "color",
+        "proprieta": [
+         "color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "width"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "riquadri": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity",
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 524,
+     "finestre": {
+      "luce": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ],
+      "lasciata": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ],
+      "scelta": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ],
+      "riquadri": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      108.333,
+      125,
+      141.667,
+      233.333,
+      250,
+      266.667,
+      358.333,
+      375,
+      391.667,
+      483.333,
+      500,
+      516.667,
+      524
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1360,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1302,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1291.290771484375,
+          287.859375,
+          68.4375,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          66.453125,
+          24
+         ],
+         "valori": {
+          "color": "rgb(210, 216, 212)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1358.453125,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(176, 184, 179)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1301.435302734375,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.0403375"
+         }
+        }
+       }
+      },
+      {
+       "t": 108.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1309.72607421875,
+          287.859375,
+          74.765625,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          44.5625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1336.5625,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1293.369873046875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.61644"
+         }
+        }
+       }
+      },
+      {
+       "t": 125,
+       "letture": {
+        "luce": {
+         "rect": [
+          1312.3841552734375,
+          287.859375,
+          75.6875,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          41.40625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1333.40625,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1292.2069091796875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.699506"
+         }
+        }
+       }
+      },
+      {
+       "t": 141.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1314.6121826171875,
+          287.859375,
+          76.453125,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          38.765625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1330.765625,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1291.232177734375,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.769129"
+         }
+        }
+       }
+      },
+      {
+       "t": 233.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1320.8673095703125,
+          287.859375,
+          78.609375,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          31.34375,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1323.34375,
+          287.859375,
+          77.25,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288.49560546875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.964602"
+         }
+        }
+       }
+      },
+      {
+       "t": 250,
+       "letture": {
+        "luce": {
+         "rect": [
+          1321.2816162109375,
+          287.859375,
+          78.75,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30.84375,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322.84375,
+          287.859375,
+          77.890625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288.3143310546875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.977551"
+         }
+        }
+       }
+      },
+      {
+       "t": 266.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1321.5767822265625,
+          287.859375,
+          78.84375,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30.5,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322.5,
+          287.859375,
+          78.34375,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288.1851806640625,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "0.986776"
+         }
+        }
+       }
+      },
+      {
+       "t": 358.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322.088623046875,
+          287.859375,
+          79.015625,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          29.890625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1321.890625,
+          287.859375,
+          79.125,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1287.961181640625,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 375,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322.093994140625,
+          287.859375,
+          79.03125,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          29.875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1321.875,
+          287.859375,
+          79.140625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1287.9588623046875,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 391.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322.0908203125,
+          287.859375,
+          79.015625,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          29.890625,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1321.890625,
+          287.859375,
+          79.125,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1287.960205078125,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 483.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322.03662109375,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          29.953125,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1321.953125,
+          287.859375,
+          79.046875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1287.9840087890625,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322,
+          287.859375,
+          78.921875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 516.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322,
+          287.859375,
+          78.921875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 524,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322,
+          287.859375,
+          78.921875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "lasciata": {
+       "proprieta": {
+        "color": "rgb(228, 233, 230)"
+       },
+       "fub": {}
+      },
+      "scelta": {
+       "proprieta": {
+        "color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      },
+      "riquadri": null
+     },
+     "dopo": {
+      "lasciata": {
+       "proprieta": {
+        "color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      },
+      "scelta": {
+       "proprieta": {
+        "color": "rgb(228, 233, 230)"
+       },
+       "fub": {}
+      },
+      "riquadri": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "luce": {
+       "prototipo": "#mtabs > .thumb",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "lasciata": {
+       "prototipo": "#mtabs .mtab[data-mtab=\"0\"]",
+       "proprieta": [
+        "geometria",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "scelta": {
+       "prototipo": "#mtabs .mtab[data-mtab=\"1\"]",
+       "proprieta": [
+        "geometria",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "riquadri": {
+       "prototipo": "#stack > .box[data-box=\"legami\"]",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "luce": [],
+      "lasciata": [],
+      "scelta": [],
+      "riquadri": []
+     },
+     "fine": 0,
+     "finestre": {
+      "luce": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "lasciata": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "scelta": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "riquadri": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "luce": {
+         "rect": [
+          1322,
+          287.859375,
+          79,
+          24
+         ],
+         "valori": {}
+        },
+        "lasciata": {
+         "rect": [
+          1290,
+          287.859375,
+          30,
+          24
+         ],
+         "valori": {
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "scelta": {
+         "rect": [
+          1322,
+          287.859375,
+          78.921875,
+          24
+         ],
+         "valori": {
+          "color": "rgb(228, 233, 230)"
+         }
+        },
+        "riquadri": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          571
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "lasciata": {
+       "proprieta": {
+        "color": "rgb(228, 233, 230)"
+       },
+       "fub": {}
+      },
+      "scelta": {
+       "proprieta": {
+        "color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      },
+      "riquadri": null
+     },
+     "dopo": {
+      "lasciata": {
+       "proprieta": {
+        "color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      },
+      "scelta": {
+       "proprieta": {
+        "color": "rgb(228, 233, 230)"
+       },
+       "fub": {}
+      },
+      "riquadri": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "margine.altezza": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "struttura": {
+       "prototipo": "#stack > .box[data-box=\"struttura\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "cronologia": {
+       "prototipo": "#stack > .box[data-box=\"cronologia\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "struttura": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "flex",
+         "height"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "cronologia": []
+     },
+     "fine": 500,
+     "finestre": {
+      "struttura": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ],
+      "cronologia": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      108.333,
+      125,
+      141.667,
+      233.333,
+      250,
+      266.667,
+      358.333,
+      375,
+      391.667,
+      483.333,
+      500
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          244
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          570.859375,
+          268,
+          519
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          237.21875
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          564.078125,
+          268,
+          525.78125
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 108.333,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          140.4375
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          467.296875,
+          268,
+          622.5625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 125,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          126.46875
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          453.328125,
+          268,
+          636.53125
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 141.667,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          114.78125
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          441.640625,
+          268,
+          648.21875
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 233.333,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          81.9375
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          408.796875,
+          268,
+          681.0625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 250,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          79.765625
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          406.625,
+          268,
+          683.234375
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 266.667,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          78.21875
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          405.078125,
+          268,
+          684.78125
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 358.333,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 375,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 391.667,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 483.333,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    },
+    "ridotto": {
+     "elementi": {
+      "struttura": {
+       "prototipo": "#stack > .box[data-box=\"struttura\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "cronologia": {
+       "prototipo": "#stack > .box[data-box=\"cronologia\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "struttura": [],
+      "cronologia": []
+     },
+     "fine": 0,
+     "finestre": {
+      "struttura": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "cronologia": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "struttura": {
+       "prototipo": "#stack > .box[data-box=\"struttura\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "cronologia": {
+       "prototipo": "#stack > .box[data-box=\"cronologia\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "struttura": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "flex",
+         "height"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ],
+      "cronologia": []
+     },
+     "fine": 500,
+     "finestre": {
+      "struttura": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ],
+      "cronologia": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      108.333,
+      125,
+      141.667,
+      233.333,
+      250,
+      266.667,
+      358.333,
+      375,
+      391.667,
+      483.333,
+      500
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          244
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          570.859375,
+          268,
+          519
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          237.21875
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          564.078125,
+          268,
+          525.78125
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 108.333,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          140.4375
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          467.296875,
+          268,
+          622.5625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 125,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          126.46875
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          453.328125,
+          268,
+          636.53125
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 141.667,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          114.78125
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          441.640625,
+          268,
+          648.21875
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 233.333,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          81.9375
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          408.796875,
+          268,
+          681.0625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 250,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          79.765625
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          406.625,
+          268,
+          683.234375
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 266.667,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          78.21875
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          405.078125,
+          268,
+          684.78125
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 358.333,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 375,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 391.667,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 483.333,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    },
+    "ridotto": {
+     "elementi": {
+      "struttura": {
+       "prototipo": "#stack > .box[data-box=\"struttura\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      },
+      "cronologia": {
+       "prototipo": "#stack > .box[data-box=\"cronologia\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "struttura": [],
+      "cronologia": []
+     },
+     "fine": 0,
+     "finestre": {
+      "struttura": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "cronologia": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "struttura": {
+         "rect": [
+          1288,
+          318.859375,
+          268,
+          76
+         ],
+         "valori": {}
+        },
+        "cronologia": {
+         "rect": [
+          1288,
+          402.859375,
+          268,
+          687
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    }
+   }
+  },
+  "margine.passaggio": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "testata": {
+       "prototipo": ".box:not([hidden]) .box-h",
+       "proprieta": [
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "altro": {
+       "prototipo": ".box:not([hidden]) .box-more",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "occhi": {
+       "prototipo": ".box:not([hidden]) .box-grip > .grip-eyes",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "figura": {
+       "prototipo": ".box:not([hidden]) .box-grip > svg:not(.grip-eyes)",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "testata": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "altro": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "occhi": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "figura": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 90,
+     "finestre": {
+      "testata": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ],
+      "altro": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ],
+      "occhi": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ],
+      "figura": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ]
+     },
+     "tempi": [
+      0,
+      5.833,
+      16.667,
+      22.5,
+      28.333,
+      39.167,
+      45,
+      50.833,
+      61.667,
+      67.5,
+      73.333,
+      84.167,
+      90
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(0, 0, 0, 0)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 5.833,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.004)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.0481139"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.0481139"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.951886"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.01)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.261649"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.261649"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.738351"
+         }
+        }
+       }
+      },
+      {
+       "t": 22.5,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.02)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.591489"
+         }
+        }
+       }
+      },
+      {
+       "t": 28.333,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.027)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.541876"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.541876"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.458124"
+         }
+        }
+       }
+      },
+      {
+       "t": 39.167,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.035)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.729703"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.729703"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.270297"
+         }
+        }
+       }
+      },
+      {
+       "t": 45,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.04)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.197597"
+         }
+        }
+       }
+      },
+      {
+       "t": 50.833,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.043)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.85962"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.85962"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.14038"
+         }
+        }
+       }
+      },
+      {
+       "t": 61.667,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.047)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.933975"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.933975"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.0660249"
+         }
+        }
+       }
+      },
+      {
+       "t": 67.5,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.047)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.039541"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.05)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.979325"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.979325"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.0206747"
+         }
+        }
+       }
+      },
+      {
+       "t": 84.167,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.05)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.997667"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.997667"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.00233303"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.05)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "testata": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)"
+       },
+       "fub": {}
+      },
+      "altro": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      },
+      "figura": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "testata": {
+       "proprieta": {
+        "background-color": "rgba(23, 34, 27, 0.05)"
+       },
+       "fub": {}
+      },
+      "altro": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "figura": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "testata": {
+       "prototipo": ".box:not([hidden]) .box-h",
+       "proprieta": [
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "altro": {
+       "prototipo": ".box:not([hidden]) .box-more",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "occhi": {
+       "prototipo": ".box:not([hidden]) .box-grip > .grip-eyes",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "figura": {
+       "prototipo": ".box:not([hidden]) .box-grip > svg:not(.grip-eyes)",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "testata": [],
+      "altro": [],
+      "occhi": [],
+      "figura": []
+     },
+     "fine": 0,
+     "finestre": {
+      "testata": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "altro": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "occhi": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "figura": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(23, 34, 27, 0.05)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "testata": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)"
+       },
+       "fub": {}
+      },
+      "altro": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      },
+      "figura": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "testata": {
+       "proprieta": {
+        "background-color": "rgba(23, 34, 27, 0.05)"
+       },
+       "fub": {}
+      },
+      "altro": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "figura": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "testata": {
+       "prototipo": ".box:not([hidden]) .box-h",
+       "proprieta": [
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "altro": {
+       "prototipo": ".box:not([hidden]) .box-more",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "occhi": {
+       "prototipo": ".box:not([hidden]) .box-grip > .grip-eyes",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "figura": {
+       "prototipo": ".box:not([hidden]) .box-grip > svg:not(.grip-eyes)",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "testata": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "altro": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "occhi": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "figura": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 90,
+     "finestre": {
+      "testata": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ],
+      "altro": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ],
+      "occhi": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ],
+      "figura": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ]
+     },
+     "tempi": [
+      0,
+      5.833,
+      16.667,
+      22.5,
+      28.333,
+      39.167,
+      45,
+      50.833,
+      61.667,
+      67.5,
+      73.333,
+      84.167,
+      90
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(0, 0, 0, 0)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 5.833,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.004)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.0481139"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.0481139"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.951886"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.02)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.261649"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.261649"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.738351"
+         }
+        }
+       }
+      },
+      {
+       "t": 22.5,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.027)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.591489"
+         }
+        }
+       }
+      },
+      {
+       "t": 28.333,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.04)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.541876"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.541876"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.458124"
+         }
+        }
+       }
+      },
+      {
+       "t": 39.167,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.05)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.729703"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.729703"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.270297"
+         }
+        }
+       }
+      },
+      {
+       "t": 45,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.055)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.197597"
+         }
+        }
+       }
+      },
+      {
+       "t": 50.833,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.06)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.85962"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.85962"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.14038"
+         }
+        }
+       }
+      },
+      {
+       "t": 61.667,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.067)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.933975"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.933975"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.0660249"
+         }
+        }
+       }
+      },
+      {
+       "t": 67.5,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.067)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.039541"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.07)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.979325"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.979325"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.0206747"
+         }
+        }
+       }
+      },
+      {
+       "t": 84.167,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.07)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "0.997667"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.997667"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0.00233303"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.07)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "testata": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)"
+       },
+       "fub": {}
+      },
+      "altro": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      },
+      "figura": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "testata": {
+       "proprieta": {
+        "background-color": "rgba(228, 233, 230, 0.07)"
+       },
+       "fub": {}
+      },
+      "altro": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "figura": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "testata": {
+       "prototipo": ".box:not([hidden]) .box-h",
+       "proprieta": [
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "altro": {
+       "prototipo": ".box:not([hidden]) .box-more",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "occhi": {
+       "prototipo": ".box:not([hidden]) .box-grip > .grip-eyes",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      },
+      "figura": {
+       "prototipo": ".box:not([hidden]) .box-grip > svg:not(.grip-eyes)",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "testata": [],
+      "altro": [],
+      "occhi": [],
+      "figura": []
+     },
+     "fine": 0,
+     "finestre": {
+      "testata": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "altro": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "occhi": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "figura": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "testata": {
+         "rect": [
+          1290,
+          320.859375,
+          264,
+          28
+         ],
+         "valori": {
+          "background-color": "rgba(228, 233, 230, 0.07)"
+         }
+        },
+        "altro": {
+         "rect": [
+          1530,
+          323.859375,
+          22,
+          22
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        },
+        "figura": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "testata": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)"
+       },
+       "fub": {}
+      },
+      "altro": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      },
+      "figura": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "testata": {
+       "proprieta": {
+        "background-color": "rgba(228, 233, 230, 0.07)"
+       },
+       "fub": {}
+      },
+      "altro": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      },
+      "figura": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "margine.maniglia": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "maniglia": {
+       "prototipo": ".box:not([hidden]) .box-grip",
+       "proprieta": [
+        "background-color",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "occhi": {
+       "prototipo": ".box:not([hidden]) .box-grip > .grip-eyes",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "maniglia": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "CSSTransition",
+        "nome": "color",
+        "proprieta": [
+         "color"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "occhi": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "CSSTransition",
+        "nome": "transform",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 160,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.3, 1.5, 0.5, 1)"
+       }
+      ]
+     },
+     "fine": 160,
+     "finestre": {
+      "maniglia": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ],
+      "occhi": [
+       0,
+       40,
+       80,
+       120,
+       160
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      23.333,
+      30,
+      40,
+      43.333,
+      46.667,
+      56.667,
+      60,
+      63.333,
+      73.333,
+      76.667,
+      80,
+      90,
+      96.667,
+      103.333,
+      106.667,
+      120,
+      136.667,
+      143.333,
+      160
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(87, 98, 91)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.01)",
+          "color": "rgb(77, 99, 89)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.6387939453125,
+          326.4981384277344,
+          16.722412109375,
+          16.72247314453125
+         ],
+         "valori": {
+          "opacity": "0.181661"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.016)",
+          "color": "rgb(73, 100, 88)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.5611572265625,
+          326.4205017089844,
+          16.877685546875,
+          16.87774658203125
+         ],
+         "valori": {
+          "opacity": "0.261649"
+         }
+        }
+       }
+      },
+      {
+       "t": 23.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.027)",
+          "color": "rgb(62, 101, 85)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.4217529296875,
+          326.28106689453125,
+          17.156494140625,
+          17.1566162109375
+         ],
+         "valori": {
+          "opacity": "0.428781"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.043)",
+          "color": "rgb(51, 103, 82)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.303466796875,
+          326.1628112792969,
+          17.39306640625,
+          17.39312744140625
+         ],
+         "valori": {
+          "opacity": "0.575862"
+         }
+        }
+       }
+      },
+      {
+       "t": 40,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.06)",
+          "color": "rgb(37, 105, 79)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.1646728515625,
+          326.02398681640625,
+          17.670654296875,
+          17.6707763671875
+         ],
+         "valori": {
+          "opacity": "0.741158"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.063)",
+          "color": "rgb(33, 105, 78)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.1280517578125,
+          325.9874267578125,
+          17.743896484375,
+          17.743896484375
+         ],
+         "valori": {
+          "opacity": "0.783347"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.067)",
+          "color": "rgb(29, 106, 77)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.095947265625,
+          325.9553527832031,
+          17.80810546875,
+          17.80804443359375
+         ],
+         "valori": {
+          "opacity": "0.820199"
+         }
+        }
+       }
+      },
+      {
+       "t": 56.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.08)",
+          "color": "rgb(20, 107, 75)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0242919921875,
+          325.8836975097656,
+          17.951416015625,
+          17.95135498046875
+         ],
+         "valori": {
+          "opacity": "0.904183"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.082)",
+          "color": "rgb(17, 108, 74)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0076904296875,
+          325.8670654296875,
+          17.984619140625,
+          17.984619140625
+         ],
+         "valori": {
+          "opacity": "0.924824"
+         }
+        }
+       }
+      },
+      {
+       "t": 63.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.086)",
+          "color": "rgb(15, 108, 74)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.994140625,
+          325.85357666015625,
+          18.01171875,
+          18.0115966796875
+         ],
+         "valori": {
+          "opacity": "0.94239"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.09)",
+          "color": "rgb(9, 109, 72)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9696044921875,
+          325.8289794921875,
+          18.060791015625,
+          18.060791015625
+         ],
+         "valori": {
+          "opacity": "0.979325"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.094)",
+          "color": "rgb(8, 109, 72)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9658203125,
+          325.8251647949219,
+          18.068359375,
+          18.06842041015625
+         ],
+         "valori": {
+          "opacity": "0.987112"
+         }
+        }
+       }
+      },
+      {
+       "t": 80,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.094)",
+          "color": "rgb(7, 109, 72)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9637451171875,
+          325.8231201171875,
+          18.072509765625,
+          18.072509765625
+         ],
+         "valori": {
+          "opacity": "0.992931"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.098)",
+          "color": "rgb(3, 110, 71)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9658203125,
+          325.8252258300781,
+          18.068359375,
+          18.06829833984375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 96.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.098)",
+          "color": "rgb(2, 110, 70)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9720458984375,
+          325.83148193359375,
+          18.0557861328125,
+          18.0557861328125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "color": "rgb(1, 110, 70)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.980712890625,
+          325.8400573730469,
+          18.03857421875,
+          18.03863525390625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "color": "rgb(1, 110, 70)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9854736328125,
+          325.8448791503906,
+          18.029052734375,
+          18.02899169921875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "color": "rgb(0, 110, 70)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0057373046875,
+          325.8651123046875,
+          17.988525390625,
+          17.988525390625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "color": "rgb(0, 110, 70)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0272216796875,
+          325.88665771484375,
+          17.945556640625,
+          17.9454345703125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 143.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "color": "rgb(0, 110, 70)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0333251953125,
+          325.8927307128906,
+          17.933349609375,
+          17.93328857421875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 160,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "color": "rgb(0, 110, 70)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0400390625,
+          325.8993835449219,
+          17.919921875,
+          17.91998291015625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "maniglia": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)",
+        "color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "maniglia": {
+       "proprieta": {
+        "background-color": "rgba(0, 110, 70, 0.1)",
+        "color": "rgb(0, 110, 70)"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "maniglia": {
+       "prototipo": ".box:not([hidden]) .box-grip",
+       "proprieta": [
+        "background-color",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "occhi": {
+       "prototipo": ".box:not([hidden]) .box-grip > .grip-eyes",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "maniglia": [],
+      "occhi": []
+     },
+     "fine": 0,
+     "finestre": {
+      "maniglia": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "occhi": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 110, 70, 0.1)",
+          "color": "rgb(0, 110, 70)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0400390625,
+          325.8993835449219,
+          17.919921875,
+          17.91998291015625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "maniglia": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)",
+        "color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "maniglia": {
+       "proprieta": {
+        "background-color": "rgba(0, 110, 70, 0.1)",
+        "color": "rgb(0, 110, 70)"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "maniglia": {
+       "prototipo": ".box:not([hidden]) .box-grip",
+       "proprieta": [
+        "background-color",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "occhi": {
+       "prototipo": ".box:not([hidden]) .box-grip > .grip-eyes",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "maniglia": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "CSSTransition",
+        "nome": "color",
+        "proprieta": [
+         "color"
+        ],
+        "ritardo": 0,
+        "durata": 120,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "occhi": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "CSSTransition",
+        "nome": "transform",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 160,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.3, 1.5, 0.5, 1)"
+       }
+      ]
+     },
+     "fine": 160,
+     "finestre": {
+      "maniglia": [
+       0,
+       30,
+       60,
+       90,
+       120
+      ],
+      "occhi": [
+       0,
+       40,
+       80,
+       120,
+       160
+      ]
+     },
+     "tempi": [
+      0,
+      13.333,
+      16.667,
+      23.333,
+      30,
+      40,
+      43.333,
+      46.667,
+      56.667,
+      60,
+      63.333,
+      73.333,
+      76.667,
+      80,
+      90,
+      96.667,
+      103.333,
+      106.667,
+      120,
+      136.667,
+      143.333,
+      160
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(0, 0, 0, 0)",
+          "color": "rgb(158, 167, 161)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1296,
+          326.859375,
+          16,
+          16
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 13.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.016)",
+          "color": "rgb(150, 170, 159)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.6387939453125,
+          326.4981384277344,
+          16.722412109375,
+          16.72247314453125
+         ],
+         "valori": {
+          "opacity": "0.181661"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.024)",
+          "color": "rgb(146, 172, 158)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.5611572265625,
+          326.4205017089844,
+          16.877685546875,
+          16.87774658203125
+         ],
+         "valori": {
+          "opacity": "0.261649"
+         }
+        }
+       }
+      },
+      {
+       "t": 23.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.043)",
+          "color": "rgb(137, 175, 156)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.4217529296875,
+          326.28106689453125,
+          17.156494140625,
+          17.1566162109375
+         ],
+         "valori": {
+          "opacity": "0.428781"
+         }
+        }
+       }
+      },
+      {
+       "t": 30,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.063)",
+          "color": "rgb(127, 179, 153)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.303466796875,
+          326.1628112792969,
+          17.39306640625,
+          17.39312744140625
+         ],
+         "valori": {
+          "opacity": "0.575862"
+         }
+        }
+       }
+      },
+      {
+       "t": 40,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.086)",
+          "color": "rgb(115, 184, 150)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.1646728515625,
+          326.02398681640625,
+          17.670654296875,
+          17.6707763671875
+         ],
+         "valori": {
+          "opacity": "0.741158"
+         }
+        }
+       }
+      },
+      {
+       "t": 43.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.094)",
+          "color": "rgb(111, 185, 149)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.1280517578125,
+          325.9874267578125,
+          17.743896484375,
+          17.743896484375
+         ],
+         "valori": {
+          "opacity": "0.783347"
+         }
+        }
+       }
+      },
+      {
+       "t": 46.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.098)",
+          "color": "rgb(108, 186, 148)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.095947265625,
+          325.9553527832031,
+          17.80810546875,
+          17.80804443359375
+         ],
+         "valori": {
+          "opacity": "0.820199"
+         }
+        }
+       }
+      },
+      {
+       "t": 56.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.114)",
+          "color": "rgb(100, 189, 146)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0242919921875,
+          325.8836975097656,
+          17.951416015625,
+          17.95135498046875
+         ],
+         "valori": {
+          "opacity": "0.904183"
+         }
+        }
+       }
+      },
+      {
+       "t": 60,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.118)",
+          "color": "rgb(98, 190, 146)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0076904296875,
+          325.8670654296875,
+          17.984619140625,
+          17.984619140625
+         ],
+         "valori": {
+          "opacity": "0.924824"
+         }
+        }
+       }
+      },
+      {
+       "t": 63.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.12)",
+          "color": "rgb(96, 191, 145)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.994140625,
+          325.85357666015625,
+          18.01171875,
+          18.0115966796875
+         ],
+         "valori": {
+          "opacity": "0.94239"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.133)",
+          "color": "rgb(91, 193, 144)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9696044921875,
+          325.8289794921875,
+          18.060791015625,
+          18.060791015625
+         ],
+         "valori": {
+          "opacity": "0.979325"
+         }
+        }
+       }
+      },
+      {
+       "t": 76.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.137)",
+          "color": "rgb(90, 193, 144)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9658203125,
+          325.8251647949219,
+          18.068359375,
+          18.06842041015625
+         ],
+         "valori": {
+          "opacity": "0.987112"
+         }
+        }
+       }
+      },
+      {
+       "t": 80,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.137)",
+          "color": "rgb(89, 194, 143)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9637451171875,
+          325.8231201171875,
+          18.072509765625,
+          18.072509765625
+         ],
+         "valori": {
+          "opacity": "0.992931"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.14)",
+          "color": "rgb(86, 195, 143)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9658203125,
+          325.8252258300781,
+          18.068359375,
+          18.06829833984375
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 96.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.145)",
+          "color": "rgb(85, 195, 142)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9720458984375,
+          325.83148193359375,
+          18.0557861328125,
+          18.0557861328125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 103.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "color": "rgb(84, 196, 142)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.980712890625,
+          325.8400573730469,
+          18.03857421875,
+          18.03863525390625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 106.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "color": "rgb(84, 196, 142)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1294.9854736328125,
+          325.8448791503906,
+          18.029052734375,
+          18.02899169921875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 120,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "color": "rgb(83, 196, 142)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0057373046875,
+          325.8651123046875,
+          17.988525390625,
+          17.988525390625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 136.667,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "color": "rgb(83, 196, 142)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0272216796875,
+          325.88665771484375,
+          17.945556640625,
+          17.9454345703125
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 143.333,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "color": "rgb(83, 196, 142)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0333251953125,
+          325.8927307128906,
+          17.933349609375,
+          17.93328857421875
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      },
+      {
+       "t": 160,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "color": "rgb(83, 196, 142)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0400390625,
+          325.8993835449219,
+          17.919921875,
+          17.91998291015625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "maniglia": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)",
+        "color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "maniglia": {
+       "proprieta": {
+        "background-color": "rgba(83, 196, 142, 0.15)",
+        "color": "rgb(83, 196, 142)"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "maniglia": {
+       "prototipo": ".box:not([hidden]) .box-grip",
+       "proprieta": [
+        "background-color",
+        "color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "occhi": {
+       "prototipo": ".box:not([hidden]) .box-grip > .grip-eyes",
+       "proprieta": [
+        "geometria",
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "maniglia": [],
+      "occhi": []
+     },
+     "fine": 0,
+     "finestre": {
+      "maniglia": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "occhi": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "maniglia": {
+         "rect": [
+          1294,
+          324.859375,
+          20,
+          20
+         ],
+         "valori": {
+          "background-color": "rgba(83, 196, 142, 0.15)",
+          "color": "rgb(83, 196, 142)"
+         }
+        },
+        "occhi": {
+         "rect": [
+          1295.0400390625,
+          325.8993835449219,
+          17.919921875,
+          17.91998291015625
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "maniglia": {
+       "proprieta": {
+        "background-color": "rgba(0, 0, 0, 0)",
+        "color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "0"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "maniglia": {
+       "proprieta": {
+        "background-color": "rgba(83, 196, 142, 0.15)",
+        "color": "rgb(83, 196, 142)"
+       },
+       "fub": {}
+      },
+      "occhi": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "margine.bordo": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "linea": {
+       "prototipo": ".box[data-h=\"fit\"]:not([hidden]) > .box-size::before",
+       "proprieta": [
+        "opacity",
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "presa": {
+       "prototipo": ".box[data-h=\"fit\"]:not([hidden]) > .box-size::after",
+       "proprieta": [
+        "opacity",
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "linea": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 100,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "presa": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 100,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 100,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 240,
+     "finestre": {
+      "linea": [
+       100,
+       135,
+       170,
+       205,
+       240
+      ],
+      "presa": [
+       100,
+       135,
+       170,
+       205,
+       240
+      ]
+     },
+     "tempi": [
+      0,
+      83.333,
+      100,
+      116.667,
+      118.333,
+      135,
+      151.667,
+      153.333,
+      170,
+      186.667,
+      188.333,
+      205,
+      221.667,
+      223.333,
+      240
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        }
+       }
+      },
+      {
+       "t": 83.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        }
+       }
+      },
+      {
+       "t": 100,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        }
+       }
+      },
+      {
+       "t": 116.667,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.126237",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.126237",
+          "background-color": "rgb(153, 164, 156)"
+         }
+        }
+       }
+      },
+      {
+       "t": 118.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.147909",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.147909",
+          "background-color": "rgb(149, 160, 152)"
+         }
+        }
+       }
+      },
+      {
+       "t": 135,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.408511",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.408511",
+          "background-color": "rgb(117, 128, 120)"
+         }
+        }
+       }
+      },
+      {
+       "t": 151.667,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.635983",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.635983",
+          "background-color": "rgb(99, 110, 103)"
+         }
+        }
+       }
+      },
+      {
+       "t": 153.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.654473",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.654473",
+          "background-color": "rgb(98, 109, 102)"
+         }
+        }
+       }
+      },
+      {
+       "t": 170,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.802403",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.802403",
+          "background-color": "rgb(90, 101, 94)"
+         }
+        }
+       }
+      },
+      {
+       "t": 186.667,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.897674",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.897674",
+          "background-color": "rgb(87, 98, 91)"
+         }
+        }
+       }
+      },
+      {
+       "t": 188.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.904973",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.904973",
+          "background-color": "rgb(87, 98, 91)"
+         }
+        }
+       }
+      },
+      {
+       "t": 205,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.960459",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.960459",
+          "background-color": "rgb(87, 98, 91)"
+         }
+        }
+       }
+      },
+      {
+       "t": 221.667,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.990048",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.990048",
+          "background-color": "rgb(87, 98, 91)"
+         }
+        }
+       }
+      },
+      {
+       "t": 223.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.991841",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.991841",
+          "background-color": "rgb(87, 98, 91)"
+         }
+        }
+       }
+      },
+      {
+       "t": 240,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "1",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "1",
+          "background-color": "rgb(87, 98, 91)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "linea": {
+       "proprieta": {
+        "opacity": "0",
+        "background-color": "rgb(176, 187, 179)"
+       },
+       "fub": {}
+      },
+      "presa": {
+       "proprieta": {
+        "opacity": "0",
+        "background-color": "rgb(176, 187, 179)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "linea": {
+       "proprieta": {
+        "opacity": "1",
+        "background-color": "rgb(176, 187, 179)"
+       },
+       "fub": {}
+      },
+      "presa": {
+       "proprieta": {
+        "opacity": "1",
+        "background-color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "linea": {
+       "prototipo": ".box[data-h=\"fit\"]:not([hidden]) > .box-size::before",
+       "proprieta": [
+        "opacity",
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "presa": {
+       "prototipo": ".box[data-h=\"fit\"]:not([hidden]) > .box-size::after",
+       "proprieta": [
+        "opacity",
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "linea": [],
+      "presa": []
+     },
+     "fine": 0,
+     "finestre": {
+      "linea": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "presa": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "1",
+          "background-color": "rgb(176, 187, 179)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "1",
+          "background-color": "rgb(87, 98, 91)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "linea": {
+       "proprieta": {
+        "opacity": "0",
+        "background-color": "rgb(176, 187, 179)"
+       },
+       "fub": {}
+      },
+      "presa": {
+       "proprieta": {
+        "opacity": "0",
+        "background-color": "rgb(176, 187, 179)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "linea": {
+       "proprieta": {
+        "opacity": "1",
+        "background-color": "rgb(176, 187, 179)"
+       },
+       "fub": {}
+      },
+      "presa": {
+       "proprieta": {
+        "opacity": "1",
+        "background-color": "rgb(87, 98, 91)"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "linea": {
+       "prototipo": ".box[data-h=\"fit\"]:not([hidden]) > .box-size::before",
+       "proprieta": [
+        "opacity",
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "presa": {
+       "prototipo": ".box[data-h=\"fit\"]:not([hidden]) > .box-size::after",
+       "proprieta": [
+        "opacity",
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "linea": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 100,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ],
+      "presa": [
+       {
+        "tipo": "CSSTransition",
+        "nome": "background-color",
+        "proprieta": [
+         "background-color"
+        ],
+        "ritardo": 100,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       },
+       {
+        "tipo": "CSSTransition",
+        "nome": "opacity",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 100,
+        "durata": 140,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 240,
+     "finestre": {
+      "linea": [
+       100,
+       135,
+       170,
+       205,
+       240
+      ],
+      "presa": [
+       100,
+       135,
+       170,
+       205,
+       240
+      ]
+     },
+     "tempi": [
+      0,
+      83.333,
+      100,
+      116.667,
+      118.333,
+      135,
+      151.667,
+      153.333,
+      170,
+      186.667,
+      188.333,
+      205,
+      221.667,
+      223.333,
+      240
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        }
+       }
+      },
+      {
+       "t": 83.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        }
+       }
+      },
+      {
+       "t": 100,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        }
+       }
+      },
+      {
+       "t": 116.667,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.126237",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.126237",
+          "background-color": "rgb(88, 99, 92)"
+         }
+        }
+       }
+      },
+      {
+       "t": 118.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.147909",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.147909",
+          "background-color": "rgb(92, 103, 96)"
+         }
+        }
+       }
+      },
+      {
+       "t": 135,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.408511",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.408511",
+          "background-color": "rgb(126, 136, 130)"
+         }
+        }
+       }
+      },
+      {
+       "t": 151.667,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.635983",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.635983",
+          "background-color": "rgb(145, 155, 148)"
+         }
+        }
+       }
+      },
+      {
+       "t": 153.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.654473",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.654473",
+          "background-color": "rgb(147, 156, 150)"
+         }
+        }
+       }
+      },
+      {
+       "t": 170,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.802403",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.802403",
+          "background-color": "rgb(155, 164, 158)"
+         }
+        }
+       }
+      },
+      {
+       "t": 186.667,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.897674",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.897674",
+          "background-color": "rgb(158, 167, 161)"
+         }
+        }
+       }
+      },
+      {
+       "t": 188.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.904973",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.904973",
+          "background-color": "rgb(158, 167, 161)"
+         }
+        }
+       }
+      },
+      {
+       "t": 205,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.960459",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.960459",
+          "background-color": "rgb(158, 167, 161)"
+         }
+        }
+       }
+      },
+      {
+       "t": 221.667,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.990048",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.990048",
+          "background-color": "rgb(158, 167, 161)"
+         }
+        }
+       }
+      },
+      {
+       "t": 223.333,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.991841",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "0.991841",
+          "background-color": "rgb(158, 167, 161)"
+         }
+        }
+       }
+      },
+      {
+       "t": 240,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "1",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "1",
+          "background-color": "rgb(158, 167, 161)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "linea": {
+       "proprieta": {
+        "opacity": "0",
+        "background-color": "rgb(63, 75, 67)"
+       },
+       "fub": {}
+      },
+      "presa": {
+       "proprieta": {
+        "opacity": "0",
+        "background-color": "rgb(63, 75, 67)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "linea": {
+       "proprieta": {
+        "opacity": "1",
+        "background-color": "rgb(63, 75, 67)"
+       },
+       "fub": {}
+      },
+      "presa": {
+       "proprieta": {
+        "opacity": "1",
+        "background-color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "linea": {
+       "prototipo": ".box[data-h=\"fit\"]:not([hidden]) > .box-size::before",
+       "proprieta": [
+        "opacity",
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      },
+      "presa": {
+       "prototipo": ".box[data-h=\"fit\"]:not([hidden]) > .box-size::after",
+       "proprieta": [
+        "opacity",
+        "background-color"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "linea": [],
+      "presa": []
+     },
+     "fine": 0,
+     "finestre": {
+      "linea": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "presa": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "linea": {
+         "rect": null,
+         "valori": {
+          "opacity": "1",
+          "background-color": "rgb(63, 75, 67)"
+         }
+        },
+        "presa": {
+         "rect": null,
+         "valori": {
+          "opacity": "1",
+          "background-color": "rgb(158, 167, 161)"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "linea": {
+       "proprieta": {
+        "opacity": "0",
+        "background-color": "rgb(63, 75, 67)"
+       },
+       "fub": {}
+      },
+      "presa": {
+       "proprieta": {
+        "opacity": "0",
+        "background-color": "rgb(63, 75, 67)"
+       },
+       "fub": {}
+      }
+     },
+     "dopo": {
+      "linea": {
+       "proprieta": {
+        "opacity": "1",
+        "background-color": "rgb(63, 75, 67)"
+       },
+       "fub": {}
+      },
+      "presa": {
+       "proprieta": {
+        "opacity": "1",
+        "background-color": "rgb(158, 167, 161)"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  },
+  "margine.modifica": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "luce": {
+       "prototipo": "#mtabs > .thumb",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "luce": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "transform",
+         "width"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 500,
+     "finestre": {
+      "luce": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      108.333,
+      125,
+      141.667,
+      233.333,
+      250,
+      266.667,
+      358.333,
+      375,
+      391.667,
+      483.333,
+      500
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          67.796875,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 108.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          64.90625,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 125,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          64.5,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 141.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          64.140625,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 233.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63.171875,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 250,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63.109375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 266.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63.0625,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 358.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          62.984375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 375,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          62.984375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 391.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          62.984375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 483.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          62.984375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    },
+    "ridotto": {
+     "elementi": {
+      "luce": {
+       "prototipo": "#mtabs > .thumb",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "luce": []
+     },
+     "fine": 0,
+     "finestre": {
+      "luce": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "luce": {
+       "prototipo": "#mtabs > .thumb",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "luce": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "transform",
+         "width"
+        ],
+        "ritardo": 0,
+        "durata": 500,
+        "iterazioni": 1,
+        "curva": "linear"
+       }
+      ]
+     },
+     "fine": 500,
+     "finestre": {
+      "luce": [
+       0,
+       125,
+       250,
+       375,
+       500
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      108.333,
+      125,
+      141.667,
+      233.333,
+      250,
+      266.667,
+      358.333,
+      375,
+      391.667,
+      483.333,
+      500
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          68,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          67.796875,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 108.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          64.90625,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 125,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          64.5,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 141.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          64.140625,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 233.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63.171875,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 250,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63.109375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 266.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63.0625,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 358.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          62.984375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 375,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          62.984375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 391.667,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          62.984375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 483.333,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          62.984375,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 500,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    },
+    "ridotto": {
+     "elementi": {
+      "luce": {
+       "prototipo": "#mtabs > .thumb",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "luce": []
+     },
+     "fine": 0,
+     "finestre": {
+      "luce": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "luce": {
+         "rect": [
+          1290,
+          287.859375,
+          63,
+          24
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    }
+   }
+  },
+  "margine.figure": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "griglia": {
+       "prototipo": ".context-menu.icon-pick",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "griglia": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 90,
+     "finestre": {
+      "griglia": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ]
+     },
+     "tempi": [
+      0,
+      5.833,
+      16.667,
+      22.5,
+      28.333,
+      39.167,
+      45,
+      50.833,
+      61.667,
+      67.5,
+      73.333,
+      84.167,
+      90
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 5.833,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.0481139"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.261649"
+         }
+        }
+       }
+      },
+      {
+       "t": 22.5,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 28.333,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.541876"
+         }
+        }
+       }
+      },
+      {
+       "t": 39.167,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.729703"
+         }
+        }
+       }
+      },
+      {
+       "t": 45,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 50.833,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.85962"
+         }
+        }
+       }
+      },
+      {
+       "t": 61.667,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.933975"
+         }
+        }
+       }
+      },
+      {
+       "t": 67.5,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.979325"
+         }
+        }
+       }
+      },
+      {
+       "t": 84.167,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.997667"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "griglia": null
+     },
+     "dopo": {
+      "griglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "griglia": {
+       "prototipo": ".context-menu.icon-pick",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "griglia": []
+     },
+     "fine": 0,
+     "finestre": {
+      "griglia": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "griglia": null
+     },
+     "dopo": {
+      "griglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "griglia": {
+       "prototipo": ".context-menu.icon-pick",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "griglia": [
+       {
+        "tipo": "Animation",
+        "nome": "",
+        "proprieta": [
+         "opacity"
+        ],
+        "ritardo": 0,
+        "durata": 90,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.25, 0.1, 0.25, 1)"
+       }
+      ]
+     },
+     "fine": 90,
+     "finestre": {
+      "griglia": [
+       0,
+       22.5,
+       45,
+       67.5,
+       90
+      ]
+     },
+     "tempi": [
+      0,
+      5.833,
+      16.667,
+      22.5,
+      28.333,
+      39.167,
+      45,
+      50.833,
+      61.667,
+      67.5,
+      73.333,
+      84.167,
+      90
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0"
+         }
+        }
+       }
+      },
+      {
+       "t": 5.833,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.0481139"
+         }
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.261649"
+         }
+        }
+       }
+      },
+      {
+       "t": 22.5,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.408511"
+         }
+        }
+       }
+      },
+      {
+       "t": 28.333,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.541876"
+         }
+        }
+       }
+      },
+      {
+       "t": 39.167,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.729703"
+         }
+        }
+       }
+      },
+      {
+       "t": 45,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.802403"
+         }
+        }
+       }
+      },
+      {
+       "t": 50.833,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.85962"
+         }
+        }
+       }
+      },
+      {
+       "t": 61.667,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.933975"
+         }
+        }
+       }
+      },
+      {
+       "t": 67.5,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.960459"
+         }
+        }
+       }
+      },
+      {
+       "t": 73.333,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.979325"
+         }
+        }
+       }
+      },
+      {
+       "t": 84.167,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "0.997667"
+         }
+        }
+       }
+      },
+      {
+       "t": 90,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "griglia": null
+     },
+     "dopo": {
+      "griglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    },
+    "ridotto": {
+     "elementi": {
+      "griglia": {
+       "prototipo": ".context-menu.icon-pick",
+       "proprieta": [
+        "opacity"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "griglia": []
+     },
+     "fine": 0,
+     "finestre": {
+      "griglia": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "griglia": {
+         "rect": [
+          1286,
+          315.859375,
+          214,
+          180
+         ],
+         "valori": {
+          "opacity": "1"
+         }
+        }
+       }
+      }
+     ],
+     "prima": {
+      "griglia": null
+     },
+     "dopo": {
+      "griglia": {
+       "proprieta": {
+        "opacity": "1"
+       },
+       "fub": {}
+      }
+     }
+    }
+   }
+  }
+ }
+}

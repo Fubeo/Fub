@@ -1,0 +1,134 @@
+[
+  {
+    "pezzo": "margine.cambio-scheda.luce",
+    "proprieta": "campioni.geometria.x",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "La luce corre con la molla `GLIDE` dell'app, la stessa di ogni luce che scorre (`moto/glider.ts`): si assesta in circa 200 ms invece di 300. Partenza, arrivo e gesto sono quelli del prototipo.",
+    "riferimento": "moto/spring.ts (GLIDE), moto/glider.ts"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.luce",
+    "proprieta": "campioni.geometria.larghezza",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "La luce corre con la molla `GLIDE` dell'app, la stessa di ogni luce che scorre (`moto/glider.ts`): si assesta in circa 200 ms invece di 300. Partenza, arrivo e gesto sono quelli del prototipo.",
+    "riferimento": "moto/spring.ts (GLIDE), moto/glider.ts"
+  },
+  {
+    "pezzo": "margine.modifica.luce",
+    "proprieta": "campioni.geometria.larghezza",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "La luce corre con la molla `GLIDE` dell'app, la stessa di ogni luce che scorre (`moto/glider.ts`): si assesta in circa 200 ms invece di 300. Partenza, arrivo e gesto sono quelli del prototipo.",
+    "riferimento": "moto/spring.ts (GLIDE), moto/glider.ts"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.scelta",
+    "proprieta": "campioni.geometria.larghezza",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Nel prototipo la scheda scelta ha già la larghezza minima di 68 px al primo fotogramma, e la molla parte da lì; nell'app la corsa azzera quel minimo e cresce dalla larghezza vera. Arrivo e molla sono gli stessi.",
+    "riferimento": "ui/margin/tabs.ts (growTabs)"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.scelta",
+    "proprieta": "da.geometria.larghezza",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Nel prototipo la scheda scelta ha già la larghezza minima di 68 px al primo fotogramma, e la molla parte da lì; nell'app la corsa azzera quel minimo e cresce dalla larghezza vera. Arrivo e molla sono gli stessi.",
+    "riferimento": "ui/margin/tabs.ts (growTabs)"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.scelta",
+    "proprieta": "durata.geometria",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "La stessa molla: il prototipo la ferma a 500 ms fissi, l'app quando si è assestata (496 ms, meno di un fotogramma prima).",
+    "riferimento": "ui/margin/motion.ts, moto/spring.ts (sampleSpring)"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.riquadri",
+    "proprieta": "campioni.geometria.x",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Decisione del compito: il cambio di scheda resta lo scorrimento unico di 180 ms della pila intera, che l'app usa già per le schede; il prototipo muove ogni riquadro con la molla, 500 ms scaglionati di 24.",
+    "riferimento": "ui/margin/render.ts, docs/product/margin.md"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.riquadri",
+    "proprieta": "campioni.opacity",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Decisione del compito: il cambio di scheda resta lo scorrimento unico di 180 ms della pila intera, che l'app usa già per le schede; il prototipo muove ogni riquadro con la molla, 500 ms scaglionati di 24.",
+    "riferimento": "ui/margin/render.ts, docs/product/margin.md"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.riquadri",
+    "proprieta": "durata.opacity",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Decisione del compito: il cambio di scheda resta lo scorrimento unico di 180 ms della pila intera, che l'app usa già per le schede; il prototipo muove ogni riquadro con la molla, 500 ms scaglionati di 24.",
+    "riferimento": "ui/margin/render.ts, docs/product/margin.md"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.riquadri",
+    "proprieta": "curva.opacity",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Decisione del compito: il cambio di scheda resta lo scorrimento unico di 180 ms della pila intera, che l'app usa già per le schede; il prototipo muove ogni riquadro con la molla, 500 ms scaglionati di 24.",
+    "riferimento": "ui/margin/render.ts, docs/product/margin.md"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.riquadri",
+    "proprieta": "durata.geometria",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Decisione del compito: il cambio di scheda resta lo scorrimento unico di 180 ms della pila intera, che l'app usa già per le schede; il prototipo muove ogni riquadro con la molla, 500 ms scaglionati di 24.",
+    "riferimento": "ui/margin/render.ts, docs/product/margin.md"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.riquadri",
+    "proprieta": "curva.geometria",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno"
+    ],
+    "motivo": "Decisione del compito: il cambio di scheda resta lo scorrimento unico di 180 ms della pila intera, che l'app usa già per le schede; il prototipo muove ogni riquadro con la molla, 500 ms scaglionati di 24.",
+    "riferimento": "ui/margin/render.ts, docs/product/margin.md"
+  },
+  {
+    "pezzo": "margine.cambio-scheda.riquadri",
+    "proprieta": "prima",
+    "stati": [
+      "chiaro-1280/pieno",
+      "scuro-1280/pieno",
+      "chiaro-1280/ridotto",
+      "scuro-1280/ridotto"
+    ],
+    "motivo": "A muoversi è la pila, che c'è anche prima del gesto; nel prototipo è il riquadro nuovo.",
+    "riferimento": "ui/margin/render.ts, docs/product/margin.md"
+  }
+]

@@ -18,7 +18,10 @@ vi.mock("../host/ipc", async (original) => ({
     return Promise.resolve(() => {});
   },
 }));
-vi.mock("./document-controller", () => ({ freezeDocumentSurfaces: (frozen: boolean) => world.freeze(frozen) }));
+vi.mock("./document-controller", () => ({
+  freezeDocumentSurfaces: (frozen: boolean) => world.freeze(frozen),
+  showHeldDocuments: () => Promise.resolve(),
+}));
 vi.mock("./document-windows", () => ({ drainDocumentWindows: () => Promise.resolve(true) }));
 vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: () => Promise.resolve() }));
 vi.mock("../ui/read-progress", () => ({ flushReadProgress: () => Promise.resolve() }));
@@ -392,5 +395,61 @@ describe("chiudere mentre il motore di un documento ha dei comandi in fila", () 
     r.type("a", "b", "c");
     expect(await r.sessions.flushPendingSave()).toEqual([]);
     expect(r.file()).toBe("abcciao");
+  });
+
+  it("dopo un salvataggio a metà della battitura, un guasto non scambia per buona la bozza della revisione di prima", async () => {
+    const r = await letter();
+    clock();
+    let free = (): void => {};
+    const stuck = new Promise<void>((done) => (free = done));
+    const write = r.port.writePackage.getMockImplementation()!;
+    let refuse = (): void => {};
+    const full = new Promise<never>((_, reject) => (refuse = () => reject(new Error("disco pieno"))));
+    r.port.writePackage.mockImplementation(() => full);
+    r.port.writePackage.mockImplementationOnce(async (...args) => {
+      await stuck;
+      return write(...args);
+    });
+    r.type("a");
+    await vi.advanceTimersByTimeAsync(600);
+    r.type("b");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(r.draft()).toBe("abciao");
+    free();
+    await vi.waitFor(() => expect(r.file()).toBe("aciao"));
+    await vi.waitFor(() => expect(r.port.writePackage).toHaveBeenCalledTimes(2));
+    r.port.saveDraft.mockClear();
+    // Il motore cade mentre il secondo salvataggio è in viaggio, e il disco lo rifiuta.
+    r.worker().simulateCrash();
+    refuse();
+    await vi.advanceTimersByTimeAsync(300);
+    // La bozza di prima un'apertura la metterebbe da parte: ce n'è una nuova, sulla base di adesso.
+    expect(r.port.saveDraft).toHaveBeenCalled();
+    expect(r.port.saveDraft.mock.calls[0]![1]).toBe("2");
+    expect(reloadAsks()).toBe(false);
+    expect(r.draft()).toBe("abciao");
+  });
+
+  it("un foglio e un Word che tacciono insieme: un avviso solo con tutti e due, e la seconda chiusura esce", async () => {
+    const r = await letter();
+    await r.sessions.read("conti.xlsx");
+    r.sessions.attachSurface("conti.xlsx", {
+      id: "pane:2",
+      sync: () => {},
+      inFlight: { any: () => true, landed: () => new Promise<void>(() => {}), mark: () => "1" },
+    });
+    clock();
+    r.worker().hush();
+    r.type("a");
+    const end = closing();
+    await vi.advanceTimersByTimeAsync(HELD_WAIT_MS + 500);
+    expect(end.now).toBe(false);
+    const reason = t("document.held_leave", { reason: t("document.held_no_answer") });
+    const held = ["conti.xlsx", DOC].map((doc) => t("document.held", { doc, reason })).join("; ");
+    expect(notices).toEqual([t("document.close_failed", { reason: held })]);
+    const again = closing();
+    await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS + 500);
+    expect(again.now).toBe(true);
+    expect(notices).toHaveLength(1);
   });
 });
