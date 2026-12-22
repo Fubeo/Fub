@@ -32,6 +32,39 @@ export function declareField(field: OpenField): Teardown {
   return () => fields.delete(field);
 }
 
+/// Un campo che un clic fuori **non** scrive: serve un gesto (inviare,
+/// confermare), e chi porta via la pagina non lo fa al posto di chi scrive.
+export interface UnsentField {
+  name(): string;
+  /// Il controllo che tiene il testo adesso, a cui torna il fuoco. Fuori dalla
+  /// pagina non tiene più niente.
+  field(): HTMLElement | null;
+  /// Il testo è diverso da quello di prima, e nessuno l'ha confermato.
+  holds(): boolean;
+  /// Il gesto che lo scrive, da dire nell'avviso.
+  readonly gesture: "send" | "confirm";
+  /// Una scelta da fare prima (il valore è cambiato sotto), se c'è.
+  conflict?(): string | null;
+}
+
+/// Dichiara un campo che aspetta un gesto: finché tiene del testo ci si ferma, a
+/// ogni chiusura, col testo e il fuoco nel campo e l'avviso che dice come
+/// uscirne. Esc deve lasciare il testo, come per ogni campo dichiarato.
+export function declareUnsent(unsent: UnsentField): Teardown {
+  return declareField({
+    name: () => unsent.name(),
+    holds: () => unsent.field()?.isConnected === true && unsent.holds(),
+    text: () => null,
+    commit: () => {
+      unsent.field()?.focus({ preventScroll: true });
+      const conflict = unsent.conflict?.() ?? null;
+      if (conflict !== null) throw new Error(withExit(conflict));
+      throw new Error(t(unsent.gesture === "send" ? "document.held_unsent" : "document.held_unconfirmed"));
+    },
+    explained: () => true,
+  });
+}
+
 const holding = (): OpenField[] => [...fields].filter((field) => field.holds());
 
 /// Di che cosa parlano i campi che tengono del testo.

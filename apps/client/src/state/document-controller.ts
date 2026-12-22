@@ -64,7 +64,7 @@ import { clearSheetNotices, moveSheetNotices, setRemovedNotice } from "./sheet-n
 import { noteProperties } from "../host/query";
 import { namesNoteType } from "./note-types";
 import type { Origin } from "../host/contract";
-import { documentSessions, flushPendingSave } from "./document-session";
+import { documentSessions, flushPendingSave, type ExternalRemovalResult } from "./document-session";
 import { keepsDiscardedText } from "./conflict-keep";
 import { setDocumentWindowKeeper, setDocumentWindowNavigation } from "./document-bridge";
 import {
@@ -161,7 +161,7 @@ import {
   destroySurface,
   sessionBase,
   followRenameInPanes,
-  dropParked,
+  destroyParked,
 } from "./document-controller-surfaces";
 import {
   invalidateLoads,
@@ -247,7 +247,7 @@ export {
   nameTab,
   docTitle,
 } from "./document-controller-draw";
-export { canShowFile, showsFileBytes, textProfileFor, FILE_ONLY_FAMILY } from "./document-controller-surfaces";
+export { canShowFile, showsFileBytes, textProfileFor, showHeldDocuments, FILE_ONLY_FAMILY } from "./document-controller-surfaces";
 export {
   type OpenOptions,
   openingsSoFar,
@@ -703,7 +703,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       if (r.shown?.k === "shell") unmountShellTabFromPane(r.id);
       detachSurface(r);
       destroySurface(r);
-      dropParked(r);
+      r.parked.splice(0).forEach(destroyParked);
       view.releaseFrame(r);
     }
   });
@@ -754,9 +754,21 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // avviso (quello del gesto, con «Annulla»): qui la linguetta si chiude e
   // basta, senza dire che il file è sparito da sé (IMP-154). La regola è la
   // stessa dell'eco dei salvataggi (`consumeUnderChange`).
-  const removed = (id: string, origin: Origin, write: (text: string, vault: string | undefined) => Promise<unknown>): void => {
-    const outside = origin.actor.kind === "watcher";
+  type Rewrite = (text: string, vault: string | undefined) => Promise<unknown>;
+  const removed = (id: string, origin: Origin, write: Rewrite): void => {
+    withdrawUnsavedQuestion(id, { kind: "removed" });
     const vault = openVaultRoot();
+    const outcome = documentSessions.handleExternalRemoval(id);
+    // Un foglio che sta ancora scrivendo si aspetta per poco: fino ad allora la
+    // scheda resta, e ciò che arriva è nell'avviso e nella bozza.
+    if (outcome instanceof Promise) {
+      void outcome.then((late) => {
+        if (openVaultRoot() === vault) removedWith(late, id, origin, vault, write);
+      });
+    } else removedWith(outcome, id, origin, vault, write);
+  };
+  const removedWith = (outcome: ExternalRemovalResult, id: string, origin: Origin, vault: string | undefined, write: Rewrite): void => {
+    const outside = origin.actor.kind === "watcher";
     // Riscritto il file, la bozza che teneva lo stesso testo se ne va: alla
     // riapertura non resta un conflitto con un disco che le è uguale (IMP-047).
     // Una scrittura fallita la lascia, col testo ancora da recuperare.
@@ -767,14 +779,13 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       await documentSessions.discardRemovedDraft(id, at, text).catch((error: unknown) => console.error(error));
     };
     const shownIn = panesWithDoc(id);
-    withdrawUnsavedQuestion(id, { kind: "removed" });
-    const outcome = documentSessions.handleExternalRemoval(id);
     clearSheetNotices(id);
     // Il file non c'è più: ciò che si diceva sul suo salvataggio è passato, e
     // l'avviso della rimozione qui sotto prende il suo posto.
     withdrawStateNotices(id);
     invalidateDocumentCaches(id);
     invalidateLoads(id);
+    if (outcome.lost) notify(t("document.deleted_lost", { doc: pageName(id) }), "guasto");
     if (outcome.dirty && outcome.text !== undefined) {
       const text = outcome.text;
       notify(t(outside ? "document.deleted_dirty" : "document.removed_dirty_here", { doc: pageName(id) }), "guasto", {

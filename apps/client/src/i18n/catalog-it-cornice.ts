@@ -672,6 +672,7 @@ export const IT_CORNICE = {
 "grid.workbook.apply_failed": "La modifica non è entrata: {error}",
 "grid.workbook.not_loaded": "Le celle non sono ancora lette: riprova tra un attimo.",
 "grid.workbook.journal_invalid": "Le modifiche in sospeso non si leggono, e la griglia non ne aggiunge altre.",
+"grid.workbook.refused_text": "Non è entrato: «{text}».",
 "grid.workbook.too_many": "Troppe modifiche in sospeso: salva, poi continua.",
 "grid.workbook.formula": "Questa cartella non riceve formule. Per un testo che comincia con =, scrivi prima un apostrofo.",
 "grid.workbook.command_off": "Il comando non si dà qui: {reason}",

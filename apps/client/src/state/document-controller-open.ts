@@ -57,6 +57,10 @@ export function invalidateLoads(doc: string): void {
 /// di aprire, e le vuole aperte tutte e due. Vanno in fila.
 const openQueue = new Queue();
 
+/// Quanto un'apertura aspetta un foglio il cui host non risponde: chi risponde
+/// lo fa molto prima, e oltre l'attesa si vedrebbe come un clic a vuoto.
+const SAVE_BEHIND_MS = 500;
+
 // --- aprire e chiudere ------------------------------------------------------
 
 /// Apre un documento nel riquadro col fuoco.
@@ -115,6 +119,22 @@ export function takeGesture(pane: string, doc: string): boolean {
   return true;
 }
 
+/// Il salvataggio di ciò che si lascia. Un foglio il cui host non ha ancora
+/// risposto finisce di scrivere da parte (`stillWriting`): l'apertura lo
+/// aspetta poco, e il suo salvataggio va avanti da sé.
+async function savedBehind(): Promise<void> {
+  const saving = documentSessions.flushPendingSave();
+  if (!documentSessions.holdsText() && !documentSessions.writesInFlight()) {
+    await saving;
+    return;
+  }
+  saving.catch((error: unknown) => console.error(error));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => { timer = setTimeout(resolve, SAVE_BEHIND_MS); });
+  await Promise.race([saving.then(() => {}, () => {}), late]);
+  clearTimeout(timer);
+}
+
 /// Alla fine di un'apertura il fuoco va all'editor solo se nessuno l'ha
 /// portato altrove intanto. Un'apertura lunga (un documento da impaginare)
 /// finisce quando chi usa Fub è già passato oltre: se nel frattempo ha aperto
@@ -160,7 +180,7 @@ export async function openDocument(id: string, options: OpenOptions = {}): Promi
       // nessuna modifica resta indietro. Tutti i buffer e non solo quello che si sta
       // lasciando: costa zero quando sono puliti, ed è la regola già scritta per le
       // azioni di view.
-      await documentSessions.flushPendingSave();
+      await savedBehind();
       const pane = layout.focus;
       // Il gesto va soltanto alla scheda che questa apertura fa nascere: un
       // documento che è già una scheda del riquadro prende il fuoco, e basta.

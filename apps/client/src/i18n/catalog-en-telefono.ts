@@ -806,6 +806,7 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.overwritten":
   "“{doc}” was changed by another application while you had unsaved changes: nothing was overwritten, and at the next save you will choose which text to keep.",
 "document.changed_on_disk": "“{doc}” changed on disk while you had unsaved changes: yours stay, and when saving you will choose which text to keep.",
+"document.deleted_lost": "“{doc}”: the last change did not arrive before the file disappeared, and it is not in the draft either",
 "document.deleted_dirty":
   "“{doc}” was deleted from outside while you had unsaved changes: the text is kept as a draft. You can recreate it now or recover it at the next start.",
 "document.removed_dirty_here":
@@ -818,8 +819,11 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
   "Fub cannot listen for the window closing: use «Save now» before you close, because the last keystroke may not be on disk yet.",
 "document.close_failed": "Close cancelled: {reason}. Documents remain open.",
 "document.held": "{doc}: {reason}",
+"document.refused_text": "“{text}” did not enter {name} and is no longer open: type it again if you need it",
 "document.held_refused": "the last text you typed did not make it into the document, check it and try again",
 "document.held_exit": "{reason}. To keep the earlier text, press Esc in the field",
+"document.held_unsent": "the text has not been sent yet. Send it, or press Esc in the field to discard it",
+"document.held_unconfirmed": "the text has not been confirmed yet. Confirm it, or press Esc in the field to discard it",
 "document.held_leave": "{reason}. Closing again leaves anyway, and that change is lost",
 "document.held_again": "the text was written, but the field still holds some",
 "document.held_lost": "the last change was refused and is no longer open: make it again if you need it",

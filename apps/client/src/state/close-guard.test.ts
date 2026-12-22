@@ -21,6 +21,7 @@ vi.mock("../host/ipc", () => ({
   },
 }));
 vi.mock("./document-controller", () => ({
+  showHeldDocuments: () => Promise.resolve(),
   freezeDocumentSurfaces: (frozen: boolean) => {
     world.freeze.push(frozen);
     world.onFreeze(frozen);

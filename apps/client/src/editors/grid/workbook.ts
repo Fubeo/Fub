@@ -534,6 +534,28 @@ export function decimalSeparator(language: string): "." | "," {
   return part?.value === "," ? "," : ".";
 }
 
+/// Quanto si ridice di un testo rifiutato, in caratteri: basta a riconoscerlo.
+const REFUSED_TEXT_SHOWN = 200;
+
+/// `text`, tagliato a ciò che un avviso ridice.
+export function shownText(text: string): string {
+  return text.length > REFUSED_TEXT_SHOWN ? `${text.slice(0, REFUSED_TEXT_SHOWN)}…` : text;
+}
+
+/// Gli input di `cells` come si sono battuti, ognuno una volta, o `null` se non
+/// c'è testo (celle svuotate).
+export function refusedText(cells: Iterable<{ readonly after: string }>, decimal: "." | ","): string | null {
+  const texts = new Set<string>();
+  let length = 0;
+  for (const { after } of cells) {
+    if (after === "" || texts.has(after)) continue;
+    texts.add(after);
+    length += after.length;
+    if (length > REFUSED_TEXT_SHOWN) break;
+  }
+  return texts.size ? shownText([...texts].map((text) => localInput(text, decimal)).join("; ")) : null;
+}
+
 /// L'input del file come lo si legge e lo si scrive nella lingua: un numero
 /// prende la virgola dove la lingua la usa. Tutto il resto resta com'è.
 export function localInput(input: string, decimal: "." | ","): string {

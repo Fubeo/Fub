@@ -720,6 +720,7 @@ export const IT_LAVAGNA = {
   "canvas.edge_to_end": "Terminazione finale",
   "canvas.too_large": "La lavagna supera il limite interattivo; usa la modalità Sorgente.",
   "canvas.card.loading": "Apro…",
+  "canvas.card.refused_text": "«{text}» non è entrato in {name}, e la sua scheda si è chiusa: riscrivilo se ti serve",
   "canvas.card.unreadable": "Non riesco a mostrare {name}",
   "canvas.card.pdf_locked": "{name} è protetto da una password e Fub non lo apre: aprilo con un'altra app. Il file resta com'è.",
   "canvas.card.page": "{page} / {pages}",
