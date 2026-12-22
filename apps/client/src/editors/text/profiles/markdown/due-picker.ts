@@ -13,6 +13,7 @@ import { resolvedLanguage } from "../../../../i18n/strings";
 import { iconEl } from "../../../../ui/icons";
 import { openLifetime } from "../../../../ui/lifetime";
 import { firstWeekday } from "../../../../state/dates";
+import { declareUnsent } from "../../../../state/open-fields";
 import { composingKey } from "../../../../kit/ime";
 import { isoDay, parseDateInput, saidDay } from "./dates";
 import { addDays, dateOf, dayButton, dayCalendar } from "./day-calendar";
@@ -165,6 +166,13 @@ export function openDuePicker(view: EditorView, pos: number, anchor: PopoverAnch
     },
   });
   open = popover;
+  // Un clic fuori lascia la scadenza di prima: chi chiude Fub si ferma sul testo.
+  own.add(declareUnsent({
+    name: () => label,
+    field: () => input,
+    holds: () => input.value.trim() !== "",
+    gesture: "confirm",
+  }));
   input.focus();
   return true;
 }

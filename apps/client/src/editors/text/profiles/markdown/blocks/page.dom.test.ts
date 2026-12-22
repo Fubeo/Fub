@@ -11,6 +11,7 @@ import { propertyList, setProperty } from "../properties";
 import { blocksMode, type BlocksOptions } from "./index";
 import "../../../../../i18n/strings";
 import { pageClassesWith, pageData, subpageLink } from "./page";
+import { commitFields, fieldsHold } from "../../../../../state/open-fields";
 import { renamedNotice } from "../page/header";
 import { parsedView } from "../test-support";
 
@@ -363,9 +364,14 @@ describe("la testata della pagina", () => {
     [...view.dom.querySelectorAll<HTMLButtonElement>(".cm-fub-page-tool")].find((button) => button.textContent === "Nuova sottopagina")!.click();
     expect(document.querySelector(".cm-fub-page-popover .cm-fub-page-note")?.textContent).toContain("diventa la pagina della cartella «Nota»");
     const field = document.querySelector<HTMLInputElement>(".cm-fub-page-popover input")!;
+    expect(fieldsHold()).toBe(false);
     field.value = "Tappe";
+    // Chi chiude Fub adesso non la crea e non la butta: si ferma.
+    expect(await commitFields()).toEqual([{ doc: "La sottopagina", reason: expect.stringContaining("non è ancora confermato") }]);
+    expect(subpage).not.toHaveBeenCalled();
     key(field, "Enter");
     await settle();
+    expect(fieldsHold()).toBe(false);
     expect(subpage).toHaveBeenCalledWith("Tappe");
     expect(view.state.doc.toString()).toBe("Testo\n\n[[Tappe]]\n\nAltro");
   });

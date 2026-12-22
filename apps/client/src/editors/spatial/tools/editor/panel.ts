@@ -39,6 +39,7 @@ import type { EditorContext } from "./context";
 import { translated, union } from "./helpers";
 import type { PanelReading } from "./types";
 import { composingKey } from "../../../../kit/ime";
+import { declareUnsent } from "../../../../state/open-fields";
 
 /// La larghezza dell'editor, in rem, da cui il pannello delle proprietà sta
 /// accanto al foglio e si apre da sé: sotto, i pannelli vanno sotto il
@@ -209,6 +210,13 @@ export function installPanel(ctx: EditorContext): void {
     if (asked?.keys[asked.at] === key) nextDescription(true);
   }
 
+  // La descrizione battuta aspetta «Scrivi»: chi chiude Fub si ferma su di lei.
+  life.add(declareUnsent({
+    name: () => describeLabel.textContent ?? "",
+    field: () => describeInput,
+    holds: () => asked !== null && cleanName(describeInput.value) !== "",
+    gesture: "confirm",
+  }));
   life.listen(describeWrite, "click", () => writeAsked());
   life.listen(describeDecorative, "click", () => {
     const key = asked?.keys[asked.at];

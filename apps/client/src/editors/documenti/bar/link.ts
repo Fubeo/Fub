@@ -5,6 +5,7 @@
 // documento, che non è fidato); un indirizzo che Fub non segue non entra, e lo si dice sotto al campo.
 import { composingKey } from "../../../kit/ime";
 import { officePop, officePopOff } from "../../../kit/office-bar";
+import { declareUnsent } from "../../../state/open-fields";
 import type { Lifetime } from "../../../ui/lifetime";
 import { linkAddress } from "../links";
 import { barText as t } from "./strings";
@@ -24,7 +25,7 @@ export interface LinkFormOptions {
 export function openLinkForm(anchor: HTMLElement, o: LinkFormOptions): void {
   officePop(
     anchor,
-    (root) => {
+    (root, own) => {
       root.classList.add("of-form");
       const label = document.createElement("label");
       label.append(t("link.address"));
@@ -53,6 +54,14 @@ export function openLinkForm(anchor: HTMLElement, o: LinkFormOptions): void {
       if (o.url !== null) row.append(button("rm", "of-btn", t("link.remove")));
       row.append(grow, button("ok", "of-btn of-btn-pri", t(o.url === null ? "link.set" : "link.change")));
       root.append(label, row);
+
+      // Un clic fuori lascia il link di prima: chi chiude Fub si ferma sull'indirizzo.
+      own.add(declareUnsent({
+        name: () => t("link"),
+        field: () => input,
+        holds: () => input.value.trim() !== (o.url ?? "").trim(),
+        gesture: "confirm",
+      }));
 
       const confirm = (): void => {
         const typed = input.value.trim();
