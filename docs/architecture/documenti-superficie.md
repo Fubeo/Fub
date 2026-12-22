@@ -267,7 +267,8 @@ montano (`paneOnly`).
   scala della carta), `data-ink`, `data-paper`. Lo zoom è del riquadro e vive
   in memoria: segue la larghezza fino al 125%, Ctrl con la rotella ingrandisce,
   Ctrl+0 torna al 100%, e la shell può chiedere Adatta larghezza e Pagina
-  intera. La carta del file resta bianca col tema scuro, coi segni di Fub nei
+  intera. Una scala nuova tiene fermo il punto a metà del riquadro; all'apertura e
+  quando il riquadro cambia misura, un documento che è in cima resta in cima. La carta del file resta bianca col tema scuro, coi segni di Fub nei
   colori della carta (`--paper-*`); la pagina adattata
   (`appearance.content-look`) e Scrittura vestono il tema, e il pittore porta i
   colori del file sulla carta scura (`theme/adapt.ts`). Lettura posa
