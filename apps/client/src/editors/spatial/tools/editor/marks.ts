@@ -46,6 +46,8 @@ interface LinkMark {
 
 /// Ciò che i segni sul foglio: la selezione, la cornice e i collegamenti dà agli altri pezzi dell'editor.
 export interface MarksContext {
+  /// Gli oggetti di `keys` che si scelgono adesso, in ordine di documento.
+  unitsOf: (keys: Iterable<string>) => Unit[];
   selectedUnits: () => Unit[];
   inOrder: (keys: Iterable<string>) => string[];
   frameOf: (units: readonly Unit[]) => Frame | null;
@@ -94,6 +96,8 @@ export function installMarks(ctx: EditorContext): void {
     }
     return out;
   };
+
+  ctx.unitsOf = unitsOf;
 
   const selectedUnits = (): Unit[] => unitsOf(ctx.selection);
   ctx.selectedUnits = selectedUnits;
