@@ -1210,3 +1210,68 @@ describe("gli avvisi dopo una scrittura nel frontmatter (prototipo, `propEditor`
     expect(text(view)).toBe("---\npersone: [\"[[Anna Rossi]]\", \"[[Dario]]\"]\n---\n");
   });
 });
+
+describe("chi porta via la pagina con un riquadro aperto", () => {
+  const unconfirmed = "il testo non è ancora confermato. Confermalo, oppure premi Esc nel campo per lasciarlo";
+
+  it("la data scritta a metà ferma e resta; vuota o lasciata con Esc no", async () => {
+    const doc = "---\nscadenza: 2026-03-20\n---\nTesto";
+    const { view } = mount(doc);
+    valueOf(view, "scadenza").click();
+    expect(fieldsHold()).toBe(false);
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-date-field input")!;
+    type(input, "fra due settimane");
+    input.blur();
+    expect(await commitFields()).toEqual([{ doc: "scadenza", reason: unconfirmed }]);
+    expect(input.value).toBe("fra due settimane");
+    expect(document.activeElement).toBe(input);
+    expect(text(view)).toBe(doc);
+    key(input, "Escape");
+    expect(popover()).toBeNull();
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("l'ora cambiata e non confermata ferma, col fuoco sull'ora; Invio la scrive", async () => {
+    const { view } = mount("---\nquando: 2026-03-20T10:00\n---\nTesto");
+    valueOf(view, "quando").click();
+    const time = popover().querySelector<HTMLInputElement>('input[type="time"]')!;
+    expect(fieldsHold()).toBe(false);
+    time.value = "11:30";
+    expect(await commitFields()).toEqual([{ doc: "quando", reason: unconfirmed }]);
+    expect(document.activeElement).toBe(time);
+    key(time, "Enter");
+    expect(text(view)).toContain("quando: 2026-03-20T11:30");
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("la voce di un elenco scritta a metà ferma e resta; aggiunta con Invio no", async () => {
+    const { view } = mount("---\nluoghi: [Torino]\n---\nTesto");
+    valueOf(view, "luoghi").click();
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    expect(fieldsHold()).toBe(false);
+    type(input, "Milano");
+    expect(await commitFields()).toEqual([{ doc: "luoghi", reason: unconfirmed }]);
+    expect(input.value).toBe("Milano");
+    expect(document.activeElement).toBe(input);
+    key(input, "Enter");
+    expect(text(view)).toContain("Milano");
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("una scelta che ha trovato il valore cambiato sotto ferma con la sua ragione", async () => {
+    const { view } = mount("---\nluoghi: [Torino]\n---\nTesto");
+    valueOf(view, "luoghi").click();
+    const input = popover().querySelector<HTMLInputElement>(".cm-fub-prop-list-input")!;
+    const at = text(view).indexOf("Torino");
+    view.dispatch({ changes: { from: at, to: at + 6, insert: "Genova" } });
+    type(input, "Milano");
+    key(input, "Enter");
+    expect(input.value).toBe("");
+    const refused = await commitFields();
+    expect(refused).toHaveLength(1);
+    expect(refused[0]!.reason).toContain("Genova");
+    expect(refused[0]!.reason).toContain("Esc");
+    key(input, "Escape");
+    expect(fieldsHold()).toBe(false);
+  });
+});

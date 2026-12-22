@@ -16,6 +16,7 @@ import { openReminderPicker } from "./reminder-picker";
 import { REMINDER_ENTRY, slashMenuEntries } from "../../../../panels/slash/entries";
 import type { SlashMenuEntry, SlashPanelEvents } from "../../../core/editor-menu";
 import { state } from "../../../../state/store";
+import { commitFields, fieldsHold } from "../../../../state/open-fields";
 
 // Mercoledì 18 novembre 2026, alle dieci.
 const NOW = new Date(2026, 10, 18, 10, 0);
@@ -282,6 +283,31 @@ describe("il promemoria dal «/», fino al file", () => {
       expect(ed.buffer.getDoc()).toBe("- [ ] Chiama ⏰ 2026-11-21 08:00\n");
     } finally {
       destroy();
+    }
+  });
+});
+
+describe("chi chiude Fub con un promemoria a metà", () => {
+  it("si ferma sul testo e sull'ora cambiata; Esc li lascia", async () => {
+    const { view } = live("- [ ] Chiama ⏰ 2026-11-20 09:00\n");
+    try {
+      openReminderPicker(view, 0, view.contentDOM);
+      expect(fieldsHold()).toBe(false);
+      const input = picker()!.querySelector<HTMLInputElement>(".cm-fub-prop-date-field input")!;
+      const time = picker()!.querySelector<HTMLInputElement>('input[type="time"]')!;
+      time.value = "07:45";
+      expect(await commitFields()).toEqual([{ doc: expect.stringContaining("Promemoria"), reason: expect.stringContaining("non è ancora confermato") }]);
+      expect(document.activeElement).toBe(time);
+      input.value = "domani alle 18:30";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(await commitFields()).toHaveLength(1);
+      expect(document.activeElement).toBe(input);
+      expect(view.state.doc.toString()).toBe("- [ ] Chiama ⏰ 2026-11-20 09:00\n");
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(picker()).toBeNull();
+      expect(fieldsHold()).toBe(false);
+    } finally {
+      view.destroy();
     }
   });
 });

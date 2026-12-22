@@ -14,6 +14,7 @@ import { mountMarkdownSurface } from "./surface";
 import { openDuePicker } from "./due-picker";
 import { dueTaskAt, writeDue } from "./task-due-write";
 import { state } from "../../../../state/store";
+import { commitFields, fieldsHold } from "../../../../state/open-fields";
 
 // Mercoledì 18 novembre 2026, alle dieci.
 const NOW = new Date(2026, 10, 18, 10, 0);
@@ -186,6 +187,28 @@ describe("il calendario della scadenza", () => {
       ed.destroy();
       parent.remove();
       state.currentDoc = previous;
+    }
+  });
+});
+
+describe("chi chiude Fub con una scadenza a metà", () => {
+  it("si ferma e la lascia scritta nel campo; Esc la lascia", async () => {
+    const view = live("- [ ] Chiama\n");
+    try {
+      openDuePicker(view, 0, view.contentDOM);
+      expect(fieldsHold()).toBe(false);
+      const input = picker()!.querySelector<HTMLInputElement>(".cm-fub-prop-date-field input")!;
+      input.value = "venerdì";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(await commitFields()).toEqual([{ doc: "Scadenza del compito", reason: expect.stringContaining("non è ancora confermato") }]);
+      expect(input.value).toBe("venerdì");
+      expect(document.activeElement).toBe(input);
+      expect(view.state.doc.toString()).toBe("- [ ] Chiama\n");
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(picker()).toBeNull();
+      expect(fieldsHold()).toBe(false);
+    } finally {
+      view.destroy();
     }
   });
 });

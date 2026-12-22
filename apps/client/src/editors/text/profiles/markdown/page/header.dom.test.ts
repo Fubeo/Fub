@@ -18,6 +18,7 @@ import type { MarkdownResourceChange, MarkdownResources } from "../../../../../u
 import corpus from "../../../../../__fixtures__/corpus-syntax.json";
 import skin from "../../../../../theme/scrittoio/skin.css?raw";
 import { parsedView } from "../test-support";
+import { commitFields, fieldsHold } from "../../../../../state/open-fields";
 
 // La testata della pagina (T6, E3): la stessa in Scrittura e in Lettura.
 // Copertina, icona, titolo, proprietà in evidenza, «Altre N», «Aggiungi una
@@ -719,5 +720,25 @@ describe("Esc nei riquadri della testata", () => {
     expect(inside, "il fuoco è entrato nel riquadro").not.toBe(opener);
     press(inside, "Escape");
     expect(document.activeElement).toBe(find(header(view)));
+  });
+});
+
+describe("chi porta via la pagina con un riquadro della testata aperto", () => {
+  const field = () => document.querySelector<HTMLInputElement>(".cm-fub-page-popover input")!;
+  const open = (view: EditorView, name: string) =>
+    [...header(view).querySelectorAll<HTMLElement>("button")].find((button) => button.textContent === name)!.click();
+
+  it("la copertina scritta a metà ferma e resta; quella di prima no, ed Esc la lascia", async () => {
+    const view = mount(NOTE);
+    open(view, "Cambia copertina");
+    expect(field().value).toBe("img/mare.png");
+    expect(fieldsHold()).toBe(false);
+    field().value = "img/monte.png";
+    expect(await commitFields()).toEqual([{ doc: "La copertina", reason: expect.stringContaining("non è ancora confermato") }]);
+    expect(document.activeElement).toBe(field());
+    expect(view.state.doc.toString()).toBe(NOTE);
+    press(field(), "Escape");
+    expect(field()).toBeNull();
+    expect(fieldsHold()).toBe(false);
   });
 });

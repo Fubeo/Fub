@@ -11,6 +11,7 @@ import type { Decoded, EncodeType, ImageCodec } from "./images";
 import { LAYER } from "./test-support";
 import { DEFAULT_CURVE } from "../../../ink/input/pressure";
 import { Init, MOUSE, SOURCE, banco, dialog, drag, key, mount, pointer, size, spoken, submit, surface } from "./editor-test-support";
+import { commitFields, fieldsHold } from "../../../state/open-fields";
 
 // happy-dom non disegna: il PNG degli appunti è il testo che riceve.
 vi.mock("./png", async (real) => ({
@@ -699,6 +700,22 @@ describe("le immagini incollate", () => {
     const label = (): string => bar().querySelector("label")!.textContent!;
     const act = (action: string): HTMLButtonElement => bar().querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!;
     const ids = (): string[] => [...banco.editor.engine.text.matchAll(/<image id="([^"]+)"/g)].map((found) => found[1]!);
+
+    it("chi chiude Fub si ferma su una descrizione non confermata; Esc la lascia", async () => {
+      mount(SOURCE, { imageCodec: codec(200, 100) });
+      size(1000, 500);
+      paste([file(PNG)]);
+      await settle();
+      expect(fieldsHold()).toBe(false);
+      input().value = "Il molo";
+      expect(await commitFields()).toEqual([
+        { doc: "Descrivi l’immagine appena aggiunta", reason: expect.stringContaining("non è ancora confermato") },
+      ]);
+      expect(input().value).toBe("Il molo");
+      expect(document.activeElement).toBe(input());
+      key("Escape", {}, input());
+      expect(fieldsHold()).toBe(false);
+    });
 
     it("entrata un'immagine, la barra la chiede col fuoco nel campo; Invio la scrive in un passo suo", async () => {
       mount(SOURCE, { imageCodec: codec(200, 100) });
