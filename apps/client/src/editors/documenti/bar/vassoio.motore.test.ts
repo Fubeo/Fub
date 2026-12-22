@@ -7,11 +7,11 @@
 import { loadDocxWasm } from "virtual:fub-docx-wasm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PageDisplay } from "../engine/display";
-import type { DocSelection, DocWorkerReply, DocWorkerRequest, DocWorkerResult } from "../engine/protocol";
+import type { DocPos, DocSelection, DocWorkerReply, DocWorkerRequest, DocWorkerResult } from "../engine/protocol";
 import { asDocxExports, createDocWorkerCore, type DocWorkerCore } from "../engine/worker-core";
 import { OBJECT_LEN } from "../objects/choice";
 import { DOC_ACTIONS } from "./commands";
-import { BAR_COMMANDS, DX_MARGINS, DX_PAPER } from "./spec";
+import { BAR_COMMANDS, CELL_MOVES, CELL_SPLITS, DX_MARGINS, DX_PAPER, splitParams } from "./spec";
 
 interface NodeModules {
   readonly fs: { readFileSync(path: string): Uint8Array };
@@ -64,6 +64,9 @@ async function pages(docId: number, count: number): Promise<string[]> {
 }
 
 const LETTERA = "crates/fub-format-rich/tests/corpus/banco/lettera.docx";
+
+/** I comandi della tabella che vogliono un verso, un numero di parti o più celle: hanno la loro prova. */
+const CELL_COMMANDS: readonly string[] = ["table.moveRow", "table.moveColumn", "table.merge", "table.split"];
 
 describe("il vassoio col motore vero (T27)", () => {
   it("grassetto, Registra e una nota: salvati e riaperti, le stesse pagine e lo stesso stato", async () => {
@@ -122,7 +125,8 @@ describe("il vassoio col motore vero (T27)", () => {
   it("la carta, le revisioni e la tabella: ogni comando nuovo del vassoio parte e lo stato lo segue", async () => {
     const { docId } = await ok({ type: "open", bytes: read(LETTERA), options: { nowMs: 1765800000000, offsetSecs: 3600, lang: "it-IT", author: "Prova" } });
     const state = async (selection: DocSelection | null = null) => (await ok({ type: "state", docId, selection, ids: BAR_COMMANDS })).state;
-    const cmd = (command: string, params?: unknown) => ok({ type: "cmd", docId, selection: null, command, ...(params === undefined ? {} : { params }) });
+    const cmd = (command: string, params?: unknown, selection: DocSelection | null = null) =>
+      ok({ type: "cmd", docId, selection, command, ...(params === undefined ? {} : { params }) });
 
     await cmd("caret.docStart");
     for (const [preset] of DX_MARGINS) {
@@ -148,15 +152,80 @@ describe("il vassoio col motore vero (T27)", () => {
     const clean = await state();
     expect([clean.changes, clean.change]).toEqual([0, false]);
 
-    // Una cella: la sezione Tabella compare, e le sue voci partono tutte.
-    await cmd("insert.table", { rows: 2, cols: 2 });
-    for (const command of BAR_COMMANDS.filter((id) => id.startsWith("table."))) {
-      const now = await state();
+    // Una cella: la sezione Tabella compare, e le voci che non chiedono altro partono una dopo l'altra.
+    let at = (await cmd("insert.table", { rows: 2, cols: 2 })).selection;
+    for (const command of BAR_COMMANDS.filter((id) => id.startsWith("table.") && !CELL_COMMANDS.includes(id))) {
+      const now = await state(at);
       expect(now.table, command).toBe(true);
       expect(now.disabled).not.toContain(command);
-      await cmd(command);
+      at = (await cmd(command, undefined, at)).selection;
     }
     expect((await state()).table).toBe(false);
+    await ok({ type: "close", docId });
+  });
+
+  it("righe e colonne spostate, celle unite e divise: coi parametri del vassoio, e lo stato le segue", async () => {
+    const { docId } = await ok({ type: "open", bytes: read(LETTERA), options: { nowMs: 1765800000000, offsetSecs: 3600, lang: "it-IT", author: "Prova" } });
+    const state = async (selection: DocSelection) => (await ok({ type: "state", docId, selection, ids: BAR_COMMANDS })).state;
+    const cmd = async (command: string, selection: DocSelection | null, params?: unknown) =>
+      (await ok({ type: "cmd", docId, selection, command, ...(params === undefined ? {} : { params }) })).selection;
+
+    await cmd("caret.docStart", null);
+    const first = (await cmd("insert.table", null, { rows: 2, cols: 2 })).focus;
+    const pos = (row: number, cell: number, off = 0, para = 0): DocPos => ({ ...first, path: [...first.path.slice(0, -3), row, cell, para], off });
+    const cell = (row: number, col: number): DocSelection => ({ anchor: pos(row, col), focus: pos(row, col) });
+    // Il testo di un capoverso di una cella: una lettera, o `null` se è vuoto.
+    const letter = async (row: number, col: number, para = 0) => (await state({ anchor: pos(row, col, 0, para), focus: pos(row, col, 1, para) })).selected;
+    const square = async () => [
+      [await letter(0, 0), await letter(0, 1)],
+      [await letter(1, 0), await letter(1, 1)],
+    ];
+    const start = [["A", "B"], ["C", "D"]];
+    for (const [row, letters] of start.entries()) for (const [col, text] of letters.entries()) await cmd("text.insert", cell(row, col), { text });
+    expect(await square()).toEqual(start);
+
+    // Il giro dei quattro versi: il cursore resta nella A, e ogni verso si spegne al suo bordo.
+    const moves = (row: number, col: number) => ({ up: row > 0, down: row < 1, left: col > 0, right: col < 1 });
+    let at = cell(0, 0);
+    expect((await state(at)).cells).toEqual({ ...moves(0, 0), merge: false, split: true, halve: true });
+    for (const [way, row, col, texts] of [
+      ["down", 1, 0, [["C", "D"], ["A", "B"]]],
+      ["right", 1, 1, [["D", "C"], ["B", "A"]]],
+      ["up", 0, 1, [["B", "A"], ["D", "C"]]],
+      ["left", 0, 0, start],
+    ] as const) {
+      const move = CELL_MOVES.find((m) => m.way === way)!;
+      at = await cmd(move.command, at, { by: move.by });
+      expect(at.focus.path, way).toEqual(pos(row, col).path);
+      expect((await state(at)).cells, way).toMatchObject(moves(row, col));
+      expect(await square(), way).toEqual(texts);
+    }
+
+    // Ogni divisione del menu: il testo resta nella prima parte, le parti si riuniscono, e un Annulla la toglie.
+    for (const split of CELL_SPLITS) {
+      const { columns, rows } = split;
+      at = await cmd("table.split", cell(0, 0), splitParams(split));
+      expect(at.focus.path, split.name).toEqual(pos(0, 0).path);
+      // La cella sotto (o accanto) sta a cavallo delle parti: lì non ci si sposta.
+      expect((await state(at)).cells, split.name).toMatchObject({ merge: false, halve: true, ...(columns > 1 ? { right: false } : { down: false }) });
+      const parts = { anchor: pos(0, 0), focus: pos(rows - 1, columns - 1) };
+      expect((await state(parts)).cells, split.name).toMatchObject({ merge: true, halve: false });
+      expect([await letter(0, 0), await letter(rows - 1, columns - 1), await letter(0, columns)], split.name).toEqual(["A", null, "B"]);
+      expect([await letter(rows, 0), await letter(rows, 1)], split.name).toEqual(["C", "D"]);
+      await cmd("edit.undo", null);
+      expect(await square(), split.name).toEqual(start);
+    }
+
+    // Due celle scelte si uniscono in una, coi due testi; quella si divide di nuovo.
+    const row: DocSelection = { anchor: pos(0, 0), focus: pos(0, 1) };
+    expect((await state(row)).cells).toEqual({ merge: true, split: true, halve: false, up: false, down: true, left: false, right: false });
+    at = await cmd("table.merge", row);
+    expect((await state(at)).cells).toEqual({ merge: false, split: true, halve: true, up: false, down: true, left: false, right: false });
+    expect([await letter(0, 0), await letter(0, 0, 1)]).toEqual(["A", "B"]);
+    at = await cmd("table.split", at, splitParams(CELL_SPLITS[0]!));
+    expect((await state(at)).cells).toEqual({ merge: false, split: true, halve: true, ...moves(0, 0) });
+    expect([await letter(0, 0), await letter(0, 0, 1), await letter(0, 1)]).toEqual(["A", "B", null]);
+    expect([await letter(1, 0), await letter(1, 1)]).toEqual(["C", "D"]);
     await ok({ type: "close", docId });
   });
 

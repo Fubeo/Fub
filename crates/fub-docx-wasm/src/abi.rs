@@ -354,6 +354,25 @@ pub unsafe extern "C" fn fub_selected_text(handle: Handle, ptr: *const u8, len: 
     .unwrap_or(FAILED)
 }
 
+/// Quante parole: una richiesta JSON `{"sel"}` di `len` byte a `ptr`; la
+/// risposta di [`crate::api::Docs::count_words`].
+///
+/// # Safety
+///
+/// Come [`fub_add_font`].
+#[no_mangle]
+pub unsafe extern "C" fn fub_count_words(handle: Handle, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: il contratto di `input` è quello di questa funzione.
+    let req = unsafe { input(ptr, len) };
+    with_bridge(|b| {
+        let outcome = req
+            .and_then(|req| b.docs.count_words(handle, req))
+            .map(String::into_bytes);
+        b.answer(outcome)
+    })
+    .unwrap_or(FAILED)
+}
+
 /// Dove sta un testo: una richiesta JSON `{"text", "from"}` di `len` byte a
 /// `ptr`; la risposta di [`crate::api::Docs::find`].
 ///

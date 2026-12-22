@@ -26,9 +26,12 @@ export interface Click {
   readonly n: number;
 }
 
-/** I clic ravvicinati: `pointerdown` ha sempre `detail` 0, quindi si contano qui (500 ms, 5 px, stesso tasto). */
+/** Quanto può tardare il clic dopo per contare insieme a quello prima. */
+export const MULTI_CLICK_MS = 500;
+
+/** I clic ravvicinati: `pointerdown` ha sempre `detail` 0, quindi si contano qui (5 px, stesso tasto). */
 export function countClick(last: Click | null, e: { timeStamp: number; clientX: number; clientY: number; button: number }): Click {
-  const near = last !== null && e.timeStamp - last.t < 500 && e.button === last.b && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5;
+  const near = last !== null && e.timeStamp - last.t < MULTI_CLICK_MS && e.button === last.b && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 5;
   return { t: e.timeStamp, x: e.clientX, y: e.clientY, b: e.button, n: near ? last.n + 1 : 1 };
 }
 

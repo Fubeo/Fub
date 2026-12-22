@@ -10,7 +10,7 @@
 import type { EditorActionState, SelectionBox, SurfaceEditorActions } from "../../core/editor-actions";
 import { RICH_CHORDS } from "../../rich/surface";
 import { keyboardPlatform, matchesBinding } from "../../../ui/commands";
-import type { BarState } from "./spec";
+import { CELL_MOVES, CELL_SPLITS, DX_SIZES, splitParams, type BarState } from "./spec";
 
 type Params = Readonly<Record<string, unknown>>;
 
@@ -20,6 +20,8 @@ export interface DocAction {
   readonly params?: (s: BarState) => Params;
   /** `null`: l'azione inserisce e non commuta niente. */
   readonly active: (s: BarState) => boolean | null;
+  /** Quando si può, oltre a ciò che dice il motore (`disabled`). */
+  readonly can?: (s: BarState) => boolean;
 }
 
 const format = (key: string) => (s: BarState): boolean => s.cmd?.format[key] === true;
@@ -44,6 +46,19 @@ const inserts = (command: string, params?: Params): DocAction => ({
   active: () => null,
 });
 
+const inTable = (command: string): DocAction => ({ command, active: () => null, can: (s) => s.cmd?.table === true });
+const moves = (way: "up" | "down" | "left" | "right"): DocAction => {
+  const { command, by } = CELL_MOVES.find((m) => m.way === way)!;
+  return { command, params: () => ({ by }), active: () => null, can: (s) => s.cmd?.cells?.[way] === true };
+};
+
+/**
+ * I passi della misura: l'elenco del vassoio, da 6 a 96 (`dxSizeStep` del
+ * simulatore). Il passo lo fa il motore dalla misura vera di ogni pezzo;
+ * oltre i due capi una misura resta com'è, mai nel verso sbagliato.
+ */
+const SIZE_STEPS: Params = { sizes: [6, ...DX_SIZES, 96] };
+
 /** Gli id della shell che il documento sa fare, col loro comando del motore. */
 export const DOC_ACTIONS: Readonly<Record<string, DocAction>> = {
   "markdown.bold": { command: "format.bold", active: format("bold") },
@@ -52,6 +67,8 @@ export const DOC_ACTIONS: Readonly<Record<string, DocAction>> = {
   "rich.underline": { command: "format.underline", active: format("underline") },
   "rich.superscript": { command: "format.superscript", active: format("superscript") },
   "rich.subscript": { command: "format.subscript", active: format("subscript") },
+  "rich.font.grow": inserts("format.growFont", SIZE_STEPS),
+  "rich.font.shrink": inserts("format.shrinkFont", SIZE_STEPS),
   "markdown.clear": inserts("format.clear"),
   "markdown.list.bullet": listed("para.bullets", "bullet"),
   "markdown.list.ordered": listed("para.numbering", "number"),
@@ -68,7 +85,23 @@ export const DOC_ACTIONS: Readonly<Record<string, DocAction>> = {
   "rich.line.2.5": spaced(2.5),
   "rich.line.3": spaced(3),
   "rich.break.page": inserts("insert.pageBreak"),
+  "rich.break.column": inserts("text.columnBreak"),
+  "markdown.table.row.before": inTable("table.insertRowAbove"),
+  "markdown.table.row.after": inTable("table.insertRowBelow"),
+  "markdown.table.row.up": moves("up"),
+  "markdown.table.row.down": moves("down"),
+  "markdown.table.row.delete": inTable("table.deleteRow"),
+  "markdown.table.column.before": inTable("table.insertColumnLeft"),
+  "markdown.table.column.after": inTable("table.insertColumnRight"),
+  "markdown.table.column.left": moves("left"),
+  "markdown.table.column.right": moves("right"),
+  "markdown.table.column.delete": inTable("table.deleteColumn"),
+  "rich.table.merge": { command: "table.merge", active: () => null, can: (s) => s.cmd?.cells?.merge === true },
+  "rich.table.split": { command: "table.split", params: () => splitParams(CELL_SPLITS[0]!), active: () => null, can: (s) => s.cmd?.cells?.split === true },
 };
+
+/** Le quadre dal loro posto sulla tastiera americana, dove un'altra le scrive altrove (come `e.code` nel simulatore). */
+const BY_PLACE: Readonly<Record<string, string>> = { BracketRight: "rich.font.grow", BracketLeft: "rich.font.shrink" };
 
 /** Le scorciatoie del vassoio che non sono azioni della shell (`dxKey` del simulatore). */
 export const BAR_KEYS: Readonly<Record<string, DocAction>> = {
@@ -106,7 +139,7 @@ export function docEditorActions(deps: DocActionDeps): SurfaceEditorActions {
     }
     const action = DOC_ACTIONS[id];
     if (!action) return { enabled: false, active: null };
-    return { enabled: deps.editable() && !!s.cmd && !s.cmd.disabled.includes(action.command), active: action.active(s) };
+    return { enabled: deps.editable() && !!s.cmd && !s.cmd.disabled.includes(action.command) && (action.can?.(s) ?? true), active: action.active(s) };
   };
   return {
     has: known,
@@ -160,5 +193,8 @@ export function runDocKey(event: KeyboardEvent, actions: SurfaceEditorActions, d
     deps.send(action.command, action.params?.(s));
     return true;
   }
-  return false;
+  // Per ultimo: il segno che il tasto scrive (il «+» italiano sta sulla quadra chiusa) vince sul posto.
+  const placed = BY_PLACE[event.code];
+  const mod = platform === "mac" ? event.metaKey : event.ctrlKey;
+  return placed !== undefined && mod && !event.altKey && !event.shiftKey ? actions.run(placed) : false;
 }

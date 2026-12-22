@@ -1,0 +1,250 @@
+Fub: `table.merge` unisce solo un rettangolo di celle di una tabella, e
+`table.split` divide solo dentro una; `can_merge` e `can_split` lo dicono prima.
+In righe disuguali univa celle non scelte o tagliava una cella unita.
+diff --git a/crates/engine/src/cmd/table.rs b/crates/engine/src/cmd/table.rs
+index d2e4bb38d..393d47c82 100644
+--- a/crates/engine/src/cmd/table.rs
++++ b/crates/engine/src/cmd/table.rs
+@@ -31,7 +31,7 @@ pub(crate) use layout::{cell_block_borders, sync_cell_widths, text_direction, to
+ pub use reorder::can_move;
+ pub(crate) use select::{extend_selection, grow_select_all, select_cell_first, select_range};
+ use select::{select_cells, select_column};
+-pub use structure::split_targets;
++pub use structure::{can_merge, can_split, split_targets};
+ pub(super) use structure::{col, row};
+ use structure::{del_col, del_row, del_table, merge, split, split_table};
+ pub(super) use structure::{delete_table_at, selected_table};
+diff --git a/crates/engine/src/cmd/table/structure.rs b/crates/engine/src/cmd/table/structure.rs
+index bb5e29331..244f9fef3 100644
+--- a/crates/engine/src/cmd/table/structure.rs
++++ b/crates/engine/src/cmd/table/structure.rs
+@@ -1,4 +1,4 @@
+-use super::cells::{cell, selected_cells};
++use super::cells::{cell, grid_cols, in_one_table, selected_cells};
+ use super::clear::{cell_prefix, guard_delete, text_spans};
+ use super::layout::{fix_caret, sync_cell_widths};
+ use super::{Block, CmdError, CmdResult, Paragraph, Pos, Selection, Session, Value, json, p, sel_result};
+@@ -135,20 +135,74 @@ pub(in crate::cmd) fn delete_table_at(s: &mut Session, tp: &Path) -> CmdResult {
+ }
+ 
+ pub(super) fn merge(s: &mut Session, _: &Value) -> CmdResult {
+-    let (tp, _, _) = cell(s)?;
+-    let cells = selected_cells(s);
+-    if cells.len() < 2 {
++    let Joined { table: tp, rows: (r0, r1), cols: (g0, g1), first } = joined(s)?;
++    let t = s.doc.table_mut(s.sel.focus.story, &tp)?;
++    t.merge(r0, r1, g0, g1);
++    fix_caret(s, &tp, r0, first)
++}
++
++/// The cells Merge Cells makes one of: rows, grid columns and the first cell's index in its row.
++struct Joined {
++    table: Path,
++    rows: (usize, usize),
++    cols: (usize, usize),
++    first: usize,
++}
++
++/// Fub: what Merge Cells would join, or why it can't. The chosen cells must be a rectangle of the
++/// grid, with the same edges in every row and no vertically merged cell cut: anything else would
++/// take in cells nobody chose, or leave a merge without its start.
++fn joined(s: &Session) -> Result<Joined, CmdError> {
++    let (table, _, _) = cell(s)?;
++    if !in_one_table(s) {
++        return Err(CmdError::Disabled("the selection isn't inside one table".into()));
++    }
++    let t = s.doc.table(s.sel.focus.story, &table).ok_or_else(|| CmdError::Failed("no table".into()))?;
++    if split_targets(s).len() < 2 {
+         return Err(CmdError::Failed("select two or more cells to merge".into()));
+     }
+-    let story = s.sel.focus.story;
+-    let (r0, r1) = (cells.iter().map(|x| x.0).min().unwrap_or(0), cells.iter().map(|x| x.0).max().unwrap_or(0));
+-    let t = s.doc.table_mut(story, &tp)?;
+-    let c0 = cells.iter().map(|x| x.1).min().unwrap_or(0);
+-    let c1 = cells.iter().map(|x| x.1).max().unwrap_or(0);
+-    let g0 = t.grid_col(r0, c0);
+-    let g1 = t.grid_col(r0, c1) + t.rows.get(r0).and_then(|r| r.cells.get(c1)).map(|c| c.span()).unwrap_or(1) - 1;
+-    t.merge(r0, r1, g0, g1);
+-    fix_caret(s, &tp, r0, c0)
++    let mut lines: std::collections::BTreeMap<usize, Vec<usize>> = std::collections::BTreeMap::new();
++    for (r, c) in selected_cells(s) {
++        if t.rows.get(r).is_some_and(|row| c < row.cells.len()) {
++            lines.entry(r).or_default().push(c);
++        }
++    }
++    let uneven = || CmdError::Disabled("the selected cells aren't a rectangle".into());
++    let (Some((&r0, top)), Some((&r1, _))) = (lines.first_key_value(), lines.last_key_value()) else { return Err(uneven()) };
++    let first = top.iter().copied().min().ok_or_else(uneven)?;
++    let mut cols = None;
++    for r in r0..=r1 {
++        let cells = lines.get(&r).ok_or_else(uneven)?;
++        let (a, b) = (cells.iter().copied().min().ok_or_else(uneven)?, cells.iter().copied().max().ok_or_else(uneven)?);
++        let edges = (grid_cols(t, r, a).0, grid_cols(t, r, b).1);
++        if *cols.get_or_insert(edges) != edges {
++            return Err(uneven());
++        }
++        for c in a..=b {
++            let whole = t.vertical_extent(r, c).is_some_and(|(top, n)| top >= r0 && top + n <= r1 + 1);
++            if !whole {
++                return Err(uneven());
++            }
++            // Every cell but the top left one gives up its frame or its content, and a content
++            // control around it would go or stay behind empty. The one around the first cell
++            // takes in what the others hold, as in Word.
++            if (r, c) != (r0, first) && t.rows.get(r).and_then(|row| row.cells.get(c)).is_some_and(|x| !x.controls.is_empty()) {
++                return Err(CmdError::Disabled("a content control holds one of these cells".into()));
++            }
++        }
++    }
++    let cols = cols.ok_or_else(uneven)?;
++    Ok(Joined { table, rows: (r0, r1), cols, first })
++}
++
++/// Whether Merge Cells would join the selected cells now.
++pub fn can_merge(s: &Session) -> bool {
++    joined(s).is_ok()
++}
++
++/// Whether Split Cells has cells to split: the selection is inside one table.
++pub fn can_split(s: &Session) -> bool {
++    in_one_table(s)
+ }
+ 
+ /// The selected cells as Split Cells sees them: one entry per cell, a vertically merged cell
+@@ -171,6 +225,10 @@ pub fn split_targets(s: &Session) -> Vec<(usize, usize)> {
+ pub(super) fn split(s: &mut Session, v: &Value) -> CmdResult {
+     let cols = p::u64(v, "columns").unwrap_or(2).clamp(1, 63) as usize;
+     let rows = p::u64(v, "rows").unwrap_or(1).clamp(1, 63) as usize;
++    cell(s)?;
++    if !can_split(s) {
++        return Err(CmdError::Disabled("the selection isn't inside one table".into()));
++    }
+     let mut cells = split_targets(s);
+     let merge_first = cells.len() > 1 && p::bool(v, "mergeFirst").unwrap_or(true);
+     if merge_first {
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+index bcf2f4e8c..941fe96c6 100644
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -27,6 +27,7 @@ mod para_tools;
+ mod paragraph_sort;
+ mod paste_table_in_cell;
+ mod revision_checks;
++mod table_merge;
+ mod table_reorder;
+ mod table_sort;
+ mod typing;
+diff --git a/crates/engine/src/tests/table_merge.rs b/crates/engine/src/tests/table_merge.rs
+new file mode 100644
+index 000000000..e954afb7e
+--- /dev/null
++++ b/crates/engine/src/tests/table_merge.rs
+@@ -0,0 +1,108 @@
++//! Fub: Merge Cells joins a rectangle of the grid or nothing; Split Cells stays in one table.
++
++use super::{run, table_from, table_spans, table_texts, table_vmerge};
++use crate::{Selection, Session};
++use serde_json::json;
++use wordcraft_doc::props::VMerge;
++use wordcraft_doc::{Path, Pos, StoryRef, Table};
++
++fn pos(r: u32, c: u32) -> Pos {
++    Pos { story: StoryRef::Body, path: Path(vec![0, r, c, 0]), off: 0 }
++}
++
++fn pick(s: &mut Session, from: (u32, u32), to: (u32, u32)) {
++    run(s, "caret.set", json!({"pos": pos(from.0, from.1)}));
++    run(s, "caret.set", json!({"pos": pos(to.0, to.1), "extend": true}));
++}
++
++fn table(s: &mut Session) -> &mut Table {
++    s.doc.table_mut(StoryRef::Body, &Path(vec![0])).unwrap()
++}
++
++/// The command refuses and leaves the document and the undo history alone.
++fn refuses(s: &mut Session, id: &str) {
++    let (before, depth) = (s.doc.clone(), s.undo_depth());
++    assert!(s.run(id, &json!({})).is_err(), "{id}");
++    assert_eq!((&s.doc, s.undo_depth()), (&before, depth), "{id}");
++}
++
++#[test]
++fn a_rectangle_merges_in_one_undo_step() {
++    let mut s = table_from("a\tb\tc\nd\te\tf");
++    pick(&mut s, (1, 1), (0, 0));
++    let depth = s.undo_depth();
++    run(&mut s, "table.merge", json!({}));
++    assert_eq!(table_spans(&s), [[2, 1], [2, 1]]);
++    assert_eq!(table_vmerge(&s), [[VMerge::Restart, VMerge::None], [VMerge::Continue, VMerge::None]]);
++    assert_eq!(s.undo_depth(), depth + 1);
++    run(&mut s, "edit.undo", json!({}));
++    assert_eq!(table_texts(&s), [["a", "b", "c"], ["d", "e", "f"]]);
++}
++
++/// "a" spans the columns of "d" and "e": the cells from "e" up to "c" take in "a", and one cell of
++/// them would run over "d", which nobody chose.
++#[test]
++fn cells_with_other_edges_in_another_row_do_not_merge() {
++    let mut s = table_from("a\tb\tc\nd\te\tf");
++    let row = &mut table(&mut s).rows[0];
++    row.cells.remove(1);
++    row.cells[0].props.span = 2;
++    pick(&mut s, (1, 1), (0, 1));
++    refuses(&mut s, "table.merge");
++    // The whole width has the same edges in both rows.
++    pick(&mut s, (0, 0), (1, 2));
++    run(&mut s, "table.merge", json!({}));
++    assert_eq!(table_spans(&s), [[3], [3]]);
++}
++
++/// Joining "b" with the merged cell beside it would leave that cell's second row without its start.
++#[test]
++fn a_cell_merged_down_is_not_cut() {
++    for (from, to) in [((0, 0), (0, 1)), ((1, 0), (1, 1)), ((1, 0), (2, 1))] {
++        let mut s = table_from("a\tb\nc\td\ne\tf");
++        table(&mut s).rows[0].cells[0].props.vmerge = VMerge::Restart;
++        table(&mut s).rows[1].cells[0].props.vmerge = VMerge::Continue;
++        s.sel = Selection { anchor: pos(from.0, from.1), focus: pos(to.0, to.1) };
++        refuses(&mut s, "table.merge");
++    }
++}
++
++#[test]
++fn a_content_control_around_a_cell_is_not_lost() {
++    let controlled = |r: usize, c: usize| {
++        let mut s = table_from("a\tb\nc\td");
++        let controls = &mut table(&mut s).rows[r].cells[c].controls;
++        controls.open.push(wordcraft_doc::ContentControl::new(wordcraft_doc::ControlKind::default()));
++        controls.close = 1;
++        s
++    };
++    // The first cell of the second row too: its text goes up into the merged cell.
++    for (r, c, to) in [(0, 1, (0, 1)), (1, 0, (1, 0)), (1, 0, (1, 1)), (1, 1, (1, 1))] {
++        let mut s = controlled(r, c);
++        pick(&mut s, (0, 0), to);
++        assert!(!crate::cmd::table::can_merge(&s), "{r} {c}");
++        refuses(&mut s, "table.merge");
++    }
++    // Around the first cell the control stays, with all the text in it.
++    let mut s = controlled(0, 0);
++    pick(&mut s, (0, 0), (1, 0));
++    run(&mut s, "table.merge", json!({}));
++    let first = &table(&mut s).rows[0].cells[0];
++    assert_eq!((first.controls.open.len(), first.controls.close, first.blocks.len()), (1, 1, 2));
++}
++
++#[test]
++fn a_selection_out_of_the_table_neither_merges_nor_splits() {
++    let mut s = table_from("a\tb\nc\td");
++    let other = s.doc.body[0].clone();
++    s.doc.body.push(wordcraft_doc::para_block(wordcraft_doc::Paragraph::with_text("between", Default::default())));
++    s.doc.body.push(other);
++    let second = s.doc.body.len() as u32 - 1;
++    let to = Pos { story: StoryRef::Body, path: Path(vec![second, 1, 1, 0]), off: 0 };
++    for from in [vec![0, 0, 0, 0], vec![second - 1]] {
++        let anchor = Pos { story: StoryRef::Body, path: Path(from), off: 0 };
++        s.sel = Selection { anchor, focus: to.clone() };
++        refuses(&mut s, "table.merge");
++        refuses(&mut s, "table.split");
++    }
++}

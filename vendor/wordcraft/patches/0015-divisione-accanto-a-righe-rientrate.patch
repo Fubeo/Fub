@@ -1,0 +1,109 @@
+Fub: `Table::split_cell` allarga anche le colonne che una riga salta prima
+della prima cella o dopo l'ultima (`gridBefore`, `gridAfter`), dove cade il
+bordo nuovo. Prima quelle righe si spostavano.
+diff --git a/crates/doc/src/table.rs b/crates/doc/src/table.rs
+index 618a0735b..71d665ec4 100644
+--- a/crates/doc/src/table.rs
++++ b/crates/doc/src/table.rs
+@@ -490,10 +490,19 @@ impl Table {
+                     }
+                     self.grid.insert(j + 1, right);
+                     for rr in 0..self.rows.len() {
+-                        if let Some(ci) = self.cell_at_grid(rr, j)
+-                            && let Some(cell) = self.rows.get_mut(rr).and_then(|row| row.cells.get_mut(ci))
+-                        {
++                        let cell = self.cell_at_grid(rr, j);
++                        let Some(row) = self.rows.get_mut(rr) else { continue };
++                        if let Some(cell) = cell.and_then(|ci| row.cells.get_mut(ci)) {
+                             cell.props.span = cell.props.span.max(1).saturating_add(1);
++                            continue;
++                        }
++                        // Fub: no cell there. The columns the row skips before its first cell or
++                        // after its last one widen the same way, or the row would shift.
++                        let (from, to) = (row.first_grid(), row.first_grid() + row.cells.iter().map(Cell::span).sum::<usize>());
++                        if j < from {
++                            row.props.grid_before = from as u32 + 1;
++                        } else if j >= to && j < to + row.grid_after() {
++                            row.props.grid_after = row.grid_after() as u32 + 1;
+                         }
+                     }
+                     end += 1;
+diff --git a/crates/engine/src/tests.rs b/crates/engine/src/tests.rs
+index 941fe96c6..d75119ba7 100644
+--- a/crates/engine/src/tests.rs
++++ b/crates/engine/src/tests.rs
+@@ -30,6 +30,7 @@ mod revision_checks;
+ mod table_merge;
+ mod table_reorder;
+ mod table_sort;
++mod table_split;
+ mod typing;
+ mod wordart;
+ 
+diff --git a/crates/engine/src/tests/table_split.rs b/crates/engine/src/tests/table_split.rs
+new file mode 100644
+index 000000000..7b9f50864
+--- /dev/null
++++ b/crates/engine/src/tests/table_split.rs
+@@ -0,0 +1,61 @@
++//! Fub: Split Cells beside rows that skip grid columns.
++
++use super::{run, table_from};
++use crate::{Selection, Session};
++use serde_json::json;
++use wordcraft_doc::{Path, Pos, StoryRef, Table};
++
++fn table(s: &mut Session) -> &mut Table {
++    s.doc.table_mut(StoryRef::Body, &Path(vec![0])).unwrap()
++}
++
++fn pos(r: u32, c: u32) -> Pos {
++    Pos { story: StoryRef::Body, path: Path(vec![0, r, c, 0]), off: 0 }
++}
++
++/// Every cell with text, with where it starts and ends in tenths of a point.
++fn edges(t: &Table) -> Vec<(String, i32, i32)> {
++    let x = |g: usize| (t.grid[..g].iter().sum::<f32>() * 10.0).round() as i32;
++    let mut out = Vec::new();
++    for (r, row) in t.rows.iter().enumerate() {
++        for (c, cell) in row.cells.iter().enumerate() {
++            let text = cell.blocks.iter().filter_map(|b| b.as_para()).map(|p| p.text.clone()).collect::<String>();
++            let g = t.grid_col(r, c);
++            if !text.is_empty() {
++                out.push((text, x(g), x(g + cell.span())));
++            }
++        }
++    }
++    out
++}
++
++/// The second row starts one column in, the third ends one before the last, the fourth has a cell
++/// across two columns: a border added in another row leaves their cells where they were.
++#[test]
++fn rows_that_skip_columns_stay_where_they_are() {
++    for (cell, columns) in [(0, 2), (2, 2), (0, 3), (2, 3), (1, 2)] {
++        let mut s = table_from("a\tb\tc\nd\te\tf\ng\th\ti\nj\tk\tl");
++        let t = table(&mut s);
++        t.grid = vec![90.0, 120.0, 60.0];
++        t.rows[1].cells.remove(0);
++        t.rows[1].props.grid_before = 1;
++        t.rows[2].cells.remove(2);
++        t.rows[2].props.grid_after = 1;
++        t.rows[3].cells.remove(1);
++        t.rows[3].cells[0].props.span = 2;
++        let split = ["a", "b", "c"][cell as usize];
++        let others = |t: &Table| edges(t).into_iter().filter(|(text, ..)| text != split).collect::<Vec<_>>();
++        let before = others(t);
++        s.sel = Selection::caret(pos(0, cell));
++        run(&mut s, "table.split", json!({"columns": columns, "mergeFirst": false}));
++        let t = table(&mut s);
++        assert_eq!(others(t), before, "{split} in {columns}");
++        for (r, row) in t.rows.iter().enumerate() {
++            let covered = row.first_grid() + row.cells.iter().map(wordcraft_doc::Cell::span).sum::<usize>() + row.grid_after();
++            assert_eq!(covered, t.grid.len(), "{split} in {columns}, row {r}");
++        }
++        let depth = s.undo_depth();
++        run(&mut s, "edit.undo", json!({}));
++        assert_eq!((others(table(&mut s)), s.undo_depth()), (before, depth - 1));
++    }
++}

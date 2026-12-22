@@ -46,6 +46,8 @@ export interface BarState {
   readonly chosen: DxChosen | null;
   /** Riproduci sta riscrivendo i segni. */
   readonly inkPlay?: boolean;
+  /** «Copia formato» ha in mano un aspetto da dare. */
+  readonly painter?: boolean;
 }
 
 /** Uno stile di `styles.list`, come lo dà il motore. */
@@ -109,6 +111,8 @@ export interface BarDeps {
   inkShapes(): void;
   /** Accende o spegne Forma automatica (la parte «ink»). */
   inkAuto(): void;
+  /** «Copia formato»: prende l'aspetto del testo scelto, o lo lascia (`painter.ts`). */
+  painter(): void;
   /** Il fuoco torna al documento quando un riquadro si chiude. */
   back(): void;
   /** Un comando della sezione «Oggetto» che fa la parte `objects`: il testo alternativo, il disegno accanto, togliere. */
@@ -199,6 +203,8 @@ export const BAR_COMMANDS: readonly string[] = [
   "para.style",
   "format.font",
   "format.size",
+  "format.growFont",
+  "format.shrinkFont",
   "format.bold",
   "format.italic",
   "format.underline",
@@ -208,6 +214,7 @@ export const BAR_COMMANDS: readonly string[] = [
   "format.color",
   "format.highlight",
   "format.clear",
+  "edit.pasteFormat",
   "para.bullets",
   "para.numbering",
   "para.outdent",
@@ -225,6 +232,7 @@ export const BAR_COMMANDS: readonly string[] = [
   "insert.removeLink",
   "equation.set",
   "insert.pageBreak",
+  "text.columnBreak",
   "references.toc",
   "insert.pageField",
   "insert.header",
@@ -244,6 +252,10 @@ export const BAR_COMMANDS: readonly string[] = [
   "table.insertRowBelow",
   "table.insertColumnLeft",
   "table.insertColumnRight",
+  "table.moveRow",
+  "table.moveColumn",
+  "table.merge",
+  "table.split",
   "table.deleteRow",
   "table.deleteColumn",
   "table.deleteTable",
@@ -252,6 +264,34 @@ export const BAR_COMMANDS: readonly string[] = [
   "shape.outline",
   "object.altText",
 ];
+
+/** Dove vanno le righe e le colonne scelte: il verso, il comando del motore e l'accordo di prima. */
+export const CELL_MOVES: readonly {
+  readonly way: "up" | "down" | "left" | "right";
+  readonly name: BarKey;
+  readonly command: string;
+  readonly by: -1 | 1;
+  readonly chord: string;
+}[] = [
+  { way: "up", name: "row.up", command: "table.moveRow", by: -1, chord: "Mod-Alt-ArrowUp" },
+  { way: "down", name: "row.down", command: "table.moveRow", by: 1, chord: "Mod-Alt-ArrowDown" },
+  { way: "left", name: "col.toLeft", command: "table.moveColumn", by: -1, chord: "Mod-Alt-ArrowLeft" },
+  { way: "right", name: "col.toRight", command: "table.moveColumn", by: 1, chord: "Mod-Alt-ArrowRight" },
+];
+
+/** In quante parti si divide una cella dal menu. */
+export const CELL_SPLITS: readonly { readonly name: BarKey; readonly columns: number; readonly rows: number }[] = [
+  { name: "split.cols2", columns: 2, rows: 1 },
+  { name: "split.cols3", columns: 3, rows: 1 },
+  { name: "split.rows2", columns: 1, rows: 2 },
+];
+
+/** Più celle scelte si dividono una per una: unirle prima ne mischierebbe il testo. */
+export const splitParams = (x: { readonly columns: number; readonly rows: number }): Params => ({
+  columns: x.columns,
+  rows: x.rows,
+  mergeFirst: false,
+});
 
 /**
  * Come il testo gira intorno all'oggetto, nell'ordine della cornice
@@ -470,6 +510,19 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
       },
     },
     { id: "clear", name: t("clear"), icon: "clear-format", pri: 2, off: (s) => engineOff(s, "format.clear"), run: () => send("format.clear") },
+    // Nel simulatore non c'è: era nella barra di prima, e chi la usava la ritrova qui.
+    {
+      id: "painter",
+      name: t("painter"),
+      icon: "painter",
+      pri: 1,
+      on: (s) => s.painter === true,
+      off: (s) => engineOff(s, "edit.pasteFormat"),
+      run: () => {
+        deps.painter();
+        back();
+      },
+    },
     "|",
     {
       id: "ul",
@@ -714,6 +767,49 @@ export function docBarSpec(deps: BarDeps, colors: TextColors): OfficeBarSpec<Bar
     cell("tr-b", "row.below", "row.below.text", "caret-down", "table.insertRowBelow"),
     cell("tc-l", "col.left", "col.left.text", "caret-left", "table.insertColumnLeft", 3),
     cell("tc-r", "col.right", "col.right.text", "caret-right", "table.insertColumnRight", 3),
+    "|",
+    // Spostare, unire e dividere non sono nel simulatore: li aveva la barra di prima.
+    {
+      id: "t-mv",
+      name: t("move"),
+      text: t("move.text"),
+      icon: "cell-size",
+      pri: 4,
+      off: (s) => {
+        const c = s.cmd?.cells;
+        return engineOff(s, "table.moveRow") || (!(c?.up || c?.down || c?.left || c?.right) && t("off.move"));
+      },
+      menu: (s) =>
+        CELL_MOVES.map((m) => ({
+          label: t(m.name),
+          hint: readBinding(m.chord),
+          disabled: s.cmd?.cells?.[m.way] !== true,
+          run: () => send(m.command, { by: m.by }),
+        })),
+    },
+    {
+      id: "t-mg",
+      name: t("cells.merge"),
+      text: t("cells.merge.text"),
+      icon: "cells-merge",
+      pri: 4,
+      off: (s) => engineOff(s, "table.merge") || (s.cmd?.cells?.merge !== true && t("off.merge")),
+      run: () => send("table.merge"),
+    },
+    {
+      id: "t-sp",
+      name: t("cells.split"),
+      text: t("cells.split.text"),
+      icon: "cells-split",
+      pri: 3,
+      off: (s) => engineOff(s, "table.split") || (s.cmd?.cells?.split !== true && t("off.split")),
+      menu: (s) =>
+        CELL_SPLITS.map((x) => ({
+          label: t(x.name),
+          disabled: x.rows > 1 && s.cmd?.cells?.halve !== true,
+          run: () => send("table.split", splitParams(x)),
+        })),
+    },
     "|",
     {
       id: "td-x",

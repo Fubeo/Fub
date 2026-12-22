@@ -65,7 +65,7 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
    * il gesto; i passi aspettano che il clic abbia messo il cursore (`first`),
    * e con un'unità partono dalla parola o dal paragrafo che ha preso.
    */
-  const drag = (e: PointerEvent, unit: "word" | "paragraph" | null, first: Promise<{ readonly start: DocPos; readonly end: DocPos } | null>): void => {
+  const drag = (e: PointerEvent, clicks: number, unit: "word" | "paragraph" | null, first: Promise<{ readonly start: DocPos; readonly end: DocPos } | null>): void => {
     const mine = press;
     let last = e;
     let moved = false;
@@ -73,7 +73,14 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
     let auto = 0;
     let busy = false;
     let again = false;
+    let released = false;
     let from: { readonly start: DocPos; readonly end: DocPos } | null | undefined;
+    /** Rilasciato, e col motore in pari: la scelta è quella (`text:picked`). */
+    const settle = (): void => {
+      if (!released || !from || busy || mine !== press) return;
+      released = false;
+      ctx.bus.emit("text:picked", { clicks });
+    };
     const step = (): void => {
       raf = 0;
       // Un passo alla volta: un passo che arriva mentre l'altro è in volo si rifà alla fine, con l'ultimo punto.
@@ -97,7 +104,7 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
           if (again) {
             again = false;
             step();
-          }
+          } else settle();
         });
     };
     void first.then(
@@ -105,6 +112,7 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
         if (mine !== press) return;
         from = range;
         if (moved) step();
+        settle();
       },
       () => {
         from = null;
@@ -130,7 +138,9 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
       // L'ultimo tratto aspettava il fotogramma: rilasciando in fretta si perdeva.
       const pending = raf !== 0;
       stopDrag?.();
+      released = true;
       if (pending) step();
+      settle();
     };
     const cancel = (): void => stopDrag?.();
     stopDrag = () => {
@@ -185,7 +195,7 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
       return sel ? { start: sel.anchor, end: sel.focus } : null;
     });
     first.catch(warn);
-    drag(e, unit, first);
+    drag(e, clicks, unit, first);
     return true;
   };
 

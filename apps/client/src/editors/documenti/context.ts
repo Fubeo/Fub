@@ -90,6 +90,11 @@ export interface DocumentHandle {
    */
   query(command: string, params?: unknown): Promise<unknown>;
   /**
+   * Lo stesso oggetto per tutti i riquadri che mostrano il documento: la
+   * chiave di ciò che è uno per documento (il pennello di «Copia formato»).
+   */
+  readonly shared: object;
+  /**
    * Il documento è cambiato, da questo riquadro o da un altro; `opened` se
    * il motore l'ha appena aperto (la prima volta, o di nuovo dopo un guasto
    * o una rilettura da fuori): ciò che si era detto al motore va ridetto.
@@ -252,6 +257,11 @@ export interface DxBusEvents {
   readonly "object:remove": undefined;
   /** Un gesto degli appunti scelto nel menu del tasto destro (`bar/context-menu.ts`): lo fa `input/clipboard.ts`. */
   readonly "clipboard:run": { readonly op: SurfaceClipboardOp };
+  /**
+   * Una scelta di testo fatta col mouse è finita: rilasciato, e tornato dal motore anche l'ultimo passo
+   * (`input/clicks.ts`). `clicks`: quanti ravvicinati.
+   */
+  readonly "text:picked": { readonly clicks: number };
   readonly "ink:replay": undefined;
   readonly "ink:shapes": undefined;
   readonly "ink:auto": undefined;
@@ -271,6 +281,7 @@ export const DX_BUS_EVENTS: readonly DxBusEvent[] = [
   "object:alt",
   "object:remove",
   "clipboard:run",
+  "text:picked",
   "ink:replay",
   "ink:shapes",
   "ink:auto",
