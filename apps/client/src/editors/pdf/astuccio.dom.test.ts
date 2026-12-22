@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
+import { createAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfTileHandle } from "./doc";
 import { PDF_HAND, setHandTool } from "./hand";
 import { mountPdfView } from "./view";
@@ -74,5 +75,43 @@ describe("editors/pdf/astuccio", () => {
 
     v1.destroy();
     v2.destroy();
+  });
+
+  it("Annulla e Ripeti si accendono già mentre il file delle annotazioni nasce", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    let fail!: () => void;
+    const session = createAnnotationSession({
+      pdfId: "Libri/a.pdf",
+      host: {
+        retain: () => () => {},
+        readForSurface: async () => {
+          throw new Error("not found");
+        },
+        attachSurface: () => () => {},
+        acceptSurfaceChange: () => ({ kind: "accepted" }),
+        flush: async () => true,
+        text: () => undefined,
+        vaultFor: () => undefined,
+      },
+      createFile: () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = () => reject(new Error("disco pieno"));
+        }),
+    });
+    const view = mountPdfView(host, { title: "a.pdf", documentId: "Libri/a.pdf", doc: makeDoc(), annotations: session, openExternal: null, retry: () => {} });
+    view.setMode("edit");
+    const off = (key: string): boolean => host.querySelector<HTMLButtonElement>(`[data-pdk="${key}"]`)!.disabled;
+    expect([off("undo"), off("redo")]).toEqual([true, true]);
+    const made = session.add(1, { k: "rect", c: "#111111", s: 2, x: 10, y: 10, w: 40, h: 30 });
+    expect([off("undo"), off("redo")]).toEqual([false, true]);
+    host.querySelector<HTMLButtonElement>('[data-pdk="undo"]')!.click();
+    expect([off("undo"), off("redo")]).toEqual([true, false]);
+    fail();
+    await made;
+    await Promise.resolve();
+    expect([off("undo"), off("redo")]).toEqual([true, true]);
+    view.destroy();
+    session.dispose();
   });
 });

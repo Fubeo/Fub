@@ -54,6 +54,8 @@ export const MARGINE: PartAnatomy = {
         "ui-checkbox",
         "ui-button",
         "ui-text-input",
+        "ui-tree-item",
+        "ui-tree-label",
         "clickable",
         "ui-section",
         "ui-field-label",

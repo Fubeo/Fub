@@ -267,4 +267,22 @@ describe("panels/graph-local (Piano 5 T16)", () => {
     dispose();
     await flushMicrotasks();
   });
+
+  it("la nota accanto al nome del riquadro conta le note intorno, o i passi della strada", async () => {
+    const box = document.createElement("section");
+    box.className = "box";
+    box.innerHTML = '<header class="box-h"><span class="box-n"></span></header><div class="declared-view"><div></div></div>';
+    document.body.append(box);
+    const badge = box.querySelector(".box-n")!;
+    const dispose = renderLocalGraph(box.querySelector<HTMLElement>(".declared-view > div")!, samplePayload({ total: 200 }), vi.fn());
+    await flushMicrotasks();
+    expect(badge.textContent).toBe("200");
+    setPath({ from: "Progetti/Mostra.md", to: "Diario/Oggi.md", ids: ["Progetti/Mostra.md", "Diario/Oggi.md"], dirs: ["→"], root: "" });
+    expect(badge.textContent).toBe("1");
+    clearPath();
+    expect(badge.textContent).toBe("200");
+    dispose();
+    expect(badge.textContent).toBe("");
+    await flushMicrotasks();
+  });
 });

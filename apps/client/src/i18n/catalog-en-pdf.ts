@@ -83,4 +83,11 @@ export const EN_PDF = {
   "pdf.ann.arrow": "Arrow",
   "pdf.ann.cover": "Cover",
   "pdf.ann.note": "Note",
+  "pdf.ann.lost": "The last marks on “{doc}” were not saved: {reason}",
+  "pdf.ann.lost_file": "the annotations file cannot be written",
+  "pdf.ann.lost_gone": "the annotations file was removed in the meantime",
+  "pdf.ann.lost_locked": "the PDF has become read-only in the meantime",
+  "pdf.ann.lost_note": "the note was removed while you were writing it",
+  "pdf.ann.lost_text": "“{text}” did not enter a note on “{doc}” and is no longer open ({reason}), copy it from here if you need it",
+  "pdf.ann.lost_vault": "another vault was opened in the meantime",
 } as const;

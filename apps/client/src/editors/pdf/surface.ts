@@ -103,6 +103,9 @@ export function mountPdfSurface(
   let view: PdfViewHandle | null = null;
   let pdfStatus: SurfaceStatus | null = null;
   let annotations: PdfAnnotationSession | null = null;
+  // Le misure delle pagine restano a vista chiusa: un segno che aspettava il suo
+  // file vi entra dopo, con la misura della sua pagina.
+  let sizes: PdfDoc["pages"] = [];
   // Il blocco della shell (file prestato, in attesa di eliminazione): la
   // Modifica resta scelta, ma nessun segno nuovo arriva al `.fubann`.
   let locked = false;
@@ -234,7 +237,7 @@ export function mountPdfSurface(
             pdfId: bareId,
             host: deps.annotationHost,
             initialSource,
-            pageSize: (p) => doc?.pages[p - 1] ?? [595, 842],
+            pageSize: (p) => doc?.pages[p - 1] ?? sizes[p - 1] ?? [595, 842],
             createFile: deps.annotate?.create,
           });
           annotations.store.setLocked(locked);
@@ -274,6 +277,10 @@ export function mountPdfSurface(
     }, RELOAD_MS);
   });
   if (stopWatch) life.add(stopWatch);
+  // Le annotazioni nate dopo l'apertura, da un altro riquadro o dal segno di una
+  // scheda chiusa poco fa, compaiono qui.
+  const stopBirth = deps.annotations?.watch(`${bareId}.fubann`, () => void annotations?.open());
+  if (stopBirth) life.add(stopBirth);
   life.add(() => {
     if (reloadTimer !== null) clearTimeout(reloadTimer);
   });
@@ -409,6 +416,7 @@ export function mountPdfSurface(
       loadGen += 1;
       view?.destroy();
       view = null;
+      sizes = doc?.pages ?? [];
       doc?.release();
       doc = null;
       annotations?.dispose();

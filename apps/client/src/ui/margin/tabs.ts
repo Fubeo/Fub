@@ -93,6 +93,9 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
      ogni gruppo resta sempre in fila. Se nemmeno così c'è posto, la scheda
      scelta mostra solo la figura. */
   const runs = openRuns(lifetime);
+  /// L'inchiostro delle schede: a parte dalle larghezze, perché una corsa
+  /// nuova sullo stesso bottone ferma quella di prima.
+  const inks = openRuns(lifetime);
   const fitTabs = (instant = true): void => {
     // Una larghezza a metà corsa non è una misura.
     runs.settle();
@@ -173,7 +176,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
   /// Le larghezze delle schede prima che se ne scelga un'altra, finché il
   /// fotogramma non le confronta con quelle nuove; `null` se la fila cambia
   /// senza una scelta: allora non corre niente (`setTab` del prototipo).
-  let before: Map<string, number> | null = null;
+  let before: { widths: Map<string, number>; chosen: string | undefined } | null = null;
   const widths = (): Map<HTMLElement, number> =>
     new Map([...container.querySelectorAll<HTMLElement>("button.mtab[data-mtab]")].map((el) => [el, el.offsetWidth]));
   /// Sceglie una scheda col gesto: la luce ci scorre e le larghezze si danno
@@ -182,14 +185,24 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
   /// prima misura.
   const pickTab = (id: string): void => {
     if (canMove() && before === null) {
-      before = new Map([...widths()].map(([el, w]) => [el.dataset.mtab!, w]));
+      before = {
+        widths: new Map([...widths()].map(([el, w]) => [el.dataset.mtab!, w])),
+        chosen: container.querySelector<HTMLElement>('.mtab[aria-selected="true"]')?.dataset.mtab,
+      };
     }
     change((now) => picked(now, id));
     if (fitFrame === 0) before = null;
   };
-  const growTabs = (from: ReadonlyMap<string, number>): void => {
+  const growTabs = (from: NonNullable<typeof before>): void => {
     for (const [el, to] of widths()) {
-      const was = from.get(el.dataset.mtab!) ?? 0;
+      const id = el.dataset.mtab!;
+      const was = from.widths.get(id) ?? 0;
+      // Nel prototipo la scheda resta la stessa e il suo inchiostro cambia con la
+      // `transition` del CSS; qui il bottone è nuovo, e quella non parte.
+      const on = el.getAttribute("aria-selected") === "true";
+      if (on !== (id === from.chosen)) {
+        inks.tween(el, [{ color: on ? "var(--muted)" : "var(--text)" }, {}], DURATION.state);
+      }
       if (was > 0 && to > 0 && Math.abs(to - was) > 0.5) {
         // `minWidth` non c'è nel prototipo: là la scheda scelta parte già dai
         // suoi 68 px minimi, con un salto. Senza il minimo, `flex` la tiene
@@ -410,6 +423,9 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
 
     input.focus();
     input.select();
+    // La luce va dalla scheda al campo (`placeTabs(true)` del prototipo), e un
+    // nome più lungo del posto si stringe subito, non alla prima lettera.
+    fitTabs(false);
   };
 
   const tabOf = (id: string): MarginTab | undefined => getLayout().tabs.find((x) => x.id === id);

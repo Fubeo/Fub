@@ -52,6 +52,7 @@ function heightOf(el: HTMLElement): number {
 }
 function widthOf(el: HTMLElement): number {
   if (!el.classList.contains("mtab")) return 0;
+  if (el.classList.contains("editing")) return 60;
   return shown(el, "width") ?? (el.getAttribute("aria-selected") === "true" && el.closest('[data-g="ctx"]') ? 90 : 28);
 }
 
@@ -347,7 +348,12 @@ describe("ui/margin: il moto", () => {
     tab("n2").click();
     expect(alive(tab("n2"))).toEqual([]);
     await frame();
-    const width = (id: string) => alive(tab(id)).map((p) => [p.frames[0]!.width, last(p.frames).width]);
+    const width = (id: string) => alive(tab(id)).filter((p) => p.frames[0]!.width).map((p) => [p.frames[0]!.width, last(p.frames).width]);
+    // L'inchiostro cambia in 90 ms, dalla scelta di prima a quella di adesso.
+    const ink = (id: string) => alive(tab(id)).filter((p) => p.frames[0]!.color).map((p) => [p.frames[0]!.color, p.duration]);
+    expect(ink("n1")).toEqual([["var(--text)", 90]]);
+    expect(ink("n2")).toEqual([["var(--muted)", 90]]);
+    expect(ink("n3")).toEqual([]);
     expect(width("n1")).toEqual([["90px", "28px"]]);
     expect(width("n2")).toEqual([["28px", "90px"]]);
     expect(width("v1")).toEqual([]);
@@ -355,7 +361,7 @@ describe("ui/margin: il moto", () => {
     const seen = widthOf(tab("n2"));
     tab("n3").click();
     await frame();
-    expect(parseFloat(String(alive(tab("n2"))[0]!.frames[0]!.width))).toBeCloseTo(seen, 3);
+    expect(parseFloat(width("n2")[0]![0] as string)).toBeCloseTo(seen, 3);
     driver.advance(2000);
     expect(tab("n2").style.width).toBe("");
     clean();
@@ -369,6 +375,25 @@ describe("ui/margin: il moto", () => {
     const layout = await saved();
     expect(layout.tabs.filter((x) => x.name === "Nuova scheda").every((x) => x.icon === "vault" && x.group === "vault")).toBe(true);
     expect(defaultLayout().tabs.some((x) => x.icon === "vault")).toBe(false);
+  });
+
+  it("aprendo il nome di una scheda la luce scorre dalla scheda al campo", async () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return new DOMRect(0, 0, widthOf(this as HTMLElement), 24);
+    });
+    await settle();
+    tab("n2").click();
+    await frame();
+    driver.advance(2000);
+    const thumb = pane.querySelector<HTMLElement>(".thumb")!;
+    expect(thumb.style.width).toBe("90px");
+    tab("n2").click();
+    expect(pane.querySelector(".mtab.editing")).not.toBeNull();
+    // Parte larga come la scheda e arriva stretta come il campo.
+    expect(thumb.style.width).toBe("60px");
+    expect(thumb.style.transform).toContain("scale(1.5,");
+    driver.advance(2000);
+    expect(thumb.style.transform).not.toContain("scale");
   });
 
   it("le figure si aprono con una dissolvenza di 90 ms", async () => {

@@ -54,7 +54,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 - Finestra stretta: il velo dietro una barra laterale aperta lascia scoperta una fascia in basso, alta quanto la vecchia banda di stato (`.drawer-scrim`, `--status-h`)
 
-- T15 · La mappa del margine
 - T16 · Le mappe della Scrivania e del legato
 - T18 · La barra di lettura nei PDF lunghi
 
@@ -89,8 +88,8 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
 - media · Il testo battuto in una risposta a un commento, nella nota di un disegno o nei riquadri a comparsa di data, elenco e copertina, e non ancora confermato, si perde chiudendo Fub senza avviso (`comments/thread.ts`, `spatial/tools/note.ts`: non si dichiarano con `declareField`)
 - media · Documento Word: chiudendo Fub i comandi ancora in coda nel motore forse non li aspetta nessuno; chiudendo la sola scheda sì (letto, da provare)
-- media · PDF senza annotazioni: il primo segno fatto subito prima di chiudere si perde, perché aspetta la creazione del file delle annotazioni (`annotation-session.ts`; letto, da provare)
 - lieve · Documento Word: l'ultimo tasto premuto subito prima di chiudere si può perdere, se il motore non ha ancora risposto (`editors/documenti/surface.ts`: `lease.edited` parte solo dopo la risposta)
+- media · «Ricrea la nota» su un avviso di file tolto riscrive sopra il file che intanto è rinato con lo stesso nome, senza confrontarlo (`state/document-controller.ts`, `document_removed`: base `dictated`; i file senza formato usano già una creazione esclusiva; letto, da provare)
 - lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
 - lieve · Documento Word: se il motore cade si riparte dall'ultima bozza, e ciò che si è scritto dopo (circa un secondo, di più nei documenti grandi) si perde; rimandare al motore nuovo i comandi dati dopo la bozza (`editors/documenti`)
 - lieve · Foglio: Annulla dalla barra con una cella aperta, l'apertura di un'altra cella e la sola lettura decisa dalla shell chiudono la cella senza provare la sua formula; alcune superfici del disegno si staccano senza aspettare (letto nel codice, non provato)

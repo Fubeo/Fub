@@ -3,7 +3,24 @@ import { t } from "../../i18n/strings";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PdfEngine } from "../media/pdf-engine";
 import type { ResourceTransport } from "../media/resource-port";
+import { DocumentSessionCollection } from "../../state/document-session";
+import { fakeApi } from "../../state/document-session-test-support";
+import type { PdfAnnotationSession } from "./annotation-session";
 import { mountPdfSurface, PDF_MODES } from "./surface";
+
+/// Le sessioni delle annotazioni che le superfici hanno aperto.
+const sessions = vi.hoisted(() => [] as PdfAnnotationSession[]);
+vi.mock("./annotation-session", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./annotation-session")>();
+  return {
+    ...real,
+    createAnnotationSession: (options: Parameters<typeof real.createAnnotationSession>[0]) => {
+      const session = real.createAnnotationSession(options);
+      sessions.push(session);
+      return session;
+    },
+  };
+});
 
 function hangingTransport(): ResourceTransport {
   return {
@@ -177,5 +194,78 @@ describe("editors/pdf/surface", () => {
     surface.destroy();
     expect(stopWatch).toHaveBeenCalled();
     expect(destroyed).toHaveBeenCalledTimes(2);
+  });
+
+  it("il primo segno di una scheda chiusa entra con la misura della sua pagina, e la scheda riaperta lo mostra", async () => {
+    sessions.length = 0;
+    const FUBANN = "Libri/quadrato.pdf.fubann";
+    const files = new Map<string, string>();
+    const api = fakeApi();
+    api.readDocument = vi.fn(async (id: string) => {
+      const text = files.get(id);
+      if (text === undefined) throw { kind: "not_found", message: "non c'è" };
+      return { text, revision: "1", format_id: "fubann", source_kind: "text" as const, text_kind: "source" as const };
+    });
+    const host = new DocumentSessionCollection(api, () => "casa");
+    const bytes = new Uint8Array([37, 80, 68, 70]).buffer;
+    const watched = new Set<() => void>();
+    let create = (): void => {};
+    const mount = (paneId: string) => {
+      const parent = document.createElement("div");
+      document.body.append(parent);
+      return mountPdfSurface(
+        { paneId, documentId: "Libri/quadrato.pdf", formatId: "pdf", parent },
+        {
+          transport: {
+            open: async () =>
+              ({ id: "Libri/quadrato.pdf", mime: "application/pdf", len: bytes.byteLength, handle: "h1", revision: "1" }) as unknown as Awaited<
+                ReturnType<ResourceTransport["open"]>
+              >,
+            read_chunk: async () => bytes,
+            close: async () => {},
+          },
+          assetUrl: (h) => h,
+          pdfLoader: async () => ({ pageCount: 1, pageSize: async () => [300, 300] as const, destroy: () => {} }) as unknown as PdfEngine,
+          annotationHost: host,
+          annotate: {
+            available: () => true,
+            run: async () => {},
+            create: () =>
+              new Promise<void>((resolve) => {
+                create = () => {
+                  files.set(
+                    FUBANN,
+                    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="quadrato.pdf"></svg>',
+                  );
+                  for (const changed of watched) changed();
+                  resolve();
+                };
+              }),
+          },
+          annotations: {
+            available: () => true,
+            read: async () => files.get(FUBANN) ?? null,
+            watch: (id, changed) => {
+              if (id === FUBANN) watched.add(changed);
+              return () => watched.delete(changed);
+            },
+          },
+        },
+      );
+    };
+    const closed = mount("p1");
+    await vi.waitFor(() => expect(closed.pages.total()).toBe(1));
+    void sessions[0]!.add(1, { k: "rect", c: "#111111", s: 2, x: 10, y: 10, w: 40, h: 30 });
+    closed.destroy();
+    const reopened = mount("p2");
+    await vi.waitFor(() => expect(reopened.pages.total()).toBe(1));
+    expect(sessions[1]!.store.count()).toBe(0);
+
+    create();
+    await vi.waitFor(() => expect(sessions[1]!.store.count()).toBe(1));
+    expect(host.text(FUBANN)).toMatch(/300[ "]/);
+    expect(host.text(FUBANN)).not.toContain("595");
+    reopened.destroy();
+    expect(watched.size).toBe(0);
   });
 });
