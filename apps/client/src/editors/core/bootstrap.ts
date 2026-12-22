@@ -21,6 +21,7 @@ import { notify } from "../../ui/notify";
 import { revealSidePanel } from "../../ui/side-panels";
 import { proofPorts } from "./proof-host";
 import { currentTheme } from "../../theme/theme";
+import { readStatus } from "./read-status";
 import { BASE_OWNER, BASE_PROFILE, BASE_FORMAT } from "../base/ids";
 import type { BaseDocumentWrites } from "../base/data";
 import { createTextEngine } from "../text/engine";
@@ -306,6 +307,7 @@ function staticSurface(
     profile,
     surfaceId: context.paneId,
     modes: family === "viewer" ? VIEWER_MODES : ERROR_MODES,
+    ...(family === "error" ? { status: readStatus(true).status } : {}),
     setMode(mode) {
       requireMode(family === "viewer" ? VIEWER_MODES : ERROR_MODES, mode);
       element.dataset.mode = mode;

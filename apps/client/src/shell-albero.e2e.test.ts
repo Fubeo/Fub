@@ -339,7 +339,7 @@ describe("il cassetto sopra i fogli (A-02)", () => {
 });
 
 describe("il formato si vede", () => {
-  it("un Word ha la sua icona nell'albero e nella linguetta; la testata ha solo briciole, «Salvato» e «…»", async () => {
+  it("un Word ha la sua icona nell'albero e nella linguetta; un Word che non si apre non dice «Salvato», una nota sì", async () => {
     const rich = JSON.stringify({ format: "fub-rich", version: 1, blocks: [{ t: "para", role: { kind: "body" }, c: [{ t: "text", x: "ciao" }] }] });
     await start({ ...VAULT, "Lettera.docx": rich });
     const row = (path: string) => document.querySelector<HTMLElement>(`#file-list li[data-path="${path}"] > .tree-row`);
@@ -355,12 +355,17 @@ describe("il formato si vede", () => {
     const tab = () => document.querySelector<HTMLElement>('.pane.focus .tab[aria-selected="true"]')!;
     expect(tab().querySelector("svg.tab-format")).not.toBeNull();
     expect(tab().getAttribute("aria-label")).toContain("Documento .docx");
-    // «Salvato» è il bottone dello stato, che ridice la parola nel nome; «…» è
-    // una figura col nome del riquadro.
-    const save = bar().querySelector<HTMLButtonElement>(".pane-status-slot button.sheet-save")!;
-    await waitFor("lo stato del Word", () => save.dataset.state === "salvato");
-    expect(save.textContent).toBe("Salvato");
-    expect(save.getAttribute("aria-label")).toContain("Salvato");
+    // Qui non c'è un worker, e il motore dei documenti non parte: il Word non
+    // si apre, la sua sessione non ha niente da scrivere e la testata non dice
+    // «Salvato». Che un Word aperto lo dica lo prova `pane-stats.test.ts`.
+    const save = () => bar().querySelector<HTMLButtonElement>(".pane-status-slot button.sheet-save");
+    const { documentSessions } = await import("./state/document-session");
+    await waitFor("il Word non si apre", () => document.querySelector('.pane.focus .dx-load[aria-busy="false"]') !== null);
+    expect(documentSessions.saveState("Lettera.docx")).toBe("salvato");
+    expect(document.getElementById("save-state")!.dataset.state).toBeUndefined();
+    expect(save()?.textContent ?? "").not.toContain("Salvato");
+    for (const mark of ["data-dirty", "data-conflict", "data-fail"]) expect(bar().hasAttribute(mark), mark).toBe(false);
+    // «…» è una figura col nome del riquadro.
     const menu = bar().querySelector<HTMLButtonElement>("[data-pane-menu]")!;
     expect(menu.textContent).toBe("");
     expect(menu.querySelector(":scope > svg")).not.toBeNull();
@@ -370,6 +375,10 @@ describe("il formato si vede", () => {
     await waitFor("la nota si apre", () => name() === "Benvenuto");
     expect(tab().querySelector("svg.tab-format")).not.toBeNull();
     expect(tab().getAttribute("aria-label")).not.toContain("Documento .docx");
+    // «Salvato» è il bottone dello stato, che ridice la parola nel nome.
+    await waitFor("lo stato della nota", () => save()?.dataset.state === "salvato");
+    expect(save()!.textContent).toBe("Salvato");
+    expect(save()!.getAttribute("aria-label")).toContain("Salvato");
   });
 });
 

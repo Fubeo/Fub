@@ -76,6 +76,7 @@ async function mountSheet(compact = false, options: Parameters<typeof workbookHo
 describe("le modalità del foglio di calcolo", () => {
   it("ha Modifica e Visualizzazione, con le parole e le figure del simulatore", async () => {
     const { surface } = await mountSheet();
+    expect(surface.status!.unreadable!()).toBe(false);
     expect(surface.modes.map((mode) => mode.id)).toEqual(["sheet", "view"]);
     expect(surface.modes.map((mode) => mode.label())).toEqual([t("grid.surface.edit"), t("grid.surface.view")]);
     expect(surface.modes.map((mode) => mode.icon)).toEqual(["pencil", "owl"]);

@@ -258,6 +258,11 @@ sono tre: `no-memory` (il `Budget` dice no), `motore` (il motore non
 risponde o manca), `chunk` (il file non arriva); dall'errore si esce con
 `riprova`. Una famiglia registra i suoi pezzi una volta sola.
 
+Se il chunk del Completo non arriva, o qualcosa lancia un errore mentre si
+monta, `chrome/workspace.ts` smonta il tentativo (ha una vita sua, passata ad
+`apri`), rimette lo strumento di prima e lascia l'editor usabile; la voce
+«Riprova» della banda in fondo alla tavola lo riapre da capo.
+
 **I confini** li controlla la build ([che cosa arriva tardi](#che-cosa-arriva-tardi)),
 con i test delle regole in `apps/client/build/completo-chunks.test.mjs`; ogni
 modulo sta nel suo chunk, e ogni chunk c'è. Lo scenario V1 del banco WebView

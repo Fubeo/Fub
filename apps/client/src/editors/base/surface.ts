@@ -16,6 +16,7 @@ import type { Cell, Range } from "../../tabella/navigation";
 import { rangeBetween, selectedCells, selectsSeveral, touches } from "../../tabella/selection";
 import type { SurfaceMenu, SurfaceMenuItem } from "../core/editor-menu";
 import { uniformRowRange } from "../core/row-window";
+import { readStatus } from "../core/read-status";
 import {
   BASE_FORMAT, BASE_RENDERER_NS, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
   addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
@@ -342,6 +343,7 @@ export function mountBaseSurface(
   // Il piano va riletto (il testo è cambiato) e nessuna ricarica l'ha ancora
   // finito: vale anche per la ricarica che supera quella che l'aveva chiesto.
   let replanWanted = false;
+  const reading = readStatus();
   let pending: AbortController | null = null;
   let tileCleanup: (() => void) | null = null;
   let persistQueue = Promise.resolve();
@@ -570,7 +572,6 @@ export function mountBaseSurface(
       containerFile: options.sourceInNote ? container : null,
     });
   };
-  const fillOptions = (): void => { pushModel(); };
   const reload = async (replan: boolean): Promise<void> => {
     const ticket = ++generation;
     pending?.abort();
@@ -622,9 +623,9 @@ export function mountBaseSurface(
           else if (Array.isArray(saved) && saved.length <= 128 && saved.every((lane) => typeof lane === "string" && lane.length <= 256)) localLanes.set(nextPlan.view, new Set(saved));
           else throw new Error("base: corsie salvate malformate");
         }
-        fillOptions();
+        pushModel();
         fillGroupBy();
-        replanWanted = false;
+        replanWanted = false; reading.set(false);
       }
       const nextPlan = plan;
       if (!nextPlan) throw new Error("base: piano assente");
@@ -659,11 +660,9 @@ export function mountBaseSurface(
       pushModel();
     } catch (failure) {
       if (!valid(ticket) || request.signal.aborted) return;
-      planRead(definition);
+      planRead(definition); reading.set(replanWanted);
       presentError(failure);
-    } finally {
-      if (pending === request) pending = null;
-    }
+    } finally { if (pending === request) pending = null; }
   };
   const open = (doc: string): void => { void Promise.resolve(deps.onOpenDocument(doc)).catch(presentError); };
   // ---- Le scritture che l'utente ha chiesto ------------------------------
@@ -2495,7 +2494,7 @@ export function mountBaseSurface(
       if (!toolbar.searchRow.hidden) { search.focus(); return; }
       (toolbar.bar.querySelector<HTMLElement>('button[tabindex="0"]') ?? toolbar.bar.querySelector<HTMLElement>("button"))?.focus();
     },
-    contextMenu: menuAt,
+    contextMenu: menuAt, status: reading.status,
     cellSelection,
     setReadOnly(next: boolean) {
       if (readOnly === next) return;

@@ -293,6 +293,22 @@ describe("un documento che non si modifica subito", () => {
     expect(shown()).toEqual({ notice: null, adopt: false, draw: true, read: false });
   });
 
+  it("un file che non si legge lo dice allo stato, e chi lo segue lo sa", () => {
+    const { surface } = mount("<svg><g></svg>");
+    const status = surface.status!;
+    const heard = vi.fn();
+    status.subscribe(heard);
+    expect(status.unreadable!()).toBe(true);
+    // Riparato, poi rotto dopo una scena buona.
+    surface.buffer!.setDoc(SOURCE);
+    expect(status.unreadable!()).toBe(false);
+    expect(heard).toHaveBeenCalled();
+    heard.mockClear();
+    surface.buffer!.syncDoc("<svg><g></svg>");
+    expect(status.unreadable!()).toBe(true);
+    expect(heard).toHaveBeenCalled();
+  });
+
   it("un testo rotto dopo una scena tiene l'ultima versione buona, e la cronologia", () => {
     let asked = 0;
     const { surface, changes } = mount(SOURCE, parent, { onShowSource: () => asked++ });

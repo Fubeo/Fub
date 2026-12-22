@@ -107,10 +107,16 @@ describe("exv-surface", () => {
     const msg = root.querySelector<HTMLElement>(".svv-msg")!;
     expect(msg.hidden).toBe(false);
     expect(msg.textContent).toContain("compress");
+    // Dalla Sorgente il file si legge com'è.
+    expect(surface.status!.unreadable!()).toBe(true);
+    surface.setMode!("source");
+    expect(surface.status!.unreadable!()).toBe(false);
+    surface.setMode!("read");
     msg.querySelector<HTMLButtonElement>("button")!.click();
     expect(requestMode).toHaveBeenCalledWith("source");
     surface.buffer!.syncDoc(file());
     expect(root.hasAttribute("data-dead")).toBe(false);
+    expect(surface.status!.unreadable!()).toBe(false);
     expect(msg.hidden).toBe(true);
   });
 

@@ -80,6 +80,15 @@ const SAVE_STATE_KEY = {
   "conflitto": "save.conflitto",
 } as const satisfies Record<SaveState, Key>;
 
+/// Lo stato da **dire** di un documento guardato in un riquadro: `null` è
+/// nessuna parola. Di un file che il riquadro non ha potuto leggere «Salvato»
+/// non si dice: Fub non ne ha scritto niente, e la spunta accanto all'errore
+/// direbbe che va tutto bene. Ciò che resta da scrivere o da risolvere si dice
+/// sempre.
+export function shownSaveState(state: SaveState | null, unreadable: boolean): SaveState | null {
+  return unreadable && state === "salvato" ? null : state;
+}
+
 /// Lo stato del salvataggio di **più documenti insieme**, detto con una parola
 /// sola: quella dello stato che conta di più fra i loro, e quanti sono in quello
 /// stato. La banda di stato lo dice di tutto ciò che è aperto; la testata dice

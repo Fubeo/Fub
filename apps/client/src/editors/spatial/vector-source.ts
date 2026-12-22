@@ -428,7 +428,15 @@ export function withSourceMode(
       return active().reveal?.(location) ?? false;
     },
     panels: inner.panels,
-    status: inner.status,
+    // Dalla Sorgente il testo si legge com'è, anche se il disegno no.
+    status: inner.status && {
+      get counts() {
+        return inner.status!.counts;
+      },
+      items: () => inner.status!.items(),
+      unreadable: () => !inSource() && (inner.status!.unreadable?.() ?? false),
+      subscribe: inner.status.subscribe,
+    },
     standing: inner.standing,
     get workspace() {
       return inner.workspace;
