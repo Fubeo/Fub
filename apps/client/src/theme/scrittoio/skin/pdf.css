@@ -154,6 +154,18 @@
   margin: 2px 5px;
   background: var(--border);
 }
+/* L'interruttore del riquadro dello zoom, del PDF e del documento (`.tog` di
+   `graph.css` nel prototipo): il suo binario lo veste `skin/docx.css`. */
+.pdv-zp .tog {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text);
+  text-align: left;
+  outline-offset: 1px;
+}
 .pdv-zsys {
   min-height: 30px;
   padding: 0 7px 0 8px;

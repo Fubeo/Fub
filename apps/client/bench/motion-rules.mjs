@@ -213,6 +213,12 @@ export const PROTOTYPE_PAINT = Object.freeze([
       "il binario dell'interruttore passa al colore d'accento in 160 ms, come `.tog i` del simulatore (fub-simulatore.html, riga 993)",
   }),
   Object.freeze({
+    target: /button\.tog(?::nth-child\(\d+\))?(?: > i(?::nth-child\(\d+\))?)?$/,
+    properties: Object.freeze(["background-color"]),
+    motivo:
+      "l'interruttore del riquadro dello zoom prende il velo del passaggio in 90 ms e il suo binario l'accento in 160 ms, come `.of-zoom .tog` e `.tog i` del simulatore (PLAN-ui/src/office.css, riga 99; graph.css, riga 140)",
+  }),
+  Object.freeze({
     target: /div\.dx-paper(?::nth-child\(\d+\))?$/,
     properties: Object.freeze(["background-color"]),
     motivo:

@@ -13,9 +13,9 @@
 // Il foglio si apre e si pilota da `window.__fub` (`show`, `XL`, `setMode`),
 // come le scene del piano (`PLAN-ui/scene/scena-foglio.mjs`): le celle del
 // simulatore stanno su una tela, e i punti si calcolano dalle sue misure.
-import { PROTOTIPO as DOCUMENTI, STATI, TUTTI, LARGHI, STRETTI, TRADUZIONE, TRADUZIONI, DIMENSIONI, ALLINEAMENTO, P, A, attende } from "../documenti/comuni.mjs";
+import { PROTOTIPO as DOCUMENTI, STATI, TUTTI, LARGHI, STRETTI, TRADUZIONE, TRADUZIONI, DIMENSIONI, ALLINEAMENTO, P, A } from "../documenti/comuni.mjs";
 
-export { STATI, TUTTI, LARGHI, STRETTI, TRADUZIONE, TRADUZIONI, DIMENSIONI, ALLINEAMENTO, P, A, attende };
+export { STATI, TUTTI, LARGHI, STRETTI, TRADUZIONE, TRADUZIONI, DIMENSIONI, ALLINEAMENTO, P, A };
 
 export const PROTOTIPO = { ...DOCUMENTI, nome: "xlsx" };
 

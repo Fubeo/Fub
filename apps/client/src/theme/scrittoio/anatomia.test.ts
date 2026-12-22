@@ -99,6 +99,18 @@ describe("i pezzi della pelle e la loro anatomia", () => {
     // `main` fra il 13 e il 15/12, sempre questa prova): il suo tempo è largo.
   }, 30_000);
 
+  it("un pulsante dei moduli (`of-btn`) porta soltanto classi che la pelle conosce", () => {
+    // Una classe del simulatore rimasta col suo nome non dà errore: il pulsante
+    // che conferma perde solo l'accento, e nessuno se ne accorge.
+    const lists = Object.entries(shellSources)
+      .filter(([, text]) => text.includes("of-btn"))
+      .flatMap(([path, text]) => [...text.matchAll(/(["'`])([\w-]+(?: [\w-]+)*)\1/g)].map((m) => [path, m[2]!.split(" ")] as const))
+      .filter(([, classes]) => classes.includes("of-btn"));
+    expect(lists.length).toBeGreaterThan(0);
+    const unknown = lists.flatMap(([path, classes]) => classes.filter((name) => !HOOKS.includes(name)).map((name) => `${path}: ${name}`));
+    expect(unknown).toEqual([]);
+  }, 30_000);
+
   it("ha stati ammessi, e ogni stato ha almeno un componente", () => {
     const names = new Set(COMPONENTS.flatMap((component) => component.states.map((state) => state.name)));
     expect([...names].sort()).toEqual([...STATE_NAMES].sort());

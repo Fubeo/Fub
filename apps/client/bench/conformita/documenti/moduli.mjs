@@ -2,7 +2,7 @@
 // (`dxStyleForm`), l'elenco degli stili (`.dx-stl`) e quello della formula
 // (`dxEqEdit`). Un pezzo di `mappa-documenti.mjs`. Nell'app stanno sulla
 // pagina del kit (`kit-documenti`), ognuno nel suo `[data-kit-of=…]`.
-import { P, LARGHI, ALLINEAMENTO, apri, attende, clic, kit, oggetto, scegli } from "./comuni.mjs";
+import { P, LARGHI, ALLINEAMENTO, apri, clic, kit, oggetto, scegli } from "./comuni.mjs";
 
 const SCENA = "kit-documenti";
 
@@ -51,16 +51,15 @@ export const VISTE = {
       },
     },
     // Come per lo stile: il campo della formula ha il fuoco all'apertura.
-    app: { scena: SCENA, prepara: (page) => page.focus(`${kit("equazione")} .dx-eqf .dx-eqi`) },
+    app: { scena: SCENA, prepara: (page) => apreDalKit(page, "equazione", ".of-pop.dx-eqf") },
   },
 };
 
-// I selettori `app` sono quelli del prototipo (`.dx-stf`, `data-v`, `data-x`,
-// `.of-btn.go`): il modulo dell'app (`editors/documenti/bar/style-form.ts`)
-// porta il DOM del simulatore, salvo il pulsante che conferma, che nell'app
-// si chiama `.of-btn-pri` come in tutto il vassoio. La formula aspetta ancora T11.
+// I selettori `app` sono quelli del prototipo (`.dx-stf`, `.dx-eqf`, `data-v`,
+// `data-x`): i moduli dell'app (`editors/documenti/bar/style-form.ts` e
+// `insert.ts`) portano il DOM del simulatore, salvo il pulsante che conferma,
+// `.go` nel simulatore, che nell'app si chiama `.of-btn-pri` in tutto il vassoio.
 export const PEZZI = [
-
   { id: "moduli.stili-voce", vista: "moduli-stili", prototipo: ".dx-stl .of-opt:not(.dx-stl-x)", app: `${kit("stili")} .dx-stl .of-opt:not(.dx-stl-x)`, proprieta: ["min-height", "padding", "border-radius"] },
   { id: "moduli.stili-altro", vista: "moduli-stili", prototipo: ".dx-stl .dx-stl-x .of-ot", app: `${kit("stili")} .dx-stl .dx-stl-x .of-ot`, proprieta: ["font", "color"] },
   { id: "moduli.stile", vista: "moduli-stile", prototipo: ".of-pop.dx-stf", app: `${kit("stile")} .of-pop.dx-stf`, proprieta: ["width", "padding", "gap", "border-radius", "background", "box-shadow", "font", "color"] },
@@ -75,13 +74,12 @@ export const PEZZI = [
   { id: "moduli.stile-colori", vista: "moduli-stile", prototipo: ".dx-stf .dx-stf-c", app: `${kit("stile")} .dx-stf .dx-stf-c`, proprieta: ["gap"] },
   { id: "moduli.stile-conferma", vista: "moduli-stile", prototipo: '.dx-stf .of-btn.go[data-x="ok"]', app: `${kit("stile")} .dx-stf .of-btn.of-btn-pri[data-x="ok"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
   { id: "moduli.stile-annulla", vista: "moduli-stile", prototipo: '.dx-stf .of-btn[data-x="no"]', app: `${kit("stile")} .dx-stf .of-btn[data-x="no"]`, proprieta: ["height", "padding", "border-radius", "font", "color", "background"] },
-  ...attende("T11", [
   { id: "moduli.formula", vista: "moduli-equazione", prototipo: ".of-pop.dx-eqf", app: `${kit("equazione")} .of-pop.dx-eqf`, proprieta: ["width", "padding", "gap", "border-radius", "background", "box-shadow"] },
   { id: "moduli.formula-campo", vista: "moduli-equazione", prototipo: ".dx-eqf .dx-eqi", app: `${kit("equazione")} .dx-eqf .dx-eqi`, proprieta: ["min-height", "padding", "border-radius", "background", "box-shadow", "font", "color"] },
   { id: "moduli.formula-tasti", vista: "moduli-equazione", prototipo: ".dx-eqf .dx-eqk", app: `${kit("equazione")} .dx-eqf .dx-eqk`, proprieta: ["gap", "grid-template-columns"] },
   { id: "moduli.formula-tasto", vista: "moduli-equazione", prototipo: '.dx-eqf .dx-eqb:nth-child(2)', app: `${kit("equazione")} .dx-eqf .dx-eqb:nth-child(2)`, proprieta: ["height", "border-radius", "background", "box-shadow", "font", "color"] },
   { id: "moduli.formula-nota", vista: "moduli-equazione", prototipo: ".dx-eqf .of-note", app: `${kit("equazione")} .dx-eqf .of-note`, proprieta: ["padding", "font", "color"] },
-  ]),
+  { id: "moduli.formula-codice", vista: "moduli-equazione", prototipo: ".dx-eqf .of-note code", app: `${kit("equazione")} .dx-eqf .of-note code`, proprieta: ["padding", "border-radius", "background", "font"] },
 ];
 
 /// I moduli non hanno moti loro: nascono come ogni riquadro del vassoio

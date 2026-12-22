@@ -338,11 +338,11 @@ describe("commento", () => {
       text: "12",
       comment: { author: "Anna", text: "<b>Controlla</b>", replies: [["Bruno", "Fatto"], ["Tu", "Grazie"]], threaded: true, resolved: false },
     };
-    el.querySelector<HTMLElement>(".of-btn.go")!.click();
+    el.querySelector<HTMLElement>(".of-btn.of-btn-pri")!.click();
     await vi.waitFor(() => expect(el.querySelectorAll(".dx-say")).toHaveLength(3));
     expect(f.given).toEqual([["review.replyComment", { cell: "B2", text: "Grazie" }]]);
     expect(document.activeElement).toBe(el.querySelector("textarea"));
-    el.querySelector<HTMLElement>(".of-btn:not(.go)")!.click();
+    el.querySelector<HTMLElement>(".of-btn:not(.of-btn-pri)")!.click();
     expect(f.given[f.given.length - 1]).toEqual(["review.deleteComment", { cell: "B2" }]);
     expect(officePopNow()).toBeNull();
   });
