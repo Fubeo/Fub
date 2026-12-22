@@ -534,6 +534,15 @@ const TREES: Record<string, UiNode> = {
       ],
     })),
   },
+  // I compiti aperti del vault, per la scheda «Agenda» del margine: la view
+  // c'è solo con `?ispettore=pieno`.
+  tasks: {
+    node: "list",
+    items: [
+      { node: "list_item", title: "Rivedere le foto del banco", subtitle: "Il banco che vede", action: { action: "open", payload: "Progetti/Il banco che vede.md" }, selected: false },
+      { node: "list_item", title: "Provare i frammenti", subtitle: "Frammenti di codice", action: { action: "open", payload: "Guida/Frammenti di codice.md" }, selected: false },
+    ],
+  },
   trash: TRASH_FULL ? trashWithThree() : {
     node: "empty_state",
     title: "Il cestino è vuoto",

@@ -522,6 +522,8 @@ export function edgeDrag(e: PointerEvent, o: EdgeDragOptions): void {
   const maxH = o.max ?? 1600;
   let snap: EdgeSnapCandidate | null = null;
   let now = h0;
+  // Un clic senza muovere non è un ridimensionamento: `done` non si chiama.
+  let moved = false;
 
   o.el.dataset.sizing = "";
   root.dataset.resizing = "b";
@@ -529,6 +531,8 @@ export function edgeDrag(e: PointerEvent, o: EdgeDragOptions): void {
 
   const dragLife = openLifetime();
   const mv = (ev: PointerEvent): void => {
+    if (!moved && ev.clientY === y0) return;
+    moved = true;
     let h = clamp(h0 + ev.clientY - y0, o.min, maxH);
     snap = null;
     if (!ev.altKey) {
@@ -548,7 +552,7 @@ export function edgeDrag(e: PointerEvent, o: EdgeDragOptions): void {
     delete o.el.dataset.sizing;
     delete root.dataset.resizing;
     o.guide(null, "");
-    o.done(now, snap);
+    if (moved) o.done(now, snap);
   };
 
   dragLife.listen(window, "pointermove", mv);

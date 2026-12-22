@@ -6,6 +6,7 @@
 > **Risultato:** capire come il margine organizza le schede per tipo di file e
 > per il Vault, e come ricorda la disposizione scelta.
 > **Fonte autorevole:** `apps/client/src/ui/margin/model.ts`,
+> `apps/client/src/ui/margin/vault-layout.ts`,
 > `apps/client/src/ui/margin/render.ts` e `apps/client/src/ui/views.ts`.
 
 ## Schede del file e schede del Vault
@@ -22,7 +23,7 @@ mostra una pila di **riquadri** (`.box`), raggruppati in due famiglie di schede:
 
 I nomi di serie delle schede sono quelli del prototipo (per una nota «Nota»,
 «Legami», «Grafo»); una scheda rinominata tiene il suo nome. Un secondo clic
-sulla scheda attiva (o «Rinomina» nel suo menu) la modifica sul posto: la
+sulla scheda attiva (o «Nome e figura…» nel suo menu, o F2) la modifica sul posto: la
 figura diventa un bottone che apre le figure in una griglia da sei, il nome
 un campo. Il campo resta
 aperto mentre si sceglie la figura; nome e figura si salvano insieme con Invio,
@@ -54,8 +55,86 @@ come incorporarlo (`![[nome]]`).
 
 Ogni scheda può ospitare più riquadri impilati, ciascuno con la propria altezza
 (`fit` quanto il contenuto, `fill` a filo del fondo — al più uno per scheda —
-oppure un'altezza fissa in pixel fra `76` e `1600`).
+oppure un'altezza fissa in pixel fra `76` e `1600`). Nella scheda di serie di un
+disegno i Livelli sono alti 240 px e la Cronologia prende lo spazio che avanza;
+se non ne avanza, la pila scorre.
 
 La disposizione si salva nello stato di vista del vault sotto la chiave
-`margin.layout` (con migrazione una volta sola dal precedente `inspector.tab`).
-Sul telefono resta la barra a scheda singola.
+`margin.layout`. La prima volta, quando manca, la scheda scelta nel vecchio
+ispettore (`inspector.tab`) si converte e si scrive subito; poi sul computer
+`inspector.tab` non si legge più. Sul telefono resta la barra a scheda singola,
+che si chiama ancora «Ispettore».
+
+La disposizione appartiene al vault e non alla barra, che si rifà a ogni cambio
+dei pannelli del documento (`apps/client/src/ui/margin/vault-layout.ts`). Si
+legge una volta sola. Ogni modifica fatta mentre sta ancora arrivando
+(riquadri, altezze, nomi, ordine, schede) si rifà su di lei: non la annulla e
+non la sovrascrive, anche se intanto la barra si è rifatta. Se la lettura
+**fallisce** non si scrive niente: le modifiche valgono in memoria, e si riprova
+alla prossima modifica o quando la barra si rifà.
+
+Senza un file a fuoco la parte del file dice «Nessun file a fuoco.»; con un
+file di un tipo che non ha schede dice «Nessuna scheda per questo file.». Le
+schede del Vault restano in tutti e due i casi.
+
+## Riquadri: aggiungere, togliere, spostare
+
+- Il **menu «+»** elenca i riquadri che la scheda può avere: un clic li accende
+  o li spegne e il menu resta aperto. In fondo ci sono le schede nuove; senza un
+  file a fuoco resta «Nuova scheda del Vault…». Un riquadro più alto di 280 px
+  nasce a 240.
+- La **testata** si trascina per riordinare, o sopra un'altra scheda dello
+  stesso gruppo per spostarlo lì. Un clic sulla maniglia, o «⋯», apre il menu
+  con altezza, posto e schede. Da tastiera Ctrl+Maiusc+↑/↓ riordina, tranne
+  mentre si scrive in un campo.
+- Spostarlo in una scheda che lo ha già apre quella scheda e lo mostra; qui non
+  si toglie nulla.
+- Il **bordo in basso** cambia l'altezza e si aggancia, a 7 px, alle guide:
+  «a filo del fondo», «tutto il contenuto», «come «…»» (l'altezza di un altro
+  riquadro), un terzo, metà e due terzi della barra. Con Alt non si aggancia; un
+  doppio clic torna al contenuto, un clic senza muovere non cambia niente. Da
+  tastiera: ↑/↓ di 16 px (64 con Maiusc),
+  Inizio al minimo, Fine al contenuto, Invio o Spazio per il menu.
+
+## Schede: scorrerle, riordinarle, eliminarle
+
+- Le frecce e la rotella passano alla scheda vicina e ai capi si fermano;
+  Ctrl+Maiusc+←/→ riordina dentro il gruppo; Canc elimina e il
+  fuoco passa alla scheda che resta scelta; Maiusc+F10 apre il menu. A ogni gruppo resta almeno una scheda. Cambiando scheda la pila entra
+  scorrendo dal lato della scheda scelta, salvo col moto ridotto.
+- Se la fila non ci sta si accorcia prima il nome della scheda scelta; poi le
+  ultime vanno nel «⋯N» del loro gruppo, dal gruppo che ne mostra di più e a
+  parità dal Vault. La scheda ricordata di ogni gruppo resta in fila. Le frecce
+  e la rotella arrivano anche a quelle nel «⋯N».
+
+## Annulla
+
+Togliere un riquadro, eliminare una scheda e «Rimetti le schede di serie» danno
+un avviso con «Annulla», che disfa quella sola azione sulla disposizione di
+adesso: ciò che si è cambiato dopo resta. Per le schede di serie si uniscono i
+riquadri uno per uno: torna ciò che c'era, resta ciò che dopo si è aggiunto,
+tolto, spostato o ridimensionato. L'avviso vale anche dopo che la barra si è
+rifatta; premuto in un altro vault cambia la disposizione del suo. Un riquadro la cui scheda non c'è più
+torna nella scheda ricordata del suo gruppo. Dopo uno spostamento l'avviso dice
+la scheda d'arrivo e «Mostra» la apre. La regola sta in
+`apps/client/src/ui/margin/undo.ts`.
+
+## Per chi monta un riquadro
+
+- Una view dichiarata nella barra destra (`right_sidebar`) diventa un riquadro
+  col suo id (`data-box`). Se segue il documento può stare nelle schede di ogni
+  tipo di file; se non segue niente, solo in quelle del Vault.
+- Un pannello di superficie (`SurfacePanels`) diventa un riquadro del gruppo
+  del file a fuoco. Le view che la superficie copre (`covers`) non si vedono
+  finché resta a fuoco: la scheda tiene il loro posto.
+- Un riquadro la cui view manca (componente spento, Risorse del disegno senza
+  il Completo) non si mostra, ma resta nella disposizione.
+- Una scheda di serie nuova è una riga di `DEFAULT_TABS` in
+  `apps/client/src/ui/margin/model.ts`: chi ha già una disposizione salvata la
+  riceve solo se il suo gruppo non aveva schede.
+- `selectInspectorTab(id)` (`ui/views.ts`) porta in vista un riquadro: se si
+  vede già resta la scheda di adesso, altrimenti apre la prima scheda del suo
+  gruppo che lo contiene, o lo aggiunge a quella corrente. Il titolo si accende
+  per un attimo, salvo col moto ridotto. Risponde `false`, senza cambiare scheda, se il
+  riquadro non esiste o adesso non si può vedere: uno che segue il documento
+  senza un file a fuoco, o quello di un altro tipo di file.
