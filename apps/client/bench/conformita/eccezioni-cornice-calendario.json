@@ -1,0 +1,14 @@
+[
+  {
+    "pezzo": "calendario.numero-settimana",
+    "proprieta": "opacity",
+    "motivo": "Il numero della settimana è un testo di 9 px: con lo 0,75 del prototipo il suo contrasto sul riquadro in luce chiara scende a 3,1:1, sotto il 4,5:1 di WCAG AA; pieno è 5,1:1.",
+    "riferimento": "skin/calendario.css (.cal-wk), commit 8f807f217 «accessibilità del margine, calendario…»"
+  },
+  {
+    "pezzo": "calendario.fuori.numero",
+    "proprieta": "opacity",
+    "motivo": "Un giorno fuori dal mese si preme e si legge come gli altri: con lo 0,55 del prototipo il suo numero scende a 2,2:1 in chiaro e 3,1:1 in scuro, sotto il 4,5:1 di WCAG AA; resta più tenue del mese col solo inchiostro grigio.",
+    "riferimento": "skin/calendario.css (.cal-day[data-out]), commit 8f807f217 «accessibilità del margine, calendario…»"
+  }
+]
