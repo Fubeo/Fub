@@ -9088,6 +9088,7 @@
         "ph-chip",
         "ph-dir",
         "ph-name",
+        "sheet-title",
         "ph-dirty",
         "ph-count",
         "ph-tabs",
@@ -16622,7 +16623,9 @@
         "markdown-preview",
         "cm-content",
         "fub-note--wide",
-        "cm-fub-page-cover"
+        "cm-fub-page-cover",
+        "cm-fub-page-title",
+        "cm-fub-page-prop"
       ],
       "states": [
         "rest",
@@ -16832,7 +16835,9 @@
       "name": "chain-button",
       "part": "legato",
       "hooks": [
-        "lk-btn"
+        "lk-btn",
+        "pane-head",
+        "titlebar-btn"
       ],
       "states": [
         "rest"
