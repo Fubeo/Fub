@@ -42,9 +42,8 @@ Prima di usare un ambiente Ubuntu ricostruito, eseguire il banco sul commit
 di riferimento con le baseline invariate: tutte le scene devono passare.
 Questa prova separa una differenza dell'ambiente da una modifica della UI.
 
-La soglia colore resta `0.01` e una foto passa soltanto con al massimo lo
-`0.1%` di pixel diversi. Una diversa rasterizzazione del sistema non è
-una motivazione per alzare questi limiti.
+La soglia colore resta `0.01` e una foto passa con al massimo lo `0.1%` di pixel
+diversi: un sistema che rasterizza diversamente non è un motivo per alzarli.
 
 Una foto diversa dalla baseline, o una scena che non arriva allo scatto (un
 tempo scaduto, una scena che non sta ferma), si rifà una volta sola in una
@@ -57,16 +56,15 @@ va aperta una issue. Il primo scatto sta in `.output/instabili/`, fuori da
 secondo scatto è diverso, la foto resta «cambiata». `--only=<id>,…` fotografa
 soltanto le scene chieste.
 
-Una foto uguale ma con una differenza sotto la soglia e sopra il rumore
-(almeno lo `0.005%` dei pixel, il rumore misurato è lo `0.003%`: un'icona di
-14 × 14 punti cambiata sta tutta qui) non fa cadere il banco, ma si dice: una
-riga nel riepilogo, una nella pagina della corsa, la foto con la sua
-differenza nel foglio di contatto, e `.output/sottosoglia.json`; la CI carica
-l'artefatto anche col job verde. Chi approva la PR la guarda
-(`foto.sh <pr> ultima`). La differenza sta in `.output/sottosoglia/`, fuori da
-`differenze/`: se il banco cade per un'altra scena, il robot di
-`baseline.yml` non committa queste foto, che sono uguali e porterebbero nelle
-baseline il rumore del runner.
+Una foto uguale ma con una differenza sotto la soglia e sopra il rumore (almeno
+lo `0.005%` dei pixel, il rumore misurato è lo `0.003%`: un'icona di 14 × 14
+punti cambiata sta tutta qui) non fa cadere il banco, ma si dice: una riga nel
+riepilogo, una nella pagina della corsa, la foto con la sua differenza nel
+foglio di contatto, e `.output/sottosoglia.json`; la CI carica l'artefatto anche
+col job verde. Chi approva la PR la guarda (`foto.sh <pr> ultima`). La
+differenza sta in `.output/sottosoglia/`, fuori da `differenze/`: se il banco
+cade per un'altra scena, il robot di `baseline.yml` non committa queste foto,
+che sono uguali e porterebbero nelle baseline il rumore del runner.
 
 Nel foglio di contatto ogni esito ha il suo colore: verde «uguale» e
 «scritta», rosso «cambiata», «senza baseline» e «instabile», giallo
@@ -84,34 +82,37 @@ rigenerazione nell'ambiente Ubuntu validato: la fa la CI, a fine area
 
 Oltre a ora, fuso, lingua, moto e finestra, il palco (`bench/stage.mjs`) tiene
 fermi due casi che la pagina non dichiara da sé. `Math.random` è a seme fisso,
-così chi lo usa dà la stessa foto a ogni corsa; ma il seme nasconde anche un
-difetto che dipende dal caso (CodeMirror fino alla 6.43.7 cercava col caso la
-posizione sotto un punto e dipingeva a volte tre lettere come una riga intera,
-#399): un sospetto del genere si prova con una sonda che rimette il caso vero.
-E un elemento che sta per riscriversi da sé porta `data-pending` (la riga dei
-suggerimenti durante la sua pausa): `prepareScene` e `stillShot` aspettano che
-nella pagina non ce ne sia più nessuno, e dopo 5 s falliscono nominando
-l'elemento. Un componente con un timer che cambia ciò che si vede usa lo stesso
-attributo invece di chiedere al banco un'attesa a tempo.
+per avere la stessa foto a ogni corsa; ma il seme nasconde anche un difetto che
+dipende dal caso (CodeMirror fino alla 6.43.7 cercava col caso la posizione
+sotto un punto e dipingeva a volte tre lettere come una riga intera, #399): lo
+si prova con una sonda che rimette il caso vero. E un elemento che sta per
+riscriversi da sé porta `data-pending` (la riga dei suggerimenti durante la sua
+pausa): `prepareScene` e `stillShot` aspettano che non ce ne sia più nessuno, e
+dopo 5 s falliscono nominandolo. Un componente con un timer che cambia ciò che
+si vede usa lo stesso attributo, non un'attesa a tempo del banco.
+
+Una regola `page.route` di una scena la toglie solo `prepareScene`, prima della
+scena dopo (`bench/scene.test.ts` lo controlla): `page.unroute` a pagina viva
+spegne l'intercettazione di Chromium e lascia appese le richieste ferme in
+quell'istante, come gli import di un modulo appena liberato (#926).
 
 Una nota della Live scorsa in fondo non si fotografa subito dopo
-`scrollTop = scrollHeight`: CodeMirror conta le righe fuori dal suo viewport
-con altezze stimate, e quale viewport resta dipende da quando le schede vive
-finiscono di montarsi, così le righe in vista si spostavano di una frazione di
-pixel da un giro all'altro (#510). Le scene che fotografano il fondo di una
-nota con schede (`schede-vive-03-mancante`, `mobile-schede-mancante`) passano
-da `scrollLiveToEnd` in `bench/scene/gesti-scrittura.mjs`: la finestra si allunga finché la
-nota è disegnata tutta e misurata, poi torna com'era e si scorre in fondo; la
-scena fallisce se in fondo restano vuoti stimati (`.cm-gap`).
+`scrollTop = scrollHeight`: CodeMirror stima le altezze fuori dal suo viewport,
+che dipende da quando le schede vive finiscono di montarsi, e le righe in vista
+si spostavano di una frazione di pixel da un giro all'altro (#510). Le scene col
+fondo di una nota con schede (`schede-vive-03-mancante`,
+`mobile-schede-mancante`) passano da `scrollLiveToEnd` in
+`bench/scene/gesti-scrittura.mjs`: la finestra si allunga finché la nota è
+disegnata tutta e misurata, poi torna com'era e si scorre in fondo; la scena
+fallisce se in fondo restano vuoti stimati (`.cm-gap`).
 
 Il banco gira senza kernel, e la sua resa finta (`plainHtml`) non scrive
-ripiegabili, formule né figure. La scena `esporta-pdf-pagine` stampa allora
-la resa vera del provider per la stampa: `render_print` risponde con il
-campo `print` del caso Live (`esporta-pagine` in `bench/live-fixture.ts`),
-che viene da `src/__fixtures__/export-pages-print.json`, scritta da
-`UPDATE_MIRROR=1 cargo test -p fub-format-markdown --test ts_bench_print`;
-senza la variabile lo stesso test controlla che la fixture sia ancora la
-resa del provider.
+ripiegabili, formule né figure. La scena `esporta-pdf-pagine` stampa allora la
+resa vera del provider per la stampa: `render_print` risponde con il campo
+`print` del caso Live (`esporta-pagine` in `bench/live-fixture.ts`), che viene
+da `src/__fixtures__/export-pages-print.json`, scritta da `UPDATE_MIRROR=1 cargo
+test -p fub-format-markdown --test ts_bench_print`; senza la variabile lo stesso
+test controlla che la fixture sia ancora la resa del provider.
 
 Nella nota delle schede vive (`live=schede-vive&workbook=1`) la cartella del
 banco scrive davvero le celle (`bench/fake-ipc-celle.ts`): una patch entra nel
@@ -191,15 +192,15 @@ da quelli della stessa pagina a caricamento finito. Per tutti i banchi che
 passano da `prepareScene` la coda si fa subito e prima dei gesti
 (`warmups.hurry()`): senza, ogni scena aspettava a vuoto i due secondi della
 partenza e le pause di 600 ms fra i passi, il 21% del banco
-dell'accessibilità. E il suo server di Vite
-non guarda il disco né manda aggiornamenti (`openStage({ watch: false })`,
-come la prova del PDF): un file salvato durante la corsa non ricarica la
-pagina sotto la misura. Per tutti e due vale anche `hmr: false`, quindi
-nemmeno la prova del PDF riceve più gli aggiornamenti a caldo. Il `null` lo mette un plugin a configurazione
-risolta, perché `mergeConfig` scarta un `watch: null` in linea. Anche il budget d'interazione (`npm run bench:interaction`) apre
-la pagina col movimento acceso e l'ora vera: misura in quanti millisecondi un
-menu, la palette e una nota arrivano al primo fotogramma e alla fine del moto,
-contro i budget del [budget prestazionale](../product/performance-budget.md#il-budget-dinterazione).
+dell'accessibilità. E il suo server di Vite non guarda il disco né manda
+aggiornamenti (`openStage({ watch: false })`, come la prova del PDF): un file
+salvato durante la corsa non ricarica la pagina sotto la misura. Per tutti e due
+vale anche `hmr: false`: niente aggiornamenti a caldo. Il `null` lo mette un
+plugin a configurazione risolta, perché `mergeConfig` scarta un `watch: null` in
+linea. Anche il budget d'interazione (`npm run bench:interaction`) apre la
+pagina col movimento acceso e l'ora vera: misura in quanti millisecondi un menu,
+la palette e una nota arrivano al primo fotogramma e alla fine del moto, contro
+i budget del [budget prestazionale](../product/performance-budget.md#il-budget-dinterazione).
 Nessuno dei due vede la webview del sistema: per quella c'è la [prova manuale
 del moto](motion-smoke-test.md).
 
@@ -414,9 +415,8 @@ ne dice la forma:
 
 1. «causa» diventa il `gesto` dei due lati, con il `prepara` che porta al punto
    di partenza e la scena del banco (`app.scena`);
-2. «elemento» e «proprietà» diventano gli `elementi`: il selettore del
-   prototipo dentro `#win`, quello dell'app, e le proprietà fra `geometria`,
-   `opacity` e i colori;
+2. «elemento» e «proprietà» diventano gli `elementi`: i selettori di prototipo
+   (dentro `#win`) e app, e le proprietà fra `geometria`, `opacity` e i colori;
 3. «da → a», durata, ritardo, curva e moto ridotto non si scrivono: li misura
    il banco;
 4. si rigenera `editor-animazioni.json` con `--estrai editor` e si passa

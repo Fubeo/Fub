@@ -338,3 +338,15 @@ describe("il clic che richiude il cassetto dell'albero", () => {
     expect(() => scrimClickPoint(scrim, [{ ...scrim }])).toThrow(/tutto coperto/);
   });
 });
+
+// Una regola di rete tolta a metà scena spegne l'intercettazione di Chromium:
+// le richieste ferme in quell'istante non partono più, e un `import()` resta
+// appeso (#926, `trattieniCompleto` in `scene/gesti-disegno.mjs`). La toglie
+// solo `prepareScene`, prima di aprire la pagina della scena dopo.
+describe("le regole di rete delle scene", () => {
+  const gesti = import.meta.glob<string>("./scene/*.mjs", { eager: true, query: "?raw", import: "default" });
+  it.each(Object.entries(gesti))("%s non ne toglie a metà scena", (_, testo) => {
+    const codice = testo.replace(/^\s*\/\/.*$/gm, "");
+    expect(codice).not.toMatch(/\.unroute(All)?\(/);
+  });
+});

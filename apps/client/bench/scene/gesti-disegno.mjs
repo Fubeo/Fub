@@ -200,24 +200,74 @@ export async function sceltaDaiLivelli(page) {
 
 /// Ferma il modulo del Completo finché non si chiama la funzione che torna,
 /// che dice se intanto qualcuno l'aveva chiesto.
+///
+/// Liberato il modulo, la regola resta: la toglie `prepareScene` prima della
+/// scena dopo. Toglierla qui (`page.unroute`) spegne l'intercettazione di
+/// Chromium proprio mentre il modulo appena arrivato chiede i suoi import, e
+/// quelli fermi in quell'istante non partono più: l'`import()` resta appeso e
+/// il Completo non arriva mai (#926).
 async function trattieniCompleto(page) {
-  const modulo = /\/src\/editors\/spatial\/completo\/index\.ts(\?|$)/;
-  const passate = [];
+  let chiesto = false;
   let libera;
   const via = new Promise((fatto) => (libera = fatto));
-  const ferma = (route) => {
-    const passata = via.then(() => route.continue());
-    passate.push(passata);
-    return passata;
-  };
-  await page.route(modulo, ferma);
-  return async () => {
+  await page.route(/\/src\/editors\/spatial\/completo\/index\.ts(\?|$)/, async (route) => {
+    chiesto = true;
+    await via;
+    await route.continue();
+  });
+  return () => {
     libera();
-    // Prima passano le richieste ferme, poi si toglie la regola: tolta prima,
-    // Playwright le farebbe passare da sé e `continue` fallirebbe.
-    await Promise.all(passate);
-    await page.unroute(modulo, ferma);
-    return passate.length > 0;
+    return chiesto;
+  };
+}
+
+/// Il diario della pagina da adesso: errori, richieste cadute, navigazioni e
+/// il percorso del modulo del Completo, coi millisecondi. `racconta` ci
+/// aggiunge lo stato dell'editor, in una riga sola: è quella che i banchi
+/// scrivono quando una scena cade.
+function apriDiario(page) {
+  const inizio = Date.now();
+  const righe = [];
+  const nota = (testo) => righe.push(`${Date.now() - inizio} ms ${testo.replace(/\s+/g, " ").slice(0, 300)}`);
+  const delCompleto = (url) => /\/spatial\/completo\/index\.ts(\?|$)/.test(url);
+  const inVolo = new Set();
+  const ascolti = {
+    request: (richiesta) => {
+      inVolo.add(richiesta);
+      if (delCompleto(richiesta.url())) nota("modulo del Completo chiesto");
+    },
+    requestfinished: (richiesta) => {
+      inVolo.delete(richiesta);
+      if (delCompleto(richiesta.url())) nota("modulo del Completo arrivato");
+    },
+    requestfailed: (richiesta) => {
+      inVolo.delete(richiesta);
+      nota(`richiesta caduta ${new URL(richiesta.url()).pathname} (${richiesta.failure()?.errorText})`);
+    },
+    pageerror: (errore) => nota(`errore ${errore.message}`),
+    console: (messaggio) => {
+      if (messaggio.type() === "error") nota(`console ${messaggio.text()}`);
+    },
+    framenavigated: (frame) => {
+      if (frame === page.mainFrame()) nota("la pagina si è ricaricata");
+    },
+  };
+  for (const [evento, ascolto] of Object.entries(ascolti)) page.on(evento, ascolto);
+  return {
+    async racconta() {
+      const editor = await page.evaluate(() => {
+        const radice = document.querySelector(".draw-editor");
+        if (radice === null) return "nessun editor del disegno";
+        const schede = [...document.querySelectorAll('[id^="surface-panel-draw-"]')].map((el) => el.id.slice("surface-panel-draw-".length));
+        const motore = document.querySelector('.draw-rail button[data-tool^="motore:"], .draw-rail button[data-tools*="motore:"]') !== null;
+        return `spazio ${radice.dataset.workspace}, schede ${schede.join(" ") || "nessuna"}, colonna ${motore ? "del motore" : "di Fub"}`;
+      }).catch((errore) => `pagina illeggibile (${errore.message.split("\n")[0]})`);
+      const appese = [...inVolo].map((richiesta) => new URL(richiesta.url()).pathname);
+      return [editor, `richieste in volo ${appese.length}${appese.length > 0 ? ` (${appese.slice(0, 5).join(" ")})` : ""}`, ...righe].join("; ");
+    },
+    chiudi() {
+      for (const [evento, ascolto] of Object.entries(ascolti)) page.off(evento, ascolto);
+    },
   };
 }
 
@@ -229,21 +279,28 @@ async function trattieniCompleto(page) {
 /// Livelli deve restare in vista quando la barra rimette in ordine i pannelli
 /// (#587), e lasciato al caso arrivava quasi sempre prima.
 export async function openMenuOggetto(page) {
-  const lasciaPassare = await trattieniCompleto(page);
-  let chiesto = false;
+  const diario = apriDiario(page);
   try {
-    await openDrawing(page);
-    // Un oggetto scelto, come nello stato «un punto scelto» del prototipo. Con
-    // la tastiera: il menu che si apre dopo mostra l'anello del fuoco di chi usa
-    // la tastiera (WCAG 2.4.7). Col mouse, senza tastiera, non c'è (misurato).
-    await scegliPrimo(page);
+    const lasciaPassare = await trattieniCompleto(page);
+    let chiesto = false;
+    try {
+      await openDrawing(page);
+      // Un oggetto scelto, come nello stato «un punto scelto» del prototipo. Con
+      // la tastiera: il menu che si apre dopo mostra l'anello del fuoco di chi usa
+      // la tastiera (WCAG 2.4.7). Col mouse, senza tastiera, non c'è (misurato).
+      await scegliPrimo(page);
+    } finally {
+      chiesto = lasciaPassare();
+    }
+    if (!chiesto) throw new Error("il Completo non è stato chiesto prima della scelta: la scena non prova più il suo arrivo in ritardo");
+    // Col Completo arriva la scheda Risorse, e la barra rimette in ordine i
+    // pannelli; il menu si apre dopo, perché aperto prima si chiuderebbe.
+    await page.waitForSelector("#surface-panel-draw-resources", { state: "attached" }).catch(async (errore) => {
+      throw new Error(`la scheda Risorse non arriva col Completo: ${await diario.racconta()}`, { cause: errore });
+    });
   } finally {
-    chiesto = await lasciaPassare();
+    diario.chiudi();
   }
-  if (!chiesto) throw new Error("il Completo non è stato chiesto prima della scelta: la scena non prova più il suo arrivo in ritardo");
-  // Col Completo arriva la scheda Risorse, e la barra rimette in ordine i
-  // pannelli; il menu si apre dopo, perché aperto prima si chiuderebbe.
-  await page.waitForSelector("#surface-panel-draw-resources", { state: "attached" });
   await rigaSceltaInVista(page);
   await apriGruppoDelMenu(page, "Oggetto");
   await page.evaluate(() => document.fonts.ready);
