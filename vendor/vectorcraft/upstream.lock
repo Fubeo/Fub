@@ -51,6 +51,10 @@ sha256 = "sha256:970c21a734ba4138fa84a350d47b93180904b1bf03294200fbfb43ef0ceee85
 path = "patches/0011-fori-che-si-toccano.patch"
 sha256 = "sha256:c9d5713d74f0cc4717b8b9b4e402917087f2ba92ec6d2291f25c43a985f5bc26"
 
+[[patch]]
+path = "patches/0012-rientro-con-i-fori.patch"
+sha256 = "sha256:ba70e9f1c989242499b25b660bc320ea8dbeb90b429922d95fa60f53cd0c931f"
+
 [[file]]
 path = "ASSETS.md"
 upstream = "sha256:2417b03b20596fb6d2b266c5acb2d31c1dd33a4922f1db49b4979f6d23975eaa"
@@ -3416,6 +3420,7 @@ upstream = "sha256:9580e960c147391e29b75cfbf606bdd5d57f8dc743454c77a1358d2dbd0b2
 [[file]]
 path = "crates/pathops/src/offset.rs"
 upstream = "sha256:4224634ed04b2de1e583eac1c7c1b8b1ac76e3ca5c3fe8ce34a2afc30e9b55a1"
+result = "sha256:49ec98234b21bab64a2d606278c908709a9d415e43005dd02ffaa23ff4c127cd"
 
 [[file]]
 path = "crates/pathops/src/pathfinder.rs"

@@ -1,0 +1,288 @@
+Fub patch 0012-rientro-con-i-fori (UPSTREAM-BUGFIX, fixed upstream).
+
+Backport of three commits of storytold/craft-libs, where VectorCraft's path
+operations live since 2026-12-10, on crates/pathops/src/offset.rs, taken
+whole with their tests (storytold/vectorcraft#12686):
+  6caeba9ec23d90d8d35b65471fe74e8925c03a39 "an inset keeps an island whose test point fell in its own counter"
+  750d8ce5d8aa583beb27574c937b4ac55a25bad9 "an inset keeps a thin curved ring"
+  1923e079738e22188cb4eecdd60bdaaf7c4990e7 "test that an inset bar keeps its slit"
+Only the names differ: here offset_path isn't fallible (no try_offset_path)
+and the distance check is dist_to.
+
+Offset Path drops the islands an inset leaves where the stroker's inner
+offset inverted, testing one point in each. The point was chosen inside the
+outer boundary alone, so it could fall in a hole, next to the path, and the
+whole shape was dropped.
+
+Fub adds nesting() and the last test of offset.rs. Two holes that an inset
+brings to touch at a point are walked as one loop by linesweeper 0.5.0,
+which cuts the second off and flags it an outer contour (as in patch 0011),
+and the inset dropped it as a spurious island. Upstream corrected its own
+copy of linesweeper; Fub uses the published crate, so the nesting is read
+from the geometry when a flag and a winding disagree.
+
+It falls when Fub's copy moves to a revision that has those commits and a
+linesweeper that marks such holes as holes.
+
+diff --git a/crates/pathops/src/offset.rs b/crates/pathops/src/offset.rs
+--- a/crates/pathops/src/offset.rs
++++ b/crates/pathops/src/offset.rs
+@@ -120,13 +120,32 @@ pub fn offset_path(path: &PathData, delta: f64, join: Join, miter_limit: f64) ->
+     // true offset is bounded by arrangement edges, so a contour is spurious iff a point deep inside
+     // it lies closer than `d`: holes when growing, islands when insetting.
+     let src = path.to_bezpath();
++    // The point is taken inside the face the contour bounds, its children cut out: a point inside
++    // the outer boundary alone may fall in a counter, next to the path, and drop a true island
++    // (vectorcraft#12686).
+     let drop_outer = delta < 0.0;
+-    let spurious: Vec<bool> =
+-        c.contours().map(|k| k.outer == drop_outer && deep_point(&k.path).is_some_and(|p| dist_to(&src, p) < d * (1.0 - 1e-4) - 1e-6)).collect();
++    let contours: Vec<_> = c.contours().collect();
++    let tree = nesting(&c);
++    let mut children = vec![Vec::new(); contours.len()];
++    for (i, k) in tree.iter().enumerate() {
++        if let Some(p) = k.parent {
++            children[p].push(i);
++        }
++    }
++    let face = |i: usize| {
++        let mut f = contours[i].path.clone();
++        for &ch in &children[i] {
++            f.extend(contours[ch].path.iter());
++        }
++        f
++    };
++    let spurious: Vec<bool> = (0..contours.len())
++        .map(|i| tree[i].outer == drop_outer && deep_point(&face(i)).is_some_and(|p| dist_to(&src, p) < d * (1.0 - 1e-4) - 1e-6))
++        .collect();
+     if !spurious.contains(&true) {
+         return all_contours_to_path(&c, &Tidy::free(DEFAULT_PRECISION));
+     }
+-    let keep = (0..spurious.len()).filter(|&i| !has_marked_ancestor(&c, i, &spurious)).map(ContourIdx);
++    let keep = (0..spurious.len()).filter(|&i| !has_marked_ancestor(&tree, i, &spurious)).map(ContourIdx);
+     contours_to_path(&c, keep, &Tidy::free(DEFAULT_PRECISION))
+ }
+ 
+@@ -147,56 +166,80 @@ fn close_if_ends_meet(sp: &SubPath) -> SubPath {
+     sp
+ }
+ 
+-fn has_marked_ancestor(c: &Contours, mut i: usize, marked: &[bool]) -> bool {
++/// Where a contour lies in the output of a pass.
++struct Nested {
++    /// It bounds a face from outside; a hole otherwise.
++    outer: bool,
++    /// The smallest contour around it, of the other kind.
++    parent: Option<usize>,
++}
++
++/// The nesting of the contours of `c`. Patch di Fub (`0012-rientro-con-i-fori`): the sweep walks
++/// two holes that touch at a point as one loop and marks the second an outer contour inside the
++/// first, winding against its flag (see `pathfinder::face_groups`). An inset dropped such a hole
++/// as a spurious island. When a flag and a winding disagree the nesting is read from the geometry.
++fn nesting(c: &Contours) -> Vec<Nested> {
++    use kurbo::{ParamCurve, Shape};
++    let areas: Vec<f64> = c.contours().map(|k| k.path.area()).collect();
++    if c.contours().zip(&areas).all(|(k, &a)| k.outer == (a > 0.0)) {
++        return c.contours().map(|k| Nested { outer: k.outer, parent: k.parent.map(|ContourIdx(p)| p) }).collect();
++    }
++    let boxes: Vec<kurbo::Rect> = c.contours().map(|k| k.path.bounding_box()).collect();
++    c.contours()
++        .zip(&areas)
++        .map(|(k, &a)| {
++            let outer = a > 0.0;
++            // Contours share no edge, so the middle of a piece is strictly inside or outside the others.
++            let parent = k.path.segments().next().map(|s| s.eval(0.5)).and_then(|p| {
++                c.contours()
++                    .enumerate()
++                    .filter(|&(j, o)| (areas[j] > 0.0) != outer && boxes[j].contains(p) && o.path.winding(p) != 0)
++                    .min_by(|(j, _), (k, _)| areas[*j].abs().total_cmp(&areas[*k].abs()))
++                    .map(|(j, _)| j)
++            });
++            Nested { outer, parent }
++        })
++        .collect()
++}
++
++fn has_marked_ancestor(tree: &[Nested], mut i: usize, marked: &[bool]) -> bool {
+     loop {
+         if marked[i] {
+             return true;
+         }
+-        match c[ContourIdx(i)].parent {
+-            Some(ContourIdx(p)) => i = p,
++        match tree[i].parent {
++            Some(p) => i = p,
+             None => return false,
+         }
+     }
+ }
+ 
+-/// A point well inside a closed contour: the midpoint of the widest span on the horizontal line
+-/// through its vertical centre.
++/// A point well inside the face that the closed subpaths of `bp` bound under the even-odd rule: the
++/// midpoint of its widest span on three horizontal lines. The lines meet the curves themselves,
++/// because flattening moves a wall thinner than its tolerance off the face.
+ fn deep_point(bp: &BezPath) -> Option<kurbo::Point> {
+-    use kurbo::Shape;
++    use kurbo::{ParamCurve, ParamCurveExtrema, Shape};
+     let r = bp.bounding_box();
+     if !(r.width() > 0.0 && r.height() > 0.0) {
+         return None;
+     }
+-    let mut best: Option<(f64, kurbo::Point)> = None;
+-    for f in [0.5, 0.3, 0.7] {
+-        let y = r.y0 + r.height() * f;
+-        let mut xs = vec![];
+-        let mut prev: Option<kurbo::Point> = None;
+-        let mut start = kurbo::Point::ZERO;
+-        let edge = |a: kurbo::Point, b: kurbo::Point, xs: &mut Vec<f64>| {
+-            if (a.y <= y) != (b.y <= y) {
+-                xs.push(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x));
+-            }
+-        };
+-        kurbo::flatten(bp.iter(), 0.01 * r.width().min(r.height()).max(1e-6), |el| match el {
+-            PathEl::MoveTo(p) => {
+-                start = p;
+-                prev = Some(p);
+-            }
+-            PathEl::LineTo(p) => {
+-                if let Some(a) = prev {
+-                    edge(a, p, &mut xs);
++    let lines = [0.5, 0.3, 0.7].map(|f| r.y0 + r.height() * f);
++    let mut crossings = [const { Vec::new() }; 3];
++    for seg in bp.segments() {
++        // Between two extrema a segment only rises or only falls, so it meets each line at most once.
++        let (mut t0, mut y0) = (0.0, seg.start().y);
++        for t1 in seg.extrema().into_iter().chain([1.0]) {
++            let y1 = if t1 < 1.0 { seg.eval(t1).y } else { seg.end().y };
++            for (&y, xs) in lines.iter().zip(&mut crossings) {
++                if (y0 <= y) != (y1 <= y) {
++                    xs.push(x_at_height(&seg, t0, t1, y));
+                 }
+-                prev = Some(p);
+             }
+-            PathEl::ClosePath => {
+-                if let Some(a) = prev {
+-                    edge(a, start, &mut xs);
+-                }
+-                prev = Some(start);
+-            }
+-            _ => {}
+-        });
++            (t0, y0) = (t1, y1);
++        }
++    }
++    let mut best: Option<(f64, kurbo::Point)> = None;
++    for (y, mut xs) in lines.into_iter().zip(crossings) {
+         xs.sort_by(f64::total_cmp);
+         for w in xs.as_chunks::<2>().0 {
+             let span = w[1] - w[0];
+@@ -208,6 +251,22 @@ fn deep_point(bp: &BezPath) -> Option<kurbo::Point> {
+     best.map(|(_, p)| p)
+ }
+ 
++/// The x at which `seg` passes height `y` between `t0` and `t1`, two parameters on either side of it
++/// between which `seg` only rises or only falls.
++fn x_at_height(seg: &kurbo::PathSeg, mut t0: f64, mut t1: f64, y: f64) -> f64 {
++    use kurbo::ParamCurve;
++    if let kurbo::PathSeg::Line(l) = seg {
++        return l.p0.x + (y - l.p0.y) / (l.p1.y - l.p0.y) * (l.p1.x - l.p0.x);
++    }
++    let first = seg.eval(t0).y <= y;
++    // 52 halvings bring the two parameters as close together as an `f64` can tell apart near 1.
++    for _ in 0..52 {
++        let t = 0.5 * (t0 + t1);
++        if (seg.eval(t).y <= y) == first { t0 = t } else { t1 = t }
++    }
++    seg.eval(0.5 * (t0 + t1)).x
++}
++
+ fn dist_to(bp: &BezPath, p: kurbo::Point) -> f64 {
+     use kurbo::ParamCurveNearest;
+     bp.segments().map(|s| s.nearest(p, 1e-6).distance_sq).fold(f64::INFINITY, f64::min).sqrt()
+@@ -307,4 +366,84 @@ mod tests {
+         let arc_raw = stroke_bez_without_spine_compact(&arc_bez, width, cap, join, miter);
+         assert!(outline_max_deviation(&arc_compact, &arc_raw) <= 1e-3, "curved spine compaction must not refit the stroke outline");
+     }
++
++    /// A filled bar whose only counter is a thin slit across its middle: the widest span of the
++    /// outer boundary runs through the slit, within any small inset of the outline.
++    fn slit_bar() -> PathData {
++        let mut bp = BezPath::new();
++        bp.move_to((0.0, 0.0));
++        bp.line_to((100.0, 0.0));
++        bp.line_to((100.0, 40.0));
++        bp.line_to((0.0, 40.0));
++        bp.close_path();
++        bp.move_to((10.0, 19.5));
++        bp.line_to((10.0, 20.5));
++        bp.line_to((90.0, 20.5));
++        bp.line_to((90.0, 19.5));
++        bp.close_path();
++        PathData::from_bezpath(&bp)
++    }
++
++    /// An inset keeps a shape whose counter runs through its middle (vectorcraft#12686: glyphs such
++    /// as a "g" vanished under small negative offsets and came back under larger ones).
++    #[test]
++    fn inset_keeps_a_shape_with_a_counter_through_its_middle() {
++        let bar = slit_bar();
++        for d in [0.25, 0.5, 1.0, 2.0] {
++            let inset = offset_path(&bar, -d, Join::Round, 4.0).to_bezpath();
++            let width = inset.bounding_box().width();
++            assert!((width - (100.0 - 2.0 * d)).abs() < 0.01, "inset by {d} left a bar {width} wide");
++            assert_eq!(inset.winding(kurbo::Point::new(50.0, 20.0)), 0, "inset by {d} filled the slit");
++        }
++    }
++
++    /// Growing a frame keeps the gap around an island that runs through the middle of its hole: the
++    /// widest span of the hole's outline runs through the island.
++    #[test]
++    fn growing_keeps_the_gap_around_an_island_through_its_middle() {
++        let mut frame = kurbo::Rect::new(-20.0, -20.0, 120.0, 60.0).to_path(0.1);
++        frame.extend(slit_bar().to_bezpath().reverse_subpaths());
++        let frame = PathData::from_bezpath(&frame);
++        for d in [0.25, 1.0, 2.0] {
++            let grown = offset_path(&frame, d, Join::Miter, 4.0).to_bezpath();
++            assert_ne!(grown.winding(kurbo::Point::new(50.0, d / 2.0)), 0, "growing by {d} left the hole's edge in place");
++            assert_eq!(grown.winding(kurbo::Point::new(50.0, 10.0)), 0, "growing by {d} filled the gap");
++            assert_ne!(grown.winding(kurbo::Point::new(50.0, 20.0)), 0, "growing by {d} lost the island");
++        }
++    }
++
++    /// A curved ring whose wall is thin beside the size of the ring stays under an inset, and loses
++    /// `d` from each side of the wall.
++    #[test]
++    fn inset_keeps_a_thin_curved_ring() {
++        // The counter's anchors sit between those of the outline, so a coarse flattening bends the
++        // two curves differently.
++        let circle = |r: f64, turn: f64| kurbo::Affine::rotate(turn) * kurbo::Circle::new((0.0, 0.0), r).to_path(1.0);
++        for (size, wall) in [(10.0, 0.4), (100.0, 2.0), (1000.0, 8.0)] {
++            let mut ring = circle(size, 0.1);
++            ring.extend(circle(size - wall, 0.9).reverse_subpaths());
++            let ring = PathData::from_bezpath(&ring);
++            for part in [0.1, 0.25, 0.4] {
++                let d = wall * part;
++                let left = crate::area(&offset_path(&ring, -d, Join::Round, 4.0), FillRule::NonZero);
++                let want = crate::area(&ring, FillRule::NonZero) * (1.0 - 2.0 * part);
++                assert!((left - want).abs() < 0.1 * want, "ring of {size} with wall {wall} inset by {d}: {left}, not {want}");
++            }
++        }
++    }
++
++    /// Two holes that an inset brings to touch at a corner both stay, whichever side the second is
++    /// on, and so does what lies around them. Patch di Fub (`0012-rientro-con-i-fori`).
++    #[test]
++    fn inset_keeps_holes_that_come_to_touch_at_a_point() {
++        let square = |x: f64, y: f64, side: f64| kurbo::Rect::new(x, y, x + side, y + side).to_path(0.1);
++        for (dx, dy) in [(14.0, 14.0), (-14.0, 14.0), (14.0, -14.0), (-14.0, -14.0)] {
++            let mut bp = square(0.0, 0.0, 160.0);
++            bp.extend(square(50.0, 50.0, 4.0).reverse_subpaths());
++            bp.extend(square(50.0 + dx, 50.0 + dy, 4.0).reverse_subpaths());
++            let inset = offset_path(&PathData::from_bezpath(&bp), -5.0, Join::Miter, 4.0);
++            let left = crate::area(&inset, FillRule::NonZero);
++            assert!((left - (150.0 * 150.0 - 2.0 * 14.0 * 14.0)).abs() < 1e-3, "holes ({dx}, {dy}) apart: {left}");
++        }
++    }
+ }
