@@ -11,7 +11,8 @@ import { selectionRect } from "../selection-rect";
 import type { SurfacePanel } from "../../core/registry";
 import { enter } from "../../../moto";
 import { officePop, officePopNow, officePopOff } from "../../../kit/office-bar/popover";
-import { openLifetime } from "../../../ui/lifetime";
+import { openLifetime, type Lifetime } from "../../../ui/lifetime";
+import { declareUnsent } from "../../../state/open-fields";
 import { notify } from "../../../ui/notify";
 import type { Disposer, DxPartContext } from "../context";
 import { comparePos } from "../engine/pos";
@@ -332,6 +333,15 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     void signed("review.reply", { id: Number(id), text }, name).then(() => schedule(), failed);
   };
 
+  /**
+   * Il testo di un riquadro dei commenti, a chi chiude Fub: non si invia da sé. Il
+   * campo si cerca ogni volta, perché il filo si riscrive coi dati nuovi.
+   */
+  const declareComment = (root: HTMLElement, own: Lifetime, name: string): void => {
+    const field = (): HTMLTextAreaElement | null => root.querySelector("textarea");
+    own.add(declareUnsent({ name: () => name, field, holds: () => (field()?.value ?? "").trim() !== "", gesture: "send" }));
+  };
+
   // ── Il filo di un commento ─────────────────────────────────────────────
   const threadOptions = (comment: SideComment) => ({
     comment,
@@ -417,8 +427,12 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
       if (disposed || !card.isConnected) return;
       const current = thread(id);
       if (!current) return;
-      const el = officePop(card, (into) => fillCommentThread(into, threadOptions(current)), {
-        label: docSideText("commentOf", { name: current.author.trim() || docSideText("anonymous") }),
+      const label = docSideText("commentOf", { name: current.author.trim() || docSideText("anonymous") });
+      const el = officePop(card, (into, own) => {
+        fillCommentThread(into, threadOptions(current));
+        declareComment(into, own, label);
+      }, {
+        label,
         focus: readOnly() ? false : "textarea",
         done: () => {
           if (openThread?.el === el) openThread = null;
@@ -596,7 +610,10 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
       if (!writable() || held.cancelled()) return;
       empty = nothing();
       if (empty) return void notify(docSideText("selectFirst"));
-      form = officePop(ctx.pane.scroller, (into) => fillNewComment(into, { askName: asksDocName(lastDocSigner()), onSend: send }), {
+      form = officePop(ctx.pane.scroller, (into, own) => {
+        fillNewComment(into, { askName: asksDocName(lastDocSigner()), onSend: send });
+        declareComment(into, own, docSideText("newComment"));
+      }, {
         label: docSideText("newComment"),
         at: selectionRect(ctx),
         center: true,

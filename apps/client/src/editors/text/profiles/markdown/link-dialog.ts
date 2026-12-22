@@ -10,6 +10,7 @@ import { EditorView, keymap, ViewPlugin } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
 import { openDialog, textField } from "../../../../kit";
 import { openLifetime, type Lifetime } from "../../../../ui/lifetime";
+import { declareUnsent } from "../../../../state/open-fields";
 import { wikilink } from "../../../../rules/syntax";
 import type { CompletionSources } from "./completions";
 import { liveStrings } from "./strings";
@@ -184,8 +185,19 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
   body.append(textField_.element, targetField.element, preview);
   update();
 
+  // Un clic fuori annulla il collegamento: chi chiude Fub si ferma su ciò che è
+  // cambiato e non è applicato.
+  const title = found ? t("live.link.edit") : t("live.link.title");
+  const was = { text: textField_.value(), target: targetField.value() };
+  own.add(declareUnsent({
+    name: () => title,
+    field: () => (targetField.value() !== was.target ? targetField : textField_).input,
+    holds: () => targetField.value() !== was.target || textField_.value() !== was.text,
+    gesture: "confirm",
+  }));
+
   const dialog = openDialog<Answer>({
-    title: found ? t("live.link.edit") : t("live.link.title"),
+    title,
     body,
     actions: [
       { id: "cancel", label: t("live.link.cancel"), value: null },

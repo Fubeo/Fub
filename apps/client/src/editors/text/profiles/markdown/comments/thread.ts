@@ -6,6 +6,7 @@ import { resolvedLanguage } from "../../../../../i18n/strings";
 import { displayBinding } from "../../../../../ui/commands";
 import { icon, registerIcon } from "../../../../../ui/icons";
 import type { Lifetime } from "../../../../../ui/lifetime";
+import { declareUnsent } from "../../../../../state/open-fields";
 import { textField, type TextField } from "../../../../../kit";
 import { liveStrings } from "../strings";
 import { authorSlot, initials, shortName, type Discussion, type MessageHeader } from "./model";
@@ -96,7 +97,8 @@ interface Writer {
 }
 
 /// La riga in cui si scrive: il pallino di chi scrive, il campo che cresce
-/// con il testo, il pulsante che invia. Mod-Invio invia.
+/// con il testo, il pulsante che invia. Mod-Invio invia. Chiudere Fub non invia:
+/// si ferma sul testo scritto, finché `life` dura.
 function writer(me: string | null, placeholder: string, label: string, sendLabel: string, life: Lifetime, onSend: () => void): Writer {
   const row = document.createElement("div");
   row.className = "cm-fub-comment-write";
@@ -127,6 +129,12 @@ function writer(me: string | null, placeholder: string, label: string, sendLabel
   life.listen(send, "click", () => {
     if (input.value.trim() !== "") onSend();
   });
+  life.add(declareUnsent({
+    name: () => label,
+    field: () => input,
+    holds: () => input.value.trim() !== "",
+    gesture: "send",
+  }));
   row.append(avatar(me, "cm-fub-comment-avatar"), input, send);
   return { row, input, send };
 }

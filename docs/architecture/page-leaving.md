@@ -130,6 +130,25 @@ sposterebbe il file due volte). Lo svuotamento di chi cambia vault è uno solo
 (`leave` in `state/vault-session.ts`), e la demo passa da lì. Un campo nuovo che
 tiene testo e scrive chiudendosi va dichiarato qui.
 
+Decide che cosa farebbe un clic fuori dal campo. Se lo scrive, chi chiude lo fa
+scrivere, come sopra. Se non lo scrive, perché serve un gesto (inviare,
+confermare), il campo si dichiara con `declareUnsent`, nello stesso file: la
+chiusura non fa quel gesto al posto di chi scrive. Si ferma ogni volta che il
+testo è ancora lì, dice se manca l'invio o la conferma e che Esc lo lascia, e
+riporta il fuoco nel campo. Un campo vuoto, col testo di prima o non più nella
+pagina non ferma niente. Sono così la risposta e il primo messaggio di un
+commento, in una nota e in un documento Word; la nota di un disegno e la barra
+che descrive un'immagine; i riquadri di data, elenco, copertina, sottopagina,
+scadenza, promemoria e collegamento di una nota; il modulo del link di un
+documento Word. Per data ed elenco un valore cambiato sotto è la ragione del
+rifiuto.
+
+La finestra non ha la cornice del sistema: la X è nella pagina. Per i riquadri a
+comparsa i pulsanti della finestra (`.window-controls`) non sono «fuori»
+(`onWindowControls`, `kit/layers.ts`), o premere la X butterebbe il testo prima
+che la chiusura lo chieda. Un clic fuori altrove, anche sul menu che cambia
+vault, chiude il riquadro e lascia il testo.
+
 ## La ricarica chiede, non aspetta
 
 Una pagina che si ricarica non aspetta le promesse, quindi una bozza partita in
