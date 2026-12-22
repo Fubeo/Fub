@@ -3,6 +3,7 @@
 ## In coda
 
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
+- CI: il banco della WebView vera non resta più appeso per ore quando l'app non parte (main ferma 5 ore il 22 dicembre)
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
