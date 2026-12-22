@@ -1275,6 +1275,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.webview == 'true'))
     runs-on: ubuntu-24.04
+    # Dura fra 15 e 20 minuti: il resto è margine per una cache fredda.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: dtolnay/rust-toolchain@035fceb3c12fb0c6a9461b52775e16473133e591 # 1.95
@@ -1350,6 +1352,10 @@ jobs:
     # costruisce l'app (`webview` di `cosa cambia`). Su `main` gira sempre, e il cancello del
     # rilascio lo vuole verde.
     name: la WebView vera (WebKitGTK, ${{ matrix.gruppo }})
+    # Ogni gruppo dura circa 10 minuti. Il passo degli scenari ha il suo limite,
+    # più corto: scaduto il passo, il job è rosso (`failure`) e il referto si
+    # carica; scaduto il job, GitHub lo segna `cancelled`, che non è un rosso.
+    timeout-minutes: 40
     needs: [changes, webview-app]
     if: needs.changes.outputs.riuso != 'true' && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && needs.changes.outputs.webview == 'true'))
     runs-on: ubuntu-24.04
@@ -1390,6 +1396,7 @@ jobs:
       # il nucleo della lavagna (L1) e i chunk dei profili (C1); il gruppo R1
       # la memoria.
       - name: gli scenari ${{ matrix.scenari }} nella WebKitGTK
+        timeout-minutes: 30
         # `-noreset`: senza, Xvfb si rigenera quando l'app di uno scenario si
         # chiude, e l'app dopo a volte non apre il display (GTK non parte, #287).
         env:

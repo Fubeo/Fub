@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { GTK_FAILED, GtkFailed, gtkWatcher, openWithGtkRetry, waylandProblem, xvfbResetProblem } from "./display.mjs";
+import { GTK_FAILED, GtkFailed, StartTimedOut, gtkWatcher, openWithRetry, waylandProblem, xvfbResetProblem } from "./display.mjs";
 
 const run = fileURLToPath(new URL("./run.mjs", import.meta.url));
 
@@ -73,7 +73,7 @@ describe("GTK che non parte", () => {
   });
 
   /// Un driver finto: `outcomes` dice, tentativo per tentativo, se l'app
-  /// muore con GTK (`"gtk"`), se la sessione si apre (`"ok"`) o se la
+  /// muore con GTK (`"gtk"`), se non risponde (`"appesa"`), se la sessione si apre (`"ok"`) o se la
   /// richiesta fallisce in altro modo (`"errore"`).
   function fake(outcomes) {
     const listeners = new Set();
@@ -83,6 +83,7 @@ describe("GTK che non parte", () => {
         const outcome = outcomes[calls.open++];
         if (outcome === "ok") return Promise.resolve({ id: calls.open });
         if (outcome === "errore") return Promise.reject(new Error("fetch failed"));
+        if (outcome === "appesa") return new Promise(() => {});
         // L'app muore e la richiesta resta appesa (WebKitWebDriver aspetterebbe
         // cinque minuti): soltanto `signal` la chiude.
         queueMicrotask(() => {
@@ -101,13 +102,14 @@ describe("GTK che non parte", () => {
         calls.restart++;
       },
       log: (text) => calls.log.push(text),
+      timeoutMs: 50,
     };
     return { options, calls, listeners };
   }
 
   it("una volta: interrompe la richiesta, riavvia il driver, riprova e lo dice", async () => {
     const { options, calls, listeners } = fake(["gtk", "ok"]);
-    await expect(openWithGtkRetry("C1", options)).resolves.toEqual({ id: 2 });
+    await expect(openWithRetry("C1", options)).resolves.toEqual({ id: 2 });
     expect(calls).toMatchObject({ open: 2, restart: 1, aborted: 1 });
     expect(calls.log).toHaveLength(1);
     expect(calls.log[0]).toContain("C1");
@@ -117,22 +119,34 @@ describe("GTK che non parte", () => {
 
   it("due volte: un solo nuovo tentativo, poi GtkFailed col driver di nuovo in piedi", async () => {
     const { options, calls, listeners } = fake(["gtk", "gtk", "ok"]);
-    await expect(openWithGtkRetry("S1", options)).rejects.toBeInstanceOf(GtkFailed);
+    await expect(openWithRetry("S1", options)).rejects.toBeInstanceOf(GtkFailed);
     expect(calls).toMatchObject({ open: 2, restart: 2, aborted: 2 });
     expect(calls.log).toHaveLength(1);
     expect(listeners.size).toBe(0);
   });
 
+  it("un'app che non risponde: un solo nuovo tentativo, poi StartTimedOut", async () => {
+    const once = fake(["appesa", "ok"]);
+    await expect(openWithRetry("R1", once.options)).resolves.toEqual({ id: 2 });
+    expect(once.calls).toMatchObject({ open: 2, restart: 1 });
+    expect(once.calls.log[0]).toContain("R1");
+    const twice = fake(["appesa", "appesa", "ok"]);
+    await expect(openWithRetry("R1", twice.options)).rejects.toBeInstanceOf(StartTimedOut);
+    expect(twice.calls).toMatchObject({ open: 2, restart: 2 });
+    expect(twice.calls.log).toHaveLength(1);
+    expect(twice.listeners.size).toBe(0);
+  });
+
   it("un altro errore passa com'è, senza nuovi tentativi né riavvii", async () => {
     const { options, calls } = fake(["errore", "ok"]);
-    await expect(openWithGtkRetry("S2", options)).rejects.toThrow("fetch failed");
+    await expect(openWithRetry("S2", options)).rejects.toThrow("fetch failed");
     expect(calls).toMatchObject({ open: 1, restart: 0, aborted: 0 });
     expect(calls.log).toHaveLength(0);
   });
 
   it("una sessione che si apre non riavvia niente e non scrive niente", async () => {
     const { options, calls } = fake(["ok"]);
-    await expect(openWithGtkRetry("S3", options)).resolves.toEqual({ id: 1 });
+    await expect(openWithRetry("S3", options)).resolves.toEqual({ id: 1 });
     expect(calls).toMatchObject({ open: 1, restart: 0, aborted: 0 });
     expect(calls.log).toHaveLength(0);
   });
