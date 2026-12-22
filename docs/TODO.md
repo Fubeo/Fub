@@ -3,6 +3,8 @@
 ## In coda
 
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
+- CI: il banco della WebView vera non resta più appeso per ore quando l'app non parte (main ferma 5 ore il 22 dicembre)
+- Telemetria: ogni numero dice da dove viene e con quale assetto di lavoro è nato, i cambi del modo di lavorare si confrontano prima e dopo, e una o due volte al giorno chi lavora rilegge il proprio metodo
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
