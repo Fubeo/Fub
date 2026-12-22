@@ -40,11 +40,11 @@ import {
 /// dei gesti (la cartella grande che accetta i riempimenti, griglia T6).
 const scenes = [...SCENE, ...GESTURE_SCENE];
 
-/// I sorgenti della shell, dei pannelli, del kit, degli editor dei documenti (rich e il nuovo `documenti`), dei Blocchi e del menu, e della griglia, come Vite li vede: il percorso dalla
+/// I sorgenti della shell, dei pannelli, del kit, degli editor dei documenti, dei Blocchi e del menu, e della griglia, come Vite li vede: il percorso dalla
 /// radice del client e il testo.
 const sources = new Map(
   Object.entries(
-    import.meta.glob(["../src/shells/scrittoio/**/*.ts", "../src/panels/**/*.ts", "../src/kit/**/*.ts", "../src/editors/rich/**/*.ts", "../src/editors/documenti/**/*.ts", "../src/editors/text/profiles/markdown/blocks/**/*.ts", "../src/editors/grid/**/*.ts", "../src/ui/motion.ts", "../src/ui/menu.ts", "../src/ui/menu-enter.ts"], {
+    import.meta.glob(["../src/shells/scrittoio/**/*.ts", "../src/panels/**/*.ts", "../src/kit/**/*.ts", "../src/editors/documenti/**/*.ts", "../src/editors/text/profiles/markdown/blocks/**/*.ts", "../src/editors/grid/**/*.ts", "../src/ui/motion.ts", "../src/ui/menu.ts", "../src/ui/menu-enter.ts"], {
       eager: true,
       query: "?raw",
       import: "default",

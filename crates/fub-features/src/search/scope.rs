@@ -11,12 +11,13 @@
 //! si tolgono prima.
 //!
 //! Il confronto è quello di chi cerca, non quello di tantivy: parole intere
-//! (l'ultima anche incompleta se si sta scrivendo), senza maiuscole se non
-//! chieste. La tolleranza ai refusi non si onora e restringe, come promette il
+//! (l'ultima anche incompleta se si sta scrivendo), senza maiuscole né accenti
+//! se non chiesti. La tolleranza ai refusi non si onora e restringe, come promette il
 //! contratto: i candidati li trova l'indice, qui si sceglie fra loro.
 
 use fub_abi::model::{Block, DocumentModel, Inline, LinkTarget};
 use fub_abi::query::{TextMode, TextQuery, TextScope};
+use fub_abi::rules::composition::unaccented;
 
 const SECTION: char = '\u{1d}';
 const BLOCK: char = '\u{1e}';
@@ -141,6 +142,8 @@ fn units(layout: &str, scope: TextScope) -> Vec<&str> {
 /// Le parole cercate, pronte da confrontare con un'unità.
 pub(super) struct Matcher {
     words: Vec<regex::Regex>,
+    /// Le maiuscole esatte vogliono anche gli accenti come sono scritti.
+    as_written: bool,
 }
 
 impl Matcher {
@@ -149,7 +152,13 @@ impl Matcher {
     pub(super) fn new(text: &TextQuery) -> Option<Matcher> {
         // Le parole e i confini sono quelli di `words`: un accento
         // combinante resta nella sua lettera, e `\b` non serve più.
-        let words = super::words::words(&text.text);
+        let as_written = text.case_sensitive;
+        let typed = if as_written {
+            text.text.clone()
+        } else {
+            unaccented(&text.text)
+        };
+        let words = super::words::words(&typed);
         if words.is_empty() {
             return None;
         }
@@ -185,11 +194,18 @@ impl Matcher {
             .iter()
             .map(|p| regex::Regex::new(p).expect("parole con escape: un'espressione valida"))
             .collect();
-        Some(Matcher { words })
+        Some(Matcher { words, as_written })
     }
 
     /// Una unità di `layout` le contiene tutte?
     pub(super) fn within(&self, layout: &str, scope: TextScope) -> bool {
+        let plain;
+        let layout = if self.as_written {
+            layout
+        } else {
+            plain = unaccented(layout);
+            &plain
+        };
         units(layout, scope)
             .into_iter()
             .any(|unit| self.words.iter().all(|w| w.is_match(unit)))
@@ -296,10 +312,14 @@ mod tests {
         let found = |q: TextQuery| Matcher::new(&q).unwrap().within(&layout, TextScope::Line);
         assert!(found(TextQuery::terms("caffe\u{301}")));
         assert!(found(TextQuery::terms("caffe\u{301} 🗺 bar")));
-        assert!(
-            !found(TextQuery::terms("caffe")),
-            "la parola intera ha l'accento"
-        );
+        // Gli accenti non contano, come nell'indice; contano con le maiuscole
+        // esatte.
+        assert!(found(TextQuery::terms("caffe")));
+        assert!(found(TextQuery::terms("Caffé")));
+        assert!(!found(TextQuery {
+            case_sensitive: true,
+            ..TextQuery::terms("caffe")
+        }));
         assert!(found(TextQuery::terms("caffe").while_typing()));
         assert!(found(TextQuery {
             mode: TextMode::Phrase,

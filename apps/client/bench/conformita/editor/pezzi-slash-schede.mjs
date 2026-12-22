@@ -456,26 +456,5 @@ export const PEZZI_SLASH_SCHEDE = [
     app: ".cm-content .cm-fub-reminder:not(.cm-fub-reminder-done) svg",
     proprieta: ["color"],
   },
-  // ── la scheda di documento (T44) ──────────────────────────────────────────
-  // Il margine del testo (`.docw`) e l'inchiostro e lo spazio dei paragrafi
-  // (`.docp`). Il carattere no: il prototipo lo scrive con `var(--f-text)`,
-  // un token che non dichiara, e la regola `font` intera cade (il testo
-  // eredita quello della nota); l'app tiene la misura scritta, 14/1,6.
-  {
-    id: "scheda-documento.testo",
-    vista: "scheda-documento",
-    contesto: "documento",
-    prototipo: '.scard[data-kind="doc"] .docw',
-    app: '.live-card[data-card-kind="document"] .canvas-card-document-content',
-    proprieta: ["padding"],
-  },
-  {
-    id: "scheda-documento.paragrafo",
-    vista: "scheda-documento",
-    contesto: "documento",
-    prototipo: '.scard[data-kind="doc"] .docp p:not(.r)',
-    app: '.live-card[data-card-kind="document"] .canvas-card-document-content > p',
-    proprieta: ["margin", "color"],
-  },
 
 ];

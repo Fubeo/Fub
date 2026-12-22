@@ -306,7 +306,7 @@ export const S_CORNICE = [
   {
     id: "docx-due-righe",
     title: "Un Word prestato a WordCraft: la riga del prestito e la domanda, ognuna con le sue azioni",
-    query: "pdf-scena=due-righe",
+    query: "pdf-scena=due-righe&documento=lettera",
     prepare: openLentDocx,
   },
   // **L'albero con le miniature** (`?albero=<caso>`, vedi `craft-fixture.ts`),

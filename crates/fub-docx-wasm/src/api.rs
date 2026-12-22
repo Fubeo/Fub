@@ -145,6 +145,13 @@ struct StateRequest {
     ids: Vec<String>,
 }
 
+/// La richiesta di [`Docs::selected_text`].
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SelectedTextRequest {
+    sel: Selection,
+}
+
 /// La domanda del cursore: la selezione del riquadro che la fa, se c'è.
 #[derive(Deserialize, Default)]
 struct CaretRequest {
@@ -545,6 +552,26 @@ impl Docs {
         state["ink"] = json!({"any": any, "hidden": view.hide_ink, "auto": view.draw.ink_to_shape});
         state["revision"] = json!(doc.revision.to_string());
         Ok(state.to_string())
+    }
+
+    /// Il testo della selezione del riquadro (`{"sel"}`, come in
+    /// [`Docs::state`]), per intero (vedi [`crate::state::selection_text`]):
+    /// `{"text", "revision"}`, `text` nullo senza una scelta o oltre
+    /// [`crate::state::MAX_SELECTION_BYTES`]. Non cambia il documento.
+    pub fn selected_text(
+        &mut self,
+        handle: Handle,
+        request_bytes: &[u8],
+    ) -> Result<String, Failure> {
+        let req: SelectedTextRequest = request(request_bytes)?;
+        let doc = self.doc(handle)?;
+        let d = &doc.session.doc;
+        doc.session.sel = Selection {
+            anchor: d.clamp(&req.sel.anchor),
+            focus: d.clamp(&req.sel.focus),
+        };
+        let text = crate::state::selection_text(&doc.session);
+        Ok(json!({ "text": text, "revision": doc.revision.to_string() }).to_string())
     }
 
     /// I paragrafi del corpo sulla pagina `page`, per il correttore (vedi

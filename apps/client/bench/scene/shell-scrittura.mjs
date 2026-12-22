@@ -10,7 +10,6 @@ import {
   expectWordPainted,
   openLive,
   openNote,
-  openRichDocument,
   placeCursorOn,
   runScrittoioCommand,
   scrollLiveToEnd,
@@ -22,26 +21,18 @@ import {
   waitForCardPart,
   writingAtRest,
 } from "./gesti-scrittura.mjs";
-import { DOCUMENT_WINDOW, NOTE_NARROW, SYNCED_BLOCK, TRANSCLUSION_HEAD } from "./misure.mjs";
+import { openWordDocument } from "./gesti-documenti.mjs";
+import { NOTE_NARROW, SYNCED_BLOCK, TRANSCLUSION_HEAD } from "./misure.mjs";
 
 export const S_SCRITTURA = [
-  // **I documenti di videoscrittura**: un `.docx` e un `.odt` aperti dalla
-  // proiezione vera del codec (`?rich=…`, vedi `fake-ipc.ts`), largo e nella
-  // finestra di un documento appena aperto.
-  ...[
-    ["document-docx", "docx", "Prova.docx", "Un .docx con un po' di tutto: titoli, elenco, tabella, revisioni, un commento"],
-    ["document-docx-narrow", "docx", "Prova.docx", "Lo stesso .docx in una finestra di 900 px"],
-    ["document-odt", "odt", "Verbale.odt", "Un .odt: il verbale di una riunione"],
-    ["document-objects", "objects", "Oggetti.docx", "Gli oggetti che la superficie tiene com'erano: immagine, forma, casella, formula, note, salti"],
-    ["document-readonly", "readonly", "Riservato.docx", "Un .docx protetto, aperto in sola lettura"],
-    ["document-closed", "closed", "Chiuso.docx", "Un .docx con un paragrafo e una tabella chiusi, che restano come sono nel file"],
-  ].map(([id, rich, name, title]) => ({
-    id,
-    title,
-    query: `rich=${rich}`,
-    ...(id.endsWith("-narrow") ? { viewport: DOCUMENT_WINDOW } : {}),
-    prepare: (page) => openRichDocument(page, `Documenti/${name}`),
-  })),
+  // Un `.odt` nell'editor dei documenti: il pacchetto è la conversione
+  // dell'importatore. Le altre scene dell'editor stanno in `scene/documenti/`.
+  {
+    id: "document-odt",
+    title: "Un .odt: il verbale di una consegna",
+    query: "documento=verbale",
+    prepare: (page) => openWordDocument(page, "Documenti/Verbale di consegna.odt"),
+  },
   {
     id: "nota-tre-modi",
     title: "La stessa nota in Sorgente, Live e Lettura: tre fogli affiancati",
@@ -715,20 +706,19 @@ export const S_SCRITTURA = [
       }
     },
   })),
-  // La scheda di documento (T44, il prototipo `.docw`, passo 17): il verbale
-  // in ODT a riposo, in continuo e senza pagine; scelto coi Blocchi (attivo,
-  // poi Esc); attivo, con l'editor dei documenti in Scrittura e la sua barra.
-  // In fondo la relazione di cento pagine, tronca con «Apri».
+  // La scheda di documento (T44, il prototipo `.docw`, passo 17): la lettera
+  // a riposo, con la miniatura della prima pagina; scelta coi Blocchi
+  // (attiva, poi Esc); attiva, con l'editor dei documenti in Scrittura. In
+  // fondo alla nota un documento lungo.
   ...[
-    ["scheda-documento-01-riposo", "Il verbale in ODT a riposo: il testo reso in continuo, senza pagine", "top", "rest"],
-    ["scheda-documento-02-scelta", "Il verbale scelto coi Blocchi, dopo Esc", "top", "chosen"],
-    ["scheda-documento-03-attiva", "Il verbale attivo: si scrive nel documento, con la barra dei documenti", "top", "active"],
-    ["scheda-documento-04-lunga", "Un documento di cento pagine: la scheda si ferma e offre «Apri»", "bottom", "rest"],
-    ["scheda-documento-05-stretta", "Il verbale a riposo nella finestra minima, 800 px (T56)", "top", "rest", NOTE_NARROW],
-  ].map(([id, title, scroll, state, viewport]) => ({
+    ["scheda-documento-01-riposo", "La lettera a riposo: la miniatura della prima pagina", "rest"],
+    ["scheda-documento-02-scelta", "La lettera scelta coi Blocchi, dopo Esc", "chosen"],
+    ["scheda-documento-03-attiva", "La lettera attiva: si scrive nel documento, in Scrittura", "active"],
+    ["scheda-documento-05-stretta", "La lettera a riposo nella finestra minima, 800 px (T56)", "rest", NOTE_NARROW],
+  ].map(([id, title, state, viewport]) => ({
     id,
     title,
-    query: "live=scheda-documento",
+    query: "live=scheda-documento&documento=lettera",
     ...(viewport ? { viewport } : {}),
     prepare: async (page) => {
       await openLive(page, [], "top");
@@ -736,16 +726,14 @@ export const S_SCRITTURA = [
       const cards = '.pane.focus .pane-editor .live-card[data-card-kind="document"]';
       await page.waitForFunction((selector) => {
         const all = [...document.querySelectorAll(selector)];
-        return all.length === 2 && all.every((card) => card.dataset.cardState === "view");
-      }, cards);
-      if (scroll === "bottom") {
-        await page.waitForSelector(`${cards} .canvas-card-document-more`);
-        await page.evaluate((selector) => document.querySelectorAll(selector)[1]?.scrollIntoView({ block: "end" }), cards);
-      }
+        // La miniatura si dipinge quando la scheda è (quasi) nella vista.
+        const img = all[0]?.querySelector(".dx-th img");
+        return all.length === 2 && img && img.complete && img.naturalWidth > 0;
+      }, cards, { timeout: 30_000 });
       if (state === "rest") return;
       await page.click(`.pane.focus .pane-editor .live-card[data-card-kind="document"] .live-card-body`);
       // Il fuoco nel testo del documento: si scrive lì.
-      await page.waitForSelector(`.pane.focus .pane-editor .live-card[data-card-kind="document"][data-card-active="true"] .rich-content.ProseMirror-focused`);
+      await page.waitForSelector(`.pane.focus .pane-editor .live-card[data-card-kind="document"][data-card-active="true"] .dx:not([data-loading]) textarea.dx-ime:focus`, { timeout: 120_000 });
       if (state === "active") return;
       await page.keyboard.press("Escape");
       await page.waitForSelector(`.pane.focus .pane-editor .live-card[data-card-kind="document"][data-card-chosen="true"]`);

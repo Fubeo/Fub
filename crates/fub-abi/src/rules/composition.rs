@@ -35,6 +35,31 @@ pub fn composed(s: &str) -> String {
     s.nfc().collect()
 }
 
+/// `true` per un segno che si aggiunge a una lettera (U+0300-U+036F): accento,
+/// dieresi, cediglia, tilde.
+///
+/// Solo questo blocco e non ogni combinante di Unicode: in hindi o in
+/// giapponese un segno combinante fa un'altra lettera (`か` e `が`), e toglierlo
+/// fonderebbe parole diverse.
+pub fn is_accent(c: char) -> bool {
+    ('\u{300}'..='\u{36f}').contains(&c)
+}
+
+/// `s` **senza accenti**, nella forma composta: come la confronta chi cerca,
+/// perché chi digita `perche` vuole anche «perché».
+///
+/// Non è una regola di identità: due note che differiscono per un accento
+/// restano due note. La usano l'indice della ricerca (`fub-features`) e chi
+/// localizza le occorrenze (`fub-kernel`), che devono essere d'accordo: una
+/// nota trovata senza il punto in cui sta la parola sarebbe una riga che non
+/// porta da nessuna parte.
+pub fn unaccented(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_string();
+    }
+    s.nfd().filter(|c| !is_accent(*c)).nfc().collect()
+}
+
 /// Dove finisce, in byte, il **grappolo canonico** che comincia a `at`: un
 /// carattere e le combinanti che lo seguono.
 ///
@@ -73,6 +98,17 @@ mod tests {
         );
         assert_eq!(composed(nfc), composed(nfd));
         assert_eq!(composed(nfd), nfc);
+    }
+
+    #[test]
+    fn an_accent_goes_and_the_letter_stays() {
+        assert_eq!(unaccented("Perché"), "Perche");
+        assert_eq!(unaccented("Perche\u{301}"), "Perche");
+        assert_eq!(unaccented("İstanbul, Ἰστορία"), "Istanbul, Ιστορια");
+        // Una lettera diversa non è un accento, e un segno di un'altra
+        // scrittura non si tocca: `か` e `が` sono due lettere, l'hangul torna
+        // composto com'era.
+        assert_eq!(unaccented("straße が 한국"), "straße が 한국");
     }
 
     #[test]

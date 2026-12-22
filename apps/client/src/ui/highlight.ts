@@ -16,6 +16,7 @@
 //   decodifica, invece di fingere che gli indici coincidano — con l'italiano
 //   accentato non coinciderebbero quasi mai.
 import type { Span } from "../host/contract";
+import { searchKey } from "../rules/mirrored";
 
 export function highlighted(snippet: string, highlights: Span[]): DocumentFragment {
   const frag = document.createDocumentFragment();
@@ -40,37 +41,45 @@ export function highlighted(snippet: string, highlights: Span[]): DocumentFragme
 /// **Le parole cercate dentro un nome**, per le liste che propongono note
 /// (il quick switcher). Qui non c'è un provider che manda offset: il nome è
 /// della shell e la domanda è dell'utente, quindi le porzioni si trovano qui —
-/// ogni parola della domanda, senza badare a maiuscole, la prima volta che
-/// compare e senza sovrapporsi. Il testo entra comunque solo come nodi di
+/// ogni parola della domanda, senza badare a maiuscole né ad accenti (la regola
+/// dell'indice, `searchKey`), la prima volta che compare e senza sovrapporsi. Il testo entra comunque solo come nodi di
 /// testo.
 export function markedTerms(text: string, query: string): DocumentFragment {
   const frag = document.createDocumentFragment();
-  const lower = text.toLocaleLowerCase();
-  // Un minuscolo che cambia lunghezza (qualche legatura, qualche alfabeto)
-  // sposterebbe gli indici: in quel caso il nome resta com'è.
-  if (lower.length !== text.length) {
-    frag.append(text);
-    return frag;
+  // Togliere un accento può accorciare il testo (`e` + accento combinante): si
+  // piega una lettera per volta, coi suoi accenti, e si ricorda da dove viene.
+  let lower = "";
+  const from: number[] = [];
+  const to: number[] = [];
+  for (const letter of text.matchAll(/[^][\u0300-\u036f]*/gu)) {
+    const key = /\s/u.test(letter[0]) ? letter[0] : searchKey(letter[0]);
+    for (let unit = 0; unit < key.length; unit++) {
+      from.push(letter.index);
+      to.push(letter.index + letter[0].length);
+    }
+    lower += key;
   }
-  const terms = [...new Set(query.toLocaleLowerCase().split(/\s+/).filter(Boolean))]
+  const terms = [...new Set(searchKey(query).split(/\s+/).filter(Boolean))]
     .sort((a, b) => b.length - a.length);
   const ranges: [number, number][] = [];
   for (const term of terms) {
-    let from = 0;
-    while (from <= lower.length - term.length) {
-      const at = lower.indexOf(term, from);
+    let next = 0;
+    while (next <= lower.length - term.length) {
+      const at = lower.indexOf(term, next);
       if (at < 0) break;
       const end = at + term.length;
       if (!ranges.some(([s, e]) => at < e && end > s)) {
         ranges.push([at, end]);
         break;
       }
-      from = at + 1;
+      next = at + 1;
     }
   }
   ranges.sort((a, b) => a[0] - b[0]);
   let pos = 0;
-  for (const [start, end] of ranges) {
+  for (const [first, after] of ranges) {
+    const start = from[first]!;
+    const end = to[after - 1]!;
     frag.append(text.slice(pos, start));
     const mark = document.createElement("mark");
     mark.textContent = text.slice(start, end);

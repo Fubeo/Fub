@@ -12,8 +12,9 @@ it, open its PR and get it merged once the full CI is green.
 
 The work is `$ARGUMENTS`: lines of [`docs/TODO.md`](../../../docs/TODO.md)
 (its «In coda» section by default), an issue, or a `PLAN.md` on a `piano/*`
-branch. `AGENTS.md` (through `CLAUDE.md`) and `CLAUDE_DEVICE.md` apply in full; subagents and other
-models only as [`decisioni.md`](../../../docs/project/decisioni.md) and the temporary choices allow.
+branch. `AGENTS.md` (through `CLAUDE.md`) and `CLAUDE_DEVICE.md` apply in full. **No
+subagents, workflows or other models here, whatever the task**: they belong to
+[`fub-orchestrator`](../fub-orchestrator/SKILL.md), when the maintainer starts it.
 
 Every procedural step below is a `fub <azione>` (the scripts of
 [`.claude/strumenti/`](../../strumenti/README.md)); `fub` alone lists them.

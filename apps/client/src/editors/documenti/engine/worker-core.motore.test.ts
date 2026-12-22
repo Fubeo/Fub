@@ -139,6 +139,11 @@ describe("il cuore del worker col modulo vero", () => {
     expect(marks.rects[0]).toHaveLength(1);
     expect(marks.rects[0]?.[0]?.w).toBeGreaterThan(5);
 
+    // Il testo scelto, intero e senza muovere la selezione di chi non chiede.
+    const chosen = await ok({ type: "selectedText", docId: opened.docId, selection: { anchor: start, focus: { ...start, off: 8 } } });
+    expect(chosen).toMatchObject({ text: "Ciao Fub", revision: 1 });
+    await ok({ type: "caret", docId: opened.docId, selection: { anchor: start, focus: start } });
+
     // La ricerca: le maiuscole non contano, e la selezione non si muove.
     const found = await ok({ type: "find", docId: opened.docId, text: "FUB", from: null });
     expect(found.hits[0]).toMatchObject({ start: { story: "body", off: 5 }, end: { off: 8 } });

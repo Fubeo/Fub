@@ -14,10 +14,10 @@ import type { CardContext, CardEditor, CardEditorOptions, CardEditorPort, CardMo
 import type { CanvasNode } from "../../../canvas/model";
 import { createCardRegistry } from "../contract";
 import { DocumentSurfaceRegistry, type EditorSurface, type SurfaceMountContext } from "../../registry";
-import { operationFromText, type EditorChange } from "../../text-operation";
 import { createFakeHost, type FakeHost } from "../../../../host/fake";
 import { createCardEditorPort, type CardEditorHub } from "../editor-port";
-import { DocumentSessionCollection, type DocumentSurfaceUpdate } from "../../../../state/document-session";
+import { DocumentSessionCollection } from "../../../../state/document-session";
+import { PackageSessions, type PackageEngine, type PackageLease } from "../../../../state/document-session-package";
 import { noteCardRenderer } from "./note";
 import { DOCUMENT_CARD_MAX_BLOCKS, documentCardRenderer, type DocumentCardPort } from "./document";
 import type { DocThumbs } from "../../../documenti/thumb";
@@ -210,19 +210,28 @@ describe("documentCardRenderer", () => {
   });
 });
 
-/// Una superficie dei documenti finta: tiene il testo (la proiezione) e il suo
-/// annulla, come `editor-port.test.ts`; le battute vanno alla porta.
-class FakeRich {
+/// Il motore finto di un documento: il documento è un testo.
+class TextEngine implements PackageEngine {
   text = "";
-  readonly syncs: string[] = [];
+  async open(bytes: Uint8Array): Promise<void> {
+    this.text = new TextDecoder().decode(bytes);
+  }
+  async serialize(): Promise<{ bytes: Uint8Array; elapsedMs: number }> {
+    return { bytes: new TextEncoder().encode(this.text), elapsedMs: 0 };
+  }
+  dispose(): void {}
+}
+
+/// Una superficie dei documenti finta: il documento lo tiene lei, in prestito
+/// dalla sessione del pacchetto, come quella vera.
+class FakeDocument {
   constructor(
     readonly context: SurfaceMountContext,
-    readonly onChange: (paneId: string, change: EditorChange) => void,
+    readonly lease: PackageLease<TextEngine>,
   ) {}
   type(next: string): void {
-    const before = this.text;
-    this.text = next;
-    this.onChange(this.context.paneId, { text: next, operation: operationFromText(before, next), origin: "input" });
+    this.lease.engine.text = next;
+    this.lease.edited(this.context.paneId);
   }
   surface(): EditorSurface {
     return {
@@ -232,30 +241,27 @@ class FakeRich {
       modes: [{ id: "writing", label: () => "Scrittura", presentation: "surface", contextMode: "live_preview", looks: ["tema"] }],
       defaultMode: "writing",
       setMode: () => {},
-      buffer: {
-        setDoc: (text) => {
-          this.text = text;
-        },
-        syncDoc: (update) => {
-          this.text = typeof update === "string" ? update : update.text;
-          this.syncs.push(this.text);
-        },
-        getDoc: () => this.text,
+      holding: {
+        id: () => this.lease.id(),
+        closed: () => this.lease.gone(),
+        readOnlyWhy: () => null,
+        subscribe: (listener) => this.lease.subscribe(() => listener()),
       },
       focus: () => {},
       setReadOnly: () => {},
-      destroy: () => {},
+      destroy: () => this.lease.release(),
     };
   }
 }
 
 describe("la scheda di documento sulla sessione del file", () => {
   const NOTE = "# Prestito\n\n![[Lettera.docx]]\n";
-  const DOC = "{\"format\":\"fub-rich\",\"blocks\":[]}";
+  const DOC = "Gentile dottoressa";
   let host: FakeHost;
   let sessions: DocumentSessionCollection;
   let hub: CardEditorHub;
-  let surfaces: FakeRich[];
+  let packages: PackageSessions<TextEngine>;
+  let surfaces: FakeDocument[];
   /// I documenti che un riquadro mostra: la loro sessione resta.
   let panes: Set<string>;
 
@@ -264,6 +270,20 @@ describe("la scheda di documento sulla sessione del file", () => {
     host = createFakeHost({ root: "/vault", file: { "Nota.md": NOTE, "Lettera.docx": DOC } });
     sessions = new DocumentSessionCollection({ ...host.module.api }, () => "/vault");
     live.sessions = sessions;
+    const { api } = host.module;
+    packages = new PackageSessions<TextEngine>({
+      port: {
+        readPackage: api.readPackage,
+        writePackage: api.writePackage,
+        saveDraft: api.saveDocumentDraft,
+        readDraftPackage: api.readDraftPackage,
+        discardDraft: api.discardDraft,
+        documentClosed: api.documentClosed,
+      },
+      vault: () => "/vault",
+      engine: () => new TextEngine(),
+    });
+    sessions.attachPackages(packages);
     surfaces = [];
     const registry = new DocumentSurfaceRegistry();
     registry.register({
@@ -273,11 +293,9 @@ describe("la scheda di documento sulla sessione del file", () => {
       formats: { docx: "rich" },
       factory: {
         mount: (_profile, context) => {
-          const rich = new FakeRich(context, (paneId, change) => {
-            if (!hub.written(paneId, change)) throw new Error(`modifica di un riquadro: ${paneId}`);
-          });
-          surfaces.push(rich);
-          return rich.surface();
+          const document = new FakeDocument(context, packages.acquire(context.documentId));
+          surfaces.push(document);
+          return document.surface();
         },
       },
     });
@@ -289,15 +307,18 @@ describe("la scheda di documento sulla sessione del file", () => {
     });
   });
 
-  async function writing(): Promise<{ view: CardView; rich: FakeRich }> {
+  const written = (): string => new TextDecoder().decode(host.packages.files.get("Lettera.docx")!.bytes);
+
+  async function writing(): Promise<{ view: CardView; document: FakeDocument }> {
     const { view } = mount(new FakePort(true), "live", "Lettera.docx", null, { editors: hub });
     await settle();
     expect(view.edit?.()).toBe(true);
     await settle();
-    const rich = surfaces[surfaces.length - 1];
-    if (!rich) throw new Error("l'editor dei documenti non si è montato");
-    expect(rich.context.compact).toBe(true);
-    return { view, rich };
+    const document = surfaces[surfaces.length - 1];
+    if (!document) throw new Error("l'editor dei documenti non si è montato");
+    expect(document.context.compact).toBe(true);
+    await document.lease.ready;
+    return { view, document };
   }
 
   it("col componente dei documenti spento la scheda resta a leggere: nessun editor, niente scritto", async () => {
@@ -315,57 +336,46 @@ describe("la scheda di documento sulla sessione del file", () => {
     expect(writings[writings.length - 1] ?? null).toBeNull();
     expect(root(box).hidden).toBe(false);
     expect(root(box).querySelector("h1")?.textContent).toBe("Lettera");
-    expect(host.files()["Lettera.docx"]).toBe(DOC);
+    expect(written()).toBe(DOC);
     view.destroy();
     await settle();
   });
 
   it("scrivere nella scheda salva il documento, e la nota resta com'era", async () => {
-    const { view, rich } = await writing();
-    expect(rich.text).toBe(DOC);
-    const written = "{\"format\":\"fub-rich\",\"blocks\":[\"Gentile dottoressa\"]}";
-    rich.type(written);
+    const { view, document } = await writing();
+    expect(document.lease.engine.text).toBe(DOC);
+    // Un documento non ha una sessione di testo: la scheda non ne apre una.
+    expect(host.atGate("openDocument")).toEqual([]);
+    document.type("Gentile dottoressa,");
     view.leave?.();
-    await settle();
-    expect(host.files()["Lettera.docx"]).toBe(written);
+    await vi.waitFor(() => expect(written()).toBe("Gentile dottoressa,"));
     expect(host.files()["Nota.md"]).toBe(NOTE);
+    expect(host.atGate("writeDocument")).toEqual([]);
     view.destroy();
     await settle();
   });
 
   it("lo stesso documento in una linguetta: una sessione, le due superfici allo stesso stato", async () => {
-    await sessions.read("Lettera.docx");
     panes.add("Lettera.docx");
-    let paneText = sessions.text("Lettera.docx") ?? "";
-    const paneSyncs: DocumentSurfaceUpdate[] = [];
-    const detach = sessions.attachSurface("Lettera.docx", {
-      id: "pane-1",
-      sync: (update) => {
-        paneText = update.text;
-        paneSyncs.push(update);
-      },
-    });
-    const { view, rich } = await writing();
-
-    // Dalla scheda al riquadro.
-    const fromCard = "{\"format\":\"fub-rich\",\"blocks\":[\"dalla scheda\"]}";
-    rich.type(fromCard);
-    expect(sessions.text("Lettera.docx")).toBe(fromCard);
-    expect(paneText).toBe(fromCard);
-
-    // Dal riquadro alla scheda: la stessa sessione, nessuna seconda copia.
-    const fromPane = "{\"format\":\"fub-rich\",\"blocks\":[\"dalla scheda\",\"dal riquadro\"]}";
-    expect(sessions.acceptSurfaceChange("Lettera.docx", "pane-1", { text: fromPane, operation: operationFromText(fromCard, fromPane) }).kind).toBe("accepted");
-    expect(rich.text).toBe(fromPane);
-    expect(rich.syncs).toEqual([fromPane]);
-    expect(paneSyncs.length).toBeGreaterThan(0);
+    const pane = packages.acquire("Lettera.docx");
+    await pane.ready;
+    const { view, document } = await writing();
+    // Un motore solo: ciò che si scrive di qua c'è già di là, senza una seconda copia.
+    expect(document.lease.engine).toBe(pane.engine);
+    expect(host.atGate("readPackage")).toHaveLength(1);
+    document.type("dalla scheda");
+    expect(pane.engine.text).toBe("dalla scheda");
+    expect(pane.saveState()).not.toBe("salvato");
 
     view.destroy();
     await settle();
     // La scheda se ne va: la sessione resta del riquadro, col testo di tutti e due.
-    expect(sessions.get("Lettera.docx")).toBeDefined();
-    expect(sessions.text("Lettera.docx")).toBe(fromPane);
-    detach();
+    expect(packages.has("Lettera.docx")).toBe(true);
+    pane.engine.text = "dalla scheda, dal riquadro";
+    pane.edited("pane-1");
+    await sessions.flush("Lettera.docx");
+    expect(written()).toBe("dalla scheda, dal riquadro");
+    pane.release();
   });
 });
 

@@ -37,11 +37,11 @@ describe("host/contract-documents (Piano 7 T3)", () => {
     }
   });
 
-  it("rifiuta forme malformate, size oltre il tetto, base non numerica e degrada kind sconosciuto", () => {
+  it("rifiuta forme malformate, size oltre il tetto, una base che non è una revisione e degrada kind sconosciuto", () => {
     expect(isPackageMeta({ ...fixture.meta[0], size: PACKAGE_MAX_BYTES })).toBe(true);
     expect(isPackageMeta({ ...fixture.meta[0], size: PACKAGE_MAX_BYTES + 1 })).toBe(false);
     expect(isPackageMeta({ ...fixture.meta[0], v: 2 })).toBe(false);
-    expect(isDocumentWriteHeader({ id: "a.docx", base: "abc", create: false })).toBe(false);
+    for (const base of ["", "sha256: 1", "è", "a".repeat(129), 7]) expect(isDocumentWriteHeader({ id: "a.docx", base, create: false })).toBe(false);
     expect(isDocumentWriteHeader({ id: " ", base: "1", create: false })).toBe(false);
     expect(isDocumentPackageError({ kind: "future_error" })).toBe(false);
     expect(parseDocumentPackageError({ kind: "future_error" })).toEqual({ kind: "unreadable_package" });

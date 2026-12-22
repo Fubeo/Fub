@@ -13,10 +13,9 @@
 //   quando (una per ricerca, 200 ms dopo l'ultimo tasto) lo dice la barra
 //   (`chrome/find-bar.ts`); qui solo la domanda (`notesQuery`) e la porta di
 //   serie (`searchBoardNotes`).
-// - **Maiuscole e accenti** come la ricerca del vault: le maiuscole non
-//   contano, gli accenti sì, e una parola scritta in NFD (macOS) è la stessa
-//   scritta in NFC. È `resolutionKey` di `rules/mirrored.ts`, la chiave con
-//   cui il client confronta due nomi: qui non se ne scrive un'altra.
+// - **Maiuscole e accenti** come la ricerca del vault: non contano. È
+//   `searchKey` di `rules/mirrored.ts`, la regola dell'indice: le schede e le
+//   note trovate rispondono alla stessa domanda.
 // - **Un risultato** è una scheda o un filo, una volta sola anche se la parola
 //   ci compare più volte; vanno nell'ordine di lettura, e un filo viene subito
 //   dopo la scheda da cui parte.
@@ -32,14 +31,14 @@
 
 import type { QueryExpr } from "../../host/contract";
 import { matchingDocuments, searchExpression } from "../../host/query";
-import { resolutionKey } from "../../rules/mirrored";
+import { searchKey } from "../../rules/mirrored";
 import { cardKindOf } from "../core/cards/contract";
 import type { CanvasDocument, CanvasNode } from "./model";
 import { readingOrder } from "./reading-order";
 
-/** La chiave di un testo per la ricerca, come la ricerca del vault: le maiuscole non contano, gli accenti sì, NFC e NFD sono uguali. */
+/** La chiave di un testo per la ricerca, come la ricerca del vault: maiuscole e accenti non contano. */
 export function findKey(text: string): string {
-  return resolutionKey(text);
+  return searchKey(text);
 }
 
 /** Un risultato: una scheda o un filo, con le schede che la vista inquadra quando ci si arriva. */

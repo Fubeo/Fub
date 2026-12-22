@@ -1353,7 +1353,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
   isDeletionPending(id: string): boolean {
     const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id);
-    return session?.isDeletionPending() === true;
+    return session?.isDeletionPending() === true || this.#packages?.isDeletionPending(id) === true;
   }
 
   saveState(id: string): SaveState | null {
@@ -1736,7 +1736,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
 
   beginDeletion(id: string): boolean {
     const session = this.#sessions.get(id);
-    if (!session) return false;
+    if (!session) return this.#packages?.beginDeletion(id) ?? false;
     const started = session.beginDeletion();
     if (started) this.#rememberPendingOwner(id, session);
     return started;
@@ -1744,7 +1744,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
 
   cancelDeletion(id: string): void {
     const session = this.#pendingDeletionOwner(id);
-    if (!session) return;
+    if (!session) return this.#packages?.cancelDeletion(id);
     session.cancelDeletion();
     if (!session.isDeletionPending()) this.#forgetPendingOwner(session);
   }
@@ -1783,6 +1783,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
     let outcome: DeletionResult | undefined;
     try {
       if (!session) {
+        const packaged = this.#packages?.delete(id, run);
+        if (packaged) return (outcome = { kind: "deleted", dirty: await packaged });
         // Il vault del gesto è quello di quando parte: `run` può durare.
         const vault = this.#currentVault();
         await run(id);

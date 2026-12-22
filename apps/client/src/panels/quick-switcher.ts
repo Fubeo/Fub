@@ -47,6 +47,7 @@ import { t } from "../i18n/strings";
 import { notify } from "../ui/notify";
 import { searchedName } from "../rules/searched-name";
 import { pageName } from "../rules/organizer";
+import { searchKey } from "../rules/mirrored";
 import {
   forgetAll,
   existingRecentNotes,
@@ -80,11 +81,11 @@ let dispatchOpen: (doc: string, mode: SwitcherOpenMode) => Promise<void> | void 
 /// piattaforma ha una finestra sola, Maiusc resta un'apertura accanto.
 /// L'alias per cui una nota è fra i risultati: il primo che contiene tutte le
 /// parole scritte, e solo se il nome non le contiene già. L'indice cerca nome e
-/// alias insieme; qui si ritrova soltanto quale dei due spiega la riga.
+/// alias insieme, senza accenti; qui si ritrova soltanto quale dei due spiega la riga.
 export function matchedAlias(doc: string, aliases: string[], text: string): string | undefined {
-  const terms = text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const terms = searchKey(text).split(/\s+/).filter(Boolean);
   const holds = (name: string) => {
-    const lower = name.toLocaleLowerCase();
+    const lower = searchKey(name);
     return terms.every((term) => lower.includes(term));
   };
   if (terms.length === 0 || holds(pageName(doc))) return undefined;

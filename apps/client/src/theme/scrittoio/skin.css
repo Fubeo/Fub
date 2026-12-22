@@ -23215,6 +23215,11 @@ input.canvas-toolbar-item {
      capo fra i blocchi della resa non sono righe. */
   white-space: normal;
 }
+/* La miniatura riempie la scheda: la sua altezza di sempre (216 px, nel
+   commutatore) qui lascerebbe metà scheda vuota sotto la pagina. */
+.live-card[data-card-kind="document"] .canvas-card-document-content > .dx-th {
+  height: 100%;
+}
 .live-card[data-card-kind="document"][data-card-active="true"] .canvas-card-document-content {
   overflow: auto;
 }
@@ -23265,12 +23270,23 @@ input.canvas-toolbar-item {
 .live-card[data-card-kind="document"] .canvas-card-document .rich-page {
   background: transparent;
 }
+/* L'editor nuovo: una colonna larga quanto la scheda. I margini del testo
+   sono quelli della pagina Web del motore, il palco non ne aggiunge
+   (`fitBox` di `documenti/views/fit.ts`). */
+.live-card[data-card-kind="document"] .canvas-card-document > .dx {
+  position: relative;
+  inset: auto;
+}
+.live-card[data-card-kind="document"] .canvas-card-document .dx-scroll {
+  padding: 0;
+}
 /* Gli avvisi della sessione (il conflitto, la bozza) in cima, il testo sotto
    che scorre. */
 .live-card[data-card-kind="document"] .canvas-card-document > * {
   flex: none;
 }
 .live-card[data-card-kind="document"] .canvas-card-document > .rich-surface,
+.live-card[data-card-kind="document"] .canvas-card-document > .dx,
 .live-card[data-card-kind="document"] .canvas-card-document > .canvas-card-document-content {
   flex: 1 1 auto;
   min-height: 0;

@@ -10,7 +10,7 @@ import { appendToTextEditor as typeInEditor, mountedTextEditors as editorViews }
 import type { FakeHost } from "./host/fake";
 import type { KernelNotice, SettingEntry, CommandSpec, KnownVault } from "./host/contract";
 import { SHELL_KEYS } from "./ui/shell-keys.generated";
-import { start, settle, waitFor, shortcut, row, contextMenu, splitRight, VAULT, useShellHarness } from "./shell-e2e-support";
+import { start, settle, waitFor, shortcut, row, contextMenu, splitRight, typeInDocument, VAULT, useShellHarness } from "./shell-e2e-support";
 
 // Ogni gesto monta la shell vera: qui un giro sta fra 0,5 e 3 s, sul runner CI
 // è circa tre volte più lento e i 5 s del default li superava ora un gesto ora
@@ -78,6 +78,12 @@ vi.mock("./host/dialog", () => ({
   pickFolder: () => Promise.resolve("/vault"),
   pickFile: () => Promise.resolve(null),
 }));
+
+// Il motore dei documenti senza il modulo WebAssembly: il documento è il suo testo.
+vi.mock("./editors/documenti/engine/load", async () => {
+  const { createFakeDocWorker } = await import("./editors/documenti/engine/fake-worker");
+  return { createDocWorkerPort: () => createFakeDocWorker() };
+});
 
 useShellHarness(box);
 
@@ -292,88 +298,56 @@ describe("una rinomina che questa finestra non ha chiesto", () => {
 });
 
 describe("un documento Word rinominato da fuori", () => {
-  const RICH = JSON.stringify({ format: "fub-rich", version: 1, blocks: [{ t: "para", role: { kind: "body" }, c: [{ t: "text", x: "ciao" }] }] });
-
-  /// Apre il Word dall'albero e aspetta che la pagina si possa scrivere.
+  /// Apre il Word dall'albero e aspetta che si possa scrivere.
   async function openLetter(): Promise<FakeHost> {
-    const host = await start({ ...VAULT, "Lettera.docx": RICH });
+    const host = await start({ ...VAULT, "Lettera.docx": "ciao" });
     const row = () => document.querySelector<HTMLElement>('#file-list li[data-path="Lettera.docx"] > .tree-row');
     await waitFor("il Word è nell'albero", () => !!row());
     row()!.click();
-    await waitFor("la pagina del Word si scrive", () =>
-      document.querySelector<HTMLElement>(".pane.focus .rich-page [contenteditable=true]") !== null);
+    await waitFor("il documento è aperto", () => document.querySelector(".pane.focus .dx")?.hasAttribute("data-loading") === false);
     await settle();
     return host;
   }
 
-  const richPage = () => document.querySelector<HTMLElement>(".pane.focus .rich-page [contenteditable=true]");
-
-  /// Il cursore all'inizio del testo della pagina, come dopo un clic lì.
-  function caretAtStart(page: HTMLElement): void {
-    const text = document.createTreeWalker(page, NodeFilter.SHOW_TEXT).nextNode()!;
-    window.getSelection()!.collapse(text, 0);
-    document.dispatchEvent(new Event("selectionchange"));
-  }
-
-  /// Una battuta come la dà il browser a una pagina scrivibile: il carattere
-  /// entra nel nodo di testo dove sta la selezione del documento, e il motore
-  /// lo legge dal DOM. Senza fuoco nella pagina (sul body) non entra da
-  /// nessuna parte, come nell'app.
-  function press(char: string): void {
-    const editable = document.activeElement?.closest<HTMLElement>("[contenteditable=true]");
-    if (!editable) return;
-    const selection = window.getSelection()!;
-    let node = selection.focusNode;
-    let offset = selection.focusOffset;
-    if (!node || !editable.contains(node)) return;
-    if (node.nodeType !== Node.TEXT_NODE) {
-      const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode();
-      if (!text) return;
-      node = text;
-      offset = 0;
-    }
-    (node as Text).insertData(offset, char);
-    selection.collapse(node, offset + char.length);
-  }
+  const field = () => document.querySelector<HTMLTextAreaElement>(".pane.focus .dx-ime");
+  const written = (host: FakeHost, id: string): string | null => {
+    const file = host.packages.files.get(id);
+    return file ? new TextDecoder().decode(file.bytes) : null;
+  };
 
   it("la pagina resta quella, col fuoco e il cursore, e la battuta dopo va sul nome nuovo (IMP-046)", async () => {
     const host = await openLetter();
-    const page = richPage()!;
+    const page = field()!;
     page.focus();
-    caretAtStart(page);
-    press("a");
-    await waitFor("la battuta entra", () => page.textContent?.includes("aciao") === true);
+    typeInDocument("a");
+    await waitFor("la battuta arriva nel file", () => written(host, "Lettera.docx") === "aciao");
 
     host.renameFromOutside("Lettera.docx", "Lettera nuova.docx");
     await waitFor("la linguetta segue la rinomina", () =>
       [...document.querySelectorAll<HTMLElement>(".tab-name")].some((el) => el.textContent === "Lettera nuova"));
     await settle();
 
-    expect(richPage()).toBe(page);
+    expect(field()).toBe(page);
     expect(page.isConnected).toBe(true);
-    expect(page.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(page);
 
-    press("b");
-    await waitFor("la battuta dopo entra al cursore di prima", () => page.textContent?.includes("abciao") === true);
-    await waitFor("il salvataggio va al nome nuovo", () =>
-      host.atGate("writeDocument").some((w) => w.args[0] === "Lettera nuova.docx" && String(w.args[1]).includes("abciao")));
-    expect(Object.keys(host.files())).not.toContain("Lettera.docx");
+    typeInDocument("b");
+    await waitFor("la battuta dopo entra al cursore di prima, nel nome nuovo", () => written(host, "Lettera nuova.docx") === "abciao");
+    expect(host.packages.files.has("Lettera.docx")).toBe(false);
   });
 
   it("il testo non salvato prima della rinomina arriva sul disco col nome nuovo", async () => {
     const host = await openLetter();
-    const unlock = host.throttle("writeDocument");
-    const page = richPage()!;
-    page.focus();
-    caretAtStart(page);
-    press("z");
-    await waitFor("la battuta entra", () => page.textContent?.includes("zciao") === true);
+    const unlock = host.throttle("writePackage");
+    field()!.focus();
+    typeInDocument("z");
+    await waitFor("il salvataggio parte", () => host.atGate("writePackage").length > 0);
 
     host.renameFromOutside("Lettera.docx", "Archivio.docx");
     await settle();
     unlock();
-    await waitFor("il testo arriva al nome nuovo", () => host.files()["Archivio.docx"]?.includes("zciao") === true);
-    expect(Object.keys(host.files())).not.toContain("Lettera.docx");
+    await waitFor("il testo arriva al nome nuovo", () => written(host, "Archivio.docx") === "zciao");
+    expect(host.packages.files.has("Lettera.docx")).toBe(false);
   });
 
   it("con il fuoco in un altro pannello, la rinomina non lo sposta", async () => {

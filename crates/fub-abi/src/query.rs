@@ -310,6 +310,10 @@ pub enum TextTolerance {
     Exact,
     /// A meno di un refuso: chi cerca *architettra* vuole *architettura*.
     ///
+    /// La ricerca di Fub la onora sui termini: una lettera sbagliata nelle parole
+    /// da quattro a sette lettere, due da otto in su, nessuna nelle più corte e
+    /// in quelle con una cifra. Una frase di più parole resta esatta.
+    ///
     /// Un provider che non la sa onorare risponde come per [`Exact`] — che è il
     /// verso sicuro dello sbaglio: restringe, non allarga.
     ///

@@ -55,7 +55,7 @@ describe("la porta verso il worker vero", () => {
     const fake = fakeWorker();
     const module = {} as WebAssembly.Module;
     const compile = vi.fn(async () => module);
-    const port = createDocWorkerPort({ makeWorker: () => fake.worker, compile });
+    const port = createDocWorkerPort({ makeWorker: () => fake.worker, compile, store: { module: null } });
     const bytes = new ArrayBuffer(8);
     fake.send({ kind: "needModule", reason: "CompileError: refused by CSP", bytes });
     await settle();
@@ -70,6 +70,22 @@ describe("la porta verso il worker vero", () => {
       message: "CompileError: refused by CSP; in the window too: refused here too",
     });
     port.terminate();
+  });
+
+  it("il modulo che un worker ha compilato va ai worker di dopo, prima delle chiamate", () => {
+    const store = { module: null };
+    const first = fakeWorker();
+    const second = fakeWorker();
+    const module = {} as WebAssembly.Module;
+    const one = createDocWorkerPort({ makeWorker: () => first.worker, store });
+    expect(first.sent).toEqual([]);
+    first.send({ kind: "compiled", module });
+    one.terminate();
+    const two = createDocWorkerPort({ makeWorker: () => second.worker, store });
+    two.post({ kind: "call", id: 1, request: { type: "caret", docId: 1, selection: null } });
+    expect(second.sent.map((message) => message.kind)).toEqual(["module", "call"]);
+    expect(second.sent[0]).toEqual({ kind: "module", module });
+    two.terminate();
   });
 
   it("un errore del worker arriva a chi ascolta, col suo perché o con uno di ripiego", () => {
@@ -89,6 +105,7 @@ describe("la porta verso il worker vero", () => {
     const port = createDocWorkerPort({
       makeWorker: () => fake.worker,
       compile: () => new Promise((resolve) => (finish = resolve)),
+      store: { module: null },
     });
     const replies = vi.fn();
     port.onMessage(replies);

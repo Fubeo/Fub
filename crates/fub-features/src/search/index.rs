@@ -122,6 +122,9 @@ impl SearchIndex {
             );
         }
         let index = index.expect("appena creato se assente");
+        // Prima del writer: lo schema nomina il tokenizer della prosa, e
+        // l'indice su disco non lo porta con sé.
+        prose::register(&index);
 
         // Il writer prende un lock esclusivo sulla cartella. Fallire qui NON
         // deve portare a buttare l'indice: la causa quasi certa è che un'altra

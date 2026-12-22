@@ -210,6 +210,8 @@ pub(super) fn task_states(doc: &DocumentModel) -> Tasks {
 pub(super) struct Fields {
     pub(super) doc_id: Field,
     pub(super) page_name: Field,
+    /// Il nome e gli alias come chiavi intere (vedi [`prose::name_key`]).
+    pub(super) name_exact: Field,
     pub(super) body: Field,
     /// I tag esatti, in forma canonica.
     pub(super) tags: Field,
@@ -271,10 +273,13 @@ pub(super) fn build_schema() -> (Schema, Fields) {
     // STRING = tokenizer "raw": il DocId resta un termine unico ed esatto, ed
     // è ciò che rende `delete_term` una cancellazione chirurgica.
     let doc_id = b.add_text_field("doc_id", STRING | STORED);
-    let page_name = b.add_text_field("page_name", TEXT | STORED);
+    let page_name = b.add_text_field("page_name", prose::prose_field());
+    // Il nome e ogni alias interi, un termine ciascuno (`prose::name_key`): chi
+    // scrive il nome giusto vuole quella nota per prima.
+    let name_exact = b.add_text_field("name_exact", STRING);
     // STORED anche il corpo: il generatore di snippet rilegge il testo del
     // documento, non può ricostruirlo dai postings.
-    let body = b.add_text_field("body", TEXT | STORED);
+    let body = b.add_text_field("body", prose::prose_field());
     // STRING, non TEXT: un tag è una CHIAVE, non prosa. Tokenizzato,
     // `tags:rust` matchava anche `#progetto/rust` e `tags:area/lavoro`
     // diventava una phrase query su due termini — conteggi del pannello e
@@ -289,7 +294,7 @@ pub(super) fn build_schema() -> (Schema, Fields) {
     // Prosa, come il corpo: un heading è una frase che qualcuno ha scritto, e
     // si cerca dentro con le stesse regole. Non STORED: da qui non torna
     // indietro niente — gli estratti li genera il corpo.
-    let headings = b.add_text_field("headings", TEXT | STORED);
+    let headings = b.add_text_field("headings", prose::prose_field());
     let task_state = b.add_text_field("task_state", STRING);
     // Soltanto memorizzato: si rilegge per i candidati di `Scoped`, che
     // l'indice ha già trovato col corpo.
@@ -297,12 +302,13 @@ pub(super) fn build_schema() -> (Schema, Fields) {
     let task_due = b.add_text_field("task_due", STRING);
     // Prosa, come il corpo, e memorizzata: la grafia esatta (`match-case`)
     // si confronta sul testo, non sui token.
-    let comments = b.add_text_field("comments", TEXT | STORED);
+    let comments = b.add_text_field("comments", prose::prose_field());
     (
         b.build(),
         Fields {
             doc_id,
             page_name,
+            name_exact,
             body,
             tags,
             tag_paths,

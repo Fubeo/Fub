@@ -40,6 +40,10 @@ describe("le opzioni sui predicati di testo", () => {
     expect(firstText(applyOptions(expr("gatto"), on({ typos: true }))).tolerance).toBe("typos");
     expect(firstText(applyOptions(expr("gatto"), on({ typos: true, caseSensitive: true }))).tolerance).toBe("exact");
   });
+  it("tolleranza: una parola esclusa resta esatta", () => {
+    const out = applyOptions(expr("gatto -cane"), on({ typos: true }));
+    expect(out.any[0]!.all.map((l) => (l.predicate.kind === "text" ? l.predicate.tolerance : null))).toEqual(["typos", "exact"]);
+  });
   it("parola intera: l'ultimo termine non è più un prefisso", () => {
     expect(firstText(expr("gat")).partial_last_term).toBe(true);
     expect(firstText(applyOptions(expr("gat"), on({ wholeWord: true }))).partial_last_term).toBe(false);

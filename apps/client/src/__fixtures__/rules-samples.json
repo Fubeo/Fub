@@ -2894,6 +2894,44 @@
       "out": ""
     }
   ],
+  "unaccented": [
+    {
+      "s": "",
+      "out": ""
+    },
+    {
+      "s": "Perché",
+      "out": "Perche"
+    },
+    {
+      "s": "Perché",
+      "out": "Perche"
+    },
+    {
+      "s": "Città di Ångström",
+      "out": "Citta di Angstrom"
+    },
+    {
+      "s": "İstanbul Ἰστορία",
+      "out": "Istanbul Ιστορια"
+    },
+    {
+      "s": "straße Łódź",
+      "out": "straße Łodz"
+    },
+    {
+      "s": "が 한국 हिन्दी",
+      "out": "が 한국 हिन्दी"
+    },
+    {
+      "s": "́",
+      "out": ""
+    },
+    {
+      "s": "🗺 mappa",
+      "out": "🗺 mappa"
+    }
+  ],
   "relative_ref": [
     {
       "from": "note.md",

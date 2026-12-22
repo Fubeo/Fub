@@ -74,6 +74,22 @@ export function resolutionKey(s: string): string {
   return s.trim().normalize("NFC").toLowerCase();
 }
 
+/// Il testo senza accenti, come lo confronta chi **cerca**: chi digita `perche`
+/// vuole anche «perché». Non è una regola di identità: due note che
+/// differiscono per un accento restano due note.
+///
+/// Gemella di `fub_abi::rules::composition::unaccented`, la regola dell'indice.
+/// Solo i segni U+0300-U+036F: in altre scritture un segno combinante fa
+/// un'altra lettera (`か` e `が`).
+export function unaccented(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
+}
+
+/// La chiave con cui la ricerca confronta due testi: senza accenti né maiuscole.
+export function searchKey(s: string): string {
+  return unaccented(s).trim().toLowerCase();
+}
+
 /// I caratteri ASCII che restano nudi in un riferimento: il set «path» di RFC
 /// 3986 meno le parentesi tonde. Il non-ASCII resta com'è, leggibile.
 const PATH_SAFE = /^[A-Za-z0-9\-._~/:@!$&+,;='*]$/;

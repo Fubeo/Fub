@@ -346,8 +346,7 @@ della vista (`chrome/find-bar.ts`, N6 T60): il campo, il contatore
   scarta. Una lavagna senza note non chiede niente. Se la richiesta fallisce
   (il vault senza indice) i risultati sono quelli del file, e la barra dice
   «Solo la lavagna, non le note».
-- **Maiuscole e accenti** come la ricerca del vault: le maiuscole non contano,
-  gli accenti sì, NFC e NFD sono uguali (`resolutionKey`).
+- **Maiuscole e accenti** come la ricerca del vault: non contano (`searchKey`).
 - **I risultati** sono schede e fili, ognuno una volta, in ordine di lettura
   (`readingOrder`); un filo viene dopo la scheda da cui parte. Il file si
   legge una volta per documento (`boardFindIndex`): un tasto è un `includes`

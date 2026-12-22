@@ -131,7 +131,7 @@ import {
 } from "./fake-options";
 import { DEVELOPER_MODE_KEY, TRASH_VIEW, type ThemeFolderFake, folderDigest } from "./fake-themes";
 import { copyOrganization, moveFolder, moveNote, resolveAgainst, resumableLeave, wikiPageDoc } from "./fake-vault";
-import { createFakeDocumentPackageState, fakeDocumentPackageApi } from "./fake-document-package";
+import { gatedPackageApi, movePackage, packagesOf, rewritePackage } from "./fake-document-package";
 import { moveInFake, renameInFake, type FakeMoveHost } from "./fake-move";
 import { DRAWING_TEMPLATES, blankDrawing, strumentoFinto, titled } from "./fake-drawing";
 
@@ -1552,10 +1552,10 @@ export function createFakeHost(options: Options = {}): FakeHost {
     }
   }
 
+  const packages = options.documentPackages ?? packagesOf(options.file);
   const module: typeof import("./ipc") = {
     api: {
-      // Prima, così le porte del finto con lo stesso nome restano quelle (le bozze di testo).
-      ...fakeDocumentPackageApi(options.documentPackages ?? createFakeDocumentPackageState()),
+      ...gatedPackageApi(packages, () => root, installedOperation), // prima: le bozze di testo restano quelle sotto
       initialVault: () => gate("initialVault", [], Promise.resolve(options.initialVault === undefined ? root : options.initialVault)),
       appVersion: () => gate("appVersion", [], Promise.resolve(options.appVersion ?? "0.1.0")),
       sessionNotice: () =>
@@ -2335,27 +2335,27 @@ export function createFakeHost(options: Options = {}): FakeHost {
 
   return {
     module,
+    packages,
     openKeys: (vault) => openKeys.get(vault ?? "")?.size ?? 0,
     renameFromOutside: (from, to) => {
       const before = docs.get(from);
       if (!before) throw new Error(`host fake: «${from}» non esiste`);
       docs.delete(from);
       docs.set(to, before);
-      // Come il kernel: una rinomina da fuori passa dallo stesso punto di quella
-      // di Fub, e l'organizzazione la segue.
+      movePackage(packages, from, to); // e l'organizzazione segue, come nel kernel
       moveNote(organization, from, to);
-      // Ciò che non è un documento cambia con gli eventi `entry_*`, come nel
-      // kernel: la shell che li ignorasse qui se ne accorgerebbe.
-      const kind = entryKind(from);
+      const kind = entryKind(from); // come nel kernel, ciò che non è un documento ha gli eventi `entry_*`
       emit(kind === "document" ? { type: "document_renamed", from, to } : { type: "entry_renamed", from, to, kind }, undefined, { kind: "watcher" });
     },
     removeFromOutside: (id) => {
       if (!docs.delete(id)) throw new Error(`host fake: «${id}» non esiste`);
+      movePackage(packages, id, null);
       const kind = entryKind(id);
       emit(kind === "document" ? { type: "document_removed", id } : { type: "entry_removed", id, kind }, undefined, { kind: "watcher" });
     },
     writeFromOutside: (id, text) => {
       write(id, text);
+      rewritePackage(packages, id, text);
       const kind = entryKind(id);
       emit(kind === "document" ? { type: "document_changed", id } : { type: "entry_changed", id, kind }, undefined, { kind: "watcher" });
     },

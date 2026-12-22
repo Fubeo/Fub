@@ -14,7 +14,7 @@ import type { DocSelection } from "../engine/protocol";
 import { isCollapsed } from "../input/selection";
 import type { DocShellPorts } from "../ports";
 import { selectionRect } from "../selection-rect";
-import { docEditorActions, runDocKey, type DocActionDeps } from "./commands";
+import { docEditorActions, runDocKey, selectionBoxOf, type DocActionDeps } from "./commands";
 import { mountTextMenu } from "./context-menu";
 import { openEquationForm } from "./insert";
 import { openLinkForm } from "./link";
@@ -95,7 +95,8 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     const span: DocSelection | null = chosen && !isCollapsed(chosen) ? chosen : now ? { anchor: now.start, focus: now.end } : null;
     const shown = button !== null && button.isConnected && button.offsetParent !== null;
     const at = rect ?? (shown ? undefined : selectionRect(ctx));
-    openLinkForm(button ?? ctx.layers.root, {
+    // Nella scheda di una nota il vassoio non è nella pagina, e il suo pulsante nemmeno.
+    openLinkForm(button?.isConnected ? button : ctx.layers.root, {
       url: now?.url ?? null,
       ...(at ? { at } : {}),
       lifetime: life,
@@ -251,7 +252,9 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     onSection: (id) => ctx.state.set({ tab: id }),
   });
   bar.el.classList.add("dx-bar");
-  ctx.layers.root.prepend(bar.el);
+  // Nella scheda di una nota il vassoio non si mostra: resta il suo stato, che
+  // le azioni, la mini-barra e il menu leggono.
+  if (!ctx.compact) ctx.layers.root.prepend(bar.el);
   life.add(() => bar.el.remove());
   if (section) bar.setSection(section, false);
 
@@ -276,7 +279,9 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
   };
   life.add(source.subscribe(sync));
   sync();
-  life.add(mountMini(ctx, { source, colors, editable, send, comment, link: (rect) => openLink(null, rect) }));
+  // Un commento si scrive nel suo pannello, che la scheda di una nota non ha.
+  const comments = !ctx.compact;
+  life.add(mountMini(ctx, { source, colors, editable, send, ...(comments ? { comment } : {}), link: (rect) => openLink(null, rect) }));
 
   // Le azioni della shell e le scorciatoie col fuoco nel documento.
   const actionDeps: DocActionDeps = {
@@ -284,13 +289,14 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     editable,
     send,
     undo,
-    comment,
+    ...(comments ? { comment } : {}),
     link: () => openLink(bar.btn("link")),
+    selectionBox: () => (editable() && !isCollapsed(ctx.pane.selection()) ? selectionBoxOf(ctx.layers.content) : null),
     subscribe: (listener) => source.subscribe(listener),
   };
   const actions = docEditorActions(actionDeps);
   life.add(ctx.offer.actions(actions));
-  life.add(mountTextMenu(ctx, { cmd: () => source.read().cmd, editable, send, styles: deps.styles, find: deps.find }));
+  life.add(mountTextMenu(ctx, { cmd: () => source.read().cmd, editable, send, styles: deps.styles, find: deps.find, comments }));
   life.listen(ctx.layers.root, "keydown", (event) => {
     if (event.defaultPrevented || ctx.keys.depth() > 0) return;
     const target = event.target;
@@ -314,7 +320,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
     undo(key === "y" || event.shiftKey ? 1 : -1);
   });
 
-  life.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
+  if (!ctx.compact) life.add(ctx.offer.zone(bar.el, BAR_ZONE_ORDER));
   life.add(ctx.offer.status(() => (
     bar.st.cmd?.track === true
       ? [{ id: "tracking", text: barText("track.status"), hint: barText("track"), beat: true }]

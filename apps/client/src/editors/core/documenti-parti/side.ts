@@ -3,5 +3,5 @@ import type { DocumentiPart } from "./types";
 
 export const side: DocumentiPart = async () => {
   const part = await import("../../documenti/side");
-  return { name: "side", mount: (ctx) => part.mount(ctx) };
+  return { name: "side", paneOnly: true, mount: (ctx) => part.mount(ctx) };
 };

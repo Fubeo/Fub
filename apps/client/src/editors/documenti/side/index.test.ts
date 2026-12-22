@@ -10,6 +10,13 @@ const host = vi.hoisted(() => ({
 }));
 vi.mock("../../../host/query", () => ({ settings: host.settings }));
 vi.mock("../../../host/ipc", () => ({ api: { setSetting: host.setSetting } }));
+const events = vi.hoisted(() => new Set<(event: { key: string }) => void>());
+vi.mock("../../../state/kernel", () => ({
+  onEvent: (_kind: string, run: (event: { key: string }) => void) => {
+    events.add(run);
+    return () => events.delete(run);
+  },
+}));
 vi.mock("../../../ui/notify", () => ({ notify: host.notify }));
 
 import { DEFAULT_TABS } from "../../../ui/margin/model";
@@ -19,6 +26,10 @@ import type { DocPos, DocSelection } from "../engine/protocol";
 import { forgetDocSigner } from "./author";
 import { DX_SIDE_PANELS, mount } from "./index";
 import { docSideText } from "./strings";
+
+const emitSetting = (key: string): void => {
+  for (const run of [...events]) run({ key });
+};
 
 const INITIAL: DxStateValue = {
   mode: "pagina",
@@ -282,6 +293,22 @@ describe("editors/documenti/side (Piano 7 T29)", () => {
       ["file.setAuthor", { name: "CR" }],
       ["review.reply", { id: 7, text: "D'accordo" }],
     ]);
+  });
+
+  it("con «Commenti a margine» spenta le bolle non ci sono, il pannello sì; riaccesa tornano", async () => {
+    const off = [{ spec: { key: "editor.rich-comment-margin" }, value: false }];
+    host.settings.mockResolvedValue(off);
+    const { fake, open, settle } = setup();
+    fake.comments = [{ ...(fake.comments[0] as object), at: { page: 0, x: 1, top: 10, height: 12, margin: 40 } }];
+    await settle();
+    expect(document.querySelectorAll(".dx-bub")).toHaveLength(0);
+    const { el } = open(DX_SIDE_PANELS.comments);
+    await settle();
+    expect(el.textContent).toContain("Rivedere");
+    host.settings.mockResolvedValue([]);
+    emitSetting("editor.rich-comment-margin");
+    await settle();
+    expect(document.querySelectorAll(".dx-bub")).toHaveLength(1);
   });
 
   it("senza nome nel profilo il filo lo chiede e lo ricorda nelle Impostazioni", async () => {

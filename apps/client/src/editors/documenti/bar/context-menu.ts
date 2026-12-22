@@ -26,6 +26,8 @@ export interface TextMenuDeps {
   send(command: string, params?: Params): void;
   styles(): Promise<readonly DocStyleEntry[]>;
   find(): void;
+  /** `false` dove i commenti non hanno un pannello: la voce non si offre. */
+  readonly comments?: boolean;
 }
 
 export function mountTextMenu(ctx: DxPartContext, deps: TextMenuDeps): Disposer {
@@ -125,7 +127,7 @@ export function mountTextMenu(ctx: DxPartContext, deps: TextMenuDeps): Disposer 
             { id: "rich.indent.menu", label: t("editor_menu.rich.indent"), items: ["rich.indent.increase", "rich.indent.decrease"] },
           ]
         : [],
-      insert: writable ? ["rich.break.page", run("footnote", barText("fn"), "references.footnote", {}, { icon: "footnote" }), "rich.comment"] : [],
+      insert: writable ? ["rich.break.page", run("footnote", barText("fn"), "references.footnote", {}, { icon: "footnote" }), ...(deps.comments === false ? [] : ["rich.comment"])] : [],
       tail: [{ id: "documenti.find", label: barText("find"), icon: "search", chord: "Mod-f", run: deps.find }],
     };
   };

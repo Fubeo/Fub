@@ -138,6 +138,8 @@ export interface DocWorkerClient {
   caret(docId: number, selection?: DocSelection | null, page?: number): Promise<DocCaretState>;
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento, con `null`). */
   state(docId: number, selection: DocSelection | null, ids: readonly string[]): Promise<DocCommandState>;
+  /** Il testo di una selezione, senza toccare gli appunti; `null` se è vuota o troppo lunga. */
+  selectedText(docId: number, selection: DocSelection): Promise<string | null>;
   /** I paragrafi del corpo sulla pagina, per il correttore, con la revisione che descrivono. */
   proofText(docId: number, page: number): Promise<DocProofText>;
   /** I rettangoli dei pezzi sulla pagina, uno elenco per pezzo (vuoto se il pezzo non c'è più). */
@@ -384,6 +386,12 @@ export function createDocWorkerClient(
       return enqueue(
         docId,
         async (handle) => (await send({ type: "state", docId: handle, selection, ids }, "state")).state,
+      );
+    },
+    selectedText(docId, selection) {
+      return enqueue(
+        docId,
+        async (handle) => (await send({ type: "selectedText", docId: handle, selection }, "selectedText")).text,
       );
     },
     proofText(docId, page) {

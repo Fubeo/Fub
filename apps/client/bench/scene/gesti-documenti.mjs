@@ -2,8 +2,7 @@
 // Un pezzo di `bench/scene.mjs`, che le monta in `SCENE` e `GESTURE_SCENE`.
 import { chooseMode, openFromTree, openNote } from "./gesti-scrittura.mjs";
 
-/// Apre il documento `path` dall'albero nell'editor nuovo (`?documenti=
-/// wordcraft`, piano dell'editor Word) e aspetta che le pagine sullo schermo
+/// Apre il documento `path` dall'albero e aspetta che le pagine sullo schermo
 /// siano dipinte: il motore apre il pacchetto nel suo worker, la superficie
 /// toglie `data-loading` quando ha le misure, e ogni carta visibile riceve le
 /// sue tessere (`canvas.dx-tile`) appena arriva la sua lista di disegno.
@@ -338,7 +337,7 @@ export async function openPdfQuestion(page) {
 }
 
 /// Fa `open` con l'albero a portata: in una finestra stretta l'albero sta nel
-/// cassetto, che si apre prima e si chiude dopo, come in `openRichDocument`.
+/// cassetto, che si apre prima e si chiude dopo.
 export async function fromTreeDrawer(page, open) {
   const compact = await page.evaluate(() => document.querySelector("#layout")?.classList.contains("layout-compact") ?? false);
   if (compact) {
@@ -382,11 +381,11 @@ export async function openThumbTree(page) {
 /// Apre il Word della scena `docx-due-righe`, lo presta a WordCraft dal menu
 /// dell'albero e aspetta le due righe.
 export async function openLentDocx(page) {
-  const path = "Documenti/relazione.docx";
+  const path = "Documenti/Lettera di prestito.docx";
   await fromTreeDrawer(page, async () => {
     await openFolder(page, "Documenti");
     await page.click(`#file-list .tree-row[data-path="${path}"]`);
-    await page.waitForSelector(".pane.focus .rich-surface .ProseMirror");
+    await page.waitForSelector(".pane.focus .dx:not([data-loading]) canvas.dx-tile", { timeout: 120_000 });
     await page.click(`#file-list li[data-path="${path}"] > .tree-row`, { button: "right" });
     await page.click('#context-menu button:has-text("Organizza")');
     await page.click('.context-submenu button:has-text("Apri con un\'altra app")');

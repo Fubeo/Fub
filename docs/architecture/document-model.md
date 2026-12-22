@@ -289,8 +289,8 @@ mostrano. Ciò che succede a quel testo quando un gesto tocca la sessione:
   nuovo e la riattacca alla sessione, così fuoco, cursore, selezione, annulla
   e scorrimento restano. Vale per una superficie di testo (Markdown o testo
   semplice, che legge l'identità dalla sessione) e per una che dichiara
-  `followRename` (il documento di Word, `editors/rich/surface.ts`, che da lì
-  legge le immagini relative al nome nuovo). Le altre superfici, e ogni
+  `followRename` (il documento di Word, `editors/documenti/surface.ts`, la cui
+  sessione del pacchetto segue il nome nuovo). Le altre superfici, e ogni
   cambio di estensione, si rimontano: se il fuoco era in quella superficie,
   il montaggio nuovo lo riprende e rimette il cursore dove la superficie sa
   metterlo (`renameCaret`, con `selections` e `reveal`). Un fuoco che stava
