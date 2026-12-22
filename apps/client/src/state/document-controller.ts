@@ -149,7 +149,7 @@ import {
 } from "./document-controller-ports";
 import { headlessExportPart, exportMountOf, printKeepsLineBreaks, printPdfPages, printVaultFonts, runExport } from "./document-controller-export";
 import { endRecentRound, registerCommands, loadLiveCommands, scrollLinks } from "./document-controller-commands";
-import { synchronize, enqueueDraw, render } from "./document-controller-draw";
+import { allowDrawing, synchronize, enqueueDraw, render } from "./document-controller-draw";
 import {
   refreshNoteClasses,
   commandsChanged,
@@ -306,6 +306,7 @@ export {
 /// riguardano.
 export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, paneView: PaneView): void {
   bindController(d, paneView);
+  allowDrawing(true);
   slashPanelReady();
   // Una finestra documento a parte non apre niente da sé: i link e i tag che
   // vi si cliccano tornano qui, dove ci sono i riquadri e la ricerca.
@@ -690,6 +691,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   setSessionEventsStop(stopSessionEvents);
   syncBlindDraftNotice();
   lifetime.add(() => {
+    allowDrawing(false);
     endCloseDraining();
     stopSessionEvents();
     paintedSessions.clear();
