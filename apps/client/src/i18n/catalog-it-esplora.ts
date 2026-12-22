@@ -225,7 +225,7 @@ export const IT_ESPLORA = {
 "explorer.import.drawing": "Un disegno…",
 "explorer.open": "Apri",
 "explorer.used_by": "Mostra le note che lo usano",
-"explorer.used_by_missing": "Il pannello dei collegamenti non c'è: è spento nelle funzioni.",
+"explorer.used_by_missing": "Il pannello dei collegamenti non si può mostrare: è spento nelle funzioni, o non c'è un file aperto che lo mostri.",
 "explorer.links_copied": "{count} link copiati",
 "explorer.selection.copy_links": "Copia i link",
 "explorer.selection.copy_files": "Copia i file",

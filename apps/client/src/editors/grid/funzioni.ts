@@ -9,6 +9,10 @@
 // propone mai una funzione che il motore non calcola.
 //
 // È soltanto un aiuto a leggere: non cambia la formula né il file.
+//
+// Di qui passano anche il nome, la firma e la spiegazione di una funzione nella
+// lingua dell'interfaccia, per i suggerimenti, «Inserisci funzione» e l'elenco
+// del vassoio.
 import { catalogLanguage, languageCurrent } from "../../i18n/strings";
 import funzioni from "./funzioni.generated.json";
 
@@ -32,10 +36,59 @@ export function functionLabel(name: string): string {
 
 /// La firma `signature` del motore (`IF(test, then, else)`) col nome `label`,
 /// e in italiano col punto e virgola fra gli argomenti, che accanto ai decimali
-/// con la virgola non si confonde.
-export function functionSignature(signature: string, name: string, label = functionLabel(name)): string {
-  const named = signature.startsWith(`${name}(`) ? `${label}${signature.slice(name.length)}` : signature;
-  return inItalian() ? named.replace(/,\s*/g, "; ") : named;
+/// con la virgola non si confonde, e con gli argomenti di `argumentNames`.
+export function functionSignature(
+  signature: string,
+  name: string,
+  label = functionLabel(name),
+  argumentNames: Readonly<Record<string, string>> = {},
+): string {
+  const call = signature.startsWith(`${name}(`);
+  const args = call ? signature.slice(name.length) : signature;
+  if (!inItalian()) return call ? `${label}${args}` : signature;
+  const separated = args.replace(/,\s*/g, "; ");
+  return call ? `${label}${separated.replace(/[A-Za-z_]+/g, (word) => argumentNames[word] ?? word)}` : separated;
+}
+
+/// Ciò che il motore dice di una funzione, e che qui si mostra tradotto.
+export interface FunctionSpec {
+  readonly name: string;
+  readonly signature: string;
+  readonly description: string;
+}
+
+/// La spiegazione e la firma di una funzione nella lingua dell'interfaccia.
+export interface FunctionTexts {
+  /// Se le spiegazioni sono tradotte, e non quelle del motore.
+  readonly translated: boolean;
+  description(spec: FunctionSpec): string;
+  signature(spec: FunctionSpec, label?: string): string;
+}
+
+/// I testi del motore, com'è l'interfaccia in inglese.
+export const ENGINE_TEXTS: FunctionTexts = {
+  translated: false,
+  description: (spec) => spec.description,
+  signature: (spec, label) => functionSignature(spec.signature, spec.name, label),
+};
+
+/// I testi delle funzioni nella lingua dell'interfaccia. Quelli italiani si
+/// caricano la prima volta che servono; se non arrivano, o se ne manca uno,
+/// resta quello del motore.
+export async function functionTexts(): Promise<FunctionTexts> {
+  if (!inItalian()) return ENGINE_TEXTS;
+  try {
+    const { DESCRIPTIONS, ARGUMENTS, ARGUMENTS_OF } = await import("./funzioni-italiano");
+    return {
+      translated: true,
+      description: (spec) => DESCRIPTIONS[spec.name.toUpperCase()] ?? spec.description,
+      signature: (spec, label) =>
+        functionSignature(spec.signature, spec.name, label, { ...ARGUMENTS, ...ARGUMENTS_OF[spec.name.toUpperCase()] }),
+    };
+  } catch (error) {
+    console.error(error);
+    return ENGINE_TEXTS;
+  }
 }
 
 /// Testi fra virgolette e nomi di foglio fra apici: dentro non ci sono

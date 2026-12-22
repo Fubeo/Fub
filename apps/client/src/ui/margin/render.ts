@@ -4,10 +4,9 @@
 import { keepingScroll } from "../keep-scroll";
 import { animate } from "../../moto/animate";
 import { motionLevel } from "../../moto/level";
-import { api } from "../../host/ipc";
 import { t } from "../../i18n/strings";
 import { activeDoc } from "../../state/layout";
-import { on } from "../../state/store";
+import { on, openVaultRoot } from "../../state/store";
 import { iconEl, registerIcon } from "../icons";
 import { inspectorGroup } from "../inspector-tabs";
 import { openLifetime, type Lifetime } from "../lifetime";
@@ -15,15 +14,12 @@ import { gripEyes } from "../lift";
 import { setTooltip } from "../tooltip";
 import { mountMarginBoxes } from "./boxes";
 import { mountMarginTabs } from "./tabs";
+import { vaultLayout, type MarginEdit } from "./vault-layout";
 import {
   BOX_MAX,
   BOX_MIN,
   currentTab,
-  defaultLayout,
-  fromInspectorTab,
-  MARGIN_KEY,
   marginGroup,
-  parseLayout,
   picked,
   shownBoxes,
   withBox,
@@ -32,6 +28,10 @@ import {
   type MarginLayout,
   type MarginView,
 } from "./model";
+
+/// Le schede nuove fatte prima che arrivi la disposizione salvata: `m1` può
+/// essere già di una scheda che sta sul disco.
+let earlyTabs = 0;
 
 let boxAddRegistered = false;
 export function ensureMarginIcons(): void {
@@ -53,8 +53,6 @@ export interface MarginContext {
   readonly stack: HTMLElement;
   readonly panels: readonly HTMLElement[];
   readonly surfacePanels: readonly HTMLElement[];
-  readonly round: number;
-  readonly isCurrentRound: () => boolean;
   readonly onShown: (panel: HTMLElement) => void;
 }
 
@@ -221,12 +219,26 @@ function countHeadings(panel: HTMLElement, body: HTMLElement, life: Lifetime): v
   life.add(() => mo.disconnect());
 }
 
+/// Porta in vista il riquadro chiesto e ne accende il titolo per un attimo
+/// (`openSection` del prototipo). Col moto ridotto si vede e basta.
+function flashBox(panel: HTMLElement): void {
+  const still = motionLevel() === "reduced";
+  panel.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  const title = panel.querySelector<HTMLElement>(":scope > header.box-h > .box-t");
+  if (still || !title || typeof title.animate !== "function") return;
+  // Un colore, che `moto/animate.ts` non muove (solo posa e opacità).
+  title.animate([{ color: "var(--accent)" }, { color: "var(--accent)", offset: 0.5 }, {}], { duration: 900 });
+}
+
 export function buildMargin(ctx: MarginContext): MarginHandle {
   ensureMarginIcons();
   const life = openLifetime();
-  const { pane, stack, panels, surfacePanels, isCurrentRound, onShown } = ctx;
+  const { pane, stack, panels, surfacePanels, onShown } = ctx;
 
   pane.dataset.margin = "pila";
+  // La stessa colonna, sul telefono, è l'«Ispettore»: il nome lo dà chi la riempie.
+  pane.dataset.i18nLabel = "margine.region";
+  pane.setAttribute("aria-label", t("margine.region"));
   // Rimuove eventuali testate del vecchio ispettore (passaggio telefono -> desktop).
   stack.querySelector(".inspector-tabs")?.remove();
   stack.querySelector(".inspector-title")?.remove();
@@ -307,20 +319,13 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
   }
   const available = new Set<string>(panelByView.keys());
 
-  let layout: MarginLayout = defaultLayout();
-  let saveTimer: ReturnType<typeof setTimeout> | null = null;
-  life.add(() => {
-    if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = null;
-  });
-
-  const persist = (): void => {
-    if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      void api.setViewState(MARGIN_KEY, layout).catch(() => {});
-    }, 250);
-  };
+  const vault = openVaultRoot();
+  const own = vaultLayout(vault);
+  // Un avviso può restare a schermo più della barra: con un vault si cerca la
+  // sua disposizione di quel momento.
+  const store = () => (vault === undefined ? own : vaultLayout(vault));
+  const change = (edit: MarginEdit): void => store().change(edit);
+  const getLayout = (): MarginLayout => store().layout;
 
   const currentFileGroup = (): MarginGroup | null => {
     const doc = activeDoc();
@@ -331,13 +336,11 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
   const tabsHandle = mountMarginTabs({
     container: mtabs,
     lifetime: life,
-    getLayout: () => layout,
-    setLayout: (next) => {
-      layout = next;
-      persist();
-      render();
-    },
+    getLayout,
+    change,
     getFileGroup: currentFileGroup,
+    hasFile: () => activeDoc() !== null,
+    newTabId: () => (store().settled ? undefined : `m${Date.now().toString(36)}-${(earlyTabs += 1)}`),
     onOpenAddMenu: (anchor, kb) => openAddMenuFn(anchor, kb),
   });
 
@@ -354,14 +357,17 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
       panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.textContent?.trim() ||
       viewId,
     iconOf: (viewId) => panelByView.get(viewId)?.querySelector<HTMLElement>(":scope > .panel-title")?.dataset.icon,
-    getLayout: () => layout,
-    setLayout: (next) => {
-      layout = next;
-      persist();
-      render();
-    },
+    getLayout,
+    change,
     getFileGroup: currentFileGroup,
+    hasFile: () => activeDoc() !== null,
     onNewTab: (group) => tabsHandle.startNewTab(group),
+    reveal: (viewId) => {
+      // Dalla pila e non dai pannelli di questa barra: può essersi rifatta.
+      if (openVaultRoot() !== vault) return;
+      const panel = [...stack.querySelectorAll<HTMLElement>(":scope > .box")].find((x) => x.dataset.box === viewId);
+      if (panel && !panel.hidden) flashBox(panel);
+    },
   });
   openAddMenuFn = boxesHandle.openAddMenu;
 
@@ -370,6 +376,7 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
 
   const render = (): void => {
     if (life.closed) return;
+    const layout = getLayout();
     const fileGroup = currentFileGroup();
     const tab = currentTab(layout, fileGroup);
     const tabId = tab?.id ?? null;
@@ -379,7 +386,6 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     lastTabId = tabId;
     lastTabIdx = tabIdx;
     tabsHandle.sync(fileGroup, tab, true);
-    addBtn.disabled = !tab;
 
     const visibleIds = new Set<string>();
     const boxes = tab ? shownBoxes(tab, available) : [];
@@ -439,14 +445,15 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
     emptyEl!.hidden = !isEmpty;
     if (isEmpty) {
       emptyEl!.replaceChildren();
+      // Un file a fuoco che non ha schede sue non è «nessun file».
+      const [title, detail] = tab
+        ? [t("margine.schedaVuota"), t("margine.schedaVuota.dettaglio")]
+        : activeDoc() !== null
+          ? [t("margine.nessunaScheda"), t("margine.nessunaScheda.dettaglio")]
+          : [t("margine.nessunFile"), t("margine.nessunFile.dettaglio")];
       const strong = document.createElement("b");
-      strong.textContent = tab ? t("margine.schedaVuota") : t("margine.nessunFile");
-      emptyEl!.append(
-        strong,
-        document.createTextNode(
-          tab ? t("margine.schedaVuota.dettaglio") : t("margine.nessunFile.dettaglio"),
-        ),
-      );
+      strong.textContent = title;
+      emptyEl!.append(strong, document.createTextNode(detail));
       if (emptyEl!.parentNode !== stack) stack.append(emptyEl!);
     }
   };
@@ -454,41 +461,36 @@ export function buildMargin(ctx: MarginContext): MarginHandle {
   // Cambio documento a fuoco -> aggiorna le schede del file lasciando fermo il Vault.
   life.add(on("active-doc", () => render()));
 
-  // Caricamento asincrono dello stato salvato (`margin.layout` o migrazione da `inspector.tab`).
-  void Promise.all([
-    api.viewState(MARGIN_KEY).catch(() => null),
-    api.viewState("inspector.tab").catch(() => null),
-  ]).then(([saved, legacy]) => {
-    if (life.closed || !isCurrentRound()) return;
-    if (saved !== null && saved !== undefined) {
-      layout = parseLayout(saved);
-    } else if (typeof legacy === "string" && legacy.length > 0) {
-      layout = fromInspectorTab(defaultLayout(), legacy, views);
-    }
-    render();
-  });
-
+  life.add(own.attach(views, render));
   render();
 
+  /// La disposizione in cui il riquadro `view` si vede: quella di adesso se si
+  /// vede già; altrimenti la prima scheda del suo gruppo che lo contiene, o la
+  /// scheda corrente del gruppo, dove si aggiunge. Una view che segue il
+  /// documento sta nel gruppo del file a fuoco. `null` se adesso non si può
+  /// vedere: senza un file a fuoco, o con un file di un altro tipo.
+  const showing = (from: MarginLayout, view: MarginView, fileGroup: MarginGroup | null): MarginLayout | null => {
+    const sees = (layout: MarginLayout): boolean =>
+      currentTab(layout, fileGroup)?.boxes.some((b) => b.view === view.id) ?? false;
+    if (sees(from)) return from;
+    const group = view.kind === "vault" ? "vault" : view.kind === "surface" && view.group ? view.group : fileGroup;
+    if (!group) return null;
+    const holder =
+      from.tabs.find((tab) => tab.group === group && tab.boxes.some((b) => b.view === view.id)) ??
+      currentTab({ ...from, side: group === "vault" ? "vault" : "file" }, group);
+    if (!holder) return null;
+    const next = picked(withBox(from, holder.id, view, "fit"), holder.id);
+    return sees(next) ? next : null;
+  };
+
   const open = (viewId: string): boolean => {
-    if (!panelByView.has(viewId)) return false;
-    const tab = layout.tabs.find((candidate) => candidate.boxes.some((b) => b.view === viewId));
-    if (tab) {
-      layout = picked(layout, tab.id);
-      persist();
-      render();
-      return true;
-    }
-    // Se la view non è in nessuna scheda, la aggiunge alla scheda corrente del suo gruppo.
     const view = views.find((v) => v.id === viewId);
-    if (!view) return false;
-    const targetGroup: MarginGroup =
-      view.kind === "vault" ? "vault" : view.kind === "surface" && view.group ? view.group : (currentFileGroup() ?? "nota");
-    const targetTab = layout.tabs.find((candidate) => candidate.group === targetGroup);
-    if (!targetTab) return false;
-    layout = picked(withBox(layout, targetTab.id, view, "fit"), targetTab.id);
-    persist();
-    render();
+    const panel = panelByView.get(viewId);
+    if (!view || !panel) return false;
+    const fileGroup = currentFileGroup();
+    if (!showing(getLayout(), view, fileGroup)) return false;
+    change((from) => showing(from, view, fileGroup) ?? from);
+    if (!panel.hidden) flashBox(panel);
     return true;
   };
 

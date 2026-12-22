@@ -766,7 +766,7 @@ export const IT_CORNICE = {
 "note_facts.comments.one": "{count} commento",
 "note_facts.comments": "{count} commenti",
 "note_facts.comments.open": "Mostra i commenti della nota",
-"note_facts.history_missing": "Il pannello della cronologia non c'è: è spento nelle funzioni.",
+"note_facts.history_missing": "Il pannello della cronologia non si può mostrare: è spento nelle funzioni, o non c'è un file aperto che lo mostri.",
 "note_facts.comments_missing": "Il pannello dei commenti non c'è in questa vista.",
 "preview.query.more.one": "…e {count} altra",
 "preview.query.more": "…e altre {count}",

@@ -274,8 +274,8 @@ Il protocollo di view usa:
 La shell non interpreta il payload di un'azione: lo rimanda al provider
 proprietario. Due `ViewUpdate::Custom` non privilegiati, perché cambiano solo
 che cosa si guarda: `fub.inspector.tab` (`fub_abi::ui::INSPECTOR_TAB_NS`,
-payload `{ "view": "<id>" }`) apre l'ispettore su quella scheda o dice che non
-c'è («e altri N» sotto la Struttura porta ai Collegamenti);
+payload `{ "view": "<id>" }`) apre la barra destra su quella view, o dice che
+non c'è («e altri N» sotto la Struttura porta ai Collegamenti);
 `fub.settings.open` (`SETTINGS_OPEN_NS`, payload `{ "key": "<chiave>" }`) apre
 le Impostazioni sulla sezione di quella riga, e senza chiave niente (la
 Cronologia vuota col versioning spento, «Apri le Impostazioni»).

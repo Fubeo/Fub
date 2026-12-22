@@ -375,6 +375,9 @@ export function workbookHost(options: {
   /// Che cosa risponde il motore a `formulas.evaluate`: un errore lanciato è
   /// il suo rifiuto. Di serie ogni formula si legge.
   readonly evaluate?: (formula: string, cell: string) => void | Promise<void>;
+  /// Le funzioni che il motore dà a `formulas.functions` (di serie nessuna
+  /// risposta sua: un comando come gli altri).
+  readonly functions?: readonly unknown[];
   /// La risposta di `fub.cellSide` per il comando dato (di serie: una cella).
   readonly side?: (command: GridCommand) => unknown;
   /// La risposta di `fub.filterState` per il comando dato (di serie: nessun
@@ -583,6 +586,7 @@ export function workbookHost(options: {
         await options.evaluate?.(formula, cell);
         return answer(request.command, { text: "0" });
       }
+      if (request.command.id === "formulas.functions" && options.functions) return answer(request.command, { value: options.functions });
       given.push(structuredClone(request));
       if (hold) await new Promise<void>((resolve) => answers.push(resolve));
       if (failCommand) throw failCommand;

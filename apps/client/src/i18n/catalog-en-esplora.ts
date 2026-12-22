@@ -200,7 +200,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "explorer.import.drawing": "A drawing…",
 "explorer.open": "Open",
 "explorer.used_by": "Show the notes that use it",
-"explorer.used_by_missing": "The links panel is not there: it is turned off in the features.",
+"explorer.used_by_missing": "The links panel can't be shown: it is turned off in the features, or no open file shows it.",
 "explorer.links_copied": "{count} links copied",
 "explorer.selection.copy_links": "Copy the links",
 "explorer.selection.copy_files": "Copy the files",

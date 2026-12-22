@@ -5,7 +5,7 @@
 // Il catalogo si legge una volta all'apertura; cercare e cambiare categoria
 // filtrano qui, senza tornare dal provider a ogni lettera.
 import { createList } from "../../../kit";
-import { functionLabel, functionSignature } from "../funzioni";
+import { ENGINE_TEXTS, functionLabel, functionTexts, type FunctionTexts } from "../funzioni";
 import type { DialogBuilder } from "./host";
 import { renderFields, type Values } from "./fields";
 import { resultList } from "./result";
@@ -47,17 +47,30 @@ export function functionInfos(result: unknown): readonly FunctionInfo[] {
   });
 }
 
+/// Minuscolo e senza accenti.
+const plain = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 /// Le funzioni che si vedono: della categoria e con la ricerca nel nome
-/// (quello della lingua e quello del file) o nella descrizione. Con una ricerca la categoria non conta, come in Excel.
+/// (quello della lingua e quello del file) o nella descrizione. Con le
+/// spiegazioni tradotte (`texts`) si trova anche per parole sparse, senza badare
+/// agli accenti: «conta celle» trova «Conta le celle…»; quelle inglesi restano.
+/// Con una ricerca la categoria non conta, come in Excel.
 export function filterFunctions(
   all: readonly FunctionInfo[],
   recent: readonly string[],
   category: string,
   search: string,
+  texts: FunctionTexts = ENGINE_TEXTS,
 ): readonly FunctionInfo[] {
   const query = search.trim().toLowerCase();
   if (query) {
-    return all.filter((each) => [each.name, functionLabel(each.name), each.description].some((text) => text.toLowerCase().includes(query)));
+    const words = plain(query).split(/\s+/);
+    return all.filter((each) => {
+      if ([each.name, functionLabel(each.name), each.description].some((text) => text.toLowerCase().includes(query))) return true;
+      if (!texts.translated) return false;
+      const read = plain(`${functionLabel(each.name)} ${texts.description(each)}`);
+      return words.every((word) => read.includes(word));
+    });
   }
   if (category === "recent") {
     const byName = new Map(all.map((each) => [each.name.toUpperCase(), each]));
@@ -67,9 +80,10 @@ export function filterFunctions(
 }
 
 const insertFunction: DialogBuilder = async (context) => {
-  const [all, recentResult] = await Promise.all([
+  const [all, recentResult, texts] = await Promise.all([
     context.read("formulas.functions").then(functionInfos),
     context.read("formulas.recentlyUsed"),
+    functionTexts(),
   ]);
   const recent = (resultList(recentResult) ?? []).filter((name): name is string => typeof name === "string");
   const values: Values = { search: "", category: recent.length ? "recent" : "all" };
@@ -110,12 +124,12 @@ const insertFunction: DialogBuilder = async (context) => {
   });
 
   const show = (item: FunctionInfo | null): void => {
-    signature.textContent = item ? functionSignature(item.signature, item.name) : "";
-    description.textContent = item?.description ?? "";
+    signature.textContent = item ? texts.signature(item) : "";
+    description.textContent = item ? texts.description(item) : "";
   };
 
   const refresh = (): void => {
-    const shown = filterFunctions(all, recent, String(values.category), String(values.search ?? ""));
+    const shown = filterFunctions(all, recent, String(values.category), String(values.search ?? ""), texts);
     list.setItems(shown);
     rows.hidden = shown.length === 0;
     empty.hidden = shown.length > 0;

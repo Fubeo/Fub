@@ -3,7 +3,7 @@
 // Le finestre dei fogli su un motore finto: che cosa chiedono al provider,
 // che la ragione di un rifiuto resti scritta nella finestra aperta, il ritorno
 // alla finestra da cui si è venuti e lo smontaggio.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../__fixtures__/xlsx-grid.json";
 import type { GridCommandState, GridSheetView } from "../../../host/contract";
 import type { GridRun } from "../engine";
@@ -269,11 +269,14 @@ describe("le finestre dei fogli", () => {
 
   it("Inserisci funzione comincia la formula nella cella", async () => {
     const state = fake();
-    state.answers["formulas.functions"] = { value: [{ name: "SUM", category: "MathTrig", signature: "SUM(number1, …)", description: "" }] };
+    state.answers["formulas.functions"] = { value: [{ name: "SUM", category: "MathTrig", signature: "SUM(number1, …)", description: "Adds numbers" }] };
     state.answers["formulas.recentlyUsed"] = { value: [] };
     const dialogs = mount(state);
     dialogs.open({ id: "insertFunction", params: "{}" });
     await settle();
+    // Le spiegazioni italiane arrivano da un modulo a parte, la prima volta.
+    await vi.waitFor(() => expect(dialogs.current()?.querySelector(".grid-dialog-signature")?.textContent).toBe("SOMMA(numero1; …)"));
+    expect(dialogs.current()?.querySelector('[aria-live="polite"]')?.textContent).toBe("Somma i numeri indicati.");
     press(dialogs, "ok");
     await settle();
     expect(state.written).toEqual(["SOMMA("]);
