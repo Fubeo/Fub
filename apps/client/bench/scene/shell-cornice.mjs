@@ -573,7 +573,7 @@ export const S_CORNICE = [
       await waitForGraphToSettle(page);
     },
   },
-  // **La Scrivania** (T40), da `bench/desk-scene.ts`: i cinque riquadri, i
+  // **La Scrivania**, da `bench/desk-scene.ts`: i cinque riquadri, i
   // riquadri senza niente da dire con la Base che non c'è più, e tutti tolti.
   {
     id: "scrivania",
