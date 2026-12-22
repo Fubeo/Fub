@@ -1,6 +1,7 @@
 // Il motore della griglia: le costanti, i tipi interni e gli aiuti liberi.
 // Tolti da `engine.ts`, che riesporta quelli pubblici.
 import type {
+  GridCommand,
   GridBytesCell,
   GridBytesWindow,
   GridCellStyle as GridBytesStyle,
@@ -80,6 +81,13 @@ export const SET_VALUES = "range.setValues";
 export const PASTE_FROM = "fub.pasteFrom";
 /// Gli ordinamenti rapidi: da una cella sola ordinano la sua zona.
 export const SORTS: ReadonlySet<string> = new Set(["data.sortAscending", "data.sortDescending"]);
+
+/// Annulla o ripeti tenuto per la sessione che si apre (`_holdHistory`), col
+/// valore di `_moves` di quando è stato dato.
+export interface HeldStep {
+  readonly command: GridCommand;
+  readonly moves: number;
+}
 
 /// Il salto del motore al bordo dei dati, e la sua ultima cella con dati.
 export const JUMP = "selection.move";

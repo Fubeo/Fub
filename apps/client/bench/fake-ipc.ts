@@ -776,6 +776,10 @@ declare global {
       emit: typeof host.emit;
       fault: typeof host.fault;
       throttle: typeof host.throttle;
+      /// Lascia andare tutto ciò che `throttle` tiene ancora in volo: una scena
+      /// frena la porta e basta, e chi la percorre dopo la foto (il giro del Tab
+      /// di `a11y.mjs`) la libera da qui, senza sapere quale porta è.
+      releaseAll: () => void;
       /// Riscrive un file come l'altra applicazione o il sync: i byte
       /// cambiano e l'evento arriva dal watcher (il giro sul banco,
       /// `bench/giro/guasti.mjs`).
@@ -802,6 +806,17 @@ const sizeGates: { held: Promise<void> | null; fault: boolean } = { held: null, 
 /// `queryIndex` del finto, e senza questo un incorporato lento non si prova.
 const queryHolds = new Map<string, Promise<void>>();
 
+/// I freni di `window.bench.throttle` ancora tirati, ciascuno come ciò che lo
+/// lascia andare.
+const brakes = new Set<() => void>();
+function brake(open: () => void): () => void {
+  const release = () => {
+    if (brakes.delete(release)) open();
+  };
+  brakes.add(release);
+  return release;
+}
+
 globalThis.window.bench = {
   emit: host.emit,
   fault: (gate, reason) => {
@@ -819,21 +834,24 @@ globalThis.window.bench = {
       let open = () => {};
       const held = new Promise<void>((resolve) => { open = resolve; });
       queryHolds.set(kind, held);
-      return () => {
+      return brake(() => {
         if (queryHolds.get(kind) === held) queryHolds.delete(kind);
         open();
-      };
+      });
     }
     const release = host.throttle(gate);
-    if (gate !== "gridBytesCommand") return release;
+    if (gate !== "gridBytesCommand") return brake(release);
     let open = () => {};
     const held = new Promise<void>((resolve) => { open = resolve; });
     sizeGates.held = held;
-    return () => {
+    return brake(() => {
       if (sizeGates.held === held) sizeGates.held = null;
       open();
       release();
-    };
+    });
+  },
+  releaseAll: () => {
+    for (const release of [...brakes]) release();
   },
   writeFromOutside: host.writeFromOutside,
   calls: host.calls,

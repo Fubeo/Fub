@@ -681,6 +681,8 @@ export const IT_CORNICE = {
 "grid.draft.keep": "Tieni la tua",
 "grid.draft.take": "Prendi quella nuova",
 "grid.draft.gone": "La cella che scrivevi non c'è più: «{draft}» non è entrato.",
+"grid.leap.lost": "Ciò che hai premuto dopo non è entrato nel foglio: rifallo.",
+"grid.leap.clipboard_late": "Gli appunti non hanno risposto in tempo: taglia o incolla di nuovo.",
 "grid.draft.row_gone": "La riga della cella che scrivevi non c'è più: «{draft}» è negli appunti.",
 "grid.draft.row_gone_lost": "La riga della cella che scrivevi non c'è più, e «{draft}» non è negli appunti: copialo da qui.",
 "grid.external.writing": "Il file è cambiato fuori da Fub mentre scrivevi: il resto del foglio è aggiornato.",

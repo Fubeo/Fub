@@ -13,12 +13,13 @@ import {
 } from "../../state/grid-journal";
 import { t, plural, resolvedLanguage } from "../../i18n/strings";
 import { writeClipboardText } from "../../platform/clipboard";
-import { coordinateAt, normalizedSelection, positionOf, type GridPosition } from "./model";
+import { touches } from "../../tabella/selection";
+import { coordinateAt, normalizedSelection, positionOf, type GridPosition, type GridSelection } from "./model";
 import { type GridCellPatch } from "./operation";
-import { cellA1 } from "./merges";
+import { cellA1, type GridRange } from "./merges";
 import { fadeInValue } from "./grid-motion";
 import { keyPosition, localInput, writtenValue } from "./workbook";
-import { samePosition } from "./engine-geometry";
+import { samePosition, tableRange } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
 import { unknownFunction, type UnknownFunction } from "./funzioni";
 import {
@@ -253,6 +254,7 @@ export const writeMethods = {
         : t("grid.workbook.function_unknown", { name: unknown.name }));
     }
     if (this._bytesMessage) lines.push(this._bytesMessage);
+    for (const key of this._leapNotice ?? []) lines.push(t(key));
     this._notice.textContent = lines.join(" ");
     this._notice.hidden = lines.length === 0;
   },
@@ -381,20 +383,21 @@ export const writeMethods = {
     return this._commitCells(writes, origin, recordHistory);
   },
 
-  _clearSelection(this: GridEngine): void {
+  _clearSelection(this: GridEngine, asked?: GridSelection, askedOthers?: readonly GridRange[]): void {
     if (this._readOnly) {
       this._noticeReadOnly();
       return;
     }
-    const range = normalizedSelection(this._selection);
-    if (![range, ...this._others].every((area) => this._rangeRead(area))) {
+    const range = normalizedSelection(asked ?? this._selection);
+    const others = askedOthers ?? this._others;
+    if (![range, ...others].every((area) => this._rangeRead(area))) {
       this._refuse(t("grid.workbook.not_loaded"));
       return;
     }
     const writes: CellWrite[] = [];
     for (const [key, cell] of this._view?.sheets[this._sheetIndex]?.cells ?? []) {
       const position = keyPosition(key);
-      if (cell.bytes.input !== "" && this._inSelection(range, position.row, position.column)) writes.push({ position, after: "" });
+      if (cell.bytes.input !== "" && [range, ...others].some((area) => touches(tableRange(area), position.row, position.column, position.row, position.column))) writes.push({ position, after: "" });
     }
     this._commitCells(writes, "input", true);
   },

@@ -216,4 +216,53 @@ export const SCRITTURA_INTERA = [
       return onText !== null ? result : { ok: false, seen: `il testo di B11 non copriva C11 prima del clic; ${result.seen}` };
     },
   },
+  {
+    id: "scrittura-dopo-ctrl-fine",
+    cantiere: "Q1",
+    scene: "grid-workbook-celle",
+    title: "da A10, col foglio che non risponde: Ctrl+Fine, «123», Invio; poi Ctrl+Fine e una composizione («é») prima di «b» e Invio",
+    expected: "mentre aspetta nessuna cella si apre e la selezione è ferma; alla risposta «123» e «éb» nell'ultima cella, e nient'altro scritto",
+    run: async (page) => {
+      const look = () => page.evaluate(() => ({
+        name: document.querySelector(".pane.focus .grid-cell-name")?.value ?? "",
+        open: document.querySelector(".pane.focus .grid-cell-editor")?.hidden === false,
+      }));
+      const before = await page.evaluate(() => window.bench.calls.length);
+      const client = await page.context().newCDPSession(page);
+      const rounds = [];
+      for (const write of [
+        () => page.keyboard.type("123", { delay: KEY_MS }),
+        async () => {
+          // Il tasto che il metodo d'immissione prende per sé, poi il suo testo.
+          await client.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Process", code: "KeyE", windowsVirtualKeyCode: 229 });
+          await client.send("Input.imeSetComposition", { text: "é", selectionStart: 1, selectionEnd: 1 });
+          await pause(page, STEP_MS);
+          await client.send("Input.insertText", { text: "é" });
+          await page.keyboard.type("b");
+        },
+      ]) {
+        // Il giro di prima ha lasciato il foglio in fondo: A10 si riporta in vista.
+        await page.evaluate(() => { document.querySelector(".pane.focus .grid-viewport").scrollTo(0, 0); });
+        await clickCell(page, "A10");
+        await page.evaluate(() => { window.bench.throttle("gridBytesCommand"); });
+        await page.keyboard.press("Control+End");
+        await write();
+        await page.keyboard.press("Enter");
+        await pause(page, STEP_MS);
+        const waiting = await look();
+        await page.evaluate(() => window.bench.releaseAll());
+        await page.waitForFunction(() => document.querySelector(".pane.focus .grid-cell-name")?.value !== "A10", null, { timeout: 5_000 }).catch(() => {});
+        await pause(page, 600);
+        rounds.push({ waiting, after: await look() });
+      }
+      const written = await patchesSince(page, before);
+      const cells = new Set(written.map((patch) => patch.split("=")[0]));
+      const ok = rounds.every(({ waiting, after }) => waiting.name === "A10" && !waiting.open && after.name !== "A10" && !after.open)
+        && written.map((patch) => patch.split("=")[1]).join(" ") === "123 éb" && cells.size === 1 && !cells.has("9,0");
+      return {
+        ok,
+        seen: `${rounds.map(({ waiting, after }) => `in attesa ${waiting.name}${waiting.open ? " aperta" : ""}, dopo ${after.name}${after.open ? " aperta" : ""}`).join("; ")}; scritto ${written.join(" ") || "niente"}`,
+      };
+    },
+  },
 ];

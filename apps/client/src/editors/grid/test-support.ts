@@ -696,7 +696,7 @@ export async function workbookMounted(
   grid: ReturnType<typeof workbookHost> | null = workbookHost(),
   journal = "",
   base?: () => string,
-  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onInsertFunction" | "onPaint" | "onColumnFilter" | "onFilter"> = {},
+  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onInsertFunction" | "onPaint" | "onColumnFilter" | "onFilter"> & Partial<Pick<GridEngineOptions, "onSelectionChange">> = {},
 ) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -710,7 +710,10 @@ export async function workbookMounted(
     documentId: "conti.xlsx",
     base,
     onChange: (change) => changes.push(change),
-    onSelectionChange: () => { selections += 1; },
+    onSelectionChange: () => {
+      selections += 1;
+      extra.onSelectionChange?.();
+    },
     grid: grid?.host,
   });
   const viewport = host.querySelector<HTMLElement>(".grid-viewport")!;

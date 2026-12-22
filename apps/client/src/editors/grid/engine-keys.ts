@@ -4,7 +4,7 @@
 import { resolvedLanguage } from "../../i18n/strings";
 import { covers, withRange } from "../../tabella/selection";
 import { addRangesKey, wholeKey } from "../../tabella/keys";
-import { currencyFormat, namedKey, shortcutCommand, shortcutDialog } from "./shortcuts";
+import { currencyFormat, namedKey, shortcutCommand, shortcutDialog, type ShortcutContext } from "./shortcuts";
 import { tableRange } from "./engine-geometry";
 import { typingOpens } from "./engine-parts";
 import type { GridEngine } from "./engine";
@@ -17,6 +17,18 @@ export const keysMethods = {
     event.preventDefault();
     this._noticeReadOnly();
     return true;
+  },
+  /// Ciò che una scorciatoia guarda della selezione.
+  _shortcutContext(this: GridEngine): ShortcutContext {
+    return {
+      ...covers(tableRange(this._selectedRange()), {
+        r0: this._edgeVisible("row", false),
+        c0: this._edgeVisible("column", false),
+        r1: this._edgeVisible("row", true),
+        c1: this._edgeVisible("column", true),
+      }),
+      currency: currencyFormat(resolvedLanguage()),
+    };
   },
   _keydown(this: GridEngine, event: KeyboardEvent): void {
     if (!this._workbook || event.defaultPrevented) return;
@@ -42,15 +54,7 @@ export const keysMethods = {
       return;
     }
     if (this._commands.length) {
-      const context = {
-        ...covers(tableRange(this._selectedRange()), {
-          r0: this._edgeVisible("row", false),
-          c0: this._edgeVisible("column", false),
-          r1: this._edgeVisible("row", true),
-          c1: this._edgeVisible("column", true),
-        }),
-        currency: currencyFormat(resolvedLanguage()),
-      };
+      const context = this._shortcutContext();
       const shortcut = shortcutCommand(event, context);
       // In sola lettura la scorciatoia di un comando che cambia il foglio dice
       // perché non agisce, come il simulatore (`xlCan`), ma solo se c'è un

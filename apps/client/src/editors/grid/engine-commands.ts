@@ -12,13 +12,13 @@ import { errorText, isErrorKind } from "../../host/errors";
 import { gridRefusalOf, gridRefusalText } from "./refusals";
 import { t } from "../../i18n/strings";
 import { type GridSelection } from "./model";
-import { cellA1, parseCellA1, parseRangeA1, rangeA1, type GridRange } from "./merges";
+import { cellA1, expandToMerges, parseCellA1, parseRangeA1, rangeA1, type GridRange } from "./merges";
 import { enterValues, flashAreas, FLASH_MAX_AREAS } from "./grid-motion";
 import { validateBytesSession } from "./workbook";
 import { rectPieces, ZONES } from "./marks";
 import { samePosition } from "./engine-geometry";
 import { applySourceEdit, cellToOpen, emptyEdit, insertedObject, type GridRun } from "./engine-host";
-import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES } from "./engine-parts";
+import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES, type HeldStep } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
 /// «Inserisci foglio» senza un nome: il foglio nuovo prende il primo nome
@@ -71,6 +71,10 @@ export const FLASHING: ReadonlySet<string> = new Set([
   "table.totalRow",
 ]);
 
+/// Gli intervalli della selezione di un comando.
+const areasOf = (selection: GridCommandSelection): GridRange[] =>
+  selection.selection.split(",").map(parseRangeA1).filter((area): area is GridRange => area !== null);
+
 export const commandsMethods = {
   /// Se il comando `id` si può dare in questo stato: in sola lettura
   /// soltanto se non cambia la cartella.
@@ -101,20 +105,22 @@ export const commandsMethods = {
 
   /// Ordinare da una cella sola ordina la sua zona, come in un foglio di
   /// calcolo: la selezione si allarga prima, perché si veda che cosa si
-  /// ordina (IMP-036), poi il comando va sulla selezione nuova. Falso se la
+  /// ordina (IMP-036), poi il comando va su di lei. Chi intanto si sposta
+  /// resta dov'è, e si ordina lo stesso la zona di prima. Falso se la
   /// selezione è già un intervallo, o se la cella non ha una zona.
   _sortRegion(this: GridEngine, id: string, params: string): boolean {
     const range = this._selectedRange();
     if (this._others.length || range.rowStart !== range.rowEnd || range.columnStart !== range.columnEnd) return false;
     if (!this._serves("selection.currentRegion")) return false;
     this._finishEditing(true, "input", false);
-    const sheet = this._sheet().id;
-    const active = cellA1(this._active());
+    const moves = this._moves;
+    const asked = this._commandSelection();
     void this.query("selection.currentRegion").then((read) => {
-      if (this._destroyed || !this._bytes || this._sheet().id !== sheet) return;
+      if (this._destroyed || !this._bytes) return;
       const region = regionOf(read);
-      if (region) this._adoptSelection({ sheet, selection: region, active });
-      this._give(id, params, false);
+      const selection = region ? { ...asked, selection: region } : asked;
+      if (region && moves === this._moves) this._adoptSelection(selection);
+      this._give(id, params, false, undefined, HISTORY_RETRIES, undefined, moves, selection);
     });
     return true;
   },
@@ -124,7 +130,10 @@ export const commandsMethods = {
   ///
   /// Un riempimento mette le formiche attorno a ciò che riempirà, finché il
   /// provider non ha risposto e la griglia non ha riletto (`_beginFill`).
-  /// `after`, se c'è, sa allora se il comando ha cambiato la cartella.
+  /// `after`, se c'è, sa allora se il comando ha cambiato la cartella. `givenAt`
+  /// è il valore di `_moves` di quando la persona ha dato il comando, se non
+  /// è adesso (un passo della cronologia ridato, un ordinamento), e
+  /// `asked` ciò su cui agisce, se non è la selezione di adesso.
   _give(
     this: GridEngine,
     id: string,
@@ -133,8 +142,11 @@ export const commandsMethods = {
     done?: (run: GridRun) => void,
     retries = HISTORY_RETRIES,
     after?: (applied: boolean) => void,
+    givenAt?: number,
+    asked?: GridCommandSelection,
   ): void {
-    const selection = this._commandSelection();
+    const moves = givenAt ?? this._moves;
+    const selection = asked ?? this._commandSelection();
     const command: GridCommand = { id, params, ...selection };
     // Un comando cambia la cartella sotto ciò che si è copiato.
     if (id !== PASTE_FROM) {
@@ -167,7 +179,7 @@ export const commandsMethods = {
       // alla sessione nuova, che ritrova la cronologia, appena si apre.
       if (history && await this._awaitWriting()) {
         // La riapertura azzera i comandi in coda (`_pendingCommandMode`).
-        if (!this._destroyed) this._holdHistory([command]);
+        if (!this._destroyed) this._holdHistory([{ command, moves }]);
         finish({ ok: false, error: null });
         return;
       }
@@ -179,7 +191,7 @@ export const commandsMethods = {
       const revision = this._bytes?.session.revision;
       let reached = true;
       try {
-        reached = await this._giveNow(command, history, epoch, edits, ticket, done ? finish : undefined);
+        reached = await this._giveNow(command, history, epoch, edits, ticket, moves, done ? finish : undefined);
       } finally {
         if (epoch === this._bytesEpoch) this._pendingCommandMode = Math.max(0, this._pendingCommandMode - 1);
         finish({ ok: false, error: null });
@@ -188,7 +200,7 @@ export const commandsMethods = {
       // la sessione vecchia è chiusa con la sua risposta, e quella nuova ha
       // la cronologia di prima del passo. Il passo va a lei, una volta.
       if (history && !reached && retries > 0 && !this._destroyed && epoch !== this._bytesEpoch && edits === this._editEpoch) {
-        this._give(id, params, true, undefined, retries - 1, answered);
+        this._give(id, params, true, undefined, retries - 1, answered, moves);
         return;
       }
       answered?.(!this._destroyed && this._bytes !== null && this._bytes.session.revision !== revision);
@@ -208,15 +220,15 @@ export const commandsMethods = {
     return this._destroyed || epoch !== this._bytesEpoch;
   },
 
-  /// Tiene annulla e ripeti `commands` per la sessione che si sta aprendo,
+  /// Tiene annulla e ripeti `steps` per la sessione che si sta aprendo,
   /// prima di quelli già tenuti (sono stati dati prima). Se nessuna apertura è
   /// in coda, vanno in coda adesso, nell'ordine.
-  _holdHistory(this: GridEngine, commands: readonly GridCommand[]): void {
+  _holdHistory(this: GridEngine, steps: readonly HeldStep[]): void {
     if (this._bytesOpening) {
-      this._heldHistory = [...commands, ...this._heldHistory];
+      this._heldHistory = [...steps, ...this._heldHistory];
       return;
     }
-    for (const command of commands) this._give(command.id, command.params, true);
+    for (const { command, moves } of steps) this._give(command.id, command.params, true, undefined, HISTORY_RETRIES, undefined, moves);
   },
 
   /// Un comando che riempie (`FILL_COMMANDS`): le formiche attorno a ciò che
@@ -292,6 +304,7 @@ export const commandsMethods = {
     epoch: number,
     edits: number,
     ticket: number,
+    moves: number,
     done?: (run: GridRun) => void,
   ): Promise<boolean> {
     const host = this._options.grid;
@@ -350,24 +363,33 @@ export const commandsMethods = {
     if (TAB_COLORS.has(command.id)) this._sheetTabs?.footer.refreshTabColors();
     const last = ticket === this._bytesTickets;
     if (last) this._publishJournal(this._confirmedJournal, command.id === UNDO ? "undo" : command.id === REDO ? "redo" : "input");
+    // La selezione che il comando lascia vale se la persona non si è spostata
+    // da quando l'ha dato: se no resta dov'è andata, o dove la porterà il
+    // salto che aspetta il motore. Una selezione su un altro foglio vale
+    // sempre: portarci è ciò che il comando fa (Inserisci foglio, annullare
+    // una modifica di un altro foglio).
+    const adopted = last && (moves === this._moves || outcome.selection.sheet !== command.sheet);
     // Il riempimento mette la selezione su ciò che ha riempito, e i segni ci
     // scivolano dalla sorgente; ogni altra selezione rimessa dall'host salta.
-    if (last) this._adoptSelection(outcome.selection, FILL_COMMANDS.has(command.id));
-    // Un oggetto appena inserito resta selezionato, come in Excel.
-    const inserted = last && command.id.startsWith("insert.") ? insertedObject(outcome.result) : null;
+    if (adopted) this._adoptSelection(outcome.selection, FILL_COMMANDS.has(command.id));
+    const settled = this._moves;
+    // Un oggetto appena inserito resta selezionato, come in Excel, se non ci
+    // si è spostati.
+    const inserted = adopted && command.id.startsWith("insert.") ? insertedObject(outcome.result) : null;
     done?.({ ok: true, result: outcome.result });
     if (outcome.dialog) this._options.onDialog?.(outcome.dialog);
     // La cella che il comando chiede di aprire, se non se ne sta già
-    // scrivendo una: lì la formula avviata resta di chi scrive.
-    const opening = last && !this._editing ? cellToOpen(outcome.result) : null;
+    // scrivendo una: lì la formula avviata resta di chi scrive. Chi si è
+    // spostato non se la vede aprire dov'è adesso.
+    const opening = adopted && !this._editing ? cellToOpen(outcome.result) : null;
     if (opening && current()) this._openAsked(opening.text);
     if (emptyEdit(outcome.commit.edit)) {
       this._showView(this._sheet().id, false);
       return true;
     }
     await this._refreshBytes(state, epoch);
-    if (last && current() && FLASHING.has(command.id)) this._flashSelection(outcome.selection.sheet);
-    if (inserted && current() && this._objectByKey(inserted)) this._selectObject(inserted);
+    if (last && current() && FLASHING.has(command.id)) this._flashSelection(outcome.selection);
+    if (inserted && current() && settled === this._moves && this._objectByKey(inserted)) this._selectObject(inserted);
     return true;
   },
 
@@ -379,18 +401,24 @@ export const commandsMethods = {
     if (!this._editing) return;
     const editor = this._cellEditor;
     if (text?.endsWith("()")) editor.placeCursor(text.length - 1);
-    editor.focus();
+    this._takeFocus(editor);
   },
 
-  /// Accende le celle della selezione che un comando ha lasciato sul foglio
-  /// `sheet`, se è quello mostrato: un pezzo per zona, come i segni, così un
+  /// Accende le celle su cui un comando ha agito, cioè la selezione che ha
+  /// lasciato (anche se la persona si è spostata), se il suo foglio è quello
+  /// mostrato: un pezzo per zona, come i segni, così un
   /// lampo a cavallo del blocco si vede intero. Un foglio cambiato mentre il
   /// lampo si spegne se lo porta via.
-  _flashSelection(this: GridEngine, sheet: string): void {
-    const shown = () => this._workbook?.sheets[this._sheetIndex]?.id === sheet;
+  _flashSelection(this: GridEngine, selection: GridCommandSelection): void {
+    const shown = () => this._workbook?.sheets[this._sheetIndex]?.id === selection.sheet;
     if (!shown()) return;
     const bands = this._bands();
-    const pieces = [this._selectedRange(), ...this._others].slice(0, FLASH_MAX_AREAS).flatMap((range) => {
+    const areas = areasOf(selection).slice(0, FLASH_MAX_AREAS).map((area) => {
+      const first = this._clampedPosition({ row: area.rowStart, column: area.columnStart });
+      const end = this._clampedPosition({ row: area.rowEnd, column: area.columnEnd });
+      return expandToMerges({ rowStart: first.row, columnStart: first.column, rowEnd: end.row, columnEnd: end.column }, this._merges());
+    });
+    const pieces = areas.flatMap((range) => {
       const box = this._rangeBox(range);
       return box ? rectPieces({ x: box.left - 1, y: box.top - 1, w: box.width + 1, h: box.height + 1 }, bands) : [];
     });
@@ -416,8 +444,11 @@ export const commandsMethods = {
     }
     const active = parseCellA1(selection.active);
     if (index < 0 || !active) return;
+    // Un salto che aspetta ancora era dell'altro foglio: qui non porta più, e
+    // ciò che si è premuto dopo di lui vale da qui.
+    if (this._leaping && index !== this._sheetIndex) this._leaping.lost = true;
     this._marksJump = !glide;
-    const areas = selection.selection.split(",").map(parseRangeA1).filter((area): area is GridRange => area !== null);
+    const areas = areasOf(selection);
     const area = areas.find((candidate) =>
       active.row >= candidate.rowStart && active.row <= candidate.rowEnd
       && active.column >= candidate.columnStart && active.column <= candidate.columnEnd);
@@ -441,7 +472,8 @@ export const commandsMethods = {
       && samePosition(next.active ?? next.anchor, this._active())
     ) return;
     if (!sameSheet) {
-      this._finishEditing(false, "input", false);
+      // Ciò che si sta scrivendo resta nella sua cella, sul foglio di prima.
+      this._finishEditing(true, "input", false);
       this._sheetIndex = index;
       this._selection = next;
       this._showSheet(true);

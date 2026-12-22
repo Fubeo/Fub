@@ -19,6 +19,9 @@ export interface FormulaChecking {
   readonly owner: EditingState["owner"];
   readonly draft: string;
   readonly keys: KeyboardEvent[];
+  /// Quando la prova ha risposto e la cella si è confermata: falso se la
+  /// formula non si legge, e la cella resta aperta.
+  done: Promise<boolean>;
 }
 
 /// I tasti che, dopo un Invio, sono già della cella dopo.
@@ -80,23 +83,27 @@ export const formulaMethods = {
       done(editing);
       return;
     }
-    const checking: FormulaChecking = { owner, draft, keys: [] };
+    const checking: FormulaChecking = { owner, draft, keys: [], done: Promise.resolve(true) };
     this._checking = checking;
-    void this._formulaAid.validateOnCommit(draft, cellA1(editing.position), this._decimal).then((check) => {
+    checking.done = this._formulaAid.validateOnCommit(draft, cellA1(editing.position), this._decimal).then((check) => {
       // Nel frattempo la cella si è chiusa, o il testo è cambiato: la risposta
       // non parla più di ciò che c'è.
-      if (this._checking !== checking) return;
+      if (this._checking !== checking) return true;
       this._checking = null;
       const now = this._editing;
-      if (this._destroyed || now?.owner !== owner || now.draft !== draft) return;
+      if (this._destroyed || now?.owner !== owner || now.draft !== draft) return true;
       if (!check.allowCommit) {
         this._formulaProfiles[owner]?.showError(check.error);
         shakeField(owner === "cell" ? this._cellEditorHost : this._formulaHost);
-        return;
+        return false;
       }
       now.draft = check.formula;
-      done(now);
+      this._inLeap(() => done(now));
       for (const key of checking.keys) this._replayKey(key);
+      return true;
+    }).catch((error: unknown) => {
+      console.error(error);
+      return true;
     });
   },
 
@@ -113,7 +120,7 @@ export const formulaMethods = {
   _replayKey(this: GridEngine, event: KeyboardEvent): void {
     if (this._destroyed || this._holdKey(event)) return;
     if (printable(event)) {
-      if (this._editing) this._openEditor()?.insertAtCursor(event.key);
+      if (this._editing) this._typeText(event.key);
       else this._beginEditing("cell", this._active(), event.key);
       return;
     }
@@ -124,6 +131,9 @@ export const formulaMethods = {
       key: event.key,
       code: event.code,
       shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey,
+      altKey: event.altKey,
+      metaKey: event.metaKey,
       bubbles: true,
       cancelable: true,
     }));
@@ -144,7 +154,15 @@ export const formulaMethods = {
 
   /// I tasti della griglia intera, prima di chi li riceve.
   _captureKey(this: GridEngine, event: KeyboardEvent): void {
-    if (this._holdKey(event)) {
+    // Mentre un salto aspetta c'è una coda sola: ogni tasto dato al foglio va
+    // in fondo, anche dal campo di una composizione o dalla cella aperta.
+    if (
+      this._leaping && this._workbook && !event.defaultPrevented
+      && event.target instanceof Element && this._viewport.contains(event.target)
+      && !event.target.closest(".grid-object-text-editor") && this._leapKey(event)
+    ) {
+      event.stopPropagation();
+    } else if (this._holdKey(event)) {
       event.preventDefault();
       event.stopPropagation();
     } else if (this._editing && event.code === "F3" && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !this._fxButton.hidden) {

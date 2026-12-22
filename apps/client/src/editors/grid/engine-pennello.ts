@@ -27,6 +27,7 @@ export const pennelloMethods = {
       return false;
     }
     if (!this._workbook || !this.offers(PASTE_FROM)) return false;
+    if (this._afterLeap(() => { this.startPaint(); })) return true;
     // La cella aperta si conferma prima: il formato è quello che si vedrà.
     this._finishEditing(true, "input", false);
     // Il prossimo tocco sceglie dove posare: non è il secondo di un doppio tocco.

@@ -8,11 +8,15 @@ import { normalizedSelection, type GridPosition, type GridSelection } from "./mo
 import { expandToMerges, mergeAt, type GridRange } from "./merges";
 import { localInput } from "./workbook";
 import { clamp, tableRange } from "./engine-geometry";
-import { JUMP, LAST_CELL, landingOf } from "./engine-parts";
+import { JUMP, LAST_CELL } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
 export const selectionMethods = {
+  /// La persona ha spostato la selezione: ogni suo gesto passa di qui, le
+  /// selezioni messe da un comando (`_adoptSelection`) e i ridisegni no.
   _selectionChanged(this: GridEngine): void {
+    this._dropLeap();
+    this._moves += 1;
     this._options.onSelectionChange();
     this._footerSelection();
     void this._loadCommands();
@@ -175,11 +179,7 @@ export const selectionMethods = {
       local();
       return;
     }
-    const selected = this._selection;
-    const params = JSON.stringify({ dr: rowStep, dc: columnStep, extend, jump: true });
-    void this.query(JUMP, params).then((read) => {
-      if (this._destroyed || this._selection !== selected) return;
-      const landing = landingOf(read);
+    this._askLeap(JUMP, JSON.stringify({ dr: rowStep, dc: columnStep, extend, jump: true }), (landing) => {
       if (!landing) {
         local();
         return;
@@ -201,10 +201,7 @@ export const selectionMethods = {
       edge();
       return;
     }
-    const selected = this._selection;
-    void this.query(LAST_CELL, JSON.stringify({ kind: "lastCell" })).then((read) => {
-      if (this._destroyed || this._selection !== selected) return;
-      const landing = landingOf(read);
+    this._askLeap(LAST_CELL, JSON.stringify({ kind: "lastCell" }), (landing) => {
       if (!landing) {
         edge();
         return;
