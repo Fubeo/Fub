@@ -298,8 +298,8 @@ describe("le impostazioni del tema", () => {
     before.focus();
     source.notify();
     await settled();
-    // Il gruppo è un altro nodo, e le sue opzioni non hanno un id.
-    expect(option()).not.toBe(before);
+    // Il gruppo passa intero nel disegno nuovo, così il suo foglietto non salta.
+    expect(option()).toBe(before);
     expect(document.activeElement).toBe(option());
 
     control<HTMLInputElement>("paper.margin").focus();

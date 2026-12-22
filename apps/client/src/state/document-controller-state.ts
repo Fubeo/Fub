@@ -4,6 +4,8 @@
 import { type DocumentSurfaceRegistry, type EditorSurface, type SourceView } from "../editors/core/registry";
 import { type Theme } from "../theme/theme";
 import type { CardNotices } from "../editors/core/cards/editor-port";
+import type { DetachSurface, DocumentSurface } from "./document-session-contract";
+import type { Leaving } from "./document-session-held";
 import { type LayoutNode, type Tab } from "./layout";
 
 export interface DocumentDeps {
@@ -142,7 +144,10 @@ export interface Pane {
   loadGeneration: number;
   /// Il disposer della registrazione di questo riquadro alla sessione del
   /// documento mostrato. Null finché il documento mostrato non c'è.
-  disposeSurface: (() => void) | null;
+  disposeSurface: DetachSurface | null;
+  /// La registrazione di `disposeSurface`: una superficie che torna da parte
+  /// ridà la sua, così la sessione non la conta due volte.
+  registration: DocumentSurface | null;
   /// La vista sorgente che la superficie del documento mostrato dichiara
   /// (ADR 0203), risolta quando il documento si è letto: è ciò che «Apri come
   /// sorgente» apre, e ciò contro cui si controlla una scelta già fatta.
@@ -161,6 +166,10 @@ export interface Pane {
   /// superficie lo diceva. Il montaggio nuovo li riprende
   /// (`restoreRenameCaret`); il giro di disegno lo dimentica comunque.
   renameCaret: { readonly doc: string; readonly at: number | null } | null;
+  /// Il file mostrato ha cambiato nome e la superficie non regge quello nuovo:
+  /// il prossimo giro di disegno la rimonta. Il nome sta soltanto in `shown`,
+  /// già quello di adesso, perché ciò che la superficie tiene è di quel file.
+  remount: boolean;
 }
 
 /// La superficie di una scheda che il riquadro tiene da parte mentre ne
@@ -193,12 +202,24 @@ export interface Pane {
 /// - una modifica che una superficie da parte finisce di scrivere dopo lo
 ///   stacco (la conferma di una formula) va al suo documento, che la
 ///   superficie nomina (`written`);
+/// - una superficie che ha ancora da scrivere quando il riquadro la lascia
+///   (`leaving.held`: una formula che l'host sta provando, un host che tace) **non si
+///   smonta**, qualunque cosa se la porti via: la scheda chiusa, il riquadro
+///   chiuso (`strays`), il posto finito. La sessione la conta ancora, e appena
+///   si è svuotata si smonta o torna una superficie da parte come le altre
+///   (`fate`);
+/// - un testo rifiutato mentre è da parte lo ridice `Leaving`, anche se la
+///   scheda è ancora aperta. Se la superficie lo tiene ancora (una formula che
+///   non si legge) la scheda torna, e con lei questa superficie; se non può
+///   tornare davanti (`forsaken`: il riquadro è chiuso, il documento è aperto
+///   altrove, il nome nuovo chiede un'altra superficie, il componente è spento)
+///   si ridice e si smonta;
 /// - componenti accesi o spenti, un vault chiuso o cambiato, un riquadro
 ///   chiuso, una scheda chiusa smontano la superficie da parte
 ///   (`dropParked`, `pruneParked`), e con lei la sessione dell'host;
 /// - le superfici da parte di un riquadro pesano al più `MAX_PARKED`.
 export interface ParkedSurface {
-  readonly tab: Extract<Tab, { k: "doc" }>;
+  tab: Extract<Tab, { k: "doc" }>;
   readonly surface: EditorSurface;
   readonly host: HTMLElement;
   readonly sourceView: SourceView | null;
@@ -206,7 +227,13 @@ export interface ParkedSurface {
   readonly weight: number;
   /// La revisione dei byte da cui il testo della sessione discendeva quando
   /// la superficie è andata da parte.
-  readonly base: string | null;
+  base: string | null;
+  readonly registration: DocumentSurface | null;
+  /// Che cosa le resta da scrivere, e che cosa non è entrato.
+  readonly leaving: Leaving;
+  fate: ParkedFate;
+  /// La stacca dalla sessione, che da allora non la conta più.
+  readonly detach: DetachSurface | null;
   /// Il tema che la superficie ha ricevuto per ultimo: al ritorno si rimette
   /// soltanto se nel frattempo è cambiato.
   theme: Theme | null;
@@ -215,12 +242,26 @@ export interface ParkedSurface {
   redraw: boolean;
 }
 
+/// Che cosa sarà di una superficie da parte:
+/// - `rest`: resta finché c'è la sua scheda, che la riprende;
+/// - `finish`: si smonta appena ha finito di scrivere (la scheda si è chiusa, i
+///   componenti sono cambiati). Se nel frattempo la scheda torna, la riprende;
+/// - `leave`: come `finish`, ma non torna, perché il documento chiede ormai
+///   un'altra superficie.
+export type ParkedFate = "rest" | "finish" | "leave";
+
 /// Quanto pesano al più le superfici che un riquadro tiene da parte. Una nota
 /// di 5.000 righe con il suo albero sintattico pesa qualche MB e conta uno;
 /// un foglio tiene anche la sua cartella aperta nell'host e conta di più
 /// (`EditorSurface.parking`). Oltre, la meno recente si smonta, e tornarci la
-/// ricostruisce come prima.
+/// ricostruisce come prima. Quelle che hanno ancora da scrivere non si smontano:
+/// il limite torna quando si svuotano.
 export const MAX_PARKED = 4;
+
+/// Le superfici di riquadri che non ci sono più, finché hanno da scrivere. Non
+/// passano a un altro riquadro: parlano col nome del loro, che può già essere di
+/// uno nuovo (`mintPaneId` lo ridà).
+export const strays: ParkedSurface[] = [];
 
 /// La classe del contenitore di una superficie a riposo (vedi `ParkedSurface`).
 export const PARKED_HOST = "pane-editor-riposo";

@@ -18,7 +18,7 @@ import { coordinateAt, normalizedSelection, positionOf, type GridPosition, type 
 import { type GridCellPatch } from "./operation";
 import { cellA1, type GridRange } from "./merges";
 import { fadeInValue } from "./grid-motion";
-import { keyPosition, localInput, writtenValue } from "./workbook";
+import { keyPosition, localInput, refusedText, writtenValue } from "./workbook";
 import { samePosition, tableRange } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
 import { unknownFunction, type UnknownFunction } from "./funzioni";
@@ -135,12 +135,15 @@ export const writeMethods = {
     this._cutMark = null;
     this._copied = null;
     this._copyMark = null;
+    const refuse = (reason: string): false => {
+      this._refuseWrite(reason, refusedText(writes, this._decimal));
+      return false;
+    };
     let journal: GridJournal;
     try {
       journal = parseGridJournal(this._journal);
     } catch {
-      this._refuseWrite(t("grid.workbook.journal_invalid"));
-      return false;
+      return refuse(t("grid.workbook.journal_invalid"));
     }
     const sheet = this._sheet();
     const request: GridRequestPatch[] = [];
@@ -153,10 +156,7 @@ export const writeMethods = {
     let commanding = wasCommanding;
     for (const write of writes) {
       const refusal = this._writeRefusal(write.position);
-      if (refusal) {
-        this._refuseWrite(refusal);
-        return false;
-      }
+      if (refusal) return refuse(refusal);
       const coordinate = coordinateAt(sheet, write.position)!;
       const current = this._workbookCell(write.position)?.bytes.input ?? "";
       if (write.after === current) continue;
@@ -164,18 +164,14 @@ export const writeMethods = {
       // Una formula entra come comando, dove la sessione ne serve; altrimenti
       // si riscrive soltanto per tornare a quella del file.
       if (write.after.startsWith("=") && (commanding || entry?.before !== write.after)) {
-        if (!this._serves(SET_VALUES)) {
-          this._refuseWrite(t("grid.workbook.formula"));
-          return false;
-        }
+        if (!this._serves(SET_VALUES)) return refuse(t("grid.workbook.formula"));
         commanding = true;
       }
       if (!commanding) {
         try {
           journal = recordGridJournal(journal, coordinate, current, write.after);
         } catch {
-          this._refuseWrite(t("grid.workbook.too_many"));
-          return false;
+          return refuse(t("grid.workbook.too_many"));
         }
       }
       request.push({ cell: { ...coordinate }, before: current, after: write.after });
@@ -282,7 +278,11 @@ export const writeMethods = {
     if (!editing) return;
     if (top) {
       this._finishEditing(false, "input", false);
-      if (editing.draft !== editing.original) this._refuseWrite(t("grid.draft.gone", { draft: editing.draft }));
+      if (editing.draft === editing.original) return;
+      // La frase ha già il testo.
+      const reason = t("grid.draft.gone", { draft: editing.draft });
+      this._refusedWrite(reason, editing.draft);
+      this._refuse(reason);
       return;
     }
     if (!this._windowAt(editing.position)) return;

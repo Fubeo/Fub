@@ -208,7 +208,7 @@ interface Mounted {
   seen: IntersectionObserver | null;
 }
 
-export function createGridSidePanels(engine: GridEngine, documentId: string): GridSidePanels {
+export function createGridSidePanels(engine: GridEngine, documentId: string | (() => string)): GridSidePanels {
   ensureGridSideIcons();
   const mounted = new Set<Mounted>();
   const listeners = new Set<() => void>();
@@ -267,7 +267,7 @@ export function createGridSidePanels(engine: GridEngine, documentId: string): Gr
         formulas: num(json.formulas),
         comments: num(json.comments),
         tables: num(json.tables),
-        folder: folderOf(documentId),
+        folder: folderOf(typeof documentId === "function" ? documentId() : documentId),
       });
     }
   };

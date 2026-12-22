@@ -438,6 +438,11 @@ class PackageSession<E extends PackageEngine> {
         if (this.#draftTimer !== undefined) this.#timers.clear(this.#draftTimer);
         this.#draftTimer = undefined;
         this.#dropDraft();
+      } else {
+        // La bozza di ciò che si è scritto intanto è della revisione di prima,
+        // e un'apertura la metterebbe da parte: si rifà su questa.
+        this.#drafted = -1;
+        this.#armDraft();
       }
       this.#changed();
       this.#emit({ kind: "saved", id: this.id });

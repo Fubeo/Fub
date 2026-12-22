@@ -13,6 +13,7 @@ import "./preferences.css";
 import { errorText } from "../../../host/errors";
 import { t } from "../../../i18n/strings";
 import { isShortChoice, matchesTerms, normalizeSearch, searchTerms } from "../../../panels/settings-model";
+import { createSegments, moveThumb, segmentGroup } from "../../../panels/settings-segm";
 import { THEME_KEY } from "../../../theme/theme";
 import { openLifetime, type Lifetime, type Teardown } from "../../../ui/lifetime";
 import { Race } from "../../../ui/race";
@@ -219,24 +220,15 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
     // Un valore fuori dalle scelte resta visibile solo in una tendina: in un
     // gruppo nessun bottone risulterebbe acceso.
     if (isShortChoice(kind.options) && kind.options.some((option) => option.value === value)) {
-      const group = node("div", "segmented segmented--wide setting-segmented");
-      group.id = id;
-      group.setAttribute("role", "radiogroup");
-      group.setAttribute("aria-labelledby", `${id}-label`);
-      for (const option of kind.options) {
-        const radio = document.createElement("button");
-        radio.type = "button";
-        radio.className = "segmented-option";
-        radio.setAttribute("role", "radio");
-        radio.setAttribute("aria-checked", String(option.value === value));
-        radio.dataset.choice = option.value;
-        radio.textContent = option.label || option.value;
-        group.append(radio);
-      }
-      // Il gruppo muore col prossimo disegno: i suoi ascolti con lui.
+      const group = segmentGroup(id, kind.options.map((option) => ({ value: option.value, label: option.label || option.value })), value);
+      // Gli ascolti vivono quanto il gruppo, che può passare da un disegno
+      // all'altro.
       const own = openLifetime();
-      owned.push(own);
-      radioGroup(own, group, (radio) => write(radio.dataset.choice ?? "", radio.textContent ?? "")).settle();
+      owned.set(group, own);
+      radioGroup(own, group, (radio) => {
+        moveThumb(group);
+        write(radio.dataset.choice ?? "", radio.textContent ?? "");
+      }).settle();
       return group;
     }
     const select = document.createElement("select");
@@ -292,7 +284,8 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
   };
 
   // I gruppi di scelta disegnati adesso: si chiudono al prossimo disegno.
-  let owned: Lifetime[] = [];
+  const owned = new Map<HTMLElement, Lifetime>();
+  const segments = createSegments(lifetime);
 
   const entryRow = (entry: Entry, themeName: string): HTMLElement => {
     const { spec } = entry;
@@ -408,8 +401,6 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
     const held: Stop | null = active instanceof HTMLElement && list.contains(active)
       ? { id: active.id, key: active.closest<HTMLElement>("[data-theme-setting]")?.dataset.themeSetting ?? "" }
       : null;
-    for (const own of owned) own.close();
-    owned = [];
     const entries = current?.entries ?? [];
     const name = current?.themeName ?? "";
     title.textContent = t("prefs.theme.title", { theme: name });
@@ -420,8 +411,16 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
     lock.hidden = !locked();
     trouble.textContent = readFailure === null ? "" : t("prefs.theme.read_failed", { reason: readFailure });
     trouble.hidden = readFailure === null;
-    list.replaceChildren(...entries.map((entry) => entryRow(entry, name)));
+    const rows = entries.map((entry) => entryRow(entry, name));
+    segments.keep(list, rows);
+    list.replaceChildren(...rows);
+    for (const [group, own] of owned) {
+      if (list.contains(group)) continue;
+      own.close();
+      owned.delete(group);
+    }
     place();
+    segments.sync(list);
     // Su un controllo spento per l'attesa il fuoco non si posa: lo riprende il
     // disegno dopo l'esito.
     if (held !== null) standIn(held)?.focus({ preventScroll: true });
@@ -489,7 +488,7 @@ export function themeSettings(lifetime: Lifetime, panel: HTMLElement, body: HTML
   lifetime.add(() => {
     swapped.delete(listen);
     unsubscribe();
-    for (const own of owned) own.close();
+    for (const own of owned.values()) own.close();
   });
   listen();
 

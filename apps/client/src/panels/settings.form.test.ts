@@ -372,8 +372,12 @@ describe("il controllo nasce dalla forma del dato", () => {
     const options = [{ value: "a", label: "A" }, { value: "b", label: "B" }, { value: "c", label: "C" }];
     await openPanel([entry("editor.indent", { kind: "choice", default: "a", options }, "a")]);
     const b = document.querySelector<HTMLButtonElement>('#setting-editor\\.indent [data-choice="b"]')!;
+    const group = b.parentElement!;
     b.click();
     await vi.waitFor(() => expect(document.querySelector(".setting-reset")).not.toBeNull());
+    // La riga si è ridisegnata, il pozzetto col foglietto è quello di prima.
+    expect(document.getElementById("setting-editor.indent")).toBe(group);
+    expect(group.querySelectorAll(":scope > .thumb")).toHaveLength(1);
     await vi.waitFor(() => {
       const focused = document.activeElement as HTMLElement | null;
       expect(focused?.dataset.choice).toBe("b");
@@ -953,8 +957,10 @@ describe("il perché delle animazioni ridotte di partenza", () => {
     stored.value = "calm";
     stored.source = "machine";
     settingChanged("appearance.motion");
-    await vi.waitFor(() => expect(document.getElementById("setting-appearance.motion")).not.toBe(control));
-    // La via per riga, non il ridisegno intero: la riga è lo stesso nodo.
+    await vi.waitFor(() => expect(control?.querySelector('[data-choice="calm"]')?.getAttribute("aria-checked")).toBe("true"));
+    // La via per riga, non il ridisegno intero: la riga è lo stesso nodo, e
+    // la scelta breve con lei (il suo foglietto non salta).
+    expect(document.getElementById("setting-appearance.motion")).toBe(control);
     expect(rowOf()).toBe(before);
     const note = document.getElementById("setting-appearance.motion-default-why")!;
     expect(note.textContent).toContain(why);

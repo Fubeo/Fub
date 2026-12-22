@@ -710,6 +710,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
  "canvas.edge_to_end": "To end",
  "canvas.too_large": "Canvas exceeds the interactive limit; use Source mode.",
  "canvas.card.loading": "Opening…",
+ "canvas.card.refused_text": "“{text}” did not enter {name}, and its card has closed: type it again if you need it",
  "canvas.card.unreadable": "Can't show {name}",
  "canvas.card.pdf_locked": "{name} is password-protected and Fub can't open it: open it with another app. The file stays as it is.",
  "canvas.card.page": "{page} / {pages}",

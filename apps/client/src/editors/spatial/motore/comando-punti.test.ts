@@ -44,7 +44,7 @@ describe("motore/comando-punti: i comandi della barretta sui punti scelti", () =
     const { ctx, comando, spia } = finto([PUNTO], esito());
     await comandoSuiPunti(ctx, COMANDO_CONVERTI_PUNTI, { to: "smooth" });
     expect(comando).toHaveBeenCalledWith({ id: "disegno.path.convertAnchors", selection: ["p1"], value: { to: "smooth", anchors: [PUNTO] } });
-    expect(spia.select).toHaveBeenCalledWith(["p1"]);
+    expect(spia.select).toHaveBeenCalledWith(["p1"], true);
     expect(spia.rileggiStato).toHaveBeenCalledWith("directSelection");
   });
 

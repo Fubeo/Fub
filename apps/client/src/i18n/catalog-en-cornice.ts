@@ -654,6 +654,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.workbook.apply_failed": "The change did not go in: {error}",
 "grid.workbook.not_loaded": "These cells are not read yet: try again in a moment.",
 "grid.workbook.journal_invalid": "The pending changes cannot be read, and the grid adds no more.",
+"grid.workbook.refused_text": "Not entered: “{text}”.",
 "grid.workbook.too_many": "Too many pending changes: save, then go on.",
 "grid.workbook.formula": "This workbook takes no formulas. For text that starts with =, type an apostrophe first.",
 "grid.workbook.command_off": "The command cannot run here: {reason}",

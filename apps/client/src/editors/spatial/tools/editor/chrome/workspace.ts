@@ -277,7 +277,8 @@ export function installWorkspace(ctx: EditorContext): void {
               attivo: () => vuoleCompleto(),
               selezione: () => ctx.selection,
               strumento: (id) => ctx.sceltaMotore(id),
-              seleziona: (ids) => ctx.select(ids),
+              seleziona: (ids) => ctx.select(ids, true),
+              inFila: (lavoro, tarda) => ctx.inFila(lavoro, tarda),
               anteprima: (anteprima) =>
                 ctx.showShape(
                   anteprima === null ? null : (elemDi(anteprima.shape) ?? segniComeForma(anteprima.overlays ?? [], ctx.camera.scale)),
