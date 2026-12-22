@@ -48,7 +48,7 @@ vi.mock("../panels/settings", () => ({
 vi.mock("../host/ipc", () => ({ api: { setViewState: async () => {} } }));
 
 import type { ViewSpec } from "../host/contract";
-import { t } from "../i18n/strings";
+import { catalogFor, t } from "../i18n/strings";
 import { activeTab, defaultLayout, layout, setLayout } from "../state/layout";
 import {
   applyIntent,
@@ -206,6 +206,13 @@ describe("l'intento delle Impostazioni", () => {
 });
 
 describe("l'intento della scheda dell'ispettore (S2 T13)", () => {
+  it("un pannello che non si vede: l'avviso vale se è spento e se manca un file che lo mostri", () => {
+    for (const key of ["explorer.used_by_missing", "note_facts.history_missing"]) {
+      expect(catalogFor("it")[key]).toMatch(/spento nelle funzioni, o .*file/);
+      expect(catalogFor("en")[key]).toMatch(/turned off in the features, or .*file/);
+    }
+  });
+
   it("apre l'ispettore sulla scheda chiesta, e dice quando i Collegamenti non ci sono", async () => {
     inspector.asked.length = 0;
     inspector.revealed.length = 0;

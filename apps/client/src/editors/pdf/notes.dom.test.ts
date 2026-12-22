@@ -5,6 +5,7 @@ import { createAnnotationSession } from "./annotation-session";
 import type { PdfDoc, PdfTileHandle } from "./doc";
 import { PDF_HAND } from "./hand";
 import { closeNote, openNote } from "./notes";
+import { commitFields, fieldsHold } from "../../state/open-fields";
 import { mountPdfView } from "./view";
 
 function makeDoc(): PdfDoc {
@@ -207,4 +208,116 @@ describe("editors/pdf/notes", () => {
     view.destroy();
     session.dispose();
   });
+
+  it("chi porta via la pagina scrive il foglietto aperto, e se il file lo rifiuta il testo resta", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const seed = createAnnotationStore({
+      source: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="notes.pdf"></svg>`,
+      fubannId: "Libri/notes.pdf.fubann",
+      pdfId: "Libri/notes.pdf",
+      writable: true,
+    });
+    seed.add(1, { k: "note", c: "giallo", x: 50, y: 60, text: "Appunto" });
+    const session = createAnnotationSession({
+      pdfId: "Libri/notes.pdf",
+      host: {
+        retain: () => () => {},
+        readForSurface: async () => {
+          throw new Error("not found");
+        },
+        attachSurface: () => () => {},
+        acceptSurfaceChange: () => ({ accepted: true }) as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>,
+        flush: async () => true,
+      },
+      initialSource: seed.text(),
+    });
+    const view = mountPdfView(host, { title: "notes.pdf", documentId: "Libri/notes.pdf", doc: makeDoc(), annotations: session, openExternal: null, retry: () => {} });
+    view.setMode("edit");
+    const id = session.store.items(1)[0]!.id;
+    openNote(view.state, 1, id, false);
+    expect(fieldsHold()).toBe(false);
+    host.querySelector("textarea")!.value = "Riscritto";
+    expect(fieldsHold()).toBe(true);
+    session.store.setLocked(true);
+    expect((await commitFields()).map(({ doc }) => doc)).toEqual(["notes.pdf"]);
+    expect(host.querySelector(".pdk-note .pdk-nt")!.textContent).toBe("Riscritto");
+    expect(fieldsHold()).toBe(true);
+    session.store.setLocked(false);
+    expect(await commitFields()).toEqual([]);
+    expect(session.store.items(1)[0]!.text).toBe("Riscritto");
+    expect(fieldsHold()).toBe(false);
+    view.destroy();
+    session.dispose();
+  });
+
+  it.each([false, true])("chiudendo, un foglietto scrivibile (nuovo: %s) si scrive una volta sola", async (fresh) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    const seeded = session.store.items(1)[0]!.id;
+    const id = fresh ? (await session.add(1, { k: "note", c: "giallo", x: 80, y: 90, text: "" }))!.id : seeded;
+    openNote(view.state, 1, id, fresh);
+    host.querySelector("textarea")!.value = "Riscritto";
+    let writes = 0;
+    for (const name of ["set", "complete"] as const) {
+      const real = session[name].bind(session) as (...args: unknown[]) => Promise<boolean>;
+      Object.assign(session, { [name]: (...args: unknown[]) => { writes++; return real(...args); } });
+    }
+    expect(await commitFields()).toEqual([]);
+    expect(writes).toBe(1);
+    expect(fieldsHold()).toBe(false);
+    const textOf = (): string | undefined => session.store.items(1).find((mark) => mark.id === id)?.text;
+    expect(textOf()).toBe("Riscritto");
+    // Un Annulla solo: il testo di prima, o niente foglietto se è nato adesso.
+    await session.undo();
+    expect(textOf()).toBe(fresh ? undefined : "Appunto");
+    view.destroy();
+    session.dispose();
+  });
+
+  it("un foglietto che il file rifiuta si lascia con Esc, e la chiusura non resta ferma", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const { view, session } = written(host);
+    openNote(view.state, 1, session.store.items(1)[0]!.id, false);
+    host.querySelector("textarea")!.value = "Riscritto";
+    session.store.setLocked(true);
+    expect((await commitFields())[0]!.reason).toContain("Esc");
+    const note = host.querySelector<HTMLElement>(".pdk-note")!;
+    expect(note.contains(document.activeElement)).toBe(true);
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(host.querySelector(".pdk-note")).toBeNull();
+    expect(fieldsHold()).toBe(false);
+    expect(session.store.items(1)[0]!.text).toBe("Appunto");
+    view.destroy();
+    session.dispose();
+  });
 });
+
+/// Un PDF in Modifica con un foglietto già scritto nel suo file.
+function written(host: HTMLElement) {
+  const seed = createAnnotationStore({
+    source: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" fub:annotates="notes.pdf"></svg>`,
+    fubannId: "Libri/notes.pdf.fubann",
+    pdfId: "Libri/notes.pdf",
+    writable: true,
+  });
+  seed.add(1, { k: "note", c: "giallo", x: 50, y: 60, text: "Appunto" });
+  const session = createAnnotationSession({
+    pdfId: "Libri/notes.pdf",
+    host: {
+      retain: () => () => {},
+      readForSurface: async () => {
+        throw new Error("not found");
+      },
+      attachSurface: () => () => {},
+      acceptSurfaceChange: () => ({ accepted: true }) as unknown as ReturnType<import("./annotation-session").PdfAnnotationHost["acceptSurfaceChange"]>,
+      flush: async () => true,
+    },
+    initialSource: seed.text(),
+  });
+  const view = mountPdfView(host, { title: "notes.pdf", documentId: "Libri/notes.pdf", doc: makeDoc(), annotations: session, openExternal: null, retry: () => {} });
+  view.setMode("edit");
+  return { view, session };
+}

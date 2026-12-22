@@ -440,7 +440,8 @@ function drawModeFigure(
 /// aspetta, rosso per un salvataggio non riuscito.
 export function markSaving(bar: HTMLElement, path: string): void {
   bar.toggleAttribute("data-dirty", documentSessions.isDirty(path));
-  const saving = documentSessions.get(path)?.saveState() ?? null;
+  // `saveState` della collezione conosce anche i documenti a pacchetto (un Word).
+  const saving = documentSessions.saveState(path);
   bar.toggleAttribute("data-conflict", saving === "conflitto");
   bar.toggleAttribute("data-fail", saving === "fallito");
 }

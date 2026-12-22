@@ -22,6 +22,7 @@ import type { SurfaceCellSelectionSource } from "../../../editors/core/registry"
 import { onLanguage, t } from "../../../i18n/strings";
 import { keepFocusOnPress } from "../../../kit/keep-focus";
 import { registerPaneStatusFooter } from "../../../panels/document-head";
+import { paneSaveState, surfaceStatusFollower } from "../../../panels/pane-stats";
 import { paneOf } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
 import { activeDoc, activeTab, layout } from "../../../state/layout";
@@ -215,15 +216,19 @@ export function mountPaneStatus(lifetime: Lifetime): HTMLElement | null {
   });
 
   // ── Salvataggio (.status-save) ──
+  const saveFollower = surfaceStatusFollower(() => drawSave());
+  lifetime.add(() => saveFollower.stop());
   const drawSave = (): void => {
     const doc = state.vaultRoot ? activeDoc(layout.focus) : null;
-    if (!doc) {
+    const status = doc ? paneOf(layout.focus)?.surface?.status ?? null : null;
+    saveFollower.follow(status);
+    // Senza una sessione, o di un file che non si è letto, non si dice niente.
+    const saveState = doc ? paneSaveState(doc, status) : null;
+    if (saveState === null) {
       saveBtn.hidden = true;
       markSaveAlert(false);
       return;
     }
-    const session = documentSessions.get(doc);
-    const saveState: SaveState = session?.saveState() ?? documentSessions.saveSummary().state;
     const vis = saveVisual(saveState);
     saveBtn.hidden = false;
     if (saveBtn.dataset.state !== vis.attr) saveBtn.dataset.state = vis.attr;

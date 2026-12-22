@@ -169,6 +169,7 @@ function lazily(
   /// Chi segue le schede dell'ispettore: le tiene l'involucro, e passano alla
   /// superficie quando arriva.
   const panelListeners = new Set<() => void>();
+  const pendingListeners = new Set<(on: boolean) => void>();
   const panelReveals = new Set<(id: string) => void>();
   /// Chi segue la banda di stato, allo stesso modo.
   const statusListeners = new Set<() => void>();
@@ -194,7 +195,11 @@ function lazily(
     const unsubscribeStanding = mounted.standing?.subscribe(() => {
       for (const listener of [...standingListeners]) listener();
     });
+    const unsubscribePending = mounted.buffer?.watchPending?.((on) => {
+      for (const listener of [...pendingListeners]) listener(on);
+    });
     stopPanels = () => {
+      unsubscribePending?.();
       unsubscribeList?.();
       offShow?.();
       unsubscribeStatus?.();
@@ -254,6 +259,12 @@ function lazily(
         text = typeof update === "string" ? update : update.text;
       },
       getDoc: () => surface?.buffer?.getDoc() ?? text ?? "",
+      pendingText: () => surface?.buffer?.pendingText?.() ?? null,
+      commitPending: () => surface?.buffer?.commitPending?.(),
+      watchPending(listener) {
+        pendingListeners.add(listener);
+        return () => pendingListeners.delete(listener);
+      },
     },
     focus: () => {
       if (surface !== null) surface.focus?.();
@@ -285,6 +296,7 @@ function lazily(
         return surface?.status?.counts ?? false;
       },
       items: () => surface?.status?.items() ?? [],
+      unreadable: () => surface?.status?.unreadable?.() ?? false,
       subscribe(listener) {
         statusListeners.add(listener);
         return () => statusListeners.delete(listener);
@@ -326,6 +338,7 @@ function lazily(
       stopPanels?.();
       stopPanels = null;
       panelListeners.clear();
+      pendingListeners.clear();
       panelReveals.clear();
       statusListeners.clear();
       standingListeners.clear();

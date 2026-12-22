@@ -702,6 +702,22 @@ describe("la collezione delle sessioni con le sessioni del pacchetto", () => {
     expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("mio");
   });
 
+  it("la pagina che sta per sparire: ciò che non è in bozza si dice, e la bozza parte subito", async () => {
+    const r = rig();
+    const collection = new DocumentSessionCollection(fakeApi(), () => null);
+    collection.attachPackages(r.sessions);
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    expect(collection.protectNow()).toEqual([]);
+    r.port.writePackage.mockRejectedValue(new Error("disco pieno"));
+    lease.engine.text = "mio";
+    lease.edited("a");
+    expect(collection.protectNow()).toEqual([DOC]);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("mio");
+    expect(collection.protectNow()).toEqual([]);
+  });
+
   it("una copia è un documento nuovo, e non prende il posto di uno che c'è", async () => {
     const r = rig();
     await r.sessions.createCopy("copia.docx", enc("tradotto"));

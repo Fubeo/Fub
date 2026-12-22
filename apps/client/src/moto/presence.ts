@@ -91,20 +91,24 @@ function copyLiveState(original: Element, copy: Element): void {
   }
 }
 
-/// Misura `el` e ne prepara l'immagine. Va chiamata **prima** di toglierlo o
-/// nasconderlo; poi il chiamante cambia lo stato e chiama `play`. Nel livello
-/// «ridotto» non crea niente, qualunque sia `whenReduced`.
-export function prepareExit(el: HTMLElement, options: PrepareOptions = {}): Ghost {
-  if (motionLevel() === "reduced" || motionDriver().instant || !el.isConnected) return IDLE;
-  // Se stava ancora entrando, l'immagine prosegue da quella posa: il
-  // rettangolo si misura a riposo e la posa passa alla corsa d'uscita.
-  const inherit = liveState(el);
-  halt(el);
-  const box = el.getBoundingClientRect();
-  // Un elemento senza riquadro (già nascosto) non ha un'uscita da mostrare.
-  if (box.width === 0 && box.height === 0) return IDLE;
+/// La copia ferma di un elemento, senza identità: inerte e fuori dalla vista
+/// di chi legge lo schermo.
+export interface StillCopy {
+  readonly node: HTMLElement;
+  /// Rimette lo scorrimento di ciò che dentro scorreva: `cloneNode` non lo
+  /// porta con sé, e vale solo dopo aver posato la copia.
+  restoreScroll(): void;
+}
 
-  const kept = keptChildren(el, options.cutBelow);
+/// Copia `el` com'è adesso, con le sue prime `kept` figlie dirette. La usa
+/// `prepareExit` per l'immagine che esce sopra la pagina, e chi vuole
+/// un'immagine che resti nel flusso e lasci il posto agli altri poco a poco.
+/// `visit` riceve ogni coppia originale-copia; la prima è `el`.
+export function stillCopy(
+  el: HTMLElement,
+  kept = el.children.length,
+  visit?: (original: Element, copy: Element) => void,
+): StillCopy {
   let node: HTMLElement;
   if (kept === el.children.length) {
     node = el.cloneNode(true) as HTMLElement;
@@ -120,26 +124,54 @@ export function prepareExit(el: HTMLElement, options: PrepareOptions = {}): Ghos
     root,
     ...[...root.children].slice(0, count).flatMap((child) => [child, ...child.querySelectorAll("*")]),
   ];
-  const originals = subtree(el, kept);
   const copies = subtree(node, kept);
   const scrolled: [Element, number, number][] = [];
+  subtree(el, kept).forEach((original, index) => {
+    const copy = copies[index]!;
+    copyLiveState(original, copy);
+    if (original.scrollTop || original.scrollLeft) {
+      scrolled.push([copy, original.scrollTop, original.scrollLeft]);
+    }
+    visit?.(original, copy);
+  });
+  node.setAttribute("aria-hidden", "true");
+  node.toggleAttribute("inert", true);
+  return {
+    node,
+    restoreScroll() {
+      for (const [copy, top, left] of scrolled) {
+        copy.scrollTop = top;
+        copy.scrollLeft = left;
+      }
+    },
+  };
+}
+
+/// Misura `el` e ne prepara l'immagine. Va chiamata **prima** di toglierlo o
+/// nasconderlo; poi il chiamante cambia lo stato e chiama `play`. Nel livello
+/// «ridotto» non crea niente, qualunque sia `whenReduced`.
+export function prepareExit(el: HTMLElement, options: PrepareOptions = {}): Ghost {
+  if (motionLevel() === "reduced" || motionDriver().instant || !el.isConnected) return IDLE;
+  // Se stava ancora entrando, l'immagine prosegue da quella posa: il
+  // rettangolo si misura a riposo e la posa passa alla corsa d'uscita.
+  const inherit = liveState(el);
+  halt(el);
+  const box = el.getBoundingClientRect();
+  // Un elemento senza riquadro (già nascosto) non ha un'uscita da mostrare.
+  if (box.width === 0 && box.height === 0) return IDLE;
+
   /// Ciò che dentro l'elemento era ancora in corsa (un dialogo che saliva sul
   /// suo velo): nell'immagine prosegue verso il riposo da dov'era, invece di
   /// saltarci. L'elemento stesso no: la sua posa passa alla corsa d'uscita.
   const carried: [Element, (typeof TARGETS)[number], MotionState][] = [];
-  originals.forEach((original, index) => {
-    copyLiveState(original, copies[index]);
-    if (original.scrollTop || original.scrollLeft) {
-      scrolled.push([copies[index], original.scrollTop, original.scrollLeft]);
-    }
+  const copy = stillCopy(el, keptChildren(el, options.cutBelow), (original, twin) => {
     for (const pseudo of TARGETS) {
-      if (index === 0 && pseudo === "") continue;
+      if (original === el && pseudo === "") continue;
       const state = liveState(original, pseudo);
-      if (state) carried.push([copies[index], pseudo, state]);
+      if (state) carried.push([twin, pseudo, state]);
     }
   });
-  node.setAttribute("aria-hidden", "true");
-  node.toggleAttribute("inert", true);
+  const { node } = copy;
   for (const [property, value] of Object.entries(FIXED)) node.style.setProperty(property, value);
   node.style.setProperty("width", `${box.width}px`);
   node.style.setProperty("height", `${box.height}px`);
@@ -161,24 +193,21 @@ export function prepareExit(el: HTMLElement, options: PrepareOptions = {}): Ghos
       if (landed.left !== box.left || landed.top !== box.top) {
         place(2 * box.left - landed.left, 2 * box.top - landed.top);
       }
-      for (const [copy, top, left] of scrolled) {
-        copy.scrollTop = top;
-        copy.scrollLeft = left;
-      }
+      copy.restoreScroll();
       const to: Pose = spec.to ?? { opacity: 0 };
       const motion = launch(node, { ...spec, to }, {
         inherit,
         limit: EXIT_SAFETY_MS,
         onEnd() {
           node.remove();
-          for (const [copy, pseudo] of carried) halt(copy, pseudo);
+          for (const [twin, pseudo] of carried) halt(twin, pseudo);
           if (ghosts.get(el)?.node === node) ghosts.delete(el);
         },
       });
       if (!motion.running) return motion;
       ghosts.set(el, { node, motion });
-      for (const [copy, pseudo, state] of carried) {
-        launch(copy, { pseudo: pseudo || undefined, lifetime: spec.lifetime }, { inherit: state, limit: EXIT_SAFETY_MS });
+      for (const [twin, pseudo, state] of carried) {
+        launch(twin, { pseudo: pseudo || undefined, lifetime: spec.lifetime }, { inherit: state, limit: EXIT_SAFETY_MS });
       }
       return motion;
     },

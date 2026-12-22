@@ -18,6 +18,7 @@ function mount() {
   let stato = "Da fare";
   // La risposta di `derive` si può tenere ferma, per le prove sull'ordine.
   let hold: Promise<void> | null = null;
+  let broken = false;
   const queryIndex = vi.fn(async (request: IndexQuery): Promise<IndexResult> => {
     // La risposta dell'IPC arriva in un altro giro, come quella vera.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -29,6 +30,7 @@ function mount() {
       })) } };
     }
     const query = request.kind === "custom" ? request.query as { op: string; rows?: { doc: string; props: Record<string, { value: string }> }[] } : null;
+    if (query?.op === "parse" && broken) throw new Error("base: yaml rotto");
     if (query?.op === "parse") return { kind: "custom", value: { views: ["Tabella"], types: ["table"] } };
     if (query?.op === "plan") return { kind: "custom", value: {
       view: "Tabella", view_type: "table", columns: ["stato"], column_labels: {}, required_props: ["stato"], all_properties: false,
@@ -48,7 +50,8 @@ function mount() {
   const derives = () => queryIndex.mock.calls.filter(([q]) => q.kind === "custom" && (q.query as { op: string }).op === "derive").length;
   const reads = () => queryIndex.mock.calls.filter(([q]) => q.kind === "documents" && (q.page?.offset ?? 0) === 0).length;
   return {
-    host, queryIndex, derives, reads,
+    host, surface, queryIndex, derives, reads,
+    breakFile: (next: boolean) => { broken = next; },
     save: (value: string) => { stato = value; },
     holdDerive: () => { let release = () => {}; hold = new Promise<void>((resolve) => { release = resolve; }); return () => { hold = null; release(); }; },
     close: () => { surface.destroy(); host.remove(); },
@@ -181,5 +184,22 @@ describe("una Base rilegge il vault una volta per salvataggio (#520)", () => {
       expect(cell(base.host)).toBe("Fatto");
       expect(base.derives()).toBe(derives + 2);
     } finally { base.close(); }
+  });
+
+  it("un file .base che non si legge lo dice allo stato, finché non torna a leggersi", async () => {
+    const base = mount();
+    await settle(base);
+    const status = base.surface.status!;
+    const heard = vi.fn();
+    status.subscribe(heard);
+    expect(status.unreadable!()).toBe(false);
+    base.breakFile(true);
+    base.surface.buffer.setDoc("views: [");
+    await vi.waitFor(() => expect(status.unreadable!()).toBe(true));
+    expect(heard).toHaveBeenCalledOnce();
+    base.breakFile(false);
+    base.surface.buffer.setDoc("views:\n  - {name: Tabella, type: table}\n");
+    await vi.waitFor(() => expect(status.unreadable!()).toBe(false));
+    base.close();
   });
 });

@@ -85,6 +85,8 @@ describe("static editor surfaces and language changes", () => {
 
     expect(element.textContent).toBe("Nessuna superficie disponibile");
     expect(element.getAttribute("role")).toBe("alert");
+    // La superficie d'errore non ha letto niente: di lei non si dice «Salvato».
+    expect(surface.status!.unreadable!()).toBe(true);
 
     i18n.language = "en";
     for (const listener of [...i18n.listeners]) listener();

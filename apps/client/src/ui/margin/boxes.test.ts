@@ -2,7 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLifetime } from "../lifetime";
 import { mountMarginBoxes } from "./boxes";
-import { BOX_MIN, defaultLayout, type MarginLayout, type MarginView } from "./model";
+import { notify } from "../notify";
+import { BOX_MIN, defaultLayout, withBox, withIcon, withoutTab, type MarginLayout, type MarginView } from "./model";
+
+vi.mock("../notify", async (original) => ({ ...(await original<typeof import("../notify")>()), notify: vi.fn() }));
+
+/** L'ultimo avviso dato: che cosa dice, che cosa promette il bottone, e il gesto. */
+function lastNotice(): { text: string; label: string; run: () => void } {
+  const [text, , action] = vi.mocked(notify).mock.lastCall!;
+  const { label, run } = action as { label: string; run: () => void };
+  return { text: String(text), label, run };
+}
 
 function makeBoxEl(viewId: string, height = 160): HTMLElement {
   const el = document.createElement("section");
@@ -77,8 +87,8 @@ describe("ui/margin/boxes (T11)", () => {
       titleOf: (id) => id,
       iconOf: () => undefined,
       getLayout: () => layout,
-      setLayout: (next) => {
-        layout = next;
+      change: (edit) => {
+        layout = edit(layout);
       },
       getFileGroup: () => "nota",
       onNewTab: vi.fn(),
@@ -151,7 +161,7 @@ describe("ui/margin/boxes (T11)", () => {
       titleOf: (id) => (id === "outline" ? "Struttura" : id),
       iconOf: (id) => (id === "outline" ? "outline" : undefined),
       getLayout: () => layout,
-      setLayout: () => {},
+      change: () => {},
       getFileGroup: () => group,
       onNewTab: () => {},
     });
@@ -177,5 +187,139 @@ describe("ui/margin/boxes (T11)", () => {
     expect(labels2).toEqual(["Nessun file a fuoco: le schede del file compaiono quando ne guardi uno.", "Nuova scheda del Vault…"]);
     closeContextMenu();
     life.close();
+  });
+
+  /** I riquadri della prima scheda di una nota, montati su una disposizione vera. */
+  function mountNote(reveal = vi.fn()) {
+    const life = openLifetime();
+    let layout: MarginLayout = defaultLayout();
+    const boxes = mountMarginBoxes({
+      pane,
+      stack,
+      stackBox,
+      mtabs,
+      guide,
+      addBtn,
+      lifetime: life,
+      views: ["outline", "history", "backlinks", "properties"].map((id): MarginView => ({ id, kind: "document" })),
+      titleOf: (id) => (id === "outline" ? "Struttura" : id === "history" ? "Cronologia" : id),
+      iconOf: () => undefined,
+      getLayout: () => layout,
+      change: (edit) => {
+        layout = edit(layout);
+      },
+      getFileGroup: () => "nota",
+      onNewTab: vi.fn(),
+      reveal,
+    });
+    return {
+      life,
+      boxes,
+      reveal,
+      layout: () => layout,
+      change: (fn: (from: MarginLayout) => MarginLayout) => {
+        layout = fn(layout);
+      },
+      ids: (tabId: string) => layout.tabs.find((x) => x.id === tabId)?.boxes.map((b) => b.view),
+    };
+  }
+
+  it("togliere un riquadro lo dice, e «Annulla» rimette quello, tenendo ciò che è cambiato dopo", () => {
+    const m = mountNote();
+    m.boxes.removeBox("outline");
+    const said = lastNotice();
+    expect(said.text).toBe("«Struttura» non è più in questa scheda.");
+    expect(said.label).toBe("Annulla");
+    m.change((from) => withIcon(from, "n2", "flag"));
+    said.run();
+    expect(m.ids("n1")).toEqual(["outline", "history"]);
+    expect(m.layout().tabs.find((x) => x.id === "n2")?.icon).toBe("flag");
+    m.life.close();
+  });
+
+  it("«Annulla» di un riquadro la cui scheda non c'è più lo rimette nella scheda ricordata del gruppo", () => {
+    const m = mountNote();
+    m.boxes.removeBox("outline");
+    const said = lastNotice();
+    m.change((from) => withoutTab(from, "n1"));
+    said.run();
+    expect(m.ids("n2")).toContain("outline");
+    m.life.close();
+  });
+
+  it("spostare un riquadro dice in quale scheda è finito, e «Mostra» la apre", () => {
+    const m = mountNote();
+    m.boxes.moveBox("outline", "n2");
+    const said = lastNotice();
+    expect(said.text).toBe("«Struttura» è nella scheda «Legami».");
+    expect(said.label).toBe("Mostra");
+    expect(m.layout().last.nota).not.toBe("n2");
+    said.run();
+    expect(m.layout().last.nota).toBe("n2");
+    expect(m.reveal).toHaveBeenCalledWith("outline");
+    m.life.close();
+  });
+
+  it("spostarlo in una scheda che lo ha già la apre e lo mostra, senza toglierlo da qui", () => {
+    const m = mountNote();
+    m.change((from) => withBox(from, "n2", { id: "outline", kind: "document" }, "fit"));
+    m.boxes.moveBox("outline", "n2");
+    expect(m.layout().last.nota).toBe("n2");
+    expect(m.reveal).toHaveBeenCalledWith("outline");
+    expect(m.ids("n1")).toEqual(["outline", "history"]);
+    expect(m.ids("n2")?.filter((id) => id === "outline")).toHaveLength(1);
+    m.life.close();
+  });
+
+  /** Comincia a trascinare il bordo di «Struttura»: `at` dice la guida a quell'altezza. */
+  function dragEdge() {
+    const m = mountNote();
+    m.boxes.setHeight("history", 200);
+    const outline = makeBoxEl("outline", 120);
+    const history = makeBoxEl("history", 200);
+    stack.append(outline, history);
+    // Alto quanto il contenuto è 250 (margini interni compresi); adesso è 120.
+    Object.defineProperty(outline, "offsetHeight", { configurable: true, get: () => (outline.dataset.h === "fit" ? 250 : 120) });
+    const body = outline.querySelector<HTMLElement>(".box-b")!;
+    body.style.padding = "10px 0";
+    Object.defineProperty(body, "clientHeight", { configurable: true, value: 90 });
+    Object.defineProperty(body, "scrollHeight", { configurable: true, value: 220 });
+    stackBox.getBoundingClientRect = () => new DOMRect(0, 0, 300, 900);
+    outline.getBoundingClientRect = () => new DOMRect(0, 0, 300, 120);
+
+    const say = guide.querySelector("span")!;
+    outline
+      .querySelector(".box-size")!
+      .dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientY: 120 }));
+    const at = (height: number) => {
+      window.dispatchEvent(new PointerEvent("pointermove", { clientY: height }));
+      return guide.hidden ? null : say.textContent;
+    };
+    return {
+      at,
+      end: () => {
+        window.dispatchEvent(new PointerEvent("pointerup"));
+        m.life.close();
+      },
+    };
+  }
+
+  it("trascinando il bordo, ogni guida dice la sua misura", () => {
+    const { at, end } = dragEdge();
+    expect([200, 300, 450, 600].map(at)).toEqual([
+      "come «Cronologia»",
+      "un terzo della barra",
+      "metà della barra",
+      "due terzi della barra",
+    ]);
+    end();
+    expect(guide.hidden).toBe(true);
+  });
+
+  it("la guida del contenuto sta alla sua altezza vera, coi margini interni contati una volta", () => {
+    const { at, end } = dragEdge();
+    expect(at(270)).toBeNull();
+    expect(at(250)).toBe("tutto il contenuto");
+    end();
   });
 });
