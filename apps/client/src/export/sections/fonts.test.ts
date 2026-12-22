@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RenderedDocument } from "../../host/contract";
+import { webkitFaces } from "../../ui/font-face-test-support";
 import { printBlocks } from "../paginate/measure";
 import type { BlockSource, Scheduler } from "../paginate/slices";
 import { defaultProfile, type ExportProfile } from "../profile";
@@ -201,6 +202,18 @@ describe("i caratteri del vault", () => {
     // carattere; quello chiuso no.
     expect(reads).not.toContain("Caratteri/Riservata.otf");
     expect($('[id^="export-font-testo-"][data-vault="Caratteri/Aperta.ttf"]').style.fontFamily).toContain(vaultFamilyName("Caratteri/Aperta.ttf"));
+  });
+
+  it("aprire e chiudere lo spazio tante volte non lascia nessuna faccia (#920)", async () => {
+    const { kept, made } = webkitFaces();
+    for (let i = 0; i < 3; i++) {
+      await open();
+      expect(added.size).toBeGreaterThan(0);
+      space.close();
+      expect(added.size).toBe(0);
+    }
+    expect(made()).toBeGreaterThan(0);
+    expect(kept.size).toBe(0);
   });
 
   it("uno che la licenza non lascia incorporare non si sceglie: l'avviso lo dice e il testo resta in quello di Fub", async () => {

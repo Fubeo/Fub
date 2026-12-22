@@ -245,9 +245,9 @@ riquadro rimasto vuoto. Una linguetta nella vista sorgente lo dice nel testo,
 nel suggerimento e nel nome accessibile («vista sorgente»); aprire o chiudere
 la vista porta il focus sulla superficie montata al posto della precedente.
 
-Una view dell'ispettore nascosta (scheda o ispettore chiusi, concentrazione)
-non chiede `render_view`: un invito la segna da ridisegnare (`ui/views.ts`,
-`stale`) e tornando in vista chiede l'albero una volta sola; una risposta giunta
+Una view nascosta della barra destra ([a riquadri](../product/margin.md) sul
+computer, a schede sul telefono) non chiede `render_view`: un invito la segna
+da ridisegnare (`ui/views.ts`, `stale`) e tornando in vista chiede l'albero una volta sola; una risposta giunta
 a view nascosta aspetta in `pending`, se nessun invito l'ha invecchiata. Niente
 lavoro nel kernel a ogni salvataggio per ciò che nessuno guarda.
 

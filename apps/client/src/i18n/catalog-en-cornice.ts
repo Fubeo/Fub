@@ -740,7 +740,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "note_facts.comments.one": "{count} comment",
 "note_facts.comments": "{count} comments",
 "note_facts.comments.open": "Show the note's comments",
-"note_facts.history_missing": "The history panel is not there: it is turned off in the features.",
+"note_facts.history_missing": "The history panel can't be shown: it is turned off in the features, or no open file shows it.",
 "note_facts.comments_missing": "The comments panel is not there in this view.",
 "preview.query.more.one": "…and {count} more",
 "preview.query.more": "…and {count} more",
