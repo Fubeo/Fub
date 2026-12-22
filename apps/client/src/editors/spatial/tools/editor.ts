@@ -105,6 +105,7 @@
 // strumento disegna, o cambia la nota scelta, e PagSu e PagGiù cambiano
 // pagina.
 
+import type { CommitOutcome } from "../../../state/document-session-contract";
 import type { Lifetime } from "../../../ui/lifetime";
 import type { TextOperation } from "../../core/text-operation";
 import type { FontNotes, VaultFontPort } from "../fonts/vault";
@@ -451,6 +452,11 @@ export interface DrawEditor {
   /// Toglie o ridà la scrittura, per chi monta l'editor: la barra si spegne
   /// e i gesti non scrivono, ma il disegno si guarda.
   setReadOnly(readOnly: boolean): void;
+  /// Avvisa quando c'è del testo battuto sul foglio, o un tracciato aperto,
+  /// che il documento non ha ancora, e quando non c'è più.
+  watchPending(listener: (pending: boolean) => void): () => void;
+  /// Lo scrive adesso, in un passo; la promessa arriva quando è entrato.
+  commitPending(): Promise<CommitOutcome>;
   /// Sceglie l'oggetto il cui testo contiene il byte `offset` del file, e lo
   /// porta in vista; una tavola, sezione del disegno, la inquadra. `false`
   /// se nessun oggetto e nessuna tavola lo contiene.
@@ -731,6 +737,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       fit();
     },
     setReadOnly,
+    watchPending: (listener) => ctx.sospeso.ascolta(listener),
+    commitPending: () => ctx.sospeso.registra(),
     reveal,
     adopt,
     setSpace: (space, toolbar) => ctx.setSpace(space, toolbar),

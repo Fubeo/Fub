@@ -43,6 +43,7 @@ import {
 } from "./exv-geom";
 import { EXV_DEFAULT_STYLE, type ExvStyleState, type ExvSurfaceHost, type ExvToolId } from "./exv-host";
 import { center, col, exvBounds, family, num, type Pt } from "./exv-render";
+import { typedFile, typedValue, writeTyped, type ExvTyping } from "./exv-typed";
 import { exvWrite, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 
 /** Ciò che la superficie dà alla Modifica: il file, la camera, la tela. */
@@ -53,6 +54,8 @@ export interface ExvEditIO {
   text(): string;
   /** Scrive il file nuovo: la superficie lo rilegge e lo manda al documento. */
   write(next: string, origin: "input" | "undo" | "redo"): void;
+  /** Il testo che si batte è cambiato (`true`), o non c'è più: il documento non l'ha ancora. */
+  held?(on: boolean): void;
   /** Il tratto a mano (`draw.excalidraw-stroke`): il campo del testo prende la sua famiglia. Senza, a mano. */
   hand?(): boolean;
   /** Rilegge la scena dal testo, per annullare un gesto a metà. */
@@ -119,6 +122,10 @@ export interface ExvEditor {
   fading(): ReadonlySet<string>;
   /** Il testo che si sta battendo: la tela non lo disegna, lo mostra il riquadro. */
   typing(): string | null;
+  /** Il file col testo che si sta battendo dentro, per la bozza; `null` se non si batte niente. */
+  typedText(): string | null;
+  /** Chiude il testo che si sta battendo e lo scrive. */
+  settle(): void;
   /** Il doppio clic in Modifica: scrive dove si clicca, o dentro la forma. */
   doubleClick(event: MouseEvent): boolean;
   /** La camera si è mossa: il riquadro del testo la segue. */
@@ -747,7 +754,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   };
 
   // ——— il testo: si batte in un riquadro sopra la tela (`exvTextAt`, `exvTypeOpen`, `exvTypeDone`) ———
-  let typing: { t: ExvElement; c: ExvElement | null; isNew: boolean; was: string; w0: number } | null = null;
+  let typing: ExvTyping | null = null;
   const ta = document.createElement("textarea");
   ta.className = "exv-type";
   ta.hidden = true;
@@ -822,7 +829,8 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const T = typing;
     if (!T) return;
     typing = null;
-    const s = ta.value.replace(/\s+$/, "");
+    io.held?.(false);
+    const s = typedValue(ta.value);
     const had = document.activeElement === ta;
     ta.hidden = true;
     ta.value = "";
@@ -838,21 +846,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
       remove([q.id], "exv.act.untext");
       return back();
     }
-    q["rawText"] = s;
-    q["originalText"] = s;
-    const ch: ExvElement[] = [q];
-    if (c) {
-      fitText(c, q);
-      ch.push(c);
-    } else {
-      q["text"] = s;
-      [q["width"], q["height"]] = measure(s, num(q["fontSize"], 20), q["fontFamily"]);
-      if (q["textAlign"] === "center" && !T.isNew) q["x"] = r2(num(q["x"]) + ((T.w0 || num(q["width"])) - num(q["width"])) / 2);
-    }
-    if (T.isNew) {
-      scene()!.push(q);
-      if (c) c["boundElements"] = [...(Array.isArray(c["boundElements"]) ? (c["boundElements"] as unknown[]) : []), { type: "text", id: q.id }];
-    }
+    const ch = writeTyped(scene()!, T, s);
     sel = [c ? c.id : q.id];
     const m = by();
     const label = T.isNew
@@ -864,7 +858,10 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     if (tool === "text" && !locked) setTool("select");
     back();
   };
-  ta.addEventListener("input", place);
+  ta.addEventListener("input", () => {
+    place();
+    if (typing) io.held?.(true);
+  });
   ta.addEventListener("keydown", (event) => {
     if (event.key === "Escape" || (event.key === "Enter" && (event.ctrlKey || event.metaKey))) {
       event.preventDefault();
@@ -1438,6 +1435,13 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     },
     fading: () => erasing ?? new Set<string>(),
     typing: () => typing?.t.id ?? null,
+    typedText() {
+      const f = io.file();
+      if (!typing || !f?.ok) return null;
+      const s = typedValue(ta.value);
+      return s === typing.was || (!s && typing.isNew) ? io.text() : typedFile(f, typing, s, now(), io.codec);
+    },
+    settle: () => typeDone(true),
     doubleClick(event) {
       if (!editable() || typing) return false;
       event.preventDefault();
@@ -1454,6 +1458,7 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     synced() {
       if (typing) {
         typing = null;
+        io.held?.(false);
         ta.hidden = true;
         ta.value = "";
       }

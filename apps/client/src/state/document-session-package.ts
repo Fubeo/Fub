@@ -512,6 +512,13 @@ class PackageSession<E extends PackageEngine> {
     return this.#writeDraft();
   }
 
+  /** Se la pagina sparisse adesso si perderebbe del lavoro: `true`, e la bozza parte. */
+  protectNow(): boolean {
+    if (this.#closed || !this.#state.dirty || this.#drafted === this.#edits) return false;
+    void this.flushDraft();
+    return true;
+  }
+
   async handleExternalChange(source: Origin): Promise<ExternalChangeResult> {
     if (consumeOwnEcho(this.#state, source)) return { kind: "echo" };
     if (this.#closed || this.#gone) return { kind: "untracked" };
@@ -767,6 +774,10 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
       if (!await session.flushDraft()) unprotected.push(session.id);
     }
     return unprotected;
+  }
+
+  protectNow(): string[] {
+    return [...this.#sessions.values()].filter((session) => session.protectNow()).map((session) => session.id);
   }
 
   handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null {

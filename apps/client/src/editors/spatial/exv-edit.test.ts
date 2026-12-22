@@ -211,6 +211,42 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect(stage.dataset.tool).toBe("select");
   });
 
+  it("il testo che si batte si dice, sta nella bozza, e la sola lettura lo scrive prima di fermare", () => {
+    const { surface, root, stage, changes } = mount();
+    const held: boolean[] = [];
+    surface.buffer!.watchPending!((on) => held.push(on));
+    key(root, "t");
+    pointer(stage, "pointerdown", 200, 220);
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    expect(held).toEqual([]);
+    ta.value = "Ciao";
+    ta.dispatchEvent(new Event("input"));
+    expect(held).toEqual([true]);
+    // La bozza ha il testo dentro, e il disegno aperto non si tocca.
+    const draft = surface.buffer!.pendingText!()!;
+    expect(elements(draft).find((e) => e.type === "text")).toMatchObject({ originalText: "Ciao" });
+    expect(ta.hidden).toBe(false);
+    expect(changes).toHaveLength(0);
+    surface.setReadOnly!(true);
+    expect(changes).toHaveLength(1);
+    expect(elements(changes[0].text).find((e) => e.type === "text")).toMatchObject({ originalText: "Ciao" });
+    expect(held).toEqual([true, false]);
+    expect(surface.buffer!.pendingText!()).toBeNull();
+  });
+
+  it("commitPending scrive il testo dentro una forma, com'era nella bozza", () => {
+    const { surface, root, stage, changes } = mount();
+    stage.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: PAD + 330, clientY: PAD + 50 }));
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    ta.value = "dentro";
+    ta.dispatchEvent(new Event("input"));
+    const drafted = el(surface.buffer!.pendingText!()!, "r2");
+    void surface.buffer!.commitPending!();
+    expect(changes).toHaveLength(1);
+    expect(el(changes[0].text, "r2")["boundElements"]).toEqual(drafted["boundElements"]);
+    expect(elements(changes[0].text).filter((e) => e.type === "text")).toHaveLength(1);
+  });
+
   it("un testo nuovo lasciato vuoto non scrive niente", () => {
     const { root, stage, changes } = mount();
     key(root, "t");

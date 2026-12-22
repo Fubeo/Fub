@@ -398,6 +398,9 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             // frontend's drain/flush. This also covers a close before its JS
             // listener was installed: an early X must not discard edits.
             api.prevent_close();
+            // A page whose process ended cannot drain anything: leave.
+            #[cfg(target_os = "linux")]
+            crate::segnali::chiusura_chiesta(app);
         }
         WindowEvent::CloseRequested { api, .. } => {
             let payload = {

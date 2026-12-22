@@ -378,6 +378,10 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// I pannelli dell'editor di adesso, nell'ispettore dello Scrittoio (C1).
   let chrome: InspectorChrome | null = null;
   const panelListeners = new Set<() => void>();
+  const pendingListeners = new Set<(on: boolean) => void>();
+  const pendingChanged = (on: boolean): void => {
+    for (const listener of [...pendingListeners]) listener(on);
+  };
   const panelReveals = new Set<(id: string) => void>();
   /// Vero se l'ispettore ha le schede del disegno: con l'editor e il foglio
   /// in vista.
@@ -741,6 +745,8 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
     });
     mounted.setReadOnly(readOnly);
     editorLifetime.add(mounted.status.subscribe(statusChanged));
+    editorLifetime.add(mounted.watchPending(pendingChanged));
+    editorLifetime.add(() => pendingChanged(false));
     if (made !== null) {
       editorLifetime.add(made.panels.subscribe(panelsChanged));
       editorLifetime.add(
@@ -1264,6 +1270,13 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
         show(open(next), false);
       },
       getDoc: () => text,
+      // Senza `pendingText`: il testo che si scrive è nel motore, e per la bozza
+      // vale l'ultimo disegno accettato. Per questo una ricarica chiede sempre.
+      commitPending: () => editor?.commitPending(),
+      watchPending(listener) {
+        pendingListeners.add(listener);
+        return () => pendingListeners.delete(listener);
+      },
     },
     drawing: {
       write(next) {

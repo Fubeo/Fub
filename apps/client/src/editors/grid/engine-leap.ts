@@ -20,7 +20,7 @@ import { composingKey } from "../../kit/ime";
 import { clipboardSupports, writeClipboardData, writeClipboardText } from "../../platform/clipboard";
 import { wholeKey } from "../../tabella/keys";
 import { GO_TO_COMMAND } from "./go-to";
-import { landingOf, typingOpens } from "./engine-parts";
+import { landingOf, typingOpens, type EditingState } from "./engine-parts";
 import { selectionTsv } from "./operation";
 import { namedKey, shortcutCommand, shortcutDialog } from "./shortcuts";
 import type { GridEngine } from "./engine";
@@ -68,6 +68,12 @@ export interface Leap {
   readonly next: HeldGesture[];
   /// Una formula confermata ha aspettato qui: ciò che porta altrove va in coda.
   formula: boolean;
+  /// La formula si prova perché il fuoco l'ha lasciata, non per un tasto dato
+  /// lì: se è rifiutata il fuoco resta dov'è andato (`_leaveLeap`).
+  left: boolean;
+  /// La cella che era già aperta, senza il fuoco, quando si è chiesto il
+  /// salto: finito il salto resta com'è, e il fuoco dov'è.
+  open: EditingState | null;
   /// La pressione che aspetta ancora i suoi movimenti.
   press: HeldPress | null;
   /// Qualcosa si è premuto: fino a `done` c'è del testo da aspettare.
@@ -183,6 +189,7 @@ export const leapMethods = {
     this._leapNotice = null;
     this._moves += 1;
     const leap = this._openLeap();
+    leap.open = this._editing;
     leap.jump = this._jumpTo(leap, id, params, land);
     void this._pump(leap);
   },
@@ -192,7 +199,7 @@ export const leapMethods = {
     let finish = (): void => {};
     const done = new Promise<void>((resolve) => { finish = resolve; });
     const leap: Leap = {
-      next: [], formula: false, press: null, held: false, inside: false, jump: null, lost: false, steps: 0, failed: null, copied: null,
+      next: [], formula: false, left: false, open: null, press: null, held: false, inside: false, jump: null, lost: false, steps: 0, failed: null, copied: null,
       field: null, composing: null, tickets: this._bytesTickets, done, finish,
     };
     this._leaping = leap;
@@ -202,7 +209,7 @@ export const leapMethods = {
   /// Una formula confermata si prova (`_checking`): ciò che si preme da adesso
   /// va in coda dietro di lei, e chi salva la aspetta. Il fuoco lascia il suo
   /// campo, così nessun tasto né gli appunti la toccano; se è rifiutata ci
-  /// torna (`_leaveLeap`).
+  /// torna, salvo che se ne fosse già andato da sé (`_leaveLeap`).
   _awaitFormula(this: GridEngine): void {
     const running = this._leaping;
     if (running) {
@@ -216,6 +223,7 @@ export const leapMethods = {
     leap.held = true;
     const focused = document.activeElement;
     if (this._cellEditorHost.contains(focused) || this._formulaHost.contains(focused)) this._viewport.focus({ preventScroll: true });
+    leap.left = !this._viewport.contains(document.activeElement);
     this._pendingChanged();
     void this._pump(leap);
   },
@@ -312,7 +320,7 @@ export const leapMethods = {
         // Una formula rifiutata resta aperta: i tasti dopo non sono suoi. La
         // prova ha già il suo tempo massimo (`validateOnCommit`): dopo, la
         // formula si conferma.
-        if (!await this._checking.done && this._leaping === leap) this._loseLeap(leap);
+        if (!await this._checking.done && this._leaping === leap) this._loseLeap(leap, true);
       } else if (!next) return;
       else if (this._bytesOpening) {
         await this._providerCommitTail;
@@ -383,19 +391,24 @@ export const leapMethods = {
   /// Finito il salto, la cella (o la barra) che la coda ha lasciato aperta
   /// prende il fuoco; se chi scrive è in un altro campo si conferma, come
   /// quando il fuoco se ne va. La barra della formula si prende da sé la
-  /// bozza, e una formula che non è entrata resta aperta.
+  /// bozza, e una formula che non è entrata resta aperta: se chi scriveva l'ha
+  /// lasciata senza Invio il fuoco non si riprende, nemmeno da niente (`body`)
+  /// o da un pulsante. Dalle celle sì: un tasto dato lì è della cella aperta.
   _leaveLeap(this: GridEngine, leap: Leap): void {
     this._closeHeldField(leap);
-    if (this._destroyed || !this._editing) return;
+    if (this._destroyed || !this._editing || this._editing === leap.open) return;
+    if (leap.failed) this._editing.kept = true;
+    if (leap.failed && leap.left && !this._viewport.contains(document.activeElement)) return;
     const elsewhere = this._fieldElsewhere();
     if (!elsewhere) this.focus();
-    else if (!leap.failed && !this._formulaHost.contains(elsewhere)) this._finishEditing(true, "input", false);
+    else if (!leap.failed && !this._formulaHost.contains(elsewhere)) this._notGiven(() => this._finishEditing(true, "input", false));
   },
 
   /// Il salto non può andare avanti: ciò che si è premuto dopo si lascia, e
-  /// lo si dice se c'è qualcosa da rifare.
-  _loseLeap(this: GridEngine, leap: Leap): void {
-    leap.failed = new Error("grid.leap.lost");
+  /// lo si dice se c'è qualcosa da rifare. A chi salva si dice prima di tutto
+  /// della formula rimasta aperta (`refused`): è lei che ferma il resto.
+  _loseLeap(this: GridEngine, leap: Leap, refused = false): void {
+    leap.failed = refused && this._editing ? new Error("grid.leap.formula") : new Error("grid.leap.lost");
     const lost = leap.next.some(changes);
     this._dropLeap();
     if (lost) this._sayLeap("grid.leap.lost");
@@ -417,20 +430,21 @@ export const leapMethods = {
   _dropLeap(this: GridEngine, closing = false): void {
     const leap = this._leaping;
     if (!leap || (leap.inside && !this._destroyed)) return;
-    if (closing && leap.held) leap.failed ??= new Error("grid.leap.lost");
+    if (closing && leap.held) leap.failed ??= leap.next.some(changes) ? new Error("grid.leap.lost") : new Error("grid.leap.dropped");
     this._leaping = null;
     for (const gesture of leap.next.splice(0)) gesture.drop?.();
     this._leaveLeap(leap);
     this._settleLeap(leap);
   },
 
-  /// Il salto è finito quando ciò che ha scritto è applicato: fino ad allora
-  /// chi salva o chiude aspetta (`commitPending`).
+  /// Il salto è finito quando ciò che ha scritto è applicato: chi aspettava la
+  /// coda aspetta fino ad allora (`_heldWritten`). Per tutti gli altri il testo
+  /// non è più tenuto: è nel giornale, o è una scrittura in viaggio.
   _settleLeap(this: GridEngine, leap: Leap): void {
     const end = (): void => {
       leap.finish();
-      if (leap.held) this._pendingChanged();
     };
+    if (leap.held) this._pendingChanged();
     if (this._destroyed || this._bytesTickets === leap.tickets) {
       end();
       return;
@@ -448,11 +462,27 @@ export const leapMethods = {
     do await this._providerCommitTail; while (this._bytesOpening && !this._destroyed);
   },
 
-  /// Vero se c'è qualcosa di premuto che aspetta un salto, o che ha scritto
-  /// e non è ancora applicato: `commitPending` dice quando.
+  /// Vero se c'è qualcosa di premuto che aspetta un salto o una formula in
+  /// prova. Ciò che ha già scritto non è più tenuto (`inFlight`).
   holding(this: GridEngine): boolean {
     const leap = this._leaping;
-    return this._leapWrites > 0 || Boolean(leap && (leap.held || leap.composing));
+    return Boolean(leap && (leap.held || leap.composing));
+  },
+
+  /// Una battuta o un gesto nuovo di chi scrive (`writesMark`), non un passo
+  /// della coda che rifà ciò che si era già premuto.
+  _countGiven(this: GridEngine): void {
+    if (!this._leaping?.inside) this._given += 1;
+  },
+
+  /// Esegue `run`, che scrive un testo già contato quando si è battuto.
+  _notGiven(this: GridEngine, run: () => void): void {
+    const given = this._given;
+    try {
+      run();
+    } finally {
+      this._given = given;
+    }
   },
 
   /// Si ricomincia a scrivere: l'avviso di ciò che non era entrato se ne va.
@@ -522,6 +552,7 @@ export const leapMethods = {
 
   _holdGesture(this: GridEngine, leap: Leap, gesture: HeldGesture): void {
     leap.next.push(gesture);
+    this._countGiven();
     if (leap.held) return;
     leap.held = true;
     this._pendingChanged();
@@ -611,6 +642,7 @@ export const leapMethods = {
     };
     field.addEventListener("compositionstart", () => {
       leap.composing = new Promise((resolve) => { ended = resolve; });
+      this._countGiven();
       // Anche una parola ancora a metà è testo da aspettare.
       leap.held = true;
       this._pendingChanged();
