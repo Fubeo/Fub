@@ -17,8 +17,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { editorKeymap } from "../editors/text/test-support";
 import kernelKeys from "../__fixtures__/command-keys.json";
-import { obsidianKeymap } from "../editors/text/profiles/markdown/commands";
-import { conflicts, normalize, shadowedPrefixes, registerShellCommand, resetShellCommands, type CommandEntry } from "./commands";
+import { obsidianKeymap, markdownKeymap } from "../editors/text/profiles/markdown/commands";
+import { CANVAS_COMMANDS } from "../editors/canvas/chrome/commands";
+import { RICH_CHORDS } from "../editors/documenti/bar/chords";
+import { conflictMessage, conflicts, keybindingIssues, normalize, shadowedPrefixes, registerShellCommand, resetShellCommands, type CommandEntry } from "./commands";
 import { mountKeyboard } from "./keyboard";
 import { trapFocus } from "./a11y";
 import { state } from "../state/store";
@@ -49,6 +51,31 @@ describe("gli accordi dei due registri, guardati insieme", () => {
     // Il messaggio nomina i contendenti: chi rompe questo test vuole sapere
     // *con chi* ha litigato, non che ha litigato.
     expect(groups.map((g) => `${g[0]!.binding}: ${g.map((e) => e.id).join(" + ")}`)).toEqual([]);
+  });
+
+  it("di fabbrica nessun avviso all'avvio e nessuno nella scheda «Scorciatoie»", () => {
+    // Anche `Mod-/` e `Mod-Shift-7`, che si battono uguali, sarebbero un
+    // conflitto. Il grafo dichiara il suo accordo dal componente (`graph.rs`),
+    // fuori dalla fixture del kernel.
+    const all = [...allRegisteredCommands(), entry("graph.open", "Mod-Shift-g")];
+    expect(conflictMessage(all)).toBeNull();
+    expect(keybindingIssues(all)).toEqual([]);
+  });
+
+  it("gli editor si battono come la shell solo dove è scritto qui", () => {
+    // Gli accordi di un editor non stanno nel registro, e non danno avvisi. Qui
+    // si contano quelli che si scrivono diversi e su una tastiera italiana o
+    // americana si battono uguali: «=» italiano è Maiusc+0.
+    const editors = {
+      note: markdownKeymap.map((b) => [b.key!, b.key!] as const),
+      documenti: Object.entries(RICH_CHORDS),
+      lavagna: CANVAS_COMMANDS.flatMap((c) => c.keys.map((key) => [c.id, key] as const)),
+    };
+    const found = Object.entries(editors).flatMap(([name, chords]) =>
+      conflicts([...allRegisteredCommands(), ...chords.map(([id, key]) => entry(`${name}:${id}`, key))])
+        .filter((group) => new Set(group.map((one) => normalize(one.binding!))).size > 1)
+        .map((group) => group.map((one) => one.id).join(" + ")));
+    expect(found).toEqual(["shell.zoom.in + documenti:rich.superscript + documenti:rich.subscript"]);
   });
 
   it("nessun id sta in tutti e due i registri", () => {
