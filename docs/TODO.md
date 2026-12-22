@@ -98,8 +98,9 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Nuova cartella con un nome già usato: il campo si chiude e il nome scritto si perde
 - lieve · Il testo dell'errore di rinomina di una cartella dice «spostare»
 - lieve · Il titolo si spezza a metà parola nei riquadri stretti (anche il titolo grande della nota e «Aggiungi una proprietà», con quattro riquadri a 700 px)
-- lieve · Scegliendo nel banner di conflitto parte prima una scrittura che l'host rifiuta (500 in console), poi la conferma compare e funziona: da riprovare nell'app vera
-- grave · Il testo scritto meno di ~1 s prima di ricaricare o chiudere si perde in silenzio: visto nell'anteprima del browser, da riprovare nell'app vera (la chiusura lì aspetta il salvataggio, `state/close-guard.ts`)
+- media · Il testo battuto in una risposta a un commento, nella nota di un disegno o nei riquadri a comparsa di data, elenco e copertina, e non ancora confermato, si perde chiudendo Fub senza avviso (`comments/thread.ts`, `spatial/tools/note.ts`: non si dichiarano con `declareField`)
+- lieve · Documento Word: l'ultimo tasto premuto subito prima di chiudere si può perdere, se il motore non ha ancora risposto (`editors/documenti/surface.ts`: `lease.edited` parte solo dopo la risposta)
+- lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
 - media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
 - media · Foglio: Ctrl+Fine va all'ultima riga e colonna della griglia (Z110), non all'ultima cella con dati (D10)

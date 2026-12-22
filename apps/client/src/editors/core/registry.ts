@@ -3,6 +3,7 @@ import type { Look } from "../../theme/content-look";
 import type { SourceKind } from "../../host/enums.generated";
 import type { PaneMode, SelectionSet, Span, SyntaxForm } from "../../host/contract";
 import type { DocumentUpdate, EditorChange } from "./text-operation";
+import type { CommitOutcome } from "../../state/document-session-contract";
 import type { SurfaceEditorActions } from "./editor-actions";
 import type { SurfaceMenu, SurfaceMenuEntry, SurfaceMiniBar } from "./editor-menu";
 
@@ -211,7 +212,7 @@ export interface SurfaceBuffer {
    * cell confirmed by its provider) returns the promise of that step: the
    * session waits for it before it saves, reads the disk or closes.
    */
-  commitPending?(): void | Promise<void>;
+  commitPending?(): CommitOutcome | Promise<CommitOutcome>;
   /**
    * Calls `listener` each time the held-back text changes, with whether some
    * is left. The call does no other work: the session asks `pendingText` only

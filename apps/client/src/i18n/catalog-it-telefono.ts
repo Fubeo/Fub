@@ -853,6 +853,19 @@ export const IT_TELEFONO = {
 "document.close_unhooked":
   "Fub non riesce ad ascoltare la chiusura della finestra: usa «Salva adesso» prima di chiudere, perché l'ultima battuta potrebbe non essere ancora sul disco.",
 "document.close_failed": "Chiusura annullata: {reason}. I documenti restano aperti.",
+// Il testo che un editor tiene ancora per sé (la cella aperta di un foglio) non
+// è entrato nel documento: la chiusura si ferma, e dice di quale e perché.
+"document.held": "{doc}: {reason}",
+"document.held_refused":
+  "l'ultimo testo scritto non è entrato nel documento, controllalo e riprova",
+// Un rifiuto che si ripete dice come uscirne.
+"document.held_exit": "{reason}. Per lasciare il testo di prima premi Esc nel campo",
+"document.held_again": "il testo è stato scritto, ma il campo ne tiene ancora",
+// Chi teneva il testo l'ha già lasciato andare: non c'è niente da controllare.
+"document.held_lost": "l'ultima modifica è stata rifiutata e non è rimasta aperta: se ti serve, rifalla",
+"document.held_lost_why": "l'ultima modifica è stata rifiutata e non è rimasta aperta ({reason}): se ti serve, rifalla",
+"document.held_no_answer":
+  "l'ultimo testo scritto non è ancora entrato nel documento, riprova fra poco",
 // La chiusura si ferma perché quel testo non ha nessuna copia sul disco, né
 // il documento né una bozza: chi legge deve sapere che è ancora soltanto qui.
 "document.close_unprotected":

@@ -27,8 +27,9 @@ export interface DocumentSurface {
   /// sessione, come alla fine della pausa. Se la registrazione passa da un
   /// passo asincrono (la cella di un foglio, confermata dal suo provider) la
   /// superficie ne dà la promessa, e la sessione la aspetta prima di
-  /// salvare, leggere il disco o chiudersi (`settled`).
-  commitPending?(): void | Promise<void>;
+  /// salvare, leggere il disco o chiudersi (`settled`). Rifiuta se il testo non
+  /// entra e resta suo; `"nothing"` se alla fine non c'era niente da scrivere.
+  commitPending?(): CommitOutcome | Promise<CommitOutcome>;
   /// Avvisa a ogni cambio del testo tenuto per sé, con `true` se ne resta.
   /// L'avviso non chiama il nucleo; il disposer lo ferma.
   watchPending?(listener: (pending: boolean) => void): () => void;
@@ -50,6 +51,10 @@ export interface SurfaceEdit {
 /// Esito di una modifica portata da una superficie: accettata (e diffusa ai
 /// pari), oppure respinta col testo autorevole a cui la sorgente si
 /// riallinea, senza che la sessione abbia mutato nulla.
+/// L'esito di `commitPending`: del testo battuto e poi tolto non lascia nessuna
+/// modifica, e chi chiude non deve scambiarlo per un rifiuto.
+export type CommitOutcome = void | "nothing";
+
 export type SurfaceChangeResult =
   | { kind: "accepted" }
   | { kind: "realigned"; text: string }
@@ -219,6 +224,8 @@ export interface PackageCompanion {
   flushAll(): Promise<string[]>;
   /** Salva e mette in bozza; i documenti senza nessuna copia. */
   flushBeforeClose(): Promise<string[]>;
+  /** Fa partire le bozze che mancano; i documenti il cui testo non ha ancora una copia. */
+  protectNow(): string[];
   handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null;
   resolveConflict(id: string, choice: ConflictChoice): Promise<ConflictResolutionResult> | null;
   rename(from: string, to: string): void;

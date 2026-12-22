@@ -658,6 +658,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.workbook.command_off": "The command cannot run here: {reason}",
 "grid.workbook.command_failed": "The command did not go in: {error}",
 "grid.workbook.locked": "This cell cannot be changed: {reason}.",
+"grid.leap.waiting": "The sheet has been busy for too long, and the text stays in the cell: try again shortly.",
 "grid.draft.changed": "While you were writing in {cell}, the cell changed: it now holds “{theirs}”.",
 "grid.draft.keep": "Keep yours",
 "grid.draft.take": "Take the new one",

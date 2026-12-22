@@ -4,28 +4,27 @@ import { currentTheme, type Theme } from "../../theme/theme";
 import { COMMANDS, EVERY_DOCUMENT } from "../../host/contract";
 import { api } from "../../host/ipc";
 import { settings } from "../../host/query";
-import type { CustomRenderContext } from "../../ui/custom";
 import { errorText, isErrorKind } from "../../host/errors";
 import { onLanguage, resolvedLanguage, t } from "../../i18n/strings";
 import { iconEl } from "../../ui/icons";
 import type { DocumentUpdate } from "../core/text-operation";
 import { onEvent } from "../../state/kernel";
-import { vaultArg } from "../../state/vault";
 import type { BufferedSurface, SurfaceCellSelectionSource, SurfaceMountContext } from "../core/registry";
 import type { Cell, Range } from "../../tabella/navigation";
 import { rangeBetween, selectedCells, selectsSeveral, touches } from "../../tabella/selection";
 import type { SurfaceMenu, SurfaceMenuItem } from "../core/editor-menu";
 import { uniformRowRange } from "../core/row-window";
 import {
-  BASE_FORMAT, BASE_RENDERER_NS, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
+  BASE_FORMAT, MAP_TILE_HOSTS_KEY, NEW_VIEW_KINDS,
   addBaseView, allowedBaseTileUrl, baseRowsToCsv, baseTileUrl, baseSurfaceModes, cellText, deriveBaseRows, expectedProperty, groupBaseRows,
-  fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, parseBaseEmbed, persistBaseView,
+  fetchAllDocuments, linkedNotes, newNoteFolder, listBaseViews, persistBaseView,
   planBaseView, prepareBaseMutations, removeBaseView, restoreBaseView, sameExpected, setBaseViewKey, writtenLines,
   type BaseCellValue, type BaseDocumentWrites, type BaseExpected, type BaseGroupOrder, type BaseMutation, type BasePlan, type BaseRow, type BaseRowInput, type BaseSurfaceDeps, type BaseViewKey, type BaseViewKind, type BaseViewWrite,
 } from "./data";
 import { decimalOf, filterValue, isOpaque, propertyKind, propertyValues, type ValueKind } from "./filter";
 import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
+import { declareCells, type CellDraft } from "./cell-field";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
 import { listFooter, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
@@ -214,17 +213,6 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<st
 /// Il posto del fuoco nella tabella, per ritrovarlo dopo un ridisegno: la cella
 /// (la nota e la colonna) o la griglia. Un fuoco fuori dalla tabella non ne ha.
 type TableFocus = { readonly doc: string; readonly column: string } | "grid";
-/// Una cella in modifica (`cellDrafts`): il testo del campo, la proprietà
-/// letta al primo tasto, e dove è arrivata. `editing` si scrive alla
-/// conferma (Invio, Tab, un clic fuori, la Base chiusa); `writing` è partita;
-/// `conflict` aspetta la scelta fra il testo scritto e quello sul disco.
-interface CellDraft {
-  readonly doc: string;
-  readonly column: string;
-  text: string;
-  expected: BaseExpected;
-  state: "editing" | "writing" | "conflict";
-}
 const draftKey = (doc: string, column: string): string => `${doc}\u0000${column}`;
 function tableFocusOf(target: Element | null): TableFocus | null {
   if (target === null || target.closest(".base-table-viewport") === null) return null;
@@ -627,7 +615,7 @@ export function mountBaseSurface(
         replanWanted = false;
       }
       const nextPlan = plan;
-      if (!nextPlan) throw new Error("base: piano assente");
+      if (!nextPlan) throw new Error(t("base.not_ready"));
       // Le note si leggono con tutte le loro proprietà, anche quando la vista
       // non ne chiede ancora nessuna (una Base nuova): Proprietà, Filtro, le
       // corsie della Bacheca e la data del Calendario propongono quelle che
@@ -719,19 +707,21 @@ export function mountBaseSurface(
   // vista), altrimenti lo dice la CAS del comando. A Base chiusa (`closing`)
   // la scelta non si può mostrare: si prova la scrittura, e un rifiuto è un
   // avviso.
-  const confirmCell = async (key: string, closing = false): Promise<void> => {
+  const confirmCell = (key: string, closing = false): Promise<void> => cells.track(writeCell(key, closing));
+  /// La ragione se la scrittura non è riuscita, o `null`.
+  const writeCell = async (key: string, closing: boolean): Promise<string | null> => {
     const draft = cellDrafts.get(key);
-    if (!draft || draft.state !== "writing") return;
+    if (!draft || draft.state !== "writing") return null;
     const { doc, column, text, expected } = draft;
     const value = text === "" ? null : JSON.stringify(text);
     const current = rows.find((each) => each.doc === doc);
     if (!closing && (!current || !sameExpected(expectedProperty(current, column), expected))) {
       draft.state = "conflict";
       draw();
-      return;
+      return null;
     }
     try {
-      if (!plan) throw new Error("base: piano assente");
+      if (!plan) throw new Error(t("base.not_ready"));
       const mutations = await prepareBaseMutations(deps, source, plan.view, [{ doc, key: column, expected, value }]);
       for (const mutation of mutations) await writeProperty(mutation);
       // Scritta. Un testo cambiato intanto nel campo resta in modifica, e il
@@ -743,6 +733,7 @@ export function mountBaseSurface(
       if (!destroyed) await reload(true);
       const fresh = rows.find((each) => each.doc === doc);
       if (typedOn && fresh && cellDrafts.get(key) === draft) draft.expected = expectedProperty(fresh, column);
+      return null;
     } catch (failure) {
       const conflict = isErrorKind(failure, "conflict");
       if (conflict && !destroyed && cellDrafts.get(key) === draft) {
@@ -751,16 +742,30 @@ export function mountBaseSurface(
         // La nota sul disco non è quella letta: la riga si rilegge, e la
         // scelta sa se la nota è ancora nella vista.
         void reload(false);
-        return;
+        return null;
       }
+      // Chi stava per chiudere resta, e dice lui la ragione: il testo è ancora nella cella.
+      if (!destroyed && cells.committing && cellDrafts.get(key) === draft) { draft.state = "editing"; draw(); return errorText(failure); }
       if (cellDrafts.get(key) === draft) cellDrafts.delete(key);
       // Il testo che non si è scritto per un conflitto si legge nell'avviso.
       const reason = conflict ? t("base.cell.conflict_closed", { column: labelOf(column), text }) : errorText(failure);
       const message = t("base.cell.unsaved", { name: noteTitle(doc), reason });
       if (destroyed || conflict || failure instanceof BaseReadOnly) unwritten(message, () => { draw(); status.textContent = message; });
       else presentError(failure);
+      return message;
     }
   };
+  const cells = declareCells({
+    name: () => noteTitle(context.documentId),
+    drafts: cellDrafts,
+    // Il testo tornato al valore letto non ha niente da scrivere.
+    same: (draft) => rows.some((row) => row.doc === draft.doc && cellText(row.values[draft.column]) === draft.text),
+    deliver: () => {
+      for (const [timer, write] of [...pendingWrites]) { window.clearTimeout(timer); pendingWrites.delete(timer); write(); }
+    },
+    confirm: (key) => confirmCell(key),
+    waiting: (draft) => t("base.cell.conflict", { name: noteTitle(draft.doc), column: labelOf(draft.column), text: draft.text }),
+  });
   // La scelta su una cella in conflitto: il testo scritto, contro il valore
   // del disco di adesso (una nuova CAS: se la nota cambia ancora, si richiede),
   // o il valore del disco, lasciando il testo.
@@ -2525,7 +2530,7 @@ export function mountBaseSurface(
           notify(t("base.cell.unsaved", { name: noteTitle(draft.doc), reason: t("base.cell.conflict_closed", { column: labelOf(draft.column), text: draft.text }) }), "guasto");
         }
       }
-      closeMenus();
+      closeMenus(); cells.stop();
       destroyed = true; generation++; pending?.abort(); tileCleanup?.(); cellListeners.clear();
       // Un gesto della barra già scritto non aspetta più il testo nuovo, che
       // a Base chiusa non arriva: finisce, e un gesto di più passi sa com'è andato.
@@ -2540,64 +2545,4 @@ export function mountBaseSurface(
       stopLanguage(); root.removeEventListener("keydown", undoKey); root.remove();
     },
   };
-}
-
-/// Una Base incorporata in una nota: un `![[Nome.base]]` (payload con `base`)
-/// ha la superficie, le porte e i gesti di un `.base` aperto e scrive nel file;
-/// un blocco ```` ```base ```` resta da leggere. La monta `renderer.ts` col
-/// modulo arrivato; `vault` è quello in cui la resa è partita (FUB-001). Torna
-/// come smontarla, o niente se il payload non è una Base.
-export function mountBaseEmbed(host: HTMLElement, payload: unknown, context: CustomRenderContext, vault: string | undefined, onOpenDocument: (doc: string) => void | Promise<void>, documentWrites?: BaseDocumentWrites): (() => void) | undefined {
-  const parsed = parseBaseEmbed({ node: "custom", ns: BASE_RENDERER_NS, payload, fallback: [] });
-  if (!parsed) return;
-  // Una base incorporata deriva `file.*` dalla nota che la contiene, non dal
-  // suo path `.base`: la nota la dice chi monta la resa.
-  const embed = { ...parsed, container: context.container ?? parsed.container };
-  let disposed = false;
-  // La revisione del file `.base` letto: i gesti della barra la confrontano.
-  let revision: string | null = null;
-  const surface = mountBaseSurface("base", {
-    paneId: `base:embed:${crypto.randomUUID()}`,
-    documentId: embed.base ?? embed.container ?? "",
-    parent: host,
-  }, {
-    queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
-    invokeCommand: (command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
-    viewState: api.viewState,
-    setViewState: api.setViewState,
-    onOpenDocument,
-    revision: () => revision,
-    documentWrites,
-    propertyTypes: vaultPropertyTypes,
-    mapTiles: appMapTiles(),
-  }, { view: embed.view, persistSelection: false, container: embed.container ?? embed.base ?? null, sourceInNote: embed.source !== undefined });
-  // La scatola della Base dentro una nota sta in colonna col testo (la pelle).
-  host.querySelector<HTMLElement>(":scope > .base-surface")?.setAttribute("data-embedded", "true");
-  if (embed.source !== undefined) {
-    surface.buffer.setDoc(embed.source);
-    return () => { disposed = true; surface.destroy(); };
-  }
-  // Una Base da file si rilegge quando il file cambia: un gesto della sua
-  // barra, un'altra finestra, il sorgente. Una lettura vecchia che arriva
-  // dopo una nuova non la sovrascrive.
-  let reading = 0;
-  let loaded = false;
-  const read = (): void => {
-    const ticket = ++reading;
-    api.readDocument(embed.base!, vault).then((document) => {
-      if (disposed || ticket !== reading) return;
-      revision = document.revision;
-      if (!loaded) { loaded = true; surface.buffer.setDoc(document.text); }
-      else surface.buffer.syncDoc(document.text);
-    }, (error: unknown) => {
-      if (disposed || ticket !== reading || loaded) return;
-      disposed = true;
-      stopChanges();
-      surface.destroy();
-      host.textContent = errorText(error);
-    });
-  };
-  const stopChanges = onEvent("document_changed", (event) => { if (event.id === embed.base) read(); });
-  read();
-  return () => { disposed = true; stopChanges(); surface.destroy(); };
 }

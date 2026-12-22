@@ -21,6 +21,10 @@ const fixture = vi.hoisted(() => ({
     flushDraft: vi.fn(),
     isDirty: vi.fn(),
     saveState: vi.fn(),
+    // Nessuna superficie qui tiene testo per sé: lo prova `close-guard.test.ts`.
+    recordHeld: vi.fn(async () => []),
+    holdsText: vi.fn(() => false),
+    protectNow: vi.fn((): string[] => []),
   },
   attach: vi.fn(),
   notify: vi.fn(),
@@ -307,8 +311,17 @@ describe("native document-window close barrier", () => {
         queueMicrotask(() => events.destroyed?.({ label, surface: "document" }));
       });
     };
-    beforeEach(() => { vi.useFakeTimers(); });
-    afterEach(() => { vi.useRealTimers(); });
+    beforeEach(() => {
+      vi.useFakeTimers();
+      // La guardia di chiusura ascolta `beforeunload` sulla finestra.
+      vi.stubGlobal("window", new EventTarget());
+      // Nessun campo ha il fuoco.
+      vi.stubGlobal("document", { activeElement: null });
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    });
 
     // #513, residuo 1: chiudere Fub finisce entro il tempo limite. Il testo si
     // salva dalla sessione della finestra principale, la finestra si chiude, e

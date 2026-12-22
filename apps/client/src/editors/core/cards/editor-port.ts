@@ -20,6 +20,7 @@
 // La pagina di riferimento è `docs/reference/canvas-cards.md`, sezione
 // «Scrivere dentro una scheda».
 
+import { commitLeaving } from "../../../state/document-session-held";
 import type {
   CardEditor,
   CardEditorContext,
@@ -363,11 +364,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
     // Il testo che la superficie tiene ancora va alla sessione prima di
     // staccarsi, come per un riquadro.
     if (!editor.stopped) {
-      try {
-        editor.surface.buffer?.commitPending?.();
-      } catch (error) {
-        console.error(error);
-      }
+      void commitLeaving(editor.surface.buffer);
     }
     editor.destroyed = true;
     open.delete(editor.surfaceId);
@@ -392,7 +389,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
       leave: async () => {
         if (editor.destroyed || editor.stopped) return;
         try {
-          editor.surface.buffer?.commitPending?.();
+          await commitLeaving(editor.surface.buffer);
           await sessions.flush(docOf(editor));
         } catch (error) {
           console.error(error);
@@ -643,11 +640,7 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
     // `onText` prima di staccarsi, come per una scheda di file (`destroy`):
     // `written` lo porta finché l'editor non è segnato come smontato.
     if (!editor.stopped) {
-      try {
-        editor.surface.buffer?.commitPending?.();
-      } catch (error) {
-        console.error(error);
-      }
+      void commitLeaving(editor.surface.buffer);
     }
     try {
       editor.last = editor.surface.buffer?.getDoc() ?? editor.last;

@@ -18,7 +18,9 @@ import { plural, t } from "../i18n/strings";
 import { allCommands, conflictMessage, keybindingKey, loadKeyOverrides } from "../ui/commands";
 import type { NoticeAction, Tone } from "../ui/notify";
 import { openDocument, openingsSoFar, recoverDrafts, resetDocumentsForVault, synchronize } from "./document-controller";
-import { flushPendingSave } from "./document-session";
+import { documentSessions, flushPendingSave } from "./document-session";
+import { giveBackFocus, heldNotice, holdDocumentSurfaces, recordEverything, releaseDocumentSurfaces } from "./hold-surfaces";
+import { heldFields } from "./open-fields";
 import { drainDocumentWindows } from "./document-windows";
 import { activeTab, loadLayout } from "./layout";
 import { setPrimaryViews } from "../ui/primary-views";
@@ -72,6 +74,12 @@ export interface VaultSession {
   /// lascia aperto nell'host il vault da cui si viene, per chi ci tornerà da
   /// sé (la demo, che alla chiusura rende corrente quello di prima).
   open(dir: string, alive?: () => boolean, alreadyDrained?: boolean, keepLeft?: boolean): Promise<void>;
+  /// Mette al sicuro ciò che resta del vault corrente prima di lasciarlo:
+  /// registra, svuota le finestre di documento, salva, segna i punti di lettura.
+  /// `open` lo fa da sé; serve a chi chiede all'host un altro vault prima di
+  /// aprirlo (la demo, che poi passa `alreadyDrained`). Falso, con l'avviso, se
+  /// qualcosa resta.
+  leave(alive?: () => boolean): Promise<boolean>;
   /// Chiude nell'host il vault corrente e lo riapre: watcher, indici e lock
   /// ripartono. Prima scrive ciò che è in sospeso; se qualcosa non si scrive,
   /// lo dice e non chiude niente.
@@ -122,27 +130,42 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     }
   }
 
+  async function leaveCurrent(alive: () => boolean = ports.alive): Promise<boolean> {
+    if (!alive()) return false;
+    if (!state.vaultRoot) return true;
+    // Il testo in coda va scritto nel vault a cui appartiene, prima di
+    // lasciarlo: dopo, lo stesso path indicherebbe un file dell'altro vault.
+    const refused = await recordEverything();
+    if (refused.length > 0) {
+      ports.notify(heldNotice(refused), "guasto");
+      return false;
+    }
+    let done = false;
+    try {
+      if (!await drainDocumentWindows()) return false;
+      const pending = await flushPendingSave();
+      if (!alive()) return false;
+      if (pending.length > 0) {
+        ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
+        return false;
+      }
+      captureOpenSpots();
+      await flushSpots().catch(() => {});
+      await flushReadProgress().catch(() => {});
+      done = alive();
+      return done;
+    } finally {
+      if (!done) giveBackFocus();
+    }
+  }
+
   async function openVaultPath(
     dir: string,
     alive: () => boolean = ports.alive,
     alreadyDrained = false,
     keepLeft = false,
   ): Promise<void> {
-    if (!alive()) return;
-    if (state.vaultRoot && !alreadyDrained) {
-      // Il testo in coda va scritto nel vault a cui appartiene, prima di
-      // lasciarlo: dopo, lo stesso path indicherebbe un file dell'altro vault.
-      if (!await drainDocumentWindows()) return;
-      const pending = await flushPendingSave();
-      if (!alive()) return;
-      if (pending.length > 0) {
-        ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
-        return;
-      }
-      captureOpenSpots();
-      await flushSpots().catch(() => {});
-      await flushReadProgress().catch(() => {});
-    }
+    if (!alreadyDrained && !await leaveCurrent(alive)) return;
     if (!alive()) return;
     const left = state.vaultRoot;
     // Rientrare in un vault lasciato (tornare da B ad A, chiudere la demo):
@@ -153,6 +176,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     const wasLeft = enterVault(dir);
     const info = await api.openVault(dir).catch((error: unknown) => {
       if (wasLeft) leaveVault(dir);
+      giveBackFocus();
       throw error;
     });
     enterVault(info.root);
@@ -164,9 +188,12 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // quel testo si perdeva con la chiusura delle sessioni qui sotto — e un
     // autosave o una bozza armati prima potevano finire nel vault nuovo.
     // Ciò che nemmeno questo salva torna da `resetDocumentsForVault` e si dice.
+    // Un campo aperto scriverebbe nel vault corrente, che adesso è l'altro: non
+    // lo fa, e si dice.
+    const lost = [...(await documentSessions.recordHeld()).map(({ doc }) => doc), ...heldFields()];
     await flushPendingSave();
     if (!alive()) return;
-    const unsaved = await resetDocumentsForVault();
+    const unsaved = [...new Set([...lost, ...await resetDocumentsForVault()])];
     // Le sessioni del vault lasciato non ci sono più: da qui i suoi fatti —
     // l'eco dei salvataggi appena scritti, il suo watcher se resta aperto (la
     // demo), un `document_changed` di una nota con lo stesso id — non arrivano
@@ -386,16 +413,41 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   async function reopenVault(alive: () => boolean = ports.alive): Promise<void> {
     const root = state.vaultRoot;
     if (!root || !alive()) return;
-    if (!await drainDocumentWindows()) return;
-    const pending = await flushPendingSave();
-    if (!alive()) return;
-    if (pending.length > 0) {
-      ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
-      return;
+    if (!await emptied(alive)) return;
+    try {
+      await closeLeftVault(root);
+      if (!alive()) return;
+      await openVaultPath(root, alive, true);
+    } finally {
+      releaseDocumentSurfaces();
     }
-    await closeLeftVault(root);
-    if (!alive()) return;
-    await openVaultPath(root, alive, true);
+  }
+
+  /// Lo svuotamento di chi chiude il vault nell'host: ciò che gli editor
+  /// tengono si registra, poi si fermano e tutto si salva. Vero se non resta
+  /// niente, **con gli editor fermi**: un tasto dato mentre l'host chiude
+  /// finirebbe in una pagina che sta per sparire. Falso, con l'avviso e gli
+  /// editor di nuovo scrivibili, se qualcosa non si salva.
+  async function emptied(alive: () => boolean): Promise<boolean> {
+    const refused = await holdDocumentSurfaces();
+    if (refused.length > 0) {
+      ports.notify(heldNotice(refused), "guasto");
+      return false;
+    }
+    let done = false;
+    try {
+      if (!await drainDocumentWindows()) return false;
+      const pending = await flushPendingSave();
+      if (!alive()) return false;
+      if (pending.length > 0) {
+        ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
+        return false;
+      }
+      done = true;
+      return true;
+    } finally {
+      if (!done) releaseDocumentSurfaces();
+    }
   }
 
   /// La chiusura: lo stesso svuotamento di un cambio di vault, il punto di
@@ -405,17 +457,23 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
   async function closeVault(alive: () => boolean = ports.alive): Promise<void> {
     const root = state.vaultRoot;
     if (!root || !alive()) return;
-    if (!await drainDocumentWindows()) return;
-    const pending = await flushPendingSave();
-    if (!alive()) return;
-    if (pending.length > 0) {
-      ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
-      return;
+    if (!await emptied(alive)) return;
+    let left = false;
+    try {
+      left = await leaveForWelcome(root, alive);
+    } finally {
+      // Rimasti qui, si torna a scrivere; altrimenti la pagina se ne va.
+      if (!left) releaseDocumentSurfaces();
     }
+  }
+
+  /// La chiusura vera, a editor già svuotati e fermi. Vero se la pagina si sta
+  /// ricaricando.
+  async function leaveForWelcome(root: string, alive: () => boolean): Promise<boolean> {
     captureOpenSpots();
     await flushSpots().catch(() => {});
     await flushReadProgress().catch(() => {});
-    if (!alive()) return;
+    if (!alive()) return false;
     // Il segno va scritto prima di chiudere: dopo, senza storage, la pagina
     // resterebbe su un vault che l'host ha già lasciato.
     try {
@@ -423,7 +481,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     } catch {
       // Senza storage la ricarica riaprirebbe il vault appena chiuso.
       ports.notify(t("vault.close.no_storage"), "guasto");
-      return;
+      return false;
     }
     const troubles: string[] = [];
     try {
@@ -433,11 +491,12 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
         // Il vault resta aperto nell'host: tornare al benvenuto direbbe il falso.
         forgetClosedVault();
         ports.notify(t("vault.close.trouble", { error: errorText(error) }), "guasto");
-        return;
+        return false;
       }
     }
     reloadWithNotice(troubles.length > 0 ? troubles.join("\n") : null);
+    return true;
   }
 
-  return { open: openVaultPath, reopen: reopenVault, close: closeVault };
+  return { open: openVaultPath, leave: leaveCurrent, reopen: reopenVault, close: closeVault };
 }

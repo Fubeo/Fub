@@ -67,6 +67,9 @@ mod promemoria;
 mod resources;
 mod reveal;
 mod riga_di_comando;
+/// I segnali di uscita del sistema passano dalla chiusura della finestra.
+#[cfg(target_os = "linux")]
+mod segnali;
 mod support;
 mod tree_access;
 mod web_viewer;
@@ -407,6 +410,10 @@ pub fn run() {
         // sue sessioni live: la pagina nuova non ha i loro canali.
         .on_page_load(|webview, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Started {
+                #[cfg(target_os = "linux")]
+                if webview.label() == "main" {
+                    segnali::pagina_nuova(webview.app_handle());
+                }
                 let machine = webview.app_handle().state::<Host>().machine_settings();
                 frame_rate::apply(webview, frame_rate::beyond_60(&machine));
                 // L'orologio dei fotogrammi della finestra alla frequenza
@@ -428,6 +435,11 @@ pub fn run() {
         })
         .setup(move |app| {
             let _ = bridge.0.set(app.handle().clone());
+            #[cfg(target_os = "linux")]
+            {
+                app.manage(segnali::Uscita::default());
+                segnali::ascolta(app.handle());
+            }
             // Il tema collegato: gli eventi vanno solo alla finestra
             // principale, e l'osservatore parte se la chiave e la modalità
             // sviluppatore lo dicono (una cartella sparita non ferma l'avvio:
@@ -519,7 +531,17 @@ pub fn run() {
                     }
                 }
             }
+            // Con la pagina principale caduta nessuno chiuderebbe: l'host esce da sé.
+            #[cfg(target_os = "linux")]
+            let da_sola = app
+                .try_state::<segnali::Uscita>()
+                .is_some_and(|uscita| uscita.decisa());
+            #[cfg(not(target_os = "linux"))]
+            let da_sola = false;
             if let tauri::RunEvent::ExitRequested { api, .. } = &event {
+                if da_sola {
+                    return;
+                }
                 if let Some(main) = app.get_webview_window("main") {
                     // OS Quit skips the window's CloseRequested event. Redirect
                     // it through the main webview's drain/flush path instead.

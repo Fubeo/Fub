@@ -413,6 +413,10 @@ export function withSourceMode(
         }
       },
       getDoc: () => active().buffer!.getDoc(),
+      // Il sorgente manda ogni battuta subito; a tenere qualcosa è il disegno.
+      pendingText: () => inner.buffer!.pendingText?.() ?? null,
+      commitPending: () => inner.buffer!.commitPending?.(),
+      watchPending: (listener) => inner.buffer!.watchPending?.(listener) ?? (() => {}),
     },
     focus() {
       if (mode !== SOURCE) return inner.focus?.();

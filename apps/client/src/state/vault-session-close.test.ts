@@ -8,7 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const world = vi.hoisted(() => ({
   drained: true,
   pending: [] as string[],
+  /// Il testo che un editor non riesce a registrare.
+  refused: [] as { doc: string; reason: string }[],
+  frozen: false,
+  onFreeze: (): void => {},
   closeVault: (_root: string): Promise<unknown[]> => Promise.resolve([]),
+  openVault: (root: string): Promise<unknown> => Promise.resolve({ root }),
+  alive: true,
   closed: [] as string[],
   reloads: [] as (string | null)[],
   steps: [] as string[],
@@ -21,18 +27,46 @@ vi.mock("../host/ipc", () => ({
       world.steps.push(`chiude ${sessionStorage.getItem("fub.vault-closed") ?? "senza segno"}`);
       return world.closeVault(root);
     },
+    openVault: (root: string) => {
+      world.steps.push(`apre ${root}`);
+      return world.openVault(root);
+    },
   },
 }));
 // Le parti dell'apertura, che la chiusura non usa: montate davvero
 // cercherebbero gli elementi di `index.html`.
-vi.mock("./document-controller", () => ({}));
+vi.mock("./document-controller", () => ({
+  freezeDocumentSurfaces: (frozen: boolean) => {
+    world.frozen = frozen;
+    world.steps.push(frozen ? "ferma" : "ridà");
+    if (frozen) world.onFreeze();
+  },
+  // Dopo lo smontaggio delle sessioni l'apertura qui finisce.
+  resetDocumentsForVault: () => {
+    world.steps.push("smonta");
+    world.alive = false;
+    return Promise.resolve([]);
+  },
+}));
 vi.mock("./layout", () => ({}));
-vi.mock("../ui/primary-views", () => ({}));
+vi.mock("../ui/primary-views", () => ({ setPrimaryViews: () => {} }));
 vi.mock("../ui/commands", () => ({}));
 vi.mock("./vault", () => ({}));
-vi.mock("./kernel", () => ({}));
+vi.mock("./kernel", () => ({ enterVault: () => false, leaveVault: () => {} }));
 vi.mock("./document-windows", () => ({ drainDocumentWindows: () => Promise.resolve(world.drained) }));
-vi.mock("./document-session", () => ({ flushPendingSave: () => Promise.resolve(world.pending) }));
+vi.mock("./document-session", () => ({
+  flushPendingSave: () => {
+    world.steps.push("salva");
+    return Promise.resolve(world.pending);
+  },
+  documentSessions: {
+    recordHeld: () => {
+      world.steps.push("registra");
+      return Promise.resolve(world.refused);
+    },
+    holdsText: () => false,
+  },
+}));
 vi.mock("./resume", () => ({
   captureOpenSpots: () => world.steps.push("posti"),
   flushSpots: () => Promise.resolve(),
@@ -45,6 +79,7 @@ vi.mock("../i18n/strings", async (importOriginal) => ({
   t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
 }));
 
+import { declareField } from "./open-fields";
 import { state } from "./store";
 import { createVaultSession, takeClosedVault } from "./vault-session";
 
@@ -65,6 +100,11 @@ function session(alive: () => boolean = () => true) {
 beforeEach(() => {
   world.drained = true;
   world.pending = [];
+  world.refused = [];
+  world.frozen = false;
+  world.onFreeze = () => {};
+  world.openVault = (root) => Promise.resolve({ root });
+  world.alive = true;
   world.closeVault = () => Promise.resolve([]);
   world.closed.length = 0;
   world.reloads.length = 0;
@@ -79,10 +119,75 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+describe("open", () => {
+  it("cambiando vault si registra prima di aprire, e di nuovo prima di smontare", async () => {
+    await session(() => world.alive).open("/home/io/Altro");
+    expect(world.steps).toEqual(["registra", "salva", "posti", "apre /home/io/Altro", "registra", "salva", "smonta"]);
+    expect(notices).toEqual([]);
+  });
+
+  it("un testo che non si registra ferma il cambio di vault", async () => {
+    world.refused = [{ doc: "conti.csv", reason: "formula non valida" }];
+    await session().open("/home/io/Altro");
+    expect(world.steps).toEqual(["registra"]);
+    expect(notices[0]!.text).toContain("formula non valida");
+  });
+
+  it("chi non prosegue ridà il fuoco, e un giro dopo non lo porta al campo di prima", async () => {
+    const [old, now] = ["a", "b"].map(() => document.body.appendChild(document.createElement("input"))) as [HTMLInputElement, HTMLInputElement];
+    world.drained = false;
+    old.focus();
+    await session().open("/home/io/Altro");
+    expect(document.activeElement).toBe(old);
+    world.drained = true;
+    world.openVault = () => Promise.reject(new Error("non c'è"));
+    await expect(session().open("/home/io/Altro")).rejects.toThrow("non c'è");
+    expect(document.activeElement).toBe(old);
+    now.focus();
+    world.drained = false;
+    await session().close();
+    expect(document.activeElement).toBe(now);
+    old.remove();
+    now.remove();
+  });
+
+  it("chi lascia il vault da sé (la demo) passa dallo stesso svuotamento", async () => {
+    expect(await session().leave()).toBe(true);
+    expect(world.steps).toEqual(["registra", "salva", "posti"]);
+    world.refused = [{ doc: "conti.csv", reason: "formula non valida" }];
+    expect(await session().leave()).toBe(false);
+    expect(notices[0]!.text).toContain("formula non valida");
+  });
+
+  it("ciò che non si registra durante l'apertura, o resta in un campo, si dice", async () => {
+    let stop = (): void => {};
+    let commits = 0;
+    world.openVault = (root) => {
+      world.refused = [{ doc: "conti.csv", reason: "formula non valida" }];
+      stop = declareField({ name: () => "Nota", holds: () => true, text: () => "x", commit: () => { commits++; } });
+      return Promise.resolve({ root });
+    };
+    await session(() => world.alive).open("/home/io/Altro");
+    stop();
+    expect(notices.map(({ text }) => text)).toEqual(['demo.unsaved {"files":"conti.csv, Nota"}']);
+    // Scriverebbe nel vault nuovo.
+    expect(commits).toBe(0);
+  });
+});
+
 describe("close", () => {
+  it("un editor che non si ferma non lascia fermi gli altri", async () => {
+    world.onFreeze = () => { throw new Error("guasto"); };
+    await expect(session().close()).rejects.toThrow("guasto");
+    expect(world.frozen).toBe(false);
+    expect(world.closed).toEqual([]);
+  });
+
   it("salva i posti, lascia il segno prima di chiudere nell'host, poi ricarica", async () => {
     await session().close();
-    expect(world.steps).toEqual(["posti", "chiude /home/io/Appunti"]);
+    // Ciò che gli editor tengono si registra prima di fermarli, e restano fermi
+    // finché la pagina non se ne va.
+    expect(world.steps).toEqual(["registra", "ferma", "salva", "posti", "chiude /home/io/Appunti"]);
     expect(world.closed).toEqual(["/home/io/Appunti"]);
     expect(world.reloads).toEqual([null]);
     expect(notices).toEqual([]);
@@ -99,11 +204,21 @@ describe("close", () => {
     expect(world.reloads[0]).toContain("indice non scritto");
   });
 
+  it("un testo che non si registra ferma la chiusura, e gli editor restano scrivibili", async () => {
+    world.refused = [{ doc: "conti.csv", reason: "formula non valida" }];
+    await session().close();
+    expect(world.steps).toEqual(["registra"]);
+    expect(world.closed).toEqual([]);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.text).toContain("formula non valida");
+  });
+
   it("con un salvataggio in sospeso non chiude niente", async () => {
     world.pending = ["nota.md"];
     await session().close();
     expect(world.closed).toEqual([]);
     expect(world.reloads).toEqual([]);
+    expect(world.frozen).toBe(false);
     expect(notices).toEqual([{ text: 'demo.unsaved {"files":"nota.md"}', tone: "guasto" }]);
     expect(takeClosedVault()).toBe(false);
   });
@@ -113,12 +228,14 @@ describe("close", () => {
     await session().close();
     expect(world.closed).toEqual([]);
     expect(world.reloads).toEqual([]);
+    expect(world.frozen).toBe(false);
   });
 
   it("se l'host rifiuta, il vault resta aperto e il segno sparisce", async () => {
     world.closeVault = () => Promise.reject(new Error("lock occupato"));
     await session().close();
     expect(world.reloads).toEqual([]);
+    expect(world.frozen).toBe(false);
     expect(notices).toHaveLength(1);
     expect(notices[0]!.tone).toBe("guasto");
     expect(notices[0]!.text).toContain("lock occupato");
@@ -146,6 +263,7 @@ describe("close", () => {
     }
     expect(world.closed).toEqual([]);
     expect(world.reloads).toEqual([]);
+    expect(world.frozen).toBe(false);
     expect(notices).toEqual([{ text: "vault.close.no_storage", tone: "guasto" }]);
   });
 

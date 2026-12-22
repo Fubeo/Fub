@@ -24,6 +24,7 @@ import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
 import { rebaseGridJournalText } from "./grid-journal";
 import { textRevision } from "./text-revision";
 import { newOpenKey } from "./open-key";
+import { HeldText, type HeldRefusal } from "./document-session-held";
 
 const SAVE_MS = 400;
 /// Quanto vale l'annuncio di una scrittura di un comando (`expectWrite`): il
@@ -114,6 +115,9 @@ interface DraftWork {
 interface DraftOutcome {
   readonly generation: number;
   readonly succeeded: boolean;
+  /// La bozza ha dentro anche il testo tenuto dalle superfici. Falso quando una
+  /// non ha saputo dirlo: quel testo vive ancora soltanto nella pagina.
+  readonly whole: boolean;
 }
 
 const OWNER_TOKEN = Symbol("DocumentSession owner");
@@ -176,6 +180,8 @@ export class DocumentSession implements DraftBuffer {
   #draftOutcome: DraftOutcome | undefined;
   #externalGeneration = 0;
   #activityGeneration = 0;
+  /// Le modifiche accettate dalle superfici, contate per `recordHeld`.
+  #acceptedChanges = 0;
   /// Il testo che «Usa disco» ha già messo in salvo in questo conflitto: se la
   /// rilettura è mancata e la scelta si ripete sullo stesso testo, non si
   /// conserva una seconda volta.
@@ -198,10 +204,8 @@ export class DocumentSession implements DraftBuffer {
   /// ciclo di vita, non un registro di famiglie: chi si toglie chiude, la
   /// chiusura della sessione chiude tutti.
   readonly #surfaces = new Map<string, DocumentSurface>();
-  /// Le superfici che tengono testo non ancora registrato, per identità.
-  readonly #pendingSurfaces = new Set<string>();
-  /// Lo stop dell'avviso di ogni registrazione.
-  readonly #pendingWatches = new Map<DocumentSurface, () => void>();
+  /// Il testo che le superfici tengono ancora per sé.
+  readonly #held = new HeldText(this.#surfaces, () => this.#heldChanged());
 
   constructor(
     token: OwnerToken,
@@ -307,6 +311,7 @@ export class DocumentSession implements DraftBuffer {
     if (applied.kind !== "applied" || applied.text !== expected) {
       return { kind: "realigned", text: this.#state.text };
     }
+    this.#acceptedChanges++;
     this.#acceptTextChange(edit.text);
     this.#fanOut({ kind: "operation", text: edit.text, operation: edit.operation }, surfaceId);
     return { kind: "accepted" };
@@ -321,28 +326,13 @@ export class DocumentSession implements DraftBuffer {
   attachSurface(surface: DocumentSurface): () => void {
     if (!this.#isOpen()) return () => {};
     const replaced = this.#surfaces.get(surface.id);
-    if (replaced && replaced !== surface) this.#unwatch(replaced);
+    if (replaced && replaced !== surface) this.#held.unwatch(replaced);
     this.#surfaces.set(surface.id, surface);
-    if (surface.watchPending && !this.#pendingWatches.has(surface)) {
-      this.#pendingWatches.set(surface, surface.watchPending((pending) => this.#pendingChanged(surface, pending)));
-    }
+    this.#held.watch(surface);
     return () => {
       if (this.#surfaces.get(surface.id) === surface) this.#surfaces.delete(surface.id);
-      this.#unwatch(surface);
+      this.#held.unwatch(surface);
     };
-  }
-
-  #unwatch(surface: DocumentSurface): void {
-    const stop = this.#pendingWatches.get(surface);
-    this.#pendingWatches.delete(surface);
-    // Una registrazione nuova con la stessa identità tiene il suo stato.
-    const current = this.#surfaces.get(surface.id);
-    if (current === undefined || current === surface) this.#pendingSurfaces.delete(surface.id);
-    try {
-      stop?.();
-    } catch (error) {
-      console.error(error);
-    }
   }
 
   /**
@@ -350,13 +340,7 @@ export class DocumentSession implements DraftBuffer {
    * né al disco: la bozza si arma con la sua cadenza e, quando parte, chiede il
    * testo intero alla superficie.
    */
-  #pendingChanged(surface: DocumentSurface, pending: boolean): void {
-    if (this.#surfaces.get(surface.id) !== surface) return;
-    if (!pending) {
-      this.#pendingSurfaces.delete(surface.id);
-      return;
-    }
-    this.#pendingSurfaces.add(surface.id);
+  #heldChanged(): void {
     if (!this.#isOpen() || this.#state.pendingDeletion) return;
     this.#draftGeneration++;
     this.scheduleDraft();
@@ -364,7 +348,7 @@ export class DocumentSession implements DraftBuffer {
 
   /// Se una superficie tiene testo che la sessione non ha ancora.
   hasPending(): boolean {
-    return this.#isOpen() && this.#pendingSurfaces.size > 0;
+    return this.#isOpen() && this.#held.any;
   }
 
   /**
@@ -390,18 +374,26 @@ export class DocumentSession implements DraftBuffer {
   }
 
   #commitHeld(): Promise<void> | null {
-    if (!this.#isOpen() || this.#pendingSurfaces.size === 0) return null;
-    const waits: Promise<void>[] = [];
-    for (const surface of [...this.#surfaces.values()]) {
-      if (!this.#pendingSurfaces.has(surface.id)) continue;
-      try {
-        const done = surface.commitPending?.();
-        if (done) waits.push(done.catch((error: unknown) => console.error(error)));
-      } catch (error) {
-        console.error(error);
-      }
-    }
-    return waits.length ? Promise.all(waits).then(() => undefined) : null;
+    return this.#isOpen() ? this.#held.commit() : null;
+  }
+
+  /// Registra il testo tenuto e dice se è riuscito: la ragione, o `null`.
+  /// Al contrario di `settled`, chi chiude sa se qualcosa è rimasto fuori.
+  async recordHeld(ms?: number): Promise<string | null> {
+    if (!this.#isOpen()) return null;
+    return this.#held.record({ text: () => this.#state.text, accepted: () => this.#acceptedChanges }, ms);
+  }
+
+  /**
+   * Se la pagina sparisse adesso, si perderebbe testo? Quando sì, la bozza
+   * parte subito, senza aspettare la cadenza e senza chiudere ciò che si sta
+   * scrivendo: chi chiama non può aspettarla (`beforeunload`).
+   */
+  protectNow(): boolean {
+    if (this.#bufferProtected()) return false;
+    this.#clearDraftTimer();
+    void this.#writeDraft(this.#id);
+    return true;
   }
 
   /**
@@ -460,7 +452,7 @@ export class DocumentSession implements DraftBuffer {
     // suo: confermarlo qui chiuderebbe la cella a metà parola a ogni
     // salvataggio automatico, e i tasti dopo andrebbero fuori dal foglio
     // (IMP-310, IMP-414). Senza testo tenuto, l'eco segue la via di sempre.
-    if (!expected && this.#pendingSurfaces.size > 0 && consumeOwnEcho(this.#state, source)) {
+    if (!expected && this.#held.any && consumeOwnEcho(this.#state, source)) {
       return { kind: "echo" };
     }
     const held = this.settled();
@@ -724,9 +716,9 @@ export class DocumentSession implements DraftBuffer {
    * proteggere.
    */
   #bufferProtected(): boolean {
-    if (!this.#isOpen() || (!this.#state.dirty && this.#pendingSurfaces.size === 0)) return true;
+    if (!this.#isOpen() || (!this.#state.dirty && !this.#held.any)) return true;
     const outcome = this.#draftOutcome;
-    return outcome?.generation === this.#draftGeneration && outcome.succeeded;
+    return outcome?.generation === this.#draftGeneration && outcome.succeeded && outcome.whole;
   }
 
   cancelDraftTimer(): void {
@@ -877,8 +869,8 @@ export class DocumentSession implements DraftBuffer {
   #detachSurfaces(): void {
     const surfaces = [...this.#surfaces.values()];
     this.#surfaces.clear();
-    this.#pendingSurfaces.clear();
-    for (const surface of surfaces) this.#unwatch(surface);
+    this.#held.clear();
+    for (const surface of surfaces) this.#held.unwatch(surface);
     for (const surface of surfaces) {
       try {
         surface.closed?.();
@@ -998,7 +990,7 @@ export class DocumentSession implements DraftBuffer {
     // Né bozza scritta né in partenza: si scrive subito, senza coda né microtask.
     if (this.#storedDraft === null && this.#draftWork === undefined) return null;
     return this.#draftQueue.enqueue(async () => {
-      if (this.#holders().length > 1) await this.settled();
+      if (this.#held.holders().length > 1) await this.settled();
       if (!this.#isOpen() || this.#id !== id || this.#storedDraft === null) return;
       const draft = this.#draftText() ?? this.#state.text;
       if (draft === this.#storedDraft) return;
@@ -1059,7 +1051,7 @@ export class DocumentSession implements DraftBuffer {
    * ancora testo: allora resta, e la prossima si scrive sulla base nuova.
    */
   #afterCleanSave(): void {
-    if (this.#pendingSurfaces.size === 0) {
+    if (!this.#held.any) {
       void this.#dropDraft(this.#id);
       return;
     }
@@ -1100,12 +1092,12 @@ export class DocumentSession implements DraftBuffer {
       this.#state.suspended ||
       this.#state.pendingDeletion ||
       this.#id !== id ||
-      (!this.#state.dirty && this.#pendingSurfaces.size === 0)
+      (!this.#state.dirty && !this.#held.any)
     ) {
       return Promise.resolve();
     }
     // Più superfici col loro testo: si registra tutto prima, e la bozza è il buffer.
-    if (this.#holders().length > 1) this.settlePending();
+    if (this.#held.holders().length > 1) this.settlePending();
     const generation = this.#draftGeneration;
     const pending = this.#draftWork;
     if (pending?.id === id && pending.generation === generation) return pending.promise;
@@ -1126,11 +1118,12 @@ export class DocumentSession implements DraftBuffer {
         return;
       }
       const text = this.#draftText();
+      const whole = this.#held.inDraft;
       if (text === null || this.#draftGeneration !== generation) {
         // Niente da proteggere oltre al file: il buffer è pulito e il testo
         // tenuto non è entrato. Il prossimo avviso riarma la bozza.
         if (text === null && this.#draftGeneration === generation) {
-          this.#draftOutcome = { generation, succeeded: true };
+          this.#draftOutcome = { generation, succeeded: true, whole };
         }
         return;
       }
@@ -1149,7 +1142,7 @@ export class DocumentSession implements DraftBuffer {
         ) {
           return;
         }
-        this.#draftOutcome = { generation, succeeded: true };
+        this.#draftOutcome = { generation, succeeded: true, whole };
         this.#hooks.draftSucceeded(id);
       } catch {
         if (
@@ -1159,7 +1152,7 @@ export class DocumentSession implements DraftBuffer {
         ) {
           return;
         }
-        this.#draftOutcome = { generation, succeeded: false };
+        this.#draftOutcome = { generation, succeeded: false, whole };
         this.#hooks.draftFailed(id);
       }
     });
@@ -1183,27 +1176,14 @@ export class DocumentSession implements DraftBuffer {
    * buffer). `null` se non c'è niente da scrivere adesso.
    */
   #draftText(): string | null {
-    const holders = this.#holders();
-    if (holders.length === 1) {
-      let text: string | null = null;
-      try {
-        text = holders[0]!.pendingText?.() ?? null;
-      } catch (error) {
-        console.error(error);
-      }
-      if (text !== null) return text;
-      // Il nucleo non ha preso il testo tenuto: vale l'ultimo testo accettato.
-      console.warn(`Fub: la bozza di «${this.#id}» tiene l'ultimo testo accettato`);
-    } else if (holders.length > 1) {
+    const held = this.#held.draft();
+    if (held !== null) return held;
+    if (this.#held.holders().length > 1) {
       // Arrivate dopo la partenza: si registrano, e la modifica riarma la bozza.
       this.settlePending();
       return null;
     }
     return this.#state.dirty ? this.#state.text : null;
-  }
-
-  #holders(): DocumentSurface[] {
-    return [...this.#surfaces.values()].filter((surface) => this.#pendingSurfaces.has(surface.id));
   }
 
   /// Lo scarto passa dalla coda delle bozze: arriva all'host dopo ogni bozza
@@ -1700,6 +1680,27 @@ export class DocumentSessionCollection implements DraftBufferStore {
     const session = this.#sessions.get(id);
     if (!session?.dirty && !session?.hasPending()) return;
     await session.flushDraft();
+  }
+
+  /// Se una superficie di un documento tiene testo che la sessione non ha.
+  holdsText(): boolean {
+    return [...this.#sessions.values()].some((session) => session.hasPending());
+  }
+
+  /// Fa registrare il testo tenuto dalle superfici (di `id`, o di tutti i
+  /// documenti) e dice quali non ci sono riuscite. Da fare **prima** di
+  /// metterle in sola lettura. `ms` è quanto si aspetta.
+  async recordHeld(id?: string, ms?: number): Promise<HeldRefusal[]> {
+    const sessions = [...this.#sessions.values()].filter((session) => id === undefined || session.id === id);
+    const reasons = await Promise.all(sessions.map((session) => session.recordHeld(ms)));
+    return sessions.flatMap((session, i) => reasons[i] === null ? [] : [{ doc: session.id, reason: reasons[i]! }]);
+  }
+
+  /// La pagina sta per sparire e non aspetta: le bozze che mancano partono
+  /// adesso. Restituisce i documenti il cui testo non ha ancora una copia.
+  protectNow(): string[] {
+    const exposed = [...this.#sessions.values()].filter((session) => session.protectNow()).map((session) => session.id);
+    return exposed.concat(this.#packages?.protectNow() ?? []);
   }
 
   /**

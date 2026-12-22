@@ -144,6 +144,23 @@ describe("exv-surface", () => {
     expect(surface.buffer!.getDoc()).toBe(after);
   });
 
+  it("la Sorgente in attesa si dice, e la sola lettura la scrive prima di fermarsi", () => {
+    const onChange = vi.fn();
+    const { surface, root } = mount({ onChange });
+    surface.buffer!.setDoc(file());
+    surface.setMode!("source");
+    const held: boolean[] = [];
+    surface.buffer!.watchPending!((on) => held.push(on));
+    const pre = root.querySelector<HTMLElement>("pre")!;
+    pre.textContent = `${file()}coda`;
+    pre.dispatchEvent(new Event("input"));
+    expect(held).toEqual([true]);
+    surface.setReadOnly!(true);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect((onChange.mock.calls[0]![0] as EditorChange).text).toBe(`${file()}coda`);
+    expect(held).toEqual([true, false]);
+  });
+
   it("in sola lettura la Sorgente non si scrive", () => {
     const onChange = vi.fn();
     const { surface, root } = mount({ onChange });

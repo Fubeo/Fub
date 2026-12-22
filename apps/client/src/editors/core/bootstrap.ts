@@ -883,7 +883,7 @@ export function createDocumentSurfaceRegistry(
             // file, che si scrive come una nota.
             const inner = (context: SurfaceMountContext) => mountBaseSurface(profile, context, {
               queryIndex: (query) => api.queryIndex(query, ...vaultArg(vault)),
-              invokeCommand: api.invokeCommand,
+              invokeCommand: (command, args, mode) => api.invokeCommand(command, args, mode, ...vaultArg(vault)),
               viewState: api.viewState,
               setViewState: api.setViewState,
               onOpenDocument: options.onOpenDocument,

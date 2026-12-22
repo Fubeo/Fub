@@ -551,6 +551,19 @@ export function drawPaneConflict(doc: string): void {
 /// chiusura in corso o perché il documento è in prestito a un'app Craft, o
 /// sta per esserlo (`lendHeld`: la prenotazione conta già).
 export function setReadOnlyForDocument(doc: string, readOnly: boolean): void {
+  // Un prestito arriva mentre si scrive: ciò che la superficie tiene si registra
+  // prima di fermarla, o la sola lettura lo butterebbe. Se non si registra resta
+  // scrivibile, e il prestito si rifiuta (`mountDocumentLends`).
+  if (!readOnly && lendHeld(doc) && documentSessions.get(doc)?.hasPending()) {
+    void documentSessions.recordHeld(doc).then((refused) => {
+      if (refused.length === 0) lockForDocument(doc, documentSessions.isDeletionPending(doc));
+    });
+    return;
+  }
+  lockForDocument(doc, readOnly);
+}
+
+function lockForDocument(doc: string, readOnly: boolean): void {
   for (const paneId of panesWithDoc(doc)) {
     panes.get(paneId)?.surface?.setReadOnly?.(readOnly || closeDraining || lendHeld(doc));
   }
@@ -575,14 +588,27 @@ export function heldWhy(doc: string): string | null {
   return null;
 }
 
-/** Ferma gli input locali prima del drain delle finestre e del salvataggio. */
+/**
+ * Ferma gli input locali prima del drain delle finestre e del salvataggio. La
+ * sola lettura butta ciò che una superficie tiene ancora per sé: chi ferma per
+ * chiudere passa da `holdDocumentSurfaces`, che prima lo registra.
+ */
 export function freezeDocumentSurfaces(frozen: boolean): void {
   closeDraining = frozen;
+  const failures: unknown[] = [];
   for (const [paneId, pane] of panes) {
     const doc = activeDoc(paneId);
-    if (doc) pane.surface?.setReadOnly?.(frozen || documentSessions.isDeletionPending(doc) || lendHeld(doc));
+    try {
+      if (doc) pane.surface?.setReadOnly?.(frozen || documentSessions.isDeletionPending(doc) || lendHeld(doc));
+    } catch (error) {
+      // Un editor guasto non lascia gli altri a metà.
+      failures.push(error);
+    }
   }
   cardEditors.refreshReadOnly();
+  if (failures.length === 0) return;
+  if (frozen) throw failures[0];
+  console.error(...failures);
 }
 
 /// **Ritrova ciò che era rimasto non salvato** (§15.2), all'apertura del vault.

@@ -14,7 +14,9 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
 
 - **Meno giri per la stessa qualità:** le foto del banco si rifanno a fine
   area e non a ogni PR; Windows lo prova `main` e non le PR; una PR porta una
-  funzione intera, senza rifare sul PC di prova le suite che la CI rifà; le
+  funzione intera, senza rifare sul PC di prova le suite che la CI rifà
+  (salvo, dal 2026-12-22, i test del client tutti insieme, una volta prima di
+  ogni invio che tocca il client: 2–4 minuti contro un giro di CI in più); le
   rifiniture che usando l'app non si notano si raccolgono a fine area. Motivo:
   in due settimane 109 PR su 311 non toccavano il codice dell'app, e la
   mediana era di 31 righe. Restano a ogni PR le prove su salvataggi, dati e

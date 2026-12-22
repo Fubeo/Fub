@@ -676,6 +676,7 @@ export const IT_CORNICE = {
 "grid.workbook.command_off": "Il comando non si dà qui: {reason}",
 "grid.workbook.command_failed": "Il comando non è entrato: {error}",
 "grid.workbook.locked": "Questa cella non si modifica: {reason}.",
+"grid.leap.waiting": "Il foglio è occupato da troppo tempo, e il testo resta nella cella: riprova fra poco.",
 "grid.draft.changed": "Mentre scrivevi in {cell}, la cella è cambiata: ora c'è «{theirs}».",
 "grid.draft.keep": "Tieni la tua",
 "grid.draft.take": "Prendi quella nuova",
