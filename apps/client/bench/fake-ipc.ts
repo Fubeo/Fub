@@ -1456,7 +1456,7 @@ export const api: typeof host.module.api = {
 // Le letture dei riquadri del foglio stanno davanti a qualunque porta della
 // griglia abbia scelto la scena (`fake-ipc-riquadri.ts`): servite con
 // `?riquadri=si`, rifiutate altrove senza consumare gli esiti della scena.
-api.gridBytesCommand = withSideReads(api.gridBytesCommand);
+api.gridBytesCommand = withSideReads(api.gridBytesCommand, () => sizeGates.held);
 const windowBehind = api.gridBytesWindow;
 api.gridBytesWindow = async (surface, instance, request) => withNote(await windowBehind(surface, instance, request));
 

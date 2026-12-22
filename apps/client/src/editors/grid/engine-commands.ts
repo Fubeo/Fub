@@ -80,8 +80,13 @@ export const commandsMethods = {
   /// soltanto se non cambia la cartella.
   _allowed(this: GridEngine, id: string): boolean {
     if (!this._readOnly) return true;
+    return !this._changes(id);
+  },
+
+  /// Vero se il comando cambia la cartella, o non si sa.
+  _changes(this: GridEngine, id: string): boolean {
     const effect = this._effectOf(id);
-    return effect === "legge" || effect === "mostra";
+    return effect !== "legge" && effect !== "mostra";
   },
 
   /// `command`, con `after` che sa, quando il provider ha risposto e la

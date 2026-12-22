@@ -137,7 +137,7 @@ export const sessionMethods = {
       this._undo = [];
       this._redo = [];
       this._heldHistory = [];
-      this._dropLeap();
+      this._dropLeap(true);
       this._leapNotice = null;
     }
     // Una sessione nuova del provider non ha la history di quella di prima:

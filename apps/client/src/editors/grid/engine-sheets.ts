@@ -71,12 +71,9 @@ export const sheetsMethods = {
         lifetime,
         readOnly: () => this._readOnly,
         canRename: () => this.offers("sheet.rename"),
-        onSelect: (id) => {
-          const index = this._workbook?.sheets.findIndex((sheet) => sheet.id === id) ?? -1;
-          if (index >= 0) this._showSheetAt(index);
-        },
+        onSelect: (id) => this._chooseSheet(id),
         onInsertSheet: () => {
-          this._finishEditing(true, "input", false);
+          if (!this._waitsFormula()) this._finishEditing(true, "input", false);
           this.command("home.insertSheet");
         },
         onRenameSheet: async (id, name) => {
@@ -87,7 +84,10 @@ export const sheetsMethods = {
           return run.ok;
         },
         onDone: () => {
-          if (!this._destroyed) this.focus();
+          if (this._destroyed) return;
+          // Anche la linguetta del foglio di adesso chiude la cella aperta.
+          this._afterFormula(this._closed(() => {}));
+          this.focus();
         },
         fetchTabColors: async () => footerTabColors(parseJson(await this.query(SHEET_TABS))),
         fetchSelectionStats: async () => footerStats(parseJson(await this.query(CELL_SIDE)), resolvedLanguage()),
@@ -119,6 +119,16 @@ export const sheetsMethods = {
     if (!footer || this._drag || !this._workbook) return;
     const range = this._selectedRange();
     footer.notifySelection(this._others.length > 0 || range.rowStart !== range.rowEnd || range.columnStart !== range.columnEnd);
+  },
+
+  /// La linguetta `id` premuta: dopo ciò che si è premuto dietro una formula.
+  /// Il piede l'ha già segnata: se il turno non arriva torna quella di prima.
+  _chooseSheet(this: GridEngine, id: string | undefined): void {
+    if (this._afterFormula(this._closed(() => this._chooseSheet(id)), () => {
+      if (!this._destroyed) this._sheetTabs?.footer.select(this.activeSheetId() ?? "");
+    })) return;
+    const index = this._workbook?.sheets.findIndex((sheet) => sheet.id === id) ?? -1;
+    if (index >= 0) this._showSheetAt(index);
   },
 
   /// Mostra il foglio `index`, dalla sua prima cella.

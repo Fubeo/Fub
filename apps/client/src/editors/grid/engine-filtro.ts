@@ -218,7 +218,7 @@ export const filtroMethods = {
 
   /// Apre il riquadro della colonna della cella attiva, se sta nel filtro.
   openActiveFilter(this: GridEngine): boolean {
-    if (this._afterLeap(() => { this.openActiveFilter(); })) return true;
+    if (this._afterLeap(this._closed(() => { this.openActiveFilter(); }), { moves: true })) return true;
     const active = this._active();
     if (!this._filter?.store.containsCell(active.row, active.column)) return false;
     this._finishEditing(true, "input", false);
