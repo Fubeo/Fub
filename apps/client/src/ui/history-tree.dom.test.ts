@@ -210,4 +210,78 @@ describe("ui/history-tree (Piano 4 T9)", () => {
     host1.remove();
     host2.remove();
   });
+
+  describe("il fuoco quando l'elenco si ricostruisce (#600)", () => {
+    const base = Date.UTC(2026, 11, 6, 12, 0);
+    const at = (minutes: number): number => base - minutes * 60_000;
+    /// Una linea sola di versioni, dalla più vecchia alla testa.
+    const line = (...minutes: number[]): HistoryTreePayload => ({
+      doc: "nota.md",
+      head: at(minutes[minutes.length - 1]!),
+      versions: minutes.map((m, i) => row(at(m), i === 0 ? undefined : at(minutes[i - 1]!))),
+    });
+    /// Il ridisegno come lo fa `ui/node.ts`: il nuovo nasce fuori dal DOM, il
+    /// vecchio si smonta, poi il nuovo ne prende il posto.
+    const mounted = () => {
+      let host = document.createElement("div");
+      document.body.append(host);
+      let dispose = (): void => {};
+      return {
+        async draw(payload: HistoryTreePayload): Promise<void> {
+          const next = document.createElement("div");
+          const disposeNext = renderHistoryTree(next, payload, vi.fn(), { now: () => base });
+          dispose();
+          host.replaceWith(next);
+          host = next;
+          dispose = disposeNext;
+          await Promise.resolve();
+        },
+        fold: () => host.querySelector<HTMLElement>(".history-row.is-folded"),
+        version: (minutes: number) => host.querySelector<HTMLElement>(`[data-hv="${at(minutes)}"]`),
+      };
+    };
+
+    it("resta sulla riga piegata, anche quando una versione nuova la allunga", async () => {
+      const tree = mounted();
+      await tree.draw(line(60, 50, 40, 30, 20, 10));
+      const before = tree.fold()!;
+      before.focus();
+      expect(document.activeElement).toBe(before);
+
+      await tree.draw(line(60, 50, 40, 30, 20, 10, 5));
+      expect(tree.fold()).not.toBe(before);
+      expect(tree.fold()!.textContent).toContain("4 versioni");
+      expect(document.activeElement).toBe(tree.fold());
+    });
+
+    it("passa alla riga piegata se la versione che lo aveva ci finisce dentro", async () => {
+      const tree = mounted();
+      await tree.draw(line(60, 50, 40, 30, 20, 10));
+      tree.version(20)!.focus();
+
+      await tree.draw(line(60, 50, 40, 30, 20, 10, 5));
+      expect(tree.version(20)).toBeNull();
+      expect(document.activeElement).toBe(tree.fold());
+    });
+
+    it("va alla prima versione aperta quando la riga piegata si apre", async () => {
+      const tree = mounted();
+      await tree.draw(line(60, 50, 40, 30, 20, 10));
+      const fold = tree.fold()!;
+      fold.focus();
+      fold.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      expect(tree.fold()).toBeNull();
+      expect(document.activeElement).toBe(tree.version(30));
+    });
+
+    it("non si prende il fuoco di chi è altrove", async () => {
+      const tree = mounted();
+      const elsewhere = document.createElement("button");
+      document.body.append(elsewhere);
+      await tree.draw(line(60, 50, 40, 30, 20, 10));
+      elsewhere.focus();
+      await tree.draw(line(60, 50, 40, 30, 20, 10, 5));
+      expect(document.activeElement).toBe(elsewhere);
+    });
+  });
 });

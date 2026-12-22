@@ -259,6 +259,8 @@ export interface OpzioniTastiCompleto extends AzioniEsito {
   /// Fa rileggere al motore lo stato dello strumento di adesso, dopo un comando
   /// sui punti scelti (i punti cambiano, o non ci sono più).
   readonly rileggiStato?: () => void;
+  /// La fila dei gesti del foglio (`DipendenzeComando.inFila`).
+  readonly inFila?: DipendenzeComando["inFila"];
   /// Fa una voce del client dell'editor (la banda, ≡ › Visualizza) quando parte dal suo tasto,
   /// come `AzioniVociCompleto.client` dalla ricerca e dal menu.
   readonly client?: (id: string) => void;
@@ -896,6 +898,7 @@ export function apri(ctx: Omit<ContestoCompleto, "sezioni" | "registraFila" | "e
     motore: ctx.motore,
     carica,
     vita: ctx.life,
+    ...(opzioni.tasti?.inFila === undefined ? {} : { inFila: opzioni.tasti.inFila }),
     selezione: opzioni.tasti?.selezione ?? (() => []),
     punti: opzioni.tasti?.punti ?? (() => []),
     ...(opzioni.tasti?.livello === undefined ? {} : { livello: opzioni.tasti.livello }),
