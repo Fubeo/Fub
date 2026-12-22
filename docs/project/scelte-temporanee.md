@@ -26,7 +26,9 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   l'agente propone al manutentore una versione più corta dei due piani, con
   ciò che del motore nuovo si può avere anche con quello di oggi. Dal
   2026-12-21.
-- **Una sessione sola, niente lavoro in parallelo:** confermato il 2026-12-21.
+- **Una sessione sola:** mai due sessioni insieme sul progetto. Confermato il
+  2026-12-21. In parallelo lavorano soltanto i subagenti di una sessione
+  avviata con `/fub-orchestrator` ([decisioni.md](decisioni.md)).
 - **Il telefono in pausa nella CI:** `mobile.yml` (l'APK Android e
   l'emulatore) gira soltanto a mano e non salva cache, perché l'interfaccia
   del telefono fatta finora non piace al manutentore, che la rifarà da capo.
@@ -37,5 +39,3 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
 - **macOS e iOS in pausa:** nessuna PR li aspetta; una corsa alla settimana
   in `macos-in-pausa.yml`. Il ritorno è descritto nell'[ADR
   0245](../decisions/0245-macos-e-ios-in-pausa.md). Dal 2026-11-16.
-- **Lavoro in squadra sospeso:** niente orchestratore, coder o progettista;
-  una sessione sola porta il lavoro con `/fub-coder`. Dal 2026-12-17.
