@@ -76,7 +76,7 @@ const REQUESTS: Readonly<Record<string, SurfaceRequest>> = {
   pdf: { formatId: null, sourceKind: "bytes", documentId: "Libro.pdf" },
 };
 
-const OFF = new Set(["editors/canvas", "editors/rich", "editors/grid", "editors/media", "editors/spatial"]);
+const OFF = new Set(["editors/canvas", "editors/documenti", "editors/grid", "editors/media", "editors/spatial"]);
 
 describe("gli editor dei componenti", () => {
   // Moduli nuovi a ogni prova: un import di quella prima non conta per questa.
@@ -131,7 +131,7 @@ describe("gli editor dei componenti", () => {
   it("spegnere toglie la registrazione, riaccendere la rimette senza un altro import", async () => {
     const surfaces = registry();
     await surfaces.load(REQUESTS.rich!);
-    setComponentEditors(surfaces, (ui) => ui !== "editors/rich");
+    setComponentEditors(surfaces, (ui) => ui !== "editors/documenti");
     expect(surfaces.resolve(REQUESTS.rich!)?.family).not.toBe("rich");
     expect(() => surfaces.mount(REQUESTS.rich!, { paneId: "a", documentId: "Lettera.docx", parent: document.createElement("div") }))
       .not.toThrow(/rich/);

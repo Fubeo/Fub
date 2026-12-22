@@ -32,7 +32,6 @@
 | ogni finestra ha solo i permessi che le spettano | `crates/fub-app/permissions/` | `crates/fub-app/tests/ipc_permissions.rs` | [reference/permissions-and-security.md](../reference/permissions-and-security.md) |
 | nessun modulo della shell importa Tauri fuori dalla cucitura | `apps/client/src/host/ipc.ts` | `apps/client/src/host/no-tauri-outside-host.test.ts` | [architecture/frontend-and-ipc.md](../architecture/frontend-and-ipc.md) |
 | CodeMirror resta nel package del testo | `apps/client/src/editors/text/` | `.github/scripts/check-codemirror-boundary.mjs` | [architecture/editor-surfaces.md](../architecture/editor-surfaces.md) |
-| ProseMirror resta in Scrittura | `apps/client/src/scrittura/` | `.github/scripts/check-prosemirror-boundary.mjs` | [architecture/rich-surface-and-proofing.md](../architecture/rich-surface-and-proofing.md) |
 | la Tabella non sa in quale editor vive | `apps/client/src/tabella/` | `.github/scripts/check-tabella-boundary.mjs` | [architecture/editor-surfaces.md](../architecture/editor-surfaces.md) |
 | ogni listener globale ha un owner e un disposer | `apps/client/src/ui/lifetime.ts` | `.github/scripts/check-listeners.mjs` | [architecture/runtime-events-and-jobs.md](../architecture/runtime-events-and-jobs.md) |
 | niente attese nascoste dentro un giro di una `Race` | `apps/client/src/ui/race.ts` | `.github/scripts/check-races.mjs` | [architecture/runtime-events-and-jobs.md](../architecture/runtime-events-and-jobs.md) |

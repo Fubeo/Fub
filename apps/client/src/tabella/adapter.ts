@@ -1,7 +1,7 @@
 // Il contratto fra la Tabella e chi la ospita. La Tabella possiede la
 // selezione, la cella attiva, i tasti, gli appunti e i comandi; l'adattatore
-// possiede la tabella vera (un testo Markdown, un documento ProseMirror, una
-// cartella di Excel) e traduce un `TableEdit` nel suo formato. Le differenze
+// possiede la tabella vera (un testo Markdown, una cartella di
+// Excel) e traduce un `TableEdit` nel suo formato. Le differenze
 // fra i formati sono capacità dichiarate (`TableCaps`), non copie del codice.
 
 import type { Range } from "./navigation";

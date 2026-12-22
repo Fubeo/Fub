@@ -231,6 +231,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "explorer.move_many_failed": "Cannot move the notes into {folder}: {reason}",
 "explorer.move_in_flight": "it is already being moved",
 "explorer.folder_move_failed": "Cannot move the folder {folder} to {to}: {reason}",
+"explorer.folder_rename_failed": "Cannot rename the folder {folder} to {to}: {reason}",
 "explorer.folder_unsaved": "an open note is not saved yet",
 "explorer.folder_moved": "Folder {folder} moved to {to}",
 "explorer.note_moved": "{doc} moved to {to}",

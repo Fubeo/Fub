@@ -111,6 +111,10 @@ describe("i risultati del provider", () => {
     expect(filterFunctions(all, [], "all", "").length).toBe(2);
     // La ricerca guarda anche la descrizione, e la categoria non conta.
     expect(filterFunctions(all, [], "Lookup", "adds").map((each) => each.name)).toEqual(["SUM"]);
+    // Il nome si cerca nella lingua dell'interfaccia e in quella del file.
+    for (const typed of ["cerca.v", "vlook"]) {
+      expect(filterFunctions(all, [], "all", typed).map((each) => each.name), typed).toEqual(["VLOOKUP"]);
+    }
   });
 });
 

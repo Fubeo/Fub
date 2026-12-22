@@ -1,21 +1,18 @@
-//! Le due fixture che legano la proiezione della shell a quella del codec, nei
-//! due versi.
+//! Le proiezioni di riferimento del codec, nei due versi.
 //!
 //! - `rich-projection.json` è la proiezione che il codec dà di un `.docx` con
-//!   un po' di tutto: la shell la legge, la riscrive identica senza modifiche
-//!   e ci lavora sopra (`apps/client/src/editors/rich/*.test.ts`). La scrive
-//!   questo file con `UPDATE_MIRROR=1`.
-//! - `rich-edited.json` è la stessa proiezione dopo le modifiche che il test
-//!   della shell fa con i suoi comandi. La scrive la shell come snapshot
-//!   (`npx vitest run src/editors/rich/fixture.test.ts -u`), e qui si salva sui byte
-//!   di partenza: ciò che la superficie scrive, il codec lo accetta e lo
-//!   rilegge com'era voluto.
-//!
+//!   un po' di tutto. La scrive questo file con `UPDATE_MIRROR=1`.
 //! - `rich-closed.json` è la proiezione di un `.docx` con un paragrafo e una
-//!   tabella che il codec perderebbe, quindi chiusi: la shell la riscrive
-//!   identica, segni compresi. La scrive questo file con `UPDATE_MIRROR=1`.
+//!   tabella che il codec perderebbe, quindi chiusi. La scrive questo file con
+//!   `UPDATE_MIRROR=1`.
+//! - `rich-edited.json`, `rich-annulla.json` e `rich-surrogato.json` le ha
+//!   scritte l'editor di prima coi suoi comandi, e sono **congelate**: nessuno
+//!   le rigenera. Stanno per le bozze che quell'editor ha lasciato sul disco
+//!   (`migrazione_bozze.rs`): il codec le accetta sui byte di partenza e le
+//!   rilegge com'erano volute.
 //!
-//! Rigenerare la prima rende stantia la seconda: il test della shell lo dice.
+//! Se il codec proietta in modo diverso il documento da cui una congelata
+//! parte, il suo test lo dice: si corregge il codec, o la base della fixture.
 
 mod common;
 
@@ -156,9 +153,9 @@ fn la_fixture_della_shell_è_la_proiezione_del_codec() {
     assert_eq!(
         source_of("rich-projection.json"),
         opened.projection,
-        "la fixture della shell è stantia: rigenerala con \
+        "la fixture è stantia: rigenerala con \
          `UPDATE_MIRROR=1 cargo test -p fub-format-rich --test ts_projection`, \
-         poi rigenera `rich-edited.json` dalla shell"
+         e porta la stessa differenza in `rich-edited.json`, che è congelata"
     );
 }
 
@@ -292,10 +289,9 @@ fn salvare_xyz_e_poi_l_originale_torna_al_contenuto_di_partenza() {
     assert_eq!(reopened, base);
 }
 
-/// IMP-150, la raffica: le proiezioni che la shell ha salvato per strada e
-/// quella dopo l'annulla di tutto (`rich-annulla.json`, snapshot di
-/// `apps/client/src/editors/rich/undo.test.ts`), salvate in fila sul file,
-/// lo riportano al contenuto di partenza.
+/// IMP-150, la raffica: le proiezioni che l'editor di prima ha salvato per
+/// strada e quella dopo l'annulla di tutto (`rich-annulla.json`, congelata),
+/// salvate in fila sul file, lo riportano al contenuto di partenza.
 #[test]
 fn la_raffica_annullata_salva_il_file_di_partenza() {
     let path = fixture("rich-annulla.json");
@@ -306,8 +302,7 @@ fn la_raffica_annullata_salva_il_file_di_partenza() {
     assert_eq!(
         value["base"].as_str(),
         Some(base.as_str()),
-        "rich-annulla.json è stantia: rigenerala con \
-         `npx vitest run src/editors/rich/undo.test.ts -u`"
+        "la base di rich-annulla.json, congelata, non è più la proiezione del codec"
     );
     let saves: Vec<String> = value["saves"]
         .as_array()
@@ -379,10 +374,9 @@ fn un_invio_alla_fine_di_una_sezione_si_salva_e_il_testo_dopo_resta() {
     assert!(after[at + 1].get("sect").is_some());
 }
 
-/// #492: un surrogato rimasto solo nel documento della shell
-/// (`rich-surrogato.json`, snapshot di
-/// `apps/client/src/editors/rich/surrogates.test.ts`) arriva come U+FFFD, e
-/// il salvataggio del `.docx` riesce senza perdere il testo intorno.
+/// #492: un surrogato rimasto solo nel documento dell'editor di prima
+/// (`rich-surrogato.json`, congelata) è arrivato come U+FFFD, e il
+/// salvataggio del `.docx` riesce senza perdere il testo intorno.
 #[test]
 fn un_surrogato_solo_non_fa_fallire_il_salvataggio() {
     let path = fixture("rich-surrogato.json");
@@ -393,8 +387,7 @@ fn un_surrogato_solo_non_fa_fallire_il_salvataggio() {
     assert_eq!(
         value["base"].as_str(),
         Some(base.as_str()),
-        "rich-surrogato.json è stantia: rigenerala con \
-         `npx vitest run src/editors/rich/surrogates.test.ts -u`"
+        "la base di rich-surrogato.json, congelata, non è più la proiezione del codec"
     );
     let source = value["source"].as_str().expect("campo source").to_string();
     let reopened = save_chain(&start, &[source]);
@@ -758,62 +751,11 @@ fn para_of<'a>(p: &'a Projection, text: &str) -> &'a fub_format_rich::projection
         .unwrap_or_else(|| panic!("il paragrafo con «{text}»"))
 }
 
-/// Ogni motivo di sola lettura, una volta: il `match` senza ramo di riserva
-/// non compila finché un motivo nuovo non entra anche qui.
-fn every_read_only_reason() -> Vec<fub_format_rich::ReadOnly> {
-    use fub_format_rich::ReadOnly;
-    let all = [
-        ReadOnly::Revisions,
-        ReadOnly::TrackChanges,
-        ReadOnly::Protected,
-        ReadOnly::Projection,
-        ReadOnly::Codec,
-        ReadOnly::Import,
-    ];
-    for reason in all {
-        match reason {
-            ReadOnly::Revisions
-            | ReadOnly::TrackChanges
-            | ReadOnly::Protected
-            | ReadOnly::Projection
-            | ReadOnly::Codec
-            | ReadOnly::Import => {}
-        }
-    }
-    all.to_vec()
-}
-
-#[test]
-fn la_shell_conosce_ogni_motivo_di_sola_lettura() {
-    // `READ_ONLY_REASONS` in `projection.ts` è la lista con cui la shell
-    // accetta il campo: un motivo che manca lì rende illeggibile la proiezione.
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../apps/client/src/editors/rich/projection.ts");
-    let source = std::fs::read_to_string(&path).unwrap();
-    let start = source
-        .find("export const READ_ONLY_REASONS")
-        .expect("READ_ONLY_REASONS in projection.ts");
-    let list = &source[start..start + source[start..].find("];").unwrap()];
-    let listed: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
-    let wanted: Vec<String> = every_read_only_reason()
-        .into_iter()
-        .map(|reason| {
-            serde_json::to_value(reason)
-                .unwrap()
-                .as_str()
-                .unwrap()
-                .to_string()
-        })
-        .collect();
-    assert_eq!(listed, wanted, "{}", path.display());
-}
-
 #[test]
 fn la_shell_conosce_ogni_voce_di_che_cosa_manca() {
     use fub_format_rich::projection::MissingWhat;
     // Il `match` senza ramo di riserva non compila finché una voce nuova non
-    // entra anche qui; `MISSING_WHATS` in `projection.ts` è la lista con cui
-    // la shell accetta il campo.
+    // entra anche qui; `WHAT_KEYS` in `missing.ts` dà a ognuna la sua frase.
     let all = [
         MissingWhat::Format,
         MissingWhat::Header,
@@ -837,13 +779,18 @@ fn la_shell_conosce_ogni_voce_di_che_cosa_manca() {
         }
     }
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../apps/client/src/editors/rich/projection.ts");
+        .join("../../apps/client/src/editors/documenti/states/missing.ts");
     let source = std::fs::read_to_string(&path).unwrap();
     let start = source
-        .find("export const MISSING_WHATS")
-        .expect("MISSING_WHATS in projection.ts");
-    let list = &source[start..start + source[start..].find("];").unwrap()];
-    let listed: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+        .find("const WHAT_KEYS")
+        .expect("WHAT_KEYS in missing.ts");
+    let list = &source[start..start + source[start..].find("};").unwrap()];
+    // Una riga per voce: `format: "rich.standing.missing.format",`.
+    let listed: Vec<&str> = list
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.trim().split_once(':').map(|(what, _)| what))
+        .collect();
     let wanted: Vec<String> = all
         .iter()
         .map(|what| {

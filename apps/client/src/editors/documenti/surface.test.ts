@@ -5,7 +5,7 @@ import { PackageSessions, type PackageSessionPort } from "../../state/document-s
 import { createManualDriver, setMotionDriver } from "../../moto";
 import type { SurfaceMountContext } from "../core/registry";
 import { RICH_PROFILE } from "../core/component-surfaces";
-import { RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "../rich/surface";
+import { RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "./modes";
 import type { DocDrawing, DocPos, DocSelection } from "./engine/protocol";
 import { createFakeDocWorker, FAKE_PAGE, type FakeDocWorker } from "./engine/fake-worker";
 import { DocEngine } from "./engine/shared";

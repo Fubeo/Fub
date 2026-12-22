@@ -1,7 +1,6 @@
 // La tavolozza dell'inchiostro: gli otto colori di Okabe–Ito, leggibili con
 // le forme comuni di daltonismo, e i tre spessori. È di ogni superficie che
-// raccoglie inchiostro — il disegno, la scheda «Disegna» dei documenti —, e
-// per questo sta qui e non in un prodotto.
+// raccoglie inchiostro, e per questo sta qui e non in un prodotto.
 //
 // Un campione si distingue per il suo nome, che il pozzo del colore scrive e
 // lo screen reader dice, non per una forma: i campioni sono tutti tondi (il
@@ -52,11 +51,8 @@ export const INK_HIGHLIGHTER_WIDTHS: readonly InkWidth[] = [
   { id: "thick", value: 24 },
 ];
 
-/// La penna parte nera e media; l'evidenziatore giallo e medio.
-export const INK_DEFAULT_COLOR = "#000000";
-export const INK_DEFAULT_WIDTH = 4;
+/// L'evidenziatore parte giallo.
 export const INK_HIGHLIGHTER_COLOR = "#f0e442";
-export const INK_HIGHLIGHTER_WIDTH = 16;
 
 /// Il campione di un colore, se è della tavolozza.
 export function inkSwatchOf(color: string): InkSwatch | null {

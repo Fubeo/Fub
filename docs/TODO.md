@@ -2,11 +2,12 @@
 
 ## In coda
 
+- Foglio: il testo scritto mentre Fub controlla una formula si può perdere. In B4 `=1+1` e Invio, poi, prima della risposta: `5` Invio seguito da grassetto, salvataggio o un clic altrove perde il `5`; Ctrl+V finisce dentro la formula e non conferma niente; Ctrl+Z annulla nel testo della formula. Riprodotto con le prove, da rifare nell'app vera
+
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
 - Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
 - Scrivere gli `.odt`: si aprono in sola lettura e se ne salva una copia `.docx`; serve un codec che riporti il pacchetto sul file senza perdere niente
-- T33 · Togliere ProseMirror e l'editor vecchio
 - Documenti in due riquadri: un comando dato nell'altro riquadro fa scordare al motore le celle scelte in questo, e Canc può svuotare anche celle non scelte (`s.column`, `cmd/column.rs` del motore)
 - Documenti: scegliendo celle una sotto l'altra si colorano le righe intere, mentre Canc, Unisci e il pennello agiscono solo sulle celle scelte (`rects` del ponte non guarda `cell_range`); insieme alla voce sopra
 - Documenti: inserire o eliminare una colonna non guarda le colonne che una riga salta (`gridBefore`, `gridAfter`), e la riga si sposta di lato
@@ -77,7 +78,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 - [#614](https://github.com/Fubeo/Fub/issues/614) Banco: la lavagna incorporata del telefono a volte viene fotografata vuota
 - [#600](https://github.com/Fubeo/Fub/issues/600) Banco a11y: conflitto-lettura perde il fuoco nel giro del Tab
 - [#588](https://github.com/Fubeo/Fub/issues/588) Banco large: la scelta a 49.900 elementi sfora i 50 ms a caso sul runner
-- [#587](https://github.com/Fubeo/Fub/issues/587) Disegno: la scheda Livelli perde la riga scelta quando il motore arriva dopo la scelta
 - [#579](https://github.com/Fubeo/Fub/issues/579) Banco a11y: le scene del Design a 800 px a volte scadono in `waitForFunction`
 - [#577](https://github.com/Fubeo/Fub/issues/577) Banco WebView R1: la pendenza della memoria per giro oscilla attorno alla soglia
 - Notte: il referto dice macchina e scheda video, e il confronto è solo fra notti dello stesso PC (una notte su un altro PC dà falsi allarmi sulla memoria)
@@ -95,18 +95,13 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
-- lieve · Nuova cartella con un nome già usato: il campo si chiude e il nome scritto si perde
-- lieve · Il testo dell'errore di rinomina di una cartella dice «spostare»
 - lieve · Il titolo si spezza a metà parola nei riquadri stretti (anche il titolo grande della nota e «Aggiungi una proprietà», con quattro riquadri a 700 px)
 - media · Il testo battuto in una risposta a un commento, nella nota di un disegno o nei riquadri a comparsa di data, elenco e copertina, e non ancora confermato, si perde chiudendo Fub senza avviso (`comments/thread.ts`, `spatial/tools/note.ts`: non si dichiarano con `declareField`)
 - lieve · Documento Word: l'ultimo tasto premuto subito prima di chiudere si può perdere, se il motore non ha ancora risposto (`editors/documenti/surface.ts`: `lease.edited` parte solo dopo la risposta)
 - lieve · `insertAtCursor` dell'editor di testo lascia il cursore prima del testo inserito (`editors/text/engine.ts`)
 - media · Documento Word: Ctrl+U su una voce d'elenco subito dopo Maiusc+Fine a volte non sottolinea (visto con tasti molto rapidi, una pausa di 300 ms basta)
 - lieve · Documento Word protetto: il riquadro «Sola lettura» dice per primo che Fub non sa riscrivere il documento senza perdere qualcosa, e solo dopo che chi l'ha scritto lo ha protetto
-- media · Foglio: Ctrl+Fine va all'ultima riga e colonna della griglia (Z110), non all'ultima cella con dati (D10)
-- media · Foglio: Ctrl+Giù su 12.000 righe si ferma dove finiscono le celle già lette (A256), non dove finiscono i dati
-- media · Foglio: l'elenco delle funzioni, la firma e «Inserisci funzione» dicono solo i nomi inglesi del motore: `=SOM` non propone niente e `=SOMMA(` non mostra la firma (i nomi italiani stanno in `nomi_italiani.rs`)
-- lieve · Foglio: Inserisci › Foglio chiama il foglio nuovo «Sheet1» anche con l'interfaccia in italiano
+- media · Foglio: la spiegazione di ogni funzione (suggerimenti, «Inserisci funzione», elenco del vassoio) è in inglese, com'è nel motore: 514 frasi da tradurre
 - media · Disegno SVG che non si legge: il riquadro dice «Salvato» con la spunta (da riprovare: nel codice non si trova chi lo dice)
 - bassa · Foglio: col pennello di formato acceso e il suo pulsante piegato in «Altri comandi» lo dice solo il puntatore; anche la foto `foglio-pennello` non lo mostra (visto il 20 dicembre)
 

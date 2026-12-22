@@ -344,7 +344,7 @@ pub fn righe() -> Vec<Riga> {
             .group("ufficio")
             .requires(&["fub.motore-documenti"])
             .uses(&["fub.penna", "fub.dizionari"])
-            .ui(&["editors/rich"])
+            .ui(&["editors/documenti"])
             .cargo_feature("rich"),
         #[cfg(feature = "xlsx")]
         Riga::modalita("fub.xlsx", "component.xlsx.name")

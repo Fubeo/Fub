@@ -97,13 +97,13 @@ describe("la formula provata prima di confermarla", () => {
     foglio.go(1, 1);
     foglio.type("=1+1");
     foglio.press("Enter");
-    for (const key of ["4", "2"]) expect(foglio.press(key).defaultPrevented).toBe(true);
+    for (const key of ["4", "2", "7"]) expect(foglio.press(key).defaultPrevented).toBe(true);
     foglio.press("Tab");
     expect(foglio.cellEditor().state.doc.toString()).toBe("=1+1");
     await settle();
     probe.waiting[0]!.ok();
     await settle();
-    expect(foglio.written()).toEqual([["B2", "=1+1"], ["B3", "42"]]);
+    expect(foglio.written()).toEqual([["B2", "=1+1"], ["B3", "427"]]);
     expect(foglio.active()).toBe("C3");
     foglio.engine.destroy();
   });

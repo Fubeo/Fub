@@ -20,8 +20,8 @@
 // - `setAttribute("style", …)` e `setAttributeNS(…, "style", …)`;
 // - una stringa o un modello con `<style` o `style="` (markup che finisce in
 //   `innerHTML`, `insertAdjacentHTML`, `outerHTML`);
-// - un `toDOM` di ProseMirror (`["span", { style: … }, 0]`), che ProseMirror
-//   scrive con `setAttribute`.
+// - la descrizione di un elemento con uno `style` fra gli attributi
+//   (`["span", { style: … }, 0]`), che una libreria scrive con `setAttribute`.
 //
 // Le eccezioni sono i documenti che la CSP della pagina non governa (un
 // `DOMParser`, un SVG che diventa un'immagine o un file) e il markup che passa
@@ -44,7 +44,6 @@ const EXCEPTIONS = new Map([
   // pagina non entra in un documento immagine.
   [`${SOURCES}editors/spatial/painter/paint.ts`, { count: 2, why: "SVG di uno strato immagine" }],
   // Un SVG che va in un file OpenDocument o diventa il PNG di ripiego.
-  [`${SOURCES}editors/rich/ink-shape.ts`, { count: 1, why: "SVG dell'inchiostro per un file" }],
   // L'HTML della resa passa dal sanitizzatore, che lo `style` ammesso lo
   // rimette con `element.style` (`ui/sanitize.ts`); l'export lo tiene così.
   [`${SOURCES}editors/text/profiles/markdown/render.ts`, { count: 1, why: "allineamento delle celle, via sanitizzatore" }],
@@ -121,7 +120,7 @@ function findings(typescript, fileName, text) {
         const style = attrs.properties.find((property) =>
           property.name && (typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name))
           && property.name.text === "style");
-        if (style) add(style, "attributo style in un toDOM di ProseMirror");
+        if (style) add(style, "attributo style nella descrizione di un elemento");
       }
     }
     typescript.forEachChild(node, visit);

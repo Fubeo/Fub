@@ -532,23 +532,6 @@
   font-size: 13px;
 }
 .grid-view-say > svg { flex: none; }
-/* La barra del documento veste la barra a schede del kit (`.kit-ribbon-*`,
-   in `skin/kit.css`). Qui restano le parti che il kit non ha: i glifi del
-   formato, la mini-barra del menu e le etichette dei campi. */
-.rich-ribbon-bold { font-weight: var(--weight-bold); }
-.rich-ribbon-italic { font-style: italic; }
-/* La mini-barra del menu: i controlli della scheda Home in una fila. */
-.rich-ribbon-mini {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.rich-ribbon-underline { text-decoration: underline; }
-.rich-ribbon-strike { text-decoration: line-through; }
-.rich-ribbon-field-label {
-  margin-inline-end: var(--space-2);
-  color: var(--muted);
-}
 
 /* Il vassoio dei fogli veste la barra comune della cornice (`skin/ufficio.css`).
    Qui resta ciò che lo copre quando si ritira. */

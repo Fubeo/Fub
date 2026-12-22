@@ -368,6 +368,8 @@ export function workbookHost(options: {
   readonly drop?: readonly string[];
   /// L'intervallo che `selection.currentRegion` rende.
   readonly region?: string;
+  /// Dove portano i salti del motore: `selection.move` ed `edit.goToSpecial`.
+  readonly landing?: (command: GridCommand) => { readonly selection: string; readonly active: string };
   /// I colori delle linguette che `fub.sheetTabs` rende, per foglio.
   readonly tabColors?: Readonly<Record<string, string>>;
   /// Che cosa risponde il motore a `formulas.evaluate`: un errore lanciato è
@@ -591,6 +593,8 @@ export function workbookHost(options: {
         throw { kind: "bad_args", message: `grid command \`${request.command.id}\` is not served` } satisfies PluginError;
       }
       // Leggere la zona della cella non cambia la cartella.
+      const landing = ["selection.move", "edit.goToSpecial"].includes(request.command.id) ? options.landing?.(request.command) : undefined;
+      if (landing) return answer(request.command, landing);
       if (request.command.id === "selection.currentRegion") {
         return {
           commit: { revision: revisionOf(journal), edit: { from: 0, to: 0, deleted: "", inserted: "" }, invalidation: { kind: "cells", cells: [] } },
@@ -692,7 +696,7 @@ export async function workbookMounted(
   grid: ReturnType<typeof workbookHost> | null = workbookHost(),
   journal = "",
   base?: () => string,
-  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onInsertFunction" | "onPaint" | "onColumnFilter" | "onFilter"> = {},
+  extra: Pick<GridEngineOptions, "onCommands" | "onDialog" | "onInsertFunction" | "onPaint" | "onColumnFilter" | "onFilter"> & Partial<Pick<GridEngineOptions, "onSelectionChange">> = {},
 ) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -706,7 +710,10 @@ export async function workbookMounted(
     documentId: "conti.xlsx",
     base,
     onChange: (change) => changes.push(change),
-    onSelectionChange: () => { selections += 1; },
+    onSelectionChange: () => {
+      selections += 1;
+      extra.onSelectionChange?.();
+    },
     grid: grid?.host,
   });
   const viewport = host.querySelector<HTMLElement>(".grid-viewport")!;

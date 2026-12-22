@@ -470,13 +470,6 @@
   color: var(--doc-gutter-fg);
   font-size: 12.5px;
 }
-
-/* Da attiva: la superficie dei documenti nel corpo, senza il suo fondo (la
-   carta è quella della scheda) e con la misura del riposo. */
-.live-card[data-card-kind="document"] .canvas-card-document .rich-surface,
-.live-card[data-card-kind="document"] .canvas-card-document .rich-page {
-  background: transparent;
-}
 /* L'editor nuovo: una colonna larga quanto la scheda. I margini del testo
    sono quelli della pagina Web del motore, il palco non ne aggiunge
    (`fitBox` di `documenti/views/fit.ts`). */
@@ -492,42 +485,10 @@
 .live-card[data-card-kind="document"] .canvas-card-document > * {
   flex: none;
 }
-.live-card[data-card-kind="document"] .canvas-card-document > .rich-surface,
 .live-card[data-card-kind="document"] .canvas-card-document > .dx,
 .live-card[data-card-kind="document"] .canvas-card-document > .canvas-card-document-content {
   flex: 1 1 auto;
   min-height: 0;
-}
-.live-card[data-card-kind="document"] .look-tema .rich-content {
-  max-width: none;
-  margin: 0;
-  padding: 16px 18px 18px;
-  font-size: 14px;
-  line-height: 1.6;
-}
-.live-card[data-card-kind="document"] .look-tema .rich-para {
-  margin-block: 0 9px;
-}
-/* Le voci di un elenco stanno strette come nella resa; lo spazio viene dopo
-   l'ultima. */
-.live-card[data-card-kind="document"] .look-tema .rich-para.rich-list {
-  margin-block: 0;
-}
-.live-card[data-card-kind="document"] .look-tema .rich-list + :not(.rich-list) {
-  margin-top: 9px;
-}
-.live-card[data-card-kind="document"] .look-tema .rich-heading {
-  margin: 12px 0 8px;
-  padding: 0;
-  border: 0;
-  color: var(--doc-fg);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: normal;
-}
-.live-card[data-card-kind="document"] .look-tema .rich-content > :first-child {
-  margin-top: 0;
 }
 
 /* ── La misura, la riga, le schede affiancate (T42) ──────────────────────

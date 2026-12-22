@@ -903,7 +903,7 @@ fn gli_elenchi_si_leggono_per_livelli() {
 fn invio_in_un_elenco_aggiunge_una_voce_allo_stesso_elenco() {
     let bytes = odt(LIST);
     let mut projection = projection(&bytes);
-    // ProseMirror spezza il paragrafo: le due metà portano lo stesso `k`.
+    // Un editor spezza il paragrafo: le due metà portano lo stesso `k`.
     let mut copy = para(&projection, 3).clone();
     copy.c = vec![Inline::Text {
         ins: None,

@@ -1,5 +1,25 @@
-import { describe, expect, it } from "vitest";
-import { isKnownFunction, unknownFunction } from "./funzioni";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { functionLabel, functionSignature, isKnownFunction, unknownFunction } from "./funzioni";
+
+describe("il nome di una funzione nella lingua dell'interfaccia", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("in italiano è quello di Excel in italiano, con la firma a punti e virgola", () => {
+    vi.stubGlobal("navigator", { language: "it-IT" });
+    expect(functionLabel("SUM")).toBe("SOMMA");
+    expect(functionSignature("SUM(number1, [number2], …)", "SUM")).toBe("SOMMA(number1; [number2]; …)");
+    // Il nome del file resta il suo, quando è lui che si sta scrivendo.
+    expect(functionSignature("SUM(number1, …)", "SUM", "SUM")).toBe("SUM(number1; …)");
+    // Senza un nome italiano resta quello del motore.
+    expect(functionLabel("ZZZ")).toBe("ZZZ");
+  });
+
+  it("in inglese è quello del file", () => {
+    vi.stubGlobal("navigator", { language: "en-US" });
+    expect(functionLabel("SUM")).toBe("SUM");
+    expect(functionSignature("SUM(number1, …)", "SUM")).toBe("SUM(number1, …)");
+  });
+});
 
 describe("il nome giusto per una formula con #NAME?", () => {
   it("riconosce le funzioni del motore e i loro nomi italiani", () => {

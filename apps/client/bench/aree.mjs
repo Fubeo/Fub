@@ -171,7 +171,7 @@ const FILE_PER_AREA = [
   // Le superfici, i pezzi che usano e i motori.
   [/^apps\/client\/src\/editors\/grid\//, "foglio"],
   [/^apps\/client\/src\/editors\/core\/grid-mount\.ts$/, "foglio"],
-  [/^apps\/client\/src\/editors\/(documenti|rich)\//, "documenti"],
+  [/^apps\/client\/src\/editors\/documenti\//, "documenti"],
   [/^apps\/client\/src\/editors\/core\/(documenti-mount|documenti-parti\/[a-z-]+|proof[a-z-]*)\.ts$/, "documenti"],
   [/^apps\/client\/src\/editors\/(canvas|spatial)\//, "disegno"],
   [/^apps\/client\/src\/editors\/core\/drawing-sources\.ts$/, "disegno"],

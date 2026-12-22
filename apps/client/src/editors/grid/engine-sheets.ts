@@ -124,7 +124,7 @@ export const sheetsMethods = {
   /// Mostra il foglio `index`, dalla sua prima cella.
   _showSheetAt(this: GridEngine, index: number): void {
     if (index === this._sheetIndex) return;
-    this._finishEditing(false, "input", false);
+    this._finishEditing(true, "input", false);
     this._finishObjectText(false);
     this._selectedObject = null;
     this._sheetIndex = index;

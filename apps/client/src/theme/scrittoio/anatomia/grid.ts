@@ -26,7 +26,6 @@ export const GRID: PartAnatomy = {
     // quelle del kit (`kit-ribbon`, in `kit.ts`): qui restano le parti solo
     // sue, l'accesso rapido, i segni del formato, i campi e la galleria degli
     // stili.
-    { name: "rich-ribbon", states: [S("rest"), S("hover"), S("pressed"), S("focused"), S("disabled")], hooks: ["rich-ribbon-bold", "rich-ribbon-field-label", "rich-ribbon-italic", "rich-ribbon-mini", "rich-ribbon-strike", "rich-ribbon-underline"] },
     { name: "content-look", layer: "contenuto", states: REST, hooks: ["look-file"] },
   ],
 };

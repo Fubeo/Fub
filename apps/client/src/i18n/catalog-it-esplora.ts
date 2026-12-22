@@ -256,6 +256,7 @@ export const IT_ESPLORA = {
 "explorer.move_many_failed": "Non riesco a spostare le note in {folder}: {reason}",
 "explorer.move_in_flight": "si sta già spostando",
 "explorer.folder_move_failed": "Non riesco a spostare la cartella {folder} in {to}: {reason}",
+"explorer.folder_rename_failed": "Non riesco a rinominare la cartella {folder} in {to}: {reason}",
 "explorer.folder_unsaved": "una nota aperta non è ancora salvata",
 "explorer.folder_moved": "Cartella {folder} spostata in {to}",
 "explorer.note_moved": "{doc} spostata in {to}",

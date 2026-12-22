@@ -36,8 +36,6 @@ Una riga per cartella di primo livello. La mappa completa con aree e prove è in
 - `platform/` — capacità della piattaforma, clipboard, confirm, selettore
   del vault.
 - `avvio/` — la logica TypeScript dello strato d'avvio (vedi sotto).
-- `scrittura/` — Scrittura, il nucleo del testo ricco (ProseMirror), usato
-  soltanto da `editors/rich/`.
 - `perf/` — le sonde delle prestazioni (N0).
 - `entrypoints/` — l'ingresso mobile: `mobile-main.ts` (lo script di
   `mobile.html`) e `mobile.ts` (il montaggio); il desktop entra da `main.ts`.
@@ -57,9 +55,6 @@ test), `redraw.test.ts` (il banco del ridisegno), i test e2e
 - `tabella/` vs `editors/grid/`: `tabella/` è l'astrazione «tabella»
   (selezione, comandi, clipboard); `editors/grid/` è l'editor del foglio di
   calcolo con il motore GridCraft.
-- `scrittura/` vs `editors/rich/`: `scrittura/` è il livello Scrittura
-  (vista ProseMirror, marche, font); `editors/rich/` è l'editor dei documenti
-  di prima, che non si monta più. Quello di oggi è `editors/documenti/`.
 - `spatial/` vs `editors/spatial/`: `spatial/camera.ts` è la camera 2D pura;
   `editors/spatial/` è l'editor dei disegni FubDraw (file `.svg`).
 - `src/avvio/` vs `public/avvio/`: `public/avvio/` è lo strato statico caricato

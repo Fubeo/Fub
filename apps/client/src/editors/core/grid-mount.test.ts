@@ -24,10 +24,12 @@ vi.mock("../../ui/commands", async (original) => ({
 }));
 import fixture from "../../__fixtures__/xlsx-grid.json";
 import { t } from "../../i18n/strings";
+import { declareClipboard } from "../../platform/clipboard";
 import { settle, workbookHost } from "../grid/test-support";
 import { findTextEditorOrThrow } from "../text/test-support";
 import { COMPONENT_EDITORS, type SurfaceBootstrapOptions } from "./bootstrap";
 import { GRID_PROFILE, UI_GRID } from "./component-surfaces";
+import { cellsOrigin, FUB_CELLS_TYPE } from "../text/profiles/markdown/cells-clipboard";
 import type { EditorSurface, LazySurfaceFactory } from "./registry";
 
 const surfaces: EditorSurface[] = [];
@@ -38,8 +40,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function mountSheet(compact = false) {
-  const grid = workbookHost();
+async function mountSheet(compact = false, options: Parameters<typeof workbookHost>[0] = {}) {
+  const grid = workbookHost(options);
   const changes: unknown[] = [];
   const registration = COMPONENT_EDITORS[UI_GRID]![0]!.registration({
     gridHost: grid.host,
@@ -68,7 +70,7 @@ async function mountSheet(compact = false) {
   const root = host.querySelector<HTMLElement>(".grid-surface")!;
   const key = (init: KeyboardEventInit) => viewport.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
   const notice = () => host.querySelector<HTMLElement>(".grid-notice")!;
-  return { surface, host, root, viewport, key, notice, changes };
+  return { surface, host, root, viewport, key, notice, changes, grid };
 }
 
 describe("le modalità del foglio di calcolo", () => {
@@ -269,5 +271,87 @@ describe("le modalità del foglio di calcolo", () => {
     expect(surface.buffer!.pendingText?.() ?? null).toBeNull();
     expect(changes.length).toBeGreaterThan(0);
     expect(surface.buffer!.getDoc()).toContain("742");
+  });
+
+  /// Ctrl+Fine che il motore non ha ancora risposto, poi «12» e Invio.
+  const heldText = async () => {
+    const mounted = await mountSheet(false, { landing: () => ({ selection: "A5", active: "A5" }) });
+    const { grid, key } = mounted;
+    grid.hold(true);
+    key({ key: "End", ctrlKey: true });
+    for (const name of ["1", "2", "Enter"]) key({ key: name });
+    const release = async () => {
+      grid.hold(false);
+      grid.release();
+      for (let turn = 0; turn < 12; turn += 1) await settle();
+    };
+    return { ...mounted, release };
+  };
+
+  it("passando in Visualizzazione il testo premuto dopo un salto si scrive, poi il foglio si chiude", async () => {
+    const { surface, root, release } = await heldText();
+    surface.setMode("view");
+    expect(root.dataset.mode).toBe("visualizzazione");
+    await release();
+    expect(surface.buffer!.getDoc()).toContain("12");
+    expect(root.dataset.readOnly).toBe("true");
+  });
+
+  it("ciò che si preme dopo il passaggio in Visualizzazione è rifiutato", async () => {
+    const { surface, viewport, release } = await heldText();
+    surface.setMode("view");
+    for (const key of ["ArrowUp", "Delete", "9", "Enter"]) {
+      viewport.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    }
+    await release();
+    const journal = surface.buffer!.getDoc();
+    expect(journal).toContain("12");
+    expect(journal.match(/after/gu)).toHaveLength(1);
+  });
+
+  it("tornando subito in Modifica il foglio non si chiude dopo", async () => {
+    const { surface, root, release } = await heldText();
+    surface.setMode("view");
+    surface.setMode("sheet");
+    await release();
+    expect(surface.buffer!.getDoc()).toContain("12");
+    expect(root.dataset.readOnly).toBe("false");
+  });
+});
+
+describe("da dove vengono le celle copiate", () => {
+  const copy = (viewport: HTMLElement) => {
+    const data = new Map<string, string>();
+    const event = new Event("copy", { bubbles: true, cancelable: true });
+    const board = {
+      getData: (type: string) => data.get(type) ?? "",
+      setData: (type: string, value: string) => { data.set(type, value); },
+    };
+    Object.defineProperty(event, "clipboardData", { value: board });
+    viewport.dispatchEvent(event);
+    return { data, board };
+  };
+
+  it("una copia lo dice nei suoi appunti", async () => {
+    const { viewport } = await mountSheet();
+    const { data } = copy(viewport);
+    expect(JSON.parse(data.get(FUB_CELLS_TYPE)!)).toEqual({ doc: "conti.xlsx", sheet: "Conti", range: "A1" });
+  });
+
+  it("una copia dopo un salto che aspetta dice la cella dove si arriva", async () => {
+    const written: string[] = [];
+    const close = declareClipboard(async (text) => { written.push(text); });
+    const { viewport, grid, key } = await mountSheet(false, { landing: () => ({ selection: "A2", active: "A2" }) });
+    grid.hold(true);
+    key({ key: "End", ctrlKey: true });
+    const { data } = copy(viewport);
+    expect(data.size).toBe(0);
+    grid.hold(false);
+    grid.release();
+    for (let turn = 0; turn < 12; turn += 1) await settle();
+    close();
+    expect(written).toHaveLength(1);
+    expect(cellsOrigin({ getData: (type) => type === "text/plain" ? written[0]! : "" }))
+      .toEqual({ doc: "conti.xlsx", sheet: "Conti", range: "A2" });
   });
 });
