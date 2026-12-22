@@ -3,6 +3,7 @@
 // tipi; `document-session.ts` li riesporta per chi li importa da lì.
 import type { CommandOutcome, DocumentSource, Origin, WriteBase } from "../host/contract";
 import type { SourceKind } from "../host/enums.generated";
+import type { Closing, HeldRefusal } from "./document-session-held";
 import type { Outcome, SaveState } from "./saving";
 import type { TextOperation } from "../editors/core/text-operation";
 
@@ -13,6 +14,10 @@ export interface DocumentSurface {
   /// Identità stabile e opaca della registrazione. Due registrazioni con la
   /// stessa identità sono la stessa superficie rimontata, non due superfici.
   readonly id: string;
+  /// Scrive a un percorso, non a quel file: le annotazioni stanno accanto al
+  /// loro PDF. Se il file cambia nome non lo segue, e una modifica col nome di
+  /// prima non va al file rinominato.
+  readonly fixedName?: boolean;
   /// Il dato autorevole da applicare. Sincrono: la sessione non aspetta
   /// niente da chi lo riceve.
   sync(update: DocumentSurfaceUpdate): void;
@@ -41,6 +46,23 @@ export interface DocumentSurface {
   /// le guardano, le aspetta soltanto chi salva o chiude.
   readonly inFlight?: WritesInFlight;
 }
+
+/// Una scrittura che non è entrata: la ragione, e il testo, o `null` se era una
+/// modifica senza testo o non si sa quale.
+export interface RefusedText {
+  readonly reason: string;
+  readonly text: string | null;
+}
+
+/// Quanto deve restare davanti, in millisecondi, la frase di un rifiuto perché
+/// la si sia letta: chi porta via la superficie prima la ridice (`Leaving`).
+export const UNREAD_MS = 5_000;
+
+/// Stacca una superficie. Con `wait`, se le resta qualcosa da scrivere, dà la
+/// promessa di quando ha finito: fino ad allora la sessione la conta, e chi
+/// chiama la tiene viva (`SessionSurfaces.attach`). Che cosa ne è stato lo dice la
+/// superficie a chi l'ha portata via (`Leaving`).
+export type DetachSurface = (wait?: boolean) => Promise<void> | void;
 
 export interface WritesInFlight {
   any(): boolean;
@@ -210,7 +232,8 @@ export type CloseResult =
 
 /// `text` c'è quando il buffer era sporco: il lavoro non salvato, messo in
 /// bozza e restituito a chi può offrire di ricreare la nota.
-export type ExternalRemovalResult = { kind: "removed"; dirty: boolean; text?: string };
+/// `lost`: una superficie aveva ancora del testo che non è arrivato in tempo.
+export type ExternalRemovalResult = { kind: "removed"; dirty: boolean; text?: string; lost?: boolean };
 
 export type ConflictChoice = "mine" | "theirs";
 export type DocumentSessionEvent =
@@ -237,10 +260,14 @@ export interface PackageCompanion {
   saveStates(): (SaveState | null)[];
   /** Salva `id`; `true` se resta sporco. */
   flush(id: string): Promise<boolean>;
+  /** Dei comandi che il motore non ha ancora eseguito, salvo quelli che `closing` lascia. */
+  writesInFlight(closing?: Closing): boolean;
+  /** Aspetta quei comandi, e dice di quali documenti qualcosa è rimasto fuori. */
+  recordHeld(id?: string, ms?: number, closing?: Closing): Promise<HeldRefusal[]>;
   /** Salva tutto; i documenti ancora sporchi. */
-  flushAll(): Promise<string[]>;
+  flushAll(closing?: Closing): Promise<string[]>;
   /** Salva e mette in bozza; i documenti senza nessuna copia. */
-  flushBeforeClose(): Promise<string[]>;
+  flushBeforeClose(closing?: Closing): Promise<string[]>;
   /** Fa partire le bozze che mancano; i documenti il cui testo non ha ancora una copia. */
   protectNow(): string[];
   handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null;

@@ -65,6 +65,14 @@ export function layerHolds(layer: Layer, node: Node): boolean {
   return stack.some((each) => descends(each, layer) && each.root.contains(node));
 }
 
+/// Vero sui pulsanti della finestra (`ui/titlebar.ts`), che stanno nella pagina:
+/// chi li preme agisce sulla finestra e non su ciò che c'è dietro il piano. Se
+/// valessero come «fuori», la X butterebbe il testo di un riquadro prima che la
+/// chiusura possa chiederlo.
+export function onWindowControls(node: EventTarget | null): boolean {
+  return node instanceof Element && node.closest(".window-controls") !== null;
+}
+
 /// Chiude i piani nati da `layer`, dal più recente.
 export function dismissChildren(layer: Layer): void {
   for (const each of [...stack].reverse()) {

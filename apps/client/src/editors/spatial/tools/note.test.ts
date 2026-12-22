@@ -8,6 +8,7 @@ import { elementChildren, type ContainerNode, type LeafNode } from "../scene/mod
 import { doc } from "../scene/test-support";
 import { noteElem, noteLabel, promptNote, readNote } from "./note";
 import { WEBKIT_COMPOSING } from "../../../kit/testing";
+import { commitFields, fieldsHold } from "../../../state/open-fields";
 
 afterEach(() => {
   for (const dialog of document.querySelectorAll(".shell-dialog")) dialog.remove();
@@ -102,5 +103,34 @@ describe("il dialogo", () => {
     expect(label().value).toBe("Etichetta");
     [...dialog().querySelectorAll<HTMLButtonElement>('button[type="button"]')].find((button) => button.textContent === "Annulla")!.click();
     expect(await answer).toBeNull();
+  });
+
+  it("chi chiude Fub si ferma sul testo non confermato, e lo lascia dov'è; Esc lo lascia", async () => {
+    const answer = promptNote({ note: { body: "Corpo", label: "Etichetta" } });
+    // Il testo di prima non ferma niente.
+    expect(await commitFields()).toEqual([]);
+    label().value = "Un'altra";
+    expect(fieldsHold()).toBe(true);
+    label().value = "Etichetta";
+    body().value = "Corpo cambiato";
+    label().focus();
+    expect(await commitFields()).toEqual([
+      { doc: "Modifica la nota", reason: "il testo non è ancora confermato. Confermalo, oppure premi Esc nel campo per lasciarlo" },
+    ]);
+    expect(dialog().isConnected).toBe(true);
+    expect(body().value).toBe("Corpo cambiato");
+    expect(document.activeElement).toBe(body());
+    body().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(await answer).toBeNull();
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("confermata, non ferma più niente", async () => {
+    const answer = promptNote();
+    body().value = "Nuova";
+    expect(fieldsHold()).toBe(true);
+    submit();
+    expect(await answer).toEqual({ body: "Nuova", label: "Nuova" });
+    expect(fieldsHold()).toBe(false);
   });
 });

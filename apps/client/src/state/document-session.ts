@@ -24,7 +24,8 @@ import { lineFeeds, tryApplyOperation } from "../editors/core/text-operation";
 import { rebaseGridJournalText } from "./grid-journal";
 import { type InFlightWrite, inFlightWrite } from "./text-revision";
 import { newOpenKey } from "./open-key";
-import { type Closing, HeldText, inTime, LEAVE_WAIT_MS, type HeldRefusal } from "./document-session-held";
+import { type Closing, inTime, LEAVE_WAIT_MS, type HeldRefusal } from "./document-session-held";
+import { SessionSurfaces } from "./document-session-surfaces";
 
 const SAVE_MS = 400;
 /// Quanto vale l'annuncio di una scrittura di un comando (`expectWrite`): il
@@ -35,8 +36,8 @@ const EXPECTED_WRITE_MS = 10_000;
 export const DRAFT_MS = 1_000;
 
 import type {
+  DetachSurface,
   DocumentSurface,
-  DocumentSurfaceUpdate,
   SurfaceEdit,
   SurfaceChangeResult,
   DocumentSessionApi,
@@ -58,6 +59,7 @@ import type {
   PackageCompanion,
 } from "./document-session-contract";
 export type {
+  DetachSurface,
   DocumentSurface,
   DocumentSurfaceUpdate,
   SurfaceEdit,
@@ -169,6 +171,8 @@ export class DocumentSession implements DraftBuffer {
   #activityGeneration = 0;
   /// Le modifiche accettate dalle superfici, contate per `recordHeld`.
   #acceptedChanges = 0;
+  /// Una cancellazione è in corso, e la sessione è chiusa in attesa dell'esito.
+  #deleting = false;
   /// Il testo che «Usa disco» ha già messo in salvo in questo conflitto: se la
   /// rilettura è mancata e la scelta si ripete sullo stesso testo, non si
   /// conserva una seconda volta.
@@ -187,12 +191,9 @@ export class DocumentSession implements DraftBuffer {
   #inFlight: InFlightWrite | null = null;
   readonly #api: SessionPort;
   readonly #hooks: SessionHooks;
-  /// Le superfici sottoscritte, per identità di registrazione. È ownership di
-  /// ciclo di vita, non un registro di famiglie: chi si toglie chiude, la
-  /// chiusura della sessione chiude tutti.
-  readonly #surfaces = new Map<string, DocumentSurface>();
-  /// Il testo che le superfici tengono ancora per sé.
-  readonly #held = new HeldText(this.#surfaces, () => this.#heldChanged());
+  /// Le superfici sottoscritte, e il testo che tengono ancora per sé.
+  readonly #surfaces = new SessionSurfaces(() => this.#heldChanged());
+  readonly #held = this.#surfaces.held;
 
   constructor(
     token: OwnerToken,
@@ -287,10 +288,14 @@ export class DocumentSession implements DraftBuffer {
    * sorgente** — che la sua editor ce l'ha già.
    */
   acceptSurfaceChange(surfaceId: string, edit: SurfaceEdit): SurfaceChangeResult {
-    if (!this.#isOpen()) return { kind: "untracked" };
     // A pending destructive command makes every editor read-only. Keep the
     // authoritative buffer untouched even if a stale adapter callback arrives.
-    if (this.#state.pendingDeletion) return { kind: "realigned", text: this.#state.text };
+    // Ciò che una superficie aveva già confermato e aspettava il suo host entra
+    // invece nel testo: se la cancellazione riesce se ne va col file, se
+    // fallisce la sessione riaperta lo ha.
+    const late = (this.#deleting || this.#state.pendingDeletion) && this.#surfaces.awaits(surfaceId);
+    if (!late && !this.#isOpen()) return { kind: "untracked" };
+    if (!late && this.#state.pendingDeletion) return { kind: "realigned", text: this.#state.text };
     // Preimage e atteso passano dallo stesso lavello: devono essere
     // normalizzati identicamente, o la validazione regge per caso.
     const expected = lineFeeds(edit.text);
@@ -299,8 +304,14 @@ export class DocumentSession implements DraftBuffer {
       return { kind: "realigned", text: this.#state.text };
     }
     this.#acceptedChanges++;
-    this.#acceptTextChange(edit.text);
-    this.#fanOut({ kind: "operation", text: edit.text, operation: edit.operation }, surfaceId);
+    if (late) {
+      this.#state.text = edit.text;
+      this.#state.dirty = true;
+      this.#draftGeneration++;
+    } else {
+      this.#acceptTextChange(edit.text);
+    }
+    this.#surfaces.fanOut({ kind: "operation", text: edit.text, operation: edit.operation }, surfaceId);
     return { kind: "accepted" };
   }
 
@@ -310,17 +321,10 @@ export class DocumentSession implements DraftBuffer {
    * una rimontata con la stessa identità rimpiazza la precedente. Il disposer
    * è indempiente e stacca soltanto la registrazione che gli è stata data.
    */
-  attachSurface(surface: DocumentSurface): () => void {
-    if (!this.#isOpen()) return () => {};
-    const replaced = this.#surfaces.get(surface.id);
-    if (replaced && replaced !== surface) this.#held.unwatch(replaced);
-    this.#surfaces.set(surface.id, surface);
-    this.#held.watch(surface);
-    return () => {
-      if (this.#surfaces.get(surface.id) === surface) this.#surfaces.delete(surface.id);
-      this.#held.unwatch(surface);
-    };
+  attachSurface(surface: DocumentSurface): DetachSurface {
+    return this.#isOpen() ? this.#surfaces.attach(surface) : () => {};
   }
+  follows(surfaceId: string): boolean { return this.#surfaces.follows(surfaceId); }
 
   /**
    * Il testo tenuto da una superficie è cambiato. Nessuna chiamata al nucleo
@@ -355,6 +359,12 @@ export class DocumentSession implements DraftBuffer {
   /// confermato dopo la chiusura non avrebbe più una sessione in cui entrare.
   settled(): Promise<void> | null {
     return this.#commitHeld();
+  }
+
+  /// Quando il testo tenuto e le scritture in viaggio sono arrivati, o sono
+  /// stati rifiutati.
+  async landed(): Promise<void> {
+    await this.#held.commitAndLand();
   }
 
   #commitHeld(): Promise<void> | null {
@@ -405,23 +415,7 @@ export class DocumentSession implements DraftBuffer {
     this.#storedDraft = text;
     this.#state.echoes = 0;
     this.#emit({ kind: "changed", id: this.#id });
-    this.#fanOut({ kind: "text", text });
-  }
-
-  /// Diffonde un dato autorevole alle superfici sottoscritte, esclusa
-  /// l'eventuale sorgente. Una diffusione per dato accettato: chi riceve non
-  /// ri-entra nella sessione (il motore marca il cambio come remoto).
-  #fanOut(update: DocumentSurfaceUpdate, except?: string): void {
-    // Ogni superficie riceve il dato anche se una prima di lei ha fallito:
-    // l'errore di una è suo, e le altre non devono restare indietro.
-    for (const surface of [...this.#surfaces.values()]) {
-      if (surface.id === except) continue;
-      try {
-        surface.sync(update);
-      } catch (error) {
-        console.error(error);
-      }
-    }
+    this.#surfaces.fanOut({ kind: "text", text });
   }
 
   /**
@@ -634,7 +628,7 @@ export class DocumentSession implements DraftBuffer {
     // Ricarica pulita, conflitto scartato, comando esplicito: il testo è
     // stato **sostituito** dall'autorità, e tutte le superfici lo ricevono —
     // una volta, e per intero: non c'è una sorgente da escludere.
-    if (changed) this.#fanOut({ kind: "text", text });
+    if (changed) this.#surfaces.fanOut({ kind: "text", text });
     return changed;
   }
 
@@ -790,6 +784,7 @@ export class DocumentSession implements DraftBuffer {
     if (!this.#closeState(true)) return false;
     const closeActivity = this.#activityGeneration;
     const id = this.#id;
+    this.#deleting = true;
     try {
       await this.#queue.enqueue(() => run(id));
       await this.#dropDraft(id);
@@ -801,8 +796,10 @@ export class DocumentSession implements DraftBuffer {
         this.#reopen();
       }
       throw error;
+    } finally {
+      this.#deleting = false;
     }
-    this.#detachSurfaces();
+    this.#surfaces.close();
     return true;
   }
 
@@ -858,22 +855,8 @@ export class DocumentSession implements DraftBuffer {
     if (!this.#closeState(force)) return false;
     // La chiusura è definitiva: nessuna superficie deve restare sottoscritta
     // a una sessione che non esiste più.
-    this.#detachSurfaces();
+    this.#surfaces.close();
     return true;
-  }
-
-  #detachSurfaces(): void {
-    const surfaces = [...this.#surfaces.values()];
-    this.#surfaces.clear();
-    this.#held.clear();
-    for (const surface of surfaces) this.#held.unwatch(surface);
-    for (const surface of surfaces) {
-      try {
-        surface.closed?.();
-      } catch (error) {
-        console.error(error);
-      }
-    }
   }
 
   #closeState(force = false): boolean {
@@ -1079,7 +1062,7 @@ export class DocumentSession implements DraftBuffer {
       this.scheduleDraft();
     }
     this.#emit({ kind: "saved", id: this.#id });
-    this.#fanOut({ kind: "text", text: next });
+    this.#surfaces.fanOut({ kind: "text", text: next });
   }
 
   #writeDraft(id: string): Promise<void> {
@@ -1234,6 +1217,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
   /// bit itself remains owned by `DocumentSession`; this index only lets the
   /// original path resolve that same owner until cancellation/failure/success.
   readonly #pendingDeletionOwners = new Map<string, DocumentSession>();
+  /// I nomi di prima, che una superficie usa fino all'evento e nessun altro ha ripreso.
+  readonly #formerNames = new Map<string, WeakRef<DocumentSession>>();
   /// Counts deletion attempts so a release already waiting on the old owner
   /// can retry after a failed deletion reopens that same owner.
   readonly #deletionVersions = new Map<string, number>();
@@ -1529,7 +1514,6 @@ export class DocumentSessionCollection implements DraftBufferStore {
     };
   }
 
-
   /**
    * Una superficie si sottoscrive alla sessione **unica** del documento. Non
    * c'è sessione, non c'è sottoscrizione: il disposer è comunque restituito,
@@ -1538,22 +1522,22 @@ export class DocumentSessionCollection implements DraftBufferStore {
    * dopo sotto lo stesso id non perde la sua registrazione per un disposer
    * rimasto appeso.
    */
-  attachSurface(id: string, surface: DocumentSurface): () => void {
+  attachSurface(id: string, surface: DocumentSurface): DetachSurface {
     const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id);
     if (!session) return () => {};
     const dispose = session.attachSurface(surface);
-    return () => {
+    return (wait) => {
       // L'owner può cambiare chiave con una rinomina: si deve ancora poter
       // staccare la registrazione, ma mai una sessione nuova nata sotto l'id.
-      if (this.#sessions.get(session.id) === session) dispose();
+      if (this.#sessions.get(session.id) === session) return dispose(wait);
     };
   }
 
   /** La modifica di una superficie, validata e diffusa dalla sessione. */
   acceptSurfaceChange(id: string, surfaceId: string, edit: SurfaceEdit): SurfaceChangeResult {
-    const session = this.#sessions.get(id);
-    if (!session) return { kind: "untracked" };
-    return session.acceptSurfaceChange(surfaceId, edit);
+    const former = this.#formerNames.get(id)?.deref();
+    const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id) ?? (former?.follows(surfaceId) ? former : undefined);
+    return session?.acceptSurfaceChange(surfaceId, edit) ?? { kind: "untracked" };
   }
   async forceReload(id: string): Promise<ReloadResult> {
     return (await this.#sessions.get(id)?.forceReload()) ?? { kind: "missing" };
@@ -1639,7 +1623,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
 
   /** I documenti ancora sporchi dopo il salvataggio, con l'id che hanno adesso. */
   async flushPendingSave(closing?: Closing): Promise<string[]> {
-    return (await this.#flushOwners(closing)).map((session) => session.id).concat(await this.#packages?.flushAll() ?? []);
+    return (await this.#flushOwners(closing)).map((session) => session.id).concat(await this.#packages?.flushAll(closing) ?? []);
   }
 
   /**
@@ -1684,7 +1668,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
   }
 
   writesInFlight(closing?: Closing): boolean {
-    return [...this.#sessions.values()].some((session) => session.writesInFlight(closing));
+    return [...this.#sessions.values()].some((session) => session.writesInFlight(closing)) || this.#packages?.writesInFlight(closing) === true;
   }
 
   /// Fa registrare il testo tenuto (di `id`, o di tutti i documenti), al più in
@@ -1692,8 +1676,8 @@ export class DocumentSessionCollection implements DraftBufferStore {
   /// `closing` è il giro di chi chiude: può lasciare ciò che tace (`record`).
   async recordHeld(id?: string, ms?: number, closing?: Closing): Promise<HeldRefusal[]> {
     const sessions = [...this.#sessions.values()].filter((session) => id === undefined || session.id === id);
-    const reasons = await Promise.all(sessions.map((session) => session.recordHeld(ms, closing)));
-    return sessions.flatMap((session, i) => reasons[i] === null ? [] : [{ doc: session.id, reason: reasons[i]! }]);
+    const [packaged, ...reasons] = await Promise.all([this.#packages?.recordHeld(id, ms, closing), ...sessions.map((session) => session.recordHeld(ms, closing))]);
+    return sessions.flatMap((session, i) => reasons[i] === null ? [] : [{ doc: session.id, reason: reasons[i]! }]).concat(packaged ?? []);
   }
 
   /// La pagina sta per sparire e non aspetta: le bozze che mancano partono
@@ -1716,7 +1700,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     for (const session of pending) {
       if (!await session.flushDraft(closing)) unprotected.push(session.id);
     }
-    return unprotected.concat(await this.#packages?.flushBeforeClose() ?? []);
+    return unprotected.concat(await this.#packages?.flushBeforeClose(closing) ?? []);
   }
 
   /// Chiude ogni sessione: un vault nuovo non eredita buffer, bozze pendenti
@@ -1827,12 +1811,25 @@ export class DocumentSessionCollection implements DraftBufferStore {
     }
   }
 
-  handleExternalRemoval(id: string): ExternalRemovalResult {
+  /// Una promessa soltanto se una superficie ha ancora da scrivere: si aspetta
+  /// poco (`LEAVE_WAIT_MS`), senza salvataggi che rifarebbero il file. Ciò che
+  /// non arriva non è né nella bozza né nel testo reso, e `lost` lo dice.
+  handleExternalRemoval(id: string): ExternalRemovalResult | Promise<ExternalRemovalResult> {
     this.#invalidate(id);
     const session = this.#sessions.get(id) ?? this.#pendingDeletionOwners.get(id);
     if (!session) return this.#packages?.removed(id) ?? { kind: "removed", dirty: false };
     this.#invalidate(session.id);
     session.settlePending();
+    const own = session.isDeletionPending() || this.#deletions.has(session.id) || this.#deletions.has(id);
+    if (own || !session.hasPending() && !session.writesInFlight()) return this.#removed(id, session);
+    session.suspend();
+    return inTime(session.landed(), LEAVE_WAIT_MS).catch(() => {}).then(() =>
+      session.snapshot().lifecycle === "open" ? this.#removed(session.id, session) : { kind: "removed", dirty: false });
+  }
+
+  #removed(id: string, session: DocumentSession): ExternalRemovalResult {
+    session.settlePending();
+    const lost = session.hasPending() || session.writesInFlight() ? { lost: true } : {};
     const dirty = session.dirty;
     const text = session.text();
     // La cancellazione chiesta da qui (il cestino) butta anche la bozza: è
@@ -1850,7 +1847,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     this.#release(session);
     if (!dirty || own) {
       void session.discardDraftAfterClose();
-      return { kind: "removed", dirty };
+      return { kind: "removed", dirty, ...lost };
     }
     // Il file non c'è più, il lavoro sì: resta in bozza (la ritrova il
     // recupero al prossimo avvio) e torna a chi può offrire di ricrearlo.
@@ -1861,7 +1858,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
       this.#emit({ kind: "draft-blind", id: session.id });
     });
     this.#removedDrafts.set(removedDraftKey(session.id, vault), { text, saving });
-    return { kind: "removed", dirty, text };
+    return { kind: "removed", dirty, text, ...lost };
   }
 
   /**
@@ -1959,7 +1956,9 @@ export class DocumentSessionCollection implements DraftBufferStore {
       return { kind: "missing" };
     }
     if (session.activityGeneration() !== activity) return { kind: "active" };
-    if (session.dirty) return { kind: "unsaved" };
+    // Anche ciò che una superficie non è riuscita a registrare (una formula
+    // rifiutata, un host che tace): chiudere lo butterebbe.
+    if (session.dirty || session.hasPending() || session.writesInFlight()) return { kind: "unsaved" };
     return this.close(id);
   }
 
@@ -2043,6 +2042,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
       return { kind: "collision", from, to };
     }
     session.rename(to);
+    this.#formerNames.set(from, new WeakRef(session)).delete(to);
     if (this.#sessions.get(from) === session) this.#sessions.delete(from);
     this.#sessions.set(to, session);
     if (session.isDeletionPending()) this.#rememberPendingOwner(from, session);
@@ -2232,7 +2232,7 @@ export class DocumentSessionCollection implements DraftBufferStore {
     });
     this.#vaults.set(session, vault);
     this.#keys.set(session, open ?? newOpenKey());
-    this.#sessions.set(id, session);
+    this.#sessions.set(id, session); this.#formerNames.delete(id);
     // La bozza di una rimozione di prima è adesso di questa sessione: un
     // «Ricrea» rimasto sul vecchio avviso non la deve toccare.
     this.#removedDrafts.delete(removedDraftKey(id, vault));

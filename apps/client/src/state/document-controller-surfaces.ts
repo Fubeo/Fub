@@ -1,7 +1,7 @@
 // Il gestore del documento: le superfici (montarle, metterle da parte,
 // riprenderle, seguirne la rinomina, i componenti spenti, i file senza editor).
 
-import { commitLeaving } from "./document-session-held";
+import { commitBuffer, commitLeaving, Leaving } from "./document-session-held";
 import { setComponentEditors } from "../editors/core/bootstrap";
 import { uisForFile } from "../editors/core/component-surfaces";
 import { refreshComponents, type Components } from "./components";
@@ -20,13 +20,17 @@ import { state } from "./store";
 import type { ComponentRefusal, ComponentRow } from "../host/contract";
 import {
   documentSessions,
+  type DocumentSurface,
   type DocumentSurfaceDescriptor,
   type DocumentSurfaceUpdate,
   type DocumentSurfaceSource,
 } from "./document-session";
+import type { RefusedText } from "./document-session-contract";
 import { type NavigateTarget } from "./document-bridge";
 import {
+  activateTab,
   activeDoc,
+  openIn,
   pane as paneState,
   panesWithDoc,
   panes as layoutPanes,
@@ -38,10 +42,11 @@ import {
 import { handToSystem, openVaultRoot, vaultArg } from "./vault";
 import { notify } from "../ui/notify";
 import { errorText } from "../host/errors";
+import { pageName } from "../rules/mirrored";
 import { onLanguage, t } from "../i18n/strings";
 import { openLifetime } from "../ui/lifetime";
-import { Pane, ParkedSurface, MAX_PARKED, PARKED_HOST, panes, deps, view, surfaceRegistry } from "./document-controller-state";
-import { attachmentDeposit } from "./document-controller-ports";
+import { Pane, ParkedFate, ParkedSurface, MAX_PARKED, PARKED_HOST, strays, panes, deps, view, surfaceRegistry } from "./document-controller-state";
+import { attachmentDeposit, cardEditors } from "./document-controller-ports";
 import { openExport } from "./document-controller-export";
 import { synchronize, focusedVisiblyIn, mountsWithoutText } from "./document-controller-draw";
 import { openDocument, openWikilink, openFigure } from "./document-controller-open";
@@ -189,8 +194,7 @@ export function commandsChanged(): void {
       continue;
     }
     if (r.shown.k !== "doc" || r.bytes === mountsWithoutText(r.shown.doc)) continue;
-    detachSurface(r);
-    destroySurface(r);
+    dismissSurface(r);
     r.shown = null;
     stale = true;
   }
@@ -278,7 +282,7 @@ export async function componentsChanged(next: Components): Promise<void> {
   if (next.root !== openVaultRoot()) return;
   // Le forme sintattiche di una nota vengono dai componenti montati, e una
   // superficie le legge al montaggio: quelle da parte si rimontano al ritorno.
-  for (const r of panes.values()) dropParked(r);
+  for (const r of panes.values()) dropParked(r, (doc) => offFor(doc, next).length === 0);
   const leaving = [...panes.values()].filter((r) => {
     const doc = editorDoc(r);
     return doc !== null && offFor(doc, next).length > 0;
@@ -310,9 +314,8 @@ export async function componentsChanged(next: Components): Promise<void> {
     }
     const dirty = await saving;
     if (r.surface !== surface || r.shown?.k !== "doc" || r.shown.doc !== doc) continue;
-    if (dirty) continue;
-    detachSurface(r);
-    destroySurface(r);
+    if (dirty || stillWriting(doc)) continue;
+    dismissSurface(r);
     r.shown = null;
   }
   // Tenuti restano soltanto i pezzi degli editor che non hanno salvato.
@@ -509,34 +512,86 @@ export function failSurface(r: Pane, doc: string, error: unknown): void {
 /// L'identità di registrazione è l'id del riquadro: stabile per quanto il
 /// riquadro vive, opaco per la sessione. Attacare due volte con lo stesso id
 /// è la stessa superficie rimontata, non due superfici.
-export function attachSurface(r: Pane, doc: string): void {
+export function attachSurface(r: Pane, doc: string, known?: DocumentSurface | null): void {
   const surface = r.surface;
   if (!surface) return;
-  const buffer = surface.buffer;
-  r.disposeSurface = documentSessions.attachSurface(doc, {
-    id: surface.surfaceId,
-    sync: (update) => applySurfaceUpdate(r, doc, update),
-    // Il testo che la superficie tiene ancora (una scheda prima della pausa):
-    // la sessione lo mette in bozza e lo fa registrare prima di leggere il buffer.
-    pendingText: buffer?.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
-    commitPending: buffer?.commitPending ? () => buffer.commitPending?.() : undefined,
-    watchPending: buffer?.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
-    inFlight: buffer?.inFlight,
-  });
+  r.registration = known ?? registrationOf(surface);
+  r.disposeSurface = documentSessions.attachSurface(doc, r.registration);
   surface.setReadOnly?.(heldReadOnly(doc));
 }
 
+/// Ciò che la sessione sa di una superficie. Vale finché la superficie vive, in
+/// vista o da parte: chi la tiene adesso si cerca a ogni aggiornamento.
+function registrationOf(surface: EditorSurface): DocumentSurface {
+  const buffer = surface.buffer;
+  return {
+    id: surface.surfaceId,
+    sync: (update) => {
+      for (const r of panes.values()) {
+        if (r.surface !== surface) continue;
+        // Con una gemella che finisce di scrivere la sessione non sa chi delle
+        // due ha scritto, e lo dice a entrambe.
+        if (update.kind === "operation" && hasTwin(r) && buffer?.getDoc() === update.text) return;
+        return applySurfaceUpdate(r, update);
+      }
+      const entry = heldEntries().find((each) => each.surface === surface);
+      if (!entry || (update.kind === "operation" && buffer?.getDoc() === update.text)) return;
+      entry.base = sessionBase(entry.tab.doc);
+      buffer?.syncDoc(update.kind === "operation" ? { text: update.text, operation: update.operation } : update.text);
+    },
+    // Il testo che la superficie tiene ancora (una scheda prima della pausa):
+    // la sessione lo mette in bozza e lo fa registrare prima di leggere il buffer.
+    pendingText: buffer?.pendingText ? () => buffer.pendingText?.() ?? null : undefined,
+    commitPending: buffer?.commitPending ? () => commitBuffer(buffer) : undefined,
+    watchPending: buffer?.watchPending ? (listener) => buffer.watchPending!(listener) : undefined,
+    inFlight: buffer?.inFlight,
+  };
+}
+
+/// Le superfici da parte che hanno ancora da scrivere, di ogni riquadro.
+function heldEntries(): ParkedSurface[] {
+  return [...panes.values()].flatMap((r) => r.parked).concat(strays).filter((entry) => entry.leaving.held);
+}
+
+function hasTwin(r: Pane): boolean {
+  return heldEntries().some((entry) => entry.surface.surfaceId === r.surface?.surfaceId);
+}
+
+/// Se una superficie di `doc` ha del testo che la sessione non ha ancora.
+export function stillWriting(doc: string): boolean {
+  const session = documentSessions.get(doc);
+  return session !== undefined && (session.hasPending() || session.writesInFlight());
+}
+
 /// Prima di staccarsi la superficie registra il testo che tiene ancora: va alla
-/// sessione del documento che il riquadro mostra, finché è attaccata. La
-/// registrazione nella `destroy` della superficie resta soltanto una rete.
-export function detachSurface(r: Pane): void {
-  if (r.disposeSurface) void commitLeaving(r.surface?.buffer);
-  r.disposeSurface?.();
+/// sessione del documento che il riquadro mostra, finché è attaccata. Con `wait`
+/// rende la promessa della sessione se le resta da scrivere.
+export function detachSurface(r: Pane, wait = false): Promise<void> | void {
+  const dispose = r.disposeSurface;
+  if (dispose && !wait) void commitLeaving(r.surface?.buffer);
   r.disposeSurface = null;
+  r.registration = null;
+  return dispose?.(wait);
+}
+
+/// Il riquadro lascia la superficie, che non tornerà: si smonta adesso, o
+/// appena ha finito di scrivere. Va chiamata con `r.shown` ancora sulla scheda
+/// che si lascia.
+export function dismissSurface(r: Pane): void {
+  const tab = r.shown;
+  if (!r.surface || tab?.k !== "doc") {
+    void detachSurface(r, true);
+    destroySurface(r);
+    return;
+  }
+  const entry = leave(r, tab, 0, r.remount ? "leave" : "finish");
+  if (entry.leaving.held) shelve(r, entry);
+  else destroySurface(r);
 }
 
 export function destroySurface(r: Pane): void {
   releaseSurfaceExtras(r);
+  r.remount = false;
   r.surface?.destroy();
   r.surface = null;
   r.editorEl.replaceChildren();
@@ -587,7 +642,7 @@ function parkingWeight(surface: EditorSurface, doc: string): number | null {
 export function parkSurface(r: Pane): boolean {
   const surface = r.surface;
   const tab = r.shown;
-  if (!surface || tab?.k !== "doc" || !r.disposeSurface || r.bytes) return false;
+  if (!surface || tab?.k !== "doc" || !r.disposeSurface || r.bytes || r.remount) return false;
   const weight = parkingWeight(surface, tab.doc);
   if (weight === null) return false;
   // Una scheda chiusa o portata altrove non torna: la sua superficie si smonta.
@@ -596,8 +651,35 @@ export function parkSurface(r: Pane): boolean {
   // Staccata e nascosta: non riceve più il testo né input. La sola lettura
   // non si cambia qui: commutarla costa un ridisegno dell'editor a ogni
   // cambio, e al ritorno `attachSurface` la rimette comunque al valore giusto.
-  detachSurface(r);
+  shelve(r, leave(r, tab, weight, "rest"));
+  return true;
+}
+
+/// Stacca la superficie del riquadro, che da adesso nessuno ha davanti: un testo
+/// suo che non entra lo ridice l'avviso (`Leaving`), col nome che il file ha
+/// allora.
+function leave(r: Pane, tab: Extract<Tab, { k: "doc" }>, weight: number, fate: ParkedFate): ParkedSurface {
+  const surface = r.surface!;
+  const { registration, disposeSurface: detach } = r;
+  const entry: Omit<ParkedSurface, "leaving"> = {
+    tab, surface, host: r.editorEl, weight, fate, registration, detach,
+    sourceView: r.sourceView, base: null, theme, redraw: false,
+  };
+  const leaving = new Leaving(surface.buffer, () => detachSurface(r, true), (refused) => tellRefused(entry.tab.doc, refused), sweepParked);
+  return Object.assign(entry, { leaving, base: sessionBase(tab.doc) });
+}
+
+/// L'avviso di un testo di `doc` che non è entrato, e non è più davanti a nessuno.
+function tellRefused(doc: string, { reason, text }: RefusedText): void {
+  const name = pageName(doc);
+  notify(text === null ? t("document.held", { doc: name, reason }) : t("document.refused_text", { name, text }), "guasto");
+}
+
+/// Mette `entry` fra le superfici da parte del riquadro: finché ha da scrivere
+/// resta comunque.
+function shelve(r: Pane, entry: ParkedSurface): void {
   releaseSurfaceExtras(r);
+  r.remount = false;
   const host = r.editorEl;
   host.classList.replace("pane-editor", PARKED_HOST);
   host.hidden = true;
@@ -607,9 +689,82 @@ export function parkSurface(r: Pane): boolean {
   r.viewEl.before(next);
   r.editorEl = next;
   r.surface = null;
-  r.parked.push({ tab, surface, host, sourceView: r.sourceView, weight, base: sessionBase(tab.doc), theme, redraw: false });
-  while (parkedWeight(r) > MAX_PARKED) destroyParked(r.parked.shift()!);
-  return true;
+  r.parked.push(entry);
+  trimParked(r);
+}
+
+/// Se `entry` tiene un testo rifiutato e non può tornare davanti: `r` è il suo
+/// riquadro, `null` se non c'è più. La scheda chiusa di un documento che nessun
+/// altro mostra torna invece con la domanda «Modifiche non salvate».
+function forsaken(r: Pane | null, entry: ParkedSurface): boolean {
+  if (!entry.leaving.held || !entry.leaving.refused) return false;
+  if (!r || entry.fate === "leave") return true;
+  if (paneState(r.id)?.tabs.some((tab) => sameParked(tab, entry.tab))) return false;
+  return panesWithDoc(entry.tab.doc).length > 0 || cardEditors.holds(entry.tab.doc);
+}
+
+/// Smonta `entry` e ridice ciò che teneva: nessuno lo rivedrebbe.
+function letGo(entry: ParkedSurface): void {
+  const refused = entry.leaving.refused!;
+  destroyParked(entry);
+  tellRefused(entry.tab.doc, refused);
+}
+
+/// Aspetta che le superfici da parte di `doc` abbiano avuto una risposta, e dice
+/// se qualcuna non tiene più niente: il suo testo è entrato, o si è ridetto.
+export async function letForsakenGo(doc: string): Promise<boolean> {
+  const waiting = heldEntries().filter((entry) => entry.tab.doc === doc);
+  await Promise.all(waiting.map((entry) => entry.leaving.answered));
+  return waiting.some((entry) => !entry.leaving.held);
+}
+
+/// Smonta le meno recenti finché il peso torna nel limite, tranne quelle che
+/// hanno ancora da scrivere.
+function trimParked(r: Pane): void {
+  while (parkedWeight(r) > MAX_PARKED) {
+    const at = r.parked.findIndex((entry) => !entry.leaving.held);
+    if (at < 0) return;
+    destroyParked(r.parked.splice(at, 1)[0]!);
+  }
+}
+
+/// Una superficie da parte ha finito di scrivere: ciò che aspettava lei si
+/// smonta adesso.
+function sweepParked(): void {
+  for (const r of panes.values()) {
+    pruneParked(r, paneState(r.id)?.tabs ?? []);
+    trimParked(r);
+  }
+  for (const entry of strays.splice(0)) {
+    if (forsaken(null, entry)) letGo(entry);
+    else if (entry.leaving.held) strays.push(entry);
+    else destroyParked(entry);
+  }
+}
+
+/// Il riquadro se ne va: le sue superfici da parte si smontano, e quelle che
+/// hanno ancora da scrivere restano finché non hanno finito.
+export function abandonParked(r: Pane): void {
+  strays.push(...r.parked.filter((entry) => entry.leaving.held));
+  for (const entry of r.parked) if (!entry.leaving.held) destroyParked(entry);
+  r.parked = [];
+  sweepParked();
+}
+
+/// Porta davanti le schede dei documenti `docs` il cui testo non registrato sta
+/// in una superficie da parte: chi non può chiudere Fub ha davanti ciò che lo
+/// ferma, con la cella ancora aperta.
+export async function showHeldDocuments(docs: readonly string[]): Promise<void> {
+  let moved = false;
+  for (const doc of new Set(docs)) {
+    const id = [...panes.values()].find((r) => r.parked.some((entry) => entry.leaving.held && entry.fate !== "leave" && entry.tab.doc === doc))?.id;
+    if (id === undefined) continue;
+    const index = paneState(id)?.tabs.findIndex((tab) => tab.k === "doc" && tab.doc === doc) ?? -1;
+    if (index >= 0) activateTab(id, index);
+    else openIn(id, doc);
+    moved = true;
+  }
+  if (moved) await synchronize();
 }
 
 /// Il peso delle superfici da parte del riquadro.
@@ -628,6 +783,7 @@ export function unparkSurface(r: Pane, tab: Extract<Tab, { k: "doc" }>, entry: P
     destroyParked(entry);
     return false;
   }
+  entry.leaving.end();
   // Il contenitore vuoto lasciato dalla scheda di prima se ne va; quello della
   // superficie torna visibile dov'era, senza spostarsi.
   unfollowWidthSteps(r.editorEl);
@@ -651,10 +807,14 @@ export function unparkSurface(r: Pane, tab: Extract<Tab, { k: "doc" }>, entry: P
       || (entry.redraw && mode.presentation === "rendered")) buffer.syncDoc(text);
   } catch (error) {
     console.error(error);
+    // Si monta da capo: ciò che teneva se ne va con lei.
+    const text = buffer.openText?.() ?? null;
+    void entry.detach?.();
     destroySurface(r);
+    if (text !== null) tellRefused(tab.doc, { reason: errorText(error), text });
     return false;
   }
-  attachSurface(r, tab.doc);
+  attachSurface(r, tab.doc, entry.registration);
   refreshNoteClasses(r, tab.doc);
   mountDocumentAttachments(r, tab.doc);
   return true;
@@ -698,38 +858,48 @@ export function followRenameInPanes(from: string, to: string): void {
   for (const r of panes.values()) {
     const shown = r.shown;
     const surface = r.surface;
-    if (shown?.k === "doc" && shown.doc === from && surface?.holding && surfaceFollowsRename(surface, from, to)) {
+    // Una che aspetta già il rimontaggio lo aspetta ancora.
+    const follows = surface !== null && !r.remount && surfaceFollowsRename(surface, from, to);
+    if (shown?.k === "doc" && shown.doc === from && surface?.holding && follows) {
       // Il documento lo tiene la superficie, che segue già la sua sessione:
       // qui cambia solo la scheda.
       r.shown = { ...shown, doc: to };
       surface.followRename?.(to);
       refreshNoteClasses(r, to);
-    } else if (shown?.k === "doc" && shown.doc === from && surface && r.disposeSurface && !r.bytes
-      && surfaceFollowsRename(surface, from, to)) {
-      // La scheda prima, poi lo stacco: il testo che la superficie registra
-      // staccandosi va alla sessione col nome nuovo, l'unico che c'è ancora.
+    } else if (shown?.k === "doc" && shown.doc === from && surface && r.disposeSurface && !r.bytes && follows) {
+      // La registrazione resta la stessa, e la sessione anche: ciò che la
+      // superficie sta ancora scrivendo ci arriva col nome nuovo.
       r.shown = { ...shown, doc: to };
       surface.followRename?.(to);
-      detachSurface(r);
       // Gli allegati e il registratore scrivono nel documento per nome.
       r.disposeAttachments?.();
       r.disposeAttachments = null;
       r.disposeRecorder?.();
       r.disposeRecorder = null;
-      attachSurface(r, to);
+      surface.setReadOnly?.(heldReadOnly(to));
       refreshNoteClasses(r, to);
       mountDocumentAttachments(r, to);
     } else if (shown?.k === "doc" && shown.doc === from && surface) {
       // Il giro di disegno rimonta questa superficie: chi ci scriveva ritrova
       // fuoco e cursore nel montaggio nuovo. Chi stava altrove resta dov'è.
       r.renameCaret = r.editorEl.contains(document.activeElement) ? { doc: to, at: caretOf(surface) } : null;
+      // Se ne va, ma ciò che sta ancora scrivendo è del file col nome nuovo.
+      r.shown = { ...shown, doc: to };
+      surface.followRename?.(to);
+      r.remount = true;
     }
-    r.parked = r.parked.map((entry) => {
-      if (entry.tab.doc !== from || !surfaceFollowsRename(entry.surface, from, to)) return entry;
-      entry.surface.followRename?.(to);
-      return { ...entry, tab: { ...entry.tab, doc: to } };
-    });
+    for (const entry of r.parked) if (surfaceFollowsRename(entry.surface, from, to)) renameParked(entry, from, to);
   }
+  for (const entry of heldEntries()) {
+    if (entry.tab.doc === from && !surfaceFollowsRename(entry.surface, from, to)) entry.fate = "leave";
+    renameParked(entry, from, to);
+  }
+}
+
+function renameParked(entry: ParkedSurface, from: string, to: string): void {
+  if (entry.tab.doc !== from) return;
+  entry.surface.followRename?.(to);
+  entry.tab = { ...entry.tab, doc: to };
 }
 
 /// Il cursore di una superficie che lo dice, in byte del sorgente: l'inizio
@@ -770,30 +940,34 @@ function sameParked(tab: Tab, parked: Extract<Tab, { k: "doc" }>): boolean {
 /// Toglie dal riquadro la superficie da parte per `tab`, se c'è, e la dà a chi
 /// chiama.
 export function takeParked(r: Pane, tab: Tab): ParkedSurface | null {
-  const at = r.parked.findIndex((entry) => sameParked(tab, entry.tab));
+  const at = r.parked.findIndex((entry) => entry.fate !== "leave" && sameParked(tab, entry.tab));
   return at < 0 ? null : r.parked.splice(at, 1)[0]!;
 }
 
 /// Smonta le superfici da parte di schede che il riquadro non ha più (chiuse,
-/// rinominate, con un'altra superficie scelta).
+/// rinominate, con un'altra superficie scelta), se non hanno più da scrivere.
 export function pruneParked(r: Pane, tabs: readonly Tab[]): void {
   if (r.parked.length === 0) return;
   const keep: ParkedSurface[] = [];
   for (const entry of r.parked) {
-    if (tabs.some((tab) => sameParked(tab, entry.tab))) keep.push(entry);
+    if (forsaken(r, entry)) letGo(entry);
+    else if (entry.leaving.held || (entry.fate === "rest" && tabs.some((tab) => sameParked(tab, entry.tab)))) keep.push(entry);
     else destroyParked(entry);
   }
   r.parked = keep;
 }
 
-/// Smonta tutte le superfici da parte del riquadro.
-export function dropParked(r: Pane): void {
-  const all = r.parked;
-  r.parked = [];
-  for (const entry of all) destroyParked(entry);
+/// Smonta tutte le superfici da parte del riquadro, e quelle che hanno ancora
+/// da scrivere appena hanno finito. Fino ad allora tornano davanti solo se
+/// `returns` lo dice del loro documento (`ParkedFate`).
+function dropParked(r: Pane, returns: (doc: string) => boolean): void {
+  for (const entry of r.parked) if (entry.fate !== "leave") entry.fate = returns(entry.tab.doc) ? "finish" : "leave";
+  pruneParked(r, []);
 }
 
 export function destroyParked(entry: ParkedSurface): void {
+  entry.leaving.end();
+  void entry.detach?.();
   try {
     entry.surface.destroy();
   } catch (error) {
@@ -813,8 +987,9 @@ export function destroyParked(entry: ParkedSurface): void {
 /// Le classi della nota non si rileggono qui: vengono dall'indice, che cambia
 /// al salvataggio e lo dice con `index_updated`; chiederle a ogni battuta era
 /// un IPC per carattere.
-function applySurfaceUpdate(r: Pane, doc: string, update: DocumentSurfaceUpdate): void {
-  if (r.shown?.k !== "doc" || r.shown.doc !== doc) return;
+function applySurfaceUpdate(r: Pane, update: DocumentSurfaceUpdate): void {
+  if (r.shown?.k !== "doc") return;
+  const doc = r.shown.doc;
   try {
     r.surface?.buffer?.syncDoc(
       update.kind === "operation" ? { text: update.text, operation: update.operation } : update.text,

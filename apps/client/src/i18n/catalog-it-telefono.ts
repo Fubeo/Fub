@@ -834,6 +834,7 @@ export const IT_TELEFONO = {
   "«{doc}» è stato cambiato da un'altra applicazione mentre avevi modifiche non salvate: niente è stato sovrascritto, e al prossimo salvataggio sceglierai quale testo tenere.",
 "document.changed_on_disk":
   "«{doc}» è cambiato su disco mentre avevi modifiche non salvate: le tue restano, e al salvataggio sceglierai quale testo tenere.",
+"document.deleted_lost": "«{doc}»: l'ultima modifica non è arrivata prima che il file sparisse, e non c'è nemmeno nella bozza",
 "document.deleted_dirty":
   "«{doc}» è stato cancellato da fuori mentre avevi modifiche non salvate: il testo è conservato in bozza. Puoi ricrearlo adesso o recuperarlo al prossimo avvio.",
 "document.removed_dirty_here":
@@ -856,10 +857,14 @@ export const IT_TELEFONO = {
 // Il testo che un editor tiene ancora per sé (la cella aperta di un foglio) non
 // è entrato nel documento: la chiusura si ferma, e dice di quale e perché.
 "document.held": "{doc}: {reason}",
+"document.refused_text": "«{text}» non è entrato in {name} e non è più aperto: riscrivilo se ti serve",
 "document.held_refused":
   "l'ultimo testo scritto non è entrato nel documento, controllalo e riprova",
 // Un rifiuto che si ripete dice come uscirne.
 "document.held_exit": "{reason}. Per lasciare il testo di prima premi Esc nel campo",
+// Un campo che si scrive con un gesto: chiudere non lo fa al posto di chi scrive.
+"document.held_unsent": "il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo",
+"document.held_unconfirmed": "il testo non è ancora confermato. Confermalo, oppure premi Esc nel campo per lasciarlo",
 "document.held_leave": "{reason}. Chiudendo di nuovo si esce lo stesso, e quella modifica si perde",
 "document.held_again": "il testo è stato scritto, ma il campo ne tiene ancora",
 // Chi teneva il testo l'ha già lasciato andare: non c'è niente da controllare.
@@ -867,6 +872,10 @@ export const IT_TELEFONO = {
 "document.held_lost_why": "l'ultima modifica è stata rifiutata e non è rimasta aperta ({reason}): se ti serve, rifalla",
 "document.held_no_answer":
   "l'ultimo testo scritto non è ancora entrato nel documento, riprova fra poco",
+// Il motore di un documento Word è caduto mentre si chiudeva: ciò che aveva
+// dopo l'ultima bozza non c'è più, e chi chiude deve saperlo prima di uscire.
+"document.engine_lost":
+  "il motore del documento si è fermato e le ultime modifiche possono mancare, controllale prima di chiudere",
 // La chiusura si ferma perché quel testo non ha nessuna copia sul disco, né
 // il documento né una bozza: chi legge deve sapere che è ancora soltanto qui.
 "document.close_unprotected":

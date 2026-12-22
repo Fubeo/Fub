@@ -266,28 +266,8 @@
   flex-direction: column;
 }
 
-.settings-tab-glide {
-  position: absolute;
-  top: 0;
-  left: 0;
-  border-radius: 8px;
-  background: var(--sel);
-  pointer-events: none;
-  z-index: 0;
-  transform-origin: 0 0;
-}
-
-.settings-tab-glide::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 50%;
-  width: 2.5px;
-  height: 14px;
-  margin-top: -7px;
-  border-radius: 2px;
-  background: var(--accent);
-}
+/* La guida (`.settings-tab-glide`) è la pastiglia della cornice,
+ * `.sel-glide--small`: qui non ha niente di suo. */
 
 .settings-tab {
   position: relative;
@@ -304,7 +284,7 @@
   text-align: left;
   white-space: nowrap;
   outline-offset: -2px;
-  transition: background var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease);
 }
 
 .settings-tab:hover {
@@ -319,7 +299,7 @@
   display: inline-flex;
   flex-shrink: 0;
   color: var(--muted);
-  transition: color var(--state) var(--ease);
+  transition: color var(--duration-state) var(--ease);
 }
 
 .settings-tab[data-current] .settings-tab-icon,
@@ -377,8 +357,8 @@
   color: var(--muted);
   cursor: text;
   transition:
-    box-shadow var(--state) var(--ease),
-    background var(--state) var(--ease);
+    box-shadow var(--duration-state) var(--ease),
+    background var(--duration-state) var(--ease);
 }
 
 .settings-search:hover {
@@ -763,10 +743,8 @@
   }
 
   .settings-tab[data-current],
-  .settings-tab[data-current],
   .settings-modified-row[aria-pressed="true"],
-  .settings-search:focus-within,
-  .setting-row .setting-segmented > button[aria-checked="true"] {
+  .settings-search:focus-within {
     outline: 2px solid CanvasText;
     outline-offset: -2px;
   }

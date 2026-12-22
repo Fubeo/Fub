@@ -943,7 +943,7 @@ describe("decisioni del ciclo di vita della sessione", () => {
     async function removeDirty(sessions: DocumentSessionCollection): Promise<string> {
       await sessions.read("sparita.md");
       acceptText(sessions, "sparita.md", "testo di prima e nuovo");
-      const outcome = sessions.handleExternalRemoval("sparita.md");
+      const outcome = await sessions.handleExternalRemoval("sparita.md");
       if (outcome.kind !== "removed" || outcome.text === undefined) throw new Error("nessun testo da ricreare");
       await Promise.resolve();
       expect(drafts.get("sparita.md")).toEqual({ text: "testo di prima e nuovo", base: "rev-cancellata" });

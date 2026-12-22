@@ -11,12 +11,13 @@ import type {
 import { GRID_BYTES_PROTOCOL_VERSION } from "../../host/contract";
 import { errorText, isErrorKind } from "../../host/errors";
 import { operationFromText, type EditorChangeOrigin } from "../core/text-operation";
+import { UNREAD_MS } from "../../state/document-session-contract";
 import { gridJournalEntry, parseGridJournal, type GridJournal } from "../../state/grid-journal";
 import { t } from "../../i18n/strings";
 import { notify } from "../../ui/notify";
 import { positionOf, type GridPosition, type GridSheet, type GridCell } from "./model";
 import { type GridCellPatch } from "./operation";
-import { cellKey, validateBytesSession, validateBytesWindow, type WorkbookCell } from "./workbook";
+import { cellKey, refusedText, validateBytesSession, validateBytesWindow, type WorkbookCell } from "./workbook";
 import { viewportRange, type AxisLayout } from "./engine-geometry";
 import { applySourceEdit, keptWindows, type BytesState } from "./engine-host";
 import {
@@ -28,6 +29,7 @@ import {
   UNDO,
   REDO,
   HistoryStep,
+  joinNotices,
   ShownWindow,
   shownWindows,
 } from "./engine-parts";
@@ -162,7 +164,8 @@ export const sessionMethods = {
   async _openBytes(this: GridEngine, journal: string, reset: boolean, epoch: number, shown: readonly ShownWindow[] | null): Promise<void> {
     if (this._destroyed || epoch !== this._bytesEpoch) return;
     const host = this._options.grid;
-    const doc = this._options.documentId;
+    const named = this._options.documentId;
+    const doc = typeof named === "function" ? named() : named;
     const base = this._currentBase();
     this._closeBytes();
     let opened: { readonly surface: string; readonly instance: string } | null = null;
@@ -259,9 +262,12 @@ export const sessionMethods = {
     this._saidOpening = null;
     // Le celle che portava restano fuori, finché un'altra apertura non riesce.
     if (this._writesQueued > 0) {
-      this._refusedWrite(message);
+      this._countRefusal(message);
       this._lost = true;
     }
+    // Un valore già nel giornale invece se ne va con lui.
+    const gone = refusedText(this._beyond(journal), this._decimal);
+    if (gone !== null) this._bytesMessage = this._refusedWrite(message, gone);
     this._commands = [];
     this._options.onCommands?.();
     this._root.dataset.gridProtocol = "unavailable";
@@ -424,13 +430,32 @@ export const sessionMethods = {
 
   /// Una scrittura non è entrata, per `reason`: chi salva o chiude lo legge qui
   /// (`refusal`), perché l'avviso dice anche altro e cambia da sé.
-  _refusedWrite(this: GridEngine, reason: string): void {
+  _countRefusal(this: GridEngine, reason: string): void {
     this._refused = { count: this._refused.count + 1, reason };
   },
 
-  _refuseWrite(this: GridEngine, message: string): void {
-    this._refusedWrite(message);
-    this._refuse(message);
+  /// Una scrittura non è entrata, e il foglio non la tiene più. Rende la frase
+  /// per la striscia, col testo: a chi ha il foglio davanti lo ridice lei, agli
+  /// altri chi lo ha messo via (`watchRefused`).
+  _refusedWrite(this: GridEngine, reason: string, text: string | null): string {
+    this._countRefusal(reason);
+    const refused = { reason, text };
+    if (this._refusedWatchers.size) for (const listener of [...this._refusedWatchers]) listener(refused);
+    else {
+      const now = performance.now();
+      this._unread = [...this._unread.filter(({ at }) => now - at < UNREAD_MS), { refused, at: now }];
+    }
+    return text === null ? reason : joinNotices(reason, t("grid.workbook.refused_text", { text }));
+  },
+
+  _refuseWrite(this: GridEngine, message: string, text: string | null): void {
+    this._refuse(this._refusedWrite(message, text));
+  },
+
+  /// Le celle che il giornale mostrato scrive e `kept` no.
+  _beyond(this: GridEngine, kept: string): readonly { readonly after: string }[] {
+    const before = parseGridJournal(kept);
+    return parseGridJournal(this._journal).entries.filter((entry) => gridJournalEntry(before, entry)?.after !== entry.after);
   },
 
   _refuse(this: GridEngine, message: string): void {
@@ -540,13 +565,13 @@ export const sessionMethods = {
       if (!current()) return;
       // Le modifiche in coda partivano da questa: non entrano neanche loro.
       this._editEpoch++;
+      const text = refusedText([...patches, ...this._unpublished, ...this._beyond(this._confirmedJournal)], this._decimal);
       this._unpublished = [];
       // Una cella che il provider dice bloccata lo era in una finestra che la
       // shell non aveva ancora riletto: lo dice come il blocco che si vede.
-      this._bytesMessage = isErrorKind(error, "permission_denied")
+      this._bytesMessage = this._refusedWrite(isErrorKind(error, "permission_denied")
         ? t("grid.workbook.locked", { reason: t("grid.workbook.lock.other") })
-        : t("grid.workbook.apply_failed", { error: errorText(error) });
-      this._refusedWrite(this._bytesMessage);
+        : t("grid.workbook.apply_failed", { error: errorText(error) }), text);
       this._publishJournal(this._confirmedJournal, origin);
       this._undo = [];
       this._redo = [];

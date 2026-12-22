@@ -15330,7 +15330,7 @@ textarea.of-in {
   font: 500 13px/1 var(--font-ui);
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--state) var(--ease), transform var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease), transform var(--duration-state) var(--ease);
 }
 
 .dx-band .bb:not(.icon) {
@@ -41849,28 +41849,8 @@ footer.pane-status .status-focus-exit:hover {
   flex-direction: column;
 }
 
-.settings-tab-glide {
-  position: absolute;
-  top: 0;
-  left: 0;
-  border-radius: 8px;
-  background: var(--sel);
-  pointer-events: none;
-  z-index: 0;
-  transform-origin: 0 0;
-}
-
-.settings-tab-glide::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 50%;
-  width: 2.5px;
-  height: 14px;
-  margin-top: -7px;
-  border-radius: 2px;
-  background: var(--accent);
-}
+/* La guida (`.settings-tab-glide`) è la pastiglia della cornice,
+ * `.sel-glide--small`: qui non ha niente di suo. */
 
 .settings-tab {
   position: relative;
@@ -41887,7 +41867,7 @@ footer.pane-status .status-focus-exit:hover {
   text-align: left;
   white-space: nowrap;
   outline-offset: -2px;
-  transition: background var(--state) var(--ease);
+  transition: background var(--duration-state) var(--ease);
 }
 
 .settings-tab:hover {
@@ -41902,7 +41882,7 @@ footer.pane-status .status-focus-exit:hover {
   display: inline-flex;
   flex-shrink: 0;
   color: var(--muted);
-  transition: color var(--state) var(--ease);
+  transition: color var(--duration-state) var(--ease);
 }
 
 .settings-tab[data-current] .settings-tab-icon,
@@ -41960,8 +41940,8 @@ footer.pane-status .status-focus-exit:hover {
   color: var(--muted);
   cursor: text;
   transition:
-    box-shadow var(--state) var(--ease),
-    background var(--state) var(--ease);
+    box-shadow var(--duration-state) var(--ease),
+    background var(--duration-state) var(--ease);
 }
 
 .settings-search:hover {
@@ -42346,10 +42326,8 @@ footer.pane-status .status-focus-exit:hover {
   }
 
   .settings-tab[data-current],
-  .settings-tab[data-current],
   .settings-modified-row[aria-pressed="true"],
-  .settings-search:focus-within,
-  .setting-row .setting-segmented > button[aria-checked="true"] {
+  .settings-search:focus-within {
     outline: 2px solid CanvasText;
     outline-offset: -2px;
   }
@@ -42633,12 +42611,41 @@ footer.pane-status .status-focus-exit:hover {
   cursor: default;
 }
 
-/* I segmenti dentro una riga sono quelli della shell (`controls.css`):
- * l'incavo, e la scelta detta dalla matita blu. Qui solo come stanno nella
- * riga: a destra, e a capo quando non ci stanno. */
+/* La scelta breve è il pozzetto col foglietto della cornice (`.segm`,
+ * `skin/cornice.css`). La sua riga si dispone come `.set-item` del simulatore:
+ * il pozzetto sta accanto al nome finché c'è posto, e se no scende intero
+ * sotto, invece di spezzarsi in due file nella colonna di destra. */
+.setting-row:not(.setting-block):has(> .setting-control > .setting-segmented) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.setting-row:not(.setting-block) > .setting-text:has(~ .setting-control > .setting-segmented) {
+  flex: 1 1 230px;
+}
+
+.setting-row:not(.setting-block) > .setting-control:has(> .setting-segmented) {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+/* A capo solo quando nemmeno la riga intera basta (il telefono, i nomi lunghi
+ * delle altre lingue): nel simulatore non succede, e il foglietto segue anche
+ * la seconda fila. */
 .setting-segmented {
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* Un'opzione che qui non si può scegliere (una cornice che il sistema non
+ * offre, una scelta spenta in attesa): il simulatore non ne ha, il grado è
+ * quello degli altri controlli spenti. */
+.setting-segmented > button:disabled {
+  opacity: 0.4;
+  color: var(--muted);
+  cursor: default;
+  transform: none;
 }
 
 /* L'interruttore lo disegna il pezzo dei controlli (`input[role="switch"]`),

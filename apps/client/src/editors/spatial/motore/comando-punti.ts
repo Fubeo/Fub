@@ -60,7 +60,7 @@ export async function comandoSuiPunti(ctx: EditorContext, id: string, valore: Re
       console.error(`motore del disegno: un'operazione dell'esito non vale (${letto.reason}): ${letto.detail}`);
       ctx.announce(t("draw.rejected", { reason: t("draw.reason.invalid") }));
     } else if (letto.ops.length === 0 || ctx.commit("draw.engine.tool", asGesture(letto.ops)) !== null) {
-      ctx.select(esito.selection);
+      ctx.select(esito.selection, true);
       if (letto.ops.length > 0) ctx.announce(t("draw.engine.done"));
     }
   }

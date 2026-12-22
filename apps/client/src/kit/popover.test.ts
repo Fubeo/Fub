@@ -702,3 +702,23 @@ describe("il movimento", () => {
     expect(driver.plays.length).toBe(1);
   });
 });
+
+describe("i pulsanti della finestra", () => {
+  // Chi preme la X di Fub sta per chiuderlo: ciò che il riquadro tiene deve
+  // esserci ancora quando la chiusura lo chiede.
+  it("premerli non è un gesto fuori; il fuoco che da lì va altrove chiude", () => {
+    const bar = document.createElement("span");
+    bar.className = "window-controls";
+    const close = document.createElement("button");
+    bar.append(close);
+    const elsewhere = document.createElement("input");
+    document.body.append(bar, elsewhere);
+    const reasons: PopoverCloseReason[] = [];
+    openPopover({ anchor, content: content("uno"), onClose: (reason) => reasons.push(reason), lifetime: life });
+    close.dispatchEvent(pointer("pointerdown"));
+    close.focus();
+    expect(reasons).toEqual([]);
+    elsewhere.focus();
+    expect(reasons).toEqual(["outside"]);
+  });
+});

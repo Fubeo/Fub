@@ -14,6 +14,7 @@ import {
   formatVersionWhen,
   type VersionPreviewHandle,
 } from "../state/version-preview";
+import { focusLost } from "./a11y";
 import { registerCustomRenderer, type OnAction } from "./custom";
 import { registerHistoryIcons } from "./history-icons";
 import { iconEl } from "./icons";
@@ -276,9 +277,12 @@ export function renderHistoryTree(
     }
   }
 
-  // Preserva il fuoco sulla stessa versione per `ts` se il pannello si ridisegna
+  // Preserva il fuoco sulla stessa versione per `ts` se il pannello si ridisegna.
+  // La riga piegata vale per la più vecchia delle sue versioni: le nuove si
+  // aggiungono dall'altro capo, e la piega che cresce resta la stessa.
   const activeBefore = docObj.activeElement instanceof HTMLElement ? docObj.activeElement : null;
-  const focusedTs = activeBefore?.closest<HTMLElement>("[data-hv]")?.dataset.hv ?? null;
+  const focusedRow = activeBefore?.closest<HTMLElement>("[data-hv], [data-hfold]") ?? null;
+  const focusedTs = focusedRow?.dataset.hv ?? focusedRow?.dataset.hfold ?? null;
 
   const list = docObj.createElement("div");
   list.className = "history-tree";
@@ -291,8 +295,12 @@ export function renderHistoryTree(
     v.parent !== undefined &&
     v.ts !== previewTs;
 
+  // La riga che mostra ogni versione: la sua, o quella piegata che la contiene.
+  const rowOf = new Map<string, HTMLElement>();
+
   const renderRows = () => {
     list.replaceChildren();
+    rowOf.clear();
     let lastDay = "";
     const openAll = expandedDocs.has(payload.doc);
 
@@ -312,6 +320,8 @@ export function renderHistoryTree(
           foldRow.setAttribute("role", "button");
           foldRow.tabIndex = 0;
           foldRow.dataset.hmore = "1";
+          foldRow.dataset.hfold = String(oldest.ts);
+          for (const folded of layout.vs.slice(i, j)) rowOf.set(String(folded.ts), foldRow);
           foldRow.append(buildRailsSvg(docObj, layout, i, null));
           const lbl = docObj.createElement("span");
           lbl.className = "lbl";
@@ -319,8 +329,11 @@ export function renderHistoryTree(
           foldRow.append(lbl);
 
           const expand = () => {
+            const hadFocus = foldRow.contains(docObj.activeElement);
             expandedDocs.add(payload.doc);
             renderRows();
+            // La riga premuta non c'è più: il fuoco va alla prima che ha aperto.
+            if (hadFocus) rowOf.get(String(v.ts))?.focus();
           };
           foldRow.addEventListener("click", expand);
           pressAsClick(foldRow);
@@ -342,6 +355,7 @@ export function renderHistoryTree(
       rowEl.setAttribute("role", "button");
       rowEl.tabIndex = 0;
       rowEl.dataset.hv = String(v.ts);
+      rowOf.set(String(v.ts), rowEl);
       if (head) {
         rowEl.dataset.head = "";
         rowEl.setAttribute("aria-current", "true");
@@ -446,9 +460,8 @@ export function renderHistoryTree(
   queueMicrotask(() => {
     if (disposed || !list.isConnected) return;
     syncBoxCount(host, payload.versions.length);
-    if (focusedTs) {
-      list.querySelector<HTMLElement>(`[data-hv="${CSS.escape(focusedTs)}"]`)?.focus();
-    }
+    // Solo se il ridisegno l'ha perso davvero: chi è altrove ci resta.
+    if (focusedTs && focusLost()) rowOf.get(focusedTs)?.focus();
   });
 
   return () => {
