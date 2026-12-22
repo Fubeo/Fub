@@ -13,7 +13,7 @@
 export const UI_TEXT = "editors/text";
 export const UI_CANVAS = "editors/canvas";
 export const UI_MEDIA = "editors/media";
-export const UI_RICH = "editors/rich";
+export const UI_RICH = "editors/documenti";
 export const UI_GRID = "editors/grid";
 export const UI_SPATIAL = "editors/spatial";
 export const UI_CRAFT = "editors/craft";

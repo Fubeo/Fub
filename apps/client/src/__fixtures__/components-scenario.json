@@ -499,7 +499,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -1427,7 +1427,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -2356,7 +2356,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -3289,7 +3289,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -4212,7 +4212,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -5145,7 +5145,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -6077,7 +6077,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -6977,7 +6977,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -7884,7 +7884,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -8794,7 +8794,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -9701,7 +9701,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -10603,7 +10603,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -11503,7 +11503,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
@@ -12406,7 +12406,7 @@
           "descrizione": "I file .docx, .doc e OpenDocument, semplici o completi.",
           "tipo": "mode",
           "ui": [
-            "editors/rich"
+            "editors/documenti"
           ],
           "richiede": [
             "fub.motore-documenti"
