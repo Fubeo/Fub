@@ -4,13 +4,13 @@
 // restano in `settings-fields.ts` con tutte le invarianti R11.
 import { api } from "../host/ipc";
 import type { SettingEntry, SettingValue } from "../host/contract";
-import { resolvedLanguage, t, type Key } from "../i18n/strings";
+import { catalogFor, languageCurrent, resolvedLanguage, t, type Key } from "../i18n/strings";
 import { allCommands } from "../ui/commands";
 import { iconEl } from "../ui/icons";
 import { showContextMenu, type MenuItem } from "../ui/menu";
-import { paintFace } from "../shells/scrittoio/preferences/anteprima/figure";
+import { cardFigure } from "../shells/scrittoio/preferences/anteprima/figure";
 import type { LayoutItem } from "./settings-layout";
-import { parseSettingNumber, show, shownChoice, type NumberProblem } from "./settings-model";
+import { optionLabel, parseSettingNumber, show, shownChoice, type NumberProblem } from "./settings-model";
 import { blockedRows, installRadioGroup, refuseRow, writeRow } from "./settings";
 
 /// Disegna il controllo speciale dichiarato in `item.form`, oppure `null` se
@@ -35,6 +35,12 @@ export function renderMappedControl(
   return null;
 }
 
+/// La riga breve sotto il nome di una scelta, per le voci che ne hanno una
+/// (`settings.card.<voce>.<scelta>` nel catalogo).
+function cardNote(key: string, value: string): string | undefined {
+  return catalogFor(languageCurrent())[`settings.card.${key}.${value}`];
+}
+
 /// `cards`: radiogroup di card con figura e nota breve opzionale.
 function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: string): HTMLElement {
   const kind = entry.spec.kind;
@@ -46,6 +52,10 @@ function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: st
   group.setAttribute("role", "radiogroup");
   group.setAttribute("aria-labelledby", `${controlId}-label`);
   if (item.art) group.dataset.art = item.art;
+  // Quante card per fila lo decide la pelle dal loro numero; oltre le sei, o
+  // con una scelta sola, dalla larghezza minima di una card.
+  group.dataset.n = String(kind.options.length);
+  group.style.setProperty("--card-w", `${item.w ?? 148}px`);
 
   const current = shownChoice(entry);
   const disabled = blockedRows.has(entry.spec.key);
@@ -58,18 +68,24 @@ function renderCardsControl(entry: SettingEntry, item: LayoutItem, controlId: st
     btn.setAttribute("aria-checked", String(option.value === current));
     btn.disabled = disabled;
 
-    const art = document.createElement("span");
-    art.className = "setting-card-art";
-    art.setAttribute("aria-hidden", "true");
-    art.dataset.art = item.art ?? "card";
-    art.dataset.choice = option.value;
-    paintFace(art, item.face, option.value);
+    const figure = cardFigure(entry.spec.key, item.art, item.face, option.value);
+    if (figure) btn.append(figure);
 
     const title = document.createElement("span");
     title.className = "setting-card-label";
-    title.textContent = option.label;
+    const label = optionLabel(option);
+    const said = cardNote(entry.spec.key, option.value);
+    // L'host scrive nome e spiegazione in una riga sola («Armonia — segue il
+    // tema»): con la nota sotto, nel nome la spiegazione sarebbe doppia.
+    title.textContent = said ? label.split(" — ")[0]! : label;
+    btn.append(title);
 
-    btn.append(art, title);
+    if (said) {
+      const note = document.createElement("small");
+      note.className = "setting-card-note";
+      note.textContent = said;
+      btn.append(note);
+    }
     group.append(btn);
   }
 

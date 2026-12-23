@@ -4,5 +4,11 @@
     "proprieta": "grid-template-columns",
     "motivo": "Le colonne fisse del prototipo (280, 330 e 168 px di scena) nell'app sono un massimo: la scena si stringe finché alle parole restano 220 px. A 1280 col margine aperto la pagina è larga 476 px e con la scena fissa la testata, col pulsante che chiude la fascia, usciva dal riquadro. A 760 le regole sono le stesse, ma il foglio dell'app è più largo di quello del prototipo e resta sopra i 640 px della forma stretta.",
     "riferimento": "skin/settings-anteprima-scene.css (.set-pv in fascia)"
+  },
+  {
+    "pezzo": "impostazioni.barra-completa-comando",
+    "proprieta": "width",
+    "motivo": "Gli undici comandi di «Completa» si stringono finché stanno nella barra disegnata: nel prototipo restano larghi 7 px e in una card stretta (col margine aperto, o a 700 px) escono dal riquadro, tagliati a destra.",
+    "riferimento": "skin/settings-figure.css (.fg-bar span i)"
   }
 ]
