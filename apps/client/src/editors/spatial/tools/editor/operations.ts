@@ -6,6 +6,7 @@ import { CLIP_SHAPE_REFUSED, throughClipShapes } from "../clip-shapes";
 import { describe, keyOf } from "../../describe";
 import { followSteps } from "./follow-steps";
 import { followIsolation, isolationFollower } from "./follow-isolation";
+import { followLayer, layerFollower, scelto, settleLayer } from "./follow-layer";
 import { textFollower } from "./follow-text";
 import type { InkPointerType } from "../../../../ink/input/pointer";
 import type { Bounds } from "../../scene/geometry";
@@ -52,8 +53,8 @@ function jumpOps(undos: readonly (Undo | Swap)[]): [written: Op, inverse: Op] {
 
 /// Ciò che le operazioni e il gruppo isolato dà agli altri pezzi dell'editor.
 export interface OperationsContext {
-  attempt: (label: StepLabel, op: Op | null) => Applied | string | null;
-  commit: (label: StepLabel, op: Op | null) => Applied | null;
+  attempt: (label: StepLabel, op: Op | null, layer?: string | null) => Applied | string | null;
+  commit: (label: StepLabel, op: Op | null, layer?: string | null) => Applied | null;
   goToPoint: (at: number, mark: Mark | null) => void;
   markHere: () => void;
   renameMark: (id: number, name: string) => void;
@@ -114,12 +115,13 @@ export function installOperations(ctx: EditorContext): void {
   const throughText = (from: SceneEngine): string[] => {
     const follow = textFollower(from, ctx.engine);
     followIsolation(ctx, follow);
+    followLayer(ctx, from.normalized, follow);
     return ctx.selection.flatMap((key) => follow(key) ?? []);
   };
 
   /// Applica il gesto `op` come `commit`, in silenzio: un rifiuto rende la
   /// sua ragione, a parole.
-  const attempt = (label: StepLabel, op: Op | null): Applied | string | null => {
+  const attempt = (label: StepLabel, op: Op | null, layer: string | null = null): Applied | string | null => {
     if (op === null || !editable()) return null;
     // Un gesto sulla forma di una maschera di ritaglio scrive il suo `clipPath`.
     const through = throughClipShapes(op, (id) => ctx.engine.holder(id));
@@ -132,6 +134,7 @@ export function installOperations(ctx: EditorContext): void {
     // le scritture costerebbe una rimisura ogni volta.
     const followed = followSteps(ctx.selection, nodeAt);
     const isolated = isolationFollower(ctx);
+    const layered = layerFollower(ctx);
     const outcome = oneRound(() => {
       const applied = ctx.engine.apply(withSheet(op));
       if (applied.outcome === "rejected") return applied;
@@ -139,6 +142,8 @@ export function installOperations(ctx: EditorContext): void {
       // Chi si chiama per percorso resta scelto lui, non chi ne prende il posto.
       ctx.selection = followed(applied.forward);
       isolated(applied.forward);
+      if (layer === null) layered(applied.forward);
+      else ctx.chosenNext = scelto(ctx, layer);
       refresh();
       return applied;
     });
@@ -151,9 +156,11 @@ export function installOperations(ctx: EditorContext): void {
   };
   ctx.attempt = attempt;
 
-  /// Applica il gesto `op` e lo mette nella cronologia col nome `label`.
-  const commit = (label: StepLabel, op: Op | null): Applied | null => {
-    const outcome = attempt(label, op);
+  /// Applica il gesto `op` e lo mette nella cronologia col nome `label`. Con
+  /// `layer`, la chiave che un livello ha dopo il passo, quello diventa il
+  /// livello corrente; senza, resta quello di prima.
+  const commit = (label: StepLabel, op: Op | null, layer: string | null = null): Applied | null => {
+    const outcome = attempt(label, op, layer);
     if (typeof outcome !== "string") return outcome;
     announce(t("draw.rejected", { reason: outcome }));
     return null;
@@ -183,6 +190,7 @@ export function installOperations(ctx: EditorContext): void {
     const from = ctx.engine;
     const followed = followSteps(ctx.selection, nodeAt);
     const isolated = isolationFollower(ctx);
+    const layered = layerFollower(ctx);
     const step: Replay | null = history[origin](from);
     if (step === null) return;
     const action = stepName(step.step.label);
@@ -198,6 +206,7 @@ export function installOperations(ctx: EditorContext): void {
       emit(step.outcome, origin, null);
     } else {
       isolated(step.outcome.undo.forward, step.outcome.undo.inverse);
+      layered(step.outcome.undo.forward, step.outcome.undo.inverse);
       landed(step.outcome.touched, followed(step.outcome.undo.forward, step.outcome.undo.inverse));
       emit(step.outcome, origin, step.outcome.undo.forward);
     }
@@ -231,6 +240,7 @@ export function installOperations(ctx: EditorContext): void {
     const before = ctx.engine.text;
     const followed = followSteps(ctx.selection, nodeAt);
     const isolated = isolationFollower(ctx);
+    const layered = layerFollower(ctx);
     const jump = history.goTo(ctx.engine, at);
     if (jump === null) {
       syncControls();
@@ -244,7 +254,11 @@ export function installOperations(ctx: EditorContext): void {
     if (undos.length > 0) {
       // La selezione segue l'ultimo passo, quello accanto al punto d'arrivo:
       // come un annulla o un ripeti, che ne sono il salto più corto.
-      if (!swapped) isolated(...jumpOps(undos));
+      if (swapped) settleLayer(ctx);
+      else {
+        isolated(...jumpOps(undos));
+        layered(...jumpOps(undos));
+      }
       landed(undos[undos.length - 1]!.touched, swapped ? acrossText(before) : followed(...jumpOps(undos)));
       emit({ ...jump.replayed, duplicate: false }, jump.direction, null);
       const back = jump.direction === "undo";

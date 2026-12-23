@@ -122,7 +122,7 @@ describe("la sezione Tavole", () => {
     expect(esegui).not.toHaveBeenCalled();
     conferma(nome, "Retro");
     await attesa();
-    expect(esegui).toHaveBeenCalledWith("artboard.setProps", { index: 1, name: "Retro" });
+    expect(esegui).toHaveBeenCalledWith("artboard.setProps", { index: 1, name: "Retro" }, { senzaFinestra: true });
     expect(aggiorna).toHaveBeenCalled();
   });
 
@@ -134,9 +134,9 @@ describe("la sezione Tavole", () => {
     conferma(campo("tavole.y"), "-10");
     expect(esegui).toHaveBeenLastCalledWith("artboard.move", { index: 1, dx: 0, dy: -10, moveArt: false });
     conferma(campo("tavole.larghezza"), "500");
-    expect(esegui).toHaveBeenLastCalledWith("artboard.setProps", { index: 1, width: 500 });
+    expect(esegui).toHaveBeenLastCalledWith("artboard.setProps", { index: 1, width: 500 }, { senzaFinestra: true });
     conferma(campo("tavole.altezza"), "250");
-    expect(esegui).toHaveBeenLastCalledWith("artboard.setProps", { index: 1, height: 250 });
+    expect(esegui).toHaveBeenLastCalledWith("artboard.setProps", { index: 1, height: 250 }, { senzaFinestra: true });
   });
 
   it("i pulsanti mandano il comando sulla tavola scelta; spenti dicono perché e non mandano", () => {

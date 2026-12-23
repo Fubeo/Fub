@@ -135,6 +135,8 @@ import type { SurfaceWorkspace } from "../../core/registry";
 import { fattiDeiSuggerimenti, type FattiDeiSuggerimenti } from "./editor/fatti-suggerimenti";
 import { checkedGrid } from "./editor/helpers";
 import type { EditorContext } from "./editor/context";
+import { adottaLivello, settleLayer } from "./editor/follow-layer";
+import { textFollower } from "./editor/follow-text";
 import type { DrawChrome } from "./editor/chrome/hosts";
 import { installState } from "./editor/state";
 import type { CellaLivello } from "../livello-corrente";
@@ -595,6 +597,8 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
   installVaultImages(ctx);
   installBarraFluttuante(ctx);
   installLife(ctx);
+  settleLayer(ctx);
+  adottaLivello(ctx);
   const {
     has, following, style, history, root, surface, labelSurface, suggestions, panel, cursorMark, boardsNow, editable, newIds, showGrid,
     fit, selectedUnits, showHandles, closeDescriptions, showPanel, syncProperties, refresh, commit, undo, redo, deleteSelection, select,
@@ -721,7 +725,12 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       if (ctx.disposed) return;
       if (next.model === null) throw new Error("documento in sola lettura: non si monta nell'editor");
       cancelGesture();
+      const from = ctx.engine;
       ctx.engine = following(next);
+      settleLayer(ctx);
+      const follow = textFollower(from, ctx.engine);
+      ctx.tree.follow(follow);
+      ctx.accessPanel.follow(follow);
       ctx.loads++;
       closeDescriptions();
       history.clear();

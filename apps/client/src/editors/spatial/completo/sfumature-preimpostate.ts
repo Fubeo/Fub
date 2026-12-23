@@ -148,15 +148,17 @@ export function creaPortaPreimpostate(dipendenze: DipendenzePreimpostate): Porta
     const pronta = await motore.pronta(ATTESA_MOTORE_MS);
     return pronta === null || dipendenze.vita.closed ? null : pronta;
   };
-  /// Una lettura del motore: la lettura, `"vuoto"` se il motore non aveva niente da fare,
+  /// Un comando del motore (`soloLettura` per chi non cambia niente): la lettura, `"vuoto"` se il motore non aveva niente da fare,
   /// `ArgomentiDelMotore` se non ne prende gli argomenti, `null` se non ha risposto.
   const leggi = async (
     s: NonNullable<Awaited<ReturnType<typeof sessione>>>,
     id: string,
     value: unknown,
     selection: readonly string[] = [],
+    soloLettura = false,
   ): Promise<unknown> => {
-    const esito = await s.comando({ id: `disegno.${id}`, selection: [...selection], value, preview: false });
+    const richiesta = { id: `disegno.${id}`, selection: [...selection], value, preview: false };
+    const esito = await (soloLettura ? s.comando(richiesta, { nonScrive: true }) : s.comando(richiesta));
     if (esito === null || dipendenze.vita.closed) return null;
     if ("kind" in esito) return esito.kind === "argomenti" ? new ArgomentiDelMotore(esito.message) : null;
     if (esito.refused !== null) {
@@ -177,7 +179,7 @@ export function creaPortaPreimpostate(dipendenze: DipendenzePreimpostate): Porta
     async elenco() {
       const s = await sessione();
       if (s === null) return { kind: "assente" };
-      const lettura = await leggi(s, "gradient.presets.list", {});
+      const lettura = await leggi(s, "gradient.presets.list", {}, [], true);
       if (lettura === null || lettura === "vuoto" || lettura instanceof ArgomentiDelMotore) return { kind: "assente" };
       return { kind: "pronte", preimpostate: preimpostateDi(lettura) };
     },

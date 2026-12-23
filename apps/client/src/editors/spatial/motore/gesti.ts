@@ -80,6 +80,7 @@ import { A_PIU_CLIC, segniComeForma, STRUMENTI_DEI_TRACCIATI, tieneLaMisura } fr
 import { allineaFormaDaStatoMotore, formaSempliceSpec, preparaStrumentoSemplice, STRUMENTI_DEL_MOTORE } from "./strumenti-semplice";
 import { currentShapes, saveShapes } from "../preferences";
 import { stilePerMotore } from "./stile-forme";
+import { mutoPer, rivediAvviso } from "./livello-gesto";
 export { STRUMENTI_DEL_MOTORE };
 import { dopoLaFila, type InFila } from "./fila";
 import { aPezzi, elemDi, frameAlMotore, frameDalMotore, matriceDi, opsDellEsito, riquadroDi } from "./gesti-conversioni";
@@ -249,8 +250,8 @@ export function installGestiMotore(ctx: EditorContext): void {
   };
   // I punti della Selezione diretta stanno sul foglio a gesto fermo
   // (`tools/editor/marks.ts`): un altro strumento, o un suo stato nuovo coi
-  // punti scelti, li ridisegna.
-  cambi.add(() => ctx.showHandles());
+  // punti scelti, li ridisegna, e toglie l'avviso del livello da preparare.
+  cambi.add(() => { rivediAvviso(ctx); ctx.showHandles(); });
   stati.ascolta(() => ctx.showHandles());
   // Un'opzione delle forme del Semplice (raggio, lati, punte) che il motore ha rifiutato o
   // adattato: si tiene la sua e la si scrive nelle preferenze (Piano 8 T4, casi limite).
@@ -664,7 +665,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     // quelli di K5.
     const motore = ctx.motoreTool;
     const tool = motore !== null ? motoreDelloStrumento(motore) : STRUMENTI_DEL_MOTORE.get(ctx.tool);
-    if (tool === undefined || porta.adesso() === null) return null;
+    if (tool === undefined || porta.adesso() === null || mutoPer(ctx, tool) !== null) return null;
     // Un clic mentre si scrive chiude il testo com'è, in un passo, prima del
     // gesto nuovo: il clic dopo è un testo nuovo, o un altro strumento.
     if (aperto !== null && scrive(aperto.ultimo)) chiudiAperto([]);
@@ -763,6 +764,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       return null;
     });
     inner.catena = request;
+    if (phase === "commit") porta?.inViaggio?.segue(request);
     return request;
   };
 
@@ -1220,6 +1222,10 @@ export function installGestiMotore(ctx: EditorContext): void {
     return true;
   };
 
+  // Il motore spento da un'altra parte, o fermo, ha già lasciato ciò che era
+  // aperto: si chiude qui, e lo si dice subito (`perso`).
+  if (porta !== undefined) ctx.life.add(porta.quandoCambia(() => { if (porta.assente() !== null) chiudiAperto([]); }));
+
   ctx.motoreFreccia = (tasto) => {
     const g = ctx.current;
     if (g?.kind !== "motore" || g.ended || typeof g.tool !== "object" || g.last === null || ctx.disposed) return false;
@@ -1292,6 +1298,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     if (read.ops.length > 0) ctx.announce(`${t("draw.engine.done")} ${ctx.objects()}`);
   };
   const gomma = new CodaGommaPunti({
+    inViaggio: porta?.inViaggio,
     sessione: async () => {
       if (porta === undefined || ctx.disposed) return null;
       // Come il gesto del motore: la famiglia dello strumento dev'essere pronta.
@@ -1312,6 +1319,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   ctx.gommaPuntiEnd = (punti) => gomma.lancia(punti);
   // Il Pennello tondo (K6 T12, giro 2): un colpo, un comando, col colore di adesso (`pennello-tondo.ts`).
   const pennello = new CodaPennello({
+    inViaggio: porta?.inViaggio,
     sessione: async () => {
       if (porta === undefined || ctx.disposed) return null;
       const pronta = await (preparazioni.get(STRUMENTO_PENNELLO) ?? Promise.resolve(true));

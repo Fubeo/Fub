@@ -51,6 +51,7 @@
 
 import { errorText } from "../../host/errors";
 import { api } from "../../host/ipc";
+import { beforeSwitchOff } from "../../state/before-switch-off";
 import { documentSessions } from "../../state/document-session";
 import { onLanguage, resolvedLanguage, t, type Key } from "../../i18n/strings";
 import { relativeRef, resolveAgainst } from "../../rules/mirrored";
@@ -113,6 +114,7 @@ import { imageDataUri, imageRefs, READ_IMAGE_BYTES, type ImageRef } from "./read
 import { fontSheets, picture, type FontSheets } from "./picture";
 import { noteSceneChange, offerStage } from "./live/registry";
 import { motoreDa, type MotoreAperto } from "./motore/gesti";
+import { InViaggio } from "./motore/in-viaggio";
 import { apriSessione } from "./motore/sessione";
 import { cellaLivelloDi } from "./livello-corrente";
 import { drawStanding, MOTORE_VETTORIALE } from "./motore/standing";
@@ -380,6 +382,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   const panelListeners = new Set<() => void>();
   const pendingListeners = new Set<(on: boolean) => void>();
   const pendingChanged = (on: boolean): void => {
+    if (on) inViaggio.scritto();
     for (const listener of [...pendingListeners]) listener(on);
   };
   const panelReveals = new Set<(id: string) => void>();
@@ -564,17 +567,20 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
   /// `DocumentSession` (il file cancellato, il vault chiuso o cambiato); con
   /// il file rinominato resta.
   let motore: MotoreAperto | null = null;
+  const inViaggio = new InViaggio();
   const openMotore = (): MotoreAperto | null => {
     if (motore !== null) return motore;
     const session = documentSessions.get(context.documentId);
     if (session === undefined) return null;
     const vault = documentSessions.vaultFor(context.documentId) ?? null;
-    const opened = motoreDa(() => apriSessione(api, session.id, session.text(), session, { vault }));
+    const opened = motoreDa(() => apriSessione(api, session.id, session.text(), session, { vault, inViaggio }), inViaggio);
     motore = opened;
     // Le parti che restano come sono si sanno col motore aperto: il chip lo
     // segue.
     life.add(opened.quandoCambia(() => standing.changed()));
     standing.changed();
+    // Spento, il motore ha già chiuso ciò che aveva aperto: si registra prima.
+    life.add(beforeSwitchOff(MOTORE_VETTORIALE, () => documentSessions.recordHeld(session.id)));
     life.add(onComponents((next) => {
       // La mappa di un altro vault non dice niente di questo disegno.
       if (vault !== null && next.root !== vault) return;
@@ -1273,6 +1279,7 @@ export function mountVectorSurface(context: SurfaceMountContext, options: Vector
       // Senza `pendingText`: il testo che si scrive è nel motore, e per la bozza
       // vale l'ultimo disegno accettato. Per questo una ricarica chiede sempre.
       commitPending: () => editor?.commitPending(),
+      inFlight: inViaggio,
       watchPending(listener) {
         pendingListeners.add(listener);
         return () => pendingListeners.delete(listener);

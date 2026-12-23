@@ -128,6 +128,11 @@ function disegna(
     if (vita.closed) return;
     void esegui(id, valori).then(() => contesto.aggiorna());
   };
+  // Un campo ha già il suo valore: «Opzioni tavola…» non si apre a richiederlo.
+  const mandaCampo = (valori: Readonly<Record<string, unknown>>): void => {
+    if (vita.closed) return;
+    void esegui(COMANDI_TAVOLE.opzioni, valori, { senzaFinestra: true }).then(() => contesto.aggiorna());
+  };
 
   // L'elenco: una lista di pulsanti, uno per tavola.
   const lista = document.createElement("ul");
@@ -200,7 +205,7 @@ function disegna(
         nome.value = tavola.nome;
         return;
       }
-      manda(COMANDI_TAVOLE.opzioni, { index: indice, name: testo });
+      mandaCampo({ index: indice, name: testo });
     };
     vita.listen(nome, "change", confermaNome);
     vita.listen(nome, "keydown", (event) => {
@@ -232,7 +237,7 @@ function disegna(
     };
     const misura = (chiave: "width" | "height", prima: number) => (v: number): string | void => {
       if (!(v > 0)) return parola("tavole.misura");
-      if (v !== prima) manda(COMANDI_TAVOLE.opzioni, { index: indice, [chiave]: v });
+      if (v !== prima) mandaCampo({ index: indice, [chiave]: v });
     };
     campo("tavole.x", x, (v) => sposta(v - x, 0));
     campo("tavole.y", y, (v) => sposta(0, v - y));

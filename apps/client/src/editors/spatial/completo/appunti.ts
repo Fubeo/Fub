@@ -33,6 +33,7 @@ import { MAX_EDIT_BYTES } from "../scene/read";
 import { utf8Length } from "../scene/text";
 import { plural, t, type DrawKey } from "../strings";
 import type { MotoreDelDisegno } from "../motore/gesti";
+import { motivoDellaRisposta } from "../motore/in-viaggio";
 import type { ArgomentiRifiutati } from "../motore/sessione";
 import {
   cronologiaDi,
@@ -139,11 +140,15 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
 
   /// Il comando al motore, come `esegui.ts`: gli argomenti rifiutati con la
   /// frase del motore; `null` se il motore non risponde.
-  async function risposta(id: string, valore: unknown, selezione: readonly string[]): Promise<DrawingOutcome | ArgomentiRifiutati | null> {
+  async function risposta(id: string, valore: unknown, selezione: readonly string[], soloLettura = false): Promise<DrawingOutcome | ArgomentiRifiutati | null> {
     try {
-      const sessione: Sessione | null = await motore.pronta(ATTESA_MOTORE_MS);
+      const pronta: Promise<Sessione | null> = motore.pronta(ATTESA_MOTORE_MS);
+      // Un motore che non si apre non ha fatto la modifica: chi chiude lo sa.
+      if (!soloLettura) void motore.inViaggio?.segue(pronta, (sessione) => (sessione === null ? motivoDellaRisposta(null) : null));
+      const sessione = await pronta;
       if (sessione === null) return null;
-      const esito = await sessione.comando({ id, selection: [...selezione], value: valore, preview: false });
+      const richiesta = { id, selection: [...selezione], value: valore, preview: false };
+      const esito = await (soloLettura ? sessione.comando(richiesta, { nonScrive: true }) : sessione.comando(richiesta));
       if (esito === null || ("kind" in esito && esito.kind === "assente")) return null;
       return esito;
     } catch {
@@ -155,7 +160,7 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
 
   /// Una lettura del motore: `null` se non risponde o non ne prende gli argomenti.
   async function chiama(id: string, valore: unknown, selezione: readonly string[] = []): Promise<DrawingOutcome | null> {
-    const esito = await risposta(id, valore, selezione);
+    const esito = await risposta(id, valore, selezione, true);
     return esito === null || "kind" in esito ? null : esito;
   }
 
@@ -166,6 +171,21 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     if (esito !== null && !("kind" in esito)) return esito;
     if (!vita.closed) annuncia(esito === null ? t("draw.completo.key.failed") : esito.message);
     return null;
+  }
+
+  /// Un incolla in viaggio per chi chiude Fub: si lascia mentre una finestra
+  /// aspetta la persona, e si riprende dopo la sua risposta.
+  function tieni(): { lascia(): void; riprendi(): void } {
+    let fine = motore.inViaggio?.parte();
+    return {
+      lascia: () => {
+        fine?.();
+        fine = undefined;
+      },
+      riprendi: () => {
+        fine ??= motore.inViaggio?.parte();
+      },
+    };
   }
 
   // --- Copia e taglia ---------------------------------------------------------
@@ -220,12 +240,14 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   /// Fa il comando d'incolla `comando` con quello che il motore ha negli appunti,
   /// dopo aver chiesto i conflitti di nomi: tutte le varianti vogliono la stessa
   /// scelta. `false` se il motore non ha niente da incollare.
-  async function incollaDalMotore(comando: ComandoIncolla, etichetta: string): Promise<boolean> {
+  async function incollaDalMotore(comando: ComandoIncolla, etichetta: string, viaggio: ReturnType<typeof tieni>): Promise<boolean> {
     const nomi = nomiDeiCampioni(letturaDi(await chiama("disegno.clipboard.conflicts", {})));
     let scelta: "merge" | "add" = "merge";
     if (nomi.length > 0) {
+      viaggio.lascia();
       const risposta = await chiediConflitti(nomi);
       if (risposta === null || vita.closed) return true;
+      viaggio.riprendi();
       scelta = risposta;
     }
     const esito = await fai(`disegno.${comando}`, { swatchConflict: scelta });
@@ -311,15 +333,24 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
   /// la lettura, i conflitti e i limiti sono gli stessi per tutte le varianti.
   async function incolla(lettura: LetturaAppunti, opzioni: OpzioniIncolla = {}): Promise<void> {
     if (vita.closed) return;
+    const viaggio = tieni();
+    try {
+      await incollaIn(lettura, opzioni, viaggio);
+    } finally {
+      viaggio.lascia();
+    }
+  }
+
+  async function incollaIn(lettura: LetturaAppunti, opzioni: OpzioniIncolla, viaggio: ReturnType<typeof tieni>): Promise<void> {
     const comando = opzioni.comando ?? "edit.paste";
     const etichetta = opzioni.etichetta ?? t("draw.paste");
     // Gli stessi appunti di una copia del Completo: il motore ha già gli oggetti.
     if (lettura.svg !== null && impronta !== null && stessoTesto(impronta, lettura.svg)) {
-      if (await incollaDalMotore(comando, etichetta)) return;
+      if (await incollaDalMotore(comando, etichetta, viaggio)) return;
     }
     impronta = null;
     if (!(await porta(lettura)) || vita.closed) return;
-    await incollaDalMotore(comando, etichetta);
+    await incollaDalMotore(comando, etichetta, viaggio);
   }
 
   async function incollaDaMenu(opzioni: OpzioniIncolla = {}): Promise<void> {
@@ -351,12 +382,15 @@ export function creaAppuntiCompleto(dipendenze: DipendenzeAppunti): AppuntiCompl
     }).result;
     if (!confermato || vita.closed) return;
     cronologiaDi(motore)?.();
-    await chiama("disegno.edit.clearHistory", {});
+    await risposta("disegno.edit.clearHistory", {}, []);
     if (!vita.closed) annuncia(t("draw.clear_history.done"));
   }
 
   return {
-    copia: (tipo) => copia(tipo),
+    copia: (tipo) => {
+      const lavoro = copia(tipo);
+      return motore.inViaggio?.segue(lavoro) ?? lavoro;
+    },
     incolla: (lettura, opzioni) => incolla(lettura, opzioni),
     incollaDaMenu,
     cancellaCronologia,
