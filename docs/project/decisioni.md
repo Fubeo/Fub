@@ -24,6 +24,13 @@ piano nel suo `DECISIONS.md`.
   perché il manutentore li trova brutti. Ovunque un pozzo che apre il
   selettore del kit; gli otto colori restano come «Consigliati», tondi, col
   nome.
+- **Editor delle note, segni Markdown come in Obsidian:** in Scrittura i segni
+  non spariscono più del tutto; tornano a vista quando il cursore di testo è
+  sul loro elemento, e si nascondono quando ne esce. Prima di serie non si
+  vedevano mai. Dal 2026-12-22.
+- **Dove si scrive, la forma non cambia (in tutto Fub):** un elemento aperto
+  per scriverci tiene l'aspetto e la posizione che ha quando si guarda; il
+  cursore va sul carattere cliccato e il testo compare lì. Dal 2026-12-22.
 - **Telefono:** il layout del telefono di Scrittoio 2 è approvato solo in modo
   provvisorio e va rifatto in un piano a sé.
 - **Funzioni avanzate in una versione ridotta:** spente e invisibili di serie,

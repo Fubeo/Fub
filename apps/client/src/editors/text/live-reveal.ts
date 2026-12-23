@@ -1,21 +1,29 @@
-import { Facet } from "@codemirror/state";
+import { type EditorState, Facet } from "@codemirror/state";
 
 /// Quanto della sintassi Markdown si vede in Live (impostazione
-/// `editor.live-reveal`). `mai` scrive come in Word: i segni non si vedono,
-/// nemmeno col cursore dentro, e lo stato si legge nella barra. `elemento`
-/// mostra i segni degli elementi che contengono il cursore e il prefisso di un
-/// blocco col cursore nel prefisso. `riga` mostra ogni segno della riga del
-/// cursore. Una faccetta, come `propertiesDisplay`: il motore la cambia in un
-/// compartimento, così selezione e undo restano. Vince il valore di
-/// precedenza più alta. In Scrittura, coi Blocchi dentro, vale la preferenza.
+/// `editor.live-reveal`). `elemento`, di serie: la nota è resa, e dove sta il
+/// cursore di testo tornano a vista i segni degli elementi che tocca, e
+/// soltanto quelli; si modificano come testo qualsiasi. `mai` scrive come in
+/// Word: i segni non si vedono, nemmeno col cursore dentro, e lo stato si legge
+/// nella barra. `riga` mostra ogni segno della riga del cursore. Una faccetta,
+/// come `propertiesDisplay`: il motore la cambia in un compartimento, così
+/// selezione e undo restano. Vince il valore di precedenza più alta. In
+/// Scrittura, coi Blocchi dentro, vale la preferenza.
 export type RevealPolicy = "mai" | "elemento" | "riga";
 
 export const liveReveal = Facet.define<RevealPolicy, RevealPolicy>({
-  combine: (values) => values[0] ?? "mai",
+  combine: (values) => values[0] ?? "elemento",
 });
 
 export function revealPolicyOf(value: unknown): RevealPolicy {
-  return value === "elemento" || value === "riga" ? value : "mai";
+  return value === "mai" || value === "riga" ? value : "elemento";
+}
+
+/// I segni non si vedono nemmeno col cursore accanto: soltanto allora gli aiuti
+/// che li rimettono, li spostano o li tolgono da sé hanno ragione di esistere.
+/// Coi segni a vista chi scrive li vede e li cambia lui.
+export function signsHidden(state: EditorState): boolean {
+  return state.facet(liveReveal) === "mai";
 }
 
 /// La guida della Live (impostazione `editor.live-guide`, accesa): lo stile in

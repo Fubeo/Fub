@@ -30,6 +30,7 @@ import { commentCutsOf, nativeCuts, nativeInlines } from "./render-inline";
 import { threadsIn } from "./comments/threads";
 import { mayHaveComments } from "./comments/syntax";
 import { textSpans } from "../../../../rules/syntax";
+import { signsHidden } from "../../live-reveal";
 import { type CursorElement, elementMarksAt, HTML_TWIN, type ElementMarks } from "./cursor-elements";
 import { emptyPairsOf, heldPairAt, openedPair, type EmptyPair } from "./empty-pair";
 
@@ -551,7 +552,13 @@ const unmark = (marks: ElementMarks): Edit[] => [
 
 /// Apre una coppia vuota di `element` in `at`, col cursore dentro.
 function openPair(state: EditorState, at: number, element: FormatElement, extra: readonly Edit[] = []): Outcome {
-  const { edits, form } = wrapping(state, element, [{ from: at, to: at }], extra);
+  // Su una riga vuota `****` è una linea finché non c'è una lettera, e i segni
+  // che non si vedono passerebbero ai tag. Coi segni a vista si vede che cosa
+  // si sta scrivendo: i segni restano segni.
+  const bare = !signsHidden(state) && (element === "strong" || element === "em") && !extra.length && !/\S/.test(state.doc.lineAt(at).text);
+  const { edits, form } = bare
+    ? { edits: [{ from: at, insert: SIGNS[element].open + SIGNS[element].close }], form: SIGNS[element] }
+    : wrapping(state, element, [{ from: at, to: at }], extra);
   const changes = state.changes(specs(edits));
   const start = changes.mapPos(at, -1);
   const cursor = start + form.open.length;
@@ -825,6 +832,13 @@ function atCursor(state: EditorState, pos: number, element: FormatElement): Outc
     if (pos === own.closeFrom) return { changes: [], range: EditorSelection.cursor(own.to) };
     if (pos === own.openTo) return { changes: [], range: EditorSelection.cursor(own.from) };
     return stillHeld(state, pos, reform(state, own, own.openTo, own.closeFrom, element, null, (changes) => stay(changes)));
+  }
+  if (!signsHidden(state)) {
+    // Coi segni a vista fuori dal bordo è un posto suo (`**ciao**|`): il gesto
+    // vi rientra, come quello di prima ne era uscito.
+    const beside = elementsTouching(state, Math.max(0, pos - 1), Math.min(state.doc.length, pos + 1), element)
+      .find((marks) => marks.to === pos || marks.from === pos);
+    if (beside) return { changes: [], range: EditorSelection.cursor(beside.to === pos ? beside.closeFrom : beside.openTo) };
   }
   const otherLeaf = other ? elementMarksAt(state, here, other) : null;
   if (otherLeaf && other) {

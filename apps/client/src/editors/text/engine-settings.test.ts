@@ -302,7 +302,7 @@ describe("text input settings", () => {
     host.remove();
   });
 
-  it("editor.live-reveal cambia la Live aperta senza perdere selezione e undo, e un valore ignoto è «mai»", async () => {
+  it("editor.live-reveal cambia la Live aperta senza perdere selezione e undo, e un valore ignoto è «elemento»", async () => {
     const read = vi.mocked(settings);
     read.mockReset();
     read.mockResolvedValue([]);
@@ -311,7 +311,7 @@ describe("text input settings", () => {
     const engine = createTextEngine(host, { onChange: () => {}, onSelectionChange: () => {} });
     const view = EditorView.findFromDOM(host)!;
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-    expect(view.state.facet(liveReveal)).toBe("mai");
+    expect(view.state.facet(liveReveal)).toBe("elemento");
     view.dispatch({ changes: { from: 0, insert: "a **b** c" }, userEvent: "input" });
     view.dispatch({ selection: { anchor: 4 } });
     const change = (value: string) => {
@@ -321,12 +321,12 @@ describe("text input settings", () => {
         origin: { actor: { kind: "user" }, batch: null },
       });
     };
-    change("elemento");
-    await vi.waitFor(() => expect(view.state.facet(liveReveal)).toBe("elemento"));
+    change("mai");
+    await vi.waitFor(() => expect(view.state.facet(liveReveal)).toBe("mai"));
     expect(view.state.selection.main.head).toBe(4);
     expect(engine.historyDepth().undo).toBe(1);
     change("ovunque");
-    await vi.waitFor(() => expect(view.state.facet(liveReveal)).toBe("mai"));
+    await vi.waitFor(() => expect(view.state.facet(liveReveal)).toBe("elemento"));
     engine.destroy();
     host.remove();
   });

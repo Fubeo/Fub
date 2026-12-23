@@ -33,8 +33,11 @@ function mount(doc: string, policy: RevealPolicy = "mai"): EditorView {
 }
 const image = () => document.querySelector<HTMLElement>(".cm-fub-image");
 const press = (view: EditorView, key: string) => runScopeHandlers(view, new KeyboardEvent("keydown", { key }), "editor");
-const click = (target: Element, detail = 1) =>
+const click = (target: Element, detail = 1) => {
   target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, detail }));
+  // Il rilascio: finché il tasto è premuto i segni restano com'erano.
+  (target.isConnected ? target : document.body).dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 0, detail }));
+};
 
 describe("le regole", () => {
   it("legge le due scritture, con dimensione, titolo e destinazione fra parentesi angolari", () => {
@@ -87,6 +90,20 @@ describe("con `mai`", () => {
     click(image()!);
     expect(view.state.selection.main).toMatchObject({ from, to });
     expect(image()?.classList.contains("cm-fub-image-selected")).toBe(true);
+  });
+
+  it("il clic semplice non arriva alla resa, che aprirebbe l'immagine a tutta finestra; Ctrl+clic sì", () => {
+    mount("![a](b.png)\n\nFine");
+    const inner = image()!.querySelector("figure, img, span")!;
+    const arrives = (init: MouseEventInit) => !(() => {
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init });
+      let stopped = false;
+      inner.addEventListener("click", () => { stopped = event.defaultPrevented; }, { once: true });
+      inner.dispatchEvent(event);
+      return stopped;
+    })();
+    expect(arrives({})).toBe(false);
+    expect(arrives({ ctrlKey: true })).toBe(true);
   });
 
   it("Invio apre «Immagine»; il testo alternativo nuovo riscrive soltanto l'immagine", () => {
@@ -142,7 +159,19 @@ describe("con `elemento`", () => {
     expect(image()?.classList.contains("cm-fub-image-selected")).toBe(true);
     expect(press(view, "Enter")).toBe(true);
     expect(view.state.selection.main.head).toBe(doc.indexOf("!") + 2);
-    expect(image()).toBeNull();
+    // La sorgente torna, e l'immagine le resta accanto senza maniglia.
+    expect(view.contentDOM.textContent).toContain("![Il logo](logo.png)");
+    expect(image()?.dataset.fubImage).toBe("0");
+    expect(image()?.classList.contains("cm-fub-image-selected")).toBe(false);
+  });
+
+  it("sola nel paragrafo, l'immagine sta sotto la sorgente", () => {
+    const view = mount("![Il logo](logo.png)\n\nFine", "elemento");
+    view.dispatch({ selection: { anchor: 4 } });
+    expect(image()?.classList.contains("cm-fub-image-below")).toBe(true);
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    expect(image()?.classList.contains("cm-fub-image-below")).toBe(false);
+    expect(view.contentDOM.textContent).not.toContain("](");
   });
 });
 

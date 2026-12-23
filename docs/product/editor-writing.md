@@ -12,8 +12,10 @@
 
 Una nota Markdown ha tre modalità:
 
-- **Scrittura**, dove si scrive sulla pagina resa: i segni Markdown si
-  attenuano o spariscono, e coi blocchi accesi ogni blocco ha la sua maniglia.
+- **Scrittura**, dove si scrive sulla pagina resa: i segni Markdown tornano a
+  vista dove sta il cursore di testo, attenuati
+  ([I segni al cursore](#i-segni-al-cursore)), e coi blocchi accesi ogni blocco
+  ha la sua maniglia.
   Le entità HTML (`&amp;`, `&lt;`, `&#39;`) fuori dal codice, dall'HTML
   grezzo e dai wikilink si leggono risolte, come in Lettura; il file le tiene
   scritte com'erano, e la sorgente torna dove tornano i segni (la riga del
@@ -55,12 +57,79 @@ Chi aveva scelto Live o Blocchi non deve accorgersi di niente:
   in `fub_commands`, e `fub_invoke` li rifiuta allo stesso modo con l'id vecchio
   e con quello nuovo.
 
-Quanto si vede dei segni lo dice `editor.live-reveal` (`mai` di serie), anche
-coi blocchi: col cursore dentro un `**grassetto**` i segni compaiono solo se
-la preferenza lo chiede. In sola lettura maniglie, testata e strumenti della
+Quanto si vede dei segni lo dice `editor.live-reveal` (`elemento` di serie),
+anche coi blocchi. In sola lettura maniglie, testata e strumenti della
 pagina sono spenti, e Lettura resta possibile. Una nota aperta in due riquadri
 può stare in Scrittura in uno e in Sorgente nell'altro: il testo è uno, ogni
 riquadro ha la sua modalità.
+
+## I segni al cursore
+
+A riposo una nota in Scrittura è resa. Quando il cursore di testo (non il
+puntatore) entra in un elemento, o ne tocca il bordo, tornano a vista i segni di
+quell'elemento; quando ne esce spariscono. I segni a vista sono testo come il
+resto, nell'inchiostro attenuato della sintassi: si correggono e si cancellano
+uno per uno, e niente li rimette o li toglie al posto di chi scrive.
+
+| Elemento | I segni si vedono |
+|---|---|
+| grassetto, corsivo, barrato, evidenziato, apice, pedice, codice, link, wikilink, formula in riga, tag HTML, rimando a una nota | col cursore dentro l'elemento o al suo bordo; di quelli annidati, solo quelli toccati |
+| titolo (`#`, e la riga sotto di `===`), citazione e riquadro (`>`) | col cursore sulla riga |
+| voce d'elenco (`-`, `1.`) e casella (`[ ]`) | col cursore sul segno: sul testo della voce resta il pallino |
+| codice recintato | col cursore nel blocco; i comandi A capo e Copia restano nella riga d'apertura |
+| formula `$$`, diagramma | col cursore nel blocco, con la resa sotto |
+| immagine | col cursore sul testo del collegamento, con l'immagine accanto (sotto, se è sola nel paragrafo) |
+| riquadro (`[!tipo]`) | col cursore sulla sua prima riga; sulle altre il riquadro resta com'era, con l'icona del tipo |
+| incorporato, scheda di un link | col cursore nel blocco, con la resa sotto; mentre si scrive la resa aspetta che ci si fermi |
+| tabella, proprietà | mai: si scrive nelle celle e nei campi |
+
+- Una selezione, e ognuno dei cursori quando sono più d'uno, rivelano ciò che
+  toccano.
+- Finché il tasto del mouse è premuto i segni restano com'erano alla pressione:
+  un segno che compare sposterebbe il testo sotto il puntatore. Si rivelano al
+  rilascio. Un doppio clic prende la parola su cui si è premuto la prima volta.
+- **Fine** va in fondo alla riga, dopo i segni e l'indirizzo dell'ultimo link;
+  **Inizio** in testa, prima dei segni della prima parola (su un titolo, una voce
+  o una citazione prima all'inizio del testo, poi in testa alla riga).
+- **↑ e ↓** entrano nella sorgente di un blocco reso (formula, diagramma,
+  riquadro, incorporato) come in ogni altra riga: ↓ nella prima, ↑ nell'ultima.
+  In una tabella entrano nella griglia.
+- Ctrl+B e gli altri formati, senza testo scelto, aprono una coppia di segni a
+  vista col cursore in mezzo; lasciata vuota, sparisce quando il cursore ne esce,
+  con Esc, o con Backspace. Al bordo di un elemento ne escono, e subito fuori vi
+  rientrano, senza cambiare la nota.
+- **Backspace** all'inizio del testo toglie il pallino o la casella di una voce;
+  su un titolo e su una citazione, coi `#` e il `>` a vista, cancella un
+  carattere.
+- **Una cancellazione toglie soltanto ciò che si vede** nel momento del tasto. A
+  parola o a riga può arrivare a un elemento che il cursore non tocca, coi segni
+  nascosti: dopo `[il sito](http://…) ` **Ctrl+Backspace** toglie lo spazio e si
+  ferma, e il segno torna a vista. Un indirizzo, un commento `%%…%%` o l'`^id` di
+  un blocco nascosto resta nel file; un elemento di cui se ne va tutto il testo
+  se ne va coi suoi segni. Vale con ogni valore della preferenza.
+- Il clic su una casella la spunta e lascia il cursore dov'era.
+- **Un elemento aperto resta lo stesso elemento.** Entrando cambiano solo i segni:
+  cornice, sfondo, icona, carattere e interlinea restano quelli della resa, il
+  cursore sta sulla lettera cliccata e ciò che si batte compare lì. Un segno a
+  vista occupa quanto ciò che sostituisce dove si può: il `-` quanto il pallino,
+  `[ ]` quanto la casella, il `>` sta nel rientro della citazione, i recinti
+  quanto la testata del codice. Dove il segno chiede un posto suo (`**`, `##`,
+  l'indirizzo di un link) il testo dopo scorre di quel tanto, e il cursore con
+  lui. Lo misura `npm run bench:cursore`
+  ([i banchi](../development/testing-and-quality.md)). Il
+  filo del barrato e del collegamento resta sotto il testo, e una parentesi che è
+  un segno non si illumina con la sua compagna.
+
+Con `riga` si vedono i segni di tutta la riga del cursore. Con `mai` non si
+vedono: si scrive come in Word, e valgono gli aiuti che servono dove i segni sono
+nascosti ([Editor e anteprima](editor-and-preview.md#sintassi-estesa-e-viste-strutturali)). Chi aveva
+già scelto un valore lo tiene.
+
+Il codice: `apps/client/src/editors/text/live-reveal.ts` (la preferenza, e
+`signsHidden` per gli aiuti che valgono solo con `mai`), `livepreview-model.ts`
+(che cosa tocca un cursore), `reveal-hold.ts` (il puntatore), `line-end.ts`
+(Inizio e Fine), `block-arrows.ts` (le frecce) e `sign-brackets.ts` (le
+parentesi) nel profilo Markdown.
 
 ## Blocchi accesi o spenti
 

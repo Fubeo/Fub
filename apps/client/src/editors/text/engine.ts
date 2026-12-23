@@ -229,7 +229,7 @@ const DEFAULT_LAYOUT: LayoutPreferences = {
   typewriter: false,
   rtl: false,
   properties: "visible",
-  reveal: "mai",
+  reveal: "elemento",
   guide: true,
   mathSource: false,
   mathHelp: "piene",

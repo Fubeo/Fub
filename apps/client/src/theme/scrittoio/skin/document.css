@@ -323,6 +323,18 @@
 .cm-editor .cm-content .cm-markdown-block > :last-child {
   margin-bottom: 0;
 }
+/* La resa sotto la sua sorgente aperta (la formula, il disegno, la nota
+   incorporata, la scheda di un link): lo stacco lo fa la riga vuota che
+   segue, che a sorgente aperta si vede; un margine in più sarebbe un vuoto
+   doppio, e il testo sotto salterebbe di più. */
+.cm-editor .cm-content .cm-fub-below > .cm-markdown-block {
+  padding-bottom: 0;
+}
+.cm-editor .cm-content .cm-fub-below > :last-child,
+.cm-editor .cm-content .cm-fub-math-live > :last-child,
+.cm-editor .cm-content .cm-fub-math-preview > :last-child {
+  margin-bottom: 0;
+}
 /* Col cursore su una riga vuota dopo il widget la riga si vede, alta quanto
    lo stacco: lo stacco le cede il posto e il testo sotto resta dov'era. */
 .cm-editor .cm-content .cm-markdown-block:has(+ .cm-markdown-gap-lead) {
@@ -693,10 +705,12 @@
   outline-offset: 2px;
 }
 /* Un segno che si vede ancora in Live, con «elemento» o «riga»: un passo sotto
-   la sintassi della Sorgente, dentro o fuori dallo span che la colora. */
+   la sintassi della Sorgente, dentro o fuori dallo span che la colora. Il
+   filo del barrato e del collegamento è del testo, non dei segni. */
 .cm-editor .cm-content .cm-fub-near,
 .cm-editor .cm-content .cm-fub-near * {
   color: var(--doc-syntax-near, var(--syn-comment));
+  text-decoration: none;
 }
 /* La guida (07): il segno scritto a mano e non ancora chiuso è attenuato, la
    chiusura che manca è in grigio, e un segno rimasto aperto ha l'ondulato. */
