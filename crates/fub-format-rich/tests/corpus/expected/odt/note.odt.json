@@ -1,0 +1,81 @@
+{
+  "file": "odt/note.odt",
+  "sha256": "8eed168f38bb1141134d51d2656af79ddf25ff4a03f5af096487ff3665cae994",
+  "open": {
+    "readonly": null,
+    "projection": "e8c46b171d25799caf0c040c54fc1e8d775d833846f917a82e427969027c5dd2",
+    "blocks": 4,
+    "comments": 0
+  },
+  "corrispondenza": {
+    "completa": {
+      "blocchi": 4,
+      "oggetti": 7
+    }
+  },
+  "model": {
+    "outline": [],
+    "links": [],
+    "text": "b6fe4fc34fb4b9b4bf62f38fe14e215e1ef84fb4a0adb59ecf3bf0b635c907bb",
+    "words": 24
+  },
+  "export": {
+    "html": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia HTML non porta: 2 note a piè di pagina, 1 nota di chiusura, 2 commenti"
+    ],
+    "txt": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia Testo semplice non porta: 2 note a piè di pagina, 1 nota di chiusura, 2 commenti"
+    ],
+    "latex": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia LaTeX non porta: 2 note a piè di pagina, 1 nota di chiusura, 2 commenti"
+    ],
+    "rtf": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+    ],
+    "odt": {
+      "error": "invalid arguments: nothing to export as OpenDocument: no selected document is a word-processing document in another format"
+    },
+    "wordxml": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+    ]
+  },
+  "edits": {
+    "E0": "unchanged",
+    "E1": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E2": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E3": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E4": {
+      "error": "codec",
+      "message": "rich codec: odt: comments are not written"
+    },
+    "E5": "n/a",
+    "E6": "n/a",
+    "E7": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E8": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E9": "n/a",
+    "E10": "n/a"
+  }
+}

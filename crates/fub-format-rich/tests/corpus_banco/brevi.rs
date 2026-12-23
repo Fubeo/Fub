@@ -85,7 +85,8 @@ fn verbale_parts() -> Parts {
 }
 
 /// Il verbale, in OpenDocument: lo scrive l'esportatore ODT di WordCraft
-/// (il codec ODT di Fub legge, non scrive).
+/// (il codec ODT di Fub modifica un file che c'è, non ne scrive uno da un
+/// modello).
 pub fn verbale() -> Vec<u8> {
     wordcraft_formats::odt::export(&model(&verbale_parts())).expect("l'odt del verbale")
 }

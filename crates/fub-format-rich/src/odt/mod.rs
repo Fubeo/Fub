@@ -19,14 +19,18 @@
 //! scrivere: testo, ruoli, stili, disposizione dei paragrafi, enfasi, link,
 //! oggetti e struttura delle tabelle.
 
+pub mod corrispondenza;
 mod keys;
+mod numeri;
 mod package;
 mod read;
+pub mod salvataggio;
+mod severo;
 mod styles;
 mod write;
 mod xml;
 
-use wordcraft_doc::Document;
+use wordcraft_doc::{Document, Paragraph};
 
 use self::package::Package;
 use self::read::Body;
@@ -123,6 +127,56 @@ fn opened(projection: Projection) -> Result<Opened, RichError> {
         readonly: projection.readonly,
         projection: projection.to_json()?,
     })
+}
+
+/// I numeri degli elenchi del documento importato, dove l'importatore ne
+/// mostra altri da quelli del file (vedi [`numeri`]). Un file che il codec non
+/// legge resta com'è uscito.
+pub(crate) fn numera(bytes: &[u8], document: &mut Document) {
+    let Ok(package) = Package::read(bytes) else {
+        return;
+    };
+    if !numeri::da_correggere(&package.content) {
+        return;
+    }
+    let styles = package.styles.map(Tree::parse).transpose();
+    if let (Ok(content), Ok(styles)) = (Tree::parse(package.content), styles) {
+        numeri::correggi(&content, styles.as_ref(), document);
+    }
+}
+
+/// Toglie il capolettera ai paragrafi così corti che, scritti in un pacchetto
+/// Word, chi rilegge li unirebbe al paragrafo dopo: fino a sedici byte li
+/// prende per la sola lettera grande. Nell'`.odt` il capolettera resta.
+pub(crate) fn capolettera_corti(document: &mut Document) {
+    const SOLA_LETTERA: usize = 16;
+    let corto = |para: &Paragraph| para.props.drop_cap.is_some() && para.text.len() <= SOLA_LETTERA;
+    for blocco in &mut document.body {
+        let mut ne_ha = false;
+        crate::fidelity::each_paragraph(blocco, &mut |para| ne_ha |= corto(para));
+        if ne_ha {
+            let blocco = std::sync::Arc::make_mut(blocco);
+            crate::stories::each_paragraph_mut(blocco, &mut |para| {
+                if corto(para) {
+                    para.props.drop_cap = None;
+                }
+            });
+        }
+    }
+}
+
+/// Lo stesso file, senza `text:continue-numbering` dove non vale: un elenco
+/// continua quello che lo precede soltanto con lo stesso stile, e
+/// l'importatore darebbe i segni dell'altro alle sue voci. `None` se non c'è
+/// niente da togliere.
+pub(crate) fn elenchi_distinti(bytes: &[u8]) -> Option<Vec<u8>> {
+    let package = Package::read(bytes).ok()?;
+    if !numeri::da_correggere(&package.content) {
+        return None;
+    }
+    let content = Tree::parse(package.content).ok()?;
+    let nuovo = numeri::distinti(&content)?;
+    package::replace(bytes, &[(package::CONTENT, &nuovo)], &[]).ok()
 }
 
 /// Il documento letto dall'importatore di WordCraft, in sola lettura.

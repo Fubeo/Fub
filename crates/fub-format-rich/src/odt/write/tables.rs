@@ -419,7 +419,7 @@ impl<'a> Writer<'a> {
                      <text:note-body><text:p{style}>"
                 );
                 let mut space_ok = false;
-                self::text(text, &mut space_ok, &mut xml)?;
+                self::text(text, None, &mut space_ok, &mut xml)?;
                 xml.push_str("</text:p></text:note-body></text:note>");
                 Ok((AtomKind::Note, xml))
             }

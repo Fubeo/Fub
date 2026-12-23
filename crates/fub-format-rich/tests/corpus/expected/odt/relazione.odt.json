@@ -1,0 +1,92 @@
+{
+  "file": "odt/relazione.odt",
+  "sha256": "0d26685760da3230b947207843af067e53cc0765c01c46943ffc111fee158461",
+  "open": {
+    "readonly": null,
+    "projection": "67e1e59f2262dcc5f65fb49b45133dbaac183c9343739f6a3d0a4b14e2a0422e",
+    "blocks": 18,
+    "comments": 0
+  },
+  "corrispondenza": {
+    "completa": {
+      "blocchi": 27,
+      "celle coperte": 1,
+      "oggetti": 6,
+      "voci d'indice": 4
+    }
+  },
+  "model": {
+    "outline": [
+      "1 Verbale dell’assemblea",
+      "2 Presenti",
+      "2 Decisioni"
+    ],
+    "links": [],
+    "text": "7873d17f54c8dc1c857e152f5e4cc553bf0ceac3ad354a39ffd5f19a556143e1",
+    "words": 46
+  },
+  "export": {
+    "html": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia HTML non porta: 1 nota a piè di pagina, 1 commento, 4 intestazioni e piè di pagina, 3 campi"
+    ],
+    "txt": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia Testo semplice non porta: 3 titoli, 3 voci d'elenco, 1 tabella, 42 caratteri in grassetto, 1 nota a piè di pagina, 1 commento, 4 intestazioni e piè di pagina, 1 immagine, 3 campi, 1 segnalibro"
+    ],
+    "latex": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia LaTeX non porta: 38 caratteri in grassetto su 42, 1 nota a piè di pagina, 1 commento, 4 intestazioni e piè di pagina, 1 immagine, 3 campi"
+    ],
+    "rtf": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia RTF non porta: 26 caratteri in grassetto su 42, 4 intestazioni e piè di pagina, 3 campi"
+    ],
+    "odt": {
+      "error": "invalid arguments: nothing to export as OpenDocument: no selected document is a word-processing document in another format"
+    },
+    "wordxml": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia XML non porta: 2 intestazioni e piè di pagina su 4"
+    ]
+  },
+  "edits": {
+    "E0": "unchanged",
+    "E1": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E2": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E3": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E4": {
+      "error": "codec",
+      "message": "rich codec: odt: comments are not written"
+    },
+    "E5": {
+      "error": "codec",
+      "message": "rich codec: odt: rows of a table with cells merged across rows cannot be added, moved or removed"
+    },
+    "E6": "n/a",
+    "E7": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E8": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E9": "n/a",
+    "E10": "n/a"
+  }
+}

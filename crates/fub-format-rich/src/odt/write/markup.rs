@@ -93,6 +93,12 @@ pub(super) fn splice(source: &[u8], mut splices: Vec<(Range<usize>, String)>) ->
     out
 }
 
+/// Toglie dagli involucri l'a capo che il lettore ci ha messo per tenerne gli
+/// attributi (vedi [`keys::RunKey`]).
+pub(super) fn acapo(wrap: &mut Vec<String>) -> Option<String> {
+    wrap.pop_if(|tag| name_of(tag) == "text:line-break")
+}
+
 /// Porta gli involucri aperti a quelli voluti.
 pub(super) fn sync(stack: &mut Vec<String>, want: &[String], out: &mut String) {
     let common = stack.iter().zip(want).take_while(|(a, b)| a == b).count();
@@ -108,7 +114,14 @@ pub(super) fn sync(stack: &mut Vec<String>, want: &[String], out: &mut String) {
 
 /// Il testo di un tratto con la regola degli spazi di ODF: uno spazio
 /// letterale soltanto dopo un carattere visibile, `text:s` per gli altri.
-pub(super) fn text(x: &str, space_ok: &mut bool, out: &mut String) -> Result<(), RichError> {
+///
+/// `acapo` è il tag di un a capo che dice altro, se il tratto ne ha uno suo.
+pub(super) fn text(
+    x: &str,
+    acapo: Option<&str>,
+    space_ok: &mut bool,
+    out: &mut String,
+) -> Result<(), RichError> {
     let mut chars = x.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
@@ -134,7 +147,7 @@ pub(super) fn text(x: &str, space_ok: &mut bool, out: &mut String) -> Result<(),
                 *space_ok = false;
             }
             '\n' => {
-                out.push_str("<text:line-break/>");
+                out.push_str(acapo.unwrap_or("<text:line-break/>"));
                 *space_ok = false;
             }
             '\u{c}' | '\u{e}' => {

@@ -213,14 +213,15 @@ fn un_importato_si_converte_e_resta_in_sola_lettura() {
             file.plain_text(StoryRef::Body),
             "{name}"
         );
-        // Il file non si scrive dal pacchetto.
-        assert!(
-            matches!(
-                save_package(codec, &bytes, &converted),
-                Err(RichError::ReadOnly(ReadOnly::Import) | RichError::NoWriter(_))
-            ),
-            "{name}"
-        );
+        let saved = save_package(codec, &bytes, &converted);
+        if codec == Codec::Odt {
+            // Il suo codec riporta le modifiche (`salvataggio_odt.rs`), anche
+            // se l'apertura non lo offre ancora: senza modifiche, niente.
+            assert_eq!(saved, Ok(Saved::Unchanged), "{name}");
+        } else {
+            // Il file non si scrive dal pacchetto.
+            assert_eq!(saved, Err(RichError::ReadOnly(ReadOnly::Import)), "{name}");
+        }
     }
 }
 

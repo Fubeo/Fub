@@ -24,6 +24,9 @@ use crate::RichError;
 /// decina di livelli; 256 lascia margine e sta in una pila di 2 MiB.
 pub(crate) const MAX_XML_DEPTH: usize = 256;
 
+/// La sola codifica che si legge.
+const ENCODING: &str = "UTF-8";
+
 /// L'indice di un nodo in [`Tree::nodes`].
 pub(crate) type NodeId = usize;
 
@@ -115,7 +118,6 @@ impl Tree {
     }
 
     /// I byte del nodo nel sorgente.
-    #[cfg(test)]
     pub fn bytes(&self, id: NodeId) -> &[u8] {
         &self.source[self.nodes[id].span.clone()]
     }
@@ -213,7 +215,19 @@ fn build(source: &[u8]) -> Result<Vec<Node>, RichError> {
                 push_text(&mut nodes, &open, &text, start..end);
             }
             Event::Eof => break,
-            Event::Comment(_) | Event::Decl(_) | Event::PI(_) | Event::DocType(_) => {}
+            // I byte si leggono come UTF-8: un file che dice altro si
+            // leggerebbe, e si scriverebbe, con le lettere sbagliate.
+            Event::Decl(decl) => {
+                if let Some(encoding) = decl.encoding() {
+                    if !encoding
+                        .map_err(codec)?
+                        .eq_ignore_ascii_case(ENCODING.as_bytes())
+                    {
+                        return Err(RichError::Codec("xml: an encoding other than UTF-8".into()));
+                    }
+                }
+            }
+            Event::Comment(_) | Event::PI(_) | Event::DocType(_) => {}
         }
     }
     if !open.is_empty() {

@@ -27,15 +27,17 @@ use std::ops::Range;
 
 use super::keys::{self, name_of, opening, AtomKey, Level};
 use super::read::{inner, Body, Unit};
-use super::styles::Styles;
+use super::severo;
+use super::styles::{Opachi, ParaChange, Styles, TextProps};
 use super::xml::Tree;
 use crate::blob;
-use crate::projection::{Block, Cell, Inline, Role};
+use crate::projection::{Block, Cell, Inline, Para, Role};
 use crate::RichError;
 
 mod looks;
 mod markup;
 mod paragraphs;
+pub(crate) mod struttura;
 mod tables;
 
 use markup::{attr, ids_in, set_attr, splice};
@@ -82,6 +84,30 @@ pub(crate) fn write(base: &Base, blocks: &[Block], force: bool) -> Result<Output
     })
 }
 
+/// Lo spazio in fondo a un paragrafo come `text:s`: uno spazio letterale lì
+/// c'è per chi legge questo codec, ma altri lettori lo tolgono.
+fn keep_last_space(para: &Para, out: &mut String) {
+    let last = para.c.iter().rev().find_map(|inline| match inline {
+        Inline::Text { x, .. } if x.is_empty() => None,
+        Inline::Text { x, .. } => Some(x.ends_with(' ')),
+        Inline::Atom { .. } => Some(false),
+    });
+    if last != Some(true) {
+        return;
+    }
+    // Dopo il testo ci sono soltanto tag di chiusura.
+    let mut end = out.len();
+    while out[..end].ends_with('>') {
+        match out[..end].rfind("</") {
+            Some(at) if !out[at..end - 1].contains('>') => end = at,
+            _ => return,
+        }
+    }
+    if out[..end].ends_with(' ') {
+        out.replace_range(end - 1..end, "<text:s/>");
+    }
+}
+
 struct Writer<'a> {
     base: &'a Base<'a>,
     styles: Styles,
@@ -90,6 +116,15 @@ struct Writer<'a> {
     /// Stili comuni nuovi, per `styles.xml`.
     common_xml: String,
     clones: HashMap<(String, Option<String>), String>,
+    /// Gli stili di paragrafo scritti qui con un cambiamento: quello di
+    /// partenza, il genitore, il cambiamento e il nome.
+    changed: Vec<(Option<String>, Option<String>, ParaChange, String)>,
+    /// Una dimensione nuova vale per tutte le scritture
+    /// ([`looks::text_properties`]), e gli stili che ne hanno una scritti qui.
+    scripts: bool,
+    sized: Vec<(TextProps, looks::Scripts, String)>,
+    /// Gli stili di testo coi soli attributi che il codec non legge.
+    opachi: Vec<(Opachi, String)>,
     /// Gli `xml:id` già scritti: una copia non ne ripete uno.
     seen: HashSet<String>,
     atoms: HashMap<String, usize>,
@@ -220,6 +255,10 @@ impl<'a> Writer<'a> {
             named: 0,
             common_xml: String::new(),
             clones: HashMap::new(),
+            changed: Vec::new(),
+            scripts: false,
+            sized: Vec::new(),
+            opachi: Vec::new(),
             seen: HashSet::new(),
             atoms: HashMap::new(),
             used: HashMap::new(),
@@ -559,6 +598,13 @@ impl<'a> Writer<'a> {
     // ── Le parti ───────────────────────────────────────────────────────────
 
     fn content(&self, body: String) -> Result<Vec<u8>, RichError> {
+        let mut splices = self.auto_splice()?;
+        splices.push((self.base.body.inner.clone(), body));
+        innesta(self.base.content, splices)
+    }
+
+    /// Gli stili automatici nuovi, in fondo a quelli di `content.xml`.
+    fn auto_splice(&self) -> Result<Vec<(Range<usize>, String)>, RichError> {
         let tree = self.base.content;
         let mut splices: Vec<(Range<usize>, String)> = Vec::new();
         if !self.auto_xml.is_empty() {
@@ -596,8 +642,7 @@ impl<'a> Writer<'a> {
                 }
             }
         }
-        splices.push((self.base.body.inner.clone(), body));
-        Ok(splice(&tree.source, splices))
+        Ok(splices)
     }
 
     fn styles_part(&self) -> Result<Option<Vec<u8>>, RichError> {
@@ -637,6 +682,36 @@ impl<'a> Writer<'a> {
                 )]
             }
         };
-        Ok(Some(splice(&tree.source, splices)))
+        innesta(tree, splices).map(Some)
     }
+}
+
+/// Le sostituzioni nei byte di una parte, che dichiara i prefissi di ciò che
+/// si scrive.
+/// Il documento con le voci che ripartono da altri numeri, e senza i
+/// riferimenti degli elenchi `appesi`.
+pub(crate) fn ripartenze(
+    tree: &Tree,
+    cambi: &[super::numeri::Ripartenza],
+    appesi: &[super::xml::NodeId],
+) -> Result<Vec<u8>, RichError> {
+    let mut splices = Vec::new();
+    let voci = cambi
+        .iter()
+        .map(|(voce, da)| (*voce, "text:start-value", *da));
+    let liste = appesi.iter().map(|id| (*id, "text:continue-list", None));
+    for (nodo, attributo, valore) in voci.chain(liste) {
+        let open = tree.element(nodo).ok_or(RichError::Fidelity)?.open.clone();
+        let tag = String::from_utf8_lossy(&tree.source[open.clone()]).into_owned();
+        let (name, mut attrs) =
+            keys::tag(&tag).ok_or_else(|| RichError::Malformed("odt: list item".into()))?;
+        markup::set_attr(&mut attrs, attributo, valore.map(|n: u32| n.to_string()));
+        splices.push((open, keys::rebuild(&name, &attrs)));
+    }
+    innesta(tree, splices)
+}
+
+fn innesta(tree: &Tree, mut splices: Vec<(Range<usize>, String)>) -> Result<Vec<u8>, RichError> {
+    splices.extend(severo::dichiarazioni(tree, &splices)?);
+    Ok(splice(&tree.source, splices))
 }

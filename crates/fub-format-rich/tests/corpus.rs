@@ -21,11 +21,14 @@ use std::time::{Duration, Instant};
 
 use fub_abi::transfer::{ExportProvider, ExportRequest, ExportSelection, MemorySink, NoteLevel};
 use fub_abi::{DocId, DocumentFormat, DocumentSource, FormatProvider, ParseContext};
+use fub_format_rich::corrispondenza::{corrispondenza, Cella, Coppia, Esito, Origine};
 use fub_format_rich::export::{RichExport, Target};
 use fub_format_rich::projection::{
     Anchor, AtomKind, Block, CommentView, Inline, Layout, Line, Look, Para, Projection, Role,
 };
-use fub_format_rich::{open, save, Codec, RichError, RichProvider, Saved};
+use fub_format_rich::{
+    open, open_package, save, save_package, Codec, RichError, RichProvider, Saved,
+};
 use fub_sdk::testing::MemoryHost;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -586,6 +589,148 @@ fn run_edit(codec: Codec, bytes: &[u8], wanted: &Projection) -> Value {
     }
 }
 
+/// Se ogni blocco del pacchetto in cui si apre un `.odt` ha il suo posto nel
+/// file: quanti e di che specie, o il motivo per cui no.
+fn corrisponde(bytes: &[u8]) -> Value {
+    fn conta(coppie: &[Coppia], conti: &mut BTreeMap<String, usize>) {
+        for coppia in coppie {
+            let specie = match coppia.origine {
+                Origine::Blocco(_) => "blocchi",
+                Origine::Indice => "voci d'indice",
+                Origine::Aggiunto => "aggiunti da Word",
+            };
+            *conti.entry(specie.into()).or_default() += 1;
+            *conti.entry("oggetti".into()).or_default() += coppia.oggetti.len();
+            for (_, specie) in &coppia.nascosti {
+                let specie = json!(specie);
+                let nome = format!("solo nel file: {}", specie.as_str().unwrap());
+                *conti.entry(nome).or_default() += 1;
+            }
+            for cella in coppia.righe.iter().flatten() {
+                match cella {
+                    Cella::Vera(_, dentro) => conta(dentro, conti),
+                    Cella::Coperta => *conti.entry("celle coperte".into()).or_default() += 1,
+                }
+            }
+        }
+    }
+    match corrispondenza(bytes) {
+        Ok(Esito::Completa(coppie)) => {
+            let mut conti = BTreeMap::new();
+            conta(&coppie, &mut conti);
+            json!({ "completa": conti })
+        }
+        Ok(Esito::SolaLettura(motivo)) => json!(motivo),
+        Err(error) => error_of(&error),
+    }
+}
+
+/// Il testo dei paragrafi di `coppie`, letto dai due lati: quello del blocco
+/// del pacchetto e quello del blocco dell'`.odt` che la mappa gli dà.
+fn affianca(coppie: &[Coppia], docx: &[Block], odt: &[Block], out: &mut Vec<(String, String)>) {
+    assert_eq!(coppie.len(), docx.len());
+    let testo = |para: &Para| -> String {
+        para.c
+            .iter()
+            .filter_map(|c| match c {
+                Inline::Text { x, .. } => Some(x.as_str()),
+                Inline::Atom { .. } => None,
+            })
+            .collect()
+    };
+    for (coppia, blocco) in coppie.iter().zip(docx) {
+        match (coppia.origine, blocco) {
+            (Origine::Blocco(at), Block::Para(para)) => match &odt[at] {
+                Block::Para(origine) => out.push((testo(para), testo(origine))),
+                Block::Table(_) => panic!("un paragrafo su una tabella"),
+            },
+            (Origine::Blocco(at), Block::Table(tabella)) => {
+                let Block::Table(origine) = &odt[at] else {
+                    panic!("una tabella su un paragrafo");
+                };
+                for (r, celle) in coppia.righe.iter().enumerate() {
+                    for (c, cella) in celle.iter().enumerate() {
+                        if let Cella::Vera(k, dentro) = cella {
+                            let docx = &tabella.rows[r].cells[c].blocks;
+                            affianca(dentro, docx, &origine.rows[r].cells[*k].blocks, out);
+                        }
+                    }
+                }
+            }
+            (Origine::Aggiunto, Block::Para(para)) => out.push((testo(para), String::new())),
+            (Origine::Aggiunto, Block::Table(_)) => panic!("una tabella aggiunta"),
+            (Origine::Indice, _) => {}
+        }
+    }
+}
+
+/// La prova che la corrispondenza dice il vero, senza fidarsi del suo
+/// confronto. La mappa si calcola sul file com'è, dove i paragrafi uguali non
+/// si distinguono; poi ogni paragrafo dell'`.odt` riceve un numero suo in
+/// testa e il file si riapre dai due lati: il numero che il pacchetto mostra
+/// in un blocco dev'essere quello del blocco dell'`.odt` a cui la mappa lo dà.
+#[test]
+fn la_corrispondenza_porta_al_paragrafo_giusto() {
+    let mut provati = 0;
+    for entry in manifest() {
+        if codec_of(&entry.path) != Codec::Odt {
+            continue;
+        }
+        let bytes = std::fs::read(corpus().join(&entry.path)).unwrap();
+        let Esito::Completa(coppie) = corrispondenza(&bytes).unwrap() else {
+            continue;
+        };
+        let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let mut parts = Vec::new();
+        for i in 0..archive.len() {
+            let mut file = archive.by_index(i).unwrap();
+            let name = file.name().unwrap().to_string();
+            let mut data = Vec::new();
+            file.read_to_end(&mut data).unwrap();
+            if name == "content.xml" {
+                data = numerato(&String::from_utf8(data).unwrap()).into_bytes();
+            }
+            parts.push((name, data));
+        }
+        let marcato = rezip(&parts);
+        let blocchi = |codec, bytes: &[u8]| {
+            let opened = open(codec, bytes).unwrap();
+            Projection::from_json(&opened.projection).unwrap().blocks
+        };
+        let pacchetto = fub_format_rich::open_package(Codec::Odt, &marcato).unwrap();
+        let docx = blocchi(Codec::Docx, &pacchetto.converted.unwrap());
+        let mut testi = Vec::new();
+        affianca(&coppie, &docx, &blocchi(Codec::Odt, &marcato), &mut testi);
+        for (dal_pacchetto, dall_odt) in &testi {
+            assert_eq!(dal_pacchetto, dall_odt, "{}", entry.path);
+        }
+        assert!(testi.iter().any(|(testo, _)| testo.starts_with('⟦')));
+        provati += 1;
+    }
+    assert!(provati >= 12, "soltanto {provati} file corrispondono");
+}
+
+/// `content.xml` con un numero diverso in testa a ogni paragrafo.
+fn numerato(xml: &str) -> String {
+    let mut out = String::new();
+    let mut at = 0;
+    for (n, tag) in tags_of(xml).into_iter().enumerate() {
+        let testo = &xml[tag.clone()];
+        let nome = testo[1..].split([' ', '/', '>']).next().unwrap();
+        if !matches!(nome, "text:p" | "text:h") || testo.starts_with("</") {
+            continue;
+        }
+        out.push_str(&xml[at..tag.start]);
+        match testo.strip_suffix("/>") {
+            Some(aperto) => out.push_str(&format!("{aperto}>⟦{n}⟧</{nome}>")),
+            None => out.push_str(&format!("{testo}⟦{n}⟧")),
+        }
+        at = tag.end;
+    }
+    out.push_str(&xml[at..]);
+    out
+}
+
 fn outcome(entry: &Entry, bytes: &[u8]) -> Value {
     let codec = codec_of(&entry.path);
     let mut out = serde_json::Map::new();
@@ -613,6 +758,9 @@ fn outcome(entry: &Entry, bytes: &[u8]) -> Value {
                     "preservation".into(),
                     Value::from(report.lines().map(str::to_string).collect::<Vec<_>>()),
                 );
+            }
+            if codec == Codec::Odt {
+                out.insert("corrispondenza".into(), corrisponde(bytes));
             }
             out.insert("model".into(), model(codec, bytes));
             out.insert("export".into(), exports(&entry.path, bytes));
@@ -792,6 +940,10 @@ fn le_mutazioni_non_fanno_panic() {
     for entry in manifest() {
         let codec = codec_of(&entry.path);
         let bytes = std::fs::read(corpus().join(&entry.path)).unwrap();
+        // Il pacchetto dell'editor, da salvare sul file guasto.
+        let pacchetto = (codec == Codec::Odt)
+            .then(|| open_package(codec, &bytes).ok()?.converted)
+            .flatten();
         let mut rng = Lcg(u64::from_str_radix(&sha256(entry.path.as_bytes())[..16], 16).unwrap());
         let mut mutants: Vec<(String, Vec<u8>)> = Vec::new();
         for cut in [1, 2, 3, 5, 8] {
@@ -818,6 +970,12 @@ fn le_mutazioni_non_fanno_panic() {
                 if let Some(opened) = &opened {
                     // Un documento che si apre si salva anche, o lo rifiuta.
                     let _ = save(codec, &mutant, &opened.projection);
+                }
+                if codec == Codec::Odt {
+                    let _ = corrispondenza(&mutant);
+                    if let Some(pacchetto) = &pacchetto {
+                        let _ = save_package(codec, &mutant, pacchetto);
+                    }
                 }
                 opened.is_some()
             });

@@ -31,7 +31,9 @@ pub(crate) struct Level {
 }
 
 /// Un tratto di testo: i tag degli involucri (`text:span`, `text:a`,
-/// `loext:content-control`) che lo contengono, dal più esterno.
+/// `loext:content-control`) che lo contengono, dal più esterno. L'ultimo può
+/// essere un `text:line-break` coi suoi attributi: il tratto è quell'a capo, e
+/// il tag dice come riscriverlo.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct RunKey {
     pub wrap: Vec<String>,

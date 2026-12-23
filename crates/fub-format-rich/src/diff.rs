@@ -18,7 +18,7 @@
 //! «uguale»: un allineamento più povero costa lavoro in più o un controllo in
 //! più, non una garanzia in meno.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
 /// Il lavoro di Myers, in passi, oltre il quale un tratto si allinea sulle
@@ -56,6 +56,48 @@ pub(crate) fn common<T: Eq + Hash>(a: &[T], b: &[T]) -> Vec<(usize, usize)> {
     };
     work.walk(0, a.len(), 0, b.len());
     out
+}
+
+/// Fin dove un tratto (i due lati insieme) costa poco anche quando non ha
+/// niente in comune: [`common_shared`] lo lascia a [`common`].
+const SHORT_SPAN: usize = 4_096;
+
+/// Come [`common`], per i lati che possono essere lunghi e tutti diversi (ogni
+/// paragrafo riscritto), dove il lavoro crescerebbe col quadrato: tolti il
+/// prefisso e il suffisso comuni, in un tratto lungo gli elementi che stanno
+/// da un lato solo si saltano, perché non possono avere una coppia. In un
+/// tratto corto restano: dicono quale di più elementi uguali è rimasto al suo
+/// posto.
+pub(crate) fn common_shared<T: Eq + Hash>(a: &[T], b: &[T]) -> Vec<(usize, usize)> {
+    let prefix = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let (a, b) = (&a[prefix..], &b[prefix..]);
+    let suffix = (a.iter().rev().zip(b.iter().rev()))
+        .take_while(|(x, y)| x == y)
+        .count();
+    let (a1, b1) = (a.len() - suffix, b.len() - suffix);
+    let middle = match a1 + b1 <= SHORT_SPAN {
+        true => common(&a[..a1], &b[..b1]),
+        false => skipping_unshared(&a[..a1], &b[..b1]),
+    };
+    ((0..prefix).map(|i| (i, i)))
+        .chain((middle.into_iter()).map(|(i, j)| (prefix + i, prefix + j)))
+        .chain((0..suffix).map(|k| (prefix + a1 + k, prefix + b1 + k)))
+        .collect()
+}
+
+fn skipping_unshared<T: Eq + Hash>(a: &[T], b: &[T]) -> Vec<(usize, usize)> {
+    let keep = |side: &[T], other: &[T]| -> Vec<usize> {
+        let other: HashSet<&T> = other.iter().collect();
+        (0..side.len())
+            .filter(|&i| other.contains(&side[i]))
+            .collect()
+    };
+    let (ia, ib) = (keep(a, b), keep(b, a));
+    let left: Vec<&T> = ia.iter().map(|&i| &a[i]).collect();
+    let right: Vec<&T> = ib.iter().map(|&j| &b[j]).collect();
+    (common(&left, &right).into_iter())
+        .map(|(i, j)| (ia[i], ib[j]))
+        .collect()
 }
 
 /// Un passo della pila delle ancore, nell'ordine in cui scrive le coppie.
@@ -370,7 +412,37 @@ mod tests {
             let pairs = common(&a, &b);
             valid(&a, &b, &pairs);
             assert_eq!(pairs.len(), lcs(&a, &b), "{a:?} {b:?}");
+            for shared in [common_shared(&a, &b), skipping_unshared(&a, &b)] {
+                valid(&a, &b, &shared);
+                assert_eq!(shared.len(), pairs.len(), "{a:?} {b:?}");
+            }
         }
+    }
+
+    /// Due lati lunghi e tutti diversi, con pochi elementi rimasti, si
+    /// accostano senza lavoro: Myers da solo arriverebbe al tetto.
+    #[test]
+    fn i_lati_tutti_diversi_costano_poco() {
+        let side = |shift: u32| -> Vec<u32> {
+            (0..100_000)
+                .map(|n| {
+                    if n % 1000 == 0 {
+                        n
+                    } else {
+                        1_000_000 * shift + n
+                    }
+                })
+                .collect()
+        };
+        let pairs = common_shared(&side(1), &side(2));
+        let expected: Vec<_> = (0..100).map(|n| (n * 1000, n * 1000)).collect();
+        assert_eq!(pairs, expected);
+    }
+
+    /// Fra elementi uguali resta accostato chi non si è mosso.
+    #[test]
+    fn un_elemento_cambiato_fra_uguali_non_sposta_gli_altri() {
+        assert_eq!(common_shared(b"aaa", b"axa"), [(0, 0), (2, 2)]);
     }
 
     /// Oltre il tetto le ancore tengono ciò che è unico, e il risultato resta

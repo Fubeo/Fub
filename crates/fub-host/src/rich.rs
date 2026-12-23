@@ -470,17 +470,19 @@ pub(crate) fn save_package(
     {
         use crate::document_package::{DocumentPackageError, PACKAGE_MAX_BYTES};
         use fub_format_rich::RichError;
+        // L'apertura dà in sola lettura il pacchetto di un formato convertito,
+        // e qui non si scrive nemmeno se il codec saprebbe provarci.
+        if !writes_packages(codec) {
+            return Err(DocumentPackageError::Locked {
+                reason: crate::document_package::ReadOnlyReason::Import,
+            }
+            .into());
+        }
         match fub_format_rich::save_package(codec, current, package) {
             Ok(fub_format_rich::Saved::Unchanged) => Ok(Save::Unchanged),
             Ok(fub_format_rich::Saved::Bytes(bytes)) => Ok(Save::Bytes(bytes)),
             Err(RichError::ReadOnly(reason)) => Err(DocumentPackageError::Locked {
                 reason: package_reason(reason),
-            }
-            .into()),
-            // Il codec che non riscrive questo formato: il pacchetto viene
-            // da una conversione, e il file non si scrive da lì.
-            Err(RichError::NoWriter(_)) => Err(DocumentPackageError::Locked {
-                reason: crate::document_package::ReadOnlyReason::Import,
             }
             .into()),
             Err(RichError::Encrypted) => Err(DocumentPackageError::Locked {
@@ -628,7 +630,9 @@ fn plugin_error(doc: &DocId, error: fub_format_rich::RichError) -> PluginError {
         RichError::NoWriter(_) => {
             PluginError::PermissionDenied(Text::message("host.rich.no_writer", vec![doc_arg()]))
         }
-        RichError::Fidelity => {
+        // Il rifiuto di un pacchetto su un `.odt` qui non arriva finché
+        // quel salvataggio è chiuso ([`writes_packages`]).
+        RichError::Fidelity | RichError::Rifiuto(_) => {
             PluginError::Internal(Text::message("host.rich.fidelity", vec![doc_arg()]))
         }
         // Una modifica che il formato non scrive, non un file in sola

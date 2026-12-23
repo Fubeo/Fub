@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:meta><dc:title>Corpus di Fub: immagini e cornici</dc:title><meta:initial-creator>Ada Rossi</meta:initial-creator></office:meta>
+ <office:styles>
+  <style:style style:name="Standard" style:family="paragraph"/>
+  <style:style style:name="Heading_20_1" style:display-name="Heading 1" style:family="paragraph" style:parent-style-name="Standard" style:default-outline-level="1"><style:text-properties fo:font-size="16pt" fo:font-weight="bold"/></style:style>
+  <style:style style:name="Heading_20_2" style:display-name="Heading 2" style:family="paragraph" style:parent-style-name="Standard" style:default-outline-level="2"><style:text-properties fo:font-size="13pt" fo:font-weight="bold"/></style:style>
+ </office:styles>
+ <office:automatic-styles>
+ </office:automatic-styles>
+ <office:body><office:text>
+  <text:p text:style-name="Standard">Prima delle immagini.</text:p>
+  <text:p text:style-name="Standard">Il marchio <draw:frame draw:name="Marchio" text:anchor-type="as-char" svg:width="2cm" svg:height="1cm"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAIAAAD3UuoiAAAAF0lEQVR42mOQC1hAFcQwatCoQaMG4UMAQhUv0G3/MREAAAAASUVORK5CYII=</office:binary-data></draw:image><svg:title>Marchio</svg:title></draw:frame> sta nella riga.</text:p>
+  <text:p text:style-name="Standard"><draw:frame draw:name="Bollo" text:anchor-type="paragraph" svg:x="10cm" svg:y="0cm" svg:width="1.5cm" svg:height="1.5cm"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPYoqFBEmIY1TCqYfhqAADGYgQQGPmLzwAAAABJRU5ErkJggg==</office:binary-data></draw:image><svg:title>Bollo</svg:title></draw:frame>Il bollo è ancorato a questo paragrafo.</text:p>
+  <text:p text:style-name="Standard"><draw:frame draw:name="Fermo" text:anchor-type="char" svg:x="1cm" svg:y="1cm" svg:width="1cm" svg:height="1cm"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPYoqFBEmIY1TCqYfhqAADGYgQQGPmLzwAAAABJRU5ErkJggg==</office:binary-data></draw:image><svg:title>Fermo</svg:title></draw:frame>Il fermo è ancorato al carattere.</text:p>
+  <text:p text:style-name="Standard">Accanto c’è una cornice.<draw:frame draw:name="Riquadro" text:anchor-type="paragraph" svg:x="9cm" svg:y="0cm" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Testo nella cornice.</text:p></draw:text-box></draw:frame></text:p>
+  <text:p text:style-name="Standard"><draw:frame draw:name="Sola" text:anchor-type="as-char" svg:width="2cm" svg:height="1cm"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAIAAAD3UuoiAAAAF0lEQVR42mOQC1hAFcQwatCoQaMG4UMAQhUv0G3/MREAAAAASUVORK5CYII=</office:binary-data></draw:image><svg:title>Sola</svg:title></draw:frame></text:p>
+  <text:p text:style-name="Standard">Dopo le immagini.</text:p>
+ </office:text></office:body>
+</office:document>

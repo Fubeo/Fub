@@ -106,7 +106,50 @@ fn diff_marks(want: &BTreeSet<Mark>, shown: &BTreeSet<Mark>) -> TextProps {
     }
 }
 
-pub(super) fn text_properties(props: &TextProps) -> String {
+/// Per quali scritture, oltre a quella latina, si scrivono la dimensione e il
+/// carattere; il grassetto e il corsivo valgono sempre per tutte.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Scripts {
+    pub size: bool,
+    pub font_complex: bool,
+    pub font_asian: bool,
+}
+
+impl Scripts {
+    /// Uno stile del paragrafo, che non sa di quale testo è.
+    pub fn paragraph(pacchetto: bool) -> Scripts {
+        Scripts {
+            size: pacchetto,
+            ..Scripts::default()
+        }
+    }
+
+    /// Un testo di un pacchetto Word: chi sceglie un carattere lo sceglie per
+    /// il testo latino e per quello complesso, e per quello asiatico se è un
+    /// suo carattere (e allora il testo è arrivato qui).
+    pub fn text(pacchetto: bool, asian: bool) -> Scripts {
+        Scripts {
+            size: pacchetto,
+            font_complex: pacchetto,
+            font_asian: pacchetto && asian,
+        }
+    }
+}
+
+/// Un carattere di una scrittura asiatica.
+pub(crate) fn asian(c: char) -> bool {
+    matches!(c, '\u{1100}'..='\u{11ff}' | '\u{2e80}'..='\u{9fff}' | '\u{a960}'..='\u{a97f}'
+        | '\u{ac00}'..='\u{d7ff}' | '\u{f900}'..='\u{faff}' | '\u{ff00}'..='\u{ffef}'
+        | '\u{20000}'..='\u{3ffff}')
+}
+
+/// Gli attributi di uno stile automatico di testo.
+pub(super) fn text_properties(props: &TextProps, scripts: Scripts) -> String {
+    xml::open_tag("style:text-properties", &text_attrs(props, scripts), true)
+}
+
+/// Gli attributi di `style:text-properties` che dicono `props`.
+pub(super) fn text_attrs(props: &TextProps, scripts: Scripts) -> Vec<(String, String)> {
     let mut attrs: Vec<(String, String)> = Vec::new();
     let mut add = |k: &str, v: &str| attrs.push((k.to_string(), v.to_string()));
     if let Some(on) = props.bold {
@@ -162,18 +205,24 @@ pub(super) fn text_properties(props: &TextProps) -> String {
         add("fo:font-variant", if on { "small-caps" } else { "normal" });
     }
     if let Some(font) = &props.font {
-        let family = if font.contains(' ') {
-            format!("'{font}'")
-        } else {
-            font.clone()
-        };
+        let family = famiglia(font);
         add("fo:font-family", &family);
+        if scripts.font_asian {
+            add("style:font-family-asian", &family);
+        }
+        if scripts.font_complex {
+            add("style:font-family-complex", &family);
+        }
     }
     match props.size {
-        Some(Size::Points(pt)) => add(
-            "fo:font-size",
-            &format!("{}pt", (pt * 100.0).round() / 100.0),
-        ),
+        Some(Size::Points(pt)) => {
+            let size = format!("{}pt", (pt * 100.0).round() / 100.0);
+            add("fo:font-size", &size);
+            if scripts.size {
+                add("style:font-size-asian", &size);
+                add("style:font-size-complex", &size);
+            }
+        }
         Some(Size::Percent(p)) => add("fo:font-size", &format!("{p}%")),
         None => {}
     }
@@ -182,7 +231,19 @@ pub(super) fn text_properties(props: &TextProps) -> String {
         Some(color) => add("fo:color", color),
         None => {}
     }
-    xml::open_tag("style:text-properties", &attrs, true)
+    attrs
+}
+
+/// Il nome di un carattere come valore di `fo:font-family`: fra virgolette se
+/// non è una parola sola, con quelle che non ha dentro.
+pub(super) fn famiglia(font: &str) -> String {
+    let semplice = (font.chars()).all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+        && !font.starts_with(|c: char| c.is_ascii_digit());
+    match (semplice, font.contains('\'')) {
+        (true, _) => font.to_string(),
+        (_, false) => format!("'{font}'"),
+        (_, true) => format!("\"{}\"", font.replace('"', "")),
+    }
 }
 
 /// Centimetri in punti.
@@ -233,6 +294,17 @@ pub(super) fn apply(attrs: &mut Vec<(String, String)>, change: &ParaChange) {
             ),
             None => {}
         }
+    }
+    if let Some(page) = change.page {
+        let value = if page { "page" } else { "auto" };
+        set_attr(attrs, "fo:break-before", Some(value.into()));
+    }
+    if change.senza_salto {
+        set_attr(attrs, "fo:break-after", Some("auto".into()));
+    }
+    if let Some(start) = &change.start {
+        let number = start.as_ref().and_then(|start| start.number.clone());
+        set_attr(attrs, "style:page-number", number);
     }
     if let Some(align) = change.align {
         set_attr(

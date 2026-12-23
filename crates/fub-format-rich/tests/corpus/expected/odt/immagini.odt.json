@@ -1,0 +1,82 @@
+{
+  "file": "odt/immagini.odt",
+  "sha256": "249d6d300208da65a5c78131c8c2e14049a86d974baf87779474f26f55329b12",
+  "open": {
+    "readonly": null,
+    "projection": "edb6a32c8e986ac5e7481de7b2c470b1fe043c7a6dba8427024c4bcb47e013b5",
+    "blocks": 7,
+    "comments": 0
+  },
+  "corrispondenza": {
+    "completa": {
+      "blocchi": 7,
+      "oggetti": 5
+    }
+  },
+  "model": {
+    "outline": [],
+    "links": [],
+    "text": "b773f4f3827b0c7f40f217f20ce313f27bd849e2c00b5697ef907ab83aa65e38",
+    "words": 28
+  },
+  "export": {
+    "html": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia HTML non porta: 1 forma o casella di testo"
+    ],
+    "txt": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia Testo semplice non porta: 4 immagini, 1 forma o casella di testo"
+    ],
+    "latex": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia LaTeX non porta: 4 immagini, 1 forma o casella di testo"
+    ],
+    "rtf": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia RTF non porta: 1 forma o casella di testo"
+    ],
+    "odt": {
+      "error": "invalid arguments: nothing to export as OpenDocument: no selected document is a word-processing document in another format"
+    },
+    "wordxml": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+    ]
+  },
+  "edits": {
+    "E0": "unchanged",
+    "E1": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E2": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E3": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E4": {
+      "error": "codec",
+      "message": "rich codec: odt: comments are not written"
+    },
+    "E5": "n/a",
+    "E6": "n/a",
+    "E7": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E8": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E9": "n/a",
+    "E10": "n/a"
+  }
+}

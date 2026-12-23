@@ -192,9 +192,14 @@ pub fn save(codec: Codec, current: &[u8], json: &str) -> Result<Saved, RichError
 /// i byte del file dove il pacchetto li ha uguali, il primo uguale per
 /// ciascuno, come le copie di [`save`]; un blocco chiuso cambiato o tolto dà
 /// [`RichError::Locked`].
+///
+/// Il pacchetto di un `.odt` è un `.docx`: se ne porta nel file soltanto ciò
+/// che è cambiato, e ciò che non si sa portare è [`RichError::Rifiuto`]
+/// ([`crate::salvataggio`]). L'apertura resta in sola lettura
+/// ([`open_package`]).
 pub fn save_package(codec: Codec, current: &[u8], package: &[u8]) -> Result<Saved, RichError> {
     if codec == Codec::Odt {
-        return Err(RichError::NoWriter("odt package"));
+        return crate::odt::salvataggio::save(current, package);
     }
     let base = normalized(codec.read(current)?);
     if let Some(reason) = policy(&base) {

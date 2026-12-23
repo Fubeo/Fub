@@ -52,6 +52,20 @@ impl Package {
     }
 }
 
+/// Il file è firmato. ODF tiene le firme in una parte di `META-INF` che ha
+/// `signatures` nel nome: del documento, delle macro, o di chi la scrive.
+pub(crate) fn signed(bytes: &[u8]) -> Result<bool, RichError> {
+    let archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(codec)?;
+    let mut found = false;
+    for name in archive.file_names() {
+        let name = name.map_err(codec)?;
+        found |= name
+            .strip_prefix("META-INF/")
+            .is_some_and(|name| name.contains("signatures"));
+    }
+    Ok(found)
+}
+
 fn find(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|w| w == needle)
 }
@@ -115,6 +129,9 @@ pub(crate) fn replace(
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let deflated = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
+    writer
+        .set_raw_comment(archive.comment().into())
+        .map_err(codec)?;
     let mut written = vec![false; parts.len()];
     for index in 0..archive.len() {
         let file = archive.by_index_raw(index).map_err(codec)?;

@@ -49,7 +49,7 @@ pub(crate) enum Position {
 }
 
 impl TextProps {
-    fn over(&mut self, top: &TextProps) {
+    pub(crate) fn over(&mut self, top: &TextProps) {
         self.bold = top.bold.or(self.bold);
         self.italic = top.italic.or(self.italic);
         self.underline = top.underline.or(self.underline);
@@ -321,6 +321,60 @@ pub(crate) struct ParaChange {
     pub before: Option<Option<f32>>,
     pub after: Option<Option<f32>>,
     pub line: Option<Option<Line>>,
+    /// Il paragrafo comincia una pagina.
+    pub page: Option<bool>,
+    /// Il paragrafo non rompe più la pagina o la colonna dopo di sé.
+    pub senza_salto: bool,
+    /// La pagina con cui comincia la sezione che si apre qui.
+    pub start: Option<Option<PageStart>>,
+    /// L'aspetto del testo, dove cambia: è quello del segno di paragrafo.
+    pub text: TextProps,
+    /// Gli attributi di testo che il codec non legge, tutti quelli che lo stile
+    /// deve dire.
+    pub opachi: Option<Opachi>,
+    /// Lo stile non dice più un colore del testo: lo dice il testo che lo ha.
+    pub senza_colore: bool,
+}
+
+/// Gli attributi di `style:text-properties` che il codec non legge (il
+/// lampeggio, la lingua, la sillabazione), per nome.
+pub(crate) type Opachi = Vec<(String, String)>;
+
+/// Se il codec legge e scrive questo attributo di testo, o se non dice niente
+/// del testo (i segni di revisione di LibreOffice).
+pub(crate) fn letto(attributo: &str) -> bool {
+    let nome = attributo
+        .split_once(':')
+        .map_or(attributo, |(_, nome)| nome);
+    let nome = nome.trim_end_matches("-asian").trim_end_matches("-complex");
+    nome.contains("rsid")
+        || nome.starts_with("text-underline-")
+        || nome.starts_with("text-line-through-")
+        || nome.starts_with("font-") && nome != "font-relief"
+        || matches!(
+            nome,
+            "background-color"
+                | "text-position"
+                | "text-transform"
+                | "color"
+                | "use-window-font-color"
+        )
+}
+
+fn opachi(props: &Element) -> Opachi {
+    let mut out: Opachi = (props.attrs.iter())
+        .filter(|(nome, _)| !letto(nome))
+        .cloned()
+        .collect();
+    out.sort();
+    out
+}
+
+/// Il paragrafo apre una pagina con questa impostazione.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PageStart {
+    pub master: String,
+    pub number: Option<String>,
 }
 
 impl ParaChange {
@@ -335,6 +389,11 @@ impl ParaChange {
                 .iter()
                 .all(|c| c.is_none_or(|v| v.is_none()))
             && self.line.is_none_or(|l| l.is_none())
+            && self.page != Some(true)
+            && !self.senza_salto
+            && self.start.as_ref().is_none_or(Option::is_none)
+            && self.text == TextProps::default()
+            && self.opachi.as_ref().is_none_or(Vec::is_empty)
     }
 }
 
@@ -382,8 +441,14 @@ pub(crate) struct Def {
     pub class: Option<String>,
     pub list_style: Option<String>,
     pub outline_level: Option<u8>,
+    /// `style:master-page-name`: vuoto toglie la pagina del genitore.
+    pub start: Option<Option<PageStart>>,
+    /// Il valore di `fo:break-after`.
+    pub salto: Option<String>,
     /// Uno stile automatico di `content.xml`.
     pub automatic: bool,
+    /// Di uno stile automatico, gli attributi di testo che il codec non legge.
+    pub opachi: Opachi,
 }
 
 /// La specie di un livello d'elenco.
@@ -406,6 +471,16 @@ pub(crate) struct Styles {
     pub lang: Option<String>,
     /// I caratteri dichiarati (`style:font-face`): nome → famiglia.
     faces: HashMap<String, String>,
+}
+
+/// Le lettere e le cifre del nome di uno stile: l'id che ha in un pacchetto
+/// Word.
+fn word_id(name: &str) -> impl Iterator<Item = char> {
+    let name = name.replace("_20_", " ");
+    name.chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect::<Vec<_>>()
+        .into_iter()
 }
 
 impl Styles {
@@ -461,6 +536,12 @@ impl Styles {
                         outline_level: element
                             .attr("style:default-outline-level")
                             .and_then(|l| l.trim().parse().ok()),
+                        start: element.attr("style:master-page-name").map(|name| {
+                            (!name.is_empty()).then(|| PageStart {
+                                master: name.to_string(),
+                                number: None,
+                            })
+                        }),
                         automatic,
                         ..Def::default()
                     };
@@ -468,6 +549,9 @@ impl Styles {
                         match props.name.as_str() {
                             "style:text-properties" => {
                                 def.text = TextProps::read(props, &self.faces);
+                                if automatic {
+                                    def.opachi = opachi(props);
+                                }
                                 if element.name == "style:default-style" && family == "paragraph" {
                                     self.lang = lang(props);
                                 }
@@ -475,6 +559,11 @@ impl Styles {
                             "style:paragraph-properties" => {
                                 def.align = props.attr("fo:text-align").and_then(align);
                                 def.para = ParaProps::read(props);
+                                def.salto = props.attr("fo:break-after").map(str::to_string);
+                                if let Some(Some(start)) = &mut def.start {
+                                    start.number =
+                                        props.attr("style:page-number").map(str::to_string);
+                                }
                             }
                             _ => {}
                         }
@@ -577,6 +666,39 @@ impl Styles {
             out.over(&def.para);
         }
         out
+    }
+
+    /// Gli attributi che il codec non legge della formattazione diretta di un
+    /// paragrafo: quelli del suo stile automatico.
+    pub fn opachi(&self, para: Option<&str>) -> &[(String, String)] {
+        (para.and_then(|nome| self.get("paragraph", nome)))
+            .filter(|def| def.automatic)
+            .map_or(&[], |def| &def.opachi)
+    }
+
+    /// La pagina che un paragrafo di stile `para` apre.
+    pub fn page_start(&self, para: Option<&str>) -> Option<PageStart> {
+        self.chain("paragraph", para)
+            .iter()
+            .find_map(|(_, def)| def.start.clone())
+            .flatten()
+    }
+
+    /// Se un paragrafo di stile `para` rompe la pagina o la colonna dopo di
+    /// sé: chi legge dà il salto al paragrafo che segue.
+    pub fn rompe_dopo(&self, para: Option<&str>) -> bool {
+        (self.chain("paragraph", para).iter())
+            .find_map(|(_, def)| def.salto.as_deref())
+            .is_some_and(|salto| matches!(salto, "page" | "column"))
+    }
+
+    /// Il valore di `style:master-page-name` con cui un paragrafo di genitore
+    /// `parent` comincia la pagina `start`: vuoto toglie quella del genitore.
+    pub fn master(&self, parent: Option<&str>, start: Option<&PageStart>) -> Option<String> {
+        match start {
+            Some(start) => Some(start.master.clone()),
+            None => self.page_start(parent).map(|_| String::new()),
+        }
     }
 
     /// Il primo stile comune della catena di `para`: quello che uno stile
@@ -700,6 +822,29 @@ impl Styles {
         out
     }
 
+    /// Se uno stile comune, di paragrafo o di testo, è quello che un pacchetto
+    /// Word chiama `id`.
+    pub fn has_common(&self, id: &str) -> bool {
+        (self.styles.iter()).any(|((family, name), def)| {
+            (family == "paragraph" || family == "text")
+                && !def.automatic
+                && word_id(name).eq(id.chars())
+        })
+    }
+
+    /// Lo stile comune di paragrafo che un pacchetto Word chiama `id`: le
+    /// lettere e le cifre del suo nome.
+    pub fn common_with_id(&self, id: &str) -> Option<String> {
+        let mut found: Vec<&String> = (self.styles.iter())
+            .filter(|((family, name), def)| {
+                family == "paragraph" && !def.automatic && word_id(name).eq(id.chars())
+            })
+            .map(|((_, name), _)| name)
+            .collect();
+        found.sort_unstable();
+        found.first().map(|name| name.to_string())
+    }
+
     /// Lo stile comune del titolo di livello `level`: quello con il livello di
     /// struttura dato, preferendo il nome che gli dà LibreOffice.
     pub fn heading(&self, level: u8) -> Option<String> {
@@ -786,11 +931,21 @@ impl Styles {
                     && def.align == align
                     && def.text == TextProps::default()
                     && def.list_style.is_none()
+                    && def.start.is_none()
+                    && def.opachi.is_empty()
             })
             .map(|((_, name), _)| name.as_str())
             .collect();
         found.sort_unstable();
         found.first().map(|name| name.to_string())
+    }
+
+    pub fn define_levels(&mut self, name: &str, levels: &[LevelKind]) {
+        self.names.insert(name.to_string());
+        self.lists.insert(
+            name.to_string(),
+            (1..).zip(levels.iter().copied()).collect(),
+        );
     }
 
     pub fn define_list(&mut self, name: &str, kind: LevelKind) {

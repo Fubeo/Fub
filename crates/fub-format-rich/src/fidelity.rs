@@ -496,6 +496,30 @@ pub(crate) fn canonical(mut document: Document) -> Document {
             .copied()
             .unwrap_or_else(|| u32::MAX - id.min(u32::MAX / 2))
     };
+    renumber_parts(&mut document, &map);
+    // Il markup conservato di un oggetto (un inchiostro, un grafico) nomina le
+    // sue relazioni e il suo `wp:docPr`: l'innesto dà a un oggetto nuovo
+    // numeri liberi nel file, diversi da quelli che il codec sceglie
+    // scrivendo il documento intero. Contano le parti a cui portano, non i
+    // numeri.
+    document.objects_mut(
+        &|o| matches!(o, InlineObject::Graphic { graphic, .. } if graphic.source.is_some()),
+        &mut |o| {
+            if let InlineObject::Graphic { graphic, .. } = o {
+                if let Some(source) = Arc::make_mut(graphic).source.as_mut() {
+                    *source = Arc::new(canonical_embedded(source));
+                }
+            }
+        },
+    );
+    canonical_ink_parts(&mut document);
+    canonical_revisions(&mut document);
+    canonical_default_styles(&mut document);
+    document
+}
+
+/// Dà a ogni parte, e a chi la nomina, il numero che `map` le dà.
+pub(crate) fn renumber_parts(document: &mut Document, map: &dyn Fn(u32) -> u32) {
     let map_set = |set: &mut HeaderSet| {
         for id in [&mut set.default, &mut set.first, &mut set.even]
             .into_iter()
@@ -516,22 +540,6 @@ pub(crate) fn canonical(mut document: Document) -> Document {
             }
         },
     );
-    // Il markup conservato di un oggetto (un inchiostro, un grafico) nomina le
-    // sue relazioni e il suo `wp:docPr`: l'innesto dà a un oggetto nuovo
-    // numeri liberi nel file, diversi da quelli che il codec sceglie
-    // scrivendo il documento intero. Contano le parti a cui portano, non i
-    // numeri.
-    document.objects_mut(
-        &|o| matches!(o, InlineObject::Graphic { graphic, .. } if graphic.source.is_some()),
-        &mut |o| {
-            if let InlineObject::Graphic { graphic, .. } = o {
-                if let Some(source) = Arc::make_mut(graphic).source.as_mut() {
-                    *source = Arc::new(canonical_embedded(source));
-                }
-            }
-        },
-    );
-    canonical_ink_parts(&mut document);
     for block in document.body.iter_mut() {
         if let Block::Para(paragraph) = &**block {
             if paragraph.section.is_none() {
@@ -561,9 +569,6 @@ pub(crate) fn canonical(mut document: Document) -> Document {
             (map(id), part)
         })
         .collect();
-    canonical_revisions(&mut document);
-    canonical_default_styles(&mut document);
-    document
 }
 
 /// Lo stile ha l'id inglese del predefinito del suo genere (`Normal`,

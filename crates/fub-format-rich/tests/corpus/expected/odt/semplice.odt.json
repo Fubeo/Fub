@@ -7,6 +7,12 @@
     "blocks": 5,
     "comments": 0
   },
+  "corrispondenza": {
+    "completa": {
+      "blocchi": 7,
+      "oggetti": 1
+    }
+  },
   "model": {
     "outline": [
       "1 Verbale di prova"

@@ -1,0 +1,88 @@
+{
+  "file": "odt/segnalibri.odt",
+  "sha256": "f082dfa4de05f441c34616f643e0779d3526e185d85f32c2312c6cd22ddc79e0",
+  "open": {
+    "readonly": null,
+    "projection": "822758527f05c0c6cd12a1bd06787dda4c0d1dc09b11534a70d90f6957960615",
+    "blocks": 6,
+    "comments": 0
+  },
+  "corrispondenza": {
+    "completa": {
+      "blocchi": 6,
+      "oggetti": 12
+    }
+  },
+  "model": {
+    "outline": [
+      "1 Il regolamento"
+    ],
+    "links": [],
+    "text": "cd68e849db52a5176dbbc5d6d327c8f47f5495f94a3d7c45b2ad537300e5bbae",
+    "words": 36
+  },
+  "export": {
+    "html": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia HTML non porta: 2 campi"
+    ],
+    "txt": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia Testo semplice non porta: 1 titolo, 1 link, 13 caratteri in grassetto, 2 campi, 5 segnalibri"
+    ],
+    "latex": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia LaTeX non porta: 13 caratteri in grassetto, 2 campi"
+    ],
+    "rtf": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia RTF non porta: 13 caratteri in grassetto, 2 campi"
+    ],
+    "odt": {
+      "error": "invalid arguments: nothing to export as OpenDocument: no selected document is a word-processing document in another format"
+    },
+    "wordxml": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+    ]
+  },
+  "edits": {
+    "E0": "unchanged",
+    "E1": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E2": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E3": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E4": {
+      "error": "codec",
+      "message": "rich codec: odt: comments are not written"
+    },
+    "E5": "n/a",
+    "E6": "n/a",
+    "E7": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E8": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E9": "n/a",
+    "E10": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    }
+  }
+}

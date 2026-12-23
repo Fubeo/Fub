@@ -60,6 +60,7 @@ pub mod session;
 mod stories;
 mod unproject;
 
+pub use odt::{corrispondenza, salvataggio};
 pub use session::{
     blank, blank_in, open, open_package, open_package_unremembered, open_unremembered, save,
     save_package, Opened, OpenedPackage, ReadOnly, Saved,
@@ -145,10 +146,18 @@ impl Codec {
         }
         let mut document = match self {
             Codec::Docx => read_docx(bytes)?,
-            Codec::Odt => wordcraft_formats::odt::import(bytes).map_err(RichError::Codec)?,
+            Codec::Odt => {
+                let distinti = odt::elenchi_distinti(bytes);
+                wordcraft_formats::odt::import(distinti.as_deref().unwrap_or(bytes))
+                    .map_err(RichError::Codec)?
+            }
             Codec::Rtf => wordcraft_formats::rtf::import(bytes).map_err(RichError::Codec)?,
             Codec::Doc => read_doc(bytes)?,
         };
+        if self == Codec::Odt {
+            odt::numera(bytes, &mut document);
+            odt::capolettera_corti(&mut document);
+        }
         if self != Codec::Docx {
             // Come quando WordCraft apre un file importato: un documento
             // senza blocchi ha comunque un paragrafo dove scrivere.
@@ -253,6 +262,10 @@ pub enum RichError {
     /// salva soltanto per innesto ([`crate::preservation`]).
     #[error("rich document has closed parts: block {0:?}")]
     Locked(Option<usize>),
+    /// Il pacchetto dell'editor non si salva sull'`.odt` da cui viene: che
+    /// cosa non si sa riportare, e dove. Il file resta com'era.
+    #[error("odt package not saved: {0:?}")]
+    Rifiuto(odt::salvataggio::Rifiuto),
 }
 
 impl From<RichError> for FormatError {

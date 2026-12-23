@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:meta><dc:title>Corpus di Fub: relazione</dc:title><meta:initial-creator>Ada Rossi</meta:initial-creator></office:meta>
+ <office:styles>
+  <style:style style:name="Standard" style:family="paragraph"/>
+  <style:style style:name="Heading_20_1" style:display-name="Heading 1" style:family="paragraph" style:parent-style-name="Standard" style:default-outline-level="1"><style:text-properties fo:font-size="16pt" fo:font-weight="bold"/></style:style>
+  <style:style style:name="Heading_20_2" style:display-name="Heading 2" style:family="paragraph" style:parent-style-name="Standard" style:default-outline-level="2"><style:text-properties fo:font-size="13pt" fo:font-weight="bold"/></style:style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/><style:header-style><style:header-footer-properties fo:min-height="0.6cm" fo:margin-bottom="0.5cm"/></style:header-style><style:footer-style><style:header-footer-properties fo:min-height="0.6cm" fo:margin-top="0.5cm"/></style:footer-style></style:page-layout>
+  <style:page-layout style:name="pm2"><style:page-layout-properties fo:page-width="29.7cm" fo:page-height="21cm" style:print-orientation="landscape" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout>
+  <style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+  <style:style style:name="T2" style:family="text"><style:text-properties fo:font-style="italic"/></style:style>
+  <text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1"/><text:list-level-style-number text:level="2" style:num-suffix=")" style:num-format="a"/><text:list-level-style-number text:level="3" style:num-suffix="." style:num-format="i"/></text:list-style>
+  <text:list-style style:name="L2"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/><text:list-level-style-bullet text:level="2" text:bullet-char="–"/></text:list-style>
+  <style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="justify"/></style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Verbali del circolo<text:tab/>Bozza</text:p></style:header><style:footer><text:p>Pagina <text:page-number text:select-page="current">1</text:page-number> di <text:page-count>2</text:page-count></text:p></style:footer></style:master-page>
+  <style:master-page style:name="Orizzontale" style:page-layout-name="pm2"/>
+ </office:master-styles>
+ <office:body><office:text>
+  <text:h text:style-name="Heading_20_1" text:outline-level="1">Verbale dell’assemblea</text:h>
+  <text:table-of-content text:name="Sommario1" text:protected="true"><text:table-of-content-source text:outline-level="2"><text:index-title-template>Sommario</text:index-title-template><text:table-of-content-entry-template text:outline-level="1" text:style-name="Standard"><text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/></text:table-of-content-entry-template><text:table-of-content-entry-template text:outline-level="2" text:style-name="Standard"><text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/></text:table-of-content-entry-template></text:table-of-content-source><text:index-body><text:index-title text:name="Sommario1_Head"><text:p text:style-name="Standard">Sommario</text:p></text:index-title><text:p text:style-name="Standard">Verbale dell’assemblea<text:tab/>1</text:p><text:p text:style-name="Standard">Presenti<text:tab/>1</text:p><text:p text:style-name="Standard">Decisioni<text:tab/>1</text:p></text:index-body></text:table-of-content>
+  <text:p text:style-name="Standard"></text:p>
+  <text:p text:style-name="P1">L’assemblea si apre alle <text:span text:style-name="T1">nove</text:span>, in seconda convocazione<text:note text:id="foo1" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>La prima è andata deserta.</text:p></text:note-body></text:note>.</text:p>
+  <text:h text:style-name="Heading_20_2" text:outline-level="2"><text:bookmark-start text:name="presenti"/>Presenti<text:bookmark-end text:name="presenti"/></text:h>
+  <text:list text:style-name="L2"><text:list-item><text:p>Ada Rossi</text:p></text:list-item><text:list-item><text:p>Bea Neri</text:p><text:list><text:list-item><text:p>per delega</text:p></text:list-item></text:list></text:list-item></text:list>
+  <text:p text:style-name="Standard"></text:p>
+  <text:p text:style-name="Standard"></text:p>
+  <table:table table:name="Unite"><table:table-column table:number-columns-repeated="3"/><table:table-header-rows><table:table-row><table:table-cell office:value-type="string" table:number-columns-spanned="3"><text:p>Turni del mese</text:p></table:table-cell><table:covered-table-cell/><table:covered-table-cell/></table:table-row></table:table-header-rows>
+   <table:table-row><table:table-cell office:value-type="string" table:number-rows-spanned="2"><text:p>Mattina</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Ada</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>9–11</text:p></table:table-cell></table:table-row>
+   <table:table-row><table:covered-table-cell/><table:table-cell office:value-type="string"><text:p>Bea</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>11–13</text:p></table:table-cell></table:table-row>
+   <table:table-row><table:table-cell office:value-type="string"><text:p>Pomeriggio</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p/></table:table-cell><table:table-cell office:value-type="string"><text:p>chiuso</text:p></table:table-cell></table:table-row>
+  </table:table>
+  <text:h text:style-name="Heading_20_2" text:outline-level="2">Decisioni</text:h>
+  <text:section text:name="Voti">
+  <text:p text:style-name="Standard">Approvato.</text:p>
+  <text:p text:style-name="Standard">Approvato.</text:p>
+  <text:p text:style-name="Standard">Respinto.</text:p>
+  <text:p text:style-name="Standard">Approvato.</text:p>
+  </text:section>
+  <text:p text:style-name="Standard">Il timbro: <draw:frame draw:name="Timbro" text:anchor-type="as-char" svg:width="1cm" svg:height="1cm"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mPYoqFBEmIY1TCqYfhqAADGYgQQGPmLzwAAAABJRU5ErkJggg==</office:binary-data></draw:image><svg:title>Timbro</svg:title></draw:frame></text:p>
+  <text:p text:style-name="Standard">Si chiude alle undici<office:annotation><dc:creator>Bea Neri</dc:creator><dc:date>2026-10-21T10:00:00</dc:date><text:p>Verificare l’ora.</text:p></office:annotation>.</text:p>
+  <text:p text:style-name="Standard"></text:p>
+ </office:text></office:body>
+</office:document>

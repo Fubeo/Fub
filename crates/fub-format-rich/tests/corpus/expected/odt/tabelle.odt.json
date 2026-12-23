@@ -1,0 +1,88 @@
+{
+  "file": "odt/tabelle.odt",
+  "sha256": "5af64fa1b4966461caeabb69a217a5e15fdd06a14e9e24d8d928442b3b0ac706",
+  "open": {
+    "readonly": null,
+    "projection": "1ef10fa09ac950fce54fe5caa60b9009293028949946ab596abff8d6970581e1",
+    "blocks": 5,
+    "comments": 0
+  },
+  "corrispondenza": {
+    "completa": {
+      "blocchi": 19,
+      "celle coperte": 1,
+      "oggetti": 0
+    }
+  },
+  "model": {
+    "outline": [],
+    "links": [],
+    "text": "9140c771a4e5b0ccaf3874c2730cb7c4217119761b102067118377c1e48325ec",
+    "words": 26
+  },
+  "export": {
+    "html": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+    ],
+    "txt": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia Testo semplice non porta: 3 tabelle"
+    ],
+    "latex": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+    ],
+    "rtf": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia RTF non porta: 1 tabella su 3"
+    ],
+    "odt": {
+      "error": "invalid arguments: nothing to export as OpenDocument: no selected document is a word-processing document in another format"
+    },
+    "wordxml": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+    ]
+  },
+  "edits": {
+    "E0": "unchanged",
+    "E1": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E2": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E3": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E4": {
+      "error": "codec",
+      "message": "rich codec: odt: comments are not written"
+    },
+    "E5": {
+      "error": "codec",
+      "message": "rich codec: odt: rows of a table with cells merged across rows cannot be added, moved or removed"
+    },
+    "E6": "n/a",
+    "E7": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E8": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E9": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E10": "n/a"
+  }
+}

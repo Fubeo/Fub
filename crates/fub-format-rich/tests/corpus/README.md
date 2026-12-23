@@ -21,8 +21,10 @@ modifiche standard (E0–E10) di ogni file, confrontate con i risultati attesi i
 
 `expected/<file>.json` riassume l'esito di oggi: motivo di sola lettura,
 impronta della proiezione, differenze del controllo dei byte
-(`preservation::report`), modello dell'indice, avvisi delle esportazioni e
-risultato di ogni modifica. Dopo un salvataggio il banco riapre i byte e
+(`preservation::report`), per un `.odt` la corrispondenza fra i suoi blocchi e
+quelli del pacchetto Word in cui l'editor lo apre (completa, o il motivo per
+cui no), modello dell'indice, avvisi delle esportazioni e risultato di ogni
+modifica. Dopo un salvataggio il banco riapre i byte e
 confronta la proiezione con quella voluta, a meno dei dati opachi e dei
 suggerimenti di resa, con due testi vicini e per il resto uguali contati come
 uno, perché il codec fonde i run che una modifica ha reso uguali
@@ -37,13 +39,16 @@ UPDATE_CORPUS=1 cargo test -p fub-format-rich --test corpus
 Il diff di `expected/` è il resoconto di ciò che è cambiato. Chi rivede la PR
 ne spiega ogni riga.
 
-Altri tre test usano gli stessi file: `l_esito_dichiarato_è_quello_dell_apertura`
+Altri quattro test usano gli stessi file: `l_esito_dichiarato_è_quello_dell_apertura`
 (il campo `atteso` del manifesto è l'esito vero dell'apertura, e ogni esito che
 non è `modificabile` dice `perché`), `le_mutazioni_non_fanno_panic` (mutazioni
 deterministiche per file: cinque troncamenti, otto giri di byte cambiati e,
 in un pacchetto, otto mutazioni dentro l'XML, come valori di attributo strani
 e tag tolti, ripetuti, rinominati o spostati; aprire e salvare non fa panic ed
-entro un tempo, e qualche mutazione dell'XML si apre davvero) e `tempi`
+entro un tempo, e qualche mutazione dell'XML si apre davvero),
+`la_corrispondenza_porta_al_paragrafo_giusto` (ogni paragrafo di un `.odt`
+riceve un numero suo, e il pacchetto Word lo mostra dove la corrispondenza
+dice) e `tempi`
 (ignorato, da lanciare con `--release -- --ignored --nocapture tempi`;
 `FUB_TEMPI_PARAGRAFI` sceglie la grandezza del file grande).
 
@@ -56,8 +61,9 @@ Quasi tutti i file sono costruiti a mano dalle specifiche da
 cargo run -p fub-format-rich --example genera_corpus
 ```
 
-I file `libreoffice*` li ha scritti LibreOffice, dalle sorgenti in
-`../corpus-sorgenti/` (OpenDocument piatto, scritto a mano). Non si rifanno
+I file `libreoffice*` e quelli di `odt/`, tranne `semplice.odt`, li ha scritti
+LibreOffice, dalle sorgenti con lo stesso nome in `../corpus-sorgenti/`
+(OpenDocument piatto, scritto a mano). Non si rifanno
 identici: il programma mette nel file data e versione. La versione usata è
 nel manifesto; per rifarli, con la stessa o un'altra:
 
@@ -74,7 +80,8 @@ ciò che il programma scrive: il diff di `expected/` lo dice.
 ## Righe della matrice ancora scoperte
 
 Dei programmi veri c'è soltanto LibreOffice (Writer, in `.docx`, `.odt`,
-`.rtf` e `.doc`, con un documento e uno con le revisioni). Sulla macchina che
+`.rtf` e `.doc`, con un documento e uno con le revisioni; in `.odt` anche un
+file per ogni costrutto, dal sommario alle celle unite). Sulla macchina che
 ha costruito il corpus non c'erano Word, Google Docs, pandoc, python-docx o
 docx4j. Mancano quindi:
 
@@ -84,7 +91,6 @@ docx4j. Mancano quindi:
 - `.docx` scritti da Google Docs, Pages, pandoc, python-docx e docx4j, e un
   `altChunk` RTF;
 - un `.docx` cifrato con una password;
-- `.odt` con stili personalizzati salvati da LibreOffice;
 - RTF di Word, WordPad e TextEdit;
 - un `.doc` salvato da Word con stili e tabelle;
 - una bomba di decompressione sopra i limiti, che non sta nei 256 KB.

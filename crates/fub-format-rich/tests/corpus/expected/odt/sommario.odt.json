@@ -1,0 +1,88 @@
+{
+  "file": "odt/sommario.odt",
+  "sha256": "b59e1c99c55abc4a11bda9a03e60ab6d54f74d11e69dd2737453fff0157da990",
+  "open": {
+    "readonly": null,
+    "projection": "db5081d6eded27290c1baa20bc55ee7f591ffd9c07735f456c03d3b43a99de6e",
+    "blocks": 8,
+    "comments": 0
+  },
+  "corrispondenza": {
+    "completa": {
+      "blocchi": 8,
+      "oggetti": 0,
+      "voci d'indice": 5
+    }
+  },
+  "model": {
+    "outline": [
+      "1 Relazione annuale",
+      "1 Le attività",
+      "2 Gli incontri",
+      "1 Il bilancio"
+    ],
+    "links": [],
+    "text": "62fcaba0f0bed12a53e969b7d0a8f769103975e4d3722a5249ab473276e9c96d",
+    "words": 46
+  },
+  "export": {
+    "html": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia HTML non porta: 1 campo"
+    ],
+    "txt": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia Testo semplice non porta: 4 titoli, 47 caratteri in grassetto, 1 campo"
+    ],
+    "latex": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia LaTeX non porta: 47 caratteri in grassetto, 1 campo"
+    ],
+    "rtf": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia",
+      "la copia RTF non porta: 47 caratteri in grassetto, 1 campo"
+    ],
+    "odt": {
+      "error": "invalid arguments: nothing to export as OpenDocument: no selected document is a word-processing document in another format"
+    },
+    "wordxml": [
+      "il documento si legge con l'importatore di WordCraft: ciò che l'importatore non legge (note, commenti, caselle di testo, forme, gran parte degli stili) non arriva nella copia"
+    ]
+  },
+  "edits": {
+    "E0": "unchanged",
+    "E1": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E2": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E3": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E4": {
+      "error": "codec",
+      "message": "rich codec: odt: comments are not written"
+    },
+    "E5": "n/a",
+    "E6": "n/a",
+    "E7": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E8": {
+      "saved": true,
+      "readonly": null,
+      "reopened": "same"
+    },
+    "E9": "n/a",
+    "E10": "n/a"
+  }
+}

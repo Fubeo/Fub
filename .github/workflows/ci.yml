@@ -633,6 +633,10 @@ jobs:
         env:
           FUB_SOFFICE: soffice
         run: cargo test -p fub-format-rich --test graft -- --nocapture
+      - name: un .odt salvato dall'editor dei documenti si apre
+        env:
+          FUB_SOFFICE: soffice
+        run: cargo test -p fub-format-rich --test tutti libreoffice_apre -- --nocapture
 
   docs:
     name: documentazione canonica

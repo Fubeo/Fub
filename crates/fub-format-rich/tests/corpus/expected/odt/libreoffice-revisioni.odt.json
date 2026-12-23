@@ -7,6 +7,10 @@
     "blocks": 2,
     "comments": 0
   },
+  "corrispondenza": {
+    "motivo": "codec",
+    "perche": "revisions"
+  },
   "model": {
     "outline": [],
     "links": [],

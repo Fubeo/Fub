@@ -234,8 +234,91 @@ note di un file che non ne ha, le impostazioni riscritte intorno a quelle che
 conserva, il segno di predefinito che l'id di uno stile già dice, l'id
 durevole e la data UTC dei commenti. Un'immagine SVG porta il suo PNG di
 ripiego dal pacchetto, fatto da chi l'ha inserita; l'inchiostro di Word non
-toccato resta il markup del file. Il pacchetto `.odt` non si salva ancora
-(`NoWriter`).
+toccato resta il markup del file.
+
+Su un `.odt` `save_package` porta **soltanto la differenza**
+(`crates/fub-format-rich/src/odt/salvataggio.rs`). Chi usa Fub non ci arriva
+ancora: un pacchetto `.odt` si apre in sola lettura (`import`) e l'host ne
+rifiuta il salvataggio.
+
+- **Da dove viene ogni blocco.** Il pacchetto di partenza si rifà dai byte del
+  file con la stessa conversione dell'apertura, e
+  `crates/fub-format-rich/src/odt/corrispondenza.rs` dice da quale elemento di
+  `content.xml` viene ogni suo blocco, per tutto il documento o per niente. La
+  mappa si prova una volta per file, numerando ogni paragrafo e guardando dove
+  arriva.
+- **Che cosa si porta.** Nel corpo e nelle celle: il testo e i formati di
+  carattere che il codec scrive; i paragrafi e le voci d'elenco aggiunti, tolti,
+  divisi, fusi e spostati; lo stile, l'allineamento, i rientri, gli spazi, la
+  pagina nuova prima, l'elenco e il suo livello. Cambiano soltanto quegli
+  elementi e gli stili nuovi (in `styles.xml` uno comune che il file non ha): il
+  resto di `content.xml` e ogni altra parte dello zip restano gli stessi byte.
+  In un paragrafo riscritto spariscono gli `text:span` vuoti, e il salto
+  pagina calcolato (`text:soft-page-break`) dove il testo attorno è un altro; un
+  controllo contenuto o un'ancora senza testo restano. Un elenco lasciato
+  com'era può ricevere un `xml:id`, se uno nuovo lo continua.
+- **Le celle con un valore.** Una cella di cui cambia il testo perde il valore
+  tipizzato che teneva accanto (`office:value`, il tipo, la data) e diventa
+  testo: quello nuovo si potrebbe soltanto indovinare. Con una formula è un
+  rifiuto.
+- **Da chi prende i suoi dati un paragrafo.**
+  `crates/fub-format-rich/src/odt/salvataggio/struttura.rs` allinea i blocchi
+  uguali, poi quelli con lo stesso testo, poi le parole. Un paragrafo diviso,
+  fuso o nuovo prende il tag, lo stile e l'elenco dal paragrafo che gli dà il
+  testo, o dal vicino con le stesse proprietà. Se non si sa quale di più
+  paragrafi uguali manca, e nell'`.odt` sono diversi, è un rifiuto.
+- **Che cosa non è una modifica.** I formati si confrontano risolti: lo stesso
+  aspetto detto in un altro modo, e il segno di paragrafo dove non si vede, non
+  cambiano il file. Si ignorano soltanto il formato delle lettere su un disegno,
+  ogni formato sul segno di un segnalibro o di un commento, e le proprietà delle
+  scritture complesse e asiatiche su lettere che non lo sono. Salvare due volte
+  lo stesso pacchetto risponde `Unchanged`.
+- **Che cosa si rifiuta.** Tutto il resto, con `RichError::Rifiuto`: un motivo
+  tipizzato e il posto del blocco nel pacchetto. Per esempio un file firmato,
+  le righe e le colonne di una tabella, una tabella aggiunta o tolta, una voce
+  di un indice, un oggetto cambiato, un formato o una proprietà che il codec non
+  scrive, qualcosa fuori dal corpo, una sezione collegata a un altro file (che
+  si rifà da lì) o rimasta senza paragrafi, un controllo contenuto che
+  diventerebbe due, e un oggetto che il pacchetto non mostra quando il suo
+  paragrafo se ne va o non si sa più dove stia.
+- **Il file di prima e quello di dopo.**
+  `crates/fub-format-rich/src/odt/salvataggio/intatto.rs` confronta i due
+  `.odt`, senza passare dal pacchetto: ogni voce mostra il numero di prima o
+  quello che il pacchetto le ha dato, ogni paragrafo che c'era sta nelle stesse
+  sezioni, i tag di elenchi e sezioni che nessuno ha toccato sono gli stessi, e
+  nessun elenco ne continua uno che non c'è. Altrimenti è un rifiuto
+  `struttura`, che dice quale dei quattro.
+- **I numeri degli elenchi.** Li conta `crates/fub-format-rich/src/odt/numeri.rs`
+  sull'`.odt`, con le regole di ODF: `text:continue-list`,
+  `text:continue-numbering` soltanto con lo stesso stile, `text:start-value` al
+  suo livello. L'importatore di WordCraft in quei casi ne mostra altri: Fub li
+  corregge quando apre il file. Dove serve, la scrittura dice da che numero una
+  voce riparte.
+- **Sezioni e pagine.** Il testo aggiunto dopo l'ultimo paragrafo di una sezione
+  ne resta fuori; la metà di un paragrafo diviso resta dentro. Chi divide un
+  paragrafo il cui stile comincia una pagina non ne comincia un'altra: lo stile
+  della metà nuova dice `style:master-page-name=""`. Un salto pagina dopo un
+  paragrafo (`fo:break-after`) passa al paragrafo che il pacchetto mostra in cima
+  alla pagina, quando i due non sono più vicini.
+- **Gli attributi di testo che il codec non legge** (lingua, lampeggio,
+  sillabazione) seguono il testo che li aveva, anche se i paragrafi si fondono o
+  si dividono; il testo nuovo prende quelli del testo accanto con lo stesso
+  formato. Si ignorano le varianti asiatiche e complesse degli attributi letti e i
+  segni di revisione di LibreOffice.
+- **Le voci senza stile.** Nel pacchetto una voce il cui paragrafo non ha uno
+  stile, o ha «Standard», è `ListParagraph`: renderla «Normale» non cambia il
+  file. L'aspetto di un numero sta nello stile automatico del suo paragrafo.
+- **Il capolettera di un paragrafo fino a sedici byte** non arriva nel
+  pacchetto, che lo unirebbe al paragrafo dopo; nel file resta.
+- **La rilettura.** Il file scritto si riapre: deve corrispondere, avere ancora
+  tutti gli oggetti e dare il pacchetto salvato. Altrimenti non c'è un file
+  nuovo.
+- **XML severo.** Il nostro lettore guarda i nomi coi prefissi come sono scritti, gli
+  altri programmi no: `crates/fub-format-rich/src/odt/severo.rs` rifiuta, prima e
+  dopo la scrittura, un prefisso senza dichiarazione, un carattere che l'XML non
+  ha o una codifica diversa da UTF-8. I prefissi che la scrittura usa e la
+  radice non dichiara si aggiungono. In CI il job `libreoffice` apre un file
+  scritto per ogni gesto e file del corpus.
 
 Gli errori del codec arrivano tipizzati con chiave di catalogo `host.rich.*`.
 La forma della proiezione è di `crates/fub-format-rich/src/projection.rs`; la

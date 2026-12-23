@@ -298,6 +298,123 @@ atteso = "sola lettura: revisions"
 perché = "l'innesto di OpenDocument tiene il file per byte e non scrive dentro le modifiche tracciate (`text:tracked-changes` non vuoto)"
 
 [[file]]
+path = "odt/elenchi.odt"
+origine = "corpus-sorgenti/elenchi.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "elenchi numerati su tre livelli, una voce con due paragrafi, un elenco puntato annidato, una numerazione che continua"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/immagini.odt"
+origine = "corpus-sorgenti/immagini.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "un'immagine nella riga, una ancorata al paragrafo e una al carattere, una cornice di testo, un paragrafo con la sola immagine"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/intestazioni.odt"
+origine = "corpus-sorgenti/intestazioni.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "intestazione e piè di pagina coi numeri di pagina, un cambio di pagina in orizzontale"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/note.odt"
+origine = "corpus-sorgenti/note.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "note a piè di pagina e di chiusura, commenti su un tratto e in un punto"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/relazione.odt"
+origine = "corpus-sorgenti/relazione.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "un documento che mescola gli altri: sommario, elenchi, tabella con celle unite, sezione, segnalibro, nota, commento, immagine, paragrafi vuoti e uguali ripetuti"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/segnalibri.odt"
+origine = "corpus-sorgenti/segnalibri.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "segnalibri puntuali, su un tratto e a cavallo di due paragrafi, riferimenti, rimandi al testo e alla pagina, un collegamento interno"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/segnaposto.odt"
+origine = "corpus-sorgenti/segnaposto.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "un segnaposto da riempire e una glossa, che nel pacchetto Word dell'editor diventano testo: la corrispondenza li rifiuta"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/sezioni.odt"
+origine = "corpus-sorgenti/sezioni.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "una sezione su due colonne con una sezione dentro, una sezione semplice, un salto pagina di stile"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/sommario.odt"
+origine = "corpus-sorgenti/sommario.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "un sommario generato con le sue voci, titoli su due livelli"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/stili.odt"
+origine = "corpus-sorgenti/stili.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "stili di paragrafo e di carattere propri, anche ereditati, spazi ripetuti, tabulazione e a capo"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/tabelle.odt"
+origine = "corpus-sorgenti/tabelle.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "righe e colonne unite, riga di intestazione, una cella vuota, una tabella dentro una cella"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/campi.odt"
+origine = "corpus-sorgenti/campi.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "campi di data, pagina, autore, titolo e numerazione, segni di un indice analitico, variabile, spazi e trattini speciali"
+atteso = "modificabile"
+
+[[file]]
+path = "odt/forme.odt"
+origine = "corpus-sorgenti/forme.fodt, scritto a mano e salvato da LibreOffice"
+programma = "LibreOffice 26.8.1.1 (soffice --headless --convert-to), Linux"
+licenza = "CC0-1.0"
+matrice = "OpenDocument"
+esercita = "forme con testo, un gruppo, una linea, due tabelle attaccate, una tabella in fondo, una voce vuota"
+atteso = "modificabile"
+
+[[file]]
 path = "rtf/libreoffice.rtf"
 origine = "corpus-sorgenti/libreoffice.fodt, scritto a mano e salvato da LibreOffice"
 programma = "LibreOffice 25.8.6.2 (soffice --headless --convert-to), Linux"

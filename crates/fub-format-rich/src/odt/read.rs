@@ -120,6 +120,18 @@ pub(crate) fn body(
     })
 }
 
+/// Un solo paragrafo, anche uno che il corpo tiene fisso (la voce di un
+/// indice), come lo mostrerebbe la proiezione.
+pub(crate) fn paragraph(tree: &Tree, styles: &Styles, id: NodeId) -> Result<Para, RichError> {
+    let mut reader = Reader {
+        tree,
+        styles,
+        readonly: None,
+        merge: false,
+    };
+    reader.para(id, Vec::new())
+}
+
 /// Ciò che le impostazioni dicono del documento, se il corpo non ha già detto
 /// di più: le revisioni vengono prima della registrazione, e questa prima
 /// della protezione.
@@ -717,7 +729,21 @@ impl<'a> Inlines<'_, 'a> {
                     self.ignore = false;
                 }
                 "text:line-break" => {
+                    // I suoi attributi (`loext:clear`) stanno con l'a capo.
+                    let suo = !element.attrs.is_empty();
+                    if suo {
+                        self.wrappers.push(Wrapper {
+                            tag: self.reader.src(tree.nodes[child].span.clone())?,
+                            styles: Vec::new(),
+                            href: None,
+                        });
+                        self.current = None;
+                    }
                     self.text("\n")?;
+                    if suo {
+                        self.wrappers.pop();
+                        self.current = None;
+                    }
                     self.ignore = false;
                 }
                 "text:span" | "text:a" | "loext:content-control" => {
@@ -736,11 +762,18 @@ impl<'a> Inlines<'_, 'a> {
                             .then(|| element.attr("xlink:href").unwrap_or("").to_string()),
                     });
                     self.current = None;
+                    let prima = self.out.len();
                     if element.open != tree.nodes[child].span {
                         self.walk(child)?;
                     }
                     self.wrappers.pop();
                     self.current = None;
+                    // Un controllo o un'ancora senza testo è qualcosa che c'è,
+                    // non un aspetto senza lettere.
+                    if self.out.len() == prima && element.name != "text:span" {
+                        let atom = self.atom(child)?;
+                        self.out.push(atom);
+                    }
                 }
                 _ => {
                     let atom = self.atom(child)?;
@@ -893,7 +926,9 @@ fn describe(tree: &Tree, id: NodeId) -> (AtomKind, String, Option<(f32, f32)>) {
         | "text:user-index-mark-end"
         | "text:change"
         | "text:change-start"
-        | "text:change-end" => (AtomKind::Marker, String::new(), None),
+        | "text:change-end"
+        | "text:a"
+        | "loext:content-control" => (AtomKind::Marker, String::new(), None),
         _ if name.starts_with("draw:") => (AtomKind::Shape, String::new(), size()),
         _ if name.starts_with("text:") => (AtomKind::Field, text(), None),
         _ => (AtomKind::Opaque, text(), None),
@@ -914,7 +949,7 @@ fn text_of(tree: &Tree, id: NodeId) -> String {
 
 /// Il testo di un oggetto come etichetta: spazi compressi, al più 200
 /// caratteri.
-fn label(text: &str) -> String {
+pub(crate) fn label(text: &str) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     words.join(" ").chars().take(200).collect()
 }

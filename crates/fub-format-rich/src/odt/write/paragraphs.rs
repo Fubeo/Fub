@@ -7,13 +7,13 @@ use std::ops::Range;
 use crate::blob;
 use crate::odt::keys::{self, name_of, opening, AtomKey, Level, ParaKey, RunKey};
 use crate::odt::read;
-use crate::odt::styles::{self as odt_styles, Def, LevelKind, ParaChange, TextProps};
+use crate::odt::styles::{self as odt_styles, Def, LevelKind, Opachi, ParaChange, TextProps};
 use crate::odt::xml;
 use crate::projection::{self, Align, AtomKind, Block, Inline, Line, Mark, Para, Role};
 use crate::RichError;
 
-use super::looks::{apply, cm, diff, relative, text_properties};
-use super::markup::{href_of, layers, quoted, set_attr, style_attr, sync, text};
+use super::looks::{apply, asian, cm, diff, relative, text_attrs, text_properties, Scripts};
+use super::markup::{acapo, href_of, layers, quoted, set_attr, style_attr, sync, text};
 use super::{Plan, Writer};
 
 impl<'a> Writer<'a> {
@@ -262,17 +262,19 @@ impl<'a> Writer<'a> {
 
     /// Copia lo stile automatico `auto` col genitore `parent` e, se c'è, la
     /// disposizione cambiata.
-    fn clone_para_with(
+    pub(super) fn clone_para_with(
         &mut self,
         auto: &str,
         parent: Option<String>,
         change: Option<&ParaChange>,
     ) -> Result<String, RichError> {
         let key = (auto.to_string(), parent.clone());
-        if change.is_none() {
-            if let Some(name) = self.clones.get(&key) {
-                return Ok(name.clone());
-            }
+        let known = match change {
+            None => self.clones.get(&key),
+            Some(change) => self.changed_style(Some(auto), parent.as_deref(), change),
+        };
+        if let Some(name) = known {
+            return Ok(name.clone());
         }
         let tree = self.base.content;
         let container = tree
@@ -290,6 +292,10 @@ impl<'a> Writer<'a> {
         let mut attrs = element.attrs.clone();
         set_attr(&mut attrs, "style:name", Some(name.clone()));
         set_attr(&mut attrs, "style:parent-style-name", parent.clone());
+        if let Some(start) = change.and_then(|change| change.start.as_ref()) {
+            let master = self.styles.master(parent.as_deref(), start.as_ref());
+            set_attr(&mut attrs, "style:master-page-name", master);
+        }
         let span = tree.nodes[id].span.clone();
         let raw = |range: Range<usize>| String::from_utf8_lossy(&tree.source[range]).into_owned();
         match change {
@@ -303,43 +309,53 @@ impl<'a> Writer<'a> {
                 self.auto_xml.push_str(&raw(element.open.end..span.end));
             }
             Some(change) => {
+                let scripts = Scripts::paragraph(self.scripts);
                 let mut out = xml::open_tag("style:style", &attrs, false);
-                let props = tree
-                    .elements(id)
-                    .find(|(_, e)| e.name == "style:paragraph-properties");
-                match props {
-                    Some((pid, props)) => {
-                        let pspan = tree.nodes[pid].span.clone();
-                        let mut pattrs = props.attrs.clone();
-                        apply(&mut pattrs, change);
-                        out.push_str(&raw(element.open.end..pspan.start));
-                        if props.open == pspan {
-                            out.push_str(&xml::open_tag(
-                                "style:paragraph-properties",
-                                &pattrs,
-                                true,
-                            ));
-                        } else {
-                            out.push_str(&xml::open_tag(
-                                "style:paragraph-properties",
-                                &pattrs,
-                                false,
-                            ));
-                            out.push_str(&raw(props.open.end..pspan.end));
-                        }
-                        out.push_str(&raw(pspan.end..span.end));
-                    }
-                    None => {
-                        let mut pattrs = Vec::new();
-                        apply(&mut pattrs, change);
+                let has = |name: &str| tree.elements(id).any(|(_, e)| e.name == name);
+                if !has("style:paragraph-properties") {
+                    let mut pattrs = Vec::new();
+                    apply(&mut pattrs, change);
+                    if !pattrs.is_empty() {
                         out.push_str(&xml::open_tag("style:paragraph-properties", &pattrs, true));
-                        if element.open == span {
-                            out.push_str("</style:style>");
-                        } else {
-                            out.push_str(&raw(element.open.end..span.end));
-                        }
                     }
                 }
+                for (pid, props) in tree.elements(id) {
+                    let pspan = tree.nodes[pid].span.clone();
+                    let mut pattrs = props.attrs.clone();
+                    match props.name.as_str() {
+                        "style:paragraph-properties" => apply(&mut pattrs, change),
+                        "style:text-properties"
+                            if change.text != TextProps::default()
+                                || change.opachi.is_some()
+                                || change.senza_colore =>
+                        {
+                            if change.senza_colore {
+                                set_attr(&mut pattrs, "fo:color", None);
+                                set_attr(&mut pattrs, "style:use-window-font-color", None);
+                            }
+                            if let Some(opachi) = &change.opachi {
+                                pattrs.retain(|(nome, _)| odt_styles::letto(nome));
+                                pattrs.extend(opachi.iter().cloned());
+                            }
+                            for (name, value) in text_attrs(&change.text, scripts) {
+                                set_attr(&mut pattrs, &name, Some(value));
+                            }
+                        }
+                        _ => {
+                            out.push_str(&raw(pspan));
+                            continue;
+                        }
+                    }
+                    let empty = props.open == pspan;
+                    out.push_str(&xml::open_tag(&props.name, &pattrs, empty));
+                    if !empty {
+                        out.push_str(&raw(props.open.end..pspan.end));
+                    }
+                }
+                if !has("style:text-properties") {
+                    out.push_str(&testo_di(change, scripts));
+                }
+                out.push_str("</style:style>");
                 self.auto_xml.push_str(&out);
             }
         }
@@ -353,6 +369,26 @@ impl<'a> Writer<'a> {
         if let Some(change) = change {
             def.para = def.para.changed(change);
             def.align = change.align.unwrap_or(def.align);
+            if let Some(start) = &change.start {
+                // Detto anche quando è nessuna: può averla il genitore.
+                def.start = Some(start.clone());
+            }
+            if change.senza_salto {
+                def.salto = Some("auto".into());
+            }
+            if change.senza_colore {
+                def.text.color = None;
+            }
+            def.text.over(&change.text);
+            if let Some(opachi) = &change.opachi {
+                def.opachi.clone_from(opachi);
+            }
+            self.changed.push((
+                Some(auto.to_string()),
+                def.parent.clone(),
+                change.clone(),
+                name.clone(),
+            ));
         } else {
             self.clones.insert(key, name.clone());
         }
@@ -362,13 +398,18 @@ impl<'a> Writer<'a> {
 
     /// Uno stile automatico nuovo di genitore `parent` con soltanto la
     /// disposizione `change`, o quello uguale già scritto.
-    fn para_style(&mut self, parent: Option<String>, change: &ParaChange) -> String {
+    pub(super) fn para_style(&mut self, parent: Option<String>, change: &ParaChange) -> String {
         let para = odt_styles::ParaProps::default().changed(change);
         let align = change.align.flatten();
-        if let Some(name) = self
-            .styles
-            .find_para("FubP", parent.as_deref(), &para, align)
-        {
+        // Dal pacchetto si riusano soltanto quelli scritti qui: uno del file
+        // può dire cose che qui non si vedono.
+        let known = match self.scripts {
+            true => self.changed_style(None, parent.as_deref(), change).cloned(),
+            false => self
+                .styles
+                .find_para("FubP", parent.as_deref(), &para, align),
+        };
+        if let Some(name) = known {
             return name;
         }
         let name = self.styles.fresh("FubP");
@@ -379,13 +420,21 @@ impl<'a> Writer<'a> {
         if let Some(parent) = &parent {
             attrs.push(("style:parent-style-name".into(), parent.clone()));
         }
+        let master = (change.start.as_ref())
+            .and_then(|start| self.styles.master(parent.as_deref(), start.as_ref()));
+        if let Some(master) = master {
+            attrs.push(("style:master-page-name".into(), master));
+        }
+        let text = testo_di(change, Scripts::paragraph(self.scripts));
         let mut pattrs = Vec::new();
         apply(&mut pattrs, change);
         self.auto_xml.push_str(&format!(
-            "{}{}</style:style>",
+            "{}{}{text}</style:style>",
             xml::open_tag("style:style", &attrs, false),
             xml::open_tag("style:paragraph-properties", &pattrs, true)
         ));
+        self.changed
+            .push((None, parent.clone(), change.clone(), name.clone()));
         self.styles.define(
             "paragraph",
             &name,
@@ -393,11 +442,27 @@ impl<'a> Writer<'a> {
                 parent,
                 para,
                 align,
+                start: change.start.clone(),
+                salto: change.senza_salto.then(|| "auto".into()),
+                text: change.text.clone(),
+                opachi: change.opachi.clone().unwrap_or_default(),
                 automatic: true,
                 ..Def::default()
             },
         );
         name
+    }
+
+    /// Lo stile già scritto qui da `from` con questo genitore e cambiamento.
+    fn changed_style(
+        &self,
+        from: Option<&str>,
+        parent: Option<&str>,
+        change: &ParaChange,
+    ) -> Option<&String> {
+        (self.changed.iter())
+            .find(|(a, p, c, _)| a.as_deref() == from && p.as_deref() == parent && c == change)
+            .map(|(.., name)| name)
     }
 
     fn body_style(&self) -> Option<String> {
@@ -407,7 +472,7 @@ impl<'a> Writer<'a> {
             .map(str::to_string)
     }
 
-    fn need_styles_part(&self, what: &str) -> Result<(), RichError> {
+    pub(super) fn need_styles_part(&self, what: &str) -> Result<(), RichError> {
         if self.base.styles_tree.is_none() {
             return Err(RichError::Codec(format!(
                 "odt: a document without styles.xml cannot gain the {what} style"
@@ -513,15 +578,52 @@ impl<'a> Writer<'a> {
         name
     }
 
-    fn text_style(&mut self, props: TextProps) -> String {
-        if let Some(name) = self.styles.find_text("FubT", &props) {
+    /// L'involucro di un testo con questi attributi, che il codec non legge.
+    pub(super) fn involucro(&mut self, opachi: &Opachi) -> String {
+        let nota = self.opachi.iter().find(|(suoi, _)| suoi == opachi);
+        let nome = match nota {
+            Some((_, nome)) => nome.clone(),
+            None => {
+                let nome = self.styles.fresh("FubO");
+                self.auto_xml.push_str(&format!(
+                    "<style:style style:name=\"{nome}\" style:family=\"text\">{}</style:style>",
+                    xml::open_tag("style:text-properties", opachi, true)
+                ));
+                let def = Def {
+                    opachi: opachi.clone(),
+                    automatic: true,
+                    ..Def::default()
+                };
+                self.styles.define("text", &nome, def);
+                self.opachi.push((opachi.clone(), nome.clone()));
+                nome
+            }
+        };
+        format!("<text:span text:style-name=\"{}\">", quoted(&nome))
+    }
+
+    fn text_style(&mut self, props: TextProps, testo: &str) -> String {
+        let scripts = Scripts::text(self.scripts, testo.contains(asian));
+        let solo_latino = props.size.is_none() && props.font.is_none();
+        // Uno stile che il file ha già può non dire la dimensione o il
+        // carattere delle altre scritture, e qui non si vede.
+        let known = match self.scripts && !solo_latino {
+            true => (self.sized.iter())
+                .find(|(sized, sue, _)| (sized, *sue) == (&props, scripts))
+                .map(|(.., name)| name.clone()),
+            false => self.styles.find_text("FubT", &props),
+        };
+        if let Some(name) = known {
             return name;
         }
         let name = self.styles.fresh("FubT");
         self.auto_xml.push_str(&format!(
             "<style:style style:name=\"{name}\" style:family=\"text\">{}</style:style>",
-            text_properties(&props)
+            text_properties(&props, scripts)
         ));
+        if !solo_latino {
+            self.sized.push((props.clone(), scripts, name.clone()));
+        }
         self.styles.define(
             "text",
             &name,
@@ -571,6 +673,7 @@ impl<'a> Writer<'a> {
                         Some(k) => blob::decode::<RunKey>(k)?.wrap,
                         None => Vec::new(),
                     };
+                    let a_capo = acapo(&mut wrap);
                     self.link(&mut wrap, href.as_deref());
                     let want: BTreeSet<Mark> = m.iter().copied().collect();
                     let plain = self.styles.text(plan.shown.as_deref(), &[]);
@@ -578,7 +681,7 @@ impl<'a> Writer<'a> {
                     let shown = self.styles.text(plan.shown.as_deref(), &layers(&wrap));
                     let change = diff(&want, &look, &plain, &shown);
                     if change != TextProps::default() {
-                        let name = self.text_style(change);
+                        let name = self.text_style(change, x);
                         wrap.push(format!("<text:span text:style-name=\"{}\">", quoted(&name)));
                     }
                     let got_props = self.styles.text(plan.style.as_deref(), &layers(&wrap));
@@ -591,7 +694,7 @@ impl<'a> Writer<'a> {
                         return Err(RichError::Fidelity);
                     }
                     sync(&mut stack, &wrap, out);
-                    text(x, &mut space_ok, out)?;
+                    text(x, a_capo.as_deref(), &mut space_ok, out)?;
                     expected.push(Inline::Text {
                         x: x.clone(),
                         k: None,
@@ -689,7 +792,12 @@ impl<'a> Writer<'a> {
                             "Visited_20_Internet_20_Link".into(),
                         ));
                     }
-                    wrap.insert(0, keys::rebuild("text:a", &attrs));
+                    // Dentro un controllo contenuto, che diviso in due
+                    // sarebbe due controlli con la stessa identità.
+                    let at = (wrap.iter())
+                        .rposition(|tag| name_of(tag) == "loext:content-control")
+                        .map_or(0, |at| at + 1);
+                    wrap.insert(at, keys::rebuild("text:a", &attrs));
                 }
             },
         }
@@ -738,5 +846,15 @@ impl<'a> Writer<'a> {
             )));
         }
         Ok(())
+    }
+}
+
+/// Le proprietà di testo di uno stile di paragrafo nuovo, se ne dice.
+fn testo_di(change: &ParaChange, scripts: Scripts) -> String {
+    let mut attrs = change.opachi.clone().unwrap_or_default();
+    attrs.extend(text_attrs(&change.text, scripts));
+    match attrs.is_empty() {
+        true => String::new(),
+        false => xml::open_tag("style:text-properties", &attrs, true),
     }
 }

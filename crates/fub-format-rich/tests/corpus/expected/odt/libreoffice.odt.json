@@ -7,6 +7,12 @@
     "blocks": 8,
     "comments": 0
   },
+  "corrispondenza": {
+    "completa": {
+      "blocchi": 12,
+      "oggetti": 3
+    }
+  },
   "model": {
     "outline": [
       "1 Un documento di LibreOffice",
