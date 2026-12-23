@@ -592,6 +592,7 @@ export const IT_CORNICE = {
 "sheet.desk.health": "Da sistemare",
 "sheet.desk.health_one": "Collegamento rotto: {dest}",
 "sheet.desk.health_many": "{n} collegamenti rotti",
+"sheet.desk.health_many.one": "Un collegamento rotto",
 "sheet.thread.label": "Titoli di {name}",
 
 // --- le tre modalità del pannello --------------------------------------

@@ -52112,6 +52112,7 @@ footer.pane-status .status-focus-exit:hover {
 .d-row:hover, .d-task:hover { background: var(--overlay-hover); }
 .d-row:active { background: var(--overlay-active); }
 .d-row > svg { color: var(--muted); }
+.d-row > .emo { width: 16px; flex: none; text-align: center; font-size: 13px; }
 .d-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .d-row small, .d-task small { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .d-task[data-done] .d-name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
@@ -52126,6 +52127,7 @@ footer.pane-status .status-focus-exit:hover {
 .d-card:active { transform: scale(0.99); }
 .d-card-h { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .d-card-h b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px/1.2 var(--font-reading); }
+.d-card-h .emo { width: 16px; flex: none; text-align: center; font-size: 13px; }
 .d-card-h > svg { color: var(--muted); }
 .d-card-p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .d-card small { color: var(--muted); font-size: 11.5px; }
@@ -52140,6 +52142,11 @@ footer.pane-status .status-focus-exit:hover {
 .d-pick > svg:first-child { width: 14px; height: 14px; }
 .d-link { height: 26px; padding: 0 8px; border-radius: 7px; display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 12.5px; font-weight: 600; transition: background var(--duration-state) var(--ease); }
 .d-link:hover { background: var(--sel, var(--accent-wash)); }
+/* La figura davanti al titolo nella Base vera: 8 px dal nome e il colore del
+   testo, come nella tabella finta del simulatore (`.d-base-r`); in riga, perché
+   un nome lungo si tronchi ancora coi puntini. */
+.tile button:not(.d-row) > [data-figure] { margin-right: 8px; font-size: 13px; }
+.tile button:not(.d-row) > svg[data-figure] { vertical-align: -3px; }
 .tile .cal { padding: 0 4px 4px; max-width: 420px; }
 .d-page .vuoto { position: relative; z-index: 1; padding: 6px 10px 10px 8px; color: var(--muted); font-size: 13px; line-height: 1.45; white-space: normal; }
 .d-page .vuoto b { display: block; margin-bottom: 2px; color: var(--text); font-weight: 600; }

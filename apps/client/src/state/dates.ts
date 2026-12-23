@@ -14,7 +14,7 @@ import { Race } from "../ui/race";
 import type { Lifetime } from "../ui/lifetime";
 import { onEvent } from "./kernel";
 import { systemFirstDayFor, systemLocale } from "./locale";
-import { on, openVaultRoot } from "./store";
+import { emit, on, openVaultRoot } from "./store";
 
 const TEMPLATE_PLUGIN = "fub.template";
 export const DAILY_FOLDER_KEY = "daily.folder";
@@ -224,11 +224,13 @@ async function refresh(): Promise<void> {
     const value = (key: string) => [...template, ...host].find((entry) => entry.spec.key === key)?.value;
     const nextWritten = writtenDailyFolder(value(DAILY_FOLDER_KEY));
     const nextDiary = nextWritten === "" ? await expected(findDiary()) : null;
+    const before = JSON.stringify([written, diary, format, firstDay]);
     written = nextWritten;
     diary = nextDiary;
     format = dailyFormat(value(DAILY_FORMAT_KEY));
     const day = value(FIRST_DAY_KEY);
     firstDay = WEEKDAYS.includes(day as Weekday) ? (day as Weekday) : null;
+    if (JSON.stringify([written, diary, format, firstDay]) !== before) emit("dates");
   });
 }
 

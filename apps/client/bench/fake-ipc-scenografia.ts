@@ -77,13 +77,25 @@ export const KNOWN_VAULTS = [
 // La scenografia: le risposte del canale dati che `fake.ts` non dà.
 // ---------------------------------------------------------------------------
 
+/// Le icone delle note nella scena della Scrivania: emoji e una figura, e le
+/// altre note senza, perché ogni riquadro e il foglio vuoto ne mostrino di
+/// tutte le specie.
+const DESK_ICONS: Record<string, string> = {
+  "Benvenuto.md": "👋",
+  "Progetti/Il banco che vede.md": "🔭",
+  "Guida/Frammenti di codice.md": "🧩",
+  "Casa/Affitto di via Roma.md": "fub:home",
+  "Opere/Annunciazione.md": "🎨",
+  "Opere/La lettrice.md": "fub:book",
+};
+
 /// Le icone del vault: le figure monocrome `fub:<nome>`, come il mockup. Con
 /// `?icone=emoji` tornano le emoji di prima, perché una scena le possa ancora
 /// fotografare; ogni altro valore del parametro vale le figure.
 const ICONS: Record<string, string> =
   params.get("icone") === "emoji"
     ? { "Benvenuto.md": "👋", Guida: "📘", Diario: "📅" }
-    : { Guida: "fub:book", Diario: "fub:calendar" };
+    : { Guida: "fub:book", Diario: "fub:calendar", ...(params.get("scrivania") === "1" ? DESK_ICONS : {}) };
 
 /// L'organizzazione del vault con cui il banco parte: due note appuntate, le
 /// icone, uno spazio. Il finto la tiene (`createFakeHost`) e la fa seguire alle

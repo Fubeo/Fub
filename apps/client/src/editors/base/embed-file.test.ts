@@ -146,6 +146,24 @@ describe("una Base incorporata: file o blocco", () => {
     } finally { done(); }
   });
 
+  it("la figura davanti al titolo c'è solo se chi monta la chiede", async () => {
+    reset();
+    const plain = embed(fromFile(), BASE);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const figure = (doc: string): Element => Object.assign(document.createElement("i"), { title: doc });
+    const unmount = mountBaseEmbed(host, fromFile(), { container: BASE, figure }, undefined, () => {});
+    try {
+      await ready(plain.host);
+      await ready(host);
+      expect(plain.host.querySelector(".base-title > i")).toBeNull();
+      const row = host.querySelector<HTMLElement>(".base-table tbody tr[data-doc]")!;
+      const title = row.querySelector<HTMLElement>(".base-title")!;
+      expect(title.firstElementChild!.getAttribute("title")).toBe(row.dataset.doc);
+      expect(title.textContent).toBe(plain.host.querySelector(".base-title")!.textContent);
+    } finally { plain.done(); unmount?.(); host.remove(); }
+  });
+
   it("da un blocco ```base``` della nota resta da leggere, e la barra dice perché", async () => {
     reset();
     const { host, done } = embed(fromBlock(), NOTE);

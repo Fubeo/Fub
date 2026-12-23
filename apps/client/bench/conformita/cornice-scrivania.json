@@ -1765,6 +1765,60 @@
         "fub": {}
       }
     },
+    "scrivania.scheda.emoji": {
+      "chiaro-1280": {
+        "prototipo": ".d-card-h > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".d-card-h > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".d-card-h > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".d-card-h > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
+        },
+        "fub": {}
+      }
+    },
     "scrivania.scheda.titolo": {
       "chiaro-1280": {
         "prototipo": ".d-card-h > b",
@@ -2105,6 +2159,60 @@
           "height": "16px",
           "color": "rgb(158, 167, 161)",
           "stroke-width": "1.5px"
+        },
+        "fub": {}
+      }
+    },
+    "scrivania.riga.emoji": {
+      "chiaro-1280": {
+        "prototipo": ".tile[data-tile=\"recent\"] .d-row > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".tile[data-tile=\"recent\"] .d-row > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
+        },
+        "fub": {}
+      },
+      "chiaro-760": {
+        "prototipo": ".tile[data-tile=\"recent\"] .d-row > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
+        },
+        "fub": {}
+      },
+      "scuro-760": {
+        "prototipo": ".tile[data-tile=\"recent\"] .d-row > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
         },
         "fub": {}
       }
@@ -3615,6 +3723,34 @@
           "height": "16px",
           "color": "rgb(158, 167, 161)",
           "stroke-width": "1.5px"
+        },
+        "fub": {}
+      }
+    },
+    "vuoto.riga.emoji": {
+      "chiaro-1280": {
+        "prototipo": ".e-group .d-row > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".e-group .d-row > .emo",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "width": "16px",
+          "flex-grow": "0",
+          "flex-shrink": "0",
+          "text-align": "center",
+          "font-size": "13px",
+          "line-height": "18.85px"
         },
         "fub": {}
       }

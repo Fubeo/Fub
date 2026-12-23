@@ -118,6 +118,8 @@ export const VISTE = {
 const FILA = ["display", "align-items", "justify-content"];
 const CARTA = ["border-radius", "background-color", "box-shadow"];
 const TESTO = ["color", "font"];
+/// L'emoji di una nota, al posto della figura.
+const EMOJI = ["width", "flex-grow", "flex-shrink", "text-align", "font-size", "line-height"];
 const CARATTERE = ["letter-spacing", "text-transform"];
 const uguale = (id, vista, selettore, proprieta, altro = {}) => ({ id, vista, prototipo: selettore, app: selettore, proprieta, ...altro });
 const passaggio = (id, vista, selettore, proprieta, altro = {}) =>
@@ -161,6 +163,7 @@ export const PEZZI = [
   passaggio("scrivania.scheda.passaggio", "scrivania", SCHEDA, ["transform", "box-shadow"]),
   uguale("scrivania.scheda.testata", "scrivania", ".d-card-h", ["gap", "display", "align-items"]),
   uguale("scrivania.scheda.figura", "scrivania", ".d-card-h > svg", ["width", "height", "color", "stroke-width"]),
+  uguale("scrivania.scheda.emoji", "scrivania", ".d-card-h > .emo", EMOJI),
   uguale("scrivania.scheda.titolo", "scrivania", ".d-card-h > b", ["overflow", "text-overflow", "white-space", ...TESTO]),
   uguale("scrivania.scheda.estratto", "scrivania", ".d-card-p", ["display", "-webkit-line-clamp", "overflow", "color", "font-size", "line-height"]),
   uguale("scrivania.scheda.cartella", "scrivania", ".d-card > small", ["color", "font-size", "opacity"]),
@@ -168,6 +171,7 @@ export const PEZZI = [
   uguale("scrivania.riga", "scrivania", RIGA, ["min-height", "gap", "padding", "border-radius", "background-color", "color", "font-size", "cursor", ...FILA]),
   passaggio("scrivania.riga.passaggio", "scrivania", RIGA, ["background-color"]),
   uguale("scrivania.riga.figura", "scrivania", `${RIGA} > svg`, ["width", "height", "color", "stroke-width"]),
+  uguale("scrivania.riga.emoji", "scrivania", `${RIGA} > .emo`, EMOJI),
   uguale("scrivania.riga.nome", "scrivania", `${RIGA} > .d-name`, ["flex-grow", "overflow", "text-overflow", "color"]),
   uguale("scrivania.riga.nota", "scrivania", `${RIGA} > small`, ["max-width", "color", "font-size", "font-variant-numeric"]),
   uguale("scrivania.compito", "scrivania", COMPITO, ["min-height", "gap", "padding", "border-radius", "background-color", "color", "font-size", ...FILA]),
@@ -209,6 +213,7 @@ export const PEZZI = [
   uguale("vuoto.riga", "foglio-vuoto", ".e-group .d-row", ["min-height", "gap", "padding", "border-radius", "background-color", "color", "font-size", ...FILA]),
   passaggio("vuoto.riga.passaggio", "foglio-vuoto", ".e-group .d-row", ["background-color"]),
   uguale("vuoto.riga.figura", "foglio-vuoto", ".e-group .d-row > svg", ["width", "height", "color", "stroke-width"]),
+  uguale("vuoto.riga.emoji", "foglio-vuoto", ".e-group .d-row > .emo", EMOJI),
   uguale("vuoto.riga.nota", "foglio-vuoto", ".e-group .d-row > small", ["max-width", "color", "font-size"]),
   uguale("vuoto.scrivania", "foglio-vuoto", ".e-desk", ["height", "margin-top", "padding", "gap", "border-radius", "color", "font-size", "font-weight", ...FILA]),
   uguale("vuoto.scrivania.figura", "foglio-vuoto", ".e-desk > svg", ["width", "height", "color", "stroke-width"]),
@@ -251,6 +256,10 @@ async function spostaDivisore(page) {
   await page.focus(".d-split");
   for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowRight");
 }
+/// Il fuoco sulla presa, e il primo riquadro scende di un posto: dove arriva
+/// dipende da quanto è alto il vicino, e la corsa è la stessa.
+const presa = (page) => page.focus(`${APPUNTATE} .box-grip`);
+const scende = (page) => page.keyboard.press("Control+Shift+ArrowDown");
 async function premuto(page) {
   await page.hover(GESTO);
   await page.mouse.down();
@@ -261,6 +270,7 @@ export const ANIMAZIONI = [
   inTutti("scrivania.divisore", spostaDivisore, (page) => page.locator(".d-split").dispatchEvent("dblclick"), [
     ["colonna", ".d-col", ["geometria"], { corsa: true }],
   ]),
+  inTutti("scrivania.sposta", presa, scende, [["appuntate", APPUNTATE, ["geometria"], { corsa: true }]]),
   inTutti("scrivania.scheda", niente, (page) => page.hover(SCHEDA), [["scheda", SCHEDA, ["geometria"]]]),
   inTutti("scrivania.gesto", (page) => page.hover(GESTO), premuto, [["gesto", GESTO, ["geometria"]]]),
 ];
