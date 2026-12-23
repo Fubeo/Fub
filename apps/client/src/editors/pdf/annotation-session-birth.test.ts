@@ -10,7 +10,7 @@ vi.mock("../../ui/notify", () => ({ notify: (message: string) => notices.push(me
 
 import { t } from "../../i18n/strings";
 import { DocumentSessionCollection } from "../../state/document-session";
-import { HELD_WAIT_MS, LEAVE_WAIT_MS } from "../../state/document-session-held";
+import { Closing, HELD_WAIT_MS, LEAVE_WAIT_MS } from "../../state/document-session-held";
 import { fakeApi } from "../../state/document-session-test-support";
 import { commitFields, fieldsHold } from "../../state/open-fields";
 import { createAnnotationSession, type PdfAnnotationSession } from "./annotation-session";
@@ -231,19 +231,20 @@ describe("un segno mentre il file delle annotazioni nasce", () => {
     const session = open();
     await session.open();
     void session.add(1, rect(10));
-    const first = commitFields();
+    const first = commitFields(HELD_WAIT_MS, new Set(), new Closing());
     await vi.advanceTimersByTimeAsync(HELD_WAIT_MS);
     await expect(first).resolves.toEqual([
       { doc: "Bando.pdf", reason: t("document.held_leave", { reason: t("document.held_no_answer") }) },
     ]);
     expect(fieldsHold()).toBe(true);
-    const second = commitFields();
+    const closing = new Closing();
+    const second = commitFields(HELD_WAIT_MS, new Set(), closing);
     await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS);
     await expect(second).resolves.toEqual([]);
-    expect(fieldsHold()).toBe(false);
+    expect(fieldsHold(closing)).toBe(false);
     // Un segno nuovo ha di nuovo tutto il suo tempo.
     void session.add(1, rect(80));
-    expect(fieldsHold()).toBe(true);
+    expect(fieldsHold(closing)).toBe(true);
     // E se l'host risponde, a finestra rimasta aperta, i segni entrano.
     births[0]!.resolve();
     await vi.runAllTimersAsync();

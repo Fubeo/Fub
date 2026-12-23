@@ -686,6 +686,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
       if (closed) return;
       showPlan(t("import.done_title"), merged);
       submit.hidden = true;
+      frame.taken();
       undo.hidden = false;
       cancel.textContent = t("app.close");
       working(false);

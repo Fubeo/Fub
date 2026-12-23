@@ -17,6 +17,7 @@
 //   intestazioni; negli altri la nota lo dice.
 import { composingKey } from "../../../kit/ime";
 import { officePop, officePopOff } from "../../../kit/office-bar";
+import { declareField } from "../../../state/open-fields";
 import type { DocBandState } from "../engine/protocol";
 import { barText as t } from "./strings";
 
@@ -71,7 +72,14 @@ export function openBandForm(anchor: HTMLElement, o: BandFormOptions): void {
 
   officePop(
     anchor,
-    (root) => {
+    (root, own) => {
+      // La pausa di chi scrive: chi porta via la pagina manda subito il testo.
+      own.add(declareField({
+        name: () => t(o.which),
+        holds: () => timer !== undefined,
+        text: () => input?.value ?? null,
+        commit: flush,
+      }));
       root.classList.add("of-form");
       // L'interruttore di `togHTML` del simulatore (`core.js`).
       const tog = el("button", "tog");

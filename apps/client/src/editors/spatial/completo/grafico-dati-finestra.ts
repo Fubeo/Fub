@@ -151,6 +151,12 @@ export function datiDelFoglio(foglio: Foglio): DatiGrafico | { readonly riga: nu
   return { serie: [...foglio.serie], categorie: [...foglio.categorie], righe };
 }
 
+/// I testi scritti e il loro posto: una riga vuota aggiunta non è testo.
+function scritti(foglio: Foglio): string {
+  return JSON.stringify([foglio.serie, foglio.categorie, ...foglio.celle].map((testi) =>
+    testi.flatMap((testo, i) => (testo.trim() === "" ? [] : [[i, testo.trim()]]))));
+}
+
 /// Le parole della finestra: quelle della famiglia «grafici» (`dati:*`), o la chiave.
 export type ParoleDati = (chiave: string, valori?: Readonly<Record<string, string>>) => string;
 
@@ -192,6 +198,9 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
     info.hidden = testo === "";
   };
 
+  /// Si è scritto dopo l'ultima lettura, e «Applica» non l'ha ancora mandato.
+  let cambiato = false;
+  let prima = "";
   const cella = (valore: string, nome: string, cambia: (v: string) => void): HTMLTableCellElement => {
     const td = document.createElement("td");
     const campo = document.createElement("input");
@@ -200,6 +209,7 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
     campo.value = valore;
     campo.setAttribute("aria-label", nome);
     const suInput = (): void => {
+      cambiato = true;
       cambia(campo.value);
       dimmi(null);
     };
@@ -265,6 +275,8 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
       return;
     }
     foglio = foglioDi(letto.dati);
+    cambiato = false;
+    prima = scritti(foglio);
     tipo = letto.tipo;
     dimmi(null);
     mostra();
@@ -329,6 +341,9 @@ export function apriFinestraDatiGrafico(porta: PortaDatiGrafico, parola: ParoleD
     dismissValue: "chiudi",
     lifetime: own,
     className: "draw-graph-data-dialog",
+    // Le celle si rifanno a ogni riga e colonna, e «Applica» lascia aperto: il
+    // conto lo tiene il foglio.
+    typed: () => cambiato && scritti(foglio) !== prima,
     confirm: (valore) => {
       if (valore === "chiudi") return true;
       if (valore === "ripristina") {

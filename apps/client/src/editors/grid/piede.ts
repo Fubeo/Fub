@@ -4,10 +4,12 @@
 // (`PLAN-ui/src/xlsx-edit.js` 50–55, 328–353, 397–401; `xlsx-ops.js` 432–450).
 
 import { ofNight } from "../../kit/office-bar/palettes";
+import { t } from "../../i18n/strings";
 import { animate } from "../../moto/animate";
 import { createGlider } from "../../moto/glider";
 import { motionLevel } from "../../moto/level";
 import { SPRINGS } from "../../moto/spring";
+import { declareField } from "../../state/open-fields";
 import { iconEl } from "../../ui/icons";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import { piedeText } from "./piede-strings";
@@ -259,9 +261,22 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     placeThumb(false);
 
     let over = false;
-    let asking = false;
+    /// Il foglio sta rispondendo: vero se ha preso il nome.
+    let asking: Promise<boolean> | null = null;
+    // Uscire dal campo scrive il nome, e chiudere Fub pure.
+    const undeclare = declareField({
+      name: () => piedeText("sheetName"),
+      holds: () => !over && (asking !== null || (input.isConnected && input.value.trim() !== "" && input.value.trim() !== sheet.name)),
+      text: () => (asking ? null : input.value),
+      commit: async () => {
+        end(true);
+        if (await asking === false) throw new Error(t("document.held_refused"));
+      },
+    });
+    life.add(undeclare);
     const close = () => {
       over = true;
+      undeclare();
       editingId = null;
       if (life.closed) return;
       renderTabs();
@@ -274,24 +289,25 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
         close();
         return;
       }
-      asking = true;
-      void Promise.resolve(name ? deps.onRenameSheet?.(sheetId, name) : false).then(
+      asking = Promise.resolve(name ? deps.onRenameSheet?.(sheetId, name) : false).then(
         (taken) => {
-          asking = false;
-          if (life.closed || over) return;
+          asking = null;
+          if (life.closed || over) return true;
           if (taken) {
             close();
-            return;
+            return true;
           }
           // Il nome non va: la linguetta scuote la testa e il campo resta.
           if (motionLevel() !== "reduced") {
             btn.animate?.([{ translate: "0" }, { translate: "-3px" }, { translate: "3px" }, { translate: "0" }], 180);
           }
           if (input.isConnected) input.focus();
+          return false;
         },
         () => {
-          asking = false;
+          asking = null;
           if (!life.closed && !over) close();
+          return true;
         },
       );
     };
