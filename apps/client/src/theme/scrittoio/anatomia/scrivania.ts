@@ -31,6 +31,7 @@ export const SCRIVANIA: PartAnatomy = {
         "d-row",
         "d-task",
         "d-name",
+        "emo",
         "late",
         "d-sub",
         "d-more",

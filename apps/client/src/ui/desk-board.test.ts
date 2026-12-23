@@ -380,6 +380,16 @@ describe("desk-board (T12)", () => {
     expect(said("pinned", 1)).toBe("e un'altra");
     expect(said("tasks", 3)).toBe("e altri 3");
     expect(said("tasks", 1)).toBe("e un altro");
+    const unread = (n: number) => {
+      const payload = makePayload();
+      Object.assign(payload.cols[0][1]!.data as object, { unread: n });
+      const { element, teardown } = board(payload);
+      const text = element.querySelector('.tile[data-tile="tasks"] .d-more')!.textContent;
+      teardown();
+      return text;
+    };
+    expect(unread(2)).toBe("Altre 2 note con scadenze non lette.");
+    expect(unread(1)).toBe("Un'altra nota con scadenze non letta.");
   });
 
   it("la presa apre il menu anche col clic di Invio, Spazio e lettori di schermo, che non ha puntatore", () => {

@@ -95,6 +95,17 @@ describe("settings-controls (T7)", () => {
     expect(mocks.setSetting).toHaveBeenCalledWith("appearance.theme", "dark");
   });
 
+  it("cards: la voce di un carattere mostra il suo campione", () => {
+    const entry = choiceEntry("appearance.font", "newsreader", [
+      { value: "newsreader", label: "Newsreader" },
+      { value: "literata", label: "Literata" },
+    ]);
+    const el = renderMappedControl(entry, { key: entry.spec.key, form: "cards", art: "tx", face: "read" }, "setting-appearance.font")!;
+    const arts = [...el.querySelectorAll<HTMLElement>(".setting-card-art")];
+    expect(arts.map((art) => art.textContent)).toEqual(["AgLe luci arrivano", "AgLe luci arrivano"]);
+    expect(arts.map((art) => /Newsreader|Literata/.exec(art.style.fontFamily)?.[0])).toEqual(["Newsreader", "Literata"]);
+  });
+
   it("pick: apre il menu con voci menuitemradio e scrive la scelta", () => {
     const entry = choiceEntry("locale.language", "it", [
       { value: "it", label: "Italiano" },

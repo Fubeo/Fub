@@ -703,7 +703,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       // avere più: il gesto si annulla. Tratto e forma si scrivono alla fine,
       // sul livello che c'è allora.
       if (ctx.current !== null && (ctx.current.kind === "select" || ctx.current.kind === "erase")) cancelGesture();
-      ctx.engine = following(next);
+      ctx.receive(next);
       refresh();
     },
     recordText(next) {
@@ -712,7 +712,7 @@ export function createDrawEditor(host: HTMLElement, initial: SceneEngine, owner:
       if (ctx.disposed || !editable() || next.model === null || next.status !== "fubdraw") return false;
       if (ctx.current !== null && (ctx.current.kind === "select" || ctx.current.kind === "erase")) cancelGesture();
       const from = ctx.engine;
-      ctx.engine = following(next);
+      ctx.receive(next);
       history.recordSwap("draw.action.source", from, ctx.engine);
       refresh();
       return true;

@@ -16,6 +16,8 @@ export interface SwitcherPreviewContext {
   readonly folder: string;
   readonly where: string;
   readonly text?: string;
+  /// Le pagine di un PDF e quanto se n'è letto (`ui/read-progress.ts`).
+  readonly reading?: { readonly pages: number; readonly pct: number } | null;
   readonly host: HTMLElement;
   readonly signal: AbortSignal;
 }
@@ -43,8 +45,15 @@ export function previewKindOf(tab: Tab): string {
   return tab.doc.slice(dot + 1).toLowerCase() || "md";
 }
 
+interface MetaRow {
+  readonly icon: string;
+  readonly text: string;
+  /// Quanto si è letto, in evidenza dopo il testo.
+  readonly read?: string;
+}
+
 /// Le righe con l'icona sotto l'anteprima: cartella, misura, dove si vede.
-export function appendMeta(host: HTMLElement, rows: readonly { readonly icon: string; readonly text: string }[]): void {
+export function appendMeta(host: HTMLElement, rows: readonly MetaRow[]): void {
   const meta = document.createElement("div");
   meta.className = "sw-meta";
   for (const row of rows) {
@@ -54,10 +63,25 @@ export function appendMeta(host: HTMLElement, rows: readonly { readonly icon: st
     if (ico) line.append(ico);
     const span = document.createElement("span");
     span.textContent = row.text;
+    if (row.read) {
+      const read = document.createElement("span");
+      read.className = "sw-read";
+      read.textContent = row.read;
+      span.append(" · ", read);
+    }
     line.append(span);
     meta.append(line);
   }
   host.append(meta);
+}
+
+/// «240 pagine · letto il 16%»: la percentuale solo per un PDF lungo già letto.
+function readingRow({ pages, pct }: NonNullable<SwitcherPreviewContext["reading"]>): MetaRow {
+  return {
+    icon: "f-pdf",
+    text: pages === 1 ? t("legato.read.page_one") : t("legato.read.pages", { count: String(pages) }),
+    read: pct > 0 ? t("legato.read.switcher", { pct }) : undefined,
+  };
 }
 
 /// Resa predefinita per una nota Markdown (`.sw-page`).
@@ -86,6 +110,7 @@ function renderMarkdownPreview(ctx: SwitcherPreviewContext): void {
   const words = raw.trim() ? raw.trim().split(/\s+/).length : 0;
   appendMeta(ctx.host, [
     { icon: "folder", text: ctx.folder || t("finestra.switcher.vault") },
+    ...(ctx.reading ? [readingRow(ctx.reading)] : []),
     ...(words > 0 ? [{ icon: "file", text: t("finestra.switcher.words", { count: String(words) }) }] : []),
     { icon: "eye", text: ctx.where },
   ]);

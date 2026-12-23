@@ -320,6 +320,110 @@
         },
         "fub": {}
       }
+    },
+    "legato.lettura": {
+      "chiaro-1280": {
+        "prototipo": ".pane[data-focus] .ph-doc > .rp-bar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "left": "6px",
+          "right": "6px",
+          "bottom": "1px",
+          "height": "2px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-image": "linear-gradient(90deg, rgb(0, 110, 70) 16%, rgb(209, 218, 212) 0px)",
+          "opacity": "0.85",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane[data-focus] .ph-doc > .rp-bar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "left": "6px",
+          "right": "6px",
+          "bottom": "1px",
+          "height": "2px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-image": "linear-gradient(90deg, rgb(83, 196, 142) 16%, rgb(41, 51, 45) 0px)",
+          "opacity": "0.85",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      }
+    },
+    "legato.lettura.fuori-fuoco": {
+      "chiaro-1280": {
+        "prototipo": ".pane:not([data-focus]) .ph-doc > .rp-bar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "left": "6px",
+          "right": "6px",
+          "bottom": "1px",
+          "height": "2px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-image": "linear-gradient(90deg, rgb(0, 110, 70) 16%, rgb(209, 218, 212) 0px)",
+          "opacity": "0.5",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".pane:not([data-focus]) .ph-doc > .rp-bar",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "position": "absolute",
+          "left": "6px",
+          "right": "6px",
+          "bottom": "1px",
+          "height": "2px",
+          "border-top-left-radius": "1px",
+          "border-top-right-radius": "1px",
+          "border-bottom-right-radius": "1px",
+          "border-bottom-left-radius": "1px",
+          "background-image": "linear-gradient(90deg, rgb(83, 196, 142) 16%, rgb(41, 51, 45) 0px)",
+          "opacity": "0.5",
+          "pointer-events": "none"
+        },
+        "fub": {}
+      }
+    },
+    "legato.lettura.tavola": {
+      "chiaro-1280": {
+        "prototipo": ".sw-prev .sw-read",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(0, 110, 70)",
+          "font-variant-numeric": "tabular-nums",
+          "font-size": "12px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      },
+      "scuro-1280": {
+        "prototipo": ".sw-prev .sw-read",
+        "contesto": "interfaccia",
+        "proprieta": {
+          "color": "rgb(83, 196, 142)",
+          "font-variant-numeric": "tabular-nums",
+          "font-size": "12px",
+          "font-weight": "400"
+        },
+        "fub": {}
+      }
     }
   }
 }
