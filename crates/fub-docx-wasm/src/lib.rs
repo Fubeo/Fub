@@ -20,6 +20,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 pub mod abi;
+mod anchors;
 pub mod api;
 mod carry;
 mod cells;
@@ -36,4 +37,6 @@ pub mod running;
 pub mod state;
 mod stories;
 pub mod styles;
+#[cfg(test)]
+mod typing_tests;
 pub mod view;

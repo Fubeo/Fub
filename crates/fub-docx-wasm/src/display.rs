@@ -47,7 +47,7 @@ use wordcraft_doc::connector::LineCap;
 use wordcraft_doc::graphic::PathSeg;
 use wordcraft_doc::Rgb;
 use wordcraft_fonts::FontFace;
-use wordcraft_layout::display::{Draw, Paint};
+use wordcraft_layout::display::{Band, Draw, Paint};
 
 /// Il colore `#rrggbb`.
 fn hex(c: &Rgb) -> String {
@@ -377,12 +377,17 @@ fn group(m: [f32; 6], items: &[Draw], out: &mut Vec<Value>, skipped: &mut usize)
 /// La pagina intera: `{"w", "h", "d", "hf", "skip"}`. Le prime `hf` voci di
 /// `d` sono l'intestazione e il piè di pagina, a piena forza: quanto
 /// sbiadirle, o sbiadire il corpo mentre si scrive lì, lo sa il riquadro.
-pub fn page_json(w: f32, h: f32, header: &[Draw], body: &[Draw]) -> String {
+/// La lista di una fascia porta anche `y`, da dove a dove vale.
+pub fn page_json(w: f32, h: f32, band: Option<Band>, header: &[Draw], body: &[Draw]) -> String {
     let (mut d, mut skipped) = (Vec::new(), 0usize);
     push_draws(header, &mut d, &mut skipped);
     let hf = d.len();
     push_draws(body, &mut d, &mut skipped);
-    json!({"w": w, "h": h, "d": d, "hf": hf, "skip": skipped}).to_string()
+    let mut page = json!({"w": w, "h": h, "d": d, "hf": hf, "skip": skipped});
+    if let Some(band) = band {
+        page["y"] = json!([band.top, band.bottom]);
+    }
+    page.to_string()
 }
 
 #[cfg(test)]

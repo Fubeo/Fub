@@ -138,4 +138,86 @@ describe("i tasselli delle pagine (T19)", () => {
     expect(painter.paint(paper, A4, top)).toBe(1);
     expect(painter.paint(paper, A4, top)).toBe(0);
   });
+
+  it("di una fascia dipinge i tasselli che ci stanno interi; quella dopo, della stessa versione, solo gli altri", () => {
+    const { painter, paper } = setup();
+    const long = { ...A4, h: 4096 };
+    const view = { pxPerPt: 1, dpr: 1, visible: { left: 0, top: 0, right: 595, bottom: 2048 } };
+    // Due colonne: l'ultima di 83 px. Righe 0-3, e la 4 per il margine.
+    expect(painter.span(long.w, long.h, view)).toEqual([0, 2560]);
+    const stamp = {};
+    expect(painter.paint(paper, { ...long, y: [0, 1100] }, view, stamp)).toBe(4);
+    expect(paper.querySelectorAll("canvas")).toHaveLength(4);
+    expect(painter.paint(paper, { ...long, y: [900, 3000] }, view, stamp)).toBe(6);
+    expect(painter.paint(paper, { ...long, y: [900, 3000] }, view, stamp)).toBe(0);
+    // Un'altra versione: i tasselli fuori dalla sua fascia non restano quelli di prima.
+    expect(painter.paint(paper, { ...long, y: [900, 3000] }, view, {})).toBe(6);
+    expect(paper.querySelectorAll("canvas")).toHaveLength(6);
+  });
+
+  it("fuori dalla fascia che il motore segue i tasselli si rifanno, dentro no", () => {
+    const { painter, paper } = setup();
+    const long = { ...A4, h: 4096 };
+    const view = { pxPerPt: 1, dpr: 1, visible: { left: 0, top: 0, right: 595, bottom: 2048 } };
+    const stamp = {};
+    expect(painter.paint(paper, { ...long, y: [0, 4096] }, view, stamp)).toBe(10);
+    painter.stale(paper, [0, 1100]);
+    expect(painter.paint(paper, { ...long, y: [0, 4096] }, view, stamp)).toBe(6);
+  });
+
+  it("l'ultima riga cresce con la pagina: la tela troppo corta si rifà", () => {
+    const { painter, paper } = setup();
+    const view = { pxPerPt: 1, dpr: 1, visible: { left: 0, top: 0, right: 595, bottom: 900 } };
+    painter.paint(paper, { ...A4, h: 800 }, view, {});
+    painter.paint(paper, { ...A4, h: 900 }, view, {});
+    const heights = [...paper.querySelectorAll("canvas")].map((tile) => tile.height);
+    expect(heights.sort((a, b) => a - b)).toEqual([388, 388, 512, 512]);
+  });
+
+  // Oltre `DX_MAXPX` la densità dipende dall'altezza della pagina.
+  const places = (paper: HTMLElement) =>
+    [...paper.querySelectorAll("canvas")].map(({ style, width, height }) => [style.left, style.top, style.width, style.height, width, height].join(" ")).sort();
+  const long = (h: number): PageDisplay => ({ ...A4, w: 500, h });
+
+  it("oltre il tetto la pagina che si allunga sposta i tasselli tenuti dove li metterebbe un pittore nuovo", () => {
+    const { painter, paper } = setup();
+    const bottom = 399_700;
+    const view = { pxPerPt: 1, dpr: 1, visible: { left: 0, top: bottom - 4000, right: 500, bottom } };
+    painter.paint(paper, long(400_000), view);
+    const first = new Set(paper.querySelectorAll("canvas"));
+    let kept = 0;
+    for (let i = 1; i <= 20; i++) {
+      const page = long(400_000 + 14 * i);
+      painter.paint(paper, page, view);
+      kept += [...paper.querySelectorAll("canvas")].filter((tile) => first.has(tile)).length;
+      const fresh = setup();
+      fresh.painter.paint(fresh.paper, page, view);
+      expect(places(paper), `altezza ${page.h}`).toEqual(places(fresh.paper));
+    }
+    // Le tele si tengono davvero: non si rifanno a ogni Invio.
+    expect(kept).toBeGreaterThan(0);
+  });
+
+  it("oltre il tetto un tassello fuori vista non resta con la densità di prima", () => {
+    const { painter, paper } = setup();
+    const view = (top: number) => ({ pxPerPt: 1, dpr: 1, visible: { left: 0, top, right: 500, bottom: top + 800 } });
+    painter.paint(paper, long(400_000), view(100_000));
+    painter.paint(paper, long(400_000), view(300_000));
+    // Scorrendo si tengono tutti; con un'altra altezza solo quelli che si ridipingono.
+    expect(places(paper).length).toBeGreaterThan(painter.paint(paper, long(400_014), view(300_000)));
+    const fresh = setup();
+    fresh.painter.paint(fresh.paper, long(400_014), view(300_000));
+    expect(places(paper)).toEqual(places(fresh.paper));
+  });
+
+  it("oltre il tetto un altro zoom, che non cambia la densità, rimette i tasselli al loro posto", () => {
+    const { painter, paper } = setup();
+    const view = (pxPerPt: number) => ({ pxPerPt, dpr: 1, visible: { left: 0, top: 100_000 * pxPerPt, right: 500 * pxPerPt, bottom: 100_800 * pxPerPt } });
+    const page = long(400_000);
+    painter.paint(paper, page, view(1));
+    painter.paint(paper, page, view(1.5));
+    const fresh = setup();
+    fresh.painter.paint(fresh.paper, page, view(1.5));
+    expect(places(paper)).toEqual(places(fresh.paper));
+  });
 });

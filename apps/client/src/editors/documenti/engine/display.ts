@@ -152,6 +152,8 @@ export interface PageDisplay {
   readonly hf?: number;
   /** Voci che il ponte non sa ancora dire. */
   readonly skip: number;
+  /** Di una fascia soltanto (`paint/bands.ts`): da dove a dove vale, in punti. */
+  readonly y?: readonly [number, number];
 }
 
 /**
@@ -286,6 +288,7 @@ export function isPageDisplay(value: unknown): value is PageDisplay {
     Number.isInteger(value.skip) &&
     (value.skip as number) >= 0 &&
     isItems(value.d, 0) &&
+    (value.y === undefined || (Array.isArray(value.y) && value.y.length === 2 && value.y.every(isNumber))) &&
     (value.hf === undefined || (Number.isInteger(value.hf) && (value.hf as number) >= 0 && (value.hf as number) <= (value.d as readonly unknown[]).length))
   );
 }

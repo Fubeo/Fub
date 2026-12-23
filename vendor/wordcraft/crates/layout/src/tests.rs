@@ -6,6 +6,7 @@ use wordcraft_doc::{Pos, Table};
 
 mod autospace;
 mod balanced_tail;
+mod bands;
 mod bidi;
 mod budget;
 mod cell_floats;
@@ -25,6 +26,7 @@ mod nested_cant_split;
 mod nested_table;
 mod numeral;
 mod pages;
+mod resolved;
 mod styleref;
 mod table_contact;
 mod table_first_line;

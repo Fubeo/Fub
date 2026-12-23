@@ -19,11 +19,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use wordcraft_doc::para::InlineObject;
-use wordcraft_doc::{Blocks, Document, PartKind, Pos, StoryRef};
+use wordcraft_doc::{Blocks, Document, PartKind, Path, Pos, StoryRef};
 use wordcraft_engine::layout::DocLayout;
 use wordcraft_engine::Session;
 
+use crate::anchors::Anchors;
 use crate::carry::carry;
 
 /// Quante storie una dentro l'altra si risalgono al più.
@@ -57,14 +57,16 @@ pub(crate) struct Stories {
     steps: BTreeMap<u64, Arc<Names>>,
     /// Un riquadro ha scritto fuori dal corpo: da allora si tiene il conto dei posti.
     used: bool,
-    /// La versione del documento che `shown` e `places` descrivono.
+    /// La versione del documento che `anchors` e `places` descrivono.
     rev: Option<u64>,
-    /// Le storie che un lettore vede.
-    shown: BTreeSet<StoryRef>,
+    /// Le storie che un lettore vede, coi loro richiami.
+    anchors: Anchors,
+    /// I nomi con cui `places` è stato letto.
+    placed: Option<Arc<Names>>,
     /// Per nome: di quelle che non ci sono più, dove sarebbero adesso.
     places: BTreeMap<u64, Place>,
     /// Le storie che contengono quei posti, prima del comando in corso.
-    before: BTreeMap<StoryRef, Blocks>,
+    before: BTreeSet<StoryRef>,
 }
 
 impl Stories {
@@ -78,10 +80,8 @@ impl Stories {
         self.read(s);
         for place in self.places.values() {
             let story = place.pos.story;
-            if !self.before.contains_key(&story) && self.host_is_here(s, place) {
-                if let Some(blocks) = s.doc.story(story) {
-                    self.before.insert(story, blocks.clone());
-                }
+            if !self.before.contains(&story) && self.host_is_here(s, place) {
+                self.before.insert(story);
             }
         }
     }
@@ -91,16 +91,18 @@ impl Stories {
     /// Ripeti.
     pub(crate) fn after_command(&mut self, s: &Session, undone: bool) {
         self.name_all(s, undone);
-        let before = std::mem::take(&mut self.before);
+        let hosts = std::mem::take(&mut self.before);
         if !self.used || self.rev == Some(s.rev()) {
             return;
         }
         self.read(s);
+        // I blocchi di prima, solo delle storie da cui manca qualcosa.
+        let mut before: BTreeMap<StoryRef, Option<Blocks>> = BTreeMap::new();
         let mut gone = 0;
         let mut forget = Vec::new();
         for (name, place) in self.places.iter_mut().rev() {
             let part = StoryRef::Part(place.part);
-            if self.names.get(&place.part) == Some(name) && self.shown.contains(&part) {
+            if self.names.get(&place.part) == Some(name) && self.anchors.shows(part) {
                 continue;
             }
             gone += 1;
@@ -114,7 +116,13 @@ impl Stories {
                 (StoryRef::Body, _) => true,
                 (StoryRef::Part(id), host) => self.names.get(&id) == host.as_ref(),
             };
-            if let (true, Some(old), Some(new)) = (same, before.get(&story), s.doc.story(story)) {
+            if !same || !hosts.contains(&story) {
+                continue;
+            }
+            let old = before
+                .entry(story)
+                .or_insert_with(|| self.anchors.before(story));
+            if let (Some(old), Some(new)) = (old, s.doc.story(story)) {
                 let (path, off) = carry(old, new, &place.pos.path.0, place.pos.off);
                 place.pos.path.0 = path;
                 place.pos.off = off;
@@ -195,7 +203,7 @@ impl Stories {
             return true;
         };
         // Un commento si scrive nel suo pannello, non fra le storie della pagina.
-        self.shown.contains(&story)
+        self.anchors.shows(story)
             || doc
                 .parts
                 .get(&id)
@@ -262,37 +270,33 @@ impl Stories {
             return;
         }
         self.rev = Some(s.rev());
-        self.shown = s.doc.shown_stories().into_iter().collect();
-        for story in &self.shown {
+        let moved = self.anchors.update(&s.doc);
+        let named = self.placed.as_ref();
+        if !moved && named.is_some_and(|names| Arc::ptr_eq(names, &self.names)) {
+            return;
+        }
+        self.placed = Some(Arc::clone(&self.names));
+        for (story, anchors) in self.anchors.all() {
             let host = match story {
                 StoryRef::Body => None,
-                StoryRef::Part(id) => self.names.get(id).copied(),
+                StoryRef::Part(id) => self.names.get(&id).copied(),
             };
-            for path in s.doc.para_paths(*story) {
-                let Some(para) = s.doc.para(*story, &path) else {
+            for anchor in anchors {
+                // Una nota comincia col proprio segno, che non è il suo richiamo.
+                if story == StoryRef::Part(anchor.part) {
+                    continue;
+                }
+                let Some(name) = self.names.get(&anchor.part) else {
                     continue;
                 };
-                for (off, object) in para.objects_with_offsets() {
-                    let ids = match object {
-                        InlineObject::NoteRef { id, .. } => vec![*id],
-                        object => object.text_boxes(),
-                    };
-                    // Una nota comincia col proprio segno, che non è il suo richiamo.
-                    for id in ids.into_iter().filter(|id| *story != StoryRef::Part(*id)) {
-                        let Some(name) = self.names.get(&id) else {
-                            continue;
-                        };
-                        let pos = Pos::new(*story, path.clone(), off);
-                        self.places.insert(
-                            *name,
-                            Place {
-                                part: id,
-                                host,
-                                pos,
-                            },
-                        );
-                    }
-                }
+                self.places.insert(
+                    *name,
+                    Place {
+                        part: anchor.part,
+                        host,
+                        pos: Pos::new(story, Path(anchor.path.clone()), anchor.off),
+                    },
+                );
             }
         }
     }

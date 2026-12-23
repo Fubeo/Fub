@@ -64,6 +64,10 @@ pub struct LayoutCache {
     pub(crate) styleref: Option<(Blocks, u64, Arc<styleref::StyleIndex>)>,
     pub hits: u64,
     pub misses: u64,
+    /// How many body blocks the passes placed, and how many style chains they walked for it: the
+    /// cost of a layout that no timing blurs.
+    pub placed: u64,
+    pub resolved: u64,
 }
 
 impl LayoutCache {

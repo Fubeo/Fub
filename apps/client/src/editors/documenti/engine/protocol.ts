@@ -380,7 +380,8 @@ export type DocWorkerRequest =
       readonly selection: DocSelection | null;
       readonly drawing: DocDrawing;
     }
-  | { readonly type: "display"; readonly docId: number; readonly page: number }
+  /** La lista di una pagina, o della sua fascia `band` in punti. I comandi dopo dicono se è cambiata, salvo `watch` falso. */
+  | { readonly type: "display"; readonly docId: number; readonly page: number; readonly band?: readonly [number, number]; readonly watch?: false }
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
   | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number; /** Nell'intestazione o nel piè di pagina, invece che nel testo che si vede lì. */ readonly header?: boolean; /** Soltanto in questa storia: la sua lettera più vicina. */ readonly story?: DocStory; /** Nel testo, ma `null` se il punto non è su una riga o dentro una casella che si vede lì. */ readonly seen?: true }
   /** Il cursore della selezione di un riquadro, o di quella del documento con `null`. */
@@ -416,6 +417,9 @@ export type DocWorkerRequest =
   | { readonly type: "media"; readonly docId: number; readonly key: string }
   | { readonly type: "close"; readonly docId: number };
 
+/** Una lista seguita (`display` con `watch`): la pagina, e la fascia se non era intera. */
+export type DocCheckedList = readonly [page: number] | readonly [page: number, from: number, to: number];
+
 /**
  * Le risposte. `revision` conta i comandi che hanno cambiato il documento: una
  * pagina con una revisione più vecchia di quella già nota è superata, e chi la
@@ -429,6 +433,8 @@ export type DocWorkerResult =
       readonly result: unknown;
       readonly pageCount: number;
       readonly dirtyPages: readonly number[];
+      /** Le liste che `dirtyPages` ha guardato; senza, le pagine non sono cambiate. */
+      readonly checked?: readonly DocCheckedList[];
       readonly selection: DocSelection;
       readonly caret: DocCaret | null;
       readonly rects: readonly DocRect[];
