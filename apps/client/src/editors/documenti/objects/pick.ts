@@ -22,27 +22,33 @@ const upright = (object: DocObject, p: Point): Point => {
   const back = turned(p.x - cx, p.y - cy, -object.deg);
   return { x: cx + back.x, y: cy + back.y };
 };
-/** Dove si scrive in un oggetto: la casella stessa, o quelle del suo gruppo. */
-const textAreas = (object: DocObject): readonly Area[] => [...(object.textBox ? [object] : []), ...object.boxes.map(([x, y, w, h]) => ({ x, y, w, h }))];
+/**
+ * Dove si scrive in un oggetto, e `p` visto da lì: la casella stessa, che gira con lui, o quelle del suo gruppo,
+ * che il motore disegna diritte sulla pagina anche se il gruppo è ruotato.
+ */
+const textAreas = (object: DocObject, p: Point): readonly { readonly area: Area; readonly at: Point }[] => [
+  ...(object.textBox ? [{ area: object, at: upright(object, p) }] : []),
+  ...object.boxes.map(([x, y, w, h]) => ({ area: { x, y, w, h }, at: p })),
+];
 /** Una casella così stretta si prende anche da dentro: il bordo non basterebbe. */
 const narrow = (box: Area, edge: number): boolean => Math.min(box.w, box.h) <= 3 * edge;
 
 /** Se `p` sta in una casella di testo dell'oggetto. */
 export function inText(object: DocObject, p: Point): boolean {
-  const { x, y } = upright(object, p);
-  return textAreas(object).some((box) => within(x, y, box, 0));
+  return textAreas(object, p).some(({ area, at }) => within(at.x, at.y, area, 0));
 }
 /** Se `p` sta in una casella troppo stretta per scriverci con un clic, che prende l'oggetto. */
 export function inNarrowText(object: DocObject, p: Point, edge: number = EDGE): boolean {
-  const { x, y } = upright(object, p);
-  return textAreas(object).some((box) => narrow(box, edge) && within(x, y, box, 0));
+  return textAreas(object, p).some(({ area, at }) => narrow(area, edge) && within(at.x, at.y, area, 0));
 }
 
 /** Se `p` prende l'oggetto: dentro una casella di testo si scrive, la si prende dal bordo. */
 export function grabbed(object: DocObject, p: Point, edge: number = EDGE): boolean {
+  const areas = textAreas(object, p);
   const { x, y } = upright(object, p);
-  if (!within(x, y, object, edge)) return false;
-  return !textAreas(object).some((box) => !narrow(box, edge) && within(x, y, box, -edge));
+  // Una casella diritta può sporgere dal suo gruppo ruotato: lì si scrive, e il suo bordo è dell'oggetto.
+  if (!within(x, y, object, edge) && !areas.some(({ area, at }) => within(at.x, at.y, area, edge))) return false;
+  return !areas.some(({ area, at }) => !narrow(area, edge) && within(at.x, at.y, area, -edge));
 }
 
 /** Il primo preso, il più in alto; dietro al testo non si cerca qui, perché lì il testo viene prima. */

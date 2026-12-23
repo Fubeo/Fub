@@ -6,29 +6,23 @@
 // stesso processo, col modulo compilato dal plugin (`build/docx-wasm.mjs`): questo file gira solo con
 // `FUB_DOCX_WASM=1`, come `../sessione.motore.test.ts`.
 
-import { loadDocxWasm } from "virtual:fub-docx-wasm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { ReadPackage } from "../../../host/contract-documents";
-import { PackageSessions, type PackageSessionPort } from "../../../state/document-session-package";
 import { readDirectory, type ZipEntry } from "../../../ui/zip-parts";
 import { RICH_PROFILE } from "../../core/component-surfaces";
-import type { DocumentHandle, DxPartContext } from "../context";
-import type { DocObject, DocPos, DocWorkerPort, DocWorkerReply } from "../engine/protocol";
+import type { DocumentHandle } from "../context";
+import type { DocObject, DocPos } from "../engine/protocol";
 import { DocEngine } from "../engine/shared";
-import { asDocxExports, createDocWorkerCore } from "../engine/worker-core";
-import { createDocFontRegistry, type FontFaceLike } from "../fonts/faces";
 import { createFakeCanvas, fakePath } from "../paint/fake-canvas";
-import { MULTI_CLICK_MS } from "../geometry";
-import { mount as mountObjects } from "../objects";
-import { mountHeaderFooter } from "../states/header-footer";
 import { mountDocumentiSurface } from "../surface";
 import { mount as mountInput } from ".";
+import { desk, event, frame, host, lettera, loadBench } from "./motore-test-support";
 
-/// I moduli di Node, importati col nome calcolato: il client non ha i tipi di Node.
-interface NodeModules {
-  readonly fs: { readFileSync(path: string): Uint8Array };
-  readonly url: { fileURLToPath(url: string): string };
-}
+beforeAll(loadBench);
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
 
 /** Un PNG di un pixel. */
 const PIXEL = Uint8Array.from(
@@ -36,106 +30,9 @@ const PIXEL = Uint8Array.from(
   (c) => c.charCodeAt(0),
 );
 
-let lettera: Uint8Array;
-let module: WebAssembly.Module;
-
-beforeAll(async () => {
-  const prefix = "node:";
-  const fs = (await import(/* @vite-ignore */ `${prefix}fs`)) as NodeModules["fs"];
-  const url = (await import(/* @vite-ignore */ `${prefix}url`)) as NodeModules["url"];
-  const root = url.fileURLToPath(import.meta.url).replace(/[\\/]apps[\\/]client[\\/]src[\\/].*$/, "");
-  lettera = new Uint8Array(fs.readFileSync(`${root}/crates/fub-format-rich/tests/corpus/banco/lettera.docx`));
-  module = await WebAssembly.compile(await loadDocxWasm());
-});
-
-afterEach(() => {
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
-});
-
-/// Un worker nello stesso processo: il cuore vero, le risposte in ordine.
-function inProcessWorker(): DocWorkerPort {
-  const core = createDocWorkerCore({
-    instantiate: async () => asDocxExports((await WebAssembly.instantiate(module, {})).exports),
-  });
-  const handlers = new Set<(reply: DocWorkerReply) => void>();
-  let chain = Promise.resolve();
-  return {
-    post(envelope) {
-      chain = chain.then(async () => {
-        const { reply } = await core(envelope);
-        for (const handler of [...handlers]) handler(reply);
-      });
-    },
-    onMessage(handler) {
-      handlers.add(handler);
-      return () => handlers.delete(handler);
-    },
-    onError: () => () => {},
-    terminate() {},
-  };
-}
-
-function registry() {
-  const createFace = (name: string): FontFaceLike => {
-    const face: FontFaceLike = { family: name, load: async () => face };
-    return face;
-  };
-  return createDocFontRegistry({ createFace, fontSet: null, digest: async (b) => [...b].join(".") });
-}
-
-const META = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
-
-/// Le sessioni sopra un host finto che tiene il file in memoria.
-function host() {
-  const file = { bytes: lettera, revision: 1, writes: 0 };
-  let closed = (): void => {};
-  const closing = (): Promise<void> => new Promise((resolve) => (closed = resolve));
-  const port: PackageSessionPort = {
-    readPackage: async () => ({ meta: META, bytes: file.bytes, revision: String(file.revision) }),
-    writePackage: async (header, bytes) => {
-      expect(header.base).toBe(String(file.revision));
-      file.bytes = new Uint8Array(bytes);
-      file.revision += 1;
-      file.writes += 1;
-      return { revision: String(file.revision) };
-    },
-    saveDraft: async () => {},
-    readDraftPackage: async () => null,
-    discardDraft: async () => {},
-    documentClosed: async () => closed(),
-  };
-  const sessions = new PackageSessions<DocEngine>({
-    port,
-    vault: () => null,
-    engine: ({ crashed }) => new DocEngine({
-      port: inProcessWorker,
-      crashed,
-      fonts: { twins: async () => [], registry: registry() },
-      system: async () => [],
-    }),
-  });
-  return { sessions, file, closing };
-}
-
-/** Un fotogramma dopo il lavoro in corso, come `requestAnimationFrame`. */
-const frame = (run: () => void): (() => void) => {
-  let live = true;
-  queueMicrotask(() => live && run());
-  return () => {
-    live = false;
-  };
-};
-
 async function parts(bytes: Uint8Array): Promise<Map<string, ZipEntry>> {
   const entries = await readDirectory(new Blob([new Uint8Array(bytes)]));
   return new Map(entries.map((entry) => [entry.name, entry]));
-}
-
-/// Un evento con i campi che il campo nascosto legge: happy-dom non ha `CompositionEvent`, e il suo
-/// `ClipboardEvent` non porta dei `files`.
-function event<T extends object>(type: string, fields: T): Event & T {
-  return Object.assign(new Event(type, { bubbles: true, cancelable: true }), fields);
 }
 
 function clipboard(entries: Record<string, string>, files: File[] = []): { clipboardData: Pick<DataTransfer, "files" | "getData"> } {
@@ -227,62 +124,7 @@ describe("il clic nel testo che si vede, col motore vero", () => {
   it("in una casella e in una nota si scrive lì: anche salvato e riaperto, e Annulla lo toglie", async () => {
     const { sessions, file, closing } = host();
     const id = "Lettere/Lettera.docx";
-    const parent = document.createElement("div");
-    document.body.append(parent);
-    let ctx!: DxPartContext;
-    const surface = mountDocumentiSurface(RICH_PROFILE, { paneId: "pane:1", documentId: id, parent }, {
-      sessions,
-      paintContext: () => createFakeCanvas().ctx,
-      paintPath: fakePath,
-      frame,
-      observeSize: () => () => {},
-      parts: [
-        { name: "input", mount: mountInput },
-        { name: "states", mount: mountHeaderFooter },
-        { name: "objects", mount: (c) => ((ctx = c), mountObjects(c, { notify: vi.fn(), rasterize: async () => "", openEditor: () => Promise.reject(new Error("nessun disegno")) })) },
-      ],
-    });
-    const root = parent.querySelector<HTMLElement>(".dx")!;
-    await vi.waitFor(() => expect(root.hasAttribute("data-loading")).toBe(false), { timeout: 20_000 });
-    const stage = root.querySelector<HTMLElement>(".dx-stage")!;
-    const ime = root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
-    const settled = async (): Promise<void> => {
-      for (let i = 0; i < 3; i++) await ctx.doc.cmd("review.wordCount");
-      await new Promise((r) => setTimeout(r, 30));
-    };
-    const fire = (type: string, at: { page: number; x: number; y: number }, init: PointerEventInit = {}): void => {
-      const { u, tops } = ctx.pane.view();
-      stage.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", button: 0, clientX: at.x * u, clientY: ((tops[at.page] ?? 0) + at.y) * u, ...init }));
-    };
-    type Spot = { page: number; x: number; y: number };
-    /** Preme e rilascia; con `to` trascina fin lì. */
-    const press = async (from: Spot, to: Spot | null = null, init: PointerEventInit = {}): Promise<void> => {
-      // Due clic vicini nel tempo sarebbero un doppio clic, che sceglie la parola.
-      await new Promise((r) => setTimeout(r, MULTI_CLICK_MS + 100));
-      fire("pointerdown", from, init);
-      if (to) fire("pointermove", to, { ...init, buttons: 1 });
-      fire("pointerup", to ?? from, init);
-      await settled();
-    };
-    const write = async (data: string): Promise<void> => {
-      ime.dispatchEvent(event("beforeinput", { inputType: "insertText", data, dataTransfer: null }));
-      await settled();
-    };
-    const key = async (name: string, init: KeyboardEventInit = {}): Promise<void> => {
-      ime.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
-      await settled();
-    };
-    /** Dove si vede la lettera a `pos`. */
-    const spot = async (pos: DocPos): Promise<Spot> => {
-      const { caret } = await ctx.doc.caret({ anchor: pos, focus: pos });
-      return { page: caret!.page, x: caret!.x + 0.2, y: caret!.top + caret!.height / 2 };
-    };
-    const stories = (): unknown[] => [ctx.pane.selection()!.anchor.story, ctx.pane.selection()!.focus.story];
-    /** Il testo di tutta la storia di `pos`. */
-    const text = async (pos: DocPos): Promise<string> => {
-      const all = await ctx.doc.cmd("select.all", undefined, { selection: { anchor: pos, focus: pos } });
-      return ((await ctx.doc.cmd("edit.copy", undefined, { selection: all.selection })).result as { text: string }).text;
-    };
+    const { ctx, surface, press, write, key, spot, sel, stories, text } = await desk(sessions, id);
 
     let box: DocObject | null = null;
     for (let page = 0; page < ctx.doc.pageCount() && !box; page++) box = (await ctx.doc.objects({ page })).objects.find((o) => o?.textBox) ?? null;
@@ -293,7 +135,7 @@ describe("il clic nel testo che si vede, col motore vero", () => {
     expect(story).not.toBe("body");
     const third: DocPos = { story, path: [0], off: 3 };
     await press(await spot(third));
-    expect(ctx.pane.selection()).toEqual({ anchor: third, focus: third });
+    expect(sel()).toEqual({ anchor: third, focus: third });
     const before = await text(third);
     const body: DocPos = { story: "body", path: [0], off: 0 };
     const letter = await text(body);
@@ -318,7 +160,7 @@ describe("il clic nel testo che si vede, col motore vero", () => {
     expect(stories()).toEqual(["body", "body"]);
     // Maiusc e un clic nella casella, dal testo: il cursore va lì, senza una scelta fra due testi.
     await press(inside, null, { shiftKey: true });
-    expect(ctx.pane.selection()).toEqual({ anchor: third, focus: third });
+    expect(sel()).toEqual({ anchor: third, focus: third });
 
     // Esc sceglie la casella, un altro Esc la lascia nel testo.
     expect(ctx.state.get().selectedObject).toBeNull();

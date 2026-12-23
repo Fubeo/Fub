@@ -36,6 +36,7 @@ use crate::commands;
 use crate::display::page_json;
 use crate::geometry;
 use crate::objects;
+use crate::stories::Stories;
 
 /// Un handle: il numero di un documento aperto.
 pub type Handle = u32;
@@ -197,6 +198,8 @@ pub(crate) struct Doc {
     ink_hidden: bool,
     /// Le celle che i riquadri hanno scelto.
     cells: KeptBlocks,
+    /// Dove stanno le caselle, le note e le intestazioni in cui si scrive.
+    pub(crate) stories: Stories,
     /// Il riquadro dell'ultimo tasto, e dove ha lasciato il cursore.
     typed: Option<(Option<String>, Selection)>,
 }
@@ -251,18 +254,27 @@ impl Doc {
     }
 
     /// Prende la selezione di un riquadro, stretta al documento: una che
-    /// esce dal testo (un riquadro rimasto indietro) non fa panico. Falso se
-    /// le celle che il riquadro aveva scelto non si ritrovano più: la
-    /// selezione è allora un cursore. Ogni domanda che porta una selezione
-    /// passa da qui: tutte vedono le stesse celle.
-    pub(crate) fn select(&mut self, sel: &PaneSelection) -> bool {
-        self.cells.select(&mut self.session, sel)
-    }
-
-    /// Come [`Doc::select`], per un comando che cambia il documento: con le
-    /// celle perse non parte, nemmeno al cursore.
-    pub(crate) fn select_to_change(&mut self, sel: &PaneSelection) -> Result<(), Failure> {
-        if self.select(sel) {
+    /// esce dal testo (un riquadro rimasto indietro) non fa panico. Un errore se
+    /// la casella, la nota o l'intestazione dove il riquadro scriveva non c'è più
+    /// (`story`: il cursore è dov'era lei, vedi [`crate::stories`]), o se le celle
+    /// che aveva scelto non si ritrovano (`cells`): la selezione è allora un
+    /// cursore. Ogni domanda che porta una selezione passa da qui: tutte vedono lo
+    /// stesso posto. Una lettura risponde da lì; un comando che cambia il
+    /// documento non parte.
+    pub(crate) fn select(&mut self, sel: &PaneSelection) -> Result<(), Failure> {
+        let story = sel.story();
+        if story != StoryRef::Body {
+            let layout = self.session.layout();
+            let hint = self.session.page_hint;
+            let name = sel.story_name();
+            let near = self.stories.gone(&self.session, &layout, hint, story, name);
+            if let Some(near) = near {
+                self.cells.no_pane();
+                self.session.choose_text(Selection::caret(near));
+                return Err(Failure::new("story", "the text of the caret is gone"));
+            }
+        }
+        if self.cells.select(&mut self.session, sel) {
             return Ok(());
         }
         Err(Failure::new("cells", "the chosen cells have changed"))
@@ -270,7 +282,12 @@ impl Doc {
 
     /// La selezione del documento come la tiene il riquadro `pane`.
     fn selection(&mut self, pane: Option<&str>) -> Value {
-        self.cells.answer(&self.session, pane)
+        let mut answer = self.cells.answer(&self.session, pane);
+        let story = self.session.sel.focus.story;
+        if let Some(name) = self.stories.name(&self.session, story) {
+            answer["storyName"] = json!(name.to_string());
+        }
+        answer
     }
 
     /// I rettangoli che la selezione del documento colora, in punti:
@@ -436,6 +453,7 @@ impl Docs {
                 ink: None,
                 ink_hidden: false,
                 cells: KeptBlocks::default(),
+                stories: Stories::default(),
                 typed: None,
             },
         );
@@ -463,9 +481,9 @@ impl Docs {
         if let Some(sel) = req.sel {
             let spec = doc.session.registry.get(&req.id);
             if spec.is_some_and(|spec| spec.mutates) {
-                doc.select_to_change(&sel)?;
+                doc.select(&sel)?;
             } else {
-                doc.select(&sel);
+                let _ = doc.select(&sel);
             }
             // I tasti di fila sono un passo solo di Annulla, ma da un altro
             // riquadro o da un altro punto (un risultato di Trova) ne comincia
@@ -494,6 +512,15 @@ impl Docs {
         } else {
             req.params
         };
+        doc.stories.before_command(&doc.session);
+        if req.id == "insert.closeHeader" {
+            // Il motore torna dov'era il cursore solo dalla fascia: da una casella
+            // dell'intestazione ci si passa.
+            let story = doc.session.sel.focus.story;
+            if let Some(place) = doc.stories.in_header(&doc.session, story) {
+                doc.session.choose_text(Selection::caret(place));
+            }
+        }
         let before = doc.session.layout();
         let depth = doc.session.undo_depth();
         let kept = req
@@ -505,6 +532,8 @@ impl Docs {
         } else {
             doc.session.run(&req.id, &params)?
         };
+        let undone = matches!(req.id.as_str(), "edit.undo" | "edit.redo");
+        doc.stories.after_command(&doc.session, undone);
         if req.id == "text.insert" {
             doc.typed = Some((req.pane.clone(), doc.session.sel.clone()));
         }
@@ -567,6 +596,21 @@ impl Docs {
         })
     }
 
+    /// Come [`Docs::hit`] nel testo, ma soltanto se il punto ci cade sopra: su una
+    /// riga o dentro una casella che si vede lì. Nullo dove non c'è testo della
+    /// pagina: lì un doppio clic apre l'intestazione.
+    pub fn hit_seen(
+        &mut self,
+        handle: Handle,
+        page: usize,
+        x: f32,
+        y: f32,
+    ) -> Result<String, Failure> {
+        self.hit_with(handle, page, x, y, |_, layout| {
+            clicks::seen(layout, page, x, y)
+        })
+    }
+
     /// Come [`Docs::hit`], ma sempre nella storia `story`, anche fuori da dove
     /// sta: la lettera più vicina. Così un trascinamento resta nel testo da cui
     /// è partito; nullo se la pagina non la mostra.
@@ -614,7 +658,7 @@ impl Docs {
         let doc = self.doc(handle)?;
         match &req.sel {
             Some(sel) => {
-                doc.select(sel);
+                let _ = doc.select(sel);
             }
             None => doc.cells.no_pane(),
         }
@@ -641,7 +685,7 @@ impl Docs {
         }
         let doc = self.doc(handle)?;
         if let Some(sel) = req.sel {
-            doc.select(&sel);
+            let _ = doc.select(&sel);
         }
         let read = doc.changes.take().filter(|(at, _)| *at == doc.revision);
         let (_, changes) = doc.changes.insert(
@@ -670,7 +714,7 @@ impl Docs {
     ) -> Result<String, Failure> {
         let req: SelectedTextRequest = request(request_bytes)?;
         let doc = self.doc(handle)?;
-        doc.select(&req.sel);
+        let _ = doc.select(&req.sel);
         let text = crate::state::selection_text(&doc.session);
         Ok(json!({ "text": text, "revision": doc.revision.to_string() }).to_string())
     }

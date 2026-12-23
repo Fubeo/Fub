@@ -36,6 +36,11 @@ export interface DocSelection {
    * selezione e si rimanda com'è. Senza, gli stessi estremi sono testo.
    */
   readonly cells?: string;
+  /**
+   * Il nome della casella, della nota o dell'intestazione del cursore, dato dal motore: si tiene e si rimanda
+   * com'è. Il numero (`DocStory`) può passare a un'altra; il nome no.
+   */
+  readonly storyName?: string;
 }
 
 /** Il cursore nella pagina, in punti. */
@@ -263,8 +268,10 @@ export interface DocObject {
   readonly min: number;
   /** Dentro si scrive: si prende dal bordo. */
   readonly textBox: boolean;
-  /** Le caselle di testo di un gruppo, come `[x, y, w, h]`: anche lì si scrive. */
+  /** Le caselle di testo di un gruppo sulla pagina, come `[x, y, w, h]`: anche lì si scrive. Diritte come si vedono, anche in un gruppo ruotato. */
   readonly boxes: readonly (readonly [number, number, number, number])[];
+  /** Le storie (`DocPos.story.part`) che l'oggetto mostra: la sua, o quelle delle `boxes` nello stesso ordine. */
+  readonly parts: readonly number[];
   /** Sta nell'intestazione o nel piè di pagina: si prende mentre si scrivono loro. */
   readonly hf: boolean;
   /** La chiave del disegno di Fub (i suoi byte con `media`), o `null`. */
@@ -327,7 +334,9 @@ export type DocEngineErrorCode =
   | "failed"
   | "page"
   /** Le celle scelte non si ritrovano: il comando non è partito, la selezione è un cursore. */
-  | "cells";
+  | "cells"
+  /** La casella, la nota o l'intestazione dove stava la selezione non c'è più: il comando non è partito, il cursore è dov'era lei. */
+  | "story";
 
 /**
  * Gli errori del worker: quelli del ponte, più il modulo che non si carica
@@ -373,7 +382,7 @@ export type DocWorkerRequest =
     }
   | { readonly type: "display"; readonly docId: number; readonly page: number }
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
-  | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number; /** Nell'intestazione o nel piè di pagina, invece che nel testo che si vede lì. */ readonly header?: boolean; /** Soltanto in questa storia: la sua lettera più vicina. */ readonly story?: DocStory }
+  | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number; /** Nell'intestazione o nel piè di pagina, invece che nel testo che si vede lì. */ readonly header?: boolean; /** Soltanto in questa storia: la sua lettera più vicina. */ readonly story?: DocStory; /** Nel testo, ma `null` se il punto non è su una riga o dentro una casella che si vede lì. */ readonly seen?: true }
   /** Il cursore della selezione di un riquadro, o di quella del documento con `null`. */
   | { readonly type: "caret"; readonly docId: number; readonly selection: DocSelection | null; /** Come in `cmd`. */ readonly page?: number }
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento). */

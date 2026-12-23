@@ -58,8 +58,8 @@ export interface DxCommandExtra {
   readonly selection?: DocSelection | (() => DxSelected | Promise<DxSelected>);
   /** Nello stesso passo di annullamento del comando prima. */
   readonly join?: boolean;
-  /** La pagina dell'intestazione o del piè di pagina su cui si agisce; senza, l'ultima (`hf`). */
-  readonly page?: number | (() => Promise<number>);
+  /** La pagina dell'intestazione o del piè di pagina su cui si agisce, anche decisa al turno; senza, l'ultima (`hf`). */
+  readonly page?: number | (() => number | undefined | Promise<number>);
   /** Dopo il comando la selezione del riquadro resta quella di prima: il vassoio cambia l'intestazione senza portarci il cursore. */
   readonly stay?: boolean;
   /** Tiene il suo posto nella fila, ma parte solo se questa promessa, di un comando prima di lui, dà vero. */
@@ -95,6 +95,8 @@ export interface DocumentHandle {
    * nell'intestazione o nel piè di pagina. Con `story` la lettera più vicina di quella storia soltanto.
    */
   hit(page: number, x: number, y: number, header?: boolean, story?: DocStory): Promise<DocPos | null>;
+  /** Come `hit` nel testo, ma `null` se in quel punto non se ne vede: lì un doppio clic apre l'intestazione. */
+  seen(page: number, x: number, y: number): Promise<DocPos | null>;
   /**
    * Il cursore e i rettangoli della selezione di questo riquadro. Con `of`
    * quelli di un altro tratto, e il riquadro resta com'è.
@@ -278,6 +280,11 @@ export interface KeyLayer {
   key?(event: KeyboardEvent): boolean;
   /** Esc: lo strato si chiude. */
   close(): void;
+  /**
+   * Un posto dove si scrive (una casella, l'intestazione), che vuole solo Esc: non è una cosa aperta sopra il
+   * documento, e i tasti e le scorciatoie restano quelli del testo.
+   */
+  readonly place?: boolean;
 }
 
 export interface KeyRouter {
@@ -285,6 +292,7 @@ export interface KeyRouter {
   push(layer: KeyLayer): Disposer;
   /** Esc chiude lo strato più alto; gli altri tasti li prova dall'alto. `true` se qualcuno li ha presi. */
   dispatch(event: KeyboardEvent): boolean;
+  /** Quante cose sono aperte sopra il documento; i posti dove si scrive (`place`) non contano. */
   depth(): number;
 }
 
@@ -604,7 +612,7 @@ function createKeys(signal: AbortSignal): KeyRouter {
       for (let i = stack.length - 1; i >= 0; i--) if (stack[i]!.layer.key?.(event) === true) return true;
       return false;
     },
-    depth: () => stack.length,
+    depth: () => stack.filter(({ layer }) => !layer.place).length,
   };
 }
 

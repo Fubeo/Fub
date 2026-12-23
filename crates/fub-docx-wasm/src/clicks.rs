@@ -14,6 +14,7 @@
 //! rettangoli come il testo che si vede. Le caselle di un gruppo il motore le
 //! disegna sempre diritte.
 
+use wordcraft_doc::para::Wrap;
 use wordcraft_doc::{Document, PartKind, Pos, StoryRef};
 use wordcraft_engine::layout::DocLayout;
 use wordcraft_geom::{Point, Rect, Spin};
@@ -32,6 +33,8 @@ struct Frame {
     spin: Spin,
     /// Come è girato il testo: con la casella, ma mai allo specchio.
     text: Spin,
+    /// Dietro al testo.
+    behind: bool,
 }
 
 impl Frame {
@@ -58,21 +61,25 @@ fn frames(items: &[Placed]) -> impl Iterator<Item = Frame> + '_ {
             spin,
             text_box,
             group_boxes,
+            wrap,
             ..
         } = item
         {
+            let behind = *wrap == Wrap::BehindText;
             let upside = if spin.flip_v { 180.0 } else { 0.0 };
             out.extend(text_box.map(|part| Frame {
                 part,
                 rect: *rect,
                 spin: *spin,
                 text: Spin::new(spin.deg + upside, false, false),
+                behind,
             }));
             out.extend(group_boxes.iter().rev().map(|(r, part)| Frame {
                 part: *part,
                 rect: Rect::new(rect.x + r.x, rect.y + r.y, r.w, r.h),
                 spin: Spin::default(),
                 text: Spin::default(),
+                behind,
             }));
         }
         out
@@ -115,6 +122,52 @@ pub fn under(doc: &Document, layout: &DocLayout, page: usize, x: f32, y: f32) ->
         y,
         story_under(doc, layout, shown, page, x, y),
     )
+}
+
+/// La lettera sotto un clic libero, soltanto se lì c'è davvero del testo della
+/// pagina: una sua riga, o l'interno di una casella che si vede. Una casella
+/// dietro al testo lascia il posto alle righe e alle caselle dell'intestazione.
+pub fn seen(layout: &DocLayout, page: usize, x: f32, y: f32) -> Option<Pos> {
+    let shown = layout.pages.get(page)?;
+    let story = layout.story_at(page, x, y)?;
+    if let StoryRef::Part(id) = story {
+        let own: Vec<Frame> = frames(&shown.items).filter(|f| f.part == id).collect();
+        if !own.is_empty() {
+            let here = own.iter().find(|f| f.contains(x, y))?;
+            if here.behind && band_text_at(shown, x, y) {
+                return None;
+            }
+        }
+    }
+    within(layout, page, x, y, story)
+}
+
+/// Se in quel punto c'è una riga o una casella dell'intestazione o del piè.
+fn band_text_at(shown: &Page, x: f32, y: f32) -> bool {
+    let line = |item: &Placed| {
+        let Placed::Lines {
+            para,
+            l0,
+            l1,
+            x: left,
+            y: top,
+            ..
+        } = item
+        else {
+            return false;
+        };
+        let lines = para.lines.get(*l0..*l1).unwrap_or_default();
+        let Some(first) = lines.first() else {
+            return false;
+        };
+        lines.iter().any(|l| {
+            let y0 = top + l.top - first.top;
+            (y0..=y0 + l.height).contains(&y) && (*left..=left + l.right).contains(&x)
+        })
+    };
+    [&shown.header, &shown.footer]
+        .into_iter()
+        .any(|items| items.iter().any(line) || frames(items).any(|f| f.contains(x, y)))
 }
 
 /// La lettera sotto un clic mentre si scrive l'intestazione o il piè di pagina:

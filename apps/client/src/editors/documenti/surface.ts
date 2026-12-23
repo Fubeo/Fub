@@ -25,7 +25,7 @@ import type { PackageMeta } from "../../host/contract-documents";
 import type { PackageLease, PackageSessionEvent } from "../../state/document-session-package";
 import { t } from "../../i18n/strings";
 import { shownLook, type Look } from "../../theme/content-look";
-import { cellsLost, DocCommandSkipped, DocWorkerCallError, type DocCaretState, type DocCommandOutcome, type DocPageList } from "./engine/client";
+import { placeLost, DocCommandSkipped, DocWorkerCallError, type DocCaretState, type DocCommandOutcome, type DocPageList, type LostPlace } from "./engine/client";
 import type { DocPageSize, DocPos, DocSelection } from "./engine/protocol";
 import type { DocChange, DocEngine } from "./engine/shared";
 import { DX_GAP, DX_PX } from "./attrs";
@@ -161,8 +161,14 @@ const CHOOSES = /^(caret|select)\.|^table\.select|^insert\.(edit(Header|Footer)|
 const READS = /^view\.|^edit\.copy(Format)?$|^(draw\.lasso|equation\.get|review\.wordCount|styles\.list)$/;
 /** Quelli che la mettono in un punto nuovo, qualunque fosse prima (`caret.set` che allarga no). */
 const PLACES = /^(caret\.set|select\.all|insert\.(edit(Header|Footer)|closeHeader))$/;
+/** Quelli che partono da dov'è il cursore e restano nella sua storia: se ne esce, la storia non c'è più. */
+const MOVES = /^(caret\.(?!set$)|select\.(all|word|sentence|line|paragraph|extend|collapse|dragUnit)$)/;
 /** Annulla e Ripeti non guardano la selezione. */
 const UNDOES = /^edit\.(undo|redo)$/;
+
+/** Se la selezione è fuori dal corpo: una casella, una nota, un'intestazione. */
+const inPart = (sel: DocSelection | null): sel is DocSelection => sel !== null && sel.focus.story !== "body";
+const storyKey = (sel: DocSelection): string => JSON.stringify(sel.focus.story);
 
 export function mountDocumentiSurface(profile: string, context: SurfaceMountContext, deps: DocumentiSurfaceDeps): EditorSurface {
   if (profile !== RICH_PROFILE) throw new Error(`documenti surface profile ${profile} is not registered`);
@@ -481,11 +487,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
 
   /**
-   * Dopo un guasto non è tornato tutto: il posto di prima indica un altro testo.
-   * Si riparte dall'inizio del documento, l'unico punto certo, e ciò che era in
-   * fila per il posto di prima non parte. Chi scriveva qui lo vede.
+   * Il documento è un altro (dopo un guasto non è tornato tutto, o si è riletto
+   * da fuori): il posto di prima indica un altro testo. Si riparte dall'inizio,
+   * l'unico punto certo, o da ciò che si vede dov'era il cursore (`near`); ciò
+   * che era in fila per il posto di prima non parte. Chi scriveva qui lo vede.
    */
-  const startOver = (): void => {
+  const startOver = (near: DocCaretState["caret"] = null): void => {
+    const header = parts.context.state.get().hf;
     selection = null;
     also = [];
     caretState = null;
@@ -494,7 +502,9 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     if (parts.context.state.get().hf) parts.context.state.set({ hf: false });
     paneChanged();
     void inLine(async () => {
-      const { outcome } = await engine.cmd(null, "caret.docStart", undefined, { pane: context.paneId });
+      const pos = near && (await engine.client.hit(whenOpen(), near.page, near.x, near.top + near.height / 2, header).catch(() => null));
+      const page = near && header ? { page: near.page } : {};
+      const { outcome } = await engine.cmd(null, pos ? "caret.set" : "caret.docStart", pos ? { pos } : undefined, { pane: context.paneId, ...page });
       if (closed) return;
       selection = outcome.selection;
       caretState = { caret: outcome.caret, rects: outcome.rects, selection: outcome.selection };
@@ -507,8 +517,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const show = async (moved = false): Promise<void> => {
     shown = true;
     opens += 1;
-    lost = false;
+    lost = null;
     if (moved && selection !== null) startOver();
+    // I nomi delle caselle e delle note sono del documento di prima: qui possono essere altre.
+    else if (inPart(selection)) {
+      untold = true;
+      startOver(caretState?.caret);
+    }
     // Le celle scelte hanno un nome solo nel motore di prima: qui sarebbero
     // testo fra due angoli, o le celle di un altro.
     if (selection?.cells !== undefined) {
@@ -590,7 +605,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   };
   // Dopo una modifica, di questo riquadro o di un altro: quando ci si ferma.
   let recount: ReturnType<typeof setTimeout> | undefined;
-  /** Un altro riquadro ha scritto: le celle scelte qui possono essersi spostate o perse. */
+  /** Un altro riquadro ha scritto: le celle scelte qui possono essersi spostate o perse, e la casella o la nota del cursore non esserci più. */
   let elsewhere = false;
   docListeners.add((fresh) => {
     clearTimeout(recount);
@@ -605,8 +620,8 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       void countWords();
       // Un altro riquadro può aver cambiato il testo scelto qui.
       countChosen();
-      if (elsewhere && selection?.cells !== undefined) {
-        doc.caret().catch((error: unknown) => console.warn("documenti: le celle scelte non si ritrovano", error));
+      if (elsewhere && (selection?.cells !== undefined || inPart(selection))) {
+        doc.caret().catch((error: unknown) => console.warn("documenti: il posto del cursore non si ritrova", error));
       }
       elsewhere = false;
     }, 400);
@@ -692,37 +707,47 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     }
   });
   /**
-   * Le celle scelte si sono perse da ferme (un altro riquadro le ha tolte o
-   * unite): la selezione è un cursore che nessuno ha messo lì. Dura finché
-   * non si sceglie un altro punto, o finché un comando rifiutato non lo dice.
+   * Le celle scelte, o la storia del cursore (una casella, una nota,
+   * un'intestazione), si sono perse da ferme: un altro riquadro le ha tolte, o
+   * unite. La selezione è un cursore che nessuno ha messo lì. Dura finché non si
+   * sceglie un altro punto, o finché un comando rifiutato non lo dice.
    */
-  let lost = false;
-  const cellsGone = (message: string): DocWorkerCallError => new DocWorkerCallError({ code: "cells", message });
+  let lost: LostPlace | null = null;
+  const gone = (what: LostPlace, message: string): DocWorkerCallError => new DocWorkerCallError({ code: what, message });
+  /** Che cosa si è perso, se il motore ha risposto `now` a chi stava in `was`. */
+  const lostIn = (was: DocSelection | null, now: DocSelection): LostPlace | null =>
+    inPart(was) && storyKey(was) !== storyKey(now) ? "story" : was?.cells !== undefined && now.cells === undefined ? "cells" : null;
   // I comandi e le scelte di un riquadro vanno in fila: un tasto tenuto giù
   // manda il prossimo con la selezione che il precedente ha lasciato, non con
   // quella di quando è partito. Ciò che dipende da lei si decide al turno
   // (`DxCommandExtra.decide`), non quando si preme.
-  // Uno rifiutato perché le celle scelte non ci sono più (lo dice il motore, o
+  // Uno rifiutato perché il suo posto non c'è più (lo dice il motore, o
   // `lost` quando si erano già perse) porta con sé quelli
   // già in fila che cambiano il documento, lettere comprese: chi li ha premuti
-  // vedeva ancora le celle. Da dove ora si vede il cursore si riprende.
-  const loseCells = async (sent: DocSelection | null): Promise<void> => {
-    notify(dxText("cellsLost"), "guasto");
-    if (sent !== null && selection === sent) {
+  // vedeva ancora le celle, o la casella. Da dove ora si vede il cursore si riprende.
+  const losePlace = async (sent: DocSelection | null, what: LostPlace): Promise<void> => {
+    notify(dxText(what === "cells" ? "cellsLost" : "storyLost"), "guasto");
+    droppedFor = what;
+    if (sent !== null && sameSelection(selection, sent)) {
       const state = await (async () => engine.client.caret(whenOpen(), sent, pageHint().page))().catch(() => null);
-      if (selection === sent) {
+      if (sameSelection(selection, sent)) {
         selection = state?.selection ?? { anchor: sent.anchor, focus: sent.anchor };
         caretState = state;
         paneChanged();
       }
     }
-    lost = false;
+    lost = null;
+    untold = false;
     dropped = given;
   };
   // `given`: l'ultimo messo in fila. `dropped`: fino a quale quelli che cambiano il documento non partono,
   // perché la scelta che avevano sotto gli occhi non c'è; una scelta nuova, nella fila, li rimette in moto.
   let given = 0;
   let dropped = 0;
+  /** Che cosa avevano perso. */
+  let droppedFor: LostPlace = "cells";
+  /** Sono caduti perché il documento si è riaperto, e non lo si è ancora detto. */
+  let untold = false;
   let queue: Promise<unknown> = Promise.resolve();
   let inFlight = 0;
   /** Le scelte (`setSelection`) ancora in fila. */
@@ -740,20 +765,24 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     queue = next.then(done, done);
     return next;
   };
-  /** `reads`: non cambia il documento. `chooses`: la selezione che lascia è un punto scelto; `places`, da zero. */
-  const queued = (change: (still: () => void) => Promise<DocChange>, { reads = false, chooses = (): boolean => false, places = (): boolean => false } = {}): Promise<DocCommandOutcome> => {
+  /** `reads`: non cambia il documento. `moves`: porta il cursore altrove nella sua storia. `undoes`: lo porta dov'era la modifica. `chooses`: la selezione che lascia è un punto scelto; `places`, da zero. */
+  const queued = (change: (still: () => void) => Promise<DocChange>, { reads = false, moves = false, undoes = false, chooses = (): boolean => false, places = (): boolean => false } = {}): Promise<DocCommandOutcome> => {
     const turn = (given += 1);
     // Da adesso la sessione lo aspetta, anche se il riquadro si chiude prima che parta.
     const landed = reads ? null : lease.command();
     // Si guarda anche dopo ciò che un comando aspetta: intanto il motore può essere caduto e ripartito.
     const still = (): void => {
-      if (!reads && turn <= dropped) throw cellsGone("a command before it lost the chosen cells");
+      if (reads || turn > dropped) return;
+      if (untold) notify(dxText("reopenedTyping"), "guasto");
+      untold = false;
+      throw gone(droppedFor, "a command before it lost its place");
     };
     const run = async (): Promise<DocCommandOutcome> => {
       still();
       const sent = selection;
       const { outcome, changed: edited } = await change(still).catch(async (error: unknown) => {
-        if (cellsLost(error)) await loseCells(sent);
+        const what = placeLost(error);
+        if (what) await losePlace(sent, what);
         throw error;
       });
       // Anche di un riquadro che si sta chiudendo: la sessione deve salvarlo.
@@ -761,11 +790,14 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       if (edited && !closed) afterEdit(outcome);
       // Anche questo: i comandi ancora in fila partono dalla selezione che lascia.
       if (places()) dropped = 0;
-      if (chooses()) lost = false;
-      else if (reads && sent?.cells !== undefined && outcome.selection.cells === undefined) lost = true;
+      const left = reads ? lostIn(sent, outcome.selection) : null;
+      if (chooses() || (edited && undoes)) lost = null;
+      else if (left) lost = left;
       selection = outcome.selection;
       also = outcome.also;
       caretState = { caret: outcome.caret, rects: outcome.rects, selection: outcome.selection };
+      // Un tasto che muove il cursore l'ha portato fuori da una casella che non c'è più: come un comando rifiutato.
+      if (moves && left === "story") await losePlace(null, left);
       if (outcome.caret) headerPage = outcome.caret.page;
       if (!closed) paneChanged();
       return outcome;
@@ -790,7 +822,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       if (extra.decide && decided === null) throw new DocCommandSkipped("nothing to do here");
       extending = (decided as { extend?: unknown } | null | undefined)?.extend === true;
       const page = typeof extra.page === "function" ? await extra.page() : extra.page;
-      if (lost && !reads && chosen === undefined && !UNDOES.test(command)) throw cellsGone("the chosen cells were already lost");
+      if (lost && !reads && chosen === undefined && !UNDOES.test(command)) throw gone(lost, "its place was already lost");
       still();
       const others = chosen === undefined && selection !== null ? also : [];
       return engine.cmd(chosen ?? selection, command, decided, {
@@ -800,7 +832,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
         ...(extra.stay ? { stay: true } : {}),
         ...(page !== undefined ? { page } : pageHint()),
       });
-    }, { reads, chooses: () => chooses || chosen !== undefined, places: () => PLACES.test(command) && !extending });
+    }, { reads, moves: MOVES.test(command) && extra.selection === undefined, undoes: UNDOES.test(command), chooses: () => chooses || chosen !== undefined, places: () => PLACES.test(command) && !extending });
   };
   const doc: DocumentHandle = {
     cmd: send,
@@ -810,12 +842,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       const made = await drawing;
       still();
       // Uno che c'è già sta al suo posto: il cursore non conta.
-      if (lost && !made.of) throw cellsGone("the chosen cells were already lost");
+      if (lost && !made.of) throw gone(lost, "its place was already lost");
       return engine.setDrawing(selection, made);
     }, { chooses: () => true }),
     media: async (key) => engine.client.media(whenOpen(), key),
     display: async (page) => engine.client.display(whenOpen(), page),
     hit: async (page, x, y, header, story) => engine.client.hit(whenOpen(), page, x, y, header, story),
+    seen: async (page, x, y) => engine.client.seen(whenOpen(), page, x, y),
     async caret(of) {
       if (of) return engine.client.caret(whenOpen(), of);
       // Il cursore di una scelta appena messa, che aspetta ancora il suo turno.
@@ -824,10 +857,14 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       const state = await engine.client.caret(whenOpen(), asked, pageHint().page);
       // Una selezione cambiata nel frattempo vuole il suo cursore, non questo.
       if (!closed && selection === asked) {
-        // Le celle scelte si ritrovano altrove, o non più: qui lo dice il motore.
-        if (asked?.cells !== undefined && !sameSelection(state.selection, asked)) {
+        // Le celle scelte si ritrovano altrove, o non più, e la casella del cursore può non esserci: lo dice il motore.
+        const what = asked && lostIn(asked, state.selection);
+        if (what || (asked?.cells !== undefined && !sameSelection(state.selection, asked))) {
           selection = state.selection;
-          lost = selection.cells === undefined;
+          lost = what;
+        } else if (asked && inPart(asked) && asked.storyName === undefined && sameSelection(state.selection, asked)) {
+          // Una scelta fatta qui non ha ancora il nome della sua storia.
+          selection = state.selection;
         }
         caretState = state;
         paneChanged();
@@ -886,7 +923,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     },
   };
   const choose = (to: DocSelection | null, others: readonly DocPos[]): void => {
-    lost = false;
+    lost = null;
     selection = to;
     also = to === null ? [] : others;
     caretState = null;

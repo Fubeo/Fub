@@ -216,7 +216,8 @@ pub extern "C" fn fub_display(handle: Handle, page: u32) -> i32 {
 
 /// Il punto `(x, y)` della pagina: `{"pos"}`. `within` dice in quale testo:
 /// 0 quello che si vede lì, 1 l'intestazione o il piè di pagina, 2 soltanto il
-/// corpo, 3 soltanto la parte `part` (vedi [`Docs::hit`] e [`Docs::hit_in`]).
+/// corpo, 3 soltanto la parte `part`, 4 il testo della pagina solo se è proprio
+/// lì (vedi [`Docs::hit`], [`Docs::hit_in`] e [`Docs::hit_seen`]).
 #[no_mangle]
 pub extern "C" fn fub_hit(
     handle: Handle,
@@ -231,6 +232,7 @@ pub extern "C" fn fub_hit(
         let outcome = match within {
             0 | 1 => b.docs.hit(handle, page, x, y, within == 1),
             2 => b.docs.hit_in(handle, page, x, y, StoryRef::Body),
+            4 => b.docs.hit_seen(handle, page, x, y),
             _ => b.docs.hit_in(handle, page, x, y, StoryRef::Part(part)),
         };
         b.answer(outcome.map(String::into_bytes))

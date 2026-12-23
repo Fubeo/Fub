@@ -126,6 +126,7 @@ const ENGINE_CODES: ReadonlySet<string> = new Set<DocEngineErrorCode>([
   "failed",
   "page",
   "cells",
+  "story",
 ]);
 
 /** Una chiamata che finisce con un errore del protocollo. */
@@ -168,7 +169,11 @@ function pos(value: unknown): DocPos {
 function selection(value: unknown): DocSelection {
   const s = record(value, "selection");
   const ends = { anchor: pos(s.anchor), focus: pos(s.focus) };
-  return typeof s.cells === "string" ? { ...ends, cells: s.cells } : ends;
+  return {
+    ...ends,
+    ...(typeof s.cells === "string" ? { cells: s.cells } : {}),
+    ...(typeof s.storyName === "string" ? { storyName: s.storyName } : {}),
+  };
 }
 
 function caret(value: unknown): DocCaret | null {
@@ -284,7 +289,7 @@ function ink(value: unknown): DocInk | null {
 function object(value: unknown): DocObject {
   const what = "object";
   const o = record(value, what);
-  if (!KINDS.has(o.kind) || !WRAPS.has(o.wrap) || !Array.isArray(o.boxes) || typeof o.alt !== "string") throw invalid(what);
+  if (!KINDS.has(o.kind) || !WRAPS.has(o.wrap) || !Array.isArray(o.boxes) || !Array.isArray(o.parts) || typeof o.alt !== "string") throw invalid(what);
   if (o.svg !== null && typeof o.svg !== "string") throw invalid(what);
   return {
     page: count(o.page, what),
@@ -306,6 +311,7 @@ function object(value: unknown): DocObject {
       if (!Array.isArray(b) || b.length !== 4) throw invalid(what);
       return [finite(b[0], what), finite(b[1], what), finite(b[2], what), finite(b[3], what)] as const;
     }),
+    parts: o.parts.map((part) => count(part, what)),
     hf: flag(o.hf, what),
     svg: o.svg,
     alt: o.alt,
@@ -599,7 +605,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
       }
       case "hit": {
         const { story } = request;
-        const [within, part] = story === undefined ? [request.header ? 1 : 0, 0] : story === "body" ? [2, 0] : [3, story.part];
+        const [within, part] = request.seen ? [4, 0] : story === undefined ? [request.header ? 1 : 0, 0] : story === "body" ? [2, 0] : [3, story.part];
         ok(m.fub_hit(request.docId, request.page, request.x, request.y, within, part));
         const out = json("hit");
         return { result: { type: "hit", pos: out.pos === null ? null : pos(out.pos) }, transfer: [] };

@@ -85,6 +85,13 @@ fn boxes(docs: &mut Docs, h: u32) -> Vec<Value> {
     all.into_iter().filter(|o| o["textBox"] == true).collect()
 }
 
+fn group_of(docs: &mut Docs, h: u32) -> Value {
+    let out = parse(&docs.objects(h, br#"{"page": 0}"#).unwrap());
+    let all = out["objects"].as_array().unwrap();
+    let group = all.iter().find(|o| o["kind"] == "group");
+    group.expect("il gruppo c'è").clone()
+}
+
 fn chosen(pos: &Value) -> Value {
     let mut focus = pos.clone();
     focus["off"] = json!(pos["off"].as_u64().unwrap() + 3);
@@ -205,6 +212,39 @@ fn a_click_in_a_group_takes_the_box_and_beside_it_the_text() {
     );
     every_letter(&mut docs, h, &one, "Prima");
     every_letter(&mut docs, h, &two, "Seconda");
+    // Le caselle del gruppo sono date sulla pagina, dove si vede il loro testo;
+    // anche in un gruppo ruotato, che le lascia diritte. (A 90° queste due si
+    // coprirebbero, e un clic prenderebbe quella sopra.)
+    for deg in [0.0, 30.0, 180.0] {
+        let group = group_of(&mut docs, h);
+        cmd(
+            &mut docs,
+            h,
+            json!({"id": "arrange.rotation", "params": {"degrees": deg}, "sel": chosen(&group["pos"])}),
+        );
+        let group = group_of(&mut docs, h);
+        assert_eq!(group["deg"], json!(deg));
+        for start in [&one, &two] {
+            let part = &start["story"]["part"];
+            let own = group["parts"].as_array().unwrap();
+            let at = own.iter().position(|p| p == part).expect("la sua storia");
+            let area: Vec<f32> = serde_json::from_value(group["boxes"][at].clone()).unwrap();
+            let (_, x, y) = caret(&mut docs, h, start);
+            assert!(
+                (area[0]..area[0] + area[2]).contains(&x)
+                    && (area[1]..area[1] + area[3]).contains(&y),
+                "{deg}°: {x},{y} fuori da {area:?}"
+            );
+        }
+        every_letter(&mut docs, h, &one, "Prima");
+        every_letter(&mut docs, h, &two, "Seconda");
+    }
+    let group = group_of(&mut docs, h);
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "arrange.rotation", "params": {"degrees": 0}, "sel": chosen(&group["pos"])}),
+    );
     // Fuori dal gruppo, a un passo dalle sue righe, c'è il testo.
     let (page, _, y) = caret(&mut docs, h, &one);
     assert_eq!(hit(&mut docs, h, (page, 80.0, y))["story"], "body");
@@ -280,4 +320,66 @@ fn a_drag_stays_in_the_text_it_started_from() {
     // Dalla casella, fuori: la sua lettera più vicina.
     let out = parse(&docs.hit_in(h, page, x - 60.0, y - 80.0, story).unwrap());
     assert_eq!(out["pos"], start);
+}
+
+#[test]
+fn only_what_is_seen_there_keeps_a_double_click_from_the_header() {
+    let mut docs = Docs::new();
+    let h = open(&mut docs, &corpus("banco/lettera.docx"));
+    let seen = |docs: &mut Docs, h: u32, (page, x, y): (usize, f32, f32)| {
+        parse(&docs.hit_seen(h, page, x, y).unwrap())["pos"].take()
+    };
+    let (start, pos) = text_box(&mut docs, h, "Mittente", 200.0, 150.0, 8.0);
+    let point = caret(&mut docs, h, &start);
+    assert!(point.2 < 40.0, "la casella sta nel margine: {point:?}");
+    assert_eq!(seen(&mut docs, h, point), start);
+    // Accanto a lei, nel margine, non c'è testo della pagina; nel corpo sì.
+    assert_eq!(seen(&mut docs, h, (0, 450.0, point.2)), Value::Null);
+    let body = caret(
+        &mut docs,
+        h,
+        &json!({"story": "body", "path": [0], "off": 0}),
+    );
+    assert_eq!(seen(&mut docs, h, body)["story"], "body");
+
+    // Un'intestazione scritta sotto la casella: davanti vince la casella, dietro al
+    // testo vince ciò che si legge.
+    cmd(&mut docs, h, json!({"id": "caret.docStart"}));
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "insert.editHeader", "params": {"page": 0}}),
+    );
+    let long = "Intestazione lunga ".repeat(6);
+    let typed = cmd(
+        &mut docs,
+        h,
+        json!({"id": "text.insert", "params": {"text": long}}),
+    );
+    let mut header = typed["sel"]["focus"].clone();
+    header["off"] = json!(30);
+    let (_, x, y) = caret(&mut docs, h, &header);
+    let find = |docs: &mut Docs| {
+        let all = boxes(docs, h);
+        all.iter()
+            .find(|o| o["parts"][0] == start["story"]["part"])
+            .expect("la casella c'è")["pos"]
+            .clone()
+    };
+    assert_eq!(find(&mut docs), pos);
+    let place = json!({"page": 0, "x": x - 50.0, "y": y - 30.0});
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "arrange.bounds", "params": place, "sel": chosen(&pos)}),
+    );
+    let over = seen(&mut docs, h, (0, x, y));
+    assert_eq!(over["story"], start["story"]);
+    let pos = find(&mut docs);
+    cmd(
+        &mut docs,
+        h,
+        json!({"id": "arrange.wrap", "params": {"wrap": "behindText"}, "sel": chosen(&pos)}),
+    );
+    assert_eq!(seen(&mut docs, h, (0, x, y)), Value::Null);
 }

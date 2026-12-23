@@ -1,7 +1,7 @@
 // L'oggetto scelto, letto dalla selezione: serve alla parte degli oggetti e a chi scrive, che al suo turno
 // non deve scambiarlo per testo.
 import type { DxPartContext } from "./context";
-import type { DocObject, DocPos, DocSelection } from "./engine/protocol";
+import type { DocObject, DocPos, DocSelection, DocStory } from "./engine/protocol";
 
 /** Quanto è lungo un oggetto nel testo del motore, al più: un carattere di tre byte. */
 export const OBJECT_LEN = 3;
@@ -38,6 +38,13 @@ export async function chosenObjects(ctx: Chosen): Promise<readonly DocObject[]> 
 
 /** Il principale di `chosenObjects`, `null` se è scelto del testo. */
 export const chosenObject = async (ctx: Chosen): Promise<DocObject | null> => (await chosenObjects(ctx))[0] ?? null;
+
+/** L'oggetto che mostra `story` in quella pagina: la casella, o il gruppo che la contiene; `null` per una nota. */
+export async function boxShowing(ctx: Pick<DxPartContext, "doc">, page: number, story: DocStory): Promise<DocObject | null> {
+  if (story === "body") return null;
+  const { objects } = await ctx.doc.objects({ page });
+  return objects.find((object) => object?.parts.includes(story.part)) ?? null;
+}
 
 /** Il cursore subito dopo ciò che è scelto. */
 export function after(selection: DocSelection): DocSelection {

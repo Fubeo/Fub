@@ -4,13 +4,13 @@ import type { DocObject } from "../engine/protocol";
 import { objectStart } from "../object-at";
 import { floats, fromLast } from "./choice";
 import { around, bounds } from "./frame";
-import { boundsParams, moved, resized, turned } from "./handles";
+import { boundsParams, inTurned, moved, resized, turned } from "./handles";
 import { taken, traced, type LassoPoint } from "./lasso";
-import { grabbed, topmost } from "./pick";
+import { grabbed, inText, topmost } from "./pick";
 
 const object = (over: Partial<DocObject> = {}): DocObject => ({
   page: 0, x: 100, y: 100, w: 80, h: 40, deg: 0, flipH: false, flipV: false, pos: { story: "body", path: [0], off: 0 },
-  wrap: "square", kind: "shape", movable: true, resizable: true, min: 4, textBox: false, boxes: [], hf: false, svg: null, alt: "", ink: null, ...over,
+  wrap: "square", kind: "shape", movable: true, resizable: true, min: 4, textBox: false, boxes: [], parts: [], hf: false, svg: null, alt: "", ink: null, ...over,
 });
 
 describe("le maniglie", () => {
@@ -70,6 +70,29 @@ describe("la presa", () => {
     expect(grabbed(object({ textBox: true, h: 12 }), { x: 140, y: 106 })).toBe(true);
     expect(grabbed(object({ kind: "group", boxes: [[110, 105, 40, 30]] }), { x: 130, y: 120 })).toBe(false);
     expect(grabbed(object({ kind: "group", boxes: [[110, 105, 40, 30]] }), { x: 165, y: 120 })).toBe(true);
+  });
+  it("le caselle di un gruppo ruotato restano diritte dove il motore le disegna, la casella da sola gira", () => {
+    // Il gruppo (100, 100, 80, 40) a 90°: si vede in (120, 80, 40, 80); la sua casella non gira con lui.
+    const group = object({ kind: "group", deg: 90, boxes: [[110, 105, 50, 30]], parts: [7] });
+    expect(inText(group, { x: 112, y: 107 })).toBe(true);
+    expect(grabbed(group, { x: 130, y: 120 })).toBe(false);
+    expect(inText(group, { x: 140, y: 90 })).toBe(false);
+    expect(grabbed(group, { x: 140, y: 90 })).toBe(true);
+    // Il bordo della casella che sporge dal gruppo ruotato prende il gruppo.
+    expect(grabbed(group, { x: 107, y: 120 })).toBe(true);
+    const box = object({ textBox: true, deg: 90, parts: [7] });
+    expect(inText(box, { x: 140, y: 85 })).toBe(true);
+    expect(inText(box, { x: 105, y: 120 })).toBe(false);
+  });
+  it("il testo di una casella ruotata si prende dove si vede", () => {
+    // Una riga di 60 per 10 col centro in (100, 100).
+    const line = { x: 70, y: 95, w: 60, h: 10 };
+    expect(inTurned(line, 0, { x: 125, y: 100 })).toBe(true);
+    expect(inTurned(line, 30, { x: 122, y: 113 })).toBe(true);
+    expect(inTurned(line, 30, { x: 125, y: 99 })).toBe(false);
+    // Coricata, il motore la dà già coi lati scambiati.
+    expect(inTurned({ x: 95, y: 70, w: 10, h: 60 }, 90, { x: 100, y: 127 })).toBe(true);
+    expect(inTurned({ x: 95, y: 70, w: 10, h: 60 }, 270, { x: 120, y: 100 })).toBe(false);
   });
   it("vince il più in alto; dietro al testo e nell'altra zona non si prende", () => {
     const top = object({ alt: "sopra" });

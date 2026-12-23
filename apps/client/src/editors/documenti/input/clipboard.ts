@@ -10,7 +10,7 @@ import type { Disposer, DxPartContext } from "../context";
 import type { DocCommandOutcome } from "../engine/client";
 import { isCollapsed } from "./selection";
 import { inputText } from "./strings";
-import { cellsLost, skipped } from "../engine/client";
+import { placeLost, skipped } from "../engine/client";
 
 /** Il testo più lungo che si incolla: oltre, il motore e la memoria della pagina soffrono. */
 export const PASTE_TEXT_MAX = 16 * 1024 * 1024;
@@ -89,7 +89,7 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
         return r;
       },
       (error: unknown) => {
-        said = cellsLost(error) || skipped(error);
+        said = placeLost(error) !== null || skipped(error);
         throw error;
       },
     );
@@ -122,7 +122,7 @@ export function mountClipboard(ctx: DxPartContext, edited: () => void): Disposer
   const pasteFailed = (error: unknown): void => {
     if (skipped(error)) return;
     console.warn("documenti: l'incolla non è riuscito", error);
-    if (!cellsLost(error)) notify(inputText("pasteFailed"), "guasto");
+    if (!placeLost(error)) notify(inputText("pasteFailed"), "guasto");
   };
   /** Il comando che incolla ciò che è arrivato, coi suoi parametri; `null` se non c'è niente o è troppo. */
   const pasting = ({ picture, text: raw, html: given }: Pasted): { readonly command: "insert.picture" | "edit.paste"; readonly params: () => unknown } | null => {

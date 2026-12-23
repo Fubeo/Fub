@@ -5,13 +5,17 @@
 import { openLifetime } from "../../../ui/lifetime";
 import { POINTER_PRIORITY, type Disposer, type DxPartContext } from "../context";
 import { skipped } from "../engine/client";
-import type { DocPageSize, DocStory } from "../engine/protocol";
+import type { DocPageSize, DocSelection, DocStory } from "../engine/protocol";
 import { bandBox, boxStyle, countClick, headerZoneAt, pointAt, visiblePages, type Click, type PagePoint } from "../geometry";
+import { boxShowing } from "../object-at";
 import { docStateText } from "./strings";
 
 type Zone = "hdr" | "ftr";
 const ZONES: readonly Zone[] = ["hdr", "ftr"];
 const bandOf = (page: DocPageSize, zone: Zone) => (zone === "hdr" ? page.header : page.footer);
+
+/** Quanto sta fermo il puntatore, in millisecondi, prima di chiedere al motore che cosa c'è sotto. */
+export const HOVER_MS = 80;
 
 /** La posizione sta nell'intestazione o nel piè di pagina di una delle pagine (le note e i commenti sono parti anche loro). */
 export function isBandStory(story: DocStory, pages: readonly DocPageSize[]): boolean {
@@ -27,12 +31,19 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
   let hover: { readonly page: number; readonly zone: Zone } | null = null;
   let hoverAt: PointerEvent | null = null;
   let raf = 0;
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  /** L'ultima domanda su ciò che c'è sotto il puntatore: una risposta vecchia non vale. */
+  let looked = 0;
   let drawn = "";
   /** Si sta tornando al testo: la selezione di prima non riapre l'intestazione. */
   let leaving = false;
   let layerOff: Disposer | null = null;
-  /** Dove ha portato l'ultimo doppio clic, e se ci si è arrivati: i clic dopo sono dell'intestazione anche mentre si apre. */
-  let entered: { readonly page: number; readonly zone: Zone; readonly opened: Promise<boolean>; opening: boolean } | null = null;
+  /** I doppi clic che la stanno aprendo, ancora in fila. */
+  let opening = 0;
+  /** Il modo cambia perché la selezione è già altrove: non c'è da tornare al testo. */
+  let following = false;
+  /** Di chi è la storia dell'ultima casella o nota del cursore, chiesto al motore; `hf` vuoto finché non risponde. */
+  let host: { readonly key: string; hf: boolean | null } | null = null;
 
   const editable = (): boolean => {
     const s = ctx.state.get();
@@ -93,62 +104,119 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      if (hoverAt) {
-        const at = point(hoverAt);
-        const zone = editable() && ctx.state.get().tool === null && !ctx.state.get().hf ? headerZoneAt(ctx.pane.view(), at) : null;
-        hover = zone ? { page: at.page, zone } : null;
-      } else {
-        hover = null;
-      }
+      look();
       draw();
     });
   };
-
-  const done = (command: Promise<unknown>): Promise<boolean> =>
-    command.then(() => true, (error: unknown) => {
-      if (!skipped(error)) warn(error);
-      return false;
-    });
-  /** Il cursore nell'intestazione sotto il punto, e con `unit` la parola o il paragrafo; solo se `opened`. */
-  const place = (at: PagePoint, opened: Promise<boolean>, unit?: "select.word" | "select.paragraph"): void => {
-    const extra = { page: at.page };
-    const placed = done(ctx.doc.cmd("caret.set", undefined, {
-      ...extra,
-      onlyIf: opened,
-      async decide() {
-        const pos = await ctx.doc.hit(at.page, at.x, at.y, true);
-        return pos && { pos };
-      },
-    }));
-    if (unit) void done(ctx.doc.cmd(unit, undefined, { ...extra, onlyIf: placed }));
+  /**
+   * La cornice invita al doppio clic: si mostra solo dove quello apre, non sopra del testo della pagina. Lo dice
+   * il motore, una volta, quando il puntatore si ferma; intanto resta com'è, finché non cambia fascia.
+   */
+  const look = (): void => {
+    clearTimeout(rest);
+    const mine = (looked += 1);
+    const s = ctx.state.get();
+    const at = hoverAt && point(hoverAt);
+    const zone = at && editable() && s.tool === null && !s.hf ? headerZoneAt(ctx.pane.view(), at) : null;
+    if (!at || !zone) {
+      hover = null;
+      return;
+    }
+    if (hover?.page !== at.page || hover.zone !== zone) hover = null;
+    rest = setTimeout(() => {
+      ctx.doc.seen(at.page, at.x, at.y).then((text) => {
+        if (mine !== looked || ctx.signal.aborted) return;
+        hover = text === null ? { page: at.page, zone } : null;
+        draw();
+      }, () => {});
+    }, HOVER_MS);
   };
-  /** Porta a scrivere nell'intestazione o nel piè di pagina sotto il punto, e prende la parola o il posto. */
-  const enter = (at: PagePoint, zone: Zone, word: boolean): void => {
-    // Tutti in fila subito: ciò che si scrive dopo il doppio clic va nell'intestazione, al posto preso.
-    const opened = done(
-      ctx.doc.cmd(zone === "hdr" ? "insert.editHeader" : "insert.editFooter", { page: at.page }, { page: at.page }).then(() => ctx.state.set({ hf: true })),
-    );
-    const now = { page: at.page, zone, opened, opening: true };
-    entered = now;
-    void opened.then(() => (now.opening = false));
-    place(at, opened, word ? "select.word" : undefined);
+
+  /** Se sotto il punto, mentre si scrive l'intestazione, c'è una sua casella: può stare anche fuori dalla fascia. */
+  const onHeaderBox = async (at: PagePoint): Promise<boolean> => {
+    const pos = await ctx.doc.hit(at.page, at.x, at.y, true);
+    return pos !== null && !isBandStory(pos.story, pages());
+  };
+  const refused = (error: unknown): void => {
+    if (!skipped(error)) warn(error);
+  };
+  /**
+   * Porta a scrivere nell'intestazione o nel piè di pagina sotto il punto. Se è il caso lo dice il turno: un
+   * doppio clic (`twice`) la apre dove del testo della pagina non se ne vede; aperta, un clic comincia la parte
+   * che manca. In fila subito: il clic, che poi va al testo, trova dove scrivere.
+   */
+  const enter = (at: PagePoint, zone: Zone, twice: boolean): void => {
+    const params = { page: at.page };
+    opening += 1;
+    ctx.doc.cmd(zone === "hdr" ? "insert.editHeader" : "insert.editFooter", undefined, {
+      ...params,
+      async decide() {
+        if (!ctx.state.get().hf) return twice && (await ctx.doc.seen(at.page, at.x, at.y)) === null ? params : null;
+        const size = pages()[at.page];
+        return size && bandOf(size, zone).story === null && !(await onHeaderBox(at)) ? params : null;
+      },
+    }).then(() => ctx.state.set({ hf: true }), refused).finally(() => {
+      opening -= 1;
+      sync();
+    });
   };
   const leave = (): void => {
     // Anche da una casella dell'intestazione, che non è la sua fascia.
     const sel = ctx.pane.selection();
-    if (leaving || sel === null || sel.focus.story === "body") return;
+    if (following || leaving || sel === null || sel.focus.story === "body") return;
     leaving = true;
     void ctx.doc.cmd("insert.closeHeader").catch(warn).finally(() => {
       leaving = false;
       sync();
     });
   };
+  /** Il modo cambia senza spostare il cursore, che è già dove deve stare. */
+  const follow = (hf: boolean): void => {
+    following = true;
+    ctx.state.set({ hf });
+    following = false;
+  };
+  /** Un clic fuori torna al testo, se al suo turno si scrive ancora l'intestazione e lì non c'è una sua casella. */
+  const leaveAt = (at: PagePoint): void => {
+    ctx.doc.cmd("insert.closeHeader", undefined, {
+      decide: async () => (ctx.state.get().hf && !(await onHeaderBox(at)) ? {} : null),
+    }).then(() => follow(false), refused);
+  };
+  /** Se una casella o una nota sta nell'intestazione: lo sa il motore, una domanda per storia. */
+  const hostOf = (sel: DocSelection): boolean | null => {
+    const { story } = sel.focus;
+    // Il numero di una casella tolta può passare a un'altra: il nome no.
+    const key = sel.storyName ?? JSON.stringify(story);
+    if (host?.key === key) return host.hf;
+    const caret = ctx.pane.caret()?.caret;
+    if (!caret) return null;
+    const mine = (host = { key, hf: null as boolean | null });
+    const ask = async (): Promise<boolean> => {
+      const box = await boxShowing(ctx, caret.page, story);
+      if (box) return box.hf;
+      // Dentro un'altra casella: l'intestazione la trova solo fra le sue.
+      const pos = await ctx.doc.hit(caret.page, caret.x, caret.top + caret.height / 2, true);
+      return pos !== null && JSON.stringify(pos.story) === JSON.stringify(story);
+    };
+    ask().then((hf) => {
+      mine.hf = hf;
+      if (host === mine && !ctx.signal.aborted) sync();
+    }, () => {
+      if (host === mine) host = null;
+    });
+    return null;
+  };
   /** Il modo segue la selezione. */
   const sync = (): void => {
     const sel = ctx.pane.selection();
     if (sel && !leaving) {
-      if (sel.focus.story === "body") ctx.state.set({ hf: false });
-      else if (editable() && inBand()) ctx.state.set({ hf: true });
+      if (sel.focus.story === "body") follow(false);
+      else if (inBand()) {
+        if (editable()) follow(true);
+      } else if (opening === 0) {
+        const hf = hostOf(sel);
+        if (hf !== null && (!hf || editable())) follow(hf);
+      }
     }
     draw();
   };
@@ -160,40 +228,32 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
     const at = point(e);
     const zone = headerZoneAt(ctx.pane.view(), at);
     const size = pages()[at.page];
-    // Un altro clic dove ha portato il doppio: il terzo prende il paragrafo, uno da solo mette il cursore.
-    // Finché l'intestazione si apre, il testo cercherebbe il punto nel corpo.
-    if (entered && e.button === 0 && zone === entered.zone && at.page === entered.page && (click.n > 2 || (entered.opening && !e.shiftKey))) {
-      ctx.layers.ime.focus({ preventScroll: true });
-      place(at, entered.opened, click.n > 2 ? "select.paragraph" : click.n === 2 ? "select.word" : undefined);
-      return true;
+    const writing = s.hf || opening > 0;
+    // Il clic resta del testo, che al suo turno mette il cursore dove si scrive allora.
+    if (!zone || !size) {
+      if (writing) leaveAt(at);
+    } else if (e.button === 0 && !e.shiftKey) {
+      const missing = writing && bandOf(size, zone).story === null;
+      if (click.n === 2 || (click.n === 1 && missing)) enter(at, zone, click.n === 2);
     }
-    if (click.n < 2) entered = null;
-    if (s.hf) {
-      if (!zone || !size) {
-        // Un clic fuori torna al testo, e il testo mette il cursore dove si è cliccato.
-        ctx.state.set({ hf: false });
-        return false;
-      }
-      // L'altra parte di una pagina che non ce l'ha ancora: un clic la comincia.
-      if (e.button !== 0 || bandOf(size, zone).story !== null) return false;
-      ctx.layers.ime.focus({ preventScroll: true });
-      enter(at, zone, false);
-      return true;
-    }
-    if (e.button !== 0 || e.shiftKey || click.n !== 2 || !zone) return false;
-    ctx.layers.ime.focus({ preventScroll: true });
-    enter(at, zone, true);
-    return true;
+    return false;
   };
 
   life.add(ctx.pointer.claim(POINTER_PRIORITY.header, down));
   life.add(ctx.pane.subscribe(sync));
+  life.add(ctx.doc.subscribe((opened) => {
+    // Riaperto, il documento può dare ad altre storie i nomi di prima; cambiato, i numeri.
+    if (opened || ctx.pane.selection()?.storyName === undefined) host = null;
+    // Sotto il puntatore fermo può esserci altro.
+    if (hoverAt) redraw();
+  }));
   life.add(ctx.state.subscribe((state, previous) => {
     if (state.hf !== previous.hf) {
       ctx.painter.setWriting(state.hf ? "header" : "body");
       layerOff?.();
-      layerOff = state.hf ? ctx.keys.push({ close: () => ctx.state.set({ hf: false }) }) : null;
+      layerOff = state.hf ? ctx.keys.push({ place: true, close: () => ctx.state.set({ hf: false }) }) : null;
       hover = null;
+      looked += 1;
       if (!state.hf) leave();
     }
     draw();
@@ -210,6 +270,7 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
   life.add(() => {
     layerOff?.();
     cancelAnimationFrame(raf);
+    clearTimeout(rest);
     layer.replaceChildren();
   });
   return () => life.close();

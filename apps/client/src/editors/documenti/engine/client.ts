@@ -55,10 +55,14 @@ export class DocCommandSkipped extends DocWorkerCallError {
 export const skipped = (error: unknown): boolean => error instanceof DocCommandSkipped;
 
 /**
- * Il comando non è partito perché le celle scelte non si ritrovano: lo dice
- * già la superficie, una volta. Chi lo ha mandato non aggiunge il suo guasto.
+ * Il comando non è partito perché il posto che aveva non c'è più: le celle
+ * scelte (`cells`), o la casella, la nota o l'intestazione del cursore
+ * (`story`). Lo dice già la superficie, una volta: chi lo ha mandato non
+ * aggiunge il suo guasto.
  */
-export const cellsLost = (error: unknown): boolean => error instanceof DocWorkerCallError && error.code === "cells";
+export type LostPlace = "cells" | "story";
+export const placeLost = (error: unknown): LostPlace | null =>
+  error instanceof DocWorkerCallError && (error.code === "cells" || error.code === "story") ? error.code : null;
 
 /** Perché il worker è caduto: una trappola del modulo o un errore del worker stesso. */
 export interface DocWorkerCrash {
@@ -154,6 +158,8 @@ export interface DocWorkerClient {
    * nell'intestazione o nel piè di pagina. Con `story` la lettera più vicina di quella storia soltanto.
    */
   hit(docId: number, page: number, x: number, y: number, header?: boolean, story?: DocStory): Promise<DocPos | null>;
+  /** La lettera del testo della pagina che si vede in quel punto; `null` se lì non ce n'è. */
+  seen(docId: number, page: number, x: number, y: number): Promise<DocPos | null>;
   /** Il cursore e i rettangoli di una selezione (quella del documento con `null`); `page` come nei comandi. */
   caret(docId: number, selection?: DocSelection | null, page?: number): Promise<DocCaretState>;
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento, con `null`). */
@@ -397,6 +403,9 @@ export function createDocWorkerClient(
     },
     hit(docId, page, x, y, header = false, story) {
       return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y, ...(header ? { header } : {}), ...(story !== undefined ? { story } : {}) }, "hit")).pos);
+    },
+    seen(docId, page, x, y) {
+      return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y, seen: true }, "hit")).pos);
     },
     caret(docId, selection = null, page) {
       return enqueue(docId, async (handle) => {

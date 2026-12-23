@@ -35,12 +35,18 @@ montano (`paneOnly`).
   elencate da «Quali?»; questa, chiusa, resta chiusa finché l'app è aperta e
   le parti sono le stesse. L'host elenca parti non mostrate solo nei
   documenti in sola lettura, quindi la seconda fascia si vede solo nel banco.
-- **L'intestazione e il piè di pagina** (`states/header-footer.ts`): passando
+- **L'intestazione e il piè di pagina** (`states/header-footer.ts`): fermandosi
   nel margine si vede la loro cornice, un doppio clic ci porta a scrivere
   (`insert.editHeader`, `insert.editFooter`), un clic fuori o Esc torna al
   testo (`insert.closeHeader`, che toglie quelli appena creati e rimasti
-  vuoti). Decide la selezione: anche un comando o un annullamento che la
-  porta lì apre lo stesso modo. La stessa parte sta su molte pagine, perciò i
+  vuoti). Dove nel margine si vede del testo della pagina, come una casella
+  del corpo, il doppio clic prende la parola lì e non la apre, e la cornice non compare
+  (`DocumentHandle.seen`, `clicks::seen` del ponte: una domanda quando il
+  puntatore si ferma, non a ogni movimento). Una casella dell'intestazione si scrive in quel modo
+  anche se esce dalla sua fascia. Decide la selezione: anche un comando o un
+  annullamento che la porta lì apre lo stesso modo. Aprire e chiudere si decide
+  al turno nella fila dei comandi: un clic dato mentre si apre trova dove si
+  scrive allora. La stessa parte sta su molte pagine, perciò i
   comandi portano la pagina su cui si scrive. Solo in Pagina e in scrittura.
 - **I margini** (`states/guides.ts`): quando la carta cambia formato,
   orientamento o margini, la cornice del testo si vede per un secondo e mezzo.
@@ -203,7 +209,9 @@ montano (`paneOnly`).
   gruppo) o in una nota, mai in un'intestazione, che ha il suo modo; lontano
   dalle righe, l'ultimo testo a quell'altezza o sopra. Una scelta resta nella
   storia da cui è partita: trascinando si chiede il punto di quella storia
-  (`hit` con `story`), e Maiusc e un clic in un'altra mettono il cursore. Gli
+  (`hit` con `story`), e Maiusc e un clic in un'altra mettono il cursore. Ctrl
+  e un clic seguono il link che si vede sotto il puntatore, anche in una casella
+  ruotata. Gli
   appunti scrivono testo e HTML del motore; un incolla troppo grande (16 MB di
   testo, 96 MB d'immagine) lo dice invece di bloccare. In sola lettura e in
   Lettura si sceglie e si copia ma non si scrive; in Lettura frecce e spazio
@@ -256,7 +264,12 @@ montano (`paneOnly`).
   tengono le proporzioni); si sposta trascinando, anche a frecce, ma non un
   oggetto in linea col testo o un grafico. Una casella si prende dal bordo:
   dentro si scrive, e lì Esc la sceglie, un altro Esc la lascia col cursore
-  dopo di lei. Una casella troppo stretta per avere un dentro (15 punti) si
+  dopo di lei. Quale sia lo dice la storia del cursore (`DocObject.parts`), non
+  il posto: da una nota coperta da una casella Esc non la sceglie. La scelta sta
+  nella fila dei comandi, e un Canc premuto subito dopo Esc toglie la casella.
+  Per la tastiera la casella e l'intestazione sono posti dove si scrive
+  (`KeyLayer.place`): prendono Esc e basta, e le scorciatoie del documento
+  valgono come nel corpo. Una casella troppo stretta per avere un dentro (15 punti) si
   prende con un clic, e il doppio ci scrive. Durante il trascinamento si
   muove solo la cornice: il motore riceve un comando al rilascio
   (`arrange.*`). Il menu dà testo intorno, rotazione, ordine, testo
@@ -314,15 +327,27 @@ montano (`paneOnly`).
   nella prima che resta o fuori dalla tabella. Un comando che
   cambia il documento partito nel frattempo è rifiutato (`cells`) e il
   documento non cambia: la superficie lo dice una volta (chi ha mandato il
-  comando tace, `cellsLost`), e quelli che cambiano il documento già in fila
+  comando tace, `placeLost`), e quelli che cambiano il documento già in fila
   dietro di lui, lettere e Annulla compresi, cadono con lui: chi li ha premuti
   vedeva ancora le celle. I successivi partono dal cursore.
   Se le celle si perdono da ferme, il riquadro se lo ricorda: il cursore non
   l'ha messo lì nessuno, e il primo comando che cambierebbe il documento da
-  quel punto è rifiutato allo stesso modo. Un clic, una freccia, una scelta o
-  il documento riaperto cancellano il ricordo; le letture, la copia, Annulla e
-  Ripeti no, e vanno. Va anche un comando che porta il suo punto.
+  quel punto è rifiutato allo stesso modo. Un clic, una freccia, una scelta, il
+  documento riaperto, o un Annulla o Ripeti che cambia il testo e porta lì il
+  cursore cancellano il ricordo; le letture e la copia no, e vanno. Va anche un
+  comando che porta il suo punto.
   Riaperto il documento, i nomi non valgono più.
+  **La casella, la nota o l'intestazione** dove sta il cursore segue la stessa
+  regola (`crates/fub-docx-wasm/src/stories.rs`): se un altro riquadro o Annulla
+  la tolgono, il motore mette il cursore dov'era il suo oggetto o il suo
+  richiamo (nel corpo di quella pagina, per un'intestazione) e rifiuta il comando
+  che voleva scriverci (`story`). Qui conta anche un tasto che muove il cursore:
+  le lettere già in fila dietro di lui cadono, perché sarebbero finite in un
+  altro testo. Il motore può ridare a una casella nuova il numero di una tolta:
+  perciò il ponte dà a ogni storia un nome che non si riusa (`storyName`, nella
+  selezione, da rimandare com'è), e Annulla riporta con la casella il suo nome.
+  Il posto di una casella tolta segue il testo che cambia dopo (`carry.rs`).
+  Riaperto il documento, il cursore torna su ciò che si vede dov'era.
 - **I modi, lo zoom e la notte** (parte `views`, `documenti/views/`). La parte
   decide nello stato condiviso, la superficie scrive sul guscio: `--u` (la
   scala della carta), `data-ink`, `data-paper`. Lo zoom è del riquadro e vive

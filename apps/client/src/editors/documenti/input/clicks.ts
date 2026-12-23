@@ -11,6 +11,8 @@ import { skipped } from "../engine/client";
 import type { DocPos, DocStory } from "../engine/protocol";
 import { countClick, headerZoneAt, pointAt, type Click, type PagePoint } from "../geometry";
 import { linkTarget } from "../links";
+import { boxShowing } from "../object-at";
+import { inTurned } from "../objects/handles";
 import type { DocLinkPort } from "../ports";
 import { contains, sameStory } from "./selection";
 import { inputText } from "./strings";
@@ -39,8 +41,13 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
    */
   const aim = (e: { clientX: number; clientY: number }) => {
     const p = point(e);
-    const header = ctx.state.get().hf;
-    return { p, extra: header ? { page: p.page } : {}, hit: (story?: DocStory): Promise<DocPos | null> => (story === undefined ? ctx.doc.hit(p.page, p.x, p.y, header) : ctx.doc.hit(p.page, p.x, p.y, false, story)) };
+    // Si guarda al turno: un'intestazione che si sta aprendo o chiudendo allora ha finito.
+    const header = (): boolean => ctx.state.get().hf;
+    return {
+      p,
+      extra: { page: () => (header() ? p.page : undefined) },
+      hit: (story?: DocStory): Promise<DocPos | null> => (story === undefined ? ctx.doc.hit(p.page, p.x, p.y, header()) : ctx.doc.hit(p.page, p.x, p.y, false, story)),
+    };
   };
   const focus = (): void => ctx.layers.ime.focus({ preventScroll: true });
   const warn = (error: unknown): void => {
@@ -54,7 +61,10 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
     const { rects } = await ctx.doc.caret({ anchor: link.start, focus: link.end });
     // Un'intestazione è la stessa su più pagine: la pagina non conta.
     const header = ctx.state.get().hf;
-    const over = rects.some((r) => (header || r.page === p.page) && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
+    // In una casella ruotata il testo gira con lei; in un gruppo le caselle restano diritte.
+    const box = await boxShowing(ctx, p.page, pos.story);
+    const deg = box?.textBox ? box.deg : 0;
+    const over = rects.some((r) => (header || r.page === p.page) && inTurned(r, deg, p));
     return over ? link.url : null;
   };
   /** Segue un link: una nota si apre accanto (e nasce, se non c'è), una pagina va al browser. */
@@ -189,6 +199,9 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
     let last = ctx.doc.cmd("caret.set", undefined, {
       ...extra,
       async decide(turn) {
+        // Un doppio clic nell'intestazione che non si è aperta non prende la parola più vicina del corpo.
+        const s = ctx.state.get();
+        if (unit && !s.hf && s.mode === "pagina" && !s.readonly && headerZoneAt(ctx.pane.view(), p) && !(await ctx.doc.seen(p.page, p.x, p.y))) return null;
         const pos = await hit();
         if (!pos) return null;
         const url = links && follows(e) ? await linkAt(p, pos, turn.state) : null;
