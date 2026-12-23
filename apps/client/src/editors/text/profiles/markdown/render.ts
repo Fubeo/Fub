@@ -6,7 +6,7 @@ import { declaredFences } from "../../../../rules/syntax";
 import { normalizeLineBreaks } from "../../../../rules/offsets";
 import { taskChecked } from "../../../../rules/mirrored";
 import { FOOTNOTE_DEFINITION, markdownGrammar } from "./grammar";
-import { CALLOUT_HEAD } from "./callout-head";
+import { CALLOUT_HEAD, quoteKind } from "./callout-head";
 import { type DetailsHead, pairDetails, type TopBlock } from "./details";
 import { tocHtml, type TocEntry } from "./toc";
 import { decodeDestination } from "./link-syntax";
@@ -1354,7 +1354,7 @@ function renderTop(node: SyntaxNode, found: Found, context: TopContext): LazyBlo
       return block({
         from,
         to,
-        kind: isCalloutNode(node, source) ? "callout" : "blockquote",
+        kind: quoteKind(node, source, aux.declared),
         source: slice,
         id: null,
         render: () => renderBlockquoteNode(node, aux),
@@ -1792,14 +1792,6 @@ function nodeAt(tree: Tree, from: number): SyntaxNode {
   let node = tree.topNode.childAfter(from)!;
   while (node.from < from) node = node.nextSibling!;
   return node;
-}
-
-function isCalloutNode(node: SyntaxNode, source: string): boolean {
-  const lines = source
-    .slice(node.from, node.to)
-    .split("\n")
-    .map((line) => line.replace(/^\s*(?:>\s?)+/, ""));
-  return CALLOUT_HEAD.test((lines[0] ?? "").trim());
 }
 
 export function renderMarkdown(source: string, forms?: readonly SyntaxForm[]): MarkdownDocument {

@@ -146,7 +146,8 @@ cssclasses: [wide, sans]
   lo YAML sotto il titolo, senza righe. In Lettura vale lo stesso, all'apertura.
 - **Scrivere.** In Scrittura il clic su un valore (o Invio col fuoco sopra)
   apre l'editor del suo tipo. Testo, numero e indirizzo si scrivono al posto
-  del valore: Invio o l'uscita dal campo scrivono, Esc torna a prima e lascia il
+  del valore, col cursore sulla lettera cliccata (da tastiera è scelto tutto):
+  Invio o l'uscita dal campo scrivono, Esc torna a prima e lascia il
   fuoco sul valore, senza scegliere blocchi del testo; un
   numero si accetta anche all'italiana (`12,5`) e ciò che non è un numero non
   si scrive. La casella si spunta col clic. La data apre un riquadro con il

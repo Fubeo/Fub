@@ -23,6 +23,7 @@
     "bench:ink": "vitest run --config bench/vitest.ink.config.mjs --reporter=verbose",
     "bench:fidelity": "node bench/fidelity.mjs",
     "bench:grid": "node bench/grid-gestures.mjs",
+    "bench:cursore": "node bench/cursore-fermo.mjs",
     "bench:large": "node bench/large.mjs",
     "bench:tree": "node bench/tree.mjs",
     "bench:giro": "node bench/giro.mjs",

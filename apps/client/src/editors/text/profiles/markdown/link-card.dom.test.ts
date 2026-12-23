@@ -73,8 +73,14 @@ describe("la scheda nella Live (K8)", () => {
         view.dispatch({ selection: { anchor: 10 } });
         return true;
       });
-      expect(card()).toBeNull();
-      expect(parent.querySelector(".cm-content")?.textContent).toContain("https://esempio.it/pagina");
+      expect(parent.querySelector(".cm-line:nth-of-type(3)")?.textContent).toBe("https://esempio.it/pagina");
+      // La scheda resta sotto l'indirizzo; appena si scrive non se ne chiedono altre.
+      expect(parent.querySelector(".cm-content > .cm-fub-below .cm-fub-link-card-title")?.textContent).toBe("Una pagina");
+      engine.runViewCommand((view) => {
+        view.dispatch({ changes: { from: 10, insert: "x" }, userEvent: "input.type" });
+        return true;
+      });
+      expect(requested).toEqual(["https://esempio.it/pagina"]);
     } finally {
       destroy();
     }
@@ -190,8 +196,8 @@ describe("la scheda della nota nella Live (E11)", () => {
         view.dispatch({ selection: { anchor: 10 } });
         return true;
       });
-      expect(card()).toBeNull();
       expect(e.parent.querySelector(".cm-fub-wikilink")?.textContent).toContain("Biblioteca civica");
+      expect(e.parent.querySelector(".cm-content > .cm-fub-below .cm-fub-note-card-title")?.textContent).toContain("Biblioteca civica");
     } finally {
       e.destroy();
     }

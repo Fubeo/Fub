@@ -55,6 +55,12 @@ export function mayHaveComments(text: string): boolean {
   return text.includes("{>>");
 }
 
+/// Lo stesso per un pezzo soltanto di un contenitore, una riga: il passo può
+/// andare a capo, e la riga avere un segno solo.
+export function mayCutComments(text: string): boolean {
+  return /\{>>|<<\}|\{==|==\}/.test(text);
+}
+
 function escapedAt(text: string, at: number): boolean {
   let backslashes = 0;
   for (let j = at - 1; j >= 0 && text.charCodeAt(j) === 92; j -= 1) backslashes += 1;

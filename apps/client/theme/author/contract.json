@@ -699,6 +699,9 @@
     "math-block",
     "cm-fub-image",
     "mermaid-diagram",
+    "cm-fub-below",
+    "cm-fub-math-live",
+    "cm-fub-math-preview",
     "embed",
     "cm-fub-block-handles",
     "cm-fub-blocks-touch",
@@ -857,13 +860,17 @@
     "cm-fub-quote-mark",
     "callout-title",
     "cm-fub-callout-line",
+    "cm-fub-callout-head-line",
     "cm-fub-callout-type",
     "cm-fub-callout-title",
     "cm-fub-callout-fold",
     "cm-fub-bullet",
     "cm-fub-bullet-task",
+    "cm-fub-list-sign",
+    "cm-fub-hanging",
     "task",
     "cm-fub-checkbox",
+    "cm-fub-task-sign",
     "cm-fub-done",
     "cm-fub-codeblock",
     "markdown-code-copy",
@@ -4373,6 +4380,9 @@
     "math-block": "contenuto",
     "cm-fub-image": "contenuto",
     "mermaid-diagram": "contenuto",
+    "cm-fub-below": "contenuto",
+    "cm-fub-math-live": "contenuto",
+    "cm-fub-math-preview": "contenuto",
     "embed": "contenuto",
     "cm-fub-block-handles": "contenuto",
     "cm-fub-blocks-touch": "contenuto",
@@ -4531,13 +4541,17 @@
     "cm-fub-quote-mark": "contenuto",
     "callout-title": "contenuto",
     "cm-fub-callout-line": "contenuto",
+    "cm-fub-callout-head-line": "contenuto",
     "cm-fub-callout-type": "contenuto",
     "cm-fub-callout-title": "contenuto",
     "cm-fub-callout-fold": "contenuto",
     "cm-fub-bullet": "contenuto",
     "cm-fub-bullet-task": "contenuto",
+    "cm-fub-list-sign": "contenuto",
+    "cm-fub-hanging": "contenuto",
     "task": "contenuto",
     "cm-fub-checkbox": "contenuto",
+    "cm-fub-task-sign": "contenuto",
     "cm-fub-done": "contenuto",
     "cm-fub-codeblock": "contenuto",
     "markdown-code-copy": "cornice",
@@ -9273,7 +9287,10 @@
       "hooks": [
         "math-block",
         "cm-fub-image",
-        "mermaid-diagram"
+        "mermaid-diagram",
+        "cm-fub-below",
+        "cm-fub-math-live",
+        "cm-fub-math-preview"
       ],
       "states": [
         "rest"
@@ -9659,7 +9676,6 @@
       "name": "document-inline",
       "part": "document-blocks",
       "hooks": [
-        "cm-fub-near",
         "cm-fub-em",
         "cm-fub-code",
         "math-inline"
@@ -9738,6 +9754,7 @@
         "callout-title",
         "print-page",
         "cm-fub-callout-line",
+        "cm-fub-callout-head-line",
         "cm-fub-callout-type",
         "cm-fub-callout-title",
         "cm-fub-callout-fold"
@@ -9752,7 +9769,9 @@
       "part": "document-blocks",
       "hooks": [
         "cm-fub-bullet",
-        "cm-fub-bullet-task"
+        "cm-fub-bullet-task",
+        "cm-fub-list-sign",
+        "cm-fub-hanging"
       ],
       "states": [
         "rest"
@@ -9764,6 +9783,7 @@
       "hooks": [
         "task",
         "cm-fub-checkbox",
+        "cm-fub-task-sign",
         "cm-fub-done"
       ],
       "states": [
@@ -17703,8 +17723,8 @@
     [
       "doc-syntax-near",
       "doc-bg",
-      3,
-      "un segno ancora visibile in Live"
+      4.5,
+      "un segno a vista in Live, col cursore accanto"
     ],
     [
       "doc-ghost",
@@ -18379,7 +18399,7 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3672,
+    "hooks": 3679,
     "state_names": 7,
     "assigned_states": 1491,
     "components": 446,

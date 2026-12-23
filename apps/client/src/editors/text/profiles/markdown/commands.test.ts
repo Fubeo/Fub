@@ -3,6 +3,7 @@ import { smartLists } from "../../smart-lists";
 import { undo, history } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import type { EditorView } from "@codemirror/view";
+import { liveReveal } from "../../live-reveal";
 import { EditorSelection, EditorState, type StateCommand, type Transaction } from "@codemirror/state";
 import {
   autoPairDecision,
@@ -118,9 +119,13 @@ describe("formattazione inline", () => {
   });
 
   it("senza parola inserisce la coppia col cursore in mezzo", () => {
-    // Da sola nella riga, vuota, `****` sarebbe una linea: aspetta coi tag, e
-    // la prima lettera li riporta ai segni (`signsOnFirstLetter`).
-    expect(run(toggleBold, "|").out).toBe("<strong>|</strong>");
+    // Coi segni a vista la coppia è quella che si legge, `**|**`.
+    expect(run(toggleBold, "|").out).toBe("**|**");
+    // Con `mai`, da sola nella riga, vuota, `****` sarebbe una linea: aspetta
+    // coi tag, e la prima lettera li riporta ai segni (`signsOnFirstLetter`).
+    let hidden = "";
+    toggleBold({ state: EditorState.create({ extensions: [markdown({ base: markdownLanguage }), liveReveal.of("mai")] }), dispatch: (tr) => { hidden = show(tr.state); } });
+    expect(hidden).toBe("<strong>|</strong>");
     expect(run(toggleBold, "a |").out).toBe("a **|**");
     expect(run(toggleWikilink, "vedi |").out).toBe("vedi [[|]]");
   });

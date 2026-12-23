@@ -1,5 +1,6 @@
 // La testata di un callout, `[!tipo]±titolo`: una sola espressione per la
 // Lettura (`render.ts`) e la Live (`callout.ts`, `livepreview.ts`).
+import type { SyntaxNode } from "@lezer/common";
 
 /// La testata di un callout, sulla prima riga senza i `>`.
 export const CALLOUT_HEAD = /^\[!([^\]]+)\]([+-])?[ \t]*(.*)$/;
@@ -33,4 +34,36 @@ export function calloutHead(text: string): CalloutHead | null {
     fold,
     title: { from: titleFrom, to: text.trimEnd().length },
   };
+}
+
+/// Ciò che la Live scrive riga per riga dentro un riquadro.
+const TEXTUAL = /^(Paragraph|BulletList|OrderedList|ListItem|Task|FencedCode|CodeBlock|HorizontalRule|QuoteMark|ListMark|ATXHeading[1-6])$/;
+
+/// Un nodo dentro un riquadro si legge riga per riga? Un'immagine, un
+/// incorporato, una formula in blocco, un diagramma e una tabella chiedono la
+/// resa.
+function textual(node: SyntaxNode, source: string, declared: ReadonlySet<string>): boolean {
+  if (!TEXTUAL.test(node.name)) return false;
+  if (node.name === "Paragraph" || node.name === "Task") return !/!\[|\$\$/.test(source.slice(node.from, node.to));
+  if (node.name === "FencedCode") {
+    const info = node.getChild("CodeInfo");
+    return !info || !declared.has(source.slice(info.from, info.to).trim().split(/\s+/)[0]!.toLowerCase());
+  }
+  if (!/List/.test(node.name) || node.name === "ListMark") return true;
+  for (let child = node.firstChild; child; child = child.nextSibling) if (!textual(child, source, declared)) return false;
+  return true;
+}
+
+/// Che blocco è una citazione: `callout-text` è il riquadro fatto di sole righe
+/// di testo. La Scrittura lo lascia testo anche a riposo, come una citazione o
+/// un elenco: è lo stesso riquadro col cursore dentro e fuori, e il clic cade
+/// sulla lettera. Uno ripiegabile, le colonne e chi ha dentro altro restano
+/// resi (`callout`).
+export function quoteKind(node: SyntaxNode, source: string, declared: ReadonlySet<string>): "blockquote" | "callout" | "callout-text" {
+  const end = source.indexOf("\n", node.from);
+  const head = calloutHead(source.slice(node.from, end === -1 || end > node.to ? node.to : end));
+  if (!head) return "blockquote";
+  if (head.fold || head.type === "columns") return "callout";
+  for (let child = node.firstChild; child; child = child.nextSibling) if (!textual(child, source, declared)) return "callout";
+  return "callout-text";
 }

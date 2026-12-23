@@ -273,14 +273,14 @@ Tutti i comandi girano da `apps/client/`; gli script sorgente sono in
 | `npm run bench:ink` | l'inchiostro in TypeScript e in WebAssembly, fianco a fianco |
 | `npm run bench:fidelity` | la fedeltà pixel dei disegni (foglio, PNG, Lettura) |
 | `npm run bench:grid` | i gesti della griglia con mouse e tastiera veri |
+| `npm run bench:cursore` | in Scrittura, elemento per elemento a 1280 e 700 px, un clic vero su una lettera: il cursore è su quella lettera, il testo e la cornice non si sono mossi più di 2 px, ciò che si batte compare lì (`-- --only=riquadro`, `-- --larga=700`; i casi in `bench/cursore-fermo-casi.mjs`) |
 | `npm run bench:graph-scale` | il grafo a 2k/10k nodi: tempi, heap, soak |
 | `npm run bench:large` | i disegni grandi (da 200 a 49 900 elementi) nell'app vera |
 | `npm run bench:tree` | l'albero di un vault da 5.000 file: primo disegno, apertura, scorrimento, ricerca, a velocità normale e con la pagina quattro volte più lenta |
 | `npm run bench:giro` | il giro della pre-alpha: i compiti di una persona, di fila, con una foto per compito ([Il giro](bench-giro.md)) |
 | `npm run bench:webview` | le misure nella WebView vera (vedi [webview-measurements.md](webview-measurements.md)) |
 
-Varianti usate dalle prove di accettazione della Graph View e dei disegni
-grandi:
+Varianti usate dalle prove di accettazione della Graph View e dei disegni grandi:
 
 ```bash
 cd apps/client

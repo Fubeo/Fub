@@ -170,7 +170,7 @@ export function propertyRow(entry: PropertyEntry, host: PropertyRowHost, life: L
     // `tipo` si sceglie con «Scegli il tipo», che porta anche le proprietà
     // del tipo; le altre Relazioni col loro editor.
     const chooseType = entry.key === TYPE_KEY && kind.kind === "relation" && host.chooseType ? host.chooseType.bind(host) : null;
-    const edit = () => chooseType ? chooseType(value) : propertyActions.run((actions) => actions.openEditor(entry, kind, value, host, life), alive);
+    const edit = (caret: number | null = null) => chooseType ? chooseType(value) : propertyActions.run((actions) => actions.openEditor(entry, kind, value, host, life, caret), alive);
     const relations = kind.kind === "relation" ? host.relations : undefined;
     if (relations && relationItems(entry).some((item) => /^\[\[[^[\]]+\]\]$/.test(item.trim()))) value.setAttribute("aria-keyshortcuts", "Alt+Enter");
     life.listen(value, "click", (event) => {
@@ -186,7 +186,7 @@ export function propertyRow(entry: PropertyEntry, host: PropertyRowHost, life: L
       }
       if (link) openWebLink(link, false);
       else if (kind.kind === "checkbox") propertyActions.run((actions) => actions.toggleCheckbox(entry, host), alive);
-      else edit();
+      else edit(event.detail > 0 ? letterAt(value, entry.value, event.clientX, event.clientY) : null);
     });
     // Il menu della proprietà anche dal valore, da tastiera; F2 modifica
     // anche un link; Alt+Invio apre la prima nota di una Relazione, come
@@ -216,7 +216,7 @@ export function propertyRow(entry: PropertyEntry, host: PropertyRowHost, life: L
       pen.setAttribute("aria-keyshortcuts", "F2");
       const drawn = figure("pen");
       if (drawn) pen.append(drawn);
-      life.listen(pen, "click", edit);
+      life.listen(pen, "click", () => edit());
       const cell = document.createElement("div");
       cell.className = "cm-fub-prop-url-cell";
       cell.append(value, pen);
@@ -230,6 +230,24 @@ export function propertyRow(entry: PropertyEntry, host: PropertyRowHost, life: L
   }
   row.append(key, value);
   return row;
+}
+
+/// La lettera di `text` sotto il punto cliccato, se il valore la mostra com'è
+/// scritta: il campo che si apre al suo posto mette lì il cursore. `null` se il
+/// valore è mostrato in un altro modo (una data, un vuoto).
+function letterAt(value: HTMLElement, text: string, x: number, y: number): number | null {
+  const node = value.firstChild;
+  if (!(node instanceof Text) || node.data !== text || text === "") return null;
+  const range = document.createRange();
+  let last = 0;
+  for (let i = 0; i < text.length; i++) {
+    range.setStart(node, i);
+    range.setEnd(node, i + 1);
+    const box = range.getBoundingClientRect();
+    if (box.bottom <= y || box.right <= x) last = i + 1;
+    else return box.top <= y && x > box.left + box.width / 2 ? i + 1 : i;
+  }
+  return last;
 }
 
 /// I nomi delle note dentro `value` (`.cm-fub-prop-rel`, link veri) aprono la

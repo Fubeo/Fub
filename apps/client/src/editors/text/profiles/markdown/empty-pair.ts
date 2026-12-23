@@ -6,6 +6,7 @@
 // Sorgente i segni si vedono, e chi li lascia li vuole.
 import { type ChangeSet, EditorState, type Extension, Prec, StateEffect, StateField, type Transaction, type TransactionSpec } from "@codemirror/state";
 import { Decoration, EditorView, keymap } from "@codemirror/view";
+import { liveReveal, signsHidden } from "../../live-reveal";
 import type { CursorElement } from "./cursor-elements";
 import { brokenTwins, elementsTouching, type FormatElement } from "./format-toggle";
 
@@ -126,15 +127,16 @@ const leave = EditorState.transactionFilter.of((tr) => {
   return [tr, ...removing(tr.state, left, true).map((changes) => ({ changes, sequential: true }))];
 });
 
-/// Backspace e Canc in una coppia vuota: la coppia, che non si vede, se ne va,
-/// e il tasto fa poi quello che farebbe senza.
+/// Backspace e Canc in una coppia vuota: la coppia se ne va intera. Se non si
+/// vedeva, il tasto fa poi quello che farebbe senza.
 const dropHeld = (view: EditorView): boolean => {
   const pairs = view.state.field(emptyPairs, false) ?? [];
   const held = pairs.filter((pair) => view.state.selection.ranges.some((range) => range.empty && range.head === pair.from + pair.open));
   if (!held.length) return false;
   const [removal, tags] = removing(view.state, held, false);
   view.dispatch({ changes: removal! }, ...(tags ? [{ changes: tags, sequential: true }] : []));
-  return false;
+  // Coi segni a vista il tasto ha già tolto ciò che si vedeva accanto a lui.
+  return !signsHidden(view.state);
 };
 
 /// Esc in una coppia vuota: chi la apre e poi rinuncia non lascia nel file un
@@ -187,13 +189,20 @@ export function pairElementsAt(state: EditorState): ReadonlySet<CursorElement> {
 
 const hiddenSign = Decoration.replace({});
 
-/// I segni di una coppia vuota non si vedono: come in Word, il formato
-/// aspetta la prima lettera, e la barra lo dice premuto.
-const hidePairs = EditorView.decorations.compute([emptyPairs], (state) =>
-  Decoration.set(state.field(emptyPairs).flatMap((pair) => {
+const shownSign = Decoration.mark({ class: "cm-fub-near" });
+
+/// I segni di una coppia vuota. Con `mai` non si vedono: come in Word, il
+/// formato aspetta la prima lettera, e la barra lo dice premuto. Altrimenti il
+/// cursore sta nel loro elemento, e si vedono attenuati come gli altri.
+const hidePairs = EditorView.decorations.compute([emptyPairs, liveReveal], (state) => {
+  const sign = signsHidden(state) ? hiddenSign : shownSign;
+  return Decoration.set(state.field(emptyPairs).flatMap((pair) => {
     const middle = pair.from + pair.open;
-    return [hiddenSign.range(pair.from, middle), hiddenSign.range(middle, middle + pair.close)];
-  }), true));
+    // Un lato senza segni non ha niente da disegnare.
+    return [{ from: pair.from, to: middle }, { from: middle, to: middle + pair.close }]
+      .filter(({ from, to }) => from < to).map(({ from, to }) => sign.range(from, to));
+  }), true);
+});
 
 /// La coppia vuota che sparisce: il campo e il filtro, per la Live.
 export function emptyPairsExtension(): Extension {

@@ -1,8 +1,11 @@
 # Formule in Live
 
-In Live, con la presenza `mai`, una formula si modifica toccandola: si scrive
-sulla formula disegnata, come in un editor di equazioni, e il LaTeX non si
-vede. Il file resta Markdown: quello che si scrive diventa il TeX fra `$…$` o
+Di serie, col cursore in una formula si vede il suo LaTeX, coi `$`, e accanto
+la resa: sopra la riga per una formula in riga, sotto per un blocco `$$`
+([I segni al cursore](editor-writing.md#i-segni-al-cursore)). Questa pagina
+descrive l'altra via, quella dei segni nascosti (`editor.live-reveal` a `mai`):
+una formula si modifica toccandola, si scrive sulla formula disegnata, come in
+un editor di equazioni, e il LaTeX non si vede. Il file resta Markdown: quello che si scrive diventa il TeX fra `$…$` o
 `$$…$$`. Il codice sta in `apps/client/src/editors/text/profiles/markdown/`
 (`math-live.ts` per la nota, `math/` per l'editor, le regole e i punti del
 cursore).

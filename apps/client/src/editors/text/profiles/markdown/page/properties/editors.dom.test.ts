@@ -96,6 +96,21 @@ function byKeyboard(view: EditorView, name: string): HTMLElement {
 }
 
 describe("testo e numero, in riga", () => {
+  it("col puntatore il cursore va sulla lettera cliccata; da tastiera si sceglie tutto", () => {
+    const { view } = mount("---\nluogo: Torino\n---\nTesto");
+    // Ogni lettera è larga 10: a 32 si clicca la quarta, prima della sua metà.
+    const box = vi.spyOn(Range.prototype, "getBoundingClientRect").mockImplementation(function (this: Range) {
+      return new DOMRect(this.startOffset * 10, 0, 10, 20);
+    });
+    valueOf(view, "luogo").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: 32, clientY: 10 }));
+    box.mockRestore();
+    const input = row(view, "luogo").querySelector<HTMLInputElement>("input.cm-fub-prop-input")!;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+    key(input, "Escape");
+    byKeyboard(view, "luogo");
+    const again = row(view, "luogo").querySelector<HTMLInputElement>("input.cm-fub-prop-input")!;
+    expect([again.selectionStart, again.selectionEnd]).toEqual([0, 6]);
+  });
   it("col puntatore: il valore diventa un campo, Invio scrive, un annullo lo rimette", () => {
     const { view } = mount("---\nluogo: Torino\n---\nTesto");
     valueOf(view, "luogo").click();
