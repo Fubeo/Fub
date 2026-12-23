@@ -181,7 +181,7 @@ export function embedRangeAtLine(state: EditorState, lineFrom: number): EmbedRan
 /// L'embed di `range`, se il testo lì è ancora la scheda.
 export function embedOf(state: EditorState, range: EmbedRange): LiveCardEmbed | null {
   if (range.from < 0 || range.to > state.doc.length || range.to <= range.from) return null;
-  const text = state.sliceDoc(range.from, range.to);
+  const text = state.doc.sliceString(range.from, range.to);
   return text.startsWith("![[") && text.endsWith("]]") ? liveCardEmbed(text) : null;
 }
 
@@ -212,7 +212,7 @@ export function sizeEmbedAt(state: EditorState, range: EmbedRange, size: LiveCar
   }
   const alias = width === null ? ownAlias(embed.alias) : embedSizeText(width, height);
   const insert = embedText(embed.page, embed.subpath, alias, true);
-  if (insert === state.sliceDoc(range.from, range.to)) return null;
+  if (insert === state.doc.sliceString(range.from, range.to)) return null;
   return { changes: { from: range.from, to: range.to, insert }, userEvent: "input" };
 }
 
@@ -228,7 +228,7 @@ export function showEmbedAt(state: EditorState, range: EmbedRange, as: "card" | 
     : as === "link" ? ownAlias(embed.alias)
     : liveCardDisplay(embed.alias) === "row" || cellShownAsValue(embed.alias) ? null : embed.alias;
   const insert = embedText(embed.page, embed.subpath, alias, as !== "link");
-  if (insert === state.sliceDoc(range.from, range.to)) return null;
+  if (insert === state.doc.sliceString(range.from, range.to)) return null;
   return { changes: { from: range.from, to: range.to, insert }, userEvent: "input" };
 }
 

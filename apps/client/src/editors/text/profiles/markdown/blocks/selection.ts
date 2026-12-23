@@ -25,7 +25,8 @@ import { isolateHistory } from "@codemirror/commands";
 import { offerUndo, undoOffers } from "../undo-offer";
 import { liveStrings } from "../strings";
 import { blockGesture } from "../block-gesture";
-import { withLineBreaks } from "../../../line-breaks";
+import { copyWithoutIds } from "../block-id";
+import { fileText, withLineBreaks } from "../../../line-breaks";
 import { concentrating } from "../../../../../state/concentration";
 import { armTabExit } from "../../../tab-exit";
 import { blockModel, blockStartingAt, innermostAt, kindName, type Block } from "./model";
@@ -139,7 +140,7 @@ export function deleteRun(state: EditorState, blocks: readonly Block[], run: Blo
     selection: EditorSelection.cursor(range.from),
     effects: [
       setBlockSelection.of(null),
-      offerUndo.of({ message, hint: liveStrings.t("blocks.deleted.undo"), at: range.from, text: state.sliceDoc(range.from, range.to) }),
+      offerUndo.of({ message, hint: liveStrings.t("blocks.deleted.undo"), at: range.from, text: fileText(state, range.from, range.to) }),
     ],
     annotations: [blockGesture.of({ kind: "gone", say: "" }), isolateHistory.of("full")],
     userEvent: "delete.block",
@@ -173,9 +174,9 @@ export function duplicateRun(state: EditorState, blocks: readonly Block[], run: 
   const gap = b + 1 < sibs.length
     ? doc.sliceString(span.to, blocks[sibs[b + 1]!]!.from)
     : a > 0 ? doc.sliceString(blocks[sibs[a - 1]!]!.to, span.from) : blocks[run.first]!.parent >= 0 ? "\n" : "\n\n";
-  const text = doc.sliceString(span.from, span.to);
+  const { text, place } = copyWithoutIds(state, span.from, span.to);
   const from = span.to + gap.length;
-  const value: BlockSelection = { anchor: from, head: from + (blocks[run.last]!.from - span.from), depth: blocks[run.first]!.depth };
+  const value: BlockSelection = { anchor: from, head: from + place(blocks[run.last]!.from), depth: blocks[run.first]!.depth };
   return {
     changes: { from: span.to, insert: withLineBreaks(state, gap + text) },
     selection: EditorSelection.single(from, from + text.length),
@@ -303,7 +304,7 @@ const clipboard = EditorView.domEventHandlers({
     if (!selected) return false;
     const span = spanOf(blocks, selected);
     event.preventDefault();
-    event.clipboardData.setData("text/plain", view.state.sliceDoc(span.from, span.to));
+    event.clipboardData.setData("text/plain", fileText(view.state, span.from, span.to));
     view.dispatch(cutRun(view.state, blocks, selected));
     return true;
   },

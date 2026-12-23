@@ -257,7 +257,7 @@ function linkOverSelection(view: EditorView, data: DataTransfer): string | null 
   const url = data.getData("text/plain").trim();
   if (!PASTED_URL.test(url)) return null;
   const { from, to } = ranges[0]!;
-  const text = view.state.sliceDoc(from, to);
+  const text = view.state.doc.sliceString(from, to);
   if (text.includes("\n") || PASTED_URL.test(text.trim()) || isStrictlyInsideCode(view.state, from)) return null;
   return linkMarkdown(text, url);
 }

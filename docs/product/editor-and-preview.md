@@ -208,9 +208,9 @@ ne continuano il paragrafo) vanno a capo sotto il testo; cancellare o spostare r
 recinti con info string dichiarata (Mermaid, formule) tornano sorgente col
 cursore dentro, con la resa sotto. Con `mai` una formula si modifica
 toccandola, senza vedere il LaTeX ([le formule](editor-math.md)); con
-«Mostra il LaTeX delle formule», o con Vim, un clic o le frecce aprono invece il
+«Mostra il LaTeX delle formule», o con Vim, un clic o le frecce aprono il
 riquadro col TeX e l'anteprima. Con `elemento`, di serie, torna la sorgente, con
-l'anteprima sopra la riga, o sotto per `$$`. L'ID di blocco finale è nascosto.
+la resa accanto e «Modifica» per il campo visuale. L'ID di blocco finale è nascosto.
 
 La vista Struttura può spostare una sezione fra fratelli adiacenti con una
 singola modifica protetta dalla revisione osservata. La vista Note a piè di

@@ -20,6 +20,7 @@ import { frontmatterRange } from "./render";
 import { linkAt, type MarkdownLinkAt } from "./menu";
 import { DUE_ACTION, REMINDER_ACTION } from "./slash";
 import { dueTaskAt, writeDue } from "./task-due-write";
+import { fileText } from "../../line-breaks";
 
 /// Ciò che i menu delle cose nel testo chiedono alla superficie: i gesti del
 /// gruppo dei blocchi, più quelli dei commenti, delle persone e delle azioni.
@@ -88,7 +89,7 @@ function commentMenu(host: PlaceMenuHost, discussion: Discussion): SurfaceMenu {
         id: "markdown.comment.copy",
         label: t("editor_menu.comment.copy"),
         icon: "copy",
-        run: () => host.copy(host.read((state) => state.sliceDoc(passage.contentFrom, passage.contentTo))),
+        run: () => host.copy(host.read((state) => fileText(state, passage.contentFrom, passage.contentTo))),
       }] : []),
     ],
     note: { kind: "note", id: host.docId() },
@@ -111,7 +112,7 @@ function personMenu(host: PlaceMenuHost, link: Extract<MarkdownLinkAt, { kind: "
         label: t("editor_menu.person.remove"),
         icon: "fmt-clear",
         run: () => void host.write((state) =>
-          state.sliceDoc(link.from, link.to).startsWith("[[") ? { changes: { from: link.from, to: link.to, insert: name }, userEvent: "input" } : null),
+          state.doc.sliceString(link.from, link.to).startsWith("[[") ? { changes: { from: link.from, to: link.to, insert: name }, userEvent: "input" } : null),
       }] : []),
     ],
     note: { kind: "note", id: host.docId() },
@@ -134,7 +135,7 @@ function dueMenu(host: PlaceMenuHost, pos: number): SurfaceMenu | null {
     const task = dueTaskAt(state, pos);
     const due = task?.due;
     if (!task || !due || pos < due.source[0] || pos > due.source[1]) return null;
-    return { task, name: dueName(due.date, state.sliceDoc(due.source[0], due.source[1])) };
+    return { task, name: dueName(due.date, state.doc.sliceString(due.source[0], due.source[1])) };
   });
   if (!found) return null;
   const writable = host.editable();
@@ -184,7 +185,7 @@ function valueMenu(host: PlaceMenuHost, values: CellValues, root: HTMLElement): 
   if (!embed) return null;
   const { link, ref } = embed;
   const text = valueText(values, ref);
-  const shown = (state: EditorState) => state.sliceDoc(link.from, link.to);
+  const shown = (state: EditorState) => state.doc.sliceString(link.from, link.to);
   const source = host.read(shown);
   return {
     target: { kind: "value", name: `${fileName(ref.page)} · ${ref.part}` },
@@ -293,7 +294,7 @@ export function propertiesMenu(host: PlaceMenuHost): SurfaceMenu {
         run: () => {
           const text = host.read((state) => {
             const range = frontmatterRange(state.doc);
-            return range ? state.sliceDoc(range.from, range.to) : null;
+            return range ? fileText(state, range.from, range.to) : null;
           });
           if (text !== null) host.copy(text);
         },

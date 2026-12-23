@@ -53,7 +53,7 @@ function closingFrom(state: EditorState, pos: number): Edge[] {
     const edge = EDGED
       .map((element) => ({ element, marks: elementMarksAt(state, here, element) }))
       .find((found): found is Edge => found.marks !== null && found.marks.closeFrom === at);
-    if (!edge || !SIGNS.test(state.sliceDoc(edge.marks.closeFrom, edge.marks.to))) return out;
+    if (!edge || !SIGNS.test(state.doc.sliceString(edge.marks.closeFrom, edge.marks.to))) return out;
     out.push(edge);
     at = edge.marks.to;
   }
@@ -66,7 +66,7 @@ function openingTo(state: EditorState, pos: number): number {
     const edge = EDGED
       .map((element) => elementMarksAt(state, here, element))
       .find((marks): marks is ElementMarks => marks !== null && marks.openTo === at);
-    if (!edge || !SIGNS.test(state.sliceDoc(edge.from, edge.openTo))) return at;
+    if (!edge || !SIGNS.test(state.doc.sliceString(edge.from, edge.openTo))) return at;
     at = edge.from;
   }
 }
@@ -150,7 +150,7 @@ export function carriedLetter(state: EditorState, text: string): TransactionSpec
   const head = caret(state);
   const pending = state.field(carried, false);
   if (head === null || !pending || pending.cursor !== head || /\s/.test(text)) return null;
-  const signs = state.sliceDoc(pending.from, pending.to);
+  const signs = state.doc.sliceString(pending.from, pending.to);
   return {
     changes: [{ from: pending.from, to: pending.to }, { from: head, insert: text + signs }],
     selection: { anchor: head - signs.length + text.length },

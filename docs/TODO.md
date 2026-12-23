@@ -2,7 +2,8 @@
 
 ## In coda
 
-- Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
+- Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
+
 - lieve · Documenti Word: cambiando orientamento e tornando subito indietro, a volte una pagina che sta sbiadendo salta di 45 px (`documenti-carta-verso` del banco del movimento, regola 4: rossa in CI su 54c75ac1d e due volte su due sul PC di prova, verde quattro su quattro in un'altra corsa e sulla versione dopo). Dipende da quando risponde il motore: capire se il salto è dell'app (`editors/documenti/surface.ts`) o di come il banco lo misura
 - Avvisi e licenze dei materiali di terzi: caratteri Foxit, caratteri dell'interfaccia, dizionari, due icone di Lucide, motori Craft; un file con tutte le licenze dentro i pacchetti dell'app
 

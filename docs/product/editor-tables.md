@@ -45,7 +45,8 @@ celle il puntatore resta la freccia.
   girare la cella attiva dentro la selezione, senza muoverla; come nei fogli
   di calcolo, la cella attiva di una selezione è quella da cui è partita.
 - Un carattere riscrive la cella attiva da capo; Invio (con una cella sola),
-  F2 o il doppio clic la modificano col suo testo. Dentro la cella Invio
+  F2 o il doppio clic la modificano col suo testo: il doppio clic mette il
+  cursore sulla lettera premuta. Dentro la cella Invio
   conferma e scende, Tab conferma e avanza, Escape annulla; le frecce laterali
   confermano quando la modifica è cominciata con un carattere e muovono il
   cursore quando è cominciata con Invio.

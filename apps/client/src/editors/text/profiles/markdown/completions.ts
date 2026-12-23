@@ -312,7 +312,7 @@ export function wikilinkSource(
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const before = ctx.state.sliceDoc(line.from, ctx.pos);
+    const before = ctx.state.doc.sliceString(line.from, ctx.pos);
     const match = wikilinkContext(before);
     if (!match) return null;
     // Dopo `#` si scrive un titolo, non il nome della nota: lo completano le
@@ -388,7 +388,7 @@ export function newNoteCompletion(
 /// Scrive `text` fra `from` e `to` e chiude il link: il cursore va dopo il
 /// `]]` che c'è già subito dopo, o dopo quello che scrive.
 function closeLinkAt(view: EditorView, from: number, to: number, text: string): void {
-  const closed = view.state.sliceDoc(to, to + 2) === "]]";
+  const closed = view.state.doc.sliceString(to, to + 2) === "]]";
   const insert = closed ? text : `${text}]]`;
   view.dispatch({
     changes: { from, to, insert },
@@ -409,7 +409,7 @@ export function enterInOpenLink(view: EditorView): boolean {
   if (state.selection.ranges.length !== 1 || !range.empty || state.readOnly || vimNormal(view)) return false;
   if (isStrictlyInsideCode(state, range.head)) return false;
   const line = state.doc.lineAt(range.head);
-  const before = state.sliceDoc(line.from, range.head);
+  const before = state.doc.sliceString(line.from, range.head);
   const match = wikilinkContext(before);
   if (!match) return false;
   if (completionStatus(state) === "active" && acceptCompletion(view)) return true;
@@ -418,7 +418,7 @@ export function enterInOpenLink(view: EditorView): boolean {
     startCompletion(view);
     return true;
   }
-  const rest = state.sliceDoc(range.head, line.to);
+  const rest = state.doc.sliceString(range.head, line.to);
   const close = rest.indexOf("]]");
   const reaches = close >= 0 && !rest.slice(0, close).includes("[[");
   if (reaches) view.dispatch({ selection: { anchor: range.head + close + 2 }, userEvent: "select" });
@@ -442,7 +442,7 @@ export function headingSource(headingsOf: NonNullable<CompletionSources["heading
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = headingContext(ctx.state.sliceDoc(line.from, ctx.pos));
+    const match = headingContext(ctx.state.doc.sliceString(line.from, ctx.pos));
     if (!match) return null;
     const { to, closed } = fieldEnd(ctx);
     const headings = await headingsOf(match.page);
@@ -465,7 +465,7 @@ export function blockSource(blocksOf: NonNullable<CompletionSources["blocksOf"]>
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = blockContext(ctx.state.sliceDoc(line.from, ctx.pos));
+    const match = blockContext(ctx.state.doc.sliceString(line.from, ctx.pos));
     if (!match) return null;
     const { to, closed } = fieldEnd(ctx);
     const blocks = await blocksOf(match.page);
@@ -489,7 +489,7 @@ export function vaultHeadingSource(searchHeadings: NonNullable<CompletionSources
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = vaultHeadingContext(ctx.state.sliceDoc(line.from, ctx.pos));
+    const match = vaultHeadingContext(ctx.state.doc.sliceString(line.from, ctx.pos));
     if (!match) return null;
     const { to, closed } = fieldEnd(ctx);
     const headings = match.query.trim() === "" ? [] : await searchHeadings(match.query);
@@ -552,7 +552,7 @@ export function vaultBlockSource(port: VaultBlockPort, pause = VAULT_BLOCK_PAUSE
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = vaultBlockContext(ctx.state.sliceDoc(line.from, ctx.pos));
+    const match = vaultBlockContext(ctx.state.doc.sliceString(line.from, ctx.pos));
     if (!match || vaultBlockQuery(match.query) === null) return null;
     const ticket = ++latest;
     const current = () => ticket === latest && !ctx.aborted;
@@ -634,10 +634,10 @@ export function completeTagSegment(view: EditorView): boolean {
   if (!option || option.type !== "keyword" || !option.label.startsWith("#")) return false;
   const head = view.state.selection.main.head;
   const line = view.state.doc.lineAt(head);
-  const match = tagContext(view.state.sliceDoc(line.from, head));
+  const match = tagContext(view.state.doc.sliceString(line.from, head));
   if (!match) return false;
   const from = line.from + match.from;
-  const segment = tagSegment(view.state.sliceDoc(from, head), option.label);
+  const segment = tagSegment(view.state.doc.sliceString(from, head), option.label);
   if (segment === null) {
     acceptCompletion(view);
     return true;
@@ -655,7 +655,7 @@ export function tagSource(listTags: CompletionSources["listTags"]): CompletionSo
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = tagContext(ctx.state.sliceDoc(line.from, ctx.pos));
+    const match = tagContext(ctx.state.doc.sliceString(line.from, ctx.pos));
     if (!match) return null;
     const tags = await listTags();
     return {
@@ -691,14 +691,14 @@ export function diagramFenceContext(state: EditorState, pos: number): DiagramFen
   while (node && node.name !== "FencedCode") node = node.parent;
   if (!node) return null;
   const info = node.getChild("CodeInfo");
-  if (!info || state.sliceDoc(info.from, info.to).trim().toLowerCase() !== "mermaid") return null;
+  if (!info || state.doc.sliceString(info.from, info.to).trim().toLowerCase() !== "mermaid") return null;
   const marks = node.getChildren("CodeMark");
   const opening = state.doc.lineAt(node.from);
   const closing = marks.length >= 2 ? state.doc.lineAt(marks[marks.length - 1]!.from) : null;
   if (pos <= opening.to || (closing && pos >= closing.from)) return null;
   const line = state.doc.lineAt(pos);
-  const typed = /^([\s>]*)([\p{L}\p{N}_-]*)$/u.exec(state.sliceDoc(line.from, pos));
-  if (!typed || state.sliceDoc(pos, line.to).trim() !== "") return null;
+  const typed = /^([\s>]*)([\p{L}\p{N}_-]*)$/u.exec(state.doc.sliceString(line.from, pos));
+  if (!typed || state.doc.sliceString(pos, line.to).trim() !== "") return null;
   const bodyEnd = closing ? closing.from - 1 : node.to;
   const others = [
     line.from > opening.to + 1 ? state.doc.sliceString(opening.to + 1, line.from - 1) : "",
@@ -716,7 +716,7 @@ export function diagramFenceContext(state: EditorState, pos: number): DiagramFen
     to: line.to,
     query: typed[2]!,
     indent,
-    close: closing ? "" : `\n${indent}${state.sliceDoc(mark.from, mark.to)}`,
+    close: closing ? "" : `\n${indent}${state.doc.sliceString(mark.from, mark.to)}`,
   };
 }
 
@@ -814,7 +814,7 @@ export function emojiSource(): CompletionSource {
   return (ctx: CompletionContext): Promise<CompletionResult | null> | null => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = emojiContext(ctx.state.sliceDoc(line.from, ctx.pos));
+    const match = emojiContext(ctx.state.doc.sliceString(line.from, ctx.pos));
     if (!match) return null;
     emojiData ??= import("./emoji-data").catch((error: unknown) => {
       emojiData = undefined;
@@ -832,7 +832,7 @@ export function emojiSource(): CompletionSource {
       }));
       if (options.length === 0) return null;
       // Un `:` di chiusura già scritto (`:fuoco:`) va via con il nome.
-      const to = ctx.state.sliceDoc(ctx.pos, ctx.pos + 1) === ":" ? ctx.pos + 1 : ctx.pos;
+      const to = ctx.state.doc.sliceString(ctx.pos, ctx.pos + 1) === ":" ? ctx.pos + 1 : ctx.pos;
       return { from: line.from + match.from, to, options, filter: false };
     });
   };
@@ -934,7 +934,7 @@ export function mentionSource(sources: { people?: PeopleSource; dates?: DateSour
   return async (ctx: CompletionContext): Promise<CompletionResult | null> => {
     if (isStrictlyInsideCode(ctx.state, ctx.pos)) return null;
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const before = ctx.state.sliceDoc(line.from, ctx.pos);
+    const before = ctx.state.doc.sliceString(line.from, ctx.pos);
     if (wikilinkContext(before)) return null;
     const match = mentionContext(before);
     if (!match) return null;

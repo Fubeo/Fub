@@ -231,7 +231,7 @@ function opaqueLine(state: EditorState, line: Line): boolean {
   for (let node = syntaxTree(state).resolveInner(line.from, 1); node; node = node.parent!) {
     if (OPAQUE_BLOCKS.has(node.name)) return true;
     // In `$$ … $$` un `^` o un `_` è LaTeX.
-    if (node.name === "Paragraph" && state.sliceDoc(node.from, node.from + 2) === "$$") return true;
+    if (node.name === "Paragraph" && state.doc.sliceString(node.from, node.from + 2) === "$$") return true;
     if (!node.parent) break;
   }
   return false;
@@ -417,7 +417,7 @@ export function leafTyping(state: EditorState, text: string): TransactionSpec | 
   }
   if (text !== "~" && text !== "^") return null;
   const other = text === "~" ? "^" : "~";
-  if (state.sliceDoc(head - 1, head) !== other || state.sliceDoc(head - 2, head - 1) === other) return null;
+  if (state.doc.sliceString(head - 1, head) !== other || state.doc.sliceString(head - 2, head - 1) === other) return null;
   if (opaqueLine(state, state.doc.lineAt(head))) return null;
   if (LEAF_MARKS.has(syntaxTree(state).resolveInner(head - 1, 1).name)) return null;
   return {

@@ -168,6 +168,14 @@ describe("il primo H1 in Scrittura", () => {
     expect(runScopeHandlers(view, new KeyboardEvent("keydown", { key: "Backspace" }), "editor")).toBe(true);
     expect(view.state.doc.toString()).toBe(doc);
   });
+
+  it.each([false, true])("nemmeno se il testo comincia coi segni nascosti di un formato (blocchi spenti: %s)", (plain) => {
+    const doc = "# Mostra\n\n==Testo== qui";
+    const view = mount(doc, page("Mostra"), { plain });
+    view.dispatch({ selection: { anchor: doc.indexOf("Testo") } });
+    expect(runScopeHandlers(view, new KeyboardEvent("keydown", { key: "Backspace" }), "editor")).toBe(true);
+    expect(view.state.doc.toString()).toBe(doc);
+  });
 });
 
 describe("il titolo e la rinomina", () => {

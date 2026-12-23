@@ -13,7 +13,7 @@ const unmatched = Decoration.mark({ class: "cm-nonmatchingBracket" });
 /// La parentesi in `at` è un segno di Markdown: una quadra fuori dal codice, le
 /// tonde attorno a un indirizzo, le angolari di un tag.
 function isSign(state: EditorState, at: number): boolean {
-  let sign = /[[\]<>]/.test(state.sliceDoc(at, at + 1));
+  let sign = /[[\]<>]/.test(state.doc.sliceString(at, at + 1));
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(at, 1); node; node = node.parent) {
     if (/Code/.test(node.name)) return false;
     if (node.name === "LinkMark") sign = true;

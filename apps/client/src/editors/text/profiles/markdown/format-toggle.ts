@@ -21,15 +21,19 @@
 // una nota CRLF: le sue lunghezze e i suoi indici sono posizioni del
 // documento (#394).
 import {
-  ChangeSet, EditorSelection, EditorState, type Extension, type SelectionRange, type StateCommand, Text, Transaction,
+  Annotation, ChangeSet, EditorSelection, EditorState, type Extension, type SelectionRange, type StateCommand, type StateEffect, StateField, Text, Transaction,
 } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import type { Tree } from "@lezer/common";
+import { blockPrefixAt } from "./block-prefix";
 import { markdownGrammar } from "./grammar";
+import { paragraphAt } from "./hidden-units";
+import { frontmatterRange } from "./render";
 import { commentCutsOf, nativeCuts, nativeInlines, writtenLink } from "./render-inline";
 import { threadsIn } from "./comments/threads";
 import { mayCutComments } from "./comments/syntax";
 import { textSpans } from "../../../../rules/syntax";
+import { calloutMark, fixedLine } from "./text-parts";
 import { signsHidden } from "../../live-reveal";
 import { type CursorElement, elementMarksAt, HTML_TWIN, type ElementMarks } from "./cursor-elements";
 import { emptyPairsOf, heldPairAt, openedPair, type EmptyPair } from "./empty-pair";
@@ -59,7 +63,7 @@ const SIGN_CHARS = new Set(["*", "_", "~", "^"]);
 /// I caratteri dei segni che un gesto scrive, `=` dell'evidenziato compreso.
 const WRITTEN_CHARS = new Set([...SIGN_CHARS, "="]);
 
-function twin(element: FormatElement): Form | null {
+export function twin(element: FormatElement): Form | null {
   const tag = HTML_TWIN[element];
   return tag ? { open: `<${tag}>`, close: `</${tag}>` } : null;
 }
@@ -136,6 +140,8 @@ function readSignsOf(text: string): SignsRead {
   const cuts = [...nativeCuts(natives), ...commentCutsOf(text.slice(indent), tree, natives)]
     .sort((a, b) => a.from - b.from)
     .map((cut) => ({ from: cut.from + indent, to: cut.to + indent }));
+  // Un evidenziato non va a capo: ogni riga si legge da sé.
+  for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) cuts.push({ from: at, to: at + 1 });
   for (const span of textSpans(text, cuts)) {
     if (!span.name.endsWith(":highlight")) continue;
     for (const at of [span.from, span.from + 1, span.to - 2, span.to - 1]) signs.add(at);
@@ -158,7 +164,7 @@ const keyOf = (marks: ElementMarks): string => `${marks.from}:${marks.openTo}:${
 
 /// Gli elementi di `before` che `local` non tocca nei segni e che in `after`
 /// non si leggono più com'erano.
-function lostElements(before: string, after: string, local: ChangeSet, typed: boolean): Read[] {
+function lostElements(before: readonly Read[], after: string, local: ChangeSet, typed: boolean): Read[] {
   const deleted = new Set<number>();
   local.iterChanges((fromA, toA) => {
     for (let at = fromA; at < toA; at++) deleted.add(at);
@@ -172,7 +178,7 @@ function lostElements(before: string, after: string, local: ChangeSet, typed: bo
     if (fromA !== toA || !inserted.length || !onlySigns(inserted.toString())) onlySignsTyped = false;
   });
   const out: Read[] = [];
-  for (const read of readSigns(before).elements.values()) {
+  for (const read of before) {
     const { from, openTo, closeFrom, to } = read.marks;
     if ([from, openTo - 1, closeFrom, to - 1].some((at) => deleted.has(at))) continue;
     const mapped = {
@@ -187,8 +193,9 @@ function lostElements(before: string, after: string, local: ChangeSet, typed: bo
     // stesso tipo ha lo stesso testo, più soltanto segni.
     // Con soltanto segni scritti basta un elemento di qualunque tipo.
     const same = [...now.values()].some((other) => (onlySignsTyped || other.element === read.element)
-      && other.marks.openTo <= mapped.openTo && mapped.closeFrom <= other.marks.closeFrom
-      && onlySigns(after.slice(other.marks.openTo, mapped.openTo) + after.slice(mapped.closeFrom, other.marks.closeFrom)));
+      && other.marks.openTo < mapped.closeFrom && mapped.openTo < other.marks.closeFrom
+      && onlySigns(after.slice(Math.min(other.marks.openTo, mapped.openTo), Math.max(other.marks.openTo, mapped.openTo))
+        + after.slice(Math.min(mapped.closeFrom, other.marks.closeFrom), Math.max(mapped.closeFrom, other.marks.closeFrom))));
     if (!same) out.push(read);
   }
   return out;
@@ -272,40 +279,54 @@ function sound(
 /// che regge qualunque vicino: i loro tag, nelle posizioni di prima, vuoti
 /// se ogni segno rimasto regge ancora. Vanno messi dopo `changes`. `typed`
 /// per la battuta della tastiera: i segni scritti a mano cambiano il formato
-/// di proposito (`**gr*` e `*` fanno il grassetto, non `*<em>gr</em>*`).
-export function brokenTwins(state: EditorState, changes: ChangeSet, typed = false): Edit[] {
-  const lines = new Set<number>();
-  let multiline = false;
-  changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
-    if (inserted.lines > 1) multiline = true;
-    for (let line = state.doc.lineAt(fromA).number; line <= state.doc.lineAt(toA).number; line++) lines.add(line);
-  });
-  if (multiline) return [];
+/// di proposito (`**gr*` e `*` fanno il grassetto, non `*<em>gr</em>*`). `but`:
+/// gli elementi, dal loro inizio, di cui si occupa già qualcun altro.
+export function brokenTwins(state: EditorState, changes: ChangeSet, typed = false, but: ReadonlySet<number> = new Set()): Edit[] {
   const after = changes.apply(state.doc);
-  const tags: Edit[] = [];
-  for (const number of lines) {
-    const line = state.doc.line(number);
-    const start = changes.mapPos(line.from, -1);
-    const text = after.sliceString(start, changes.mapPos(line.to, 1));
-    // Le modifiche della riga, nelle posizioni della riga.
-    const specsOf: { from: number; to: number; insert: string }[] = [];
-    changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
-      if (fromA >= line.from && toA <= line.to) specsOf.push({ from: fromA - line.from, to: toA - line.from, insert: inserted.toString() });
+  return zonesOf(state, changes).flatMap(({ from, to, reads }) => {
+    if (!reads.length) return [];
+    const inZone: { from: number; to: number; insert: Text }[] = [];
+    changes.iterChanges((fromA, toA, _fromB, _toB, insert) => {
+      if (from <= fromA && toA <= to) inZone.push({ from: fromA - from, to: toA - from, insert });
     });
-    const local = ChangeSet.of(specsOf, line.length);
-    if (local.apply(Text.of([line.text])).toString() !== text) continue;
-    // Senza un carattere di segno la riga non ha elementi da perdere.
-    if (!SIGN_IN_LINE.test(line.text)) continue;
-    for (const { element, marks } of lostElements(line.text, text, local, typed)) {
+    const text = after.sliceString(changes.mapPos(from, -1), changes.mapPos(to, 1));
+    return lostElements(reads, text, ChangeSet.of(inZone, to - from), typed).flatMap(({ element, marks }): Edit[] => {
       const tag = HTML_TWIN[element];
-      if (!tag) continue;
-      tags.push(
-        { from: line.from + marks.from, to: line.from + marks.openTo, insert: `<${tag}>`, side: 1 },
-        { from: line.from + marks.closeFrom, to: line.from + marks.to, insert: `</${tag}>`, side: 1 },
-      );
+      return tag && !but.has(from + marks.from) ? [
+        { from: from + marks.from, to: from + marks.openTo, insert: `<${tag}>`, side: 1 },
+        { from: from + marks.closeFrom, to: from + marks.to, insert: `</${tag}>`, side: 1 },
+      ] : [];
+    });
+  });
+}
+
+/// I tratti che le modifiche toccano, a paragrafi interi, e gli elementi che vi
+/// si leggono, nelle posizioni del tratto. Un taglio su più blocchi riunisce il
+/// primo e l'ultimo; di quelli in mezzo non resta niente da leggere.
+function zonesOf(state: EditorState, changes: ChangeSet): { from: number; to: number; reads: Read[] }[] {
+  const zones: { from: number; to: number; reads: Read[] }[] = [];
+  const read = new Set<number>();
+  changes.iterChanges((fromA, toA) => {
+    const around = [fromA, toA].map((pos) => {
+      const paragraph = paragraphAt(state, pos);
+      return { from: state.doc.lineAt(paragraph.from).from, to: state.doc.lineAt(paragraph.to).to };
+    });
+    let zone = zones[zones.length - 1];
+    if (!zone || zone.to < around[0]!.from) zones.push(zone = { from: around[0]!.from, to: around[1]!.to, reads: [] });
+    zone.to = Math.max(zone.to, around[1]!.to);
+    for (const { from, to } of around) {
+      if (read.has(from)) continue;
+      read.add(from);
+      const text = state.doc.sliceString(from, to);
+      // Senza un carattere di segno il paragrafo non ha elementi da perdere.
+      if (!SIGN_IN_LINE.test(text)) continue;
+      const shift = from - zone.from;
+      for (const { element, marks } of readSigns(text).elements.values()) {
+        zone.reads.push({ element, marks: { from: marks.from + shift, openTo: marks.openTo + shift, closeFrom: marks.closeFrom + shift, to: marks.to + shift } });
+      }
     }
-  }
-  return tags;
+  });
+  return zones;
 }
 
 /// Le modifiche non cambiano i blocchi delle righe che toccano: `~~~~` a
@@ -411,7 +432,10 @@ function wrapping(
   // accanto viene ciò che le stava dopo.
   const pre = state.changes(specs(extra));
   const doc = pre.apply(state.doc);
-  const crowded = (/[~^=]/.test(signs.open[0]!) && spans.some((span) => {
+  // Una coppia vuota di `*` contro altri `*` (`**a*|***`) si legge in più modi.
+  const tight = (span: { from: number; to: number }) => /[~^=]/.test(signs.open[0]!) || (span.from === span.to && signs.open[0] === "*");
+  const crowded = (spans.some((span) => {
+    if (!tight(span)) return false;
     const from = pre.mapPos(span.from, -1);
     const to = pre.mapPos(span.to, 1);
     return doc.sliceString(Math.max(0, from - 1), from) === signs.open[0] || doc.sliceString(to, to + 1) === signs.close[signs.close.length - 1];
@@ -426,6 +450,12 @@ function wrapping(
   // tornare a vista gli asterischi di dopo finché non si scrive.
   const empty = spans.some((span) => span.from === span.to);
   if (fits && (!empty || !brokenTwins(state, state.changes(specs(build(signs)))).length)) return { edits: build(signs), form: signs };
+  // I segni reggono se passano ai tag i vicini che spengono: `==due tre==`
+  // diventa `<mark>due **tre**</mark>`, non `<strong>` anche il grassetto.
+  if (!crowded && !empty) {
+    const twins = twinsOf(state, build(signs), build(signs));
+    if (twins.length && sound(state, [...build(signs), ...twins], "", () => [])) return { edits: [...build(signs), ...twins], form: signs };
+  }
   // Anche il tag può spegnere i segni accanto (`*2a<del></del>*b`): passano
   // al loro tag anche loro.
   const probe = build(html, true);
@@ -680,10 +710,16 @@ function reform(
     }
   }
   const written = { open: state.doc.sliceString(marks.from, marks.openTo), close: state.doc.sliceString(marks.closeFrom, marks.to) };
-  const pieces = [
-    ...(marks.openTo < start ? [{ from: marks.openTo, to: start }] : []),
-    ...(end < marks.closeFrom ? [{ from: end, to: marks.closeFrom }] : []),
-  ];
+  // Uno spazio al bordo non regge il grassetto né il corsivo (`**uno **`), e
+  // non lo mostra: resta fuori dai segni.
+  const trims = was === "strong" || was === "em";
+  const pieces = [{ from: marks.openTo, to: start }, { from: end, to: marks.closeFrom }].flatMap((piece) => {
+    if (piece.from >= piece.to) return [];
+    const text = state.doc.sliceString(piece.from, piece.to);
+    if (!trims) return [piece];
+    if (!text.trim()) return [];
+    return [{ from: piece.from + text.length - text.trimStart().length, to: piece.to - text.length + text.trimEnd().length }];
+  });
   let edits: Edit[] = unmark(marks);
   if (pieces.length) edits = wrapping(state, was, pieces, edits, written).edits;
   if (becomes) edits = wrapping(state, becomes, [{ from: start, to: end }], edits).edits;
@@ -912,9 +948,76 @@ function toggleRange(state: EditorState, range: SelectionRange, element: FormatE
   const text = state.doc.sliceString(range.from, range.to);
   const lead = text.length - text.trimStart().length;
   if (lead === text.length || onlyMarks(state, range.from, range.to)) return atCursor(state, range.to, element);
-  const trail = text.length - text.trimEnd().length;
-  const [from, to] = wholeComments(state, range.from + lead, range.to - trail);
-  return onSelection(state, range, from, to, element);
+  const flows = element === "strong" || element === "em" || element === "strike";
+  const parts = [...textParts(state, range.from, range.to, flows, (from, to) => wraps(state, element, from, to))];
+  const [first] = parts;
+  if (!first) return { changes: [], range };
+  if (parts.length === 1) return onSelection(state, range, first.from, first.to, element);
+  // Come in Word: se tutto l'ha già lo perde tutto, se no lo prende chi manca.
+  const has = (part: { from: number; to: number }) => {
+    const marks = elementMarksAt(state, { ...part, empty: false }, element);
+    return marks !== null && marks.from <= part.from && part.to <= marks.to;
+  };
+  const missing = parts.filter((part) => !has(part));
+  const changes = (missing.length ? missing : parts).flatMap((part) => onSelection(state, range, part.from, part.to, element).changes);
+  const set = state.changes(specs(changes));
+  const from = set.mapPos(first.from, 1);
+  const to = set.mapPos(parts[parts.length - 1]!.to, -1);
+  return { changes, range: range.anchor > range.head ? EditorSelection.range(to, from) : EditorSelection.range(from, to) };
+}
+
+/// I tratti di testo di `[from, to)`, uno per blocco: un formato non passa da un
+/// paragrafo all'altro (`==b⏎⏎cd==` non è Markdown), e ognuno prende i suoi
+/// segni. Restano fuori il segno che apre il blocco, l'indirizzo che lo chiude,
+/// gli spazi ai bordi e ciò che non è testo. `flows`: il formato va a capo dentro
+/// il paragrafo, se `holds`; se no si legge riga per riga.
+export function* textParts(state: EditorState, from: number, to: number, flows: boolean, holds: (from: number, to: number) => boolean = () => true): Generator<{ from: number; to: number }> {
+  const { doc } = state;
+  const single = to <= doc.lineAt(from).to;
+  const yaml = single ? null : frontmatterRange(doc);
+  const trimmed = (a: number, b: number) => {
+    const text = doc.sliceString(a, b);
+    if (!text.trim() || onlyMarks(state, a, b)) return [];
+    const [start, end] = wholeComments(state, a + text.length - text.trimStart().length, b - text.length + text.trimEnd().length);
+    return [{ from: start, to: end }];
+  };
+  for (let at = Math.max(from, yaml?.to ?? 0); at < to;) {
+    const line = doc.lineAt(at);
+    const fixed = single ? null : fixedLine(doc, line, syntaxTree(state));
+    const paragraph = flows && !single ? paragraphAt(state, at) : line;
+    let last = paragraph.from <= line.to && line.to <= paragraph.to ? doc.lineAt(paragraph.to) : line;
+    const start = Math.max(at, blockPrefixAt(state, line)?.textFrom ?? line.from, line.from + calloutMark(line));
+    if (fixed) {
+      last = fixed.last;
+      for (const cell of fixed.cells) if (cell.from < to && at < cell.to) yield* trimmed(Math.max(at, cell.from), Math.min(to, cell.to));
+    } else {
+      const id = /(?:^|[ \t]+)\^[A-Za-z0-9-]+[ \t]*$/.exec(last.text);
+      const end = Math.min(to, id ? last.from + id.index : last.to);
+      if (start < end) {
+        const marks = last === line || flows && holds(start, end) ? [{ from: start, to: end }] : byLine(doc, start, end);
+        for (const part of marks) yield* trimmed(part.from, part.to);
+      }
+    }
+    at = last.to + 1;
+  }
+}
+
+/// Il paragrafo regge i segni di `element` da un capo all'altro: coi tag
+/// ognuna delle sue righe ha i suoi.
+function wraps(state: EditorState, element: FormatElement, from: number, to: number): boolean {
+  const text = state.doc.sliceString(from, to);
+  const span = { from: from + text.length - text.trimStart().length, to: to - text.length + text.trimEnd().length };
+  if (elementMarksAt(state, { ...span, empty: false }, element)) return true;
+  const edits = wrapSpan(state, span.from, span.to, element, () => EditorSelection.cursor(0)).changes;
+  return !edits.some((edit) => edit.insert?.startsWith("<"));
+}
+
+function byLine(doc: Text, from: number, to: number): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  for (let line = doc.lineAt(from); ; line = doc.line(line.number + 1)) {
+    out.push({ from: Math.max(from, line.from + /^[\s>]*/.exec(line.text)![0].length), to: Math.min(to, line.to) });
+    if (line.to >= to) return out.filter((part) => part.from < part.to);
+  }
 }
 
 /// Il tratto `from`–`to` allargato ai commenti che taglia (`comments/`): i
@@ -924,7 +1027,7 @@ function toggleRange(state: EditorState, range: SelectionRange, element: FormatE
 /// un passo resta com'è: si formatta il testo commentato.
 function wholeComments(state: EditorState, from: number, to: number): [number, number] {
   const line = state.doc.lineAt(from);
-  if (!mayCutComments(state.sliceDoc(line.from, state.doc.lineAt(to).to))) return [from, to];
+  if (!mayCutComments(state.doc.sliceString(line.from, state.doc.lineAt(to).to))) return [from, to];
   let a = from;
   let b = to;
   for (const thread of threadsIn(state, from, to)) {
@@ -938,21 +1041,119 @@ function wholeComments(state: EditorState, from: number, to: number): [number, n
   return [a, b];
 }
 
+const formatGesture = Annotation.define<FormatElement>();
+/// Il gesto che ne disfa un altro: la nota torna com'era, byte per byte.
+export const undoneGesture = Annotation.define<boolean>();
+
+interface Gesture {
+  readonly element: FormatElement;
+  readonly inverse: ChangeSet;
+  readonly before: EditorSelection;
+  readonly after: EditorSelection;
+  /// Le coppie che aspettavano la prima lettera.
+  readonly pairs: readonly EmptyPair[];
+}
+
+/// L'ultimo gesto di formato, finché non si scrive e il cursore non si muove:
+/// lo stesso gesto rifatto lo disfa.
+export const lastGesture = StateField.define<Gesture | null>({
+  create: () => null,
+  update(value, tr) {
+    const element = tr.annotation(formatGesture);
+    if (element) return { element, inverse: tr.changes.invert(tr.startState.doc), before: tr.startState.selection, after: tr.newSelection, pairs: emptyPairsOf(tr.startState) };
+    return tr.docChanged || tr.selection ? null : value;
+  },
+});
+
+/// I gesti di più cursori nello stesso paragrafo, uno dopo l'altro: il secondo
+/// parte da ciò che ha lasciato il primo, che gli ha cambiato i vicini.
+function inTurn(state: EditorState, ranges: readonly SelectionRange[], first: Outcome, element: FormatElement): { changes: ChangeSet; ranges: SelectionRange[]; pairs: EmptyPair[] } {
+  let now = state;
+  let changes = ChangeSet.empty(state.doc.length);
+  let done: SelectionRange[] = [];
+  let pairs: EmptyPair[] = [];
+  ranges.forEach((range, i) => {
+    const at = range.empty ? range.map(changes) : EditorSelection.range(changes.mapPos(range.anchor, range.anchor < range.head ? 1 : -1), changes.mapPos(range.head, range.anchor < range.head ? -1 : 1));
+    const outcome = i ? toggleRange(now, at, element) : first;
+    const step = now.changes(specs(outcome.changes));
+    changes = changes.compose(step);
+    done = [...done.map((each) => each.map(step)), outcome.range];
+    if (outcome.pair) pairs = [...pairs, outcome.pair];
+    if (i === ranges.length - 1) return;
+    const rest = ranges.slice(i + 1).map((each) => each.map(changes));
+    now = now.update({
+      changes: step, selection: EditorSelection.create([...done, ...rest]), filter: false,
+      effects: outcome.pair ? openedPair.of(outcome.pair) : [],
+    }).state;
+    // Le coppie di prima, dove le ha portate questo passo.
+    pairs = pairs.flatMap((pair) => {
+      if (pair === outcome.pair) return [pair];
+      const from = step.mapPos(pair.from, -1);
+      const moved = emptyPairsOf(now).find((held) => held.from === from);
+      return [moved ?? { ...pair, from }];
+    });
+  });
+  return { changes, ranges: done, pairs };
+}
+
+/// Dove arriva il gesto di una selezione: la scelta, l'elemento o la parola in
+/// cui sta il cursore.
+function reach(state: EditorState, range: SelectionRange, element: FormatElement): { from: number; to: number } {
+  if (!range.empty) return range;
+  const own = elementMarksAt(state, range, element);
+  return own ?? state.wordAt(range.head) ?? range;
+}
+
 /// Il gesto di `element` su ogni selezione.
 export function toggleFormat(element: FormatElement): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
-    dispatch(state.update(
-      state.changeByRange((range) => {
-        const outcome = toggleRange(state, range, element);
-        return {
-          changes: specs(outcome.changes),
-          range: outcome.range,
-          effects: outcome.pair ? openedPair.of(outcome.pair) : [],
-        };
-      }),
-      { scrollIntoView: true, userEvent: "input" },
-    ));
+    const back = state.field(lastGesture, false);
+    if (back && back.element === element && back.after.eq(state.selection)) {
+      dispatch(state.update({
+        changes: back.inverse, selection: back.before, effects: back.pairs.map((pair) => openedPair.of(pair)),
+        annotations: undoneGesture.of(true), scrollIntoView: true, userEvent: "input", filter: false,
+      }));
+      return true;
+    }
+    const { ranges, mainIndex } = state.selection;
+    const outcomes = ranges.map((range) => toggleRange(state, range, element));
+    // Una parola, un elemento o una scelta cambiano una volta sola: un altro
+    // cursore che li tocca ci resta dentro. Prima chi ha del testo da cambiare.
+    const reached: { from: number; to: number }[] = [];
+    const heads: number[] = [];
+    const inside = new Set<number>();
+    const rank = (i: number) => (!ranges[i]!.empty ? 0 : outcomes[i]!.changes.length && !outcomes[i]!.pair ? 1 : 2);
+    for (const i of ranges.map((_range, index) => index).sort((a, b) => rank(a) - rank(b) || a - b)) {
+      const { head, empty } = ranges[i]!;
+      if (empty && reached.some((span) => span.from <= head && head <= span.to)) inside.add(i);
+      else heads.push(i);
+      if (rank(i) < 2 && !inside.has(i)) reached.push(reach(state, ranges[i]!, element));
+    }
+    heads.sort((a, b) => a - b);
+    let total = ChangeSet.empty(state.doc.length);
+    const placed: SelectionRange[] = [];
+    const effects: StateEffect<EmptyPair>[] = [];
+    let shift = 0;
+    for (let start = 0; start < heads.length;) {
+      let end = start + 1;
+      let stop = paragraphAt(state, ranges[heads[start]!]!.to).to;
+      while (end < heads.length && paragraphAt(state, ranges[heads[end]!]!.from).from <= stop) stop = Math.max(stop, paragraphAt(state, ranges[heads[end++]!]!.to).to);
+      const group = inTurn(state, heads.slice(start, end).map((i) => ranges[i]!), outcomes[heads[start]!]!, element);
+      group.ranges.forEach((range, i) => { placed[heads[start + i]!] = EditorSelection.range(range.anchor + shift, range.head + shift); });
+      for (const pair of group.pairs) effects.push(openedPair.of({ ...pair, from: pair.from + shift }));
+      total = total.compose(group.changes.map(total));
+      shift += group.changes.newLength - group.changes.length;
+      start = end;
+    }
+    for (const i of inside) {
+      const { head } = ranges[i]!;
+      placed[i] = EditorSelection.cursor(total.mapPos(head, reached.some((span) => span.from < head && head <= span.to) ? -1 : 1));
+    }
+    dispatch(state.update({
+      changes: total, selection: EditorSelection.create(placed, mainIndex), effects,
+      scrollIntoView: true, userEvent: "input", annotations: formatGesture.of(element),
+    }));
     return true;
   };
 }
@@ -1017,5 +1218,5 @@ const firstLetter = EditorState.transactionFilter.of((tr) => {
 
 /// I segni che tornano con la prima lettera, per la Live.
 export function signsOnFirstLetter(): Extension {
-  return firstLetter;
+  return [firstLetter, lastGesture];
 }

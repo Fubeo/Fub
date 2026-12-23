@@ -67,7 +67,7 @@ function enclosingLink(state: EditorState, pos: number): SyntaxNode | null {
 /// Dove porta il nodo di un link: la destinazione scritta, quella della sua
 /// definizione, o l'indirizzo di un autolink. `null` se non porta da nessuna parte.
 function hrefOf(state: EditorState, node: SyntaxNode): string | null {
-  const source = (from: number, to: number) => state.sliceDoc(from, to);
+  const source = (from: number, to: number) => state.doc.sliceString(from, to);
   const url = node.getChild("URL");
   if (node.name === "Autolink") {
     const label = source(url?.from ?? node.from, url?.to ?? node.to).replace(/^<|>$/g, "");

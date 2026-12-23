@@ -128,6 +128,16 @@ const typedShortcut = StateField.define<Shortcut | null>({
   },
 });
 
+/// I segni che aprono dei formati, uno dentro l'altro.
+export const OPENING_SIGNS = /^(?:[*_~^=]|<[a-z][^<>]*>)+$/i;
+
+/// Il cursore è all'inizio del testo che comincia a `from`: proprio lì, o dopo i
+/// segni nascosti dei formati che lo aprono.
+export function atTextStart(state: EditorState, from: number): boolean {
+  const { head } = state.selection.main;
+  return from === head || (from < head && signsHidden(state) && state.doc.lineAt(from).to >= head && OPENING_SIGNS.test(state.doc.sliceString(from, head)));
+}
+
 /// Backspace all'inizio del testo, con il prefisso nascosto: subito dopo una
 /// scorciatoia la rende testo, altrimenti toglie l'ultimo pezzo del prefisso.
 export function prefixBackspace(state: EditorState): TransactionSpec | null {
@@ -147,12 +157,13 @@ export function prefixBackspace(state: EditorState): TransactionSpec | null {
     };
   }
   const prefix = blockPrefixAt(state, state.doc.lineAt(head));
-  if (!prefix || prefix.textFrom !== head) return null;
+  // Fra il prefisso e il cursore possono esserci i segni nascosti di un formato.
+  if (!prefix || (prefix.textFrom !== head && !(hidden && prefix.textFrom < head && OPENING_SIGNS.test(state.doc.sliceString(prefix.textFrom, head))))) return null;
   // `#` e `>` col cursore sulla riga si vedono: si cancellano come testo.
-  if (!hidden && /[#>]/.test(state.sliceDoc(prefix.lastFrom, prefix.lastFrom + 1))) return null;
+  if (!hidden && /[#>]/.test(state.doc.sliceString(prefix.lastFrom, prefix.lastFrom + 1))) return null;
   return {
     changes: { from: prefix.lastFrom, to: prefix.textFrom },
-    selection: EditorSelection.cursor(prefix.lastFrom),
+    selection: EditorSelection.cursor(prefix.lastFrom + head - prefix.textFrom),
     userEvent: "delete.backward",
     scrollIntoView: true,
   };
@@ -198,7 +209,7 @@ export function listShortcutOverPrefix(state: EditorState, from: number, to: num
   if (!prefix || prefix.textFrom >= from) return null;
   const entry = listItem(line.text);
   if (!entry || entry.kind === "quote" || line.from + entry.markerEnd !== prefix.textFrom) return null;
-  const marker = state.sliceDoc(prefix.textFrom, from);
+  const marker = state.doc.sliceString(prefix.textFrom, from);
   if (!LIST_SHORTCUT.test(marker)) return null;
   const markFrom = line.from + entry.quote.length + entry.indent.length;
   const insert = `${marker} `;

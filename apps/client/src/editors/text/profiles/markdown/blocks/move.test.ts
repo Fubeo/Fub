@@ -3,6 +3,7 @@ import { history, redo, undo } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import { parsed } from "../test-support";
 import { EditorSelection, EditorState, type StateCommand } from "@codemirror/state";
+import { liveReveal, type RevealPolicy } from "../../../live-reveal";
 import { markdownGrammar } from "../grammar";
 import { blockModel } from "./model";
 import { moveBlockBy, moveRun, moveSiblings, nestRun, outdentRun, reindent } from "./move";
@@ -273,6 +274,17 @@ describe("Backspace all'inizio di un testo", () => {
     const state = stateOf(doc, doc.indexOf("Due"));
     const range = mergeUpChange(state, blocksOf(state))!;
     expect(state.update({ changes: range }).state.doc.toString()).toBe("UnoDue");
+  });
+
+  it("anche col cursore dopo i segni nascosti di un formato", () => {
+    const doc = "==ca==\n\n==sa==";
+    const state = (policy: RevealPolicy) => parsed(EditorState.create({
+      doc, selection: { anchor: doc.indexOf("sa") }, extensions: [markdown({ base: markdownGrammar }), blockModel, liveReveal.of(policy)],
+    }));
+    const hidden = state("mai");
+    expect(hidden.update({ changes: mergeUpChange(hidden, blocksOf(hidden))! }).state.doc.toString()).toBe("==ca====sa==");
+    // A vista Backspace cancella il segno, che è lì davanti.
+    expect(mergeUpChange(state("riga"), blocksOf(state("riga")))).toBeNull();
   });
 
   it("sotto un blocco di codice resta il Backspace di sempre", () => {

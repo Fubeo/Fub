@@ -17,6 +17,7 @@ import { byteToNormalizedCharIndices } from "../../../../../rules/offsets";
 import { liveStrings } from "../strings";
 import type { Block } from "./model";
 import { type BlockRun, headingText, type MoveSpec, moveSiblings, pinnedFirst, siblingsOf } from "./move";
+import { fileText } from "../../../line-breaks";
 
 /// Un posto fuori dalla colonna dove il blocco in mano può cadere.
 export interface DropTarget {
@@ -46,7 +47,7 @@ export interface DropTarget {
 /// del file (`EditorState.lineSeparator`), e il ponte
 /// `byteToNormalizedCharIndices` la porta sugli offset del documento, che ha
 /// soltanto `\n`, come fa `revealByteOffset` del motore.
-export function headingOfPlace(state: EditorState, blocks: readonly Block[], span: { readonly start: number }, title: string, source = state.sliceDoc()): number {
+export function headingOfPlace(state: EditorState, blocks: readonly Block[], span: { readonly start: number }, title: string, source = fileText(state)): number {
   return headingAt(state, blocks, byteToNormalizedCharIndices(source, [span.start])[0]!, title);
 }
 
@@ -126,7 +127,7 @@ export function placeTargets(state: EditorState, blocks: readonly Block[], run: 
   const places = offers.filter((offer): offer is SurfacePlaceOffer => offer.kind === "place");
   if (places.length === 0) return out;
   // Un passaggio solo sulla sorgente per tutti gli span.
-  const starts = byteToNormalizedCharIndices(state.sliceDoc(), places.map((offer) => offer.span.start));
+  const starts = byteToNormalizedCharIndices(fileText(state), places.map((offer) => offer.span.start));
   for (const [index, offer] of places.entries()) {
     const rect = offer.rect;
     if (!(rect.right > rect.left && rect.bottom > rect.top)) continue;

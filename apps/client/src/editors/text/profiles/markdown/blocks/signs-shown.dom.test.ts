@@ -6,7 +6,7 @@ import { EditorState, Prec } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "../grammar";
 import { livePreview } from "../livepreview";
-import { liveReveal } from "../../../live-reveal";
+import { liveReveal, type RevealPolicy } from "../../../live-reveal";
 import { blockIdMarks } from "../block-id";
 import { parsedView } from "../test-support";
 import { blocksMode } from "./index";
@@ -20,7 +20,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(doc: string, anchor: number): EditorView {
+function mount(doc: string, anchor: number, policy: RevealPolicy = "elemento"): EditorView {
   const view = new EditorView({
     parent: document.body,
     state: EditorState.create({
@@ -30,7 +30,7 @@ function mount(doc: string, anchor: number): EditorView {
         history(),
         markdown({ base: markdownGrammar }),
         livePreview({ openWikilink() {}, searchTag() {} }),
-        Prec.highest(liveReveal.of("elemento")),
+        Prec.highest(liveReveal.of(policy)),
         blockIdMarks,
         blocksMode({ page: () => "Nota", notify: vi.fn() }),
       ],
@@ -64,4 +64,19 @@ describe("un blocco coi segni a vista si sposta e torna", () => {
       expect(shown(view)).toContain(line);
     });
   }
+});
+
+describe("coi segni nascosti", () => {
+  it.each([
+    ["==ca|sa==", "==ca|sa=="], ["**uno**\n\n==ca|sa== x", "**uno**\n\n==ca|sa== x"], ["ca|sa", "ca|sa"],
+  ])("%j: Invio e un Backspace la riuniscono", (spec, joined) => {
+    const view = mount(spec.replace("|", ""), spec.indexOf("|"), "mai");
+    for (const key of ["Enter", "Backspace"]) {
+      expect(runScopeHandlers(view, new KeyboardEvent("keydown", { key }), "editor")).toBe(true);
+      parsedView(view);
+    }
+    const { head } = view.state.selection.main;
+    const text = view.state.doc.toString();
+    expect(`${text.slice(0, head)}|${text.slice(head)}`).toBe(joined);
+  });
 });

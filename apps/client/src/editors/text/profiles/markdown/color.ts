@@ -13,7 +13,9 @@
 import { EditorSelection, type ChangeSpec, type EditorState, type StateCommand, type StateEffect } from "@codemirror/state";
 import { CONTENT_COLORS } from "../../../../ui/sanitize";
 import { blockGesture } from "./block-gesture";
+import { textEnd } from "./block-id";
 import { openedPair } from "./empty-pair";
+import { textParts } from "./format-toggle";
 import { liveStrings } from "./strings";
 import { colorClasses } from "./render-inline";
 
@@ -34,7 +36,11 @@ const BLOCK_MARKS = /^(?:\s*>\s?)*\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,9}[.)])\s+(?:\[[
 /// riga del cursore dopo i segni del blocco.
 export function colorRange(state: EditorState): { from: number; to: number } | null {
   const main = state.selection.main;
-  if (!main.empty) return { from: main.from, to: main.to };
+  if (!main.empty) {
+    // Di una scelta con più blocchi parla il primo (`per-block.ts`).
+    const [first] = main.to <= state.doc.lineAt(main.from).to ? [main] : textParts(state, main.from, main.to, true);
+    return first ? inside(state, first.from, first.to) : { from: main.from, to: main.to };
+  }
   return lineText(state, main.head, main.head);
 }
 
@@ -42,13 +48,18 @@ export function colorRange(state: EditorState): { from: number; to: number } | n
 export function lineText(state: EditorState, from: number, to: number): { from: number; to: number } | null {
   const line = state.doc.lineAt(from);
   const start = line.from + (BLOCK_MARKS.exec(line.text)?.[0].length ?? 0);
-  const end = state.doc.lineAt(Math.max(from, to)).to;
+  const end = textEnd(state.doc.lineAt(Math.max(from, to)));
   if (start >= end) return null;
+  return inside(state, start, end);
+}
+
+/// Il tratto su cui lavorare in `start`–`end`.
+function inside(state: EditorState, start: number, end: number): { from: number; to: number } {
   // Testo già avvolto per intero da un tag di colore (anche la coppia ancora
   // vuota di un «/Colore» di prima): il tratto è il suo interno, così il
   // colore nuovo cambia la classe del tag invece di avvolgerlo in un altro,
   // dove vincerebbe quello di dentro.
-  const whole = WHOLE.exec(state.sliceDoc(start, end));
+  const whole = WHOLE.exec(state.doc.sliceString(start, end));
   if (whole && colorClasses(whole[3] ?? whole[4] ?? "") && !whole[5]!.toLowerCase().includes(`</${whole[2]!.toLowerCase()}>`)) {
     return { from: start + whole[1]!.length, to: end - `</${whole[2]}>`.length };
   }
@@ -72,7 +83,7 @@ function wrapperOf(state: EditorState, from: number, to: number): Wrapper | null
   if (!classes) return null;
   const name = open[1]!.toLowerCase();
   const closing = `</${name}>`;
-  if (state.sliceDoc(to, to + closing.length).toLowerCase() !== closing) return null;
+  if (state.doc.sliceString(to, to + closing.length).toLowerCase() !== closing) return null;
   return {
     open: { from: from - open[0].length, to: from },
     close: { from: to, to: to + closing.length },
@@ -116,7 +127,8 @@ function colorPlan(state: EditorState, kind: ColorKind, color: ContentColor | nu
 
 /// Se `setContentColor` agirebbe qui, senza costruire la transazione.
 export function colorApplies(kind: ColorKind, color: ContentColor | null): (state: EditorState) => boolean {
-  return (state) => colorPlan(state, kind, color) !== null;
+  // Di più blocchi basta che uno abbia un colore da togliere: lo dice il comando.
+  return (state) => (color === null && state.selection.main.to > state.doc.lineAt(state.selection.main.from).to) || colorPlan(state, kind, color) !== null;
 }
 
 /// Dà al tratto il colore `color` del testo o del fondo; `null` lo toglie.

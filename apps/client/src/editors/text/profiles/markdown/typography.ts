@@ -166,7 +166,7 @@ export function isProseAt(state: EditorState, pos: number, forms?: readonly Synt
   if (spans(row, declared).some((span) => !PROSE_INLINE.has(span.name) && span.from < at && at < span.to)) return false;
   if (openOnLine(row.slice(0, at), declared)) return false;
   // Una formula a blocco `$$ … $$` dentro il paragrafo, che Lezer non conosce.
-  const block = state.sliceDoc(blockStart(state, pos), pos).replace(/\\\$/g, "");
+  const block = state.doc.sliceString(blockStart(state, pos), pos).replace(/\\\$/g, "");
   return (block.match(/\$\$/g)?.length ?? 0) % 2 === 0;
 }
 
@@ -180,7 +180,7 @@ export function isItalian(state: EditorState, appLanguage: string): boolean {
 /// Le virgolette aperte e non chiuse prima di `pos`, nel blocco: «, “.
 function openQuotes(state: EditorState, pos: number): string[] {
   const stack: string[] = [];
-  for (const char of state.sliceDoc(blockStart(state, pos), pos)) {
+  for (const char of state.doc.sliceString(blockStart(state, pos), pos)) {
     if (char === "«" || char === "“") stack.push(char);
     else if ((char === "»" || char === "”") && stack[stack.length - 1] === (char === "»" ? "«" : "“")) stack.pop();
   }
@@ -202,7 +202,7 @@ export function substitutionFor(
 ): Substitution | null {
   if (!TRIGGERS.has(typed)) return null;
   const line = state.doc.lineAt(pos);
-  const before = state.sliceDoc(line.from, pos);
+  const before = state.doc.sliceString(line.from, pos);
   let result: Substitution | null = null;
   if (typed === "'") {
     result = { from: pos, insert: "’", original: "'" };
@@ -305,7 +305,7 @@ function restore(view: EditorView): boolean {
   const { main } = view.state.selection;
   if (!done || view.state.selection.ranges.length > 1 || !main.empty || main.head !== done.to) return false;
   if (view.composing || vimNormal(view)) return false;
-  if (view.state.sliceDoc(done.from, done.to) === "") return false;
+  if (view.state.doc.sliceString(done.from, done.to) === "") return false;
   view.dispatch({
     changes: { from: done.from, to: done.to, insert: done.original },
     selection: { anchor: done.from + done.original.length },

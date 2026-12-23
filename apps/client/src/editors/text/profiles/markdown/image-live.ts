@@ -120,7 +120,7 @@ export function selectedImage(state: EditorState): { from: number; to: number; i
   if (state.selection.ranges.length > 1) return null;
   const { from, to } = state.selection.main;
   if (from === to) return null;
-  const image = parseImage(state.sliceDoc(from, to));
+  const image = parseImage(state.doc.sliceString(from, to));
   return image ? { from, to, image } : null;
 }
 
@@ -144,7 +144,7 @@ function rootAt(view: EditorView, from: number): HTMLElement | null {
 // ── Il riquadro «Immagine» ───────────────────────────────────────────────────
 
 function openImageDialog(view: EditorView, from: number, to: number, anchor: Element, owner: Lifetime): PopoverHandle | null {
-  const image = parseImage(view.state.sliceDoc(from, to));
+  const image = parseImage(view.state.doc.sliceString(from, to));
   if (!image) return null;
   const life = openLifetime();
   const content = document.createElement("form");

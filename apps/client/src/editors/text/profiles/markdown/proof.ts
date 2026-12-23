@@ -308,7 +308,7 @@ export interface MarkdownProofOptions {
 /// Sostituisce `from..to` se contiene ancora `expected`: un'azione rimasta
 /// aperta su un testo nel frattempo cambiato non scrive niente.
 export function replaceChecked(view: EditorView, from: number, to: number, expected: string, insert: string): boolean {
-  if (view.state.readOnly || view.state.sliceDoc(from, to) !== expected) return false;
+  if (view.state.readOnly || view.state.doc.sliceString(from, to) !== expected) return false;
   view.dispatch({ changes: { from, to, insert }, userEvent: "input.proof", scrollIntoView: true });
   return true;
 }
@@ -389,7 +389,7 @@ export function markdownProof(options: MarkdownProofOptions): Extension {
           for (const issue of issues[i] ?? []) {
             const where = locate(segment, issue.start, issue.end);
             if (!where) continue;
-            const text = state.sliceDoc(where.from, where.to);
+            const text = state.doc.sliceString(where.from, where.to);
             const key = ignoreKey(issue, text);
             if (ignored.has(key)) continue;
             out.push({
