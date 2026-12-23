@@ -98,8 +98,21 @@ uno per uno, e niente li rimette o li toglie al posto di chi scrive.
   vista col cursore in mezzo; lasciata vuota, sparisce quando il cursore ne esce,
   con Esc, o con Backspace. Al bordo di un elemento ne escono, e subito fuori vi
   rientrano, senza cambiare la nota. Lo stesso formato dato due volte di fila
-  riporta la nota com'era, carattere per carattere; uno sull'altro restano segni
-  di Markdown (Ctrl+I in un grassetto dà `***testo***`).
+  riporta la nota com'era, carattere per carattere, anche con più cursori; uno
+  sull'altro restano segni di Markdown (Ctrl+I in un grassetto dà `***testo***`).
+- **Un formato su più paragrafi** mette i suoi segni in ognuno: scegliendo da `b`
+  a `cd` si ha `**b**` e `**cd**`, mai una coppia sola a cavallo della riga vuota,
+  che non sarebbe un formato. L'evidenziato, il sottolineato e gli altri che non
+  vanno a capo li mettono in ogni riga, e in una tabella ogni cella ha i suoi.
+  Pallini, `#`, `>`, codice, formule a blocco, proprietà e `^id` restano fuori. Se
+  tutto il testo scelto ha già quel formato il comando lo toglie; se no lo dà a
+  chi non ce l'ha.
+  Codice, formula, link, incorporamento e colore fanno lo stesso (`per-block.ts`);
+  la destinazione di un link si scrive una volta per tutti i blocchi scelti.
+- **Coi segni nascosti un formato che va a capo resta un formato**: Invio dentro
+  un evidenziato, o un testo di più paragrafi incollato in un grassetto, danno a
+  ogni riga i segni suoi. Invio in fondo a un formato lo lascia acceso per la riga
+  nuova; un altro Invio, senza scrivere, lo spegne.
 - **Backspace** all'inizio del testo toglie il pallino o la casella di una voce;
   su un titolo e su una citazione, coi `#` e il `>` a vista, cancella un
   carattere.

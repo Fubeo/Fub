@@ -28,6 +28,17 @@ describe("la lettera premuta in una cella chiusa", () => {
     expect(at("pane **pane** pane", "pane ", "pa|ne", " pane")).toBe("pane **pa|ne** pane");
   });
 
+  it("non finisce mai nella destinazione, che non si vede", () => {
+    expect(at("[[Nota|Nota]]", "", "No|ta")).toBe("[[Nota|No|ta]]");
+    expect(at("[[mare|mar]]", "", "m|ar")).toBe("[[mare|m|ar]]");
+    expect(at("[[mare|mar]]", "", "mar|")).toBe("[[mare|mar|]]");
+    expect(at("[[mare\\|mar]] mare", "mar", " ma|re")).toBe("[[mare\\|mar]] ma|re");
+    expect(at("[a](b) b", "a", " |b")).toBe("[a](b) |b");
+    expect(at("![mare](mare.png) mare", "", " m|are")).toBe("![mare](mare.png) m|are");
+    expect(at("<u>u</u>", "", "|u")).toBe("<u>|u</u>");
+    expect(at("`[[a|b]]` b", "", "[[a|b]]", " b").slice(0, 5)).toBe("`[[a|");
+  });
+
   it("dove il testo reso non è scritto uguale conta le lettere", () => {
     expect(at("a\\*b\\*c", "", "a*b|*c")).toBe("a\\*b|\\*c");
   });

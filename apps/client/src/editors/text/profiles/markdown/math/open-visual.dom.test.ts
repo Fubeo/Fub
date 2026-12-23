@@ -70,7 +70,7 @@ async function type(keys: readonly string[], options: KeyboardEventInit = {}): P
   for (const key of keys) input()!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options }));
 }
 const chord = (view: EditorView) => runScopeHandlers(view, new KeyboardEvent("keydown", { key: "x", ctrlKey: true, altKey: true }), "editor");
-const run = (view: EditorView, id: string) => runWithFormula(view, id, () => MARKDOWN_ACTIONS.get(id)!.run(view));
+const run = (view: EditorView, id: string) => runWithFormula(view, id, MARKDOWN_ACTIONS.get(id)!.run, (command) => command(view));
 
 describe("il clic e le frecce mostrano il LaTeX", () => {
   it("in riga e a blocco: nessun campo si apre da sé", async () => {

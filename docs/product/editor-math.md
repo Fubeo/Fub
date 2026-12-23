@@ -13,8 +13,9 @@ il TeX fra `$…$` o `$$…$$`.
   toccando la formula, e il LaTeX non si vede mai.
 
 Il codice sta in `apps/client/src/editors/text/profiles/markdown/`
-(`math-open.ts` per dove il campo si apre, `math-live.ts` per la nota, `math/`
-per l'editor, le regole e i punti del cursore).
+(`math-open.ts` per dove il campo si apre, `math-live.ts` per la nota,
+`math/field-span.ts` per il posto della formula nella nota, `math/` per l'editor,
+le regole e i punti del cursore).
 
 ## Aprire il campo coi segni al cursore
 
@@ -37,6 +38,12 @@ seguente) e, se la tocca, il LaTeX torna a vista. Aperta e chiusa senza
 scrivere, la nota resta byte per byte com'era, anche in fondo al file: la riga
 nuova sotto un ultimo blocco nasce solo se la formula è cambiata. Un clic
 altrove chiude il campo e porta il cursore dove si è cliccato.
+
+**La nota che cambia sotto il campo** (un altro riquadro, il file sul disco): il
+campo segue la sua formula ovunque si sposti. Se la formula è stata tolta, o il
+suo TeX l'ha cambiato qualcun altro, il campo si chiude e la nota resta com'è:
+un avviso lo dice, e «Copia la tua» mette negli appunti ciò che si stava
+scrivendo. Un Annulla che toglie la formula chiude il campo senza avviso.
 
 Con Vim, in sola lettura e in Sorgente il campo non c'è. Un blocco dentro una
 citazione o un elenco resta sorgente: «Modifica la formula» ne sceglie il TeX.

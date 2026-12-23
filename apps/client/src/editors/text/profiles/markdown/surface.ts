@@ -74,7 +74,7 @@ import type {
 import { modeById } from "../../../core/surface-modes";
 import type { EditorChange } from "../../../core/text-operation";
 import { createTextEngine } from "../../engine";
-import { withLineBreaks } from "../../line-breaks";
+import { fileText, withLineBreaks } from "../../line-breaks";
 import { dailyLink, type CompletionSources } from "./completions";
 import { BASE_ACTION, CANVAS_ACTION, DUE_ACTION, REMINDER_ACTION, SYNC_BLOCK_ACTION, createBaseHere, createCanvasHere, reminderHere, reminderParams, cursorIsLiteral, openSlashAt, openSlashTransform, runSlashAction, slashAvailable, type SlashMenuSource } from "./slash";
 import { annotationBoards, newFilePort, type NewFileHost } from "./new-file-port";
@@ -366,7 +366,7 @@ export function transformOf(state: EditorState): SlashTransform {
   const last = state.doc.lineAt(to);
   return {
     lines: last.number - first.number + 1,
-    before: state.sliceDoc(first.from, last.to),
+    before: state.doc.sliceString(first.from, last.to),
     after(id) {
       const action = MARKDOWN_ACTIONS.get(id);
       if (!action || !markdownActionState(action, state).enabled) return null;
@@ -375,7 +375,7 @@ export function transformOf(state: EditorState): SlashTransform {
       const tr = next as Transaction;
       const start = tr.state.doc.lineAt(tr.changes.mapPos(first.from, -1));
       const end = tr.state.doc.lineAt(tr.changes.mapPos(last.to, 1));
-      const after = tr.state.sliceDoc(start.from, end.to);
+      const after = tr.state.doc.sliceString(start.from, end.to);
       return after === this.before ? null : after;
     },
   };
@@ -590,7 +590,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     // barra di formato (T43), che la chiede dopo la sua pausa.
     sheetChanged: () => actionsChanged(),
     // Le schede dentro le colonne leggono il loro embed dal testo di adesso.
-    text: (from, to) => engine.readState((state) => (to <= state.doc.length ? state.sliceDoc(from, to) : null)),
+    text: (from, to) => engine.readState((state) => (to <= state.doc.length ? state.doc.sliceString(from, to) : null)),
     // «Annota» (T49) crea la sua lavagna accanto alla nota, senza chiedere il
     // nome: col testo della scheda, che `canvas.create` non sa scrivere.
     boards: annotationBoards(fileHost),
@@ -737,7 +737,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
   // nascosti (`comments/copy.ts`).
   const selectionSource = (state: EditorState): string | null => {
     if (mode !== "source") return copiedSelection(state, forms);
-    const parts = state.selection.ranges.filter((range) => !range.empty).map((range) => state.sliceDoc(range.from, range.to));
+    const parts = state.selection.ranges.filter((range) => !range.empty).map((range) => fileText(state, range.from, range.to));
     return parts.length > 0 ? parts.join(state.lineBreak) : null;
   };
   // Il commento che un taglio porta con sé, soltanto in Scrittura: è lì che
@@ -1623,7 +1623,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (!engine.readState((state) => markdownActionState(action, state)).enabled) return false;
       const given = actionParams(id, params);
       const command = Object.keys(given).length > 0 ? action.withParams?.(given) : action.run;
-      return command ? engine.runViewCommand((view) => runWithFormula(view, id, () => engine.runCommand(command))) : false;
+      return command ? engine.runViewCommand((view) => runWithFormula(view, id, command, (each) => engine.runCommand(each))) : false;
     },
     chord(id) {
       if (id === "text.undo") return "Mod-z";
@@ -1880,7 +1880,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       const length = Number(root.dataset.fubImage);
       if (!Number.isFinite(length) || length <= 0) return false;
       const from = view.posAtDOM(root);
-      const image = parseImage(view.state.sliceDoc(from, from + length));
+      const image = parseImage(view.state.doc.sliceString(from, from + length));
       if (image) found = { from, to: from + length, image, full: Math.round(view.contentDOM.clientWidth) };
       return image !== null;
     });
@@ -1915,7 +1915,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
         ...(picture && clipboardSupports("image/png")
           ? [{ id: "markdown.image.copy", label: t("editor_menu.image.copy"), run: () => copyPicture(picture) }]
           : []),
-        { id: "markdown.image.link", label: t("editor_menu.link.copy"), run: () => copyText(engine.readState((state) => state.sliceDoc(from, to)), t("editor_menu.copied")) },
+        { id: "markdown.image.link", label: t("editor_menu.link.copy"), run: () => copyText(engine.readState((state) => fileText(state, from, to)), t("editor_menu.copied")) },
         MENU_RULE,
         ...(writable && widthWritable(image)
           ? [{ id: "markdown.image.width", label: t("editor_menu.image.width"), items: [width(IMAGE_WIDTHS.small), width(IMAGE_WIDTHS.medium), width(full), width(null)] }]
@@ -1954,7 +1954,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const own = new Set([t("proof.add_word"), t("proof.ignore")]);
     const grammar = diagnostic.markClass?.includes("cm-fub-proof-grammar") === true;
     return {
-      target: { kind: "spelling", label: grammar ? t("editor_menu.head.grammar") : undefined, name: engine.readState((state) => state.sliceDoc(from, to)) },
+      target: { kind: "spelling", label: grammar ? t("editor_menu.head.grammar") : undefined, name: engine.readState((state) => state.doc.sliceString(from, to)) },
       context: [
         ...(writable ? actions.filter((action) => !own.has(action.name)).map(apply) : []),
         MENU_RULE,
@@ -2014,7 +2014,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     const s = liveStrings.t.bind(liveStrings);
     // `$$` in mezzo a una frase resta in riga, ma si disegna come un blocco.
     const display = formula.dollars === 2;
-    const source = engine.readState((state) => state.sliceDoc(formula.from, formula.to));
+    const source = engine.readState((state) => fileText(state, formula.from, formula.to));
     const failed = (error: unknown) => notify(s("live.math.menu.copy_failed", { reason: errorText(error) }), "guasto");
     const copyImage = (): void => {
       // I colori e la misura della formula dove sta nella nota.
@@ -2048,7 +2048,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       target: { kind: "block", label: s("blocks.kind.math"), name: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex },
       context: [
         ...(writable ? [{ id: "markdown.math.edit", label: s("live.math.menu.edit"), icon: "pen", chord: EDIT_FORMULA_CHORD, run: () => void engine.runViewCommand((view) => editFormulaAt(view, pos)) }] : []),
-        { id: "markdown.math.copy_latex", label: s("live.math.menu.copy_latex"), icon: "copy", run: () => copyText(formula.tex, s("live.math.menu.copied_latex", { tex: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex })) },
+        { id: "markdown.math.copy_latex", label: s("live.math.menu.copy_latex"), icon: "copy", run: () => copyText(engine.readState((state) => withLineBreaks(state, formula.tex)), s("live.math.menu.copied_latex", { tex: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex })) },
         ...(writable && toPlace !== null ? [{
           id: formula.block ? "markdown.math.to_inline" : "markdown.math.to_block",
           label: s(formula.block ? "live.math.menu.to_inline" : "live.math.menu.to_block"),

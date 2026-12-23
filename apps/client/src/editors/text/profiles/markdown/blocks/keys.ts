@@ -10,14 +10,18 @@
 // Mod-Shift-↑/↓ le righe scelte; Esc non è di Scrittura.
 // Nessuno vale durante una composizione, né con Vim fuori dal modo
 // inserimento (H15).
+import { copyWithoutIds } from "../block-id";
 import { indentUnit, syntaxTree } from "@codemirror/language";
-import { indentLess, indentMore, moveLineDown, moveLineUp } from "@codemirror/commands";
+import { indentLess, indentMore } from "@codemirror/commands";
 import { selectNextOccurrence } from "@codemirror/search";
 import { EditorSelection, type EditorState, type Extension, Prec } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
+import { moveLinesDown, moveLinesUp } from "../../../commands";
+import { atTextStart } from "../block-prefix";
 import { calloutHead } from "../callout-head";
 import { keepingHeader, movesHeader } from "../commands";
 import { frontmatterRange } from "../render";
+import { headerHiddenUntil } from "./header-guard";
 import { type Block, type BlockKind, innermostAt, subtreeEnd } from "./model";
 import { cursorRun, moveRun, siblingsOf } from "./move";
 import { blockSelection, duplicateRun, runOfSelection, selectBlocks, setBlockSelection, spanOf, vimNormal } from "./selection";
@@ -59,7 +63,7 @@ const TEXTUAL: ReadonlySet<BlockKind> = new Set(["paragraph", "heading", "bullet
 export function mergeUpChange(state: EditorState, blocks: readonly Block[]): { from: number; to: number } | null {
   const { main } = state.selection;
   if (!main.empty || state.selection.ranges.length > 1) return null;
-  const index = blocks.findIndex((block) => block.from === main.head && block.depth === 0);
+  const index = blocks.findIndex((block) => block.depth === 0 && atTextStart(state, block.from));
   if (index < 0 || blocks[index]!.kind !== "paragraph") return null;
   const sibs = siblingsOf(blocks, index);
   const at = sibs.indexOf(index);
@@ -67,7 +71,7 @@ export function mergeUpChange(state: EditorState, blocks: readonly Block[]): { f
   const above = blocks[sibs[at - 1]!]!;
   if (!TEXTUAL.has(above.kind)) return null;
   // Il blocco sopra finisce nel suo ultimo discendente: il testo va lì.
-  return { from: above.to, to: main.head };
+  return { from: above.to, to: blocks[index]!.from };
 }
 
 const mergeUp: Command = (view) => {
@@ -272,8 +276,9 @@ const duplicateBlock: Command = (view) => {
   const spec = duplicateRun(state, blocks, run);
   const span = spanOf(blocks, run);
   const copy = (spec.selection as EditorSelection).main.from;
+  const { place } = copyWithoutIds(state, span.from, span.to);
   const { anchor, head } = state.selection.main;
-  view.dispatch({ ...spec, selection: EditorSelection.single(copy + anchor - span.from, copy + head - span.from), effects: [] });
+  view.dispatch({ ...spec, selection: EditorSelection.single(copy + place(anchor), copy + place(head)), effects: [] });
   return true;
 };
 
@@ -294,7 +299,17 @@ export const blockChords: readonly KeyBinding[] = [
   { key: "Mod-d", run: guarded(duplicateBlock) },
 ];
 
-export const blockKeysExtension: Extension = [Prec.high(keymap.of(blockKeys)), Prec.highest(keymap.of(blockChords))];
+/// Dopo i segni nascosti che aprono il testo Backspace unisce i due paragrafi
+/// prima che la Live, che di quei segni sa e dei blocchi no, unisca due righe.
+/// Non sotto la testata, che ha il suo (`page.ts`).
+const mergeSigned: Command = (view) => {
+  const { state } = view;
+  const { from } = state.doc.lineAt(state.selection.main.head);
+  return from < state.selection.main.head && from > state.facet(headerHiddenUntil) + 1 && atTextStart(state, from) && mergeUp(view);
+};
+const joinKeys: readonly KeyBinding[] = [{ key: "Backspace", run: guarded(mergeSigned) }];
+
+export const blockKeysExtension: Extension = [Prec.high(keymap.of(blockKeys)), Prec.highest(keymap.of([...blockChords, ...joinKeys]))];
 
 /// Il corpo della nota: dal primo blocco dopo il frontmatter alla fine, o
 /// tutto se il frontmatter non c'è. `null` se non c'è niente oltre il
@@ -327,7 +342,7 @@ export const selectBody: Command = (view) => {
 /// fuori dal frontmatter, o ne sposterebbe un `---`, non fa niente, e il tasto
 /// si ferma lì.
 function moveLines(dir: -1 | 1): Command {
-  return keepingHeader(dir === -1 ? moveLineUp : moveLineDown, (state) => movesHeader(state, dir));
+  return keepingHeader(dir === -1 ? moveLinesUp : moveLinesDown, (state) => movesHeader(state, dir));
 }
 
 export const plainKeys: readonly KeyBinding[] = [

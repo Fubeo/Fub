@@ -519,7 +519,7 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
       notify(t("comments.not_here"), "info");
       return;
     }
-    const quote = mapped.kind === "passage" ? view.state.sliceDoc(mapped.from, mapped.to) : null;
+    const quote = mapped.kind === "passage" ? view.state.doc.sliceString(mapped.from, mapped.to) : null;
     if (write(view, changes, "comment.add")) notify(commentWrittenNotice(quote, signed, date, text, inCell), "info");
   }
 

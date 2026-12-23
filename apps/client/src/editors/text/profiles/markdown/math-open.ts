@@ -78,7 +78,7 @@ export function blockFormulaOpen(state: EditorState, from: number): boolean {
 /// senza gli spazi e gli a capo che lo circondano. Un blocco vuoto
 /// (`$$\n\n$$`) ha il TeX sulla riga dopo i dollari d'apertura.
 export function blockTexRange(state: EditorState, from: number): { from: number; to: number } | null {
-  const text = state.sliceDoc(from, Math.min(state.doc.length, from + 200_000));
+  const text = state.doc.sliceString(from, Math.min(state.doc.length, from + 200_000));
   // Prima dei dollari soltanto il rientro: in una citazione o in un elenco
   // ogni riga ha i suoi segni, e il blocco resta sorgente.
   const open = /^[ \t]*\$\$/.exec(text);

@@ -41,7 +41,7 @@ export function linkAt(state: EditorState, range: { from: number; to: number }):
       const marks = node.getChildren("LinkMark");
       const url = node.getChild("URL");
       if (marks.length < 2 || !url || node.from === range.to && range.from === range.to) return null;
-      const href = state.sliceDoc(url.from, url.to);
+      const href = state.doc.sliceString(url.from, url.to);
       return {
         from: node.from,
         to: node.to,
@@ -125,7 +125,7 @@ export function openLinkDialog(view: EditorView, searchNotes: CompletionSources[
   };
   const textField_ = textField({
     label: t("live.link.text"),
-    value: found ? found.text : state.sliceDoc(selection.from, selection.to),
+    value: found ? found.text : state.doc.sliceString(selection.from, selection.to),
     lifetime: own,
     onInput: update,
   });

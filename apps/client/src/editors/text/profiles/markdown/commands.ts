@@ -18,9 +18,11 @@ import { taskChecked } from "../../../../rules/mirrored";
 import { dispatchTaskToggles, type TaskSymbolEdit } from "./task-toggle";
 import { nextMarker, listItem, type ListEntry } from "../../../../rules/syntax";
 import { isStrictlyInsideCode } from "./parser";
-import { textKeymap } from "../../commands";
+import { duplicating, textKeymap } from "../../commands";
+import { besideAddress, copyWithoutIds, isAddressLine } from "./block-id";
+import { perBlock } from "./per-block";
 import { keyboardPlatform, matchesPlacedDigit } from "../../../../ui/commands";
-import { withLineBreaks } from "../../line-breaks";
+import { fileText, withLineBreaks } from "../../line-breaks";
 import { smartLists } from "../../smart-lists";
 import { addProperty, moveProperty } from "./properties";
 import { frontmatterRange } from "./render";
@@ -40,7 +42,7 @@ function starRun(state: EditorState, pos: number, dir: -1 | 1, mark = "*"): numb
   for (;;) {
     const p = dir === -1 ? pos - n - 1 : pos + n;
     if (p < 0 || p >= state.doc.length) return n;
-    if (state.sliceDoc(p, p + 1) !== mark) return n;
+    if (state.doc.sliceString(p, p + 1) !== mark) return n;
     n += 1;
   }
 }
@@ -56,8 +58,8 @@ function wrappedOutside(
   close: string,
 ): boolean {
   if (from < open.length) return false;
-  if (state.sliceDoc(from - open.length, from) !== open) return false;
-  if (state.sliceDoc(to, to + close.length) !== close) return false;
+  if (state.doc.sliceString(from - open.length, from) !== open) return false;
+  if (state.doc.sliceString(to, to + close.length) !== close) return false;
   if (open === "~") return starRun(state, from, -1, "~") === 1 && starRun(state, to, 1, "~") === 1;
   if (open !== "*") return true;
   return starRun(state, from, -1) % 2 === 1 && starRun(state, to, 1) % 2 === 1;
@@ -113,8 +115,8 @@ function toggleWrap(open: string, close: string = open): StateCommand {
           if (from === to && range.empty) {
             if (
               from >= open.length &&
-              state.sliceDoc(from - open.length, from) === open &&
-              state.sliceDoc(from, from + close.length) === close
+              state.doc.sliceString(from - open.length, from) === open &&
+              state.doc.sliceString(from, from + close.length) === close
             ) {
               return {
                 changes: [
@@ -154,7 +156,7 @@ function toggleWrap(open: string, close: string = open): StateCommand {
               range: EditorSelection.cursor(from + open.length),
             };
           }
-          if (wrappedInside(state.sliceDoc(from, to), open, close)) {
+          if (wrappedInside(state.doc.sliceString(from, to), open, close)) {
             return {
               changes: [
                 { from, to: from + open.length },
@@ -197,7 +199,7 @@ export const toggleSubscript = toggleFormat("sub");
 /// I delimitatori devono essere più lunghi di ogni corsa di backtick nel
 /// contenuto. Il padding CommonMark separa i backtick ai bordi e preserva gli
 /// spazi significativi; il parser individua il tratto da liberare al toggle.
-export const toggleInlineCode: StateCommand = ({ state, dispatch }) => {
+export const toggleInlineCode = perBlock(({ state, dispatch }) => {
   if (state.readOnly) return false;
   dispatch(
     state.update(
@@ -211,7 +213,7 @@ export const toggleInlineCode: StateCommand = ({ state, dispatch }) => {
           if (marks.length === 2) {
             let contentFrom = marks[0].to;
             let contentTo = marks[1].from;
-            const content = state.sliceDoc(contentFrom, contentTo);
+            const content = state.doc.sliceString(contentFrom, contentTo);
             if (content.startsWith(" ") && content.endsWith(" ") && /\S/.test(content)) {
               contentFrom++;
               contentTo--;
@@ -224,7 +226,7 @@ export const toggleInlineCode: StateCommand = ({ state, dispatch }) => {
         }
         let { from, to } = range;
         if (range.empty) {
-          if (from > 0 && state.sliceDoc(from - 1, from + 1) === "``") {
+          if (from > 0 && state.doc.sliceString(from - 1, from + 1) === "``") {
             return {
               changes: { from: from - 1, to: from + 1 },
               range: EditorSelection.cursor(from - 1),
@@ -233,7 +235,7 @@ export const toggleInlineCode: StateCommand = ({ state, dispatch }) => {
           const word = state.wordAt(from);
           if (word) ({ from, to } = word);
         }
-        const content = state.sliceDoc(from, to);
+        const content = state.doc.sliceString(from, to);
         let width = 1;
         for (const match of content.matchAll(/`+/g)) width = Math.max(width, match[0].length + 1);
         const fence = "`".repeat(width);
@@ -250,15 +252,15 @@ export const toggleInlineCode: StateCommand = ({ state, dispatch }) => {
     ),
   );
   return true;
-};
-export const toggleWikilink = toggleWrap("[[", "]]");
+});
+export const toggleWikilink = perBlock(toggleWrap("[[", "]]"), false);
 /// Dopo il wikilink di Ctrl K (UX-1805): col cursore in un `[[]]` vuoto si
 /// apre subito la scelta della nota, come il prototipo («Collega a una
 /// nota…»). Chi premeva Ctrl K per altro vede che sta scrivendo un link, e
 /// Esc lo lascia lì da togliere con un altro Ctrl K.
 export function openLinkChoice(view: EditorView): boolean {
   const { main } = view.state.selection;
-  if (main.empty && view.state.sliceDoc(main.head - 2, main.head + 2) === "[[]]") startCompletion(view);
+  if (main.empty && view.state.doc.sliceString(main.head - 2, main.head + 2) === "[[]]") startCompletion(view);
   return true;
 }
 /// Ctrl K in Sorgente: il wikilink attorno alla selezione, alla parola o al
@@ -267,12 +269,12 @@ export function linkInSource(view: EditorView): boolean {
   return prose(toggleWikilink)(view) && openLinkChoice(view);
 }
 /// L'incorporamento: un wikilink con il `!` davanti.
-export const toggleEmbed = toggleWrap("![[", "]]");
+export const toggleEmbed = perBlock(toggleWrap("![[", "]]"), false);
 /// I delimitatori dichiarati dalle regole ufficiali (`fub:highlight`,
 /// `fub:comments`) e il math in riga: stessa meccanica del grassetto.
 export const toggleHighlight = toggleFormat("highlight");
 export const toggleComment = toggleWrap("%%");
-export const toggleInlineMath = toggleWrap("$");
+export const toggleInlineMath = perBlock(toggleWrap("$"), false);
 
 // ── Liste ────────────────────────────────────────────────────────────────────
 
@@ -603,7 +605,7 @@ function setListKind(kind: "bullet" | "ordered"): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
     const selected = selectedLines(state);
-    const lines = selected.length > 1 ? selected.filter((l) => l.text.trim() !== "") : selected;
+    const lines = selected.length > 1 ? selected.filter((l) => l.text.trim() !== "" && !isAddressLine(l.text)) : selected;
     if (lines.length === 0) return false;
     const items = lines.map((l) => listItem(l.text));
     const allSame = items.every((it) => it !== null && it.kind === kind);
@@ -826,7 +828,7 @@ function tableCommand(action: TableAction): StateCommand {
       }
     }
     const insert = lines.join(state.lineBreak);
-    if (insert === state.sliceDoc(first.from, last.to)) return false;
+    if (insert === fileText(state, first.from, last.to)) return false;
     dispatch(state.update({
       changes: { from: first.from, to: last.to, insert },
       scrollIntoView: true,
@@ -873,8 +875,8 @@ export function autoPairDecision(
   // Tutti i marker gestiti sotto sono sintassi Markdown: dentro il codice
   // prevale il confine del parser, non il carattere appena battuto.
   if (isStrictlyInsideCode(state, from)) return null;
-  const next = (n: number) => state.sliceDoc(from, from + n);
-  const prev = (n: number) => state.sliceDoc(Math.max(0, from - n), from);
+  const next = (n: number) => state.doc.sliceString(from, from + n);
+  const prev = (n: number) => state.doc.sliceString(Math.max(0, from - n), from);
   switch (typed) {
     case "[":
       // `[[` → chiudi subito con `]]`, se una chiusura non è già lì davanti.
@@ -889,12 +891,12 @@ export function autoPairDecision(
       // spazio fa della riga una voce da fare e il cursore esce dalla casella
       // nascosta (`block-prefix.ts`). Chi scrive `- [ ] ` a mano batte poi la
       // sua `]`, che è quella già scritta: non diventa `- [ ]]`.
-      return closesTaskBox(state.sliceDoc(state.doc.lineAt(from).from, from)) ? { action: "absorb" } : null;
+      return closesTaskBox(state.doc.sliceString(state.doc.lineAt(from).from, from)) ? { action: "absorb" } : null;
     case "=":
       if (next(1) === "=" && (prev(1) === "=" || next(2) === "==")) return { action: "skip" };
       // `==` → chiudi con `==`, ma senza allungare corse di `=` già più lunghe.
       const line = state.doc.lineAt(from);
-      const beforeMarker = state.sliceDoc(line.from, Math.max(line.from, from - 1));
+      const beforeMarker = state.doc.sliceString(line.from, Math.max(line.from, from - 1));
       if (prev(1) === "=" && beforeMarker.trim() === "") return null;
       if (prev(1) === "=" && prev(2) !== "==" && next(1) !== "=") {
         return { action: "insert", text: "===", cursor: 1 };
@@ -904,7 +906,7 @@ export function autoPairDecision(
       // Un `$` da solo non si chiude: nel testo è quasi sempre una valuta
       // («5$ al mese», «costa $5»), e una chiusura automatica ne fa una formula.
       const line = state.doc.lineAt(from);
-      const before = state.sliceDoc(line.from, from);
+      const before = state.doc.sliceString(line.from, from);
       // `$$` a inizio riga apre il math a blocco: `$$|$$`.
       if (before.trim() === "$" && next(1) !== "$") return { action: "insert", text: "$$$", cursor: 1 };
       // Si scavalca solo la `$` che chiude una formula già aperta sulla riga:
@@ -917,7 +919,7 @@ export function autoPairDecision(
       // (`$$x$|$`): scavalca anche lei, invece di lasciarne una in più.
       const block = /^[ \t]*\$\$/.exec(before);
       if (next(1) === "$" && block && before.length > block[0].length + 1 && before.endsWith("$")
-        && !before.endsWith("\\$") && state.sliceDoc(from, line.to).trim() === "$") return { action: "skip" };
+        && !before.endsWith("\\$") && state.doc.sliceString(from, line.to).trim() === "$") return { action: "skip" };
       return null;
     }
   }
@@ -937,8 +939,8 @@ function closesTaskBox(before: string): boolean {
 export function taskShortcut(state: EditorState, from: number, to: number, typed: string): ChangeSpec & { from: number; to: number; insert: string } | null {
   if (typed !== " " || from !== to || isStrictlyInsideCode(state, from)) return null;
   const line = state.doc.lineAt(from);
-  const before = state.sliceDoc(line.from, from);
-  const after = state.sliceDoc(from, line.to);
+  const before = state.doc.sliceString(line.from, from);
+  const after = state.doc.sliceString(from, line.to);
   const closed = /^([ \t]*)\[([xX]?)\]$/.exec(before);
   const open = /^([ \t]*)\[$/.exec(before);
   const shape = closed && after === "" ? { indent: closed[1]!, done: closed[2] !== "" }
@@ -997,7 +999,8 @@ const autoPair = EditorView.inputHandler.of((view, from, to, text) => {
 /// la mano come il pulsante della stessa azione, che lì è spento
 /// (`markdownActionState`). Il Tab nel codice rientra il codice, non la voce.
 export function prose(command: StateCommand): StateCommand {
-  return (target) => !isStrictlyInsideCode(target.state, target.state.selection.main.head) && command(target);
+  const run = besideAddress(command);
+  return (target) => !isStrictlyInsideCode(target.state, target.state.selection.main.head) && run(target);
 }
 
 /// Le due righe `---` che aprono e chiudono la testata del frontmatter: sono il
@@ -1045,7 +1048,7 @@ const markdownKeymapPrefix: KeyBinding[] = [
   { key: "Mod-Shift-x", run: prose(toggleStrikethrough) },
   // Come in Word: sopra l'annulla della selezione di CodeMirror.
   { key: "Mod-u", run: prose(toggleUnderline) },
-  { key: "Mod-`", run: toggleInlineCode },
+  { key: "Mod-`", run: besideAddress(toggleInlineCode) },
   { key: "Mod-k", run: linkInSource },
   { key: "Enter", run: closeFenceEnter },
   { key: "Enter", run: smartListEnter },
@@ -1088,7 +1091,7 @@ export const markdownKeymap: KeyBinding[] = [...markdownKeymapPrefix, ...markdow
 /// Gli accordi del testo che la testata del frontmatter non subisce. Stanno
 /// prima di `textKeymap`, che li darebbe anche sulle sue righe.
 const headerKeymap: KeyBinding[] = [
-  { key: "Mod-d", run: keepingHeader(textCommand("Mod-d"), copiesHeader) },
+  { key: "Mod-d", run: keepingHeader(duplicating(copyWithoutIds), copiesHeader) },
   { key: "Alt-ArrowUp", run: keepingHeader(textCommand("Alt-ArrowUp"), (state) => movesHeader(state, -1)) },
   { key: "Alt-ArrowDown", run: keepingHeader(textCommand("Alt-ArrowDown"), (state) => movesHeader(state, 1)) },
 ];

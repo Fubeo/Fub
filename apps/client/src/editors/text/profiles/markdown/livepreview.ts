@@ -82,7 +82,7 @@ import { TableWidget, tableGrids, tableOfBlock } from "./table-widget";
 import { typedTable, typingTable } from "./typed-table";
 import { propertiesExtension } from "./properties";
 import { liveReveal, type RevealPolicy } from "../../live-reveal";
-import type { HiddenIn, Span } from "./hidden-units";
+import type { HiddenIn } from "./hidden-units";
 import { withBlockIds } from "./block-id";
 import { revealHold, revealRanges } from "./reveal-hold";
 import { pendingGuide } from "./pending";
@@ -860,7 +860,8 @@ export function computeDecorations(
     // riga attiva non si vede, come in Lettura. La regola è quella del
     // renderer (`findTrailingAnchor`), applicata solo dove un blocco finisce.
     if (n === doc.lines || doc.line(n + 1).text.trim() === "") {
-      const anchor = findTrailingAnchor(text);
+      // Con `mai` lo dice `block-id.ts`, e quello che si sta scrivendo resta a vista.
+      const anchor = reveal.policy === "mai" ? null : findTrailingAnchor(text);
       const anchorFrom = anchor ? row.from + anchor.start : -1;
       if (anchor && isFree(anchorFrom, row.to)) {
         out.push({ from: anchorFrom, to: row.from + text.trimEnd().length, kind: reveal.marks(Math.max(row.from, anchorFrom - 1), row.to, anchorFrom) ? "near" : "hide" });
@@ -1450,8 +1451,9 @@ export function livePreview(
       const { blocks: near, following } = blocksAround(document, span.from, span.to);
       const from = near.length > 0 ? lineStart(source, near[0]!.from) : span.from;
       const to = following ? Math.max(from, lineStart(source, following.from)) : source.length;
-      candidates.between(from, to, (start, _end, mark) => {
-        if (start >= from && start < to) dropped.add(mark);
+      // Un candidato vuoto è un blocco tolto: sul bordo del tratto non è di nessuno.
+      candidates.between(from, to, (start, end, mark) => {
+        if (start === end || (start >= from && start < to)) dropped.add(mark);
       });
       for (let index = 0; index < near.length; index++) {
         visited++;
@@ -1813,12 +1815,10 @@ export function livePreview(
   const hiddenIn: HiddenIn = (state, from, to) => {
     const yaml = frontmatterRange(state.doc);
     if (yaml && from < yaml.to) return [];
-    const signs: Span[] = computeDecorations(state, revealOf(state, state.facet(liveReveal), revealRanges(state)), from, to, forms, callbacks.cellValues !== undefined)
+    return computeDecorations(state, revealOf(state, state.facet(liveReveal), revealRanges(state)), from, to, forms, callbacks.cellValues !== undefined)
       .filter((item) => item.kind === "hide" || item.kind === "embed-icon" || item.kind === "link-pill")
-      // Lo spazio che stacca un `^id` dal testo è parte del suo segno: senza,
-      // l'indirizzo del blocco diventerebbe testo.
-      .map((item) => item.from > from && /^[ \t]\^[^\s^]+$/.test(state.sliceDoc(item.from - 1, item.to)) ? { from: item.from - 1, to: item.to } : item);
-    return signs;
+      // Un `^id` è nascosto con lo spazio che lo stacca.
+      .map((item) => item.from > from && /^[ \t]\^[^\s^]+$/.test(state.doc.sliceString(item.from - 1, item.to)) ? { from: item.from - 1, to: item.to } : item);
   };
   const deleteKeys = Prec.high(keymap.of([
     { key: "Backspace", run: deleteNear(false, hiddenDeletion) },

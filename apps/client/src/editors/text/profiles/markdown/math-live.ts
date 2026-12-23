@@ -19,9 +19,10 @@
 // «Posto» nei tre puntini e il tasto destro (T65) passano una formula da riga
 // a blocco e indietro (`math/place.ts`), e la riaprono nel posto nuovo.
 import { syntaxTree } from "@codemirror/language";
-import { Annotation, type ChangeDesc, type EditorState, type Extension, Facet, Prec, StateField, Transaction } from "@codemirror/state";
+import { EditorSelection, type EditorState, type Extension, Facet, Prec, type StateCommand, StateField, type Transaction } from "@codemirror/state";
 import { EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { errorText } from "../../../../host/errors";
+import { writeClipboardText } from "../../../../platform/clipboard";
 import { api } from "../../../../host/ipc";
 import { openPopover, type PopoverHandle, type PopoverMotion, textField, type VirtualAnchor } from "../../../../kit";
 import { openLifetime, type Lifetime, type Teardown } from "../../../../ui/lifetime";
@@ -32,6 +33,7 @@ import { liveReveal, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathDollar, mathHel
 import { keepButtonKeys } from "./button-keys";
 import { lazyPart } from "../../../../ui/lazy-part";
 import { mountMathBlocks } from "./math";
+import { FieldSpan } from "./math/field-span";
 import type { LeaveReason, MathEditor, MathEditorOptions, MathPreferences, MathStart } from "./math/editor";
 import { unwrapFormula } from "./math/paste";
 import { toBlock, toInline } from "./math/place";
@@ -70,17 +72,8 @@ export type FormulaLookup = (view: EditorView, pos: number, side: -1 | 0 | 1) =>
 
 /// La lunghezza dei dollari d'apertura di una formula.
 export function dollarsOf(state: EditorState, formula: LiveFormula): number {
-  return state.sliceDoc(formula.from, formula.from + 2) === "$$" && state.sliceDoc(formula.to - 2, formula.to) === "$$"
+  return state.doc.sliceString(formula.from, formula.from + 2) === "$$" && state.doc.sliceString(formula.to - 2, formula.to) === "$$"
     && formula.to - formula.from >= 4 ? 2 : 1;
-}
-
-/// Il TeX nuovo della formula: si riscrivono soltanto i byte fra i dollari.
-export function setTex(state: EditorState, formula: LiveFormula, tex: string) {
-  const dollars = dollarsOf(state, formula);
-  return {
-    changes: { from: formula.from + dollars, to: formula.to - dollars, insert: tex },
-    userEvent: "input",
-  } as const;
 }
 
 /// Il TeX di un blocco `$$`, senza dollari e senza `^id`.
@@ -112,7 +105,7 @@ const typedBlock = StateField.define<number | null>({
     const { head } = state.selection.main;
     if (state.selection.ranges.length > 1 || head < at) return null;
     const range = blockTexRange(state, at);
-    const close = range ? state.sliceDoc(range.to).indexOf("$$") : -1;
+    const close = range ? state.doc.sliceString(range.to).indexOf("$$") : -1;
     const end = range && close >= 0 ? range.to + close + 2 : state.doc.lineAt(at).to;
     return head <= end ? at : null;
   },
@@ -124,9 +117,22 @@ export function typingMathBlock(state: EditorState, from: number): boolean {
   return at !== undefined && at !== null && state.doc.lineAt(from).from === at;
 }
 
-/// Una formula toccata da Fub: la mappatura delle modifiche degli altri non la
-/// sposta due volte.
-const ownEdit = Annotation.define<true>();
+/// Annulla e Ripeti di questa vista: la formula torna quella di un altro
+/// momento perché lo si è chiesto, e non c'è niente da dire.
+const byHistory = (transaction: Transaction): boolean => transaction.isUserEvent("undo") || transaction.isUserEvent("redo");
+
+/// La formula del campo è cambiata, o è stata tolta, da un altro riquadro o dal
+/// disco: nella nota resta quella di là, e il TeX che si stava scrivendo si può
+/// copiare. Senza niente di scritto non c'è niente da dire.
+function tellLost(tex: string): void {
+  const typed = tex.trim();
+  if (!typed) return;
+  queueMicrotask(() => notify(liveStrings.t("live.math.lost"), "info", {
+    label: liveStrings.t("live.math.lost_copy"),
+    hint: liveStrings.t("live.math.lost_hint"),
+    run: () => writeClipboardText(typed),
+  }));
+}
 
 /// Il segno della formula in riga che si sta modificando, nella frase.
 const EDITING_CLASS = "cm-fub-math-on";
@@ -140,7 +146,7 @@ const formulaLookup = Facet.define<FormulaLookup, FormulaLookup | null>({
 /// (`MathBlockLiveWidget`); `null` dove il campo visuale non si apre.
 export function blockEditPlace(state: EditorState, from: number): "line" | "corner" | null {
   const range = mathOpenable(state) ? blockTexRange(state, from) : null;
-  return range && (/^\s*?\n/.test(state.sliceDoc(range.to, range.to + 200)) ? "line" : "corner");
+  return range && (/^\s*?\n/.test(state.doc.sliceString(range.to, range.to + 200)) ? "line" : "corner");
 }
 
 /// Un blocco `$$` toccato si modifica sul posto, senza il suo LaTeX: con `mai`
@@ -222,15 +228,15 @@ function editButton(life: Lifetime, open: () => void, back: () => void): HTMLBut
 
 // ── Il riquadro col TeX, con «Mostra il LaTeX» ───────────────────────────────
 
-function editSource(view: EditorView, formula: LiveFormula, anchor: Element, owner: Lifetime): PopoverHandle {
+function editSource(view: EditorView, formula: LiveFormula, anchor: Element, owner: Lifetime): InlineSession {
   const life = openLifetime();
-  let current = formula;
+  const place = new FieldSpan(formula.from, formula.to, formula.tex, dollarsOf(view.state, formula));
   const content = document.createElement("div");
   content.className = "cm-fub-math-popover";
   const shown = new Preview(life);
   const leave = () => {
     popover.close();
-    const at = Math.min(current.to, view.state.doc.length);
+    const at = Math.min(place.to, view.state.doc.length);
     view.dispatch({ selection: { anchor: at }, scrollIntoView: true, userEvent: "select" });
     view.focus();
   };
@@ -240,9 +246,9 @@ function editSource(view: EditorView, formula: LiveFormula, anchor: Element, own
     value: formula.tex,
     onInput: (tex) => {
       if (view.state.readOnly) return;
-      const dollars = dollarsOf(view.state, current);
-      view.dispatch(setTex(view.state, current, tex));
-      current = { from: current.from, to: current.from + dollars * 2 + tex.length, tex };
+      // Uno spazio prima del dollaro di chiusura farebbe del TeX testo (`$x $`).
+      const spec = place.write(tex.replace(/\s+$/, ""));
+      if (spec) view.dispatch(spec);
       shown.show(tex);
     },
     onSubmit: leave,
@@ -271,7 +277,7 @@ function editSource(view: EditorView, formula: LiveFormula, anchor: Element, own
     onClose: (reason) => {
       life.close();
       if (reason === "escape") {
-        const at = Math.min(current.to, view.state.doc.length);
+        const at = Math.min(place.to, view.state.doc.length);
         view.dispatch({ selection: { anchor: at }, userEvent: "select" });
         view.focus();
       }
@@ -279,7 +285,26 @@ function editSource(view: EditorView, formula: LiveFormula, anchor: Element, own
   });
   field.input.focus();
   field.input.select();
-  return popover;
+  return { popover, mark() {}, follow: (transaction) => followOrClose(view, popover, place, transaction, () => field.input.value === formula.tex ? "" : field.input.value, owner) };
+}
+
+/// Il campo segue la nota; se la formula non è più la sua si chiude, e il fuoco
+/// torna al testo.
+function followOrClose(view: EditorView, popover: PopoverHandle, place: FieldSpan, transaction: Transaction, typed: () => string, owner: Lifetime): void {
+  if (popover.closed || place.follow(transaction)) return;
+  place.lose();
+  if (!byHistory(transaction)) tellLost(typed());
+  const focused = popover.element.contains(view.dom.ownerDocument.activeElement);
+  popover.close();
+  if (focused) queueMicrotask(() => {
+    if (owner.closed) return;
+    // Chi sta ancora battendo non deve finire nel TeX di un altro: il cursore va
+    // dopo la formula, come a ogni chiusura.
+    const { head } = view.state.selection.main;
+    const formula = formulaAt(view.state, head);
+    if (formula && formula.from < head && head < formula.to) view.dispatch({ selection: { anchor: formula.to }, userEvent: "select" });
+    view.focus();
+  });
 }
 
 // ── La formula in riga toccata ───────────────────────────────────────────────
@@ -287,8 +312,8 @@ function editSource(view: EditorView, formula: LiveFormula, anchor: Element, own
 /// Il riquadro aperto su una formula in riga.
 interface InlineSession {
   readonly popover: PopoverHandle;
-  /// Sposta la formula con le modifiche degli altri (un'altra superficie).
-  map(changes: ChangeDesc): void;
+  /// Segue la nota; se la formula non è più la sua si chiude.
+  follow(transaction: Transaction): void;
   /// Segna nella frase la formula che si modifica: il suo disegno si rifà a
   /// ogni TeX nuovo, e il segno con lui.
   mark(): void;
@@ -300,17 +325,12 @@ interface InlineSession {
 function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, formula: LiveFormula, start: MathStart, owner: Lifetime, quiet = false): InlineSession {
   const life = openLifetime();
   const dollars = dollarsOf(view.state, formula);
-  const marks = "$".repeat(dollars);
-  // Dove sta la formula nella nota; `gone` quando è vuota e il testo non c'è
-  // più (`$$` vuoti sarebbero un blocco, non una formula vuota). Una formula
-  // nuova (`from === to`) comincia così: non c'è ancora niente nella nota.
-  let from = formula.from;
-  let to = formula.to;
-  let gone = formula.from === formula.to;
+  // Dove sta la formula nella nota. Vuota non c'è, e una nuova comincia così.
+  const place = new FieldSpan(formula.from, formula.to, formula.tex, dollars);
   const anchor: VirtualAnchor = {
     getBoundingClientRect() {
-      const a = view.coordsAtPos(from, 1);
-      const b = gone ? a : view.coordsAtPos(to, -1) ?? a;
+      const a = view.coordsAtPos(place.from, 1);
+      const b = place.empty ? a : view.coordsAtPos(place.to, -1) ?? a;
       if (!a || !b) return { left: 0, top: 0, width: 0, height: 0 };
       const left = Math.min(a.left, b.left);
       const top = Math.min(a.top, b.top);
@@ -320,28 +340,14 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
   const write = (tex: string) => {
     if (view.state.readOnly) return;
     // Uno spazio prima del dollaro di chiusura farebbe del TeX testo (`$x $`).
-    const text = tex.replace(/\s+$/, "");
-    let changes: { from: number; to: number; insert: string };
-    if (!text) {
-      if (gone) return;
-      changes = { from, to, insert: "" };
-      gone = true;
-      to = from;
-    } else if (gone) {
-      changes = { from, to: from, insert: marks + text + marks };
-      gone = false;
-      to = from + text.length + 2 * dollars;
-    } else {
-      if (view.state.sliceDoc(from + dollars, to - dollars) === text) return;
-      changes = { from: from + dollars, to: to - dollars, insert: text };
-      to = from + text.length + 2 * dollars;
-    }
-    view.dispatch({ changes, userEvent: "input", annotations: ownEdit.of(true) });
+    const spec = place.write(tex.replace(/\s+$/, ""));
+    if (!spec) return;
+    view.dispatch(spec);
     popover.reposition();
   };
   const leave = (reason: LeaveReason) => {
     popover.close();
-    const at = Math.min(reason === "before" ? from : to, view.state.doc.length);
+    const at = Math.min(reason === "before" ? place.from : place.to, view.state.doc.length);
     view.dispatch({ selection: { anchor: at }, effects: setOpenFormula.of(null), scrollIntoView: true, userEvent: "select" });
     view.focus();
   };
@@ -351,7 +357,7 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
     start,
     inTable: inTableRow(view.state, formula.from),
     ...plugin.editorOptions(),
-    ...(formulaAt(view.state, formula.from)?.plain ? { onPlace: () => void plugin.place(from, true) } : {}),
+    ...(formulaAt(view.state, formula.from)?.plain ? { onPlace: () => void plugin.place(place.from, true) } : {}),
     onChange: write,
     onLeave: leave,
     lifetime: life,
@@ -373,7 +379,8 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
       marked?.classList.remove(EDITING_CLASS);
       marked = null;
       // Fuori dall'aggiornamento della vista, che può essere quello che chiude.
-      if (quiet && gone) queueMicrotask(() => {
+      if (quiet && place.empty && !place.lost) queueMicrotask(() => {
+        const { from } = place;
         if (owner.closed || view.state.readOnly || from > view.state.doc.length) return;
         view.dispatch({ changes: { from, insert: "$" }, selection: { anchor: from + 1 }, userEvent: "input" });
       });
@@ -389,9 +396,9 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
   const mark = () => {
     if (life.closed) return;
     let found: HTMLElement | null = null;
-    if (!gone) {
+    if (!place.empty) {
       for (const element of view.contentDOM.querySelectorAll<HTMLElement>(".cm-fub-math")) {
-        if (view.posAtDOM(element) === from) {
+        if (view.posAtDOM(element) === place.from) {
           found = element;
           break;
         }
@@ -407,17 +414,23 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
   return {
     popover,
     mark,
-    map(changes) {
-      from = changes.mapPos(from, 1);
-      to = gone ? from : changes.mapPos(to, -1);
-      if (to < from) popover.close();
-    },
+    follow: (transaction) => followOrClose(view, popover, place, transaction, () => editor.tex === formula.tex ? "" : editor.tex, owner),
   };
 }
 
 // ── Il blocco `$$` toccato ───────────────────────────────────────────────────
 
 const blockMounts = new WeakMap<HTMLElement, Teardown>();
+
+/// Un blocco aperto nel campo: il TeX che la nota ha per opera sua, e quello
+/// scritto nel campo da quando è aperto (vuoto se non lo si è toccato).
+interface BlockField { written: string; typed: () => string }
+const blockFields = new WeakMap<HTMLElement, BlockField>();
+
+const texAt = (state: EditorState, from: number): string | null => {
+  const range = blockTexRange(state, from);
+  return range && state.doc.sliceString(range.from, range.to);
+};
 
 /// Sotto il sorgente di un blocco `$$` col cursore dentro, la sua resa;
 /// `edit` dove il campo visuale lo sa aprire: allora c'è il pulsante
@@ -459,8 +472,16 @@ export class MathBlockLiveWidget extends WidgetType {
 export class MathBlockEditWidget extends WidgetType {
   constructor(readonly from: number, readonly tex: string) { super(); }
   get estimatedHeight(): number { return 96; }
-  eq(other: MathBlockEditWidget): boolean { return other.from === this.from; }
-  updateDOM(): boolean { return true; }
+  eq(other: MathBlockEditWidget): boolean { return other.from === this.from && other.tex === this.tex; }
+  /// Il riquadro resta finché la nota ha il TeX che ha scritto lui. Un TeX
+  /// arrivato da altrove, o con un Annulla, ne apre uno nuovo da quello.
+  updateDOM(dom: HTMLElement, view: EditorView): boolean {
+    const now = texAt(view.state, this.from);
+    if (blockFields.get(dom)?.written === now) return true;
+    const plugin = view.plugin(mathPlugin);
+    if (plugin && dom.contains(dom.ownerDocument.activeElement)) plugin.entryFocus = true;
+    return false;
+  }
   /// I bordi della formula, non del riquadro: l'aria intorno è padding del
   /// riquadro (CodeMirror la misura), e il velo della selezione di blocchi
   /// copre ciò che si vede. Un filo all'inizio (`pos` 0) o alla fine, come
@@ -480,7 +501,12 @@ export class MathBlockEditWidget extends WidgetType {
     root.setAttribute("aria-label", liveStrings.t("live.math.title"));
     const plugin = view.plugin(mathPlugin);
     const life = openLifetime();
-    blockMounts.set(root, () => life.close());
+    const field: BlockField = { written: texAt(view.state, this.from) ?? this.tex, typed: () => "" };
+    blockFields.set(root, field);
+    blockMounts.set(root, () => {
+      plugin?.blockGone(field.typed());
+      life.close();
+    });
     if (!plugin) return root;
     // Da dove si entra, e se il fuoco va nella formula: si decide adesso,
     // anche per un riquadro che aspetta il suo codice. Il fuoco va nella
@@ -501,6 +527,7 @@ export class MathBlockEditWidget extends WidgetType {
         onLeave: (reason) => plugin.leaveBlock(root, reason, editor.tex !== tex),
         lifetime: life,
       });
+      field.typed = () => (editor.tex === tex ? "" : editor.tex);
       plugin.adopt(editor, life);
       parts.attachPalette(editor, life);
       root.replaceChildren(editor.element);
@@ -522,8 +549,7 @@ export class MathBlockEditWidget extends WidgetType {
     life.add(shown.teardown);
     mathEditing.run((loaded) => {
       shown.teardown();
-      const range = root.isConnected ? blockTexRange(view.state, view.posAtDOM(root)) : null;
-      mount(loaded, range ? view.state.sliceDoc(range.from, range.to) : this.tex);
+      mount(loaded, (root.isConnected ? texAt(view.state, view.posAtDOM(root)) : null) ?? this.tex);
     }, () => !life.closed && root.isConnected);
     return root;
   }
@@ -548,6 +574,8 @@ class MathPlugin {
   private lastHead = 0;
   /// Il prossimo blocco aperto prende il fuoco anche se la nota non lo ha.
   entryFocus = false;
+  /// L'ultima modifica della nota nell'aggiornamento in corso.
+  private lastEdit: Transaction | null = null;
   /// Le formule aperte adesso: cambiano con le preferenze.
   private readonly editors = new Set<MathEditor>();
   /// Le preferenze come le vede la vista (le Impostazioni).
@@ -612,7 +640,20 @@ class MathPlugin {
     for (const editor of this.editors) editor.configure(next);
   }
 
+  /// Un blocco aperto se n'è andato dalla vista: se glielo ha tolto qualcun
+  /// altro, il TeX che ci si scriveva si può copiare.
+  blockGone(typed: string): void {
+    const tex = typed.trim();
+    if (!tex || this.life.closed || !this.lastEdit || byHistory(this.lastEdit)) return;
+    const note = this.view.state.doc.toString();
+    for (let at = note.indexOf(tex); at >= 0; at = note.indexOf(tex, at + 1)) {
+      if (note.slice(0, at).trimEnd().endsWith("$$") && note.slice(at + tex.length).trimStart().startsWith("$$")) return;
+    }
+    tellLost(tex);
+  }
+
   update(update: ViewUpdate): void {
+    this.lastEdit = null;
     const before = preferencesOf(update.startState);
     const after = preferencesOf(update.state);
     if (before.source !== after.source || before.help !== after.help) this.apply(after);
@@ -623,7 +664,8 @@ class MathPlugin {
         // Fuori dall'aggiornamento: aprire manda un'altra transazione.
         if (effect.is(requestFormula)) queueMicrotask(() => void (this.life.closed || this.request(effect.value)));
       }
-      if (transaction.docChanged && !transaction.annotation(ownEdit)) this.inline?.map(transaction.changes);
+      this.inline?.follow(transaction);
+      if (transaction.docChanged) this.lastEdit = transaction;
       if (this.queued) {
         // Il cursore spostato da chi scrive vale più del tocco di prima.
         if (transaction.isUserEvent("select")) this.queued = null;
@@ -737,7 +779,8 @@ class MathPlugin {
       return node instanceof Element ? node : node.parentElement;
     })();
     if (!target) return;
-    this.editing = editSource(view, formula, target, this.life);
+    this.inline = editSource(view, formula, target, this.life);
+    this.editing = this.inline.popover;
   }
 
   /// Il tocco su una formula in riga quando il codice del riquadro non c'è
@@ -786,7 +829,12 @@ class MathPlugin {
     const range = blockTexRange(view.state, view.posAtDOM(root));
     if (!range) return;
     const text = tex.trim();
-    if (view.state.sliceDoc(range.from, range.to) === text) return;
+    const now = view.state.doc.sliceString(range.from, range.to);
+    if (now === text) return;
+    // Il TeX che c'è non è quello del campo: lo ha cambiato qualcun altro.
+    const field = blockFields.get(root);
+    if (now !== field?.written) return;
+    field.written = text;
     // Il blocco vuoto del «/» è `$$\n$$`: il TeX va su una riga sua, e
     // tornando vuoto la riga se ne va, perché `$$\n\n$$` sono due paragrafi.
     const { doc } = view.state;
@@ -796,7 +844,7 @@ class MathPlugin {
     const changes = closing && range.from === range.to
       ? { from: range.from, insert: `${text}\n` }
       : lined && !text ? { from: range.from, to: range.to + 1, insert: "" } : { from: range.from, to: range.to, insert: text };
-    view.dispatch({ changes, userEvent: "input", annotations: ownEdit.of(true) });
+    view.dispatch({ changes, userEvent: "input" });
   }
 
   /// Il cursore esce da un blocco aperto: sopra, sulla riga prima; altrimenti
@@ -902,37 +950,48 @@ export function openInlineFormula(view: EditorView, quiet = false): boolean {
   return true;
 }
 
-/// Il blocco vuoto appena nato dal «/» (`$$`, una riga vuota, `$$`, col
-/// cursore nella riga vuota) si apre col campo del LaTeX a fuoco, come nel
-/// prototipo. La riga vuota se ne va: `$$\n\n$$` sono due paragrafi, mentre
-/// `$$\n$$` è una formula vuota. Dove il campo non si apre (Sorgente, Vim)
-/// resta com'è, col cursore dove si scrive il TeX.
-export function openNewMathBlock(view: EditorView): boolean {
-  const plugin = view.plugin(mathPlugin);
-  const { state } = view;
-  if (!plugin || !mathOpenable(state) || !state.selection.main.empty) return false;
-  const line = state.doc.lineAt(state.selection.main.head);
-  if (line.length > 0 || line.number <= 1 || line.number >= state.doc.lines) return false;
-  const open = state.doc.line(line.number - 1);
-  const close = state.doc.line(line.number + 1);
-  if (open.text.trim() !== "$$" || close.text.trim() !== "$$") return false;
-  plugin.entryFocus = true;
-  // Fuori dalla cronologia: un Annulla toglie il blocco col «/formula» che
-  // l'ha fatto, invece di tornare ai due paragrafi `$$` di mezzo.
-  view.dispatch({ changes: { from: open.to, to: line.to }, selection: { anchor: open.from }, effects: setOpenFormula.of({ from: open.from, to: open.to, block: true }), scrollIntoView: true, userEvent: "input", annotations: Transaction.addToHistory.of(false) });
-  return true;
+/// `command`, che fa un blocco `$$` (dal «/», da Inserisci): se nasce vuoto si
+/// apre col campo a fuoco, come nel prototipo. La riga vuota in mezzo se ne va,
+/// `$$\n\n$$` sono due paragrafi mentre `$$\n$$` è una formula vuota, e tutto è
+/// un passo solo: un Annulla toglie il blocco, un Ripeti lo rimette com'era.
+/// Dove il campo non si apre (Sorgente, Vim) il blocco resta com'è, col cursore
+/// dove si scrive il TeX.
+export function openingMathBlock(view: EditorView, command: StateCommand): StateCommand {
+  return ({ state, dispatch }) => command({
+    state,
+    dispatch(transaction) {
+      const after = transaction.state;
+      const { main } = after.selection;
+      const line = after.doc.lineAt(main.head);
+      const plugin = view.plugin(mathPlugin);
+      const born = plugin && mathOpenable(after) && main.empty && line.length === 0 && line.number > 1 && line.number < after.doc.lines
+        && [line.number - 1, line.number + 1].every((n) => after.doc.line(n).text.trim() === "$$");
+      if (!born) {
+        dispatch(transaction);
+        return;
+      }
+      const open = after.doc.line(line.number - 1);
+      const blank = after.changes({ from: open.to, to: line.to });
+      plugin.entryFocus = true;
+      dispatch(state.update({
+        changes: transaction.changes.compose(blank),
+        selection: EditorSelection.cursor(open.from),
+        effects: [...transaction.effects.map((effect) => effect.map(blank)!), setOpenFormula.of({ from: open.from, to: open.to, block: true })],
+        scrollIntoView: true, userEvent: "input",
+      }));
+    },
+  });
 }
 
 /// Un'azione dell'editor chiesta da una barra o da un menu (Inserisci): le due
 /// formule nascono col campo visuale aperto quando sono vuote, come dal «/»;
 /// con del testo scelto, o dentro una parola, lo racchiudono come sempre.
-export function runWithFormula(view: EditorView, id: string, run: () => boolean): boolean {
+/// `run` esegue il comando nell'editor.
+export function runWithFormula(view: EditorView, id: string, command: StateCommand, run: (command: StateCommand) => boolean): boolean {
   const { state } = view;
   const { main } = state.selection;
   if (id === "markdown.math" && main.empty && !state.wordAt(main.head) && !formulaAt(state, main.head) && openInlineFormula(view)) return true;
-  if (!run()) return false;
-  if (id === "markdown.mathblock") openNewMathBlock(view);
-  return true;
+  return run(id === "markdown.mathblock" ? openingMathBlock(view, command) : command);
 }
 
 /// «Da riga a blocco» e «Da blocco a riga» dal tasto destro. Nella Live la
@@ -1032,7 +1091,7 @@ const dollarRule = EditorView.inputHandler.of((view, from, to, text) => {
   const { state } = view;
   if (text !== "$" || from !== to || !state.facet(mathDollar) || view.compositionStarted) return false;
   const line = state.doc.lineAt(from);
-  if (from > line.from && !/\s/.test(state.sliceDoc(from - 1, from))) return false;
+  if (from > line.from && !/\s/.test(state.doc.sliceString(from - 1, from))) return false;
   for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) {
     if (/Code|Math|HTML|Comment/.test(node.name)) return false;
   }

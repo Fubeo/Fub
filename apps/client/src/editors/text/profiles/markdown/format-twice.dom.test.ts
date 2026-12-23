@@ -6,7 +6,7 @@ import { EditorSelection, Prec } from "@codemirror/state";
 import { type EditorView, runScopeHandlers } from "@codemirror/view";
 import { createTextEngine } from "../../engine";
 import { liveReveal, type RevealPolicy } from "../../live-reveal";
-import { toggleBold, toggleHighlight, toggleItalic } from "./commands";
+import { toggleBold, toggleHighlight, toggleItalic, toggleStrikethrough } from "./commands";
 import { markdownGrammar } from "./grammar";
 import { livePreview } from "./livepreview";
 import { parsedView } from "./test-support";
@@ -112,6 +112,39 @@ describe("lo stesso gesto rifatto", () => {
   });
 });
 
+describe("una scelta su più blocchi", () => {
+  const CASES: readonly (readonly [string, Toggle, string])[] = [
+    ["a ⟦b\n\ncd⟧ e", toggleBold, "a **⟦b**\n\n**cd⟧** e"],
+    ["a ⟦b\n\ncd⟧ e", toggleHighlight, "a ==⟦b==\n\n==cd⟧== e"],
+    // Dentro il paragrafo il grassetto va a capo, l'evidenziato no.
+    ["a ⟦b\ncd⟧ e", toggleBold, "a **⟦b\ncd⟧** e"],
+    ["a ⟦b\ncd⟧ e", toggleHighlight, "a ==⟦b==\n==cd⟧== e"],
+    // Il segno del blocco e il suo indirizzo restano fuori.
+    ["⟦- uno\n- [ ] due ^id\n\n> tre\n\n# quattro⟧", toggleBold, "- **⟦uno**\n- [ ] **due** ^id\n\n> **tre**\n\n# **quattro⟧**"],
+    // Il codice non porta formato.
+    ["⟦uno\n\n```\ndue\n```\n\ntre⟧", toggleBold, "**⟦uno**\n\n```\ndue\n```\n\n**tre⟧**"],
+    // Chi ce l'ha già lo tiene; se ce l'hanno tutti lo perdono tutti.
+    ["⟦**uno**\n\ndue⟧", toggleBold, "⟦**uno**\n\n**due⟧**"],
+    ["⟦**uno**\n\n**due**⟧", toggleBold, "⟦uno\n\ndue⟧"],
+  ];
+  it.each(CASES)("%s", (spec, toggle, expected) => {
+    for (const policy of POLICIES) expect(presses(spec, [toggle, toggle], policy), policy).toEqual([expected, spec]);
+  });
+});
+
+describe("con una coppia vuota o più cursori", () => {
+  it.each([
+    ["una ==parola|== qui", toggleBold], ["*abc d* e|f|", toggleStrikethrough], ["a **uno|** z", toggleBold], ["|e|f g|", toggleBold],
+    ["**⟦uno⟧ e ⟦due⟧** z", toggleBold], ["a ~~|~~ b", toggleBold],
+  ] as const)("%s: due volte rende la nota di prima", (spec, toggle) => {
+    for (const policy of POLICIES) expect(presses(spec, [toggle, toggle], policy)[1], policy).toBe(spec);
+  });
+
+  it("un cursore al bordo della parola che un altro formatta ci resta dentro", () => {
+    expect(presses("*abc d* e|f|", [toggleStrikethrough], "mai")).toEqual(["*abc d* ~~e|f|~~"]);
+  });
+});
+
 describe("coi segni nascosti, ciò che resta di un taglio", () => {
   it.each(["**", "*", "==", "~~", "`"])("%s: i due pezzi rimasti accanto diventano uno", (sign) => {
     for (const between of [" b ", " z\nb ", " z\n\nb ", " z\nmezzo\nb "]) {
@@ -119,6 +152,12 @@ describe("coi segni nascosti, ciò che resta di un taglio", () => {
       expect(erase(spec), JSON.stringify(between)).toBe(`a ${sign}al|ta${sign} w`);
       expect(write(spec), JSON.stringify(between)).toBe(`a ${sign}alZ|ta${sign} w`);
     }
+  });
+
+  it("un segno che resta contro uno spazio passa al suo tag, anche fra due righe", () => {
+    expect(erase("abc de⟦\nfgh *i⟧ jkl*")).toBe("abc de<em>| jkl</em>");
+    expect(write("abc de⟦\nfgh *i⟧ jkl*")).toBe("abc deZ|<em> jkl</em>");
+    expect(erase("a *b ⟦c* d⟧e *f ⟦g*⟧")).toBe("a <em>b </em>|e <em>f </em>|");
   });
 
   it("due collegamenti diversi restano due", () => {
@@ -138,5 +177,88 @@ describe("coi segni nascosti, ciò che resta di un taglio", () => {
     const view = mount("a **al⟦fa** b **be⟧ta** w");
     deleteCharBackward(view);
     expect(show(view)).toBe("a **al|ta** w");
+  });
+});
+describe("coi segni nascosti, un formato che va a capo", () => {
+  const paste = (spec: string, text: string): string => {
+    const view = mount(spec, "mai");
+    view.dispatch(view.state.update({ ...view.state.replaceSelection(text), userEvent: "input.paste" }));
+    const out = show(view);
+    undo(view);
+    expect(show(view)).toBe(spec);
+    return out;
+  };
+  const enter = (view: EditorView) => runScopeHandlers(view, new KeyboardEvent("keydown", { key: "Enter" }), "editor");
+
+  it("incollati più paragrafi, ognuno ha i suoi segni", () => {
+    expect(paste("**a|b**", "Q\n\nW")).toBe("**aQ**\n\n**W|b**");
+    expect(paste("==a|b==", "Q\nW")).toBe("==aQ==\n==W|b==");
+    expect(paste("<u>a|b</u>", "Q\n\n- W")).toBe("<u>aQ</u>\n\n- <u>W|b</u>");
+    // Il grassetto va a capo da sé dentro il paragrafo.
+    expect(paste("**a⟦x⟧b** *c|d*", "Q\nW")).toBe("**aQ\nW|b** *cQ\nW|d*");
+    // Un titolo è una riga sola.
+    expect(paste("# **a|b**", "Q\nW")).toBe("# **aQ**\n**W|b**");
+    expect(paste("**a⟦x⟧b** *c|d*", "Q\n\nW")).toBe("**aQ**\n\n**W|b** *cQ*\n\n*W|d*");
+  });
+
+  it.each([
+    ["==a|b==", "==a==\n==|b=="], ["<u>a|b</u>", "<u>a</u>\n<u>|b</u>"], ["- **a|b**", "- **a**\n- **|b**"], ["**a|b**", "**a\n|b**"], ["==|ab== c", "\n==|ab== c"],
+  ])("Invio in %s", (spec, expected) => {
+    const view = mount(spec, "mai");
+    enter(view);
+    expect(show(view)).toBe(expected);
+  });
+
+  it.each([["**ab|**", "**ab**\n**Z|**"], ["- **a *b|***", "- **a *b***\n- <strong><em>Z|</em></strong>"], ["- ==ab|==", "- ==ab==\n- ==Z|=="]])("dopo Invio in fondo a %s si scrive ancora con quel formato", (spec, expected) => {
+    const view = mount(spec, "mai");
+    enter(view);
+    view.dispatch(view.state.update({ ...view.state.replaceSelection("Z"), userEvent: "input.type" }));
+    expect(show(view)).toBe(expected);
+  });
+
+  it("un secondo Invio su una voce vuota esce dall'elenco", () => {
+    const [marked, plain] = ["- ==ab|==", "- ab|"].map((spec) => {
+      const view = mount(spec, "mai");
+      enter(view);
+      enter(view);
+      return show(view).replaceAll("==", "");
+    });
+    expect(marked).toBe(plain);
+  });
+});
+
+describe("un tasto morto, come lo scrive WebKit", () => {
+  // La lettera provvisoria entra, se ne va, e poi arriva quella vera.
+  const compose = (view: EditorView, text: string) => {
+    const { from, to } = view.state.selection.main;
+    view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input.type.compose.start" });
+    view.dispatch({ changes: { from, to: from + text.length }, selection: { anchor: from }, userEvent: "input.type.compose" });
+    parsedView(view);
+  };
+  const type = (view: EditorView, text: string) => view.dispatch(view.state.update({ ...view.state.replaceSelection(text), userEvent: "input.type" }));
+
+  it.each(["mai", "elemento"] as const)("in una coppia vuota la lettera ha il formato (%s)", (policy) => {
+    for (const [spec, expected] of [["a |", "a **é|**"], ["a |b", "a **é|**b"]] as const) {
+      const view = mount(spec, policy);
+      toggleBold(view);
+      compose(view, "´");
+      type(view, "é");
+      expect(show(view)).toBe(expected);
+    }
+  });
+
+  it("sopra tutto il testo di un formato, il formato resta", () => {
+    const view = mount("x ***⟦ab⟧*** y", "mai");
+    compose(view, "´");
+    type(view, "é");
+    expect(show(view)).toBe("x ***é|*** y");
+  });
+
+  it("lasciata a metà, la coppia se ne va col cursore", () => {
+    const view = mount("a |", "mai");
+    toggleBold(view);
+    compose(view, "´");
+    view.dispatch({ selection: { anchor: 0 } });
+    expect(show(view)).toBe("|a ");
   });
 });

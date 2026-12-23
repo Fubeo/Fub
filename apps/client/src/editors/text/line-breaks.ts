@@ -13,12 +13,24 @@
 // La regola che vale per ogni inserimento, anche di chi non passa di qui (la
 // modalità Vim, gli appunti, un comando nuovo), è `insertedLineBreaks`: un
 // filtro sulle transazioni che porta gli a capo nudi al separatore della nota.
-import { EditorState, Text, type ChangeSpec, type Extension } from "@codemirror/state";
+import { EditorState, Prec, Text, type ChangeSpec, type Extension } from "@codemirror/state";
 
 /// `text`, con le righe divise da "\n", pronto da inserire in `state`.
 export function withLineBreaks(state: EditorState, text: string): string {
   const nl = state.lineBreak;
   return nl === "\n" ? text : text.split("\n").join(nl);
+}
+
+/// Il testo della nota **com'è nel file**, coi suoi a capo: per gli appunti e
+/// per i byte sul disco, dove un `\r\n` deve restare tale.
+///
+/// Non dà posizioni. In una nota CRLF ogni suo a capo sono due caratteri, e un
+/// `indexOf` o una lunghezza presi da qui sbagliano di uno per riga. Chi cerca
+/// un posto, o confronta con un testo scritto con "\n", legge con
+/// `state.doc.sliceString(from, to)`. `check-line-breaks.mjs` rifiuta
+/// `sliceDoc` in ogni altro posto.
+export function fileText(state: EditorState, from?: number, to?: number): string {
+  return state.sliceDoc(from, to);
 }
 
 /// Un testo venuto da fuori (gli appunti, il convertitore dell'HTML), con a
@@ -37,7 +49,14 @@ const BARE_BREAK = /\r\n?|\n/g;
 /// viaggia nella stessa transazione (stesso passo di annullamento). Un
 /// inserimento già fatto di righe vere, come quelli di `withLineBreaks`, non
 /// ha niente da correggere.
+///
+/// Passa prima di ogni altro filtro, che così conta le righe della nota e non
+/// caratteri dentro una riga, e di nuovo dopo tutti, per ciò che loro scrivono.
 export function insertedLineBreaks(): Extension {
+  return [Prec.lowest(lineBreakFilter()), Prec.highest(lineBreakFilter())];
+}
+
+function lineBreakFilter(): Extension {
   return EditorState.transactionFilter.of((tr) => {
     if (!tr.docChanged || tr.startState.lineBreak === "\n") return tr;
     const lineBreak = tr.startState.lineBreak;

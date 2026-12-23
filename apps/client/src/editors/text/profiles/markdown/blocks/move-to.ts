@@ -14,6 +14,7 @@ import { liveStrings } from "../strings";
 import type { Block } from "./model";
 import type { BlockRun } from "./move";
 import { spanOf } from "./selection";
+import { fileText } from "../../../line-breaks";
 
 /// Che cosa resta dove stava il blocco.
 export type MoveLeave = "link" | "none" | "embed";
@@ -57,8 +58,8 @@ export interface MoveBlockPort {
 export function blockBytes(state: EditorState, blocks: readonly Block[], run: BlockRun): { at: [number, number]; text: string } {
   const { from, to } = spanOf(blocks, run);
   const encoder = new TextEncoder();
-  const start = encoder.encode(state.sliceDoc(0, from)).length;
-  const text = state.sliceDoc(from, to);
+  const start = encoder.encode(fileText(state, 0, from)).length;
+  const text = fileText(state, from, to);
   return { at: [start, start + encoder.encode(text).length], text };
 }
 
