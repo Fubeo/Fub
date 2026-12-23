@@ -88,8 +88,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
 - lieve · Chiudendo o ricaricando Fub restano scoperti: i campi del disegno «Completo» che scrivono attraverso il motore (il nome di una tavola), una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
 
-- media · Tutto Fub: aprendo un elemento per scriverci, l'aspetto e la posizione non devono cambiare, e il cursore va sul carattere cliccato (chiesto dal manutentore il 2026-12-22). Le note le copre già l'editor Markdown; da controllare: celle e barra dei fogli, testo nei disegni, documenti Word, Basi, schede e lavagne, nomi e titoli che si rinominano sul posto
-
 ## Più avanti
 
 - Il piano sospeso dell'editor delle note completo ([piano](https://github.com/Fubeo/Fub/blob/piano/editor-completo/PLAN.md))

@@ -735,10 +735,22 @@
   outline-offset: 3px;
 }
 /* Il campo sta nella testata, che è più bassa di un modulo: un passo meno alto
-   dei campi del kit, e l'alone del fuoco resta dentro. */
+   dei campi del kit, e l'alone del fuoco resta dentro. Il nome che si scrive
+   ha la voce del nome letto e sta dov'era: il bordo e il riempimento escono
+   a sinistra (`--space-3` e 1 px). */
 .sheet-title-edit .kit-field-box {
   height: 28px;
-  font-size: var(--text-sm);
+  margin-left: calc(-1 * var(--space-3) - 1px);
+  color: inherit;
+  font-size: inherit;
+}
+.sheet-title-edit .kit-field-box > .kit-field-input {
+  padding-left: var(--space-3);
+  font: inherit;
+}
+.pane-head .sheet-title-edit {
+  font-size: var(--text-base);
+  font-weight: 600;
 }
 .sheet-title-error {
   margin: 0;

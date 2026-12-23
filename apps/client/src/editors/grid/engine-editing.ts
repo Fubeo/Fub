@@ -60,13 +60,15 @@ export const editingMethods = {
   /// (`initial`) apre in «Inserisci», F2 e il doppio clic in «Modifica». Una
   /// cella già aperta non perde il suo testo: un'altra si apre dopo che questa
   /// è entrata, o non si apre se la sua formula è rifiutata; la stessa lo passa
-  /// da un campo all'altro.
+  /// da un campo all'altro. `point` (il doppio clic, coordinate della
+  /// finestra) mette il cursore sulla lettera che sta lì.
   _beginEditing(
     this: GridEngine,
     owner: "cell" | "formula",
     position: GridPosition,
     initial?: string,
     mode: "insert" | "edit" = initial === undefined ? "edit" : "insert",
+    point: { readonly x: number; readonly y: number } | null = null,
   ): void {
     if (this._readOnly) {
       this._noticeReadOnly();
@@ -90,7 +92,7 @@ export const editingMethods = {
       passed = open;
       this._finishEditing(false, "input", false);
     } else if (open) {
-      if (this._triedFirst(() => this._beginEditing(owner, position, initial, mode), { moves: true })) return;
+      if (this._triedFirst(() => this._beginEditing(owner, position, initial, mode, point), { moves: true })) return;
       this._finishEditing(true, "input", false);
     }
     const current = localInput(this._workbookCell(position)?.bytes.input ?? "", this._decimal);
@@ -122,15 +124,19 @@ export const editingMethods = {
       // La maniglia del riempimento se ne va (`_fillServed`): resterebbe
       // sopra il testo della cella aperta, che ora si allarga oltre l'angolo.
       this._updateMarks(this._selectedRange());
-      // Il cursore va in fondo, come nei fogli di calcolo: la battuta che ha
-      // aperto la cella è già scritta, e le altre la seguono. Non con
+      // Il cursore va sulla lettera del doppio clic, se la cella mostrava ciò
+      // che ora si scrive (una formula mostra il suo risultato: le sue
+      // lettere sono altre). Se no in fondo, come nei fogli di calcolo: la
+      // battuta che ha aperto la cella è già scritta, e le altre la seguono. Non con
       // `revealByteOffset`: porterebbe la riga del cursore in cima scorrendo
       // anche la griglia, che invece resta dov'è (la cella è già in vista, e
       // la cella aperta sta sopra di lei). Scorre solo il testo nel campo.
       const editor = this._cellEditor;
-      if (editor.placeCursor(editor.getDoc().length)) {
+      const shown = point !== null && cell.textContent?.trim() === this._editing.draft.trim();
+      const at = shown ? editor.posAtPoint(point.x, point.y) : null;
+      if (editor.placeCursor(at ?? editor.getDoc().length)) {
         this._takeFocus(editor);
-        const scroller = this._cellEditorField.querySelector<HTMLElement>(".cm-scroller");
+        const scroller = at !== null ? null : this._cellEditorField.querySelector<HTMLElement>(".cm-scroller");
         if (scroller && scroller.scrollHeight > scroller.clientHeight) scroller.scrollTop = scroller.scrollHeight;
       } else {
         editor.revealByteOffset(new TextEncoder().encode(this._editing.draft).length);
@@ -526,6 +532,7 @@ export const editingMethods = {
       size: parseFloat(font.fontSize) || 13,
       padLeft,
       padRight,
+      wrap: cell.style.whiteSpace === "pre-wrap",
     };
     this._editorNeed = null;
     this._editorHeight = null;
@@ -581,7 +588,8 @@ export const editingMethods = {
   /// Il posto e la misura della cella aperta (B2): parte dalla cella e cresce
   /// a colonne intere verso dove il testo va (a destra, o a sinistra per una
   /// cella allineata a destra) finché il testo ci sta, fino al bordo del
-  /// riquadro; dall'altra parte no, perché il testo resti dov'era. Se non ci
+  /// riquadro; dall'altra parte no, perché il testo resti dov'era. Una cella
+  /// che va a capo tiene la sua larghezza. Se non ci
   /// sta va a capo (`wraps`) e cresce in giù a righe intere fino a metà del
   /// riquadro e non oltre il suo fondo, poi il testo scorre dentro. Sta nel
   /// livello della sua zona, che scorre con le celle: una cella di una colonna
@@ -603,7 +611,10 @@ export const editingMethods = {
     // riquadro: quelli di una fascia ferma non scorrono.
     const x = (index: number) => this._columnLeft(index) - (frozenColumn && index <= frame.frozenColumns ? 0 : view.scrollLeft);
     const y = (index: number) => frame.columnHeader + rows.offsets[index] - (frozenRow && index <= frame.frozenRows ? 0 : view.scrollTop);
-    const across = openSpan(
+    // Una cella che va a capo lo fa anche aperta, sulla sua larghezza: le righe
+    // restano quelle, e il testo cresce solo in giù.
+    const own = { start: position.column, end: lastColumn + 1 };
+    const across = this._editorDress?.wrap ? { ...own, fits: need.width <= x(own.end) - x(own.start) - 1 } : openSpan(
       x,
       this._columns.sizes.length,
       position.column,

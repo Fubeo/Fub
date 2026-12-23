@@ -25,7 +25,7 @@
   padding-top: calc((var(--control-h) - 1.45em) / 2);
 }
 
-.setting-text label,
+.setting-text > label,
 .setting-label {
   position: relative;
   display: block;
@@ -33,6 +33,26 @@
   font-size: 14px;
   font-weight: var(--weight-bold);
   line-height: 1.35;
+}
+
+/* Il nome che si riscrive sul posto (`panels/vault-rename.ts`): la voce e il
+   posto dell'etichetta. Il campo è alto quanto la riga più il suo bordo, che
+   esce dai lati, così la riga sotto non si sposta; accanto resta l'icona. */
+.setting-label > .setting-input.setting-label-edit {
+  box-sizing: border-box;
+  width: min(280px, calc(100% - 28px));
+  height: 24px;
+  min-height: 0;
+  margin: calc((1.35em - 24px) / 2) 0 calc((1.35em - 24px) / 2) calc(-1 * var(--space-3) - 1px);
+  padding: 0 var(--space-3);
+  color: inherit;
+  font: inherit;
+  line-height: 1.35;
+}
+
+/* Il campo ha tutta la larghezza della riga: un nome lungo non si taglia. */
+.setting-text:has(> .setting-label > .setting-label-edit) {
+  flex: 1 1 auto;
 }
 
 /* Una riga con un valore scelto porta un punto d'accento accanto al nome,

@@ -12,6 +12,12 @@ Un ridisegno della tabella (un'altra nota salvata, la stessa nota cambiata da
 fuori, lo scorrimento, un indice aggiornato) rifà le celle. Il campo che si
 stava scrivendo riprende il suo testo e il fuoco, non il valore del disco.
 
+## I numeri
+
+Un numero si legge coi separatori della lingua («12.000») anche col fuoco: le
+cifre non si spostano sotto il clic. Alla prima battuta il campo torna al
+valore com'è («12000»), quello che si scrive, col cursore sulla stessa cifra.
+
 ## La conferma
 
 Alla conferma (Invio, Tab, un clic fuori) la cella si scrive contro il valore

@@ -2279,9 +2279,8 @@ body[data-context-menu] > .toast-stack {
 }
 
 /* Nella griglia la casella del nome è un campo (`name-box.ts`): largo
-   62 px come nel simulatore, il nome al centro.
-   Mentre ci si scrive il testo parte da sinistra, come in ogni campo, e un
-   riferimento lungo scorre dentro. */
+   62 px come nel simulatore, il nome al centro, anche mentre ci si scrive:
+   il riferimento non si sposta sotto il clic, e uno lungo scorre dentro. */
 .grid-name-box {
   box-sizing: border-box;
   flex-basis: 62px;
@@ -2290,10 +2289,6 @@ body[data-context-menu] > .toast-stack {
   height: 24px;
   margin: 0;
   text-align: center;
-}
-
-.grid-name-box:focus {
-  text-align: start;
 }
 
 /* Il perché di un riferimento rifiutato sta sotto la casella, sopra la
@@ -4888,6 +4883,11 @@ body[data-context-menu] > .toast-stack {
   max-height: var(--canvas-card-cut, none);
   overflow: hidden;
 }
+/* Il taglio è di chi legge: la scheda in scrittura mostra tutto il suo testo,
+   e cresce con lui (`_growWriting`). */
+.canvas-node-text > .canvas-card-body:has(> .canvas-text-editor, > .canvas-text-live) {
+  max-height: none;
+}
 
 /* D-21 (a), il titolo sopra (T39). Le schede di file e di pagina web portano
    il titolo fuori dal bordo, sopra: la scheda è tutta contenuto, e il nodo
@@ -5154,8 +5154,9 @@ body[data-context-menu] > .toast-stack {
 /* L'ombra che dice «continua» (T22): fuori dalla scheda attiva la nota è
    alta quanto il corpo e lo taglia sotto l'ultima riga intera (#411,
    `--canvas-card-cut`); la pelle la sfuma sul fondo. Dentro, il corpo scorre
-   e l'ombra non c'è. */
-.canvas-node:not([data-card-active]) > .canvas-card-body > .canvas-card-note {
+   e l'ombra non c'è. L'editor di una scheda di testo (`.canvas-text-live`) è
+   già scrittura, anche se la scheda non è «attiva». */
+.canvas-node:not([data-card-active]) > .canvas-card-body > .canvas-card-note:not(.canvas-text-live) {
   box-sizing: border-box;
   height: 100%;
   max-height: var(--canvas-card-cut, none);
@@ -6839,11 +6840,13 @@ body[data-context-menu] > .toast-stack {
 .exv .exv-type {
   position: absolute;
   z-index: 6;
+  min-height: 0;
   margin: 0;
   padding: 0;
   border: 0;
   outline: 0;
   background: transparent;
+  box-shadow: none;
   font-size: var(--fs, 20px);
   line-height: 1.25;
   resize: none;
@@ -8541,11 +8544,13 @@ body[data-context-menu] > .toast-stack {
 .draw-object[data-renaming] > .draw-object-label {
   display: none;
 }
+/* Alto meno della riga, che lo taglierebbe. */
 .draw-object-rename {
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  min-height: 32px;
+  height: 24px;
+  min-height: 0;
 }
 /* Come le azioni dei livelli del prototipo (`.svl-b`): si vedono accese, o su
    una riga che li cambia al passaggio, al fuoco e sulla riga attiva. */
@@ -8689,11 +8694,13 @@ body[data-context-menu] > .toast-stack {
 .draw-history-row[data-renaming] > .draw-history-label {
   display: none;
 }
+/* Alto meno della riga, che lo taglierebbe. */
 .draw-history-rename {
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  min-height: 32px;
+  height: 24px;
+  min-height: 0;
 }
 .draw-history-remove {
   display: flex;

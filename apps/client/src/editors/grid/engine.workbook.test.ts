@@ -717,6 +717,30 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
   });
 
+  it("una cella che va a capo tiene la sua larghezza anche aperta", async () => {
+    const long = "Un testo lungo che non sta in una riga sola della cella";
+    const open = async (wrap: boolean): Promise<[number, number]> => {
+      const grid = workbookHost({
+        window: (window) => {
+          if (window.sheet !== "s1") return;
+          window.cells.push({ ...structuredClone(window.cells[4]!), key: { sheet: "s1", row: "r8", column: "c0" }, style: window.styles.length, input: long, display: long, value: { kind: "text", value: long } });
+          window.styles = [...window.styles, { ...window.styles[1]!, wrap }];
+        },
+      });
+      const { engine, host, viewport, cell, go } = await workbookMounted(grid);
+      go(8, 0);
+      viewport.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true, cancelable: true }));
+      const widths: [number, number] = [parseFloat(host.querySelector<HTMLElement>(".grid-cell-editor")!.style.width), parseFloat(cell(8, 0)!.style.width)];
+      engine.destroy();
+      host.remove();
+      return widths;
+    };
+    const [kept, own] = await open(true);
+    expect(Math.abs(kept - own)).toBeLessThanOrEqual(1);
+    const [grown, same] = await open(false);
+    expect(grown).toBeGreaterThan(same + 1);
+  });
+
   it("una modifica che il provider rifiuta esce dal giornale, e lo dice", async () => {
     const grid = workbookHost();
     const { engine, host, viewport, changes, cell, notice, go } = await workbookMounted(grid);

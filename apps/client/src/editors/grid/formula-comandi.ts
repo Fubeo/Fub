@@ -1,6 +1,7 @@
 // I pulsanti della barra della formula, come nel simulatore
 // (`PLAN-ui/src/xlsx-edit.js`, `.xl-fxb` e `.xl-fxe`): «Inserisci funzione»
-// sempre, «Annulla» e «Conferma» mentre si scrive. Non prendono il fuoco: lo
+// sempre; «Annulla» e «Conferma» pure, spenti finché non si scrive, come in
+// Excel: comparendo sposterebbero il testo sotto il clic che apre la barra. Non prendono il fuoco: lo
 // toglierebbero alla cella aperta, che a fuoco perso si conferma.
 import { ensureOfficeIcons } from "../../kit/office-bar/icons";
 import { iconEl } from "../../ui/icons";
@@ -25,7 +26,6 @@ export interface FormulaControlsOptions {
 export class FormulaControls {
   readonly elements: readonly HTMLElement[];
   private readonly buttons: ReadonlyMap<FormulaButton, HTMLButtonElement>;
-  private readonly editing: HTMLElement;
 
   constructor(options: FormulaControlsOptions, signal: AbortSignal) {
     ensureOfficeIcons();
@@ -45,16 +45,19 @@ export class FormulaControls {
     const no = button("no", options.cancel);
     const ok = button("ok", options.confirm);
     this.buttons = new Map([["fn", fn], ["no", no], ["ok", ok]]);
-    this.editing = document.createElement("span");
-    this.editing.className = "xl-fxe";
-    this.editing.hidden = true;
-    this.editing.append(no, ok);
-    this.elements = [fn, this.editing];
+    const ends = document.createElement("span");
+    ends.className = "xl-fxe";
+    ends.append(no, ok);
+    this.elements = [fn, ends];
+    this.setEditing(false);
     this.relabel();
   }
 
   setEditing(on: boolean): void {
-    if (this.editing.hidden === on) this.editing.hidden = !on;
+    for (const name of ["no", "ok"] as const) {
+      const button = this.buttons.get(name)!;
+      if (button.disabled === on) button.disabled = !on;
+    }
   }
 
   /// In sola lettura non si comincia una formula.

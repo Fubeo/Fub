@@ -155,7 +155,13 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     expect(input).not.toBeNull();
     expect(input.spellcheck).toBe(false);
     expect(input.getAttribute("aria-label")).not.toBe("");
+    // Il nome tiene il posto sotto il campo: la linguetta è larga quanto lui.
+    const place = host.querySelector<HTMLElement>(".xl-st.editing > .xl-st-name")!;
+    expect(place.contains(input)).toBe(true);
+    expect(place.textContent).toBe("Spese");
     input.value = "Ricavi";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(place.textContent).toBe("Ricavi");
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await Promise.resolve();
     await Promise.resolve();

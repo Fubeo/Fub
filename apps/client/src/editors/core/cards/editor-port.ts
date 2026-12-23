@@ -445,6 +445,11 @@ export function createCardEditorPort(deps: CardEditorDeps): CardEditorHub {
       focus: () => {
         if (!editor.destroyed) editor.surface.focus?.();
       },
+      focusAtPoint: (point) => {
+        if (editor.destroyed || !editor.surface.caretAt?.(point)) return false;
+        editor.surface.focus?.();
+        return true;
+      },
       leave: async () => {
         if (editor.destroyed || editor.stopped) return;
         try {

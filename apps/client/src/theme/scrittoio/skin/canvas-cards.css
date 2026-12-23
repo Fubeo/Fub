@@ -435,7 +435,7 @@
    l'ultima riga intera (#411): l'ombra si ferma a un terzo, così quella riga
    si legge ancora. Dentro la scheda attiva il testo scorre, e l'ombra non
    c'è. */
-.canvas-node:not([data-card-active]) > .canvas-card-body > .canvas-card-note {
+.canvas-node:not([data-card-active]) > .canvas-card-body > .canvas-card-note:not(.canvas-text-live) {
   mask-image: linear-gradient(to bottom, var(--text) calc(100% - 24px), color-mix(in srgb, var(--text) 30%, transparent));
   -webkit-mask-image: linear-gradient(to bottom, var(--text) calc(100% - 24px), color-mix(in srgb, var(--text) 30%, transparent));
 }
@@ -786,7 +786,17 @@
   font-size: var(--text-sm);
 }
 /* Il testo di una scheda è una nota in piccolo: il carattere di lettura, un
-   gradino sotto, e i titoli che non si prendono la scheda. */
+   gradino sotto, e i titoli che non si prendono la scheda. La nota letta in
+   una scheda di file (`.canvas-card-note-content`) ha la stessa forma, un
+   gradino più piccola. Sono le misure di chi scrive (`.canvas-card-note
+   .cm-content`, più sotto): aprendo la scheda il testo resta dov'è. */
+.canvas-card-note-content {
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  white-space: normal;
+}
 .canvas-markdown {
   color: var(--doc-fg);
   font-family: var(--font-reading);
@@ -794,42 +804,36 @@
   line-height: var(--leading-normal);
   white-space: normal;
 }
-.canvas-markdown p,
-.canvas-markdown ul,
-.canvas-markdown ol,
-.canvas-markdown blockquote,
-.canvas-markdown pre {
+:is(.canvas-markdown, .canvas-card-note-content) :is(p, ul, ol, blockquote, pre) {
   margin: 0 0 var(--space-4);
 }
-.canvas-markdown h1,
-.canvas-markdown h2,
-.canvas-markdown h3,
-.canvas-markdown h4,
-.canvas-markdown h5,
-.canvas-markdown h6 {
+/* Le righe di un paragrafo stanno dove sono scritte, come mentre si scrive. */
+:is(.canvas-markdown, .canvas-card-note-content) p {
+  white-space: pre-line;
+}
+:is(.canvas-markdown, .canvas-card-note-content) :is(h1, h2, h3, h4, h5, h6) {
   margin: 0 0 var(--space-3);
   font-size: 1.12em;
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
 }
-.canvas-markdown ul,
-.canvas-markdown ol {
+:is(.canvas-markdown, .canvas-card-note-content) :is(ul, ol) {
   padding-left: 1.3em;
 }
-.canvas-markdown a {
+:is(.canvas-markdown, .canvas-card-note-content) a {
   color: var(--doc-link);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
-.canvas-markdown code {
+:is(.canvas-markdown, .canvas-card-note-content) code {
   padding: 0.08em 0.32em;
   border-radius: var(--radius-xs);
   background: var(--doc-fill-soft);
   font-family: var(--font-mono);
   font-size: 0.88em;
 }
-.canvas-markdown > :last-child {
+:is(.canvas-markdown, .canvas-card-note-content) > :last-child {
   margin-bottom: 0;
 }
 /* La misura e l'allineamento del testo di una scheda (T92, `fub:text`), sul
@@ -872,17 +876,18 @@
   text-transform: uppercase;
 }
 /* Il nome del gruppo in scrittura (UX-716): la voce dell'etichetta, nel suo
-   posto (il riempimento del campo esce dal margine del corpo), sulla carta
-   del campo; il gruppo che sale sopra le schede resta trasparente, così le
-   schede si vedono. */
+   posto e del suo colore (il riempimento del campo esce dal margine del
+   corpo), sulla carta del campo, alta quanto la riga: il titolo delle schede
+   sotto resta scoperto. Il gruppo che sale sopra le schede resta
+   trasparente, così le schede si vedono. */
 .canvas-node-group:has(> .canvas-card-body > .canvas-field-editor) {
   background: transparent;
 }
 .canvas-node-group > .canvas-card-body > .canvas-field-editor {
   width: calc(100% + 2 * var(--space-3));
-  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0;
-  box-shadow: var(--shadow-1);
-  color: var(--text);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-3)) 0;
+  padding-block: var(--space-1);
+  color: var(--muted);
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-caps);
@@ -964,7 +969,6 @@
 }
 /* Si scrive dentro la scheda, non in un campo posato sopra: il campo perde
    bordo e fondo, e resta l'anello del fuoco. */
-.canvas-text-editor,
 .canvas-field-editor {
   min-height: 0;
   margin: 0;
@@ -975,6 +979,25 @@
   color: var(--text);
   font: inherit;
   line-height: var(--leading-normal);
+}
+/* Il campo semplice di una scheda di testo, finché l'editor delle note non c'è
+   (o al suo posto, se non si monta), ha la voce e il posto del testo letto. */
+.canvas-text-editor {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--doc-fg);
+  font-family: var(--font-reading);
+  font-size: var(--text-lg);
+  line-height: var(--leading-normal);
+}
+.canvas-text-editor:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 /* Scrivere in una scheda di nota (N6 T41, prototipo T27). La barra di
    formattazione nella riga delle opzioni: niente filo sotto (la testata
@@ -1002,19 +1025,54 @@
 .canvas-card-note .cm-editor.cm-focused {
   outline: none;
 }
+/* Il margine è già del corpo della scheda. */
 .canvas-card-note .cm-content {
-  padding: var(--space-5) var(--space-6);
+  padding: 0;
   font-family: var(--font-reading);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
 }
+/* Il testo di una scheda di testo è un gradino più grande, come a riposo
+   (`.canvas-markdown`). */
+.canvas-text-live .cm-content {
+  font-size: var(--text-lg);
+}
 .canvas-card-note .cm-content > .cm-line {
   padding-inline: 0;
+}
+/* Una riga vuota fra due blocchi è alta quanto la distanza che la scheda letta
+   lascia fra loro, e dopo un titolo quella distanza la dà già il titolo:
+   aprendo la scheda i blocchi sotto non scendono. Sotto il cursore, e in
+   fondo al testo, torna una riga intera, perché ci si scrive. */
+.canvas-card-note .cm-content > .cm-line:not(.cm-activeLine, :last-child):has(> br:only-child) {
+  height: var(--space-4);
+  overflow: hidden;
+  line-height: var(--space-4);
+}
+.canvas-card-note .cm-content > .cm-fub-heading-line + .cm-line:not(.cm-activeLine, :last-child):has(> br:only-child) {
+  height: 0;
+  line-height: 0;
+}
+/* La testata della pagina (titolo grande, proprietà, fatti) è del foglio: la
+   nota letta nella scheda non ce l'ha, e aprendola spingerebbe giù il testo.
+   Resta il titolo quando è lui il primo titolo della nota, che lì si ripiega
+   (`data-title-fold`): con la voce che ha a riposo. */
+.canvas-card-note .cm-fub-page:not([data-title-fold]),
+.canvas-card-note .cm-fub-page > :not(.cm-fub-page-title) {
+  display: none;
+}
+.canvas-card-note .cm-fub-page > .cm-fub-page-title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-reading);
+  font-size: 1.12em;
+  font-weight: var(--weight-bold);
+  letter-spacing: 0;
+  line-height: var(--leading-tight);
 }
 .canvas-card-note .cm-editor .cm-content .cm-fub-heading-line {
   padding-top: 0;
   padding-bottom: var(--space-3);
-  font-size: var(--text-lg);
+  font-size: 1.12em;
   font-weight: var(--weight-bold);
   letter-spacing: 0;
   line-height: var(--leading-tight);

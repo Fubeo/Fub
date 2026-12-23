@@ -487,6 +487,12 @@ class FakeEditor implements CardEditor {
   focus(): void {
     this.focused += 1;
   }
+  readonly points: { readonly x: number; readonly y: number }[] = [];
+  onText = true;
+  focusAtPoint(point: { readonly x: number; readonly y: number }): boolean {
+    if (this.onText) this.points.push(point);
+    return this.onText;
+  }
   leave(): Promise<void> {
     this.left += 1;
     return this.leaving;
@@ -528,9 +534,10 @@ class FakeEditors implements CardEditorPort {
     return call;
   }
   /// Risponde all'ultima apertura con un editor finto montato nel suo host.
-  give(): FakeEditor {
+  give(onText = true): FakeEditor {
     const call = this.last();
     const editor = new FakeEditor(call.host, call.options.lifetime);
+    editor.onText = onText;
     call.resolve(editor);
     return editor;
   }
@@ -569,6 +576,18 @@ const writers = (host: HTMLElement): HTMLElement[] =>
   [...host.querySelectorAll<HTMLElement>('.canvas-card-note[data-card-state="editing"]')];
 
 describe("scrivere nella scheda di nota (T41)", () => {
+  it("il doppio clic mette il cursore dove si è cliccato; fuori dal testo resta il fuoco di sempre", async () => {
+    for (const onText of [true, false]) {
+      const editors = new FakeEditors();
+      const card = await shown(new FakePort(), editors);
+      expect(card.view.edit?.(null, { x: 40, y: 12 })).toBe(true);
+      const editor = editors.give(onText);
+      await settle();
+      expect(editor.points).toEqual(onText ? [{ x: 40, y: 12 }] : []);
+      expect(editor.focused).toBe(onText ? 0 : 1);
+    }
+  });
+
   it("edit() chiede l'editor alla porta e lo mette al posto della resa", async () => {
     const port = new FakePort();
     const editors = new FakeEditors();

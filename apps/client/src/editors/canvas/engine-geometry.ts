@@ -319,6 +319,19 @@ export function measureWriting(article: HTMLElement, place: HTMLElement, keepWid
   }
 }
 
+/** Il testo letto della scheda va a capo per la sua larghezza: senza, sarebbe più larga. */
+export function wrapsAtRest(article: HTMLElement): boolean {
+  const { width } = article.style;
+  const now = article.offsetWidth;
+  if (now <= 0) return false;
+  article.style.width = "max-content";
+  try {
+    return article.offsetWidth > now;
+  } finally {
+    article.style.width = width;
+  }
+}
+
 /**
  * La larghezza che la scheda vorrebbe perché il testo che si scrive in
  * `place` stia senza andare a capo. Il campo semplice non ha una misura sua:

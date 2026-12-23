@@ -474,7 +474,7 @@ export const cardsMethods = {
       const under = document.elementFromPoint?.(e.clientX, e.clientY) ?? null;
       const from = under !== null && el.contains(under) ? under : e.target;
       if (this._activeId === id) {
-        if (this._writingId !== id) this._beginWriting(id, from);
+        if (this._writingId !== id) this._beginWriting(id, from, { x: e.clientX, y: e.clientY });
         return;
       }
       const kind = cardKindOf(entry.node);
@@ -482,7 +482,7 @@ export const cardsMethods = {
       if (kind === "image" && this._hasLiveContent(entry)) return;
       // Una scheda di file prende il gesto anche senza vista, se manca o non si mostra (T93).
       const takesGesture = entry.node.type === "file" || (kind !== null && DOUBLE_CLICK_ENTERS.has(kind));
-      if (takesGesture) this._enterOrEdit(entry.node, from);
+      if (takesGesture) this._enterOrEdit(entry.node, from, { x: e.clientX, y: e.clientY });
       else this._beginCardEdit(entry.node, null, { x: e.clientX, y: e.clientY });
     });
     return entry;

@@ -91,6 +91,11 @@
   max-height: var(--canvas-card-cut, none);
   overflow: hidden;
 }
+/* Il taglio è di chi legge: la scheda in scrittura mostra tutto il suo testo,
+   e cresce con lui (`_growWriting`). */
+.canvas-node-text > .canvas-card-body:has(> .canvas-text-editor, > .canvas-text-live) {
+  max-height: none;
+}
 
 /* D-21 (a), il titolo sopra (T39). Le schede di file e di pagina web portano
    il titolo fuori dal bordo, sopra: la scheda è tutta contenuto, e il nodo
@@ -357,8 +362,9 @@
 /* L'ombra che dice «continua» (T22): fuori dalla scheda attiva la nota è
    alta quanto il corpo e lo taglia sotto l'ultima riga intera (#411,
    `--canvas-card-cut`); la pelle la sfuma sul fondo. Dentro, il corpo scorre
-   e l'ombra non c'è. */
-.canvas-node:not([data-card-active]) > .canvas-card-body > .canvas-card-note {
+   e l'ombra non c'è. L'editor di una scheda di testo (`.canvas-text-live`) è
+   già scrittura, anche se la scheda non è «attiva». */
+.canvas-node:not([data-card-active]) > .canvas-card-body > .canvas-card-note:not(.canvas-text-live) {
   box-sizing: border-box;
   height: 100%;
   max-height: var(--canvas-card-cut, none);

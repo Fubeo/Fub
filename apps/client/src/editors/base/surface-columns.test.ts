@@ -138,6 +138,25 @@ describe("il menu della colonna nella superficie", () => {
     } finally { done(); }
   });
 
+  it("una cella con un numero tiene i separatori col fuoco, e alla prima battuta torna il valore col cursore sulla stessa cifra", async () => {
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const field = [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value.replace(/\D/gu, "") === "1200")!;
+      const shown = field.value;
+      expect(shown).toMatch(/^1\D200$/u);
+      field.focus();
+      // Le cifre non si spostano sotto il clic che apre la cella.
+      expect(field.value).toBe(shown);
+      field.setSelectionRange(4, 4);
+      field.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, data: "7", inputType: "insertText" }));
+      expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["1200", 3, 3]);
+      // Uscendo senza averci scritto si legge come prima.
+      field.blur();
+      expect(field.value).toBe(shown);
+    } finally { done(); }
+  });
+
   it("«Nascondi» scrive `order` senza la colonna", async () => {
     const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: { order: ["stato", "valore"] } }]);
     try {
@@ -674,9 +693,9 @@ describe("la tabella come nel prototipo", () => {
       expect(host.querySelector<HTMLElement>('th[data-column="stato"] .base-head')!.dataset.shape).toBe("text");
       const field = host.querySelector<HTMLInputElement>('tr[data-doc="Opere/Nebbia.md"] .base-cell[data-column="valore"] input')!;
       expect(field.value).toBe("1.200");
-      // Col fuoco il campo torna al valore com'è, quello che si scrive.
+      // Col fuoco le cifre stanno dov'erano: il valore com'è torna alla prima battuta.
       field.dispatchEvent(new Event("focus"));
-      expect(field.value).toBe("1200");
+      expect(field.value).toBe("1.200");
       field.dispatchEvent(new Event("blur"));
       expect(field.value).toBe("1.200");
     } finally { done(); }

@@ -858,6 +858,8 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     const item = rendered.get(key);
     if (item === undefined) return false;
     field.value = row.entry.name ?? "";
+    // Senza un nome la riga dice che cos'è: la frase resta finché non si batte.
+    field.placeholder = shownOf(row.entry);
     field.maxLength = row.entry.layer ? MAX_LAYER_NAME : NAME_MAX;
     field.setAttribute("aria-label", t("draw.objects.rename", { name: row.entry.label() }));
     renaming = key;

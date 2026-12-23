@@ -14,6 +14,7 @@ export const XLSX: PartAnatomy = {
         "xl-box",
         "xl-sig",
         "xl-fxe",
+        "gb",
         "xl-hint",
         "grid-surface",
         "cm-tooltip",
@@ -27,6 +28,8 @@ export const XLSX: PartAnatomy = {
         "xl-foot",
         "xl-sheets",
         "xl-st",
+        // Il nome, che tiene il posto sotto il campo mentre si rinomina.
+        "xl-st-name",
         // La linguetta mentre si rinomina sul posto.
         "editing",
         "xl-dot",

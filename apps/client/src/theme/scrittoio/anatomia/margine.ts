@@ -18,6 +18,7 @@ export const MARGINE: PartAnatomy = {
         "mtab-add",
         "mtab-ico",
         "mtab-in",
+        "mtab-name",
         "mmore",
         "editing",
         "drop",

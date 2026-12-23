@@ -117,30 +117,30 @@ fotogramma 11–13 ms (15–17).
 
 ## Scrivere nelle celle
 
-Come in Excel e LibreOffice, una battuta apre la cella in «Inserisci»: Invio e
-Maiuscolo+Invio confermano e scendono o salgono, Tab e Maiuscolo+Tab (anche
-`Unidentified` da GTK) confermano e vanno a destra o a sinistra, le frecce
-confermano e si spostano; Invio dopo una serie di Tab torna alla colonna di
-partenza. F2 e il doppio clic aprono in «Modifica» (le frecce muovono il
-cursore); F2 alterna i modi, che il menu ⋯ del riquadro dice («Pronto»,
-«Inserisci», «Modifica»). Alt+Invio va a capo, Ctrl+Invio scrive in tutta la
-selezione, Esc annulla; un clic altrove o il fuoco che esce conferma, e verso
-la barra della formula la bozza passa col fuoco: tutte e due la mostrano mentre
-si scrive. Sulla selezione Invio e Tab spostano la cella attiva senza aprirla,
-dentro l'intervallo. Dove andare sta in `apps/client/src/tabella/navigation.ts`,
-il riempimento in `tabella/selection.ts` (`fillRange`): regole di ogni tabella ([ADR 0225](../decisions/0225-tabella-un-componente-per-tutte-le-tabelle.md)).
-Ciò che si conferma si vede prima della risposta (`writtenValue`): un numero
-semplice va a destra, una formula resta scritta e tenue (`.pending`) finché
-il valore compare in `DURATION.state`; vince la risposta, un no torna com'era.
+Come in Excel e LibreOffice, una battuta apre la cella in «Inserisci»: Invio e Maiuscolo+Invio
+confermano e scendono o salgono, Tab e Maiuscolo+Tab (anche `Unidentified` da GTK) confermano e
+vanno a destra o a sinistra, le frecce confermano e si spostano; Invio dopo una serie di Tab torna
+alla colonna di partenza. F2 e il doppio clic aprono in «Modifica» (le frecce muovono il cursore):
+F2 col cursore in fondo, il doppio clic sulla lettera cliccata (in fondo se mostra il risultato di
+una formula). Una cella che va a capo tiene aperta larghezza e righe; F2 alterna i modi, che il
+menu ⋯ del riquadro dice («Pronto», «Inserisci», «Modifica»). Alt+Invio va a capo, Ctrl+Invio
+scrive in tutta la selezione, Esc annulla; un clic altrove o il fuoco che esce conferma, e verso
+la barra della formula la bozza passa col fuoco: tutte e due la mostrano mentre si scrive. Sulla
+selezione Invio e Tab spostano la cella attiva senza aprirla, dentro l'intervallo. Dove andare sta
+in `apps/client/src/tabella/navigation.ts`, il riempimento in `tabella/selection.ts`
+(`fillRange`): regole di ogni tabella
+([ADR 0225](../decisions/0225-tabella-un-componente-per-tutte-le-tabelle.md)). «Annulla» e
+«Conferma» della barra tengono il loro posto, spenti finché non si scrive. Ciò che si conferma si
+vede prima della risposta (`writtenValue`): un numero semplice va a destra, una formula resta
+scritta e tenue (`.pending`) finché il valore compare in `DURATION.state`; vince la risposta, un
+no torna com'era.
 
-La cella aperta è la cella: il campo sta nel livello «lift» della sua zona,
-con carta, inchiostro, carattere (`--field-font`), allineamento e margini
-della cella; la cornice (2 px di `--grid-mark` e un'ombra) compare in `DURATION.state` e
-la maniglia se ne va. A ogni bozza cresce a colonne intere fino al bordo
-(`openSpan`), poi va a capo e scende fino a metà riquadro, poi scorre dentro.
-Per chi legge lo schermo il campo sta nella sua cella (`aria-owns`), e il
-suo livello «lift» è leggibile solo finché la cella è aperta: gli altri
-livelli restano `aria-hidden`.
+La cella aperta è la cella: il campo sta nel livello «lift» della sua zona, con carta, inchiostro,
+carattere (`--field-font`), allineamento e margini della cella; la cornice (2 px di `--grid-mark`
+e un'ombra) compare in `DURATION.state` e la maniglia se ne va. A ogni bozza cresce a colonne
+intere fino al bordo (`openSpan`), poi va a capo e scende fino a metà riquadro, poi scorre dentro.
+Per chi legge lo schermo il campo sta nella sua cella (`aria-owns`), e il suo livello «lift» è
+leggibile solo finché la cella è aperta: gli altri livelli restano `aria-hidden`.
 
 Una battuta vera (stampabile, un tasto morto, una composizione dell'IME) porta
 il fuoco nella cella durante il `keydown` e il carattere lo scrive il browser;
@@ -377,14 +377,14 @@ aspetto (figura, colori, testo) e la disegna la shell in SVG.
 
 Gli oggetti sono `aria-hidden`: un riassunto nascosto, legato al viewport,
 li elenca con il tipo e il testo alternativo, e la selezione si annuncia.
-Un clic o Ctrl+Alt+5 seleziona un oggetto, Tab passa al successivo, Esc
-torna alle celle. Un oggetto selezionato si sposta con le frecce (Maiuscolo
-per dieci pixel) o trascinandolo, si misura con le maniglie, si cancella con
-Canc; Invio o F2 aprono il testo di una casella di testo, che Ctrl+Invio o
-l'uscita scrivono ed Esc lascia. Lo spostamento si mostra subito e diventa un
-solo comando `object.move` (cella dell'angolo, scarto e misura nei pixel del
-file); se il comando non entra l'oggetto torna dov'era. Con un oggetto
-selezionato la barra mostra le schede contestuali del grafico e della forma.
+Un clic o Ctrl+Alt+5 seleziona un oggetto, Tab passa al successivo, Esc torna alle celle. Un
+oggetto selezionato si sposta con le frecce (Maiuscolo per dieci pixel) o trascinandolo, si misura
+con le maniglie, si cancella con Canc; Invio o F2 aprono il testo di una casella di testo, che
+Ctrl+Invio o l'uscita scrivono ed Esc lascia: si scrive com'è disegnato (voce, margine,
+allineamento, altezza nella casella), col cursore sulla lettera del doppio clic, e il foglio non
+scorre per aprirla. Lo spostamento si mostra subito e diventa un solo comando `object.move` (cella
+dell'angolo, scarto e misura nei pixel del file); se il comando non entra l'oggetto torna dov'era.
+Con un oggetto selezionato la barra mostra le schede contestuali del grafico e della forma.
 
 ## La revisione
 

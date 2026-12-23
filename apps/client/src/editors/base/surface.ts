@@ -27,7 +27,7 @@ import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, type CellDraft } from "./cell-field";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
-import { listFooter, shownText, tableFooter } from "./footer";
+import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
 import { BASE_DOC_MIME, calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
 import { byDatedRows, defaultDateKey, defaultLaneKey, viewKeyPicker } from "./view-keys";
@@ -1364,21 +1364,29 @@ export function mountBaseSurface(
         const timer = window.setTimeout(() => { pendingWrites.delete(timer); write(); }, 0);
         pendingWrites.set(timer, write);
       };
+      // Il numero coi separatori, che si legge finché non si batte niente.
+      let untouched: string | null = null;
       cellSaves.set(control, () => {
-        if (control.value === control.defaultValue) return;
+        if (control.value === control.defaultValue || control.value === untouched) return;
         closing = true;
         save(true);
       });
       control.addEventListener("change", () => { if (!closing && !retired()) save(false); });
       control.addEventListener("blur", () => { if (!closing && !retired() && cellDrafts.get(key)?.state === "editing") save(false); });
-      // Un numero si legge coi separatori della lingua; col fuoco il campo
-      // torna al valore com'è, quello che si scrive. Un testo in modifica si
-      // mostra com'è.
+      // Un numero si legge coi separatori della lingua, anche col fuoco: le
+      // cifre non si spostano sotto il clic. Alla prima battuta, prima che
+      // entri, il campo torna al valore com'è, quello che si scrive, col cursore
+      // sulla stessa cifra. Un testo in modifica si mostra com'è.
       const shown = shownText(value, resolvedLanguage());
       if (!draft && value?.kind === "number" && shown !== control.value) {
         const raw = control.value;
-        control.value = shown;
-        control.addEventListener("focus", () => { if (control.value === shown) control.value = raw; });
+        untouched = control.value = shown;
+        control.addEventListener("beforeinput", () => {
+          if (control.value !== shown) return;
+          const [from, to] = [control.selectionStart ?? shown.length, control.selectionEnd ?? shown.length].map((at) => rawCaret(shown, raw, at));
+          control.value = raw;
+          control.setSelectionRange(from!, to!);
+        });
         control.addEventListener("blur", () => { if (control.value === raw) control.value = shown; });
       }
       // La tabella si allarga col suo contenuto, come nel prototipo: il campo

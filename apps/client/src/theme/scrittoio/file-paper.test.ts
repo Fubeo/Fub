@@ -143,10 +143,10 @@ describe("i segni della griglia sulla carta", () => {
     expect(marks!.selectors[0]).not.toMatch(/\.grid-(row|header|corner)(?![\w-])/);
   });
 
-  it("la cella in modifica e il testo di un oggetto hanno il fondo della carta, sotto l'inchiostro della carta", () => {
-    for (const hook of ["grid-cell-editor", "grid-object-text-editor"]) {
-      expect(declared(editors, `.look-file .${hook}`, "background"), hook).toBe("var(--doc-bg)");
-    }
+  it("la cella in modifica ha il fondo della carta, sotto l'inchiostro della carta; il testo di un oggetto quello dell'oggetto", () => {
+    expect(declared(editors, ".look-file .grid-cell-editor", "background")).toBe("var(--doc-bg)");
+    // Si scrive sopra la sua figura, com'è disegnato: un fondo suo la coprirebbe.
+    expect(declared(editors, ".grid-object-text-editor", "background")).toBe("transparent");
     expect(declared(editors, ".grid-object-text-editor", "color")).toBe("var(--doc-fg)");
     // Sulla carta `--doc-bg` e `--doc-fg` sono quelli della carta: al buio
     // l'inchiostro sul fondo dei pannelli starebbe a 1,1:1.

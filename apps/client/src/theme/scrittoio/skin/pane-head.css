@@ -135,7 +135,10 @@
   display: none;
 }
 
-.ph-dir:not(:empty) + .ph-name::before {
+/* La barra resta anche mentre il nome si scrive (`title-rename.ts` nasconde
+   `.ph-name` e gli mette il campo accanto): senza, il nome slitterebbe. */
+.ph-dir:not(:empty) + .ph-name::before,
+.ph-dir:not(:empty) + .ph-name[hidden] + .sheet-title-edit::before {
   content: "/";
   margin-right: 6px;
   color: var(--border-strong);
@@ -156,7 +159,8 @@
   display: block;
 }
 
-.pane[data-focus] .ph-name {
+.pane[data-focus] .ph-name,
+.pane[data-focus] .sheet-title-edit {
   color: var(--text);
 }
 

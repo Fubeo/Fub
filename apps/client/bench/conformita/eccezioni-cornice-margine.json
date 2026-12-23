@@ -58,5 +58,41 @@
     "proprieta": "outline-width",
     "motivo": "Il prototipo toglie l'anello di fuoco al bordo; l'app lo tiene per chi ridimensiona da tastiera.",
     "riferimento": "skin/margine.css (.box-size:focus-visible)"
+  },
+  {
+    "pezzo": "margine.modifica",
+    "proprieta": "padding-left",
+    "motivo": "Il prototipo stringe la scheda mentre se ne scrive il nome, e la parola si sposta sotto chi scrive. Il manutentore ha chiesto che aprendo un nome per scriverci niente si muova: la scheda tiene la larghezza, il riempimento e lo spazio fra figura e nome della scheda scelta.",
+    "riferimento": "skin/margine.css (.mtab.editing)"
+  },
+  {
+    "pezzo": "margine.modifica",
+    "proprieta": "padding-right",
+    "motivo": "Il prototipo stringe la scheda mentre se ne scrive il nome, e la parola si sposta sotto chi scrive. Il manutentore ha chiesto che aprendo un nome per scriverci niente si muova: la scheda tiene la larghezza, il riempimento e lo spazio fra figura e nome della scheda scelta.",
+    "riferimento": "skin/margine.css (.mtab.editing)"
+  },
+  {
+    "pezzo": "margine.modifica",
+    "proprieta": "row-gap",
+    "motivo": "Il prototipo stringe la scheda mentre se ne scrive il nome, e la parola si sposta sotto chi scrive. Il manutentore ha chiesto che aprendo un nome per scriverci niente si muova: la scheda tiene la larghezza, il riempimento e lo spazio fra figura e nome della scheda scelta.",
+    "riferimento": "skin/margine.css (.mtab.editing)"
+  },
+  {
+    "pezzo": "margine.modifica",
+    "proprieta": "column-gap",
+    "motivo": "Il prototipo stringe la scheda mentre se ne scrive il nome, e la parola si sposta sotto chi scrive. Il manutentore ha chiesto che aprendo un nome per scriverci niente si muova: la scheda tiene la larghezza, il riempimento e lo spazio fra figura e nome della scheda scelta.",
+    "riferimento": "skin/margine.css (.mtab.editing)"
+  },
+  {
+    "pezzo": "margine.modifica",
+    "proprieta": "width",
+    "motivo": "Il prototipo stringe la scheda mentre se ne scrive il nome, e la parola si sposta sotto chi scrive. Il manutentore ha chiesto che aprendo un nome per scriverci niente si muova: la scheda tiene la larghezza, il riempimento e lo spazio fra figura e nome della scheda scelta.",
+    "riferimento": "skin/margine.css (.mtab.editing)"
+  },
+  {
+    "pezzo": "margine.modifica.nome",
+    "proprieta": "width",
+    "motivo": "Il campo sta sopra il nome che si riscrive ed è largo quanto lui, coi 3 px di riempimento ai lati e il posto del cursore: così la parola resta dov'era. Nel prototipo la larghezza è contata sulle lettere.",
+    "riferimento": "skin/margine.css (.mtab-in)"
   }
 ]

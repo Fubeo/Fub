@@ -162,6 +162,19 @@ describe("CanvasEngine: la scheda di testo cresce, e i suoi tasti (T44)", () => 
     engine.destroy();
   });
 
+  it("una scheda col testo già a capo non si allarga alla prima lettera: le righe restano dove si scrive", () => {
+    vi.useFakeTimers();
+    const text = "a".repeat(30);
+    const { engine, host } = mounted(canvasSource().replace("vedi [[Altra]] e #tag", text));
+    // A riposo il testo vuole 300 px, e nei 240 della scheda va a capo.
+    fakeArticle(card(host, "t"), () => text);
+    const input = field(host, "t");
+    expect(input.value).toBe(text);
+    type(input, `${text}q`);
+    expect(shown(card(host, "t"))[0]).toBe(240);
+    engine.destroy();
+  });
+
   it("anche nell'editor delle note la scheda cresce col testo che mostra", async () => {
     const { port, opened } = textPort();
     const { engine, host, changes } = mounted(canvasSource(), withTextPort(port));

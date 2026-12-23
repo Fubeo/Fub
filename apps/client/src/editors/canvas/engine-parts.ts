@@ -47,12 +47,18 @@ export interface CardEditor {
    * con lui (T44). `null` per una scheda che c'era già.
    */
   readonly born: CanvasStep | null;
+  /**
+   * La larghezza resta quella: chi l'ha fatta l'ha scelta (`_sizedByHand`), o
+   * il testo andava già a capo all'apertura, e allargarla alla prima lettera
+   * sposterebbe le righe sotto il cursore. Cresce solo l'altezza.
+   */
+  readonly keepWidth: boolean;
   /** La misura a cui la scheda di testo è cresciuta mentre ci si scrive (T44); `null` finché non cresce. */
   grown: { readonly width: number; readonly height: number } | null;
   /**
-   * Il punto della finestra del doppio clic che ha aperto la scheda di testo:
-   * l'editor delle note ci mette il cursore, come ogni editor di testo
-   * (IMP-3808). `null` senza un punto (Invio, una scheda nuova).
+   * Il punto della finestra del doppio clic che ha aperto la scheda: ci va il
+   * cursore, come in ogni editor di testo (IMP-3808), anche nel nome di un
+   * gruppo. `null` senza un punto (Invio, una scheda nuova).
    */
   readonly point: { readonly x: number; readonly y: number } | null;
 }

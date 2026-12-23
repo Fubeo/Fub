@@ -203,9 +203,9 @@ export const cardOpenMethods = {
    * altrimenti entra, altrimenti ciò che faceva (il campo). Una scheda di file
    * che non si mostra non apre il campo: fa l'azione che serve (T93).
    */
-  _enterOrEdit(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null): void {
+  _enterOrEdit(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): void {
     if (node.type === "file" && this._fileGesture(node, from)) return;
-    if (node.type !== "text" && (this._beginWriting(node.id, from) || this._enterCard(node.id))) return;
+    if (node.type !== "text" && (this._beginWriting(node.id, from, point) || this._enterCard(node.id))) return;
     this._beginCardEdit(node);
   },
 
@@ -324,7 +324,7 @@ export const cardOpenMethods = {
    * scheda scrive in un altro file, con la sua sessione e la sua sola
    * lettura, che dice la porta.
    */
-  _beginWriting(this: CanvasEngine, id: string, from?: EventTarget | null): boolean {
+  _beginWriting(this: CanvasEngine, id: string, from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): boolean {
     if (this._writingId === id) return true;
     const entry = this._cards.get(id);
     const view = entry?.view;
@@ -332,7 +332,7 @@ export const cardOpenMethods = {
     if (!this._enterCard(id)) return false;
     let started = false;
     try {
-      started = view.edit(from) === true;
+      started = view.edit(from, point) === true;
     } catch (error) {
       console.warn(`canvas: nella scheda ${id} non si scrive`, error);
     }
