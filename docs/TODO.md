@@ -88,6 +88,7 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Documenti Word, Scrittura: nei documenti molto lunghi le lettere si dipingono sfocate (a 4.000 paragrafi con circa metà dei punti dello schermo, a 15.000 con un quarto), perché il tetto di `paint/tiles.ts` conta la pagina intera e non ciò che si vede
 - lieve · Documenti Word: la copia per i lettori di schermo non si rifà dopo un comando della barra o una modifica fatta in un altro riquadro
 - lieve · Documenti Word molto lunghi: il primo spostamento del cursore dopo una lettera impagina di nuovo tutto (`session/layout.rs`), e a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera
+- lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
 
 ## Più avanti
