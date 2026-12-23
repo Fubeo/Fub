@@ -9,7 +9,7 @@ version = "0.21.0"
 
 [[patch]]
 path = "patches/0001-notice-del-materiale-copiato.patch"
-sha256 = "sha256:3361621c774b16d31e621a0b2d88697e7ae10f30c8cc67ab71050242e7f1f0d1"
+sha256 = "sha256:16179633735da6829605c66de4c56fde999a459149da60954e2a38a096054787"
 
 [[patch]]
 path = "patches/0002-inchiostro-sul-modello-di-wordcraft.patch"
@@ -102,7 +102,7 @@ upstream = "sha256:fc257de83c44ae49e4aad1cf777b886794be3ac9c8d00c010ef55935d5bbe
 [[file]]
 path = "NOTICE"
 upstream = "sha256:b61ba32c5932f0ddd744ba0d93efb6e4b7045e257a9ebc2c8bc741f89a2c4958"
-result = "sha256:00dbd51ee6b9ed0c1a63ed61bd747b4294c7c6f6ee52bf84c88325551d6fc2d5"
+result = "sha256:1f1b5d8786a087ed80a19cfed9cc3c6a4021402179ccf92353119ad33879649c"
 
 [[file]]
 path = "assets/fonts/Inter-Bold.ttf"

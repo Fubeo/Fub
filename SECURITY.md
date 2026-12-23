@@ -7,7 +7,7 @@ Non aprire una issue pubblica.
 Usa, in ordine:
 
 1. [GitHub Security Advisories](https://github.com/Fubeo/Fub/security/advisories/new);
-2. `fabio99marchetti@gmail.com`.
+2. `fubeo.dev@gmail.com`.
 
 Includi il percorso di riproduzione, la versione o il commit, il sistema
 operativo, l'impatto e, quando possibile, un proof of concept minimo.

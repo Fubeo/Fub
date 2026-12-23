@@ -12,7 +12,7 @@
     },
     "beforeBuildCommand": {
       "cwd": "../../apps/client",
-      "script": "npm run build"
+      "script": "npm run build && npm run licenze"
     }
   },
   "app": {
@@ -50,6 +50,20 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "linux": {
+      "deb": {
+        "files": { "/usr/share/doc/fub/copyright": "../../apps/client/dist/licenze.txt" }
+      },
+      "rpm": {
+        "files": { "/usr/share/licenses/fub/licenze.txt": "../../apps/client/dist/licenze.txt" }
+      },
+      "appimage": {
+        "files": { "/usr/share/licenses/fub/licenze.txt": "../../apps/client/dist/licenze.txt" }
+      }
+    },
+    "macOS": {
+      "files": { "Resources/licenze.txt": "../../apps/client/dist/licenze.txt" }
+    }
   }
 }
