@@ -82,6 +82,13 @@ piano nel suo `DECISIONS.md`.
   rosse su 33 PR e avevano trovato un difetto; la conformità al prototipo e
   il contrasto, rossi su 10, errori veri in 6, e restano interi. Dal
   2026-12-19.
+- **Contatto pubblico di Fub: `fubeo.dev@gmail.com`**, in `SECURITY.md` e
+  `CODE_OF_CONDUCT.md`; nessun altro indirizzo del manutentore nei file. Dal
+  2026-12-23.
+- **I difetti trovati nel codice della suite ArtCraft si propongono a loro**,
+  a nome del manutentore: una segnalazione e una proposta per difetto, solo se
+  una prova fallisce sul loro codice di oggi. Il primo gruppo è approvato; per
+  altri si chiede prima di pubblicare. Dal 2026-12-23.
 
 ## Piani e lavoro futuro
 
@@ -108,7 +115,8 @@ piano nel suo `DECISIONS.md`.
   prima ha trovato un rischio di perdere dati, e sulle sole parti corrette:
   ripetere rende sempre meno. Dal 2026-12-22.
 - **Niente Gemini** (`agy`), nemmeno per la seconda lettura delle PR. Dal
-  2026-12-15.
+  2026-12-15. Unica eccezione, dal 2026-12-23: la lettura del codice file per
+  file ([scelte-temporanee.md](scelte-temporanee.md)).
 - **Velocità senza perdere qualità:** approvata ogni modifica al flusso che
   velocizza di molto senza abbassare la qualità, con una telemetria passiva
   che misura il flusso senza rallentarlo. Negli strumenti: confronto col

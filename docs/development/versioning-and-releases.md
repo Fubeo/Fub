@@ -148,7 +148,8 @@ workflow di rilascio con il tag che lo ha avviato.
 2. controlla le versioni e crea la release **bozza**, se non esiste; si ferma
    se la release è già pubblicata;
 3. su Linux (Ubuntu 22.04) e Windows esegue `npm ci` e
-   `cargo tauri build --config crates/fub-app/tauri.conf.json`;
+   `cargo tauri build --config crates/fub-app/tauri.conf.json` (su Windows
+   anche con `bundle-windows.json`, che aggiunge il file delle licenze);
 4. raccoglie `.deb`, `.rpm`, `.AppImage`, `.msi` e `-setup.exe`,
    e a parte costruisce il Flatpak (sezione [Flatpak](#flatpak)), ciascuno
    con un file `.sha256` accanto, e ne attesta la provenienza (Sigstore,
@@ -193,6 +194,26 @@ nei crate, e [`macos-in-pausa.yml`](../../.github/workflows/macos-in-pausa.yml)
 lo prova una volta alla settimana: i test del workspace su macOS e
 `cargo check -p fub-app --target aarch64-apple-ios` (il progetto Xcode chiede i
 target Share e Widget creati a mano e una firma, quindi nessun `.ipa`).
+
+Ogni pacchetto porta le licenze di Fub e di ciò che contiene in un file solo,
+che [`licenze.mjs`](../../packaging/licenze/licenze.mjs) scrive in
+`apps/client/dist/licenze.txt` dopo la build del client (`npm run licenze`):
+le licenze di Fub, `THIRD_PARTY_NOTICES.md`, i testi di `vendor/` e dei
+caratteri, e quelli delle dipendenze Rust e npm per il sistema che si
+costruisce. Chi non porta un testo è elencato per nome. Il file nasce dai
+lockfile a ogni build, quindi non sta nel repository. Entra nell'app, dove lo
+apre la scheda «Informazioni» senza rete, e sta anche accanto:
+
+| Pacchetto | Dove |
+|---|---|
+| `.deb` | `/usr/share/doc/fub/copyright` |
+| `.rpm`, AppImage | `/usr/share/licenses/fub/licenze.txt` |
+| Flatpak | `/app/share/licenses/io.github.Fubeo.Fub/licenze.txt` |
+| Windows | `licenze.txt` nella cartella dell'app |
+| macOS | `Contents/Resources/licenze.txt` |
+
+Le librerie di sistema che AppImage e Flatpak portano con sé (WebKitGTK, GTK)
+non sono in quel file.
 
 La firma dipende dal canale:
 

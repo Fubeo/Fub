@@ -11,8 +11,9 @@ riga dice chi la porta, se `deny.toml` la ammette già, se serve un avviso in
 > PhotoCraft.
 > **Risultato:** il motore di PdfCraft con stampa, firma, OCR e JavaScript
 > spenti porta solo licenze che `deny.toml` ammette già e nessun codice C.
-> Restano da dichiarare negli avvisi i caratteri Foxit e le CMap di Adobe
-> (BSD-3-Clause) e i caratteri OFL che la copia tiene. Nessuna riga rossa
+> I caratteri Foxit (BSD-3-Clause) sono negli avvisi; le CMap di Adobe ci
+> vanno quando un pacchetto le accende, e `check-avvisi.mjs` lo controlla, come
+> i caratteri OFL che la copia tiene. Nessuna riga rossa
 > per PdfCraft; LightCraft ha tre righe da tenere fuori.
 
 La regola che il manutentore ha scelto per queste righe sta in

@@ -50,6 +50,12 @@ fn pdf_export_i_caratteri_della_stampa_sono_quelli_dell_app() {
             continue;
         }
         let nome = voce.file_name().into_string().unwrap();
+        // Il testo della licenza sta accanto ai caratteri perché l'app lo
+        // distribuisce con loro: non è un carattere. Solo lui, per nome: ogni
+        // altro file estraneo fa fallire la prova.
+        if nome == "OFL.txt" {
+            continue;
+        }
         let byte = file_dell_app(&nome).unwrap_or_else(|| panic!("{nome} manca nel binario"));
         let sfnt = per_il_pdf::decode(byte).unwrap();
         assert!(per_il_pdf::embeddable(&sfnt, 0), "{nome}");

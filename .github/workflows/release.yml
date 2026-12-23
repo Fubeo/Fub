@@ -149,11 +149,17 @@ jobs:
       - name: Costruisci gli installer
         shell: bash
         run: |
-          if [ -n "${FUB_SIGNING_CONFIG:-}" ]; then
-            cargo tauri build --config crates/fub-app/tauri.conf.json --config "$FUB_SIGNING_CONFIG"
-          else
-            cargo tauri build --config crates/fub-app/tauri.conf.json
+          config=(--config crates/fub-app/tauri.conf.json)
+          # Su Windows il file delle licenze entra come risorsa. Sta in una
+          # configurazione a parte: `resources` in quella comune vorrebbe il
+          # file già pronto a ogni compilazione dell'app, anche nei test.
+          if [ "$RUNNER_OS" = Windows ]; then
+            config+=(--config crates/fub-app/bundle-windows.json)
           fi
+          if [ -n "${FUB_SIGNING_CONFIG:-}" ]; then
+            config+=(--config "$FUB_SIGNING_CONFIG")
+          fi
+          cargo tauri build "${config[@]}"
       - name: Raccogli gli installer con il loro SHA-256
         shell: bash
         run: |

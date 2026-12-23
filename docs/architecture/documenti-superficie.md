@@ -22,7 +22,8 @@ montano (`paneOnly`).
   nuova arriva dal basso con una molla morbida e quella di troppo sbiadisce in
   160 ms prima di lasciare la sua tela (`lay` in `surface.ts`, come `dxLay`
   del prototipo). Non all'apertura e non in Scrittura, dove la pagina è una
-  sola; coi movimenti ridotti le pagine compaiono e spariscono subito.
+  sola; coi movimenti ridotti le pagine compaiono e spariscono subito. Una
+  pagina che torna mentre sbiadisce riprende la sua carta, dall'opacità che ha.
 - **Gli stati** (la parte `states`, `documenti/states/`): leggono il file da
   `ctx.file` (nome, metadati, stato, errore, «Riprova», byte). Un'apertura
   oltre i due secondi lo dice; un file che non si apre mostra che cosa è
@@ -50,6 +51,8 @@ montano (`paneOnly`).
   comandi portano la pagina su cui si scrive. Solo in Pagina e in scrittura.
 - **I margini** (`states/guides.ts`): quando la carta cambia formato,
   orientamento o margini, la cornice del testo si vede per un secondo e mezzo.
+  La pagina rifatta sfuma dentro sotto un velo del colore della carta
+  (`.dx-paper::after`), che resta mentre il pittore ne rifà le tessere.
   Le misure di ogni pagina vengono dal ponte (`pageSize`), e si richiedono
   quando l'impronta che ogni comando riporta (`geometry`) è cambiata.
 - **La pittura**: al fotogramma dopo uno scorrimento o un cambio di misura

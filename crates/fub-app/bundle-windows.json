@@ -1,0 +1,5 @@
+{
+  "bundle": {
+    "resources": { "../../apps/client/dist/licenze.txt": "licenze.txt" }
+  }
+}

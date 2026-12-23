@@ -42,7 +42,7 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`); le celle scelte in ogni riquadro, `src/session/kept.rs` e `src/tests/kept_cells.rs` nuovi (patch `0018`); destra e sinistra come si vedono (patch `0020`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
-| `NOTICE` | `NOTICE` | elenca soltanto il materiale di terzi che questa copia porta |
+| `NOTICE` | `NOTICE` | del materiale di terzi restano le righe dei caratteri, quello che questa copia porta; il paragrafo di chiusura è di Fub (patch `0001`) |
 
 I manifest dei crate sono quelli dell'upstream. Ereditano versione, edizione,
 licenza, lint e dipendenze da `Cargo.toml` di questa cartella, che è di Fub e
@@ -66,7 +66,9 @@ loro test passano.
 Le patch di `patches/`, una per ragione:
 
 - `0001-notice-del-materiale-copiato`: il `NOTICE` elenca soltanto il
-  materiale di terzi che questa copia porta;
+  materiale di terzi che questa copia porta, i caratteri di `assets/fonts/`,
+  con le righe dell'upstream; il paragrafo di chiusura è di Fub, non di
+  WordCraft;
 - `0002-inchiostro-sul-modello-di-wordcraft`: `src/ink.rs` porta sul modello
   di WordCraft l'inchiostro e le immagini SVG che la patch `0004` di
   craft-libs aggiunge al codec DOCX (`new_ink`, `new_svg_picture`,
@@ -223,7 +225,7 @@ Dalla 0.19 il correttore e la sillabazione sono in craft-libs
 (`vendor/craft-libs/crates/proof/`), e i loro dati (la lista di parole, i
 modelli di sillabazione, i dizionari inglesi SCOWL) in
 [`vendor/craft-i18n/`](../craft-i18n/UPSTREAM.md), con le licenze. Questa
-copia non ha più `assets/`. I dizionari Hunspell delle altre lingue non sono
+copia tiene in `assets/` soltanto i caratteri. I dizionari Hunspell delle altre lingue non sono
 inclusi: il correttore li legge dalla macchina quando ci sono.
 
 ## Perdite note

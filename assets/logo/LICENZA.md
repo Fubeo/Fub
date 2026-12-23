@@ -12,12 +12,3 @@ Apache-2.0`): le licenze del codice non danno nessun diritto sul logo.
 Gli usi permessi senza chiedere, e quello che deve fare chi fa un fork,
 sono in [`TRADEMARKS.md`](../../TRADEMARKS.md). Per tutto il resto serve il
 permesso scritto dell'autore.
-
-## Da dove viene
-
-Marcuzzo è nato in tre passi:
-
-1. l'immagine di partenza, generata con Google Flow;
-2. il disegno vettoriale, fatto con Recraft tramite la sua API, a
-   pagamento;
-3. i ritocchi finali, fatti in ArtCraft.
