@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SettingEntry, SettingValue } from "../../../../host/contract";
 import { placeOf } from "../../../../panels/settings-layout";
 import { Lifetime } from "../../../../ui/lifetime";
-import { firstDay, previewDate, previewHour, previewLink } from "../scene/index";
+import { firstDay, previewDate, previewHour, previewLink } from "./campioni";
 import { bindPreview, createPreviewPanel, previewIn, replaceBody } from "./pannello";
 import { registeredSceneIds } from "./scene";
 
@@ -59,7 +59,7 @@ describe("anteprima dal vivo: le scene", () => {
   it("scrive i link, le date, le ore e il primo giorno come la voce chiede", () => {
     expect(previewLink("wiki", "shortest")).toBe("[[Anna]]");
     expect(previewLink("wiki", "relative")).toBe("[[Persone/Anna]]");
-    expect(previewLink("markdown", "absolute")).toBe("[Anna](Persone/Anna.md)");
+    expect(previewLink("markdown", "absolute")).toBe("[Anna](/Persone/Anna.md)");
     expect(previewLink("markdown", "relative")).toBe("[Anna](../../Persone/Anna.md)");
     expect(previewDate("dmy")).toBe("26/11/2026");
     expect(previewDate("YYYY.MM.DD")).toBe("2026.11.26");
@@ -68,7 +68,6 @@ describe("anteprima dal vivo: le scene", () => {
     expect(previewHour("h23")).toBe("18:30");
     expect(firstDay("sunday")).toBe(0);
     expect(firstDay("monday")).toBe(1);
-    expect(firstDay("")).toBe(1);
   });
 });
 

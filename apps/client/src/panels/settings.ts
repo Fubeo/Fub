@@ -118,6 +118,7 @@ import { mountHeldFields, type HeldFields } from "./settings-held";
 import { bindWrites, blockedRows, dropWrites, forgetRowError, pendingRows, refuseRow, rowErrorNode, rowErrors, rowPending, write, writeRow } from "./settings-writes";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
+import { followSystem, paintFigures } from "../shells/scrittoio/preferences/anteprima/figure";
 import { bindPreview, previewIn, replaceBody } from "../shells/scrittoio/preferences/anteprima/pannello";
 import {
   markModified,
@@ -525,6 +526,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   // Puntatore, fuoco e scrittura portano le voci nell'anteprima dal vivo.
   bindPreview(bodyEl, lifetime, (key) => lastEntries.find((entry) => entry.spec.key === key));
   lifetime.add(() => previewIn(bodyEl)?.dispose());
+  followSystem(lifetime, drawFigures);
   lifetime.listen(bodyEl, "input", (event) => {
     if (!isRestoringDrafts()) forgetRowError(event.target);
   });
@@ -870,6 +872,7 @@ async function renderWhole(): Promise<void> {
     setReplacingBody(false);
   }
   segments?.sync(bodyEl);
+  drawFigures();
   renderedForm = isConfigPage(tab) ? formSnapshots.get(nodes) ?? null : null;
   for (const key of carried) renderedForm?.rows.set(key, "");
   restoreDrafts(bodyEl);
@@ -883,6 +886,12 @@ async function renderWhole(): Promise<void> {
   syncToolbar();
   if (tab === "scorciatoie" && !searchMatches) applyFilter();
   else if (!searchMatches && countEl) countEl.textContent = "";
+}
+
+/// Le figure delle card che dipendono da altre voci, coi valori di adesso.
+function drawFigures(): void {
+  const values = new Map(lastEntries.map((entry) => [entry.spec.key, entry.value]));
+  paintFigures(bodyEl, (key) => values.get(key));
 }
 
 /// Mette nel disegno nuovo, al posto della loro riga nuova, le righe in volo del
@@ -1030,6 +1039,7 @@ async function refreshRows(): Promise<void> {
   if (owner.closed || owner !== settingsLifetime || generation !== rowsGeneration || starts !== renderStarts) return;
   // L'anteprima prende i valori nuovi anche quando le righe restano ferme.
   previewIn(bodyEl)?.update(lastEntries);
+  drawFigures();
   const form = renderedForm;
   if (!form || !isConfigPage(tab) || renderedTab !== tab || schemaOf(entries) !== form.schema) {
     await render();
@@ -1089,6 +1099,8 @@ async function refreshRows(): Promise<void> {
     const section = next.closest<HTMLElement>(".settings-section");
     if (section) touched.add(section);
   }
+  // Le righe rifatte portano figure nuove, ancora da dipingere.
+  drawFigures();
   drawNav(tabsEl, {
     currentPage: tab,
     visible: visiblePages(entries),
@@ -1202,6 +1214,7 @@ function applyCrossPageFilter(): void {
     setReplacingBody(false);
   }
   segments?.sync(bodyEl);
+  drawFigures();
   renderedForm = formSnapshots.get(result.nodes) ?? null;
   restoreDrafts(bodyEl);
   rememberSavedValues(bodyEl);

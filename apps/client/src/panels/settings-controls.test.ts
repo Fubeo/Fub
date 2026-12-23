@@ -95,6 +95,27 @@ describe("settings-controls (T7)", () => {
     expect(mocks.setSetting).toHaveBeenCalledWith("appearance.theme", "dark");
   });
 
+  it("cards: una voce senza figura non porta un riquadro, e una nota sta sotto il nome", () => {
+    const options = ["armonia", "aurora"].map((value) => ({ value, label: value }));
+    const row = (key: string) => ({
+      spec: { key, label: key, description: "", group: "", scope: "machine" as const, kind: { kind: "choice" as const, default: "armonia", options }, program_writable: false },
+      value: "armonia",
+      source: "default" as const,
+    });
+    const plain = renderMappedControl(row("x.y"), { key: "x.y", form: "cards" }, "setting-x.y")!;
+    expect(plain.querySelectorAll(".setting-card")).toHaveLength(2);
+    expect(plain.querySelector(".setting-card-art, .setting-card-note")).toBeNull();
+    const key = "appearance.diagram-style";
+    const named = row(key);
+    named.spec.kind.options = [{ value: "armonia", label: "Armonia — segue il tema" }, { value: "aurora", label: "Aurora" }];
+    const drawn = renderMappedControl(named, { key, form: "cards", art: "diagram", w: 118 }, `setting-${key}`)!;
+    expect(drawn.dataset.n).toBe("2");
+    expect(drawn.style.getPropertyValue("--card-w")).toBe("118px");
+    expect(drawn.querySelectorAll(".setting-card-art")).toHaveLength(2);
+    expect([...drawn.querySelectorAll(".setting-card-label")].map((name) => name.textContent)).toEqual(["Armonia", "Aurora"]);
+    expect(drawn.querySelectorAll(".setting-card-note")).toHaveLength(2);
+  });
+
   it("cards: la voce di un carattere mostra il suo campione", () => {
     const entry = choiceEntry("appearance.font", "newsreader", [
       { value: "newsreader", label: "Newsreader" },

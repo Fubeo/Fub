@@ -97,6 +97,12 @@ export function systemFirstDayFor(language: string, system: Locale = systemLocal
   return languageBase(language) === languageBase(system.language) ? system.first_day_of_week : "monday";
 }
 
+// L'orologio «come il sistema» per chi legge in `language`: la stessa regola
+// del primo giorno (UX-4803), con le 24 ore se la lingua non è del sistema.
+export function systemHourCycleFor(language: string, system: Locale = systemLocale()): HourCycle {
+  return languageBase(language) === languageBase(system.language) ? system.hour_cycle : "h23";
+}
+
 function languageBase(tag: string): string {
   return (tag.split(/[-_]/)[0] ?? tag).toLowerCase();
 }

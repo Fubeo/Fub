@@ -12,6 +12,31 @@ const GROUP = ".setting-segmented";
 export interface SegmentOption {
   readonly value: string;
   readonly label: string;
+  /// Un piccolo segno davanti al nome, muto per il lettore di schermo.
+  readonly glyph?: Element | undefined;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+/// Quanto le due righe esterne stanno lontane da quella in mezzo (simulatore,
+/// `settings.js`, `setGlyph`).
+const DENSITY: Readonly<Record<string, number>> = { compact: 3, comfortable: 4.5, relaxed: 6 };
+
+/// Il segno di una scelta (`item.glyph` della mappa): per la densità, tre righe
+/// più o meno fitte. Il simulatore va per posizione; qui per valore, così un
+/// ordine diverso dell'host non scambia i segni.
+export function choiceGlyph(kind: string | undefined, value: string): SVGElement | undefined {
+  const gap = kind === "dens" ? DENSITY[value] : undefined;
+  if (gap === undefined) return undefined;
+  const svg = document.createElementNS(SVG, "svg");
+  for (const [name, set] of Object.entries({ class: "setting-segm-glyph", viewBox: "0 0 16 16", width: "16", height: "16", "aria-hidden": "true" })) {
+    svg.setAttribute(name, set);
+  }
+  const path = document.createElementNS(SVG, "path");
+  for (const [name, set] of Object.entries({
+    d: `M3 ${8 - gap}h10M3 8h10M3 ${8 + gap}h10`, fill: "none", stroke: "currentColor", "stroke-width": "1.4", "stroke-linecap": "round",
+  })) path.setAttribute(name, set);
+  svg.append(path);
+  return svg;
 }
 
 /// Il gruppo, col nome dell'etichetta della riga (`<id>-label`). `selected` è
@@ -33,7 +58,8 @@ export function segmentGroup(id: string, options: readonly SegmentOption[], sele
     button.setAttribute("role", "radio");
     button.setAttribute("aria-checked", String(option.value === selected));
     button.dataset.choice = option.value;
-    button.textContent = option.label;
+    if (option.glyph) button.append(option.glyph);
+    button.append(option.label);
     group.append(button);
   }
   return group;

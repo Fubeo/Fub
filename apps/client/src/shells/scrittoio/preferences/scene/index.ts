@@ -13,6 +13,7 @@
 // - i caratteri vengono dalla serie montata (`themeSeries`), non da `setFont`.
 import { fontOf } from "../anteprima/figure";
 import type { PreviewGet } from "../anteprima/finestrina";
+import { firstDay, previewDate, previewHour, previewLink, weekdayLetters } from "../anteprima/campioni";
 import { fromHtml, registerScene } from "../anteprima/scene";
 
 const esc = (text: string): string =>
@@ -26,36 +27,6 @@ const list = (get: PreviewGet, key: string): string[] => {
   const value = get(key);
   return Array.isArray(value) ? value.map(String) : [];
 };
-
-/// Come si scrive un link nuovo: la nota aperta è Progetti/Concerto/Scaletta,
-/// il bersaglio Persone/Anna.
-export function previewLink(style: string, format: string): string {
-  if (style === "wiki") return format === "shortest" ? "[[Anna]]" : "[[Persone/Anna]]";
-  return format === "absolute" ? "[Anna](Persone/Anna.md)" : "[Anna](../../Persone/Anna.md)";
-}
-
-/// La data di prova (26 novembre 2026) nel formato scelto.
-export function previewDate(format: string): string {
-  const known: Record<string, string> = { iso: "2026-11-26", dmy: "26/11/2026", mdy: "11/26/2026", ymd: "2026/11/26" };
-  if (known[format]) return known[format]!;
-  if (/[YMD]/.test(format)) {
-    return format.replace(/YYYY/g, "2026").replace(/YY/g, "26").replace(/MM/g, "11").replace(/DD/g, "26").replace(/M/g, "11").replace(/D/g, "26");
-  }
-  return known["iso"]!;
-}
-
-export const previewHour = (cycle: string): string => (/12/.test(cycle) ? "6:30 PM" : "18:30");
-const PV_DAYS = ["D", "L", "M", "M", "G", "V", "S"];
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-
-/// Il primo giorno della settimana come indice (0 = domenica); vuoto vuol
-/// dire «come la lingua», che qui resta il lunedì del simulatore.
-export function firstDay(value: string): number {
-  const short: Record<string, number> = { mon: 1, sat: 6, sun: 0 };
-  if (value in short) return short[value]!;
-  const at = WEEKDAYS.indexOf(value);
-  return at < 0 ? 1 : at;
-}
 
 const PE_DOC =
   `<div class="pe-ln pe-t"><i class="pe-h"></i><span class="pe-mk pe-mk-r"># </span>Scaletta del concerto</div>` +
@@ -253,9 +224,10 @@ registerScene({
     ),
   paint: (el, { get }) => {
     const d0 = firstDay(text(get, "locale.first-day-of-week"));
+    const letters = weekdayLetters();
     // Il primo novembre 2026 è domenica.
     const lead = (7 - d0) % 7;
-    el.querySelector(".pd-w")!.innerHTML = Array.from({ length: 7 }, (_, i) => `<i>${PV_DAYS[(d0 + i) % 7]}</i>`).join("");
+    el.querySelector(".pd-w")!.innerHTML = Array.from({ length: 7 }, (_, i) => `<i>${letters[(d0 + i) % 7]}</i>`).join("");
     el.querySelector(".pd-g")!.innerHTML =
       "<i></i>".repeat(lead) +
       Array.from({ length: 30 }, (_, i) => `<i${i === 20 ? ' class="pd-on"' : i % 7 === 0 || i % 7 === 6 ? ' class="pd-we"' : ""}>${i + 1}</i>`).join("");

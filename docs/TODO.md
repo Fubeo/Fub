@@ -62,7 +62,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Segnalazioni aperte
 
-- lieve · Impostazioni: le card a scelta (luce, contrasto, barre, diagrammi, modo dell'editor, link, date, ora, settimana…) hanno il riquadro della figura vuoto, e stanno in una colonna sola a destra invece che affiancate a tre come nel prototipo (`preferences/anteprima/figure.ts`: ci sono solo i campioni dei caratteri); col margine aperto a 1280 il cursore di «Larghezza della colonna» copre il suo nome (le misure strette guardano la finestra, non la linguetta)
 - [#577](https://github.com/Fubeo/Fub/issues/577) Banco WebView R1: la pendenza della memoria per giro oscilla attorno alla soglia
 - Notte: il referto dice macchina e scheda video, e il confronto è solo fra notti dello stesso PC (una notte su un altro PC dà falsi allarmi sulla memoria)
 - [#576](https://github.com/Fubeo/Fub/issues/576) Disegni grandi: la pressione con Selezione è più lenta dopo #558 (regole `:has` del tema)
