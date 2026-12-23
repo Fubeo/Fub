@@ -64,7 +64,7 @@ import type {
   ExternalRemovalResult,
   PackageCompanion,
 } from "./document-session-contract";
-import { HeldText, inTime, type Closing, type HeldRefusal } from "./document-session-held";
+import { HeldText, inTime, LEAVE_WAIT_MS, type Closing, type HeldRefusal } from "./document-session-held";
 import { newOpenKey } from "./open-key";
 import { consumeOwnEcho, stateOf, writeCountingEcho, type Outcome, type SaveState } from "./saving";
 
@@ -968,21 +968,33 @@ class PackageSession<E extends PackageEngine> {
   }
 
   /// Il file è sparito: il lavoro non salvato va in bozza, e i salvataggi si
-  /// fermano finché la sessione non si chiude.
-  removed(): ExternalRemovalResult {
+  /// fermano finché la sessione non si chiude. Ciò che il motore deve ancora dare
+  /// si aspetta poco, come per le altre superfici: `lost` se la bozza non ha tutto.
+  removed(): ExternalRemovalResult | Promise<ExternalRemovalResult> {
     const dirty = this.dirty;
     if (this.#closed) return { kind: "removed", dirty: false };
+    const drafted = this.#commands === 0 && !this.#lost && this.#drafted === this.#edits;
     this.#clearTimers();
     this.#gone = true;
     // Cancellato da qui, il lavoro non salvato se ne va col file: è il gesto
     // della persona, e la bozza la toglie `delete`.
-    if (dirty && !this.deleting) {
-      this.#state.result = "fallito";
-      void this.#writeDraft();
-    }
+    const own = this.deleting;
+    if (dirty && !own) this.#state.result = "fallito";
     this.#tell({ kind: "gone" });
     this.#changed();
-    return { kind: "removed", dirty };
+    if (own || drafted || !dirty) return { kind: "removed", dirty };
+    return this.#lastDraft().then((whole) => ({ kind: "removed", dirty, ...(whole ? {} : { lost: true }) }));
+  }
+
+  /// La bozza del file sparito, coi comandi già dati: `true` se ha tutto. Dopo un
+  /// guasto del motore ci va ciò che è tornato; se il motore tace e risponde più
+  /// tardi la bozza si scrive lo stesso, ma qui non si aspetta oltre.
+  #lastDraft(): Promise<boolean> {
+    const draft = async (): Promise<boolean> => {
+      const landed = await this.#landed().then(() => true, () => false);
+      return await this.#writeDraft() && landed && this.#missing === "no";
+    };
+    return inTime(draft(), LEAVE_WAIT_MS).catch(() => false);
   }
 
   beginDeletion(): boolean {
@@ -1207,7 +1219,7 @@ export class PackageSessions<E extends PackageEngine> implements PackageCompanio
     this.#sessions.set(to, session);
   }
 
-  removed(id: string): ExternalRemovalResult | null {
+  removed(id: string): ExternalRemovalResult | Promise<ExternalRemovalResult> | null {
     return this.#sessions.get(id)?.removed() ?? null;
   }
 

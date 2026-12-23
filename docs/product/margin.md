@@ -82,6 +82,13 @@ non la sovrascrive, anche se intanto la barra si è rifatta. Se la lettura
 **fallisce** non si scrive niente: le modifiche valgono in memoria, e si riprova
 alla prossima modifica o quando la barra si rifà.
 
+Ogni modifica si scrive subito, una scrittura alla volta, col nome del suo vault:
+quello che si apre dopo non la riceve mai. Finché non è sul disco la disposizione
+conta come un campo aperto ([Lasciare la pagina](../architecture/page-leaving.md)):
+la chiusura della finestra, la chiusura, la riapertura e il cambio del vault la
+aspettano, e la ricarica chiede. Se non si scrive, la prima chiusura si ferma e
+dice perché; la seconda riprova e poi esce.
+
 Senza un file a fuoco la parte del file dice «Nessun file a fuoco.»; con un
 file di un tipo che non ha schede dice «Nessuna scheda per questo file.». Le
 schede del Vault restano in tutti e due i casi.
