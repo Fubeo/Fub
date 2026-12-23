@@ -54,7 +54,8 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Margine ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-margine/PLAN.md))
 
-- T18 · La barra di lettura nei PDF lunghi
+- lieve · Riprendere da dove eri: il punto ricordato non segue il file quando cambia nome o cartella (`state/resume.ts`); la barra di lettura dei PDF lo fa già
+
 - lieve · Scrivania e foglio vuoto: davanti al nome di una nota c'è sempre il foglio, mentre il prototipo mostra la sua emoji e il calendario per le note del giorno; i dati della Scrivania (`dashboard/desk.rs`) devono portare la figura
 
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))

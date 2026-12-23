@@ -52290,15 +52290,6 @@ footer.pane-status .status-focus-exit:hover {
   outline-offset: -2px;
 }
 
-@media (forced-colors: active) {
-  .rp-bar {
-    background: linear-gradient(90deg, Highlight var(--rp, 0%), GrayText 0);
-  }
-  .rp-pill {
-    border: 1px solid CanvasText;
-  }
-}
-
 /* quanto hai letto di un PDF lungo: una riga sottile sotto il nome del file */
 .ph-doc:has(> .rp-bar) {
   position: relative;
@@ -52322,6 +52313,15 @@ footer.pane-status .status-focus-exit:hover {
 .sw-read {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .rp-bar {
+    background: linear-gradient(90deg, Highlight var(--rp, 0%), GrayText 0);
+  }
+  .rp-pill {
+    border: 1px solid CanvasText;
+  }
 }
 
 /* ── skin/jump.css ──────────────────────────────────────────────────────── */
