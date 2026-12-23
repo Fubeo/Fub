@@ -307,6 +307,20 @@ Con la rivelazione `mai` un `^id` in coda a un blocco, o su una riga sua, non si
 vede; con `elemento` e `riga` resta visibile e attenuato. In Sorgente si vede
 sempre.
 
+Quando non si vede, scrivere e cancellare lì accanto non lo guastano
+(`block-id-keep.ts` nel profilo Markdown):
+
+- in coda alla riga resta in coda: una lettera scritta in fondo, o la riga dopo
+  tirata su, vanno prima di lui. **Invio in fondo al testo** lo lascia al blocco
+  appena finito, che è quello a cui puntano i link; Invio in mezzo lo lascia
+  alla seconda metà, dove sta scritto;
+- su una riga sua resta staccato da una riga vuota per parte, e ciò che si
+  scrive accanto diventa il paragrafo dopo. Se un testo si riunisce a quello
+  sotto, l'id passa in coda alla sua riga;
+- tolto tutto il blocco se ne va anche lui, e non passa al blocco vicino. Due
+  righe con un id ciascuna non si uniscono con un Backspace, che ne perderebbe
+  uno senza dirlo: si uniscono scegliendo il testo.
+
 ## Dove si trova
 
 - `apps/client/src/editors/text/profiles/markdown/blocks/`: modello, maniglie,

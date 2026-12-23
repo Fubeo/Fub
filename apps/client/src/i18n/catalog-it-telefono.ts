@@ -439,6 +439,8 @@ export const IT_TELEFONO = {
 "commands.blocks.toggle.desc": "Accende o spegne maniglie e selezione dei blocchi, in tutte le note.",
 "commands.comment.selection": "Commenta la selezione",
 "commands.comment.selection.desc": "Un commento sul testo scelto, scritto nella nota in CriticMarkup (come Ctrl Alt M).",
+"commands.formula.edit": "Modifica la formula",
+"commands.formula.edit.desc": "Apre la formula del cursore nel campo che si scrive disegnato, senza LaTeX (come Ctrl Alt X).",
 "commands.mode.source": "Passa a Sorgente",
 "commands.mode.source.desc": "Mostra il documento com'è scritto, senza resa: il Markdown di una nota, il JSON di una tela.",
 "commands.doc.source.open": "Apri come sorgente",

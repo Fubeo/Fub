@@ -1,18 +1,50 @@
 # Formule in Live
 
-Di serie, col cursore in una formula si vede il suo LaTeX, coi `$`, e accanto
-la resa: sopra la riga per una formula in riga, sotto per un blocco `$$`
-([I segni al cursore](editor-writing.md#i-segni-al-cursore)). Questa pagina
-descrive l'altra via, quella dei segni nascosti (`editor.live-reveal` a `mai`):
-una formula si modifica toccandola, si scrive sulla formula disegnata, come in
-un editor di equazioni, e il LaTeX non si vede. Il file resta Markdown: quello che si scrive diventa il TeX fra `$…$` o
-`$$…$$`. Il codice sta in `apps/client/src/editors/text/profiles/markdown/`
-(`math-live.ts` per la nota, `math/` per l'editor, le regole e i punti del
-cursore).
+Una formula si scrive in due modi: nel suo LaTeX, coi `$`, oppure nel **campo
+visuale**, sulla formula disegnata, come in un editor di equazioni, senza
+sapere il LaTeX. Il file resta Markdown: quello che si scrive nel campo diventa
+il TeX fra `$…$` o `$$…$$`.
+
+- **Di serie** ([I segni al cursore](editor-writing.md#i-segni-al-cursore)),
+  col cursore in una formula si vede il suo LaTeX, e accanto la resa: sopra la
+  riga per una formula in riga, sotto per un blocco `$$`. Il campo visuale si
+  apre chiedendolo: vedi [Aprire il campo](#aprire-il-campo-coi-segni-al-cursore).
+- **Coi segni nascosti** (`editor.live-reveal` a `mai`) il campo si apre
+  toccando la formula, e il LaTeX non si vede mai.
+
+Il codice sta in `apps/client/src/editors/text/profiles/markdown/`
+(`math-open.ts` per dove il campo si apre, `math-live.ts` per la nota, `math/`
+per l'editor, le regole e i punti del cursore).
+
+## Aprire il campo coi segni al cursore
+
+- **«Modifica» sulla resa**: accanto alla formula nel riquadro sopra la riga,
+  in fondo alla riga del `$$` che chiude un blocco (o nell'angolo della sua resa,
+  se la formula è scritta su una riga sola). Compare senza spostare niente, e c'è
+  anche su una formula con un errore. Da tastiera lo raggiunge il Tab che esce
+  dal testo (con «Tab sposta il fuoco»); Esc sul pulsante torna a scrivere.
+- **Ctrl Alt X** (⌘ ⌥ X su macOS), con la formula al cursore; lo stesso fa
+  «Modifica la formula» nella tavolozza dei comandi (`shell.formula.edit`,
+  senza accordo suo).
+- **«Modifica la formula»** del tasto destro, col cursore dovunque.
+- **Una formula nuova**: «Formula» e «Formula in riga» del «/» e di Inserisci
+  aprono il campo, vuoto. Con del testo scelto lo racchiudono fra i dollari.
+  Il dollaro battuto a mano è testo.
+
+Finché il campo è aperto la formula si vede disegnata, col suo segno; alla
+chiusura il cursore va subito dopo la formula (dopo un blocco, sulla riga
+seguente) e, se la tocca, il LaTeX torna a vista. Aperta e chiusa senza
+scrivere, la nota resta byte per byte com'era, anche in fondo al file: la riga
+nuova sotto un ultimo blocco nasce solo se la formula è cambiata. Un clic
+altrove chiude il campo e porta il cursore dove si è cliccato.
+
+Con Vim, in sola lettura e in Sorgente il campo non c'è. Un blocco dentro una
+citazione o un elenco resta sorgente: «Modifica la formula» ne sceglie il TeX.
 
 ## Dove si scrive
 
-- **Formula in riga.** Un clic sulla formula, o → e ← che ci entrano, aprono
+- **Formula in riga.** Aperta (con `mai` basta un clic sulla formula, o → e ←
+  che ci entrano), ha
   sotto di lei un riquadro con la formula in grande: si scrive lì, e la
   formula nella frase cambia mentre si scrive, evidenziata. Col clic il
   cursore è in fondo alla formula, pronto a continuarla.
@@ -29,8 +61,8 @@ cursore).
   formula vuota nella frase; in tutte e due il campo è già a fuoco e si scrive
   subito. Un Annulla dopo l'altro tornano al «/formula», senza i passi di
   mezzo (`openNewMathBlock` e `openInlineFormula` in `math-live.ts`).
-- **Col dollaro.** Con «Il dollaro apre una formula» (`editor.math.dollar`,
-  spenta di partenza) un `$` scritto a inizio riga o dopo uno spazio apre una
+- **Col dollaro.** Solo coi segni nascosti, con «Il dollaro apre una formula»
+  (`editor.math.dollar`, spenta di partenza) un `$` scritto a inizio riga o dopo uno spazio apre una
   formula in riga vuota, senza tavolozza; dentro una parola (`US$`) resta un
   dollaro, e una formula chiusa vuota rimette il `$` nel testo. È spenta di
   serie perché il dollaro si scrive anche nei prezzi e nelle valute.
@@ -224,8 +256,8 @@ per tutte le formule aperte e si scrive nelle Impostazioni, sulla macchina. Se
 non si può scrivere, torna la scelta di prima e un avviso lo dice. Un valore
 degli aiuti scritto a mano che non è fra i tre vale «Pieni».
 
-Con Vim resta il riquadro di prima, col TeX e l'anteprima; in sola lettura e
-con la presenza `elemento` si vede la sorgente col cursore dentro.
+Con Vim resta il riquadro di prima, col TeX e l'anteprima; in sola lettura si
+vede la sorgente col cursore dentro.
 
 ## Gli errori
 

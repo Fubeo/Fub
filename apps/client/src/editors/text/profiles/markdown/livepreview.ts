@@ -54,6 +54,7 @@ import { emptyPairsExtension } from "./empty-pair";
 import { edgeSpaces } from "./edge-space";
 import { keepMarks } from "./keep-marks";
 import { signsOnFirstLetter } from "./format-toggle";
+import { keepBlockIds } from "./block-id-keep";
 import type { MarkdownBlock, MarkdownDocument, MarkdownLinkDefinition } from "./render-types";
 import { isVaultPath } from "./media";
 import {
@@ -82,7 +83,7 @@ import { typedTable, typingTable } from "./typed-table";
 import { propertiesExtension } from "./properties";
 import { liveReveal, type RevealPolicy } from "../../live-reveal";
 import type { HiddenIn, Span } from "./hidden-units";
-import { hiddenBlockIds, withBlockIds } from "./block-id";
+import { withBlockIds } from "./block-id";
 import { revealHold, revealRanges } from "./reveal-hold";
 import { pendingGuide } from "./pending";
 import { liveHints } from "./hints";
@@ -103,13 +104,13 @@ import { decorateCallout, decorateFence, decorateQuoteMark } from "./livepreview
 import { hangingIndent } from "./hanging";
 import {
   blockTex,
-  blockTexRange,
   MathBlockEditWidget,
   MathBlockLiveWidget,
+  blockEditPlace,
+  mathEditedInPlace,
   mathPopovers,
-  mathTouchable,
-  typingMathBlock,
 } from "./math-live";
+import { inlineFormulaOpen } from "./math-open";
 import { imageGestures } from "./image-live";
 import { CodeHeaderWidget, codeBlocks, codeWrapChanged, codeWraps } from "./code-block";
 import { blockPrefixes } from "./block-prefix";
@@ -880,7 +881,7 @@ export function computeDecorations(
       // Con `mai` la formula resta resa anche col cursore accanto: il TeX si
       // scrive nel suo riquadro (C6). Con `elemento` la sorgente rivelata
       // porta il TeX, per l'anteprima sopra la riga.
-      if (reveal.policy === "mai" || !reveal.source(math.from, math.to, math.from)) out.push({ from: math.from, to: math.to, kind: "math", data: math.tex });
+      if (reveal.policy === "mai" || inlineFormulaOpen(state, math.from, math.to) || !reveal.source(math.from, math.to, math.from)) out.push({ from: math.from, to: math.to, kind: "math", data: math.tex });
       else if (reveal.policy === "elemento") {
         const signs = /^\$+/.exec(doc.sliceString(math.from, math.to))?.[0].length ?? 0;
         out.push({ from: math.from, to: math.to, kind: "math-source", data: math.tex });
@@ -1351,9 +1352,7 @@ export function livePreview(
       return { decision: `${open ? "s" : ""}k${card.kind}`, ranges };
     }
     const block = movedBlock(mark.block, from + mark.offset);
-    if (!grid && block.kind === "math" && touched(state, from, to) && mathTouchable(state) && blockTexRange(state, from)
-      && !typingMathBlock(state, from)) {
-      // Un blocco `$$` toccato si modifica sul posto, senza il suo LaTeX (T60).
+    if (!grid && block.kind === "math" && touched(state, from, to) && mathEditedInPlace(state, from)) {
       ranges.push(Decoration.replace({ block: true, widget: new MathBlockEditWidget(from, blockTex(block.source)) }).range(from, to));
       return { decision: "mx", ranges };
     }
@@ -1372,7 +1371,7 @@ export function livePreview(
         ranges.push(Decoration.widget({ block: true, side: 1, widget: new DiagramLiveWidget(fenceBody(block.source)) }).range(to));
       } else if (block.kind === "math") {
         // Così anche un blocco `$$` (C6).
-        ranges.push(Decoration.widget({ block: true, side: 1, widget: new MathBlockLiveWidget(blockTex(block.source)) }).range(to));
+        ranges.push(Decoration.widget({ block: true, side: 1, widget: new MathBlockLiveWidget(blockTex(block.source), blockEditPlace(state, from)) }).range(to));
       } else if (block.kind === "paragraph") {
         // E una nota incorporata: resta a vista sotto la sua riga.
         ranges.push(below(new MarkdownWidget(block, to, blockDependencies(block, document.dependencies), state.readOnly, callbacks, anchorsOf), to));
@@ -1809,7 +1808,8 @@ export function livePreview(
     return true;
   };
   // I segni che la vista nasconde fra `from` e `to`, dallo stato: li chiede un
-  // filtro, che la vista non ce l'ha.
+  // filtro, che la vista non ce l'ha. Gli id di blocco li tiene
+  // `block-id-keep.ts`.
   const hiddenIn: HiddenIn = (state, from, to) => {
     const yaml = frontmatterRange(state.doc);
     if (yaml && from < yaml.to) return [];
@@ -1818,7 +1818,7 @@ export function livePreview(
       // Lo spazio che stacca un `^id` dal testo è parte del suo segno: senza,
       // l'indirizzo del blocco diventerebbe testo.
       .map((item) => item.from > from && /^[ \t]\^[^\s^]+$/.test(state.sliceDoc(item.from - 1, item.to)) ? { from: item.from - 1, to: item.to } : item);
-    return signs.concat(hiddenBlockIds(state, from, to));
+    return signs;
   };
   const deleteKeys = Prec.high(keymap.of([
     { key: "Backspace", run: deleteNear(false, hiddenDeletion) },
@@ -1877,7 +1877,7 @@ export function livePreview(
     }
   });
   return [
-    theme, figureTheme(), revealHold(), footnoteLabelsField, typedTable, blocks, gapLines, parseRest, plugin, blockPrefixes(), endPastLinks(), emptyPairsExtension(), pendingGuide(), edgeSpaces(), keepMarks(hiddenIn), signsOnFirstLetter(), codeBlocks(), calloutGestures(), detailsLive(), imageGestures(), hangingIndent(), mathPopovers((view, pos, side) => formulaIn(view.plugin(plugin)?.decorations, pos, side)), liveHints(() => callbacks.slashEnabled?.() ?? false), deleteKeys, realign, tableGrids(callbacks), blockArrows(), signBrackets(),
+    theme, figureTheme(), revealHold(), footnoteLabelsField, typedTable, blocks, gapLines, parseRest, plugin, blockPrefixes(), endPastLinks(), emptyPairsExtension(), pendingGuide(), edgeSpaces(), keepBlockIds(), keepMarks(hiddenIn), signsOnFirstLetter(), codeBlocks(), calloutGestures(), detailsLive(), imageGestures(), hangingIndent(), mathPopovers((view, pos, side) => formulaIn(view.plugin(plugin)?.decorations, pos, side)), liveHints(() => callbacks.slashEnabled?.() ?? false), deleteKeys, realign, tableGrids(callbacks), blockArrows(), signBrackets(),
     propertiesExtension(),
     callbacks.linkCard ? linkCardGestures(callbacks.linkCard) : [],
     commentEditing(forms), commentCopy(forms),

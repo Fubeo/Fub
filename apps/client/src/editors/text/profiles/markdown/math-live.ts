@@ -12,7 +12,9 @@
 // e le scrivono nelle Impostazioni. Coi tasti di Vim resta il comportamento di
 // prima: il riquadro col TeX e l'anteprima, il blocco `$$` che torna sorgente
 // con la resa sotto. Con `elemento` la sorgente si vede col cursore dentro e
-// l'anteprima sta in un riquadro sopra la riga, senza prendere il fuoco.
+// l'anteprima sta in un riquadro sopra la riga, senza prendere il fuoco. Lo
+// stesso campo visuale si apre lo stesso, chiesto (`math-open.ts`): «Modifica»
+// sulla resa, il tasto destro, il comando, le voci «Formula».
 //
 // «Posto» nei tre puntini e il tasto destro (T65) passano una formula da riga
 // a blocco e indietro (`math/place.ts`), e la riaprono nel posto nuovo.
@@ -23,15 +25,25 @@ import { errorText } from "../../../../host/errors";
 import { api } from "../../../../host/ipc";
 import { openPopover, type PopoverHandle, type PopoverMotion, textField, type VirtualAnchor } from "../../../../kit";
 import { openLifetime, type Lifetime, type Teardown } from "../../../../ui/lifetime";
+import { ariaBinding, displayBinding } from "../../../../ui/commands";
+import { iconEl } from "../../../../ui/icons";
 import { notify } from "../../../../ui/notify";
-import { liveReveal, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathClassic, mathDollar, mathHelp, mathSource } from "../../live-reveal";
+import { liveReveal, MATH_HELP_SETTING, MATH_SOURCE_SETTING, mathDollar, mathHelp, mathSource } from "../../live-reveal";
+import { keepButtonKeys } from "./button-keys";
 import { lazyPart } from "../../../../ui/lazy-part";
 import { mountMathBlocks } from "./math";
 import type { LeaveReason, MathEditor, MathEditorOptions, MathPreferences, MathStart } from "./math/editor";
 import { unwrapFormula } from "./math/paste";
 import { toBlock, toInline } from "./math/place";
+import {
+  blockFormulaOpen, blockTexRange, EDIT_FORMULA_CHORD, mathOpenable, mathTouchable, openableFormula, openFormula,
+  openFormulaField, requestFormula, setOpenFormula,
+} from "./math-open";
 import { formulaAt } from "./menu";
+import { revealHeld } from "./reveal-hold";
 import { liveStrings } from "./strings";
+
+export { blockTexRange, EDIT_FORMULA_CHORD, mathTouchable } from "./math-open";
 
 /// Il riquadro che modifica una formula, con la tavolozza: arriva con un
 /// `import()` (`math-editing.ts`), fuori dal ponte dei documenti. La Live lo
@@ -112,30 +124,6 @@ export function typingMathBlock(state: EditorState, from: number): boolean {
   return at !== undefined && at !== null && state.doc.lineAt(from).from === at;
 }
 
-/// Dove sta il TeX di un blocco `$$` che comincia in `from`: fra i dollari,
-/// senza gli spazi e gli a capo che lo circondano. Un blocco vuoto
-/// (`$$\n\n$$`) ha il TeX sulla riga dopo i dollari d'apertura.
-export function blockTexRange(state: EditorState, from: number): { from: number; to: number } | null {
-  const text = state.sliceDoc(from, Math.min(state.doc.length, from + 200_000));
-  // Prima dei dollari soltanto il rientro: in una citazione o in un elenco
-  // ogni riga ha i suoi segni, e il blocco resta sorgente.
-  const open = /^[ \t]*\$\$/.exec(text);
-  if (!open) return null;
-  const close = text.indexOf("$$", open[0].length);
-  if (close < 0) return null;
-  const inner = text.slice(open[0].length, close);
-  const lead = inner.length - inner.trimStart().length;
-  const trail = inner.length - inner.trimEnd().length;
-  let start = open[0].length + lead;
-  let end = close - trail;
-  if (end < start) {
-    // Tutto spazi: il TeX va dopo il primo a capo, se c'è.
-    const newline = inner.indexOf("\n");
-    start = end = open[0].length + (newline < 0 ? 0 : newline + 1);
-  }
-  return { from: from + start, to: from + end };
-}
-
 /// Una formula toccata da Fub: la mappatura delle modifiche degli altri non la
 /// sposta due volte.
 const ownEdit = Annotation.define<true>();
@@ -148,10 +136,19 @@ const formulaLookup = Facet.define<FormulaLookup, FormulaLookup | null>({
   combine: (values) => values[0] ?? null,
 });
 
-/// La formula si apre nel suo riquadro (da toccare, o col campo del LaTeX):
-/// `mai`, senza i tasti di Vim, e la nota non è in sola lettura.
-export function mathTouchable(state: EditorState): boolean {
-  return state.facet(liveReveal) === "mai" && !state.facet(mathClassic) && !state.readOnly;
+/// Dove sta «Modifica» del blocco che comincia in `from`
+/// (`MathBlockLiveWidget`); `null` dove il campo visuale non si apre.
+export function blockEditPlace(state: EditorState, from: number): "line" | "corner" | null {
+  const range = mathOpenable(state) ? blockTexRange(state, from) : null;
+  return range && (/^\s*?\n/.test(state.sliceDoc(range.to, range.to + 200)) ? "line" : "corner");
+}
+
+/// Un blocco `$$` toccato si modifica sul posto, senza il suo LaTeX: con `mai`
+/// sempre (T60), altrimenti quando lo si è chiesto. Mentre lo si scrive a mano
+/// è testo.
+export function mathEditedInPlace(state: EditorState, from: number): boolean {
+  if (!mathOpenable(state) || !(blockFormulaOpen(state, from) || (mathTouchable(state) && !typingMathBlock(state, from)))) return false;
+  return blockTexRange(state, from) !== null;
 }
 
 /// Le due preferenze delle formule nella vista.
@@ -194,6 +191,33 @@ class Preview {
     this.teardown = made.teardown;
     this.element.replaceChildren(made.element);
   }
+}
+
+/// «Modifica» sulla resa di una formula col LaTeX a vista: apre il campo
+/// visuale. Il fuoco resta nella nota finché il campo non lo prende, così la
+/// pressione non chiude niente e non sposta la riga.
+function editButton(life: Lifetime, open: () => void, back: () => void): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "cm-fub-math-edit";
+  const pen = iconEl("pen");
+  if (pen) button.append(pen);
+  button.append(liveStrings.t("live.math.edit_button"));
+  button.setAttribute("aria-label", liveStrings.t("live.math.menu.edit"));
+  button.title = `${liveStrings.t("live.math.menu.edit")} (${displayBinding(EDIT_FORMULA_CHORD)})`;
+  const keys = ariaBinding(EDIT_FORMULA_CHORD);
+  if (keys) button.setAttribute("aria-keyshortcuts", keys);
+  life.listen(button, "mousedown", (event) => event.preventDefault());
+  life.listen(button, "click", open);
+  life.listen(button, "keydown", (event) => {
+    // Esc torna al testo, senza portare via niente.
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    back();
+  });
+  keepButtonKeys(button, life);
+  return button;
 }
 
 // ── Il riquadro col TeX, con «Mostra il LaTeX» ───────────────────────────────
@@ -318,7 +342,7 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
   const leave = (reason: LeaveReason) => {
     popover.close();
     const at = Math.min(reason === "before" ? from : to, view.state.doc.length);
-    view.dispatch({ selection: { anchor: at }, scrollIntoView: true, userEvent: "select" });
+    view.dispatch({ selection: { anchor: at }, effects: setOpenFormula.of(null), scrollIntoView: true, userEvent: "select" });
     view.focus();
   };
   const editor = new parts.MathEditor({
@@ -395,21 +419,31 @@ function editInline(parts: MathEditing, view: EditorView, plugin: MathPlugin, fo
 
 const blockMounts = new WeakMap<HTMLElement, Teardown>();
 
-/// Sotto il sorgente di un blocco `$$` col cursore dentro, la sua resa (con
-/// «Mostra il LaTeX»).
+/// Sotto il sorgente di un blocco `$$` col cursore dentro, la sua resa;
+/// `edit` dove il campo visuale lo sa aprire: allora c'è il pulsante
+/// «Modifica», senza un posto suo. Sta in fondo alla riga del `$$` che chiude,
+/// di solito vuota (`line`); se la formula è scritta su quella riga, nell'angolo
+/// della resa (`corner`).
 export class MathBlockLiveWidget extends WidgetType {
-  constructor(readonly tex: string) { super(); }
+  constructor(readonly tex: string, readonly edit: "line" | "corner" | null = null) { super(); }
   get estimatedHeight(): number { return 64; }
-  eq(other: MathBlockLiveWidget): boolean { return other.tex === this.tex; }
-  toDOM(): HTMLElement {
+  eq(other: MathBlockLiveWidget): boolean { return other.tex === this.tex && other.edit === this.edit; }
+  toDOM(view: EditorView): HTMLElement {
     const root = document.createElement("div");
     root.className = "cm-fub-math-live markdown-rendered";
     root.contentEditable = "false";
     root.setAttribute("aria-label", liveStrings.t("live.math.preview"));
     root.setAttribute("role", "group");
+    const life = openLifetime();
     const made = preview(this.tex, true);
+    life.add(made.teardown);
     root.append(made.element);
-    blockMounts.set(root, made.teardown);
+    if (this.edit) {
+      root.dataset.edit = this.edit;
+      // Il widget sta alla fine del blocco: il suo posto lo dice la vista.
+      root.prepend(editButton(life, () => void editFormulaAt(view, view.posAtDOM(root)), () => view.focus()));
+    }
+    blockMounts.set(root, () => life.close());
     return root;
   }
   destroy(root: HTMLElement): void {
@@ -464,7 +498,7 @@ export class MathBlockEditWidget extends WidgetType {
         ...plugin.editorOptions(),
         ...(placeable ? { onPlace: () => void (root.isConnected && plugin.place(view.posAtDOM(root), false)) } : {}),
         onChange: (next) => plugin.writeBlock(root, next),
-        onLeave: (reason) => plugin.leaveBlock(root, reason),
+        onLeave: (reason) => plugin.leaveBlock(root, reason, editor.tex !== tex),
         lifetime: life,
       });
       plugin.adopt(editor, life);
@@ -529,6 +563,17 @@ class MathPlugin {
     this.lastHead = view.state.selection.main.head;
     this.preferences = preferencesOf(view.state);
     if (mathTouchable(view.state)) mathEditing.warm();
+    // Un Tab che esce dal testo passa prima da «Modifica», se c'è: nell'ordine
+    // della pagina sarebbe in fondo. Dopo l'ascoltatore di CodeMirror, che un
+    // Tab del testo (il rientro) lo ha già preso, e prima di `tab-exit.ts`.
+    this.life.listen(view.contentDOM, "keydown", (event) => {
+      if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.defaultPrevented || event.target !== view.contentDOM) return;
+      const button = (this.hovering?.popover.element ?? view.contentDOM).querySelector<HTMLElement>(".cm-fub-math-edit");
+      if (!button?.isConnected) return;
+      event.preventDefault();
+      button.focus();
+    });
   }
 
   /// Le opzioni comuni delle formule aperte in questa vista.
@@ -572,7 +617,12 @@ class MathPlugin {
     const after = preferencesOf(update.state);
     if (before.source !== after.source || before.help !== after.help) this.apply(after);
     if (mathTouchable(update.state)) mathEditing.warm();
+    if (update.focusChanged) queueMicrotask(() => this.settleOpen());
     for (const transaction of update.transactions) {
+      for (const effect of transaction.effects) {
+        // Fuori dall'aggiornamento: aprire manda un'altra transazione.
+        if (effect.is(requestFormula)) queueMicrotask(() => void (this.life.closed || this.request(effect.value)));
+      }
       if (transaction.docChanged && !transaction.annotation(ownEdit)) this.inline?.map(transaction.changes);
       if (this.queued) {
         // Il cursore spostato da chi scrive vale più del tocco di prima.
@@ -609,7 +659,8 @@ class MathPlugin {
     if (this.life.closed) return;
     const state = view.state;
     const lookup = state.facet(formulaLookup);
-    const formula = lookup && state.facet(liveReveal) === "elemento" && view.hasFocus && state.selection.ranges.length === 1
+    const focused = view.hasFocus || (this.hovering?.popover.element.contains(view.dom.ownerDocument.activeElement) ?? false);
+    const formula = lookup && state.facet(liveReveal) === "elemento" && focused && !openFormula(state) && state.selection.ranges.length === 1
       ? lookup(view, state.selection.main.head, 0) : null;
     if (!formula) {
       this.hovering?.popover.close();
@@ -624,8 +675,45 @@ class MathPlugin {
     const node = view.domAtPos(formula.from).node;
     const anchor = node instanceof Element ? node : node.parentElement;
     if (!anchor) return;
-    const opened = hoverPreview(formula, anchor, this.life);
+    const editable = mathOpenable(state);
+    if (editable) mathEditing.warm();
+    const at = formula.from;
+    const opened = hoverPreview(formula, anchor, this.life, editable ? { open: () => void this.request(at), back: () => view.focus() } : null);
     this.hovering = { ...opened, from: formula.from };
+  }
+
+  /// Apre la formula chiesta con un gesto suo (`math-open.ts`): finché il campo
+  /// c'è si vede disegnata, anche dove il cursore ne mostrerebbe il LaTeX.
+  request(pos: number): boolean {
+    const view = this.view;
+    const found = openableFormula(view.state, pos);
+    if (!found) return false;
+    if (found.block) {
+      if (blockFormulaOpen(view.state, found.from)) return true;
+      this.entryFocus = true;
+      this.click = null;
+      view.dispatch({ selection: { anchor: found.from }, effects: setOpenFormula.of(found), scrollIntoView: true, userEvent: "select" });
+      return true;
+    }
+    view.dispatch({ selection: view.state.selection, effects: setOpenFormula.of(found) });
+    const live = view.state.facet(formulaLookup)?.(view, found.from, 1);
+    if (!live || live.from !== found.from) {
+      view.dispatch({ selection: view.state.selection, effects: setOpenFormula.of(null) });
+      return false;
+    }
+    this.open(live, null, "end");
+    return true;
+  }
+
+  /// Un campo chiuso con un gesto altrove lascia la formula disegnata, perché
+  /// il clic cada dove si è visto; tornato il fuoco nella nota senza un clic,
+  /// il cursore che la tocca ne mostra di nuovo il LaTeX.
+  private settleOpen(): void {
+    const { view } = this;
+    const open = openFormula(view.state);
+    if (this.life.closed || !open || open.block || !view.hasFocus || revealHeld(view.state)) return;
+    if (this.queued || (this.editing && !this.editing.closed)) return;
+    view.dispatch({ selection: view.state.selection, effects: setOpenFormula.of(null) });
   }
 
   open(formula: LiveFormula, anchor: Element | null, start: MathStart): void {
@@ -633,7 +721,7 @@ class MathPlugin {
     this.inline = null;
     this.queued = null;
     const view = this.view;
-    if (mathTouchable(view.state)) {
+    if (mathOpenable(view.state)) {
       const parts = mathEditing.current();
       if (!parts) {
         this.wait(formula, start);
@@ -672,6 +760,9 @@ class MathPlugin {
     this.editing?.close();
     this.inline = null;
     this.queued = null;
+    if (!mathTouchable(this.view.state)) {
+      this.view.dispatch({ selection: this.view.state.selection, effects: setOpenFormula.of({ from: at, to: at, block: false }) });
+    }
     const parts = mathEditing.current();
     if (!parts) {
       const queued = { from: at, start: "end" as MathStart };
@@ -711,23 +802,30 @@ class MathPlugin {
   /// Il cursore esce da un blocco aperto: sopra, sulla riga prima; altrimenti
   /// sulla riga dopo. Un blocco in fondo alla nota ne prende una nuova, perché
   /// il cursore abbia dove stare.
-  leaveBlock(root: HTMLElement, reason: LeaveReason): void {
+  leaveBlock(root: HTMLElement, reason: LeaveReason, changed: boolean): void {
     const view = this.view;
     if (!root.isConnected) return;
     const from = view.posAtDOM(root);
     const range = blockTexRange(view.state, from);
     const close = range ? view.state.doc.sliceString(range.to).indexOf("$$") : -1;
     const end = range && close >= 0 ? view.state.doc.lineAt(range.to + close + 2).to : view.state.doc.lineAt(from).to;
+    // Coi segni al cursore c'è dove stare anche in fondo alla nota: alla fine
+    // del blocco. La riga nuova nasce solo se la formula è cambiata, o se la si
+    // è chiusa coi `$$` per andare avanti: aperta e chiusa, il file resta com'è.
+    const stay = !changed && reason !== "close" && !mathTouchable(view.state);
+    const effects = setOpenFormula.of(null);
     if (reason === "before" || reason === "up") {
-      if (from === 0) return;
-      view.dispatch({ selection: { anchor: from - 1 }, scrollIntoView: true, userEvent: "select" });
+      if (from === 0 && !stay) return;
+      view.dispatch({ selection: { anchor: Math.max(0, from - 1) }, effects, scrollIntoView: true, userEvent: "select" });
+    } else if (stay && end >= view.state.doc.length) {
+      view.dispatch({ selection: { anchor: end }, effects, scrollIntoView: true, userEvent: "select" });
     } else if (end >= view.state.doc.length
       // Chiuso scrivendo `$$`: si continua a scrivere, e una riga che c'è già
       // non va presa (il testo le finirebbe davanti): ne nasce una vuota.
       || (reason === "close" && view.state.doc.lineAt(end + 1).length > 0)) {
-      view.dispatch({ changes: { from: end, insert: "\n" }, selection: { anchor: end + 1 }, scrollIntoView: true, userEvent: "input" });
+      view.dispatch({ changes: { from: end, insert: "\n" }, selection: { anchor: end + 1 }, effects, scrollIntoView: true, userEvent: "input" });
     } else {
-      view.dispatch({ selection: { anchor: end + 1 }, scrollIntoView: true, userEvent: "select" });
+      view.dispatch({ selection: { anchor: end + 1 }, effects, scrollIntoView: true, userEvent: "select" });
     }
     view.focus();
   }
@@ -749,7 +847,7 @@ class MathPlugin {
       // formula prende il fuoco.
       this.entryFocus = true;
       this.click = null;
-      view.dispatch({ changes: change.changes, selection: { anchor: change.at }, scrollIntoView: true, userEvent: "input" });
+      view.dispatch({ changes: change.changes, selection: { anchor: change.at }, effects: setOpenFormula.of({ from: change.at, to: change.at, block: true }), scrollIntoView: true, userEvent: "input" });
       return true;
     }
     const end = change.at + change.changes.insert.length;
@@ -757,8 +855,7 @@ class MathPlugin {
     view.focus();
     queueMicrotask(() => {
       if (this.life.closed) return;
-      const formula = this.view.state.facet(formulaLookup)?.(this.view, change.at, 1);
-      if (formula && formula.from === change.at) this.open(formula, null, "end");
+      this.request(change.at);
     });
     return true;
   }
@@ -768,19 +865,16 @@ class MathPlugin {
 
 const mathPlugin = ViewPlugin.fromClass(MathPlugin);
 
-/// «Modifica» dal tasto destro: la formula in `pos` si apre come se la si
-/// toccasse. Dove non si tocca (Sorgente, le altre rivelazioni) il suo TeX si
-/// sceglie nella nota.
+/// «Modifica» dal tasto destro e dalla resa: la formula in `pos` si apre nel
+/// campo visuale. Dove non può (Sorgente, Vim, un blocco in una citazione o in
+/// un elenco) il suo TeX si sceglie nella nota.
 export function editFormulaAt(view: EditorView, pos: number): boolean {
   const formula = formulaAt(view.state, pos);
   if (!formula) return false;
   const plugin = view.plugin(mathPlugin);
-  if (plugin && formula.block && mathTouchable(view.state) && blockTexRange(view.state, formula.container.from)) {
-    plugin.entryFocus = true;
-    view.dispatch({ selection: { anchor: formula.container.from }, scrollIntoView: true, userEvent: "select" });
-    return true;
-  }
+  if (plugin?.request(pos)) return true;
   if (plugin && !formula.block && view.state.facet(liveReveal) === "mai") {
+    // Coi tasti di Vim, il riquadro col TeX.
     const live = view.state.facet(formulaLookup)?.(view, formula.from, 1);
     if (live && live.from === formula.from) {
       plugin.open(live, null, "end");
@@ -796,13 +890,14 @@ export function editFormulaAt(view: EditorView, pos: number): boolean {
   return true;
 }
 
-/// «Formula in riga» del «/» e il dollaro scritto (`quiet`): una formula in
-/// riga vuota nel cursore, col campo a fuoco. Dove la formula non si tocca
-/// (Sorgente, le altre rivelazioni, Vim, sola lettura) non fa niente.
+/// «Formula in riga» del «/» e di Inserisci: una formula in riga vuota nel
+/// cursore, col campo a fuoco. Così il dollaro scritto (`quiet`), ma soltanto
+/// con `mai`: coi segni a vista il dollaro battuto a mano è testo. Dove il
+/// campo non si apre (Sorgente, Vim, sola lettura) non fa niente.
 export function openInlineFormula(view: EditorView, quiet = false): boolean {
   const plugin = view.plugin(mathPlugin);
   const { main } = view.state.selection;
-  if (!plugin || !mathTouchable(view.state) || !main.empty || view.state.selection.ranges.length > 1) return false;
+  if (!plugin || !(quiet ? mathTouchable : mathOpenable)(view.state) || !main.empty || view.state.selection.ranges.length > 1) return false;
   plugin.openEmpty(main.head, quiet);
   return true;
 }
@@ -810,12 +905,12 @@ export function openInlineFormula(view: EditorView, quiet = false): boolean {
 /// Il blocco vuoto appena nato dal «/» (`$$`, una riga vuota, `$$`, col
 /// cursore nella riga vuota) si apre col campo del LaTeX a fuoco, come nel
 /// prototipo. La riga vuota se ne va: `$$\n\n$$` sono due paragrafi, mentre
-/// `$$\n$$` è una formula vuota. Dove la formula non si tocca (Sorgente, le
-/// altre rivelazioni, Vim) resta com'è, col cursore dove si scrive il TeX.
+/// `$$\n$$` è una formula vuota. Dove il campo non si apre (Sorgente, Vim)
+/// resta com'è, col cursore dove si scrive il TeX.
 export function openNewMathBlock(view: EditorView): boolean {
   const plugin = view.plugin(mathPlugin);
   const { state } = view;
-  if (!plugin || !mathTouchable(state) || !state.selection.main.empty) return false;
+  if (!plugin || !mathOpenable(state) || !state.selection.main.empty) return false;
   const line = state.doc.lineAt(state.selection.main.head);
   if (line.length > 0 || line.number <= 1 || line.number >= state.doc.lines) return false;
   const open = state.doc.line(line.number - 1);
@@ -824,7 +919,19 @@ export function openNewMathBlock(view: EditorView): boolean {
   plugin.entryFocus = true;
   // Fuori dalla cronologia: un Annulla toglie il blocco col «/formula» che
   // l'ha fatto, invece di tornare ai due paragrafi `$$` di mezzo.
-  view.dispatch({ changes: { from: open.to, to: line.to }, selection: { anchor: open.from }, scrollIntoView: true, userEvent: "input", annotations: Transaction.addToHistory.of(false) });
+  view.dispatch({ changes: { from: open.to, to: line.to }, selection: { anchor: open.from }, effects: setOpenFormula.of({ from: open.from, to: open.to, block: true }), scrollIntoView: true, userEvent: "input", annotations: Transaction.addToHistory.of(false) });
+  return true;
+}
+
+/// Un'azione dell'editor chiesta da una barra o da un menu (Inserisci): le due
+/// formule nascono col campo visuale aperto quando sono vuote, come dal «/»;
+/// con del testo scelto, o dentro una parola, lo racchiudono come sempre.
+export function runWithFormula(view: EditorView, id: string, run: () => boolean): boolean {
+  const { state } = view;
+  const { main } = state.selection;
+  if (id === "markdown.math" && main.empty && !state.wordAt(main.head) && !formulaAt(state, main.head) && openInlineFormula(view)) return true;
+  if (!run()) return false;
+  if (id === "markdown.mathblock") openNewMathBlock(view);
   return true;
 }
 
@@ -890,21 +997,29 @@ const mathClicks = Prec.highest(EditorView.domEventHandlers({
   },
 }));
 
-function hoverPreview(formula: LiveFormula, anchor: Element, owner: Lifetime): { popover: PopoverHandle; preview: Preview } {
+function hoverPreview(formula: LiveFormula, anchor: Element, owner: Lifetime, edit: { open(): void; back(): void } | null): { popover: PopoverHandle; preview: Preview } {
   const life = openLifetime();
   const shown = new Preview(life);
   shown.show(formula.tex);
+  const content = document.createElement("div");
+  content.className = "cm-fub-math-hover";
+  content.append(shown.element);
+  if (edit) content.append(editButton(life, edit.open, edit.back));
   const popover = openPopover({
     anchor,
-    content: shown.element,
+    content,
     placement: "top",
-    role: "presentation",
+    ...(edit ? { label: liveStrings.t("live.math.preview") } : { role: "presentation" }),
     className: "cm-fub-math-popover-surface",
     autoFocus: false,
     returnFocus: false,
     dismissOnOutside: false,
     lifetime: owner,
-    onClose: () => life.close(),
+    onClose: (reason) => {
+      life.close();
+      // Esc è del riquadro: chi stava su «Modifica» torna a scrivere.
+      if (reason === "escape") edit?.back();
+    },
   });
   return { popover, preview: shown };
 }
@@ -938,6 +1053,7 @@ export function mathPopovers(lookup: FormulaLookup): Extension {
   };
   return [
     formulaLookup.of(lookup),
+    openFormulaField,
     dollarRule,
     typedBlock,
     mathPlugin,

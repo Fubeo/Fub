@@ -29,6 +29,11 @@ export function revealRanges(state: EditorState): readonly SelectionRange[] {
   return state.field(held, false) ?? state.selection.ranges;
 }
 
+/// Il tasto del mouse è premuto: la rivelazione è ferma.
+export function revealHeld(state: EditorState): boolean {
+  return (state.field(held, false) ?? null) !== null;
+}
+
 /// Quanto dura al più la pausa fra le pressioni di un doppio clic: oltre, la
 /// posizione della prima non vale più. Il browser le conta già (`detail`).
 interface Press {

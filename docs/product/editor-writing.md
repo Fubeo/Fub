@@ -77,7 +77,7 @@ uno per uno, e niente li rimette o li toglie al posto di chi scrive.
 | titolo (`#`, e la riga sotto di `===`), citazione e riquadro (`>`) | col cursore sulla riga |
 | voce d'elenco (`-`, `1.`) e casella (`[ ]`) | col cursore sul segno: sul testo della voce resta il pallino |
 | codice recintato | col cursore nel blocco; i comandi A capo e Copia restano nella riga d'apertura |
-| formula `$$`, diagramma | col cursore nel blocco, con la resa sotto |
+| formula `$$`, diagramma | col cursore nel blocco, con la resa sotto; il pulsante «Modifica» apre [il campo visuale delle formule](editor-math.md) |
 | immagine | col cursore sul testo del collegamento, con l'immagine accanto (sotto, se è sola nel paragrafo) |
 | riquadro (`[!tipo]`) | col cursore sulla sua prima riga; sulle altre il riquadro resta com'era, con l'icona del tipo |
 | incorporato, scheda di un link | col cursore nel blocco, con la resa sotto; mentre si scrive la resa aspetta che ci si fermi |
@@ -97,7 +97,9 @@ uno per uno, e niente li rimette o li toglie al posto di chi scrive.
 - Ctrl+B e gli altri formati, senza testo scelto, aprono una coppia di segni a
   vista col cursore in mezzo; lasciata vuota, sparisce quando il cursore ne esce,
   con Esc, o con Backspace. Al bordo di un elemento ne escono, e subito fuori vi
-  rientrano, senza cambiare la nota.
+  rientrano, senza cambiare la nota. Lo stesso formato dato due volte di fila
+  riporta la nota com'era, carattere per carattere; uno sull'altro restano segni
+  di Markdown (Ctrl+I in un grassetto dà `***testo***`).
 - **Backspace** all'inizio del testo toglie il pallino o la casella di una voce;
   su un titolo e su una citazione, coi `#` e il `>` a vista, cancella un
   carattere.
@@ -106,7 +108,8 @@ uno per uno, e niente li rimette o li toglie al posto di chi scrive.
   nascosti: dopo `[il sito](http://…) ` **Ctrl+Backspace** toglie lo spazio e si
   ferma, e il segno torna a vista. Un indirizzo, un commento `%%…%%` o l'`^id` di
   un blocco nascosto resta nel file; un elemento di cui se ne va tutto il testo
-  se ne va coi suoi segni. Di un formato che va a capo, i segni seguono il testo
+  se ne va coi suoi segni, e i due pezzi rimasti accanto dello stesso formato
+  diventano uno. Di un formato che va a capo, i segni seguono il testo
   che resta: tolto l'inizio fino a fine riga, `**` passa alla riga dopo. Vale con
   ogni valore della preferenza e con più scelte insieme.
 - Il clic su una casella la spunta e lascia il cursore dov'era.

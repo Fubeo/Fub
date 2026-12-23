@@ -26,6 +26,7 @@ import { addProperty, moveProperty } from "./properties";
 import { frontmatterRange } from "./render";
 import { moveToColumn } from "./callout";
 import { toggleFormat } from "./format-toggle";
+import { EDIT_FORMULA_CHORD, editFormulaCommand } from "./math-open";
 import { renumberChanges, renumberLists } from "./renumber";
 
 // ── Formattazione inline ─────────────────────────────────────────────────────
@@ -1079,6 +1080,7 @@ const markdownKeymapSuffix: KeyBinding[] = [
   { key: "Mod-Alt-Shift-s", run: sortTableRows(-1) },
   { key: "Mod-Alt-c", run: sortTableColumns() },
   { key: "Mod-Alt-Shift-c", run: sortTableColumns(-1) },
+  { key: EDIT_FORMULA_CHORD, run: editFormulaCommand },
 ];
 
 export const markdownKeymap: KeyBinding[] = [...markdownKeymapPrefix, ...markdownKeymapSuffix];

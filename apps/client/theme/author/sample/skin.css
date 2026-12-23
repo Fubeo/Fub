@@ -13606,6 +13606,65 @@ button.cm-fub-page-icon:focus-visible {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
+/* «Modifica» sulla resa, col LaTeX a vista: accanto alla formula nel riquadro
+   sopra la riga; di un blocco, in un angolo e senza un posto suo, così comparire
+   non sposta niente. */
+.cm-fub-math-hover {
+  display: flex;
+  align-items: center;
+}
+.cm-fub-math-hover .cm-fub-math-edit {
+  margin-inline: 0 var(--space-3);
+}
+.cm-fub-math-edit {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.cm-fub-math-edit > svg {
+  width: 14px;
+  height: 14px;
+}
+.cm-editor .cm-content .cm-fub-math-live {
+  position: relative;
+}
+.cm-editor .cm-content .cm-fub-math-live > .cm-fub-math-edit {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  right: 0;
+  background: var(--sheet);
+}
+/* In fondo alla riga del `$$` che chiude, dove non c'è altro: una formula larga
+   quanto il foglio non ci passa sotto. */
+.cm-editor .cm-content .cm-fub-math-live[data-edit="line"] > .cm-fub-math-edit {
+  top: -28px;
+}
+@media (hover: hover) {
+  .cm-fub-math-edit:hover,
+  .cm-editor .cm-content .cm-fub-math-live > .cm-fub-math-edit:hover {
+    background: linear-gradient(var(--overlay-hover), var(--overlay-hover)), var(--sheet);
+    color: var(--text);
+  }
+}
+.cm-fub-math-edit:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
 /* Nella frase, la formula che si sta modificando. */
 .cm-editor .cm-content .cm-fub-math.cm-fub-math-on {
   border-radius: 5px;

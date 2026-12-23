@@ -64,6 +64,7 @@ import {
 } from "./commands";
 import { decodeDestination, escapeLinkLabel, linkDestination, normalizeLabel } from "./link-syntax";
 import { CALLOUT_TYPES } from "./kinds";
+import { EDIT_FORMULA_ACTION, EDIT_FORMULA_CHORD, editFormulaCommand, formulaAtCursor } from "./math-open";
 import { changePageClasses, writablePageClasses } from "./page/classes";
 import { PAGE_FONTS, PAGE_WIDE_ACTION, pageFontAction } from "./page/page-action-ids";
 
@@ -1159,6 +1160,7 @@ export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map<str
   ["markdown.highlight", { run: toggleHighlight, active: pressed("highlight"), prose: true }],
   ["markdown.code", { run: toggleInlineCode, active: pressed("code"), chord: "Mod-`" }],
   ["markdown.math", { run: toggleInlineMath, active: pressed("math"), prose: true }],
+  [EDIT_FORMULA_ACTION, { run: editFormulaCommand, applicable: formulaAtCursor, chord: EDIT_FORMULA_CHORD }],
   ["markdown.comment", { run: toggleComment, active: pressed("comment"), prose: true }],
   ["markdown.clear", { run: clearFormatting, applicable: wouldRun(clearFormatting), prose: true }],
   ["markdown.link", { run: toggleLink, active: pressed("link"), prose: true }],

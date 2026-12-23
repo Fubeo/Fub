@@ -36,7 +36,7 @@
 // Un tocco sceglie una cella; le due maniglie agli angoli della selezione si
 // tirano per allargarla; un tocco lungo apre il menu.
 
-import { resolvedLanguage, t, type Key } from "../../i18n/strings";
+import { resolvedLanguage, t } from "../../i18n/strings";
 import { iconButton, labelButton } from "../../kit";
 import { openLifetime, type Lifetime } from "../../ui/lifetime";
 import type { TableAlign, TableCaps, TableClipboard, TableEdit, TableMenuEntry, TableSize } from "../adapter";
@@ -45,6 +45,7 @@ import { structureEdit, TABLE_ALIGNS, TABLE_COMMANDS, tableCommand, type TableCo
 import { columnCompletion, type ColumnCompletion } from "../completion";
 import { editingIntent, sheetIntent, type TableFormat } from "../keys";
 import { boundedShape, dataEdge, isMultiCell, nextInRange, type Cell, type Move, type Range, type Shape } from "../navigation";
+import { sourceOffsetAt } from "./cell-caret";
 import { cellNear } from "./near";
 import { blank, columnName, inside, one, overlay } from "./pieces";
 
@@ -55,6 +56,7 @@ import { sumAbove } from "../sum";
 import { animate } from "../../moto";
 import { motionAllowed, offsetWithin, playChange, SELECT_EASE, SELECT_MS, selectionMoves, snapshotChange, type ChangeSnapshot } from "./motion";
 import { composingKey } from "../../kit/ime";
+import { tellOnce } from "./told";
 
 /// Ciò che la cornice chiede a chi ospita la tabella.
 export interface TableFrameHost {
@@ -144,22 +146,6 @@ const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsL
 
 /// Dove il fuoco va senza lasciare la tabella: il suo menu, la barra, un dialogo.
 const KEEPS_SELECTION = '[role="menu"], [role="dialog"], [role="toolbar"], [role="listbox"]';
-
-/// Gli avvisi che la Tabella dà una volta sola in una sessione: il primo
-/// completamento, la prima somma scritta come valore, il primo «=».
-const told = new Set<Key>();
-
-/// Dice `key` con `notice`, se in questa sessione non l'ha ancora detto.
-function tellOnce(notice: ((text: string) => void) | undefined, key: Key): void {
-  if (!notice || told.has(key)) return;
-  told.add(key);
-  notice(t(key));
-}
-
-/// Dimentica gli avvisi già dati: per le prove, che cominciano da capo.
-export function forgetToldNotices(): void {
-  told.clear();
-}
 
 /// Un'intestazione sotto il puntatore: il numero di una riga o la lettera di
 /// una colonna.
@@ -1493,8 +1479,11 @@ export class TableFrame {
   #dblclick(event: MouseEvent): void {
     const hit = this.#positionOf(event.target);
     if (hit?.kind !== "cell") return;
+    // In una cella già aperta il doppio clic è del suo testo: sceglie la parola.
+    const cell = this.#cells[hit.row]?.[hit.column];
+    if (!cell || event.target === this.#editing?.input) return;
     event.preventDefault();
-    this.#beginEditing(hit, "edit");
+    this.#beginEditing(hit, "edit", undefined, sourceOffsetAt(cell, this.#host.cellText(hit.row, hit.column), event.clientX, event.clientY));
   }
 
   #contextmenu(event: MouseEvent): void {

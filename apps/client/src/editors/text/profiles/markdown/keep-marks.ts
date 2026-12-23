@@ -22,7 +22,7 @@ import { signsHidden } from "../../live-reveal";
 import { withLineBreaks } from "../../line-breaks";
 import type { ElementMarks } from "./cursor-elements";
 import { openedPair } from "./empty-pair";
-import { brokenTwins, elementsTouching } from "./format-toggle";
+import { brokenTwins, elementsTouching, undoneGesture } from "./format-toggle";
 import { FORMATS, type HiddenIn, hiddenUnits, paragraphAt, type Unit } from "./hidden-units";
 
 /// Una modifica nelle posizioni del documento di prima.
@@ -156,6 +156,24 @@ function keptMarks(state: EditorState, cuts: readonly Cut[], units: readonly Uni
     for (let at = marks.closeFrom; at < marks.to; at++) if (deleted.has(at)) kept.add(at);
   }
   for (const unit of textless) for (let at = unit.from; at < unit.to; at++) if (deleted.has(at)) kept.add(at);
+  // Due elementi uguali che il taglio mette accanto diventano uno: `**al****ta**`
+  // non è più grassetto per nessuno. Da dentro a fuori, finché ce n'è.
+  const standing = elements.filter((marks) => !emptied.has(marks) && !every(marks.from, marks.to));
+  const same = (a: ElementMarks, b: ElementMarks) => state.sliceDoc(a.from, a.openTo) === state.sliceDoc(b.from, b.openTo)
+    && state.sliceDoc(a.closeFrom, a.to) === state.sliceDoc(b.closeFrom, b.to);
+  const away = (a: number, b: number) => {
+    for (let at = a; at < b; at++) if (!dropped.has(at) && (!deleted.has(at) || kept.has(at))) return false;
+    return true;
+  };
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const a of standing) for (const b of standing) {
+      if (a.to > b.from || dropped.has(a.closeFrom) || !away(a.to, b.from) || !same(a, b)) continue;
+      for (let at = a.closeFrom; at < a.to; at++) dropped.add(at);
+      for (let at = b.from; at < b.openTo; at++) dropped.add(at);
+      changed = true;
+    }
+  }
   const written = (at: number) => cuts.some((cut) => cut.insert && cut.from === at);
   const moved = movedSigns(state, elements.filter((marks) => !emptied.has(marks) && !every(marks.from, marks.to) && touched(marks.from, marks.to)), gone, written);
   for (const { from: at, to: end } of moved) for (let sign = at; sign < end; sign++) dropped.add(sign);
@@ -203,8 +221,13 @@ function hiddenAt(state: EditorState, cuts: readonly Cut[], hiddenIn: HiddenIn):
     // Senza un segno nel paragrafo non c'è niente di nascosto.
     if (!/[*_~^=<`[\]%\\]/.test(state.sliceDoc(block.from, block.to))) return [];
     const hidden = hiddenIn(state, block.from, block.to);
-    if (!hidden.some((span) => cuts.some((cut) => cut.from < span.to && span.from < cut.to))) return [];
-    return hiddenUnits(state, hidden);
+    // Con i segni sempre nascosti conta anche un taglio che li tocca soltanto:
+    // può portare via tutto il testo del loro elemento.
+    const edge = signsHidden(state) ? 1 : 0;
+    if (!hidden.some((span) => cuts.some((cut) => cut.from < span.to + edge && span.from < cut.to + edge))) return [];
+    const touches = (a: number, b: number) => cuts.some((cut) => cut.from < b && a < cut.to);
+    return hiddenUnits(state, hidden).filter((unit) => touches(unit.from, unit.openTo) || touches(unit.closeFrom, unit.to)
+      || (unit.from < unit.openTo && unit.openTo < unit.closeFrom && cuts.some((cut) => cut.from <= unit.openTo && unit.closeFrom <= cut.to)));
   });
 }
 
@@ -237,6 +260,7 @@ function guard(hiddenIn: HiddenIn): Extension {
     const carets = ranges.every((range) => range.empty);
     const userEvent = tr.annotation(Transaction.userEvent);
     // Un gesto di formato (`input` e basta) toglie e cambia segni di proposito.
+    if (tr.annotation(undoneGesture)) return tr;
     const command = userEvent === "input";
     const several = ranges.length > 1;
     if (!command) {

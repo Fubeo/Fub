@@ -123,7 +123,7 @@ import {
   type MarkdownLinkAt,
 } from "./menu";
 import { loadKatex, readOptions } from "./math";
-import { editFormulaAt, placeFormulaAt } from "./math-live";
+import { EDIT_FORMULA_CHORD, editFormulaAt, placeFormulaAt, runWithFormula } from "./math-live";
 import { mathmlHtml, equationMathml } from "./math/paste";
 import { toBlock, toInline } from "./math/place";
 import { linkDialogOpener } from "./link-dialog";
@@ -1623,7 +1623,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
       if (!engine.readState((state) => markdownActionState(action, state)).enabled) return false;
       const given = actionParams(id, params);
       const command = Object.keys(given).length > 0 ? action.withParams?.(given) : action.run;
-      return command ? engine.runCommand(command) : false;
+      return command ? engine.runViewCommand((view) => runWithFormula(view, id, () => engine.runCommand(command))) : false;
     },
     chord(id) {
       if (id === "text.undo") return "Mod-z";
@@ -2047,7 +2047,7 @@ export function mountMarkdownSurface(context: SurfaceMountContext, opts: Markdow
     return {
       target: { kind: "block", label: s("blocks.kind.math"), name: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex },
       context: [
-        ...(writable ? [{ id: "markdown.math.edit", label: s("live.math.menu.edit"), icon: "pen", run: () => void engine.runViewCommand((view) => editFormulaAt(view, pos)) }] : []),
+        ...(writable ? [{ id: "markdown.math.edit", label: s("live.math.menu.edit"), icon: "pen", chord: EDIT_FORMULA_CHORD, run: () => void engine.runViewCommand((view) => editFormulaAt(view, pos)) }] : []),
         { id: "markdown.math.copy_latex", label: s("live.math.menu.copy_latex"), icon: "copy", run: () => copyText(formula.tex, s("live.math.menu.copied_latex", { tex: formula.tex.length > 60 ? `${formula.tex.slice(0, 59)}…` : formula.tex })) },
         ...(writable && toPlace !== null ? [{
           id: formula.block ? "markdown.math.to_inline" : "markdown.math.to_block",
