@@ -64,6 +64,7 @@ import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { trackScroll } from "../../../ui/scroll-metrics";
 import { MAX_LAYER_NAME } from "./layers";
 import { signOf, signTitle } from "./object-signs";
+import { spotIn, type DropMark, type Spot } from "./objects-entries";
 import { cleanName, NAME_MAX } from "./naming";
 import { wireNameField } from "./name-field";
 import { composingKey } from "../../../kit/ime";
@@ -199,6 +200,8 @@ export interface ObjectTreeOptions {
   /// Porta le voci `keys` in `drop`, o dice perché no. Le chiavi di dopo,
   /// nello stesso ordine; `null` se non si sono spostate.
   onMove?(keys: readonly string[], drop: TreeDrop): readonly string[] | null;
+  /// La voce di cui si scriveva il nome non c'è più, e `name` è rimasto fuori.
+  onNameLost?(name: string): void;
   /// Alt e una freccia non hanno dove portare la voce `key`: è già davanti a
   /// tutto (`front`), o dietro.
   onEdge?(key: string, front: boolean): void;
@@ -212,6 +215,10 @@ export interface ObjectTree {
   /// Le voci e la selezione di adesso. Se il fuoco non è nell'albero, la riga
   /// attiva va al primo oggetto scelto.
   update(entries: readonly TreeEntry[], selection: readonly string[], count: number): void;
+  /// Il disegno è cambiato da fuori, prima di `update`: `now` dà la chiave di
+  /// adesso di una voce, `null` se non c'è più o non si sa quale sia. Il nome
+  /// che si sta scrivendo resta alla sua voce.
+  follow(now: (key: string) => string | null): void;
   focus(): void;
   /// Individua oggetto: apre i livelli e i gruppi che contengono `key`, ne fa la riga attiva e la
   /// porta in vista, senza prendere il fuoco. Falso se la voce non c'è.
@@ -237,21 +244,6 @@ interface Row {
   readonly open: boolean;
   /// Col filtro, una riga che c'è per ciò che contiene: non è trovata lei.
   readonly context: boolean;
-}
-
-/// Dove sta una voce: chi la contiene, `null` in cima, e i suoi fratelli in
-/// ordine di documento.
-interface Spot {
-  readonly parent: TreeEntry | null;
-  readonly list: readonly TreeEntry[];
-}
-
-/// Il segno di dove andrebbe ciò che si trascina: una linea sopra o sotto la
-/// riga `index`, rientrata di `depth` passi, o la riga che lo accoglie.
-interface DropMark {
-  readonly index: number;
-  readonly place: "before" | "after" | "inside";
-  readonly depth: number;
 }
 
 /// Il puntatore premuto su una riga, finché non diventa un trascinamento.
@@ -376,6 +368,10 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   field.className = "draw-object-rename";
   field.autocomplete = "off";
   let renaming: string | null = null;
+  /// L'albero si rifà: il campo che cambia posto perde il fuoco, e non si chiude.
+  let settling = false;
+  /// Il nome con cui il campo si è aperto.
+  let opening = "";
 
   let press: Press | null = null;
   let drag: Drag | null = null;
@@ -808,24 +804,15 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   /// Le righe che stanno in una pagina dell'albero.
   const page = (): number => Math.max(1, Math.floor((metrics.height() || ROW_PX * 10) / ROW_PX) - 1);
 
-  /// La voce di chiave `key` fra quelle di adesso, anche senza riga.
-  const entryOf = (key: string): TreeEntry | null => {
-    const visit = (list: readonly TreeEntry[]): TreeEntry | null => {
-      for (const entry of list) {
-        if (entry.key === key) return entry;
-        const inner = visit(entry.children);
-        if (inner !== null) return inner;
-      }
-      return null;
-    };
-    return visit(entries);
-  };
+  /// Dove sta, e qual è, la voce `key` fra quelle di adesso, anche senza riga.
+  const locate = (key: string): Spot | null => spotIn(entries, key);
+  const entryOf = (key: string): TreeEntry | null => locate(key)?.entry ?? null;
 
   /// Chiude il campo del nome: con `write` dà il nome scritto, se è un
   /// altro; con `refocus` il fuoco torna all'albero.
   const finishRename = (write: boolean, refocus: boolean): void => {
     const key = renaming;
-    if (key === null) return;
+    if (key === null || settling) return;
     renaming = null;
     const name = cleanName(field.value);
     field.parentElement?.removeAttribute("data-renaming");
@@ -845,6 +832,15 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     }
   };
 
+  /// La voce del campo del nome non c'è più: il campo se ne va, e il nome
+  /// scritto si dice.
+  const loseRename = (): void => {
+    const name = cleanName(field.value);
+    const written = name !== "" && name !== opening;
+    finishRename(false, true);
+    if (written) options.onNameLost?.(name);
+  };
+
   /// Apre il campo del nome sulla riga della voce `key`, che diventa quella
   /// attiva.
   const startRename = (key: string): boolean => {
@@ -858,6 +854,9 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
     const item = rendered.get(key);
     if (item === undefined) return false;
     field.value = row.entry.name ?? "";
+    opening = cleanName(field.value);
+    // Senza un nome la riga dice che cos'è: la frase resta finché non si batte.
+    field.placeholder = shownOf(row.entry);
     field.maxLength = row.entry.layer ? MAX_LAYER_NAME : NAME_MAX;
     field.setAttribute("aria-label", t("draw.objects.rename", { name: row.entry.label() }));
     renaming = key;
@@ -928,19 +927,6 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   });
 
   // --- Spostare -------------------------------------------------------------
-
-  /// Dove sta la voce `key` fra quelle di adesso, anche senza riga.
-  const locate = (key: string): Spot | null => {
-    const visit = (list: readonly TreeEntry[], parent: TreeEntry | null): Spot | null => {
-      for (const entry of list) {
-        if (entry.key === key) return { parent, list };
-        const inner = visit(entry.children, entry);
-        if (inner !== null) return inner;
-      }
-      return null;
-    };
-    return visit(entries, null);
-  };
 
   /// Le voci che un gesto sulla riga `row` sposta: un livello va da solo, una
   /// riga scelta con le altre scelte, se no lei.
@@ -1501,7 +1487,24 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
   return {
     element,
     header,
+    follow(now) {
+      // Un trascinamento con le chiavi di prima porterebbe via altre voci.
+      if (drag !== null && drag.keys.some((key) => now(key) !== key)) endDrag(false);
+      if (renaming === null) return;
+      const [was, key] = [renaming, now(renaming)];
+      if (key === null) return loseRename();
+      if (key === was) return;
+      // La riga col campo passa alla chiave nuova, e chi l'aveva prende la sua.
+      const [item, other] = [rendered.get(was), rendered.get(key)];
+      if (other === undefined) rendered.delete(was);
+      else rendered.set(was, other);
+      if (item !== undefined) rendered.set(key, item);
+      if (active === was) active = key;
+      if (anchor === was) anchor = key;
+      renaming = key;
+    },
     update(next, selection, total) {
+      const typing = renaming !== null && document.activeElement === field;
       if (next !== entries) [specs, folded] = [new WeakMap(), new WeakMap()];
       entries = next;
       count = total;
@@ -1521,7 +1524,8 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       flatten();
       // Una voce che se ne va si porta via il suo campo del nome, la sua
       // miniatura e il trascinamento che la porta.
-      if (renaming !== null && indexOf(renaming) < 0) finishRename(false, true);
+      if (renaming !== null && indexOf(renaming) < 0) loseRename();
+      settling = renaming !== null;
       for (const [key, kept] of thumbs) {
         if (docOrder.has(key)) continue;
         kept.life.close();
@@ -1538,6 +1542,8 @@ export function createObjectTree(life: Lifetime, options: ObjectTreeOptions): Ob
       } else {
         render();
       }
+      if (typing && renaming !== null && document.activeElement !== field) field.focus({ preventScroll: true });
+      settling = false;
       if (drag !== null) trackDrag(drag.x, drag.y);
     },
     focus() {

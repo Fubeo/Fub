@@ -508,6 +508,7 @@ export const EN_ESPLORA: Record<keyof typeof IT_ESPLORA, string> = {
 "components.refused.core": "“{name}” is always on: Fub does not work without it.",
 "components.refused.unknown": "Fub does not know the component “{name}”.",
 "components.refused.required": "“{name}” is needed by {names}.",
+"components.refused.held": "Nothing was turned off, because some open work was not recorded: {reason}.",
 "components.refused.profile": "Fub does not know the profile “{name}”.",
 "components.failed": "Choice not applied: {reason}",
 "components.unreadable": "The components of this vault cannot be read right now.",

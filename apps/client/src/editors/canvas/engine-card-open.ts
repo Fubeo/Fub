@@ -205,13 +205,13 @@ export const cardOpenMethods = {
    * carica, anche perché l'ha appena accesa il gesto (il foglio), ci si entra
    * quando arriva (`_awaitCard`).
    */
-  _enterOrEdit(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null): void {
+  _enterOrEdit(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): void {
     this._dropCardWait();
-    if (node.type === "file" && this._fileGesture(node, from)) return;
-    if (node.type !== "text" && (this._beginWriting(node.id, from) || this._enterCard(node.id))) return;
+    if (node.type === "file" && this._fileGesture(node, from, point)) return;
+    if (node.type !== "text" && (this._beginWriting(node.id, from, point) || this._enterCard(node.id))) return;
     const entry = this._cards.get(node.id);
     if (node.type === "file" && entry && this._fileShowing(entry) === "loading") {
-      this._awaitCard(entry, from);
+      this._awaitCard(entry, from, point);
       return;
     }
     this._beginCardEdit(node);
@@ -225,7 +225,7 @@ export const cardOpenMethods = {
    * mostra: il gesto va a entrare o al campo, come prima. Con `from` sul
    * pulsante della scheda, il gesto è del pulsante: il suo clic ha già fatto l'azione.
    */
-  _fileGesture(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null): boolean {
+  _fileGesture(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): boolean {
     const entry = this._cards.get(node.id);
     if (!entry) return false;
     const showing = this._fileShowing(entry);
@@ -233,7 +233,7 @@ export const cardOpenMethods = {
     const button = from instanceof Element ? from.closest("button") : null;
     if (button !== null && entry.body.contains(button)) return true;
     if (showing === "loading") {
-      this._awaitCard(entry, from);
+      this._awaitCard(entry, from, point);
       return true;
     }
     if (showing === "unreadable") {
@@ -335,7 +335,7 @@ export const cardOpenMethods = {
    * scheda scrive in un altro file, con la sua sessione e la sua sola
    * lettura, che dice la porta.
    */
-  _beginWriting(this: CanvasEngine, id: string, from?: EventTarget | null): boolean {
+  _beginWriting(this: CanvasEngine, id: string, from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): boolean {
     if (this._writingId === id) return true;
     const entry = this._cards.get(id);
     const view = entry?.view;
@@ -343,7 +343,7 @@ export const cardOpenMethods = {
     if (!this._enterCard(id)) return false;
     let started = false;
     try {
-      started = view.edit(from) === true;
+      started = view.edit(from, point) === true;
     } catch (error) {
       console.warn(`canvas: nella scheda ${id} non si scrive`, error);
     }

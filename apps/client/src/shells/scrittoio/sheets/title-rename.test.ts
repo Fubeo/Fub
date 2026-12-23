@@ -310,6 +310,14 @@ describe("aprire il campo", () => {
     expect(label.textContent).toBe("sheet.title.field Nota");
   });
 
+  it("il campo tiene la larghezza del nome letto, così i vicini non si spostano", () => {
+    const bar = pane("main", "Guida/Nota.md");
+    mountTitleRename(lifetime);
+    crumbOf(bar).getBoundingClientRect = () => new DOMRect(320, 32, 61.5, 19);
+    dblclick(crumbOf(bar));
+    expect(bar.querySelector<HTMLElement>(".sheet-title-edit")!.style.getPropertyValue("--title-w")).toBe("61.5px");
+  });
+
   it("F2 col fuoco sul titolo apre il campo; F2 altrove no", () => {
     const bar = pane("main", "Guida/Nota.md");
     mountTitleRename(lifetime);

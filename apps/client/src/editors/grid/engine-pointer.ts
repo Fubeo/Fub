@@ -145,11 +145,13 @@ export const pointerMethods = {
     this._selectionChanged();
   },
 
-  /// Ciò che ogni pressione fa per prima alla cella aperta. Una formula che
-  /// aspetta un operando prende il riferimento, e la pressione è sua (vero);
-  /// altrimenti si conferma prima di scegliere altro, come in un foglio di
-  /// calcolo: il disegno che segue tiene la cella sotto il puntatore.
+  /// Ciò che ogni pressione fa per prima a ciò che si scrive. Una casella di
+  /// testo si conferma (le pressioni sul suo campo non arrivano qui). Una
+  /// formula che aspetta un operando prende il riferimento, e la pressione è
+  /// sua (vero); altrimenti si conferma prima di scegliere altro, come in un
+  /// foglio di calcolo: il disegno che segue tiene la cella sotto il puntatore.
   _pressTaken(this: GridEngine, event: PointerEvent): boolean {
+    this._finishObjectText(true);
     const editing = this._editing;
     if (!editing) return false;
     if (this._pointerReference(event)) return true;
@@ -831,11 +833,11 @@ export const pointerMethods = {
     }
     const object = target.closest<HTMLElement>(".grid-object");
     if (object) {
-      if (object.dataset.object) this._beginObjectText(object.dataset.object);
+      if (object.dataset.object) this._beginObjectText(object.dataset.object, { x: event.clientX, y: event.clientY });
       return;
     }
     const position = this._pressedCell(target, event.clientX, event.clientY);
-    if (position) this._beginEditing("cell", this._anchorOf(position), undefined, "edit");
+    if (position) this._beginEditing("cell", this._anchorOf(position), undefined, "edit", { x: event.clientX, y: event.clientY });
   },
 
   /// Il menu del tasto destro dietro una formula in prova si apre al suo
@@ -902,10 +904,13 @@ export const pointerMethods = {
       this._showSheetAt(index);
       return "sheet";
     }
-    const key = element.closest<HTMLElement>(".grid-object")?.dataset.object ?? null;
+    const key = this._objectKeyAt(element);
+    // Sul testo che si scrive il menu è della sua casella, già scelta: il
+    // testo entra quando il menu prende il fuoco.
+    if (key && key === this._objectText?.key) return "object";
     if (key && this._objectByKey(key)) {
       this._dropLeap();
-      this._finishEditing(true, "input", false);
+      this._closeWriting();
       this._selectObject(key);
       return "object";
     }
@@ -925,7 +930,7 @@ export const pointerMethods = {
       return tab !== null && tab.dataset.sheetId !== this._sheet().id;
     }
     if (!this._viewport.contains(element)) return false;
-    if (this._objectByKey(element.closest<HTMLElement>(".grid-object")?.dataset.object ?? null)) return true;
+    if (this._objectByKey(this._objectKeyAt(element))) return true;
     const hit = this._pressedCell(element, x, y) ?? this._hit(x, y, false);
     return hit !== null && this._menuChoice(hit) !== null;
   },
@@ -956,7 +961,7 @@ export const pointerMethods = {
     if (this._selectedObject !== null) this._selectObject(null);
     const next = this._menuChoice(hit);
     if (!next) return;
-    this._finishEditing(true, "input", false);
+    this._closeWriting();
     this._others = [];
     this._selection = next;
     this._syncFormulaBar();

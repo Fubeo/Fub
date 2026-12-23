@@ -446,6 +446,8 @@ describe("il nome", () => {
     expect(input.closest('[data-key="b"]')).not.toBeNull();
     expect(input.closest('[data-key="b"]')!.hasAttribute("data-renaming")).toBe(true);
     expect(input.value).toBe("");
+    // Un oggetto senza nome: la frase che la riga mostrava resta al suo posto.
+    expect(input.placeholder).toBe("Oggetto b");
     expect(input.getAttribute("aria-label")).toBe("Nome di Oggetto b");
     expect(document.activeElement).toBe(input);
     // I tasti del campo sono suoi: non muovono la riga attiva.

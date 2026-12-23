@@ -57,7 +57,15 @@ disegno disegnano nello stesso livello, e la scelta resta quando l'editor si
 rimonta o il file si rilegge, finché il documento resta aperto. Se il livello
 corrente se ne va (cancellato da un altro riquadro, dal testo, annullato) si
 disegna nel livello più alto che si vede e non è bloccato; se torna, con
-Annulla o Ripeti, torna corrente. Nel Completo, Oggetto › Disponi › **Sposta sul
+Annulla o Ripeti, torna corrente. Lo stesso vale per un livello che un altro
+programma ha scritto senza un id: se dopo un cambio da fuori Fub non lo
+riconosce con certezza, il pulsante mostra il livello più alto invece di
+indicarne un altro. In un livello così, se non è quello in cui il Completo
+disegnerebbe da sé, i suoi strumenti si fermano e un avviso offre **Prepara il
+livello**: un passo che si annulla e non cambia il disegno, poi ci si disegna.
+Un nome che si sta scrivendo resta sul suo oggetto anche
+se il disegno cambia da fuori; se l'oggetto se ne va, un annuncio dice il nome
+non dato. Nel Completo, Oggetto › Disponi › **Sposta sul
 livello corrente** porta gli oggetti scelti in cima a quel livello; un livello
 corrente nascosto o bloccato non li riceve, e l'annuncio dice perché.
 
@@ -76,7 +84,8 @@ Il nome di un oggetto è il suo primo `title`, lo stesso nome con cui lo dice
 uno screen reader: la riga lo mostra dopo il tipo, «Rettangolo «Tetto»,
 Nero». Un livello ha il suo nome in `fub:layer`, come dice [Disegni](drawing.md).
 
-`F2`, o un doppio clic sul nome, apre sulla riga il campo del nome: `Invio`
+`F2`, o un doppio clic sul nome, apre sulla riga il campo del nome (senza un nome
+resta in grigio ciò che la riga diceva): `Invio`
 lo scrive, `Esc` lo lascia com'era, e uscire dal campo lo scrive anche lui. Un
 doppio clic altrove sulla riga apre le proprietà, come `Invio`. Sul foglio lo
 stesso campo si apre con `F2`, se l'oggetto scelto non è un testo, e con

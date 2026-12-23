@@ -401,6 +401,8 @@ export interface EditorDress {
   readonly size: number;
   readonly padLeft: number;
   readonly padRight: number;
+  /// La cella va a capo sulla sua larghezza.
+  readonly wrap: boolean;
 }
 /// Quanto il testo della cella aperta ha di margine oltre la sua misura: il
 /// cursore alla fine, e gli arrotondamenti della misura sulla tela.

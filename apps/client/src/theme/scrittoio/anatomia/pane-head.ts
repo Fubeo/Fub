@@ -18,6 +18,8 @@ export const PANE_HEAD: PartAnatomy = {
         "ph-dir",
         "ph-name",
         "sheet-title",
+        // Il campo del titolo che si rinomina sul posto.
+        "sheet-title-edit",
         "ph-dirty",
         "ph-count",
         "ph-tabs",

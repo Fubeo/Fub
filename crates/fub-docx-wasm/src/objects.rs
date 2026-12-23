@@ -87,8 +87,10 @@ impl Docs {
     /// Gli oggetti chiesti: `{"objects": [oggetto | null, …], "revision"}`. Un
     /// oggetto è `{"page", "x", "y", "w", "h", "deg", "flipH", "flipV", "pos",
     /// "wrap", "kind", "movable", "resizable", "min", "textBox", "boxes",
-    /// "hf", "svg", "alt"}`: il rettangolo è quello non ruotato, in punti;
-    /// `boxes` sono le caselle di testo di un gruppo; `svg` è la chiave del disegno di
+    /// "parts", "hf", "svg", "alt"}`: il rettangolo è quello non ruotato, in punti;
+    /// `boxes` sono le caselle di testo di un gruppo, sulla pagina e diritte anche
+    /// in un gruppo ruotato, come si vedono; `parts` le storie che mostra, la sua o
+    /// quelle delle `boxes` nello stesso ordine; `svg` è la chiave del disegno di
     /// Fub ([`Docs::media`] ne dà i byte), nulla per gli altri.
     pub fn objects(&mut self, handle: Handle, request_bytes: &[u8]) -> Result<String, Failure> {
         let req: ObjectsRequest = request(request_bytes)?;
@@ -163,7 +165,7 @@ impl Docs {
             }
             None => {
                 if let Some(sel) = &req.sel {
-                    doc.select_to_change(sel)?;
+                    doc.select(sel)?;
                 }
                 None
             }
@@ -183,6 +185,7 @@ impl Docs {
                 params["alt"] = json!(alt);
             }
         }
+        doc.stories.before_command(&doc.session);
         doc.session.run(id, &params)?;
 
         let pos = match &old {
@@ -250,6 +253,7 @@ impl Docs {
         }
         doc.session.sel = whole(&pos);
         doc.session.touch();
+        doc.stories.after_command(&doc.session, false);
         doc.revision += 1;
         Ok(doc.outcome(&before, json!({ "pos": pos }), None))
     }
@@ -296,14 +300,17 @@ fn find_drawing(doc: &Document, layout: &DocLayout, of: &DrawingRef) -> Option<P
         .find(same)
 }
 
+/// Una casella di testo di un gruppo: dove sta sulla pagina, e la sua storia.
+type GroupBox = ([f32; 4], u32);
+
 /// Gli oggetti che una pagina mostra, quello più in alto per primo: il corpo,
 /// poi l'intestazione e il piè di pagina, come li cerca il motore; con ognuno
-/// le caselle di testo del suo gruppo, e se sta nell'intestazione o nel piè di
+/// le caselle di testo del suo gruppo e le loro storie, e se sta nell'intestazione o nel piè di
 /// pagina (anche dentro una loro casella di testo).
 fn placed_objects(
     page: &Page,
     index: usize,
-) -> impl Iterator<Item = (ObjectHit, Vec<[f32; 4]>, bool)> + '_ {
+) -> impl Iterator<Item = (ObjectHit, Vec<GroupBox>, bool)> + '_ {
     [
         (&page.items, false),
         (&page.header, true),
@@ -338,7 +345,8 @@ fn placed_objects(
             },
             group_boxes
                 .iter()
-                .map(|(r, _)| [r.x, r.y, r.w, r.h])
+                // Il motore le dà rispetto al gruppo, già portate al loro posto.
+                .map(|(r, part)| ([rect.x + r.x, rect.y + r.y, r.w, r.h], *part))
                 .collect(),
             hf,
         )),
@@ -391,7 +399,7 @@ fn object_json(doc: &Document, layout: &DocLayout, hit: &ObjectHit) -> Option<Va
     hit_json(doc, hit, &boxes, hf)
 }
 
-fn hit_json(doc: &Document, hit: &ObjectHit, boxes: &[[f32; 4]], hf: bool) -> Option<Value> {
+fn hit_json(doc: &Document, hit: &ObjectHit, boxes: &[GroupBox], hf: bool) -> Option<Value> {
     let pos = hit.pos();
     let object = object_at(doc, &pos)?;
     let kind = match object {
@@ -422,7 +430,8 @@ fn hit_json(doc: &Document, hit: &ObjectHit, boxes: &[[f32; 4]], hf: bool) -> Op
         "resizable": !frozen,
         "min": if kind == "text" { 18.0 } else { 4.0 },
         "textBox": hit.text_box.is_some(),
-        "boxes": boxes,
+        "boxes": boxes.iter().map(|(area, _)| area).collect::<Vec<_>>(),
+        "parts": hit.text_box.into_iter().chain(boxes.iter().map(|(_, part)| *part)).collect::<Vec<_>>(),
         "hf": hf,
         "svg": svg_at(doc, &pos),
         "alt": object.alt_text(),
@@ -497,6 +506,7 @@ fn equation_json(doc: &Document, layout: &DocLayout, pos: &Pos, hint: usize) -> 
         "min": 0.0,
         "textBox": false,
         "boxes": [],
+        "parts": [],
         "hf": in_margin(doc, pos.story),
         "svg": null,
         "alt": "",

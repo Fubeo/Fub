@@ -375,6 +375,29 @@ describe("la verifica dell'accessibilità, nel Completo", () => {
     expect(problems()).toEqual(["Nota: Un testo si legge poco", "Avviso: Un’immagine non ha una descrizione"]);
   });
 
+  it("con un testo da fuori la descrizione che si scrive resta alla sua immagine; senza più lei, lo si dice", () => {
+    const foto = (href: string): string => `<image x="0" y="0" width="40" height="40" href="${href}"/>`;
+    const con = (...nomi: string[]): string => doc(`<title>Prova</title>${nomi.map(foto).join("")}`);
+    mount(con("a.png", "b.png", "c.png"));
+    button().click();
+    action(1, "describe").click();
+    const field = (): HTMLInputElement | null => panel().querySelector<HTMLInputElement>(".draw-access-describe");
+    field()!.value = "La barca";
+    banco.editor.setEngine(SceneEngine.open(con("b.png", "c.png")));
+    vi.advanceTimersByTime(250);
+    expect(document.activeElement).toBe(field());
+    key("Enter", {}, field()!);
+    expect(banco.editor.engine.text).toMatch(/href="b\.png"[^>]*>[^<]*<title>La barca|<image[^>]*href="b\.png"[^>]*La barca/);
+    vi.advanceTimersByTime(250);
+    action(0, "describe").click();
+    field()!.value = "Il molo";
+    banco.editor.setEngine(SceneEngine.open(con("b.png")));
+    vi.advanceTimersByTime(250);
+    expect(field()).toBeNull();
+    expect(spoken()).toContain("Il molo");
+    expect(banco.editor.engine.text).not.toContain("Il molo");
+  });
+
   it("un'immagine si descrive nella riga, o si dichiara decorativa, ciascuna in un passo", () => {
     mount(POOR);
     button().click();

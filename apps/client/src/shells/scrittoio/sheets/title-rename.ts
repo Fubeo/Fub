@@ -314,6 +314,8 @@ export function mountTitleRename(lifetime: Lifetime): void {
     holder.append(field.element);
     const mine: Edit = { doc, bar, crumb, holder, input: field.input, life, busy: false, note: null };
     edit = mine;
+    // Il campo tiene il posto del nome letto: i vicini non si spostano.
+    holder.style.setProperty("--title-w", `${crumb.getBoundingClientRect().width}px`);
     crumb.hidden = true;
     crumb.after(holder);
     // Il fuoco che esce lascia il nome di prima: chi chiude Fub si ferma sul

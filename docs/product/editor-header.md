@@ -299,7 +299,9 @@ Le scene `testata-*` e `mobile-testata` del banco la fotografano.
   nasconde in Scrittura (`titleFold`) e lo riscrive con la rinomina
   (`retitleView`), `page/header.ts` lo segna in Lettura e
   `skin/document-meta.css` lo nasconde; `shells/scrittoio/sheets/title-rename.ts`
-  lo riscrive dopo la rinomina dal titolo del foglio;
+  lo riscrive dopo la rinomina dal titolo del foglio; il suo campo sta sul nome
+  letto, largo uguale (`--title-w`), e cresce solo col testo, così il numerino
+  dei documenti aperti non si sposta;
 - `apps/client/src/editors/text/profiles/markdown/page/properties/`: le
   righe delle proprietà (`row.ts`), il tipo di una riga e il registro
   (`kind.ts`), gli editor dei tipi (`editors.ts`), il menu della proprietà

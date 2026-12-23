@@ -417,8 +417,12 @@ export const MAX_GRID_OBJECT_SVG_BYTES = 1024 * 1024;
 /** I byte di un'immagine in base64, al più (`MAX_GRID_MEDIA_BYTES`). */
 export const MAX_GRID_MEDIA_BYTES = 3 * 1024 * 1024;
 
+/** I caratteri di una forma che un comando scrive, al più: una forma che ne porta
+ * uno in più nel file è più lunga, e non si modifica (`MAX_GRID_SHAPE_TEXT_CHARS`). */
+export const MAX_GRID_SHAPE_TEXT_CHARS = 32_767;
+
 /** Il testo di una forma, al più (`MAX_GRID_SHAPE_TEXT_BYTES`). */
-export const MAX_GRID_SHAPE_TEXT_BYTES = 64 * 1024;
+export const MAX_GRID_SHAPE_TEXT_BYTES = 128 * 1024;
 
 /** I tipi d'immagine che una finestra porta (`GRID_MEDIA_TYPES`). */
 export const GRID_MEDIA_TYPES: readonly string[] = [

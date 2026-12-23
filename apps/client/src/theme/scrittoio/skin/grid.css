@@ -280,10 +280,21 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+/* La casella che si scrive è la casella: il suo fondo, la sua voce e il suo
+   margine (`_beginObjectText`); cambia l'anello, che sta dentro e non prende
+   posto. Il testo disegnato si nasconde nella struttura. */
 .grid-object-text-editor {
-  border: 2px solid var(--accent);
-  background: var(--bg-elev);
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--accent);
   color: var(--doc-fg);
+  line-height: 1.2;
+}
+.grid-object-text-editor:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 /* I segni della selezione prendono `--grid-mark` (in `structure.css`).
    Il rettangolo: quattro lati di 2 px, uno sul filo e uno dentro; la cella
@@ -469,14 +480,13 @@
 }
 /* I segni della griglia sulla carta del file prendono l'accento della carta
    (la regola è in `structure.css`, che ridichiara i ruoli); qui la cella in
-   modifica e il testo di un oggetto hanno il fondo della carta, sotto
-   l'inchiostro della carta, non quello dei pannelli (il quadratino del
+   modifica ha il fondo della carta, sotto l'inchiostro della carta, non
+   quello dei pannelli (il quadratino del
    riempimento ha il bordo della carta da sé, `.grid-mark-handle`). La cella
    aperta nel livello dei segni prende poi la carta della sua cella
    (`--file-fill`, in `structure.css`), che pesa di più e ricade sullo stesso
    `--doc-bg`. */
-.look-file .grid-cell-editor,
-.look-file .grid-object-text-editor {
+.look-file .grid-cell-editor {
   background: var(--doc-bg);
 }
 /* Una cella di una cartella di Excel che legge una cella cambiata mostra

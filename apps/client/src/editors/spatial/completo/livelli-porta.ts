@@ -150,7 +150,7 @@ export function creaPortaLivelli(dipendenze: DipendenzePorta): PortaLivelli {
       // Un livello nuovo e una raccolta non hanno bisogno dei numeri: la lettura si salta.
       let numeri: ReadonlyMap<string, number> = new Map();
       if (richiesta.kind !== "nuovo" && richiesta.kind !== "raccogli") {
-        const lettura = await sessione.comando({ id: "disegno.document.inspect", selection: [], value: {}, preview: false });
+        const lettura = await sessione.comando({ id: "disegno.document.inspect", selection: [], value: {}, preview: false }, { nonScrive: true });
         if (lettura === null || "kind" in lettura || lettura.refused !== null || dipendenze.vita.closed) return nativo;
         numeri = numeriDeiLivelli(livelliDi(lettura.reading));
       }

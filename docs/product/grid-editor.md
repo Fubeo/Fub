@@ -138,6 +138,27 @@ se intanto si passa a Visualizzazione; se l'host lo rifiuta un avviso lo dice. G
 rispondono si aspettano altrettanto, poi quell'incolla si salta con un avviso e
 il resto si fa.
 
+Il testo di una **casella di testo** aperta segue le regole della cella aperta
+(`engine-object-text.ts`): un clic altrove, un'altra linguetta, un comando, Salva
+e Annulla prima lo confermano, nella sua casella e nel suo foglio, senza spostare
+la selezione di chi intanto è altrove. Scorrere non la chiude, e nemmeno passare
+a un'altra finestra. Il numero di una casella cambia a ogni apertura del file,
+e con un Annulla oltre un salvataggio: dopo, il testo entra solo se è certo che è
+lei. Le righe e le colonne non possono essersi spostate, come per una cella, e al
+suo posto, con la sua misura, ce n'era e ce n'è una sola. Se il file è cambiato
+da fuori devono essere al loro posto anche gli oggetti che le stanno attorno, e
+il suo testo dev'essere quello di prima; se invece il testo l'ha cambiato un
+altro riquadro si sceglie fra il proprio e quello nuovo. Quando non è certo, o il
+foglio rifiuta il testo, niente si scrive: l'avviso ne riporta l'inizio (200
+caratteri) e il testo intero va negli appunti; più caselle rifiutate insieme si
+dicono insieme, con le celle rifiutate fra loro, e ci vanno tutte. Lo stesso
+succede a un testo che, contato in byte, supera i 64 KiB di un comando (da circa
+21.000 caratteri cinesi): l'avviso dice che è troppo lungo per una volta sola.
+Una casella che nel file supera i 32.767
+caratteri, quanti se ne scrivono, si vede ma non si apre, e l'avviso dice perché:
+Fub non ne mostra la fine, e scriverci sopra la perderebbe
+(`grid.shape.too_long`).
+
 La **casella del nome**, a sinistra della formula, mostra la cella attiva e,
 come in Excel, ci si scrive per andare altrove: una cella (`B12`), un
 intervallo (`B2:C5`, `Foglio2!A1:C3`), un nome o una tabella, poi Invio. La

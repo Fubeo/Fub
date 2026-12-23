@@ -280,7 +280,7 @@ export const leapMethods = {
   _closed(this: GridEngine, run: () => void): () => void {
     const closed = (): void => {
       if (this._triedFirst(closed, { moves: true })) return;
-      this._finishEditing(true, "input", false);
+      this._closeWriting();
       run();
     };
     return closed;
@@ -593,6 +593,7 @@ export const leapMethods = {
       }
       const editing = this._editing;
       if (editing && editing.draft !== editing.original) this._finishEditing(true, "input", false);
+      this._finishObjectText(true);
       run();
     };
     if (!leap || leap.inside) step();
@@ -795,7 +796,7 @@ export const leapMethods = {
     const board = new Map<string, string>();
     let clear = (): void => {};
     const take = (): boolean => {
-      this._finishEditing(true, "input", false);
+      this._closeWriting();
       // Come Ctrl+C e Ctrl+X: più intervalli non si copiano insieme, e Taglia
       // svuoterebbe anche quelli che non ha copiato.
       if (this._others.length) {

@@ -57,7 +57,8 @@ const { createFakeHost } = await import("../host/fake");
 const { startKernelRouter } = await import("../state/kernel");
 const { openLifetime } = await import("../ui/lifetime");
 const { mountComponentsPage, COMPONENT_ICONS, componentIcon } = await import("./components-page");
-const { mountComponents } = await import("../state/components");
+const { components, mountComponents } = await import("../state/components");
+const { beforeSwitchOff } = await import("../state/before-switch-off");
 const { setCommandSpecs, state } = await import("../state/store");
 const { drawingCreateSpec } = await import("../host/fake");
 const { icon } = await import("../ui/icons");
@@ -87,6 +88,7 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.qu
 const row = (id: string) => $(`[data-component="${id}"]`)!;
 const toggle = (id: string) => $<HTMLInputElement>(`#component-${CSS.escape(id)}`)!;
 const profile = (name: string) => $<HTMLButtonElement>(`[data-profile="${name}"]`)!;
+const isOn = (id: string) => components()!.on(id);
 const noticeText = () => $(".components-notice")!.textContent ?? "";
 
 /// Aspetta che il gesto finisca e che la mappa riletta sia a schermo.
@@ -327,6 +329,39 @@ describe("la pagina «Componenti»", () => {
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(box.maps).toBe(1);
     expect($(".components-custom")).not.toBeNull();
+  });
+
+  it("prima di spegnere chiede a chi lo usa di registrare; se non entra non spegne, e dice perché", async () => {
+    await mount();
+    let refused: Array<{ doc: string; reason: string }> = [{ doc: "a.svg", reason: "è rimasto fuori" }];
+    const seen: boolean[] = [];
+    const stop = beforeSwitchOff("fub.graph", async () => {
+      // La scelta non è ancora partita: chi registra ha ancora il suo host.
+      seen.push(isOn("fub.graph"));
+      return refused;
+    });
+    toggle("fub.graph").click();
+    await settled();
+    expect(isOn("fub.graph")).toBe(true);
+    expect(toggle("fub.graph").checked).toBe(true);
+    expect(noticeText()).toContain("a.svg: è rimasto fuori");
+    refused = [];
+    toggle("fub.graph").click();
+    await settled();
+    expect(isOn("fub.graph")).toBe(false);
+    expect(seen).toEqual([true, true]);
+    stop();
+  });
+
+  it("un profilo che spegne chi tiene del lavoro aperto non vale finché quello non è entrato", async () => {
+    await mount();
+    const stop = beforeSwitchOff("fub.graph", async () => [{ doc: "b.svg", reason: "non risponde" }]);
+    profile("solo-note").click();
+    await settled();
+    expect(box.asked).toHaveLength(1);
+    expect(isOn("fub.graph")).toBe(true);
+    expect(noticeText()).toContain("b.svg: non risponde");
+    stop();
   });
 
   it("il rimontaggio del vault durante una scelta non rompe la pagina", async () => {

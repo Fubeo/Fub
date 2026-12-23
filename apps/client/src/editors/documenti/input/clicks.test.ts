@@ -2,14 +2,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DxPartContext } from "../context";
 import { DocCommandSkipped } from "../engine/client";
-import type { DocPos, DocSelection } from "../engine/protocol";
+import type { DocPos, DocSelection, DocStory } from "../engine/protocol";
 import type { DocLinkPort } from "../ports";
 import { mountClicks } from "./clicks";
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });
 
+/** Da `x` 1000 in poi la carta finta mostra una casella. */
+const BOX: DocStory = { part: 7 };
+
 /** La carta finta: la lettera sotto il puntatore è la sua `x`; i fotogrammi partono a mano. */
-function setup(links?: DocLinkPort, link: { url: string; from: number; to: number } | null = null) {
+function setup(links?: DocLinkPort, link: { url: string; from: number; to: number } | null = null, box: { deg: number } | null = null) {
+  /** L'intestazione: una fascia in cima alla carta, dal `y` 100 in su; `hf` se la si scrive. */
+  const now = { mode: "pagina", tool: null, hf: false, readonly: false };
+  const band = (y0: number, y1: number) => ({ story: null, y: [y0, y1] });
+  const page = { body: [100, 700], header: band(60, 80), footer: band(720, 740) };
   const stage = document.createElement("div");
   const scroller = document.createElement("div");
   const ime = document.createElement("textarea");
@@ -17,6 +24,7 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
   let selection: DocSelection = { anchor: at(0), focus: at(0) };
   // `hold` tiene in sospeso le risposte del motore.
   let gate: Promise<void> = Promise.resolve();
+  const asked: string[] = [];
   const picked: { clicks: number; range: number[] }[] = [];
   const state = async (_ids: readonly string[], sel?: DocSelection) => {
     const off = (sel ?? selection).focus.off;
@@ -33,16 +41,19 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
   let queue: Promise<unknown> = Promise.resolve();
   const ctx = {
     layers: { stage, ime },
-    pane: { scroller, view: () => ({ u: 1, tops: [0], widths: [600], heights: [800] }), selection: () => selection },
-    state: { get: () => ({ tool: null, hf: false }) },
+    pane: { scroller, view: () => ({ u: 1, tops: [0], widths: [600], heights: [800], pages: [page] }), selection: () => selection },
+    state: { get: () => now },
     file: { id: () => "Documenti/Lettera.docx" },
     bus: { emit: (_type: string, pick: { clicks: number }) => void picked.push({ clicks: pick.clicks, range: [selection.anchor.off, selection.focus.off] }) },
     pointer: { claim: (_: number, take: typeof down) => ((down = take), () => {}) },
     doc: {
       state,
-      caret: async (sel: DocSelection) => ({ rects: [{ page: 0, x: sel.anchor.off, y: 0, w: sel.focus.off - sel.anchor.off, h: 20 }] }),
-      hit: async (_page: number, x: number) => (await gate, at(x)),
+      caret: async (sel: DocSelection) => ({ rects: [{ page: 0, x: sel.anchor.off, y: 100, w: sel.focus.off - sel.anchor.off, h: 20 }] }),
+      hit: async (_page: number, x: number, _y: number, _header?: boolean, story?: DocStory) => (await gate, { ...at(x), story: story ?? (x >= 1000 ? BOX : "body") }),
+      seen: async (_page: number, x: number) => (x >= 1000 ? { ...at(x), story: BOX } : null),
+      objects: async () => ({ objects: box ? [{ textBox: true, parts: [7], ...box }] : [], revision: 1 }),
       cmd: (...args: Parameters<typeof apply>) => {
+        asked.push(args[0]);
         const next = queue.then(() => apply(...args));
         queue = next.catch(() => {});
         return next;
@@ -50,13 +61,16 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
     },
   } as unknown as DxPartContext;
   const stop = mountClicks(ctx, links);
-  const event = (type: string, x: number, mods: PointerEventInit = {}) => new PointerEvent(type, { ...mods, clientX: x, clientY: mods.clientY ?? 10, button: 0, pointerType: "mouse", pointerId: 1 });
+  const event = (type: string, x: number, mods: PointerEventInit = {}) => new PointerEvent(type, { ...mods, clientX: x, clientY: mods.clientY ?? 110, button: 0, pointerType: "mouse", pointerId: 1 });
   return {
     stop,
+    now,
+    asked,
     down: (x: number, mods?: PointerEventInit) => void down(event("pointerdown", x, mods)),
     fire: (type: string, x: number) => void stage.dispatchEvent(event(type, x)),
     picked,
     range: () => [selection.anchor.off, selection.focus.off],
+    stories: () => [selection.anchor.story, selection.focus.story],
     hold: () => {
       let open = (): void => {};
       gate = new Promise((r) => (open = r));
@@ -138,6 +152,57 @@ describe("la scelta col puntatore", () => {
   });
 });
 
+describe("il corpo e una casella", () => {
+  it("un clic va nel testo che si vede, e un trascinamento resta nel suo", async () => {
+    const t = setup();
+    t.down(1010);
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[1010, 1010], [BOX, BOX]]);
+    t.fire("pointermove", 400);
+    t.fire("pointerup", 400);
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[1010, 400], [BOX, BOX]]);
+    t.down(300);
+    await settle();
+    t.fire("pointermove", 1100);
+    t.fire("pointerup", 1100);
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[300, 1100], ["body", "body"]]);
+  });
+
+  it("il Maiuscolo estende nello stesso testo, e nell'altro mette il cursore", async () => {
+    const t = setup();
+    t.down(300);
+    await settle();
+    t.down(340, { shiftKey: true });
+    await settle();
+    expect(t.range()).toEqual([300, 340]);
+    t.down(1010, { shiftKey: true });
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[1010, 1010], [BOX, BOX]]);
+    t.down(1040, { shiftKey: true });
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[1010, 1040], [BOX, BOX]]);
+  });
+});
+
+describe("un doppio clic nella fascia dell'intestazione", () => {
+  it("prende la parola di una casella del corpo che sta lì; se non c'è, e l'intestazione non si apre, niente", async () => {
+    const t = setup();
+    const twice = async (x: number): Promise<void> => {
+      for (let i = 0; i < 2; i++) {
+        t.down(x, { clientY: 70 });
+        t.fire("pointerup", x);
+      }
+      await settle();
+    };
+    await twice(1010);
+    expect(t.range()).toEqual([1005, 1015]);
+    await twice(300);
+    expect(t.range()).toEqual([300, 300]);
+  });
+});
+
 describe("Ctrl e un clic su un link", () => {
   const port = () => ({ openNote: vi.fn(async () => false), openWeb: vi.fn() });
 
@@ -169,6 +234,18 @@ describe("Ctrl e un clic su un link", () => {
     await settle();
     expect(t.range()).toEqual([50, 50]);
     expect(links.openWeb).not.toHaveBeenCalled();
+  });
+
+  it("in una casella ruotata lo si prende dove si vede", async () => {
+    const links = port();
+    // La riga del link va da 1020 a 1060, col centro in (1040, 110): girata di 40° sale e scende.
+    const t = setup(links, { url: "https://fub.app/", from: 1020, to: 1060 }, { deg: 40 });
+    t.down(1056, { ctrlKey: true, clientY: 104 });
+    await settle();
+    expect(links.openWeb).not.toHaveBeenCalled();
+    t.down(1052, { ctrlKey: true, clientY: 122 });
+    await settle();
+    expect(links.openWeb).toHaveBeenCalledTimes(1);
   });
 
   it("un indirizzo che Fub non segue resta fermo", async () => {

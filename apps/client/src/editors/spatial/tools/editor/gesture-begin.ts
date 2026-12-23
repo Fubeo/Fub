@@ -3,7 +3,10 @@
 // condividono.
 
 import { STRUMENTO_GOMMA_PUNTI } from "../../motore/gomma-punti";
+import { diceMuto, mutoPer } from "../../motore/livello-gesto";
 import { STRUMENTO_PENNELLO } from "../../motore/pennello-tondo";
+import { STRUMENTI_DEL_MOTORE, strumentoRichiedeMotore } from "../../motore/strumenti-semplice";
+import { motoreDelloStrumento } from "../../motore/strumento";
 import type { InkPointerType } from "../../../../ink/input/pointer";
 import type { StrokeStart } from "../../../../ink/input/session";
 import { penLook } from "../../../../ink/pens";
@@ -101,6 +104,14 @@ export function installGestureBegin(ctx: EditorContext): void {
     // Il Pennello tondo (K6 T12, giro 2) raccoglie il colpo qui, col colore di adesso, e a rilascio manda
     // un solo comando.
     if (ctx.motoreTool === STRUMENTO_PENNELLO) return { ...base, kind: "brush", path: [], color: ctx.style().color };
+    // Uno strumento che c'è solo nel motore, su un livello che il motore non
+    // conosce: lo si dice, e non si disegna altrove.
+    const soloMotore = ctx.motoreTool !== null ? motoreDelloStrumento(ctx.motoreTool) : strumentoRichiedeMotore(ctx.tool) ? STRUMENTI_DEL_MOTORE.get(ctx.tool) : undefined;
+    const muto = soloMotore === undefined ? null : mutoPer(ctx, soloMotore);
+    if (muto !== null) {
+      diceMuto(ctx, muto);
+      return { ...base, kind: "refused" };
+    }
     if (ctx.motoreTool !== null) {
       const motore = ctx.motoreBegin(base);
       if (motore !== null) return motore;

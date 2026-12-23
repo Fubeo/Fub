@@ -18,6 +18,10 @@ pub const MAX_GRID_WINDOW_CELLS: usize = 32_768;
 pub const MAX_GRID_PATCHES: usize = 16_384;
 pub const MAX_GRID_PATCH_INPUT_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_GRID_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+/// I caratteri di una forma che un comando scrive, al più. Una forma che nel
+/// file è più lunga ne porta uno in più: chi la legge sa che non è intera, e non
+/// la modifica.
+pub const MAX_GRID_SHAPE_TEXT_CHARS: usize = 32_767;
 pub const MAX_GRID_INVALIDATED_CELLS: usize = 32_768;
 /// Upper bounds for a session summary.  They are deliberately stricter than
 /// the wire `u32` width: a client must be able to inspect a session without

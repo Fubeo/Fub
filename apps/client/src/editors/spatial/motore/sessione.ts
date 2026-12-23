@@ -70,6 +70,7 @@ import type { DocumentSession, DocumentSurfaceUpdate } from "../../../state/docu
 import { lineFeeds } from "../../core/text-operation";
 import { openLifetime, type Teardown } from "../../../ui/lifetime";
 import { Queue } from "../../../ui/race";
+import { InViaggio, motivoDellaRisposta } from "./in-viaggio";
 
 /// Quanto aspetta una richiesta al motore prima di darlo per perso.
 export const TEMPO_LIMITE_MS = 10_000;
@@ -175,11 +176,17 @@ export interface OpzioniComando {
   /// Il comando legge soltanto, per un pannello (`chiama` di
   /// `completo/esegui.ts`).
   readonly lettura?: boolean;
+  /// Il comando legge soltanto, e non può aspettare: un tracciato aperto si
+  /// chiude come per ogni comando. Chi chiude Fub non lo conta fra le modifiche
+  /// in viaggio, e un suo rifiuto non lo ferma.
+  readonly nonScrive?: boolean;
 }
 
 export interface OpzioniSessione {
   /// Il vault che ha aperto il disegno (FUB-001): ogni richiesta lo nomina.
   readonly vault?: string | null;
+  /// Le scritture del disegno in viaggio: i comandi che lo cambiano ci passano.
+  readonly inViaggio?: InViaggio;
 }
 
 /// Il tempo di una richiesta è scaduto.
@@ -250,7 +257,7 @@ export async function apriSessione(
     }
     return { kind: "assente", perche: isErrorKind(error, "unserved") ? "spento" : "errore" };
   }
-  return new Sessione(host, aperto, revisione, testo, documento, vault);
+  return new Sessione(host, aperto, revisione, testo, documento, vault, opzioni.inViaggio ?? new InViaggio());
 }
 
 /// Il contatore delle superfici: ogni sessione ha la sua identità, e due
@@ -291,6 +298,7 @@ class Sessione implements SessioneMotore {
     testo: string,
     documento: DocumentoDisegno,
     vault: string | null,
+    readonly inViaggio: InViaggio,
   ) {
     this.#host = host;
     this.instance = aperto.instance;
@@ -352,12 +360,18 @@ class Sessione implements SessioneMotore {
   }
 
   comando(request: ComandoMotore, opzioni?: OpzioniComando): Promise<RispostaMotore> {
+    const risposta = this.#comando(request, opzioni);
+    if (this.#stato !== "aperta" || opzioni?.lettura === true || opzioni?.nonScrive === true || request.preview === true || NON_TOCCANO.has(request.id)) return risposta;
+    return this.inViaggio.segue(risposta, motivoDellaRisposta);
+  }
+
+  #comando(request: ComandoMotore, opzioni?: OpzioniComando): Promise<RispostaMotore> {
     // Un trascinamento in corso: il comando parte quando è finito.
-    if (this.#trattenuti > 0) return this.#lasciati.then(() => this.comando(request, opzioni));
+    if (this.#trattenuti > 0) return this.#lasciati.then(() => this.#comando(request, opzioni));
     // Una lettura col tracciato aperto aspetta che si chiuda (chi scrive
     // finisce, o un comando lo chiude), poi guarda di nuovo.
     if (opzioni?.lettura === true && this.#aperto !== null && this.#stato === "aperta" && !NON_TOCCANO.has(request.id)) {
-      return new Promise<void>((chiuso) => this.#inAttesaDelChiuso.push(chiuso)).then(() => this.comando(request, opzioni));
+      return new Promise<void>((chiuso) => this.#inAttesaDelChiuso.push(chiuso)).then(() => this.#comando(request, opzioni));
     }
     // Il motore scarta il gesto lasciato a metà quando un comando cambia il
     // disegno: il tracciato aperto o il testo che si scrive si chiudono prima,

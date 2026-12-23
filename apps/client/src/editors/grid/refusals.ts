@@ -19,6 +19,7 @@ export const GRID_REFUSALS = [
   "grid.reference.protected",
   "grid.find.nothing_found",
   "grid.special.no_cells",
+  "grid.shape.too_long",
 ] as const;
 
 export type GridRefusal = (typeof GRID_REFUSALS)[number];
@@ -73,5 +74,7 @@ export function gridRefusalText(code: GridRefusal, params: string): string {
       return t("grid.refusal.nothing_found", { what: typeof given.what === "string" ? given.what : "" });
     case "grid.special.no_cells":
       return t("grid.refusal.no_cells");
+    case "grid.shape.too_long":
+      return t("grid.box.too_long");
   }
 }

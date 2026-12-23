@@ -4,7 +4,6 @@
 
 import type { GridObject } from "../../host/contract";
 import { t } from "../../i18n/strings";
-import { composingKey } from "../../kit";
 import { cellA1, mergeAt } from "./merges";
 import { wholeRect, type Zone } from "./marks";
 import { drawObject, objectLabel } from "./objects";
@@ -68,9 +67,9 @@ export const objectsMethods = {
   _objectElements(this: GridEngine, drawing: Drawing): void {
     const objects = this._objects();
     this._showObjectsSummary(objects);
-    if (this._selectedObject !== null && !this._objectByKey(this._selectedObject)) {
+    // La casella che si scrive resta scelta anche fuori dalle finestre lette.
+    if (this._selectedObject !== null && this._selectedObject !== this._objectText?.key && !this._objectByKey(this._selectedObject)) {
       this._selectedObject = null;
-      this._finishObjectText(false);
     }
     for (const object of objects) {
       const key = objectKey(object);
@@ -101,16 +100,16 @@ export const objectsMethods = {
   },
 
   /// Il contenuto dell'oggetto a misura di `rect`, con le maniglie se è
-  /// selezionato e si può cambiare, e il campo del suo testo se si scrive.
+  /// selezionato e si può cambiare. Il campo del suo testo, se si scrive, sta
+  /// sopra di lui (`_placeObjectField`).
   _drawObjectInto(this: GridEngine, element: HTMLElement, object: GridObject, rect: ObjectRect): void {
     const key = objectKey(object);
     element.replaceChildren(drawObject(object, rect.width, rect.height, WORKBOOK_SCALE * this._frame.zoom, this._media, this._gridFont()));
+    const writing = key === this._selectedObject && this._objectText?.key === key;
+    // Il tema nasconde il testo disegnato mentre lo si scrive.
+    element.classList.toggle("writing", writing);
     if (key !== this._selectedObject) return;
-    if (this._objectText?.key === key) {
-      element.append(this._objectText.field);
-      return;
-    }
-    if (!this.commandable()) return;
+    if (writing || !this.commandable()) return;
     for (const handle of HANDLES) {
       const grip = document.createElement("div");
       grip.className = `grid-object-handle ${handle.id}`;
@@ -217,9 +216,8 @@ export const objectsMethods = {
     const key = element.dataset.object ?? null;
     const object = this._objectByKey(key);
     if (!key || !object || !MOVABLE[object.kind]) return false;
-    if (event.target instanceof Element && event.target.closest(".grid-object-text-editor")) return true;
     event.preventDefault();
-    this._finishEditing(true, "input", false);
+    this._closeWriting();
     this._viewport.focus();
     this._selectObject(key);
     const rect = this._objectRect(object);
@@ -250,7 +248,9 @@ export const objectsMethods = {
     if (!gesture || event.pointerId !== gesture.pointer) return;
     this._objectGesture = null;
     if (commit && gesture.moved) this._placeObject(gesture.key, gesture.to);
-    else this._render();
+    // Una pressione che non l'ha mosso non ha niente da ridisegnare: rifacendo
+    // l'oggetto sotto il pulsante il browser non darebbe più il doppio clic.
+    else if (gesture.moved) this._render();
   },
 
   /// Ancora l'oggetto a `rect`: la cella sotto il suo angolo in alto a
@@ -302,60 +302,6 @@ export const objectsMethods = {
       if (run.error) this._refuse(t("grid.workbook.command_failed", { error: run.error }));
       this._render();
     });
-  },
-
-  /// Apre il testo di una forma sul posto: Invio con Ctrl, o uscire, lo
-  /// scrive; Esc lo lascia com'era.
-  _beginObjectText(this: GridEngine, key: string): void {
-    const object = this._objectByKey(key);
-    if (!object?.shape || object.shape.kind !== "text_box" || !this.commandable()) return;
-    if (this._objectText?.key === key) {
-      this._objectText.field.focus();
-      return;
-    }
-    this._finishObjectText(true);
-    this._selectedObject = key;
-    const field = document.createElement("textarea");
-    field.className = "grid-object-text-editor";
-    field.value = object.shape.text;
-    field.setAttribute("aria-label", objectLabel(object));
-    field.style.fontSize = `${(object.shape.font_size * (96 / 72) * WORKBOOK_SCALE * this._frame.zoom).toFixed(2)}px`;
-    field.addEventListener("keydown", (event) => {
-      event.stopPropagation();
-      // Esc e Ctrl+Invio a metà di una composizione sono del metodo
-      // d'immissione: scartano o confermano il candidato, non il testo.
-      if (composingKey(event)) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        this._finishObjectText(false);
-        this._viewport.focus();
-      } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        this._finishObjectText(true);
-        this._viewport.focus();
-      }
-    }, { signal: this._abort.signal });
-    field.addEventListener("blur", () => queueMicrotask(() => {
-      if (this._objectText?.field === field) this._finishObjectText(true);
-    }), { signal: this._abort.signal });
-    for (const type of ["pointerdown", "copy", "cut", "paste"] as const) {
-      field.addEventListener(type, (event) => event.stopPropagation(), { signal: this._abort.signal });
-    }
-    this._objectText = { key, field, original: object.shape.text };
-    this._render();
-    field.focus();
-  },
-
-  _finishObjectText(this: GridEngine, commit: boolean): void {
-    const editing = this._objectText;
-    if (!editing) return;
-    this._objectText = null;
-    editing.field.remove();
-    const object = this._objectByKey(editing.key);
-    if (commit && object && editing.field.value !== editing.original) {
-      this.command("shape.setText", JSON.stringify({ id: object.id, text: editing.field.value }));
-    }
-    this._render();
   },
 };
 export type ObjectsMethods = typeof objectsMethods;

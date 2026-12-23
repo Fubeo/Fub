@@ -97,7 +97,7 @@ describe("le sfumature preimpostate", () => {
     const elenco = await porta.elenco();
     expect(elenco.kind).toBe("pronte");
     expect(elenco.kind === "pronte" && elenco.preimpostate).toHaveLength(2);
-    expect(comando).toHaveBeenCalledWith({ id: "disegno.gradient.presets.list", selection: [], value: {}, preview: false });
+    expect(comando).toHaveBeenCalledWith({ id: "disegno.gradient.presets.list", selection: [], value: {}, preview: false }, { nonScrive: true });
   });
 
   it("salvare il contorno lo porta davanti, salva con la selezione e rimette davanti il riempimento", async () => {

@@ -14,6 +14,7 @@ import { plural, t } from "../../../strings";
 import type { Point } from "../../../scene/matrix";
 import type { EditorContext } from "../context";
 import { editSymbol, exitSymbol } from "../symbol-mode";
+import { livelloMuto, SUL_LIVELLO_CORRENTE } from "../../../motore/livello-gesto";
 import { creaMenuZoom, isComandoVista, type ComandoVista } from "./zoom-menu";
 import { COMANDO_ZOOM_SCELTA, comandoVisualizza, isComandoVisualizza, statoVisualizza, voceVisualizza, type ComandoVisualizza } from "./visualizza";
 
@@ -170,6 +171,13 @@ const COMANDI_DI_FUB: Readonly<Record<string, (ctx: EditorContext) => void>> = {
 /// Fa il comando del motore `id` con la regola di Fub, se è uno di quelli
 /// (`COMANDI_DI_FUB`): vero se è partito, falso se va al motore.
 export function comandoDiFub(ctx: EditorContext, id: string): boolean {
+  // Sposta sul livello corrente, se il motore non lo conosce: lo fa Fub.
+  if (id === SUL_LIVELLO_CORRENTE) {
+    const muto = livelloMuto(ctx);
+    if (muto === null) return false;
+    ctx.moveIntoLayer(muto);
+    return true;
+  }
   const comando = COMANDI_DI_FUB[id];
   if (comando === undefined) return false;
   comando(ctx);

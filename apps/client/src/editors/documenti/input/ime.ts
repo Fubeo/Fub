@@ -61,7 +61,7 @@ export function mountIme(ctx: DxPartContext, deps: ImeDeps): Disposer {
       e.stopPropagation();
     };
     // Prima i livelli aperti sopra il testo (un menu, la ricerca, l'oggetto scelto).
-    if (ctx.keys.depth() > 0 && ctx.keys.dispatch(e)) {
+    if (ctx.keys.dispatch(e)) {
       stop();
       return;
     }

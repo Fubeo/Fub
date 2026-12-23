@@ -4,6 +4,7 @@
 
 import type { DrawingLoss } from "../../../host/contract";
 import type { Teardown } from "../../../ui/lifetime";
+import { InViaggio } from "./in-viaggio";
 import type { MotoreAssente, SessioneMotore } from "./sessione";
 
 /// Quanto un gesto aspetta il motore che si sta ancora aprendo.
@@ -37,6 +38,9 @@ export interface MotoreDelDisegno {
   /// Avvisa a ogni cambio di `adesso()`, di `assente()` o di `perdite()`. Il
   /// ritorno smette.
   quandoCambia(listener: () => void): Teardown;
+  /// Le scritture del disegno in viaggio verso il motore. Chi ne prepara una
+  /// prima di avere la sessione (la famiglia da caricare) la dichiara qui.
+  readonly inViaggio?: InViaggio;
 }
 
 /// Il motore di un disegno aperto, per chi l'ha aperto: sa che il motore si è
@@ -59,7 +63,9 @@ type StatoMotore = SessioneMotore | "apertura" | MotoreAssente | "finito";
 /// motore, col testo che `apri` legge in quel momento. Un'apertura alla
 /// volta; l'esito di un'apertura che un `spento()` o un `chiudi()` ha reso
 /// vecchia si scarta, e la sua sessione si chiude.
-export function motoreDa(apri: () => Promise<SessioneMotore | MotoreAssente>): MotoreAperto {
+///
+/// `inViaggio` è quello che `apri` dà alle sue sessioni.
+export function motoreDa(apri: () => Promise<SessioneMotore | MotoreAssente>, inViaggio = new InViaggio()): MotoreAperto {
   let stato: StatoMotore = "apertura";
   /// Il numero dell'apertura che vale: una più vecchia arriva e si scarta.
   let giro = 0;
@@ -179,6 +185,7 @@ export function motoreDa(apri: () => Promise<SessioneMotore | MotoreAssente>): M
 
   apriOra();
   return {
+    inViaggio,
     adesso,
     perdite,
     trovate(losses) {
