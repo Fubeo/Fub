@@ -32,7 +32,8 @@ import { enterVault, leaveVault } from "./kernel";
 import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, state } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
 import { captureOpenSpots, flushSpots, loadSpots } from "./resume";
-import { flushReadProgress } from "../ui/read-progress";
+import { flushMarginLayouts } from "../ui/margin/vault-layout";
+import { flushReadProgress, loadReadProgress } from "../ui/read-progress";
 import { reloadWithNotice } from "../ui/intents";
 
 /// Ciò che l'apertura di un vault chiede alla shell che la compone.
@@ -159,6 +160,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
       captureOpenSpots();
       await flushSpots().catch(() => {});
       await flushReadProgress().catch(() => {});
+      await flushMarginLayouts();
       done = alive();
       return done;
     } finally {
@@ -197,6 +199,8 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // Ciò che nemmeno questo salva torna da `resetDocumentsForVault` e si dice.
     // Un campo aperto scriverebbe nel vault corrente, che adesso è l'altro: non
     // lo fa, e si dice.
+    // La disposizione del margine ha il nome del suo vault, e si aspetta qui.
+    await flushMarginLayouts();
     const lost = [...(await documentSessions.recordHeld(undefined, undefined, closing)).map(({ doc }) => doc), ...heldFields()];
     await flushPendingSave(closing);
     if (!alive()) return;
@@ -261,7 +265,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     // loro: `Promise.all` lo tiene fermo. Nessuna delle quattro può rifiutare —
     // tutte e quattro hanno il proprio `catch` dentro — quindi qui non c'è la
     // domanda «cosa resta a metà se una va storta».
-    await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace(), loadSpots()]);
+    await Promise.all([loadOrganization(), loadLayout(preferredPaneMode()), loadExpanded(), loadExplorerSort(), loadActiveSpace(), loadSpots(), loadReadProgress()]);
     if (!alive()) return;
     await synchronize();
     if (!alive()) return;
@@ -457,6 +461,8 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
         ports.notify(t("demo.unsaved", { files: pending.join(", ") }), "guasto");
         return false;
       }
+      await flushMarginLayouts();
+      if (!alive()) return false;
       done = true;
       return true;
     } finally {
@@ -487,6 +493,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     captureOpenSpots();
     await flushSpots().catch(() => {});
     await flushReadProgress().catch(() => {});
+    await flushMarginLayouts();
     if (!alive()) return false;
     // Il segno va scritto prima di chiudere: dopo, senza storage, la pagina
     // resterebbe su un vault che l'host ha già lasciato.

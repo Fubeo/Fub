@@ -679,6 +679,30 @@
   box-shadow: 0 0 0 1px var(--border);
 }
 
+/* I campioni dei caratteri (simulatore, `.set-art` e `.fg-face`). */
+.setting-card-art.setting-face {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 3px;
+  height: 72px;
+  overflow: hidden;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.setting-face-big {
+  font-size: 25px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.setting-face-line {
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
 .setting-card-label {
   padding: 4px 6px 0;
   font-size: 13.5px;

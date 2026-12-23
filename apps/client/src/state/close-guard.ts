@@ -13,6 +13,7 @@ import { t } from "../i18n/strings";
 import { openLifetime, type Teardown } from "../ui/lifetime";
 import { showBesideField, type Tone } from "../ui/notify";
 import { captureOpenSpots, flushSpots } from "./resume";
+import { flushMarginLayouts } from "../ui/margin/vault-layout";
 import { flushReadProgress } from "../ui/read-progress";
 import { documentSessions, flushBeforeClose } from "./document-session";
 import { Closing } from "./document-session-held";
@@ -73,6 +74,7 @@ export function mountCloseGuard(ports: CloseGuardPorts): Teardown {
       captureOpenSpots();
       await flushSpots().catch(() => {});
       await flushReadProgress().catch(() => {});
+      await flushMarginLayouts();
       return true;
     } catch (error) {
       releaseDocumentSurfaces();

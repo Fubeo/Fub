@@ -43,7 +43,7 @@ import "./sheets.css";
 import type { DraftInfo } from "../../../host/contract";
 import { errorText } from "../../../host/errors";
 import { existingDocuments, unsavedDrafts, vaultHealth } from "../../../host/query";
-import { onLanguage, t, type Key } from "../../../i18n/strings";
+import { onLanguage, plural, t, type Key } from "../../../i18n/strings";
 import { pageName } from "../../../rules/mirrored";
 import { openDocument, openDocumentBeside } from "../../../state/document-controller";
 import { documentSessions } from "../../../state/document-session";
@@ -57,7 +57,7 @@ import { identifier } from "../../../ui/a11y";
 import { allCommands, displayBinding, type CommandEntry } from "../../../ui/commands";
 import { iconEl, registerIcon } from "../../../ui/icons";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
-import { noteIcon } from "../../../ui/margin/icons";
+import { noteFigure, followNoteFigures } from "../../../ui/note-figure";
 import { notify } from "../../../ui/notify";
 import { startCommand } from "../../../ui/palette";
 import { primaryView } from "../../../ui/primary-views";
@@ -148,7 +148,7 @@ async function brokenLinks(): Promise<Facts["health"]> {
       note:
         targets.length === 1 && targets[0] !== ""
           ? t("sheet.desk.health_one", { dest: targets[0]! })
-          : t("sheet.desk.health_many", { n: String(targets.length) }),
+          : plural(targets.length, "sheet.desk.health_many.one", "sheet.desk.health_many"),
     }));
 }
 
@@ -229,7 +229,7 @@ export function mountDesk(lifetime: Lifetime): void {
     const name = document.createElement("span");
     name.className = "d-name";
     name.textContent = pageName(doc);
-    button.append(noteIcon(), name);
+    button.append(noteFigure(doc), name);
     if (note !== "") {
       const more = document.createElement("small");
       more.textContent = note;
@@ -465,6 +465,7 @@ export function mountDesk(lifetime: Lifetime): void {
       event.preventDefault();
       buttons[to]!.focus({ preventScroll: true });
     });
+    followNoteFigures(root, own);
     desks.set(part, desk);
     return desk;
   };

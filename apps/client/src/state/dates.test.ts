@@ -42,6 +42,7 @@ vi.mock("../i18n/strings", async (original) => ({
 
 import { currentDailyFolder, dailyDateIn, dailyFormat, dailyName, dailyPath, firstWeekday, mountDates, writtenDailyFolder } from "./dates";
 import { Lifetime } from "../ui/lifetime";
+import { on } from "./store";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -142,9 +143,17 @@ describe("mountDates", () => {
     ];
     world.host = [{ spec: { key: "locale.first-day-of-week" }, value: "" }];
     const lifetime = new Lifetime();
+    const told = vi.fn();
+    const forget = on("dates", told);
     mountDates(lifetime);
     await settle();
     expect(dailyPath("2026-11-04")).toBe("Diario/2026/2026-11-04");
+    // Chi mostra le note del giorno lo viene a sapere, e solo quando cambia.
+    expect(told).toHaveBeenCalledTimes(1);
+    for (const handler of world.events.get("setting_changed") ?? []) handler({ key: "daily.format" });
+    await settle();
+    expect(told).toHaveBeenCalledTimes(1);
+    forget();
     // Vuoto è «come il sistema».
     expect(firstWeekday()).toBe(7);
     // IMP-4801: Fub in italiano su un sistema in inglese americano. La domenica

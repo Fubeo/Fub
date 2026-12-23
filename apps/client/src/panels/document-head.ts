@@ -24,6 +24,7 @@ import { allCommands, displayBinding, type CommandEntry } from "../ui/commands";
 import { notify } from "../ui/notify";
 import { revealSidePanel } from "../ui/side-panels";
 import { t } from "../i18n/strings";
+import { drawReadProgress } from "../ui/read-progress";
 import { setTooltip } from "../ui/tooltip";
 import { chainMenuItems } from "./pane-chain";
 import { notePaneItems, pageZoomFitItems } from "./pane-menu";
@@ -290,6 +291,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     if (nameEl.textContent !== title) nameEl.textContent = title;
     nameEl.dataset.path = path;
     setTooltip(docBox, path);
+    drawReadProgress(r, docBox, path, title);
     markSaving(bar, path);
   } else if (tab?.k === "view" || tab?.k === "shell") {
     fmtEl.replaceChildren();
@@ -299,6 +301,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     if (nameEl.textContent !== title) nameEl.textContent = title;
     delete nameEl.dataset.path;
     setTooltip(docBox, title);
+    drawReadProgress(r, docBox, null, title);
     for (const mark of ["data-dirty", "data-conflict", "data-fail"]) bar.removeAttribute(mark);
   } else {
     fmtEl.replaceChildren();
@@ -307,6 +310,7 @@ function drawPaneHead(r: Pane, bar: HTMLElement): void {
     nameEl.textContent = "";
     delete nameEl.dataset.path;
     setTooltip(docBox, "");
+    drawReadProgress(r, docBox, null, "");
     for (const mark of ["data-dirty", "data-conflict", "data-fail"]) bar.removeAttribute(mark);
   }
 

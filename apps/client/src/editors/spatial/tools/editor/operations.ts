@@ -5,11 +5,13 @@
 import { CLIP_SHAPE_REFUSED, throughClipShapes } from "../clip-shapes";
 import { describe, keyOf } from "../../describe";
 import { followSteps } from "./follow-steps";
+import { followIsolation, isolationFollower } from "./follow-isolation";
+import { textFollower } from "./follow-text";
 import type { InkPointerType } from "../../../../ink/input/pointer";
 import type { Bounds } from "../../scene/geometry";
 import { IDENTITY, translate, type Point } from "../../scene/matrix";
 import { elementChildren, pathOf, tagName, titleOf, type ContainerNode, type ElementPart, type LeafNode } from "../../scene/model";
-import type { Applied } from "../../scene/engine";
+import { SceneEngine, type Applied, type Undo } from "../../scene/engine";
 import type { Op, Reason } from "../../scene/ops";
 import { plural, t, type DrawKey } from "../../strings";
 import { gesture as asGesture, moveOps, removeOps } from "../edit";
@@ -18,7 +20,7 @@ import { labelsOf } from "../connectors";
 import { movedFrame } from "../frame";
 import { placedAt, screenBox } from "../../view";
 import type { Unit } from "../hit";
-import { stepName, type Mark, type Replay, type StepLabel } from "../history";
+import { stepName, Swap, type Mark, type Replay, type StepLabel } from "../history";
 import type { DrawChange } from "../editor";
 import { FIT_PAD, HIT_PX } from "./constants";
 import type { EditorContext } from "./context";
@@ -38,6 +40,15 @@ const REASONS: Readonly<Record<Reason, DrawKey>> = {
   limit: "draw.reason.limit",
   "read-only": "draw.reason.read_only",
 };
+
+/// Ciò che un salto ha scritto, e la sua inversa. Un passo di testo non ne ha.
+function jumpOps(undos: readonly (Undo | Swap)[]): [written: Op, inverse: Op] {
+  const steps = undos.filter((undo): undo is Undo => !(undo instanceof Swap));
+  return [
+    { op: "batch", ops: steps.map((undo) => undo.forward) },
+    { op: "batch", ops: steps.map((undo) => undo.inverse).reverse() },
+  ];
+}
 
 /// Ciò che le operazioni e il gruppo isolato dà agli altri pezzi dell'editor.
 export interface OperationsContext {
@@ -97,6 +108,15 @@ export function installOperations(ctx: EditorContext): void {
     return op.op === "batch" ? { ...op, ops: [...op.ops, ...extra] } : { op: "batch", ops: [op, ...extra] };
   };
 
+  const nodeAt = (key: string): ElementPart | null => currentIndex().get(key)?.node ?? null;
+
+  /// La selezione e il gruppo isolato attraverso un testo intero nuovo.
+  const throughText = (from: SceneEngine): string[] => {
+    const follow = textFollower(from, ctx.engine);
+    followIsolation(ctx, follow);
+    return ctx.selection.flatMap((key) => follow(key) ?? []);
+  };
+
   /// Applica il gesto `op` come `commit`, in silenzio: un rifiuto rende la
   /// sua ragione, a parole.
   const attempt = (label: StepLabel, op: Op | null): Applied | string | null => {
@@ -110,13 +130,15 @@ export function installOperations(ctx: EditorContext): void {
     op = through;
     // La misura del foglio si legge prima che il passo tocchi il disegno: dopo
     // le scritture costerebbe una rimisura ogni volta.
-    const followed = followSteps(ctx.selection, currentIndex, op);
+    const followed = followSteps(ctx.selection, nodeAt);
+    const isolated = isolationFollower(ctx);
     const outcome = oneRound(() => {
       const applied = ctx.engine.apply(withSheet(op));
       if (applied.outcome === "rejected") return applied;
       history.record(label, applied);
       // Chi si chiama per percorso resta scelto lui, non chi ne prende il posto.
       ctx.selection = followed(applied.forward);
+      isolated(applied.forward);
       refresh();
       return applied;
     });
@@ -140,10 +162,13 @@ export function installOperations(ctx: EditorContext): void {
 
   /// La superficie dopo un annulla, un ripeti o un salto nella cronologia:
   /// la scena nuova, e la selezione che segue ciò che l'ultimo passo ha
-  /// toccato e che c'è ancora, e così il livello corrente.
-  const landed = (ids: readonly string[]): void => oneRound(() => landOn(ids));
+  /// toccato e che c'è ancora, e così il livello corrente. Se non ha toccato
+  /// niente che abbia un id resta la selezione di prima, `keys`, con le chiavi
+  /// che i suoi oggetti hanno adesso.
+  const landed = (ids: readonly string[], keys: readonly string[]): void => oneRound(() => landOn(ids, keys));
 
-  const landOn = (ids: readonly string[]): void => {
+  const landOn = (ids: readonly string[], keys: readonly string[]): void => {
+    ctx.selection = [...keys];
     refresh();
     const touched = inOrder(ids);
     if (touched.length > 0) ctx.selection = touched;
@@ -154,7 +179,11 @@ export function installOperations(ctx: EditorContext): void {
     showHandles();
   };
 
-  const replay = (step: Replay | null, origin: "undo" | "redo"): void => {
+  const replay = (origin: "undo" | "redo"): void => {
+    const from = ctx.engine;
+    const followed = followSteps(ctx.selection, nodeAt);
+    const isolated = isolationFollower(ctx);
+    const step: Replay | null = history[origin](from);
     if (step === null) return;
     const action = stepName(step.step.label);
     if (step.outcome.outcome === "rejected") {
@@ -165,10 +194,11 @@ export function installOperations(ctx: EditorContext): void {
     if (step.outcome.outcome === "swapped") {
       // Un passo di testo: il disegno di prima, intero; nessuna op lo descrive.
       ctx.engine = ctx.following(step.outcome.engine);
-      landed([]);
+      landed([], throughText(from));
       emit(step.outcome, origin, null);
     } else {
-      landed(step.outcome.touched);
+      isolated(step.outcome.undo.forward, step.outcome.undo.inverse);
+      landed(step.outcome.touched, followed(step.outcome.undo.forward, step.outcome.undo.inverse));
       emit(step.outcome, origin, step.outcome.undo.forward);
     }
     announce(t(origin === "undo" ? "draw.undone" : "draw.redone", { action }));
@@ -184,6 +214,13 @@ export function installOperations(ctx: EditorContext): void {
     return t("draw.history.where.step", { action: stepName(step.label) });
   };
 
+  /// La selezione dopo un salto che ha passato un passo di testo: i motori in
+  /// mezzo sono già andati avanti, e il disegno di prima si riapre dal suo testo.
+  const acrossText = (before: string): string[] => {
+    const keys = [...ctx.selection, ...(ctx.isolation === null ? [] : [ctx.isolation.key, ...ctx.isolation.through])];
+    return keys.some((key) => key.startsWith("@")) ? throughText(SceneEngine.open(before)) : ctx.selection;
+  };
+
   /// Va al punto `at` della cronologia in un colpo, dal suo pannello: i
   /// passi in mezzo si annullano o si ripetono insieme, e il documento cambia
   /// una volta sola. Ciò che si sta scrivendo o tracciando si conclude prima,
@@ -191,19 +228,24 @@ export function installOperations(ctx: EditorContext): void {
   function goToPoint(at: number, mark: Mark | null): void {
     if (!editable()) return;
     ctx.cancelGesture();
+    const before = ctx.engine.text;
+    const followed = followSteps(ctx.selection, nodeAt);
+    const isolated = isolationFollower(ctx);
     const jump = history.goTo(ctx.engine, at);
     if (jump === null) {
       syncControls();
       return;
     }
     // Un salto che passa un passo di testo arriva su un altro motore.
-    if (jump.engine !== ctx.engine) ctx.engine = ctx.following(jump.engine);
+    const swapped = jump.engine !== ctx.engine;
+    if (swapped) ctx.engine = ctx.following(jump.engine);
     const said: string[] = [];
     const undos = jump.replayed.undos;
     if (undos.length > 0) {
       // La selezione segue l'ultimo passo, quello accanto al punto d'arrivo:
       // come un annulla o un ripeti, che ne sono il salto più corto.
-      landed(undos[undos.length - 1]!.touched);
+      if (!swapped) isolated(...jumpOps(undos));
+      landed(undos[undos.length - 1]!.touched, swapped ? acrossText(before) : followed(...jumpOps(undos)));
       emit({ ...jump.replayed, duplicate: false }, jump.direction, null);
       const back = jump.direction === "undo";
       said.push(plural(undos.length, back ? "draw.history.back.one" : "draw.history.forward.one", back ? "draw.history.back.other" : "draw.history.forward.other", { where: whereNow(mark) }));
@@ -246,7 +288,7 @@ export function installOperations(ctx: EditorContext): void {
       ctx.cancelGesture();
       ctx.lastSimpleMove.clear();
       if (!history.canUndo) return;
-      replay(history.undo(ctx.engine), "undo");
+      replay("undo");
     });
   }
   ctx.undo = undo;
@@ -256,7 +298,7 @@ export function installOperations(ctx: EditorContext): void {
     oneRound(() => {
       ctx.cancelGesture();
       if (!history.canRedo) return;
-      replay(history.redo(ctx.engine), "redo");
+      replay("redo");
     });
   }
   ctx.redo = redo;

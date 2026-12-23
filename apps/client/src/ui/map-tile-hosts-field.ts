@@ -84,6 +84,7 @@ export function mapTileHostsField(
   input.type = "text";
   input.className = "setting-input";
   input.id = id;
+  input.dataset.needsConfirm = "";
   input.autocomplete = "off";
   input.spellcheck = false;
   input.placeholder = t("map.hosts.placeholder");

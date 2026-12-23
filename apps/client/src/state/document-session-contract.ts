@@ -273,7 +273,8 @@ export interface PackageCompanion {
   handleExternalChange(id: string, source: Origin): Promise<ExternalChangeResult> | null;
   resolveConflict(id: string, choice: ConflictChoice): Promise<ConflictResolutionResult> | null;
   rename(from: string, to: string): void;
-  removed(id: string): ExternalRemovalResult | null;
+  /** Il file è sparito. Una promessa se il motore deve ancora qualcosa: si aspetta poco, e `lost` dice se non è arrivato. */
+  removed(id: string): ExternalRemovalResult | Promise<ExternalRemovalResult> | null;
   /** La cancellazione chiesta da qui: ferma scrittura e salvataggi; `false` se il documento non è suo o già si cancella. */
   beginDeletion(id: string): boolean;
   cancelDeletion(id: string): void;

@@ -43,6 +43,7 @@ export const IT_SCRIVANIA = {
   "scrivania.tasks.unserved": "L'indice non è pronto: i compiti compariranno tra un momento.",
   "scrivania.tasks.failed": "Non è stato possibile leggere i compiti.",
   "scrivania.tasks.unread": "Altre {n} note con scadenze non lette.",
+  "scrivania.tasks.unread.one": "Un'altra nota con scadenze non letta.",
   "scrivania.more.notes": "e altre {n}",
   "scrivania.more.notes.one": "e un'altra",
   "scrivania.more.tasks": "e altri {n}",

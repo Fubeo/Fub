@@ -10,8 +10,9 @@
 //   scrive la shell (`Mod-k`), quello dell'utente sopra quello del motore; sotto
 //   dice se un tasto di Fub lo copre (vince Fub) o se un altro comando lo ha
 //   preso dopo (vince l'ultimo assegnato).
-// - **Il disco.** Si scrive `draw.keys` intero con `setSetting`; un valore di
-//   serie si azzera. Un valore rotto o di una versione più nuova non si
+// - **Il disco.** Si scrive `draw.keys` intero con `setSetting`, una scrittura
+//   alla volta e ognuna sopra il valore appena riletto: due tasti cambiati
+//   insieme restano tutti e due. Un valore di serie si azzera. Un valore rotto o di una versione più nuova non si
 //   riscrive: i controlli si spengono e resta solo «Azzera». Una scrittura che
 //   non riesce lo dice (`scrivi`, con la notifica delle Impostazioni) e il
 //   ridisegno mostra il valore di prima, che il kernel ha tenuto.
@@ -22,11 +23,14 @@
 
 import type { SettingEntry } from "../host/contract";
 import { api } from "../host/ipc";
+import { settings } from "../host/query";
 import { errorText } from "../host/errors";
 import { resolvedLanguage, t, type Key } from "../i18n/strings";
 import { confirm } from "../platform/confirm";
 import { displayBinding, keyboardPlatform } from "../ui/commands";
 import { notify } from "../ui/notify";
+import { sawValues, vaultTurn } from "./settings-held";
+import { rowErrorNode, rowErrors, settleRows } from "./settings-writes";
 
 type ModuloCompleto = typeof import("../editors/spatial/completo");
 type TastiUtente = import("../editors/spatial/completo/tasti-utente").TastiUtente;
@@ -74,6 +78,28 @@ function caricaModulo(): Promise<ModuloCompleto> {
     if (modulo === questo) modulo = null;
   });
   return questo;
+}
+
+/// Scrive `cambia` applicato al valore salvato: azzera quando torna quello di
+/// serie. Tutti i tasti stanno in un valore solo, e due scritture partite dallo
+/// stesso disegno si toglierebbero a vicenda il tasto: vanno in fila, e ognuna
+/// parte da ciò che ha lasciato quella prima.
+///
+/// `lascia`: la voce, o tutte, di cui un gesto che non è il testo del suo campo
+/// ha scelto il valore; un testo rifiutato lì finisce.
+type Salva = (cambia: (adesso: TastiUtente) => TastiUtente, lascia?: string) => Promise<void>;
+
+let coda: { readonly giro: number; ultima: Promise<void> } | null = null;
+
+function inFila(scrittura: () => Promise<void>): Promise<void> {
+  const giro = vaultTurn();
+  if (coda?.giro !== giro) coda = { giro, ultima: Promise.resolve() };
+  const questa = coda.ultima.then(() => {
+    if (giro !== vaultTurn()) throw new Error(t("settings.draft.vault_closed"));
+    return scrittura();
+  });
+  coda.ultima = questa.catch(() => {});
+  return questa;
 }
 
 /// Il riquadro chiuso e dimenticato, per un pannello che si chiude e per i test.
@@ -154,9 +180,17 @@ function disegna(
   const nomeDi = new Map(voci.map((voce) => [voce.id, voce.etichetta[lingua]]));
   const noti = new Set(voci.map((voce) => voce.id));
 
-  /// Scrive il valore nuovo: azzera quando torna quello di serie.
-  const salva = (nuovo: TastiUtente): Promise<void> =>
-    dip.scrivi(() => (tu.tastiVuoti(nuovo) ? api.resetSetting(DRAW_KEYS_SETTING) : api.setSetting(DRAW_KEYS_SETTING, tu.scriviTasti(nuovo))));
+  const salva: Salva = (cambia, lascia) => dip.scrivi(() => inFila(async () => {
+    const adesso = (await settings()).find((una) => una.spec.key === DRAW_KEYS_SETTING);
+    const letto = tu.leggiTasti((adesso ?? entry).value);
+    if (letto.stato === "nuovo") throw new Error(t("settings.drawing_keys.newer", { version: letto.versione }));
+    if (letto.stato === "rotto") throw new Error(t("settings.drawing_keys.broken"));
+    const nuovo = cambia(letto.valore);
+    await (tu.tastiVuoti(nuovo) ? api.resetSetting(DRAW_KEYS_SETTING) : api.setSetting(DRAW_KEYS_SETTING, tu.scriviTasti(nuovo)));
+    if (lascia !== undefined) settleRows([lascia]);
+  }));
+  // Un tasto rifiutato vede se il valore salvato è cambiato da fuori.
+  sawValues(voci.map((voce) => [`${DRAW_KEYS_SETTING}:${voce.id}`, valore.tasti[voce.id] ?? null] as const));
 
   // Un valore che non si riscrive: lo si dice, e resta solo «Azzera».
   if (!scrivibile) {
@@ -170,7 +204,7 @@ function disegna(
     azioni.append(
       pulsante("settings-btn", t("settings.drawing_keys.reset_all"), () => {
         esito = null;
-        void dip.scrivi(() => api.resetSetting(DRAW_KEYS_SETTING));
+        void dip.scrivi(() => inFila(() => api.resetSetting(DRAW_KEYS_SETTING)));
       }),
     );
     dentro.append(avviso, azioni);
@@ -202,7 +236,7 @@ function rigaInsieme(
   valore: TastiUtente,
   scrivibile: boolean,
   esportabile: boolean,
-  salva: (nuovo: TastiUtente) => Promise<void>,
+  salva: Salva,
   noti: ReadonlySet<string>,
 ): HTMLElement {
   const el = document.createElement("div");
@@ -256,7 +290,7 @@ function rigaInsieme(
         }
       }
       esito = null;
-      await salva({ insieme: scelto === "serie" ? null : scelto, tasti: {} });
+      await salva(() => ({ insieme: scelto === "serie" ? null : scelto, tasti: {} }), DRAW_KEYS_SETTING);
     })();
   });
 
@@ -290,7 +324,7 @@ function perche(errore: ErroreInsieme, nomeDi: (id: string) => string): string {
 
 /// «Importa un insieme…»: la finestra dei file, poi il file letto. Un file
 /// rotto lo dice, e non cambia niente.
-function scegliFile(valore: TastiUtente, salva: (nuovo: TastiUtente) => Promise<void>, noti: ReadonlySet<string>): void {
+function scegliFile(valore: TastiUtente, salva: Salva, noti: ReadonlySet<string>): void {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = ".json,application/json";
@@ -309,7 +343,7 @@ function scegliFile(valore: TastiUtente, salva: (nuovo: TastiUtente) => Promise<
 export async function importaFile(
   file: Blob,
   valore: TastiUtente,
-  salva: (nuovo: TastiUtente) => Promise<void>,
+  salva: Salva,
   noti: ReadonlySet<string>,
 ): Promise<void> {
   const completo = await caricaModulo();
@@ -354,7 +388,8 @@ export async function importaFile(
         : t("settings.drawing_keys.imported", { count }),
     errore: false,
   };
-  await salva(letto.ok.valore);
+  const { valore: importato } = letto.ok;
+  await salva(() => importato, DRAW_KEYS_SETTING);
 }
 
 /// «Esporta l'insieme…»: la finestra di salvataggio dell'host.
@@ -380,7 +415,7 @@ function rigaComando(
   completo: ModuloCompleto,
   nomeDi: ReadonlyMap<string, string>,
   chiamate: ReadonlyArray<{ readonly id: string; readonly tasto: string | null }>,
-  salva: (nuovo: TastiUtente) => Promise<void>,
+  salva: Salva,
 ): HTMLElement {
   const tu = completo.tastiUtente;
   const lingua = resolvedLanguage() === "en" ? "en" : "it";
@@ -418,7 +453,7 @@ function rigaComando(
     );
     const azzera = pulsante("link-button setting-reset", t("settings.reset"), () => {
       esito = null;
-      void salva(tu.ripristinaTasto(valore, voce.id));
+      void salva((adesso) => tu.ripristinaTasto(adesso, voce.id), `${DRAW_KEYS_SETTING}:${voce.id}`);
     });
     azzera.disabled = !scrivibile;
     meta.append(azzera);
@@ -429,6 +464,8 @@ function rigaComando(
   diagnosi.id = `${id}-issue`;
   described.push(diagnosi.id);
   text.append(diagnosi);
+  const rifiuto = rowErrors.get(`${DRAW_KEYS_SETTING}:${voce.id}`);
+  if (rifiuto) text.append(rowErrorNode(rifiuto));
 
   const control = document.createElement("div");
   control.className = "setting-control";
@@ -471,7 +508,7 @@ function rigaComando(
       return;
     }
     esito = null;
-    void salva(tu.assegnaTasto(valore, voce.id, proposto === "" ? null : proposto));
+    void salva((adesso) => tu.assegnaTasto(adesso, voce.id, proposto === "" ? null : proposto));
   });
   aggiorna();
   return el;

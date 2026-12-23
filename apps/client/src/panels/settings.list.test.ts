@@ -715,11 +715,11 @@ describe("la bozza di un campo sopravvive al ridisegno (#401)", () => {
     expect(control(OTHER)).toBe(other);
   });
 
-  it("cambiando scheda la bozza non torna: la pagina di prima non c'è più", async () => {
+  it("chiudendo e riaprendo le impostazioni la bozza torna: nessuno l'ha lasciata", async () => {
     await openPanel([listEntry(EXCLUDED, ["node_modules"])]);
     type(control(EXCLUDED), "Bozze");
     document.querySelector<HTMLButtonElement>("#settings-close")!.click();
     document.querySelector<HTMLButtonElement>("#open-settings")!.click();
-    await vi.waitFor(() => expect(control(EXCLUDED)?.value).toBe(""));
+    await vi.waitFor(() => expect(control(EXCLUDED)?.value).toBe("Bozze"));
   });
 });

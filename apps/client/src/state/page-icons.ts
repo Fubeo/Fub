@@ -10,11 +10,11 @@
 import { api } from "../host/ipc";
 import type { DocumentMatch } from "../host/contract";
 import { pageName } from "../rules/mirrored";
-import { pageMarkValue } from "../ui/page-mark";
+import { pageMarkValue, readPageMark } from "../ui/page-mark";
 import { Race } from "../ui/race";
 import type { Lifetime } from "../ui/lifetime";
 import { onEvent } from "./kernel";
-import { emit, on, openVaultRoot, vaultArg } from "./store";
+import { emit, on, openVaultRoot, state, vaultArg } from "./store";
 
 /// Quante note con un'icona si leggono al più: oltre, le altre restano senza
 /// fuori dalla pagina (dentro la testata la mostra comunque).
@@ -40,6 +40,13 @@ export function pageIconsRevision(): number {
 /// L'icona di un documento, se il suo frontmatter ne ha una.
 export function pageIcon(doc: string): string | null {
   return byDoc.get(doc) ?? null;
+}
+
+/// L'icona scelta per un documento, dovunque lo si mostri: quella data
+/// dall'esplora vince, altrimenti quella della pagina (`icon:`). Un `fub:` che
+/// questa versione non sa disegnare vale come nessuna icona.
+export function chosenIcon(doc: string): string | null {
+  return [state.meta.icons[doc], pageIcon(doc)].find((value) => readPageMark(value) !== null) ?? null;
 }
 
 /// L'icona della pagina a cui porta un wikilink scritto come `[[Nome]]` o
