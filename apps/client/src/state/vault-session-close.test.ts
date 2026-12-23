@@ -82,7 +82,10 @@ vi.mock("./resume", () => ({
   flushSpots: () => Promise.resolve(),
   loadSpots: () => Promise.resolve(),
 }));
-vi.mock("../ui/read-progress", () => ({ flushReadProgress: () => Promise.resolve() }));
+vi.mock("../ui/read-progress", () => ({
+  flushReadProgress: () => Promise.resolve(),
+  loadReadProgress: () => Promise.resolve(),
+}));
 vi.mock("../ui/intents", () => ({ reloadWithNotice: (notice: string | null) => world.reloads.push(notice) }));
 vi.mock("../i18n/strings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../i18n/strings")>()),

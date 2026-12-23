@@ -1182,6 +1182,31 @@ export const MATH_SETTINGS: readonly SettingEntry[] = !params.has("mathsource") 
   source: MATH_DOLLAR_CHOSEN ? "machine" : "default",
 }];
 
+/// La barra di lettura dei PDF lunghi (`files.read-progress`, accesa di serie),
+/// coi testi dell'host. Solo con `?lettura=0|1`: le altre scene delle
+/// Impostazioni restano com'erano.
+const READ_PARAM = params.get("lettura");
+export const LEGATO_SETTINGS: readonly SettingEntry[] = READ_PARAM !== "0" && READ_PARAM !== "1" ? [] : [{
+  spec: {
+    key: "files.read-progress",
+    label: "Quanto hai letto nei PDF lunghi",
+    description: "Dai 12 pagine in su, una riga sottile sotto il nome del file dice fin dove sei arrivato; la stessa cifra sta nella tavola dei file aperti.",
+    group: "Riquadri e lettura",
+    scope: "machine",
+    kind: { kind: "toggle", default: true },
+    program_writable: true,
+  },
+  value: READ_PARAM === "1",
+  source: READ_PARAM === "1" ? "default" : "machine",
+}];
+
+/// La pagina a cui si è già arrivati nel PDF lungo (`?letto=38`), com'è nello
+/// stato di vista di un vault riaperto.
+const READ_PAGE = Number(params.get("letto") ?? "0");
+export const READ_VIEW_STATE: Record<string, unknown> = READ_PAGE > 0
+  ? { "resume.read": { v: 1, max: [["Libri/prova-lunga.pdf", READ_PAGE]] } }
+  : {};
+
 /// Le due preferenze della griglia (griglia T9), come le voci dell'host
 /// (`editor.grid.copy-mark` ed `editor.grid.selection-speed` di
 /// `crates/fub-host/src/settings.rs`): di macchina, di serie `dash-pulse` e

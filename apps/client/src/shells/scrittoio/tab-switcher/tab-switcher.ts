@@ -17,7 +17,7 @@ import { ensureOpenOrder, openEntries, type OpenOrderEntry } from "../../../stat
 import { iconEl } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
 import { closeContextMenu } from "../../../ui/menu";
-import { readProgressForDoc } from "../../../ui/read-progress";
+import { readingOf } from "../../../ui/read-progress";
 import { createPaneMap } from "./pane-map";
 import { renderSwitcherPreview } from "./preview";
 
@@ -163,6 +163,7 @@ function paintSelection(): void {
       folder,
       where,
       text,
+      reading: entry.tab.k === "doc" ? readingOf(entry.tab.doc) : null,
       host: prev,
       signal: sw.previewAbort.signal,
     });
@@ -228,14 +229,6 @@ function renderList(): void {
     dir.className = "sw-d";
     dir.textContent = folderOf(entry.tab) || (entry.tab.k === "doc" ? t("finestra.switcher.vault") : "");
 
-    const readPct = entry.tab.k === "doc" ? readProgressForDoc(entry.tab.doc) : 0;
-    let readEl: HTMLSpanElement | null = null;
-    if (readPct > 0) {
-      readEl = document.createElement("span");
-      readEl.className = "sw-read";
-      readEl.textContent = `${readPct}%`;
-    }
-
     const where = document.createElement("span");
     where.className = "sw-w";
     const vis = Object.keys(layout.panes).some((id) => {
@@ -264,8 +257,7 @@ function renderList(): void {
     const xIco = iconEl("x");
     if (xIco) closeBtn.append(xIco);
 
-    if (readEl) row.append(fmt, title, dir, readEl, where, closeBtn);
-    else row.append(fmt, title, dir, where, closeBtn);
+    row.append(fmt, title, dir, where, closeBtn);
     return row;
   });
 
