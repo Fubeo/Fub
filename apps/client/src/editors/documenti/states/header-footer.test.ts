@@ -7,6 +7,7 @@ import { DocCommandSkipped } from "../engine/client";
 import type { DocPageSize, DocPos, DocSelection, DocStory } from "../engine/protocol";
 import { GUIDES_MS, mountGuides } from "./guides";
 import { mountHeaderFooter } from "./header-footer";
+import { createManualDriver, liveState, setMotionDriver } from "../../../moto";
 
 const page = (over: Partial<DocPageSize> = {}): DocPageSize => ({
   widthPt: 595, heightPt: 842, section: 0, margins: [72, 72, 72, 72], body: [72, 770],
@@ -305,6 +306,43 @@ describe("i margini che si mostrano (T25)", () => {
     fx.tell();
     off();
     expect(fx.root.dataset.guides).toBeUndefined();
+  });
+
+  it("la pagina rifatta sfuma dentro anche se il pittore ne rifà le tessere, e un ritorno a metà prosegue da dov'è", () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    try {
+      const fx = rig();
+      const papers = [0, 1].map(() => {
+        const paper = Object.assign(document.createElement("div"), { className: "dx-paper" });
+        paper.append(Object.assign(document.createElement("canvas"), { className: "dx-tile" }));
+        fx.stage.append(paper);
+        return paper;
+      });
+      const veil = () => liveState(papers[0]!, "::after")?.pose.opacity;
+      const off = mountGuides(fx.ctx);
+      fx.tell();
+      expect(driver.plays).toHaveLength(0);
+
+      fx.now.pages = [page({ widthPt: 842, heightPt: 595 })];
+      fx.tell();
+      // La seconda carta non ha più una pagina: se ne sta andando, e non si vela.
+      expect(driver.plays.map((play) => [play.el, play.timing.pseudo])).toEqual([[papers[0], "::after"]]);
+      papers[0]!.replaceChildren(document.createElement("canvas"));
+      driver.advance(40);
+      const half = veil()!;
+      expect(half).toBeGreaterThan(0.05);
+      expect(half).toBeLessThan(0.75);
+
+      fx.now.pages = [page()];
+      fx.tell();
+      expect(veil()).toBeCloseTo(half, 5);
+      driver.advance(220);
+      expect(veil()).toBeUndefined();
+      off();
+    } finally {
+      setMotionDriver(null);
+    }
   });
 
   it("in Scrittura restano nascosti", () => {
