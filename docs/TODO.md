@@ -3,6 +3,7 @@
 ## In coda
 
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
+- lieve · Documenti Word molto lunghi: ogni lettera costa 200 ms nel motore su 15.000 paragrafi (circa 500 pagine), 17 ms su 1.000 (misurato il 23 dicembre col motore vero, senza interfaccia): la battuta si vede in ritardo. Trovare che cosa si rifà da capo a ogni tasto
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
