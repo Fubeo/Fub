@@ -368,6 +368,9 @@ scheda, e il testo si perderebbe lo stesso. Un clic dentro una finestra aperta
 sopra, o sul suo velo, non è «fuori»: è di quella finestra. Il nome del vault, che
 non è in un riquadro, segue la stessa regola. Esc e «Annulla» lasciano il testo
 subito, senza domande. Senza testo battuto il clic chiude e arriva dove doveva.
+Lo stesso per la tastiera (`keepsFocus`): il fuoco portato via torna nel campo, e
+Tab o Maiusc+Tab dal capo del riquadro resta e ripete l'avviso, che si annuncia.
+Non è una trappola, perché Esc esce sempre: lo prova `bench:a11y`.
 
 L'avviso, qui e quando una chiusura si ferma, si legge mentre si scrive: sta sopra
 il velo e, se coprirebbe il campo o la sua finestra, scende in fondo

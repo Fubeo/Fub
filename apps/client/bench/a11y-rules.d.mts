@@ -60,3 +60,20 @@ export interface EditorFrameFacts {
 }
 
 export declare function editorFrameRingGap(facts: EditorFrameFacts | null): string | null;
+
+export interface HeldEdgeFacts {
+  inside: boolean;
+  notices: string[];
+  announced: string[];
+}
+
+export declare function heldEdgeGap(facts: HeldEdgeFacts | null): string | null;
+
+export interface HeldExitFacts {
+  found: boolean;
+  open: boolean;
+  focused: boolean;
+  opener: boolean | null;
+}
+
+export declare function heldExitGap(facts: HeldExitFacts | null): string | null;

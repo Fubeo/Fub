@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ComboboxFacts, EditorFrameFacts, FrameAfter, Look } from "./a11y-rules.mjs";
-import { alpha, editorFrameRingGap, modalComboboxGap } from "./a11y-rules.mjs";
+import { alpha, editorFrameRingGap, heldEdgeGap, heldExitGap, modalComboboxGap } from "./a11y-rules.mjs";
 
 const plain: Look = {
   background: "rgba(0, 0, 0, 0)",
@@ -169,5 +169,37 @@ describe("l'anello dell'editor di testo", () => {
     expect(editorFrameRingGap(scroller({}, { left: "40px" }))).toBe("il velo non copre l'editor");
     expect(editorFrameRingGap(scroller({}, { outlineStyle: "none" }))).toBe("il velo non dipinge un anello");
     expect(editorFrameRingGap(scroller({}, { outlineWidth: "0px" }))).toBe("il velo non dipinge un anello");
+  });
+});
+
+describe("il riquadro che tiene del testo", () => {
+  const says = "Il commento resta aperto: premi Esc nel campo per lasciarlo.";
+  const edge = { inside: true, notices: [says], announced: [says] };
+  const exit = { found: true, open: false, focused: true, opener: null };
+
+  it("passa se dal capo il fuoco resta e l'avviso si vede e si sente", () => {
+    expect(heldEdgeGap(edge)).toBeNull();
+  });
+
+  it("resta rosso se il fuoco esce, o l'avviso manca, non dice Esc o non si annuncia", () => {
+    expect(heldEdgeGap(null)).toBe("il riquadro non c'è più, o non ha controlli");
+    expect(heldEdgeGap({ ...edge, inside: false })).toBe("il fuoco esce dal riquadro");
+    expect(heldEdgeGap({ ...edge, notices: [] })).toBe("nessun avviso a schermo dice che Esc esce");
+    expect(heldEdgeGap({ ...edge, notices: ["Salvato."] })).toBe("nessun avviso a schermo dice che Esc esce");
+    expect(heldEdgeGap({ ...edge, announced: [] })).toBe("l'avviso non è annunciato");
+    expect(heldEdgeGap({ ...edge, announced: ["Salvato."] })).toBe("l'avviso non è annunciato");
+  });
+
+  it("passa se Esc chiude e il fuoco va a chi l'aveva aperto, o a un altro punto della pagina se non c'è un comando", () => {
+    expect(heldExitGap(exit)).toBeNull();
+    expect(heldExitGap({ ...exit, opener: true })).toBeNull();
+  });
+
+  it("resta rosso se Esc non chiude, o il fuoco si perde o va altrove", () => {
+    expect(heldExitGap(null)).toBe("il riquadro non c'è più");
+    expect(heldExitGap({ ...exit, found: false })).toBe("il riquadro non c'è più");
+    expect(heldExitGap({ ...exit, open: true })).toBe("il riquadro resta aperto");
+    expect(heldExitGap({ ...exit, focused: false })).toBe("il fuoco si perde");
+    expect(heldExitGap({ ...exit, opener: false })).toBe("il fuoco non torna al comando che l'ha aperto");
   });
 });
