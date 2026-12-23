@@ -82,6 +82,7 @@ import { SETTINGS_CAMPI } from "./anatomia/settings-campi";
 import { SETTINGS_PAGINE } from "./anatomia/settings-pagine";
 import { SETTINGS_ANTEPRIMA } from "./anatomia/settings-anteprima";
 import { SETTINGS_ANTEPRIMA_SCENE } from "./anatomia/settings-anteprima-scene";
+import { SETTINGS_FIGURE } from "./anatomia/settings-figure";
 import { SETTINGS_TEMI } from "./anatomia/settings-temi";
 import { SETTINGS_GRUPPI } from "./anatomia/settings-gruppi";
 import { SHEETS } from "./anatomia/sheets";
@@ -172,6 +173,7 @@ const DECLARED: readonly PartAnatomy[] = [
   SETTINGS_PAGINE,
   SETTINGS_ANTEPRIMA,
   SETTINGS_ANTEPRIMA_SCENE,
+  SETTINGS_FIGURE,
   SETTINGS_TEMI,
   SETTINGS_GRUPPI,
   WELCOME,

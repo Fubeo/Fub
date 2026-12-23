@@ -9,7 +9,6 @@ import { canSplit } from "./layout-limits";
 import {
   openIn,
   closePane,
-  closeTab,
   goBack,
   goForward,
   moveTab,
@@ -50,7 +49,7 @@ import { onEvent } from "./kernel";
 import { settingTouches } from "./setting-change";
 import { panes, view, type Pane } from "./document-controller-state";
 import { exportableNote, presentExport, offeredExports, chooseExport } from "./document-controller-export";
-import { synchronize, focusShownAfter, closeOthersAndRelease, closeUnpinnedAndRelease } from "./document-controller-draw";
+import { synchronize, focusShownAfter, closingTab, closeOthersAndRelease, closeUnpinnedAndRelease } from "./document-controller-draw";
 import {
   focusedAnchorSurface,
   copyAnchorLink,
@@ -70,6 +69,8 @@ import {
 } from "./document-controller-modes";
 import { resolveKeepingMine, resolveDiscardingMine, releaseTab, dismissIfUnwatched, saveNow } from "./document-controller-save";
 
+import { leaving, takingFocus, type Change } from "./leave-pane";
+
 // --- i comandi dei riquadri (§18.2) -----------------------------------------
 //
 // Dividere, chiudere un riquadro, chiudere una linguetta sono **comandi** e non solo
@@ -88,6 +89,14 @@ export function endRecentRound(): void {
   recentRound = null;
 }
 
+/// Un comando che mette in vista un'altra scheda: prima quella che lascia il
+/// posto lascia andare ciò che tiene (`leave-pane.ts`). `change` dice se ha
+/// cambiato qualcosa; il riquadro se lo prende chi chiama, al gesto: dopo
+/// un'attesa quello col fuoco può essere un altro.
+function changeShown(change: Change<boolean>): void {
+  void leaving(change, (done) => { if (done) void focusShownAfter(synchronize()); }, { command: true });
+}
+
 function stepRecentTab(step: 1 | -1): void {
   const id = layout.focus;
   const p = layout.panes[id];
@@ -98,10 +107,12 @@ function stepRecentTab(step: 1 | -1): void {
   const next = going ?? { pane: id, order: recentTabs(id).map((index) => p.tabs[index]!), at: 0 };
   next.at = (next.at + step + next.order.length) % next.order.length;
   recentRound = next;
-  const index = p.tabs.findIndex((each) => sameTab(each, next.order[next.at]!));
-  if (index < 0) return;
-  activateTab(id, index);
-  void focusShownAfter(synchronize());
+  const wanted = next.order[next.at]!;
+  changeShown((l) => {
+    const index = l.panes[id]?.tabs.findIndex((each) => sameTab(each, wanted)) ?? -1;
+    activateTab(id, index, l);
+    return index >= 0;
+  });
 }
 
 export function registerCommands(): void {
@@ -272,7 +283,7 @@ export function registerCommands(): void {
     description: "commands.tab.reopen.desc",
     layer: "global",
     run: () => {
-      if (reopenClosedTab()) void focusShownAfter(synchronize());
+      changeShown((l) => reopenClosedTab(l));
     },
   });
   registerShellCommand({
@@ -281,7 +292,8 @@ export function registerCommands(): void {
     description: "commands.tab.next.desc",
     layer: "global",
     run: () => {
-      if (cycleTab(layout.focus, 1)) void focusShownAfter(synchronize());
+      const pane = layout.focus;
+      changeShown((l) => cycleTab(pane, 1, l));
     },
   });
   registerShellCommand({
@@ -290,7 +302,8 @@ export function registerCommands(): void {
     description: "commands.tab.previous.desc",
     layer: "global",
     run: () => {
-      if (cycleTab(layout.focus, -1)) void focusShownAfter(synchronize());
+      const pane = layout.focus;
+      changeShown((l) => cycleTab(pane, -1, l));
     },
   });
   for (const [id, step] of [["shell.tab.recent", 1], ["shell.tab.recent.back", -1]] as const) {
@@ -325,7 +338,8 @@ export function registerCommands(): void {
       description: `commands.tab.go.${position}.desc`,
       layer: "global",
       run: () => {
-        if (goToTab(layout.focus, position === "last" ? "last" : position - 1)) void focusShownAfter(synchronize());
+        const pane = layout.focus;
+        changeShown((l) => goToTab(pane, position === "last" ? "last" : position - 1, l));
       },
     });
   }
@@ -423,18 +437,24 @@ function splitPane(dir: "row" | "col"): void {
     notify(t("finestra.panes.max_reached", { max: String(paneMax()) }));
     return;
   }
-  const current = activeDoc(toSplit);
-  const newItem = split(toSplit, dir);
-  if (!newItem) return;
-  if (current) openIn(newItem, current);
-  void focusShownAfter(synchronize());
+  void takingFocus(() => {
+    const current = activeDoc(toSplit);
+    const newItem = split(toSplit, dir);
+    if (!newItem) return;
+    if (current) openIn(newItem, current);
+    void focusShownAfter(synchronize());
+  });
 }
 
 async function closeCurrentPane(): Promise<void> {
   const origin = document.activeElement;
   const id = layout.focus;
-  const tabs = paneState(id)?.tabs ?? [];
-  if (!closePane(id)) return;
+  const closed = leaving((l) => {
+    const held = [...(paneState(id, l)?.tabs ?? [])];
+    return closePane(id, l) ? held : null;
+  });
+  const tabs = closed instanceof Promise ? await closed : closed;
+  if (!tabs) return;
   // Il riquadro non c'è più: le sue linguette possono essere rimaste senza
   // nessuno che le guardi, e allora si smonta una view o si mette in salvo un buffer.
   for (const tab of tabs) {
@@ -448,10 +468,10 @@ async function closeCurrentPane(): Promise<void> {
 export async function closeCurrentTab(): Promise<void> {
   const origin = document.activeElement;
   const id = layout.focus;
-  const p = activePane();
-  const tab = activeTab(id);
-  if (p.active < 0) return;
-  closeTab(id, p.active);
+  const { active } = activePane();
+  const closed = leaving(closingTab(id, active));
+  const tab = closed instanceof Promise ? await closed : closed;
+  if (!tab) return;
   await releaseTab(id, tab);
   // Chi scriveva e chiude una nota che non si è potuta salvare se la ritrova
   // davanti («Tienila aperta», o un cambio da fuori): il fuoco torna nella
@@ -495,7 +515,7 @@ export function moveCurrentTabToPane(delta: -1 | 1): void {
   const order = layoutPanes();
   if (order.length < 2) return;
   const to = order[(order.indexOf(at.pane) + delta + order.length) % order.length]!;
-  if (moveTabToPane(at.pane, at.index, to)) void synchronize();
+  void leaving((l, now) => moveTabToPane(at.pane, now(at.pane, at.index), to, l), (done) => { if (done) void synchronize(); });
 }
 
 /// Chiude le altre tab tenendo corrente + appuntate (shell.tab.close.others).
@@ -516,13 +536,15 @@ export function closeUnpinnedTabs(): void {
 /// salti della vista di una lavagna, T56); solo se lei dice `false` vale la
 /// cronologia del riquadro.
 export function paneBack(): void {
-  if (panes.get(layout.focus)?.surface?.jumps?.back()) return;
-  if (goBack(layout.focus)) void focusShownAfter(synchronize());
+  const pane = layout.focus;
+  if (panes.get(pane)?.surface?.jumps?.back()) return;
+  changeShown((l) => goBack(pane, l));
 }
 
 export function paneForward(): void {
-  if (panes.get(layout.focus)?.surface?.jumps?.forward()) return;
-  if (goForward(layout.focus)) void focusShownAfter(synchronize());
+  const pane = layout.focus;
+  if (panes.get(pane)?.surface?.jumps?.forward()) return;
+  changeShown((l) => goForward(pane, l));
 }
 
 /// Collega o scollega il riquadro col fuoco (shell.pane.link/unlink): il
@@ -563,6 +585,8 @@ export async function showReadingBeside(): Promise<void> {
     return;
   }
   if (selectedMode(r)?.id !== writing.id) await setMode(writing.id);
+  // La modalità non è cambiata: la scheda tiene del testo, e l'ha detto.
+  if (selectedMode(panes.get(id))?.id !== writing.id) return;
   const link = paneState(id)?.link ?? "linked";
   const added = split(id, "row");
   if (!added) return;

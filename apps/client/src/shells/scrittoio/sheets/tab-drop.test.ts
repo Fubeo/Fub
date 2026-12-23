@@ -11,18 +11,20 @@ const world = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../state/document-controller", () => ({
-  openDocument: (doc: string) => (world.calls.push(`open ${doc}`), Promise.resolve()),
+  openDocument: (doc: string) => (world.calls.push(`open ${doc}`), Promise.resolve(true)),
   synchronize: () => {
     world.calls.push("synchronize");
     return Promise.resolve();
   },
 }));
 vi.mock("../../../state/layout", () => ({
+  layout: { panes: {} },
   pane: (id: string) => (id in world.tabs ? { tabs: Array.from({ length: world.tabs[id]! }, (_, i) => ({ k: "doc", doc: `${i}.md` })) } : undefined),
   focusPane: (id: string) => void world.calls.push(`focus ${id}`),
   moveTab: (...args: unknown[]) => (world.calls.push(`moveTab ${args.join(" ")}`), true),
-  moveTabToPane: (...args: unknown[]) => (world.calls.push(`moveTabToPane ${args.join(" ")}`), true),
-  splitWithTab: (...args: unknown[]) => (world.calls.push(`splitWithTab ${args.join(" ")}`), "pane-9"),
+  // L'ultimo argomento è la disposizione, che qui non conta.
+  moveTabToPane: (...args: unknown[]) => (world.calls.push(`moveTabToPane ${args.slice(0, 3).join(" ")}`), true),
+  splitWithTab: (...args: unknown[]) => (world.calls.push(`splitWithTab ${args.slice(0, 4).join(" ")}`), "pane-9"),
 }));
 vi.mock("../../../platform/capabilities", () => ({ platformSupports: () => world.windows }));
 vi.mock("../../../state/document-windows", () => ({

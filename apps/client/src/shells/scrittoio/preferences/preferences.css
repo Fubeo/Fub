@@ -376,10 +376,10 @@
 
 /* ── La finestra stretta ─────────────────────────────────────────────────── */
 
-/* Sotto i 760px la vista mette il controllo sotto il testo della riga, a
+/* Sotto i 640px di scheda la vista mette il controllo sotto il testo della riga, a
    sinistra: ciò che sta nel controllo si allinea dalla stessa parte, e
    l'anteprima tiene il foglio e lascia il cassetto. */
-@media (max-width: 760px) {
+@container settings (max-width: 640px) {
   .prefs-accent {
     align-items: flex-start;
   }
@@ -403,12 +403,13 @@
 
 /* ── Colori forzati ──────────────────────────────────────────────────────── */
 
-/* Un campione è il suo colore, e l'anteprima mostra quelli del tema: forzati,
-   non direbbero più niente. */
+/* Un campione è il suo colore, e l'anteprima e le figure delle card mostrano
+   quelli del tema: forzati, non direbbero più niente. */
 @media (forced-colors: active) {
   .prefs-swatch,
   .prefs-hue,
-  .prefs-preview {
+  .prefs-preview,
+  .setting-card-art {
     forced-color-adjust: none;
   }
 }

@@ -30,6 +30,7 @@ vi.mock("../../../host/query", () => ({
   },
 }));
 vi.mock("../../../state/layout", () => ({ activeDoc: () => "Corrente.md" }));
+vi.mock("../../../state/leave-pane", () => ({ leavesFor: () => true }));
 vi.mock("../../../state/store", () => ({ state: { activeSpace: "Diario" } }));
 vi.mock("../../../state/vault", () => ({
   createNote: async (name?: string, folder?: string) => {
@@ -38,7 +39,7 @@ vi.mock("../../../state/vault", () => ({
   },
 }));
 vi.mock("../launcher/actions", () => ({
-  openNote: async (doc: string, way: string) => void world.opened.push([doc, way]),
+  openNote: async (doc: string, way: string) => (world.opened.push([doc, way]), true),
 }));
 vi.mock("../../../ui/notify", () => ({ notify: () => {} }));
 

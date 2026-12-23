@@ -1,11 +1,13 @@
 # Quando la pagina se ne va
 
 > **Domanda:** che cosa succede al testo degli ultimi istanti quando si chiude,
-> si ricarica, si cambia vault o il sistema ferma Fub?
+> si ricarica, si cambia vault o il sistema ferma Fub? E al testo non confermato
+> quando si chiude una scheda o si preme fuori da un riquadro?
 > **Fonti autorevoli:** `apps/client/src/state/close-guard.ts`,
 > `apps/client/src/state/hold-surfaces.ts`,
 > `apps/client/src/state/document-session-surfaces.ts`,
 > `apps/client/src/state/open-fields.ts`,
+> `apps/client/src/state/leave-pane.ts`, `apps/client/src/kit/held-outside.ts`,
 > `apps/client/src/state/vault-session.ts`, `crates/fub-app/src/segnali.rs`.
 
 Il testo degli ultimi istanti può non essere ancora né nel file né nella bozza.
@@ -186,9 +188,9 @@ revisione nuova (`state/document-session-package.ts`).
 ## I campi aperti
 
 Un campo che scrive fuori dal testo della sua superficie (il foglietto di un
-PDF, la cella di una Base, il titolo e il valore in riga di una proprietà) si
-dichiara con `declareField` (`state/open-fields.ts`): dice se tiene del testo, e
-lo scrive aspettando la fine. `holdDocumentSurfaces` li fa scrivere dopo le
+PDF, la cella di una Base, la cartella nuova nell'albero, il titolo e il valore in
+riga di una proprietà) si dichiara con `declareField` (`state/open-fields.ts`):
+dice se tiene del testo, e lo scrive aspettando la fine. `holdDocumentSurfaces` li fa scrivere dopo le
 superfici; poi toglie il fuoco al campo attivo, come un clic fuori, e
 ricontrolla. Un rifiuto (un conflitto, un nome già preso, il disco pieno) ferma
 la chiusura con la ragione, il testo resta nel campo e il fuoco torna; l'avviso
@@ -219,7 +221,7 @@ pagina non ferma niente. Sono così la risposta e il primo messaggio di un
 commento, in una nota e in un documento Word; la nota di un disegno e la barra
 che descrive un'immagine; i riquadri di data, elenco, copertina, sottopagina,
 scadenza, promemoria e collegamento di una nota; il modulo del link di un
-documento Word; la cartella nuova nell'albero, il nome del vault, il titolo sopra
+documento Word; il nome del vault, il titolo sopra
 la nota e la corsia nuova di una bacheca. Per data ed elenco un valore cambiato
 sotto è la ragione del rifiuto.
 
@@ -274,8 +276,117 @@ l'errore di una partita prima. Le righe del vault nuovo non ne sanno niente.
 La finestra non ha la cornice del sistema: la X è nella pagina. Per i riquadri a
 comparsa i pulsanti della finestra (`.window-controls`) non sono «fuori»
 (`onWindowControls`, `kit/layers.ts`), o premere la X butterebbe il testo prima
-che la chiusura lo chieda. Un clic fuori altrove, anche sul menu che cambia
-vault, chiude il riquadro e il testo si perde.
+che la chiusura lo chieda. Il velo di una finestra di dialogo copre i pulsanti:
+premerli lì sotto vale per loro e non come un clic sul velo (`ui/titlebar.ts`).
+
+### La scheda e il riquadro
+
+Chi porta via la scheda che si vede fa la stessa domanda della chiusura di Fub,
+stretta ai campi che stanno lì (`leaveArea`, `state/leave-pane.ts`). Un campo
+dichiarato con `declareField` scrive e la scheda va; uno di `declareUnsent`, o un
+rifiuto, la tiene, col fuoco nel campo e l'avviso; un host che tace la tiene una
+volta sola. Una scheda che non si vede non ha campi aperti e non chiede.
+
+A quali riquadri si chiede lo decide la disposizione, non chi preme. Un gesto può
+cambiare la scheda di un riquadro che non ha il fuoco: una vista già aperta
+altrove, i riquadri collegati, una scheda riaperta al suo posto, una disposizione
+caricata. Per questo un cambio passa da `leaving(change)`:
+
+1. `change` si prova su una copia (`foresee`, `state/layout.ts`), senza annunci
+   né scritture;
+2. si chiede soltanto ai riquadri in cui la scheda che si vede è un'altra, o che
+   spariscono. Se non ce n'è nessuno il fuoco non si tocca;
+3. se nessuno tiene niente `change` si fa nello stesso passo. Se si è aspettato si
+   ricomincia dal punto 1, sulla disposizione di adesso.
+
+`change` lavora solo sulla disposizione che riceve, e una scheda presa per indice
+la ritrova con `at(riquadro, indice)`: la segue se intanto si è spostata o ha
+cambiato nome, e rende -1 se non c'è più. Chi prima del cambio deve salvare
+(`openDocument`, `applyShellLayout`) chiede con `mayLeave` e richiede subito prima
+di cambiare, perché mentre salvava si può aver scritto. Una disposizione caricata
+lascia andare i documenti vecchi soltanto dopo il cambio: se la seconda domanda
+dice no, niente se n'è già andato. Un'altra modalità della stessa scheda non cambia la disposizione e chiede con
+`leavesShown`.
+
+Dove sta un campo lo dice lui (`at`): conta il posto e non il documento, che può
+essere aperto anche altrove, e una finestra o un riquadro contano per la scheda
+da cui sono nati (`belongsTo`, `kit/layers.ts`). Senza `at` un campo non è di
+nessuna scheda: è così solo per le Impostazioni, che tengono il testo anche a
+linguetta chiusa e lo scrivono, lo dicono o lo rimettono nel campo. La loro
+linguetta si chiude, e a fermarsi è chi chiude Fub. Ogni altro campo dichiara `at`
+(`state/open-fields-at.guard.test.ts`).
+
+Un campo che perdendo il fuoco lascia il suo testo (il titolo) l'avrebbe già perso
+quando la scheda chiede. Finché il riquadro tiene del testo, premere la cornice
+non glielo toglie (`keepFieldOnFrame`): vale per tutto ciò che prenderebbe il
+fuoco, tolti i campi in cui si scrive, il contenuto dei riquadri e ciò che sta
+sopra la pagina, senza un elenco di pulsanti da tenere aggiornato. Riaprire la
+nota che già si vede non la porta via, ma sposterebbe il fuoco: anche lì il campo
+in cui si scrive lo tiene (`leavesFocused`). Un clic altrove, nella nota per
+esempio, lascia il nome di prima come sempre.
+
+Un **comando** che porta il fuoco in un altro riquadro non è un clic altrove:
+dividere, aprire accanto, andare al riquadro vicino o alla zona dopo, una scheda
+già aperta di là. Chiede prima di spostarlo (`takingFocus`, o `command` di
+`leaving`), e se il campo tiene del testo non succede niente.
+
+Chi apre sa com'è andata: `openDocument` e le altre aperture rendono `false` se un
+campo ha tenuto la scheda, e chi poi farebbe altro (il cursore nella nota, un
+punto da mostrare, la ricerca da chiudere) si ferma. Chi crea una nota per aprirla
+chiede **prima** di crearla (`leavesFor`), o resterebbe un file che nessuno ha
+voluto.
+
+Il riquadro è quello del gesto, letto prima di aspettare: se intanto si passa a un
+altro, il cambio avviene dov'era stato chiesto e il fuoco resta dove si è andati.
+Un'apertura il cui riquadro non c'è più va in quello col fuoco. Le aperture dello
+stesso riquadro restano in ordine; un campo che aspetta l'host non ferma quelle
+degli altri.
+
+Una scheda che la shell rimette da sé, senza che nessuno l'abbia chiesta (un
+documento che non si è salvato, uno che tiene ancora del testo), non copre un
+campo con del testo: sta dietro, nella striscia (`behindHeld`, `coversHeld`).
+
+Non chiedono: il file eliminato o sparito, la chiusura del vault, che ha già
+chiesto, e una scheda ritirata perché il suo componente non c'è più.
+
+### I nomi scritti nell'albero
+
+La cartella nuova e la rinomina in posto scrivono perdendo il fuoco, come un clic
+altrove; passare a un'altra finestra non è lasciarle, e il nome a metà resta.
+L'albero però si ridisegna anche da solo: il campo è lo stesso nodo prima e dopo,
+col testo, la scelta, il fuoco e la ragione di un rifiuto (`keepFields`,
+`panels/explorer-rename-field.ts`). Se il suo posto non c'è più, perché la
+cartella o la voce sono sparite, un avviso ridice il nome scritto.
+
+### Il clic fuori
+
+Un clic fuori da un riquadro a comparsa o sul velo di una finestra non butta il
+testo battuto e non confermato (`staysOpen`, `kit/held-outside.ts`): la superficie
+resta, il fuoco torna nel campo e l'avviso dice il gesto che conferma, o Esc. Il
+clic **si consuma**: lasciato passare aprirebbe un altro riquadro o cambierebbe
+scheda, e il testo si perderebbe lo stesso. Un clic dentro una finestra aperta
+sopra, o sul suo velo, non è «fuori»: è di quella finestra. Il nome del vault, che
+non è in un riquadro, segue la stessa regola. Esc e «Annulla» lasciano il testo
+subito, senza domande. Senza testo battuto il clic chiude e arriva dove doveva.
+Lo stesso per la tastiera (`keepsFocus`): il fuoco portato via torna nel campo, e
+Tab o Maiusc+Tab dal capo del riquadro resta e ripete l'avviso, che si annuncia.
+Non è una trappola, perché Esc esce sempre: lo prova `bench:a11y`.
+
+L'avviso, qui e quando una chiusura si ferma, si legge mentre si scrive: sta sopra
+il velo e, se coprirebbe il campo o la sua finestra, scende in fondo
+(`showBesideField`, `ui/notify.ts`).
+
+Gli altri modi in cui un riquadro si chiude (`PopoverCloseReason`):
+
+| Ragione | Col testo non confermato |
+| --- | --- |
+| `escape` | si chiude: è il gesto che lo lascia |
+| `outside`, col clic o col fuoco portato altrove | resta, come sopra; gli avvisi, i menu e una finestra aperta sopra non contano |
+| `tab` dal primo o dall'ultimo campo | resta |
+| `detached` (l'ancora è sparita: un ridisegno, il documento cambiato) | resta dov'è finché tiene il testo. Lo scorrere dell'ancora sposta il riquadro e non lo chiude |
+| `parent` | il riquadro da cui è nato resta aperto, perché conta anche il testo dei nati da lui |
+| `lifetime` (si smonta la superficie) | si ferma prima, dalla domanda di chi chiude la scheda; ciò che non chiede lo smonta |
+| `manual` | lo decide chi l'ha aperto, dopo il gesto. Nel vassoio un altro riquadro non prende il posto di uno che tiene del testo |
 
 ## La ricarica chiede, non aspetta
 

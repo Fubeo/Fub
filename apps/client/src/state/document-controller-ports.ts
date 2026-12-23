@@ -173,7 +173,7 @@ export function canvasMarkdownMount(documentId: string): MarkdownMountOptions {
     openPath: async (path, from) => {
       const target = await resolvedReference({ kind: "path", value: path }, from ?? documentId);
       if (!target) throw new Error(t("preview.target_missing"));
-      await openDocument(target.doc, { gesture: true });
+      if (!await openDocument(target.doc, { gesture: true })) return;
       if (target.at) await reveal(target.doc, { span: target.at.span });
     },
     searchTag: (tag) => deps.searchTag(tag),
@@ -329,12 +329,12 @@ function notePeekPort(): NotePeek {
     },
     // Il riquadro prende la nota col cursore dove stava nella sbirciata.
     openHere: async (doc, at) => {
-      await openDocument(doc, { gesture: true });
-      if (at) await reveal(doc, { span: at });
+      const opened = await openDocument(doc, { gesture: true });
+      if (opened && at) await reveal(doc, { span: at });
     },
     openBeside: async (doc, at) => {
-      await openDocumentBeside(doc, "row");
-      if (at) await reveal(doc, { span: at });
+      const opened = await openDocumentBeside(doc, "row");
+      if (opened && at) await reveal(doc, { span: at });
     },
     // Un PDF, un foglio: la sbirciata è per le note, il resto si apre a lato.
     openOther: async (doc, target) => {
@@ -533,7 +533,7 @@ export const canvasCards: CanvasCardPorts = {
   open: (path, subpath) => {
     const page = linkedPdfPage(path, subpath?.replace(/^#/, ""));
     void openDocument(path, page === null ? { gesture: true } : { gesture: true, page })
-      .then(() => landOnSheetCell(path, subpath))
+      .then((opened) => (opened ? landOnSheetCell(path, subpath) : undefined))
       .catch((error: unknown) => {
         notify(errorText(error), "guasto");
       });

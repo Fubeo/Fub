@@ -766,6 +766,7 @@ export function mountBaseSurface(
   };
   const cells = declareCells({
     name: () => noteTitle(context.documentId),
+    at: () => root,
     drafts: cellDrafts,
     // Il testo tornato al valore letto non ha niente da scrivere.
     same: (draft) => rows.some((row) => row.doc === draft.doc && cellText(row.values[draft.column]) === draft.text),
@@ -777,6 +778,7 @@ export function mountBaseSurface(
   });
   const laneInputs = laneFields({
     name: () => noteTitle(context.documentId),
+    at: () => root,
     track: (write) => cells.track(write),
     say: (text) => { status.textContent = text; },
     draw: () => draw(),

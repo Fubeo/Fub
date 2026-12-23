@@ -57,7 +57,7 @@
 }
 /* Stretto, il file, il punto e il codice stanno su una riga, e il perché
    sotto, largo quanto la riga: il codice resta intero. */
-@media (max-width: 560px) {
+@container settings (max-width: 800px) {
   .tema-diagnosi-riga {
     grid-template-columns: minmax(0, 1fr) auto auto;
     row-gap: var(--space-1);
@@ -73,8 +73,7 @@
 
 /* --- Galleria dei temi (`.th-grid` / `.th-card`) --------------------------
    Portata da `settings.css` del simulatore (righe «il tema: la galleria…»).
-   Differenze: le transizioni usano i token `--duration-fast`/`--ease-out`
-   dell'app; `.set-fig`/`.set-art.fg-win` diventano `.th-fig`, `.pw-*`
+   Differenze: `.set-fig`/`.set-art.fg-win` diventano `.th-fig`, `.pw-*`
    diventa `.thw-*` (i nomi `.pw-*` sono già della scena di Anteprima), i
    cartellini `.pre`/`.back` sono `[data-flag]`, `.set-chip.go` è `.th-chip`
    e `.set-from` è `.th-from`. La fascia dell'anteprima sta sotto la
@@ -107,9 +106,9 @@
   text-align: left;
   cursor: pointer;
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background 160ms var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .th-card:hover {
@@ -306,7 +305,7 @@
   stroke-width: 1.3px;
   height: 12px;
   color: var(--muted);
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-state) var(--ease);
 }
 
 .th-from:hover svg {
@@ -432,9 +431,9 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background 160ms var(--ease),
+    color var(--duration-state) var(--ease);
 }
 
 .th-chip > svg {

@@ -5,8 +5,10 @@
 // quando si chiudono (Invio, il fuoco che se ne va). Qui si dichiarano a chi
 // porta via la pagina: la chiusura, il vault, la ricarica.
 import { t } from "../i18n/strings";
-import { typedForms } from "../kit/typed";
+import { belongsTo } from "../kit/layers";
+import { declareTyped, setKeeper, typedForms, type TypedForm } from "../kit/typed";
 import type { Teardown } from "../ui/lifetime";
+import { notify, showBesideField } from "../ui/notify";
 import { HELD_WAIT_MS, heldReason, inTime, LEAVE_WAIT_MS, stillSilent, withExit, type Closing, type HeldRefusal } from "./document-session-held";
 
 export interface OpenField {
@@ -26,6 +28,12 @@ export interface OpenField {
   /// Il rifiuto dice già come uscirne (una scelta da fare). Di serie si dice che
   /// Esc nel campo lascia il testo di prima: chi si dichiara deve farlo.
   explained?(): boolean;
+  /// Dove sta, per chi chiude soltanto una parte della pagina (una scheda, un
+  /// riquadro): il campo o la sua superficie, `null` se non sta da nessuna parte
+  /// (una scrittura in volo). Senza `at` il campo non è di nessuna scheda: è di
+  /// chi tiene il testo da sé anche quando la sua pagina se ne va, e lo rimette o
+  /// lo dice (le Impostazioni). Lì si ferma solo chi porta via la pagina intera.
+  at?(): Node | null;
 }
 
 const fields = new Set<OpenField>();
@@ -55,10 +63,16 @@ export interface UnsentField {
 /// ogni chiusura, col testo e il fuoco nel campo e l'avviso che dice come
 /// uscirne. Esc deve lasciare il testo, come per ogni campo dichiarato.
 export function declareUnsent(unsent: UnsentField): Teardown {
-  return declareField(unsentField(unsent));
+  return declareTyped({
+    name: () => unsent.name(),
+    field: () => unsent.field(),
+    holds: () => unsent.field()?.isConnected === true && unsent.holds(),
+    gesture: unsent.gesture,
+    conflict: () => unsent.conflict?.() ?? null,
+  });
 }
 
-function unsentField(unsent: UnsentField): OpenField {
+function unsentField(unsent: TypedForm): OpenField {
   return {
     name: () => unsent.name(),
     holds: () => unsent.field()?.isConnected === true && unsent.holds(),
@@ -70,21 +84,35 @@ function unsentField(unsent: UnsentField): OpenField {
       throw new Error(t(unsent.gesture === "send" ? "document.held_unsent" : "document.held_unconfirmed"));
     },
     explained: () => true,
+    at: () => unsent.field(),
   };
+}
+
+// Un clic fuori che non chiude (`kit/held-outside.ts`) dice ciò che direbbe la
+// chiusura. Nessuno ha perso niente: è un'informazione, non un guasto.
+setKeeper((form) => {
+  try {
+    void unsentField(form).commit();
+  } catch (error) {
+    notify(t("document.kept_open", { doc: form.name(), reason: heldReason(error) }).replace(/^: /, ""), "info");
+    showBesideField();
+  }
+});
+
+/// Se `field` sta in ciò che si chiude. Una superficie di cui non si sa da dove
+/// è nata conta: meglio una chiusura fermata in più che un testo perso.
+function inside(field: OpenField, area: Element): boolean {
+  return field.at !== undefined && belongsTo(field.at(), area, true);
 }
 
 /// I campi dichiarati, e le finestre e i riquadri in cui si è scritto senza
 /// confermare: quelli li conta il kit (`kit/typed.ts`), che non conosce questo
-/// stato. Con `closing` non conta ciò che quel giro lascia indietro.
-const holding = (closing?: Closing): OpenField[] => [
+/// stato. Con `closing` non conta ciò che quel giro lascia indietro; con `area`
+/// conta soltanto ciò che sta lì.
+const holding = (closing?: Closing, area?: Element): OpenField[] => [
   ...fields,
-  ...typedForms().map((form) => unsentField({
-    name: form.name,
-    field: form.field,
-    holds: form.holds,
-    gesture: "confirm",
-  })),
-].filter((field) => field.holds() && !(closing && sameIn(closing.fields, field)));
+  ...typedForms().map(unsentField),
+].filter((field) => field.holds() && !(closing && sameIn(closing.fields, field)) && (!area || inside(field, area)));
 
 /// Le scritture che una chiusura ha aspettato invano, dicendolo, col testo che il
 /// campo teneva: la prossima le aspetta poco, e poi le lascia.
@@ -103,8 +131,15 @@ export function heldFields(): string[] {
 }
 
 /// Se la pagina sparisse adesso si perderebbe il testo di un campo.
-export function fieldsHold(closing?: Closing): boolean {
-  return holding(closing).length > 0;
+export function fieldsHold(closing?: Closing, area?: Element): boolean {
+  return holding(closing, area).length > 0;
+}
+
+/// Mette il fuoco nel campo di `area` che tiene ancora del testo, se il fuoco non
+/// è già lì.
+export function focusHeld(area: Element): void {
+  const at = holding(undefined, area)[0]?.at?.();
+  if (at instanceof HTMLElement && !at.contains(document.activeElement)) at.focus({ preventScroll: true });
 }
 
 /// Se chi ricarica la pagina va fermato: la ricarica non aspetta nessuna
@@ -142,8 +177,10 @@ export function focusedField(): HTMLElement | null {
 /// superfici (`HeldText.record`): con `closing` la prima chiusura lo dice, e la
 /// seconda aspetta poco e lascia ciò che tace ancora. Una scrittura partita
 /// durante l'attesa ha la sua.
-export async function commitFields(ms = HELD_WAIT_MS, written = new Set<string>(), closing?: Closing): Promise<HeldRefusal[]> {
-  const held = holding(closing).map((field) => {
+///
+/// Con `area` riguarda soltanto i campi che stanno lì (`state/leave-pane.ts`).
+export async function commitFields(ms = HELD_WAIT_MS, written = new Set<string>(), closing?: Closing, area?: Element): Promise<HeldRefusal[]> {
+  const held = holding(closing, area).map((field) => {
     const text = field.text();
     return { field, name: field.name(), text, again: text !== null && written.has(text) };
   });

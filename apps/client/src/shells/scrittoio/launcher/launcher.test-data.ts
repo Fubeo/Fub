@@ -102,17 +102,19 @@ export const factories: Record<string, () => unknown> = {
   },
 }),
   "../../../state/document-controller": () => ({
-  openDocument: async (doc: string) => { if (world.openFails) throw new Error("disco pieno"); world.log.push(`open ${doc}`); world.opened?.(doc); },
+  openDocument: async (doc: string) => { if (world.openFails) throw new Error("disco pieno"); world.log.push(`open ${doc}`); world.opened?.(doc); return true; },
   openDocumentAside: async (doc: string) => {
     world.log.push("split p0 row");
     if (world.openFails) { world.log.push(`close pane ${world.split ?? "p1"}`); throw new Error("disco pieno"); }
     world.log.push(`open ${doc}`);
+    return true;
   },
   reveal: async (doc: string, location: { span: { start: number; end: number } }) => { world.log.push(`reveal ${doc} ${location.span.start}`); },
   focusEditor: () => world.log.push("focus editor"),
   copyNoteLinks: async (docs: string[]) => { world.log.push(`copy links ${docs.join(",")}`); },
   peekDocument: async (doc: string) => { world.log.push(`peek ${doc}`); },
 }),
+  "../../../state/leave-pane": () => ({ leavesFor: () => true }),
   "../../../state/organization": () => ({
   setPinned: async (doc: string, pinned: boolean) => {
     world.log.push(`pin ${doc} ${pinned}`);

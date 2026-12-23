@@ -11,6 +11,7 @@
 // Il vault ha solo disegni e cartelle: nessun editor di testo si monta, e il
 // conto riguarda la cornice.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SettingEntry } from "./host/contract";
 import type { FakeHost } from "./host/fake";
 import { clearPage } from "./test-page";
 import { FIRST_IMPORT_MS, waiter } from "./test-wait";
@@ -57,6 +58,17 @@ const rawHtml = (await import("../index.html?raw")).default;
 const DRAWING =
   '<svg xmlns="http://www.w3.org/2000/svg" xmlns:fub="https://fubeo.github.io/ns/scene/1" fub:version="1" viewBox="0 0 400 300">\n  <g id="l1" fub:layer="Livello 1"/>\n</svg>\n';
 const VAULT = { "casa.svg": DRAWING, "Progetti/albero.svg": DRAWING };
+
+/// Una voce a card con le finestrine: «Colore e luce» ha l'anteprima e le figure.
+const THEME: SettingEntry = {
+  spec: {
+    key: "appearance.theme", label: "Tema", description: "", group: "Aspetto", scope: "machine",
+    kind: { kind: "choice", default: "", options: ["", "light", "dark"].map((value) => ({ value, label: value || "Come il sistema" })) },
+    program_writable: false,
+  },
+  value: "",
+  source: "default",
+};
 
 /// Il registro di ciò che è appeso adesso, con la pila di chi l'ha appeso.
 const hanging = new Map<object, string>();
@@ -111,6 +123,13 @@ MutationObserver.prototype.disconnect = function () {
   disconnect.call(this);
 };
 
+/// Quanti ascolti ha adesso ogni posto che ne ha appesi.
+function byPlace(): Map<string, number> {
+  const places = new Map<string, number>();
+  for (const who of hanging.values()) places.set(who, (places.get(who) ?? 0) + 1);
+  return places;
+}
+
 let stop: (() => void) | null = null;
 
 async function settle(rounds = 6): Promise<void> {
@@ -120,9 +139,9 @@ async function settle(rounds = 6): Promise<void> {
 
 const waitFor = waiter(2000);
 
-async function start(): Promise<void> {
+async function start(settings: SettingEntry[] = []): Promise<void> {
   vi.resetModules();
-  box.host = createFakeHost({ file: VAULT, draw: true });
+  box.host = createFakeHost({ file: VAULT, draw: true, settings });
   const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(rawHtml);
   if (!body) throw new Error("index.html non ha un body");
   document.body.innerHTML = body[1].replace(/<script[\s\S]*?<\/script>/g, "");
@@ -159,6 +178,43 @@ describe("la shell chiusa non lascia ascolti", () => {
     close();
     await settle();
     expect([...hanging.values()]).toEqual([]);
+  });
+
+  it("aprire e chiudere le impostazioni più volte non somma ascolti", async () => {
+    await start([THEME]);
+    const { previewIn } = await import("./shells/scrittoio/preferences/anteprima/pannello");
+    const panel = document.querySelector<HTMLElement>("#settings-panel")!;
+    const body = document.querySelector<HTMLElement>("#settings-body")!;
+    const figures = (): number => [...hanging.values()].filter((who) => who.includes("anteprima/figure.ts")).length;
+    // Per posto e non in totale: mentre si apre e si chiude, la shell fa anche
+    // altro. Il grafo si scalda da solo nei momenti liberi, una volta, e per tre
+    // fotogrammi ascolta tema e luce: su una macchina lenta cade in un giro
+    // qualunque. Un posto nuovo quindi è lecito; uno che c'era già e cresce è
+    // un ascolto che a ogni giro si somma.
+    const seen = new Map<string, number>();
+    const grown: string[] = [];
+    expect(figures()).toBe(0);
+    for (let round = 0; round < 4; round += 1) {
+      document.querySelector<HTMLElement>("#open-settings")!.click();
+      await waitFor("le impostazioni si aprono", () => !panel.hidden && body.childElementCount > 0, FIRST_IMPORT_MS);
+      document.querySelector<HTMLElement>('#settings-tabs [data-settings-page="colore"]')!.click();
+      await waitFor("la pagina ha le sue figure", () => previewIn(body) !== undefined && body.querySelector(".fg-win .pw") !== null);
+      await settle();
+      // Luce e contrasto del sistema, solo a impostazioni aperte.
+      expect(figures()).toBe(2);
+      const dispose = vi.spyOn(previewIn(body)!, "dispose");
+      document.querySelector<HTMLElement>("#settings-close")!.click();
+      await waitFor("le impostazioni si chiudono", () => panel.hidden);
+      await settle();
+      expect(dispose).toHaveBeenCalled();
+      expect(figures()).toBe(0);
+      for (const [place, count] of byPlace()) {
+        const before = seen.get(place);
+        if (before === undefined) seen.set(place, count);
+        else if (count > before) grown.push(`giro ${round + 1}, da ${before} a ${count}: ${place}`);
+      }
+    }
+    expect(grown).toEqual([]);
   });
 
   it("con l'elenco dei file ancora in arrivo", async () => {

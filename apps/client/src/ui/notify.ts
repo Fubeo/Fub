@@ -644,6 +644,28 @@ function toastStack(): HTMLElement {
   return stack;
 }
 
+/// L'avviso appena detto parla del campo che ha il fuoco (una chiusura fermata,
+/// un clic fuori che non chiude): si deve leggere mentre ci si scrive. La pila
+/// sale sopra il velo di una finestra, e se coprirebbe la finestra, il riquadro o
+/// il campo scende in fondo. Vale finché la pila non si svuota.
+export function showBesideField(): void {
+  const stack = document.getElementById("toasts");
+  const field = document.activeElement;
+  if (!stack || !field || field === document.body) return;
+  stack.dataset["over"] = "";
+  delete stack.dataset["low"];
+  const covers = (el: Element | null): boolean => {
+    const [a, b] = [stack.getBoundingClientRect(), el?.getBoundingClientRect()];
+    return b !== undefined && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  };
+  const surface = field.closest(".palette-box, .kit-dialog, .kit-popover, .of-pop");
+  const [field0, surface0] = [covers(field), covers(surface)];
+  if (!field0 && !surface0) return;
+  stack.dataset["low"] = "";
+  // In fondo non si sta peggio: il campo conta prima della sua superficie.
+  if (covers(field) || (!field0 && covers(surface))) delete stack.dataset["low"];
+}
+
 /// Ferma o fa ripartire il tempo di ogni toast della pila: ferma finché il
 /// puntatore o il fuoco ci sono dentro, poi ogni toast riparte da capo.
 function holdStack(stack: HTMLElement, by: "pointer" | "focus", on: boolean): void {

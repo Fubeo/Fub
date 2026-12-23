@@ -38468,6 +38468,15 @@ footer.pane-status .status-focus-exit:hover {
   gap: 6px;
   pointer-events: none;
 }
+/* Un avviso che parla del campo in cui si scrive sta sopra il velo della sua
+   finestra, e scende in fondo se coprirebbe lei (`showBesideField`). */
+.toasts[data-over] {
+  z-index: calc(var(--z-modal) + 1);
+}
+.toasts[data-low] {
+  top: auto;
+  bottom: calc(var(--status-h) + 14px);
+}
 
 .toast-f {
   display: flex;
@@ -42365,31 +42374,14 @@ footer.pane-status .status-focus-exit:hover {
   margin-top: var(--space-4);
 }
 
-/* --- finestra stretta -------------------------------------------------------
+/* --- foglio stretto ---------------------------------------------------------
  *
- * Sotto i 900px l'indice si stringe e i margini pure: il controllo tiene il
- * suo posto a destra. Sotto i 760px le schede diventano una fila sotto il
- * titolo, l'indice delle sezioni sparisce (si scorre) e il controllo va sotto
- * il testo della sua riga. */
-@media (max-width: 900px) {
-  .settings-layout {
-    grid-template-columns: 196px minmax(0, 1fr);
-  }
-
-  .settings-scroll {
-    padding: var(--space-7) var(--space-8) var(--space-9);
-  }
-
-  .setting-row {
-    column-gap: var(--space-6);
-  }
-
-  .setting-slider {
-    width: 132px;
-  }
-}
-
-@media (max-width: 760px) {
+ * La misura è quella della scheda delle impostazioni, non della finestra: col
+ * margine aperto o in un riquadro la scheda è stretta anche in una finestra
+ * larga. Sotto i 640px le pagine diventano una fila in alto (`@container
+ * settings` del simulatore) e i controlli scesi sotto il nome si allineano a
+ * sinistra, con lui. */
+@container settings (max-width: 640px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -42431,23 +42423,16 @@ footer.pane-status .status-focus-exit:hover {
   }
 
   .settings-scroll {
-    padding: var(--space-6) var(--space-6) var(--space-9);
+    padding: 14px 18px 48px;
   }
 
-  .setting-row {
-    grid-template-columns: minmax(0, 1fr);
+  .setting-row[data-modified="true"] > .setting-text > label::before,
+  .setting-row[data-modified="true"] > .setting-text > .setting-label::before {
+    left: -11px;
   }
 
-  .setting-text {
-    padding-top: 0;
-  }
-
+  .setting-segmented,
   .setting-control {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .setting-segmented {
     justify-content: flex-start;
   }
 
@@ -42550,17 +42535,34 @@ footer.pane-status .status-focus-exit:hover {
 /* --- la riga ----------------------------------------------------------------
  *
  * A sinistra il nome e ciò che lo spiega, a destra il controllo, allineato in
- * alto. Il testo scende di quanto serve perché la prima riga stia a metà
+ * alto. Come `.set-item` del simulatore, il controllo sta accanto finché c'è
+ * posto e se no scende intero sotto il nome: conta la larghezza della riga,
+ * non quella della finestra, e un controllo non copre mai un nome. Il testo scende di quanto serve perché la prima riga stia a metà
  * altezza di un controllo. La descrizione e la provenienza stanno sotto il
  * nome e non in un tooltip: quale livello vince non si deduce. */
 .setting-row {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(45%, 1fr) auto;
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 8px 24px;
   padding: 13px 0;
-  transition: opacity var(--duration-fast) var(--ease-out);
+  transition: opacity var(--duration-state) var(--ease);
+}
+
+.setting-row > .setting-text {
+  flex: 1 1 230px;
+}
+
+.setting-row > .setting-control {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+/* Un controllo grande (le card) sta sotto, largo quanto la riga. */
+.setting-row--wide > .setting-control {
+  flex: 1 1 100%;
 }
 
 .setting-text {
@@ -42784,30 +42786,20 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 /* La scelta breve è il pozzetto col foglietto della cornice (`.segm`,
- * `skin/cornice.css`). La sua riga si dispone come `.set-item` del simulatore:
- * il pozzetto sta accanto al nome finché c'è posto, e se no scende intero
- * sotto, invece di spezzarsi in due file nella colonna di destra. */
-.setting-row:not(.setting-block):has(> .setting-control > .setting-segmented) {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
-.setting-row:not(.setting-block) > .setting-text:has(~ .setting-control > .setting-segmented) {
-  flex: 1 1 230px;
-}
-
-.setting-row:not(.setting-block) > .setting-control:has(> .setting-segmented) {
-  flex: 0 1 auto;
-  max-width: 100%;
-}
-
+ * `skin/cornice.css`). */
 /* A capo solo quando nemmeno la riga intera basta (il telefono, i nomi lunghi
  * delle altre lingue): nel simulatore non succede, e il foglietto segue anche
  * la seconda fila. */
 .setting-segmented {
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* Il piccolo segno di un'opzione (`.sg` del simulatore). */
+.setting-segm-glyph {
+  flex: none;
+  margin-left: -2px;
+  opacity: 0.85;
 }
 
 /* Un'opzione che qui non si può scegliere (una cornice che il sistema non
@@ -42964,6 +42956,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .setting-block > .setting-text {
+  flex: none;
   max-width: 72ch;
   padding-top: 0;
 }
@@ -43094,10 +43087,10 @@ footer.pane-status .status-focus-exit:hover {
   font-weight: var(--weight-medium);
   white-space: nowrap;
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background var(--duration-state) var(--ease),
+    color var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .settings-btn:hover {
@@ -43176,86 +43169,8 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 
-/* --- controlli della mappa: cards, pick, step, dipendenze (T7) ------------ */
-
-.setting-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(156px, 100%), 1fr));
-  gap: 10px;
-  width: 100%;
-}
-
-.setting-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  padding: 6px 6px 10px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--sheet);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.setting-card:hover {
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-
-.setting-card:active {
-  transform: scale(0.985);
-}
-
-.setting-card[aria-checked="true"] {
-  background: color-mix(in srgb, var(--accent-wash) 38%, var(--sheet));
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.setting-card-art {
-  display: block;
-  height: 54px;
-  border-radius: 7px;
-  background: var(--sheet-2);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-/* I campioni dei caratteri (simulatore, `.set-art` e `.fg-face`). */
-.setting-card-art.setting-face {
-  display: grid;
-  place-items: center;
-  place-content: center;
-  gap: 3px;
-  height: 72px;
-  overflow: hidden;
-  color: var(--text);
-  line-height: 1.2;
-}
-
-.setting-face-big {
-  font-size: 25px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.setting-face-line {
-  color: var(--muted);
-  font-size: 11.5px;
-  white-space: nowrap;
-}
-
-.setting-card-label {
-  padding: 4px 6px 0;
-  font-size: 13.5px;
-  font-weight: var(--weight-bold);
-  line-height: 1.3;
-}
+/* --- controlli della mappa: pick, step, dipendenze (T7); le card stanno in
+ * `settings-figure.css` ---------------------------------------------------- */
 
 .setting-pick {
   display: inline-flex;
@@ -43274,8 +43189,8 @@ footer.pane-status .status-focus-exit:hover {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background var(--duration-state) var(--ease);
 }
 
 .setting-pick:hover,
@@ -43287,7 +43202,7 @@ footer.pane-status .status-focus-exit:hover {
 .setting-pick-arrow {
   display: inline-flex;
   color: var(--muted);
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-state) var(--ease);
 }
 
 .setting-pick[aria-expanded="true"] .setting-pick-arrow {
@@ -43304,7 +43219,7 @@ footer.pane-status .status-focus-exit:hover {
   border-radius: 7px;
   background: var(--sheet);
   box-shadow: inset 0 0 0 1px var(--border);
-  transition: box-shadow var(--duration-fast) var(--ease-out);
+  transition: box-shadow var(--duration-state) var(--ease);
 }
 
 .setting-step:hover {
@@ -43328,8 +43243,8 @@ footer.pane-status .status-focus-exit:hover {
   font-size: var(--text-base);
   cursor: pointer;
   transition:
-    background var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    background var(--duration-state) var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .setting-step-btn:hover:not(:disabled) {
@@ -43380,6 +43295,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 
 .settings-section--togs .settings-card > .setting-row {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 8px 12px;
@@ -43389,8 +43305,8 @@ footer.pane-status .status-focus-exit:hover {
   background: var(--sheet);
   box-shadow: inset 0 0 0 1px var(--border);
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background 160ms var(--ease);
 }
 
 .settings-section--togs .settings-card > .setting-row:hover {
@@ -43435,7 +43351,6 @@ footer.pane-status .status-focus-exit:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .setting-row,
-  .setting-card,
   .setting-pick,
   .setting-pick-arrow,
   .setting-step,
@@ -43445,7 +43360,6 @@ footer.pane-status .status-focus-exit:hover {
     transition: none;
   }
 
-  .setting-card:active,
   .setting-step-btn:active:not(:disabled) {
     transform: none;
   }
@@ -43513,7 +43427,7 @@ footer.pane-status .status-focus-exit:hover {
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-state) var(--ease);
 }
 
 .settings-details[open] > summary::before {
@@ -44024,7 +43938,7 @@ footer.pane-status .status-focus-exit:hover {
 /* Stretta, una colonna sola: l'involucro dell'elenco si scioglie, e il
  * riquadro passa fra i profili e l'elenco. L'ordine di lettura non cambia per
  * chi usa la tastiera: nel riquadro non c'è niente da raggiungere. */
-@media (max-width: 1100px) {
+@container settings (max-width: 800px) {
   .components-page {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
@@ -44453,14 +44367,6 @@ footer.pane-status .status-focus-exit:hover {
   .pv-cap { height: 84px; }
   .pv-cap p:not(.pv-idle), .pv-io, .pv-scale { display: none; }
 }
-/* Sotto i 900 e i 760px di finestra il foglio delle impostazioni ha il suo margine
- * (`settings.css`): la fascia lo segue per toccare i bordi. */
-@media (max-width: 900px) {
-  .set-pv { margin-inline: calc(-1 * var(--space-8)); padding-inline: var(--space-8); top: calc(-1 * var(--space-7)); }
-}
-@media (max-width: 760px) {
-  .set-pv { margin-inline: calc(-1 * var(--space-6)); padding-inline: var(--space-6); top: calc(-1 * var(--space-6)); }
-}
 
 /* ═══ la finestrina: Fub in miniatura (48 × 30 em) ═══ */
 .pw { --p-bg: var(--bg); --p-bar: var(--bg-hover); --p-sheet: var(--sheet); --p-tray: var(--sheet-2); --p-line: var(--border); --p-mute: var(--border-strong); --p-ink: var(--text); --p-acc: var(--accent); --p-sel: var(--sel); --p-wash: var(--accent-wash); --p-r: 0.9em; --dg: 0.8em;
@@ -44737,6 +44643,132 @@ footer.pane-status .status-focus-exit:hover {
   .sc-pe[data-blink="on"] .pe-caret, .sc-gx .gx-copy { animation: none; }
 }
 
+/* ── skin/settings-figure.css ───────────────────────────────────────────── */
+
+/* Le card a scelta delle impostazioni e le loro figure. Regole spostate dal
+ * simulatore (`settings.css`, «le card» e «le figure delle card», `graph.css`
+ * per il segno di scelta, `dark.css` per i colori di notte), una per riga come
+ * là. Le differenze, ognuna col suo perché:
+ * - `.set-card`, `.set-cards`, `.set-fig` e `.set-art` hanno il nome dell'app
+ *   (`.setting-card…`); cornice e figura sono un elemento solo;
+ * - `data-v` è `data-choice`, coi valori dell'host (`file` per `page`);
+ * - `s`, `l` e `we` prendono il prefisso `fg-`: l'anatomia vuole hook unici;
+ * - il segno di scelta non è un'immagine: la pelle non ammette indirizzi, e il
+ *   tondo (`::before`) e la spunta (`::after`) sono due forme. La spunta è
+ *   `--accent-contrast` e non bianca: al buio, sull'accento chiaro, il bianco
+ *   non si vedrebbe;
+ * - i colori dei diagrammi (`--aq-*`, `--au-*`, `--bp-*`, `--ik-*`) stanno
+ *   nella regola della loro figura, di giorno e di notte: la pelle non dichiara
+ *   token;
+ * - la notte (`[data-theme="dark"]`) è quella dell'app;
+ * - il tratto fra due nodi si accorcia (`flex: 0 1 13px`): in una card stretta
+ *   il simulatore taglia i nodi ai lati;
+ * - in una card stretta anche i comandi di «Completa» si stringono, invece di
+ *   uscire dal riquadro, e una riga di testo più larga finisce coi puntini;
+ * - un nome troppo lungo va a capo dentro la parola: nel simulatore, solo in
+ *   italiano, non succede. */
+
+/* ═══ le card ═══ */
+.setting-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--card-w), 100%), 1fr)); gap: 10px; width: 100%; }
+.setting-cards[data-n="2"], .setting-cards[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.setting-cards[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.setting-cards[data-n="5"], .setting-cards[data-n="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.setting-card { position: relative; display: grid; align-content: start; gap: 2px; min-width: 0; padding: 6px 6px 10px; border: 0; border-radius: 12px; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); text-align: left; cursor: pointer; transition: box-shadow var(--duration-state) var(--ease), background 160ms var(--ease), transform var(--duration-state) var(--ease); }
+.setting-card:hover { box-shadow: inset 0 0 0 1px var(--border-strong); }
+.setting-card:active { transform: scale(0.985); }
+.setting-card[aria-checked="true"] { background: color-mix(in srgb, var(--accent-wash) 38%, var(--sheet)); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.setting-card[aria-checked="true"]::before { content: ""; position: absolute; z-index: 1; top: 11px; right: 11px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--sheet); }
+.setting-card[aria-checked="true"]::after { content: ""; position: absolute; z-index: 1; top: 15px; right: 15px; width: 8px; height: 8px; background: var(--accent-contrast); clip-path: polygon(8% 54%, 20% 42%, 40% 62%, 80% 20%, 92% 32%, 40% 86%); }
+.setting-card:disabled { opacity: 0.4; cursor: default; transform: none; }
+.setting-card-label { min-width: 0; padding: 6px 6px 0; font-size: 13.5px; font-weight: 600; line-height: 1.3; hyphens: auto; overflow-wrap: anywhere; }
+.setting-card-note { min-width: 0; padding: 0 6px; color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+
+@container settings (min-width: 760px) { .setting-cards[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container settings (min-width: 900px) and (max-width: 1159.9px) { .setting-cards[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container settings (min-width: 1440px) { .setting-cards[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container settings (max-width: 460px) { .setting-cards[data-n] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ═══ le figure ═══ */
+.setting-card-art { display: grid; place-items: center; place-content: center; height: 64px; overflow: hidden; border-radius: 7px; background: var(--sheet-2); box-shadow: 0 0 0 1px var(--border); color: var(--text); line-height: 1.2; }
+.setting-face { gap: 3px; height: 72px; }
+.setting-face-big { font-size: 25px; font-weight: 500; line-height: 1; }
+.setting-face-line { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.fg-win { position: relative; display: block; height: auto; aspect-ratio: 16 / 10; }
+.fg-win .pw { position: absolute; inset: 0; }
+.fg-win .pw + .pw { clip-path: polygon(60% 0, 100% 0, 100% 100%, 40% 100%); }
+.fg-mode, .fg-rev { justify-items: start; gap: 2px; padding: 0 12px; grid-template-columns: minmax(0, 1fr); place-content: center stretch; font: 12px/1.4 var(--font-reading); white-space: nowrap; }
+.fg-mode i { display: flex; align-items: center; }
+.fg-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fg-mode u { flex: none; }
+.fg-mode b { font-size: 14px; font-weight: 600; }
+.fg-mode i, .fg-rev i { max-width: 100%; overflow: hidden; font-style: normal; text-overflow: ellipsis; }
+.fg-mode[data-choice="source"] { font: 10.5px/1.5 var(--font-mono); }
+.fg-mode[data-choice="source"] b { font-size: 11px; color: var(--accent-soft); }
+.fg-mode u, .fg-rev u { display: inline-block; width: 1.5px; height: 13px; margin: 0 -0.75px -2px; background: var(--accent); }
+.fg-rev em { color: var(--muted); font: 10.5px var(--font-mono); }
+.fg-rev a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.fg-code code { max-width: 100%; padding: 0 8px; overflow: hidden; color: var(--accent-soft); font: 11.5px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.fg-clock b { font: 600 19px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.fg-dia { --d-bg: var(--sheet-2); --d-1: var(--accent-wash); --d-1b: var(--accent); --d-2: var(--accent-wash); --d-2b: var(--accent); --d-3: var(--accent-wash); --d-3b: var(--accent); --d-l: var(--border-strong); display: flex; align-items: center; justify-content: center; background: var(--d-bg); }
+.fg-dia i { flex: none; width: 24px; height: 17px; border-radius: 4px; background: var(--d-1); box-shadow: inset 0 0 0 1.5px var(--d-1b); }
+.fg-dia i:nth-of-type(2) { border-radius: 9px; background: var(--d-2); box-shadow: inset 0 0 0 1.5px var(--d-2b); }
+.fg-dia i:nth-of-type(3) { background: var(--d-3); box-shadow: inset 0 0 0 1.5px var(--d-3b); }
+.fg-dia s { flex: 0 1 13px; min-width: 3px; height: 1.5px; background: var(--d-l); }
+.fg-dia[data-choice="acquerello"] { --d-bg: #fbf5ea; --d-1: #fde3cf; --d-1b: #e6b48d; --d-2: #dcecd9; --d-2b: #9cc39a; --d-3: #e7dcf4; --d-3b: #b9a3da; --d-l: #b9a58f; }
+[data-theme="dark"] .fg-dia[data-choice="acquerello"] { --d-bg: #2a2621; --d-1: #59412f; --d-1b: #8f6747; --d-2: #334b37; --d-2b: #5f8a63; --d-3: #463b5c; --d-3b: #7e6aa6; --d-l: #8d7b68; }
+.fg-dia[data-choice="acquerello"] i { border-radius: 7px; }
+.fg-dia[data-choice="aurora"] { --d-bg: #f4f2ff; --d-1: #5a4bd8; --d-1b: #5a4bd8; --d-2: #0e9f9a; --d-2b: #0e9f9a; --d-3: #d1437c; --d-3b: #d1437c; --d-l: #8079c2; }
+[data-theme="dark"] .fg-dia[data-choice="aurora"] { --d-bg: #141229; --d-1: #6c5cee; --d-1b: #6c5cee; --d-2: #17b3ad; --d-2b: #17b3ad; --d-3: #e0558d; --d-3b: #e0558d; }
+.fg-dia[data-choice="blueprint"] { --d-bg: #1f4f8f; --d-1: rgb(255 255 255 / 7%); --d-1b: #dbe9ff; --d-2: rgb(255 255 255 / 7%); --d-2b: #dbe9ff; --d-3: rgb(255 255 255 / 7%); --d-3b: #dbe9ff; --d-l: #b3cdf2; background-image: linear-gradient(rgb(255 255 255 / 8%) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 8%) 1px, transparent 1px); background-size: 8px 8px; }
+[data-theme="dark"] .fg-dia[data-choice="blueprint"] { --d-bg: #0f2a4d; }
+.fg-dia[data-choice="blueprint"] i { border-radius: 1px; }
+.fg-dia[data-choice="inchiostro"] { --d-bg: #fbf8ee; --d-1: transparent; --d-1b: #2b2a27; --d-2: transparent; --d-2b: #2b2a27; --d-3: transparent; --d-3b: #b3261e; --d-l: #2b2a27; }
+[data-theme="dark"] .fg-dia[data-choice="inchiostro"] { --d-bg: #1c1a16; --d-1b: #e9e3d3; --d-2b: #e9e3d3; --d-3b: #e8695f; --d-l: #e9e3d3; }
+.fg-dia[data-choice="inchiostro"] i { border-radius: 5px 3px 6px 2px; }
+.fg-doc i { width: 44px; height: 50px; margin-top: 14px; padding: 7px 6px 0; display: grid; align-content: start; gap: 4px; border-radius: 3px 3px 0 0; background: var(--sheet); box-shadow: 0 0 0 1px var(--border), 0 2px 6px rgb(0 0 0 / 10%); color: var(--text); }
+.fg-doc b { width: 60%; height: 4px; border-radius: 2px; background: currentColor; opacity: 0.8; }
+.fg-doc u { height: 2.5px; border-radius: 2px; background: currentColor; opacity: 0.3; }
+.fg-doc[data-choice="file"] i { background: #fff; color: #1d1d1b; }
+.fg-doc[data-choice="auto"] i { background: linear-gradient(115deg, #fff 50%, var(--sheet) 50.5%); color: color-mix(in srgb, #1d1d1b 50%, var(--text)); }
+.fg-bar { grid-template-columns: minmax(0, 1fr); place-items: stretch; place-content: center stretch; gap: 5px; padding: 0 12px; }
+.fg-bar span { display: flex; min-width: 0; overflow: hidden; gap: 2.5px; height: 11px; padding: 2px 3px; border-radius: 3px; background: var(--sheet); box-shadow: 0 0 0 1px var(--border); }
+.fg-bar[data-choice="nascosta"] span { visibility: hidden; height: 0; padding: 0; margin-bottom: -5px; }
+.fg-bar span i { flex: 0 1 7px; min-width: 3px; width: 7px; border-radius: 1.5px; background: var(--muted); opacity: 0.55; }
+.fg-bar u, .fg-peek u, .fg-props s, .fg-props u { display: block; height: 3px; border-radius: 2px; background: var(--muted); opacity: 0.4; }
+.fg-bar u.fg-s { width: 58%; }
+.fg-peek { position: relative; place-items: stretch; place-content: center stretch; padding: 0 14px; }
+.fg-peek i { display: grid; gap: 5px; }
+.fg-peek u.fg-l { width: 38%; background: var(--accent); opacity: 1; }
+.fg-peek b { position: absolute; left: 34%; right: 12%; top: 54%; display: grid; gap: 4px; padding: 6px 7px; border-radius: 5px; background: var(--bg-elev); box-shadow: var(--shadow-pop); }
+.fg-peek[data-choice="apri"] b { left: 8px; right: 8px; top: 7px; bottom: -4px; border-radius: 6px 6px 0 0; align-content: start; padding: 9px 10px; }
+.fg-peek[data-choice="apri"] b u:first-child { width: 40%; height: 5px; background: var(--text); opacity: 0.8; }
+.fg-props { justify-items: stretch; place-content: center stretch; gap: 4px; padding: 0 14px; }
+.fg-props code { color: var(--muted); font: 8.5px/1.15 var(--font-mono); }
+.fg-props b { width: 44%; height: 5px; margin-top: 2px; border-radius: 2px; background: var(--text); opacity: 0.8; }
+.fg-props i { display: grid; grid-template-columns: 26% 40%; gap: 6px; }
+.fg-props i u:last-child { background: var(--accent); opacity: 0.7; }
+.fg-props s:last-child { width: 70%; }
+.fg-week { display: flex; gap: 2px; padding: 0 8px; }
+.fg-week i { flex: 1; height: 22px; display: grid; place-items: center; border-radius: 4px; background: var(--sheet); box-shadow: 0 0 0 1px var(--border); font: 600 10px/1 var(--font-ui); font-style: normal; }
+.fg-week i.fg-we { color: var(--muted); background: none; }
+.fg-week i:first-child { background: var(--accent); box-shadow: none; color: var(--accent-contrast); }
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-card { transition: none; }
+  .setting-card:active { transform: none; }
+}
+
+/* Colori forzati: fondi e ombre spariscono. La card prende un bordo, la
+ * scelta un anello; le figure, che sono disegnate coi
+ * fondi e mostrano colori, tengono i loro (`preferences.css`: la pelle
+ * non ammette `forced-color-adjust`). */
+@media (forced-colors: active) {
+  .setting-card { border: 1px solid ButtonText; }
+  .setting-card[aria-checked="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .setting-card[aria-checked="true"]::before { background: Highlight; }
+  .setting-card[aria-checked="true"]::after { background: HighlightText; }
+}
+
 /* ── skin/settings-temi.css ─────────────────────────────────────────────── */
 
 /* I temi e la diagnosi nelle preferenze (`piano/cornice-impostazioni`, T2). */
@@ -44798,7 +44830,7 @@ footer.pane-status .status-focus-exit:hover {
 }
 /* Stretto, il file, il punto e il codice stanno su una riga, e il perché
    sotto, largo quanto la riga: il codice resta intero. */
-@media (max-width: 560px) {
+@container settings (max-width: 800px) {
   .tema-diagnosi-riga {
     grid-template-columns: minmax(0, 1fr) auto auto;
     row-gap: var(--space-1);
@@ -44814,8 +44846,7 @@ footer.pane-status .status-focus-exit:hover {
 
 /* --- Galleria dei temi (`.th-grid` / `.th-card`) --------------------------
    Portata da `settings.css` del simulatore (righe «il tema: la galleria…»).
-   Differenze: le transizioni usano i token `--duration-fast`/`--ease-out`
-   dell'app; `.set-fig`/`.set-art.fg-win` diventano `.th-fig`, `.pw-*`
+   Differenze: `.set-fig`/`.set-art.fg-win` diventano `.th-fig`, `.pw-*`
    diventa `.thw-*` (i nomi `.pw-*` sono già della scena di Anteprima), i
    cartellini `.pre`/`.back` sono `[data-flag]`, `.set-chip.go` è `.th-chip`
    e `.set-from` è `.th-from`. La fascia dell'anteprima sta sotto la
@@ -44848,9 +44879,9 @@ footer.pane-status .status-focus-exit:hover {
   text-align: left;
   cursor: pointer;
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background 160ms var(--ease),
+    transform var(--duration-state) var(--ease);
 }
 
 .th-card:hover {
@@ -45047,7 +45078,7 @@ footer.pane-status .status-focus-exit:hover {
   stroke-width: 1.3px;
   height: 12px;
   color: var(--muted);
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-state) var(--ease);
 }
 
 .th-from:hover svg {
@@ -45173,9 +45204,9 @@ footer.pane-status .status-focus-exit:hover {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    box-shadow var(--duration-fast) var(--ease-out),
-    background var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+    box-shadow var(--duration-state) var(--ease),
+    background 160ms var(--ease),
+    color var(--duration-state) var(--ease);
 }
 
 .th-chip > svg {

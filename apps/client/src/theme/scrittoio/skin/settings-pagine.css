@@ -58,7 +58,7 @@
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-state) var(--ease);
 }
 
 .settings-details[open] > summary::before {
@@ -569,7 +569,7 @@
 /* Stretta, una colonna sola: l'involucro dell'elenco si scioglie, e il
  * riquadro passa fra i profili e l'elenco. L'ordine di lettura non cambia per
  * chi usa la tastiera: nel riquadro non c'è niente da raggiungere. */
-@media (max-width: 1100px) {
+@container settings (max-width: 800px) {
   .components-page {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);

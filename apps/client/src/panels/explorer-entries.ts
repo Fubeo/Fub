@@ -2,7 +2,7 @@
 import { revealSidePanel } from "../ui/side-panels";
 import { settings } from "../host/query";
 import { COMMANDS, type CommandOutcome } from "../host/contract";
-import { saveActiveSpace, saveExpanded, state } from "../state/store";
+import { saveActiveSpace, saveExpanded, state, vaultVisit } from "../state/store";
 import {
   createFolder,
   duplicateNote,
@@ -19,7 +19,7 @@ import { showPanel } from "./sidebar";
 import { writeClipboardText } from "../platform/clipboard";
 import { searchFor } from "../state/search-port";
 import { openDocument } from "../state/document-controller";
-import { declareUnsent } from "../state/open-fields";
+import { declareField } from "../state/open-fields";
 import { newNoteInActiveSpace } from "../state/new-note";
 import { newEntryPlace } from "../state/new-place";
 import { addBookmark, bookmarkTitle, loadBookmarks, type BookmarkTarget } from "../state/bookmarks";
@@ -45,11 +45,11 @@ import {
   refreshFromKernel,
   reopenRename,
   selection,
-  showNameProblem,
   startRename,
 } from "./explorer";
 import { folderRowOf } from "./explorer-rows";
 import { markMoving, moving } from "./explorer-drag";
+import { keepInTree, leftByHand, problemOf, showNameProblem } from "./explorer-rename-field";
 
 /// I file copiati con Ctrl-C, ciascuno col vault da cui viene: un incolla in
 /// un altro vault non troverebbe l'originale.
@@ -165,31 +165,71 @@ export function startNewFolder(parent: string, name = ""): void {
   // in una lista nascosta e resterebbe appeso (il menu File lo apre da ovunque).
   revealSidePanel("sidebar");
   showPanel("files");
+  // Un nome rifiutato aspetta ancora: prima si corregge quello.
+  const waiting = [...fileListEl.querySelectorAll<HTMLInputElement>("input.new-folder")].find((each) => !each.disabled && each.value.trim() !== "");
+  if (waiting) return waiting.focus();
   const field = document.createElement("input");
   field.className = "new-folder";
   field.setAttribute("aria-label", t("explorer.new_folder"));
   field.placeholder = t("explorer.new_folder");
   field.value = name;
-  const holder = parent ? entry(parent)?.querySelector(":scope > .tree-row") : null;
+  const holderRow = (): Element | null => (parent ? entry(parent)?.querySelector(":scope > .tree-row") : null) ?? null;
+  // Una cartella che adesso non ha una riga (lo spazio aperto, un gruppo chiuso)
+  // ha il campo in cima all'elenco.
+  const space = state.activeSpace;
+  const visit = vaultVisit();
+  const inside = holderRow() !== null;
+  const put = (): boolean => {
+    const holder = holderRow();
+    if (visit !== vaultVisit() || (inside ? !holder : space !== state.activeSpace)) return false;
+    if (holder) holder.after(field);
+    else fileListEl.prepend(field);
+    const said = problemOf(field);
+    if (said) field.after(said);
+    return true;
+  };
   // La voce dell'albero da cui è partito il gesto, se il fuoco era lì.
   const active = document.activeElement;
   const origin = active instanceof HTMLElement && fileListEl.contains(active) ? active.closest<HTMLElement>('li[role="treeitem"]') : null;
-  if (holder) {
-    holder.after(field);
-  } else {
-    fileListEl.prepend(field);
-  }
+  put();
   field.focus();
 
   let closed = false;
-  // Un clic altrove lascia perdere la cartella: chi chiude Fub si ferma sul
-  // nome scritto.
-  const undeclare = declareUnsent({
+  // Un clic altrove crea la cartella, e chiudendo Fub pure, come la rinomina in
+  // posto (`explorer-rename-field.ts`): solo Esc lascia perdere. Un nome
+  // rifiutato resta nel campo, con la ragione, e chi chiude si ferma lì.
+  const typed = (): boolean => field.value.trim() !== "" && field.value.trim() !== name.trim();
+  let writing: Promise<void> | null = null;
+  let refused = "";
+  const undeclare = declareField({
     name: () => t("explorer.new_folder"),
-    field: () => field,
-    holds: () => !field.disabled && field.value.trim() !== "" && field.value.trim() !== name.trim(),
-    gesture: "confirm",
+    at: () => field,
+    holds: () => writing !== null || (field.isConnected && typed()),
+    text: () => (writing ? null : field.value),
+    mark: () => writing,
+    commit: async () => {
+      await write();
+      if (closed) return;
+      field.focus();
+      throw new Error(refused);
+    },
   });
+  // Un ridisegno dell'albero rimette il campo dov'era (`keepFields`). Se la sua
+  // cartella non c'è più, il nome scritto si dice; una scrittura già partita
+  // finisce, e la ragione di un rifiuto diventa un avviso.
+  const release = keepInTree({
+    input: field,
+    put,
+    lost: () => {
+      if (writing) return;
+      if (visit === vaultVisit() && typed()) {
+        notify(t("explorer.new_folder_lost", { folder: `${parent ? `${parent}/` : ""}${field.value.trim()}` }), "guasto");
+      }
+      close();
+    },
+  });
+  /// La scrittura in corso, o quella che parte adesso.
+  const write = (): Promise<void> => writing ??= confirm().finally(() => { writing = null; });
   /// Toglie la frase del nome rifiutato, se c'è.
   let clearProblem: (() => void) | null = null;
   /// Esc o un nome vuoto rendono il fuoco all'albero (UX-203):
@@ -213,6 +253,7 @@ export function startNewFolder(parent: string, name = ""): void {
     if (restore && focusIsLost()) giveBack();
     clearProblem?.();
     undeclare();
+    release();
     field.remove();
   };
   const focusIsLost = (): boolean => {
@@ -238,10 +279,10 @@ export function startNewFolder(parent: string, name = ""): void {
       if (focusIsLost()) entry(wanted)?.focus({ preventScroll: true });
     } catch (e) {
       const problem = t("explorer.new_folder_failed", { folder: wanted, reason: errorText(e) });
-      // Un ridisegno dell'albero può aver tolto il campo intanto: resta l'avviso.
+      refused = problem;
+      // La cartella che lo conteneva può essere sparita intanto: resta l'avviso.
       if (!field.isConnected) {
-        closed = true;
-        undeclare();
+        close();
         notify(problem, "guasto");
         return;
       }
@@ -258,11 +299,13 @@ export function startNewFolder(parent: string, name = ""): void {
   field.addEventListener("keydown", (e) => {
     // Invio ed Esc della composizione scelgono il candidato, non il nome.
     if (composingKey(e)) return;
-    if (e.key === "Enter") void confirm();
+    if (e.key === "Enter") void write();
     else if (e.key === "Escape") close(true);
   });
   field.addEventListener("blur", () => {
-    if (!field.disabled) close();
+    if (closed || field.disabled || !leftByHand()) return;
+    if (typed()) void write();
+    else close();
   });
 }
 
@@ -312,6 +355,52 @@ export function showKeptExtension(input: HTMLInputElement, id: string, folder: b
   input.after(suffix);
   input.setAttribute("aria-describedby", suffix.id);
   return suffix.id;
+}
+
+/// Dà a un documento il nome scritto nel campo della rinomina.
+export async function renameDoc(from: string, newPageName: string, typed?: string): Promise<void> {
+  const to = renamedPath(from, newPageName);
+
+  // Il no arriva **prima** del giro IPC (§15.5), e con la stessa regola che il
+  // kernel applicherebbe (`rules/mirrored.ts`, legata alla gemella Rust dalla
+  // fixture del §6.2). Non è un doppione per comodità: la destinazione di un
+  // rename è un nome che *nasce*, e chiederlo al kernel vorrebbe dire un giro
+  // IPC, un `PluginError` da leggere e — soprattutto — il campo di testo già
+  // chiuso, cioè il nome da ridigitare.
+  //
+  // `normalizedName` qui sopra non serve più a *giudicare* — dalla 0068 se la
+  // calcola `nameFault` — ma a **mandare**: è la forma che verrebbe scritta sul
+  // disco (NFC, senza spazi ai bordi dei segmenti), ed è quella che il kernel
+  // deve ricevere perché il nome che l'utente rivede sia quello che c'è.
+  const failure = nameFault(to, "new");
+  if (failure !== null) {
+    reopenRename(
+      from,
+      typed ?? newPageName,
+      t("explorer.bad_name", { name: newPageName, reason: nameFaultText(failure) }),
+    );
+    return;
+  }
+
+  // Il rename riscrive i wikilink entranti, cioè file di terzi — e fra questi
+  // può esserci il documento aperto. Il buffer va messo in salvo prima, o la
+  // riscrittura del kernel finirebbe sotto una copia più vecchia.
+  if (await ensureSaved()) {
+    reopenRename(from, typed ?? newPageName);
+    return;
+  }
+  try {
+    const outcome = await renameKeepingBuffer(from, to);
+    if (reportRenameCollision(outcome, typed ?? newPageName)) return;
+  } catch (e) {
+    // Su errore il nome precedente resta e l'input si recupera (U11): il campo
+    // si riapre col testo digitato, non con un albero già ridisegnato, e la
+    // ragione sta accanto al campo.
+    reopenRename(from, typed ?? newPageName, t("explorer.rename_failed", { doc: from, to, reason: errorText(e) }));
+    return;
+  }
+  // `currentDoc` lo aggiorna l'evento `document_renamed`: l'identità è il path,
+  // e chi la migra è un solo punto.
 }
 
 /// Il campo del nome sulla riga di una cartella (F2, contestuale): `false` se la

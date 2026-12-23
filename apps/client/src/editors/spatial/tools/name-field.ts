@@ -27,6 +27,7 @@ export function wireNameField(field: HTMLInputElement, { changed, finish }: Name
   });
   life.add(declareField({
     name: () => field.getAttribute("aria-label") ?? "",
+    at: () => field,
     holds: () => field.isConnected && changed(),
     text: () => field.value,
     commit: () => finish(true, false),
