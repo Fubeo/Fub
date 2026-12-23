@@ -35,6 +35,17 @@ it("Invio salva il nome ripulito, e l'etichetta torna al suo posto", () => {
   expect(row.querySelector("input")).toBeNull();
 });
 
+it("il campo sta al posto del nome: l'icona resta e «Rinomina» tiene il suo posto", () => {
+  const { label, rename, input } = mount("Diario");
+  expect(label.contains(input)).toBe(true);
+  expect(label.textContent).toContain("📓");
+  expect(rename.hidden).toBe(false);
+  expect(rename.style.visibility).toBe("hidden");
+  key(input, "Escape");
+  expect(label.textContent).toBe("📓 Diario");
+  expect(rename.style.visibility).toBe("");
+});
+
 it("Esc e l'uscita dal campo non scrivono niente, e un nome uguale non si riscrive", () => {
   const first = mount("Diario");
   first.input.value = "Altro";

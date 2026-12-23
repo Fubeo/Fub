@@ -26,7 +26,7 @@ async function flush(): Promise<void> {
 }
 
 /** La lavagna con le note vere, ognuna in attesa del suo file. */
-function loadingBoard(options: Partial<CanvasEngineOptions> = {}) {
+function loadingBoard(options: Partial<CanvasEngineOptions> = {}, edit?: CardView["edit"]) {
   const asked: { path: string; host: HTMLElement; resolve: () => void; reject: (error: unknown) => void }[] = [];
   const notes = noteCardRenderer({
     show: (path, _heading, host) => new Promise<void>((resolve, reject) => {
@@ -38,7 +38,7 @@ function loadingBoard(options: Partial<CanvasEngineOptions> = {}) {
   const opened: string[] = [];
   const nodes = [...BOARD, { id: "m", type: "file", x: 0, y: 120, width: 200, height: 100, file: "Note/altra.md" }];
   const board = mounted(boardSource(nodes), {
-    cards: cardsOf(notes, others),
+    cards: cardsOf(edit ? { kinds: notes.kinds, mount: (...args) => Object.assign(notes.mount(...args), { edit }) } : notes, others),
     onOpenPath: (path) => {
       opened.push(path);
     },
@@ -89,6 +89,25 @@ describe("Invio su una scheda che si carica", () => {
     await flush();
     expect(activeOf(host)).toEqual([]);
     engine.destroy();
+  });
+
+  it("il doppio clic scrive dove è caduto; se la scheda si è spostata il punto non vale più", async () => {
+    for (const moved of [false, true]) {
+      const points: unknown[] = [];
+      const { engine, host, arrive } = loadingBoard({}, (_from, point) => {
+        points.push(point);
+        return true;
+      });
+      const article = card(host, "n");
+      let left = 10;
+      article.getBoundingClientRect = () => new DOMRect(left, 20, 200, 100);
+      enterWithKeys(host, "n");
+      article.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: 41, clientY: 52 }));
+      if (moved) left = 30;
+      await arrive();
+      expect(points).toEqual([moved ? undefined : { x: 41, y: 52 }]);
+      engine.destroy();
+    }
   });
 
   it("senza il gesto il caricamento non attiva niente", async () => {

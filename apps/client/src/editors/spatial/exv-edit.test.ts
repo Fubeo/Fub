@@ -273,6 +273,47 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect(changes[1].text).toBe(file());
   });
 
+  it("il doppio clic su un testo mette il cursore sulla lettera, anche su una riga andata a capo o girata; Invio sceglie tutto", () => {
+    const words = { type: "text", fontSize: 20, version: 1 };
+    const text = file([
+      { id: "t1", ...words, x: 10, y: 200, width: 77, height: 25, text: "Vecchio", originalText: "Vecchio" },
+      { id: "t2", ...words, x: 10, y: 300, width: 77, height: 50, text: "uno\ndue tre", originalText: "uno\ndue tre", angle: Math.PI },
+    ]);
+    const { root, stage } = mount(text);
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    const open = (x: number, y: number): number[] => {
+      stage.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: PAD + x, clientY: PAD + y }));
+      const at = [ta.selectionStart, ta.selectionEnd];
+      ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      return at;
+    };
+    // Senza tela ogni lettera è larga 11: a 24 px dal bordo è la seconda.
+    expect(open(10 + 24, 212)).toEqual([2, 2]);
+    // Girato di mezzo giro: la seconda riga sta sopra, e si legge da destra.
+    expect(open(87 - 45, 312)).toEqual([8, 8]);
+    expect(ta.style.transform).toContain("rotate");
+    drag(stage, [15, 212], [15, 212]);
+    key(root, "Enter");
+    expect([ta.selectionStart, ta.selectionEnd]).toEqual([0, 7]);
+  });
+
+  it("un testo libero a larghezza fissa si scrive sulle sue righe, col cursore sulla lettera, e tiene la larghezza", () => {
+    const text = file([{ id: "t1", type: "text", fontSize: 20, version: 1, autoResize: false, x: 10, y: 200, width: 90, height: 50, text: "uno due\ntre", originalText: "uno due tre" }]);
+    const { root, stage, changes } = mount(text);
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    // La seconda riga, dopo «tr»: senza tela ogni lettera è larga 11.
+    stage.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: PAD + 10 + 24, clientY: PAD + 237 }));
+    expect([ta.selectionStart, ta.selectionEnd]).toEqual([10, 10]);
+    expect(ta.style.whiteSpace).toBe("pre-wrap");
+    expect(parseFloat(ta.style.height)).toBe(54);
+    expect(parseFloat(ta.style.width)).toBe(90);
+    ta.value = "uno due tre quattro";
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(parseFloat(ta.style.height)).toBe(79);
+    ta.blur();
+    expect(el(changes[0].text, "t1")).toMatchObject({ text: "uno due\ntre\nquattro", originalText: "uno due tre quattro", width: 90, height: 75, x: 10 });
+  });
+
   it("un testo svuotato si toglie, e la tela non lo disegna mentre lo si batte", () => {
     const text = file([...ELEMENTS, { id: "t1", type: "text", x: 10, y: 200, width: 60, height: 25, text: "Vecchio", originalText: "Vecchio", fontSize: 20, version: 1 }]);
     const { root, stage, changes } = mount(text);

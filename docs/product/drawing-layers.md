@@ -76,7 +76,8 @@ Il nome di un oggetto è il suo primo `title`, lo stesso nome con cui lo dice
 uno screen reader: la riga lo mostra dopo il tipo, «Rettangolo «Tetto»,
 Nero». Un livello ha il suo nome in `fub:layer`, come dice [Disegni](drawing.md).
 
-`F2`, o un doppio clic sul nome, apre sulla riga il campo del nome: `Invio`
+`F2`, o un doppio clic sul nome, apre sulla riga il campo del nome (senza un nome
+resta in grigio ciò che la riga diceva): `Invio`
 lo scrive, `Esc` lo lascia com'era, e uscire dal campo lo scrive anche lui. Un
 doppio clic altrove sulla riga apre le proprietà, come `Invio`. Sul foglio lo
 stesso campo si apre con `F2`, se l'oggetto scelto non è un testo, e con

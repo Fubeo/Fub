@@ -68,6 +68,10 @@
   min-width: 68px;
 }
 
+.mgroup[data-g="ctx"] .mtab.editing {
+  min-width: 68px;
+}
+
 .mgroup[data-g="ctx"] .mtab[aria-selected="true"] > span {
   min-width: 0;
 }
@@ -159,10 +163,23 @@
   padding: 0;
 }
 
+/* La scheda che si scrive è larga e disposta come quella scelta: la figura,
+   ora un pulsante da 20 px, le sta attorno di 2; il nome resta nel suo `span`,
+   invisibile, a tenere il posto, e il campo gli sta sopra. */
 .mtabs .mtab.editing {
-  padding: 0 5px 0 2px;
-  gap: 2px;
+  padding: 0 9px 0 5px;
+  gap: 4px;
   overflow: visible;
+}
+
+.mtabs .mtab.editing > .mtab-name {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 112px;
+  overflow: visible;
+  visibility: hidden;
+  white-space: pre;
 }
 
 .mtab-ico {
@@ -183,9 +200,15 @@
 }
 
 .mtab-in {
-  min-width: 34px;
-  max-width: 124px;
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  visibility: visible;
+  box-sizing: border-box;
+  width: calc(100% + 8px);
+  min-width: 0;
   height: 20px;
+  margin-top: -10px;
   padding: 0 3px;
   border: 0;
   border-radius: 4px;

@@ -213,7 +213,7 @@ class TextCard implements CardView {
     this.#leaveEditing();
   }
 
-  edit(): boolean {
+  edit(_from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): boolean {
     if (this.#editLife !== null) return true;
     const editors = this.#context.editors;
     if (this.#destroyed || this.#leaving !== null || this.#mode !== "live" || !editors) return false;
@@ -246,7 +246,7 @@ class TextCard implements CardView {
       opened = Promise.reject(error);
     }
     opened.then(
-      (editor) => this.#opened(life, editor),
+      (editor) => this.#opened(life, editor, point),
       (error: unknown) => {
         console.warn(`canvas: la nota ${this.#context.path} non si scrive`, error);
         this.#opened(life, null);
@@ -256,7 +256,7 @@ class TextCard implements CardView {
   }
 
   /// L'editor è arrivato (o no) per la scrittura che ha vita `life`.
-  #opened(life: Lifetime, editor: CardEditor | null): void {
+  #opened(life: Lifetime, editor: CardEditor | null, point?: { readonly x: number; readonly y: number }): void {
     if (life.closed || this.#editLife !== life) {
       editor?.destroy();
       return;
@@ -302,7 +302,7 @@ class TextCard implements CardView {
     life.add(editor.onState(report));
     report(editor.state());
     this.#context.writing?.({ toolbar: editor.toolbar?.() ?? null });
-    editor.focus();
+    if (!(point && editor.focusAtPoint?.(point))) editor.focus();
   }
 
   /// Perché la nota non si scrive: la porta lo sa con le parole di un

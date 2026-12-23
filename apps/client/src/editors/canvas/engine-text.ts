@@ -11,9 +11,10 @@ import { isBareKey } from "./chrome/workspace";
 import { type CanvasDocument, type CanvasNode } from "./model";
 import { CanvasCoreError, type CanvasCompiled, type CanvasCoreErrorCode, type CanvasIntentOp } from "./wasm/core";
 import { composingKey } from "../../kit/ime";
+import { letterAt } from "../../ui/letter-at";
 import { CARD_PAUSE_MS, MAX_CARD_TEXT_BYTES, utf8 } from "./engine-options";
 import { CardField, CardEditor, CanvasStep, PendingText } from "./engine-parts";
-import { TEXT_CARD_HEIGHT, NEXT_CARD_GAP, measureWriting, freeSpot } from "./engine-geometry";
+import { TEXT_CARD_HEIGHT, NEXT_CARD_GAP, measureWriting, measuredNear, wrapsAtRest, freeSpot } from "./engine-geometry";
 import { setOp, withPending, passesToShell, lostCore } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
@@ -241,6 +242,8 @@ export const textMethods = {
     const entry = this._cards.get(node.id);
     if (!entry || entry.article.parentElement !== this._stage) return;
     const { article, body } = entry;
+    const keepWidth = !born && node.type === "text" && measuredNear(article, () => wrapsAtRest(article));
+    const label = node.type === "group" && point && node.label ? measuredNear(article, () => letterAt(body, point)) : null;
     // Il campo prende il posto del corpo: la vista o il Markdown si smontano,
     // e il corpo si rifà alla prima resa dopo che il campo si chiude. Anche il
     // «file mancante» e il suo ascolto se ne vanno: alla chiusura il file si chiede di nuovo.
@@ -257,7 +260,7 @@ export const textMethods = {
     const lifetime = new AbortController();
     const editor: CardEditor = {
       id: node.id, field, input, place: input, live: null, article, lifetime, composing: false, recordOnInput: false,
-      born, grown: null, point,
+      born, keepWidth, grown: null, point,
     };
     this._editor = editor;
     // Da lontano (sotto 0,35) il corpo della scheda è nascosto e c'è il titolo
@@ -315,6 +318,7 @@ export const textMethods = {
     body.replaceChildren(input);
     input.focus();
     if (node.type === "text") input.setSelectionRange(input.value.length, input.value.length);
+    else if (label !== null) input.setSelectionRange(label, label);
     else input.select();
     // La scheda di testo si scrive come una nota (T43): l'editor delle note
     // prende il posto del campo appena si monta; se non si monta, il campo resta.
@@ -352,7 +356,7 @@ export const textMethods = {
     if (editor.field !== "text") return;
     const node = card ?? this._doc?.nodes.find((candidate) => candidate.id === editor.id) ?? this._pending?.card;
     if (!node || node.type !== "text") return;
-    const measured = measureWriting(editor.article, editor.place, this._sizedByHand.has(node.id));
+    const measured = measureWriting(editor.article, editor.place, editor.keepWidth || this._sizedByHand.has(node.id));
     if (!measured) return;
     const before = editor.grown ?? node;
     const width = Math.max(before.width, node.width, measured.width);

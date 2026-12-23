@@ -230,6 +230,7 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       dot.className = "xl-dot";
       paintDot(dot, tabColors.get(s.id) ?? null);
       const label = doc.createElement("span");
+      label.className = "xl-st-name";
       label.textContent = s.name;
       btn.append(dot, label);
       buttons.push(btn);
@@ -245,7 +246,7 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     if (editingId || !canRename()) return;
     const sheet = sheets.find((s) => s.id === sheetId);
     const btn = tabOf(sheetId);
-    const span = btn?.querySelector("span");
+    const span = btn?.querySelector<HTMLElement>(".xl-st-name");
     if (!sheet || !btn || !span) return;
     editingId = sheetId;
     const input = doc.createElement("input");
@@ -253,9 +254,11 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     input.value = sheet.name;
     input.spellcheck = false;
     input.setAttribute("aria-label", piedeText("sheetName"));
-    input.style.width = `${Math.max(48, span.offsetWidth + 14)}px`;
     btn.classList.add("editing");
-    span.replaceWith(input);
+    // Lo `span` resta e tiene il posto; il campo gli sta sopra, col nome
+    // dov'era (`.xl-st.editing > .xl-st-name`).
+    const place = doc.createTextNode(sheet.name);
+    span.replaceChildren(place, input);
     input.focus();
     input.select();
     placeThumb(false);
@@ -324,7 +327,11 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
       }
     });
     input.addEventListener("input", () => {
-      input.style.width = `${Math.max(48, input.value.length * 7.4 + 18)}px`;
+      place.data = input.value;
+      // Svuotato o quasi, il campo resta largo 48 px (12 stanno fuori dal nome,
+      // `.xl-st-name > input`). Aprendolo no: un nome corto allargherebbe la
+      // linguetta e sposterebbe le vicine.
+      span.style.minWidth = "36px";
       placeThumb(false);
     });
     input.addEventListener("blur", () => end(true));

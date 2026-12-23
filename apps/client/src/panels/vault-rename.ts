@@ -12,7 +12,7 @@ import { declareUnsent } from "../state/open-fields";
 import { openLifetime } from "../ui/lifetime";
 
 /// L'etichetta col nome e il pulsante «Rinomina»: il pulsante mette al posto
-/// dell'etichetta un campo, e solo Invio salva. Uscire dal campo lascia
+/// del nome un campo, e solo Invio salva. Uscire dal campo lascia
 /// com'era, ed è anche ciò che succede con Esc: nella modale delle
 /// impostazioni Esc la chiude prima che il campo lo veda, e il fuoco che se ne
 /// va non deve scrivere un nome a metà. `save` riceve il nome già ripulito,
@@ -29,14 +29,15 @@ export function vaultNameEditor(
 ): { label: HTMLElement; rename: HTMLButtonElement } {
   const label = document.createElement("div");
   label.className = "setting-label";
-  label.textContent = `${vault.icon ?? ""} ${vault.name || folder}`.trim();
+  const shown = document.createElement("span");
+  shown.textContent = vault.name || folder;
+  label.append(vault.icon ? `${vault.icon} ` : "", shown);
 
   const rename = document.createElement("button");
   rename.type = "button";
   rename.className = "link-button";
   rename.textContent = t("settings.vault.rename");
   rename.addEventListener("click", () => {
-    const field = document.createElement("span");
     const name = document.createElement("label");
     name.className = "sr-only";
     name.htmlFor = id;
@@ -44,11 +45,12 @@ export function vaultNameEditor(
     const input = document.createElement("input");
     input.type = "text";
     input.id = id;
-    input.className = "setting-input";
+    // Il campo sta al posto del nome dentro l'etichetta, con la sua voce;
+    // l'icona, che qui non si cambia, resta.
+    input.className = "setting-input setting-label-edit";
     input.value = vault.name || folder;
     input.placeholder = folder;
     input.maxLength = 120;
-    field.append(name, input);
     let done = false;
     // Il fuoco che se ne va non salva: chi chiude Fub si ferma sul nome scritto.
     const undeclare = declareUnsent({
@@ -62,8 +64,9 @@ export function vaultNameEditor(
       done = true;
       undeclare();
       own.close();
-      field.replaceWith(label);
-      rename.hidden = false;
+      name.remove();
+      input.replaceWith(shown);
+      rename.style.visibility = "";
       if (!keep) {
         rename.focus();
         return;
@@ -91,8 +94,9 @@ export function vaultNameEditor(
     input.addEventListener("blur", (event) => {
       if (!keepsFocus(own, input, event.relatedTarget, () => finish(false))) finish(false);
     });
-    label.replaceWith(field);
-    rename.hidden = true;
+    shown.replaceWith(name, input);
+    // Tiene il suo posto: i pulsanti sotto e accanto non si spostano.
+    rename.style.visibility = "hidden";
     input.focus();
     input.select();
   });

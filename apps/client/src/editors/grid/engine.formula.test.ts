@@ -165,18 +165,20 @@ describe("la formula provata prima di confermarla", () => {
 });
 
 describe("i pulsanti della barra della formula", () => {
-  it("«Annulla» e «Conferma» ci sono mentre si scrive, e «Conferma» non si sposta", async () => {
+  it("«Annulla» e «Conferma» tengono il loro posto, e si accendono mentre si scrive", async () => {
     const foglio = await mounted();
     foglio.go(1, 1);
-    expect(foglio.editing().hidden).toBe(true);
-    foglio.type("=1+1");
+    // Comparendo sposterebbero il testo della barra sotto il clic che la apre.
     expect(foglio.editing().hidden).toBe(false);
+    expect([foglio.button("no").disabled, foglio.button("ok").disabled]).toEqual([true, true]);
+    foglio.type("=1+1");
+    expect([foglio.button("no").disabled, foglio.button("ok").disabled]).toEqual([false, false]);
     // Il fuoco resta alla cella: perdendolo si confermerebbe da sola.
     const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
     foglio.button("no").dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);
     foglio.button("no").click();
-    expect(foglio.editing().hidden).toBe(true);
+    expect(foglio.button("no").disabled).toBe(true);
     foglio.type("=2+2");
     foglio.button("ok").click();
     await settle();

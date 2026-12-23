@@ -5,7 +5,7 @@
 // ricalcola niente.
 import { describe, expect, it } from "vitest";
 import type { BaseCellValue, BaseSummaryDef } from "./data";
-import { countText, listFooter, placeSummaries, summaryText, tableFooter, type BaseFooterInput } from "./footer";
+import { countText, listFooter, placeSummaries, rawCaret, summaryText, tableFooter, type BaseFooterInput } from "./footer";
 
 const summary = (key: string, aggregate: BaseSummaryDef["aggregate"], extra: Partial<BaseSummaryDef> = {}): BaseSummaryDef =>
   ({ key, aggregate, expression: null, name: null, label: `${key}:${aggregate.replace(/_/g, "")}`, ...extra });
@@ -40,6 +40,14 @@ describe("il piede della tabella", () => {
     expect(cells[2]!.querySelector(".base-foot-name")!.textContent).toBe("Somma");
     expect(cells[2]!.querySelector(".base-foot-value")!.textContent).toBe("12.345,68");
     expect(cells[3]!.querySelector(".base-foot-value")!.textContent).toMatch(/^20 nov/);
+  });
+
+  it("il cursore resta sulla stessa cifra quando il numero torna senza separatori", () => {
+    expect([0, 1, 2, 3, 4, 6].map((at) => rawCaret("12.000", "12000", at))).toEqual([0, 1, 2, 2, 3, 5]);
+    expect([1, 2, 5, 6, 8].map((at) => rawCaret("-1.234,56", "-1234.56", at))).toEqual([1, 2, 4, 5, 7]);
+    expect(rawCaret("0,5", "0.5", 2)).toBe(2);
+    // In fondo al numero mostrato c'è la fine del valore, coi decimali che non si vedono.
+    expect([3, 4].map((at) => rawCaret("3,14", "3.14159", at))).toEqual([3, 7]);
   });
 
   it("in inglese i separatori sono quelli inglesi", () => {
