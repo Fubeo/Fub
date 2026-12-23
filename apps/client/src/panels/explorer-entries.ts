@@ -19,7 +19,7 @@ import { showPanel } from "./sidebar";
 import { writeClipboardText } from "../platform/clipboard";
 import { searchFor } from "../state/search-port";
 import { openDocument } from "../state/document-controller";
-import { declareUnsent } from "../state/open-fields";
+import { declareField } from "../state/open-fields";
 import { newNoteInActiveSpace } from "../state/new-note";
 import { newEntryPlace } from "../state/new-place";
 import { addBookmark, bookmarkTitle, loadBookmarks, type BookmarkTarget } from "../state/bookmarks";
@@ -165,6 +165,9 @@ export function startNewFolder(parent: string, name = ""): void {
   // in una lista nascosta e resterebbe appeso (il menu File lo apre da ovunque).
   revealSidePanel("sidebar");
   showPanel("files");
+  // Un nome rifiutato aspetta ancora: prima si corregge quello.
+  const waiting = fileListEl.querySelector<HTMLInputElement>("input.new-folder");
+  if (waiting && !waiting.disabled && waiting.value.trim() !== "") return waiting.focus();
   const field = document.createElement("input");
   field.className = "new-folder";
   field.setAttribute("aria-label", t("explorer.new_folder"));
@@ -182,14 +185,27 @@ export function startNewFolder(parent: string, name = ""): void {
   field.focus();
 
   let closed = false;
-  // Un clic altrove lascia perdere la cartella: chi chiude Fub si ferma sul
-  // nome scritto.
-  const undeclare = declareUnsent({
+  // Un clic altrove crea la cartella, e chiudendo Fub pure, come la rinomina in
+  // posto (`explorer-rename-field.ts`): solo Esc lascia perdere. Un nome
+  // rifiutato resta nel campo, con la ragione, e chi chiude si ferma lì.
+  const typed = (): boolean => field.value.trim() !== "" && field.value.trim() !== name.trim();
+  let writing: Promise<void> | null = null;
+  let refused = "";
+  const undeclare = declareField({
     name: () => t("explorer.new_folder"),
-    field: () => field,
-    holds: () => !field.disabled && field.value.trim() !== "" && field.value.trim() !== name.trim(),
-    gesture: "confirm",
+    at: () => field,
+    holds: () => writing !== null || (field.isConnected && typed()),
+    text: () => (writing ? null : field.value),
+    mark: () => writing,
+    commit: async () => {
+      await write();
+      if (closed) return;
+      field.focus();
+      throw new Error(refused);
+    },
   });
+  /// La scrittura in corso, o quella che parte adesso.
+  const write = (): Promise<void> => writing ??= confirm().finally(() => { writing = null; });
   /// Toglie la frase del nome rifiutato, se c'è.
   let clearProblem: (() => void) | null = null;
   /// Esc o un nome vuoto rendono il fuoco all'albero (UX-203):
@@ -238,6 +254,7 @@ export function startNewFolder(parent: string, name = ""): void {
       if (focusIsLost()) entry(wanted)?.focus({ preventScroll: true });
     } catch (e) {
       const problem = t("explorer.new_folder_failed", { folder: wanted, reason: errorText(e) });
+      refused = problem;
       // Un ridisegno dell'albero può aver tolto il campo intanto: resta l'avviso.
       if (!field.isConnected) {
         closed = true;
@@ -258,11 +275,13 @@ export function startNewFolder(parent: string, name = ""): void {
   field.addEventListener("keydown", (e) => {
     // Invio ed Esc della composizione scelgono il candidato, non il nome.
     if (composingKey(e)) return;
-    if (e.key === "Enter") void confirm();
+    if (e.key === "Enter") void write();
     else if (e.key === "Escape") close(true);
   });
   field.addEventListener("blur", () => {
-    if (!field.disabled) close();
+    if (closed || field.disabled) return;
+    if (typed()) void write();
+    else close();
   });
 }
 

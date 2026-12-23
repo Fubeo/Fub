@@ -4,8 +4,52 @@
 // ne faceva `[object Object]` (I65).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createManualDriver, setMotionDriver } from "../moto";
-import { clearHistory, mountNotifications, notify, openHistory, recentNotices, setWatcherOff, TOAST_STACK_LIMIT } from "./notify";
+import { clearHistory, mountNotifications, notify, openHistory, recentNotices, setWatcherOff, showBesideField, TOAST_STACK_LIMIT } from "./notify";
 import { openLifetime } from "./lifetime";
+
+describe("un avviso che parla del campo in cui si scrive", () => {
+  afterEach(() => {
+    clearHistory();
+    document.body.innerHTML = "";
+  });
+
+  const rect = (left: number, top: number, right: number, bottom: number): DOMRect =>
+    ({ left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => null });
+  /// Una finestra e il suo campo, con la pila in alto (34-86) o in fondo (700-752).
+  const beside = (box: DOMRect, field: DOMRect): HTMLElement => {
+    document.body.innerHTML = '<div class="palette-box"><input></div>';
+    document.querySelector<HTMLElement>(".palette-box")!.getBoundingClientRect = () => box;
+    const input = document.querySelector("input")!;
+    input.getBoundingClientRect = () => field;
+    input.focus();
+    notify("il testo non è ancora confermato");
+    const stack = document.getElementById("toasts")!;
+    stack.getBoundingClientRect = () => stack.dataset["low"] === undefined ? rect(642, 34, 1050, 86) : rect(642, 700, 1050, 752);
+    showBesideField();
+    return stack;
+  };
+
+  it("sta sopra il velo e scende in fondo se coprirebbe la finestra", () => {
+    const stack = beside(rect(320, 42, 960, 222), rect(340, 118, 940, 150));
+    expect(stack.dataset["over"]).toBe("");
+    expect(stack.dataset["low"]).toBe("");
+  });
+
+  it("resta in alto se non copre niente", () => {
+    expect(beside(rect(320, 300, 960, 500), rect(340, 340, 940, 370)).dataset["low"]).toBeUndefined();
+  });
+
+  it("con la finestra a tutta altezza lascia libero il campo", () => {
+    expect(beside(rect(320, 0, 960, 800), rect(340, 710, 940, 740)).dataset["low"]).toBeUndefined();
+    expect(beside(rect(320, 0, 960, 800), rect(340, 40, 940, 70)).dataset["low"]).toBe("");
+  });
+
+  it("senza un campo col fuoco non cambia posto", () => {
+    notify("Salvato");
+    showBesideField();
+    expect(document.getElementById("toasts")!.dataset["over"]).toBeUndefined();
+  });
+});
 
 describe("il gesto di un toast", () => {
   afterEach(() => {

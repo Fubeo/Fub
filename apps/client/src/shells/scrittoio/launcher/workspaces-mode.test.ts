@@ -11,6 +11,8 @@ const world = vi.hoisted(() => ({
   renamed: [] as [string, string][],
   notified: [] as { message: string; tone: string; action?: { label: string; run: () => void } }[],
   currentId: null as string | null,
+  /// Una scheda tiene del testo, e la disposizione non cambia.
+  refused: false,
 }));
 
 vi.mock("../../../i18n/strings", () => ({
@@ -20,7 +22,9 @@ vi.mock("../../../i18n/strings", () => ({
 vi.mock("../../../state/shell-layout", () => ({
   applyShellLayout: async (next: Layout) => {
     world.appliedLayouts.push(structuredClone(next));
+    if (world.refused) return false;
     Object.assign(layout, structuredClone(next));
+    return true;
   },
 }));
 
@@ -100,6 +104,7 @@ beforeEach(() => {
   world.renamed = [];
   world.notified = [];
   world.currentId = null;
+  world.refused = false;
 });
 
 afterEach(() => {
@@ -134,6 +139,21 @@ describe("workspaces-mode (T17)", () => {
     expect(layout.panes[layout.focus]!.tabs).toEqual([{ k: "doc", doc: "Prima.md" }]);
     // Una seconda chiamata non fa nulla
     expect(await undoLastWorkspaceLoad()).toBe(false);
+  });
+
+  it("se una scheda tiene del testo non si carica, e l'annullo di prima resta", async () => {
+    const target = defaultLayout();
+    openIn(target.focus, "Dopo.md", target);
+    world.workspaces.push({ id: "w1", name: "Lavoro", panes: 1, tabs: 1, layout: target });
+    await loadWorkspaceWithUndo("w1");
+    const said = world.notified.length;
+    world.refused = true;
+    expect((await loadWorkspaceWithUndo("w1")).ok).toBe(false);
+    expect(world.notified).toHaveLength(said);
+    expect(await undoLastWorkspaceLoad()).toBe(false);
+    world.refused = false;
+    expect(await undoLastWorkspaceLoad()).toBe(true);
+    expect(layout.panes[layout.focus]!.tabs).toEqual([{ k: "doc", doc: "Prima.md" }]);
   });
 
   it("invalida Annulla se la disposizione cambia dopo il caricamento", async () => {

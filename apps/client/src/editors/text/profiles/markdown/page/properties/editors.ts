@@ -214,6 +214,7 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     name: () => entry.key,
     holds: () => !closed && (input.value !== initial || box.hasAttribute("data-conflict")),
     text: () => input.value,
+    at: () => input,
     commit: () => {
       if (box.hasAttribute("data-conflict")) throw new Error(conflictText(state));
       if (kind === "number" && input.value.trim() !== "" && parseNumber(input.value) === null) {

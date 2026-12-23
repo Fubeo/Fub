@@ -822,6 +822,8 @@ export const EN_TELEFONO: Record<keyof typeof IT_TELEFONO, string> = {
 "document.refused_text": "“{text}” did not enter {name} and is no longer open: type it again if you need it",
 "document.held_refused": "the last text you typed did not make it into the document, check it and try again",
 "document.held_exit": "{reason}. To keep the earlier text, press Esc in the field",
+"document.kept_tab": "The tab stays open: {reason}.",
+"document.kept_open": "{doc}: {reason}.",
 "document.held_unsent": "the text has not been sent yet. Send it, or press Esc in the field to discard it",
 "document.held_unconfirmed": "the text has not been confirmed yet. Confirm it, or press Esc in the field to discard it",
 "document.held_leave": "{reason}. Closing again leaves anyway, and that change is lost",

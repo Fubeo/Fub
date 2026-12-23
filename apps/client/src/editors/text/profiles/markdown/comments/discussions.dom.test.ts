@@ -256,8 +256,15 @@ describe("il primo messaggio", () => {
     const stops = [...surface.querySelectorAll<HTMLElement>("input, textarea, button")]
       .filter((each) => each.tabIndex >= 0 && !(each as HTMLButtonElement).disabled);
     expect(stops).toEqual([name, input, send]);
-    // Il fuoco va su un altro controllo: il riquadro si chiude e il fuoco
+    // Col commento scritto e non inviato il riquadro resta, e il fuoco torna.
+    elsewhere.focus();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(popover()).toBe(surface);
+    expect(document.activeElement).toBe(input);
+    // Senza, il fuoco va su un altro controllo: il riquadro si chiude e il fuoco
     // resta lì, non torna nel testo.
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
     name.focus();
     elsewhere.focus();
     await settle();

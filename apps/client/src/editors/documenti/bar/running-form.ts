@@ -76,6 +76,7 @@ export function openBandForm(anchor: HTMLElement, o: BandFormOptions): void {
       // La pausa di chi scrive: chi porta via la pagina manda subito il testo.
       own.add(declareField({
         name: () => t(o.which),
+        at: () => root,
         holds: () => timer !== undefined,
         text: () => input?.value ?? null,
         commit: flush,

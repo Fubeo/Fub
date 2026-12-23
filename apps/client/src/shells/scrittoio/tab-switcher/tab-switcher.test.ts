@@ -9,23 +9,31 @@ const world = vi.hoisted(() => ({
   opened: [] as string[],
   aside: [] as string[],
   synced: 0,
+  /// Una scheda che tiene del testo non confermato: non si chiude.
+  held: false,
 }));
 
 vi.mock("../../../i18n/strings", () => ({
   t: (key: string) => key,
 }));
 
-vi.mock("../../../state/document-controller", () => ({
-  openDocument: async (doc: string) => {
-    world.opened.push(doc);
-  },
-  openDocumentAside: async (doc: string) => {
-    world.aside.push(doc);
-  },
-  synchronize: async () => {
-    world.synced++;
-  },
-}));
+vi.mock("../../../state/document-controller", async () => {
+  const { closeTab } = await import("../../../state/layout");
+  return {
+    closeTabAt: async (pane: string, index: number) => {
+      if (!world.held) closeTab(pane, index);
+    },
+    openDocument: async (doc: string) => {
+      world.opened.push(doc);
+    },
+    openDocumentAside: async (doc: string) => {
+      world.aside.push(doc);
+    },
+    synchronize: async () => {
+      world.synced++;
+    },
+  };
+});
 
 vi.mock("../../../state/document-controller-draw", () => ({
   nameTab: (tab: { k: string; doc?: string; view?: string; shell?: string }) =>
@@ -139,6 +147,16 @@ describe("tab-switcher (T16)", () => {
     expect(document.querySelectorAll(".sw-row")).toHaveLength(2);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
     expect(document.querySelectorAll(".sw-row")).toHaveLength(1);
+  });
+
+  it("una scheda che tiene del testo non si chiude, e la tavola se ne va da davanti al suo campo", async () => {
+    world.held = true;
+    openTabSwitcher();
+    document.querySelectorAll<HTMLElement>(".sw-x")[1]!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    world.held = false;
+    expect(Object.values(layout.panes).flatMap((pane) => pane.tabs)).toHaveLength(3);
+    expect(isTabSwitcherOpen()).toBe(false);
   });
 
   it("Tab riporta nella tavola il fuoco finito fuori, senza cambiare la scelta", () => {

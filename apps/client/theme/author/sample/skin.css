@@ -38297,6 +38297,15 @@ footer.pane-status .status-focus-exit:hover {
   gap: 6px;
   pointer-events: none;
 }
+/* Un avviso che parla del campo in cui si scrive sta sopra il velo della sua
+   finestra, e scende in fondo se coprirebbe lei (`showBesideField`). */
+.toasts[data-over] {
+  z-index: calc(var(--z-modal) + 1);
+}
+.toasts[data-low] {
+  top: auto;
+  bottom: calc(var(--status-h) + 14px);
+}
 
 .toast-f {
   display: flex;

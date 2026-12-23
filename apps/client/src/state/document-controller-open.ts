@@ -21,6 +21,8 @@ import {
   type LayoutNode,
 } from "./layout";
 import { canSplit } from "./layout-limits";
+import { Closing } from "./document-session-held";
+import { leavesFocused, mayLeave } from "./leave-pane";
 import { ensurePaneRecency, recentOther } from "./pane-recency";
 import { createNote, openVaultRoot } from "./vault";
 import { lentDocuments, mountLends, onLendChanged, provideLendGate, unlend } from "./lend";
@@ -178,14 +180,28 @@ export async function openDocument(id: string, options: OpenOptions = {}): Promi
   // last-tab release can close the owner while this opening is still waiting
   // for that same queue.
   const releaseIntent = documentSessions.retain(id);
+  // Ciò che cede il posto nei suoi campi può avere del testo: se aspetta un
+  // gesto, l'apertura si ferma. Riaprire ciò che si vede porta soltanto il fuoco.
+  const closing = new Closing();
+  const yields = async (): Promise<boolean> => {
+    const may = activeDoc(layout.focus) === id
+      ? leavesFocused(layout.focus)
+      : mayLeave((l) => openIn(l.focus, id, l), { queue: true, closing });
+    return may === true || await may;
+  };
   try {
     await openQueue.enqueue(async () => {
+      // Prima di salvare, perché un campo che scrive da sé entri nel salvataggio.
+      if (!await yields()) return;
       // Cambio documento: prima si mette in salvo ciò che è appeso al debounce, così
       // nessuna modifica resta indietro. Tutti i buffer e non solo quello che si sta
       // lasciando: costa zero quando sono puliti, ed è la regola già scritta per le
       // azioni di view.
       await savedBehind();
       if (options.visit !== undefined && (options.visit === null || options.visit !== vaultVisit())) return;
+      // E di nuovo adesso: mentre si salvava si può aver scritto, o cambiato
+      // riquadro.
+      if (!await yields()) return;
       const pane = layout.focus;
       // Il gesto va soltanto alla scheda che questa apertura fa nascere: un
       // documento che è già una scheda del riquadro prende il fuoco, e basta.

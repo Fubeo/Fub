@@ -1167,6 +1167,14 @@ describe("la riga cliccata si accende al clic", () => {
 });
 
 describe("un nome a metà nell'albero e la chiusura di Fub", () => {
+  const newFolder = async (): Promise<HTMLInputElement> => {
+    (await import("../ui/commands")).newEntries().find((entry) => entry.kind === "folder")!.run();
+    await quiet();
+    return document.querySelector<HTMLInputElement>("#file-list input.new-folder")!;
+  };
+  const created = (host: FakeHost): unknown[] => host.calls
+    .filter((call) => call.gate === "invokeCommand" && call.args[0] === "folder.create")
+    .map((call) => (call.args[1] as Record<string, string>).path);
   const typeIn = (field: HTMLInputElement, text: string): void => {
     field.value = text;
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1178,20 +1186,55 @@ describe("un nome a metà nell'albero e la chiusura di Fub", () => {
     return row(path)!.querySelector<HTMLInputElement>("input")!;
   };
 
-  it("la cartella nuova si ferma col testo e il fuoco; vuota no, ed Esc la lascia", async () => {
+  it("la cartella nuova si scrive; un nome rifiutato resta nel campo, vuota non ferma, ed Esc la lascia", async () => {
     const host = await start();
     const { commitFields, fieldsHold } = await import("../state/open-fields");
-    (await import("../ui/commands")).newEntries().find((entry) => entry.kind === "folder")!.run();
-    await quiet();
-    const field = document.querySelector<HTMLInputElement>("#file-list > input.new-folder")!;
+    const field = await newFolder();
     expect(fieldsHold()).toBe(false);
-    typeIn(field, "Viaggi");
-    expect(await commitFields()).toEqual([{ doc: "Nuova cartella", reason: expect.stringContaining("non è ancora confermato") }]);
+    typeIn(field, "Progetti");
+    expect(await commitFields()).toEqual([{ doc: "Nuova cartella", reason: expect.stringContaining("Progetti") }]);
     expect(document.activeElement).toBe(field);
-    expect(field.value).toBe("Viaggi");
-    expect(Object.keys(host.files()).some((path) => path.startsWith("Viaggi"))).toBe(false);
+    expect(field.value).toBe("Progetti");
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(fieldsHold()).toBe(false);
+    expect(created(host)).toEqual(["Progetti"]);
+
+    const again = await newFolder();
+    typeIn(again, "Viaggi");
+    expect(fieldsHold()).toBe(true);
+    expect(await commitFields()).toEqual([]);
+    expect(created(host)).toEqual(["Progetti", "Viaggi"]);
+    expect(again.isConnected).toBe(false);
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("la cartella nuova si crea anche con un clic altrove, come la rinomina; vuota si lascia", async () => {
+    const host = await start();
+    const elsewhere = document.getElementById("explorer-sort")!;
+    const field = await newFolder();
+    typeIn(field, "Viaggi");
+    elsewhere.focus();
+    await waitFor("la cartella creata", () => created(host).length === 1);
+    await quiet();
+    expect(created(host)).toEqual(["Viaggi"]);
+    expect(field.isConnected).toBe(false);
+    expect(document.activeElement).toBe(elsewhere);
+
+    const empty = await newFolder();
+    elsewhere.focus();
+    expect(empty.isConnected).toBe(false);
+
+    const refused = await newFolder();
+    typeIn(refused, "Progetti");
+    elsewhere.focus();
+    await waitFor("la ragione sotto il campo", () => document.querySelector(".tree-rename-problem") !== null);
+    expect(refused.value).toBe("Progetti");
+    // Chiederne un'altra torna su quella da correggere.
+    expect(await newFolder()).toBe(refused);
+    expect(document.activeElement).toBe(refused);
+    refused.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(refused.isConnected).toBe(false);
+    expect(created(host)).toEqual(["Viaggi", "Progetti"]);
   });
 
   it("la rinomina si scrive, e si aspetta; un nome rifiutato resta nel campo con la ragione", async () => {

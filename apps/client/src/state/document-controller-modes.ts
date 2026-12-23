@@ -41,6 +41,7 @@ import {
   activeTab,
   type Tab,
 } from "./layout";
+import { leavesShown, leaving } from "./leave-pane";
 import { type CommandEntry } from "../ui/commands";
 import { notify } from "../ui/notify";
 import { applyIntent } from "../ui/intents";
@@ -587,12 +588,14 @@ export function offeredSourceView(r: Pane | undefined): SourceView | null {
 }
 
 export async function openSourceView(): Promise<void> {
-  const view = offeredSourceView(panes.get(layout.focus));
-  if (view) await showSourceView(layout.focus, view);
+  const id = layout.focus;
+  const view = offeredSourceView(panes.get(id));
+  if (view) await showSourceView(id, view);
 }
 
 export async function closeSourceView(): Promise<void> {
-  if (tabOverride(activeTab()) !== null) await showSourceView(layout.focus, null);
+  const id = layout.focus;
+  if (tabOverride(activeTab()) !== null) await showSourceView(id, null);
 }
 
 /// «Apri come sorgente accanto»: la vista sorgente della scheda attiva di un
@@ -610,7 +613,8 @@ export async function openSourceViewBeside(id: string): Promise<void> {
   if (!view || !doc) return;
   const there = sourceTabElsewhere(id, doc, view);
   if (there) {
-    activateTab(there.pane, there.index);
+    const gone = leaving((l, at) => { activateTab(there.pane, at(there.pane, there.index), l); return true; });
+    if (await gone === null) return;
     await showSourceView(there.pane, view);
     return;
   }
@@ -653,6 +657,12 @@ export async function setMode(next: string): Promise<void> {
   const r = panes.get(layout.focus);
   const mode = r?.surface ? modeById(r.surface.modes, next) : undefined;
   if (!r?.surface || !mode) return;
+  if (mode.id !== selectedMode(r)?.id) {
+    // Un'altra modalità toglie i campi della resa di adesso (`leave-pane.ts`).
+    const { surface } = r;
+    const may = leavesShown(r.id);
+    if (may !== true && (!await may || panes.get(layout.focus) !== r || r.surface !== surface)) return;
+  }
   const doc = activeDoc();
   // Nessun salvataggio per cambiare modo: la lettura si monta dal buffer
   // corrente, e il cambio è immediato anche con modifiche non salvate.

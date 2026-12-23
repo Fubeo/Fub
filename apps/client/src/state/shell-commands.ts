@@ -16,6 +16,7 @@ import { addBookmark, bookmarkTitle, type BookmarkTarget } from "./bookmarks";
 import { openDocument } from "./document-controller";
 import { searchFor } from "./search-port";
 import { openViewIn } from "./layout";
+import { leaving } from "./leave-pane";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
 import { resolvedReference } from "../host/query";
@@ -58,7 +59,9 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
     return;
   }
   if (target.k === "view") {
-    openViewIn(layout.focus, target.view);
+    const { view } = target;
+    const pane = layout.focus;
+    void leaving((l) => openViewIn(pane, view, l));
     return;
   }
   if (target.k === "web") {
@@ -82,11 +85,16 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
     if (tab.k === "doc") {
       try {
         await openDocument(tab.doc);
+        // Una scheda che tiene del testo è rimasta davanti, e l'ha detto: le
+        // altre non si aprono, perché ognuna chiederebbe di nuovo.
+        if (activeDoc() !== tab.doc) return;
       } catch {
         notify(t("preview.open_failed", { page: tab.doc, reason: target.label ?? "" }), "guasto");
       }
     } else if (tab.k === "view") {
-      openViewIn(layout.focus, tab.view);
+      const pane = layout.focus;
+      const opened = leaving((l) => { openViewIn(pane, tab.view, l); return true; }, undefined, { queue: true });
+      if (await opened === null) return;
     }
   }
 }
@@ -395,7 +403,7 @@ export async function applyWorkspaceById(id: string): Promise<void> {
     notify(t("workspaces.missing"), "guasto");
     return;
   }
-  await applyShellLayout(computed.layout);
+  if (!await applyShellLayout(computed.layout)) return;
   const entry = getWorkspace(id);
   if (entry) {
     state.expanded = new Set(entry.expanded);

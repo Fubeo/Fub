@@ -34,6 +34,7 @@ import { cardEditors } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
 import { letForsakenGo, redrawReading, stillWriting } from "./document-controller-surfaces";
 import { selectedMode, publishContext, writingModes, setMode } from "./document-controller-modes";
+import { leaving } from "./leave-pane";
 
 export let closeDraining = false;
 
@@ -811,7 +812,13 @@ export async function reloadDocument(id: string): Promise<void> {
 export async function showSourceView(id: string, view: SourceView | null, context?: PaneMode): Promise<void> {
   const p = paneState(id);
   if (!p || p.active < 0) return;
-  setTabOverride(id, p.active, view);
+  const { active } = p;
+  const chosen = leaving((l, at) => {
+    const index = at(id, active);
+    setTabOverride(id, index, view, l);
+    return index >= 0;
+  });
+  if (!(chosen instanceof Promise ? await chosen : chosen)) return;
   await synchronize();
   const r = panes.get(id);
   if (view && r?.surface && layout.focus === id && context) {

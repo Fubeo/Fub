@@ -22,6 +22,34 @@ export interface Layer {
 
 const stack: Layer[] = [];
 
+/// Da dove è nata ogni superficie che sta fuori dal suo posto (in fondo al
+/// `body`, o nella radice dell'app): gli antenati della sua origine, presi
+/// all'apertura perché un ridisegno può togliere l'ancora. `null`: non si sa.
+const births = new WeakMap<Element, readonly Element[] | null>();
+
+const pathOf = (node: Node | null): Element[] => {
+  const path: Element[] = [];
+  for (let each = node; each; each = each.parentNode) if (each instanceof Element) path.push(each);
+  return path;
+};
+
+/// `surface` nasce adesso da `origin` (l'ancora, o chi aveva il fuoco). Lo dice
+/// chi non passa da `openLayer`.
+export function bornFrom(surface: Element, origin: Element | null): void {
+  births.set(surface, origin && origin !== origin.ownerDocument.body ? pathOf(origin) : null);
+}
+
+/// Vero se `node` sta in `area`, o in una superficie nata da lì, anche passando
+/// per altre. `unknown` è la risposta per una superficie di cui non si sa da
+/// dove è nata.
+export function belongsTo(node: Node | null, area: Element, unknown = false): boolean {
+  const within = (path: readonly Element[]): boolean => path.includes(area) || path.some((each) => {
+    const birth = births.get(each);
+    return birth === undefined ? false : birth === null ? unknown : within(birth);
+  });
+  return within(pathOf(node));
+}
+
 /// Mette un piano in cima. `origin` decide da quale piano nasce.
 export function openLayer(
   root: HTMLElement,
@@ -36,6 +64,7 @@ export function openLayer(
     }
   }
   const layer: Layer = { root, anchor, parent, dismiss };
+  bornFrom(root, origin);
   stack.push(layer);
   return {
     layer,

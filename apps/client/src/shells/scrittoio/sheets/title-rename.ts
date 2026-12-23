@@ -344,16 +344,22 @@ export function mountTitleRename(lifetime: Lifetime): void {
       if (edit === mine && !mine.busy) close(true);
     });
     life.listen(field.input, "input", () => clearNote(mine));
-    // Il fuoco che passa al bottone del nome proposto resta dentro la rinomina;
-    // ogni altra uscita la chiude.
+    // Il fuoco che passa al bottone del nome proposto resta dentro la rinomina, e
+    // così quello preso da un menu, che può chiudere la scheda e allora la chiede
+    // (`state/leave-pane.ts`); ogni altra uscita la chiude.
     const inside = (target: EventTarget | null): boolean =>
-      target instanceof Node && (target === mine.input || mine.note?.element.contains(target) === true);
+      target instanceof Node && (target === mine.input || mine.note?.element.contains(target) === true
+        || (target instanceof Element && target.closest(".context-menu") !== null));
     life.listen(field.input, "blur", (event) => {
       if (edit === mine && !inside(event.relatedTarget)) close(false);
     });
     life.listen(document, "focusout", (event) => {
       if (edit !== mine || !(event.target instanceof Node) || !mine.note?.element.contains(event.target)) return;
       if (!inside(event.relatedTarget)) close(false);
+    });
+    // Dopo un menu il fuoco può andare altrove senza passare di qui.
+    life.listen(document, "focusin", (event) => {
+      if (edit === mine && !inside(event.target)) close(false);
     });
     field.input.focus({ preventScroll: true });
     field.input.select();

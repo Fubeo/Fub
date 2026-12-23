@@ -4,6 +4,7 @@
 // come linguetta in un riquadro senza mai salvarsi su disco (`persistableLayout`).
 import { openLifetime, type Lifetime } from "../ui/lifetime";
 import { closeTab, isValidShellTabId, layout, openShellIn } from "./layout";
+import { leaving } from "./leave-pane";
 
 export interface ShellTabSpec {
   label(): string;
@@ -45,7 +46,9 @@ export function shellTabSpec(id: string): ShellTabSpec | undefined {
 /// un riquadro le dà il fuoco; altrimenti la apre nel riquadro a fuoco.
 export function openShellTab(id: string): boolean {
   if (!isValidShellTabId(id)) return false;
-  return openShellIn(layout.focus, id);
+  const pane = layout.focus;
+  void leaving((l) => openShellIn(pane, id, l));
+  return true;
 }
 
 /// Monta la pagina della shell `id` nel riquadro `paneId`. Restituisce `false`

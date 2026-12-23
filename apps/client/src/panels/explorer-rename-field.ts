@@ -47,6 +47,7 @@ export function holdRename(field: RenameField): (next?: EventTarget | null) => P
   held = field;
   release ??= declareField({
     name: () => typed()?.name ?? [...writes.values()][0] ?? "",
+    at: () => typed()?.input ?? null,
     holds: () => writes.size > 0 || typed() !== null,
     text: () => typed()?.input.value ?? null,
     mark: () => last,

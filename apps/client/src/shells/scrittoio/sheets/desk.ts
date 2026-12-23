@@ -49,6 +49,7 @@ import { openDocument, openDocumentBeside } from "../../../state/document-contro
 import { documentSessions } from "../../../state/document-session";
 import { CASE_KEY, caseOf, toRecover } from "../../../state/drafts";
 import { focusPane, layout, openViewIn } from "../../../state/layout";
+import { leaving } from "../../../state/leave-pane";
 import { paletteHost } from "../../../state/palette-host";
 import { existingRecentNotes } from "../../../state/recent";
 import { on, state } from "../../../state/store";
@@ -358,7 +359,7 @@ export function mountDesk(lifetime: Lifetime): void {
       life.listen(openDeskBtn, "click", () => {
         if (!here(desk)) return;
         const paneId = paneIdOf(desk.part);
-        if (paneId) openViewIn(paneId, "desk");
+        if (paneId) void leaving((l) => openViewIn(paneId, "desk", l));
       });
       page.append(openDeskBtn);
     }

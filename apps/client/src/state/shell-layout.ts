@@ -9,6 +9,7 @@
 // lavagna che ci scrivono (N6 T96).
 import { releaseSession } from "./card-writes";
 import { panes, pane, panesWithDoc, setLayout, type Layout } from "./layout";
+import { mayLeave } from "./leave-pane";
 
 async function releaseUnwatched(next: Layout): Promise<void> {
   const wanted = new Set<string>();
@@ -34,11 +35,16 @@ async function releaseUnwatched(next: Layout): Promise<void> {
 }
 
 /// Pubblica il layout e ridisegna i pannelli che dipendono da esso. Il
-/// disegno vero resta di `panels/document.ts` via segnale `layout`.
-export async function applyShellLayout(next: Layout): Promise<void> {
+/// disegno vero resta di `panels/document.ts` via segnale `layout`. `false` se
+/// una scheda che se ne andrebbe tiene del testo non confermato: resta tutto
+/// com'è, e la scheda lo dice (`leave-pane.ts`).
+export async function applyShellLayout(next: Layout): Promise<boolean> {
+  const may = mayLeave((l) => setLayout(next, l));
+  if (may !== true && !await may) return false;
   await releaseUnwatched(next);
   setLayout(next);
   const doc = await import("./document-controller");
   await doc.synchronize();
   await doc.publishContext();
+  return true;
 }

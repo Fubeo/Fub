@@ -10,7 +10,6 @@ import { iconEl } from "../ui/icons";
 import {
   openIn,
   activateTab,
-  closeTab,
   moveTab,
   moveTabToPane,
   splitWithTab,
@@ -41,9 +40,9 @@ import {
   closeUnpinnedAndRelease,
   describeTab,
   nameTab,
-  releaseTab,
   synchronize,
 } from "../state/document-controller";
+import { leaving } from "../state/leave-pane";
 import { frames, panePanelId, type PaneFrame } from "./document-frames";
 
 /// Lo stato per-riquadro delle pillole nella testata (`PLAN-ui/src/tabs.js` 14):
@@ -310,8 +309,7 @@ function buildTab(r: PaneFrame, target: Tab, index: number): HTMLElement {
   if (glyph) close.append(glyph);
   const remove = (): void => {
     if (!tab.isConnected) return;
-    closeTab(r.id, index);
-    void releaseTab(r.id, target);
+    void closeTabAt(r.id, index);
   };
   close.addEventListener("mousedown", (event) => {
     // Chiudere una tab in secondo piano non deve prima attivarla, né
@@ -343,7 +341,7 @@ function buildTab(r: PaneFrame, target: Tab, index: number): HTMLElement {
       event.stopPropagation();
     }
   });
-  tab.addEventListener("click", () => activateTab(r.id, index));
+  tab.addEventListener("click", () => void leaving((l, at) => activateTab(r.id, at(r.id, index), l)));
   tab.addEventListener("contextmenu", (event) => {
     event.preventDefault();
     openTabMenu(r, index, target, event);
@@ -448,13 +446,13 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
       ? (["left", "right", "top", "bottom"] as const).map((edge) => ({
           label: t(`tabmenu.move_split.${edge}` as const),
           run: () => {
-            if (splitWithTab(r.id, index, r.id, edge)) void synchronize();
+            void leaving((l, at) => splitWithTab(r.id, at(r.id, index), r.id, edge, l), (added) => { if (added) void synchronize(); });
           },
         }))
       : []),
     ...(!pinned ? paneIds.map((id) => ({
       label: t("tabmenu.to_pane", { pane: String(layoutPanes().indexOf(id) + 1) }),
-      run: () => { if (moveTabToPane(r.id, index, id)) void synchronize(); },
+      run: () => void leaving((l, at) => moveTabToPane(r.id, at(r.id, index), id, l), (moved) => { if (moved) void synchronize(); }),
     })) : []),
   ];
   showContextMenu(at, [
@@ -503,8 +501,9 @@ function openTabMenu(r: PaneFrame, index: number, target: Tab, at: MouseEvent): 
     }, {
       label: t("tabmenu.reveal"),
       run: () => {
-        activateTab(r.id, index);
-        void synchronize().then(() => allCommands().find((entry) => entry.id === "shell.explorer.reveal")?.run?.());
+        void leaving((l, at) => activateTab(r.id, at(r.id, index), l), () => {
+          void synchronize().then(() => allCommands().find((entry) => entry.id === "shell.explorer.reveal")?.run?.());
+        });
       },
     }] : []),
   ], {
