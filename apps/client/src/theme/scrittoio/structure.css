@@ -3093,14 +3093,14 @@ body[data-context-menu] > .toast-stack {
   cursor: ew-resize;
 }
 
+/* Il campo sta nel livello della casella, sopra di lei (stesso `z-index`, e
+   viene dopo): il posto e la misura li scrive la griglia. */
 .grid-object-text-editor {
   position: absolute;
-  inset: 0;
   z-index: 2;
   box-sizing: border-box;
-  width: 100%;
-  height: 100%;
   margin: 0;
+  pointer-events: auto;
   resize: none;
   cursor: text;
 }

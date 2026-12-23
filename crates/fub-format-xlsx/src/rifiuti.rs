@@ -18,11 +18,13 @@
 //! i comandi veri della facciata, così un vendor che cambia strada si vede
 //! subito.
 
-use fub_abi::PluginError;
+use fub_abi::{GridCommand, PluginError, MAX_GRID_SHAPE_TEXT_CHARS};
 use gridcraft_core::{split_sheet, CellRef, RangeRef};
 use gridcraft_engine::EngineError;
 use gridcraft_model::Workbook;
 use serde_json::Value as Json;
+
+use crate::commands::Facade;
 
 /// Un perché, nel codice che attraversa il confine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +49,8 @@ pub(crate) enum Refusal {
     NothingFound,
     /// «Vai a formato speciale»: nessuna cella di quella specie.
     NoCells,
+    /// Il testo della casella nel file è più lungo di quanto se ne legge.
+    LongShape,
 }
 
 impl Refusal {
@@ -61,6 +65,7 @@ impl Refusal {
             Refusal::Protected => "grid.reference.protected",
             Refusal::NothingFound => "grid.find.nothing_found",
             Refusal::NoCells => "grid.special.no_cells",
+            Refusal::LongShape => "grid.shape.too_long",
         }
     }
 
@@ -103,6 +108,34 @@ pub(crate) fn refusal(
         }
         _ => None,
     }
+}
+
+/// La facciata, se `command` non riscrive una casella di cui la lettura non dà
+/// tutto il testo: se ne perderebbe la fine. Vale per chi scrive adesso: un
+/// giornale già dato si rifà com'è.
+pub(crate) fn whole_shape<'a>(
+    facade: &'a Facade,
+    command: &GridCommand,
+) -> Result<&'a Facade, PluginError> {
+    if command.id != "shape.setText" {
+        return Ok(facade);
+    }
+    let id = serde_json::from_str::<Json>(&command.params)
+        .ok()
+        .and_then(|params| params.get("id").and_then(Json::as_u64));
+    let long = facade
+        .sheet_index(&command.sheet)
+        .and_then(|index| facade.workbook().sheet(index))
+        .into_iter()
+        .flat_map(|sheet| &sheet.shapes)
+        .any(|shape| {
+            Some(u64::from(shape.id)) == id
+                && shape.text.chars().nth(MAX_GRID_SHAPE_TEXT_CHARS).is_some()
+        });
+    if long {
+        return Err(Refusal::LongShape.error());
+    }
+    Ok(facade)
 }
 
 /// Perché la facciata non è andata a `reference`, rileggendolo come lei:

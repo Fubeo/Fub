@@ -81,6 +81,7 @@ export const editingMethods = {
       this._refuse(refusal);
       return;
     }
+    this._finishObjectText(true);
     const open = this._editing;
     let passed: EditingState | null = null;
     if (open && initial === undefined && samePosition(open.position, position)) {

@@ -222,7 +222,7 @@ export const filtroMethods = {
     const active = this._active();
     if (!this._filter?.store.containsCell(active.row, active.column)) return false;
     if (this._triedFirst(() => { this.openActiveFilter(); }, { moves: true })) return true;
-    this._finishEditing(true, "input", false);
+    this._closeWriting();
     return this._openFilter(active.column);
   },
 
