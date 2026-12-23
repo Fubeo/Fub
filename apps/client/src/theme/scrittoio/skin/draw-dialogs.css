@@ -31,6 +31,10 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
+/* Un testo lungo da leggere: più alto, ma il pulsante resta in vista. */
+.modale .palette-detail-long {
+  max-height: 60vh;
+}
 
 /* Un colore: il codice e, accanto, il selettore del sistema, un quadrato
    alto quanto il campo. */

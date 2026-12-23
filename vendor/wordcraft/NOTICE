@@ -3,5 +3,13 @@ Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.
 Licensed under the MIT License or the Apache License, Version 2.0, at your option
 (LICENSE-MIT, LICENSE-APACHE).
 
-This copy bundles no third-party material. WordCraft's own NOTICE lists its fonts, icons, language
-data (craft-i18n) and application dependencies, none of which are in these five crates.
+Third-party material
+
+- Source Sans 3 and Source Serif 4 (assets/fonts/Source*) — SIL Open Font License 1.1. See assets/fonts/OFL-SourceSans3.txt, OFL-SourceSerif4.txt.
+- Inter (assets/fonts/Inter-*.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-Inter.txt.
+- JetBrains Mono (assets/fonts/JetBrainsMono-*.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-JetBrainsMono.txt.
+
+Added by Fub, not part of WordCraft's own NOTICE: this copy holds eight of WordCraft's crates and
+the fonts above. WordCraft's own NOTICE also lists material that is not in this copy: icons,
+Japanese fonts, application dependencies and the language data of craft-i18n, which Fub copies in
+vendor/craft-i18n with its notices.

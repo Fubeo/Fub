@@ -658,6 +658,10 @@ jobs:
         run: node .github/scripts/check-doc-size.mjs
       - name: I file sorgente restano entro la soglia, e i più lunghi non crescono
         run: node .github/scripts/check-source-size.mjs --self-test && node .github/scripts/check-source-size.mjs
+      - name: Ogni materiale di terzi ha il suo avviso
+        run: node .github/scripts/check-avvisi.mjs --self-test && node .github/scripts/check-avvisi.mjs
+      - name: Il file delle licenze dei pacchetti elenca tutto, anche chi non ha un testo
+        run: node --test packaging/licenze/licenze.test.mjs
       - name: Il Markdown rispetta lo stile canonico
         run: node .github/scripts/check-markdown-style.mjs
       # Il render apre i Mermaid della PR in Chromium, e la sandbox resta

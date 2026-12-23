@@ -55,6 +55,7 @@ prova sono nella tabella qui sotto.
 | la prova con Obsidian | `tools/prova-obsidian/`, `tests/fixtures/prova-obsidian-schede/` | una lavagna con l'inchiostro e lo script che confronta prima e dopo; il vault con ogni specie di scheda viva; i passi nei due `README.md` | `node --test tools/prova-obsidian/confronta.test.mjs`, `npx vitest run bench/prova-obsidian.test.ts` |
 | i componenti WASM | `esempi/` | un esempio per cosa da dimostrare, fuori dal workspace | li compila il test di `fub-wasm-host` |
 | il Flatpak | `packaging/flatpak/` | manifest, `.desktop`, metainfo e il generatore delle sorgenti offline del pacchetto Linux | `desktop-file-validate packaging/flatpak/io.github.Fubeo.Fub.desktop` |
+| le licenze nei pacchetti | `packaging/licenze/` | il file unico con le licenze di Fub, dei materiali e delle dipendenze, fatto a ogni build | `node --test packaging/licenze/licenze.test.mjs` |
 | la CI | `.github/` | workflow e i guard Node dell'elenco `ci-required` | `node .github/scripts/<guard>.mjs` |
 | i dati di prova | `tests/fixtures/`, `apps/client/src/__fixtures__/` | vault e fixture; i generati si rigenerano con `UPDATE_MIRROR=1` | il test che li usa |
 

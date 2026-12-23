@@ -196,6 +196,7 @@ checklist, conteggi di test, link a piani chiusi o frasi come â€œquesto commitâ€
 node .github/scripts/check-doc-links.mjs
 node .github/scripts/check-doc-orphans.mjs
 node .github/scripts/check-doc-size.mjs
+node .github/scripts/check-avvisi.mjs
 node .github/scripts/check-mermaid.mjs
 node .github/scripts/check-markdown-style.mjs
 node .github/scripts/check-prose.mjs

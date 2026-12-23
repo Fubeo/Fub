@@ -1,10 +1,10 @@
-Fub: il NOTICE dice che questa copia non porta materiale di terzi: i caratteri, le icone, i dati
-di lingua (craft-i18n) e le dipendenze dell'applicazione WordCraft non ci sono.
+Fub: il NOTICE elenca il materiale di terzi che questa copia porta, i caratteri di `assets/fonts/`,
+con le righe dell'upstream; la chiusura è di Fub e dice che cosa dell'elenco dell'upstream qui non c'è.
 diff --git a/NOTICE b/NOTICE
-index b246537..dc2d8d4 100644
+index b246537..2dc1776 100644
 --- a/NOTICE
 +++ b/NOTICE
-@@ -3,219 +3,5 @@ Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.
+@@ -3,219 +3,13 @@ Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.
  Licensed under the MIT License or the Apache License, Version 2.0, at your option
  (LICENSE-MIT, LICENSE-APACHE).
  
@@ -12,14 +12,14 @@ index b246537..dc2d8d4 100644
 -not open source and are not covered by the license above; their terms are in
 -docs/brand/LICENSE-brand.txt.
 -
--Third-party material
--
+ Third-party material
+ 
 -This product bundles third-party material under its own licenses, listed below. The per-file
 -list (author, source, license) is in ATTRIBUTION.md.
 -
--- Source Sans 3 and Source Serif 4 (assets/fonts/Source*) — SIL Open Font License 1.1. See assets/fonts/OFL-SourceSans3.txt, OFL-SourceSerif4.txt.
--- Inter (assets/fonts/Inter-*.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-Inter.txt.
--- JetBrains Mono (assets/fonts/JetBrainsMono-*.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-JetBrainsMono.txt.
+ - Source Sans 3 and Source Serif 4 (assets/fonts/Source*) — SIL Open Font License 1.1. See assets/fonts/OFL-SourceSans3.txt, OFL-SourceSerif4.txt.
+ - Inter (assets/fonts/Inter-*.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-Inter.txt.
+ - JetBrains Mono (assets/fonts/JetBrainsMono-*.ttf) — SIL Open Font License 1.1. See assets/fonts/OFL-JetBrainsMono.txt.
 -- Japanese fonts (craft-fonts): builds made with craft-fonts (CRAFT_FONTS_DIR; all official
 -  releases) embed the fonts listed in
 -  https://github.com/storytold/craft-fonts/blob/main/ATTRIBUTION.md (BIZ UDPGothic, BIZ UDMincho,
@@ -216,7 +216,7 @@ index b246537..dc2d8d4 100644
 -
 -The above copyright notice and this permission notice shall be included in all
 -copies or substantial portions of the Software.
--
+ 
 -THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 -IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 -FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -224,5 +224,7 @@ index b246537..dc2d8d4 100644
 -LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 -OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 -SOFTWARE.
-+This copy bundles no third-party material. WordCraft's own NOTICE lists its fonts, icons, language
-+data (craft-i18n) and application dependencies, none of which are in these five crates.
++Added by Fub, not part of WordCraft's own NOTICE: this copy holds eight of WordCraft's crates and
++the fonts above. WordCraft's own NOTICE also lists material that is not in this copy: icons,
++Japanese fonts, application dependencies and the language data of craft-i18n, which Fub copies in
++vendor/craft-i18n with its notices.
