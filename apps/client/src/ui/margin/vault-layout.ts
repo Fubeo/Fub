@@ -60,6 +60,8 @@ function openLayout(vault: string | undefined): Kept {
   const hold = (): void => {
     held ??= declareField({
       name: () => t("margine.region"),
+      // Una disposizione di tutta la finestra: nessuna scheda che si chiude l'aspetta.
+      at: () => null,
       holds: () => true,
       text: () => null,
       mark: () => edited,

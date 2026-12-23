@@ -16,6 +16,8 @@ import { openLifetime, type Lifetime } from "./lifetime";
 import { enterSurface, exitSurface } from "./motion";
 import { composingKey } from "../kit/ime";
 import { placeActions } from "../kit/dialog-order";
+import { staysOpen } from "../kit/held-outside";
+import { bornFrom } from "../kit/layers";
 import { watchTyped, type TypedRule } from "../kit/typed";
 
 /// Una finestra aperta: la `.modale` col suo titolo, il fuoco intrappolato
@@ -31,7 +33,8 @@ export interface Frame {
 let dialogCount = 0;
 
 /// Apre la forma comune delle domande: `onDismiss` quando l'utente la chiude
-/// con Esc o col clic fuori. Per i moduli che fanno domande loro, come le
+/// con Esc o col clic fuori; col testo battuto e non confermato il clic fuori non
+/// la chiude (`kit/held-outside.ts`). Per i moduli che fanno domande loro, come le
 /// proprietà di un disegno o la nota delle annotazioni.
 ///
 /// Ciò che si scrive qui dentro e non si conferma ferma chi porta via la pagina
@@ -53,6 +56,7 @@ export function openFrame(title: string, onDismiss: () => void, typed?: TypedRul
   overlay.setAttribute("aria-labelledby", heading.id);
   box.append(heading);
   overlay.append(box);
+  bornFrom(overlay, document.activeElement);
   const watch = watchTyped(overlay, () => title, typed);
   life.add(watch.stop);
   let closed = false;
@@ -69,7 +73,7 @@ export function openFrame(title: string, onDismiss: () => void, typed?: TypedRul
   // chiudeva da sola (IMP-3807). Un tocco o un clic nuovo fuori manda sempre
   // il suo `pointerdown`.
   life.listen(overlay, "pointerdown", (event) => {
-    if (event.target === overlay) {
+    if (event.target === overlay && !staysOpen(overlay, event)) {
       close();
       onDismiss();
     }

@@ -196,9 +196,34 @@ export let layout: Layout = defaultLayout();
 /// Sostituisce l’assetto live con uno validato (ripristino workspace, F22):
 /// un annuncio solo e una scrittura sola, come `removeEverywhere`. La forma
 /// è già validata da `parseLayout` a monte: qui si clona e si pubblica.
-export function setLayout(next: Layout): void {
-  layout = JSON.parse(JSON.stringify(next)) as Layout;
+export function setLayout(next: Layout, l: Layout = layout): void {
+  if (l === layout) layout = copyLayout(next);
+  else Object.assign(l, copyLayout(next));
   changed();
+}
+
+/// Una copia che non condivide niente con `l`.
+export function copyLayout(l: Layout = layout): Layout {
+  return JSON.parse(JSON.stringify(l)) as Layout;
+}
+
+/// Si sta provando un cambio su una copia: niente annuncio, niente scrittura.
+let trying = false;
+
+/// La disposizione come sarebbe dopo `change`, che deve lavorare soltanto su
+/// quella che riceve. Quella vera resta com'è, e così le schede da riaprire, che
+/// stanno fuori da lei.
+export function foresee(change: (l: Layout) => unknown): Layout {
+  const after = copyLayout();
+  const kept = [...closedTabs];
+  trying = true;
+  try {
+    change(after);
+  } finally {
+    trying = false;
+    closedTabs.splice(0, closedTabs.length, ...kept);
+  }
+  return after;
 }
 
 // --- leggere ----------------------------------------------------------------
@@ -890,7 +915,18 @@ export function goForward(id: string, l: Layout = layout): boolean {
 /// diventato `.txt`) la scarta il riquadro quando la mostra, non il rename:
 /// è il registro a sapere cosa offre un'estensione.
 export function rename(from: string, a: string, l: Layout = layout): void {
+  if (l === layout) for (const each of followers) renameInLayout(from, a, each);
   if (renameInLayout(from, a, l)) changed();
+}
+
+/// Le copie che seguono le rinomine, per ritrovare una scheda dopo un'attesa.
+const followers = new Set<Layout>();
+
+/// Finché non si chiama il disposer, le schede di `l` prendono i nomi nuovi come
+/// quelle vere.
+export function followRenames(l: Layout): () => void {
+  followers.add(l);
+  return () => void followers.delete(l);
 }
 
 /// La regola di [`rename`] senza annunciarla, per un layout qualunque: `true`
@@ -1090,6 +1126,7 @@ export function persistableLayout(l: Layout = layout): Layout {
 }
 
 function changed(): void {
+  if (trying) return;
   emit("layout");
   writeState(LAYOUT_KEY, persistableLayout(layout));
 }

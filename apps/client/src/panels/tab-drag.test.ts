@@ -4,9 +4,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => [] as string[]);
+// La disposizione che la funzione riceve non conta qui.
 vi.mock("../state/layout", () => ({
+  layout: { panes: {} },
   moveTab: (...args: unknown[]) => (calls.push(`moveTab ${args.join(" ")}`), true),
-  moveTabToPane: (...args: unknown[]) => (calls.push(`moveTabToPane ${args.map(String).join(" ")}`), true),
+  moveTabToPane: (from: string, index: number, to: string, _: unknown, at?: number) => (calls.push(`moveTabToPane ${from} ${index} ${to} ${at}`), true),
 }));
 
 import type { Tab } from "../state/layout";
@@ -94,7 +96,7 @@ describe("trascinare una linguetta su un'altra", () => {
     main[1]!.dispatchEvent(drag("dragover", 190, data));
     expect(marks()).toEqual(["main:1:dopo"]);
     main[1]!.dispatchEvent(drag("drop", 190, data));
-    expect(calls).toEqual(["moveTabToPane other 1 main undefined 2", "moved"]);
+    expect(calls).toEqual(["moveTabToPane other 1 main 2", "moved"]);
   });
 
   it("porta la linguetta in un tipo suo: il testo semplice finirebbe scritto nella nota", () => {

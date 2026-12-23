@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../host/ipc", () => ({ api: {} }));
 vi.mock("../host/query", () => ({ resolvedReference: vi.fn() }));
-vi.mock("./document-controller", () => ({ openDocument: vi.fn(), reveal: vi.fn() }));
+vi.mock("./document-controller", () => ({ openDocument: vi.fn(async () => true), reveal: vi.fn() }));
 
 const { openBookmarkTarget, mountShellOwnerCommands } = await import("./shell-commands");
 const { allCommands, registerComponentRow, registerSettingRow, resetShellCommands } = await import("../ui/commands");

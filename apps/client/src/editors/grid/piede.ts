@@ -269,6 +269,7 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     // Uscire dal campo scrive il nome, e chiudere Fub pure.
     const undeclare = declareField({
       name: () => piedeText("sheetName"),
+      at: () => (input.isConnected ? input : host),
       holds: () => !over && (asking !== null || (input.isConnected && input.value.trim() !== "" && input.value.trim() !== sheet.name)),
       text: () => (asking ? null : input.value),
       commit: async () => {

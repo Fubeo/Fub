@@ -16,6 +16,7 @@ import { addBookmark, bookmarkTitle, type BookmarkTarget } from "./bookmarks";
 import { openDocument } from "./document-controller";
 import { searchFor } from "./search-port";
 import { openViewIn } from "./layout";
+import { leaving } from "./leave-pane";
 import { notify } from "../ui/notify";
 import { t } from "../i18n/strings";
 import { resolvedReference } from "../host/query";
@@ -33,8 +34,8 @@ import { errorText } from "../host/errors";
 export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> {
   if (target.k === "doc") {
     try {
-      await openDocument(target.doc);
-      if (target.heading || target.block) {
+      const opened = await openDocument(target.doc);
+      if (opened && (target.heading || target.block)) {
         const resolved = await resolvedReference(
           { kind: "wiki", value: { page: target.doc, heading: target.heading ?? null, block: target.block ?? null } },
           target.doc,
@@ -58,7 +59,9 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
     return;
   }
   if (target.k === "view") {
-    openViewIn(layout.focus, target.view);
+    const { view } = target;
+    const pane = layout.focus;
+    void leaving((l) => openViewIn(pane, view, l), undefined, { command: true });
     return;
   }
   if (target.k === "web") {
@@ -81,12 +84,16 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
   for (const tab of target.tabs) {
     if (tab.k === "doc") {
       try {
-        await openDocument(tab.doc);
+        // Una scheda che tiene del testo è rimasta davanti, e l'ha detto: le
+        // altre non si aprono, perché ognuna chiederebbe di nuovo.
+        if (!await openDocument(tab.doc)) return;
       } catch {
         notify(t("preview.open_failed", { page: tab.doc, reason: target.label ?? "" }), "guasto");
       }
     } else if (tab.k === "view") {
-      openViewIn(layout.focus, tab.view);
+      const pane = layout.focus;
+      const opened = leaving((l) => { openViewIn(pane, tab.view, l); return true; }, undefined, { queue: true, command: true });
+      if (await opened === null) return;
     }
   }
 }
@@ -395,7 +402,7 @@ export async function applyWorkspaceById(id: string): Promise<void> {
     notify(t("workspaces.missing"), "guasto");
     return;
   }
-  await applyShellLayout(computed.layout);
+  if (!await applyShellLayout(computed.layout)) return;
   const entry = getWorkspace(id);
   if (entry) {
     state.expanded = new Set(entry.expanded);

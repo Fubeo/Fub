@@ -11,7 +11,7 @@ import { errorText } from "../host/errors";
 import { onClose } from "../host/ipc";
 import { t } from "../i18n/strings";
 import { openLifetime, type Teardown } from "../ui/lifetime";
-import type { Tone } from "../ui/notify";
+import { showBesideField, type Tone } from "../ui/notify";
 import { captureOpenSpots, flushSpots } from "./resume";
 import { flushMarginLayouts } from "../ui/margin/vault-layout";
 import { flushReadProgress } from "../ui/read-progress";
@@ -56,6 +56,7 @@ export function mountCloseGuard(ports: CloseGuardPorts): Teardown {
       const refused = await holdDocumentSurfaces(closing);
       if (refused.length > 0) {
         ports.notify(heldNotice(refused), "guasto");
+        showBesideField();
         return false;
       }
       if (!await drainDocumentWindows()) {

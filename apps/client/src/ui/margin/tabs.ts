@@ -372,6 +372,7 @@ export function mountMarginTabs(options: MarginTabsOptions): MarginTabsHandle {
     // Il fuoco che esce scrive un giro dopo: una ricarica non lo aspetta.
     editLife.add(declareField({
       name: () => marginTabLabel(tab),
+      at: () => input,
       holds: () => input.isConnected && (written() !== tab.name || icon !== tab.icon),
       text: () => JSON.stringify([input.value, icon]),
       commit: () => finish(true),

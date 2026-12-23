@@ -1,6 +1,7 @@
 import { api } from "../../host/ipc";
 import { notify } from "../../ui/notify";
 import type { Lifetime } from "../../ui/lifetime";
+import { leavesFor } from "../../state/leave-pane";
 import { createNote } from "../../state/vault";
 import { openMobileDoc, openMobileSearch, openMobileSwitcher } from "./touch";
 import { searchFor } from "../../panels/search";
@@ -95,6 +96,7 @@ export function mountMobileOpenedActions(
           if (["folder", "title", "template"].some((key) => url.searchParams.has(key))) {
             throw new Error(t("errors.uri.no_create_options"));
           }
+          if (!await leavesFor(null)) break;
           const doc = await createNote(url.searchParams.get("name") ?? undefined);
           if (doc) await openMobileDoc(doc);
           break;

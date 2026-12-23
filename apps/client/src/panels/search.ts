@@ -15,6 +15,7 @@ import { isPanelVisible, showPanel } from "./sidebar";
 import { errorText } from "../host/errors";
 import { t } from "../i18n/strings";
 import { searchedName } from "../rules/searched-name";
+import { leavesFor } from "../state/leave-pane";
 import { rememberSearch } from "../state/recent";
 import { createNote } from "../state/vault";
 import { notify } from "../ui/notify";
@@ -701,7 +702,9 @@ function createRow(name: string): HTMLElement {
   button.append(title, desc);
   button.addEventListener("click", () => {
     rememberSearch(searchInputEl.value);
-    void createNote(name)
+    // Prima di creare: se la scheda che si vede tiene del testo, resta lei.
+    void Promise.resolve(leavesFor(null))
+      .then((may) => (may ? createNote(name) : null))
       .then((doc) => {
         if (doc) void openDocument(doc, { gesture: true });
       })
@@ -728,8 +731,8 @@ function openAt(el: HTMLElement, doc: string, byteOffset?: number): void {
     // «r», «ri», «riu». Ciò che vale la pena ricordare è il testo che ha
     // prodotto un'apertura, cioè una ricerca **conclusa** (0086).
     rememberSearch(searchInputEl.value);
-    void openDocument(doc, { gesture: true }).then(() => {
-      if (byteOffset !== undefined) return reveal(doc, { span: { start: byteOffset, end: byteOffset } });
+    void openDocument(doc, { gesture: true }).then((opened) => {
+      if (opened && byteOffset !== undefined) return reveal(doc, { span: { start: byteOffset, end: byteOffset } });
     });
   });
 }

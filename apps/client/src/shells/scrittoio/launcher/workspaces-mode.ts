@@ -55,9 +55,10 @@ function clearUndo(): void {
 export async function undoLastWorkspaceLoad(): Promise<boolean> {
   const saved = undoSnapshot;
   if (!saved) return false;
-  clearUndo();
   const { applyShellLayout } = await import("../../../state/shell-layout");
-  await applyShellLayout(saved);
+  // Se una scheda resta per il suo testo l'annullo vale ancora.
+  if (!await applyShellLayout(saved)) return false;
+  clearUndo();
   activeWorkspaceId = null;
   const ui = await import("../../../state/workspaces-ui");
   ui.setCurrentWorkspace(null);
@@ -75,9 +76,9 @@ export async function loadWorkspaceWithUndo(id: string): Promise<WorkspaceLoadRe
     notify(t("workspaces.missing"), "guasto");
     return { ok: false, missingDocs: [], undeclaredViews: [] };
   }
-  clearUndo();
   const { applyShellLayout } = await import("../../../state/shell-layout");
-  await applyShellLayout(computed.layout);
+  if (!await applyShellLayout(computed.layout)) return { ok: false, missingDocs: [], undeclaredViews: [] };
+  clearUndo();
   activeWorkspaceId = id;
   const ui = await import("../../../state/workspaces-ui");
   ui.setCurrentWorkspace(id);

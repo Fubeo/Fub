@@ -191,6 +191,7 @@ function changed(open: OpenNoteState): boolean {
 function declareNotes(state: PdfViewState, life: Lifetime): void {
   life.add(declareField({
     name: () => state.title,
+    at: () => state.els.root,
     holds: () => {
       const open = OPEN_NOTES.get(state);
       return (open !== undefined && changed(open)) || (NOTE_DRAFTS.get(state)?.size ?? 0) > 0;
