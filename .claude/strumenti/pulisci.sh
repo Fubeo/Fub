@@ -15,10 +15,14 @@
 # - un ramo su GitHub senza PR aperta, antenato di main e fermo da quei giorni
 #   (una PR chiusa senza --delete-branch, una prova): niente si perde, i suoi
 #   commit sono in main. FUB_PULIZIA_GITHUB=0 lo spegne.
-# «Il lavoro in main» vuol dire: la punta è antenata di main, oppure ogni
-# commit in più ha la stessa patch (git cherry) o lo stesso titolo di un
-# commit di main degli ultimi sei mesi (un ramo unito in un piano, o rifatto
-# da un'integrazione). Il tempo di attività è il più recente fra l'ultimo
+# «Antenata di main» vale anche per un ramo unito in un commit solo: la sua
+# testa è scritta in quel commit, e i suoi commit restano nel repo
+# (refs/fub/innesti: innesta, comune.sh). Se l'innesto manca, il ramo conta
+# come non unito.
+# «Il lavoro in main» vuol dire: la punta è antenata di main, oppure unirla
+# adesso non cambierebbe main di una riga, oppure ogni commit in più ha la
+# stessa patch di uno di main (git cherry) e nessuno è un'unione, che può
+# portare correzioni sue. Un titolo uguale non basta. Il tempo di attività è il più recente fra l'ultimo
 # commit, l'ultimo movimento del ramo e l'indice del worktree: un worktree
 # appena creato da main non è mai candidato.
 #
@@ -38,23 +42,25 @@ tieni=${FUB_PULIZIA_TIENI:-^(main|anteprima/.*)$}
 R=$FUB_REPO
 g() { git -C "$R" "$@"; }
 g fetch -q --prune origin
+innesta
 prima=$(df -h "$R" | awk 'NR == 2 {print $4}')
 adesso=$(date +%s)
 fermo=$((adesso - giorni * 86400))
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-g log origin/main --since="6 months ago" --format=%s | sort -u > "$tmp/titoli"
 : > "$tmp/decidi"; : > "$tmp/refs"; : > "$tmp/via-wt"; : > "$tmp/via-rami"; : > "$tmp/via-remoti"
 
 # Vero se il lavoro di <ref> è già in main (vedi sopra).
 dentro() {
   g merge-base --is-ancestor "$1" origin/main && return 0
-  local c t
-  for c in $(g cherry origin/main "$1" | awk '$1 == "+" {print $2}'); do
-    t=$(g log -1 --format=%s "$c"); t=${t#fixup! }; t=${t#squash! }
-    grep -qxF -- "$t" "$tmp/titoli" || return 1
-  done
-  return 0
+  local t
+  t=$(g merge-tree --write-tree origin/main "$1" 2>/dev/null) &&
+    [ "${t%%$'\n'*}" = "$(g rev-parse 'origin/main^{tree}')" ] && return 0
+  t=$(g rev-list --merges --count "origin/main..$1") && [ "$t" = 0 ] &&
+    t=$(g cherry origin/main "$1") && ! grep -q '^+' <<<"$t"
 }
+# Nel bundle va ciò che è in main solo come contenuto: i commit degli antenati
+# di main, e quelli dei rami uniti in un commit solo, restano nel repo da sé.
+da_salvare() { g merge-base --is-ancestor "$1" origin/main || echo "refs/heads/$1" >> "$tmp/refs"; }
 # L'ultima attività di un ramo locale, e del suo worktree se c'è (secondi).
 attivo() {
   local t
@@ -99,7 +105,7 @@ while IFS=$'\t' read -r w b l; do
      git -C "$w" merge-base --is-ancestor HEAD origin/main; then
     echo "$w	$b" >> "$tmp/via-wt"; echo "via    $n ($b): unito, ramo remoto tolto"
   elif [ "$t" -lt "$fermo" ]; then
-    if dentro "$b"; then echo "$w	$b" >> "$tmp/via-wt"; echo "refs/heads/$b" >> "$tmp/refs"; echo "via    $n ($b): lavoro in main, fermo da $(giorni_da "$t") giorni"
+    if dentro "$b"; then echo "$w	$b" >> "$tmp/via-wt"; da_salvare "$b"; echo "via    $n ($b): lavoro in main, fermo da $(giorni_da "$t") giorni"
     else decidi "$n ($b): commit che main non ha, fermo da $(giorni_da "$t") giorni"; fi
   fi
 done < "$tmp/wt"
@@ -114,7 +120,7 @@ g for-each-ref --format='%(refname:short)' refs/heads | grep -vxF -f "$tmp/occup
     if g merge-base --is-ancestor "$b" origin/main; then
       [ "$t" -lt $((adesso - 86400)) ] && { echo "$b" >> "$tmp/via-rami"; echo "via    ramo $b: in main"; }
     elif [ "$t" -lt "$fermo" ]; then
-      if dentro "$b"; then echo "$b" >> "$tmp/via-rami"; echo "refs/heads/$b" >> "$tmp/refs"; echo "via    ramo $b: lavoro in main, fermo da $(giorni_da "$t") giorni"
+      if dentro "$b"; then echo "$b" >> "$tmp/via-rami"; da_salvare "$b"; echo "via    ramo $b: lavoro in main, fermo da $(giorni_da "$t") giorni"
       else decidi "ramo $b: commit che main non ha, fermo da $(giorni_da "$t") giorni"; fi
     fi
   done
@@ -144,9 +150,10 @@ fi
 mkdir -p "$archivio"
 if [ -s "$tmp/refs" ]; then
   b="$archivio/$(date +%F-%H%M).bundle"
+  # Con la storia com'è: un bundle che contasse sugli innesti si aprirebbe solo qui.
   # shellcheck disable=SC2046
-  g bundle create -q "$b" $(sort -u "$tmp/refs") ^origin/main 2> /dev/null || rm -f "$b"
-  [ -f "$b" ] && ! g bundle verify -q "$b" > /dev/null 2>&1 && { echo "bundle non valido, non tolgo niente: $b"; exit 1; }
+  git_vero bundle create -q "$b" $(sort -u "$tmp/refs") ^origin/main 2> /dev/null && git_vero bundle verify -q "$b" > /dev/null 2>&1 ||
+    { rm -f "$b"; echo "bundle non riuscito, non tolgo niente: $b"; exit 1; }
 fi
 tolti=0
 while IFS=$'\t' read -r w b; do

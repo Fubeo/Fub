@@ -90,6 +90,10 @@ piano nel suo `DECISIONS.md`.
 
 ## Flusso di lavoro
 
+- **Un commit su `main` per ogni PR:** il titolo della PR e il suo numero; prima
+  ogni unione portava anche tutti i commit del ramo, e la storia era diventata
+  troppo lunga (11.662 commit per circa 1.480 passi). I commit del ramo restano
+  leggibili nella PR. Dal 2026-12-23.
 - **Subagenti solo con `/fub-orchestrator`:** lì il codice lo scrivono loro,
   al massimo 3 insieme, Opus con ragionamento medio, e chi li guida non ne
   scrive. Con `/fub-coder` nessuno, per nessun motivo. Dal 2026-12-22; prima,

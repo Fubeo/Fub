@@ -23,6 +23,7 @@ else
   testa="$ramo $([ -f "$c" ] && echo "in coda: $titolo" || echo "senza PR e non in coda")"
 fi
 git fetch -q origin main "+refs/heads/$ramo:refs/remotes/origin/$ramo" || { echo "$ramo non è su origin"; exit 1; }
+innesta
 sha=$(git rev-parse "origin/$ramo")
 base=$(git merge-base origin/main "$sha")
 if [[ ! $n =~ ^[0-9]+$ ]]; then
