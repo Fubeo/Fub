@@ -2,7 +2,7 @@
 
 Fonte generata: `npm run theme:generate`. Verifica: `npm run theme:verify`.
 
-Il contratto richiede **154 ruoli**, espone **3669 hook**, **7 stati** (1491 assegnazioni su 446 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
+Il contratto richiede **154 ruoli**, espone **3672 hook**, **7 stati** (1491 assegnazioni su 446 componenti) e lascia ridichiarare alla persona **227 token**. Gli elenchi, le coppie di contrasto e il vocabolario CSS in più sono in `contract.json`, generato dalle sorgenti della shell.
 
 Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sulla carta del tema (`--doc-ins`, `--doc-find`, …) e la carta chiara di un file (`--paper-*`). Un tema che non li dichiara ha i ripieghi della struttura; se li dichiara, le loro coppie (`optional_pairs`) si contano come le altre.
 
@@ -10,7 +10,7 @@ Dichiara anche **102 ruoli facoltativi** (`optional_roles`): i segni di Fub sull
 
 Ogni hook appartiene a uno strato, e `contract.json` lo dice in `layers`:
 
-- **cornice** (3077 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
+- **cornice** (3080 hook): barre, pannelli, menu, righelli, scrivania. È del tema, sempre.
 - **segno** (137 hook): ciò che Fub disegna sul contenuto, cioè selezione, cursore, fuoco, ricerca, revisioni, correttore, commenti e maniglie. È del tema, con i colori della carta su cui sta (`--doc-*`).
 - **contenuto** (455 hook): ciò che il file dice. Chi ne ha l'autorità lo dichiara la modalità della superficie, con uno di tre aspetti che la shell mette sulla radice del contenuto: `look-tema`, `look-file` o `look-adattato`.
 
@@ -63,7 +63,7 @@ Un tema `theme-2` può ridisegnare per nome le icone della shell. Il manifest no
 
 Il tema non aggiunge icone: ridisegna quelle che ci sono. Un alias ridisegnato vale per il nome a cui punta (`folder` è `vault`). Un nome che oggi nessuno disegna non rifiuta il tema (un modulo può registrarlo più tardi), ma non si vede. Cambiato tema, o annullata l'anteprima, le icone già sullo schermo tornano a quelle del tema scelto.
 
-I 743 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
+I 744 nomi che un tema può ridisegnare (`theme/author/icon-names.json`, tenuto uguale a `iconNames()` da `src/ui/icon-names.test.ts`):
 
 ```text
 activity al-bottom al-center al-just al-left al-mid al-right al-top alarm archive arrow-left
@@ -105,7 +105,7 @@ draw-tip-triangle-start draw-tip-vee-end draw-tip-vee-start draw-tips-swap draw-
 draw-type draw-type-on-path draw-undo draw-ungroup draw-unlink draw-unmark draw-vertical-type
 draw-warp draw-width-tool draw-workspace draw-wrinkle draw-zoom draw-zoom-in draw-zoom-out drop
 ellipse equation eraser expand-all export export-adjust export-back export-break export-goto
-export-open export-pick export-print eye eyeoff f-xlsx filter filter-off fit fit-auto fit-page
+export-open export-pick export-print eye eyeoff f-pdf f-xlsx filter filter-off fit fit-auto fit-page
 fit-width flag fmt-alarm fmt-base fmt-bold fmt-bullets fmt-callout fmt-chevron-down fmt-clear
 fmt-code fmt-codeblock fmt-color fmt-columns fmt-comment fmt-cover fmt-date fmt-details fmt-diagram
 fmt-embed fmt-expand fmt-footnote fmt-h1 fmt-h2 fmt-h3 fmt-h4 fmt-h5 fmt-h6 fmt-hide fmt-highlight

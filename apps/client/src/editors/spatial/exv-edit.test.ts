@@ -297,6 +297,23 @@ describe("exv-edit: la Modifica dei disegni", () => {
     expect([ta.selectionStart, ta.selectionEnd]).toEqual([0, 7]);
   });
 
+  it("un testo libero a larghezza fissa si scrive sulle sue righe, col cursore sulla lettera, e tiene la larghezza", () => {
+    const text = file([{ id: "t1", type: "text", fontSize: 20, version: 1, autoResize: false, x: 10, y: 200, width: 90, height: 50, text: "uno due\ntre", originalText: "uno due tre" }]);
+    const { root, stage, changes } = mount(text);
+    const ta = root.querySelector<HTMLTextAreaElement>(".exv-type")!;
+    // La seconda riga, dopo «tr»: senza tela ogni lettera è larga 11.
+    stage.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: PAD + 10 + 24, clientY: PAD + 237 }));
+    expect([ta.selectionStart, ta.selectionEnd]).toEqual([10, 10]);
+    expect(ta.style.whiteSpace).toBe("pre-wrap");
+    expect(parseFloat(ta.style.height)).toBe(54);
+    expect(parseFloat(ta.style.width)).toBe(90);
+    ta.value = "uno due tre quattro";
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(parseFloat(ta.style.height)).toBe(79);
+    ta.blur();
+    expect(el(changes[0].text, "t1")).toMatchObject({ text: "uno due\ntre\nquattro", originalText: "uno due tre quattro", width: 90, height: 75, x: 10 });
+  });
+
   it("un testo svuotato si toglie, e la tela non lo disegna mentre lo si batte", () => {
     const text = file([...ELEMENTS, { id: "t1", type: "text", x: 10, y: 200, width: 60, height: 25, text: "Vecchio", originalText: "Vecchio", fontSize: 20, version: 1 }]);
     const { root, stage, changes } = mount(text);

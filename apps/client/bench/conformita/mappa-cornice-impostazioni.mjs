@@ -1,7 +1,12 @@
 // La mappa di conformità e animazioni delle impostazioni
-// (`piano/cornice-impostazioni`, T13): la colonna delle pagine con la guida che
-// scivola, la ricerca in cima alla colonna e la scelta breve a segmenti. Il
-// resto delle impostazioni non sta qui.
+// (`piano/cornice-impostazioni`, T13 e T14): il pannello a tutto foglio nella sua
+// linguetta, la colonna delle pagine con la guida che
+// scivola, la ricerca in cima alla colonna, la scelta breve a segmenti, la fascia
+// dell'anteprima e i campioni dei caratteri. Il resto delle impostazioni non sta
+// qui.
+//
+// Il telefono non ha uno stato: il simulatore non lo disegna. Le impostazioni lì
+// sono la stessa linguetta a tutto foglio, e le guarda la scena `mobile-settings`.
 //
 // La tacca della guida che si allunga mentre corre non è fra le animazioni: è
 // uno pseudo-elemento, di cui il banco non ha il riquadro, e parte e arriva
@@ -62,8 +67,23 @@ async function apriSenzaSegni(page) {
   await apriPrototipo(page);
 }
 
-async function posa(page, scelta) {
-  await page.waitForSelector(`${scelta} > .thumb`);
+/// La pagina «Caratteri e testo», coi campioni dei caratteri.
+const CARD_PROTOTIPO = '.set-item[data-k="appearance.font"] .set-card[data-opt="newsreader"]';
+const CARD_APP = '[id="setting-appearance.font"] > [data-choice="newsreader"]';
+
+async function apriCaratteriPrototipo(page) {
+  await page.click('.rail-foot [data-act="settings"]');
+  await page.click(VOCE_PROTOTIPO("testo"));
+  await posa(page, CARD_PROTOTIPO, "");
+}
+
+async function apriCaratteriApp(page) {
+  await page.click(VOCE_APP("testo"));
+  await posa(page, CARD_APP, "");
+}
+
+async function posa(page, scelta, dentro = " > .thumb") {
+  await page.waitForSelector(`${scelta}${dentro}`);
   await page.locator(scelta).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.mouse.move(0, 0);
   await page.waitForTimeout(700);
@@ -76,11 +96,34 @@ export const VISTE = {
     prototipo: { prepara: apriPrototipo },
     app: { scena: "settings", prepara: apriApp },
   },
+  caratteri: {
+    stati: TUTTI,
+    prototipo: { prepara: apriCaratteriPrototipo },
+    app: { scena: "settings", prepara: apriCaratteriApp },
+  },
 };
 
 const TESTO = ["color", "font-size", "font-weight"];
 
 export const PEZZI = [
+  {
+    id: "impostazioni.pannello",
+    vista: "spazio",
+    prototipo: ".settings",
+    app: "#settings-panel",
+    proprieta: [
+      "position",
+      "top",
+      "right",
+      "bottom",
+      "left",
+      "margin-top",
+      "border-top-width",
+      "border-radius",
+      "box-shadow",
+      "background-color",
+    ],
+  },
   {
     id: "impostazioni.pagina",
     vista: "spazio",
@@ -177,6 +220,41 @@ export const PEZZI = [
     prototipo: `${SCELTA_PROTOTIPO} > .thumb`,
     app: `${SCELTA_APP} > .thumb`,
     proprieta: ["top", "height", "border-radius", "background-color", "box-shadow"],
+  },
+  {
+    id: "impostazioni.fascia",
+    vista: "spazio",
+    prototipo: ".set-pv",
+    app: ".set-pv",
+    proprieta: ["position", "display", "grid-template-columns", "background-color"],
+  },
+  {
+    id: "impostazioni.fascia-chiudi",
+    vista: "spazio",
+    prototipo: ".set-pv .pv-fold",
+    app: ".set-pv .pv-fold",
+    proprieta: ["width", "height", "margin-right", "border-radius", "color"],
+  },
+  {
+    id: "impostazioni.campione",
+    vista: "caratteri",
+    prototipo: `${CARD_PROTOTIPO} .set-art`,
+    app: `${CARD_APP} > .setting-card-art`,
+    proprieta: ["display", "height", "gap", "background-color", "color", "font-family"],
+  },
+  {
+    id: "impostazioni.campione-grande",
+    vista: "caratteri",
+    prototipo: `${CARD_PROTOTIPO} .set-art > b`,
+    app: `${CARD_APP} .setting-face-big`,
+    proprieta: ["line-height", "font-family", ...TESTO],
+  },
+  {
+    id: "impostazioni.campione-riga",
+    vista: "caratteri",
+    prototipo: `${CARD_PROTOTIPO} .set-art > i`,
+    app: `${CARD_APP} .setting-face-line`,
+    proprieta: ["font-style", "white-space", "font-family", ...TESTO],
   },
 ];
 

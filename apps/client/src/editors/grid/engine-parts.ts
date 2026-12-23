@@ -216,6 +216,8 @@ export function parseJson(text: string | null): unknown {
 
 export const UNDO = "edit.undo";
 export const REDO = "edit.redo";
+/// Il testo di una casella: l'unico comando che porta ciò che si è scritto.
+export const SHAPE_TEXT = "shape.setText";
 /// Quante volte un annulla o un ripeti torna alla sessione riaperta da un
 /// salvataggio arrivato mentre era in volo.
 export const HISTORY_RETRIES = 2;

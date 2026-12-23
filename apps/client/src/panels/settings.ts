@@ -49,16 +49,14 @@
 import { Race } from "../ui/race";
 import {
   focusSnapshot as takeFocusSnapshot,
-  isDraftControl,
   isReplacingBody,
+  isRestoringDrafts,
   noteSavedValues as applySavedValues,
   rememberSavedValues,
   restoreDrafts as applyDrafts,
   restoreFocus as applyFocusSnapshot,
   setReplacingBody,
-  takeDrafts,
-  typedControls,
-  writtenRows,
+  type Draft,
   type FocusSnapshot,
 } from "./settings-drafts";
 import { settings } from "../host/query";
@@ -67,11 +65,10 @@ import { onEvent } from "../state/kernel";
 import { on } from "../state/store";
 import { $ } from "../ui/dom";
 import { trapFocus } from "../ui/a11y";
-import { notify } from "../ui/notify";
 import { keybindingKey, registerComponentRow, registerSettingRow, shortcutCommands } from "../ui/commands";
 import { isPermissionKey } from "../ui/permissions";
 import { errorText } from "../host/errors";
-import { onLanguage, plural, t, type Key } from "../i18n/strings";
+import { onLanguage, plural, t } from "../i18n/strings";
 import { cancelThemePreview } from "../theme/theme";
 import { mountComponentsPage, type ComponentsPage } from "./components-page";
 import { enterSurface, exitSurface } from "../ui/motion";
@@ -117,6 +114,8 @@ import { useSettingsIcons } from "./settings-icons";
 import { activeThemeName } from "./settings-temi";
 import { sectionsOf } from "./settings-sections";
 import { createSegments, type Segments } from "./settings-segm";
+import { mountHeldFields, type HeldFields } from "./settings-held";
+import { bindWrites, blockedRows, dropWrites, forgetRowError, pendingRows, refuseRow, rowErrorNode, rowErrors, rowPending, write, writeRow } from "./settings-writes";
 import { hideEmptySubgroups } from "./settings-subgroups";
 import { loadOwnListFields, renderRow } from "./settings-fields";
 import { bindPreview, previewIn, replaceBody } from "../shells/scrittoio/preferences/anteprima/pannello";
@@ -240,7 +239,7 @@ export let tab: SettingsTab = DEFAULT_PAGE;
 
 /// Ultime impostazioni lette dall'host: la ricerca tra pagine le riusa senza
 /// rifare IPC a ogni tasto.
-let lastEntries: SettingEntry[] = [];
+export let lastEntries: SettingEntry[] = [];
 
 /// Conteggio delle corrispondenze per pagina durante una ricerca attiva.
 let searchMatches: Map<string, number> | null = null;
@@ -511,7 +510,8 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   // quella scrittura, al suo esito: l'evento che la scrittura stessa provoca
   // sarebbe un secondo aggiornamento uguale.
   const stopSetting = onEvent("setting_changed", (event) => {
-    rowErrors.delete(event.key);
+    // Con una scrittura di qui in volo il motivo è di un testo più nuovo di lei.
+    if (!pendingRows.has(event.key)) rowErrors.delete(event.key);
     if (lifetime.closed || panelEl.hidden) return;
     if (typeof event.key === "string" && pendingRows.has(event.key)) return;
     void refresh(event.key);
@@ -522,14 +522,11 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   lifetime.add(on("theme-link", () => {
     if (!lifetime.closed && !panelEl.hidden) void render();
   }));
-  // Quali campi ha toccato chi scrive: solo quelli possono avere una bozza da
-  // portare oltre il ridisegno (#401).
   // Puntatore, fuoco e scrittura portano le voci nell'anteprima dal vivo.
   bindPreview(bodyEl, lifetime, (key) => lastEntries.find((entry) => entry.spec.key === key));
   lifetime.add(() => previewIn(bodyEl)?.dispose());
   lifetime.listen(bodyEl, "input", (event) => {
-    if (isDraftControl(event.target)) typedControls.add(event.target);
-    forgetRowError(event.target);
+    if (!isRestoringDrafts()) forgetRowError(event.target);
   });
   // Chromium, togliendo dal documento il campo che ha il fuoco, gli manda
   // `blur` e con esso il `change` di una casella modificata: il ridisegno per
@@ -538,6 +535,34 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   lifetime.listen(bodyEl, "change", (event) => {
     if (isReplacingBody()) event.stopImmediatePropagation();
   }, { capture: true });
+  bindWrites({
+    pin: (key) => { pinnedRow = key; },
+    row: (key) => bodyEl.querySelector<HTMLElement>(`[data-setting-key="${key}"]`),
+    stale: (key) => void renderedForm?.rows.set(key, ""),
+    closed: () => shellTabHandle !== null && !isOpen(),
+    refresh,
+    render,
+    keepFocus() {
+      const snapshot = focusSnapshot(false);
+      return () => restoreFocus(snapshot);
+    },
+    own: (el) => void viewParts.add(el),
+  });
+  held = mountHeldFields(bodyEl, lifetime, {
+    isOpen,
+    page: (key) => (key !== null && settingsSearching() ? tabOfSetting(key) : tab),
+    async reveal(page) {
+      resetFilters();
+      searchMatches = null;
+      await changeTab(page);
+      await open();
+    },
+    restore: () => restoreDrafts(bodyEl),
+    explain(key, refusal) {
+      if (refusal === null) rowErrors.delete(key);
+      else if (!rowErrors.has(key)) rowErrors.set(key, refusal);
+    },
+  });
   // Chiudere il vault mentre il pannello è aperto lascerebbe un form che parla
   // di un vault che non c'è: le impostazioni sono per-vault. Ma una scelta della
   // pagina «Componenti» che accende o spegne un formato (la lavagna) rimonta il
@@ -553,12 +578,12 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
     stopClosing();
     if (lifetime.closed) return;
     if (!isOpen()) {
-      close();
+      closeForVault();
       return;
     }
     const timer = setTimeout(() => {
       closing = null;
-      if (!lifetime.closed) close();
+      if (!lifetime.closed) closeForVault();
     }, VAULT_REMOUNT_GRACE_MS);
     closing = { root: event.root, timer };
   });
@@ -567,7 +592,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
     const pending = closing;
     if (!pending || lifetime.closed) return;
     stopClosing();
-    if (event.root !== pending.root) close();
+    if (event.root !== pending.root) closeForVault();
   });
   if (typeof stopReopen === "function") lifetime.add(stopReopen);
   lifetime.add(stopClosing);
@@ -587,12 +612,15 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
           return render();
         },
         onUnmount() {
+          rowErrors.clear();
+          if (!vaultGone) held?.leave();
           cleanupOpenState();
         },
       })
     : null;
   lifetime.add(() => {
     shellTabHandle = null;
+    held = null;
     cancelCssSnippetsPreview();
     race.cancel();
     release?.();
@@ -631,6 +659,10 @@ export let updateChecker: UpdateChecker | null = null;
 export let release: (() => void) | null = null;
 export let openedLifetime: Lifetime | null = null;
 let shellTabHandle: SettingsShellTabHandle | null = null;
+/// Il testo non salvato quando la linguetta se ne va (`settings-held.ts`).
+let held: HeldFields | null = null;
+/// La linguetta si chiude perché il vault se n'è andato: niente si scrive più.
+let vaultGone = false;
 
 function isOpen(): boolean {
   return Boolean(release) || Boolean(shellTabHandle?.isOpen());
@@ -643,11 +675,11 @@ function cleanupOpenState(): void {
   void cancelThemePreview();
   componentsGeneration++;
   componentsPage?.reset();
-  pendingRows.clear();
-  blockedRows.clear();
-  nextWrites.clear();
-  rowErrors.clear();
-  writtenRows.clear();
+  // Le scritture in volo finiscono anche a linguetta chiusa; con un altro vault
+  // quella in fila finirebbe nelle sue impostazioni.
+  if (vaultGone || !shellTabHandle) {
+    dropWrites();
+  }
   openDetails.clear();
   dimenticaTastiDisegno();
   dimenticaMotore();
@@ -655,6 +687,18 @@ function cleanupOpenState(): void {
   renderedForm = null;
   resetFilters();
   syncToolbar();
+}
+
+/// Chiude perché il vault se n'è andato, col suo testo e le sue scritture.
+function closeForVault(): void {
+  vaultGone = true;
+  held?.forget(dropWrites());
+  try {
+    close();
+    if (shellTabHandle) cleanupOpenState();
+  } finally {
+    vaultGone = false;
+  }
 }
 
 async function open(): Promise<void> {
@@ -744,6 +788,7 @@ export async function render(): Promise<void> {
 async function buildSettingsPageNodes(): Promise<HTMLElement[]> {
   try {
     lastEntries = await settings();
+    sawEntries();
   } catch (e: unknown) {
     if (tab !== "scorciatoie" && tab !== "info" && tab !== "vault" && tab !== "componenti") {
       return [row("muted settings-note", t("settings.read_failed", { reason: errorText(e) }))];
@@ -816,8 +861,6 @@ async function renderWhole(): Promise<void> {
   const scrollTop = scrollEl.scrollTop;
   const focused = bodyEl.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
   const snapshot = focused ? focusSnapshot() : null;
-  const drafts = takeDrafts(bodyEl);
-  writtenRows.clear();
   const carried = renderedTab === tab ? carryPendingRows(nodes) : [];
   setReplacingBody(true);
   try {
@@ -829,7 +872,7 @@ async function renderWhole(): Promise<void> {
   segments?.sync(bodyEl);
   renderedForm = isConfigPage(tab) ? formSnapshots.get(nodes) ?? null : null;
   for (const key of carried) renderedForm?.rows.set(key, "");
-  if (renderedTab === tab) restoreDrafts(drafts, bodyEl);
+  restoreDrafts(bodyEl);
   rememberSavedValues(bodyEl);
   if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
   scrollEl.scrollTop = renderedTab === tab ? scrollTop : 0;
@@ -902,6 +945,11 @@ let rendersInFlight = 0;
 /// quello nuovo rilegge e confronta tutte le righe comunque.
 let rowsGeneration = 0;
 
+/// I testi rifiutati vedono se il loro valore è cambiato.
+function sawEntries(): void {
+  held?.saw(lastEntries.map((entry) => [entry.spec.key, entry.value] as const));
+}
+
 /// Le righe della configurazione; la scorciatoia di un comando, anche spento, sta nella sua scheda (UX-026).
 export function formRows(all: readonly SettingEntry[]): SettingEntry[] {
   const shortcuts = new Set(shortcutCommands().map((command) => keybindingKey(command.id)));
@@ -972,6 +1020,7 @@ async function refreshRows(): Promise<void> {
   let entries: SettingEntry[];
   try {
     lastEntries = await settings();
+    sawEntries();
     entries = formRows(lastEntries);
     await loadOwnListFields(entries);
   } catch {
@@ -1014,8 +1063,11 @@ async function refreshRows(): Promise<void> {
       return;
     }
     const focused = old.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
-    const drafts = takeDrafts(old);
-    if (focused && drafts.length > 0) {
+    const drafts = draftsIn(old);
+    // Una riga che dice «Salvataggio…» si ridisegna: il testo battuto intanto
+    // torna nel campo.
+    const typing = drafts.every((draft) => old.querySelector<HTMLInputElement>(`[id="${CSS.escape(draft.id)}"]`)?.value === draft.value);
+    if (focused && drafts.length > 0 && typing && !old.hasAttribute("aria-busy")) {
       applySavedValues(old, renderRow(entry), drafts, viewParts);
       continue;
     }
@@ -1030,8 +1082,7 @@ async function refreshRows(): Promise<void> {
       setReplacingBody(false);
     }
     segments?.sync(bodyEl);
-    writtenRows.delete(key);
-    restoreDrafts(drafts, next);
+    restoreDrafts(next);
     rememberSavedValues(next);
     if (snapshot && (!focused?.isConnected || document.activeElement !== focused)) restoreFocus(snapshot);
     form.rows.set(key, rowSignature(entry));
@@ -1152,6 +1203,7 @@ function applyCrossPageFilter(): void {
   }
   segments?.sync(bodyEl);
   renderedForm = formSnapshots.get(result.nodes) ?? null;
+  restoreDrafts(bodyEl);
   rememberSavedValues(bodyEl);
   if (countEl) {
     countEl.textContent = plural(result.total, "settings.search.count.one", "settings.search.count");
@@ -1204,208 +1256,6 @@ function sections(): HTMLElement[] {
   return sectionsOf(bodyEl);
 }
 
-/// Scritture in volo e fallite, per chiave: è ciò che disegna l'esito vicino
-/// al controllo (U53) invece di dirlo solo in un toast lontano dalla riga.
-///
-/// Non sono un bus né uno store: due contenitori di questo pannello, letti da
-/// `renderRow`/`renderPermission` e scritti da `writeRow` e dal watcher
-/// `setting_changed`. La chiusura le svuota, così una riapertura non ritrova
-/// esiti di un vault che non c'è più.
-export const pendingRows = new Set<string>();
-
-interface RowError {
-  message: string;
-  input: string;
-}
-
-export const rowErrors = new Map<string, RowError>();
-
-/// L'esito di una scrittura in volo, vicino al controllo che l'ha chiesta.
-///
-/// Il testo riusa una chiave esistente via `t()` (nessuna attesa P8): la riga
-/// è marcata `aria-busy`, e un secondo invio dalla stessa riga si mette in fila
-/// dietro quello in volo (`writeRow`).
-export function rowPending(): HTMLElement {
-  const el = row("setting-pending", t("save.saving"));
-  viewParts.add(el);
-  el.setAttribute("role", "status");
-  return el;
-}
-
-/// L'esito di una scrittura fallita, vicino al controllo che l'ha chiesta.
-///
-/// Il controllo mostra il valore autorevole appena riletto, e qui sotto resta
-/// l'input che l'utente aveva provato: nessuno dei due sparisce in un toast.
-/// `role="alert"` lo annuncia a chi non guarda lo schermo.
-export function rowErrorNode(err: RowError): HTMLElement {
-  const box = document.createElement("div");
-  viewParts.add(box);
-  box.className = "setting-error";
-  box.setAttribute("role", "alert");
-  box.append(row("setting-error-message", err.message));
-  if (err.input !== "") box.append(row("setting-attempted", err.input));
-  return box;
-}
-
-/// Come si scrive una riga, oltre al suo valore.
-interface RowWriteOptions {
-  /// La frase da dire se non è andata: un permesso non cambiato e
-  /// un'impostazione non cambiata sono due cose diverse per chi legge, e dirle
-  /// uguali manderebbe a cercare il difetto nella scheda sbagliata.
-  failure?: Key;
-  /// La scrittura è un **cambio rispetto al valore disegnato** (una voce
-  /// aggiunta o tolta da una lista), non un valore intero: una seconda
-  /// scrittura partita dallo stesso disegno perderebbe la prima. La riga in
-  /// volo allora si spegne finché l'esito non la ridisegna.
-  block?: boolean;
-}
-
-/// Una scrittura chiesta da una riga.
-interface RowWrite {
-  attempted: string | null;
-  action: () => Promise<void>;
-  failure: Key;
-}
-
-/// La scrittura che aspetta quella in volo della stessa chiave: una sola, la
-/// più recente. Le richieste di mezzo non partono mai.
-const nextWrites = new Map<string, RowWrite>();
-
-/// Le righe in volo spente (`block`): le sole i cui controlli si disabilitano.
-export const blockedRows = new Set<string>();
-
-/// Scrive una riga, e la ridisegna (con `refresh`, la riga sola quando si
-/// può): la sourceLabel cambia insieme al valore, e un form che non si
-/// ridisegnasse mostrerebbe «valore predefinito» sotto un valore appena scelto.
-///
-/// La riga in volo **resta usabile** e il fuoco resta dov'è (A03): dice
-/// l'attesa con `aria-busy` e la riga «Salvataggio…», e chi continua a
-/// scegliere — un cursore tenuto premuto, due clic di fila — non perde il gesto.
-/// Le scritture della stessa chiave sono in fila: una sola in volo, e dietro
-/// solo l'ultima chiesta, che prende il posto di quella che aspettava. Così
-/// all'host arrivano in ordine, l'ultima vince e una vecchia non la può
-/// sovrascrivere. Il ridisegno arriva una volta, quando la fila è vuota.
-///
-/// `attempted` è l'input che l'utente aveva provato, come lo scriverebbe un
-/// umano (`null` dove non c'è un input: azzera): se l'ultima scrittura della
-/// fila non va, resta sotto la riga mentre il controllo torna al valore
-/// autorevole. L'esito di una scrittura superata da una più nuova non conta:
-/// vale quello della volontà più recente.
-export async function writeRow(
-  key: string,
-  attempted: string | null,
-  action: () => Promise<void>,
-  options: RowWriteOptions = {},
-): Promise<void> {
-  const request: RowWrite = { attempted, action, failure: options.failure ?? "settings.not_changed" };
-  pinnedRow = key;
-  if (pendingRows.has(key)) {
-    nextWrites.set(key, request);
-    return;
-  }
-  // Dove stava guardando l'utente: se il ridisegno dell'esito toglie il
-  // controllo che aveva il fuoco (lo ricostruisce), il fuoco torna sul
-  // controllo nuovo della stessa riga invece di cadere su BODY (A03). Senza lo
-  // scroll: lo rimette già il ridisegno intero, e la riga sola non lo cambia.
-  const snapshot = focusSnapshot(false);
-  pendingRows.add(key);
-  if (options.block) blockedRows.add(key);
-  rowErrors.delete(key);
-  // Dopo il gesto che l'ha chiesta, non dentro: un radiogroup attiva e poi
-  // sposta il fuoco nello stesso giro.
-  await Promise.resolve();
-  if (pendingRows.has(key)) markPending(key, options.block === true);
-  let failed: RowError | null = null;
-  for (let current: RowWrite | undefined = request; current; current = nextWrites.get(key)) {
-    nextWrites.delete(key);
-    try {
-      await current.action();
-      failed = null;
-    } catch (e) {
-      failed = { message: t(current.failure, { reason: errorText(e) }), input: current.attempted ?? "" };
-    }
-  }
-  if (failed) rowErrors.set(key, failed);
-  else rowErrors.delete(key);
-  pendingRows.delete(key);
-  blockedRows.delete(key);
-  // Il testo di questa riga ha avuto il suo esito: il ridisegno mostra il
-  // valore autorevole e non lo riporta come bozza (l'input provato, se è
-  // andata male, sta già sotto la riga).
-  writtenRows.add(key);
-  await refresh(key);
-  // Ripara solo ciò che il ridisegno ha rotto: se nel frattempo l'utente si è
-  // spostato, il focus attuale non si tocca.
-  if (document.activeElement === document.body) restoreFocus(snapshot);
-}
-
-/// Il giro di pending **sulla riga sola**: la riga dice l'attesa, e solo una
-/// riga `block` spegne i suoi controlli. Il ridisegno resta uno, dopo l'esito,
-/// perché cambia la provenienza.
-function markPending(key: string, block: boolean): void {
-  const el = bodyEl.querySelector<HTMLElement>(`[data-setting-key="${key}"]`);
-  if (!el) return;
-  // La riga ora mostra l'attesa, che nessuno stato salvato dice: il prossimo
-  // aggiornamento la ridisegna comunque.
-  renderedForm?.rows.set(key, "");
-  el.setAttribute("aria-busy", "true");
-  el.querySelector(".setting-error")?.remove();
-  el.querySelector(".setting-text")?.append(rowPending());
-  if (!block) return;
-  for (const node of el.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>("input, select, button")) {
-    node.disabled = true;
-  }
-}
-
-/// Un valore che la riga stessa rifiuta prima di scriverlo (un numero che non
-/// è il numero scritto, una scorciatoia che non si sa premere): come per un
-/// rifiuto dell'host, il controllo torna al valore salvato e sotto la riga
-/// restano il motivo e ciò che si era scritto. Niente parte verso l'host, e il
-/// valore salvato resta quello che era.
-export function refuseRow(key: string, message: string, attempted: string): void {
-  rowErrors.set(key, { message, input: attempted });
-  // Il testo rifiutato non è una bozza da portare oltre il ridisegno: sta già
-  // sotto la riga.
-  writtenRows.add(key);
-  pinnedRow = key;
-  const snapshot = focusSnapshot(false);
-  void refresh(key).then(() => {
-    if (document.activeElement === document.body) restoreFocus(snapshot);
-  });
-}
-
-/// Chi torna a scrivere in una riga rifiutata non porta con sé l'esito di
-/// prima: il motivo valeva per ciò che aveva scritto allora (IMP-022).
-function forgetRowError(target: EventTarget | null): void {
-  if (!(target instanceof Element)) return;
-  const row = target.closest<HTMLElement>("[data-setting-key]");
-  const key = row?.dataset.settingKey;
-  if (!row || key === undefined || !rowErrors.has(key)) return;
-  rowErrors.delete(key);
-  row.querySelector(".setting-error")?.remove();
-  // La riga non dice più ciò che il suo stato ricordato dice: il prossimo
-  // aggiornamento la ridisegna.
-  renderedForm?.rows.set(key, "");
-}
-
-/// Scrive senza una riga (banner dei tasti proposti, catalogo dei temi,
-/// registro dei vault): qui non c'è un controllo a cui legare l'esito, e
-/// l'errore resta nel toast come prima.
-export async function write(
-  action: () => Promise<void>,
-  failure: Key = "settings.not_changed",
-): Promise<void> {
-  try {
-    await action();
-  } catch (e) {
-    notify(t(failure, { reason: errorText(e) }), "guasto");
-  }
-  // `render` rimette il focus sullo stesso controllo della stessa riga (A03):
-  // qui non si tocca né focus né valori, così l'input successivo resta quello
-  // digitato dall'utente.
-  await render();
-}
-
 function focusSnapshot(withScroll = true): FocusSnapshot {
   return takeFocusSnapshot(scrollEl, withScroll);
 }
@@ -1414,8 +1264,16 @@ function restoreFocus(snapshot: FocusSnapshot): void {
   applyFocusSnapshot(snapshot, bodyEl, scrollEl);
 }
 
-function restoreDrafts(drafts: readonly { id: string; value: string; base: string }[], root: HTMLElement): void {
-  applyDrafts(drafts, root, viewParts);
+/// Le bozze dei campi sotto `root`.
+function draftsIn(root: HTMLElement): Draft[] {
+  return (held?.drafts() ?? []).filter((draft) => root.querySelector(`[id="${CSS.escape(draft.id)}"]`) !== null);
+}
+
+/// Le bozze tornano nei campi sotto `root`.
+function restoreDrafts(root: HTMLElement): void {
+  applyDrafts(held?.drafts() ?? [], root, viewParts);
 }
 
 export let componentsGeneration = 0;
+
+export { blockedRows, pendingRows, refuseRow, rowErrorNode, rowErrors, rowPending, write, writeRow };

@@ -86,6 +86,8 @@ export const toolsMethods = {
   _pickTool(this: CanvasEngine, tool: CanvasToolId): void {
     if (this._destroyed) return;
     if (CANVAS_WRITING_TOOLS.has(tool) && (this._readOnly || this._isSceneOversized())) return;
+    // Chi sceglie uno strumento non aspetta più di entrare in una scheda.
+    this._dropCardWait();
     // Uno strumento scelto: l'interruttore ricordato non arriva più a cambiarlo.
     this._inkMouseTurns += 1;
     if (CANVAS_INK_TOOLS.has(tool) && this._penChoice.tool !== tool) {

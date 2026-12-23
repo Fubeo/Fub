@@ -248,6 +248,8 @@ export const cardsMethods = {
     // Prima che le vive si spengano: chi è vivo adesso conta come visto.
     this._refreshDetail(zoom);
     updateLiveCards(this._views, wanted, this._liveModes, this._cardQuiet);
+    // Una scheda aspettata può essere arrivata mentre la vista si muoveva.
+    this._arriveCard();
   },
 
   /**
@@ -790,6 +792,7 @@ export const cardsMethods = {
     const teardown = entry.teardown;
     const view = entry.view;
     const life = entry.viewLife;
+    if (this._cardWait?.entry === entry) this._dropCardWait();
     entry.teardown = null;
     entry.view = null;
     entry.viewLife = null;

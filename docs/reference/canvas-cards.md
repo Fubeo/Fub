@@ -190,13 +190,13 @@ I tipi stanno in `contract.ts`, con i commenti sui loro campi. In breve:
   da ferma `CardSnapshot.aspect`: [La misura della scheda](canvas-ink.md#la-misura-della-scheda))
   e, per il foglio, `cellAt` e `cellRect` (la cella sotto un punto, dove sta
   una cella: [L'ancora di cella](canvas-ink-anchors.md#lancora-di-cella)).
-- `createCardRegistry` costruisce il registro per specie. Due renderer
-  diversi per la stessa specie sono un errore, lanciato quando il registro
-  si costruisce: `card kind <specie> has two renderers`. Lo stesso renderer
-  che nomina due volte una specie non è un doppione.
-- `data-card-state` sulla radice della vista dice che cosa mostra (nota, documento,
-  foglio, immagine, PDF): `loading`, `content`, `unreadable`, `unavailable`,
-  `too-large`, `missing`, `placeholder`. Chi non lo scrive ricade sul campo.
+- `createCardRegistry` costruisce il registro per specie. Due renderer diversi per la stessa specie
+  sono un errore, lanciato quando il registro si costruisce: `card kind <specie> has two renderers`.
+  Lo stesso renderer che nomina due volte una specie non è un doppione.
+- `data-card-state` sulla radice della vista dice che cosa mostra (nota, documento, foglio, immagine,
+  PDF): `loading`, `content`, `unreadable`, `unavailable`, `too-large`, `missing`, `placeholder`. Chi
+  non lo scrive ricade sul campo. Invio o doppio clic in `loading` entrano a caricamento finito, se
+  intanto non si fa altro che muovere la vista (`engine-card-wait.ts`); il punto del clic vale se la scheda è ferma.
 
 Ascolti, osservatori e timer passano dalla `Lifetime` (`check-listeners.mjs`).
 

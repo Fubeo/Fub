@@ -2,7 +2,7 @@
 // disegnato, lettera su lettera. Stesso carattere, stesse righe, stessa linea
 // di base, stessa rotazione (`text` ed `exvElement` in `exv-render.ts`).
 
-import { fitText, measure, r2 } from "./exv-geom";
+import { fitText, measure, r2, wrap } from "./exv-geom";
 import { center, family, num, type Pt } from "./exv-render";
 import type { ExvElement } from "./exv-scene";
 import type { ExvTyping } from "./exv-typed";
@@ -15,12 +15,16 @@ export interface ExvTypeView {
 }
 
 const lineOf = (q: ExvElement): number => (num(q["fontSize"], 20) || 20) * (num(q["lineHeight"], 1.25) || 1.25);
-/** Le righe di `value` com'escono sulla tela: dentro una forma vanno a capo sulla sua larghezza. */
-function shownLines({ t: q, c, was }: ExvTyping, value: string): { readonly lines: string[]; readonly inner: number } {
-  if (!c) return { lines: value.split("\n"), inner: 0 };
+/** Le righe vanno a capo su una larghezza data: quella della forma, o del testo libero che ne ha una sua. */
+const wraps = ({ t: q, c }: ExvTyping): boolean => c !== null || q["autoResize"] === false;
+/** Le righe di `value` com'escono sulla tela, e la larghezza su cui vanno a capo (0 se non ci vanno). */
+function shownLines(typing: ExvTyping, value: string): { readonly lines: string[]; readonly inner: number } {
+  const { t: q, c, was } = typing;
+  if (!wraps(typing)) return { lines: value.split("\n"), inner: 0 };
   // Finché non si batte niente le righe sono quelle del file: chi l'ha scritto
   // può averle divise con un altro carattere.
   if (value === was && was) return { lines: String(q["text"] ?? value).split("\n"), inner: num(q["width"]) };
+  if (!c) return { lines: wrap(value, num(q["width"]), num(q["fontSize"], 20) || 20, q["fontFamily"]).split("\n"), inner: num(q["width"]) };
   const copy: ExvElement = { ...q, originalText: value, text: value };
   fitText({ ...c }, copy);
   return { lines: String(copy["text"]).split("\n"), inner: num(copy["width"]) };
@@ -52,16 +56,17 @@ export function placeTyping(ta: HTMLTextAreaElement, typing: ExvTyping, io: ExvT
   // un'altra finestra): il campo prende la famiglia nuova come la tela.
   ta.dataset.f = family(q["fontFamily"], io.hand?.() ?? true);
   ta.style.lineHeight = `${lh}px`;
-  ta.style.whiteSpace = c ? "pre-wrap" : "pre";
+  const wrapped = wraps(typing);
+  ta.style.whiteSpace = wrapped ? "pre-wrap" : "pre";
   const { lines, inner } = shownLines(typing, ta.value);
   const brush = pen(ta, fs);
   const mw = measure(lines.join("\n") || " ", size, q["fontFamily"])[0] * z;
-  // Dentro una forma la larghezza è quella su cui si va a capo; con le righe
+  // Andando a capo la larghezza è quella su cui si va a capo; con le righe
   // del file quella della più lunga, che le divide negli stessi punti.
-  const kept = c && was && ta.value === was && brush
+  const kept = wrapped && was && ta.value === was && brush
     ? Math.ceil(Math.max(...lines.map((line) => brush.measureText(line.trimEnd()).width))) + 1
     : 0;
-  const w = c ? kept || Math.max(inner * z, mw) : Math.max(mw + fs, fs * 2);
+  const w = wrapped ? kept || Math.max(inner * z, mw) : Math.max(mw + fs, fs * 2);
   const h = lines.length * lh;
   let X: number, Y: number;
   if (c) {

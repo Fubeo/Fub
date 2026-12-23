@@ -14,9 +14,16 @@ stava scrivendo riprende il suo testo e il fuoco, non il valore del disco.
 
 ## I numeri
 
-Un numero si legge coi separatori della lingua («12.000») anche col fuoco: le
-cifre non si spostano sotto il clic. Alla prima battuta il campo torna al
-valore com'è («12000»), quello che si scrive, col cursore sulla stessa cifra.
+Un numero si legge coi separatori della lingua («12.000», «3,14»). Quando la
+cella prende il fuoco il campo torna al valore com'è («12000», «3.14159»): è
+quello che si scrive, si copia e si annulla. Un clic mette il cursore sulla
+cifra cliccata, in fondo al numero alla fine del valore; con Tab si sceglie
+tutto. Uscendo senza cambiarlo tornano i separatori.
+
+È un'eccezione alla regola per cui aprire un testo non lo sposta: i separatori
+che spariscono muovono le cifre di qualche pixel. Tenerli fino alla prima
+battuta le lascerebbe ferme, ma il campo conterrebbe un testo diverso dal
+valore, e nell'app Linux la prima lettera si perderebbe.
 
 ## La conferma
 

@@ -319,6 +319,21 @@ export function measureWriting(article: HTMLElement, place: HTMLElement, keepWid
   }
 }
 
+/**
+ * Legge una misura della scheda come si vede da vicino: da lontano (sotto
+ * 0,35) il corpo è nascosto, e il suo testo non ne ha.
+ */
+export function measuredNear<T>(article: HTMLElement, read: () => T): T {
+  const far = article.dataset.cardDetail;
+  if (far === undefined) return read();
+  delete article.dataset.cardDetail;
+  try {
+    return read();
+  } finally {
+    article.dataset.cardDetail = far;
+  }
+}
+
 /** Il testo letto della scheda va a capo per la sua larghezza: senza, sarebbe più larga. */
 export function wrapsAtRest(article: HTMLElement): boolean {
   const { width } = article.style;

@@ -3104,6 +3104,10 @@ body[data-context-menu] > .toast-stack {
   resize: none;
   cursor: text;
 }
+/* Il testo disegnato, mentre lo si scrive nel campo che gli sta sopra. */
+.grid-object.writing .grid-object-text {
+  visibility: hidden;
+}
 
 .grid-header {
   display: flex;

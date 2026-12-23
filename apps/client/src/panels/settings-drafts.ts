@@ -14,7 +14,8 @@ export interface FocusSnapshot {
 export interface Draft {
   id: string;
   value: string;
-  base: string;
+  /// `null`: il valore salvato che il campo mostra adesso.
+  base: string | null;
 }
 
 const DRAFT_INPUT_TYPES = new Set(["text", "number", "search", "url", "email"]);
@@ -25,20 +26,12 @@ export function isDraftControl(target: EventTarget | null): target is HTMLInputE
   return target instanceof HTMLInputElement && DRAFT_INPUT_TYPES.has(target.type);
 }
 
-/// Chi scrive ha toccato questi controlli: un valore messo dal codice non è
-/// una bozza.
-export const typedControls = new WeakSet<HTMLInputElement | HTMLTextAreaElement>();
-
 /// Il valore salvato che il controllo mostrava quando è stato disegnato
 /// (`saved`), e quello da cui la bozza è partita (`base`).
 export const savedValues = new WeakMap<
   HTMLInputElement | HTMLTextAreaElement,
   { saved: string; base: string }
 >();
-
-/// Le righe la cui scrittura ha appena avuto un esito: il prossimo ridisegno
-/// non porta oltre il loro testo.
-export const writtenRows = new Set<string>();
 
 /// Vero mentre il corpo si svuota: un browser che toglie il controllo col
 /// fuoco può dargli un `blur`, e quello non è un'uscita di chi scrive.
@@ -107,18 +100,12 @@ export function restoreFocus(
   }
 }
 
-/// Il testo non salvato dei controlli di adesso sotto `root`, prima che cambi.
-export function takeDrafts(root: HTMLElement): Draft[] {
-  const drafts: Draft[] = [];
-  for (const el of root.querySelectorAll("input, textarea")) {
-    if (!isDraftControl(el) || el.id === "" || !typedControls.has(el)) continue;
-    const state = savedValues.get(el);
-    if (!state || el.value === state.saved) continue;
-    const key = el.closest("[data-setting-key]")?.getAttribute("data-setting-key") ?? null;
-    if (key !== null && writtenRows.has(key)) continue;
-    drafts.push({ id: el.id, value: el.value, base: state.base });
-  }
-  return drafts;
+/// Vero mentre le bozze tornano nei campi: l'`input` che ne parte non è di chi
+/// scrive.
+let restoring = false;
+
+export function isRestoringDrafts(): boolean {
+  return restoring;
 }
 
 /// Rimette ogni bozza sul controllo nuovo con lo stesso `id`.
@@ -133,11 +120,16 @@ export function restoreDrafts(
     const saved = el.value;
     if (saved === draft.value) continue;
     el.value = draft.value;
-    savedValues.set(el, { saved, base: draft.base });
-    typedControls.add(el);
+    const base = draft.base ?? saved;
+    savedValues.set(el, { saved, base });
     if (el instanceof HTMLInputElement) keepConfirmGesture(el);
-    if (saved !== draft.base) showSavedChanged(el, viewParts);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
+    if (saved !== base) showSavedChanged(el, viewParts);
+    restoring = true;
+    try {
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    } finally {
+      restoring = false;
+    }
   }
 }
 
@@ -195,8 +187,9 @@ export function noteSavedValues(
     const el = rowEl.querySelector(`[id="${draft.id}"]`);
     const now = fresh.querySelector(`[id="${draft.id}"]`);
     if (!isDraftControl(el) || !isDraftControl(now)) continue;
-    savedValues.set(el, { saved: now.value, base: draft.base });
-    if (now.value !== draft.base && !document.getElementById(`${el.id}-changed`)) {
+    const base = draft.base ?? now.value;
+    savedValues.set(el, { saved: now.value, base });
+    if (now.value !== base && !document.getElementById(`${el.id}-changed`)) {
       showSavedChanged(el, viewParts);
     }
   }

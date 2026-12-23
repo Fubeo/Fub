@@ -158,7 +158,8 @@ dell'emoji (`.fub/workspace.json`, vedi [Disposizione su
 disco](../reference/on-disk-layout.md)); un `fub:` con un nome che questa
 versione non conosce non si disegna, e la riga torna alla figura di serie. Nei
 menu e nei titoli il nome di una cartella porta davanti la sua emoji, mai la
-figura. La regola che legge il valore è `apps/client/src/ui/page-mark.ts`.
+figura. L'icona di una nota si vede uguale sulla
+[Scrivania](tasks-and-reminders.md#la-scrivania) e nel foglio vuoto. La regola che legge il valore è `apps/client/src/ui/page-mark.ts`.
 Il campo del filtro, con la lente, sta sopra le sezioni ed è chiuso finché non
 lo apre il bottone «Filtra le note» o «Filtra l'esplora per percorso»
 (`shell.explorer.filter`, dalla palette), che gli danno il fuoco. Con del

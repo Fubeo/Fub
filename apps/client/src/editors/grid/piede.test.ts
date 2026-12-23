@@ -159,6 +159,10 @@ describe("editors/grid/piede (Piano 7 T40)", () => {
     const place = host.querySelector<HTMLElement>(".xl-st.editing > .xl-st-name")!;
     expect(place.contains(input)).toBe(true);
     expect(place.textContent).toBe("Spese");
+    expect(place.style.minWidth).toBe("");
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(place.style.minWidth).toBe("36px");
     input.value = "Ricavi";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     expect(place.textContent).toBe("Ricavi");

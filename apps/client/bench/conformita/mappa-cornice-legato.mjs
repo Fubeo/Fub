@@ -1,10 +1,11 @@
 // La mappa di conformità e delle animazioni dello scorrimento legato e della
-// ripresa (`piano/cornice-margine`, T16): la catena nella testata del riquadro
-// e la pillola «Ripreso… · Dall'inizio».
+// ripresa (`piano/cornice-margine`, T16 e T18): la catena nella testata del
+// riquadro, la pillola «Ripreso… · Dall'inizio», la barra di lettura di un PDF
+// e il «letto» del cambio file.
 //
-// Il prototipo è lo stesso delle altre mappe della cornice; catena e pillola
-// non cambiano con la larghezza della finestra, e si guardano a 1280. La barra
-// di lettura di un PDF e il «letto» del cambio file sono di T18.
+// Il prototipo è lo stesso delle altre mappe della cornice; questi pezzi non
+// cambiano con la larghezza della finestra, e si guardano a 1280.
+import { PDF_LUNGO } from "../scene/shell-pdf.mjs";
 import { TRADUZIONE, prototipo } from "./cornice/comuni.mjs";
 
 export const PROTOTIPO = prototipo("cornice-legato");
@@ -87,6 +88,73 @@ async function lascia(page) {
   await page.waitForTimeout(200);
 }
 
+/// Il PDF lungo, letto fino a pagina 38 in tutti e due.
+const BARRA = ".ph-doc > .rp-bar";
+const leggi = {
+  prototipo: async (page) => {
+    await page.evaluate(() => window.__fub.show("pdf-lungo"));
+    // Il ramo non ha il motore del PDF né il file: il documento resta in errore.
+    // Gli si dicono le pagine (240, come in `piano/cornice-pdf`), e la riga la
+    // disegna il prototipo (`rpHead`), ridisegnando le testate.
+    await page.waitForFunction(() => window.__fub.pdfDoc("pdf-lungo").state === "failed");
+    await page.evaluate(() => {
+      const { pdfDoc, setPut } = window.__fub;
+      Object.assign(pdfDoc("pdf-lungo"), { state: "ready", n: 240 });
+      setPut("files.read-progress", false);
+      setPut("files.read-progress", true);
+    });
+    await page.waitForSelector(BARRA);
+    await fermi(page);
+  },
+  app: async (page) => {
+    await page.waitForSelector(BARRA);
+    await fermi(page);
+  },
+};
+/// Lo stesso PDF in due riquadri: uno solo è a fuoco.
+const leggiDue = {
+  prototipo: async (page) => {
+    await leggi.prototipo(page);
+    await page.evaluate(() => {
+      const { focus, splitPane } = window.__fub;
+      splitPane(focus(), focus().active, "right");
+    });
+    await page.waitForSelector(`.pane:not([data-focus]) ${BARRA}`);
+    await fermi(page);
+  },
+  app: async (page) => {
+    await leggi.app(page);
+    await page.evaluate(async (pdf) => {
+      const { openDocumentBeside } = await import("/src/state/document-controller-open.ts");
+      await openDocumentBeside(pdf, "row");
+    }, PDF_LUNGO);
+    await page.waitForSelector(`.pane:not([data-focus]) ${BARRA}`);
+    await fermi(page);
+  },
+};
+/// La tavola dei file aperti, sul PDF lungo: è il file a fuoco, il primo
+/// dell'elenco, e la tavola si apre sul secondo.
+const sulPrimo = async (page) => {
+  await page.waitForSelector(".sw-card");
+  await page.locator('.sw-row[data-i="0"]').dispatchEvent("pointermove", { bubbles: true });
+  await page.waitForSelector(".sw-prev .sw-read");
+};
+const tavola = {
+  prototipo: async (page) => {
+    await leggi.prototipo(page);
+    await page.evaluate(() => window.__fub.openSwitcher());
+    await sulPrimo(page);
+  },
+  app: async (page) => {
+    await leggi.app(page);
+    await page.evaluate(async () => {
+      const { openTabSwitcher } = await import("/src/shells/scrittoio/tab-switcher/tab-switcher.ts");
+      openTabSwitcher();
+    });
+    await sulPrimo(page);
+  },
+};
+
 export const VISTE = {
   catena: {
     stati: TUTTI,
@@ -103,6 +171,21 @@ export const VISTE = {
     prototipo: { prepara: async (page) => { await torna.prototipo(page); await aspettaPillola(page); } },
     app: { scena: "margine-nota", prepara: async (page) => { await lascia(page); await torna.app(page); await aspettaPillola(page); } },
   },
+  lettura: {
+    stati: TUTTI,
+    prototipo: { prepara: leggi.prototipo },
+    app: { scena: "legato-lettura", prepara: leggi.app },
+  },
+  "lettura-due": {
+    stati: TUTTI,
+    prototipo: { prepara: leggiDue.prototipo },
+    app: { scena: "legato-lettura", prepara: leggiDue.app },
+  },
+  "lettura-tavola": {
+    stati: TUTTI,
+    prototipo: { prepara: tavola.prototipo },
+    app: { scena: "legato-lettura", prepara: tavola.app },
+  },
 };
 
 // ── i pezzi ────────────────────────────────────────────────────────────────
@@ -116,6 +199,7 @@ const uguale = (id, vista, selettore, proprieta, gesto) => ({
   proprieta,
   ...(gesto ? { gesto: { tipo: gesto, prototipo: selettore, app: selettore } } : {}),
 });
+const RIGA = ["position", "left", "right", "bottom", "height", "border-radius", "background-image", "opacity", "pointer-events"];
 const ACCESA = '.lk-btn[aria-pressed="true"]';
 
 export const PEZZI = [
@@ -132,6 +216,9 @@ export const PEZZI = [
   uguale("legato.pillola.bottone", "pillola", BOTTONE, ["height", "padding", "border-radius", "background-color", "color", "font-weight", "font-size"]),
   uguale("legato.pillola.bottone.passaggio", "pillola", BOTTONE, ["background-color"], "hover"),
   uguale("legato.pillola.bottone.fuoco", "pillola", BOTTONE, ["outline-style", "outline-width", "outline-color", "outline-offset"], "focus"),
+  uguale("legato.lettura", "lettura", `.pane[data-focus] ${BARRA}`, RIGA),
+  uguale("legato.lettura.fuori-fuoco", "lettura-due", `.pane:not([data-focus]) ${BARRA}`, RIGA),
+  uguale("legato.lettura.tavola", "lettura-tavola", ".sw-prev .sw-read", ["color", "font-variant-numeric", "font-size", "font-weight"]),
 ];
 
 // ── le animazioni ──────────────────────────────────────────────────────────

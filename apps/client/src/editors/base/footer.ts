@@ -71,13 +71,15 @@ export function shownText(value: BaseCellValue | undefined, locale: string, now 
 /// Il cursore di `shown` (un numero coi separatori) nel valore com'è: dopo le
 /// stesse cifre.
 export function rawCaret(shown: string, raw: string, at: number): number {
+  // I decimali che non si mostrano stanno dopo l'ultima cifra mostrata.
+  if (at >= shown.length) return raw.length;
   const digits = shown.slice(0, at).replace(/\D/gu, "").length;
   if (digits === 0) return at === 0 ? 0 : raw.search(/\d|$/u);
   let seen = 0;
   for (let i = 0; i < raw.length; i += 1) {
     if (/\d/u.test(raw[i]!) && ++seen === digits) {
       // Subito dopo la virgola resta subito dopo la virgola.
-      return /[.,]/u.test(raw[i + 1] ?? "") && at < shown.length && /\D$/u.test(shown.slice(0, at)) ? i + 2 : i + 1;
+      return /[.,]/u.test(raw[i + 1] ?? "") && /\D$/u.test(shown.slice(0, at)) ? i + 2 : i + 1;
     }
   }
   return raw.length;

@@ -46,6 +46,8 @@ describe("il piede della tabella", () => {
     expect([0, 1, 2, 3, 4, 6].map((at) => rawCaret("12.000", "12000", at))).toEqual([0, 1, 2, 2, 3, 5]);
     expect([1, 2, 5, 6, 8].map((at) => rawCaret("-1.234,56", "-1234.56", at))).toEqual([1, 2, 4, 5, 7]);
     expect(rawCaret("0,5", "0.5", 2)).toBe(2);
+    // In fondo al numero mostrato c'è la fine del valore, coi decimali che non si vedono.
+    expect([3, 4].map((at) => rawCaret("3,14", "3.14159", at))).toEqual([3, 7]);
   });
 
   it("in inglese i separatori sono quelli inglesi", () => {

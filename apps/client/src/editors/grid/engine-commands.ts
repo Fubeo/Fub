@@ -19,7 +19,7 @@ import { validateBytesSession } from "./workbook";
 import { rectPieces, ZONES } from "./marks";
 import { samePosition } from "./engine-geometry";
 import { applySourceEdit, cellToOpen, emptyEdit, insertedObject, type GridRun } from "./engine-host";
-import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES, type HeldStep } from "./engine-parts";
+import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, SHAPE_TEXT, HISTORY_RETRIES, type HeldStep } from "./engine-parts";
 import { moves as mayMove } from "./engine-moves";
 import type { GridEngine } from "./engine";
 
@@ -76,6 +76,12 @@ export const FLASHING: ReadonlySet<string> = new Set([
 /// Gli intervalli della selezione di un comando.
 const areasOf = (selection: GridCommandSelection): GridRange[] =>
   selection.selection.split(",").map(parseRangeA1).filter((area): area is GridRange => area !== null);
+
+/// Il testo che un comando porta (quello di una casella), o `null`: se il
+/// comando non entra, l'avviso lo ridice.
+function commandText({ id, params }: GridCommand): string | null {
+  return id === SHAPE_TEXT ? (JSON.parse(params) as { text: string }).text : null;
+}
 
 export const commandsMethods = {
   /// Se il comando `id` si può dare in questo stato: in sola lettura
@@ -235,8 +241,9 @@ export const commandsMethods = {
       }
       // Dato alla sessione di prima e arrivato dopo la riapertura: non c'è.
       if (!history && !reached && writes && !this._destroyed && given !== this._bytesEpoch) {
-        this._refusedWrite(t("grid.workbook.reopened"), null);
-        if (!done) this._refuse(t("grid.workbook.command_failed", { error: t("grid.workbook.reopened") }));
+        const text = commandText(command);
+        const said = this._refusedWrite(t("grid.workbook.reopened"), text);
+        if (!done) this._refuse(text === null ? t("grid.workbook.command_failed", { error: t("grid.workbook.reopened") }) : said);
         // La riapertura che segue azzera l'avviso: lo ridice lei.
         if (!done && this._bytesOpening) this._saidOpening = this._bytesMessage;
       }
@@ -390,12 +397,13 @@ export const commandsMethods = {
       // guarda, non con la prosa inglese del motore.
       const refusal = gridRefusalOf(error);
       const reason = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
-      if (this._writes(command.id)) this._refusedWrite(reason, null);
+      const text = commandText(command);
+      const said = this._writes(command.id) ? this._refusedWrite(reason, text) : reason;
       if (done) {
         done(refusal ? { ok: false, error: reason, refusal } : { ok: false, error: reason });
         return true;
       }
-      this._refuse(t("grid.workbook.command_failed", { error: reason }));
+      this._refuse(text === null ? t("grid.workbook.command_failed", { error: reason }) : said);
       // La transazione del provider non ha cambiato niente: le celle
       // mostrate in anticipo dalle modifiche in coda restano le sue.
       return true;

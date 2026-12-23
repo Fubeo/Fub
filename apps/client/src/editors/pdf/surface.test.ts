@@ -175,6 +175,17 @@ describe("editors/pdf/surface", () => {
     await vi.waitFor(() => expect(surface.pages.total()).toBe(12));
     surface.showPage(8);
     expect(surface.pages.current()).toBe(8);
+    // La più lontana è quella in vista adesso, non la più lontana di sempre:
+    // chi la ricorda sa anche se ci si è fermati.
+    expect(surface.pages.furthest()).toBeGreaterThanOrEqual(8);
+    const moved = vi.fn();
+    const stopPages = surface.pages.subscribe(moved);
+    parent.querySelector(".pdv-scroll")!.dispatchEvent(new Event("scroll"));
+    expect(moved).toHaveBeenCalled();
+    stopPages();
+    surface.showPage(2);
+    expect(surface.pages.furthest()).toBeLessThan(8);
+    surface.showPage(8);
 
     pageCount = 20;
     changed();

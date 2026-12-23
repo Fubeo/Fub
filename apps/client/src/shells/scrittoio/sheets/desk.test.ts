@@ -27,6 +27,7 @@ const world = vi.hoisted(() => ({
   openBeside: null as null | ((doc: string) => Promise<void>),
   openView: null as null | ((pane: string, view: string) => Promise<void>),
   hasDeskView: false,
+  followed: [] as HTMLElement[],
   notices: [] as { message: string; tone: string }[],
   host: { marker: "palette-host" },
 }));
@@ -87,10 +88,19 @@ vi.mock("../../../ui/notify", () => ({
 vi.mock("../../../i18n/strings", () => ({
   t: (key: string, args?: Record<string, string>) =>
     `${world.language}:${key}${args ? ` ${Object.values(args).join(" | ")}` : ""}`,
+  plural: (n: number, one: string, other: string) => `${world.language}:${n === 1 ? one : other} ${n}`,
   onLanguage: (listener: () => void) => {
     world.languages.add(listener);
     return () => void world.languages.delete(listener);
   },
+}));
+vi.mock("../../../ui/note-figure", () => ({
+  noteFigure: (doc: string) => {
+    const span = document.createElement("span");
+    span.dataset.figure = doc;
+    return span;
+  },
+  followNoteFigures: (root: HTMLElement) => void world.followed.push(root),
 }));
 vi.mock("../../../ui/tooltip", () => ({ setTooltip: () => {}, attachTooltip: () => () => {} }));
 vi.mock("../../../ui/primary-views", () => ({
@@ -198,6 +208,7 @@ beforeEach(() => {
   world.openBeside = async (doc) => void world.log.push(`beside ${doc}`);
   world.openView = async (pane, view) => void world.log.push(`view ${pane} ${view}`);
   world.hasDeskView = false;
+  world.followed = [];
   world.notices = [];
   document.body.innerHTML = '<div id="panes"></div>';
   panes = document.getElementById("panes")!;
@@ -327,6 +338,7 @@ describe("la scrivania: ciò che offre", () => {
         { doc: "Sola.md", detail: "Assente" },
         { doc: "Doppia.md", detail: "Uno" },
         { doc: "Doppia.md", detail: "Due" },
+        { doc: "Vaga.md", detail: null },
       ],
     });
     const part = pane("p1");
@@ -334,9 +346,13 @@ describe("la scrivania: ciò che offre", () => {
     await settled();
 
     expect(groups(part).map(labelOf)).toEqual(["it:scrivania.sheet_empty.health"]);
-    expect(keys(part).filter((key) => key.startsWith("health:"))).toEqual(["health:Sola.md", "health:Doppia.md"]);
+    expect(keys(part).filter((key) => key.startsWith("health:"))).toEqual(["health:Sola.md", "health:Doppia.md", "health:Vaga.md"]);
     expect(byKey(part, "health:Sola.md").textContent).toBe("Solait:sheet.desk.health_one Assente");
     expect(byKey(part, "health:Doppia.md").textContent).toBe("Doppiait:sheet.desk.health_many 2");
+    expect(byKey(part, "health:Vaga.md").textContent).toBe("Vagait:sheet.desk.health_many.one 1");
+    // Ogni riga porta la figura della sua nota, che poi segue chi la cambia.
+    expect(byKey(part, "health:Sola.md").querySelector<HTMLElement>("[data-figure]")!.dataset.figure).toBe("Sola.md");
+    expect(world.followed).toEqual([deskOf(part)]);
     byKey(part, "health:Doppia.md").click();
     expect(world.log).toContain("open Doppia.md");
   });

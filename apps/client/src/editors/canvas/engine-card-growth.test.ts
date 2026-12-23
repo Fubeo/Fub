@@ -175,6 +175,18 @@ describe("CanvasEngine: la scheda di testo cresce, e i suoi tasti (T44)", () => 
     engine.destroy();
   });
 
+  it("aperta da lontano, dove il corpo è nascosto, una scheda col testo a capo tiene la larghezza lo stesso", () => {
+    vi.useFakeTimers();
+    const text = "a".repeat(30);
+    const { engine, host } = mounted(canvasSource().replace("vedi [[Altra]] e #tag", text));
+    const article = card(host, "t");
+    fakeArticle(article, () => (article.dataset.cardDetail ? "" : text));
+    article.dataset.cardDetail = "block";
+    type(field(host, "t"), `${text}q`);
+    expect(shown(article)[0]).toBe(240);
+    engine.destroy();
+  });
+
   it("anche nell'editor delle note la scheda cresce col testo che mostra", async () => {
     const { port, opened } = textPort();
     const { engine, host, changes } = mounted(canvasSource(), withTextPort(port));

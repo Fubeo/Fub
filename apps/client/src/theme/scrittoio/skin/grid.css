@@ -282,7 +282,7 @@
 }
 /* La casella che si scrive è la casella: il suo fondo, la sua voce e il suo
    margine (`_beginObjectText`); cambia l'anello, che sta dentro e non prende
-   posto. Il testo disegnato si nasconde: sotto c'è quello che si scrive. */
+   posto. Il testo disegnato si nasconde nella struttura. */
 .grid-object-text-editor {
   min-height: 0;
   border: 0;
@@ -295,9 +295,6 @@
 }
 .grid-object-text-editor:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
-}
-.grid-object.writing .grid-object-text {
-  visibility: hidden;
 }
 /* I segni della selezione prendono `--grid-mark` (in `structure.css`).
    Il rettangolo: quattro lati di 2 px, uno sul filo e uno dentro; la cella

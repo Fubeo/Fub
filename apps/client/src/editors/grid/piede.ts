@@ -327,6 +327,10 @@ export function mountFooter(host: HTMLElement, deps: FooterDeps): FooterControll
     });
     input.addEventListener("input", () => {
       place.data = input.value;
+      // Svuotato o quasi, il campo resta largo 48 px (12 stanno fuori dal nome,
+      // `.xl-st-name > input`). Aprendolo no: un nome corto allargherebbe la
+      // linguetta e sposterebbe le vicine.
+      span.style.minWidth = "36px";
       placeThumb(false);
     });
     input.addEventListener("blur", () => end(true));

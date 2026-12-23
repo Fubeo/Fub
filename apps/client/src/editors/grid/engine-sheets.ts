@@ -141,7 +141,7 @@ export const sheetsMethods = {
       drop: () => { if (!this._destroyed) this._sheetTabs?.footer.select(this.activeSheetId() ?? ""); },
     })) return;
     this._finishEditing(true, "input", false);
-    this._finishObjectText(false);
+    this._finishObjectText(true);
     this._selectedObject = null;
     this._sheetIndex = index;
     this._selection = { anchor: { row: 0, column: 0 }, focus: { row: 0, column: 0 } };

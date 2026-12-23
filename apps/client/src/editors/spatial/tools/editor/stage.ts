@@ -5,7 +5,7 @@
 import type { Lifetime, Teardown } from "../../../../ui/lifetime";
 import type { Bounds } from "../../scene/geometry";
 import type { Point } from "../../scene/matrix";
-import { pathOf, tagName, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../../scene/model";
+import { tagName, type ContainerNode, type DocumentModel, type ElementPart, type LeafNode } from "../../scene/model";
 import { SVG_NS } from "../../scene/read";
 import { t } from "../../strings";
 import { createOverlay, type SceneOverlay } from "../../painter/overlay";
@@ -34,7 +34,7 @@ import { createEmptySheetInvite, statoFoglioVuoto } from "./foglio-vuoto";
 import { createMoveFeedback } from "./sposta-avviso";
 import type { EditorContext } from "./context";
 import { nodeAtPath } from "./helpers";
-import type { Entered, Sheet } from "./types";
+import type { Sheet } from "./types";
 
 /// Un passo del percorso dell'isolamento: il contenitore, ciò che lo
 /// rappresenta dove sta, lui o per un simbolo l'istanza da cui ci si entra,
@@ -109,7 +109,7 @@ export interface StageContext {
   editable: () => boolean;
   isolatedNode: () => ContainerNode | null;
   isolatedThrough: () => readonly LeafNode[];
-  isolationOf: (node: ContainerNode, through: readonly LeafNode[]) => NonNullable<{ readonly key: string; readonly path: readonly number[]; readonly tag: string; readonly through: readonly Entered[]; } | null>;
+  isolationOf: (node: ContainerNode, through: readonly LeafNode[]) => NonNullable<EditorContext["isolation"]>;
   isolationSteps: () => IsolationStep[] | null;
   isolationChain: () => object[] | null;
   currentIndex: () => SceneIndex;
@@ -476,36 +476,32 @@ export function installStage(ctx: EditorContext): void {
 
   /// Il gruppo isolato nel disegno di adesso; `null` se non ce n'è, se non
   /// c'è più, o se dentro non si sceglie più: bloccato, nascosto, o dentro
-  /// uno che lo è. Si cerca per id, poi al suo posto, dove un oggetto con un
-  /// altro id non è lui; così le istanze da cui si entra in un simbolo, e
-  /// se una non c'è più non c'è più nemmeno il simbolo isolato.
+  /// uno che lo è. Si cerca per chiave, che i passi e i testi nuovi tengono
+  /// giusta (`follow-isolation.ts`); così le istanze da cui si entra in un
+  /// simbolo, e se una non c'è più non c'è più nemmeno il simbolo isolato.
   const isolatedNode = (): ContainerNode | null => {
     const model = ctx.engine.model;
     if (ctx.isolation === null || model === null) return null;
     if (ctx.isolatedFor?.model === model) return ctx.isolatedFor.node;
     const wanted = ctx.isolation;
-    const found = <T extends ElementPart>(key: string, path: readonly number[], fits: (node: ElementPart | null) => node is T): T | null => {
-      let node: ElementPart | null = key.startsWith("@") ? null : ctx.engine.holder(key);
-      if (!fits(node)) {
-        node = nodeAtPath(model, path);
-        if (node !== null && node.facts.id !== null && node.facts.id !== key) node = null;
-      }
-      return fits(node) ? node : null;
+    const found = (key: string): ElementPart | null => {
+      if (!key.startsWith("@")) return ctx.engine.holder(key);
+      const node = nodeAtPath(model, key.slice(1).split(".").map(Number));
+      return node?.facts.id === null ? node : null;
     };
     const instance = (node: ElementPart | null): node is LeafNode => node !== null && node.kind === "leaf" && node.details?.role === "instance";
     const through: LeafNode[] = [];
     for (const entry of wanted.through) {
-      const node = found(entry.key, entry.path, instance);
-      if (node === null) {
+      const node = found(entry);
+      if (!instance(node)) {
         ctx.isolatedFor = { model, node: null, through: [] };
         return null;
       }
       through.push(node);
     }
-    const node = found(wanted.key, wanted.path, (each): each is ContainerNode =>
-      each !== null && each.kind === "container" && tagName(each) === wanted.tag && indexer.opens(model, each, through));
+    const each = found(wanted.key);
+    const node = each !== null && each.kind === "container" && tagName(each) === wanted.tag && indexer.opens(model, each, through) ? each : null;
     ctx.isolatedFor = { model, node, through: node === null ? [] : through };
-    if (node !== null) ctx.isolation = { ...isolationOf(node, through), tag: wanted.tag };
     return node;
   };
   ctx.isolatedNode = isolatedNode;
@@ -519,9 +515,8 @@ export function installStage(ctx: EditorContext): void {
   /// L'isolamento di `node`, in cui si entra dalle istanze `through`.
   const isolationOf = (node: ContainerNode, through: readonly LeafNode[]): NonNullable<typeof ctx.isolation> => ({
     key: ctx.keyOfNode(node),
-    path: pathOf(node),
     tag: tagName(node),
-    through: through.map((each) => ({ key: ctx.keyOfNode(each), path: pathOf(each) })),
+    through: through.map((each) => ctx.keyOfNode(each)),
   });
   ctx.isolationOf = isolationOf;
 

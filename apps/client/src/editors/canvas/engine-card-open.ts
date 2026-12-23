@@ -201,11 +201,19 @@ export const cardOpenMethods = {
   /**
    * Invio, o il doppio clic su una scheda: scrive dentro se si può (T41),
    * altrimenti entra, altrimenti ciò che faceva (il campo). Una scheda di file
-   * che non si mostra non apre il campo: fa l'azione che serve (T93).
+   * che non si mostra non apre il campo: fa l'azione che serve (T93). Se si
+   * carica, anche perché l'ha appena accesa il gesto (il foglio), ci si entra
+   * quando arriva (`_awaitCard`).
    */
   _enterOrEdit(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): void {
-    if (node.type === "file" && this._fileGesture(node, from)) return;
+    this._dropCardWait();
+    if (node.type === "file" && this._fileGesture(node, from, point)) return;
     if (node.type !== "text" && (this._beginWriting(node.id, from, point) || this._enterCard(node.id))) return;
+    const entry = this._cards.get(node.id);
+    if (node.type === "file" && entry && this._fileShowing(entry) === "loading") {
+      this._awaitCard(entry, from, point);
+      return;
+    }
     this._beginCardEdit(node);
   },
 
@@ -213,18 +221,21 @@ export const cardOpenMethods = {
    * Il gesto su una scheda di file che non si mostra, al posto del campo del
    * percorso (T93): «File mancante» chiede il file come «Ritrova…» (o lo dice, in
    * sola lettura o senza un selettore); «Non riesco a mostrare» apre il file come
-   * «Apri» del menu (T17); mentre carica non fa niente. `false` se la scheda si
+   * «Apri» del menu (T17); mentre carica ci si entra quando arriva. `false` se la scheda si
    * mostra: il gesto va a entrare o al campo, come prima. Con `from` sul
    * pulsante della scheda, il gesto è del pulsante: il suo clic ha già fatto l'azione.
    */
-  _fileGesture(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null): boolean {
+  _fileGesture(this: CanvasEngine, node: CanvasNode, from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): boolean {
     const entry = this._cards.get(node.id);
     if (!entry) return false;
     const showing = this._fileShowing(entry);
     if (showing === "shown") return false;
     const button = from instanceof Element ? from.closest("button") : null;
     if (button !== null && entry.body.contains(button)) return true;
-    if (showing === "loading") return true;
+    if (showing === "loading") {
+      this._awaitCard(entry, from, point);
+      return true;
+    }
     if (showing === "unreadable") {
       this._openFileNode(node);
       return true;

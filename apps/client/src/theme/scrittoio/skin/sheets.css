@@ -752,6 +752,13 @@
   font-size: var(--text-base);
   font-weight: 600;
 }
+/* Anche a destra bordo e riempimento escono: il campo occupa solo il nome. */
+.pane-head .sheet-title-edit .kit-field-box {
+  margin-right: calc(-1 * var(--space-3) - 1px);
+}
+.pane-head .sheet-title-edit .kit-field-box > .kit-field-input {
+  padding-right: var(--space-3);
+}
 .sheet-title-error {
   margin: 0;
   padding: var(--space-3) var(--space-4);

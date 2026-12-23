@@ -13,7 +13,7 @@ import { namedKey } from "./shortcuts";
 import { objectKey, WORKBOOK_SCALE } from "./workbook";
 import { gestureRect, indexAt, type AxisLayout, type ObjectGesture, type ObjectRect } from "./engine-geometry";
 import { sameObjectPlace } from "./engine-host";
-import { MOVABLE, HANDLES, DRAG_SLOP, SUMMARY_OBJECTS, zoneOf, Drawing } from "./engine-parts";
+import { MOVABLE, HANDLES, HISTORY_RETRIES, SHAPE_TEXT, DRAG_SLOP, SUMMARY_OBJECTS, zoneOf, Drawing } from "./engine-parts";
 import type { GridEngine } from "./engine";
 
 export const objectsMethods = {
@@ -71,7 +71,8 @@ export const objectsMethods = {
     this._showObjectsSummary(objects);
     if (this._selectedObject !== null && !this._objectByKey(this._selectedObject)) {
       this._selectedObject = null;
-      this._finishObjectText(false);
+      // Tolto da fuori (un altro riquadro, il file cambiato) mentre si scriveva.
+      this._loseObjectText(t("grid.object.text_gone"));
     }
     for (const object of objects) {
       const key = objectKey(object);
@@ -347,7 +348,11 @@ export const objectsMethods = {
       const free = Math.max(0, field.clientHeight - 2 * pad - text);
       field.style.paddingTop = `${pad + (anchor === "bottom" ? free : free / 2)}px`;
     };
-    field.addEventListener("input", settle, { signal: this._abort.signal });
+    field.addEventListener("input", () => {
+      settle();
+      this._countGiven();
+      this._pendingChanged();
+    }, { signal: this._abort.signal });
     const at = label && point ? letterAt(label, point) : null;
     field.addEventListener("keydown", (event) => {
       event.stopPropagation();
@@ -370,7 +375,7 @@ export const objectsMethods = {
     for (const type of ["pointerdown", "copy", "cut", "paste"] as const) {
       field.addEventListener(type, (event) => event.stopPropagation(), { signal: this._abort.signal });
     }
-    this._objectText = { key, field, original: object.shape.text };
+    this._objectText = { key, id: object.id, field, original: field.value };
     this._render();
     settle();
     // La casella può uscire dal riquadro: aprirla non fa scorrere il foglio.
@@ -381,13 +386,43 @@ export const objectsMethods = {
   _finishObjectText(this: GridEngine, commit: boolean): void {
     const editing = this._objectText;
     if (!editing) return;
+    const text = this._objectDraft();
     this._objectText = null;
     editing.field.remove();
-    const object = this._objectByKey(editing.key);
-    if (commit && object && editing.field.value !== editing.original) {
-      this.command("shape.setText", JSON.stringify({ id: object.id, text: editing.field.value }));
-    }
+    if (commit && text !== null) this._writeObjectText(editing.id, text);
     this._render();
+    this._pendingChanged();
+  },
+
+  /// Il testo della casella aperta, o `null` se è quello che ha già.
+  _objectDraft(this: GridEngine): string | null {
+    const editing = this._objectText;
+    return editing && editing.field.value !== editing.original ? editing.field.value : null;
+  },
+
+  /// Chiude la casella che non si può più scrivere, e ne ridice il testo.
+  _loseObjectText(this: GridEngine, reason: string): void {
+    const text = this._objectDraft();
+    this._finishObjectText(false);
+    if (text !== null) this._refuseWrite(reason, text);
+  },
+
+  /// Dà il testo della casella `id` del foglio di adesso, anche se intanto la
+  /// cartella si riapre (dopo un salvataggio): allora parte dietro di lei. Se
+  /// non si può scrivere, il testo si ridice nell'avviso.
+  _writeObjectText(this: GridEngine, id: number, text: string): void {
+    const asked = this._commandSelection();
+    const give = (): void => {
+      if (this._destroyed) return;
+      const state = this._commands.find((command) => command.id === SHAPE_TEXT);
+      if (!this._bytes || !state?.enabled) {
+        this._refuseWrite(state?.reason ? t("grid.workbook.command_off", { reason: state.reason }) : t("grid.workbook.unavailable"), text);
+        return;
+      }
+      this._give(SHAPE_TEXT, JSON.stringify({ id, text }), false, undefined, HISTORY_RETRIES, undefined, undefined, asked, false);
+    };
+    if (this._bytesOpening) this._enqueueProtocol(async () => give(), true);
+    else give();
   },
 };
 export type ObjectsMethods = typeof objectsMethods;

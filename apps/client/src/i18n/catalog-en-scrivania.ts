@@ -45,6 +45,7 @@ export const EN_SCRIVANIA: Record<keyof typeof IT_SCRIVANIA, string> = {
   "scrivania.tasks.unserved": "Index is not ready: tasks will appear shortly.",
   "scrivania.tasks.failed": "Could not load tasks.",
   "scrivania.tasks.unread": "{n} more notes with due dates were not read.",
+  "scrivania.tasks.unread.one": "One more note with due dates was not read.",
   "scrivania.more.notes": "and {n} more",
   "scrivania.more.notes.one": "and one more",
   "scrivania.more.tasks": "and {n} more",

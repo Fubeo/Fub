@@ -433,7 +433,7 @@ export class GridEngine {
   /// porta lì: vale finché l'oggetto è ancora quello di prima.
   _placed: { readonly key: string; readonly before: GridObject; readonly rect: ObjectRect; readonly zone: Zone } | null = null;
   /// Il testo di una casella di testo che si scrive.
-  _objectText: { readonly key: string; readonly field: HTMLTextAreaElement; readonly original: string } | null = null;
+  _objectText: { readonly key: string; readonly id: number; readonly field: HTMLTextAreaElement; readonly original: string } | null = null;
   /// Ciò che si dice a chi non vede quando un oggetto si seleziona.
   readonly _objectsAnnounce: HTMLElement;
   /// L'avviso di una bozza la cui cella è cambiata sotto, con i due pulsanti.
@@ -796,9 +796,17 @@ export class GridEngine {
     // cella aperta, e chi salva lo sa (`grid.leap.formula`).
     const editing = this._editing;
     if (editing) this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
+    // Mentre la cartella si riapre il testo di una casella aspetta il suo turno.
+    const waits = this._objectDraft() !== null && this._bytesOpening;
+    this._notGiven(() => this._finishObjectText(true));
     if (this._leaping && this.holding()) return this.commitPending();
     if (this._leapWrites) {
       const written = this._inTime(this._writesSettled());
+      written.catch(() => {});
+      return written;
+    }
+    if (waits) {
+      const written = this.writesLanded();
       written.catch(() => {});
       return written;
     }
@@ -846,10 +854,13 @@ export class GridEngine {
   }
 
   /// Ciò che si è scritto e il foglio tiene ancora fuori dal documento: la cella
-  /// aperta, o le celle che una riapertura fallita ha lasciato indietro.
+  /// o la casella aperta, o le celle che una riapertura fallita ha lasciato
+  /// indietro.
   openText(): string | null {
     const draft = this.editingDraft();
     if (draft !== null) return shownText(draft);
+    const object = this._objectDraft();
+    if (object !== null) return object;
     return this._lost ? refusedText(this._carried, this._decimal) : null;
   }
 
@@ -867,7 +878,7 @@ export class GridEngine {
 
   _pendingNow(): boolean {
     const editing = this._editing;
-    return this.holding() || (editing !== null && editing.draft !== editing.original);
+    return this.holding() || (editing !== null && editing.draft !== editing.original) || this._objectDraft() !== null;
   }
 
   /// Ogni battuta conta (la sessione riarma la bozza su ogni cambio); quando
@@ -964,6 +975,7 @@ export class GridEngine {
       // Chi può aspettare l'ha fatta registrare prima (`afterHeld`): ciò che
       // resta aperto non entrerà più, e si dice col suo testo.
       if (editing && editing.draft !== editing.original) this._refuseWrite(t("grid.draft.locked"), shownText(editing.draft));
+      this._loseObjectText(t("grid.draft.locked"));
       this.stopPaint();
       // Uno zoom non ancora scritto non si può più scrivere.
       this.previewZoom(null);

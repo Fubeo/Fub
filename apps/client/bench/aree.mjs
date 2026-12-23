@@ -44,6 +44,7 @@ const SCENE_PER_AREA = [
   [/^(menu-riquadro-)?esporta(-|$)/, "esporta"],
   [/^cronologia-/, "cronologia"],
   [/^(grafo-|graph$)/, "grafo"],
+  [/^legato-/, "pdf cornice"],
   [/^(pdf-lungo$|nota-pdf|pdf-domanda$)/, "pdf"],
   [/^(photo-|raw(-|$)|craft-)/, "media"],
   [/^schede-pdf-/, "nota pdf"],

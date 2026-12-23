@@ -27,6 +27,7 @@ import { mountBaseToolbar, statusText } from "./toolbar";
 import { announceMove, choiceCell } from "./choice-cell";
 import { declareCells, type CellDraft } from "./cell-field";
 import { NOTE_COLUMN, columnKind, columnMenu, columnMenuItems, columnProperty, columnSurfaceItems, relationColumn, renamedInView, valueShape, type ColumnEntry } from "./column-menu";
+import { fieldLetterAt } from "../../ui/letter-at";
 import { listFooter, rawCaret, shownText, tableFooter } from "./footer";
 import { columnIcon, viewIcon } from "./icons";
 import { BASE_DOC_MIME, calendarState, firstWeekday, localDay, movedDateValue, renderCalendar, type CalendarState, type IsoDay } from "./calendar";
@@ -233,6 +234,8 @@ export function mountBaseSurface(
     /// della vista riscrivono solo i file `.base`, quindi la barra la mostra
     /// ma non la cambia.
     sourceInNote?: boolean;
+    /// La figura davanti al titolo di ogni nota; di serie nessuna.
+    figure?: (doc: string) => Element | "";
   } = {},
 ): BufferedSurface {
   if (profile !== "base") throw new Error(`base surface profile ${profile} is not registered`);
@@ -654,6 +657,13 @@ export function mountBaseSurface(
     } finally { if (pending === request) pending = null; }
   };
   const open = (doc: string): void => { void Promise.resolve(deps.onOpenDocument(doc)).catch(presentError); };
+  /// Il titolo che apre la nota; il percorso sta nel suggerimento.
+  const opener = (doc: string): HTMLButtonElement => {
+    const title = button(noteTitle(doc), () => open(doc));
+    title.title = doc;
+    if (options.figure) title.prepend(options.figure(doc));
+    return title;
+  };
   // ---- Le scritture che l'utente ha chiesto ------------------------------
   // Una scrittura chiesta (una cella, una scheda o una colonna della Bacheca,
   // un giorno del calendario, una barra della linea del tempo) va fino in
@@ -1364,30 +1374,54 @@ export function mountBaseSurface(
         const timer = window.setTimeout(() => { pendingWrites.delete(timer); write(); }, 0);
         pendingWrites.set(timer, write);
       };
-      // Il numero coi separatori, che si legge finché non si batte niente.
-      let untouched: string | null = null;
       cellSaves.set(control, () => {
-        if (control.value === control.defaultValue || control.value === untouched) return;
+        if (control.value === control.defaultValue) return;
         closing = true;
         save(true);
       });
       control.addEventListener("change", () => { if (!closing && !retired()) save(false); });
       control.addEventListener("blur", () => { if (!closing && !retired() && cellDrafts.get(key)?.state === "editing") save(false); });
-      // Un numero si legge coi separatori della lingua, anche col fuoco: le
-      // cifre non si spostano sotto il clic. Alla prima battuta, prima che
-      // entri, il campo torna al valore com'è, quello che si scrive, col cursore
-      // sulla stessa cifra. Un testo in modifica si mostra com'è.
+      // Un numero si legge coi separatori della lingua; col fuoco il campo
+      // torna al valore com'è, quello che si scrive. Un testo in modifica si
+      // mostra com'è.
+      //
+      // Qui la forma non resta ferma: i separatori che spariscono spostano le
+      // cifre di qualche pixel. Cambiare il testo più tardi, alla prima battuta
+      // (`beforeinput`), le terrebbe ferme ma perde ciò che si scrive: WebKitGTK
+      // butta quella battuta, e copiando si prenderebbe il numero scritto per
+      // chi legge, non il valore. Il cursore invece va sulla cifra cliccata.
       const shown = shownText(value, resolvedLanguage());
       if (!draft && value?.kind === "number" && shown !== control.value) {
         const raw = control.value;
-        untouched = control.value = shown;
-        control.addEventListener("beforeinput", () => {
-          if (control.value !== shown) return;
-          const [from, to] = [control.selectionStart ?? shown.length, control.selectionEnd ?? shown.length].map((at) => rawCaret(shown, raw, at));
-          control.value = raw;
-          control.setSelectionRange(from!, to!);
+        control.value = shown;
+        // Vero finché il campo mostra i separatori: un «1.200» battuto a mano è
+        // uno virgola due, e non si confonde col 1200 che si leggeva.
+        let dressed = true;
+        // La cifra premuta, nel valore, finché il clic non finisce.
+        let pressed: number | null = null;
+        control.addEventListener("mousedown", (event) => {
+          pressed = dressed && event.button === 0 ? rawCaret(shown, raw, fieldLetterAt(control, event.clientX) ?? shown.length) : null;
         });
-        control.addEventListener("blur", () => { if (control.value === raw) control.value = shown; });
+        control.addEventListener("focus", () => {
+          if (!dressed) return;
+          dressed = false;
+          control.value = raw;
+          // Arrivando dalla tastiera il valore si sceglie tutto, come in ogni
+          // campo: il browser l'aveva fatto sul testo di prima.
+          if (pressed === null) control.select();
+        });
+        // Trascinando o con un doppio clic la scelta è quella della persona.
+        control.addEventListener("click", (event) => {
+          if (pressed !== null && event.detail === 1 && control.selectionStart === control.selectionEnd) control.setSelectionRange(pressed, pressed);
+          pressed = null;
+        });
+        control.addEventListener("blur", () => {
+          pressed = null;
+          // Passando a un'altra finestra il campo resta quello che si scrive.
+          if (control.value !== raw || document.activeElement === control) return;
+          control.value = shown;
+          dressed = true;
+        });
       }
       // La tabella si allarga col suo contenuto, come nel prototipo: il campo
       // è largo quanto il valore che mostra, non le venti lettere di un campo
@@ -1541,9 +1575,8 @@ export function mountBaseSurface(
         const fileCell = tr.insertCell();
         fileCell.dataset.cell = "0";
         // Il titolo della nota, in grassetto, apre la nota.
-        const title = button(noteTitle(row.doc), () => open(row.doc));
+        const title = opener(row.doc);
         title.className = "base-title";
-        title.title = row.doc;
         fileCell.append(title);
         for (const [position, column] of gridColumns().entries()) {
           const cell = tr.insertCell();
@@ -1709,7 +1742,7 @@ export function mountBaseSurface(
       const card = document.createElement("article");
       card.className = "base-card";
       card.dataset.doc = row.doc;
-      card.append(Object.assign(button(noteTitle(row.doc), () => open(row.doc)), { title: row.doc }));
+      card.append(opener(row.doc));
       for (const column of plan?.columns ?? []) {
         const field = document.createElement("div");
         field.className = "base-field";
@@ -1829,15 +1862,14 @@ export function mountBaseSurface(
         card.dataset.doc = row.doc;
         card.draggable = writable;
         // Il titolo della nota, come nella Tabella (UX-6400): il percorso nel suggerimento.
-        const opener = button(noteTitle(row.doc), () => open(row.doc));
-        opener.title = row.doc;
-        card.append(opener);
+        const title = opener(row.doc);
+        card.append(title);
         if (writable) {
           card.addEventListener("dragstart", (event) => event.dataTransfer?.setData(BASE_DOC_MIME, row.doc));
           // Da tastiera: Alt ← e Alt → spostano la scheda nella corsia
           // accanto, come il trascinamento.
-          opener.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
-          opener.addEventListener("keydown", (event) => {
+          title.setAttribute("aria-keyshortcuts", "Alt+ArrowLeft Alt+ArrowRight");
+          title.addEventListener("keydown", (event) => {
             if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
             const next = lanes[index + (event.key === "ArrowLeft" ? -1 : 1)];
             if (!next) return;

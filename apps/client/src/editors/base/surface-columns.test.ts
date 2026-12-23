@@ -138,7 +138,7 @@ describe("il menu della colonna nella superficie", () => {
     } finally { done(); }
   });
 
-  it("una cella con un numero tiene i separatori col fuoco, e alla prima battuta torna il valore col cursore sulla stessa cifra", async () => {
+  it("una cella con un numero col fuoco ha il valore com'è: da Tab tutto scelto, con un clic il cursore sulla cifra", async () => {
     const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
     try {
       await ready(host);
@@ -146,14 +146,37 @@ describe("il menu della colonna nella superficie", () => {
       const shown = field.value;
       expect(shown).toMatch(/^1\D200$/u);
       field.focus();
-      // Le cifre non si spostano sotto il clic che apre la cella.
-      expect(field.value).toBe(shown);
-      field.setSelectionRange(4, 4);
-      field.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true, data: "7", inputType: "insertText" }));
-      expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["1200", 3, 3]);
-      // Uscendo senza averci scritto si legge come prima.
+      expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["1200", 0, 4]);
       field.blur();
       expect(field.value).toBe(shown);
+      // Senza misure il clic vale in fondo al numero: la fine del valore.
+      field.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      field.focus();
+      field.setSelectionRange(2, 2);
+      field.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["1200", 4, 4]);
+      // Una scelta trascinata resta quella.
+      field.blur();
+      field.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      field.focus();
+      field.setSelectionRange(1, 3);
+      field.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      expect([field.selectionStart, field.selectionEnd]).toEqual([1, 3]);
+    } finally { done(); }
+  });
+
+  it("un numero battuto uguale a quello coi separatori è ciò che si è battuto, non il valore di prima", async () => {
+    const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const field = [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value === "1.200")!;
+      field.focus();
+      field.value = "1.200";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new Event("focus"));
+      expect(field.value).toBe("1.200");
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+      await vi.waitFor(() => expect(invokeCommand.mock.calls.some(([, args]) => JSON.stringify(args).includes("1.200"))).toBe(true));
     } finally { done(); }
   });
 
@@ -693,9 +716,9 @@ describe("la tabella come nel prototipo", () => {
       expect(host.querySelector<HTMLElement>('th[data-column="stato"] .base-head')!.dataset.shape).toBe("text");
       const field = host.querySelector<HTMLInputElement>('tr[data-doc="Opere/Nebbia.md"] .base-cell[data-column="valore"] input')!;
       expect(field.value).toBe("1.200");
-      // Col fuoco le cifre stanno dov'erano: il valore com'è torna alla prima battuta.
+      // Col fuoco il campo torna al valore com'è, quello che si scrive.
       field.dispatchEvent(new Event("focus"));
-      expect(field.value).toBe("1.200");
+      expect(field.value).toBe("1200");
       field.dispatchEvent(new Event("blur"));
       expect(field.value).toBe("1.200");
     } finally { done(); }

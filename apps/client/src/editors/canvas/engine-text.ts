@@ -14,7 +14,7 @@ import { composingKey } from "../../kit/ime";
 import { letterAt } from "../../ui/letter-at";
 import { CARD_PAUSE_MS, MAX_CARD_TEXT_BYTES, utf8 } from "./engine-options";
 import { CardField, CardEditor, CanvasStep, PendingText } from "./engine-parts";
-import { TEXT_CARD_HEIGHT, NEXT_CARD_GAP, measureWriting, wrapsAtRest, freeSpot } from "./engine-geometry";
+import { TEXT_CARD_HEIGHT, NEXT_CARD_GAP, measureWriting, measuredNear, wrapsAtRest, freeSpot } from "./engine-geometry";
 import { setOp, withPending, passesToShell, lostCore } from "./engine-names";
 import type { CanvasEngine } from "./engine";
 
@@ -242,8 +242,8 @@ export const textMethods = {
     const entry = this._cards.get(node.id);
     if (!entry || entry.article.parentElement !== this._stage) return;
     const { article, body } = entry;
-    const keepWidth = !born && node.type === "text" && wrapsAtRest(article);
-    const label = node.type === "group" && point && node.label ? letterAt(body, point) : null;
+    const keepWidth = !born && node.type === "text" && measuredNear(article, () => wrapsAtRest(article));
+    const label = node.type === "group" && point && node.label ? measuredNear(article, () => letterAt(body, point)) : null;
     // Il campo prende il posto del corpo: la vista o il Markdown si smontano,
     // e il corpo si rifà alla prima resa dopo che il campo si chiude. Anche il
     // «file mancante» e il suo ascolto se ne vanno: alla chiusura il file si chiede di nuovo.

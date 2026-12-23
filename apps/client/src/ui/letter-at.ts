@@ -31,3 +31,32 @@ export function letterAt(el: Element, point: { readonly x: number; readonly y: n
   }
   return best?.at ?? null;
 }
+
+const GLYPHS = ["fontFamily", "fontSize", "fontWeight", "fontStyle", "fontVariantNumeric", "fontFeatureSettings", "letterSpacing"] as const;
+
+/// Come `letterAt` per il testo su una riga che `input` mostra, alla ascissa
+/// `x`: un campo non dice dove stanno le sue lettere, e il testo si rifà per un
+/// momento accanto a lui, con lo stesso carattere e lo stesso allineamento.
+export function fieldLetterAt(input: HTMLInputElement, x: number): number | null {
+  const host = input.parentElement;
+  if (!host) return null;
+  const style = getComputedStyle(input);
+  const size = (name: "borderLeftWidth" | "borderRightWidth" | "paddingLeft" | "paddingRight"): number => parseFloat(style[name]) || 0;
+  const copy = input.ownerDocument.createElement("span");
+  copy.setAttribute("aria-hidden", "true");
+  for (const name of GLYPHS) copy.style[name] = style[name];
+  Object.assign(copy.style, { position: "absolute", visibility: "hidden", whiteSpace: "pre" });
+  copy.textContent = input.value;
+  host.append(copy);
+  try {
+    const box = input.getBoundingClientRect();
+    const text = copy.getBoundingClientRect();
+    const left = box.left + size("borderLeftWidth") + size("paddingLeft");
+    const spare = Math.max(0, box.right - size("borderRightWidth") - size("paddingRight") - left - text.width);
+    const align = style.textAlign;
+    const start = left - input.scrollLeft + (align === "right" || align === "end" ? spare : align === "center" ? spare / 2 : 0);
+    return letterAt(copy, { x: x - start + text.left, y: (text.top + text.bottom) / 2 });
+  } finally {
+    copy.remove();
+  }
+}

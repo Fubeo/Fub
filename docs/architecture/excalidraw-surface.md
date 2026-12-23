@@ -32,7 +32,8 @@ ellisse, freccia che si aggancia alle forme che tocca, linea, tratto a mano,
 gomma, le maniglie che stirano la scelta dal lato opposto (Maiusc, o un testo
 nella scelta, tiene le proporzioni), il testo: lo strumento o il doppio clic
 aprono un riquadro sopra la tela, dentro una forma il testo va a capo sulla sua
-larghezza e la forma cresce se non ci sta. Il riquadro sta lettera su lettera sopra
+larghezza e la forma cresce se non ci sta, e un testo libero a larghezza fissa va a
+capo sulla sua e cresce in altezza. Il riquadro sta lettera su lettera sopra
 il testo disegnato, girato come lui (`exv-type-place.ts`); il doppio clic mette il
 cursore sulla lettera cliccata, Invio sceglie tutto. Esc, Ctrl Invio o un clic fuori lo
 chiudono e lo scrivono, un testo svuotato si toglie. Ctrl D duplica di lato,
