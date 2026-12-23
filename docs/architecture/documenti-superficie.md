@@ -197,7 +197,13 @@ montano (`paneOnly`).
   e intenzioni (`beforeinput`: lettere, dettatura, tastiere a schermo) in
   comandi del motore, e mostra in `.dx-pre` la parola che l'IME compone. Il
   puntatore mette il cursore, sceglie a parole o paragrafi col doppio e il
-  triplo clic, trascina un passo alla volta e fa scorrere ai bordi. Gli
+  triplo clic, trascina un passo alla volta e fa scorrere ai bordi. In quale
+  testo cade un clic lo dice il ponte (`crates/fub-docx-wasm/src/clicks.rs`):
+  quello che si vede lì, nel corpo, in una casella (anche ruotata o di un
+  gruppo) o in una nota, mai in un'intestazione, che ha il suo modo; lontano
+  dalle righe, l'ultimo testo a quell'altezza o sopra. Una scelta resta nella
+  storia da cui è partita: trascinando si chiede il punto di quella storia
+  (`hit` con `story`), e Maiusc e un clic in un'altra mettono il cursore. Gli
   appunti scrivono testo e HTML del motore; un incolla troppo grande (16 MB di
   testo, 96 MB d'immagine) lo dice invece di bloccare. In sola lettura e in
   Lettura si sceglie e si copia ma non si scrive; in Lettura frecce e spazio
@@ -248,7 +254,10 @@ montano (`paneOnly`).
   lazo (Alt e trascina, o «Scegli più oggetti» nel menu) se ne prendono
   diversi. La cornice ha otto maniglie (dagli angoli immagini e disegni
   tengono le proporzioni); si sposta trascinando, anche a frecce, ma non un
-  oggetto in linea col testo o un grafico. Durante il trascinamento si
+  oggetto in linea col testo o un grafico. Una casella si prende dal bordo:
+  dentro si scrive, e lì Esc la sceglie, un altro Esc la lascia col cursore
+  dopo di lei. Una casella troppo stretta per avere un dentro (15 punti) si
+  prende con un clic, e il doppio ci scrive. Durante il trascinamento si
   muove solo la cornice: il motore riceve un comando al rilascio
   (`arrange.*`). Il menu dà testo intorno, rotazione, ordine, testo
   alternativo ed Elimina. Un disegno di Fub nasce dal «/» o si riapre con un

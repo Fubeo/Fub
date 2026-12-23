@@ -118,6 +118,16 @@ describe("gli oggetti nel documento nuovo", () => {
     expect(anchor).toEqual(focus);
   });
 
+  it("in una casella stretta un clic la prende, il doppio ci scrive", async () => {
+    const b = await bench(`Cara ${M} Anna`, [floating(200, 300, { w: 120, h: 14, kind: "text", textBox: true })]);
+    expect(b.click(220, 307)).toBe(true);
+    expect(b.chosen()).toBe(1);
+    const asked = vi.spyOn(b.ctx.doc, "hit");
+    b.click(220, 307);
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    await vi.waitFor(() => expect(b.chosen()).toBe(0));
+  });
+
   it("il puntatore fermo su un oggetto diventa la mano quando il motore risponde, anche se intanto il documento è cambiato", async () => {
     const b = await bench(`Cara ${M} Anna`, [floating(200, 300)]);
     const hand = () => b.stage.dataset.cur;

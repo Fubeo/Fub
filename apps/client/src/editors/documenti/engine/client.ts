@@ -28,6 +28,7 @@ import type {
   DocProofRange,
   DocProofRect,
   DocSelection,
+  DocStory,
   DocWorkerError,
   DocWorkerPort,
   DocWorkerReply,
@@ -148,8 +149,11 @@ export interface DocWorkerClient {
   setDrawing(docId: number, selection: DocSelection | null, drawing: DocDrawing): Promise<DocCommandOutcome>;
   display(docId: number, page: number): Promise<DocPageList>;
   pageSize(docId: number, page: number): Promise<DocPageSize>;
-  /** La posizione di un punto: nel corpo, o con `header` nell'intestazione o nel piè di pagina. */
-  hit(docId: number, page: number, x: number, y: number, header?: boolean): Promise<DocPos | null>;
+  /**
+   * La posizione di un punto: nel testo che si vede lì (il corpo, una casella, una nota), o con `header`
+   * nell'intestazione o nel piè di pagina. Con `story` la lettera più vicina di quella storia soltanto.
+   */
+  hit(docId: number, page: number, x: number, y: number, header?: boolean, story?: DocStory): Promise<DocPos | null>;
   /** Il cursore e i rettangoli di una selezione (quella del documento con `null`); `page` come nei comandi. */
   caret(docId: number, selection?: DocSelection | null, page?: number): Promise<DocCaretState>;
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento, con `null`). */
@@ -391,8 +395,8 @@ export function createDocWorkerClient(
         return size;
       });
     },
-    hit(docId, page, x, y, header = false) {
-      return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y, ...(header ? { header } : {}) }, "hit")).pos);
+    hit(docId, page, x, y, header = false, story) {
+      return enqueue(docId, async (handle) => (await send({ type: "hit", docId: handle, page, x, y, ...(header ? { header } : {}), ...(story !== undefined ? { story } : {}) }, "hit")).pos);
     },
     caret(docId, selection = null, page) {
       return enqueue(docId, async (handle) => {

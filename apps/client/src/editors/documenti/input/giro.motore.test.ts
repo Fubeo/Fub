@@ -12,12 +12,15 @@ import type { ReadPackage } from "../../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../../state/document-session-package";
 import { readDirectory, type ZipEntry } from "../../../ui/zip-parts";
 import { RICH_PROFILE } from "../../core/component-surfaces";
-import type { DocumentHandle } from "../context";
-import type { DocWorkerPort, DocWorkerReply } from "../engine/protocol";
+import type { DocumentHandle, DxPartContext } from "../context";
+import type { DocObject, DocPos, DocWorkerPort, DocWorkerReply } from "../engine/protocol";
 import { DocEngine } from "../engine/shared";
 import { asDocxExports, createDocWorkerCore } from "../engine/worker-core";
 import { createDocFontRegistry, type FontFaceLike } from "../fonts/faces";
 import { createFakeCanvas, fakePath } from "../paint/fake-canvas";
+import { MULTI_CLICK_MS } from "../geometry";
+import { mount as mountObjects } from "../objects";
+import { mountHeaderFooter } from "../states/header-footer";
 import { mountDocumentiSurface } from "../surface";
 import { mount as mountInput } from ".";
 
@@ -217,5 +220,141 @@ describe("scrivere col motore vero (T24)", () => {
     expect([...before.keys()].filter((name) => !after.has(name))).toEqual([]);
     expect([...after.keys()].filter((name) => name.startsWith("word/media/") && !before.has(name))).toHaveLength(1);
     expect(after.get("word/media/barche.png")?.crc).toBe(before.get("word/media/barche.png")?.crc);
+  }, 60_000);
+});
+
+describe("il clic nel testo che si vede, col motore vero", () => {
+  it("in una casella e in una nota si scrive lì: anche salvato e riaperto, e Annulla lo toglie", async () => {
+    const { sessions, file, closing } = host();
+    const id = "Lettere/Lettera.docx";
+    const parent = document.createElement("div");
+    document.body.append(parent);
+    let ctx!: DxPartContext;
+    const surface = mountDocumentiSurface(RICH_PROFILE, { paneId: "pane:1", documentId: id, parent }, {
+      sessions,
+      paintContext: () => createFakeCanvas().ctx,
+      paintPath: fakePath,
+      frame,
+      observeSize: () => () => {},
+      parts: [
+        { name: "input", mount: mountInput },
+        { name: "states", mount: mountHeaderFooter },
+        { name: "objects", mount: (c) => ((ctx = c), mountObjects(c, { notify: vi.fn(), rasterize: async () => "", openEditor: () => Promise.reject(new Error("nessun disegno")) })) },
+      ],
+    });
+    const root = parent.querySelector<HTMLElement>(".dx")!;
+    await vi.waitFor(() => expect(root.hasAttribute("data-loading")).toBe(false), { timeout: 20_000 });
+    const stage = root.querySelector<HTMLElement>(".dx-stage")!;
+    const ime = root.querySelector<HTMLTextAreaElement>(".dx-ime")!;
+    const settled = async (): Promise<void> => {
+      for (let i = 0; i < 3; i++) await ctx.doc.cmd("review.wordCount");
+      await new Promise((r) => setTimeout(r, 30));
+    };
+    const fire = (type: string, at: { page: number; x: number; y: number }, init: PointerEventInit = {}): void => {
+      const { u, tops } = ctx.pane.view();
+      stage.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: "mouse", button: 0, clientX: at.x * u, clientY: ((tops[at.page] ?? 0) + at.y) * u, ...init }));
+    };
+    type Spot = { page: number; x: number; y: number };
+    /** Preme e rilascia; con `to` trascina fin lì. */
+    const press = async (from: Spot, to: Spot | null = null, init: PointerEventInit = {}): Promise<void> => {
+      // Due clic vicini nel tempo sarebbero un doppio clic, che sceglie la parola.
+      await new Promise((r) => setTimeout(r, MULTI_CLICK_MS + 100));
+      fire("pointerdown", from, init);
+      if (to) fire("pointermove", to, { ...init, buttons: 1 });
+      fire("pointerup", to ?? from, init);
+      await settled();
+    };
+    const write = async (data: string): Promise<void> => {
+      ime.dispatchEvent(event("beforeinput", { inputType: "insertText", data, dataTransfer: null }));
+      await settled();
+    };
+    const key = async (name: string, init: KeyboardEventInit = {}): Promise<void> => {
+      ime.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
+      await settled();
+    };
+    /** Dove si vede la lettera a `pos`. */
+    const spot = async (pos: DocPos): Promise<Spot> => {
+      const { caret } = await ctx.doc.caret({ anchor: pos, focus: pos });
+      return { page: caret!.page, x: caret!.x + 0.2, y: caret!.top + caret!.height / 2 };
+    };
+    const stories = (): unknown[] => [ctx.pane.selection()!.anchor.story, ctx.pane.selection()!.focus.story];
+    /** Il testo di tutta la storia di `pos`. */
+    const text = async (pos: DocPos): Promise<string> => {
+      const all = await ctx.doc.cmd("select.all", undefined, { selection: { anchor: pos, focus: pos } });
+      return ((await ctx.doc.cmd("edit.copy", undefined, { selection: all.selection })).result as { text: string }).text;
+    };
+
+    let box: DocObject | null = null;
+    for (let page = 0; page < ctx.doc.pageCount() && !box; page++) box = (await ctx.doc.objects({ page })).objects.find((o) => o?.textBox) ?? null;
+    expect(box).not.toBeNull();
+    const { page, x, y, w, h } = box!;
+    await press({ page, x: x + 12, y: y + h / 2 });
+    const story = ctx.pane.selection()!.focus.story;
+    expect(story).not.toBe("body");
+    const third: DocPos = { story, path: [0], off: 3 };
+    await press(await spot(third));
+    expect(ctx.pane.selection()).toEqual({ anchor: third, focus: third });
+    const before = await text(third);
+    const body: DocPos = { story: "body", path: [0], off: 0 };
+    const letter = await text(body);
+    await press(await spot(third));
+    await write("q");
+    expect(await text(third)).toBe(`${before.slice(0, 3)}q${before.slice(3)}`);
+    expect(await text(body)).toBe(letter);
+    await press(await spot(third));
+    await key("z", { ctrlKey: true });
+    expect(await text(third)).toBe(before);
+
+    // Trascinando fuori la scelta resta nella casella; dal testo, passando sopra la casella, resta nel testo.
+    const inside = await spot(third);
+    await press(inside, { page, x: x + w + 40, y: y + h + 30 });
+    expect(stories()).toEqual([story, story]);
+    expect(ctx.pane.selection()!.anchor).not.toEqual(ctx.pane.selection()!.focus);
+    const under = (await ctx.doc.hit(page, x + 5, y + h / 2, false, "body"))!;
+    const start = await spot({ ...under, off: 0 });
+    await press({ ...start, y: start.y + 60 });
+    expect(stories()).toEqual(["body", "body"]);
+    await press({ page, x: 80, y: y + h + 60 }, inside);
+    expect(stories()).toEqual(["body", "body"]);
+    // Maiusc e un clic nella casella, dal testo: il cursore va lì, senza una scelta fra due testi.
+    await press(inside, null, { shiftKey: true });
+    expect(ctx.pane.selection()).toEqual({ anchor: third, focus: third });
+
+    // Esc sceglie la casella, un altro Esc la lascia nel testo.
+    expect(ctx.state.get().selectedObject).toBeNull();
+    await key("Escape");
+    expect(ctx.state.get().chosen?.kind).toBe("text");
+    expect(stories()).toEqual([box!.pos.story, box!.pos.story]);
+    await key("Escape");
+    expect(ctx.state.get().selectedObject).toBeNull();
+    expect(stories()).toEqual([box!.pos.story, box!.pos.story]);
+
+    await press(await spot(third));
+    await write("q");
+    // La nota: una nuova in cima, scritta e poi ritrovata col clic, anche a destra della sua riga corta.
+    const made = await ctx.doc.cmd("references.footnote", undefined, { selection: { anchor: body, focus: body } });
+    await write("Breve");
+    const note = made.selection.focus;
+    await press(await spot(body));
+    expect(stories()).toEqual(["body", "body"]);
+    const end = await spot({ ...note, off: note.off + 5 });
+    await press({ ...end, x: end.x + 150 });
+    await write("!");
+    expect(await text(note)).toContain("Breve!");
+
+    const gone = closing();
+    surface.destroy();
+    await gone;
+    expect(file.writes).toBeGreaterThan(0);
+    const again = sessions.acquire(id);
+    await again.ready;
+    const found = async (what: string) => (await again.engine.client.find(again.engine.docId!, what, null)).hits.map((one) => one.start.story);
+    const typed = `${before.slice(0, 3)}q${before.slice(3, 6)}`;
+    expect(await found(typed)).toHaveLength(1);
+    expect((await found(typed))[0]).not.toBe("body");
+    expect((await found("Breve!"))[0]).not.toBe("body");
+    const goneAgain = closing();
+    again.release();
+    await goneAgain;
   }, 60_000);
 });

@@ -55,7 +55,8 @@ export interface DocxWasmExports {
   fub_open(ptr: number, len: number, optionsPtr: number, optionsLen: number): number;
   fub_cmd(handle: number, ptr: number, len: number): number;
   fub_display(handle: number, page: number): number;
-  fub_hit(handle: number, page: number, x: number, y: number, header: number): number;
+  /** `within`: 0 il testo che si vede lì, 1 l'intestazione o il piè, 2 il corpo, 3 la parte `part`. */
+  fub_hit(handle: number, page: number, x: number, y: number, within: number, part: number): number;
   fub_caret(handle: number, ptr: number, len: number): number;
   fub_objects(handle: number, ptr: number, len: number): number;
   fub_set_drawing(handle: number, ptr: number, len: number): number;
@@ -597,7 +598,9 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         };
       }
       case "hit": {
-        ok(m.fub_hit(request.docId, request.page, request.x, request.y, request.header ? 1 : 0));
+        const { story } = request;
+        const [within, part] = story === undefined ? [request.header ? 1 : 0, 0] : story === "body" ? [2, 0] : [3, story.part];
+        ok(m.fub_hit(request.docId, request.page, request.x, request.y, within, part));
         const out = json("hit");
         return { result: { type: "hit", pos: out.pos === null ? null : pos(out.pos) }, transfer: [] };
       }

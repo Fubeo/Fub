@@ -11,13 +11,14 @@ import type { DocObject, DocPos } from "../engine/protocol";
 import { pointAt, revealCaret, type PagePoint } from "../geometry";
 import { chosenObject, chosenObjects, OBJECT_LEN, posKey } from "../object-at";
 import { keyAction } from "../input/keys";
+import { isBandStory } from "../states/header-footer";
 import { createChoice, floats, fromLast } from "./choice";
 import { createDrawing, type DrawingDeps } from "./drawing";
 import { around, bounds, createFrame } from "./frame";
 import { boundsParams, HANDLES, moved, resized, type Box, type Handle } from "./handles";
 import { drawLasso, taken } from "./lasso";
 import { mountObjectsMenu } from "./menu";
-import { createPick, grabbed } from "./pick";
+import { createPick, grabbed, inNarrowText, inText } from "./pick";
 import { objectsText } from "./strings";
 import { track } from "./track";
 import { cellsLost, skipped } from "../engine/client";
@@ -56,7 +57,10 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
       if (object) stage.dataset[DX_ATTR.cur] = floats(object) && editable() ? "move" : "pointer";
     });
   };
-  const pick = createPick(ctx, showHand);
+  const pick = createPick(ctx, () => {
+    showHand();
+    watchBox();
+  });
   let settle = false;
   let layer: Disposer | null = null;
   let toolLayer: Disposer | null = null;
@@ -80,6 +84,49 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     if (settle) frame.settle();
     settle = false;
   });
+
+  // Mentre si scrive in una casella, Esc la sceglie come oggetto (come in Word); un altro Esc la lascia, col
+  // cursore nel testo dopo di lei.
+  let boxLayer: Disposer | null = null;
+  /** La casella dove sta il cursore, fra gli oggetti `objects` della sua pagina. */
+  const boxOfCaret = (objects: readonly DocObject[]): DocObject | null => {
+    const c = ctx.pane.caret()?.caret;
+    return (c && objects.find((object) => object.page === c.page && inText(object, { x: c.x + c.width / 2, y: c.top + c.height / 2 }))) ?? null;
+  };
+  const inPart = (): boolean => {
+    const story = ctx.pane.selection()?.focus.story;
+    return story !== undefined && story !== "body" && ctx.state.get().mode !== "lettura" && !isBandStory(story, ctx.pane.view().pages ?? []);
+  };
+  const chooseBox = (): void => {
+    const page = ctx.pane.caret()?.caret?.page;
+    if (page === undefined) return;
+    const story = JSON.stringify(ctx.pane.selection()?.focus.story);
+    void pick.page(page).then((objects) => {
+      if (ctx.signal.aborted || !inPart() || JSON.stringify(ctx.pane.selection()?.focus.story) !== story) return;
+      const box = boxOfCaret(objects);
+      if (box) choice.choose([box]);
+    }, () => {});
+  };
+  const watchBox = (): void => {
+    const inside = inPart();
+    // Il cursore nuovo non è ancora arrivato: si guarda quando arriva.
+    if (inside && ctx.pane.caret() === null) return;
+    const page = inside ? ctx.pane.caret()?.caret?.page : undefined;
+    const known = page === undefined ? undefined : pick.known(page);
+    // Le caselle di quella pagina non si sanno ancora: `learned` richiama quando il motore risponde.
+    if (page !== undefined && !known) void pick.page(page).catch(() => {});
+    if (known && boxOfCaret(known.objects)) {
+      boxLayer ??= ctx.keys.push({
+        close() {
+          boxLayer = null;
+          chooseBox();
+        },
+      });
+    } else if (page === undefined || known) {
+      boxLayer?.();
+      boxLayer = null;
+    }
+  };
   const drawing = createDrawing(ctx, { ...options, placed: () => choice.refresh(true) });
 
   const editable = (): boolean => !ctx.state.get().readonly && ctx.state.get().mode !== "lettura";
@@ -333,6 +380,8 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
       edit(object);
       return true;
     }
+    // In una casella stretta un clic prende l'oggetto, due ci scrivono.
+    if (twice && inNarrowText(object, p)) return false;
     if (!choice.has(object)) choice.choose([object]);
     drag(event, () => {
       if (choice.objects().length > 1) choice.choose([object]);
@@ -383,7 +432,10 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
   }));
 
   life.add(ctx.doc.subscribe(() => choice.refresh(true)));
-  life.add(ctx.pane.subscribe(() => choice.refresh()));
+  life.add(ctx.pane.subscribe(() => {
+    choice.refresh();
+    watchBox();
+  }));
   life.add(ctx.state.subscribe((state, before) => {
     if (state.tool === LASSO_TOOL && before.tool !== LASSO_TOOL) {
       root?.setAttribute(`data-${DX_ATTR.tool}`, LASSO_TOOL);
@@ -398,6 +450,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     const other = state.tool !== before.tool && state.tool !== null && state.tool !== LASSO_TOOL;
     if (reading) void drawing.finish();
     if (reading || other) choice.release();
+    if (state.mode !== before.mode) watchBox();
   }));
   // Le voci della sezione «Oggetto» del vassoio (`bar/spec.ts`): le stesse del menu.
   life.add(ctx.bus.on("object:alt", () => {
@@ -420,6 +473,7 @@ export function mount(ctx: DxPartContext, options: ObjectsOptions): Disposer {
     drawing.dispose();
     choice.dispose();
     layer?.();
+    boxLayer?.();
     toolLayer?.();
     life.close();
     pick.dispose();

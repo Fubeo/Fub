@@ -14,7 +14,7 @@ const ZONES: readonly Zone[] = ["hdr", "ftr"];
 const bandOf = (page: DocPageSize, zone: Zone) => (zone === "hdr" ? page.header : page.footer);
 
 /** La posizione sta nell'intestazione o nel piè di pagina di una delle pagine (le note e i commenti sono parti anche loro). */
-function isBandStory(story: DocStory, pages: readonly DocPageSize[]): boolean {
+export function isBandStory(story: DocStory, pages: readonly DocPageSize[]): boolean {
   return story !== "body" && pages.some((page) => page.header.story === story.part || page.footer.story === story.part);
 }
 
@@ -134,7 +134,9 @@ export function mountHeaderFooter(ctx: DxPartContext): Disposer {
     place(at, opened, word ? "select.word" : undefined);
   };
   const leave = (): void => {
-    if (leaving || !inBand()) return;
+    // Anche da una casella dell'intestazione, che non è la sua fascia.
+    const sel = ctx.pane.selection();
+    if (leaving || sel === null || sel.focus.story === "body") return;
     leaving = true;
     void ctx.doc.cmd("insert.closeHeader").catch(warn).finally(() => {
       leaving = false;

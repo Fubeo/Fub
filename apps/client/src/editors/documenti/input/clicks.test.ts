@@ -2,11 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DxPartContext } from "../context";
 import { DocCommandSkipped } from "../engine/client";
-import type { DocPos, DocSelection } from "../engine/protocol";
+import type { DocPos, DocSelection, DocStory } from "../engine/protocol";
 import type { DocLinkPort } from "../ports";
 import { mountClicks } from "./clicks";
 
 const at = (off: number): DocPos => ({ story: "body", path: [0], off });
+
+/** Da `x` 1000 in poi la carta finta mostra una casella. */
+const BOX: DocStory = { part: 7 };
 
 /** La carta finta: la lettera sotto il puntatore è la sua `x`; i fotogrammi partono a mano. */
 function setup(links?: DocLinkPort, link: { url: string; from: number; to: number } | null = null) {
@@ -41,7 +44,7 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
     doc: {
       state,
       caret: async (sel: DocSelection) => ({ rects: [{ page: 0, x: sel.anchor.off, y: 0, w: sel.focus.off - sel.anchor.off, h: 20 }] }),
-      hit: async (_page: number, x: number) => (await gate, at(x)),
+      hit: async (_page: number, x: number, _y: number, _header?: boolean, story?: DocStory) => (await gate, { ...at(x), story: story ?? (x >= 1000 ? BOX : "body") }),
       cmd: (...args: Parameters<typeof apply>) => {
         const next = queue.then(() => apply(...args));
         queue = next.catch(() => {});
@@ -57,6 +60,7 @@ function setup(links?: DocLinkPort, link: { url: string; from: number; to: numbe
     fire: (type: string, x: number) => void stage.dispatchEvent(event(type, x)),
     picked,
     range: () => [selection.anchor.off, selection.focus.off],
+    stories: () => [selection.anchor.story, selection.focus.story],
     hold: () => {
       let open = (): void => {};
       gate = new Promise((r) => (open = r));
@@ -135,6 +139,40 @@ describe("la scelta col puntatore", () => {
     t.fire("pointerup", 300);
     await settle();
     expect(t.picked.slice(1)).toEqual([{ clicks: 2, range: [295, 305] }]);
+  });
+});
+
+describe("il corpo e una casella", () => {
+  it("un clic va nel testo che si vede, e un trascinamento resta nel suo", async () => {
+    const t = setup();
+    t.down(1010);
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[1010, 1010], [BOX, BOX]]);
+    t.fire("pointermove", 400);
+    t.fire("pointerup", 400);
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[1010, 400], [BOX, BOX]]);
+    t.down(300);
+    await settle();
+    t.fire("pointermove", 1100);
+    t.fire("pointerup", 1100);
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[300, 1100], ["body", "body"]]);
+  });
+
+  it("il Maiuscolo estende nello stesso testo, e nell'altro mette il cursore", async () => {
+    const t = setup();
+    t.down(300);
+    await settle();
+    t.down(340, { shiftKey: true });
+    await settle();
+    expect(t.range()).toEqual([300, 340]);
+    t.down(1010, { shiftKey: true });
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[1010, 1010], [BOX, BOX]]);
+    t.down(1040, { shiftKey: true });
+    await settle();
+    expect([t.range(), t.stories()]).toEqual([[1010, 1040], [BOX, BOX]]);
   });
 });
 

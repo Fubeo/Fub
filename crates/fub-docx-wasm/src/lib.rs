@@ -22,6 +22,7 @@
 pub mod abi;
 pub mod api;
 mod cells;
+pub mod clicks;
 pub mod commands;
 pub mod comments;
 pub mod display;

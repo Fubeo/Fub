@@ -119,6 +119,11 @@ chiede la prima volta; senza, firma «Anonimo».
 
 ## Immagini, forme, disegni e inchiostro
 
+Un clic dentro una casella di testo, una forma con del testo o una nota ci
+mette il cursore, sulla lettera sotto il puntatore: ciò che si scrive resta lì.
+Dal testo di una casella **Esc** la sceglie, un altro **Esc** torna al testo
+della pagina; ci si torna anche con un clic. Una casella si prende dal bordo.
+
 Un clic prende un oggetto; con Maiusc, o girandogli intorno con Alt e il
 trascinamento, se ne prendono diversi. La cornice lo ridimensiona e lo sposta
 (anche con le frecce); un oggetto in linea col testo si sposta col testo. Il

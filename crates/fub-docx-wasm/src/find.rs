@@ -104,7 +104,10 @@ pub fn hits(
             }
             let rects: Vec<Value> = rects
                 .into_iter()
-                .map(|(page, r)| json!([page, r.x, r.y, r.w, r.h]))
+                .map(|(page, r)| {
+                    let r = crate::clicks::turned(layout, page, r, a.story);
+                    json!([page, r.x, r.y, r.w, r.h])
+                })
                 .collect();
             json!({ "start": a, "end": b, "rects": rects })
         })

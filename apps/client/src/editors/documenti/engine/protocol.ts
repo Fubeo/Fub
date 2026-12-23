@@ -373,7 +373,7 @@ export type DocWorkerRequest =
     }
   | { readonly type: "display"; readonly docId: number; readonly page: number }
   | { readonly type: "pageSize"; readonly docId: number; readonly page: number }
-  | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number; /** Nell'intestazione o nel piè di pagina, invece che nel corpo. */ readonly header?: boolean }
+  | { readonly type: "hit"; readonly docId: number; readonly page: number; readonly x: number; readonly y: number; /** Nell'intestazione o nel piè di pagina, invece che nel testo che si vede lì. */ readonly header?: boolean; /** Soltanto in questa storia: la sua lettera più vicina. */ readonly story?: DocStory }
   /** Il cursore della selezione di un riquadro, o di quella del documento con `null`. */
   | { readonly type: "caret"; readonly docId: number; readonly selection: DocSelection | null; /** Come in `cmd`. */ readonly page?: number }
   /** Lo stato dei comandi `ids` alla selezione del riquadro (o a quella del documento). */

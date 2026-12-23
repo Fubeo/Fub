@@ -1,13 +1,14 @@
 // Il puntatore sul testo (T24, da `dxClicks`, `dxDown` e `dxHover` del prototipo): un clic mette il
 // cursore, due prendono la parola, tre il paragrafo, il Maiuscolo estende; trascinando si sceglie, a
 // parole o paragrafi interi se si è cominciato con un doppio o triplo clic, e vicino ai bordi la carta
-// scorre. Ctrl e un clic seguono il link sotto il puntatore (`dxLinkGo`). Il dito resta fuori: il telefono
+// scorre. Il clic va nel testo che si vede lì (il corpo, una casella, una nota); una scelta resta nella storia
+// da cui è partita, anche col Maiuscolo. Ctrl e un clic seguono il link sotto il puntatore (`dxLinkGo`). Il dito resta fuori: il telefono
 // avrà la sua forma (desktop soltanto, per ora).
 import { DX_ATTR, type DxCursor } from "../attrs";
 import { POINTER_PRIORITY, type Disposer, type DxPartContext, type DxTurn } from "../context";
 import { notify } from "../../../ui/notify";
 import { skipped } from "../engine/client";
-import type { DocPos } from "../engine/protocol";
+import type { DocPos, DocStory } from "../engine/protocol";
 import { countClick, headerZoneAt, pointAt, type Click, type PagePoint } from "../geometry";
 import { linkTarget } from "../links";
 import type { DocLinkPort } from "../ports";
@@ -32,11 +33,14 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
     const r = stage.getBoundingClientRect();
     return pointAt(view, (e.clientX - r.left) / view.u, (e.clientY - r.top) / view.u);
   };
-  /** Il punto sotto il puntatore, in ciò che si scrive: il testo, o (`page`) l'intestazione e il piè di pagina di quella pagina. */
+  /**
+   * Il punto sotto il puntatore, in ciò che si scrive: il testo, o (`page`) l'intestazione e il piè di pagina
+   * di quella pagina. Con `story` la lettera più vicina di quella storia, qualunque cosa le stia sopra.
+   */
   const aim = (e: { clientX: number; clientY: number }) => {
     const p = point(e);
     const header = ctx.state.get().hf;
-    return { p, extra: header ? { page: p.page } : {}, hit: (): Promise<DocPos | null> => ctx.doc.hit(p.page, p.x, p.y, header) };
+    return { p, extra: header ? { page: p.page } : {}, hit: (story?: DocStory): Promise<DocPos | null> => (story === undefined ? ctx.doc.hit(p.page, p.x, p.y, header) : ctx.doc.hit(p.page, p.x, p.y, false, story)) };
   };
   const focus = (): void => ctx.layers.ime.focus({ preventScroll: true });
   const warn = (error: unknown): void => {
@@ -97,8 +101,8 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
           ...extra,
           async decide() {
             const range = await first;
-            const pos = range && (await hit());
-            // Una scelta non passa dall'intestazione al piè di pagina, né al testo.
+            // Una scelta non passa da una storia all'altra: sopra una casella o fuori da lei segue la sua.
+            const pos = range && (await hit(range.start.story));
             if (!pos || !sameStory(pos.story, range.start.story)) return null;
             return unit ? { unit, start: range.start, end: range.end, pos } : { pos, extend: true };
           },
@@ -188,7 +192,10 @@ export function mountClicks(ctx: DxPartContext, links?: DocLinkPort): Disposer {
         const pos = await hit();
         if (!pos) return null;
         const url = links && follows(e) ? await linkAt(p, pos, turn.state) : null;
-        if (url === null) return { pos, extend: e.shiftKey };
+        if (url === null) {
+          const now = ctx.pane.selection();
+          return { pos, extend: e.shiftKey && now !== null && sameStory(now.anchor.story, pos.story) };
+        }
         go(url, links!).catch((error: unknown) => {
           console.warn("documenti: il link non si apre", error);
           notify(inputText("linkFailed"), "guasto");

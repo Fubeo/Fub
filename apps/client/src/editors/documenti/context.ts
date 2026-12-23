@@ -27,7 +27,7 @@ import type { SurfaceEditorActions } from "../core/editor-actions";
 import { MENU_RULE, type SurfaceClipboardOp, type SurfaceMenu, type SurfaceMenuEntry } from "../core/editor-menu";
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
-import type { DocCommandState, DocDrawing, DocFound, DocObject, DocObjectKind, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection, DocWrap } from "./engine/protocol";
+import type { DocCommandState, DocDrawing, DocFound, DocObject, DocObjectKind, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection, DocStory, DocWrap } from "./engine/protocol";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -90,8 +90,11 @@ export interface DocumentHandle {
   /** I byte di un'immagine o di un disegno del documento; `null` se il documento non l'ha. */
   media(key: string): Promise<Uint8Array | null>;
   display(page: number): Promise<DocPageList>;
-  /** La posizione di un punto: nel corpo, o con `header` nell'intestazione o nel piè di pagina più vicino. */
-  hit(page: number, x: number, y: number, header?: boolean): Promise<DocPos | null>;
+  /**
+   * La posizione di un punto: nel testo che si vede lì (il corpo, una casella, una nota), o con `header`
+   * nell'intestazione o nel piè di pagina. Con `story` la lettera più vicina di quella storia soltanto.
+   */
+  hit(page: number, x: number, y: number, header?: boolean, story?: DocStory): Promise<DocPos | null>;
   /**
    * Il cursore e i rettangoli della selezione di questo riquadro. Con `of`
    * quelli di un altro tratto, e il riquadro resta com'è.

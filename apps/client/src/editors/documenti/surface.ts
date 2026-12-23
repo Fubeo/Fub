@@ -815,7 +815,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     }, { chooses: () => true }),
     media: async (key) => engine.client.media(whenOpen(), key),
     display: async (page) => engine.client.display(whenOpen(), page),
-    hit: async (page, x, y, header) => engine.client.hit(whenOpen(), page, x, y, header),
+    hit: async (page, x, y, header, story) => engine.client.hit(whenOpen(), page, x, y, header, story),
     async caret(of) {
       if (of) return engine.client.caret(whenOpen(), of);
       // Il cursore di una scelta appena messa, che aspetta ancora il suo turno.

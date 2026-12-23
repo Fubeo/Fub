@@ -13,17 +13,36 @@ const REFRESH_MS = 300;
 const within = (x: number, y: number, b: { x: number; y: number; w: number; h: number }, by: number): boolean =>
   x >= b.x - by && x <= b.x + b.w + by && y >= b.y - by && y <= b.y + b.h + by;
 
-/** Se `p` prende l'oggetto: dentro una casella di testo si scrive, la si prende dal bordo. */
-export function grabbed(object: DocObject, p: { readonly x: number; readonly y: number }, edge: number = EDGE): boolean {
+type Point = { readonly x: number; readonly y: number };
+type Area = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+/** `p` nella cornice diritta dell'oggetto. */
+const upright = (object: DocObject, p: Point): Point => {
   const cx = object.x + object.w / 2;
   const cy = object.y + object.h / 2;
   const back = turned(p.x - cx, p.y - cy, -object.deg);
-  const x = cx + back.x;
-  const y = cy + back.y;
+  return { x: cx + back.x, y: cy + back.y };
+};
+/** Dove si scrive in un oggetto: la casella stessa, o quelle del suo gruppo. */
+const textAreas = (object: DocObject): readonly Area[] => [...(object.textBox ? [object] : []), ...object.boxes.map(([x, y, w, h]) => ({ x, y, w, h }))];
+/** Una casella così stretta si prende anche da dentro: il bordo non basterebbe. */
+const narrow = (box: Area, edge: number): boolean => Math.min(box.w, box.h) <= 3 * edge;
+
+/** Se `p` sta in una casella di testo dell'oggetto. */
+export function inText(object: DocObject, p: Point): boolean {
+  const { x, y } = upright(object, p);
+  return textAreas(object).some((box) => within(x, y, box, 0));
+}
+/** Se `p` sta in una casella troppo stretta per scriverci con un clic, che prende l'oggetto. */
+export function inNarrowText(object: DocObject, p: Point, edge: number = EDGE): boolean {
+  const { x, y } = upright(object, p);
+  return textAreas(object).some((box) => narrow(box, edge) && within(x, y, box, 0));
+}
+
+/** Se `p` prende l'oggetto: dentro una casella di testo si scrive, la si prende dal bordo. */
+export function grabbed(object: DocObject, p: Point, edge: number = EDGE): boolean {
+  const { x, y } = upright(object, p);
   if (!within(x, y, object, edge)) return false;
-  // Una casella stretta si prende anche da dentro: il bordo non basterebbe.
-  const texts = [...(object.textBox ? [object] : []), ...object.boxes.map(([bx, by, w, h]) => ({ x: bx, y: by, w, h }))];
-  return !texts.some((box) => Math.min(box.w, box.h) > 3 * edge && within(x, y, box, -edge));
+  return !textAreas(object).some((box) => !narrow(box, edge) && within(x, y, box, -edge));
 }
 
 /** Il primo preso, il più in alto; dietro al testo non si cerca qui, perché lì il testo viene prima. */

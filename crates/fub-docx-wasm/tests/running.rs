@@ -105,3 +105,35 @@ fn without_stay_the_caret_goes_into_the_header() {
     let out = cmd(&mut docs, h, set);
     assert_ne!(out["sel"]["focus"]["story"], "body", "{out}");
 }
+
+#[test]
+fn a_note_or_a_text_box_shows_the_header_of_its_own_page() {
+    let mut docs = Docs::default();
+    let h = bare(&mut docs);
+    // Un'intestazione soltanto nell'ultima sezione, e la pagina di prima lì.
+    let end = cmd(&mut docs, h, json!({"id": "caret.docEnd"}));
+    let last = end["caret"]["page"].clone();
+    let set = json!({"id": "insert.header", "params": {"text": "Allegato"}, "sel": end["sel"], "stay": true});
+    cmd(&mut docs, h, set);
+    assert_eq!(
+        page(&mut docs, h, &end["sel"])["header"],
+        json!({"text": "Allegato"})
+    );
+    assert_eq!(page(&mut docs, h, &body())["header"], Value::Null);
+
+    for (id, params) in [
+        ("references.footnote", json!({})),
+        ("insert.textBox", json!({"text": "Orario"})),
+    ] {
+        let made = cmd(
+            &mut docs,
+            h,
+            json!({"id": id, "params": params, "sel": body()}),
+        );
+        let sel = made["sel"].clone();
+        assert_ne!(sel["focus"]["story"], "body");
+        let hint = json!({"sel": sel, "page": last}).to_string();
+        docs.caret(h, hint.as_bytes()).expect("il cursore");
+        assert_eq!(page(&mut docs, h, &sel)["header"], Value::Null, "{id}");
+    }
+}

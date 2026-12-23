@@ -23,13 +23,15 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use wordcraft_doc::{Pos, StoryRef};
+use wordcraft_doc::{Document, Pos, StoryRef};
 use wordcraft_engine::cmd::table_mouse;
 use wordcraft_engine::layout::DocLayout;
 use wordcraft_engine::{CmdError, Selection, Session};
+use wordcraft_geom::Rect;
 use wordcraft_layout::display::{page_layers, DisplayOptions};
 
 use crate::cells::{KeptBlocks, PaneSelection};
+use crate::clicks;
 use crate::commands;
 use crate::display::page_json;
 use crate::geometry;
@@ -240,7 +242,9 @@ impl Doc {
     fn caret(&mut self, layout: &DocLayout) -> Value {
         match layout.caret_on(&self.session.sel.focus, self.session.page_hint) {
             Some(c) => {
-                json!({"page": c.page, "x": c.x, "top": c.top, "height": c.height, "width": c.width})
+                let bar = Rect::new(c.x, c.top, c.width, c.height);
+                let r = clicks::turned(layout, c.page, bar, self.session.sel.focus.story);
+                json!({"page": c.page, "x": r.x, "top": r.y, "height": r.h, "width": r.w})
             }
             None => Value::Null,
         }
@@ -294,7 +298,10 @@ impl Doc {
         rects
             .into_iter()
             .take(MAX_RECTS)
-            .map(|(page, r)| json!([page, r.x, r.y, r.w, r.h]))
+            .map(|(page, r)| {
+                let r = clicks::turned(layout, page, r, sel.focus.story);
+                json!([page, r.x, r.y, r.w, r.h])
+            })
             .collect()
     }
 
@@ -539,9 +546,10 @@ impl Docs {
         Ok(list)
     }
 
-    /// Il punto `(x, y)` della pagina, in punti: `{"pos"}`, nullo fuori dal
-    /// testo. Di serie il testo è quello del corpo; con `header`, quello
-    /// dell'intestazione o del piè di pagina di quella pagina.
+    /// Il punto `(x, y)` della pagina, in punti: `{"pos"}`, nullo dove non c'è
+    /// testo. Di serie è quello che si vede lì (il corpo, una casella, una
+    /// nota); con `header`, quello dell'intestazione o del piè di pagina di
+    /// quella pagina, caselle comprese (vedi [`crate::clicks`]).
     pub fn hit(
         &mut self,
         handle: Handle,
@@ -550,17 +558,45 @@ impl Docs {
         y: f32,
         header: bool,
     ) -> Result<String, Failure> {
+        self.hit_with(handle, page, x, y, |doc, layout| {
+            if header {
+                clicks::in_band(layout, page, x, y)
+            } else {
+                clicks::under(doc, layout, page, x, y)
+            }
+        })
+    }
+
+    /// Come [`Docs::hit`], ma sempre nella storia `story`, anche fuori da dove
+    /// sta: la lettera più vicina. Così un trascinamento resta nel testo da cui
+    /// è partito; nullo se la pagina non la mostra.
+    pub fn hit_in(
+        &mut self,
+        handle: Handle,
+        page: usize,
+        x: f32,
+        y: f32,
+        story: StoryRef,
+    ) -> Result<String, Failure> {
+        self.hit_with(handle, page, x, y, |_, layout| {
+            clicks::within(layout, page, x, y, story)
+        })
+    }
+
+    fn hit_with(
+        &mut self,
+        handle: Handle,
+        page: usize,
+        x: f32,
+        y: f32,
+        find: impl FnOnce(&Document, &DocLayout) -> Option<Pos>,
+    ) -> Result<String, Failure> {
         let doc = self.doc(handle)?;
         let layout = doc.session.layout();
         if page >= layout.pages.len() || !x.is_finite() || !y.is_finite() {
             return Err(Failure::page(page));
         }
-        let story = if header {
-            geometry::header_story_at(&layout, page, y)
-        } else {
-            Some(StoryRef::Body)
-        };
-        let pos = story.and_then(|story| layout.hit(page, x, y, story));
+        let pos = find(&doc.session.doc, &layout);
         Ok(json!({ "pos": pos }).to_string())
     }
 
