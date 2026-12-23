@@ -42,6 +42,20 @@ describe("tab-switcher preview (T16)", () => {
     expect(host.querySelector(".sw-meta")?.textContent).toContain("Progetti");
   });
 
+  it("di un PDF dice le pagine e, accanto, quanto se n'è letto (T18 del margine)", async () => {
+    const draw = async (reading: { pages: number; pct: number } | null) => {
+      const host = document.createElement("aside");
+      const signal = new AbortController().signal;
+      await renderSwitcherPreview({ tab: { k: "doc", doc: "Libri/x.pdf" }, label: "x", folder: "Libri", where: "", reading, host, signal });
+      return host;
+    };
+    const read = await draw({ pages: 240, pct: 16 });
+    expect(read.querySelector(".sw-meta .sw-read")?.textContent).toBe("legato.read.switcher");
+    expect(read.querySelector(".sw-read")?.parentElement?.textContent).toBe("legato.read.pages · legato.read.switcher");
+    expect((await draw({ pages: 11, pct: 0 })).querySelector(".sw-read")).toBeNull();
+    expect((await draw(null)).querySelector(".sw-meta")?.textContent).toBe("Libri");
+  });
+
   it("disegna la vista predefinita per le linguette view e shell", async () => {
     const host = document.createElement("aside");
     const ac = new AbortController();

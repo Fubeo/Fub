@@ -82,3 +82,32 @@ describe("il puntino accanto al nome di un documento Word", () => {
     lease.release();
   });
 });
+
+describe("la riga di lettura nella testata", () => {
+  it("la testata di un PDF lungo la disegna; un altro file la toglie", async () => {
+    const { drawToolbar } = await import("./document-head");
+    const { frames } = await import("./document-frames");
+    const { panes } = await import("../state/document-controller-state");
+    const { layout, openIn } = await import("../state/layout");
+    const { recordReadPage } = await import("../ui/read-progress");
+    const id = layout.focus;
+    const doc = "Libri/Manuale.pdf";
+    const bar = document.createElement("div");
+    bar.className = "pane-head";
+    document.body.append(bar);
+    const standing = { element: document.createElement("span"), follow: () => {} };
+    frames.set(id, { id, toolbarEl: bar, standing, formatBar: { update: () => {} }, selectionBubble: { update: () => {} } } as unknown as Parameters<typeof frames.set>[1]);
+    const pages = { current: () => 5, furthest: () => 10, total: () => 20, subscribe: () => () => {} };
+    const pane = { id, root: bar, shown: { k: "doc", doc }, surface: { pages, modes: [] } } as unknown as Parameters<typeof drawToolbar>[0];
+    panes.set(id, pane);
+    openIn(id, doc);
+    drawToolbar(pane);
+    recordReadPage(doc, 10, 20);
+    expect(bar.querySelector<HTMLElement>(".ph-doc > .rp-bar")?.style.getPropertyValue("--rp")).toBe("50%");
+    openIn(id, "nota.md");
+    drawToolbar(pane);
+    expect(bar.querySelector(".rp-bar")).toBeNull();
+    panes.delete(id);
+    frames.delete(id);
+  });
+});
