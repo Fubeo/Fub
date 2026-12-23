@@ -31,7 +31,7 @@ non ha un secondo giudice: per ciò che accade su GitHub resta la
 
 ## Come segnalare
 
-Scrivi a `fabio99marchetti@gmail.com`, non in una issue. Bastano un link o una copia di ciò che è
+Scrivi a `fubeo.dev@gmail.com`, non in una issue. Bastano un link o una copia di ciò che è
 successo e due righe su come ti ha toccato. Il tuo nome non viene detto a
 nessuno, nemmeno alla persona segnalata, se non sei tu a volerlo.
 
