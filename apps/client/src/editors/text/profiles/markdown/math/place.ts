@@ -45,8 +45,8 @@ export function toBlock(state: EditorState, formula: FormulaAt): PlaceChange | n
   const tex = formula.tex.trim();
   if (!tex) return null;
   const { from, to } = formula.container;
-  const before = state.sliceDoc(from, formula.from).replace(/\s+$/, "");
-  const after = state.sliceDoc(formula.to, to).replace(/^\s+/, "");
+  const before = state.doc.sliceString(from, formula.from).replace(/\s+$/, "");
+  const after = state.doc.sliceString(formula.to, to).replace(/^\s+/, "");
   const head = before ? `${before}\n\n` : "";
   const insert = `${head}$$\n${tex}\n$$${after ? `\n\n${after}` : ""}`;
   return { changes: { from, to, insert }, at: from + head.length, tex };

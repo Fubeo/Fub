@@ -81,7 +81,7 @@ function folded(text: string): string {
 function ownText(state: EditorState, blocks: readonly Block[], index: number): string {
   const block = blocks[index]!;
   const to = subtreeEnd(blocks, index) > index + 1 ? Math.max(block.from, blocks[index + 1]!.from - 1) : block.to;
-  const lines = state.sliceDoc(block.from, to).split(/\r?\n/u);
+  const lines = state.doc.sliceString(block.from, to).split(/\r?\n/u);
   while (lines.length > 1 && (LONE_ID.test(lines[lines.length - 1]!) || lines[lines.length - 1]!.trim() === "")) lines.pop();
   const last = lines.length - 1;
   lines[last] = lines[last]!.replace(ID_AT_END, "");
@@ -220,11 +220,11 @@ function insertLink(
 ): boolean {
   // Il `^^parole` che si sostituisce: se intanto è andato via, il link non ha
   // più un posto.
-  if (!range || view.state.sliceDoc(range.from, range.from + 2) !== "^^" || !target.writable()) {
+  if (!range || view.state.doc.sliceString(range.from, range.from + 2) !== "^^" || !target.writable()) {
     port.notify(liveStrings.t("blocks.vault.orphan", { name: target.name }));
     return false;
   }
-  const after = view.state.sliceDoc(range.to, range.to + 2);
+  const after = view.state.doc.sliceString(range.to, range.to + 2);
   const insert = after === "]]" || after.startsWith("|") ? link : `${link}]]`;
   const changes = view.state.changes([{ from: range.from, to: range.to, insert }, ...(also ? [also] : [])]);
   view.dispatch({

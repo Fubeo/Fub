@@ -173,7 +173,7 @@ function nelCampo(page, k, h) {
 /// Una cella: il clic la sceglie, il doppio clic ci scrive dentro. Un campo
 /// (una proprietà) si apre col primo clic. Il cursore è quello della pagina,
 /// perché cella e campo hanno il loro piccolo editor.
-async function nellaCella(page, { ago, k = 2, campo, inFondo }, prima, punto) {
+async function nellaCella(page, { ago, k = 2, campo }, prima, punto) {
   const difetti = [];
   if (!campo) await page.mouse.dblclick(punto.x, punto.y);
   await page.mouse.move(2, 2);
@@ -187,7 +187,7 @@ async function nellaCella(page, { ago, k = 2, campo, inFondo }, prima, punto) {
   await page.keyboard.type("q");
   await ferma(page);
   const scritta = await page.evaluate(() => document.activeElement?.value ?? document.activeElement?.textContent ?? "");
-  const attesa = inFondo ? `${ago}q` : `${ago.slice(0, k)}q${ago.slice(k)}`;
+  const attesa = `${ago.slice(0, k)}q${ago.slice(k)}`;
   if (!scritta.includes(attesa)) difetti.push(`la lettera battuta non è dove doveva (${scritta.slice(0, 40)} invece di ${attesa})`);
   await page.keyboard.press("Escape");
   await ferma(page);

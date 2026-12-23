@@ -62,8 +62,11 @@ import {
   toggleEmbed,
   toggleWikilink,
 } from "./commands";
+import { besideAddress, isAddressLine } from "./block-id";
+import { perBlock } from "./per-block";
 import { decodeDestination, escapeLinkLabel, linkDestination, normalizeLabel } from "./link-syntax";
 import { CALLOUT_TYPES } from "./kinds";
+import { EDIT_FORMULA_ACTION, EDIT_FORMULA_CHORD, editFormulaCommand, formulaAtCursor } from "./math-open";
 import { changePageClasses, writablePageClasses } from "./page/classes";
 import { PAGE_FONTS, PAGE_WIDE_ACTION, pageFontAction } from "./page/page-action-ids";
 
@@ -163,7 +166,7 @@ function rewriteSetext(state: EditorState, setext: Setext, level: number): Chang
 /// scrivere; dieci righe vuote in una selezione no) e senza il codice.
 function proseLines(state: EditorState): Line[] {
   const lines = selectedLines(state);
-  const chosen = lines.length > 1 ? lines.filter((line) => line.text.trim() !== "") : lines;
+  const chosen = lines.length > 1 ? lines.filter((line) => line.text.trim() !== "" && !isAddressLine(line.text)) : lines;
   return chosen.filter((line) => !isStrictlyInsideCode(state, line.from));
 }
 
@@ -219,7 +222,7 @@ function setHeading(level: number): StateCommand {
       const from = line.from + start;
       const to = from + (match ? match[0].length : /^ {0,3}/.exec(line.text.slice(start))![0].length);
       const insert = next > 0 ? `${"#".repeat(next)} ` : "";
-      if (state.sliceDoc(from, to) !== insert) specs.push({ from, to, insert });
+      if (state.doc.sliceString(from, to) !== insert) specs.push({ from, to, insert });
     }
     return dispatchChanges(state, dispatch, specs) || specs.length === 0;
   };
@@ -365,6 +368,8 @@ function columnsOf(count: number): StateCommand {
   const last = lines[lines.length - 1]!;
   const chunks: string[][] = [];
   for (const line of lines) {
+    // Un indirizzo su una riga sua resta col blocco che chiude.
+    if (isAddressLine(line.text) && chunks.length > 1) { chunks.pop(); chunks[chunks.length - 1]!.push(""); }
     if (line.text.trim() === "") { if (chunks.length > 0 && chunks[chunks.length - 1]!.length > 0) chunks.push([]); continue; }
     if (chunks.length === 0) chunks.push([]);
     chunks[chunks.length - 1]!.push(line.text);
@@ -666,7 +671,7 @@ const insertLinkCard: StateCommand = ({ state, dispatch }) =>
 const insertMention: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false;
   const range = state.selection.main;
-  const before = state.sliceDoc(Math.max(0, range.from - 1), range.from);
+  const before = state.doc.sliceString(Math.max(0, range.from - 1), range.from);
   const insert = before === "" || /\s/.test(before) ? "@" : " @";
   dispatch(state.update({
     changes: { from: range.from, to: range.to, insert },
@@ -683,7 +688,7 @@ const insertMention: StateCommand = ({ state, dispatch }) => {
 const insertTable: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false;
   const range = state.selection.main;
-  const selected = state.sliceDoc(range.from, range.to);
+  const selected = state.doc.sliceString(range.from, range.to);
   const rows = selected.split(/\r?\n/).filter((row) => row.trim() !== "");
   if (!range.empty && rows.length > 0 && rows.every((row) => row.includes("\t"))) {
     const cells = rows.map((row) => row.split("\t").map((cell) => cell.trim().replace(/\|/g, "\\|")));
@@ -847,7 +852,7 @@ function insertInline(text: string): StateCommand {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
     const range = state.selection.main;
-    const before = state.sliceDoc(Math.max(0, range.from - 1), range.from);
+    const before = state.doc.sliceString(Math.max(0, range.from - 1), range.from);
     const insert = `${before === "" || /\s/.test(before) ? "" : " "}${text} `;
     dispatch(state.update({
       changes: { from: range.from, to: range.to, insert },
@@ -993,28 +998,28 @@ export function relinkImage(url: string, link: string): StateCommand {
     const imageLabels = new Set<string>();
     const linkLabels = new Set<string>();
     const definitions: { label: string; from: number; to: number }[] = [];
-    const names = (target: SyntaxNode | null) => target !== null && decodeDestination(state.sliceDoc(target.from, target.to)) === url;
+    const names = (target: SyntaxNode | null) => target !== null && decodeDestination(state.doc.sliceString(target.from, target.to)) === url;
     syntaxTree(state).iterate({
       enter(node) {
         if (node.name === "LinkReference") {
           const label = node.node.getChild("LinkLabel");
           const target = node.node.getChild("URL");
           if (label && target && names(target)) {
-            definitions.push({ label: normalizeLabel(state.sliceDoc(label.from + 1, label.to - 1)), from: target.from, to: target.to });
+            definitions.push({ label: normalizeLabel(state.doc.sliceString(label.from + 1, label.to - 1)), from: target.from, to: target.to });
           }
           return false;
         }
         if (node.name !== "Image" && node.name !== "Link") return;
         const marks = node.node.getChildren("LinkMark");
-        const closer = marks.find((mark) => state.sliceDoc(mark.from, mark.from + 1) === "]");
+        const closer = marks.find((mark) => state.doc.sliceString(mark.from, mark.from + 1) === "]");
         if (!marks[0] || !closer) return;
-        if (marks.some((mark) => mark.from > closer.from && state.sliceDoc(mark.from, mark.from + 1) === "(")) {
+        if (marks.some((mark) => mark.from > closer.from && state.doc.sliceString(mark.from, mark.from + 1) === "(")) {
           const target = node.node.getChild("URL");
           if (node.name === "Image" && target && names(target)) changes.push({ from: target.from, to: target.to, insert: destination });
           return;
         }
         const reference = node.node.getChild("LinkLabel");
-        const label = (reference ? state.sliceDoc(reference.from + 1, reference.to - 1) : "") || state.sliceDoc(marks[0].to, closer.from);
+        const label = (reference ? state.doc.sliceString(reference.from + 1, reference.to - 1) : "") || state.doc.sliceString(marks[0].to, closer.from);
         (node.name === "Image" ? imageLabels : linkLabels).add(normalizeLabel(label));
       },
     });
@@ -1105,7 +1110,7 @@ function colorActions(): [string, MarkdownAction][] {
   for (const [kind, prefix] of [["text", "markdown.color"], ["fill", "markdown.background"]] as const) {
     for (const color of [null, ...CONTENT_COLORS]) {
       entries.push([`${prefix}.${color ?? "default"}`, {
-        run: setContentColor(kind, color),
+        run: perBlock(setContentColor(kind, color)),
         active: (state) => colorsAt(state)[kind] === color,
         applicable: colorApplies(kind, color),
         prose: true,
@@ -1137,7 +1142,7 @@ function pageActions(): [string, MarkdownAction][] {
 
 /// Id → azione. L'ordine non conta: quello della barra è della dichiarazione
 /// del plugin.
-export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map<string, MarkdownAction>([
+const ACTIONS: readonly (readonly [string, MarkdownAction])[] = [
   ["markdown.paragraph", { run: setHeading(0), active: headingActive(0), prose: true }],
   ["markdown.heading.1", heading(1)],
   ["markdown.heading.2", heading(2)],
@@ -1159,9 +1164,10 @@ export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map<str
   ["markdown.highlight", { run: toggleHighlight, active: pressed("highlight"), prose: true }],
   ["markdown.code", { run: toggleInlineCode, active: pressed("code"), chord: "Mod-`" }],
   ["markdown.math", { run: toggleInlineMath, active: pressed("math"), prose: true }],
+  [EDIT_FORMULA_ACTION, { run: editFormulaCommand, applicable: formulaAtCursor, chord: EDIT_FORMULA_CHORD }],
   ["markdown.comment", { run: toggleComment, active: pressed("comment"), prose: true }],
   ["markdown.clear", { run: clearFormatting, applicable: wouldRun(clearFormatting), prose: true }],
-  ["markdown.link", { run: toggleLink, active: pressed("link"), prose: true }],
+  ["markdown.link", { run: perBlock(toggleLink), active: pressed("link"), prose: true }],
   ["markdown.wikilink", {
     run: toggleWikilink,
     active: pressed("wikilink"),
@@ -1183,7 +1189,7 @@ export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map<str
       return target === null ? null : insertInline(`![[${target}]]`);
     },
   }],
-  ["markdown.image", { run: insertImage, prose: true }],
+  ["markdown.image", { run: perBlock(insertImage), prose: true }],
   ["markdown.footnote", { run: insertFootnote, prose: true }],
   ["markdown.footnote.delete", {
     run: deleteFootnote,
@@ -1291,7 +1297,21 @@ export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map<str
   ["markdown.table.sort.descending", { ...tableAction(sortTableRows(-1)), chord: "Mod-Alt-Shift-s" }],
   ...colorActions(),
   ...pageActions(),
-]);
+];
+
+export const MARKDOWN_ACTIONS: ReadonlyMap<string, MarkdownAction> = new Map(ACTIONS.map(([id, action]) => {
+  const { withParams } = action;
+  const run = besideAddress(action.run);
+  if (!withParams) return [id, { ...action, run }];
+  return [id, {
+    ...action,
+    run,
+    withParams: (params) => {
+      const command = withParams(params);
+      return command && (command === action.run ? run : besideAddress(command));
+    },
+  }];
+}));
 
 /// Lo stato di un'azione del catalogo, già deciso per chi non scrive (sola
 /// lettura, modalità di lettura: lo decide chi chiama).

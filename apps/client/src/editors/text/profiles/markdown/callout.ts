@@ -12,6 +12,7 @@ import { t } from "../../../../i18n/strings";
 import { liveStrings } from "./strings";
 import { calloutHead } from "./callout-head";
 import { listItem } from "../../../../rules/syntax";
+import { withLineBreaks } from "../../line-breaks";
 
 /// Il nome di un tipo come si legge, nella lingua dell'interfaccia (#136): il
 /// file tiene la parola di Obsidian (`[!tip]`), la pastiglia dice «Consiglio».
@@ -200,8 +201,8 @@ export function moveToColumn(dir: 1 | -1): StateCommand {
     if (!column) return false;
     const empty = state.doc.lineAt(column.to).from === column.from;
     if (empty && !state.readOnly) {
-      const insert = `${state.lineBreak}> > `;
-      dispatch(state.update({ changes: { from: column.to, insert }, selection: { anchor: column.to + insert.length }, scrollIntoView: true, userEvent: "input" }));
+      const insert = "\n> > ";
+      dispatch(state.update({ changes: { from: column.to, insert: withLineBreaks(state, insert) }, selection: { anchor: column.to + insert.length }, scrollIntoView: true, userEvent: "input" }));
     } else {
       dispatch(state.update({ selection: { anchor: column.to }, scrollIntoView: true, userEvent: "select" }));
     }

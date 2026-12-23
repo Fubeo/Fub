@@ -7,7 +7,6 @@
 //   della parola: scorre di tanto, come per i segni;
 // - `clic`: quanti clic aprono l'elemento (un'immagine, un diagramma: il primo li sceglie);
 // - `cella`: la parola sta in una cella (clic la sceglie, doppio clic ci scrive);
-//   `inFondo`: il campo si apre col cursore in fondo, con la ragione in `perche`;
 // - `capo`: l'elemento sta in cima alla nota (le proprietà); `campo`: un clic apre un campo di testo al suo posto;
 // - `cornice`: il riquadro dell'elemento a riposo e aperto (due selettori),
 //   che deve restare lo stesso: bordi a sinistra e a destra, fondo, e in alto;
@@ -70,7 +69,7 @@ export const CASI = [
   // ── Blocchi ──
   { nome: "codice", testo: "```js\nlet uno = 1;\nlet due = 2;\n```", ago: "due", cornice: [".cm-fub-codeblock", ".cm-fub-codeblock"] },
   { nome: "codice rientrato", testo: "    let uno = 1;\n    let due = 2;", ago: "due" },
-  { nome: "tabella", testo: "| Voce | Costo |\n| --- | --- |\n| Pane | tre |\n| Latte | due |", ago: "Latte", cella: true, inFondo: true, perche: "difetto noto: la griglia dei fogli apre la cella col cursore in fondo al testo, non sulla lettera cliccata (editors/grid, _doubleClick)" },
+  { nome: "tabella", testo: "| Voce | Costo |\n| --- | --- |\n| Pane | tre |\n| Latte | due |", ago: "Latte", cella: true },
   { nome: "proprietà", testo: "---\nautore: Giovanna Russo\n---", ago: "Giovanna", capo: true, campo: true },
   { nome: "dettagli", testo: "<details>\n<summary>Il riassunto</summary>\n\nIl contenuto nascosto\n\n</details>", ago: "riassunto", sorgente: "i dettagli aperti si scrivono come HTML" },
   { nome: "nota a piè di pagina", testo: "Il treno[^1] parte.\n\n[^1]: La spiegazione breve", ago: "spiegazione" },

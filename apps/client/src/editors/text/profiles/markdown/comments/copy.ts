@@ -20,6 +20,7 @@ import type { SyntaxForm } from "../../../../../host/contract";
 import { openLifetime, type Lifetime } from "../../../../../ui/lifetime";
 import { threadsIn } from "./threads";
 import { threadCuts, type Range } from "./syntax";
+import { fileText } from "../../../line-breaks";
 
 /// Il tipo degli appunti con cui un taglio porta il Markdown col commento
 /// intero, da Fub a Fub. Gli altri programmi non lo leggono.
@@ -40,7 +41,7 @@ export function writeNoteCopy(data: DataTransfer, html: string): void {
 /// selezione perdono i segni e i messaggi che vi cadono, quelli interi
 /// restano come sono.
 export function copiedMarkdown(state: EditorState, from: number, to: number, forms?: readonly SyntaxForm[]): string {
-  const text = state.sliceDoc(from, to);
+  const text = fileText(state, from, to);
   if (from >= to || !text.includes("{") && !text.includes("}")) return text;
   const drop: Range[] = [];
   for (const thread of threadsIn(state, from, to, forms)) {
@@ -57,10 +58,10 @@ export function copiedMarkdown(state: EditorState, from: number, to: number, for
   let out = "";
   let at = from;
   for (const cut of drop) {
-    if (cut.from > at) out += state.sliceDoc(at, cut.from);
+    if (cut.from > at) out += fileText(state, at, cut.from);
     at = Math.max(at, cut.to);
   }
-  return out + state.sliceDoc(at, to);
+  return out + fileText(state, at, to);
 }
 
 /// Il Markdown di una selezione da copiare, un tratto per riga di
@@ -163,7 +164,7 @@ export function commentCopy(forms?: readonly SyntaxForm[]): Extension {
   return EditorView.clipboardOutputFilter.of((text, state) => {
     const ranges = state.selection.ranges.filter((range) => !range.empty);
     if (ranges.length === 0) return text;
-    if (ranges.map((range) => state.sliceDoc(range.from, range.to)).join(state.lineBreak) !== text) return text;
+    if (ranges.map((range) => fileText(state, range.from, range.to)).join(state.lineBreak) !== text) return text;
     return ranges.map((range) => copiedMarkdown(state, range.from, range.to, forms)).join(state.lineBreak);
   });
 }

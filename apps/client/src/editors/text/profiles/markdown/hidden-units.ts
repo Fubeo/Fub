@@ -50,7 +50,7 @@ const inText = (unit: Unit, span: Span): boolean => unit.openTo <= span.from && 
 
 /// L'elemento dell'albero di cui `span` è un segno.
 function fromTree(state: EditorState, span: Span): Unit | null {
-  const slice = (from: number, to: number) => state.sliceDoc(from, to);
+  const slice = (from: number, to: number) => state.doc.sliceString(from, to);
   for (let node: SyntaxNode | null = syntaxTree(state).resolveInner(span.from, 1); node; node = node.parent) {
     if (!holds(node, span)) continue;
     const unit = unitOf(slice, node);
@@ -94,7 +94,7 @@ export function hiddenUnits(state: EditorState, hidden: readonly Span[]): Unit[]
   const covered = (unit: Unit, span: Span) =>
     holds({ from: unit.from, to: unit.openTo }, span) || holds({ from: unit.closeFrom, to: unit.to }, span);
   for (const span of hidden) {
-    const text = state.sliceDoc(span.from, span.to);
+    const text = state.doc.sliceString(span.from, span.to);
     if (/^(?:\{==|==\}|\{>>)/.test(text)) continue;
     const line = state.doc.lineAt(span.from);
     if (LEADING.has(syntaxTree(state).resolveInner(span.from, 1).name)) continue;

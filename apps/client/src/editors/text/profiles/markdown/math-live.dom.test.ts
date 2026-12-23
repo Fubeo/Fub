@@ -6,7 +6,7 @@ import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { markdownGrammar } from "./grammar";
 import { livePreview } from "./livepreview";
 import { liveReveal, mathClassic, type RevealPolicy } from "../../live-reveal";
-import { blockTex, blockTexRange, setTex } from "./math-live";
+import { blockTex, blockTexRange } from "./math-live";
 import { parsedView } from "./test-support";
 
 vi.mock("katex", () => ({ default: { render(tex: string, el: HTMLElement) { el.textContent = `«${tex}»`; } } }));
@@ -41,12 +41,6 @@ const settle = () => new Promise((done) => setTimeout(done, 0));
 const field = () => document.querySelector<HTMLInputElement>(".cm-fub-math-popover input");
 
 describe("le regole", () => {
-  it("il TeX nuovo riscrive soltanto i byte fra i dollari", () => {
-    const state = EditorState.create({ doc: "x $a+b$ e $$c$$ y" });
-    expect(state.update(setTex(state, { from: 2, to: 7, tex: "a+b" }, "a^2")).state.doc.toString()).toBe("x $a^2$ e $$c$$ y");
-    expect(state.update(setTex(state, { from: 10, to: 15, tex: "c" }, "d")).state.doc.toString()).toBe("x $a+b$ e $$d$$ y");
-  });
-
   it("il TeX di un blocco è senza dollari e senza id", () => {
     expect(blockTex("$$\nE = mc^2\n$$")).toBe("E = mc^2");
     expect(blockTex("$$ x $$ ^eq")).toBe("x");
@@ -90,6 +84,19 @@ describe("con `mai` e i tasti di Vim", () => {
     field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(field()).toBeNull();
     expect(view.state.doc.toString()).toBe("x $a$ y");
+  });
+
+  it("il riquadro segue la sua formula, e si chiude quando un altro la cambia", () => {
+    const view = mount("x $a$ y", 2);
+    view.focus();
+    press(view, "ArrowRight");
+    view.dispatch({ changes: { from: 0, insert: "sopra\n\n" } });
+    field()!.value = "a+b";
+    field()!.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(view.state.doc.toString()).toBe("sopra\n\nx $a+b$ y");
+    view.dispatch({ changes: { from: 10, to: 13, insert: "altro" } });
+    expect(field()).toBeNull();
+    expect(view.state.doc.toString()).toBe("sopra\n\nx $altro$ y");
   });
 
   it("un blocco $$ col cursore dentro ha la resa sotto", async () => {

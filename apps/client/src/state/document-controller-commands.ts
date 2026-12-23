@@ -36,6 +36,7 @@ import {
 import { registerShellCommand } from "../ui/commands";
 import { toggleBlocks } from "./blocks-choice";
 import { COMMENT_ACTION } from "../editors/text/profiles/markdown/comments/discussions";
+import { EDIT_FORMULA_ACTION } from "../editors/text/profiles/markdown/math-open";
 import type { LiveCommandTargets } from "../editors/spatial/live/commands";
 import { notify } from "../ui/notify";
 import { unmountViewFromPane } from "../ui/views";
@@ -193,6 +194,17 @@ export function registerCommands(): void {
     layer: "document",
     available: () => editorActionEnabled(COMMENT_ACTION),
     run: () => void runEditorAction(COMMENT_ACTION),
+  });
+  // «Modifica la formula» del cursore, nel campo visuale: la stessa azione di
+  // Ctrl Alt X e del pulsante sulla resa (`markdown.math.edit`). Dove il
+  // cursore non tocca una formula il comando non si offre.
+  registerShellCommand({
+    id: "shell.formula.edit",
+    title: "commands.formula.edit",
+    description: "commands.formula.edit.desc",
+    layer: "document",
+    available: () => editorActionEnabled(EDIT_FORMULA_ACTION),
+    run: () => void runEditorAction(EDIT_FORMULA_ACTION),
   });
   // La vista sorgente di una scheda (ADR 0203): lo stesso documento, sulla
   // stessa sessione, nella superficie che la sua dichiara come sorgente — un
