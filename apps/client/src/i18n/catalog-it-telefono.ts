@@ -834,6 +834,7 @@ export const IT_TELEFONO = {
   "«{doc}» è stato cambiato da un'altra applicazione mentre avevi modifiche non salvate: niente è stato sovrascritto, e al prossimo salvataggio sceglierai quale testo tenere.",
 "document.changed_on_disk":
   "«{doc}» è cambiato su disco mentre avevi modifiche non salvate: le tue restano, e al salvataggio sceglierai quale testo tenere.",
+"document.deleted_lost": "«{doc}»: l'ultima modifica non è arrivata prima che il file sparisse, e non c'è nemmeno nella bozza",
 "document.deleted_dirty":
   "«{doc}» è stato cancellato da fuori mentre avevi modifiche non salvate: il testo è conservato in bozza. Puoi ricrearlo adesso o recuperarlo al prossimo avvio.",
 "document.removed_dirty_here":
@@ -856,6 +857,7 @@ export const IT_TELEFONO = {
 // Il testo che un editor tiene ancora per sé (la cella aperta di un foglio) non
 // è entrato nel documento: la chiusura si ferma, e dice di quale e perché.
 "document.held": "{doc}: {reason}",
+"document.refused_text": "«{text}» non è entrato in {name} e non è più aperto: riscrivilo se ti serve",
 "document.held_refused":
   "l'ultimo testo scritto non è entrato nel documento, controllalo e riprova",
 // Un rifiuto che si ripete dice come uscirne.
@@ -870,6 +872,10 @@ export const IT_TELEFONO = {
 "document.held_lost_why": "l'ultima modifica è stata rifiutata e non è rimasta aperta ({reason}): se ti serve, rifalla",
 "document.held_no_answer":
   "l'ultimo testo scritto non è ancora entrato nel documento, riprova fra poco",
+// Il motore di un documento Word è caduto mentre si chiudeva: ciò che aveva
+// dopo l'ultima bozza non c'è più, e chi chiude deve saperlo prima di uscire.
+"document.engine_lost":
+  "il motore del documento si è fermato e le ultime modifiche possono mancare, controllale prima di chiudere",
 // La chiusura si ferma perché quel testo non ha nessuna copia sul disco, né
 // il documento né una bozza: chi legge deve sapere che è ancora soltanto qui.
 "document.close_unprotected":

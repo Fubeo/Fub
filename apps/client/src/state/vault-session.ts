@@ -29,7 +29,7 @@ import { setPrimaryViews } from "../ui/primary-views";
 import { loadOrganization } from "./organization";
 import { preferredPaneMode } from "./pane-mode";
 import { enterVault, leaveVault } from "./kernel";
-import { emit, loadActiveSpace, loadExpanded, loadExplorerSort, state } from "./store";
+import { emit, enterVaultVisit, leaveVaultVisit, loadActiveSpace, loadExpanded, loadExplorerSort, state } from "./store";
 import { beforeNote, loadCommandSpecs } from "./vault";
 import { captureOpenSpots, flushSpots, loadSpots } from "./resume";
 import { flushReadProgress } from "../ui/read-progress";
@@ -239,7 +239,7 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     if (info.unread.length > 0) {
       ports.notify(plural(info.unread.length, "vault.partial.one", "vault.partial"), "guasto");
     }
-    state.vaultRoot = info.root;
+    enterVaultVisit(info.root);
     state.handledExtensions =
       info.extensions.length > 0 ? info.extensions : state.handledExtensions;
     // Lo stato di vista di **questo** vault (§11.2): come lo si stava guardando.
@@ -425,6 +425,8 @@ export function createVaultSession(ports: VaultSessionPorts): VaultSession {
     if (!root || !alive()) return;
     if (!await emptied(alive)) return;
     try {
+      // Da qui l'host non sa più niente di quel vault, finché non si riapre.
+      leaveVaultVisit();
       await closeLeftVault(root);
       if (!alive()) return;
       await openVaultPath(root, alive, true);

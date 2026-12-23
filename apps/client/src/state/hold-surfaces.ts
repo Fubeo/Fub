@@ -5,10 +5,10 @@
 // Lo usano le strade che portano via la pagina: la chiusura della finestra e
 // quella del vault.
 import { t } from "../i18n/strings";
-import { freezeDocumentSurfaces } from "./document-controller";
+import { freezeDocumentSurfaces, showHeldDocuments } from "./document-controller";
 import { documentSessions } from "./document-session";
 import { Closing, HELD_WAIT_MS, type HeldRefusal } from "./document-session-held";
-import { commitFields, fieldsHold } from "./open-fields";
+import { commitFields, fieldsHold, focusedField } from "./open-fields";
 
 /// Quanto si aspetta in tutto che superfici e campi registrino. Con i 15 secondi
 /// delle finestre di documento che non rispondono sta sotto l'attesa dell'host
@@ -39,8 +39,8 @@ let left: HTMLElement | null = null;
 /// scrivono lì, e una scorciatoia da tastiera non glielo toglie. Ciò che ne
 /// parte ha un giro per cominciare.
 async function leaveField(): Promise<void> {
-  const at = document.activeElement as HTMLElement | null;
-  if (!at || !(at.isContentEditable || at.matches("input, textarea, select"))) return;
+  const at = focusedField();
+  if (!at) return;
   left ??= at;
   at.blur();
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -70,7 +70,7 @@ export async function recordEverything(closing: Closing): Promise<readonly HeldR
   left = null;
   do {
     const refused = await documentSessions.recordHeld(undefined, remaining(), closing);
-    if (refused.length === 0) refused.push(...await commitFields(remaining(), written));
+    if (refused.length === 0) refused.push(...await commitFields(remaining(), written, closing));
     if (refused.length > 0) {
       giveBackFocus();
       return refused;
@@ -80,7 +80,7 @@ export async function recordEverything(closing: Closing): Promise<readonly HeldR
       return [{ doc: "Fub", reason: t("document.held_no_answer") }];
     }
     await leaveField();
-  } while (documentSessions.holdsText(closing) || documentSessions.writesInFlight(closing) || fieldsHold());
+  } while (documentSessions.holdsText(closing) || documentSessions.writesInFlight(closing) || fieldsHold(closing));
   return [];
 }
 
@@ -92,7 +92,12 @@ export async function recordEverything(closing: Closing): Promise<readonly HeldR
 /// sincrono del controllo. Un tasto arriva solo fra un compito e l'altro.
 export async function holdDocumentSurfaces(closing: Closing): Promise<readonly HeldRefusal[]> {
   const refused = await recordEverything(closing);
-  if (refused.length > 0) return refused;
+  if (refused.length > 0) {
+    // Un foglio da parte che tiene la formula rifiutata torna davanti: lì la si
+    // corregge o la si lascia.
+    await showHeldDocuments(refused.map(({ doc }) => doc)).catch((error: unknown) => console.error(error));
+    return refused;
+  }
   try {
     freezeDocumentSurfaces(true);
   } catch (error) {

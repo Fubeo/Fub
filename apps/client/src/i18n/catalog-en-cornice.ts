@@ -157,6 +157,29 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "recovery.no_backup": "no previous file",
 "recovery.restart": "Restart Fub to apply recovery.",
 "help.not_found": "Choose another folder or check that it still exists.",
+"document.recreate.reborn":
+  "“{doc}” is back, with a different text: Fub did not touch it. Here you see yours: compare the two and choose which to keep.",
+"document.recreate.reborn_elsewhere":
+  "“{doc}” is back in the previous vault, with a different text: Fub did not touch it. {kept}",
+"document.recreate.reborn_closed":
+  "“{doc}” had come back with a different text, but it is no longer open: Fub did not touch it. {kept} You can try again.",
+"document.recreate.vault_closed":
+  "The vault of “{doc}” is no longer open: Fub cannot tell whether the file is there. {kept} Reopen that vault, then press “Recreate the note” again.",
+"document.recreate.maybe_draft": "If it was kept as a draft, what you had written will be offered again when you reopen that vault; otherwise it is only in this notice: do not close it.",
+"document.recreate.reborn_undrafted":
+  "“{doc}” is back, with a different text: Fub did not touch it. Yours is open here, but it cannot be saved as a draft: choose which to keep before closing Fub, or try again.",
+"document.recreate.reborn_not_opened":
+  "“{doc}” is back, with a different text: Fub did not touch it, but it cannot be opened: {reason}. What you had written is still here: you can try again.",
+"document.recreate.busy":
+  "“{doc}” is back and has other unsaved changes: Fub did not touch anything. {kept} Save those changes, then press “Recreate the note” again.",
+"document.recreate.sheet_missing":
+  "The spreadsheet “{doc}” cannot be recreated from here: the file is gone, and Fub only has the cells you typed. {kept} If the file comes back, press “Recreate the note” again.",
+"document.recreate.in_draft": "What you had written is kept as a draft: Fub offers it again when you reopen its vault.",
+"document.recreate.in_history": "What you had written is in the note's History.",
+"document.recreate.only_here": "What you had written is only in this notice: do not close it.",
+"document.recreate.kept_note": "Unsaved text from when the note was removed, set aside on {when}",
+"document.recreate.not_opened": "“{doc}” was recreated, but it cannot be opened: {reason}.",
+"document.recreate.failed": "“{doc}” was not recreated: {reason}. Your text is still here: you can try again.",
 "help.already_exists": "Choose another destination.",
 "help.conflict": "Check concurrent changes before retrying.",
 "help.io": "Check available disk space and retry.",
@@ -654,6 +677,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.workbook.apply_failed": "The change did not go in: {error}",
 "grid.workbook.not_loaded": "These cells are not read yet: try again in a moment.",
 "grid.workbook.journal_invalid": "The pending changes cannot be read, and the grid adds no more.",
+"grid.workbook.refused_text": "Not entered: “{text}”.",
 "grid.workbook.too_many": "Too many pending changes: save, then go on.",
 "grid.workbook.formula": "This workbook takes no formulas. For text that starts with =, type an apostrophe first.",
 "grid.workbook.command_off": "The command cannot run here: {reason}",
@@ -669,6 +693,10 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.draft.changed": "While you were writing in {cell}, the cell changed: it now holds “{theirs}”.",
 "grid.draft.keep": "Keep yours",
 "grid.draft.take": "Take the new one",
+"grid.draft.locked": "The sheet became read-only while you were typing.",
+"grid.draft.hidden": "The cell you were typing in was hidden.",
+"grid.draft.moved": "The rows or columns of the sheet may have moved while you were typing, and the text could have landed in another cell.",
+"grid.draft.copied": "It is also on the clipboard.",
 "grid.draft.gone": "The cell you were writing is gone: “{draft}” was not entered.",
 "grid.leap.lost": "What you pressed after that did not enter the sheet: do it again.",
 "grid.leap.clipboard_late": "The clipboard did not answer in time: cut or paste again.",

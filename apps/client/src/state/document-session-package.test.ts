@@ -13,6 +13,7 @@ import {
   type PackageSessionEvent,
   type PackageSessionPort,
 } from "./document-session-package";
+import { HELD_WAIT_MS } from "./document-session-held";
 import { fakeApi } from "./document-session-test-support";
 
 const DOC = "lettera.docx";
@@ -328,10 +329,135 @@ describe("la sessione del pacchetto", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(lease.engine.text).toBe("in bozza");
     expect(lease.notice()).toBe("crashed");
-    expect(seen).toContainEqual({ kind: "reopened" });
+    expect(seen).toContainEqual({ kind: "reopened", moved: true });
     expect(lease.saveState()).toBe("non_salvato");
     await vi.advanceTimersByTimeAsync(400);
     expect(fileText(r)).toBe("in bozza");
+  });
+
+  it("un comando ancora in viaggio conta come una modifica, finché non finisce", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const landed = lease.command();
+    expect(lease.saveState()).toBe("non_salvato");
+    expect(r.sessions.dirtyIds()).toEqual([DOC]);
+    expect(r.sessions.protectNow()).toEqual([DOC]);
+    landed();
+    landed();
+    // Non ha cambiato niente: si torna puliti, senza scrivere.
+    expect(lease.saveState()).toBe("salvato");
+    expect(r.sessions.protectNow()).toEqual([]);
+    expect(r.port.writePackage).not.toHaveBeenCalled();
+  });
+
+  it("un cambio sul disco aspetta i comandi in viaggio, e non rilegge sotto di loro", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const landed = lease.command();
+    const change = r.sessions.handleExternalChange(DOC, WATCHER)!;
+    await vi.advanceTimersByTimeAsync(10);
+    expect(lease.engine.opened).toEqual(["disco"]);
+    lease.engine.text = "disco e ciao";
+    lease.edited("a");
+    landed();
+    expect(await change).toEqual({ kind: "warning", cause: "altra_app" });
+    expect(lease.engine.opened).toEqual(["disco"]);
+  });
+
+  it("un comando in viaggio che non cambia niente non lascia a schermo il file di prima", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const landed = lease.command();
+    r.state.files.get(DOC)!.bytes = enc("da fuori");
+    const change = r.sessions.handleExternalChange(DOC, WATCHER)!;
+    await vi.advanceTimersByTimeAsync(10);
+    landed();
+    expect(await change).toMatchObject({ kind: "reloaded" });
+    expect(lease.engine.text).toBe("da fuori");
+  });
+
+  it("chi chiude chiede al motore solo i byte: a salvare, una volta, è chi salva", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    // Il rifiuto manda il lavoro in bozza, e il motore ci mette un po' a darla.
+    r.port.writePackage.mockImplementation(async () => {
+      lease.engine.gate = new Promise((done) => setTimeout(done, 20));
+      throw new Error("disco pieno");
+    });
+    lease.engine.text = "disco e ciao";
+    lease.edited("a");
+    const recorded = r.sessions.recordHeld(DOC);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await recorded).toEqual([]);
+    expect(r.port.writePackage).not.toHaveBeenCalled();
+    void r.sessions.flush(DOC);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(r.port.writePackage).toHaveBeenCalledTimes(1);
+    expect(lease.saveState()).toBe("fallito");
+  });
+
+  it("la bozza di ciò che si scrive durante un salvataggio passa alla revisione nuova: un guasto la riprende", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const slow = deferred();
+    r.port.writePackage.mockRejectedValue(new Error("disco pieno"));
+    r.port.writePackage.mockImplementationOnce(async (header, bytes) => {
+      await slow.promise;
+      return fakeDocumentPackageApi(r.state).writePackage(header, bytes);
+    });
+    lease.engine.text = "uno";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(400);
+    lease.engine.text = "uno due";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("uno due");
+    // Il primo salvataggio arriva, il secondo no.
+    slow.resolve();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(fileText(r)).toBe("uno");
+
+    lease.engine.text = "";
+    lease.engine.crashed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lease.engine.text).toBe("uno due");
+  });
+
+  it("una bozza in volo mentre il salvataggio arriva si rifà sulla revisione nuova", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    const slowFile = deferred();
+    const slowDraft = deferred();
+    r.port.writePackage.mockRejectedValue(new Error("disco pieno"));
+    r.port.writePackage.mockImplementationOnce(async (header, bytes) => {
+      await slowFile.promise;
+      return fakeDocumentPackageApi(r.state).writePackage(header, bytes);
+    });
+    r.port.saveDraft.mockImplementationOnce(async (...args) => {
+      await slowDraft.promise;
+      return fakeDocumentPackageApi(r.state).saveDraft(...args);
+    });
+    lease.engine.text = "uno";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(400);
+    lease.engine.text = "uno due";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(r.port.saveDraft).toHaveBeenCalledTimes(1);
+    slowFile.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fileText(r)).toBe("uno");
+    slowDraft.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.state.drafts.get(DOC)!.base).toBe(String(fileRevision(r)));
+    expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("uno due");
+    expect(r.sessions.protectNow()).toEqual([]);
   });
 
   it("un guasto durante la serializzazione non è un salvataggio fallito", async () => {
@@ -391,6 +517,39 @@ describe("la sessione del pacchetto", () => {
     await vi.advanceTimersByTimeAsync(PACKAGE_CLOSE_WAIT_MS);
     expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("appeso");
     expect(lease.engine.disposed).toBe(true);
+  });
+
+  it("chi chiude con un motore muto non lo aspetta per sempre: sessione, motore e chiave si chiudono", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    lease.engine.gate = new Promise(() => {});
+    lease.engine.text = "muto";
+    lease.edited("a");
+    lease.release();
+    await vi.advanceTimersByTimeAsync(PACKAGE_CLOSE_WAIT_MS + HELD_WAIT_MS + 1_000);
+    expect(lease.engine.disposed).toBe(true);
+    expect(r.port.documentClosed).toHaveBeenCalledTimes(1);
+    expect(r.sessions.has(DOC)).toBe(false);
+  });
+
+  it("in conflitto e caduto, senza copia in memoria: si riapre la bozza, e il conflitto resta", async () => {
+    const r = rig();
+    const lease = r.sessions.acquire(DOC);
+    await lease.ready;
+    r.state.files.set(DOC, { ...r.state.files.get(DOC)!, revision: 5, bytes: enc("loro") });
+    lease.engine.text = "mio";
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(lease.saveState()).toBe("conflitto");
+    lease.engine.crashed();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(lease.engine.text).toBe("mio");
+    expect(lease.saveState()).toBe("conflitto");
+    lease.edited("a");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(fileText(r)).toBe("loro");
+    expect(dec(r.state.drafts.get(DOC)!.bytes)).toBe("mio");
   });
 
   it("un riquadro che arriva mentre l'ultimo chiude trova la sessione ancora aperta", async () => {

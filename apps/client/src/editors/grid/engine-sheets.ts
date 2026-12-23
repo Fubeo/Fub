@@ -29,7 +29,9 @@ export const sheetsMethods = {
     }
     this._showNotice();
     this._showSheetTabs();
+    const moved = this._seeLayout() ? this._editing : null;
     this._showSheet(top, loaded);
+    if (moved && this._editing) this._loseMoved(this._editing);
     if (!loaded) this._footerSelection();
     this._options.onView?.();
   },
@@ -73,7 +75,6 @@ export const sheetsMethods = {
         canRename: () => this.offers("sheet.rename"),
         onSelect: (id) => this._chooseSheet(id),
         onInsertSheet: () => {
-          if (!this._waitsFormula()) this._finishEditing(true, "input", false);
           this.command("home.insertSheet");
         },
         onRenameSheet: async (id, name) => {
@@ -134,6 +135,11 @@ export const sheetsMethods = {
   /// Mostra il foglio `index`, dalla sua prima cella.
   _showSheetAt(this: GridEngine, index: number): void {
     if (index === this._sheetIndex) return;
+    if (this._triedFirst(() => this._showSheetAt(index), {
+      moves: true,
+      // Il piede l'ha già segnata.
+      drop: () => { if (!this._destroyed) this._sheetTabs?.footer.select(this.activeSheetId() ?? ""); },
+    })) return;
     this._finishEditing(true, "input", false);
     this._finishObjectText(false);
     this._selectedObject = null;

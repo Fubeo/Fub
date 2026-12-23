@@ -10,6 +10,7 @@ import {
   expectArrival,
   loadSpots,
 } from "../state/resume";
+import { createManualDriver, setMotionDriver } from "../moto/driver";
 import { openLifetime } from "./lifetime";
 import { mountResumePill } from "./resume-pill";
 
@@ -38,6 +39,8 @@ describe("resume-pill (T14)", () => {
 
   it("shows on focused pane, jumps to top on click, and auto-dismisses after 4s", async () => {
     vi.useFakeTimers();
+    const driver = createManualDriver();
+    setMotionDriver(driver);
     const followed: SurfaceScrollPoint[] = [];
     const scrollListeners = new Set<() => void>();
     const scrollLink: SurfaceScrollLink = {
@@ -80,12 +83,22 @@ describe("resume-pill (T14)", () => {
     const pill = sheet.querySelector<HTMLElement>(".rp-pill");
     expect(pill).not.toBeNull();
     expect(pill!.textContent).toContain("Ripreso");
+    expect(driver.plays[0]!.keyframes[0]).toEqual({ opacity: 0, transform: "translate(-50%, 6px)" });
+    expect(driver.plays[0]!.timing.duration).toBe(180);
+    driver.advance(200);
 
     const btn = pill!.querySelector<HTMLButtonElement>("button")!;
     btn.click();
     expect(followed).toContainEqual({ offset: 0, top: 0 });
     expect(focus).toHaveBeenCalledTimes(1);
+    // Sfuma, e mentre se ne va non prende più i clic; poi non resta niente.
+    expect(driver.plays[1]!.timing.duration).toBe(160);
+    driver.advance(100);
+    expect(pill!.isConnected).toBe(true);
+    expect(pill!.style.pointerEvents).toBe("none");
+    driver.advance(100);
     expect(sheet.querySelector(".rp-pill")).toBeNull();
+    setMotionDriver(null);
 
     life.close();
   });

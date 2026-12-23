@@ -60,11 +60,12 @@ import { emit, on, readState, state, writeState } from "./store";
 import { depositCanvasFiles, resolveCanvasPaths } from "./canvas-intake";
 import { LAVAGNA_BUNDLE, preferencesOf } from "../rules/canvas-settings";
 import { revealSetting } from "../panels/settings";
+import { offerRecreate } from "./recreate-note";
 import { clearSheetNotices, moveSheetNotices, setRemovedNotice } from "./sheet-notices";
 import { noteProperties } from "../host/query";
 import { namesNoteType } from "./note-types";
 import type { Origin } from "../host/contract";
-import { documentSessions, flushPendingSave } from "./document-session";
+import { documentSessions, flushPendingSave, type ExternalRemovalResult } from "./document-session";
 import { keepsDiscardedText } from "./conflict-keep";
 import { setDocumentWindowKeeper, setDocumentWindowNavigation } from "./document-bridge";
 import {
@@ -161,7 +162,7 @@ import {
   destroySurface,
   sessionBase,
   followRenameInPanes,
-  dropParked,
+  destroyParked,
 } from "./document-controller-surfaces";
 import {
   invalidateLoads,
@@ -247,7 +248,7 @@ export {
   nameTab,
   docTitle,
 } from "./document-controller-draw";
-export { canShowFile, showsFileBytes, textProfileFor, FILE_ONLY_FAMILY } from "./document-controller-surfaces";
+export { canShowFile, showsFileBytes, textProfileFor, showHeldDocuments, FILE_ONLY_FAMILY } from "./document-controller-surfaces";
 export {
   type OpenOptions,
   openingsSoFar,
@@ -703,7 +704,7 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
       if (r.shown?.k === "shell") unmountShellTabFromPane(r.id);
       detachSurface(r);
       destroySurface(r);
-      dropParked(r);
+      r.parked.splice(0).forEach(destroyParked);
       view.releaseFrame(r);
     }
   });
@@ -754,47 +755,36 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
   // avviso (quello del gesto, con «Annulla»): qui la linguetta si chiude e
   // basta, senza dire che il file è sparito da sé (IMP-154). La regola è la
   // stessa dell'eco dei salvataggi (`consumeUnderChange`).
-  const removed = (id: string, origin: Origin, write: (text: string, vault: string | undefined) => Promise<unknown>): void => {
-    const outside = origin.actor.kind === "watcher";
-    const vault = openVaultRoot();
-    // Riscritto il file, la bozza che teneva lo stesso testo se ne va: alla
-    // riapertura non resta un conflitto con un disco che le è uguale (IMP-047).
-    // Una scrittura fallita la lascia, col testo ancora da recuperare.
-    const recreate = async (text: string, at: string | undefined): Promise<void> => {
-      await write(text, at);
-      // La nota è tornata: uno scarto non riuscito non la fa sembrare persa,
-      // e alla riapertura il confronto mostra due testi uguali.
-      await documentSessions.discardRemovedDraft(id, at, text).catch((error: unknown) => console.error(error));
-    };
-    const shownIn = panesWithDoc(id);
+  const removed = (id: string, origin: Origin): void => {
     withdrawUnsavedQuestion(id, { kind: "removed" });
+    const vault = openVaultRoot();
     const outcome = documentSessions.handleExternalRemoval(id);
+    // Un foglio che sta ancora scrivendo si aspetta per poco: fino ad allora la
+    // scheda resta, e ciò che arriva è nell'avviso e nella bozza.
+    if (outcome instanceof Promise) {
+      void outcome.then((late) => {
+        if (openVaultRoot() === vault) removedWith(late, id, origin, vault);
+      });
+    } else removedWith(outcome, id, origin, vault);
+  };
+  const removedWith = (outcome: ExternalRemovalResult, id: string, origin: Origin, vault: string | undefined): void => {
+    const outside = origin.actor.kind === "watcher";
+    const shownIn = panesWithDoc(id);
     clearSheetNotices(id);
     // Il file non c'è più: ciò che si diceva sul suo salvataggio è passato, e
     // l'avviso della rimozione qui sotto prende il suo posto.
     withdrawStateNotices(id);
     invalidateDocumentCaches(id);
     invalidateLoads(id);
-    if (outcome.dirty && outcome.text !== undefined) {
-      const text = outcome.text;
-      notify(t(outside ? "document.deleted_dirty" : "document.removed_dirty_here", { doc: pageName(id) }), "guasto", {
-        label: t("document.recreate"),
-        run: async () => {
-          await recreate(text, vault);
-          // Se nel frattempo si è aperto un altro vault, la nota è tornata nel
-          // suo: aprire `id` qui aprirebbe un documento omonimo.
-          if (openVaultRoot() === vault) await openDocument(id);
-        },
-      });
-    }
+    if (outcome.lost) notify(t("document.deleted_lost", { doc: pageName(id) }), "guasto");
+    const recreate = outcome.dirty && outcome.text !== undefined
+      ? offerRecreate({ doc: id, vault, text: outcome.text }, outside ? "document.deleted_dirty" : "document.removed_dirty_here")
+      : undefined;
     removeEverywhere(id);
     // La linguetta se n'è andata: se il file è sparito da fuori, l'avviso resta
     // sul riquadro che la mostrava.
-    const text = outcome.dirty ? outcome.text : undefined;
     for (const paneId of shownIn) {
-      if (outside) {
-        setRemovedNotice(paneId, text === undefined ? { doc: id } : { doc: id, recreate: async () => void (await recreate(text, vault)) });
-      }
+      if (outside) setRemovedNotice(paneId, recreate ? { doc: id, recreate } : { doc: id });
       const r = panes.get(paneId);
       if (r) view.drawConflict(r, activeDoc(paneId));
     }
@@ -831,16 +821,8 @@ export function mountDocumentController(lifetime: Lifetime, d: DocumentDeps, pan
 
   lifetime.add(onEvent("document_changed", (e, origin) => changed(e.id, origin)));
   lifetime.add(onEvent("entry_changed", (e, origin) => changed(e.id, origin)));
-  lifetime.add(
-    onEvent("document_removed", (e, origin) =>
-      removed(e.id, origin, (text, vault) => api.writeDocument(e.id, text, { kind: "dictated" }, vault))),
-  );
-  // Ricreare un file senza formato è una creazione esclusiva a byte: se nel
-  // frattempo qualcuno l'ha rifatto, la scrittura lo dice invece di coprirlo.
-  lifetime.add(
-    onEvent("entry_removed", (e, origin) =>
-      removed(e.id, origin, (text, vault) => api.resourceWrite(e.id, new TextEncoder().encode(text), null, vault))),
-  );
+  lifetime.add(onEvent("document_removed", (e, origin) => removed(e.id, origin)));
+  lifetime.add(onEvent("entry_removed", (e, origin) => removed(e.id, origin)));
   lifetime.add(onEvent("document_renamed", (e) => renamed(e.from, e.to)));
   lifetime.add(onEvent("entry_renamed", (e) => renamed(e.from, e.to)));
 

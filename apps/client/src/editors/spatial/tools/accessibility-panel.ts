@@ -39,7 +39,7 @@ import { plural, t, type DrawKey } from "../strings";
 import type { Problem, ReadingRow } from "./audit";
 import { cleanName, NAME_MAX } from "./naming";
 import { panelRowPx } from "./panel-rows";
-import { composingKey } from "../../../kit/ime";
+import { wireNameField } from "./name-field";
 
 /// I problemi che si mostrano alla volta.
 const PAGE = 100;
@@ -350,18 +350,10 @@ export function createAccessPanel(life: Lifetime, options: AccessPanelOptions): 
     field.placeholder = t("draw.access.describe.placeholder");
     field.setAttribute("aria-label", t("draw.access.describe.label", { name: nameOf(key) }));
     describing = { key, field };
-    life.listen(field, "keydown", (event) => {
-      if ((event.key !== "Enter" && event.key !== "Escape") || composingKey(event)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      finishDescribing(event.key === "Enter");
-    });
-    // Uscire dal campo scrive la descrizione; passare a un'altra finestra
-    // no, e al ritorno il campo è ancora lì.
-    life.listen(field, "blur", () => {
-      if (typeof document.hasFocus === "function" && !document.hasFocus()) return;
-      finishDescribing(true, false);
-    });
+    wireNameField(field, {
+      changed: () => describing?.field === field && cleanName(field.value) !== "",
+      finish: finishDescribing,
+    }, life);
     renderProblems(true);
     field.focus({ preventScroll: true });
   };

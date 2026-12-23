@@ -222,7 +222,7 @@ describe("la scrivania: ciò che offre", () => {
     expect(deskOf(part)).not.toBeNull();
     expect(keys(part)).toEqual(["command:shell.note.new", "command:shell.switcher"]);
     expect(buttons(part).map((button) => button.textContent)).toEqual([
-      "it:scrivania.acts.newCtrl+N",
+      "it:scrivania.acts.new",
       "it:scrivania.acts.openCtrl+O",
     ]);
     const bar = part.querySelector<HTMLElement>(".d-acts")!;
@@ -712,7 +712,7 @@ describe("la scrivania: i dati che cambiano", () => {
     for (const listener of world.languages) listener();
 
     expect(groups(part).map(labelOf)).toEqual(["en:scrivania.sheet_empty.recent"]);
-    expect(byKey(part, "command:shell.note.new").textContent).toBe("en:scrivania.acts.newCtrl+N");
+    expect(byKey(part, "command:shell.note.new").textContent).toBe("en:scrivania.acts.new");
     expect(document.activeElement).toBe(byKey(part, "recent:Idee.md"));
   });
 });

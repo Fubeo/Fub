@@ -48,7 +48,8 @@ import {
 import { type Zone } from "./marks";
 import { GridMediaCache } from "./objects";
 import { hasBorders } from "./paint";
-import { decimalSeparator, DEFAULT_SHEET_VIEW, fileInput, objectKey, type WorkbookView } from "./workbook";
+import { decimalSeparator, DEFAULT_SHEET_VIEW, fileInput, objectKey, refusedText, shownText, type WorkbookView } from "./workbook";
+import { UNREAD_MS, type RefusedText } from "../../state/document-session-contract";
 import {
   tableRange,
   type AxisLayout,
@@ -88,6 +89,7 @@ import {
 import { mixMethods } from "../core/mix-methods";
 import { NameBox } from "./name-box";
 import { GO_TO_COMMAND } from "./go-to";
+import { SheetLayout } from "./engine-moves";
 import { GOES_TO, leapMethods, type Leap, type LeapNotice, type LeapMethods } from "./engine-leap";
 import { objectsMethods, type ObjectsMethods } from "./engine-objects";
 import { sheetsMethods, type SheetsMethods } from "./engine-sheets";
@@ -245,6 +247,8 @@ export class GridEngine {
   _leaping: Leap | null = null;
   /// Ciò che non è entrato nel foglio dopo un salto, da dire (`_sayLeap`).
   _leapNotice: readonly LeapNotice[] | null = null;
+  /// Il testo battuto dopo il salto che non è entrato, com'è detto con lui.
+  _leapText: string | null = null;
   /// Quanti salti finiti aspettano che ciò che hanno scritto sia applicato.
   _leapWrites = 0;
   /// Le celle scritte a comandi il cui giornale il provider non ha ancora
@@ -252,6 +256,14 @@ export class GridEngine {
   /// Una riapertura che tiene il documento (dopo un salvataggio, un altro
   /// riquadro) le riscrive sulla sessione nuova invece di perderle (IMP-512).
   _unpublished: GridRequestPatch[] = [];
+  /// Dove stanno le celle, nella cartella e sullo schermo: ciò che si scrive
+  /// non entra in una cella diversa da quella vista (`engine-moves.ts`).
+  readonly _layout = new SheetLayout();
+  /// I comandi in volo che possono spostare celle: ciò che si preme aspetta la
+  /// loro risposta (`_holdMoves`).
+  _moving: Promise<void> | null = null;
+  /// L'ultimo testo non entrato, com'è detto, e a che punto era chi scrive.
+  _refusedSaid: { readonly message: string; readonly given: number } | null = null;
   /// Quelle portate da una riapertura, finché una non riesce e le riscrive.
   _carried: GridRequestPatch[] = [];
   /// Il biglietto dell'ultima scrittura prima della riapertura: quelle
@@ -266,6 +278,10 @@ export class GridEngine {
   _saidOpening: string | null = null;
   /// Le scritture non entrate finora, e la ragione dell'ultima.
   _refused: { readonly count: number; readonly reason: string } = { count: 0, reason: "" };
+  /// Chi vuole sapere di ogni scrittura rifiutata (`watchRefused`).
+  readonly _refusedWatchers = new Set<(refused: RefusedText) => void>();
+  /// Quelle dette soltanto dalla striscia, e quando (`UNREAD_MS`).
+  _unread: { readonly refused: RefusedText; readonly at: number }[] = [];
   _bytesConflicts = 0;
   /// L'ultima frase di un gesto rifiutato o di un guasto, sotto gli avvisi.
   _bytesMessage: string | null = null;
@@ -645,6 +661,7 @@ export class GridEngine {
     this._viewport.addEventListener("contextmenu", (event) => {
       if (this._touch || ("pointerType" in event && (event as PointerEvent).pointerType === "touch")) event.preventDefault();
     }, { signal });
+    this._viewport.addEventListener("mousedown", (event) => this._keepBarFocus(event), { signal });
     this._viewport.addEventListener("wheel", (event) => this._wheelZoom(event), { signal, passive: false });
     this._life.add(() => this._stopZoomGesture());
     this._life.add(() => this._stopDragScroll());
@@ -779,7 +796,7 @@ export class GridEngine {
     // cella aperta, e chi salva lo sa (`grid.leap.formula`).
     const editing = this._editing;
     if (editing) this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
-    if (this._leaping) return this.commitPending();
+    if (this._leaping && this.holding()) return this.commitPending();
     if (this._leapWrites) {
       const written = this._inTime(this._writesSettled());
       written.catch(() => {});
@@ -816,6 +833,24 @@ export class GridEngine {
   /// torna quello di prima e da solo non lo dice.
   refusal(): { readonly count: number; readonly reason: string } {
     return this._refused;
+  }
+
+  /// Avvisa di ogni scrittura rifiutata che il foglio non tiene più, col testo,
+  /// e subito di quelle di un attimo fa: chi mette via il foglio lo fa spesso
+  /// registrare prima, e la striscia sparisce con lui senza che nessuno l'abbia
+  /// letta.
+  watchRefused(listener: (refused: RefusedText) => void): () => void {
+    this._refusedWatchers.add(listener);
+    for (const { refused, at } of this._unread.splice(0)) if (performance.now() - at < UNREAD_MS) listener(refused);
+    return () => this._refusedWatchers.delete(listener);
+  }
+
+  /// Ciò che si è scritto e il foglio tiene ancora fuori dal documento: la cella
+  /// aperta, o le celle che una riapertura fallita ha lasciato indietro.
+  openText(): string | null {
+    const draft = this.editingDraft();
+    if (draft !== null) return shownText(draft);
+    return this._lost ? refusedText(this._carried, this._decimal) : null;
   }
 
   /// Avvisa a ogni cambio del testo della cella aperta, con `true` finché
@@ -924,7 +959,11 @@ export class GridEngine {
     if (readOnly) {
       // La formula in prova non entrerà, né ciò che si è premuto dopo.
       if (this._leaping && this._waitsFormula()) this._loseLeap(this._leaping);
+      const editing = this._editing;
       this._finishEditing(false, "input");
+      // Chi può aspettare l'ha fatta registrare prima (`afterHeld`): ciò che
+      // resta aperto non entrerà più, e si dice col suo testo.
+      if (editing && editing.draft !== editing.original) this._refuseWrite(t("grid.draft.locked"), shownText(editing.draft));
       this.stopPaint();
       // Uno zoom non ancora scritto non si può più scrivere.
       this.previewZoom(null);
@@ -956,18 +995,28 @@ export class GridEngine {
     return false;
   }
 
-  undo(): boolean {
-    if (this._afterLeap(this._closed(() => this.undo()))) return true;
+  undo(): boolean { return this._undoAfter(this._refused.count); }
+
+  /// Annulla, dato quando i rifiuti erano `refused`: se una scrittura di prima
+  /// non è entrata il passo non si fa, o ne toglierebbe uno più vecchio.
+  _undoAfter(refused: number): boolean {
+    if (this._afterLeap(this._closed(() => this._undoAfter(refused)))) return true;
     if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
-    if (this._providerHistory()) return this._documentHistory(UNDO);
+    if (this._closesFirst(() => { this._undoAfter(refused); })) return true;
+    if (this._refused.count !== refused) return false;
+    if (this._providerHistory()) return this._documentHistory(UNDO, refused);
     if (this._refuseStaleHistory()) return false;
     return this._history(this._undo, this._redo, UNDO, (step) => this._commit(inverseGridPatches(step.patches), "undo", false));
   }
 
-  redo(): boolean {
-    if (this._afterLeap(this._closed(() => this.redo()))) return true;
+  redo(): boolean { return this._redoAfter(this._refused.count); }
+
+  _redoAfter(refused: number): boolean {
+    if (this._afterLeap(this._closed(() => this._redoAfter(refused)))) return true;
     if (this._readOnly && !this._providerHistory()) return this._refuseHistory();
-    if (this._providerHistory()) return this._documentHistory(REDO);
+    if (this._closesFirst(null)) return true;
+    if (this._refused.count !== refused) return false;
+    if (this._providerHistory()) return this._documentHistory(REDO, refused);
     if (this._refuseStaleHistory()) return false;
     return this._history(this._redo, this._undo, REDO, (step) => this._commit(step.patches, "redo", false));
   }
@@ -1008,7 +1057,7 @@ export class GridEngine {
     const exporting = this._options.exportPdf;
     if (!exporting || !this._bytes || !exporting.available()) return null;
     const give = (): void => {
-      if (this._destroyed || this._afterFormula(give)) return;
+      if (this._destroyed || this._afterFormula(give) || this._triedFirst(give, { moves: true })) return;
       this._finishEditing(true, "input", false);
       exporting.run();
     };
@@ -1069,7 +1118,7 @@ export class GridEngine {
   /// cominciare (`SOMMA(`) o un nome definito.
   writeFormula(text: string): boolean {
     if (this._destroyed || this._readOnly || !this._workbook) return false;
-    if (this._afterLeap(() => this.writeFormula(text))) return true;
+    if (this._afterLeap(() => this.writeFormula(text), { text })) return true;
     if (this._editing) {
       const editor = this._editing.owner === "cell" ? this._cellEditor : this._formulaEditor;
       const written = editor.insertAtCursor(text);
@@ -1132,16 +1181,20 @@ export class GridEngine {
   run(id: string, params = "{}"): Promise<GridRun> {
     const state = this._commands.find((command) => command.id === id);
     if (!this._bytes || !this._allowed(id) || !state) return Promise.resolve({ ok: false, error: null });
+    const later = (resolve: (run: GridRun) => void) => [() => void this.run(id, params).then(resolve), {
+      drop: () => resolve({ ok: false, error: null }),
+      moves: GOES_TO.has(id) || !this._changes(id),
+    }] as const;
     if (GOES_TO.has(id) && !this._waitsFormula()) this._dropLeap();
     else if (this._leaping && !this._leaping.inside) {
       return new Promise((resolve) => {
-        this._afterLeap(() => void this.run(id, params).then(resolve), {
-          drop: () => resolve({ ok: false, error: null }),
-          moves: GOES_TO.has(id) || !this._changes(id),
-        });
+        this._afterLeap(...later(resolve));
       });
     }
     if (!state.enabled) return Promise.resolve({ ok: false, error: state.reason ?? null });
+    let answer = (_run: GridRun): void => {};
+    const waiting = new Promise<GridRun>((resolve) => { answer = resolve; });
+    if (this._triedFirst(...later(answer))) return waiting;
     this._finishEditing(true, "input", false);
     return new Promise((resolve) => this._give(id, params, false, resolve));
   }
@@ -1151,7 +1204,8 @@ export class GridEngine {
   openDialog(id: string, params = "{}"): boolean {
     const allowed = this._readOnly ? this.servesCommands() && this._readOnlyDialogs.has(id) : this.commandable();
     if (!allowed || !this._options.onDialog) return false;
-    if (this._afterLeap(() => this.openDialog(id, params), { moves: true })) return true;
+    const open = (): void => { this.openDialog(id, params); };
+    if (this._afterLeap(open, { moves: true }) || this._triedFirst(open, { moves: true })) return true;
     this._finishEditing(true, "input", false);
     this._options.onDialog({ id, params });
     return true;
@@ -1200,7 +1254,7 @@ export class GridEngine {
   /// Porta la selezione sulla cella `reference` del foglio mostrato e la
   /// porta in vista, senza comandi: la riga Trova, che le celle le ha già.
   selectCell(reference: string): void {
-    if (!this._workbook || !parseCellA1(reference) || this._elsewhere(() => this.selectCell(reference))) return;
+    if (!this._workbook || !parseCellA1(reference) || this._elsewhere(() => this.selectCell(reference), true)) return;
     this._moves += 1;
     this._adoptSelection({ sheet: this._sheet().id, selection: reference, active: reference });
     this._ensureVisible(this._active());

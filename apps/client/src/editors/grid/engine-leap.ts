@@ -22,19 +22,29 @@ import { wholeKey } from "../../tabella/keys";
 import { GO_TO_COMMAND } from "./go-to";
 import { landingOf, typingOpens, type EditingState } from "./engine-parts";
 import { selectionTsv } from "./operation";
+import { refusedText } from "./workbook";
 import { namedKey, shortcutCommand, shortcutDialog } from "./shortcuts";
 import type { GridEngine } from "./engine";
 
 /// Ciò che si è premuto mentre il salto aspettava: `run` lo rifà, `drop` dice
 /// a chi aspetta una risposta che non si farà. `ready`, se c'è, è ciò che il
 /// gesto aspetta quando è il suo turno (gli appunti che si leggono).
-interface HeldGesture {
+export interface HeldGesture {
   readonly run: () => void;
   readonly drop?: () => void;
+  /// Non è un gesto di chi scrive (il blocco di chi chiude): non fa sembrare
+  /// nuovo ciò che si era già premuto (`writesMark`).
+  readonly quiet?: boolean;
   ready?: Promise<unknown>;
   /// Vero per ciò che non scrive e non cambia il foglio (uno spostamento, Esc,
   /// un menu): se cade non c'è niente da rifare, e non si dice.
   readonly moves?: Moves;
+  /// Il testo battuto o incollato: se cade, l'avviso lo riporta.
+  readonly text?: string;
+  /// Vero se il gesto nomina un posto del foglio che si vedeva (un clic).
+  readonly placed?: boolean;
+  /// La disposizione che si vedeva (`SheetLayout`), se è `placed`.
+  seen?: string;
 }
 
 /// Se un gesto tenuto sposta soltanto; una funzione quando si sa solo dopo.
@@ -187,6 +197,7 @@ export const leapMethods = {
     }
     this._dropLeap();
     this._leapNotice = null;
+    this._leapText = null;
     this._moves += 1;
     const leap = this._openLeap();
     leap.open = this._editing;
@@ -228,6 +239,26 @@ export const leapMethods = {
     void this._pump(leap);
   },
 
+  /// `work` può spostare le celle (una riga inserita, un ordinamento, un
+  /// comando che non si conosce): finché non ha risposto e il foglio non si è
+  /// riletto, ciò che si preme va in coda, e si rifà sul foglio nuovo.
+  _holdMoves(this: GridEngine, work: Promise<unknown>): void {
+    const moving: Promise<void> = Promise.all([this._moving, work.catch(() => {})]).then(() => {
+      if (this._moving === moving) this._moving = null;
+    });
+    this._moving = moving;
+    if (this._destroyed) return;
+    const running = this._leaping;
+    if (running) {
+      running.formula = true;
+      return;
+    }
+    const leap = this._openLeap();
+    leap.formula = true;
+    leap.open = this._editing;
+    void this._pump(leap);
+  },
+
   /// Vero se un gesto che porta altrove aspetta il suo turno: una formula si
   /// prova, o si rifà ciò che si è premuto dopo di lei. Non mentre un salto
   /// chiesto dopo aspetta: quello si annulla.
@@ -238,8 +269,8 @@ export const leapMethods = {
 
   /// Il cancello della sola formula, per ciò che porta altrove: vero se `run`
   /// si fa al suo turno. Un salto in attesa non lo ferma.
-  _afterFormula(this: GridEngine, run: () => void, drop?: () => void, moves: Moves = true): boolean {
-    return this._waitsFormula() && this._afterLeap(run, { drop, moves });
+  _afterFormula(this: GridEngine, run: () => void, drop?: () => void, moves: Moves = true, placed = false): boolean {
+    return this._waitsFormula() && this._afterLeap(run, { drop, moves, placed });
   },
 
   /// `run` dopo aver confermato la cella che la coda ha lasciato aperta. È per
@@ -247,16 +278,18 @@ export const leapMethods = {
   /// attesa il fuoco che la lascia l'ha già confermata (`_commitAfterBlur`),
   /// ma rifacendo la coda il fuoco non si muove.
   _closed(this: GridEngine, run: () => void): () => void {
-    return () => {
+    const closed = (): void => {
+      if (this._triedFirst(closed, { moves: true })) return;
       this._finishEditing(true, "input", false);
       run();
     };
+    return closed;
   },
 
   /// Il cancello di ciò che porta altrove: vero se `run` si fa al suo turno,
   /// dietro la formula; altrimenti annulla il salto, e chi chiama fa.
-  _elsewhere(this: GridEngine, run: () => void): boolean {
-    if (this._afterFormula(this._closed(run))) return true;
+  _elsewhere(this: GridEngine, run: () => void, placed = false): boolean {
+    if (this._afterFormula(this._closed(run), undefined, true, placed)) return true;
     this._dropLeap();
     return false;
   },
@@ -290,6 +323,13 @@ export const leapMethods = {
     try {
       for (;;) {
         await this._leapReady(leap);
+        // Un clic dato sul foglio di prima può cadere su un'altra cella: ciò
+        // che si è scritto dopo di lui non ci va.
+        const { seen } = leap.next[0] ?? {};
+        if (this._leaping === leap && seen !== undefined && seen !== this._layout.shown && leap.next.some(changes)) {
+          this._loseLeap(leap);
+          return;
+        }
         const gesture = this._leaping === leap ? leap.next.shift() : undefined;
         if (!gesture) return;
         try {
@@ -321,7 +361,8 @@ export const leapMethods = {
         // prova ha già il suo tempo massimo (`validateOnCommit`): dopo, la
         // formula si conferma.
         if (!await this._checking.done && this._leaping === leap) this._loseLeap(leap, true);
-      } else if (!next) return;
+      } else if (this._moving) await this._moving;
+      else if (!next) return;
       else if (this._bytesOpening) {
         await this._providerCommitTail;
         reads = 0;
@@ -401,7 +442,10 @@ export const leapMethods = {
     if (leap.failed && leap.left && !this._viewport.contains(document.activeElement)) return;
     const elsewhere = this._fieldElsewhere();
     if (!elsewhere) this.focus();
-    else if (!leap.failed && !this._formulaHost.contains(elsewhere)) this._notGiven(() => this._finishEditing(true, "input", false));
+    else if (!leap.failed && !this._formulaHost.contains(elsewhere)) {
+      const editing = this._editing;
+      this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
+    }
   },
 
   /// Il salto non può andare avanti: ciò che si è premuto dopo si lascia, e
@@ -410,7 +454,21 @@ export const leapMethods = {
   _loseLeap(this: GridEngine, leap: Leap, refused = false): void {
     leap.failed = refused && this._editing ? new Error("grid.leap.formula") : new Error("grid.leap.lost");
     const lost = leap.next.some(changes);
+    const texts: string[] = [];
+    leap.next.forEach(({ text }, index) => {
+      if (!text) return;
+      // Le lettere di fila sono un testo solo.
+      if (leap.next[index - 1]?.text) texts[texts.length - 1] += text;
+      else texts.push(text);
+    });
+    const text = refusedText(texts.map((after) => ({ after })), this._decimal);
     this._dropLeap();
+    if (text !== null) {
+      // Resta detto quanto l'avviso della coda, non quanto quello del foglio.
+      this._refusedWrite(t("grid.leap.lost"), text);
+      this._refusedSaid = null;
+      this._leapText = text;
+    }
     if (lost) this._sayLeap("grid.leap.lost");
   },
 
@@ -489,6 +547,7 @@ export const leapMethods = {
   _forgetLeapNotice(this: GridEngine): void {
     if (this._leaping || !this._leapNotice) return;
     this._leapNotice = null;
+    this._leapText = null;
     this._showNotice();
   },
 
@@ -516,24 +575,28 @@ export const leapMethods = {
   /// fra i gesti di prima e quelli di dopo. Se invece una cella è rimasta
   /// aperta perché la sua formula è rifiutata, non si fa: `refused` lo dice.
   afterHeld(this: GridEngine, run: () => void, refused?: () => void): void {
+    let leap = this._leaping;
+    const held: Omit<HeldGesture, "run"> = {
+      moves: true,
+      quiet: true,
+      drop: () => {
+        if (leap?.failed && this._editing && !this._readOnly && !this._destroyed) refused?.();
+        else step();
+      },
+    };
     const step = (): void => {
       if (this._destroyed) return;
+      // Anche la cella aperta dietro il salto: la sua formula prima si prova.
+      if (this._triedFirst(step, held)) {
+        leap = this._leaping;
+        return;
+      }
       const editing = this._editing;
       if (editing && editing.draft !== editing.original) this._finishEditing(true, "input", false);
       run();
     };
-    const leap = this._leaping;
     if (!leap || leap.inside) step();
-    else {
-      this._holdGesture(leap, {
-        run: step,
-        moves: true,
-        drop: () => {
-          if (leap.failed && this._editing && !this._readOnly && !this._destroyed) refused?.();
-          else step();
-        },
-      });
-    }
+    else this._holdGesture(leap, { run: step, ...held });
   },
 
   /// Il cancello: vero se un salto aspetta ancora il motore, e allora `run`
@@ -551,8 +614,9 @@ export const leapMethods = {
   },
 
   _holdGesture(this: GridEngine, leap: Leap, gesture: HeldGesture): void {
+    if (gesture.placed) gesture.seen = this._layout.shown;
     leap.next.push(gesture);
-    this._countGiven();
+    if (!gesture.quiet) this._countGiven();
     if (leap.held) return;
     leap.held = true;
     this._pendingChanged();
@@ -581,7 +645,7 @@ export const leapMethods = {
       event.preventDefault();
       return true;
     }
-    if (typingOpens(event)) this._afterLeap(() => this._replayText(event.key));
+    if (typingOpens(event)) this._afterLeap(() => this._replayText(event.key), { text: event.key });
     else if (event.key === "Escape" || this._takesKey(event)) this._afterLeap(() => this._replayKey(event), { moves: !this._keyChanges(event) });
     else return false;
     event.preventDefault();
@@ -632,7 +696,7 @@ export const leapMethods = {
     const take = (): void => {
       const text = field.value;
       field.value = "";
-      if (text && this._leaping === leap) this._afterLeap(() => this._replayText(text));
+      if (text && this._leaping === leap) this._afterLeap(() => this._replayText(text), { text });
     };
     let ended = (): void => {};
     const end = (): void => {
@@ -680,7 +744,7 @@ export const leapMethods = {
         const board = new Map(copied?.size ? copied : own);
         if (this._editing) this._typeText(board.get("text/plain") ?? "");
         else this._paste(gestureOf(board));
-      });
+      }, { text: own.get("text/plain") });
     }
     const board = new Map<string, string>();
     leap.copied = board;
@@ -741,11 +805,17 @@ export const leapMethods = {
       board.set("text/plain", selectionTsv(this._selection, (position) => this._cellAt(position)));
       const sheet = this.activeSheetId();
       const selection = this._selection;
+      const seen = this._layout.shown;
       if (kind === "cut") clear = () => {
-        if (!this._destroyed && this.activeSheetId() === sheet) this._clearSelection(selection, []);
+        if (!this._destroyed && this.activeSheetId() === sheet && this._layout.shown === seen) this._clearSelection(selection, []);
       };
       return true;
     };
+    const editing = this._editing;
+    // Una formula aperta si prova: la copia aspetta dietro di lei.
+    if (editing && !this._leaping && this._needsTrial(editing)) {
+      this._confirmChecked(editing, () => this._finishEditing(true, "input", false));
+    }
     const leap = this._leaping;
     if (!leap || leap.inside) {
       if (!take()) return Promise.resolve();

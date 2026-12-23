@@ -41,6 +41,7 @@ vi.mock("../host/ipc", () => ({
 // Le parti dell'apertura, che la chiusura non usa: montate davvero
 // cercherebbero gli elementi di `index.html`.
 vi.mock("./document-controller", () => ({
+  showHeldDocuments: () => Promise.resolve(),
   freezeDocumentSurfaces: (frozen: boolean) => {
     world.frozen = frozen;
     world.steps.push(frozen ? "ferma" : "ridà");
@@ -152,7 +153,7 @@ describe("open", () => {
   });
 
   it("ciò che è rimasto in bozza si dice in bozza, non perso; il resto come prima", async () => {
-    const held = new HeldText(new Map(), () => {});
+    const held = new HeldText([], () => {});
     world.onRecord = (closing) => {
       (closing as Closing).leave(held);
       (closing as Closing).drafted.set(held, "conti.csv");

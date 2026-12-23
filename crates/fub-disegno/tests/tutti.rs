@@ -55,6 +55,7 @@ mod semplifica_testo_forme;
 mod sfumature_preimpostate;
 mod spessore;
 mod sposta_leggermente;
+mod sposta_tracciato_fori;
 mod strumenti_grafici;
 mod strumenti_simboli;
 mod strumenti_testo;

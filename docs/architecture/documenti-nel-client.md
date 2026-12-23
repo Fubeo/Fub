@@ -44,7 +44,9 @@ alla prima miniatura.
   vanno nel suo campo, Esc o un clic lo annullano.
 - Chiudere il riquadro non cambia la regola: la fila si svuota, ogni comando
   con la selezione di quello prima, e solo allora il documento si lascia e si
-  salva. Se il motore cade, i comandi rimasti in fila rifiutano.
+  salva. Se il motore cade, i comandi rimasti in fila rifiutano; se poi non è
+  tornato tutto (`moved` di `reopened`), ogni riquadro riparte dall'inizio del
+  documento, col cursore in vista: il posto di prima indicherebbe un altro testo.
 - I comandi sono un elenco chiuso (`src/commands.rs`, un test verifica che
   il motore li abbia tutti); fuori restano salvare, stampare e tutto ciò che
   tocca il disco: li fa l'host, che riceve i byte del pacchetto.
@@ -270,6 +272,12 @@ shell vede un documento solo.
   quattro volte la serializzazione precedente, fra 400 ms e 5 secondi. Una
   modifica durante la scrittura lascia il documento sporco e ne chiede
   un'altra.
+- **I comandi in viaggio.** Chi dà un comando che può cambiare il documento lo
+  dice alla sessione subito (`command` del prestito), non alla risposta: fino
+  ad allora il documento conta come modificato. Chi salva o chiude aspetta
+  quei comandi e poi salva; un cambio sul disco li aspetta prima di decidere.
+  Restano della sessione anche se il riquadro si chiude. Le regole di chi chiude
+  sono in [Quando la pagina se ne va](page-leaving.md#prima-si-registra-poi-si-ferma).
 - **La bozza** (`saveDocumentDraft`) parte dopo la prima modifica non ancora
   in bozza, con un'attesa di quattro volte la serializzazione e almeno un
   secondo, e si butta dopo un salvataggio riuscito. All'apertura una bozza
@@ -281,11 +289,44 @@ shell vede un documento solo.
   automatici (le bozze continuano) finché non si sceglie «mio» (si scrive
   sulla revisione nuova) o «loro» (si riapre il file e si butta la bozza). Un
   cambio sul disco che è l'eco del proprio salvataggio non conta; su un
-  documento pulito il file si riapre, su uno sporco diventa un avviso.
+  documento pulito il file si riapre, su uno sporco diventa un avviso. Che sia
+  pulito si guarda di nuovo appena prima di sostituirlo: ciò che si scrive
+  mentre il file si legge resta, e il cambio diventa un avviso. Se con «loro» il
+  file non si legge, o intanto si scrive, il conflitto resta da scegliere.
 - **Il guasto del motore**: la sessione aspetta la scrittura in corso e riapre
-  il documento dalla bozza se è sulla revisione del file, se no dal file
-  (avviso «Riaperto dopo un guasto del motore»). Una serializzazione rotta
-  dal guasto non conta come salvataggio fallito.
+  il documento dall'ultima copia (avviso «Riaperto dopo un guasto del motore»):
+  i byte dell'ultima serializzazione, tenuti in memoria fino a 16 MiB, o la
+  bozza. Il file cambiato intanto prende il loro posto solo se non avevano
+  niente in più: se no il conflitto resta, o lo trova il salvataggio dopo. Una
+  serializzazione rotta dal guasto non conta come salvataggio fallito.
+- **Le aperture vanno una per volta** (`#load`), e il motore caduto lo riapre un
+  giro solo. Se cade anche riaprendo la copia, o più di tre volte di fila senza
+  aver eseguito niente, ci si ferma: il riquadro lo dice con «Riprova», che
+  riparte dalla stessa copia, e ciò che era solo in memoria va in bozza. Se non
+  ci va, chi chiude lo sa. Lo sa, una volta sola, anche se della battitura non
+  l'aveva nessuna copia: chiudendo di nuovo si esce.
+- **Aperto vuol dire pronto.** Il documento è dei riquadri (`docId`, i comandi)
+  solo quando i caratteri sono cercati, la battitura è ridata e la vista è la
+  loro: un tasto che arriva prima rifiuta come quelli in fila, perché porterebbe
+  la selezione di prima. Una caduta in uno di quei passi è un'apertura fallita;
+  un carattere che non si carica no.
+- **La battitura dopo l'ultima copia** torna (`engine/typed.ts`, `reopen` di
+  `engine/shared.ts`): lettere, cancellature, a capo e tabulazioni nel corpo che
+  il motore caduto aveva già eseguito si ridanno a quello nuovo, nell'ordine e
+  una volta sola, prima che accetti altri comandi. Vale perché un documento
+  riaperto dagli stessi byte ha le stesse posizioni
+  (`guasto.motore.test.ts`); ogni comando deve lasciare il cursore dove l'aveva
+  lasciato, e se non lo fa, o se il motore cade di nuovo, si riapre la copia
+  senza ridare niente. Non tornano: il comando rimasto senza risposta (può
+  averlo fatto cadere lui) e quelli in fila dietro; un comando di un altro tipo
+  (formato, oggetti, incolla, Annulla, un'intestazione) e ciò che viene dopo,
+  fino alla copia seguente; ciò che si è scritto quando, al momento della copia,
+  al cursore poteva esserci un formato in attesa, che nei byte non c'è: dopo
+  averlo scelto, e anche se l'ultimo tasto era Invio, Tab o una cancellatura
+  (il motore può portare avanti quello del testo tolto, e non lo dice). Se
+  l'ultimo riquadro si chiude dopo un guasto e la riapertura passa i 5 secondi,
+  la battitura dopo l'ultima copia si perde. Annulla riparte dalla copia: toglie
+  la battitura ridata, non ciò che la precede.
 - **Il file cancellato** da fuori ferma i salvataggi e lascia una bozza se il
   documento era sporco. Cancellato da qui (`beginDeletion`, `delete`,
   `cancelDeletion`), mentre la persona conferma non si scrive e non si salva;

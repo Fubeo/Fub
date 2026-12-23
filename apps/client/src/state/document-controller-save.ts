@@ -27,11 +27,12 @@ import { unmountViewFromPane } from "../ui/views";
 import { unmountShellTabFromPane } from "./shell-tabs";
 import { errorText } from "../host/errors";
 import { forgetSaveFailure, moveSaveFailure, rememberSaveFailure } from "./saving";
-import { resolvedLanguage, t } from "../i18n/strings";
+import { resolvedLanguage, t, type Key } from "../i18n/strings";
+import { vaultArg } from "./store";
 import { panes, view } from "./document-controller-state";
 import { cardEditors } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
-import { redrawReading } from "./document-controller-surfaces";
+import { letForsakenGo, redrawReading, stillWriting } from "./document-controller-surfaces";
 import { selectedMode, publishContext, writingModes, setMode } from "./document-controller-modes";
 
 export let closeDraining = false;
@@ -110,8 +111,9 @@ export async function resolveDiscardingMine(doc: string | null): Promise<void> {
   redrawTabs(doc);
 }
 
-/// Conserva `text` nella Cronologia di `doc`, con la nota datata del conflitto.
-export async function keepDiscardedText(doc: string, text: string): Promise<void> {
+/// Conserva `text` nella Cronologia di `doc` con una nota datata: quella del
+/// conflitto, o `note`. `vault` nomina il vault della nota se non è l'aperto.
+export async function keepDiscardedText(doc: string, text: string, note: Key = "document.conflict.kept_note", vault?: string): Promise<void> {
   const when = new Date().toLocaleString(resolvedLanguage(), {
     day: "numeric",
     month: "long",
@@ -119,7 +121,7 @@ export async function keepDiscardedText(doc: string, text: string): Promise<void
     hour: "2-digit",
     minute: "2-digit",
   });
-  await api.invokeCommand(VERSION_KEEP, { doc, text, note: t("document.conflict.kept_note", { when }) }, "apply");
+  await api.invokeCommand(VERSION_KEEP, { doc, text, note: t(note, { when }) }, "apply", ...vaultArg(vault));
 }
 
 /// Una linguetta è stata chiusa: si lascia andare ciò che teneva in vita.
@@ -142,8 +144,19 @@ export async function dismissIfUnwatched(doc: string, paneId: string = layout.fo
   // Anche una scheda della lavagna che ci scrive dentro la tiene aperta.
   if (panesWithDoc(doc).length > 0 || cardEditors.holds(doc)) return;
   closingDocs.add(doc);
+  // Il salvataggio può aspettare l'host per diversi secondi: la scheda sparisce
+  // subito, e la sua superficie finisce di scrivere da parte.
+  if (stillWriting(doc)) void synchronize().catch((error: unknown) => console.error(error));
   try {
-    const outcome = await documentSessions.release(doc);
+    let outcome = await documentSessions.release(doc);
+    // La superficie può essere ancora montata, se altri disegni erano in coda.
+    if (outcome.kind === "unsaved") await synchronize().catch((error: unknown) => console.error(error));
+    // Mancava soltanto un testo rifiutato che non può tornare davanti, e un
+    // avviso lo ha ridetto: non resta niente da chiedere.
+    if (outcome.kind === "unsaved" && await letForsakenGo(doc)) {
+      if (panesWithDoc(doc).length > 0 || cardEditors.holds(doc)) return;
+      outcome = await documentSessions.release(doc);
+    }
     if (outcome.kind === "unsaved") await keepOrDiscardUnsaved(doc, paneId, { fromTab: true });
   } finally {
     closingDocs.delete(doc);
@@ -711,7 +724,8 @@ export function written(paneId: string, change: EditorChange, from?: string): vo
   // il riquadro mostra già un'altra scheda. La sessione controlla comunque il
   // testo di prima; se è rimasta indietro, la superficie riceve ciò che la
   // sessione ha quando torna davanti (`unparkSurface`).
-  const shown = panes.get(paneId)?.shown;
+  const source = panes.get(paneId);
+  const shown = source?.shown;
   if (from !== undefined && !(shown?.k === "doc" && shown.doc === from)) {
     documentSessions.acceptSurfaceChange(from, paneId, change);
     return;
@@ -720,7 +734,6 @@ export function written(paneId: string, change: EditorChange, from?: string): vo
   if (!doc) return;
   const outcome = documentSessions.acceptSurfaceChange(doc, paneId, change);
   if (outcome.kind !== "realigned") return;
-  const source = panes.get(paneId);
   const rebased = rebaseStaleChange(outcome.text, change);
   if (rebased && documentSessions.acceptSurfaceChange(doc, paneId, rebased).kind === "accepted") {
     if (source?.shown?.k === "doc" && source.shown.doc === doc) {

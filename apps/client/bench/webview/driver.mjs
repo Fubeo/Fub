@@ -96,8 +96,8 @@ export function keyActions(text) {
 }
 
 /// Una sessione: un'app avviata da `tauri-driver`, chiusa con `close()`.
-/// `signal` interrompe la richiesta della sessione: un'app già morta non si
-/// aspetta (`openWithGtkRetry` in `display.mjs`).
+/// `signal` interrompe la richiesta della sessione: un'app già morta, o che non
+/// risponde, non si aspetta (`openWithRetry` in `display.mjs`).
 export async function openSession(base, application, { timeoutMs = 120_000, signal } = {}) {
   const started = performance.now();
   const value = await call(base, "POST", "/session", {
@@ -105,7 +105,7 @@ export async function openSession(base, application, { timeoutMs = 120_000, sign
   }, signal);
   const id = value.sessionId;
   const session = `/session/${id}`;
-  await call(base, "POST", `${session}/timeouts`, { script: timeoutMs, implicit: 0, pageLoad: timeoutMs });
+  await call(base, "POST", `${session}/timeouts`, { script: timeoutMs, implicit: 0, pageLoad: timeoutMs }, signal);
   // La chiave W3C; un driver che ne usa un'altra (il vecchio `ELEMENT`)
   // ha comunque un solo campo, il riferimento.
   const element = (value, css) => {
@@ -158,16 +158,17 @@ export async function openSession(base, application, { timeoutMs = 120_000, sign
   };
 }
 
-/// Aspetta che il driver risponda a `/status`.
-export async function waitForDriver(base, timeoutMs = 30_000) {
+/// Aspetta che il driver risponda a `/status`; `signal` smette di aspettare.
+export async function waitForDriver(base, timeoutMs = 30_000, signal) {
   const deadline = performance.now() + timeoutMs;
   for (;;) {
     try {
-      const status = await call(base, "GET", "/status");
+      const status = await call(base, "GET", "/status", undefined, signal);
       if (status) return;
     } catch {
       // non ancora in ascolto
     }
+    signal?.throwIfAborted();
     if (performance.now() > deadline) throw new Error(`il driver su ${base} non risponde`);
     await new Promise((resolve) => setTimeout(resolve, 250));
   }

@@ -12,7 +12,7 @@ import { isDocumentDeletedDuringRead, type DocumentSessionCollection } from "../
 import type { PdfFacts } from "../spatial/pdf/pages";
 import { notify } from "../../ui/notify";
 import { t } from "../../i18n/strings";
-import { HELD_WAIT_MS, heldReason, inTime, LEAVE_WAIT_MS } from "../../state/document-session-held";
+import { heldReason } from "../../state/document-session-held";
 import { declareField } from "../../state/open-fields";
 import type { Teardown } from "../../ui/lifetime";
 import {
@@ -89,9 +89,6 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
   /// I gesti che lo aspettano, ciascuno con lo stesso esito.
   const waiting = new Set<Promise<string | null>>();
   let undeclare: Teardown | null = null;
-  /// Chi chiudeva li ha aspettati invano e lo ha detto; `left`: poi se n'è andato lo stesso.
-  let told = false;
-  let left = false;
   /// Perché la sessione del documento ha rifiutato l'ultima modifica.
   let refused: string | null = null;
   /// L'ultima modifica non aveva una sessione: il file è andato via, ha un altro
@@ -142,6 +139,7 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
     link = mine;
     detachSurface = host.attachSurface(fubannId, {
       id: surfaceId,
+      fixedName: true,
       closed() {
         if (link === mine) unlink();
       },
@@ -223,28 +221,16 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
   }
 
   /// Per chi porta via la pagina i gesti in attesa sono un campo aperto: il
-  /// documento in cui scrivono non c'è ancora, e una bozza non ce l'hanno. Un
-  /// host che tace non tiene la finestra per sempre: come per gli altri testi
-  /// (`HeldText.record`), la prima chiusura lo dice e la seconda se ne va.
+  /// documento in cui scrivono non c'è ancora, e una bozza non ce l'hanno.
   function declareWaiting(): Teardown {
     return declareField({
       name: () => options.pdfId.slice(options.pdfId.lastIndexOf("/") + 1),
-      holds: () => waiting.size > 0 && !left,
+      holds: () => waiting.size > 0,
       text: () => null,
+      mark: () => [...waiting].pop() ?? null,
       explained: () => true,
       async commit() {
-        let outcomes: (string | null)[];
-        try {
-          outcomes = await inTime(Promise.all(waiting), told ? LEAVE_WAIT_MS : HELD_WAIT_MS);
-        } catch (error) {
-          if (told) {
-            left = true;
-            return;
-          }
-          told = true;
-          throw new Error(t("document.held_leave", { reason: heldReason(error) }));
-        }
-        const reason = outcomes.find((outcome) => outcome !== null);
+        const reason = (await Promise.all(waiting)).find((outcome) => outcome !== null);
         if (reason) throw new Error(reason);
       },
     });
@@ -276,8 +262,6 @@ export function createAnnotationSession(options: AnnotationSessionOptions): PdfA
       }
     }
     waiting.add(landing);
-    told = false;
-    left = false;
     undeclare ??= declareWaiting();
     historyChanged();
     await landing;

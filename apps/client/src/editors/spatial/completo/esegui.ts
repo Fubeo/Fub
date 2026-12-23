@@ -12,6 +12,7 @@ import type { DrawingAnchor, DrawingOutcome, DrawingPreview } from "../../../hos
 import { languageCurrent } from "../../../i18n/strings";
 import type { Lifetime } from "../../../ui/lifetime";
 import { apriFinestra, type Esegui, type EsitoComando, type FinestraOpzioni, type ModuloFinestra, type ValoreCampo } from "../motore/finestre";
+import type { InFila } from "../motore/fila";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { ArgomentiRifiutati } from "../motore/sessione";
 import { motivoDelRifiuto } from "../motore/rifiuto";
@@ -51,6 +52,11 @@ export interface DipendenzeComando extends AzioniEsito {
   readonly carica: Caricatore;
   /// La vita del disegno: chiuso, un comando che aspetta non parte.
   readonly vita: Lifetime;
+  /// Mette un comando in fila coi gesti sul foglio (`EditorContext.inFila`):
+  /// chiesto dopo un clic, parte quando il motore ha risposto al clic e vale
+  /// su ciò che quello ha scelto; se il motore non risponde non parte, e lo si
+  /// dice. Senza, parte subito.
+  readonly inFila?: InFila;
   /// La selezione adesso, come id del motore.
   readonly selezione: () => readonly string[];
   /// I punti scelti adesso con lo strumento del motore (la Selezione diretta):
@@ -347,12 +353,21 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
       dipendenze.annuncia(t("draw.window.failed"));
       return false;
     }
-    const esito = await chiamaConArgomenti(dipendenze, comando.id, valoreDi(comando.id, comando.valore, dipendenze), false);
-    if (dipendenze.vita.closed) return false;
-    if (esito === null) {
-      dipendenze.annuncia(t("draw.window.unanswered"));
-      return false;
-    }
-    return applicaRisposta(esito, etichetta, dipendenze);
+    const parti = async (): Promise<boolean> => {
+      if (dipendenze.vita.closed) return false;
+      const esito = await chiamaConArgomenti(dipendenze, comando.id, valoreDi(comando.id, comando.valore, dipendenze), false);
+      if (dipendenze.vita.closed) return false;
+      if (esito === null) {
+        dipendenze.annuncia(t("draw.window.unanswered"));
+        return false;
+      }
+      return applicaRisposta(esito, etichetta, dipendenze);
+    };
+    if (dipendenze.inFila === undefined) return parti();
+    const andato = await dipendenze.inFila(parti, () => {
+      if (!dipendenze.vita.closed) dipendenze.annuncia(t("draw.queued"));
+    });
+    if (andato === null && !dipendenze.vita.closed) dipendenze.annuncia(t("draw.window.unanswered"));
+    return andato === true;
   });
 }

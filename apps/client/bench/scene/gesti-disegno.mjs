@@ -510,8 +510,8 @@ export async function openSezioneDesign(page, selettore) {
     await page.click(SELEZIONE_DELLA_ROTAIA);
     const foglio = await page.locator(".draw-editor .draw-surface").first().boundingBox();
     if (!foglio) throw new Error("il foglio del disegno non c'è");
-    // Come in `openDesignoScelto`: se il motore arriva fra il clic e Ctrl+A e
-    // si prende i tasti, il gesto si ripete col cassetto chiuso (al più tre volte).
+    // Come in `openDesignoScelto`: se il motore non si apre in tempo per Ctrl+A,
+    // il gesto si ripete col cassetto chiuso (al più tre volte).
     let scelto = false;
     for (let prova = 0; prova < 3 && !scelto; prova += 1) {
       if (prova > 0) {
@@ -1022,9 +1022,9 @@ export async function openDesignoScelto(page) {
   await page.click(SELEZIONE_DELLA_ROTAIA);
   const foglio = await page.locator(".draw-editor .draw-surface").first().boundingBox();
   if (!foglio) throw new Error("il foglio del disegno non c'è");
-  // Il titolo del pannello dice la selezione, non «Il disegno». Sotto carico il
-  // motore può arrivare fra il clic e Ctrl+A e prendersi i tasti dopo: se in
-  // 5 s la selezione non c'è, il gesto si ripete (al più tre volte).
+  // Il titolo del pannello dice la selezione, non «Il disegno». Un motore che
+  // non si apre in 2 s lascia cadere il comando, e l'app lo dice: se in 5 s la
+  // selezione non c'è, il gesto si ripete (al più tre volte).
   const scelto = () =>
     page.evaluate(() => {
       const soggetto = document.querySelector("#surface-panel-draw-design .draw-properties-subject");

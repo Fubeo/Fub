@@ -383,13 +383,16 @@ dell'app vera, tappa per tappa: [Il giro dell'app vera](giro-app-vera.md).
 
    Fra un'app e la successiva il banco aspetta che l'app di prima e i
    processi della sua WebView siano usciti, guardando per PID i discendenti
-   di `tauri-driver`, al più 30 s (fuori da Linux una pausa di 3 s): Fub ha
-   un'istanza sola, e un'app che parte mentre la vecchia è viva le cede. Se
-   l'app nuova muore lo stesso con «Failed to initialize gtk backend!», il
-   banco non aspetta i cinque minuti di WebKitWebDriver: riavvia il driver e
-   riprova una volta sola, con un avviso nel log che comincia con `⚠`, il
-   nome dello scenario e «l'app non ha inizializzato GTK»; al secondo
-   fallimento lo scenario è rosso.
+   di `tauri-driver`, al più 30 s (`--exit-timeout`; fuori da Linux una pausa
+   di 3 s): Fub ha un'istanza sola, e un'app che parte mentre la vecchia è viva
+   le cede. Se dopo resta qualcosa, il banco riavvia il driver. Se l'app nuova
+   muore con «Failed to initialize gtk backend!», o non risponde entro 120 s
+   (`--start-timeout`), il banco riavvia il driver e riprova una volta sola, con
+   un avviso `⚠` nel log e in `retries` del referto; poi lo scenario è rosso.
+
+   Quando finisce, riavvia il driver o riceve un segnale, il banco chiude tutti
+   i processi che ha avviato, anche quelli il cui padre è già uscito: SIGTERM, poi
+   SIGKILL dopo 5 s (`bench/webview/processi.mjs`, prova in `chiusura.test.mjs`).
 
    L'istanza sola passa dal bus D-Bus di sessione, non dalla cartella di
    configurazione: su un desktop dove gira un altro Fub (l'app installata, il
@@ -399,11 +402,8 @@ dell'app vera, tappa per tappa: [Il giro dell'app vera](giro-app-vera.md).
 Il referto va in `apps/client/bench/.output/webview/referto.json`. Il comando
 esce con 1 se un valore supera la soglia scelta.
 
-Il job `webview` della CI fa lo stesso sotto Xvfb e senza scheda grafica, in
-due macchine che compilano l'app ognuna per sé: una fa S1–S3, S7, T1, I1, L1
-e C1 e carica il referto come artifact `webview-scenari-<sha>`, l'altra fa
-soltanto R1, la [memoria](webview-memory.md), e lo carica come
-`webview-memoria-<sha>`.
+Il job `webview` della CI fa lo stesso sotto Xvfb e senza scheda grafica, in due gruppi di al più 30
+minuti: gli scenari (`webview-scenari-<sha>`) e R1, la [memoria](webview-memory.md) (`webview-memoria-<sha>`).
 
 Una macchina con la scheda grafica non vede ciò che costa alla CI dipingere:
 WebKitGTK usa la GPU anche sotto `xvfb-run`, e un'ombra o una sfumatura che

@@ -44,6 +44,7 @@ import { laneDropTarget } from "./lane-drop";
 import { listTemplates } from "./templates";
 import { relationKeys } from "../../state/relation-linkers";
 import { boardLanes, laneDefault, laneLabel, laneWrite } from "./kanban-lanes";
+import { laneFields } from "./lane-fields";
 
 /// Le tessere della vista Mappa. Le scarica l'host (`map_tile`), soltanto da
 /// un host che `map.tile-hosts` ammette su questa macchina: il file `.base`
@@ -765,6 +766,12 @@ export function mountBaseSurface(
     confirm: (key) => confirmCell(key),
     waiting: (draft) => t("base.cell.conflict", { name: noteTitle(draft.doc), column: labelOf(draft.column), text: draft.text }),
   });
+  const laneInputs = laneFields({
+    name: () => noteTitle(context.documentId),
+    track: (write) => cells.track(write),
+    say: (text) => { status.textContent = text; },
+    draw: () => draw(),
+  });
   // La scelta su una cella in conflitto: il testo scritto, contro il valore
   // del disco di adesso (una nuova CAS: se la nota cambia ancora, si richiede),
   // o il valore del disco, lasciando il testo.
@@ -1484,12 +1491,17 @@ export function mountBaseSurface(
       }
       viewport.focus({ preventScroll: true });
     };
-    const renderWindow = (top = viewport.scrollTop) => {
+    // Le righe disegnate: uno scorrimento che non le cambia (di lato, di pochi pixel) non le rifà.
+    let drawnRows = "";
+    const renderWindow = (top = viewport.scrollTop, scrolled = false) => {
       // La finestra è alta quanto il suo contenuto fino al tetto: al primo
       // disegno la tabella è ancora vuota e `clientHeight` ne direbbe solo
       // l'intestazione, così le righe sotto le prime non comparirebbero mai
       // senza uno scorrimento. Le righe da disegnare sono quelle del tetto.
       const range = uniformRowRange(items.length, top, Math.max(viewport.clientHeight, TABLE_VIEWPORT_HEIGHT), TABLE_ROW_HEIGHT);
+      const wantedRows = range ? `${range.start}-${range.end}` : "nessuna";
+      if (scrolled && wantedRows === drawnRows) return;
+      drawnRows = wantedRows;
       // Il ridisegno delle righe toglie il campo col fuoco: il fuoco torna su
       // di lui (la stessa cella), come dopo un ridisegno della tabella intera.
       const kept = tableFocusOf(document.activeElement);
@@ -1647,7 +1659,7 @@ export function mountBaseSurface(
       pick({ anchor: picked.anchor, focus: next });
       reveal(next.row);
     });
-    viewport.addEventListener("scroll", () => renderWindow());
+    viewport.addEventListener("scroll", () => renderWindow(undefined, true));
     // Il piede: il conteggio sotto la nota, i riepiloghi del core sotto le
     // loro colonne. Resta in fondo alla finestra mentre si scorre.
     table.append(tableFooter({
@@ -1772,27 +1784,16 @@ export function mountBaseSurface(
       // riscriverebbe le note con un valore fuori dalle opzioni.
       if (writable && name && !option && !fixed) {
         lane.append(button(t("base.lane.rename"), () => {
-          const input = document.createElement("input");
-          input.value = name;
-          input.setAttribute("aria-label", t("base.lane.rename_named", { name }));
-          heading.replaceWith(input);
-          input.focus();
-          input.select();
-          let finished = false;
-          const commit = () => {
-            if (finished) return;
-            finished = true;
-            const next = input.value.trim();
-            if (!next || next === name) { draw(); return; }
-            if (next.length > 256 || groups.has(next)) { status.textContent = t("base.lane.taken"); draw(); return; }
-            remember(next);
-            localLanes.get(view)?.delete(name);
-            saveLanes(view);
-            // Le schede e il file di quando la colonna è stata rinominata:
-            // ognuna si scrive col valore che si vedeva (`writeProperty`).
-            const members = rows.filter((row) => cellText(row.values[key]) === name);
-            const definition = source;
-            void (async () => {
+          const input = laneInputs.rename(name, {
+            taken: (next) => next.length > 256 || groups.has(next),
+            write: async (next) => {
+              remember(next);
+              localLanes.get(view)?.delete(name);
+              saveLanes(view);
+              // Le schede e il file di quando la colonna è stata rinominata:
+              // ognuna si scrive col valore che si vedeva (`writeProperty`).
+              const members = rows.filter((row) => cellText(row.values[key]) === name);
+              const definition = source;
               try {
                 await persistQueue;
                 for (const member of members) {
@@ -1800,14 +1801,17 @@ export function mountBaseSurface(
                   for (const mutation of mutations) await writeProperty(mutation);
                 }
                 if (!destroyed) await reload(true);
+                return null;
               } catch (failure) {
                 const message = t("base.lane.rename_failed", { name, next, reason: errorText(failure) });
                 unwritten(message, () => { notice = message; status.textContent = message; void reload(true); });
+                return message;
               }
-            })();
-          };
-          input.addEventListener("keydown", (event) => { if (composingKey(event)) return; if (event.key === "Enter") commit(); else if (event.key === "Escape") { finished = true; draw(); } });
-          input.addEventListener("blur", () => { if (input.isConnected) commit(); });
+            },
+          });
+          heading.replaceWith(input);
+          input.focus();
+          input.select();
         }));
       }
       if (writable) lane.append(button(t("base.card.add"), () => void createNote(laneDefault(name, checkbox))));
@@ -1845,36 +1849,30 @@ export function mountBaseSurface(
     });
     // Una casella ha solo sì e no: nessuna corsia nuova.
     if (writable && !checkbox) {
-      const add = document.createElement("input");
-      add.placeholder = t("base.lane.add_placeholder");
-      add.setAttribute("aria-label", t("base.lane.add"));
-      add.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter") return;
-        const name = add.value.trim();
-        if (!name || name.length > 256 || lanes.some((lane) => lane.name === name)) { status.textContent = t("base.lane.taken"); return; }
+      board.append(laneInputs.adding(JSON.stringify([view, key]), (name) => {
+        if (!name || name.length > 256 || lanes.some((lane) => lane.name === name)) return false;
         // Su una Selezione o uno Stato la corsia nuova è un'opzione nuova
         // del registro (lo Stato in Da fare, con un colore libero).
-        if (choice && property !== null) {
-          void addLaneOption(property, name, choice.kind);
-          return;
-        }
+        if (choice && property !== null) return addLaneOption(property, name, choice.kind);
         remember(name);
         draw();
-      });
-      board.append(add);
+        return true;
+      }));
     }
     body.append(board);
   };
   /// Aggiunge un'opzione al registro dei tipi (`property.option.set`) e
   /// rilegge il registro: la corsia nuova compare. Un registro che non si
   /// scrive (illeggibile, di una versione futura) lo dice la barra.
-  const addLaneOption = async (property: string, name: string, kind: "select" | "status"): Promise<void> => {
+  const addLaneOption = async (property: string, name: string, kind: "select" | "status"): Promise<string | null> => {
     try {
       await deps.invokeCommand(PROPERTY_OPTION_SET, { key: property, option: name, color: freeColor(optionsOf(propertyTypes, property)), ...(kind === "status" ? { group: "todo" } : {}) });
       await readPropertyTypes();
+      return null;
     } catch (failure) {
       const message = errorText(failure);
       unwritten(message, () => { status.textContent = message; });
+      return message;
     }
   };
   /// Rilegge il registro dei tipi; se cambia, la Bacheca si ridisegna.
@@ -2253,6 +2251,7 @@ export function mountBaseSurface(
     // Il fuoco nella tabella (una cella, o la griglia) lo perde la tabella che
     // si disegna: `drawTable` lo riprende dov'era.
     tableFocus = tableFocusOf(document.activeElement);
+    const refocusLane = laneInputs.keepFocus();
     retire(() => body.replaceChildren());
     drawConflicts();
     // Le righe di prima non ci sono più: la scelta torna, se le sue celle ci
@@ -2264,6 +2263,7 @@ export function mountBaseSurface(
     picked = null;
     try {
       drawView();
+      refocusLane();
     } finally {
       // Anche le stesse celle possono mostrare valori nuovi: chi le somma
       // rilegge.
@@ -2529,7 +2529,7 @@ export function mountBaseSurface(
           notify(t("base.cell.unsaved", { name: noteTitle(draft.doc), reason: t("base.cell.conflict_closed", { column: labelOf(draft.column), text: draft.text }) }), "guasto");
         }
       }
-      closeMenus(); cells.stop();
+      closeMenus(); cells.stop(); laneInputs.stop();
       destroyed = true; generation++; pending?.abort(); tileCleanup?.(); cellListeners.clear();
       // Un gesto della barra già scritto non aspetta più il testo nuovo, che
       // a Base chiusa non arriva: finisce, e un gesto di più passi sa com'è andato.

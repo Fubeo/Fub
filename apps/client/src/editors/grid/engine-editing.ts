@@ -12,7 +12,7 @@ import { mergeAt, parseRangeA1, rangeA1 } from "./merges";
 import { hideEditorFrame, showEditorFrame } from "./grid-motion";
 import { wholeRect, type Zone } from "./marks";
 import { horizontalOf } from "./paint";
-import { fileInput, localInput } from "./workbook";
+import { fileInput, localInput, shownText } from "./workbook";
 import { mergeCovers, openSpan, samePosition, type OpenSpan } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
 import { EditingState, EDITOR_SLACK, EDITOR_PAPER, measureContext, zoneOf, Drawing } from "./engine-parts";
@@ -57,7 +57,10 @@ export const editingMethods = {
   },
 
   /// Apre la cella (o la barra della formula) su `position`. Una battuta
-  /// (`initial`) apre in «Inserisci», F2 e il doppio clic in «Modifica».
+  /// (`initial`) apre in «Inserisci», F2 e il doppio clic in «Modifica». Una
+  /// cella già aperta non perde il suo testo: un'altra si apre dopo che questa
+  /// è entrata, o non si apre se la sua formula è rifiutata; la stessa lo passa
+  /// da un campo all'altro.
   _beginEditing(
     this: GridEngine,
     owner: "cell" | "formula",
@@ -76,19 +79,32 @@ export const editingMethods = {
       this._refuse(refusal);
       return;
     }
-    const current = localInput(this._workbookCell(position)?.bytes.input ?? "", this._decimal);
-    if (this._editing && (!samePosition(this._editing.position, position) || this._editing.owner !== owner)) {
+    const open = this._editing;
+    let passed: EditingState | null = null;
+    if (open && initial === undefined && samePosition(open.position, position)) {
+      // Senza la sua cella disegnata non c'è dove aprirla: il testo resta dov'è.
+      if (open.owner === owner || (owner === "cell" && !this._findCell(position))) {
+        this.focus();
+        return;
+      }
+      passed = open;
+      this._finishEditing(false, "input", false);
+    } else if (open) {
+      if (this._triedFirst(() => this._beginEditing(owner, position, initial, mode), { moves: true })) return;
       this._finishEditing(true, "input", false);
     }
+    const current = localInput(this._workbookCell(position)?.bytes.input ?? "", this._decimal);
     this._editing = {
       position,
-      original: current,
-      draft: initial ?? current,
+      original: passed?.original ?? current,
+      draft: initial ?? passed?.draft ?? current,
       owner,
       mode,
-      theirs: null,
+      theirs: passed?.theirs ?? null,
       coordinate: coordinateAt(this._sheet(), position),
     };
+    // «La cella è cambiata» aspetta ancora la sua risposta.
+    if (passed && passed.theirs !== null) this._draftNotice.hidden = false;
     if (owner === "cell") {
       const cell = this._findCell(position);
       if (!cell) {
@@ -120,6 +136,8 @@ export const editingMethods = {
         editor.revealByteOffset(new TextEncoder().encode(this._editing.draft).length);
       }
     } else {
+      // La cella si scrive: la barra poteva mostrarne un'altra, bloccata.
+      this._formulaEditor.setReadOnly(false);
       this._formulaEditor.setDoc(this._editing.draft);
     }
     this._functionsFailed = false;
@@ -181,7 +199,7 @@ export const editingMethods = {
     }
     this._finishEditing(false, "input");
     if (!this._rangeRead(range)) {
-      this._refuse(t("grid.workbook.not_loaded"));
+      this._refuseWrite(t("grid.workbook.not_loaded"), shownText(editing.draft));
       return;
     }
     const after = fileInput(editing.draft, this._decimal);
@@ -298,16 +316,21 @@ export const editingMethods = {
     this._scheduleRender();
   },
 
+  /// La cella di cui `event` scriverebbe il riferimento nella formula aperta.
+  _pointedCell(this: GridEngine, event: PointerEvent): GridPosition | null {
+    if (!this._pointSlot()) return null;
+    const hit = this._eventPosition(event) ?? this._hit(event.clientX, event.clientY, false);
+    return hit && hit.row !== null && hit.column !== null ? { row: hit.row, column: hit.column } : null;
+  },
+
   /// Un clic (o l'inizio di un trascinamento) su una cella mentre la formula
   /// aspetta un operando scrive il riferimento, e la cella resta aperta.
   _pointerReference(this: GridEngine, event: PointerEvent): boolean {
     const slot = this._pointSlot();
-    if (!slot) return false;
-    const hit = this._eventPosition(event) ?? this._hit(event.clientX, event.clientY, false);
-    if (!hit || hit.row === null || hit.column === null) return false;
+    const position = this._pointedCell(event);
+    if (!slot || !position) return false;
     // Il fuoco resta nel campo della formula, o ci torna se l'aveva lasciata.
     event.preventDefault();
-    const position = { row: hit.row, column: hit.column };
     this._writeReference(slot, position, position);
     if (!this._leaping) this.focus();
     this._drag = { kind: "point", anchor: position, x: event.clientX, y: event.clientY };

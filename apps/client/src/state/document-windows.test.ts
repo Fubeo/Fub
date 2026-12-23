@@ -43,6 +43,7 @@ vi.mock("./document-bridge", () => ({
   FREEZE_WAIT_MS: 5000,
 }));
 vi.mock("./document-controller", () => ({
+  showHeldDocuments: () => Promise.resolve(),
   showsFileBytes: fixture.showsBytes, textProfileFor: () => "markdown", freezeDocumentSurfaces: () => {},
 }));
 vi.mock("./layout", () => ({ activeDoc: () => null }));

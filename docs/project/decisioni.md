@@ -100,6 +100,12 @@ piano nel suo `DECISIONS.md`.
   simulatore e app vera spenti su ogni PR (resa zero in tre giorni), due file
   sul PC Debian, al massimo tre rami in volo e niente rami impilati, un invio
   per area. Dal 2026-12-15.
+- **Il metodo di lavoro si misura e si rivede.** Ogni dato della telemetria dice
+  da dove viene e con quali impostazioni di lavoro è nato; un cambio del modo di
+  lavorare si confronta prima e dopo; una o due volte al giorno chi lavora, con
+  `fub-orchestrator` o con `fub-coder`, legge i numeri e scrive che cosa è
+  andato bene, che cosa cambiare e che cosa togliere. Motivo: capire quali
+  cambi migliorano davvero e quali no. Dal 2026-12-22.
 - **Ciò che resta da fare sta in [TODO.md](../TODO.md)**, al posto della issue
   delle aree; le decisioni prese stanno qui. Dal 2026-12-17.
 - **Istruzioni sempre di `main`:** la cartella principale del repository

@@ -1,0 +1,14 @@
+[
+  {
+    "pezzo": "scrivania.settimana",
+    "proprieta": "opacity",
+    "motivo": "Il numero della settimana è un testo di 11 px: con lo 0,85 del prototipo il suo contrasto sul foglio in luce chiara scende a 4,43:1, sotto il 4,5:1 di WCAG AA; pieno lo supera, e resta più leggero della data per il peso.",
+    "riferimento": "skin/scrivania.css; contrasto misurato da `bench:a11y -- --scene=scrivania`"
+  },
+  {
+    "pezzo": "scrivania.scheda.cartella",
+    "proprieta": "opacity",
+    "motivo": "La cartella di una nota appuntata è un testo di 11,5 px: con lo 0,85 del prototipo il suo contrasto sulla scheda in luce chiara scende a 4,44:1, sotto il 4,5:1 di WCAG AA; pieno lo supera.",
+    "riferimento": "skin/scrivania.css; contrasto misurato da `bench:a11y -- --scene=scrivania`"
+  }
+]

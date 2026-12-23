@@ -37,12 +37,13 @@ import { placeActions } from "../kit/dialog-order";
 import { readState, setCommandSpecs, writeState } from "../state/store";
 import { openVaultRoot, undoLastOperation, vaultArg } from "../state/vault";
 import { invokeSlash, slashArgs, slashCandidates, slashContextDoc } from "../state/slash";
-import { openLifetime, type Lifetime } from "./lifetime";
+import { openLifetime, type Lifetime, type Teardown } from "./lifetime";
 import { openSidePanelView, opensWithoutParams, primaryViews, sidePanelViews } from "./primary-views";
 import { withPathPicker } from "./path-fields";
 import { shapedField, type FolderNotes, type NoteInFolder, type ShapedField } from "./palette-shapes";
 import { listStep } from "./list-step";
 import { composingKey } from "../kit/ime";
+import { watchTyped } from "../kit/typed";
 import { fuzzyScore } from "./fuzzy";
 import { proseNodes } from "./prose";
 
@@ -392,6 +393,10 @@ function persistPaletteHistory(): void {
 /// la memoria è di chi guarda, non di ciò che si guarda.
 export const PALETTE_KEY = "palette";
 
+/// Il conto di ciò che si è scritto nel modulo di un comando (`kit/typed.ts`):
+/// vale anche davanti al piano, finché la palette è aperta.
+let stopTyped: Teardown | null = null;
+
 export function closeCommandPalette() {
   slashLife?.close();
   slashLife = null;
@@ -402,6 +407,8 @@ export function closeCommandPalette() {
   const overlay = document.getElementById(OVERLAY_ID);
   releasePalette?.();
   releasePalette = null;
+  stopTyped?.();
+  stopTyped = null;
   if (overlay) exitSurface(overlay, () => overlay.remove());
 }
 
@@ -1069,6 +1076,8 @@ function renderForm(spec: CommandSpec, box: HTMLElement, host: PaletteHost, pref
   const form = document.createElement("form");
   form.className = "palette-form";
   box.append(title, desc, form);
+  stopTyped?.();
+  stopTyped = watchTyped(box, () => spec.title).stop;
 
   // I documenti del vault come suggerimenti dei campi che ne chiedono: la lista
   // ce l'ha già la shell, e un campo `document` senza di essa costringerebbe a

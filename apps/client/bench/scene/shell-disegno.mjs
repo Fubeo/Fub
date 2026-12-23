@@ -62,6 +62,12 @@ async function openExcalidraw(page, path) {
   await page.locator(".pane.focus .exv").focus();
 }
 
+/// La scheda della nota nella lavagna mostra il suo testo, e non «Apro…»: il
+/// testo arriva dopo i nodi, e il fuoco su una scheda non lo aspetta (#614).
+async function noteCardDrawn(page) {
+  await page.waitForSelector('.pane.focus .canvas-node[data-node="media"] .canvas-card-note[data-card-state="content"]');
+}
+
 export const S_DISEGNO = [
   // **Il disegno**: il disegno dei connettori (`?connectors=6`, vedi
   // `fake-ipc.ts`), aperto e guardato com'è prima che l'impianto nuovo lo
@@ -415,6 +421,7 @@ export const S_DISEGNO = [
     query: "lavagna=1",
     prepare: async (page) => {
       await openBoard(page, "Lavagne/Statistica.canvas");
+      await noteCardDrawn(page);
       // Il gruppo, poi la prima scheda dentro.
       await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
@@ -427,6 +434,7 @@ export const S_DISEGNO = [
     query: "lavagna=1",
     prepare: async (page) => {
       await openBoard(page, "Lavagne/Statistica.canvas");
+      await noteCardDrawn(page);
       for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
       await page.waitForSelector('.pane.focus .canvas-node[data-node="media"]:focus');
       await page.keyboard.press("Enter");

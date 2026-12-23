@@ -20,6 +20,7 @@ import { rectPieces, ZONES } from "./marks";
 import { samePosition } from "./engine-geometry";
 import { applySourceEdit, cellToOpen, emptyEdit, insertedObject, type GridRun } from "./engine-host";
 import { PASTE_FROM, SORTS, regionOf, Waiting, FILL_COMMANDS, UNDO, REDO, HISTORY_RETRIES, type HeldStep } from "./engine-parts";
+import { moves as mayMove } from "./engine-moves";
 import type { GridEngine } from "./engine";
 
 /// «Inserisci foglio» senza un nome: il foglio nuovo prende il primo nome
@@ -103,6 +104,7 @@ export const commandsMethods = {
       if (state.reason) this._refuse(t("grid.workbook.command_off", { reason: state.reason }));
       return false;
     }
+    if (this._triedFirst(() => { if (!this._command(id, params, after)) after?.(false); }, { moves: !this._changes(id), drop: () => after?.(false) })) return true;
     if (SORTS.has(id) && this._sortRegion(id, params)) return true;
     this._finishEditing(true, "input", false);
     this._give(id, params, false, undefined, HISTORY_RETRIES, after);
@@ -120,14 +122,21 @@ export const commandsMethods = {
     if (!this._serves("selection.currentRegion")) return false;
     this._finishEditing(true, "input", false);
     const moves = this._moves;
+    const viewed = this._readOnly;
     const asked = this._commandSelection();
-    void this.query("selection.currentRegion").then((read) => {
+    const seen = this._layout.shown;
+    // Ciò che si preme mentre si cerca la zona viene dopo l'ordinamento.
+    this._holdMoves(this.query("selection.currentRegion").then((read) => {
       if (this._destroyed || !this._bytes) return;
+      if (seen !== this._layout.shown) {
+        this._refuse(t("grid.workbook.command_failed", { error: t("grid.workbook.reopened") }));
+        return;
+      }
       const region = regionOf(read);
       const selection = region ? { ...asked, selection: region } : asked;
       if (region && moves === this._moves) this._adoptSelection(selection);
-      this._give(id, params, false, undefined, HISTORY_RETRIES, undefined, moves, selection);
-    });
+      this._give(id, params, false, undefined, HISTORY_RETRIES, undefined, moves, selection, viewed);
+    }));
     return true;
   },
 
@@ -139,7 +148,11 @@ export const commandsMethods = {
   /// `after`, se c'è, sa allora se il comando ha cambiato la cartella. `givenAt`
   /// è il valore di `_moves` di quando la persona ha dato il comando, se non
   /// è adesso (un passo della cronologia ridato, un ordinamento), e
-  /// `asked` ciò su cui agisce, se non è la selezione di adesso.
+  /// `asked` ciò su cui agisce, se non è la selezione di adesso. `viewed` dice
+  /// se si è dato in sola lettura: un comando dato in Modifica si applica anche
+  /// se la risposta arriva in Visualizzazione, come le celle. `refused` sono i
+  /// rifiuti di quando si è dato: un passo della cronologia parte dalle
+  /// scritture di prima, e se una non è entrata non si fa.
   _give(
     this: GridEngine,
     id: string,
@@ -150,7 +163,10 @@ export const commandsMethods = {
     after?: (applied: boolean) => void,
     givenAt?: number,
     asked?: GridCommandSelection,
+    viewed?: boolean,
+    refused?: number,
   ): void {
+    const seen = viewed ?? this._readOnly;
     const moves = givenAt ?? this._moves;
     const selection = asked ?? this._commandSelection();
     const command: GridCommand = { id, params, ...selection };
@@ -168,18 +184,22 @@ export const commandsMethods = {
       this._redo = [];
     }
     this._pendingCommandMode += 1;
+    const refusals = refused ?? this._refused.count;
     const given = this._bytesEpoch;
     const givenEdits = this._editEpoch;
     const ticket = ++this._bytesTickets;
     this._countGiven();
     const writes = this._writes(id);
+    this._layout.stamp(command);
+    let arrived = (): void => {};
+    if (writes && mayMove(command)) this._holdMoves(new Promise<void>((resolve) => { arrived = resolve; }));
     let settled = false;
     const finish = (run: GridRun): void => {
       if (settled) return;
       settled = true;
       done?.(run);
     };
-    this._enqueueProtocol(async () => {
+    const step = async (): Promise<void> => {
       // Mentre il giornale si scrive, annullare un comando lo toglierebbe da
       // un testo che il disco ha già, e il salvataggio non lo riporterebbe
       // sui byte nuovi (IMP-6400). Il passo aspetta la scrittura, con la coda
@@ -187,7 +207,7 @@ export const commandsMethods = {
       // alla sessione nuova, che ritrova la cronologia, appena si apre.
       if (history && await this._awaitWriting()) {
         // La riapertura azzera i comandi in coda (`_pendingCommandMode`).
-        if (!this._destroyed) this._holdHistory([{ command, moves }]);
+        if (!this._destroyed) this._holdHistory([{ command, moves, refused: refusals }]);
         finish({ ok: false, error: null });
         return;
       }
@@ -199,7 +219,9 @@ export const commandsMethods = {
       const revision = this._bytes?.session.revision;
       let reached = true;
       try {
-        reached = await this._giveNow(command, history, epoch, edits, ticket, moves, done ? finish : undefined);
+        // L'avviso della scrittura rifiutata, col suo testo, resta.
+        if (history && this._refused.count !== refusals) this._publishConfirmed(ticket, "input");
+        else reached = await this._giveNow(command, history, epoch, edits, ticket, moves, done ? finish : undefined, seen);
       } finally {
         if (epoch === this._bytesEpoch) this._pendingCommandMode = Math.max(0, this._pendingCommandMode - 1);
         finish({ ok: false, error: null });
@@ -208,18 +230,19 @@ export const commandsMethods = {
       // la sessione vecchia è chiusa con la sua risposta, e quella nuova ha
       // la cronologia di prima del passo. Il passo va a lei, una volta.
       if (history && !reached && retries > 0 && !this._destroyed && epoch !== this._bytesEpoch && edits === this._editEpoch) {
-        this._give(id, params, true, undefined, retries - 1, answered, moves);
+        this._give(id, params, true, undefined, retries - 1, answered, moves, undefined, seen, refusals);
         return;
       }
       // Dato alla sessione di prima e arrivato dopo la riapertura: non c'è.
       if (!history && !reached && writes && !this._destroyed && given !== this._bytesEpoch) {
-        this._refusedWrite(t("grid.workbook.reopened"));
+        this._refusedWrite(t("grid.workbook.reopened"), null);
         if (!done) this._refuse(t("grid.workbook.command_failed", { error: t("grid.workbook.reopened") }));
         // La riapertura che segue azzera l'avviso: lo ridice lei.
         if (!done && this._bytesOpening) this._saidOpening = this._bytesMessage;
       }
       answered?.(!this._destroyed && this._bytes !== null && this._bytes.session.revision !== revision);
-    }, writes);
+    };
+    this._enqueueProtocol(() => step().finally(arrived), writes);
   },
 
   /// Aspetta la scrittura del giornale in volo, se c'è (`writing`). Vero se
@@ -243,7 +266,9 @@ export const commandsMethods = {
       this._heldHistory = [...steps, ...this._heldHistory];
       return;
     }
-    for (const { command, moves } of steps) this._give(command.id, command.params, true, undefined, HISTORY_RETRIES, undefined, moves);
+    for (const { command, moves, refused } of steps) {
+      this._give(command.id, command.params, true, undefined, HISTORY_RETRIES, undefined, moves, undefined, undefined, refused);
+    }
   },
 
   /// Un comando che riempie (`FILL_COMMANDS`): le formiche attorno a ciò che
@@ -321,6 +346,7 @@ export const commandsMethods = {
     ticket: number,
     moves: number,
     done?: (run: GridRun) => void,
+    viewed = false,
   ): Promise<boolean> {
     const host = this._options.grid;
     const state = this._bytes;
@@ -329,9 +355,12 @@ export const commandsMethods = {
     let outcome: GridCommandOutcome;
     let session: GridBytesSession;
     try {
+      // Dato guardando un foglio che intanto è cambiato: la sua selezione
+      // nominerebbe altre celle.
+      if (!history && this._writes(command.id) && this._layout.stale(command)) throw new Error(t("grid.draft.moved"));
       outcome = await host.gridBytesCommand(state.surface, state.instance, { revision: state.session.revision, command: namedSheet(command, state.session) });
       if (!current()) return false;
-      if (this._readOnly && !emptyEdit(outcome.commit.edit)) {
+      if (viewed && !emptyEdit(outcome.commit.edit)) {
         // Un comando che doveva soltanto leggere ha cambiato la cartella del
         // provider: in sola lettura non si applica. Il provider riparte dal
         // testo confermato, così la sua cartella torna quella che si vede.
@@ -361,7 +390,7 @@ export const commandsMethods = {
       // guarda, non con la prosa inglese del motore.
       const refusal = gridRefusalOf(error);
       const reason = refusal ? gridRefusalText(refusal, command.params) : errorText(error);
-      if (this._writes(command.id)) this._refusedWrite(reason);
+      if (this._writes(command.id)) this._refusedWrite(reason, null);
       if (done) {
         done(refusal ? { ok: false, error: reason, refusal } : { ok: false, error: reason });
         return true;
@@ -461,6 +490,8 @@ export const commandsMethods = {
     }
     const active = parseCellA1(selection.active);
     if (index < 0 || !active) return;
+    // Portare su un altro foglio chiude la cella aperta: la sua formula prima si prova.
+    if (index !== this._sheetIndex && this._triedFirst(() => this._adoptSelection(selection, glide), { moves: true })) return;
     // Un salto che aspetta ancora era dell'altro foglio: qui non porta più, e
     // ciò che si è premuto dopo di lui vale da qui.
     if (this._leaping && index !== this._sheetIndex) this._leaping.lost = true;

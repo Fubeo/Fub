@@ -121,6 +121,32 @@ describe("eseguiVoce, senza finestra", () => {
     expect(azioni.annuncia).toHaveBeenCalledWith(expect.stringContaining(etichettaDi(voce())));
   });
 
+  it("chiesto dopo un clic a cui il motore non ha ancora risposto, parte dopo e vale su ciò che il clic ha scelto (#579)", async () => {
+    const { d, sessione } = dipendenze();
+    let risponde!: () => void;
+    let scelti: readonly string[] = [];
+    const clic = new Promise<void>((r) => (risponde = r)).then(() => {
+      scelti = ["n7"];
+    });
+    eseguiVoce(voce(), { ...d, selezione: () => scelti, inFila: (lavoro) => clic.then(lavoro) });
+    await tick();
+    expect(sessione.comando).not.toHaveBeenCalled();
+    risponde();
+    await tick();
+    expect(sessione.comando).toHaveBeenCalledWith(expect.objectContaining({ selection: ["n7"] }));
+  });
+
+  it("chiesto dietro un gesto che non finisce: dice che aspetta, poi che il disegno non ha risposto, e non parte", async () => {
+    const { d, sessione, azioni } = dipendenze();
+    const esito = await eseguiVoce(voce(), { ...d, inFila: async (_lavoro, tarda) => {
+      tarda?.();
+      return null;
+    } });
+    expect(esito).toBe(false);
+    expect(sessione.comando).not.toHaveBeenCalled();
+    expect(azioni.annuncia.mock.calls).toEqual([[t("draw.queued")], [t("draw.window.unanswered")]]);
+  });
+
   it("il valore fisso di un effetto arriva al motore", async () => {
     const { d, sessione } = dipendenze();
     eseguiVoce(voce({ chiamata: { comando: "effect.blur", valore: { radius: 3 } } }), d);

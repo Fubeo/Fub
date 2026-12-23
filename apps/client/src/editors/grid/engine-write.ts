@@ -18,7 +18,7 @@ import { coordinateAt, normalizedSelection, positionOf, type GridPosition, type 
 import { type GridCellPatch } from "./operation";
 import { cellA1, type GridRange } from "./merges";
 import { fadeInValue } from "./grid-motion";
-import { keyPosition, localInput, writtenValue } from "./workbook";
+import { keyPosition, localInput, refusedText, shownText, writtenValue } from "./workbook";
 import { samePosition, tableRange } from "./engine-geometry";
 import { type CellWrite } from "./engine-host";
 import { unknownFunction, type UnknownFunction } from "./funzioni";
@@ -135,12 +135,16 @@ export const writeMethods = {
     this._cutMark = null;
     this._copied = null;
     this._copyMark = null;
+    const refuse = (reason: string): false => {
+      this._refuseWrite(reason, refusedText(writes, this._decimal));
+      return false;
+    };
+    if (this._layout.behind()) return refuse(t("grid.draft.moved"));
     let journal: GridJournal;
     try {
       journal = parseGridJournal(this._journal);
     } catch {
-      this._refuseWrite(t("grid.workbook.journal_invalid"));
-      return false;
+      return refuse(t("grid.workbook.journal_invalid"));
     }
     const sheet = this._sheet();
     const request: GridRequestPatch[] = [];
@@ -153,10 +157,7 @@ export const writeMethods = {
     let commanding = wasCommanding;
     for (const write of writes) {
       const refusal = this._writeRefusal(write.position);
-      if (refusal) {
-        this._refuseWrite(refusal);
-        return false;
-      }
+      if (refusal) return refuse(refusal);
       const coordinate = coordinateAt(sheet, write.position)!;
       const current = this._workbookCell(write.position)?.bytes.input ?? "";
       if (write.after === current) continue;
@@ -164,18 +165,14 @@ export const writeMethods = {
       // Una formula entra come comando, dove la sessione ne serve; altrimenti
       // si riscrive soltanto per tornare a quella del file.
       if (write.after.startsWith("=") && (commanding || entry?.before !== write.after)) {
-        if (!this._serves(SET_VALUES)) {
-          this._refuseWrite(t("grid.workbook.formula"));
-          return false;
-        }
+        if (!this._serves(SET_VALUES)) return refuse(t("grid.workbook.formula"));
         commanding = true;
       }
       if (!commanding) {
         try {
           journal = recordGridJournal(journal, coordinate, current, write.after);
         } catch {
-          this._refuseWrite(t("grid.workbook.too_many"));
-          return false;
+          return refuse(t("grid.workbook.too_many"));
         }
       }
       request.push({ cell: { ...coordinate }, before: current, after: write.after });
@@ -184,6 +181,7 @@ export const writeMethods = {
       written.push(write);
     }
     if (!request.length) return false;
+    this._layout.stamp(...request);
     for (const write of written) this._showWritten(write.position, write.after);
     if (commanding) {
       // Entrando nei comandi il provider porta le voci del giornale di celle
@@ -256,6 +254,7 @@ export const writeMethods = {
     }
     if (this._bytesMessage) lines.push(this._bytesMessage);
     for (const key of this._leapNotice ?? []) lines.push(t(key));
+    if (this._leapNotice && this._leapText !== null) lines.push(t("grid.workbook.refused_text", { text: this._leapText }));
     this._notice.textContent = lines.join(" ");
     this._notice.hidden = lines.length === 0;
   },
@@ -282,7 +281,11 @@ export const writeMethods = {
     if (!editing) return;
     if (top) {
       this._finishEditing(false, "input", false);
-      if (editing.draft !== editing.original) this._refuseWrite(t("grid.draft.gone", { draft: editing.draft }));
+      if (editing.draft === editing.original) return;
+      // La frase ha già il testo.
+      const reason = t("grid.draft.gone", { draft: editing.draft });
+      this._refusedWrite(reason, editing.draft);
+      this._refuse(reason);
       return;
     }
     if (!this._windowAt(editing.position)) return;
@@ -342,8 +345,7 @@ export const writeMethods = {
     if (!editing.coordinate) return false;
     const at = positionOf(this._sheet(), editing.coordinate);
     if (!at) {
-      this._finishEditing(false, "input", false);
-      if (editing.draft !== editing.original) this._copyDraft(editing.draft);
+      this._loseEditing(editing);
       return true;
     }
     if (!samePosition(at, editing.position)) {
@@ -351,6 +353,36 @@ export const writeMethods = {
       this._render();
     }
     return false;
+  },
+
+  _loseEditing(this: GridEngine, editing: EditingState): void {
+    this._finishEditing(false, "input", false);
+    if (editing.draft !== editing.original) this._copyDraft(editing.draft);
+  },
+
+  /// Lo schermo mostra adesso la cartella del provider: vero se le celle
+  /// possono essersi spostate. I passi delle celle nominano quelle di prima, e
+  /// non si riscrivono più.
+  _seeLayout(this: GridEngine): boolean {
+    const sheet = this._sheet().id;
+    const revision = this._bytes?.session.revision;
+    if (this._windows.some((window) => window.sheet === sheet && window.revision !== revision)) return false;
+    if (!this._layout.see()) return false;
+    const steps = this._undo.length + this._redo.length;
+    this._undo = [];
+    this._redo = [];
+    if (steps && !this._providerHistory()) this._addNotice(t("grid.external.undo"));
+    return true;
+  },
+
+  /// Le celle possono essersi spostate sotto quella che si scrive (un altro
+  /// riquadro ha inserito una riga, il file è cambiato da fuori): non si sa più
+  /// quale sia. Si chiude, e il testo resta nell'avviso e negli appunti.
+  _loseMoved(this: GridEngine, editing: EditingState): void {
+    this._finishEditing(false, "input", false);
+    if (editing.draft === editing.original) return;
+    this._refuseWrite(t("grid.draft.moved"), shownText(editing.draft));
+    writeClipboardText(editing.draft).then(() => this._addNotice(t("grid.draft.copied")), () => {});
   },
 
   /// La bozza che la riga ha portato via va negli appunti. Se gli appunti

@@ -14,6 +14,7 @@ import { loadLazyParts } from "../../../../../../ui/lazy-part";
 import { plainText } from "../../../../../../ui/notify";
 import { parsedView } from "../../test-support";
 import { parsePropertyTypes } from "./kind";
+import { commitFields, fieldsHold } from "../../../../../../state/open-fields";
 
 // I pezzi che arrivano con un `import()` (`ui/lazy-part.ts`) qui ci sono già,
 // come dopo il riscaldamento: i gesti si guardano col loro codice.
@@ -93,6 +94,21 @@ describe("il menu della proprietà", () => {
     press(field, "Enter");
     expect(text(view)).toBe(NOTE.replace("luogo: Torino", "città: Torino"));
     undo(view);
+    expect(text(view)).toBe(NOTE);
+  });
+
+  it("il nome nuovo a metà ferma chi chiude Fub; Esc lo lascia", async () => {
+    const { view } = mount(NOTE);
+    keyButton(view, "luogo").click();
+    press(item("Rinomina"), "Enter");
+    const field = document.querySelector<HTMLInputElement>(".cm-fub-prop-rename input")!;
+    expect(fieldsHold()).toBe(false);
+    field.value = "città";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(await commitFields()).toHaveLength(1);
+    expect(document.activeElement).toBe(field);
+    press(field, "Escape");
+    expect(fieldsHold()).toBe(false);
     expect(text(view)).toBe(NOTE);
   });
 

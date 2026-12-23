@@ -24,6 +24,7 @@ vi.mock("./document-controller", () => ({
     world.freeze.push(frozen);
     world.onFreeze(frozen);
   },
+  showHeldDocuments: () => Promise.resolve(),
 }));
 vi.mock("./document-windows", () => ({ drainDocumentWindows: () => Promise.resolve(true) }));
 vi.mock("./resume", () => ({ captureOpenSpots: () => {}, flushSpots: () => Promise.resolve() }));

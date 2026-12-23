@@ -81,6 +81,7 @@ import { allineaFormaDaStatoMotore, formaSempliceSpec, preparaStrumentoSemplice,
 import { currentShapes, saveShapes } from "../preferences";
 import { stilePerMotore } from "./stile-forme";
 export { STRUMENTI_DEL_MOTORE };
+import { dopoLaFila, type InFila } from "./fila";
 import { aPezzi, elemDi, frameAlMotore, frameDalMotore, matriceDi, opsDellEsito, riquadroDi } from "./gesti-conversioni";
 export { aPezzi, elemDi, frameAlMotore, frameDalMotore, opsDellEsito };
 
@@ -129,6 +130,11 @@ export interface GestiMotoreContext {
   /// Rilegge dal motore lo stato dello strumento `id` e lo registra, anche se
   /// ne aveva già uno: dopo un comando che lo cambia (i punti scelti, T12).
   rileggiStato: (id: string) => void;
+  /// Fa partire `lavoro` (un comando del motore) quando i gesti già finiti
+  /// hanno la loro risposta, e il gesto dopo aspetta lui: l'ordine è quello
+  /// in cui chi disegna li ha chiesti (#579). Se la fila non si libera,
+  /// `lavoro` non parte e torna `null` (`dopoLaFila` in `fila.ts`).
+  inFila: InFila;
   /// Avvisa a ogni stato registrato di uno strumento del motore, con il suo id
   /// (`StatiStrumenti.ascolta`). Il ritorno smette questo ascoltatore.
   ascoltaStati: (ascolto: (id: string) => void) => Teardown;
@@ -210,6 +216,9 @@ interface Interno {
   /// nel motore (`SessioneMotore.trattieni`); `lasciato` dopo la prima volta.
   lascia: () => void;
   lasciato: boolean;
+  /// `ctx.picks` al rilascio, o `null` se il gesto non ha ancora un rilascio
+  /// da confermare: se intanto cresce, chi disegna ha scelto dell'altro.
+  scelte: number | null;
 }
 
 /// Com'è finito il `commit` che chiude un aperto: `"nothing"` se non c'era
@@ -444,6 +453,11 @@ export function installGestiMotore(ctx: EditorContext): void {
         console.error(error);
       });
     ultimo = done;
+  };
+  ctx.inFila = (lavoro, tarda) => {
+    const done = dopoLaFila(ultimo, lavoro, tarda);
+    ultimo = done.catch(() => {});
+    return done;
   };
   ctx.statoStrumento = (id) => stati.stato(id);
   ctx.rileggiStato = (id) => leggiStato(id, true);
@@ -700,7 +714,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         g.before = ctx.selection;
         return { sessione, base: baseDelGesto(tool, layer, motore) };
       });
-    interni.set(g, { avvio, catena: avvio, from: null, hit: null, frame: null, perso: false, annullato: false, lascia: () => {}, lasciato: false });
+    interni.set(g, { avvio, catena: avvio, from: null, hit: null, frame: null, perso: false, annullato: false, lascia: () => {}, lasciato: false, scelte: null });
     return g;
   };
   ctx.motoreBegin = motoreBegin;
@@ -764,7 +778,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     g.pending.length = 0;
     if (ctx.disposed || inner.annullato) return;
     clearPreview(g);
-    if (g.before.join("\n") !== ctx.selection.join("\n")) ctx.select(g.before);
+    if (!sceltoDopo(g) && g.before.join("\n") !== ctx.selection.join("\n")) ctx.select(g.before, true);
     ctx.showHandles();
     // Senza un perché, è il disegno che finisce: non c'è niente da dire.
     if (assente === null) return;
@@ -1013,6 +1027,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       misuraFinita(g, pezzi[pezzi.length - 1] ?? []);
       return;
     }
+    interni.get(g)!.scelte = ctx.picks;
     const outcome = send(g, "commit", pezzi[pezzi.length - 1] ?? []);
     // Prima dell'esito: chi lo applica può chiedere un comando.
     void outcome.finally(() => lasciaComandi(g));
@@ -1026,7 +1041,7 @@ export function installGestiMotore(ctx: EditorContext): void {
         return;
       }
       applyOutcome(g, esito, tap);
-      mossaDelMotoreScritta(ctx, g, esito);
+      if (!sceltoDopo(g)) mossaDelMotoreScritta(ctx, g, esito);
       if (clic !== null) ctx.clicStrumento(clic.strumento, clic.punto);
       else if (typeof g.tool === "object" && esito.refused === null && esito.ops !== null) ctx.gestoFinito(g.tool.engine.id);
       seguiCambio(esito);
@@ -1261,7 +1276,7 @@ export function installGestiMotore(ctx: EditorContext): void {
   // dell'editor non parte più niente e non si dice più niente.
   const applicaEsitoGomma = (esito: DrawingOutcome): void => {
     if (esito.refused !== null) {
-      ctx.select(esito.selection);
+      ctx.select(esito.selection, true);
       if (esito.refused === "empty") ctx.announce(t("draw.gomma_punti.vuota"));
       else ctx.announce(t("draw.rejected", { reason: t(motivoDelRifiuto(esito.refused) ?? "draw.reason.invalid") }));
       return;
@@ -1273,7 +1288,7 @@ export function installGestiMotore(ctx: EditorContext): void {
       return;
     }
     if (read.ops.length > 0 && ctx.commit("draw.engine.tool", asGesture(read.ops)) === null) return;
-    ctx.select(esito.selection);
+    ctx.select(esito.selection, true);
     if (read.ops.length > 0) ctx.announce(`${t("draw.engine.done")} ${ctx.objects()}`);
   };
   const gomma = new CodaGommaPunti({
@@ -1335,41 +1350,53 @@ export function installGestiMotore(ctx: EditorContext): void {
     return { strumento, punto: { x: inner.from[0], y: inner.from[1] } };
   };
 
+  /// Dopo il rilascio di `g` chi disegna ha scelto altro da sé.
+  const sceltoDopo = (g: MotoreGesture): boolean => {
+    const { scelte } = interni.get(g)!;
+    return scelte !== null && scelte !== ctx.picks;
+  };
+
   /// L'esito del rilascio: le operazioni in un passo, la selezione, e lo si
   /// dice.
   /// Dice che cosa ne è stato del documento: `true` scritto, `null` non c'era
   /// niente da scrivere, `false` rifiutato.
   const applyOutcome = (g: MotoreGesture, outcome: DrawingOutcome, tap: ReturnType<typeof tapOf>): boolean | null => {
     clearPreview(g);
+    // Chi disegna ha scelto altro dopo il rilascio (Ctrl+A subito dopo un
+    // clic, col motore lento): la sua scelta resta, e della risposta vale
+    // solo ciò che scrive (#579). Il passo scritto la segue da sé (`commit`).
+    const superato = sceltoDopo(g);
+    const scegli = (keys: readonly string[]): void => (superato ? ctx.showHandles() : ctx.select(keys, true));
     if (outcome.refused !== null) {
-      ctx.select(outcome.selection);
+      scegli(outcome.selection);
       rifiutaGesto(ctx, g, outcome.refused);
       return outcome.refused === "empty" ? null : false;
     }
     const read = opsDellEsito(outcome.ops);
     if ("reason" in read) {
       console.error(`motore del disegno: un'operazione dell'esito non vale (${read.reason}): ${read.detail}`);
-      ctx.select(g.before);
+      scegli(g.before);
       ctx.announce(t("draw.rejected", { reason: t(MOTIVI[read.reason] ?? "draw.reason.invalid") }));
       return false;
     }
     const inner = interni.get(g)!;
     if (read.ops.length > 0) {
       if (ctx.commit(g.label, asGesture(read.ops)) === null) {
-        ctx.select(g.before);
+        scegli(g.before);
         return false;
       }
       ctx.lastTap = null;
       // Più oggetti tengono la cornice com'è diventata: prima di sceglierli,
       // perché le cornici e il pannello la mostrino già.
-      if (g.tool === "select") tieniCornice(outcome.frame, outcome.selection);
-      ctx.select(outcome.selection);
-      ctx.announce(said(g, inner));
+      if (g.tool === "select" && !superato) tieniCornice(outcome.frame, outcome.selection);
+      scegli(outcome.selection);
+      ctx.announce(said(g, inner, outcome.selection));
       // Il testo nuovo si scrive subito, nel campo «Testo» dell'ispettore.
-      if (g.tool === "text") ctx.focusWords();
+      if (g.tool === "text" && !superato) ctx.focusWords();
       return true;
     }
-    ctx.select(outcome.selection);
+    scegli(outcome.selection);
+    if (superato) return null;
     if (g.tool !== "select") {
       ctx.showHandles();
       // Un clic del Testo su un testo che c'è lo sceglie, per cambiarlo.
@@ -1400,13 +1427,14 @@ export function installGestiMotore(ctx: EditorContext): void {
     return true;
   };
 
-  /// Che cosa si dice di un gesto che ha scritto.
-  const said = (g: MotoreGesture, inner: Interno): string => {
+  /// Che cosa si dice di un gesto che ha scritto; `scelti` sono gli oggetti
+  /// del gesto, che chi disegna può non avere più scelti.
+  const said = (g: MotoreGesture, inner: Interno, scelti: readonly string[]): string => {
     // Uno strumento del motore (K6 T12) non è una forma di K5: lo si dice
     // com'è, col conto degli oggetti.
     if (typeof g.tool === "object") return `${t("draw.engine.done")} ${ctx.objects()}`;
     if (g.intent === "shape") return `${t(g.tool === "text" ? "draw.added.text" : ADDED[g.tool as "rect" | "ellipse" | "line" | "arrow"])} ${ctx.objects()}`;
-    const units = ctx.selectedUnits();
+    const units = ctx.unitsOf(scelti);
     const moved = plural(units.length, "draw.moved.one", "draw.moved.other");
     const after = g.intent === "resize" || g.intent === "rotate" ? ctx.frameOf(units) : null;
     if (after === null) return moved;
@@ -1445,7 +1473,7 @@ export function installGestiMotore(ctx: EditorContext): void {
     // La misura di prima torna dopo che chi annulla ha pulito le anteprime
     // (`clearPreviews` in `curvature-tool.ts`).
     if (typeof g.tool === "object" && tieneLaMisura(g.tool.engine.id)) queueMicrotask(mostraMisura);
-    if (g.before.join("\n") !== ctx.selection.join("\n")) ctx.select(g.before);
+    if (g.before.join("\n") !== ctx.selection.join("\n")) ctx.select(g.before, true);
   };
   ctx.motoreCancel = motoreCancel;
 }

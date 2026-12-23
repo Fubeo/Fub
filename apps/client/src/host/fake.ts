@@ -39,6 +39,7 @@
 // il posto giusto. Il mirror del contratto (`host/mirror.test.ts`) tiene ferma
 // la forma dei record; questo file non ne è un secondo, e infatti le risposte
 // che compone sono tipizzate dal contratto e non da sé.
+import { refuseClosedVaults } from "./fake-closed-vaults";
 import { fakeBases } from "./fake-base";
 import { fakeNoteTypes } from "./fake-note-types";
 import { type FakeLiveJob, fakeImports, importText } from "./fake-import";
@@ -617,8 +618,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
 
   /// Le porte guaste, col motivo che rispondono.
   const faults = new Map<string, string | PluginError>();
-  const faultError = (fault: string | PluginError): Error | PluginError =>
-    typeof fault === "string" ? new Error(fault) : fault;
+  const faultError = (fault: string | PluginError): Error | PluginError => typeof fault === "string" ? new Error(fault) : fault;
 
   /// Gli argomenti di una porta con il **vault nominato** in coda, ma solo se la
   /// chiamata lo nomina: le asserzioni sulle chiamate senza vault restano quelle
@@ -1574,8 +1574,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
       recoverConfig: (path, action) => gate("recoverConfig", [path, action], Promise.reject(new Error("host fake: recovery senza disco"))),
       openVault: (path) => {
         const extensions = ["md", "markdown", "docx", "odt", "rtf", "doc", "dot", ...XLSX_FAKE_EXTENSIONS, "canvas", "base", ...(options.draw === true ? ["svg", "fubann"] : []), ...(options.craft ? Object.keys(CRAFT_FAKE_APPS) : [])];
-        const info: VaultInfo = { root: path, extensions, plugins: [], unread: [] };
-        return gate("openVault", [path], Promise.resolve(info));
+        return gate("openVault", [path], Promise.resolve<VaultInfo>({ root: path, extensions, plugins: [], unread: [] }));
       },
       closeVault: (path) => gate("closeVault", [path], Promise.resolve([])),
       readDocument: (id, vault) => {
@@ -2333,6 +2332,7 @@ export function createFakeHost(options: Options = {}): FakeHost {
     };
   }
 
+  refuseClosedVaults(module.api, calls);
   return {
     module,
     packages,

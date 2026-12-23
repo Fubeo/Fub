@@ -72,9 +72,6 @@ const GRID_EXPORTS: readonly SurfaceExport[] = [
 /// una nota pesa uno, e un foglio tiene in più la cartella aperta nell'host.
 const GRID_PARKING_WEIGHT = 2;
 
-/// Quanto di un testo rifiutato riporta l'avviso di chi chiude, in caratteri.
-const REFUSED_TEXT_SHOWN = 200;
-
 /// Le parole della banda per il modo della cella di una cartella.
 const GRID_MODE_KEYS = { ready: "grid.mode.ready", insert: "grid.mode.insert", edit: "grid.mode.edit", point: "grid.mode.point" } as const satisfies Record<string, Key>;
 
@@ -98,6 +95,8 @@ export function mountGrid(
   // sua formula vanno a chi ospita la scheda come dati (`activeCell`).
   const compact = context.compact === true;
   const compactLife = openLifetime();
+  // Il file può cambiare nome sotto il foglio aperto (`followRename`).
+  let doc = context.documentId;
   let activeCell: GridActiveCellSource | null = null;
   const cellChanged = (): void => activeCell?.changed();
   // Il vassoio e le finestre arrivano con un `import()`: chi non apre una
@@ -141,15 +140,15 @@ export function mountGrid(
     surfaceId: context.paneId,
     formatId: context.formatId,
     revision: context.revision,
-    documentId: context.documentId,
-    base: () => options.documentBase?.(context.documentId) ?? context.revision ?? null,
-    diskRevision: options.documentDiskRevision ? () => options.documentDiskRevision!(context.documentId) : undefined,
-    writing: options.documentWriting ? () => options.documentWriting!(context.documentId) : undefined,
+    documentId: () => doc,
+    base: () => options.documentBase?.(doc) ?? context.revision ?? null,
+    diskRevision: options.documentDiskRevision ? () => options.documentDiskRevision!(doc) : undefined,
+    writing: options.documentWriting ? () => options.documentWriting!(doc) : undefined,
     // Il documento viaggia con ogni modifica: un foglio tenuto da parte
     // (`parking`) che finisce di scrivere quando il riquadro mostra già
     // un'altra scheda scrive comunque nella sua cartella.
     onChange: (change) => {
-      options.onChange(context.paneId, change, context.documentId);
+      options.onChange(context.paneId, change, doc);
       cellChanged();
       sideChanged();
     },
@@ -164,7 +163,7 @@ export function mountGrid(
     // offre la scheda di quella parte del foglio.
     onCopy: (data, text) => {
       const refs = engine.selectionRefs();
-      const origin = { doc: context.documentId, sheet: refs.sheet, range: refs.range };
+      const origin = { doc, sheet: refs.sheet, range: refs.range };
       data.setData(FUB_CELLS_TYPE, JSON.stringify(origin));
       rememberCellsCopy(text, origin);
     },
@@ -200,7 +199,7 @@ export function mountGrid(
     pdf,
     exportPdf: options.exportDocument && {
       available: () => options.exportDocument!.available(),
-      run: () => options.exportDocument!.run(context.documentId, GRID_EXPORTS[0]!),
+      run: () => options.exportDocument!.run(doc, GRID_EXPORTS[0]!),
     },
   });
   // L'aspetto lo decide la shell con la classe `look-*` del contenitore:
@@ -245,7 +244,7 @@ export function mountGrid(
   if (!compact) void import("../grid/riquadri/pannelli").then(
     ({ createGridSidePanels }) => {
       if (destroyed) return;
-      side = createGridSidePanels(engine, context.documentId);
+      side = createGridSidePanels(engine, () => doc);
       for (const listener of sideListeners) listener();
     },
     () => {},
@@ -320,8 +319,7 @@ export function mountGrid(
   const commitPending = (): CommitOutcome | Promise<CommitOutcome> => {
     const before = engine.refusal();
     // Il testo della cella aperta, che un rifiuto porta via: l'avviso lo ridice.
-    const draft = engine.editingDraft();
-    const typed = draft && draft.length > REFUSED_TEXT_SHOWN ? `${draft.slice(0, REFUSED_TEXT_SHOWN)}…` : draft || null;
+    const typed = engine.openText() || null;
     const written = engine.commitPending();
     if (!written) return commitOutcome(before, typed);
     const outcome = written.then(() => commitOutcome(before, typed));
@@ -383,15 +381,28 @@ export function mountGrid(
       // La cella aperta e non confermata: entra nella bozza di recupero, e
       // si conferma prima che la sessione si chiuda o legga il disco.
       pendingText: () => engine.pendingText(),
+      openText: () => engine.openText(),
+      watchRefused: (listener) => engine.watchRefused(listener),
       commitPending,
       watchPending: (listener) => engine.watchPending(listener),
       inFlight: { any: () => engine.inFlight(), landed, mark: () => engine.writesMark() },
+    },
+    // La cartella aperta nell'host resta la stessa: il nome serve a chi scrive,
+    // e alla prossima riapertura.
+    followRename: (to) => {
+      doc = to;
+      sideChanged();
     },
     focus: () => engine.focus(),
     selectedText: () => engine.selectedText(),
     setReadOnly: (readOnly) => {
       shellReadOnly = readOnly;
-      applyReadOnly();
+      // Il testo della cella aperta, una formula che si prova e ciò che si è
+      // premuto dopo sono di prima del blocco: entrano, e il foglio si chiude
+      // dietro di loro. Se la formula è rifiutata il blocco vale lo stesso, e
+      // il motore ne ridice il testo.
+      if (readOnly && (engine.holding() || engine.editingDraft() !== null)) engine.afterHeld(applyReadOnly, applyReadOnly);
+      else applyReadOnly();
     },
     setTheme: (theme) => {
       engine.setTheme(theme);

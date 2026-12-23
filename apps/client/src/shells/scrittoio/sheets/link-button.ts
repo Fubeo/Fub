@@ -91,7 +91,7 @@ export function mountLinkButton(lifetime: Lifetime): void {
     const life = openLifetime();
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "titlebar-btn titlebar-btn--m lk-btn";
+    btn.className = "titlebar-btn lk-btn";
     btn.hidden = true;
     const chain = iconEl("link");
     if (chain) btn.append(chain);

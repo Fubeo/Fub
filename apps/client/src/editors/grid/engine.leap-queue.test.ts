@@ -286,9 +286,12 @@ describe("la cella dove si scrive si legge prima", () => {
   it("un salvataggio riapre la cartella fra l'arrivo e la lettura", async () => {
     let save = (): void => {};
     let landed = false;
+    // I byte nuovi li scrive Fub: la sessione avvisa mentre ancora scrive.
+    let writing: Promise<void> | null = null;
     const mounted = await held({
       landing: () => { landed = true; return A5(); },
       window: () => { if (landed) { landed = false; save(); } },
+      extra: { writing: () => writing },
     });
     await mounted.unreadSheet();
     // La cartella ci mette più delle letture che la coda riprova.
@@ -299,8 +302,10 @@ describe("la cella dove si scrive si legge prima", () => {
     };
     Object.assign(mounted.grid.host, { openGridBytes: slowOpen });
     save = () => {
+      writing = Promise.resolve();
       mounted.grid.save(mounted.grid.journal());
       mounted.engine.syncDoc(mounted.grid.journal());
+      writing = null;
     };
     mounted.ctrl("End");
     mounted.type("12");

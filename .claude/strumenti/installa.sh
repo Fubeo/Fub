@@ -76,6 +76,8 @@ if [ -d "$repo/.git" ] && python3 "$dest/todo-unione.py" --prova; then
   git -C "$repo" config merge.fub-todo.name "docs/TODO.md riga per riga"
   git -C "$repo" config merge.fub-todo.driver "python3 $dest/todo-unione.py %O %A %B"
 fi
+# Le prove della telemetria, su dati finti: meno di un secondo.
+if ! prove=$("$dest/telemetria.sh" prova 2>&1); then echo "telemetria: prove ROSSE"; tail -n 15 <<<"$prove"; fi
 for g in "$src"/hook-*.sh; do
   b=$(basename "$g"); h=$HOME/.claude/hooks/fub-${b#hook-}
   if [ ! -f "$h" ]; then echo "$b: non installato (si copia a mano in $h, vedi README)"
