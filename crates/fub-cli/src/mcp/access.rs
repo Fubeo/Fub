@@ -13,8 +13,11 @@
 //! - **Una radice fuori dal vault non copre niente**, e una che contiene il
 //!   vault lo copre intero. Una radice che non esiste ferma l'avvio: meglio
 //!   un errore subito che un agente che non può fare ciò che si credeva.
+//! - **Un collegamento simbolico vale il posto a cui porta.** Il percorso deve
+//!   stare sotto le radici com'è scritto e anche dove arriva davvero.
 
 use camino::{Utf8Path, Utf8PathBuf};
+use fub_abi::{CommandEffect, DocId};
 
 use crate::commands::Failure;
 
@@ -26,14 +29,14 @@ pub enum Scope {
 }
 
 impl Scope {
+    /// `doc` sta dentro una delle cartelle. Il nome di una cartella non è un
+    /// documento che ci sta dentro: `Agente` è una nota `Agente.md` accanto.
     pub fn contains(&self, doc: &str) -> bool {
         match self {
             Scope::All => true,
             Scope::Folders(folders) => folders.iter().any(|folder| {
-                doc == folder
-                    || doc
-                        .strip_prefix(folder.as_str())
-                        .is_some_and(|rest| rest.starts_with('/'))
+                doc.strip_prefix(folder.as_str())
+                    .is_some_and(|rest| rest.starts_with('/'))
             }),
         }
     }
@@ -66,6 +69,8 @@ impl Scope {
 pub struct Access {
     pub read: Scope,
     pub write: Scope,
+    /// La radice vera del vault, senza collegamenti.
+    vault: Utf8PathBuf,
 }
 
 impl Access {
@@ -81,18 +86,83 @@ impl Access {
         } else {
             scope_of(read_roots, &vault, "--automation-read-root")?.union(write.clone())
         };
-        Ok(Access { read, write })
+        Ok(Access { read, write, vault })
+    }
+
+    /// Si legge `doc`? Gli elenchi dell'indice bastano a [`Scope::contains`]:
+    /// un collegamento non si indicizza.
+    pub fn reads(&self, doc: &str) -> bool {
+        self.covers(&self.read, doc)
+    }
+
+    /// `doc` sta sotto le radici com'è scritto e nel posto vero. Chi ha tutto
+    /// il vault non tocca il disco.
+    fn covers(&self, scope: &Scope, doc: &str) -> bool {
+        scope.is_all()
+            || (scope.contains(doc)
+                && self
+                    .real_place(doc)
+                    .is_some_and(|place| scope.contains(&place)))
+    }
+
+    /// Dove `doc` arriva dopo i collegamenti, relativo al vault; di ciò che non
+    /// c'è ancora, dove nascerebbe. `None` fuori dal vault, o oltre un
+    /// collegamento che non porta a niente.
+    fn real_place(&self, doc: &str) -> Option<String> {
+        let mut path = self.vault.join(doc);
+        let mut missing = Vec::new();
+        loop {
+            if let Ok(real) = path.canonicalize_utf8() {
+                let inside = real.strip_prefix(&self.vault).ok()?;
+                let parts = inside.components().map(|part| part.as_str());
+                let parts = parts.chain(missing.iter().rev().map(String::as_str));
+                return Some(parts.collect::<Vec<_>>().join("/"));
+            }
+            if path.symlink_metadata().is_ok() {
+                return None;
+            }
+            missing.push(path.file_name()?.to_string());
+            path.pop();
+        }
     }
 
     pub fn check_read(&self, doc: &str) -> Result<(), Failure> {
-        if self.read.contains(doc) {
+        if self.reads(doc) {
             return Ok(());
         }
-        Err(Failure::new(
+        Err(Access::outside_reading(doc))
+    }
+
+    /// Come [`Access::check_read`], per un documento che un comando completa con
+    /// un'estensione: con un collegamento si giudica ogni file che `doc` può
+    /// diventare.
+    pub fn check_read_completed(&self, doc: &str) -> Result<(), Failure> {
+        self.check_read(doc)?;
+        let (folder, name) = doc.rsplit_once('/').unwrap_or(("", doc));
+        if self.read.is_all() {
+            return Ok(());
+        }
+        let Ok(siblings) = self.vault.join(folder).read_dir_utf8() else {
+            return Ok(());
+        };
+        let outside = siblings.flatten().any(|entry| {
+            let completed = entry.file_name().strip_prefix(name);
+            completed.is_some_and(|rest| rest.starts_with('.'))
+                && !self.reads(&format!("{folder}/{}", entry.file_name()))
+        });
+        if outside {
+            return Err(Access::outside_reading(doc));
+        }
+        Ok(())
+    }
+
+    /// Il rifiuto di una lettura: lo stesso che il documento ci sia o no.
+    pub fn outside_reading(doc: &str) -> Failure {
+        Failure::new(
             4,
             "denied",
             format!("`{doc}` è fuori dalle radici di lettura (--automation-read-root)"),
-        ))
+        )
     }
 
     /// Si scrive da qualche parte? Senza radici di scrittura che coprono il
@@ -110,7 +180,7 @@ impl Access {
 
     pub fn check_write(&self, doc: &str) -> Result<(), Failure> {
         self.check_writer()?;
-        if self.write.contains(doc) {
+        if self.covers(&self.write, doc) {
             return Ok(());
         }
         Err(Failure::new(
@@ -118,6 +188,57 @@ impl Access {
             "denied",
             format!("`{doc}` è fuori dalle radici di scrittura (--automation-write-root)"),
         ))
+    }
+
+    /// Come [`Access::check_write`], per un documento che un comando propone di
+    /// far nascere. Il nome libero trovato dal comando (`oggi 1.md`) dice quali
+    /// sono già presi: dove non si legge, il rifiuto non lo ripete.
+    pub fn check_new(&self, doc: &str) -> Result<(), Failure> {
+        self.check_write(doc).map_err(|refusal| {
+            if self.write.is_empty() || self.reads(doc) {
+                return refusal;
+            }
+            Failure::new(
+                4,
+                "denied",
+                "la nota nascerebbe fuori dalle radici di scrittura (--automation-write-root)",
+            )
+        })
+    }
+
+    /// Un comando che scrive sul disco fuori dal vault, dove nessuna radice lo
+    /// giudica: si esegue soltanto se si scrive dappertutto.
+    pub fn check_outside(&self, what: &str) -> Result<(), Failure> {
+        self.check_writer()?;
+        if self.write.is_all() {
+            return Ok(());
+        }
+        Err(Failure::new(
+            4,
+            "denied",
+            format!("`{what}` scrive fuori dal vault: si esegue soltanto con tutto il vault fra le radici di scrittura"),
+        ))
+    }
+
+    /// I documenti che il piano di un comando toccherebbe, tutti sotto le radici
+    /// di scrittura. Un piano senza documenti raggiunge il vault: lo si esegue
+    /// soltanto se si scrive dappertutto.
+    pub fn check_plan(&self, effect: &CommandEffect, what: &str) -> Result<Vec<DocId>, Failure> {
+        let docs = match effect {
+            CommandEffect::Plan(plan) => plan.docs.clone(),
+            _ => Vec::new(),
+        };
+        if docs.is_empty() && !self.write.is_all() {
+            return Err(Failure::new(
+                4,
+                "denied",
+                format!("`{what}` non dice quali note tocca: si esegue soltanto con tutto il vault fra le radici di scrittura"),
+            ));
+        }
+        for doc in &docs {
+            self.check_new(doc.as_str())?;
+        }
+        Ok(docs)
     }
 }
 
@@ -191,6 +312,8 @@ mod tests {
         .unwrap();
         assert!(access.check_write("Agente/Bozze/a.md").is_ok());
         assert!(access.check_write("Agente.md").is_err());
+        assert!(access.check_write("Agente").is_err());
+        assert!(access.check_read("Note").is_err());
         assert!(access.check_write("Agenteria/a.md").is_err());
         assert!(access.check_write("Note/a.md").is_err());
         // Si legge sotto le radici di lettura e sotto quelle di scrittura.

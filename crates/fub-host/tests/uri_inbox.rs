@@ -213,3 +213,67 @@ fn the_envelope_fields_are_checked_not_trusted() {
         assert!(action["error"].is_string(), "{taken}");
     }
 }
+
+/// Le note di un vault, coi nomi dei file, senza la cartella di Fub.
+fn notes(root: &Utf8PathBuf) -> Vec<String> {
+    let mut notes = Vec::new();
+    let mut folders = vec![root.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in folder.read_dir_utf8().unwrap() {
+            let path = entry.unwrap().into_path();
+            if path.file_name().unwrap().starts_with('.') {
+                continue;
+            }
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension() == Some("md") {
+                notes.push(path.file_name().unwrap().to_string());
+            }
+        }
+    }
+    notes.sort();
+    notes
+}
+
+#[test]
+fn senza_un_vault_nel_collegamento_vale_quello_scelto_da_chi_chiama() {
+    let (dir, first, host) = vault("Primo");
+    let second = Utf8PathBuf::from_path_buf(dir.path().join("Secondo")).unwrap();
+    std::fs::create_dir(&second).unwrap();
+    host.open(&second).unwrap();
+    host.wait_indexed(None).unwrap();
+    assert_eq!(
+        host.current().unwrap().file_name(),
+        Some("Secondo"),
+        "davanti c'è il secondo"
+    );
+
+    let run = |vault: Option<&str>, uri: &str, mode| {
+        host.invoke_user_command(vault, "uri.apply", json!({ "uri": uri }), mode)
+            .unwrap()
+    };
+    for uri in [
+        "fub://new?name=Nuova",
+        "fub://daily?date=2026-01-02",
+        "fub://unique?prefix=Unica",
+        "fub://capture?title=Ritaglio&markdown=x",
+    ] {
+        let (before, other) = (notes(&first), notes(&second));
+        run(Some(first.as_str()), uri, InvokeMode::DryRun);
+        assert_eq!(notes(&first), before, "{uri}: la prova non scrive");
+        assert_eq!(notes(&second), other, "{uri}: la prova non scrive");
+        run(Some(first.as_str()), uri, InvokeMode::Apply);
+        assert_eq!(notes(&second), other, "{uri}: l'altro vault non cambia");
+        assert_eq!(notes(&first).len(), before.len() + 1, "{uri}");
+    }
+
+    // Il vault nominato dal collegamento vince, e senza nessuno dei due vale
+    // quello davanti.
+    run(
+        Some(first.as_str()),
+        "fub://new?vault=Secondo&name=Nominata",
+        InvokeMode::Apply,
+    );
+    run(None, "fub://new?name=Davanti", InvokeMode::Apply);
+    assert_eq!(notes(&second), ["Davanti.md", "Nominata.md"]);
+}

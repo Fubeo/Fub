@@ -90,6 +90,25 @@ pub(super) fn empty_source(doc: &DocId) -> Result<String, PluginError> {
     Ok(source)
 }
 
+/// Il percorso che gli argomenti di `canvas.create` scrivono: un nome semplice
+/// va nella cartella, un nome con una cartella sua ci resta. `None` se il nome
+/// è vuoto. Il percorso non è ancora controllato né ha per forza l'estensione.
+///
+/// È pubblica per chi giudica la cartella prima che il comando parta: il
+/// percorso giudicato è quello che il comando legge.
+pub fn placed(name: &str, folder: Option<&str>) -> Option<String> {
+    let name = path_policy::from_outside(name);
+    if name.is_empty() {
+        return None;
+    }
+    let folder = folder.map(path_policy::from_outside).unwrap_or_default();
+    Some(match folders::normalized(&folder) {
+        "" => name,
+        _ if name.contains('/') => name,
+        folder => format!("{folder}/{name}"),
+    })
+}
+
 /// La lavagna che nasce dagli argomenti, dopo ogni controllo che si può fare
 /// prima di scrivere.
 fn target(
@@ -106,21 +125,8 @@ fn target(
     if !canvas(&DocId::new(format!("x.{EXTENSION}"))) {
         return Err(PluginError::BadArgs(Text::key(E_NO_FORMAT)));
     }
-    let folder = folder.map(path_policy::from_outside);
-    let folder = folder
-        .as_deref()
-        .map(folders::normalized)
-        .filter(|folder| !folder.is_empty());
-    let placed = |name: &str| match folder {
-        Some(folder) if !name.contains('/') => format!("{folder}/{name}"),
-        _ => name.to_string(),
-    };
-    let name = name
-        .map(path_policy::from_outside)
-        .filter(|name| !name.is_empty());
-    let doc = match name {
-        Some(name) => {
-            let written = placed(&name);
+    let doc = match name.and_then(|name| placed(name, folder)) {
+        Some(written) => {
             // «Idee/» non nomina una lavagna: senza questo controllo
             // diventerebbe «Idee/.canvas», e il guasto sarebbe il punto in
             // testa di un nome che nessuno ha scritto.
@@ -135,7 +141,8 @@ fn target(
         }
         None => {
             let stem = untitled(host);
-            host.free_name(&new_name(&placed(&format!("{stem}.{EXTENSION}")))?)
+            let stem = format!("{stem}.{EXTENSION}");
+            host.free_name(&new_name(&placed(&stem, folder).unwrap_or(stem))?)
         }
     };
     if !canvas(&doc) {

@@ -347,6 +347,30 @@ fn an_archive_interrupted_after_the_move_still_rewrites_property_links() {
     .unwrap();
     let mut ws = vault.open();
 
+    // Il piano nomina anche ciò che resta dell'archiviazione interrotta.
+    let tried = run(
+        &mut ws,
+        VAULT_ARCHIVE,
+        serde_json::json!({ "docs": ["Dopo.md"] }),
+        InvokeMode::DryRun,
+    )
+    .unwrap();
+    let CommandEffect::Plan(plan) = tried.effect else {
+        panic!("una prova risponde con un piano");
+    };
+    for doc in [
+        "Dopo.md",
+        "Archivio/Dopo.md",
+        "Indice.md",
+        "Archivio/Scorte.md",
+    ] {
+        assert!(
+            plan.docs.iter().any(|d| d.as_str() == doc),
+            "{doc}: {plan:?}"
+        );
+    }
+    assert_eq!(vault.read("Indice.md"), INDICE);
+
     let done = run(
         &mut ws,
         VAULT_ARCHIVE,

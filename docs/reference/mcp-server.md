@@ -225,8 +225,51 @@ Gli stessi flag delle app Craft, ripetibili:
 Una radice che contiene il vault lo copre intero; una fuori dal vault non
 copre niente; una che non esiste ferma l'avvio. Le note fuori dalle radici di
 lettura non compaiono nella ricerca, fra i backlink, fra i vicini, fra le
-risorse, né come bersaglio di un link risolto. La guida della lavagna non è
-una nota: si legge con qualunque radice.
+risorse, né come bersaglio di un link risolto: `resolve` di `fub_query` cerca
+soltanto fra i documenti che si leggono, e un omonimo fuori non rende ambiguo
+un nome. La guida della lavagna non è una nota: si legge con qualunque radice.
+
+Un percorso sta sotto una radice com'è scritto e anche nel posto a cui i
+collegamenti simbolici portano davvero: uno verso una cartella fuori dalle
+radici, o che non porta a niente, è rifiutato; uno verso un posto sotto le
+radici vale come il posto.
+
+Con la lettura limitata le voci di `fub_search` non hanno `score`, che si
+calcola su tutto il vault. Resta un limite: anche l'ordine dei risultati viene
+da quel punteggio.
+
+Ogni documento che uno strumento legge sta sotto le radici di lettura, anche
+quando non è quello nominato, e lo si giudica prima che il comando parta:
+
+- il modello di `fub_create` (`template`);
+- le immagini e i PDF che le operazioni di `fub_canvas_apply` misurano (una
+  scheda di file nuova senza `content_size`, `resize` con `fit`, `excerpt`,
+  `spread_pages`, un tratto sulla pagina di un PDF). Con `content_size` una
+  scheda può mostrare anche un file che non si legge: la lavagna lo nomina,
+  nessuno lo apre;
+- la lavagna o il file cercati per nome (`Agente/piano` per
+  `Agente/piano.canvas`): si trovano soltanto fra i documenti che si leggono.
+
+Il rifiuto (`denied`) è lo stesso che il documento ci sia o no, e una nota
+nuova fuori dalle radici è rifiutata senza dire se il suo nome è già preso.
+
+`fub_invoke` giudica un comando dal suo piano, che nomina ogni documento che
+il comando tocca: anche le sorgenti che `note.merge` mette nel cestino e le
+note di cui uno spostamento riscrive i link. `vault.export` non cambia il
+vault ma scrive una cartella nuova altrove sul disco: si esegue soltanto con
+tutto il vault fra le radici di scrittura.
+
+Una connessione lavora soltanto nel suo vault, anche quando l'app ne tiene
+aperti altri. `uri.apply` e `capture.apply` possono nominarne uno (il `vault`
+dell'URI, il `target.vault` del payload): il proprio, per radice o per nome,
+va bene; un altro, o uno che non si riconosce, è `denied` in prova e con
+`apply`, anche con tutto il vault fra le radici di scrittura.
+
+Ciò che è della macchina e non del vault resta all'app: `uri.pending` (i
+collegamenti `fub://` in attesa, di tutti i vault) e `connector.token` (il
+token di un connettore) sono sempre `denied`, in prova e con `apply`, e
+`fub_commands` non li elenca. `connector.tokens` dice soltanto quali
+connettori ne hanno uno, e si può chiamare.
 
 ## Regole di scrittura
 
@@ -258,7 +301,8 @@ una nota: si legge con qualunque radice.
   problema il file non si tocca, né in prova né con `apply` (vedi
   [Le lavagne](#le-lavagne)). Senza `"apply": true` risponde col piano
   (`dry_run: true`, `check`, `outcome`) e non scrive; con `apply` risponde
-  `{doc, dry_run: false, created, revision, warnings}`: gli id delle schede e
+  `{doc, dry_run: false, created, revision, warnings}`, con `doc` per intero
+  anche se la lavagna è stata cercata per nome: gli id delle schede e
   degli archi aggiunti, dati o nuovi, la revisione dopo, e gli avvisi del
   controllo (per primi le note di ciò che la lavagna non ha tenuto). Un JSON che non si legge e un documento che non è una lavagna
   sono `bad_args`.
