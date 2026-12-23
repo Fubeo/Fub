@@ -9,7 +9,8 @@ use common::{sheet, Package};
 use fub_abi::{
     GridBytesProvider, GridBytesSession, GridBytesWindow, GridCommand, GridCommandOutcome,
     GridCommandRequest, GridJournal, GridObjectKind, GridObjectMissing, GridShapeAlign,
-    GridShapeAnchor, GridShapeKind, GridWindowRequest, Revision, MAX_GRID_MEDIA_BYTES,
+    GridShapeAnchor, GridShapeKind, GridWindowRequest, PluginError, Revision, MAX_GRID_MEDIA_BYTES,
+    MAX_GRID_SHAPE_TEXT_CHARS,
 };
 use fub_format_xlsx::grid::{XlsxGridProvider, XLSX_GRID_SURFACE};
 
@@ -34,6 +35,11 @@ fn picture(id: u32, name: &str, descr: &str, rel: &str) -> String {
 /// non mostra, un rettangolo con il testo in E2:G4 e un istogramma di A1:A3 in
 /// A7:F20.
 fn workbook() -> Vec<u8> {
+    workbook_with(|drawing| drawing)
+}
+
+/// La cartella di [`workbook`] col disegno cambiato da `change`.
+fn workbook_with(change: impl Fn(String) -> String) -> Vec<u8> {
     let drawing = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{R}" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">{}{}{}{}</xdr:wsDr>"#,
         anchor(
@@ -78,7 +84,7 @@ fn workbook() -> Vec<u8> {
             (
                 "xl/drawings/drawing1.xml",
                 "application/vnd.openxmlformats-officedocument.drawing+xml",
-                drawing.into_bytes(),
+                change(drawing).into_bytes(),
             ),
             (
                 "xl/drawings/_rels/drawing1.xml.rels",
@@ -465,6 +471,59 @@ fn una_casella_di_testo_si_inserisce_si_scrive_si_sposta_e_resta_nel_file() {
         &format!(r#"{{"kind":"shape","id":{id}}}"#),
     );
     assert_eq!(shown(&opened.window((0, 30), (0, 12), &[])), None);
+}
+
+/// Il testo di una casella arriva intero fino a quanto se ne scrive, contato in
+/// caratteri. Una più lunga porta un carattere in più, che lo dice, e non si
+/// riscrive: chi legge non ne ha la fine.
+#[test]
+fn una_casella_piu_lunga_di_quanto_se_ne_scrive_non_si_riscrive() {
+    for (letter, extra) in [("a", 0), ("国", 0), ("a", 1), ("国", 5_000)] {
+        let long = letter.repeat(MAX_GRID_SHAPE_TEXT_CHARS + extra);
+        let mut opened = opened_from(&workbook_with(|drawing| {
+            drawing
+                .replace("<xdr:cNvSpPr/>", r#"<xdr:cNvSpPr txBox="1"/>"#)
+                .replace("Totale", &long)
+        }));
+        let window = opened.window((0, 30), (0, 12), &[]);
+        let object = window
+            .objects
+            .iter()
+            .find(|object| object.kind == GridObjectKind::Shape)
+            .expect("la casella");
+        let text = &object.shape.as_ref().unwrap().text;
+        assert_eq!(
+            text.chars().count(),
+            MAX_GRID_SHAPE_TEXT_CHARS + extra.min(1)
+        );
+        let command = GridCommand {
+            id: "shape.setText".into(),
+            params: format!(r#"{{"id":{},"text":"corto"}}"#, object.id),
+            sheet: opened.session.sheets[0].id.clone(),
+            selection: "A1".into(),
+            active: "A1".into(),
+        };
+        let given = opened.provider.command(
+            &opened.session.instance,
+            GridCommandRequest {
+                revision: opened.session.revision.clone(),
+                command: command.clone(),
+            },
+        );
+        match given {
+            Ok(outcome) => {
+                assert_eq!(extra, 0);
+                assert!(!outcome.commit.edit.inserted.is_empty());
+            }
+            Err(PluginError::BadArgs(why)) => {
+                assert_eq!(
+                    (extra > 0, why.as_literal()),
+                    (true, Some("grid.shape.too_long"))
+                );
+            }
+            Err(other) => panic!("{other:?}"),
+        }
+    }
 }
 
 /// La parte `text` della cartella (`fub.part`, T54), come JSON.

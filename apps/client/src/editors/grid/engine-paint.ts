@@ -170,10 +170,13 @@ export const paintMethods = {
     // qui, né la cella aperta, che sta in fondo al suo livello «lift» e non
     // perde il fuoco: ciò che si disegna ci va prima.
     const host = this._cellEditorHost;
+    // Così il campo di una casella di testo (`_placeObjectField`).
+    const still = this._objectText?.field ?? host;
     for (const container of new Set([...Object.values(this._layers), ...Object.values(this._lifts), this._fixed])) {
-      const drawn = [...container.children].filter((element) => !this._marks.owns(element) && element !== host) as HTMLElement[];
-      this._reconcile(container, drawn, drawing.get(container) ?? [], host.parentElement === container ? host : null);
+      const drawn = [...container.children].filter((element) => !this._marks.owns(element) && element !== still) as HTMLElement[];
+      this._reconcile(container, drawn, drawing.get(container) ?? [], still.parentElement === container ? still : null);
     }
+    this._placeObjectField();
     this._fitResizeLabel();
     const editing = this._editing?.owner === "cell" ? this._editing : null;
     if (editing) {
