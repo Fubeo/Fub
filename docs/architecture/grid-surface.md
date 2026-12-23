@@ -379,9 +379,10 @@ Gli oggetti sono `aria-hidden`: un riassunto nascosto, legato al viewport, li el
 testo alternativo, e la selezione si annuncia. Un clic o Ctrl+Alt+5 lo seleziona, Tab passa al
 successivo, Esc torna alle celle. Selezionato, si sposta con le frecce (Maiuscolo per dieci pixel) o
 trascinandolo, si misura con le maniglie, si cancella con Canc; Invio o F2 aprono il testo di una
-casella di testo, che Ctrl+Invio o l'uscita scrivono ed Esc lascia: si scrive com'è disegnato (voce,
-margine, allineamento, altezza nella casella), col cursore sulla lettera del doppio clic, e il foglio
-non scorre per aprirla. Lo spostamento si mostra subito e diventa un solo comando `object.move` (cella
+casella di testo, che Ctrl+Invio o l'uscita scrivono ed Esc lascia: si scrive com'è disegnato, col
+cursore sulla lettera del doppio clic e il foglio fermo. Il campo sta accanto agli oggetti, si sposta e
+non si stacca mai (`engine-object-text.ts`). Chiusura, salvataggio, Annulla e riapertura sono quelli
+della cella aperta ([Fogli](../product/grid-editor.md)). Lo spostamento si mostra subito e diventa un solo comando `object.move` (cella
 dell'angolo, scarto e misura nei pixel del file); se non entra l'oggetto torna dov'era. Con un oggetto
 selezionato la barra mostra le schede contestuali del grafico e della forma.
 

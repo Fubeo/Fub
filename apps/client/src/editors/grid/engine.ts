@@ -92,6 +92,7 @@ import { GO_TO_COMMAND } from "./go-to";
 import { SheetLayout } from "./engine-moves";
 import { GOES_TO, leapMethods, type Leap, type LeapNotice, type LeapMethods } from "./engine-leap";
 import { objectsMethods, type ObjectsMethods } from "./engine-objects";
+import { objectTextMethods, type ObjectTextMethods, type ObjectWrite, type OpenObjectText, type RefusedTexts } from "./engine-object-text";
 import { sheetsMethods, type SheetsMethods } from "./engine-sheets";
 import { sessionMethods, type SessionMethods } from "./engine-session";
 import { writeMethods, type WriteMethods } from "./engine-write";
@@ -255,7 +256,8 @@ export class GridEngine {
   /// confermato e pubblicato alla sessione: soltanto il provider le tiene.
   /// Una riapertura che tiene il documento (dopo un salvataggio, un altro
   /// riquadro) le riscrive sulla sessione nuova invece di perderle (IMP-512).
-  _unpublished: GridRequestPatch[] = [];
+  /// Con loro i testi delle caselle (`engine-object-text.ts`).
+  _unpublished: (GridRequestPatch | ObjectWrite)[] = [];
   /// Dove stanno le celle, nella cartella e sullo schermo: ciò che si scrive
   /// non entra in una cella diversa da quella vista (`engine-moves.ts`).
   readonly _layout = new SheetLayout();
@@ -264,8 +266,10 @@ export class GridEngine {
   _moving: Promise<void> | null = null;
   /// L'ultimo testo non entrato, com'è detto, e a che punto era chi scrive.
   _refusedSaid: { readonly message: string; readonly given: number } | null = null;
+  /// I testi non entrati insieme (`_sayRefused`).
+  _refusedTexts: RefusedTexts | null = null;
   /// Quelle portate da una riapertura, finché una non riesce e le riscrive.
-  _carried: GridRequestPatch[] = [];
+  _carried: (GridRequestPatch | ObjectWrite)[] = [];
   /// Il biglietto dell'ultima scrittura prima della riapertura: quelle
   /// scritte mentre si riapre hanno il loro, e pubblicano dopo.
   _carriedTicket = 0;
@@ -433,7 +437,7 @@ export class GridEngine {
   /// porta lì: vale finché l'oggetto è ancora quello di prima.
   _placed: { readonly key: string; readonly before: GridObject; readonly rect: ObjectRect; readonly zone: Zone } | null = null;
   /// Il testo di una casella di testo che si scrive.
-  _objectText: { readonly key: string; readonly field: HTMLTextAreaElement; readonly original: string } | null = null;
+  _objectText: OpenObjectText | null = null;
   /// Ciò che si dice a chi non vede quando un oggetto si seleziona.
   readonly _objectsAnnounce: HTMLElement;
   /// L'avviso di una bozza la cui cella è cambiata sotto, con i due pulsanti.
@@ -635,12 +639,14 @@ export class GridEngine {
       if (this._drag) this._dragTo(this._drag);
       this._scheduleRender();
     }, { signal });
-    // L'editor della cella sta dentro la griglia, e i suoi eventi salgono fin
-    // qui: battute, clic per spostare il cursore, appunti. Sono suoi, e la
-    // griglia non li legge come gesti sulle celle (riaprirebbe la cella, la
-    // chiuderebbe, o taglierebbe la selezione invece del testo).
+    // L'editor della cella e il campo di una casella di testo stanno dentro la
+    // griglia, e i loro eventi salgono fin qui: battute, clic per spostare il
+    // cursore, appunti. Sono loro, e la griglia non li legge come gesti sulle
+    // celle (riaprirebbe la cella, la chiuderebbe, o taglierebbe la selezione
+    // invece del testo).
     const grid = <E extends Event>(handler: (event: E) => void) => (event: E) => {
-      if (event.target instanceof Node && this._cellEditorHost.contains(event.target)) return;
+      const on = event.target;
+      if (on instanceof Element && (this._cellEditorHost.contains(on) || on.closest(".grid-object-text-editor"))) return;
       handler(event);
     };
     this._viewport.addEventListener("keydown", grid((event) => this._keydown(event)), { signal });
@@ -796,6 +802,7 @@ export class GridEngine {
     // cella aperta, e chi salva lo sa (`grid.leap.formula`).
     const editing = this._editing;
     if (editing) this._notGiven(() => this._confirmChecked(editing, () => this._finishEditing(true, "input", false)));
+    this._notGiven(() => this._finishObjectText(true));
     if (this._leaping && this.holding()) return this.commitPending();
     if (this._leapWrites) {
       const written = this._inTime(this._writesSettled());
@@ -846,11 +853,14 @@ export class GridEngine {
   }
 
   /// Ciò che si è scritto e il foglio tiene ancora fuori dal documento: la cella
-  /// aperta, o le celle che una riapertura fallita ha lasciato indietro.
+  /// o la casella di testo aperta, o ciò che una riapertura fallita ha lasciato
+  /// indietro.
   openText(): string | null {
     const draft = this.editingDraft();
     if (draft !== null) return shownText(draft);
-    return this._lost ? refusedText(this._carried, this._decimal) : null;
+    const box = this._objectDraft();
+    if (box !== null) return shownText(box);
+    return this._lost ? refusedText([...this._carried, ...this._unpublished], this._decimal) : null;
   }
 
   /// Avvisa a ogni cambio del testo della cella aperta, con `true` finché
@@ -867,7 +877,7 @@ export class GridEngine {
 
   _pendingNow(): boolean {
     const editing = this._editing;
-    return this.holding() || (editing !== null && editing.draft !== editing.original);
+    return this.holding() || (editing !== null && editing.draft !== editing.original) || this._objectDraft() !== null;
   }
 
   /// Ogni battuta conta (la sessione riarma la bozza su ogni cambio); quando
@@ -931,6 +941,7 @@ export class GridEngine {
     // Una cella aperta (Inserisci funzione l'ha appena cominciata) tiene il
     // fuoco nel suo campo: la griglia lo prenderebbe chiudendola.
     if (this._editing) (this._editing.owner === "cell" ? this._cellEditor : this._formulaEditor).focus();
+    else if (this._objectText) this._objectText.field.focus({ preventScroll: true });
     else this._viewport.focus();
   }
 
@@ -964,6 +975,7 @@ export class GridEngine {
       // Chi può aspettare l'ha fatta registrare prima (`afterHeld`): ciò che
       // resta aperto non entrerà più, e si dice col suo testo.
       if (editing && editing.draft !== editing.original) this._refuseWrite(t("grid.draft.locked"), shownText(editing.draft));
+      this._loseObjectText(t("grid.draft.locked"));
       this.stopPaint();
       // Uno zoom non ancora scritto non si può più scrivere.
       this.previewZoom(null);
@@ -1058,7 +1070,7 @@ export class GridEngine {
     if (!exporting || !this._bytes || !exporting.available()) return null;
     const give = (): void => {
       if (this._destroyed || this._afterFormula(give) || this._triedFirst(give, { moves: true })) return;
-      this._finishEditing(true, "input", false);
+      this._closeWriting();
       exporting.run();
     };
     return give;
@@ -1195,7 +1207,7 @@ export class GridEngine {
     let answer = (_run: GridRun): void => {};
     const waiting = new Promise<GridRun>((resolve) => { answer = resolve; });
     if (this._triedFirst(...later(answer))) return waiting;
-    this._finishEditing(true, "input", false);
+    this._closeWriting();
     return new Promise((resolve) => this._give(id, params, false, resolve));
   }
 
@@ -1206,7 +1218,7 @@ export class GridEngine {
     if (!allowed || !this._options.onDialog) return false;
     const open = (): void => { this.openDialog(id, params); };
     if (this._afterLeap(open, { moves: true }) || this._triedFirst(open, { moves: true })) return true;
-    this._finishEditing(true, "input", false);
+    this._closeWriting();
     this._options.onDialog({ id, params });
     return true;
   }
@@ -1386,6 +1398,8 @@ export class GridEngine {
 
 export interface GridEngine extends ObjectsMethods {}
 mixMethods(GridEngine.prototype, objectsMethods);
+export interface GridEngine extends ObjectTextMethods {}
+mixMethods(GridEngine.prototype, objectTextMethods);
 export interface GridEngine extends SheetsMethods {}
 mixMethods(GridEngine.prototype, sheetsMethods);
 export interface GridEngine extends SessionMethods {}

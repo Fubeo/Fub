@@ -40,8 +40,17 @@ fn pieno() -> Vec<u8> {
 type Celle = BTreeMap<(String, String), String>;
 
 /// Le celle di prima e quelle dopo `dato`, che deve cambiare la cartella.
-fn prima_e_dopo(dato: GridCommand) -> (Celle, Celle) {
+fn prima_e_dopo(mut dato: GridCommand) -> (Celle, Celle) {
     let (mut provider, session) = open(&pieno(), &GridJournal::new());
+    let mut revision = session.revision.clone();
+    // Il testo si scrive in una casella, e il foglio ne vuole una.
+    if dato.id == "shape.setText" {
+        let casella = command("insert.textBox", r#"{"at":"F2"}"#, "F2");
+        let esito = give(&mut provider, &session.instance, &revision, casella).unwrap();
+        let messa: serde_json::Value = serde_json::from_str(&esito.result.unwrap()).unwrap();
+        dato.params = format!(r#"{{"id":{},"text":"testo"}}"#, messa["shape"]);
+        revision = esito.commit.revision;
+    }
     let celle = |provider: &mut fub_format_xlsx::grid::XlsxGridProvider, revision| -> Celle {
         let window = provider
             .window(
@@ -64,9 +73,9 @@ fn prima_e_dopo(dato: GridCommand) -> (Celle, Celle) {
             .map(|cell| ((cell.key.row, cell.key.column), cell.input))
             .collect()
     };
-    let prima = celle(&mut provider, session.revision.clone());
+    let prima = celle(&mut provider, revision.clone());
     let id = dato.id.clone();
-    let esito = give(&mut provider, &session.instance, &session.revision, dato)
+    let esito = give(&mut provider, &session.instance, &revision, dato)
         .unwrap_or_else(|errore| panic!("{id}: {errore:?}"));
     let dopo = celle(&mut provider, esito.commit.revision);
     (prima, dopo)

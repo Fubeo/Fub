@@ -19,7 +19,7 @@ use base64::Engine as _;
 use fub_abi::{
     GridMedia, GridObject, GridObjectKind, GridObjectMissing, GridShape, GridShapeAlign,
     GridShapeAnchor, GridShapeKind, GRID_MEDIA_TYPES, MAX_GRID_MEDIA_BYTES,
-    MAX_GRID_OBJECT_SVG_BYTES, MAX_GRID_SHAPE_TEXT_BYTES, MAX_GRID_WINDOW_OBJECTS,
+    MAX_GRID_OBJECT_SVG_BYTES, MAX_GRID_SHAPE_TEXT_CHARS, MAX_GRID_WINDOW_OBJECTS,
 };
 use gridcraft_core::{CellRef, RangeRef, Value as GcValue};
 use gridcraft_model::{Anchor, Color, ShapeKind, ShapeTextAlign, ShapeTextAnchor, Sheet, Workbook};
@@ -323,16 +323,13 @@ fn cell_size(sheet: &Sheet, cell: CellRef) -> (f32, f32) {
     (width as f32, height as f32)
 }
 
-/// Un testo entro la misura del contratto, tagliato su un carattere.
+/// Un testo intero fino a quanto se ne scrive; uno più lungo porta un carattere
+/// in più, che dice che non è intero.
 fn text(value: &str) -> String {
-    if value.len() <= MAX_GRID_SHAPE_TEXT_BYTES {
-        return value.to_owned();
+    match value.char_indices().nth(MAX_GRID_SHAPE_TEXT_CHARS + 1) {
+        Some((end, _)) => value[..end].to_owned(),
+        None => value.to_owned(),
     }
-    let mut end = MAX_GRID_SHAPE_TEXT_BYTES;
-    while !value.is_char_boundary(end) {
-        end -= 1;
-    }
-    value[..end].to_owned()
 }
 
 fn drawing(object: &mut GridObject, svg: String, budget: &mut Budget) {

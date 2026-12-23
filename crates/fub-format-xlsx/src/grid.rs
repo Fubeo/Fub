@@ -1626,7 +1626,7 @@ impl Instance {
                 REDO => (this.redo()?, None),
                 _ => {
                     this.enter()?;
-                    let prior = this.facade().snapshot();
+                    let prior = crate::rifiuti::whole_shape(this.facade(), command)?.snapshot();
                     (this.give(command)?, Some(prior))
                 }
             };

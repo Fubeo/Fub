@@ -1076,7 +1076,7 @@ pub const MAX_GRID_OBJECT_SVG_BYTES: usize = 1024 * 1024;
 /// I byte di un'immagine in base64, al più.
 pub const MAX_GRID_MEDIA_BYTES: usize = 3 * 1024 * 1024;
 /// Il testo di una forma, al più.
-pub const MAX_GRID_SHAPE_TEXT_BYTES: usize = 64 * 1024;
+pub const MAX_GRID_SHAPE_TEXT_BYTES: usize = (crate::grid::MAX_GRID_SHAPE_TEXT_CHARS + 1) * 4;
 /// I tipi d'immagine che una finestra porta.
 pub const GRID_MEDIA_TYPES: [&str; 6] = [
     "image/png",
