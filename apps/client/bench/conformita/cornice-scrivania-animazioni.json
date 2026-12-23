@@ -782,6 +782,576 @@
     }
    }
   },
+  "scrivania.sposta": {
+   "chiaro-1280": {
+    "pieno": {
+     "elementi": {
+      "appuntate": {
+       "prototipo": ".tile[data-tile=\"pinned\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "appuntate": [
+       {
+        "tipo": "Animation",
+        "nome": "lift",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 300,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.22, 1.18, 0.36, 1)"
+       }
+      ]
+     },
+     "fine": 300,
+     "finestre": {
+      "appuntate": [
+       0,
+       75,
+       150,
+       225,
+       300
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      58.333,
+      75,
+      91.667,
+      133.333,
+      150,
+      166.667,
+      208.333,
+      225,
+      241.667,
+      283.333,
+      300
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          531.609375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          599.546142578125,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 58.333,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          714.06298828125,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 75,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          739.1373291015625,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 91.667,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          755.814208984375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          775.3076171875,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          778.156494140625,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 166.667,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          779.547119140625,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 208.333,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          779.7427978515625,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 225,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          779.2605590820312,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 241.667,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          778.718505859375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 283.333,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          777.716064453125,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 300,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          777.609375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    },
+    "ridotto": {
+     "elementi": {
+      "appuntate": {
+       "prototipo": ".tile[data-tile=\"pinned\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "appuntate": []
+     },
+     "fine": 0,
+     "finestre": {
+      "appuntate": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          777.609375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    }
+   },
+   "scuro-1280": {
+    "pieno": {
+     "elementi": {
+      "appuntate": {
+       "prototipo": ".tile[data-tile=\"pinned\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "appuntate": [
+       {
+        "tipo": "Animation",
+        "nome": "lift",
+        "proprieta": [
+         "transform"
+        ],
+        "ritardo": 0,
+        "durata": 300,
+        "iterazioni": 1,
+        "curva": "cubic-bezier(0.22, 1.18, 0.36, 1)"
+       }
+      ]
+     },
+     "fine": 300,
+     "finestre": {
+      "appuntate": [
+       0,
+       75,
+       150,
+       225,
+       300
+      ]
+     },
+     "tempi": [
+      0,
+      16.667,
+      58.333,
+      75,
+      91.667,
+      133.333,
+      150,
+      166.667,
+      208.333,
+      225,
+      241.667,
+      283.333,
+      300
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          531.609375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 16.667,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          599.546142578125,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 58.333,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          714.06298828125,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 75,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          739.1373291015625,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 91.667,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          755.814208984375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 133.333,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          775.3076171875,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 150,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          778.156494140625,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 166.667,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          779.547119140625,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 208.333,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          779.7427978515625,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 225,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          779.2605590820312,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 241.667,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          778.718505859375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 283.333,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          777.716064453125,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      },
+      {
+       "t": 300,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          777.609375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    },
+    "ridotto": {
+     "elementi": {
+      "appuntate": {
+       "prototipo": ".tile[data-tile=\"pinned\"]",
+       "proprieta": [
+        "geometria"
+       ],
+       "contesto": "interfaccia"
+      }
+     },
+     "corse": {
+      "appuntate": []
+     },
+     "fine": 0,
+     "finestre": {
+      "appuntate": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     "tempi": [
+      0
+     ],
+     "campioni": [
+      {
+       "t": 0,
+       "letture": {
+        "appuntate": {
+         "rect": [
+          452,
+          777.609375,
+          383,
+          148.515625
+         ],
+         "valori": {}
+        }
+       }
+      }
+     ],
+     "prima": {},
+     "dopo": {}
+    }
+   }
+  },
   "scrivania.scheda": {
    "chiaro-1280": {
     "pieno": {

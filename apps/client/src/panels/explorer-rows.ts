@@ -2,7 +2,7 @@
 import { dismissSidePanel, revealSidePanel } from "../ui/side-panels";
 import { pickFromList, promptText } from "../ui/dialogs";
 import { vaultFolders, folderContent, WITHOUT_PAGE } from "../host/query";
-import { pageIcon } from "../state/page-icons";
+import { chosenIcon, pageIcon } from "../state/page-icons";
 import { type VaultFolder } from "../host/contract";
 import { saveExpanded, state } from "../state/store";
 import { createFolder, handToSystem, openVaultRoot } from "../state/vault";
@@ -141,9 +141,7 @@ export function noteRow(id: string, opts: { draggable: boolean; extension?: bool
   row.className = "tree-row note";
   row.dataset.path = id;
   setTooltip(row, id);
-  // L'icona data dall'esplora vince; altrimenti quella della pagina (`icon:`).
-  // Un `fub:` che questa versione non sa disegnare vale come nessuna icona.
-  const icon = [state.meta.icons[id], pageIcon(id)].find((value) => readPageMark(value) !== null) ?? null;
+  const icon = chosenIcon(id);
   const kind = formatKindOf(id);
   if (icon) {
     row.appendChild(rowIcon(icon));

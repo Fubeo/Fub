@@ -101,6 +101,7 @@ import { pointerMethods, type PointerMethods } from "./engine-pointer";
 import { dragMethods, type DragMethods } from "./engine-drag";
 import { cardsMethods, type CardsMethods } from "./engine-cards";
 import { cardOpenMethods, type CardOpenMethods } from "./engine-card-open";
+import { cardWaitMethods, type CardWait, type CardWaitMethods } from "./engine-card-wait";
 import { listenMethods, type ListenMethods } from "./engine-listen";
 import { documentApi, type DocumentApi } from "./engine-api-document";
 import { menuApi, type MenuApi } from "./engine-api-menu";
@@ -246,6 +247,8 @@ export class CanvasEngine {
   _formulaItem: CardFormulaBar | null = null;
   /** La scheda in cui si sta entrando: la scelta delle vive la accende con le altre. */
   _enteringId: string | null = null;
+  /** La scheda che si carica e in cui si entra appena si mostra (`engine-card-wait.ts`). */
+  _cardWait: CardWait | null = null;
   /**
    * La scheda sotto l'ultimo `pointerdown`, se era già la sola scelta: il
    * `click` che segue ci entra. Un clic che la sceglie soltanto non entra.
@@ -1036,6 +1039,7 @@ export class CanvasEngine {
     this._wheelTimer = undefined;
     this._endFlash();
     this._revival++;
+    this._dropCardWait();
     // Un tratto in corso si perde senza errori: lo strato lo annulla, e la
     // vita chiude lo scheduler e ciò che il silenzio della penna teneva.
     this._syncInkLayer();
@@ -1331,6 +1335,8 @@ export interface CanvasEngine extends CardsMethods {}
 mixMethods(CanvasEngine.prototype, cardsMethods);
 export interface CanvasEngine extends CardOpenMethods {}
 mixMethods(CanvasEngine.prototype, cardOpenMethods);
+export interface CanvasEngine extends CardWaitMethods {}
+mixMethods(CanvasEngine.prototype, cardWaitMethods);
 export interface CanvasEngine extends ListenMethods {}
 mixMethods(CanvasEngine.prototype, listenMethods);
 export interface CanvasEngine extends DocumentApi {}

@@ -1,6 +1,8 @@
 // L'editor del disegno: lo stato dell'editor. Un pezzo di createDrawEditor
 // (`../editor.ts`): lavora sul contesto che i pezzi condividono.
 
+import { followIsolation } from "./follow-isolation";
+import { textFollower } from "./follow-text";
 import { DEFAULT_PEN, type PenId, type SavedPen } from "../../../../ink/pens";
 import { resolvedLanguage } from "../../../../i18n/strings";
 import { ensureDrawIcons } from "../../icons";
@@ -51,7 +53,7 @@ import type { EmptySheetInviteHandle } from "./foglio-vuoto";
 import type { BarrettaHandle } from "./barretta";
 import type { DrawBandaHandle } from "./chrome/banda";
 import type { ToolOptionsRowHandle } from "./chrome/fila-opzioni";
-import type { DrawStyle, Entered, Gesture, Riempimento } from "./types";
+import type { DrawStyle, Gesture, Riempimento } from "./types";
 
 /// Ciò che lo stato dell'editor dà agli altri pezzi dell'editor.
 
@@ -75,6 +77,10 @@ export interface StateContext {
   measureText: Measure;
   pictureFonts: FontSheets;
   following: (next: SceneEngine) => SceneEngine;
+  /// Il disegno riletto da un testo che non viene da un passo dell'editor
+  /// prende il posto di quello di adesso, e la selezione segue i suoi oggetti
+  /// (`follow-text.ts`). Chi chiama rinfresca.
+  receive: (next: SceneEngine) => void;
   engine: SceneEngine;
   tool: ToolId;
   styles: Record<Tool | "cover", DrawStyle>;
@@ -154,11 +160,11 @@ export interface StateContext {
   /// L'ultimo tocco della selezione su un oggetto, per il doppio tocco.
   lastTap: { readonly key: string; readonly time: number; readonly at: Point } | null;
   /// Il gruppo, il collegamento o il simbolo isolato: si sceglie solo lì
-  /// dentro, e il resto si attenua. La chiave, e il posto e il tag con cui
-  /// ritrovarlo quando un'operazione gli dà un id o lo rifà, e le istanze da
-  /// cui si è entrati nei simboli, dalla più esterna; `null` quando si
-  /// sceglie in tutto il disegno. Isolare non scrive niente nel file.
-  isolation: { readonly key: string; readonly path: readonly number[]; readonly tag: string; readonly through: readonly Entered[] } | null;
+  /// dentro, e il resto si attenua. La chiave, che lo segue a ogni passo e a
+  /// ogni testo nuovo (`follow-isolation.ts`), il tag, e le chiavi delle
+  /// istanze da cui si è entrati nei simboli, dalla più esterna; `null` quando
+  /// si sceglie in tutto il disegno. Isolare non scrive niente nel file.
+  isolation: { readonly key: string; readonly tag: string; readonly through: readonly string[] } | null;
   /// Il nodo isolato nel modello di adesso, e le istanze da cui ci si
   /// arriva, cercati una volta per modello.
   isolatedFor: { readonly model: DocumentModel; readonly node: ContainerNode | null; readonly through: readonly LeafNode[] } | null;
@@ -291,6 +297,16 @@ export function installState(ctx: EditorContext): void {
     return next;
   };
   ctx.following = following;
+  ctx.receive = (next) => {
+    const from = ctx.engine;
+    ctx.engine = following(next);
+    const follow = textFollower(from, next);
+    const followed = (keys: readonly string[]): string[] => keys.flatMap((key) => follow(key) ?? []);
+    ctx.selection = followed(ctx.selection);
+    followIsolation(ctx, follow);
+    // Il gesto in corso nel motore, annullato, rimette la selezione di prima.
+    if (ctx.current?.kind === "motore") ctx.current.before = followed(ctx.current.before);
+  };
   ctx.engine = following(initial);
   ctx.tool = startTool(ctx.tools, profile);
   /// Il colore e lo spessore di chi scrive: la penna, le forme e le note li
