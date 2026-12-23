@@ -87,6 +87,10 @@ sha256 = "sha256:57374f1b1c03d981fe06d273f2806412dfb02c4f3e4b1746a6bdcc6e12223c0
 path = "patches/0020-destra-e-sinistra-come-si-vedono.patch"
 sha256 = "sha256:1cc3c61052f8a6606ef5d1790a71798aafe0dc26d8c32d9da0921cfb670cdcc0"
 
+[[patch]]
+path = "patches/0021-battuta-nei-documenti-lunghi.patch"
+sha256 = "sha256:4d95386917cd5c823b7562baca8503c9ec9fe86420da82d4a303dc1ab17be47d"
+
 [[file]]
 path = "LICENSE-APACHE"
 upstream = "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
@@ -1829,10 +1833,12 @@ upstream = "sha256:47831caf7dfd2f6ebbf277edf0441a9408374f56f9be62e3d50c460dbedf5
 [[file]]
 path = "crates/layout/src/boxes.rs"
 upstream = "sha256:f57c4fbadf97899ab737796670221b9d6299dddfc4baa075d77c1e001a28060c"
+result = "sha256:3f6ffae6f569e7baec4dd221e5a82e636c4133a9346e87b01c1abf86bd081699"
 
 [[file]]
 path = "crates/layout/src/cache.rs"
 upstream = "sha256:5225d19c8fae9c65bb3aacd9b1fdb58be6dcb9f2b82d13a8e84ffc1e22ad9512"
+result = "sha256:fe00de305a2f8dc2476357ed60a9d6e88de2df9265fe818ba3c652f8b8398bb2"
 
 [[file]]
 path = "crates/layout/src/clock.rs"
@@ -1846,10 +1852,17 @@ upstream = "sha256:83d2ad70cc5f9c0a50001dd98d42fb4b466362ae017c601ecc838dcb972f3
 [[file]]
 path = "crates/layout/src/ctx.rs"
 upstream = "sha256:f0822726c0c058bfb0390314e197bcf3ce3a8d338c7b8ea0b39c54dc17497572"
+result = "sha256:932bce74463e33d8988baf6002fe8717bc2f1ad88cd24cabdc587c99d3f42a42"
 
 [[file]]
 path = "crates/layout/src/display.rs"
 upstream = "sha256:4ecec5f327a46898c4f43c779ca74e7cffd2d6d54a198289eccc9c9fe72a2d42"
+result = "sha256:1792b52b56da9700e186ccc1532658d2afab2c581473767ae438407b54e16116"
+
+[[file]]
+path = "crates/layout/src/display/band.rs"
+upstream = "none"
+result = "sha256:d0b9001b640ef1bb9bc29ac758437d59ec1e1ad7e12d7a680487b1b057755d03"
 
 [[file]]
 path = "crates/layout/src/display/glyphs.rs"
@@ -1874,6 +1887,7 @@ upstream = "sha256:0dcb2ff6e7214d95d5f05c04e7674f5d11db6534adb227cb920b10a0da09d
 [[file]]
 path = "crates/layout/src/display/page.rs"
 upstream = "sha256:6ea7e1d97e92da306ebd840dba3f5f1633e8b028f53e3ba00cc346d4ef9eff03"
+result = "sha256:f57a6cf75c99a3678a0b50ae9e3ae45be714c7be4eaaf97e65d61c086b3d095f"
 
 [[file]]
 path = "crates/layout/src/display/paint.rs"
@@ -1891,7 +1905,7 @@ result = "sha256:00adbfc411e5d0110a88d364e9c40cb4269abb15da05d1103890cb1e0cadd5f
 [[file]]
 path = "crates/layout/src/flow.rs"
 upstream = "sha256:5be9d2f2601b81e3f40faa7c172bfcfa793d604fb1ce3b4c96fc1cedcccec4af"
-result = "sha256:fe46c776e10d2d831097ed0f6c0693335acd78418879e2ea30ff4d06eb3f8da6"
+result = "sha256:2d68be1c122b01cbd8fb7d360fab422f761e238253e0dc02827ec30da2c87939"
 
 [[file]]
 path = "crates/layout/src/headers.rs"
@@ -1908,7 +1922,7 @@ upstream = "sha256:196bd15409d550f2beb94a5dba9730efd0563750b9cd663b23ef54d81a464
 [[file]]
 path = "crates/layout/src/lib.rs"
 upstream = "sha256:198b6feb4663dc4649bdb501399ba70ee795839169260432329dadf1e3113671"
-result = "sha256:8be1d96d487f8c7c710a149eb38b4530fdccddf7c1b68d59acc3db0672ae087a"
+result = "sha256:1bdcf13344a9a0af016973c986640818b8b8d673c174e85366d0ef98a04b908f"
 
 [[file]]
 path = "crates/layout/src/math.rs"
@@ -2009,11 +2023,16 @@ upstream = "sha256:2f24a68e9cde385dc904d70326d5362908aab9da253b1787f64f4b736f21c
 [[file]]
 path = "crates/layout/src/pass.rs"
 upstream = "sha256:877f833dfb72207232fa530e22224572d2d021313fad8aeff3c4dc6d1d3c3d42"
-result = "sha256:d1a42d699d29b8a07a267013150fd2c0224fdd4a7a0a130f7acecbd8df8e212a"
+result = "sha256:0d4c023303c6fae84ff35e17ca2f816dceb4b080d958b81e138c90cc8ee235a5"
 
 [[file]]
 path = "crates/layout/src/placed.rs"
 upstream = "sha256:fa286c7dd36f303472ddee3a9f9f5a204db869994c1d279fdd12f9f2ec17af07"
+
+[[file]]
+path = "crates/layout/src/resolved.rs"
+upstream = "none"
+result = "sha256:68dac12398b350976499bfb8938e665cae3120b6e49aa291383a7e4d764c26dd"
 
 [[file]]
 path = "crates/layout/src/strict.rs"
@@ -2030,16 +2049,17 @@ upstream = "sha256:c6cb1c016b1afaf6c8f4b3e88e1f711f3bee459fa2d3b8be39bf8598df5ce
 [[file]]
 path = "crates/layout/src/table.rs"
 upstream = "sha256:731b9cdbf122174c68030844e1add55d7f5741a8cb792d1a3c3e00d0b0b9dd50"
-result = "sha256:a7c70cbb568213aa04ebc46dd18a773d608c21ea0fef23e5d0e13766f2513c2c"
+result = "sha256:ccb4817e1b4cd526b84acb342c35cad91e27de5c0802db5afc3a6342366d2816"
 
 [[file]]
 path = "crates/layout/src/table_flow.rs"
 upstream = "sha256:74a27bc6936dddabb943746ebdc26e6b7b83efb76d42b7c9d7cb8773396a60ea"
+result = "sha256:f8799ac8c41f7e8fcc09514e093efebf4575516e8b971e96169443ee83364098"
 
 [[file]]
 path = "crates/layout/src/tests.rs"
 upstream = "sha256:1d4338897e79f6c45feac78498243553ca97a9b1e855ea479e352f65f1c7b22f"
-result = "sha256:ec428f01074feca33f46620ca8f2702b11537236e9402c2c74ea4c8274908e7b"
+result = "sha256:fad62a7fc77176c744e426545a202adbadc607288d6a0fe3953e55150b81f289"
 
 [[file]]
 path = "crates/layout/src/tests/autospace.rs"
@@ -2048,6 +2068,11 @@ upstream = "sha256:96c609eb677dadb872604acc316de1c81891590913813a5bf535564de9697
 [[file]]
 path = "crates/layout/src/tests/balanced_tail.rs"
 upstream = "sha256:7e79c29fca3197519f1d51aec824a0dc05ffadd0d0e0bd77ca550b03cdf1ae75"
+
+[[file]]
+path = "crates/layout/src/tests/bands.rs"
+upstream = "none"
+result = "sha256:ed8b98064812bc2b540a5796be8128816e51fd2b8a4081fcc5af4fc0fa0ac5c0"
 
 [[file]]
 path = "crates/layout/src/tests/bidi.rs"
@@ -2124,6 +2149,11 @@ upstream = "sha256:f81bdc6369f094d876b2a532717d13f535fecbb749a5b2cb45eaf69f71d1f
 [[file]]
 path = "crates/layout/src/tests/pages.rs"
 upstream = "sha256:d53ca6601fdeb905f8758079475078768eb1a6520faf10b23a5d1c98c10a8c3c"
+
+[[file]]
+path = "crates/layout/src/tests/resolved.rs"
+upstream = "none"
+result = "sha256:2b967aab7ec96c8282cb609bcad4507b37f0a94727aebaf4116de8cdbab208af"
 
 [[file]]
 path = "crates/layout/src/tests/shape_alpha.rs"

@@ -219,7 +219,7 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
     // Word does (and as an ODT table starting a page opens). Before the table is laid out, so
     // its cells' fields (PAGE) are those of the page it lands on.
     let first = t.rows.first().and_then(|r| r.cells.first()).and_then(|c| c.blocks.first()).and_then(|b| b.as_para());
-    if t.props.float.is_none() && !pb.at_top() && !pb.web && first.is_some_and(|p| ctx.doc.styles.resolve_para(&p.props).page_break_before) {
+    if t.props.float.is_none() && !pb.at_top() && !pb.web && first.is_some_and(|p| ctx.resolve_para(&p.props).page_break_before) {
         pb.new_page(block, body_top);
         ctx.fields.page = pb.number;
     }

@@ -1,6 +1,7 @@
 // Pianificazione e cache LRU dei tasselli Canvas2D delle pagine (Piano 7 T19).
 
 import type { DisplayInk, PageDisplay } from "../engine/display";
+import { covers, type Band } from "./bands";
 import { paintPage, type DxStory, type PaintEnv } from "./paint";
 import type { Adapter } from "../../../theme/adapt";
 
@@ -65,6 +66,7 @@ export function planVisibleTiles(params: {
 export interface TileCache<T> {
   get(key: string): T | undefined;
   set(key: string, page: number, value: T, bytes: number): void;
+  delete(key: string): void;
   invalidatePage(page: number): void;
   clear(): void;
   readonly totalBytes: () => number;
@@ -106,6 +108,7 @@ export function createTileCache<T>(opts: {
         evictOne(oldest);
       }
     },
+    delete: evictOne,
     invalidatePage(page) {
       for (const [k, entry] of [...map.entries()]) {
         if (entry.page === page) evictOne(k);
@@ -167,9 +170,16 @@ export interface Painter {
    * Dipinge dentro `paper` i tasselli visibili e sporchi della lista `page`;
    * dà quanti ne ha dipinti. Le tele stanno in `paper` in posizione assoluta:
    * la carta dev'essere posizionata, e il suo sfondo è la carta (la tela è
-   * trasparente dove la pagina non dipinge niente).
+   * trasparente dove la pagina non dipinge niente). Di una fascia dipinge i
+   * tasselli che ci stanno interi. `stamp` è la versione della pagina: due
+   * fasce con la stessa non fanno ridipingere i tasselli già fatti; di serie
+   * ogni lista è una versione.
    */
-  paint(paper: HTMLElement, page: PageDisplay, view: PageView): number;
+  paint(paper: HTMLElement, page: PageDisplay, view: PageView, stamp?: object): number;
+  /** Da dove a dove `paint` dipinge una pagina di queste misure, in punti. */
+  span(widthPt: number, heightPt: number, view: PageView): Band;
+  /** La pagina può essere cambiata fuori da `band`: i tasselli che ne escono sono sporchi. */
+  stale(paper: HTMLElement, band: Band): void;
   /** Tutti i tasselli sono sporchi: è arrivato un carattere o un'immagine. */
   invalidate(): void;
   /**
@@ -205,8 +215,10 @@ interface Tile {
   readonly key: string;
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D | null;
-  /** La lista e la generazione dipinte; `null` se va ridipinta. */
-  list: PageDisplay | null;
+  /** Da dove a dove sta sulla pagina, in punti. */
+  span: Band;
+  /** La versione della pagina e la generazione dipinte; `null` se va ridipinta. */
+  stamp: object | null;
   gen: number;
   readonly stop: AbortController;
 }
@@ -215,6 +227,9 @@ interface PageTiles {
   readonly id: number;
   readonly keys: Set<string>;
   scaleKey: string;
+  /** La densità esatta e lo zoom con cui stanno al loro posto tutti i tasselli della pagina. */
+  scale: number;
+  pxPerPt: number;
 }
 
 /** Il pittore a tasselli: un `Painter` per tutte le pagine di un riquadro. */
@@ -237,36 +252,41 @@ export function createPainter(options: PainterOptions): Painter {
   };
   const cache = createTileCache<Tile>({ maxBytes: options.maxBytes ?? defaultTileBytes(), onEvict: drop });
 
-  const place = (paper: HTMLElement, coord: TileCoord, ratio: number, key: string): Tile => {
-    const canvas = paper.ownerDocument.createElement("canvas");
-    canvas.className = "dx-tile";
-    canvas.width = coord.width;
-    canvas.height = coord.height;
+  /** Mette un tassello al suo posto, per la densità con cui si dipinge. */
+  const lay = (canvas: HTMLCanvasElement, coord: TileCoord, ratio: number): void => {
     const style = canvas.style;
-    style.position = "absolute";
-    style.pointerEvents = "none";
     style.left = `${coord.x / ratio}px`;
     style.top = `${coord.y / ratio}px`;
     style.width = `${coord.width / ratio}px`;
     style.height = `${coord.height / ratio}px`;
+  };
+
+  const place = (paper: HTMLElement, coord: TileCoord, ratio: number, key: string, span: Band): Tile => {
+    const canvas = paper.ownerDocument.createElement("canvas");
+    canvas.className = "dx-tile";
+    canvas.width = coord.width;
+    canvas.height = coord.height;
+    canvas.style.position = "absolute";
+    canvas.style.pointerEvents = "none";
+    lay(canvas, coord, ratio);
     const stop = new AbortController();
-    const tile: Tile = { key, canvas, ctx: context(canvas), list: null, gen: -1, stop };
+    const tile: Tile = { key, canvas, ctx: context(canvas), span, stamp: null, gen: -1, stop };
     // La memoria della scheda grafica finita: la tela si svuota, e quando
     // torna si ridipinge.
     canvas.addEventListener("contextrestored", () => {
-      tile.list = null;
+      tile.stamp = null;
       options.onRestored?.();
     }, { signal: stop.signal });
     paper.append(canvas);
     return tile;
   };
 
-  const paintTile = (tile: Tile, coord: TileCoord, page: PageDisplay, scale: number): void => {
+  const paintTile = (tile: Tile, coord: TileCoord, page: PageDisplay, stamp: object, scale: number): void => {
     const ctx = tile.ctx;
-    tile.list = page;
+    tile.stamp = stamp;
     tile.gen = gen;
     if (ctx === null || ctx.isContextLost?.() === true) {
-      tile.list = null;
+      tile.stamp = null;
       return;
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -276,6 +296,29 @@ export function createPainter(options: PainterOptions): Painter {
     paintPage(ctx, page, env, cull);
   };
 
+  /** I tasselli da dipingere di una pagina di queste misure, e i pixel del dispositivo per punto. */
+  const plan = (widthPt: number, heightPt: number, view: PageView, page: number): { readonly scale: number; readonly scaleKey: string; readonly coords: readonly TileCoord[] } => {
+    const scale = deviceScale(widthPt, heightPt, view.pxPerPt, view.dpr);
+    const scaleKey = scale.toFixed(4);
+    const ratio = scale / view.pxPerPt;
+    const coords = planVisibleTiles({
+      page,
+      pageWidth: Math.ceil(widthPt * scale),
+      pageHeight: Math.ceil(heightPt * scale),
+      view: {
+        left: view.visible.left * ratio,
+        top: view.visible.top * ratio,
+        right: view.visible.right * ratio,
+        bottom: view.visible.bottom * ratio,
+      },
+      tileSize,
+      overscanPx: tileSize / 4,
+      scaleKey,
+    });
+    return { scale, scaleKey, coords };
+  };
+  const spanOf = (coord: TileCoord, scale: number): Band => [coord.y / scale, (coord.y + coord.height) / scale];
+
   const forget = (paper: HTMLElement, state: PageTiles): void => {
     cache.invalidatePage(state.id);
     state.keys.clear();
@@ -283,51 +326,73 @@ export function createPainter(options: PainterOptions): Painter {
   };
 
   return {
-    paint(paper, page, view) {
+    paint(paper, page, view, stamp = page) {
       if (disposed || !(view.pxPerPt > 0)) return 0;
       let state = pages.get(paper);
       if (state === undefined) {
-        state = { id: nextId++, keys: new Set(), scaleKey: "" };
+        state = { id: nextId++, keys: new Set(), scaleKey: "", scale: 0, pxPerPt: 0 };
         pages.set(paper, state);
       }
-      const scale = deviceScale(page.w, page.h, view.pxPerPt, view.dpr);
-      const scaleKey = scale.toFixed(4);
-      if (state.scaleKey !== scaleKey) {
-        // Un altro zoom: le tele vecchie hanno un'altra misura.
+      const { scale, scaleKey, coords } = plan(page.w, page.h, view, state.id);
+      // Oltre `DX_MAXPX` la densità segue l'altezza della pagina: un Invio la cambia di
+      // pochissimo, spesso meno di quanto dica la chiave. Le tele si tengono, ma ogni
+      // tassello si ridipinge e si rimette al posto che ha con la densità nuova.
+      const moved = state.scale !== scale;
+      if (state.scaleKey !== scaleKey || state.pxPerPt !== view.pxPerPt) {
+        // Un altro zoom: le tele vecchie hanno un'altra misura, anche quando il tetto
+        // lascia la densità com'era.
         cache.invalidatePage(state.id);
         state.keys.clear();
-        state.scaleKey = scaleKey;
+      } else if (moved) {
+        // Quelli che ora non si dipingono resterebbero al posto di prima.
+        const planned = new Set(coords.map((coord) => tileKey(coord.page, coord.col, coord.row, scaleKey)));
+        for (const key of [...state.keys]) if (!planned.has(key)) cache.delete(key);
       }
+      state.scaleKey = scaleKey;
+      state.scale = scale;
+      state.pxPerPt = view.pxPerPt;
       const ratio = scale / view.pxPerPt;
-      const coords = planVisibleTiles({
-        page: state.id,
-        pageWidth: Math.ceil(page.w * scale),
-        pageHeight: Math.ceil(page.h * scale),
-        view: {
-          left: view.visible.left * ratio,
-          top: view.visible.top * ratio,
-          right: view.visible.right * ratio,
-          bottom: view.visible.bottom * ratio,
-        },
-        tileSize,
-        overscanPx: tileSize / 4,
-        scaleKey,
-      });
       let painted = 0;
       for (const coord of coords) {
         const key = tileKey(state.id, coord.col, coord.row, scaleKey);
         let tile = cache.get(key);
+        const span = spanOf(coord, scale);
+        // L'ultima riga di tasselli cresce con la pagina: la tela di prima è troppo corta.
+        const resized = tile !== undefined && (tile.canvas.width !== coord.width || tile.canvas.height !== coord.height);
+        const fresh = tile !== undefined && !resized && !moved && tile.stamp === stamp && tile.gen === gen && tile.ctx?.isContextLost?.() !== true;
+        if (fresh) continue;
+        if (!covers(page, span)) {
+          // La sua fascia arriva: intanto meglio la carta che una pagina di prima.
+          if (tile !== undefined) cache.delete(key);
+          continue;
+        }
+        if (resized) {
+          cache.delete(key);
+          tile = undefined;
+        }
         if (tile === undefined) {
-          tile = place(paper, coord, ratio, key);
+          tile = place(paper, coord, ratio, key, span);
           cache.set(key, state.id, tile, coord.width * coord.height * 4);
           state.keys.add(key);
+        } else if (moved) {
+          lay(tile.canvas, coord, ratio);
+          tile.span = span;
         }
-        if (tile.list !== page || tile.gen !== gen || tile.ctx?.isContextLost?.() === true) {
-          paintTile(tile, coord, page, scale);
-          painted++;
-        }
+        paintTile(tile, coord, page, stamp, scale);
+        painted++;
       }
       return painted;
+    },
+    span(widthPt, heightPt, view) {
+      const { scale, coords } = plan(widthPt, heightPt, view, 0);
+      const spans = coords.map((coord) => spanOf(coord, scale));
+      return spans.length === 0 ? [0, 0] : [spans[0]![0], spans[spans.length - 1]![1]];
+    },
+    stale(paper, band) {
+      for (const key of pages.get(paper)?.keys ?? []) {
+        const tile = cache.get(key);
+        if (tile !== undefined && (tile.span[0] < band[0] || tile.span[1] > band[1])) tile.stamp = null;
+      }
     },
     invalidate() {
       gen++;

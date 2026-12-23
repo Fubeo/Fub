@@ -1,0 +1,946 @@
+Fub: a ogni tasto l'impaginazione posa di nuovo tutti i paragrafi, e per ognuno risolveva stili e
+formattazione una decina di volte, più quelle dei vicini per i bordi. La passata ricorda le ultime
+formattazioni risolte (`resolved.rs`) e i bordi di un paragrafo si risolvono una volta.
+`page_layers_in` dà solo i disegni che si vedono in una fascia della pagina (`display/band.rs`).
+diff --git a/crates/layout/src/boxes.rs b/crates/layout/src/boxes.rs
+index a68ad2c63..0b96a35f4 100644
+--- a/crates/layout/src/boxes.rs
++++ b/crates/layout/src/boxes.rs
+@@ -8,8 +8,8 @@ use super::page::{PageFrame, margin_y};
+ use super::placed::Placed;
+ use super::table_flow::below;
+ use super::{
+-    Anchor, Arc, Block, Blocks, Border, Document, Float, FloatAlign, HashMap, ParaLayout, Paragraph, Path, Rect, StoryRef, TableFloat, TextDirection,
+-    Wrap, WrapText, display, para, table,
++    Anchor, Arc, Block, Blocks, Border, Float, FloatAlign, HashMap, ParaLayout, Paragraph, Path, Rect, StoryRef, TableFloat, TextDirection, Wrap,
++    WrapText, display, para, table,
+ };
+ 
+ /// Cell identity is independent of optional table-style formatting.
+@@ -376,7 +376,7 @@ pub(crate) fn layout_box(ctx: &mut Ctx, input: BoxInput<'_>) -> BoxLayout {
+                 TakenUp::clear(taken.as_ref(), &mut excl);
+                 // Bordered paragraphs: room for their borders, those of a group joined in one box.
+                 let cell = table.map(|t| &t.para);
+-                let (above, below) = (joined(ctx.doc, blocks, i, i.checked_sub(1), cell), joined(ctx.doc, blocks, i, Some(i + 1), cell));
++                let (above, below) = (joined(ctx, blocks, i, i.checked_sub(1), cell), joined(ctx, blocks, i, Some(i + 1), cell));
+                 let mut edges = Edges::own(&pl, 0, pl.lines.len()).sharing(&pl);
+                 if above {
+                     edges.top = 0.0;
+@@ -682,19 +682,19 @@ pub(crate) fn fit_box(items: Vec<Placed>, height: f32) -> Vec<Placed> {
+ /// Word joins neighbouring paragraphs with the same borders and indents into one box: the top
+ /// border goes above the first of them only, the bottom one below the last, and the shading and
+ /// side borders run on through the space between them (`table`: the cell's paragraph properties).
+-fn border_group(doc: &Document, a: &Paragraph, b: &Paragraph, table: Option<&wordcraft_doc::props::ParaProps>) -> bool {
++fn border_group(ctx: &Ctx, a: &Paragraph, b: &Paragraph, table: Option<&wordcraft_doc::props::ParaProps>) -> bool {
+     // An empty paragraph that ends a section has no borders (see `paragraph_props`), so it is no part of a group.
+     if [a, b].iter().any(|p| p.section.is_some() && p.text.is_empty()) {
+         return false;
+     }
+-    let (a, b) = (doc.styles.resolve_para_in(&a.props, table), doc.styles.resolve_para_in(&b.props, table));
++    let (a, b) = (ctx.resolve_para_in(&a.props, table), ctx.resolve_para_in(&b.props, table));
+     a.borders.is_some() && a.borders == b.borders && a.indent_left == b.indent_left && a.indent_right == b.indent_right
+ }
+ 
+ /// Whether paragraph `i` of `blocks` and the one at `j` are of one border group.
+-pub(crate) fn joined(doc: &Document, blocks: &Blocks, i: usize, j: Option<usize>, table: Option<&wordcraft_doc::props::ParaProps>) -> bool {
++pub(crate) fn joined(ctx: &Ctx, blocks: &Blocks, i: usize, j: Option<usize>, table: Option<&wordcraft_doc::props::ParaProps>) -> bool {
+     match (blocks.get(i).map(|b| &**b), j.and_then(|j| blocks.get(j)).map(|b| &**b)) {
+-        (Some(Block::Para(a)), Some(Block::Para(b))) => border_group(doc, a, b, table),
++        (Some(Block::Para(a)), Some(Block::Para(b))) => border_group(ctx, a, b, table),
+         _ => false,
+     }
+ }
+@@ -852,7 +852,7 @@ impl Joint {
+         table: Option<&para::CellText>,
+         cell_frame: impl Fn(&wordcraft_doc::props::TextFrame) -> bool,
+     ) -> Option<TakenUp> {
+-        let own = ctx.doc.styles.resolve_para_in(&p.props, table.map(|t| &t.para));
++        let own = ctx.resolve_para_in(&p.props, table.map(|t| &t.para));
+         if own.page_break_before || own.bidi || own.frame.as_ref().is_some_and(|fr| frames && cell_frame(fr)) {
+             return None;
+         }
+diff --git a/crates/layout/src/cache.rs b/crates/layout/src/cache.rs
+index 5db31d446..d282435b9 100644
+--- a/crates/layout/src/cache.rs
++++ b/crates/layout/src/cache.rs
+@@ -64,6 +64,10 @@ pub struct LayoutCache {
+     pub(crate) styleref: Option<(Blocks, u64, Arc<styleref::StyleIndex>)>,
+     pub hits: u64,
+     pub misses: u64,
++    /// How many body blocks the passes placed, and how many style chains they walked for it: the
++    /// cost of a layout that no timing blurs.
++    pub placed: u64,
++    pub resolved: u64,
+ }
+ 
+ impl LayoutCache {
+diff --git a/crates/layout/src/ctx.rs b/crates/layout/src/ctx.rs
+index 81e82103c..d12d13c32 100644
+--- a/crates/layout/src/ctx.rs
++++ b/crates/layout/src/ctx.rs
+@@ -81,6 +81,8 @@ pub(crate) struct Ctx<'a> {
+     /// Items re-placed as repeated table header rows so far, in the whole layout (see
+     /// [`MAX_HEADER_ITEMS`]).
+     pub(crate) header_repeats: usize,
++    /// The formatting resolved lately.
++    pub(crate) resolved: super::resolved::Resolved,
+ }
+ 
+ /// A paragraph going on from the line of the one before, whose mark is hidden (#3986): a copy of
+@@ -282,7 +284,7 @@ impl Ctx<'_> {
+     /// Whether `p`'s paragraph mark is hidden, with hidden text not shown: Word then shows the
+     /// paragraph on one line with the next one (#3986). A section's closing mark never joins.
+     pub(crate) fn mark_hidden(&self, p: &Paragraph, table_chr: Option<&CharProps>) -> bool {
+-        !self.opts.show_hidden && p.section.is_none() && self.doc.styles.resolve_char_in(p.props.style.as_deref(), table_chr, &p.mark).hidden
++        !self.opts.show_hidden && p.section.is_none() && self.resolve_mark_hidden(p, table_chr)
+     }
+ 
+     /// Whether `p` shows none of its text (it has none, or all of it is hidden and not shown).
+@@ -298,12 +300,12 @@ impl Ctx<'_> {
+     pub(crate) fn has_label(&self, p: &Paragraph) -> bool {
+         p.props
+             .numbering
+-            .or_else(|| self.doc.styles.resolve_para(&p.props).numbering)
++            .or_else(|| self.resolve_para(&p.props).numbering)
+             .filter(|n| n.num != 0)
+             .is_some_and(|n| self.numbering.shows_label(n.num, n.level))
+     }
+     pub(crate) fn next_label(&mut self, p: &Paragraph) -> Option<(String, Level)> {
+-        let n = p.props.numbering.or_else(|| self.doc.styles.resolve_para(&p.props).numbering).filter(|n| n.num != 0)?;
++        let n = p.props.numbering.or_else(|| self.resolve_para(&p.props).numbering).filter(|n| n.num != 0)?;
+         self.counters.next_label_indexed(&self.numbering, n.num, n.level)
+     }
+ 
+@@ -635,6 +637,7 @@ mod tests {
+             hf: Arc::new(HfLinks::new(doc.sections())),
+             alphas: Default::default(),
+             header_repeats: 0,
++            resolved: Default::default(),
+         };
+ 
+         ctx.fitted_boxes(&p);
+diff --git a/crates/layout/src/display.rs b/crates/layout/src/display.rs
+index ed05bd716..cfb2b60e2 100644
+--- a/crates/layout/src/display.rs
++++ b/crates/layout/src/display.rs
+@@ -14,6 +14,7 @@ use crate::math::MItem;
+ use crate::para::{ClKind, LineEnd, ParaLayout};
+ use crate::{Page, Placed};
+ 
++mod band;
+ mod glyphs;
+ mod lines;
+ mod objects;
+@@ -21,6 +22,7 @@ mod options;
+ mod page;
+ mod paint;
+ 
++pub use band::Band;
+ pub(crate) use glyphs::author_order;
+ pub use glyphs::{CHECK_BOX_INSET, check_box, text_color, upright_in_vertical};
+ #[cfg(test)]
+@@ -30,7 +32,7 @@ pub(crate) use objects::inline_rect;
+ pub use objects::{graphic_draws, seg_path};
+ pub use options::{BalloonMode, ChangeBar, CommentDisplay, DeleteMark, DisplayOptions, FormattingMarks, InsertMark, MarkupOptions};
+ pub(crate) use page::rule_width;
+-pub use page::{CHANGE_BAR, ItemDisplay, MOVE_COLOR, object_display, page_display, page_layers, revision_color};
++pub use page::{CHANGE_BAR, ItemDisplay, MOVE_COLOR, object_display, page_display, page_layers, page_layers_in, revision_color};
+ pub use paint::{Paint, Stroke, paint_for};
+ 
+ #[derive(Clone, Debug)]
+diff --git a/crates/layout/src/display/band.rs b/crates/layout/src/display/band.rs
+new file mode 100644
+index 000000000..aeab29152
+--- /dev/null
++++ b/crates/layout/src/display/band.rs
+@@ -0,0 +1,66 @@
++//! A band of a page: what can show between two heights of it.
++//!
++//! A page as long as its document (the web view) is drawn a piece at a time: only the items that
++//! can touch the band give their draws, whole and in the page's order, so a tile inside the band
++//! gets the picture the whole page would give it. An item is left out only when it surely stays
++//! clear: everything whose reach isn't plain from its placement is kept.
++
++use super::{Document, InlineObject, Placed};
++use crate::para::ParaLayout;
++
++/// The heights `top..=bottom` of a page, in points.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Band {
++    pub top: f32,
++    pub bottom: f32,
++}
++
++impl Band {
++    /// Whether something reaching from `top` to `bottom` touches the band. Not a number: yes.
++    fn meets(&self, top: f32, bottom: f32) -> bool {
++        !(bottom < self.top || top > self.bottom)
++    }
++
++    /// Whether `it` may draw inside the band.
++    pub(super) fn may_show(&self, doc: &Document, it: &Placed) -> bool {
++        match it {
++            Placed::Fill { rect, .. } => self.meets(rect.y.min(rect.bottom()), rect.y.max(rect.bottom())),
++            Placed::Rule { y0, y1, border, .. } => {
++                let w = super::rule_width(border) + 1.0;
++                self.meets(y0.min(*y1) - w, y0.max(*y1) + w)
++            }
++            Placed::Lines { story, path, para, turn, .. } if !turn.is_turned() => {
++                let (top, bottom) = it.vertical_span();
++                let reach = reach(para);
++                self.meets(top - reach, bottom + reach) || carries_objects(doc.para(*story, path), para)
++            }
++            // Pictures, shapes and turned text can reach out of their frame (a shadow, a turn).
++            _ => true,
++        }
++    }
++}
++
++/// How far the letters of `para` and their marks can reach out of their lines: a line can be
++/// set shorter than its text, and an accent or a swash goes past the font's own height.
++fn reach(para: &ParaLayout) -> f32 {
++    para.styles.iter().map(|s| s.size.abs() * (s.rc.scale / 100.0).max(1.0) * 2.0 + s.shift.abs()).fold(0.0, f32::max) + 8.0
++}
++
++/// Whether the paragraph's lines draw more than letters: a picture, a shape or an equation can
++/// be taller than an exact line, and text effects cast shadows.
++fn carries_objects(p: Option<&wordcraft_doc::Paragraph>, para: &ParaLayout) -> bool {
++    !(para.maths.is_empty() && para.rubies.is_empty() && para.enclosures.is_empty())
++        || para.styles.iter().any(|s| s.rc.text_effects.is_some())
++        || p.is_some_and(|p| {
++            p.objects.iter().any(|o| {
++                matches!(
++                    o,
++                    InlineObject::Image { .. }
++                        | InlineObject::Graphic { .. }
++                        | InlineObject::Shape { .. }
++                        | InlineObject::Group { .. }
++                        | InlineObject::Equation { .. }
++                )
++            })
++        })
++}
+diff --git a/crates/layout/src/display/page.rs b/crates/layout/src/display/page.rs
+index 7e7e254b5..ad2220351 100644
+--- a/crates/layout/src/display/page.rs
++++ b/crates/layout/src/display/page.rs
+@@ -1,3 +1,4 @@
++use super::band::Band;
+ use super::glyphs::{Authors, upright_east_asian};
+ use super::lines::{LineRender, lines};
+ use super::objects::{ShapeLook, effects_in, graphic_draws, object_draws, shape_draws, spun};
+@@ -33,9 +34,9 @@ pub fn page_display(doc: &Document, page: &Page, opts: &DisplayOptions) -> Vec<D
+     let mut out = Vec::new();
+     let (ha, ba) = dimming(opts);
+     let authors = Authors::new(doc);
+-    stories_display(doc, &[&page.header[..], &page.footer[..]], None, opts, &authors, ha, &mut out);
+-    stories_display(doc, &[&page.items[..]], None, opts, &authors, ba, &mut out);
+-    body_change_bars(doc, page, &page.items, opts, ba, &mut out);
++    stories_display(doc, &[&page.header[..], &page.footer[..]], None, None, opts, &authors, ha, &mut out);
++    stories_display(doc, &[&page.items[..]], None, None, opts, &authors, ba, &mut out);
++    body_change_bars(doc, page, &page.items, None, opts, ba, &mut out);
+     out
+ }
+ 
+@@ -66,14 +67,14 @@ impl<'a> ItemDisplay<'a> {
+         let mut out = Vec::new();
+         let items = std::slice::from_ref(it);
+         let (_, ba) = dimming(opts);
+-        stories_display(self.doc, &[items], Some(&self.clips), opts, &self.authors, ba, &mut out);
++        stories_display(self.doc, &[items], None, Some(&self.clips), opts, &self.authors, ba, &mut out);
+         // A line of a turned text box turns with it (as `stories_display` turns them on a page).
+         if let Some((_, rect, spin)) = turned_frame(&self.turned, it).and_then(|k| self.turned.get(k)) {
+             let mut turned = Vec::new();
+             spun(*spin, *rect, std::mem::take(&mut out), &mut turned);
+             out = turned;
+         }
+-        body_change_bars(self.doc, self.page, items, opts, ba, &mut out);
++        body_change_bars(self.doc, self.page, items, None, opts, ba, &mut out);
+         out
+     }
+ }
+@@ -82,12 +83,22 @@ impl<'a> ItemDisplay<'a> {
+ /// strength with the opacity to draw it at. A dimmed layer is faded as one picture, as Word dims
+ /// it: where its lines or fills overlap (a table's borders meeting) they don't darken each other.
+ pub fn page_layers(doc: &Document, page: &Page, opts: &DisplayOptions) -> [(f32, Vec<Draw>); 2] {
++    layers(doc, page, None, opts)
++}
++
++/// [`page_layers`] for a band of the page: every draw that can show inside it, in the page's
++/// order. Headers and footers are always whole.
++pub fn page_layers_in(doc: &Document, page: &Page, band: Band, opts: &DisplayOptions) -> [(f32, Vec<Draw>); 2] {
++    layers(doc, page, Some(band), opts)
++}
++
++fn layers(doc: &Document, page: &Page, band: Option<Band>, opts: &DisplayOptions) -> [(f32, Vec<Draw>); 2] {
+     let (ha, ba) = dimming(opts);
+     let (mut hf, mut body) = (Vec::new(), Vec::new());
+     let authors = Authors::new(doc);
+-    stories_display(doc, &[&page.header[..], &page.footer[..]], None, opts, &authors, 1.0, &mut hf);
+-    stories_display(doc, &[&page.items[..]], None, opts, &authors, 1.0, &mut body);
+-    body_change_bars(doc, page, &page.items, opts, 1.0, &mut body);
++    stories_display(doc, &[&page.header[..], &page.footer[..]], None, None, opts, &authors, 1.0, &mut hf);
++    stories_display(doc, &[&page.items[..]], band, None, opts, &authors, 1.0, &mut body);
++    body_change_bars(doc, page, &page.items, band, opts, 1.0, &mut body);
+     [(ha, hf), (ba, body)]
+ }
+ 
+@@ -97,17 +108,20 @@ fn dimming(opts: &DisplayOptions) -> (f32, f32) {
+     (a(opts.dim_header), a(opts.dim_body))
+ }
+ 
+-fn body_change_bars(doc: &Document, page: &Page, items: &[Placed], opts: &DisplayOptions, alpha: f32, out: &mut Vec<Draw>) {
++fn body_change_bars(doc: &Document, page: &Page, items: &[Placed], band: Option<Band>, opts: &DisplayOptions, alpha: f32, out: &mut Vec<Draw>) {
+     if opts.markup && (opts.revisions.insertions_deletions || opts.revisions.formatting) && opts.revisions.changed_lines != ChangeBar::None {
+-        change_bars(doc, page, items, &opts.revisions, alpha, out);
++        change_bars(doc, page, items, band, &opts.revisions, alpha, out);
+     }
+ }
+ 
+ /// Draw items for the placed items of `stories`, faded by `a`.
++/// With a `band`, only what can show inside it.
+ /// `shared` gives the page's clipped cells when the caller worked them out already.
++#[allow(clippy::too_many_arguments)]
+ fn stories_display(
+     doc: &Document,
+     stories: &[&[Placed]],
++    band: Option<Band>,
+     shared: Option<&Clips>,
+     opts: &DisplayOptions,
+     authors: &Authors,
+@@ -133,6 +147,10 @@ fn stories_display(
+             if hidden.as_ref().is_some_and(|h| h.hides(it)) {
+                 continue;
+             }
++            // The lines of a turned or warped text box are drawn together, or not at all.
++            if band.is_some_and(|b| !b.may_show(doc, it)) && !drawn_together(&warps, &frames, it) {
++                continue;
++            }
+             // A line in a clipped cell is drawn in its clip; in a turned text box, with the box's
+             // other lines (clipped there), so it is drawn once.
+             if let Placed::Lines { story, path, .. } = it
+@@ -189,6 +207,11 @@ fn stories_display(
+     }
+ }
+ 
++/// Whether the line `it` is drawn with the other lines of its text box, bent or turned.
++fn drawn_together(warps: &[(u32, Rect, wordcraft_doc::wordart::TextWarp)], frames: &[(u32, Rect, Spin)], it: &Placed) -> bool {
++    matches!(it, Placed::Lines { story: StoryRef::Part(id), .. } if warps.iter().any(|(w, ..)| w == id)) || turned_frame(frames, it).is_some()
++}
++
+ /// The text boxes among `items`: the story each shows, its frame (unturned) and how its text
+ /// turns with it (not at all for most). As in Word, the text turns with the box but isn't
+ /// mirrored: a box flipped across turns its text upside down, one flipped side to side leaves it
+@@ -365,7 +388,7 @@ pub const CHANGE_BAR: Rgb = Rgb(0x50, 0x50, 0x50);
+ 
+ /// Bars in the margin beside body lines with tracked insertions or deletions, or (when shown)
+ /// tracked formatting changes of their text, paragraph or paragraph mark.
+-fn change_bars(doc: &Document, page: &Page, items: &[Placed], m: &MarkupOptions, alpha: f32, out: &mut Vec<Draw>) {
++fn change_bars(doc: &Document, page: &Page, items: &[Placed], band: Option<Band>, m: &MarkupOptions, alpha: f32, out: &mut Vec<Draw>) {
+     // Outside: the left margin, or the outer one of a right-hand page with mirrored margins.
+     let right = match m.changed_lines {
+         ChangeBar::Right => true,
+@@ -376,7 +399,7 @@ fn change_bars(doc: &Document, page: &Page, items: &[Placed], m: &MarkupOptions,
+     let color = m.changed_lines_color.unwrap_or(CHANGE_BAR);
+     for it in items {
+         let Placed::Lines { story, path, para: pl, l0, l1, y, turn, .. } = it else { continue };
+-        if turn.is_turned() {
++        if turn.is_turned() || band.is_some_and(|b| !b.may_show(doc, it)) {
+             continue;
+         }
+         let Some(first) = pl.lines.get(*l0) else { continue };
+diff --git a/crates/layout/src/flow.rs b/crates/layout/src/flow.rs
+index 2e6f2fdb6..0152a00ca 100644
+--- a/crates/layout/src/flow.rs
++++ b/crates/layout/src/flow.rs
+@@ -37,8 +37,8 @@ pub(crate) fn place_para(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, blo
+         p.section.is_none()
+             && ctx.quiet_marks.binary_search(&block).is_err()
+             && ctx.stacked_marks.binary_search(&block).is_err()
+-            && !ctx.doc.styles.resolve_para(&p.props).page_break_before
+-            && !ctx.doc.styles.resolve_para(&p.props).bidi
++            && !ctx.resolve_para(&p.props).page_break_before
++            && !ctx.resolve_para(&p.props).bidi
+     });
+     match goes_on {
+         Some(j) => place_para_joined(ctx, pb, p, (block, body_top), j),
+@@ -49,7 +49,7 @@ pub(crate) fn place_para(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, blo
+         pb.joint = pb.page().and_then(|page| {
+             page.items.iter().rev().find_map(|it| match it {
+                 Placed::Lines { story: StoryRef::Body, path: at, para, l0, l1, x, y, turn: TextDirection::Horizontal, .. } if *at == path => {
+-                    let room = if *l1 >= para.lines.len() { Rooms::of(ctx, block, para).bottom } else { 0.0 };
++                    let room = if *l1 >= para.lines.len() { Rooms::of(Rooms::joins(ctx, block), para).bottom } else { 0.0 };
+                     Joint::after(para, (*l0, *l1), block, (*x, *y), room)
+                 }
+                 _ => None,
+@@ -86,7 +86,7 @@ fn place_para_joined(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, (block,
+     // The shared line is at least as tall as the first paragraph's, with its bottom border: what
+     // follows starts below it.
+     if (pb.pages.len(), pb.col) == (j.page, j.col) {
+-        pb.y = pb.y.max(j.bottom() + ctx.doc.styles.resolve_para(&q.props).space_after);
++        pb.y = pb.y.max(j.bottom() + ctx.resolve_para(&q.props).space_after);
+     }
+ }
+ 
+@@ -103,7 +103,7 @@ fn place_page_text_frame(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, blo
+     if pb.web {
+         return false;
+     }
+-    let Some(fr) = ctx.doc.styles.resolve_para_in(&p.props, None).frame else { return false };
++    let Some(fr) = ctx.resolve_para_in(&p.props, None).frame.clone() else { return false };
+     if fr.h_anchor != "page" || fr.v_anchor != "page" {
+         return false;
+     }
+@@ -319,9 +319,14 @@ struct Rooms {
+ }
+ 
+ impl Rooms {
+-    fn of(ctx: &Ctx, block: usize, pl: &ParaLayout) -> Self {
+-        let above = joined(ctx.doc, &ctx.doc.body, block, block.checked_sub(1), None);
+-        let below = joined(ctx.doc, &ctx.doc.body, block, Some(block + 1), None);
++    /// Whether body paragraph `block` shares its borders with the one above and the one below:
++    /// asked once per paragraph, as it doesn't depend on how the paragraph is laid out.
++    fn joins(ctx: &Ctx, block: usize) -> (bool, bool) {
++        let to = |other| joined(ctx, &ctx.doc.body, block, other, None);
++        (to(block.checked_sub(1)), to(Some(block + 1)))
++    }
++
++    fn of((above, below): (bool, bool), pl: &ParaLayout) -> Self {
+         let own = Edges::own(pl, 0, pl.lines.len()).sharing(pl);
+         Rooms { above, below, top: if above { 0.0 } else { own.top }, bottom: if below { 0.0 } else { own.bottom } }
+     }
+@@ -407,7 +412,7 @@ impl<'a> Flow<'a> {
+         // Floating objects anchored here join the page's wrap areas before the text is laid out; if
+         // the paragraph then starts somewhere else (another column or page, or contextual spacing
+         // drops its space before), they are placed again there.
+-        let space_before = ctx.doc.styles.resolve_para(&p.props).space_before;
++        let space_before = ctx.resolve_para(&p.props).space_before;
+         let excl_mark = pb.excl.len();
+         let guess = pb.y + space_before;
+         let label = ctx.next_label(p);
+@@ -1169,7 +1174,8 @@ fn place_para_in_flow(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block:
+     }
+     let before = f.gap_before(ctx, pb, broke_before);
+     pb.y += before;
+-    let mut rooms = Rooms::of(ctx, block, &f.pl);
++    let joins = Rooms::joins(ctx, block);
++    let mut rooms = Rooms::of(joins, &f.pl);
+     let applied_before = f.keep_together(ctx, pb, rooms, before);
+     // A different top only matters when there is something to wrap around.
+     if spot(pb) != placed_at || ((pb.y - f.guess).abs() > 0.01 && !pb.excl.is_empty()) {
+@@ -1179,9 +1185,9 @@ fn place_para_in_flow(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block:
+     }
+     while f.l0 < f.n() {
+         // A paragraph moved on from the shared line (`unjoin`) is laid out again with borders of its own.
+-        rooms = Rooms::of(ctx, block, &f.pl);
++        rooms = Rooms::of(joins, &f.pl);
+         f.keep_again(ctx, pb, rooms);
+-        rooms = Rooms::of(ctx, block, &f.pl);
++        rooms = Rooms::of(joins, &f.pl);
+         f.place_due_late(ctx, pb);
+         f.relay_wrap(ctx, pb);
+         f.relay_pages(ctx, pb);
+@@ -1331,7 +1337,7 @@ fn space_after_kept(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::Resolv
+         return 0.0;
+     }
+     if let Some(Block::Para(next)) = ctx.doc.body.get(block + 1).map(|b| &**b) {
+-        let nrp = ctx.doc.styles.resolve_para(&next.props);
++        let nrp = ctx.resolve_para(&next.props);
+         if nrp.style == rp.style && rp.contextual_spacing {
+             return 0.0;
+         }
+@@ -1352,7 +1358,7 @@ fn gap_after(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::ResolvedPara,
+         return 0.0;
+     }
+     let Some(Block::Para(next)) = ctx.doc.body.get(block + 1).map(|b| &**b) else { return after };
+-    let nrp = ctx.doc.styles.resolve_para(&next.props);
++    let nrp = ctx.resolve_para(&next.props);
+     // The next paragraph's contextual spacing, and automatic spacing between two list items,
+     // drop its own space before.
+     let dropped = (nrp.style == rp.style && nrp.contextual_spacing) || (listed && nrp.before_auto && ctx.has_label(next));
+@@ -1379,7 +1385,7 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
+     match ctx.doc.body.get(block + 1).map(|b| &**b) {
+         Some(Block::Para(p)) => {
+             // Keep list indents and label metrics without consuming the document counters.
+-            let rp = ctx.doc.styles.resolve_para(&p.props);
++            let rp = ctx.resolve_para(&p.props);
+             let label =
+                 p.props.numbering.or(rp.numbering).filter(|n| n.num != 0).and_then(|n| counters.next_label_indexed(&ctx.numbering, n.num, n.level));
+             let pl = match ctx.para_ahead(p, width, label.clone()) {
+@@ -1411,21 +1417,21 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
+             };
+             // Its border room, unless it joins the paragraph before (or after) in one box.
+             let own = Edges::own(&pl, 0, pl.lines.len());
+-            let top = if joined(ctx.doc, &ctx.doc.body, block + 1, Some(block), None) { 0.0 } else { own.top };
++            let top = if joined(ctx, &ctx.doc.body, block + 1, Some(block), None) { 0.0 } else { own.top };
+             // Contextual spacing and automatic spacing between list items drop this paragraph's space before (#9208).
+             let prev_para = ctx.doc.body.get(block).and_then(|b| match &**b {
+                 Block::Para(prev) => Some(prev),
+                 _ => None,
+             });
+             let dropped_before = prev_para.is_some_and(|prev| {
+-                let prp = ctx.doc.styles.resolve_para(&prev.props);
++                let prp = ctx.resolve_para(&prev.props);
+                 (pl.rp.style == prp.style && pl.rp.contextual_spacing) || (pl.rp.before_auto && ctx.has_label(prev) && ctx.has_label(p))
+             });
+             let space_before = if dropped_before { 0.0 } else { pl.rp.space_before };
+             // The paragraph closing the section, when the next section starts a new page, keeps
+             // with nothing on this page (Word ignores its Keep with next).
+             if pl.rp.keep_next && depth < 8 && !(new_page && p.section.is_some()) {
+-                let bottom = if joined(ctx.doc, &ctx.doc.body, block + 1, Some(block + 2), None) { 0.0 } else { own.bottom };
++                let bottom = if joined(ctx, &ctx.doc.body, block + 1, Some(block + 2), None) { 0.0 } else { own.bottom };
+                 space_before + top + pl.height + bottom + pl.rp.space_after + next_first_line(ctx, block + 1, width, depth + 1, new_page, counters)
+             } else {
+                 // The room this one needs to start on the page with the kept paragraph before
+diff --git a/crates/layout/src/lib.rs b/crates/layout/src/lib.rs
+index 3e2864682..77b4335c3 100644
+--- a/crates/layout/src/lib.rs
++++ b/crates/layout/src/lib.rs
+@@ -66,6 +66,7 @@ mod notes;
+ mod page;
+ mod pass;
+ mod placed;
++mod resolved;
+ mod strict;
+ mod substituted;
+ mod table_flow;
+diff --git a/crates/layout/src/pass.rs b/crates/layout/src/pass.rs
+index c0946e359..e2b092f31 100644
+--- a/crates/layout/src/pass.rs
++++ b/crates/layout/src/pass.rs
+@@ -123,6 +123,7 @@ fn new_ctx<'a>(
+         hf: Arc::new(HfLinks::new(doc.sections())),
+         alphas: Default::default(),
+         header_repeats: 0,
++        resolved: Default::default(),
+     }
+ }
+ 
+@@ -450,6 +451,7 @@ fn prepare_section_end(pb: &mut PageBuilder, sections: &[(usize, &SectionProps)]
+ 
+ fn place_block(ctx: &mut Ctx, pb: &mut PageBuilder, outline: &Option<OutlinePass>, block: usize, body_top: f32) {
+     let Some(b) = ctx.doc.body.get(block) else { return };
++    ctx.cache.placed = ctx.cache.placed.saturating_add(1);
+     match (&**b, outline) {
+         (Block::Para(p), Some(o)) => place_outline_para(ctx, pb, p, block, o),
+         (Block::Table(_), Some(o)) if o.hidden.get(block).copied().unwrap_or(false) => {}
+@@ -701,6 +703,7 @@ pub(crate) fn layout_pass(
+     if mode.web {
+         fit_web_page(&mut pages);
+     }
++    ctx.cache.resolved = ctx.cache.resolved.saturating_add(ctx.resolved.made.get());
+     ctx.grid = para::Grid::default();
+     if !mode.reflow
+         && may_rewrap
+diff --git a/crates/layout/src/resolved.rs b/crates/layout/src/resolved.rs
+new file mode 100644
+index 000000000..417cbf575
+--- /dev/null
++++ b/crates/layout/src/resolved.rs
+@@ -0,0 +1,111 @@
++//! The formatting a layout pass resolved lately, so placing a paragraph doesn't walk its style
++//! chain again for each thing asked of it: its frame, its hidden mark, its list, its spacing and
++//! the borders it may share with the paragraphs around it.
++//!
++//! A memo lives as long as its pass ([`Ctx`]), over which the style sheet doesn't change, and
++//! finds an entry by everything else the result depends on, compared whole: the direct formatting
++//! (with the paragraph's style in it) and the formatting of the table style of the cell. So there
++//! is nothing to invalidate, and an entry can't be taken for another paragraph's.
++//!
++//! It holds a few entries, latest first: paragraphs next to each other mostly share theirs, and a
++//! document with as many formattings as paragraphs still finds the ones of its neighbours.
++
++use std::cell::{Cell, RefCell};
++
++use wordcraft_doc::props::ParaProps;
++use wordcraft_doc::resolve::ResolvedPara;
++use wordcraft_doc::styles::StyleSheet;
++
++use super::ctx::Ctx;
++use super::{Arc, CharProps, Paragraph};
++
++/// How many of the latest formattings are kept: more than a paragraph and its neighbours ask for.
++const KEPT: usize = 12;
++
++struct Entry<K, V> {
++    key: K,
++    table: Option<K>,
++    value: V,
++}
++
++/// The latest answers to one question.
++struct Latest<K, V>(RefCell<Vec<Entry<K, V>>>);
++
++impl<K, V> Default for Latest<K, V> {
++    fn default() -> Self {
++        Latest(RefCell::new(Vec::with_capacity(KEPT)))
++    }
++}
++
++impl<K: PartialEq + Clone, V: PartialEq + Clone> Latest<K, V> {
++    /// The value kept for `key` in `table`, or `make`'s, kept in its turn; and whether it was made.
++    fn get(&self, key: &K, table: Option<&K>, make: impl FnOnce() -> V) -> (V, bool) {
++        let mut kept = self.0.borrow_mut();
++        if let Some(i) = kept.iter().position(|e| e.key == *key && e.table.as_ref() == table) {
++            if let Some(found) = kept.get_mut(..=i) {
++                found.rotate_right(1);
++            }
++            if let Some(e) = kept.first() {
++                // Every test that lays a document out checks each value it finds here.
++                #[cfg(test)]
++                assert!(e.value == make(), "a kept formatting is not the one of its paragraph");
++                return (e.value.clone(), false);
++            }
++        }
++        let value = make();
++        kept.truncate(KEPT - 1);
++        kept.insert(0, Entry { key: key.clone(), table: table.cloned(), value: value.clone() });
++        (value, true)
++    }
++}
++
++/// See the module.
++#[derive(Default)]
++pub(crate) struct Resolved {
++    paras: Latest<ParaProps, Arc<ResolvedPara>>,
++    /// Whether a paragraph mark is hidden, by its style and the mark's formatting.
++    marks: Latest<(Option<String>, CharProps), bool>,
++    /// How many times a style chain was walked.
++    pub(crate) made: Cell<u64>,
++}
++
++impl Resolved {
++    fn count<V>(&self, (value, made): (V, bool)) -> V {
++        if made {
++            self.made.set(self.made.get().saturating_add(1));
++        }
++        value
++    }
++
++    /// [`StyleSheet::resolve_para_in`].
++    fn para(&self, styles: &StyleSheet, p: &ParaProps, table: Option<&ParaProps>) -> Arc<ResolvedPara> {
++        self.count(self.paras.get(p, table, || Arc::new(styles.resolve_para_in(p, table))))
++    }
++
++    /// Whether the mark of `p` is hidden ([`StyleSheet::resolve_char_in`]).
++    fn mark_hidden(&self, styles: &StyleSheet, p: &Paragraph, table: Option<&CharProps>) -> bool {
++        let key = (p.props.style.clone(), p.mark.clone());
++        let table = table.map(|t| (None, t.clone()));
++        self.count(
++            self.marks.get(&key, table.as_ref(), || styles.resolve_char_in(p.props.style.as_deref(), table.as_ref().map(|(_, t)| t), &p.mark).hidden),
++        )
++    }
++}
++
++impl Ctx<'_> {
++    /// The formatting of a paragraph with direct formatting `p`, in a cell with the paragraph
++    /// formatting `table`.
++    pub(crate) fn resolve_para_in(&self, p: &ParaProps, table: Option<&ParaProps>) -> Arc<ResolvedPara> {
++        self.resolved.para(&self.doc.styles, p, table)
++    }
++
++    /// [`Ctx::resolve_para_in`] outside tables.
++    pub(crate) fn resolve_para(&self, p: &ParaProps) -> Arc<ResolvedPara> {
++        self.resolve_para_in(p, None)
++    }
++
++    /// Whether the style chain and direct formatting hide the mark of `p`.
++    pub(crate) fn resolve_mark_hidden(&self, p: &Paragraph, table: Option<&CharProps>) -> bool {
++        self.resolved.mark_hidden(&self.doc.styles, p, table)
++    }
++}
+diff --git a/crates/layout/src/table.rs b/crates/layout/src/table.rs
+index 1225e79fb..8ca5daf71 100644
+--- a/crates/layout/src/table.rs
++++ b/crates/layout/src/table.rs
+@@ -1925,7 +1925,7 @@ fn blocks_content(ctx: &mut Ctx, blocks: &Blocks, text: Option<&CellText>, depth
+ 
+ /// The list level `p` is in, for its indents (without counting it: measuring isn't laying out).
+ fn list_level(ctx: &Ctx, p: &Paragraph) -> Option<wordcraft_doc::numbering::Level> {
+-    let n = p.props.numbering.or_else(|| ctx.doc.styles.resolve_para(&p.props).numbering).filter(|n| n.num != 0)?;
++    let n = p.props.numbering.or_else(|| ctx.resolve_para(&p.props).numbering).filter(|n| n.num != 0)?;
+     ctx.numbering.level(n.num, n.level).cloned()
+ }
+ 
+diff --git a/crates/layout/src/table_flow.rs b/crates/layout/src/table_flow.rs
+index 4e75a1697..bd697da9a 100644
+--- a/crates/layout/src/table_flow.rs
++++ b/crates/layout/src/table_flow.rs
+@@ -219,7 +219,7 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
+     // Word does (and as an ODT table starting a page opens). Before the table is laid out, so
+     // its cells' fields (PAGE) are those of the page it lands on.
+     let first = t.rows.first().and_then(|r| r.cells.first()).and_then(|c| c.blocks.first()).and_then(|b| b.as_para());
+-    if t.props.float.is_none() && !pb.at_top() && !pb.web && first.is_some_and(|p| ctx.doc.styles.resolve_para(&p.props).page_break_before) {
++    if t.props.float.is_none() && !pb.at_top() && !pb.web && first.is_some_and(|p| ctx.resolve_para(&p.props).page_break_before) {
+         pb.new_page(block, body_top);
+         ctx.fields.page = pb.number;
+     }
+diff --git a/crates/layout/src/tests.rs b/crates/layout/src/tests.rs
+index bfa9431e0..738ed7707 100644
+--- a/crates/layout/src/tests.rs
++++ b/crates/layout/src/tests.rs
+@@ -6,6 +6,7 @@ use wordcraft_doc::{Pos, Table};
+ 
+ mod autospace;
+ mod balanced_tail;
++mod bands;
+ mod bidi;
+ mod budget;
+ mod cell_floats;
+@@ -25,6 +26,7 @@ mod nested_cant_split;
+ mod nested_table;
+ mod numeral;
+ mod pages;
++mod resolved;
+ mod styleref;
+ mod table_contact;
+ mod table_first_line;
+diff --git a/crates/layout/src/tests/bands.rs b/crates/layout/src/tests/bands.rs
+new file mode 100644
+index 000000000..154fd1c4f
+--- /dev/null
++++ b/crates/layout/src/tests/bands.rs
+@@ -0,0 +1,77 @@
++//! A band of a page ([`crate::display::Band`]) draws all that shows inside it, as the whole page
++//! draws it and in its order, and little more than that.
++
++use super::*;
++use crate::display::{Band, DisplayOptions, Draw, page_layers, page_layers_in};
++use wordcraft_doc::props::LineSpacing;
++
++/// How far down the page a draw reaches, with room for the letters around their baselines.
++fn extent(d: &Draw) -> (f32, f32) {
++    let all = |e: &mut dyn Iterator<Item = (f32, f32)>| e.fold((f32::MAX, f32::MIN), |(a, b), (c, d)| (a.min(c), b.max(d)));
++    match d {
++        Draw::Glyphs { size, glyphs, x_scale, .. } => {
++            let z = size * x_scale.max(1.0);
++            all(&mut glyphs.iter().map(|g| (g.2 - z * 1.25, g.2 + z * 0.6)))
++        }
++        Draw::Fill { rect, .. } | Draw::Image { rect, .. } | Draw::Shape { rect, .. } => (rect.y, rect.bottom()),
++        Draw::Line { y0, y1, width, .. } => (y0.min(*y1) - width / 2.0 - 1.0, y0.max(*y1) + width / 2.0 + 1.0),
++        Draw::Figure { draws: items, .. } | Draw::Clip { items, .. } => all(&mut items.iter().map(extent)),
++        _ => (f32::MIN, f32::MAX),
++    }
++}
++
++/// Letters larger than the exact lines they are on, raised and widened ones, highlights,
++/// borders, lists and a table.
++fn tall() -> Document {
++    let mut d = Document::from_text(&(0..300).map(|i| format!("Paragraph {i} {}", "words that wrap ".repeat(i % 9))).collect::<Vec<_>>().join("\n"));
++    for i in 0..300 {
++        let (a, b) = (Pos::body(i, 0), Pos::body(i, 9));
++        d.format_paragraphs(&a, &a, &|p| {
++            if i % 10 == 1 {
++                p.line_spacing = Some(LineSpacing::Exactly(6.0));
++            }
++            if i % 10 == 4 {
++                p.style = Some("Heading1".into());
++            }
++        })
++        .unwrap();
++        d.format_range(&a, &b, &|c| match i % 10 {
++            1 => c.size = Some(60.0),
++            2 => c.position = Some(40.0),
++            3 => c.position = Some(-40.0),
++            5 => (c.scale, c.size) = (Some(400.0), Some(30.0)),
++            6 => c.shading = Some(Rgb(255, 255, 0)),
++            _ => {}
++        })
++        .unwrap();
++    }
++    d.insert_block(StoryRef::Body, &Path::top(90), Block::Table(Table::new(40, 3, 420.0))).unwrap();
++    d
++}
++
++#[test]
++fn a_band_draws_what_the_page_draws_there() {
++    crate::test_fonts();
++    let d = tall();
++    let l = layout(&d, &mut LayoutCache::new(), &LayoutOptions { view: ViewMode::Web, web_width: 420.0, ..Default::default() });
++    let page = &l.pages[0];
++    let opts = DisplayOptions::default();
++    let [_, (_, whole)] = page_layers(&d, page, &opts);
++    let mut most = 0;
++    for k in 0..60 {
++        let top = page.h * k as f32 / 60.0 - 30.0;
++        let band = Band { top, bottom: top + if k % 2 == 0 { 1.0 } else { 500.0 } };
++        let [_, (_, part)] = page_layers_in(&d, page, band, &opts);
++        most = most.max(part.len());
++        let mut left = part.iter().map(|d| format!("{d:?}")).peekable();
++        for draw in &whole {
++            if left.next_if_eq(&format!("{draw:?}")).is_some() {
++                continue;
++            }
++            let (a, b) = extent(draw);
++            assert!(b < band.top || a > band.bottom, "{band:?} left out what shows at {a}..{b}");
++        }
++        assert_eq!(left.next(), None, "{band:?}: a draw the page doesn't have, or out of its order");
++    }
++    assert!(most * 4 < whole.len(), "a band of {most} draws of the page's {}", whole.len());
++}
+diff --git a/crates/layout/src/tests/resolved.rs b/crates/layout/src/tests/resolved.rs
+new file mode 100644
+index 000000000..8d1591923
+--- /dev/null
++++ b/crates/layout/src/tests/resolved.rs
+@@ -0,0 +1,160 @@
++//! The formatting kept through a pass ([`crate::resolved`]): a layout made with the cache of the
++//! one before is the layout made from nothing, whatever the formatting comes from, and placing a
++//! long document walks few style chains. That each value found is the one its paragraph resolves
++//! to is asserted where it is found, so by every layout of these tests.
++
++use super::*;
++use wordcraft_doc::numbering::ListKind;
++use wordcraft_doc::props::{NumRef, TableLook};
++
++fn line(width: f32) -> Borders {
++    let b = Border { style: BorderStyle::Single, width, color: None, space: 4.0 };
++    Borders { top: Some(b.clone()), left: Some(b.clone()), bottom: Some(b.clone()), right: Some(b), ..Default::default() }
++}
++
++/// Styled, bordered and listed paragraphs, two of each next to each other, and a styled table.
++fn mixed() -> Document {
++    let mut d = Document::from_text(&(0..160).map(|i| format!("Paragraph {i} of the text")).collect::<Vec<_>>().join("\n"));
++    let list = Arc::make_mut(&mut d.numbering).add_list(ListKind::Numbered);
++    for i in 0..160 {
++        let at = Pos::body(i, 0);
++        d.format_paragraphs(&at, &at, &|p| match i / 2 % 8 {
++            1 => p.style = Some("Heading1".into()),
++            2 => p.borders = Some(line(1.0)),
++            3 => p.numbering = Some(NumRef { num: list, level: (i % 2) as u8 }),
++            4 => p.space_after = Some(i as f32 % 7.0),
++            5 => p.style = Some("Quote".into()),
++            _ => {}
++        })
++        .unwrap();
++    }
++    let mut t = Table::new(6, 3, 420.0);
++    t.props.style = Some("GridTable4AccentBlue".into());
++    d.insert_block(StoryRef::Body, &Path::top(9), Block::Table(t)).unwrap();
++    d
++}
++
++fn shown(l: &DocLayout) -> String {
++    let mut index: Vec<_> = l.index.iter().collect();
++    index.sort();
++    format!("{:?} {index:?}", l.pages)
++}
++
++/// Lays `d` out with the cache of the layouts before it and from nothing.
++fn check(d: &Document, cache: &mut LayoutCache, what: &str) -> String {
++    let opts = LayoutOptions::default();
++    let kept = shown(&layout(d, cache, &opts));
++    assert!(kept == shown(&layout(d, &mut LayoutCache::new(), &opts)), "{what}: not the layout made from nothing");
++    kept
++}
++
++#[test]
++fn every_source_of_formatting_changes_a_layout_that_keeps_its_cache() {
++    type Edit = fn(&mut Document);
++    let edits: [(&str, Edit); 11] = [
++        ("the style", |d| {
++            let s = Arc::make_mut(&mut d.styles).styles.iter_mut().find(|s| s.id == "Heading1").unwrap();
++            s.para.space_before = Some(31.0);
++        }),
++        ("the style another is based on", |d| {
++            let s = Arc::make_mut(&mut d.styles).styles.iter_mut().find(|s| s.id == "Normal").unwrap();
++            s.para.space_after = Some(3.0);
++        }),
++        ("the document's defaults", |d| Arc::make_mut(&mut d.styles).default_para.indent_left = Some(11.0)),
++        ("the default characters", |d| Arc::make_mut(&mut d.styles).default_chr.size = Some(13.0)),
++        ("a paragraph's style", |d| {
++            let at = Pos::body(0, 0);
++            d.format_paragraphs(&at, &at, &|p| p.style = Some("Title".into())).unwrap();
++        }),
++        ("a paragraph's own formatting", |d| {
++            let at = Pos::body(1, 0);
++            d.format_paragraphs(&at, &at, &|p| p.space_before = Some(17.0)).unwrap();
++        }),
++        ("borders shared with a neighbour", |d| {
++            let at = Pos::body(4, 0);
++            d.format_paragraphs(&at, &at, &|p| p.borders = Some(line(3.0))).unwrap();
++        }),
++        ("the list's levels", |d| {
++            for a in &mut Arc::make_mut(&mut d.numbering).abstracts {
++                for l in &mut a.levels {
++                    l.indent += 9.0;
++                }
++            }
++        }),
++        ("the table's style", |d| {
++            let Some(Block::Table(t)) = d.body.get_mut(9).map(Arc::make_mut) else { panic!("no table") };
++            t.props.style = Some("TableGrid".into());
++        }),
++        ("which rows and columns the table's style sets apart", |d| {
++            let Some(Block::Table(t)) = d.body.get_mut(9).map(Arc::make_mut) else { panic!("no table") };
++            t.props.style = Some("GridTable4AccentBlue".into());
++            t.props.look = TableLook { header_row: false, first_column: false, banded_rows: false, ..Default::default() };
++        }),
++        ("a hidden paragraph mark", |d| {
++            let Some(Block::Para(p)) = d.body.get_mut(0).map(Arc::make_mut) else { panic!("no paragraph") };
++            p.mark.hidden = Some(true);
++            p.rev += 1_000_000_000;
++        }),
++    ];
++    let (mut d, mut cache) = (mixed(), LayoutCache::new());
++    let mut last = check(&d, &mut cache, "the document as it was");
++    for (what, edit) in edits {
++        edit(&mut d);
++        let now = check(&d, &mut cache, what);
++        assert!(now != last, "{what}: nothing changed, so this proves nothing");
++        last = now;
++    }
++}
++
++/// Two paragraphs one after the other that differ in one thing each time: the formatting kept
++/// for the first isn't taken for the second's.
++#[test]
++fn neighbours_that_differ_in_one_thing_keep_their_own() {
++    let alone = |f: &dyn Fn(&mut ParaProps)| {
++        let mut d = Document::from_text("One\nTwo\nThree");
++        d.format_paragraphs(&Pos::body(1, 0), &Pos::body(1, 0), f).unwrap();
++        let mut found = Vec::new();
++        for item in &lay(&d).pages[0].items {
++            if let Placed::Lines { para, .. } = item {
++                found.push(para.rp.clone());
++            }
++        }
++        (d, found)
++    };
++    let edits: [&dyn Fn(&mut ParaProps); 5] = [
++        &|p| p.style = Some("Heading2".into()),
++        &|p| p.space_before = Some(9.0),
++        &|p| p.borders = Some(line(2.0)),
++        &|p| p.keep_next = Some(true),
++        &|p| p.contextual_spacing = Some(true),
++    ];
++    for f in edits {
++        let (d, found) = alone(f);
++        for (b, rp) in d.body.iter().zip(found) {
++            let Block::Para(p) = &**b else { continue };
++            assert_eq!(rp, d.styles.resolve_para(&p.props));
++        }
++    }
++}
++
++/// The cost of laying a long document out again after one letter: it places each paragraph once
++/// and walks a style chain only where the formatting changes.
++#[test]
++fn a_letter_places_each_paragraph_once_and_resolves_few_styles() {
++    for n in [400, 3200] {
++        let mut d = Document::from_text(&(0..n).map(|i| format!("Paragraph {i}")).collect::<Vec<_>>().join("\n"));
++        for i in (0..n).step_by(20) {
++            let at = Pos::body(i, 0);
++            d.format_paragraphs(&at, &at, &|p| p.style = Some("Heading1".into())).unwrap();
++        }
++        let mut cache = LayoutCache::new();
++        layout(&d, &mut cache, &LayoutOptions::default());
++        d.insert_text(&Pos::body(n / 2, 0), "x", &CharProps::default()).unwrap();
++        let (placed, resolved, misses) = (cache.placed, cache.resolved, cache.misses);
++        layout(&d, &mut cache, &LayoutOptions::default());
++        let (placed, resolved, misses) = (cache.placed - placed, cache.resolved - resolved, cache.misses - misses);
++        assert_eq!(placed, n as u64, "{n}");
++        assert!(misses <= 2, "{n}: {misses} paragraphs broken into lines");
++        assert!(resolved <= 8, "{n}: {resolved} style chains walked");
++    }
++}

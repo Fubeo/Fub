@@ -38,7 +38,7 @@ craft-libs: Fub lo prende con il nome di prima, `wordcraft-proof`.
 | `crates/docbin/` | `crates/docbin/` | `src/model_bridge.rs`: l'identità delle celle (patch `0018`) |
 | `crates/formats/` | `crates/formats/` | nessuna |
 | `crates/fonts/` | `crates/fonts/` | i caratteri inclusi dietro la feature `bundled` (patch `0003`) |
-| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`) |
+| `crates/layout/` | `crates/layout/` | l'orologio dato da Fub, `src/clock.rs` nuovo (patch `0003`); la vista Web intorno agli oggetti mobili, `src/tests/web_floats.rs` nuovo (patch `0006`); le tabelle nella colonna della vista Web, `src/tests/web_tables.rs` nuovo (patch `0007`); la formattazione risolta una volta per passata, `src/resolved.rs` e `src/tests/resolved.rs` nuovi, e la lista di una fascia di pagina, `src/display/band.rs` e `src/tests/bands.rs` nuovi (patch `0021`) |
 | `crates/engine/` | `crates/engine/` | senza disegno delle pagine, PDF, stampa, icone, pacchetti di lingue e scorciatoie; `src/media_size.rs` nuovo; correttore spento di default (patch `0003`); intestazione e piè in ogni sezione, `src/cmd/insert/running_tests.rs` nuovo (patch `0008`); `draw.erase` coi tratti dati, `src/cmd/draw/tests/erase_items.rs` nuovo (patch `0009`); le date nella lingua del documento (patch `0010`); righe e colonne che si spostano, `src/cmd/table/reorder.rs` e `src/tests/table_reorder.rs` nuovi (patch `0011`); celle unite solo in rettangolo, `src/tests/table_merge.rs` nuovo (patch `0012`); il formato incollato su ogni cella scelta (patch `0013`); i passi della misura dati da fuori (patch `0014`); la divisione delle celle, `src/tests/table_split.rs` nuovo (patch `0015`, `0016`, `0017`); le celle scelte in ogni riquadro, `src/session/kept.rs` e `src/tests/kept_cells.rs` nuovi (patch `0018`); destra e sinistra come si vedono (patch `0020`) |
 | `assets/fonts/` | `assets/fonts/` | nessuna; i caratteri (SIL OFL 1.1) li incorpora `fonts` con `bundled` |
 | `rustfmt.toml` | `rustfmt.toml` | nessuna |
@@ -180,6 +180,14 @@ Le patch di `patches/`, una per ragione:
   proposta all'upstream.
 - `0020-destra-e-sinistra-come-si-vedono`: in una tabella da destra a sinistra
   le colonne si aggiungono e si spostano dalla parte che si vede. Va proposta
+  all'upstream.
+- `0021-battuta-nei-documenti-lunghi`: a ogni tasto l'impaginazione posa di
+  nuovo tutti i paragrafi, e per ognuno risolveva da capo stili e formattazione
+  una decina di volte, più quelle dei vicini per i bordi. Ora la passata
+  ricorda le ultime formattazioni risolte (la chiave è tutto ciò da cui
+  dipendono, e la memoria finisce con la passata) e i bordi di un paragrafo si
+  risolvono una volta. `page_layers_in` dà solo i disegni che si vedono in una
+  fascia della pagina. Le pagine e i disegni restano gli stessi. Va proposta
   all'upstream.
 
 Le patch della 0.10 per `zip` 9 non servono più: il codec legge gli archivi con

@@ -8,8 +8,8 @@ use super::page::{PageFrame, margin_y};
 use super::placed::Placed;
 use super::table_flow::below;
 use super::{
-    Anchor, Arc, Block, Blocks, Border, Document, Float, FloatAlign, HashMap, ParaLayout, Paragraph, Path, Rect, StoryRef, TableFloat, TextDirection,
-    Wrap, WrapText, display, para, table,
+    Anchor, Arc, Block, Blocks, Border, Float, FloatAlign, HashMap, ParaLayout, Paragraph, Path, Rect, StoryRef, TableFloat, TextDirection, Wrap,
+    WrapText, display, para, table,
 };
 
 /// Cell identity is independent of optional table-style formatting.
@@ -376,7 +376,7 @@ pub(crate) fn layout_box(ctx: &mut Ctx, input: BoxInput<'_>) -> BoxLayout {
                 TakenUp::clear(taken.as_ref(), &mut excl);
                 // Bordered paragraphs: room for their borders, those of a group joined in one box.
                 let cell = table.map(|t| &t.para);
-                let (above, below) = (joined(ctx.doc, blocks, i, i.checked_sub(1), cell), joined(ctx.doc, blocks, i, Some(i + 1), cell));
+                let (above, below) = (joined(ctx, blocks, i, i.checked_sub(1), cell), joined(ctx, blocks, i, Some(i + 1), cell));
                 let mut edges = Edges::own(&pl, 0, pl.lines.len()).sharing(&pl);
                 if above {
                     edges.top = 0.0;
@@ -682,19 +682,19 @@ pub(crate) fn fit_box(items: Vec<Placed>, height: f32) -> Vec<Placed> {
 /// Word joins neighbouring paragraphs with the same borders and indents into one box: the top
 /// border goes above the first of them only, the bottom one below the last, and the shading and
 /// side borders run on through the space between them (`table`: the cell's paragraph properties).
-fn border_group(doc: &Document, a: &Paragraph, b: &Paragraph, table: Option<&wordcraft_doc::props::ParaProps>) -> bool {
+fn border_group(ctx: &Ctx, a: &Paragraph, b: &Paragraph, table: Option<&wordcraft_doc::props::ParaProps>) -> bool {
     // An empty paragraph that ends a section has no borders (see `paragraph_props`), so it is no part of a group.
     if [a, b].iter().any(|p| p.section.is_some() && p.text.is_empty()) {
         return false;
     }
-    let (a, b) = (doc.styles.resolve_para_in(&a.props, table), doc.styles.resolve_para_in(&b.props, table));
+    let (a, b) = (ctx.resolve_para_in(&a.props, table), ctx.resolve_para_in(&b.props, table));
     a.borders.is_some() && a.borders == b.borders && a.indent_left == b.indent_left && a.indent_right == b.indent_right
 }
 
 /// Whether paragraph `i` of `blocks` and the one at `j` are of one border group.
-pub(crate) fn joined(doc: &Document, blocks: &Blocks, i: usize, j: Option<usize>, table: Option<&wordcraft_doc::props::ParaProps>) -> bool {
+pub(crate) fn joined(ctx: &Ctx, blocks: &Blocks, i: usize, j: Option<usize>, table: Option<&wordcraft_doc::props::ParaProps>) -> bool {
     match (blocks.get(i).map(|b| &**b), j.and_then(|j| blocks.get(j)).map(|b| &**b)) {
-        (Some(Block::Para(a)), Some(Block::Para(b))) => border_group(doc, a, b, table),
+        (Some(Block::Para(a)), Some(Block::Para(b))) => border_group(ctx, a, b, table),
         _ => false,
     }
 }
@@ -852,7 +852,7 @@ impl Joint {
         table: Option<&para::CellText>,
         cell_frame: impl Fn(&wordcraft_doc::props::TextFrame) -> bool,
     ) -> Option<TakenUp> {
-        let own = ctx.doc.styles.resolve_para_in(&p.props, table.map(|t| &t.para));
+        let own = ctx.resolve_para_in(&p.props, table.map(|t| &t.para));
         if own.page_break_before || own.bidi || own.frame.as_ref().is_some_and(|fr| frames && cell_frame(fr)) {
             return None;
         }

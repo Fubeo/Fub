@@ -55,6 +55,10 @@ piano nel suo `DECISIONS.md`.
   caratteri di WordCraft nell'host, che riconoscono nomi come «Calibri Light»
   e il testo delle immagini EMF e WMF. Il tetto poi torna a poter solo
   scendere. Dal 2026-12-17.
+- **Difetti trovati nei motori Craft:** quelli confermati da una prova sul
+  codice di oggi dell'upstream si segnalano e si correggono anche là, con
+  l'account `Fubeo`; ogni gruppo nuovo di proposte si chiede prima. Il primo,
+  cinque difetti di WordCraft e craft-libs, è approvato. Dal 2026-12-23.
 - **Licenze dei motori Craft:** entrano le licenze permissive che chiedono
   solo un avviso (BSD-3-Clause dei caratteri Foxit e delle CMap di Adobe,
   OFL-1.1 dei caratteri, IJG, Unicode-3.0), con l'avviso in

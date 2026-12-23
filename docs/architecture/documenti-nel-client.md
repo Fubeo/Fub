@@ -105,8 +105,14 @@ alla prima miniatura.
   (`fub_count_words`), del documento o di una selezione: contarle lascia
   com'erano la selezione, le celle scelte, la formattazione in attesa al
   cursore e l'annullamento.
-- Dopo un comando il ponte rifà solo le ultime quattro pagine che ha dato, se
-  l'impaginazione è cambiata, e dice quali sono diverse.
+- Dopo un comando il ponte rifà solo le ultime quattro liste che ha dato, se
+  l'impaginazione è cambiata, e dice quali pagine sono diverse (`dirty`) e
+  quali liste ha guardato (`checked`, `[pagina]` o `[pagina, da, a]`; manca se
+  le pagine non sono cambiate). La lista rifatta resta pronta per chi la
+  chiede subito dopo; una che nessuno chiede prima del comando dopo non si
+  rifà più. `fub_display_in` dà una fascia di una pagina, in punti:
+  tutte le voci che ci si vedono, intere e nell'ordine della pagina; con
+  `watch` a 0 la lista non entra fra quelle seguite.
 - Gli errori sono parole stabili (`request`, `limit`, `handle`, `locked`,
   `unreadable`, `command`, `params`, `disabled`, `failed`, `page`,
   `cells`).
@@ -206,7 +212,8 @@ suo posto, il pittore non misura e non riordina niente.
   cornice «Immagine non mostrata».
 - **Tasselli** (`tiles.ts`): tele da 512 pixel del dispositivo dentro la
   carta, solo quelle visibili più un margine, ridipinte quando cambiano la
-  lista, lo zoom o un carattere; ognuna dipinge solo le voci che la toccano
+  versione della pagina, lo zoom o un carattere (di una fascia solo le tele
+  che ci stanno intere); ognuna dipinge solo le voci che la toccano
   (`bounds.ts`). La densità arriva al più a 2 e una pagina al
   più a 16 milioni di pixel; le tele tenute stanno in 64 MiB (o due schermi),
   le più vecchie si lasciano. Una tela che perde il contesto si ridipinge

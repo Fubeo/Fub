@@ -18,6 +18,7 @@ import { isPageDisplay } from "./display";
 import type {
   DocBandState,
   DocCaret,
+  DocCheckedList,
   DocCellsState,
   DocCommandState,
   DocEngineErrorCode,
@@ -54,7 +55,8 @@ export interface DocxWasmExports {
   fub_add_font(ptr: number, len: number): number;
   fub_open(ptr: number, len: number, optionsPtr: number, optionsLen: number): number;
   fub_cmd(handle: number, ptr: number, len: number): number;
-  fub_display(handle: number, page: number): number;
+  /** La pagina intera se `to` non viene dopo `from`; `watch` diverso da 0 la fa seguire dai comandi. */
+  fub_display_in(handle: number, page: number, from: number, to: number, watch: number): number;
   /** `within`: 0 il testo che si vede lì, 1 l'intestazione o il piè, 2 il corpo, 3 la parte `part`. */
   fub_hit(handle: number, page: number, x: number, y: number, within: number, part: number): number;
   fub_caret(handle: number, ptr: number, len: number): number;
@@ -83,7 +85,7 @@ const FUNCTIONS = [
   "fub_add_font",
   "fub_open",
   "fub_cmd",
-  "fub_display",
+  "fub_display_in",
   "fub_hit",
   "fub_caret",
   "fub_objects",
@@ -147,6 +149,16 @@ function record(value: unknown, what: string): Record<string, unknown> {
 function count(value: unknown, what: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw invalid(what);
   return value;
+}
+
+/** Le liste che un comando ha guardato: `[pagina]`, o `[pagina, da, a]` di una fascia. */
+function checkedLists(value: unknown): DocCheckedList[] {
+  if (!Array.isArray(value)) throw invalid("command");
+  return value.map((entry: unknown): DocCheckedList => {
+    if (!Array.isArray(entry) || (entry.length !== 1 && entry.length !== 3)) throw invalid("command");
+    const page = count(entry[0], "page");
+    return entry.length === 1 ? [page] : [page, finite(entry[1], "band"), finite(entry[2], "band")];
+  });
 }
 
 function finite(value: unknown, what: string): number {
@@ -534,6 +546,7 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
           result: out.result ?? null,
           pageCount: count(out.pages, "page count"),
           dirtyPages: out.dirty.map((page) => count(page, "page")),
+          ...(out.checked === undefined ? {} : { checked: checkedLists(out.checked) }),
           selection: selection(out.sel),
           caret: caret(out.caret),
           rects: rects(out.rects),
@@ -580,7 +593,8 @@ export function createDocWorkerCore(deps: DocWorkerCoreDeps): DocWorkerCore {
         return commandReply(request.docId);
       }
       case "display": {
-        ok(m.fub_display(request.docId, request.page));
+        const [from, to] = request.band ?? [0, 0];
+        ok(m.fub_display_in(request.docId, request.page, from, to, request.watch === false ? 0 : 1));
         const list = json("page");
         if (!isPageDisplay(list)) throw invalid("page");
         const rev = revisions.get(request.docId) ?? 0;

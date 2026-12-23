@@ -1,3 +1,4 @@
+use super::band::Band;
 use super::glyphs::{Authors, upright_east_asian};
 use super::lines::{LineRender, lines};
 use super::objects::{ShapeLook, effects_in, graphic_draws, object_draws, shape_draws, spun};
@@ -33,9 +34,9 @@ pub fn page_display(doc: &Document, page: &Page, opts: &DisplayOptions) -> Vec<D
     let mut out = Vec::new();
     let (ha, ba) = dimming(opts);
     let authors = Authors::new(doc);
-    stories_display(doc, &[&page.header[..], &page.footer[..]], None, opts, &authors, ha, &mut out);
-    stories_display(doc, &[&page.items[..]], None, opts, &authors, ba, &mut out);
-    body_change_bars(doc, page, &page.items, opts, ba, &mut out);
+    stories_display(doc, &[&page.header[..], &page.footer[..]], None, None, opts, &authors, ha, &mut out);
+    stories_display(doc, &[&page.items[..]], None, None, opts, &authors, ba, &mut out);
+    body_change_bars(doc, page, &page.items, None, opts, ba, &mut out);
     out
 }
 
@@ -66,14 +67,14 @@ impl<'a> ItemDisplay<'a> {
         let mut out = Vec::new();
         let items = std::slice::from_ref(it);
         let (_, ba) = dimming(opts);
-        stories_display(self.doc, &[items], Some(&self.clips), opts, &self.authors, ba, &mut out);
+        stories_display(self.doc, &[items], None, Some(&self.clips), opts, &self.authors, ba, &mut out);
         // A line of a turned text box turns with it (as `stories_display` turns them on a page).
         if let Some((_, rect, spin)) = turned_frame(&self.turned, it).and_then(|k| self.turned.get(k)) {
             let mut turned = Vec::new();
             spun(*spin, *rect, std::mem::take(&mut out), &mut turned);
             out = turned;
         }
-        body_change_bars(self.doc, self.page, items, opts, ba, &mut out);
+        body_change_bars(self.doc, self.page, items, None, opts, ba, &mut out);
         out
     }
 }
@@ -82,12 +83,22 @@ impl<'a> ItemDisplay<'a> {
 /// strength with the opacity to draw it at. A dimmed layer is faded as one picture, as Word dims
 /// it: where its lines or fills overlap (a table's borders meeting) they don't darken each other.
 pub fn page_layers(doc: &Document, page: &Page, opts: &DisplayOptions) -> [(f32, Vec<Draw>); 2] {
+    layers(doc, page, None, opts)
+}
+
+/// [`page_layers`] for a band of the page: every draw that can show inside it, in the page's
+/// order. Headers and footers are always whole.
+pub fn page_layers_in(doc: &Document, page: &Page, band: Band, opts: &DisplayOptions) -> [(f32, Vec<Draw>); 2] {
+    layers(doc, page, Some(band), opts)
+}
+
+fn layers(doc: &Document, page: &Page, band: Option<Band>, opts: &DisplayOptions) -> [(f32, Vec<Draw>); 2] {
     let (ha, ba) = dimming(opts);
     let (mut hf, mut body) = (Vec::new(), Vec::new());
     let authors = Authors::new(doc);
-    stories_display(doc, &[&page.header[..], &page.footer[..]], None, opts, &authors, 1.0, &mut hf);
-    stories_display(doc, &[&page.items[..]], None, opts, &authors, 1.0, &mut body);
-    body_change_bars(doc, page, &page.items, opts, 1.0, &mut body);
+    stories_display(doc, &[&page.header[..], &page.footer[..]], None, None, opts, &authors, 1.0, &mut hf);
+    stories_display(doc, &[&page.items[..]], band, None, opts, &authors, 1.0, &mut body);
+    body_change_bars(doc, page, &page.items, band, opts, 1.0, &mut body);
     [(ha, hf), (ba, body)]
 }
 
@@ -97,17 +108,20 @@ fn dimming(opts: &DisplayOptions) -> (f32, f32) {
     (a(opts.dim_header), a(opts.dim_body))
 }
 
-fn body_change_bars(doc: &Document, page: &Page, items: &[Placed], opts: &DisplayOptions, alpha: f32, out: &mut Vec<Draw>) {
+fn body_change_bars(doc: &Document, page: &Page, items: &[Placed], band: Option<Band>, opts: &DisplayOptions, alpha: f32, out: &mut Vec<Draw>) {
     if opts.markup && (opts.revisions.insertions_deletions || opts.revisions.formatting) && opts.revisions.changed_lines != ChangeBar::None {
-        change_bars(doc, page, items, &opts.revisions, alpha, out);
+        change_bars(doc, page, items, band, &opts.revisions, alpha, out);
     }
 }
 
 /// Draw items for the placed items of `stories`, faded by `a`.
+/// With a `band`, only what can show inside it.
 /// `shared` gives the page's clipped cells when the caller worked them out already.
+#[allow(clippy::too_many_arguments)]
 fn stories_display(
     doc: &Document,
     stories: &[&[Placed]],
+    band: Option<Band>,
     shared: Option<&Clips>,
     opts: &DisplayOptions,
     authors: &Authors,
@@ -131,6 +145,10 @@ fn stories_display(
         for it in items.iter() {
             // The object being dragged is drawn by its preview instead: leave it out here.
             if hidden.as_ref().is_some_and(|h| h.hides(it)) {
+                continue;
+            }
+            // The lines of a turned or warped text box are drawn together, or not at all.
+            if band.is_some_and(|b| !b.may_show(doc, it)) && !drawn_together(&warps, &frames, it) {
                 continue;
             }
             // A line in a clipped cell is drawn in its clip; in a turned text box, with the box's
@@ -187,6 +205,11 @@ fn stories_display(
             }
         }
     }
+}
+
+/// Whether the line `it` is drawn with the other lines of its text box, bent or turned.
+fn drawn_together(warps: &[(u32, Rect, wordcraft_doc::wordart::TextWarp)], frames: &[(u32, Rect, Spin)], it: &Placed) -> bool {
+    matches!(it, Placed::Lines { story: StoryRef::Part(id), .. } if warps.iter().any(|(w, ..)| w == id)) || turned_frame(frames, it).is_some()
 }
 
 /// The text boxes among `items`: the story each shows, its frame (unturned) and how its text
@@ -365,7 +388,7 @@ pub const CHANGE_BAR: Rgb = Rgb(0x50, 0x50, 0x50);
 
 /// Bars in the margin beside body lines with tracked insertions or deletions, or (when shown)
 /// tracked formatting changes of their text, paragraph or paragraph mark.
-fn change_bars(doc: &Document, page: &Page, items: &[Placed], m: &MarkupOptions, alpha: f32, out: &mut Vec<Draw>) {
+fn change_bars(doc: &Document, page: &Page, items: &[Placed], band: Option<Band>, m: &MarkupOptions, alpha: f32, out: &mut Vec<Draw>) {
     // Outside: the left margin, or the outer one of a right-hand page with mirrored margins.
     let right = match m.changed_lines {
         ChangeBar::Right => true,
@@ -376,7 +399,7 @@ fn change_bars(doc: &Document, page: &Page, items: &[Placed], m: &MarkupOptions,
     let color = m.changed_lines_color.unwrap_or(CHANGE_BAR);
     for it in items {
         let Placed::Lines { story, path, para: pl, l0, l1, y, turn, .. } = it else { continue };
-        if turn.is_turned() {
+        if turn.is_turned() || band.is_some_and(|b| !b.may_show(doc, it)) {
             continue;
         }
         let Some(first) = pl.lines.get(*l0) else { continue };
