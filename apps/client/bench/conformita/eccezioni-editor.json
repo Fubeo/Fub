@@ -76,7 +76,7 @@
   {
     "pezzo": "live.richiamo",
     "proprieta": "display",
-    "motivo": "Il prototipo mette l'icona e un <div> col titolo e il testo in una riga flessibile; il richiamo di Fub lo scrive il renderer Markdown (Rust e render.ts, lo stesso HTML della pubblicazione), dove titolo e paragrafi sono fratelli e l'icona è il ::before. Una griglia a due colonne (auto e il resto) tiene l'icona a sinistra per tutta l'altezza e il resto accanto, come la riga flessibile del prototipo: stessi margini, stesso stacco di 12 px fra le colonne.",
+    "motivo": "Il prototipo mette l'icona e un <div> col titolo e il testo in una riga flessibile; il richiamo di Fub lo scrive il renderer Markdown (Rust e render.ts, lo stesso HTML della pubblicazione), dove titolo e paragrafi sono fratelli e l'icona è il ::before. Una griglia a due colonne (24 px per l'icona, quanto occupa ogni segno a colori, e il resto) tiene l'icona a sinistra per tutta l'altezza e il resto accanto, come la riga flessibile del prototipo: stessi margini, stesso stacco di 12 px fra le colonne.",
     "riferimento": "crates/fub-format-markdown/src/render.rs (il richiamo reso); skin/document-blocks.css, .markdown-rendered .callout"
   },
   {
@@ -84,6 +84,12 @@
     "proprieta": "row-gap",
     "motivo": "Lo stacco di 12 px del prototipo è fra l'icona e il testo, cioè fra le colonne (column-gap, che coincide); nella griglia di Fub titolo e paragrafi stanno su righe diverse della seconda colonna, e uno stacco di righe di 12 px li allontanerebbe: il prototipo li tiene a 2 px (il margine del titolo).",
     "riferimento": "come l'eccezione di display di live.richiamo"
+  },
+  {
+    "pezzo": "live.richiamo",
+    "proprieta": "margin-bottom",
+    "motivo": "Il pezzo si legge in Lettura, dove il richiamo è un blocco della pagina e lo stacco di una riga dal blocco dopo è il suo margine; nel prototipo lo dà il blocco che lo contiene (.blk), e il richiamo dentro ha margine zero. In Scrittura il richiamo di sole righe di testo è fatto di righe, senza una scheda da misurare.",
+    "riferimento": "skin/document.css, .markdown-rendered .callout (il ritmo dei blocchi)"
   },
   {
     "pezzo": "commenti.segno",

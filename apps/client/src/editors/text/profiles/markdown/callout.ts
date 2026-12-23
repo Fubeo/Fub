@@ -1,9 +1,9 @@
 // Il callout (D1). La testata `[!tipo]±titolo` la leggono una volta sola la
 // Lettura (`render.ts`) e la Live: qui c'è la sua espressione. In Live, col
-// cursore dentro, il callout resta un riquadro: le righe hanno il fondo del
-// tipo, `[!tip]` è la pastiglia del tipo, che apre i tipi, e `+`/`-` sono la
-// freccia della ripiegatura. Con `elemento` la sorgente torna col cursore nel
-// prefisso.
+// cursore dentro, il callout resta lo stesso riquadro: le righe hanno la sua
+// carta e il suo filo, l'icona del tipo sta dov'era ed è il pulsante che apre
+// i tipi, `+`/`-` sono la freccia della ripiegatura. Con `elemento` `> [!tip]`
+// torna a vista col cursore sulla riga del titolo.
 import type { EditorState, Extension, StateCommand, TransactionSpec } from "@codemirror/state";
 import { EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { createList, openPopover, type PopoverHandle } from "../../../../kit";
@@ -35,13 +35,31 @@ export function calloutChoices(current: string): string[] {
 
 const ATTR_TYPE = "data-fub-callout";
 
-/// La pastiglia del tipo, al posto di `[!tipo]`; con la ripiegatura, la freccia.
+/// L'icona del tipo, in testa alla prima riga e fuori dal testo: il pulsante
+/// che apre i tipi (il disegno è della pelle, lo stesso del riquadro a
+/// riposo); con la ripiegatura, la freccia davanti al titolo.
 export class CalloutTypeWidget extends WidgetType {
-  constructor(readonly type: string, readonly fold: "+" | "-" | null) { super(); }
-  eq(other: CalloutTypeWidget): boolean { return other.type === this.type && other.fold === this.fold; }
+  constructor(readonly type: string, readonly fold: "+" | "-" | null, readonly still = false) { super(); }
+  eq(other: CalloutTypeWidget): boolean { return other.type === this.type && other.fold === this.fold && other.still === this.still; }
   toDOM(): HTMLElement {
     const holder = document.createElement("span");
     holder.className = "cm-fub-callout-head";
+    // Fuori dal riquadro è un'immagine: a riposo il foglio non ha pulsanti.
+    if (this.still) {
+      const image = document.createElement("span");
+      image.className = "cm-fub-callout-type";
+      image.setAttribute("aria-hidden", "true");
+      holder.append(image);
+      return holder;
+    }
+    const icon = document.createElement("button");
+    icon.type = "button";
+    icon.className = "cm-fub-callout-type";
+    icon.setAttribute(ATTR_TYPE, this.type);
+    icon.setAttribute("aria-haspopup", "menu");
+    icon.setAttribute("aria-label", liveStrings.t("live.callout.type", { type: calloutName(this.type) }));
+    icon.title = icon.getAttribute("aria-label")!;
+    holder.append(icon);
     if (this.fold) {
       const arrow = document.createElement("button");
       arrow.type = "button";
@@ -51,27 +69,26 @@ export class CalloutTypeWidget extends WidgetType {
       arrow.textContent = this.fold === "+" ? "▾" : "▸";
       holder.append(arrow);
     }
-    // Le colonne (K3) non sono un tipo da cambiare: il nome soltanto, come
-    // l'etichetta di ogni colonna.
-    if (this.type.toLowerCase() === "columns") {
-      const label = document.createElement("span");
-      label.className = "cm-fub-column-label";
-      label.textContent = liveStrings.t("live.columns");
-      holder.append(label);
-      return holder;
-    }
-    const pill = document.createElement("button");
-    pill.type = "button";
-    pill.className = "cm-fub-callout-type";
-    pill.setAttribute(ATTR_TYPE, this.type);
-    pill.setAttribute("aria-haspopup", "menu");
-    pill.setAttribute("aria-label", liveStrings.t("live.callout.type", { type: calloutName(this.type) }));
-    pill.textContent = calloutName(this.type);
-    holder.append(pill);
     return holder;
   }
   // I tasti restano ai pulsanti, che con Invio e Spazio fanno il loro clic.
   ignoreEvent(event: Event): boolean { return event instanceof KeyboardEvent; }
+}
+
+/// Al posto di `[!tipo]` in un riquadro senza titolo: il nome del tipo, come
+/// lo scrive la resa. Le colonne (K3) non sono un tipo da cambiare: il loro
+/// nome soltanto, come l'etichetta di ogni colonna.
+export class CalloutNameWidget extends WidgetType {
+  constructor(readonly type: string) { super(); }
+  eq(other: CalloutNameWidget): boolean { return other.type === this.type; }
+  toDOM(): HTMLElement {
+    const name = document.createElement("span");
+    const columns = this.type === "columns";
+    name.className = columns ? "cm-fub-column-label" : "cm-fub-callout-title";
+    name.textContent = columns ? liveStrings.t("live.columns") : this.type.charAt(0).toUpperCase() + this.type.slice(1);
+    return name;
+  }
+  ignoreEvent(): boolean { return false; }
 }
 
 /// La testata del callout che sta sulla riga di `pos`, in posizioni del documento.
@@ -249,11 +266,11 @@ export function calloutGestures(): Extension {
     {
       eventHandlers: {
         mousedown(event) {
-          if ((event.target as Element | null)?.closest?.(".cm-fub-callout-type, .cm-fub-callout-fold")) event.preventDefault();
+          if ((event.target as Element | null)?.closest?.("button.cm-fub-callout-type, .cm-fub-callout-fold")) event.preventDefault();
         },
         click(event, view) {
           const target = event.target as Element | null;
-          const pill = target?.closest?.<HTMLElement>(".cm-fub-callout-type");
+          const pill = target?.closest?.<HTMLElement>("button.cm-fub-callout-type");
           if (pill) {
             event.preventDefault();
             this.open(pill);

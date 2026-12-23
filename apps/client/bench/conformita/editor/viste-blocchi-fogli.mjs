@@ -2,6 +2,8 @@
 // (controllo del 2026-11-28, parte 2). Un pezzo di `editor/viste.mjs`, che le
 // monta in `VISTE`.
 import { FOGLI, TUTTI, passo } from "./comuni.mjs";
+import { fromTreeDrawer } from "../../scene/gesti-documenti.mjs";
+import { chooseMode, openNote } from "../../scene/gesti-scrittura.mjs";
 
 /// Il prototipo al passo «A riposo», con la nota della mostra: tutti i suoi
 /// tipi di blocco stanno lì, gli stessi in ogni passo.
@@ -24,6 +26,20 @@ export const VISTE_BLOCCHI_FOGLI = {
     stati: TUTTI,
     prototipo: { prepara: aRiposo },
     app: { scena: "live-01-panoramica" },
+  },
+  /// Il richiamo come lo scrive il renderer, dalla Lettura: in Scrittura uno di
+  /// sole righe di testo è fatto di righe, senza una scheda da misurare.
+  "blocchi-richiamo": {
+    stati: TUTTI,
+    prototipo: { prepara: aRiposo },
+    app: {
+      scena: "startup",
+      prepara: async (page) => {
+        await fromTreeDrawer(page, () => openNote(page, "Guida/Sintassi di Fub.md"));
+        await chooseMode(page, "reading");
+        await page.waitForSelector(".pane.focus .markdown-rendered .callout");
+      },
+    },
   },
   /// Il ripiegabile chiuso: la riga del titolo e la sua freccia.
   "blocchi-ripiegabile": {

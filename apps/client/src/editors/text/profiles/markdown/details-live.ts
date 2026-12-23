@@ -11,6 +11,7 @@ import { EditorSelection, type EditorState, type Extension, MapMode, Prec, type 
 import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
 import type { Tree } from "@lezer/common";
 import { liveReveal } from "../../live-reveal";
+import { revealRanges } from "./reveal-hold";
 import { blockGesture } from "./block-gesture";
 import { type DetailsPair, pairDetails, type TopBlock } from "./details";
 import { topChanges } from "./top-changes";
@@ -188,7 +189,7 @@ function lineMark(kind: "summary" | "body", depth: number): Decoration {
 }
 
 const touches = (state: EditorState, from: number, to: number) =>
-  state.selection.ranges.some((range) => range.from <= to && range.to >= from);
+  revealRanges(state).some((range) => range.from <= to && range.to >= from);
 
 function decorate(state: EditorState): DecorationSet {
   const { pairs, unclosed: open_ } = detailsOf(state);
@@ -258,6 +259,7 @@ const decorations = StateField.define<DecorationSet>({
       tr.docChanged || tr.selection || tr.effects.some((effect) => effect.is(setDetailsOpen))
       || syntaxTree(tr.startState) !== syntaxTree(tr.state)
       || tr.startState.facet(liveReveal) !== tr.state.facet(liveReveal)
+      || revealRanges(tr.startState) !== revealRanges(tr.state)
     ) return decorate(tr.state);
     return value;
   },

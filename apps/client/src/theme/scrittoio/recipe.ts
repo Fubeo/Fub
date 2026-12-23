@@ -519,11 +519,14 @@ export function palette(
     AUTHOR_HUES.map((tint, i) => [`doc-author-${i + 1}`, hold(day ? lch(0.5, 0.17, tint) : lch(0.76, 0.12, tint), papers, T.text, light)]),
   );
   // ── La Live e i Blocchi ─────────────────────────────────────────────────
-  // Un segno che si vede ancora in Live sta un passo sotto la sintassi della
-  // Sorgente, ma si distingue come un confine; il testo fantasma e l'onda di
-  // un segno aperto pure. I nove colori del contenuto si leggono come il
-  // testo, e i loro fondi lasciano leggere l'inchiostro.
-  const docSyntaxNear = hold(day ? lch(0.64, 0.08, 150) : lch(0.62, 0.07, 150), papers, T.ui, light);
+  // Un segno a vista in Live col cursore accanto è attenuato, ma si legge e
+  // si scrive come il testo: regge come il testo sulla carta e su ogni fondo
+  // dove un segno può stare (il codice, il sorgente di un diagramma, un
+  // riquadro). Il testo fantasma e l'onda di un segno aperto si distinguono
+  // come un confine. I nove colori del contenuto si leggono come il testo, e i
+  // loro fondi lasciano leggere l'inchiostro.
+  const signPapers = [...papers, sheet2, composed(text, day ? 5 : 7, sheetColor), composed(accent, 6, sheetColor)];
+  const docSyntaxNear = hold(day ? lch(0.64, 0.08, 150) : lch(0.62, 0.07, 150), signPapers, T.text, light);
   const docGhost = hold(day ? lch(0.64, 0.015, pen) : lch(0.6, 0.015, pen), papers, T.ui, light);
   const docWavy = hold(day ? lch(0.6, 0.14, 70) : lch(0.72, 0.13, 75), papers, T.ui, light);
   const contentColors = Object.fromEntries(Object.entries(CONTENT_HUES).flatMap(([name, [tint, chroma]]) => {

@@ -95,19 +95,19 @@ describe("la spunta di un compito ricorrente nella nota", () => {
     ed.destroy();
   });
 
-  it("in Scrittura, dentro un blocco reso (un callout), fa lo stesso", async () => {
+  it("in Scrittura, dentro un blocco reso (un callout che si ripiega), fa lo stesso", async () => {
     const quoted = `> ${F24}`;
     const asked = answering((line) => (line === quoted ? `> ${F24_NEXT}` : null));
     const { ed, parent } = mount();
-    ed.buffer.setDoc(`# Scadenze\n\n> [!todo] Mese\n${quoted}\n`);
+    ed.buffer.setDoc(`# Scadenze\n\n> [!todo]+ Mese\n${quoted}\n`);
     const box = parent.querySelector<HTMLInputElement>(".cm-markdown-block input[type=\"checkbox\"][data-md-task]");
     expect(box, "il callout è un blocco reso con la sua casella").not.toBeNull();
     box!.click();
     await settle();
     expect(asked.map((a) => a.line)).toEqual([quoted]);
-    expect(ed.buffer.getDoc()).toBe(`# Scadenze\n\n> [!todo] Mese\n> ${F24_NEXT}\n> - [x] F24 mensile 🔁 every month 📅 2026-11-16\n`);
+    expect(ed.buffer.getDoc()).toBe(`# Scadenze\n\n> [!todo]+ Mese\n> ${F24_NEXT}\n> - [x] F24 mensile 🔁 every month 📅 2026-11-16\n`);
     expect(ed.undo()).toBe(true);
-    expect(ed.buffer.getDoc()).toBe(`# Scadenze\n\n> [!todo] Mese\n${quoted}\n`);
+    expect(ed.buffer.getDoc()).toBe(`# Scadenze\n\n> [!todo]+ Mese\n${quoted}\n`);
     ed.destroy();
   });
 

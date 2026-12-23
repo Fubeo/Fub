@@ -162,12 +162,19 @@ export type LiveDecoKind =
   // il segno di una voce d'elenco puntato fuori dalla riga attiva: un pallino
   // largo quanto il segno, o niente davanti a una casella (`data` "task")
   | "list-bullet"
+  // lo stesso segno e la casella `[ ]` col cursore sopra: testo attenuato,
+  // largo quanto il pallino o la casella che c'erano, e la voce non si sposta
+  | "list-sign"
+  | "task-sign"
   // decorazioni di riga (from == to == inizio riga)
   | "quote-line"
-  // le righe di un callout toccato (`data` è il tipo), la sua pastiglia al
-  // posto di `[!tipo]±` (`data` è il tipo e il segno) e il titolo
+  // le righe di un callout toccato (`data` è il tipo, con « head» sulla
+  // prima), in testa l'icona del tipo e la freccia (`data` è il tipo e il
+  // segno), `[!tipo]±` che non si vede o, senza titolo, il nome del tipo
+  // (`data`) al suo posto, e il titolo
   | "callout-line"
   | "callout-type"
+  | "callout-name"
   | "callout-title"
   // `[!column]` in un `[!columns]` toccato (K3): l'etichetta della colonna
   // (`data` è il suo numero)
@@ -178,6 +185,11 @@ export type LiveDecoKind =
   // non si vede
   | "code-header"
   | "fence-close"
+  // i recinti a vista col cursore nel blocco (`elemento`): i comandi della
+  // testata in fondo alla riga d'apertura (`data` è l'info string), e la riga
+  // di chiusura, che sta nello stesso spazio di quando non si vede
+  | "code-tools"
+  | "fence-shown"
   // la sorgente rivelata di una formula con `elemento`: `data` è il TeX, che
   // l'anteprima sopra la riga legge
   | "math-source"
@@ -225,13 +237,18 @@ export function activeLinesOf(
 export interface Reveal {
   readonly policy: RevealPolicy;
   /// La riga logica `n` ha un cursore. Così si rivelano in ogni politica le
-  /// righe orizzontali e i commenti, come prima che ci fosse una politica.
+  /// righe orizzontali e, salvo con `elemento`, i commenti.
   row(n: number): boolean;
   /// I segni di un elemento in riga da `from` a `to`; `at` è il segno, e con
   /// `riga` conta la sua riga.
   marks(from: number, to: number, at: number): boolean;
-  /// Il prefisso di un blocco, da `from` all'inizio del testo `to`: con
-  /// `elemento` si rivela col cursore nel prefisso, non a inizio testo.
+  /// Il segno che apre la riga di `at` e le dà la forma: `#` di un titolo, `>`
+  /// di una citazione, `[!tipo]` di un richiamo. La riga è il suo elemento: con
+  /// `elemento` torna a vista col cursore dovunque su di lei.
+  lead(at: number): boolean;
+  /// Il segno di una voce, da `from` all'inizio del testo `to`: con `elemento`
+  /// si rivela col cursore sul segno, non a inizio testo, dove il pallino e la
+  /// casella restano resi mentre si scrive la voce.
   prefix(from: number, to: number): boolean;
   /// Un elemento che la Live non sa ancora scrivere senza la sua sorgente: con
   /// `mai` ed `elemento` torna sorgente col cursore dentro.
@@ -260,13 +277,13 @@ export function revealOf(
   const inside = (from: number, to: number) => ranges.some((r) => (r.from > from && r.from < to) || (r.to > from && r.to < to));
   if (policy === "riga") {
     return {
-      policy, row, marks: (_f, _t, at) => rowOf(at), prefix: (from) => rowOf(from), source: (_f, _t, at) => rowOf(at), near: touches, inside,
+      policy, row, marks: (_f, _t, at) => rowOf(at), lead: rowOf, prefix: rowOf, source: (_f, _t, at) => rowOf(at), near: touches, inside,
     };
   }
   if (policy === "elemento") {
-    return { policy, row, marks: touches, prefix: inPrefix, source: touches, near: touches, inside };
+    return { policy, row, marks: touches, lead: rowOf, prefix: inPrefix, source: touches, near: touches, inside };
   }
-  return { policy, row, marks: () => false, prefix: () => false, source: touches, near: touches, inside };
+  return { policy, row, marks: () => false, lead: () => false, prefix: () => false, source: touches, near: touches, inside };
 }
 
 /// La politica `riga` sulle righe date: la forma dei test, e di chi chiama
@@ -277,7 +294,8 @@ export function lineReveal(state: EditorState, lines: ReadonlySet<number>): Reve
     policy: "riga",
     row: (n) => lines.has(n),
     marks: (_f, _t, at) => rowOf(at),
-    prefix: (from) => rowOf(from),
+    lead: rowOf,
+    prefix: rowOf,
     source: (_f, _t, at) => rowOf(at),
     near: (from) => rowOf(from),
     // Senza le selezioni non c'è un capo da tenere fuori dai widget; con
