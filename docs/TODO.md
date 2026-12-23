@@ -3,7 +3,6 @@
 ## In coda
 
 - Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
-
 - lieve · Documenti Word: cambiando orientamento e tornando subito indietro, a volte una pagina che sta sbiadendo salta di 45 px (`documenti-carta-verso` del banco del movimento, regola 4: rossa in CI su 54c75ac1d e due volte su due sul PC di prova, verde quattro su quattro in un'altra corsa e sulla versione dopo). Dipende da quando risponde il motore: capire se il salto è dell'app (`editors/documenti/surface.ts`) o di come il banco lo misura
 - Avvisi e licenze dei materiali di terzi: caratteri Foxit, caratteri dell'interfaccia, dizionari, due icone di Lucide, motori Craft; un file con tutte le licenze dentro i pacchetti dell'app
 
@@ -82,7 +81,6 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Disegno «Completo»: ciò che si incolla, un simbolo inserito e una forma o un grafico fatti con un clic vanno nel livello più alto visibile e libero, non in quello corrente, con o senza id: quei comandi non dicono il livello (`famiglie/mod.rs` del motore; letto, da provare)
 - lieve · Disegno: il motore vettoriale spento da un'altra finestra, dalla riga di comando o da un agente perde ancora il tracciato aperto, e lo dice
 - lieve · Chiudendo o ricaricando Fub restano scoperti: una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
-
 - lieve · Tutto Fub, app Linux: nella casella di testo e nella linguetta di un foglio, nella scheda del margine e nel testo Excalidraw Ctrl+Z non annulla (WebKitGTK lo lascia a `ui/keyboard.ts`, e quei campi fermano il tasto)
 - lieve · Banco: i casi della forma ferma (numero di una Base, casella e linguetta del foglio, gruppi e titoli della lavagna, Excalidraw, nome nella testata, Word) diventano fissi in `bench/cursore-fermo.mjs`, accanto alle note
 - lieve · Documenti Word, Scrittura: nei documenti molto lunghi le lettere si dipingono sfocate (a 4.000 paragrafi con circa metà dei punti dello schermo, a 15.000 con un quarto), perché il tetto di `paint/tiles.ts` conta la pagina intera e non ciò che si vede
