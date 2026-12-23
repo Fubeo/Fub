@@ -31,7 +31,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 
-from telemetria_base import ORA, STATO, aggiungi, carica, git, leggi, mediana, minuti, quantile, righe_datate, salva, tipo_pr
+from telemetria_base import ORA, STATO, aggiungi, carica, git, leggi, mediana, minuti, pr_di, quantile, righe_datate, salva, tipo_pr
 from telemetria_difetti import rossi_letti, sfuggiti
 from telemetria_lavori import lavori, mila, subagenti, token
 
@@ -201,9 +201,11 @@ def cambi_da_git(dal, ricostruito):
         voci, piccoli = cambio_di_merge(m)
         if not voci and not piccoli:
             continue
-        pr = re.match(r"Merge pull request #(\d+)", s)
-        titolo = next((x for x in b.splitlines() if x.strip()), s) if pr else s
-        out.append({"t": int(t), "testo": titolo[:140], "pr": int(pr[1]) if pr else None, "voci": voci,
+        # Il titolo della PR: nel corpo di un'unione a due genitori, nel titolo
+        # di un commit solo.
+        pr = pr_di(s)
+        titolo = next((x for x in b.splitlines() if x.strip()), s) if s.startswith("Merge pull request") else re.sub(r" \(#\d+\)$", "", s)
+        out.append({"t": int(t), "testo": titolo[:140], "pr": pr, "voci": voci,
                     **({} if voci else {"ritocco": True}), **({"ricostruito": True} if ricostruito else {})})
     return out
 

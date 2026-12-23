@@ -56,6 +56,7 @@ if [[ $x =~ ^[0-9]+$ ]]; then
   [ "$stato" = OPEN ] || { echo "#$x non è aperta ($stato)"; exit 1; }
   # Il commit dal git, non da GitHub, che dopo una spinta tarda a vederlo.
   git fetch -q origin main "+refs/heads/$ramo:refs/remotes/origin/$ramo" || exit 1
+  innesta
   sha=$(git rev-parse "origin/$ramo")
   nf=$(git log --format=%s "$sha" ^origin/main | grep -c "$FOTO_ROBOT")
   if [ "$nf" -gt 0 ] && [ $foto = 0 ]; then

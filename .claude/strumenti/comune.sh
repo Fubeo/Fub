@@ -72,9 +72,88 @@ ESCLUSI_DIFF=(':!apps/client/bench/baseline' ':!apps/client/theme/author' ':!**/
   ':!**/skin.css' ':!**/sheet-dark.css' ':!**/sheet-light.css' ':!**/package-lock.json')
 segno_diff() {
   git -C "$FUB_REPO" fetch -q origin main "+refs/heads/$1:refs/remotes/origin/$1" || { echo "$1: ramo non spinto" >&2; return 1; }
+  innesta
   SHA=$(git -C "$FUB_REPO" rev-parse "origin/$1")
   BASE=$(git -C "$FUB_REPO" merge-base origin/main "origin/$1")
   SEGNO=$(git -C "$FUB_REPO" diff "$BASE" "$SHA" -- . "${ESCLUSI_DIFF[@]}" | git -C "$FUB_REPO" patch-id --stable | cut -d' ' -f1)
+}
+
+# --- Le PR unite in un commit solo ------------------------------------------
+# Dal 2026-12-23 unisci.sh fa di ogni PR un commit solo su main: il ramo non ne
+# è più antenato, e da solo git direbbe che il suo lavoro manca. Il commit
+# porta la riga «Testa del ramo: <commit>»; innesta() ne ricava, solo in questo
+# repo, il commit d'unione che sarebbe stato (gli stessi dati, con la testa del
+# ramo come secondo genitore) e lo mette in refs/fub/innesti/<commit>, dove git
+# lo legge al posto di quello vero (`git replace`, con una base sua). Così ogni
+# domanda degli strumenti («è già in main?», la base di un diff, l'unione di
+# main in un ramo costruito su un altro) ha la risposta giusta sia per le unioni
+# di prima sia per quelle di adesso, e i commit del ramo restano nel repo.
+# Vale solo per gli strumenti: `git` a mano, `fub env` e GitHub vedono la
+# storia com'è. git_vero la vede così anche da qui.
+export GIT_REPLACE_REF_BASE=refs/fub/innesti/
+git_vero() { GIT_NO_REPLACE_OBJECTS=1 git -C "$FUB_REPO" "$@"; }
+# Le firme che non entrano mai in un commit di main.
+FIRME='co-authored-by|generated with|claude-session|claude\.ai/code'
+
+# innesta: da chiamare dopo ogni fetch di main, prima di chiedere che cosa c'è
+# in main. Guarda solo i commit nuovi. Un innesto si fa solo se l'albero del
+# commit è quello che git ricava unendo la testa del ramo al suo genitore: se
+# no la riga non prova niente, il commit va in $FUB_STATO/innesti-no e il ramo
+# conta come NON unito. Esito 1 se manca una testa e GitHub non la dà: si
+# riprova alla chiamata dopo.
+innesta() {
+  local punta visto s t h n a guasto=0 f=$FUB_STATO/innesti-visto
+  punta=$(git_vero rev-parse -q --verify origin/main) || return 0
+  visto=$(cat "$f" 2>/dev/null)
+  [ "$punta" = "$visto" ] && return 0
+  [ -n "$visto" ] && git_vero merge-base --is-ancestor "$visto" "$punta" 2>/dev/null || visto=""
+  while read -r s t; do
+    git_vero rev-parse -q --verify "refs/fub/innesti/$s" > /dev/null && continue
+    h=$(git_vero log -1 --format=%b "$s" | sed -nE 's/^Testa del ramo: ([0-9a-f]{40})\r?$/\1/p' | tail -n 1)
+    [ -n "$h" ] || continue
+    if ! git_vero cat-file -e "$h^{commit}" 2>/dev/null; then
+      # Unita da un'altra macchina: GitHub tiene la testa di ogni PR.
+      n=$(sed -nE 's/.*\(#([0-9]+)\)$/\1/p' <<<"$t")
+      git_vero fetch -q origin "refs/pull/${n:-0}/head" < /dev/null 2>/dev/null
+      git_vero cat-file -e "$h^{commit}" 2>/dev/null || { guasto=1; continue; }
+    fi
+    # Come unisce GitHub: senza innesti e senza il driver di docs/TODO.md.
+    a=$(git_vero -c merge.fub-todo.driver='git merge-file -q %A %O %B' merge-tree --write-tree "$s^1" "$h" 2>/dev/null | head -n 1)
+    if [ "$a" != "$(git_vero rev-parse "$s^{tree}")" ]; then
+      grep -qxF "$s $h" "$FUB_STATO/innesti-no" 2>/dev/null ||
+        { echo "$s $h" >> "$FUB_STATO/innesti-no"; evento "unione ${s:0:9}: l'albero non è quello del ramo ${h:0:9}, il ramo conta come non unito"; }
+      continue
+    fi
+    a=$(git_vero cat-file commit "$s" | LC_ALL=C awk -v h="$h" '{print} !f && /^parent /{print "parent " h; f = 1}' |
+      git_vero hash-object -t commit -w --stdin) && git_vero update-ref "refs/fub/innesti/$s" "$a" || guasto=1
+  done < <(git_vero log --first-parent --reverse --max-parents=1 --grep='^Testa del ramo: ' --format='%H %s' "${visto:+$visto..}$punta")
+  [ $guasto = 0 ] && echo "$punta" > "$f.$$" && mv -f "$f.$$" "$f"
+  return $guasto
+}
+
+# da_riallineare <commit>: esito 0, col motivo, se il commit porta lavoro di
+# una PR già unita in un commit solo che non ha ancora preso da main (un ramo
+# costruito su un altro, o andato avanti dopo la sua unione). GitHub, che non
+# ha gli innesti, lo unirebbe da una base troppo vecchia: una riga che la PR
+# sotto ha messo e questa toglie tornerebbe in main senza un conflitto. Dopo
+# allinea.sh main è davvero fra i suoi antenati e il motivo cade.
+da_riallineare() {
+  unione_dubbia "$1" && return 0
+  [ "$(git -C "$FUB_REPO" merge-base --all origin/main "$1" | sort)" != "$(git_vero merge-base --all origin/main "$1" | sort)" ] &&
+    echo "porta i commit di una PR già unita: prima allinea.sh"
+}
+# unione_dubbia <commit>: come sopra, per un'unione senza innesto (innesti-no):
+# lì nemmeno allinea.sh sa la base giusta, e main si unisce a mano.
+unione_dubbia() {
+  local s h mb
+  [ -f "$FUB_STATO/innesti-no" ] || return 1
+  while read -r s h; do
+    git_vero merge-base --is-ancestor "$s" "$1" && continue
+    mb=$(git_vero merge-base "$h" "$1") || continue
+    git_vero merge-base --is-ancestor "$mb" origin/main ||
+      { echo "porta i commit di ${h:0:9}, unito in ${s:0:9} con un albero diverso: main va unito a mano"; return 0; }
+  done < "$FUB_STATO/innesti-no"
+  return 1
 }
 
 # Quante PR aperte ho.

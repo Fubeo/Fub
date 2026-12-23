@@ -125,6 +125,23 @@ def git(*args, timeout=60):
     return r.stdout
 
 
+PR_UNITA = re.compile(r"^Merge pull request #(\d+)\b|^.* \(#(\d+)\)$")
+
+
+def pr_di(soggetto):
+    """Il numero della PR che un commit di main unisce, o None: un'unione a due
+    genitori, o un commit solo «titolo (#n)» (dal 2026-12-23)."""
+    m = PR_UNITA.match(soggetto)
+    return int(m[1] or m[2]) if m else None
+
+
+def senza_innesto(commit):
+    """Vero per una PR unita in un commit solo di cui questo repo non ha
+    (ancora) i commit del ramo: innesta, comune.sh."""
+    genitori, _, corpo = git("log", "-1", "--format=%P%x1f%b", commit).partition("\x1f")
+    return len(genitori.split()) == 1 and "Testa del ramo: " in corpo
+
+
 def leggi_pr(da=0.0):
     """Le PR chiuse, col commit dell'unione anche per le più vecchie, dove
     GitHub non era ancora stato interrogato su quello (pr-estesi.json)."""

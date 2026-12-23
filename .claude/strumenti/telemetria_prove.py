@@ -6,6 +6,7 @@ import io
 import json
 import os
 import random
+import shutil
 import subprocess
 import tempfile
 import time
@@ -309,26 +310,43 @@ class Sfuggiti(Prova):
     def git(self, *a):
         subprocess.run(["git", "-C", self.repo, "-c", "user.name=p", "-c", "user.email=p@p", *a], check=True, capture_output=True)
 
-    def unisci(self, n, contenuto, file="a.py"):
-        """Una PR finta: un ramo con un commit, unito in main."""
+    def unisci(self, n, contenuto, file="a.py", solo=False):
+        """Una PR finta: un ramo con un commit, unito in main con due genitori
+        o, con `solo`, in un commit solo."""
         self.git("switch", "-q", "-c", f"r{n}")
         with open(os.path.join(self.repo, file), "w") as f:
             f.write(contenuto)
         self.git("add", "-A")
         self.git("commit", "-q", "-m", f"pr {n}")
         self.git("switch", "-q", "main")
-        self.git("merge", "-q", "--no-ff", f"r{n}", "-m", f"Merge pull request #{n} from x/r{n}")
+        if solo:
+            self.git("merge", "-q", "--squash", f"r{n}")
+            self.git("commit", "-q", "-m", f"pr {n} (#{n})", "-m", f"Testa del ramo: {base.git('rev-parse', f'r{n}').strip()}")
+        else:
+            self.git("merge", "-q", "--no-ff", f"r{n}", "-m", f"Merge pull request #{n} from x/r{n}")
         return base.git("rev-parse", "HEAD").strip()
 
+    def test_il_numero_della_pr(self):
+        self.assertEqual([base.pr_di(s) for s in ("Merge pull request #12 from x/r", "fix(a): b (#34)", "fix: vedi (#5) e poi", "docs: c")],
+                         [12, 34, None, None])
+
     def test_chi_ripara_righe_altrui(self):
-        self.repo = os.path.join(self.dir.name, "repo")
+        for solo in (False, True):
+            with self.subTest(solo=solo):
+                self.chi_ripara(solo)
+
+    def chi_ripara(self, solo):
+        """La prima unione è sempre a due genitori: le due forme convivono."""
+        shutil.rmtree(base.T); os.makedirs(base.T)
+        self.repo = os.path.join(self.dir.name, f"repo{solo:d}")
         self.metti(base, "REPO", self.repo)
         os.makedirs(self.repo)
         self.git("init", "-q", "-b", "main")
         self.git("commit", "-q", "--allow-empty", "-m", "inizio")
         uno = "def somma(a, b):\n    return a - b\n"
         due = uno + "\n\ndef prodotto(a, b):\n    return a * b\n"
-        unioni = [self.unisci(1, uno), self.unisci(2, due), self.unisci(3, due.replace("a - b", "a + b"))]
+        unioni = [self.unisci(1, uno), self.unisci(2, due, solo=solo), self.unisci(3, due.replace("a - b", "a + b"), solo=solo)]
+        self.assertEqual([base.senza_innesto(m) for m in unioni], [False, solo, solo])
         for i, (n, titolo) in enumerate(((1, "feat: somma"), (2, "feat: prodotto"), (3, "fix: la somma sottraeva"))):
             base.aggiungi("pr", {"t": round(ORA - (5 - i) * 3600), "n": n, "titolo": titolo, "unita": True, "ramo": f"r{n}",
                                  "merge": unioni[i], "file": ["a.py"]})
