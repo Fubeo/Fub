@@ -78,6 +78,13 @@ piano nel suo `DECISIONS.md`.
   rosse su 33 PR e avevano trovato un difetto; la conformità al prototipo e
   il contrasto, rossi su 10, errori veri in 6, e restano interi. Dal
   2026-12-19.
+- **Contatto pubblico di Fub: `fubeo.dev@gmail.com`**, in `SECURITY.md` e
+  `CODE_OF_CONDUCT.md`; nessun altro indirizzo del manutentore nei file. Dal
+  2026-12-23.
+- **I difetti trovati nel codice della suite ArtCraft si propongono a loro**,
+  a nome del manutentore: una segnalazione e una proposta per difetto, solo se
+  una prova fallisce sul loro codice di oggi. Il primo gruppo è approvato; per
+  altri si chiede prima di pubblicare. Dal 2026-12-23.
 
 ## Piani e lavoro futuro
 
