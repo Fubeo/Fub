@@ -3,7 +3,7 @@
 // del giorno scelto e i compiti in arrivo. `calendarGrid` si esporta anche
 // per il riquadro «Il mese» della Scrivania (T12).
 import type { ActionRef } from "../host/contract";
-import { t, type Key } from "../i18n/strings";
+import { plural, t, type Key } from "../i18n/strings";
 import { animate } from "../moto/animate";
 import { activeDoc } from "../state/layout";
 import { on } from "../state/store";
@@ -657,7 +657,7 @@ function buildAgenda(
   } else if (payload.unread > 0) {
     const msg = document.createElement("div");
     msg.className = "cal-notice";
-    msg.textContent = t("calendario.altreNote", { n: payload.unread });
+    msg.textContent = plural(payload.unread, "calendario.altreNote.one", "calendario.altreNote");
     container.append(msg);
   }
 

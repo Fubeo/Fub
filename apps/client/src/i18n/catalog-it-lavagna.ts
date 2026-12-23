@@ -290,6 +290,7 @@ export const IT_LAVAGNA = {
   "exv.side.layers.empty.edit": "Ciò che disegni compare qui, dal più alto.",
   "exv.side.layers.empty.read": "Passa a Modifica per disegnare.",
   "exv.side.layers.more": "E altri {n}: sceglili sul disegno.",
+  "exv.side.layers.more.one": "E un altro: sceglilo sul disegno.",
   "exv.side.eye.show": "Mostra",
   "exv.side.eye.hide": "Nascondi alla vista",
   "exv.side.lock.open": "Togli il lucchetto a",

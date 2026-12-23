@@ -2,6 +2,7 @@
 //! disegna il pannello.
 
 use super::*;
+use crate::counted::counted;
 
 /// Oltre questo prodotto di righe diverse il confronto riga per riga non si
 /// calcola: la tabella costerebbe più di quanto un pannello laterale possa
@@ -182,16 +183,6 @@ pub(super) fn comparison(version: &[u8], current: &[u8]) -> UiNode {
     ))];
     children.extend(lines);
     UiNode::column(0, children)
-}
-
-/// Un conto di righe con la sua forma: `one` per una riga, `many` (col
-/// conto in `{count}`) per tutte le altre (UX-031).
-pub(super) fn counted(one: &str, many: &str, count: usize) -> Text {
-    if count == 1 {
-        Text::key(one)
-    } else {
-        Text::message(many, vec![Arg::int("count", count as i64)])
-    }
 }
 
 /// Una versione: quando e quanto è cambiata rispetto alla precedente.

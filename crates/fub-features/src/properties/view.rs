@@ -2,6 +2,7 @@
 //! righe, i widget, le note dello stesso giorno e il modulo per aggiungere.
 
 use super::*;
+use crate::counted::counted;
 
 /// Il pannello proprietà della nota aperta.
 pub struct PropertiesView;
@@ -456,9 +457,10 @@ fn same_day_list(host: &dyn ReadApi, doc: &DocId, day: &str) -> Result<UiNode, P
         UiNode::list(items),
     ];
     if hidden > 0 {
-        entries.push(UiNode::text(Text::message(
+        entries.push(UiNode::text(counted(
+            SAME_DAY_MORE_ONE,
             SAME_DAY_MORE,
-            vec![Arg::int("count", i64::try_from(hidden).unwrap_or(i64::MAX))],
+            hidden,
         )));
     }
     Ok(UiNode::keyed(

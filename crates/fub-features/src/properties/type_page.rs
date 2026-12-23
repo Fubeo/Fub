@@ -16,6 +16,7 @@
 //! spenti) la vista non mostra niente.
 
 use super::*;
+use crate::counted::counted;
 use crate::note_types::{self, TypeRef};
 
 /// La vista: un esemplare per tipo aperto, dentro la nota.
@@ -28,6 +29,7 @@ const TYPE_PAGE_DOC: &str = "note_type.page.doc";
 const TYPE_PAGE_NOTES: &str = "note_type.page.notes";
 const TYPE_PAGE_NONE: &str = "note_type.page.none";
 const TYPE_PAGE_MORE: &str = "note_type.page.more";
+const TYPE_PAGE_MORE_ONE: &str = "note_type.page.more.one";
 const A_TYPE: &str = "type";
 
 /// Quante righe mostra la pagina: le altre si contano («E altre 950 note»).
@@ -102,9 +104,10 @@ pub(super) fn type_page(
             .collect();
         let mut out = vec![UiNode::list(items)];
         if total > TYPE_PAGE_ROWS {
-            out.push(UiNode::text(Text::message(
+            out.push(UiNode::text(counted(
+                TYPE_PAGE_MORE_ONE,
                 TYPE_PAGE_MORE,
-                vec![count(total - TYPE_PAGE_ROWS)],
+                total - TYPE_PAGE_ROWS,
             )));
         }
         out
@@ -169,6 +172,7 @@ pub(super) fn type_page_strings_it(catalog: StringCatalog) -> StringCatalog {
             "Ancora nessuna nota di tipo {type}: «Nuova nota» le crea da qui.",
         )
         .with(TYPE_PAGE_MORE, "E altre {count} note.")
+        .with(TYPE_PAGE_MORE_ONE, "E un'altra nota.")
 }
 
 pub(super) fn type_page_strings_en(catalog: StringCatalog) -> StringCatalog {
@@ -181,6 +185,7 @@ pub(super) fn type_page_strings_en(catalog: StringCatalog) -> StringCatalog {
             "No {type} notes yet: «New note» creates them from here.",
         )
         .with(TYPE_PAGE_MORE, "And {count} more notes.")
+        .with(TYPE_PAGE_MORE_ONE, "And one more note.")
 }
 
 #[cfg(test)]
@@ -342,17 +347,23 @@ mod tests {
 
     #[test]
     fn past_the_limit_the_page_counts_the_rest() {
-        let mut docs: Vec<(String, String)> = vec![("Tipi/Libro.md".into(), LIBRO.into())];
-        for i in 0..TYPE_PAGE_ROWS + 3 {
-            docs.push((
-                format!("Libri/L{i:03}.md"),
-                "---\ntipo: Libro\n---\n".into(),
-            ));
+        for (extra, more) in [
+            (1, Text::key(TYPE_PAGE_MORE_ONE)),
+            (3, Text::message(TYPE_PAGE_MORE, vec![count(3)])),
+        ] {
+            let mut docs: Vec<(String, String)> = vec![("Tipi/Libro.md".into(), LIBRO.into())];
+            for i in 0..TYPE_PAGE_ROWS + extra {
+                docs.push((
+                    format!("Libri/L{i:03}.md"),
+                    "---\ntipo: Libro\n---\n".into(),
+                ));
+            }
+            let refs: Vec<(&str, &str)> =
+                docs.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+            let tree = page(&vault(&refs), "Tipi/Libro.md");
+            assert_eq!(opened(&tree).len(), TYPE_PAGE_ROWS);
+            assert!(drawn(&tree).contains(&serde_json::to_value(&more).unwrap().to_string()));
         }
-        let refs: Vec<(&str, &str)> = docs.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
-        let tree = page(&vault(&refs), "Tipi/Libro.md");
-        assert_eq!(opened(&tree).len(), TYPE_PAGE_ROWS);
-        assert!(drawn(&tree).contains(TYPE_PAGE_MORE));
     }
 
     /// La strada di prima, per la misura: tutte le note con `tipo`, ognuna

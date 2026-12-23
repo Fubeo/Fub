@@ -262,6 +262,16 @@ describe("panels/graph (Piano 5 T19)", () => {
     disposeEmpty?.();
   });
 
+  it("una nota sola fuori dalla pagina si dice al singolare", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const nodes = Array.from({ length: 51 }, (_, i) => `Note/N${String(i).padStart(2, "0")}.md`);
+    const dispose = customRenderer(GRAPH_NS, {})!(host, { nodes, edges: [] }, vi.fn(), NO_RENDER_CONTEXT);
+    await tick();
+    expect(host.querySelector(".graph-list-more")?.textContent).toMatch(/un'altra nota|one more note/);
+    dispose?.();
+  });
+
   it("elenco accessibile paginato a 50 e gestione pick per note, Ctrl+click, tag, ghost, file e fake", async () => {
     const renderer = customRenderer(GRAPH_NS, {})!;
     const host = document.createElement("div");
