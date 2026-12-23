@@ -21,7 +21,9 @@
 
 pub mod abi;
 pub mod api;
+mod carry;
 mod cells;
+pub mod clicks;
 pub mod commands;
 pub mod comments;
 pub mod display;
@@ -32,5 +34,6 @@ pub mod objects;
 pub mod proof;
 pub mod running;
 pub mod state;
+mod stories;
 pub mod styles;
 pub mod view;

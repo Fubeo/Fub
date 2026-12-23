@@ -9,7 +9,7 @@ import { mountClicks } from "./clicks";
 import { mountClipboard } from "./clipboard";
 import { mountIme } from "./ime";
 import type { InputAction } from "./keys";
-import { cellsLost, skipped } from "../engine/client";
+import { placeLost, skipped } from "../engine/client";
 import { after as past, chosenObject, objectStart } from "../object-at";
 
 const reduced = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -89,7 +89,7 @@ export function mount(ctx: DxPartContext, ports: DocShellPorts = {}): Disposer {
       await ctx.doc.cmd("text.insert", { text: "" }, sparing("text.insert"));
     } catch (error) {
       warn(error);
-      return !cellsLost(error);
+      return !placeLost(error);
     }
     after(true)();
     return true;

@@ -10,7 +10,7 @@ import { asDocxExports, createDocWorkerCore, type DocxWasmExports } from "./work
 /** Un oggetto come lo dà il ponte. */
 const OBJECT = {
   page: 0, x: 72, y: 60, w: 120, h: 80, deg: 15, flipH: false, flipV: false, pos: { story: "body", path: [2], off: 4 }, wrap: "square", kind: "image",
-  movable: true, resizable: true, min: 4, textBox: false, boxes: [[1, 2, 3, 4]], hf: false, svg: "image2.svg", alt: "Una barca",
+  movable: true, resizable: true, min: 4, textBox: false, boxes: [[1, 2, 3, 4]], parts: [6], hf: false, svg: "image2.svg", alt: "Una barca",
   ink: { order: 3, tool: "pen", color: "2563C9", width: 1.5, paths: [[[1, 2], [3.5, 4]]] },
 };
 

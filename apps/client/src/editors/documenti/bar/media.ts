@@ -11,7 +11,7 @@ import { dataOf, PASTE_PICTURE_MAX } from "../input/clipboard";
 import { OBJECT_LEN } from "../object-at";
 import type { DocShellPorts } from "../ports";
 import { barText as t } from "./strings";
-import { cellsLost, skipped } from "../engine/client";
+import { placeLost, skipped } from "../engine/client";
 
 /** Il disegno più grande che si legge dal vault. */
 export const DRAWING_MAX = 16 * 1024 * 1024;
@@ -58,7 +58,7 @@ export function createMedia(ctx: DxPartContext, ports: DocShellPorts, deps: Medi
   const guard = (what: Promise<void>, message: string): void => {
     what.catch((error: unknown) => {
       console.warn("documenti: l'oggetto del vault non è entrato", error);
-      if (deps.alive() && !cellsLost(error)) notify(message, "guasto");
+      if (deps.alive() && !placeLost(error)) notify(message, "guasto");
     }).finally(() => {
       if (deps.alive()) deps.changed();
     });

@@ -1,5 +1,5 @@
-// Le attese dei banchi di prova. Lo importano solo i `*.test.ts`: nell'app
-// non entra.
+// Le attese dei banchi di prova. Lo importano solo i `*.test.ts` e i loro
+// supporti (`*test-support.ts`): nell'app non entra.
 
 /// Ogni quanto si riguarda la condizione: un giro del ciclo degli eventi.
 export const TURN_MS = 10;
@@ -44,3 +44,7 @@ export function waiter(defaultWithin: number): WaitFor {
     throw new Error(`non è mai successo: ${thing}`);
   };
 }
+
+/// Lascia passare `ms`, per ciò che dipende dal tempo e non da una condizione
+/// (due clic lontani, che non fanno un doppio clic).
+export const rest = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
