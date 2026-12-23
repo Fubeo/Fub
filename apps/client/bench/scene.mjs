@@ -44,6 +44,7 @@ import { S_DOCUMENTI } from "./scene/shell-documenti.mjs";
 import { S_FOGLIO, S_FOGLIO_TELEFONO } from "./scene/shell-foglio.mjs";
 import { S_GRAFO } from "./scene/shell-grafo.mjs";
 import { S_LANCIATORE } from "./scene/shell-lanciatore-avvio.mjs";
+import { S_LEGATO } from "./scene/shell-legato.mjs";
 import { S_MARGINE } from "./scene/shell-margine.mjs";
 import { S_PDF } from "./scene/shell-pdf.mjs";
 import { S_SCRITTURA } from "./scene/shell-scrittura.mjs";
@@ -59,7 +60,7 @@ export { LIGHTS, photoLights } from "./scene/foto.mjs";
 /// (`document.html`) e i cataloghi (`bench/kit.html`, `bench/catalog.html`).
 /// Una scena può dichiarare una `viewport` (le misure stanno in
 /// `scene/misure.mjs`).
-export const SCENE = touchLast(onPage("shell", [...S_CORNICE, ...S_MARGINE, ...S_CRONOLOGIA, ...S_GRAFO, ...S_BASE_GRIGLIA, ...S_FOGLIO, ...S_DOCUMENTI, ...S_DISEGNO, ...S_SCRITTURA, ...S_TESTATA, ...S_LANCIATORE, S_PDF]).concat(
+export const SCENE = touchLast(onPage("shell", [...S_CORNICE, ...S_MARGINE, ...S_CRONOLOGIA, ...S_GRAFO, ...S_BASE_GRIGLIA, ...S_FOGLIO, ...S_DOCUMENTI, ...S_DISEGNO, ...S_SCRITTURA, ...S_TESTATA, ...S_LANCIATORE, S_PDF, ...S_LEGATO]).concat(
   // **Il kit** (`bench/kit.html`): le primitive di `src/kit/` vestite dalla
   // stessa serie. Stanno in questo elenco perché sono la stessa pelle e le
   // stesse baseline, e su una pagina loro perché un catalogo non ha uno stato

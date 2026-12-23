@@ -1165,3 +1165,68 @@ describe("la riga cliccata si accende al clic", () => {
     expect(row("Due.md")!.closest("li")!.getAttribute("aria-selected")).toBe("true");
   });
 });
+
+describe("un nome a metà nell'albero e la chiusura di Fub", () => {
+  const typeIn = (field: HTMLInputElement, text: string): void => {
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const f2 = (path: string): HTMLInputElement => {
+    const li = document.querySelector<HTMLElement>(`#file-list li[data-path="${CSS.escape(path)}"]`)!;
+    li.focus();
+    li.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true, cancelable: true }));
+    return row(path)!.querySelector<HTMLInputElement>("input")!;
+  };
+
+  it("la cartella nuova si ferma col testo e il fuoco; vuota no, ed Esc la lascia", async () => {
+    const host = await start();
+    const { commitFields, fieldsHold } = await import("../state/open-fields");
+    (await import("../ui/commands")).newEntries().find((entry) => entry.kind === "folder")!.run();
+    await quiet();
+    const field = document.querySelector<HTMLInputElement>("#file-list > input.new-folder")!;
+    expect(fieldsHold()).toBe(false);
+    typeIn(field, "Viaggi");
+    expect(await commitFields()).toEqual([{ doc: "Nuova cartella", reason: expect.stringContaining("non è ancora confermato") }]);
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe("Viaggi");
+    expect(Object.keys(host.files()).some((path) => path.startsWith("Viaggi"))).toBe(false);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("la rinomina si scrive, e si aspetta; un nome rifiutato resta nel campo con la ragione", async () => {
+    const host = await start();
+    const { commitFields, fieldsHold } = await import("../state/open-fields");
+    const field = f2("Benvenuto.md");
+    expect(fieldsHold()).toBe(false);
+    typeIn(field, "Che: cosa?");
+    const refused = await commitFields();
+    expect(refused).toEqual([{ doc: "Benvenuto", reason: expect.stringContaining("Che: cosa?") }]);
+    const again = row("Benvenuto.md")!.querySelector<HTMLInputElement>("input")!;
+    expect(again.value).toBe("Che: cosa?");
+    expect(document.activeElement).toBe(again);
+    typeIn(again, "Ingresso");
+    expect(fieldsHold()).toBe(true);
+    expect(await commitFields()).toEqual([]);
+    expect("Ingresso.md" in host.files()).toBe(true);
+    await quiet();
+    expect(fieldsHold()).toBe(false);
+  });
+
+  it("un host che tace: la prima chiusura lo dice, la seconda esce", async () => {
+    await start();
+    const { commitFields, fieldsHold } = await import("../state/open-fields");
+    const { Closing } = await import("../state/document-session-held");
+    const session = await import("../state/document-session");
+    const silent = vi.spyOn(session, "renameKeepingBuffer").mockReturnValue(new Promise(() => {}));
+    typeIn(f2("Benvenuto.md"), "Ingresso");
+    expect(await commitFields(20, new Set(), new Closing())).toEqual([{ doc: "Benvenuto", reason: expect.stringContaining("Chiudendo di nuovo si esce lo stesso") }]);
+    const closing = new Closing();
+    expect(await commitFields(20, new Set(), closing)).toEqual([]);
+    expect(fieldsHold(closing)).toBe(false);
+    // Restando aperti la scrittura c'è ancora: chi ricarica lo sente.
+    expect(fieldsHold()).toBe(true);
+    expect(silent).toHaveBeenCalledTimes(1);
+    silent.mockRestore();
+  });
+});

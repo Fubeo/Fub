@@ -167,6 +167,8 @@ const insertFunction: DialogBuilder = async (context) => {
     title: t("grid.dialog.function.title"),
     body,
     className: "grid-dialog-wide",
+    // Si cerca e si sceglie dall'elenco: niente da tenere.
+    typed: false,
     actions: [
       { id: "cancel", label: t("grid.dialog.cancel") },
       {

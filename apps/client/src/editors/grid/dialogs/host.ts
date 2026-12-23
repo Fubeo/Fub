@@ -66,6 +66,8 @@ export interface DialogSpec {
   readonly submit?: string;
   /// Una classe in più: `grid-dialog-wide` per le finestre con le schede.
   readonly className?: string;
+  /// Falso se ciò che vi si scrive è una ricerca, da non tenere (`kit/typed.ts`).
+  readonly typed?: false;
 }
 
 /// La frase di un rifiuto, dal rifiuto stesso.
@@ -200,6 +202,7 @@ export function mountGridDialogs(engine: DialogEngine): GridDialogs {
         title: spec.title,
         body,
         className: spec.className,
+        typed: spec.typed,
         actions: spec.actions.map((action) => ({
           id: action.id,
           label: action.label,

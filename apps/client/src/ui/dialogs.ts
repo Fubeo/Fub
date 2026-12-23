@@ -16,12 +16,15 @@ import { openLifetime, type Lifetime } from "./lifetime";
 import { enterSurface, exitSurface } from "./motion";
 import { composingKey } from "../kit/ime";
 import { placeActions } from "../kit/dialog-order";
+import { watchTyped, type TypedRule } from "../kit/typed";
 
 /// Una finestra aperta: la `.modale` col suo titolo, il fuoco intrappolato
 /// ed Esc. Il contenuto va in `box`.
 export interface Frame {
   readonly overlay: HTMLElement;
   readonly box: HTMLElement;
+  /// Ciò che è scritto adesso è preso, e la finestra resta aperta.
+  taken(): void;
   close(): void;
 }
 
@@ -30,7 +33,11 @@ let dialogCount = 0;
 /// Apre la forma comune delle domande: `onDismiss` quando l'utente la chiude
 /// con Esc o col clic fuori. Per i moduli che fanno domande loro, come le
 /// proprietà di un disegno o la nota delle annotazioni.
-export function openFrame(title: string, onDismiss: () => void): Frame {
+///
+/// Ciò che si scrive qui dentro e non si conferma ferma chi porta via la pagina
+/// (`kit/typed.ts`), senza che il modulo lo dichiari; `typed` è per chi non ha
+/// niente da perdere o sa contarlo meglio.
+export function openFrame(title: string, onDismiss: () => void, typed?: TypedRule): Frame {
   const life = openLifetime();
   const overlay = document.createElement("div");
   overlay.className = "modale shell-dialog";
@@ -46,6 +53,8 @@ export function openFrame(title: string, onDismiss: () => void): Frame {
   overlay.setAttribute("aria-labelledby", heading.id);
   box.append(heading);
   overlay.append(box);
+  const watch = watchTyped(overlay, () => title, typed);
+  life.add(watch.stop);
   let closed = false;
   const close = (): void => {
     if (closed) return;
@@ -78,7 +87,7 @@ export function openFrame(title: string, onDismiss: () => void): Frame {
     close();
     onDismiss();
   }));
-  return { overlay, box, close };
+  return { overlay, box, taken: watch.taken, close };
 }
 
 /// La riga dei pulsanti: Annulla e la conferma, che invia il modulo, nell'ordine

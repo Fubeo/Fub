@@ -16,6 +16,7 @@ import { firstHeading } from "./title";
 import { renamedPageName } from "../../../../../state/page-rename";
 import corpus from "../../../../../__fixtures__/corpus-syntax.json";
 import "../../../../../i18n/strings";
+import { Closing } from "../../../../../state/document-session-held";
 import { commitFields, fieldsHold } from "../../../../../state/open-fields";
 import { parsedView } from "../test-support";
 import { plainText, type NoticeMessage } from "../../../../../ui/notify";
@@ -374,6 +375,19 @@ describe("il titolo e la pagina che se ne va", () => {
     titleOf(view).dispatchEvent(new FocusEvent("blur"));
     await settled();
     expect(named.renames).toEqual([typed]);
+  });
+
+  it("se la rinomina non risponde la seconda chiusura esce, anche con la testata rifatta", async () => {
+    const named: Page = { ...page("Mostra"), gate: new Promise(() => {}) };
+    const view = mount("Testo", named, { renamedPage: (name) => renamedPageName("Mostra.md", name) });
+    titleOf(view).focus();
+    titleOf(view).value = "Fiera";
+    expect(await commitFields(20, new Set(), new Closing())).toEqual([{ doc: "Mostra", reason: t("document.held_leave", { reason: t("document.held_no_answer") }) }]);
+    view.dispatch({ changes: { from: 0, insert: "---\nicon: 😀\n---\n" } });
+    const closing = new Closing();
+    expect(await commitFields(20, new Set(), closing)).toEqual([]);
+    expect(fieldsHold(closing)).toBe(false);
+    expect(named.renames).toEqual(["Fiera"]);
   });
 
   it("una testata rifatta durante la rinomina la segue: riuscita prende il nome, rifiutata tiene il testo", async () => {

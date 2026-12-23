@@ -15,6 +15,7 @@ import { textButton, type ButtonKind } from "./button";
 import { composingKey } from "./ime";
 import { inDialogOrder } from "./dialog-order";
 import { DIALOG_MOTION } from "./dialog-motion";
+import { watchTyped, type TypedRule } from "./typed";
 
 export type DialogActionKind = ButtonKind;
 
@@ -52,6 +53,9 @@ export interface DialogOptions<T> {
   /// Un dialogo che lascia vedere il foglio dietro (un'anteprima): il velo
   /// non copre niente, e la pelle lo mette di lato. Di serie, il velo copre.
   preview?: boolean;
+  /// Ciò che si è scritto e non confermato ferma chi porta via la pagina
+  /// (`kit/typed.ts`); qui chi non ha niente da perdere, o sa contarlo meglio.
+  typed?: TypedRule;
 }
 
 export interface DialogHandle<T> {
@@ -106,6 +110,7 @@ export function openDialog<T>(options: DialogOptions<T>): DialogHandle<T> {
   }
 
   const own = openLifetime();
+  own.add(watchTyped(dialog, () => options.title, options.typed).stop);
   let settled = false;
   let resolve!: (value: T) => void;
   const result = new Promise<T>((done) => {
