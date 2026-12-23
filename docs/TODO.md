@@ -10,6 +10,7 @@
 - Alcune baseline dei documenti sono di prima che il vassoio avesse Trova: le foto nuove ne differiscono sotto la soglia (Trova c'è, una voce passa in «Altri comandi») e il bot rifà solo quelle oltre la soglia; nella manutenzione degli strumenti, un modo di rinfrescare le baseline sotto la soglia
 - Scrivere gli `.odt`: si aprono in sola lettura e se ne salva una copia `.docx`; serve un codec che riporti il pacchetto sul file senza perdere niente
 - [#920](https://github.com/Fubeo/Fub/issues/920) Aprire e chiudere tanti file di ogni tipo lascia ancora circa 1,5 MB a giro nella WebView, senza i documenti Word: causa da cercare
+- lieve · La barra dei documenti perde la scelta di una voce di menu, per esempio «Verticale», se il suo stato non è ancora aggiornato: la voce risulta ancora scelta e non parte niente (`editors/documenti/bar/spec.ts`); visto solo col motore rallentato di 700 ms
 - Foto di fine area dei documenti e dei fogli (ramo `foto/documenti`), dopo T33
 
 ## PDF ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-pdf/PLAN.md))
@@ -87,9 +88,18 @@ Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · Documenti Word molto lunghi: il primo spostamento del cursore dopo una lettera impagina di nuovo tutto (`session/layout.rs`), e a 15.000 paragrafi l'impaginazione costa ancora circa 28 ms per lettera
 - lieve · Banco dei disegni grandi (`bench/large.mjs`): la scelta a 49.900 elementi segna a caso sul runner un compito lungo appena sopra i 50 ms, anche su commit di soli documenti ([#588](https://github.com/Fubeo/Fub/issues/588)); serve una misura più stabile di tre giri
 - lieve · Lavagna: dopo un a capo semplice le righe di una nota aperta si spostano ancora, e così il rientro di elenchi e citazioni
+- **grave, può perdere dati** · Rinominando o cestinando una nota mentre la cartella dei dati dei componenti non si riesce a leggere, i dati della nota restano al vecchio posto senza avviso e la raccolta successiva li cancella (`fub-kernel/src/documents.rs`, `plugin_data_roots`); trovato leggendo, manca la prova che lo riproduce
+- medio · Una nota col percorso molto lungo (oltre 255 byte una volta codificato) non si rinomina più appena un componente tiene dei dati nel vault, anche se quella nota non ne ha (`fub-kernel/src/docdata.rs`); trovato leggendo, manca la prova
+- medio · Riga di comando: `pair pair`, `pair unpair` e `login` ignorano `--dry-run` e scrivono; `properties --set` si può fermare a metà senza dire che cosa ha già scritto
+- medio · Riga di comando: `publish watch` si ferma dopo una pubblicazione fatta altrove e non dice come ripartire; nella modalità interattiva un comando che chiede conferma blocca il programma, e `capture` è rifiutato se è partita con `--vault`
+- lieve · Riga di comando: `--offset` senza `--limit` è ignorato, `chiave?` non trova niente, la guida elenca forme che poi rifiuta
+- lieve · Lavagna: un SVG modificato mentre la scheda è viva lascia in memoria una copia a ogni salvataggio, finché la scheda non si chiude (`cards/kinds/image.ts`, `showVector`)
+- lieve · Lavagna: se la lettura di un disegno in una scheda fallisce, Invio apre una scrittura che aspetta senza fine (`cards/kinds/drawing.ts`, `edit`)
+- lieve · Proprietà: rinominandone una con un nome già usato, l'errore è fisso in inglese (`properties/commands.rs`)
 
 ## Più avanti
 
+- Snellire il codice dove ha senso, a comportamento identico: strade doppie, codice che nessuno usa, passaggi inutili, riuso (cifratura fra app e servizio, opzioni della riga di comando, schede della lavagna, piccole funzioni comuni). Ogni file letto uno per uno; ciò che lascia lo stesso risultato si applica, ciò che si vede lo decide il manutentore
 - Il piano sospeso dell'editor delle note completo ([piano](https://github.com/Fubeo/Fub/blob/piano/editor-completo/PLAN.md))
 - Il piano sospeso della cronologia ad albero ([piano](https://github.com/Fubeo/Fub/blob/piano/cronologia-albero/PLAN.md))
 - Il piano sospeso della base per l'AI ([piano](https://github.com/Fubeo/Fub/blob/piano/a1-base-per-ai/PLAN.md))
