@@ -272,8 +272,9 @@ export interface CardView {
   /// se qui non si scrive (un documento Word, nessuna porta, una scheda ferma).
   /// `leave()` esce anche dalla scrittura. `from` è l'elemento sotto il gesto
   /// che ha chiesto di scrivere (il doppio clic), se c'è: una scheda di
-  /// foglio apre la cella che c'era lì (T42).
-  edit?(from?: EventTarget | null): boolean;
+  /// foglio apre la cella che c'era lì (T42). `point` è dov'era il puntatore
+  /// (coordinate della finestra): il cursore va sulla lettera sotto.
+  edit?(from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): boolean;
   destroy(): void;
 }
 
@@ -305,6 +306,9 @@ export type CardEditorState = SaveState | "readonly";
 /// l'annulla è suo.
 export interface CardEditor {
   focus(): void;
+  /// Il fuoco nell'editor col cursore sotto `point`, come in `CardTextEditor`;
+  /// `false`, senza toccare niente, se il punto non cade sul testo.
+  focusAtPoint?(point: { readonly x: number; readonly y: number }): boolean;
   /// Esce dalla scrittura: il testo che l'editor tiene ancora diventa una
   /// modifica della sessione e si salva adesso. L'editor resta montato.
   leave(): Promise<void>;

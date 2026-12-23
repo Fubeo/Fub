@@ -10,7 +10,21 @@ cambia da fuori. Il codice è `apps/client/src/editors/base/surface.ts`
 
 Un ridisegno della tabella (un'altra nota salvata, la stessa nota cambiata da
 fuori, lo scorrimento, un indice aggiornato) rifà le celle. Il campo che si
-stava scrivendo riprende il suo testo e il fuoco, non il valore del disco.
+stava scrivendo riprende il suo testo, il fuoco e il cursore dov'era (o ciò che
+vi si era scelto), non il valore del disco.
+
+## I numeri
+
+Un numero si legge coi separatori della lingua («12.000», «3,14»). Quando la
+cella prende il fuoco il campo torna al valore com'è («12000», «3.14159»): è
+quello che si scrive, si copia e si annulla. Un clic mette il cursore sulla
+cifra cliccata, in fondo al numero alla fine del valore; con Tab si sceglie
+tutto. Uscendo senza cambiarlo tornano i separatori.
+
+È un'eccezione alla regola per cui aprire un testo non lo sposta: i separatori
+che spariscono muovono le cifre di qualche pixel. Tenerli fino alla prima
+battuta le lascerebbe ferme, ma il campo conterrebbe un testo diverso dal
+valore, e nell'app Linux la prima lettera si perderebbe.
 
 ## La conferma
 

@@ -320,6 +320,34 @@ export function measureWriting(article: HTMLElement, place: HTMLElement, keepWid
 }
 
 /**
+ * Legge una misura della scheda come si vede da vicino: da lontano (sotto
+ * 0,35) il corpo è nascosto, e il suo testo non ne ha.
+ */
+export function measuredNear<T>(article: HTMLElement, read: () => T): T {
+  const far = article.dataset.cardDetail;
+  if (far === undefined) return read();
+  delete article.dataset.cardDetail;
+  try {
+    return read();
+  } finally {
+    article.dataset.cardDetail = far;
+  }
+}
+
+/** Il testo letto della scheda va a capo per la sua larghezza: senza, sarebbe più larga. */
+export function wrapsAtRest(article: HTMLElement): boolean {
+  const { width } = article.style;
+  const now = article.offsetWidth;
+  if (now <= 0) return false;
+  article.style.width = "max-content";
+  try {
+    return article.offsetWidth > now;
+  } finally {
+    article.style.width = width;
+  }
+}
+
+/**
  * La larghezza che la scheda vorrebbe perché il testo che si scrive in
  * `place` stia senza andare a capo. Il campo semplice non ha una misura sua:
  * lo si mette per un attimo su righe che non vanno a capo, e conta quanto

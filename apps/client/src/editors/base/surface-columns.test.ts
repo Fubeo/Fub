@@ -7,6 +7,7 @@
 // mostra i riepiloghi che dà `derive`.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
+import { forwardNotice } from "../../state/kernel";
 import { closeContextMenu } from "../../ui/menu";
 import { Closing } from "../../state/document-session-held";
 import { commitFields, fieldsHold } from "../../state/open-fields";
@@ -135,6 +136,67 @@ describe("il menu della colonna nella superficie", () => {
       await settled(host);
       // L'intestazione dice il verso.
       await vi.waitFor(() => expect(host.querySelector('th[data-column="valore"] .base-head-sort')?.textContent).toBe("↓"));
+    } finally { done(); }
+  });
+
+  it("una cella con un numero col fuoco ha il valore com'è: da Tab tutto scelto, con un clic il cursore sulla cifra", async () => {
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const field = [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value.replace(/\D/gu, "") === "1200")!;
+      const shown = field.value;
+      expect(shown).toMatch(/^1\D200$/u);
+      field.focus();
+      expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["1200", 0, 4]);
+      field.blur();
+      expect(field.value).toBe(shown);
+      // Senza misure il clic vale in fondo al numero: la fine del valore.
+      field.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      field.focus();
+      field.setSelectionRange(2, 2);
+      field.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["1200", 4, 4]);
+      // Una scelta trascinata resta quella.
+      field.blur();
+      field.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      field.focus();
+      field.setSelectionRange(1, 3);
+      field.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      expect([field.selectionStart, field.selectionEnd]).toEqual([1, 3]);
+    } finally { done(); }
+  });
+
+  it("dopo un ridisegno il cursore torna dov'era nel numero, e una scelta resta quella", async () => {
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const find = () => [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value.replace(/\D/gu, "") === "1200")!;
+      for (const [start, end] of [[2, 2], [1, 3], [0, 4]] as const) {
+        const field = find();
+        field.focus();
+        field.setSelectionRange(start, end);
+        forwardNotice({ event: { type: "document_changed", id: "Opere/Campo.md", changes: { aspects: ["frontmatter"], properties: ["stato"], tags_added: [], tags_removed: [] } }, origin: { actor: { kind: "kernel" }, batch: null } });
+        await vi.waitFor(() => expect(field.isConnected).toBe(false));
+        await settled(host);
+        const again = find();
+        expect(document.activeElement).toBe(again);
+        expect([again.value, again.selectionStart, again.selectionEnd]).toEqual(["1200", start, end]);
+      }
+    } finally { done(); }
+  });
+
+  it("un numero battuto uguale a quello coi separatori è ciò che si è battuto, non il valore di prima", async () => {
+    const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const field = [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value === "1.200")!;
+      field.focus();
+      field.value = "1.200";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new Event("focus"));
+      expect(field.value).toBe("1.200");
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+      await vi.waitFor(() => expect(invokeCommand.mock.calls.some(([, args]) => JSON.stringify(args).includes("1.200"))).toBe(true));
     } finally { done(); }
   });
 

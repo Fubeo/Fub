@@ -300,6 +300,21 @@
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-bold);
 }
+/* Il nome della corsia che si riscrive prende il posto del titolo: stessa
+   voce, stesso posto, e il bordo del campo esce di 1 px. */
+.base-kanban-column > input {
+  box-sizing: border-box;
+  width: calc(100% + 2px);
+  height: auto;
+  min-height: 0;
+  margin: -1px -1px calc(var(--space-2) - 1px);
+  padding: var(--space-1) var(--space-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+}
 .base-kanban-column > button {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-chip);

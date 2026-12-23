@@ -10,21 +10,29 @@
   color: var(--muted);
 }
 
+/* «Annulla» e «Conferma» ci sono sempre, spenti finché non si scrive: se
+   comparissero solo allora il testo della barra si sposterebbe di 56 px sotto
+   il clic che lo apre. */
 .xl-fxe {
   display: inline-flex;
   gap: 2px;
 }
 
-.xl-fxe[hidden] {
-  display: none;
+.xl-fxe .gb:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+  transition: none;
 }
 
-.xl-fxe [data-fx="no"]:hover {
+.xl-fxe [data-fx="no"]:enabled:hover {
   color: var(--danger);
 }
 
-.xl-fxe [data-fx="ok"] {
+/* Si accende e si spegne con la cella, di colpo: `.gb` farebbe sfumare il
+   colore, che qui non cambia al passaggio. Il fondo sfuma come negli altri. */
+.xl-fxe [data-fx="ok"]:enabled {
   color: var(--accent);
+  transition-property: background, transform;
 }
 
 /* Il riquadro degli aiuti lo apre CodeMirror, che gli dà la sua veste di
@@ -260,13 +268,26 @@
   background: var(--cn, var(--c));
 }
 
-.xl-st.editing {
-  padding: 0 3px 0 9px;
+/* Il nome che si scrive sta dov'era il nome letto: lo `span` resta, tiene il
+   posto (`visibility`) e segue ciò che si scrive, così la linguetta è larga
+   quanto lo sarà alla fine; il campo gli sta sopra, col suo riempimento fuori.
+   I 2 px in più a destra sono il posto del cursore in fondo. */
+.xl-st.editing > .xl-st-name {
+  position: relative;
+  visibility: hidden;
+  white-space: pre;
 }
 
-.xl-st input {
+.xl-st .xl-st-name > input {
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  visibility: visible;
+  box-sizing: border-box;
+  width: calc(100% + 12px);
   height: 20px;
-  min-width: 48px;
+  min-width: 0;
+  margin-top: -10px;
   padding: 0 5px;
   border: 0;
   outline: 0;

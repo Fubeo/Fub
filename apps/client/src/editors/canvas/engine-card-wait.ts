@@ -20,18 +20,25 @@ export interface CardWait {
   readonly selection: string;
   readonly focus: Element | null;
   readonly from: EventTarget | null | undefined;
+  /** Il punto del doppio clic, e dov'era la scheda: spostata, il punto non dice più niente. */
+  readonly point: { readonly x: number; readonly y: number } | undefined;
+  readonly place: DOMRect;
 }
 
 const MODIFIERS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
+
+/** Lo stesso posto sullo schermo, a meno di mezzo pixel. */
+const samePlace = (a: DOMRect, b: DOMRect): boolean =>
+  [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].every((gap) => Math.abs(gap) <= 0.5);
 
 const selectionKey = (engine: CanvasEngine): string => JSON.stringify([engine._selection, engine._edgeSelection]);
 
 export const cardWaitMethods = {
   /** Aspetta che la scheda `entry` si mostri, poi ci entra (`_arriveCard`). */
-  _awaitCard(this: CanvasEngine, entry: CardEntry, from?: EventTarget | null): void {
+  _awaitCard(this: CanvasEngine, entry: CardEntry, from?: EventTarget | null, point?: { readonly x: number; readonly y: number }): void {
     this._dropCardWait();
     const life = openLifetime();
-    this._cardWait = { entry, life, selection: selectionKey(this), focus: document.activeElement, from };
+    this._cardWait = { entry, life, selection: selectionKey(this), focus: document.activeElement, from, point, place: entry.article.getBoundingClientRect() };
     // Che cosa mostra la scheda lo dice la radice della sua vista
     // (`data-card-state`), che può anche essere un'altra a vista rifatta.
     const observer = new MutationObserver(() => this._arriveCard());
@@ -78,7 +85,7 @@ export const cardWaitMethods = {
   _arriveCard(this: CanvasEngine): void {
     const wait = this._cardWait;
     if (wait === null) return;
-    const { entry, from } = wait;
+    const { entry, from, place } = wait;
     const showing = this._fileShowing(entry);
     const kept = this._cards.get(entry.id) === entry && selectionKey(this) === wait.selection && this._waitFocusKept()
       && this._activeId === null && !this._penDown && this._editor === null && this._crop === null;
@@ -87,7 +94,8 @@ export const cardWaitMethods = {
     // Spenta prima di arrivare (la vista si è allontanata): non la si riaccende.
     const resting = entry.body.querySelector(':scope > [data-card-state="placeholder"]') !== null;
     if (!kept || resting || showing !== "shown") return;
-    if (!this._beginWriting(entry.id, from)) this._enterCard(entry.id);
+    const point = samePlace(place, entry.article.getBoundingClientRect()) ? wait.point : undefined;
+    if (!this._beginWriting(entry.id, from, point)) this._enterCard(entry.id);
   },
 };
 export type CardWaitMethods = typeof cardWaitMethods;

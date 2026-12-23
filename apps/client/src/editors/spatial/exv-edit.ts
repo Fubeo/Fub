@@ -43,6 +43,7 @@ import {
 } from "./exv-geom";
 import { EXV_DEFAULT_STYLE, type ExvStyleState, type ExvSurfaceHost, type ExvToolId } from "./exv-host";
 import { center, col, exvBounds, family, num, type Pt } from "./exv-render";
+import { placeTyping, typingCaret } from "./exv-type-place";
 import { typedFile, typedValue, writeTyped, type ExvTyping } from "./exv-typed";
 import { exvWrite, type ExvCodec, type ExvElement, type ExvFile } from "./exv-scene";
 
@@ -764,35 +765,10 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
   io.stage.append(ta);
   const night = (): boolean => io.stage.closest(".exv")?.getAttribute("data-paper") === "notte";
   const place = (): void => {
-    if (!typing) return;
-    const { t: q, c } = typing;
-    const z = io.scale();
-    const fs = num(q["fontSize"], 20) * z;
-    ta.style.setProperty("--fs", `${fs}px`);
-    // Il tratto può cambiare mentre si scrive (dalle Impostazioni, da
-    // un'altra finestra): il campo prende la famiglia nuova come la tela.
-    ta.dataset.f = family(q["fontFamily"], io.hand?.() ?? true);
-    const lines = ta.value.split("\n").length;
-    const [mw] = measure(ta.value || " ", num(q["fontSize"], 20), q["fontFamily"]);
-    const w = Math.max(mw * z + fs, c ? (num(c["width"]) - 10) * z : fs * 2);
-    const h = lines * fs * 1.25 + 4;
-    let X: number, Y: number;
-    if (c) {
-      const [cx, cy] = io.screen([num(c["x"]) + num(c["width"]) / 2, num(c["y"]) + num(c["height"]) / 2]);
-      X = cx - w / 2;
-      Y = cy - h / 2;
-    } else {
-      [X, Y] = io.screen([num(q["x"]), num(q["y"])]);
-      const tw = num(q["width"]) * z;
-      if (q["textAlign"] === "center") X -= (w - tw) / 2;
-      else if (q["textAlign"] === "right") X -= w - tw;
-    }
-    ta.style.left = `${r2(X)}px`;
-    ta.style.top = `${r2(Y)}px`;
-    ta.style.width = `${r2(w)}px`;
-    ta.style.height = `${r2(h)}px`;
+    if (typing) placeTyping(ta, typing, io);
   };
-  const typeOpen = (q: ExvElement, c: ExvElement | null, isNew: boolean): void => {
+  /** Apre il campo: con `p` (un clic sul testo) il cursore va sulla lettera cliccata, senza (Invio) si sceglie tutto. */
+  const typeOpen = (q: ExvElement, c: ExvElement | null, isNew: boolean, p: Pt | null = null): void => {
     if (typing) typeDone(true);
     if (topOf(by(), c ?? q)["locked"] === true) return;
     const was = String(q["originalText"] ?? q["text"] ?? "");
@@ -805,7 +781,10 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     place();
     io.repaint();
     ta.focus({ preventScroll: true });
-    ta.select();
+    if (p && was) {
+      const at = typingCaret(ta, typing, p);
+      ta.setSelectionRange(at, at);
+    } else ta.select();
   };
   const typeNew = (p: Pt, c: ExvElement | null): void => {
     const q = newElement("text", p[0], p[1] - style.fontSize * 0.62, scene()!, style, now(), random);
@@ -816,10 +795,10 @@ export function createExvEditor(io: ExvEditIO, options: ExvEditorOptions = {}): 
     const m = by();
     const id = hit(p);
     const e = id ? m.get(id) : undefined;
-    if (e?.type === "text") return typeOpen(e, null, false);
+    if (e?.type === "text") return typeOpen(e, null, false, p);
     if (e && EXV_BOX.has(e.type)) {
       const inner = innerOf(m, e)[0];
-      return inner ? typeOpen(inner, e, false) : typeNew(p, e);
+      return inner ? typeOpen(inner, e, false, p) : typeNew(p, e);
     }
     if (e && dbl) return;
     typeNew(p, null);

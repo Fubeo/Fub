@@ -452,6 +452,11 @@ describe("ui/margin/tabs (T10)", () => {
       expect(asksBeforeLeaving(() => false)).toBe(false);
       input.focus();
       input.value = "Riferimenti";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      // Il nome tiene il posto sotto il campo: la scheda è larga quanto lui.
+      const place = container.querySelector<HTMLElement>(".mtab.editing > .mtab-name")!;
+      expect(place.contains(input)).toBe(true);
+      expect(place.textContent).toBe("Riferimenti");
       expect(asksBeforeLeaving(() => false)).toBe(true);
       expect(input.isConnected).toBe(true);
       expect(await commitFields()).toEqual([]);

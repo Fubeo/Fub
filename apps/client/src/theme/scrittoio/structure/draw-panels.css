@@ -240,11 +240,13 @@
 .draw-object[data-renaming] > .draw-object-label {
   display: none;
 }
+/* Alto meno della riga, che lo taglierebbe. */
 .draw-object-rename {
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  min-height: 32px;
+  height: 24px;
+  min-height: 0;
 }
 /* Come le azioni dei livelli del prototipo (`.svl-b`): si vedono accese, o su
    una riga che li cambia al passaggio, al fuoco e sulla riga attiva. */
@@ -388,11 +390,13 @@
 .draw-history-row[data-renaming] > .draw-history-label {
   display: none;
 }
+/* Alto meno della riga, che lo taglierebbe. */
 .draw-history-rename {
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  min-height: 32px;
+  height: 24px;
+  min-height: 0;
 }
 .draw-history-remove {
   display: flex;
