@@ -130,6 +130,7 @@ import { clearDropMarks, dropGesture, moveGroupInto, wireOutsideDrops } from "./
 import { treeArrows } from "./explorer-keys";
 import { newEntryPlace } from "../state/new-place";
 import { markChosen, mountChosenFolder } from "./explorer-chosen";
+import { dailyLevel, followNoteIcons } from "./explorer-daily";
 import { releaseExplorerVeil } from "./explorer-veil";
 import { distinguishSiblings } from "./tree-names";
 import { holdRename } from "./explorer-rename-field";
@@ -461,7 +462,7 @@ export function mountExplorer(lifetime: Lifetime): void {
     renderFileList();
     if (state.meta.pinned.some((id) => !view.existing.has(id))) void refreshFromKernel();
   }));
-  lifetime.add(on("page-icons", renderFileList));
+  followNoteIcons(fileListEl, lifetime, renderFileList);
   lifetime.add(on("reveal-folder", (folder) => void revealPath(folder, true)));
   lifetime.add(on("reveal-path", (path) => void revealPath(path, false)));
   // L'elenco dei comandi arriva dopo l'apertura del vault: un albero vuoto
@@ -941,11 +942,12 @@ function renderChildren(path: string, ul: HTMLElement): void {
   const folderNoteId = folderNoteOf(node, state.handledExtensions, legacyPages);
   const level = new Set([...node.notes, ...node.files]);
   const withExtension = namesWithExtension(node.notes, [childName(path), ...node.folders.map((sub) => childName(sub.path)), ...node.files.map(childName)]);
+  const daily = dailyLevel(path);
   for (const id of node.notes) {
     if (id === folderNoteId) continue;
     if (hides(id, level)) continue;
     const li = document.createElement("li");
-    const row = noteRow(id, { draggable: true, extension: withExtension.has(id) });
+    const row = noteRow(id, { draggable: true, extension: withExtension.has(id), daily });
     li.appendChild(row);
     treeEntry(li, row, id);
     // Una nota non si espande: `aria-expanded` su una foglia annuncia «compressa» a chi non ha niente da aprire.

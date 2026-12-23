@@ -30,7 +30,7 @@ const row = (x: Task) => ({
 });
 const PAGE = { doc: "a.md", title: "A", folder: "", mtime: "0", open: act("desk.open", { doc: "a.md" }) };
 
-function payload(cols: [string[], string[]], tasks: Task[] = []): DeskBoardPayload {
+function payload(cols: [string[], string[]], tasks: Task[] = [], hidden: string[] = []): DeskBoardPayload {
   const rows = tasks.map(row);
   const data = (tile: string): unknown =>
     tile === "tasks"
@@ -49,7 +49,7 @@ function payload(cols: [string[], string[]], tasks: Task[] = []): DeskBoardPaylo
         n: null,
         data: data(tile),
       }))) as unknown as DeskBoardPayload["cols"],
-    hidden: [],
+    hidden: hidden.map((tile) => ({ tile, show: [0, 1].map((col) => act("desk.show", { tile, col })) })) as unknown as DeskBoardPayload["hidden"],
   };
 }
 
@@ -132,6 +132,56 @@ describe("il fuoco su un compito spuntato", () => {
     show(payload(COLS, [TASKS[0]!]));
     await turn();
     expect(document.activeElement).toBe(outside);
+  });
+});
+
+describe("il fuoco su un riquadro tolto o rimesso", () => {
+  const grip = (tile: string): HTMLElement => at(`[data-tile="${tile}"] .box-grip`);
+  const chip = (tile: string): HTMLElement => at(`[data-desk-show="${tile}"]`);
+  /// «Togli» come lo dà la tastiera: il menu dei tre puntini e la sua voce. Il
+  /// ridisegno arriva più tardi, a menu chiuso.
+  async function remove(tile: string, next: DeskBoardPayload): Promise<void> {
+    const asked: ActionRef[] = [];
+    onAction = (ref) => void asked.push(ref);
+    const more = at(`[data-tile="${tile}"] .box-more`);
+    more.focus();
+    more.click();
+    [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((x) => x.textContent!.includes("Togli"))!.click();
+    await turn();
+    expect(asked).toEqual([act("desk.hide", { tile })]);
+    show(next);
+    await turn();
+  }
+
+  it("«Togli» lo dà al riquadro che ne prende il posto, poi al precedente, poi all'altra colonna", async () => {
+    show(payload(COLS));
+    await remove("recent", payload([["pinned", "tasks"], []], [], ["recent"]));
+    expect(document.activeElement).toBe(grip("tasks"));
+    await remove("tasks", payload([["pinned"], []], [], ["recent", "tasks"]));
+    expect(document.activeElement).toBe(grip("pinned"));
+    show(payload([["pinned"], ["recent"]], [], ["tasks"]));
+    await turn();
+    await remove("pinned", payload([[], ["recent"]], [], ["pinned", "tasks"]));
+    expect(document.activeElement).toBe(grip("recent"));
+  });
+
+  it("tolto l'ultimo, passa al bottone che lo rimette", async () => {
+    show(payload([[], ["tasks"]], [], ["pinned"]));
+    await remove("tasks", payload([[], []], [], ["pinned", "tasks"]));
+    expect(document.activeElement).toBe(chip("tasks"));
+  });
+
+  it("un bottone di «Rimetti:» lo dà al riquadro tornato, e un ridisegno prima di allora lo lascia lì", async () => {
+    show(payload([["pinned"], []], [], ["recent", "tasks"]));
+    chip("tasks").focus();
+    chip("tasks").click();
+    const same = payload([["pinned"], []], [], ["recent", "tasks"]);
+    show({ ...same, head: { ...same.head, late: 1 } });
+    await turn();
+    expect(document.activeElement).toBe(chip("tasks"));
+    show(payload([["pinned"], ["tasks"]], TASKS, ["recent"]));
+    await turn();
+    expect(document.activeElement).toBe(grip("tasks"));
   });
 });
 

@@ -9,7 +9,7 @@ import type { NodeMeta } from "../grafo/paint/types";
 import { createPathView, type PathView } from "../grafo/path-view";
 import { readGraphPayload } from "../grafo/payload";
 import { errorText } from "../host/errors";
-import { onLanguage, t } from "../i18n/strings";
+import { onLanguage, plural, t } from "../i18n/strings";
 import { pageName } from "../rules/mirrored";
 import { openWikilink } from "../state/document-controller";
 import { openDocumentBeside } from "../state/document-controller-open";
@@ -314,7 +314,7 @@ function renderGraph(host: HTMLElement, payload: unknown, onAction: OnAction): (
       if (remaining > 0) {
         const more = doc.createElement("span");
         more.className = "graph-list-more";
-        more.textContent = t("grafo.list.more", { n: remaining });
+        more.textContent = plural(remaining, "grafo.list.more.one", "grafo.list.more");
         listPager.replaceChildren(prevBtn, info, nextBtn, more);
       } else {
         listPager.replaceChildren(prevBtn, info, nextBtn);

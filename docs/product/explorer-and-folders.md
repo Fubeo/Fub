@@ -105,7 +105,12 @@ gli XMP con `craft.tree-show-xmp` ([File Craft](craft-files.md)). La regola è
 `hiddenInTree` in `apps/client/src/panels/explorer-hiding.ts`.
 
 Un documento che non è una nota dice il suo formato con l'icona: un Word, un
-foglio, un disegno, una Base (`.base`, l'icona delle raccolte). Quando il
+foglio, un disegno, una Base (`.base`, l'icona delle raccolte). Una nota del
+giorno senza un'icona scelta ha il calendario, come nella Scrivania: è quella
+che sta nella cartella delle giornaliere col nome che il loro formato scrive
+(`daily.folder`, `daily.format`), sottocartelle del formato comprese; le altre
+note hanno il foglietto. Fra le appuntate c'è la puntina al posto di ogni
+icona. Quando il
 nome senza estensione di un documento è anche quello di un'altra voce dello
 stesso livello (`Indice letture.md` e `Indice letture.base`, una cartella o un
 file accanto) o della cartella che lo contiene (`Progetti/Progetti.base` sotto

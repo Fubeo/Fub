@@ -11,7 +11,7 @@
 //   passa al disegno, all'inquadratura e ai tondi dei collegamenti;
 // - l'ora dei passi è `relativeTime`, che sopra l'ora aggiunge il giorno.
 
-import { t } from "../../i18n/strings";
+import { plural, t } from "../../i18n/strings";
 import { t as drawT } from "./strings";
 import { icon as shellIcon } from "../../ui/icons";
 import { relativeTime } from "../../ui/when";
@@ -166,7 +166,7 @@ export function createExvSide(deps: ExvSideDeps): ExvSide {
           `<span class="svl-acts">${btn("eye", hid, "eyeoff", "eye", t("exv.side.eye.show"), t("exv.side.eye.hide"), true)}${btn("lock", lock, "lock", "unlock", t("exv.side.lock.open"), t("exv.side.lock.close"), edit)}</span></div>`,
       );
     }
-    if (L.length > EXV_LAYERS_MAX) out.push(`<div class="svl-say" data-k="layers-more">${esc(t("exv.side.layers.more", { n: L.length - EXV_LAYERS_MAX }))}</div>`);
+    if (L.length > EXV_LAYERS_MAX) out.push(`<div class="svl-say" data-k="layers-more">${esc(plural(L.length - EXV_LAYERS_MAX, "exv.side.layers.more.one", "exv.side.layers.more"))}</div>`);
     return out.join("");
   };
 

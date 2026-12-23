@@ -10,7 +10,7 @@
 // Una conferma sì/no invece non sta qui: è una sola in tutta l'app, quella di
 // `host/dialog.ts`, la superficie che la piattaforma disegna e che una shell
 // sostituisce in un file.
-import { t } from "../i18n/strings";
+import { plural, t } from "../i18n/strings";
 import { trapFocus } from "./a11y";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { enterSurface, exitSurface } from "./motion";
@@ -229,7 +229,7 @@ export function pickFromList<T>(options: PickOptions<T>): Promise<T | null> {
     const more = document.createElement("p");
     more.className = "palette-help";
     more.hidden = !options.more;
-    if (options.more) more.textContent = t("dialog.more", { n: options.more });
+    if (options.more) more.textContent = plural(options.more, "dialog.more.one", "dialog.more");
     let visible: PickItem<T>[] = [];
     let selected = Math.max(0, options.items.findIndex((item) => options.current !== undefined && item.value === options.current));
     // Una miniatura per voce, fatta una volta: l'elenco si ridisegna a ogni

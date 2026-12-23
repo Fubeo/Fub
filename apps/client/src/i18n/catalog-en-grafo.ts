@@ -32,6 +32,7 @@ export const EN_GRAFO = {
   "grafo.list.label": "Graph notes",
   "grafo.list.open": "Open {doc}",
   "grafo.list.more": "…and {n} more notes",
+  "grafo.list.more.one": "…and one more note",
   "grafo.list.empty": "No nodes on this page.",
   "grafo.list.previous": "Previous page",
   "grafo.list.next": "Next page",

@@ -264,11 +264,13 @@ mod store;
 mod view;
 mod view_tree;
 
+#[cfg(test)]
+use crate::counted::counted;
 pub use catalog::catalog;
 pub use commands::VersioningCommands;
 use diff::{comparison, row};
 #[cfg(test)]
-use diff::{counted, line_diff, Change, DIFF_MAX_LINES};
+use diff::{line_diff, Change, DIFF_MAX_LINES};
 pub use handler::VersioningHandler;
 #[cfg(test)]
 use persist::fresh_dir;

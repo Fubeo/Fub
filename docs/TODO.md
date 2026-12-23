@@ -55,8 +55,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Margine ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-margine/PLAN.md))
 
-- lieve · Scrivania e dintorni: «altre note» del calendario (`calendario.altreNote`) e i testi di ripiego Rust (`S_MORE`, `S_TASKS_UNREAD`) non hanno il singolare; nell'albero le note del giorno senza icona non hanno il calendario del prototipo; dopo «Togli» o «Rimetti:» il fuoco può perdersi (letto, da provare)
-
 ## Impostazioni ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-impostazioni/PLAN.md))
 
 ## Segnalazioni aperte

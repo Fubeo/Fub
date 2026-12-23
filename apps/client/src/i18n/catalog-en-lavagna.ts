@@ -284,6 +284,7 @@ export const EN_LAVAGNA: Record<keyof typeof IT_LAVAGNA, string> = {
   "exv.side.layers.empty.edit": "What you draw shows up here, topmost first.",
   "exv.side.layers.empty.read": "Switch to Edit to draw.",
   "exv.side.layers.more": "And {n} more: pick them on the drawing.",
+  "exv.side.layers.more.one": "And one more: pick it on the drawing.",
   "exv.side.eye.show": "Show",
   "exv.side.eye.hide": "Hide from view",
   "exv.side.lock.open": "Unlock",

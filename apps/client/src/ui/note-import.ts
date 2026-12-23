@@ -39,7 +39,7 @@ import { asPluginError, errorText } from "../host/errors";
 import { api } from "../host/ipc";
 import { vaultFolders } from "../host/query";
 import type { CommandOutcome, TransferNote } from "../host/contract";
-import { t } from "../i18n/strings";
+import { plural, t } from "../i18n/strings";
 import { onEvent } from "../state/kernel";
 import { nameJob, queuedJob } from "../panels/activity";
 import { state } from "../state/store";
@@ -524,7 +524,7 @@ export function openNoteImport(prefill: Readonly<Record<string, string>>, host: 
     const count = tally(result.documents);
     const lines = element("ul", "note-import-docs");
     for (const doc of result.documents.slice(0, LISTED)) lines.append(element("li", `note-import-doc is-${doc.outcome.kind}`, docLine(doc)));
-    if (result.documents.length > LISTED) lines.append(element("li", "note-import-more", t("import.more", { count: result.documents.length - LISTED })));
+    if (result.documents.length > LISTED) lines.append(element("li", "note-import-more", plural(result.documents.length - LISTED, "import.more.one", "import.more")));
     const children: Node[] = [
       element("h3", "note-import-plan-title", heading),
       element("p", "note-import-tally", t("import.tally", count)),
