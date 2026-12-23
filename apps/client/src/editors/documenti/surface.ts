@@ -33,6 +33,7 @@ import { revealCaret } from "./geometry";
 import { animate } from "../../moto/animate";
 import { notify } from "../../ui/notify";
 import { createInkPainter } from "./paint/ink";
+import { bandFor, covers, type Band } from "./paint/bands";
 import { createPainter, type Painter } from "./paint/tiles";
 import {
   createPartContext,
@@ -153,6 +154,8 @@ function nameOf(documentId: string): string {
 interface PaperRec {
   readonly el: HTMLElement;
   list: DocPageList | null;
+  /** La versione della pagina: la stessa per le fasce che se ne chiedono finché non cambia. */
+  stamp: object;
 }
 
 /** I comandi che non cambiano il documento e mettono la selezione in un punto scelto da chi li dà. */
@@ -303,10 +306,15 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     onStale: schedule,
     ...(deps.paintContext ? { context: deps.paintContext } : {}),
   });
+  /** La pagina è cambiata: la lista è da richiedere, e i tasselli restano finché non arriva. */
+  const outdate = (rec: PaperRec): void => {
+    rec.list = null;
+    rec.stamp = {};
+  };
   /** Tutto da ridipingere: caratteri o immagini nuovi, un altro riquadro che ha scritto, il documento riaperto. */
   const repaint = (): void => {
     painter.invalidate();
-    for (const rec of recs) rec.list = null;
+    for (const rec of recs) outdate(rec);
     schedule();
   };
   // Caratteri e immagini arrivano al motore: le tessere già dipinte li aspettavano.
@@ -351,7 +359,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
         const paper = el("div", "dx-paper");
         paper.append(el("i", "dx-guide"));
         papers.append(paper);
-        rec = recs[i] = { el: paper, list: null };
+        rec = recs[i] = { el: paper, list: null, stamp: {} };
         if (moving) animate(paper, { from: { opacity: 0, y: 18, scale: 0.985 }, spring: "soft", whenReduced: "none" });
       }
       rec.el.style.setProperty("--t", `${tops[i]}`);
@@ -370,11 +378,11 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     changed();
   };
 
-  const fetchList = (page: number): void => {
+  const fetchList = (page: number, band: Band | null): void => {
     const id = engine.docId;
     if (id === null || pending.has(page)) return;
     pending.add(page);
-    void engine.client.display(id, page).then(
+    void engine.client.display(id, page, { band }).then(
       (list) => {
         pending.delete(page);
         if (closed || engine.docId !== id) return;
@@ -404,23 +412,24 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     let painted = false;
     for (const i of near.paint) {
       const rec = recs[i]!;
-      if (!rec.list) {
-        fetchList(i);
-        continue;
-      }
+      const { w, h } = sizes[i]!;
       const top = tops[i]! * u;
-      painter.paint(rec.el, rec.list.list, {
+      const view = {
         pxPerPt: u,
         dpr,
-        visible: { left, top: v0 - vh / 2 - top, right: left + (scroll.clientWidth || sizes[i]!.w * u), bottom: v0 + 1.5 * vh - top },
-      });
+        visible: { left, top: v0 - vh / 2 - top, right: left + (scroll.clientWidth || w * u), bottom: v0 + 1.5 * vh - top },
+      };
+      const { need, ask } = bandFor(h, painter.span(w, h, view), vh / u);
+      if (!rec.list || !covers(rec.list.list, need)) fetchList(i, ask);
+      if (!rec.list) continue;
+      painter.paint(rec.el, rec.list.list, view, rec.stamp);
       painted = true;
     }
     for (const i of near.release) {
       const rec = recs[i]!;
       if (rec.list === null) continue;
       painter.release(rec.el);
-      rec.list = null;
+      outdate(rec);
     }
     if (painted) reveal();
   }
@@ -691,10 +700,14 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       }, (error: unknown) => console.warn("documenti: le pagine non si rimisurano", error));
     }
     if (count) return;
-    for (const page of outcome.dirtyPages) {
-      const rec = recs[page];
-      if (rec) rec.list = null;
-    }
+    recs.forEach((rec, page) => {
+      const y = rec.list?.list.y;
+      // Di una lista che il motore non segue più non si sa se è cambiata, e di una fascia non si
+      // sa del resto della pagina.
+      const known = !outcome.checked || !rec.list || outcome.checked.some(([p, from, to]) => p === page && from === y?.[0] && to === y?.[1]);
+      if (!known || outcome.dirtyPages.includes(page)) outdate(rec);
+      else if (outcome.checked && y) painter.stale(rec.el, y);
+    });
     schedule();
   };
   // I segni di revisione sono spariti o tornati: le pagine, e il posto del cursore.
@@ -846,7 +859,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       return engine.setDrawing(selection, made);
     }, { chooses: () => true }),
     media: async (key) => engine.client.media(whenOpen(), key),
-    display: async (page) => engine.client.display(whenOpen(), page),
+    display: async (page, band) => engine.client.display(whenOpen(), page, { band: band ?? null, watch: false }),
     hit: async (page, x, y, header, story) => engine.client.hit(whenOpen(), page, x, y, header, story),
     seen: async (page, x, y) => engine.client.seen(whenOpen(), page, x, y),
     async caret(of) {

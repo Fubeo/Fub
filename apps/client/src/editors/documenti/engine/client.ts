@@ -14,6 +14,7 @@
 
 import type {
   DocCaret,
+  DocCheckedList,
   DocCommandState,
   DocDrawing,
   DocFontNeed,
@@ -81,6 +82,8 @@ export interface DocCommandOutcome {
   readonly result: unknown;
   readonly pageCount: number;
   readonly dirtyPages: readonly number[];
+  /** Le liste seguite che `dirtyPages` ha guardato; senza, le pagine non sono cambiate. */
+  readonly checked?: readonly DocCheckedList[];
   readonly selection: DocSelection;
   readonly caret: DocCaret | null;
   /** I rettangoli che la selezione colora, in punti; vuoti per un cursore. */
@@ -135,6 +138,13 @@ export interface DocProofRects {
   readonly revision: number;
 }
 
+export interface DocDisplayOptions {
+  /** Solo questa fascia della pagina, in punti (`paint/bands.ts`). */
+  readonly band?: readonly [number, number] | null;
+  /** Predefinito sì. */
+  readonly watch?: boolean;
+}
+
 export interface DocPageList {
   readonly page: number;
   readonly revision: number;
@@ -151,7 +161,8 @@ export interface DocWorkerClient {
   objects(docId: number, ask: DocObjectsAsk): Promise<DocObjects>;
   /** Mette un disegno di Fub alla selezione, o ne cambia uno; il suo posto è in `result.pos`. */
   setDrawing(docId: number, selection: DocSelection | null, drawing: DocDrawing): Promise<DocCommandOutcome>;
-  display(docId: number, page: number): Promise<DocPageList>;
+  /** La lista di una pagina; con `watch` a `false` i comandi dopo non dicono se è cambiata. */
+  display(docId: number, page: number, options?: DocDisplayOptions): Promise<DocPageList>;
   pageSize(docId: number, page: number): Promise<DocPageSize>;
   /**
    * La posizione di un punto: nel testo che si vede lì (il corpo, una casella, una nota), o con `header`
@@ -206,6 +217,7 @@ const outcomeOf = (r: ResultOf<"cmd">): DocCommandOutcome => ({
   result: r.result,
   pageCount: r.pageCount,
   dirtyPages: r.dirtyPages,
+  ...(r.checked ? { checked: r.checked } : {}),
   selection: r.selection,
   caret: r.caret,
   rects: r.rects,
@@ -389,9 +401,9 @@ export function createDocWorkerClient(
     setDrawing(docId, selection, drawing) {
       return enqueue(docId, async (handle) => outcomeOf(await send({ type: "setDrawing", docId: handle, selection, drawing }, "cmd")));
     },
-    display(docId, page) {
+    display(docId, page, { band = null, watch = true } = {}) {
       return enqueue(docId, async (handle) => {
-        const r = await send({ type: "display", docId: handle, page }, "display");
+        const r = await send({ type: "display", docId: handle, page, ...(band ? { band } : {}), ...(watch ? {} : { watch }) }, "display");
         return { page: r.page, revision: r.revision, list: r.list };
       });
     },

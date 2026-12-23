@@ -37,8 +37,8 @@ pub(crate) fn place_para(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, blo
         p.section.is_none()
             && ctx.quiet_marks.binary_search(&block).is_err()
             && ctx.stacked_marks.binary_search(&block).is_err()
-            && !ctx.doc.styles.resolve_para(&p.props).page_break_before
-            && !ctx.doc.styles.resolve_para(&p.props).bidi
+            && !ctx.resolve_para(&p.props).page_break_before
+            && !ctx.resolve_para(&p.props).bidi
     });
     match goes_on {
         Some(j) => place_para_joined(ctx, pb, p, (block, body_top), j),
@@ -49,7 +49,7 @@ pub(crate) fn place_para(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, blo
         pb.joint = pb.page().and_then(|page| {
             page.items.iter().rev().find_map(|it| match it {
                 Placed::Lines { story: StoryRef::Body, path: at, para, l0, l1, x, y, turn: TextDirection::Horizontal, .. } if *at == path => {
-                    let room = if *l1 >= para.lines.len() { Rooms::of(ctx, block, para).bottom } else { 0.0 };
+                    let room = if *l1 >= para.lines.len() { Rooms::of(Rooms::joins(ctx, block), para).bottom } else { 0.0 };
                     Joint::after(para, (*l0, *l1), block, (*x, *y), room)
                 }
                 _ => None,
@@ -86,7 +86,7 @@ fn place_para_joined(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, (block,
     // The shared line is at least as tall as the first paragraph's, with its bottom border: what
     // follows starts below it.
     if (pb.pages.len(), pb.col) == (j.page, j.col) {
-        pb.y = pb.y.max(j.bottom() + ctx.doc.styles.resolve_para(&q.props).space_after);
+        pb.y = pb.y.max(j.bottom() + ctx.resolve_para(&q.props).space_after);
     }
 }
 
@@ -103,7 +103,7 @@ fn place_page_text_frame(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, blo
     if pb.web {
         return false;
     }
-    let Some(fr) = ctx.doc.styles.resolve_para_in(&p.props, None).frame else { return false };
+    let Some(fr) = ctx.resolve_para_in(&p.props, None).frame.clone() else { return false };
     if fr.h_anchor != "page" || fr.v_anchor != "page" {
         return false;
     }
@@ -319,9 +319,14 @@ struct Rooms {
 }
 
 impl Rooms {
-    fn of(ctx: &Ctx, block: usize, pl: &ParaLayout) -> Self {
-        let above = joined(ctx.doc, &ctx.doc.body, block, block.checked_sub(1), None);
-        let below = joined(ctx.doc, &ctx.doc.body, block, Some(block + 1), None);
+    /// Whether body paragraph `block` shares its borders with the one above and the one below:
+    /// asked once per paragraph, as it doesn't depend on how the paragraph is laid out.
+    fn joins(ctx: &Ctx, block: usize) -> (bool, bool) {
+        let to = |other| joined(ctx, &ctx.doc.body, block, other, None);
+        (to(block.checked_sub(1)), to(Some(block + 1)))
+    }
+
+    fn of((above, below): (bool, bool), pl: &ParaLayout) -> Self {
         let own = Edges::own(pl, 0, pl.lines.len()).sharing(pl);
         Rooms { above, below, top: if above { 0.0 } else { own.top }, bottom: if below { 0.0 } else { own.bottom } }
     }
@@ -407,7 +412,7 @@ impl<'a> Flow<'a> {
         // Floating objects anchored here join the page's wrap areas before the text is laid out; if
         // the paragraph then starts somewhere else (another column or page, or contextual spacing
         // drops its space before), they are placed again there.
-        let space_before = ctx.doc.styles.resolve_para(&p.props).space_before;
+        let space_before = ctx.resolve_para(&p.props).space_before;
         let excl_mark = pb.excl.len();
         let guess = pb.y + space_before;
         let label = ctx.next_label(p);
@@ -1169,7 +1174,8 @@ fn place_para_in_flow(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block:
     }
     let before = f.gap_before(ctx, pb, broke_before);
     pb.y += before;
-    let mut rooms = Rooms::of(ctx, block, &f.pl);
+    let joins = Rooms::joins(ctx, block);
+    let mut rooms = Rooms::of(joins, &f.pl);
     let applied_before = f.keep_together(ctx, pb, rooms, before);
     // A different top only matters when there is something to wrap around.
     if spot(pb) != placed_at || ((pb.y - f.guess).abs() > 0.01 && !pb.excl.is_empty()) {
@@ -1179,9 +1185,9 @@ fn place_para_in_flow(ctx: &mut Ctx, pb: &mut PageBuilder, p: &Paragraph, block:
     }
     while f.l0 < f.n() {
         // A paragraph moved on from the shared line (`unjoin`) is laid out again with borders of its own.
-        rooms = Rooms::of(ctx, block, &f.pl);
+        rooms = Rooms::of(joins, &f.pl);
         f.keep_again(ctx, pb, rooms);
-        rooms = Rooms::of(ctx, block, &f.pl);
+        rooms = Rooms::of(joins, &f.pl);
         f.place_due_late(ctx, pb);
         f.relay_wrap(ctx, pb);
         f.relay_pages(ctx, pb);
@@ -1331,7 +1337,7 @@ fn space_after_kept(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::Resolv
         return 0.0;
     }
     if let Some(Block::Para(next)) = ctx.doc.body.get(block + 1).map(|b| &**b) {
-        let nrp = ctx.doc.styles.resolve_para(&next.props);
+        let nrp = ctx.resolve_para(&next.props);
         if nrp.style == rp.style && rp.contextual_spacing {
             return 0.0;
         }
@@ -1352,7 +1358,7 @@ fn gap_after(ctx: &Ctx, block: usize, rp: &wordcraft_doc::resolve::ResolvedPara,
         return 0.0;
     }
     let Some(Block::Para(next)) = ctx.doc.body.get(block + 1).map(|b| &**b) else { return after };
-    let nrp = ctx.doc.styles.resolve_para(&next.props);
+    let nrp = ctx.resolve_para(&next.props);
     // The next paragraph's contextual spacing, and automatic spacing between two list items,
     // drop its own space before.
     let dropped = (nrp.style == rp.style && nrp.contextual_spacing) || (listed && nrp.before_auto && ctx.has_label(next));
@@ -1379,7 +1385,7 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
     match ctx.doc.body.get(block + 1).map(|b| &**b) {
         Some(Block::Para(p)) => {
             // Keep list indents and label metrics without consuming the document counters.
-            let rp = ctx.doc.styles.resolve_para(&p.props);
+            let rp = ctx.resolve_para(&p.props);
             let label =
                 p.props.numbering.or(rp.numbering).filter(|n| n.num != 0).and_then(|n| counters.next_label_indexed(&ctx.numbering, n.num, n.level));
             let pl = match ctx.para_ahead(p, width, label.clone()) {
@@ -1411,21 +1417,21 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, depth: usize, new_pa
             };
             // Its border room, unless it joins the paragraph before (or after) in one box.
             let own = Edges::own(&pl, 0, pl.lines.len());
-            let top = if joined(ctx.doc, &ctx.doc.body, block + 1, Some(block), None) { 0.0 } else { own.top };
+            let top = if joined(ctx, &ctx.doc.body, block + 1, Some(block), None) { 0.0 } else { own.top };
             // Contextual spacing and automatic spacing between list items drop this paragraph's space before (#9208).
             let prev_para = ctx.doc.body.get(block).and_then(|b| match &**b {
                 Block::Para(prev) => Some(prev),
                 _ => None,
             });
             let dropped_before = prev_para.is_some_and(|prev| {
-                let prp = ctx.doc.styles.resolve_para(&prev.props);
+                let prp = ctx.resolve_para(&prev.props);
                 (pl.rp.style == prp.style && pl.rp.contextual_spacing) || (pl.rp.before_auto && ctx.has_label(prev) && ctx.has_label(p))
             });
             let space_before = if dropped_before { 0.0 } else { pl.rp.space_before };
             // The paragraph closing the section, when the next section starts a new page, keeps
             // with nothing on this page (Word ignores its Keep with next).
             if pl.rp.keep_next && depth < 8 && !(new_page && p.section.is_some()) {
-                let bottom = if joined(ctx.doc, &ctx.doc.body, block + 1, Some(block + 2), None) { 0.0 } else { own.bottom };
+                let bottom = if joined(ctx, &ctx.doc.body, block + 1, Some(block + 2), None) { 0.0 } else { own.bottom };
                 space_before + top + pl.height + bottom + pl.rp.space_after + next_first_line(ctx, block + 1, width, depth + 1, new_page, counters)
             } else {
                 // The room this one needs to start on the page with the kept paragraph before

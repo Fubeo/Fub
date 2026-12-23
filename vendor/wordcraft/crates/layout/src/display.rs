@@ -14,6 +14,7 @@ use crate::math::MItem;
 use crate::para::{ClKind, LineEnd, ParaLayout};
 use crate::{Page, Placed};
 
+mod band;
 mod glyphs;
 mod lines;
 mod objects;
@@ -21,6 +22,7 @@ mod options;
 mod page;
 mod paint;
 
+pub use band::Band;
 pub(crate) use glyphs::author_order;
 pub use glyphs::{CHECK_BOX_INSET, check_box, text_color, upright_in_vertical};
 #[cfg(test)]
@@ -30,7 +32,7 @@ pub(crate) use objects::inline_rect;
 pub use objects::{graphic_draws, seg_path};
 pub use options::{BalloonMode, ChangeBar, CommentDisplay, DeleteMark, DisplayOptions, FormattingMarks, InsertMark, MarkupOptions};
 pub(crate) use page::rule_width;
-pub use page::{CHANGE_BAR, ItemDisplay, MOVE_COLOR, object_display, page_display, page_layers, revision_color};
+pub use page::{CHANGE_BAR, ItemDisplay, MOVE_COLOR, object_display, page_display, page_layers, page_layers_in, revision_color};
 pub use paint::{Paint, Stroke, paint_for};
 
 #[derive(Clone, Debug)]

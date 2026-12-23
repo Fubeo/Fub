@@ -19,7 +19,7 @@
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -28,7 +28,7 @@ use wordcraft_engine::cmd::table_mouse;
 use wordcraft_engine::layout::DocLayout;
 use wordcraft_engine::{CmdError, Selection, Session};
 use wordcraft_geom::Rect;
-use wordcraft_layout::display::{page_layers, DisplayOptions};
+use wordcraft_layout::display::{page_layers, page_layers_in, Band, DisplayOptions};
 
 use crate::cells::{KeptBlocks, PaneSelection};
 use crate::clicks;
@@ -180,6 +180,36 @@ struct CaretRequest {
     page: Option<usize>,
 }
 
+/// Da che cosa viene una lista di pagina: con la stessa impaginazione e la stessa
+/// vista la lista è la stessa. L'impaginazione è nuova a ogni cambio del
+/// documento; tenerla debole la lascia andare, ma il suo posto in memoria non passa
+/// a un'altra.
+struct Drawn {
+    layout: Weak<DocLayout>,
+    markup: bool,
+    hide_ink: bool,
+}
+
+impl PartialEq for Drawn {
+    fn eq(&self, other: &Self) -> bool {
+        self.layout.ptr_eq(&other.layout)
+            && (self.markup, self.hide_ink) == (other.markup, other.hide_ink)
+    }
+}
+
+/// Una lista di pagina data.
+struct KnownPage {
+    page: usize,
+    /// La fascia di cui è la lista, o la pagina intera.
+    band: Option<Band>,
+    list: String,
+    from: Drawn,
+    /// Se la finestra ha chiesto proprio questa lista. Una rifatta da un comando
+    /// aspetta di essere chiesta: al comando dopo, se nessuno l'ha voluta (un
+    /// altro tasto era già in fila, la fascia non si vede più), non si rifà.
+    taken: bool,
+}
+
 /// Un documento aperto.
 pub(crate) struct Doc {
     pub(crate) session: Session,
@@ -187,7 +217,10 @@ pub(crate) struct Doc {
     /// che il worker confronta con la sua.
     pub(crate) revision: u64,
     /// Le ultime liste di pagina date, la più recente in fondo.
-    known: VecDeque<(usize, String)>,
+    known: VecDeque<KnownPage>,
+    /// Quante liste di pagina sono state fatte, per provare il costo.
+    #[cfg(test)]
+    pub(crate) drawn_lists: usize,
     /// Dove stanno le revisioni del corpo, con la revisione locale a cui
     /// sono state lette: si rileggono solo dopo un cambio.
     changes: Option<(u64, Vec<(Pos, Pos)>)>,
@@ -205,7 +238,16 @@ pub(crate) struct Doc {
 }
 
 impl Doc {
-    fn page_list(&mut self, layout: &DocLayout, page: usize) -> Result<String, Failure> {
+    fn page_list(
+        &mut self,
+        layout: &DocLayout,
+        page: usize,
+        band: Option<Band>,
+    ) -> Result<String, Failure> {
+        #[cfg(test)]
+        {
+            self.drawn_lists += 1;
+        }
         let pg = layout.pages.get(page).ok_or_else(|| Failure::page(page))?;
         // Come l'impaginazione: senza i segni di revisione se la vista non li mostra.
         let options = DisplayOptions {
@@ -213,33 +255,76 @@ impl Doc {
             hide_ink: self.session.view.hide_ink,
             ..DisplayOptions::default()
         };
-        let [(_, header), (_, body)] = page_layers(&self.session.doc, pg, &options);
-        Ok(page_json(pg.w, pg.h, &header, &body))
+        let [(_, header), (_, body)] = match band {
+            Some(band) => page_layers_in(&self.session.doc, pg, band, &options),
+            None => page_layers(&self.session.doc, pg, &options),
+        };
+        Ok(page_json(pg.w, pg.h, band, &header, &body))
     }
 
-    fn remember(&mut self, page: usize, list: String) {
-        self.known.retain(|(p, _)| *p != page);
+    fn drawn(&self, layout: &Arc<DocLayout>) -> Drawn {
+        Drawn {
+            layout: Arc::downgrade(layout),
+            markup: self.session.view.show_markup,
+            hide_ink: self.session.view.hide_ink,
+        }
+    }
+
+    fn remember(&mut self, page: usize, band: Option<Band>, list: String, from: Drawn) {
+        self.known
+            .retain(|known| (known.page, known.band) != (page, band));
         if self.known.len() == MAX_KNOWN_PAGES {
             self.known.pop_front();
         }
-        self.known.push_back((page, list));
+        self.known.push_back(KnownPage {
+            page,
+            band,
+            list,
+            from,
+            taken: true,
+        });
     }
 
     /// Rifà le pagine ricordate e dà quelle cambiate; dimentica quelle che non
-    /// ci sono più.
-    fn refresh(&mut self, layout: &DocLayout) -> Vec<usize> {
+    /// ci sono più, e quelle già cambiate che nessuno ha richiesto.
+    fn refresh(&mut self, layout: &Arc<DocLayout>) -> Vec<usize> {
         let mut dirty = Vec::new();
-        let known: Vec<(usize, String)> = self.known.drain(..).collect();
-        for (page, old) in known {
-            if let Ok(new) = self.page_list(layout, page) {
-                if new != old {
+        for known in std::mem::take(&mut self.known) {
+            let (page, band) = (known.page, known.band);
+            if !known.taken {
+                dirty.push(page);
+                continue;
+            }
+            if let Ok(list) = self.page_list(layout, page, band) {
+                let same = list == known.list;
+                if !same {
                     dirty.push(page);
                 }
-                self.known.push_back((page, new));
+                let from = self.drawn(layout);
+                self.known.push_back(KnownPage {
+                    page,
+                    band,
+                    list,
+                    from,
+                    taken: same,
+                });
             }
         }
         dirty.sort_unstable();
+        dirty.dedup();
         dirty
+    }
+
+    /// Le liste ricordate, quelle che `dirty` conosce: `[pagina]`, o `[pagina, da, a]`
+    /// per una fascia. Di ogni altra lista la finestra non sa se è cambiata.
+    fn checked(&self) -> Vec<Value> {
+        self.known
+            .iter()
+            .map(|known| match known.band {
+                Some(band) => json!([known.page, band.top, band.bottom]),
+                None => json!([known.page]),
+            })
+            .collect()
     }
 
     fn caret(&mut self, layout: &DocLayout) -> Value {
@@ -332,7 +417,8 @@ impl Doc {
     ) -> String {
         let after = self.session.layout();
         let ink_hidden = std::mem::replace(&mut self.ink_hidden, self.session.view.hide_ink);
-        let dirty = if Arc::ptr_eq(before, &after) && ink_hidden == self.ink_hidden {
+        let same = Arc::ptr_eq(before, &after) && ink_hidden == self.ink_hidden;
+        let dirty = if same {
             Vec::new()
         } else {
             self.refresh(&after)
@@ -349,6 +435,10 @@ impl Doc {
             "revision": self.revision.to_string(),
             "geometry": geometry::stamp(&self.session.doc, &after),
         });
+        // Senza, non è cambiata nessuna pagina.
+        if !same {
+            answer["checked"] = json!(self.checked());
+        }
         if !self.session.also_selected.is_empty() {
             answer["also"] = json!(self.session.also_selected);
         }
@@ -449,6 +539,8 @@ impl Docs {
                 session,
                 revision: 0,
                 known: VecDeque::new(),
+                #[cfg(test)]
+                drawn_lists: 0,
                 changes: None,
                 ink: None,
                 ink_hidden: false,
@@ -566,12 +658,36 @@ impl Docs {
         Ok(doc.outcome(&before, result, req.pane.as_deref()))
     }
 
-    /// La lista di disegno di una pagina (vedi [`crate::display`]).
+    /// La lista di disegno di una pagina intera (vedi [`crate::display`]).
     pub fn display(&mut self, handle: Handle, page: usize) -> Result<String, Failure> {
+        self.display_in(handle, page, None, true)
+    }
+
+    /// Come [`Docs::display`], anche solo per una fascia della pagina: tutto quello
+    /// che ci si vede, nell'ordine della pagina. Con `watch` la lista si ricorda, e
+    /// i comandi dopo dicono se è cambiata.
+    pub fn display_in(
+        &mut self,
+        handle: Handle,
+        page: usize,
+        band: Option<Band>,
+        watch: bool,
+    ) -> Result<String, Failure> {
         let doc = self.doc(handle)?;
         let layout = doc.session.layout();
-        let list = doc.page_list(&layout, page)?;
-        doc.remember(page, list.clone());
+        let from = doc.drawn(&layout);
+        // Dopo un comando la lista è già fatta: serviva a sapere se è cambiata.
+        let ready = doc
+            .known
+            .iter()
+            .find(|known| (known.page, known.band) == (page, band) && known.from == from);
+        let list = match ready {
+            Some(known) => known.list.clone(),
+            None => doc.page_list(&layout, page, band)?,
+        };
+        if watch {
+            doc.remember(page, band, list.clone(), from);
+        }
         Ok(list)
     }
 

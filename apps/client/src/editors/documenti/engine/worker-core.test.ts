@@ -55,6 +55,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
       result: null,
       pages: 2,
       dirty: [0],
+      checked: [[0], [1, 500, 900]],
       sel: { anchor: { story: "body", path: [0], off: 3 }, focus: { story: { part: 2 }, path: [0, 1, 0, 0], off: 4 } },
       caret: { page: 0, x: 80, top: 70, height: 13, width: 1 },
       rects: [[0, 72, 60, 8, 13]],
@@ -72,7 +73,7 @@ function fakeBridge(answers: Partial<Record<keyof DocxWasmExports, (...args: num
       revision: "2",
       geometry: "00000000000000a4",
     }),
-    fub_display: answer("fub_display", { w: 595.3, h: 841.9, skip: 0, d: [] }),
+    fub_display_in: answer("fub_display_in", { w: 595.3, h: 841.9, skip: 0, d: [] }),
     fub_hit: answer("fub_hit", { pos: null }),
     fub_caret: answer("fub_caret", { caret: null, rects: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } } }),
     fub_state: answer("fub_state", STATE),
@@ -127,6 +128,7 @@ describe("il cuore del worker", () => {
         type: "cmd",
         revision: 1,
         dirtyPages: [0],
+        checked: [[0], [1, 500, 900]],
         selection: { focus: { story: { part: 2 }, path: [0, 1, 0, 0], off: 4 } },
         caret: { page: 0, x: 80 },
         rects: [{ page: 0, x: 72, y: 60, w: 8, h: 13 }],
@@ -209,16 +211,18 @@ describe("il cuore del worker", () => {
 
   it("una risposta di forma inattesa è invalid_reply, mai un valore a metà", async () => {
     const cases: [DocWorkerRequest, Partial<Record<keyof DocxWasmExports, () => unknown>>][] = [
-      [{ type: "display", docId: 1, page: 0 }, { fub_display: () => ({ w: 1, h: 1, skip: 0, d: [{ k: "nuovo" }] }) }],
+      [{ type: "display", docId: 1, page: 0 }, { fub_display_in: () => ({ w: 1, h: 1, skip: 0, d: [{ k: "nuovo" }] }) }],
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: null, caret: null, revision: "1" }) }],
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, revision: 3 }) }],
       // Un rettangolo della selezione senza l'altezza.
       [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ pages: 1, dirty: [], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, rects: [[0, 1, 2, 3]], revision: "3" }) }],
+      // Le liste guardate da un comando: una fascia senza la fine.
+      [{ type: "cmd", docId: 1, selection: null, command: "a" }, { fub_cmd: () => ({ result: null, pages: 1, dirty: [], checked: [[0, 100]], sel: { anchor: { story: "body", path: [0], off: 0 }, focus: { story: "body", path: [0], off: 0 } }, caret: null, rects: [], revision: "1", geometry: "0" }) }],
       // Le misure della pagina senza i margini, e una parte che non è un numero.
       [{ type: "pageSize", docId: 1, page: 0 }, { fub_page_size: () => ({ w: 1, h: 1 }) }],
       [{ type: "pageSize", docId: 1, page: 0 }, { fub_page_size: () => ({ w: 1, h: 1, section: 0, margins: [1, 1, 1, 1], body: [1, 1], header: { story: "a", y: [1, 1] }, footer: { story: null, y: [1, 1] } }) }],
       // Più voci dell'intestazione di quante ce ne sono nella pagina.
-      [{ type: "display", docId: 1, page: 0 }, { fub_display: () => ({ w: 1, h: 1, skip: 0, hf: 1, d: [] }) }],
+      [{ type: "display", docId: 1, page: 0 }, { fub_display_in: () => ({ w: 1, h: 1, skip: 0, hf: 1, d: [] }) }],
       // Un oggetto di un genere che il client non conosce, e uno senza la sua misura.
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, kind: "nuovo" }], revision: "1" }) }],
       [{ type: "objects", docId: 1, ask: { page: 0 } }, { fub_objects: () => ({ objects: [{ ...OBJECT, hf: undefined }], revision: "1" }) }],
@@ -267,7 +271,7 @@ describe("il cuore del worker", () => {
       fub_cmd: () => {
         throw new WebAssembly.RuntimeError("unreachable");
       },
-      fub_display: display,
+      fub_display_in: display,
     });
     const core = createDocWorkerCore({ instantiate: async () => bridge });
     const first = failed((await core(call({ type: "cmd", docId: 1, selection: null, command: "a" }))).reply);

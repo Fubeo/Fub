@@ -138,4 +138,39 @@ describe("i tasselli delle pagine (T19)", () => {
     expect(painter.paint(paper, A4, top)).toBe(1);
     expect(painter.paint(paper, A4, top)).toBe(0);
   });
+
+  it("di una fascia dipinge i tasselli che ci stanno interi; quella dopo, della stessa versione, solo gli altri", () => {
+    const { painter, paper } = setup();
+    const long = { ...A4, h: 4096 };
+    const view = { pxPerPt: 1, dpr: 1, visible: { left: 0, top: 0, right: 595, bottom: 2048 } };
+    // Due colonne: l'ultima di 83 px. Righe 0-3, e la 4 per il margine.
+    expect(painter.span(long.w, long.h, view)).toEqual([0, 2560]);
+    const stamp = {};
+    expect(painter.paint(paper, { ...long, y: [0, 1100] }, view, stamp)).toBe(4);
+    expect(paper.querySelectorAll("canvas")).toHaveLength(4);
+    expect(painter.paint(paper, { ...long, y: [900, 3000] }, view, stamp)).toBe(6);
+    expect(painter.paint(paper, { ...long, y: [900, 3000] }, view, stamp)).toBe(0);
+    // Un'altra versione: i tasselli fuori dalla sua fascia non restano quelli di prima.
+    expect(painter.paint(paper, { ...long, y: [900, 3000] }, view, {})).toBe(6);
+    expect(paper.querySelectorAll("canvas")).toHaveLength(6);
+  });
+
+  it("fuori dalla fascia che il motore segue i tasselli si rifanno, dentro no", () => {
+    const { painter, paper } = setup();
+    const long = { ...A4, h: 4096 };
+    const view = { pxPerPt: 1, dpr: 1, visible: { left: 0, top: 0, right: 595, bottom: 2048 } };
+    const stamp = {};
+    expect(painter.paint(paper, { ...long, y: [0, 4096] }, view, stamp)).toBe(10);
+    painter.stale(paper, [0, 1100]);
+    expect(painter.paint(paper, { ...long, y: [0, 4096] }, view, stamp)).toBe(6);
+  });
+
+  it("l'ultima riga cresce con la pagina: la tela troppo corta si rifà", () => {
+    const { painter, paper } = setup();
+    const view = { pxPerPt: 1, dpr: 1, visible: { left: 0, top: 0, right: 595, bottom: 900 } };
+    painter.paint(paper, { ...A4, h: 800 }, view, {});
+    painter.paint(paper, { ...A4, h: 900 }, view, {});
+    const heights = [...paper.querySelectorAll("canvas")].map((tile) => tile.height);
+    expect(heights.sort((a, b) => a - b)).toEqual([388, 388, 512, 512]);
+  });
 });

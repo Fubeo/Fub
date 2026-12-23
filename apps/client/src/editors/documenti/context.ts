@@ -28,6 +28,7 @@ import { MENU_RULE, type SurfaceClipboardOp, type SurfaceMenu, type SurfaceMenuE
 import type { SurfacePanel, SurfacePaperFit, SurfacePoint, SurfaceStatusItem } from "../core/registry";
 import type { DocCaretState, DocCommandOutcome, DocObjects, DocPageList, DocProofRects, DocProofText } from "./engine/client";
 import type { DocCommandState, DocDrawing, DocFound, DocObject, DocObjectKind, DocObjectsAsk, DocPageSize, DocPos, DocProofRange, DocSelection, DocStory, DocWrap } from "./engine/protocol";
+import type { Band } from "./paint/bands";
 import type { Painter } from "./paint/tiles";
 
 export type Disposer = () => void;
@@ -89,7 +90,7 @@ export interface DocumentHandle {
   setDrawing(drawing: DocDrawing | Promise<DocDrawing>): Promise<DocCommandOutcome>;
   /** I byte di un'immagine o di un disegno del documento; `null` se il documento non l'ha. */
   media(key: string): Promise<Uint8Array | null>;
-  display(page: number): Promise<DocPageList>;
+  display(page: number, band?: Band): Promise<DocPageList>;
   /**
    * La posizione di un punto: nel testo che si vede lì (il corpo, una casella, una nota), o con `header`
    * nell'intestazione o nel piè di pagina. Con `story` la lettera più vicina di quella storia soltanto.
