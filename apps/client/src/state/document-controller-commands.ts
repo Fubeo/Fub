@@ -68,7 +68,7 @@ import {
 } from "./document-controller-modes";
 import { resolveKeepingMine, resolveDiscardingMine, releaseTab, dismissIfUnwatched, saveNow } from "./document-controller-save";
 
-import { leaving, type Change } from "./leave-pane";
+import { leaving, takingFocus, type Change } from "./leave-pane";
 
 // --- i comandi dei riquadri (§18.2) -----------------------------------------
 //
@@ -90,9 +90,10 @@ export function endRecentRound(): void {
 
 /// Un comando che mette in vista un'altra scheda: prima quella che lascia il
 /// posto lascia andare ciò che tiene (`leave-pane.ts`). `change` dice se ha
-/// cambiato qualcosa.
+/// cambiato qualcosa; il riquadro se lo prende chi chiama, al gesto: dopo
+/// un'attesa quello col fuoco può essere un altro.
 function changeShown(change: Change<boolean>): void {
-  void leaving(change, (done) => { if (done) void focusShownAfter(synchronize()); });
+  void leaving(change, (done) => { if (done) void focusShownAfter(synchronize()); }, { command: true });
 }
 
 function stepRecentTab(step: 1 | -1): void {
@@ -279,7 +280,8 @@ export function registerCommands(): void {
     description: "commands.tab.next.desc",
     layer: "global",
     run: () => {
-      changeShown((l) => cycleTab(l.focus, 1, l));
+      const pane = layout.focus;
+      changeShown((l) => cycleTab(pane, 1, l));
     },
   });
   registerShellCommand({
@@ -288,7 +290,8 @@ export function registerCommands(): void {
     description: "commands.tab.previous.desc",
     layer: "global",
     run: () => {
-      changeShown((l) => cycleTab(l.focus, -1, l));
+      const pane = layout.focus;
+      changeShown((l) => cycleTab(pane, -1, l));
     },
   });
   for (const [id, step] of [["shell.tab.recent", 1], ["shell.tab.recent.back", -1]] as const) {
@@ -323,7 +326,8 @@ export function registerCommands(): void {
       description: `commands.tab.go.${position}.desc`,
       layer: "global",
       run: () => {
-        changeShown((l) => goToTab(l.focus, position === "last" ? "last" : position - 1, l));
+        const pane = layout.focus;
+        changeShown((l) => goToTab(pane, position === "last" ? "last" : position - 1, l));
       },
     });
   }
@@ -421,11 +425,13 @@ function splitPane(dir: "row" | "col"): void {
     notify(t("finestra.panes.max_reached", { max: String(paneMax()) }));
     return;
   }
-  const current = activeDoc(toSplit);
-  const newItem = split(toSplit, dir);
-  if (!newItem) return;
-  if (current) openIn(newItem, current);
-  void focusShownAfter(synchronize());
+  void takingFocus(() => {
+    const current = activeDoc(toSplit);
+    const newItem = split(toSplit, dir);
+    if (!newItem) return;
+    if (current) openIn(newItem, current);
+    void focusShownAfter(synchronize());
+  });
 }
 
 async function closeCurrentPane(): Promise<void> {
@@ -518,13 +524,15 @@ export function closeUnpinnedTabs(): void {
 /// salti della vista di una lavagna, T56); solo se lei dice `false` vale la
 /// cronologia del riquadro.
 export function paneBack(): void {
-  if (panes.get(layout.focus)?.surface?.jumps?.back()) return;
-  changeShown((l) => goBack(l.focus, l));
+  const pane = layout.focus;
+  if (panes.get(pane)?.surface?.jumps?.back()) return;
+  changeShown((l) => goBack(pane, l));
 }
 
 export function paneForward(): void {
-  if (panes.get(layout.focus)?.surface?.jumps?.forward()) return;
-  changeShown((l) => goForward(l.focus, l));
+  const pane = layout.focus;
+  if (panes.get(pane)?.surface?.jumps?.forward()) return;
+  changeShown((l) => goForward(pane, l));
 }
 
 /// Collega o scollega il riquadro col fuoco (shell.pane.link/unlink): il
@@ -565,6 +573,8 @@ export async function showReadingBeside(): Promise<void> {
     return;
   }
   if (selectedMode(r)?.id !== writing.id) await setMode(writing.id);
+  // La modalità non è cambiata: la scheda tiene del testo, e l'ha detto.
+  if (selectedMode(panes.get(id))?.id !== writing.id) return;
   const link = paneState(id)?.link ?? "linked";
   const added = split(id, "row");
   if (!added) return;

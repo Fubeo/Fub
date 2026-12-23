@@ -346,7 +346,7 @@ function fileMenu(at: MouseEvent, row: HTMLElement, id: string): void {
 /// «Mostra le note che lo usano»: apre il file e, accanto, il pannello dei
 /// collegamenti, che elenca chi lo richiama.
 async function showUsers(id: string): Promise<void> {
-  await openDocument(id);
+  if (!await openDocument(id)) return;
   revealSidePanel("inspector");
   if (!selectInspectorTab("backlinks")) notify(t("explorer.used_by_missing"), "info");
 }

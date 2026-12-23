@@ -8,6 +8,7 @@ import { pageName } from "../rules/organizer";
 import { openWebLink } from "../ui/web-viewer";
 import { linkedPdfPage, openDocumentBeside } from "./document-controller-open";
 import { reveal } from "./document-controller-modes";
+import { leavesFocused } from "./leave-pane";
 import { drawingImages, pickDrawingImage, pickVaultDrawing, vaultDrawings } from "./document-controller-ports";
 import { createNote, folderOfNote } from "./vault";
 
@@ -20,10 +21,12 @@ async function openNote(link: NoteLink, from: string): Promise<boolean> {
     ?? (await resolvedReference({ kind: "path", value: path }, from));
   if (target) {
     const pdfPage = linkedPdfPage(target.doc, heading);
-    await openDocumentBeside(target.doc, "row", pdfPage === null ? {} : { page: pdfPage });
-    if (target.at) await reveal(target.doc, { span: target.at.span });
+    const opened = await openDocumentBeside(target.doc, "row", pdfPage === null ? {} : { page: pdfPage });
+    if (opened && target.at) await reveal(target.doc, { span: target.at.span });
     return false;
   }
+  // Prima di creare: se il campo in cui si scrive tiene del testo, si resta lì.
+  if (!await leavesFocused()) return false;
   const name = page.replace(/\.md$/i, "");
   const created = namesNote(name) ? await createNote(name, await folderOfNote(from)) : null;
   if (created === null) throw new Error(t("preview.target_missing"));

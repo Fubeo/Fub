@@ -3,7 +3,6 @@
 ## In coda
 
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
-- Testo che si perde quando il campo perde il fuoco: il nome di una cartella nuova nell'albero e il nome del vault. Dopo il ramo del testo non confermato, con la sua regola (`docs/architecture/page-leaving.md`)
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 

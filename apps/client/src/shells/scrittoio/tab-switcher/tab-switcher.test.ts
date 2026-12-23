@@ -25,9 +25,11 @@ vi.mock("../../../state/document-controller", async () => {
     },
     openDocument: async (doc: string) => {
       world.opened.push(doc);
+      return true;
     },
     openDocumentAside: async (doc: string) => {
       world.aside.push(doc);
+      return true;
     },
     synchronize: async () => {
       world.synced++;

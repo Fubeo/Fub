@@ -170,6 +170,7 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
   "“{doc}” is back, with a different text: Fub did not touch it. Yours is open here, but it cannot be saved as a draft: choose which to keep before closing Fub, or try again.",
 "document.recreate.reborn_not_opened":
   "“{doc}” is back, with a different text: Fub did not touch it, but it cannot be opened: {reason}. What you had written is still here: you can try again.",
+"document.recreate.held": "another tab is holding unconfirmed text",
 "document.recreate.busy":
   "“{doc}” is back and has other unsaved changes: Fub did not touch anything. {kept} Save those changes, then press “Recreate the note” again.",
 "document.recreate.sheet_missing":

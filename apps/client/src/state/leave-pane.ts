@@ -8,9 +8,9 @@
 import { t } from "../i18n/strings";
 import type { Lifetime } from "../ui/lifetime";
 import { notify, showBesideField, type NoticeHandle } from "../ui/notify";
-import { panes } from "./document-controller-state";
+import { panes, type Pane } from "./document-controller-state";
 import { Closing, HELD_WAIT_MS } from "./document-session-held";
-import { activeTab, copyLayout, followRenames, foresee, layout, sameOverride, sameTab, tabOverride, type Layout, type Tab } from "./layout";
+import { activateTab, activeDoc, activeTab, copyLayout, focusPane, followRenames, foresee, layout, openIn, sameOverride, sameTab, tabOverride, type Layout, type Tab } from "./layout";
 import { commitFields, fieldsHold, focusedField, focusHeld } from "./open-fields";
 
 /// Le parti che stanno registrando per andarsene.
@@ -111,16 +111,31 @@ async function record(area: HTMLElement, closing: Closing): Promise<boolean> {
 /// della stessa scheda (un'altra modalità).
 export function leavesShown(paneId: string): true | Promise<boolean> {
   const r = panes.get(paneId);
-  return r?.shown ? leaveArea(r.root) : true;
+  return r && onView(paneId, r) ? leaveArea(r.root) : true;
 }
 
-/// Se il fuoco può lasciare il campo del riquadro in cui si scrive, quando si
-/// torna nel testo della scheda che già si vede: lei resta, ma un campo che
-/// perdendo il fuoco lascia il testo (il titolo) lo perderebbe lo stesso.
-export function leavesFocused(paneId: string): true | Promise<boolean> {
+/// Il campo in cui si scrive adesso, se sta in un riquadro e tiene del testo.
+function heldFocus(closing?: Closing): HTMLElement | null {
   const at = focusedField();
-  if (!at || !panes.get(paneId)?.root.contains(at) || !fieldsHold(undefined, at)) return true;
-  return leaveArea(at, true);
+  return at && [...panes.values()].some((r) => r.root.contains(at)) && fieldsHold(closing, at) ? at : null;
+}
+
+/// Se il fuoco può lasciare il campo in cui si scrive, quando un gesto lo porta
+/// altrove e la scheda resta dov'è: nel suo testo, in un altro riquadro, in una
+/// domanda. Un campo che perdendo il fuoco lascia il testo (il titolo) lo
+/// perderebbe lo stesso.
+export function leavesFocused(closing = new Closing()): true | Promise<boolean> {
+  const at = heldFocus(closing);
+  return at ? leaveArea(at, true, closing) : true;
+}
+
+/// Fa `go`, un comando che porta il fuoco in un altro riquadro (dividere, aprire
+/// accanto, andare al riquadro vicino), quando il campo in cui si scrive può
+/// lasciarlo; `null` se tiene il testo. Un clic altrove non passa di qui: è chi
+/// scrive che se ne va. Senza niente da tenere succede nello stesso passo.
+export function takingFocus<T>(go: () => T): T | null | Promise<T | null> {
+  const may = leavesFocused();
+  return may === true ? go() : may.then((ok) => (ok ? go() : null));
 }
 
 /// Dov'è adesso la scheda che al gesto stava a `index` del riquadro `pane`, o -1:
@@ -137,6 +152,9 @@ export interface LeaveOptions {
   readonly queue?: boolean;
   /// La chiusura di una domanda di prima, se questa è la stessa.
   readonly closing?: Closing;
+  /// Un comando, e non un clic: se il cambio porta il fuoco in un altro riquadro
+  /// chiede anche al campo in cui si scrive (`takingFocus`).
+  readonly command?: boolean;
 }
 
 /// Due schede si vedono allo stesso modo: stessa superficie, stessi argomenti.
@@ -146,21 +164,52 @@ function sameShown(a: Tab | null, b: Tab | null): boolean {
     && (a.k !== "view" || b.k !== "view" || JSON.stringify(a.params ?? null) === JSON.stringify(b.params ?? null));
 }
 
+/// La scheda che si vede nel riquadro `id`. Un documento che non si apre non ha
+/// una superficie (`shown` è `null`), ma la sua testata sì, col titolo in modifica.
+function onView(id: string, { shown }: Pick<Pane, "shown">): Tab | null {
+  return shown ?? activeTab(id);
+}
+
 /// I riquadri in cui `change` toglie la scheda che si vede. Lo sa soltanto la
 /// disposizione: una vista già aperta altrove, i riquadri collegati, una scheda
 /// riaperta nel suo riquadro ne cambiano uno che non è quello col fuoco. Se
 /// nessun campo tiene o ha il fuoco non c'è niente da chiedere a nessuno.
-function changing(change: (l: Layout) => unknown): HTMLElement[] {
+function changing(change: (l: Layout) => unknown, command = false): HTMLElement[] {
   const at = focusedField();
   if (!fieldsHold() && !(at && [...panes.values()].some((r) => r.root.contains(at)))) return [];
   const after = foresee(change);
-  return [...panes].filter(([id, { shown }]) => {
+  const areas = [...panes].filter(([id, r]) => {
+    const shown = onView(id, r);
     if (!shown) return false;
     if (!after.panes[id]) return true;
     const next = activeTab(id, after);
     // Un cambio di prima, non ancora disegnato, non è di questo.
     return !sameShown(shown, next) && !(layout.panes[id] && sameShown(activeTab(id), next));
   }).map(([, r]) => r.root);
+  const held = command && after.focus !== layout.focus ? heldFocus() : null;
+  return held && !areas.some((area) => area.contains(held)) ? [...areas, held] : areas;
+}
+
+/// Se `change` coprirebbe del testo non confermato: per la shell che mostra una
+/// scheda da sé, senza che nessuno l'abbia chiesta, e perciò non ferma nessuno.
+export function coversHeld(change: (l: Layout) => unknown): boolean {
+  return changing(change).some((area) => fieldsHold(undefined, area));
+}
+
+/// Fa un `change` della shell lasciando davanti le schede che tengono del testo:
+/// ciò che rimette sta dietro di loro, nella striscia.
+export function behindHeld<T>(change: (l: Layout) => T): T {
+  const front = [...panes].flatMap(([id, r]) => {
+    const tab = fieldsHold(undefined, r.root) ? activeTab(id) : null;
+    return tab ? [{ id, tab }] : [];
+  });
+  const done = change(layout);
+  for (const { id, tab } of front) {
+    const p = layout.panes[id];
+    const at = p?.tabs.findIndex((each) => sameTab(each, tab)) ?? -1;
+    if (at >= 0 && at !== p!.active) activateTab(id, at);
+  }
+  return done;
 }
 
 function through<T>(change: Change<unknown>, options: LeaveOptions, end: (at: At) => T): T | null | Promise<T | null> {
@@ -177,7 +226,7 @@ function through<T>(change: Change<unknown>, options: LeaveOptions, end: (at: At
     return here && sameTab(here, was) ? index : tabs.findIndex((tab) => sameTab(tab, was));
   };
   const step = (): T | null | Promise<T | null> => {
-    const areas = changing((l) => change(l, within(l)));
+    const areas = changing((l) => change(l, within(l)), options.command);
     const before = asked ?? (areas.length > 0 ? copyLayout() : null);
     if (before && !asked) stop = followRenames(before);
     for (const area of areas) {
@@ -218,4 +267,36 @@ export function leaving<T>(change: Change<T>, then?: (done: T) => void, options:
 export function mayLeave(change: Change<unknown>, options: LeaveOptions = {}): true | Promise<boolean> {
   const done = through(change, options, () => true as const);
   return done instanceof Promise ? done.then((ok) => ok === true) : true;
+}
+
+/// Una nota che non c'è ancora: nessun documento si chiama così.
+const UNBORN = "";
+
+/// Mette `doc` nel riquadro `asked`, quello del gesto; se intanto non c'è più, in
+/// quello col fuoco. Il fuoco resta al riquadro in cui si è andati nel frattempo.
+/// Rende il riquadro in cui sta.
+export function openInAsked(asked: string, doc: string, l: Layout): string {
+  const here = l.focus;
+  const pane = l.panes[asked] ? asked : here;
+  openIn(pane, doc, l);
+  if (pane !== here) focusPane(here, l);
+  return pane;
+}
+
+/// Se il riquadro `asked` può mostrare `doc`, che ci porta il fuoco. Senza `doc` è
+/// una nota ancora da creare: si chiede prima di farla nascere, sennò resterebbe un
+/// file che nessuno ha aperto.
+export function leavesFor(doc: string | null, asked = layout.focus, closing = new Closing()): true | Promise<boolean> {
+  const pane = layout.panes[asked] ? asked : layout.focus;
+  const focused = (): true | Promise<boolean> => (layout.focus === pane ? leavesFocused(closing) : true);
+  // Riaprire ciò che si vede porta soltanto il fuoco.
+  const may = doc !== null && activeDoc(pane) === doc
+    ? true
+    : mayLeave((l) => openInAsked(asked, doc ?? UNBORN, l), { queue: true, closing });
+  return may === true ? focused() : may.then((ok) => ok && focused());
+}
+
+/// Se una nota nuova nel riquadro col fuoco coprirebbe del testo non confermato.
+export function newCoversHeld(): boolean {
+  return heldFocus() !== null || coversHeld((l) => openIn(l.focus, UNBORN, l));
 }

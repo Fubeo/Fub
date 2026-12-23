@@ -302,15 +302,19 @@ caricata. Per questo un cambio passa da `leaving(change)`:
 `change` lavora solo sulla disposizione che riceve, e una scheda presa per indice
 la ritrova con `at(riquadro, indice)`: la segue se intanto si è spostata o ha
 cambiato nome, e rende -1 se non c'è più. Chi prima del cambio deve salvare
-(`openDocument`, `applyShellLayout`) chiede con `mayLeave`; un'apertura richiede
-subito prima di cambiare, perché mentre salvava si può aver scritto. Un'altra
-modalità della stessa scheda non cambia la disposizione e chiede con
+(`openDocument`, `applyShellLayout`) chiede con `mayLeave` e richiede subito prima
+di cambiare, perché mentre salvava si può aver scritto. Una disposizione caricata
+lascia andare i documenti vecchi soltanto dopo il cambio: se la seconda domanda
+dice no, niente se n'è già andato. Un'altra modalità della stessa scheda non cambia la disposizione e chiede con
 `leavesShown`.
 
 Dove sta un campo lo dice lui (`at`): conta il posto e non il documento, che può
 essere aperto anche altrove, e una finestra o un riquadro contano per la scheda
-da cui sono nati (`belongsTo`, `kit/layers.ts`). Un campo che non lo dice conta
-se ha il fuoco. Un campo nuovo dichiari anche `at`.
+da cui sono nati (`belongsTo`, `kit/layers.ts`). Senza `at` un campo non è di
+nessuna scheda: è così solo per le Impostazioni, che tengono il testo anche a
+linguetta chiusa e lo scrivono, lo dicono o lo rimettono nel campo. La loro
+linguetta si chiude, e a fermarsi è chi chiude Fub. Ogni altro campo dichiara `at`
+(`state/open-fields-at.guard.test.ts`).
 
 Un campo che perdendo il fuoco lascia il suo testo (il titolo) l'avrebbe già perso
 quando la scheda chiede. Finché il riquadro tiene del testo, premere la cornice
@@ -321,8 +325,38 @@ nota che già si vede non la porta via, ma sposterebbe il fuoco: anche lì il ca
 in cui si scrive lo tiene (`leavesFocused`). Un clic altrove, nella nota per
 esempio, lascia il nome di prima come sempre.
 
+Un **comando** che porta il fuoco in un altro riquadro non è un clic altrove:
+dividere, aprire accanto, andare al riquadro vicino o alla zona dopo, una scheda
+già aperta di là. Chiede prima di spostarlo (`takingFocus`, o `command` di
+`leaving`), e se il campo tiene del testo non succede niente.
+
+Chi apre sa com'è andata: `openDocument` e le altre aperture rendono `false` se un
+campo ha tenuto la scheda, e chi poi farebbe altro (il cursore nella nota, un
+punto da mostrare, la ricerca da chiudere) si ferma. Chi crea una nota per aprirla
+chiede **prima** di crearla (`leavesFor`), o resterebbe un file che nessuno ha
+voluto.
+
+Il riquadro è quello del gesto, letto prima di aspettare: se intanto si passa a un
+altro, il cambio avviene dov'era stato chiesto e il fuoco resta dove si è andati.
+Un'apertura il cui riquadro non c'è più va in quello col fuoco. Le aperture dello
+stesso riquadro restano in ordine; un campo che aspetta l'host non ferma quelle
+degli altri.
+
+Una scheda che la shell rimette da sé, senza che nessuno l'abbia chiesta (un
+documento che non si è salvato, uno che tiene ancora del testo), non copre un
+campo con del testo: sta dietro, nella striscia (`behindHeld`, `coversHeld`).
+
 Non chiedono: il file eliminato o sparito, la chiusura del vault, che ha già
 chiesto, e una scheda ritirata perché il suo componente non c'è più.
+
+### I nomi scritti nell'albero
+
+La cartella nuova e la rinomina in posto scrivono perdendo il fuoco, come un clic
+altrove; passare a un'altra finestra non è lasciarle, e il nome a metà resta.
+L'albero però si ridisegna anche da solo: il campo è lo stesso nodo prima e dopo,
+col testo, la scelta, il fuoco e la ragione di un rifiuto (`keepFields`,
+`panels/explorer-rename-field.ts`). Se il suo posto non c'è più, perché la
+cartella o la voce sono sparite, un avviso ridice il nome scritto.
 
 ### Il clic fuori
 

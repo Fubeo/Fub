@@ -47,7 +47,7 @@ export function shellTabSpec(id: string): ShellTabSpec | undefined {
 export function openShellTab(id: string): boolean {
   if (!isValidShellTabId(id)) return false;
   const pane = layout.focus;
-  void leaving((l) => openShellIn(pane, id, l));
+  void leaving((l) => openShellIn(pane, id, l), undefined, { command: true });
   return true;
 }
 

@@ -18,7 +18,7 @@ vi.hoisted(() => {
     </section>`;
 });
 
-vi.mock("../state/document-controller", () => ({ openDocument: async () => {}, reveal: () => {} }));
+vi.mock("../state/document-controller", () => ({ openDocument: async () => true, reveal: () => {} }));
 vi.mock("../ui/panel-host", () => ({ registerPanel: () => {}, unregisterPanel: () => {}, refreshOn: () => [] }));
 vi.mock("./search-tools", () => ({
   mountSearchTools: () => ({ options: () => undefined, invalidate: () => {}, reset: () => {} }),

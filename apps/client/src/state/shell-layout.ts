@@ -4,14 +4,15 @@
 // bozza resta recuperabile via `recoverDrafts`. Le view uscite si smontano
 // per pane. Il layout corrente non si tocca finché il nuovo non è pronto:
 // prima si calcola (con fallback), poi si pubblica con `setLayout`, poi si
-// disegna. Nessuna sessione duplicata: `(vault,doc)` resta unica. Una
+// disegna, e alla fine si lasciano le sessioni. Nessuna sessione duplicata: `(vault,doc)` resta unica. Una
 // sessione si lascia solo da `releaseSession`, che sa delle schede della
 // lavagna che ci scrivono (N6 T96).
 import { releaseSession } from "./card-writes";
 import { panes, pane, panesWithDoc, setLayout, type Layout } from "./layout";
 import { mayLeave } from "./leave-pane";
 
-async function releaseUnwatched(next: Layout): Promise<void> {
+/// I documenti di adesso che `next` non mostra.
+function unwatchedIn(next: Layout): string[] {
   const wanted = new Set<string>();
   for (const paneState of Object.values(next.panes)) {
     for (const tab of paneState.tabs) {
@@ -28,23 +29,29 @@ async function releaseUnwatched(next: Layout): Promise<void> {
       }
     }
   }
-  for (const id of current) {
-    if (panesWithDoc(id, next).length > 0) continue;
-    await releaseSession(id);
-  }
+  return current;
 }
 
 /// Pubblica il layout e ridisegna i pannelli che dipendono da esso. Il
 /// disegno vero resta di `panels/document.ts` via segnale `layout`. `false` se
 /// una scheda che se ne andrebbe tiene del testo non confermato: resta tutto
 /// com'è, e la scheda lo dice (`leave-pane.ts`).
+///
+/// Fra il sì e il cambio non si aspetta niente: ciò che si batte dopo sta già
+/// nella disposizione nuova. I documenti che nessuno guarda più si lasciano alla
+/// fine, quando le loro superfici hanno consegnato ciò che tenevano.
 export async function applyShellLayout(next: Layout): Promise<boolean> {
   const may = mayLeave((l) => setLayout(next, l));
   if (may !== true && !await may) return false;
-  await releaseUnwatched(next);
+  const unwatched = unwatchedIn(next);
   setLayout(next);
   const doc = await import("./document-controller");
-  await doc.synchronize();
+  try {
+    await doc.synchronize();
+  } finally {
+    // Intanto uno si può essere riaperto.
+    for (const id of unwatched) if (panesWithDoc(id).length === 0) await releaseSession(id);
+  }
   await doc.publishContext();
   return true;
 }

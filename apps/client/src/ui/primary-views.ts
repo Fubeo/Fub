@@ -79,5 +79,5 @@ export function openPrimaryView(view: string, params: unknown = null): void {
     return;
   }
   const pane = layout.focus;
-  void leaving((l) => openViewIn(pane, view, l, params));
+  void leaving((l) => openViewIn(pane, view, l, params), undefined, { command: true });
 }

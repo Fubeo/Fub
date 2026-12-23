@@ -175,6 +175,7 @@ export const IT_CORNICE = {
   "«{doc}» c'è di nuovo, con un altro testo: Fub non l'ha toccato. Il tuo è aperto qui, ma non si riesce a metterlo in bozza: scegli quale tenere prima di chiudere Fub, oppure riprova.",
 "document.recreate.reborn_not_opened":
   "«{doc}» c'è di nuovo, con un altro testo: Fub non l'ha toccato, ma non si riesce ad aprirlo: {reason}. Ciò che avevi scritto è ancora qui: puoi riprovare.",
+"document.recreate.held": "un'altra scheda tiene del testo non confermato",
 "document.recreate.busy":
   "«{doc}» c'è di nuovo e ha altre modifiche non salvate: Fub non ha toccato niente. {kept} Salva quelle modifiche, poi premi ancora «Ricrea la nota».",
 "document.recreate.sheet_missing":

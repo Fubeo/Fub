@@ -41,7 +41,7 @@ import {
   activeTab,
   type Tab,
 } from "./layout";
-import { leavesShown, leaving } from "./leave-pane";
+import { leavesFocused, leavesShown, leaving } from "./leave-pane";
 import { type CommandEntry } from "../ui/commands";
 import { notify } from "../ui/notify";
 import { applyIntent } from "../ui/intents";
@@ -735,8 +735,10 @@ export async function showWritingMode(doc: string, preferred?: string): Promise<
 export async function reveal(doc: string, location: SurfaceLocation): Promise<void> {
   const showing = [layout.focus, ...layoutPanes()].find((id) => activeDoc(id) === doc);
   if (showing === undefined) {
-    await openDocument(doc);
+    if (!await openDocument(doc)) return;
   } else if (showing !== layout.focus) {
+    const may = leavesFocused();
+    if (may !== true && !await may) return;
     focusPane(showing);
     await synchronize();
     await publishContext();

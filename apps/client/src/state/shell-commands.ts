@@ -34,8 +34,8 @@ import { errorText } from "../host/errors";
 export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> {
   if (target.k === "doc") {
     try {
-      await openDocument(target.doc);
-      if (target.heading || target.block) {
+      const opened = await openDocument(target.doc);
+      if (opened && (target.heading || target.block)) {
         const resolved = await resolvedReference(
           { kind: "wiki", value: { page: target.doc, heading: target.heading ?? null, block: target.block ?? null } },
           target.doc,
@@ -61,7 +61,7 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
   if (target.k === "view") {
     const { view } = target;
     const pane = layout.focus;
-    void leaving((l) => openViewIn(pane, view, l));
+    void leaving((l) => openViewIn(pane, view, l), undefined, { command: true });
     return;
   }
   if (target.k === "web") {
@@ -84,16 +84,15 @@ export async function openBookmarkTarget(target: BookmarkTarget): Promise<void> 
   for (const tab of target.tabs) {
     if (tab.k === "doc") {
       try {
-        await openDocument(tab.doc);
         // Una scheda che tiene del testo è rimasta davanti, e l'ha detto: le
         // altre non si aprono, perché ognuna chiederebbe di nuovo.
-        if (activeDoc() !== tab.doc) return;
+        if (!await openDocument(tab.doc)) return;
       } catch {
         notify(t("preview.open_failed", { page: tab.doc, reason: target.label ?? "" }), "guasto");
       }
     } else if (tab.k === "view") {
       const pane = layout.focus;
-      const opened = leaving((l) => { openViewIn(pane, tab.view, l); return true; }, undefined, { queue: true });
+      const opened = leaving((l) => { openViewIn(pane, tab.view, l); return true; }, undefined, { queue: true, command: true });
       if (await opened === null) return;
     }
   }

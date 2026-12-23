@@ -34,7 +34,7 @@ import { cardEditors } from "./document-controller-ports";
 import { synchronize, redrawTabs, docTitle } from "./document-controller-draw";
 import { letForsakenGo, redrawReading, stillWriting } from "./document-controller-surfaces";
 import { selectedMode, publishContext, writingModes, setMode } from "./document-controller-modes";
-import { leaving } from "./leave-pane";
+import { behindHeld, leavesFocused, leaving } from "./leave-pane";
 
 export let closeDraining = false;
 
@@ -207,6 +207,9 @@ export function withdrawUnsavedQuestion(doc: string, why: UnsavedWithdrawal): vo
 /// trasclusione) non c'era una linguetta, e la nota si apre solo se la si
 /// tiene.
 ///
+/// Una scheda che tiene del testo non confermato resta davanti: quella che torna
+/// le sta dietro (`behindHeld`).
+///
 /// Se mentre si chiede il file cambia da fuori, la domanda è vecchia: scartare
 /// vorrebbe dire scegliere fra due testi che la persona non ha visto. La
 /// finestra si chiude come «Tienila aperta» e la scelta resta sua
@@ -220,17 +223,22 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
   // nel riquadro di prima, o in quello col fuoco.
   let shownIn: string | null = null;
   if (options.fromTab && panesWithDoc(doc).length === 0 && !cardEditors.holds(doc)) {
-    shownIn = restoreClosedDoc(doc);
-    if (shownIn === null) {
-      shownIn = paneState(paneId) ? paneId : layout.focus;
-      openIn(shownIn, doc);
-    }
+    shownIn = behindHeld((l) => {
+      const back = restoreClosedDoc(doc, l);
+      if (back !== null) return back;
+      const pane = paneState(paneId, l) ? paneId : l.focus;
+      openIn(pane, doc, l);
+      return pane;
+    });
     await synchronize();
     view.drawSave();
   }
   let discard: boolean;
   try {
-    discard = await confirm(t("document.close_unsaved", { doc: pageName(doc) }), {
+    // La domanda prende il fuoco: a chi scrive in un campo che lo tiene non si
+    // fa, e la nota resta aperta come con «Tienila aperta».
+    const may = leavesFocused();
+    discard = (may === true || await may) && await confirm(t("document.close_unsaved", { doc: pageName(doc) }), {
       title: t("document.close_unsaved.title"),
       okLabel: t("document.close_unsaved.discard"),
       cancelLabel: t("document.close_unsaved.keep"),
@@ -260,7 +268,7 @@ export async function keepOrDiscardUnsaved(doc: string, paneId: string, options:
   // «Tienila aperta», o una domanda ritirata da un cambio da fuori: la nota
   // resta, o torna se non la mostra nessuno.
   if (panesWithDoc(target).length === 0 && !cardEditors.holds(target)) {
-    openIn(paneState(paneId) ? paneId : layout.focus, target);
+    behindHeld((l) => openIn(paneState(paneId, l) ? paneId : l.focus, target, l));
     await synchronize();
     view.drawSave();
   } else if (shownIn === null) {

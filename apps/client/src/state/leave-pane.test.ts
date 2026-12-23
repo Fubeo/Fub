@@ -11,8 +11,8 @@ import { panes } from "./document-controller-state";
 import { HELD_WAIT_MS, LEAVE_WAIT_MS } from "./document-session-held";
 import { on } from "./store";
 import { activateTab, activeTab, closePane, closeTab, defaultLayout, focusPane, goBack, layout, moveTabToPane, openIn, rename, reopenClosedTab, setLayout, setPaneLink, split } from "./layout";
-import { leaveArea, leavesShown, leaving } from "./leave-pane";
-import { declareField, declareUnsent } from "./open-fields";
+import { behindHeld, coversHeld, leaveArea, leavesFor, leavesShown, leaving, newCoversHeld, openInAsked, takingFocus } from "./leave-pane";
+import { declareField, declareUnsent, fieldsHold } from "./open-fields";
 
 let life: Lifetime;
 let pane: HTMLElement;
@@ -41,7 +41,7 @@ const fieldIn = (where: HTMLElement): HTMLInputElement => {
 };
 
 type Host = "risponde" | "rifiuta" | "tace";
-/// Un campo che scrive da sé: `placed` dice dove sta, come fanno quasi tutti.
+/// Un campo che scrive da sé: `placed` dice dove sta, come fanno tutti tranne le Impostazioni.
 function writer(where: HTMLElement, host: Host, placed = true): { input: HTMLInputElement; writes: string[] } {
   const input = fieldIn(where);
   const writes: string[] = [];
@@ -66,8 +66,8 @@ function writer(where: HTMLElement, host: Host, placed = true): { input: HTMLInp
 }
 
 describe("un campo che scrive da sé", () => {
-  it.each([["che dice dove sta", true], ["riconosciuto dal fuoco", false]])("%s, host che risponde: scrive una volta e la scheda va", async (_, placed) => {
-    const { input, writes } = writer(pane, "risponde", placed);
+  it("host che risponde: scrive una volta e la scheda va", async () => {
+    const { input, writes } = writer(pane, "risponde");
     input.value = "12";
     input.focus();
     expect(await leaveArea(pane)).toBe(true);
@@ -138,6 +138,15 @@ describe("un campo che aspetta un gesto", () => {
     anchor.remove();
     expect(leaveArea(other)).toBe(true);
     expect(await leaveArea(pane)).toBe(false);
+  });
+
+  it("uno che non dice dove sta (le Impostazioni) non è della scheda, nemmeno col fuoco lì", () => {
+    const { input, writes } = writer(pane, "rifiuta", false);
+    input.value = "12";
+    input.focus();
+    expect(leaveArea(pane)).toBe(true);
+    expect(writes).toEqual([]);
+    expect(fieldsHold()).toBe(true);
   });
 
   it("nell'altro riquadro non conta, nemmeno se scrive da sé", () => {
@@ -278,6 +287,66 @@ describe("un cambio della disposizione", () => {
     expect(await second).toBe(true);
     expect(writes).toEqual(["12"]);
     expect(tabs(a)).toEqual(["uno.md"]);
+  });
+
+  it("un comando che porta il fuoco altrove chiede al campo in cui si scrive; un clic e un campo senza fuoco no", async () => {
+    const input = unsent(pane);
+    const go = vi.fn(() => "andato");
+    expect(takingFocus(go)).toBe("andato");
+    expect(leaving((l) => focusPane(b, l), undefined, { command: true })).toBeUndefined();
+    focusPane(a);
+    input.focus();
+    expect(leaving((l) => focusPane(b, l))).toBeUndefined();
+    focusPane(a);
+    expect(await leaving((l) => focusPane(b, l), undefined, { command: true })).toBeNull();
+    expect(await takingFocus(go)).toBeNull();
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(layout.focus).toBe(a);
+    expect(document.activeElement).toBe(input);
+    input.value = "";
+    expect(takingFocus(go)).toBe("andato");
+  });
+
+  it("ciò che la shell rimette da sé sta dietro la scheda che tiene del testo", () => {
+    const input = unsent(pane);
+    const back = (l: typeof layout): void => { openIn(a, "uno.md", l); };
+    expect(coversHeld(back)).toBe(true);
+    expect(coversHeld((l) => openIn(b, "uno.md", l))).toBe(false);
+    behindHeld(back);
+    expect(activeTab(a)).toMatchObject({ doc: "due.md" });
+    behindHeld((l) => openIn(b, "uno.md", l));
+    expect(activeTab(b)).toMatchObject({ doc: "uno.md" });
+    input.value = "";
+    behindHeld(back);
+    expect(activeTab(a)).toMatchObject({ doc: "uno.md" });
+    expect(said()).toEqual([]);
+  });
+
+  it("un documento, o una nota ancora da creare, chiede al riquadro del gesto", async () => {
+    const held = unsent(other);
+    expect(leavesFor("quattro.md")).toBe(true);
+    expect(leavesFor(null)).toBe(true);
+    expect(newCoversHeld()).toBe(false);
+    expect(await leavesFor("quattro.md", b)).toBe(false);
+    expect(await leavesFor(null, b)).toBe(false);
+    focusPane(b);
+    expect(newCoversHeld()).toBe(true);
+    // Ciò che si vede già non si copre, ma il campo col fuoco lo tiene.
+    held.blur();
+    expect(leavesFor("tre.md")).toBe(true);
+    held.focus();
+    expect(await leavesFor("tre.md")).toBe(false);
+    expect(tabs(b)).toEqual(["tre.md"]);
+  });
+
+  it("si apre nel riquadro del gesto, e il fuoco resta dove si è andati; se non c'è più, lì", () => {
+    focusPane(b);
+    expect(openInAsked(a, "quattro.md", layout)).toBe(a);
+    expect(layout.focus).toBe(b);
+    expect(tabs(a)).toContain("quattro.md");
+    closePane(a);
+    expect(openInAsked(a, "cinque.md", layout)).toBe(b);
+    expect(tabs(b)).toContain("cinque.md");
   });
 
   it("un riquadro che si chiude chiede, e un'altra modalità pure", async () => {

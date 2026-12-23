@@ -9,8 +9,7 @@ import {
   allCommands,
   registerShellCommand,
   resetShellCommands,
-  type CommandEntry,
-  type ShellCommand,
+  type CommandEntry, type ShellCommand,
 } from "../../../ui/commands";
 import { openLifetime, type Lifetime } from "../../../ui/lifetime";
 import { closeContextMenu, menuFind, showContextMenu } from "../../../ui/menu";
@@ -37,6 +36,7 @@ vi.mock("../../../panels/explorer-rows", async () => (await import("./launcher.t
 vi.mock("../../../state/people", async () => (await import("./launcher.test-data")).factories["../../../state/people"]!());
 vi.mock("../../../state/document-windows", async () => (await import("./launcher.test-data")).factories["../../../state/document-windows"]!());
 vi.mock("../../../state/layout", async () => (await import("./launcher.test-data")).factories["../../../state/layout"]!());
+vi.mock("../../../state/leave-pane", async () => (await import("./launcher.test-data")).factories["../../../state/leave-pane"]!());
 vi.mock("../../../state/palette-host", async () => (await import("./launcher.test-data")).factories["../../../state/palette-host"]!());
 vi.mock("../../../state/recent", async () => (await import("./launcher.test-data")).factories["../../../state/recent"]!());
 vi.mock("../../../state/vault", async () => (await import("./launcher.test-data")).factories["../../../state/vault"]!());

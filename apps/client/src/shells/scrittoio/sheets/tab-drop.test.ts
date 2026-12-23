@@ -11,7 +11,7 @@ const world = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../state/document-controller", () => ({
-  openDocument: (doc: string) => (world.calls.push(`open ${doc}`), Promise.resolve()),
+  openDocument: (doc: string) => (world.calls.push(`open ${doc}`), Promise.resolve(true)),
   synchronize: () => {
     world.calls.push("synchronize");
     return Promise.resolve();

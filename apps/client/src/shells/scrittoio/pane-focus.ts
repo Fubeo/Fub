@@ -5,6 +5,7 @@
 // una funzione pura sulle caselle dei fogli; il DOM serve solo a misurarle.
 import { focusEditor } from "../../state/document-controller";
 import { focusPane, layout } from "../../state/layout";
+import { takingFocus } from "../../state/leave-pane";
 
 export type Direction = "left" | "right" | "up" | "down";
 
@@ -78,10 +79,12 @@ export function paneBoxes(): PaneBox[] {
 export function focusNeighbour(direction: Direction): boolean {
   const next = neighbour(paneBoxes(), layout.focus, direction);
   if (!next) return false;
-  focusPane(next);
-  focusEditor();
-  const el = paneElements().find((pane) => pane.dataset.pane === next);
-  if (el) landOnPane(el);
+  void takingFocus(() => {
+    focusPane(next);
+    focusEditor();
+    const el = paneElements().find((pane) => pane.dataset.pane === next);
+    if (el) landOnPane(el);
+  });
   return true;
 }
 

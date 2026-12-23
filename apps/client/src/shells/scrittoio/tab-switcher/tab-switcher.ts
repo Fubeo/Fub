@@ -13,7 +13,7 @@ import { closeTabAt, openDocument, openDocumentAside, synchronize } from "../../
 import { nameTab } from "../../../state/document-controller-draw";
 import { documentSessions } from "../../../state/document-session";
 import { activeTab, focusPane, layout, sameTab, type Tab } from "../../../state/layout";
-import { leaving } from "../../../state/leave-pane";
+import { leaving, takingFocus } from "../../../state/leave-pane";
 import { ensureOpenOrder, openEntries, type OpenOrderEntry } from "../../../state/open-order";
 import { iconEl } from "../../../ui/icons";
 import type { Lifetime } from "../../../ui/lifetime";
@@ -89,8 +89,10 @@ function goToEntry(entry: OpenOrderEntry, aside = false): void {
     return cur !== null && sameTab(cur, entry.tab);
   });
   if (showing) {
-    focusPane(showing);
-    void synchronize();
+    void takingFocus(() => {
+      focusPane(showing);
+      void synchronize();
+    });
     return;
   }
   if (entry.tab.k === "doc") {
@@ -103,7 +105,7 @@ function goToEntry(entry: OpenOrderEntry, aside = false): void {
       pane.active = idx;
       focusPane(entry.paneId, l);
       return true;
-    }, (done) => { if (done) void synchronize(); });
+    }, (done) => { if (done) void synchronize(); }, { command: true });
   }
 }
 

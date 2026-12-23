@@ -96,6 +96,17 @@ async function unsentField(pane = 0, holds = true): Promise<HTMLInputElement> {
   return field;
 }
 
+/// Il titolo della scheda col fuoco, col nome nuovo a metà: perdendo il fuoco lo lascia.
+async function halfTitle(): Promise<HTMLInputElement> {
+  const { openTitleRename } = await import("./state/title-rename");
+  const { layout } = await import("./state/layout");
+  expect(openTitleRename(layout.focus)).toBe(true);
+  const field = document.querySelector<HTMLInputElement>(".sheet-title-edit input")!;
+  field.value = "Riunione di mar";
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  return field;
+}
+
 const KEPT = "La scheda resta aperta: Risposta: il testo non è ancora inviato. Invialo, oppure premi Esc nel campo per lasciarlo.";
 
 describe("la scheda che si vede tiene del testo non confermato", () => {
@@ -368,16 +379,7 @@ describe("il titolo a metà, che perdendo il fuoco lascia il nome di prima", () 
   };
   const title = async (): Promise<HTMLInputElement> => {
     await twoTabs();
-    return rename();
-  };
-  const rename = async (): Promise<HTMLInputElement> => {
-    const { openTitleRename } = await import("./state/title-rename");
-    const { layout } = await import("./state/layout");
-    expect(openTitleRename(layout.focus)).toBe(true);
-    const field = document.querySelector<HTMLInputElement>(".sheet-title-edit input")!;
-    field.value = "Riunione di mar";
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    return field;
+    return halfTitle();
   };
   const ways: readonly (readonly [string, () => unknown])[] = [
     ["la X", () => press(document.querySelectorAll<HTMLElement>(".pane .tab-close")[1]!)],
@@ -408,11 +410,24 @@ describe("il titolo a metà, che perdendo il fuoco lascia il nome di prima", () 
     expect((await said())[0]).toContain("La scheda resta aperta: ");
   });
 
+  it("Ctrl+W su una nota che non si apre, che ha solo la testata, lo tiene", async () => {
+    await start(VAULT);
+    await (await import("./panels/document")).openDocument("note/Sparita.md").catch(() => {});
+    await settle();
+    expect(names()).toEqual(["Benvenuto", "Sparita"]);
+    const field = await halfTitle();
+    await run("shell.tab.close");
+    await settle();
+    expect(names()).toEqual(["Benvenuto", "Sparita"]);
+    expect(field.value).toBe("Riunione di mar");
+    expect(document.activeElement).toBe(field);
+  });
+
   it("la riga della nota che già si vede lo tiene, e lasciato il testo ci torna", async () => {
     await twoTabs();
     tabs()[0]!.click();
     await settle();
-    const field = await rename();
+    const field = await halfTitle();
     press(row("Benvenuto"));
     await settle();
     expect(document.activeElement).toBe(field);
@@ -423,6 +438,215 @@ describe("il titolo a metà, che perdendo il fuoco lascia il nome di prima", () 
     await settle();
     expect(document.querySelector(".pane .sheet-title-edit input")).toBeNull();
     expect(names()).toEqual(["Benvenuto", "Riunione"]);
+  });
+});
+
+describe("la shell che porta altrove il fuoco o la scheda", () => {
+  const open = async (doc: string): Promise<unknown> => (await import("./panels/document")).openDocument(doc);
+  const notes = (): string[] => Object.keys(box.host!.files()).sort();
+  const heldTitle = async (panes = 1): Promise<HTMLInputElement> => {
+    await twoTabs();
+    if (panes === 2) {
+      await twoPanes();
+      await open("Benvenuto.md");
+      await settle();
+    }
+    return halfTitle();
+  };
+  const titleStays = async (field: HTMLInputElement): Promise<void> => {
+    await settle();
+    expect(field.isConnected).toBe(true);
+    expect(field.value).toBe("Riunione di mar");
+    expect(document.activeElement).toBe(field);
+    expect((await said())[0]).toContain("La scheda resta aperta: ");
+  };
+
+  it("una nota nuova non nasce, anche chiesta due volte", async () => {
+    const field = await heldTitle();
+    const before = notes();
+    await run("shell.note.new");
+    await titleStays(field);
+    await run("shell.note.new");
+    await titleStays(field);
+    expect(notes()).toEqual(before);
+  });
+
+  it("le altre note che nascono da un gesto: dal lanciatore e da un link", async () => {
+    const field = await heldTitle();
+    const before = notes();
+    await (await import("./shells/scrittoio/launcher/actions")).createNamed("Mai vista");
+    await titleStays(field);
+    await (await import("./state/document-controller")).openWikilink("Mai vista");
+    await titleStays(field);
+    expect(notes()).toEqual(before);
+  });
+
+  it.each([
+    ["dividere", () => run("shell.pane.split.right")],
+    ["aprire accanto", async () => (await import("./state/document-controller")).openDocumentAside("note/Spesa.md")],
+    ["aprire in un riquadro nuovo", async () => (await import("./state/document-controller")).openDocumentBeside("note/Spesa.md", "row")],
+  ] as const)("%s col titolo a metà lo tiene, e resta un riquadro", async (_, way) => {
+    const field = await heldTitle();
+    await way();
+    await titleStays(field);
+    expect(document.querySelectorAll(".pane")).toHaveLength(1);
+  });
+
+  it.each([
+    ["aprire accanto", async () => (await import("./state/document-controller")).openDocumentAside("note/Spesa.md")],
+    ["mostrare un punto della nota dell'altro riquadro", async () => {
+      const { activeDoc, layout } = await import("./state/layout");
+      const other = Object.keys(layout.panes).find((id) => id !== layout.focus)!;
+      await (await import("./state/document-controller")).reveal(activeDoc(other)!, { span: { start: 0, end: 1 } });
+    }],
+    ["la zona dopo (F6)", async () => {
+      const { stepZone } = await import("./shells/scrittoio/zones");
+      for (let i = 0; i < 8; i++) stepZone(-1);
+    }],
+  ] as const)("%s, con due riquadri", async (_, way) => {
+    const field = await heldTitle(2);
+    const before = [names(0), names(1)];
+    await way();
+    await titleStays(field);
+    expect([names(0), names(1)]).toEqual(before);
+  });
+
+  it("un documento da riaprire perché tiene del testo non copre quello davanti", async () => {
+    await twoTabs();
+    const field = await unsentField();
+    const pane = [...(await import("./state/document-controller-state")).panes.values()][0]!;
+    const parked = { leaving: { held: true, end: () => {} }, fate: "write", weight: 0, tab: { k: "doc", doc: "Benvenuto.md" } };
+    pane.parked.push(parked as never);
+    await (await import("./state/document-controller-surfaces")).showHeldDocuments(["Benvenuto.md"]);
+    pane.parked.splice(pane.parked.indexOf(parked as never), 1);
+    await settle();
+    expect(tabs()[1]!.getAttribute("aria-selected")).toBe("true");
+    expect((await import("./state/layout")).activeDoc()).toBe("note/Riunione.md");
+    expect(field.isConnected).toBe(true);
+  });
+
+  it.each([[true, 0], [false, 1]] as const)("una nota che non si salva torna dietro; col fuoco nel campo (%s) non si chiede niente", async (focused, asked) => {
+    await twoTabs();
+    const field = await unsentField();
+    if (focused) field.focus();
+    const { closeTab, layout } = await import("./state/layout");
+    const { synchronize } = await import("./state/document-controller");
+    closeTab(layout.focus, 0);
+    await synchronize();
+    box.confirm = false;
+    box.asked = 0;
+    try {
+      await (await import("./state/document-controller-save")).keepOrDiscardUnsaved("Benvenuto.md", layout.focus, { fromTab: true });
+    } finally {
+      box.confirm = true;
+    }
+    await settle();
+    expect(names()).toEqual(["Benvenuto", "Riunione"]);
+    expect(tabs()[1]!.getAttribute("aria-selected")).toBe("true");
+    expect(field.isConnected).toBe(true);
+    expect(box.asked).toBe(asked);
+  });
+
+  it("ciò che si batte mentre una disposizione si carica resta", async () => {
+    await twoTabs();
+    const { documentSessions } = await import("./state/document-session");
+    const release = documentSessions.release.bind(documentSessions);
+    let field: HTMLInputElement | null = null;
+    vi.spyOn(documentSessions, "release").mockImplementation(async (id: string) => {
+      field ??= await unsentField();
+      return release(id);
+    });
+    const { defaultLayout, openIn } = await import("./state/layout");
+    const next = defaultLayout();
+    openIn(next.focus, "note/Spesa.md", next);
+    expect(await (await import("./state/shell-layout")).applyShellLayout(next)).toBe(true);
+    await settle();
+    expect(names()).toEqual(["Spesa"]);
+    expect(field!.isConnected).toBe(true);
+  });
+});
+
+describe("il riquadro è quello del gesto", () => {
+  const open = async (doc: string): Promise<unknown> => (await import("./panels/document")).openDocument(doc);
+  /// Un campo che scrive da sé e aspetta: `done` fa rispondere l'host.
+  const slow = async (pane: number): Promise<() => void> => {
+    const { declareField } = await import("./state/open-fields");
+    const field = document.createElement("input");
+    document.querySelectorAll(".pane")[pane]!.querySelector(".pane-editor")!.append(field);
+    let holds = true;
+    let done = (): void => {};
+    declareField({
+      name: () => "Titolo", at: () => field, text: () => "nuovo", holds: () => holds && field.isConnected,
+      commit: () => new Promise<void>((resolve) => { done = () => { holds = false; resolve(); }; }),
+    });
+    return () => done();
+  };
+  /// Due riquadri con le stesse tre schede, l'ultima davanti, e il fuoco nel primo.
+  const both = async (): Promise<[string, string]> => {
+    await start(VAULT);
+    await twoPanes();
+    const { focusPane, layout } = await import("./state/layout");
+    const [a, b] = Object.keys(layout.panes) as [string, string];
+    for (const pane of [a, b]) {
+      focusPane(pane);
+      for (const doc of ["Benvenuto.md", "note/Riunione.md", "note/Spesa.md"]) await open(doc);
+    }
+    focusPane(a);
+    await settle();
+    return [a, b];
+  };
+  const shown = async (pane: string): Promise<string | null> => (await import("./state/layout")).activeDoc(pane);
+
+  it.each([
+    ["shell.tab.next", "Benvenuto.md"], ["shell.tab.previous", "note/Riunione.md"], ["shell.tab.go.2", "note/Riunione.md"], ["shell.pane.back", "note/Riunione.md"],
+  ])("%s, passando intanto all'altro riquadro", async (id, there) => {
+    const [a, b] = await both();
+    const done = await slow(0);
+    await run(id);
+    (await import("./state/layout")).focusPane(b);
+    await settle();
+    done();
+    await settle();
+    expect([await shown(a), await shown(b)]).toEqual([there, "note/Spesa.md"]);
+  });
+
+  it("un'apertura: va dov'è stata chiesta, senza riprendersi il fuoco; se quel riquadro non c'è più, in quello col fuoco", async () => {
+    const [a, b] = await both();
+    const { closePane, focusPane, layout } = await import("./state/layout");
+    let done = await slow(0);
+    let opening = open("Benvenuto.md");
+    await settle();
+    focusPane(b);
+    done();
+    expect(await opening).toBe(true);
+    expect([await shown(a), await shown(b), layout.focus]).toEqual(["Benvenuto.md", "note/Spesa.md", b]);
+    focusPane(a);
+    await settle();
+    done = await slow(0);
+    opening = open("note/Riunione.md");
+    await settle();
+    closePane(a);
+    done();
+    expect(await opening).toBe(true);
+    expect(await shown(b)).toBe("note/Riunione.md");
+  });
+
+  it("un campo che aspetta non ferma le aperture degli altri riquadri; nel suo restano in ordine", async () => {
+    const [a, b] = await both();
+    const { focusPane } = await import("./state/layout");
+    const done = await slow(0);
+    const ended: string[] = [];
+    const first = open("Benvenuto.md").then(() => ended.push("prima"));
+    const second = open("note/Riunione.md").then(() => ended.push("seconda"));
+    await settle();
+    focusPane(b);
+    await open("Benvenuto.md");
+    expect(ended).toEqual([]);
+    expect([await shown(a), await shown(b)]).toEqual(["note/Spesa.md", "Benvenuto.md"]);
+    done();
+    await Promise.all([first, second]);
+    expect(ended).toEqual(["prima", "seconda"]);
+    expect(await shown(a)).toBe("note/Riunione.md");
   });
 });
 

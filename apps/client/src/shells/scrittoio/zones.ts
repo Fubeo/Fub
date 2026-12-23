@@ -5,6 +5,7 @@
 // poi si va avanti.
 import { focusEditor, stepSurfaceZone } from "../../state/document-controller";
 import { focusPane } from "../../state/layout";
+import { takingFocus } from "../../state/leave-pane";
 import { focusZone } from "../../ui/a11y";
 import { landOnPane } from "./pane-focus";
 
@@ -44,15 +45,18 @@ export function stepZone(step: 1 | -1): void {
 }
 
 function enter(zone: Zone, step: 1 | -1): void {
-  if (zone.pane === null) {
-    focusZone(zone.element);
+  const { pane, element } = zone;
+  if (pane === null) {
+    focusZone(element);
     return;
   }
-  focusPane(zone.pane);
-  // Da fuori, la superficie entra dalla sua prima zona (o dall'ultima, tornando
-  // indietro); senza zone sue prende il fuoco come sempre.
-  if (stepSurfaceZone(step) === true) return;
-  focusEditor();
-  landOnPane(zone.element);
-  if (!zone.element.contains(document.activeElement)) focusZone(zone.element);
+  void takingFocus(() => {
+    focusPane(pane);
+    // Da fuori, la superficie entra dalla sua prima zona (o dall'ultima, tornando
+    // indietro); senza zone sue prende il fuoco come sempre.
+    if (stepSurfaceZone(step) === true) return;
+    focusEditor();
+    landOnPane(element);
+    if (!element.contains(document.activeElement)) focusZone(element);
+  });
 }

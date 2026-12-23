@@ -30,7 +30,9 @@ export interface OpenField {
   explained?(): boolean;
   /// Dove sta, per chi chiude soltanto una parte della pagina (una scheda, un
   /// riquadro): il campo o la sua superficie, `null` se non sta da nessuna parte
-  /// (una scrittura in volo). Di serie sta dove c'è il campo col fuoco.
+  /// (una scrittura in volo). Senza `at` il campo non è di nessuna scheda: è di
+  /// chi tiene il testo da sé anche quando la sua pagina se ne va, e lo rimette o
+  /// lo dice (le Impostazioni). Lì si ferma solo chi porta via la pagina intera.
   at?(): Node | null;
 }
 
@@ -100,7 +102,7 @@ setKeeper((form) => {
 /// Se `field` sta in ciò che si chiude. Una superficie di cui non si sa da dove
 /// è nata conta: meglio una chiusura fermata in più che un testo perso.
 function inside(field: OpenField, area: Element): boolean {
-  return belongsTo(field.at ? field.at() : focusedField(), area, true);
+  return field.at !== undefined && belongsTo(field.at(), area, true);
 }
 
 /// I campi dichiarati, e le finestre e i riquadri in cui si è scritto senza
