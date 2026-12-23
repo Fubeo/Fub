@@ -1183,10 +1183,11 @@ export const MATH_SETTINGS: readonly SettingEntry[] = !params.has("mathsource") 
 }];
 
 /// Quando si vedono i segni in Scrittura (`editor.live-reveal`), coi testi
-/// dell'host. L'editor visuale delle formule si apre soltanto con `mai`: le
-/// scene che lo mostrano (i casi `formula-*` della Live) lo scelgono qui, in un
-/// posto solo per tutti i banchi. Ogni altra scena resta al valore di serie.
-export const LIVE_REVEAL_SETTING: readonly SettingEntry[] = !params.get("live")?.startsWith("formula-") ? [] : [{
+/// dell'host. `?segni=mai|riga|elemento` lo sceglie; i casi `formula-*` della
+/// Live, che aprono l'editor delle formule toccandole, stanno a `mai`. Ogni
+/// altra scena resta al valore di serie.
+const SIGNS = params.get("segni") ?? (params.get("live")?.startsWith("formula-") ? "mai" : null);
+export const LIVE_REVEAL_SETTING: readonly SettingEntry[] = SIGNS === null ? [] : [{
   spec: {
     key: "editor.live-reveal",
     label: "Segni del Markdown in Scrittura",
@@ -1204,7 +1205,7 @@ export const LIVE_REVEAL_SETTING: readonly SettingEntry[] = !params.get("live")?
     },
     program_writable: true,
   },
-  value: "mai",
+  value: SIGNS,
   source: "machine",
 }];
 

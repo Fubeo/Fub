@@ -10,6 +10,7 @@ import { syntaxTree } from "@codemirror/language";
 import { EditorSelection, type EditorState, type Extension, MapMode, Prec, type Range, StateEffect, StateField, type Transaction, type TransactionSpec } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
 import type { Tree } from "@lezer/common";
+import { withLineBreaks } from "../../line-breaks";
 import { liveReveal } from "../../live-reveal";
 import { revealRanges } from "./reveal-hold";
 import { blockGesture } from "./block-gesture";
@@ -353,10 +354,9 @@ export function summaryEnter(state: EditorState): TransactionSpec | null {
     if (blank(line.number + 1) && blank(line.number + 2) && state.doc.line(line.number + 2).from < pair.close.from) {
       return { selection: EditorSelection.cursor(state.doc.line(line.number + 2).from), scrollIntoView: true, userEvent: "select" };
     }
-    const nl = state.lineBreak;
     return {
-      changes: { from: line.to, insert: nl + nl + nl },
-      selection: EditorSelection.cursor(line.to + 2 * nl.length),
+      changes: { from: line.to, insert: withLineBreaks(state, "\n\n\n") },
+      selection: EditorSelection.cursor(line.to + 2),
       scrollIntoView: true,
       userEvent: "input",
     };

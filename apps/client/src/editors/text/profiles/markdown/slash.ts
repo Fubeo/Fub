@@ -33,7 +33,7 @@ import { errorText } from "../../../../host/errors";
 import { openLifetime } from "../../../../ui/lifetime";
 import { liveStrings } from "./strings";
 import { notify, withCode } from "../../../../ui/notify";
-import { openInlineFormula, openNewMathBlock } from "./math-live";
+import { openInlineFormula, openingMathBlock } from "./math-live";
 
 /// Ciò che il pannello dice all'editor; il resto glielo aggiunge la superficie.
 export type SlashPanelCore = Pick<SlashPanelEvents, "choose" | "dismiss" | "active">;
@@ -43,6 +43,7 @@ import { closeFenceEnter } from "./commands";
 import { CALLOUT_TYPES, CODE_LANGUAGES } from "./kinds";
 import { reminderTaskAt, reminderTimeOf, writeReminder, type ReminderTime } from "./task-reminder";
 import { composingKey } from "../../../../kit/ime";
+import { withLineBreaks } from "../../line-breaks";
 
 export { CALLOUT_TYPES, CODE_LANGUAGES };
 
@@ -154,7 +155,7 @@ const reopenDismissed = EditorState.transactionFilter.of((tr) => {
 /// query, e se il punto è testo letterale.
 function slashAt(state: EditorState, pos: number): { from: number; query: string } | null {
   const line = state.doc.lineAt(pos);
-  const before = state.sliceDoc(line.from, pos);
+  const before = state.doc.sliceString(line.from, pos);
   const match = slashContext(before);
   if (!match) return null;
   const from = line.from + match.from;
@@ -181,7 +182,7 @@ function kindOf(text: string): SlashPlace["above"] {
 /// sopra, l'elenco.
 export function slashPlace(state: EditorState, from: number, to: number): SlashPlace {
   const line = state.doc.lineAt(from);
-  const rest = (state.sliceDoc(line.from, from) + state.sliceDoc(to, line.to)).replace(LIST_MARK, "").replace(/^\s*>\s?/, "");
+  const rest = (state.doc.sliceString(line.from, from) + state.doc.sliceString(to, line.to)).replace(LIST_MARK, "").replace(/^\s*>\s?/, "");
   let above: SlashPlace["above"] = null;
   for (let n = line.number - 1; n >= 1; n--) {
     const text = state.doc.line(n).text;
@@ -697,15 +698,12 @@ export function runSlashAction(
   }
   const lineStart = view.state.doc.lineAt(from).from;
   const under = BLOCK_ACTIONS.has(id) && (below || slashPlace(view.state, from, to).line === "after-text");
-  const command = under ? onNewLineBelow(base) : base;
+  const placed = under ? onNewLineBelow(base) : base;
+  const command = id === "markdown.mathblock" && !given ? openingMathBlock(view, placed) : placed;
   const ran = removeThenRun(view, from, to, (target) =>
     markdownActionState(action, target.state).enabled && command(target));
   if (ran && told && TOLD_ACTIONS.has(id)) tellSlashDone(told, under);
   if (!ran || given) return ran;
-  if (id === "markdown.mathblock") {
-    openNewMathBlock(view);
-    return true;
-  }
   if (id === "markdown.callout" || id === "markdown.codeblock") {
     // Il tipo e il linguaggio stanno sulla prima riga del blocco, che comincia
     // dove cominciava la riga del «/», o sulla riga dopo se è nato sotto.
@@ -884,8 +882,9 @@ export function baseEmbed(name: string, view: string): string {
 export function baseInsertion(state: EditorState, from: number, to: number, embed: string): { from: number; to: number; insert: string; cursor: number; embed: number } {
   const line = state.doc.lineAt(from);
   const end = Math.max(to, from);
-  const rest = state.sliceDoc(line.from, from) + state.sliceDoc(end, line.to);
-  const br = state.lineBreak;
+  const rest = state.doc.sliceString(line.from, from) + state.doc.sliceString(end, line.to);
+  // I conti con "\n", che è una posizione; nella nota entra coi suoi a capo.
+  const br = "\n";
   // Le righe vuote dopo la riga diventano una sola, quella che stacca la Base.
   let until = line.to;
   for (let n = line.number + 1; n <= state.doc.lines; n++) {
@@ -900,7 +899,7 @@ export function baseInsertion(state: EditorState, from: number, to: number, embe
   // In fondo alla nota la riga dove scrivere; altrimenti la riga vuota prima
   // del testo che segue, che resta dov'è.
   const insert = `${head}${embed}${br}${last ? br : ""}`;
-  return { from: line.from, to: until, insert, cursor: line.from + insert.length + (last ? 0 : br.length), embed: line.from + head.length };
+  return { from: line.from, to: until, insert: withLineBreaks(state, insert), cursor: line.from + insert.length + (last ? 0 : br.length), embed: line.from + head.length };
 }
 
 /// Lo scorrimento dopo un embed scritto dal «/» (la Base, il blocco
@@ -909,8 +908,8 @@ export function baseInsertion(state: EditorState, from: number, to: number, embe
 /// al cursore misurato prima o dopo lasciava la nota ferma oppure la portava
 /// in fondo all'embed, secondo chi arrivava primo. La riga prima dell'embed è
 /// testo: la sua altezza c'è già.
-export function revealEmbed(state: EditorState, embed: number): StateEffect<unknown> {
-  return EditorView.scrollIntoView(Math.max(0, embed - state.lineBreak.length), { y: "nearest" });
+export function revealEmbed(embed: number): StateEffect<unknown> {
+  return EditorView.scrollIntoView(Math.max(0, embed - 1), { y: "nearest" });
 }
 
 /// Le Basi in attesa del nome o del file: dove sta il loro «/query», seguito
@@ -1039,13 +1038,12 @@ async function createFileHere(view: EditorView, from: number, to: number, port: 
       view.dispatch({
         changes: { from: at.from, to: at.to, insert: at.insert },
         selection: EditorSelection.cursor(at.cursor),
-        effects: revealEmbed(view.state, at.embed),
+        effects: revealEmbed(at.embed),
         userEvent: "input.complete",
       });
       view.focus();
       // L'embed sta dopo ciò che restava della riga del «/».
-      const embedAt = at.from + at.insert.indexOf(embed);
-      return view.state.doc.lineAt(Math.min(embedAt, view.state.doc.length)).from;
+      return view.state.doc.lineAt(Math.min(at.embed, view.state.doc.length)).from;
     }
   } finally {
     // Anche su un editor già chiuso: CodeMirror allora aggiorna solo lo stato.
@@ -1105,10 +1103,10 @@ export function calloutTypeContext(before: string, after: string): ContextMatch 
 export function calloutTypeSource(): CompletionSource {
   return (ctx) => {
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = calloutTypeContext(ctx.state.sliceDoc(line.from, ctx.pos), ctx.state.sliceDoc(ctx.pos, line.to));
+    const match = calloutTypeContext(ctx.state.doc.sliceString(line.from, ctx.pos), ctx.state.doc.sliceString(ctx.pos, line.to));
     if (!match || (match.query === "" && !ctx.explicit)) return null;
     const from = line.from + match.from;
-    const word = /^[A-Za-z-]*/.exec(ctx.state.sliceDoc(ctx.pos, line.to))![0];
+    const word = /^[A-Za-z-]*/.exec(ctx.state.doc.sliceString(ctx.pos, line.to))![0];
     const query = ctx.explicit ? "" : match.query.toLowerCase();
     const options = CALLOUT_TYPES.filter((type) => type.startsWith(query)).map((type): Completion => ({
       label: type,
@@ -1141,7 +1139,7 @@ export function codeLanguageContext(before: string, after: string): ContextMatch
 export function codeLanguageSource(): CompletionSource {
   return (ctx) => {
     const line = ctx.state.doc.lineAt(ctx.pos);
-    const match = codeLanguageContext(ctx.state.sliceDoc(line.from, ctx.pos), ctx.state.sliceDoc(ctx.pos, line.to));
+    const match = codeLanguageContext(ctx.state.doc.sliceString(line.from, ctx.pos), ctx.state.doc.sliceString(ctx.pos, line.to));
     if (!match || (match.query === "" && !ctx.explicit)) return null;
     // Una riga di chiusura non sceglie un linguaggio: serve un recinto aperto
     // che cominci qui.

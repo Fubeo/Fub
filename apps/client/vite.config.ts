@@ -662,7 +662,10 @@ export default defineConfig({
           if (/\/src\/editors\/text\/profiles\/markdown\/table-(model|grid)\.ts$/.test(id)) return "markdown-tables";
           // I gesti di formato in riga della Live (`format-toggle.ts`:
           // grassetto, corsivo, apice… come in Word), la coppia vuota che
-          // aprono (`empty-pair.ts`) e gli elementi che contengono il cursore,
+          // aprono (`empty-pair.ts`), le righe che non portano un formato
+          // (`text-parts.ts`), i segni che valgono un pezzo solo
+          // (`hidden-units.ts`), i prefissi delle righe (`block-prefix.ts`)
+          // e gli elementi che contengono il cursore,
           // cioè i pulsanti «premuti» (`cursor-elements.ts`). Li montano la
           // superficie Markdown e i suoi comandi fin dall'apertura, con un
           // import statico: il chunk arriva insieme al ponte, non dopo.
@@ -671,7 +674,7 @@ export default defineConfig({
           // CodeMirror, la grammatica, la resa, i commenti e la sintassi, che
           // stanno nei loro chunk; il plugin `bundle-size-budgets` ferma la
           // build se importano un chunk fuori da `UNDER_THE_FORMAT`.
-          if (/\/src\/editors\/text\/profiles\/markdown\/(format-toggle|empty-pair|cursor-elements)\.ts$/.test(id)) return "markdown-format";
+          if (/\/src\/editors\/text\/profiles\/markdown\/(format-toggle|text-parts|hidden-units|block-prefix|empty-pair|cursor-elements)\.ts$/.test(id)) return "markdown-format";
           // La disposizione dei riquadri e delle schede (`state/layout.ts`):
           // il modello che la shell salva e rilegge, letto da quasi ogni
           // pannello, anche da quelli che si caricano dopo. Cambia con la

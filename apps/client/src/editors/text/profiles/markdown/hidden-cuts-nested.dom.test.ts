@@ -26,7 +26,9 @@ describe("un taglio che non tocca il cursore", () => {
     expect(after("- [ ] fare ^id|", "back", "mai")).toBe("- [ ] far| ^id");
     expect(after("a **uno** ^id|", "back", "mai")).toBe("a **un|** ^id");
     expect(after("a due ^id|", "wordBack", "mai")).toBe("a | ^id");
-    expect(after("due ^id|", "wordBack", "mai")).toBe("| ^id");
+    // Da solo passerebbe al blocco di sopra: torna con la prossima lettera
+    // (`block-id-keep.ts`).
+    expect(after("due ^id|", "wordBack", "mai")).toBe("|");
     expect(after("riga ^id|\nsotto", "back", "mai")).toBe("rig| ^id\nsotto");
     expect(after("**due|** ^id", "canc", "mai")).toBe("**due|** ^id");
     expect(after("**due|** ^id", "wordCanc", "mai")).toBe("**due|** ^id");

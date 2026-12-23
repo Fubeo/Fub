@@ -2,9 +2,10 @@
 
 ## In coda
 
-- Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
+- Editor delle note, Scrittura: restauro grafico degli elementi, uno alla volta. Un riquadro in modifica cambia troppo aspetto rispetto a com'è da fermo, e chi scrive si ritrova il cursore altrove: stessa forma e stesso posto nei due stati, e resa migliore dove serve
 - lieve · Documenti Word molto lunghi: ogni lettera costa 200 ms nel motore su 15.000 paragrafi (circa 500 pagine), 17 ms su 1.000 (misurato il 23 dicembre col motore vero, senza interfaccia): la battuta si vede in ritardo. Trovare che cosa si rifà da capo a ogni tasto
 - lieve · Documenti Word: cambiando orientamento e tornando subito indietro, a volte una pagina che sta sbiadendo salta di 45 px (`documenti-carta-verso` del banco del movimento, regola 4: rossa in CI su 54c75ac1d e due volte su due sul PC di prova, verde quattro su quattro in un'altra corsa e sulla versione dopo). Dipende da quando risponde il motore: capire se il salto è dell'app (`editors/documenti/surface.ts`) o di come il banco lo misura
+- Avvisi e licenze dei materiali di terzi: caratteri Foxit, caratteri dell'interfaccia, dizionari, due icone di Lucide, motori Craft; un file con tutte le licenze dentro i pacchetti dell'app
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -75,7 +76,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 - lieve · I comandi che creano un file e poi lo aprono (disegno nuovo, nota da modello, nota del giorno) non chiedono prima alla scheda che tiene del testo: il testo resta, ma il file nasce e non si apre. L'avviso dice «La scheda resta aperta» anche a chi voleva dividere
-
 - lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma
 - lieve · Disegno «Completo»: ciò che è scritto a metà in un campo delle sezioni (nome, misura di una tavola) sparisce se arriva un testo da fuori, perché le sezioni si rifanno (`createSezioniList` in `spatial/tools/resources-panel.ts`): prima le tavole vanno riconosciute per id e non per posto
 - lieve · Disegno: il motore conosce i livelli solo per id. In un livello corrente senza id i suoi strumenti chiedono prima di prepararlo, e il Pennello tondo non dice mai il livello corrente (`DrawingGesture.layer` in `fub-abi/src/drawing.rs`, e il comando del pennello)

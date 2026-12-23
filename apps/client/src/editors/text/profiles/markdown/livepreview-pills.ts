@@ -11,6 +11,7 @@ import type { Decoration, EditorView } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
 import type { SyntaxNode } from "@lezer/common";
 import { signsHidden } from "../../live-reveal";
+import { blockPrefixAt, OPENING_SIGNS } from "./block-prefix";
 import { FOOTNOTE_DEFINITION } from "./grammar";
 import { Coverage, grownSpan, SpanIndex } from "./live-spans";
 import type { LiveDeco, LiveDecoKind } from "./livepreview-model";
@@ -161,6 +162,9 @@ export function footnoteStart(view: EditorView): boolean {
   return true;
 }
 
+/// I segni che chiudono dei formati, con l'indirizzo nascosto del blocco.
+const CLOSING_SIGNS = /^(?:[*_~^=]|<\/[a-z]+>)*(?:(?:\s*\n|[ \t])\^[a-z0-9-]+[ \t]*)?$/i;
+
 /// La cancellazione di un carattere accanto ai segni nascosti (`hidden`): il
 /// cursore salta i segni e cancella la lettera dopo di loro, e una lettera che è tutto il contenuto del suo elemento porta via
 /// anche i segni. `null` quando non c'è niente di questo, e vale il tasto di
@@ -189,8 +193,21 @@ export function hiddenDeletion(
     }
     const line = state.doc.lineAt(pos);
     if ((!forward && pos === line.from) || (forward && pos === line.to)) {
-      if (skipped) blocked = true;
-      return { range };
+      // Saltati i segni di un formato, il cursore è a capo riga e le unisce: due
+      // formati uguali che si incontrano diventano uno (`keep-marks.ts`).
+      if (skipped) {
+        const signs = state.doc.sliceString(Math.min(pos, range.head), Math.max(pos, range.head));
+        // In cima alla nota, e in fondo dopo un indirizzo, non c'è niente da unire.
+        const edge = forward ? pos === state.doc.length && /\^[a-z0-9-]+[ \t]*$/i.test(signs) : pos === 0;
+        if (!edge && (forward ? CLOSING_SIGNS : OPENING_SIGNS).test(signs)) special = true;
+        else blocked = true;
+      }
+      // A capo riga un cursore unisce le righe, anche se un altro è accanto a
+      // un segno. Il prefisso nascosto della riga dopo se ne va con l'a capo.
+      const next = forward && signsHidden(state) && line.text.trim() && line.number < state.doc.lines ? blockPrefixAt(state, state.doc.line(line.number + 1)) : null;
+      if (next) special = true;
+      const [join, end] = forward ? [pos, next?.textFrom ?? Math.min(pos + 1, state.doc.length)] : [Math.max(0, pos - 1), pos];
+      return { changes: { from: join, to: end }, range: EditorSelection.cursor(join) };
     }
     const column = pos - line.from;
     const from = forward ? pos : line.from + findClusterBreak(line.text, column, false);

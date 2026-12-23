@@ -111,7 +111,7 @@ const theme = EditorView.baseTheme({
 /// sta a sinistra di quel punto: lì conta il bordo interno della riga.
 function textStart(view: EditorView, line: number): { left: number; top: number } | null {
   const at = view.coordsAtPos(line, 1);
-  if (!at || view.state.sliceDoc(line, line + 1) !== ">") return at;
+  if (!at || view.state.doc.sliceString(line, line + 1) !== ">") return at;
   const { node } = view.domAtPos(line);
   const row = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
   if (!row) return at;

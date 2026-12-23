@@ -246,6 +246,9 @@ pub const SHELL_COMMANDS: &[(&str, Option<&str>)] = &[
     // accordo**: Ctrl Alt M è già della keymap dell'editor, che lo prende
     // prima della shell.
     ("shell.comment.selection", None),
+    // «Modifica la formula» del cursore nel campo visuale. **Senza accordo**
+    // per la stessa ragione: Ctrl Alt X è della keymap dell'editor.
+    ("shell.formula.edit", None),
     // Lo spazio dell'interfaccia (`chrome.compactness`), un passo alla volta
     // come lo zoom: più compatta lascia più posto al foglio. **Senza accordo**:
     // `Mod-=` e `Mod--` sono dello zoom, e un gesto che si fa quando si cambia

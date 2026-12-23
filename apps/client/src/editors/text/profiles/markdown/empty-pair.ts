@@ -77,6 +77,48 @@ const emptyPairs = StateField.define<readonly EmptyPair[]>({
   },
 });
 
+/// La coppia riempita da una composizione (un tasto morto, un metodo di
+/// scrittura) e ancora aperta: prima della lettera vera WebKit toglie quella
+/// provvisoria, e la coppia dev'essere lì ad aspettarla.
+const composedPair = StateField.define<EmptyPair | null>({
+  create: () => null,
+  update(pair, tr) {
+    if (!tr.docChanged) return pair;
+    if (!tr.isUserEvent("input.type.compose")) return null;
+    const next = pair ?? heldPairAt(tr.startState);
+    return next && { ...next, from: tr.changes.mapPos(next.from, -1) };
+  },
+});
+
+/// La coppia che resta vuota quando una composizione toglie la sua lettera
+/// provvisoria: i segni attorno restano, e aspettano quella vera.
+export function emptiedByComposition(tr: Transaction): EmptyPair | null {
+  const { main, ranges } = tr.newSelection;
+  if (!tr.isUserEvent("input.type.compose") || ranges.length > 1 || !main.empty) return null;
+  let cut: { from: number; to: number } | null = null;
+  let count = 0;
+  tr.changes.iterChanges((from, to, _fromB, _toB, insert) => { count++; if (!insert.length) cut = { from, to }; });
+  if (count !== 1 || !cut) return null;
+  const state = tr.startState;
+  const span: { from: number; to: number } = cut;
+  const elements: CursorElement[] = [];
+  let [from, to] = [span.from, span.to];
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const element of JOINED) {
+      const around = elementsTouching(state, from, to, element).find((marks) => marks.openTo === from && marks.closeFrom === to);
+      if (!around) continue;
+      [from, to, grown] = [around.from, around.to, true];
+      elements.unshift(element);
+    }
+  }
+  if (from < span.from) return { from, open: span.from - from, close: to - span.to, elements };
+  // Accanto a una lettera la coppia piena non si legge come un elemento
+  // (`**´**b`): i suoi segni li ricorda chi l'ha aperta.
+  const pair = state.field(composedPair, false);
+  return pair && pair.from + pair.open === span.from ? pair : null;
+}
+
 /// Le modifiche che tolgono le coppie `pairs` da `state`, in fila: senza di
 /// loro gli elementi attorno devono ancora leggersi. `moveSpaces` porta gli
 /// spazi scritti prima di una coppia oltre i segni che chiudono.
@@ -140,9 +182,10 @@ const dropHeld = (view: EditorView): boolean => {
 };
 
 /// Esc in una coppia vuota: chi la apre e poi rinuncia non lascia nel file un
-/// segno che non si vede. Il tasto fa poi quello che farebbe senza (chiude un
-/// menu, seleziona il blocco, passa all'ospite).
-const dropOnEscape = (view: EditorView): boolean => {
+/// segno che non si vede. Anche Invio, che su una voce vuota esce dall'elenco e
+/// con la coppia la crederebbe scritta. Il tasto fa poi quello che farebbe senza
+/// (chiude un menu, seleziona il blocco, passa all'ospite).
+const dropBefore = (view: EditorView): boolean => {
   dropHeld(view);
   return false;
 };
@@ -206,5 +249,5 @@ const hidePairs = EditorView.decorations.compute([emptyPairs, liveReveal], (stat
 
 /// La coppia vuota che sparisce: il campo e il filtro, per la Live.
 export function emptyPairsExtension(): Extension {
-  return [emptyPairs, leave, hidePairs, Prec.highest(keymap.of([{ key: "Backspace", run: dropHeld }, { key: "Delete", run: dropHeld }, { key: "Escape", run: dropOnEscape }]))];
+  return [emptyPairs, composedPair, leave, hidePairs, Prec.highest(keymap.of([{ key: "Backspace", run: dropHeld }, { key: "Delete", run: dropHeld }, { key: "Enter", run: dropBefore }, { key: "Escape", run: dropBefore }]))];
 }

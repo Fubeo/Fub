@@ -25,7 +25,8 @@ import {
 } from "../properties";
 import { blocksOptions, type BlocksOptions } from "./handles";
 import { headerHiddenUntil } from "./header-guard";
-import { withLineBreaks } from "../../../line-breaks";
+import { atTextStart } from "../block-prefix";
+import { fileText, withLineBreaks } from "../../../line-breaks";
 import { noteFactsElement, noteFactsOf, sameLabels, type NoteFactsLabels } from "../note-facts";
 import { fitPageTitle, pageData as pageDataOf, pageStops, pageTitleTyped, renderPageHeader, samePage, type PageData, type PageHost } from "../page/header";
 import { firstHeading, retitled, sameTitle, type FirstHeading } from "../page/title";
@@ -127,7 +128,7 @@ function writePropertyChecked(
     return "refused";
   }
   const change = setProperty(view.state, key, value);
-  if (!change || view.state.sliceDoc(change.from, change.to) === change.insert) return "written";
+  if (!change || fileText(view.state, change.from, change.to) === change.insert) return "written";
   const other = also(view.state);
   view.dispatch({ changes: other ? [change, other] : change, annotations: isolateHistory.of("full"), userEvent: "input" });
   return "written";
@@ -159,7 +160,7 @@ function removePropertyInNote(view: EditorView, key: string, expected: string | 
   }
   const change = setProperty(view.state, key, null);
   if (!change) return "written";
-  const text = view.state.sliceDoc(change.from, change.to);
+  const text = fileText(view.state, change.from, change.to);
   view.dispatch({
     changes: change,
     effects: offerUndo.of({
@@ -741,7 +742,7 @@ const foldKeys = Prec.highest(keymap.of([{
     const fold = view.state.field(titleFold, false);
     if (!fold?.heading || fold.revealed) return false;
     const main = view.state.selection.main;
-    return main.empty && view.state.selection.ranges.length === 1 && main.head === Math.min(view.state.doc.length, fold.heading.hideTo + 1);
+    return main.empty && view.state.selection.ranges.length === 1 && atTextStart(view.state, Math.min(view.state.doc.length, fold.heading.hideTo + 1));
   },
 }]));
 

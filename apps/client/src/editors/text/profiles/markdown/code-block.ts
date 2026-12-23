@@ -20,6 +20,7 @@ import { liveReveal } from "../../live-reveal";
 import { leaveDiagramSource } from "./diagram-live";
 import { CODE_LANGUAGES } from "./slash";
 import { liveStrings } from "./strings";
+import { fileText } from "../../line-breaks";
 
 /// I nomi delle lingue come si leggono; le altre col loro id.
 const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
@@ -89,7 +90,7 @@ export function codeFenceAt(state: EditorState, pos: number): CodeFence | null {
 
 /// Il testo del corpo, senza i recinti: ciò che «Copia» mette negli appunti.
 export function codeBodyText(state: EditorState, fence: CodeFence): string {
-  return fence.body ? state.sliceDoc(fence.body.from, fence.body.to) : "";
+  return fence.body ? fileText(state, fence.body.from, fence.body.to) : "";
 }
 
 /// La lingua nuova: si riscrivono soltanto i byte dell'info string.
@@ -248,7 +249,7 @@ export function removeEmptyBlock(state: EditorState): TransactionSpec | null {
   if (quiet(state) || state.selection.ranges.length > 1 || !state.selection.main.empty) return null;
   const head = state.selection.main.head;
   const fence = codeFenceAt(state, head);
-  if (!fence || (fence.body && state.sliceDoc(fence.body.from, fence.body.to).trim() !== "")) return null;
+  if (!fence || (fence.body && state.doc.sliceString(fence.body.from, fence.body.to).trim() !== "")) return null;
   const to = (fence.close ?? fence.open).to;
   return {
     changes: { from: fence.open.from, to },
@@ -305,7 +306,7 @@ const plugin = ViewPlugin.fromClass(
         view.focus();
       };
       const opened = codeFenceAt(view.state, start);
-      const current = opened?.info ? view.state.sliceDoc(opened.info.from, opened.info.to).trim().split(/\s+/)[0] ?? "" : "";
+      const current = opened?.info ? view.state.doc.sliceString(opened.info.from, opened.info.to).trim().split(/\s+/)[0] ?? "" : "";
       const field = textField({
         label: liveStrings.t("live.code.filter"),
         labelHidden: true,
