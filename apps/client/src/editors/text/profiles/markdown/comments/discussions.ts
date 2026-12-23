@@ -558,7 +558,10 @@ export function markdownComments(host: CommentsHost): MarkdownComments {
     }
     host.withView((view) => {
       view.dispatch({ effects: EditorView.scrollIntoView(Math.min(anchor, view.state.doc.length), { y: "center" }) });
-      view.requestMeasure({ read: () => null, write: () => open(anchor) });
+      // Subito dopo la misura: aprire dà il fuoco al riquadro e accende il
+      // passo, e mentre misura la vista rifiuta gli aggiornamenti. Il riquadro
+      // resterebbe aperto senza una discussione, e la risposta non si scriverebbe.
+      view.requestMeasure({ read: () => null, write: () => queueMicrotask(() => open(anchor)) });
     });
   };
 

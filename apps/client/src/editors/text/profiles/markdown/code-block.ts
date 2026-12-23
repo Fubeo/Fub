@@ -160,11 +160,13 @@ function wrapDecorations(view: EditorView): DecorationSet {
 // ── La testata ───────────────────────────────────────────────────────────────
 
 export class CodeHeaderWidget extends WidgetType {
-  constructor(readonly info: string, readonly wraps: boolean) { super(); }
-  eq(other: CodeHeaderWidget): boolean { return other.info === this.info && other.wraps === this.wraps; }
+  /// `tools`: la testata col recinto a vista. La lingua si legge e si scrive
+  /// nel recinto, e restano i comandi.
+  constructor(readonly info: string, readonly wraps: boolean, readonly tools = false) { super(); }
+  eq(other: CodeHeaderWidget): boolean { return other.info === this.info && other.wraps === this.wraps && other.tools === this.tools; }
   toDOM(): HTMLElement {
     const header = document.createElement("span");
-    header.className = "cm-fub-code-header";
+    header.className = this.tools ? "cm-fub-code-header cm-fub-code-tools" : "cm-fub-code-header";
     const language = document.createElement("button");
     language.type = "button";
     language.className = "cm-fub-code-lang";
@@ -180,7 +182,7 @@ export class CodeHeaderWidget extends WidgetType {
     copy.type = "button";
     copy.className = "cm-fub-code-copy";
     copy.textContent = liveStrings.t("live.code.copy");
-    header.append(language, wrap, copy);
+    header.append(...(this.tools ? [] : [language]), wrap, copy);
     // Il sorgente di un diagramma si chiude da qui (E26): «Fatto», come Esc.
     if (diagramInfo(this.info)) {
       const done = document.createElement("button");
@@ -394,6 +396,10 @@ const theme = EditorView.baseTheme({
     fontSize: "12px", lineHeight: "normal",
   },
   ".cm-fub-code-lang": { marginRight: "auto" },
+  // I recinti a vista tengono l'altezza della testata e della chiusura
+  // raccolta: entrando nel blocco il codice non si sposta.
+  ".cm-fub-code-open-line": { display: "flow-root" },
+  ".cm-fub-code-tools": { width: "auto", float: "right", marginInlineStart: "0.8em" },
   ".cm-fub-fence-close-line": { fontSize: "0", lineHeight: "0" },
   ".cm-fub-code-nowrap": { whiteSpace: "pre", overflowX: "auto" },
   // Il disegno sotto il diagramma che si scrive (C5): la resa nuova si prova

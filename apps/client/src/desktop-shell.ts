@@ -19,7 +19,8 @@ import { forwardNotice, onEvent, startKernelRouter } from "./state/kernel";
 import { settingTouches } from "./state/setting-change";
 import { mountLocale } from "./state/locale";
 import { emit, on, setVaultName, state } from "./state/store";
-import { loadLayout, layout as paneLayout, split as splitPane, closePane } from "./state/layout";
+import { loadLayout, layout as paneLayout } from "./state/layout";
+import { canSplit } from "./state/layout-limits";
 import { loadCommandSpecs } from "./state/vault";
 import { $ } from "./ui/dom";
 import { takeNoticeAfterReload } from "./ui/intents";
@@ -733,8 +734,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       const target = await resolvedReference({ kind: "wiki", value: { page: note, heading, block } });
       if (!target) return false;
       if (place === "window") await openCurrentInNewWindow(target.doc);
-      else if (place === "here") await openDocument(target.doc);
-      else await openDocumentBeside(target.doc, place);
+      else if (!await (place === "here" ? openDocument(target.doc) : openDocumentBeside(target.doc, place))) return true;
       if (target.at && place !== "window") await reveal(target.doc, { span: target.at.span });
       return true;
     },
@@ -744,7 +744,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
       searchFor(query);
     },
     chooseVault: () => void pickVault(),
-    show: (doc) => openDocument(doc),
+    show: async (doc) => void await openDocument(doc),
     allowed: async () => {
       try {
         const entry = (await settings()).find((item) => item.spec.key === URI_ALLOWED);
@@ -759,7 +759,7 @@ function mountAdaptiveShell(hooks: VaultProfileHooks): void {
   mountWebViewer(pageWindowLifetime, document.body, {
     confirm,
     notify,
-    show: (doc) => openDocument(doc),
+    show: async (doc) => void await openDocument(doc),
     openExternal: (url) => { window.open(url, "_blank", "noopener,noreferrer"); },
   });
   applyAdaptive();
@@ -913,7 +913,7 @@ async function init(): Promise<Teardown> {
   registerMermaidRenderer();
   // Una Base da file incorporata scrive il suo `.base` come una aperta:
   // salva prima e annuncia la scrittura.
-  registerBaseRenderer((doc) => openDocument(doc), { flush: flushPendingSave, expect: expectDocumentWrite });
+  registerBaseRenderer(async (doc) => void await openDocument(doc), { flush: flushPendingSave, expect: expectDocumentWrite });
   // I tre collegamenti iniettati, e la ragione per cui lo sono: il pannello del
   // documento mostra l'anteprima (in Lettura) e l'anteprima apre i documenti;
   // il pannello del documento manda a cercare un tag e la ricerca apre i
@@ -987,15 +987,7 @@ async function init(): Promise<Teardown> {
       return;
     }
     if (mode === "split") {
-      const parent = paneLayout.focus;
-      const added = splitPane(parent, "row");
-      if (!added) return;
-      try {
-        await openDocument(doc, { gesture: true });
-      } catch (error) {
-        closePane(added);
-        throw error;
-      }
+      if (canSplit(paneLayout)) await openDocumentBeside(doc, "row", { gesture: true });
       return;
     }
     // Scegliere nel passaggio veloce è un gesto: la scheda che nasce lo sa.

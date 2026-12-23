@@ -58,15 +58,6 @@ async function apriApp(page) {
   await posa(page, SCELTA_APP);
 }
 
-/// Per la corsa del foglietto, che si misura in pixel. Le opzioni della densità
-/// nel simulatore hanno un piccolo segno (`.sg`) che l'app non disegna ancora:
-/// senza toglierlo le opzioni sono più larghe e il foglietto parte da un altro
-/// punto, qualunque sia la corsa.
-async function apriSenzaSegni(page) {
-  await page.addStyleTag({ content: `${SCELTA_PROTOTIPO} .sg { display: none; }` });
-  await apriPrototipo(page);
-}
-
 /// La pagina «Caratteri e testo», coi campioni dei caratteri.
 const CARD_PROTOTIPO = '.set-item[data-k="appearance.font"] .set-card[data-opt="newsreader"]';
 const CARD_APP = '[id="setting-appearance.font"] > [data-choice="newsreader"]';
@@ -81,6 +72,79 @@ async function apriCaratteriApp(page) {
   await page.click(VOCE_APP("testo"));
   await posa(page, CARD_APP, "");
 }
+
+/// Le card a scelta e le loro figure. Una voce e una sua scelta, dai due lati:
+/// il simulatore chiama `system` ciò che nell'app è il valore vuoto, e `page`
+/// ciò che è `file`.
+const VOCE = {
+  prototipo: (chiave) => `.set-item[data-k="${chiave}"]`,
+  app: (chiave) => `.setting-row[data-setting-key="${chiave}"]`,
+};
+const CARD = {
+  prototipo: (chiave, valore) => `${VOCE.prototipo(chiave)} .set-card[data-opt="${valore}"]`,
+  app: (chiave, valore) => `${VOCE.app(chiave)} .setting-card[data-choice="${valore}"]`,
+};
+
+/// Ciò che lo stile calcolato non dice, scritto sull'elemento in una proprietà
+/// che la mappa poi legge come le altre: quante card stanno nella prima fila
+/// (`--affiancate`) e se il controllo copre il nome della voce (`--copre`).
+/// Il gruppo delle card si trova dal genitore della prima.
+async function misura(page, lato, { gruppi = [], righe = [] }) {
+  await page.evaluate(
+    ({ gruppi, righe, nome, controllo, card }) => {
+      for (const voce of gruppi) {
+        const tutte = [...document.querySelectorAll(`${voce} ${card}`)];
+        const cima = tutte[0]?.getBoundingClientRect().top;
+        const inFila = tutte.filter((c) => Math.abs(c.getBoundingClientRect().top - cima) < 1).length;
+        tutte[0]?.parentElement.style.setProperty("--affiancate", String(inFila));
+      }
+      for (const voce of righe) {
+        const riga = document.querySelector(voce);
+        const testo = document.createRange();
+        testo.selectNodeContents(riga.querySelector(nome));
+        const a = testo.getBoundingClientRect();
+        const b = riga.querySelector(controllo).getBoundingClientRect();
+        const copre = a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
+        riga.style.setProperty("--copre", copre ? "si" : "no");
+      }
+    },
+    {
+      gruppi: gruppi.map(VOCE[lato]),
+      righe: righe.map(VOCE[lato]),
+      ...(lato === "app"
+        ? { nome: ".setting-text label", controllo: ".setting-control > *", card: ".setting-card" }
+        : { nome: ".set-l b", controllo: ".knob, .set-c > *", card: ".set-card" }),
+    },
+  );
+}
+
+const CON_FIGURE = {
+  colore: { attende: ["appearance.theme", "light"], gruppi: ["appearance.theme", "appearance.contrast", "appearance.diagram-style"] },
+  editor: { attende: ["editor.toolbar", "completa"], gruppi: ["editor.toolbar", "editor.properties"] },
+};
+/// La voce col cursore e il nome più lungo, per lato: `editor.column_width` è
+/// una voce del banco e nel simulatore non c'è.
+const CURSORE = { prototipo: ["testo", "appearance.measure"], app: ["editor", "editor.column_width"] };
+
+/// Una pagina con le sue card, dal lato detto.
+const apriPagina = (lato, pagina) => async (page) => {
+  const { attende, ...misure } = CON_FIGURE[pagina];
+  if (lato === "prototipo") await page.click('.rail-foot [data-act="settings"]');
+  await page.click(lato === "app" ? VOCE_APP(pagina) : VOCE_PROTOTIPO(pagina));
+  await posa(page, CARD[lato](...attende), "");
+  await misura(page, lato, misure);
+};
+
+/// La voce col cursore, col margine aperto. Nel simulatore i due cassetti sono
+/// già aperti.
+const apriCursore = (lato) => async (page) => {
+  const [pagina, chiave] = CURSORE[lato];
+  if (lato === "prototipo") await page.click('.rail-foot [data-act="settings"]');
+  else if ((await page.getAttribute("#toggle-inspector", "aria-pressed")) !== "true") await page.click("#toggle-inspector");
+  await page.click(lato === "app" ? VOCE_APP(pagina) : VOCE_PROTOTIPO(pagina));
+  await posa(page, VOCE[lato](chiave), "");
+  await misura(page, lato, { righe: [chiave] });
+};
 
 async function posa(page, scelta, dentro = " > .thumb") {
   await page.waitForSelector(`${scelta}${dentro}`);
@@ -101,9 +165,51 @@ export const VISTE = {
     prototipo: { prepara: apriCaratteriPrototipo },
     app: { scena: "settings", prepara: apriCaratteriApp },
   },
+  colore: {
+    stati: TUTTI,
+    prototipo: { prepara: apriPagina("prototipo", "colore") },
+    app: { scena: "settings", prepara: apriPagina("app", "colore") },
+  },
+  editor: {
+    stati: TUTTI,
+    prototipo: { prepara: apriPagina("prototipo", "editor") },
+    app: { scena: "settings", query: "toolbar=compatta", prepara: apriPagina("app", "editor") },
+  },
+  /// Il foglio delle impostazioni stretto dal margine aperto.
+  margine: {
+    stati: ["chiaro-1280"],
+    prototipo: { prepara: apriCursore("prototipo") },
+    app: { scena: "settings", prepara: apriCursore("app") },
+  },
 };
 
 const TESTO = ["color", "font-size", "font-weight"];
+
+/// Un pezzo dentro la card di una scelta. `valore` è `[prototipo, app]` dove i
+/// due lati lo chiamano in un altro modo.
+const inCard = (id, vista, chiave, valore, dentro, proprieta) => {
+  const [p, a] = [valore].flat().length === 2 ? valore : [valore, valore];
+  const [dp, da] = Array.isArray(dentro) ? dentro : [dentro, dentro];
+  return {
+    id: `impostazioni.${id}`,
+    vista,
+    prototipo: `${CARD.prototipo(chiave, p)}${dp}`,
+    app: `${CARD.app(chiave, a)}${da}`,
+    proprieta,
+  };
+};
+const FIGURA = [" .set-art", " > .setting-card-art"];
+const RIQUADRO = ["display", "background-color"];
+const FORMA = ["width", "height", "border-radius", "background-color", "box-shadow"];
+const STILI_DIAGRAMMI = ["armonia", "acquerello", "aurora", "blueprint", "inchiostro"];
+/// Quante card stanno in fila.
+const fila = (id, vista, chiave) => ({
+  id: `impostazioni.${id}`,
+  vista,
+  prototipo: `${VOCE.prototipo(chiave)} .set-cards`,
+  app: `${VOCE.app(chiave)} .setting-cards`,
+  proprieta: ["--affiancate", "display", "gap"],
+});
 
 export const PEZZI = [
   {
@@ -256,6 +362,81 @@ export const PEZZI = [
     app: `${CARD_APP} .setting-face-line`,
     proprieta: ["font-style", "white-space", "font-family", ...TESTO],
   },
+  {
+    id: "impostazioni.scelta-segno",
+    vista: "spazio",
+    prototipo: `${SCELTA_PROTOTIPO} > [data-v="compact"] > svg`,
+    app: `${SCELTA_APP} > [data-choice="compact"] > svg`,
+    proprieta: ["width", "height", "margin-left", "opacity"],
+  },
+  // Il cursore di una misura non sta mai sopra il suo nome.
+  {
+    id: "impostazioni.misura-nome",
+    vista: "margine",
+    prototipo: VOCE.prototipo(CURSORE.prototipo[1]),
+    app: VOCE.app(CURSORE.app[1]),
+    proprieta: ["--copre"],
+  },
+  fila("luce-fila", "colore", "appearance.theme"),
+  fila("contrasto-fila", "colore", "appearance.contrast"),
+  fila("diagrammi-fila", "colore", "appearance.diagram-style"),
+  fila("barra-fila", "editor", "editor.toolbar"),
+  fila("proprieta-fila", "editor", "editor.properties"),
+  inCard("card", "colore", "appearance.contrast", "high", "", [
+    "display", "gap", "padding-top", "padding-right", "padding-bottom", "padding-left", "border-radius",
+    "background-color", "box-shadow", "transition-property", "transition-duration",
+  ]),
+  inCard("card-nome", "colore", "appearance.contrast", "high", [" > b", " > .setting-card-label"], [
+    "padding-top", "padding-left", "line-height", ...TESTO,
+  ]),
+  inCard("card-nota", "colore", "appearance.diagram-style", "armonia", [" > small", " > .setting-card-note"], [
+    "padding-left", "line-height", ...TESTO,
+  ]),
+  // La scelta: fondo, filo e segno.
+  {
+    id: "impostazioni.card-scelta",
+    vista: "colore",
+    prototipo: `${VOCE.prototipo("appearance.contrast")} .set-card[aria-checked="true"]`,
+    app: `${VOCE.app("appearance.contrast")} .setting-card[aria-checked="true"]`,
+    proprieta: ["background-color", "box-shadow"],
+  },
+  {
+    id: "impostazioni.card-segno",
+    vista: "colore",
+    prototipo: `${VOCE.prototipo("appearance.contrast")} .set-card[aria-checked="true"]::after`,
+    app: `${VOCE.app("appearance.contrast")} .setting-card[aria-checked="true"]::before`,
+    proprieta: ["position", "top", "right", "width", "height", "border-radius", "background-color", "box-shadow"],
+  },
+  // Il riquadro che nel simulatore sta attorno alla figura (`.set-fig`) e nella
+  // app è la figura stessa.
+  inCard("figura-riquadro", "colore", "appearance.contrast", "high", [" > .set-fig", " > .setting-card-art"], ["overflow-x", "border-radius", "box-shadow"]),
+  inCard("luce-figura", "colore", "appearance.theme", "light", FIGURA, [...RIQUADRO, "aspect-ratio"]),
+  inCard("luce-finestra", "colore", "appearance.theme", "dark", [" .pw-sheet", " .pw-sheet"], ["display", "overflow-x"]),
+  inCard("luce-sistema", "colore", "appearance.theme", ["system", ""], [" .pw + .pw", " .pw + .pw"], ["position", "clip-path"]),
+  inCard("contrasto-sistema", "colore", "appearance.contrast", ["system", ""], [" .pw + .pw", " .pw + .pw"], ["position", "clip-path"]),
+  ...STILI_DIAGRAMMI.flatMap((stile) => [
+    inCard(`diagramma-${stile}`, "colore", "appearance.diagram-style", stile, FIGURA, [...RIQUADRO, "height", "background-image", "background-size"]),
+    ...[1, 2, 3].map((n) =>
+      inCard(`diagramma-${stile}-${n}`, "colore", "appearance.diagram-style", stile, ` i:nth-of-type(${n})`, FORMA)),
+    inCard(`diagramma-${stile}-filo`, "colore", "appearance.diagram-style", stile, " s", ["width", "height", "background-color"]),
+  ]),
+  ...[["auto", "auto"], ["page", "file"], ["adapted", "adattato"]].flatMap((valore) => [
+    inCard(`documento-${valore[1]}`, "colore", "appearance.content-look", valore, FIGURA, [...RIQUADRO, "height"]),
+    inCard(`documento-${valore[1]}-foglio`, "colore", "appearance.content-look", valore, [" .set-art > i", " > .setting-card-art > i"], [
+      ...FORMA, "margin-top", "background-image", "color",
+    ]),
+  ]),
+  ...["completa", "compatta"].flatMap((valore) => [
+    inCard(`barra-${valore}`, "editor", "editor.toolbar", valore, FIGURA, [...RIQUADRO, "height", "gap", "padding-left"]),
+    inCard(`barra-${valore}-fila`, "editor", "editor.toolbar", valore, [" .set-art > span", " > .setting-card-art > span"], ["height", "border-radius", "background-color", "box-shadow", "gap"]),
+    inCard(`barra-${valore}-comando`, "editor", "editor.toolbar", valore, [" .set-art > span > i", " > .setting-card-art > span > i"], FORMA),
+  ]),
+  ...["visible", "source"].map((valore) =>
+    inCard(`proprieta-${valore}`, "editor", "editor.properties", valore, FIGURA, [...RIQUADRO, "height", "gap", "padding-left"])),
+  inCard("proprieta-valore", "editor", "editor.properties", "visible", " i u:last-child", ["height", "border-radius", "background-color", "opacity"]),
+  inCard("proprieta-codice", "editor", "editor.properties", "source", " code", [
+    "font-family", "line-height", "background-color", "padding-left", ...TESTO,
+  ]),
 ];
 
 /// Una voce che parte dalla pagina «Barre e spazio» già aperta.
@@ -282,7 +463,6 @@ export const ANIMAZIONI = [
     "impostazioni.scelta.corsa",
     (page, lato) => page.click(lato === "app" ? `${SCELTA_APP} > [data-choice="compact"]` : `${SCELTA_PROTOTIPO} > [data-v="compact"]`),
     [{ id: "foglietto", prototipo: `${SCELTA_PROTOTIPO} > .thumb`, app: `${SCELTA_APP} > .thumb`, proprieta: ["geometria"] }],
-    apriSenzaSegni,
   ),
 ];
 

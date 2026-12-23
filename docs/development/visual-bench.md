@@ -331,9 +331,9 @@ Ctrl+End, che aspetta il motore: le risposte tenute ferme da una scena
 (`window.bench.throttle`) si lasciano solo lì (`releaseAll`), dopo foto e
 contrasto, e Tab si preme a cella attiva spostata. Lo scroller dell'editor di
 testo (`.cm-scroller`) ha l'anello dipinto dal velo `::after` del suo
-`.cm-editor`, sopra i numeri di riga: il banco lo conta solo se il velo c'è,
-copre tutto l'editor e dipinge un contorno o un'ombra (`editorFrameRingGap`,
-stesso file).
+`.cm-editor`, che deve coprirlo tutto (`editorFrameRingGap`, stesso file). Un
+riquadro che tiene del testo riprende il fuoco: il giro del Tab è il suo, ai capi
+l'avviso si vede e si annuncia, ed Esc esce (`bench/a11y-held.mjs`).
 
 Regole:
 

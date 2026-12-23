@@ -74,7 +74,7 @@ export const THEME_2_OPTIONAL_PAIRS: readonly ContrastPair[] = [
   ["doc-comment", "doc-bg", UI, "il filo di un commento"],
   ...[1, 2, 3, 4, 5, 6].map((n): ContrastPair => [`doc-author-${n}`, "doc-bg", AA, `il testo di una revisione del ${n}° autore`]),
   ["doc-fg", "doc-find", AA, "il testo di un risultato della ricerca"],
-  ["doc-syntax-near", "doc-bg", UI, "un segno ancora visibile in Live"],
+  ["doc-syntax-near", "doc-bg", AA, "un segno a vista in Live, col cursore accanto"],
   ["doc-ghost", "doc-bg", UI, "il testo fantasma di un blocco vuoto"],
   ["doc-wavy", "doc-bg", UI, "l'onda di un segno non ancora chiuso"],
   ["doc-drop-line", "doc-bg", UI, "la linea dove cade un blocco trascinato"],

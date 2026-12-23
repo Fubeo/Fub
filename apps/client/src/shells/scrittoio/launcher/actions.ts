@@ -12,6 +12,7 @@ import { setPinned } from "../../../state/organization";
 import { paletteHost } from "../../../state/palette-host";
 import { createPerson } from "../../../state/people";
 import { rememberSearch } from "../../../state/recent";
+import { leavesFor } from "../../../state/leave-pane";
 import { searchFor } from "../../../state/search-port";
 import { state } from "../../../state/store";
 import { createNote } from "../../../state/vault";
@@ -49,20 +50,16 @@ export const withEnter = (chord: string): string => readBinding(chord);
 ///
 /// La divisione è quella del vecchio selettore: un riquadro accanto a quello
 /// col fuoco, richiuso se l'apertura fallisce. La sbirciata è per le note:
-/// un altro file va a lato, come Alt col clic su un link.
-export async function openNote(doc: string, way: OpenWay): Promise<void> {
+/// un altro file va a lato, come Alt col clic su un link. Dice se si è aperta.
+export async function openNote(doc: string, way: OpenWay): Promise<boolean> {
   if (way === "peek") {
     if (isNoteDoc(doc)) {
       await peekDocument(doc);
-      return;
+      return true;
     }
     way = "split";
   }
-  if (way === "split") {
-    await openDocumentAside(doc, { gesture: true });
-    return;
-  }
-  await openDocument(doc);
+  return way === "split" ? openDocumentAside(doc, { gesture: true }) : openDocument(doc);
 }
 
 const point = (at: number) => ({ span: { start: at, end: at } });
@@ -100,7 +97,7 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
         run: async () => {
           // Una nota trovata nel testo conclude una ricerca, e quella si ricorda.
           if (row.hit === "text" && asked.mode === "all" && asked.text.trim() !== "") rememberSearch(asked.text);
-          await openNote(row.doc, way);
+          if (!await openNote(row.doc, way)) return;
           // La sbirciata mostra la nota dall'inizio: il punto è di un riquadro.
           if (row.at !== null && !(way === "peek" && isNoteDoc(row.doc))) await reveal(row.doc, point(row.at));
         },
@@ -123,16 +120,15 @@ export function step(row: Row, way: OpenWay, asked: Reading): Step {
     case "line":
       return { kind: "run", opens: true, run: () => reveal(row.doc, point(row.at)) };
     case "person":
-      return { kind: "run", opens: true, run: () => openNote(row.doc, way) };
+      return { kind: "run", opens: true, run: async () => void await openNote(row.doc, way) };
     case "create-person":
       return {
         kind: "run",
         opens: true,
         run: async () => {
+          if (!await leavesFor(null)) return;
           const doc = await createPerson(row.name);
-          if (!doc) return;
-          await openNote(doc, way);
-          focusEditor();
+          if (doc && await openNote(doc, way)) focusEditor();
         },
       };
     case "block":
@@ -241,8 +237,7 @@ export async function createNamed(name: string): Promise<void> {
     return;
   }
   // Come `shell.note.new`: la nota nasce nello spazio attivo.
+  if (!await leavesFor(null)) return;
   const doc = await createNote(name, state.activeSpace ?? undefined);
-  if (!doc) return;
-  await openNote(doc, "here");
-  focusEditor();
+  if (doc && await openNote(doc, "here")) focusEditor();
 }

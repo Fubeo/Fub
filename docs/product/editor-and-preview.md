@@ -139,24 +139,25 @@ di espansione e dimensione mostra un errore leggibile e conserva il testo.
 La resa condivisa supporta task, highlight, callout annidati e ripiegabili, wikilink con alias,
 heading e block id, tabelle, note a piè di pagina etichettate e inline. Nelle immagini Markdown il
 suffisso dell'alt `|larghezza` o `|larghezzaxaltezza` è una dimensione, non testo alternativo. I
-commenti `%%…%%` restano nel file, non nella resa; in Scrittura sono attenuati sulla riga del cursore. Dei
+commenti `%%…%%` restano nel file, non nella resa; in Scrittura si vedono, attenuati, col cursore dentro o al bordo (con `mai` e `riga`, sulla sua riga). Dei
 [commenti con la discussione](../reference/note-conventions.md) la resa mostra il passo, non i messaggi.
 Evidenziati e commenti non attraversano link, wikilink, tag, codice, enfasi,
 formule o note in riga; una nota attraversata si perde.
 
-`editor.live-reveal` dice quanto si vede dei segni. Con `mai`, il predefinito, `**`,
+`editor.live-reveal` dice quanto si vede dei segni. Con `elemento`, il predefinito,
+tornano a vista quelli dell'elemento del cursore, attenuati, e con `riga` quelli di
+tutta la riga ([I segni al cursore](editor-writing.md#i-segni-al-cursore)). Con `mai` `**`,
 `^…^`, `~…~`, `#` e `>` non si vedono col cursore dentro: la barra dice gli stili
 premuti, il cursore si ferma due volte al bordo, Backspace cancella oltre i segni o il
 prefisso. Un link ha una pastiglia col dominio: Mod-k o un clic aprono il riquadro del link;
 col cursore dentro `](…)`, mentre si scrive l'indirizzo a mano, resta sorgente. I gesti di formato, come in Word, a metà di una parola la formattano tutta, al bordo
 aprono una coppia nascosta che sparisce se il cursore esce o con Esc prima di scrivere,
 in un elemento lo tolgono e alla fine ne escono. Segni che non reggono (`^a b^`) passano al tag gemello (`<sup>`);
-un taglio a metà elemento ne tiene i segni. `elemento` e `riga` mostrano i segni
-attenuati. `~x~` è pedice (ADR 0228); un rimando `[^nota]` definito è un apice e la
+un taglio a metà elemento ne tiene i segni, e lo spazio chiude apice e pedice (Backspace lo annulla). Queste correzioni valgono solo con `mai`: a vista, i segni li
+cambia chi scrive. `~x~` è pedice (ADR 0228); un rimando `[^nota]` definito è un apice e la
 definizione ha un ↩. La guida (`editor.live-guide`) dà lo stile al testo dopo un segno
-aperto a mano e mostra in grigio la chiusura: → o Tab la scrivono, Esc la spegne, lo
-spazio chiude apice e pedice e Backspace lo annulla; un segno lasciato aperto è
-ondulato. Senza i blocchi il titolo del cursore ha «H2» nel margine, che apre i livelli
+aperto a mano e mostra in grigio la chiusura: Tab la scrive, e così → subito dopo aver
+scritto; Esc la spegne; un segno lasciato aperto è ondulato. Senza i blocchi il titolo del cursore ha «H2» nel margine, che apre i livelli
 (coi blocchi quel margine è della maniglia, [Scrittura](editor-writing.md)); la riga
 vuota un segnaposto. Le righe vuote dopo un blocco reso (tabella, richiamo, embed) sono
 alte zero, e lo stacco è del blocco; col cursore su una di loro la riga si vede e prende
@@ -195,20 +196,20 @@ modale su fondo scuro: rotella, pizzico, `+` e `−` ingrandiscono, `0` adatta,
 90°, `Esc` chiude. In Scrittura un'immagine resta resa: un clic la seleziona, con
 contorno e maniglia, e la maniglia scrive `|larghezza` al rilascio, un passo di
 annulla. Con `mai` Invio o il doppio clic aprono «Immagine» (testo alternativo,
-file, larghezza), con `elemento` la sorgente; `Mod`-clic apre la lightbox. Sola
+file, larghezza), con `elemento` la sorgente, con l'immagine accanto; `Mod`-clic apre la lightbox. Sola
 nel paragrafo è una figura con la didascalia dal testo alternativo, anche in
 Lettura e nell'export. `data:` resta sorgente; una remota è un
 [segnaposto](../reference/permissions-and-security.md#immagini-remote).
 
-A riposo un callout è una scheda con l'icona del tipo (💡, 📝, ⚠️, ❓, ✅, ⛔, 💬) e il titolo sopra il testo. In Scrittura
-un callout col cursore dentro resta un riquadro: la pastiglia del tipo, col nome in italiano («Consiglio» per `[!tip]`), apre i cinque tipi Consiglio, Nota, Attenzione, Domanda e Fatto (un altro tipo di Obsidian che il riquadro ha già resta in cima; gli altri si scrivono a mano), la freccia scambia `+` e `-`. Le voci d'elenco (e le righe che
+Un callout è una scheda con l'icona del tipo (💡, 📝, ⚠️, ❓, ✅, ⛔, 💬) e il titolo sopra il testo. In Scrittura
+uno fatto di sole righe di testo (paragrafi, elenchi, titoli, codice) è testo anche a riposo, come una citazione: col cursore dentro resta lo stesso riquadro, con la stessa cornice e il testo allo stesso posto, e `[!tip]` si vede solo col cursore sulla riga del titolo. Uno ripiegabile, le colonne, e chi ha dentro una tabella, un'immagine, un incorporato, una formula, un diagramma o un altro callout, a riposo sono resi, e col cursore dentro tornano righe nella stessa cornice (la tabella e il callout di dentro mostrano allora la loro sorgente). Col cursore dentro l'icona diventa un pulsante che apre i cinque tipi Consiglio, Nota, Attenzione, Domanda e Fatto (un altro tipo di Obsidian che il riquadro ha già resta in cima; gli altri si scrivono a mano), la freccia scambia `+` e `-`. Le voci d'elenco (e le righe che
 ne continuano il paragrafo) vanno a capo sotto il testo; cancellare o spostare righe rinumera le seguenti. L'HTML ammesso
 (`<kbd>`, `<u>`, i [colori](editor-note-extras.md#i-colori)) si vede senza tag. I
 recinti con info string dichiarata (Mermaid, formule) tornano sorgente col
 cursore dentro, con la resa sotto. Con `mai` una formula si modifica
 toccandola, senza vedere il LaTeX ([le formule](editor-math.md)); con
 «Mostra il LaTeX delle formule», o con Vim, un clic o le frecce aprono invece il
-riquadro col TeX e l'anteprima. Con `elemento` torna la sorgente, con
+riquadro col TeX e l'anteprima. Con `elemento`, di serie, torna la sorgente, con
 l'anteprima sopra la riga, o sotto per `$$`. L'ID di blocco finale è nascosto.
 
 La vista Struttura può spostare una sezione fra fratelli adiacenti con una

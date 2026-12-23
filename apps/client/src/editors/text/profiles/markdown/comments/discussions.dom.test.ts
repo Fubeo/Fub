@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorSelection, EditorState, Prec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { markdown } from "@codemirror/lang-markdown";
 import { history, redo, undo, undoDepth } from "@codemirror/commands";
 import { markdownGrammar } from "../grammar";
 import { livePreview } from "../livepreview";
+import { liveReveal, type RevealPolicy } from "../../../live-reveal";
 import { renderMarkdown } from "../render";
 import { forgetSigner } from "./author";
 import { markdownComments, type MarkdownComments } from "./discussions";
@@ -65,6 +66,7 @@ interface Extra {
   readonly page?: string;
   readonly blocks?: boolean;
   readonly facts?: boolean;
+  readonly reveal?: RevealPolicy;
 }
 
 function mount(doc: string, from = 0, to = from, extra: Extra = {}): Harness {
@@ -91,6 +93,7 @@ function mount(doc: string, from = 0, to = from, extra: Extra = {}): Harness {
       extensions: [
         history(),
         markdown({ base: markdownGrammar }),
+        extra.reveal ? Prec.highest(liveReveal.of(extra.reveal)) : [],
         livePreview({ openWikilink() {}, searchTag() {} }),
         comments.extension(),
         extra.blocks ? blockModel : [],
@@ -256,8 +259,15 @@ describe("il primo messaggio", () => {
     const stops = [...surface.querySelectorAll<HTMLElement>("input, textarea, button")]
       .filter((each) => each.tabIndex >= 0 && !(each as HTMLButtonElement).disabled);
     expect(stops).toEqual([name, input, send]);
-    // Il fuoco va su un altro controllo: il riquadro si chiude e il fuoco
+    // Col commento scritto e non inviato il riquadro resta, e il fuoco torna.
+    elsewhere.focus();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(popover()).toBe(surface);
+    expect(document.activeElement).toBe(input);
+    // Senza, il fuoco va su un altro controllo: il riquadro si chiude e il fuoco
     // resta lì, non torna nel testo.
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
     name.focus();
     elsewhere.focus();
     await settle();
@@ -593,7 +603,39 @@ describe("la Lettura", () => {
   });
 });
 
+describe("il segno apre la discussione con ogni modo di vedere i segni", () => {
+  it.each(["elemento", "riga", "mai"] as const)("%s, col cursore fuori e dentro il commento", async (reveal) => {
+    const doc = "Il {==passo==}{>>@Anna: uno<<} resta.\n\nSotto.\n";
+    for (const head of [doc.length, doc.indexOf("passo") + 2]) {
+      const { view } = mount(doc, head, head, { reveal });
+      view.dispatch({});
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      view.contentDOM.querySelector<HTMLElement>(".cm-fub-comment-sign")!.click();
+      await settle();
+      expect(popover()!.querySelectorAll(".cm-fub-comment-message")).toHaveLength(1);
+      typeAndSend("due");
+      expect(dated(view.state.doc.toString())).toBe("Il {==passo==}{>>@Anna: uno<<}{>>@Anna Bianchi DATA: due<<} resta.\n\nSotto.\n");
+      expect(popover()!.querySelectorAll(".cm-fub-comment-message")).toHaveLength(2);
+      popover()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      view.dom.parentElement!.remove();
+    }
+  });
+});
+
 describe("il pannello", () => {
+  it("una scheda apre la sua discussione, e la risposta si scrive", async () => {
+    const { view, comments } = mount("Il {==passo==}{>>@Anna: uno<<} resta.\n", 0);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const unmount = comments.panels.list()[0]!.mount(host);
+    host.querySelector<HTMLElement>(".cm-fub-comments-card")!.click();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    typeAndSend("due");
+    expect(dated(view.state.doc.toString())).toBe("Il {==passo==}{>>@Anna: uno<<}{>>@Anna Bianchi DATA: due<<} resta.\n");
+    expect(comments.snapshot().active).toBe(6);
+    unmount();
+  });
+
   it("le discussioni aperte in ordine, poi i risolti, e il vuoto che dice come si comincia", async () => {
     const doc = "Il {==a==}{>>@Anna: uno<<}{>>@Luca: due<<} e {==b==}{>>@Bea: tre<<}.\n\n%%fub:risolto 2026-11-16 14:02: c%%\n%%> @A: m%%\n%%> @B: n%%\n";
     const { comments } = mount(doc, 0);

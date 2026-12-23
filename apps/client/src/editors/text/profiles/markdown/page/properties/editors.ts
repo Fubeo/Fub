@@ -93,8 +93,9 @@ function sayConflict(note: HTMLElement, text: string, own: Lifetime, confirm: ()
   note.append(" ", again);
 }
 
-/// Apre l'editor del tipo della riga sul valore `value`.
-export function openEditor(entry: PropertyEntry, kind: RowKind, value: HTMLButtonElement, host: PropertyRowHost, life: Lifetime): void {
+/// Apre l'editor del tipo della riga sul valore `value`. `caret`: la lettera su
+/// cui si è cliccato, dove va il cursore; senza, da tastiera, si sceglie tutto.
+export function openEditor(entry: PropertyEntry, kind: RowKind, value: HTMLButtonElement, host: PropertyRowHost, life: Lifetime, caret: number | null = null): void {
   switch (kind.kind) {
     case "date":
     case "date_time":
@@ -118,7 +119,7 @@ export function openEditor(entry: PropertyEntry, kind: RowKind, value: HTMLButto
       toggleCheckbox(entry, host);
       return;
     default:
-      openInlineEditor(entry, kind.kind === "number" ? "number" : kind.kind === "url" ? "url" : "text", value, host, life);
+      openInlineEditor(entry, kind.kind === "number" ? "number" : kind.kind === "url" ? "url" : "text", value, host, life, caret);
   }
 }
 
@@ -132,7 +133,7 @@ export function toggleCheckbox(entry: PropertyEntry, host: PropertyRowHost): voi
 /// Testo, numero, indirizzo: il valore diventa un campo al suo posto. Invio
 /// o l'uscita scrivono, Esc torna al valore di prima. Un numero che non è un
 /// numero non si scrive: il valore resta, e la testata lo dice.
-export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" | "url", value: HTMLButtonElement, host: PropertyRowHost, life: Lifetime): void {
+export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" | "url", value: HTMLButtonElement, host: PropertyRowHost, life: Lifetime, caret: number | null = null): void {
   const state = session(entry, host);
   const box = document.createElement("div");
   box.className = "cm-fub-page-prop-value";
@@ -149,7 +150,8 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
   host.editing(true);
   value.replaceWith(box);
   input.focus();
-  input.select();
+  if (caret === null) input.select();
+  else input.setSelectionRange(caret, caret);
   let closed = false;
   const own = openLifetime();
   const close = (focus: boolean) => {
@@ -214,6 +216,7 @@ export function openInlineEditor(entry: PropertyEntry, kind: "text" | "number" |
     name: () => entry.key,
     holds: () => !closed && (input.value !== initial || box.hasAttribute("data-conflict")),
     text: () => input.value,
+    at: () => input,
     commit: () => {
       if (box.hasAttribute("data-conflict")) throw new Error(conflictText(state));
       if (kind === "number" && input.value.trim() !== "" && parseNumber(input.value) === null) {

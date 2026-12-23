@@ -4,6 +4,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState, type Extension, type StateCommand, type TransactionSpec } from "@codemirror/state";
 import { propertiesDisplay } from "../../properties-display";
 import { duplicateLines } from "../../commands";
+import { liveReveal } from "../../live-reveal";
 import { loadDiagramTemplates, MARKDOWN_ACTIONS } from "./actions";
 import { closeFenceEnter, toggleComment } from "./commands";
 import { diagramTemplateSource } from "./completions";
@@ -204,7 +205,7 @@ describe("gli altri comandi in una nota CRLF", () => {
       changes: { from: state.selection.main.from, to: state.selection.main.to, insert: state.toText("X\nY".replace(/\n/g, state.lineBreak)) },
       userEvent: "input.paste",
     });
-    expect(both("Prima\nun‹o **d›ue** tre", paste, keepMarks())).toBe("Prima\nunX\nY|**ue** tre");
+    expect(both("Prima\nun‹o **d›ue** tre", paste, [liveReveal.of("mai"), keepMarks()])).toBe("Prima\nunX\nY|**ue** tre");
   });
 
   it("Mod-d duplica le righe col cursore sulla copia", () => {

@@ -611,31 +611,14 @@
   margin-top: var(--space-4);
 }
 
-/* --- finestra stretta -------------------------------------------------------
+/* --- foglio stretto ---------------------------------------------------------
  *
- * Sotto i 900px l'indice si stringe e i margini pure: il controllo tiene il
- * suo posto a destra. Sotto i 760px le schede diventano una fila sotto il
- * titolo, l'indice delle sezioni sparisce (si scorre) e il controllo va sotto
- * il testo della sua riga. */
-@media (max-width: 900px) {
-  .settings-layout {
-    grid-template-columns: 196px minmax(0, 1fr);
-  }
-
-  .settings-scroll {
-    padding: var(--space-7) var(--space-8) var(--space-9);
-  }
-
-  .setting-row {
-    column-gap: var(--space-6);
-  }
-
-  .setting-slider {
-    width: 132px;
-  }
-}
-
-@media (max-width: 760px) {
+ * La misura è quella della scheda delle impostazioni, non della finestra: col
+ * margine aperto o in un riquadro la scheda è stretta anche in una finestra
+ * larga. Sotto i 640px le pagine diventano una fila in alto (`@container
+ * settings` del simulatore) e i controlli scesi sotto il nome si allineano a
+ * sinistra, con lui. */
+@container settings (max-width: 640px) {
   .settings-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -677,23 +660,16 @@
   }
 
   .settings-scroll {
-    padding: var(--space-6) var(--space-6) var(--space-9);
+    padding: 14px 18px 48px;
   }
 
-  .setting-row {
-    grid-template-columns: minmax(0, 1fr);
+  .setting-row[data-modified="true"] > .setting-text > label::before,
+  .setting-row[data-modified="true"] > .setting-text > .setting-label::before {
+    left: -11px;
   }
 
-  .setting-text {
-    padding-top: 0;
-  }
-
+  .setting-segmented,
   .setting-control {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .setting-segmented {
     justify-content: flex-start;
   }
 

@@ -11,6 +11,7 @@
 // dalle linguette, fuori dalla finestra) sta in
 // `shells/scrittoio/sheets/tab-drop.ts`.
 import { moveTab, moveTabToPane, type Tab } from "../state/layout";
+import { leaving } from "../state/leave-pane";
 import { TAB_DRAG_TYPE } from "../ui/drag-types";
 
 /// Da che lato della linguetta cade il rilascio.
@@ -92,8 +93,14 @@ export function wireTabDrag(pane: string, item: HTMLElement, index: number, targ
     if (payload.pane === pane) {
       const to = reorderTarget(payload.index, index, side);
       if (to !== null && moveTab(pane, payload.index, to)) moved();
-    } else if (moveTabToPane(payload.pane, payload.index, pane, undefined, side === "after" ? index + 1 : index)) {
-      moved();
+    } else {
+      const { pane: from, index: at } = payload;
+      void leaving((l, now) => {
+        // Accanto alla linguetta del rilascio; in coda, se intanto non c'è più.
+        const near = now(pane, index);
+        const slot = near < 0 ? undefined : side === "after" ? near + 1 : near;
+        return moveTabToPane(from, now(from, at), pane, l, slot);
+      }, (done) => { if (done) moved(); });
     }
   });
 }

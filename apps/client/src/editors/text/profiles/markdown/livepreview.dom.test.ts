@@ -82,7 +82,7 @@ describe("checkbox Live Preview", () => {
 });
 
 describe("Live ibrida: testo nativo, widget solo non testuali", () => {
-  function editorWith(source: string, policy?: RevealPolicy) {
+  function editorWith(source: string, policy: RevealPolicy = "elemento") {
     const parent = document.createElement("div");
     document.body.append(parent);
     const engine = createTextEngine(parent, {
@@ -91,7 +91,7 @@ describe("Live ibrida: testo nativo, widget solo non testuali", () => {
       extensions: () => [
         markdown({ base: markdownGrammar }),
         livePreview({ openWikilink() {}, searchTag() {} }),
-        ...(policy ? [Prec.highest(liveReveal.of(policy))] : []),
+        Prec.highest(liveReveal.of(policy)),
       ],
     });
     engine.setDoc(source);
@@ -99,7 +99,7 @@ describe("Live ibrida: testo nativo, widget solo non testuali", () => {
     return { parent, engine, cleanup: () => { engine.destroy(); parent.remove(); } };
   }
   it("con «mai» un paragrafo di sole immagini resta testo, con l'immagine figura in riga (D8, K10)", () => {
-    const { parent, engine, cleanup } = editorWith("Testo sopra\n\n![Schema](schema.png)\n\nTesto sotto ![a](b.png)\n");
+    const { parent, engine, cleanup } = editorWith("Testo sopra\n\n![Schema](schema.png)\n\nTesto sotto ![a](b.png)\n", "mai");
     try {
       expect(parent.querySelectorAll(".cm-markdown-block").length).toBe(0);
       expect(parent.querySelector(".cm-fub-image figure figcaption")?.textContent).toBe("Schema");
@@ -117,7 +117,10 @@ describe("Live ibrida: testo nativo, widget solo non testuali", () => {
       // quella in mezzo alla prosa resta testo.
       expect(parent.querySelectorAll(".cm-markdown-block").length).toBe(1);
       engine.revealByteOffset("Testo sopra\n\n![".length);
-      expect(parent.querySelectorAll(".cm-markdown-block").length).toBe(0);
+      expect(parent.querySelectorAll(".cm-content > .cm-markdown-block").length).toBe(0);
+      expect(parent.querySelector(".cm-content")!.textContent).toContain("![Schema](schema.png)");
+      // L'immagine resta sotto la sua sorgente.
+      expect(parent.querySelectorAll(".cm-fub-below > .cm-markdown-block").length).toBe(1);
     } finally {
       cleanup();
     }
@@ -155,7 +158,7 @@ describe("Live ibrida: testo nativo, widget solo non testuali", () => {
 
   it("il cursore che entra, gira ed esce da un blocco reso lo segue ogni volta", () => {
     const { parent, engine, cleanup } = editorWith("Testo sopra\n\n![Schema](schema.png)\n\nTesto sotto\n", "riga");
-    const blocks = () => parent.querySelectorAll(".cm-markdown-block").length;
+    const blocks = () => parent.querySelectorAll(".cm-content > .cm-markdown-block").length;
     try {
       expect(blocks()).toBe(1);
       // Una selezione che non tocca il blocco non cambia niente.
@@ -537,7 +540,8 @@ describe("tabelle in Live", () => {
 
 describe("un blocco reso spostato da una modifica sopra", () => {
   it("tiene il suo DOM e rimette le coordinate al posto nuovo", () => {
-    const note = "Testo\n\n> [!note] Titolo\n> corpo\n\nFine";
+    // Ripiegabile: un riquadro di sole righe di testo non è un blocco reso.
+    const note = "Testo\n\n> [!note]+ Titolo\n> corpo\n\nFine";
     const parent = document.createElement("div");
     document.body.append(parent);
     const engine = createTextEngine(parent, {
@@ -693,7 +697,7 @@ describe("un'immagine in mezzo al testo, in Live", () => {
     return { parent, engine, view, mounted, cleanup: () => { engine.destroy(); parent.remove(); } };
   }
 
-  it("fuori dal cursore la resa monta l'HTML di Lettura; col cursore sopra torna sorgente", () => {
+  it("fuori dal cursore la resa monta l'HTML di Lettura; col cursore sopra torna sorgente, con la resa accanto", () => {
     const { parent, view, mounted, cleanup } = mountNote();
     try {
       const widget = parent.querySelector<HTMLElement>(".cm-line .cm-fub-image");
@@ -704,8 +708,7 @@ describe("un'immagine in mezzo al testo, in Live", () => {
       expect(parent.querySelector(".cm-line")!.textContent).toBe("Il logo  in riga");
 
       view.dispatch({ selection: { anchor: 3 } });
-      expect(parent.querySelector(".cm-fub-image")).toBeNull();
-      expect(mounted[0]!.disposed).toBe(true);
+      expect(parent.querySelectorAll(".cm-fub-image")).toHaveLength(1);
       expect(parent.querySelector(".cm-line")!.textContent).toBe("Il logo ![Marchio|120](Risorse/logo.png) in riga");
     } finally {
       cleanup();

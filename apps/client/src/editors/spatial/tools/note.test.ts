@@ -78,6 +78,21 @@ describe("il dialogo", () => {
     expect(await answer).toEqual({ body: "Prima riga\nseconda", label: "Prima riga" });
   });
 
+  it("un clic sul velo non butta la nota a metà; senza niente di scritto la chiude", async () => {
+    const outside = (): void => void dialog().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    const answer = promptNote();
+    body().value = "Importo da riv";
+    body().dispatchEvent(new Event("input", { bubbles: true }));
+    label().focus();
+    outside();
+    expect(body().value).toBe("Importo da riv");
+    expect(document.activeElement).toBe(body());
+    body().value = "";
+    body().dispatchEvent(new Event("input", { bubbles: true }));
+    outside();
+    expect(await answer).toBeNull();
+  });
+
   it("non accetta un corpo vuoto: lo dice e resta aperto", async () => {
     const answer = promptNote();
     body().value = "   ";

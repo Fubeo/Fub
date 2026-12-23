@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createManualDriver, setMotionDriver, type ManualDriver } from "../moto/driver";
 import { openLifetime } from "../ui/lifetime";
-import { createSegments, moveThumb, segmentGroup } from "./settings-segm";
+import { choiceGlyph, createSegments, moveThumb, segmentGroup } from "./settings-segm";
 
 const OPTIONS = [{ value: "a", label: "A" }, { value: "b", label: "B" }, { value: "c", label: "C" }];
 
@@ -112,5 +112,20 @@ describe("il foglietto della scelta breve", () => {
     driver.advance(2000);
     expect(thumb.style.transform).toBe(left);
     life.close();
+  });
+});
+
+describe("il piccolo segno di un'opzione", () => {
+  it("sta davanti al nome e non cambia ciò che si legge", () => {
+    const options = ["compact", "comfortable", "relaxed"].map((value) => ({ value, label: value, glyph: choiceGlyph("dens", value) }));
+    const buttons = [...segmentGroup("setting-d", options, "compact").querySelectorAll("button")];
+    expect(buttons.map((button) => button.textContent)).toEqual(["compact", "comfortable", "relaxed"]);
+    expect(buttons.map((button) => button.firstElementChild?.getAttribute("aria-hidden"))).toEqual(["true", "true", "true"]);
+    expect(new Set(buttons.map((button) => button.querySelector("path")?.getAttribute("d"))).size).toBe(3);
+  });
+
+  it("una scelta senza segno porta solo il nome", () => {
+    expect(choiceGlyph(undefined, "compact")).toBeUndefined();
+    expect(choiceGlyph("dens", "altro")).toBeUndefined();
   });
 });

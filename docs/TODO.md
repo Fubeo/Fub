@@ -3,7 +3,6 @@
 ## In coda
 
 - Editor delle note, Scrittura: i segni Markdown tornano a vista quando il cursore è sul loro elemento, come in Obsidian, e tutto l'editor si rifinisce attorno a questa regola
-- Testo che si perde quando il campo perde il fuoco: il nome di una cartella nuova nell'albero e il nome del vault. Dopo il ramo del testo non confermato, con la sua regola (`docs/architecture/page-leaving.md`)
 
 ## Documenti e fogli di calcolo ([piano](https://github.com/Fubeo/Fub/blob/piano/cornice-office/PLAN.md))
 
@@ -59,8 +58,6 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 ## Segnalazioni aperte
 
-- lieve · Impostazioni: le card a scelta (luce, contrasto, barre, diagrammi, modo dell'editor, link, date, ora, settimana…) hanno il riquadro della figura vuoto, e stanno in una colonna sola a destra invece che affiancate a tre come nel prototipo (`preferences/anteprima/figure.ts`: ci sono solo i campioni dei caratteri); col margine aperto a 1280 il cursore di «Larghezza della colonna» copre il suo nome (le misure strette guardano la finestra, non la linguetta)
-
 - [#577](https://github.com/Fubeo/Fub/issues/577) Banco WebView R1: la pendenza della memoria per giro oscilla attorno alla soglia
 - Notte: il referto dice macchina e scheda video, e il confronto è solo fra notti dello stesso PC (una notte su un altro PC dà falsi allarmi sulla memoria)
 - [#576](https://github.com/Fubeo/Fub/issues/576) Disegni grandi: la pressione con Selezione è più lenta dopo #558 (regole `:has` del tema)
@@ -76,7 +73,7 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
-- media · Il testo non confermato si perde ancora senza avviso chiudendo la scheda o il riquadro che lo contiene, e con un clic fuori dai riquadri a comparsa e dalle finestre col velo (nota del disegno, collegamento), dove anche la X di Fub conta come clic sul velo (`kit/popover.ts`, `ui/dialogs.ts`)
+- lieve · I comandi che creano un file e poi lo aprono (disegno nuovo, nota da modello, nota del giorno) non chiedono prima alla scheda che tiene del testo: il testo resta, ma il file nasce e non si apre. L'avviso dice «La scheda resta aperta» anche a chi voleva dividere
 - lieve · Disegno: il livello corrente senza un id si ritrova per posto, e dopo un testo arrivato da fuori può essere un altro: si disegna lì, e i comandi sui livelli agiscono su quello. È condiviso fra i riquadri (`chosenIn` in `spatial/tools/editor/controls.ts`; letto, da provare)
 
 - lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma; disegno: spegnere il motore vettoriale da Componenti chiude la sessione senza registrare un tracciato aperto (`editors/spatial/motore/apertura.ts`, letto nel codice)

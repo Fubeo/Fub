@@ -50,21 +50,28 @@ describe("la testata", () => {
 });
 
 describe("in Live", () => {
-  it("con `mai` le righe hanno il riquadro del tipo e la testata è la pastiglia", () => {
+  it("con `mai` le righe hanno il riquadro del tipo, l'icona è il pulsante dei tipi e il titolo si legge una volta", () => {
     mount(SOURCE, SOURCE.indexOf("tram"));
     const lines = [...document.querySelectorAll(".cm-fub-callout-line")];
     expect(lines).toHaveLength(2);
     expect(lines.every((line) => line.getAttribute("data-callout") === "tip")).toBe(true);
-    expect(document.querySelector(".cm-fub-callout-type")?.textContent).toBe("Consiglio");
+    expect(lines.map((line) => line.classList.contains("cm-fub-callout-head-line"))).toEqual([true, false]);
+    expect(document.querySelector(".cm-fub-callout-type")?.getAttribute("aria-label")).toBe("Riquadro Consiglio, cambia tipo");
+    expect(lines[0]!.textContent).toBe("▸Consiglio");
     expect(document.querySelector(".cm-fub-callout-fold")?.getAttribute("aria-expanded")).toBe("false");
     expect(document.querySelector(".cm-fub-callout-title")?.textContent).toBe("Consiglio");
     expect(document.querySelector(".cm-content")!.textContent).not.toContain("[!tip]");
   });
 
+  it("senza titolo si legge il nome del tipo, come nella resa", () => {
+    const doc = "Prima\n\n> [!tip]\n> Il tram 28.";
+    mount(doc, doc.indexOf("tram"));
+    expect(document.querySelector(".cm-fub-callout-head-line")!.textContent).toBe("Tip");
+  });
+
   it("col cursore fra `[!` e `]` il tipo si sta scrivendo e resta sorgente (IMP-6108)", () => {
     const doc = "Prima\n\n> [!t]";
     mount(doc, doc.length - 1);
-    expect(document.querySelector(".cm-fub-callout-type")).toBeNull();
     expect(document.querySelector(".cm-content")!.textContent).toContain("[!t]");
   });
 
@@ -83,18 +90,44 @@ describe("in Live", () => {
   it("un tipo di Obsidian fuori dai cinque si legge in italiano e resta in cima al menu (#136)", () => {
     const doc = "Prima\n\n> [!BUG] Guasto\n> testo";
     mount(doc, doc.indexOf("testo"));
-    expect(document.querySelector(".cm-fub-callout-type")?.textContent).toBe("Errore");
+    expect(document.querySelector(".cm-fub-callout-type")?.getAttribute("aria-label")).toBe("Riquadro Errore, cambia tipo");
     document.querySelector<HTMLButtonElement>(".cm-fub-callout-type")!.click();
     const items = [...document.querySelectorAll<HTMLElement>('.cm-fub-callout-menu [role="menuitemradio"]')];
     expect(items.map((item) => item.textContent)).toEqual(["Errore", "Consiglio", "Nota", "Attenzione", "Domanda", "Fatto"]);
     expect(items[0]!.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("con `elemento` la sorgente torna col cursore nel prefisso", () => {
+  it("con `elemento` `> [!tip]` torna sulla riga del titolo, e l'icona resta dov'è", () => {
     const view = mount(SOURCE, SOURCE.indexOf("tram"), "elemento");
-    expect(document.querySelector(".cm-fub-callout-type")).not.toBeNull();
+    const head = () => document.querySelector(".cm-fub-callout-head-line")!.textContent;
+    expect(head()).toBe("▸Consiglio");
     view.dispatch({ selection: { anchor: SOURCE.indexOf("[!") + 2 } });
-    expect(document.querySelector(".cm-fub-callout-type")).toBeNull();
-    expect(document.querySelector(".cm-content")!.textContent).toContain("[!tip]-");
+    expect(head()).toBe("▸> [!tip]- Consiglio");
+    expect(document.querySelector(".cm-fub-callout-type")).not.toBeNull();
+  });
+
+  it("un riquadro di sole righe è di righe anche a riposo: il clic cade sulla lettera", () => {
+    const text = "Prima\n\n> [!tip] Titolo\n> - uno\n>\n> ```js\n> let a;\n> ```\n\nDopo";
+    for (const policy of ["elemento", "mai"] as const) {
+      const view = mount(text, text.length, policy);
+      const rows = () => [...view.contentDOM.querySelectorAll(".cm-fub-callout-line")].map((row) => row.textContent);
+      expect(view.dom.querySelector(".callout")).toBeNull();
+      expect(rows()).toHaveLength(6);
+      // Il `>` non si vede, neanche fra le righe del codice.
+      expect(rows().join("")).not.toContain(">");
+      const at = rows();
+      expect(view.dom.querySelector("button.cm-fub-callout-type")).toBeNull();
+      view.dispatch({ selection: { anchor: text.indexOf("uno") + 1 } });
+      expect(rows().map((row) => row!.replace(/^> /, ""))).toEqual(at);
+      // Col cursore in una qualunque delle sue righe l'icona si preme.
+      expect(view.dom.querySelector("button.cm-fub-callout-type")).not.toBeNull();
+    }
+  });
+
+  it("chi ha dentro una tabella, un'immagine o una formula, le colonne e chi si ripiega restano resi", () => {
+    for (const body of ["[!tip]+ T\n> x", "[!tip] T\n>\n> | a |\n> | --- |\n> | b |", "[!tip] T\n> ![x](y.png)", "[!tip] T\n>\n> $$x$$", "[!tip] T\n> > sotto"]) {
+      const text = `Prima\n\n> ${body}\n\nDopo`;
+      expect(mount(text, 0, "elemento").dom.querySelector(".callout"), body).not.toBeNull();
+    }
   });
 });

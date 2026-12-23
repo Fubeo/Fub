@@ -5,7 +5,12 @@
 // Sta nel componente comune e non in ogni modulo: una finestra nuova è coperta
 // da quando si apre. Conta solo ciò che si è **battuto** (l'evento `input`),
 // non i valori messi dal programma né le scelte da un elenco.
+//
+// Lo legge anche chi chiude una finestra o un riquadro con un clic fuori
+// (`kit/held-outside.ts`): per questo qui si registrano pure i campi che si
+// dichiarano da soli (`declareUnsent`).
 import type { Teardown } from "../ui/lifetime";
+import { belongsTo } from "./layers";
 
 /// Un modulo aperto, visto da chi porta via la pagina.
 export interface TypedForm {
@@ -14,6 +19,10 @@ export interface TypedForm {
   field(): HTMLElement | null;
   /// Tiene del testo battuto, diverso da quello di prima e non confermato.
   holds(): boolean;
+  /// Il gesto che lo prende, da dire nell'avviso. Di serie `confirm`.
+  readonly gesture?: "send" | "confirm";
+  /// Una scelta da fare prima (il valore è cambiato sotto), se c'è.
+  conflict?(): string | null;
 }
 
 export interface TypedWatch {
@@ -34,6 +43,30 @@ const forms = new Set<TypedForm>();
 /// I moduli aperti adesso.
 export function typedForms(): readonly TypedForm[] {
   return [...forms];
+}
+
+/// Registra un modulo che sa da sé che cosa tiene.
+export function declareTyped(form: TypedForm): Teardown {
+  forms.add(form);
+  return () => forms.delete(form);
+}
+
+/// Il modulo che tiene del testo in `root`, o in una superficie nata da lì.
+export function heldIn(root: Element): TypedForm | null {
+  return [...forms].find((form) => form.holds() && belongsTo(form.field(), root)) ?? null;
+}
+
+/// Chi mette il fuoco nel campo e dice come uscirne: le parole sono quelle della
+/// chiusura, che stanno in `state/open-fields.ts`.
+let keeper = (form: TypedForm): void => form.field()?.focus({ preventScroll: true });
+
+export function setKeeper(keep: (form: TypedForm) => void): void {
+  keeper = keep;
+}
+
+/// Il testo resta: il fuoco torna nel campo, con l'avviso.
+export function keepTyped(form: TypedForm): void {
+  keeper(form);
 }
 
 /// I tipi in cui non si scrive, e la password, che non è un lavoro da perdere.
@@ -115,14 +148,14 @@ export function watchTyped(root: HTMLElement, name: () => string, rule?: TypedRu
     },
     holds: () => root.isConnected && (rule ? rule() : changed().length > 0),
   };
-  forms.add(form);
+  const undeclare = declareTyped(form);
   return {
     taken: () => {
       for (const control of typed) before.set(control, control.value);
       typed.clear();
     },
     stop: () => {
-      forms.delete(form);
+      undeclare();
       root.removeEventListener("focusin", onFocus, true);
       root.removeEventListener("input", onInput, true);
     },

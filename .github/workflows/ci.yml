@@ -1255,6 +1255,18 @@ jobs:
             apps/client/bench/.output/grid-gestures.json
             apps/client/bench/.output/grid-gestures/
           include-hidden-files: true
+      - name: in Scrittura il cursore sta sulla lettera cliccata e gli elementi restano fermi
+        id: bench_cursore
+        if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'nota')) }}
+        run: npm run bench:cursore
+        working-directory: apps/client
+      - name: il referto e le foto del banco del cursore
+        if: ${{ failure() && steps.bench_cursore.outcome == 'failure' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: banco-cursore-${{ github.sha }}
+          path: apps/client/bench/.output/cursore-fermo/
+          include-hidden-files: true
       - name: cinquantamila elementi si aprono e si muovono senza scatti
         id: bench_large
         if: ${{ !cancelled() && (needs.changes.outputs.aree == 'tutte' || contains(needs.changes.outputs.aree, 'disegno')) }}

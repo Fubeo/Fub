@@ -144,7 +144,10 @@ describe("apici, pedici, elenchi e note", () => {
     // [21, 23] è il `[^` della definizione, che diventa etichetta e ↩ (D5).
     expect(ofKind(ds, "hide").map((d) => [d.from, d.to])).toEqual([[4, 6], [9, 10], [21, 23]]);
     expect(ofKind(ds, "link")).toEqual([]);
-    expect(ofKind(decorate(doc, [1]), "sup")).toEqual([]);
+    // Sulla riga del cursore l'etichetta resta apice, coi segni attorno.
+    const shown = decorate(doc, [1]);
+    expect(ofKind(shown, "sup")).toEqual([{ from: 6, to: 9, kind: "sup" }]);
+    expect(ofKind(shown, "near").map((d) => [d.from, d.to])).toEqual([[4, 6], [9, 10]]);
   });
 
   it("le etichette delle note si rileggono soltanto quando cambia una riga con `[^`", () => {
@@ -187,7 +190,7 @@ describe("citazioni e righello", () => {
   it("sulla riga attiva la citazione marca il `>` e la riga", () => {
     const ds = decorate("> citazione", [1]);
     expect(ofKind(ds, "quote-line")).toEqual([{ from: 0, to: 0, kind: "quote-line" }]);
-    expect(ofKind(ds, "quote-mark")).toContainEqual({ from: 0, to: 1, kind: "quote-mark" });
+    expect(ofKind(ds, "quote-mark")).toContainEqual({ from: 0, to: 2, kind: "quote-mark" });
     expect(ofKind(ds, "hide")).toEqual([]);
   });
 
@@ -620,8 +623,8 @@ describe("immagini in mezzo al testo", () => {
     expect(ofKind(tagged, "hide")).toEqual([]);
   });
 
-  it("sulla riga attiva resta sorgente", () => {
-    expect(ofKind(decorate("vedi ![a](a.png) qui", [1]), "image")).toEqual([]);
+  it("sulla riga attiva torna la sorgente, con l'immagine accanto", () => {
+    expect(ofKind(decorate("vedi ![a](a.png) qui", [1]), "image").map((d) => [d.from, d.to])).toEqual([[16, 16]]);
   });
 
   it("gli URL, i riferimenti e le destinazioni fra `<…>` seguono la regola del vault", () => {
@@ -656,7 +659,7 @@ describe("immagini in mezzo al testo", () => {
     expect(ofKind(decorate("a ![[Nota]] b"), "image")).toEqual([]);
     expect(ofKind(decorate("a ![[film.mp4]] b"), "image")).toEqual([]);
     expect(ofKind(decorate("a ![[foto.png#x]] b"), "image")).toEqual([]);
-    expect(ofKind(decorate("a ![[foto.png]] b", [1]), "image")).toEqual([]);
+    expect(ofKind(decorate("a ![[foto.png]] b", [1]), "image").map((d) => [d.from, d.to])).toEqual([[15, 15]]);
   });
 
   it("i replace restano disgiunti con immagini, link e marcatori sulla stessa riga", () => {
@@ -702,13 +705,16 @@ describe("la politica di rivelazione", () => {
     });
   }
 
-  it("titolo: il prefisso si rivela con «elemento» soltanto col cursore nel prefisso", () => {
+  it("titolo: il prefisso si rivela con «elemento» col cursore dovunque sulla sua riga", () => {
     const doc = "## Titolo\naltro";
     const points = [0, 5, 9, 12];
     expect(points.map((p) => hidden(doc, p, "riga", 0, 3))).toEqual([false, false, false, true]);
-    expect(points.map((p) => hidden(doc, p, "elemento", 0, 3))).toEqual([false, true, true, true]);
+    expect(points.map((p) => hidden(doc, p, "elemento", 0, 3))).toEqual([false, false, false, true]);
     expect(points.map((p) => hidden(doc, p, "mai", 0, 3))).toEqual([true, true, true, true]);
-    expect(hidden(doc, 3, "elemento", 0, 3)).toBe(true);
+    // Un titolo con la riga sotto: si vede anche col cursore sul testo.
+    const setext = "Titolo\n===\n\naltro";
+    const underline = (p: number) => at(setext, p, "elemento").some((d) => d.kind === "hide" && d.from <= 7 && d.to >= 10);
+    expect([0, 3, 8, 13].map(underline)).toEqual([false, false, false, true]);
   });
 
   it("un segno rivelato è attenuato (A5): con «elemento» e «riga», mai con «mai»", () => {
@@ -719,6 +725,15 @@ describe("la politica di rivelazione", () => {
     expect(near("a **bo** z", 4, "mai")).toEqual([]);
     expect(near("a `bo` z", 4, "elemento")).toEqual([[2, 3], [5, 6]]);
     expect(near("## Titolo ##", 1, "elemento")).toEqual([[0, 2], [10, 12]]);
+    // Ogni segno a vista ha lo stesso inchiostro, di qualunque elemento sia.
+    const inks = (doc: string, p: number) => near(doc, p, "elemento").map(([from, to]) => doc.slice(from, to));
+    expect(inks("a ==bo== z", 5)).toEqual(["==", "=="]);
+    expect(inks("a [bo](https://e.it) z", 4)).toEqual(["[", "](https://e.it)"]);
+    expect(inks("a [[Nota|bo]] z", 10)).toEqual(["[[", "|", "]]"]);
+    expect(inks("a $x+y$ z", 4)).toEqual(["$", "$"]);
+    // Annidati: solo gli elementi toccati, non gli altri della riga.
+    expect(inks("**a *bo* c** ==d==", 2)).toEqual(["**", "**"]);
+    expect(inks("**a *bo* c** ==d==", 6)).toEqual(["**", "*", "*", "**"]);
     expect(near("## Titolo", 1, "mai")).toEqual([]);
   });
 
@@ -731,9 +746,11 @@ describe("la politica di rivelazione", () => {
     const rendered = [["hide", "[^"], ["footnote-label", "a"], ["footnote-back", "]: "]];
     expect(kinds(0, "mai")).toEqual(rendered);
     expect(kinds(def + 2, "mai")).toEqual(rendered);
-    expect(kinds(def + 2, "elemento")).toEqual([]);
+    // Rivelata, l'etichetta resta la sua, fra i segni attenuati.
+    expect(kinds(def + 2, "elemento")).toEqual([["footnote-label", "a"]]);
+    expect(ofKind(at(doc, def + 2, "elemento"), "near").map((d) => doc.slice(d.from, d.to))).toEqual(["[^", "]:"]);
     expect(kinds(def + 8, "elemento")).toEqual(rendered);
-    expect(kinds(def + 8, "riga")).toEqual([]);
+    expect(kinds(def + 8, "riga")).toEqual([["footnote-label", "a"]]);
     expect(firstFootnoteReference(state(doc).doc, "a")).toBe(7);
     expect(firstFootnoteReference(state("[^a]: sola").doc, "a")).toBeNull();
   });
@@ -750,9 +767,11 @@ describe("la politica di rivelazione", () => {
     expect(glued("x **bo** poi", 12, "mai")).toEqual([]);
   });
 
-  it("citazione: il segno come il prefisso di un titolo", () => {
+  it("citazione: il segno sulla riga del cursore, come il prefisso di un titolo", () => {
     const doc = "> testo\naltro";
-    expect([0, 4, 7, 10].map((p) => hidden(doc, p, "elemento", 0, 2))).toEqual([false, true, true, true]);
+    expect([0, 4, 7, 10].map((p) => hidden(doc, p, "elemento", 0, 2))).toEqual([false, false, false, true]);
+    const two = "> uno\n> due\n\naltro";
+    expect([[0, 2], [6, 8]].map(([from, to]) => hidden(two, 10, "elemento", from!, to!))).toEqual([true, false]);
     expect([0, 4, 7, 10].map((p) => hidden(doc, p, "mai", 0, 2))).toEqual([true, true, true, true]);
   });
 
@@ -819,11 +838,12 @@ describe("la politica di rivelazione", () => {
     expect(ofKind(at(doc, 13, "elemento"), "near").map((d) => doc.slice(d.from, d.to))).toEqual(["<kbd>", "</kbd>"]);
   });
 
-  it("riga orizzontale e commento si rivelano sulla riga del cursore in ogni politica", () => {
+  it("la riga orizzontale si rivela sulla riga del cursore in ogni politica; il commento con «elemento» solo se toccato", () => {
     for (const policy of ["mai", "elemento", "riga"] as const) {
       expect(ofKind(at("a\n\n---\n\nb", 3, policy), "hr")).toEqual([]);
       expect(ofKind(at("a\n\n---\n\nb", 0, policy), "hr")).toHaveLength(1);
-      expect(at("x %%nota%% y", 0, policy).some((d) => d.kind === "hide")).toBe(false);
+      expect(at("x %%nota%% y", 5, policy).some((d) => d.kind === "hide")).toBe(false);
+      expect(at("x %%nota%% y", 0, policy).some((d) => d.kind === "hide")).toBe(policy === "elemento");
     }
   });
 

@@ -2,8 +2,9 @@
 // Rinominare un vault cambia il nome nel registro, mai la cartella: solo Invio
 // salva, Esc o l'uscita dal campo lasciano com'era, e il nome della cartella
 // scritto per intero vale come «nessun nome scelto».
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { KnownVault } from "../host/contract";
+import { recentNotices } from "../ui/notify";
 import { vaultNameEditor } from "./vault-rename";
 
 const vault = (name: string): KnownVault =>
@@ -40,7 +41,6 @@ it("Esc e l'uscita dal campo non scrivono niente, e un nome uguale non si riscri
   key(first.input, "Escape");
   expect(first.saved).toEqual([]);
   const second = mount("Diario");
-  second.input.value = "Altro";
   second.input.blur();
   expect(second.saved).toEqual([]);
   expect(second.row.querySelector("input")).toBeNull();
@@ -58,4 +58,27 @@ it("il nome della cartella, o un campo vuoto, torna a «nessun nome»", () => {
   second.input.value = "   ";
   key(second.input, "Enter");
   expect(second.saved).toEqual([""]);
+});
+
+it("un nome battuto non sparisce per un clic fuori o un Tab: il campo resta con l'avviso, ed Esc lo lascia", async () => {
+  const { row, rename, input, saved } = mount("Diario");
+  const other = document.createElement("button");
+  const pressed = vi.fn();
+  other.addEventListener("click", pressed);
+  document.body.append(other);
+  input.value = "Alt";
+  const at = { bubbles: true, cancelable: true, detail: 1 };
+  for (const event of [new PointerEvent("pointerdown", at), new MouseEvent("mousedown", at), new MouseEvent("click", at)]) other.dispatchEvent(event);
+  expect(pressed).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(input);
+  expect(recentNotices()[0]!.text).toContain("Diario: il testo non è ancora confermato");
+  other.focus();
+  await vi.waitFor(() => expect(document.activeElement).toBe(input));
+  expect(input.value).toBe("Alt");
+  expect(saved).toEqual([]);
+  key(input, "Escape");
+  expect(row.querySelector("input")).toBeNull();
+  expect(document.activeElement).toBe(rename);
+  other.click();
+  expect(pressed).toHaveBeenCalledTimes(1);
 });

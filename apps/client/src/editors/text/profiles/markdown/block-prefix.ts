@@ -19,7 +19,7 @@ import {
 import { EditorView, keymap } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
 import { listItem } from "../../../../rules/syntax";
-import { liveReveal } from "../../live-reveal";
+import { liveReveal, signsHidden } from "../../live-reveal";
 import { frontmatterRange } from "./render";
 
 export interface BlockPrefix {
@@ -134,7 +134,11 @@ export function prefixBackspace(state: EditorState): TransactionSpec | null {
   if (state.selection.ranges.length !== 1 || !state.selection.main.empty) return null;
   const { head } = state.selection.main;
   const shortcut = state.field(typedShortcut, false);
+  const hidden = signsHidden(state);
   if (shortcut && shortcut.head === head) {
+    // Coi segni a vista accanto al cursore Backspace toglie ciò che si è appena
+    // scritto, lo spazio, e il segno torna testo da sé.
+    if (!hidden) return { changes: { from: head - 1, to: head }, userEvent: "delete.backward", scrollIntoView: true };
     return {
       changes: { from: shortcut.mark, insert: "\\" },
       selection: EditorSelection.cursor(head + 1),
@@ -144,6 +148,8 @@ export function prefixBackspace(state: EditorState): TransactionSpec | null {
   }
   const prefix = blockPrefixAt(state, state.doc.lineAt(head));
   if (!prefix || prefix.textFrom !== head) return null;
+  // `#` e `>` col cursore sulla riga si vedono: si cancellano come testo.
+  if (!hidden && /[#>]/.test(state.sliceDoc(prefix.lastFrom, prefix.lastFrom + 1))) return null;
   return {
     changes: { from: prefix.lastFrom, to: prefix.textFrom },
     selection: EditorSelection.cursor(prefix.lastFrom),

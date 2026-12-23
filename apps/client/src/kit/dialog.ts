@@ -15,6 +15,7 @@ import { textButton, type ButtonKind } from "./button";
 import { composingKey } from "./ime";
 import { inDialogOrder } from "./dialog-order";
 import { DIALOG_MOTION } from "./dialog-motion";
+import { staysOpen } from "./held-outside";
 import { watchTyped, type TypedRule } from "./typed";
 
 export type DialogActionKind = ButtonKind;
@@ -37,7 +38,9 @@ export interface DialogOptions<T> {
   /// Contenuto fra la descrizione e le azioni: un campo, un elenco.
   body?: Node;
   actions: readonly DialogAction<T>[];
-  /// La risposta di Esc, del clic sul velo e dello smontaggio.
+  /// La risposta di Esc, del clic sul velo e dello smontaggio. Il clic sul velo
+  /// non chiude un dialogo in cui si è scritto senza confermare
+  /// (`kit/held-outside.ts`).
   dismissValue: T;
   /// Chiuderla chiude il dialogo con `dismissValue`.
   lifetime: Lifetime;
@@ -211,11 +214,12 @@ export function openDialog<T>(options: DialogOptions<T>): DialogHandle<T> {
   let pressedInside = false;
   own.listen(scrim, "pointerdown", (event) => {
     pressedInside = event.target !== scrim;
+    if (!pressedInside) staysOpen(dialog, event);
   });
   own.listen(scrim, "click", (event) => {
     const inside = pressedInside;
     pressedInside = false;
-    if (event.target === scrim && !inside) finish(options.dismissValue);
+    if (event.target === scrim && !inside && !staysOpen(dialog, event)) finish(options.dismissValue);
   });
 
   // Il fuoco lo mette il dialogo, qui sotto, senza scorrere: con le azioni in

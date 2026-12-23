@@ -17,6 +17,7 @@ import { errorText, isErrorKind } from "../host/errors";
 import { unsavedDrafts } from "../host/query";
 import { t, type Key } from "../i18n/strings";
 import { pageName } from "../rules/organizer";
+import { leavesFor } from "./leave-pane";
 import { notify, type NoticeHandle } from "../ui/notify";
 import { openDocument } from "./document-controller-open";
 import { drawPaneConflict, keepDiscardedText } from "./document-controller-save";
@@ -133,6 +134,11 @@ export function offerRecreate(removed: RemovedText, message: Key): () => Promise
       }
       return;
     }
+    // Il riquadro mostra già del testo non confermato: resta lui, e l'offerta pure.
+    if (!await leavesFor(doc)) {
+      const reason = t("document.recreate.held");
+      return offer("document.recreate.reborn_not_opened", { reason }, !await drafted());
+    }
     // Il testo che una superficie tiene ancora entra nel buffer: è una modifica
     // come le altre, e senza questo passo il conflitto lo coprirebbe.
     const refused = here() ? await documentSessions.recordHeld(doc) : [];
@@ -147,8 +153,8 @@ export function offerRecreate(removed: RemovedText, message: Key): () => Promise
     // chi scrive non sceglie. Da qui si segue la sua sessione e non il nome,
     // che dopo un'attesa può essere di un'altra nota.
     const restored = documentSessions.restore(doc, text, null);
-    let failure: unknown;
-    const opened = await openDocument(doc, { visit: vaultVisit() }).then(() => true, (error: unknown) => { failure = error; return false; });
+    let failure: unknown = null;
+    const opened = await openDocument(doc, { visit: vaultVisit() }).catch((error: unknown) => { failure = error; return false; });
     // La bozza si riscrive: quella della rimozione può non esserci più.
     const safe = await restored?.protect() ?? false;
     if (!restored?.alive()) {

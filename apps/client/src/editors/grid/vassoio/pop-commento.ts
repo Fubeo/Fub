@@ -159,6 +159,7 @@ export async function commentPop(ctx: TrayContext, anchor: HTMLElement): Promise
       at,
       focus: writes() ? "textarea" : false,
       back,
+      typed: true,
       lifetime: ctx.life,
     },
   );
