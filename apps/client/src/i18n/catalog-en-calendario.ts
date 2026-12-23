@@ -36,6 +36,7 @@ export const EN_CALENDARIO = {
   "calendario.inArrivo": "Upcoming",
   "calendario.indiceSpento": "Search index is off: tasks are unavailable",
   "calendario.altreNote": "and {n} more notes with tasks",
+  "calendario.altreNote.one": "and one more note with tasks",
   "calendario.avviso.changed": "The task changed in the note: check it and try again.",
   "calendario.avviso.read_only": "The note is read-only: cannot toggle the task.",
   "calendario.avviso.failed": "Unable to update the task.",

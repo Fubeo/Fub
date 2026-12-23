@@ -1,8 +1,9 @@
 //! Il riquadro «Compiti di oggi» e i conteggi di testata della Scrivania
 //! (`piano/cornice-margine`, T8).
 
-use super::tiles::{count, empty, open, rows, TileData};
+use super::tiles::{empty, open, rows, TileData};
 use super::*;
+use crate::counted::counted;
 use crate::due_tasks::{due_between, DueTask, TaskRef};
 use fub_abi::error::PluginError;
 use fub_abi::query::{DueBound, QueryExpr, QueryPredicate};
@@ -191,12 +192,13 @@ pub(super) fn collect(host: &dyn ReadApi, today: i64) -> TasksCollected {
                 .with_key(format!("task:{}#{}", task.doc.as_str(), task.at))
             })
             .collect();
-        rows(items, fallback_total)
+        rows(items, fallback_total, S_TASKS_MORE_ONE, S_TASKS_MORE)
     };
     if unread_today > 0 {
-        fallback.push(UiNode::text(Text::message(
+        fallback.push(UiNode::text(counted(
+            S_TASKS_UNREAD_ONE,
             S_TASKS_UNREAD,
-            vec![count(unread_today)],
+            unread_today,
         )));
     }
 

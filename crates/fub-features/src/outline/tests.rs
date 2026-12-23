@@ -957,6 +957,14 @@ mod incoming {
     }
 
     #[test]
+    fn a_single_note_left_out_is_said_in_the_singular() {
+        let sources: Vec<String> = (1..=6).map(|n| format!("Giorno {n}.md")).collect();
+        let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
+        let (_, rows) = read(section(&render(&host(&sources))).unwrap());
+        assert_eq!(rows[5], ("e un altro".to_string(), None));
+    }
+
+    #[test]
     fn exactly_five_notes_have_no_more_row() {
         let sources: Vec<String> = (1..=5).map(|n| format!("Giorno {n}.md")).collect();
         let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
@@ -1051,6 +1059,6 @@ mod incoming {
         let UiKind::ListItem { title, .. } = &items[5].kind else {
             unreachable!()
         };
-        assert_eq!(rendered(title, "en"), "and 1 more");
+        assert_eq!(rendered(title, "en"), "and one more");
     }
 }

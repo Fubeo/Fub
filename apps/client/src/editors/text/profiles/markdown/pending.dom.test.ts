@@ -34,6 +34,11 @@ function mount(spec: string): EditorView {
   return view;
 }
 const press = (view: EditorView, key: string) => runScopeHandlers(view, new KeyboardEvent("keydown", { key }), "editor");
+/// Una lettera scritta: → scrive la chiusura solo subito dopo.
+const typed = (view: EditorView, text: string) => {
+  const { head } = view.state.selection.main;
+  view.dispatch({ changes: { from: head, insert: text }, selection: { anchor: head + text.length }, userEvent: "input.type" });
+};
 const ghost = () => document.querySelector(".cm-fub-ghost")?.textContent ?? null;
 
 describe("la chiusura in grigio", () => {
@@ -46,7 +51,8 @@ describe("la chiusura in grigio", () => {
   });
 
   it("→ la scrive, e un solo annulla la toglie", () => {
-    const view = mount("una **importante|");
+    const view = mount("una **important|");
+    typed(view, "e");
     expect(press(view, "ArrowRight")).toBe(true);
     expect(view.state.doc.toString()).toBe("una **importante**");
     expect(view.state.selection.main.head).toBe(18);
@@ -90,7 +96,8 @@ describe("Backspace dopo la chiusura della guida", () => {
   });
 
   it("dopo un'altra battuta è un Backspace come gli altri", () => {
-    const view = mount("**a|");
+    const view = mount("**|");
+    typed(view, "a");
     press(view, "ArrowRight");
     view.dispatch({ changes: { from: 5, insert: "x" }, selection: { anchor: 6 } });
     expect(press(view, "Backspace")).toBe(false);

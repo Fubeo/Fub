@@ -134,8 +134,12 @@ export function noteOffers(document: SurfaceDropDocument): SurfaceDropOffer[] {
 /// La riga di una nota, usata sia nell'albero sia tra le appuntate (dove il
 /// drag non ha senso: l'ordine delle appuntate è l'ordine in cui si appunta).
 /// `extension` aggiunge al nome l'estensione, smorzata, quando accanto c'è una
-/// voce col suo stesso nome (`namesWithExtension`).
-export function noteRow(id: string, opts: { draggable: boolean; extension?: boolean }): HTMLElement {
+/// voce col suo stesso nome (`namesWithExtension`); `daily` dice se la nota è
+/// del giorno (`dailyLevel`).
+export function noteRow(
+  id: string,
+  opts: { draggable: boolean; extension?: boolean; daily?: ((id: string) => boolean) | null },
+): HTMLElement {
   if (fileListEl) ensureExplorerVeil(fileListEl);
   const row = document.createElement("div");
   row.className = "tree-row note";
@@ -151,6 +155,10 @@ export function noteRow(id: string, opts: { draggable: boolean; extension?: bool
   // Un documento che non è una nota dice il suo formato: un Word, un ODT e
   // una nota non hanno la stessa icona, perché non si fanno le stesse cose.
   else if (kind && kind !== "note") row.appendChild(rowIcon(null, FORMAT_ICON[kind]));
+  else if (opts.daily?.(id)) {
+    row.appendChild(rowIcon(null, "calendar"));
+    row.dataset.daily = "";
+  }
   // Senza icona la colonna resta (dal CSS, senza un nodo in più per riga): i
   // nomi si allineano con quelli che un'icona ce l'hanno.
   else row.classList.add("no-icon");

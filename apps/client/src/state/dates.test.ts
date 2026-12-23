@@ -40,7 +40,7 @@ vi.mock("../i18n/strings", async (original) => ({
   resolvedLanguage: () => world.language,
 }));
 
-import { currentDailyFolder, dailyDateIn, dailyFormat, dailyName, dailyPath, firstWeekday, mountDates, writtenDailyFolder } from "./dates";
+import { currentDailyFolder, dailyDate, dailyDateIn, dailyDatesIn, dailyFormat, dailyName, dailyPath, firstWeekday, mountDates, writtenDailyFolder } from "./dates";
 import { Lifetime } from "../ui/lifetime";
 import { on } from "./store";
 
@@ -172,5 +172,56 @@ describe("mountDates", () => {
     lifetime.close();
     expect(dailyPath("2026-11-04")).toBe("Daily/2026-11-04");
     expect(world.events.get("setting_changed")).toEqual([]);
+  });
+});
+
+describe("dailyDatesIn", () => {
+  async function mounted(folder: string, format: string): Promise<Lifetime> {
+    world.language = "it";
+    world.template = [
+      { spec: { key: "daily.folder" }, value: folder },
+      { spec: { key: "daily.format" }, value: format },
+    ];
+    const lifetime = new Lifetime();
+    mountDates(lifetime);
+    await settle();
+    return lifetime;
+  }
+
+  it("risponde solo per la cartella delle giornaliere, e legge come dailyDate", async () => {
+    const lifetime = await mounted("Vita/Diario", "YYYY-MM-DD");
+    for (const folder of ["", "Vita", "Diario", "Vita/Diario/2026", "Vita/Diario2"]) expect(dailyDatesIn(folder), folder).toBeNull();
+    const read = dailyDatesIn("Vita/Diario")!;
+    expect(read("Vita/Diario/2026-10-19.md")).toBe("2026-10-19");
+    expect(read("Vita/Diario/Riunione.md")).toBeNull();
+    lifetime.close();
+  });
+
+  it("con le barre nel formato risponde solo alla profondità dove stanno le note", async () => {
+    const lifetime = await mounted("Diario", "YYYY/MM MMMM/YYYY-MM-DD");
+    for (const folder of ["", "Diario", "Diario/2026", "Diario/2026/10 ottobre/Altro"]) expect(dailyDatesIn(folder), folder).toBeNull();
+    const note = "Diario/2026/10 ottobre/2026-10-19.md";
+    expect(dailyDatesIn("Diario/2026/10 ottobre")!(note)).toBe("2026-10-19");
+    expect(dailyDate(note)).toBe("2026-10-19");
+    // La cartella del mese sbagliato: il nome non è quello che il formato scrive.
+    expect(dailyDatesIn("Diario/2026/11 novembre")!("Diario/2026/11 novembre/2026-10-19.md")).toBeNull();
+    lifetime.close();
+  });
+
+  it("una barra fra parentesi quadre è una cartella come le altre", async () => {
+    const lifetime = await mounted("Diario", "[Anni/]YYYY/MM-DD");
+    expect(dailyDatesIn("Diario/2026")).toBeNull();
+    expect(dailyDatesIn("Diario/Anni/2026")!("Diario/Anni/2026/10-19.md")).toBe("2026-10-19");
+    lifetime.close();
+  });
+
+  it("la cartella vuota è quella di serie, e segue la lingua", async () => {
+    const lifetime = await mounted("", "D MMMM YYYY");
+    expect(dailyDatesIn("")).toBeNull();
+    expect(dailyDatesIn("Giornaliere")!("Giornaliere/1 marzo 2026.md")).toBe("2026-03-01");
+    world.language = "en-US";
+    expect(dailyDatesIn("Giornaliere")).toBeNull();
+    expect(dailyDatesIn("Daily")!("Daily/1 March 2026.md")).toBe("2026-03-01");
+    lifetime.close();
   });
 });

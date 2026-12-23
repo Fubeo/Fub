@@ -8,15 +8,7 @@ import {
   type Text,
   type Transaction,
 } from "@codemirror/state";
-import {
-  EditorSelection,
-  Facet,
-  Prec,
-  RangeSet,
-  RangeValue,
-  type SelectionRange,
-  StateField,
-} from "@codemirror/state";
+import { EditorSelection, Facet, Prec, RangeSet, RangeValue, type SelectionRange, StateField } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -24,6 +16,7 @@ import {
   keymap,
   ViewPlugin,
   type ViewUpdate,
+  type WidgetType,
 } from "@codemirror/view";
 import { ensureSyntaxTree, syntaxTree, syntaxTreeAvailable } from "@codemirror/language";
 import type { SyntaxNode, Tree } from "@lezer/common";
@@ -32,7 +25,6 @@ import { hidesPageBreak } from "../../../../rules/page-break";
 import { dueLook, liveProjection, liveTaskEnd, localDay, projectedDue } from "./task-due";
 import { projectedReminder } from "./task-reminder";
 import { openLifetime } from "../../../../ui/lifetime";
-import { figureMask, PAGE_FIGURES } from "../../../../ui/page-mark";
 import type { SyntaxForm } from "../../../../host/contract";
 import {
   inlineDelimiters,
@@ -89,6 +81,9 @@ import { TableWidget, tableGrids, tableOfBlock } from "./table-widget";
 import { typedTable, typingTable } from "./typed-table";
 import { propertiesExtension } from "./properties";
 import { liveReveal, type RevealPolicy } from "../../live-reveal";
+import type { HiddenIn, Span } from "./hidden-units";
+import { hiddenBlockIds, withBlockIds } from "./block-id";
+import { revealHold, revealRanges } from "./reveal-hold";
 import { pendingGuide } from "./pending";
 import { liveHints } from "./hints";
 import {
@@ -103,6 +98,8 @@ import { typePage } from "./type-page";
 import { calloutGestures } from "./callout";
 import { detailsLive } from "./details-live";
 import { calloutHead } from "./callout-head";
+import { BelowWidget } from "./render-below";
+import { decorateCallout, decorateFence, decorateQuoteMark } from "./livepreview-blocks";
 import { hangingIndent } from "./hanging";
 import {
   blockTex,
@@ -116,6 +113,8 @@ import {
 import { imageGestures } from "./image-live";
 import { CodeHeaderWidget, codeBlocks, codeWrapChanged, codeWraps } from "./code-block";
 import { blockPrefixes } from "./block-prefix";
+import { blockArrows, GAP_LINE_CLASS } from "./block-arrows";
+import { signBrackets } from "./sign-brackets";
 import { endPastLinks } from "./line-end";
 import { linkDialogOpener } from "./link-dialog";
 import { topChanges } from "./top-changes";
@@ -154,6 +153,8 @@ import {
 import {
   HEADING_LINES,
   codeHeaderLine,
+  codeOpenLine,
+  codeTools,
   columnIndex,
   fenceCloseLine,
   firstFootnoteReference,
@@ -163,6 +164,7 @@ import {
 } from "./livepreview-widgets";
 import {
   LINE_KINDS,
+  footnoteStart,
   hiddenDeletion,
   hiddenGroupDeletion,
   keepPunctuation,
@@ -174,6 +176,7 @@ import {
   realignMounted,
   sourcePositionAtPoint,
 } from "./livepreview-mapped";
+import { figureTheme } from "./livepreview-figures";
 import { theme } from "./livepreview-theme";
 
 export {
@@ -429,7 +432,7 @@ export function computeDecorations(
           // nascondere il nodo intero cancellerebbe proprio il titolo.
           const underline = marks[marks.length - 1];
           const title = doc.lineAt(node.from);
-          out.push({ from: underline.from, to: underline.to, kind: reveal.prefix(underline.from, underline.to + 1) ? "near" : "hide" });
+          out.push({ from: underline.from, to: underline.to, kind: reveal.lead(underline.from) || reveal.lead(node.from) ? "near" : "hide" });
           if (node.from < title.to) {
             out.push({
               from: node.from,
@@ -449,7 +452,7 @@ export function computeDecorations(
           textEnd = close.from;
           while (textEnd > textFrom && doc.sliceString(textEnd - 1, textEnd) === " ") textEnd--;
         }
-        const shown = reveal.prefix(node.from, textFrom);
+        const shown = reveal.lead(node.from);
         out.push({ from: node.from, to: shown ? marks[0].to : textFrom, kind: shown ? "near" : "hide" });
         if (close && textEnd < node.to) out.push({ from: shown ? close.from : textEnd, to: node.to, kind: shown ? "near" : "hide" });
         if (textFrom < textEnd) {
@@ -503,77 +506,36 @@ export function computeDecorations(
           // Sfondo di riga e righe intere sottratte al livello regex: dentro
           // il codice `[[x]]` è codice.
           forRow(node, codeRows, "codeblock-line");
-          // I recinti (C1): con `riga` si vedono sempre, con `elemento` col
-          // cursore nel blocco, con `mai` mai. Al loro posto la testata e una
-          // chiusura raccolta.
-          if (node.name === "FencedCode" && reveal.policy !== "riga" && !(reveal.policy === "elemento" && reveal.source(node.from, node.to, node.from))) {
-            const marks = node.node.getChildren("CodeMark");
-            const open = doc.lineAt(node.from);
-            if (marks[0] && open.from >= from && open.from <= to) {
-              const info = node.node.getChild("CodeInfo");
-              out.push({ from: node.from, to: open.to, kind: "code-header", data: info ? doc.sliceString(info.from, info.to) : "" });
-            }
-            const last = marks.length > 1 ? marks[marks.length - 1]! : null;
-            const close = last ? doc.lineAt(last.from) : null;
-            if (close && close.number !== open.number && close.from >= from && close.from <= to) {
-              out.push({ from: close.from, to: close.to, kind: "fence-close" });
-            }
-          }
+          decorateFence(node.node, doc, reveal, from, to, out);
           return false;
         }
 
         case "Blockquote": {
-          // Un callout col cursore dentro resta un riquadro (D1): le righe
-          // hanno il fondo del tipo, `[!tipo]` è la pastiglia, il titolo si
-          // scrive in riga.
+          if (decorateCallout(node.node, doc, reveal, from, to, quoteRows, out)) return;
+          // Una colonna di `[!columns]` (K3): `[!column]` è la sua etichetta.
           const open = doc.lineAt(node.from);
-          const head = node.node.parent?.name === "Document" ? calloutHead(open.text) : null;
-          if (!head) {
-            // Una colonna di `[!columns]` (K3): `[!column]` è la sua etichetta.
-            const column = columnIndex(node.node, doc);
-            if (column !== null && open.from >= from && open.from <= to) {
-              const inner = calloutHead(open.text)!;
-              if (!reveal.prefix(open.from, open.from + inner.title.from)) {
-                out.push({ from: open.from + inner.mark.from, to: open.from + inner.title.from, kind: "column-label", data: String(column) });
-              }
-            }
-            forRow(node, quoteRows, "quote-line");
-            return; // i figli (QuoteMark, paragrafi con enfasi) proseguono
+          const column = columnIndex(node.node, doc);
+          if (column !== null && open.from >= from && open.from <= to && !reveal.lead(open.from)) {
+            const inner = calloutHead(open.text)!;
+            out.push({ from: open.from + inner.mark.from, to: open.from + inner.title.from, kind: "column-label", data: String(column) });
           }
-          const first = doc.lineAt(Math.max(node.from, from)).number;
-          const last = doc.lineAt(Math.min(node.to, to)).number;
-          for (let n = first; n <= last; n++) {
-            if (quoteRows.has(n)) continue;
-            quoteRows.add(n);
-            out.push({ from: doc.line(n).from, to: doc.line(n).from, kind: "callout-line", data: head.type });
-          }
-          if (open.from >= from && open.from <= to) {
-            const markFrom = open.from + head.mark.from;
-            const markTo = open.from + head.mark.to;
-            // Col cursore fra `[!` e `]` il tipo si sta scrivendo: resta
-            // sorgente finché la `]` non lo chiude (IMP-6108).
-            if (reveal.prefix(open.from, open.from + head.title.from) || reveal.inside(markFrom, open.from + head.title.from)) out.push({ from: markFrom, to: markTo, kind: "near" });
-            else out.push({ from: markFrom, to: open.from + head.title.from, kind: "callout-type", data: `${head.type}${head.fold ?? ""}` });
-            if (head.title.to > head.title.from) out.push({ from: open.from + head.title.from, to: open.from + head.title.to, kind: "callout-title" });
-          }
-          return;
+          forRow(node, quoteRows, "quote-line");
+          return; // i figli (QuoteMark, paragrafi con enfasi) proseguono
         }
         // Fuori dalla riga attiva il `>` sparisce con lo spazio che lo segue,
         // come i `#` di un titolo: della citazione resta il filo a sinistra.
-        case "QuoteMark": {
-          const end = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
-          if (reveal.prefix(node.from, end)) out.push({ from: node.from, to: node.to, kind: "quote-mark" });
-          else out.push({ from: node.from, to: end, kind: "hide" });
+        // A vista sta nel rientro, a sinistra del testo, che resta dov'è.
+        case "QuoteMark":
+          decorateQuoteMark(node, doc, reveal, out);
           return;
-        }
 
         // Il `-`, `*` o `+` di una voce puntata diventa un pallino: una
         // decorazione sul segno, che tiene la sua larghezza, e il clic resta
         // dove cade. Una voce con la casella ha già il suo segno.
         case "ListMark":
-          if (node.node.parent?.parent?.name === "BulletList" && !reveal.prefix(node.from, node.to + 1)) {
-            const task = node.node.nextSibling?.name === "Task";
-            out.push({ from: node.from, to: node.to, kind: "list-bullet", data: task ? "task" : undefined });
+          if (node.node.parent?.parent?.name === "BulletList") {
+            const data = node.node.nextSibling?.name === "Task" ? "task" : undefined;
+            out.push({ from: node.from, to: node.to, kind: reveal.prefix(node.from, node.to + 1) ? "list-sign" : "list-bullet", data });
           }
           return;
 
@@ -588,8 +550,8 @@ export function computeDecorations(
         // lettera»: senza i segni non si vede, come in Lettura. Con `riga`
         // resta, come prima che ci fosse una politica.
         case "Escape":
-          if (reveal.policy !== "riga" && !reveal.marks(node.from, node.to, node.from)) {
-            out.push({ from: node.from, to: node.from + 1, kind: "hide" });
+          if (reveal.policy !== "riga") {
+            out.push({ from: node.from, to: node.from + 1, kind: reveal.marks(node.from, node.to, node.from) ? "near" : "hide" });
           }
           return;
         // `&amp;`, `&lt;`, `&#39;` si leggono risolte, come in Lettura: il
@@ -639,8 +601,16 @@ export function computeDecorations(
           // Lettura: stesso HTML, stessa idratazione; una remota, col suo
           // segnaposto. Restano sorgente gli altri schemi e le immagini su più
           // righe.
-          const html = imageShown(node.from, node.to) ? inlineImage(node.node) : null;
+          const html = inlineImage(node.node);
           if (html === null) return;
+          if (!imageShown(node.from, node.to)) {
+            // Col cursore dentro torna la sorgente, e l'immagine le resta
+            // accanto: sola nel paragrafo, sotto.
+            const [open, close] = node.node.getChildren("LinkMark");
+            if (open && close) out.push({ from: open.from, to: open.to, kind: "near" }, { from: close.from, to: node.to, kind: "near" });
+            out.push({ from: node.to, to: node.to, kind: "image", data: html });
+            return;
+          }
           exclusions.push({ from: node.from, to: node.to });
           out.push({ from: node.from, to: node.to, kind: "image", data: html, ...(pictured(node.from, node.to) ? { selected: true } : {}) });
           return false;
@@ -661,10 +631,11 @@ export function computeDecorations(
             const label = normalizeLabel(doc.sliceString(node.from + 2, node.to - 1));
             const line = doc.lineAt(node.from);
             const definition = line.from === node.from && FOOTNOTE_DEFINITION.test(line.text);
-            if (!definition && !reveal.marks(node.from, node.to, node.from) && (footnotes ??= footnoteLabelsOf(state)).has(label)) {
-              out.push({ from: node.from, to: node.from + 2, kind: "hide" });
+            if (!definition && (footnotes ??= footnoteLabelsOf(state)).has(label)) {
+              const signs = reveal.marks(node.from, node.to, node.from) ? "near" : "hide";
+              out.push({ from: node.from, to: node.from + 2, kind: signs });
               out.push({ from: node.from + 2, to: node.to - 1, kind: "sup" });
-              out.push({ from: node.to - 1, to: node.to, kind: "hide" });
+              out.push({ from: node.to - 1, to: node.to, kind: signs });
             }
             return false;
           }
@@ -695,9 +666,10 @@ export function computeDecorations(
                 ? { from: textEnd, to: node.to, kind: "link-pill", data: href }
                 : { from: textEnd, to: node.to, kind: "hide" });
             }
-          } else if (singleRow && !reveal.source(node.from, node.to, node.from)) {
-            out.push({ from: node.from, to: textFrom, kind: "hide" });
-            if (textEnd < node.to) out.push({ from: textEnd, to: node.to, kind: "hide" });
+          } else if (singleRow) {
+            const signs = reveal.source(node.from, node.to, node.from) ? "near" : "hide";
+            out.push({ from: node.from, to: textFrom, kind: signs });
+            if (textEnd < node.to) out.push({ from: textEnd, to: node.to, kind: signs });
           }
           return;
         }
@@ -733,16 +705,17 @@ export function computeDecorations(
 
     // La definizione di una nota (`[^1]: testo`): resta l'etichetta, `[^`
     // sparisce e `]:` diventa un ↩ verso il primo rimando. Con `elemento` i
-    // segni tornano col cursore nell'etichetta.
+    // segni tornano col cursore nell'etichetta o a inizio testo.
     const definition = FOOTNOTE_DEFINITION.exec(text);
     if (definition) {
       const labelFrom = row.from + 2;
       const labelTo = labelFrom + definition[1]!.length;
       const end = row.from + definition[0].length;
-      if (isFree(row.from, end) && !reveal.marks(row.from, labelTo + 1, row.from)) {
-        out.push({ from: row.from, to: labelFrom, kind: "hide" });
+      if (isFree(row.from, end)) {
+        const shown = reveal.marks(row.from, end, row.from);
+        out.push({ from: row.from, to: labelFrom, kind: shown ? "near" : "hide" });
         out.push({ from: labelFrom, to: labelTo, kind: "footnote-label" });
-        out.push({ from: labelTo, to: end, kind: "footnote-back", data: definition[1] });
+        out.push(shown ? { from: labelTo, to: labelTo + 2, kind: "near" } : { from: labelTo, to: end, kind: "footnote-back", data: definition[1] });
       }
     }
 
@@ -788,6 +761,7 @@ export function computeDecorations(
       // sezione — due risposte per lo stesso link (§4.4).
       const data = w.target;
       const embedImage = w.embed && !w.heading && !w.block && mediaKindOfId(w.page) === "image";
+      const embedImageHtml = () => aloneAt(rangeStart, rangeEnd) ? `<figure>${embedHtml(w)}</figure>` : embedHtml(w);
       // Il valore di una cella in mezzo al testo (T53), fuori dal cursore come
       // un'immagine; da solo nel paragrafo è la scheda di foglio, a meno che
       // l'embed dica `|value`.
@@ -800,12 +774,15 @@ export function computeDecorations(
       if (reveal.policy !== "mai" && !(embedImage && imageShown(rangeStart, rangeEnd)) && reveal.source(rangeStart, rangeEnd, rangeStart)) {
         // Sorgente visibile ma link comunque cliccabile e stilato.
         out.push({ from: innerFrom, to: innerA, kind: "wikilink", data, writing: true });
+        out.push({ from: rangeStart, to: innerFrom, kind: "near" }, { from: innerA, to: rangeEnd, kind: "near" });
+        const bar = w.alias === null ? -1 : doc.sliceString(innerFrom, innerA).indexOf("|");
+        if (bar >= 0) out.push({ from: innerFrom + bar, to: innerFrom + bar + 1, kind: "near" });
+        if (embedImage) out.push({ from: rangeEnd, to: rangeEnd, kind: "image", data: embedImageHtml() });
       } else {
         // Un'immagine incorporata si vede com'è in Lettura, anche in mezzo al
         // testo: il widget ha lo stesso HTML dell'embed reso.
         if (embedImage) {
-          const html = embedHtml(w);
-          out.push({ from: rangeStart, to: rangeEnd, kind: "image", data: aloneAt(rangeStart, rangeEnd) ? `<figure>${html}</figure>` : html, ...(pictured(rangeStart, rangeEnd) ? { selected: true } : {}) });
+          out.push({ from: rangeStart, to: rangeEnd, kind: "image", data: embedImageHtml(), ...(pictured(rangeStart, rangeEnd) ? { selected: true } : {}) });
           continue;
         }
         // `![[foto.pdf|120]]`: il dopo-barra è una dimensione, non un alias. Si
@@ -851,8 +828,8 @@ export function computeDecorations(
     // Evidenziati e commenti, nell'ordine di dichiarazione, soltanto dentro un
     // testo del modello (`textSpans`): non contengono e non attraversano un
     // link, un wikilink, un tag, il codice, un'enfasi, una formula o una nota
-    // in riga. Un commento fuori dalla riga attiva sparisce intero,
-    // delimitatori compresi; sulla riga attiva resta, attenuato. Di un
+    // in riga. Un commento lontano dal cursore sparisce intero, delimitatori
+    // compresi; toccato (con `mai` e `riga`, sulla riga attiva) resta, attenuato. Di un
     // evidenziato il mark resta anche sulla riga attiva, e spariscono solo i
     // marcatori.
     for (const t of textSpans(text, rowCuts, declaredInline)) {
@@ -861,16 +838,15 @@ export function computeDecorations(
       const className = t.name.slice(t.name.lastIndexOf(":") + 1);
       if (className === "comments") {
         out.push(
-          rowActive
+          (reveal.policy === "elemento" ? reveal.near(rangeStart, rangeEnd) : rowActive)
             ? { from: rangeStart, to: rangeEnd, kind: "highlight", data: "comment" }
             : { from: rangeStart, to: rangeEnd, kind: "hide" },
         );
         continue;
       }
-      if (!reveal.marks(rangeStart, rangeEnd, rangeStart)) {
-        out.push({ from: rangeStart, to: row.from + t.contentFrom, kind: "hide" });
-        out.push({ from: row.from + t.contentTo, to: rangeEnd, kind: "hide" });
-      }
+      const signs = reveal.marks(rangeStart, rangeEnd, rangeStart) ? "near" : "hide";
+      out.push({ from: rangeStart, to: row.from + t.contentFrom, kind: signs });
+      out.push({ from: row.from + t.contentTo, to: rangeEnd, kind: signs });
       out.push({
         from: row.from + t.contentFrom,
         to: row.from + t.contentTo,
@@ -885,20 +861,31 @@ export function computeDecorations(
     if (n === doc.lines || doc.line(n + 1).text.trim() === "") {
       const anchor = findTrailingAnchor(text);
       const anchorFrom = anchor ? row.from + anchor.start : -1;
-      if (anchor && !reveal.marks(anchorFrom, row.to, anchorFrom)) {
-        if (isFree(anchorFrom, row.to)) out.push({ from: anchorFrom, to: row.from + text.trimEnd().length, kind: "hide" });
+      if (anchor && isFree(anchorFrom, row.to)) {
+        out.push({ from: anchorFrom, to: row.from + text.trimEnd().length, kind: reveal.marks(Math.max(row.from, anchorFrom - 1), row.to, anchorFrom) ? "near" : "hide" });
       }
     }
 
     // Formule: fuori dalla riga attiva il TeX diventa la formula resa, sulla
     // riga attiva resta sorgente.
     for (const { math, widget } of rowFormulas) {
-      if (!widget || lostFormulas.has(math)) continue;
+      if (lostFormulas.has(math)) continue;
+      if (!widget) {
+        // I `$$` di un blocco che si vede come sorgente, ognuno sulla sua riga.
+        const shown = reveal.policy !== "mai" && reveal.near(math.from, math.to);
+        if (shown && math.from >= row.from) out.push({ from: math.from, to: math.from + 2, kind: "near" });
+        if (shown && math.to <= row.to) out.push({ from: math.to - 2, to: math.to, kind: "near" });
+        continue;
+      }
       // Con `mai` la formula resta resa anche col cursore accanto: il TeX si
       // scrive nel suo riquadro (C6). Con `elemento` la sorgente rivelata
       // porta il TeX, per l'anteprima sopra la riga.
       if (reveal.policy === "mai" || !reveal.source(math.from, math.to, math.from)) out.push({ from: math.from, to: math.to, kind: "math", data: math.tex });
-      else if (reveal.policy === "elemento") out.push({ from: math.from, to: math.to, kind: "math-source", data: math.tex });
+      else if (reveal.policy === "elemento") {
+        const signs = /^\$+/.exec(doc.sliceString(math.from, math.to))?.[0].length ?? 0;
+        out.push({ from: math.from, to: math.to, kind: "math-source", data: math.tex });
+        if (signs) out.push({ from: math.from, to: math.from + signs, kind: "near" }, { from: math.to - signs, to: math.to, kind: "near" });
+      }
     }
 
     // Checkbox a inizio voce: fuori dalla riga attiva il `[ ]`/`[x]` diventa
@@ -908,9 +895,7 @@ export function computeDecorations(
       const boxFrom = row.from + entry.boxFrom;
       const paragraphEnd = row.from + entry.boxTo; // subito dopo `]`
       const checked = taskChecked(entry.symbol);
-      if (!reveal.prefix(boxFrom, paragraphEnd)) {
-        out.push({ from: boxFrom, to: paragraphEnd, kind: "checkbox", data: checked ? "x" : " " });
-      }
+      out.push({ from: boxFrom, to: paragraphEnd, kind: reveal.prefix(boxFrom, paragraphEnd) ? "task-sign" : "checkbox", data: checked ? "x" : " " });
       if (checked && paragraphEnd + 1 < row.to) {
         out.push({ from: paragraphEnd + 1, to: row.to, kind: "done" });
       }
@@ -960,7 +945,7 @@ export function computeDecorations(
   return out;
 }
 
-const GAP = Decoration.line({ class: "cm-markdown-gap" });
+const GAP = Decoration.line({ class: GAP_LINE_CLASS });
 
 /// La prima riga dopo un blocco reso quando il cursore sta su una delle sue
 /// righe vuote: la riga del cursore si vede, e lo stacco sotto il blocco (il
@@ -1077,41 +1062,6 @@ export function liveBlocksVisited(state: EditorState): number | null {
   return field ? state.field(field, false)?.visited ?? null : null;
 }
 
-/// Le figure del set accanto ai wikilink: una regola per figura, con la sua
-/// maschera. Si fanno quando si monta un editor e non al caricamento del
-/// modulo, perché una figura può essere registrata da un modulo che si monta
-/// dopo (la stella della cornice); si rifanno solo se le figure disegnate sono
-/// cambiate. Una figura che nessuno disegna non ha regola, e non mostra niente.
-let figureMarks: { key: string; theme: Extension } | null = null;
-
-function figureTheme(): Extension {
-  const masks = PAGE_FIGURES.map((name) => [name, figureMask(name)] as const).filter(([, mask]) => mask !== "");
-  const key = masks.map(([name, mask]) => `${name}=${mask}`).join(" ");
-  if (figureMarks?.key === key) return figureMarks.theme;
-  const theme = EditorView.baseTheme(Object.fromEntries(masks.map(([name, mask]) => [
-    // La forma dalla maschera, il colore dal testo del link, grande quanto
-    // una lettera.
-    `.cm-fub-wikilink[data-page-figure="${name}"]::before`,
-    {
-      content: "\"\"",
-      width: "1em",
-      height: "1em",
-      marginInlineEnd: "0.2em",
-      display: "inline-block",
-      verticalAlign: "-0.15em",
-      backgroundColor: "currentColor",
-      maskImage: mask,
-      maskRepeat: "no-repeat",
-      maskSize: "100% 100%",
-      WebkitMaskImage: mask,
-      WebkitMaskRepeat: "no-repeat",
-      WebkitMaskSize: "100% 100%",
-    },
-  ])));
-  figureMarks = { key, theme };
-  return theme;
-}
-
 /// Quanto lavora il parser in ogni pezzo del resto di un documento grande, in
 /// millisecondi: con la resa che ne segue sta dentro un fotogramma.
 const PARSE_SLICE_MS = 8;
@@ -1197,7 +1147,7 @@ export function livePreview(
     visited: number;
   }
   const touched = (state: EditorState, from: number, to: number) =>
-    state.selection.ranges.some((range) => range.from <= to && range.to >= from);
+    revealRanges(state).some((range) => range.from <= to && range.to >= from);
   const anchorsOf = (state: EditorState): ReadonlyMap<string, number> => state.field(blocks).document.anchors;
   const blocks = StateField.define<RenderState>({
     create(state) {
@@ -1225,7 +1175,8 @@ export function livePreview(
         const { document, complete } = renderMarkdownStatePrefix(state, forms, previous);
         return buildAll(state, document, complete);
       }
-      if (!changed && !transaction.selection && !readOnlyChanged) return value;
+      const moved = transaction.selection !== undefined || revealRanges(transaction.startState) !== revealRanges(state);
+      if (!changed && !moved && !readOnlyChanged) return value;
       if (!changed) {
         if (readOnlyChanged) return buildAll(state, value.document, value.complete);
         return patchBlocks(value, transaction, value.document) ?? buildAll(state, value.document, value.complete);
@@ -1278,7 +1229,7 @@ export function livePreview(
   // senza mapping geometrico né mount per blocco.
   const INLINE_KINDS = new Set([
     "paragraph", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6",
-    "heading", "list", "blockquote", "code", "incomplete", "hr",
+    "heading", "list", "blockquote", "callout-text", "code", "incomplete", "hr",
     "frontmatter", "html", "definition", "footnote-definition",
   ]);
   // Un paragrafo di sole immagini o embed (`![alt](x.png)`, `![[foto.png]]`)
@@ -1358,6 +1309,7 @@ export function livePreview(
     const mark = new CandidateMark(block, block.from - from, block.to - block.from, card || live ? false : grid, card, live, "");
     return mark.range(from, Math.max(next, block.to));
   }
+  const below = (widget: WidgetType, at: number): Range<Decoration> => Decoration.widget({ block: true, side: 1, widget: new BelowWidget(widget) }).range(at);
   /// La scelta di un candidato per la selezione di adesso, con le sue
   /// decorazioni: blocco reso o sorgente, righe vuote dopo nascoste o no.
   function decide(
@@ -1379,20 +1331,24 @@ export function livePreview(
       return { decision: "c", ranges };
     }
     if (linkCard !== undefined) {
-      // Col cursore dentro, l'indirizzo (o il wikilink) si scrive com'è.
-      if (touched(state, from, to) || !callbacks.linkCard) return { decision: "s", ranges };
+      // Col cursore dentro, l'indirizzo (o il wikilink) si scrive com'è, e la
+      // scheda che c'era resta sotto. Mentre lo si scrive no: ogni lettera
+      // chiederebbe una scheda.
+      const open = touched(state, from, to);
+      if (!callbacks.linkCard || (open && !/^s?(k|ncard)/.test(mark.decision))) return { decision: "s", ranges };
       if (linkCard.kind === "note") {
         // Finché la nota non è nota (la domanda in corso, un link che non
         // porta a niente) il paragrafo resta il suo link.
         const seen = callbacks.linkCard.note?.(linkCard.page) ?? { kind: "missing" as const };
         if (seen.kind !== "card") return { decision: `n${seen.kind}`, ranges };
         const widget = new NoteCardWidget(linkCard.page, linkCard.heading, linkCard.block, linkCard.alias, seen.card);
-        ranges.push(Decoration.replace({ block: true, widget }).range(from, to));
-        return { decision: "ncard", ranges };
+        ranges.push(open ? below(widget, to) : Decoration.replace({ block: true, widget }).range(from, to));
+        return { decision: open ? "sncard" : "ncard", ranges };
       }
       const card = callbacks.linkCard.view(linkCard.url);
-      ranges.push(Decoration.replace({ block: true, widget: new LinkCardWidget(linkCard.url, card) }).range(from, to));
-      return { decision: `k${card.kind}`, ranges };
+      const widget = new LinkCardWidget(linkCard.url, card);
+      ranges.push(open ? below(widget, to) : Decoration.replace({ block: true, widget }).range(from, to));
+      return { decision: `${open ? "s" : ""}k${card.kind}`, ranges };
     }
     const block = movedBlock(mark.block, from + mark.offset);
     if (!grid && block.kind === "math" && touched(state, from, to) && mathTouchable(state) && blockTexRange(state, from)
@@ -1417,6 +1373,9 @@ export function livePreview(
       } else if (block.kind === "math") {
         // Così anche un blocco `$$` (C6).
         ranges.push(Decoration.widget({ block: true, side: 1, widget: new MathBlockLiveWidget(blockTex(block.source)) }).range(to));
+      } else if (block.kind === "paragraph") {
+        // E una nota incorporata: resta a vista sotto la sua riga.
+        ranges.push(below(new MarkdownWidget(block, to, blockDependencies(block, document.dependencies), state.readOnly, callbacks, anchorsOf), to));
       }
       return { decision: "s", ranges };
     }
@@ -1508,12 +1467,12 @@ export function livePreview(
     // La selezione di prima, portata dalla modifica, e quella di adesso: i
     // candidati che toccano rifanno la scelta, e cambiano se è diversa.
     const spans: { from: number; to: number }[] = [];
-    for (const range of transaction.startState.selection.ranges) {
+    for (const range of revealRanges(transaction.startState)) {
       spans.push(changed
         ? { from: transaction.changes.mapPos(range.from, -1), to: transaction.changes.mapPos(range.to, 1) }
         : range);
     }
-    for (const range of state.selection.ranges) spans.push(range);
+    for (const range of revealRanges(state)) spans.push(range);
     const seen = new Set<CandidateMark>();
     for (const span of spans) {
       candidates.between(span.from, span.to, (from, to, mark) => {
@@ -1559,21 +1518,23 @@ export function livePreview(
     keep: { from: number; to: number } | null,
     out: InlineRanges,
   ): void => {
+    // Ciò che comincia in fondo alla nota è dell'ultimo tratto.
+    const last = keep?.to === state.doc.length;
     // Dentro il frontmatter non c'è Markdown: né riga orizzontale né titolo.
     const yaml = frontmatterRange(state.doc);
     for (const visible of ranges) {
       out.lines += state.doc.lineAt(visible.to).number - state.doc.lineAt(visible.from).number + 1;
       for (const item of computeDecorations(state, active, visible.from, visible.to, forms, callbacks.cellValues !== undefined)) {
-        if (keep && (item.from < keep.from || item.from >= keep.to)) continue;
+        if (keep && (item.from < keep.from || (item.from >= keep.to && !last))) continue;
         if (insideReplaced(replaced, item.from)) continue;
         if (yaml && item.from < yaml.to) continue;
         const key = `${item.from}:${item.to}:${item.kind}`;
         if (out.seen.has(key)) continue;
         out.seen.add(key);
         // «A capo» è della superficie: la testata lo legge dallo stato.
-        const decoration = item.kind === "code-header" && !codeWraps(state, item.from)
-          ? Decoration.replace({ widget: new CodeHeaderWidget(item.data ?? "", false) })
-          : inDecoration(item, callbacks);
+        const decoration = item.kind === "code-header" ? Decoration.replace({ widget: new CodeHeaderWidget(item.data ?? "", codeWraps(state, item.from)) })
+          : item.kind === "code-tools" ? codeTools(item.data ?? "", codeWraps(state, state.doc.lineAt(item.from).from))
+            : inDecoration(item, callbacks);
         // Un titolo porta anche la sua riga: lo stesso respiro verticale della
         // Lettura, così cambiare modalità non fa saltare la pagina.
         const level = HEADING_LINES[item.kind];
@@ -1585,18 +1546,19 @@ export function livePreview(
             out.decorations.push(level.range(lineStart));
           }
         }
-        if (item.kind === "quote-line" || item.kind === "codeblock-line" || item.kind === "callout-line") {
+        if (item.kind === "quote-line" || item.kind === "codeblock-line" || item.kind === "callout-line" || item.kind === "fence-shown" || item.kind === "code-tools") {
           out.decorations.push(decoration.range(item.from));
+          if (item.kind === "code-tools") out.decorations.push(codeOpenLine.range(state.doc.lineAt(item.from).from));
         } else {
           const range = decoration.range(item.from, item.to);
           out.decorations.push(range);
           if (item.kind === "hide" || item.kind === "hr" || item.kind === "checkbox" || item.kind === "math" || item.kind === "entity"
             || item.kind === "image" || item.kind === "cell-value" || item.kind === "embed-icon" || item.kind === "link-pill" || item.kind === "footnote-back" || item.kind === "task-reminder"
-            || item.kind === "code-header" || item.kind === "fence-close" || item.kind === "callout-type" || item.kind === "column-label") out.atomic.push(range);
+            || item.kind === "code-header" || item.kind === "fence-close" || item.kind === "callout-name" || item.kind === "column-label") out.atomic.push(range);
           // Le righe dei recinti nascosti: la testata, e la chiusura raccolta.
           if (item.kind === "code-header") out.decorations.push(codeHeaderLine.range(state.doc.lineAt(item.from).from));
           if (item.kind === "fence-close") out.decorations.push(fenceCloseLine.range(item.from));
-          if (item.kind === "hide" || item.kind === "embed-icon") out.hidden.push(range);
+          if (item.kind === "hide" || item.kind === "embed-icon" || item.kind === "link-pill") out.hidden.push(range);
         }
       }
     }
@@ -1627,7 +1589,7 @@ export function livePreview(
       };
     }
     private rebuild(view: EditorView): InlineBasis {
-      const ranges = this.held ?? view.state.selection.ranges;
+      const ranges = this.held ?? revealRanges(view.state);
       const basis = this.basis(view, ranges);
       const out: InlineRanges = { decorations: [], atomic: [], hidden: [], seen: new Set(), lines: 0 };
       collectInline(view.state, revealOf(view.state, view.state.facet(liveReveal), ranges), basis.replaced, basis.visible, null, out);
@@ -1668,7 +1630,7 @@ export function livePreview(
       } else if (syntaxTree(startState) !== tree) {
         return false;
       }
-      const ranges = this.held ?? state.selection.ranges;
+      const ranges = this.held ?? revealRanges(state);
       const basis = this.basis(view, ranges);
       const old = this.built;
       // Le selezioni di prima e di adesso, e quelle che decidevano.
@@ -1697,7 +1659,7 @@ export function livePreview(
       let atomic = this.atomicRanges.map(changes);
       let hidden = this.hidden.map(changes);
       for (const span of merged) {
-        const drop = (from: number) => from < span.from || from >= span.to;
+        const drop = (from: number) => from < span.from || (from >= span.to && span.to < doc.length);
         decorations = decorations.update({ filterFrom: span.from, filterTo: span.to, filter: drop });
         atomic = atomic.update({ filterFrom: span.from, filterTo: span.to, filter: drop });
         hidden = hidden.update({ filterFrom: span.from, filterTo: span.to, filter: drop });
@@ -1720,7 +1682,7 @@ export function livePreview(
       const composing = update.view.compositionStarted;
       const released = !composing && this.held !== null;
       if (composing) {
-        this.held = (this.held ?? update.startState.selection.ranges).map((range) => range.map(update.changes));
+        this.held = (this.held ?? revealRanges(update.startState)).map((range) => range.map(update.changes));
       } else {
         this.held = null;
       }
@@ -1729,6 +1691,7 @@ export function livePreview(
         || codeWrapChanged(update)
         || update.transactions.some((tr) => tr.effects.some((effect) => effect.is(pageIconsChanged)));
       if (whole || update.docChanged || update.selectionSet || update.viewportChanged
+        || revealRanges(update.startState) !== revealRanges(update.state)
         || syntaxTree(update.startState) !== syntaxTree(update.state)
         || update.startState.field(blocks) !== update.state.field(blocks)) {
         if (whole || !this.patch(update)) this.built = this.rebuild(update.view);
@@ -1784,8 +1747,10 @@ export function livePreview(
         // con `posAtCoords` nativo — riga e colonna esatte, nessun euristico.
         // Dentro un widget (diagramma, immagine, embed) il browser non ha
         // coordinate testo e decide la mappa per coordinate.
+        // La casella di un compito si spunta e basta: il cursore portato lì
+        // la farebbe tornare `[ ]` prima del clic.
+        if (target?.matches(".cm-fub-checkbox") || (root && interactiveTarget(target, event))) return handleClick(event, view, callbacks);
         if (!root) return false;
-        if (interactiveTarget(target, event)) return handleClick(event, view, callbacks);
         if (event.button !== 0) return false;
         event.preventDefault();
         const position = sourcePositionAtPoint(root, event.clientX, event.clientY);
@@ -1829,34 +1794,37 @@ export function livePreview(
   });
   // Backspace e Canc accanto a un segno nascosto lo saltano e cancellano la
   // lettera, e l'ultima lettera di un elemento porta via i suoi segni: nel
-  // file non resta un `****`. Soltanto con `mai`: con le altre politiche i
-  // segni accanto al cursore si vedono, e si cancellano come sempre.
-  const deleteNear = (forward: boolean) => (view: EditorView): boolean => {
-    if (view.state.facet(liveReveal) !== "mai" || view.state.readOnly) return false;
-    const hidden = view.plugin(plugin)?.hidden;
-    if (!hidden) return false;
-    const plan = hiddenDeletion(view.state, hidden, forward);
-    if (!plan) return false;
-    view.dispatch(plan);
-    return true;
-  };
+  // file non resta un `****`. Conta ciò che la vista nasconde adesso: un segno
+  // a vista si cancella come testo.
   // La parola intera (Mod-Backspace, Mod-Canc; Alt su macOS, come in
   // `defaultKeymap`) salta i segni nello stesso modo, fino alla parola che si
   // vede.
-  const deleteWordNear = (forward: boolean) => (view: EditorView): boolean => {
-    if (view.state.facet(liveReveal) !== "mai" || view.state.readOnly) return false;
-    const hidden = view.plugin(plugin)?.hidden;
+  const deleteNear = (forward: boolean, plan: typeof hiddenDeletion) => (view: EditorView): boolean => {
+    const hidden = view.state.readOnly ? null : withBlockIds(view.state, view.plugin(plugin)?.hidden);
     if (!hidden) return false;
-    const plan = hiddenGroupDeletion(view.state, hidden, forward);
-    if (!plan) return false;
-    view.dispatch(plan);
+    if (!forward && footnoteStart(view)) return true;
+    const spec = plan(view.state, hidden, forward);
+    if (!spec) return false;
+    view.dispatch(spec);
     return true;
   };
+  // I segni che la vista nasconde fra `from` e `to`, dallo stato: li chiede un
+  // filtro, che la vista non ce l'ha.
+  const hiddenIn: HiddenIn = (state, from, to) => {
+    const yaml = frontmatterRange(state.doc);
+    if (yaml && from < yaml.to) return [];
+    const signs: Span[] = computeDecorations(state, revealOf(state, state.facet(liveReveal), revealRanges(state)), from, to, forms, callbacks.cellValues !== undefined)
+      .filter((item) => item.kind === "hide" || item.kind === "embed-icon" || item.kind === "link-pill")
+      // Lo spazio che stacca un `^id` dal testo è parte del suo segno: senza,
+      // l'indirizzo del blocco diventerebbe testo.
+      .map((item) => item.from > from && /^[ \t]\^[^\s^]+$/.test(state.sliceDoc(item.from - 1, item.to)) ? { from: item.from - 1, to: item.to } : item);
+    return signs.concat(hiddenBlockIds(state, from, to));
+  };
   const deleteKeys = Prec.high(keymap.of([
-    { key: "Backspace", run: deleteNear(false) },
-    { key: "Delete", run: deleteNear(true) },
-    { key: "Mod-Backspace", mac: "Alt-Backspace", run: deleteWordNear(false) },
-    { key: "Mod-Delete", mac: "Alt-Delete", run: deleteWordNear(true) },
+    { key: "Backspace", run: deleteNear(false, hiddenDeletion) },
+    { key: "Delete", run: deleteNear(true, hiddenDeletion) },
+    { key: "Mod-Backspace", mac: "Alt-Backspace", run: deleteNear(false, hiddenGroupDeletion) },
+    { key: "Mod-Delete", mac: "Alt-Delete", run: deleteNear(true, hiddenGroupDeletion) },
   ]));
   // Le schede delle note che il testo ha (anche quelle ancora link, la nota
   // che non c'è o la domanda in corso): l'editor le tiene finché le ha, e chi
@@ -1909,7 +1877,7 @@ export function livePreview(
     }
   });
   return [
-    theme, figureTheme(), footnoteLabelsField, typedTable, blocks, gapLines, parseRest, plugin, blockPrefixes(), endPastLinks(), emptyPairsExtension(), pendingGuide(), edgeSpaces(), keepMarks(), signsOnFirstLetter(), codeBlocks(), calloutGestures(), detailsLive(), imageGestures(), hangingIndent(), mathPopovers((view, pos, side) => formulaIn(view.plugin(plugin)?.decorations, pos, side)), liveHints(() => callbacks.slashEnabled?.() ?? false), deleteKeys, realign, tableGrids(callbacks),
+    theme, figureTheme(), revealHold(), footnoteLabelsField, typedTable, blocks, gapLines, parseRest, plugin, blockPrefixes(), endPastLinks(), emptyPairsExtension(), pendingGuide(), edgeSpaces(), keepMarks(hiddenIn), signsOnFirstLetter(), codeBlocks(), calloutGestures(), detailsLive(), imageGestures(), hangingIndent(), mathPopovers((view, pos, side) => formulaIn(view.plugin(plugin)?.decorations, pos, side)), liveHints(() => callbacks.slashEnabled?.() ?? false), deleteKeys, realign, tableGrids(callbacks), blockArrows(), signBrackets(),
     propertiesExtension(),
     callbacks.linkCard ? linkCardGestures(callbacks.linkCard) : [],
     commentEditing(forms), commentCopy(forms),

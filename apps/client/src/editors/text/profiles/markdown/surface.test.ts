@@ -14,7 +14,7 @@ import { closeCommandPalette } from "../../../../ui/palette";
 import { declareClipboard } from "../../../../platform/clipboard";
 import { trapFocus } from "../../../../ui/a11y";
 import { liveStrings } from "./strings";
-import { parsedView } from "./test-support";
+import { hideSigns, parsedView } from "./test-support";
 import { recentNotices } from "../../../../ui/notify";
 
 interface TestEditor {
@@ -1686,7 +1686,7 @@ describe("i commenti nella superficie (T21)", () => {
     view.dispatch({ selection: { anchor: NOTE.length } });
     expect(view.contentDOM.querySelector(".cm-line")?.textContent).toBe("Il passo poi.");
     expect(view.contentDOM.querySelector(".cm-fub-comment-range")?.textContent).toBe("passo");
-    // Una selezione che prende il segno nascosto `{==` cancella il testo e lascia il commento.
+    hideSigns(view); // Una selezione che prende il segno nascosto `{==` cancella il testo e lascia il commento.
     view.dispatch({ selection: { anchor: 1, head: FROM + 2 } });
     view.dispatch(view.state.replaceSelection(""), { userEvent: "delete.backward" });
     expect(ed.buffer.getDoc()).toBe("I{==sso==}{>>@Anna 2026-11-08: va riscritto<<} poi.\n\nAltro.\n");

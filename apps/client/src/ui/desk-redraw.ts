@@ -22,10 +22,16 @@ const TILES = ".d-col > .tile[data-tile]";
 /// I controlli di un riquadro che ce n'è uno solo: si ritrovano dal nome.
 const HANDLES = ["box-grip", "box-more", "box-size", "d-pick", "d-link"] as const;
 
+const gripOf = (tile: HTMLElement): HTMLElement | null => tile.querySelector<HTMLElement>(".box-grip");
+const colsOf = (root: ParentNode): HTMLElement[][] =>
+  [...root.querySelectorAll<HTMLElement>(".d-col")].map((col) => tilesOf(root).filter((el) => el.parentElement === col));
+
 interface HeldFocus {
   readonly tile: string;
   /// Ritrova l'elemento nel riquadro nuovo; `null` se non c'è più niente di suo.
   readonly find: (tile: HTMLElement) => HTMLElement | null;
+  /// Dove va se il riquadro nella Scrivania nuova non c'è.
+  readonly gone: (root: HTMLElement) => HTMLElement | null;
 }
 
 interface Trace {
@@ -40,9 +46,24 @@ interface Trace {
 
 const tilesOf = (root: ParentNode): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(TILES)];
 const orderOf = (root: ParentNode): string =>
-  JSON.stringify([...root.querySelectorAll<HTMLElement>(".d-col")].map((col) => tilesOf(root)
-    .filter((el) => el.parentElement === col)
-    .map((el) => el.dataset.tile)));
+  JSON.stringify(colsOf(root).map((col) => col.map((el) => el.dataset.tile)));
+
+/// Il bottone di «Rimetti:» di un riquadro tolto.
+const chipOf = (root: HTMLElement, tile: string): HTMLElement | null =>
+  [...root.querySelectorAll<HTMLElement>(".d-chip[data-desk-show]")].find((el) => el.dataset.deskShow === tile) ?? null;
+
+/// Dopo «Togli»: il riquadro che ne ha preso il posto, o il precedente, o quello
+/// accanto nell'altra colonna; se non ne resta nessuno, il bottone che lo rimette.
+function besideGone(root: HTMLElement, tile: string): HeldFocus["gone"] {
+  const cols = colsOf(root);
+  const col = cols.findIndex((each) => each.some((el) => el.dataset.tile === tile));
+  const place = cols[col]?.findIndex((el) => el.dataset.tile === tile) ?? 0;
+  return (next) => {
+    const now = colsOf(next);
+    const near = [now[col] ?? [], ...now.filter((_, i) => i !== col)].find((each) => each.length > 0);
+    return near ? gripOf(near[Math.min(place, near.length - 1)]!) : chipOf(next, tile);
+  };
+}
 
 /// La riga di un compito dopo un ridisegno: la stessa (il punto nel testo si
 /// sposta quando la nota cambia sopra), o quella che ne ha preso il posto, o la
@@ -57,24 +78,29 @@ function findTask(row: HTMLElement): HeldFocus["find"] {
     return rows.find((each) => same(each, row) && each.dataset.at === row.dataset.at)
       ?? rows.find((each) => same(each, row))
       ?? rows[Math.min(place, rows.length - 1)]
-      ?? tile.querySelector<HTMLElement>(".box-grip");
+      ?? gripOf(tile);
   };
 }
 
 function heldFocus(root: HTMLElement): HeldFocus | null {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || !root.contains(active)) return null;
+  // Da «Rimetti:» segue il riquadro che torna; finché non torna resta lì.
+  const back = active.closest<HTMLElement>(".d-chip[data-desk-show]")?.dataset.deskShow;
+  if (back) return { tile: back, find: gripOf, gone: (next) => chipOf(next, back) };
   const tile = active.closest<HTMLElement>(".tile[data-tile]")?.dataset.tile;
   if (!tile) return null;
+  const gone = besideGone(root, tile);
   const task = active.closest<HTMLElement>(".d-task");
-  if (task) return { tile, find: findTask(task) };
+  if (task) return { tile, find: findTask(task), gone };
   const handle = HANDLES.find((name) => active.classList.contains(name));
-  if (handle) return { tile, find: (el) => el.querySelector<HTMLElement>(`.${handle}`) };
+  if (handle) return { tile, find: (el) => el.querySelector<HTMLElement>(`.${handle}`), gone };
   // Una nota, un giorno del mese o le frecce che lo girano.
   const own = ([[".d-row, .d-card", "doc"], [".cal [data-day]", "day"], [".cal [data-cal-nav]", "calNav"]] as const)
     .find(([selector]) => active.matches(selector));
   return {
     tile,
+    gone,
     find: (el) => (own
       ? [...el.querySelectorAll<HTMLElement>(own[0])].find((each) => each.dataset[own[1]] === active.dataset[own[1]]) ?? null
       : null),
@@ -107,7 +133,7 @@ function settle(root: HTMLElement, trace: Trace): void {
     const tile = tiles.find((el) => el.dataset.tile === trace.focus!.tile);
     // Ciò che non si ritrova (una cella della Base, che si ridisegna da sé)
     // lascia il fuoco al riquadro solo se è il riquadro a essersi spostato.
-    const target = tile && (trace.focus.find(tile) ?? (moved ? tile.querySelector<HTMLElement>(".box-grip") : null));
+    const target = tile ? trace.focus.find(tile) ?? (moved ? gripOf(tile) : null) : trace.focus.gone(root);
     target?.focus();
   }
   if (!moved && !trace.running) return;

@@ -42,6 +42,7 @@
 //! [`BACKUP_KEEP_KEY`] (10 di serie, `0` li tiene tutti). Senza, crescevano
 //! dentro il vault per sempre, e ognuno è una copia di tutte le note.
 
+use crate::counted::counted;
 use fub_abi::command::{
     Args, CommandOutcome, CommandReach, CommandScope, CommandSpec, Failure, InvokeMode, ParamKind,
     ParamSpec, Partial,
@@ -99,6 +100,7 @@ const E_PARTIAL: &str = "e_partial";
 const P_BACKUP_PARTIAL: &str = "p_backup_partial";
 const SKIPPED: &str = "skipped";
 const SKIPPED_MORE: &str = "skipped_more";
+const SKIPPED_MORE_ONE: &str = "skipped_more.one";
 const E_SKIP_GONE: &str = "e_skip_gone";
 const E_SKIP_DENIED: &str = "e_skip_denied";
 const E_SKIP_IO: &str = "e_skip_io";
@@ -178,7 +180,8 @@ pub fn catalog() -> Vec<StringCatalog> {
                  che erano già nello snapshot di oggi resta la copia di prima; gli \
                  snapshot dei giorni prima non si toccano.",
             )
-            .with(SKIPPED_MORE, "… e altri {n}.")
+            .with(SKIPPED_MORE, "… e altri {count}.")
+            .with(SKIPPED_MORE_ONE, "… e un altro.")
             .with(
                 E_SKIP_GONE,
                 "«{path}»: il file è sparito durante il backup.",
@@ -274,7 +277,8 @@ pub fn catalog() -> Vec<StringCatalog> {
                  today's snapshot keep the copy made before; the snapshots of earlier \
                  days are left untouched.",
             )
-            .with(SKIPPED_MORE, "…and {n} more.")
+            .with(SKIPPED_MORE, "…and {count} more.")
+            .with(SKIPPED_MORE_ONE, "…and one more.")
             .with(
                 E_SKIP_GONE,
                 "«{path}»: the file disappeared during the backup.",
@@ -408,10 +412,7 @@ fn skipped_notice(partial: &Partial) -> UiNode {
     );
     let more = partial.failures.len().saturating_sub(SHOWN_SKIPPED);
     if more > 0 {
-        children.push(UiNode::text(Text::message(
-            SKIPPED_MORE,
-            vec![Arg::int("n", more as i64)],
-        )));
+        children.push(UiNode::text(counted(SKIPPED_MORE_ONE, SKIPPED_MORE, more)));
     }
     UiNode::column(1, children).with_key(SKIPPED)
 }

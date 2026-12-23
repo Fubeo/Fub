@@ -328,3 +328,21 @@ fn desk_toggle_con_compito_cambiato_da_notice_changed() {
     .unwrap();
     assert!(matches!(malformed, ViewUpdate::None));
 }
+
+#[test]
+fn una_riga_rimasta_fuori_si_dice_al_singolare() {
+    let last = |total: usize, one: &str, more: &str| {
+        let node = super::tiles::rows(Vec::new(), total, one, more).pop();
+        let UiKind::Text { content } = node.unwrap().kind else {
+            panic!("la riga che conta le altre");
+        };
+        let Text::Message(message) = content else {
+            panic!("un testo del catalogo");
+        };
+        message.key
+    };
+    for (one, more) in [(S_MORE_ONE, S_MORE), (S_TASKS_MORE_ONE, S_TASKS_MORE)] {
+        assert_eq!(last(1, one, more), one);
+        assert_eq!(last(2, one, more), more);
+    }
+}

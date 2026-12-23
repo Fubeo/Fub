@@ -50,7 +50,7 @@ export const theme = EditorView.baseTheme({
     borderRadius: "3px",
     padding: "0 0.15em",
   },
-  ".cm-fub-quote": { paddingLeft: "0.6em" },
+  ".cm-fub-quote": { paddingLeft: "calc(1em + var(--file-hang, 0px))" },
   ".cm-fub-quote-mark": { color: "rgba(135, 135, 135, 0.8)" },
   // La pastiglia di un collegamento: piccola, dopo il testo, non è testo.
   ".cm-fub-link-pill": {
@@ -101,6 +101,11 @@ export const theme = EditorView.baseTheme({
   ".cm-fub-image": { position: "relative", display: "inline-block", maxWidth: "100%", verticalAlign: "bottom" },
   // La maniglia della larghezza, sul bordo destro dell'immagine selezionata;
   // i colori sono della pelle (`document.css`).
+  ".cm-fub-image-below": { display: "flow-root", width: "fit-content" },
+  // Il segnaposto e l'a capo che CodeMirror mette dopo un widget in fondo alla
+  // riga aprirebbero una riga vuota sotto l'immagine.
+  ".cm-fub-image-below ~ .cm-widgetBuffer": { position: "absolute" },
+  ".cm-fub-image-below ~ br": { display: "none" },
   ".cm-fub-image-handle": {
     display: "none",
     position: "absolute",

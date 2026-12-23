@@ -18,11 +18,12 @@ leggono con la sintassi `fub:comments` accesa, la stessa dei commenti
 
 ## Come si vede
 
-- **Scrittura**: i segni e i messaggi non si vedono. Il passo ha un fondo
-  giallo leggero con una riga sotto, più pieno quando il cursore ci sta dentro;
-  un commento su un punto non lascia niente. Con «Mostra la sintassi» per
-  elemento o per riga (`editor.live-reveal`) i segni tornano a vista, più
-  chiari, e i messaggi hanno il colore basso dei commenti `%%…%%`.
+- **Scrittura**: a riposo i segni e i messaggi non si vedono. Il passo ha un
+  fondo giallo leggero con una riga sotto, più pieno quando il cursore ci sta
+  dentro; un commento su un punto non lascia niente. Col cursore nel commento, o
+  sulla sua riga con `riga`, i segni tornano a vista, più chiari, e i messaggi
+  hanno il colore basso dei commenti `%%…%%`; con `mai` no
+  (`editor.live-reveal`).
 - **Lettura**: il passo ha lo stesso fondo (`<mark class="comment-range">`), i
   segni e i messaggi non ci sono. Un messaggio non entra nell'ancora di un
   titolo, nella ricerca dei tag o dei link della nota.

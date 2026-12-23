@@ -34,6 +34,7 @@ import {
   type TableData,
 } from "./table-model";
 import { blockSelection, runOfSelection, selectBlocks, setBlockSelection } from "./blocks/selection";
+import { visibleNeighbour } from "./block-arrows";
 import { innermostAt } from "./blocks/model";
 import { modelOf } from "./blocks/transform";
 import { generatedChartAfter, tableChart } from "./table-chart";
@@ -577,14 +578,18 @@ function enter(view: EditorView, direction: 1 | -1): boolean {
   const line = doc.lineAt(main.head);
   const moved = view.moveVertically(main, direction > 0);
   if (doc.lineAt(moved.head).number === line.number && moved.head !== main.head) return false;
+  // Le righe vuote raccolte sotto un blocco reso non si vedono: la riga sotto
+  // la tabella è la prima dopo di loro.
+  const next = visibleNeighbour(view, line, direction);
+  if (!next) return false;
   for (const controller of mounted(view)) {
     const located = controller.locate();
     if (!located) continue;
-    if (direction > 0 && doc.lineAt(located.from).number === line.number + 1) {
+    if (direction > 0 && doc.lineAt(located.from).number === next.number) {
       controller.grid.focus("first");
       return true;
     }
-    if (direction < 0 && doc.lineAt(located.to).number === line.number - 1) {
+    if (direction < 0 && doc.lineAt(located.to).number === next.number) {
       controller.grid.focus("last");
       return true;
     }
