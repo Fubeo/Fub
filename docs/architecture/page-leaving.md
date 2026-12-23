@@ -58,7 +58,10 @@ Una registrazione che fallisce, che non risponde entro 15 secondi
 le finestre di documento stia sotto i 45 dell'host) o che lascia andare il testo
 senza che la sessione l'abbia avuto rifiuta la chiusura: gli editor non si
 fermano e l'avviso dice di quale documento e perché. Anche il prestito a
-un'altra app registra prima di fermare. `commitPending` rifiuta con la ragione
+un'altra app registra prima di fermare. Un foglio che
+riceve la sola lettura senza questo giro (una cancellazione che aspetta la
+risposta) registra da sé la cella aperta, poi si ferma; un testo rifiutato lo
+riporta nell'avviso. `commitPending` rifiuta con la ragione
 se il testo non entra, e dà `"nothing"` se non c'era niente da scrivere (un
 testo battuto e poi tolto) o se la sessione ha già tutto: quello non ferma
 nessuno. Un foglio mostra una cella prima che l'host la accetti, e a un rifiuto

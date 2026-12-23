@@ -29,7 +29,9 @@ export const sheetsMethods = {
     }
     this._showNotice();
     this._showSheetTabs();
+    const moved = this._seeLayout() ? this._editing : null;
     this._showSheet(top, loaded);
+    if (moved && this._editing) this._loseMoved(this._editing);
     if (!loaded) this._footerSelection();
     this._options.onView?.();
   },
