@@ -319,15 +319,21 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
   const unit = (): number => parts.context.state.get().zoom * DX_PX;
   const applyUnit = (): void => stage.style.setProperty("--u", `${unit()}px`);
 
+  /** Le carte che stanno sbiadendo, per numero di pagina. */
+  const leaving = new Map<number, (typeof recs)[number]>();
   /** Una pagina di troppo sbiadisce in 160 ms, poi lascia la sua memoria; senza moto se ne va subito. */
-  const leave = (paper: HTMLElement, fade: boolean): void => {
+  const leave = (page: number, rec: (typeof recs)[number], fade: boolean): void => {
+    const paper = rec.el;
     // Alla chiusura ci pensano `painter.dispose` e `root.remove`.
     const gone = (): void => {
-      if (closed) return;
+      // La pagina è tornata prima della fine (`lay`): la sua carta resta.
+      if (closed || (fade && leaving.get(page) !== rec)) return;
+      leaving.delete(page);
       painter.release(paper);
       paper.remove();
     };
     if (!fade) return gone();
+    leaving.set(page, rec);
     void animate(paper, { to: { opacity: 0 }, duration: 160, whenReduced: "none" }).finished.then(gone);
   };
 
@@ -347,7 +353,13 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
     stage.style.setProperty("--mr", `${sizes[0]?.page.margins[1] ?? 0}`);
     for (let i = 0; i < sizes.length; i++) {
       let rec = recs[i];
-      if (!rec) {
+      const back = rec ? undefined : leaving.get(i);
+      if (back) {
+        // La pagina torna mentre la sua carta sbiadisce: riprende quella, dall'opacità che ha.
+        leaving.delete(i);
+        rec = recs[i] = { ...back, list: null };
+        animate(rec.el, { duration: 160, whenReduced: "none" });
+      } else if (!rec) {
         const paper = el("div", "dx-paper");
         paper.append(el("i", "dx-guide"));
         papers.append(paper);
@@ -362,7 +374,7 @@ export function mountDocumentiSurface(profile: string, context: SurfaceMountCont
       rec.el.style.setProperty("--mb", `${bottom}`);
       rec.el.style.setProperty("--ml", `${left}`);
     }
-    for (const rec of recs.splice(sizes.length)) leave(rec.el, moving);
+    recs.splice(sizes.length).forEach((rec, n) => leave(sizes.length + n, rec, moving));
     // Prima le parti, che riadattano lo zoom alle pagine nuove; poi la carta.
     paneChanged();
     paintNear();
