@@ -112,6 +112,7 @@ export const SHELL_KEYS = {
   "shell.toolbar.toggle": null,
   "shell.blocks.toggle": null,
   "shell.comment.selection": null,
+  "shell.formula.edit": null,
   "shell.chrome.compact.more": null,
   "shell.chrome.compact.less": null,
   "shell.chrome.compact.reset": null,

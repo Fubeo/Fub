@@ -7,7 +7,8 @@ import { sortOrder } from "../sort";
 import { fillRange } from "../selection";
 import { todayText } from "../series";
 import { resetClipboardNotices } from "../clipboard";
-import { columnName, forgetToldNotices, TableFrame, type TableFrameHost } from "./frame";
+import { columnName, TableFrame, type TableFrameHost } from "./frame";
+import { forgetToldNotices } from "./told";
 import { framePointer } from "./test-support";
 
 const frames: TableFrame[] = [];

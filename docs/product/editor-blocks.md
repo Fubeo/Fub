@@ -202,7 +202,8 @@ la selezione dopo che il pulsante ha agito; un clic in un menu la tiene.
   dentro il paragrafo. Sulla riga di una tabella scritta a mano e dopo un a
   capo forzato (`\` o due spazi in fondo) Invio resta un a capo solo; titoli,
   elenchi, citazioni e codice hanno il loro Invio.
-- Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra; sulla
+- Backspace all'inizio di un paragrafo lo unisce al testo del blocco sopra, anche
+  quando comincia con un formato dai segni nascosti; sulla
   riga vuota che Invio ha appena aperto torna in fondo al paragrafo in un colpo.
 - Dentro un blocco di codice, anche nel sorgente di un diagramma, Tab mette al
   cursore il rientro scelto nelle impostazioni (di serie due spazi; quattro, o
@@ -305,7 +306,40 @@ Scrittura, e mai col moto ridotto.
 
 Con la rivelazione `mai` un `^id` in coda a un blocco, o su una riga sua, non si
 vede; con `elemento` e `riga` resta visibile e attenuato. In Sorgente si vede
-sempre.
+sempre. Dentro il codice, una formula, l'HTML e le proprietà un `^x` è testo. Lo
+è anche quello che si sta scrivendo: ` ^25` resta a vista finché il cursore non
+lascia la riga. Che cosa è un id nascosto lo dice un posto solo (`block-id.ts`).
+
+Quando non si vede, vale una regola sola (`block-id-keep.ts`): il gesto si fa sul
+testo che si vede, e poi ogni id torna al suo blocco.
+
+- **Ciò che si scrive, incolla o trascina arriva com'è**, con gli id che porta.
+  Un'eccezione: l'id in fondo a ciò che si incolla se ne va se dopo di lui, sulla
+  riga, viene altro testo, o se il blocco ne ha già uno (`ca|sa ^ia` + `nuovo ^ib`
+  → `canuovosa ^ia`). Un id che sta già in ciò che si incolla non si raddoppia.
+- **In coda al paragrafo resta in coda**: ciò che si scrive in fondo, e la riga
+  dopo tirata su, vanno prima di lui. Invio in fondo al testo lo lascia al blocco
+  appena finito; Invio in mezzo, alla seconda metà.
+- **Su una riga sua** (sotto una tabella o un recinto) resta staccato da una riga
+  vuota per parte, e ciò che si scrive accanto diventa il paragrafo dopo.
+- **Un blocco trascinato intero porta con sé il suo id**; un pezzo del suo testo lo
+  lascia dov'è.
+- **Una scelta che copre un blocco intero porta via anche il suo id**, che non passa
+  a chi arriva al suo posto. Se il blocco lo svuota un tasto e lo si riscrive
+  subito, l'id torna.
+- **Due blocchi con un id ciascuno non si uniscono** con un tasto, né tagliando
+  il solo a capo fra i due, né spostando una riga: ne andrebbe perso uno senza
+  dirlo, e il gesto non fa niente. Si uniscono scegliendo anche del testo: resta
+  l'id del secondo.
+
+I comandi (barra, «/», scorciatoie) scrivono prima dell'id che non si vede; dopo
+quello di un recinto o di una tabella aprono il paragrafo dopo. Titoli ed elenchi
+saltano un id su una riga sua, e la copia di un blocco (Ctrl+D) nasce senza id.
+
+Le prove: un generatore di gesti a caso con semi fissi, il cui giudice non usa
+niente del filtro (`block-id-random.dom.test.ts`; `FUB_GESTI=<n>` ne prova di
+più, `FUB_SEME=<n>` parte da un altro seme), e ogni comando accanto a un id
+(`block-id-commands.dom.test.ts`).
 
 ## Dove si trova
 
@@ -315,7 +349,8 @@ sempre.
 - `apps/client/src/editors/text/profiles/markdown/block-gesture.ts`: i gesti
   di blocco, annotati anche dalla resa di Scrittura (`livepreview.ts`) e dalle
   azioni comuni (la freccia di un ripiegabile, la casella di un'attività);
-- `apps/client/src/editors/text/profiles/markdown/block-id.ts`: gli id nascosti;
+- `apps/client/src/editors/text/profiles/markdown/block-id.ts`: che cosa è
+  un id nascosto; `block-id-keep.ts`: i gesti accanto a lui;
 - `apps/client/src/state/editor-blocks.ts`: la preferenza `editor.blocks`,
   letta all'avvio della finestra e dalla superficie, scritta dal menu «…»
   del riquadro e dal comando `shell.blocks.toggle`

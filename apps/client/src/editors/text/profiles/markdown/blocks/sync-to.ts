@@ -185,7 +185,7 @@ export async function syncedBlockHere(view: EditorView, from: number, to: number
     view.dispatch({
       changes: { from: at.from, to: at.to, insert: at.insert },
       selection: EditorSelection.cursor(at.cursor),
-      effects: revealEmbed(view.state, at.embed),
+      effects: revealEmbed(at.embed),
       userEvent: "input.complete",
     });
     view.focus();

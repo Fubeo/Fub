@@ -7,6 +7,7 @@ import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
 import { scanTags } from "../../../../rules/mirrored";
 import { containerMath, isMathContainer, mathBlock } from "./render-inline";
+import { fileText } from "../../line-breaks";
 
 /// Un link sotto il puntatore, con il suo posto nel documento (UTF-16 del
 /// testo normalizzato).
@@ -151,7 +152,7 @@ export function sectionAt(state: EditorState, pos: number): { readonly from: num
       break;
     }
   }
-  while (to > start.to && /\s/.test(state.sliceDoc(to - 1, to))) to--;
+  while (to > start.to && /\s/.test(state.doc.sliceString(to - 1, to))) to--;
   return { from: start.from, to };
 }
 
@@ -189,8 +190,8 @@ export function codeBlockAt(state: EditorState, pos: number): {
     const fence = node.getChild("CodeMark");
     const at = fence?.to ?? node.from;
     return {
-      language: info ? state.sliceDoc(info.from, info.to).trim() : "",
-      code: text ? state.sliceDoc(text.from, text.to) : "",
+      language: info ? state.doc.sliceString(info.from, info.to).trim() : "",
+      code: text ? fileText(state, text.from, text.to) : "",
       from: node.from,
       to: node.to,
       info: info ? { from: info.from, to: info.to } : { from: at, to: at },
@@ -223,7 +224,7 @@ export function formulaAt(state: EditorState, pos: number): FormulaAt | null {
   for (const side of [1, -1] as const) {
     for (let node: SyntaxNode | null = tree.resolveInner(pos, side); node; node = node.parent) {
       if (!isMathContainer(node.name)) continue;
-      const math = containerMath(state.sliceDoc(node.from, node.to), node);
+      const math = containerMath(state.doc.sliceString(node.from, node.to), node);
       const found = math.formulas.find((formula) => formula.from <= pos && pos <= formula.to);
       if (!found) break;
       const block = found.display && mathBlock(math) !== null;

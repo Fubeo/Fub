@@ -305,7 +305,7 @@ sui blocchi di primo livello:
   (`theme.test.ts`). Da 0,60 a 0,24 ms nella Live;
 - **il rientro sospeso** (`hanging.ts`) scorre una volta il tratto visibile e a
   una battuta non rimisura se vista, altezze e prefissi restano (0,27 → 0,07);
-- **la guardia dei segni** (`format-toggle.ts`) rilegge una riga a battuta.
+- **la guardia dei segni** (`format-toggle.ts`) rilegge il paragrafo, mai la nota.
 
 Un blocco tornato tiene il suo widget: il suo `eq` non guarda la posizione, e
 dopo l'aggiornamento della vista le coordinate `data-md-*` del DOM tornano al

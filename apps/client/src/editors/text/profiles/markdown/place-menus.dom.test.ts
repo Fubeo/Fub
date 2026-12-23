@@ -332,6 +332,12 @@ describe("C21 e C22 · le schede di un PDF e di un documento", () => {
 });
 
 describe("le proprietà", () => {
+  it("in una nota di Windows si copiano coi suoi a capo", () => {
+    const { host, calls } = mount("---\r\ntitolo: Prova\r\n---\r\nTesto\r\n", {}, [EditorState.lineSeparator.of("\r\n")] as never[]);
+    item(propertiesMenu(host), "markdown.property.copy").run!();
+    expect(calls.copied).toEqual(["---\r\ntitolo: Prova\r\n---\r\n"]);
+  });
+
   it("copiano il blocco in testa e lo svuotano", () => {
     const { view, host, calls } = mount("---\ntitolo: Prova\n---\nTesto\n");
     const menu = propertiesMenu(host);

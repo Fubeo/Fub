@@ -998,6 +998,8 @@
     "cm-fub-mx-option-name",
     "cm-fub-mx-segments",
     "cm-fub-mx-segment",
+    "cm-fub-math-edit",
+    "cm-fub-math-hover",
     "cm-fub-mx-error",
     "cm-fub-mx-error-text",
     "cm-fub-mx-error-fix",
@@ -4697,6 +4699,8 @@
     "cm-fub-mx-option-name": "cornice",
     "cm-fub-mx-segments": "cornice",
     "cm-fub-mx-segment": "cornice",
+    "cm-fub-math-edit": "cornice",
+    "cm-fub-math-hover": "cornice",
     "cm-fub-mx-error": "cornice",
     "cm-fub-mx-error-text": "cornice",
     "cm-fub-mx-error-fix": "cornice",
@@ -10213,6 +10217,20 @@
         "rest",
         "hover",
         "pressed",
+        "focused"
+      ]
+    },
+    {
+      "name": "math-open",
+      "part": "math",
+      "hooks": [
+        "cm-fub-math-edit",
+        "cm-fub-math-hover",
+        "cm-fub-math-live"
+      ],
+      "states": [
+        "rest",
+        "hover",
         "focused"
       ]
     },
@@ -18477,10 +18495,10 @@
   "counts": {
     "required_roles": 154,
     "optional_roles": 102,
-    "hooks": 3697,
+    "hooks": 3699,
     "state_names": 7,
-    "assigned_states": 1498,
-    "components": 448,
+    "assigned_states": 1501,
+    "components": 449,
     "preference_tokens": 227
   }
 }

@@ -40,7 +40,7 @@ const CARD_LINE = /^\s*!\[\[[^\]\n]+\]\](?:\s*!\[\[[^\]\n]+\]\])*\s*$/;
 export function hasCard(state: EditorState, blocks: readonly Block[], run: BlockRun): boolean {
   for (let i = run.first; i <= run.last; i++) {
     const block = blocks[i];
-    if (block?.kind === "paragraph" && CARD_LINE.test(state.sliceDoc(block.from, block.to))) return true;
+    if (block?.kind === "paragraph" && CARD_LINE.test(state.doc.sliceString(block.from, block.to))) return true;
   }
   return false;
 }

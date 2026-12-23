@@ -207,6 +207,9 @@ export const ACTION_LOOKS: Readonly<Record<string, Look>> = {
   "markdown.table.column.delete": { icon: "", group: "table", menu: true },
   "markdown.table.sort.ascending": { icon: "", group: "table", menu: true },
   "markdown.table.sort.descending": { icon: "", group: "table", menu: true },
+  // «Modifica la formula» sta sulla formula: il pulsante della resa, il suo
+  // menu, il tasto e la tavolozza. Nella barra non ha un pulsante.
+  "markdown.math.edit": { icon: "", group: "inline", menu: true },
   // La larghezza e il carattere della pagina: il menu ⋯ della nota
   // (`panels/pane-menu.ts`), mai un pulsante della barra.
   "markdown.page.wide": { icon: "", group: "other", menu: true },
