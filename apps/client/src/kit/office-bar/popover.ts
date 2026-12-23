@@ -17,6 +17,7 @@ import { dismissTooltip } from "../../ui/tooltip";
 import { composingKey } from "../ime";
 import { onWindowControls } from "../layers";
 import { adopt } from "../owned";
+import { watchTyped } from "../typed";
 
 export interface OfficePopOptions {
   /// Classi in più sul riquadro, oltre a `of-pop`.
@@ -32,6 +33,9 @@ export interface OfficePopOptions {
   readonly focus?: string | false;
   /// Il riquadro lascia passare i tasti (un modulo con le sue scorciatoie).
   readonly keys?: boolean;
+  /// Ciò che si è scritto e non confermato ferma chi porta via la pagina
+  /// (`kit/typed.ts`). Si chiede: molti riquadri scrivono mentre si batte.
+  readonly typed?: true;
   /// Dopo Esc: torna a chi aveva aperto (un modulo aperto da un elenco).
   readonly back?: () => void;
   /// Alla chiusura, in qualunque modo; `hadFocus` dice se il fuoco era
@@ -109,6 +113,7 @@ export function officePop(anchor: HTMLElement, fill: (el: HTMLElement, own: Life
   if (o.label) el.setAttribute("aria-label", o.label);
   el.tabIndex = -1;
   const own = openLifetime();
+  if (o.typed) own.add(watchTyped(el, () => o.label ?? "").stop);
   fill(el, own);
   host.append(el);
 

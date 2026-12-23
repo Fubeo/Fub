@@ -79,13 +79,13 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
 
 - media · Il testo non confermato si perde ancora senza avviso chiudendo la scheda o il riquadro che lo contiene, e con un clic fuori dai riquadri a comparsa e dalle finestre col velo (nota del disegno, collegamento), dove anche la X di Fub conta come clic sul velo (`kit/popover.ts`, `ui/dialogs.ts`)
-- lieve · Chiudendo Fub si perde ancora il testo di altri campi che aspettano un gesto: nuova corsia, filtro e rinomina delle proprietà nelle Basi, dati del grafico, nuova tavola, nome di uno stile Word, nuova proprietà, nuova cartella e rinomina nell'albero, rinomina del vault, commenti e finestre del foglio (`declareUnsent`, `state/open-fields.ts`)
-- lieve · I campi che si scrivono quando perdono il fuoco si salvano chiudendo Fub ma non ricaricando la pagina: ispettore della lavagna, titolo, proprietà e livelli del disegno, punti della cronologia, didascalie dei diagrammi
-- lieve · PDF: se l'host tace e un altro campo ferma la seconda chiusura, i segni in attesa del loro file risultano già lasciati, e le chiusure dopo non chiedono più (`left` in `editors/pdf/annotation-session.ts`; letto, da provare)
 - lieve · Lavagna: Invio premuto su una scheda mentre la sua nota si carica non la attiva, nemmeno a caricamento finito (visto nel banco con la risposta rallentata, da provare)
 - lieve · Disegno: dopo Annulla o Ripeti, o quando un altro riquadro cambia il testo, un oggetto scelto che non ha un id può scambiarsi con un altro (per Annulla dovrebbe bastare `followSteps`; letto, da provare)
 - lieve · Documento Word: se il file viene cancellato da fuori mentre il motore tace, l'avviso dice che il testo è in bozza anche se l'ultimo tasto non c'è ancora; i fogli lo segnalano già (`lost`; letto, da provare)
+- lieve · Margine: la disposizione arriva all'host 250 ms dopo la modifica, e chiudendo o ricaricando subito il nome appena dato a una scheda si può perdere (`ui/margin/vault-layout.ts`; letto, da provare)
 - lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma; disegno: spegnere il motore vettoriale da Componenti chiude la sessione senza registrare un tracciato aperto (`editors/spatial/motore/apertura.ts`, letto nel codice)
+- lieve · Chiudendo o ricaricando Fub restano scoperti: i campi del disegno «Completo» che scrivono attraverso il motore (il nome di una tavola), una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
+- media · Tutto Fub: aprendo un elemento per scriverci, l'aspetto e la posizione non devono cambiare, e il cursore va sul carattere cliccato (chiesto dal manutentore il 2026-12-22). Le note le copre già l'editor Markdown; da controllare: celle e barra dei fogli, testo nei disegni, documenti Word, Basi, schede e lavagne, nomi e titoli che si rinominano sul posto
 
 ## Più avanti
 

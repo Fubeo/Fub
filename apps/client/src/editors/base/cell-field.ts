@@ -40,6 +40,7 @@ export interface CellField {
 
 export function declareCells(ports: CellPorts): CellField {
   const writes = new Set<Promise<string | null>>();
+  let last: Promise<string | null> | null = null;
   let committing = false;
   const typing = (): [string, CellDraft][] =>
     [...ports.drafts].filter(([, draft]) => draft.state !== "editing" || !ports.same(draft));
@@ -50,6 +51,7 @@ export function declareCells(ports: CellPorts): CellField {
       const open = typing().filter(([, draft]) => draft.state !== "writing");
       return open.length === 0 ? null : JSON.stringify(open.map(([key, draft]) => [key, draft.text]));
     },
+    mark: () => last,
     // Una cella in conflitto dice da sé la scelta da fare.
     explained: () => typing().some(([, draft]) => draft.state === "conflict"),
     commit: async () => {
@@ -73,6 +75,7 @@ export function declareCells(ports: CellPorts): CellField {
   return {
     track: async (write) => {
       writes.add(write);
+      last = write;
       try {
         await write;
       } finally {

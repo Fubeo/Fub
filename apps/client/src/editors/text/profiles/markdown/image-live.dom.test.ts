@@ -10,6 +10,7 @@ import { liveReveal, type RevealPolicy } from "../../live-reveal";
 import { parseImage, rewriteImage, writeImage } from "./image-live";
 import { mountMarkdown } from "./mount";
 import { parsedView } from "./test-support";
+import { commitFields, fieldsHold } from "../../../../state/open-fields";
 
 // L'immagine in Live: selezione, riquadro e maniglia (D8, D9).
 
@@ -100,6 +101,21 @@ describe("con `mai`", () => {
     expect(view.state.doc.toString()).toBe("Testo ![Il marchio](logo.png) qui");
     expect(document.querySelector(".cm-fub-image-dialog")).toBeNull();
     expect(view.state.selection.main).toMatchObject({ from, to: from + "![Il marchio](logo.png)".length });
+  });
+
+  it("il testo alternativo a metà ferma chi chiude Fub; Esc lo lascia", async () => {
+    const view = mount(doc);
+    view.dispatch({ selection: { anchor: from, head: to } });
+    press(view, "Enter");
+    const alt = document.querySelector<HTMLInputElement>(".cm-fub-image-dialog input")!;
+    expect(fieldsHold()).toBe(false);
+    alt.value = "Il marchio";
+    alt.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(await commitFields()).toHaveLength(1);
+    expect(document.activeElement).toBe(alt);
+    alt.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(fieldsHold()).toBe(false);
+    expect(view.state.doc.toString()).toBe(doc);
   });
 
   it("il doppio clic apre il riquadro anch'esso; Esc lo chiude e lascia il testo", () => {

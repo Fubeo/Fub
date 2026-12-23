@@ -8,6 +8,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
 import { closeContextMenu } from "../../ui/menu";
+import { Closing } from "../../state/document-session-held";
+import { commitFields, fieldsHold } from "../../state/open-fields";
 import { mountBaseSurface } from "./surface";
 
 type BaseSurfaceOptions = NonNullable<Parameters<typeof mountBaseSurface>[3]>;
@@ -33,7 +35,7 @@ const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOT
   const viewOf = (name: unknown) => views.find((view) => view.name === name) ?? views[0]!;
   const queryIndex = async (request: IndexQuery): Promise<IndexResult> => {
     if (request.kind === "documents") return { kind: "documents", value: { offset: 0, total: notes.length, items: notes } };
-    const query = request.kind === "custom" ? request.query as { op: string; view?: string | null } : null;
+    const query = request.kind === "custom" ? request.query as { op: string; view?: string | null; edits?: { doc: string; key: string; expected: unknown; value: string }[] } : null;
     if (!query) throw new Error("unexpected query");
     if (query.op === "parse") return { kind: "custom", value: { views: views.map((view) => view.name), types: views.map((view) => view.type) } };
     if (query.op === "plan") {
@@ -63,6 +65,10 @@ const mount = (views: View[], options: BaseSurfaceOptions = {}, seed: typeof NOT
         doc, values: Object.fromEntries(properties.map(({ key, value }) => [key, typeof value === "number" ? { kind: "number", value } : { kind: "text", value: String(value) }])),
       })) } };
     }
+    if (query.op === "mutate") return { kind: "custom", value: { mutations: query.edits!.map((edit) => ({
+      doc: edit.doc, key: edit.key, command: "note.property.set",
+      args: { doc: edit.doc, key: edit.key, expected: JSON.stringify(edit.expected), value: edit.value },
+    })) } };
     throw new Error("unexpected Base operation");
   };
   const written = () => {
@@ -858,6 +864,145 @@ describe("una colonna container.* è di sola lettura", () => {
       await ready(host);
       expect(host.querySelector('tr[data-doc="Opere/Nebbia.md"] td[data-cell="1"] input')).not.toBeNull();
       expect(host.querySelector('tr[data-doc="Opere/Nebbia.md"] td[data-cell="2"] input')).toBeNull();
+    } finally { done(); }
+  });
+});
+
+describe("un testo a metà nella Base e la chiusura di Fub", () => {
+  const typeIn = (field: HTMLInputElement, text: string): void => {
+    field.focus();
+    field.value = text;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const board = async () => {
+    const made = mount([{ name: "Bacheca", type: "kanban", keys: { group: { key: "stato" }, order: ["stato"] } }]);
+    await vi.waitFor(() => expect(made.host.querySelectorAll(".base-kanban-column").length).toBe(2));
+    return made;
+  };
+  const rename = (host: HTMLElement): HTMLInputElement => {
+    [...host.querySelectorAll<HTMLButtonElement>('.base-kanban-column[data-group="Arrivata"] button')].find((each) => each.textContent === "Rinomina la colonna")!.click();
+    return host.querySelector<HTMLInputElement>('.base-kanban-column[data-group="Arrivata"] input')!;
+  };
+
+  it("la corsia nuova si ferma col testo e il fuoco; Esc la lascia, Invio la fa", async () => {
+    const { host, done } = await board();
+    try {
+      const field = (): HTMLInputElement => host.querySelector<HTMLInputElement>('input[aria-label="Crea una colonna"]')!;
+      expect(fieldsHold()).toBe(false);
+      typeIn(field(), "Persa");
+      expect(await commitFields()).toEqual([{ doc: "Crea una colonna", reason: expect.stringContaining("non è ancora confermato") }]);
+      expect(document.activeElement).toBe(field());
+      expect(field().value).toBe("Persa");
+      field().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(fieldsHold()).toBe(false);
+      typeIn(field(), "Persa");
+      field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      expect(host.querySelector('.base-kanban-column[data-group="Persa"]')).not.toBeNull();
+      expect(fieldsHold()).toBe(false);
+    } finally { done(); }
+  });
+
+  it("la rinomina di una corsia si scrive e si aspetta; una che non va si dice", async () => {
+    const { host, invokeCommand, done } = await board();
+    try {
+      const field = rename(host);
+      expect(fieldsHold()).toBe(false);
+      typeIn(field, "In prestito");
+      expect(await commitFields()).toEqual([{ doc: "Opere.base", reason: expect.stringContaining("Serve un nome di colonna nuovo") }]);
+      expect(document.activeElement).toBe(field);
+      typeIn(field, "Tornata");
+      let release = (): void => {};
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const real = invokeCommand.getMockImplementation()!;
+      invokeCommand.mockImplementation(async (command, args) => { await gate; return real(command, args); });
+      const written = commitFields();
+      expect(fieldsHold()).toBe(true);
+      release();
+      expect(await written).toEqual([]);
+      expect(invokeCommand).toHaveBeenCalledWith("note.property.set", expect.objectContaining({ doc: "Opere/Nebbia.md", key: "stato", value: JSON.stringify("Tornata") }));
+      expect(fieldsHold()).toBe(false);
+    } finally { done(); }
+  });
+
+  it("il filtro e la rinomina di una proprietà si fermano; aperti e immutati no", async () => {
+    const { host, invokeCommand, done } = mount([{ name: "Tabella", type: "table", keys: { order: ["stato", "valore"] } }]);
+    try {
+      await ready(host);
+      await settled(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-filter")!.click();
+      expect(fieldsHold()).toBe(false);
+      const pop = document.querySelector<HTMLElement>(".base-filter-popover")!;
+      [...pop.querySelectorAll("button")].find((each) => each.textContent === "Aggiungi una condizione")!.click();
+      const value = pop.querySelector<HTMLInputElement>(".base-filter-value")!;
+      typeIn(value, "Arr");
+      expect(await commitFields()).toHaveLength(1);
+      expect(document.activeElement).toBe(value);
+      expect(value.value).toBe("Arr");
+      value.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(fieldsHold()).toBe(false);
+
+      host.querySelector<HTMLButtonElement>('th[data-column="stato"] .base-head')!.click();
+      pick("Rinomina la proprietà…");
+      const field = document.querySelector<HTMLInputElement>(".base-rename-field")!;
+      expect(fieldsHold()).toBe(false);
+      typeIn(field, "fase");
+      expect(await commitFields()).toHaveLength(1);
+      expect(document.activeElement).toBe(field);
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(fieldsHold()).toBe(false);
+      expect(invokeCommand).not.toHaveBeenCalled();
+    } finally { done(); }
+  });
+
+  it("un host che tace sulla rinomina: la seconda chiusura esce, e lo dice la prima", async () => {
+    const { host, invokeCommand, done } = await board();
+    try {
+      typeIn(rename(host), "Tornata");
+      invokeCommand.mockImplementation(() => new Promise(() => {}));
+      expect(await commitFields(20, new Set(), new Closing())).toEqual([{ doc: "Opere.base", reason: expect.stringContaining("Chiudendo di nuovo si esce lo stesso") }]);
+      const closing = new Closing();
+      expect(await commitFields(20, new Set(), closing)).toEqual([]);
+      expect(fieldsHold(closing)).toBe(false);
+      expect(fieldsHold()).toBe(true);
+    } finally { done(); }
+  });
+
+  it("un ridisegno tiene il testo e il fuoco della corsia nuova, anche chiudendo con una rinomina aperta", async () => {
+    const { host, done } = await board();
+    try {
+      const field = (): HTMLInputElement => host.querySelector<HTMLInputElement>('input[aria-label="Crea una colonna"]')!;
+      const first = field();
+      typeIn(first, "Persa");
+      const renaming = rename(host);
+      renaming.value = "Tornata";
+      expect(await commitFields()).toEqual([{ doc: "Crea una colonna", reason: expect.stringContaining("non è ancora confermato") }]);
+      await vi.waitFor(() => expect(host.querySelector('.base-kanban-column[data-group="Tornata"]')).not.toBeNull());
+      expect(field()).not.toBe(first);
+      expect(field().value).toBe("Persa");
+      expect(document.activeElement).toBe(field());
+      expect(fieldsHold()).toBe(true);
+      field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      expect(host.querySelector('.base-kanban-column[data-group="Persa"]')).not.toBeNull();
+      expect(field().value).toBe("");
+    } finally { done(); }
+  });
+
+  it("un filtro rimesso com'era non ferma; uno che non si legge sì", async () => {
+    const filter = { condition: { property: "stato", op: "is", value: "Arrivata" } };
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: { order: ["stato", "valore"], filters: filter } }]);
+    try {
+      await ready(host);
+      await settled(host);
+      host.querySelector<HTMLButtonElement>(".base-tool-filter")!.click();
+      const value = document.querySelector<HTMLInputElement>(".base-filter-value")!;
+      typeIn(value, "Persa");
+      expect(fieldsHold()).toBe(true);
+      typeIn(value, "Arrivata");
+      expect(fieldsHold()).toBe(false);
+      const search = document.querySelector<HTMLInputElement>(".base-filter-search")!;
+      typeIn(search, "[stato:");
+      expect(document.querySelector<HTMLElement>(".base-filter-popover")!.textContent).not.toBe("");
+      expect(fieldsHold()).toBe(true);
     } finally { done(); }
   });
 });

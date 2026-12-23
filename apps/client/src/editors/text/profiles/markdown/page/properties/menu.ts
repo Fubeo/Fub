@@ -215,6 +215,7 @@ function openRenameDialog(entry: PropertyEntry, anchor: HTMLElement, host: Prope
     placement: "bottom",
     align: "start",
     className: "cm-fub-page-popover",
+    typed: true,
     lifetime: life,
     onClose: () => {
       own.close();

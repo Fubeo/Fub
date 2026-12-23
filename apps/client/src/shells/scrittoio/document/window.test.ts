@@ -536,6 +536,21 @@ describe("la chiusura", () => {
     expect(reload()).toBe(true);
   });
 
+  it("una ricarica scrive il campo che al fuoco perso scriverebbe, chiede, e rende il fuoco", () => {
+    page(query());
+    bootDocumentWindow(SERIES);
+    const field = document.createElement("input");
+    field.addEventListener("blur", () => { bridge().drained = field.value === ""; });
+    document.body.append(field);
+    field.focus();
+    const reload = (): boolean => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(reload()).toBe(false);
+    field.value = "Didascalia";
+    expect(reload()).toBe(true);
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it("chiusa la pagina non ascolta più: né le scelte né una seconda chiusura", () => {
     page(query());
     bootDocumentWindow(SERIES);

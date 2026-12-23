@@ -19,6 +19,7 @@ import { dismissChildren, isTopLayer, layerHolds, onWindowControls, openLayer } 
 import { adopt } from "./owned";
 import { POP_ENTER } from "./pop-enter";
 import { composingKey } from "./ime";
+import { watchTyped } from "./typed";
 
 export type PopoverPlacement = "top" | "bottom" | "left" | "right";
 export type PopoverAlign = "start" | "center" | "end";
@@ -90,6 +91,10 @@ export interface PopoverOptions {
   /// Un moto a tempo al posto della molla di serie, per una superficie che il
   /// prototipo anima così (il riquadro della formula).
   motion?: PopoverMotion;
+  /// Ciò che si è scritto e non confermato ferma chi porta via la pagina
+  /// (`kit/typed.ts`). Si chiede: molti riquadri scrivono mentre si batte, e
+  /// non hanno niente da perdere. `true` lo legge dai campi.
+  typed?: true | (() => boolean);
   /// Chiuderla chiude il popover.
   lifetime: Lifetime;
 }
@@ -267,6 +272,10 @@ export function openPopover(options: PopoverOptions): PopoverHandle {
   doc.body.append(surface);
 
   const own = openLifetime();
+  if (options.typed) {
+    const name = (): string => surface.getAttribute("aria-label") ?? "";
+    own.add(watchTyped(surface, name, options.typed === true ? undefined : options.typed).stop);
+  }
   let closed = false;
   /// Ritira il popover dalla vita che lo possiede.
   let released: Teardown = () => {};

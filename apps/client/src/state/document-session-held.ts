@@ -43,6 +43,9 @@ export class Closing {
   /// com'è, perché un salvataggio la toglierebbe.
   /// Con l'identità del documento.
   readonly drafted = new Map<HeldText, string>();
+  /// Le scritture dei campi aperti lasciate indietro, col testo che il campo
+  /// teneva (`commitFields`).
+  readonly fields = new Map<object, string | null>();
 
   leave(held: HeldText): void {
     this.#left.set(held, held.marks());

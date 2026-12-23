@@ -243,11 +243,11 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
     popover = null;
     refreshPopover = null;
   };
-  const open = (anchor: HTMLElement, label: string, className: string, content: HTMLElement, refresh: (() => void) | null): void => {
+  const open = (anchor: HTMLElement, label: string, className: string, content: HTMLElement, refresh: (() => void) | null, typed?: true | (() => boolean)): void => {
     closePopover();
     anchor.setAttribute("aria-expanded", "true");
     const handle = openPopover({
-      anchor, content, label, lifetime, className: `base-popover ${className}`, align: "end",
+      anchor, content, label, lifetime, className: `base-popover ${className}`, align: "end", typed,
       onClose: () => {
         anchor.setAttribute("aria-expanded", "false");
         if (popover === handle) { popover = null; refreshPopover = null; }
@@ -462,6 +462,11 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       const next = finalFilter();
       apply.disabled = stale || opaque || !writable() || next === null || problem !== null || blocked() || sameFilter(next, plan.filters);
     };
+    /// Il filtro composto non è quello del file, o non si legge ancora.
+    const pending = (): boolean => {
+      const next = finalFilter();
+      return next === null || problem !== null || blocked() || !sameFilter(next, plan.filters);
+    };
     const applyFilter = (): void => {
       const next = finalFilter();
       if (stale || opaque || !writable() || next === null || problem !== null || blocked()) return;
@@ -490,7 +495,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       updateApply();
       popover?.reposition();
     };
-    open(filterButton, t("base.filter.title", { name: plan.view }), "base-filter-popover", content, refresh);
+    open(filterButton, t("base.filter.title", { name: plan.view }), "base-filter-popover", content, refresh, () => touched && !opaque && pending());
   };
 
   // ---- Ordina -------------------------------------------------------------
@@ -923,7 +928,7 @@ export function mountBaseToolbar(actions: BaseToolbarActions): BaseToolbar {
       content.addEventListener("submit", (event) => { event.preventDefault(); send(); });
       foot.append(cancel, confirm);
       content.append(title, field, hint, foot);
-      open(anchor, t("base.rename.title", { name }), "base-rename-popover", content, null);
+      open(anchor, t("base.rename.title", { name }), "base-rename-popover", content, null, true);
       field.select();
     },
     relabel,
