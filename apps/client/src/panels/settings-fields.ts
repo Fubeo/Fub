@@ -356,6 +356,7 @@ function listField(entry: SettingEntry, id: string): HTMLElement {
   input.id = id;
   input.autocomplete = "off";
   input.placeholder = t("settings.list.placeholder");
+  input.dataset.needsConfirm = "";
   const error = row("setting-field-error", "");
   error.id = `${id}-error`;
   error.setAttribute("role", "alert");

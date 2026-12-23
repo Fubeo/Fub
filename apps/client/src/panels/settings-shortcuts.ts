@@ -165,15 +165,6 @@ export async function renderShortcuts(): Promise<HTMLElement[]> {
         else input.setAttribute("aria-invalid", "true");
       };
       input.addEventListener("input", update);
-      input.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape") return;
-        const saved = typeof entry.value === "string" ? entry.value : "";
-        if (input.value !== saved) {
-          event.stopPropagation();
-          input.value = saved;
-          update();
-        }
-      });
       update();
       element.querySelector(".setting-text")?.append(diagnostic);
     }
