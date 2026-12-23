@@ -25,6 +25,9 @@ pub(in crate::dashboard) fn strings(language: &str) -> Vec<(&'static str, &'stat
         (S_DOWN, pick("Sposta giù", "Move down")),
         (S_HIDE, pick("Togli", "Remove")),
         (S_MORE, pick("e altre {count}", "and {count} more")),
+        (S_MORE_ONE, pick("e un'altra", "and one more")),
+        (S_TASKS_MORE, pick("e altri {count}", "and {count} more")),
+        (S_TASKS_MORE_ONE, pick("e un altro", "and one more")),
         (S_PINNED_NONE, pick("Nessuna nota appuntata", "No pinned notes")),
         (
             S_PINNED_NONE_DETAIL,
@@ -61,6 +64,13 @@ pub(in crate::dashboard) fn strings(language: &str) -> Vec<(&'static str, &'stat
             pick(
                 "Altre {count} note hanno compiti per oggi.",
                 "{count} more notes have tasks for today.",
+            ),
+        ),
+        (
+            S_TASKS_UNREAD_ONE,
+            pick(
+                "Un'altra nota ha compiti per oggi.",
+                "One more note has tasks for today.",
             ),
         ),
         (S_BASE_CHOOSE, pick("Base da mostrare", "Base to show")),

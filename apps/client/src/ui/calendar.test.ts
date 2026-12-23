@@ -262,6 +262,17 @@ describe("ui/calendar (fub:calendar)", () => {
     unmount();
   });
 
+  it("la riga delle altre note si accorda col numero", () => {
+    const said = (unread: number) => {
+      const unmount = renderCalendar(host, samplePayload({ unread }), vi.fn());
+      const text = host.querySelector(".cal-notice")?.textContent;
+      unmount();
+      return text;
+    };
+    expect(said(4)).toBe("e altre 4 note con compiti");
+    expect(said(1)).toBe("e un'altra nota con compiti");
+  });
+
   it("handles PageDown Jan 30 -> Feb 28, Home with Sunday first_dow, and escapes <b> in note titles", () => {
     const onAction = vi.fn();
     const janPayload = samplePayload({

@@ -208,6 +208,7 @@ const SAME_DAY_LABEL: &str = "same_day_label";
 const SAME_DAY_TITLE: &str = "same_day_title";
 const SAME_DAY_NONE: &str = "same_day_none";
 const SAME_DAY_MORE: &str = "same_day_more";
+const SAME_DAY_MORE_ONE: &str = "same_day_more.one";
 /// Quante note dello stesso giorno si mostrano; le altre si contano.
 const SAME_DAY_ROWS: usize = 50;
 /// Una nota con la chiave al singolare e al plurale insieme: la conversione
