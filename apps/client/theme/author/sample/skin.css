@@ -15195,8 +15195,27 @@ textarea.of-in {
 }
 
 .dx[data-guides] .dx-guide {
+  z-index: 1;
   opacity: 0.5;
   transition-duration: 120ms;
+}
+
+/* La pagina rifatta sfuma dentro quando cambia la carta (`states/guides.ts`):
+   un velo del suo colore che si toglie, 0.8 → 0, al posto della tela del
+   prototipo che va da 0.2 a 1. Le tessere le rifà il pittore, il velo resta.
+   C'è solo finché si vedono i margini, che gli stanno sopra: a riposo la carta
+   è dipinta come se non ci fosse. */
+.dx[data-guides] .dx-paper {
+  isolation: isolate;
+}
+
+.dx[data-guides] .dx-paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .dx-stage[data-cur="text"] {

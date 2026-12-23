@@ -38,8 +38,12 @@ export function mountGuides(ctx: DxPartContext): Disposer {
     stop();
     root.dataset[DX_ATTR.guides] = "";
     timer = setTimeout(stop, GUIDES_MS);
-    for (const tile of root.querySelectorAll(".dx-paper > .dx-tile")) {
-      animate(tile, { from: { opacity: 0.2 }, to: { opacity: 1 }, duration: FADE_MS, whenReduced: "none" });
+    // Sfuma un velo del colore della carta (`.dx-paper::after`), non le tessere: il pittore le rifà
+    // subito dopo, e la corsa sparirebbe con loro. Un cambio che ne interrompe un altro prosegue da
+    // dov'è il velo. Le carte dopo l'ultima pagina se ne stanno andando.
+    const papers = [...root.querySelectorAll(".dx-paper")].slice(0, ctx.pane.view().pages?.length ?? 0);
+    for (const paper of papers) {
+      animate(paper, { pseudo: "::after", from: { opacity: 0.8 }, to: { opacity: 0 }, duration: FADE_MS, whenReduced: "none" });
     }
   }));
   life.add(stop);

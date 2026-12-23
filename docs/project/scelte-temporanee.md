@@ -28,6 +28,15 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   l'agente propone al manutentore una versione più corta dei due piani, con
   ciò che del motore nuovo si può avere anche con quello di oggi. Dal
   2026-12-21.
+- **Per un po' solo manutenzione:** lavorano al massimo due agenti, sulla
+  storia dei commit e sulla pulizia del codice: uno legge ogni file uno per uno
+  (difetti, codice da accorciare o riusare, coerenza dell'interfaccia), l'altro
+  applica. Alla lettura partecipa anche Gemini (`agy`): legge e segnala, non
+  scrive codice, e ogni sua voce si ricontrolla. Una modifica che lascia lo
+  stesso risultato si fa senza chiedere; una che si vede si propone al
+  manutentore, con il prima e il dopo. I file `.odt`, il restauro grafico
+  dell'editor delle note e il resto della coda aspettano il suo via; le PR già
+  aperte o pronte si chiudono. Dal 2026-12-23.
 - **Al più tre subagenti insieme**, riletture comprese; quali avviare, e come,
   lo sceglie l'agente. Restano fino a cinque lavori aperti (`FUB_MAX_AREE`),
   perché erano già cominciati: finiti quelli il limite torna a tre, togliendo

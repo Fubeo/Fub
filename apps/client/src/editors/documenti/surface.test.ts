@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentPackageFailure, type ReadPackage } from "../../host/contract-documents";
 import { PackageSessions, type PackageSessionPort } from "../../state/document-session-package";
-import { createManualDriver, setMotionDriver } from "../../moto";
+import { createManualDriver, liveState, setMotionDriver } from "../../moto";
 import type { SurfaceMountContext } from "../core/registry";
 import { RICH_PROFILE } from "../core/component-surfaces";
 import { RICH_PAGE_MODE, RICH_READING_MODE, RICH_WRITING_MODE } from "./modes";
@@ -533,6 +533,38 @@ describe("chiudere con una modifica in volo (T26)", () => {
       expect(root.querySelectorAll(".dx-paper")).toHaveLength(3);
       driver.advance(200);
       await vi.waitFor(() => expect([...root.querySelectorAll(".dx-paper")]).toEqual([papers[0]]));
+      surface.destroy();
+    } finally {
+      setMotionDriver(null);
+    }
+  });
+
+  it("una pagina che torna mentre sbiadisce riprende la sua carta, dall'opacità che ha", async () => {
+    const driver = createManualDriver();
+    setMotionDriver(driver);
+    try {
+      const h = host();
+      let ctx: DxPartContext | null = null;
+      const { root, surface } = mount({ parts: [{ name: "prova", mount: (c) => ((ctx = c), () => {}) }] }, "", h);
+      await opened(root);
+      const papers = [...root.querySelectorAll<HTMLElement>(".dx-paper")];
+      const worker = h.workers[0]!;
+      worker.measure(FAKE_PAGE, "una", 1);
+      await ctx!.doc.cmd("text.insert", { text: "a" });
+      await vi.waitFor(() => expect(driver.plays).toHaveLength(1));
+      driver.advance(80);
+      const half = liveState(papers[1]!)!.pose.opacity!;
+      expect(half).toBeLessThan(0.95);
+
+      worker.measure(FAKE_PAGE, "due", 2);
+      await ctx!.doc.cmd("text.insert", { text: "b" });
+      await vi.waitFor(() => expect(driver.plays).toHaveLength(2));
+      expect([...root.querySelectorAll(".dx-paper")]).toEqual(papers);
+      expect(liveState(papers[1]!)!.pose.opacity).toBeCloseTo(half, 5);
+      driver.advance(400);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect([...root.querySelectorAll(".dx-paper")]).toEqual(papers);
+      expect(liveState(papers[1]!)).toBeNull();
       surface.destroy();
     } finally {
       setMotionDriver(null);
