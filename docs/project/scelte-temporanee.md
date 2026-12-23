@@ -28,13 +28,11 @@ aspettano il manutentore stanno in [domande-aperte.md](domande-aperte.md).
   l'agente propone al manutentore una versione più corta dei due piani, con
   ciò che del motore nuovo si può avere anche con quello di oggi. Dal
   2026-12-21.
-- **Al più due subagenti insieme**, riletture comprese, invece di tre; quali
-  avviare, e come, lo sceglie l'agente. I cinque già al lavoro quando è stata
-  detta finiscono il loro compito; ognuno si riavvia solo quando ne restano
-  meno di due. Restano fino a cinque lavori aperti (`FUB_MAX_AREE`), perché
-  quei cinque lo sono già: finiti quelli il limite torna a tre, togliendo la
-  variabile dalle impostazioni della macchina. Prende il posto dei cinque
-  subagenti del 2026-12-22. Dal 2026-12-23.
+- **Al più tre subagenti insieme**, riletture comprese; quali avviare, e come,
+  lo sceglie l'agente. Restano fino a cinque lavori aperti (`FUB_MAX_AREE`),
+  perché erano già cominciati: finiti quelli il limite torna a tre, togliendo
+  la variabile dalle impostazioni della macchina. Prende il posto dei due
+  subagenti della mattina. Dal 2026-12-23.
 - **Una sessione sola:** mai due sessioni insieme sul progetto. Confermato il
   2026-12-21. In parallelo lavorano soltanto i subagenti di una sessione
   avviata con `/fub-orchestrator` ([decisioni.md](decisioni.md)).
