@@ -18,7 +18,7 @@ import { documentSessions, flushBeforeClose } from "./document-session";
 import { Closing } from "./document-session-held";
 import { drainDocumentWindows } from "./document-windows";
 import { heldNotice, holdDocumentSurfaces, releaseDocumentSurfaces, reloadExpected } from "./hold-surfaces";
-import { fieldsHold } from "./open-fields";
+import { asksBeforeLeaving } from "./open-fields";
 
 /// Ciò che la guardia chiede alla shell che la monta.
 export interface CloseGuardPorts {
@@ -31,11 +31,15 @@ export interface CloseGuardPorts {
 /// soltanto qui, le sue bozze partono subito e la webview chiede prima di
 /// lasciare la pagina; quando ogni testo ha la sua copia la ricarica passa
 /// senza domande. Un campo aperto (`open-fields.ts`) una bozza non ce l'ha: finché
-/// tiene del testo si chiede. Le bozze partono qui e non a ogni tasto: nessuna chiamata in più
+/// tiene del testo si chiede, e quello che scrive perdendo il fuoco lo perde qui
+/// (`asksBeforeLeaving`). Le bozze partono qui e non a ogni tasto: nessuna chiamata in più
 /// mentre si scrive. La ricarica che chiude il vault non chiede (`expectReload`).
 function askBeforeUnload(event: BeforeUnloadEvent): void {
   if (reloadExpected()) return;
-  if (documentSessions.protectNow().length > 0 || fieldsHold()) event.preventDefault();
+  // Una superficie che tiene del testo ce l'ha già nella bozza: la sua cella
+  // resta aperta.
+  const unsafe = (): boolean => documentSessions.protectNow().length > 0;
+  if (asksBeforeLeaving(unsafe, () => documentSessions.holdsText())) event.preventDefault();
 }
 
 /// Si iscrive alla chiusura della finestra e restituisce chi toglie

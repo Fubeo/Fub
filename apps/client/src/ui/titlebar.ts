@@ -66,6 +66,10 @@ export function mountTitlebar(lifetime: Lifetime): void {
   close.innerHTML = icon("close");
   mountTopbarIcons();
 
+  // Premere un controllo non porta via il fuoco dal campo in cui si scrive:
+  // uno che perdendolo butta il testo l'avrebbe già perso quando la chiusura
+  // si ferma a chiederlo (`state/open-fields.ts`).
+  for (const control of [min, max, close]) lifetime.listen(control, "mousedown", (e) => e.preventDefault());
   min.addEventListener("click", (e) => {
     e.stopPropagation();
     void window.minimize();

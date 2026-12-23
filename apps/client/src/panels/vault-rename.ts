@@ -7,6 +7,7 @@
 import type { KnownVault } from "../host/contract";
 import { t } from "../i18n/strings";
 import { composingKey } from "../kit/ime";
+import { declareUnsent } from "../state/open-fields";
 
 /// L'etichetta col nome e il pulsante «Rinomina»: il pulsante mette al posto
 /// dell'etichetta un campo, e solo Invio salva. Uscire dal campo lascia
@@ -43,9 +44,17 @@ export function vaultNameEditor(
     input.maxLength = 120;
     field.append(name, input);
     let done = false;
+    // Il fuoco che se ne va non salva: chi chiude Fub si ferma sul nome scritto.
+    const undeclare = declareUnsent({
+      name: () => vault.name || folder,
+      field: () => input,
+      holds: () => input.value.trim() !== (vault.name || folder),
+      gesture: "confirm",
+    });
     const finish = (keep: boolean) => {
       if (done) return;
       done = true;
+      undeclare();
       field.replaceWith(label);
       rename.hidden = false;
       if (!keep) {
