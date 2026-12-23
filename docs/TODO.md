@@ -74,12 +74,12 @@ In pausa ([scelte temporanee](project/scelte-temporanee.md)).
 ## Difetti del collaudo del 10 novembre
 
 Riverificati sul codice di `main` il 17 dicembre; restano quelli ancora veri.
+
+- lieve · I comandi che creano un file e poi lo aprono (disegno nuovo, nota da modello, nota del giorno) non chiedono prima alla scheda che tiene del testo: il testo resta, ma il file nasce e non si apre. L'avviso dice «La scheda resta aperta» anche a chi voleva dividere
 - lieve · Disegno: il livello corrente senza un id si ritrova per posto, e dopo un testo arrivato da fuori può essere un altro: si disegna lì, e i comandi sui livelli agiscono su quello. È condiviso fra i riquadri (`chosenIn` in `spatial/tools/editor/controls.ts`; letto, da provare)
 
 - lieve · Foglio: con la cella aperta (non la barra della formula) la barra di scorrimento la conferma; disegno: spegnere il motore vettoriale da Componenti chiude la sessione senza registrare un tracciato aperto (`editors/spatial/motore/apertura.ts`, letto nel codice)
-
 - lieve · Chiudendo o ricaricando Fub restano scoperti: i campi del disegno «Completo» che scrivono attraverso il motore (il nome di una tavola), una cartella nuova o un titolo già mandati e senza risposta; ricaricando si perde la cronologia del disegno, che sta solo in memoria (letto, da provare)
-
 - media · Tutto Fub: aprendo un elemento per scriverci, l'aspetto e la posizione non devono cambiare, e il cursore va sul carattere cliccato (chiesto dal manutentore il 2026-12-22). Le note le copre già l'editor Markdown; da controllare: celle e barra dei fogli, testo nei disegni, documenti Word, Basi, schede e lavagne, nomi e titoli che si rinominano sul posto
 
 ## Più avanti
