@@ -9666,7 +9666,6 @@
       "name": "document-inline",
       "part": "document-blocks",
       "hooks": [
-        "cm-fub-near",
         "cm-fub-em",
         "cm-fub-code",
         "math-inline"
@@ -17705,8 +17704,8 @@
     [
       "doc-syntax-near",
       "doc-bg",
-      3,
-      "un segno ancora visibile in Live"
+      4.5,
+      "un segno a vista in Live, col cursore accanto"
     ],
     [
       "doc-ghost",

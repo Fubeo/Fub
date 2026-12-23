@@ -1182,6 +1182,32 @@ export const MATH_SETTINGS: readonly SettingEntry[] = !params.has("mathsource") 
   source: MATH_DOLLAR_CHOSEN ? "machine" : "default",
 }];
 
+/// Quando si vedono i segni in Scrittura (`editor.live-reveal`), coi testi
+/// dell'host. L'editor visuale delle formule si apre soltanto con `mai`: le
+/// scene che lo mostrano (i casi `formula-*` della Live) lo scelgono qui, in un
+/// posto solo per tutti i banchi. Ogni altra scena resta al valore di serie.
+export const LIVE_REVEAL_SETTING: readonly SettingEntry[] = !params.get("live")?.startsWith("formula-") ? [] : [{
+  spec: {
+    key: "editor.live-reveal",
+    label: "Segni del Markdown in Scrittura",
+    description: "In Scrittura la nota è resa, e i segni del Markdown tornano a vista dove sta il cursore di testo. In Sorgente si vedono sempre.",
+    group: "Editor",
+    scope: "machine",
+    kind: {
+      kind: "choice",
+      default: "elemento",
+      options: [
+        { value: "elemento", label: "Dell'elemento sotto il cursore" },
+        { value: "riga", label: "Di tutta la riga del cursore" },
+        { value: "mai", label: "Mai, come in Word" },
+      ],
+    },
+    program_writable: true,
+  },
+  value: "mai",
+  source: "machine",
+}];
+
 /// La barra di lettura dei PDF lunghi (`files.read-progress`, accesa di serie),
 /// coi testi dell'host. Solo con `?lettura=0|1`: le altre scene delle
 /// Impostazioni restano com'erano.

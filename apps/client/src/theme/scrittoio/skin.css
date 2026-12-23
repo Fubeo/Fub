@@ -10834,13 +10834,6 @@ button.cm-fub-page-icon:focus-visible {
 .cm-editor .cm-content .cm-fub-callout-head-line:has(+ .cm-fub-callout-line) {
   padding-bottom: 2px;
 }
-/* Sulla carta del riquadro il verde dei segni vicini non si legge abbastanza
-   (il tipo scritto a mano, `[!tip`, resta sorgente col cursore dentro): lì i
-   segni prendono il colore dei commenti della Sorgente, il passo sotto. */
-.cm-editor .cm-content .cm-fub-callout-line .cm-fub-near,
-.cm-editor .cm-content .cm-fub-callout-line .cm-fub-near * {
-  color: var(--syn-comment);
-}
 .cm-editor .cm-content .cm-fub-callout-title {
   color: var(--accent-soft);
 }

@@ -10,7 +10,7 @@ export const DOCUMENT_BLOCKS: PartAnatomy = {
     // La colonna di lettura e le due facce dello stesso testo: l'albero di
     // CodeMirror in Live e Sorgente, l'HTML reso in Lettura.
     { name: "document-column", layers: { "base-surface": "cornice" }, states: [S("rest"), S("focused")], hooks: ["markdown-rendered", "cm-editor", "cm-content", "cm-line", "markdown-table-scroll", "base-surface"] },
-    { name: "document-inline", states: REST, hooks: ["cm-fub-near", "cm-fub-em", "cm-fub-code", "math-inline"] },
+    { name: "document-inline", states: REST, hooks: ["cm-fub-em", "cm-fub-code", "math-inline"] },
     { name: "document-details", states: [S("rest"), S("focused")], hooks: ["fub-details", "cm-fub-details-arrow", "cm-fub-details-empty"] },
     { name: "document-columns", states: [S("rest")], hooks: ["fub-columns", "fub-column", "cm-fub-column-label"] },
     { name: "document-toc", states: [S("rest"), S("hover")], hooks: ["fub-toc", "fub-toc-item", "fub-toc-empty"] },
