@@ -134,11 +134,12 @@ turns off the built-in git instructions and git snapshot
 | `env.sh [-C <dir>] <command>` | Runs a command with the machine's toolchain (`FUB_PATH`, then `FUB_ENV`), in `<dir>` with `-C`, instead of an `export PATH=…` line in every command. |
 | `chi-tocca.sh <path>...` | Which open PRs and queued branches already change those files or folders, with the lines changed (counted on the file as in their base with `main`): run it before editing a page or file another branch may hold, so two branches don't rewrite the same paragraph. |
 | `leggi.sh <pr \| branch> [lines]` | The diff to read before merging, photos and generated files counted, not shown. A branch with an open PR is read as that PR; a queued branch (no PR yet) the same way from git, its header giving the queue title, the file and line counts and whether it merges into `main` without conflicts (`git merge-tree`). |
-| `unisci.sh <pr> [TODO line]` | Merges only a ready PR on the checked commit; with bot photos, or photos the visual bench flags under the threshold (an annotation), only after `FOTO_VISTE=1`; checks that the `docs/TODO.md` lines the PR closes (marked by `area.sh` with its branch, or given) left `main` with it, and says so if not; removes worktree and local branch. Run by hand, it ends with the open PRs and the free disk, for the report (the guard sets `FUB_CUSTODE=1` and skips them; this replaced `termina.sh`). |
+| `unisci.sh <pr> [TODO line]` | Merges only a ready PR on the checked commit, as **one commit** on `main` (see «One commit per PR»); with bot photos, or photos the visual bench flags under the threshold (an annotation), only after `FOTO_VISTE=1`; checks that the `docs/TODO.md` lines the PR closes (marked by `area.sh` with its branch, or given) left `main` with it, and says so if not; removes worktree and local branch, only when `main` has all their commits and nothing is unsaved (else it keeps them and says so: the guard puts that in the inbox). Refuses a branch built on a PR merged in the meantime until `allinea.sh` has run. Run by hand, it ends with the open PRs and the free disk, for the report (the guard sets `FUB_CUSTODE=1` and skips them; this replaced `termina.sh`). |
 | `area.sh ["<line text>" <branch>]` | The areas are the lines of [`docs/TODO.md`](../../docs/TODO.md), everything left to do; its «In coda» section is the order of work. Without arguments lists the lines of «In coda» on `main` with no branch (the Stop hook blocks while one is left, outside the pause). With a text and a branch marks the line as that branch's (machine state, `$FUB_STATO/aree/`) and removes it from the branch's `docs/TODO.md`, so the PR that finishes the work takes it off the list; `unisci.sh` then checks it left `main`. `--aggiungi "<text>" [section]` (`fub area aggiungi`): work that arrives gets a line at the end of the section («In coda» by default) on the `docs/todo` branch, committed, pushed, queued as a PR and approved; refuses text already in a line. `--conta`: the count the Stop hook uses. |
 | `todo-unione.py <base> <ours> <theirs>` | Git merge driver for `docs/TODO.md` (`merge=fub-todo` in `.gitattributes`, configured in the machine's repo by `installa.sh`): removes the lines (items and headings) the other side removed and adds the ones it added after the nearest preceding line both sides still have, so two PRs that take off neighbouring lines do not conflict; `--prova` runs its self-test, which `installa.sh` runs before configuring it. Without it (CI, GitHub) git merges as usual. |
+| `prove-unione.sh` | Tests of everything that decides «already in `main`» or merges (`innesta` in `comune.sh`, `unisci`, `pulisci`, `allinea`, `custode`, `stato`, `leggi`), about 15 seconds: the tools of its own folder on a throwaway repo, HOME and state, with a fake `gh` that merges like GitHub. Run it by hand before sending a change to them; `TIENI=1` keeps the folder of a red run. |
 | `piano-stato.py <repo> <TODO before> <TODO after> <pr>` | Called by `unisci.sh` after a merge: the plan steps whose `- T<n> · …` line left `docs/TODO.md` get `Stato: [x] fatto — #<pr>` in their plan's `PLAN.md`, one commit pushed to `piano/<slug>` (refetched and retried once if the branch moved). `--passi <before> <after>` only lists them. |
-| `pulisci.sh [--via]` | Worktrees and branches no longer needed, here and on GitHub; lists them, removes them only with `--via`. Removes only what is already all in `main` (ancestor of `main`, or every extra commit with the same patch or the same title as one of `main`): a clean worktree not locked by a live process, whose branch is not on GitHub (at once after its merge, else after `FUB_PULIZIA_GIORNI` days without activity, default 7); a local branch without worktree or remote; a GitHub branch without an open PR that is an ancestor of `main` (`FUB_PULIZIA_GITHUB=0` turns that off). Local branches go into a bundle in `FUB_ARCHIVIO` (default `~/.cache/fub-archivio-rami`, kept 90 days) first. What still carries commits `main` lacks, finished plans included, is only listed in `$FUB_STATO/pulizia-da-decidere`, which `stato.sh` counts. Never touched: `main`, `FUB_PULIZIA_TIENI` (default `anteprima/*`), branches with an open PR, plan branches on GitHub, worktrees with changes. |
+| `pulisci.sh [--via]` | Worktrees and branches no longer needed, here and on GitHub; lists them, removes them only with `--via`. Removes only what is already all in `main` (ancestor of `main`, a branch merged as one commit included; or merging it now would not change `main`; or no merge commits and every extra commit with the same patch as one of `main`; an equal title is not enough): a clean worktree not locked by a live process, whose branch is not on GitHub (at once after its merge, else after `FUB_PULIZIA_GIORNI` days without activity, default 7); a local branch without worktree or remote; a GitHub branch without an open PR that is an ancestor of `main` (`FUB_PULIZIA_GITHUB=0` turns that off). Local branches go into a bundle in `FUB_ARCHIVIO` (default `~/.cache/fub-archivio-rami`, kept 90 days) first. What still carries commits `main` lacks, finished plans included, is only listed in `$FUB_STATO/pulizia-da-decidere`, which `stato.sh` counts. Never touched: `main`, `FUB_PULIZIA_TIENI` (default `anteprima/*`), branches with an open PR, plan branches on GitHub, worktrees with changes. |
 | `pausa.sh [on "reason" \| off]` | The maintainer paused new work: `nuovo.sh` refuses, `stato.sh` shows it. The guard goes on with the open PRs: `fub custode ferma` stops it too. |
 | `telemetria.sh rapporto [days] \| breve \| confronto [id] \| cambio \| spiega [measure] \| difetto \| foglio \| analisi \| prova \| taratura \| registra \| raccogli \| giornaliero \| appese` | Passive watchers of the workflow (see «Telemetry»): records cluster jobs and wake-ups, collects CI runs, red jobs, PRs, agent calls and `main`'s real-app timings, writes the report with «where to act». Never blocks or wakes anyone. |
 
@@ -183,7 +184,8 @@ output already holds the red job's error lines or the photos to look at:
 - aligns with `main` (`allinea.sh`) a branch in conflict, and the branches
   whose awaited PRs (`dipende.sh`) were merged, so their CI restarts; an
   upper PR that already holds the last head of the lower ones is not
-  aligned again when they merge (its CI already tried those commits);
+  aligned again when they merge with a two-parent merge (its CI already tried
+  those commits); after a one-commit merge it always is, before being merged;
 - in a chain of PRs (one built on the branch of another still open, marked
   with `dipende.sh` or found by itself: two of the agent's open PRs that
   share commits `main` lacks, the newer one waiting for the older one)
@@ -224,6 +226,36 @@ test that is not a known flaky one, a full disk, or after 8 hours. Every fact
 goes to `$FUB_STATO/eventi.log` (`~/.local/state/fub-strumenti`); the same
 warning never comes twice for the same commit. Variables:
 `FUB_CUSTODE_PASSO` (180 s), `FUB_CUSTODE_MAX` (8 h), `FUB_LOG_MIN_MB` (3000).
+
+## One commit per PR
+
+Since 2026-12-23 `unisci.sh` squashes: `main` gets one commit per PR, titled
+«<PR title> (#n)», whose body lists the titles of the branch's commits and ends
+with `Ramo: <branch>` and `Testa del ramo: <head sha>`. Title and body are always
+passed, so GitHub does not write its own message; the merged commit is read
+back, and a co-author line in it goes to the inbox.
+
+A squashed branch is no ancestor of `main`, so plain git calls its work
+missing. `innesta` (`comune.sh`), called after every fetch of `main`, turns each
+new `Testa del ramo:` line into a local graft: the same commit with the
+branch's head as second parent, in `refs/fub/innesti/<commit>`, read by git in
+place of the real one only where `GIT_REPLACE_REF_BASE` says so, that is inside
+these tools. Every ancestry question, diff base and merge then works as with the
+older two-parent merges, also on a branch that has both behind it.
+
+- By hand, in `fub env` and on GitHub history is the plain one.
+- A graft is made only if merging that head into the commit's parent gives
+  exactly the commit's tree. Otherwise (`$FUB_STATO/innesti-no`), or for a PR
+  squashed by hand without the line, the branch counts as **not** merged. A
+  head this repo lacks is fetched from `refs/pull/<n>/head`.
+- The refs keep the branches' own commits in the local repo; GitHub keeps them
+  in `refs/pull/`. Deleting `refs/fub/innesti/*` and `$FUB_STATO/innesti-visto`
+  is safe: the next call makes them again. After a rewrite of `main`, delete
+  them and `innesti-no` too.
+- A branch built on another PR's branch, or continued after its own merge, must
+  take `main` through `allinea.sh` before merging: GitHub would merge it from a
+  base too old, and a line the lower PR added and this one removes would come
+  back with no conflict. `unisci.sh` refuses it, the guard aligns it by itself.
 
 ## The cluster lanes
 

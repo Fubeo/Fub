@@ -47,4 +47,6 @@ for v in FUB_MAX_AREE FUB_MAX_PR FUB_PROVA_AUTO FUB_APP_VERA FUB_SIMULATORE FUB_
   FUB_CLUSTER_CLONE FUB_CLUSTER_CLONE_LEGGERO FUB_CLUSTER_CLONE_LUNGO; do
   [ -n "${!v:-}" ] && export "${v?}"
 done
+# I commit dei rami uniti in un commit solo, per chi misura le PR.
+case ${1:-} in raccogli|giornaliero) innesta ;; esac
 exec python3 "$FUB_DIR/telemetria.py" "$@"

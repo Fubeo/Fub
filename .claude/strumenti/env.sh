@@ -13,4 +13,5 @@ if [ "${1:-}" = -C ]; then
 fi
 [ $# -gt 0 ] || { echo "uso: fub env [-C <cartella>] <comando> [argomenti]" >&2; exit 2; }
 [ -n "${FUB_ENV:-}" ] && eval "$FUB_ENV"
+unset GIT_REPLACE_REF_BASE   # la storia com'è, senza gli innesti (comune.sh)
 exec "$@"

@@ -217,6 +217,10 @@ Non dichiarare “tutto verde” senza aver verificato il commit della PR.
 
 ## 8. Dopo il merge
 
+- una PR entra in `main` come un commit solo, «titolo della PR (#n)»: il titolo
+  segue la forma dei commit. I commit del ramo restano leggibili nella PR; come
+  gli strumenti riconoscono un ramo già unito:
+  [README degli strumenti](../../.claude/strumenti/README.md#one-commit-per-pr);
 - le attività residue restano issue, non paragrafi “da fare” nella guida;
 - la pagina di progetto viene aggiornata soltanto se cambia lo stato;
 - una milestone conclusa viene rimossa dalla documentazione viva;

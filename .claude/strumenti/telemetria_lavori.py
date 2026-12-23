@@ -11,7 +11,7 @@ import os
 import re
 from collections import Counter, defaultdict
 
-from telemetria_base import ORA, STATO, carica, git, iso, leggi, mediana, minuti, righe_datate, salva, tipo_pr
+from telemetria_base import ORA, STATO, carica, git, iso, leggi, mediana, minuti, pr_di, righe_datate, salva, senza_innesto, tipo_pr
 
 PAUSA = 600  # fra due righe di registro più lontane di così l'agente non lavorava
 QUANDO = re.compile(rb'"timestamp":"([^"]+)"')
@@ -146,10 +146,10 @@ def raccogli_estesi():
             m = p.get("merge")
             if not m:
                 if unioni is None:
-                    unioni = {n: sha for sha, n in re.findall(r"^(\w+) Merge pull request #(\d+)",
-                                                              git("log", "--first-parent", "--format=%H %s", "origin/main"), re.M)}
+                    righe = [r.split(" ", 1) for r in git("log", "--first-parent", "--format=%H %s", "origin/main").splitlines()]
+                    unioni = {str(pr_di(s)): sha for sha, s in reversed(righe) if pr_di(s)}
                 m = unioni.get(str(p["n"]))
-            if not m:
+            if not m or senza_innesto(m):
                 continue
             quando = [int(x) for x in git("log", "--no-merges", "--format=%at", f"{m}^1..{m}").split()]
             stat = git("diff", "--shortstat", f"{m}^1", m)
