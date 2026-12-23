@@ -95,6 +95,21 @@ describe("la tastiera", () => {
   });
 });
 
+describe("un posto dove si scrive", () => {
+  it("prende Esc, e non conta fra le cose aperte", () => {
+    const { context } = createPartContext(deps());
+    const place = vi.fn();
+    context.keys.push({ place: true, close: place });
+    expect(context.keys.depth()).toBe(0);
+    const off = context.keys.push({ close: () => {} });
+    expect(context.keys.depth()).toBe(1);
+    off();
+    expect(context.keys.dispatch(key("b"))).toBe(false);
+    expect(context.keys.dispatch(key("Escape"))).toBe(true);
+    expect(place).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("il bus", () => {
   it("porta gli eventi dell'elenco a chi li ascolta", () => {
     const { context } = createPartContext(deps());

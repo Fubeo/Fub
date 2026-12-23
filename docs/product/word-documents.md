@@ -97,7 +97,10 @@ precedente. `Tab` resta nel testo: **Esc, poi Tab** ne esce, come nelle
 ## Intestazione, piè di pagina e margini
 
 Un doppio clic nel margine di una pagina porta a scrivere nella sua
-intestazione o nel suo piè; un clic fuori o Esc tornano al testo. Lo stesso si
+intestazione o nel suo piè; un clic fuori o Esc tornano al testo, dov'era il
+cursore. Fermandosi nel margine la cornice lo ricorda. Se lì c'è una casella
+della pagina, un doppio clic ne prende la parola, e la cornice non compare. Le caselle dell'intestazione si scrivono con lei, anche se
+stanno più in basso. Lo stesso si
 fa da **Layout**, dove si mettono e si tolgono, si riscrivono quando sono testo
 semplice e si sceglie il numero di pagina. Cambiando carta, orientamento o
 margini, la cornice del testo si vede per un attimo.
@@ -118,6 +121,14 @@ Commenti e revisioni portano il nome del profilo. Se il nome manca, Fub lo
 chiede la prima volta; senza, firma «Anonimo».
 
 ## Immagini, forme, disegni e inchiostro
+
+Un clic dentro una casella di testo, una forma con del testo o una nota ci
+mette il cursore, sulla lettera sotto il puntatore: ciò che si scrive resta lì.
+Dal testo di una casella **Esc** la sceglie, un altro **Esc** torna al testo
+della pagina; ci si torna anche con un clic. Una casella si prende dal bordo.
+Vale anche per le caselle di un gruppo. Se intanto la casella o la nota viene
+tolta da un altro riquadro, il cursore va nel testo lì vicino: ciò che si stava
+battendo non si scrive altrove, e Fub lo dice.
 
 Un clic prende un oggetto; con Maiusc, o girandogli intorno con Alt e il
 trascinamento, se ne prendono diversi. La cornice lo ridimensiona e lo sposta

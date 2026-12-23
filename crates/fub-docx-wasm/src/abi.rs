@@ -22,6 +22,8 @@ use std::alloc::{alloc, dealloc, Layout};
 use std::cell::RefCell;
 use std::ptr::{self, NonNull};
 
+use wordcraft_doc::StoryRef;
+
 use crate::api::{Docs, Failure, Handle, MAX_INPUT_BYTES};
 
 struct Bridge {
@@ -212,16 +214,28 @@ pub extern "C" fn fub_display(handle: Handle, page: u32) -> i32 {
     .unwrap_or(FAILED)
 }
 
-/// Il punto `(x, y)` della pagina: `{"pos"}`; `header` diverso da 0 per il
-/// testo dell'intestazione o del piè di pagina.
+/// Il punto `(x, y)` della pagina: `{"pos"}`. `within` dice in quale testo:
+/// 0 quello che si vede lì, 1 l'intestazione o il piè di pagina, 2 soltanto il
+/// corpo, 3 soltanto la parte `part`, 4 il testo della pagina solo se è proprio
+/// lì (vedi [`Docs::hit`], [`Docs::hit_in`] e [`Docs::hit_seen`]).
 #[no_mangle]
-pub extern "C" fn fub_hit(handle: Handle, page: u32, x: f32, y: f32, header: u32) -> i32 {
+pub extern "C" fn fub_hit(
+    handle: Handle,
+    page: u32,
+    x: f32,
+    y: f32,
+    within: u32,
+    part: u32,
+) -> i32 {
     with_bridge(|b| {
-        let outcome = b
-            .docs
-            .hit(handle, page as usize, x, y, header != 0)
-            .map(String::into_bytes);
-        b.answer(outcome)
+        let page = page as usize;
+        let outcome = match within {
+            0 | 1 => b.docs.hit(handle, page, x, y, within == 1),
+            2 => b.docs.hit_in(handle, page, x, y, StoryRef::Body),
+            4 => b.docs.hit_seen(handle, page, x, y),
+            _ => b.docs.hit_in(handle, page, x, y, StoryRef::Part(part)),
+        };
+        b.answer(outcome.map(String::into_bytes))
     })
     .unwrap_or(FAILED)
 }

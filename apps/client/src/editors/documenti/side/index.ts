@@ -27,7 +27,7 @@ import { flash, glowing, veil } from "./glows";
 import { renderDocPropertiesPanel } from "./properties";
 import { fillTrackName, renderRevisionsPanel } from "./revisions";
 import { docSideText } from "./strings";
-import { cellsLost, skipped, type DocCommandOutcome } from "../engine/client";
+import { placeLost, skipped, type DocCommandOutcome } from "../engine/client";
 import { holdTyping } from "../input/hold";
 import { OBJECT_LEN } from "../object-at";
 
@@ -103,7 +103,7 @@ export function mount(ctx: DxPartContext, options: SideOptions = {}): Disposer {
     if (disposed) return;
     console.warn("documenti: un'azione dei pannelli non è riuscita", error);
     if (skipped(error)) notify(docSideText("moved"));
-    else if (!cellsLost(error)) notify(docSideText("failed"), "guasto");
+    else if (!placeLost(error)) notify(docSideText("failed"), "guasto");
   };
 
   // ── Chi firma ──────────────────────────────────────────────────────────

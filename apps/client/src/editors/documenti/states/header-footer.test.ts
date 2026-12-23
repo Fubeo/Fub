@@ -27,7 +27,13 @@ function rig(pages: DocPageSize[] = [page()], readonly = false) {
   document.body.append(root);
   Object.defineProperty(root, "clientHeight", { get: () => 900 });
   const listeners = new Set<() => void>();
-  const now = { pages, selection: caretIn("body"), status: "open" };
+  const now = {
+    pages, selection: caretIn("body"), status: "open",
+    /** Il testo della pagina che si vede sotto il puntatore, e ciò che c'è lì mentre si scrive l'intestazione. */
+    seen: null as DocPos | null, band: caretIn({ part: 4 }).focus,
+    /** Le caselle della pagina: la loro storia, e se stanno nell'intestazione. */
+    boxes: [] as { parts: number[]; hf: boolean }[],
+  };
   const tell = (): void => {
     for (const listener of [...listeners]) listener();
   };
@@ -52,13 +58,15 @@ function rig(pages: DocPageSize[] = [page()], readonly = false) {
     if (command === "caret.set") now.selection = caretIn((params as { pos: DocPos }).pos.story);
     tell();
   };
-  const hit = vi.fn(async () => now.selection.focus);
+  const hit = vi.fn(async () => now.band);
+  const seen = vi.fn(async (_page: number, _x: number, _y: number) => now.seen);
   const setWriting = vi.fn();
   const handle = createPartContext({
-    doc: { cmd, hit },
+    doc: { cmd, hit, seen, objects: async () => ({ objects: now.boxes, revision: 1 }), subscribe: () => () => {} },
     file: { status: () => now.status },
     pane: {
       selection: () => now.selection,
+      caret: () => ({ caret: { page: 0, x: 10, top: 20, height: 10, width: 1 }, rects: [], selection: now.selection }),
       view: () => ({ u: 1, tops: now.pages.map((_, i) => i * 856), widths: now.pages.map(() => 595), heights: now.pages.map(() => 842), pages: now.pages }),
       scroller: root,
       subscribe(listener: () => void) {
@@ -79,7 +87,7 @@ function rig(pages: DocPageSize[] = [page()], readonly = false) {
     Object.defineProperty(event, "timeStamp", { value: (t += 100) });
     return ctx.pointer.dispatch(event);
   };
-  return { ctx, root, stage, layer, cmd, hit, setWriting, now, tell, down, close: () => handle.close(), commands: () => cmd.mock.calls.map((call) => call[0]) };
+  return { ctx, root, stage, layer, cmd, hit, seen, setWriting, now, tell, down, close: () => handle.close(), commands: () => cmd.mock.calls.map((call) => call[0]) };
 }
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 12; i++) await Promise.resolve();
@@ -97,29 +105,67 @@ afterEach(() => {
 });
 
 describe("l'intestazione e il piè di pagina (T25)", () => {
-  it("passandoci sopra si vede la cornice col suo nome, e nel testo no", () => {
+  /** Il puntatore si ferma lì, e il motore risponde. */
+  const rest = async (fx: ReturnType<typeof rig>, clientX: number, clientY: number): Promise<void> => {
+    fx.stage.dispatchEvent(new PointerEvent("pointermove", { clientX, clientY }));
+    vi.runAllTimers();
+    await settle();
+  };
+
+  it("fermandocisi sopra si vede la cornice col suo nome, e nel testo no", async () => {
     const fx = rig();
     mountHeaderFooter(fx.ctx);
-    fx.stage.dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 40 }));
-    vi.runAllTimers();
+    await rest(fx, 200, 40);
     expect(fx.layer.textContent).toBe("Intestazione · doppio clic per modificare");
     expect(fx.layer.querySelector<HTMLElement>(".dx-hf")!.dataset).toMatchObject({ k: "hdr" });
     expect(fx.layer.querySelector(".dx-hf")!.getAttribute("style")!.replace(/\s/g, "")).toMatch(/^--x:64.00;--y:32.00;--w:467.00;--h:22.00;?$/);
-    fx.stage.dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 400 }));
-    vi.runAllTimers();
+    await rest(fx, 200, 400);
     expect(fx.layer.childElementCount).toBe(0);
   });
 
-  it("un doppio clic ci porta a scrivere, sulla pagina del clic, e prende la parola", async () => {
+  it("dove si vede del testo della pagina la cornice non compare, con una domanda sola quando ci si ferma", async () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    fx.now.seen = caretIn({ part: 9 }).focus;
+    for (let x = 100; x < 200; x += 10) {
+      fx.stage.dispatchEvent(new PointerEvent("pointermove", { clientX: x, clientY: 40 }));
+      vi.advanceTimersByTime(16);
+    }
+    expect(fx.seen).not.toHaveBeenCalled();
+    await rest(fx, 200, 40);
+    expect(fx.seen.mock.calls).toEqual([[0, 200, 40]]);
+    expect(fx.layer.childElementCount).toBe(0);
+    fx.now.seen = null;
+    await rest(fx, 300, 40);
+    expect(fx.layer.childElementCount).toBe(1);
+    fx.now.seen = caretIn({ part: 9 }).focus;
+    await rest(fx, 200, 40);
+    expect(fx.layer.childElementCount).toBe(0);
+  });
+
+  it("il numero di una sua casella passato a una del corpo: il modo si chiede di nuovo", async () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    const named = (storyName: string): DocSelection => ({ ...caretIn({ part: 9 }), storyName });
+    fx.now.boxes = [{ parts: [9], hf: true }];
+    fx.now.selection = named("1");
+    fx.tell();
+    await settle();
+    expect(fx.ctx.state.get().hf).toBe(true);
+    fx.now.boxes = [{ parts: [9], hf: false }];
+    fx.now.selection = named("2");
+    fx.tell();
+    await settle();
+    expect(fx.ctx.state.get().hf).toBe(false);
+  });
+
+  it("un doppio clic la apre sulla pagina del clic, e il clic resta del testo, che poi ci mette il cursore", async () => {
     const fx = rig([page(), page({ section: 1 })]);
     mountHeaderFooter(fx.ctx);
-    expect(fx.down(856 + 40)).toBe(false);
-    expect(fx.down(856 + 40)).toBe(true);
+    expect([fx.down(856 + 40), fx.down(856 + 40)]).toEqual([false, false]);
     await settle();
-    expect(fx.cmd.mock.calls.map((call) => [call[0], (call[2] as { page?: number }).page])).toEqual([
-      ["insert.editHeader", 1], ["caret.set", 1], ["select.word", 1],
-    ]);
-    expect(fx.hit).toHaveBeenCalledWith(1, 200, 40, true);
+    expect(fx.cmd.mock.calls.map((call) => [call[0], (call[2] as { page?: number }).page])).toEqual([["insert.editHeader", 1]]);
+    expect(fx.now.selection.focus.story).toEqual({ part: 4 });
     expect(fx.ctx.state.get().hf).toBe(true);
     expect(fx.setWriting).toHaveBeenLastCalledWith("header");
     expect([...fx.layer.querySelectorAll(".dx-hf[data-on]")].map((el) => el.textContent)).toEqual([
@@ -127,20 +173,58 @@ describe("l'intestazione e il piè di pagina (T25)", () => {
     ]);
   });
 
-  it("i clic dati mentre si apre sono suoi: il terzo prende il paragrafo lì, non nel corpo", async () => {
+  it("dove si vede del testo della pagina, come una casella nel margine, un doppio clic non la apre", async () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    fx.now.seen = caretIn({ part: 9 }).focus;
+    fx.down(40);
+    fx.down(40);
+    await settle();
+    expect(fx.now.selection.focus.story).toBe("body");
+    expect(fx.ctx.state.get().hf).toBe(false);
+  });
+
+  it("un clic nel corpo mentre si apre la richiude, e il modo resta quello del cursore", async () => {
     const fx = rig();
     mountHeaderFooter(fx.ctx);
     fx.down(40);
-    expect([fx.down(40), fx.down(40)]).toEqual([true, true]);
+    fx.down(40);
+    fx.now.boxes = [{ parts: [9], hf: false }];
+    expect(fx.down(400)).toBe(false);
+    void fx.cmd("caret.set", { pos: caretIn({ part: 9 }).focus }).catch(() => {});
+    // Sul punto fuori dalla fascia non c'è una casella dell'intestazione.
     await settle();
     await settle();
-    expect(fx.commands()).toEqual(["insert.editHeader", "caret.set", "select.word", "caret.set", "select.paragraph"]);
-    expect(fx.hit.mock.calls.every((call) => (call as unknown[])[3] === true)).toBe(true);
+    expect(fx.commands()).toEqual(["insert.editHeader", "insert.closeHeader", "caret.set"]);
+    expect(fx.now.selection.focus.story).toEqual({ part: 9 });
+    expect(fx.ctx.state.get().hf).toBe(false);
+  });
+
+  it("una sua casella fuori dalla fascia: un clic non la chiude, e il cursore che ci va tiene il modo", async () => {
+    const fx = rig();
+    mountHeaderFooter(fx.ctx);
+    fx.now.selection = caretIn({ part: 4 });
+    fx.tell();
+    fx.now.boxes = [{ parts: [9], hf: true }, { parts: [8], hf: false }];
+    fx.now.band = caretIn({ part: 9 }).focus;
+    expect(fx.down(400)).toBe(false);
+    await settle();
+    expect(fx.now.selection.focus.story).toEqual({ part: 4 });
+    fx.now.selection = caretIn({ part: 9 });
+    fx.tell();
+    await settle();
     expect(fx.ctx.state.get().hf).toBe(true);
-    // Aperta, un clic da solo torna del testo.
-    vi.advanceTimersByTime(1000);
-    fx.down(800);
-    expect(fx.down(40)).toBe(false);
+    // Una casella del corpo, dove porta un annullamento o una ricerca, lo lascia senza spostare il cursore.
+    fx.now.selection = caretIn({ part: 8 });
+    fx.tell();
+    await settle();
+    expect(fx.ctx.state.get().hf).toBe(false);
+    expect(fx.now.selection.focus.story).toEqual({ part: 8 });
+    // E una dell'intestazione lo riapre.
+    fx.now.selection = caretIn({ part: 9 });
+    fx.tell();
+    await settle();
+    expect(fx.ctx.state.get().hf).toBe(true);
   });
 
   it("un clic fuori torna al testo e lascia il clic a chi mette il cursore; Esc anche", async () => {
@@ -169,16 +253,18 @@ describe("l'intestazione e il piè di pagina (T25)", () => {
     fx.now.selection = caretIn({ part: 4 });
     fx.tell();
     expect(fx.down(40)).toBe(false);
-    expect(fx.down(800)).toBe(true);
+    expect(fx.down(800)).toBe(false);
     await settle();
-    expect(fx.commands()).toEqual(["insert.editFooter", "caret.set"]);
+    expect(fx.commands()).toEqual(["insert.editFooter"]);
+    expect(fx.now.selection.focus.story).toEqual({ part: 5 });
   });
 
-  it("il modo segue la selezione, ma una nota non è un'intestazione", () => {
+  it("il modo segue la selezione, ma una nota non è un'intestazione", async () => {
     const fx = rig();
     mountHeaderFooter(fx.ctx);
     fx.now.selection = caretIn({ part: 9 });
     fx.tell();
+    await settle();
     expect(fx.ctx.state.get().hf).toBe(false);
     fx.now.selection = caretIn({ part: 4 });
     fx.tell();

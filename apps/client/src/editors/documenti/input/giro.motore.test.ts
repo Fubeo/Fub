@@ -6,26 +6,23 @@
 // stesso processo, col modulo compilato dal plugin (`build/docx-wasm.mjs`): questo file gira solo con
 // `FUB_DOCX_WASM=1`, come `../sessione.motore.test.ts`.
 
-import { loadDocxWasm } from "virtual:fub-docx-wasm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { ReadPackage } from "../../../host/contract-documents";
-import { PackageSessions, type PackageSessionPort } from "../../../state/document-session-package";
 import { readDirectory, type ZipEntry } from "../../../ui/zip-parts";
 import { RICH_PROFILE } from "../../core/component-surfaces";
 import type { DocumentHandle } from "../context";
-import type { DocWorkerPort, DocWorkerReply } from "../engine/protocol";
+import type { DocObject, DocPos } from "../engine/protocol";
 import { DocEngine } from "../engine/shared";
-import { asDocxExports, createDocWorkerCore } from "../engine/worker-core";
-import { createDocFontRegistry, type FontFaceLike } from "../fonts/faces";
 import { createFakeCanvas, fakePath } from "../paint/fake-canvas";
 import { mountDocumentiSurface } from "../surface";
 import { mount as mountInput } from ".";
+import { desk, event, frame, host, lettera, loadBench } from "./motore-test-support";
 
-/// I moduli di Node, importati col nome calcolato: il client non ha i tipi di Node.
-interface NodeModules {
-  readonly fs: { readFileSync(path: string): Uint8Array };
-  readonly url: { fileURLToPath(url: string): string };
-}
+beforeAll(loadBench);
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
 
 /** Un PNG di un pixel. */
 const PIXEL = Uint8Array.from(
@@ -33,106 +30,9 @@ const PIXEL = Uint8Array.from(
   (c) => c.charCodeAt(0),
 );
 
-let lettera: Uint8Array;
-let module: WebAssembly.Module;
-
-beforeAll(async () => {
-  const prefix = "node:";
-  const fs = (await import(/* @vite-ignore */ `${prefix}fs`)) as NodeModules["fs"];
-  const url = (await import(/* @vite-ignore */ `${prefix}url`)) as NodeModules["url"];
-  const root = url.fileURLToPath(import.meta.url).replace(/[\\/]apps[\\/]client[\\/]src[\\/].*$/, "");
-  lettera = new Uint8Array(fs.readFileSync(`${root}/crates/fub-format-rich/tests/corpus/banco/lettera.docx`));
-  module = await WebAssembly.compile(await loadDocxWasm());
-});
-
-afterEach(() => {
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
-});
-
-/// Un worker nello stesso processo: il cuore vero, le risposte in ordine.
-function inProcessWorker(): DocWorkerPort {
-  const core = createDocWorkerCore({
-    instantiate: async () => asDocxExports((await WebAssembly.instantiate(module, {})).exports),
-  });
-  const handlers = new Set<(reply: DocWorkerReply) => void>();
-  let chain = Promise.resolve();
-  return {
-    post(envelope) {
-      chain = chain.then(async () => {
-        const { reply } = await core(envelope);
-        for (const handler of [...handlers]) handler(reply);
-      });
-    },
-    onMessage(handler) {
-      handlers.add(handler);
-      return () => handlers.delete(handler);
-    },
-    onError: () => () => {},
-    terminate() {},
-  };
-}
-
-function registry() {
-  const createFace = (name: string): FontFaceLike => {
-    const face: FontFaceLike = { family: name, load: async () => face };
-    return face;
-  };
-  return createDocFontRegistry({ createFace, fontSet: null, digest: async (b) => [...b].join(".") });
-}
-
-const META = { v: 1, format: "docx", readonly: null, missing: [], lang: "it-IT", body_only: false, size: 0 } as unknown as ReadPackage["meta"];
-
-/// Le sessioni sopra un host finto che tiene il file in memoria.
-function host() {
-  const file = { bytes: lettera, revision: 1, writes: 0 };
-  let closed = (): void => {};
-  const closing = (): Promise<void> => new Promise((resolve) => (closed = resolve));
-  const port: PackageSessionPort = {
-    readPackage: async () => ({ meta: META, bytes: file.bytes, revision: String(file.revision) }),
-    writePackage: async (header, bytes) => {
-      expect(header.base).toBe(String(file.revision));
-      file.bytes = new Uint8Array(bytes);
-      file.revision += 1;
-      file.writes += 1;
-      return { revision: String(file.revision) };
-    },
-    saveDraft: async () => {},
-    readDraftPackage: async () => null,
-    discardDraft: async () => {},
-    documentClosed: async () => closed(),
-  };
-  const sessions = new PackageSessions<DocEngine>({
-    port,
-    vault: () => null,
-    engine: ({ crashed }) => new DocEngine({
-      port: inProcessWorker,
-      crashed,
-      fonts: { twins: async () => [], registry: registry() },
-      system: async () => [],
-    }),
-  });
-  return { sessions, file, closing };
-}
-
-/** Un fotogramma dopo il lavoro in corso, come `requestAnimationFrame`. */
-const frame = (run: () => void): (() => void) => {
-  let live = true;
-  queueMicrotask(() => live && run());
-  return () => {
-    live = false;
-  };
-};
-
 async function parts(bytes: Uint8Array): Promise<Map<string, ZipEntry>> {
   const entries = await readDirectory(new Blob([new Uint8Array(bytes)]));
   return new Map(entries.map((entry) => [entry.name, entry]));
-}
-
-/// Un evento con i campi che il campo nascosto legge: happy-dom non ha `CompositionEvent`, e il suo
-/// `ClipboardEvent` non porta dei `files`.
-function event<T extends object>(type: string, fields: T): Event & T {
-  return Object.assign(new Event(type, { bubbles: true, cancelable: true }), fields);
 }
 
 function clipboard(entries: Record<string, string>, files: File[] = []): { clipboardData: Pick<DataTransfer, "files" | "getData"> } {
@@ -217,5 +117,86 @@ describe("scrivere col motore vero (T24)", () => {
     expect([...before.keys()].filter((name) => !after.has(name))).toEqual([]);
     expect([...after.keys()].filter((name) => name.startsWith("word/media/") && !before.has(name))).toHaveLength(1);
     expect(after.get("word/media/barche.png")?.crc).toBe(before.get("word/media/barche.png")?.crc);
+  }, 60_000);
+});
+
+describe("il clic nel testo che si vede, col motore vero", () => {
+  it("in una casella e in una nota si scrive lì: anche salvato e riaperto, e Annulla lo toglie", async () => {
+    const { sessions, file, closing } = host();
+    const id = "Lettere/Lettera.docx";
+    const { ctx, surface, press, write, key, spot, sel, stories, text } = await desk(sessions, id);
+
+    let box: DocObject | null = null;
+    for (let page = 0; page < ctx.doc.pageCount() && !box; page++) box = (await ctx.doc.objects({ page })).objects.find((o) => o?.textBox) ?? null;
+    expect(box).not.toBeNull();
+    const { page, x, y, w, h } = box!;
+    await press({ page, x: x + 12, y: y + h / 2 });
+    const story = ctx.pane.selection()!.focus.story;
+    expect(story).not.toBe("body");
+    const third: DocPos = { story, path: [0], off: 3 };
+    await press(await spot(third));
+    expect(sel()).toEqual({ anchor: third, focus: third });
+    const before = await text(third);
+    const body: DocPos = { story: "body", path: [0], off: 0 };
+    const letter = await text(body);
+    await press(await spot(third));
+    await write("q");
+    expect(await text(third)).toBe(`${before.slice(0, 3)}q${before.slice(3)}`);
+    expect(await text(body)).toBe(letter);
+    await press(await spot(third));
+    await key("z", { ctrlKey: true });
+    expect(await text(third)).toBe(before);
+
+    // Trascinando fuori la scelta resta nella casella; dal testo, passando sopra la casella, resta nel testo.
+    const inside = await spot(third);
+    await press(inside, { page, x: x + w + 40, y: y + h + 30 });
+    expect(stories()).toEqual([story, story]);
+    expect(ctx.pane.selection()!.anchor).not.toEqual(ctx.pane.selection()!.focus);
+    const under = (await ctx.doc.hit(page, x + 5, y + h / 2, false, "body"))!;
+    const start = await spot({ ...under, off: 0 });
+    await press({ ...start, y: start.y + 60 });
+    expect(stories()).toEqual(["body", "body"]);
+    await press({ page, x: 80, y: y + h + 60 }, inside);
+    expect(stories()).toEqual(["body", "body"]);
+    // Maiusc e un clic nella casella, dal testo: il cursore va lì, senza una scelta fra due testi.
+    await press(inside, null, { shiftKey: true });
+    expect(sel()).toEqual({ anchor: third, focus: third });
+
+    // Esc sceglie la casella, un altro Esc la lascia nel testo.
+    expect(ctx.state.get().selectedObject).toBeNull();
+    await key("Escape");
+    expect(ctx.state.get().chosen?.kind).toBe("text");
+    expect(stories()).toEqual([box!.pos.story, box!.pos.story]);
+    await key("Escape");
+    expect(ctx.state.get().selectedObject).toBeNull();
+    expect(stories()).toEqual([box!.pos.story, box!.pos.story]);
+
+    await press(await spot(third));
+    await write("q");
+    // La nota: una nuova in cima, scritta e poi ritrovata col clic, anche a destra della sua riga corta.
+    const made = await ctx.doc.cmd("references.footnote", undefined, { selection: { anchor: body, focus: body } });
+    await write("Breve");
+    const note = made.selection.focus;
+    await press(await spot(body));
+    expect(stories()).toEqual(["body", "body"]);
+    const end = await spot({ ...note, off: note.off + 5 });
+    await press({ ...end, x: end.x + 150 });
+    await write("!");
+    expect(await text(note)).toContain("Breve!");
+
+    const gone = closing();
+    surface.destroy();
+    await gone;
+    expect(file.writes).toBeGreaterThan(0);
+    const again = sessions.acquire(id);
+    await again.ready;
+    const found = async (what: string) => (await again.engine.client.find(again.engine.docId!, what, null)).hits.map((one) => one.start.story);
+    const typed = `${before.slice(0, 3)}q${before.slice(3, 6)}`;
+    expect(await found(typed)).toHaveLength(1);
+    expect((await found(typed))[0]).not.toBe("body");
+    expect((await found("Breve!"))[0]).not.toBe("body");
+    const goneAgain = closing();
+    again.release();
+    await goneAgain;
   }, 60_000);
 });

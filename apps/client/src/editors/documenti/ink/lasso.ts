@@ -10,7 +10,7 @@ import { penCaseText } from "../../../ui/astuccio-testi";
 import { HI_COLORS, INK_COLORS, openInkBar, type InkBar } from "../../../ui/ink-selection";
 import { openLifetime } from "../../../ui/lifetime";
 import { POINTER_PRIORITY, type DxPartContext } from "../context";
-import { DocWorkerCallError } from "../engine/client";
+import { DocWorkerCallError, placeLost } from "../engine/client";
 import type { DocObject, DocPos } from "../engine/protocol";
 import { boxStyle } from "../geometry";
 import { dragInk, panInk } from "./drag";
@@ -175,7 +175,7 @@ export function mountLasso(ctx: DxPartContext, engine: InkEngineState, replay: I
     }
     if (error instanceof DocWorkerCallError && error.message.includes("can be moved")) notify(docInkText("cantMove"));
     else if (error instanceof DocWorkerCallError && error.message.includes("outline to recolour")) notify(docInkText("cantColor"));
-    else notify(docInkText("marksFailed"), "guasto");
+    else if (!placeLost(error)) notify(docInkText("marksFailed"), "guasto");
   };
 
   /** Un comando sui segni presi; poi li rilegge alle stesse posizioni (o li lascia, se non c'è più niente). */

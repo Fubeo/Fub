@@ -178,6 +178,17 @@ const item = (entries: readonly SurfaceMenuEntry[] | undefined, id: string): Sur
 };
 
 describe("il vassoio del documento (T27)", () => {
+  it("con il cursore in una casella le scorciatoie del documento valgono; con una cosa aperta sopra no", async () => {
+    const t = setup();
+    await loaded(t);
+    const bold = () => press(t.ime, "b", { ctrl: true });
+    t.ctx.keys.push({ place: true, close: () => {} });
+    expect(bold().defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(t.sent.map(({ command }) => command)).toContain("format.bold"));
+    t.ctx.keys.push({ close: () => {} });
+    expect(bold().defaultPrevented).toBe(false);
+  });
+
   it("si monta in cima al riquadro e chiede al motore lo stato dei suoi comandi", async () => {
     const t = setup();
     expect(t.root.firstElementChild).toBe(t.bar);

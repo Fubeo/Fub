@@ -44,6 +44,8 @@ export interface FakeDocWorker extends DocWorkerPort {
   readonly failLoad: (count: number) => void;
   /** I nomi delle celle scelte non valgono più, come quando un altro riquadro toglie la tabella. */
   readonly forgetCells: () => void;
+  /** Le caselle e le note non ci sono più, come quando un altro riquadro le toglie. */
+  readonly dropStories: () => void;
   /** Le pagine hanno altre misure, e con `count` sono di più o di meno: il comando dopo ne riporta l'impronta. */
   readonly measure: (page: DocPageSize, stamp: string, count?: number) => void;
 }
@@ -189,7 +191,9 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
   /** Le celle scelte per intero, coi nomi che il documento finto ha dato: qui sono tutto il testo. */
   const cells = new Set<string>();
   let lastCells = 0;
+  let stories = true;
   const take = (sel: DocSelection, text: string): DocSelection => {
+    if (sel.focus.story !== "body") return stories ? sel : caretAt(3);
     if (sel.cells === undefined) return clampSel(sel, text);
     const kept = clampSel(sel, text);
     return cells.has(sel.cells) ? { ...kept, cells: sel.cells } : { anchor: kept.anchor, focus: kept.anchor };
@@ -270,6 +274,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         if (req.selection) {
           doc.selection = take(req.selection, doc.text);
           const pure = /^(caret|select)\.|^edit\.copy$/.test(req.command);
+          if (req.selection.focus.story !== "body" && doc.selection.focus.story === "body" && !pure) return failure("story", "the text of the caret is gone");
           if (req.selection.cells !== undefined && doc.selection.cells === undefined && !pure) return failure("cells", "the chosen cells have changed");
         }
         const off = Math.min(doc.selection.focus.off, doc.text.length);
@@ -396,6 +401,8 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
         const doc = docOf(req.docId);
         if ("error" in doc) return doc;
         if (req.page !== 0) return { type: "hit", pos: null };
+        // Il testo finto è una riga sola.
+        if (req.seen && (req.y < 70 || req.y > 93)) return { type: "hit", pos: null };
         const off = Math.max(0, Math.min(Math.round((req.x - 72) / CHAR_WIDTH), doc.text.length));
         return { type: "hit", pos: at(off) };
       }
@@ -537,6 +544,7 @@ export function createFakeDocWorker(opts?: { readonly delayMs?: number; readonly
     openDocIds: () => [...docs.keys()],
     loadedFonts: () => faces,
     forgetCells: () => cells.clear(),
+    dropStories: () => void (stories = false),
     listenerCount: () => msgHandlers.size + errHandlers.size,
     simulateCrash(message = "the worker failed") {
       dead = true;

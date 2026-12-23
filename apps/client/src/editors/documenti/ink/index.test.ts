@@ -289,7 +289,7 @@ describe("l'inchiostro nel documento", () => {
 const POS = { story: "body", path: [0], off: 3 };
 const STROKE = {
   page: 0, x: 95, y: 95, w: 50, h: 40, deg: 0, flipH: false, flipV: false, pos: POS, wrap: "front", kind: "shape",
-  movable: true, resizable: true, min: 1, textBox: false, boxes: [], hf: false, svg: null, alt: "",
+  movable: true, resizable: true, min: 1, textBox: false, boxes: [], parts: [], hf: false, svg: null, alt: "",
   ink: { order: 1, tool: "pen", color: "d2332b", width: 2, paths: [[[100, 100], [120, 110], [140, 130]]] },
 } as unknown as DocObject;
 
