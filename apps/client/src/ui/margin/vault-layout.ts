@@ -1,8 +1,13 @@
 // La disposizione del margine di un vault. Appartiene al vault e non alla
 // barra, che si rifà a ogni cambio dei pannelli del documento: qui stanno lo
 // stato, l'unica lettura dal disco, le modifiche fatte prima che risponda e la
-// scrittura rimandata. La barra si iscrive e si toglie.
+// scrittura, che parte subito e che chi chiude aspetta. La barra si iscrive e si
+// toglie.
+import { isErrorKind } from "../../host/errors";
 import { api } from "../../host/ipc";
+import { t } from "../../i18n/strings";
+import { heldReason, inTime, LEAVE_WAIT_MS } from "../../state/document-session-held";
+import { declareField } from "../../state/open-fields";
 import { vaultArg } from "../../state/store";
 import type { Teardown } from "../lifetime";
 import { defaultLayout, fromInspectorTab, MARGIN_KEY, parseLayout, type MarginLayout, type MarginView } from "./model";
@@ -24,9 +29,9 @@ export interface VaultLayout {
 interface Kept extends VaultLayout {
   /// Nessuna barra, niente da leggere e niente da scrivere: si può scordare.
   readonly idle: boolean;
+  /// Quando ciò che manca al disco è scritto, o non si può scrivere.
+  landed(): Promise<void>;
 }
-
-const SAVE_AFTER = 250;
 
 function openLayout(vault: string | undefined): Kept {
   let layout = defaultLayout();
@@ -37,29 +42,81 @@ function openLayout(vault: string | undefined): Kept {
   /// La scheda del vecchio ispettore la cui view non è ancora montata.
   let legacy: string | null = null;
   let views: readonly MarginView[] = [];
-  let timer: ReturnType<typeof setTimeout> | null = null;
   let unsaved = false;
+  let reading: Promise<void> | null = null;
+  let writing: Promise<void> | null = null;
+  /// L'ultima modifica, e quella di cui si è già detto che non si scrive.
+  let edited: object = {};
+  let told: object | null = null;
+  let held: Teardown | null = null;
   const bars = new Set<() => void>();
 
   const redraw = (): void => {
     for (const bar of [...bars]) bar();
   };
 
-  const writeNow = (): void => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-    const written = layout;
-    void api.setViewState(MARGIN_KEY, written, ...vaultArg(vault)).then(
-      () => {
-        if (written === layout) unsaved = false;
-      },
-      () => {},
-    );
+  /// Finché c'è qualcosa che il disco non ha, chi porta via la pagina lo aspetta
+  /// come un campo aperto (`state/open-fields.ts`).
+  const hold = (): void => {
+    held ??= declareField({
+      name: () => t("margine.region"),
+      holds: () => true,
+      text: () => null,
+      mark: () => edited,
+      explained: () => true,
+      commit,
+    });
   };
+  const letGo = (): void => {
+    held?.();
+    held = null;
+  };
+
+  /// Una scrittura alla volta: ciò che cambia mentre è in viaggio parte dopo di
+  /// lei, e vince l'ultima disposizione. Rifiuta se il disco non la prende.
+  const write = (): Promise<void> => (writing ??= (async () => {
+    while (unsaved) {
+      const written = layout;
+      try {
+        await api.setViewState(MARGIN_KEY, written, ...vaultArg(vault));
+        if (written === layout) unsaved = false;
+      } catch (error) {
+        if (written !== layout) continue;
+        writing = null;
+        leftBehind(error);
+        throw error;
+      }
+    }
+    writing = null;
+    letGo();
+  })());
+
+  /// Un vault che l'host ha già chiuso non prende più niente, e riprovare non
+  /// serve: la modifica resta qui, e si scrive quando ci si torna.
+  const leftBehind = (error: unknown): void => {
+    if (isErrorKind(error, "not_found")) letGo();
+  };
+
+  /// La modifica è scritta, o si dice perché no: la prima volta ferma chi chiude,
+  /// la seconda riprova e lo lascia andare.
+  const commit = async (): Promise<void> => {
+    const now = edited;
+    try {
+      if (state !== "ready") await read();
+      if (held) await write();
+    } catch (error) {
+      if (!held) return;
+      if (told === now) return letGo();
+      told = now;
+      throw new Error(t("document.held_leave", { reason: heldReason(error) }));
+    }
+  };
+
   const save = (): void => {
     unsaved = true;
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(writeNow, SAVE_AFTER);
+    hold();
+    // Un rifiuto lo dice chi chiude, che riprova.
+    write().catch(() => {});
   };
 
   /// La prima volta sul computer: la scheda scelta nel vecchio ispettore
@@ -69,22 +126,27 @@ function openLayout(vault: string | undefined): Kept {
     if (legacy === null || !views.some((view) => view.id === legacy)) return;
     layout = fromInspectorTab(layout, legacy, views);
     legacy = null;
-    unsaved = true;
-    writeNow();
+    save();
   };
 
-  const read = async (): Promise<void> => {
+  /// Una lettura alla volta. Rifiuta se non riesce, e chi non la aspetta riprova
+  /// più tardi.
+  const read = (): Promise<void> => (reading ??= readSaved().finally(() => (reading = null)));
+  const start = (): void => void read().catch(() => {});
+
+  const readSaved = async (): Promise<void> => {
     state = "reading";
     let saved: unknown;
     let tab: unknown = null;
     try {
       saved = await api.viewState(MARGIN_KEY, ...vaultArg(vault));
       if (saved === null || saved === undefined) tab = await api.viewState("inspector.tab", ...vaultArg(vault));
-    } catch {
+    } catch (error) {
       // Una lettura fallita non è una disposizione che manca: non si scrive
       // niente, e si riprova alla prossima barra o alla prossima scelta.
       state = "unread";
-      return;
+      leftBehind(error);
+      throw error;
     }
     state = "ready";
     layout = saved === null || saved === undefined ? defaultLayout() : parseLayout(saved);
@@ -96,7 +158,7 @@ function openLayout(vault: string | undefined): Kept {
     if (layout !== before) {
       legacy = null;
       save();
-    }
+    } else if (!unsaved) letGo();
     redraw();
   };
 
@@ -110,32 +172,35 @@ function openLayout(vault: string | undefined): Kept {
     get idle() {
       return bars.size === 0 && state !== "reading" && pending.length === 0 && !unsaved;
     },
+    landed: () => (held ? commit() : Promise.resolve()),
     change(edit) {
       // Senza un vault la disposizione vive quanto la sua barra: un avviso
       // premuto dopo scriverebbe nel vault aperto nel frattempo.
       if (vault === undefined && bars.size === 0) return;
-      const next = edit(layout);
-      if (state !== "ready") pending.push(edit);
-      else if (next !== layout) {
+      const before = layout;
+      layout = edit(before);
+      if (state !== "ready") {
+        pending.push(edit);
+        edited = {};
+        hold();
+      } else if (layout !== before) {
         legacy = null;
+        edited = {};
         save();
       }
-      layout = next;
       redraw();
-      if (state === "unread") void read();
+      if (state === "unread") start();
     },
     attach(mounted, bar) {
       views = mounted;
       bars.add(bar);
-      if (state === "unread") void read();
+      if (state === "unread") start();
       else if (state === "ready") {
         convert();
-        if (unsaved && timer === null) save();
+        if (unsaved && !writing) save();
       }
       return () => {
         bars.delete(bar);
-        // Una scrittura in attesa parte adesso: la finestra può chiudersi.
-        if (bars.size === 0 && timer !== null) writeNow();
       };
     },
   };
@@ -152,4 +217,12 @@ export function vaultLayout(vault: string | undefined): VaultLayout {
   let own = kept.get(vault);
   if (!own) kept.set(vault, (own = openLayout(vault)));
   return own;
+}
+
+/// Le disposizioni in viaggio, dopo che i campi aperti sono già stati aspettati:
+/// una modifica può arrivare mentre la chiusura scrive il resto. Si aspetta poco, e
+/// chi non risponde non ferma nessuno.
+export async function flushMarginLayouts(): Promise<void> {
+  const landed = Promise.allSettled([...kept.values()].map((layout) => layout.landed()));
+  await inTime(landed, LEAVE_WAIT_MS).catch(() => {});
 }

@@ -8,8 +8,10 @@ import { api } from "../host/ipc";
 import { settings } from "../host/query";
 import { t } from "../i18n/strings";
 import { panes, type Pane } from "../state/document-controller-state";
+import { FileNames } from "../state/file-names";
 import { onEvent } from "../state/kernel";
 import { settingTouches } from "../state/setting-change";
+import { state, vaultArg } from "../state/store";
 import { allCommands, readBinding } from "./commands";
 import { openLifetime, type Lifetime } from "./lifetime";
 import { setTooltip } from "./tooltip";
@@ -74,7 +76,8 @@ function save(): Promise<void> {
     if (!dirty || !writable || mine !== generation) return;
     dirty = false;
     try {
-      await api.setViewState(RESUME_READ_KEY, { v: 1, max: [...maxPageByDoc] });
+      // Il vault per nome: mentre se ne apre un altro il corrente dell'host è già quello.
+      await api.setViewState(RESUME_READ_KEY, { v: 1, max: [...maxPageByDoc] }, ...vaultArg(state.vaultRoot));
     } catch (error) {
       if (mine === generation) dirty = true;
       throw error;
@@ -124,6 +127,7 @@ export async function loadReadProgress(): Promise<void> {
   pageCountByDoc.clear();
   dirty = false;
   writable = false;
+  names.reading();
   const [stored] = await Promise.all([
     api.viewState(RESUME_READ_KEY).then(
       (value) => ({ value: value as unknown }),
@@ -136,6 +140,7 @@ export async function loadReadProgress(): Promise<void> {
     writable = true;
     readStored(stored.value);
   }
+  names.read();
   paintAll();
 }
 
@@ -300,16 +305,17 @@ function moveEntry(from: string, to: string): void {
   paintAll();
 }
 
+// Un'eliminazione invece non toglie la voce: un file ripristinato, o riscritto da
+// un altro programma, ritrova la sua pagina; il tetto fa il resto.
+const names = new FileNames({ moved: moveEntry });
+
 export function mountReadProgress(lifetime: Lifetime): void {
   lifetime.add(
     onEvent("setting_changed", ({ key }) => {
       if (settingTouches(key, (k) => k === SETTING_KEY)) void rereadSetting();
     }),
   );
-  // Un'eliminazione invece non toglie la voce: un file ripristinato, o riscritto
-  // da un altro programma, ritrova la sua pagina; il tetto fa il resto.
-  lifetime.add(onEvent("document_renamed", ({ from, to }) => moveEntry(from, to)));
-  lifetime.add(onEvent("entry_renamed", ({ from, to }) => moveEntry(from, to)));
+  names.mount(lifetime);
   lifetime.add(() => {
     for (const id of [...heads.keys()]) forget(id);
     cancelSave();

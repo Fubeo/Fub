@@ -7,9 +7,12 @@ const world = vi.hoisted(() => ({
   stored: null as unknown,
   readFails: false,
   writes: [] as unknown[],
+  /// Il vault nominato da ogni scrittura.
+  vaults: [] as (string | undefined)[],
   writeFails: false,
   enabled: true as unknown,
   events: new Map<string, Set<(event: never) => void>>(),
+  any: new Set<(notice: never) => void>(),
 }));
 vi.mock("../host/ipc", () => ({
   api: {
@@ -17,10 +20,11 @@ vi.mock("../host/ipc", () => ({
       if (world.readFails) throw new Error("stato illeggibile");
       return world.stored;
     },
-    setViewState: async (_key: string, value: unknown) => {
+    setViewState: async (_key: string, value: unknown, vault?: string) => {
       if (world.writeFails) throw new Error("disco pieno");
       world.stored = value;
       world.writes.push(value);
+      world.vaults.push(vault);
     },
   },
 }));
@@ -33,10 +37,15 @@ vi.mock("../state/kernel", () => ({
     world.events.set(kind, list.add(listener));
     return () => list.delete(listener);
   },
+  onAnyEvent: (listener: (notice: never) => void) => {
+    world.any.add(listener);
+    return () => world.any.delete(listener);
+  },
 }));
 vi.mock("./commands", () => ({ allCommands: () => [], readBinding: () => "" }));
 
 import { panes, type Pane } from "../state/document-controller-state";
+import { state } from "../state/store";
 import { openLifetime, type Lifetime } from "./lifetime";
 import {
   _resetReadProgressForTest,
@@ -49,7 +58,8 @@ import {
   recordReadPage,
 } from "./read-progress";
 
-const emit = (kind: string, event: unknown): void => {
+const emit = (kind: string, event: object): void => {
+  for (const listener of world.any) listener({ event: { type: kind, ...event } } as never);
   for (const listener of world.events.get(kind) ?? []) listener(event as never);
 };
 
@@ -104,6 +114,8 @@ afterEach(() => {
   panes.clear();
   world.events.clear();
   world.writes.length = 0;
+  world.vaults.length = 0;
+  state.vaultRoot = "";
   Object.assign(world, { stored: null, readFails: false, writeFails: false, enabled: true });
   document.body.replaceChildren();
   vi.useRealTimers();
@@ -226,6 +238,21 @@ describe("l'archivio del vault", () => {
     world.stored = null;
     await loadReadProgress();
     expect(readProgressPercent("manuale.pdf", 20)).toBe(0);
+  });
+
+  it("una pagina letta mentre si apre un altro vault si scrive nel suo", async () => {
+    // L'host apre già l'altro, e una scrittura senza nome finirebbe lì: la finestra
+    // è ancora nel vault di prima, finché l'apertura non risponde.
+    state.vaultRoot = "/uno";
+    recordReadPage("manuale.pdf", 10, 20);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(world.vaults).toEqual(["/uno"]);
+    // Risposto: ciò che era in attesa del vault di prima non si scrive nel nuovo.
+    recordReadPage("manuale.pdf", 12, 20);
+    state.vaultRoot = "/due";
+    await loadReadProgress();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(world.vaults).toEqual(["/uno"]);
   });
 
   it("al massimo 400 file: escono quelli visti da più tempo", () => {

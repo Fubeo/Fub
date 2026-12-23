@@ -171,6 +171,9 @@ come tali. Un `.doc` cifrato con una password non si apre.
   riprende e lo dice.
 - **Il file è cambiato da fuori** mentre lo si modificava: Fub smette di salvare
   e chiede se tenere le proprie modifiche o quelle del disco.
+- **Il file sparisce da fuori** mentre lo si modificava: la scheda si chiude e il
+  lavoro resta in una bozza; se l'ultima modifica non è arrivata in tempo,
+  l'avviso lo dice.
 - **Il motore si guasta**: il documento si riapre da solo dall'ultima bozza.
 
 ## Il formato si vede prima di aprire
