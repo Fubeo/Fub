@@ -12,29 +12,26 @@
 n=${1:-}; [ -n "$n" ] || { echo "uso: rilancia.sh <pr | main> [--dopo]"; exit 2; }
 dopo=0; [ "${2:-}" = --dopo ] && dopo=1
 cd "$FUB_REPO" || exit 1
-rossi_di() { gh api "repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=100" -q '[.jobs[] | select(.conclusion | IN("failure", "cancelled", "timed_out"))] | length'; }
 if [ "$n" = main ]; then
-  # `corsa_main` salta le corse annullate, di solito sostituite in coda senza
-  # un solo job. Se la più recente fra le annullate dopo di lei ha job partiti,
-  # è una corsa vera fermata a metà, e si rilancia quella.
-  corse=$(corsa_main); corse=${corse%% *}
-  for c in $(gh run list --workflow ci.yml --branch main --limit 30 --json databaseId,conclusion \
-      -q '.[] | select(.conclusion == "cancelled") | .databaseId' 2>/dev/null); do
-    [ "$c" -gt "${corse:-0}" ] || break
-    if [ "$(rossi_di "$c")" -gt 0 ] 2>/dev/null; then corse=$c; break; fi
-  done
+  corse=$(corsa_main) || { echo "main: la CI non si legge adesso (GitHub non risponde?), riprova"; exit 1; }
+  corse=${corse%% *}
 else
   # Le corse con un job rosso o ancora in giro: una in giro può finire rossa.
-  corse=$(gh pr checks "$n" 2>/dev/null | awk -F'\t' '$2 == "fail" || $2 == "cancel" || $2 == "pending" {print $4}' | sed -n 's#.*/runs/\([0-9]*\)/job.*#\1#p' | sort -u)
+  # `gh` esce diverso da 0 anche con dei rossi: è illeggibile solo se non elenca niente.
+  controlli=$(gh pr checks "$n" 2>&1) || grep -q $'\t' <<<"$controlli" || [[ $controlli == *"no checks"* ]] ||
+    { echo "#$n: i controlli non si leggono adesso, riprova"; exit 1; }
+  corse=$(awk -F'\t' '$2 == "fail" || $2 == "cancel" || $2 == "pending" {print $4}' <<<"$controlli" | sed -n 's#.*/runs/\([0-9]*\)/job.*#\1#p' | sort -u)
 fi
 [ -n "$corse" ] || { echo "$n: nessun job rosso"; exit 0; }
+esito=0
 for c in $corse; do
   read -r tentativo stato < <(gh api "repos/{owner}/{repo}/actions/runs/$c" -q '"\(.run_attempt) \(.status)"')
   if [ "$stato" != completed ] && [ $dopo = 1 ]; then
     gh run watch "$c" -i 60 > /dev/null 2>&1
     read -r tentativo stato < <(gh api "repos/{owner}/{repo}/actions/runs/$c" -q '"\(.run_attempt) \(.status)"')
   fi
-  rossi=$(rossi_di "$c")
+  rossi=$([ -n "$stato" ] && job_caduti "$c") || { echo "corsa $c: non si legge adesso (GitHub non risponde?), riprova"; esito=1; continue; }
+  rossi=$(grep -c . <<<"$rossi")
   if [ "$stato" != completed ] && [ "${rossi:-0}" = 0 ]; then echo "corsa $c in giro, nessun job rosso finora"
   elif [ "$stato" != completed ]; then echo "corsa $c in giro con $rossi job rossi: rilancia.sh $n --dopo, in background"
   elif [ "${rossi:-0}" = 0 ]; then echo "corsa $c: nessun job rosso"
@@ -42,3 +39,4 @@ for c in $corse; do
   elif [ "$tentativo" -ge 2 ]; then echo "corsa $c già rilanciata: il rosso va capito (rossi.sh $n), non rilanciato"
   else gh run rerun "$c" --failed > /dev/null 2>&1 && echo "corsa $c: rilanciati $rossi job rossi" || echo "corsa $c: rilancio rifiutato"; fi
 done
+exit $esito

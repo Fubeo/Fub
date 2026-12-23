@@ -52,4 +52,5 @@ d=$FUB_REPO/.claude/worktrees/${2:-${b##*/}}
 [ -e "$d" ] && { echo "la cartella $d esiste già"; exit 1; }
 git -C "$FUB_REPO" worktree add -q --no-track -b "$b" "$d" origin/main || exit 1
 collega "$d"
+evento "ramo nuovo $b"
 echo "$d (da main $(git -C "$d" rev-parse --short HEAD); PR mie aperte: $(mie_pr)/$FUB_MAX_PR)"

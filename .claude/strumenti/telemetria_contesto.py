@@ -13,6 +13,8 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta
 
+from telemetria_base import carica, salva
+
 GIORNI_TENUTI = 21
 PRIMO_GIRO = 300 * 2 ** 20  # un registro mai letto: solo la sua coda
 GRANDE = 20_000  # un'uscita da qui in su pesa come un file intero
@@ -20,21 +22,6 @@ GRANDE = 20_000  # un'uscita da qui in su pesa come un file intero
 SALTA = re.compile(r"^(cd|export|\.|source|mkdir|echo|printf|set|true|for|do|done|then|fi|if|else|elif|while|"
                    r"local|wait|sleep|[A-Za-z_]\w*=\S*)(\s|$)")
 ASSEGNA = re.compile(r"(?:^|[;&\n]\s*)([A-Za-z_]\w*)=([^\s;&|]+)")
-
-
-def _carica(t, nome, vuoto):
-    try:
-        with open(os.path.join(t, nome)) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return vuoto
-
-
-def _salva(t, nome, dati):
-    p = os.path.join(t, nome)
-    with open(p + ".nuovo", "w") as f:
-        json.dump(dati, f, ensure_ascii=False)
-    os.replace(p + ".nuovo", p)
 
 
 def tipo(cmd):
@@ -119,8 +106,8 @@ def raccogli(cur, cartella, repo, t):
     if not os.path.isdir(cartella):
         return "contesto: nessun registro"
     posizioni = cur.setdefault("contesto", {})
-    giorni = _carica(t, "contesto.json", {})
-    aperti = _carica(t, "contesto-aperti.json", {})
+    giorni = carica("contesto.json", {}, t)
+    aperti = carica("contesto-aperti.json", {}, t)
     primo = (datetime.now() - timedelta(days=GIORNI_TENUTI)).strftime("%Y-%m-%d")
     fr = frammenti(repo)
     nuove = 0
@@ -192,14 +179,14 @@ def raccogli(cur, cartella, repo, t):
         del giorni[g]
     for x in giorni.values():
         x["letture"] = dict(Counter(x["letture"]).most_common(300))
-    _salva(t, "contesto.json", giorni)
-    _salva(t, "contesto-aperti.json", dict(list(aperti.items())[-400:]))
+    salva("contesto.json", giorni, t)
+    salva("contesto-aperti.json", dict(list(aperti.items())[-400:]), t)
     return f"contesto: {nuove} chiamate nuove"
 
 
 def _periodo(t, da):
     primo = datetime.fromtimestamp(da).strftime("%Y-%m-%d")
-    return {g: v for g, v in sorted(_carica(t, "contesto.json", {}).items()) if g >= primo}
+    return {g: v for g, v in sorted(carica("contesto.json", {}, t).items()) if g >= primo}
 
 
 def _somma(giorni):
@@ -228,6 +215,11 @@ def breve(t, da):
             f"uscite {_mila(s['out'])}")
 
 
+# Sotto questi conteggi un'abitudine corretta non occupa più il rapporto: la
+# voce torna da sola se torna l'abitudine.
+SOLITI = {"cd al repo": 10, "cd in un worktree": 10, "export PATH": 5}
+
+
 def sezione(t, da):
     giorni = _periodo(t, da)
     r = ["", "## Contesto", ""]
@@ -242,13 +234,13 @@ def sezione(t, da):
     tipi = sorted(s["tipi"].items(), key=lambda kv: -kv[1][2])[:7]
     r.append("- Le uscite per tipo di comando: " + "; ".join(
         f"{k} {v[2] / tot:.0%} ({v[0]} volte, in media {v[2] // max(v[0], 1)} car)" for k, v in tipi) + ".")
-    fr = [(k, v) for k, v in s["fram"].items() if v[0]]
+    fr = [(k, v) for k, v in s["fram"].items() if v[0] >= SOLITI.get(k, 1)]
     if fr:
         r.append("- Testo evitabile nei comandi: " + "; ".join(
             f"{k} {v[0]} volte ({_mila(v[1])} car)" for k, v in sorted(fr, key=lambda kv: -kv[1][1])) + ".")
     if s["grandi"]:
         r.append("- Le uscite più grandi: " + "; ".join(
-            f"{_mila(n)} car «{i[:70]}»" for n, _, i in s["grandi"][:5]) + ".")
+            f"{_mila(n)} car «{i[:70]}»" for n, _, i in s["grandi"][:3]) + ".")
     rip = [(b, n) for b, n in s["letture"].most_common(6) if n >= 3]
     if rip:
         r.append("- Gli stessi pezzi letti più volte: " + "; ".join(f"«{b[-70:]}» {n} volte" for b, n in rip) + ".")
@@ -278,7 +270,7 @@ def consigli(t, da):
         c.append(f"Contesto: {len(grandi)} uscite da {_mila(GRANDE)} caratteri in su (la più grande "
                  f"«{grandi[0][2][:60]}», {_mila(grandi[0][0])}): diff e file a pezzi (`--stat`, poi i file "
                  "che servono; `sed -n` sulle righe).")
-    for b, n in s["letture"].most_common(3):
-        if n >= 4:
-            c.append(f"Contesto: «{b[-70:]}» letto {n} volte: tieni ciò che serve dalla prima lettura.")
+    rip = [f"«{b[-70:]}» {n} volte" for b, n in s["letture"].most_common(3) if n >= 4]
+    if rip:
+        c.append(f"Contesto: gli stessi pezzi riletti, {', '.join(rip)}: tieni ciò che serve dalla prima lettura.")
     return c

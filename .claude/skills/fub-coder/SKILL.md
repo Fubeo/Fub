@@ -142,9 +142,13 @@ weighed most.
   questions still waiting for them in `docs/project/domande-aperte.md` (a
   choice given «for now» or a question asked gets its line in the next PR); a plan's tasks in its `Stato:` lines; queue, approvals and the guard's facts
   in the tools' state (`fub stato`).
-- Telemetry (passive, collected hourly by the guard): read the day's report
-  when it appears in the events (`fub telemetria rapporto`). Its «Dove
-  intervenire» lines, and every other change to the tools, go together in one
+- Telemetry (passive, hourly): when the inbox says «metodo», read the sheet once
+  (`fub telemetria foglio`) and answer with `fub telemetria analisi`: what went
+  well, what it cost, what can go, at most one change to try. Apply what is
+  yours to decide; limits, re-reads, quality, security and spending go to the
+  maintainer. A change of method that no file shows: `fub telemetria cambio
+  "<what>" --atteso "<measure> giù"`. A defect found: `fub telemetria difetto`.
+  Changes to the tools, «Dove intervenire» lines included, go together in one
   tools PR a week; at once only what stops the work.
 - A new session for each area: at its end, with everything sent and approved,
   tell the maintainer the moment is good for `/clear` and `/fub-coder`, and go
