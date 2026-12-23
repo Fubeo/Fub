@@ -11,7 +11,7 @@
 //   `locale.first-day-of-week`) e i valori sono i suoi (`comments.author`:
 //   `nome`/`iniziali`/`niente`; il primo giorno: `monday`…`sunday`);
 // - i caratteri vengono dalla serie montata (`themeSeries`), non da `setFont`.
-import { themeSeries } from "../../../../theme/theme";
+import { fontOf } from "../anteprima/figure";
 import type { PreviewGet } from "../anteprima/finestrina";
 import { fromHtml, registerScene } from "../anteprima/scene";
 
@@ -26,13 +26,6 @@ const list = (get: PreviewGet, key: string): string[] => {
   const value = get(key);
   return Array.isArray(value) ? value.map(String) : [];
 };
-
-/// Il carattere di una voce dei caratteri: la famiglia che la serie le dà.
-function fontOf(kind: "read" | "ui" | "mono", value: string): string {
-  const series = themeSeries();
-  const fonts = kind === "read" ? series.readingFonts : kind === "ui" ? series.uiFonts : series.monoFonts;
-  return (fonts && fonts[value]) ?? "";
-}
 
 /// Come si scrive un link nuovo: la nota aperta è Progetti/Concerto/Scaletta,
 /// il bersaglio Persone/Anna.

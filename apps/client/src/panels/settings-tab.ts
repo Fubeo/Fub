@@ -7,6 +7,7 @@
 import { plural, t } from "../i18n/strings";
 import type { ShellTabSpec } from "../state/shell-tabs";
 import type { Lifetime } from "../ui/lifetime";
+import { setReplacingBody } from "./settings-drafts";
 import { sectionAnchor } from "./settings-model";
 import { row } from "./settings-vault";
 
@@ -111,7 +112,14 @@ export function mountSettingsShellTab(
         mounted = false;
         mountPromise = null;
         callbacks.onUnmount();
-        restoreHome();
+        // Il campo col fuoco esce dal riquadro: il `change` che Chromium gli
+        // manda (WebKit no) scriverebbe una seconda volta.
+        setReplacingBody(true);
+        try {
+          restoreHome();
+        } finally {
+          setReplacingBody(false);
+        }
       });
     },
   });

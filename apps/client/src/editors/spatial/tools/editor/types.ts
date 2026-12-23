@@ -23,13 +23,6 @@ import type { DrawingPointer, DrawingTool } from "../../../../host/contract";
 import type { DrawKey } from "../../strings";
 import type { Page } from "../../painter/paint";
 
-/// Un'istanza da cui si è entrati nel suo simbolo isolato: la chiave e il
-/// posto con cui ritrovarla, come il contenitore isolato.
-export interface Entered {
-  readonly key: string;
-  readonly path: readonly number[];
-}
-
 /// Ciò che il pannello legge dagli oggetti scelti: i fatti della selezione e
 /// le sfumature dei suoi riempimenti e contorni. Si leggono la prima volta
 /// che servono, e restano finché non cambiano scena, scelta, livello,

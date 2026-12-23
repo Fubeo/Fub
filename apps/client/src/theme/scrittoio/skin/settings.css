@@ -45,7 +45,8 @@
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  background: var(--sheet);
+  /* Il fondo è quello del foglio, come nel simulatore. */
+  background: transparent;
 }
 
 .settings-scrim {

@@ -88,6 +88,9 @@ export interface Signals {
   /// mostra fuori dalla nota — esplora, schede, wikilink — le rilegge da
   /// `state/page-icons.ts`.
   "page-icons": [];
+  /// Cartella, formato delle note del giorno o primo giorno della settimana
+  /// sono cambiati: chi mostra quali note lo sono le rilegge da `state/dates.ts`.
+  dates: [];
   /// La cartella delle persone (`files.people-folder`) è cambiata: i
   /// wikilink alle persone si ridecorano (`state/people.ts`).
   people: [];

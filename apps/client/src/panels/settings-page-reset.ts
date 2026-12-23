@@ -12,9 +12,15 @@ import { notify } from "../ui/notify";
 import { icon } from "../ui/icons";
 import { setTooltip } from "../ui/tooltip";
 import { write } from "./settings";
+import { settleRows } from "./settings-writes";
 
-/// Il pulsante, o `null` se la pagina non ha voci cambiate.
-export function pageResetButton(pageTitle: string, changed: readonly SettingEntry[]): HTMLButtonElement | null {
+/// Il pulsante, o `null` se la pagina non ha voci cambiate. `rows`: tutte le voci
+/// della pagina.
+export function pageResetButton(
+  pageTitle: string,
+  changed: readonly SettingEntry[],
+  rows: readonly SettingEntry[] = changed,
+): HTMLButtonElement | null {
   if (changed.length === 0) return null;
   const button = document.createElement("button");
   button.type = "button";
@@ -22,11 +28,11 @@ export function pageResetButton(pageTitle: string, changed: readonly SettingEntr
   button.innerHTML = icon("impostazioni-ripristina");
   button.append(t("settings.group.reset"));
   setTooltip(button, t("settings.group.reset.hint", { group: pageTitle }));
-  button.addEventListener("click", () => void resetPage(pageTitle, changed));
+  button.addEventListener("click", () => void resetPage(pageTitle, changed, rows));
   return button;
 }
 
-async function resetPage(pageTitle: string, changed: readonly SettingEntry[]): Promise<void> {
+async function resetPage(pageTitle: string, changed: readonly SettingEntry[], rows: readonly SettingEntry[]): Promise<void> {
   const before = changed.map((entry) => ({ key: entry.spec.key, value: entry.value }));
   // Solo le voci davvero ripristinate: se una scrittura fallisce, `write` lo
   // dice con l'errore, e l'avviso di riuscita (e il suo «Annulla») conta
@@ -35,8 +41,11 @@ async function resetPage(pageTitle: string, changed: readonly SettingEntry[]): P
   await write(async () => {
     for (const entry of before) {
       await api.resetSetting(entry.key);
+      settleRows([entry.key]);
       done.push(entry);
     }
+    // Le altre erano già di serie: un loro testo rifiutato finisce lo stesso.
+    settleRows(rows.map((entry) => entry.spec.key));
   });
   if (done.length === 0) return;
   notify(
@@ -56,7 +65,9 @@ async function undoReset(before: readonly { key: string; value: SettingEntry["va
   const now = new Map((await settings().catch((): SettingEntry[] => [])).map((entry) => [entry.spec.key, entry]));
   await write(async () => {
     for (const { key, value } of before) {
-      if (now.get(key)?.source === "default") await api.setSetting(key, value);
+      if (now.get(key)?.source !== "default") continue;
+      await api.setSetting(key, value);
+      settleRows([key]);
     }
   });
 }

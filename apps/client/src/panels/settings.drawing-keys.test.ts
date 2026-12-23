@@ -173,6 +173,34 @@ describe("la sezione Disegno completo delle scorciatoie", () => {
     expect(JSON.parse(String(vi.mocked(api.setSetting).mock.calls[0]![1]))).toEqual({ v: 1, insieme: null, tasti: { a: "Mod-Alt-u" } });
   });
 
+  it("due tasti cambiati nello stesso giro restano tutti e due", async () => {
+    vi.mocked(api.setSetting).mockImplementation(async (_key, value) => {
+      await Promise.resolve();
+      fake.entries = [drawKeys(String(value))];
+    });
+    await openSection();
+    for (const [id, tasto] of [["a", "Mod-Alt-u"], ["b", "Mod-Alt-y"]] as const) {
+      const input = rigaDi(id).querySelector<HTMLInputElement>("input")!;
+      input.value = tasto;
+      input.dispatchEvent(new Event("change"));
+    }
+    await vi.waitFor(() => expect(api.setSetting).toHaveBeenCalledTimes(2));
+    vi.mocked(api.setSetting).mockImplementation(async () => undefined);
+    expect(JSON.parse(String(vi.mocked(api.setSetting).mock.lastCall![1])).tasti).toEqual({ a: "Mod-Alt-u", b: "Mod-Alt-y" });
+  });
+
+  it("un tasto che l'host rifiuta dice il motivo sotto la riga, e il campo torna al valore salvato", async () => {
+    await openSection();
+    vi.mocked(api.setSetting).mockRejectedValueOnce(new Error("disco pieno"));
+    const input = rigaDi("a").querySelector<HTMLInputElement>("input")!;
+    input.value = "Mod-Alt-u";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(rigaDi("a").querySelector(".setting-error")?.textContent).toContain("disco pieno"));
+    expect(rigaDi("a").querySelector(".setting-error")!.textContent).toContain("Mod-Alt-u");
+    expect(rigaDi("a").querySelector<HTMLInputElement>("input")!.value).toBe("Mod-J");
+  });
+
   it("«Azzera» toglie la modifica, e l'ultima torna al valore di serie", async () => {
     fake.entries = [drawKeys(valore({ a: "Mod-Alt-u" }))];
     await openSection();
@@ -213,7 +241,8 @@ describe("la sezione Disegno completo delle scorciatoie", () => {
     const salva = vi.fn(async () => undefined);
     const buono = JSON.stringify({ format: "vectorcraft-shortcuts", version: 1, set: "Custom", overrides: { a: "Cmd+Alt+U", z: "Cmd+9" } });
     await importaFile(new Blob([buono]), { insieme: null, tasti: {} }, salva, new Set(["a", "b"]));
-    expect(salva).toHaveBeenCalledWith({ insieme: null, tasti: { a: "Mod-Alt-U" } });
+    const [cambia] = salva.mock.calls[0]! as unknown as [(adesso: object) => object];
+    expect(cambia({ insieme: "classico", tasti: { b: "Mod-9" } })).toEqual({ insieme: null, tasti: { a: "Mod-Alt-U" } });
   });
 
   it("esporta l'insieme con la finestra di salvataggio dell'host", async () => {
