@@ -526,7 +526,6 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
   // Puntatore, fuoco e scrittura portano le voci nell'anteprima dal vivo.
   bindPreview(bodyEl, lifetime, (key) => lastEntries.find((entry) => entry.spec.key === key));
   lifetime.add(() => previewIn(bodyEl)?.dispose());
-  followSystem(lifetime, drawFigures);
   lifetime.listen(bodyEl, "input", (event) => {
     if (!isRestoringDrafts()) forgetRowError(event.target);
   });
@@ -607,6 +606,7 @@ export function mountSettings(nextHooks: Hooks, parent?: Lifetime, options: Moun
     ? mountSettingsShellTab(panelEl, lifetime, options.shellTab, {
         onMount(tabLife) {
           openedLifetime = tabLife;
+          followSystem(tabLife, drawFigures);
           syncToolbar();
           if (!panelEl.contains(document.activeElement)) {
             tabButtons().find((button) => button.dataset.settingsPage === tab)?.focus();
@@ -672,6 +672,10 @@ function isOpen(): boolean {
 
 function cleanupOpenState(): void {
   openedLifetime = null;
+  // Il corpo resta nella pagina, nascosto: senza questo l'orologio e gli
+  // osservatori dell'anteprima girerebbero a impostazioni chiuse. Riaprire
+  // ridisegna tutto.
+  previewIn(bodyEl)?.dispose();
   race.cancel();
   cancelCssSnippetsPreview();
   void cancelThemePreview();
@@ -715,6 +719,7 @@ async function open(): Promise<void> {
   enterSurface(panelEl);
   release = trapFocus(panelEl, close);
   openedLifetime = openLifetime();
+  followSystem(openedLifetime, drawFigures);
   tabButtons().find((button) => button.dataset.settingsPage === tab)?.focus();
   await render();
 }

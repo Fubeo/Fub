@@ -141,10 +141,13 @@ export function paintFigures(root: ParentNode, get: PreviewGet): void {
 }
 
 /// Tiene le finestrine nella luce e nel contrasto del sistema, dove una voce
-/// lo segue: il sistema può cambiarli con le impostazioni aperte.
+/// lo segue: il sistema può cambiarli con le impostazioni aperte. `lifetime` è
+/// quella dell'apertura: chiuse le impostazioni, nessuno ascolta più.
 export function followSystem(lifetime: Lifetime, repaint: () => void): void {
   if (typeof matchMedia !== "function") return;
   for (const query of ["(prefers-color-scheme: dark)", "(prefers-contrast: more)"]) {
-    lifetime.listen(matchMedia(query), "change", repaint);
+    // Una funzione per ogni domanda: happy-dom tiene sulla funzione il suo
+    // ascolto di `resize`, e con la stessa su due domande ne toglie uno solo.
+    lifetime.listen(matchMedia(query), "change", () => repaint());
   }
 }
