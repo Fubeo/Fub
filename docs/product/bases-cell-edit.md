@@ -10,7 +10,8 @@ cambia da fuori. Il codice è `apps/client/src/editors/base/surface.ts`
 
 Un ridisegno della tabella (un'altra nota salvata, la stessa nota cambiata da
 fuori, lo scorrimento, un indice aggiornato) rifà le celle. Il campo che si
-stava scrivendo riprende il suo testo e il fuoco, non il valore del disco.
+stava scrivendo riprende il suo testo, il fuoco e il cursore dov'era (o ciò che
+vi si era scelto), non il valore del disco.
 
 ## I numeri
 

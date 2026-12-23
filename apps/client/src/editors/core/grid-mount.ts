@@ -318,7 +318,7 @@ export function mountGrid(
   };
   const commitPending = (): CommitOutcome | Promise<CommitOutcome> => {
     const before = engine.refusal();
-    // Il testo della cella o della casella aperta, che un rifiuto porta via: l'avviso lo ridice.
+    // Il testo della cella aperta, che un rifiuto porta via: l'avviso lo ridice.
     const typed = engine.openText() || null;
     const written = engine.commitPending();
     if (!written) return commitOutcome(before, typed);
@@ -397,11 +397,11 @@ export function mountGrid(
     selectedText: () => engine.selectedText(),
     setReadOnly: (readOnly) => {
       shellReadOnly = readOnly;
-      // Il testo della cella o della casella aperta, una formula che si prova e ciò che si è
+      // Il testo della cella aperta, una formula che si prova e ciò che si è
       // premuto dopo sono di prima del blocco: entrano, e il foglio si chiude
       // dietro di loro. Se la formula è rifiutata il blocco vale lo stesso, e
       // il motore ne ridice il testo.
-      if (readOnly && (engine.holding() || engine.openText() !== null)) engine.afterHeld(applyReadOnly, applyReadOnly);
+      if (readOnly && (engine.holding() || engine.editingDraft() !== null)) engine.afterHeld(applyReadOnly, applyReadOnly);
       else applyReadOnly();
     },
     setTheme: (theme) => {

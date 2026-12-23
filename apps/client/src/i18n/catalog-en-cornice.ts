@@ -742,7 +742,6 @@ export const EN_CORNICE: Record<keyof typeof IT_CORNICE, string> = {
 "grid.object.too_large": "Too large to show",
 "grid.object.unsupported": "Fub cannot show this kind of picture",
 "grid.object.selected": "{name} selected: arrow keys move it, Delete removes it, Esc returns to the cells.",
-"grid.object.text_gone": "The text box you were typing in is gone.",
 "grid.objects.summary": "On this sheet: {list}.",
 "grid.comment.kind.thread": "Comment",
 "grid.comment.kind.note": "Note",

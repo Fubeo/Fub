@@ -269,21 +269,6 @@ describe("GridEngine con una cartella di Excel", () => {
     engine.destroy();
   });
 
-  it("scorrendo mentre si scrive in una casella il campo resta aperto, col fuoco e col testo", async () => {
-    const { engine, host, viewport } = await workbookMounted(workbookHost());
-    await widened(viewport);
-    objectAt(host, "shape:2")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-    const field = host.querySelector<HTMLTextAreaElement>(".grid-object-text-editor")!;
-    field.value = "Spese";
-    viewport.scrollLeft += 20;
-    viewport.dispatchEvent(new Event("scroll"));
-    await settle();
-    expect(host.querySelector(".grid-object-text-editor")).toBe(field);
-    expect(document.activeElement).toBe(field);
-    expect(field.value).toBe("Spese");
-    engine.destroy();
-  });
-
   it("scrive il testo di una casella sul posto con shape.setText", async () => {
     const grid = workbookHost();
     const { engine, host, viewport } = await workbookMounted(grid);
@@ -305,108 +290,6 @@ describe("GridEngine con una cartella di Excel", () => {
     expect(grid.given.map((request) => request.command.id)).toEqual(["shape.setText"]);
     expect(JSON.parse(grid.given[0].command.params)).toEqual({ id: 2, text: "Spese di casa" });
     engine.destroy();
-  });
-
-  /// La casella «Conti di casa» aperta, con `text` battuto e non scritto.
-  async function typing(text: string, more: Parameters<typeof workbookHost>[0] = {}) {
-    let base = String(xlsx.document_revision);
-    const grid = workbookHost({ base: () => base, ...more });
-    const mounted = await workbookMounted(grid, "", () => base);
-    await widened(mounted.viewport);
-    objectAt(mounted.host, "shape:2")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-    const field = mounted.host.querySelector<HTMLTextAreaElement>(".grid-object-text-editor")!;
-    field.value = text;
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    const texts = () => grid.given.filter(({ command }) => command.id === "shape.setText").map(({ command }) => ({ sheet: command.sheet, ...JSON.parse(command.params) as object }));
-    /// Un salvataggio ha cambiato i byte sotto: la cartella si riapre.
-    const reopen = (): void => {
-      base = "sha256:salvato";
-      mounted.engine.syncDoc(mounted.engine.getDoc());
-    };
-    return { ...mounted, grid, field, texts, reopen };
-  }
-
-  it("il testo di una casella aperta è in sospeso: si dice, si conferma prima di salvare o chiudere", async () => {
-    const { engine, host, field, texts } = await typing("Spese di casa");
-    const said: boolean[] = [];
-    engine.watchPending((pending) => said.push(pending));
-    expect(said).toEqual([true]);
-    expect(engine.openText()).toBe("Spese di casa");
-    const mark = engine.writesMark();
-    field.value = "Spese di tutti";
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    expect(engine.writesMark()).not.toBe(mark);
-    const written = engine.commitPending();
-    expect(written).toBeInstanceOf(Promise);
-    expect(engine.inFlight()).toBe(true);
-    await written;
-    expect(texts()).toEqual([{ sheet: "s1", id: 2, text: "Spese di tutti" }]);
-    expect(engine.getDoc()).toContain("Spese di tutti");
-    expect(host.querySelector(".grid-object-text-editor")).toBeNull();
-    expect([engine.openText(), engine.inFlight(), said[said.length - 1]]).toEqual([null, false, false]);
-    // Aperta e non cambiata non tiene niente.
-    objectAt(host, "shape:2")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-    expect([engine.openText(), engine.commitPending()]).toEqual([null, undefined]);
-    engine.destroy();
-  });
-
-  it("cambiare foglio scrive il testo della casella nel suo foglio, e resta su quello nuovo", async () => {
-    const { engine, host, texts } = await typing("Spese di casa");
-    const next = xlsx.session.sheets[1]!.id;
-    host.querySelector<HTMLElement>(`.xl-st[data-sheet-id="${next}"]`)!.click();
-    await settle();
-    expect(texts()).toEqual([{ sheet: "s1", id: 2, text: "Spese di casa" }]);
-    expect(engine.activeSheetId()).toBe(next);
-    engine.destroy();
-  });
-
-  it("confermato mentre la cartella si riapre, il testo parte dopo di lei", async () => {
-    const { engine, texts, reopen } = await typing("Spese di casa");
-    reopen();
-    await Promise.resolve();
-    await engine.commitPending();
-    expect(texts()).toEqual([{ sheet: "s1", id: 2, text: "Spese di casa" }]);
-    expect(engine.getDoc()).toContain("Spese di casa");
-    engine.destroy();
-  });
-
-  it("se la casella sparisce, o il motore rifiuta, il testo si ridice", async () => {
-    let gone = false;
-    const { engine, host, reopen } = await typing("Spese di casa", {
-      window: (window) => { if (gone) window.objects = window.objects.filter((object) => object.kind !== "shape"); },
-    });
-    const refused: (string | null)[] = [];
-    engine.watchRefused(({ text }) => refused.push(text));
-    gone = true;
-    reopen();
-    await settle();
-    await settle();
-    expect(host.querySelector(".grid-object-text-editor")).toBeNull();
-    expect(refused).toEqual(["Spese di casa"]);
-    expect(host.querySelector(".grid-notice")!.textContent).toContain("Spese di casa");
-    engine.destroy();
-
-    const other = await typing("Spese di tutti");
-    other.engine.watchRefused(({ text }) => refused.push(text));
-    other.grid.failCommand({ kind: "io", message: "no" });
-    await other.engine.commitPending();
-    expect(refused).toEqual(["Spese di casa", "Spese di tutti"]);
-    expect(other.host.querySelector(".grid-notice")!.textContent).toContain("Spese di tutti");
-    other.engine.destroy();
-  });
-
-  it("la sola lettura non butta il testo di una casella", async () => {
-    const { engine, texts, host } = await typing("Spese di casa");
-    engine.afterHeld(() => engine.setReadOnly(true));
-    await settle();
-    expect(texts()).toHaveLength(1);
-    engine.destroy();
-    const other = await typing("Spese di tutti");
-    other.engine.setReadOnly(true);
-    expect(other.host.querySelector(".grid-object-text-editor")).toBeNull();
-    expect(other.host.querySelector(".grid-notice")!.textContent).toContain("Spese di tutti");
-    expect(host.isConnected).toBe(true);
-    other.engine.destroy();
   });
 
   it("Esc e Ctrl+Invio a metà di una composizione restano al metodo d'immissione", async () => {

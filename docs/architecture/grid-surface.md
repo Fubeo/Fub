@@ -381,10 +381,9 @@ successivo, Esc torna alle celle. Selezionato, si sposta con le frecce (Maiuscol
 trascinandolo, si misura con le maniglie, si cancella con Canc; Invio o F2 aprono il testo di una
 casella di testo, che Ctrl+Invio o l'uscita scrivono ed Esc lascia: si scrive com'è disegnato (voce,
 margine, allineamento, altezza nella casella), col cursore sulla lettera del doppio clic, e il foglio
-non scorre per aprirla. Anche quel testo è in sospeso, fuori dalla bozza come una formula: si scrive
-prima di salvare, chiudere, cambiare foglio o passare in sola lettura, e un rifiuto lo ridice. Lo
-spostamento si mostra subito e diventa un solo comando `object.move`; se non entra l'oggetto torna
-dov'era. Con un oggetto selezionato la barra mostra le schede contestuali del grafico e della forma.
+non scorre per aprirla. Lo spostamento si mostra subito e diventa un solo comando `object.move` (cella
+dell'angolo, scarto e misura nei pixel del file); se non entra l'oggetto torna dov'era. Con un oggetto
+selezionato la barra mostra le schede contestuali del grafico e della forma.
 
 ## La revisione
 

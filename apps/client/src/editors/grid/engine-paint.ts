@@ -157,8 +157,6 @@ export const paintMethods = {
     this._settleWritten();
     // I segni, ognuno nel livello della zona dove cade.
     const drawing: Drawing = new Map();
-    const writing = this._objectText?.field;
-    const held = writing !== undefined && document.activeElement === writing;
     this._objectElements(drawing);
     this._updateMarks(range);
     this._resizeMarks(drawing);
@@ -176,9 +174,6 @@ export const paintMethods = {
       const drawn = [...container.children].filter((element) => !this._marks.owns(element) && element !== host) as HTMLElement[];
       this._reconcile(container, drawn, drawing.get(container) ?? [], host.parentElement === container ? host : null);
     }
-    // Il testo di una casella sta dentro il suo oggetto, che si rifà scorrendo:
-    // il campo resta quello, e riprende il fuoco invece di chiudersi.
-    if (held && writing.isConnected && document.activeElement !== writing) writing.focus({ preventScroll: true });
     this._fitResizeLabel();
     const editing = this._editing?.owner === "cell" ? this._editing : null;
     if (editing) {

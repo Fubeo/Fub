@@ -593,7 +593,6 @@ export const leapMethods = {
       }
       const editing = this._editing;
       if (editing && editing.draft !== editing.original) this._finishEditing(true, "input", false);
-      this._finishObjectText(true);
       run();
     };
     if (!leap || leap.inside) step();

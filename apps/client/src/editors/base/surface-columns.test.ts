@@ -7,6 +7,7 @@
 // mostra i riepiloghi che dà `derive`.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IndexQuery, IndexResult } from "../../host/contract";
+import { forwardNotice } from "../../state/kernel";
 import { closeContextMenu } from "../../ui/menu";
 import { Closing } from "../../state/document-session-held";
 import { commitFields, fieldsHold } from "../../state/open-fields";
@@ -162,6 +163,25 @@ describe("il menu della colonna nella superficie", () => {
       field.setSelectionRange(1, 3);
       field.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
       expect([field.selectionStart, field.selectionEnd]).toEqual([1, 3]);
+    } finally { done(); }
+  });
+
+  it("dopo un ridisegno il cursore torna dov'era nel numero, e una scelta resta quella", async () => {
+    const { host, done } = mount([{ name: "Tabella", type: "table", keys: {} }]);
+    try {
+      await ready(host);
+      const find = () => [...host.querySelectorAll<HTMLInputElement>(".base-table tbody input")].find((each) => each.value.replace(/\D/gu, "") === "1200")!;
+      for (const [start, end] of [[2, 2], [1, 3], [0, 4]] as const) {
+        const field = find();
+        field.focus();
+        field.setSelectionRange(start, end);
+        forwardNotice({ event: { type: "document_changed", id: "Opere/Campo.md", changes: { aspects: ["frontmatter"], properties: ["stato"], tags_added: [], tags_removed: [] } }, origin: { actor: { kind: "kernel" }, batch: null } });
+        await vi.waitFor(() => expect(field.isConnected).toBe(false));
+        await settled(host);
+        const again = find();
+        expect(document.activeElement).toBe(again);
+        expect([again.value, again.selectionStart, again.selectionEnd]).toEqual(["1200", start, end]);
+      }
     } finally { done(); }
   });
 

@@ -761,7 +761,6 @@ export const IT_CORNICE = {
 "grid.object.too_large": "Troppo grande per mostrarlo",
 "grid.object.unsupported": "Fub non mostra questo tipo d'immagine",
 "grid.object.selected": "{name} selezionato: le frecce lo spostano, Canc lo elimina, Esc torna alle celle.",
-"grid.object.text_gone": "La casella in cui scrivevi non c'è più.",
 "grid.objects.summary": "Sul foglio: {list}.",
 "grid.comment.kind.thread": "Commento",
 "grid.comment.kind.note": "Nota",

@@ -214,8 +214,19 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<st
 }
 
 /// Il posto del fuoco nella tabella, per ritrovarlo dopo un ridisegno: la cella
-/// (la nota e la colonna) o la griglia. Un fuoco fuori dalla tabella non ne ha.
-type TableFocus = { readonly doc: string; readonly column: string } | "grid";
+/// (la nota e la colonna, e nel suo campo la scelta) o la griglia. Un fuoco
+/// fuori dalla tabella non ne ha.
+type TextChoice = readonly [start: number, end: number, direction: "forward" | "backward" | "none"];
+type TableFocus = { readonly doc: string; readonly column: string; readonly choice?: TextChoice } | "grid";
+/// Il fuoco che la Base ridà a una cella: il cursore torna dov'era (`choice`), o
+/// in fondo. Non si sceglie tutto come arrivando con Tab: la battuta dopo
+/// cancellerebbe il valore.
+function refocus(control: HTMLElement, choice?: TextChoice): void {
+  control.focus({ preventScroll: true });
+  if (!(control instanceof HTMLInputElement) || control.type !== "text" || document.activeElement !== control) return;
+  const end = control.value.length;
+  control.setSelectionRange(...(choice ?? [end, end, "none"] as const));
+}
 const draftKey = (doc: string, column: string): string => `${doc}\u0000${column}`;
 function tableFocusOf(target: Element | null): TableFocus | null {
   if (target === null || target.closest(".base-table-viewport") === null) return null;
@@ -223,7 +234,10 @@ function tableFocusOf(target: Element | null): TableFocus | null {
   const doc = cell?.parentElement?.dataset.doc;
   if (cell === null || doc === undefined) return "grid";
   const column = cell.dataset.cell === "0" ? FILE_COLUMN : cell.querySelector<HTMLElement>("[data-column]")?.dataset.column;
-  return column === undefined ? "grid" : { doc, column };
+  if (column === undefined) return "grid";
+  if (!(target instanceof HTMLInputElement) || target.type !== "text") return { doc, column };
+  const end = target.value.length;
+  return { doc, column, choice: [target.selectionStart ?? end, target.selectionEnd ?? end, target.selectionDirection ?? "none"] };
 }
 
 export function mountBaseSurface(
@@ -811,7 +825,7 @@ export function mountBaseSurface(
     const row = [...body.querySelectorAll<HTMLElement>("[data-doc]")].find((each) => each.dataset.doc === doc && each.querySelector(".base-cell") !== null);
     const field = [...(row?.querySelectorAll<HTMLElement>(".base-cell") ?? [])].find((each) => each.dataset.column === column);
     const control = field?.querySelector<HTMLElement>("input, button");
-    if (control) control.focus({ preventScroll: true });
+    if (control) refocus(control);
     else root.focus({ preventScroll: true });
   };
   // Le celle in conflitto, sopra le righe: una scelta per cella, come il
@@ -1527,7 +1541,7 @@ export function mountBaseSurface(
         const cell = at > 0 || wanted.column === FILE_COLUMN ? row?.querySelector(`td[data-cell="${at}"]`) : null;
         const control = cell?.querySelector<HTMLElement>("input, button");
         if (control) {
-          control.focus({ preventScroll: true });
+          refocus(control, wanted.choice);
           if (document.activeElement === control) return;
         }
       }
