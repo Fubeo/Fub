@@ -123,6 +123,13 @@ MutationObserver.prototype.disconnect = function () {
   disconnect.call(this);
 };
 
+/// Quanti ascolti ha adesso ogni posto che ne ha appesi.
+function byPlace(): Map<string, number> {
+  const places = new Map<string, number>();
+  for (const who of hanging.values()) places.set(who, (places.get(who) ?? 0) + 1);
+  return places;
+}
+
 let stop: (() => void) | null = null;
 
 async function settle(rounds = 6): Promise<void> {
@@ -179,7 +186,13 @@ describe("la shell chiusa non lascia ascolti", () => {
     const panel = document.querySelector<HTMLElement>("#settings-panel")!;
     const body = document.querySelector<HTMLElement>("#settings-body")!;
     const figures = (): number => [...hanging.values()].filter((who) => who.includes("anteprima/figure.ts")).length;
-    const left: number[] = [];
+    // Per posto e non in totale: mentre si apre e si chiude, la shell fa anche
+    // altro. Il grafo si scalda da solo nei momenti liberi, una volta, e per tre
+    // fotogrammi ascolta tema e luce: su una macchina lenta cade in un giro
+    // qualunque. Un posto nuovo quindi è lecito; uno che c'era già e cresce è
+    // un ascolto che a ogni giro si somma.
+    const seen = new Map<string, number>();
+    const grown: string[] = [];
     expect(figures()).toBe(0);
     for (let round = 0; round < 4; round += 1) {
       document.querySelector<HTMLElement>("#open-settings")!.click();
@@ -195,10 +208,13 @@ describe("la shell chiusa non lascia ascolti", () => {
       await settle();
       expect(dispose).toHaveBeenCalled();
       expect(figures()).toBe(0);
-      left.push(hanging.size);
+      for (const [place, count] of byPlace()) {
+        const before = seen.get(place);
+        if (before === undefined) seen.set(place, count);
+        else if (count > before) grown.push(`giro ${round + 1}, da ${before} a ${count}: ${place}`);
+      }
     }
-    // Il primo giro può montare parti che restano per tutta la shell.
-    expect(new Set(left.slice(1)).size).toBe(1);
+    expect(grown).toEqual([]);
   });
 
   it("con l'elenco dei file ancora in arrivo", async () => {
