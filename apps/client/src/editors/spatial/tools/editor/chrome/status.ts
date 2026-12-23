@@ -14,8 +14,7 @@ import { plural, t } from "../../../strings";
 import type { Point } from "../../../scene/matrix";
 import type { EditorContext } from "../context";
 import { editSymbol, exitSymbol } from "../symbol-mode";
-import { SUL_LIVELLO_CORRENTE } from "../../../completo/esegui";
-import { livelloMuto } from "../../../motore/livello-gesto";
+import { livelloMuto, SUL_LIVELLO_CORRENTE } from "../../../motore/livello-gesto";
 import { creaMenuZoom, isComandoVista, type ComandoVista } from "./zoom-menu";
 import { COMANDO_ZOOM_SCELTA, comandoVisualizza, isComandoVisualizza, statoVisualizza, voceVisualizza, type ComandoVisualizza } from "./visualizza";
 

@@ -13,6 +13,10 @@ import type { EditorContext } from "../tools/editor/context";
 import { ricorda } from "../tools/editor/follow-layer";
 import { layerRefusal, layerTitle } from "../tools/editor/helpers";
 
+/// Il comando che vale sul livello corrente, che sta nel client: lo manda col
+/// suo id di Fub (`layer`), e il ponte lo toglie prima del motore.
+export const SUL_LIVELLO_CORRENTE = "disegno.object.arrange.sendToCurrentLayer";
+
 /// Gli strumenti del motore che mettono nel livello corrente un oggetto nuovo.
 /// Gli altri cambiano ciò che c'è, dove sta. Il Pennello tondo no: il suo
 /// comando non porta il livello (`pennello-tondo.ts`).

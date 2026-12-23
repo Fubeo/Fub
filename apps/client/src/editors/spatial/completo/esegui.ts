@@ -16,6 +16,7 @@ import type { InFila } from "../motore/fila";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { ArgomentiRifiutati } from "../motore/sessione";
 import { motivoDellaRisposta, perduta } from "../motore/in-viaggio";
+import { SUL_LIVELLO_CORRENTE } from "../motore/livello-gesto";
 import { motivoDelRifiuto } from "../motore/rifiuto";
 import type { Op } from "../scene/ops";
 import { t } from "../strings";
@@ -138,10 +139,6 @@ const SUI_PUNTI_SCELTI: ReadonlySet<string> = new Set([
   "disegno.path.moveAnchors",
   "disegno.path.deleteAnchors",
 ]);
-
-/// Il comando che vale sul livello corrente, che sta nel client: lo manda col
-/// suo id di Fub (`layer`), e il ponte lo toglie prima del motore.
-export const SUL_LIVELLO_CORRENTE = "disegno.object.arrange.sendToCurrentLayer";
 
 /// Il valore di partenza del comando `id`: quello fisso della voce, più i punti
 /// scelti adesso per un comando che li usa e non li ha già, o il livello
