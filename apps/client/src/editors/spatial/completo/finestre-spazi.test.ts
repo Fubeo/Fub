@@ -73,7 +73,7 @@ describe("la finestra delle Opzioni spazi vuoti… (riga ui.livePaintGapOptions)
     });
     // La lettura è andata sul gruppo scelto, e nessun comando ha cambiato niente.
     expect(comando).toHaveBeenCalledTimes(1);
-    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "livePaint.info", selection: ["g1"] }));
+    expect(comando).toHaveBeenCalledWith(expect.objectContaining({ id: "livePaint.info", selection: ["g1"] }), { nonScrive: true });
     c.chiudi();
   });
 

@@ -5,21 +5,22 @@
 /// file chiuso, cancellato, il vault cambiato), e con il file rinominato resta.
 ///
 /// La cella tiene la chiave del livello (il suo id di Fub, o `@posto` se non ne
-/// ha) e il suo posto fra i figli della radice; chi la legge ritrova il livello
-/// nella scena di adesso (`controls.ts`). Un livello che non c'è più non la
-/// svuota: finché manca si disegna nel livello in cima, e se torna (annulla)
-/// torna corrente.
+/// ha) e il testo del disegno in cui quella chiave vale; chi la legge ritrova il
+/// livello nella scena di adesso (`tools/editor/follow-layer.ts`). Un livello
+/// che non c'è più non la svuota: finché manca si disegna nel livello in cima, e
+/// se torna (annulla) torna corrente.
 
-/// Il livello scelto: la sua chiave e il suo posto fra i figli della radice.
+/// Il livello scelto: la sua chiave, e il testo (a LF) a cui si riferisce.
 export interface LivelloScelto {
   readonly key: string;
-  readonly at: number;
+  readonly text: string;
 }
 
 /// La cella del livello corrente di un disegno.
 export interface CellaLivello {
   get(): LivelloScelto | null;
-  /// Scrive il livello scelto; chi ascolta lo sa solo se cambia.
+  /// Scrive il livello scelto; chi ascolta lo sa solo se cambia la chiave, non
+  /// se la stessa vale per un testo nuovo.
   set(scelto: LivelloScelto | null): void;
   /// `ascolta` sente ogni cambio, anche quelli di un altro editor; il valore
   /// restituito smette.
@@ -34,8 +35,9 @@ export function cellaLivello(): CellaLivello {
   return {
     get: () => scelto,
     set(nuovo) {
-      if (nuovo === scelto || (nuovo !== null && scelto !== null && nuovo.key === scelto.key && nuovo.at === scelto.at)) return;
+      const uguale = nuovo?.key === scelto?.key;
       scelto = nuovo;
+      if (uguale) return;
       for (const ascolta of [...chi]) ascolta();
     },
     ascolta(ascolta) {

@@ -18,6 +18,7 @@
 import type { DrawingOutcome } from "../../../host/contract";
 import type { Point } from "../scene/matrix";
 import type { Elem } from "../scene/serialize";
+import type { InViaggio } from "./in-viaggio";
 import type { ArgomentiRifiutati, RispostaMotore, SessioneMotore } from "./sessione";
 
 /// Il nome dello strumento nella colonna (`completo/colonna.ts`, `motore:…`).
@@ -59,6 +60,8 @@ export function segnoDelTratto(punti: readonly Point[]): Elem {
 
 /// Ciò che la coda chiede a chi la usa.
 export interface GommaPuntiDipendenze {
+  /// Dove si dichiarano i tratti in coda, per chi chiude.
+  readonly inViaggio?: InViaggio | undefined;
   /// La sessione del motore, pronta; `null` se il motore non c'è o non risponde.
   readonly sessione: () => Promise<SessioneMotore | null>;
   /// La selezione adesso, come id del motore.
@@ -84,6 +87,7 @@ export class CodaGommaPunti {
     const pulito = tratto(punti);
     if (pulito === null || !this.aperta) return;
     this.coda = this.coda.then(() => this.esegui(pulito)).catch(() => this.dici("draw.gomma_punti.assente"));
+    void this.dip.inViaggio?.segue(this.coda);
   }
 
   /// Chiude la coda: le chiamate in volo non applicano più il loro esito.

@@ -454,6 +454,7 @@ export function installToolbar(ctx: EditorContext): void {
     onToggle: (key, what) => ctx.toggleRow(key, what === "lock" ? "locked" : "hidden"),
     canRename: (key) => ctx.canRename(key),
     onRename: (key, name) => ctx.renameRow(key, name),
+    onNameLost: (name) => ctx.announce(t("draw.objects.rename.lost", { name })),
     canMove: (keys, drop) => {
       const plan = ctx.placing(keys, drop);
       return plan !== null && typeof plan !== "string";
@@ -524,6 +525,7 @@ export function installToolbar(ctx: EditorContext): void {
     onGo: (key) => ctx.goToObject(key),
     onFix: (problem) => ctx.fixProblem(problem),
     onDescribe: (key, text) => ctx.describeImage(key, text),
+    onDescribeLost: (text) => ctx.announce(t("draw.access.describe.lost", { text })),
     onDecorative: (key) => ctx.decorateImage(key),
     onMove: (key, later, confirmed) => ctx.moveInReading(key, later, confirmed),
     onLeave: () => surface.focus({ preventScroll: true }),

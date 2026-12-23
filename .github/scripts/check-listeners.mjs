@@ -59,6 +59,11 @@ const ALLOWED_TIMER_FILES = new Set([
   // la scrittura che ne parte cominci: il timer muore con la promessa che
   // risolve, e chi chiude la attende (`leaveField`).
   "apps/client/src/state/hold-surfaces.ts",
+  // Una scrittura del disegno finita resta in viaggio per un giro, il tempo che
+  // chi l'ha chiesta la metta nel documento: il timer di zero muore con la
+  // promessa che risolve, e chi chiude la attende. Cancellarlo allo smontaggio
+  // lascerebbe chi chiude ad aspettare una promessa che non si risolve più.
+  "apps/client/src/editors/spatial/motore/in-viaggio.ts",
 ]);
 
 /// I file in cui un ascoltatore sul globale non ha bisogno di una `Lifetime`.

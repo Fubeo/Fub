@@ -54,6 +54,7 @@ import {
   refreshComponents,
   type Components,
 } from "../state/components";
+import { recordBeforeSwitchOff } from "../state/before-switch-off";
 import { on } from "../state/store";
 import { proofDictionaryGap, type ProofDictionaryGap } from "../editors/core/proof-host";
 import { newKindLabel, newKinds, type NewKind } from "../ui/commands";
@@ -727,6 +728,16 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
     return api.componentsApply(action, really);
   }
 
+  /// Prima di spegnere `off`, chi li usa registra ciò che ha ancora aperto (il
+  /// testo che si scrive su un disegno). Falso se qualcosa non è entrato: non si
+  /// spegne niente, e si dice perché.
+  async function recorded(off: readonly string[]): Promise<boolean> {
+    const refused = await recordBeforeSwitchOff(off);
+    if (refused.length === 0) return true;
+    say(t("components.refused.held", { reason: refused.map(({ doc, reason }) => t("document.held", { doc, reason })).join("; ") }), true);
+    return false;
+  }
+
   /// L'esito di una scelta applicata: gli avvisi dell'host, i componenti
   /// accesi con lei, e il ricaricamento di ciò che i bundle registrano.
   async function applied(result: ComponentsApplied, item?: ComponentRow): Promise<void> {
@@ -782,7 +793,7 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
         okLabel: plural(trial.da.length + 1, "components.off.ok.one", "components.off.ok"),
         danger: true,
       });
-      if (!yes) return;
+      if (!yes || !(await recorded([item.id, ...trial.da]))) return;
       await applied(await apply({ azione: "spegni", id: item.id, anche_questi: true }, true), item);
       return;
     }
@@ -790,6 +801,7 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
       say(refusal(trial));
       return;
     }
+    if (!(await recorded([item.id, ...trial.effetto.spenti_anche]))) return;
     await applied(await apply({ azione: "spegni", id: item.id }, true), item);
   }
 
@@ -806,13 +818,18 @@ export function mountComponentsPage(lifetime: Lifetime, hooks: ComponentsPageHoo
         title: t("components.profile.ask_title", { name: profile.etichetta }),
         okLabel: plural(off.length, "components.off.ok.one", "components.off.ok"),
       });
-      if (!yes) return;
+      if (!yes || !(await recorded(off))) return;
     }
     await applied(await apply(action, true));
   }
 
   async function answer(choice: "togli" | "tieni"): Promise<void> {
-    await applied(await apply({ azione: "rispondi", orfani: choice, ids: [] }, true));
+    const action: ComponentAction = { azione: "rispondi", orfani: choice, ids: [] };
+    if (choice === "togli") {
+      const trial = await apply(action, false);
+      if (trial.risposta !== "rifiuto" && !(await recorded(trial.effetto.spenti_anche))) return;
+    }
+    await applied(await apply(action, true));
   }
 
   return {

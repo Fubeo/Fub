@@ -57,7 +57,15 @@ disegno disegnano nello stesso livello, e la scelta resta quando l'editor si
 rimonta o il file si rilegge, finché il documento resta aperto. Se il livello
 corrente se ne va (cancellato da un altro riquadro, dal testo, annullato) si
 disegna nel livello più alto che si vede e non è bloccato; se torna, con
-Annulla o Ripeti, torna corrente. Nel Completo, Oggetto › Disponi › **Sposta sul
+Annulla o Ripeti, torna corrente. Lo stesso vale per un livello che un altro
+programma ha scritto senza un id: se dopo un cambio da fuori Fub non lo
+riconosce con certezza, il pulsante mostra il livello più alto invece di
+indicarne un altro. In un livello così, se non è quello in cui il Completo
+disegnerebbe da sé, i suoi strumenti si fermano e un avviso offre **Prepara il
+livello**: un passo che si annulla e non cambia il disegno, poi ci si disegna.
+Un nome che si sta scrivendo resta sul suo oggetto anche
+se il disegno cambia da fuori; se l'oggetto se ne va, un annuncio dice il nome
+non dato. Nel Completo, Oggetto › Disponi › **Sposta sul
 livello corrente** porta gli oggetti scelti in cima a quel livello; un livello
 corrente nascosto o bloccato non li riceve, e l'annuncio dice perché.
 

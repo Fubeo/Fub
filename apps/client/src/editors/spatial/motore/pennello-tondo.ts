@@ -14,6 +14,7 @@
 import type { DrawingOutcome } from "../../../host/contract";
 import type { Point } from "../scene/matrix";
 import type { Elem } from "../scene/serialize";
+import type { InViaggio } from "./in-viaggio";
 import type { ArgomentiRifiutati, RispostaMotore, SessioneMotore } from "./sessione";
 
 /// Lo strumento del motore del pennello tondo (la sua riga della mappa è `blobBrush`).
@@ -56,6 +57,8 @@ export function segnoDelColpo(punti: readonly Point[], colore: string): Elem {
 
 /// Ciò che la coda chiede a chi la usa.
 export interface PennelloDipendenze {
+  /// Dove si dichiarano i tratti in coda, per chi chiude.
+  readonly inViaggio?: InViaggio | undefined;
   /// La sessione del motore, pronta; `null` se il motore non c'è o non risponde.
   readonly sessione: () => Promise<SessioneMotore | null>;
   /// Applica l'esito del comando (operazioni, selezione, rifiuto).
@@ -79,6 +82,7 @@ export class CodaPennello {
     const pulito = colpo(punti);
     if (pulito === null || !this.aperta) return;
     this.coda = this.coda.then(() => this.esegui(pulito, colore)).catch(() => this.dici("draw.pennello.assente"));
+    void this.dip.inViaggio?.segue(this.coda);
   }
 
   /// Chiude la coda: le chiamate in volo non applicano più il loro esito.

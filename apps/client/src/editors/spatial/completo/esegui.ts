@@ -15,6 +15,7 @@ import { apriFinestra, type Esegui, type EsitoComando, type FinestraOpzioni, typ
 import type { InFila } from "../motore/fila";
 import type { MotoreDelDisegno } from "../motore/gesti";
 import type { ArgomentiRifiutati } from "../motore/sessione";
+import { motivoDellaRisposta, perduta } from "../motore/in-viaggio";
 import { motivoDelRifiuto } from "../motore/rifiuto";
 import type { Op } from "../scene/ops";
 import { t } from "../strings";
@@ -140,7 +141,7 @@ const SUI_PUNTI_SCELTI: ReadonlySet<string> = new Set([
 
 /// Il comando che vale sul livello corrente, che sta nel client: lo manda col
 /// suo id di Fub (`layer`), e il ponte lo toglie prima del motore.
-const SUL_LIVELLO_CORRENTE = "disegno.object.arrange.sendToCurrentLayer";
+export const SUL_LIVELLO_CORRENTE = "disegno.object.arrange.sendToCurrentLayer";
 
 /// Il valore di partenza del comando `id`: quello fisso della voce, più i punti
 /// scelti adesso per un comando che li usa e non li ha già, o il livello
@@ -175,7 +176,10 @@ export async function chiamaConArgomenti(
   lettura = false,
 ): Promise<DrawingOutcome | ArgomentiRifiutati | null> {
   if (dipendenze.motore === null) return null;
-  const sessione = await dipendenze.motore.pronta(ATTESA_MOTORE_MS);
+  const pronta = dipendenze.motore.pronta(ATTESA_MOTORE_MS);
+  // Chi chiude sa del comando da subito, anche mentre il motore si apre.
+  if (!lettura && !anteprima) void dipendenze.motore.inViaggio?.segue(pronta, (sessione) => (sessione === null ? motivoDellaRisposta(null) : null));
+  const sessione = await pronta;
   if (sessione === null) return null;
   const richiesta = { id, selection: [...dipendenze.selezione()], value: valore, preview: anteprima };
   const esito = await (lettura ? sessione.comando(richiesta, { lettura }) : sessione.comando(richiesta));
@@ -343,7 +347,10 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
     });
   }
 
-  // Senza finestra il comando aspetta la famiglia, e lo si vede.
+  // Senza finestra il comando parte adesso, da qualunque parte lo si chieda (un
+  // tasto, il menu, un clic): chi chiude lo sa prima che la famiglia arrivi.
+  const partito = dipendenze.motore?.inViaggio?.parte();
+  // Il comando aspetta la famiglia, e lo si vede.
   if (dipendenze.carica.stato(voce.famiglia).kind !== "pronta") {
     dipendenze.annuncia(t("draw.completo.key.waiting"));
   }
@@ -351,6 +358,7 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
     if (dipendenze.vita.closed) return false;
     if (stato.kind !== "pronta") {
       dipendenze.annuncia(t("draw.window.failed"));
+      partito?.(perduta(t("draw.window.failed")));
       return false;
     }
     const parti = async (): Promise<boolean> => {
@@ -367,7 +375,10 @@ export function eseguiVoce(voce: VoceIndice, dipendenze: DipendenzeComando, altr
     const andato = await dipendenze.inFila(parti, () => {
       if (!dipendenze.vita.closed) dipendenze.annuncia(t("draw.queued"));
     });
-    if (andato === null && !dipendenze.vita.closed) dipendenze.annuncia(t("draw.window.unanswered"));
+    if (andato === null && !dipendenze.vita.closed) {
+      dipendenze.annuncia(t("draw.window.unanswered"));
+      partito?.(perduta(t("draw.window.unanswered")));
+    }
     return andato === true;
-  });
+  }).finally(() => partito?.());
 }
