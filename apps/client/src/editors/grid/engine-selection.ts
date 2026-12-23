@@ -26,11 +26,13 @@ export const selectionMethods = {
 
   _syncFormulaBar(this: GridEngine): void {
     if (!this._workbook) return;
-    const bytes = this._workbookCell(this._active())?.bytes;
+    const editing = this._editing;
+    // Ciò che si scrive nella barra resta suo anche se la scelta si sposta.
+    if (editing?.owner === "formula") return;
+    const bytes = this._workbookCell(editing?.position ?? this._active())?.bytes;
     this._formulaEditor.setReadOnly(this._readOnly || Boolean(bytes?.lock));
     // Con una cella aperta la barra ne ripete la bozza.
-    const draft = this._editing?.owner === "cell" ? this._editing.draft : null;
-    this._formulaEditor.setDoc(draft ?? localInput(bytes?.input ?? "", this._decimal));
+    this._formulaEditor.setDoc(editing?.draft ?? localInput(bytes?.input ?? "", this._decimal));
   },
 
   /// La selezione da disegnare e da dare ai comandi: con le unioni intere.

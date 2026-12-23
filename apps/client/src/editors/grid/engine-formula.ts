@@ -186,10 +186,9 @@ export const formulaMethods = {
   _openFormulaBar(this: GridEngine): void {
     // Il fuoco che ci torna (`_leaveLeap`) ritrova la bozza.
     if (this._editing?.owner === "formula") return;
-    // Dalla cella aperta alla barra la bozza passa con lei.
-    const draft = this._editing?.draft;
-    if (draft !== undefined) this._finishEditing(false, "input", false);
-    this._beginEditing("formula", this._active(), draft, "edit");
+    // Dalla cella aperta alla barra la bozza passa con lei (`_beginEditing`),
+    // e resta della sua cella anche se la scelta si è spostata.
+    this._beginEditing("formula", this._editing?.position ?? this._active());
   },
 
   /// ✓: conferma senza spostarsi.

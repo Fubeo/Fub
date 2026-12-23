@@ -388,3 +388,48 @@ describe("da dove vengono le celle copiate", () => {
       .toEqual({ doc: "conti.xlsx", sheet: "Conti", range: "A2" });
   });
 });
+
+describe("la sola lettura della shell con una cella aperta", () => {
+  /// Il foglio con `text` battuta e non confermata nella prima cella.
+  async function writing(text: string) {
+    const mounted = await mountSheet(false, {
+      evaluate: (formula) => {
+        if (formula.endsWith("/)")) throw { kind: "bad_args", message: "Formula parse error" };
+      },
+    });
+    mounted.viewport.focus();
+    mounted.key({ key: text[0]! });
+    const editor = findTextEditorOrThrow(mounted.host.querySelector<HTMLElement>(".grid-cell-editor")!);
+    editor.dispatch({ changes: { from: editor.state.doc.length, insert: text.slice(1) }, userEvent: "input" });
+    const turns = async () => { for (let turn = 0; turn < 12; turn += 1) await settle(); };
+    return { ...mounted, turns };
+  }
+
+  it.each(["9", "=(1+1)"])("%s: si scrive, e poi il foglio si chiude", async (text) => {
+    const { surface, root, grid, notice, turns } = await writing(text);
+    surface.setReadOnly!(true);
+    await turns();
+    expect(grid.applied.flatMap(({ patches }) => patches.map(({ after }) => after))).toEqual([text]);
+    expect(root.dataset.readOnly).toBe("true");
+    expect(notice().textContent).not.toContain(t("grid.draft.locked"));
+  });
+
+  it("una formula rifiutata: il foglio si chiude lo stesso, e l'avviso la riporta", async () => {
+    const { surface, root, grid, notice, turns } = await writing("=(1/)");
+    surface.setReadOnly!(true);
+    await turns();
+    expect(grid.applied).toEqual([]);
+    expect(root.dataset.readOnly).toBe("true");
+    expect(notice().textContent).toContain(t("grid.workbook.refused_text", { text: "=(1/)" }));
+  });
+
+  it("la shell che ci ripensa mentre la formula si prova: rifiutata resta aperta", async () => {
+    const { surface, root, host, turns } = await writing("=(1/)");
+    surface.setReadOnly!(true);
+    surface.setReadOnly!(false);
+    await turns();
+    expect(root.dataset.readOnly).toBe("false");
+    expect(findTextEditorOrThrow(host.querySelector<HTMLElement>(".grid-cell-editor")!).state.doc.toString()).toBe("=(1/)");
+    expect(surface.buffer!.openText!()).toBe("=(1/)");
+  });
+});

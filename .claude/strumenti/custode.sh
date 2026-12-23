@@ -25,7 +25,12 @@
 #   (pulisci.sh --via, staccato), qui e su GitHub;
 # - una volta l'ora raccoglie la telemetria del flusso di lavoro, staccata e a
 #   bassa priorità, e dopo le 7 ne scrive il rapporto del giorno
-#   (telemetria.sh giornaliero): non sveglia nessuno.
+#   (telemetria.sh giornaliero): non sveglia nessuno. Al più due volte al
+#   giorno, se si è lavorato abbastanza e non c'è pausa, ne esce anche il
+#   foglio dell'analisi del metodo, con un avviso nella casella;
+# - ogni 15 minuti guarda se una corsa della CI è appesa (oltre il triplo della
+#   sua mediana) o se main non ha una corsa finita da oltre due ore coi commit
+#   nuovi, e lo mette nella casella.
 # Quello che chiede un giudizio va nella casella degli avvisi
 # ($FUB_STATO/casella, casella.sh la legge): un rosso vero (con le righe
 # d'errore già lette), una prova sul cluster rossa, un conflitto vero, una PR
@@ -74,6 +79,16 @@ ricorre() {
     [ "$n" -ge 3 ] && avviso "ricorrente-$i-$(date +%F)" "l'instabile #$i è caduto $n volte in 24 ore: va cercata la causa, non solo rilanciato (gh issue view $i)"
   done
   return 0
+}
+# Le letture di main fallite di fila: $S/main-letture tiene quante e da quando
+# riprovare (5 minuti, poi il doppio, al più un'ora).
+main_da_leggere() { local n t; read -r n t 2>/dev/null < "$S/main-letture"; [ "$(date +%s)" -ge "${t:-0}" ]; }
+main_illeggibile() {  # <chiave> <avviso>
+  local n=0 _; [ $prova = 1 ] && { echo "main: lettura fallita"; return 0; }
+  [ -f "$S/main-letture" ] && read -r n _ < "$S/main-letture"
+  n=$((n + 1)); local a=$((n > 4 ? 3600 : 300 * (1 << (n - 1))))
+  echo "$n $(($(date +%s) + a))" > "$S/main-letture"
+  [ $n -lt 3 ] || avviso "$1" "$2"
 }
 segna() { [ $prova = 1 ] || echo "$1" >> "$S/avvisati"; }   # visto, senza svegliare
 liberi_mb() { df -Pm "$1" | awk 'NR == 2 {print $4}'; }
@@ -171,7 +186,7 @@ foto_stantie() { # $1 ramo, $2 testa della PR
 }
 
 giro() {
-  local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio verdi=""
+  local dati p n r sha bozza m ok att ko fine etich breve attese out nome url job corsa e i issues corse solo_banco tutti_inst rossi c t tocca w g f ramo h vecchio out cad verdi=""
   dati=$(elenco_pr number,headRefName,headRefOid,isDraft,mergeable,author,labels,statusCheckRollup) || return 0
   aperte=$(jq -r '.[].number' <<<"$dati")
   mie=$(jq --arg io "$io" '[.[] | select(.author.login == $io)] | length' <<<"$dati")
@@ -385,14 +400,27 @@ giro() {
 
   # main: un rosso dopo un'unione si vede appena la corsa finisce. Ne gira una
   # alla volta, quindi può provare più unioni: l'avviso le elenca.
-  c=""; e=""; h=""; verde=""
-  read -r c e h verde < <(corsa_main finita)
-  if [ "$e" = failure ] && ! grep -qxF "main-$c" "$S/avvisati"; then
+  # Ciò che GitHub non fa leggere non è né verde né un instabile: si riprova, ma
+  # non a ogni giro, e alla terza volta si dice (main_illeggibile).
+  c=""; e=""; h=""; verde=""; cad=""
+  if main_da_leggere; then
+    if out=$(corsa_main finita); then read -r c e h verde <<<"$out"
+    else main_illeggibile "main-illeggibile-$(date +%F)" "le corse della CI di main non si leggono da GitHub: un rosso adesso non si vedrebbe"; fi
+  fi
+  esito=$e
+  if [[ "$esito" =~ ^(failure|cancelled|timed_out)$ ]] && ! grep -qxF "main-$c" "$S/avvisati" &&
+    { ! cad=$(job_caduti "$c") || [ -z "$cad" ]; }; then
+    cad=""
+    main_illeggibile "main-$c" "main rosso (corsa $c), job non leggibili: guardala con fub rossi main"
+  elif [ -n "$c" ]; then rm -f "$S/main-letture"; fi
+  if [ -n "$cad" ] && [[ "$esito" =~ ^(failure|cancelled|timed_out)$ ]] && ! grep -qxF "main-$c" "$S/avvisati"; then
     rossi=""; issues=""; tutti_inst=1
-    while IFS=$'\t' read -r job nome <&4; do
+    while IFS=$'\t' read -r job nome come durato <&4; do
+      # Un job annullato o scaduto non ha un errore suo: si dice quanto è durato.
+      if [ "$come" != failure ]; then tutti_inst=0; rossi+="== $nome: annullato o scaduto dopo $durato min"$'\n'; continue; fi
       e=$(errori_job "$job" 8)
       if i=$(instabile "$e"); then issues="$issues #$i"; else tutti_inst=0; rossi+="== $nome"$'\n'"$e"$'\n'; fi
-    done 4< <(gh api "repos/{owner}/{repo}/actions/runs/$c/jobs?per_page=100" -q '.jobs[] | select(.conclusion == "failure") | "\(.id)\t\(.name)"')
+    done 4<<<"$cad"
     if [ $tutti_inst = 1 ]; then
       segna "main-$c"; ricorre "$issues"
       a=$(gh api "repos/{owner}/{repo}/actions/runs/$c" -q .run_attempt 2>/dev/null)
@@ -406,7 +434,7 @@ giro() {
       [ -n "$verde" ] && unite=$(git log --first-parent --format=%s "$verde..$h" 2>/dev/null |
         sed -nE 's/^Merge pull request #([0-9]+) from [^/]+\/(.*)/#\1 (\2)/p' | paste -sd' ')
       unite=${unite:+", unite dopo l'ultima corsa verde: $unite"}
-      avviso "main-$c" "main rosso (corsa $c)$unite:"$'\n'"${rossi%$'\n'}"
+      avviso "main-$c" "main rosso (corsa $c$([ "$esito" = failure ] || echo ", fermata a metà"))$unite:"$'\n'"${rossi%$'\n'}"
     fi
   fi
 
@@ -435,6 +463,14 @@ giro() {
   [ "$(liberi_mb /tmp)" -lt 800 ] && avviso "disco-tmp-$(date +%F-%H)" "/tmp quasi pieno: $(liberi_mb /tmp) MB liberi (cache di Vitest?)"
   # La telemetria, una volta l'ora: staccata, così un GitHub lento non ferma
   # il giro. FUB_TELEMETRIA=0 la spegne.
+  # E ogni 15 minuti le corse della CI appese (telemetria_ci.py), con un tempo
+  # massimo: il 2026-12-22 main è rimasto 5 ore su un job senza che si vedesse.
+  if [ "${FUB_TELEMETRIA:-1}" != 0 ] && { [ $prova = 1 ] || [ -z "$(find "$S/appese-guardate" -mmin -15 2>/dev/null)" ]; }; then
+    [ $prova = 1 ] || touch "$S/appese-guardate"
+    while IFS=$'\t' read -r k testo; do
+      [ -n "$testo" ] && avviso "$k" "$testo"
+    done < <(timeout 60 "$FUB_DIR/telemetria.sh" appese 2>/dev/null)
+  fi
   if [ $prova = 0 ] && [ "${FUB_TELEMETRIA:-1}" != 0 ] && [ -z "$(find "$S/telemetria/raccolta" -mmin -60 2>/dev/null)" ]; then
     mkdir -p "$S/telemetria"; touch "$S/telemetria/raccolta"
     setsid nohup nice -n 10 "$FUB_DIR/telemetria.sh" giornaliero > "$FUB_LOG/telemetria.out" 2>&1 < /dev/null &

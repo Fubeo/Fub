@@ -83,10 +83,11 @@ export const PASTE_FROM = "fub.pasteFrom";
 export const SORTS: ReadonlySet<string> = new Set(["data.sortAscending", "data.sortDescending"]);
 
 /// Annulla o ripeti tenuto per la sessione che si apre (`_holdHistory`), col
-/// valore di `_moves` di quando è stato dato.
+/// valore di `_moves` e i rifiuti di quando è stato dato.
 export interface HeldStep {
   readonly command: GridCommand;
   readonly moves: number;
+  readonly refused: number;
 }
 
 /// Il salto del motore al bordo dei dati, e la sua ultima cella con dati.
